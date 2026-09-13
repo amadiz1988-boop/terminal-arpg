@@ -1,0 +1,448 @@
+{
+  "taskId": 7113002,
+  "sequenceId": "eden_haunted_cave_v1",
+  "choiceInputs": [
+    {
+      "choiceKey": "weapon",
+      "branchKey": "weapon_job",
+      "immutableAfterAdmission": true,
+      "options": [
+        { "branchId": "swordman", "value": "swordman_slayer" },
+        { "branchId": "swordman", "value": "swordman_saber" },
+        { "branchId": "thief_ninja_novice", "value": "thief_dagger" },
+        { "branchId": "merchant", "value": "merchant_saber" },
+        { "branchId": "merchant", "value": "merchant_mace" },
+        { "branchId": "archer", "value": "archer_bow" },
+        { "branchId": "acolyte", "value": "acolyte_mace" },
+        { "branchId": "acolyte", "value": "acolyte_staff" },
+        { "branchId": "mage", "value": "mage_staff" },
+        { "branchId": "gunslinger", "value": "gunslinger_revolver" },
+        { "branchId": "summoner", "value": "summoner_foxtail" },
+        { "branchId": "fallback", "value": "fallback_dagger" }
+      ]
+    }
+  ],
+  "steps": [
+    { "type": "LEVEL_GATE", "condition": { "type": "LEVEL", "baseMin": 26, "baseMax": 32 } },
+    {
+      "type": "ITEM_GATE",
+      "condition": {
+        "type": "OR",
+        "conditions": [
+          { "type": "ITEM", "itemId": 6219, "quantity": 1, "possession": true },
+          { "type": "ITEM", "itemId": 22508, "quantity": 1, "possession": true }
+        ]
+      }
+    },
+    { "type": "CHARACTER_VARIABLE_GATE", "condition": { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 12 } },
+    { "type": "WAIT_QUEST_STATE", "questId": 7138, "expectedState": "ABSENT" },
+    { "type": "WAIT_QUEST_STATE", "questId": 7139, "expectedState": "ABSENT" },
+    { "type": "WAIT_QUEST_STATE", "questId": 7140, "expectedState": "ABSENT" },
+    { "type": "WAIT_QUEST_STATE", "questId": 7141, "expectedState": "ABSENT" },
+    {
+      "type": "JOB_BRANCH",
+      "branchKey": "weapon_job",
+      "branches": [
+        { "branchId": "swordman", "condition": { "type": "JOB", "classIds": [1, 7, 14, 4002] } },
+        { "branchId": "thief_ninja_novice", "condition": { "type": "JOB", "classIds": [0, 6, 12, 17, 25, 4001, 4007] } },
+        { "branchId": "merchant", "condition": { "type": "JOB", "classIds": [5, 10, 18, 4006] } },
+        { "branchId": "archer", "condition": { "type": "JOB", "classIds": [3, 11, 19, 20, 4004] } },
+        { "branchId": "acolyte", "condition": { "type": "JOB", "classIds": [4, 8, 15, 4005] } },
+        { "branchId": "mage", "condition": { "type": "JOB", "classIds": [2, 9, 16, 4003] } },
+        { "branchId": "gunslinger", "condition": { "type": "JOB", "classIds": [24] } },
+        { "branchId": "summoner", "condition": { "type": "JOB", "classIds": [4218] } },
+        { "branchId": "fallback", "fallback": true }
+      ]
+    },
+    {
+      "type": "GO_NPC", "npcName": "Eden Teleport Officer#12", "map": "payon",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "payon", "x": 161, "y": 58 }, { "map": "payon", "x": 164, "y": 68 },
+        { "map": "payon", "x": 164, "y": 78 }, { "map": "payon", "x": 164, "y": 88 },
+        { "map": "payon", "x": 164, "y": 98 }, { "map": "payon", "x": 174, "y": 108 },
+        { "map": "payon", "x": 177, "y": 111 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Eden Teleport Officer#12", "map": "payon" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_MENU_SELECT", "expectedDialogState": "WAIT_MENU", "index": 1 },
+    { "type": "WAIT_QUEST_STATE", "questId": 7138, "expectedState": "ABSENT" },
+
+    {
+      "type": "GO_NPC", "npcName": "Instructor Boya#para01", "map": "moc_para01",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "moc_para01", "x": 31, "y": 14 }, { "map": "moc_para01", "x": 22, "y": 22 },
+        { "map": "moc_para01", "x": 14, "y": 30 }, { "map": "moc_para01", "x": 18, "y": 34 },
+        { "map": "moc_para01", "x": 23, "y": 34 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Instructor Boya#para01", "map": "moc_para01" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "CONDITIONAL_MENU", "expectedDialogState": "WAIT_MENU", "cases": [
+      { "index": 2, "condition": { "type": "AND", "conditions": [
+        { "type": "LEVEL", "baseMin": 26 },
+        { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 12 },
+        { "type": "QUEST", "questId": 7138, "state": "ABSENT" }
+      ] } }
+    ] },
+    { "type": "WAIT_QUEST_STATE", "questId": 7138, "expectedState": "ABSENT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "ACCEPT_QUEST", "questId": 7138, "expectedState": "ACTIVE" },
+    { "type": "CHARACTER_VARIABLE_GATE", "condition": { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 13 } },
+
+    {
+      "type": "GO_NPC", "npcName": "#eden_out", "map": "moc_para01",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "moc_para01", "x": 17, "y": 34 }, { "map": "moc_para01", "x": 14, "y": 30 },
+        { "map": "moc_para01", "x": 22, "y": 22 }, { "map": "moc_para01", "x": 28, "y": 14 },
+        { "map": "moc_para01", "x": 30, "y": 11 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "WAIT_QUEST_STATE", "questId": 7138, "expectedState": "ACTIVE" },
+    {
+      "type": "GO_MAP", "map": "payon", "x": 228, "y": 318,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "payon", "x": 161, "y": 58 }, { "map": "payon", "x": 164, "y": 78 },
+        { "map": "payon", "x": 164, "y": 98 }, { "map": "payon", "x": 184, "y": 118 },
+        { "map": "payon", "x": 201, "y": 138 }, { "map": "payon", "x": 221, "y": 158 },
+        { "map": "payon", "x": 224, "y": 178 }, { "map": "payon", "x": 224, "y": 198 },
+        { "map": "payon", "x": 224, "y": 218 }, { "map": "payon", "x": 224, "y": 238 },
+        { "map": "payon", "x": 224, "y": 258 }, { "map": "payon", "x": 225, "y": 278 },
+        { "map": "payon", "x": 225, "y": 298 }, { "map": "payon", "x": 228, "y": 318 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    {
+      "type": "GO_NPC", "npcName": "Eden Member Karl#para05", "map": "pay_arche",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "payon", "x": 228, "y": 326 }, { "map": "payon", "x": 228, "y": 330, "portalTo": "pay_arche" },
+        { "map": "pay_arche", "x": 81, "y": 22 }, { "map": "pay_arche", "x": 81, "y": 34 },
+        { "map": "pay_arche", "x": 81, "y": 46 }, { "map": "pay_arche", "x": 81, "y": 58 },
+        { "map": "pay_arche", "x": 81, "y": 70 }, { "map": "pay_arche", "x": 79, "y": 82 },
+        { "map": "pay_arche", "x": 67, "y": 94 }, { "map": "pay_arche", "x": 63, "y": 106 },
+        { "map": "pay_arche", "x": 56, "y": 118 }, { "map": "pay_arche", "x": 45, "y": 130 },
+        { "map": "pay_arche", "x": 41, "y": 136 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Eden Member Karl#para05", "map": "pay_arche" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "WAIT_QUEST_STATE", "questId": 7139, "expectedState": "ACTIVE" },
+    { "type": "CHARACTER_VARIABLE_GATE", "condition": { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 14 } },
+
+    {
+      "type": "GO_MAP", "map": "pay_dun00", "x": 29, "y": 111,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_arche", "x": 36, "y": 131, "portalTo": "pay_dun00" },
+        { "map": "pay_dun00", "x": 21, "y": 183 }, { "map": "pay_dun00", "x": 21, "y": 171 },
+        { "map": "pay_dun00", "x": 27, "y": 159 }, { "map": "pay_dun00", "x": 28, "y": 147 },
+        { "map": "pay_dun00", "x": 29, "y": 135 }, { "map": "pay_dun00", "x": 29, "y": 123 },
+        { "map": "pay_dun00", "x": 29, "y": 111 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    {
+      "type": "GO_MAP", "map": "pay_dun00", "x": 73, "y": 78,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_dun00", "x": 29, "y": 111 }, { "map": "pay_dun00", "x": 29, "y": 99 },
+        { "map": "pay_dun00", "x": 29, "y": 87 }, { "map": "pay_dun00", "x": 22, "y": 75 },
+        { "map": "pay_dun00", "x": 20, "y": 63 }, { "map": "pay_dun00", "x": 20, "y": 51 },
+        { "map": "pay_dun00", "x": 31, "y": 46 }, { "map": "pay_dun00", "x": 43, "y": 50 },
+        { "map": "pay_dun00", "x": 55, "y": 62 }, { "map": "pay_dun00", "x": 67, "y": 73 },
+        { "map": "pay_dun00", "x": 73, "y": 78 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "KILL_MONSTER", "map": "pay_dun00", "questId": 7139, "mobId": 1076, "count": 15 },
+    {
+      "type": "GO_MAP", "map": "pay_dun00", "x": 29, "y": 111,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_dun00", "x": 73, "y": 78 }, { "map": "pay_dun00", "x": 61, "y": 70 },
+        { "map": "pay_dun00", "x": 49, "y": 63 }, { "map": "pay_dun00", "x": 37, "y": 51 },
+        { "map": "pay_dun00", "x": 25, "y": 46 }, { "map": "pay_dun00", "x": 20, "y": 57 },
+        { "map": "pay_dun00", "x": 20, "y": 69 }, { "map": "pay_dun00", "x": 22, "y": 81 },
+        { "map": "pay_dun00", "x": 29, "y": 93 }, { "map": "pay_dun00", "x": 29, "y": 105 },
+        { "map": "pay_dun00", "x": 29, "y": 111 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    {
+      "type": "RETURN_NPC", "npcName": "Eden Member Karl#para05", "map": "pay_arche",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "pay_dun00", "x": 29, "y": 123 }, { "map": "pay_dun00", "x": 29, "y": 135 },
+        { "map": "pay_dun00", "x": 29, "y": 147 }, { "map": "pay_dun00", "x": 29, "y": 159 },
+        { "map": "pay_dun00", "x": 22, "y": 171 }, { "map": "pay_dun00", "x": 22, "y": 183 },
+        { "map": "pay_dun00", "x": 21, "y": 186, "portalTo": "pay_arche" },
+        { "map": "pay_arche", "x": 39, "y": 131 }, { "map": "pay_arche", "x": 41, "y": 136 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Eden Member Karl#para05", "map": "pay_arche" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "WAIT_QUEST_STATE", "questId": 7140, "expectedState": "ACTIVE" },
+    { "type": "CHARACTER_VARIABLE_GATE", "condition": { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 15 } },
+
+    {
+      "type": "GO_MAP", "map": "pay_dun00", "x": 29, "y": 111,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_arche", "x": 36, "y": 131, "portalTo": "pay_dun00" },
+        { "map": "pay_dun00", "x": 21, "y": 183 }, { "map": "pay_dun00", "x": 21, "y": 171 },
+        { "map": "pay_dun00", "x": 27, "y": 159 }, { "map": "pay_dun00", "x": 28, "y": 147 },
+        { "map": "pay_dun00", "x": 29, "y": 135 }, { "map": "pay_dun00", "x": 29, "y": 123 },
+        { "map": "pay_dun00", "x": 29, "y": 111 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    {
+      "type": "GO_MAP", "map": "pay_dun00", "x": 73, "y": 78,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_dun00", "x": 29, "y": 111 }, { "map": "pay_dun00", "x": 29, "y": 99 },
+        { "map": "pay_dun00", "x": 29, "y": 87 }, { "map": "pay_dun00", "x": 22, "y": 75 },
+        { "map": "pay_dun00", "x": 20, "y": 63 }, { "map": "pay_dun00", "x": 20, "y": 51 },
+        { "map": "pay_dun00", "x": 31, "y": 46 }, { "map": "pay_dun00", "x": 43, "y": 50 },
+        { "map": "pay_dun00", "x": 55, "y": 62 }, { "map": "pay_dun00", "x": 67, "y": 73 },
+        { "map": "pay_dun00", "x": 73, "y": 78 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "KILL_MONSTER", "map": "pay_dun00", "questId": 7140, "mobId": 1031, "count": 10 },
+    {
+      "type": "GO_MAP", "map": "pay_dun00", "x": 29, "y": 111,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_dun00", "x": 73, "y": 78 }, { "map": "pay_dun00", "x": 61, "y": 70 },
+        { "map": "pay_dun00", "x": 49, "y": 63 }, { "map": "pay_dun00", "x": 37, "y": 51 },
+        { "map": "pay_dun00", "x": 25, "y": 46 }, { "map": "pay_dun00", "x": 20, "y": 57 },
+        { "map": "pay_dun00", "x": 20, "y": 69 }, { "map": "pay_dun00", "x": 22, "y": 81 },
+        { "map": "pay_dun00", "x": 29, "y": 93 }, { "map": "pay_dun00", "x": 29, "y": 105 },
+        { "map": "pay_dun00", "x": 29, "y": 111 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    {
+      "type": "RETURN_NPC", "npcName": "Eden Member Karl#para05", "map": "pay_arche",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "pay_dun00", "x": 29, "y": 123 }, { "map": "pay_dun00", "x": 29, "y": 135 },
+        { "map": "pay_dun00", "x": 29, "y": 147 }, { "map": "pay_dun00", "x": 29, "y": 159 },
+        { "map": "pay_dun00", "x": 22, "y": 171 }, { "map": "pay_dun00", "x": 22, "y": 183 },
+        { "map": "pay_dun00", "x": 21, "y": 186, "portalTo": "pay_arche" },
+        { "map": "pay_arche", "x": 39, "y": 131 }, { "map": "pay_arche", "x": 41, "y": 136 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Eden Member Karl#para05", "map": "pay_arche" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "WAIT_QUEST_STATE", "questId": 7141, "expectedState": "ACTIVE" },
+    { "type": "CHARACTER_VARIABLE_GATE", "condition": { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 16 } },
+
+    {
+      "type": "GO_MAP", "map": "pay_arche", "x": 81, "y": 30,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_arche", "x": 41, "y": 136 }, { "map": "pay_arche", "x": 44, "y": 124 },
+        { "map": "pay_arche", "x": 47, "y": 112 }, { "map": "pay_arche", "x": 52, "y": 100 },
+        { "map": "pay_arche", "x": 58, "y": 88 }, { "map": "pay_arche", "x": 63, "y": 76 },
+        { "map": "pay_arche", "x": 63, "y": 64 }, { "map": "pay_arche", "x": 71, "y": 52 },
+        { "map": "pay_arche", "x": 76, "y": 40 }, { "map": "pay_arche", "x": 81, "y": 30 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    {
+      "type": "GO_MAP", "map": "payon", "x": 228, "y": 310,
+      "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
+      "route": [
+        { "map": "pay_arche", "x": 81, "y": 30 },
+        { "map": "pay_arche", "x": 81, "y": 18, "portalTo": "payon" },
+        { "map": "payon", "x": 228, "y": 326 }, { "map": "payon", "x": 228, "y": 310 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    {
+      "type": "GO_NPC", "npcName": "Eden Teleport Officer#12", "map": "payon",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "payon", "x": 228, "y": 310 }, { "map": "payon", "x": 228, "y": 294 },
+        { "map": "payon", "x": 228, "y": 278 }, { "map": "payon", "x": 228, "y": 262 },
+        { "map": "payon", "x": 228, "y": 246 }, { "map": "payon", "x": 228, "y": 230 },
+        { "map": "payon", "x": 222, "y": 214 }, { "map": "payon", "x": 213, "y": 198 },
+        { "map": "payon", "x": 213, "y": 182 }, { "map": "payon", "x": 213, "y": 166 },
+        { "map": "payon", "x": 213, "y": 150 }, { "map": "payon", "x": 200, "y": 134 },
+        { "map": "payon", "x": 184, "y": 118 }, { "map": "payon", "x": 177, "y": 111 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Eden Teleport Officer#12", "map": "payon" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_MENU_SELECT", "expectedDialogState": "WAIT_MENU", "index": 1 },
+    { "type": "WAIT_QUEST_STATE", "questId": 7141, "expectedState": "ACTIVE" },
+    {
+      "type": "RETURN_NPC", "npcName": "Instructor Boya#para01", "map": "moc_para01",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "moc_para01", "x": 31, "y": 14 }, { "map": "moc_para01", "x": 22, "y": 22 },
+        { "map": "moc_para01", "x": 14, "y": 30 }, { "map": "moc_para01", "x": 18, "y": 34 },
+        { "map": "moc_para01", "x": 23, "y": 34 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Instructor Boya#para01", "map": "moc_para01" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "COMPLETE_QUEST", "questId": 7141, "expectedState": "COMPLETE" },
+    { "type": "CHARACTER_VARIABLE_GATE", "condition": { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 22 } },
+
+    {
+      "type": "GO_NPC", "npcName": "#warp_2_pass", "map": "moc_para01",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "moc_para01", "x": 21, "y": 37 }, { "map": "moc_para01", "x": 20, "y": 31 },
+        { "map": "moc_para01", "x": 28, "y": 31 }, { "map": "moc_para01", "x": 36, "y": 31 },
+        { "map": "moc_para01", "x": 44, "y": 35 }, { "map": "moc_para01", "x": 47, "y": 39 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "#warp_2_pass", "map": "moc_para01" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_MENU_SELECT", "expectedDialogState": "WAIT_MENU", "index": 1 },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "WAIT_QUEST_STATE", "questId": 7141, "expectedState": "COMPLETE" },
+    {
+      "type": "RETURN_NPC", "npcName": "Administrator Michael", "map": "moc_para01",
+      "destinationType": "NPC", "expectedArrivalCondition": "NPC_INTERACTION_RANGE",
+      "route": [
+        { "map": "moc_para01", "x": 106, "y": 14 },
+        { "map": "moc_para01", "x": 106, "y": 20 },
+        { "map": "moc_para01", "x": 106, "y": 26 },
+        { "map": "moc_para01", "x": 109, "y": 30 },
+        { "map": "moc_para01", "x": 113, "y": 32, "portalTo": "moc_para01" },
+        { "map": "moc_para01", "x": 105, "y": 92 },
+        { "map": "moc_para01", "x": 111, "y": 95 },
+        { "map": "moc_para01", "x": 112, "y": 96 }
+      ],
+      "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
+    },
+    { "type": "TALK_NPC", "npcName": "Administrator Michael", "map": "moc_para01" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_MENU_SELECT", "expectedDialogState": "WAIT_MENU", "index": 1 },
+    { "type": "WAIT_QUEST_STATE", "questId": 7141, "expectedState": "COMPLETE" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    { "type": "DIALOG_MENU_SELECT", "expectedDialogState": "WAIT_MENU", "index": 2 },
+    { "type": "WAIT_QUEST_STATE", "questId": 7141, "expectedState": "COMPLETE" },
+
+    {
+      "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT",
+      "when": { "type": "NOT", "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "fallback_dagger" } }
+    },
+    {
+      "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT",
+      "when": { "type": "NOT", "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "fallback_dagger" } }
+    },
+    {
+      "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT",
+      "when": { "type": "NOT", "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "fallback_dagger" } }
+    },
+    {
+      "type": "CONDITIONAL_MENU", "expectedDialogState": "WAIT_MENU",
+      "when": { "type": "OR", "conditions": [
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "swordman_slayer" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "swordman_saber" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "merchant_saber" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "merchant_mace" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "acolyte_mace" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "acolyte_staff" }
+      ] },
+      "cases": [
+        { "index": 1, "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "swordman_slayer" } },
+        { "index": 2, "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "swordman_saber" } },
+        { "index": 1, "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "merchant_saber" } },
+        { "index": 2, "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "merchant_mace" } },
+        { "index": 1, "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "acolyte_mace" } },
+        { "index": 2, "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "acolyte_staff" } }
+      ]
+    },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    {
+      "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT",
+      "when": { "type": "OR", "conditions": [
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "thief_dagger" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "archer_bow" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "mage_staff" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "gunslinger_revolver" },
+        { "type": "CHOICE", "choiceKey": "weapon", "value": "summoner_foxtail" }
+      ] }
+    },
+    {
+      "type": "CONFIRM_REWARD",
+      "expectedRewards": [
+        { "itemId": 2457, "count": 1 },
+        { "itemId": 15010, "count": 1 }
+      ],
+      "branchRewards": [
+        { "branchKey": "weapon_job", "branchId": "swordman", "choiceKey": "weapon", "choiceValue": "swordman_slayer", "itemId": 1192, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "swordman", "choiceKey": "weapon", "choiceValue": "swordman_saber", "itemId": 13423, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "thief_ninja_novice", "choiceKey": "weapon", "choiceValue": "thief_dagger", "itemId": 13050, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "merchant", "choiceKey": "weapon", "choiceValue": "merchant_saber", "itemId": 13423, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "merchant", "choiceKey": "weapon", "choiceValue": "merchant_mace", "itemId": 16004, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "archer", "choiceKey": "weapon", "choiceValue": "archer_bow", "itemId": 1747, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "acolyte", "choiceKey": "weapon", "choiceValue": "acolyte_mace", "itemId": 16004, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "acolyte", "choiceKey": "weapon", "choiceValue": "acolyte_staff", "itemId": 1650, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "mage", "choiceKey": "weapon", "choiceValue": "mage_staff", "itemId": 1650, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "gunslinger", "choiceKey": "weapon", "choiceValue": "gunslinger_revolver", "itemId": 13112, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "summoner", "choiceKey": "weapon", "choiceValue": "summoner_foxtail", "itemId": 1699, "count": 1 },
+        { "branchKey": "weapon_job", "branchId": "fallback", "choiceKey": "weapon", "choiceValue": "fallback_dagger", "itemId": 13050, "count": 1 }
+      ],
+      "equipmentPolicy": {
+        "mode": "GRANT_ONLY",
+        "requiredPriorItems": [],
+        "consumedPriorItems": [],
+        "removeExisting": false,
+        "autoEquip": false
+      },
+      "minimumBaseExpDelta": 0,
+      "minimumJobExpDelta": 0,
+      "minimumZenyDelta": 0
+    },
+    { "type": "CHARACTER_VARIABLE_GATE", "condition": { "type": "CHAR_VAR", "variable": "para_suv01", "equals": 23 } }
+  ]
+}
