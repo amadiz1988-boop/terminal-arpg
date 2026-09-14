@@ -78,7 +78,7 @@ while($true) {
   $now=[DateTimeOffset]::Now
   if(($now-$lastRoCheck).TotalSeconds -ge $roCheckIntervalSeconds) {
     $lastRoCheck=$now
-    & $roStackScript health *> $null
+    & $roStackScript probe *> $null
     $roHealthy=($LASTEXITCODE -eq 0)
     if($roHealthy) {
       $roFailureCount=0
@@ -96,7 +96,7 @@ while($true) {
         try {
           & $roStackScript stop *>> $logPath
           & $roStackScript start *>> $logPath
-          & $roStackScript health *> $null
+          & $roStackScript probe *> $null
           $roHealthy=($LASTEXITCODE -eq 0)
           if($roHealthy){Write-WatchdogLog 'rAthena recovery completed'}else{Write-WatchdogLog 'rAthena recovery health check failed'}
         } catch {
@@ -108,7 +108,7 @@ while($true) {
   }
 
   if($roHealthy) {
-    & (Join-Path $PSScriptRoot 'dashboard-service.ps1') health *> $null
+    & (Join-Path $PSScriptRoot 'dashboard-service.ps1') probe *> $null
     if($LASTEXITCODE -ne 0) {
       Write-WatchdogLog 'dashboard restart'
       try { & (Join-Path $PSScriptRoot 'dashboard-service.ps1') start *>> $logPath }

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true,Position=0)][ValidateSet('start','stop','health')][string]$Action)
+param([Parameter(Mandatory=$true,Position=0)][ValidateSet('start','stop','health','probe')][string]$Action)
 
 $ErrorActionPreference='Stop'
 $projectRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -32,6 +32,17 @@ if($Action -eq 'health'){
   exit 1
 }
 
+if($Action -eq 'probe'){
+  try{
+    $state=Invoke-RestMethod 'http://127.0.0.1:8788/api/internal/probe' -TimeoutSec 3
+    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction Stop)
+    $loopbackOnly=$listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0
+    if($loopbackOnly -and $state.ok){Write-Host 'DASHBOARD_PROBE_HEALTHY';exit 0}
+  }catch{}
+  Write-Host 'DASHBOARD_PROBE_UNHEALTHY'
+  exit 1
+}
+
 if(Get-DashboardProcess){Write-Host 'Dashboard already running.';exit 0}
 New-Item -ItemType Directory -Force -Path $runtime|Out-Null
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -42,7 +53,7 @@ try{$process=Start-Process -FilePath 'node' -ArgumentList @($scriptPath) -Workin
 @{pid=$process.Id;startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();stdout=$stdout;stderr=$stderr}|ConvertTo-Json|Set-Content $statePath -Encoding utf8
 $deadline=(Get-Date).AddSeconds(10)
 do{try{
-  $null=Invoke-RestMethod 'http://127.0.0.1:8788/api/health' -TimeoutSec 2
+  $null=Invoke-RestMethod 'http://127.0.0.1:8788/api/internal/probe' -TimeoutSec 2
   $listeners=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction Stop)
   if($listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0){Write-Host 'Dashboard started: http://127.0.0.1:8788/';exit 0}
 }catch{Start-Sleep -Milliseconds 250}}while((Get-Date)-lt$deadline)

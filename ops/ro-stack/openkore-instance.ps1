@@ -52,18 +52,29 @@ function Set-BuyAutoValue {
     "buyAuto $ItemId {",
     1
   )
-  $linePattern = '(?m)^\s*' + [regex]::Escape($Name) + '\s+.*$'
-  if (-not [regex]::IsMatch($block, $linePattern)) {
-    throw "buyAuto $ItemId field $Name was not found."
-  }
-  $indentMatch = [regex]::Match($block, $linePattern)
-  $indent = [regex]::Match($indentMatch.Value, '^\s*').Value
+  # OpenKore's config writer can place the first npc field on the header line.
+  # Normalize it so the buyAuto parser keeps the item and vendor fields separate.
   $block = [regex]::Replace(
     $block,
-    $linePattern,
-    "$indent$Name $Value",
+    '(?m)^(buyAuto\s+\d+\s*\{)[ \t]+(?=npc\b)',
+    "`$1`r`n`t",
     1
   )
+  $linePattern = '(?m)^\s*' + [regex]::Escape($Name) + '\s+.*$'
+  if (-not [regex]::IsMatch($block, $linePattern)) {
+    $closingBrace = $block.LastIndexOf('}')
+    if ($closingBrace -lt 0) { throw "buyAuto $ItemId closing brace was not found." }
+    $block = $block.Insert($closingBrace, "`t$Name $Value`r`n")
+  } else {
+    $indentMatch = [regex]::Match($block, $linePattern)
+    $indent = [regex]::Match($indentMatch.Value, '^\s*').Value
+    $block = [regex]::Replace(
+      $block,
+      $linePattern,
+      "$indent$Name $Value",
+      1
+    )
+  }
   $content = $content.Substring(0, $match.Index) + $block +
     $content.Substring($match.Index + $match.Length)
   [IO.File]::WriteAllText($Path, $content, [Text.UTF8Encoding]::new($false))
@@ -98,6 +109,17 @@ function Ensure-ConfigBlockBefore {
   if (-not $beforeMatch.Success) { throw "$BeforeHeader block was not found." }
   $block = @($Header + ' {') + ($Lines | ForEach-Object { "`t$_" }) + @('}')
   $content = $content.Insert($beforeMatch.Index, ($block -join "`r`n") + "`r`n`r`n")
+  [IO.File]::WriteAllText($Path, $content, [Text.UTF8Encoding]::new($false))
+}
+
+function Remove-ConfigBlock {
+  param(
+    [string]$Path,
+    [string]$Header
+  )
+  $content = Get-Content -LiteralPath $Path -Raw
+  $blockPattern = '(?ms)^' + [regex]::Escape($Header) + '\s*\{.*?^\}\s*'
+  $content = [regex]::Replace($content, $blockPattern, '', 1)
   [IO.File]::WriteAllText($Path, $content, [Text.UTF8Encoding]::new($false))
 }
 
@@ -144,9 +166,20 @@ function Set-CombatSupplyDefaults {
   Set-ConfigValue $configPath 'attackAuto' '2'
   Set-ConfigValue $configPath 'itemsTakeAuto' '2'
   Set-ConfigValue $configPath 'teleportAuto_idle' '1'
+  Set-ConfigValue $configPath 'teleportAuto_hp' '10'
+  Set-ConfigValue $configPath 'teleportAuto_minAggressivesInLock' '0'
   Set-ConfigValue $configPath 'teleportAuto_useSkill' '0'
   Set-ConfigValue $configPath 'teleportAuto_item1' '601'
   Set-ConfigValue $configPath 'teleportAuto_item2' '602'
+  Set-ConfigValue $configPath 'route_teleport' '1'
+  Set-ConfigValue $configPath 'route_teleport_minDistance' '75'
+  Set-ConfigValue $configPath 'route_teleport_maxTries' '8'
+  Set-ConfigValue $configPath 'route_warpByItem' '1'
+  Set-ConfigValue $configPath 'route_warpByItem_chaining' '0'
+  Set-ConfigValue $configPath 'route_warpByItem_minDistance' '150'
+  Set-ConfigValue $configPath 'route_warpItem_minGain' '40'
+  Set-ConfigValue $configPath 'saveMap_warp' '1'
+  Set-ConfigValue $configPath 'saveMap_warp_minDistance' '80'
   Set-ConfigValue (Join-Path $ControlPath 'timeouts.txt') 'ai_teleport_idle' '12'
   Ensure-ConfigBlock $configPath 'useSelf_item 501' @(
     'hp < 60%',
@@ -165,37 +198,27 @@ function Set-CombatSupplyDefaults {
   Set-ConfigBlockValue $configPath 'useSelf_item 569' 'inLockOnly' '0'
   Set-ConfigBlockValue $configPath 'useSelf_item 569' 'disabled' '0'
   Set-ConfigBlockValue $configPath 'useSelf_item 501' 'inLockOnly' '0'
-  Ensure-ConfigBlock $configPath 'buyAuto 601' @(
-    'npc prt_in 126 76',
-    'npc_steps b',
-    'isMarket 0',
-    'distance 3',
-    'price 250',
-    'minAmount 5',
-    'maxAmount 20',
-    'batchSize 20',
-    'zeny >= 250',
-    'disabled 0'
-  )
-  Ensure-ConfigBlock $configPath 'buyAuto 602' @(
-    'npc prt_in 126 76',
-    'npc_steps b',
-    'isMarket 0',
-    'distance 3',
-    'price 1000',
-    'minAmount 1',
-    'maxAmount 3',
-    'batchSize 3',
-    'zeny >= 1000',
-    'disabled 0'
-  )
+  # Permanent travel wings are supplied by rAthena and never enter the
+  # consumable resupply budget.
+  Remove-ConfigBlock $configPath 'buyAuto 601'
+  Remove-ConfigBlock $configPath 'buyAuto 602'
+  Set-BuyAutoValue $configPath 501 'minAmount' '200'
   Set-BuyAutoValue $configPath 501 'zeny' '>= 10'
-  Set-BuyAutoValue $configPath 601 'zeny' '>= 250'
-  Set-BuyAutoValue $configPath 602 'zeny' '>= 1000'
   $itemsControlPath = Join-Path $ControlPath 'items_control.txt'
   Set-ItemsControlValue $itemsControlPath 501 '501 100 0 0 # Red Potion'
-  Set-ItemsControlValue $itemsControlPath 601 '601 20 0 0 # Fly Wing'
-  Set-ItemsControlValue $itemsControlPath 602 '602 3 0 0 # Butterfly Wing'
+  Set-ItemsControlValue $itemsControlPath 601 '601 30000 0 0 # Permanent Fly Wing'
+  Set-ItemsControlValue $itemsControlPath 602 '602 30000 0 0 # Permanent Butterfly Wing'
+  $pickupItemsPath = Join-Path $ControlPath 'pickupitems.txt'
+  Set-ItemsControlValue $pickupItemsPath 601 '601 1 # Permanent Fly Wing'
+  Set-ItemsControlValue $pickupItemsPath 602 '602 1 # Permanent Butterfly Wing'
+}
+
+function Set-RouteSafetyDefaults {
+  param([string]$ControlPath)
+  $routeWeightsPath = Join-Path $ControlPath 'routeweights.txt'
+  # Keep the Lv.132+ dimensional fissure available for explicit quest routes,
+  # while preventing ordinary grinding and supply routes from using it as a shortcut.
+  Set-ConfigValue $routeWeightsPath 'moc_fild20' '10000'
 }
 
 function Get-InstanceState {
@@ -251,6 +274,7 @@ switch ($Action) {
     New-Item -ItemType Directory -Force -Path $instanceRoot, $tablesRoot, $logsRoot | Out-Null
     if (-not (Test-Path $controlRoot)) { Copy-Item (Join-Path $openkoreRoot 'control') $controlRoot -Recurse }
     Copy-Item (Join-Path $openkoreRoot 'control\routeweights.txt') (Join-Path $controlRoot 'routeweights.txt') -Force
+    Set-RouteSafetyDefaults $controlRoot
     Copy-Item (Join-Path $openkoreRoot 'tables\ghost-island-servers.txt') (Join-Path $tablesRoot 'servers.txt') -Force
     # Remove legacy Izlude routes and keep the rAthena Renewal coordinates.
     & node (Join-Path $projectRoot 'scripts\build-openkore-renewal-portals.mjs') (Join-Path $openkoreRoot 'tables\tRO\portals.txt') (Join-Path $tablesRoot 'portals.txt')
@@ -280,6 +304,7 @@ switch ($Action) {
     if (-not (Test-Path $controlRoot)) { throw 'Create the OpenKore instance first.' }
     Assert-ServerAgentOwnershipAvailable
     Set-CombatSupplyDefaults $controlRoot
+    Set-RouteSafetyDefaults $controlRoot
     New-Item -ItemType Directory -Force -Path $logsRoot | Out-Null
     Copy-Item (Join-Path $openkoreRoot 'tables\ghost-island-servers.txt') (Join-Path $tablesRoot 'servers.txt') -Force
     & node (Join-Path $projectRoot 'scripts\build-openkore-renewal-portals.mjs') (Join-Path $openkoreRoot 'tables\tRO\portals.txt') (Join-Path $tablesRoot 'portals.txt')

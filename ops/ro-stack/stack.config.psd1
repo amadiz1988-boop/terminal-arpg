@@ -14,6 +14,8 @@
   MapPort = 5122
   PersistentAgentEnabled = $false
   PersistentAgentAccountAllowlist = @()
+  PersistentAgentCharacterAllowlist = @()
+  PersistentAgentEdenCourseAEnabled = $false
   PersistentAgentPollMilliseconds = 1000
   PersistentAgentFarmMapAllowlist = @()
   PersistentAgentFarmMobAllowlist = @()
@@ -31,4 +33,27 @@
   PersistentAgentDeathRecoveryEnabled = $false
   PersistentAgentRespawnDelayMilliseconds = 2000
   PersistentAgentRespawnMaxAttempts = 3
+  PersistentAgentNavigationEnabled = $false
+  PersistentAgentNavigationMapAllowlist = @()
+  PersistentAgentNavigationMaxRetries = 3
+  PersistentAgentNavigationStuckMilliseconds = 3000
+  PersistentAgentNpcEnabled = $false
+  PersistentAgentNpcMapAllowlist = @()
+  PersistentAgentNpcAllowlist = @()
+  PersistentAgentNpcTimeoutMilliseconds = 15000
+  PersistentAgentNpcMaxRetries = 3
+  PersistentAgentServiceEnabled = $false
+  PersistentAgentServiceMapAllowlist = @()
+  PersistentAgentServiceNpcAllowlist = @()
+  PersistentAgentServiceItemAllowlist = @()
+  PersistentAgentServiceDestinationAllowlist = @()
+  PersistentAgentServiceTimeoutMilliseconds = 15000
+  PersistentAgentServiceMaxRetries = 3
+  PersistentAgentQuestEnabled = $false
+  PersistentAgentQuestIdAllowlist = @()
+  PersistentAgentQuestTaskAllowlist = @()
+  PersistentAgentQuestSequenceAllowlist = @()
+  PersistentAgentQuestRewardItemAllowlist = @()
+  PersistentAgentQuestTimeoutMilliseconds = 60000
+  PersistentAgentQuestMaxRetries = 3
 }

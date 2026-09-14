@@ -1,0 +1,158 @@
+{
+  "species": "pikachu",
+  "displayName": "皮卡丘",
+  "version": 1,
+  "assetClass": "preview-only",
+  "generatedAt": "2026-09-12T18:10:08.323Z",
+  "sourceReferences": [
+    {
+      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\皮卡丘\\grok-67bdb3f6-10cc-49df-ba34-636c6f6a9943.jpg",
+      "sha256": "6b30790c890e8f15149666b06d2fe55a4b7663874c3dc74454d6ad0f1e338369",
+      "role": "five authored direction silhouettes and color reference",
+      "suppliedByUser": true,
+      "originalModified": false,
+      "redistributionTerms": "【資料不足，無法確認】"
+    }
+  ],
+  "sourceAudit": "tmp/pet-animation-parallel/pikachu/source-audit.json",
+  "authoredDirections": [
+    "front",
+    "front-left",
+    "left",
+    "back-left",
+    "back"
+  ],
+  "mirroredDirections": {
+    "back-right": "back-left",
+    "right": "left",
+    "front-right": "front-left"
+  },
+  "directions": [
+    "front",
+    "front-left",
+    "left",
+    "back-left",
+    "back",
+    "back-right",
+    "right",
+    "front-right"
+  ],
+  "directionRows": {
+    "front": 0,
+    "front-left": 1,
+    "left": 2,
+    "back-left": 3,
+    "back": 4,
+    "back-right": 5,
+    "right": 6,
+    "front-right": 7
+  },
+  "logicalFrame": {
+    "width": 96,
+    "height": 96
+  },
+  "atlas": {
+    "width": 768,
+    "height": 768,
+    "rows": 8,
+    "columns": 8,
+    "alpha": "true alpha",
+    "format": "lossless WebP"
+  },
+  "animations": {
+    "idle": {
+      "file": "idle.preview.webp",
+      "frames": 8,
+      "frameDurationMs": 75,
+      "loop": true,
+      "timingAdjusted": false
+    },
+    "walk": {
+      "file": "walk.preview.webp",
+      "frames": 8,
+      "frameDurationMs": 50,
+      "loop": true,
+      "timingAdjusted": false
+    },
+    "happy": {
+      "file": "happy.preview.webp",
+      "frames": 8,
+      "frameDurationMs": 63,
+      "loop": false,
+      "timingAdjusted": false
+    }
+  },
+  "display": {
+    "desktopPx": [
+      64,
+      88
+    ],
+    "mobilePx": [
+      48,
+      64
+    ],
+    "crossCharacterComparisonPx": 72
+  },
+  "pivot": {
+    "x": 48,
+    "y": 82,
+    "anchor": "feet-center",
+    "sharedAcrossFrames": true
+  },
+  "palette": {
+    "colors": 32,
+    "sharedAcrossDirectionsAndAnimations": true,
+    "transparentIndexCount": 1
+  },
+  "silhouetteLocks": {
+    "ears": "fixed authored base per direction; black tips retained",
+    "cheeks": "source red cheeks retained where visible",
+    "tail": "fixed authored base per direction; no per-frame scaling",
+    "happyEffect": "hop only; no electricity effect"
+  },
+  "generationBuildMethod": [
+    "read-only user-supplied turnaround reference",
+    "five equal source zones mapped to authored directions",
+    "white-field rejection and JPEG-noise component cleanup",
+    "nearest-neighbor reduction into 96x96 logical cells",
+    "shared 32-color quantization and one-logical-pixel outline",
+    "feet-center pivot alignment",
+    "safe mirroring for the three right-side directions",
+    "deterministic whole-silhouette bob, sway, and hop animation",
+    "lossless WebP atlas assembly"
+  ],
+  "outputs": [
+    {
+      "file": "idle.preview.webp",
+      "sha256": "6d7577e4f502c241649af61da89a2cc085763bf258f40fa9436c1b65b5d4a7f9",
+      "bytes": 9230,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "walk.preview.webp",
+      "sha256": "2e6fc0d72dc7004ad6d1db3a0e049e767396b33609f54651f257d794c825c81b",
+      "bytes": 13204,
+      "width": 768,
+      "height": 768
+    },
+    {
+      "file": "happy.preview.webp",
+      "sha256": "0c33d1a8573d5c9cf70857494d668c75c98432aa5b07501162fe61b3a82aed12",
+      "bytes": 12748,
+      "width": 768,
+      "height": 768
+    }
+  ],
+  "knownIssues": [
+    "The only supplied source is a static five-direction turnaround, so limb articulation is synthesized as whole-silhouette movement.",
+    "The source is a JPEG illustration; the local reduction is preview-grade pixel reconstruction and still needs visual approval before formal promotion.",
+    "Mirrored right-side rows reverse asymmetric source markings together with the silhouette."
+  ],
+  "readiness": {
+    "status": "preview-ready",
+    "dashboardIntegrated": false,
+    "formalAssetPromotionEligible": false,
+    "nextGate": "visual approval and hand-authored limb-motion cleanup after the Bulbasaur work line is complete"
+  }
+}

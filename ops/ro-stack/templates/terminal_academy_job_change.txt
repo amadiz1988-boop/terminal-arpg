@@ -157,9 +157,11 @@ OnInit:
 
 OnPCLoginEvent:
 	callfunc "F_TerminalGrantJobQuestSkills";
+	callsub S_EnsureTravelWings;
 	end;
 
 OnPCLoadMapEvent:
+	callsub S_EnsureTravelWings;
 	.@map$ = strcharinfo(3);
 	if (.@map$ == "prt_fild08" && BaseLevel < 12) {
 		.@save_map$ = "prontera";
@@ -181,6 +183,13 @@ OnPCLoadMapEvent:
 	savepoint .@save_map$,.@save_x,.@save_y,1,1;
 	dispbottom "已將儲存點同步至推薦練功地圖附近城鎮。";
 	end;
+
+S_EnsureTravelWings:
+	if (countitem(601) < 1)
+		getitem 601,1;
+	if (countitem(602) < 1)
+		getitem 602,1;
+	return;
 
 OnArcherRepair:
 	if (Class != Job_Archer || terminal_archer_repaired) {

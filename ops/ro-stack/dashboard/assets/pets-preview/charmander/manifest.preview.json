@@ -1,0 +1,213 @@
+{
+  "species": "charmander",
+  "displayName": "小火龍",
+  "previewOnly": true,
+  "readiness": "preview-ready; requires visual review before formal asset integration",
+  "sourceReferences": [
+    {
+      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\小火龍\\grok-e674597e-c091-4264-8ae7-632525fc089f.jpg",
+      "copiedReference": "tmp/pet-animation-parallel/charmander/source-reference.jpg",
+      "role": "five-direction turnaround and final pixel source",
+      "format": "jpeg",
+      "width": 1792,
+      "height": 1008,
+      "sha256": "051c2b34caa79908ed29fc9a80a33ad8d769886caf41fe6bd7d180f1245e9416",
+      "originalModified": false
+    }
+  ],
+  "authoredDirections": [
+    "front",
+    "front-left",
+    "left",
+    "back-left",
+    "back"
+  ],
+  "mirroredDirections": {
+    "back-right": "back-left",
+    "right": "left",
+    "front-right": "front-left"
+  },
+  "directionRows": {
+    "front": 0,
+    "front-left": 1,
+    "left": 2,
+    "back-left": 3,
+    "back": 4,
+    "back-right": 5,
+    "right": 6,
+    "front-right": 7
+  },
+  "frameSize": {
+    "width": 96,
+    "height": 96
+  },
+  "sheetSize": {
+    "width": 768,
+    "height": 768,
+    "rows": 8,
+    "columns": 8
+  },
+  "animationTiming": {
+    "idle": {
+      "frames": 8,
+      "durationMs": 75,
+      "loop": true,
+      "file": "idle.preview.webp"
+    },
+    "walk": {
+      "frames": 8,
+      "durationMs": 50,
+      "loop": true,
+      "file": "walk.preview.webp"
+    },
+    "happy": {
+      "frames": 8,
+      "durationMs": 63,
+      "loop": false,
+      "file": "happy.preview.webp"
+    }
+  },
+  "palette": {
+    "count": 32,
+    "sharedAcrossDirectionsAndAnimations": true,
+    "alpha": "binary true alpha"
+  },
+  "pivot": {
+    "x": 48,
+    "y": 82,
+    "anchor": "feet center",
+    "sharedAcrossAllFrames": true
+  },
+  "generationBuildMethod": [
+    "read-only user-supplied turnaround source",
+    "edge-connected neutral checkerboard rejection",
+    "five foreground component detection",
+    "nearest-neighbor scale into 96x96 logical cells",
+    "shared 32-color palette quantization",
+    "fixed feet-center pivot alignment",
+    "safe horizontal mirroring for three right-facing directions",
+    "deterministic pixel translation for idle, walk and happy motion",
+    "lossless WebP atlas assembly"
+  ],
+  "characterRequirements": {
+    "tailFlamePreserved": true,
+    "tailDirectionStablePerDirection": true,
+    "tailFlameScaleStableAcrossFrames": true,
+    "attackFlameEffectAdded": false
+  },
+  "authoredFrameDetails": [
+    {
+      "direction": "front",
+      "sourceBounds": {
+        "left": 56,
+        "top": 267,
+        "width": 303,
+        "height": 396,
+        "pixels": 77623
+      },
+      "visibleBounds": {
+        "left": 22,
+        "top": 14,
+        "width": 52,
+        "height": 68
+      },
+      "feetY": 82
+    },
+    {
+      "direction": "front-left",
+      "sourceBounds": {
+        "left": 407,
+        "top": 271,
+        "width": 301,
+        "height": 403,
+        "pixels": 74363
+      },
+      "visibleBounds": {
+        "left": 23,
+        "top": 14,
+        "width": 51,
+        "height": 68
+      },
+      "feetY": 82
+    },
+    {
+      "direction": "left",
+      "sourceBounds": {
+        "left": 741,
+        "top": 276,
+        "width": 342,
+        "height": 399,
+        "pixels": 69263
+      },
+      "visibleBounds": {
+        "left": 19,
+        "top": 14,
+        "width": 58,
+        "height": 68
+      },
+      "feetY": 82
+    },
+    {
+      "direction": "back-left",
+      "sourceBounds": {
+        "left": 1129,
+        "top": 266,
+        "width": 280,
+        "height": 391,
+        "pixels": 72727
+      },
+      "visibleBounds": {
+        "left": 24,
+        "top": 14,
+        "width": 49,
+        "height": 68
+      },
+      "feetY": 82
+    },
+    {
+      "direction": "back",
+      "sourceBounds": {
+        "left": 1463,
+        "top": 263,
+        "width": 302,
+        "height": 391,
+        "pixels": 74968
+      },
+      "visibleBounds": {
+        "left": 22,
+        "top": 14,
+        "width": 53,
+        "height": 68
+      },
+      "feetY": 82
+    }
+  ],
+  "knownIssues": [
+    "Source is a static turnaround, so walk uses restrained whole-body sway and bob rather than separately hand-authored leg cycles.",
+    "Happy uses a small jump without fire attack effects.",
+    "Right-facing directions are mirrored previews and require art review if future asymmetric details are added."
+  ],
+  "outputs": [
+    {
+      "file": "idle.preview.webp",
+      "width": 768,
+      "height": 768,
+      "sha256": "8bc4e6ab58449909cab22b86a04b45bf850df96f8ad37758440b76dfa25335d0",
+      "bytes": 9774
+    },
+    {
+      "file": "walk.preview.webp",
+      "width": 768,
+      "height": 768,
+      "sha256": "140033cd51a14fe47643a9cb07bf6d15566577be4c35c64222b3097e3d948986",
+      "bytes": 13096
+    },
+    {
+      "file": "happy.preview.webp",
+      "width": 768,
+      "height": 768,
+      "sha256": "6df89948629c7d89d8ed1ba9a6c90b4368e9d9ddfbb87fd618603f901d3d1b96",
+      "bytes": 15354
+    }
+  ]
+}

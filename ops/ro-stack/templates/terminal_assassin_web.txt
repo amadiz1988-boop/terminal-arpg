@@ -1,0 +1,202 @@
+// Ghost Island RO: server-authoritative web adapter for the Renewal Assassin quest.
+// Every command validates the persisted Quest Runtime phase for the attached character.
+
+-	script	#terminal_assassin_web	-1,{
+OnInit:
+	bindatcmd("terminal_assassin_sync",strnpcinfo(3)+"::OnSync",0,100);
+	end;
+
+S_RuntimePhase:
+	.@rows = query_sql("SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(state_json,'$.assassin.phase')),'') FROM web_quest_runtime WHERE char_id=" + getcharid(0) + " AND account_id=" + getcharid(3) + " LIMIT 1", .@phase$);
+	if (.@rows != 1)
+		return "";
+	return .@phase$;
+
+S_RequirePhase:
+	.@expected$ = getarg(0);
+	.@phase$ = callsub(S_RuntimePhase);
+	if (.@phase$ != .@expected$) {
+		dispbottom "刺客任務狀態已更新，這次操作未執行。";
+		return 0;
+	}
+	return 1;
+
+S_EnsureQuest:
+	.@prior = getarg(0);
+	.@next = getarg(1);
+	if (checkquest(.@next) != -1)
+		return;
+	if (.@prior > 0 && checkquest(.@prior) != -1)
+		changequest .@prior,.@next;
+	else
+		setquest .@next;
+	return;
+
+S_SpawnNoKillThreat:
+	monster "in_moc_16",getarg(0),getarg(1),getarg(2),getarg(3),1,"timestopper#1::OnMyMobDead";
+	setunitdata $@mobid[0],UMOB_ATKMIN,1;
+	setunitdata $@mobid[0],UMOB_ATKMAX,1;
+	setunitdata $@mobid[0],UMOB_MODE,(MD_CANMOVE|MD_CANATTACK);
+	return;
+
+OnSync:
+	if (!getarraysize(.@atcmd_parameters$)) {
+		dispbottom "缺少刺客任務操作。";
+		end;
+	}
+	.@action$ = strtolower(.@atcmd_parameters$[0]);
+
+	if (.@action$ == "navigate_guild") {
+		if (!callsub(S_RequirePhase,"NAVIGATING")) end;
+		if (Class != Job_Thief || JobLevel < 40 || SkillPoint) {
+			dispbottom "角色未通過刺客轉職資格驗證。";
+			end;
+		}
+		terminal_assassin_arrived = 1;
+		warp "in_moc_16",19,33;
+		dispbottom "刺客公會接引已完成，請向 Huey 報到。";
+		end;
+	}
+
+	if (.@action$ == "accept") {
+		if (!callsub(S_RequirePhase,"ACCEPTING")) end;
+		if (Class != Job_Thief || JobLevel < 40 || SkillPoint) {
+			dispbottom "角色未通過刺客轉職資格驗證。";
+			end;
+		}
+		if (strcharinfo(3) != "in_moc_16") {
+			dispbottom "角色尚未抵達刺客公會。";
+			end;
+		}
+		ASSIN_Q = 0;
+		terminal_assassin_arrived = 0;
+		callsub S_EnsureQuest,8000,8001;
+		dispbottom "Huey 已正式受理刺客轉職考試。";
+		end;
+	}
+
+	if (.@action$ == "quiz_pass") {
+		if (!callsub(S_RequirePhase,"QUIZ_SYNC")) end;
+		if (Class != Job_Thief || JobLevel < 40 || SkillPoint || checkquest(8001) == -1) end;
+		ASSIN_Q = 1;
+		ASSIN_Q2 = 5;
+		if (ASSIN_Q3 < 3)
+			ASSIN_Q3 = JobLevel > 48 ? 1 : 2;
+		callsub S_EnsureQuest,8001,8002;
+		callsub S_EnsureQuest,8002,8003;
+		dispbottom "The Anonymous One 已確認知識測驗通過。";
+		end;
+	}
+
+	if (.@action$ == "precision_start") {
+		if (!callsub(S_RequirePhase,"PRECISION_ACTIVE")) end;
+		if (Class != Job_Thief || ASSIN_Q2 != 5 || checkquest(8003) == -1) end;
+		if (ASSIN_Q == 2)
+			ASSIN_Q = 1;
+		terminal_assassin_precision_active = 1;
+		donpcevent "Beholder#ASNTEST::OnResetmob";
+		set getvariableofnpc(.DisableTraps,"Beholder#ASNTEST"),1;
+		donpcevent "Keeper of the Door#ASN::OnDisable";
+		warp "in_moc_16",66,151;
+		donpcevent "Beholder#ASNTEST::OnEnable";
+		// Accessible exact-name targets keep the official trial deterministic for
+		// the headless executor. The official decoys and six-kill counter remain.
+		monster "in_moc_16",66,153,"Job change target",1002,1,"Beholder#ASNTEST::OnMyMobDead";
+		monster "in_moc_16",68,153,"Job change target",1063,1,"Beholder#ASNTEST::OnMyMobDead";
+		monster "in_moc_16",70,153,"Job change target",1002,1,"Beholder#ASNTEST::OnMyMobDead";
+		monster "in_moc_16",72,153,"Job change target",1113,1,"Beholder#ASNTEST::OnMyMobDead";
+		dispbottom "精準目標試煉開始，只能擊殺 Job change target。";
+		end;
+	}
+
+	if (.@action$ == "supply_exit") {
+		if (!callsub(S_RequirePhase,"NO_KILL_ACTIVE")) end;
+		if (Class != Job_Thief || ASSIN_Q < 3 || checkquest(8004) == -1) end;
+		warp "prontera",156,191;
+		dispbottom "已離開封閉考場，前往準備潛行試煉所需補給。";
+		end;
+	}
+
+	if (.@action$ == "no_kill_start") {
+		if (!callsub(S_RequirePhase,"NO_KILL_ACTIVE")) end;
+		if (Class != Job_Thief || ASSIN_Q < 3 || checkquest(8004) == -1) end;
+		donpcevent "Thomas#ASNTEST::OnDisable";
+		disablenpc "Thomas#ASNTEST";
+		killmonster "in_moc_16","timestopper#1::OnMyMobDead";
+		ASSIN_Q = 4;
+		callsub S_SpawnNoKillThreat,81,77,"Mummy",1041;
+		callsub S_SpawnNoKillThreat,83,77,"Mummy",1041;
+		callsub S_SpawnNoKillThreat,85,77,"Mummy",1041;
+		callsub S_SpawnNoKillThreat,88,77,"Mummy",1041;
+		callsub S_SpawnNoKillThreat,90,77,"Mummy",1041;
+		callsub S_SpawnNoKillThreat,78,56,"Mummy",1041;
+		callsub S_SpawnNoKillThreat,96,56,"Mummy",1041;
+		callsub S_SpawnNoKillThreat,76,62,"Hydra",1068;
+		callsub S_SpawnNoKillThreat,79,65,"Hydra",1068;
+		callsub S_SpawnNoKillThreat,99,65,"Hydra",1068;
+		warp "in_moc_16",87,102;
+		dispbottom "潛行生存試煉開始，禁止擊殺任何怪物並抵達 Barcardi。";
+		end;
+	}
+
+	if (.@action$ == "maze_pass") {
+		if (!callsub(S_RequirePhase,"MAZE_SYNC")) end;
+		if (Class != Job_Thief || ASSIN_Q < 5 || checkquest(8005) == -1) end;
+		ASSIN_Q = 7;
+		callsub S_EnsureQuest,8005,8006;
+		warp "in_moc_16",167,113;
+		dispbottom "你已穿越隱藏迷宮並抵達公會長房間。";
+		end;
+	}
+
+	if (.@action$ == "guildmaster_pass") {
+		if (!callsub(S_RequirePhase,"GUILDMASTER_SYNC")) end;
+		.@evaluation = atoi(.@atcmd_parameters$[1]);
+		if (Class != Job_Thief || ASSIN_Q != 7 || checkquest(8006) == -1) end;
+		if (.@evaluation < 8 || .@evaluation > 16 || terminal_assassin_guild_rewarded) end;
+		terminal_assassin_guild_rewarded = 1;
+		ASSIN_Q = .@evaluation;
+		if (ASSIN_Q3 == 1) {
+			.@reward[0] = 1251;
+			.@reward[1] = 1253;
+			.@reward[2] = 1208;
+			.@reward[3] = 1220;
+			getitem .@reward[rand(4)],1;
+		} else {
+			.@reward[0] = 1207;
+			.@reward[1] = 1250;
+			.@reward[2] = 1216;
+			.@reward[3] = 1201;
+			.@reward[4] = 1252;
+			getitem .@reward[rand(5)],1;
+		}
+		ASSIN_Q3 = 3;
+		getitem 1008,1;
+		ASSIN_Q = 17;
+		callsub S_EnsureQuest,8006,8007;
+		warp "in_moc_16",17,19;
+		dispbottom "公會長已核發 Frozen Heart，請返回 Huey 完成轉職。";
+		end;
+	}
+
+	if (.@action$ == "commit") {
+		if (!callsub(S_RequirePhase,"FINAL_READY")) end;
+		if (Class != Job_Thief || JobLevel < 40 || SkillPoint || ASSIN_Q != 17 || countitem(1008) < 1 || checkquest(8007) == -1) {
+			dispbottom "最終轉職條件未通過伺服器驗證。";
+			end;
+		}
+		delitem 1008,1;
+		changequest 8007,8008;
+		completequest 8008;
+		callfunc "Job_Change",Job_Assassin;
+		callfunc "F_ClearJobVar";
+		terminal_assassin_precision_active = 0;
+		terminal_assassin_guild_rewarded = 0;
+		terminal_assassin_arrived = 0;
+		dispbottom "Huey 已確認資格，正式轉職為刺客。";
+		end;
+	}
+
+	dispbottom "未知的刺客任務操作。";
+	end;
+}

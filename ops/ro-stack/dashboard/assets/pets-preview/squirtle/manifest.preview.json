@@ -1,0 +1,146 @@
+{
+  "species": "squirtle",
+  "displayName": "傑尼龜",
+  "status": "preview",
+  "generatedAt": "2026-09-12T18:10:07.884Z",
+  "sourceReferences": [
+    {
+      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\傑尼龜\\grok-196b732f-d4a4-452c-9049-405e7151af29.jpg",
+      "file": "grok-196b732f-d4a4-452c-9049-405e7151af29.jpg",
+      "role": "five-direction turnaround and shell, tail, proportion reference",
+      "format": "jpeg",
+      "width": 1792,
+      "height": 1008,
+      "sha256": "d02b4eb010be7c52828c88cc10878b55c1281305ce14a411513ed74810d16861",
+      "originalModified": false,
+      "authorization": "user-supplied"
+    }
+  ],
+  "authoredDirections": [
+    "front",
+    "front-left",
+    "left",
+    "back-left",
+    "back"
+  ],
+  "mirroredDirections": {
+    "back-right": "back-left",
+    "right": "left",
+    "front-right": "front-left"
+  },
+  "directions": [
+    "front",
+    "front-left",
+    "left",
+    "back-left",
+    "back",
+    "back-right",
+    "right",
+    "front-right"
+  ],
+  "directionRows": {
+    "front": 0,
+    "front-left": 1,
+    "left": 2,
+    "back-left": 3,
+    "back": 4,
+    "back-right": 5,
+    "right": 6,
+    "front-right": 7
+  },
+  "logicalFrame": {
+    "width": 96,
+    "height": 96
+  },
+  "sheet": {
+    "width": 768,
+    "height": 768,
+    "rows": 8,
+    "columns": 8,
+    "trueAlpha": true,
+    "losslessWebp": true
+  },
+  "animationTiming": {
+    "idle": {
+      "frames": 8,
+      "frameDurationMs": 75,
+      "loop": true
+    },
+    "walk": {
+      "frames": 8,
+      "frameDurationMs": 50,
+      "loop": true
+    },
+    "happy": {
+      "frames": 8,
+      "frameDurationMs": 63,
+      "loop": false
+    }
+  },
+  "palette": {
+    "colors": 32,
+    "sharedAcrossAnimations": true,
+    "transparentColorsExcluded": true
+  },
+  "pivot": {
+    "x": 48,
+    "y": 81,
+    "anchor": "feet-center",
+    "sharedAcrossAllFrames": true
+  },
+  "display": {
+    "desktopPx": [
+      64,
+      88
+    ],
+    "mobilePx": [
+      48,
+      64
+    ],
+    "comparisonPx": 72
+  },
+  "generationBuildMethod": [
+    "read-only user-supplied turnaround reference",
+    "source-specific five-direction crops",
+    "edge-connected white-background removal with enclosed light-detail preservation",
+    "nearest-neighbor reconstruction to 96x96 logical cells",
+    "shared 32-colour palette quantization",
+    "fixed feet-center pivot",
+    "safe mirroring for three right-side directions",
+    "rigid shell-preserving pixel motion and lossless WebP assembly"
+  ],
+  "characterConstraints": {
+    "shell": "kept rigid during all generated motion; authored back and back-left shell structure retained",
+    "tail": "authored turnaround silhouette retained; mirrored only for right-facing slots",
+    "happy": "small whole-body bounce with no added effect",
+    "bakedShadow": false,
+    "textOrUi": false
+  },
+  "knownIssues": [
+    "Preview animation is reconstructed from one static turnaround and uses conservative pixel transforms.",
+    "Manual pixel cleanup and in-game motion review remain required before formal asset promotion.",
+    "Right-facing directions are mirrors and therefore reverse asymmetric shell highlights and tail curl."
+  ],
+  "readiness": {
+    "preview": "ready-for-cross-character-review",
+    "formalIntegration": false,
+    "requirement": "visual approval, manual pixel cleanup, and runtime QA after the Bulbasaur work line is complete"
+  },
+  "outputs": [
+    {
+      "file": "idle.preview.webp",
+      "sha256": "139ef47a154b6fa1c57f879ac129a2b95c1a060f9a02761eb03ef5114b3802d3",
+      "bytes": 10420
+    },
+    {
+      "file": "walk.preview.webp",
+      "sha256": "0d132a18fe6bb866c1096294a6bda6bc7bef2e54ac5c0f6e114f96ff34f5478e",
+      "bytes": 10844
+    },
+    {
+      "file": "happy.preview.webp",
+      "sha256": "3989a93d81fd7615959bef1994a74d8c846c87147a13d27634b8b1b47830eaad",
+      "bytes": 13484
+    }
+  ]
+}
