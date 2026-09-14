@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "haunted-reward-choice",
+  "characterId": "${HAUNTED_REWARD_CID}",
+  "accountId": "${HAUNTED_REWARD_AID}",
+  "freshCharacter": true,
+  "expectedLevel": { "minimum": "${HAUNTED_MIN_LEVEL}" },
+  "expectedJob": { "allowed": ["${HAUNTED_JOB_ID}"] },
+  "expectedMap": "${HAUNTED_REWARD_START_MAP}",
+  "expectedZeny": { "minimum": "${HAUNTED_MIN_ZENY}" },
+  "expectedOwnership": "OPENKORE",
+  "expectedMode": "PERSISTENT_IDLE",
+  "questState": [{ "questId": "${HAUNTED_QUEST_ID}", "expectedState": "${HAUNTED_REWARD_BASELINE_STATE}" }],
+  "charVars": [],
+  "inventory": [],
+  "cooldowns": [],
+  "rewardBaseline": [{ "itemId": "${HAUNTED_REWARD_ITEM_ID}", "exact": "${HAUNTED_REWARD_BASELINE_COUNT}" }],
+  "agentState": { "activeTaskExpected": false, "sequenceExpected": null, "revisionBaseline": { "minimum": 0 }, "runtimeState": "INACTIVE" },
+  "entityState": { "expectedEntityCount": 0, "authority": "mapit_getallusers_pc_db" },
+  "notes": "Contract only. This file does not alter Haunted sequence or reward data."
+}

@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "persistent-agent-scenario.schema.json",
+  "title": "Persistent Agent Runtime Scenario Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "scenarioId", "characterId", "accountId", "freshCharacter",
+    "expectedLevel", "expectedJob", "expectedMap", "expectedZeny", "expectedOwnership",
+    "expectedMode", "questState", "charVars", "inventory", "cooldowns", "rewardBaseline",
+    "agentState", "entityState"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "scenarioId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]+$" },
+    "characterId": { "$ref": "#/$defs/boundPositiveInteger" },
+    "accountId": { "$ref": "#/$defs/boundPositiveInteger" },
+    "freshCharacter": { "type": "boolean" },
+    "expectedLevel": { "$ref": "#/$defs/range" },
+    "expectedJob": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed"],
+      "properties": { "allowed": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/integerOrBinding" } } }
+    },
+    "expectedMap": { "type": "string", "minLength": 1 },
+    "expectedZeny": { "$ref": "#/$defs/range" },
+    "expectedOwnership": { "enum": ["OPENKORE", "SERVER_AGENT", "CLIENT"] },
+    "expectedMode": { "type": "string", "minLength": 1 },
+    "questState": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["questId", "expectedState"],
+        "properties": { "questId": { "$ref": "#/$defs/positiveIntegerOrBinding" }, "expectedState": { "type": "string" } }
+      }
+    },
+    "charVars": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "expectedValue"],
+        "properties": { "name": { "type": "string", "minLength": 1 }, "expectedValue": { "type": ["integer", "string", "null"] } }
+      }
+    },
+    "inventory": { "type": "array", "items": { "$ref": "#/$defs/itemCount" } },
+    "cooldowns": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "id"],
+        "properties": {
+          "kind": { "enum": ["item", "skill"] }, "id": { "$ref": "#/$defs/positiveIntegerOrBinding" },
+          "expectedClear": { "type": "boolean" }, "expectedActive": { "type": "boolean" },
+          "allowedRemainingMs": { "type": "integer", "minimum": 0 },
+          "expectedRemainingMs": { "$ref": "#/$defs/range" }
+        },
+        "oneOf": [{ "required": ["expectedClear"] }, { "required": ["expectedActive"] }]
+      }
+    },
+    "rewardBaseline": { "type": "array", "items": { "$ref": "#/$defs/itemCount" } },
+    "agentState": {
+      "type": "object", "additionalProperties": false,
+      "required": ["activeTaskExpected", "sequenceExpected", "revisionBaseline", "runtimeState"],
+      "properties": {
+        "activeTaskExpected": { "type": "boolean" }, "sequenceExpected": { "type": ["string", "null"] },
+        "revisionBaseline": { "$ref": "#/$defs/range" }, "runtimeState": { "type": "string" }
+      }
+    },
+    "entityState": {
+      "type": "object", "additionalProperties": false,
+      "required": ["expectedEntityCount", "authority"],
+      "properties": {
+        "expectedEntityCount": { "type": "integer", "minimum": 0 },
+        "authority": { "const": "mapit_getallusers_pc_db" }
+      }
+    },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "integerOrBinding": { "oneOf": [{ "type": "integer" }, { "type": "string", "pattern": "^\\$\\{[A-Z][A-Z0-9_]*\\}$" }] },
+    "positiveIntegerOrBinding": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "string", "pattern": "^\\$\\{[A-Z][A-Z0-9_]*\\}$" }] },
+    "boundPositiveInteger": { "$ref": "#/$defs/positiveIntegerOrBinding" },
+    "range": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "exact": { "$ref": "#/$defs/integerOrBinding" }, "minimum": { "$ref": "#/$defs/integerOrBinding" }, "maximum": { "$ref": "#/$defs/integerOrBinding" } },
+      "minProperties": 1
+    },
+    "itemCount": {
+      "type": "object", "additionalProperties": false, "required": ["itemId"],
+      "properties": { "itemId": { "$ref": "#/$defs/positiveIntegerOrBinding" }, "exact": { "$ref": "#/$defs/integerOrBinding" }, "minimum": { "$ref": "#/$defs/integerOrBinding" }, "maximum": { "$ref": "#/$defs/integerOrBinding" } }
+    }
+  }
+}

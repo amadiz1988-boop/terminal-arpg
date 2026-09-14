@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "ownership-collision",
+  "characterId": "${OWNERSHIP_COLLISION_CID}",
+  "accountId": "${OWNERSHIP_COLLISION_AID}",
+  "freshCharacter": true,
+  "expectedLevel": { "minimum": 1 },
+  "expectedJob": { "allowed": [0, 1, 2, 3, 4, 5, 6] },
+  "expectedMap": "${OWNERSHIP_COLLISION_MAP}",
+  "expectedZeny": { "minimum": 0 },
+  "expectedOwnership": "OPENKORE",
+  "expectedMode": "PERSISTENT_IDLE",
+  "questState": [],
+  "charVars": [],
+  "inventory": [],
+  "cooldowns": [],
+  "rewardBaseline": [],
+  "agentState": { "activeTaskExpected": false, "sequenceExpected": null, "revisionBaseline": { "minimum": 0 }, "runtimeState": "INACTIVE" },
+  "entityState": { "expectedEntityCount": 1, "authority": "mapit_getallusers_pc_db" },
+  "notes": "Snapshot is taken while the isolated OpenKore controller is the single live entity."
+}

@@ -150,8 +150,8 @@
   ],
   "toolFiles": [
     { "path": "scripts/persistent-agent-provenance.mjs", "expectedSha256": "3325286684A04581FE1BB25D94614C83DA23604D03BB25405B89C383AA7A8FED" },
-    { "path": "package.json", "expectedSha256": "EB771C3371C1FC8667F0989AE488ABFCA41E13FC8784F4E376DB4ADE031AD8F6" },
-    { "path": ".gitattributes", "expectedSha256": "D3598FE1218CA0C6E2CBC8CF170AF5EA560F42E9B7B06074FC73F956200661B8" }
+    { "path": "package.json", "expectedSha256": "264CC5595BC7C0EB3F473E4BCAE6850B7258383AFF7AA59DC4BB38D25E0D08F0" },
+    { "path": ".gitattributes", "expectedSha256": "A5793CF59D207C6E2C1F38E7AE495C9B4175AD13374977A16E38997BDAAEAF59" }
   ],
   "rAthenaBaseFiles": [
     {

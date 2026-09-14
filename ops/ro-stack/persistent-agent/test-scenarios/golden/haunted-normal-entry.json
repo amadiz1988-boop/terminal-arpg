@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "haunted-normal-entry",
+  "characterId": "${HAUNTED_ENTRY_CID}",
+  "accountId": "${HAUNTED_ENTRY_AID}",
+  "freshCharacter": true,
+  "expectedLevel": { "minimum": "${HAUNTED_MIN_LEVEL}" },
+  "expectedJob": { "allowed": ["${HAUNTED_JOB_ID}"] },
+  "expectedMap": "${HAUNTED_ENTRY_MAP}",
+  "expectedZeny": { "minimum": "${HAUNTED_MIN_ZENY}" },
+  "expectedOwnership": "OPENKORE",
+  "expectedMode": "PERSISTENT_IDLE",
+  "questState": [{ "questId": "${HAUNTED_QUEST_ID}", "expectedState": "ABSENT" }],
+  "charVars": [],
+  "inventory": [],
+  "cooldowns": [],
+  "rewardBaseline": [],
+  "agentState": { "activeTaskExpected": false, "sequenceExpected": null, "revisionBaseline": { "minimum": 0 }, "runtimeState": "INACTIVE" },
+  "entityState": { "expectedEntityCount": 0, "authority": "mapit_getallusers_pc_db" },
+  "notes": "Contract only. Haunted production data remains owned by workline B."
+}

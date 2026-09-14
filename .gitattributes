@@ -9,4 +9,6 @@ ops/ro-stack/persistent-agent/canonical/rathena/**/*.filters text eol=crlf
 ops/ro-stack/persistent-agent/canonical/rathena/** whitespace=-trailing-space,-space-before-tab
 ops/ro-stack/sql/*persistent-agent*.sql text eol=lf
 scripts/persistent-agent-provenance.mjs text eol=lf
+scripts/persistent-agent-precondition.mjs text eol=lf
+scripts/test-persistent-agent-precondition.mjs text eol=lf
 docs/persistent-agent-*.md text eol=lf

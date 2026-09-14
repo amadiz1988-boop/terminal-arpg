@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "haunted-kill-search",
+  "characterId": "${HAUNTED_KILL_CID}",
+  "accountId": "${HAUNTED_KILL_AID}",
+  "freshCharacter": true,
+  "expectedLevel": { "minimum": "${HAUNTED_MIN_LEVEL}" },
+  "expectedJob": { "allowed": ["${HAUNTED_JOB_ID}"] },
+  "expectedMap": "${HAUNTED_KILL_START_MAP}",
+  "expectedZeny": { "minimum": "${HAUNTED_MIN_ZENY}" },
+  "expectedOwnership": "OPENKORE",
+  "expectedMode": "PERSISTENT_IDLE",
+  "questState": [{ "questId": "${HAUNTED_QUEST_ID}", "expectedState": "${HAUNTED_KILL_BASELINE_STATE}" }],
+  "charVars": [],
+  "inventory": [],
+  "cooldowns": [],
+  "rewardBaseline": [],
+  "agentState": { "activeTaskExpected": false, "sequenceExpected": null, "revisionBaseline": { "minimum": 0 }, "runtimeState": "INACTIVE" },
+  "entityState": { "expectedEntityCount": 0, "authority": "mapit_getallusers_pc_db" },
+  "notes": "Contract only. Bindings must come from the selected immutable Haunted candidate."
+}

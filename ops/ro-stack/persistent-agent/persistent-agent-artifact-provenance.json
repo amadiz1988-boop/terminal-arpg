@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "binaryName": "map-server.exe",
   "binarySha256": "1CFC19EE14620D448D5993B1F3D86ED2F175EC08FEF1F0EC2FC7B90E1C2D0AFC",
-  "sourceManifestSha256": "98E73C737B0818E2417A27473331A9FC40E16BEB7765BAFE1AD6D26FBB1FDAE5",
+  "sourceManifestSha256": "CBCB114967EE0C6957642FEA74CF4F034EA390612DA093682394ACFE3BBCA58B",
   "buildConfiguration": "Release|x64",
   "compiler": "Visual Studio 2022 17.14.37628.2",
   "toolchain": "DefaultPlatformToolset",

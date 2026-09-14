@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "quarantine-safe-release",
+  "characterId": "${QUARANTINE_RELEASE_CID}",
+  "accountId": "${QUARANTINE_RELEASE_AID}",
+  "freshCharacter": false,
+  "expectedLevel": { "minimum": 1 },
+  "expectedJob": { "allowed": [0, 1, 2, 3, 4, 5, 6] },
+  "expectedMap": "${QUARANTINE_RELEASE_MAP}",
+  "expectedZeny": { "minimum": 0 },
+  "expectedOwnership": "SERVER_AGENT",
+  "expectedMode": "PERSISTENT_IDLE",
+  "questState": [],
+  "charVars": [],
+  "inventory": [],
+  "cooldowns": [],
+  "rewardBaseline": [],
+  "agentState": { "activeTaskExpected": false, "sequenceExpected": null, "revisionBaseline": { "minimum": 1 }, "runtimeState": "QUARANTINED" },
+  "entityState": { "expectedEntityCount": 0, "authority": "mapit_getallusers_pc_db" }
+}

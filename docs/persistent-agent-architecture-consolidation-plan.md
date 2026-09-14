@@ -410,3 +410,15 @@ persistent_agent/
 `npm run persistent-agent:preflight`提供未來CI可直接呼叫的deterministic gate，覆蓋manifest parse、clean reconstruction、patch regenerate、apply/reverse apply、source hash、Git tracking、artifact provenance、test contamination與absolute-path、stale-patch、modified-source negative tests。正式操作與hash policy記錄於`docs/persistent-agent-build-provenance.md`。
 
 PR-1不納入B工作線的Haunted、Condition AST與roaming delta，也不修改C工作線的Dashboard scalability內容。下一個Consolidation PR可依原計畫進入execution epoch與callback cancellation；開始前需先把本PR整合到各工作線並更新manifest hashes。
+
+## 20. Consolidation PR-2: Deterministic Test Character Provisioning
+
+狀態：**IMPLEMENTED**。範圍只包含TEST_ONLY scenario contract、read-only precondition validator、本機CID/AID reservation、evidence metadata、component/negative tests與文件。Persistent Agent、ownership、restart、Quest Executor、Dashboard及rAthena production runtime semantics變更為零。
+
+正式contract位於`ops/ro-stack/persistent-agent/test-scenarios/`。Scenario宣告identity、角色條件、native quest/char var/inventory/cooldown、reward baseline、Agent state與native entity count。測試身份用單次bindings解析，canonical template不保存CID/AID或secret。SETUP與VALIDATE分離；validator只接受authority snapshot，不修正資料。
+
+`.local/persistent-agent-test-reservations.json`提供TEST_ONLY獨占reservation。相同CID或AID的並行reservation回`CID_ALREADY_RESERVED`；token匹配才能release，過期項目有明確cleanup。任一baseline mismatch固定回`TEST_NOT_STARTED / PRECONDITION_FAIL`，且不進runtime execution。
+
+Component gate驗證9份golden scenario及8個負面案例：重複reservation、錯誤`para_suv01`、Zeny不足、native cooldown active、stale quest、active ownership、entity count mismatch、reward baseline mismatch。負面案例均確認reservation清除及runtime未啟動。Evidence會從PR-1 manifest與artifact provenance自動記錄repository、rAthena、patch、manifest與binary identity。
+
+操作合約與authority矩陣記錄於`docs/persistent-agent-test-provisioning.md`。本PR只完成component層驗證，沒有將fixture結果標成Course A或Haunted runtime PASS。下一個consolidation工作可進入ExecutionEpoch與callback cancellation，且所有runtime matrix應先使用本gate。

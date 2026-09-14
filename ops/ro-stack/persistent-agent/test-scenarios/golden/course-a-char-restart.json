@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "course-a-char-restart",
+  "characterId": "${COURSE_A_CHAR_RESTART_CID}",
+  "accountId": "${COURSE_A_CHAR_RESTART_AID}",
+  "freshCharacter": true,
+  "expectedLevel": { "minimum": 12 },
+  "expectedJob": { "allowed": [0, 1, 2, 3, 4, 5, 6] },
+  "expectedMap": "moc_para01",
+  "expectedZeny": { "minimum": "${COURSE_A_MIN_ZENY}" },
+  "expectedOwnership": "OPENKORE",
+  "expectedMode": "PERSISTENT_IDLE",
+  "questState": [{ "questId": 7128, "expectedState": "ABSENT" }, { "questId": 7129, "expectedState": "ABSENT" }, { "questId": 7130, "expectedState": "ABSENT" }, { "questId": 7131, "expectedState": "ABSENT" }, { "questId": 7132, "expectedState": "ABSENT" }],
+  "charVars": [{ "name": "para_suv01", "expectedValue": 0 }],
+  "inventory": [{ "itemId": 22508, "minimum": 1 }],
+  "cooldowns": [{ "kind": "item", "id": 22508, "expectedClear": true, "allowedRemainingMs": 0 }],
+  "rewardBaseline": [{ "itemId": 5583, "exact": 0 }, { "itemId": 2560, "exact": 0 }, { "itemId": 2456, "exact": 0 }, { "itemId": 15009, "exact": 0 }],
+  "agentState": { "activeTaskExpected": false, "sequenceExpected": null, "revisionBaseline": { "minimum": 0 }, "runtimeState": "INACTIVE" },
+  "entityState": { "expectedEntityCount": 0, "authority": "mapit_getallusers_pc_db" }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "persistent-agent-state-snapshot.schema.json",
+  "title": "Authoritative Persistent Agent Test State Snapshot",
+  "type": "object",
+  "required": ["schemaVersion", "capturedAt", "characterId", "accountId", "character", "questState", "charVars", "inventory", "cooldowns", "agentState", "entityState"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "capturedAt": { "type": "string", "format": "date-time" },
+    "characterId": { "type": "integer", "minimum": 1 },
+    "accountId": { "type": "integer", "minimum": 1 },
+    "character": { "type": "object", "required": ["level", "job", "map", "zeny", "online"] },
+    "questState": { "type": "array" },
+    "charVars": { "type": "array" },
+    "inventory": { "type": "array" },
+    "cooldowns": { "type": "array" },
+    "agentState": { "type": "object", "required": ["ownership", "mode", "activeTask", "sequenceId", "revision", "runtimeState"] },
+    "entityState": {
+      "type": "object", "required": ["matchingEntityCount", "authority"],
+      "properties": { "matchingEntityCount": { "type": "integer", "minimum": 0 }, "authority": { "const": "mapit_getallusers_pc_db" } }
+    }
+  }
+}
