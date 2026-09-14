@@ -1,5 +1,5 @@
 diff --git a/src/map/persistent_agent.cpp b/src/map/persistent_agent.cpp
-index 15bc063..25af153 100644
+index 15bc063..875ae0a 100644
 --- a/src/map/persistent_agent.cpp
 +++ b/src/map/persistent_agent.cpp
 @@ -282,6 +282,7 @@ struct PersistentAgentRuntime {
@@ -18,7 +18,15 @@ index 15bc063..25af153 100644
  std::unordered_set<std::string> farm_map_allowlist;
  std::unordered_set<int32> farm_mob_allowlist;
  std::unordered_set<std::string> navigation_map_allowlist;
-@@ -474,6 +476,16 @@ void load_config() {
+@@ -318,6 +320,7 @@ bool configured = false;
+ bool enabled = false;
+ bool shutting_down = false;
+ bool timer_registered = false;
++bool char_server_available = false;
+ bool loot_capability_enabled = false;
+ bool skill_capability_enabled = false;
+ bool survival_capability_enabled = false;
+@@ -474,6 +477,16 @@ void load_config() {
  				allowlist.insert(account_id);
  		}
  	}
@@ -35,7 +43,7 @@ index 15bc063..25af153 100644
  	const char* map_value = getenv("PERSISTENT_AGENT_FARM_MAPS");
  	if (map_value != nullptr) {
  		std::stringstream values(map_value);
-@@ -600,6 +612,42 @@ void load_config() {
+@@ -600,6 +613,42 @@ void load_config() {
  	}
  }
  
@@ -78,7 +86,7 @@ index 15bc063..25af153 100644
  bool parse_farm_payload(const std::string& text, std::string& target_map, int32& mob_id, bool& loot_enabled,
  	bool& skill_enabled, uint16& skill_id, bool& survival_enabled, bool& death_recovery_enabled) {
  	try {
-@@ -1722,15 +1770,25 @@ bool activate_navigation_runtime(PersistentAgentRuntime& runtime, const std::str
+@@ -1722,15 +1771,25 @@ bool activate_navigation_runtime(PersistentAgentRuntime& runtime, const std::str
  	uint32 start_step = 0;
  	if (restored) {
  		bool found = false;
@@ -106,7 +114,7 @@ index 15bc063..25af153 100644
  	} else if (route.front().map != current_map) {
  		return false;
  	}
-@@ -2120,6 +2168,8 @@ bool activate_quest_sequence_runtime(PersistentAgentRuntime& runtime, const std:
+@@ -2120,6 +2179,8 @@ bool activate_quest_sequence_runtime(PersistentAgentRuntime& runtime, const std:
  	runtime.quest_sequence_active = true;
  	runtime.quest_task_id = request.task_id;
  	runtime.quest_sequence_id = request.sequence_id;
@@ -115,7 +123,7 @@ index 15bc063..25af153 100644
  	runtime.quest_sequence_steps = std::move(request.steps);
  	runtime.quest_sequence_item_baseline = std::move(request.item_baseline);
  	runtime.quest_sequence_base_exp_baseline = request.base_exp_baseline;
-@@ -2136,9 +2196,11 @@ bool activate_quest_sequence_runtime(PersistentAgentRuntime& runtime, const std:
+@@ -2136,9 +2197,11 @@ bool activate_quest_sequence_runtime(PersistentAgentRuntime& runtime, const std:
  	const uint32 saved_step = step;
  	if (step > runtime.quest_sequence_steps.size())
  		return false;
@@ -129,7 +137,7 @@ index 15bc063..25af153 100644
  		uint32 recovered = step;
  		for (uint32 i = step; i < runtime.quest_sequence_steps.size(); ++i)
  			if (quest_sequence_checkpoint_matches(runtime, runtime.quest_sequence_steps[i]))
-@@ -2184,6 +2234,11 @@ void fail_quest(PersistentAgentRuntime& runtime, const char* reason) {
+@@ -2184,6 +2247,11 @@ void fail_quest(PersistentAgentRuntime& runtime, const char* reason) {
  	}
  	pc_makesavestatus(runtime.sd);
  	chrif_save(runtime.sd, CSAVE_NORMAL | CSAVE_INVENTORY | CSAVE_CART);
@@ -141,7 +149,7 @@ index 15bc063..25af153 100644
  	ShowWarning("PersistentAgent: QUEST_FAILED cid=%u task=%" PRIu64 " quest=%d phase=%s reason=%s entity=1 revision=%" PRIu64 ".\n",
  		runtime.record.char_id, runtime.quest_task_id, runtime.quest_id, quest_phase_name(phase),
  		reason, runtime.record.revision);
-@@ -2398,6 +2453,8 @@ void complete_navigation(PersistentAgentRuntime& runtime, uint64 token) {
+@@ -2398,6 +2466,8 @@ void complete_navigation(PersistentAgentRuntime& runtime, uint64 token) {
  
  void quarantine(PersistentAgentRuntime& runtime, const char* reason) {
  	persistent_agent_state_mark_quarantined(runtime.record, reason);
@@ -150,7 +158,7 @@ index 15bc063..25af153 100644
  	ShowError("PersistentAgent: QUARANTINED aid=%u cid=%u reason=%s.\n",
  		runtime.record.account_id, runtime.record.char_id, reason);
  }
-@@ -2420,6 +2477,8 @@ bool attach(PersistentAgentRuntime& runtime) {
+@@ -2420,6 +2490,8 @@ bool attach(PersistentAgentRuntime& runtime) {
  		}
  		ShowStatus("PersistentAgent: OWNERSHIP_CONFIRMED command=%s action=claim_agent aid=%u cid=%u revision=%" PRIu64 ".\n",
  			runtime.claim_command_id.c_str(), runtime.record.account_id, runtime.record.char_id, runtime.record.revision);
@@ -159,7 +167,7 @@ index 15bc063..25af153 100644
  		runtime.claim_command_id.clear();
  	}
  	if (runtime.record.agent_mode == "AUTO_FARM") {
-@@ -2532,7 +2591,8 @@ bool request_load(PersistentAgentRecord record, const std::string& claim_command
+@@ -2532,7 +2604,8 @@ bool request_load(PersistentAgentRecord record, const std::string& claim_command
  		ShowWarning("PersistentAgent: duplicate CID load rejected cid=%u.\n", record.char_id);
  		return false;
  	}
@@ -169,7 +177,7 @@ index 15bc063..25af153 100644
  		quarantine(stored, record.character_exists ? "ACCOUNT_NOT_ALLOWLISTED" : "CHARACTER_NOT_FOUND");
  		return false;
  	}
-@@ -2540,11 +2600,15 @@ bool request_load(PersistentAgentRecord record, const std::string& claim_command
+@@ -2540,11 +2613,15 @@ bool request_load(PersistentAgentRecord record, const std::string& claim_command
  		quarantine(stored, "DUPLICATE_OWNERSHIP");
  		return false;
  	}
@@ -185,7 +193,7 @@ index 15bc063..25af153 100644
  	if (reclaimed_stale_online)
  		ShowStatus("PersistentAgent: CLEAN_SHUTDOWN_RECLAIMED aid=%u cid=%u instance=%s revision=%" PRIu64 ".\n",
  			stored.record.account_id, stored.record.char_id, runtime_instance_id.c_str(), stored.record.revision);
-@@ -2568,6 +2632,10 @@ bool request_load(PersistentAgentRecord record, const std::string& claim_command
+@@ -2568,6 +2645,10 @@ bool request_load(PersistentAgentRecord record, const std::string& claim_command
  
  void reject_command(const PersistentAgentCommand& command, PersistentOwnershipResult result, uint64 revision) {
  	persistent_agent_state_reject_command(command, result, revision);
@@ -196,7 +204,7 @@ index 15bc063..25af153 100644
  	ShowWarning("PersistentAgent: OWNERSHIP_REJECTED command=%s action=%s cid=%u reason=%s revision=%" PRIu64 ".\n",
  		command.command_id.c_str(), command.action.c_str(), command.char_id,
  		persistent_agent_ownership_reason(result), revision);
-@@ -2585,7 +2653,17 @@ void process_claim(const PersistentAgentCommand& command) {
+@@ -2585,7 +2666,17 @@ void process_claim(const PersistentAgentCommand& command) {
  		reject_command(command, PersistentOwnershipResult::INVALID_TRANSITION, 0);
  		return;
  	}
@@ -215,7 +223,35 @@ index 15bc063..25af153 100644
  		reject_command(command, PersistentOwnershipResult::OWNERSHIP_CONFLICT, before.revision);
  		return;
  	}
-@@ -2965,6 +3043,15 @@ void process_start_quest_sequence(const PersistentAgentCommand& command) {
+@@ -2616,6 +2707,17 @@ void process_claim(const PersistentAgentCommand& command) {
+ 
+ void process_release(const PersistentAgentCommand& command) {
+ 	auto existing = runtimes.find(command.char_id);
++	PersistentAgentRecord before;
++	if (persistent_agent_state_load(command.char_id, before) && before.ownership_state == "QUARANTINED") {
++		const bool local_runtime_active = existing != runtimes.end() &&
++			(existing->second.sd != nullptr || existing->second.resident || existing->second.auth_pending ||
++				existing->second.releasing || existing->second.farm_active || existing->second.navigation_active ||
++				existing->second.npc_active || existing->second.service_active || existing->second.quest_active);
++		if (local_runtime_active || map_id2sd(before.account_id) != nullptr || chrif_search(before.account_id) != nullptr) {
++			reject_command(command, PersistentOwnershipResult::OWNERSHIP_CONFLICT, before.revision);
++			return;
++		}
++	}
+ 	bool resume_farm_on_failure = false;
+ 	if (existing != runtimes.end() && existing->second.farm_active &&
+ 		existing->second.record.revision == command.expected_revision) {
+@@ -2630,6 +2732,9 @@ void process_release(const PersistentAgentCommand& command) {
+ 		reject_command(command, result, record.revision);
+ 		return;
+ 	}
++	if (record.runtime_state == "QUARANTINED")
++		ShowStatus("PersistentAgent: QUARANTINE_RELEASE_ACCEPTED command=%s aid=%u cid=%u revision=%" PRIu64 ".\n",
++			command.command_id.c_str(), record.account_id, record.char_id, record.revision);
+ 	ShowStatus("PersistentAgent: OWNERSHIP_ACCEPTED command=%s action=release_agent aid=%u cid=%u state=RELEASING_AGENT revision=%" PRIu64 ".\n",
+ 		command.command_id.c_str(), record.account_id, record.char_id, record.revision);
+ 	auto runtime = runtimes.find(command.char_id);
+@@ -2965,6 +3070,15 @@ void process_start_quest_sequence(const PersistentAgentCommand& command) {
  		reject_command_reason(command, "QUEST_SEQUENCE_INVALID", runtime.record.revision);
  		return;
  	}
@@ -231,7 +267,7 @@ index 15bc063..25af153 100644
  	for (const QuestSequenceStep& step : request.steps) {
  		if (step.type != QuestSequenceStepType::CONFIRM_REWARD || step.rewards.empty())
  			continue;
-@@ -3006,6 +3093,9 @@ void process_start_quest_sequence(const PersistentAgentCommand& command) {
+@@ -3006,6 +3120,9 @@ void process_start_quest_sequence(const PersistentAgentCommand& command) {
  		stop_quest_runtime(runtime, true);
  		quarantine(runtime, "QUEST_SEQUENCE_START_CONFIRM_FAILED");
  	}
@@ -241,7 +277,18 @@ index 15bc063..25af153 100644
  }
  
  void process_stop_farm(const PersistentAgentCommand& command) {
-@@ -3254,6 +3344,12 @@ void complete_quest_sequence(PersistentAgentRuntime& runtime) {
+@@ -3124,6 +3241,10 @@ void process_commands() {
+ static TIMER_FUNC(persistent_agent_npc_tick) {
+ 	if (shutting_down)
+ 		return 0;
++	if (!char_server_available) {
++		add_timer(gettick() + 250, persistent_agent_npc_tick, 0, 0);
++		return 0;
++	}
+ 	for (auto& pair : runtimes) {
+ 		PersistentAgentRuntime& runtime = pair.second;
+ 		map_session_data* sd = runtime.sd;
+@@ -3254,6 +3375,12 @@ void complete_quest_sequence(PersistentAgentRuntime& runtime) {
  		quarantine(runtime, "QUEST_SEQUENCE_COMPLETE_STATE_CAS_FAILED");
  		return;
  	}
@@ -254,7 +301,62 @@ index 15bc063..25af153 100644
  	ShowStatus("PersistentAgent: QUEST_SEQUENCE_COMPLETE cid=%u task=%" PRIu64 " sequence=%s steps=%u base_exp=%" PRIu64 " job_exp=%" PRIu64 " zeny=%d mode=PERSISTENT_IDLE fd=%d entity=1 revision=%" PRIu64 ".\n",
  		runtime.record.char_id, task_id, sequence_id.c_str(), steps, sd->status.base_exp,
  		sd->status.job_exp, sd->status.zeny, sd->fd, runtime.record.revision);
-@@ -4329,6 +4425,22 @@ static TIMER_FUNC(persistent_agent_poll) {
+@@ -3576,6 +3703,10 @@ void process_quest_sequence_step(PersistentAgentRuntime& runtime) {
+ static TIMER_FUNC(persistent_agent_quest_tick) {
+ 	if (shutting_down)
+ 		return 0;
++	if (!char_server_available) {
++		add_timer(gettick() + 250, persistent_agent_quest_tick, 0, 0);
++		return 0;
++	}
+ 	for (auto& pair : runtimes) {
+ 		PersistentAgentRuntime& runtime = pair.second;
+ 		map_session_data* sd = runtime.sd;
+@@ -3829,6 +3960,10 @@ static TIMER_FUNC(persistent_agent_quest_tick) {
+ static TIMER_FUNC(persistent_agent_service_tick) {
+ 	if (shutting_down)
+ 		return 0;
++	if (!char_server_available) {
++		add_timer(gettick() + 250, persistent_agent_service_tick, 0, 0);
++		return 0;
++	}
+ 	for (auto& pair : runtimes) {
+ 		PersistentAgentRuntime& runtime = pair.second;
+ 		map_session_data* sd = runtime.sd;
+@@ -3942,6 +4077,10 @@ static TIMER_FUNC(persistent_agent_service_tick) {
+ static TIMER_FUNC(persistent_agent_navigation_tick) {
+ 	if (shutting_down)
+ 		return 0;
++	if (!char_server_available) {
++		add_timer(gettick() + 250, persistent_agent_navigation_tick, 0, 0);
++		return 0;
++	}
+ 	for (auto& pair : runtimes) {
+ 		PersistentAgentRuntime& runtime = pair.second;
+ 		map_session_data* sd = runtime.sd;
+@@ -4065,6 +4204,10 @@ static TIMER_FUNC(persistent_agent_navigation_tick) {
+ static TIMER_FUNC(persistent_agent_farm_tick) {
+ 	if (shutting_down)
+ 		return 0;
++	if (!char_server_available) {
++		add_timer(gettick() + 200, persistent_agent_farm_tick, 0, 0);
++		return 0;
++	}
+ 	for (auto& pair : runtimes) {
+ 		PersistentAgentRuntime& runtime = pair.second;
+ 		map_session_data* sd = runtime.sd;
+@@ -4297,6 +4440,10 @@ static TIMER_FUNC(persistent_agent_farm_tick) {
+ static TIMER_FUNC(persistent_agent_poll) {
+ 	if (shutting_down)
+ 		return 0;
++	if (!char_server_available) {
++		add_timer(gettick() + poll_ms, persistent_agent_poll, 0, 0);
++		return 0;
++	}
+ 	process_commands();
+ 	for (auto it = runtimes.begin(); it != runtimes.end();) {
+ 		PersistentAgentRuntime& runtime = it->second;
+@@ -4329,6 +4476,22 @@ static TIMER_FUNC(persistent_agent_poll) {
  			++it;
  			continue;
  		}
@@ -277,7 +379,7 @@ index 15bc063..25af153 100644
  		PersistentAgentRecord current;
  		if (!persistent_agent_state_load(runtime.record.char_id, current)) {
  			quarantine(runtime, "STATE_READ_FAILED");
-@@ -4353,7 +4465,7 @@ void persistent_agent_on_char_server_ready(bool first_ready) {
+@@ -4353,7 +4516,7 @@ void persistent_agent_on_char_server_ready(bool first_ready) {
  		ShowStatus("PersistentAgent: disabled.\n");
  		return;
  	}
@@ -286,11 +388,95 @@ index 15bc063..25af153 100644
  		ShowError("PersistentAgent: enabled with an empty allowlist; module disabled.\n");
  		enabled = false;
  		return;
+@@ -4368,6 +4531,37 @@ void persistent_agent_on_char_server_ready(bool first_ready) {
+ 		enabled = false;
+ 		return;
+ 	}
++	const bool reconnecting = !first_ready && !char_server_available;
++	char_server_available = true;
++	if (reconnecting) {
++		for (auto& pair : runtimes) {
++			PersistentAgentRuntime& runtime = pair.second;
++			map_session_data* sd = runtime.sd;
++			if (!runtime.resident || runtime.releasing || sd == nullptr)
++				continue;
++			PersistentAgentRecord current;
++			if (!persistent_agent_state_load(runtime.record.char_id, current) ||
++				current.control_owner != "SERVER_AGENT" || current.ownership_state != "SERVER_AGENT" ||
++				current.runtime_state != "ACTIVE" || current.runtime_instance_id != runtime_instance_id ||
++				current.revision != runtime.record.revision) {
++				quarantine(runtime, "CHAR_RECONNECT_RECONCILE_FAILED");
++				continue;
++			}
++			chrif_char_online(sd);
++			pc_makesavestatus(sd);
++			chrif_save(sd, CSAVE_NORMAL | CSAVE_INVENTORY | CSAVE_CART);
++			runtime.navigation_started_tick = gettick();
++			runtime.navigation_last_progress_tick = gettick();
++			runtime.npc_started_tick = gettick();
++			runtime.npc_last_progress_tick = gettick();
++			runtime.service_started_tick = gettick();
++			runtime.service_last_progress_tick = gettick();
++			runtime.quest_phase_started_tick = gettick();
++			ShowStatus("PersistentAgent: CHAR_RECONNECT_RECONCILED aid=%u cid=%u owner=SERVER_AGENT mode=%s revision=%" PRIu64 " entity=1 save_replayed=1.\n",
++				runtime.record.account_id, runtime.record.char_id, runtime.record.agent_mode.c_str(),
++				runtime.record.revision);
++		}
++	}
+ 	if (!timer_registered) {
+ 		add_timer_func_list(persistent_agent_poll, "persistent_agent_poll");
+ 		add_timer_func_list(persistent_agent_farm_tick, "persistent_agent_farm_tick");
+@@ -4406,8 +4600,33 @@ void persistent_agent_on_auth_complete(map_session_data* sd) {
+ }
+ 
+ void persistent_agent_on_char_server_disconnect() {
+-	if (enabled)
+-		ShowWarning("PersistentAgent: char-server disconnected; lifecycle mutations paused.\n");
++	if (!enabled || !char_server_available)
++		return;
++	char_server_available = false;
++	for (auto& pair : runtimes) {
++		PersistentAgentRuntime& runtime = pair.second;
++		map_session_data* sd = runtime.sd;
++		if (!runtime.resident || runtime.releasing || sd == nullptr)
++			continue;
++		const uint64 old_navigation_token = runtime.navigation_token;
++		unit_stop_attack(sd);
++		unit_stop_walking(sd, USW_ALL);
++		unit_skillcastcancel(sd, 0);
++		runtime.navigation_walk_started = false;
++		runtime.npc_walk_started = false;
++		runtime.service_walk_started = false;
++		runtime.quest_walk_started = false;
++		if (runtime.navigation_active) {
++			runtime.navigation_token++;
++			if (runtime.quest_navigation_active)
++				runtime.quest_navigation_token = runtime.navigation_token;
++		}
++		ShowWarning("PersistentAgent: CHAR_DISCONNECT_SAFE_PAUSED aid=%u cid=%u mode=%s revision=%" PRIu64
++			" token=%" PRIu64 "->%" PRIu64 " entity=1.\n", runtime.record.account_id,
++			runtime.record.char_id, runtime.record.agent_mode.c_str(), runtime.record.revision,
++			old_navigation_token, runtime.navigation_token);
++	}
++	ShowWarning("PersistentAgent: char-server disconnected; commands, movement, combat, NPC and quest mutations paused.\n");
+ }
+ 
+ void persistent_agent_prepare_shutdown() {
 diff --git a/src/map/persistent_agent_state.cpp b/src/map/persistent_agent_state.cpp
-index 5c9424f..91f6144 100644
+index 5c9424f..3a61b70 100644
 --- a/src/map/persistent_agent_state.cpp
 +++ b/src/map/persistent_agent_state.cpp
-@@ -111,13 +111,14 @@ bool update_revision(PersistentAgentRecord& record, const char* assignments) {
+@@ -88,6 +88,9 @@ PersistentOwnershipResult classify_release_failure(const PersistentAgentCommand&
+ 		return PersistentOwnershipResult::STALE_REVISION;
+ 	if (record.control_owner != "SERVER_AGENT")
+ 		return PersistentOwnershipResult::AGENT_NOT_OWNER;
++	if (record.ownership_state == "QUARANTINED" && record.agent_enabled)
++		return record.character_online ? PersistentOwnershipResult::OWNERSHIP_CONFLICT
++			: PersistentOwnershipResult::INVALID_TRANSITION;
+ 	if (record.ownership_state != "SERVER_AGENT" || !record.agent_enabled)
+ 		return PersistentOwnershipResult::INVALID_TRANSITION;
+ 	return PersistentOwnershipResult::OWNERSHIP_CONFLICT;
+@@ -111,13 +114,14 @@ bool update_revision(PersistentAgentRecord& record, const char* assignments) {
  bool persistent_agent_state_schema_ready() {
  	if (Sql_Query(mmysql_handle,
  		"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
@@ -307,7 +493,7 @@ index 5c9424f..91f6144 100644
  	Sql_FreeResult(mmysql_handle);
  	if (!ready)
  		return false;
-@@ -144,6 +145,51 @@ bool persistent_agent_state_schema_ready() {
+@@ -144,6 +148,51 @@ bool persistent_agent_state_schema_ready() {
  	return ready;
  }
  
@@ -359,6 +545,25 @@ index 5c9424f..91f6144 100644
  bool persistent_agent_state_create_runtime_instance(std::string& instance_id) {
  	if (Sql_QueryStr(mmysql_handle, "SELECT UUID()") == SQL_ERROR) {
  		Sql_ShowDebug(mmysql_handle);
+@@ -442,10 +491,14 @@ bool persistent_agent_state_begin_release(const PersistentAgentCommand& command,
+ 		return false;
+ 	}
+ 	if (Sql_Query(mmysql_handle,
+-		"UPDATE `persistent_agent_state` SET `ownership_state`='RELEASING_AGENT',`agent_mode`='PERSISTENT_IDLE',"
+-		"`last_command_id`='%s',`last_error_code`=NULL,`revision`=`revision`+1,`updated_at`=CURRENT_TIMESTAMP(3) "
+-		"WHERE `char_id`='%u' AND `revision`='%" PRIu64 "' AND `state_version`=2 "
+-		"AND `agent_enabled`=1 AND `control_owner`='SERVER_AGENT' AND `ownership_state`='SERVER_AGENT'",
++		"UPDATE `persistent_agent_state` s INNER JOIN `char` c ON c.`char_id`=s.`char_id` "
++		"SET s.`ownership_state`='RELEASING_AGENT',s.`agent_mode`='PERSISTENT_IDLE',"
++		"s.`last_command_id`='%s',s.`last_error_code`=NULL,s.`revision`=s.`revision`+1,"
++		"s.`updated_at`=CURRENT_TIMESTAMP(3) "
++		"WHERE s.`char_id`='%u' AND s.`revision`='%" PRIu64 "' AND s.`state_version`=2 "
++		"AND s.`agent_enabled`=1 AND s.`control_owner`='SERVER_AGENT' AND "
++		"(s.`ownership_state`='SERVER_AGENT' OR (s.`ownership_state`='QUARANTINED' "
++		"AND s.`runtime_state`='QUARANTINED' AND c.`online`=0))",
+ 		command_id.c_str(), command.char_id, command.expected_revision) == SQL_ERROR) {
+ 		Sql_ShowDebug(mmysql_handle);
+ 		transaction_finish(false);
 diff --git a/src/map/persistent_agent_state.hpp b/src/map/persistent_agent_state.hpp
 index 633cb05..f4e483d 100644
 --- a/src/map/persistent_agent_state.hpp
@@ -390,172 +595,3 @@ index 633cb05..f4e483d 100644
  bool persistent_agent_state_create_runtime_instance(std::string& instance_id);
  bool persistent_agent_state_load_enabled(std::vector<PersistentAgentRecord>& records);
  bool persistent_agent_state_load(uint32 char_id, PersistentAgentRecord& record);
-diff --git a/src/map/persistent_agent.cpp b/src/map/persistent_agent.cpp
---- a/src/map/persistent_agent.cpp
-+++ b/src/map/persistent_agent.cpp
-@@ -319,8 +319,9 @@ std::vector<uint16> recovery_skill_allowlist;
- bool configured = false;
- bool enabled = false;
- bool shutting_down = false;
- bool timer_registered = false;
-+bool char_server_available = false;
- bool loot_capability_enabled = false;
- bool skill_capability_enabled = false;
- bool survival_capability_enabled = false;
- bool death_recovery_capability_enabled = false;
-@@ -3225,8 +3226,12 @@ void process_commands() {
- 
- static TIMER_FUNC(persistent_agent_npc_tick) {
- 	if (shutting_down)
- 		return 0;
-+	if (!char_server_available) {
-+		add_timer(gettick() + 250, persistent_agent_npc_tick, 0, 0);
-+		return 0;
-+	}
- 	for (auto& pair : runtimes) {
- 		PersistentAgentRuntime& runtime = pair.second;
- 		map_session_data* sd = runtime.sd;
- 		if (!runtime.npc_active)
-@@ -3683,8 +3688,12 @@ void process_quest_sequence_step(PersistentAgentRuntime& runtime) {
- 
- static TIMER_FUNC(persistent_agent_quest_tick) {
- 	if (shutting_down)
- 		return 0;
-+	if (!char_server_available) {
-+		add_timer(gettick() + 250, persistent_agent_quest_tick, 0, 0);
-+		return 0;
-+	}
- 	for (auto& pair : runtimes) {
- 		PersistentAgentRuntime& runtime = pair.second;
- 		map_session_data* sd = runtime.sd;
- 		if (!runtime.quest_active)
-@@ -3936,8 +3945,12 @@ static TIMER_FUNC(persistent_agent_quest_tick) {
- 
- static TIMER_FUNC(persistent_agent_service_tick) {
- 	if (shutting_down)
- 		return 0;
-+	if (!char_server_available) {
-+		add_timer(gettick() + 250, persistent_agent_service_tick, 0, 0);
-+		return 0;
-+	}
- 	for (auto& pair : runtimes) {
- 		PersistentAgentRuntime& runtime = pair.second;
- 		map_session_data* sd = runtime.sd;
- 		if (!runtime.service_active)
-@@ -4049,8 +4062,12 @@ static TIMER_FUNC(persistent_agent_service_tick) {
- 
- static TIMER_FUNC(persistent_agent_navigation_tick) {
- 	if (shutting_down)
- 		return 0;
-+	if (!char_server_available) {
-+		add_timer(gettick() + 250, persistent_agent_navigation_tick, 0, 0);
-+		return 0;
-+	}
- 	for (auto& pair : runtimes) {
- 		PersistentAgentRuntime& runtime = pair.second;
- 		map_session_data* sd = runtime.sd;
- 		if (!runtime.navigation_active)
-@@ -4172,8 +4189,12 @@ static TIMER_FUNC(persistent_agent_navigation_tick) {
- 
- static TIMER_FUNC(persistent_agent_farm_tick) {
- 	if (shutting_down)
- 		return 0;
-+	if (!char_server_available) {
-+		add_timer(gettick() + 200, persistent_agent_farm_tick, 0, 0);
-+		return 0;
-+	}
- 	for (auto& pair : runtimes) {
- 		PersistentAgentRuntime& runtime = pair.second;
- 		map_session_data* sd = runtime.sd;
- 		if (!runtime.farm_active)
-@@ -4404,8 +4425,12 @@ static TIMER_FUNC(persistent_agent_farm_tick) {
- 
- static TIMER_FUNC(persistent_agent_poll) {
- 	if (shutting_down)
- 		return 0;
-+	if (!char_server_available) {
-+		add_timer(gettick() + poll_ms, persistent_agent_poll, 0, 0);
-+		return 0;
-+	}
- 	process_commands();
- 	for (auto it = runtimes.begin(); it != runtimes.end();) {
- 		PersistentAgentRuntime& runtime = it->second;
- 		if (runtime.releasing) {
-@@ -4491,8 +4516,39 @@ void persistent_agent_on_char_server_ready(bool first_ready) {
- 		ShowError("PersistentAgent: runtime instance creation failed; module disabled.\n");
- 		enabled = false;
- 		return;
- 	}
-+	const bool reconnecting = !first_ready && !char_server_available;
-+	char_server_available = true;
-+	if (reconnecting) {
-+		for (auto& pair : runtimes) {
-+			PersistentAgentRuntime& runtime = pair.second;
-+			map_session_data* sd = runtime.sd;
-+			if (!runtime.resident || runtime.releasing || sd == nullptr)
-+				continue;
-+			PersistentAgentRecord current;
-+			if (!persistent_agent_state_load(runtime.record.char_id, current) ||
-+				current.control_owner != "SERVER_AGENT" || current.ownership_state != "SERVER_AGENT" ||
-+				current.runtime_state != "ACTIVE" || current.runtime_instance_id != runtime_instance_id ||
-+				current.revision != runtime.record.revision) {
-+				quarantine(runtime, "CHAR_RECONNECT_RECONCILE_FAILED");
-+				continue;
-+			}
-+			chrif_char_online(sd);
-+			pc_makesavestatus(sd);
-+			chrif_save(sd, CSAVE_NORMAL | CSAVE_INVENTORY | CSAVE_CART);
-+			runtime.navigation_started_tick = gettick();
-+			runtime.navigation_last_progress_tick = gettick();
-+			runtime.npc_started_tick = gettick();
-+			runtime.npc_last_progress_tick = gettick();
-+			runtime.service_started_tick = gettick();
-+			runtime.service_last_progress_tick = gettick();
-+			runtime.quest_phase_started_tick = gettick();
-+			ShowStatus("PersistentAgent: CHAR_RECONNECT_RECONCILED aid=%u cid=%u owner=SERVER_AGENT mode=%s revision=%" PRIu64 " entity=1 save_replayed=1.\n",
-+				runtime.record.account_id, runtime.record.char_id, runtime.record.agent_mode.c_str(),
-+				runtime.record.revision);
-+		}
-+	}
- 	if (!timer_registered) {
- 		add_timer_func_list(persistent_agent_poll, "persistent_agent_poll");
- 		add_timer_func_list(persistent_agent_farm_tick, "persistent_agent_farm_tick");
- 		add_timer_func_list(persistent_agent_navigation_tick, "persistent_agent_navigation_tick");
-@@ -4529,10 +4585,35 @@ void persistent_agent_on_auth_complete(map_session_data* sd) {
- 		sd->status.account_id, sd->status.char_id, sd->fd);
- }
- 
- void persistent_agent_on_char_server_disconnect() {
--	if (enabled)
--		ShowWarning("PersistentAgent: char-server disconnected; lifecycle mutations paused.\n");
-+	if (!enabled || !char_server_available)
-+		return;
-+	char_server_available = false;
-+	for (auto& pair : runtimes) {
-+		PersistentAgentRuntime& runtime = pair.second;
-+		map_session_data* sd = runtime.sd;
-+		if (!runtime.resident || runtime.releasing || sd == nullptr)
-+			continue;
-+		const uint64 old_navigation_token = runtime.navigation_token;
-+		unit_stop_attack(sd);
-+		unit_stop_walking(sd, USW_ALL);
-+		unit_skillcastcancel(sd, 0);
-+		runtime.navigation_walk_started = false;
-+		runtime.npc_walk_started = false;
-+		runtime.service_walk_started = false;
-+		runtime.quest_walk_started = false;
-+		if (runtime.navigation_active) {
-+			runtime.navigation_token++;
-+			if (runtime.quest_navigation_active)
-+				runtime.quest_navigation_token = runtime.navigation_token;
-+		}
-+		ShowWarning("PersistentAgent: CHAR_DISCONNECT_SAFE_PAUSED aid=%u cid=%u mode=%s revision=%" PRIu64
-+			" token=%" PRIu64 "->%" PRIu64 " entity=1.\n", runtime.record.account_id,
-+			runtime.record.char_id, runtime.record.agent_mode.c_str(), runtime.record.revision,
-+			old_navigation_token, runtime.navigation_token);
-+	}
-+	ShowWarning("PersistentAgent: char-server disconnected; commands, movement, combat, NPC and quest mutations paused.\n");
- }
- 
- void persistent_agent_prepare_shutdown() {
- 	if (shutting_down)

@@ -1644,6 +1644,43 @@ Production PR 13 結論：**LIMITED ROLLOUT GO**。僅核准以 server-side glob
 
 Production PR 14 結論：**GO**。Course A controlled recovery matrix現已覆蓋map-server restart與active AUTO_QUEST char-server restart的GO_MAP、KILL_MONSTER、RETURN_NPC、reward前、reward後；核准範圍仍為PR13的LIMITED ROLLOUT，禁止擴大allowlist、Course等級或全量玩家。
 
+### 31. PR14 Follow-up: Map Restart Ownership Leak Root-Cause
+
+狀態：**targeted regression PASS；A2 Canary retry GO**。本輪只處理 controlled map restart 被誤執行為重疊第二 map-server，以及 `QUARANTINED` 無安全 release transition 造成的 ownership leak。AUTO_QUEST、Quest sequence、Eden script、Dashboard contract及 duplicate protection 均未改動。
+
+#### A2 failure timeline 與 collision identity
+
+| 時序 | ownership / mode / runtime | revision / online / entity | 證據 |
+| --- | --- | --- | --- |
+| restart 前 | `SERVER_AGENT / AUTO_QUEST / ACTIVE`，instance `3cb35336-afcf-11f1-9996-7c5079dfe165` | revision 6，online 1，entity 1 | `a2-before-map-restart.tsv`，updated `2026-09-14 08:15:13.996` |
+| 所謂 shutdown | state 未出現 `SHUTDOWN_PENDING` 或 `CLEAN_SHUTDOWN`，舊 map process 仍存活 | revision 6，online 1，entity 1 | `map-pr14-1.log`缺少`Shutting down`、`Terminating`、`Finished`及transcript end |
+| 新 map startup | wrapper於 `08:15:36`啟動第二process | incoming instance UUID未寫入log，故標示【資料不足，無法確認】 | `map-pr14-2-after-a2-restart.log` |
+| duplicate check | existing與incoming owner皆為`SERVER_AGENT`；incoming以revision 6檢查仍為ACTIVE的舊instance | 沒有第二次load/auth/entity | `08:15:42.751 DUPLICATE_OWNERSHIP` |
+| quarantine | row保留舊instance，`runtime_state=QUARANTINED` | revision 7，online 1，entity 0 | `a2-map-restart-failure-state.tsv`及native `@who3` |
+| typed release | `release_agent` command `9c257bd2-2b54-4ef6-89ab-881af471358e` | expected/result revision 7 | `REJECTED invalid_transition` |
+| failure final | `SERVER_AGENT / AUTO_QUEST / QUARANTINED` | revision 7，online 0，entity 0 | ownership殘留1 |
+
+Primary root cause為 Canary orchestration 以PowerShell transcript pipeline啟動新map-server前，未完成舊process的controlled shutdown。碰撞對象為仍存活的舊runtime instance與新啟動的第二map-server，屬真實duplicate map-server fail-closed；沒有正常restart誤判，也沒有stale callback或重複Agent claim證據。
+
+Secondary cleanup bug為typed release只接受`ownership_state=SERVER_AGENT`，因此已無entity且`char.online=0`的`QUARANTINED` row仍回`invalid_transition`，造成永久ownership leak。最小修正新增受限 transition：`QUARANTINED → RELEASING_AGENT → OPENKORE`，要求expected revision CAS、state version 2、owner仍為SERVER_AGENT、runtime state仍為QUARANTINED、`char.online=0`，且目前process內沒有resident/auth/action、`map_id2sd`或`chrif_search`節點。live conflict維持`ownership_conflict`，不開放強制takeover或無條件清row。
+
+#### Targeted runtime regression
+
+| Case | 結果 |
+| --- | --- |
+| controlled map restart | PASS；CID 1500962 revision 40後依序寫入`SHUTDOWN_PENDING` revision 41與`CLEAN_SHUTDOWN` revision 42；舊instance `638738ec-afd6-11f1-9996-7c5079dfe165`退出。新instance `9cf7f27c-afd6-11f1-9996-7c5079dfe165`合法reclaim，從revision 43起恢復同一AUTO_QUEST intent |
+| abrupt map termination | PASS，限bounded quarantine；硬終止後未寫clean marker，新map維持`DUPLICATE_OWNERSHIP` fail-closed且entity 0。原生`char.online`在char-server存活期間保持1；controlled char-server reconciliation後為0，受限release完成。此路徑不自動takeover |
+| true second map-server | PASS；第一process ACTIVE時在5135啟動第二process，row revision 39進QUARANTINED；第二process沒有load/auth/entity；live conflict release回`ownership_conflict` |
+| quarantined safe release | PASS；停止所有相關map entity且online 0後，command `6ba10690-88c6-4745-b839-e4455bba9ddb`由revision 39推進至41，owner回OPENKORE。異常終止案例reconcile後由revision 46推進至48 |
+| stale callback | PASS；controlled shutdown記錄`SHUTDOWN_ROUTE_CANCELLED token=4→5`，restore只以新token重算route，沒有舊callback推進step |
+| duplicate entity / ownership leak | PASS；native `@who3 → mapit_getallusers() → pc_db`對Course A runtime回指定CID count 1；完成release後count 0。最終duplicate 0、ownership leak 0 |
+| revision monotonic | PASS；controlled path revision 40→41→42→43以上，Course A完成revision 128，release完成revision 130；無倒退 |
+| Course A map restart | PASS；隔離CID 1500962在active sequence中controlled restart，restore後完成7128至7132，四件原生reward各1，completed replay command 0、reward duplication 0 |
+
+正式修改只有`src/map/persistent_agent.cpp`與`src/map/persistent_agent_state.cpp`對應的supplemental hunks，收錄於`ops/ro-stack/patches/persistent-agent-rollout.patch`。Release x64完整solution已編譯成功；`persistent-agent.patch`加更新後rollout patch可在鎖定版clean checkout套用，兩個source與runtime candidate逐位元一致。controlled shutdown均輸出`Finished`與`No memory leaks found`。
+
+已知限制：abrupt map process loss沒有可持久化heartbeat，`char.online=1`期間無法在DB內證明舊process已死亡，因此維持bounded quarantine，待char-server權威online reconciliation後才允許安全release。這是fail-closed限制，不阻擋controlled A2 Canary retry；不可把hard-kill當成controlled restart流程。
+
 ## OpenKore Dependency Matrix
 
 此矩陣只裁定 OpenKore 每角色 runtime。OpenKore 的鎖版資料表、FLD2 與來源查核工具屬資產依賴，不在本階段移除。
