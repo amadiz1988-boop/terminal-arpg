@@ -1,0 +1,12 @@
+ops/ro-stack/patches/*.patch text eol=lf
+ops/ro-stack/patches/persistent-agent.patch whitespace=-trailing-space,-space-before-tab
+ops/ro-stack/persistent-agent/**/*.json text eol=lf
+ops/ro-stack/persistent-agent/**/*.mjs text eol=lf
+ops/ro-stack/persistent-agent/canonical/rathena/**/*.cpp text eol=lf
+ops/ro-stack/persistent-agent/canonical/rathena/**/*.hpp text eol=lf
+ops/ro-stack/persistent-agent/canonical/rathena/**/*.vcxproj text eol=crlf
+ops/ro-stack/persistent-agent/canonical/rathena/**/*.filters text eol=crlf
+ops/ro-stack/persistent-agent/canonical/rathena/** whitespace=-trailing-space,-space-before-tab
+ops/ro-stack/sql/*persistent-agent*.sql text eol=lf
+scripts/persistent-agent-provenance.mjs text eol=lf
+docs/persistent-agent-*.md text eol=lf

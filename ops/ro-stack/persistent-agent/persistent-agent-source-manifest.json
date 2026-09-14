@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "terminalArpgCommit": "dd48a8a1af94926d2331bf0ea8d3ae35194ba32f",
+  "terminalArpgCommitPolicy": "required PR14.1 ancestor; deployment supplies the expected repository HEAD",
+  "rAthenaBaseCommit": "e985006171d2eb320ee512a653f4c83aea3d81b6",
+  "bootstrapPatchPath": "ops/ro-stack/patches/persistent-agent.patch",
+  "bootstrapPatchSha256": "5B81AC164C0D28AA23BC12D5107F83F5E2C5F8766EE268B524DE45ECA3B48265",
+  "canonicalPatchPath": "ops/ro-stack/patches/persistent-agent-rollout.patch",
+  "canonicalPatchSha256": "E83504ADF818437F65E90F5023A45E8FB5855CD303C0AB7C029DC2180C2196CB",
+  "artifactProvenancePath": "ops/ro-stack/persistent-agent/persistent-agent-artifact-provenance.json",
+  "hashPolicy": {
+    "textHashMode": "normalizedLfUtf8",
+    "artifactHashMode": "rawBytes",
+    "patchHashMeaning": "rawBytesSha256",
+    "lineEndings": {
+      "canonicalText": "LF",
+      "generatedPatch": "LF",
+      "visualStudioProjectCheckout": "CRLF",
+      "semanticHash": "UTF-8 text normalized to LF without rewriting the source"
+    }
+  },
+  "assetClassification": [
+    { "asset": "terminal-arpg production source", "role": "CANONICAL" },
+    { "asset": "locked rAthena source", "role": "CANONICAL" },
+    { "asset": "materialized rAthena working tree", "role": "DERIVED" },
+    { "asset": "persistent-agent-rollout.patch", "role": "GENERATED" },
+    { "asset": "quest sequence JSON", "role": "CANONICAL" },
+    { "asset": "Condition AST source outside PR14.1 baseline", "role": "TEST_ONLY" },
+    { "asset": "stack.config.psd1", "role": "CANONICAL" },
+    { "asset": "ro-stack.ps1", "role": "CANONICAL" },
+    { "asset": "materialized Athena import configs", "role": "GENERATED" },
+    { "asset": "locked npc/scripts_custom.conf", "role": "CANONICAL" },
+    { "asset": "dashboard contract", "role": "CANONICAL" },
+    { "asset": "rollout gate", "role": "CANONICAL" },
+    { "asset": "test fixtures", "role": "TEST_ONLY" },
+    { "asset": "build binaries", "role": "DERIVED" },
+    { "asset": "documentation", "role": "DOCUMENTATION" }
+  ],
+  "productionFiles": [
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/chrif.cpp",
+      "destinationPath": "src/map/chrif.cpp",
+      "role": "CANONICAL",
+      "expectedSha256": "21F1C2C5DAA86C671634E533CDA21315271DD08D7CB3338F02BDBDC197B33BA0"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/chrif.hpp",
+      "destinationPath": "src/map/chrif.hpp",
+      "role": "CANONICAL",
+      "expectedSha256": "275F8BB27743001FFDF98AA65A6C4B5C02477526879490B0174AB8E502733C34"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/map-server-generator.vcxproj",
+      "destinationPath": "src/map/map-server-generator.vcxproj",
+      "role": "CANONICAL",
+      "expectedSha256": "4F8C7C997C0FF80C6E4CA9DD58C5B64773C3DF75890F81B9940022ECA0D5A19A"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/map-server-generator.vcxproj.filters",
+      "destinationPath": "src/map/map-server-generator.vcxproj.filters",
+      "role": "CANONICAL",
+      "expectedSha256": "A671E111CC13BC5DC4A46920598A8C23628E8A4900E112414BABAC6724264CA9"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/map-server.vcxproj",
+      "destinationPath": "src/map/map-server.vcxproj",
+      "role": "CANONICAL",
+      "expectedSha256": "4A28C0F17E256266FC8699796BF62D20E56F44218FAB272CE637A0EFA858648B"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/map-server.vcxproj.filters",
+      "destinationPath": "src/map/map-server.vcxproj.filters",
+      "role": "CANONICAL",
+      "expectedSha256": "A452F590D747825089044D203899A1C39DEAE690732212D98601B7E93EC824C0"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/map.cpp",
+      "destinationPath": "src/map/map.cpp",
+      "role": "CANONICAL",
+      "expectedSha256": "27F5891256BEA281BB7B14AF9B21AED612E40202D81D3DBED01651AD39AF336D"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/persistent_agent.cpp",
+      "destinationPath": "src/map/persistent_agent.cpp",
+      "role": "CANONICAL",
+      "expectedSha256": "8770B543CABBC52E9DE2217E9E10D203B159543DD652DB44E215624C8AD71DCC"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/persistent_agent.hpp",
+      "destinationPath": "src/map/persistent_agent.hpp",
+      "role": "CANONICAL",
+      "expectedSha256": "D4A1623309C760080246AB495D79D2BCDCAE64ED5D462B8D8B044696995BD02E"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/persistent_agent_state.cpp",
+      "destinationPath": "src/map/persistent_agent_state.cpp",
+      "role": "CANONICAL",
+      "expectedSha256": "AA7AFF87C01F0418F84A51241D8DA9B6BAF96A9728D4259C97F5D2024910B0FE"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/canonical/rathena/src/map/persistent_agent_state.hpp",
+      "destinationPath": "src/map/persistent_agent_state.hpp",
+      "role": "CANONICAL",
+      "expectedSha256": "E707C4A2305589B80BDF47671E3ECA30B4B615A2878858E3C2BF1BAD312152B9"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/quest-journal-contract.mjs",
+      "role": "CANONICAL",
+      "expectedSha256": "7207FDABB58488D3E592643A22A615DC4D6EAB1D5755D77A485B53CD7EE2FBAE"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/rollout-gate.mjs",
+      "role": "CANONICAL",
+      "expectedSha256": "A2FE49B1FF27450485E096517FDF9CB65731B18ACF14A77A00F405997CB5EA92"
+    },
+    {
+      "path": "ops/ro-stack/sql/001-persistent-agent.sql",
+      "role": "CANONICAL",
+      "expectedSha256": "2E1C44EDA91DCAB2DED1B287D26E2F15A42AFCA4FD3D8799A26FAE62BF0E690F"
+    },
+    {
+      "path": "ops/ro-stack/sql/003-persistent-agent-restart-ownership.sql",
+      "role": "CANONICAL",
+      "expectedSha256": "D9C0132DB675A2E76F9FB3A7E15E687CE4E35920F8AF687A9FAC9D295E452682"
+    },
+    {
+      "path": "ops/ro-stack/sql/004-persistent-agent-rollout.sql",
+      "role": "CANONICAL",
+      "expectedSha256": "79B5C16DD1802D4A7B26FC8F91BD716837EFB4EE16D35C016E753AB308D793A0"
+    }
+  ],
+  "sequenceFiles": [
+    {
+      "path": "ops/ro-stack/persistent-agent/quest-sequences/eden-course-a.json",
+      "schema": "persistent-agent-quest-sequence",
+      "version": 1,
+      "expectedSha256": "FCCDE2C7C42C26D46022F2140153CBB92F123C3239B4CD5881220A30FE4F8AE7"
+    }
+  ],
+  "configFiles": [
+    { "path": "ops/ro-stack/stack.config.psd1", "expectedSha256": "B20449C7D83FB76B79BC1CD726302C264E68F06F41AC5B0DA381AF4D9A0CFC3A" },
+    { "path": "ops/ro-stack/ro-stack.ps1", "expectedSha256": "85A99900E6CB46AA9DC58E2F082AB96FAC4F40A81BD579E29FBE4B9AD88779D5" },
+    { "path": "ops/ro-stack/dashboard.mjs", "expectedSha256": "75DD6813929D6F704BB1C96C68AD8F3CC8B1C8E37B4155EBCECD475E0CCED41F" },
+    { "path": "ops/ro-stack/templates/battle_conf.txt", "expectedSha256": "7920D690E994884DB2A03CF65A4C8D483D83832A053C3DFF78EE20F787716203" },
+    { "path": "ops/ro-stack/templates/char_conf.txt", "expectedSha256": "04943E3E945F88C8AFE3E27D143EF00E82A76D08654A38EE6E41F495E980AFC8" },
+    { "path": "ops/ro-stack/templates/inter_conf.txt", "expectedSha256": "07B1D254C2619EBCAB629B4B2F8D97705EAB401D4EDF7EEF660900CC813E3E34" },
+    { "path": "ops/ro-stack/templates/login_conf.txt", "expectedSha256": "A616704F31BC90385A5AC17BACA47923B8E2AF39B552E8CD2AAA46381174EFE8" },
+    { "path": "ops/ro-stack/templates/map_conf.txt", "expectedSha256": "C07E130642004138A41CEC5D9165146AFEC5FD8A1B85AE6890FDA1F018D13409" },
+    { "path": "ops/ro-stack/templates/packet_conf.txt", "expectedSha256": "9E0A0F3A831CB4895C09B638B64583AF879C41B586C94EC9C2C434D829906750" }
+  ],
+  "toolFiles": [
+    { "path": "scripts/persistent-agent-provenance.mjs", "expectedSha256": "3325286684A04581FE1BB25D94614C83DA23604D03BB25405B89C383AA7A8FED" },
+    { "path": "package.json", "expectedSha256": "EB771C3371C1FC8667F0989AE488ABFCA41E13FC8784F4E376DB4ADE031AD8F6" },
+    { "path": ".gitattributes", "expectedSha256": "D3598FE1218CA0C6E2CBC8CF170AF5EA560F42E9B7B06074FC73F956200661B8" }
+  ],
+  "rAthenaBaseFiles": [
+    {
+      "path": "npc/scripts_custom.conf",
+      "role": "CANONICAL",
+      "expectedSha256": "9DE2DAFDF7236F49557587EE9100923D33DA2A31BFF15F7B005A93235AA3AD4A"
+    }
+  ],
+  "requiredImports": [
+    "ops/ro-stack/sql/001-persistent-agent.sql",
+    "ops/ro-stack/sql/003-persistent-agent-restart-ownership.sql",
+    "ops/ro-stack/sql/004-persistent-agent-rollout.sql",
+    "ops/ro-stack/persistent-agent/quest-sequences/eden-course-a.json",
+    "ops/ro-stack/templates/battle_conf.txt",
+    "ops/ro-stack/templates/char_conf.txt",
+    "ops/ro-stack/templates/inter_conf.txt",
+    "ops/ro-stack/templates/login_conf.txt",
+    "ops/ro-stack/templates/map_conf.txt",
+    "ops/ro-stack/templates/packet_conf.txt"
+  ],
+  "build": {
+    "configuration": "Release",
+    "platform": "x64",
+    "solution": "rAthena.sln",
+    "compiler": "Visual Studio 2022 17.14.37628.2",
+    "toolset": "DefaultPlatformToolset"
+  },
+  "runtimeEnvironment": [
+    { "name": "PERSISTENT_AGENT_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_ALLOWLIST", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_CID_ALLOWLIST", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_POLL_MS", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_FARM_MAPS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_FARM_MOBS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_LOOT_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_SKILL_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_SKILLS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_SURVIVAL_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_HP_THRESHOLD_PCT", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_HP_SAFE_PCT", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_SP_THRESHOLD_PCT", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_SP_SAFE_PCT", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_HP_ITEMS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_SP_ITEMS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_RECOVERY_SKILLS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_RESPAWN_DELAY_MS", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_NAVIGATION_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_NAVIGATION_MAPS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_NAVIGATION_MAX_RETRIES", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_NAVIGATION_STUCK_MS", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_NPC_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_NPC_MAPS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_NPCS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_NPC_TIMEOUT_MS", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_NPC_MAX_RETRIES", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_SERVICE_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_SERVICE_MAPS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_SERVICE_NPCS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_SERVICE_ITEMS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_SERVICE_DESTINATIONS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_SERVICE_TIMEOUT_MS", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_SERVICE_MAX_RETRIES", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_QUEST_ENABLED", "required": false, "defaultBehavior": "disabled" },
+    { "name": "PERSISTENT_AGENT_QUEST_IDS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_QUEST_TASKS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_QUEST_SEQUENCES", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_QUEST_REWARD_ITEMS", "required": false, "defaultBehavior": "empty allowlist" },
+    { "name": "PERSISTENT_AGENT_QUEST_TIMEOUT_MS", "required": false, "defaultBehavior": "compiled default" },
+    { "name": "PERSISTENT_AGENT_QUEST_MAX_RETRIES", "required": false, "defaultBehavior": "compiled default" }
+  ],
+  "featureFlagDefaults": {
+    "persistentAgent": false,
+    "edenCourseA": false,
+    "emergencyDisable": false,
+    "accountAllowlist": [],
+    "characterAllowlist": []
+  },
+  "generatedArtifacts": [
+    {
+      "artifactType": "rolloutPatch",
+      "role": "GENERATED",
+      "path": "ops/ro-stack/patches/persistent-agent-rollout.patch",
+      "generationCommand": "npm run persistent-agent:patch -- --rathena-root <locked-rathena> --write",
+      "expectedSourceInputs": ["rAthenaBaseCommit", "bootstrapPatchPath", "productionFiles"]
+    },
+    {
+      "artifactType": "materializedRAthena",
+      "role": "DERIVED",
+      "generationCommand": "npm run persistent-agent:preflight -- --rathena-root <locked-rathena>",
+      "expectedSourceInputs": ["rAthenaBaseCommit", "bootstrapPatchPath", "canonicalPatchPath"]
+    },
+    {
+      "artifactType": "mapServerBinary",
+      "role": "DERIVED",
+      "generationCommand": "MSBuild rAthena.sln /m /p:Configuration=Release /p:Platform=x64",
+      "expectedSourceInputs": ["materializedRAthena", "build"]
+    }
+  ]
+}

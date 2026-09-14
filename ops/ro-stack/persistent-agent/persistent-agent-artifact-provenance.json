@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "binaryName": "map-server.exe",
+  "binarySha256": "1CFC19EE14620D448D5993B1F3D86ED2F175EC08FEF1F0EC2FC7B90E1C2D0AFC",
+  "sourceManifestSha256": "98E73C737B0818E2417A27473331A9FC40E16BEB7765BAFE1AD6D26FBB1FDAE5",
+  "buildConfiguration": "Release|x64",
+  "compiler": "Visual Studio 2022 17.14.37628.2",
+  "toolchain": "DefaultPlatformToolset",
+  "buildTimestampUtc": "2026-09-14T01:29:13.2892564Z",
+  "validationTimestamp": "2026-09-14T12:36:10+08:00",
+  "sourceCommit": "dd48a8a1af94926d2331bf0ea8d3ae35194ba32f",
+  "rAthenaCommit": "e985006171d2eb320ee512a653f4c83aea3d81b6",
+  "patchSha256": "E83504ADF818437F65E90F5023A45E8FB5855CD303C0AB7C029DC2180C2196CB",
+  "artifactLocation": ".local/persistent-agent-artifacts/immutable/pr14-1-dd48a8a-1cfc19ee-20260914T1220/map-server.exe",
+  "validationEvidence": ".local/course-a-rollout-rehearsal/20260914T1220-final-closure/evidence/evidence-index.md",
+  "validationResult": "PASS",
+  "rebuildVerification": {
+    "binarySha256": "613C6174147EB1F0871829A20137828EC70A37A2AC0482B44208C2F2E95DE99D",
+    "buildTimestampUtc": "2026-09-14T05:25:56.2072064Z",
+    "artifactLocation": ".local/persistent-agent-artifacts/immutable/consolidation-pr1-dd48a8a-613c6174-20260914T1325/map-server.exe",
+    "result": "PASS"
+  }
+}
