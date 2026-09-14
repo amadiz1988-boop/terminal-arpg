@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-14T01:15:33+08:00",
+  "pr13": {
+    "status": "VERIFIED",
+    "canonicalCommitSha": "b1f3ea711ce40f6f0bed2cd1c761c88a4602dd0f",
+    "sourceBaseSha": "e985006171d2eb320ee512a653f4c83aea3d81b6",
+    "patches": [
+      {
+        "path": ".local/rollback-artifacts/pr13-b1f3ea7-E75AD2BD-20260914T010710/patches/persistent-agent.patch",
+        "sha256": "5B81AC164C0D28AA23BC12D5107F83F5E2C5F8766EE268B524DE45ECA3B48265"
+      },
+      {
+        "path": ".local/rollback-artifacts/pr13-b1f3ea7-E75AD2BD-20260914T010710/patches/persistent-agent-rollout-pr13.patch",
+        "sha256": "7944457C253715A1524C9B3842BC8A05E84044AD04016C86F37CA92518CFD923",
+        "provenance": "Derived from the exact prefix of the PR14 rollout patch before the second persistent_agent.cpp diff section."
+      }
+    ],
+    "binary": {
+      "name": "map-server.exe",
+      "path": ".local/rollback-artifacts/pr13-b1f3ea7-E75AD2BD-20260914T010710/map-server.exe",
+      "sha256": "E75AD2BDFC7D68777036D99F5F6F952CD5193B428A7A124F3DC9C582C56856BC",
+      "buildConfiguration": "Release x64",
+      "buildTimestamp": "2026-09-14T00:37:23.0526493+08:00"
+    },
+    "validation": {
+      "patchApply": "PASS",
+      "compile": "PASS",
+      "courseASmoke": "PASS",
+      "restoreSmoke": "PASS",
+      "completedReplay": "PASS",
+      "rewardDuplicateCount": 0,
+      "openKoreFallback": "PASS",
+      "duplicateEntityAudit": "PASS",
+      "evidence": ".local/rollback-artifacts/pr13-b1f3ea7-E75AD2BD-20260914T010710/evidence/validation-result.json"
+    },
+    "immutableArtifact": {
+      "path": ".local/rollback-artifacts/pr13-b1f3ea7-E75AD2BD-20260914T010710",
+      "sourceBundle": "pr13-source.bundle",
+      "sourceBundleSha256": "E31538C352FA71E0F2DCC9C71239A56F58DAB3783797C2249B2C72DE4BD20D1E",
+      "bundleVerify": "PASS",
+      "filesReadOnly": true
+    }
+  },
+  "pr14_1": {
+    "status": "BUILD_VERIFIED",
+    "originalPr14CommitSha": "440d752ac9d98d1237bcf69505bedc04e2198ae6",
+    "canonicalCommitSha": "dd48a8a1af94926d2331bf0ea8d3ae35194ba32f",
+    "sourceBaseSha": "e985006171d2eb320ee512a653f4c83aea3d81b6",
+    "patches": [
+      {
+        "path": "ops/ro-stack/patches/persistent-agent.patch",
+        "sha256": "5B81AC164C0D28AA23BC12D5107F83F5E2C5F8766EE268B524DE45ECA3B48265"
+      },
+      {
+        "path": "ops/ro-stack/patches/persistent-agent-rollout.patch",
+        "sha256": "E83504ADF818437F65E90F5023A45E8FB5855CD303C0AB7C029DC2180C2196CB"
+      }
+    ],
+    "binary": {
+      "name": "map-server.exe",
+      "path": ".tmp-pr14-1-patch-check/map-server.exe",
+      "sha256": "1CFC19EE14620D448D5993B1F3D86ED2F175EC08FEF1F0EC2FC7B90E1C2D0AFC",
+      "buildConfiguration": "Release x64",
+      "buildTimestamp": "2026-09-14T00:03:44.5331488+08:00"
+    },
+    "validation": {
+      "patchApply": "PASS",
+      "compile": "PASS",
+      "courseARegression": "PASS",
+      "activeAutoQuestCharRestart": "PASS",
+      "quarantineSafeRelease": "PASS",
+      "trueDuplicateMapServer": "PASS",
+      "courseAMapRestart": "PASS",
+      "rewardDuplicateCount": 0,
+      "evidence": "docs/persistent-server-agent-roadmap.md#31-pr14-follow-up-map-restart-ownership-leak-root-cause"
+    }
+  }
+}

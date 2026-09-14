@@ -1681,6 +1681,19 @@ Secondary cleanup bug為typed release只接受`ownership_state=SERVER_AGENT`，�
 
 已知限制：abrupt map process loss沒有可持久化heartbeat，`char.online=1`期間無法在DB內證明舊process已死亡，因此維持bounded quarantine，待char-server權威online reconciliation後才允許安全release。這是fail-closed限制，不阻擋controlled A2 Canary retry；不可把hard-kill當成controlled restart流程。
 
+### 32. PR14.1 Quarantine Safe-Release Hotfix Finalization
+
+狀態：**hotfix canonical PASS；Canary rehearsal NO-GO**。Production canonical commit為`dd48a8a1af94926d2331bf0ea8d3ae35194ba32f`，原始PR14為`440d752ac9d98d1237bcf69505bedc04e2198ae6`。正式rollout patch SHA-256為`E83504ADF818437F65E90F5023A45E8FB5855CD303C0AB7C029DC2180C2196CB`。
+
+- Production commit只含本文件與`ops/ro-stack/patches/persistent-agent-rollout.patch`。patch內的`persistent_agent.cpp`與`persistent_agent_state.cpp`hunks對應已驗證hotfix source；test-only NPC fixture與Canary資料未納入commit。
+- Locked rAthena commit `e985006171d2eb320ee512a653f4c83aea3d81b6`乾淨checkout驗證patch apply與reverse apply均PASS；Release x64 compile PASS，map-server binary SHA-256為`1CFC19EE14620D448D5993B1F3D86ED2F175EC08FEF1F0EC2FC7B90E1C2D0AFC`。
+- Safe-release contract只允許無live entity、`char.online=0`、row仍為expected SERVER_AGENT、revision CAS相符、無live conflicting controller、無live runtime lease時，執行`QUARANTINED → RELEASING_AGENT → OPENKORE`。任一條件不符即fail-closed。
+- Canonical regression：normal claim/release、controlled map restart、abrupt failure bounded quarantine、reconciled quarantine safe release、live conflict reject、true second map-server reject、OpenKore雙向collision、stale callback reject、Course A normal與map restart、reward duplication 0、duplicate entity 0、ownership leak 0、controlled shutdown leak signal 0，全部PASS。
+- Fresh A2R使用CID 1501108。active Course A controlled map-server shutdown留下clean marker，新process恢復同CID單一entity並完成93/93、quest 7132、四件原生reward各1，replay零增加，release回OPENKORE，結果PASS。
+- Fresh A3R最終使用CID 1501111。前置驗證包含`para_suv01=0`、quest clean、reward baseline 0、item 22508存在且fresh runtime cooldown clear、owner OPENKORE、entity 0、revision 0及`nak_warp=29`。任務於step 29 `GO_MAP`回`QUEST_SEQUENCE_ROUTE_FAILED`，尚未進指定char-server restart checkpoint，結果FAIL。
+- Stop condition執行：A3R typed release確認OPENKORE revision 41；global與Course flag設為0，allowlist清空。所有隔離map、char、login controlled shutdown均無crash且輸出`No memory leaks found`。
+- 因A3R未PASS，依gate未執行rollback rehearsal、PR13 restore與PR14.1 restore。`FINAL_LIMITED_ROLLOUT_GO=NO`。PR13 verified rollback artifact與provenance未受hotfix改動。
+
 ## OpenKore Dependency Matrix
 
 此矩陣只裁定 OpenKore 每角色 runtime。OpenKore 的鎖版資料表、FLD2 與來源查核工具屬資產依賴，不在本階段移除。
