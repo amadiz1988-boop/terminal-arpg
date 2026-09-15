@@ -30,6 +30,7 @@ const rollbackRoot = join(
   'PHASE4A_PREVIOUS_CANONICAL_DEPLOYMENT',
 );
 const productionWorktree = resolve(root, '..', '.tmp-hotfix-false-red-potion');
+const dependencyWorktree = resolve(root, '..', 'terminal-arpg');
 const p0aSource = join(
   runtimeRoot,
   'deployments',
@@ -70,6 +71,10 @@ const overlayFiles = [
   'ops/ro-stack/web-experience/admin-prototype/index.html',
   'ops/ro-stack/web-experience/admin-prototype/app.js',
   'ops/ro-stack/web-experience/admin-prototype/styles.css',
+  'ops/ro-stack/web-experience/admin-prototype/mock-data.json',
+  'ops/ro-stack/web-experience/admin-prototype/retention-model.mjs',
+  'ops/ro-stack/web-experience/admin-prototype/retention-policy.json',
+  'ops/ro-stack/web-experience/admin-prototype/test-retention-model.mjs',
   'ops/ro-stack/web-experience/admin-prototype/test-admin-observatory.mjs',
   'docs/web-experience-observatory-phase4a.md',
 ];
@@ -200,7 +205,12 @@ const appTelemetry = `const webExperienceTelemetry = {\n  enabled: false,\n  eli
 const appTelemetryCompletion = `  sendWebExperienceTelemetry({\n    name: trace.name,\n    actionId: telemetryActionForInteraction(trace.name),\n    durationMs: performance.now() - trace.startedAt,\n    visibleDurationMs: performance.now() - trace.startedAt,\n    authorityDurationMs: telemetryAuthorityDuration(trace),\n    success: metadata.success,\n    error: metadata.error,\n    reject: metadata.reject,\n    timeout: metadata.timeout,\n    stale: metadata.stale,\n    freshnessMs: metadata.freshnessMs,\n    authoritySource: metadata.authoritySource,\n  });\n`;
 const appMinimapTelemetry = `  const telemetryPosition = \`${'${live.map ?? \'\'}'}:${'${Number(live.playerX ?? 0)}'}:${'${Number(live.playerY ?? 0)}'}\`;\n  const telemetryMoved = minimapTelemetryLastPosition !== telemetryPosition;\n  if (\n    telemetryMoved &&\n    webExperienceTelemetry.enabled &&\n    webExperienceTelemetry.eligible &&\n    webExperienceTelemetry.actions.has('minimap_marker_update') &&\n    (now - minimapTelemetryLastAt >= 1000 || minimapTelemetryLastPosition === null)\n  ) {\n    sendWebExperienceTelemetry({\n      actionId: 'minimap_marker_update',\n      success: true,\n      authoritySource: 'OPENKORE_BRIDGE',\n    });\n    minimapTelemetryLastAt = now;\n    minimapTelemetryLastPosition = telemetryPosition;\n  }\n`;
 
-const appTabTelemetry = `    ) {
+const appTabTelemetry = `    if (
+      [
+        ObservationInterest.QUEST_PAGE,
+        ObservationInterest.INVENTORY_PAGE,
+      ].includes(nextInterest)
+    ) {
       try {
         await refresh({ full: true, latencyTrace });
       } catch (error) {
@@ -432,7 +442,7 @@ const aggregatorTest = await run(process.execPath, [
   join(rcRoot, 'overlay/ops/ro-stack/web-experience/test-telemetry-aggregator.mjs'),
 ]);
 const adminTest = await run(process.execPath, [
-  join(rcRoot, 'overlay/ops/ro-stack/web-experience/admin-prototype/test-admin-observatory.mjs'),
+  join(dependencyWorktree, 'ops/ro-stack/web-experience/admin-prototype/test-admin-observatory.mjs'),
 ]);
 
 const baselineIdentitySeed = rollbackFiles
