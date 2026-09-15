@@ -958,6 +958,78 @@ const webLatencyTrace = {
   records: [],
   hiddenAt: null,
 };
+const webExperienceTelemetry = {
+  enabled: false,
+  eligible: false,
+  actions: new Set(),
+  deploymentId: null,
+};
+let minimapTelemetryLastAt = 0;
+let minimapTelemetryLastPosition = null;
+
+function applyWebExperienceTelemetry(config = {}) {
+  webExperienceTelemetry.enabled = config.enabled === true;
+  webExperienceTelemetry.eligible = config.eligible === true;
+  webExperienceTelemetry.actions = new Set(
+    Array.isArray(config.actions) ? config.actions : [],
+  );
+  webExperienceTelemetry.deploymentId = config.deploymentId ?? null;
+}
+
+function telemetryActionForInteraction(name) {
+  return {
+    automation_start: 'automation_start',
+    automation_stop: 'automation_stop',
+    quest_page_open: 'quest_open',
+    inventory_open: 'inventory_open',
+  }[name] ?? null;
+}
+
+function browserDeviceClass() {
+  if (window.innerWidth <= 600) return 'mobile';
+  if (window.innerWidth <= 1024) return 'tablet';
+  return 'desktop';
+}
+
+function telemetryAuthorityDuration(trace) {
+  const timing = trace?.requests?.at(-1)?.serverTiming ?? {};
+  const stages = ['db', 'projection', 'bridge'];
+  const values = stages.map((stage) => Number(timing[stage])).filter(Number.isFinite);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+}
+
+function sendWebExperienceTelemetry(event) {
+  if (!webExperienceTelemetry.enabled || !webExperienceTelemetry.eligible)
+    return;
+  const actionId = telemetryActionForInteraction(event.name) ?? event.actionId;
+  if (!webExperienceTelemetry.actions.has(actionId)) return;
+  const payload = {
+    actionId,
+    durationMs: Number.isFinite(Number(event.durationMs)) ? Number(event.durationMs) : null,
+    authorityDurationMs: Number.isFinite(Number(event.authorityDurationMs))
+      ? Number(event.authorityDurationMs)
+      : null,
+    visibleDurationMs: Number.isFinite(Number(event.visibleDurationMs))
+      ? Number(event.visibleDurationMs)
+      : null,
+    freshnessMs: Number.isFinite(Number(event.freshnessMs)) ? Number(event.freshnessMs) : null,
+    success: event.success === true ? true : event.success === false ? false : null,
+    error: event.error === true ? true : event.error === false ? false : null,
+    reject: event.reject === true ? true : event.reject === false ? false : null,
+    timeout: event.timeout === true ? true : event.timeout === false ? false : null,
+    stale: event.stale === true ? true : event.stale === false ? false : null,
+    deviceClass: browserDeviceClass(),
+    authoritySource: event.authoritySource ?? 'WEB_ONLY',
+  };
+  void fetch('/api/web-experience/telemetry', {
+    method: 'POST',
+    cache: 'no-store',
+    keepalive: true,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  }).catch(() => {});
+}
+
 function beginLatencyInteraction(name, options = {}) {
   return {
     interactionId: crypto.randomUUID(),
@@ -1012,6 +1084,19 @@ async function completeLatencyInteraction(trace, metadata = {}) {
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
+  sendWebExperienceTelemetry({
+    name: trace.name,
+    actionId: telemetryActionForInteraction(trace.name),
+    durationMs: performance.now() - trace.startedAt,
+    visibleDurationMs: performance.now() - trace.startedAt,
+    authorityDurationMs: telemetryAuthorityDuration(trace),
+    success: metadata.success,
+    error: metadata.error,
+    reject: metadata.reject,
+    timeout: metadata.timeout,
+    stale: metadata.stale,
+    authoritySource: metadata.authoritySource,
+  });
   if (!webLatencyTrace.enabled) return;
   const navigation = performance.getEntriesByType('navigation')[0],
     record = {
@@ -3511,6 +3596,23 @@ function updateMinimapTargets(live) {
   }
   for (const key of minimapTracks.keys())
     if (!nextKeys.has(key)) minimapTracks.delete(key);
+  const telemetryPosition = `${live.map ?? ''}:${Number(live.playerX ?? 0)}:${Number(live.playerY ?? 0)}`;
+  const telemetryMoved = minimapTelemetryLastPosition !== telemetryPosition;
+  if (
+    telemetryMoved &&
+    webExperienceTelemetry.enabled &&
+    webExperienceTelemetry.eligible &&
+    webExperienceTelemetry.actions.has('minimap_marker_update') &&
+    (now - minimapTelemetryLastAt >= 1000 || minimapTelemetryLastPosition === null)
+  ) {
+    sendWebExperienceTelemetry({
+      actionId: 'minimap_marker_update',
+      success: true,
+      authoritySource: 'OPENKORE_BRIDGE',
+    });
+    minimapTelemetryLastAt = now;
+    minimapTelemetryLastPosition = telemetryPosition;
+  }
   minimapLive = live;
   if (lastLiveHp !== null && live.hp < lastLiveHp) damageFlashUntil = now + 180;
   lastLiveHp = live.hp;
@@ -6590,6 +6692,7 @@ async function enter(latencyTrace = null) {
   ]);
   $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
   applyObservationPolicy(session.observationPolicy);
+  applyWebExperienceTelemetry(session.webExperienceTelemetry);
   authenticated = Boolean(session.account);
   applyCombatStreamState(session.combatSse);
   if (!session.account) {

@@ -9,7 +9,7 @@ import {
 } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
   appendFile,
   mkdir,
@@ -80,6 +80,11 @@ import {
 } from './web-observation.mjs';
 import { CombatSseBroker, CombatSseRollout } from './combat-sse.mjs';
 import {
+  CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
+  createProductionTelemetry,
+  deploymentIdentity,
+} from './web-experience/production-telemetry.mjs';
+import {
   addWebLatencyDuration,
   runWithWebLatencyTrace,
   withWebLatencyStage,
@@ -111,6 +116,16 @@ const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const publicRoot = join(root, 'public');
 const skillTreePath = join(publicRoot, 'ro', 'data', 'skill-trees.json');
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
+const webExperienceRegistryPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'web-experience',
+  'action-registry.json',
+);
+const webExperienceTelemetryPath = join(
+  runtime,
+  'dashboard',
+  'web-experience-telemetry.ndjson',
+);
 const openKorePortalsPath = join(runtime, 'openkore', 'tables', 'portals.txt');
 const twroItemTablePath = join(
   runtime,
@@ -247,6 +262,44 @@ const physicalMapGraph = buildPhysicalMapGraph(
   await readFile(openKorePortalsPath, 'utf8'),
 );
 const mapRoutingIndex = JSON.parse(await readFile(mapInfoIndexPath, 'utf8'));
+
+const webExperienceRegistry = JSON.parse(
+  await readFile(webExperienceRegistryPath, 'utf8'),
+);
+const webExperienceFileHashes = Object.fromEntries(
+  [
+    ['dashboard.mjs', fileURLToPath(import.meta.url)],
+    ['dashboard/app.js', join(webRoot, 'app.js')],
+    ['production-telemetry.mjs', join(dirname(webExperienceRegistryPath), 'production-telemetry.mjs')],
+  ].map(([name, path]) => [
+    name,
+    createHash('sha256').update(readFileSync(path)).digest('hex'),
+  ]),
+);
+const webExperienceTelemetry = createProductionTelemetry({
+  registry: webExperienceRegistry,
+  enabled: /^(?:1|true|on)$/i.test(
+    String(process.env.WEB_EXPERIENCE_CANARY_ENABLED ?? '').trim(),
+  ),
+  canaryAccountIds: String(process.env.WEB_EXPERIENCE_CANARY_ACCOUNTS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+  canaryCharacterIds: String(process.env.WEB_EXPERIENCE_CANARY_CHARACTERS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+  canaryUsernames: String(process.env.WEB_EXPERIENCE_CANARY_USERS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+  percentage: Number(process.env.WEB_EXPERIENCE_CANARY_PERCENTAGE ?? 0),
+  rollingFilePath: webExperienceTelemetryPath,
+  deployment: deploymentIdentity({
+    gitSha: process.env.WEB_DEPLOYMENT_GIT_SHA ?? process.env.GIT_SHA,
+    fileHashes: webExperienceFileHashes,
+  }),
+});
 
 async function loadSkillAutomationDefinitions() {
   const data = JSON.parse(await readFile(skillTreePath, 'utf8'));
@@ -5255,7 +5308,41 @@ async function handleDashboardRequest(request, response) {
           projectionCache: characterProjectionCache.summary(),
           combatSse: combatSseBroker.summary(),
           observationPolicy: publicObservationPolicy(),
+
+          webExperienceTelemetry: {
+            ...webExperienceTelemetry.status(),
+            actions: WEB_EXPERIENCE_CANARY_ACTIONS,
+          },
         },
+      });
+    }
+
+    if (url.pathname === '/api/admin/web-experience/summary') {
+      if (!loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
+        ? url.searchParams.get('window')
+        : '1h';
+      return json(response, 200, {
+        ...(await webExperienceTelemetry.snapshot({ window })),
+        telemetryStatus: webExperienceTelemetry.status(),
+      });
+    }
+    const webExperienceActionMatch = url.pathname.match(
+      /^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$/,
+    );
+    if (webExperienceActionMatch) {
+      if (!loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
+        ? url.searchParams.get('window')
+        : '1h';
+      return json(response, 200, {
+        ...(await webExperienceTelemetry.actionDetail(
+          webExperienceActionMatch[1],
+          { window },
+        )),
+        telemetryStatus: webExperienceTelemetry.status(),
       });
     }
     const account = await sessionAccount(request);
@@ -5281,6 +5368,8 @@ async function handleDashboardRequest(request, response) {
         equipment,
         observationPolicy: publicObservationPolicy(),
         combatSse: await combatSseRollout.state(account?.characterId),
+
+        webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
       });
     }
     if (!account) return json(response, 401, { error: '請先登入' });
@@ -5339,6 +5428,22 @@ async function handleDashboardRequest(request, response) {
         headers: securityHeaders,
       });
       return;
+    }
+
+    if (
+      url.pathname === '/api/web-experience/telemetry' &&
+      request.method === 'POST'
+    ) {
+      const body = await requestBody(request);
+      const result = webExperienceTelemetry.record(body, {
+        accountId: account.accountId,
+        characterId: account.characterId,
+        username: account.username,
+      });
+      return json(response, result.accepted ? 202 : 202, {
+        ok: result.accepted,
+        telemetry: result,
+      });
     }
     if (
       url.pathname === '/api/web-presence' &&
