@@ -41,12 +41,12 @@ RC 組裝後的 Dashboard 與 app.js 均完成 `node --check`。
 
 ## Canonical identity
 
-- `CANONICAL_BASE_SHA`: `FILE_HASH_BASED:ee71b6f93671d6f2de0b08f4b2bd87b175c6d499223789be40059945539888b2`
-- `CANONICAL_HEAD_SHA`: `FILE_HASH_BASED:cf2467d06fd716ebf775ae7a6389e6927dc6fd91aad7f29c6dd4846f3401fddd`
+- `CANONICAL_BASE_SHA`: `FILE_HASH_BASED:21836f4baf085fa35f0d7d8ac076aec2b632140c102b797fe8e61669ba22e3bf`
+- `CANONICAL_HEAD_SHA`: `FILE_HASH_BASED:29fd642b78cb9214fc9daa1cdf0a80b2574c18ee53ea2f8f90510f8fcbb3be30`
 - `CANONICAL_BRANCH`: `candidate/web-experience-phase4a`
 - `TREE_SHA`: `cf1e8da81f2d90c9222890fda956cfcdd868c537339c6df5fac2d690f93f0d46`
 - `PATCH_SHA256`: `96fcfbca21d797a67c27edb5262ce7c951e20f8fd138b94179e5492435f9ac48`
-- `REPLACES_PREVIOUS_CANONICAL`: `YES`, 新回滾包取代過舊的 Phase2 canonical 回滾基準
+- `REPLACES_PREVIOUS_CANONICAL`: `NO`, 候選版本尚未通過正式 canary，production canonical 仍維持目前基準
 
 ## Changed files and guards
 
@@ -63,12 +63,12 @@ RC changed file list、changed line ledger 與 runtime affected list 收錄於 `
 ## Rollback
 
 - Artifact：`.local/ro-stack/deployments/PHASE4A_PREVIOUS_CANONICAL_DEPLOYMENT.zip`
-- SHA256：`4ee80df43c95feaf0b7e233af8aaa4a4132587b5de3ad5ab9825b7a73a1b2bdd`
+- SHA256：`8773f10d90dbb0219f25bcd482456341fa43e39be49873a13d4ca69b516ed447`
 - 驗證：來源檔案雜湊、ZIP round-trip 與目前正式基準 provenance 均通過
 
 舊的 `.local/ro-stack/deployments/PHASE2_CANONICAL_DEPLOYMENT.zip` SHA256 仍為 `392bf7f4ed2af5b0f1217de3a673c77f2d71bf7bc74ddcf866029c487c214572`，其內容早於 P0-A 與 Stat Delta，已標記為 superseded。
 
-RC 壓縮包為 `.local/ro-stack/deployments/PHASE4A_PRODUCTION_RC.zip`，SHA256：`8a997ee55df2b51340efa1ed75b9c67277964347e182c47ad79ecf08d001c6b8`。
+RC 壓縮包為 `.local/ro-stack/deployments/PHASE4A_PRODUCTION_RC.zip`，SHA256：`5cb1135a0be94c775f82fc1b2c26424177f46c63e670d4a31645f5cd69f17c76`。
 
 ## Deployment plan
 

@@ -59,6 +59,7 @@ const p0aManifest = join(
   'P0A_FALSE_RED_POTION_HOTFIX',
   'manifest.json',
 );
+const productionAssetIndexRoot = join(root, 'docs', 'ro-asset-index');
 
 const overlayFiles = [
   'ops/ro-stack/web-experience/action-registry.json',
@@ -237,12 +238,16 @@ const rollbackSourceFiles = [
   ...(await listFiles(join(productionWorktree, 'public', 'ro'))).map((path) =>
     relative(productionWorktree, path),
   ),
+  ...(await listFiles(productionAssetIndexRoot)).map((path) =>
+    relative(root, path),
+  ),
 ].map(posixPath).sort();
 
 const rollbackFiles = [];
 for (const path of rollbackSourceFiles) {
+  const sourceRoot = path.startsWith('docs/ro-asset-index/') ? root : productionWorktree;
   const result = await copyVerified(
-    join(productionWorktree, path),
+    join(sourceRoot, path),
     join(rollbackRoot, 'source', path),
   );
   rollbackFiles.push({ path, ...result });
