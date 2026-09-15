@@ -1,0 +1,3254 @@
+{
+  "schemaVersion": 1,
+  "kind": "skill",
+  "updatedAt": "2026-09-14",
+  "researchStatus": "WEB READY",
+  "coverage": {
+    "jobs": 7,
+    "skills": 72,
+    "originalIcons": 72,
+    "zhHantNames": 72
+  },
+  "entries": [
+    {
+      "skillId": 1,
+      "internalName": "NV_BASIC",
+      "aegisName": "NV_BASIC",
+      "zhHantName": "基本技能",
+      "canonicalZhHant": "基本技能",
+      "enName": "Basic Skill",
+      "aliases": [
+        "1",
+        "NV_BASIC",
+        "基本技能"
+      ],
+      "maxLevel": 9,
+      "job": {
+        "id": 0,
+        "key": "Novice",
+        "zhHantName": "初心者"
+      },
+      "icon": "/ro/client/skills/NV_BASIC.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\nv_basic.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\nv_basic.bmp",
+          "sha256": "06e2a9161d93eadea89dee563b980faaba80cc194b49a59f95ed2b1a2066cd14",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 142,
+      "internalName": "NV_FIRSTAID",
+      "aegisName": "NV_FIRSTAID",
+      "zhHantName": "緊急治療",
+      "canonicalZhHant": "緊急治療",
+      "enName": "First Aid",
+      "aliases": [
+        "142",
+        "NV_FIRSTAID",
+        "緊急治療"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 0,
+        "key": "Novice",
+        "zhHantName": "初心者"
+      },
+      "icon": "/ro/client/skills/NV_FIRSTAID.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\nv_firstaid.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\nv_firstaid.bmp",
+          "sha256": "d89252017661a6cb89861c92c22c8852d422fd7759cfbce83215e27dd297e2db",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 143,
+      "internalName": "NV_TRICKDEAD",
+      "aegisName": "NV_TRICKDEAD",
+      "zhHantName": "裝死",
+      "canonicalZhHant": "裝死",
+      "enName": "Play Dead",
+      "aliases": [
+        "143",
+        "NV_TRICKDEAD",
+        "裝死"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 0,
+        "key": "Novice",
+        "zhHantName": "初心者"
+      },
+      "icon": "/ro/client/skills/NV_TRICKDEAD.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\nv_trickdead.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\nv_trickdead.bmp",
+          "sha256": "3e225450210b88349972635639f7d415af456d058c731ffe95788142be692526",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 410,
+      "internalName": "WE_CALLBABY",
+      "aegisName": "WE_CALLBABY",
+      "zhHantName": "寶貝請來這裡",
+      "canonicalZhHant": "寶貝請來這裡",
+      "enName": "Call Baby",
+      "aliases": [
+        "410",
+        "WE_CALLBABY",
+        "寶貝請來這裡"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 0,
+        "key": "Novice",
+        "zhHantName": "初心者"
+      },
+      "icon": "/ro/client/skills/WE_CALLBABY.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\we_callbaby.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\we_callbaby.bmp",
+          "sha256": "dfeb579d6423a3f27a2797ac59bfedb3492ecfe974114399c53644d1d875a4a4",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 2,
+      "internalName": "SM_SWORD",
+      "aegisName": "SM_SWORD",
+      "zhHantName": "單手劍使用熟練度",
+      "canonicalZhHant": "單手劍使用熟練度",
+      "enName": "Sword Mastery",
+      "aliases": [
+        "2",
+        "SM_SWORD",
+        "單手劍使用熟練度"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_SWORD.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_sword.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_sword.bmp",
+          "sha256": "45201022d34e7e72c1b78653d55328a37ab4fcdefe1eed4e0e925a0e66a64299",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 3,
+      "internalName": "SM_TWOHAND",
+      "aegisName": "SM_TWOHAND",
+      "zhHantName": "雙手劍使用熟練度",
+      "canonicalZhHant": "雙手劍使用熟練度",
+      "enName": "Two-Handed Sword Mastery",
+      "aliases": [
+        "3",
+        "SM_TWOHAND",
+        "雙手劍使用熟練度"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_TWOHAND.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_twohand.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_twohand.bmp",
+          "sha256": "bef292a9d480f0a35934ae18e36a1cdf00b2885c740f9a9f51c264a207b51f99",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 4,
+      "internalName": "SM_RECOVERY",
+      "aegisName": "SM_RECOVERY",
+      "zhHantName": "快速恢復",
+      "canonicalZhHant": "快速恢復",
+      "enName": "Increase HP Recovery",
+      "aliases": [
+        "4",
+        "SM_RECOVERY",
+        "快速恢復"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_RECOVERY.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_recovery.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_recovery.bmp",
+          "sha256": "c4fc7ec1a4ad65d871fcd44ca76ea74082a4eccea5d8c7444634bb7be4163e0a",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 5,
+      "internalName": "SM_BASH",
+      "aegisName": "SM_BASH",
+      "zhHantName": "狂擊",
+      "canonicalZhHant": "狂擊",
+      "enName": "Bash",
+      "aliases": [
+        "5",
+        "SM_BASH",
+        "狂擊"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_BASH.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_bash.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_bash.bmp",
+          "sha256": "d37e62048f1c8467ca2718e4e9c9a3ff4358ebfcc62f12f1503691438fcc3425",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 6,
+      "internalName": "SM_PROVOKE",
+      "aegisName": "SM_PROVOKE",
+      "zhHantName": "挑釁",
+      "canonicalZhHant": "挑釁",
+      "enName": "Provoke",
+      "aliases": [
+        "6",
+        "SM_PROVOKE",
+        "挑釁"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_PROVOKE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_provoke.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_provoke.bmp",
+          "sha256": "9ccc3517e6e501312d9be49ec7f99a0038218f724055a6faf3aec19003bc30e7",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 7,
+      "internalName": "SM_MAGNUM",
+      "aegisName": "SM_MAGNUM",
+      "zhHantName": "怒爆",
+      "canonicalZhHant": "怒爆",
+      "enName": "Magnum Break",
+      "aliases": [
+        "7",
+        "SM_MAGNUM",
+        "怒爆"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_MAGNUM.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_magnum.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_magnum.bmp",
+          "sha256": "123bf56717e7c36b3205eca2cf030a27337900c4bee587f6036bfac86fecfd9f",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 8,
+      "internalName": "SM_ENDURE",
+      "aegisName": "SM_ENDURE",
+      "zhHantName": "霸體",
+      "canonicalZhHant": "霸體",
+      "enName": "Endure",
+      "aliases": [
+        "8",
+        "SM_ENDURE",
+        "霸體"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_ENDURE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_endure.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_endure.bmp",
+          "sha256": "88b9deaabb1356981204f8e5a729bdcc8e08779b38d467baf26b524c86642a23",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 144,
+      "internalName": "SM_MOVINGRECOVERY",
+      "aegisName": "SM_MOVINGRECOVERY",
+      "zhHantName": "移動時恢復HP",
+      "canonicalZhHant": "移動時恢復HP",
+      "enName": "Moving HP-Recovery",
+      "aliases": [
+        "144",
+        "SM_MOVINGRECOVERY",
+        "移動時恢復HP"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_MOVINGRECOVERY.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_movingrecovery.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_movingrecovery.bmp",
+          "sha256": "30a576d7d69377a06301febafe49205e51a6624052e1a3c7d8d06139079e4c8c",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 145,
+      "internalName": "SM_FATALBLOW",
+      "aegisName": "SM_FATALBLOW",
+      "zhHantName": "攻擊弱點",
+      "canonicalZhHant": "攻擊弱點",
+      "enName": "Fatal Blow",
+      "aliases": [
+        "145",
+        "SM_FATALBLOW",
+        "攻擊弱點"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_FATALBLOW.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_fatalblow.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_fatalblow.bmp",
+          "sha256": "ff370f92cf19c2d1cdff548ea81ae49523c47e52c79ec5e71f847463a70ea137",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 146,
+      "internalName": "SM_AUTOBERSERK",
+      "aegisName": "SM_AUTOBERSERK",
+      "zhHantName": "狂暴狀態",
+      "canonicalZhHant": "狂暴狀態",
+      "enName": "Auto Berserk",
+      "aliases": [
+        "146",
+        "SM_AUTOBERSERK",
+        "狂暴狀態"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 1,
+        "key": "Swordman",
+        "zhHantName": "劍士"
+      },
+      "icon": "/ro/client/skills/SM_AUTOBERSERK.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\sm_autoberserk.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\sm_autoberserk.bmp",
+          "sha256": "5f99a787bb56c5e7ae7c27b323c5624c1080da1ef61c65b1fbde68f3c452b1b0",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 9,
+      "internalName": "MG_SRECOVERY",
+      "aegisName": "MG_SRECOVERY",
+      "zhHantName": "禪心",
+      "canonicalZhHant": "禪心",
+      "enName": "Increase SP Recovery",
+      "aliases": [
+        "9",
+        "MG_SRECOVERY",
+        "禪心"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_SRECOVERY.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_srecovery.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_srecovery.bmp",
+          "sha256": "105f3496009dd83fb06a82082bb9cf1f8f4a0aa5f55f79c6ce72bad6223431f7",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 10,
+      "internalName": "MG_SIGHT",
+      "aegisName": "MG_SIGHT",
+      "zhHantName": "火狩",
+      "canonicalZhHant": "火狩",
+      "enName": "Sight",
+      "aliases": [
+        "10",
+        "MG_SIGHT",
+        "火狩"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_SIGHT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_sight.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_sight.bmp",
+          "sha256": "cfcd7161db3da6c08b1ea3efa02d4787ec171707fdc1359bc4b5d7ff8719043b",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 11,
+      "internalName": "MG_NAPALMBEAT",
+      "aegisName": "MG_NAPALMBEAT",
+      "zhHantName": "心靈爆破",
+      "canonicalZhHant": "心靈爆破",
+      "enName": "Napalm Beat",
+      "aliases": [
+        "11",
+        "MG_NAPALMBEAT",
+        "心靈爆破"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_NAPALMBEAT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_napalmbeat.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_napalmbeat.bmp",
+          "sha256": "3352272517881696d2777e531d6a9eb93d1462a2736abc9d9bbe0ed27866512c",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 12,
+      "internalName": "MG_SAFETYWALL",
+      "aegisName": "MG_SAFETYWALL",
+      "zhHantName": "暗之障壁",
+      "canonicalZhHant": "暗之障壁",
+      "enName": "Safety Wall",
+      "aliases": [
+        "12",
+        "MG_SAFETYWALL",
+        "暗之障壁"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_SAFETYWALL.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_safetywall.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_safetywall.bmp",
+          "sha256": "725086737524c2279bef95d1cd3761aeb504183be0488651d8ce7adde72214b0",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 13,
+      "internalName": "MG_SOULSTRIKE",
+      "aegisName": "MG_SOULSTRIKE",
+      "zhHantName": "聖靈召喚",
+      "canonicalZhHant": "聖靈召喚",
+      "enName": "Soul Strike",
+      "aliases": [
+        "13",
+        "MG_SOULSTRIKE",
+        "聖靈召喚"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_SOULSTRIKE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_soulstrike.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_soulstrike.bmp",
+          "sha256": "ae1b16734557cf00c1b6ecf89e018e841af09d282e172fb828029bdc6d51ff47",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 14,
+      "internalName": "MG_COLDBOLT",
+      "aegisName": "MG_COLDBOLT",
+      "zhHantName": "冰箭術",
+      "canonicalZhHant": "冰箭術",
+      "enName": "Cold Bolt",
+      "aliases": [
+        "14",
+        "MG_COLDBOLT",
+        "冰箭術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_COLDBOLT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_coldbolt.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_coldbolt.bmp",
+          "sha256": "18d76e4c8903bcb35a47a846c30a169147448da9ffe910f0d2febe1d67283c2b",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 15,
+      "internalName": "MG_FROSTDIVER",
+      "aegisName": "MG_FROSTDIVER",
+      "zhHantName": "冰凍術",
+      "canonicalZhHant": "冰凍術",
+      "enName": "Frost Diver",
+      "aliases": [
+        "15",
+        "MG_FROSTDIVER",
+        "冰凍術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_FROSTDIVER.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_frostdiver.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_frostdiver.bmp",
+          "sha256": "06e9e82c662dac5f76769fb58bb724c3220c5ad70ab3ef5f7ea9c0ec60756022",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 16,
+      "internalName": "MG_STONECURSE",
+      "aegisName": "MG_STONECURSE",
+      "zhHantName": "石化術",
+      "canonicalZhHant": "石化術",
+      "enName": "Stone Curse",
+      "aliases": [
+        "16",
+        "MG_STONECURSE",
+        "石化術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_STONECURSE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_stonecurse.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_stonecurse.bmp",
+          "sha256": "5954da7390e95182152dbcbc4912cc11fc423f3ce7ef79547cfb2357597ac3f1",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 17,
+      "internalName": "MG_FIREBALL",
+      "aegisName": "MG_FIREBALL",
+      "zhHantName": "火球術",
+      "canonicalZhHant": "火球術",
+      "enName": "Fire Ball",
+      "aliases": [
+        "17",
+        "MG_FIREBALL",
+        "火球術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_FIREBALL.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_fireball.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_fireball.bmp",
+          "sha256": "9986001a643f6b3eacd1e2cdc91047e6176f222c6a07325c1b7acaa09cdee098",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 18,
+      "internalName": "MG_FIREWALL",
+      "aegisName": "MG_FIREWALL",
+      "zhHantName": "火焰之壁",
+      "canonicalZhHant": "火焰之壁",
+      "enName": "Fire Wall",
+      "aliases": [
+        "18",
+        "MG_FIREWALL",
+        "火焰之壁"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_FIREWALL.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_firewall.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_firewall.bmp",
+          "sha256": "71bf09082ecb5bb8372a0742ec8e00109f142482daefceffbf79d8a2c2846dad",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 19,
+      "internalName": "MG_FIREBOLT",
+      "aegisName": "MG_FIREBOLT",
+      "zhHantName": "火箭術",
+      "canonicalZhHant": "火箭術",
+      "enName": "Fire Bolt",
+      "aliases": [
+        "19",
+        "MG_FIREBOLT",
+        "火箭術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_FIREBOLT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_firebolt.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_firebolt.bmp",
+          "sha256": "2e185346cecf87d42ba74daa65d2acf3926252dae591a29f83493dd8062613ee",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 20,
+      "internalName": "MG_LIGHTNINGBOLT",
+      "aegisName": "MG_LIGHTNINGBOLT",
+      "zhHantName": "雷擊術",
+      "canonicalZhHant": "雷擊術",
+      "enName": "Lightning Bolt",
+      "aliases": [
+        "20",
+        "MG_LIGHTNINGBOLT",
+        "雷擊術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_LIGHTNINGBOLT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_lightningbolt.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_lightningbolt.bmp",
+          "sha256": "28b33aebe8b491b86a113e906eca76d8107b92d24cd9e87facda0873efce3ef0",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 21,
+      "internalName": "MG_THUNDERSTORM",
+      "aegisName": "MG_THUNDERSTORM",
+      "zhHantName": "雷爆術",
+      "canonicalZhHant": "雷爆術",
+      "enName": "Thunderstorm",
+      "aliases": [
+        "21",
+        "MG_THUNDERSTORM",
+        "雷爆術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_THUNDERSTORM.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_thunderstorm.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_thunderstorm.bmp",
+          "sha256": "c5bc97c4d39003722ad237cca54c89d90be364590837e52329c189fd64d67a24",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 157,
+      "internalName": "MG_ENERGYCOAT",
+      "aegisName": "MG_ENERGYCOAT",
+      "zhHantName": "能量外套",
+      "canonicalZhHant": "能量外套",
+      "enName": "Energy Coat",
+      "aliases": [
+        "157",
+        "MG_ENERGYCOAT",
+        "能量外套"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 2,
+        "key": "Mage",
+        "zhHantName": "魔法師"
+      },
+      "icon": "/ro/client/skills/MG_ENERGYCOAT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mg_energycoat.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mg_energycoat.bmp",
+          "sha256": "7c9810f45ae0b6388feebe3ea2dfb0ae9c979f804145dd7cdc582d7aa3c498a0",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 43,
+      "internalName": "AC_OWL",
+      "aegisName": "AC_OWL",
+      "zhHantName": "鶚梟之眼",
+      "canonicalZhHant": "鶚梟之眼",
+      "enName": "Owl's Eye",
+      "aliases": [
+        "43",
+        "AC_OWL",
+        "鶚梟之眼"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 3,
+        "key": "Archer",
+        "zhHantName": "弓箭手"
+      },
+      "icon": "/ro/client/skills/AC_OWL.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\ac_owl.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\ac_owl.bmp",
+          "sha256": "8a77ff520121f1cf116607e54401dcd4fc34528037966a0fd435f79f8002a216",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 44,
+      "internalName": "AC_VULTURE",
+      "aegisName": "AC_VULTURE",
+      "zhHantName": "蒼鷹之眼",
+      "canonicalZhHant": "蒼鷹之眼",
+      "enName": "Vulture's Eye",
+      "aliases": [
+        "44",
+        "AC_VULTURE",
+        "蒼鷹之眼"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 3,
+        "key": "Archer",
+        "zhHantName": "弓箭手"
+      },
+      "icon": "/ro/client/skills/AC_VULTURE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\ac_vulture.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\ac_vulture.bmp",
+          "sha256": "438020bccc30f713224942befbd29c229ed8770117447070825bb2badd09e5ab",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 45,
+      "internalName": "AC_CONCENTRATION",
+      "aegisName": "AC_CONCENTRATION",
+      "zhHantName": "心神凝聚",
+      "canonicalZhHant": "心神凝聚",
+      "enName": "Improve Concentration",
+      "aliases": [
+        "45",
+        "AC_CONCENTRATION",
+        "心神凝聚"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 3,
+        "key": "Archer",
+        "zhHantName": "弓箭手"
+      },
+      "icon": "/ro/client/skills/AC_CONCENTRATION.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\ac_concentration.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\ac_concentration.bmp",
+          "sha256": "2e476d5122f37463821373011604c5a45995673264370a5dc73bda409e95a69b",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 46,
+      "internalName": "AC_DOUBLE",
+      "aegisName": "AC_DOUBLE",
+      "zhHantName": "二連矢",
+      "canonicalZhHant": "二連矢",
+      "enName": "Double Strafe",
+      "aliases": [
+        "46",
+        "AC_DOUBLE",
+        "二連矢"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 3,
+        "key": "Archer",
+        "zhHantName": "弓箭手"
+      },
+      "icon": "/ro/client/skills/AC_DOUBLE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\ac_double.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\ac_double.bmp",
+          "sha256": "095a763c0813e2546c39fc2fcc3ccea638ffd10f7c698c8f98b3eda81d046fdc",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 47,
+      "internalName": "AC_SHOWER",
+      "aegisName": "AC_SHOWER",
+      "zhHantName": "箭雨",
+      "canonicalZhHant": "箭雨",
+      "enName": "Arrow Shower",
+      "aliases": [
+        "47",
+        "AC_SHOWER",
+        "箭雨"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 3,
+        "key": "Archer",
+        "zhHantName": "弓箭手"
+      },
+      "icon": "/ro/client/skills/AC_SHOWER.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\ac_shower.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\ac_shower.bmp",
+          "sha256": "c0dca1da6b4c3983b7650c6ca75500fd11e8a1d3b3228ab081a29fca9c50b3d5",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 147,
+      "internalName": "AC_MAKINGARROW",
+      "aegisName": "AC_MAKINGARROW",
+      "zhHantName": "製作箭",
+      "canonicalZhHant": "製作箭",
+      "enName": "Arrow Crafting",
+      "aliases": [
+        "147",
+        "AC_MAKINGARROW",
+        "製作箭"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 3,
+        "key": "Archer",
+        "zhHantName": "弓箭手"
+      },
+      "icon": "/ro/client/skills/AC_MAKINGARROW.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\ac_makingarrow.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\ac_makingarrow.bmp",
+          "sha256": "07ee64526089c8ede5aed407097138bf9ab8348b39c15060d4117e4417b33006",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 148,
+      "internalName": "AC_CHARGEARROW",
+      "aegisName": "AC_CHARGEARROW",
+      "zhHantName": "衝鋒箭",
+      "canonicalZhHant": "衝鋒箭",
+      "enName": "Arrow Repel",
+      "aliases": [
+        "148",
+        "AC_CHARGEARROW",
+        "衝鋒箭"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 3,
+        "key": "Archer",
+        "zhHantName": "弓箭手"
+      },
+      "icon": "/ro/client/skills/AC_CHARGEARROW.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\ac_chargearrow.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\ac_chargearrow.bmp",
+          "sha256": "f6e3214ff1d94a9c43dbcb8d74f260899b37daf7ca7f8d076730341e22451a4e",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 22,
+      "internalName": "AL_DP",
+      "aegisName": "AL_DP",
+      "zhHantName": "天使之護",
+      "canonicalZhHant": "天使之護",
+      "enName": "Divine Protection",
+      "aliases": [
+        "22",
+        "AL_DP",
+        "天使之護"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_DP.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_dp.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_dp.bmp",
+          "sha256": "69de366b99713ba70dcb812158e67201af9d9decd7a467d9568e5582088b5e36",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 23,
+      "internalName": "AL_DEMONBANE",
+      "aegisName": "AL_DEMONBANE",
+      "zhHantName": "天使之擊",
+      "canonicalZhHant": "天使之擊",
+      "enName": "Demon Bane",
+      "aliases": [
+        "23",
+        "AL_DEMONBANE",
+        "天使之擊"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_DEMONBANE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_demonbane.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_demonbane.bmp",
+          "sha256": "d1b4c9ae01aa117d7ceac5ecc5a4f7ad5f68f4b8a75c87594171f47f193ad30c",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 24,
+      "internalName": "AL_RUWACH",
+      "aegisName": "AL_RUWACH",
+      "zhHantName": "光獵",
+      "canonicalZhHant": "光獵",
+      "enName": "Ruwach",
+      "aliases": [
+        "24",
+        "AL_RUWACH",
+        "光獵"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_RUWACH.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_ruwach.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_ruwach.bmp",
+          "sha256": "ede1e77d4788b245ab981ca45d40f75a34ec921fe8ac72eb1b245590f041df33",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 25,
+      "internalName": "AL_PNEUMA",
+      "aegisName": "AL_PNEUMA",
+      "zhHantName": "光之障壁",
+      "canonicalZhHant": "光之障壁",
+      "enName": "Pneuma",
+      "aliases": [
+        "25",
+        "AL_PNEUMA",
+        "光之障壁"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_PNEUMA.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_pneuma.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_pneuma.bmp",
+          "sha256": "9886d4b1846b4ac2fb6863e4c9730f8c9d71a1504b019e7c04a934a359a70339",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 26,
+      "internalName": "AL_TELEPORT",
+      "aegisName": "AL_TELEPORT",
+      "zhHantName": "瞬間移動",
+      "canonicalZhHant": "瞬間移動",
+      "enName": "Teleport",
+      "aliases": [
+        "26",
+        "AL_TELEPORT",
+        "瞬間移動"
+      ],
+      "maxLevel": 2,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_TELEPORT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_teleport.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_teleport.bmp",
+          "sha256": "897b2e1d5011743c4bbaf38112f84e9f92251529b46207766512ef607d5b4030",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 27,
+      "internalName": "AL_WARP",
+      "aegisName": "AL_WARP",
+      "zhHantName": "傳送之陣",
+      "canonicalZhHant": "傳送之陣",
+      "enName": "Warp Portal",
+      "aliases": [
+        "27",
+        "AL_WARP",
+        "傳送之陣"
+      ],
+      "maxLevel": 4,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_WARP.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_warp.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_warp.bmp",
+          "sha256": "79b30dd563c32f73a394257a3c7a7013b81b7b930b776782d3eeefb99b2d5086",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 28,
+      "internalName": "AL_HEAL",
+      "aegisName": "AL_HEAL",
+      "zhHantName": "治癒術",
+      "canonicalZhHant": "治癒術",
+      "enName": "Heal",
+      "aliases": [
+        "28",
+        "AL_HEAL",
+        "治癒術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_HEAL.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_heal.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_heal.bmp",
+          "sha256": "fdd8a9980f5a54eefe7993398259b9e5b556d76f9b760eab7b215b606beb9057",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 29,
+      "internalName": "AL_INCAGI",
+      "aegisName": "AL_INCAGI",
+      "zhHantName": "加速術",
+      "canonicalZhHant": "加速術",
+      "enName": "Increase AGI",
+      "aliases": [
+        "29",
+        "AL_INCAGI",
+        "加速術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_INCAGI.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_incagi.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_incagi.bmp",
+          "sha256": "5ea963760220777cc56b699dba5ded89c62c27a144dae846ec9efa9d6ee9701e",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 30,
+      "internalName": "AL_DECAGI",
+      "aegisName": "AL_DECAGI",
+      "zhHantName": "緩速術",
+      "canonicalZhHant": "緩速術",
+      "enName": "Decrease AGI",
+      "aliases": [
+        "30",
+        "AL_DECAGI",
+        "緩速術"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_DECAGI.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_decagi.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_decagi.bmp",
+          "sha256": "9edd8dc0f839153f43f3f4b2929d0d79843402e950021332edfaaf721945638e",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 31,
+      "internalName": "AL_HOLYWATER",
+      "aegisName": "AL_HOLYWATER",
+      "zhHantName": "天使之淚",
+      "canonicalZhHant": "天使之淚",
+      "enName": "Aqua Benedicta",
+      "aliases": [
+        "31",
+        "AL_HOLYWATER",
+        "天使之淚"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_HOLYWATER.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_holywater.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_holywater.bmp",
+          "sha256": "daeb04a8b524857fda66c65c9e8d8010d5f20effd281c8e7a4b81836e6aa0c8b",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 32,
+      "internalName": "AL_CRUCIS",
+      "aegisName": "AL_CRUCIS",
+      "zhHantName": "天使之光",
+      "canonicalZhHant": "天使之光",
+      "enName": "Signum Crucis",
+      "aliases": [
+        "32",
+        "AL_CRUCIS",
+        "天使之光"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_CRUCIS.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_crucis.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_crucis.bmp",
+          "sha256": "524428d0576a8727ea328f4117eb48d9733f50a854f001a72571b145b9fcee4b",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 33,
+      "internalName": "AL_ANGELUS",
+      "aegisName": "AL_ANGELUS",
+      "zhHantName": "天使之障壁",
+      "canonicalZhHant": "天使之障壁",
+      "enName": "Angelus",
+      "aliases": [
+        "33",
+        "AL_ANGELUS",
+        "天使之障壁"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_ANGELUS.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_angelus.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_angelus.bmp",
+          "sha256": "393a0370c3c6766c32345554bab591308da37dde9f202c9eef4df71f6d007175",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 34,
+      "internalName": "AL_BLESSING",
+      "aegisName": "AL_BLESSING",
+      "zhHantName": "天使之賜福",
+      "canonicalZhHant": "天使之賜福",
+      "enName": "Blessing",
+      "aliases": [
+        "34",
+        "AL_BLESSING",
+        "天使之賜福"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_BLESSING.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_blessing.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_blessing.bmp",
+          "sha256": "b422d3c1c1fb5243af9717d449d18f0160e43136be7759c5b1324f247226dfaa",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 35,
+      "internalName": "AL_CURE",
+      "aegisName": "AL_CURE",
+      "zhHantName": "治療術",
+      "canonicalZhHant": "治療術",
+      "enName": "Cure",
+      "aliases": [
+        "35",
+        "AL_CURE",
+        "治療術"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_CURE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_cure.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_cure.bmp",
+          "sha256": "4ca131d8434fa1fb44acf98a130b79c4c5309585882706b89620b51c88d7200e",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 156,
+      "internalName": "AL_HOLYLIGHT",
+      "aegisName": "AL_HOLYLIGHT",
+      "zhHantName": "神聖之光",
+      "canonicalZhHant": "神聖之光",
+      "enName": "Holy Light",
+      "aliases": [
+        "156",
+        "AL_HOLYLIGHT",
+        "神聖之光"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 4,
+        "key": "Acolyte",
+        "zhHantName": "服事"
+      },
+      "icon": "/ro/client/skills/AL_HOLYLIGHT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\al_holylight.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\al_holylight.bmp",
+          "sha256": "d8174d38a2a333c4239a313efc19f09459ab1f7b152308da59d29eddb279f79b",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 36,
+      "internalName": "MC_INCCARRY",
+      "aegisName": "MC_INCCARRY",
+      "zhHantName": "負重量上升",
+      "canonicalZhHant": "負重量上升",
+      "enName": "Enlarge Weight Limit",
+      "aliases": [
+        "36",
+        "MC_INCCARRY",
+        "負重量上升"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_INCCARRY.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_inccarry.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_inccarry.bmp",
+          "sha256": "454a86d7c2603f5ea91a1c7bd716bbe7810e8ef161420fd9a0215e902f1b9e35",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 37,
+      "internalName": "MC_DISCOUNT",
+      "aegisName": "MC_DISCOUNT",
+      "zhHantName": "低價買進",
+      "canonicalZhHant": "低價買進",
+      "enName": "Discount",
+      "aliases": [
+        "37",
+        "MC_DISCOUNT",
+        "低價買進"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_DISCOUNT.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_discount.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_discount.bmp",
+          "sha256": "829e3cda2c771f375cdb0a90698cba92e7d8ad9cb08258c557bdc06ac3631337",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 38,
+      "internalName": "MC_OVERCHARGE",
+      "aegisName": "MC_OVERCHARGE",
+      "zhHantName": "高價賣出",
+      "canonicalZhHant": "高價賣出",
+      "enName": "Overcharge",
+      "aliases": [
+        "38",
+        "MC_OVERCHARGE",
+        "高價賣出"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_OVERCHARGE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_overcharge.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_overcharge.bmp",
+          "sha256": "12d30177610e4d95af93a7145113913d0cbb3083a327665268ff70e3289d8ab9",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 39,
+      "internalName": "MC_PUSHCART",
+      "aegisName": "MC_PUSHCART",
+      "zhHantName": "手推車使用",
+      "canonicalZhHant": "手推車使用",
+      "enName": "Pushcart",
+      "aliases": [
+        "39",
+        "MC_PUSHCART",
+        "手推車使用"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_PUSHCART.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_pushcart.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_pushcart.bmp",
+          "sha256": "cae81bc24bd391322e02c77629e1947a4fe70747799baac8af048176e88c080f",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 40,
+      "internalName": "MC_IDENTIFY",
+      "aegisName": "MC_IDENTIFY",
+      "zhHantName": "物品鑑定",
+      "canonicalZhHant": "物品鑑定",
+      "enName": "Item Appraisal",
+      "aliases": [
+        "40",
+        "MC_IDENTIFY",
+        "物品鑑定"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_IDENTIFY.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_identify.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_identify.bmp",
+          "sha256": "fcf0bd97b347566e5335cd72e0615b2cd3bfb75d8fcecf19edc15617c0935dd4",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 41,
+      "internalName": "MC_VENDING",
+      "aegisName": "MC_VENDING",
+      "zhHantName": "露天商店",
+      "canonicalZhHant": "露天商店",
+      "enName": "Vending",
+      "aliases": [
+        "41",
+        "MC_VENDING",
+        "露天商店"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_VENDING.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_vending.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_vending.bmp",
+          "sha256": "d13e0cd66e05cf949241bfc2bf4ab5e5b9135a48933b2b737a05a379cbb6e5d4",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 42,
+      "internalName": "MC_MAMMONITE",
+      "aegisName": "MC_MAMMONITE",
+      "zhHantName": "金錢攻擊",
+      "canonicalZhHant": "金錢攻擊",
+      "enName": "Mammonite",
+      "aliases": [
+        "42",
+        "MC_MAMMONITE",
+        "金錢攻擊"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_MAMMONITE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_mammonite.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_mammonite.bmp",
+          "sha256": "d169a8c1025750db9c774f24b4861941250045ce2219f04d3126eb5a57e581c9",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 153,
+      "internalName": "MC_CARTREVOLUTION",
+      "aegisName": "MC_CARTREVOLUTION",
+      "zhHantName": "手推車攻擊",
+      "canonicalZhHant": "手推車攻擊",
+      "enName": "Cart Revolution",
+      "aliases": [
+        "153",
+        "MC_CARTREVOLUTION",
+        "手推車攻擊"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_CARTREVOLUTION.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_cartrevolution.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_cartrevolution.bmp",
+          "sha256": "aa77016779638fe33d800d6621b55ea81379672e872e46b589e2da0ddf31b7da",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 154,
+      "internalName": "MC_CHANGECART",
+      "aegisName": "MC_CHANGECART",
+      "zhHantName": "改裝手推車",
+      "canonicalZhHant": "改裝手推車",
+      "enName": "Change Cart",
+      "aliases": [
+        "154",
+        "MC_CHANGECART",
+        "改裝手推車"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_CHANGECART.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_changecart.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_changecart.bmp",
+          "sha256": "2e1841ee3e9c8288f316fcb570710a9fd07634df6e4201ba93a6a19f275d1c6f",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 155,
+      "internalName": "MC_LOUD",
+      "aegisName": "MC_LOUD",
+      "zhHantName": "大聲吶喊",
+      "canonicalZhHant": "大聲吶喊",
+      "enName": "Crazy Uproar",
+      "aliases": [
+        "155",
+        "MC_LOUD",
+        "大聲吶喊"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_LOUD.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_loud.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_loud.bmp",
+          "sha256": "c83d563cf6183c8631ae4d24f32f31e4c4a0206bc11cf00957d648d5a5fd1557",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 2535,
+      "internalName": "ALL_BUYING_STORE",
+      "aegisName": "ALL_BUYING_STORE",
+      "zhHantName": "開設購買商店(BUYING STORE)",
+      "canonicalZhHant": "開設購買商店(BUYING STORE)",
+      "enName": "Open Buying Store",
+      "aliases": [
+        "2535",
+        "ALL_BUYING_STORE",
+        "開設購買商店(BUYING STORE)"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/ALL_BUYING_STORE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\all_buying_store.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\all_buying_store.bmp",
+          "sha256": "b11159b860f086b5114ba443f3a52a0da7991da3ec1adaf3d9369de8c40c1359",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 2544,
+      "internalName": "MC_CARTDECORATE",
+      "aegisName": "MC_CARTDECORATE",
+      "zhHantName": "改裝手推車II",
+      "canonicalZhHant": "改裝手推車II",
+      "enName": "Decorate Cart",
+      "aliases": [
+        "2544",
+        "MC_CARTDECORATE",
+        "改裝手推車II"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 5,
+        "key": "Merchant",
+        "zhHantName": "商人"
+      },
+      "icon": "/ro/client/skills/MC_CARTDECORATE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\mc_cartdecorate.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\mc_cartdecorate.bmp",
+          "sha256": "7105303e5b398eb0837a06421a6a69833b6c77048e771db798ced8b5ebb3f248",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 48,
+      "internalName": "TF_DOUBLE",
+      "aegisName": "TF_DOUBLE",
+      "zhHantName": "二刀連擊",
+      "canonicalZhHant": "二刀連擊",
+      "enName": "Double Attack",
+      "aliases": [
+        "48",
+        "TF_DOUBLE",
+        "二刀連擊"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_DOUBLE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_double.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_double.bmp",
+          "sha256": "e260a47a9130c30569e1177563c2e222cade4644be5a07ad6eb29bc22cdbe50f",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 49,
+      "internalName": "TF_MISS",
+      "aegisName": "TF_MISS",
+      "zhHantName": "殘影",
+      "canonicalZhHant": "殘影",
+      "enName": "Improve Dodge",
+      "aliases": [
+        "49",
+        "TF_MISS",
+        "殘影"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_MISS.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_miss.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_miss.bmp",
+          "sha256": "ec9e490bd1416e5c7c11ca56bd38048414e0a2c594db8b02f0d4818f70eab01e",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 50,
+      "internalName": "TF_STEAL",
+      "aegisName": "TF_STEAL",
+      "zhHantName": "偷竊",
+      "canonicalZhHant": "偷竊",
+      "enName": "Steal",
+      "aliases": [
+        "50",
+        "TF_STEAL",
+        "偷竊"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_STEAL.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_steal.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_steal.bmp",
+          "sha256": "c9fd2a7479e910b88ff148b38fa6ce36c71d99fd8cea7d4a9080b085c4b95c28",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 51,
+      "internalName": "TF_HIDING",
+      "aegisName": "TF_HIDING",
+      "zhHantName": "隱匿",
+      "canonicalZhHant": "隱匿",
+      "enName": "Hiding",
+      "aliases": [
+        "51",
+        "TF_HIDING",
+        "隱匿"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_HIDING.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_hiding.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_hiding.bmp",
+          "sha256": "bdceef2c1078dabd86926f66d71acdeaf84c4645cae99fdc37ed413a235b9264",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 52,
+      "internalName": "TF_POISON",
+      "aegisName": "TF_POISON",
+      "zhHantName": "施毒",
+      "canonicalZhHant": "施毒",
+      "enName": "Envenom",
+      "aliases": [
+        "52",
+        "TF_POISON",
+        "施毒"
+      ],
+      "maxLevel": 10,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_POISON.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_poison.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_poison.bmp",
+          "sha256": "e57f2778407711e77204c0b0cdbee945f5acae9e457fc2858638590bb3437a3c",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 53,
+      "internalName": "TF_DETOXIFY",
+      "aegisName": "TF_DETOXIFY",
+      "zhHantName": "解毒",
+      "canonicalZhHant": "解毒",
+      "enName": "Detoxify",
+      "aliases": [
+        "53",
+        "TF_DETOXIFY",
+        "解毒"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_DETOXIFY.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_detoxify.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_detoxify.bmp",
+          "sha256": "db6d16fa0bcbef54575224fc60edf4375f195b268503b26153c4d4c1b670c8e4",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 149,
+      "internalName": "TF_SPRINKLESAND",
+      "aegisName": "TF_SPRINKLESAND",
+      "zhHantName": "噴砂",
+      "canonicalZhHant": "噴砂",
+      "enName": "Sand Attack",
+      "aliases": [
+        "149",
+        "TF_SPRINKLESAND",
+        "噴砂"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_SPRINKLESAND.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_sprinklesand.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_sprinklesand.bmp",
+          "sha256": "30c09b6c8b9a8ee432bd246c9a5329916a3d1720e9c5ca710f2144ece3b0b577",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 150,
+      "internalName": "TF_BACKSLIDING",
+      "aegisName": "TF_BACKSLIDING",
+      "zhHantName": "後退迴避",
+      "canonicalZhHant": "後退迴避",
+      "enName": "Back Slide",
+      "aliases": [
+        "150",
+        "TF_BACKSLIDING",
+        "後退迴避"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_BACKSLIDING.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_backsliding.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_backsliding.bmp",
+          "sha256": "04430d128bcc0eb92f8491c9e8ea24db9ce2d36ba60790ec1757396124a0044f",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 151,
+      "internalName": "TF_PICKSTONE",
+      "aegisName": "TF_PICKSTONE",
+      "zhHantName": "撿石頭",
+      "canonicalZhHant": "撿石頭",
+      "enName": "Find Stone",
+      "aliases": [
+        "151",
+        "TF_PICKSTONE",
+        "撿石頭"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_PICKSTONE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_pickstone.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_pickstone.bmp",
+          "sha256": "f01a75c3881914f208b4be7c44dc00e5555cbb101d10e34fa2c03ba2ff36c1b8",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "skillId": 152,
+      "internalName": "TF_THROWSTONE",
+      "aegisName": "TF_THROWSTONE",
+      "zhHantName": "投擲石頭",
+      "canonicalZhHant": "投擲石頭",
+      "enName": "Stone Fling",
+      "aliases": [
+        "152",
+        "TF_THROWSTONE",
+        "投擲石頭"
+      ],
+      "maxLevel": 1,
+      "job": {
+        "id": 6,
+        "key": "Thief",
+        "zhHantName": "盜賊"
+      },
+      "icon": "/ro/client/skills/TF_THROWSTONE.png",
+      "iconSource": "data.grf:data\\texture\\유저인터페이스\\item\\tf_throwstone.bmp",
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "ready",
+      "verificationGrade": "A",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "official-client-grf",
+          "sourcePath": "data.grf:data\\texture\\유저인터페이스\\item\\tf_throwstone.bmp",
+          "sha256": "3ff803fe49e8e475c9a8db6a83961e95294670d1fd6f06cc17e11d530f6e86ef",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena-skill-tree",
+          "sourcePath": ".local/ro-stack/rathena/db/re/skill_tree.yml",
+          "verifiedAt": "2026-09-14"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": ".local/ro-stack/openkore/tables/twRO/skillnametable.txt",
+          "verifiedAt": "2026-09-14"
+        }
+      ]
+    }
+  ]
+}

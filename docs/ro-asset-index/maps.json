@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "kind": "map",
+  "updatedAt": "2026-09-14",
+  "entries": [
+    {"mapId":"prt_fild08","internalName":"prt_fild08","zhHantName":"普隆德拉原野","canonicalZhHant":"普隆德拉原野","enName":"Prontera Field 08","aliases":["prt_fild08","普隆德拉原野 08","Prontera Field 08"],"translationStatus":"verified-zh-hant","fieldType":"field","monsterIds":[1002,1007,1008,1063],"npcIds":[],"worldMapPosition":null,"assetStatus":"ready","verificationGrade":"B","miniMap":{"sourceType":"client","container":"data.grf","sourcePath":"data/texture/유저인터페이스/map/prt_fild08.bmp","sourceSha256":"5326859139d9a9a40dcc592f240bf3b4a975825243e73481f31c8b2fecbf1d34","sourceWidth":512,"sourceHeight":512,"conversion":"BMP to transparent PNG","webPath":"/ro/client/maps/prt_fild08.png","webSha256":"15ba60b8b931beb095a6edfc63f4972cbe44c5b9004cd6a19493340c16475e53","modified":true,"verified":true},"worldMap":{"webPath":"/ro/client/world-map/world-map.webp","sourcePath":"data/texture/유저인터페이스/worldmap_mob.bmp","verified":true},"provenance":[{"tier":1,"sourceType":"client-map","sourcePath":"data.grf:data/texture/유저인터페이스/map/prt_fild08.bmp","verifiedAt":"2026-09-14"},{"tier":2,"sourceType":"repository-map-info","sourcePath":"public/ro/data/map-info/prt_fild08.json","verifiedAt":"2026-09-14"},{"tier":3,"sourceType":"openkore-twro","sourcePath":".local/ro-stack/openkore/tables/twRO/maps.txt:702","verifiedAt":"2026-09-14"}]}
+  ]
+}
+
