@@ -13,10 +13,18 @@ const fixture = JSON.parse(
 );
 const evidenceRoot = '.local/ro-stack/evidence/WEB_EXPERIENCE_PHASE4A_RC_CLOSURE';
 await mkdir(evidenceRoot, { recursive: true });
-const telemetryPath = '.local/ro-stack/dashboard/web-experience-telemetry.ndjson';
-const initialTelemetryBytes = await stat(telemetryPath).then((value) => value.size).catch(() => 0);
 const health = async () => await fetch('http://127.0.0.1:8788/api/internal/health').then((r) => r.json());
 const adminSummary = async () => await fetch('http://127.0.0.1:8788/api/admin/web-experience/summary?window=1h').then((r) => r.json());
+const telemetryFilePath = async () => {
+  const currentHealth = await health();
+  const configured = String(
+    currentHealth.monitoring?.webExperienceTelemetry?.rollingFilePath ??
+      '.local/ro-stack/dashboard/web-experience-telemetry.ndjson',
+  );
+  return configured.replace(/\.ndjson$/i, `-${new Date().toISOString().slice(0, 10)}.ndjson`);
+};
+const telemetryPath = await telemetryFilePath();
+const initialTelemetryBytes = await stat(telemetryPath).then((value) => value.size).catch(() => 0);
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const profile = await mkdtemp(join(tmpdir(), 'phase4a-production-canary-'));
 const debugPort = 19840 + Math.floor(Math.random() * 120);
@@ -163,7 +171,8 @@ try {
   const actionCounts = Object.fromEntries(
     (summary.actions ?? []).map((entry) => [entry.actionId, Number(entry.metrics?.count ?? 0)]),
   );
-  const finalTelemetryBytes = await stat(telemetryPath).then((value) => value.size).catch(() => initialTelemetryBytes);
+  const finalTelemetryPath = await telemetryFilePath();
+  const finalTelemetryBytes = await stat(finalTelemetryPath).then((value) => value.size).catch(() => initialTelemetryBytes);
   const payload = {
     generatedAt: new Date().toISOString(), origin, account, accountId, viewport: '390x844',
     sessionTelemetry, actionResults,
@@ -178,6 +187,8 @@ try {
     browserWarnings,
     initialTelemetryBytes,
     finalTelemetryBytes,
+    telemetryPath,
+    finalTelemetryPath,
     health: { before: latestHealth, after: finalHealth },
     adminSummary: summary,
   };
