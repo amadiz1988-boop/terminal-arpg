@@ -1610,6 +1610,7 @@ function publicErrorMessage(error) {
     '任務執行中，暫時不能更換掛機地圖',
     'HP 低於 60%',
     '紅色藥水不足',
+    '角色背包狀態無法確認',
     '新生訓練已結束',
     'not_available',
     'prerequisite_incomplete',
@@ -3944,6 +3945,43 @@ async function ensureGrindHubTransitionWorker(account, id) {
   throw new HttpError(409, '角色導航更新逾時，請再試一次');
 }
 
+function countAuthoritativeRedPotions(inventory) {
+  if (!Array.isArray(inventory))
+    throw new HttpError(503, '角色背包狀態無法確認');
+  let count = 0;
+  for (const item of inventory) {
+    if (Number(item?.itemId ?? item?.id) !== 501) continue;
+    const amount = Number(item?.amount ?? 0);
+    if (!Number.isFinite(amount) || amount < 0)
+      throw new HttpError(503, '角色背包狀態無法確認');
+    count += amount;
+  }
+  return count;
+}
+
+function grindTargetRedPotionShortage(count, redPotionMin) {
+  const threshold = Math.max(1, Number(redPotionMin ?? 20));
+  if (!Number.isFinite(count) || !Number.isFinite(threshold))
+    throw new HttpError(503, '角色背包狀態無法確認');
+  return count < threshold;
+}
+
+async function authoritativeGrindRedPotions(charId) {
+  const id = Number(charId);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new HttpError(503, '角色背包狀態無法確認');
+  let inventory;
+  try {
+    inventory = await queryInventory(id);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(503, '角色背包狀態無法確認');
+  }
+  if (!Array.isArray(inventory))
+    throw new HttpError(503, '角色背包狀態無法確認');
+  return countAuthoritativeRedPotions(inventory);
+}
+
 async function saveGrindTarget(account, requestedMapId) {
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId))
@@ -3973,13 +4011,11 @@ async function saveGrindTarget(account, requestedMapId) {
   )
     throw new HttpError(409, '任務執行中，暫時不能更換掛機地圖');
   const hp = Number(snapshot.hp ?? 0),
-    maxHp = Number(snapshot.maxHp ?? 0),
-    redPotions = (snapshot.inventory ?? [])
-      .filter((item) => Number(item.itemId ?? item.id) === 501)
-      .reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+    maxHp = Number(snapshot.maxHp ?? 0);
   if (maxHp > 0 && hp * 100 < maxHp * 60)
     throw new HttpError(409, 'HP 低於 60%，請先恢復後再出發');
-  if (redPotions <= Math.max(1, Number(supplyCycle.redPotionMin ?? 20)))
+  const redPotions = await authoritativeGrindRedPotions(account.characterId);
+  if (grindTargetRedPotionShortage(redPotions, supplyCycle.redPotionMin))
     throw new HttpError(409, '紅色藥水不足，請先完成補給後再出發');
 
   const target = {
