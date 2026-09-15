@@ -1084,9 +1084,10 @@ async function completeLatencyInteraction(trace, metadata = {}) {
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
+  const actionId = telemetryActionForInteraction(trace.name);
   sendWebExperienceTelemetry({
     name: trace.name,
-    actionId: telemetryActionForInteraction(trace.name),
+    actionId,
     durationMs: performance.now() - trace.startedAt,
     visibleDurationMs: performance.now() - trace.startedAt,
     authorityDurationMs: telemetryAuthorityDuration(trace),
@@ -1095,6 +1096,7 @@ async function completeLatencyInteraction(trace, metadata = {}) {
     reject: metadata.reject,
     timeout: metadata.timeout,
     stale: metadata.stale,
+    freshnessMs: metadata.freshnessMs,
     authoritySource: metadata.authoritySource,
   });
   if (!webLatencyTrace.enabled) return;
@@ -6812,10 +6814,17 @@ async function enterGame(latencyTrace = null) {
   scheduleWorldMapWarmup();
 }
 async function act(action) {
+  const latencyTrace = beginLatencyInteraction(
+    action === 'start' ? 'automation_start' : 'automation_stop',
+  );
   if (taskInProgress()) {
     $('#status').textContent = '任務進行中';
     $('#automationNotice').textContent =
       '目前正在執行任務，完成後會自動恢復掛機。';
+    void completeLatencyInteraction(latencyTrace, {
+      success: false,
+      reject: true,
+    });
     return;
   }
   $('#start').disabled = $('#stop').disabled = true;
@@ -6825,9 +6834,16 @@ async function act(action) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action }),
+      latencyTrace,
     });
+    void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
     $('#status').textContent = error.message;
+    void completeLatencyInteraction(latencyTrace, {
+      success: false,
+      error: true,
+      reject: error.status === 409,
+    });
   }
   setTimeout(refresh, 500);
 }
@@ -7375,11 +7391,24 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
         ObservationInterest.QUEST_PAGE,
         ObservationInterest.INVENTORY_PAGE,
       ].includes(nextInterest)
-    )
-      await refresh({ full: true, latencyTrace });
+    ) {
+      try {
+        await refresh({ full: true, latencyTrace });
+      } catch (error) {
+        if (latencyTrace)
+          void completeLatencyInteraction(latencyTrace, {
+            visibleTarget: button.dataset.tab,
+            success: false,
+            error: true,
+            reject: error.status === 409,
+          });
+        throw error;
+      }
+    }
     if (latencyTrace)
       void completeLatencyInteraction(latencyTrace, {
         visibleTarget: button.dataset.tab,
+        success: true,
       });
     if (button.dataset.tab === 'mapInfo')
       void loadMapInfo().catch((error) => {

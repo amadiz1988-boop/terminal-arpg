@@ -197,8 +197,83 @@ const telemetryPostRoute = `\n    if (\n      url.pathname === '/api/web-experie
 const sessionTelemetry = `\n        webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),\n`;
 
 const appTelemetry = `const webExperienceTelemetry = {\n  enabled: false,\n  eligible: false,\n  actions: new Set(),\n  deploymentId: null,\n};\nlet minimapTelemetryLastAt = 0;\nlet minimapTelemetryLastPosition = null;\n\nfunction applyWebExperienceTelemetry(config = {}) {\n  webExperienceTelemetry.enabled = config.enabled === true;\n  webExperienceTelemetry.eligible = config.eligible === true;\n  webExperienceTelemetry.actions = new Set(\n    Array.isArray(config.actions) ? config.actions : [],\n  );\n  webExperienceTelemetry.deploymentId = config.deploymentId ?? null;\n}\n\nfunction telemetryActionForInteraction(name) {\n  return {\n    automation_start: 'automation_start',\n    automation_stop: 'automation_stop',\n    quest_page_open: 'quest_open',\n    inventory_open: 'inventory_open',\n  }[name] ?? null;\n}\n\nfunction browserDeviceClass() {\n  if (window.innerWidth <= 600) return 'mobile';\n  if (window.innerWidth <= 1024) return 'tablet';\n  return 'desktop';\n}\n\nfunction telemetryAuthorityDuration(trace) {\n  const timing = trace?.requests?.at(-1)?.serverTiming ?? {};\n  const stages = ['db', 'projection', 'bridge'];\n  const values = stages.map((stage) => Number(timing[stage])).filter(Number.isFinite);\n  return values.length ? values.reduce((sum, value) => sum + value, 0) : null;\n}\n\nfunction sendWebExperienceTelemetry(event) {\n  if (!webExperienceTelemetry.enabled || !webExperienceTelemetry.eligible)\n    return;\n  const actionId = telemetryActionForInteraction(event.name) ?? event.actionId;\n  if (!webExperienceTelemetry.actions.has(actionId)) return;\n  const payload = {\n    actionId,\n    durationMs: Number.isFinite(Number(event.durationMs)) ? Number(event.durationMs) : null,\n    authorityDurationMs: Number.isFinite(Number(event.authorityDurationMs))\n      ? Number(event.authorityDurationMs)\n      : null,\n    visibleDurationMs: Number.isFinite(Number(event.visibleDurationMs))\n      ? Number(event.visibleDurationMs)\n      : null,\n    freshnessMs: Number.isFinite(Number(event.freshnessMs)) ? Number(event.freshnessMs) : null,\n    success: event.success === true ? true : event.success === false ? false : null,\n    error: event.error === true ? true : event.error === false ? false : null,\n    reject: event.reject === true ? true : event.reject === false ? false : null,\n    timeout: event.timeout === true ? true : event.timeout === false ? false : null,\n    stale: event.stale === true ? true : event.stale === false ? false : null,\n    deviceClass: browserDeviceClass(),\n    authoritySource: event.authoritySource ?? 'WEB_ONLY',\n  };\n  void fetch('/api/web-experience/telemetry', {\n    method: 'POST',\n    cache: 'no-store',\n    keepalive: true,\n    headers: { 'content-type': 'application/json' },\n    body: JSON.stringify(payload),\n  }).catch(() => {});\n}\n`;
-const appTelemetryCompletion = `  sendWebExperienceTelemetry({\n    name: trace.name,\n    actionId: telemetryActionForInteraction(trace.name),\n    durationMs: performance.now() - trace.startedAt,\n    visibleDurationMs: performance.now() - trace.startedAt,\n    authorityDurationMs: telemetryAuthorityDuration(trace),\n    success: metadata.success,\n    error: metadata.error,\n    reject: metadata.reject,\n    timeout: metadata.timeout,\n    stale: metadata.stale,\n    authoritySource: metadata.authoritySource,\n  });\n`;
+const appTelemetryCompletion = `  sendWebExperienceTelemetry({\n    name: trace.name,\n    actionId: telemetryActionForInteraction(trace.name),\n    durationMs: performance.now() - trace.startedAt,\n    visibleDurationMs: performance.now() - trace.startedAt,\n    authorityDurationMs: telemetryAuthorityDuration(trace),\n    success: metadata.success,\n    error: metadata.error,\n    reject: metadata.reject,\n    timeout: metadata.timeout,\n    stale: metadata.stale,\n    freshnessMs: metadata.freshnessMs,\n    authoritySource: metadata.authoritySource,\n  });\n`;
 const appMinimapTelemetry = `  const telemetryPosition = \`${'${live.map ?? \'\'}'}:${'${Number(live.playerX ?? 0)}'}:${'${Number(live.playerY ?? 0)}'}\`;\n  const telemetryMoved = minimapTelemetryLastPosition !== telemetryPosition;\n  if (\n    telemetryMoved &&\n    webExperienceTelemetry.enabled &&\n    webExperienceTelemetry.eligible &&\n    webExperienceTelemetry.actions.has('minimap_marker_update') &&\n    (now - minimapTelemetryLastAt >= 1000 || minimapTelemetryLastPosition === null)\n  ) {\n    sendWebExperienceTelemetry({\n      actionId: 'minimap_marker_update',\n      success: true,\n      authoritySource: 'OPENKORE_BRIDGE',\n    });\n    minimapTelemetryLastAt = now;\n    minimapTelemetryLastPosition = telemetryPosition;\n  }\n`;
+
+const appTabTelemetry = `    ) {
+      try {
+        await refresh({ full: true, latencyTrace });
+      } catch (error) {
+        if (latencyTrace)
+          void completeLatencyInteraction(latencyTrace, {
+            visibleTarget: button.dataset.tab,
+            success: false,
+            error: true,
+            reject: error.status === 409,
+          });
+        throw error;
+      }
+    }
+    if (latencyTrace)
+      void completeLatencyInteraction(latencyTrace, {
+        visibleTarget: button.dataset.tab,
+        success: true,
+      });
+`;
+const appActBaseline = `async function act(action) {
+  if (taskInProgress()) {
+    $('#status').textContent = '任務進行中';
+    $('#automationNotice').textContent =
+      '目前正在執行任務，完成後會自動恢復掛機。';
+    return;
+  }
+  $('#start').disabled = $('#stop').disabled = true;
+  $('#status').textContent = '處理中';
+  try {
+    await api('/api/automation', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+  } catch (error) {
+    $('#status').textContent = error.message;
+  }
+  setTimeout(refresh, 500);
+}`;
+const appActInstrumented = `async function act(action) {
+  const latencyTrace = beginLatencyInteraction(
+    action === 'start' ? 'automation_start' : 'automation_stop',
+  );
+  if (taskInProgress()) {
+    $('#status').textContent = '任務進行中';
+    $('#automationNotice').textContent =
+      '目前正在執行任務，完成後會自動恢復掛機。';
+    void completeLatencyInteraction(latencyTrace, {
+      success: false,
+      reject: true,
+    });
+    return;
+  }
+  $('#start').disabled = $('#stop').disabled = true;
+  $('#status').textContent = '處理中';
+  try {
+    await api('/api/automation', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action }),
+      latencyTrace,
+    });
+    void completeLatencyInteraction(latencyTrace, { success: true });
+  } catch (error) {
+    $('#status').textContent = error.message;
+    void completeLatencyInteraction(latencyTrace, {
+      success: false,
+      error: true,
+      reject: error.status === 409,
+    });
+  }
+  setTimeout(refresh, 500);
+}`;
 
 const dashboardPatch = [
   { type: 'replace', marker: "import { closeSync, openSync } from 'node:fs';", replacement: dashboardFsImport },
@@ -213,6 +288,19 @@ const dashboardPatch = [
 
 const appPatch = [
   { type: 'insertBefore', marker: 'function beginLatencyInteraction(name, options = {}) {\n', text: `${appTelemetry}\n` },
+  { type: 'replace', marker: appActBaseline, replacement: appActInstrumented },
+  { type: 'replace', marker: `    if (
+      [
+        ObservationInterest.QUEST_PAGE,
+        ObservationInterest.INVENTORY_PAGE,
+      ].includes(nextInterest)
+    )
+      await refresh({ full: true, latencyTrace });
+    if (latencyTrace)
+      void completeLatencyInteraction(latencyTrace, {
+        visibleTarget: button.dataset.tab,
+      });
+`, replacement: appTabTelemetry },
   { type: 'insertBefore', marker: '  minimapLive = live;\n', text: appMinimapTelemetry },
   { type: 'insertBefore', marker: '  if (!webLatencyTrace.enabled) return;\n', text: appTelemetryCompletion },
   { type: 'insertAfter', marker: '  applyObservationPolicy(session.observationPolicy);\n', text: '  applyWebExperienceTelemetry(session.webExperienceTelemetry);\n' },
