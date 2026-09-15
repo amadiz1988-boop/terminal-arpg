@@ -444,6 +444,7 @@ const aggregatorTest = await run(process.execPath, [
 const adminTest = await run(process.execPath, [
   join(dependencyWorktree, 'ops/ro-stack/web-experience/admin-prototype/test-admin-observatory.mjs'),
 ]);
+await rm(join(root, 'ops/ro-stack/web-experience/admin-prototype/screenshots'), { recursive: true, force: true });
 
 const baselineIdentitySeed = rollbackFiles
   .map((file) => `${file.path}:${file.sha256}`)
