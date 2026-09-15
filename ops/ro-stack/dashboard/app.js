@@ -1072,6 +1072,7 @@ const api = async (url, options = {}) => {
   if (!r.ok) {
     const error = new Error(data.error || '操作失敗');
     error.status = r.status;
+    error.payload = data;
     throw error;
   }
   return data;
@@ -1088,10 +1089,10 @@ const liveFieldsByStateDomain = Object.freeze({
   vitals: Object.freeze([
     'updatedAt', 'lastCombatAt', 'name', 'jobId', 'baseLevel', 'jobLevel',
     'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'zeny', 'hp', 'maxHp',
-    'sp', 'maxSp', 'weight', 'maxWeight', 'statusPoint', 'skillPoint',
-    ...characterBaseStatKeys,
+    'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
     ...characterBaseStatKeys.map((key) => `${key}Bonus`),
   ]),
+  stat: Object.freeze(['statusPoint', ...characterBaseStatKeys]),
   map: Object.freeze(['map', 'mapWidth', 'mapHeight', 'playerX', 'playerY']),
   combat: Object.freeze([
     'attack', 'attackBonus', 'matkMin', 'matkMax', 'def', 'defBonus',
@@ -7380,8 +7381,11 @@ let statHoldDelay = null,
   statHoldToken = 0,
   statHoldPointerId = null,
   statHoldButton = null,
-  statRequestBusy = false,
+  statQueueActive = false,
+  statAuthoritativeState = null,
   resetArmedUntil = 0;
+const statCommandQueue = [];
+const statCommandQueueLimit = 20;
 const statHoldTiming = Object.freeze({
   initialDelayMs: 380,
   initialIntervalMs: 220,
@@ -7421,68 +7425,224 @@ async function waitForLive(predicate, timeoutMs = 4000) {
   }
   return null;
 }
-async function addStatusPoint(stat) {
-  if (statRequestBusy) return;
-  statRequestBusy = true;
-  const rollbackState = cloneDashboardState(lastState),
-    before = Number(
-      lastState?.derived?.[stat] ?? lastState?.character?.[stat] ?? 0,
+function currentStatDomainState() {
+  const source = lastState?.derived ?? lastState?.character ?? {};
+  const advertisedRevision =
+    lastState?.derived?.domainRevisions?.stat ??
+    lastState?.domainRevisions?.stat;
+  return {
+    str: Number(source.str ?? 0),
+    agi: Number(source.agi ?? 0),
+    vit: Number(source.vit ?? 0),
+    int: Number(source.int ?? 0),
+    dex: Number(source.dex ?? 0),
+    luk: Number(source.luk ?? 0),
+    remainingStatPoints: Number(source.statusPoint ?? 0),
+    statRevision: Number(advertisedRevision ?? 0),
+    hasStatRevision: advertisedRevision !== undefined,
+  };
+}
+function normalizeStatDomainState(value, fallback = currentStatDomainState()) {
+  if (!value) return fallback;
+  return {
+    str: Number(value.str ?? fallback.str),
+    agi: Number(value.agi ?? fallback.agi),
+    vit: Number(value.vit ?? fallback.vit),
+    int: Number(value.int ?? fallback.int),
+    dex: Number(value.dex ?? fallback.dex),
+    luk: Number(value.luk ?? fallback.luk),
+    remainingStatPoints: Number(
+      value.remainingStatPoints ?? fallback.remainingStatPoints,
     ),
-    beforePoints = Number(
-      lastState?.derived?.statusPoint ??
-        lastState?.character?.statusPoint ??
-        0,
-    ),
-    cost = statCost(before),
-    optimisticDerived = lastState?.derived
-      ? {
-          ...lastState.derived,
-          [stat]: before + 1,
-          statusPoint: beforePoints - cost,
-        }
-      : null;
-  if (optimisticDerived) {
-    lastState = { ...lastState, derived: optimisticDerived };
-    setCharacter(lastState.character, optimisticDerived);
-    $('#statNotice').textContent = '能力配點確認中';
+    statRevision: Number(value.statRevision ?? fallback.statRevision),
+    hasStatRevision: value.statRevision !== undefined || fallback.hasStatRevision,
+  };
+}
+function renderStatQueueProjection() {
+  if (!statAuthoritativeState) statAuthoritativeState = currentStatDomainState();
+  const projected = { ...statAuthoritativeState },
+    retained = [];
+  for (const intent of statCommandQueue) {
+    const cost = statCost(projected[intent.stat]);
+    if (projected[intent.stat] >= 130 || projected.remainingStatPoints < cost) {
+      intent.resolve({ accepted: false, reason: 'insufficient_points' });
+      continue;
+    }
+    intent.cost = cost;
+    projected[intent.stat] += 1;
+    projected.remainingStatPoints -= cost;
+    retained.push(intent);
   }
+  statCommandQueue.splice(0, statCommandQueue.length, ...retained);
+  if (lastState?.derived) {
+    lastState = {
+      ...lastState,
+      domainRevisions: {
+        ...(lastState.domainRevisions ?? {}),
+        stat: statAuthoritativeState.statRevision,
+      },
+      derived: {
+        ...lastState.derived,
+        ...Object.fromEntries(
+          ['str', 'agi', 'vit', 'int', 'dex', 'luk'].map((key) => [
+            key,
+            projected[key],
+          ]),
+        ),
+        statusPoint: projected.remainingStatPoints,
+        domainRevisions: {
+          ...(lastState.derived.domainRevisions ?? {}),
+          stat: statAuthoritativeState.statRevision,
+        },
+      },
+    };
+    setCharacter(lastState.character, lastState.derived);
+  }
+  return projected;
+}
+async function sendStatIntent(intent) {
+  const payload = {
+    commandId: intent.commandId,
+    characterId: Number(
+      lastState?.character?.charId ?? lastState?.character?.characterId ?? 0,
+    ),
+    stat: intent.stat,
+    ...(statAuthoritativeState.hasStatRevision
+      ? { expectedRevision: statAuthoritativeState.statRevision }
+      : {}),
+  };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await api('/api/status-point', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      if (error.status || attempt > 0) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+  return null;
+}
+async function processStatCommandQueue() {
+  if (statQueueActive) return;
+  statQueueActive = true;
   try {
-    const result = await api('/api/status-point', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ stat, ...characterCommandMeta('vitals') }),
-    });
-    if (result.character) {
-      lastState = { ...lastState, character: result.character };
-      setCharacter(result.character, lastState.derived);
-    }
-    else {
-      const confirmed = await waitForLive(
-        (live) => Number(live[stat]) > before,
-      );
-      if (confirmed) {
-        const merged = mergeProjectedDerived(
-          lastState.derived,
-          confirmed,
-          'status-confirmation',
+    while (statCommandQueue.length) {
+      const intent = statCommandQueue[0];
+      try {
+        const result = await sendStatIntent(intent);
+        if (result?.character) {
+          statAuthoritativeState = normalizeStatDomainState({
+            ...result.character,
+            remainingStatPoints: result.character.statusPoint,
+            statRevision: statAuthoritativeState.statRevision + 1,
+          });
+          lastState = { ...lastState, character: result.character };
+          statCommandQueue.shift();
+          intent.resolve({ accepted: true, legacy: true });
+          $('#statNotice').textContent = '伺服器已確認能力配點';
+        } else if (
+          result?.accepted &&
+          Number.isSafeInteger(Number(result.statRevision))
+        ) {
+          statAuthoritativeState = normalizeStatDomainState(result.statState, {
+            ...statAuthoritativeState,
+            [intent.stat]: Number(result.newValue),
+            remainingStatPoints: Number(result.remainingStatPoints),
+            statRevision: Number(result.statRevision),
+          });
+          statCommandQueue.shift();
+          intent.resolve(result);
+          $('#statNotice').textContent = statCommandQueue.length
+            ? `伺服器已確認，尚有 ${statCommandQueue.length} 筆配點`
+            : '伺服器已確認能力配點';
+        } else if (result?.accepted) {
+          const before = statAuthoritativeState[intent.stat],
+            confirmed = await waitForLive(
+              (live) => Number(live[intent.stat]) > before,
+            );
+          statCommandQueue.shift();
+          if (!confirmed) throw new Error('伺服器尚未確認能力配點');
+          statAuthoritativeState = normalizeStatDomainState({
+            ...confirmed,
+            remainingStatPoints: confirmed.statusPoint,
+            statRevision:
+              confirmed.domainRevisions?.stat ??
+              statAuthoritativeState.statRevision + 1,
+          });
+          intent.resolve({ accepted: true, legacy: true });
+        } else {
+          throw new Error('能力配點結果格式不符');
+        }
+      } catch (error) {
+        if (
+          error.status === 409 &&
+          !error.payload?.reason &&
+          error.message === '角色狀態已更新，請重試操作' &&
+          !intent.legacyRevisionRetry
+        ) {
+          intent.legacyRevisionRetry = true;
+          statAuthoritativeState = {
+            ...statAuthoritativeState,
+            hasStatRevision: false,
+          };
+          continue;
+        }
+        statCommandQueue.shift();
+        statAuthoritativeState = normalizeStatDomainState(
+          error.payload?.statState,
+          statAuthoritativeState,
         );
-        lastState = { ...lastState, derived: merged };
-        setCharacter(lastState.character, merged);
-        $('#statNotice').textContent = '伺服器已確認能力配點';
-      } else {
-        $('#statNotice').textContent = '伺服器尚未確認能力配點';
-        void refresh({ full: true });
+        intent.resolve({
+          accepted: false,
+          reason: error.payload?.reason ?? 'request_failed',
+        });
+        $('#statNotice').textContent = error.message;
+        if (
+          ['insufficient_points', 'stat_cap_reached'].includes(
+            error.payload?.reason,
+          )
+        )
+          stopStatHold();
       }
+      renderStatQueueProjection();
     }
-  } catch (error) {
-    lastState = rollbackState;
-    if (lastState?.character)
-      setCharacter(lastState.character, lastState.derived);
-    $('#statNotice').textContent = error.message;
-    stopStatHold();
   } finally {
-    statRequestBusy = false;
+    statQueueActive = false;
+    if (statCommandQueue.length) void processStatCommandQueue();
+    else statAuthoritativeState = null;
   }
+}
+function addStatusPoint(stat) {
+  if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
+    return Promise.resolve({ accepted: false, reason: 'invalid_stat' });
+  if (statCommandQueue.length >= statCommandQueueLimit) {
+    $('#statNotice').textContent = '配點佇列已滿，請等待伺服器確認';
+    return Promise.resolve({ accepted: false, reason: 'queue_full' });
+  }
+  if (!statAuthoritativeState) statAuthoritativeState = currentStatDomainState();
+  let resolveIntent;
+  const completion = new Promise((resolve) => {
+      resolveIntent = resolve;
+    }),
+    intent = {
+      commandId: crypto.randomUUID(),
+      stat,
+      resolve: resolveIntent,
+      cost: 0,
+    };
+  statCommandQueue.push(intent);
+  const projected = renderStatQueueProjection();
+  if (!statCommandQueue.includes(intent)) {
+    $('#statNotice').textContent = '能力點數不足';
+    stopStatHold();
+    return completion;
+  }
+  $('#statNotice').textContent = `能力配點確認中（${statCommandQueue.length}）`;
+  void processStatCommandQueue();
+  return completion;
 }
 function stopStatHold() {
   statHoldToken += 1;
@@ -7508,7 +7668,7 @@ function statHoldInterval(elapsedMs) {
 }
 async function continueStatHold(stat, token) {
   if (token !== statHoldToken) return;
-  await addStatusPoint(stat);
+  void addStatusPoint(stat);
   if (token !== statHoldToken) return;
   statHoldTimer = setTimeout(
     () => continueStatHold(stat, token),

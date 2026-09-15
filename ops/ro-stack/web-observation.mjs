@@ -12,6 +12,7 @@ export const ObservationInterest = Object.freeze({
 export const ObservationDomain = Object.freeze({
   COMBAT: 'combat',
   VITALS: 'vitals',
+  STAT: 'stat',
   QUEST: 'quest',
   INVENTORY: 'inventory',
   OWNERSHIP: 'ownership',
@@ -104,12 +105,14 @@ const domainsByInterest = Object.freeze({
   COMBAT_PAGE: Object.freeze([
     'combat',
     'vitals',
+    'stat',
     'map',
     'events',
     'social',
   ]),
   QUEST_PAGE: Object.freeze([
     'vitals',
+    'stat',
     'quest',
     'ownership',
     'map',
@@ -120,14 +123,15 @@ const domainsByInterest = Object.freeze({
   INVENTORY_PAGE: Object.freeze([
     'combat',
     'vitals',
+    'stat',
     'inventory',
     'map',
     'events',
     'social',
   ]),
-  SOCIAL_PAGE: Object.freeze(['vitals', 'map', 'social']),
-  OTHER_GAME_PAGE: Object.freeze(['vitals', 'map', 'social']),
-  IDLE_PAGE: Object.freeze(['vitals', 'map']),
+  SOCIAL_PAGE: Object.freeze(['vitals', 'stat', 'map', 'social']),
+  OTHER_GAME_PAGE: Object.freeze(['vitals', 'stat', 'map', 'social']),
+  IDLE_PAGE: Object.freeze(['vitals', 'stat', 'map']),
   HIDDEN: Object.freeze([]),
   NO_WEB: Object.freeze([]),
 });
@@ -184,6 +188,15 @@ const headlessLiveFields = Object.freeze([
 ]);
 
 const liveFieldsByDomain = Object.freeze({
+  stat: Object.freeze([
+    'statusPoint',
+    'str',
+    'agi',
+    'vit',
+    'int',
+    'dex',
+    'luk',
+  ]),
   combat: Object.freeze([
     'attack',
     'attackBonus',

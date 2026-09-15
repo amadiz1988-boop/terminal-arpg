@@ -112,6 +112,7 @@
     "test:damage-floats-ui": "node scripts/test-damage-floats-ui.mjs",
     "test:status-command": "node scripts/test-status-command.mjs",
     "test:status-hold-ui": "node scripts/test-status-hold-ui.mjs",
+    "test:stat-allocation-delta": "node scripts/test-stat-allocation-delta.mjs",
     "test:character-state-integrity": "node scripts/test-dashboard-character-state-integrity.mjs",
     "test:player-security": "node scripts/test-player-security.mjs",
     "test:registration-abuse": "node scripts/test-registration-abuse.mjs",

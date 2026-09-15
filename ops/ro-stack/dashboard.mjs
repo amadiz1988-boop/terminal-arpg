@@ -179,6 +179,9 @@ const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
 const mapPlayerCountCache = new Map();
 const taskCommandLocks = new Map();
+const statCommandLocks = new Map();
+const statCommandResultCache = new Map();
+const statDomainRevisionState = new Map();
 const mapFieldResponseCache = new Map();
 const rankingCache = new Map();
 const webPresenceMarkerState = new Map();
@@ -343,6 +346,7 @@ function metricDomain(url) {
   if (pathname === '/api/combat-stream') return 'combat-stream';
   if (pathname === '/api/events') return 'combat';
   if (/inventory|equipment|item/.test(pathname)) return 'inventory';
+  if (pathname === '/api/status-point') return 'stat';
   if (/ownership|persistent-agent/.test(pathname)) return 'ownership';
   if (/social|voice/.test(pathname)) return 'social';
   if (/journal/.test(pathname)) return 'journal';
@@ -1510,6 +1514,9 @@ const webPresenceCleanupTimer = setInterval(() => {
   for (const characterId of webViewerRegistry.cleanup())
     webPresenceMarkerState.delete(Number(characterId));
   characterProjectionCache.prune();
+  const expiredStatResultBefore = Date.now() - statCommandResultCacheMs;
+  for (const [key, cached] of statCommandResultCache)
+    if (cached.at < expiredStatResultBefore) statCommandResultCache.delete(key);
 }, webViewerLeaseMs);
 webPresenceCleanupTimer.unref();
 function json(response, status, body, headers = {}) {
@@ -3589,6 +3596,8 @@ async function socialEventRevision(id) {
 }
 
 const baseStats = new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']);
+const statCommandConfirmationTimeoutMs = 5_000;
+const statCommandResultCacheMs = 60_000;
 function statusPointCost(value) {
   return value < 100
     ? 2 + Math.floor((value - 1) / 10)
@@ -3632,6 +3641,148 @@ function validateCharacterCommandRevision(
         ? null
         : Number(input.expectedRevision),
     domain,
+  };
+}
+function statDomainFingerprint(snapshot) {
+  if (!snapshot) return undefined;
+  return [...baseStats, 'statusPoint']
+    .map((field) => Number(snapshot[field] ?? 0))
+    .join('|');
+}
+function statDomainState(characterId, snapshot) {
+  if (!snapshot) return null;
+  const key = Number(characterId),
+    fingerprint = statDomainFingerprint(snapshot),
+    observedAt = Number(snapshot.updatedAt ?? 0),
+    previous = statDomainRevisionState.get(key);
+  if (previous && observedAt < previous.observedAt) return previous.state;
+  const revision = previous
+      ? previous.fingerprint === fingerprint
+        ? previous.revision
+        : previous.revision + 1
+      : 1,
+    state = Object.freeze({
+      str: Number(snapshot.str ?? 0),
+      agi: Number(snapshot.agi ?? 0),
+      vit: Number(snapshot.vit ?? 0),
+      int: Number(snapshot.int ?? 0),
+      dex: Number(snapshot.dex ?? 0),
+      luk: Number(snapshot.luk ?? 0),
+      remainingStatPoints: Number(snapshot.statusPoint ?? 0),
+      statRevision: revision,
+    });
+  statDomainRevisionState.set(key, {
+    fingerprint,
+    observedAt: Math.max(observedAt, Number(previous?.observedAt ?? 0)),
+    revision,
+    state,
+  });
+  return state;
+}
+function withStatDomainSnapshot(characterId, snapshot) {
+  if (!snapshot) return null;
+  const state = statDomainState(characterId, snapshot);
+  return {
+    ...snapshot,
+    str: state.str,
+    agi: state.agi,
+    vit: state.vit,
+    int: state.int,
+    dex: state.dex,
+    luk: state.luk,
+    statusPoint: state.remainingStatPoints,
+    includedDomains: [
+      ...new Set([...(snapshot.includedDomains ?? []), 'stat']),
+    ],
+    domainRevisions: {
+      ...(snapshot.domainRevisions ?? {}),
+      stat: state.statRevision,
+    },
+  };
+}
+function statResultCacheKey(characterId, commandId) {
+  return `${Number(characterId)}:${commandId}`;
+}
+function cachedStatCommandResult(characterId, commandId) {
+  const key = statResultCacheKey(characterId, commandId),
+    cached = statCommandResultCache.get(key);
+  if (!cached) return null;
+  if (Date.now() - cached.at > statCommandResultCacheMs) {
+    statCommandResultCache.delete(key);
+    return null;
+  }
+  return cached.result;
+}
+function rememberStatCommandResult(characterId, commandId, result) {
+  statCommandResultCache.set(statResultCacheKey(characterId, commandId), {
+    at: Date.now(),
+    result,
+  });
+  return result;
+}
+async function withStatCommandLock(characterId, operation) {
+  const key = Number(characterId),
+    prior = statCommandLocks.get(key) ?? Promise.resolve(),
+    current = prior.catch(() => {}).then(operation);
+  statCommandLocks.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (statCommandLocks.get(key) === current) statCommandLocks.delete(key);
+  }
+}
+async function waitForCharacterCommandResult(account, commandId) {
+  const resultPath = join(
+      instancesRoot,
+      instanceId(account.accountId),
+      'commands',
+      `${commandId}.result`,
+    ),
+    deadline = Date.now() + statCommandConfirmationTimeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      return JSON.parse(await readFile(resultPath, 'utf8'));
+    } catch (error) {
+      if (error?.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return null;
+}
+async function waitForStatDomainChange(
+  account,
+  statName,
+  beforeValue,
+  maximumRemainingPoints,
+  beforeRevision,
+) {
+  const id = instanceId(account.accountId),
+    deadline = Date.now() + statCommandConfirmationTimeoutMs;
+  while (Date.now() < deadline) {
+    const snapshot = await currentStatusSnapshot(id, 10_000),
+      state = statDomainState(account.characterId, snapshot);
+    if (
+      state &&
+      state.statRevision > beforeRevision &&
+      state[statName] > beforeValue &&
+      state.remainingStatPoints <= maximumRemainingPoints
+    )
+      return state;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+  return null;
+}
+function rejectedStatResult(commandId, statName, reason, state) {
+  return {
+    commandId,
+    stat: statName,
+    newValue: Number(state?.[statName] ?? 0),
+    remainingStatPoints: Number(state?.remainingStatPoints ?? 0),
+    statRevision: Number(state?.statRevision ?? 0),
+    accepted: false,
+    rejected: true,
+    reason,
+    statState: state,
   };
 }
 async function queueCharacterCommand(account, action, argument, options = {}) {
@@ -4126,38 +4277,97 @@ async function saveSupplyCycle(account, input) {
 }
 async function allocateStatusPoint(account, statName, input = {}) {
   if (!baseStats.has(statName)) throw new Error('無效的能力值');
-  const snapshot = await currentStatusSnapshot(instanceId(account.accountId));
-  if (snapshot) {
-    const commandOptions = validateCharacterCommandRevision(
-      input,
-      snapshot,
-      'vitals',
-      account.characterId,
-    ),
-      current = Number(snapshot[statName]),
-      available = Number(snapshot.statusPoint),
+  const requestedCommandId = String(input?.commandId ?? '').toLowerCase(),
+    commandId = requestedCommandId || randomUUID();
+  if (!commandIdPattern.test(commandId))
+    throw new HttpError(400, 'commandId 格式不符');
+  return await withStatCommandLock(account.characterId, async () => {
+    const priorResult = cachedStatCommandResult(account.characterId, commandId);
+    if (priorResult) return priorResult;
+    const snapshot = await currentStatusSnapshot(instanceId(account.accountId));
+    if (!snapshot) throw new Error('角色目前不在線上');
+    const state = statDomainState(account.characterId, snapshot),
+      commandInput = { ...input, commandId },
+      expectedRevision = Number(commandInput.expectedRevision);
+    if (
+      commandInput.expectedRevision !== undefined &&
+      (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
+    )
+      throw new HttpError(400, 'expectedRevision 格式不符');
+    if (
+      commandInput.characterId !== undefined &&
+      Number(commandInput.characterId) !== Number(account.characterId)
+    )
+      return rememberStatCommandResult(
+        account.characterId,
+        commandId,
+        rejectedStatResult(commandId, statName, 'character_mismatch', state),
+      );
+    if (
+      commandInput.expectedRevision !== undefined &&
+      expectedRevision !== state.statRevision
+    )
+      return rememberStatCommandResult(
+        account.characterId,
+        commandId,
+        rejectedStatResult(commandId, statName, 'revision_mismatch', state),
+      );
+    const current = Number(state[statName]),
+      available = Number(state.remainingStatPoints),
       cost = statusPointCost(current);
-    if (current >= 130) throw new Error('能力值已達目前上限');
-    if (available < cost) throw new Error('能力點數不足');
-    return await queueCharacterCommand(
+    if (current >= 130)
+      return rememberStatCommandResult(
+        account.characterId,
+        commandId,
+        rejectedStatResult(commandId, statName, 'stat_cap_reached', state),
+      );
+    if (available < cost)
+      return rememberStatCommandResult(
+        account.characterId,
+        commandId,
+        rejectedStatResult(commandId, statName, 'insufficient_points', state),
+      );
+    await queueCharacterCommand(account, 'stat', statName, {
+      commandId,
+      expectedRevision: state.statRevision,
+    });
+    const bridgeResult = await waitForCharacterCommandResult(account, commandId);
+    if (!bridgeResult?.ok)
+      return rememberStatCommandResult(
+        account.characterId,
+        commandId,
+        rejectedStatResult(
+          commandId,
+          statName,
+          bridgeResult ? 'command_rejected' : 'bridge_timeout',
+          state,
+        ),
+      );
+    const confirmed = await waitForStatDomainChange(
       account,
-      'stat',
       statName,
-      commandOptions,
+      current,
+      available - cost,
+      state.statRevision,
     );
-  }
-  const character = await queryCharacter(account.accountId);
-  if (!character) throw new Error('找不到角色');
-  const current = Number(character[statName]),
-    cost = statusPointCost(current);
-  if (current >= 130) throw new Error('能力值已達目前上限');
-  if (character.statusPoint < cost) throw new Error('能力點數不足');
-  if (character.online) throw new Error('角色狀態尚未同步');
-  const column = statName === 'int' ? '`int`' : statName;
-  await sql(
-    `UPDATE \`char\` SET ${column}=${column}+1,status_point=status_point-${cost} WHERE char_id=${character.charId} AND online=0 AND status_point>=${cost};`,
-  );
-  return await queryCharacter(account.accountId);
+    if (!confirmed)
+      return rememberStatCommandResult(
+        account.characterId,
+        commandId,
+        rejectedStatResult(commandId, statName, 'confirmation_timeout', state),
+      );
+    return rememberStatCommandResult(account.characterId, commandId, {
+      commandId,
+      stat: statName,
+      newValue: confirmed[statName],
+      remainingStatPoints: confirmed.remainingStatPoints,
+      statRevision: confirmed.statRevision,
+      accepted: true,
+      rejected: false,
+      reason: null,
+      statState: confirmed,
+    });
+  });
 }
 async function resetStatusPoints(account) {
   const snapshot = await currentStatusSnapshot(instanceId(account.accountId));
@@ -5328,7 +5538,7 @@ async function handleDashboardRequest(request, response) {
           !fullStateRequested ||
           (hasExplicitInterest && interest !== ObservationInterest.QUEST_PAGE);
       if (projectionOnly) {
-        const [session, rawDerived, world, supplyCycle, grindTarget] =
+        const [session, rawSnapshot, world, supplyCycle, grindTarget] =
           await Promise.all([
             refreshLogProjection(id),
             currentStatusSnapshot(
@@ -5339,6 +5549,10 @@ async function handleDashboardRequest(request, response) {
             readSupplyCycle(account),
             readGrindTarget(account),
           ]);
+        const rawDerived = withStatDomainSnapshot(
+          account.characterId,
+          rawSnapshot,
+        );
         if (rawDerived) {
           const liveRevision = revisionKeyForInterest(rawDerived, interest),
             derived = await tracedCharacterProjection(
@@ -5497,6 +5711,7 @@ async function handleDashboardRequest(request, response) {
           ownership: String(ownershipStatus?.revision ?? 'none'),
           journal: `${questRevision}:${questRuntime?.revision ?? 0}`,
         }),
+        statState = statDomainState(account.characterId, derived),
         storedCharacter = derived
           ? null
           : await queryCharacter(account.accountId),
@@ -5675,6 +5890,7 @@ async function handleDashboardRequest(request, response) {
         domainRevisions: {
           ...(derived?.domainRevisions ?? {}),
           ...domainRevisions,
+          ...(statState ? { stat: statState.statRevision } : {}),
         },
         combatStream: await combatStreamState(account, session, derived),
         ...parsed,
@@ -5698,13 +5914,14 @@ async function handleDashboardRequest(request, response) {
         presence = validWebViewerId(viewerId)
           ? await updateWebPresence(account, viewerId, interest)
           : null,
-        [session, rawLive] = await Promise.all([
+        [session, rawSnapshot] = await Promise.all([
           refreshLogProjection(id),
           currentStatusSnapshot(
             id,
             OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
           ),
         ]),
+        rawLive = withStatDomainSnapshot(account.characterId, rawSnapshot),
         liveRevision = revisionKeyForInterest(rawLive, interest),
         live = await tracedCharacterProjection(
           {
@@ -5807,12 +6024,22 @@ async function handleDashboardRequest(request, response) {
           account,
           String(body.stat ?? ''),
           body,
-        );
-      return json(
-        response,
-        200,
-        result?.accepted ? { character: null, ...result } : { character: result },
-      );
+        ),
+        errorMessages = {
+          character_mismatch: '角色識別已更新，請重試操作',
+          revision_mismatch: '能力值狀態已更新',
+          stat_cap_reached: '能力值已達目前上限',
+          insufficient_points: '能力點數不足',
+          command_rejected: '能力配點指令遭拒絕',
+          bridge_timeout: '能力配點指令傳送逾時',
+          confirmation_timeout: '伺服器尚未確認能力配點',
+        };
+      return json(response, result.accepted ? 200 : 409, {
+        ...result,
+        ...(result.accepted
+          ? {}
+          : { error: errorMessages[result.reason] ?? '能力配點失敗' }),
+      });
     }
     if (url.pathname === '/api/skill-point' && request.method === 'POST') {
       const body = await requestBody(request),
