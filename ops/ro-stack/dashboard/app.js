@@ -3601,7 +3601,6 @@ function updateMinimapTargets(live) {
   const telemetryPosition = `${live.map ?? ''}:${Number(live.playerX ?? 0)}:${Number(live.playerY ?? 0)}`;
   const telemetryMoved = minimapTelemetryLastPosition !== telemetryPosition;
   if (
-    telemetryMoved &&
     webExperienceTelemetry.enabled &&
     webExperienceTelemetry.eligible &&
     webExperienceTelemetry.actions.has('minimap_marker_update') &&
