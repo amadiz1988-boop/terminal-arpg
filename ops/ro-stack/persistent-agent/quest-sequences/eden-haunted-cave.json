@@ -69,6 +69,7 @@
     { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
     { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
     { "type": "DIALOG_MENU_SELECT", "expectedDialogState": "WAIT_MENU", "index": 1 },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
     { "type": "WAIT_QUEST_STATE", "questId": 7138, "expectedState": "ABSENT" },
 
     {
@@ -178,7 +179,21 @@
       ],
       "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
     },
-    { "type": "KILL_MONSTER", "map": "pay_dun00", "questId": 7139, "mobId": 1076, "count": 15 },
+    {
+      "type": "KILL_MONSTER", "map": "pay_dun00", "questId": 7139, "mobId": 1076, "count": 15,
+      "timeoutPolicy": { "mode": "NO_PROGRESS", "noProgressMs": 120000, "absoluteMs": 600000 },
+      "searchPolicy": {
+        "mode": "BOUNDED_ROAMING", "allowedSearchMaps": ["pay_dun00"], "anchorX": 73, "anchorY": 78, "scanRadius": 60,
+        "maxRadius": 100, "ringStep": 25, "maxAttempts": 32,
+        "searchIntervalMs": 1000, "movementTimeoutMs": 15000,
+        "relocationPolicy": {
+          "strategies": ["FLY_WING_IF_AVAILABLE", "WALK_ANCHOR"],
+          "maxRelocationsPerProgressEpoch": 2,
+          "flyWing": { "itemId": 601, "maxUsesPerProgressEpoch": 1, "reserveItemCount": 2 },
+          "walkAnchor": { "maxUsesPerProgressEpoch": 1 }
+        }
+      }
+    },
     {
       "type": "GO_MAP", "map": "pay_dun00", "x": 29, "y": 111,
       "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
@@ -190,6 +205,7 @@
         { "map": "pay_dun00", "x": 29, "y": 93 }, { "map": "pay_dun00", "x": 29, "y": 105 },
         { "map": "pay_dun00", "x": 29, "y": 111 }
       ],
+      "routeRejoinPolicy": { "mode": "DYNAMIC_ROUTE_REJOIN", "allowedSearchRadius": 512, "maxCandidateAttempts": 32, "maxPathRetries": 3, "movementTimeoutMs": 15000, "absoluteTimeoutMs": 120000 },
       "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
     },
     {
@@ -238,7 +254,21 @@
       ],
       "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
     },
-    { "type": "KILL_MONSTER", "map": "pay_dun00", "questId": 7140, "mobId": 1031, "count": 10 },
+    {
+      "type": "KILL_MONSTER", "map": "pay_dun00", "questId": 7140, "mobId": 1031, "count": 10,
+      "timeoutPolicy": { "mode": "NO_PROGRESS", "noProgressMs": 120000, "absoluteMs": 600000 },
+      "searchPolicy": {
+        "mode": "BOUNDED_ROAMING", "allowedSearchMaps": ["pay_dun00"], "anchorX": 73, "anchorY": 78, "scanRadius": 60,
+        "maxRadius": 100, "ringStep": 25, "maxAttempts": 32,
+        "searchIntervalMs": 1000, "movementTimeoutMs": 15000,
+        "relocationPolicy": {
+          "strategies": ["FLY_WING_IF_AVAILABLE", "WALK_ANCHOR"],
+          "maxRelocationsPerProgressEpoch": 2,
+          "flyWing": { "itemId": 601, "maxUsesPerProgressEpoch": 1, "reserveItemCount": 2 },
+          "walkAnchor": { "maxUsesPerProgressEpoch": 1 }
+        }
+      }
+    },
     {
       "type": "GO_MAP", "map": "pay_dun00", "x": 29, "y": 111,
       "destinationType": "MAP_POSITION", "expectedArrivalCondition": "MAP_POSITION",
@@ -250,6 +280,7 @@
         { "map": "pay_dun00", "x": 29, "y": 93 }, { "map": "pay_dun00", "x": 29, "y": 105 },
         { "map": "pay_dun00", "x": 29, "y": 111 }
       ],
+      "routeRejoinPolicy": { "mode": "DYNAMIC_ROUTE_REJOIN", "allowedSearchRadius": 512, "maxCandidateAttempts": 32, "maxPathRetries": 3, "movementTimeoutMs": 15000, "absoluteTimeoutMs": 120000 },
       "retryPolicy": { "maxRetries": 3, "timeoutMs": 120000 }
     },
     {
@@ -311,6 +342,7 @@
     { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
     { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
     { "type": "DIALOG_MENU_SELECT", "expectedDialogState": "WAIT_MENU", "index": 1 },
+    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
     { "type": "WAIT_QUEST_STATE", "questId": 7141, "expectedState": "ACTIVE" },
     {
       "type": "RETURN_NPC", "npcName": "Instructor Boya#para01", "map": "moc_para01",
@@ -401,7 +433,11 @@
         { "index": 2, "condition": { "type": "CHOICE", "choiceKey": "weapon", "value": "acolyte_staff" } }
       ]
     },
-    { "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT" },
+    {
+      "type": "DIALOG_NEXT",
+      "expectedDialogState": "WAIT_NEXT",
+      "dialogResumePolicy": "REPLAY_FROM_TALK_NPC"
+    },
     {
       "type": "DIALOG_NEXT", "expectedDialogState": "WAIT_NEXT",
       "when": { "type": "OR", "conditions": [
