@@ -110,6 +110,7 @@ try {
     await delay(150);
     return { action, visibleMs: Date.now() - startedAt };
   };
+  await waitFor("document.querySelector('#start') && document.querySelector('#stop') && (!document.querySelector('#start').disabled || !document.querySelector('#stop').disabled)", 60_000);
   let running = await evaluate("document.querySelector('#stop') && !document.querySelector('#stop').disabled");
   for (let index = 0; index < 10; index += 1) {
     if (running) {
