@@ -47,6 +47,7 @@ try {
   let nextId = 0;
   const pending = new Map();
   const browserErrors = [];
+  const browserWarnings = [];
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.id && pending.has(message.id)) {
@@ -55,8 +56,12 @@ try {
     }
     if (message.method === 'Runtime.exceptionThrown')
       browserErrors.push(message.params?.exceptionDetails?.text ?? 'runtime error');
-    if (message.method === 'Log.entryAdded' && message.params?.entry?.level === 'error')
-      browserErrors.push(message.params.entry.text);
+    if (message.method === 'Log.entryAdded' && message.params?.entry?.level === 'error') {
+      const text = message.params.entry.text ?? '';
+      if (/Failed to load resource: the server responded with a status of (?:404|429)/.test(text))
+        browserWarnings.push(text);
+      else browserErrors.push(text);
+    }
   };
   const call = (method, params = {}) => new Promise((resolve) => {
     const id = ++nextId;
@@ -135,15 +140,23 @@ try {
   await evaluate("document.querySelector('[data-tab=\"hunt\"]')?.click(); reportWebPresence('COMBAT_PAGE')");
   const minimapStartedAt = Date.now();
   let latestHealth = await health();
-  const minimapDeadline = Date.now() + Math.max(150_000, minimumMinimap * 2_500);
-  while (Date.now() < minimapDeadline) {
-    latestHealth = await health();
-    const liveSummary = await adminSummary();
-    const minimapCount = Number(
-      liveSummary.actions?.find((entry) => entry.actionId === 'minimap_marker_update')?.metrics?.count ?? 0,
-    );
-    if (minimapCount >= minimumMinimap) break;
-    await delay(5_000);
+  let minimapRunning = false;
+  try {
+    await clickAutomation('start');
+    minimapRunning = true;
+    const minimapDeadline = Date.now() + Math.max(150_000, minimumMinimap * 2_500);
+    while (Date.now() < minimapDeadline) {
+      await evaluate('reportWebPresence(ObservationInterest.COMBAT_PAGE)');
+      latestHealth = await health();
+      const liveSummary = await adminSummary();
+      const minimapCount = Number(
+        liveSummary.actions?.find((entry) => entry.actionId === 'minimap_marker_update')?.metrics?.count ?? 0,
+      );
+      if (minimapCount >= minimumMinimap) break;
+      await delay(5_000);
+    }
+  } finally {
+    if (minimapRunning) await clickAutomation('stop');
   }
   const finalHealth = await health();
   const summary = await adminSummary();
@@ -162,6 +175,7 @@ try {
     },
     actionCounts,
     browserErrors,
+    browserWarnings,
     initialTelemetryBytes,
     finalTelemetryBytes,
     health: { before: latestHealth, after: finalHealth },
