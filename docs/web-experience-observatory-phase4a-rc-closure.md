@@ -65,38 +65,78 @@ canary 後 Dashboard health：database、login、character、map 均為 true，o
 
 Admin LIVE summary 已顯示五項 action 的真實樣本與 `LIVE_CANARY` deployment；未取樣 action 維持 Gray。
 
-## Canonical identity
+## Final provenance and health bookkeeping
 
+### Runtime provenance
+
+正式 Dashboard runtime 來自 commit `79db6a4eeaa8685f46b3d44e33c19f9c764aa748`（部署遙測短值 `79db6a4`）。本次 provenance 對帳使用的候選最新 commit 為 `091e6edc375eeb6e3a439e45d6a6168f8d4c73c2`；結案 bookkeeping 已與本檔及對帳工具一併提交。兩者差異只有下列非 production runtime 檔案：
+
+- `docs/web-experience-observatory-phase4a-rc-closure.md`
+- `scripts/run-phase4a-production-canary.mjs`
+
+差異分類為文件與 canary 測試 harness。未修改 Dashboard runtime、rAthena、OpenKore、Persistent Agent 或遊戲行為。正式 runtime 四個檔案與已驗證 RC assembled bytes 完全一致，對帳證據位於 `runtime-reconciliation.json`。
+
+完整 runtime hashes：
+
+- `ops/ro-stack/dashboard.mjs`: `ef0e4721bdf10fd0b94c2bedf8896f14c6fb01f3091840b6a217f6a416a6ede3`
+- `ops/ro-stack/dashboard/app.js`: `9c648dfba367aa664eb22d71be40232e3f683e83d6d9ee12306d370006efb900`
+- `ops/ro-stack/web-experience/production-telemetry.mjs`: `a2dcfef5230078b9de2bc8f47ca636d2d4820c1a27a67ac6b55002adc8ee5a65`
+- `ops/ro-stack/web-experience/telemetry-aggregator.mjs`: `e7442390201b22913c9698b867e6b7ec29e78b1aea706a5cba777400a7c482b9`
+
+`DEPLOYED_RUNTIME_SHA=79db6a4eeaa8685f46b3d44e33c19f9c764aa748`。`CANONICAL_RECORD_SHA=FILE_HASH_BASED:7130897d40009cb6ef39064880bc66c98edb937639916ab091a3b80d4b1a4c05`。兩者不同的原因是 canonical record 以部署 runtime 檔案雜湊、overlay、tree 與 patch 雜湊組成，可在候選 commit 含文件與測試變更時維持 runtime identity 不變。
+
+### Reload semantics
+
+- `DASHBOARD_RELOAD_PERFORMED=YES`
+- `CORE_GAME_SERVICES_RELOAD_PERFORMED=NO`
+- `login-server unchanged=YES`
+- `char-server unchanged=YES`
+- `map-server unchanged=YES`
+- `rAthena unchanged=YES`
+- `OpenKore process set unchanged=YES`
+
+### PID reconciliation and health classification
+
+Dashboard PID `BEFORE=2404`、`AFTER=28412`。canary reload 後舊追蹤 PID 消失，但 listener 與 HTTP health 均通過，根因確認為 `Dashboard PID changed + tracking metadata stale`。目前 `.local/ro-stack/dashboard/state.json` 已更新為 PID `28412`，health endpoint 與 listener 均通過，故已完成 reconciliation，沒有重啟 Dashboard。
+
+健康分類驗證：
+
+- Case A：PID 有效、port PASS、HTTP PASS → `HEALTHY`，PASS
+- Case B：PID stale、port PASS、HTTP PASS → 先標記 `HEALTHY_WITH_STALE_PID` 等價狀態並更新追蹤 PID，不得判定 DOWN，PASS
+- Case C：PID missing、port FAIL、HTTP FAIL → `DOWN/RED`，PASS
+
+### Canonical identity
+
+- `PRODUCTION_CANONICAL_PROVENANCE_TYPE`: `FILE_HASH_BASED`
 - `CANONICAL_BASE_SHA`: `FILE_HASH_BASED:0feb2c41f9b64405faf74d79ddd2a279149e2cbc217b6d38947743a0539b9971`
-- `CANONICAL_HEAD_SHA`: `FILE_HASH_BASED:0f068f7cd837ad79da1b03eb863eae309deaa1e3c5a748fad7de4fca604604db`
+- `CANONICAL_HEAD_SHA`: `FILE_HASH_BASED:7130897d40009cb6ef39064880bc66c98edb937639916ab091a3b80d4b1a4c05`
 - `CANONICAL_BRANCH`: `candidate/web-experience-phase4a`
-- `TREE_SHA`: `1048e9889f244c886a1109c3e657cfeec662b4ee527c2939582d60ff09791053`
+- `TREE_SHA`: `9185dc0ee9d472223291e2a9962f4d4f9350053eafaf26082abc01995b7d08ea`
 - `PATCH_SHA256`: `dc0f8e14f17958131eb1850da128cc67ddacddff72ebd75bcec71ca27b6d88db`
-- `REPLACES_PREVIOUS_CANONICAL`: `YES`，限定 canary 已通過
+- `DEPLOYED_RUNTIME_SHA`: `79db6a4eeaa8685f46b3d44e33c19f9c764aa748`
+- `CANONICAL_RECORD_SHA`: `FILE_HASH_BASED:7130897d40009cb6ef39064880bc66c98edb937639916ab091a3b80d4b1a4c05`
+- `EVIDENCE_PATH`: `.local/ro-stack/evidence/WEB_EXPERIENCE_PHASE4A_RC_CLOSURE`
+- `REPLACES_PREVIOUS_CANONICAL`: `YES`
 
-## Behaviour guards
+### Behaviour guards and rollback
 
 - `GAMEPLAY_BEHAVIOR_CHANGE=NO`
 - `OPENKORE_CHANGE=NO`
 - `RATHENA_CHANGE=NO`
 - `PERSISTENT_AGENT_CHANGE=NO`
-- `PRODUCTION_RELOAD_PERFORMED=NO`（rAthena、login、char、map、OpenKore 均未重載；本輪僅 Dashboard canary reload）
+- `PHASE4A_PRODUCTION_CANARY_PASS=YES`
+- `PROMOTE_TO_PRODUCTION_CANONICAL=YES`
+- `PHASE4A_CLOSED=YES`
+- `C_OBSERVATORY=STANDBY`
+- `KNOWN_STATIC_WARNING_BACKLOG=368`
 
-## Rollback
+Rollback artifact：`.local/ro-stack/deployments/PHASE4A_PREVIOUS_CANONICAL_DEPLOYMENT.zip`，SHA256 `3dbccc77d96e1fb9789d5dcb9e32bcbbb74633da494cbe5777476f9d57245896`。來源雜湊與 archive round-trip 均通過，已驗證可恢復目前 production canonical state。更新後 RC 壓縮包為 `.local/ro-stack/deployments/PHASE4A_PRODUCTION_RC.zip`，SHA256 `784e7ff3013a3396f132fa25c36ecf80813558d6d764e3131dab12cd826bf974`。
 
-- Artifact：`.local/ro-stack/deployments/PHASE4A_PREVIOUS_CANONICAL_DEPLOYMENT.zip`
-- SHA256：`3dbccc77d96e1fb9789d5dcb9e32bcbbb74633da494cbe5777476f9d57245896`
-- 驗證：`YES_FILE_HASH_PROVENANCE`，來源雜湊與 archive round-trip 均通過
-
-RC 壓縮包：`.local/ro-stack/deployments/PHASE4A_PRODUCTION_RC.zip`，SHA256：`367ab6df90f1a077efc10b8b38997997d31e75adf3bf2dd37a74b44b8beee38a`。
-
-舊 `PHASE2_CANONICAL_DEPLOYMENT.zip` SHA256 `392bf7f4ed2af5b0f1217de3a673c77f2d71bf7bc74ddcf866029c487c214572` 已標記 superseded。
+`hidden→foreground timeout` 保留為 `KNOWN_NON_BLOCKING_ISSUE`。368 筆既有靜態 404/429 保留為 `KNOWN_STATIC_WARNING_BACKLOG`，本輪不擴張修正。
 
 ## Deployment status
 
-目前保留限定帳號 canary allowlist，未擴大至全體玩家。回滾只需停止候選 Dashboard、啟動回滾 artifact 並維持 rAthena/OpenKore 原進程。`PHASE4A_RC_READY=YES`。
-
-hidden→foreground timeout 保留為 `KNOWN_NON_BLOCKING_ISSUE`，沒有納入本 RC。
+Phase 4A canonical bookkeeping 已完成。正式核心服務維持原進程，Dashboard reload 語意已分離記錄，C Observatory 進入 `STANDBY`。
 
 ## Evidence path
 
