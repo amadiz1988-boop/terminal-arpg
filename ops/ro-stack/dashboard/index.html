@@ -1251,20 +1251,33 @@
         class="card-art-preview hidden"
         aria-labelledby="cardArtPreviewTitle"
       >
-        <section id="cardArtPreviewPanel" class="card-art-preview-panel">
-          <div class="titlebar card-art-preview-titlebar">
-            <span id="cardArtPreviewTitle">卡片美術</span>
+        <section
+          id="cardArtPreviewPanel"
+          class="card-art-preview-panel ro-item-detail-panel"
+          data-ro-primitive="RoWindow"
+          data-ro-item-detail=""
+        >
+          <div class="titlebar card-art-preview-titlebar ro-item-detail-titlebar" data-ro-primitive="RoTitleBar">
+            <span id="cardArtPreviewTitle">道具說明</span>
             <button
               id="cardArtPreviewClose"
               class="card-art-preview-close"
               type="button"
               data-card-preview-close
-              aria-label="關閉卡片美術"
+              aria-label="關閉道具說明"
             ></button>
           </div>
-          <img id="cardArtPreviewImage" alt="" />
-          <p id="cardArtPreviewDescription" class="item-detail-description"></p>
-          <small id="cardArtPreviewMeta"></small>
+          <div class="ro-item-detail-body">
+            <div id="itemDetailArt" class="ro-item-detail-art" hidden>
+              <img id="cardArtPreviewImage" class="ro-item-detail-image" alt="" />
+              <span id="itemDetailArtBadge" class="ro-item-detail-art-badge" hidden></span>
+            </div>
+            <p id="itemDetailName" class="ro-item-detail-name"></p>
+            <ul id="itemDetailStats" class="ro-item-detail-stats"></ul>
+            <p id="cardArtPreviewDescription" class="item-detail-description ro-item-detail-description"></p>
+            <ul id="itemDetailRequirements" class="ro-item-detail-requirements"></ul>
+          </div>
+          <small id="cardArtPreviewMeta" class="ro-item-detail-meta"></small>
           <button id="cardArtPreviewAction" class="official-skin-button official-use hidden" type="button"></button>
         </section>
       </div>
@@ -1315,9 +1328,9 @@
       loop
       preload="metadata"
     ></audio>
-    <script src="/ro-ui-kit.js?v=r005-equipment-pilot" defer></script>
+    <script src="/ro-ui-kit.js?v=r012-item-detail-v1" defer></script>
     <script
-      src="/app.js?v=r081-showcase-asset-versioning"
+      src="/app.js?v=r082-item-detail-v1"
       defer
       fetchpriority="high"
     ></script>

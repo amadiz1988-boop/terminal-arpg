@@ -1473,7 +1473,8 @@ function createItemIcon(item, preResolved = null) {
 }
 
 function verifiedCardArt(resolved) {
-  const asset = resolved?.asset;
+  const asset =
+    resolved?.asset?.assetRole === 'card-art' ? resolved.asset : resolved?.cardArt;
   if (
     resolved?.category !== 'card' ||
     resolved?.assetStatus !== 'ready' ||
@@ -1491,6 +1492,24 @@ function verifiedCardArt(resolved) {
   };
 }
 
+// Description art priority for the shared detail panel: original collection
+// art, then card illustration, then the bounded inventory-icon fallback.
+function descriptionArtOf(resolved) {
+  const collectionArt = resolved?.collectionArt;
+  if (
+    collectionArt?.verified === true &&
+    collectionArt?.assetRole === 'collection-art' &&
+    collectionArt.webPath
+  )
+    return { asset: collectionArt, role: 'collection-art' };
+  const cardArt = resolved?.cardArt ?? (resolved?.asset?.assetRole === 'card-art' ? resolved.asset : null);
+  if (cardArt?.verified === true && cardArt?.assetRole === 'card-art' && cardArt.webPath)
+    return { asset: cardArt, role: 'card-art' };
+  const icon = resolved?.asset;
+  if (icon?.webPath) return { asset: icon, role: icon.assetRole ?? 'item-icon' };
+  return null;
+}
+
 function attachCardArtPreviewData(node, item, resolved) {
   const art = verifiedCardArt(resolved);
   if (!art) return null;
@@ -1506,18 +1525,20 @@ function attachCardArtPreviewData(node, item, resolved) {
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
   node.dataset.itemAction = item.category === 'card' ? 'card' : '';
+  node.__roItemDetail = { item, resolved };
   return art;
 }
 
 function attachItemDetailData(node, item, resolved) {
-  const asset = resolved?.asset;
-  if (!asset?.webPath) return null;
+  const art = descriptionArtOf(resolved);
+  if (!art) return null;
+  const asset = art.asset;
   node.dataset.cardArtSource = asset.webPath;
   node.dataset.cardArtName = resolved.name ?? item.name ?? `道具 #${item.itemId ?? '?'}`;
   node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
   node.dataset.cardArtWidth = String(Number(asset.sourceWidth) || 32);
   node.dataset.cardArtHeight = String(Number(asset.sourceHeight) || 32);
-  node.dataset.itemAssetRole = asset.assetRole ?? 'item-icon';
+  node.dataset.itemAssetRole = art.role;
   node.dataset.itemDescription = resolved.description ?? item.description ?? '';
   node.dataset.itemCategory = item.category ?? resolved.category ?? '';
   node.dataset.itemBinId = item.binId ?? '';
@@ -1528,6 +1549,7 @@ function attachItemDetailData(node, item, resolved) {
       : item.category === 'equipment'
         ? item.equipped ? 'unequip' : item.canEquip === false ? '' : 'equip'
         : item.usable ? 'use' : '';
+  node.__roItemDetail = { item, resolved };
   return asset;
 }
 
@@ -1562,16 +1584,33 @@ function positionCardArtPreview(anchor) {
 function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   const sourceNode = cardArtPreviewSourceNode(anchor);
   const preview = $('#cardArtPreview');
-  const image = $('#cardArtPreviewImage');
-  if (!sourceNode || !preview || !image) return;
+  if (!sourceNode || !preview) return;
   clearTimeout(cardArtPreviewHideTimer);
   cardArtPreviewAnchor = sourceNode;
-  $('#cardArtPreviewTitle').textContent = sourceNode.dataset.cardArtName;
-  const isCardArt = sourceNode.dataset.itemAssetRole === 'card-art' ||
-    (Number(sourceNode.dataset.cardArtWidth) === 300 && Number(sourceNode.dataset.cardArtHeight) === 400);
-  $('#cardArtPreviewMeta').textContent = `Item ID：${sourceNode.dataset.cardArtItemId} · ${isCardArt ? '原廠卡片美術' : '原廠道具圖示'}`;
-  $('#cardArtPreviewDescription').textContent =
-    sourceNode.dataset.itemDescription || '【資料不足，無法確認】';
+  const detail = sourceNode.__roItemDetail ?? {
+    item: {
+      itemId: sourceNode.dataset.cardArtItemId,
+      name: sourceNode.dataset.cardArtName,
+      description: sourceNode.dataset.itemDescription,
+    },
+    resolved: {
+      itemId: sourceNode.dataset.cardArtItemId,
+      name: sourceNode.dataset.cardArtName,
+      description: sourceNode.dataset.itemDescription,
+      asset: sourceNode.dataset.cardArtSource
+        ? {
+            webPath: sourceNode.dataset.cardArtSource,
+            assetRole: sourceNode.dataset.itemAssetRole,
+            sourceWidth: Number(sourceNode.dataset.cardArtWidth) || undefined,
+            sourceHeight: Number(sourceNode.dataset.cardArtHeight) || undefined,
+            verified: true,
+          }
+        : null,
+    },
+  };
+  const roItemDetail = window.RoOriginalUiKit?.RoItemDetail;
+  const model = roItemDetail?.buildModel(detail.item, detail.resolved);
+  if (model) roItemDetail.render(preview, model);
   const actionButton = $('#cardArtPreviewAction');
   const action = sourceNode.dataset.itemAction || '';
   actionButton.classList.toggle('hidden', !forceMobile || !action);
@@ -1585,13 +1624,8 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
         : '使用道具';
   actionButton.setAttribute('aria-label', actionLabel);
   actionButton.title = actionLabel;
-  image.src = sourceNode.dataset.cardArtSource;
-  image.alt = `${sourceNode.dataset.cardArtName}原廠卡片美術`;
-  image.width = Number(sourceNode.dataset.cardArtWidth) || 300;
-  image.height = Number(sourceNode.dataset.cardArtHeight) || 400;
   preview.classList.toggle('mobile', forceMobile);
   preview.classList.toggle('anchored', !forceMobile);
-  preview.classList.toggle('item-icon-preview', !isCardArt);
   preview.classList.remove('hidden');
   preview.setAttribute('role', forceMobile ? 'dialog' : 'tooltip');
   if (forceMobile) {
@@ -1609,7 +1643,7 @@ function closeCardArtPreview({ restoreFocus = true } = {}) {
   if (!preview || preview.classList.contains('hidden')) return;
   const wasMobile = preview.classList.contains('mobile');
   preview.classList.add('hidden');
-  preview.classList.remove('mobile', 'anchored', 'item-icon-preview');
+  preview.classList.remove('mobile', 'anchored');
   $('#cardArtPreviewImage').removeAttribute('src');
   cardArtPreviewAnchor = null;
   if (wasMobile && restoreFocus && cardArtPreviewReturnFocus instanceof HTMLElement)
