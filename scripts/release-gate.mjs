@@ -38,6 +38,7 @@ async function waitForServer(url) {
 
 await run(npm, ['test']);
 await run(npm, ['run', 'test:item-localization']);
+await run(process.execPath, ['scripts/test-ro-ui-asset-integrity.mjs']);
 await run(npm, ['run', 'lint']);
 await run(npm, ['run', 'build']);
 
