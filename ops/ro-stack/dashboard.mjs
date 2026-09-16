@@ -9,7 +9,7 @@ import {
 } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
   appendFile,
   mkdir,
@@ -31,6 +31,11 @@ import {
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
+import {
+  CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
+  createProductionTelemetry,
+  deploymentIdentity,
+} from './web-experience/production-telemetry.mjs';
 
 const execFileAsync = promisify(execFile);
 const scryptAsync = promisify(scrypt);
@@ -47,6 +52,16 @@ const twroItemTablePath = join(
   'tables',
   'twRO',
   'items.txt',
+);
+const webExperienceRegistryPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'web-experience',
+  'action-registry.json',
+);
+const webExperienceTelemetryPath = join(
+  runtime,
+  'dashboard',
+  'web-experience-telemetry.ndjson',
 );
 const port = Number(process.env.RO_DASHBOARD_PORT ?? 8788);
 const host = process.env.RO_DASHBOARD_HOST ?? '127.0.0.1';
@@ -115,6 +130,117 @@ async function loadTwroItemNames() {
 }
 
 const twroItemNames = await loadTwroItemNames();
+
+const webExperienceRegistry = JSON.parse(
+  await readFile(webExperienceRegistryPath, 'utf8'),
+);
+const webExperienceFileHashes = Object.fromEntries(
+  [
+    ['dashboard.mjs', fileURLToPath(import.meta.url)],
+    ['dashboard/app.js', join(webRoot, 'app.js')],
+    ['production-telemetry.mjs', join(dirname(webExperienceRegistryPath), 'production-telemetry.mjs')],
+  ].map(([name, path]) => [
+    name,
+    createHash('sha256').update(readFileSync(path)).digest('hex'),
+  ]),
+);
+const webExperienceCanaryPath = join(
+  runtime,
+  'dashboard',
+  'web-experience-canary.json',
+);
+const webExperienceCanaryFile = (() => {
+  try {
+    const raw = readFileSync(webExperienceCanaryPath, 'utf8').replace(/^\uFEFF/, '');
+    return JSON.parse(raw);
+  } catch {
+    return {};
+  }
+})();
+const webExperienceBoolean = (environmentValue, fallback) => {
+  const value = String(environmentValue ?? '').trim();
+  if (!value) return fallback;
+  return /^(?:1|true|on)$/i.test(value);
+};
+const webExperienceList = (environmentValue, fileValue) =>
+  [
+    ...String(environmentValue ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+    ...(Array.isArray(fileValue) ? fileValue.map((value) => String(value)) : []),
+  ];
+const webExperienceTelemetry = createProductionTelemetry({
+  registry: webExperienceRegistry,
+  enabled: webExperienceBoolean(
+    process.env.WEB_EXPERIENCE_CANARY_ENABLED,
+    webExperienceCanaryFile.enabled === true,
+  ),
+  canaryAccountIds: webExperienceList(
+    process.env.WEB_EXPERIENCE_CANARY_ACCOUNTS,
+    webExperienceCanaryFile.accounts,
+  ),
+  canaryCharacterIds: webExperienceList(
+    process.env.WEB_EXPERIENCE_CANARY_CHARACTERS,
+    webExperienceCanaryFile.characters,
+  ),
+  canaryUsernames: webExperienceList(
+    process.env.WEB_EXPERIENCE_CANARY_USERS,
+    webExperienceCanaryFile.users,
+  ),
+  percentage: (() => {
+    const environmentValue = Number(process.env.WEB_EXPERIENCE_CANARY_PERCENTAGE);
+    if (Number.isFinite(environmentValue)) return environmentValue;
+    const fileValue = Number(webExperienceCanaryFile.percentage);
+    return Number.isFinite(fileValue) ? fileValue : 0;
+  })(),
+  rollingFilePath: webExperienceTelemetryPath,
+  deployment: deploymentIdentity({
+    gitSha: process.env.WEB_DEPLOYMENT_GIT_SHA ?? process.env.GIT_SHA,
+    fileHashes: webExperienceFileHashes,
+  }),
+});
+
+// Rehydrate previously persisted Web Experience telemetry into the in-memory
+// aggregator so restarting the dashboard does not silently reset the
+// Observatory to NO_DATA. Replayed events keep their original timestamps, so
+// old observations are reported as STALE rather than healthy.
+async function rehydrateWebExperienceTelemetry() {
+  const directory = join(runtime, 'dashboard');
+  let entries = [];
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch {
+    return { files: 0, events: 0, rehydrated: 0, rejected: 0 };
+  }
+  const files = entries
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        /^web-experience-telemetry-.+\.ndjson(?:\.\d+)?$/.test(entry.name),
+    )
+    .map((entry) => join(directory, entry.name))
+    .sort();
+  const events = [];
+  for (const file of files) {
+    let content = '';
+    try {
+      content = await readFile(file, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const line of content.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        events.push(JSON.parse(line));
+      } catch {}
+    }
+  }
+  const result = webExperienceTelemetry.rehydrate(events);
+  return { files: files.length, events: events.length, ...result };
+}
+
+const webExperienceRehydration = await rehydrateWebExperienceTelemetry();
 
 async function loadSkillAutomationDefinitions() {
   const data = JSON.parse(await readFile(skillTreePath, 'utf8'));
@@ -548,6 +674,17 @@ function loopbackRequest(request) {
     address === '::1' ||
     address === '::ffff:127.0.0.1'
   );
+}
+const adminSurfaceHosts = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+function adminSurfaceRequest(request) {
+  if (!loopbackRequest(request)) return false;
+  if (request.headers['cf-ray'] || request.headers['cf-connecting-ip'])
+    return false;
+  const host = String(request.headers.host ?? '').toLowerCase();
+  const hostname = host.startsWith('[')
+    ? host.slice(0, host.indexOf(']') + 1)
+    : host.split(':')[0];
+  return adminSurfaceHosts.has(hostname);
 }
 function publicErrorMessage(error) {
   const message = error instanceof Error ? error.message : '';
@@ -2929,11 +3066,21 @@ createServer(async (request, response) => {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     if (!url.pathname.startsWith('/api/')) {
+      if (
+        url.pathname.startsWith('/admin/') &&
+        !adminSurfaceRequest(request)
+      )
+        return json(response, 404, { error: 'not_found' });
       if (await serveFile(url.pathname, response)) return;
       return json(response, 404, { error: 'not_found' });
     }
     if (!mutationOriginAllowed(request))
       return json(response, 403, { error: '拒絕跨站操作' });
+    if (
+      url.pathname.startsWith('/api/admin/') &&
+      !adminSurfaceRequest(request)
+    )
+      return json(response, 404, { error: 'not_found' });
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim();
@@ -2979,7 +3126,45 @@ createServer(async (request, response) => {
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
-      return json(response, 200, { services: await serviceHealth() });
+      return json(response, 200, {
+        services: await serviceHealth(),
+        monitoring: {
+          webExperienceTelemetry: {
+            ...webExperienceTelemetry.status(),
+            actions: WEB_EXPERIENCE_CANARY_ACTIONS,
+            rehydration: webExperienceRehydration,
+          },
+        },
+      });
+    }
+    if (url.pathname === '/api/admin/web-experience/summary') {
+      if (!loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
+        ? url.searchParams.get('window')
+        : '1h';
+      return json(response, 200, {
+        ...(await webExperienceTelemetry.snapshot({ window })),
+        telemetryStatus: webExperienceTelemetry.status(),
+        rehydration: webExperienceRehydration,
+      });
+    }
+    const webExperienceActionMatch = url.pathname.match(
+      /^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$/,
+    );
+    if (webExperienceActionMatch) {
+      if (!loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      const window = ['1h', '24h'].includes(url.searchParams.get('window'))
+        ? url.searchParams.get('window')
+        : '1h';
+      return json(response, 200, {
+        ...(await webExperienceTelemetry.actionDetail(
+          webExperienceActionMatch[1],
+          { window },
+        )),
+        telemetryStatus: webExperienceTelemetry.status(),
+      });
     }
     const account = await sessionAccount(request);
     if (url.pathname === '/api/session')
@@ -2998,8 +3183,26 @@ createServer(async (request, response) => {
               jobLevel: account.jobLevel,
             }
           : null,
+        webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
       });
     if (!account) return json(response, 401, { error: '請先登入' });
+    if (
+      url.pathname === '/api/web-experience/telemetry' &&
+      request.method === 'POST'
+    ) {
+      const body = await requestBody(request);
+      const result = webExperienceTelemetry.record(body, {
+        accountId: account.accountId,
+        characterId: account.characterId,
+        username: account.username,
+      });
+      return json(response, 202, {
+        accepted: result.accepted,
+        policy: result.policy ?? null,
+        reason: result.reason ?? null,
+        dropped: result.dropped === true,
+      });
+    }
     const ownershipStatusMatch = url.pathname.match(
       /^\/api\/ro\/agents\/(\d+)\/ownership$/,
     );

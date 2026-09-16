@@ -34,6 +34,24 @@ if($Action -eq 'health'){
 
 if(Get-DashboardProcess){Write-Host 'Dashboard already running.';exit 0}
 New-Item -ItemType Directory -Force -Path $runtime|Out-Null
+
+# Web Experience Observatory producer configuration. The telemetry producer is
+# gated server-side; without this the browser never emits and the Observatory
+# stays NO_DATA. Explicit environment variables always win; the runtime config
+# file is the durable, restart-surviving source.
+$canaryConfigPath=Join-Path $runtime 'web-experience-canary.json'
+if(Test-Path -LiteralPath $canaryConfigPath){
+  try{
+    $canary=Get-Content -LiteralPath $canaryConfigPath -Raw|ConvertFrom-Json
+    if($null -ne $canary.enabled){$env:WEB_EXPERIENCE_CANARY_ENABLED=if($canary.enabled){'1'}else{'0'}}
+    if($null -ne $canary.percentage){$env:WEB_EXPERIENCE_CANARY_PERCENTAGE=[string]$canary.percentage}
+    if($null -ne $canary.accounts){$env:WEB_EXPERIENCE_CANARY_ACCOUNTS=($canary.accounts -join ',')}
+    if($null -ne $canary.characters){$env:WEB_EXPERIENCE_CANARY_CHARACTERS=($canary.characters -join ',')}
+    if($null -ne $canary.users){$env:WEB_EXPERIENCE_CANARY_USERS=($canary.users -join ',')}
+  }catch{Write-Host "Web Experience canary config ignored: $($_.Exception.Message)"}
+}
+if($env:WEB_EXPERIENCE_CANARY_ENABLED -notmatch '^(1|true|on)$'){Write-Host 'Web Experience telemetry producer is DISABLED (no canary config).'}
+
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
 $stdout=Join-Path $runtime "$stamp.out.log";$stderr=Join-Path $runtime "$stamp.err.log"
 $previousHost=$env:RO_DASHBOARD_HOST
