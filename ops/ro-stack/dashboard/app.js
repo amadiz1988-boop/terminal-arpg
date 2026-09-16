@@ -6526,6 +6526,8 @@ async function refreshOnce(full, latencyTrace = null) {
     sessionStartedAt = state.startedAt;
     currentRunning = state.running;
     $('#accountName').textContent = `帳號：${state.account.username}`;
+    const adminLink = $('#adminObservatoryLink');
+    if (adminLink) adminLink.style.display = '';
     const activeTask = taskInProgress(state.derived);
     $('#status').textContent = activeTask
       ? '任務進行中'
