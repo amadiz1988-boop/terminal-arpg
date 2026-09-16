@@ -11,14 +11,23 @@
 - 公開 Integration 驗證通過：未登入首頁顯示登入頁、未登入 API 為 401、正確登入為 200、登入後 evidence API 為 200，八項服務全數 healthy。玩家公開 Dashboard 同時維持 HTTP 200。
 - 角色 Runtime 已區分 `active`、`stopped`、`unknown`。歷史或已停止程序不再被 `STALE_HEARTBEAT` 誤列為警示；公開驗證結果為 51 筆角色紀錄、16 個執行中、35 個已停止、0 個需處理警示。
 - 管理頁優先顯示角色名稱、白話原因與處理建議；帳號 ID、provider、lifecycle 與原始錯誤碼收進「進階資訊」。已停止紀錄預設隱藏，可由管理者手動展開。
-- `OPS_AGENT_AUTH_PASS`、`OPS_AGENT_CONTRACT_PASS`、`OPS_AGENT_READONLY_PASS`、`OPS_AGENT_INCIDENTS_PASS` 與 390×844 `OPS_AGENT_MOBILE_UI_PASS` 全數通過。控制 API 仍保持關閉。
+- `OPS_AGENT_AUTH_PASS`、`OPS_AGENT_CONTRACT_PASS`、`OPS_AGENT_READONLY_PASS`、`OPS_AGENT_INCIDENTS_PASS` 與 390×844 `OPS_AGENT_MOBILE_UI_PASS` 全數通過。控制範圍只開放單一 OpenKore 角色下線。
+
+## 2026-09-13 管理後台角色下線與 Web 登入排序
+
+- Dashboard 新增持久化 `web_account_activity.last_web_login_at`。既有 `web_sessions` 尚未過期的 35 個帳號已回填最近登入時間；更早且已清除的歷史工作階段無法回推，畫面顯示「尚無資料」。後續每次成功登入玩家 Web 都會更新。
+- 角色卡顯示未登入 Web 天數，並依未登入時間由久至近排列，尚無登入資料者優先；登入時間相同時，再依最後打怪由舊至新排列。已停止歷史紀錄仍排在執行中角色之後。
+- 只有 `OPENKORE` ownership、`OPENKORE` state、active lifecycle、程序路徑與啟動時間均吻合的角色顯示「踢下線」。操作要求登入、同源請求、最新 revision 與角色名稱二次確認。
+- 下線前先將 `web_automation.desired_running` 設為 0，再停止該角色 OpenKore 程序；角色資料不刪除，rAthena、MariaDB、玩家 Dashboard 與其他角色不受操作。
+- 每次接受、拒絕、完成、失敗或逾時均寫入 `.local/ro-stack/ops-agent/audit.jsonl`。伺服器 start、restart、資料刪除與 Persistent Agent ownership 控制保持關閉。
+- 隔離 Component fixture 已驗證未登入、跨站、錯誤角色名稱、過期 revision、PID／路徑／啟動時間不符、重複下線、關閉自動重啟意圖與稽核紀錄，結果為 `OPS_AGENT_CHARACTER_CONTROL_PASS`。未使用 Test Acceleration，未對正式角色執行下線。
 
 ## 2026-09-13 Ops Agent 手機管理頁
 
 - `http://127.0.0.1:8790/` 新增獨立管理頁，390×844 為主要版型。畫面顯示整體健康、8 類服務、角色 runtime、事故時間線與逐項 evidence。
 - 管理頁只讀取版本化 Ops Agent API，不解析 OpenKore log、命令目錄或 Persistent Agent 內部格式。角色搜尋支援帳號 ID、角色 ID、地圖及 provider；異常角色優先排列。
 - 所有互動均可用 tap 操作，主要按鈕及 evidence summary 觸控高度至少 44px。Chrome 以 390×844 驗證 8 個服務卡、角色卡、事故詳情、零水平 overflow、零前端 runtime error，結果為 `OPS_AGENT_MOBILE_UI_PASS`。
-- Phase 2 本機與公開唯讀 Gate 已完成。Phase 3 安全控制仍待後續功能切片。
+- Phase 2 本機與公開唯讀 Gate 已完成。Phase 3 只開放具程序身分防護與稽核的單一 OpenKore 角色下線。
 
 ## 2026-09-13 Ops Agent Incident Snapshot
 
@@ -26,7 +35,7 @@
 - Snapshot 以原子檔案寫入 `.local/ro-stack/ops-agent/incidents/`，最多保留 100 份及 30 天。`GET /api/v1/incidents` 提供摘要，`GET /api/v1/incidents/:id` 提供已遮罩詳情；路徑 ID 有 allowlist 驗證。
 - 保存前先套用既有 `IncidentSnapshot` contract，再遮罩 Authorization、password、token、cookie、session、secret 與 DSN 密碼。Snapshot 不包含完整命令列、資料庫連線字串或原始聊天內容。
 - Fixture 已覆蓋 Dashboard、Tunnel、MariaDB 與單一 OpenKore heartbeat 四類故障、重複狀態去重、敏感資料遮罩、保留上限、路徑穿越拒絕與唯讀 API。`OPS_AGENT_INCIDENTS_PASS`。
-- 本切片仍無 start、stop、restart、kill、claim 或 release API。
+- 本切片仍無伺服器 start、stop、restart、角色 start／restart、claim 或 release API；單一 OpenKore 角色下線由獨立安全控制切片提供。
 
 ## 2026-09-13 獨立唯讀 Ops Agent Phase 1
 
@@ -35,7 +44,7 @@
 - 每項網路、HTTP、程序與資料庫檢查都有 timeout；低權限無法取得程序資訊時回 `unknown`。API 固定移除秘密、完整路徑及命令列，POST、PUT、PATCH、DELETE 均回 `405 READ_ONLY`。
 - `ops-agent-service.ps1` 只管理 Ops Agent 自身，不操作 Dashboard、Tunnel、MariaDB、rAthena、OpenKore 或角色 ownership。可用 `npm run ops:agent:start|health|stop` 管理本機程序。
 - Component fixture 驗證全健康、Dashboard 停止、PID 證據不足、provider ownership、唯讀能力及 mutation rejection；真實唯讀冒煙測試成功回傳 8 個服務與 51 個具有 MariaDB ownership 結果的角色。冒煙測試發現 PowerShell Tunnel state 含 UTF-8 BOM，解析器加入 BOM regression 後公開入口查核回健康。
-- Phase 1 與 Phase 2 已啟動常駐 Ops Agent、獨立管理 Tunnel 與 watchdog。沒有重啟玩家 Dashboard、rAthena、OpenKore 或 MariaDB，也沒有對正式角色或 MariaDB 寫入。控制按鈕仍未建立。
+- Phase 1 與 Phase 2 已啟動常駐 Ops Agent、獨立管理 Tunnel 與 watchdog。其唯讀基線仍由原有測試保障；後續只有單一 OpenKore 角色下線另行開放。
 
 ## 2026-09-13 地圖情報隨目前地圖更新
 
@@ -347,3 +356,12 @@
 - 伊甸園 Lv.12／Lv.26 裝備任務進行中會阻止一般負重補給取得控制權，任務專用的低紅水補給仍可執行。
 - 自動購買會保留 `minStorageZeny` 所需金額；存倉完成後負重沒有下降時，補給暫停5分鐘再重試，避免立即跨城循環。
 - 新帳號補給回程預設門檻由68%調整為75%，89%停止拾取安全門檻維持不變。
+
+## 2026-09-13 管理後台角色活動與緊湊版面
+
+- 角色卡改為緊湊資訊格。桌面寬度 1040px 以上每列最多三張服務卡與角色卡；390px 手機維持單欄、44px 觸控高度及零水平溢位。
+- Ops Agent 依角色程序、OpenKore AI 動作、onboarding、伊甸園、Quest Runtime、轉職路線及掛機據點遷移狀態，統一顯示「掛機中」「任務中」「待機中」「已停止」或「無法判斷」。
+- OpenKore 狀態快照新增 `lastCombatAt`，由角色開始攻擊及伺服器攻擊封包更新；尚未重新載入新版外掛的在線角色，由 Ops Agent 依即時 attack／engaged 快照補記本次程序觀察到的最後打怪時間。
+- 角色卡直接顯示地圖與相對最後打怪時間；帳號、角色編號、活動、目前動作、完整最後打怪時間、最後回報、執行器與錯誤碼保留於進階資訊。
+- 角色清單排序已由後續安全控制切片更新為最後登入 Web 優先、最後打怪次之；已停止的歷史角色維持在清單末端。
+- `OPS_AGENT_CONTRACT_PASS`、`OPS_AGENT_READONLY_PASS`、`OPS_AGENT_MOBILE_UI_PASS`、`OPS_AGENT_INCIDENTS_PASS`、`OPS_AGENT_AUTH_PASS`、`EDEN_EQUIPMENT_SOURCE_AND_BRIDGE_PASS` 及差異格式檢查通過。

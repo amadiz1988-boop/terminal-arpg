@@ -125,6 +125,7 @@ export async function probeProcess(
       state: 'running',
       pid,
       name: details.name,
+      pathMatched: expectedPath ? actualPath === expectedPath : null,
       startedAt: details.created ? new Date(details.created).toISOString() : null,
     };
   } catch (error) {
@@ -142,6 +143,23 @@ export async function tailContains(path, marker, maximumBytes = 1024 * 1024) {
     const length = Math.min(stat.size, maximumBytes);
     const buffer = Buffer.alloc(length);
     await handle.read(buffer, 0, length, Math.max(0, stat.size - length));
+    return buffer.toString('utf8').includes(marker);
+  } catch {
+    return false;
+  } finally {
+    await handle?.close();
+  }
+}
+
+export async function headContains(path, marker, maximumBytes = 256 * 1024) {
+  if (!path) return false;
+  let handle;
+  try {
+    handle = await open(path, 'r');
+    const stat = await handle.stat();
+    const length = Math.min(stat.size, maximumBytes);
+    const buffer = Buffer.alloc(length);
+    await handle.read(buffer, 0, length, 0);
     return buffer.toString('utf8').includes(marker);
   } catch {
     return false;

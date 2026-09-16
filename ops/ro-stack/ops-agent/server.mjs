@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { OPS_API_VERSION } from './contracts.mjs';
+import { ControlError, createCharacterControl } from './actions.mjs';
 import {
   clearSessionCookie,
   createAuthService,
@@ -53,7 +54,7 @@ function methodRejected(response) {
     {
       ok: false,
       error: 'READ_ONLY',
-      message: 'Ops Agent Phase 1 accepts GET requests only.',
+      message: 'This endpoint does not accept control actions.',
     },
     { Allow: 'GET' },
   );
@@ -121,6 +122,7 @@ export function createOpsAgentServer(config, options = {}) {
   const collectorOptions = options.collectorOptions ?? {};
   const incidentStore = options.incidentStore ?? null;
   const auth = options.auth ?? null;
+  const control = options.control ?? null;
   return http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
@@ -131,7 +133,7 @@ export function createOpsAgentServer(config, options = {}) {
           ok: true,
           schemaVersion: OPS_API_VERSION,
           service: 'ops-agent',
-          mode: 'read-only',
+          mode: control ? 'limited-control' : 'read-only',
           access: auth ? 'authenticated' : 'local-test',
           startedAt: new Date(startedAt).toISOString(),
         });
@@ -208,6 +210,33 @@ export function createOpsAgentServer(config, options = {}) {
         return;
       }
 
+      const stopCharacterMatch = url.pathname.match(
+        /^\/api\/v1\/characters\/(\d+)\/stop$/,
+      );
+      if (stopCharacterMatch && request.method === 'POST') {
+        if (!control) {
+          methodRejected(response);
+          return;
+        }
+        if (request.headers['sec-fetch-site'] === 'cross-site') {
+          writeJson(response, 403, { ok: false, error: 'CROSS_SITE_REQUEST' });
+          return;
+        }
+        let body;
+        try {
+          body = await readJsonBody(request);
+        } catch {
+          writeJson(response, 400, { ok: false, error: 'INVALID_ACTION_REQUEST' });
+          return;
+        }
+        const result = await control.stopCharacter(
+          { ...body, accountId: Number(stopCharacterMatch[1]) },
+          auth?.username ?? 'local-test',
+        );
+        writeJson(response, 200, result);
+        return;
+      }
+
       if (request.method !== 'GET') {
         methodRejected(response);
         return;
@@ -281,7 +310,14 @@ export function createOpsAgentServer(config, options = {}) {
         services,
         ...characterResult,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ControlError) {
+        writeJson(response, error.statusCode, {
+          ok: false,
+          error: error.code,
+        });
+        return;
+      }
       writeJson(response, 500, {
         ok: false,
         error: 'OPS_AGENT_CHECK_FAILED',
@@ -300,6 +336,7 @@ export async function startOpsAgent(overrides = {}) {
     directory: join(config.runtimeRoot, 'ops-agent', 'incidents'),
   });
   const auth = createAuthService(await loadCredentialRecord(config.authFile));
+  const control = createCharacterControl(config);
   const monitor = createIncidentMonitor({
     store: incidentStore,
     collect: async () => {
@@ -310,7 +347,11 @@ export async function startOpsAgent(overrides = {}) {
       return { services, characters: characterResult.characters };
     },
   });
-  const server = createOpsAgentServer(config, { incidentStore, auth });
+  const server = createOpsAgentServer(config, {
+    incidentStore,
+    auth,
+    control,
+  });
   server.once('close', () => monitor.stop());
   await new Promise((resolvePromise, reject) => {
     server.once('error', reject);

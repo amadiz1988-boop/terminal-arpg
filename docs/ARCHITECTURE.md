@@ -40,7 +40,7 @@ ops/ro-stack/dashboard.mjs
 
 rAthena 與 MariaDB 是角色、物品、任務與世界狀態的權威來源。OpenKore 是角色自動操作執行器。Dashboard 顯示狀態並提交經伺服器驗證的操作。
 
-獨立 Ops Agent 只監聽 `127.0.0.1:8790`，以標準契約彙整程序、listener、HTTP、資料庫、service link、heartbeat 與 ownership 證據。獨立 Named Tunnel 提供 `https://admin.g8land.com`，所有管理資料均受 scrypt 密碼驗證與 HMAC session 保護。其生命週期與 8788 Dashboard 分離；管理頁與 incident snapshot 只讀取相同契約，控制動作尚未開放。
+獨立 Ops Agent 只監聽 `127.0.0.1:8790`，以標準契約彙整程序、listener、HTTP、資料庫、service link、heartbeat、Web 登入時間與 ownership 證據。獨立 Named Tunnel 提供 `https://admin.g8land.com`，所有管理資料均受 scrypt 密碼驗證與 HMAC session 保護。其生命週期與 8788 Dashboard 分離；管理頁與 incident snapshot 讀取相同契約。控制面只開放單一 OpenKore 角色下線，並驗證 ownership、revision、角色名稱、PID、執行檔路徑及程序啟動時間，結果寫入本機稽核紀錄。
 
 玩家公開入口由 `player-web-service.ps1`、`player-web-tunnel.ps1`、`player-web-watchdog.ps1` 與 `player-web-autostart.ps1` 獨立維護。SYSTEM 排程提供開機及每分鐘補啟，watchdog 提供 15 秒存活檢查與連續 4 次連線失敗門檻。這組腳本只管理 Dashboard 與玩家 Named Tunnel，沒有 rAthena、MariaDB 或 OpenKore 控制權。
 

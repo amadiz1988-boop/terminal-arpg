@@ -78,6 +78,7 @@ my $eden_supply_original_take;
 my @task_events;
 my $last_task_event_key = '';
 my $last_task_map = '';
+my $last_combat_at = 0;
 my $last_task_x;
 my $last_task_y;
 my $last_position_changed_at = time;
@@ -194,10 +195,22 @@ my $hooks = Plugins::addHooks(
   ['npc_chat', \&record_channel_chat],
   ['packet_emotion', \&record_emotion],
   ['packet_skillfail', \&record_social_failure],
+  ['attack_start', \&record_attack_started],
+  ['packet_attack', \&record_attack_packet],
   ['npc_talk', \&record_task_npc_talk],
   ['quest_mission_updated', \&record_task_mission],
   ['route', \&record_route_status]
 );
+
+sub record_attack_started {
+  $last_combat_at = time;
+}
+
+sub record_attack_packet {
+  my (undef, $args) = @_;
+  return if !$char || !defined($args->{sourceID}) || $args->{sourceID} ne $accountID;
+  $last_combat_at = time;
+}
 
 sub prefer_sell_before_storage {
   my (undef, $args) = @_;
@@ -2575,6 +2588,7 @@ sub export_status {
   $last_write = $now;
   my %snapshot = (
     updatedAt => int($now * 1000),
+    lastCombatAt => int($last_combat_at * 1000),
     jobId => number_or_zero($char->{jobID}),
     baseLevel => number_or_zero($char->{lv}), jobLevel => number_or_zero($char->{lv_job}),
     baseExp => number_or_zero($char->{exp}), jobExp => number_or_zero($char->{exp_job}),

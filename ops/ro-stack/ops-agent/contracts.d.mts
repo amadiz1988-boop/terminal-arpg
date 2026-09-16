@@ -24,6 +24,12 @@ export type RuntimeProvider =
   | 'client'
   | 'unknown';
 export type RuntimeLifecycle = 'active' | 'stopped' | 'unknown';
+export type RuntimeActivity =
+  | 'grinding'
+  | 'questing'
+  | 'idle'
+  | 'stopped'
+  | 'unknown';
 export type ControlOwner = 'OPENKORE' | 'SERVER_AGENT' | 'CLIENT';
 export type OwnershipState =
   | 'OPENKORE'
@@ -44,6 +50,7 @@ export type IncidentTrigger =
   | 'watchdog'
   | 'action-failure';
 export type OpsAction =
+  | 'stop-character'
   | 'start-service'
   | 'stop-service'
   | 'restart-service'
@@ -77,7 +84,10 @@ export type ReasonCode =
   | 'CIRCUIT_BREAKER_OPEN'
   | 'QUARANTINED'
   | 'ACTION_TIMEOUT'
-  | 'ACTION_FAILED';
+  | 'ACTION_FAILED'
+  | 'ACTION_IN_PROGRESS'
+  | 'CONFIRMATION_MISMATCH'
+  | 'TARGET_NOT_FOUND';
 
 export interface EvidenceRecord {
   type: EvidenceType;
@@ -120,8 +130,12 @@ export interface CharacterRuntimeStatus {
   ownershipState: OwnershipState;
   provider: RuntimeProvider;
   lifecycle: RuntimeLifecycle;
+  activity: RuntimeActivity;
+  activityDetail: string | null;
   mode: string | null;
   map: string | null;
+  lastWebLoginAt: string | null;
+  lastCombatAt: string | null;
   lastHeartbeatAt: string | null;
   revision: number;
   commandQueueDepth: number;
@@ -152,6 +166,8 @@ export interface AuditRecord {
   result: ActionResult;
   reasonCode: ReasonCode | null;
   completedAt: string | null;
+  durationMs: number | null;
+  failedStage: string | null;
 }
 
 export const OPS_API_VERSION: 1;

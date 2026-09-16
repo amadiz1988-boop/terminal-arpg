@@ -22,6 +22,7 @@ const root = await mkdtemp(join(tmpdir(), 'ops-mobile-ui-'));
 const profile = await mkdtemp(join(tmpdir(), 'ops-mobile-chrome-'));
 const runtimeRoot = join(root, '.local', 'ro-stack');
 const observedAt = Date.parse('2026-09-13T10:00:00+08:00');
+const browserNow = Date.now();
 
 const sleep = (milliseconds) =>
   new Promise((resolvePromise) => setTimeout(resolvePromise, milliseconds));
@@ -103,11 +104,36 @@ try {
   });
   await json(join(runtimeRoot, 'instances', 'player_2000001', 'state.json'), {
     pid: 106,
+    startedAt: observedAt - 60_000,
   });
   await json(join(runtimeRoot, 'instances', 'player_2000001', 'status.json'), {
     name: 'MobileFixture',
     map: 'prt_fild08',
     updatedAt: observedAt - 1000,
+    lastCombatAt: observedAt - 2000,
+    supplyCycle: { stage: 'attack' },
+    edenJourney: { active: true, phase: 'equipment26_hunt_skeleton' },
+  });
+  await json(join(runtimeRoot, 'instances', 'player_2000002', 'state.json'), {
+    pid: 108,
+    startedAt: observedAt - 60_000,
+  });
+  await json(join(runtimeRoot, 'instances', 'player_2000002', 'status.json'), {
+    name: 'OldCombat',
+    map: 'pay_dun00',
+    updatedAt: observedAt - 1000,
+    lastCombatAt: observedAt - 3_600_000,
+    supplyCycle: { stage: 'route' },
+  });
+  await json(join(runtimeRoot, 'instances', 'player_2000003', 'state.json'), {
+    pid: 109,
+    startedAt: observedAt - 60_000,
+  });
+  await json(join(runtimeRoot, 'instances', 'player_2000003', 'status.json'), {
+    name: 'NoCombat',
+    map: 'pay_dun00',
+    updatedAt: observedAt - 1000,
+    supplyCycle: { stage: 'route' },
   });
 
   const config = await loadOpsAgentConfig({
@@ -122,13 +148,18 @@ try {
       state: 'running',
       pid: Number(tracked?.pid ?? tracked?.id),
       name: 'fixture.exe',
+      pathMatched: true,
       startedAt: new Date(observedAt - 60000).toISOString(),
     }),
     probeTcp: async () => ({ ok: true }),
     queryMariaDb: async (_config, sql) =>
       sql === 'SELECT 1;'
         ? '1'
-        : '2000001\t1500001\tMobileFixture\tOPENKORE\tOPENKORE\t\t0\t',
+        : [
+            `2000001\t1500001\tMobileFixture\tOPENKORE\tOPENKORE\t\t0\t\t${browserNow - 176_400_000}`,
+            `2000002\t1500002\tOldCombat\tOPENKORE\tOPENKORE\t\t0\t\t${browserNow - 1_000}`,
+            '2000003\t1500003\tNoCombat\tOPENKORE\tOPENKORE\t\t0\t\t0',
+          ].join('\n'),
     tailContains: async () => true,
   };
   const incidentStore = createIncidentStore({
@@ -136,7 +167,10 @@ try {
     now: () => observedAt,
   });
   await incidentStore.write({ services: [incidentService()], characters: [] });
-  server = createOpsAgentServer(config, { collectorOptions, incidentStore });
+  server = createOpsAgentServer(config, {
+    collectorOptions,
+    incidentStore,
+  });
   await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
 
   const debugPort = await freePort();
@@ -213,14 +247,22 @@ try {
     url: `http://127.0.0.1:${server.address().port}/`,
   });
   await waitFor(
-    () => evaluate("document.querySelectorAll('.service-card').length"),
-    (value) => value === 8,
+    () =>
+      evaluate(`({
+        services: document.querySelectorAll('.service-card').length,
+        characters: document.querySelectorAll('.character-card').length,
+      })`),
+    (value) => value.services === 8 && value.characters === 3,
   );
   const result = await evaluate(`(() => ({
     title: document.querySelector('h1')?.textContent,
     readonly: document.querySelector('.readonly-badge')?.textContent,
     serviceCount: document.querySelectorAll('.service-card').length,
     characterCount: document.querySelectorAll('.character-card').length,
+    characterText: document.querySelector('#characterList')?.textContent,
+    characterOrder: [...document.querySelectorAll('.character-card .character-id')]
+      .map((node) => node.textContent.trim()),
+    factCount: document.querySelectorAll('.character-card .compact-fact').length,
     incidentCount: document.querySelectorAll('.incident-button').length,
     pageWidth: document.documentElement.scrollWidth,
     viewportWidth: innerWidth,
@@ -228,18 +270,42 @@ try {
     forbiddenControls: document.querySelectorAll('[data-ops-action]').length,
   }))()`);
   assert.equal(result.title, '伺服器管理後台');
-  assert.equal(result.readonly, '唯讀監控');
+  assert.equal(result.readonly, '監控與角色下線');
   assert.equal(result.serviceCount, 8);
-  assert.equal(result.characterCount, 1);
+  assert.equal(result.characterCount, 3);
+  assert.match(result.characterText, /任務中/);
+  assert.match(result.characterText, /未登入 Web/);
+  assert.match(result.characterText, /2 天/);
+  assert.match(result.characterText, /未滿 1 天/);
+  assert.match(result.characterText, /最後打怪/);
+  assert.deepEqual(result.characterOrder, ['NoCombat', 'MobileFixture', 'OldCombat']);
+  assert.equal(result.factCount, 9);
   assert.equal(result.incidentCount, 1);
   assert.ok(result.pageWidth <= result.viewportWidth);
   assert.ok(result.refreshHeight >= 44);
-  assert.equal(result.forbiddenControls, 0);
+  assert.equal(result.forbiddenControls, 3);
   await evaluate("document.querySelector('.incident-button').click()");
   await waitFor(
     () => evaluate("document.querySelector('#incidentDetail')?.textContent"),
     (value) => value.includes('玩家 Dashboard'),
   );
+
+  await call('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await sleep(100);
+  const desktop = await evaluate(`(() => ({
+    serviceColumns: getComputedStyle(document.querySelector('#serviceList')).gridTemplateColumns.split(' ').length,
+    characterColumns: getComputedStyle(document.querySelector('#characterList')).gridTemplateColumns.split(' ').length,
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: innerWidth,
+  }))()`);
+  assert.equal(desktop.serviceColumns, 3);
+  assert.equal(desktop.characterColumns, 3);
+  assert.ok(desktop.pageWidth <= desktop.viewportWidth);
   assert.deepEqual(runtimeErrors, []);
   socket.close();
   console.log('OPS_AGENT_MOBILE_UI_PASS');

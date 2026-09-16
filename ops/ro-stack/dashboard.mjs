@@ -316,6 +316,17 @@ await sql(`CREATE TABLE IF NOT EXISTS web_sessions (
   expires_at BIGINT UNSIGNED NOT NULL,
   INDEX account_idx (account_id), INDEX expiry_idx (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`CREATE TABLE IF NOT EXISTS web_account_activity (
+  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  last_web_login_at BIGINT UNSIGNED NOT NULL,
+  updated_at BIGINT UNSIGNED NOT NULL,
+  INDEX last_login_idx (last_web_login_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`INSERT INTO web_account_activity (account_id,last_web_login_at,updated_at)
+SELECT account_id,MAX(created_at),${Date.now()} FROM web_sessions GROUP BY account_id
+ON DUPLICATE KEY UPDATE
+last_web_login_at=GREATEST(last_web_login_at,VALUES(last_web_login_at)),
+updated_at=VALUES(updated_at);`);
 await sql(`CREATE TABLE IF NOT EXISTS web_automation (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   desired_running TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
@@ -762,7 +773,7 @@ async function loginOrRegister(username, password, sex, registrationClient) {
     now = Date.now(),
     expires = now + 7 * 86400000;
   await sql(
-    `DELETE FROM web_sessions WHERE expires_at<=${now}; INSERT INTO web_sessions (token_hash,account_id,created_at,expires_at) VALUES ('${tokenHash(token)}',${Number(row[0])},${now},${expires});`,
+    `DELETE FROM web_sessions WHERE expires_at<=${now}; INSERT INTO web_sessions (token_hash,account_id,created_at,expires_at) VALUES ('${tokenHash(token)}',${Number(row[0])},${now},${expires}); INSERT INTO web_account_activity (account_id,last_web_login_at,updated_at) VALUES (${Number(row[0])},${now},${now}) ON DUPLICATE KEY UPDATE last_web_login_at=VALUES(last_web_login_at),updated_at=VALUES(updated_at);`,
   );
   return {
     account: { accountId: Number(row[0]), username, sex: row[2] },

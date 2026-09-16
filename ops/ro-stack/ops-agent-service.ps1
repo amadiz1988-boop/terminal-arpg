@@ -46,7 +46,7 @@ if ($Action -eq 'health') {
     $health = Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 3
     if (
       $health.ok -and
-      $health.mode -eq 'read-only' -and
+      $health.mode -in @('read-only', 'limited-control') -and
       $health.access -eq 'authenticated'
     ) {
       Write-Host 'OPS_AGENT_HEALTHY'

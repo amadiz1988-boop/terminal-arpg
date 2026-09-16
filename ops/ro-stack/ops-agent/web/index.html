@@ -16,7 +16,7 @@
         <h1>伺服器管理後台</h1>
       </div>
       <div class="header-actions">
-        <span class="readonly-badge">唯讀監控</span>
+        <span class="readonly-badge">監控與角色下線</span>
         <button id="logoutButton" class="text-button" type="button">登出</button>
       </div>
     </header>
@@ -51,6 +51,7 @@
             <p class="eyebrow">RUNTIME</p>
             <h2>角色執行狀態</h2>
             <span class="section-note" id="characterRecordSummary"></span>
+            <span class="section-note">未登入 Web 天數由多到少，同時間再依最後打怪排序</span>
           </div>
           <label class="search-field">
             <span class="sr-only">搜尋帳號或角色編號</span>
@@ -73,7 +74,7 @@
       </section>
 
       <p class="footer-note">
-        此頁提供唯讀診斷與處理建議，不會直接操作伺服器或角色。最後更新：<span id="lastUpdated">尚未更新</span>
+        此頁僅開放已驗證的單一 OpenKore 角色下線操作。所有操作皆需登入並留下稽核紀錄，不提供任意指令或資料刪除。最後更新：<span id="lastUpdated">尚未更新</span>
       </p>
     </main>
   </body>

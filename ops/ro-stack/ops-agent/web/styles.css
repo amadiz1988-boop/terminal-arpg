@@ -70,7 +70,7 @@ h2 { margin-top: 3px; font-size: 18px; }
   font-weight: 700;
 }
 
-main { width: min(100%, 1080px); margin: 0 auto; padding: 14px 12px max(30px, env(safe-area-inset-bottom)); }
+main { width: min(100%, 1280px); margin: 0 auto; padding: 12px 10px max(30px, env(safe-area-inset-bottom)); }
 
 .health-banner, .panel, .summary-grid article {
   border: 1px solid var(--line);
@@ -105,16 +105,16 @@ main { width: min(100%, 1080px); margin: 0 auto; padding: 14px 12px max(30px, en
 }
 #refreshButton:disabled { opacity: .55; cursor: wait; }
 
-.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
-.summary-grid article { min-width: 0; padding: 13px; }
-.summary-grid span { display: block; color: var(--muted); font-size: 12px; }
-.summary-grid strong { display: block; margin-top: 5px; font-size: 24px; }
+.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.summary-grid article { min-width: 0; padding: 10px; }
+.summary-grid span { display: block; color: var(--muted); font-size: 11px; }
+.summary-grid strong { display: block; margin-top: 3px; font-size: 20px; }
 
-.panel { margin-top: 12px; padding: 15px 12px; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.panel { margin-top: 10px; padding: 12px 10px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .section-heading > span { color: var(--muted); font-size: 11px; text-align: right; }
 
-.service-list, .character-list, .incident-list { display: grid; gap: 9px; }
+.service-list, .character-list, .incident-list { display: grid; gap: 7px; }
 
 .service-card, .character-card, .incident-button, .incident-detail {
   min-width: 0;
@@ -123,7 +123,7 @@ main { width: min(100%, 1080px); margin: 0 auto; padding: 14px 12px max(30px, en
   background: var(--surface-2);
 }
 
-.service-card { padding: 12px; }
+.service-card { padding: 9px; }
 .card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .card-title { min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
 
@@ -137,18 +137,21 @@ main { width: min(100%, 1080px); margin: 0 auto; padding: 14px 12px max(30px, en
   background: var(--unknown);
 }
 .state-badge[data-state="healthy"] { background: var(--good); }
+.state-badge[data-state="grinding"] { background: var(--good); }
+.state-badge[data-state="questing"] { background: #73b8ff; }
+.state-badge[data-state="idle"] { background: var(--warn); }
 .state-badge[data-state="degraded"], .state-badge[data-state="starting"], .state-badge[data-state="stopping"] { background: var(--warn); }
 .state-badge[data-state="unreachable"], .state-badge[data-state="stopped"], .state-badge[data-state="quarantined"] { background: var(--bad); }
 
-.meta { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 8px; color: var(--muted); font-size: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-top: 6px; color: var(--muted); font-size: 11px; }
 .reason { margin-top: 8px; color: #ffd4d0; font-size: 12px; overflow-wrap: anywhere; }
 .recommendation { margin-top: 7px; color: #dcebf5; font-size: 13px; line-height: 1.55; }
 .section-note { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
 
-details { margin-top: 9px; color: var(--muted); font-size: 12px; }
-summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #bcd1df; }
-.evidence-list { margin: 5px 0 0; padding-left: 18px; }
-.evidence-list li { margin: 4px 0; overflow-wrap: anywhere; }
+details { margin-top: 5px; color: var(--muted); font-size: 11px; }
+summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; color: #bcd1df; }
+.evidence-list { margin: 3px 0 0; padding-left: 17px; }
+.evidence-list li { margin: 3px 0; overflow-wrap: anywhere; }
 
 .character-heading { align-items: flex-end; }
 .search-field { width: min(46%, 260px); }
@@ -162,10 +165,38 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   background: #0d1821;
 }
 
-.character-card { padding: 11px; }
+.character-card { padding: 9px; }
 .character-card[data-issue="true"] { border-color: #7a4847; }
 .character-id { font-weight: 800; }
 .character-map { color: #b9d8eb; }
+.activity-badge { max-width: 92px; white-space: nowrap; }
+.character-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5px;
+  margin-top: 7px;
+}
+.compact-fact {
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgb(8 18 26 / 55%);
+}
+.compact-fact small, .compact-fact strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact-fact small { color: var(--muted); font-size: 10px; }
+.compact-fact strong { margin-top: 2px; color: #dcebf5; font-size: 11px; }
+.danger-button {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid #8d4e4b;
+  border-radius: 9px;
+  padding: 8px 10px;
+  color: #ffe6e3;
+  background: #542a2a;
+  cursor: pointer;
+}
+.danger-button:disabled { opacity: .6; cursor: wait; }
+.action-status { min-height: 18px; margin-top: 5px; color: #d8e4ec; font-size: 11px; line-height: 1.45; }
 
 .incident-button {
   width: 100%;
@@ -224,11 +255,16 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 .login-status { min-height: 22px; margin-top: 12px; color: #ffd4d0; font-size: 13px; }
 
 @media (min-width: 720px) {
-  main { padding: 20px; }
-  .topbar { padding-inline: max(24px, calc((100vw - 1040px) / 2)); }
+  main { padding: 16px; }
+  .topbar { padding-inline: max(24px, calc((100vw - 1240px) / 2)); }
   .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .character-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .incident-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1040px) {
+  .service-list, .character-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 430px) {
@@ -239,6 +275,7 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   #refreshButton { padding-inline: 10px; }
   .character-heading { align-items: stretch; flex-direction: column; }
   .search-field { width: 100%; }
+  summary { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

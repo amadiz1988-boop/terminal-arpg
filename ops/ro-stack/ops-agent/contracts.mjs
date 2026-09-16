@@ -47,6 +47,14 @@ export const RuntimeLifecycle = Object.freeze({
   UNKNOWN: 'unknown',
 });
 
+export const RuntimeActivity = Object.freeze({
+  GRINDING: 'grinding',
+  QUESTING: 'questing',
+  IDLE: 'idle',
+  STOPPED: 'stopped',
+  UNKNOWN: 'unknown',
+});
+
 export const ControlOwner = Object.freeze({
   OPENKORE: 'OPENKORE',
   SERVER_AGENT: 'SERVER_AGENT',
@@ -78,6 +86,7 @@ export const IncidentTrigger = Object.freeze({
 });
 
 export const OpsAction = Object.freeze({
+  STOP_CHARACTER: 'stop-character',
   START_SERVICE: 'start-service',
   STOP_SERVICE: 'stop-service',
   RESTART_SERVICE: 'restart-service',
@@ -116,6 +125,9 @@ export const ReasonCode = Object.freeze({
   QUARANTINED: 'QUARANTINED',
   ACTION_TIMEOUT: 'ACTION_TIMEOUT',
   ACTION_FAILED: 'ACTION_FAILED',
+  ACTION_IN_PROGRESS: 'ACTION_IN_PROGRESS',
+  CONFIRMATION_MISMATCH: 'CONFIRMATION_MISMATCH',
+  TARGET_NOT_FOUND: 'TARGET_NOT_FOUND',
 });
 
 const IDENTIFIER = /^[A-Za-z0-9_.:@-]{1,96}$/;
@@ -341,8 +353,27 @@ export function assertCharacterRuntimeStatus(value) {
       RuntimeLifecycle,
       'runtimeStatus.lifecycle',
     ),
+    activity: assertEnum(
+      status.activity ?? RuntimeActivity.UNKNOWN,
+      RuntimeActivity,
+      'runtimeStatus.activity',
+    ),
+    activityDetail: assertNullableIdentifier(
+      status.activityDetail,
+      'runtimeStatus.activityDetail',
+    ),
     mode: assertNullableIdentifier(status.mode, 'runtimeStatus.mode'),
     map,
+    lastWebLoginAt: assertTimestamp(
+      status.lastWebLoginAt,
+      'runtimeStatus.lastWebLoginAt',
+      { nullable: true },
+    ),
+    lastCombatAt: assertTimestamp(
+      status.lastCombatAt,
+      'runtimeStatus.lastCombatAt',
+      { nullable: true },
+    ),
     lastHeartbeatAt: assertTimestamp(
       status.lastHeartbeatAt,
       'runtimeStatus.lastHeartbeatAt',
@@ -465,5 +496,13 @@ export function assertAuditRecord(value) {
     result,
     reasonCode,
     completedAt,
+    durationMs: assertNullableInteger(
+      record.durationMs,
+      'auditRecord.durationMs',
+    ),
+    failedStage: assertNullableIdentifier(
+      record.failedStage,
+      'auditRecord.failedStage',
+    ),
   };
 }

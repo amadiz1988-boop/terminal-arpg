@@ -9,6 +9,24 @@ const stateLabels = {
   unknown: '證據不足',
 };
 
+const activityLabels = {
+  grinding: '掛機中',
+  questing: '任務中',
+  idle: '待機中',
+  stopped: '已停止',
+  unknown: '無法判斷',
+};
+
+const activityDetailLabels = {
+  attack: '戰鬥',
+  route: '移動',
+  items_take: '拾取',
+  sellAuto: '販售',
+  buyAuto: '購買補給',
+  storageAuto: '倉庫整理',
+  manual: '手動待機',
+};
+
 const serviceLabels = {
   'ops-agent': '管理監控服務',
   'ops-admin-tunnel': '管理後台外網入口',
@@ -30,6 +48,17 @@ const recommendationLabels = {
   STALE_HEARTBEAT: '先查看最近事故；持續超過一分鐘時再重新啟動該角色執行器。',
   OWNERSHIP_CONFLICT: '暫停操作並解除重複控制，避免角色重複登入。',
   EVIDENCE_INSUFFICIENT: '重新更新一次；狀態仍不明時查看主機程序。',
+};
+
+const actionErrorLabels = {
+  ACTION_IN_PROGRESS: '這個角色已有下線操作正在進行。',
+  CONFIRMATION_MISMATCH: '角色名稱確認不一致，請重新整理後再試。',
+  PROCESS_EVIDENCE_INSUFFICIENT: '目前無法安全確認角色程序，操作已取消。',
+  PROCESS_IDENTITY_MISMATCH: '程序身分不一致，操作已取消。',
+  PROCESS_NOT_RUNNING: '角色已經離線。',
+  STALE_REVISION: '角色狀態已改變，請重新整理後再試。',
+  STOP_NOT_ALLOWED: '目前角色狀態不允許從管理頁下線。',
+  TARGET_NOT_FOUND: '找不到指定角色，請重新整理。',
 };
 
 const nodes = Object.fromEntries(
@@ -81,6 +110,52 @@ function formatTime(value) {
     : '無資料';
 }
 
+function formatAge(value) {
+  if (!value) return '尚無資料';
+  const date = new Date(value);
+  if (!Number.isFinite(date.valueOf())) return '尚無資料';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.valueOf()) / 1000));
+  if (seconds < 60) return `${seconds} 秒前`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} 分鐘前`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} 小時前`;
+  return formatTime(value);
+}
+
+function formatDaysSince(value) {
+  if (!value) return '尚無資料';
+  const date = new Date(value);
+  if (!Number.isFinite(date.valueOf())) return '尚無資料';
+  const days = Math.floor(Math.max(0, Date.now() - date.valueOf()) / 86_400_000);
+  return days < 1 ? '未滿 1 天' : `${days} 天`;
+}
+
+function compactFact(label, value, title = '') {
+  const fact = element('span', 'compact-fact');
+  fact.append(element('small', '', label), element('strong', '', value));
+  if (title) fact.title = title;
+  return fact;
+}
+
+function oldestFirstValue(value) {
+  if (!value) return Number.MIN_SAFE_INTEGER;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : Number.MIN_SAFE_INTEGER;
+}
+
+function compareCharacters(left, right) {
+  const stoppedOrder =
+    Number(left.lifecycle === 'stopped') - Number(right.lifecycle === 'stopped');
+  if (stoppedOrder) return stoppedOrder;
+  const webLoginOrder =
+    oldestFirstValue(left.lastWebLoginAt) - oldestFirstValue(right.lastWebLoginAt);
+  if (webLoginOrder) return webLoginOrder;
+  const value =
+    oldestFirstValue(left.lastCombatAt) - oldestFirstValue(right.lastCombatAt);
+  return Number.isFinite(value) ? value : Number.MIN_SAFE_INTEGER;
+}
+
 async function getJson(path) {
   const response = await fetch(path, { cache: 'no-store' });
   if (response.status === 401) {
@@ -89,6 +164,22 @@ async function getJson(path) {
   }
   if (!response.ok) throw new Error(`${path} HTTP ${response.status}`);
   return await response.json();
+}
+
+async function postJson(path, body) {
+  const response = await fetch(path, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 401) {
+    location.replace('/');
+    throw new Error('AUTH_REQUIRED');
+  }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? `HTTP_${response.status}`);
+  return result;
 }
 
 function stateBadge(state) {
@@ -150,10 +241,11 @@ function renderCharacters() {
         .filter((value) => value != null)
         .some((value) => String(value).toLowerCase().includes(query)),
     )
-    .sort((left, right) =>
-      Number(right.lastErrorCode != null) - Number(left.lastErrorCode != null) ||
-      Number(right.lifecycle === 'active') - Number(left.lifecycle === 'active') ||
-      left.accountId - right.accountId,
+    .sort(
+      (left, right) =>
+        compareCharacters(left, right) ||
+        Number(right.lastErrorCode != null) - Number(left.lastErrorCode != null) ||
+        left.accountId - right.accountId,
     );
   nodes.characterList.replaceChildren();
   nodes.characterEmpty.classList.toggle('hidden', visible.length > 0);
@@ -163,23 +255,33 @@ function renderCharacters() {
     const row = element('div', 'card-row');
     row.append(
       element('span', 'character-id', character.characterName),
-      stateBadge(
-        character.lifecycle === 'stopped'
-          ? 'stopped'
-          : character.lastErrorCode
-            ? 'degraded'
-            : character.lifecycle === 'unknown'
-              ? 'unknown'
-              : 'healthy',
+      (() => {
+        const badge = element(
+          'span',
+          'state-badge activity-badge',
+          activityLabels[character.activity] ?? '無法判斷',
+        );
+        badge.dataset.state = character.lastErrorCode
+          ? 'degraded'
+          : character.activity;
+        return badge;
+      })(),
+    );
+    const facts = element('div', 'character-facts');
+    facts.append(
+      compactFact('地圖', character.map ?? '尚無資料'),
+      compactFact(
+        '未登入 Web',
+        formatDaysSince(character.lastWebLoginAt),
+        character.lastWebLoginAt ? formatTime(character.lastWebLoginAt) : '',
+      ),
+      compactFact(
+        '最後打怪',
+        formatAge(character.lastCombatAt),
+        character.lastCombatAt ? formatTime(character.lastCombatAt) : '',
       ),
     );
-    const meta = element('div', 'meta');
-    meta.append(
-      element('span', '', `角色編號 ${character.characterId}`),
-      element('span', 'character-map', `最後位置 ${character.map ?? '尚無資料'}`),
-      element('span', '', `最後回報 ${formatTime(character.lastHeartbeatAt)}`),
-    );
-    card.append(row, meta);
+    card.append(row, facts);
     if (character.lastErrorCode) {
       card.append(
         element(
@@ -199,12 +301,54 @@ function renderCharacters() {
     const list = element('ul', 'evidence-list');
     list.append(
       element('li', '', `帳號 ${character.accountId}`),
+      element('li', '', `角色編號 ${character.characterId}`),
+      element('li', '', `角色狀態 ${activityLabels[character.activity] ?? '無法判斷'}`),
+      element(
+        'li',
+        '',
+        `目前動作 ${activityDetailLabels[character.activityDetail] ?? character.activityDetail ?? '尚無資料'}`,
+      ),
+      element('li', '', `最後登入 Web ${formatTime(character.lastWebLoginAt)}`),
+      element('li', '', `最後打怪 ${formatTime(character.lastCombatAt)}`),
+      element('li', '', `最後回報 ${formatTime(character.lastHeartbeatAt)}`),
       element('li', '', `執行器 ${character.provider}`),
       element('li', '', `技術狀態 ${character.lifecycle}`),
       element('li', '', `錯誤碼 ${character.lastErrorCode ?? '無'}`),
     );
     details.append(list);
     card.append(details);
+    if (character.actionAllowed && character.capabilities?.stop) {
+      const button = element('button', 'danger-button', '踢下線');
+      const status = element('p', 'action-status');
+      button.type = 'button';
+      button.dataset.opsAction = 'stop-character';
+      button.addEventListener('click', async () => {
+        const confirmed = window.confirm(
+          `確定要讓「${character.characterName}」下線嗎？\n\n這會停止該角色的自動執行器，不會刪除角色資料。`,
+        );
+        if (!confirmed) return;
+        button.disabled = true;
+        button.textContent = '下線處理中';
+        status.textContent = '正在確認角色程序並停止自動執行器。';
+        try {
+          await postJson(`/api/v1/characters/${character.accountId}/stop`, {
+            characterId: character.characterId,
+            expectedRevision: character.revision,
+            confirmation: character.characterName,
+          });
+          button.textContent = '已踢下線';
+          status.textContent = '角色已離線，角色資料保留。';
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          await refresh();
+        } catch (error) {
+          button.disabled = false;
+          button.textContent = '踢下線';
+          status.textContent =
+            actionErrorLabels[error.message] ?? '下線操作失敗，角色未被確認停止。';
+        }
+      });
+      card.append(button, status);
+    }
     nodes.characterList.append(card);
   }
 }

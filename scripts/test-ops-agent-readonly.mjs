@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,7 +9,7 @@ import {
   collectCharacters,
   collectServices,
 } from '../ops/ro-stack/ops-agent/provider.mjs';
-import { readJson } from '../ops/ro-stack/ops-agent/probes.mjs';
+import { headContains, readJson } from '../ops/ro-stack/ops-agent/probes.mjs';
 import { createOpsAgentServer } from '../ops/ro-stack/ops-agent/server.mjs';
 
 const root = await mkdtemp(join(tmpdir(), 'ops-agent-test-'));
@@ -23,6 +23,17 @@ async function json(path, value) {
 }
 
 try {
+  const statusExporter = await readFile(
+    new URL(
+      '../ops/ro-stack/openkore-plugins/status-export/status-export.pl',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.match(statusExporter, /\['attack_start', \\&record_attack_started\]/);
+  assert.match(statusExporter, /\['packet_attack', \\&record_attack_packet\]/);
+  assert.match(statusExporter, /lastCombatAt => int\(\$last_combat_at \* 1000\)/);
+
   await mkdir(join(root, 'ops', 'ro-stack'), { recursive: true });
   await writeFile(
     join(root, 'ops', 'ro-stack', 'stack.config.psd1'),
@@ -60,6 +71,16 @@ try {
     (await readJson(join(runtimeRoot, 'dashboard', 'bom-state.json'))).ok,
     true,
   );
+  const longServiceLog = join(runtimeRoot, 'service-link.log');
+  await writeFile(
+    longServiceLog,
+    `Connected to login-server\n${'x'.repeat(1024 * 1024)}`,
+    'utf8',
+  );
+  assert.equal(
+    await headContains(longServiceLog, 'Connected to login-server'),
+    true,
+  );
   await json(join(runtimeRoot, 'instances', 'player_2000001', 'state.json'), {
     pid: 106,
     startedAt: nowValue - 30000,
@@ -68,6 +89,8 @@ try {
     name: 'Fixture',
     map: 'prt_fild08',
     updatedAt: nowValue - 1000,
+    lastCombatAt: nowValue - 2000,
+    supplyCycle: { stage: 'attack' },
   });
   await json(join(runtimeRoot, 'instances', 'player_2000002', 'status.json'), {
     name: 'StoppedFixture',
@@ -78,7 +101,7 @@ try {
   const config = await loadOpsAgentConfig({
     projectRoot: root,
     runtimeRoot,
-    port: 0,
+    port: 8790,
     timeoutMs: 50,
   });
   const passing = {
@@ -88,6 +111,7 @@ try {
       state: 'running',
       pid: Number(tracked?.pid ?? tracked?.id),
       name: 'fixture.exe',
+      pathMatched: true,
       startedAt: new Date(nowValue - 30000).toISOString(),
     }),
     probeTcp: async () => ({ ok: true }),
@@ -95,10 +119,10 @@ try {
       sql === 'SELECT 1;'
         ? '1'
         : [
-            '2000001\t1500001\tFixture\tOPENKORE\tOPENKORE\t\t0\t',
-            '2000002\t1500002\tStoppedFixture\tOPENKORE\tOPENKORE\t\t0\t',
+            `2000001\t1500001\tFixture\tOPENKORE\tOPENKORE\t\t0\t\t${nowValue - 3600000}`,
+            '2000002\t1500002\tStoppedFixture\tOPENKORE\tOPENKORE\t\t0\t\t0',
           ].join('\n'),
-    tailContains: async () => true,
+    headContains: async () => true,
   };
 
   const services = await collectServices(config, passing);
@@ -114,18 +138,35 @@ try {
   assert.equal(characters.characters[0].owner, 'OPENKORE');
   assert.equal(characters.characters[0].characterName, 'Fixture');
   assert.equal(characters.characters[0].lifecycle, 'active');
+  assert.equal(characters.characters[0].activity, 'grinding');
+  assert.equal(
+    characters.characters[0].lastWebLoginAt,
+    new Date(nowValue - 3600000).toISOString(),
+  );
+  assert.equal(
+    characters.characters[0].lastCombatAt,
+    new Date(nowValue - 2000).toISOString(),
+  );
   assert.equal(characters.characters[1].characterName, 'StoppedFixture');
   assert.equal(characters.characters[1].lifecycle, 'stopped');
+  assert.equal(characters.characters[1].activity, 'stopped');
   assert.equal(characters.characters[1].lastErrorCode, null);
-  assert.equal(characters.characters[0].actionAllowed, false);
+  assert.equal(characters.characters[0].actionAllowed, true);
   assert.deepEqual(characters.characters[0].capabilities, {
     readStatus: true,
     start: false,
-    stop: false,
+    stop: true,
     restart: false,
     claim: false,
     release: false,
   });
+  assert.deepEqual(
+    __test.deriveRuntimeActivity('active', {
+      edenJourney: { active: true, phase: 'equipment26_hunt_skeleton' },
+      supplyCycle: { stage: 'attack' },
+    }),
+    { activity: 'questing', detail: 'equipment26_hunt_skeleton' },
+  );
 
   const missingDashboard = await collectServices(config, {
     ...passing,
@@ -186,6 +227,7 @@ try {
       mode: 'AUTO_FARM',
       revision: 8,
       lastError: null,
+      lastWebLoginAt: null,
     },
   );
 

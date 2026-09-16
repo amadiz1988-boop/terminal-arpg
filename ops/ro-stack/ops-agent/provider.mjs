@@ -8,6 +8,7 @@ import {
   OPS_API_VERSION,
   OwnershipState,
   ReasonCode,
+  RuntimeActivity,
   RuntimeProvider,
   RuntimeLifecycle,
   ServiceProvider,
@@ -17,6 +18,7 @@ import {
 } from './contracts.mjs';
 import {
   evidence,
+  headContains,
   probeHttp,
   probeProcess,
   probeStatus,
@@ -25,7 +27,6 @@ import {
   readJson,
   reasonForProbe,
   safeProcessSummary,
-  tailContains,
 } from './probes.mjs';
 
 const readOnlyCapabilities = Object.freeze({
@@ -37,11 +38,70 @@ const readOnlyCapabilities = Object.freeze({
   release: false,
 });
 
+const stoppableCapabilities = Object.freeze({
+  ...readOnlyCapabilities,
+  stop: true,
+});
+
+const observedCombatAtByAccount = new Map();
+
 function epochToIso(value) {
   const timestamp = Number(value);
   return Number.isFinite(timestamp) && timestamp > 0
     ? new Date(timestamp).toISOString()
     : null;
+}
+
+function taskActivity(status) {
+  if (Number(status?.edenJourney?.resumePending) > 0) return 'eden_resume';
+  if (status?.jobRoute && status.jobRoute.arrived !== true) {
+    return String(status.jobRoute.job ?? 'job_route');
+  }
+  const candidates = [
+    status?.questRuntimeAgent,
+    status?.edenJourney,
+    status?.onboarding,
+    status?.grindHubTransition,
+  ];
+  const active = candidates.find((entry) => entry?.active === true);
+  if (!active) return null;
+  return String(active.phase ?? active.stage ?? active.taskId ?? active.job ?? 'task');
+}
+
+function deriveRuntimeActivity(lifecycle, status, stale = false) {
+  if (lifecycle === RuntimeLifecycle.STOPPED) {
+    return { activity: RuntimeActivity.STOPPED, detail: null };
+  }
+  if (lifecycle === RuntimeLifecycle.UNKNOWN || stale || !status) {
+    return { activity: RuntimeActivity.UNKNOWN, detail: null };
+  }
+  const task = taskActivity(status);
+  if (task) return { activity: RuntimeActivity.QUESTING, detail: task };
+  const aiAction = String(status?.supplyCycle?.stage ?? '').trim();
+  if (aiAction === 'manual') {
+    return { activity: RuntimeActivity.IDLE, detail: aiAction };
+  }
+  return {
+    activity: RuntimeActivity.GRINDING,
+    detail: aiAction || null,
+  };
+}
+
+function combatTimestamp(accountId, lifecycle, status) {
+  const explicit = epochToIso(status?.lastCombatAt);
+  if (explicit) {
+    observedCombatAtByAccount.set(accountId, explicit);
+    return explicit;
+  }
+  const fighting =
+    lifecycle === RuntimeLifecycle.ACTIVE &&
+    (status?.supplyCycle?.stage === 'attack' ||
+      status?.monsters?.some((monster) => monster?.engaged === true));
+  if (fighting) {
+    const observedAt = epochToIso(status?.updatedAt);
+    if (observedAt) observedCombatAtByAccount.set(accountId, observedAt);
+  }
+  return observedCombatAtByAccount.get(accountId) ?? null;
 }
 
 function makeEvidence(type, ok, failureCode, summary, now, unknown = false) {
@@ -133,7 +193,7 @@ async function trackedService(
       : Promise.resolve({ state: 'unknown' }),
     dependencies.probeTcp(port, { timeoutMs: config.timeoutMs }),
     tracked
-      ? dependencies.tailContains(tracked.stdout, linkMarker)
+      ? dependencies.headContains(tracked.stdout, linkMarker)
       : Promise.resolve(false),
   ]);
   const processReason =
@@ -187,7 +247,7 @@ export async function collectServices(config, options = {}) {
     probeProcess: options.probeProcess ?? probeProcess,
     probeTcp: options.probeTcp ?? probeTcp,
     queryMariaDb: options.queryMariaDb ?? queryMariaDb,
-    tailContains: options.tailContains ?? tailContains,
+    headContains: options.headContains ?? headContains,
   };
   const [stackState, dashboardState, tunnelState, adminTunnelState] = await Promise.all([
     readJson(join(config.runtimeRoot, 'state.json')).catch(() => null),
@@ -486,6 +546,7 @@ function parseOwnershipRows(output) {
       mode,
       revision,
       lastError,
+      lastWebLoginAt,
     ] = line.split('\t');
     const key = Number(accountId);
     const accountRows = rows.get(key) ?? [];
@@ -498,6 +559,7 @@ function parseOwnershipRows(output) {
       mode: mode || null,
       revision: Number(revision),
       lastError: lastError || null,
+      lastWebLoginAt: epochToIso(lastWebLoginAt),
     });
     rows.set(key, accountRows);
   }
@@ -537,12 +599,19 @@ export async function collectCharacters(config, options = {}) {
   const accountIds = instances.map((instance) => instance.accountId).join(',');
   let ownershipRows;
   try {
-    ownershipRows = parseOwnershipRows(
-      await query(
+    let output;
+    try {
+      output = await query(
+        config,
+        `SELECT c.account_id,c.char_id,c.name,COALESCE(s.control_owner,'OPENKORE'),COALESCE(s.ownership_state,'OPENKORE'),COALESCE(s.agent_mode,''),COALESCE(s.revision,0),COALESCE(s.last_error_code,''),COALESCE(w.last_web_login_at,0) FROM \`char\` c LEFT JOIN persistent_agent_state s ON s.char_id=c.char_id AND s.account_id=c.account_id LEFT JOIN web_account_activity w ON w.account_id=c.account_id WHERE c.account_id IN (${accountIds}) ORDER BY c.account_id,c.char_num;`,
+      );
+    } catch {
+      output = await query(
         config,
         `SELECT c.account_id,c.char_id,c.name,COALESCE(s.control_owner,'OPENKORE'),COALESCE(s.ownership_state,'OPENKORE'),COALESCE(s.agent_mode,''),COALESCE(s.revision,0),COALESCE(s.last_error_code,'') FROM \`char\` c LEFT JOIN persistent_agent_state s ON s.char_id=c.char_id AND s.account_id=c.account_id WHERE c.account_id IN (${accountIds}) ORDER BY c.account_id,c.char_num;`,
-      ),
-    );
+      );
+    }
+    ownershipRows = parseOwnershipRows(output);
   } catch {
     return {
       characters: [],
@@ -567,7 +636,11 @@ export async function collectCharacters(config, options = {}) {
     }
     const processResult = trackedState
       ? await processProbe(
-          { ...trackedState, expectedName: 'start.exe' },
+          {
+            ...trackedState,
+            path: join(config.runtimeRoot, 'openkore', 'start.exe'),
+            expectedName: 'start.exe',
+          },
           { timeoutMs: config.timeoutMs },
         )
       : { state: 'missing' };
@@ -592,6 +665,20 @@ export async function collectCharacters(config, options = {}) {
           ? ReasonCode.EVIDENCE_INSUFFICIENT
         : null;
     const mode = ownership.owner === ControlOwner.OPENKORE ? null : ownership.mode;
+    const runtimeActivity = deriveRuntimeActivity(lifecycle, status, stale);
+    const trackedStartedAt = Number(trackedState?.startedAt);
+    const actualStartedAt = Date.parse(processResult.startedAt);
+    const processIdentityVerified =
+      processResult.pathMatched === true &&
+      Number.isFinite(trackedStartedAt) &&
+      Number.isFinite(actualStartedAt) &&
+      Math.abs(trackedStartedAt - actualStartedAt) <= 10_000;
+    const stopAllowed =
+      lifecycle === RuntimeLifecycle.ACTIVE &&
+      ownership.owner === ControlOwner.OPENKORE &&
+      ownership.ownershipState === OwnershipState.OPENKORE &&
+      processResult.state === 'running' &&
+      processIdentityVerified;
     characters.push(
       assertCharacterRuntimeStatus({
         schemaVersion: OPS_API_VERSION,
@@ -602,15 +689,19 @@ export async function collectCharacters(config, options = {}) {
         ownershipState: ownership.ownershipState,
         provider: providerForOwner(ownership.owner),
         lifecycle,
+        activity: runtimeActivity.activity,
+        activityDetail: runtimeActivity.detail,
         mode,
         map: status?.map ?? null,
+        lastWebLoginAt: ownership.lastWebLoginAt,
+        lastCombatAt: combatTimestamp(ownership.accountId, lifecycle, status),
         lastHeartbeatAt: heartbeat,
         revision: ownership.revision,
         commandQueueDepth: await countCommandQueue(instance.path),
         routeFailureCount: Number(status?.routeFailureCount ?? 0),
         lastErrorCode,
-        actionAllowed: false,
-        capabilities: readOnlyCapabilities,
+        actionAllowed: stopAllowed,
+        capabilities: stopAllowed ? stoppableCapabilities : readOnlyCapabilities,
       }),
     );
   }
@@ -645,4 +736,8 @@ export function summarizeServices(services, characters) {
   };
 }
 
-export const __test = Object.freeze({ deriveState, parseOwnershipRows });
+export const __test = Object.freeze({
+  deriveState,
+  parseOwnershipRows,
+  deriveRuntimeActivity,
+});

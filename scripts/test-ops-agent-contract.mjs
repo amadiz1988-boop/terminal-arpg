@@ -10,6 +10,7 @@ import {
   OpsAction,
   OwnershipState,
   ReasonCode,
+  RuntimeActivity,
   RuntimeProvider,
   RuntimeLifecycle,
   ServiceProvider,
@@ -83,8 +84,12 @@ function runtime(overrides = {}) {
     ownershipState: OwnershipState.OPENKORE,
     provider: RuntimeProvider.OPENKORE,
     lifecycle: RuntimeLifecycle.ACTIVE,
+    activity: RuntimeActivity.GRINDING,
+    activityDetail: 'attack',
     mode: 'AUTO_FARM',
     map: 'prt_fild08',
+    lastWebLoginAt: observedAt,
+    lastCombatAt: observedAt,
     lastHeartbeatAt: observedAt,
     revision: 7,
     commandQueueDepth: 0,
@@ -173,8 +178,26 @@ await test('service ports stay within TCP range', () => {
 await test('OpenKore runtime accepts read-only capabilities', () => {
   const normalized = assertCharacterRuntimeStatus(runtime());
   assert.equal(normalized.owner, ControlOwner.OPENKORE);
+  assert.equal(normalized.activity, RuntimeActivity.GRINDING);
+  assert.equal(normalized.lastWebLoginAt, observedAt);
+  assert.equal(normalized.lastCombatAt, observedAt);
   assert.equal(normalized.capabilities.readStatus, true);
   assert.equal(normalized.actionAllowed, false);
+});
+
+await test('legacy runtime snapshots receive safe activity defaults', () => {
+  const normalized = assertCharacterRuntimeStatus(
+    runtime({
+      activity: undefined,
+      activityDetail: undefined,
+      lastWebLoginAt: undefined,
+      lastCombatAt: undefined,
+    }),
+  );
+  assert.equal(normalized.activity, RuntimeActivity.UNKNOWN);
+  assert.equal(normalized.activityDetail, null);
+  assert.equal(normalized.lastWebLoginAt, null);
+  assert.equal(normalized.lastCombatAt, null);
 });
 
 await test('runtime provider cannot conflict with authoritative owner', () => {
