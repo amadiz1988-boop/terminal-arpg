@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-17 玩家 Header 控制項整理（UI3）
+
+- 玩家 header 的「管理後台」連結先前由 `refreshOnce()` 無條件設為 `display=''`，任何登入玩家都會看到。現改為只依 `/api/state` 的 `adminSurface` 顯示；該值由伺服器以既有 `loopbackRequest` 判定，`/admin/` 靜態入口同步限制為 loopback，非 loopback 請求回傳 404。
+- header 的「音效」文字按鈕改為喇叭圖示（`speaker_on`／`speaker_muted`），單擊即切換整體靜音。整體靜音沿用既有 `audioPrefs`（`localStorage` `ro-audio` 與 `/api/preferences`），以 `muted` 覆寫同時靜音 BGM 與 SFX，並保留原 `musicEnabled`／`soundEnabled`，再點一下即恢復。
+- Reuse gate：`public/ro/client/ui/original/`（login、character-select、equipment、status、tab）與 `ro-ui-asset-index.json` 均無喇叭／音量／靜音圖示，故採最小自製 RO-compatible inline SVG，未宣稱原廠素材；原廠圖示列為後續補件。
+- `node scripts/test-ui3-header-controls.mjs` 驗證 server/client 契約；`node scripts/test-ui3-header-controls-ui.mjs` 以真實瀏覽器於 390×844 與 1280×800 驗證圖示狀態、BGM 靜音切換、admin 連結對玩家隱藏與無水平溢出，結果為 `UI3_HEADER_CONTROLS_PASS`。
+
 ## 2026-09-13 地圖情報隨目前地圖更新
 
 - 問題原因有兩項：地圖情報只在玩家點擊分頁時載入一次；查不到目前地圖時會回退顯示資料檔中的第一張地圖，造成跨圖後仍顯示南門情報。

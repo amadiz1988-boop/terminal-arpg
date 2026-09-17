@@ -14,6 +14,8 @@
     "test:release": "node scripts/test-ro-ui-asset-integrity.mjs && node scripts/legacy-web-disabled.mjs test:release",
     "test:ro-ui-asset-integrity": "node scripts/test-ro-ui-asset-integrity.mjs",
     "test:active-web-entrypoint": "node scripts/test-active-web-entrypoint.mjs",
+    "test:ui3-header-controls": "node scripts/test-ui3-header-controls.mjs",
+    "test:ui3-header-controls-ui": "node scripts/test-ui3-header-controls-ui.mjs",
     "lint": "oxlint app game tests",
     "format": "oxfmt",
     "db:generate": "drizzle-kit generate",

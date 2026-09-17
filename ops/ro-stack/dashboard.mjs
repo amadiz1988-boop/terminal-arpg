@@ -5771,6 +5771,8 @@ async function handleDashboardRequest(request, response) {
     );
     requestMetricUrl = url;
     if (!url.pathname.startsWith('/api/')) {
+      if (url.pathname.startsWith('/admin/') && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       if (await serveFile(url.pathname, response)) return;
       return json(response, 404, { error: 'not_found' });
     }
@@ -6254,7 +6256,10 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/state') {
       if (!account.characterId)
         return json(response, 200, {
-          account: { username: account.username },
+          account: {
+            username: account.username,
+            adminSurface: loopbackRequest(request),
+          },
           needsCharacter: true,
           world: await publicWorldHealth(),
         });
@@ -6364,7 +6369,10 @@ async function handleDashboardRequest(request, response) {
             };
           return json(response, 200, {
             partial: true,
-            account: { username: account.username },
+            account: {
+              username: account.username,
+              adminSurface: loopbackRequest(request),
+            },
             running: session.running,
             startedAt: session.startedAt,
             character,
@@ -6597,7 +6605,10 @@ async function handleDashboardRequest(request, response) {
       );
       eden.questJournal = questJournal;
       return json(response, 200, {
-        account: { username: account.username },
+        account: {
+          username: account.username,
+          adminSurface: loopbackRequest(request),
+        },
         running: session.running,
         startedAt: session.startedAt,
         character,

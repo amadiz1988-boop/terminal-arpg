@@ -368,7 +368,15 @@ try {
     scrollTo(0,0);
     const quick=document.querySelector('#quickAudio');
     const quickRect=quick.getBoundingClientRect();
+    const bgm=document.querySelector('#bgm');
+    const initialMuted=quick.dataset.audioState==='muted';
     quick.click();
+    const toggledMuted=quick.dataset.audioState==='muted';
+    const toggledPressed=quick.getAttribute('aria-pressed');
+    const bgmMutedWhenMuted=bgm.muted===true;
+    quick.click();
+    const restoredState=quick.dataset.audioState;
+    document.querySelector('[data-tab=system]').click();
     const panel=document.querySelector('#system');
     const music=document.querySelector('#musicVolume');
     const sound=document.querySelector('#soundVolume');
@@ -383,7 +391,9 @@ try {
       allTabsVisible:buttonRects.every(rect=>rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight),
       tabRows:new Set(buttonRects.map(rect=>Math.round(rect.top))).size,
       quickVisible:quickRect.left>=0&&quickRect.right<=innerWidth&&quickRect.top>=0&&quickRect.bottom<=innerHeight,
-      quickActivatedSystem:document.querySelector('[data-tab=system]').classList.contains('active'),
+      quickToggledMute:toggledMuted===(initialMuted===false)&&toggledPressed===String(initialMuted===false),
+      quickRestored:restoredState===(initialMuted?'muted':'on'),
+      bgmMutedWhenMuted,
       systemVisible:getComputedStyle(panel).display!=='none',
       musicVisible:music.getBoundingClientRect().width>0,
       soundVisible:sound.getBoundingClientRect().width>0,
@@ -564,7 +574,9 @@ try {
     audioUi.allTabsVisible &&
     audioUi.tabRows === 2 &&
     audioUi.quickVisible &&
-    audioUi.quickActivatedSystem &&
+    audioUi.quickToggledMute &&
+    audioUi.quickRestored &&
+    audioUi.bgmMutedWhenMuted &&
     audioUi.systemVisible &&
     audioUi.musicVisible &&
     audioUi.soundVisible &&

@@ -202,6 +202,7 @@ const jobNames = {
   defaultAudio = {
     musicEnabled: true,
     soundEnabled: true,
+    muted: false,
     musicVolume: 20,
     soundVolume: 35,
     damageFloatsEnabled: true,
@@ -2625,7 +2626,18 @@ function syncAudioControls() {
   const bgm = $('#bgm');
   // Preserve the displayed percentage while halving physical BGM output.
   bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200));
-  bgm.muted = !audioPrefs.musicEnabled;
+  bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted);
+  const audioToggle = $('#quickAudio');
+  if (audioToggle) {
+    const muted = Boolean(audioPrefs.muted);
+    audioToggle.dataset.audioState = muted ? 'muted' : 'on';
+    audioToggle.setAttribute('aria-pressed', String(muted));
+    audioToggle.setAttribute(
+      'aria-label',
+      muted ? '音效已靜音，點擊恢復' : '音效開啟，點擊靜音',
+    );
+    audioToggle.title = muted ? '音效已靜音' : '音效開啟';
+  }
 }
 
 function damageFloatMotion(container, node, lane = 0, sequence = 0) {
@@ -2887,7 +2899,7 @@ function playCombatSound(
   if (
     !key ||
     !combatSounds[key] ||
-    !audioPrefs.soundEnabled ||
+    !(audioPrefs.soundEnabled && !audioPrefs.muted) ||
     audioPrefs.soundVolume <= 0
   )
     return;
@@ -6574,7 +6586,8 @@ async function refreshOnce(full, latencyTrace = null) {
     currentRunning = state.running;
     $('#accountName').textContent = `帳號：${state.account.username}`;
     const adminLink = $('#adminObservatoryLink');
-    if (adminLink) adminLink.style.display = '';
+    if (adminLink)
+      adminLink.style.display = state.account?.adminSurface ? '' : 'none';
     const activeTask = taskInProgress(state.derived);
     $('#status').textContent = activeTask
       ? '任務進行中'
@@ -7305,10 +7318,7 @@ $('#soundToggle').onchange = (event) =>
   setAudio({ soundEnabled: event.target.checked });
 $('#damageFloatToggle').onchange = (event) =>
   setAudio({ damageFloatsEnabled: event.target.checked });
-$('#quickAudio').onclick = () => {
-  document.querySelector('[data-tab="system"]').click();
-  $('#system').scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
+$('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted });
 document.addEventListener('pointerdown', () => unlockAudio(true));
 document.addEventListener('keydown', () => unlockAudio(true));
 hydrateRememberedAccount();
