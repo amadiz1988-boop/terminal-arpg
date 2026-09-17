@@ -3698,6 +3698,34 @@ html {
 .map-legend .player {
   color: #70b8ff;
 }
+.map-window .titlebar > span:first-child {
+  flex: 0 0 auto;
+}
+.map-window #mapPosition {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-freshness {
+  flex: 0 0 auto;
+  margin-left: 7px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.map-freshness[data-state='live'] {
+  color: #d7ffe9;
+}
+.map-freshness[data-state='slow'] {
+  color: #ffe9a8;
+}
+.map-freshness[data-state='stale'] {
+  color: #ffb3a7;
+}
+.map-freshness[data-state='unknown'] {
+  color: #dfe7ef;
+}
 .map-info-source {
   padding: 7px 9px;
   border-bottom: 1px solid #9ea8ad;

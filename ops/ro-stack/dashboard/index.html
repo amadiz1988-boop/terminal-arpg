@@ -495,7 +495,14 @@
         </div>
         <div class="window map-window" data-pet-anchor="map">
           <div class="titlebar">
-            <span>即時小地圖</span><span id="mapPosition">等待角色位置</span>
+            <span>即時小地圖</span><span id="mapPosition">等待角色位置</span
+            ><span
+              id="mapFreshness"
+              class="map-freshness"
+              data-state="unknown"
+              title="小地圖資料即時性"
+              >—</span
+            >
           </div>
           <div class="minimap-wrap">
             <canvas
@@ -1354,8 +1361,9 @@
       preload="metadata"
     ></audio>
     <script src="/ro-ui-kit.js?v=r012-item-detail-v1" defer></script>
+    <script src="/minimap-presence.js?v=ui5-1" defer></script>
     <script
-      src="/app.js?v=r082-item-detail-v1"
+      src="/app.js?v=r087-minimap-realtime-presence"
       defer
       fetchpriority="high"
     ></script>

@@ -495,6 +495,27 @@ export function projectLiveSnapshot(snapshot, interest) {
   return projection;
 }
 
+// Authoritative minimap-state freshness. `updatedAt` is written by the
+// controller/exporter process on the Dashboard host, so serverNow - updatedAt is
+// a clock-skew-free STATE_FRESHNESS value. The browser only adds elapsed local
+// time since it received the payload, which keeps the number honest for remote
+// viewers instead of measuring HTTP round-trip latency.
+export function liveStateFreshness(snapshot, now = Date.now()) {
+  const authoritativeAt = Number(snapshot?.updatedAt);
+  if (!Number.isFinite(authoritativeAt) || authoritativeAt <= 0) return null;
+  return {
+    authoritativeAt,
+    serverNow: now,
+    ageMs: Math.max(0, Math.round(now - authoritativeAt)),
+  };
+}
+
+export function withLiveFreshness(live, snapshot, now = Date.now()) {
+  if (!live) return live ?? null;
+  const freshness = liveStateFreshness(snapshot, now);
+  return freshness ? { ...live, freshness } : live;
+}
+
 export function coalesceCombatEvents(lines, latestTimestamp = Date.now()) {
   const delta = {
     eventCount: lines.length,

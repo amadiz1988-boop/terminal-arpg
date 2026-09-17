@@ -101,6 +101,7 @@ import {
   projectLiveSnapshot,
   publicObservationPolicy,
   revisionKeyForInterest,
+  withLiveFreshness,
 } from './web-observation.mjs';
 import { CombatSseBroker, CombatSseRollout } from './combat-sse.mjs';
 import {
@@ -1198,7 +1199,12 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
   if (!stored) return null;
   const revision = Number(live.revision ?? 0);
   return {
-    updatedAt: Date.now(),
+    // Authoritative state timestamp: the live-status age is computed from the
+    // mapper's updated_at, so the minimap freshness shows real state age instead
+    // of a fabricated "just now".
+    updatedAt: Number.isFinite(Number(live.ageMs))
+      ? Date.now() - Math.max(0, Number(live.ageMs))
+      : Date.now(),
     name: stored.name,
     jobId: stored.classId,
     baseLevel: stored.baseLevel,
@@ -2776,18 +2782,21 @@ async function loadCombatSseFrame({
       rawLive,
       ObservationInterest.COMBAT_PAGE,
     ),
-    live = await tracedCharacterProjection(
-      {
-        characterId,
-        domain: 'live',
-        revision: liveRevision,
-        variant: ObservationInterest.COMBAT_PAGE,
-        ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-      },
-      async () =>
-        await withMapPlayerCount(
-          projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
-        ),
+    live = withLiveFreshness(
+      await tracedCharacterProjection(
+        {
+          characterId,
+          domain: 'live',
+          revision: liveRevision,
+          variant: ObservationInterest.COMBAT_PAGE,
+          ttlMs: OBSERVATION_POLICY.projectionCacheMs,
+        },
+        async () =>
+          await withMapPlayerCount(
+            projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
+          ),
+      ),
+      rawLive,
     );
   return {
     reset: false,
@@ -5986,7 +5995,10 @@ async function handleDashboardRequest(request, response) {
         cursor: combatStream.cursor,
         combatRevision: combatStream.combatRevision,
         combatStream,
-        live: projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
+        live: withLiveFreshness(
+          projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
+          rawLive,
+        ),
       });
     }
     if (
@@ -6309,18 +6321,21 @@ async function handleDashboardRequest(request, response) {
         );
         if (rawDerived) {
           const liveRevision = revisionKeyForInterest(rawDerived, interest),
-            derived = await tracedCharacterProjection(
-              {
-                characterId: account.characterId,
-                domain: 'live',
-                revision: liveRevision,
-                variant: interest,
-                ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-              },
-              async () =>
-                await withMapPlayerCount(
-                  projectLiveSnapshot(rawDerived, interest),
-                ),
+            derived = withLiveFreshness(
+              await tracedCharacterProjection(
+                {
+                  characterId: account.characterId,
+                  domain: 'live',
+                  revision: liveRevision,
+                  variant: interest,
+                  ttlMs: OBSERVATION_POLICY.projectionCacheMs,
+                },
+                async () =>
+                  await withMapPlayerCount(
+                    projectLiveSnapshot(rawDerived, interest),
+                  ),
+              ),
+              rawDerived,
             );
           const needsInventoryFallback =
               interest === ObservationInterest.INVENTORY_PAGE &&
@@ -6631,7 +6646,7 @@ async function handleDashboardRequest(request, response) {
         liveStatus: liveApplied.liveStatus,
         equipment: currentEquipment,
         inventory: mergedInventory,
-        derived,
+        derived: withLiveFreshness(derived, derived),
         onboarding,
         eden,
         questJournal,
@@ -6686,16 +6701,19 @@ async function handleDashboardRequest(request, response) {
         ]),
         rawLive = withStatDomainSnapshot(account.characterId, rawSnapshot),
         liveRevision = revisionKeyForInterest(rawLive, interest),
-        live = await tracedCharacterProjection(
-          {
-            characterId: account.characterId,
-            domain: 'live',
-            revision: liveRevision,
-            variant: interest,
-            ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-          },
-          async () =>
-            await withMapPlayerCount(projectLiveSnapshot(rawLive, interest)),
+        live = withLiveFreshness(
+          await tracedCharacterProjection(
+            {
+              characterId: account.characterId,
+              domain: 'live',
+              revision: liveRevision,
+              variant: interest,
+              ttlMs: OBSERVATION_POLICY.projectionCacheMs,
+            },
+            async () =>
+              await withMapPlayerCount(projectLiveSnapshot(rawLive, interest)),
+          ),
+          rawLive,
         ),
         lines = session.projection.lines,
         requested = url.searchParams.has('cursor')

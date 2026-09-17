@@ -647,6 +647,10 @@ let authenticated = false,
   minimapTerrainKey = '',
   minimapTracks = new Map(),
   minimapLastPaint = 0,
+  minimapFreshness = null,
+  minimapFreshnessTimer = null,
+  minimapCombatObserved = true,
+  minimapPlayerStale = false,
   lastLiveHp = null,
   damageFlashUntil = 0,
   damageFloatSequence = 0,
@@ -3644,16 +3648,68 @@ function updateMinimapTrack(key, x, y, now) {
     until: now + duration,
   });
 }
-function updateMinimapTargets(live) {
+function minimapPresenceApi() {
+  return globalThis.minimapPresence ?? null;
+}
+function compactMinimapViewport() {
+  return window.innerWidth <= 600;
+}
+// Records the authoritative state age carried by the live read model and the
+// monotonic time it was received. The banner then grows the age locally.
+function noteMinimapFreshness(live) {
+  const freshness = live?.freshness;
+  if (!freshness || !Number.isFinite(Number(freshness.ageMs))) return;
+  minimapFreshness = {
+    ageMs: Math.max(0, Number(freshness.ageMs)),
+    authoritativeAt: Number(freshness.authoritativeAt) || null,
+    statusIntervalMs: Number(live.statusIntervalMs) || 0,
+    atPerf: performance.now(),
+  };
+}
+function renderMinimapFreshness() {
+  const element = $('#mapFreshness'),
+    presence = minimapPresenceApi();
+  if (!element || !presence) return;
+  if (!minimapFreshness) {
+    element.textContent = '—';
+    element.dataset.state = 'unknown';
+    element.title = '小地圖資料即時性：等待資料';
+    return;
+  }
+  const ageMs = presence.freshnessAgeMs(minimapFreshness, performance.now()),
+    state = presence.freshnessState(ageMs, minimapFreshness.statusIntervalMs),
+    formatted = presence.formatFreshnessMs(ageMs);
+  element.dataset.state = state;
+  element.textContent = state === 'stale' ? `資料延遲 ${formatted}` : formatted;
+  element.title = `小地圖狀態即時性 ${Math.round(ageMs)}ms`;
+}
+function startMinimapFreshnessClock() {
+  if (minimapFreshnessTimer !== null) return;
+  minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);
+}
+function updateMinimapTargets(live, options = {}) {
   const now = performance.now(),
-    monsters = live.monsters ?? [],
-    players = live.players ?? [],
+    presence = minimapPresenceApi(),
+    combatObserved = options.combatObserved ?? true,
+    staleAgeMs = Number(live?.freshness?.ageMs),
+    playerStale =
+      combatObserved &&
+      Number.isFinite(staleAgeMs) &&
+      presence &&
+      staleAgeMs >= presence.playerStaleThresholdMs(live?.statusIntervalMs);
+  minimapCombatObserved = combatObserved;
+  minimapPlayerStale = playerStale;
+  const monsters = combatObserved ? live.monsters ?? [] : [],
+    players = combatObserved && !playerStale ? live.players ?? [] : [],
     mapMonsterCount = Number(
       live.mapMonsterCount ?? mapInfoData?.maps?.[live.map]?.totalMonsters ?? 0,
     ),
     mapPlayerCount = Number(live.mapPlayerCount ?? 0),
     nextKeys = new Set(['self']);
-  if (minimapLive?.map && minimapLive.map !== live.map) minimapTracks.clear();
+  if (minimapLive?.map && minimapLive.map !== live.map) {
+    minimapTracks.clear();
+    minimapPlayerStale = false;
+  }
   updateMinimapTrack('self', live.playerX, live.playerY, now);
   for (const monster of monsters) {
     const key = `monster:${monster.id}`;
@@ -3694,7 +3750,12 @@ function updateMinimapTargets(live) {
   );
   $('#mapPosition').textContent = mapFieldError
     ? `${mapNames[live.map] ?? live.map} · ${mapFieldError}`
-    : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${monsters.length}`;
+    : compactMinimapViewport()
+      ? `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`
+      : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${monsters.length}`;
+  noteMinimapFreshness(live);
+  startMinimapFreshnessClock();
+  renderMinimapFreshness();
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
@@ -3770,26 +3831,82 @@ function paintMinimap(now) {
       );
       ctx.fill();
     };
-    for (const monster of live.monsters ?? []) {
-      const position = sampleMinimapTrack(
-        minimapTracks.get(`monster:${monster.id}`),
-        now,
-      );
-      point(
-        position.x,
-        position.y,
-        monster.engaged ? 6 : 4,
-        monster.engaged ? '#ff4f62' : '#f4a7d2',
-      );
-    }
-    for (const player of live.players ?? []) {
-      const position = sampleMinimapTrack(
-        minimapTracks.get(`player:${player.id}`),
-        now,
-      );
-      point(position.x, position.y, 5, '#70b8ff');
+    if (minimapCombatObserved) {
+      for (const monster of live.monsters ?? []) {
+        const position = sampleMinimapTrack(
+          minimapTracks.get(`monster:${monster.id}`),
+          now,
+        );
+        point(
+          position.x,
+          position.y,
+          monster.engaged ? 6 : 4,
+          monster.engaged ? '#ff4f62' : '#f4a7d2',
+        );
+      }
     }
     const self = sampleMinimapTrack(minimapTracks.get('self'), now);
+    const selfX = ox + self.x * scale,
+      selfY = oy + (mapField.height - 1 - self.y) * scale,
+      presence = minimapPresenceApi();
+    if (
+      minimapCombatObserved &&
+      !minimapPlayerStale &&
+      presence &&
+      Array.isArray(live.players)
+    ) {
+      const compact = compactMinimapViewport(),
+        fontSize = compact ? 10 : 11,
+        labelCandidates = [];
+      for (const player of live.players) {
+        const position = sampleMinimapTrack(
+          minimapTracks.get(`player:${player.id}`),
+          now,
+        );
+        const playerX = ox + position.x * scale,
+          playerY = oy + (mapField.height - 1 - position.y) * scale;
+        ctx.fillStyle = '#70b8ff';
+        ctx.strokeStyle = '#0b2a45';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.rect(playerX - 3, playerY - 3, 6, 6);
+        ctx.fill();
+        ctx.stroke();
+        const name = String(player.name ?? '').trim();
+        if (!name) continue;
+        labelCandidates.push({
+          key: `player:${player.id}`,
+          text: name,
+          x: playerX,
+          y: playerY,
+          distance: Math.hypot(playerX - selfX, playerY - selfY),
+          markerSize: 6,
+        });
+      }
+      const placements = presence.placePlayerLabels(labelCandidates, {
+        width,
+        height,
+        fontSize,
+        maxLabels: presence.maxPlayerLabels(window.innerWidth),
+        margin: 2,
+      });
+      ctx.font = `${fontSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+      ctx.textBaseline = 'middle';
+      for (const placement of placements) {
+        ctx.fillStyle = '#04121fdd';
+        ctx.fillRect(placement.x, placement.y, placement.w, placement.h);
+        ctx.strokeStyle = '#2f6ea5';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          placement.x + 0.5,
+          placement.y + 0.5,
+          placement.w - 1,
+          placement.h - 1,
+        );
+        ctx.fillStyle = '#dff0ff';
+        ctx.fillText(placement.text, placement.x + 3, placement.y + placement.h / 2);
+      }
+    }
     point(
       self.x,
       self.y,
@@ -3807,10 +3924,10 @@ window.addEventListener('resize', () => {
   if (minimapLive && !minimapFrame)
     minimapFrame = requestAnimationFrame(paintMinimap);
 });
-function renderMinimap(live) {
+function renderMinimap(live, options = {}) {
   if (!live) return;
   ensureMap(live.map);
-  updateMinimapTargets(live);
+  updateMinimapTargets(live, options);
   syncMapInfoToLive(live);
 }
 
@@ -5133,7 +5250,10 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
   } finally {
     if (mapInfoLoadingId === targetMap) mapInfoLoadingId = '';
   }
-  if (minimapLive) updateMinimapTargets(minimapLive);
+  if (minimapLive)
+    updateMinimapTargets(minimapLive, {
+      combatObserved: minimapCombatObserved,
+    });
 }
 function levelRangeText(range) {
   return range ? `Lv. ${range.min}～${range.max}` : '無一般怪物等級資料';
@@ -6644,7 +6764,9 @@ async function refreshOnce(full, latencyTrace = null) {
     $('#jobExpGained').textContent = state.jobExpGained.toLocaleString();
     $('#duration').textContent = duration(state.startedAt);
     setCharacter(state.character, state.derived);
-    renderMinimap(state.derived);
+    renderMinimap(state.derived, {
+      combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
+    });
     if (!incoming.partial) {
       renderOnboarding(
         state.onboarding,
@@ -6718,7 +6840,9 @@ function applyGameEntryLeanState(incoming) {
   }
   $('#automationNotice').textContent = '';
   setCharacterHeader(state.character, state.derived);
-  renderMinimap(state.derived);
+  renderMinimap(state.derived, {
+    combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
+  });
   setMusicContext(state.character?.map);
   $('#game').dataset.hydrationState = 'first-playable';
   $('#game').dataset.hydratedDomains = incoming.hydratedDomains.join(',');

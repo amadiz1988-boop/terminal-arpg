@@ -141,6 +141,7 @@
     "test:pet:terasoid": "node scripts/test-terasoid-pet-assets.mjs",
     "test:pet:mobile": "node scripts/test-pet-mobile-bounds.mjs",
     "test:minimap-terrain": "node scripts/test-minimap-terrain.mjs",
+    "test:minimap-presence": "node scripts/test-minimap-presence.mjs",
     "test:map-info": "node scripts/test-map-info-sync.mjs",
     "test:world-map": "node scripts/test-map-info-sync.mjs",
     "test:map-bgm": "node scripts/test-map-bgm.mjs",
