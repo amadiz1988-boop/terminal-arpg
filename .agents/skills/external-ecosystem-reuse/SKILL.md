@@ -10,6 +10,7 @@ description: 在 terminal-arpg 的 A、B、C 或 Future Life/Social 新需求需
 - `ops/research/external-reuse-registry.json`：機器可讀的唯一候選 registry。
 - `docs/external-ecosystem-reuse-audit.md`：人類可讀的基線、理由、授權與工作線對照。
 - `docs/pre-implementation-reuse-gate.md`：`PRE_IMPLEMENTATION_REUSE_GATE` 的 canonical schema、decision taxonomy、failure codes 與 scope。
+- `docs/PROJECT_GENERATIONS.md`：`LEGACY_REUSE_SCOPE` 與世代邊界。`PRE_RATHENA_TERMINAL_ARPG` 不在預設 legacy reuse scope；OpenKore 仍為 incumbent reference。
 
 預設模式固定為 `INCREMENTAL_RESEARCH_ONLY`。不得重新執行全量掃描。
 

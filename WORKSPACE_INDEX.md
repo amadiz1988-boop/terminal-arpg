@@ -70,6 +70,33 @@ Detailed future roadmap:   docs/roadmap/
 
 ---
 
+## Project Generation Routing Boundaries
+
+Canonical definition: `docs/PROJECT_GENERATIONS.md`.
+
+```text
+PRE_RATHENA_TERMINAL_ARPG:
+  STATUS:          ARCHIVED / HISTORICAL_REFERENCE_ONLY
+  REF:             git tag archive/pre-rathena-terminal-arpg-v0
+                   -> 4030fb846989a92b31447606817613abe24b4b34
+  WORKTREE:        none
+  ROUTING:         not a routing target
+  SEARCH_SCOPE:    not a default search target
+  REUSE:           NOT IN DEFAULT LEGACY_REUSE_SCOPE
+
+RO_TRANSITIONAL_GENERATION:
+  STATUS:          TRANSITIONAL / NON_CURRENT
+  RANGE:           9b2adee3b0da885c2ca4fcaa1dc57e9b8efd15fe
+                   .. a23ab22693d5b58bcffb070420e13401229bba17
+  ACTIVE_WORKLINE: NO
+  GOV2_ACTION:     not modified
+```
+
+Current worktrees listed below remain untouched. Do not add a routing target,
+worktree or source root for either generation.
+
+---
+
 ## Persistent Agent Canonical Source Authority
 
 Single authoritative Persistent Agent source lineage. This supersedes every

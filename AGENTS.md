@@ -16,6 +16,29 @@ Roadmap / future work index（規劃狀態與 `IMPLEMENTATION_AUTHORIZED` 的唯
 docs/PROJECT_ROADMAP.md；詳細未來系統：docs/roadmap/。
 `PLANNED` 不代表已授權實作。
 
+## 專案世代邊界（Project Generations）
+
+專案世代分類的唯一依據：`docs/PROJECT_GENERATIONS.md`。本節只列摘要，不複製完整定義。
+
+```text
+PRE_RATHENA_TERMINAL_ARPG = c98a399..4030fb8
+  STATUS: ARCHIVED / HISTORICAL_REFERENCE_ONLY
+  TAG:    archive/pre-rathena-terminal-arpg-v0
+  WORKTREE / ROUTING / DEFAULT SEARCH: NONE
+  REUSE:  NOT IN DEFAULT LEGACY_REUSE_SCOPE
+
+RO_TRANSITIONAL_GENERATION = 9b2adee..a23ab22
+  STATUS: TRANSITIONAL / NON_CURRENT
+  NOT part of PRE_RATHENA_TERMINAL_ARPG; NOT an active workline
+
+CURRENT_RO_ARCHITECTURE = 696e516 onward (formal pivot)
+                         1e72c70 onward (rAthena / OpenKore runtime)
+```
+
+`PRE_RATHENA_TERMINAL_ARPG` 不得作為現行 reusable architecture、runtime authority
+或 architecture precedent；除 Project Control 明確授權 historical research 外，
+不得搜尋或重用其程式碼。
+
 ## Routing First 鐵律
 
 ### Routing Bootstrap — Canonical Path Derivation
@@ -252,7 +275,8 @@ WITHOUT PRE_IMPLEMENTATION_REUSE_GATE = PASS
 新增 `NEW_FEATURE`、`NEW_SUBSYSTEM`、`NEW_CAPABILITY`、
 `NEW_EXTERNAL_DEPENDENCY`、`NEW_MAJOR_ALGORITHM`、
 `REPLACEMENT_OF_EXISTING_SUBSYSTEM` 前，必須先完成
-`PRE_IMPLEMENTATION_REUSE_GATE`：先查現行專案與 legacy，再查
+`PRE_IMPLEMENTATION_REUSE_GATE`：先查現行專案與 `LEGACY_REUSE_SCOPE` 內的
+approved legacy（定義見 `docs/PROJECT_GENERATIONS.md`），再查
 `ops/research/external-reuse-registry.json`；OpenKore 相關能力先查
 `docs/openkore-harvest-registry.md`（`OPENKORE_REMOVED = NO` 期間 OpenKore
 為 incumbent legacy reference）；最後才查外部生態。
@@ -314,6 +338,7 @@ Canonical schema、decision taxonomy、failure codes 與 evaluator 只在
 | 官方素材與產出資料 | `public/ro/`、`scripts/`、`THIRD_PARTY_NOTICES.md` |
 | 接手狀態與優先序 | `docs/CURRENT_STATUS.md`、`docs/TODO.md` |
 | Project Roadmap（長期方向、未來工作、授權狀態） | `docs/PROJECT_ROADMAP.md`、`docs/roadmap/` |
+| 專案世代與歸檔邊界（`LEGACY_REUSE_SCOPE`） | `docs/PROJECT_GENERATIONS.md` |
 
 文件可解釋程式，但不取代程式、測試或鎖定來源。現況文件若與程式不一致，先修正文件或建立稽核項目，再宣稱完成。
 

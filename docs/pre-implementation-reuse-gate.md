@@ -81,7 +81,8 @@ Every gate record addresses seven sources, in this order of importance:
 
 1. `currentProject` — does the capability already exist, partially exist, is
    owned by another workline, or is there a reusable utility/module?
-2. `legacyProject` — did a legacy subsystem already solve it?
+2. `legacyProject` — did an approved legacy subsystem already solve it?
+   Scope: `LEGACY_REUSE_SCOPE` (see `docs/PROJECT_GENERATIONS.md`).
 3. `reuseRegistry` — did prior research already answer this?
 4. `rAthena` — does the server authority already provide the primitive?
 5. `openKore` — incumbent legacy implementation and preserved harvest knowledge.
@@ -95,6 +96,18 @@ determine whether the capability already exists, is partially implemented, is
 owned by another workline, or has a reusable utility. The gate must discourage
 external search followed by new implementation when the repository already
 contains the answer.
+
+### Legacy reuse scope
+
+`legacyProject` is bounded by `LEGACY_REUSE_SCOPE` as defined in
+`docs/PROJECT_GENERATIONS.md`: only approved legacy systems that are technically
+relevant to the current RO architecture and explicitly listed by governance.
+
+`PRE_RATHENA_TERMINAL_ARPG` is `NOT IN DEFAULT LEGACY_REUSE_SCOPE` and must not
+be searched during ordinary gate discovery. OpenKore remains the
+`INCUMBENT_LEGACY_IMPLEMENTATION` while `OPENKORE_REMOVED = NO`; rAthena native
+primitives, Current Project reuse and approved current legacy/reference systems
+are unaffected.
 
 ### Registry first
 

@@ -13,6 +13,17 @@
 - 現行工程優先序仍以 `docs/openkore-exit-source-of-truth.md` 為唯一依據。
 - 本節不描述實作細節；規劃內容見 `docs/PROJECT_ROADMAP.md`。
 
+## 2026-09-17 GOV2 世代歸檔治理閉環
+
+- 確認並凍結專案世代邊界，唯一依據 `docs/PROJECT_GENERATIONS.md`：
+  - `PRE_RATHENA_TERMINAL_ARPG` = `c98a399..4030fb8`，`ARCHIVED / HISTORICAL_REFERENCE_ONLY`。
+  - `RO_TRANSITIONAL_GENERATION` = `9b2adee..a23ab22`，`TRANSITIONAL / NON_CURRENT`，不是 pre-rAthena 的一部分，GOV2 不刪除、不歸檔。
+  - `CURRENT_RO_ARCHITECTURE` = `696e516`（正式 RO pivot）／`1e72c70`（rAthena + OpenKore runtime）以降。
+- 建立 annotated tag `archive/pre-rathena-terminal-arpg-v0`，精確指向 `4030fb846989a92b31447606817613abe24b4b34`。`04081c5` 已移除的舊 ARPG 實作不進行第二次刪除。
+- 依賴稽核（唯讀）：現行 HEAD 無 `game/{simulation,core,economy,items,modifiers,progression}`；runtime/build/test legacy reference 皆為 0；35 個本地／遠端分支與 23 個註冊 worktree 全部為 `CURRENT`；無 pre-rAthena 或 transitional worktree。
+- Reuse gate 的 `legacyProject` 以 `LEGACY_REUSE_SCOPE` 收斂；`PRE_RATHENA_TERMINAL_ARPG` 不在預設 legacy reuse scope。OpenKore（`OPENKORE_REMOVED = NO`）、rAthena native、Current Project reuse 與 approved legacy/reference 均維持不變。
+- 本輪只變更治理文件，未刪除任何 source／branch／worktree，未清理 dirty `terminal-arpg` 工作樹。
+
 ## 2026-09-17 UI1 玩家道具說明清理與紙娃娃攻擊同步
 
 - 玩家端道具說明不再顯示 `Item ID`、`原廠…` 來源／美術註記與通用「目前無法裝備」。內部 metadata（ItemID、asset role、provenance label）仍保留在 view model，GM／`?debugAssets`／`window.RO_ITEM_DEBUG` 可繼續查看；消耗品、材料、任務道具與 ETC 一律不顯示裝備限制，只有裝備類且有伺服器提供之自然語言限制時才顯示（例如「限定初心者／超級初心者使用」）。

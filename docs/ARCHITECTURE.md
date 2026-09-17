@@ -70,6 +70,8 @@ rAthena 與 MariaDB 是角色、物品、任務與世界狀態的權威來源。
 - `npm run build`、`npm run qa:ui`、`npm run test:release` 會輸出 `LEGACY_WEB_ARCHIVED` 並停止。
 - 封存原型的 D1、`world_json`、固定 seed demo 與 `game-shell.tsx` 不得作為現行玩家資料或發布證據。
 
+更早的 `PRE_RATHENA_TERMINAL_ARPG`（純 TypeScript／Vinext 本機模擬，`c98a399..4030fb8`）已於 `04081c5` 自現行程式移除，僅保留 annotated tag `archive/pre-rathena-terminal-arpg-v0`。它沒有 worktree 或 routing 目標，不是現行架構、runtime authority 或預設重用來源；世代定義見 `docs/PROJECT_GENERATIONS.md`。
+
 ## 不變條件
 
 1. rAthena／MariaDB 產生並保存正式角色與世界結果。
