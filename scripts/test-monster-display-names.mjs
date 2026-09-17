@@ -174,15 +174,26 @@ const buildLocalize = new Function(
   'passiveProcName',
   'localizedSkillName',
   'localizedSkillDefinition',
+  'mapDisplayName',
+  'mapDisplayLabel',
   `${displayFn}\n${localizeFn}\nreturn localize;`,
 );
+const harnessMapNames = {
+  prontera: '普隆德拉',
+  prt_fild08: '普隆德拉原野',
+  prt_in: '普隆德拉城內',
+};
+const harnessMapDisplayName = (mapId, englishName) =>
+  harnessMapNames[mapId] ?? englishName ?? mapId;
 const localize = buildLocalize(
   { roAssetResolver: { resolveMonsterDisplayName } },
-  { prontera: '普隆德拉', prt_fild08: '普隆德拉原野', prt_in: '普隆德拉城內' },
+  harnessMapNames,
   {},
   () => '',
   (name) => name,
   () => null,
+  harnessMapDisplayName,
+  (mapId, englishName) => `${harnessMapDisplayName(mapId, englishName)} (${mapId})`,
 );
 const transformed = {
   acquired: localize('You are now attacking Monster Poring (1002)'),

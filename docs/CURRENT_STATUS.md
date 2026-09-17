@@ -302,3 +302,13 @@
 - 伊甸園 Lv.12／Lv.26 裝備任務進行中會阻止一般負重補給取得控制權，任務專用的低紅水補給仍可執行。
 - 自動購買會保留 `minStorageZeny` 所需金額；存倉完成後負重沒有下降時，補給暫停5分鐘再重試，避免立即跨城循環。
 - 新帳號補給回程預設門檻由68%調整為75%，89%停止拾取安全門檻維持不變。
+
+## 2026-09-17 UI4 技能與地圖繁中名稱（canonical）
+
+- 玩家戰鬥 LOG 技能名稱改走共用 canonical resolver：`localizedSkillName` 先以 `resolveSkillDisplayName`（`docs/ro-asset-index/skills.json`）解析，再回退 `skill-trees.json`；`[主動技能] Bash Lv.10` 現顯示 `[主動技能] 狂擊 Lv.10`。
+- 尋路／換地圖 LOG 統一使用 `mapDisplayName` / `mapDisplayLabel`，固定保留 map id；`[尋路] 計算路徑：Sograt Desert (moc_fild11): 175, 196` 現顯示 `[尋路] 計算路徑：蘇克拉特沙漠 11 (moc_fild11)：175, 196`。
+- 新增 canonical 地圖名稱索引：`scripts/build-ro-map-names.mjs` 以共用 `scripts/ro-map-name-normalize.mjs` 解析 OpenKore twRO `maps.txt`，產出 `public/ro/data/map-names.json`（1040 筆），由 `resolveMapDisplayName`（browser 與 server）在 asset index 未命中時使用；`scripts/build-ro-map-info.mjs` 改用同一 parser，不再各自解析。
+- 先前 13 張僅存在於 twRO `maps.txt` 的地圖（prt_fild07、prt_fild04、moc_fild12、moc_fild16、moc_fild17、alberta、gef_fild01、gef_fild09、gef_fild10、in_orcs01、in_rogue、cmd_fild07、job_knt）現可解析 canonical zh-TW，玩家可見輸出不再回退英文。
+- 未新增手寫翻譯表、未使用 runtime 機翻、未修改技能數值或導航演算法、未重啟 Dashboard／rAthena／OpenKore；`app.js?v=r086-map-names-zh-tw`、`ro-asset-resolver.js?v=r005-map-name-index`。
+- `SKILL_MAP_DISPLAY_NAMES_PASS`、`MONSTER_DISPLAY_NAMES_PASS`、`MAP_INFO_SYNC_PASS`、`RO_ASSET_INDEX_SCHEMA_PASS`、`npm test`（58）、lint 與 `git diff --check` 通過；公開入口 `https://play.g8land.com` 驗證通過。
+

@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { parseTwroMapNames } from './ro-map-name-normalize.mjs';
 
 const root = process.cwd();
 const rathena = join(root, '.local', 'ro-stack', 'rathena');
@@ -109,15 +110,6 @@ function parseTwDescriptions(text) {
   return descriptions;
 }
 
-function parseMapNames(text) {
-  const values = new Map();
-  for (const line of text.split(/\r?\n/)) {
-    const match = line.match(/^([^.#]+)\.rsw#(.*?)#/);
-    if (match && !values.has(match[1])) values.set(match[1], match[2].trim());
-  }
-  return values;
-}
-
 async function activeRenewalScripts() {
   const scripts = new Set();
   const visited = new Set();
@@ -175,7 +167,7 @@ const items = itemTexts.flatMap((text) => parseYamlRecords(text));
 const itemByAegis = new Map(items.map((item) => [item.AegisName, item]));
 const twNames = parseHashTable(twNameText);
 const twDescriptions = parseTwDescriptions(twDescriptionText);
-const twMapNames = parseMapNames(twMapText);
+const twMapNames = parseTwroMapNames(twMapText);
 const spawnsByMap = new Map(publicMaps.map((mapId) => [mapId, new Map()]));
 
 for (const [sourcePath, text] of scriptTexts) {

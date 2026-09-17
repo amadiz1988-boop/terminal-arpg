@@ -2,19 +2,27 @@
   'use strict';
   const refreshAfterMs = 60000;
   const loggedMissing = new Set();
-  let state = { version: '', checkedAt: 0, indexes: {}, lookups: {}, npcsByMap: new Map() };
+  let state = { version: '', checkedAt: 0, indexes: {}, lookups: {}, npcsByMap: new Map(), mapNames: new Map(), mapNamesPayload: null };
   let loading = null;
   let legacyItemIcons = new Set();
 
   const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-Hant');
   const normalizeLooseItemName = (value) => normalize(value).replace(/[\s_'’-]+/gu, '');
+  function buildMapNames(mapNamesPayload) {
+    const mapNames = new Map();
+    for (const [mapId, name] of Object.entries(mapNamesPayload?.entries ?? {})) {
+      const key = normalize(mapId);
+      if (key && !mapNames.has(key)) mapNames.set(key, name);
+    }
+    return mapNames;
+  }
   const aliases = (entry) => [
     entry.itemId, entry.skillId, entry.mobId, entry.npcId, entry.navigationId,
     entry.classId, entry.viewId, entry.npcKey, entry.mapId, entry.key,
     entry.aegisName, entry.internalName, entry.scriptName, entry.zhHantName,
     entry.canonicalZhHant, entry.enName, ...(entry.aliases ?? []),
   ].filter((value) => value !== null && value !== undefined);
-  function rebuild(payload) {
+  function rebuild(payload, mapNamesPayload = state.mapNamesPayload) {
     const lookups = {};
     for (const [kind, entries] of Object.entries(payload.indexes ?? {})) {
       const lookup = new Map();
@@ -30,21 +38,36 @@
       list.push(npc);
       npcsByMap.set(npc.map, list);
     }
-    state = { version: payload.version, checkedAt: Date.now(), indexes: payload.indexes, lookups, npcsByMap };
+    state = {
+      version: payload.version,
+      checkedAt: Date.now(),
+      indexes: payload.indexes ?? state.indexes,
+      lookups,
+      npcsByMap,
+      mapNames: buildMapNames(mapNamesPayload),
+      mapNamesPayload,
+    };
   }
   async function load(force = false) {
     if (!force && state.version && Date.now() - state.checkedAt < refreshAfterMs) return state.version;
     if (loading) return loading;
-    loading = fetch('/api/ro-assets', {
-      cache: 'no-store',
-      headers: state.version ? { 'if-none-match': `"${state.version}"` } : {},
-    }).then(async (response) => {
+    loading = Promise.all([
+      fetch('/api/ro-assets', {
+        cache: 'no-store',
+        headers: state.version ? { 'if-none-match': `"${state.version}"` } : {},
+      }),
+      fetch('/ro/data/map-names.json', { cache: 'no-store' }).catch(() => null),
+    ]).then(async ([response, namesResponse]) => {
+      let mapNamesPayload = state.mapNamesPayload;
+      if (namesResponse?.ok) mapNamesPayload = await namesResponse.json();
       if (response.status === 304) {
         state.checkedAt = Date.now();
+        if (mapNamesPayload !== state.mapNamesPayload)
+          state = { ...state, mapNames: buildMapNames(mapNamesPayload), mapNamesPayload };
         return state.version;
       }
       if (!response.ok) throw new Error('RO 原廠資產索引讀取失敗');
-      rebuild(await response.json());
+      rebuild(await response.json(), mapNamesPayload);
       return state.version;
     }).finally(() => { loading = null; });
     return loading;
@@ -90,6 +113,21 @@
   }
   function resolveMonsterDisplayName(query) {
     return resolve('monsters', query)?.name ?? null;
+  }
+  function resolveSkillDisplayName(query) {
+    return resolve('skills', query)?.name ?? null;
+  }
+  function resolveMapDisplayName(query) {
+    const resolved = resolve('maps', query);
+    if (resolved?.name) return resolved.name;
+    const key = query && typeof query === 'object'
+      ? query.mapId ?? query.key ?? query.internalName ?? query.name ?? null
+      : query;
+    if (key === null || key === undefined || key === '') return null;
+    return state.mapNames.get(normalize(key)) ?? null;
+  }
+  function mapNameIndexSnapshot() {
+    return { version: state.version, source: state.mapNamesPayload?.source ?? null, names: state.mapNames };
   }
   function resolveItem(query) {
     const runtimeName = typeof query === 'object'
@@ -190,12 +228,15 @@
     resolveItemAsset: resolveItem,
     resolveEquipmentAsset: (query) => resolve('equipment', query),
     resolveSkillAsset: (query) => resolve('skills', query),
+    resolveSkillDisplayName,
     resolveMonsterAsset: (query) => resolve('monsters', query),
     resolveMonsterDisplayName,
     resolveNpcAsset: (query) => resolve('npcs', query),
     resolveNpcAssetsForMap: (mapId) =>
       (state.npcsByMap.get(mapId) ?? []).map((npc) => resolve('npcs', npc.npcId)),
     resolveMapAsset: (query) => resolve('maps', query),
+    resolveMapDisplayName,
+    mapNameIndexSnapshot,
     resolvePaperDoll,
   });
 })();

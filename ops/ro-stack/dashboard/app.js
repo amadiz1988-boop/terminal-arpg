@@ -34,14 +34,16 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r003-monster-display-name');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r005-map-name-index');
   await window.roAssetResolver?.load();
+  void prefetchMapInfo();
 }
 let gameplayModulesPromise = null;
 function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
+      void loadSkillTrees().catch(() => null);
       await Promise.all([
         loadDeferredScript('/pet-showcase.js?v=r001'),
         loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware'),
@@ -3016,20 +3018,47 @@ function monsterDisplayName(name, mobId) {
   const resolved = window.roAssetResolver?.resolveMonsterDisplayName?.(query);
   return resolved ?? name ?? null;
 }
+const hasHan = (value) => /[\u3400-\u9fff]/u.test(String(value ?? ''));
+// Single shared map display name for every player-facing surface. Reuses the
+// existing project name table first, then the generated map-info index, then
+// the canonical Web map-name index exposed by resolveMapDisplayName, and only
+// then the raw English/OpenKore label.
+function mapDisplayName(mapId, englishName) {
+  const id = String(mapId ?? '').trim();
+  if (!id) return englishName ?? null;
+  if (mapNames[id]) return mapNames[id];
+  const info = mapInfoData?.maps?.[id];
+  if (info?.name && info.name !== id && hasHan(info.name)) return info.name;
+  const canonical = window.roAssetResolver?.resolveMapDisplayName?.(id);
+  if (canonical && hasHan(canonical)) return canonical;
+  return englishName ?? id;
+}
+function mapDisplayLabel(mapId, englishName) {
+  const id = String(mapId ?? '').trim();
+  return `${mapDisplayName(id, englishName)} (${id})`;
+}
+let mapInfoPrefetch = null;
+function prefetchMapInfo() {
+  if (mapInfoData?.maps || mapInfoPrefetch) return mapInfoPrefetch;
+  mapInfoPrefetch = fetch('/ro/data/map-info.json', { cache: 'no-store' })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+      if (data?.maps) mapInfoData = data;
+      return data;
+    })
+    .catch(() => null);
+  return mapInfoPrefetch;
+}
 function localize(line) {
   const passiveProc = passiveProcName(line);
-  const activeSkill = line.match(/You use (.+?) \(Lv: (\d+)\)/),
-    selfSkill = line.match(/You use (.+?) on yourself \(Lv: (\d+)\)/),
-    recoverySkill = line.match(
-      /You use (.+?) on yourself \(Gained: (\d+) hp\)/,
-    );
   for (const [from, to] of Object.entries(names))
     line = line.replaceAll(from, to);
   line = line
     .replace(/^\[\s*(\d+)\/\s*(\d+)\]\s*/, '[HP $1% · SP $2%] ')
     .replace(
-      /Map Change: (prontera|prt_fild08|prt_in)\.gat/,
-      (_, m) => `[地圖] 進入 ${mapNames[m] ?? m}`,
+      /Map Change: ([a-z0-9_@-]+)\.gat(?:\s*\((\d+),\s*(\d+)\))?/i,
+      (_, mapId, x, y) =>
+        `[地圖] 進入 ${mapDisplayLabel(mapId)}${x && y ? ` (${x}, ${y})` : ''}`,
     )
     .replace(
       /Auto-storaging due to itemsMaxWeight/,
@@ -3046,7 +3075,16 @@ function localize(line) {
     .replace(/Auto-storage sequence completed\./, '[補給] 卡普拉存倉完成')
     .replace(/Auto-sell sequence completed\./, '[補給] 戰利品販售完成')
     .replace(/Auto-buy sequence completed\./, '[補給] 補給品購買完成')
-    .replace(/Calculating random route to: /, '[尋路] 計算路徑：')
+    .replace(
+      /Calculating random route to: (.+?) \(([a-z0-9_@-]+)\)(?::|：)\s*(\d+,\s*\d+)/i,
+      (_, englishName, mapId, coordinates) =>
+        `[尋路] 計算路徑：${mapDisplayLabel(mapId, englishName)}：${coordinates}`,
+    )
+    .replace(
+      /Calculating lockMap route to: (.+?)\s*\(([a-z0-9_@-]+)\)/i,
+      (_, englishName, mapId) =>
+        `[尋路] 目標地圖：${mapDisplayLabel(mapId, englishName)}`,
+    )
     .replace(/Moving to /, '[移動] 前往 ')
     .replace(
       /You are now attacking Monster (.+?)(?:\s+\(\d+\))?$/,
@@ -3059,18 +3097,24 @@ function localize(line) {
     .replace(
       /You use (.+?) \(Lv: (\d+)\) on Monster (.+?)(?:\s+\(\d+\))?(?=\s+\(Dmg:|$)/,
       (_, skill, level, name) =>
-        `[主動技能] ${localizedSkillName(activeSkill?.[1] ?? skill)} Lv.${level} · 攻擊 ${monsterDisplayName(name)}`,
+        `[主動技能] ${localizedSkillName(skill)} Lv.${level} · 攻擊 ${monsterDisplayName(name)}`,
+    )
+    .replace(
+      /You use (.+?) on Monster (.+?)(?:\s+\(\d+\))? \(Lv: (\d+)\)/,
+      (_, skill, name, level) =>
+        `[主動技能] ${localizedSkillName(skill)} Lv.${level} · 攻擊 ${monsterDisplayName(name)}`,
     )
     .replace(/You use (.+?) on yourself \(Lv: (\d+)\)/, (_, skill, level) => {
-      const definition = localizedSkillDefinition(selfSkill?.[1] ?? skill);
+      const definition = localizedSkillDefinition(skill);
+      const name = localizedSkillName(skill);
       return definition?.automationMode === 'selfBuff'
-        ? `[輔助技能] ${definition.name} Lv.${level} · 自動維持狀態`
-        : `[主動技能] ${definition?.name ?? skill} Lv.${level} · 以自身為中心施放`;
+        ? `[輔助技能] ${name} Lv.${level} · 自動維持狀態`
+        : `[主動技能] ${name} Lv.${level} · 以自身為中心施放`;
     })
     .replace(
       /You use (.+?) on yourself \(Gained: (\d+) hp\)/,
       (_, skill, gained) =>
-        `[主動技能] ${localizedSkillName(recoverySkill?.[1] ?? skill)} · 自身恢復 ${gained} HP`,
+        `[主動技能] ${localizedSkillName(skill)} · 自身恢復 ${gained} HP`,
     )
     .replace(
       /Monster (.+?)(?:\s+\(\d+\))? attacks you/,
@@ -3118,7 +3162,15 @@ function localizedSkillDefinition(englishName) {
   return null;
 }
 function localizedSkillName(englishName) {
-  return localizedSkillDefinition(englishName)?.name ?? englishName;
+  const name = String(englishName ?? '').trim();
+  if (!name) return name;
+  const definition = localizedSkillDefinition(name);
+  const query = definition?.id
+    ? { skillId: definition.id, internalName: definition.handle, enName: name }
+    : { enName: name };
+  const canonical = window.roAssetResolver?.resolveSkillDisplayName?.(query);
+  if (canonical && hasHan(canonical)) return canonical;
+  return definition?.name ?? name;
 }
 const passiveProcRules = Object.freeze([
   { handle: 'TF_DOUBLE', hits: 2, name: '二刀連擊' },
