@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { OPS_API_VERSION } from './contracts.mjs';
 import { ControlError, createCharacterControl } from './actions.mjs';
+import { createOwnershipControl } from './ownership.mjs';
 import { createStackControl } from './stack.mjs';
 import {
   clearSessionCookie,
@@ -137,6 +138,7 @@ export function createOpsAgentServer(config, options = {}) {
   const auth = options.auth ?? null;
   const control = options.control ?? null;
   const stackControl = options.stackControl ?? null;
+  const ownershipControl = options.ownershipControl ?? null;
   return http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
@@ -288,6 +290,65 @@ export function createOpsAgentServer(config, options = {}) {
         return;
       }
 
+      if (
+        url.pathname === '/api/v1/ownership/commands' &&
+        request.method === 'POST'
+      ) {
+        if (!ownershipControl) {
+          methodRejected(response);
+          return;
+        }
+        if (request.headers['sec-fetch-site'] === 'cross-site') {
+          writeJson(response, 403, { ok: false, error: 'CROSS_SITE_REQUEST' });
+          return;
+        }
+        let body;
+        try {
+          body = await readJsonBody(request);
+        } catch {
+          writeJson(response, 400, { ok: false, error: 'INVALID_ACTION_REQUEST' });
+          return;
+        }
+        if (
+          body &&
+          typeof body === 'object' &&
+          !Array.isArray(body) &&
+          forbiddenActionFields.some((field) =>
+            Object.prototype.hasOwnProperty.call(body, field),
+          )
+        ) {
+          writeJson(response, 400, { ok: false, error: 'UNSUPPORTED_FIELD' });
+          return;
+        }
+        const issued = await ownershipControl.issueCommand(
+          body,
+          auth?.username ?? 'local-test',
+        );
+        const command = await ownershipControl.confirmCommand(issued, 0);
+        writeJson(response, 200, { ok: true, command });
+        return;
+      }
+
+      const ownershipCommandMatch = url.pathname.match(
+        /^\/api\/v1\/ownership\/commands\/(\d+)\/([0-9a-f-]{36})$/i,
+      );
+      if (ownershipCommandMatch && request.method === 'GET') {
+        if (!ownershipControl) {
+          writeJson(response, 404, { ok: false, error: 'NOT_FOUND' });
+          return;
+        }
+        const command = await ownershipControl.readCommand(
+          Number(ownershipCommandMatch[1]),
+          ownershipCommandMatch[2].toLowerCase(),
+        );
+        if (!command) {
+          writeJson(response, 404, { ok: false, error: 'COMMAND_NOT_FOUND' });
+          return;
+        }
+        writeJson(response, 200, { ok: true, command });
+        return;
+      }
+
       if (request.method !== 'GET') {
         methodRejected(response);
         return;
@@ -401,6 +462,7 @@ export async function startOpsAgent(overrides = {}) {
   const auth = createAuthService(await loadCredentialRecord(config.authFile));
   const control = createCharacterControl(config);
   const stackControl = createStackControl(config);
+  const ownershipControl = createOwnershipControl(config);
   const monitor = createIncidentMonitor({
     store: incidentStore,
     collect: async () => {
@@ -416,6 +478,7 @@ export async function startOpsAgent(overrides = {}) {
     auth,
     control,
     stackControl,
+    ownershipControl,
   });
   server.once('close', () => monitor.stop());
   await new Promise((resolvePromise, reject) => {

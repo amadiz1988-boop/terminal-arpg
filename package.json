@@ -84,6 +84,7 @@
     "test:ops-agent:auth": "node scripts/test-ops-agent-auth.mjs",
     "test:ops-agent:character-control": "node scripts/test-ops-agent-character-control.mjs",
     "test:ops-agent:stack-control": "node scripts/test-ops-agent-stack-control.mjs",
+    "test:ops-agent:ownership": "node scripts/test-ops-agent-ownership.mjs",
     "test:ops-agent:public": "node scripts/test-ops-agent-public-access.mjs",
     "test:ops-agent:autostart": "node scripts/test-ops-agent-autostart.mjs",
     "player-web:autostart:install": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/player-web-autostart.ps1 install",

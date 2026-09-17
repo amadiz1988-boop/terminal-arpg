@@ -102,7 +102,18 @@ export const OpsAction = Object.freeze({
   RESTART_SERVICE: 'restart-service',
   CLAIM_AGENT: 'claim-agent',
   RELEASE_AGENT: 'release-agent',
+  START_FARM: 'start-farm',
   QUARANTINE_RUNTIME: 'quarantine-runtime',
+});
+
+// Operator ownership recovery commands. Deliberately a closed allowlist: the
+// operator control plane can enqueue only these PA contract actions and nothing
+// else. Server authority (map-server PA CAS + rollout gate) still validates
+// every command; this list only bounds what an operator may enqueue.
+export const OwnershipCommandAction = Object.freeze({
+  RELEASE_AGENT: 'release_agent',
+  CLAIM_AGENT: 'claim_agent',
+  START_FARM: 'start_farm',
 });
 
 export const ActionResult = Object.freeze({

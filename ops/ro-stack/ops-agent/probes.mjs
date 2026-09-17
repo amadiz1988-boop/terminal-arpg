@@ -248,7 +248,7 @@ async function findMariaDbClient() {
   return null;
 }
 
-export async function queryMariaDb(config, sql) {
+async function mariaDbInvocation(config, sql) {
   const secrets = await readJson(join(config.runtimeRoot, 'secrets.json'));
   const client = await findMariaDbClient();
   if (!secrets?.databasePassword || !client) {
@@ -271,19 +271,39 @@ export async function queryMariaDb(config, sql) {
     '-e',
     sql,
   ];
+  return {
+    client,
+    args,
+    env: { ...process.env, MYSQL_PWD: String(secrets.databasePassword) },
+  };
+}
+
+async function runMariaDb(config, sql, label) {
+  const invocation = await mariaDbInvocation(config, sql);
   try {
-    const { stdout } = await execFileAsync(client, args, {
+    const { stdout } = await execFileAsync(invocation.client, invocation.args, {
       timeout: config.timeoutMs,
       windowsHide: true,
       maxBuffer: 2 * 1024 * 1024,
-      env: { ...process.env, MYSQL_PWD: String(secrets.databasePassword) },
+      env: invocation.env,
     });
     return stdout.trim();
   } catch (error) {
-    const wrapped = new Error('MariaDB read-only query failed');
+    const wrapped = new Error(label);
     wrapped.code = error?.killed ? 'CHECK_TIMEOUT' : 'DATABASE_QUERY_FAILED';
     throw wrapped;
   }
+}
+
+export async function queryMariaDb(config, sql) {
+  return await runMariaDb(config, sql, 'MariaDB read-only query failed');
+}
+
+// Durable operator command execution. The operator control plane writes only to
+// the canonical `persistent_agent_command` queue; rAthena map-server owns all
+// ownership state transitions. This is never used for direct ownership SQL.
+export async function executeMariaDb(config, sql) {
+  return await runMariaDb(config, sql, 'MariaDB command execution failed');
 }
 
 export function reasonForProbe(result, fallback) {
