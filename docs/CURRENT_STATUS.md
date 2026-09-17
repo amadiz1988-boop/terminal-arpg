@@ -1,5 +1,17 @@
 # 目前狀態
 
+## 2026-09-16 管理後台手動遊戲伺服器控制與外網健康模型
+
+- 新增 `POST /api/v1/stack/<start|stop|restart>` 與 `GET /api/v1/stack`。動作採固定白名單，只接受 `start`、`stop`、`restart` 三個值；任何 `command`、`cmd`、`shell`、`script`、`exe`、`args` 等欄位一律回 `400 UNSUPPORTED_FIELD`，不提供任意指令或路徑。
+- 所有控制端點要求管理員登入與同源請求；未登入回 401，跨站回 403。操作受單一 operation lock 保護，進行中再次請求回 `409 OPERATION_IN_PROGRESS`。
+- 啟動、停止與重新啟動不是 blocking HTTP。POST 只回已接受的 operation，前端以 fire-and-poll 輪詢 `GET /api/v1/stack` 直到終止狀態；Edge／Cloudflare Access 的代理逾時不會被誤判為操作失敗。
+- 生命週期一律呼叫唯一權威腳本 `ops/ro-stack/ro-stack.ps1`，不在 Node 端重複實作啟動或停止邏輯。每個 stage 皆有 bounded timeout，失敗時回報 `failedStage`，成功後才進入健康驗證。
+- Ops Agent 外網健康拆成三個不互相取代的概念：`TUNNEL`（外部 edge／tunnel 是否回應，Access challenge 也算可達）、`AUTH_GATE`（外網入口是否受 Cloudflare Access 保護）、`LOCAL_ORIGIN`（loopback 8790 origin 是否健康）。受保護端點不再要求未經驗證的 HTTP 200。
+- `ops-agent-tunnel.ps1` 的 `Test-PublicHealth` 改為 challenge-aware：Cloudflare Access 302／401／403 與 `WWW-Authenticate: Cloudflare-Access` 均視為 edge 可達，watchdog 不會因 Access challenge 而重啟健康 Tunnel。
+- 隔離 testing fixture 覆蓋未登入、跨站、任意指令欄位、operation lock、bounded timeout、verify 失敗、稽核與 fire-and-poll，結果為 `OPS_AGENT_STACK_CONTROL_PASS`；外網健康模型由 `OPS_AGENT_READONLY_PASS` 覆蓋。
+- 里程碑狀態：`OPS_AGENT_CHARACTER_CONTROL = PASS`、`MANUAL_GAME_STACK_CONTROL = PASS`、`ADMIN_EXTERNAL_HEALTH_MODEL = PASS`、`ADMIN_OPS_MILESTONE_CLOSED = YES`。
+- Canonical lifecycle authority：`ops/ro-stack/ro-stack.ps1`。STOP 依序 map → char → login 並逐段 bounded wait；START 依序 login → char → map 並逐段驗證。
+
 ## 2026-09-13 管理後台固定外網入口與登入保護
 
 - 固定 HTTPS 入口為 `https://admin.g8land.com`。獨立 Cloudflare Named Tunnel `g8land-admin` 只轉送至 loopback `127.0.0.1:8790`，不改動玩家入口或 rAthena、OpenKore、MariaDB。
@@ -11,7 +23,7 @@
 - 公開 Integration 驗證通過：未登入首頁顯示登入頁、未登入 API 為 401、正確登入為 200、登入後 evidence API 為 200，八項服務全數 healthy。玩家公開 Dashboard 同時維持 HTTP 200。
 - 角色 Runtime 已區分 `active`、`stopped`、`unknown`。歷史或已停止程序不再被 `STALE_HEARTBEAT` 誤列為警示；公開驗證結果為 51 筆角色紀錄、16 個執行中、35 個已停止、0 個需處理警示。
 - 管理頁優先顯示角色名稱、白話原因與處理建議；帳號 ID、provider、lifecycle 與原始錯誤碼收進「進階資訊」。已停止紀錄預設隱藏，可由管理者手動展開。
-- `OPS_AGENT_AUTH_PASS`、`OPS_AGENT_CONTRACT_PASS`、`OPS_AGENT_READONLY_PASS`、`OPS_AGENT_INCIDENTS_PASS` 與 390×844 `OPS_AGENT_MOBILE_UI_PASS` 全數通過。控制範圍只開放單一 OpenKore 角色下線。
+- `OPS_AGENT_AUTH_PASS`、`OPS_AGENT_CONTRACT_PASS`、`OPS_AGENT_READONLY_PASS`、`OPS_AGENT_INCIDENTS_PASS` 與 390×844 `OPS_AGENT_MOBILE_UI_PASS` 全數通過。此階段控制範圍只開放單一 OpenKore 角色下線。
 
 ## 2026-09-13 管理後台角色下線與 Web 登入排序
 
@@ -19,7 +31,7 @@
 - 角色卡顯示未登入 Web 天數，並依未登入時間由久至近排列，尚無登入資料者優先；登入時間相同時，再依最後打怪由舊至新排列。已停止歷史紀錄仍排在執行中角色之後。
 - 只有 `OPENKORE` ownership、`OPENKORE` state、active lifecycle、程序路徑與啟動時間均吻合的角色顯示「踢下線」。操作要求登入、同源請求、最新 revision 與角色名稱二次確認。
 - 下線前先將 `web_automation.desired_running` 設為 0，再停止該角色 OpenKore 程序；角色資料不刪除，rAthena、MariaDB、玩家 Dashboard 與其他角色不受操作。
-- 每次接受、拒絕、完成、失敗或逾時均寫入 `.local/ro-stack/ops-agent/audit.jsonl`。伺服器 start、restart、資料刪除與 Persistent Agent ownership 控制保持關閉。
+- 每次接受、拒絕、完成、失敗或逾時均寫入 `.local/ro-stack/ops-agent/audit.jsonl`。本切片未開放伺服器 start、restart、資料刪除與 Persistent Agent ownership 控制；伺服器生命週期控制已由 2026-09-16 手動遊戲伺服器控制切片另行開放。
 - 隔離 Component fixture 已驗證未登入、跨站、錯誤角色名稱、過期 revision、PID／路徑／啟動時間不符、重複下線、關閉自動重啟意圖與稽核紀錄，結果為 `OPS_AGENT_CHARACTER_CONTROL_PASS`。未使用 Test Acceleration，未對正式角色執行下線。
 
 ## 2026-09-13 Ops Agent 手機管理頁

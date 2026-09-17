@@ -13,6 +13,7 @@
 | done | 管理後台外網唯讀入口 | `https://admin.g8land.com` 使用獨立 Named Tunnel、登入保護、限流、手機版與 watchdog；未登入 API 拒絕，控制權限維持關閉 |
 | done | 管理後台 Windows 自動復原 | SYSTEM 開機觸發加每分鐘冪等檢查，三個管理程序同時離線後仍可重新啟動；不操作遊戲服務與玩家執行器 |
 | done | 管理後台單一角色下線 | 只允許經身分、ownership、revision 與二次確認驗證的 OpenKore 角色下線；先關閉自動重啟意圖並保存稽核紀錄 |
+| done | 管理後台手動遊戲伺服器控制 | 固定白名單 start／stop／restart，單一 operation lock、bounded timeout、fire-and-poll，統一呼叫 `ops/ro-stack/ro-stack.ps1`，不提供任意指令 |
 | done | D1 舊原型退出現行架構 | MariaDB、rAthena 與 OpenKore 為現行權威狀態；Vinext／D1 原型、Sites 設定與 3000 埠已封存並有自動阻擋 |
 | in_progress | Git 功能切片入版 | 將目前已修改與未追蹤檔案按功能切片整理，逐項測試、提交及推送；遠端可重建最新可玩版本後完成 |
 | todo | Dashboard 發布閘門 | 建立取代舊 Vinext `test:release` 的綜合指令，保存來源 SHA、測試輸出、部署版本、公開網址與同流程冒煙測試 |
