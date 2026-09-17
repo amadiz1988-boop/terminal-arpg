@@ -1075,6 +1075,61 @@ async function readPersistentAgentLiveStatusView(charId) {
   });
 }
 
+// Presentation-only merge of a fresh live observation onto the character object
+// the page already renders. Stale/unavailable snapshots keep the save-driven
+// values and only add explicit freshness metadata.
+async function applyLiveStatusToCharacter(account, character) {
+  if (!character) return { character, liveStatus: null };
+  const charId = Number(account.characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    return { character, liveStatus: null };
+  let controller;
+  try {
+    controller = await readCharacterControllerStatus(account, charId);
+  } catch {
+    return { character, liveStatus: null };
+  }
+  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
+    return { character, liveStatus: null };
+  const live = controller.liveStatus;
+  if (!live?.available)
+    return { character, liveStatus: live ?? null };
+  if (!live.fresh) {
+    return {
+      character: {
+        ...character,
+        liveSource: LIVE_STATUS_SOURCE,
+        liveFresh: false,
+        liveStaleReason: live.reason,
+        runtimePhase: live.phase ?? null,
+      },
+      liveStatus: live,
+    };
+  }
+  return {
+    character: {
+      ...character,
+      hp: live.hp,
+      maxHp: live.maxHp,
+      sp: live.sp,
+      maxSp: live.maxSp,
+      zeny: live.zeny,
+      map: live.map ?? character.map,
+      x: live.x,
+      y: live.y,
+      online: live.resident,
+      liveSource: LIVE_STATUS_SOURCE,
+      liveFresh: true,
+      liveObservedAt: live.updatedAt,
+      liveAgeMs: live.ageMs,
+      runtimePhase: live.phase,
+      supplyItemId: live.supplyItemId,
+      supplyItemAmount: live.supplyItemAmount,
+    },
+    liveStatus: live,
+  };
+}
+
 // Live snapshot resolution order:
 //   1. existing OpenKore worker status.json (non-canary path, unchanged)
 //   2. SERVER_AGENT live-status read model (fresh only)
@@ -6130,7 +6185,7 @@ async function handleDashboardRequest(request, response) {
           Number(derived?.jobId ?? storedCharacter?.classId ?? 0),
         ),
         currentEquipment = derived ? liveEquipment(mergedInventory) : equipment,
-        character = derived
+        baseCharacter = derived
           ? {
               charId: account.characterId,
               name: derived.name || account.characterName,
@@ -6161,13 +6216,15 @@ async function handleDashboardRequest(request, response) {
               y: Number(derived.playerY ?? 0),
               online: true,
             }
-          : storedCharacter
+            : storedCharacter
             ? {
                 ...storedCharacter,
                 baseLevel: Math.max(storedCharacter.baseLevel, liveBase),
                 jobLevel: Math.max(storedCharacter.jobLevel, liveJob),
               }
-            : null;
+            : null,
+        liveApplied = await applyLiveStatusToCharacter(account, baseCharacter),
+        character = liveApplied.character;
       const eden = {
         ...edenProgress,
         journey: derived?.edenJourney ?? null,
@@ -6266,6 +6323,7 @@ async function handleDashboardRequest(request, response) {
         running: session.running,
         startedAt: session.startedAt,
         character,
+        liveStatus: liveApplied.liveStatus,
         equipment: currentEquipment,
         inventory: mergedInventory,
         derived,
