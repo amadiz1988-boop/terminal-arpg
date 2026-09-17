@@ -144,6 +144,9 @@ export function resolveItemAsset(query) {
 export const resolveEquipmentAsset = (query) => resolve('equipment', query);
 export const resolveSkillAsset = (query) => resolve('skills', query);
 export const resolveMonsterAsset = (query) => resolve('monsters', query);
+export function resolveMonsterDisplayName(query) {
+  return resolve('monsters', query)?.name ?? null;
+}
 export const resolveNpcAsset = (query) => resolve('npcs', query);
 export const resolveMapAsset = (query) => resolve('maps', query);
 export const resolvePaperDollAsset = (query) => resolve('paperDoll', query);
