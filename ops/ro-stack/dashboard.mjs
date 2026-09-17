@@ -38,6 +38,14 @@ import {
   performance,
 } from 'node:perf_hooks';
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
+import {
+  automationRecoveryCandidates,
+  isApprovedIsolatedDatabaseName,
+  isIsolatedTestMode,
+  isolatedWorkerStartRejection,
+  normalizeRuntimeMode,
+  parseIdentityAllowlist,
+} from './isolated-runtime.mjs';
 import { QuestRuntimeService } from './quest-runtime/service.mjs';
 import { MariaDbQuestRuntimeStore } from './quest-runtime/store.mjs';
 import { OpenKoreQuestBridge } from './quest-runtime/openkore-bridge.mjs';
@@ -121,7 +129,12 @@ const execFileAsync = promisify(execFile);
 const scryptAsync = promisify(scrypt);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const runtime = join(root, '.local', 'ro-stack');
-const instancesRoot = join(runtime, 'instances');
+// Production instance root. Isolated tests must point RO_INSTANCE_ROOT at a
+// dedicated directory so production control/state/status files are never used.
+const defaultInstancesRoot = join(runtime, 'instances');
+const instancesRoot = process.env.RO_INSTANCE_ROOT
+  ? resolve(process.env.RO_INSTANCE_ROOT)
+  : defaultInstancesRoot;
 const combatSseRolloutPath = join(
   runtime,
   'dashboard',
@@ -163,6 +176,18 @@ const isolatedLatencyTrace =
   /^(?:1|true|on)$/i.test(
     String(process.env.WEB_LATENCY_TRACE_ISOLATED ?? '').trim(),
   );
+// Isolated test runtime mode. Unset means production: every existing behaviour
+// is preserved. RO_RUNTIME_MODE=isolated-test separates cloned fixture DATA
+// from execution INTENT so copied desired_running / state.json never launches
+// OpenKore on its own.
+const runtimeMode = normalizeRuntimeMode(process.env.RO_RUNTIME_MODE);
+const isolatedTestMode = isIsolatedTestMode(runtimeMode);
+const isolatedAutomationAccountAllowlist = parseIdentityAllowlist(
+  process.env.RO_ISOLATED_AUTOMATION_ALLOWLIST,
+);
+const isolatedAutomationCharacterAllowlist = parseIdentityAllowlist(
+  process.env.RO_ISOLATED_AUTOMATION_CID_ALLOWLIST,
+);
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -5167,6 +5192,28 @@ async function ensureWorker(account) {
   );
   return id;
 }
+function isolatedWorkerLaunchRejection(account) {
+  return isolatedWorkerStartRejection({
+    runtimeMode,
+    databaseName,
+    instanceRoot: instancesRoot,
+    defaultInstanceRoot: defaultInstancesRoot,
+    accountId: account?.accountId,
+    characterId: account?.characterId,
+    accountAllowlist: isolatedAutomationAccountAllowlist,
+    characterAllowlist: isolatedAutomationCharacterAllowlist,
+  });
+}
+// Fail fast, never silently fall back. Production mode returns null here, so
+// the default path is byte-for-byte unchanged.
+function authorizeWorkerLaunch(account) {
+  const rejection = isolatedWorkerLaunchRejection(account);
+  if (!rejection) return;
+  const error = new Error(`${rejection.code}: ${rejection.reason}`);
+  error.code = rejection.code;
+  console.error(error.message);
+  throw error;
+}
 const workerStartPromises = new Map();
 async function startWorker(account) {
   const id = instanceId(account.accountId);
@@ -5181,6 +5228,7 @@ async function startWorker(account) {
   }
 }
 async function startWorkerOnce(account, id) {
+  authorizeWorkerLaunch(account);
   await ensureWorker(account);
   if ((await currentWorkerState(id)).running) return;
   const { spawn } = await import('node:child_process'),
@@ -5443,7 +5491,11 @@ async function desiredAutomationAccounts() {
     : [];
 }
 async function restoreAutomationWorkers() {
-  const accounts = await desiredAutomationAccounts();
+  // Isolated-test mode never restores production-derived intent.
+  const accounts = automationRecoveryCandidates(
+    await desiredAutomationAccounts(),
+    { runtimeMode },
+  );
   let restored = 0;
   for (const account of accounts) {
     try {
@@ -5463,7 +5515,10 @@ async function reconcileAutomationWorkers() {
   if (automationRecoveryRunning) return;
   automationRecoveryRunning = true;
   try {
-    const accounts = await desiredAutomationAccounts();
+    const accounts = automationRecoveryCandidates(
+      await desiredAutomationAccounts(),
+      { runtimeMode },
+    );
     const desiredIds = new Set(accounts.map((account) => account.accountId));
     for (const accountId of automationRecoveryFailures.keys())
       if (!desiredIds.has(accountId)) automationRecoveryFailures.delete(accountId);
@@ -6858,6 +6913,15 @@ async function handleDashboardRequest(request, response) {
       // Authoritative controller is OPENKORE, or the Persistent Agent schema is
       // not deployed: existing behaviour is preserved unchanged.
       if (body.action === 'start') {
+        // Isolated-test mode: reject before writing intent so a copied
+        // desired_running row is never treated as permission. Production is a
+        // no-op here.
+        const isolatedRejection = isolatedWorkerLaunchRejection(account);
+        if (isolatedRejection)
+          return json(response, 403, {
+            error: isolatedRejection.code,
+            reason: isolatedRejection.reason,
+          });
         await setAutomationIntent(account.accountId, true);
         await startWorker(account);
       } else {
@@ -6894,6 +6958,16 @@ createServer((request, response) =>
     void reconcileRelocations();
   }, 1000);
   relocationTimer.unref();
+  if (isolatedTestMode) {
+    if (!isApprovedIsolatedDatabaseName(databaseName))
+      console.warn(
+        `ISOLATED_WORKER_START_REJECTED: database "${databaseName}" is not an approved isolated test database (expected test_*); every worker launch will be rejected`,
+      );
+    console.log(
+      `RO_RUNTIME_MODE=isolated-test: automation recovery disabled (db=${databaseName}, instanceRoot=${instancesRoot}); workers start only from the explicit fixture allowlist`,
+    );
+    return;
+  }
   if (isolatedLatencyTrace) {
     console.log('WEB_LATENCY_TRACE_ISOLATED: automation recovery disabled');
     return;
