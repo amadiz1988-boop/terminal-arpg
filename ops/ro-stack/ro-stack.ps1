@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('setup', 'start', 'stop', 'health')]
+  [ValidateSet('setup', 'start', 'stop', 'health', 'probe')]
   [string]$Action,
   [string]$DatabaseRootPassword = $env:RO_DB_ROOT_PASSWORD,
   [switch]$StopDatabase
@@ -145,9 +145,26 @@ function Get-TrackedProcess {
 function Stop-TrackedProcesses {
   if (-not (Test-Path $statePath)) { return }
   $state = Get-Content $statePath -Raw | ConvertFrom-Json
-  foreach ($entry in @($state.processes)) {
+  # Safe stop order: map (5122) -> char (6122) -> login (6901), so downstream
+  # servers disconnect before their upstream. Any other tracked entry is
+  # stopped afterwards. Each stop is bounded to 10 seconds.
+  $shutdownOrder = @('map', 'char', 'login')
+  $entries = @($state.processes)
+  $ordered = @()
+  foreach ($name in $shutdownOrder) {
+    $ordered += @($entries | Where-Object { $_.name -eq $name })
+  }
+  $ordered += @($entries | Where-Object { $_.name -notin $shutdownOrder })
+  foreach ($entry in $ordered) {
     $process = Get-TrackedProcess $entry ([long]$state.startedAt)
-    if ($process) { Stop-Process -Id $process.Id -Force }
+    if ($process) {
+      Stop-Process -Id $process.Id -Force
+      $deadline = [DateTime]::UtcNow.AddSeconds(10)
+      while ([DateTime]::UtcNow -lt $deadline) {
+        if (-not (Get-Process -Id $process.Id -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 200
+      }
+    }
   }
   Remove-Item -LiteralPath $statePath -Force
 }
@@ -375,6 +392,25 @@ function Start-Stack {
   Write-Host "RO local services started: DB $($config.MariaDbPort), login $($config.LoginPort), character $($config.CharacterPort), map $($config.MapPort)."
 }
 
+function Get-Probe {
+  $checks = [ordered]@{}
+  $service = Get-Service -Name $config.MariaDbService -ErrorAction SilentlyContinue
+  $checks.databaseService = [bool]($service -and $service.Status -eq 'Running')
+  foreach ($pair in @(@('database', $config.MariaDbPort), @('login', $config.LoginPort), @('character', $config.CharacterPort), @('map', $config.MapPort))) {
+    $checks["$($pair[0])Port"] = Test-TcpPort $pair[1]
+  }
+  $checks.trackedProcesses = $false
+  if (Test-Path $statePath) {
+    $state = Get-Content $statePath -Raw | ConvertFrom-Json
+    $tracked = @($state.processes)
+    $validCount = @($tracked | Where-Object { Get-TrackedProcess $_ ([long]$state.startedAt) }).Count
+    $checks.trackedProcesses = ($tracked.Count -eq 3 -and $validCount -eq 3)
+  }
+  [pscustomobject]$checks | Format-List
+  $healthy = $checks.databaseService -and $checks.databasePort -and $checks.loginPort -and $checks.characterPort -and $checks.mapPort -and $checks.trackedProcesses
+  if (-not $healthy) { exit 1 }
+}
+
 function Get-Health {
   $checks = [ordered]@{}
   $service = Get-Service -Name $config.MariaDbService -ErrorAction SilentlyContinue
@@ -433,4 +469,5 @@ switch ($Action) {
     Write-Host 'RO game services stopped. MariaDB remains available unless -StopDatabase is supplied.'
   }
   'health' { Get-Health }
+  'probe' { Get-Probe }
 }
