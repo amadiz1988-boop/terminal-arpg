@@ -2993,7 +2993,20 @@ async function loadAccountAudio() {
   try {
     const data = await api('/api/preferences');
     accountPreferences = data.preferences;
-    audioPrefs = { ...defaultAudio, ...data.preferences };
+    const localPrefs = (() => {
+      try {
+        return JSON.parse(localStorage.getItem('ro-audio') || '{}');
+      } catch {
+        return {};
+      }
+    })();
+    audioPrefs = {
+      ...defaultAudio,
+      ...data.preferences,
+      ...(typeof localPrefs.muted === 'boolean'
+        ? { muted: localPrefs.muted }
+        : {}),
+    };
     window.PetCompanionSettings?.hydrateFromApi(data.preferences);
     localStorage.setItem('ro-audio', JSON.stringify(audioPrefs));
   } catch {}

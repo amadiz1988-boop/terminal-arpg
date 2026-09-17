@@ -65,6 +65,11 @@ requireMatch(
   /\$\('#quickAudio'\)\.onclick = \(\) => setAudio\(\{ muted: !audioPrefs\.muted \}\);/,
   'single click on the speaker icon must toggle global mute',
 );
+requireMatch(
+  client,
+  /typeof localPrefs\.muted === 'boolean'\s*\?\s*\{ muted: localPrefs\.muted \}/,
+  'reload must preserve the client mute preference from localStorage',
+);
 
 requireMatch(
   server,

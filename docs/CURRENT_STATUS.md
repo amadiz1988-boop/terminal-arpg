@@ -3,9 +3,10 @@
 ## 2026-09-17 玩家 Header 控制項整理（UI3）
 
 - 玩家 header 的「管理後台」連結先前由 `refreshOnce()` 無條件設為 `display=''`，任何登入玩家都會看到。現改為只有 `/api/state` 回報 `adminSurface=true` 時才由前端建立該連結，玩家端完全不 render；`adminSurface` 沿用 phase4a 既有 `adminSurfaceRequest`（loopback peer + 拒絕 `cf-ray`／`cf-connecting-ip` 代理來源 + `Host` 必須為 `127.0.0.1`／`localhost`／`::1`），`/admin/` 與 `/api/admin/` 同閘門，公開玩家來源回傳 404。
-- header 的「音效」文字按鈕改為喇叭圖示（`speaker_on`／`speaker_muted`），單擊即切換整體靜音。整體靜音沿用既有 `audioPrefs`（`localStorage` `ro-audio` 與 `/api/preferences`），以 `muted` 覆寫同時靜音 BGM 與 SFX，並保留原 `musicEnabled`／`soundEnabled`，再點一下即恢復。
+- header 的「音效」文字按鈕改為喇叭圖示（`speaker_on`／`speaker_muted`），單擊即切換整體靜音。整體靜音沿用既有 `audioPrefs`（`localStorage` `ro-audio` 與 `/api/preferences`），以 `muted` 覆寫同時靜音 BGM 與 SFX，並保留原 `musicEnabled`／`soundEnabled`，再點一下即恢復。`loadAccountAudio()` 會保留 localStorage 的 `muted`，一般重新整理後靜音狀態不流失。
 - Reuse gate：`public/ro/client/ui/original/`（login、character-select、equipment、status、tab）與 `ro-ui-asset-index.json` 均無喇叭／音量／靜音圖示，故採最小自製 RO-compatible inline SVG，未宣稱原廠素材；原廠圖示列為後續補件。
 - `node scripts/test-ui3-header-controls.mjs` 驗證 server/client 契約；`node scripts/test-ui3-header-controls-ui.mjs` 以真實瀏覽器於 390×844 與 1280×800 驗證圖示狀態、BGM 靜音切換、admin 連結對玩家隱藏與無水平溢出，結果為 `UI3_HEADER_CONTROLS_PASS`。
+- `node scripts/test-ui3-live-acceptance.mjs` 對正式玩家入口 `https://play.g8land.com` 以已登入玩家帳號實測：`adminSurface=false`、玩家端不 render 管理連結、`/admin/` 回 404、喇叭圖示存在、單擊同時靜音 BGM 與 SFX、再點恢復、重新整理保留靜音偏好、390×844 與 1280×800 皆通過，結果為 `UI3_LIVE_PLAYER_ACCEPTANCE_PASS`。操作者來源（loopback + `Host: 127.0.0.1`）`/admin/` 維持 200。
 
 ## 2026-09-13 地圖情報隨目前地圖更新
 
