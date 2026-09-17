@@ -4,6 +4,8 @@
 
 本政策將功能驗收與底層診斷分開。Fixture 是建立合法前置條件與縮短等待時間的工具，核心被測行為仍須由真實 runtime、伺服器權威與玩家可採取的行為鏈完成。
 
+> 前置條件加速、禁止偽造結果、harness lifecycle、prerequisite skip 與 rerun 限制見 canonical policy：`docs/TEST_EXECUTION_POLICY.md`。本文件仍是 Player-flow 驗收分類與 `FEATURE_PASS`／`DIAGNOSTIC_PASS` 語意的唯一依據。
+
 ## 測試類型
 
 ### A. `PLAYER_FLOW_TEST`

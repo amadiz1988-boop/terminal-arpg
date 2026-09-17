@@ -94,6 +94,7 @@ A runtime or source worktree does **not** need local copies of governance docume
 - `terminal-arpg/WORKSPACE_INDEX.md`
 - `terminal-arpg/docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md`
 - `terminal-arpg/docs/testing-fixture-policy.md`
+- `terminal-arpg/docs/TEST_EXECUTION_POLICY.md`
 - `terminal-arpg/docs/openkore-exit-source-of-truth.md`
 
 Rules:
@@ -264,6 +265,23 @@ Native Client、OpenKore、packet、UI、`status.json`、`.cmd` 與 `.result` �
 禁止直接修改 quest count、以 SQL 改 quest state、直接標記 quest complete、直接發放正式 quest reward，或將手動改寫 Inventory、Zeny、HP／SP 當成 loot、shop／service、recovery evidence。不得跳過當前被測的 NPC script、Navigation、ownership collision、restart recovery 或 reward confirmation，也不得將 fixture 結果稱為 production PASS。
 
 每次使用測試加速，必須在 runtime evidence、`RESULTS.md` 或 Roadmap 標記 `TEST ACCELERATION`，並記錄加速原因、加速前真實證據、被調整的環境條件、仍由真實系統產生的結果，以及對 production validity 的影響。完整決策與範例見 `.agents/skills/nearest-valid-test-state/SKILL.md`。
+
+## Test Execution Efficiency 鐵律（GOV3）
+
+Canonical policy：`docs/TEST_EXECUTION_POLICY.md`。
+
+```text
+Test from the nearest legal reproducible state.
+Accelerate preconditions; never fake the behavior under test.
+```
+
+- 前置條件可用合法 fixture／已知狀態直接建立，但被測行為必須由真實 authoritative runtime 產生，不得注入假 event 或直接建立預期結果。
+- 前置階段失敗時，dependent 階段必須標記 `SKIPPED_PREREQUISITE`，不得空等或繼續。
+- 無新證據下，失敗 acceptance 最多允許一次 corrective rerun；再失敗即 STOP 診斷。
+- 長流程 harness 必須串流進度與 heartbeat，具 per-stage timeout、overall deadline，並清理 child process／socket。
+- 測試依 focused deterministic → bounded integration → ONE final player-flow acceptance 分層；不得以完整 player flow 當主要除錯手段。
+
+完整 10 條規則、時間／token 效率目標與 harness 要求只在 `docs/TEST_EXECUTION_POLICY.md` 定義，本節不複製。
 
 ## Pre-Implementation Reuse Gate 鐵律
 

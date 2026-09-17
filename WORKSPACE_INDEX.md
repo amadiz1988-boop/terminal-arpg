@@ -31,6 +31,7 @@ SHARED_GOVERNANCE_EXACT_PATHS:
   - terminal-arpg/WORKSPACE_INDEX.md
   - terminal-arpg/docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md
   - terminal-arpg/docs/testing-fixture-policy.md
+  - terminal-arpg/docs/TEST_EXECUTION_POLICY.md
   - terminal-arpg/docs/openkore-exit-source-of-truth.md
   - terminal-arpg/docs/PROJECT_ROADMAP.md
 
@@ -67,6 +68,22 @@ Detailed future roadmap:   docs/roadmap/
 - Current engineering priority remains OpenKore Exit, tracked in
   `terminal-arpg/docs/openkore-exit-source-of-truth.md`.
 - Do NOT duplicate the roadmap text into worktrees; read the canonical path.
+
+---
+
+## Canonical Test Execution Policy
+
+```text
+Canonical Test Execution Policy: docs/TEST_EXECUTION_POLICY.md
+```
+
+- `docs/TEST_EXECUTION_POLICY.md` is the single canonical authority for
+  precondition acceleration, result-faking prohibition, test layering,
+  event-driven waiting, prerequisite skipping, rerun limits, harness lifecycle
+  and time / token efficiency targets.
+- It references `docs/testing-fixture-policy.md` for the Player-flow acceptance
+  taxonomy and does not redefine it.
+- Do NOT duplicate the full policy text into worktrees; read the canonical path.
 
 ---
 
