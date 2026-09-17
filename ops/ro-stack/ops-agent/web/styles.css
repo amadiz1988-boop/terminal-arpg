@@ -198,6 +198,31 @@ summary { min-height: 36px; display: flex; align-items: center; cursor: pointer;
 .danger-button:disabled { opacity: .6; cursor: wait; }
 .action-status { min-height: 18px; margin-top: 5px; color: #d8e4ec; font-size: 11px; line-height: 1.45; }
 
+.stack-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+.stack-button { width: 100%; margin: 0; }
+#stackOperationState {
+  flex: 0 0 auto;
+  border: 1px solid #3c5568;
+  border-radius: 999px;
+  padding: 6px 10px;
+  color: #cfe2ef;
+  background: #14232f;
+  font-size: 12px;
+  font-weight: 700;
+}
+#stackOperationState[data-state='starting'],
+#stackOperationState[data-state='stopping'],
+#stackOperationState[data-state='restarting'] {
+  border-color: #7a6431;
+  color: #ffe4b0;
+  background: #33290f;
+}
+
 .incident-button {
   width: 100%;
   display: grid;

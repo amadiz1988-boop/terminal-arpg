@@ -82,11 +82,43 @@ const nodes = Object.fromEntries(
     'incidentList',
     'incidentDetail',
     'lastUpdated',
+    'stackOperationState',
+    'stackActionStatus',
+    'stackStartButton',
+    'stackStopButton',
+    'stackRestartButton',
   ].map((id) => [id, document.getElementById(id)]),
 );
 
 let characters = [];
 let showStopped = false;
+
+const stackOperationLabels = {
+  idle: '待命',
+  starting: '啟動中',
+  stopping: '停止中',
+  restarting: '重新啟動中',
+};
+
+const stackActionLabels = {
+  start: '啟動遊戲伺服器',
+  stop: '停止遊戲伺服器',
+  restart: '重新啟動遊戲伺服器',
+};
+
+const stackResultLabels = {
+  confirmed: '完成',
+  accepted: '進行中',
+  rejected: '已拒絕',
+  failed: '失敗',
+  timeout: '逾時',
+};
+
+const stackStageLabels = {
+  stop: '停止階段',
+  start: '啟動階段',
+  verify: '健康驗證階段',
+};
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -404,6 +436,140 @@ function renderIncidents(incidents) {
   }
 }
 
+function renderStackState(state) {
+  const operation = state?.operation ?? 'idle';
+  nodes.stackOperationState.textContent = stackOperationLabels[operation] ?? '待命';
+  nodes.stackOperationState.dataset.state = operation;
+}
+
+let stackControlAvailable = false;
+
+function setStackButtonsDisabled(disabled) {
+  for (const button of [
+    nodes.stackStartButton,
+    nodes.stackStopButton,
+    nodes.stackRestartButton,
+  ]) {
+    if (button) button.disabled = disabled;
+  }
+}
+
+async function loadStackAvailability() {
+  try {
+    stackControlAvailable = (await getJson('/health')).mode === 'limited-control';
+  } catch {
+    stackControlAvailable = false;
+  }
+  if (!stackControlAvailable) {
+    setStackButtonsDisabled(true);
+    nodes.stackActionStatus.textContent = '目前為唯讀模式，未開放伺服器控制。';
+    return;
+  }
+  await fetchStackState();
+}
+
+function describeStackAction(action) {
+  if (!action) return '';
+  const label = stackActionLabels[action.action] ?? action.action;
+  const result = stackResultLabels[action.result] ?? action.result;
+  const parts = [`${label}：${result}`];
+  if (action.durationMs != null) {
+    parts.push(`${Math.round(action.durationMs / 1000)} 秒`);
+  }
+  if (action.failedStage) {
+    parts.push(
+      `失敗於${stackStageLabels[action.failedStage] ?? action.failedStage}`,
+    );
+  }
+  return parts.join('，');
+}
+
+async function fetchStackState() {
+  try {
+    const state = await getJson('/api/v1/stack');
+    renderStackState(state);
+    return state;
+  } catch {
+    return null;
+  }
+}
+
+function friendlyStackError(message) {
+  return message === 'OPERATION_IN_PROGRESS'
+    ? '已有伺服器操作正在進行，請稍候再試。'
+    : message === 'ALREADY_RUNNING'
+      ? '伺服器已在運行中，無需重複啟動。'
+      : message === 'STACK_SCRIPT_UNAVAILABLE'
+        ? '找不到正式伺服器啟動腳本，操作已取消。'
+        : '操作未完成，請查看服務狀態與稽核紀錄。';
+}
+
+async function waitForStackCompletion(kind, timeoutMs = 20 * 60 * 1000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const state = await fetchStackState();
+    if (state?.operation === 'idle' && state.lastAction?.action === kind) {
+      return state.lastAction;
+    }
+    if (Date.now() > deadline) return null;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+}
+
+const STACK_REQUEST_PENDING = Symbol('STACK_REQUEST_PENDING');
+
+async function runStackAction(kind) {
+  if (!stackControlAvailable) return;
+  const confirmation =
+    kind === 'stop'
+      ? '確定要停止 Login / Char / Map Server？'
+      : '確定要重新啟動 Login / Char / Map Server？';
+  if (kind !== 'start' && !window.confirm(confirmation)) return;
+  setStackButtonsDisabled(true);
+  nodes.stackActionStatus.textContent = `${
+    stackOperationLabels[
+      kind === 'start' ? 'starting' : kind === 'stop' ? 'stopping' : 'restarting'
+    ]
+  }，伺服器操作進行中，請稍候…`;
+
+  // The operation can outlive an edge/proxy request timeout (Cloudflare Access
+  // proxies time out well before a full restart finishes). Never rely on the
+  // POST response for completion; poll the authoritative operation state.
+  const request = postJson(`/api/v1/stack/${kind}`, {});
+  request.catch(() => {});
+  let immediate;
+  try {
+    immediate = await Promise.race([
+      request,
+      new Promise((resolve) =>
+        setTimeout(() => resolve(STACK_REQUEST_PENDING), 4000),
+      ),
+    ]);
+  } catch (error) {
+    immediate = error;
+  }
+
+  try {
+    let action = null;
+    if (immediate === STACK_REQUEST_PENDING) {
+      action = await waitForStackCompletion(kind);
+      if (!action) throw new Error('STACK_STATUS_UNKNOWN');
+    } else if (immediate instanceof Error) {
+      throw immediate;
+    } else {
+      action = immediate?.action ?? null;
+    }
+    nodes.stackActionStatus.textContent =
+      describeStackAction(action) || '操作完成。';
+  } catch (error) {
+    nodes.stackActionStatus.textContent = friendlyStackError(error.message);
+  } finally {
+    setStackButtonsDisabled(!stackControlAvailable);
+    if (stackControlAvailable) await fetchStackState();
+    await refresh();
+  }
+}
+
 async function refresh() {
   nodes.refreshButton.disabled = true;
   nodes.overallStatus.textContent = '正在更新服務證據';
@@ -447,6 +613,11 @@ async function refresh() {
 }
 
 nodes.refreshButton.addEventListener('click', refresh);
+nodes.stackStartButton.addEventListener('click', () => runStackAction('start'));
+nodes.stackStopButton.addEventListener('click', () => runStackAction('stop'));
+nodes.stackRestartButton.addEventListener('click', () =>
+  runStackAction('restart'),
+);
 nodes.characterSearch.addEventListener('input', renderCharacters);
 nodes.toggleStoppedButton.addEventListener('click', () => {
   showStopped = !showStopped;
@@ -459,5 +630,6 @@ nodes.logoutButton.addEventListener('click', async () => {
   await fetch('/auth/logout', { method: 'POST' });
   location.replace('/');
 });
+await loadStackAvailability();
 await refresh();
 setInterval(refresh, 15000);

@@ -80,6 +80,66 @@ export async function probeHttp(url, { timeoutMs = 2500, fetchImpl = fetch } = {
   }
 }
 
+const ACCESS_GATE_HOST = /(^|\.)cloudflareaccess\.com$/i;
+
+/**
+ * Probes a public edge/origin pair without treating an authentication
+ * challenge as an outage. A Cloudflare Access redirect or 401/403 challenge
+ * still proves the external edge and tunnel are reachable, so reachability and
+ * gate state are reported separately from origin-body health.
+ */
+export async function probeEdge(url, { timeoutMs = 2500, fetchImpl = fetch } = {}) {
+  try {
+    const response = await withTimeout(
+      (signal) => fetchImpl(url, { signal, redirect: 'manual' }),
+      timeoutMs,
+      'Edge check',
+    );
+    const status = response.status;
+    const authenticate = String(
+      response.headers.get('www-authenticate') ?? '',
+    ).toLowerCase();
+    const location = String(response.headers.get('location') ?? '');
+    let accessHost = null;
+    try {
+      accessHost = location ? new URL(location).hostname.toLowerCase() : null;
+    } catch {
+      accessHost = null;
+    }
+    const authGateActive =
+      authenticate.startsWith('cloudflare-access') ||
+      (accessHost != null && ACCESS_GATE_HOST.test(accessHost));
+    let originHealthy = false;
+    if (status === 200) {
+      try {
+        const body = await response.text();
+        originHealthy =
+          /"service"\s*:\s*"ops-agent"/.test(body) ||
+          /"ok"\s*:\s*true/.test(body);
+      } catch {
+        originHealthy = false;
+      }
+    }
+    return {
+      reachable: status >= 200 && status < 500,
+      status,
+      authGateActive,
+      originHealthy,
+      accessHost,
+      timeout: false,
+    };
+  } catch (error) {
+    return {
+      reachable: false,
+      status: null,
+      authGateActive: false,
+      originHealthy: false,
+      accessHost: null,
+      timeout: error?.code === 'CHECK_TIMEOUT',
+    };
+  }
+}
+
 function normalizePath(path) {
   return path ? resolve(path).toLowerCase() : null;
 }

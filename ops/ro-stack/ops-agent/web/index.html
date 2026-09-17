@@ -46,6 +46,23 @@
       </section>
 
       <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">OPERATIONS</p>
+            <h2>遊戲伺服器控制</h2>
+            <span class="section-note">正式服務 login 6901 / char 6122 / map 5122，依序啟動與停止</span>
+          </div>
+          <span id="stackOperationState">待命</span>
+        </div>
+        <div class="stack-actions">
+          <button class="secondary-button stack-button" id="stackStartButton" type="button" data-stack-action="start">啟動遊戲伺服器</button>
+          <button class="secondary-button stack-button" id="stackStopButton" type="button" data-stack-action="stop">停止遊戲伺服器</button>
+          <button class="danger-button stack-button" id="stackRestartButton" type="button" data-stack-action="restart">重新啟動遊戲伺服器</button>
+        </div>
+        <p class="action-status" id="stackActionStatus" aria-live="polite"></p>
+      </section>
+
+      <section class="panel">
         <div class="section-heading character-heading">
           <div>
             <p class="eyebrow">RUNTIME</p>
@@ -74,7 +91,7 @@
       </section>
 
       <p class="footer-note">
-        此頁僅開放已驗證的單一 OpenKore 角色下線操作。所有操作皆需登入並留下稽核紀錄，不提供任意指令或資料刪除。最後更新：<span id="lastUpdated">尚未更新</span>
+        此頁僅開放已驗證的操作：單一角色下線，以及 login／char／map 正式伺服器的啟動、停止與重新啟動。所有操作皆需登入並留下稽核紀錄，不提供任意指令或資料刪除。最後更新：<span id="lastUpdated">尚未更新</span>
       </p>
     </main>
   </body>

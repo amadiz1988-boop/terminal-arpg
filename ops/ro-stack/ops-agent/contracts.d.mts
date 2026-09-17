@@ -16,7 +16,11 @@ export type EvidenceType =
   | 'service-link'
   | 'heartbeat'
   | 'ownership'
-  | 'runtime';
+  | 'runtime'
+  | 'tunnel'
+  | 'auth-gate'
+  | 'local-origin';
+export type StackOperation = 'idle' | 'starting' | 'stopping' | 'restarting';
 export type EvidenceStatus = 'pass' | 'fail' | 'unknown';
 export type RuntimeProvider =
   | 'openkore'
@@ -87,7 +91,13 @@ export type ReasonCode =
   | 'ACTION_FAILED'
   | 'ACTION_IN_PROGRESS'
   | 'CONFIRMATION_MISMATCH'
-  | 'TARGET_NOT_FOUND';
+  | 'TARGET_NOT_FOUND'
+  | 'OPERATION_IN_PROGRESS'
+  | 'ALREADY_RUNNING'
+  | 'STACK_SCRIPT_UNAVAILABLE'
+  | 'TUNNEL_UNREACHABLE'
+  | 'AUTH_GATE_DISABLED'
+  | 'VERIFICATION_FAILED';
 
 export interface EvidenceRecord {
   type: EvidenceType;

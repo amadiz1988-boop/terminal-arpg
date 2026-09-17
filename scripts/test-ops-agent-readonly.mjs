@@ -107,6 +107,14 @@ try {
   const passing = {
     now,
     probeHttp: async () => ({ ok: true, status: 200 }),
+    probeEdge: async () => ({
+      reachable: true,
+      status: 302,
+      authGateActive: true,
+      originHealthy: false,
+      accessHost: 'team.cloudflareaccess.com',
+      timeout: false,
+    }),
     probeProcess: async (tracked) => ({
       state: 'running',
       pid: Number(tracked?.pid ?? tracked?.id),
@@ -132,6 +140,70 @@ try {
     JSON.stringify(services).includes('databasePassword'),
     false,
   );
+
+  // Admin external entry keeps the three concepts separate: an Access
+  // challenge proves tunnel reachability and an active auth gate.
+  const adminTunnel = services.find(
+    (service) => service.serviceId === 'ops-admin-tunnel',
+  );
+  assert.deepEqual(
+    adminTunnel.evidence.map((entry) => entry.type),
+    ['process', 'tunnel', 'auth-gate', 'local-origin'],
+  );
+  assert.equal(
+    adminTunnel.evidence.find((entry) => entry.type === 'tunnel').status,
+    'pass',
+  );
+  assert.equal(
+    adminTunnel.evidence.find((entry) => entry.type === 'auth-gate').status,
+    'pass',
+  );
+  assert.equal(
+    adminTunnel.evidence.find((entry) => entry.type === 'local-origin').status,
+    'pass',
+  );
+
+  const ungatedEdge = await collectServices(config, {
+    ...passing,
+    probeEdge: async () => ({
+      reachable: true,
+      status: 200,
+      authGateActive: false,
+      originHealthy: true,
+      accessHost: null,
+      timeout: false,
+    }),
+  });
+  const ungatedTunnel = ungatedEdge.find(
+    (service) => service.serviceId === 'ops-admin-tunnel',
+  );
+  assert.notEqual(ungatedTunnel.state, 'healthy');
+  assert.equal(
+    ungatedTunnel.evidence.find((entry) => entry.type === 'auth-gate').status,
+    'fail',
+  );
+  assert.equal(ungatedTunnel.lastErrorCode, 'AUTH_GATE_DISABLED');
+
+  const unreachableEdge = await collectServices(config, {
+    ...passing,
+    probeHttp: async (url) => ({ ok: false }),
+    probeEdge: async () => ({
+      reachable: false,
+      status: null,
+      authGateActive: false,
+      originHealthy: false,
+      accessHost: null,
+      timeout: false,
+    }),
+  });
+  const unreachableTunnel = unreachableEdge.find(
+    (service) => service.serviceId === 'ops-admin-tunnel',
+  );
+  assert.equal(
+    unreachableTunnel.evidence.find((entry) => entry.type === 'tunnel').status,
+    'fail',
+  );
+  assert.equal(unreachableTunnel.lastErrorCode, 'TUNNEL_UNREACHABLE');
 
   const characters = await collectCharacters(config, passing);
   assert.equal(characters.characters.length, 2);

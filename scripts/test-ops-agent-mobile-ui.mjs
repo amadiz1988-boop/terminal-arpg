@@ -16,6 +16,7 @@ import {
 } from '../ops/ro-stack/ops-agent/contracts.mjs';
 import { createIncidentStore } from '../ops/ro-stack/ops-agent/incidents.mjs';
 import { createOpsAgentServer } from '../ops/ro-stack/ops-agent/server.mjs';
+import { createStackControl } from '../ops/ro-stack/ops-agent/stack.mjs';
 
 const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const root = await mkdtemp(join(tmpdir(), 'ops-mobile-ui-'));
@@ -144,6 +145,14 @@ try {
   const collectorOptions = {
     now: () => observedAt,
     probeHttp: async () => ({ ok: true, status: 200 }),
+    probeEdge: async () => ({
+      reachable: true,
+      status: 302,
+      authGateActive: true,
+      originHealthy: false,
+      accessHost: 'team.cloudflareaccess.com',
+      timeout: false,
+    }),
     probeProcess: async (tracked) => ({
       state: 'running',
       pid: Number(tracked?.pid ?? tracked?.id),
@@ -167,9 +176,54 @@ try {
     now: () => observedAt,
   });
   await incidentStore.write({ services: [incidentService()], characters: [] });
+  let stackMode = 'healthy';
+  const stackControl = createStackControl(
+    { projectRoot: root, runtimeRoot, port: 0, timeoutMs: 50 },
+    {
+      execFile: async (_file, args) => {
+        stackMode = args[args.length - 1] === 'stop' ? 'stopped' : 'healthy';
+        return { stdout: '', stderr: '' };
+      },
+      collectServices: async () =>
+        ['login-server', 'char-server', 'map-server'].map((serviceId) => ({
+          schemaVersion: OPS_API_VERSION,
+          serviceId,
+          provider: 'windows-native',
+          state: stackMode === 'healthy' ? 'healthy' : 'stopped',
+          pid: null,
+          port: null,
+          startedAt: null,
+          lastHeartbeatAt: null,
+          restartCount: 0,
+          lastExitCode: null,
+          lastErrorCode: null,
+          evidence: [
+            {
+              type: 'process',
+              status: stackMode === 'healthy' ? 'pass' : 'fail',
+              checkedAt: new Date(observedAt).toISOString(),
+              reasonCode:
+                stackMode === 'healthy' ? null : 'PROCESS_NOT_FOUND',
+              summary: 'fixture process',
+            },
+            {
+              type: 'listener',
+              status: stackMode === 'healthy' ? 'pass' : 'fail',
+              checkedAt: new Date(observedAt).toISOString(),
+              reasonCode:
+                stackMode === 'healthy' ? null : 'PORT_NOT_LISTENING',
+              summary: 'fixture listener',
+            },
+          ],
+        })),
+      access: async () => true,
+      writeAudit: async () => {},
+    },
+  );
   server = createOpsAgentServer(config, {
     collectorOptions,
     incidentStore,
+    stackControl,
   });
   await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
 
@@ -268,6 +322,15 @@ try {
     viewportWidth: innerWidth,
     refreshHeight: document.querySelector('#refreshButton').getBoundingClientRect().height,
     forbiddenControls: document.querySelectorAll('[data-ops-action]').length,
+    headings: [...document.querySelectorAll('h2')].map((node) => node.textContent.trim()),
+    stackButtons: [...document.querySelectorAll('[data-stack-action]')].map(
+      (node) => ({
+        action: node.dataset.stackAction,
+        label: node.textContent.trim(),
+        disabled: node.disabled,
+      }),
+    ),
+    stackOperationState: document.querySelector('#stackOperationState')?.textContent,
   }))()`);
   assert.equal(result.title, '伺服器管理後台');
   assert.equal(result.readonly, '監控與角色下線');
@@ -284,12 +347,47 @@ try {
   assert.ok(result.pageWidth <= result.viewportWidth);
   assert.ok(result.refreshHeight >= 44);
   assert.equal(result.forbiddenControls, 3);
+  assert.ok(result.headings.includes('遊戲伺服器控制'));
+  assert.deepEqual(result.stackButtons, [
+    { action: 'start', label: '啟動遊戲伺服器', disabled: false },
+    { action: 'stop', label: '停止遊戲伺服器', disabled: false },
+    { action: 'restart', label: '重新啟動遊戲伺服器', disabled: false },
+  ]);
+  assert.equal(result.stackOperationState, '待命');
   await evaluate("document.querySelector('.incident-button').click()");
   await waitFor(
     () => evaluate("document.querySelector('#incidentDetail')?.textContent"),
     (value) => value.includes('玩家 Dashboard'),
   );
 
+  // Confirmation + audit-safe control flow + automatic health refresh.
+  await evaluate(`(() => {
+    window.__stackConfirms = [];
+    window.__evidenceFetches = 0;
+    window.confirm = (message) => { window.__stackConfirms.push(message); return true; };
+    const originalFetch = window.fetch;
+    window.fetch = (...args) => {
+      if (String(args[0]).includes('/api/v1/evidence')) window.__evidenceFetches += 1;
+      return originalFetch(...args);
+    };
+  })()`);
+  const waitForStackResult = (label) =>
+    waitFor(
+      () =>
+        evaluate(`({
+          status: document.querySelector('#stackActionStatus')?.textContent ?? '',
+          ready: document.querySelector('#stackStartButton')?.disabled === false,
+        })`),
+      (value) => value.ready && value.status.includes(label),
+    );
+  await evaluate("document.querySelector('#stackStopButton').click()");
+  await waitForStackResult('停止遊戲伺服器：完成');
+  await evaluate("document.querySelector('#stackRestartButton').click()");
+  await waitForStackResult('重新啟動遊戲伺服器：完成');
+  const stackConfirms = await evaluate('window.__stackConfirms');
+  assert.match(stackConfirms[0], /確定要停止 Login \/ Char \/ Map Server/);
+  assert.match(stackConfirms[1], /確定要重新啟動 Login \/ Char \/ Map Server/);
+  assert.ok((await evaluate('window.__evidenceFetches')) >= 2);
   await call('Emulation.setDeviceMetricsOverride', {
     width: 1280,
     height: 900,

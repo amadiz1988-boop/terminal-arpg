@@ -19,6 +19,7 @@ import {
 import {
   evidence,
   headContains,
+  probeEdge,
   probeHttp,
   probeProcess,
   probeStatus,
@@ -244,21 +245,28 @@ export async function collectServices(config, options = {}) {
   const now = options.now ?? Date.now;
   const dependencies = {
     probeHttp: options.probeHttp ?? probeHttp,
+    probeEdge: options.probeEdge ?? probeEdge,
     probeProcess: options.probeProcess ?? probeProcess,
     probeTcp: options.probeTcp ?? probeTcp,
     queryMariaDb: options.queryMariaDb ?? queryMariaDb,
     headContains: options.headContains ?? headContains,
   };
-  const [stackState, dashboardState, tunnelState, adminTunnelState] = await Promise.all([
-    readJson(join(config.runtimeRoot, 'state.json')).catch(() => null),
-    readJson(join(config.runtimeRoot, 'dashboard', 'state.json')).catch(() => null),
-    readJson(join(config.runtimeRoot, 'dashboard', 'tunnel-state.json')).catch(
-      () => null,
-    ),
-    readJson(join(config.runtimeRoot, 'ops-agent', 'tunnel-state.json')).catch(
-      () => null,
-    ),
-  ]);
+  const [stackState, dashboardState, tunnelState, adminTunnelState, adminTunnelConfig] =
+    await Promise.all([
+      readJson(join(config.runtimeRoot, 'state.json')).catch(() => null),
+      readJson(join(config.runtimeRoot, 'dashboard', 'state.json')).catch(
+        () => null,
+      ),
+      readJson(join(config.runtimeRoot, 'dashboard', 'tunnel-state.json')).catch(
+        () => null,
+      ),
+      readJson(join(config.runtimeRoot, 'ops-agent', 'tunnel-state.json')).catch(
+        () => null,
+      ),
+      readJson(join(config.runtimeRoot, 'ops-agent', 'tunnel-config.json')).catch(
+        () => null,
+      ),
+    ]);
 
   const opsAgent = serviceStatus({
     serviceId: 'ops-agent',
@@ -388,7 +396,9 @@ export async function collectServices(config, options = {}) {
 
   let adminPublicHealthUrl = null;
   try {
-    const candidate = new URL(adminTunnelState?.publicUrl ?? '');
+    const candidate = new URL(
+      adminTunnelConfig?.publicUrl ?? adminTunnelState?.publicUrl ?? '',
+    );
     if (candidate.protocol === 'https:' && !candidate.username && !candidate.password) {
       candidate.pathname = '/health';
       candidate.search = '';
@@ -396,7 +406,10 @@ export async function collectServices(config, options = {}) {
       adminPublicHealthUrl = candidate.href;
     }
   } catch {}
-  const [adminTunnelProcess, adminTunnelHttp] = await Promise.all([
+  const localAdminOriginUrl = config.port
+    ? `http://127.0.0.1:${config.port}/health`
+    : null;
+  const [adminTunnelProcess, adminEdge, adminLocalOrigin] = await Promise.all([
     adminTunnelState
       ? dependencies.probeProcess(
           { ...adminTunnelState, expectedName: 'cloudflared.exe' },
@@ -404,16 +417,97 @@ export async function collectServices(config, options = {}) {
         )
       : Promise.resolve({ state: 'unknown' }),
     adminPublicHealthUrl
-      ? dependencies.probeHttp(adminPublicHealthUrl, { timeoutMs: config.timeoutMs })
-      : Promise.resolve({ ok: false }),
+      ? dependencies.probeEdge(adminPublicHealthUrl, {
+          timeoutMs: config.timeoutMs,
+        })
+      : Promise.resolve({
+          reachable: false,
+          status: null,
+          authGateActive: false,
+          originHealthy: false,
+          timeout: false,
+        }),
+    localAdminOriginUrl
+      ? dependencies.probeHttp(localAdminOriginUrl, {
+          timeoutMs: config.timeoutMs,
+        })
+      : Promise.resolve({ ok: false, skipped: true }),
   ]);
+
+  // Three independent concepts, never collapsed into one boolean:
+  //  - TUNNEL: the external edge/tunnel answered (an Access challenge counts).
+  //  - AUTH_GATE: the external entry is protected by the Cloudflare Access gate.
+  //  - LOCAL_ORIGIN: the loopback ops-agent origin itself is healthy.
+  const tunnelEntry = adminEdge.reachable
+    ? makeEvidence(
+        EvidenceType.TUNNEL,
+        true,
+        null,
+        adminEdge.status === 200
+          ? 'admin public edge returned HTTP 200'
+          : `admin public edge reachable (HTTP ${adminEdge.status ?? 'unknown'})`,
+        now,
+      )
+    : makeEvidence(
+        EvidenceType.TUNNEL,
+        false,
+        adminEdge.timeout ? ReasonCode.CHECK_TIMEOUT : ReasonCode.TUNNEL_UNREACHABLE,
+        'admin public edge did not answer',
+        now,
+      );
+  const authGateEntry = !adminEdge.reachable
+    ? makeEvidence(
+        EvidenceType.AUTH_GATE,
+        false,
+        ReasonCode.AUTH_GATE_DISABLED,
+        'authentication gate state cannot be confirmed without edge reachability',
+        now,
+        true,
+      )
+    : adminEdge.authGateActive
+      ? makeEvidence(
+          EvidenceType.AUTH_GATE,
+          true,
+          null,
+          'Cloudflare Access challenge observed',
+          now,
+        )
+      : makeEvidence(
+          EvidenceType.AUTH_GATE,
+          false,
+          ReasonCode.AUTH_GATE_DISABLED,
+          'admin entry answered without an authentication challenge',
+          now,
+        );
+  const localOriginEntry = adminLocalOrigin.skipped
+    ? makeEvidence(
+        EvidenceType.LOCAL_ORIGIN,
+        false,
+        ReasonCode.EVIDENCE_INSUFFICIENT,
+        'local admin origin port is not configured',
+        now,
+        true,
+      )
+    : makeEvidence(
+        EvidenceType.LOCAL_ORIGIN,
+        adminLocalOrigin.ok,
+        reasonForProbe(adminLocalOrigin, ReasonCode.HEALTHCHECK_FAILED),
+        adminLocalOrigin.ok
+          ? 'local admin origin health endpoint returned HTTP 200'
+          : 'local admin origin health endpoint unavailable',
+        now,
+      );
   const adminTunnel = serviceStatus({
     serviceId: 'ops-admin-tunnel',
     pid:
       adminTunnelProcess.state === 'running' ? adminTunnelProcess.pid : null,
+    port: config.port || null,
     startedAt:
       adminTunnelProcess.startedAt ?? epochToIso(adminTunnelState?.startedAt),
-    lastHeartbeatAt: adminTunnelHttp.ok ? new Date(now()).toISOString() : null,
+    lastHeartbeatAt:
+      adminEdge.reachable && adminLocalOrigin.ok
+        ? new Date(now()).toISOString()
+        : null,
     evidence: [
       evidence(
         EvidenceType.PROCESS,
@@ -426,15 +520,9 @@ export async function collectServices(config, options = {}) {
         safeProcessSummary(adminTunnelProcess, 'cloudflared'),
         now,
       ),
-      makeEvidence(
-        EvidenceType.HTTP,
-        adminTunnelHttp.ok,
-        reasonForProbe(adminTunnelHttp, ReasonCode.HEALTHCHECK_FAILED),
-        adminTunnelHttp.ok
-          ? `admin public health returned HTTP ${adminTunnelHttp.status}`
-          : 'admin public health unavailable',
-        now,
-      ),
+      tunnelEntry,
+      authGateEntry,
+      localOriginEntry,
     ],
     stoppedWhenProcessMissing: true,
   });

@@ -48,15 +48,60 @@ function Get-TunnelProcess {
 }
 
 function Test-PublicHealth {
+  # The external entry sits behind Cloudflare Access. A redirect to the Access
+  # login (or an Access 401/403 challenge) still proves the edge and tunnel are
+  # reachable, so it must count as healthy. Only a direct non-gated 200 is
+  # verified by body; anything else that is not an edge answer is a failure.
   param([Parameter(Mandatory = $true)][string]$PublicUrl)
+  $uri = $PublicUrl.TrimEnd('/') + '/health'
+  $request = $null
   try {
-    $response = Invoke-WebRequest -UseBasicParsing -Uri ($PublicUrl.TrimEnd('/') + '/health') -TimeoutSec 8
-    return (
-      $response.StatusCode -eq 200 -and
-      $response.Content -match '"ok"\s*:\s*true' -and
-      $response.Content -match '"access"\s*:\s*"authenticated"'
-    )
-  } catch { return $false }
+    $request = [System.Net.HttpWebRequest]::Create($uri)
+    $request.Method = 'GET'
+    $request.AllowAutoRedirect = $false
+    $request.Timeout = 8000
+    $request.UserAgent = 'terminal-arpg-ops-agent-health'
+    $response = $request.GetResponse()
+    return (Test-PublicHealthResponse $response)
+  } catch [System.Net.WebException] {
+    if ($_.Exception.Response) {
+      return (Test-PublicHealthResponse $_.Exception.Response)
+    }
+    return $false
+  } catch {
+    return $false
+  } finally {
+    if ($request) { $request = $null }
+  }
+}
+
+function Test-PublicHealthResponse {
+  param([Parameter(Mandatory = $true)]$Response)
+  try {
+    $status = [int]$Response.StatusCode
+    $location = [string]$Response.Headers['Location']
+    $authenticate = [string]$Response.Headers['Www-Authenticate']
+    if ($status -eq 200) {
+      $reader = New-Object IO.StreamReader($Response.GetResponseStream())
+      $body = $reader.ReadToEnd()
+      $reader.Dispose()
+      if ($body -match '"service"\s*:\s*"ops-agent"') { return $true }
+      if ($body -match '"ok"\s*:\s*true') { return $true }
+      return $false
+    }
+    if ($status -ge 300 -and $status -lt 400) {
+      $hostName = ''
+      try { $hostName = ([Uri]$location).Host } catch { $hostName = '' }
+      if ($hostName -like '*.cloudflareaccess.com') { return $true }
+      return $false
+    }
+    if (($status -eq 401 -or $status -eq 403) -and ($authenticate -match '(?i)^Cloudflare-Access')) {
+      return $true
+    }
+    return $false
+  } finally {
+    if ($Response) { $Response.Close() }
+  }
 }
 
 if ($Action -eq 'stop') {

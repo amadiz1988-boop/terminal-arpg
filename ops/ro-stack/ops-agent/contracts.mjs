@@ -26,6 +26,16 @@ export const EvidenceType = Object.freeze({
   HEARTBEAT: 'heartbeat',
   OWNERSHIP: 'ownership',
   RUNTIME: 'runtime',
+  TUNNEL: 'tunnel',
+  AUTH_GATE: 'auth-gate',
+  LOCAL_ORIGIN: 'local-origin',
+});
+
+export const StackOperation = Object.freeze({
+  IDLE: 'idle',
+  STARTING: 'starting',
+  STOPPING: 'stopping',
+  RESTARTING: 'restarting',
 });
 
 export const EvidenceStatus = Object.freeze({
@@ -128,6 +138,12 @@ export const ReasonCode = Object.freeze({
   ACTION_IN_PROGRESS: 'ACTION_IN_PROGRESS',
   CONFIRMATION_MISMATCH: 'CONFIRMATION_MISMATCH',
   TARGET_NOT_FOUND: 'TARGET_NOT_FOUND',
+  OPERATION_IN_PROGRESS: 'OPERATION_IN_PROGRESS',
+  ALREADY_RUNNING: 'ALREADY_RUNNING',
+  STACK_SCRIPT_UNAVAILABLE: 'STACK_SCRIPT_UNAVAILABLE',
+  TUNNEL_UNREACHABLE: 'TUNNEL_UNREACHABLE',
+  AUTH_GATE_DISABLED: 'AUTH_GATE_DISABLED',
+  VERIFICATION_FAILED: 'VERIFICATION_FAILED',
 });
 
 const IDENTIFIER = /^[A-Za-z0-9_.:@-]{1,96}$/;

@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { OPS_API_VERSION } from './contracts.mjs';
 import { ControlError, createCharacterControl } from './actions.mjs';
+import { createStackControl } from './stack.mjs';
 import {
   clearSessionCookie,
   createAuthService,
@@ -118,11 +119,24 @@ async function readJsonBody(request, maximumBytes = 4096) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
+const forbiddenActionFields = Object.freeze([
+  'command',
+  'cmd',
+  'shell',
+  'script',
+  'scriptPath',
+  'exe',
+  'executable',
+  'arguments',
+  'args',
+]);
+
 export function createOpsAgentServer(config, options = {}) {
   const collectorOptions = options.collectorOptions ?? {};
   const incidentStore = options.incidentStore ?? null;
   const auth = options.auth ?? null;
   const control = options.control ?? null;
+  const stackControl = options.stackControl ?? null;
   return http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
@@ -133,7 +147,7 @@ export function createOpsAgentServer(config, options = {}) {
           ok: true,
           schemaVersion: OPS_API_VERSION,
           service: 'ops-agent',
-          mode: control ? 'limited-control' : 'read-only',
+          mode: control || stackControl ? 'limited-control' : 'read-only',
           access: auth ? 'authenticated' : 'local-test',
           startedAt: new Date(startedAt).toISOString(),
         });
@@ -237,6 +251,43 @@ export function createOpsAgentServer(config, options = {}) {
         return;
       }
 
+      const stackActionMatch = url.pathname.match(
+        /^\/api\/v1\/stack\/(start|stop|restart)$/,
+      );
+      if (stackActionMatch && request.method === 'POST') {
+        if (!stackControl) {
+          methodRejected(response);
+          return;
+        }
+        if (request.headers['sec-fetch-site'] === 'cross-site') {
+          writeJson(response, 403, { ok: false, error: 'CROSS_SITE_REQUEST' });
+          return;
+        }
+        let body = {};
+        try {
+          body = await readJsonBody(request);
+        } catch {
+          body = {};
+        }
+        if (
+          body &&
+          typeof body === 'object' &&
+          !Array.isArray(body) &&
+          forbiddenActionFields.some((field) =>
+            Object.prototype.hasOwnProperty.call(body, field),
+          )
+        ) {
+          writeJson(response, 400, { ok: false, error: 'UNSUPPORTED_FIELD' });
+          return;
+        }
+        const result = await stackControl.runOperation(
+          stackActionMatch[1],
+          auth?.username ?? 'local-test',
+        );
+        writeJson(response, 200, result);
+        return;
+      }
+
       if (request.method !== 'GET') {
         methodRejected(response);
         return;
@@ -264,6 +315,18 @@ export function createOpsAgentServer(config, options = {}) {
           return;
         }
         writeJson(response, 200, incident);
+        return;
+      }
+      if (url.pathname === '/api/v1/stack') {
+        if (!stackControl) {
+          writeJson(response, 404, { ok: false, error: 'NOT_FOUND' });
+          return;
+        }
+        writeJson(response, 200, {
+          schemaVersion: OPS_API_VERSION,
+          observedAt: new Date().toISOString(),
+          ...stackControl.getState(),
+        });
         return;
       }
       if (
@@ -337,6 +400,7 @@ export async function startOpsAgent(overrides = {}) {
   });
   const auth = createAuthService(await loadCredentialRecord(config.authFile));
   const control = createCharacterControl(config);
+  const stackControl = createStackControl(config);
   const monitor = createIncidentMonitor({
     store: incidentStore,
     collect: async () => {
@@ -351,6 +415,7 @@ export async function startOpsAgent(overrides = {}) {
     incidentStore,
     auth,
     control,
+    stackControl,
   });
   server.once('close', () => monitor.stop());
   await new Promise((resolvePromise, reject) => {
