@@ -143,7 +143,6 @@ try {
       const speaker = quick.querySelector('.quick-audio-speaker');
       const mute = quick.querySelector('.quick-audio-mute');
       const wave = quick.querySelector('.quick-audio-wave');
-      const admin = document.querySelector('#adminObservatoryLink');
       const game = document.querySelector('#game');
       game.classList.remove('hidden');
       const headerRow = document.querySelector('#game header.brand').lastElementChild;
@@ -176,7 +175,7 @@ try {
         bgmRestored,
         muteVisibleWhenMuted,
         waveHiddenWhenMuted,
-        adminHidden: getComputedStyle(admin).display === 'none',
+        adminLinkAbsent: document.querySelector('#adminObservatoryLink') === null,
         headerOverflow: headerRow.scrollWidth - headerRow.clientWidth,
         docOverflow:
           document.documentElement.scrollWidth - window.innerWidth,
@@ -233,8 +232,8 @@ try {
       failures.push(`${name}: second click did not restore audio state`);
     if (result.bgmRestored !== result.bgmBefore)
       failures.push(`${name}: second click did not restore BGM state`);
-    if (!result.adminHidden)
-      failures.push(`${name}: admin link visible to a player session`);
+    if (!result.adminLinkAbsent)
+      failures.push(`${name}: admin link rendered for a player session`);
     if (result.headerOverflow > 1)
       failures.push(`${name}: header row overflows by ${result.headerOverflow}px`);
     if (result.docOverflow > 1)

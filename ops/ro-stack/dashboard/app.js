@@ -6561,6 +6561,29 @@ function itemEquipmentEntry(item) {
   };
 }
 
+function syncAdminSurfaceLink(adminSurface) {
+  const headerRow = document.querySelector(
+    '#game header.brand > div:last-child',
+  );
+  if (!headerRow) return;
+  const existing = $('#adminObservatoryLink');
+  if (!adminSurface) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+  const link = document.createElement('a');
+  link.id = 'adminObservatoryLink';
+  link.href = '/admin/observatory.html';
+  link.target = '_blank';
+  link.className = 'admin-nav-link';
+  link.setAttribute('aria-label', '管理後台：Web 體驗監控');
+  link.textContent = '管理後台';
+  const logout = $('#logout');
+  if (logout) headerRow.insertBefore(link, logout);
+  else headerRow.append(link);
+}
+
 async function refreshOnce(full, latencyTrace = null) {
   try {
     const interest = currentWebInterest(),
@@ -6585,9 +6608,7 @@ async function refreshOnce(full, latencyTrace = null) {
     sessionStartedAt = state.startedAt;
     currentRunning = state.running;
     $('#accountName').textContent = `帳號：${state.account.username}`;
-    const adminLink = $('#adminObservatoryLink');
-    if (adminLink)
-      adminLink.style.display = state.account?.adminSurface ? '' : 'none';
+    syncAdminSurfaceLink(state.account?.adminSurface === true);
     const activeTask = taskInProgress(state.derived);
     $('#status').textContent = activeTask
       ? '任務進行中'
