@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('setup', 'start', 'stop', 'health', 'probe')]
+  [ValidateSet('setup', 'start', 'stop', 'health', 'probe', 'map-stop', 'map-start', 'map-restart')]
   [string]$Action,
   [string]$DatabaseRootPassword = $env:RO_DB_ROOT_PASSWORD,
   [switch]$StopDatabase
@@ -17,6 +17,12 @@ $openkoreRoot = Join-Path $runtimeRoot 'openkore'
 $logsRoot = Join-Path $runtimeRoot 'logs'
 $statePath = Join-Path $runtimeRoot 'state.json'
 $secretsPath = Join-Path $runtimeRoot 'secrets.json'
+
+# Map-only lifecycle bounds. Process control is always bounded: a stop or a
+# start either reaches a verified terminal state inside these windows or fails
+# loudly without touching login/char.
+$mapStopTimeoutSeconds = 15
+$mapStartTimeoutSeconds = 120
 
 function Find-MariaDbClient {
   $candidate = Get-ChildItem 'C:\Program Files\MariaDB *\bin\mariadb.exe' -ErrorAction SilentlyContinue |
@@ -142,6 +148,33 @@ function Get-TrackedProcess {
   return $process
 }
 
+function Get-StackState {
+  if (-not (Test-Path $statePath)) { return $null }
+  return Get-Content $statePath -Raw | ConvertFrom-Json
+}
+
+function Save-StackState {
+  param([object]$State)
+  $payload = [pscustomobject]@{
+    startedAt = [long]$State.startedAt
+    processes = @($State.processes)
+  }
+  $payload | ConvertTo-Json -Depth 4 |
+    ForEach-Object { [IO.File]::WriteAllText($statePath, $_, [Text.UTF8Encoding]::new($false)) }
+}
+
+function Get-TrackedEntry {
+  param([object]$State, [string]$Name)
+  if (-not $State) { return $null }
+  return @(@($State.processes) | Where-Object { $_.name -eq $Name }) | Select-Object -First 1
+}
+
+function Remove-TrackedEntry {
+  param([object]$State, [string]$Name)
+  $State.processes = @(@($State.processes) | Where-Object { $_.name -ne $Name })
+  Save-StackState $State
+}
+
 function Stop-TrackedProcesses {
   if (-not (Test-Path $statePath)) { return }
   $state = Get-Content $statePath -Raw | ConvertFrom-Json
@@ -167,6 +200,223 @@ function Stop-TrackedProcesses {
     }
   }
   Remove-Item -LiteralPath $statePath -Force
+}
+
+function Get-MapServerEnvironment {
+  # The single canonical map-server environment. Full-stack start and
+  # map-only start both consume this, so map-only restart can never drift
+  # from the production configuration built by `start`.
+  return [ordered]@{
+    PERSISTENT_AGENT_ENABLED            = if ($config.PersistentAgentEnabled) { '1' } else { '0' }
+    PERSISTENT_AGENT_ALLOWLIST          = (@($config.PersistentAgentAccountAllowlist) -join ',')
+    PERSISTENT_AGENT_POLL_MS            = [string]$config.PersistentAgentPollMilliseconds
+    PERSISTENT_AGENT_FARM_MAPS          = (@($config.PersistentAgentFarmMapAllowlist) -join ',')
+    PERSISTENT_AGENT_FARM_MOBS          = (@($config.PersistentAgentFarmMobAllowlist) -join ',')
+    PERSISTENT_AGENT_LOOT_ENABLED       = if ($config.PersistentAgentLootEnabled) { '1' } else { '0' }
+    PERSISTENT_AGENT_SKILL_ENABLED      = if ($config.PersistentAgentSkillEnabled) { '1' } else { '0' }
+    PERSISTENT_AGENT_SKILLS             = (@($config.PersistentAgentSkillAllowlist) -join ',')
+    PERSISTENT_AGENT_SURVIVAL_ENABLED   = if ($config.PersistentAgentSurvivalEnabled) { '1' } else { '0' }
+    PERSISTENT_AGENT_HP_THRESHOLD_PCT   = [string]$config.PersistentAgentHpThresholdPercent
+    PERSISTENT_AGENT_HP_SAFE_PCT        = [string]$config.PersistentAgentHpSafePercent
+    PERSISTENT_AGENT_SP_THRESHOLD_PCT   = [string]$config.PersistentAgentSpThresholdPercent
+    PERSISTENT_AGENT_SP_SAFE_PCT        = [string]$config.PersistentAgentSpSafePercent
+    PERSISTENT_AGENT_HP_ITEMS           = (@($config.PersistentAgentHpItemAllowlist) -join ',')
+    PERSISTENT_AGENT_SP_ITEMS           = (@($config.PersistentAgentSpItemAllowlist) -join ',')
+    PERSISTENT_AGENT_RECOVERY_SKILLS    = (@($config.PersistentAgentRecoverySkillAllowlist) -join ',')
+    PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED = if ($config.PersistentAgentDeathRecoveryEnabled) { '1' } else { '0' }
+    PERSISTENT_AGENT_RESPAWN_DELAY_MS   = [string]$config.PersistentAgentRespawnDelayMilliseconds
+    PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS = [string]$config.PersistentAgentRespawnMaxAttempts
+  }
+}
+
+function Start-StackServerProcess {
+  param(
+    [Parameter(Mandatory = $true)][string]$Name,
+    [Parameter(Mandatory = $true)][string]$FileName,
+    [Parameter(Mandatory = $true)][string]$Stamp
+  )
+  $path = Join-Path $rathenaRoot $FileName
+  $out = Join-Path $logsRoot "$Stamp-$Name.out.log"
+  $err = Join-Path $logsRoot "$Stamp-$Name.err.log"
+  $serverEnvironment = if ($Name -eq 'map') { Get-MapServerEnvironment } else { [ordered]@{} }
+  $previous = [ordered]@{}
+  foreach ($key in $serverEnvironment.Keys) {
+    $previous[$key] = [Environment]::GetEnvironmentVariable($key)
+    [Environment]::SetEnvironmentVariable($key, [string]$serverEnvironment[$key])
+  }
+  try {
+    $process = Start-Process -FilePath $path -WorkingDirectory $rathenaRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+  } finally {
+    foreach ($key in $serverEnvironment.Keys) {
+      [Environment]::SetEnvironmentVariable($key, $previous[$key])
+    }
+  }
+  return [pscustomobject]@{ name=$Name; id=$process.Id; path=$path; stdout=$out; stderr=$err }
+}
+
+function Wait-MapServerReady {
+  param(
+    [Parameter(Mandatory = $true)][int]$ProcessId,
+    [Parameter(Mandatory = $true)][string]$LogPath,
+    [int]$Seconds = 120
+  )
+  # Bounded wait: succeeds only when the map port is listening AND the map
+  # server logged its char-server link. If the process exits first, fail
+  # immediately instead of waiting out the whole window.
+  $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+  while ([DateTime]::UtcNow -lt $deadline) {
+    if (Test-Path $LogPath) {
+      $ready = Select-String -LiteralPath $LogPath -SimpleMatch "Server is 'ready' and listening" -Quiet
+      $linked = Select-String -LiteralPath $LogPath -SimpleMatch 'Successfully logged on to Char Server' -Quiet
+      if ($ready -and $linked -and (Test-TcpPort $config.MapPort 500)) { return }
+    }
+    if (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) {
+      throw "map-server exited during startup (pid $ProcessId)."
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  throw "map-server startup timed out after ${Seconds}s."
+}
+
+function Assert-MapStartPreconditions {
+  $state = Get-StackState
+  if (-not $state) {
+    throw 'MAP_START_PRECONDITION_FAILED: no tracked stack state (state.json missing). Refusing map-only start into an untracked stack.'
+  }
+  foreach ($name in @('login', 'char')) {
+    $entry = Get-TrackedEntry $state $name
+    if (-not $entry) { throw "MAP_START_PRECONDITION_FAILED: $name is not tracked in state.json." }
+    if (-not (Get-TrackedProcess $entry ([long]$state.startedAt))) {
+      throw "MAP_START_PRECONDITION_FAILED: tracked $name process is not running."
+    }
+  }
+  if (-not (Test-TcpPort $config.LoginPort)) {
+    throw "MAP_START_PRECONDITION_FAILED: login port $($config.LoginPort) is not listening."
+  }
+  if (-not (Test-TcpPort $config.CharacterPort)) {
+    throw "MAP_START_PRECONDITION_FAILED: char port $($config.CharacterPort) is not listening."
+  }
+  if (-not (Test-Path -LiteralPath (Join-Path $rathenaRoot 'map-server.exe'))) {
+    throw 'MAP_START_PRECONDITION_FAILED: map-server.exe runtime file is missing.'
+  }
+  $existing = Get-TrackedEntry $state 'map'
+  if ($existing) {
+    $process = Get-TrackedProcess $existing ([long]$state.startedAt)
+    if ($process) { throw "MAP_START_ALREADY_RUNNING: tracked map-server (pid $($process.Id)) is already running." }
+  }
+  if (Test-TcpPort $config.MapPort) {
+    throw "MAP_START_PRECONDITION_FAILED: map port $($config.MapPort) is already listening."
+  }
+}
+
+function Stop-MapServer {
+  $state = Get-StackState
+  if (-not $state) {
+    Write-Host 'MAP_STOPPED: map-server is not running (no tracked stack state).'
+    return
+  }
+  $mapEntry = Get-TrackedEntry $state 'map'
+  $mapProcess = if ($mapEntry) { Get-TrackedProcess $mapEntry ([long]$state.startedAt) } else { $null }
+  if (-not $mapProcess) {
+    # Intentionally idempotent: a stale or missing map entry is cleaned up and
+    # the port is still verified closed before reporting success.
+    if ($mapEntry) { Remove-TrackedEntry $state 'map' }
+    if (Test-TcpPort $config.MapPort) {
+      throw "MAP_STOP_FAILED: map port $($config.MapPort) is listening but no tracked map-server process exists."
+    }
+    Write-Host 'MAP_STOPPED: map-server already stopped; login/char left untouched.'
+    return
+  }
+  # rAthena exposes no graceful shutdown channel here; the canonical stop
+  # primitive used by full-stack stop is a bounded, PID-targeted force stop.
+  Stop-Process -Id $mapProcess.Id -Force
+  $deadline = [DateTime]::UtcNow.AddSeconds($mapStopTimeoutSeconds)
+  while ([DateTime]::UtcNow -lt $deadline) {
+    if (-not (Get-Process -Id $mapProcess.Id -ErrorAction SilentlyContinue)) { break }
+    Start-Sleep -Milliseconds 200
+  }
+  if (Get-Process -Id $mapProcess.Id -ErrorAction SilentlyContinue) {
+    throw "MAP_STOP_TIMEOUT: map-server pid $($mapProcess.Id) did not exit within ${mapStopTimeoutSeconds}s."
+  }
+  $deadline = [DateTime]::UtcNow.AddSeconds($mapStopTimeoutSeconds)
+  while ([DateTime]::UtcNow -lt $deadline) {
+    if (-not (Test-TcpPort $config.MapPort 500)) { break }
+    Start-Sleep -Milliseconds 250
+  }
+  if (Test-TcpPort $config.MapPort) {
+    throw "MAP_STOP_PORT_OPEN: map port $($config.MapPort) is still listening after stopping pid $($mapProcess.Id)."
+  }
+  # Remove only the map entry: login/char PIDs and startedAt stay tracked.
+  Remove-TrackedEntry $state 'map'
+  foreach ($name in @('login', 'char')) {
+    $entry = Get-TrackedEntry $state $name
+    if (-not (Get-TrackedProcess $entry ([long]$state.startedAt))) {
+      throw "MAP_STOP_UNEXPECTED: $name was not preserved by map-only stop."
+    }
+  }
+  Write-Host "MAP_STOPPED: pid=$($mapProcess.Id) port=$($config.MapPort) closed; login/char preserved."
+}
+
+function Start-MapServer {
+  Assert-MapStartPreconditions
+  $state = Get-StackState
+  $stale = Get-TrackedEntry $state 'map'
+  if ($stale) { Remove-TrackedEntry $state 'map' }
+  New-Item -ItemType Directory -Force -Path $logsRoot | Out-Null
+  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+  $entry = Start-StackServerProcess -Name 'map' -FileName 'map-server.exe' -Stamp $stamp
+  $state.processes = @(@($state.processes)) + $entry
+  Save-StackState $state
+  try {
+    Wait-MapServerReady -ProcessId $entry.id -LogPath $entry.stdout -Seconds $mapStartTimeoutSeconds
+  } catch {
+    $failure = $_.Exception.Message
+    # Failure containment: stop only the map process this action started and
+    # drop its tracking entry. login/char are never restarted or killed.
+    $failed = Get-Process -Id $entry.id -ErrorAction SilentlyContinue
+    if ($failed) {
+      Stop-Process -Id $entry.id -Force
+      $deadline = [DateTime]::UtcNow.AddSeconds($mapStopTimeoutSeconds)
+      while ([DateTime]::UtcNow -lt $deadline) {
+        if (-not (Get-Process -Id $entry.id -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 200
+      }
+    }
+    $current = Get-StackState
+    if ($current) { Remove-TrackedEntry $current 'map' }
+    throw "MAP_START_FAILED: $failure"
+  }
+  Write-Host "MAP_STARTED: pid=$($entry.id) port=$($config.MapPort) listening; login/char preserved."
+}
+
+function Restart-MapServer {
+  Stop-MapServer
+  Start-MapServer
+}
+
+function Get-StackLifecycleState {
+  # Distinguishes an intentional map-only stop from corruption so operator
+  # flows do not read a deliberate map stop as a broken stack.
+  if (-not (Test-Path $statePath)) { return 'UNTRACKED' }
+  $state = Get-StackState
+  $loginEntry = Get-TrackedEntry $state 'login'
+  $charEntry = Get-TrackedEntry $state 'char'
+  $loginUp = $loginEntry -and (Get-TrackedProcess $loginEntry ([long]$state.startedAt)) -and (Test-TcpPort $config.LoginPort)
+  $charUp = $charEntry -and (Get-TrackedProcess $charEntry ([long]$state.startedAt)) -and (Test-TcpPort $config.CharacterPort)
+  if (-not ($loginUp -and $charUp)) { return 'MAP_UNHEALTHY' }
+  $mapEntry = Get-TrackedEntry $state 'map'
+  $mapPort = Test-TcpPort $config.MapPort
+  if (-not $mapEntry) {
+    if ($mapPort) { return 'MAP_UNHEALTHY' }
+    return 'MAP_STOPPED_INTENTIONALLY'
+  }
+  $mapProcess = Get-TrackedProcess $mapEntry ([long]$state.startedAt)
+  if (-not $mapProcess) { return 'MAP_UNHEALTHY' }
+  $mapLinked = (Test-Path $mapEntry.stdout) -and (Select-String -LiteralPath $mapEntry.stdout -SimpleMatch 'Successfully logged on to Char Server' -Quiet)
+  if ($mapPort -and $mapLinked) { return 'FULL_STACK_HEALTHY' }
+  $mapAgeSeconds = ((Get-Date) - $mapProcess.StartTime).TotalSeconds
+  if ($mapAgeSeconds -le $mapStartTimeoutSeconds) { return 'MAP_STARTING' }
+  return 'MAP_UNHEALTHY'
 }
 
 function Setup-Stack {
@@ -304,87 +554,23 @@ function Start-Stack {
       @{ name='char'; file='char-server.exe'; delay=3 },
       @{ name='map'; file='map-server.exe'; delay=0 }
     )) {
-      $path = Join-Path $rathenaRoot $server.file
-      $out = Join-Path $logsRoot "$stamp-$($server.name).out.log"
-      $err = Join-Path $logsRoot "$stamp-$($server.name).err.log"
-      $previousAgentEnabled = $env:PERSISTENT_AGENT_ENABLED
-      $previousAgentAllowlist = $env:PERSISTENT_AGENT_ALLOWLIST
-      $previousAgentPoll = $env:PERSISTENT_AGENT_POLL_MS
-      $previousAgentFarmMaps = $env:PERSISTENT_AGENT_FARM_MAPS
-      $previousAgentFarmMobs = $env:PERSISTENT_AGENT_FARM_MOBS
-      $previousAgentLootEnabled = $env:PERSISTENT_AGENT_LOOT_ENABLED
-      $previousAgentSkillEnabled = $env:PERSISTENT_AGENT_SKILL_ENABLED
-      $previousAgentSkills = $env:PERSISTENT_AGENT_SKILLS
-      $previousAgentSurvivalEnabled = $env:PERSISTENT_AGENT_SURVIVAL_ENABLED
-      $previousAgentHpThreshold = $env:PERSISTENT_AGENT_HP_THRESHOLD_PCT
-      $previousAgentHpSafe = $env:PERSISTENT_AGENT_HP_SAFE_PCT
-      $previousAgentSpThreshold = $env:PERSISTENT_AGENT_SP_THRESHOLD_PCT
-      $previousAgentSpSafe = $env:PERSISTENT_AGENT_SP_SAFE_PCT
-      $previousAgentHpItems = $env:PERSISTENT_AGENT_HP_ITEMS
-      $previousAgentSpItems = $env:PERSISTENT_AGENT_SP_ITEMS
-      $previousAgentRecoverySkills = $env:PERSISTENT_AGENT_RECOVERY_SKILLS
-      $previousAgentDeathRecoveryEnabled = $env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED
-      $previousAgentRespawnDelay = $env:PERSISTENT_AGENT_RESPAWN_DELAY_MS
-      $previousAgentRespawnAttempts = $env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS
-      if ($server.name -eq 'map') {
-        $env:PERSISTENT_AGENT_ENABLED = if ($config.PersistentAgentEnabled) { '1' } else { '0' }
-        $env:PERSISTENT_AGENT_ALLOWLIST = (@($config.PersistentAgentAccountAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_POLL_MS = [string]$config.PersistentAgentPollMilliseconds
-        $env:PERSISTENT_AGENT_FARM_MAPS = (@($config.PersistentAgentFarmMapAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_FARM_MOBS = (@($config.PersistentAgentFarmMobAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_LOOT_ENABLED = if ($config.PersistentAgentLootEnabled) { '1' } else { '0' }
-        $env:PERSISTENT_AGENT_SKILL_ENABLED = if ($config.PersistentAgentSkillEnabled) { '1' } else { '0' }
-        $env:PERSISTENT_AGENT_SKILLS = (@($config.PersistentAgentSkillAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_SURVIVAL_ENABLED = if ($config.PersistentAgentSurvivalEnabled) { '1' } else { '0' }
-        $env:PERSISTENT_AGENT_HP_THRESHOLD_PCT = [string]$config.PersistentAgentHpThresholdPercent
-        $env:PERSISTENT_AGENT_HP_SAFE_PCT = [string]$config.PersistentAgentHpSafePercent
-        $env:PERSISTENT_AGENT_SP_THRESHOLD_PCT = [string]$config.PersistentAgentSpThresholdPercent
-        $env:PERSISTENT_AGENT_SP_SAFE_PCT = [string]$config.PersistentAgentSpSafePercent
-        $env:PERSISTENT_AGENT_HP_ITEMS = (@($config.PersistentAgentHpItemAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_SP_ITEMS = (@($config.PersistentAgentSpItemAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_RECOVERY_SKILLS = (@($config.PersistentAgentRecoverySkillAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED = if ($config.PersistentAgentDeathRecoveryEnabled) { '1' } else { '0' }
-        $env:PERSISTENT_AGENT_RESPAWN_DELAY_MS = [string]$config.PersistentAgentRespawnDelayMilliseconds
-        $env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS = [string]$config.PersistentAgentRespawnMaxAttempts
-      }
-      try {
-        $process = Start-Process -FilePath $path -WorkingDirectory $rathenaRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
-      } finally {
-        if ($server.name -eq 'map') {
-          if ($null -eq $previousAgentEnabled) { Remove-Item Env:PERSISTENT_AGENT_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_ENABLED = $previousAgentEnabled }
-          if ($null -eq $previousAgentAllowlist) { Remove-Item Env:PERSISTENT_AGENT_ALLOWLIST -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_ALLOWLIST = $previousAgentAllowlist }
-          if ($null -eq $previousAgentPoll) { Remove-Item Env:PERSISTENT_AGENT_POLL_MS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_POLL_MS = $previousAgentPoll }
-          if ($null -eq $previousAgentFarmMaps) { Remove-Item Env:PERSISTENT_AGENT_FARM_MAPS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_FARM_MAPS = $previousAgentFarmMaps }
-          if ($null -eq $previousAgentFarmMobs) { Remove-Item Env:PERSISTENT_AGENT_FARM_MOBS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_FARM_MOBS = $previousAgentFarmMobs }
-          if ($null -eq $previousAgentLootEnabled) { Remove-Item Env:PERSISTENT_AGENT_LOOT_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_LOOT_ENABLED = $previousAgentLootEnabled }
-          if ($null -eq $previousAgentSkillEnabled) { Remove-Item Env:PERSISTENT_AGENT_SKILL_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SKILL_ENABLED = $previousAgentSkillEnabled }
-          if ($null -eq $previousAgentSkills) { Remove-Item Env:PERSISTENT_AGENT_SKILLS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SKILLS = $previousAgentSkills }
-          if ($null -eq $previousAgentSurvivalEnabled) { Remove-Item Env:PERSISTENT_AGENT_SURVIVAL_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SURVIVAL_ENABLED = $previousAgentSurvivalEnabled }
-          if ($null -eq $previousAgentHpThreshold) { Remove-Item Env:PERSISTENT_AGENT_HP_THRESHOLD_PCT -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_HP_THRESHOLD_PCT = $previousAgentHpThreshold }
-          if ($null -eq $previousAgentHpSafe) { Remove-Item Env:PERSISTENT_AGENT_HP_SAFE_PCT -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_HP_SAFE_PCT = $previousAgentHpSafe }
-          if ($null -eq $previousAgentSpThreshold) { Remove-Item Env:PERSISTENT_AGENT_SP_THRESHOLD_PCT -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SP_THRESHOLD_PCT = $previousAgentSpThreshold }
-          if ($null -eq $previousAgentSpSafe) { Remove-Item Env:PERSISTENT_AGENT_SP_SAFE_PCT -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SP_SAFE_PCT = $previousAgentSpSafe }
-          if ($null -eq $previousAgentHpItems) { Remove-Item Env:PERSISTENT_AGENT_HP_ITEMS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_HP_ITEMS = $previousAgentHpItems }
-          if ($null -eq $previousAgentSpItems) { Remove-Item Env:PERSISTENT_AGENT_SP_ITEMS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SP_ITEMS = $previousAgentSpItems }
-          if ($null -eq $previousAgentRecoverySkills) { Remove-Item Env:PERSISTENT_AGENT_RECOVERY_SKILLS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_RECOVERY_SKILLS = $previousAgentRecoverySkills }
-          if ($null -eq $previousAgentDeathRecoveryEnabled) { Remove-Item Env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED = $previousAgentDeathRecoveryEnabled }
-          if ($null -eq $previousAgentRespawnDelay) { Remove-Item Env:PERSISTENT_AGENT_RESPAWN_DELAY_MS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_RESPAWN_DELAY_MS = $previousAgentRespawnDelay }
-          if ($null -eq $previousAgentRespawnAttempts) { Remove-Item Env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS = $previousAgentRespawnAttempts }
-        }
-      }
-      $processes += [pscustomobject]@{ name=$server.name; id=$process.Id; path=$path; stdout=$out; stderr=$err }
+      $entry = Start-StackServerProcess -Name $server.name -FileName $server.file -Stamp $stamp
+      $processes += $entry
       [pscustomobject]@{ startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); processes=$processes } |
         ConvertTo-Json -Depth 4 | ForEach-Object { [IO.File]::WriteAllText($statePath, $_, [Text.UTF8Encoding]::new($false)) }
       if ($server.delay -gt 0) { Start-Sleep -Seconds $server.delay }
     }
     foreach ($entry in $processes) {
-      $ready = switch ($entry.name) { login {'The login-server is ready'} char {'The char-server is ready'} map {"Server is 'ready' and listening"} }
+      if ($entry.name -eq 'map') { continue }
+      $ready = switch ($entry.name) { login {'The login-server is ready'} char {'The char-server is ready'} }
       Wait-LogText $entry.stdout $ready
     }
     $character = $processes | Where-Object name -eq 'char'
     $map = $processes | Where-Object name -eq 'map'
     Wait-LogText $character.stdout 'Connected to login-server'
-    Wait-LogText $map.stdout 'Successfully logged on to Char Server'
+    # The map server readiness/link wait is the SAME primitive used by
+    # map-start, so full start and map-only start cannot drift apart.
+    Wait-MapServerReady -ProcessId $map.id -LogPath $map.stdout -Seconds $mapStartTimeoutSeconds
   } catch {
     Stop-TrackedProcesses
     throw
@@ -406,6 +592,7 @@ function Get-Probe {
     $validCount = @($tracked | Where-Object { Get-TrackedProcess $_ ([long]$state.startedAt) }).Count
     $checks.trackedProcesses = ($tracked.Count -eq 3 -and $validCount -eq 3)
   }
+  $checks.stackState = Get-StackLifecycleState
   [pscustomobject]$checks | Format-List
   $healthy = $checks.databaseService -and $checks.databasePort -and $checks.loginPort -and $checks.characterPort -and $checks.mapPort -and $checks.trackedProcesses
   if (-not $healthy) { exit 1 }
@@ -452,6 +639,7 @@ function Get-Health {
     $checks.mainTables = 0
     $checks.logTables = 0
   }
+  $checks.stackState = Get-StackLifecycleState
   [pscustomobject]$checks | Format-List
   $healthy = $checks.databaseService -and $checks.databasePort -and $checks.databaseLoopbackOnly -and $checks.loginPort -and $checks.characterPort -and $checks.mapPort -and $checks.trackedProcesses -and $checks.serverLinks -and $checks.mainTables -ge 60 -and $checks.logTables -ge 10
   if (-not $healthy) { exit 1 }
@@ -470,4 +658,7 @@ switch ($Action) {
   }
   'health' { Get-Health }
   'probe' { Get-Probe }
+  'map-stop' { Stop-MapServer }
+  'map-start' { Start-MapServer }
+  'map-restart' { Restart-MapServer }
 }

@@ -45,10 +45,13 @@ const startOrder = [...start.matchAll(/name='(login|char|map)'/g)]
   .slice(0, 3);
 assert.deepEqual(startOrder, ['login', 'char', 'map']);
 assert.match(start, /Wait-LogText \$character\.stdout 'Connected to login-server'/);
+// Full start verifies the map link through the SAME canonical wait primitive
+// used by map-start, so the two paths cannot diverge.
 assert.match(
   start,
-  /Wait-LogText \$map\.stdout 'Successfully logged on to Char Server'/,
+  /Wait-MapServerReady -ProcessId \$map\.id -LogPath \$map\.stdout -Seconds \$mapStartTimeoutSeconds/,
 );
+assert.match(functionBody('Wait-MapServerReady'), /Successfully logged on to Char Server/);
 
 // Verification primitive: a failed stage exits non-zero.
 const probe = functionBody('Get-Probe');
@@ -87,9 +90,11 @@ assert.match(
   /'stop' \{\s*\n\s*Stop-TrackedProcesses/,
 );
 assert.doesNotMatch(script, /'restart'/);
+// Canonical action set: the map-only lifecycle actions are additive and do
+// not replace or rename the existing full-stack actions.
 assert.match(
   script,
-  /\[ValidateSet\('setup', 'start', 'stop', 'health', 'probe'\)\]/,
+  /\[ValidateSet\('setup', 'start', 'stop', 'health', 'probe', 'map-stop', 'map-start', 'map-restart'\)\]/,
 );
 
 // The script resolves its own repository root at runtime, so a caller only
