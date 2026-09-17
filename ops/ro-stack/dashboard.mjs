@@ -61,6 +61,17 @@ import {
   recordRolloutEvent,
 } from './persistent-agent/rollout-gate.mjs';
 import {
+  LIVE_STATUS_MAX_AGE_MS,
+  LIVE_STATUS_SOURCE,
+  SERVER_AGENT_OWNER,
+  W1_ACTION,
+  buildW1CommandPayload,
+  createControllerStatus,
+  createLiveStatusView,
+  createUnavailableControllerStatus,
+  resolveFarmTarget,
+} from './persistent-agent/web-canary.mjs';
+import {
   buildPhysicalMapGraph,
   nearestSupplyHubForMap,
   supplyHubs,
@@ -751,6 +762,7 @@ const ownershipActions = new Set([
   'start_quest_sequence',
   'cancel_task',
   'stop',
+  'stop_farm',
 ]);
 const rolloutGatedActions = new Set([
   'claim_agent',
@@ -958,8 +970,236 @@ async function getOwnershipStatusOrNull(account, charId) {
     return await getOwnershipStatus(account, charId);
   } catch (error) {
     if (error instanceof HttpError && error.statusCode === 404) return null;
+    // Fail-safe: a missing/unavailable SERVER_AGENT state source must never
+    // take down the rest of the character page (OpenKore path stays usable).
+    if (agentStateSchemaUnavailable(error)) return null;
     throw error;
   }
+}
+
+// --- Web <-> SERVER_AGENT canary adapter (read-only) -----------------------
+// The browser must render the authoritative controller of a character instead
+// of inferring it from page mode. These helpers only read the existing agent
+// ownership row and the existing rollout allowlist gate; they never mutate
+// ownership. A failure of the agent state source is surfaced as an explicit
+// unavailable status so one canary can never break the rest of the dashboard.
+
+function parseAgentStateRow(output) {
+  if (!output) return null;
+  const row = output.split('\t');
+  return {
+    charId: Number(row[0]),
+    accountId: Number(row[1]),
+    agentEnabled: row[2] === '1',
+    controlOwner: row[3],
+    ownershipState: row[4],
+    agentMode: row[5],
+    revision: Number(row[6]),
+    runtimeState: row[7] || 'INACTIVE',
+    taskType: row[8] || null,
+    taskPhase: row[9] || null,
+    targetMap: row[10] || null,
+    targetRules: row[11] || null,
+  };
+}
+
+async function readAgentStateRow(charId) {
+  const output = await sql(
+    `SELECT char_id,account_id,agent_enabled,control_owner,ownership_state,agent_mode,revision,COALESCE(runtime_state,'INACTIVE'),COALESCE(task_type,''),COALESCE(task_phase,''),COALESCE(target_map,''),COALESCE(target_rules,'') FROM persistent_agent_state WHERE char_id=${Number(charId)} LIMIT 1;`,
+  );
+  return parseAgentStateRow(output);
+}
+
+function agentStateSchemaUnavailable(error) {
+  return /persistent_agent_state.*(?:doesn't exist|does not exist)|Unknown table/i.test(
+    String(error?.message ?? error),
+  );
+}
+
+// --- SERVER_AGENT live-status READ MODEL (observation only) ----------------
+// The map-server Persistent Agent exports authoritative live rAthena state into
+// `persistent_agent_live_status`. The Dashboard only reads it. A missing row,
+// a non-resident character or an old `updated_at` is surfaced as an explicit
+// unavailable/stale status and the page keeps the save-driven values instead of
+// pretending they are live.
+function persistentAgentLiveStatusSchemaUnavailable(error) {
+  return /persistent_agent_live_status.*(?:doesn't exist|does not exist)|Unknown table/i.test(
+    String(error?.message ?? error),
+  );
+}
+
+function parsePersistentAgentLiveStatusRow(output) {
+  if (!output) return null;
+  const row = output.split('\t');
+  return {
+    charId: Number(row[0]),
+    accountId: Number(row[1]),
+    revision: Number(row[2]),
+    resident: row[3] === '1',
+    hp: Number(row[4]),
+    maxHp: Number(row[5]),
+    sp: Number(row[6]),
+    maxSp: Number(row[7]),
+    zeny: Number(row[8]),
+    map: row[9] || null,
+    x: Number(row[10]),
+    y: Number(row[11]),
+    runtimePhase: row[12] || 'IDLE',
+    supplyItemId: Number(row[13]),
+    supplyItemAmount: Number(row[14]),
+    controlOwner: row[15] || null,
+    ownershipState: row[16] || null,
+    runtimeState: row[17] || null,
+    agentMode: row[18] || null,
+    updatedAt: row[19] || null,
+    ageMs: Number(row[20]),
+  };
+}
+
+async function readPersistentAgentLiveStatusRow(charId) {
+  try {
+    const output = await sql(
+      `SELECT char_id,account_id,revision,resident,hp,max_hp,sp,max_sp,zeny,COALESCE(map,''),x,y,COALESCE(runtime_phase,'IDLE'),supply_item_id,supply_item_amount,COALESCE(control_owner,''),COALESCE(ownership_state,''),COALESCE(runtime_state,''),COALESCE(agent_mode,''),updated_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000) FROM persistent_agent_live_status WHERE char_id=${Number(charId)} LIMIT 1;`,
+    );
+    return parsePersistentAgentLiveStatusRow(output);
+  } catch (error) {
+    // Fail-soft: a missing read model must never break the character page.
+    if (persistentAgentLiveStatusSchemaUnavailable(error)) return null;
+    throw error;
+  }
+}
+
+async function readPersistentAgentLiveStatusView(charId) {
+  return createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
+    maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
+  });
+}
+
+// Live snapshot resolution order:
+//   1. existing OpenKore worker status.json (non-canary path, unchanged)
+//   2. SERVER_AGENT live-status read model (fresh only)
+//   3. null (caller keeps save-driven values)
+async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
+  const openkoreSnapshot = await currentStatusSnapshot(id, maximumAgeMs);
+  if (openkoreSnapshot) return openkoreSnapshot;
+  const charId = Number(account?.characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0) return null;
+  let controller;
+  try {
+    controller = await readCharacterControllerStatus(account, charId);
+  } catch {
+    return null;
+  }
+  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
+    return null;
+  const live = controller.liveStatus;
+  if (!live?.available || !live.fresh) return null;
+  const stored = await queryCharacter(account.accountId);
+  if (!stored) return null;
+  const revision = Number(live.revision ?? 0);
+  return {
+    updatedAt: Date.now(),
+    name: stored.name,
+    jobId: stored.classId,
+    baseLevel: stored.baseLevel,
+    jobLevel: stored.jobLevel,
+    baseExp: stored.baseExp,
+    jobExp: stored.jobExp,
+    zeny: live.zeny,
+    hp: live.hp,
+    maxHp: live.maxHp,
+    sp: live.sp,
+    maxSp: live.maxSp,
+    statusPoint: stored.statusPoint,
+    skillPoint: stored.skillPoint,
+    str: stored.str,
+    agi: stored.agi,
+    vit: stored.vit,
+    int: stored.int,
+    dex: stored.dex,
+    luk: stored.luk,
+    map: live.map ?? stored.map,
+    playerX: live.x,
+    playerY: live.y,
+    webViewMode: 'live',
+    webInterest: 'SERVER_AGENT_LIVE',
+    domainRevisions: {
+      live: revision,
+      stat: revision,
+      combat: revision,
+      inventory: revision,
+      quest: revision,
+    },
+    includedDomains: ['stat'],
+    source: LIVE_STATUS_SOURCE,
+    liveSource: LIVE_STATUS_SOURCE,
+    runtimePhase: live.phase,
+    supplyItemId: live.supplyItemId,
+    supplyItemAmount: live.supplyItemAmount,
+  };
+}
+// ---------------------------------------------------------------------------
+
+async function readCharacterControllerStatus(
+  account,
+  charId,
+  { includeFarmTarget = false } = {},
+) {
+  try {
+    const [stateRow, rollout] = await Promise.all([
+      readAgentStateRow(charId),
+      readPersistentAgentRollout(sql, account.accountId, charId),
+    ]);
+    const farmTarget =
+      includeFarmTarget && rollout.allowed
+        ? resolveFarmTarget({
+            stateRow,
+            grindTarget: await readGrindTarget(account),
+          })
+        : null;
+    const liveStatus = await readPersistentAgentLiveStatusView(charId);
+    return createControllerStatus({ charId, stateRow, rollout, farmTarget, liveStatus });
+  } catch (error) {
+    return createUnavailableControllerStatus(
+      charId,
+      agentStateSchemaUnavailable(error)
+        ? 'agent_schema_unavailable'
+        : 'agent_status_unavailable',
+    );
+  }
+}
+
+// SERVER_AGENT characters take the fixed W1 intent path. The browser sends
+// only "start"/"stop"; the server resolves the farm target and the command
+// payload, and rAthena remains the only owner of the transition.
+async function queueCanaryAutomation(account, controller, body) {
+  const charId = Number(account.characterId);
+  const action =
+    body.action === 'start'
+      ? W1_ACTION.START_FARM
+      : body.action === 'stop'
+        ? W1_ACTION.STOP_FARM
+        : null;
+  if (!action) throw new HttpError(400, '無效操作');
+  const allowed =
+    action === W1_ACTION.START_FARM
+      ? controller.actions.startFarm
+      : controller.actions.stopFarm;
+  if (!allowed)
+    throw new HttpError(
+      409,
+      (action === W1_ACTION.START_FARM
+        ? controller.actionBlockers.startFarm
+        : controller.actionBlockers.stopFarm) ?? 'invalid_transition',
+    );
+  return {
+    executor: SERVER_AGENT_OWNER,
+    command: await queueOwnershipCommand(account, charId, {
+      action,
+      expectedRevision: controller.revision,
+      ...buildW1CommandPayload(action, { farmTarget: controller.farmTarget }),
+    }),
+  };
 }
 
 async function getOwnershipCommand(account, charId, commandId) {
@@ -3904,6 +4144,9 @@ async function readGrindTarget(account) {
             mapId: value.mapId,
             name: String(value.name ?? value.mapId),
             levelRange: value.levelRange ?? null,
+            mobId: Number.isSafeInteger(Number(value.mobId))
+              ? Number(value.mobId)
+              : 0,
             updatedAt: Number(value.updatedAt ?? 0),
           }
         : null;
@@ -5380,7 +5623,8 @@ async function handleDashboardRequest(request, response) {
       const id = instanceId(account.accountId),
         [logSession, rawLive] = await Promise.all([
           refreshLogProjection(id),
-          currentStatusSnapshot(
+          currentCharacterLiveSnapshot(
+            account,
             id,
             OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
           ),
@@ -5474,6 +5718,21 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         telemetry: await readRolloutTelemetry(sql),
       });
+    }
+    const controllerStatusMatch = url.pathname.match(
+      /^\/api\/ro\/agents\/(\d+)\/controller$/,
+    );
+    if (controllerStatusMatch && request.method === 'GET') {
+      const charId = Number(controllerStatusMatch[1]);
+      if (Number(account.characterId) !== charId)
+        throw new HttpError(403, 'ownership_conflict');
+      return json(
+        response,
+        200,
+        await readCharacterControllerStatus(account, charId, {
+          includeFarmTarget: true,
+        }),
+      );
     }
     const ownershipStatusMatch = url.pathname.match(
       /^\/api\/ro\/agents\/(\d+)\/ownership$/,
@@ -6269,13 +6528,39 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
+      if (body.action !== 'start' && body.action !== 'stop')
+        return json(response, 400, { error: '無效操作' });
+      const charId = Number(account.characterId);
+      const controllerStatus = await readCharacterControllerStatus(
+        account,
+        charId,
+        { includeFarmTarget: true },
+      );
+      if (
+        controllerStatus.available &&
+        controllerStatus.controller === SERVER_AGENT_OWNER
+      )
+        return json(
+          response,
+          202,
+          await queueCanaryAutomation(account, controllerStatus, body),
+        );
+      if (
+        !controllerStatus.available &&
+        controllerStatus.unavailableReason === 'agent_status_unavailable'
+      )
+        return json(response, 503, {
+          error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+        });
+      // Authoritative controller is OPENKORE, or the Persistent Agent schema is
+      // not deployed: existing behaviour is preserved unchanged.
       if (body.action === 'start') {
         await setAutomationIntent(account.accountId, true);
         await startWorker(account);
-      } else if (body.action === 'stop') {
+      } else {
         await setAutomationIntent(account.accountId, false);
         await stopWorker(account);
-      } else return json(response, 400, { error: '無效操作' });
+      }
       return json(response, 200, { ok: true, action: body.action });
     }
     return json(response, 404, { error: 'not_found' });

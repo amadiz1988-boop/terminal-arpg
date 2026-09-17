@@ -6562,8 +6562,13 @@ async function refreshOnce(full, latencyTrace = null) {
       : state.running
         ? '掛機中'
         : '已停止';
-    $('#start').disabled = activeTask || state.running;
-    $('#stop').disabled = activeTask || !state.running;
+    // The OpenKore-derived button state must not fight the authoritative
+    // SERVER_AGENT controller state: while the agent owns the character,
+    // applyControllerUi() is the only writer of these buttons.
+    if (!agentOwnsCharacter()) {
+      $('#start').disabled = activeTask || state.running;
+      $('#stop').disabled = activeTask || !state.running;
+    }
     $('#automationNotice').textContent = activeTask
       ? '目前正在執行任務，完成後會自動恢復掛機。'
       : '';
@@ -6594,6 +6599,7 @@ async function refreshOnce(full, latencyTrace = null) {
     setLoot(state.items);
     setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
     syncGrindTargetSummary(state.grindTarget);
+    void syncControllerStatus(state.character?.charId);
   } catch (error) {
     if (/登入/.test(error.message)) {
       show($('#auth'));
@@ -6640,8 +6646,10 @@ function applyGameEntryLeanState(incoming) {
   currentRunning = Boolean(state.running);
   $('#accountName').textContent = `帳號：${state.account.username}`;
   $('#status').textContent = state.running ? '掛機中' : '已停止';
-  $('#start').disabled = Boolean(state.running);
-  $('#stop').disabled = !state.running;
+  if (!agentOwnsCharacter()) {
+    $('#start').disabled = Boolean(state.running);
+    $('#stop').disabled = !state.running;
+  }
   $('#automationNotice').textContent = '';
   setCharacterHeader(state.character, state.derived);
   renderMinimap(state.derived);
@@ -6807,6 +6815,169 @@ async function enter(latencyTrace = null) {
   show($('#game'), false);
   scheduleGameplayModuleWarmup();
 }
+// --- Web <-> SERVER_AGENT canary control surface ---------------------------
+// The browser renders the authoritative controller of the character and may
+// only emit the fixed W1 intents. It never decides ownership and never sends
+// raw commands.
+const canaryWebActions = new Set([
+  'claim_agent',
+  'start_farm',
+  'stop_farm',
+  'release_agent',
+]);
+let controllerState = null;
+
+function agentOwnsCharacter() {
+  return (
+    controllerState?.available === true &&
+    controllerState.controller === 'SERVER_AGENT'
+  );
+}
+
+function controllerLabel(status) {
+  if (!status || status.available !== true)
+    return '控制來源：Server Agent 狀態不可用';
+  return `控制來源：${status.controlOwner ?? 'UNKNOWN'}　擁有權：${
+    status.ownershipState ?? 'UNKNOWN'
+  }　執行：${status.runtimeState ?? 'UNKNOWN'}　模式：${
+    status.agentMode ?? 'UNKNOWN'
+  }`;
+}
+
+function applyControllerUi(status) {
+  const panel = $('#canaryPanel');
+  if (!panel) return;
+  if (!status) {
+    panel.hidden = true;
+    return;
+  }
+  const badge = $('#controllerBadge'),
+    claim = $('#canaryClaim'),
+    release = $('#canaryRelease'),
+    notice = $('#canaryNotice');
+  const canaryView = status?.available === true && status.canary === true;
+  panel.hidden = false;
+  badge.textContent = controllerLabel(status);
+  badge.dataset.available = status?.available === true ? '1' : '0';
+  badge.dataset.controller = status?.controller ?? 'UNAVAILABLE';
+  badge.dataset.agentMode = status?.agentMode ?? '';
+  badge.dataset.runtimeState = status?.runtimeState ?? '';
+  badge.dataset.ownershipState = status?.ownershipState ?? '';
+  const live = status?.liveStatus ?? null;
+  badge.dataset.runtimePhase = live?.phase ?? '';
+  badge.dataset.liveFresh = live?.fresh === true ? '1' : '0';
+  badge.dataset.liveSource = live?.source ?? '';
+  badge.dataset.liveReason = live?.reason ?? '';
+  badge.dataset.supplyItemAmount = live ? String(live.supplyItemAmount ?? '') : '';
+  claim.hidden = !(canaryView && status.actions?.claim === true);
+  release.hidden = !(canaryView && status.actions?.release === true);
+  $('#start').textContent = '開始掛機';
+  $('#stop').textContent = '停止掛機';
+  if (!canaryView) {
+    notice.textContent =
+      status?.available === false
+        ? 'Server Agent 狀態暫時無法讀取，僅顯示 OpenKore 相容狀態。'
+        : '';
+    return;
+  }
+  if (status.controller === 'SERVER_AGENT') {
+    $('#start').disabled = status.actions?.startFarm !== true;
+    $('#stop').disabled = status.actions?.stopFarm !== true;
+    $('#start').textContent = '開始掛機（Server Agent）';
+    $('#stop').textContent = '停止掛機（Server Agent）';
+    const liveText = !live
+      ? '　即時狀態：尚無資料。'
+      : live.fresh
+        ? `　即時：${live.phase}${live.map ? ` @ ${live.map} (${live.x}, ${live.y})` : ''}　HP ${live.hp}/${live.maxHp}　補給品 ${live.supplyItemAmount}`
+        : `　即時狀態：${
+            live.reason === 'live_status_not_resident'
+              ? '角色未在線（顯示最後儲存值）'
+              : '快照過期（顯示最後儲存值）'
+          }`;
+    notice.textContent =
+      (status.actions?.startFarm === true
+        ? '此角色由 Server Agent 控制，掛機指令會交由伺服器執行。'
+        : 'Server Agent 目前不可接受新的掛機指令。') + liveText;
+  }
+}
+
+async function syncControllerStatus(charId) {
+  const id = Number(charId);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    controllerState = null;
+    applyControllerUi(null);
+    return null;
+  }
+  try {
+    controllerState = await api(`/api/ro/agents/${id}/controller`);
+  } catch (error) {
+    if (error.status === 404) {
+      // Dashboard server predates the canary controller route: behave exactly
+      // like before this feature and do not show a misleading error badge.
+      controllerState = null;
+      applyControllerUi(null);
+      return null;
+    }
+    controllerState = {
+      available: false,
+      unavailableReason: 'agent_status_unavailable',
+    };
+    console.error('SERVER_AGENT_CONTROLLER_STATUS_FAILED', error);
+  }
+  applyControllerUi(controllerState);
+  return controllerState;
+}
+
+async function actCanary(action) {
+  if (!canaryWebActions.has(action)) return;
+  const id = Number(lastState?.character?.charId ?? controllerState?.charId);
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+  const claim = $('#canaryClaim'),
+    release = $('#canaryRelease'),
+    notice = $('#canaryNotice');
+  if (claim) claim.disabled = true;
+  if (release) release.disabled = true;
+  if (notice) notice.textContent = '指令已送出，等待伺服器確認。';
+  const postOwnership = () =>
+    api(`/api/ro/agents/${id}/ownership/commands`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action,
+        expectedRevision: Number(controllerState?.revision ?? 0),
+      }),
+    });
+  try {
+    try {
+      await postOwnership();
+    } catch (error) {
+      if (error.message !== 'stale_revision') throw error;
+      await syncControllerStatus(id);
+      await postOwnership();
+    }
+  } catch (error) {
+    const messages = {
+      rollout_disabled: 'Server Agent 尚未開放',
+      rollout_not_allowlisted: '此角色不在 Server Agent 測試名單內',
+      ownership_conflict: '角色目前由其他控制來源持有',
+      stale_revision: '狀態已更新，請重新整理',
+      idempotency_conflict: '重複指令已拒絕',
+      invalid_transition: '目前狀態不允許此操作',
+    };
+    if (notice)
+      notice.textContent = messages[error.message] ?? `指令失敗：${error.message}`;
+  }
+  await syncControllerStatus(id);
+  setTimeout(() => {
+    if (claim) claim.disabled = false;
+    if (release) release.disabled = false;
+  }, 1500);
+  setTimeout(() => {
+    void refresh();
+  }, 500);
+}
+// ---------------------------------------------------------------------------
+
 async function enterGame(latencyTrace = null) {
   resetCompletedQuestSection();
   show($('#auth'), false);
@@ -6858,13 +7029,25 @@ async function act(action) {
   }
   $('#start').disabled = $('#stop').disabled = true;
   $('#status').textContent = '處理中';
-  try {
-    await api('/api/automation', {
+  const postAutomation = () =>
+    api('/api/automation', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action }),
       latencyTrace,
     });
+  try {
+    try {
+      await postAutomation();
+    } catch (error) {
+      // The Persistent Agent bumps its ownership revision while settling a
+      // claim, so the first CAS can legitimately be stale. Re-read the
+      // authoritative revision and retry the same intent exactly once; the
+      // server still owns the decision.
+      if (error.message !== 'stale_revision' || !agentOwnsCharacter()) throw error;
+      await syncControllerStatus(lastState?.character?.charId);
+      await postAutomation();
+    }
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
     $('#status').textContent = error.message;
@@ -8109,6 +8292,8 @@ $('#supplyForm').onsubmit = async (event) => {
 };
 $('#start').onclick = () => act('start');
 $('#stop').onclick = () => act('stop');
+$('#canaryClaim').onclick = () => void actCanary('claim_agent');
+$('#canaryRelease').onclick = () => void actCanary('release_agent');
 $('#openWorldMap').onclick = () =>
   void openWorldMap().catch((error) => {
     $('#grindTargetSummary').textContent = error.message;

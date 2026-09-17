@@ -459,6 +459,14 @@
           </div>
           <p id="grindTargetSummary" class="notice">掛機目標：尚未設定</p>
           <p id="automationNotice" class="notice"></p>
+          <div id="canaryPanel" class="canary-panel" hidden>
+            <p id="controllerBadge" class="controller-badge">控制來源：讀取中</p>
+            <div class="controls canary-controls">
+              <button id="canaryClaim" type="button" hidden>接管角色（Server Agent）</button
+              ><button id="canaryRelease" type="button" hidden>交還 OpenKore</button>
+            </div>
+            <p id="canaryNotice" class="notice"></p>
+          </div>
           <div class="session-grid">
             <div><span>掛機時間</span><b id="duration">00:00:00</b></div>
             <div><span>擊倒怪物</span><b id="kills">0</b></div>

@@ -113,6 +113,7 @@
     "test:quest-runtime:mariadb": "node scripts/test-quest-runtime-mariadb.mjs",
     "test:persistent-agent:quest-journal": "node scripts/test-persistent-agent-quest-journal.mjs",
     "test:persistent-agent:quest-journal:runtime": "node scripts/test-persistent-agent-quest-journal-runtime.mjs",
+    "test:persistent-agent:web-canary": "node scripts/test-persistent-agent-web-canary.mjs",
     "test:command-bridge": "node scripts/test-command-bridge-readiness.mjs",
     "test:damage-floats-ui": "node scripts/test-damage-floats-ui.mjs",
     "test:status-command": "node scripts/test-status-command.mjs",

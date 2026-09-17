@@ -1192,6 +1192,27 @@ button {
   font-size: 12px;
   color: #5f6870;
 }
+.canary-panel {
+  padding: 0 8px 4px;
+}
+.controller-badge {
+  margin: 0;
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid #526a84;
+  border-radius: 12px;
+  background: #eef3f8;
+  font-size: 12px;
+  color: #33475c;
+}
+.controller-badge[data-available='0'] {
+  border-color: #b06a6a;
+  background: #fbeceb;
+  color: #8a3b3b;
+}
+.canary-controls button {
+  min-width: 0;
+}
 .loot {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
