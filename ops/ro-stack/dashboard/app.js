@@ -6900,14 +6900,44 @@ function agentOwnsCharacter() {
   );
 }
 
-function controllerLabel(status) {
-  if (!status || status.available !== true)
-    return '控制來源：Server Agent 狀態不可用';
-  return `控制來源：${status.controlOwner ?? 'UNKNOWN'}　擁有權：${
-    status.ownershipState ?? 'UNKNOWN'
-  }　執行：${status.runtimeState ?? 'UNKNOWN'}　模式：${
-    status.agentMode ?? 'UNKNOWN'
-  }`;
+// Player-facing automation status. This is presentation only: it maps the
+// existing authoritative SERVER_AGENT live phase / agent mode onto natural
+// language and never invents a second automation-state model. When every
+// automation-control field is unresolved the caller hides the strip instead of
+// exposing internal control-plane labels.
+const playerAutomationPhaseLabels = Object.freeze({
+  AUTO_FARM: '自動戰鬥中',
+  RECOVERING: '恢復中',
+  RESPAWNING: '等待復活',
+  SUPPLY: '前往補給',
+  RETURN_TO_FARM: '前往掛機地圖',
+  NAVIGATING: '前往掛機地圖',
+  DEAD: '等待復活',
+  RELEASING: '停止中',
+  IDLE: '已停止',
+});
+const playerAutomationModeLabels = Object.freeze({
+  AUTO_FARM: '自動戰鬥中',
+  AUTO_QUEST: '任務進行中',
+  RECOVERING: '恢復中',
+  DEAD: '等待復活',
+  NAVIGATING: '前往掛機地圖',
+  PERSISTENT_IDLE: '已停止',
+});
+
+function playerAutomationStatus(status) {
+  if (!status || status.available !== true) return null;
+  // OPENKORE ownership is not a player-relevant automation state in this
+  // control surface; the existing 掛機 status line already covers it.
+  if (status.controller !== 'SERVER_AGENT') return null;
+  const live = status.liveStatus;
+  const phase = typeof live?.phase === 'string' ? live.phase.trim() : '';
+  const phaseLabel = phase ? playerAutomationPhaseLabels[phase] : null;
+  if (phaseLabel) return `狀態：${phaseLabel}`;
+  const mode =
+    typeof status.agentMode === 'string' ? status.agentMode.trim() : '';
+  const modeLabel = mode ? playerAutomationModeLabels[mode] : null;
+  return modeLabel ? `狀態：${modeLabel}` : null;
 }
 
 function applyControllerUi(status) {
@@ -6922,8 +6952,14 @@ function applyControllerUi(status) {
     release = $('#canaryRelease'),
     notice = $('#canaryNotice');
   const canaryView = status?.available === true && status.canary === true;
-  panel.hidden = false;
-  badge.textContent = controllerLabel(status);
+  const playerStatus = playerAutomationStatus(status);
+  // The strip is only rendered when it carries a player-facing status or the
+  // character is a canary with control actions. Otherwise it stays hidden.
+  panel.hidden = !(canaryView || playerStatus !== null);
+  badge.hidden = playerStatus === null;
+  badge.textContent = playerStatus ?? '';
+  // Debug/admin instrumentation only: raw fields stay off the visible surface
+  // but remain available to runtime diagnostics and the admin API.
   badge.dataset.available = status?.available === true ? '1' : '0';
   badge.dataset.controller = status?.controller ?? 'UNAVAILABLE';
   badge.dataset.agentMode = status?.agentMode ?? '';
@@ -6940,10 +6976,7 @@ function applyControllerUi(status) {
   $('#start').textContent = '開始掛機';
   $('#stop').textContent = '停止掛機';
   if (!canaryView) {
-    notice.textContent =
-      status?.available === false
-        ? 'Server Agent 狀態暫時無法讀取，僅顯示 OpenKore 相容狀態。'
-        : '';
+    notice.textContent = '';
     return;
   }
   if (status.controller === 'SERVER_AGENT') {

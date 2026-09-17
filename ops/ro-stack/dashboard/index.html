@@ -258,8 +258,7 @@
       <header class="brand">
         <div><b>鬼島傳說</b><small id="accountName">連線確認中</small></div>
         <div>
-          <span id="worldLamp" class="lamp">連線確認中</span
-          ><button
+          <button
             id="quickAudio"
             class="quick-audio"
             type="button"
@@ -284,6 +283,7 @@
               />
               <path class="quick-audio-mute" d="M9.8 6l4 4M13.8 6l-4 4" />
             </svg></button
+          ><span id="worldLamp" class="lamp">連線確認中</span
           ><button id="logout" class="logout">登出</button>
         </div>
       </header>
@@ -477,7 +477,7 @@
           <p id="grindTargetSummary" class="notice">掛機目標：尚未設定</p>
           <p id="automationNotice" class="notice"></p>
           <div id="canaryPanel" class="canary-panel" hidden>
-            <p id="controllerBadge" class="controller-badge">控制來源：讀取中</p>
+            <p id="controllerBadge" class="controller-badge" hidden></p>
             <div class="controls canary-controls">
               <button id="canaryClaim" type="button" hidden>接管角色（Server Agent）</button
               ><button id="canaryRelease" type="button" hidden>交還 OpenKore</button>

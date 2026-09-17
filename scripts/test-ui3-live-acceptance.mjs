@@ -135,6 +135,21 @@ try {
       const admin = document.querySelector('#adminObservatoryLink');
       const prefs = () => { try { return JSON.parse(localStorage.getItem('ro-audio') || '{}'); } catch { return {}; } };
       const audioState = () => (typeof audioPrefs === 'undefined' ? null : audioPrefs);
+      const game = document.querySelector('#game');
+      game?.classList.remove('hidden');
+      const headerRow = document.querySelector('#game header.brand')?.lastElementChild;
+      const headerOrder = headerRow
+        ? [...headerRow.children].filter((el) => !el.hidden && el.id).map((el) => el.id)
+        : [];
+      const quickRect = quick?.getBoundingClientRect();
+      const lampRect = document.querySelector('#worldLamp')?.getBoundingClientRect();
+      const logoutRect = document.querySelector('#logout')?.getBoundingClientRect();
+      const controlsLaidOut = Boolean(
+        quickRect?.width > 0 && lampRect?.width > 0 && logoutRect?.width > 0,
+      );
+      const badge = document.querySelector('#controllerBadge');
+      const panel = document.querySelector('#canaryPanel');
+      const badgeVisible = badge && !badge.hidden;
       const snapshot = {
         adminSurface: state?.account?.adminSurface,
         adminLinkPresent: admin !== null,
@@ -145,6 +160,26 @@ try {
         iconStateBefore: quick?.dataset.audioState,
         bgmBefore: bgm?.muted,
         prefsBefore: prefs().muted,
+        headerOrder,
+        controlsLaidOut,
+        lampBetweenMuteAndLogout: Boolean(
+          quickRect && lampRect && logoutRect &&
+          lampRect.left >= quickRect.right - 1 &&
+          logoutRect.left >= lampRect.right - 1,
+        ),
+        muteToLogoutGap: quickRect && logoutRect ? Math.round(logoutRect.left - quickRect.right) : null,
+        headerOverflow: headerRow ? headerRow.scrollWidth - headerRow.clientWidth : null,
+        docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        automation: {
+          panelHidden: panel ? panel.hidden : null,
+          badgeHidden: badge ? badge.hidden : null,
+          badgeText: badge ? badge.textContent.trim() : null,
+          visibleText: badgeVisible ? badge.textContent.trim() : '',
+          canaryControlsVisible: Boolean(
+            (document.querySelector('#canaryClaim') && !document.querySelector('#canaryClaim').hidden) ||
+            (document.querySelector('#canaryRelease') && !document.querySelector('#canaryRelease').hidden),
+          ),
+        },
       };
       quick.click();
       await new Promise((r) => setTimeout(r, 200));
@@ -186,6 +221,25 @@ try {
 
   result.desktop = await runViewport(1280, 800, false);
 
+  // Task A: confirm the exposed helper maps only the authoritative SERVER_AGENT
+  // automation vocabulary to natural Chinese and hides unresolved states.
+  result.automationModel = await evaluate(`(() => {
+    const fn = window.playerAutomationStatus;
+    if (typeof fn !== 'function') return { missing: true };
+    const call = (status) => { try { return fn(status); } catch (error) { return 'THREW:' + error.message; } };
+    return {
+      missing: false,
+      allUnknown: call({ available: true, controller: 'OPENKORE', controlOwner: null, ownershipState: null, runtimeState: null, agentMode: null, liveStatus: null }),
+      unavailable: call({ available: false }),
+      openkore: call({ available: true, controller: 'OPENKORE', agentMode: 'AUTO_FARM', liveStatus: null }),
+      unknownOwner: call({ available: true, controller: 'UNKNOWN', agentMode: null, liveStatus: null }),
+      farm: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'AUTO_FARM', liveStatus: { phase: 'AUTO_FARM' } }),
+      supply: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'AUTO_FARM', liveStatus: { phase: 'SUPPLY' } }),
+      navigate: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'AUTO_FARM', liveStatus: { phase: 'RETURN_TO_FARM' } }),
+      idle: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', liveStatus: { phase: 'IDLE' } }),
+    };
+  })()`);
+
   // Persistence: mute, reload, resume the same account, confirm the icon stays muted.
   await evaluate(
     "document.querySelector('#quickAudio').dataset.audioState === 'muted' ? true : (document.querySelector('#quickAudio').click(), true)",
@@ -223,6 +277,51 @@ try {
       failures.push(`${name}: /admin/ route status ${snapshot.adminRouteStatus}`);
     if (!snapshot.speakerIcon || !snapshot.speakerMutedGlyph || !snapshot.textGone)
       failures.push(`${name}: speaker icon missing`);
+    if (snapshot.headerOrder?.join(',') !== 'quickAudio,worldLamp,logout')
+      failures.push(
+        `${name}: header order is ${snapshot.headerOrder?.join(' -> ') ?? 'missing'}`,
+      );
+    if (!snapshot.controlsLaidOut)
+      failures.push(`${name}: header controls did not lay out`);
+    if (!snapshot.lampBetweenMuteAndLogout)
+      failures.push(`${name}: server status is not between mute and logout`);
+    if (snapshot.muteToLogoutGap !== null && snapshot.muteToLogoutGap < 8)
+      failures.push(
+        `${name}: mute and logout are not visually separated (${snapshot.muteToLogoutGap}px)`,
+      );
+    if (snapshot.headerOverflow !== null && snapshot.headerOverflow > 1)
+      failures.push(
+        `${name}: header row overflows by ${snapshot.headerOverflow}px`,
+      );
+    if (snapshot.docOverflow > 1)
+      failures.push(
+        `${name}: page overflows horizontally by ${snapshot.docOverflow}px`,
+      );
+    const automation = snapshot.automation ?? {};
+    if (
+      /UNKNOWN|控制來源|擁有權|control_owner|ownership_state|runtime_state|agent_mode|SERVER_AGENT|OPENKORE/.test(
+        automation.visibleText ?? '',
+      )
+    )
+      failures.push(
+        `${name}: raw automation label exposed to player: ${automation.visibleText}`,
+      );
+    const playerStatuses = [
+      '狀態：自動戰鬥中',
+      '狀態：恢復中',
+      '狀態：等待復活',
+      '狀態：前往補給',
+      '狀態：前往掛機地圖',
+      '狀態：停止中',
+      '狀態：已停止',
+      '狀態：任務進行中',
+    ];
+    if (automation.visibleText && !playerStatuses.includes(automation.visibleText))
+      failures.push(
+        `${name}: player automation status is not natural Chinese: ${automation.visibleText}`,
+      );
+    if (automation.panelHidden && !automation.badgeHidden)
+      failures.push(`${name}: hidden automation strip still shows its badge`);
     if (snapshot.afterMute?.iconState !== 'muted' || snapshot.afterMute?.ariaPressed !== 'true')
       failures.push(`${name}: mute click did not set muted icon state`);
     if (snapshot.afterMute?.bgmMuted !== true)
@@ -233,6 +332,26 @@ try {
       failures.push(`${name}: muted glyph state not distinguishable`);
     if (snapshot.afterRestore?.iconState !== 'on' || snapshot.afterRestore?.bgmMuted !== false)
       failures.push(`${name}: second click did not restore audio`);
+  }
+  const model = result.automationModel;
+  if (model?.missing) failures.push('player automation status helper is not exposed');
+  else if (model) {
+    for (const key of ['allUnknown', 'unavailable', 'openkore', 'unknownOwner'])
+      if (model[key] !== null)
+        failures.push(
+          `unresolved ${key} automation state must hide the strip (got ${JSON.stringify(model[key])})`,
+        );
+    const expected = {
+      farm: '狀態：自動戰鬥中',
+      supply: '狀態：前往補給',
+      navigate: '狀態：前往掛機地圖',
+      idle: '狀態：已停止',
+    };
+    for (const [key, value] of Object.entries(expected))
+      if (model[key] !== value)
+        failures.push(
+          `automation ${key} label expected ${value}, got ${JSON.stringify(model[key])}`,
+        );
   }
   const persistence = result.persistence;
   if (

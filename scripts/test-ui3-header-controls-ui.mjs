@@ -146,9 +146,16 @@ try {
       const game = document.querySelector('#game');
       game.classList.remove('hidden');
       const headerRow = document.querySelector('#game header.brand').lastElementChild;
+      const lamp = document.querySelector('#worldLamp');
+      const logout = document.querySelector('#logout');
       const bgm = document.querySelector('#bgm');
       const quickRect = quick.getBoundingClientRect();
       const iconRect = icon.getBoundingClientRect();
+      const lampRect = lamp.getBoundingClientRect();
+      const logoutRect = logout.getBoundingClientRect();
+      const headerOrder = [...headerRow.children]
+        .filter((element) => !element.hidden && element.id)
+        .map((element) => element.id);
       const stateBefore = quick.dataset.audioState;
       const bgmBefore = bgm.muted;
       quick.click();
@@ -176,6 +183,11 @@ try {
         muteVisibleWhenMuted,
         waveHiddenWhenMuted,
         adminLinkAbsent: document.querySelector('#adminObservatoryLink') === null,
+        headerOrder,
+        lampBetweenMuteAndLogout:
+          lampRect.left >= quickRect.right - 1 &&
+          logoutRect.left >= lampRect.right - 1,
+        muteToLogoutGap: Math.round(logoutRect.left - quickRect.right),
         headerOverflow: headerRow.scrollWidth - headerRow.clientWidth,
         docOverflow:
           document.documentElement.scrollWidth - window.innerWidth,
@@ -195,7 +207,7 @@ try {
     await waitFor(
       () =>
         evaluate(
-          "Boolean(document.querySelector('#quickAudio .quick-audio-speaker') && document.querySelector('#bgm'))",
+          "Boolean(document.querySelector('#quickAudio .quick-audio-speaker') && document.querySelector('#bgm') && typeof document.querySelector('#logout')?.onclick === 'function')",
         ),
       Boolean,
     );
@@ -240,7 +252,59 @@ try {
       failures.push(`${name}: page overflows horizontally by ${result.docOverflow}px`);
     if (name === 'mobile' && (result.quickWidth < 30 || result.quickHeight < 30))
       failures.push(`${name}: speaker button hit area below 30px`);
+    if (result.headerOrder?.join(',') !== 'quickAudio,worldLamp,logout')
+      failures.push(
+        `${name}: header order is ${result.headerOrder?.join(' -> ') ?? 'missing'}`,
+      );
+    if (!result.lampBetweenMuteAndLogout)
+      failures.push(`${name}: server status is not between mute and logout`);
+    if (result.muteToLogoutGap < 8)
+      failures.push(
+        `${name}: mute and logout are not visually separated (${result.muteToLogoutGap}px)`,
+      );
   }
+  const automationProbe = await evaluate(`(() => {
+    const fn = window.playerAutomationStatus;
+    if (typeof fn !== 'function') return { missing: true };
+    const call = (status) => { try { return fn(status); } catch (error) { return 'THREW:' + error.message; } };
+    return {
+      missing: false,
+      allUnknown: call({ available: true, controller: 'OPENKORE', controlOwner: null, ownershipState: null, runtimeState: null, agentMode: null, liveStatus: null }),
+      unavailable: call({ available: false }),
+      openkore: call({ available: true, controller: 'OPENKORE', agentMode: 'AUTO_FARM', liveStatus: null }),
+      farm: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'AUTO_FARM', liveStatus: { phase: 'AUTO_FARM' } }),
+      supply: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'AUTO_FARM', liveStatus: { phase: 'SUPPLY' } }),
+      navigate: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'AUTO_FARM', liveStatus: { phase: 'RETURN_TO_FARM' } }),
+      idle: call({ available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', liveStatus: { phase: 'IDLE' } }),
+      unknownOwner: call({ available: true, controller: 'UNKNOWN', agentMode: null, liveStatus: null }),
+    };
+  })()`);
+  if (automationProbe?.missing)
+    failures.push('player automation status helper is not exposed');
+  else {
+    if (automationProbe.allUnknown !== null)
+      failures.push(
+        `unresolved automation state must hide the strip (got ${JSON.stringify(automationProbe.allUnknown)})`,
+      );
+    if (automationProbe.unavailable !== null)
+      failures.push('unavailable controller must hide the strip');
+    if (automationProbe.openkore !== null)
+      failures.push('OPENKORE ownership must not render a technical strip');
+    if (automationProbe.unknownOwner !== null)
+      failures.push('unknown ownership must hide the strip');
+    const expected = {
+      farm: '狀態：自動戰鬥中',
+      supply: '狀態：前往補給',
+      navigate: '狀態：前往掛機地圖',
+      idle: '狀態：已停止',
+    };
+    for (const [key, value] of Object.entries(expected))
+      if (automationProbe[key] !== value)
+        failures.push(
+          `automation ${key} label expected ${value}, got ${JSON.stringify(automationProbe[key])}`,
+        );
+  }
+
   const uncaught = errors.filter(
     (error) => /TypeError|ReferenceError|SyntaxError|is not a function/.test(error),
   );

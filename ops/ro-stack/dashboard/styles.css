@@ -51,7 +51,7 @@ button {
   color: #caffdb;
 }
 .quick-audio {
-  margin-left: 5px;
+  margin: 0 5px;
   border: 1px solid #6d8094;
   background: linear-gradient(#fff, #d6dde2);
   color: #315d89;
@@ -1243,6 +1243,9 @@ button {
   background: #fbeceb;
   color: #8a3b3b;
 }
+.controller-badge[hidden] {
+  display: none;
+}
 .canary-controls button {
   min-width: 0;
 }
@@ -2045,7 +2048,7 @@ body.world-map-open {
   gap: 10px;
 }
 .logout {
-  margin-left: 6px;
+  margin-left: 10px;
   background: #d5dcd6;
   border: 1px solid #819086;
   padding: 5px 8px;
@@ -3598,7 +3601,7 @@ html {
   .brand > div:last-child {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 6px;
   }
   .quick-audio,
   .logout {

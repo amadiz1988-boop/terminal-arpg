@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-09-18 玩家 Header 控制項 UI3 後續（隱藏 UNKNOWN 診斷／順序）
+
+- 自動戰鬥控制下方的 `#controllerBadge` 先前對所有角色輸出 `控制來源：${controlOwner ?? 'UNKNOWN'}　擁有權：…　執行：…　模式：…`。當 `persistent_agent_state` 沒有列或欄位未解析時，正常玩家會看到整排 `UNKNOWN` 的內部控制層欄位（`control_owner`、`ownership_state`、`runtime_state`、`agent_mode`、`SERVER_AGENT`／`OPENKORE`）。現改為：`applyControllerUi()` 只在有玩家可見狀態或 canary 控制項時才顯示 `#canaryPanel`；`#controllerBadge` 沒有玩家狀態時以 `hidden` 收合，且不再輸出任何技術欄位。
+- 玩家狀態沿用既有授權模型，未新增第二套狀態機：`playerAutomationStatus()` 只讀 `readCharacterControllerStatus()` 既有的 `liveStatus.phase` 與 `agentMode`，將 `AUTO_FARM`、`SUPPLY`、`RETURN_TO_FARM`／`NAVIGATING`、`IDLE`／`PERSISTENT_IDLE` 等映射為「狀態：自動戰鬥中／前往補給／前往掛機地圖／已停止」等自然中文。`OPENKORE`、`UNKNOWN`、`available=false` 或全部欄位未解析時回傳 `null`，整條 strip 隱藏。
+- 技術診斷未刪除：原始欄位仍保留在 `#controllerBadge` 的 `dataset`（供 runtime 診斷）與既有 `/api/ro/agents/:id/controller` API；GM／admin 既有 `/admin/` 閘門與 `adminSurface` 不變。
+- Player header 順序改為 `[ 喇叭 ] [ 世界伺服器正常 ] [ 登出 ]`（原本為世界伺服器 → 喇叭 → 登出）。喇叭與登出之間由伺服器狀態徽章作為視覺與間距緩衝（`.quick-audio` 左右 `5px`、`.logout` `margin-left:10px`、手機 `gap:6px`），未新增登出確認。
+- `node scripts/test-ui3-header-controls.mjs` 新增 header 順序、`playerAutomationStatus` 契約與 `.controller-badge[hidden]` 收合規則；`node scripts/test-ui3-header-controls-ui.mjs` 新增真實瀏覽器 header 順序、喇叭／登出間距、390×844 與 1280×800 無溢出，以及 `playerAutomationStatus` 的自然中文映射驗證。
+- `node scripts/test-ui3-live-acceptance.mjs` 對 `https://play.g8land.com` 正式玩家帳號實測：正常玩家 `#canaryPanel` 與 `#controllerBadge` 皆 `hidden`、無 `UNKNOWN`／`control_owner`／`SERVER_AGENT` 等原始欄位、header 順序為 `quickAudio → worldLamp → logout`、喇叭與登出間距 97–99px、桌面與 390×844 無水平溢出、喇叭仍同時切換 BGM＋SFX。結果為 `UI3_LIVE_PLAYER_ACCEPTANCE_PASS`。
+
 ## 2026-09-17 玩家 Header 控制項整理（UI3）
 
 - 玩家 header 的「管理後台」連結先前由 `refreshOnce()` 無條件設為 `display=''`，任何登入玩家都會看到。現改為只有 `/api/state` 回報 `adminSurface=true` 時才由前端建立該連結，玩家端完全不 render；`adminSurface` 沿用 phase4a 既有 `adminSurfaceRequest`（loopback peer + 拒絕 `cf-ray`／`cf-connecting-ip` 代理來源 + `Host` 必須為 `127.0.0.1`／`localhost`／`::1`），`/admin/` 與 `/api/admin/` 同閘門，公開玩家來源回傳 404。
