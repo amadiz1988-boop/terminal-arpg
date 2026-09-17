@@ -5248,6 +5248,7 @@ async function selectWorldMap(mapId) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'world-map-floor-button';
+      button.dataset.mapId = floor.id;
       button.classList.toggle('selected', floor.id === mapId);
       button.setAttribute('aria-pressed', String(floor.id === mapId));
       button.textContent = `${floor.dungeon.floorLabel}　${levelRangeText(floor.levelRange)}`;

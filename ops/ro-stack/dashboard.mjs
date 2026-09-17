@@ -28,6 +28,7 @@ import {
   join,
   normalize,
   relative,
+  resolve,
 } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +77,10 @@ import {
   nearestSupplyHubForMap,
   supplyHubs,
 } from './grind-hub-routing.mjs';
+import {
+  loadWarpGraph,
+  planWebRelocation,
+} from './persistent-agent/map-route.mjs';
 import {
   CharacterProjectionCache,
   CharacterViewerRegistry,
@@ -273,6 +278,21 @@ const physicalMapGraph = buildPhysicalMapGraph(
   await readFile(openKorePortalsPath, 'utf8'),
 );
 const mapRoutingIndex = JSON.parse(await readFile(mapInfoIndexPath, 'utf8'));
+
+// W4: physical warp topology of the LIVE rAthena map server, used only to
+// resolve a Web-selected SERVER_AGENT destination into an explicit route. The
+// map server remains the only movement / transition authority.
+const rAthenaRuntimeRoot = process.env.RO_RATHENA_ROOT
+  ? resolve(process.env.RO_RATHENA_ROOT)
+  : join(runtime, 'rathena');
+let serverAgentWarpGraphPromise = null;
+function serverAgentWarpGraph() {
+  if (!serverAgentWarpGraphPromise)
+    serverAgentWarpGraphPromise = loadWarpGraph(rAthenaRuntimeRoot).catch(
+      () => new Map(),
+    );
+  return serverAgentWarpGraphPromise;
+}
 
 const webExperienceRegistry = JSON.parse(
   await readFile(webExperienceRegistryPath, 'utf8'),
@@ -1257,6 +1277,200 @@ async function queueCanaryAutomation(account, controller, body) {
   };
 }
 
+// W4 server-side relocation coordinator.
+//
+// The rAthena Persistent Agent deliberately forces CONTRACT navigation to resume
+// PERSISTENT_IDLE: a navigation started while farming is a pause/resume of the
+// SAME farm map (its resume fields are overwritten server-side), and one started
+// while idle ends idle. A Web farm-map CHANGE therefore cannot be a single
+// `start_navigation`. The server orchestrates only existing lifecycle commands:
+//
+//   STOP_FARM -> START_NAVIGATION(server-resolved route) -> (arrival) -> START_FARM(new target)
+//
+// The browser still sends only `mapId`. The Dashboard never walks the character,
+// never invents waypoints and never overrides ownership/revision CAS.
+const pendingRelocations = new Map();
+const RELOCATION_DEADLINE_MS = 180_000;
+
+function relocationAccount(pending) {
+  return { accountId: pending.accountId, characterId: pending.charId };
+}
+
+async function reconcileRelocations() {
+  for (const [charId, pending] of [...pendingRelocations]) {
+    if (pending.busy) continue;
+    if (Date.now() > pending.deadline) {
+      pendingRelocations.delete(charId);
+      console.warn(`WEB_RELOCATION_TIMEOUT char=${charId} stage=${pending.stage}`);
+      continue;
+    }
+    pending.busy = true;
+    try {
+      const [stateRow, live] = await Promise.all([
+        readAgentStateRow(charId),
+        readPersistentAgentLiveStatusView(charId),
+      ]);
+      if (
+        !stateRow ||
+        String(stateRow.controlOwner ?? '') !== SERVER_AGENT_OWNER
+      ) {
+        pendingRelocations.delete(charId);
+        continue;
+      }
+      const account = relocationAccount(pending);
+      const mode = String(stateRow.agentMode ?? '');
+      const currentMap = live?.fresh && live.map ? String(live.map) : null;
+      const revision = Number(stateRow.revision);
+
+      if (pending.stage === 'WAIT_IDLE') {
+        if (mode !== 'PERSISTENT_IDLE') continue;
+        await queueOwnershipCommand(
+          account,
+          charId,
+          { action: 'start_navigation', expectedRevision: revision },
+          { route: pending.route },
+        );
+        pending.stage = 'WAIT_ARRIVAL';
+        pending.attempts = 0;
+      } else if (pending.stage === 'WAIT_ARRIVAL') {
+        if (currentMap !== pending.targetMap || mode !== 'PERSISTENT_IDLE')
+          continue;
+        await queueOwnershipCommand(
+          account,
+          charId,
+          { action: 'start_farm', expectedRevision: revision },
+          {
+            targetMap: pending.targetMap,
+            mobId: pending.mobId,
+            lootEnabled: true,
+            survivalEnabled: true,
+            deathRecoveryEnabled: true,
+          },
+        );
+        pending.stage = 'WAIT_FARM';
+        pending.attempts = 0;
+      } else if (pending.stage === 'WAIT_FARM') {
+        if (mode === 'AUTO_FARM' && currentMap === pending.targetMap)
+          pendingRelocations.delete(charId);
+      }
+    } catch (error) {
+      pending.attempts = Number(pending.attempts ?? 0) + 1;
+      console.warn(
+        `WEB_RELOCATION_STEP_FAILED char=${charId} stage=${pending.stage} attempt=${pending.attempts}: ${error?.message ?? error}`,
+      );
+      if (pending.attempts > 6) pendingRelocations.delete(charId);
+    } finally {
+      pending.busy = false;
+    }
+  }
+}
+
+// W4 server-side adapter: turn a Web world-map selection into a SERVER_AGENT
+// relocation. The browser sends only `mapId`; the server resolves the farm mob
+// and the DIRECT route (rAthena warp topology), then hands the orchestration to
+// reconcileRelocations() above. No route waypoint, portal sequence or raw
+// command ever comes from the browser.
+async function queueServerAgentRelocation(account, controller, requestedMapId) {
+  const charId = Number(account.characterId);
+  const mapId = String(requestedMapId ?? '').trim();
+  if (!/^[a-z0-9_]{1,31}$/.test(mapId))
+    throw new HttpError(400, '無效的掛機地圖');
+  const map = mapRoutingIndex.maps?.[mapId];
+  if (!map?.availableForAfk || !map.unlocked || !map.selectable)
+    throw new HttpError(400, '此地圖尚未開放為掛機地圖');
+  const mobId = Number(
+    (map.primaryMonsters ?? []).find((monster) =>
+      Number.isSafeInteger(Number(monster?.id)),
+    )?.id,
+  );
+  if (!Number.isSafeInteger(mobId) || mobId <= 0)
+    throw new HttpError(409, 'farm_target_unresolved');
+
+  // The authoritative current position comes from the PA live-status read model.
+  const live = controller.liveStatus ?? null;
+  const currentMap = live?.fresh && live.map ? String(live.map) : null;
+  if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
+
+  // Phase 3 route policy: a Web map change is DIRECT. Supply / storage /
+  // save-point needs are owned by the Persistent Agent supply subsystem; they
+  // are never turned into an automatic town / Kafra detour here.
+  const plan = planWebRelocation(
+    await serverAgentWarpGraph(),
+    currentMap,
+    mapId,
+  );
+  const grindTarget = {
+    mapId,
+    mobId,
+    name: map.name ?? mapId,
+    levelRange: map.levelRange ?? null,
+    updatedAt: Date.now(),
+  };
+  await writeJsonAtomic(
+    join(instancesRoot, instanceId(account.accountId), 'grind-target.json'),
+    grindTarget,
+  );
+  observationConfigCache.delete(`grind:${Number(account.accountId)}`);
+
+  if (!plan.route) {
+    if (plan.reason !== 'already_at_destination')
+      throw new HttpError(409, plan.reason ?? 'route_unavailable');
+    pendingRelocations.delete(charId);
+    const command = await queueOwnershipCommand(
+      account,
+      charId,
+      { action: 'start_farm', expectedRevision: Number(controller.revision) },
+      {
+        targetMap: mapId,
+        mobId,
+        lootEnabled: true,
+        survivalEnabled: true,
+        deathRecoveryEnabled: true,
+      },
+    );
+    return {
+      policy: plan.policy,
+      route: null,
+      reason: plan.reason,
+      targetMap: mapId,
+      mobId,
+      command,
+      grindTarget,
+    };
+  }
+
+  const farmActive =
+    Boolean(controller.agentMode) && controller.agentMode !== 'PERSISTENT_IDLE';
+  let command = null;
+  if (farmActive) {
+    command = await queueOwnershipCommand(account, charId, {
+      action: 'stop_farm',
+      expectedRevision: Number(controller.revision),
+    });
+  }
+  pendingRelocations.set(charId, {
+    accountId: Number(account.accountId),
+    charId,
+    targetMap: mapId,
+    mobId,
+    route: plan.route,
+    stage: 'WAIT_IDLE',
+    attempts: 0,
+    busy: false,
+    deadline: Date.now() + RELOCATION_DEADLINE_MS,
+  });
+  return {
+    policy: plan.policy,
+    route: plan.route,
+    targetMap: mapId,
+    mobId,
+    command,
+    grindTarget,
+  };
+}
+// ---------------------------------------------------------------------------
+
+
 async function getOwnershipCommand(account, charId, commandId) {
   if (
     Number(account.characterId) !== charId ||
@@ -1271,7 +1485,12 @@ async function getOwnershipCommand(account, charId, commandId) {
   return command;
 }
 
-async function queueOwnershipCommand(account, charId, body) {
+async function queueOwnershipCommand(
+  account,
+  charId,
+  body,
+  serverResolvedPayload = null,
+) {
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict');
   const action = String(body.action ?? '');
@@ -1300,7 +1519,11 @@ async function queueOwnershipCommand(account, charId, body) {
   if (!commandIdPattern.test(commandId))
     throw new HttpError(422, 'invalid_command_id');
   let payloadObject = {};
-  if (action === 'start_farm') {
+  if (serverResolvedPayload) {
+    // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
+    // reaches this branch; the browser still never supplies route waypoints.
+    payloadObject = serverResolvedPayload;
+  } else if (action === 'start_farm') {
     const targetMap = String(body.targetMap ?? '');
     const mobId = Number(body.mobId);
     if (!/^[a-z0-9_]{1,31}$/.test(targetMap) || !Number.isSafeInteger(mobId) || mobId <= 0)
@@ -6543,6 +6766,28 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
+      const charId = Number(account.characterId);
+      const controllerStatus = await readCharacterControllerStatus(
+        account,
+        charId,
+        { includeFarmTarget: false },
+      );
+      if (
+        controllerStatus.available &&
+        controllerStatus.controller === SERVER_AGENT_OWNER
+      )
+        return json(
+          response,
+          202,
+          await queueServerAgentRelocation(account, controllerStatus, body.mapId),
+        );
+      if (
+        !controllerStatus.available &&
+        controllerStatus.unavailableReason === 'agent_status_unavailable'
+      )
+        return json(response, 503, {
+          error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+        });
       return json(response, 202, {
         grindTarget: await saveGrindTarget(account, body.mapId),
       });
@@ -6643,6 +6888,12 @@ createServer((request, response) =>
   ),
 ).listen(port, host, async () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
+  // W4 relocation coordinator runs in every mode: it only ever advances a Web
+  // map selection that a SERVER_AGENT canary character actually made.
+  const relocationTimer = setInterval(() => {
+    void reconcileRelocations();
+  }, 1000);
+  relocationTimer.unref();
   if (isolatedLatencyTrace) {
     console.log('WEB_LATENCY_TRACE_ISOLATED: automation recovery disabled');
     return;
