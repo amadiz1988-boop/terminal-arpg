@@ -1,0 +1,13 @@
+[
+  { "id": "equipment-window-background", "archive": "data.grf", "pathSuffix": "basic_interface\\equipwin_bg.bmp", "outputName": "equipwin_bg.bmp" },
+  { "id": "equipment-window-background-2", "archive": "data.grf", "pathSuffix": "basic_interface\\equipwin_bg2.bmp", "outputName": "equipwin_bg2.bmp" },
+  { "id": "equipment-window-background-3", "archive": "data.grf", "pathSuffix": "basic_interface\\equipwin_bg3.bmp", "outputName": "equipwin_bg3.bmp" },
+  { "id": "equipment-window-special", "archive": "data.grf", "pathSuffix": "basic_interface\\equipwin_special.bmp", "outputName": "equipwin_special.bmp" },
+  { "id": "equipment-window-costume", "archive": "data.grf", "pathSuffix": "basic_interface\\equipwin_costume.bmp", "outputName": "equipwin_costume.bmp" },
+  { "id": "equipment-rotate-left-normal", "archive": "data.grf", "pathSuffix": "equip_preview\\chr_arrow_rotate_l_out.bmp", "outputName": "chr_arrow_rotate_l_out.bmp" },
+  { "id": "equipment-rotate-left-hover", "archive": "data.grf", "pathSuffix": "equip_preview\\chr_arrow_rotate_l_over.bmp", "outputName": "chr_arrow_rotate_l_over.bmp" },
+  { "id": "equipment-rotate-left-pressed", "archive": "data.grf", "pathSuffix": "equip_preview\\chr_arrow_rotate_l_press.bmp", "outputName": "chr_arrow_rotate_l_press.bmp" },
+  { "id": "equipment-rotate-right-normal", "archive": "data.grf", "pathSuffix": "equip_preview\\chr_arrow_rotate_r_out.bmp", "outputName": "chr_arrow_rotate_r_out.bmp" },
+  { "id": "equipment-rotate-right-hover", "archive": "data.grf", "pathSuffix": "equip_preview\\chr_arrow_rotate_r_over.bmp", "outputName": "chr_arrow_rotate_r_over.bmp" },
+  { "id": "equipment-rotate-right-pressed", "archive": "data.grf", "pathSuffix": "equip_preview\\chr_arrow_rotate_r_press.bmp", "outputName": "chr_arrow_rotate_r_press.bmp" }
+]

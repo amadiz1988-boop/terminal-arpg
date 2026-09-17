@@ -1900,13 +1900,7 @@ function layerAnchorOffset(asset, reference, direction, frame) {
     : { x: 0, y: 0 };
 }
 
-function paintShowcaseLayer(
-  element,
-  asset,
-  frame,
-  source = asset?.src,
-  anchorReference = null,
-) {
+function paintShowcaseLayer(element, asset, pose, source = asset?.src) {
   if (!element) return false;
   if (!asset || !source) {
     delete element.dataset.showcaseFrame;
@@ -1914,25 +1908,47 @@ function paintShowcaseLayer(
     element.style.transform = '';
     return false;
   }
-  const count = Math.max(
-    1,
-    Number(asset.frameCounts?.[characterShowcase.direction] ?? 1),
-  );
-  const safeFrame = Math.max(0, frame) % count;
+  // Single canonical pose: every body/hair/equipment layer renders the exact
+  // frame index and direction the body is rendering. A layer never advances its
+  // own animation clock, so it cannot lag or drift a state behind the body; if
+  // it has fewer authored frames it holds the closest valid frame instead of
+  // cycling independently off the head.
+  const count = Math.max(1, Number(asset.frameCounts?.[pose.direction] ?? 1));
+  const safeFrame = Math.min(pose.frame, count - 1);
   const anchor = layerAnchorOffset(
     asset,
-    anchorReference,
-    characterShowcase.direction,
+    pose.bodyAsset,
+    pose.direction,
     safeFrame,
   );
-  const frameKey = `${source}|${characterShowcase.direction}|${safeFrame}|${anchor.x}|${anchor.y}`;
+  const frameKey = `${source}|${pose.direction}|${safeFrame}|${anchor.x}|${anchor.y}`;
   if (element.dataset.showcaseFrame !== frameKey) {
     element.dataset.showcaseFrame = frameKey;
     element.style.backgroundImage = `url("${source}")`;
-    element.style.backgroundPosition = `${-safeFrame * 96}px ${-characterShowcase.direction * 160}px`;
+    element.style.backgroundPosition = `${-safeFrame * 96}px ${-pose.direction * 160}px`;
     element.style.transform = `translate(${anchor.x}px, ${anchor.y}px)`;
   }
   return true;
+}
+
+// Authoritative pose state for the paperdoll. Action, direction, frame index
+// and the body anchor are resolved exactly once per render, and every layer is
+// painted against this single object.
+function showcasePose(now = performance.now()) {
+  const layers = currentShowcaseLayers();
+  const bodyAsset = showcaseAsset(layers.body, characterShowcase.action);
+  const direction = characterShowcase.direction;
+  const frameCount = Math.max(
+    1,
+    Number(bodyAsset?.frameCounts?.[direction] ?? 1),
+  );
+  const frame = ['stand', 'sit'].includes(characterShowcase.action)
+    ? 0
+    : Math.floor(
+        (now - characterShowcase.actionStartedAt) /
+          Math.max(25, Number(bodyAsset?.delay ?? 100)),
+      ) % frameCount;
+  return { action: characterShowcase.action, direction, frame, frameCount, bodyAsset, layers };
 }
 
 function renderCharacterShowcase(now = performance.now()) {
@@ -1944,112 +1960,90 @@ function renderCharacterShowcase(now = performance.now()) {
     stage.classList.add('showcase-fallback');
     return;
   }
-  const { body, hair, headTop, headMid, headLow, weapon, shield } = currentShowcaseLayers();
-  const bodyAsset = showcaseAsset(body, characterShowcase.action);
-  const bodyCount = Math.max(
-    1,
-    Number(bodyAsset?.frameCounts?.[characterShowcase.direction] ?? 1),
-  );
-  const frame = ['stand', 'sit'].includes(characterShowcase.action)
-    ? 0
-    : Math.floor(
-        (now - characterShowcase.actionStartedAt) /
-          Math.max(25, Number(bodyAsset?.delay ?? 100)),
-      ) % bodyCount;
+  const pose = showcasePose(now);
+  const { hair, headTop, headMid, headLow, weapon, shield } = pose.layers;
   const bodyReady = paintShowcaseLayer(
     $('#paperdollBodyLayer'),
-    bodyAsset,
-    frame,
+    pose.bodyAsset,
+    pose,
   );
-  const hairAsset = showcaseAsset(hair, characterShowcase.action);
+  const hairAsset = showcaseAsset(hair, pose.action);
   paintShowcaseLayer(
     $('#paperdollHairBackLayer'),
     hairAsset,
-    frame,
+    pose,
     hairAsset?.backSrc,
-    bodyAsset,
   );
   const hairReady = paintShowcaseLayer(
     $('#paperdollHairFrontLayer'),
     hairAsset,
-    frame,
+    pose,
     hairAsset?.frontSrc,
-    bodyAsset,
   );
-  const headTopAsset = showcaseAsset(headTop, characterShowcase.action);
-  const headMidAsset = showcaseAsset(headMid, characterShowcase.action);
-  const headLowAsset = showcaseAsset(headLow, characterShowcase.action);
+  const headTopAsset = showcaseAsset(headTop, pose.action);
+  const headMidAsset = showcaseAsset(headMid, pose.action);
+  const headLowAsset = showcaseAsset(headLow, pose.action);
   paintShowcaseLayer(
     $('#paperdollHeadBackLayer'),
     headTopAsset,
-    frame,
+    pose,
     headTopAsset?.backSrc,
-    bodyAsset,
   );
   paintShowcaseLayer(
     $('#paperdollHeadFrontLayer'),
     headTopAsset,
-    frame,
+    pose,
     headTopAsset?.frontSrc,
-    bodyAsset,
   );
   paintShowcaseLayer(
     $('#paperdollHeadMidBackLayer'),
     headMidAsset,
-    frame,
+    pose,
     headMidAsset?.backSrc,
-    bodyAsset,
   );
   paintShowcaseLayer(
     $('#paperdollHeadMidFrontLayer'),
     headMidAsset,
-    frame,
+    pose,
     headMidAsset?.frontSrc,
-    bodyAsset,
   );
   paintShowcaseLayer(
     $('#paperdollHeadLowBackLayer'),
     headLowAsset,
-    frame,
+    pose,
     headLowAsset?.backSrc,
-    bodyAsset,
   );
   paintShowcaseLayer(
     $('#paperdollHeadLowFrontLayer'),
     headLowAsset,
-    frame,
+    pose,
     headLowAsset?.frontSrc,
-    bodyAsset,
   );
-  const weaponAsset = showcaseAsset(weapon, characterShowcase.action);
+  const weaponAsset = showcaseAsset(weapon, pose.action);
   paintShowcaseLayer(
     $('#paperdollWeaponBackLayer'),
     weaponAsset,
-    frame,
+    pose,
     weaponAsset?.backSrc,
-    bodyAsset,
   );
   paintShowcaseLayer(
     $('#paperdollWeaponFrontLayer'),
     weaponAsset,
-    frame,
+    pose,
     weaponAsset?.frontSrc,
-    bodyAsset,
   );
-  const shieldAsset = showcaseAsset(shield, characterShowcase.action);
+  const shieldAsset = showcaseAsset(shield, pose.action);
   paintShowcaseLayer(
     $('#paperdollShieldBackLayer'),
     shieldAsset,
-    frame,
+    pose,
     shieldAsset?.backSrc,
-    bodyAsset,
   );
   paintShowcaseLayer(
     $('#paperdollShieldFrontLayer'),
     shieldAsset,
-    frame,
+    pose,
     shieldAsset?.frontSrc,
-    bodyAsset,
   );
   stage.classList.toggle('showcase-fallback', !(bodyReady && hairReady));
   const uiSignature = `${c.name}|${characterShowcase.action}|${characterShowcase.direction}`;

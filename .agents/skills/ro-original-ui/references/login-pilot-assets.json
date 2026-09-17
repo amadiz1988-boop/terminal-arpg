@@ -1,0 +1,32 @@
+[
+  {
+    "id": "grf-login-window",
+    "archive": "data.grf",
+    "pathSuffix": "login_interface\\win_login.bmp",
+    "outputName": "win_login.bmp"
+  },
+  {
+    "id": "grf-login-connect-normal",
+    "archive": "data.grf",
+    "pathSuffix": "login_interface\\btn_connect_a.bmp",
+    "outputName": "btn_connect_a.bmp"
+  },
+  {
+    "id": "grf-login-connect-pressed",
+    "archive": "data.grf",
+    "pathSuffix": "login_interface\\btn_connect_b.bmp",
+    "outputName": "btn_connect_b.bmp"
+  },
+  {
+    "id": "grf-login-save-off",
+    "archive": "data.grf",
+    "pathSuffix": "login_interface\\chk_saveoff.bmp",
+    "outputName": "chk_saveoff.bmp"
+  },
+  {
+    "id": "grf-login-save-on",
+    "archive": "data.grf",
+    "pathSuffix": "login_interface\\chk_saveon.bmp",
+    "outputName": "chk_saveon.bmp"
+  }
+]

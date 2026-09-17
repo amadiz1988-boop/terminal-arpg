@@ -1,0 +1,14 @@
+[
+  {
+    "id": "character-select-window",
+    "archive": "data.grf",
+    "pathSuffix": "login_interface\\win_select2.bmp",
+    "outputName": "win_select2.bmp"
+  },
+  {
+    "id": "character-select-box",
+    "archive": "data.grf",
+    "pathSuffix": "login_interface\\box_select.bmp",
+    "outputName": "box_select.bmp"
+  }
+]

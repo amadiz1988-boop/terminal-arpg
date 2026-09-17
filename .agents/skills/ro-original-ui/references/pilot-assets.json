@@ -1,0 +1,56 @@
+[
+  {
+    "id": "tab_generic_left",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_l.bmp",
+    "outputName": "tab_l.bmp"
+  },
+  {
+    "id": "tab_generic_middle",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_m.bmp",
+    "outputName": "tab_m.bmp"
+  },
+  {
+    "id": "tab_generic_right",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_r.bmp",
+    "outputName": "tab_r.bmp"
+  },
+  {
+    "id": "tab_active_left",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_a_l.bmp",
+    "outputName": "tab_a_l.bmp"
+  },
+  {
+    "id": "tab_active_middle",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_a_m.bmp",
+    "outputName": "tab_a_m.bmp"
+  },
+  {
+    "id": "tab_active_right",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_a_r.bmp",
+    "outputName": "tab_a_r.bmp"
+  },
+  {
+    "id": "tab_quest_state_1",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_que_01.bmp",
+    "outputName": "tab_que_01.bmp"
+  },
+  {
+    "id": "tab_quest_state_2",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_que_02.bmp",
+    "outputName": "tab_que_02.bmp"
+  },
+  {
+    "id": "tab_quest_state_3",
+    "archive": "data.grf",
+    "pathSuffix": "basic_interface\\tab_que_03.bmp",
+    "outputName": "tab_que_03.bmp"
+  }
+]
