@@ -1,0 +1,9 @@
+// P2I native Eden 26/40 field-mentor bridge.
+//
+// Stable ASCII identities for the rAthena Eden field mentors. The upstream
+// scripts (`Eden Member Karl#para05`, `Eden Member Hooksha`) own every quest
+// rule (para_suv01 phase, `changequest`, heals); these duplicate() aliases only
+// give the Persistent Agent's ASCII-only dialog payload a stable name at the
+// same cells. Nothing here mutates quest state.
+pay_arche,41,136,3	duplicate(Eden Member Karl#para05)	terminal_eden_karl	4_M_01
+in_orcs01,38,175,3	duplicate(Eden Member Hooksha)	terminal_eden_hooksha	4_M_01

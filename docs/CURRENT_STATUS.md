@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-09-18 P2I Eden 26/40 原生任務進度驗收
+
+- 新增 `ops/ro-stack/templates/terminal_eden_mentors.txt`：`Eden Member Karl#para05`（pay_arche 41,136）與 `Eden Member Hooksha`（in_orcs01 38,175）的 ASCII `duplicate()` alias（`terminal_eden_karl`／`terminal_eden_hooksha`），供 SERVER_AGENT 對話 payload 使用；未新增 PA primitive（既有 dialog bridge + `dialog_input` 已足夠）。
+- 隔離驗收（全新 clone，來源 char 150067 baseline + 完整 Eden 狀態重置；目標任務未完成、獎勵未領、無 checkpoint、無殘留變數）：EDEN_26 `terminal_eden_karl` 8×`dialog_next` → `para_suv01 13→14`、`changequest 7138→7139`；EDEN_40 `terminal_eden_hooksha` 7×`dialog_next` → `24→25`、`7147→7148`。重送不重複推進（`quest_idempotency=PASS`），release＋隔離 map-server 重啟＋重新接手後 checkpoint 保留（`quest_resume=PASS`）。OpenKore controller 0、dual authority 0、production 未觸碰。
+- `EDEN_26/40_NATIVE_QUEST_PROGRESS=PASS`；`EDEN_TASK` 可依序關閉（EDEN_12 原生、membership PASS、26/40 PASS、fallback 0）→ `AFTER=5`。未提交的 `dashboard.mjs` 變更仍保留、未納入 commit。
+
 ## 2026-09-18 P2I Eden 會員資格原生路徑
 
 - 新增通用 native 對話 primitive `dialog_input`（PA `sd->npc_str` + `npc_scriptcont`，與 dialog_next/select 同一 WAIT_INPUT／revision CAS 閘），補齊 P2H 對話橋對使用 `input` 的官方腳本的支援；無任何任務／職業特例。
