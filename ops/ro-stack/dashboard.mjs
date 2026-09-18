@@ -795,6 +795,10 @@ const ownershipActions = new Set([
   'start_navigation',
   'equip_item',
   'unequip_item',
+  'allocate_stat_point',
+  'allocate_skill_point',
+  'use_item',
+  'card_insert',
   'talk_to_npc',
   'dialog_next',
   'dialog_select',
@@ -1375,6 +1379,10 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
   const jobId = Number(characterModel?.classId ?? stored.classId);
   const inventory = readModel ? serverAgentInventoryItems(readModel, jobId) : [];
   const skills = (readModel?.skills ?? []).map((skill) => ({
+    // Authoritative rAthena skill id, needed so an explicit skill-point command
+    // can target the same skill the Web is showing. The prerequisite/tree
+    // authority stays server-side; this is projection identity only.
+    id: skill.skillId,
     handle: skill.handle,
     level: skill.level,
     upgradable: skill.upgradable,
@@ -1798,6 +1806,50 @@ async function queueOwnershipCommand(
           throw new HttpError(422, 'invalid_transition');
         return portalTo ? { map, x, y, portalTo } : { map, x, y };
       }),
+    };
+  } else if (action === 'allocate_stat_point') {
+    // The browser names only the stat. It never sends the current value, the
+    // cost or the resulting value; rAthena derives all of those.
+    const stat = String(body.stat ?? '').toLowerCase();
+    if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
+      throw new HttpError(422, 'invalid_stat');
+    payloadObject = { stat };
+  } else if (action === 'allocate_skill_point') {
+    // The browser asks for one more level only; it never dictates the result.
+    const skillId = Number(body.skillId);
+    if (!Number.isSafeInteger(skillId) || skillId <= 0 || skillId > 65535)
+      throw new HttpError(422, 'invalid_skill');
+    payloadObject = { skillId };
+  } else if (action === 'use_item') {
+    const itemId = Number(body.itemId);
+    const inventoryIndex = Number(body.inventoryIndex);
+    const inventoryGeneration = Number(body.inventoryGeneration);
+    if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 4294967295 ||
+        !Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 || inventoryIndex >= 100 ||
+        !Number.isSafeInteger(inventoryGeneration) || inventoryGeneration < 0)
+      throw new HttpError(422, 'invalid_item_identity');
+    payloadObject = { itemId, inventoryIndex, inventoryGeneration };
+  } else if (action === 'card_insert') {
+    // Both rows are authoritative rAthena inventory identities. The Web never
+    // sends a slot number, resulting item or card order.
+    const cardItemId = Number(body.cardItemId);
+    const cardInventoryIndex = Number(body.cardInventoryIndex);
+    const targetItemId = Number(body.targetItemId);
+    const targetInventoryIndex = Number(body.targetInventoryIndex);
+    const inventoryGeneration = Number(body.inventoryGeneration);
+    if (!Number.isSafeInteger(cardItemId) || cardItemId <= 0 || cardItemId > 4294967295 ||
+        !Number.isSafeInteger(targetItemId) || targetItemId <= 0 || targetItemId > 4294967295 ||
+        !Number.isSafeInteger(cardInventoryIndex) || cardInventoryIndex < 0 || cardInventoryIndex >= 100 ||
+        !Number.isSafeInteger(targetInventoryIndex) || targetInventoryIndex < 0 || targetInventoryIndex >= 100 ||
+        cardInventoryIndex === targetInventoryIndex ||
+        !Number.isSafeInteger(inventoryGeneration) || inventoryGeneration < 0)
+      throw new HttpError(422, 'invalid_item_identity');
+    payloadObject = {
+      cardItemId,
+      cardInventoryIndex,
+      targetItemId,
+      targetInventoryIndex,
+      inventoryGeneration,
     };
   } else if (action === 'talk_to_npc') {
     const npcName = String(body.npcName ?? '');
@@ -3863,15 +3915,47 @@ async function queueItemAction(account, input) {
   if (!item) throw new Error('遊戲伺服器尚未同步此道具');
   const serverAgent = snapshot?.serverAgentReadModel === true;
   if (action === 'card') {
-    if (serverAgent) throw new Error('SERVER_AGENT 尚未支援卡片插入');
     const targetBinId = Number(input.targetBinId),
       requestedTargetKey = String(input.targetItemKey ?? ''),
+      requestedTargetIndex = Number(input.targetInventoryIndex),
+      hasTargetIndex =
+        Number.isInteger(requestedTargetIndex) && requestedTargetIndex >= 0,
       target = findInventoryEntry(
         snapshot?.inventory,
         requestedTargetKey,
         targetBinId,
-        Number.NaN,
+        hasTargetIndex ? requestedTargetIndex : Number.NaN,
       );
+    if (serverAgent) {
+      // Authoritative SERVER_AGENT card insert: the card row and the target
+      // equipment row are both rAthena inventory identities and the native
+      // pc_insert_card path decides compatibility, slot and result.
+      if (
+        !Number.isInteger(item.inventoryIndex) ||
+        !target ||
+        !Number.isInteger(target.inventoryIndex) ||
+        item.inventoryIndex === target.inventoryIndex
+      )
+        throw new Error('SERVER_AGENT 卡片或裝備索引不可用');
+      const charId = Number(account.characterId),
+        stateRow = await readAgentStateRow(charId);
+      if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+      const inventoryGeneration = Number.isSafeInteger(
+        Number(input.inventoryGeneration),
+      )
+        ? Number(input.inventoryGeneration)
+        : Number(item.inventoryGeneration ?? 0);
+      return await queueOwnershipCommand(account, charId, {
+        action: 'card_insert',
+        expectedRevision: Number(stateRow.revision),
+        commandId: input.commandId,
+        cardItemId: Number(item.itemId),
+        cardInventoryIndex: Number(item.inventoryIndex),
+        targetItemId: Number(target.itemId),
+        targetInventoryIndex: Number(target.inventoryIndex),
+        inventoryGeneration,
+      });
+    }
     const cardDefinition = resolveItemAsset(item.itemId);
     const targetDefinition = target ? resolveItemAsset(target.itemId) : null;
     const allowedLocations = new Set(cardDefinition?.equipLocations ?? []);
@@ -3906,9 +3990,8 @@ async function queueItemAction(account, input) {
       ),
     );
   }
-  if (action === 'use' && !item.usable) throw new Error('此道具無法使用');
-  if (serverAgent && action === 'use')
-    throw new Error('SERVER_AGENT 尚未支援道具使用');
+  if (!serverAgent && action === 'use' && !item.usable)
+    throw new Error('此道具無法使用');
   const equipRestriction = equipmentRestriction(
     item.itemId,
     snapshot.jobId,
@@ -3919,6 +4002,29 @@ async function queueItemAction(account, input) {
     throw new Error('此裝備目前無法穿上');
   if (action === 'unequip' && !item.equipped)
     throw new Error('此裝備目前未穿戴');
+  if (serverAgent && action === 'use') {
+    // Authoritative SERVER_AGENT item use: rAthena inventory index + generation,
+    // executed by native pc_useitem over persistent_agent_command. Native
+    // restrictions remain authoritative; the Web only names the row.
+    if (!Number.isInteger(item.inventoryIndex))
+      throw new Error('SERVER_AGENT 背包索引不可用');
+    const charId = Number(account.characterId),
+      stateRow = await readAgentStateRow(charId);
+    if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+    const inventoryGeneration = Number.isSafeInteger(
+      Number(input.inventoryGeneration),
+    )
+      ? Number(input.inventoryGeneration)
+      : Number(item.inventoryGeneration ?? 0);
+    return await queueOwnershipCommand(account, charId, {
+      action: 'use_item',
+      expectedRevision: Number(stateRow.revision),
+      commandId: input.commandId,
+      itemId: Number(item.itemId),
+      inventoryIndex: Number(item.inventoryIndex),
+      inventoryGeneration,
+    });
+  }
   if (serverAgent && (action === 'equip' || action === 'unequip')) {
     // Authoritative SERVER_AGENT equipment path: rAthena inventory index +
     // generation, executed by the Persistent Agent over persistent_agent_command.
@@ -5196,6 +5302,61 @@ async function saveSupplyCycle(account, input) {
   await queueCharacterCommand(account, 'supply_cycle_reload', '1');
   return settings;
 }
+// SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
+// native status-up path over persistent_agent_command. The browser supplies only
+// the stat name; the command revision is read from persistent_agent_state.
+async function queueServerAgentStatPoint(account, statName, input = {}) {
+  const charId = Number(account.characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    throw new HttpError(409, 'character_required');
+  const stat = String(statName ?? '').toLowerCase();
+  if (!baseStats.has(stat)) throw new HttpError(400, '無效的能力值');
+  const stateRow = await readAgentStateRow(charId);
+  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+  const command = await queueOwnershipCommand(account, charId, {
+    action: 'allocate_stat_point',
+    stat,
+    expectedRevision: Number(stateRow.revision),
+    commandId: input.commandId,
+  });
+  return {
+    commandId: command.commandId,
+    stat,
+    accepted: true,
+    rejected: false,
+    reason: null,
+    command,
+  };
+}
+
+// SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
+// revalidates the job skill tree, prerequisites, available points and maximum
+// level; the Web never dictates the resulting level.
+async function queueServerAgentSkillPoint(account, skillId, input = {}) {
+  const charId = Number(account.characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    throw new HttpError(409, 'character_required');
+  const numericSkillId = Number(skillId);
+  if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
+    throw new HttpError(400, '無效的技能');
+  const stateRow = await readAgentStateRow(charId);
+  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+  const command = await queueOwnershipCommand(account, charId, {
+    action: 'allocate_skill_point',
+    skillId: numericSkillId,
+    expectedRevision: Number(stateRow.revision),
+    commandId: input.commandId,
+  });
+  return {
+    commandId: command.commandId,
+    skillId: numericSkillId,
+    accepted: true,
+    rejected: false,
+    reason: null,
+    command,
+  };
+}
+
 async function allocateStatusPoint(account, statName, input = {}) {
   if (!baseStats.has(statName)) throw new Error('無效的能力值');
   const requestedCommandId = String(input?.commandId ?? '').toLowerCase(),
@@ -7044,8 +7205,35 @@ async function handleDashboardRequest(request, response) {
       return json(response, 404, { error: '語音訊息不存在' });
     }
     if (url.pathname === '/api/status-point' && request.method === 'POST') {
-      const body = await requestBody(request),
-        result = await allocateStatusPoint(
+      const body = await requestBody(request);
+      const statPointCharId = Number(account.characterId);
+      if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
+        // Controller-specific routing: a SERVER_AGENT character MUST use the
+        // rAthena-native Persistent Agent path. Never silently fall back to
+        // OpenKore when the agent state cannot be read.
+        const controllerStatus = await readCharacterControllerStatus(
+          account,
+          statPointCharId,
+          { includeFarmTarget: false },
+        );
+        if (
+          controllerStatus.available &&
+          controllerStatus.controller === SERVER_AGENT_OWNER
+        )
+          return json(
+            response,
+            202,
+            await queueServerAgentStatPoint(account, body.stat, body),
+          );
+        if (
+          !controllerStatus.available &&
+          controllerStatus.unavailableReason === 'agent_status_unavailable'
+        )
+          return json(response, 503, {
+            error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+          });
+      }
+      const result = await allocateStatusPoint(
           account,
           String(body.stat ?? ''),
           body,
@@ -7067,8 +7255,35 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/skill-point' && request.method === 'POST') {
-      const body = await requestBody(request),
-        skillId = Number(body.skillId),
+      const body = await requestBody(request);
+      const skillPointCharId = Number(account.characterId);
+      if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {
+        const controllerStatus = await readCharacterControllerStatus(
+          account,
+          skillPointCharId,
+          { includeFarmTarget: false },
+        );
+        if (
+          controllerStatus.available &&
+          controllerStatus.controller === SERVER_AGENT_OWNER
+        )
+          // The P2F `upgradable` flag is a presentation hint only: it carries no
+          // prerequisite metadata. The command is sent and rAthena's native
+          // skill-tree validation is the sole authority.
+          return json(
+            response,
+            202,
+            await queueServerAgentSkillPoint(account, body.skillId, body),
+          );
+        if (
+          !controllerStatus.available &&
+          controllerStatus.unavailableReason === 'agent_status_unavailable'
+        )
+          return json(response, 503, {
+            error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+          });
+      }
+      const skillId = Number(body.skillId),
         snapshot = await currentStatusSnapshot(instanceId(account.accountId)),
         commandOptions = validateCharacterCommandRevision(
           body,
@@ -7163,8 +7378,39 @@ async function handleDashboardRequest(request, response) {
         await queueEdenTask(account, String(body.taskId ?? '')),
       );
     }
-    if (url.pathname === '/api/status-reset' && request.method === 'POST')
+    if (url.pathname === '/api/status-reset' && request.method === 'POST') {
+      const resetCharId = Number(account.characterId);
+      if (Number.isSafeInteger(resetCharId) && resetCharId > 0) {
+        const controllerStatus = await readCharacterControllerStatus(
+          account,
+          resetCharId,
+          { includeFarmTarget: false },
+        );
+        if (
+          controllerStatus.available &&
+          controllerStatus.controller === SERVER_AGENT_OWNER
+        )
+          // The legacy reset button is a GM/test cheat (`@resetstat`). Product
+          // policy forbids exposing it, and P2G has no sanctioned player-native
+          // single-command reset (the native player path is the 5,000z Reset
+          // Girl NPC, which is NPC/quest orchestration). Fail explicitly instead
+          // of silently falling back to OpenKore or recreating @resetstat.
+          return json(response, 409, {
+            error: 'STATUS_RESET_PRODUCT_POLICY_REQUIRED',
+            code: 'STATUS_RESET_PRODUCT_POLICY_REQUIRED',
+            detail:
+              'SERVER_AGENT 能力重置需要產品決策：不得使用 @resetstat；原生玩家路徑為 Reset NPC（需 NPC 任務流程）。',
+          });
+        if (
+          !controllerStatus.available &&
+          controllerStatus.unavailableReason === 'agent_status_unavailable'
+        )
+          return json(response, 503, {
+            error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+          });
+      }
       return json(response, 202, await resetStatusPoints(account));
+    }
     if (url.pathname === '/api/item-action' && request.method === 'POST') {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });

@@ -614,6 +614,12 @@ let authenticated = false,
   gameEntryBootstrap = null,
   selectedCardBinId = null,
   selectedCardItemKey = null,
+  // Authoritative (SERVER_AGENT) identity of the selected card. Kept alongside
+  // the OpenKore binId/itemKey identity so the card merge request can carry the
+  // rAthena inventory index + generation + item id when the read model is used.
+  selectedCardInventoryIndex = null,
+  selectedCardInventoryGeneration = null,
+  selectedCardItemId = 0,
   cardArtPreviewAnchor = null,
   cardArtPreviewReturnFocus = null,
   cardArtPreviewHideTimer = null,
@@ -1728,7 +1734,7 @@ function compatibleCardTargets(cardItem) {
     if (
       item.category !== 'equipment' ||
       !item.equippable ||
-      (!item.itemKey && !Number.isInteger(item.binId))
+      (!item.itemKey && !Number.isInteger(item.binId) && !Number.isInteger(item.inventoryIndex))
     ) return [];
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
     const slots = Number(equipment?.slots ?? item.slots ?? 0);
@@ -1748,6 +1754,9 @@ function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {
   if (clearSelection) {
     selectedCardBinId = null;
     selectedCardItemKey = null;
+    selectedCardInventoryIndex = null;
+    selectedCardInventoryGeneration = null;
+    selectedCardItemId = 0;
     document.querySelectorAll('.inventory-item.card-selected')
       .forEach((entry) => entry.classList.remove('card-selected'));
   }
@@ -1759,8 +1768,18 @@ function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {
 function openCardMergeDialog(cardNode) {
   const binId = cardNode.dataset.binId === '' ? NaN : Number(cardNode.dataset.binId);
   const itemKey = cardNode.dataset.itemKey || '';
+  const inventoryIndex =
+    cardNode.dataset.inventoryIndex === ''
+      ? NaN
+      : Number(cardNode.dataset.inventoryIndex);
+  const hasAuthoritativeIndex =
+    Number.isInteger(inventoryIndex) && inventoryIndex >= 0;
   const cardItem = inventoryItems.find((entry) =>
-    itemKey ? entry.itemKey === itemKey : entry.binId === binId);
+    itemKey
+      ? entry.itemKey === itemKey
+      : hasAuthoritativeIndex
+        ? entry.inventoryIndex === inventoryIndex
+        : entry.binId === binId);
   if (!cardItem) {
     setItemActionNotice('遊戲伺服器尚未同步此卡片');
     return;
@@ -1768,6 +1787,12 @@ function openCardMergeDialog(cardNode) {
   const resolvedCard = window.roAssetResolver?.resolveItemAsset(cardItem);
   selectedCardBinId = binId;
   selectedCardItemKey = itemKey;
+  selectedCardInventoryIndex = hasAuthoritativeIndex ? inventoryIndex : null;
+  selectedCardInventoryGeneration =
+    cardNode.dataset.inventoryGeneration === ''
+      ? null
+      : Number(cardNode.dataset.inventoryGeneration);
+  selectedCardItemId = Number(cardItem.itemId ?? 0);
   document.querySelectorAll('.inventory-item.card-selected')
     .forEach((entry) => entry.classList.toggle('card-selected', entry === cardNode));
   $('#cardMergeTitle').textContent = `插入 ${resolvedCard?.name ?? cardItem.name}`;
@@ -1791,10 +1816,15 @@ function openCardMergeDialog(cardNode) {
         const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
           .find((node) => item.itemKey
             ? node.dataset.itemKey === item.itemKey
-            : Number(node.dataset.binId) === Number(item.binId));
+            : Number.isInteger(item.inventoryIndex)
+              ? Number(node.dataset.inventoryIndex) === Number(item.inventoryIndex)
+              : Number(node.dataset.binId) === Number(item.binId));
         if (!target) {
           selectedCardBinId = null;
           selectedCardItemKey = null;
+          selectedCardInventoryIndex = null;
+          selectedCardInventoryGeneration = null;
+          selectedCardItemId = 0;
           setItemActionNotice('裝備資料已更新，請重新選擇卡片');
           return;
         }
@@ -5403,6 +5433,9 @@ function renderInventoryList(target, category) {
         : window.roAssetResolver?.resolveItemAsset(item);
       node.dataset.binId = item.binId ?? '';
       node.dataset.itemKey = item.itemKey ?? '';
+      node.dataset.itemId = Number.isInteger(Number(item.itemId))
+        ? String(item.itemId)
+        : '';
       node.dataset.inventoryIndex = Number.isInteger(item.inventoryIndex)
         ? String(item.inventoryIndex)
         : '';
@@ -8450,6 +8483,9 @@ async function confirmItemAction(
   if (confirmed && action === 'card') {
     selectedCardBinId = null;
     selectedCardItemKey = null;
+    selectedCardInventoryIndex = null;
+    selectedCardInventoryGeneration = null;
+    selectedCardItemId = 0;
   }
   void refresh();
   return confirmed;
@@ -8543,6 +8579,15 @@ document.addEventListener('dblclick', async (event) => {
     setEquipment(lastState.character, optimisticEquipment);
   }
   pendingItemCommands.add(pendingKey);
+  // SERVER_AGENT card merge needs both authoritative inventory identities. The
+  // OpenKore path keeps using binId/itemKey and never sets these.
+  const cardAuthoritative =
+    action === 'card' &&
+    Number.isInteger(selectedCardInventoryIndex) &&
+    hasAuthoritativeIndex;
+  const cardGeneration = Number.isInteger(selectedCardInventoryGeneration)
+    ? selectedCardInventoryGeneration
+    : inventoryGeneration;
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -8554,15 +8599,32 @@ document.addEventListener('dblclick', async (event) => {
             binId: action === 'card' ? cardBinId : binId,
             itemKey: action === 'card' ? selectedCardItemKey : itemKey,
             inventoryIndex:
-              action !== 'card' && hasAuthoritativeIndex
-                ? inventoryIndex
-                : undefined,
+              action === 'card'
+                ? cardAuthoritative
+                  ? selectedCardInventoryIndex
+                  : undefined
+                : hasAuthoritativeIndex
+                  ? inventoryIndex
+                  : undefined,
             inventoryGeneration:
-              action !== 'card' && hasAuthoritativeIndex
-                ? inventoryGeneration
-                : undefined,
+              action === 'card'
+                ? cardAuthoritative
+                  ? cardGeneration
+                  : undefined
+                : hasAuthoritativeIndex
+                  ? inventoryGeneration
+                  : undefined,
+            cardItemId: cardAuthoritative ? selectedCardItemId : undefined,
+            cardInventoryIndex: cardAuthoritative
+              ? selectedCardInventoryIndex
+              : undefined,
             targetBinId: action === 'card' ? binId : undefined,
             targetItemKey: action === 'card' ? itemKey : undefined,
+            targetItemId:
+              action === 'card' && item.dataset.itemId !== ''
+                ? Number(item.dataset.itemId)
+                : undefined,
+            targetInventoryIndex: cardAuthoritative ? inventoryIndex : undefined,
             ...characterCommandMeta('inventory'),
           }),
         });

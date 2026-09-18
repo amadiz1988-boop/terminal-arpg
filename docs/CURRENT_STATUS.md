@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-18 SERVER_AGENT 玩家操作（P2G）
+
+- SERVER_AGENT 角色的能力配點、技能配點、道具使用與卡片插入改走 canonical `persistent_agent_command`，由 rAthena 原生 `pc_statusup`／`pc_calc_skilltree`＋`pc_skillup`／`pc_useitem`／`pc_insert_card` 驗證並執行；Web 不再經 OpenKore `.cmd`。
+- 背包身分沿用 P2F `inventory_index` + `inventory_generation`；技能配點不再信任唯讀 `upgradable` 旗標，前置／職業樹一律由伺服器重驗。
+- `POST /api/status-reset` 對 SERVER_AGENT 明確回 `409 STATUS_RESET_PRODUCT_POLICY_REQUIRED`：既有按鈕等同 `@resetstat` GM 測試指令，原生玩家路徑為需 NPC 流程的 Reset NPC，須先由產品決策，不得由 SERVER_AGENT 重造 `@resetstat`。
+- 隔離驗收：`.tmp-pa-iso-runtime/p2g-player-mutations.result.json`，22/22 PASS，OpenKore process = 0，production 未觸碰。
+
 ## 2026-09-13 地圖情報隨目前地圖更新
 
 - 問題原因有兩項：地圖情報只在玩家點擊分頁時載入一次；查不到目前地圖時會回退顯示資料檔中的第一張地圖，造成跨圖後仍顯示南門情報。
