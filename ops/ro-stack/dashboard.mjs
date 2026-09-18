@@ -79,6 +79,7 @@ import {
 import {
   LIVE_STATUS_MAX_AGE_MS,
   LIVE_STATUS_SOURCE,
+  OPENKORE_OWNER,
   SERVER_AGENT_OWNER,
   W1_ACTION,
   buildW1CommandPayload,
@@ -8333,6 +8334,14 @@ async function handleDashboardRequest(request, response) {
         });
       // Authoritative controller is OPENKORE, or the Persistent Agent schema is
       // not deployed: existing behaviour is preserved unchanged.
+      // P2-OPENKORE-EXIT-MAINLINE: only an explicitly legacy OPENKORE-controlled
+      // character may use the worker path. A SERVER_AGENT character, or any
+      // unreadable controller state, fails closed above and never spawns OpenKore.
+      if (controllerStatus.controller !== OPENKORE_OWNER)
+        return json(response, 409, {
+          error: 'CAPABILITY_NOT_NATIVE',
+          code: 'CONTROLLER_UNSUPPORTED',
+        });
       if (body.action === 'start') {
         // Isolated-test mode: reject before writing intent so a copied
         // desired_running row is never treated as permission. Production is a
