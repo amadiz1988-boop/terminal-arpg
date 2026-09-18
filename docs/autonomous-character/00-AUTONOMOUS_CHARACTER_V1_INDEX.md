@@ -17,6 +17,20 @@ LLM_USED:                   NO
 This document is the source-of-truth pointer. Per-module feasibility documents
 own their definitions; this index must not duplicate them.
 
+## 0. Architecture guardrails (authoritative)
+
+```text
+CANONICAL_GUARDRAIL:
+docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md
+```
+
+- Every AC1／AC1R, Life Director, Social Director, Persistent Life, Diary／LLM and
+  100／500／1000-character scaling workline MUST read the canonical guardrail
+  before design or implementation.
+- The guardrail document is authoritative for architecture policy. If this index
+  or any module document contradicts it, the guardrail wins.
+- This index does not duplicate the guardrail rules.
+
 ## 1. Authority and principles
 
 ```text

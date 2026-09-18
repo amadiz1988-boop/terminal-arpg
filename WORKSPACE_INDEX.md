@@ -34,6 +34,7 @@ SHARED_GOVERNANCE_EXACT_PATHS:
   - terminal-arpg/docs/TEST_EXECUTION_POLICY.md
   - terminal-arpg/docs/openkore-exit-source-of-truth.md
   - terminal-arpg/docs/PROJECT_ROADMAP.md
+  - terminal-arpg/docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md
 
 SHARED_SUPPORT_ROOTS:
   GATE1A_HARNESS: .tmp-pa-iso-runtime
@@ -84,6 +85,26 @@ Canonical Test Execution Policy: docs/TEST_EXECUTION_POLICY.md
 - It references `docs/testing-fixture-policy.md` for the Player-flow acceptance
   taxonomy and does not redefine it.
 - Do NOT duplicate the full policy text into worktrees; read the canonical path.
+
+---
+
+## Canonical Autonomous Character Architecture Guardrails
+
+```text
+Canonical AC Architecture Guardrails:
+  docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md
+```
+
+- The guardrail document is the single canonical authority for AC1／AC1R,
+  Life Director, Social Director, Persistent Life, Diary／LLM integration and
+  100／500／1000-character scaling architecture policy.
+- It defines 24 HARD RULES (rAthena world authority, intent/execution split,
+  asynchronous-only, LLM outside the real-time path, player-granted autonomy,
+  bounded social scans, staggering, failure isolation, cost control, rollback,
+  observability, provenance and the 1000-character feasibility gate).
+- Any Autonomous Character / Life Director / Social Director / Diary workline
+  MUST read it before design or implementation.
+- Do NOT duplicate the full guardrail text into worktrees; read the canonical path.
 
 ---
 

@@ -95,6 +95,7 @@ A runtime or source worktree does **not** need local copies of governance docume
 - `terminal-arpg/docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md`
 - `terminal-arpg/docs/testing-fixture-policy.md`
 - `terminal-arpg/docs/TEST_EXECUTION_POLICY.md`
+- `terminal-arpg/docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md`
 - `terminal-arpg/docs/openkore-exit-source-of-truth.md`
 
 Rules:
@@ -282,6 +283,31 @@ Accelerate preconditions; never fake the behavior under test.
 - 測試依 focused deterministic → bounded integration → ONE final player-flow acceptance 分層；不得以完整 player flow 當主要除錯手段。
 
 完整 10 條規則、時間／token 效率目標與 harness 要求只在 `docs/TEST_EXECUTION_POLICY.md` 定義，本節不複製。
+
+## Autonomous Character Architecture Guardrails 鐵律（GOV4）
+
+Canonical guardrail：`docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md`。
+
+任何 Autonomous Character、AC1／AC1R、Life Director、Social Director、Persistent Life、Diary／LLM integration 或 100／500／1000-character scaling workline 開始前，**必須先讀取**上述 canonical guardrail，並將其視為該領域的 authoritative architecture policy。
+
+```text
+The autonomous-character system must remain replaceable, asynchronous,
+low-frequency, bounded, observable, and unable to block the RO world.
+```
+
+重點硬規則（完整 24 條只以 canonical guardrail 為準）：
+
+- rAthena 永遠是唯一 world authority；Life Director／Social Director 不得成為第二個 world authority。
+- Life Director 只決定 high-level intent；低階執行屬 Persistent Agent。
+- rAthena 不得同步等待 Life Director、Social Director、LLM、Diary 或任何外部 AI service。
+- LLM 不得進入 real-time decision path；routine behavior 必須在 LLM disabled 下可運作。
+- HUMAN_PLAYER autonomy 必須 opt-in；玩家 disconnect 不得自動啟用 offline life autonomy；玩家手動控制永遠覆蓋 Life Director。
+- Safety／Survival Authority 永遠高於 personality 與 Life Director。
+- 禁止 real-time O(N²) social scan；social candidate 必須來自 bounded set。
+- 必須有 100／500／1000 benchmark gate、failure isolation、replaceability、rollback 與 cost control。
+- AC2、Social Director、Diary／LLM 或 live rollout 前必須完成 architecture review。
+
+Canonical guardrail 若與其他 AC 文件衝突，以 canonical guardrail 為準；本節不複製完整條文。
 
 ## Pre-Implementation Reuse Gate 鐵律
 
