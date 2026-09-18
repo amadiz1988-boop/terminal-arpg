@@ -16,7 +16,7 @@
 // Heartbeat lines are printed as [NO_KILL n/13] ...; every blocking wait has an
 // explicit timeout and reports the last observed state.
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -190,16 +190,24 @@ export function buildNoKillReadyState() {
   };
 }
 
+// --- lifecycle bridge (keep-alive isolated stack) ---------------------------
+//
+// The PowerShell runner owns process lifecycle only; the Node harness owns test
+// driving; product code owns Quest Runtime decisions. START/STATUS/STOP and the
+// critical RESTART_MAP are delegated, never re-implemented here.
+export function runStackRunner(action) {
+  const runner = join(repo, '..', '.tmp-p2i-native-quest-runtime-v1', 'tools', 'p2i-native-quest-runtime', 'stack-runner.ps1');
+  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', runner, '-Action', action], {
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) throw new Error(`STACK_RUNNER_${action}_FAILED ${result.stderr || result.stdout}`);
+  return result.stdout.trim();
+}
+
 // --- restart + duplicate helpers (validated in dry-run; used by live pass) ---
 
-import { spawn as spawnProcess } from 'node:child_process';
-const mapServerProcesses = [];
-
 export function restartIsolatedMapServer() {
-  // Implemented in the PowerShell stack harness; the Node driver delegates by
-  // re-invoking the isolated start script. Only the intended map-server is
-  // restarted; the Quest Runtime DB/session is preserved.
-  return { command: 'powershell -File .tmp-pa-iso-runtime/restart-p2i-map.ps1', candidate: CANDIDATE };
+  return runStackRunner('RESTART_MAP');
 }
 
 // --- real reconcile loop ----------------------------------------------------
