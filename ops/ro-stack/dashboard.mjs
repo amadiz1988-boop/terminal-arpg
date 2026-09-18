@@ -793,6 +793,8 @@ const ownershipActions = new Set([
   'release_agent',
   'start_farm',
   'start_navigation',
+  'equip_item',
+  'unequip_item',
   'talk_to_npc',
   'dialog_next',
   'dialog_select',
@@ -1120,6 +1122,174 @@ async function readPersistentAgentLiveStatusView(charId) {
   });
 }
 
+// --- SERVER_AGENT authoritative read model (P2F) ---------------------------
+// Written by the map-server Persistent Agent from authoritative rAthena state.
+// Read-only here. These are the authoritative projections for SERVER_AGENT
+// characters: the Web must NOT fall back to OpenKore status.json for them.
+function persistentAgentReadModelSchemaUnavailable(error) {
+  return /persistent_agent_live_(?:character|inventory|skill|entity|quest).*(?:doesn't exist|does not exist)|Unknown table/i.test(
+    String(error?.message ?? error),
+  );
+}
+
+function parseLiveCharacterRow(output) {
+  if (!output) return null;
+  const row = output.split('\t');
+  return {
+    revision: Number(row[0]),
+    inventoryGeneration: Number(row[1]),
+    baseLevel: Number(row[2]),
+    jobLevel: Number(row[3]),
+    classId: Number(row[4]),
+    baseExp: Number(row[5]),
+    jobExp: Number(row[6]),
+    str: Number(row[7]),
+    agi: Number(row[8]),
+    vit: Number(row[9]),
+    int: Number(row[10]),
+    dex: Number(row[11]),
+    luk: Number(row[12]),
+    statusPoint: Number(row[13]),
+    skillPoint: Number(row[14]),
+  };
+}
+
+function parseLiveInventoryRows(output) {
+  if (!output) return [];
+  return output.split(/\r?\n/).map((line) => {
+    const row = line.split('\t');
+    return {
+      inventoryIndex: Number(row[0]),
+      inventoryGeneration: Number(row[1]),
+      itemId: Number(row[2]),
+      amount: Number(row[3]),
+      equipMask: Number(row[4]),
+      identified: row[5] === '1',
+      refine: Number(row[6]),
+      cardIds: row.slice(7, 11).map(Number),
+    };
+  });
+}
+
+function parseLiveSkillRows(output) {
+  if (!output) return [];
+  return output.split(/\r?\n/).map((line) => {
+    const row = line.split('\t');
+    return {
+      skillId: Number(row[0]),
+      level: Number(row[1]),
+      upgradable: row[2] === '1',
+      handle: row[3] || '',
+    };
+  });
+}
+
+function parseLiveEntityRows(output) {
+  if (!output) return [];
+  return output.split(/\r?\n/).map((line) => {
+    const row = line.split('\t');
+    return {
+      kind: row[0] || '',
+      entityId: Number(row[1]),
+      classId: Number(row[2]),
+      x: Number(row[3]),
+      y: Number(row[4]),
+      hp: Number(row[5]),
+      maxHp: Number(row[6]),
+      name: row[7] || '',
+    };
+  });
+}
+
+function parseLiveQuestRows(output) {
+  if (!output) return [];
+  return output.split(/\r?\n/).map((line) => {
+    const row = line.split('\t');
+    return {
+      questId: Number(row[0]),
+      state: Number(row[1]),
+      mobId: Number(row[2]),
+      goal: Number(row[3]),
+      count: Number(row[4]),
+    };
+  });
+}
+
+async function readServerAgentReadModel(charId) {
+  try {
+    const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
+      await Promise.all([
+        sql(
+          `SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`,
+        ),
+        sql(
+          `SELECT inventory_index,inventory_generation,item_id,amount,equip_mask,identified,refine,card0,card1,card2,card3 FROM persistent_agent_live_inventory WHERE char_id=${Number(charId)} ORDER BY inventory_index;`,
+        ),
+        sql(
+          `SELECT skill_id,level,upgradable,handle FROM persistent_agent_live_skill WHERE char_id=${Number(charId)} ORDER BY skill_id;`,
+        ),
+        sql(
+          `SELECT entity_kind,entity_id,class_id,x,y,hp,max_hp,name FROM persistent_agent_live_entity WHERE char_id=${Number(charId)} ORDER BY entity_kind,entity_id;`,
+        ),
+        sql(
+          `SELECT quest_id,state,mob_id,goal,count1 FROM persistent_agent_live_quest WHERE char_id=${Number(charId)} ORDER BY quest_id;`,
+        ),
+      ]);
+    return {
+      character: parseLiveCharacterRow(characterOut),
+      inventory: parseLiveInventoryRows(inventoryOut),
+      skills: parseLiveSkillRows(skillOut),
+      entities: parseLiveEntityRows(entityOut),
+      quests: parseLiveQuestRows(questOut),
+    };
+  } catch (error) {
+    if (persistentAgentReadModelSchemaUnavailable(error)) return null;
+    throw error;
+  }
+}
+
+// Map the authoritative inventory rows to the browser-facing item shape the
+// existing inventory renderer already consumes. Identity is the rAthena
+// inventory index + generation (NOT OpenKore binId/itemKey).
+function serverAgentInventoryItems(readModel, jobId = 0) {
+  return readModel.inventory.map((row) => {
+    const known = catalogEntry(row.itemId);
+    const resolved = resolveItemAsset(row.itemId);
+    const category = known?.category ?? 'etc';
+    const equipRestriction = equipmentRestriction(
+      row.itemId,
+      jobId,
+      row.identified,
+    );
+    return {
+      itemId: row.itemId,
+      itemKey: '',
+      binId: null,
+      inventoryIndex: row.inventoryIndex,
+      inventoryGeneration: row.inventoryGeneration,
+      amount: row.amount,
+      equipped: row.equipMask !== 0,
+      equipMask: row.equipMask,
+      equipTarget: row.equipMask,
+      itemType: -1,
+      weaponType: '',
+      identified: row.identified,
+      refine: row.refine,
+      slotCount: Number(resolved?.slots ?? 0),
+      cardIds: row.cardIds,
+      aegisName: known?.aegisName ?? null,
+      name: localizedItemName(row.itemId, known?.name),
+      category,
+      usable: category === 'consumable',
+      equippable: category === 'equipment',
+      canEquip: category === 'equipment' && !equipRestriction,
+      equipRestriction,
+      mergeable: category === 'card',
+    };
+  });
+}
+// ---------------------------------------------------------------------------
+
 // Presentation-only merge of a fresh live observation onto the character object
 // the page already renders. Stale/unavailable snapshots keep the save-driven
 // values and only add explicit freshness metadata.
@@ -1197,40 +1367,86 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
   const stored = await queryCharacter(account.accountId);
   if (!stored) return null;
   const revision = Number(live.revision ?? 0);
+  const readModel = await readServerAgentReadModel(charId);
+  const characterModel = readModel?.character ?? null;
+  const inventoryGeneration = Number(
+    characterModel?.inventoryGeneration ?? revision,
+  );
+  const jobId = Number(characterModel?.classId ?? stored.classId);
+  const inventory = readModel ? serverAgentInventoryItems(readModel, jobId) : [];
+  const skills = (readModel?.skills ?? []).map((skill) => ({
+    handle: skill.handle,
+    level: skill.level,
+    upgradable: skill.upgradable,
+  }));
+  const basicSkill = skills.find((skill) => skill.handle === 'NV_BASIC');
+  const monsters = (readModel?.entities ?? [])
+    .filter((entity) => entity.kind === 'MONSTER')
+    .map((entity) => ({
+      id: entity.entityId,
+      mobId: entity.classId,
+      x: entity.x,
+      y: entity.y,
+      hp: entity.hp,
+    }));
+  const players = (readModel?.entities ?? [])
+    .filter((entity) => entity.kind === 'PLAYER')
+    .map((entity) => ({
+      id: entity.entityId,
+      x: entity.x,
+      y: entity.y,
+      name: entity.name,
+    }));
+  const questMissions = (readModel?.quests ?? [])
+    .filter((quest) => Number(quest.state) === 1 && Number(quest.goal) > 0)
+    .map((quest) => ({
+      mobId: quest.mobId,
+      mobName: null,
+      count: quest.count,
+      goal: quest.goal,
+    }));
   return {
     updatedAt: Date.now(),
     name: stored.name,
-    jobId: stored.classId,
-    baseLevel: stored.baseLevel,
-    jobLevel: stored.jobLevel,
-    baseExp: stored.baseExp,
-    jobExp: stored.jobExp,
+    jobId,
+    baseLevel: Number(characterModel?.baseLevel ?? stored.baseLevel),
+    jobLevel: Number(characterModel?.jobLevel ?? stored.jobLevel),
+    baseExp: Number(characterModel?.baseExp ?? stored.baseExp),
+    jobExp: Number(characterModel?.jobExp ?? stored.jobExp),
     zeny: live.zeny,
     hp: live.hp,
     maxHp: live.maxHp,
     sp: live.sp,
     maxSp: live.maxSp,
-    statusPoint: stored.statusPoint,
-    skillPoint: stored.skillPoint,
-    str: stored.str,
-    agi: stored.agi,
-    vit: stored.vit,
-    int: stored.int,
-    dex: stored.dex,
-    luk: stored.luk,
+    statusPoint: Number(characterModel?.statusPoint ?? stored.statusPoint),
+    skillPoint: Number(characterModel?.skillPoint ?? stored.skillPoint),
+    str: Number(characterModel?.str ?? stored.str),
+    agi: Number(characterModel?.agi ?? stored.agi),
+    vit: Number(characterModel?.vit ?? stored.vit),
+    int: Number(characterModel?.int ?? stored.int),
+    dex: Number(characterModel?.dex ?? stored.dex),
+    luk: Number(characterModel?.luk ?? stored.luk),
+    basicSkillLevel: Number(basicSkill?.level ?? 0),
+    basicSkillUpgradable: Number(basicSkill?.upgradable ?? 0),
     map: live.map ?? stored.map,
     playerX: live.x,
     playerY: live.y,
+    inventory,
+    skills,
+    monsters,
+    players,
+    questMissions,
     webViewMode: 'live',
     webInterest: 'SERVER_AGENT_LIVE',
+    serverAgentReadModel: true,
     domainRevisions: {
       live: revision,
       stat: revision,
       combat: revision,
-      inventory: revision,
+      inventory: inventoryGeneration,
       quest: revision,
     },
-    includedDomains: ['stat'],
+    includedDomains: ['stat', 'combat', 'inventory', 'quest'],
     source: LIVE_STATUS_SOURCE,
     liveSource: LIVE_STATUS_SOURCE,
     runtimePhase: live.phase,
@@ -3528,6 +3744,8 @@ function mergeLiveInventory(items, derived, jobId = 0) {
       return {
         ...item,
         binId: null,
+        inventoryIndex: null,
+        inventoryGeneration: null,
         usable: false,
         equippable: item.category === 'equipment',
         canEquip: item.category === 'equipment' && !equipRestriction,
@@ -3572,7 +3790,14 @@ function mergeLiveInventory(items, derived, jobId = 0) {
         known?.name ?? live.name ?? fallback?.name,
       ),
       category,
-      binId: Number(live.binId),
+      binId: live.binId == null ? null : Number(live.binId),
+      inventoryIndex: Number.isInteger(live.inventoryIndex)
+        ? live.inventoryIndex
+        : null,
+      inventoryGeneration:
+        live.inventoryGeneration != null
+          ? Number(live.inventoryGeneration)
+          : null,
       usable: Boolean(live.usable),
       equippable: Boolean(live.equippable),
       canEquip: Boolean(live.equippable) && !equipRestriction,
@@ -3588,6 +3813,8 @@ function liveEquipment(items) {
     .map((item) => ({
       binId: item.binId,
       itemKey: item.itemKey,
+      inventoryIndex: item.inventoryIndex ?? null,
+      inventoryGeneration: item.inventoryGeneration ?? null,
       itemId: item.itemId,
       equipMask: item.equipMask,
       equipTarget: item.equipTarget,
@@ -3599,41 +3826,51 @@ function liveEquipment(items) {
     }));
 }
 
+function findInventoryEntry(entries, key, bin, index) {
+  if (!Array.isArray(entries)) return null;
+  if (/^[a-f0-9]+$/i.test(key))
+    return entries.find((entry) => entry.itemKey === key) ?? null;
+  if (Number.isInteger(index) && index >= 0)
+    return entries.find((entry) => entry.inventoryIndex === index) ?? null;
+  return entries.find((entry) => entry.binId === bin) ?? null;
+}
+
 async function queueItemAction(account, input) {
   const action = String(input.action ?? ''),
     binId = Number(input.binId),
     requestedItemKey = String(input.itemKey ?? ''),
+    requestedIndex = Number(input.inventoryIndex),
+    hasIndexIdentity = Number.isInteger(requestedIndex) && requestedIndex >= 0,
     allowed = new Set(['use', 'equip', 'unequip', 'card']);
   if (
     !allowed.has(action) ||
     (!/^[a-f0-9]+$/i.test(requestedItemKey) &&
-      (!Number.isInteger(binId) || binId < 0))
+      (!Number.isInteger(binId) || binId < 0) &&
+      !hasIndexIdentity)
   )
     throw new Error('無效的道具操作');
   const id = instanceId(account.accountId),
-    snapshot = await currentStatusSnapshot(id),
-    commandOptions = validateCharacterCommandRevision(
-      input,
-      snapshot,
-      'inventory',
-      account.characterId,
-    ),
-    item = snapshot?.inventory?.find((entry) =>
-      /^[a-f0-9]+$/i.test(requestedItemKey)
-        ? entry.itemKey === requestedItemKey
-        : entry.binId === binId,
+    // For SERVER_AGENT characters the authoritative snapshot (and therefore the
+    // authoritative inventory identity) comes from the read model, not from
+    // OpenKore status.json.
+    snapshot = await currentCharacterLiveSnapshot(account, id),
+    item = findInventoryEntry(
+      snapshot?.inventory,
+      requestedItemKey,
+      binId,
+      requestedIndex,
     );
   if (!item) throw new Error('遊戲伺服器尚未同步此道具');
-  const itemArgument = /^[a-f0-9]+$/i.test(String(item.itemKey ?? ''))
-    ? `id:${item.itemKey}`
-    : String(item.binId);
+  const serverAgent = snapshot?.serverAgentReadModel === true;
   if (action === 'card') {
+    if (serverAgent) throw new Error('SERVER_AGENT 尚未支援卡片插入');
     const targetBinId = Number(input.targetBinId),
       requestedTargetKey = String(input.targetItemKey ?? ''),
-      target = snapshot?.inventory?.find((entry) =>
-        /^[a-f0-9]+$/i.test(requestedTargetKey)
-          ? entry.itemKey === requestedTargetKey
-          : entry.binId === targetBinId,
+      target = findInventoryEntry(
+        snapshot?.inventory,
+        requestedTargetKey,
+        targetBinId,
+        Number.NaN,
       );
     const cardDefinition = resolveItemAsset(item.itemId);
     const targetDefinition = target ? resolveItemAsset(target.itemId) : null;
@@ -3651,6 +3888,9 @@ async function queueItemAction(account, input) {
       targetSlots <= occupiedSlots
     )
       throw new Error('卡片或裝備狀態不符');
+    const itemArgument = /^[a-f0-9]+$/i.test(String(item.itemKey ?? ''))
+      ? `id:${item.itemKey}`
+      : String(item.binId);
     const targetArgument = /^[a-f0-9]+$/i.test(String(target.itemKey ?? ''))
       ? `id:${target.itemKey}`
       : String(target.binId);
@@ -3658,10 +3898,17 @@ async function queueItemAction(account, input) {
       account,
       'card',
       `${itemArgument},${targetArgument}`,
-      commandOptions,
+      validateCharacterCommandRevision(
+        input,
+        snapshot,
+        'inventory',
+        account.characterId,
+      ),
     );
   }
   if (action === 'use' && !item.usable) throw new Error('此道具無法使用');
+  if (serverAgent && action === 'use')
+    throw new Error('SERVER_AGENT 尚未支援道具使用');
   const equipRestriction = equipmentRestriction(
     item.itemId,
     snapshot.jobId,
@@ -3672,11 +3919,50 @@ async function queueItemAction(account, input) {
     throw new Error('此裝備目前無法穿上');
   if (action === 'unequip' && !item.equipped)
     throw new Error('此裝備目前未穿戴');
+  if (serverAgent && (action === 'equip' || action === 'unequip')) {
+    // Authoritative SERVER_AGENT equipment path: rAthena inventory index +
+    // generation, executed by the Persistent Agent over persistent_agent_command.
+    // No OpenKore status export supplies the identity here.
+    if (!Number.isInteger(item.inventoryIndex))
+      throw new Error('SERVER_AGENT 背包索引不可用');
+    const charId = Number(account.characterId),
+      stateRow = await readAgentStateRow(charId);
+    if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+    return await queueOwnershipCommand(
+      account,
+      charId,
+      {
+        action: action === 'equip' ? 'equip_item' : 'unequip_item',
+        expectedRevision: Number(stateRow.revision),
+        commandId: input.commandId,
+      },
+      {
+        itemId: Number(item.itemId),
+        inventoryIndex: Number(item.inventoryIndex),
+        // Preserve the caller-observed generation when supplied so the
+        // map-server can reject a stale Web action; fall back to the snapshot's
+        // generation (server-resolved) otherwise.
+        inventoryGeneration: Number.isSafeInteger(
+          Number(input.inventoryGeneration),
+        )
+          ? Number(input.inventoryGeneration)
+          : Number(item.inventoryGeneration ?? 0),
+      },
+    );
+  }
+  const itemArgument = /^[a-f0-9]+$/i.test(String(item.itemKey ?? ''))
+    ? `id:${item.itemKey}`
+    : String(item.binId);
   return await queueCharacterCommand(
     account,
     action,
     itemArgument,
-    commandOptions,
+    validateCharacterCommandRevision(
+      input,
+      snapshot,
+      'inventory',
+      account.characterId,
+    ),
   );
 }
 
@@ -6274,7 +6560,8 @@ async function handleDashboardRequest(request, response) {
         const [session, rawSnapshot, world, supplyCycle, grindTarget] =
           await Promise.all([
             refreshLogProjection(id),
-            currentStatusSnapshot(
+            currentCharacterLiveSnapshot(
+              account,
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
@@ -6390,7 +6677,8 @@ async function handleDashboardRequest(request, response) {
       const [session, derived, world, supplyCycle, grindTarget] =
           await Promise.all([
             refreshLogProjection(id),
-            currentStatusSnapshot(
+            currentCharacterLiveSnapshot(
+              account,
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
@@ -6652,7 +6940,8 @@ async function handleDashboardRequest(request, response) {
           : null,
         [session, rawSnapshot] = await Promise.all([
           refreshLogProjection(id),
-          currentStatusSnapshot(
+          currentCharacterLiveSnapshot(
+            account,
             id,
             OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
           ),

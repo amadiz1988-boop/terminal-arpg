@@ -5403,6 +5403,13 @@ function renderInventoryList(target, category) {
         : window.roAssetResolver?.resolveItemAsset(item);
       node.dataset.binId = item.binId ?? '';
       node.dataset.itemKey = item.itemKey ?? '';
+      node.dataset.inventoryIndex = Number.isInteger(item.inventoryIndex)
+        ? String(item.inventoryIndex)
+        : '';
+      node.dataset.inventoryGeneration =
+        item.inventoryGeneration != null
+          ? String(item.inventoryGeneration)
+          : '';
       node.dataset.category = item.category;
       node.dataset.blockedReason = item.equipRestriction || '';
       node.dataset.action =
@@ -5424,7 +5431,7 @@ function renderInventoryList(target, category) {
       node.title = item.category === 'equipment'
         ? `${equipmentTooltip(resolvedItem, item)}\n\n${item.equipped ? '雙擊卸下' : item.canEquip === false ? item.equipRestriction || '此裝備目前無法穿上' : '雙擊裝備'}`
         :
-        item.binId === null
+        item.binId === null && !Number.isInteger(item.inventoryIndex)
           ? '等待角色資料同步'
           : item.category === 'equipment'
             ? item.equipped
@@ -8354,7 +8361,19 @@ function setItemActionNotice(message) {
   $('#itemNotice').textContent = message;
   $('#equipmentItemNotice').textContent = message;
 }
-async function confirmItemAction(action, trackedBinId, trackedItemKey, before) {
+async function confirmItemAction(
+  action,
+  trackedBinId,
+  trackedItemKey,
+  before,
+  trackedIndex = NaN,
+) {
+  const matchesTracked = (entry) =>
+    trackedItemKey
+      ? entry.itemKey === trackedItemKey
+      : Number.isInteger(trackedIndex) && trackedIndex >= 0
+        ? entry.inventoryIndex === trackedIndex
+        : entry.binId === trackedBinId;
   const deadline = Date.now() + 7000;
   let confirmed = false,
     after = null,
@@ -8363,11 +8382,7 @@ async function confirmItemAction(action, trackedBinId, trackedItemKey, before) {
     await new Promise((resolve) => setTimeout(resolve, 60));
     const events = await api(eventApiUrl({ cursor: null }));
     latestLive = events.live ?? latestLive;
-    after = events.live?.inventory?.find((entry) =>
-      trackedItemKey
-        ? entry.itemKey === trackedItemKey
-        : entry.binId === trackedBinId,
-    );
+    after = events.live?.inventory?.find(matchesTracked);
     confirmed =
       action === 'card'
         ? !after || Number(after.amount) < Number(before?.amount ?? 0)
@@ -8381,11 +8396,7 @@ async function confirmItemAction(action, trackedBinId, trackedItemKey, before) {
   if (confirmed) {
     if (after) {
       inventoryItems = inventoryItems.map((item) =>
-        (
-          trackedItemKey
-            ? item.itemKey === trackedItemKey
-            : item.binId === trackedBinId
-        )
+        matchesTracked(item)
           ? {
               ...item,
               amount: Number(after.amount),
@@ -8396,11 +8407,7 @@ async function confirmItemAction(action, trackedBinId, trackedItemKey, before) {
           : item,
       );
     } else {
-      inventoryItems = inventoryItems.filter((item) =>
-        trackedItemKey
-          ? item.itemKey !== trackedItemKey
-          : item.binId !== trackedBinId,
-      );
+      inventoryItems = inventoryItems.filter((item) => !matchesTracked(item));
     }
     const equipment = inventoryItems
       .filter((item) => item.category === 'equipment' && item.equipped)
@@ -8459,7 +8466,14 @@ document.addEventListener('dblclick', async (event) => {
   }
   const binId = item.dataset.binId === '' ? NaN : Number(item.dataset.binId);
   const itemKey = item.dataset.itemKey || '';
-  if (!Number.isInteger(binId)) {
+  const inventoryIndex =
+    item.dataset.inventoryIndex === '' ? NaN : Number(item.dataset.inventoryIndex);
+  const inventoryGeneration =
+    item.dataset.inventoryGeneration === ''
+      ? NaN
+      : Number(item.dataset.inventoryGeneration);
+  const hasAuthoritativeIndex = Number.isInteger(inventoryIndex) && inventoryIndex >= 0;
+  if (!Number.isInteger(binId) && !hasAuthoritativeIndex) {
     setItemActionNotice('遊戲伺服器尚未同步此道具');
     return;
   }
@@ -8477,17 +8491,21 @@ document.addEventListener('dblclick', async (event) => {
     action = 'card';
   const trackedBinId = action === 'card' ? cardBinId : binId;
   const trackedItemKey = action === 'card' ? selectedCardItemKey : itemKey;
-  const pendingKey = trackedItemKey || String(trackedBinId);
+  const matchesTracked = (entry) =>
+    trackedItemKey
+      ? entry.itemKey === trackedItemKey
+      : hasAuthoritativeIndex
+        ? entry.inventoryIndex === inventoryIndex
+        : entry.binId === trackedBinId;
+  const pendingKey =
+    trackedItemKey ||
+    (hasAuthoritativeIndex ? `idx:${inventoryIndex}` : String(trackedBinId));
   if (pendingItemCommands.has(pendingKey)) {
     setItemActionNotice('此道具操作仍在伺服器確認中');
     item.classList.remove('pending');
     return;
   }
-  const before = inventoryItems.find((entry) =>
-    trackedItemKey
-      ? entry.itemKey === trackedItemKey
-      : entry.binId === trackedBinId,
-    ),
+  const before = inventoryItems.find(matchesTracked),
     rollbackInventory = inventoryItems.map((entry) => ({ ...entry })),
     rollbackEquipment = lastState?.equipment?.map((entry) => ({ ...entry }));
   if (action === 'equip' || action === 'unequip')
@@ -8506,9 +8524,7 @@ document.addEventListener('dblclick', async (event) => {
   if (['use', 'equip', 'unequip'].includes(action)) {
     inventoryItems = inventoryItems
       .map((entry) => {
-        const matches = trackedItemKey
-          ? entry.itemKey === trackedItemKey
-          : entry.binId === trackedBinId;
+        const matches = matchesTracked(entry);
         if (!matches) return entry;
         if (action === 'use')
           return { ...entry, amount: Math.max(0, Number(entry.amount) - 1) };
@@ -8537,6 +8553,14 @@ document.addEventListener('dblclick', async (event) => {
             action,
             binId: action === 'card' ? cardBinId : binId,
             itemKey: action === 'card' ? selectedCardItemKey : itemKey,
+            inventoryIndex:
+              action !== 'card' && hasAuthoritativeIndex
+                ? inventoryIndex
+                : undefined,
+            inventoryGeneration:
+              action !== 'card' && hasAuthoritativeIndex
+                ? inventoryGeneration
+                : undefined,
             targetBinId: action === 'card' ? binId : undefined,
             targetItemKey: action === 'card' ? itemKey : undefined,
             ...characterCommandMeta('inventory'),
@@ -8555,6 +8579,7 @@ document.addEventListener('dblclick', async (event) => {
       trackedBinId,
       trackedItemKey,
       before,
+      hasAuthoritativeIndex ? inventoryIndex : NaN,
     );
     if (!confirmed) {
       inventoryItems = rollbackInventory;
