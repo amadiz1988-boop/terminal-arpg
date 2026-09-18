@@ -270,17 +270,30 @@ async function preflight() {
   result.no_kill_phase_persisted = await readNoKillPhase(CID);
   heartbeat(8, `command rows=${result.command_state.length} persisted_phase=${result.no_kill_phase_persisted ?? 'none'}`);
 
-  // Combat/kill instrumentation (read-only): map-log marker counts + picklog.
+  // Combat instrumentation (read-only, authoritative): character-initiated
+  // attacks log `AUTO_FARM_ATTACK cid=<cid>` (persistent_agent.cpp:2081) and
+  // kills log `AUTO_FARM_KILL`/`SKILL_KILL cid=<cid>` (6640/6628). These are the
+  // only paths that issue character attacks in the headless SERVER_AGENT run.
   let mapLogText = '';
   try {
     mapLogText = readFileSync(MAP_LOG, 'utf8');
   } catch {
     mapLogText = '';
   }
-  result.attack_marker_count = countMarkers(mapLogText, [/ROUTE_SEGMENT_BEGIN/g]);
-  result.kill_marker_count = await countKillsInWindow(CID, '2000-01-01 00:00:00', '2100-01-01 00:00:00');
+  const attackMarker = new RegExp(`AUTO_FARM_ATTACK cid=${CID}\\b`, 'g');
+  const killMarkers = [
+    new RegExp(`AUTO_FARM_KILL cid=${CID}\\b`, 'g'),
+    new RegExp(`SKILL_KILL cid=${CID}\\b`, 'g'),
+  ];
+  result.attack_evidence_source = 'persistent_agent.cpp:2081 issue_melee_attack log';
+  result.attack_marker = `AUTO_FARM_ATTACK cid=${CID}`;
+  result.kill_evidence_source = 'persistent_agent.cpp:6640/6628 AUTO_FARM_KILL/SKILL_KILL log';
+  result.kill_marker = `AUTO_FARM_KILL cid=${CID} / SKILL_KILL cid=${CID}`;
+  result.attack_marker_count = countMarkers(mapLogText, [attackMarker]);
+  result.kill_marker_count = countMarkers(mapLogText, killMarkers);
+  result.picklog_kill_count = await countKillsInWindow(CID, '2000-01-01 00:00:00', '2100-01-01 00:00:00');
   result.instrumentation = 'PASS';
-  heartbeat(9, `attack markers=${result.attack_marker_count} picklog kills=${result.kill_marker_count}`);
+  heartbeat(9, `AUTO_FARM_ATTACK markers=${result.attack_marker_count} AUTO_FARM_KILL/SKILL_KILL=${result.kill_marker_count} picklog=${result.picklog_kill_count}`);
 
   // Restart + duplicate helper surfaces.
   result.restart_helper = restartIsolatedMapServer();
