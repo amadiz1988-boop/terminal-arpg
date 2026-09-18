@@ -47,6 +47,16 @@
 - `AGENTS.md`、`docs/autonomous-character/00-AUTONOMOUS_CHARACTER_V1_INDEX.md`、`docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` 只加入指標與 exact path；完整 policy 不重複。
 - 本輪只變更治理文件，未修改 runtime、production、Dashboard、Life Director 或任何 AC behavior；`REFERENCES.md` 未新增未實際使用的外部來源。
 
+## 2026-09-18 GOV7 Player Life Influence & Affect 玩家生活影響與情緒規格
+
+- 新增 canonical policy `docs/autonomous-character/PLAYER_LIFE_INFLUENCE_AND_AFFECT.md`，明定「Player-controlled gameplay is part of the character's real life history.」：玩家手動操作期間的真實事件必須影響 autonomy 恢復後同一份 persistent life state，control handoff（PLAYER_CLIENT ↔ SERVER_AGENT）不得心理重置。
+- 定義 control source（PLAYER_CLIENT／SERVER_AGENT／AUTONOMOUS_LIFE）只作 provenance，不得據此刪除事件的 life-state 後果；同一 world event 不論控制來源皆須可進入 life-state reducer。
+- 定義 V1 Affect 維度（Mood/Valence、Stress、Confidence、Frustration、SocialSatisfaction）與其和 Personality／Needs／Relationship／Event Ledger 的分離；禁止 `EVENT → 固定 emotion delta`，改為 `EVENT + Personality + Needs + Relationship Context + Recent History → Appraisal → Affect Delta`。
+- 硬規則：Affect／Personality／Needs 永遠不得阻止玩家直接控制；情緒只影響未來 autonomous choices 且限於 `AutonomyPermissions`；Event Ledger 只存事實；`LLM_REQUIRED_FOR_AFFECT = NO`；Affect 不得加入高頻 rAthena map ticks，future flow 為 Event Ledger → out-of-band Life State reducer → Affect checkpoint → Life Director。
+- 記錄 time scale、bounded decay／recovery、AC2 persistence／versioning requirements 與 GOV6 observability 整合（玩家可見 grounded 情緒語意，不得暴露 raw affect 數值）。
+- `AGENTS.md`、`docs/autonomous-character/00-AUTONOMOUS_CHARACTER_V1_INDEX.md`、`docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md`、`docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md` 只加入指標與 exact path；完整 policy 不重複。
+- 本輪只變更治理文件，未修改 runtime、production、Dashboard、Life Director 或任何 AC behavior；`REFERENCES.md` 未新增未實際使用的外部來源。
+
 ## 2026-09-17 UI1 玩家道具說明清理與紙娃娃攻擊同步
 
 - 玩家端道具說明不再顯示 `Item ID`、`原廠…` 來源／美術註記與通用「目前無法裝備」。內部 metadata（ItemID、asset role、provenance label）仍保留在 view model，GM／`?debugAssets`／`window.RO_ITEM_DEBUG` 可繼續查看；消耗品、材料、任務道具與 ETC 一律不顯示裝備限制，只有裝備類且有伺服器提供之自然語言限制時才顯示（例如「限定初心者／超級初心者使用」）。

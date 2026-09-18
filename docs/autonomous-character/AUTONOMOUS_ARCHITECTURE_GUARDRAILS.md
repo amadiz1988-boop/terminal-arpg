@@ -257,7 +257,8 @@ Do NOT scatter hidden magic numbers across implementation files.
 ### Rule 11 — Version all long-lived data models
 
 Personality, Needs, Relationships, Permissions, Goals, Habits and Memory
-references must be versionable/migratable.
+references must be versionable/migratable. This includes Affect
+(`PLAYER_LIFE_INFLUENCE_AND_AFFECT.md`).
 
 Do NOT create a schema that assumes V1 will never change. Future model
 replacement must not require recreating characters.
@@ -384,7 +385,9 @@ Event Ledger records what actually happened. Examples:
 - combat event
 
 Diary / LLM may interpret those facts later. Do NOT let generated narrative
-become factual world history.
+become factual world history. Events performed under player manual control are
+facts too and MUST remain eligible to affect life state; affect is derived, never
+stored as an Event Ledger fact (`PLAYER_LIFE_INFLUENCE_AND_AFFECT.md`).
 
 ### Rule 19 — Relationship history must be bounded
 
@@ -513,6 +516,10 @@ Do not approve a feature solely because it is technically possible.
 - Player-facing observability is canonical in
   `docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md` (GOV6), which
   specializes Rule 22 and does not modify any HARD RULE here.
+- Player life influence and affect are canonical in
+  `docs/autonomous-character/PLAYER_LIFE_INFLUENCE_AND_AFFECT.md` (GOV7).
+  Player-controlled gameplay is part of the character's real life history; it
+  specializes Rules 7, 11, 18 and 22 and does not modify any HARD RULE here.
 - `docs/autonomous-character/00-AUTONOMOUS_CHARACTER_V1_INDEX.md` points here.
 - Existing authorities remain in force and are referenced, not redefined:
   - `docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md`

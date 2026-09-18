@@ -43,6 +43,20 @@ docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md
 - `EVENT_LEDGER`、`DECISION_TRACE`、`PLAYER_LIFE_LOG` 三層分離規則以該文件為準。
 - 該文件 specialize GOV4 Rule 22，不重定義 guardrail。本 index 不複製 observability policy。
 
+## 0c. Player life influence and affect (authoritative)
+
+```text
+CANONICAL_PLAYER_LIFE_INFLUENCE_AND_AFFECT:
+docs/autonomous-character/PLAYER_LIFE_INFLUENCE_AND_AFFECT.md
+```
+
+- Player-controlled gameplay 屬於角色真實 life history；manual／autonomous 事件
+  必須影響同一份 persistent life state 的 authoritative policy 為上述文件。
+- `Needs`／`Affect`／`Relationship`／`Personality`／`Event Ledger` 分離與
+  appraisal 規則以該文件為準。
+- 該文件 specialize／延伸 GOV4 guardrail，不重定義 guardrail。本 index 不複製
+  life-influence／affect policy。
+
 ## 1. Authority and principles
 
 ```text

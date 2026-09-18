@@ -757,6 +757,11 @@ that source must be recorded in `REFERENCES.md` per GOV4 Rule 20.
   MUST read this document before design or implementation.
 - `AGENTS.md` points here; the AC1 index points here; the GOV4 guardrail points
   here.
+- How player manual gameplay and affect feed persistent life state is canonical
+  in `docs/autonomous-character/PLAYER_LIFE_INFLUENCE_AND_AFFECT.md` (GOV7).
+  Player-facing Current Thought / Life Log MAY reflect affect, but only when it
+  is grounded in real Decision Trace / Event Ledger evidence, and raw affect
+  values MUST NOT be exposed to normal players by default (GOV7 section 16).
 - This document specializes GOV4 Rule 22. It does not modify the guardrail's
   authority model, autonomy rules, LLM rules or failure-isolation rules.
 - Documentation explains the program; it does not replace code, tests or

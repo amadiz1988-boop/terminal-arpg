@@ -331,6 +331,38 @@ decision explanation、Offline Life summary 或 Admin Decision Trace 相關 work
 
 GOV6 spec 只 specialize GOV4 Rule 22；本節不複製完整 policy。
 
+## Player Life Influence & Affect 鐵律（GOV7）
+
+Canonical spec：`docs/autonomous-character/PLAYER_LIFE_INFLUENCE_AND_AFFECT.md`。
+
+任何影響角色 Needs／Affect／Relationship／Recent History／Habits、control handoff、
+玩家手動遊玩與自主生活之life-state 連續性，或 appraisal 相關 workline 開始前，
+**必須先讀取**上述 canonical spec。
+
+```text
+Player-controlled gameplay is part of the character's real life history.
+```
+
+重點硬規則（完整條文只以 canonical spec 為準）：
+
+- 玩家手動操作期間發生的真實事件，必須影響 autonomy 恢復後同一份 persistent
+  life state；PLAYER_CLIENT → SERVER_AGENT／SERVER_AGENT → PLAYER_CLIENT 不得
+  心理重置。
+- 同一個 world event 不得因 control source（PLAYER_CLIENT／SERVER_AGENT／
+  AUTONOMOUS_LIFE）而失去其 life-state 後果；control source 只作 provenance。
+- Affect 與 Personality／Needs／Relationship／Event Ledger 必須分離，不得合併成
+  單一分數。
+- 禁止 `EVENT → 固定 emotion delta`；必須是
+  `EVENT + Personality + Needs + Relationship Context + Recent History → Appraisal → Affect Delta`。
+- Affect／Personality／Needs **永遠不得**阻止玩家直接控制；情緒只影響未來
+  autonomous choices，且僅限 `AutonomyPermissions`。
+- Event Ledger 只存事實，不得把生成情緒寫成 world fact。
+- Affect／Appraisal 必須 deterministic／config-driven；`LLM_REQUIRED_FOR_AFFECT = NO`。
+- Affect 不得加入高頻 rAthena map ticks；future flow 為 Event Ledger →
+  out-of-band Life State reducer → Affect checkpoint → Life Director。
+
+Canonical spec 只 specialize／延伸 GOV4 guardrail；本節不複製完整 policy。
+
 ## Pre-Implementation Reuse Gate 鐵律
 
 ```text
