@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-18 P2I Bounded Follow-up A — Eden 26/40 路線內容
+
+- 新增 canonical route content：`ops/ro-stack/quest-runtime/eden-route-content.mjs`（產生器）與 `ops/ro-stack/persistent-agent/quest-content/eden-26-40-routes.json`（13 段，含 provenance）。walk 段一律由既有 `persistent-agent/map-route.mjs` 從 rAthena warp scripts 決定性推導；無法推導即丟出 `EDEN_ROUTE_NOT_DERIVABLE`，不猜座標。Eden HQ 進出為原生 NPC transport（`Eden Teleport Officer`／`#eden_out` menu），以腳本 identity 與 file:line 記錄。`OPENKORE_SOURCE_REQUIRED_AT_RUNTIME=NO`。
+- Eden 會員資格為原生狀態前置（Eden Group Mark 6219/22508，`F_HasEdenGroupMark`），由 Lime Evenor 的獨立原生交易發放；`SEPARATE_WEB_MUTATION=YES`，未併入 26/40。
+- 隔離驗收：EDEN_26 route leg PASS（pay_arche↔pay_dun00 往返，`MAP_TRANSITION_CONFIRMED`、`DESTINATION_REACHED`）；EDEN_40 outbound PASS，但 return 段受阻——`gef_fild10`/`in_orcs01` 之間有 5 條冗餘 canonical warp，resolver 未做 reciprocal／in-map reachability 檢查，所選回程 warp 自登陸格 `PATH_INVALID`。未猜測任何替代座標。
+- `EDEN_26=BLOCKED`、`EDEN_40=BLOCKED`、`EDEN_TASK=OPEN`、`P2E_OPENKORE_DEPENDENT_AFTER=6`。詳見 `docs/p2i-native-quest-runtime.md`。
+
 ## 2026-09-18 SERVER_AGENT P2I 最終能力後續（第三輪）
 
 - 修正既有 rAthena 變數名稱缺陷：`terminal_assassin_precision_active`（33 字元）超過 32 字元上限，會觸發 `set_reg` 錯誤而不持久化。改名為 `terminal_assassin_precision`（27 字元），同步更新 `templates/terminal_assassin_web.txt`（96、193 行，設定語意不變）與 `quest-runtime/assassin-adapter.mjs`（authority variables manifest）。無新增或移除讀取點，restart/resume 語意保留；重跑 JOB_COMMIT：`set_reg_errors=0`、`SET_REG_ERROR_AFTER_FIX=NO`、Job Change 仍恰好一次。

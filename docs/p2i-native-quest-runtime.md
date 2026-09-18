@@ -436,3 +436,108 @@ P2E_OPENKORE_DEPENDENT_AFTER  = 6
 The Assassin defect is fixed and restart/resume is proven; Eden 26/40 route
 content and the three generic objective executors remain bounded OPEN. No
 production change.
+
+---
+
+# P2I BOUNDED FOLLOW-UP A — EDEN 26/40 ROUTE CONTENT
+
+Continues from `PA e31b55f` / `WEB 6ccee06`. Scope limited to Eden 26/40
+canonical cross-map route content. No objective executor, no transport redesign,
+no production change.
+
+## REUSE AUDIT (before any data was authored)
+
+1. NAV4 execution engine: `start_navigation` accepts `route[] {map,x,y,portalTo}`.
+2. PA scripted transport: `persistent-agent/map-route.mjs` resolves routes from
+   rAthena-owned warp scripts only and is the existing (W4) relocation resolver.
+3. rAthena warp/NPC scripts: `npc/re/warps/**`, `npc/scripts_warps.conf`,
+   `npc/re/scripts_warps.conf`; Eden HQ transports in
+   `npc/re/quests/eden/eden_common.txt`.
+4. Eden12 content: `persistent-agent/quest-sequences/eden-course-a.json`.
+5. Canonical map/portal data: the same warp scripts (no second graph created).
+6. OpenKore: not consulted for routes; `OPENKORE_SOURCE_REQUIRED_AT_RUNTIME = NO`.
+
+## DELIVERED CONTENT
+
+- Generator: `ops/ro-stack/quest-runtime/eden-route-content.mjs` — computes every
+  walk segment with `findWarpPath`/`buildRouteSteps`; refuses to emit a walk
+  segment it cannot derive (`EDEN_ROUTE_NOT_DERIVABLE`), so no coordinate is
+  guessed.
+- Generated content: `ops/ro-stack/persistent-agent/quest-content/eden-26-40-routes.json`
+  (13 segments, each with provenance and `openKoreSourceRequiredAtRuntime: false`).
+
+Route provenance (every segment):
+
+| Segment | FROM → TO | ROUTE_SOURCE | TRANSPORT/PORTAL IDENTITY | WHY_CANONICAL |
+| --- | --- | --- | --- | --- |
+| 26_enter_hq | prontera → moc_para01 | `eden_common.txt` | `Eden Teleport Officer#1` (124,76) | native script warp |
+| 26_hq_to_payon | moc_para01 → payon | `eden_common.txt` | `#eden_out` menu case 12 (30,10) | native script menu warp |
+| 26_payon_to_pay_arche | payon → pay_arche | `npc/re/warps/**` via map-route.mjs | payon(228,330,→pay_arche) | rAthena physical warp |
+| 26_pay_arche_to_pay_dun00 | pay_arche → pay_dun00 | `npc/re/warps/**` via map-route.mjs | pay_arche(36,131,→pay_dun00) | rAthena physical warp |
+| 26_pay_dun00_to_pay_arche | pay_dun00 → pay_arche | `npc/re/warps/**` via map-route.mjs | pay_dun00(21,186,→pay_arche) | rAthena physical warp |
+| 26_pay_arche_to_payon | pay_arche → payon | `npc/re/warps/**` via map-route.mjs | pay_arche(81,18,→payon) | rAthena physical warp |
+| 26_return_hq | payon → moc_para01 | `eden_common.txt` | `Eden Teleport Officer#12` (177,111) | native script warp |
+| 40_hq_to_geffen | moc_para01 → geffen | `eden_common.txt` | `#eden_out` menu case 3 (30,10) | native script menu warp |
+| 40_geffen_to_gef_fild10 | geffen → gef_fild10 | `npc/re/warps/**` via map-route.mjs | geffen(26,119,→gef_fild07) → … 4 hops | rAthena physical warps |
+| 40_gef_fild10_to_in_orcs01 | gef_fild10 → in_orcs01 | `npc/re/warps/**` via map-route.mjs | gef_fild10(136,331,→in_orcs01) | rAthena physical warp |
+| 40_in_orcs01_to_gef_fild10 | in_orcs01 → gef_fild10 | `npc/re/warps/**` via map-route.mjs | in_orcs01(108,86,→gef_fild10) | rAthena physical warp |
+| 40_gef_fild10_to_geffen | gef_fild10 → geffen | `npc/re/warps/**` via map-route.mjs | gef_fild10(251,371,→gef_fild09) → … 4 hops | rAthena physical warps |
+| 40_return_hq | geffen → moc_para01 | `eden_common.txt` | `Eden Teleport Officer#3` (132,66) | native script warp |
+
+## MEMBERSHIP
+
+`EDEN_MEMBERSHIP_ROLE = prerequisite represented by authoritative native state
+(Eden Group Mark item 6219/22508, `F_HasEdenGroupMark`), granted by a distinct
+native NPC transaction (Secretary Lime Evenor `getitem 22508`).`
+`SEPARATE_WEB_MUTATION = YES` — equipment26/40 only guard on the mark and never
+grant it, so membership is not folded into either chain.
+
+## ISOLATED ACCEPTANCE (route execution)
+
+Isolated stack (`candidate-v1-p2i`, `test_web_canary`, 6900/6121/5121), agent
+claimed, `OPENKORE_CONTROLLER_COUNT = 0`, no injected success.
+
+- **EDEN 26 leg PASS**: generated `26_pay_arche_to_pay_dun00` route executed by
+  NAV4 → `MAP_TRANSITION_CONFIRMED`, `DESTINATION_REACHED` on `pay_dun00`; return
+  route `26_pay_dun00_to_pay_arche` → back on `pay_arche`. `route_cross_map_pass = PASS`.
+- **EDEN 40 leg BLOCKED**: outbound `40_gef_fild10_to_in_orcs01` PASS
+  (`MAP_TRANSITION_CONFIRMED gef_fild10→in_orcs01`, landed 122,171). The generated
+  return segment `40_in_orcs01_to_gef_fild10` selects the canonical warp
+  `in_orcs01(108,86)`, but from the outbound landing cell `in_orcs01(122,171)` the
+  NAV4 exact path returns `PATH_INVALID` and exhausts retries. `gef_fild10` and
+  `in_orcs01` are linked by five redundant canonical warps
+  (`npc/re/warps/fields/geffen_fild.txt:56-60`, `npc/warps/dungeons/orcsdun.txt:16-20`);
+  the resolver picks a warp per map pair without an in-map reachability or
+  reciprocal-warp check, so the chosen return warp is not reachable from the
+  landing cell.
+
+Stop condition met: the canonical warp graph is ambiguous for this pair (multiple
+authoritative warps to the same destination map with different landing cells), so
+no further route data was guessed.
+
+## RESULT
+
+```
+EDEN_MEMBERSHIP_ROLE = native-state prerequisite (Eden Group Mark)
+SEPARATE_WEB_MUTATION = YES
+
+EDEN_26_ROUTE_PROVENANCE = canonical (7 segments; live round-trip PASS)
+EDEN_40_ROUTE_PROVENANCE = canonical (6 segments; outbound PASS, return BLOCKED)
+
+EDEN_26 = BLOCKED   (route leg PASS; native quest-progress acceptance not run)
+EDEN_40 = BLOCKED   (redundant-warp reachability; native quest-progress acceptance not run)
+EDEN_TASK = OPEN
+OPENKORE_CONTROLLER_COUNT = 0
+DUAL_AUTHORITY = 0
+SERVER_AGENT_OPENKORE_FALLBACK = 0
+P2E_OPENKORE_DEPENDENT_BEFORE = 6
+P2E_OPENKORE_DEPENDENT_AFTER  = 6
+```
+
+Concrete next step: make cross-map route content select a reachable reciprocal
+warp pair (or add an in-map reachability check) before re-running the Eden 26/40
+native quest-progress acceptance.
+
+## FINAL DECISION (BOUNDED FOLLOW-UP A)
+
+`P2I_EDEN_ROUTE_BLOCKER`

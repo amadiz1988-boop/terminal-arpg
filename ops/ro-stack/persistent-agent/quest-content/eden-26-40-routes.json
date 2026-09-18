@@ -1,0 +1,355 @@
+{
+  "contentId": "eden_26_40_routes_v1",
+  "authority": "rAthena warp scripts + rAthena Eden NPC transport scripts; no OpenKore at runtime",
+  "openKoreSourceRequiredAtRuntime": false,
+  "segments": {
+    "26_enter_hq": {
+      "id": "26_enter_hq",
+      "chain": "EDEN_26",
+      "kind": "NPC_TRANSPORT",
+      "fromMap": "prontera",
+      "toMap": "moc_para01",
+      "routeSource": "npc/re/quests/eden/eden_common.txt (rAthena NPC transport script)",
+      "portalOrTransportIdentity": "Eden Teleport Officer#1",
+      "waypointSource": "rAthena NPC transport script warp target",
+      "transport": {
+        "npcIdentity": "Eden Teleport Officer#1",
+        "map": "prontera",
+        "x": 124,
+        "y": 76,
+        "toMap": "moc_para01",
+        "toX": 31,
+        "toY": 14,
+        "sourceRef": "npc/re/quests/eden/eden_common.txt:233,241"
+      },
+      "whyCanonical": "native Eden script owns the warp and the menu; content only records the canonical target",
+      "openKoreSourceRequiredAtRuntime": false
+    },
+    "26_hq_to_payon": {
+      "id": "26_hq_to_payon",
+      "chain": "EDEN_26",
+      "kind": "NPC_TRANSPORT",
+      "fromMap": "moc_para01",
+      "toMap": "payon",
+      "routeSource": "npc/re/quests/eden/eden_common.txt (rAthena NPC transport script)",
+      "portalOrTransportIdentity": "#eden_out",
+      "waypointSource": "rAthena NPC transport script warp target",
+      "transport": {
+        "npcIdentity": "#eden_out",
+        "map": "moc_para01",
+        "x": 30,
+        "y": 10,
+        "menuCase": 12,
+        "toMap": "payon",
+        "toX": 161,
+        "toY": 58,
+        "sourceRef": "npc/re/quests/eden/eden_common.txt:279-315"
+      },
+      "whyCanonical": "native Eden script owns the warp and the menu; content only records the canonical target",
+      "openKoreSourceRequiredAtRuntime": false
+    },
+    "26_payon_to_pay_arche": {
+      "id": "26_payon_to_pay_arche",
+      "chain": "EDEN_26",
+      "kind": "WALK",
+      "fromMap": "payon",
+      "toMap": "pay_arche",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 1,
+      "route": [
+        {
+          "map": "payon",
+          "x": 228,
+          "y": 330,
+          "portalTo": "pay_arche"
+        },
+        {
+          "map": "pay_arche",
+          "x": 81,
+          "y": 22
+        }
+      ]
+    },
+    "26_pay_arche_to_pay_dun00": {
+      "id": "26_pay_arche_to_pay_dun00",
+      "chain": "EDEN_26",
+      "kind": "WALK",
+      "fromMap": "pay_arche",
+      "toMap": "pay_dun00",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 1,
+      "route": [
+        {
+          "map": "pay_arche",
+          "x": 36,
+          "y": 131,
+          "portalTo": "pay_dun00"
+        },
+        {
+          "map": "pay_dun00",
+          "x": 21,
+          "y": 183
+        }
+      ]
+    },
+    "26_pay_dun00_to_pay_arche": {
+      "id": "26_pay_dun00_to_pay_arche",
+      "chain": "EDEN_26",
+      "kind": "WALK",
+      "fromMap": "pay_dun00",
+      "toMap": "pay_arche",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 1,
+      "route": [
+        {
+          "map": "pay_dun00",
+          "x": 21,
+          "y": 186,
+          "portalTo": "pay_arche"
+        },
+        {
+          "map": "pay_arche",
+          "x": 39,
+          "y": 131
+        }
+      ]
+    },
+    "26_pay_arche_to_payon": {
+      "id": "26_pay_arche_to_payon",
+      "chain": "EDEN_26",
+      "kind": "WALK",
+      "fromMap": "pay_arche",
+      "toMap": "payon",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 1,
+      "route": [
+        {
+          "map": "pay_arche",
+          "x": 81,
+          "y": 18,
+          "portalTo": "payon"
+        },
+        {
+          "map": "payon",
+          "x": 228,
+          "y": 326
+        }
+      ]
+    },
+    "26_return_hq": {
+      "id": "26_return_hq",
+      "chain": "EDEN_26",
+      "kind": "NPC_TRANSPORT",
+      "fromMap": "payon",
+      "toMap": "moc_para01",
+      "routeSource": "npc/re/quests/eden/eden_common.txt (rAthena NPC transport script)",
+      "portalOrTransportIdentity": "Eden Teleport Officer#12",
+      "waypointSource": "rAthena NPC transport script warp target",
+      "transport": {
+        "npcIdentity": "Eden Teleport Officer#12",
+        "map": "payon",
+        "x": 177,
+        "y": 111,
+        "toMap": "moc_para01",
+        "toX": 31,
+        "toY": 14,
+        "sourceRef": "npc/re/quests/eden/eden_common.txt:252"
+      },
+      "whyCanonical": "native Eden script owns the warp and the menu; content only records the canonical target",
+      "openKoreSourceRequiredAtRuntime": false
+    },
+    "40_hq_to_geffen": {
+      "id": "40_hq_to_geffen",
+      "chain": "EDEN_40",
+      "kind": "NPC_TRANSPORT",
+      "fromMap": "moc_para01",
+      "toMap": "geffen",
+      "routeSource": "npc/re/quests/eden/eden_common.txt (rAthena NPC transport script)",
+      "portalOrTransportIdentity": "#eden_out",
+      "waypointSource": "rAthena NPC transport script warp target",
+      "transport": {
+        "npcIdentity": "#eden_out",
+        "map": "moc_para01",
+        "x": 30,
+        "y": 10,
+        "menuCase": 3,
+        "toMap": "geffen",
+        "toX": 120,
+        "toY": 39,
+        "sourceRef": "npc/re/quests/eden/eden_common.txt:279-315"
+      },
+      "whyCanonical": "native Eden script owns the warp and the menu; content only records the canonical target",
+      "openKoreSourceRequiredAtRuntime": false
+    },
+    "40_geffen_to_gef_fild10": {
+      "id": "40_geffen_to_gef_fild10",
+      "chain": "EDEN_40",
+      "kind": "WALK",
+      "fromMap": "geffen",
+      "toMap": "gef_fild10",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 4,
+      "route": [
+        {
+          "map": "geffen",
+          "x": 26,
+          "y": 119,
+          "portalTo": "gef_fild07"
+        },
+        {
+          "map": "gef_fild07",
+          "x": 40,
+          "y": 19,
+          "portalTo": "gef_fild13"
+        },
+        {
+          "map": "gef_fild13",
+          "x": 380,
+          "y": 56,
+          "portalTo": "gef_fild09"
+        },
+        {
+          "map": "gef_fild09",
+          "x": 225,
+          "y": 25,
+          "portalTo": "gef_fild10"
+        },
+        {
+          "map": "gef_fild10",
+          "x": 251,
+          "y": 368
+        }
+      ]
+    },
+    "40_gef_fild10_to_in_orcs01": {
+      "id": "40_gef_fild10_to_in_orcs01",
+      "chain": "EDEN_40",
+      "kind": "WALK",
+      "fromMap": "gef_fild10",
+      "toMap": "in_orcs01",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 1,
+      "route": [
+        {
+          "map": "gef_fild10",
+          "x": 136,
+          "y": 331,
+          "portalTo": "in_orcs01"
+        },
+        {
+          "map": "in_orcs01",
+          "x": 122,
+          "y": 171
+        }
+      ]
+    },
+    "40_in_orcs01_to_gef_fild10": {
+      "id": "40_in_orcs01_to_gef_fild10",
+      "chain": "EDEN_40",
+      "kind": "WALK",
+      "fromMap": "in_orcs01",
+      "toMap": "gef_fild10",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 1,
+      "route": [
+        {
+          "map": "in_orcs01",
+          "x": 108,
+          "y": 86,
+          "portalTo": "gef_fild10"
+        },
+        {
+          "map": "gef_fild10",
+          "x": 223,
+          "y": 203
+        }
+      ]
+    },
+    "40_gef_fild10_to_geffen": {
+      "id": "40_gef_fild10_to_geffen",
+      "chain": "EDEN_40",
+      "kind": "WALK",
+      "fromMap": "gef_fild10",
+      "toMap": "geffen",
+      "routeSource": "npc/re/warps/** (rAthena) resolved by persistent-agent/map-route.mjs",
+      "waypointSource": "rAthena warp script trigger/destination cells",
+      "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
+      "openKoreSourceRequiredAtRuntime": false,
+      "hops": 4,
+      "route": [
+        {
+          "map": "gef_fild10",
+          "x": 251,
+          "y": 371,
+          "portalTo": "gef_fild09"
+        },
+        {
+          "map": "gef_fild09",
+          "x": 23,
+          "y": 56,
+          "portalTo": "gef_fild13"
+        },
+        {
+          "map": "gef_fild13",
+          "x": 41,
+          "y": 373,
+          "portalTo": "gef_fild07"
+        },
+        {
+          "map": "gef_fild07",
+          "x": 339,
+          "y": 187,
+          "portalTo": "geffen"
+        },
+        {
+          "map": "geffen",
+          "x": 29,
+          "y": 119
+        }
+      ]
+    },
+    "40_return_hq": {
+      "id": "40_return_hq",
+      "chain": "EDEN_40",
+      "kind": "NPC_TRANSPORT",
+      "fromMap": "geffen",
+      "toMap": "moc_para01",
+      "routeSource": "npc/re/quests/eden/eden_common.txt (rAthena NPC transport script)",
+      "portalOrTransportIdentity": "Eden Teleport Officer#3",
+      "waypointSource": "rAthena NPC transport script warp target",
+      "transport": {
+        "npcIdentity": "Eden Teleport Officer#3",
+        "map": "geffen",
+        "x": 132,
+        "y": 66,
+        "toMap": "moc_para01",
+        "toX": 31,
+        "toY": 14,
+        "sourceRef": "npc/re/quests/eden/eden_common.txt:243"
+      },
+      "whyCanonical": "native Eden script owns the warp and the menu; content only records the canonical target",
+      "openKoreSourceRequiredAtRuntime": false
+    }
+  }
+}
