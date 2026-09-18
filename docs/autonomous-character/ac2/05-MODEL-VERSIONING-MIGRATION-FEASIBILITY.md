@@ -95,10 +95,13 @@ rAthena.
 - Need/relationship versions must be bumped whenever their rule tables change,
   otherwise replay determinism across versions is undefined.
 
-## 6. Blocker
+## 6. Resolution (GOV5)
 
-The canonical `AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` (Rule 11: version all
-long-lived data models) is not merged, so no versioning/migration code may be
-implemented yet.
+GOV5 (cf8367a) makes the guardrails canonical. No independent technical blocker
+was found. Implemented and verified:
 
-FEASIBILITY_DECISION = BLOCKED
+- migration registry: `persistence/migrations.ts`
+- V1 -> V2 proof (values preserved, idempotent, store-wide):
+  `tests/autonomous-character/persistence/model-migration.test.ts`
+
+FEASIBILITY_DECISION = PASS

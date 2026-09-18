@@ -27,4 +27,7 @@ export * from './sim/world';
 export * from './sim/simulation';
 export * from './sim/report';
 export * from './sim/run';
+export * from './persistence';
+export * from './sim/persistent-runtime';
+export * from './sim/capacity-benchmark';
 export { SeededRandom, createSeededRandom, hashSeed } from './rng';

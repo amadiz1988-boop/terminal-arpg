@@ -99,9 +99,15 @@ there is no synchronous call edge in either direction.
 - Clock source must be monotonic for backlog decisions and authoritative for
   stored timestamps; the two must not be confused.
 
-## 8. Blocker
+## 8. Resolution (GOV5)
 
-The canonical `AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` (Rules 3–5, 13–15) is not
-merged, so the scheduler may not be implemented yet.
+GOV5 (cf8367a) makes the guardrails canonical. No independent technical blocker
+was found. The host-process choice remains an AC3 adapter concern; the AC2
+contract, staggering, backpressure and failure isolation are implemented:
 
-FEASIBILITY_DECISION = BLOCKED
+- scheduler: `persistence/scheduler.ts`
+- staggering/backpressure/pause-resume/event-trigger:
+  `tests/autonomous-character/persistence/scheduler.test.ts`
+- failure isolation: `tests/autonomous-character/persistence/failure-isolation.test.ts`
+
+FEASIBILITY_DECISION = PASS

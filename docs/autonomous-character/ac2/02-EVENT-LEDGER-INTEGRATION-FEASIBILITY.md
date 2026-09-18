@@ -98,10 +98,12 @@ schema_version : additive column `schema_version` (default 1) on
 - Ledger `event_type` strings must be validated against a config allowlist to
   prevent arbitrary text becoming "history".
 
-## 8. Blocker
+## 8. Resolution (GOV5)
 
-`docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` is not in the
-canonical governance lineage, so no ledger schema integration may be
-implemented yet.
+GOV5 (cf8367a) makes the guardrails canonical. The DDL-location risk was
+resolved as an AC3 adapter concern, not an AC2 blocker. Implemented and verified:
 
-FEASIBILITY_DECISION = BLOCKED
+- factual ledger adapter + facts-only allowlist: `persistence/ledger.ts`
+- idempotent append + reducer de-dupe: `tests/autonomous-character/persistence/ledger-reducer-idempotency.test.ts`
+
+FEASIBILITY_DECISION = PASS

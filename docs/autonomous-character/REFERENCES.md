@@ -147,22 +147,25 @@ External direct code reuse count: **0**. No external license review required.
 
 ---
 
-## AC2 feasibility (REVIEWED, NOT USED)
+## AC2 persistence (USED — concept references, independently reimplemented)
 
-AC2 Persistent Life State is governance-blocked before implementation, so the
-following concepts inform the feasibility documents only. They are **not**
-adopted, and no code depends on them. Recorded to prevent later mis-attribution
-and to keep "no unattributed logic".
+AC2 Persistent Life State is implemented (GOV5 base cf8367a). The following
+concepts materially shaped the persistence/reducer/scheduler design and are
+independently reimplemented in `game/autonomous-character/persistence/` and
+`game/autonomous-character/sim/persistent-runtime.ts`. No external code was
+copied and no external dependency was added.
 
-| Source | Type | Why not used (yet) |
+| Source | Type | Used for |
 | --- | --- | --- |
-| Event sourcing / append-only event log (Fowler, *Event Sourcing*, 2005) | CONCEPT_REFERENCE | AC2 reuses the project's incumbent `persistent_life_event` ledger as factual history; derived state is stored separately. No external implementation adopted. |
-| Snapshot + delta persistence / checkpointing | CONCEPT_REFERENCE | Used as a design pattern for need/state recovery so AC2 avoids per-tick writes. Independently reimplemented; no library adopted. |
-| Idempotency keys / exactly-once processing | CONCEPT_REFERENCE | AC2 mirrors the `ON DUPLICATE KEY` + monotonic `sequence` pattern already present in `persistent_agent_state.cpp`. No external code. |
-| Backpressure / adaptive rate limiting (Reactive Streams glossary) | CONCEPT_REFERENCE | Informs the scheduler's 30 s -> 60 s -> 120 s degradation tiers only. |
-| Bounded caches / LRU-style eviction | PORTABLE_LOGIC | `BoundedRelationshipStore` neighbor pruning is already AC1R-local; AC2 persistence must reproduce the same salience ordering. |
+| Event sourcing / append-only event log (Fowler, *Event Sourcing*, 2005) | CONCEPT_REFERENCE | AC2 reuses the incumbent `persistent_life_event` ledger as factual history and reduces it into derived state. |
+| Snapshot + delta persistence / checkpointing | CONCEPT_REFERENCE | `needs-checkpoint.ts` checkpoint + bounded elapsed derivation, avoiding per-tick writes. |
+| Idempotency keys / exactly-once processing | CONCEPT_REFERENCE | `ledger.ts` + `reducer.ts` checkpoint de-dupe, mirroring the `ON DUPLICATE KEY` + monotonic `sequence` pattern in `persistent_agent_state.cpp`. |
+| Backpressure / adaptive rate limiting (Reactive Streams glossary) | CONCEPT_REFERENCE | `scheduler.ts` 30 s -> 60 s -> 120 s degradation tiers. |
+| Bounded caches / salience eviction | PORTABLE_LOGIC | Asymmetric bounded relationship rows reproducing AC1R `BoundedRelationshipStore` salience ordering. |
+| Forward-only additive schema migration | CONCEPT_REFERENCE | `migrations.ts` V1 -> V2 personality migration. |
 
 ```text
 AC2_EXTERNAL_CODE_REUSE = 0
 AC2_EXTERNAL_DEPENDENCIES_ADDED = 0
+AC2 new dependencies added = 0
 ```

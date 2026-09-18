@@ -18,7 +18,7 @@ LIVE_AUTONOMOUS_CHARACTERS: NOT CREATED
 This index is a pointer plus status record. Per-module feasibility documents own
 their definitions; this file must not duplicate them.
 
-## 0. GOVERNANCE PREREQUISITE — BLOCKED
+## 0. GOVERNANCE PREREQUISITE — CLOSED (GOV5)
 
 The AC2 mandate states:
 
@@ -26,37 +26,41 @@ The AC2 mandate states:
 > yet been canonically committed: STOP implementation after feasibility analysis
 > and report `AC2_GOVERNANCE_PREREQUISITE_GAP`.
 
-Verification result (evidence, 2026-09-18):
+Resolution (Project Control update, 2026-09-18):
 
 ```text
-AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md committed at:
-  governance/gov4-autonomous-architecture-guardrails  @ b2628dd
-
-In main:                        NO
-In origin/main:                 NO
-In terminal-arpg (SHARED_GOVERNANCE_ROOT): NO
-In AC1R canonical source (9fa4f61):        NO
-GOV3 TEST_EXECUTION_POLICY in canonical lineage: NO
+GOV5 governance consolidation accepted.
+Canonical governance head: cf8367abef773c8e02955a4cee05efb9658f97ce
+AC2_GOVERNANCE_PREREQUISITE_RESOLVES = YES
 ```
 
-The guardrails document is therefore **committed but not canonically merged**
-into the accepted governance lineage. AC2 implementation is not authorized.
+Verification:
+
+```text
+AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md present at GOV5 head : YES
+docs/TEST_EXECUTION_POLICY.md present at GOV5 head         : YES
+GOV5 guardrails identical to GOV4 b2628dd (24 hard rules)  : YES
+```
+
+The blocker is CLOSED. The previously BLOCKED modules were re-evaluated:
+the only root cause was the governance prerequisite, and no independent
+technical blocker was found. See each per-module document for evidence.
 
 ## 1. Module status
 
 | Document | Module | FEASIBILITY_DECISION |
 | --- | --- | --- |
-| `01-PERSISTENT-STATE-FEASIBILITY.md` | Durable identity, autonomy, personality, need, relationship persistence, reducer, idempotency, model versions, failure isolation, compaction | BLOCKED |
-| `02-EVENT-LEDGER-INTEGRATION-FEASIBILITY.md` | Reuse of the existing project Event Ledger | BLOCKED |
-| `03-NEED-PERSISTENCE-FEASIBILITY.md` | Checkpoint + elapsed-time need derivation | BLOCKED |
-| `04-RELATIONSHIP-PERSISTENCE-FEASIBILITY.md` | Hot relationship dims + bounded ledger refs | BLOCKED |
-| `05-MODEL-VERSIONING-MIGRATION-FEASIBILITY.md` | Versioned models + V1→V2 migration proof | BLOCKED |
-| `06-SCHEDULER-FEASIBILITY.md` | Out-of-band Life Director scheduler | BLOCKED |
-| `07-COST-CAPACITY-FEASIBILITY.md` | 100/500/1000/5000 estimates, 30-day simulation | BLOCKED |
+| `01-PERSISTENT-STATE-FEASIBILITY.md` | Durable identity, autonomy, personality, need, relationship persistence, reducer, idempotency, model versions, failure isolation, compaction | PASS |
+| `02-EVENT-LEDGER-INTEGRATION-FEASIBILITY.md` | Reuse of the existing project Event Ledger | PASS |
+| `03-NEED-PERSISTENCE-FEASIBILITY.md` | Checkpoint + elapsed-time need derivation | PASS |
+| `04-RELATIONSHIP-PERSISTENCE-FEASIBILITY.md` | Hot relationship dims + bounded ledger refs | PASS |
+| `05-MODEL-VERSIONING-MIGRATION-FEASIBILITY.md` | Versioned models + V1→V2 migration proof | PASS |
+| `06-SCHEDULER-FEASIBILITY.md` | Out-of-band Life Director scheduler | PASS |
+| `07-COST-CAPACITY-FEASIBILITY.md` | 100/500/1000/5000 estimates, 30-day simulation | PASS |
 
-All modules are BLOCKED by the same unique root cause (`AC2_GOVERNANCE_PREREQUISITE_GAP`),
-not by independent technical defects. Technical assessment is recorded in each
-document so that unblocking is purely a governance action.
+All modules are PASS. The only prior root cause (`AC2_GOVERNANCE_PREREQUISITE_GAP`)
+is resolved by GOV5; no independent technical blocker was found. Implementation
+evidence is recorded in each document and in `CAPACITY_MEASURED.md`.
 
 ## 2. Scope boundaries (bindings carried from AC1R and GOV4)
 
@@ -106,9 +110,16 @@ tie evaluation to rAthena ticks. This is recorded as a design requirement in
 
 ## 5. References
 
-Feasibility concepts borrowed (event sourcing, snapshot+delta, idempotency
-keys, backpressure, bounded hot state) are recorded in
-`docs/autonomous-character/REFERENCES.md` under "AC2 feasibility (REVIEWED, NOT
-USED)". No external code is adopted. No unattributed logic is introduced.
+Feasibility concepts used (event sourcing, snapshot+delta, idempotency keys,
+backpressure, bounded hot state, additive migration) are recorded in
+`docs/autonomous-character/REFERENCES.md` under "AC2 persistence (USED —
+concept references, independently reimplemented)". No external code is adopted
+and no external dependency was added.
 
-FEASIBILITY_DECISION = BLOCKED
+## 6. Measured evidence
+
+`docs/autonomous-character/ac2/CAPACITY_MEASURED.md` (generated, do not
+hand-edit) contains the MEASURED persistence capacity for 100/500/1000/5000
+characters, reported separately from the feasibility ESTIMATES.
+
+FEASIBILITY_DECISION = PASS

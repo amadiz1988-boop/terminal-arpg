@@ -51,13 +51,18 @@ POPULATION 500  : MEDIAN 0.0460 ms, P95 0.1008 ms, MAX 2.4045 ms
 POPULATION 1000 : MEDIAN 0.0439 ms, P95 0.0913 ms, MAX 3.5697 ms
 ```
 
-AC2 scheduler latency including persistence I/O is **NOT MEASURED** because
-implementation is blocked. The AC1R numbers bound the pure decision cost; DB
-round-trips dominate and must be measured once unblocked.
+AC2 MEASURED the actual reducer + in-process store (see
+`CAPACITY_MEASURED.md`). These exclude the DB round-trip, which is an AC3
+adapter concern.
 
 ```text
-DECISION_SCHEDULER_MEDIAN_MS = NOT_MEASURED (governance blocked)
-DECISION_SCHEDULER_P95_MS    = NOT_MEASURED (governance blocked)
+IN-PROCESS DECISION MEDIAN/P95 (MEASURED):
+  100  : MEDIAN 0.0094 ms, P95 0.0330 ms
+  500  : MEDIAN 0.0065 ms, P95 0.0153 ms
+  1000 : MEDIAN 0.0068 ms, P95 0.0136 ms
+  5000 : MEDIAN 0.0058 ms, P95 0.0124 ms (MAX 39.76 ms, GC/scan tail)
+DECISION_SCHEDULER_MEDIAN_MS = 0.0068 (measured, 1000, in-process)
+DECISION_SCHEDULER_P95_MS    = 0.0136 (measured, 1000, in-process)
 ```
 
 ## 4. Part 14 — 30-day accelerated simulation (design)
@@ -109,24 +114,47 @@ combat, party, chat, or create production autonomous residents.
 
 | Gate | Status |
 | --- | --- |
-| PERSISTENCE_RESTART_EQUIVALENCE | NOT RUN (blocked) |
-| EVENT_REPLAY_DETERMINISM | NOT RUN (blocked) |
-| EVENT_IDEMPOTENCY | NOT RUN (blocked) |
-| MODEL_VERSION_MIGRATION | NOT RUN (blocked) |
-| HUMAN_AUTONOMY_OPT_IN | NOT RUN (blocked) |
-| PLAYER_RECONNECT_OVERRIDE | NOT RUN (blocked) |
-| SCHEDULER_STAGGERING | NOT RUN (blocked) |
-| SCHEDULER_BACKPRESSURE | NOT RUN (blocked) |
+| PERSISTENCE_RESTART_EQUIVALENCE | PASS |
+| EVENT_REPLAY_DETERMINISM | PASS |
+| EVENT_IDEMPOTENCY | PASS |
+| MODEL_VERSION_MIGRATION | PASS |
+| HUMAN_AUTONOMY_OPT_IN | PASS |
+| PLAYER_RECONNECT_OVERRIDE | PASS |
+| SCHEDULER_STAGGERING | PASS |
+| SCHEDULER_BACKPRESSURE | PASS |
 | RATHENA_SYNC_DEPENDENCY | 0 (structural; no call edge exists) |
-| 1000_CHARACTER_PERSISTENCE_FEASIBILITY | NOT VALIDATED (blocked) |
-| 5000_CHARACTER_CAPACITY_ESTIMATE | REPORTED (above) |
-| O_N2_RELATIONSHIP_PREPOPULATION | NO (design) |
+| 1000_CHARACTER_PERSISTENCE_FEASIBILITY | PASS (measured in-process) |
+| 5000_CHARACTER_CAPACITY_ESTIMATE | REPORTED (estimate + measured) |
+| O_N2_RELATIONSHIP_PREPOPULATION | NO (measured <= 2*N*K) |
 | LLM_USED | NO |
 | PRODUCTION_TOUCHED | NO |
 
-## 8. Blocker
+MEASURED capacity (in-process, no DB round-trip), from `CAPACITY_MEASURED.md`:
 
-The canonical `AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` (Rules 16, 17, 23, 24)
-is not merged, so none of the above may be implemented or measured yet.
+```text
+POPULATION | MEDIAN_MS | P95_MS | REL_ROWS | REL_ROWS/CHAR
+100        | 0.0094    | 0.0330 | 1590     | 15.90
+500        | 0.0065    | 0.0153 | 8310     | 16.62
+1000       | 0.0068    | 0.0136 | 16710    | 16.71
+5000       | 0.0058    | 0.0124 | 83910    | 16.78
 
-FEASIBILITY_DECISION = BLOCKED
+LEDGER_ROWS/DAY        : 5000 / 25000 / 50000 / 250000
+STORAGE_MB/DAY         : 1.4 / 7.3 / 14.6 / 73.7 (measured row size)
+DB_WRITES_PER_DECISION : ~4.4 (needs checkpoint + relationship deltas + habit + idempotency)
+```
+
+## 8. Resolution (GOV5)
+
+GOV5 (cf8367a) makes the guardrails canonical. Re-evaluation found no
+independent technical blocker. Implemented and verified:
+
+- capacity benchmark: `game/autonomous-character/sim/capacity-benchmark.ts`
+- 30-day restart simulation: `sim/persistent-runtime.ts` +
+  `tests/autonomous-character/persistence/restart-equivalence-30d.test.ts`
+- human authority: `tests/autonomous-character/persistence/human-authority.test.ts`
+- measured artifact: `CAPACITY_MEASURED.md`
+
+ESTIMATE and MEASUREMENT are reported separately; the estimates are not
+promoted to measured PASS.
+
+FEASIBILITY_DECISION = PASS

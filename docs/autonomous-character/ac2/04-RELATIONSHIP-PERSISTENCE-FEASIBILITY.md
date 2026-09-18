@@ -85,9 +85,16 @@ so restart does not reopen a suppression window and double-apply.
 - Row count grows with distinct pairs; the growth estimate is in
   `07-COST-CAPACITY-FEASIBILITY.md`.
 
-## 7. Blocker
+## 7. Resolution (GOV5)
 
-The canonical `AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` is not merged, so this
-persistence module may not be implemented yet.
+GOV5 (cf8367a) makes the guardrails canonical. No independent technical blocker
+was found. Implemented and verified:
 
-FEASIBILITY_DECISION = BLOCKED
+- asymmetric, lazily created, bounded relationship rows: `persistence/store.ts`,
+  `persistence/reducer.ts`
+- tests (lazy creation, asymmetry, bound, compaction):
+  `tests/autonomous-character/persistence/relationship-persistence.test.ts`
+- measured at 5000 characters: ~16.8 relationship rows/character
+  (bounded O(N*K), never O(N^2)) — `CAPACITY_MEASURED.md`
+
+FEASIBILITY_DECISION = PASS

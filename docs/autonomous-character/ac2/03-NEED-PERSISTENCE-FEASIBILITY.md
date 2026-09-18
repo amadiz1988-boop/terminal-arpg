@@ -97,9 +97,13 @@ same need vectors given the same seed and event history.
   in-game tick as authoritative for parity with AC1R simulation.
 - Clock skew across restart must be bounded by the catch-up cap.
 
-## 7. Blocker
+## 7. Resolution (GOV5)
 
-The canonical `AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` is not merged, so this
-persistence module may not be implemented yet.
+GOV5 (cf8367a) makes the guardrails canonical. No independent technical blocker
+was found. Implemented and verified:
 
-FEASIBILITY_DECISION = BLOCKED
+- checkpoint + bounded elapsed derivation: `persistence/needs-checkpoint.ts`
+- determinism/idempotency/restart tests: `tests/autonomous-character/persistence/personality-needs.test.ts`
+- measured in-process decision median: see `CAPACITY_MEASURED.md`
+
+FEASIBILITY_DECISION = PASS

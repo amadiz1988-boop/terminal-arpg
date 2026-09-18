@@ -186,11 +186,13 @@ the compacted truth, and dropping old refs only reduces the warm window.
 - Ownership changes (`SERVER_AGENT`) are runtime and must never write
   CharacterKind.
 
-## 13. Blocker
+## 13. Resolution (GOV5)
 
-Implementation is not authorized because
-`docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` is committed
-only on an unmerged branch and is absent from the canonical governance lineage.
-AC2 must not silently proceed without it.
+GOV5 (cf8367a) makes the guardrails canonical. Re-evaluation found no
+independent technical blocker. Implemented and verified:
 
-FEASIBILITY_DECISION = BLOCKED
+- durable records: `game/autonomous-character/persistence/store.ts`
+- identity/autonomy tests: `tests/autonomous-character/persistence/identity-autonomy.test.ts`
+- restart equivalence: `tests/autonomous-character/persistence/restart-equivalence-30d.test.ts`
+
+FEASIBILITY_DECISION = PASS
