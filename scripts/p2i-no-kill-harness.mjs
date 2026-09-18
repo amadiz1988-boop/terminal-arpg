@@ -62,6 +62,7 @@ function findMariaDb() {
 }
 
 const heartbeat = (n, text) => console.log(`[NO_KILL ${n}/13] ${text}`);
+const loopHeartbeat = (cycle, text) => console.log(`[NO_KILL LOOP ${cycle}] ${text}`);
 
 function sql(query, database = DB) {
   return new Promise((resolve, reject) => {
@@ -201,6 +202,109 @@ export function restartIsolatedMapServer() {
   return { command: 'powershell -File .tmp-pa-iso-runtime/restart-p2i-map.ps1', candidate: CANDIDATE };
 }
 
+// --- real reconcile loop ----------------------------------------------------
+
+async function readAgentRevision(cid) {
+  const row = await sql(`SELECT COALESCE(revision,0) FROM persistent_agent_state WHERE char_id=${cid}`);
+  return Number(row || 0);
+}
+
+async function readStateRow(cid) {
+  const raw = await sql(`SELECT state_json FROM web_quest_runtime WHERE char_id=${cid}`);
+  return raw ? JSON.parse(raw) : null;
+}
+
+async function persistQuestState(state) {
+  const json = JSON.stringify(state).replace(/'/g, "''");
+  await sql(
+    `INSERT INTO web_quest_runtime (char_id,account_id,state_json,revision,state_version) VALUES (${CID},${AID},'${json}',0,2) ` +
+      `ON DUPLICATE KEY UPDATE state_json='${json}', revision=revision+1, state_version=2`,
+  );
+}
+
+// Real PA transport: enqueue the command the bridge decided. This is not an
+// ownership mutation; PA performs the transition.
+export function realTransport() {
+  return {
+    kind: 'real',
+    async enqueue(command) {
+      const payload = JSON.stringify(command.payload ?? {}).replace(/'/g, "''");
+      await sql(
+        `INSERT INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) ` +
+          `VALUES ('${command.commandId}',${command.charId},'${command.action}','${payload}','${'0'.repeat(64)}',${command.expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3))`,
+      );
+    },
+  };
+}
+
+export function sinkTransport() {
+  const enqueued = [];
+  return { kind: 'sink', enqueued, async enqueue(command) { enqueued.push(command); } };
+}
+
+// One loop iteration: real reconcile -> real bridge -> transport -> wait ->
+// persist -> next cycle. The harness does not decide phases or commands.
+export async function runReconcileLoop({ transport, maxCycles = 4, commandTimeoutMs = 45000 } = {}) {
+  const pending = new Map();
+  const history = [];
+  for (let cycle = 1; cycle <= maxCycles; cycle += 1) {
+    const state = await readStateRow(CID);
+    if (!state) throw new Error('QUEST_STATE_MISSING');
+    const authority = await readAuthority(CID);
+    const revision = await readAgentRevision(CID);
+    const reconciled = reconcileAssassinState(state, authority);
+    await persistQuestState(reconciled);
+    const objective = reconciled.currentObjective;
+    const phase = objective?.noKillPhase ?? null;
+    const entry = { cycle, phase, action: null, commandId: null, authority: authority.variables.ASSIN_Q };
+    if (!objective) {
+      entry.action = 'NO_OBJECTIVE';
+      history.push(entry);
+      heartbeat(cycle, `cycle=${cycle} phase=none objective=null`);
+      break;
+    }
+    loopHeartbeat(cycle, `phase=${phase} ASSIN_Q=${authority.variables.ASSIN_Q}`);
+    if (phase === 'RECONCILING') {
+      entry.action = 'reconcile_only';
+      history.push(entry);
+      continue;
+    }
+    const key = `${reconciled.objectiveId}:${phase}`;
+    if (pending.has(key)) {
+      entry.action = 'pending_wait';
+      entry.commandId = pending.get(key);
+      history.push(entry);
+      continue;
+    }
+    const bridge = new ServerAgentQuestBridge({
+      enqueueCommand: transport.enqueue,
+      readAgentStateRevision: async () => revision,
+    });
+    const dispatched = await bridge.dispatch({
+      ...reconciled,
+      agentLease: reconciled.agentLease ?? { questSessionId: reconciled.questSessionId, objectiveId: reconciled.objectiveId, generation: reconciled.objectiveGeneration, sourceRevision: revision },
+    });
+    entry.action = dispatched.action ?? 'reconcile_only';
+    entry.commandId = dispatched.commandId;
+    history.push(entry);
+    if (dispatched.reconcileOnly || !dispatched.commandId) continue;
+    if (transport.kind === 'sink') {
+      pending.set(key, dispatched.commandId);
+      continue;
+    }
+    await waitFor(
+      `command ${dispatched.commandId}`,
+      async () => sql(`SELECT CONCAT(command_status,'|',COALESCE(reason_code,'')) FROM persistent_agent_command WHERE command_id='${dispatched.commandId}'`),
+      (row) => typeof row === 'string' && /^(CONFIRMED|REJECTED)\|/.test(row),
+      commandTimeoutMs,
+    );
+    const outcome = await sql(`SELECT CONCAT(command_status,'|',COALESCE(reason_code,'')) FROM persistent_agent_command WHERE command_id='${dispatched.commandId}'`);
+    entry.outcome = outcome;
+    if (String(outcome).startsWith('CONFIRMED')) pending.delete(key);
+  }
+  return history;
+}
+
 // --- preflight --------------------------------------------------------------
 
 async function preflight() {
@@ -309,7 +413,44 @@ async function preflight() {
   return result;
 }
 
-const mode = MODE === 'preflight' ? preflight : preflight;
+async function persistNoKillReadyState() {
+  const readyState = buildNoKillReadyState();
+  const trialState = applyAssassinAction(readyState, 'START_NO_KILL', {}, {}, { preflight: { status: 'PASS' } });
+  await persistQuestState(trialState);
+  return trialState;
+}
+
+async function loopPreflight() {
+  const result = {};
+  heartbeat(1, 'mode=loop-preflight');
+  await sql('SELECT 1');
+  result.db_connect = 'PASS';
+  await prepareFreshFixture();
+  const trialState = await persistNoKillReadyState();
+  result.persisted_phase = trialState.assassin.noKillPhase;
+  heartbeat(2, `persisted real adapter state phase=${result.persisted_phase}`);
+  const transport = sinkTransport();
+  const history = await runReconcileLoop({ transport, maxCycles: 3 });
+  result.loop_history = history;
+  const firstDispatch = history.find((entry) => entry.action === 'run_server_command');
+  const pendingWait = history.find((entry) => entry.action === 'pending_wait');
+  if (!firstDispatch) throw new Error('LOOP_NO_START_DISPATCH');
+  if (!pendingWait) throw new Error('LOOP_NO_PENDING_GATE');
+  if (transport.enqueued.length !== 1) throw new Error('LOOP_DUPLICATE_DISPATCH');
+  result.no_duplicate_dispatch = 'PASS';
+  result.authority_4_to_5_source = 'npc/jobs/2-1/assassin.txt:1586-1598 Barcardi#ASN OnTouch_ (in_moc_16 87,48)';
+  result.quest_8005_authority_source = 'npc/jobs/2-1/assassin.txt:1596 changequest 8004,8005';
+  result.harness_action_required = 'OBSERVE_ONLY';
+  result.attack_evidence_source = 'persistent_agent.cpp:2081';
+  result.kill_evidence_source = 'persistent_agent.cpp:6640/6628';
+  heartbeat(3, `loop cycles=${history.length} dispatch=${firstDispatch.action} pending_gate=${pendingWait.action}`);
+  await sql(`DELETE FROM persistent_agent_command WHERE char_id=${CID}`);
+  result.cleanup = 'PASS';
+  result.status = 'LOOP_PREFLIGHT_PASS';
+  return result;
+}
+
+const mode = MODE === 'loop-preflight' ? loopPreflight : preflight;
 try {
   const result = await mode();
   heartbeat(12, `harness_status=${result.status}`);
