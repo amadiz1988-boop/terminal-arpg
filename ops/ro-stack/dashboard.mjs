@@ -809,6 +809,7 @@ const ownershipActions = new Set([
   'service_storage_withdraw',
   'service_save_point',
   'service_transport',
+  'service_status_reset',
   'start_quest',
   'start_quest_sequence',
   'cancel_task',
@@ -1219,6 +1220,105 @@ function parseLiveQuestRows(output) {
   });
 }
 
+// --- SERVER_AGENT native NPC dialog projection (P2H) ------------------------
+// Captured by the map-server from the exact strings the native script VM emits.
+// The Web only presents it and returns the chosen index over the generic dialog
+// command; it never reconstructs NPC rules, cost or text.
+function persistentAgentDialogSchemaUnavailable(error) {
+  return /persistent_agent_live_dialog.*(?:doesn't exist|does not exist)|Unknown table/i.test(
+    String(error?.message ?? error),
+  );
+}
+
+function decodeHexText(value) {
+  const hex = String(value ?? '').trim();
+  if (!hex) return '';
+  return Buffer.from(hex, 'hex').toString('utf8');
+}
+
+function parseLiveDialogRow(output) {
+  const line = String(output ?? '').split(/\r?\n/)[0];
+  if (!line) return null;
+  const row = line.split('\t');
+  if (row.length < 11) return null;
+  return {
+    active: row[0] === '1',
+    npcId: Number(row[1]),
+    npcName: decodeHexText(row[2]),
+    npcMap: decodeHexText(row[3]),
+    phase: decodeHexText(row[4]),
+    message: decodeHexText(row[5]),
+    menuOptions: decodeHexText(row[6]),
+    menuCount: Number(row[7]),
+    canNext: row[8] === '1',
+    canClose: row[9] === '1',
+    waitingForInput: row[10] === '1',
+  };
+}
+
+async function readServerAgentDialog(charId) {
+  const numericCharId = Number(charId);
+  if (!Number.isSafeInteger(numericCharId) || numericCharId <= 0) return null;
+  try {
+    // HEX() keeps tabs/newlines inside the script text from corrupting the
+    // line-based CLI read; the Web decodes them back to the exact emitted text.
+    const output = await sql(
+      `SELECT active,npc_id,HEX(COALESCE(npc_name,'')),HEX(COALESCE(npc_map,'')),HEX(COALESCE(phase,'NONE')),HEX(COALESCE(message,'')),HEX(COALESCE(menu_options,'')),menu_count,can_next,can_close,waiting_for_input FROM persistent_agent_live_dialog WHERE char_id=${numericCharId} LIMIT 1;`,
+    );
+    return parseLiveDialogRow(output);
+  } catch (error) {
+    if (persistentAgentDialogSchemaUnavailable(error)) return null;
+    throw error;
+  }
+}
+
+function splitNativeDialogMenu(options) {
+  const text = String(options ?? '');
+  if (!text) return [];
+  return text
+    .split(':')
+    .map((part) => part.replace(/\^[0-9A-Fa-f]{6}/g, '').trim())
+    .filter((part) => part.length > 0);
+}
+
+// Map the authoritative dialog row to the same browser-facing shape the page
+// already renders for OpenKore (`npcDialog.active/stage/message/responses`).
+// `source` lets the UI route the buttons through the SERVER_AGENT dialog
+// command instead of the legacy OpenKore `.cmd` path.
+function serverAgentNpcDialog(dialog) {
+  if (!dialog) return { active: false, source: 'persistent_agent' };
+  const responses = splitNativeDialogMenu(dialog.menuOptions);
+  if (!dialog.active)
+    return {
+      active: false,
+      source: 'persistent_agent',
+      npcName: dialog.npcName,
+      npcMap: dialog.npcMap,
+      phase: dialog.phase,
+    };
+  const stage =
+    dialog.waitingForInput && responses.length > 0
+      ? 'select'
+      : dialog.canNext
+        ? 'next'
+        : 'close';
+  return {
+    active: true,
+    source: 'persistent_agent',
+    npcId: dialog.npcId,
+    npcName: dialog.npcName,
+    npcMap: dialog.npcMap,
+    phase: dialog.phase,
+    message: dialog.message,
+    responses,
+    menuCount: dialog.menuCount,
+    canNext: dialog.canNext,
+    canClose: dialog.canClose,
+    waitingForInput: dialog.waitingForInput,
+    stage,
+  };
+}
+
 async function readServerAgentReadModel(charId) {
   try {
     const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
@@ -1372,6 +1472,7 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
   if (!stored) return null;
   const revision = Number(live.revision ?? 0);
   const readModel = await readServerAgentReadModel(charId);
+  const dialog = await readServerAgentDialog(charId);
   const characterModel = readModel?.character ?? null;
   const inventoryGeneration = Number(
     characterModel?.inventoryGeneration ?? revision,
@@ -1447,6 +1548,7 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
     webViewMode: 'live',
     webInterest: 'SERVER_AGENT_LIVE',
     serverAgentReadModel: true,
+    npcDialog: serverAgentNpcDialog(dialog),
     domainRevisions: {
       live: revision,
       stat: revision,
@@ -1928,7 +2030,10 @@ async function queueOwnershipCommand(
     if (!Number.isSafeInteger(taskId) || taskId < 0)
       throw new HttpError(422, 'invalid_transition');
     payloadObject = taskId > 0 ? { taskId } : {};
-  } else if (action.startsWith('service_')) {
+  } else if (action.startsWith('service_') && action !== 'service_status_reset') {
+    // Generic service actions carry an explicit NPC identity from the browser.
+    // service_status_reset is the exception: the Web must NOT name the Reset
+    // Girl, so its identity is resolved server-side and its payload stays empty.
     const npcName = String(body.npcName ?? '');
     const targetMap = String(body.targetMap ?? '');
     if (!/^[A-Za-z0-9_]{1,31}$/.test(npcName) ||
@@ -5357,6 +5462,91 @@ async function queueServerAgentSkillPoint(account, skillId, input = {}) {
   };
 }
 
+// SERVER_AGENT generic native NPC dialog. talk/next/select/close are the exact
+// PA dialog actions; the Web supplies only identities/indices and never dialog
+// text or NPC rules. Controller routing happens in the request handler so an
+// OPENKORE character keeps the legacy .cmd path during the transition.
+async function queueServerAgentNpcDialog(account, input = {}) {
+  const charId = Number(account.characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    throw new HttpError(409, 'character_required');
+  const action = String(input.action ?? '');
+  const stateRow = await readAgentStateRow(charId);
+  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+  const base = {
+    expectedRevision: Number(stateRow.revision),
+    commandId: input.commandId,
+  };
+  if (action === 'talk') {
+    const npcName = String(input.npcName ?? '');
+    const targetMap = String(input.targetMap ?? '');
+    if (!rAthenaNpcNamePattern.test(npcName) || !/^[a-z0-9_]{1,31}$/.test(targetMap))
+      throw new HttpError(422, 'invalid_transition');
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'talk_to_npc',
+      npcName,
+      targetMap,
+      goal: 'dialog',
+      ...base,
+    });
+    return { commandId: command.commandId, action: 'talk', accepted: true, rejected: false, reason: null, command };
+  }
+  if (action === 'next' || action === 'close') {
+    const command = await queueOwnershipCommand(account, charId, {
+      action: action === 'next' ? 'dialog_next' : 'dialog_close',
+      ...base,
+    });
+    return { commandId: command.commandId, action, accepted: true, rejected: false, reason: null, command };
+  }
+  if (action === 'select') {
+    const index = Number(input.index);
+    if (!Number.isSafeInteger(index) || index < 1 || index > 254)
+      throw new HttpError(422, 'invalid_transition');
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'dialog_select',
+      index,
+      ...base,
+    });
+    return {
+      commandId: command.commandId,
+      action: 'select',
+      index,
+      accepted: true,
+      rejected: false,
+      reason: null,
+      command,
+    };
+  }
+  throw new HttpError(422, 'invalid_transition');
+}
+
+// SERVER_AGENT status reset. This does NOT reset anything itself: it opens the
+// configured native Reset Girl NPC script over the same dialog bridge. The
+// native script owns the 5,000z stat cost, the Zeny check and the actual
+// ResetStatus, and the player then chooses the menu option explicitly (no
+// autonomous irreversible selection).
+async function queueServerAgentStatusReset(account, input = {}) {
+  const charId = Number(account.characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    throw new HttpError(409, 'character_required');
+  const stateRow = await readAgentStateRow(charId);
+  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+  const command = await queueOwnershipCommand(account, charId, {
+    action: 'service_status_reset',
+    expectedRevision: Number(stateRow.revision),
+    commandId: input.commandId,
+  });
+  return {
+    commandId: command.commandId,
+    accepted: true,
+    rejected: false,
+    reason: null,
+    source: 'persistent_agent',
+    statusReset: 'NATIVE_RESET_GIRL_DIALOG_OPEN',
+    command,
+  };
+}
+
 async function allocateStatusPoint(account, statName, input = {}) {
   if (!baseStats.has(statName)) throw new Error('無效的能力值');
   const requestedCommandId = String(input?.commandId ?? '').toLowerCase(),
@@ -7357,6 +7547,86 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       return json(response, 202, await queueJobChangeAction(account, body));
     }
+    if (url.pathname === '/api/npc-dialog' && request.method === 'GET') {
+      const charId = Number(account.characterId);
+      if (!Number.isSafeInteger(charId) || charId <= 0)
+        return json(response, 409, { error: 'character_required' });
+      const controllerStatus = await readCharacterControllerStatus(
+        account,
+        charId,
+        { includeFarmTarget: false },
+      );
+      if (
+        !controllerStatus.available &&
+        controllerStatus.unavailableReason === 'agent_status_unavailable'
+      )
+        return json(response, 503, {
+          error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+        });
+      if (
+        controllerStatus.available &&
+        controllerStatus.controller === SERVER_AGENT_OWNER
+      )
+        return json(response, 200, serverAgentNpcDialog(await readServerAgentDialog(charId)));
+      return json(response, 200, { active: false, source: 'openkore' });
+    }
+    if (url.pathname === '/api/npc-dialog' && request.method === 'POST') {
+      if (!account.characterId)
+        return json(response, 409, { error: '請先建立角色' });
+      const body = await requestBody(request);
+      const npcCharId = Number(account.characterId);
+      const controllerStatus = await readCharacterControllerStatus(
+        account,
+        npcCharId,
+        { includeFarmTarget: false },
+      );
+      if (
+        controllerStatus.available &&
+        controllerStatus.controller === SERVER_AGENT_OWNER
+      )
+        return json(
+          response,
+          202,
+          await queueServerAgentNpcDialog(account, body),
+        );
+      if (
+        !controllerStatus.available &&
+        controllerStatus.unavailableReason === 'agent_status_unavailable'
+      )
+        return json(response, 503, {
+          error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+        });
+      // Remaining legacy OPENKORE-controlled characters keep the existing .cmd
+      // dialog path during the transition. Generic "talk" has no legacy
+      // equivalent, so it fails explicitly instead of being silently dropped.
+      const legacyAction = String(body.action ?? '');
+      if (legacyAction === 'next')
+        return json(
+          response,
+          202,
+          await queueCharacterCommand(account, 'npc_next', '1'),
+        );
+      if (legacyAction === 'select') {
+        const choice = Number(body.index);
+        if (!Number.isInteger(choice) || choice < 1 || choice > 20)
+          return json(response, 422, { error: 'invalid_transition' });
+        return json(
+          response,
+          202,
+          await queueCharacterCommand(account, 'npc_select', String(choice)),
+        );
+      }
+      if (legacyAction === 'close')
+        return json(
+          response,
+          202,
+          await queueCharacterCommand(account, 'npc_close', '1'),
+        );
+      return json(response, 409, {
+        error: 'npc_talk_requires_server_agent',
+        code: 'npc_talk_requires_server_agent',
+      });
+    }
     if (
       url.pathname === '/api/onboarding/resume' &&
       request.method === 'POST'
@@ -7390,17 +7660,16 @@ async function handleDashboardRequest(request, response) {
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER
         )
-          // The legacy reset button is a GM/test cheat (`@resetstat`). Product
-          // policy forbids exposing it, and P2G has no sanctioned player-native
-          // single-command reset (the native player path is the 5,000z Reset
-          // Girl NPC, which is NPC/quest orchestration). Fail explicitly instead
-          // of silently falling back to OpenKore or recreating @resetstat.
-          return json(response, 409, {
-            error: 'STATUS_RESET_PRODUCT_POLICY_REQUIRED',
-            code: 'STATUS_RESET_PRODUCT_POLICY_REQUIRED',
-            detail:
-              'SERVER_AGENT 能力重置需要產品決策：不得使用 @resetstat；原生玩家路徑為 Reset NPC（需 NPC 任務流程）。',
-          });
+          // Product policy: status reset is the native Reset Girl service
+          // (Reset Stats = 5,000 Zeny). This opens that NPC's real script over
+          // the generic dialog bridge; the script owns the Zeny check, the cost
+          // and the actual ResetStatus, and the player then selects the menu
+          // option explicitly. No @resetstat and no parallel reset authority.
+          return json(
+            response,
+            202,
+            await queueServerAgentStatusReset(account, {}),
+          );
         if (
           !controllerStatus.available &&
           controllerStatus.unavailableReason === 'agent_status_unavailable'

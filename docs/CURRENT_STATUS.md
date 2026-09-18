@@ -1,10 +1,18 @@
 # 目前狀態
 
+## 2026-09-18 SERVER_AGENT 原生 NPC 對話／服務橋接（P2H）
+
+- SERVER_AGENT 角色的 NPC 對話（talk／next／select／close）改走 canonical `persistent_agent_command` 的 `talk_to_npc`／`dialog_next`／`dialog_select`／`dialog_close`，由 rAthena 原生 script VM 執行；Web 不再依賴 OpenKore `.cmd` 或 status.json 的 dialog 狀態。尚未受 SERVER_AGENT 控制的角色在過渡期仍走原 OpenKore 路徑。
+- P2F 讀取模型新增 additive `persistent_agent_live_dialog`（identity／phase／message／menu／can_next／can_close／waiting_for_input）。字串直接來自原生 `mes`／`select` 實際輸出，不由 Web 生成；`message`／`menu_options` 以 HEX 傳輸避免換行與 Tab 破壞 CLI 讀取。缺少此表時 P2F/P2G 讀取模型仍照常運作。
+- 能力重置採產品決策「RO 原生 Reset Girl 服務，5,000 Zeny」。`POST /api/status-reset` 對 SERVER_AGENT 改為 `service_status_reset`，由伺服器設定（`PERSISTENT_AGENT_RESET_NPC`／`_MAP`，且必須已列入 NPC allowlist）解析 Reset Girl，透過同一對話橋接開啟 `npc/custom/resetnpc.txt`。費用、Zeny 檢查與 `ResetStatus` 全由原生腳本決定；不使用 `@resetstat`、不從 Web 直接 `pc_resetstate`、不重造 Reset Girl 規則。玩家仍需在原生選單明確選擇選項。
+- `dialog_select` 使腳本自行 `close` 後，由玩家／UI 送 `dialog_close` 收尾（與既有 PA 行為一致），完成後 `agent_mode` 回到 `PERSISTENT_IDLE`，可再接受下一次 NPC 操作。
+- 隔離驗收：`.tmp-pa-iso-runtime/p2h-native-npc-web-bridge.result.json`，13/13 PASS，OpenKore process = 0，production 未觸碰。證據含 `P2H_ACCEPTANCE 13/13 PASS`、原生 `NPC_SELECT` index=2、Zeny 12000→7000（精確 -5000）與不足 Zeny 拒絕（Zeny 不變）。
+
 ## 2026-09-18 SERVER_AGENT 玩家操作（P2G）
 
 - SERVER_AGENT 角色的能力配點、技能配點、道具使用與卡片插入改走 canonical `persistent_agent_command`，由 rAthena 原生 `pc_statusup`／`pc_calc_skilltree`＋`pc_skillup`／`pc_useitem`／`pc_insert_card` 驗證並執行；Web 不再經 OpenKore `.cmd`。
 - 背包身分沿用 P2F `inventory_index` + `inventory_generation`；技能配點不再信任唯讀 `upgradable` 旗標，前置／職業樹一律由伺服器重驗。
-- `POST /api/status-reset` 對 SERVER_AGENT 明確回 `409 STATUS_RESET_PRODUCT_POLICY_REQUIRED`：既有按鈕等同 `@resetstat` GM 測試指令，原生玩家路徑為需 NPC 流程的 Reset NPC，須先由產品決策，不得由 SERVER_AGENT 重造 `@resetstat`。
+- `POST /api/status-reset` 對 SERVER_AGENT 明確回 `409 STATUS_RESET_PRODUCT_POLICY_REQUIRED`：既有按鈕等同 `@resetstat` GM 測試指令，原生玩家路徑為需 NPC 流程的 Reset NPC，須先由產品決策，不得由 SERVER_AGENT 重造 `@resetstat`。（P2H 已依產品決策改為原生 Reset Girl 服務，見上方。）
 - 隔離驗收：`.tmp-pa-iso-runtime/p2g-player-mutations.result.json`，22/22 PASS，OpenKore process = 0，production 未觸碰。
 
 ## 2026-09-13 地圖情報隨目前地圖更新

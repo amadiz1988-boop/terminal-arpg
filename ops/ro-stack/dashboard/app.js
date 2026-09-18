@@ -4672,6 +4672,7 @@ async function loadSkillTrees() {
 
 function renderJobChange(character, live) {
   if (!character) return;
+  jobNpcDialogSource = live?.npcDialog?.source ?? 'openkore';
   const classId = Number(live?.jobId ?? character.classId ?? 0),
     jobLevel = Number(live?.jobLevel ?? character.jobLevel ?? 0),
     baseLevel = Number(live?.baseLevel ?? character.baseLevel ?? 0),
@@ -7786,7 +7787,8 @@ let statHoldDelay = null,
   statHoldButton = null,
   statQueueActive = false,
   statAuthoritativeState = null,
-  resetArmedUntil = 0;
+  resetArmedUntil = 0,
+  jobNpcDialogSource = 'openkore';
 const statCommandQueue = [];
 const statCommandQueueLimit = 20;
 const statHoldTiming = Object.freeze({
@@ -8107,6 +8109,107 @@ window.addEventListener('blur', stopStatHold);
 $('#stats').addEventListener('contextmenu', (event) => {
   if (event.target.closest('[data-stat]')) event.preventDefault();
 });
+function renderResetNpcDialog(dialog) {
+  const panel = $('#resetNpcDialog');
+  if (!panel) return;
+  const active = Boolean(dialog?.active);
+  panel.classList.toggle('hidden', !active);
+  if (!active) return;
+  $('#resetNpcName').textContent =
+    String(dialog.npcName ?? '').trim() || 'Reset Girl';
+  $('#resetNpcMessage').textContent =
+    String(dialog.message ?? '').trim() || '原生 NPC 對話讀取中';
+  const actions = [];
+  if (dialog.stage === 'select') {
+    for (const [index, response] of (dialog.responses ?? []).entries()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.resetNpcChoice = String(index + 1);
+      button.textContent = response;
+      actions.push(button);
+    }
+  } else {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.resetNpcAction = dialog.stage === 'next' ? 'next' : 'close';
+    button.textContent = dialog.stage === 'next' ? '下一步' : '關閉';
+    button.className = `official-skin-button ${
+      dialog.stage === 'next' ? 'official-next' : 'official-close'
+    }`;
+    actions.push(button);
+  }
+  $('#resetNpcActions').replaceChildren(...actions);
+}
+async function fetchNativeResetDialog() {
+  try {
+    return await api('/api/npc-dialog');
+  } catch {
+    return null;
+  }
+}
+// The status reset button opens the actual native Reset Girl script over the
+// SERVER_AGENT dialog bridge, then waits for the projected dialog so the player
+// can choose "Reset Stats" themselves. The Web never picks the option and never
+// deducts Zeny; the native script owns both.
+async function followNativeResetDialog() {
+  const deadline = Date.now() + 20000;
+  let dialog = null;
+  while (Date.now() < deadline) {
+    dialog = await fetchNativeResetDialog();
+    if (dialog?.active) break;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  renderResetNpcDialog(dialog);
+  if (!dialog?.active) {
+    $('#statNotice').textContent = '原生 Reset Girl 對話未開啟（逾時）';
+    return false;
+  }
+  $('#statNotice').textContent =
+    '已開啟原生 Reset Girl 服務，請選擇「Reset Stats」（由原生腳本判定 5,000 Zeny）。';
+  return true;
+}
+async function submitNativeResetDialog(body) {
+  try {
+    await api('/api/npc-dialog', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    $('#statNotice').textContent = error.message;
+    return;
+  }
+  const deadline = Date.now() + 15000;
+  let dialog = null;
+  while (Date.now() < deadline) {
+    dialog = await fetchNativeResetDialog();
+    if (!dialog?.active) break;
+    renderResetNpcDialog(dialog);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  renderResetNpcDialog(dialog);
+  const confirmed = await waitForLive((live) =>
+    ['str', 'agi', 'vit', 'int', 'dex', 'luk'].every(
+      (stat) => Number(live[stat]) === 1,
+    ),
+  );
+  if (confirmed) {
+    lastState = { ...lastState, derived: { ...lastState.derived, ...confirmed } };
+    setCharacter(lastState.character, lastState.derived);
+    $('#statNotice').textContent = '能力值已由原生 Reset Girl 重置。';
+  } else {
+    $('#statNotice').textContent = '原生 Reset Girl 對話已結束。';
+  }
+}
+$('#resetNpcActions').onclick = (event) => {
+  const choice = event.target.closest('[data-reset-npc-choice]'),
+    action = event.target.closest('[data-reset-npc-action]');
+  if (!choice && !action) return;
+  const body = choice
+    ? { action: 'select', index: Number(choice.dataset.resetNpcChoice) }
+    : { action: action.dataset.resetNpcAction };
+  void submitNativeResetDialog(body);
+};
 $('#resetStats').onclick = async () => {
   if (Date.now() > resetArmedUntil) {
     resetArmedUntil = Date.now() + 5000;
@@ -8119,7 +8222,11 @@ $('#resetStats').onclick = async () => {
   $('#resetStats').disabled = true;
   $('#statNotice').textContent = '正在重置能力值';
   try {
-    await api('/api/status-reset', { method: 'POST' });
+    const result = await api('/api/status-reset', { method: 'POST' });
+    if (result?.statusReset === 'NATIVE_RESET_GIRL_DIALOG_OPEN') {
+      await followNativeResetDialog();
+      return;
+    }
     const confirmed = await waitForLive(
       (live) =>
         Number(live.updatedAt ?? 0) > beforeUpdate &&
@@ -8300,12 +8407,29 @@ $('#jobResume').onclick = () =>
 $('#npcActions').onclick = (event) => {
   const choice = event.target.closest('[data-npc-choice]'),
     action = event.target.closest('[data-npc-action]');
+  if (!choice && !action) return;
+  if (jobNpcDialogSource === 'persistent_agent') {
+    // SERVER_AGENT dialog steps go over the native PA bridge; the Web supplies
+    // only the chosen index / button and never the dialog text or NPC rules.
+    const body = choice
+      ? { action: 'select', index: Number(choice.dataset.npcChoice) }
+      : { action: action.dataset.npcAction };
+    $('#jobChangeNotice').textContent = '正在更新原生 NPC 對話';
+    void api('/api/npc-dialog', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch((error) => {
+      $('#jobChangeNotice').textContent = error.message;
+    });
+    return;
+  }
   if (choice)
     void jobChangeAction(
       { action: 'select', choice: Number(choice.dataset.npcChoice) },
       '正在送出 NPC 選項',
     );
-  else if (action)
+  else
     void jobChangeAction(
       { action: action.dataset.npcAction },
       '正在更新 NPC 對話',
