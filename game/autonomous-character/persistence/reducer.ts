@@ -19,6 +19,8 @@ import type {
   SharedHistoryEventType,
 } from '../types';
 import { RELATIONSHIP_DIMENSIONS } from '../types';
+import { reduceAffectEvent } from '../affect/affect-reducer';
+import type { AffectDeltaRecord } from '../affect/types';
 import type { LedgerEventRecord } from './ledger';
 import type {
   EventApplicationCheckpoint,
@@ -87,6 +89,24 @@ export const LEDGER_EVENT_SPECS: Readonly<Record<string, LedgerEventSpec>> = {
     actorRelationship: 'REJECTED_INVITATION', targetRelationship: 'REJECTED_INVITATION', important: true,
   },
   LONELY: { needs: 'LONELY', recent: 'SOCIAL_NEGATIVE', important: false },
+  // AC2A (GOV7 Part D) factual aliases.
+  MONSTER_KILL: { recent: 'SUCCESS', habitAction: 'SOLO_FARM', important: false },
+  ACTIVITY_SUCCESS: { recent: 'SUCCESS', important: false },
+  ACTIVITY_FAILURE: { needs: 'REPEATED_FAILURE', recent: 'FAILURE', important: true },
+  HEAL_RECEIVED: { needs: 'RECOVERY', recent: 'SURVIVAL', important: true },
+  PARTY_SHARED: {
+    needs: 'GROUP_SUCCESS', recent: 'SOCIAL_POSITIVE', habitAction: 'SEEK_PARTY',
+    actorRelationship: 'PARTY_JOINED', targetRelationship: 'PARTY_JOINED', important: true,
+  },
+  MAP_DISCOVERED: { habitAction: 'EXPLORE', important: false },
+  INVITE_ACCEPTED: {
+    needs: 'GROUP_SUCCESS', recent: 'SOCIAL_POSITIVE', habitAction: 'SEEK_PARTY',
+    actorRelationship: 'PARTY_JOINED', targetRelationship: 'PARTY_JOINED', important: true,
+  },
+  INVITE_REJECTED: {
+    needs: 'PARTY_REJECTED', recent: 'SOCIAL_NEGATIVE',
+    actorRelationship: 'REJECTED_INVITATION', targetRelationship: 'REJECTED_INVITATION', important: true,
+  },
 };
 
 export interface RelationshipDeltaRecord {
@@ -105,6 +125,8 @@ export interface EventReductionResult {
   readonly recentEvents: readonly RecentEventType[];
   readonly relationshipDeltas: readonly RelationshipDeltaRecord[];
   readonly habitContribution?: { readonly action: HighLevelAction; readonly amount: number };
+  /** AC2A appraisal outcome when the event has a V1 appraisal template. */
+  readonly affect?: AffectDeltaRecord;
   readonly checkpoint: EventApplicationCheckpoint;
 }
 
@@ -171,6 +193,12 @@ export function reduceLedgerEvent(
       checkpoint,
     };
   }
+
+  // AC2A appraisal runs BEFORE this event's need/recent/relationship deltas are
+  // applied, so it appraises the character's state at the moment of the event.
+  // It shares this reducer's single idempotency path (no second reducer, no
+  // controller-specific affect state).
+  const affect = reduceAffectEvent(store, event, versions)?.record;
 
   let needs: NeedVector | undefined;
   let checkpointNeeds = store.getNeeds(event.actorId);
@@ -239,6 +267,7 @@ export function reduceLedgerEvent(
     recentEvents,
     relationshipDeltas,
     habitContribution,
+    affect,
     checkpoint,
   };
 }

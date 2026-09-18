@@ -17,6 +17,7 @@ describe('AC1R Review 2 — score scale audit', () => {
   it('produces MAX_THEORETICAL_CONTRIBUTION_BY_COMPONENT for every component', () => {
     expect(bounds.map((b) => b.component).sort()).toEqual(
       [
+        'AffectModulation',
         'CooldownPenalty', 'CurrentActionInertia', 'GoalValue', 'Habit', 'NeedPressure',
         'PersonalityFit', 'Randomness', 'RecentFailurePenalty', 'RelationshipPull',
         'RiskCost', 'WorldOpportunity',

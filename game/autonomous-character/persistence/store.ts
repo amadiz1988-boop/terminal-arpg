@@ -32,6 +32,8 @@ import { createRecentEventLog } from '../recent-state';
 import { createNeeds } from '../needs';
 import { neutralTraits } from '../personality';
 import { relationshipKey } from '../relationship';
+import { createAffect } from '../affect/affect-vector';
+import type { AffectVector } from '../affect/types';
 import {
   AUTONOMY_SCHEMA_VERSION,
   CHARACTER_KIND_SCHEMA_VERSION,
@@ -42,6 +44,8 @@ import {
 export const MAX_SHARED_HISTORY_REFS = 24;
 /** Maximum per-character applied-event ids retained for idempotency. */
 export const MAX_APPLIED_EVENT_IDS = 512;
+/** Maximum bounded recent factual entries retained for appraisal (GOV7 Part K). */
+export const MAX_AFFECT_HISTORY_ENTRIES = 48;
 
 // ---------------------------------------------------------------------------
 // Records (durable shape; mirrors the future DB tables 1:1)
@@ -120,6 +124,29 @@ export interface HabitRecord {
   readonly counts: Readonly<Record<HighLevelAction, number>>;
 }
 
+/**
+ * AC2A affect row (GOV7 section 5). Stored in the SAME AC2 store, not a second
+ * persistence subsystem. `modelVersion` makes the affect model migratable.
+ */
+export interface AffectRecord {
+  readonly characterId: string;
+  readonly values: AffectVector;
+  readonly modelVersion: number;
+  readonly lastEvaluatedAt: string;
+  readonly lastEvaluatedTick: number;
+}
+
+/** One bounded factual entry used only for bounded recent-history appraisal. */
+export interface AffectHistoryEntry {
+  readonly eventType: string;
+  readonly tick: number;
+}
+
+export interface AffectHistoryRecord {
+  readonly characterId: string;
+  readonly entries: readonly AffectHistoryEntry[];
+}
+
 export interface LifeStateSnapshot {
   readonly characters: readonly CharacterKindRecord[];
   readonly autonomy: readonly AutonomyRecord[];
@@ -130,6 +157,8 @@ export interface LifeStateSnapshot {
   readonly schedule: readonly DecisionScheduleRecord[];
   readonly recent: readonly RecentStateRecord[];
   readonly habits: readonly HabitRecord[];
+  readonly affect: readonly AffectRecord[];
+  readonly affectHistory: readonly AffectHistoryRecord[];
 }
 
 function emptyActionCounts(): Record<HighLevelAction, number> {
@@ -165,6 +194,8 @@ export class LifeStateStore {
   private readonly schedule = new Map<string, DecisionScheduleRecord>();
   private readonly recent = new Map<string, RecentEventLog>();
   private readonly habits = new Map<string, Record<HighLevelAction, number>>();
+  private readonly affect = new Map<string, AffectRecord>();
+  private readonly affectHistory = new Map<string, AffectHistoryEntry[]>();
 
   // --- identity -----------------------------------------------------------
 
@@ -389,6 +420,58 @@ export class LifeStateStore {
     this.habits.set(characterId, counts);
   }
 
+  // --- affect (GOV7) ------------------------------------------------------
+
+  setAffect(record: AffectRecord): void {
+    this.affect.set(record.characterId, record);
+  }
+
+  getAffect(characterId: string): AffectRecord | undefined {
+    return this.affect.get(characterId);
+  }
+
+  ensureAffect(characterId: string, now: string, tick: number): AffectRecord {
+    const existing = this.affect.get(characterId);
+    if (existing) return existing;
+    const created: AffectRecord = {
+      characterId,
+      values: createAffect(),
+      modelVersion: CURRENT_MODEL_VERSIONS.affectModelVersion,
+      lastEvaluatedAt: now,
+      lastEvaluatedTick: tick,
+    };
+    this.affect.set(characterId, created);
+    return created;
+  }
+
+  allAffectRows(): readonly AffectRecord[] {
+    return [...this.affect.values()].sort((a, b) => a.characterId.localeCompare(b.characterId));
+  }
+
+  getAffectHistory(characterId: string): readonly AffectHistoryEntry[] {
+    return this.affectHistory.get(characterId) ?? [];
+  }
+
+  /** Bounded append; drops the oldest entries so the window stays O(1). */
+  recordAffectFact(characterId: string, entry: AffectHistoryEntry): void {
+    const prior = this.affectHistory.get(characterId) ?? [];
+    const next = [...prior, entry].slice(-MAX_AFFECT_HISTORY_ENTRIES);
+    this.affectHistory.set(characterId, next);
+  }
+
+  setAffectHistory(characterId: string, entries: readonly AffectHistoryEntry[]): void {
+    this.affectHistory.set(characterId, entries.slice(-MAX_AFFECT_HISTORY_ENTRIES));
+  }
+
+  countRecentAffectFacts(characterId: string, eventType: string, tick: number, windowTicks: number): number {
+    const cutoff = tick - windowTicks;
+    let count = 0;
+    for (const entry of this.affectHistory.get(characterId) ?? []) {
+      if (entry.eventType === eventType && entry.tick >= cutoff) count += 1;
+    }
+    return count;
+  }
+
   // --- snapshot / restore -------------------------------------------------
 
   snapshot(): LifeStateSnapshot {
@@ -422,6 +505,10 @@ export class LifeStateStore {
       habits: [...this.habits.entries()]
         .map(([characterId, counts]) => ({ characterId, counts }))
         .sort((a, b) => a.characterId.localeCompare(b.characterId)),
+      affect: [...this.affect.values()].sort((a, b) => a.characterId.localeCompare(b.characterId)),
+      affectHistory: [...this.affectHistory.entries()]
+        .map(([characterId, entries]) => ({ characterId, entries: [...entries] }))
+        .sort((a, b) => a.characterId.localeCompare(b.characterId)),
     };
   }
 
@@ -442,6 +529,10 @@ export class LifeStateStore {
     for (const record of snapshot.schedule) store.setSchedule(record);
     for (const record of snapshot.recent) store.setRecentLog(record.characterId, record.log);
     for (const record of snapshot.habits) store.habits.set(record.characterId, { ...record.counts });
+    for (const record of snapshot.affect ?? []) store.setAffect(record);
+    for (const record of snapshot.affectHistory ?? []) {
+      store.setAffectHistory(record.characterId, record.entries);
+    }
     return store;
   }
 

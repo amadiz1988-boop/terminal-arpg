@@ -72,6 +72,7 @@ describe('Module 8 — behavior scoring decomposition', () => {
     expect(keys).toEqual([
       'PersonalityFit', 'NeedPressure', 'RelationshipPull', 'GoalValue', 'WorldOpportunity',
       'Habit', 'CurrentActionInertia', 'RiskCost', 'CooldownPenalty', 'RecentFailurePenalty', 'Randomness',
+      'AffectModulation',
     ]);
     const sum = scored.contributions.PersonalityFit +
       scored.contributions.NeedPressure +
@@ -83,7 +84,8 @@ describe('Module 8 — behavior scoring decomposition', () => {
       scored.contributions.RiskCost -
       scored.contributions.CooldownPenalty -
       scored.contributions.RecentFailurePenalty +
-      scored.contributions.Randomness;
+      scored.contributions.Randomness +
+      scored.contributions.AffectModulation;
     expect(scored.finalScore).toBeCloseTo(sum, 5);
   });
 

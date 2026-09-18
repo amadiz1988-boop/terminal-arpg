@@ -7,10 +7,11 @@
 
 import type { TraitName } from '../types';
 import {
+  CURRENT_MODEL_VERSIONS,
   PERSONALITY_MODEL_VERSION_V1,
   PERSONALITY_MODEL_VERSION_V2,
 } from './versions';
-import type { LifeStateStore, PersonalityTraitRecord } from './store';
+import type { AffectRecord, LifeStateStore, PersonalityTraitRecord } from './store';
 
 /** Original personality trait row (V1). */
 export interface PersonalityTraitRecordV1 {
@@ -71,6 +72,57 @@ export function migrateStorePersonality(store: LifeStateStore): MigrationReport 
     scannedRows: rows.length,
     migratedRows: migrated,
     finalModelVersion: PERSONALITY_MODEL_VERSION_V2,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// AC2A — affect model migration (GOV7 Part J).
+//
+// Affect ships at model_version 1. The migration path is defined now so a
+// future V2 can be applied deterministically and idempotently through the same
+// forward-only discipline as personality. Until V2 exists this is a validated
+// no-op that rejects unknown/unsupported versions rather than silently coercing.
+// ---------------------------------------------------------------------------
+
+export class UnsupportedAffectModelVersionError extends Error {
+  constructor(version: number) {
+    super(`Unsupported affect model version: ${version}`);
+    this.name = 'UnsupportedAffectModelVersionError';
+  }
+}
+
+export function migrateAffectRecord(
+  record: AffectRecord,
+  targetVersion: number = CURRENT_MODEL_VERSIONS.affectModelVersion,
+): AffectRecord {
+  if (record.modelVersion === targetVersion) return record;
+  if (record.modelVersion < targetVersion) {
+    // V1 -> V1 (or a future forward step) preserves all values exactly.
+    return { ...record, modelVersion: targetVersion };
+  }
+  throw new UnsupportedAffectModelVersionError(record.modelVersion);
+}
+
+export interface AffectMigrationReport {
+  readonly scannedRows: number;
+  readonly migratedRows: number;
+  readonly finalModelVersion: number;
+}
+
+export function migrateStoreAffect(store: LifeStateStore): AffectMigrationReport {
+  const rows = store.allAffectRows();
+  let migrated = 0;
+  for (const row of rows) {
+    const next = migrateAffectRecord(row);
+    if (next !== row) {
+      store.setAffect(next);
+      migrated += 1;
+    }
+  }
+  return {
+    scannedRows: rows.length,
+    migratedRows: migrated,
+    finalModelVersion: CURRENT_MODEL_VERSIONS.affectModelVersion,
   };
 }
 

@@ -23,6 +23,8 @@ import {
   SCORE_SCALES,
 } from './config';
 import { normalizedTrait } from './personality';
+import { affectModulation } from './affect/decision-input';
+import type { AffectVector } from './affect/types';
 import { relationshipPull } from './relationship';
 import { HIGH_LEVEL_ACTIONS, NEED_NAMES, TRAIT_NAMES } from './types';
 import type {
@@ -154,6 +156,7 @@ export interface ScoreInput {
   readonly habits: HabitState;
   readonly cooldowns: CooldownState;
   readonly recent: RecentPsychologicalState;
+  readonly affect?: AffectVector;
   readonly world: WorldOpportunityBaseline;
   readonly action: HighLevelAction;
   readonly targetId?: string;
@@ -189,6 +192,7 @@ export function scoreCandidate(input: ScoreInput): ScoredCandidate {
     CooldownPenalty: round(cooldown),
     RecentFailurePenalty: round(recentFailurePenalty(input.recent, input.action)),
     Randomness: round(input.randomness),
+    AffectModulation: round(affectModulation(input.affect, input.action)),
   };
 
   const finalScore = round(
@@ -199,6 +203,7 @@ export function scoreCandidate(input: ScoreInput): ScoredCandidate {
       contributions.WorldOpportunity +
       contributions.Habit +
       contributions.CurrentActionInertia +
+      contributions.AffectModulation +
       recentSuccessBias(input.recent, input.action) -
       contributions.RiskCost -
       contributions.CooldownPenalty -
@@ -284,6 +289,7 @@ export function maxTheoreticalContributionByComponent(): readonly ComponentBound
     CooldownPenalty: cooldown,
     RecentFailurePenalty: recentFailure,
     Randomness: randomness,
+    AffectModulation: 2.0,
   };
 
   return Object.entries(computed).map(([component, value]) => ({

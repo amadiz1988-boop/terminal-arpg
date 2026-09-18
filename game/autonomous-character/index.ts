@@ -18,6 +18,7 @@ export * from './relationship-store';
 export * from './permissions';
 export * from './autonomy';
 export * from './recent-state';
+export * from './affect';
 export * from './scoring';
 export * from './target-selection';
 export * from './behavior-selector';

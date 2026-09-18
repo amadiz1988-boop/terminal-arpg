@@ -42,7 +42,7 @@ export function assertTraceComplete(trace: DecisionTrace): void {
   const required = [
     'PersonalityFit', 'NeedPressure', 'RelationshipPull', 'GoalValue',
     'WorldOpportunity', 'Habit', 'CurrentActionInertia', 'RiskCost',
-    'CooldownPenalty', 'RecentFailurePenalty', 'Randomness',
+    'CooldownPenalty', 'RecentFailurePenalty', 'Randomness', 'AffectModulation',
   ] as const;
   for (const key of required) {
     if (typeof trace.contributions[key] !== 'number') {

@@ -19,6 +19,8 @@
  * - AUTONOMOUS_CHARACTER: a persistent character with its own life.
  * - TEST_CHARACTER: provisioned fixture character, excluded from public data.
  */
+import type { AffectVector } from './affect/types';
+
 export type CharacterKind = 'HUMAN_PLAYER' | 'AUTONOMOUS_CHARACTER' | 'TEST_CHARACTER';
 
 /** Runtime control dimension, orthogonal to CharacterKind. */
@@ -336,6 +338,8 @@ export interface ScoreContribution {
   readonly CooldownPenalty: number;
   readonly RecentFailurePenalty: number;
   readonly Randomness: number;
+  /** AC2A bounded affect modulation (GOV7 Part M). */
+  readonly AffectModulation: number;
 }
 
 export interface ScoredCandidate {
@@ -371,6 +375,8 @@ export interface DecisionTrace {
   /** WHAT_CHANGED_SINCE_LAST_DECISION: real deltas vs the previous decision. */
   readonly sinceLastDecision: readonly string[];
   readonly previousAction?: HighLevelAction;
+  /** GOV6 semantic affect reason codes (never raw values). */
+  readonly affectReasonCodes: readonly string[];
 }
 
 export interface DecisionResult {
@@ -398,6 +404,8 @@ export interface AutonomousCharacterState {
    */
   readonly socialGuard?: SocialGuardState;
   readonly recent: RecentPsychologicalState;
+  /** AC2A bounded affect input (GOV7 Part M). Optional for pure callers. */
+  readonly affect?: AffectVector;
   readonly currentAction?: HighLevelAction;
   readonly currentActionTargetId?: string;
   readonly currentActionStartedTick?: number;

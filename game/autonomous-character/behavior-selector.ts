@@ -24,6 +24,7 @@ import {
   TICK_DURATION_MODEL,
 } from './config';
 import { checkActionPermission } from './permissions';
+import { affectReasonCodes } from './affect/observability';
 import { scoreCandidate } from './scoring';
 import { boundCandidateIds, selectTarget } from './target-selection';
 import {
@@ -246,6 +247,7 @@ export function selectBehavior(input: SelectionInput): DecisionResult {
         habits: input.character.habits,
         cooldowns: input.character.cooldowns,
         recent: input.character.recent,
+        affect: input.character.affect,
         world: input.world,
         action,
         targetId,
@@ -424,6 +426,11 @@ function buildTrace(
     whyThisTarget: chosen.targetRationale ?? [],
     sinceLastDecision,
     previousAction,
+    affectReasonCodes: affectReasonCodes({
+      affect: input.character.affect,
+      needs: input.character.needs,
+      recentFailure: input.character.recent.RecentFailure,
+    }),
   };
 }
 
@@ -435,7 +442,7 @@ function buildForcedResult(
   const zero = {
     PersonalityFit: 0, NeedPressure: 0, RelationshipPull: 0, GoalValue: 0,
     WorldOpportunity: 0, Habit: 0, CurrentActionInertia: 0, RiskCost: 0,
-    CooldownPenalty: 0, RecentFailurePenalty: 0, Randomness: 0,
+    CooldownPenalty: 0, RecentFailurePenalty: 0, Randomness: 0, AffectModulation: 0,
   };
   const trace: DecisionTrace = {
     tick: input.world.tick,
@@ -456,6 +463,7 @@ function buildForcedResult(
       ? ['PREVIOUS_ACTION=NONE']
       : [`PREVIOUS_ACTION=${input.character.currentAction}`],
     previousAction: input.character.currentAction,
+    affectReasonCodes: [],
   };
   return { action, trace };
 }

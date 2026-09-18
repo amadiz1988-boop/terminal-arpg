@@ -15,6 +15,7 @@ import { ARCHETYPE_FIXTURES } from '../fixtures/archetypes';
 import type { ArchetypeFixture } from '../fixtures/archetypes';
 import { createCharacterRecord } from '../identity';
 import { deriveRecentState } from '../recent-state';
+import { evaluateAffect } from '../affect/affect-reducer';
 import type {
   AutonomousCharacterState,
   HighLevelAction,
@@ -253,6 +254,7 @@ export class PersistentLifeRuntime {
         habits: { counts: this.store.getHabits(id) },
         cooldowns: { readyAtTick: {} },
         recent: deriveRecentState(this.store.getRecentLog(id), tick),
+        affect: this.store.getAffect(id)?.values,
       };
 
       const rng = new SeededRandom(hashSeed(this.seed, `char:${id}:tick:${tick}`));
@@ -284,6 +286,12 @@ export class PersistentLifeRuntime {
           lastEvaluatedAt: now,
           lastEvaluatedTick: tick,
         });
+      }
+
+      // AC2A bounded affect decay/recovery, checkpointed (no per-tick DB write).
+      const affectRecord = this.store.getAffect(id);
+      if (affectRecord) {
+        this.store.setAffect(evaluateAffect(affectRecord, tick, now));
       }
     }
     this.tick = tick + 1;

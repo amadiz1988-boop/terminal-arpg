@@ -8,6 +8,7 @@
 // The adapter is deterministic: the authoritative timestamp is an input, never
 // read from a clock inside the ledger.
 
+import type { LifeControlSource } from '../affect/types';
 import { LEDGER_SCHEMA_VERSION } from './versions';
 
 /** Factual world/context identifiers attached to a ledger event. */
@@ -33,6 +34,11 @@ export interface LedgerEventInput {
   readonly facts?: Readonly<Record<string, unknown>>;
   readonly importance?: number;
   readonly source?: string;
+  /**
+   * Who controlled the character when this fact occurred (GOV7 section 12).
+   * Provenance only — it never changes psychological reduction.
+   */
+  readonly controlSource?: LifeControlSource;
 }
 
 export interface LedgerEventRecord extends LedgerEventInput {
@@ -68,6 +74,15 @@ export const FACTUAL_EVENT_TYPES: readonly string[] = [
   'GROUP_SUCCESS',
   'PARTY_REJECTED',
   'LONELY',
+  // AC2A (GOV7 Part D) factual aliases backed by the same real world signals.
+  'MONSTER_KILL',
+  'HEAL_RECEIVED',
+  'PARTY_SHARED',
+  'MAP_DISCOVERED',
+  'INVITE_ACCEPTED',
+  'INVITE_REJECTED',
+  'ACTIVITY_SUCCESS',
+  'ACTIVITY_FAILURE',
 ];
 
 const FACTUAL_EVENT_TYPE_SET = new Set(FACTUAL_EVENT_TYPES);

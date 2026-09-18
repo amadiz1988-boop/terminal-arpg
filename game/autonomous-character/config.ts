@@ -792,6 +792,7 @@ export const SCORE_COMPONENT_DECLARED_MAX_ABS: Readonly<Record<string, number>> 
   CooldownPenalty: 40,
   RecentFailurePenalty: 10,
   Randomness: 2.5,
+  AffectModulation: 8,
 };
 
 /**
