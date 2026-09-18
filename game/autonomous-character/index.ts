@@ -30,4 +30,5 @@ export * from './sim/run';
 export * from './persistence';
 export * from './sim/persistent-runtime';
 export * from './sim/capacity-benchmark';
+export * from './intent';
 export { SeededRandom, createSeededRandom, hashSeed } from './rng';

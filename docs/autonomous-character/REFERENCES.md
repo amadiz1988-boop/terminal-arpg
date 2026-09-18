@@ -169,3 +169,43 @@ AC2_EXTERNAL_CODE_REUSE = 0
 AC2_EXTERNAL_DEPENDENCIES_ADDED = 0
 AC2 new dependencies added = 0
 ```
+
+---
+
+## AC3 Life Intent Adapter
+
+AC3 introduced **no new external source**. Every concept it depends on is
+internal to this repository (direct code reuse of the accepted lineage) or is
+already recorded above for AC1/AC2.
+
+### Internal direct reuse (DIRECT_CODE_REUSE, same repository)
+
+| Source | Used for | Local implementation |
+| --- | --- | --- |
+| `game/autonomous-character/types.ts` (`HighLevelAction`) | intent types + capability matrix key | `intent/contract.ts`, `intent/capability-matrix.ts` |
+| `game/autonomous-character/autonomy.ts` (`lifeDirectorAuthority`, `clampToAutonomyLevel`, `AUTONOMY_LEVEL_ALLOWED_ACTIONS`, `createHumanAutonomyGrant`) | Part C player authority + clamping; no reimplementation | `intent/adapter.ts` |
+| `game/autonomous-character/config.ts` (`SAFETY_POLICY`) | Part D emergency HP ratio | `intent/adapter.ts` |
+| `game/autonomous-character/persistence/ledger.ts` + `reducer.ts` | Part I factual outcome -> Event Ledger -> AC2 reducer | `intent/ledger-bridge.ts` (sink injected; tests use `LifeEventLedger` + `reduceLedgerEvent`) |
+| `game/autonomous-character/persistence/scheduler.ts` | Part G due-batch consumption | `intent/scheduler-bridge.ts` |
+
+### External PA boundary (read-only provenance, no code copied)
+
+| Source | Type | Used for |
+| --- | --- | --- |
+| Persistent Agent command contract `conf/persistent_agent_commands.json` @ `ba0e443` (contractVersion 1) | CONCEPT_REFERENCE (external subsystem contract, same monorepo lineage) | Phase A capability matrix, command planning, real SQL transport. No C++ copied; the JSON contract is referenced by value. |
+| Command-queue + CAS/revision ownership pattern (`persistent_agent_state.cpp`) | CONCEPT_REFERENCE | Adapter `commandId = intentId#stepN` idempotency and expected_revision pass-through. |
+| Bounded queue / watermark backpressure | PORTABLE_LOGIC (already recorded for AC2) | `intent/queue.ts` tiers 0/1/2 + priority eviction. |
+
+### External sources considered and NOT used
+
+| Source | Why not used |
+| --- | --- |
+| Behavior-tree / GOAP planners | AC3 is an adapter, not a planner; PA owns execution. |
+| OpenKore AI / OpenKore command transport | Not adopted; PA is the execution system. |
+| Any LLM / narration service | Explicitly out of scope; no LLM in any AC3 path. |
+
+```text
+AC3_EXTERNAL_CODE_REUSE = 0
+AC3_EXTERNAL_DEPENDENCIES_ADDED = 0
+AC3_LLM_DEPENDENCIES = 0
+```
