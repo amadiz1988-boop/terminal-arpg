@@ -108,6 +108,11 @@ export async function readAuthority(cid) {
   return { variables, questStates, map, items: {} };
 }
 
+export async function readPosition(cid) {
+  const row = await sql(`SELECT CONCAT(last_map,':',last_x,',',last_y) FROM \`char\` WHERE char_id=${cid}`);
+  return row || null;
+}
+
 export async function readNoKillPhase(cid) {
   const raw = await sql(`SELECT state_json FROM web_quest_runtime WHERE char_id=${cid}`);
   if (!raw) return null;
@@ -155,7 +160,7 @@ CREATE TEMPORARY TABLE p2i_tmp_char AS SELECT * FROM \`char\` WHERE char_id=${BA
 UPDATE p2i_tmp_char SET char_id=${CID}, account_id=${AID}, name=CONCAT('P2INoKill',${CID}), char_num=0, online=0;
 INSERT INTO \`char\` SELECT * FROM p2i_tmp_char;
 DROP TEMPORARY TABLE p2i_tmp_char;
-UPDATE \`char\` SET class=6, job_level=50, base_level=99, skill_point=0, last_map='in_moc_16', last_x=87, last_y=48, save_map='in_moc_16', save_x=87, save_y=48 WHERE char_id=${CID};
+UPDATE \`char\` SET class=6, job_level=50, base_level=99, skill_point=0, last_map='in_moc_16', last_x=87, last_y=102, save_map='in_moc_16', save_x=87, save_y=102 WHERE char_id=${CID};
 DELETE FROM inventory WHERE char_id=${CID};
 DELETE FROM skill WHERE char_id=${CID};
 DELETE FROM quest WHERE char_id=${CID};
@@ -196,13 +201,25 @@ export function buildNoKillReadyState() {
 // The PowerShell runner owns process lifecycle only; the Node harness owns test
 // driving; product code owns Quest Runtime decisions. START/STATUS/STOP and the
 // critical RESTART_MAP are delegated, never re-implemented here.
-export function runStackRunner(action) {
+export function runStackRunner(action, { capture = false } = {}) {
   const runner = join(repo, '..', '.tmp-p2i-native-quest-runtime-v1', 'tools', 'p2i-native-quest-runtime', 'stack-runner.ps1');
+  // Server-spawning actions must not inherit this process's stdio pipes: the
+  // long-lived servers would keep the pipe open and block spawnSync forever.
+  const stdio = capture ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'ignore', 'ignore'];
   const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', runner, '-Action', action], {
     encoding: 'utf8',
+    stdio,
   });
   if (result.status !== 0) throw new Error(`STACK_RUNNER_${action}_FAILED ${result.stderr || result.stdout}`);
-  return result.stdout.trim();
+  return capture ? String(result.stdout ?? '').trim() : '';
+}
+
+export function stackStatus() {
+  try {
+    return JSON.parse(runStackRunner('STATUS', { capture: true }));
+  } catch {
+    return null;
+  }
 }
 
 // --- restart + duplicate helpers (validated in dry-run; used by live pass) ---
@@ -511,7 +528,11 @@ export async function liveEntry({ dryRun = false } = {}) {
   const result = { dry_run: dryRun, restart_injected: false, duplicate_injected: false };
   try {
     heartbeat(1, 'stack start');
-    if (!dryRun) result.stack_start = runStackRunner('START');
+    if (!dryRun) {
+      const preStatus = stackStatus();
+      result.stack_status_before = preStatus;
+      result.stack_start = preStatus && preStatus.MAP_READY === 'YES' ? 'ALREADY_READY' : runStackRunner('START');
+    }
     if (!(await isFixtureClean())) throw new Error('FIXTURE_INVALID');
     heartbeat(2, 'fixture verified');
     if (!dryRun) result.claim = await enqueueOwnership('claim_agent', { account_id: AID });
@@ -541,8 +562,12 @@ export async function liveEntry({ dryRun = false } = {}) {
     };
     const stopWhen = (entry, state, authority) => authority.variables.ASSIN_Q >= 5 && Boolean(authority.questStates[8005]);
     heartbeat(4, 'reconcile loop');
+    if (!dryRun) result.navigation_start_position = await readPosition(CID);
     result.loop = await runReconcileLoop({ transport: realTransport(), maxCycles: 240, commandTimeoutMs: 60000, onCycle, stopWhen });
-    if (!dryRun) result.assinq_after = (await readAuthority(CID)).variables.ASSIN_Q;
+    if (!dryRun) {
+      result.navigation_end_position = await readPosition(CID);
+      result.assinq_after = (await readAuthority(CID)).variables.ASSIN_Q;
+    }
     heartbeat(9, 'authority completion');
     result.status = dryRun ? 'LIVE_PREFLIGHT_PASS' : 'LIVE_COMPLETE';
     return result;
@@ -584,7 +609,7 @@ async function livePreflight() {
   return result;
 }
 
-const mode = MODE === 'loop-preflight' ? loopPreflight : MODE === 'live-preflight' ? livePreflight : preflight;
+const mode = MODE === 'loop-preflight' ? loopPreflight : MODE === 'live-preflight' ? livePreflight : MODE === 'live' ? () => liveEntry({ dryRun: false }) : preflight;
 try {
   const result = await mode();
   heartbeat(12, `harness_status=${result.status}`);
