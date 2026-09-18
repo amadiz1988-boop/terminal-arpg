@@ -4636,6 +4636,11 @@ async function queueJobChangeAction(account, input) {
   )
     throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
 
+  // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore .cmd
+  // for first-job NPC route/talk/dialog. Legacy OPENKORE controllers get a
+  // migration-required refusal; only isolated/closed-test diagnostics may use it.
+  if (runtimeMode !== 'isolated-test')
+    throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
   if (action === 'route' || action === 'talk')
     return await queueCharacterCommand(
       account,
@@ -8194,6 +8199,14 @@ async function handleDashboardRequest(request, response) {
       )
         return json(response, 503, {
           error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
+        });
+      // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
+      // .cmd for NPC dialog. Legacy OPENKORE controllers get a migration-required
+      // refusal; only authorized isolated/closed-test diagnostics may use .cmd.
+      if (runtimeMode !== 'isolated-test')
+        return json(response, 409, {
+          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
         });
       // Remaining legacy OPENKORE-controlled characters keep the existing .cmd
       // dialog path during the transition. Generic "talk" has no legacy
