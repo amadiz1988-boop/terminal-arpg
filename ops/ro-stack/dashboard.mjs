@@ -4237,6 +4237,11 @@ async function queueItemAction(account, input) {
     );
   if (!item) throw new Error('遊戲伺服器尚未同步此道具');
   const serverAgent = snapshot?.serverAgentReadModel === true;
+  // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore .cmd
+  // for item actions (use/equip/unequip/card). A SERVER_AGENT snapshot uses the
+  // native primitives below; a legacy OPENKORE controller is refused.
+  if (!serverAgent && runtimeMode !== 'isolated-test')
+    throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
   if (action === 'card') {
     const targetBinId = Number(input.targetBinId),
       requestedTargetKey = String(input.targetItemKey ?? ''),
@@ -8027,6 +8032,13 @@ async function handleDashboardRequest(request, response) {
             error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
           });
       }
+      // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
+      // .cmd for stat allocation. Legacy OPENKORE gets a migration-required refusal.
+      if (runtimeMode !== 'isolated-test')
+        return json(response, 409, {
+          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+        });
       const result = await allocateStatusPoint(
           account,
           String(body.stat ?? ''),
@@ -8077,6 +8089,13 @@ async function handleDashboardRequest(request, response) {
             error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
           });
       }
+      // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
+      // .cmd for skill allocation. Legacy OPENKORE gets a migration-required refusal.
+      if (runtimeMode !== 'isolated-test')
+        return json(response, 409, {
+          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+        });
       const skillId = Number(body.skillId),
         snapshot = await currentStatusSnapshot(instanceId(account.accountId)),
         commandOptions = validateCharacterCommandRevision(
@@ -8338,6 +8357,13 @@ async function handleDashboardRequest(request, response) {
             error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
           });
       }
+      // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
+      // .cmd for status reset. Legacy OPENKORE gets a migration-required refusal.
+      if (runtimeMode !== 'isolated-test')
+        return json(response, 409, {
+          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+        });
       return json(response, 202, await resetStatusPoints(account));
     }
     if (url.pathname === '/api/item-action' && request.method === 'POST') {
