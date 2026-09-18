@@ -6402,6 +6402,12 @@ async function startWorker(account) {
     if (!guardController.available)
       throw new HttpError(503, guardController.unavailableReason ?? 'agent_status_unavailable');
   }
+  // P2-OPENKORE-EXIT-MAINLINE: normal production may never spawn an OpenKore
+  // worker for any character, legacy controller state included. Only an
+  // explicitly authorized isolated/closed-test runtime may reach the spawn below
+  // (further constrained by authorizeWorkerLaunch's explicit allowlist).
+  if (runtimeMode !== 'isolated-test')
+    throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
   const id = instanceId(account.accountId);
   const pending = workerStartPromises.get(id);
   if (pending) return await pending;
