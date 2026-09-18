@@ -2969,6 +2969,31 @@ async function createCharacter(account, name, hair, hairColor, sex, targetJob) {
   return true;
 }
 
+// Fresh-Web-character SERVER_AGENT bootstrap. The canonical `claim_agent`
+// command owns the ownership transition; this only initializes the canonical
+// persistent_agent_state record (default OPENKORE/INACTIVE) when it is absent
+// and enrolls the identity in the canonical rollout allowlist. No OpenKore
+// worker is required and no ownership field is written directly.
+async function bootstrapServerAgentOwnership(account, charId) {
+  const id = Number(charId);
+  const aid = Number(account.accountId);
+  const existing = await readAgentStateRow(id);
+  if (!existing) {
+    await sql(
+      `INSERT IGNORE INTO persistent_agent_state (char_id,account_id,agent_enabled,control_owner,ownership_state,agent_mode,revision,state_version,runtime_state) VALUES (${id},${aid},0,'OPENKORE','OPENKORE','PERSISTENT_IDLE',0,2,'INACTIVE');`,
+    );
+  }
+  await sql(
+    `INSERT INTO persistent_agent_rollout_allowlist (account_id,char_id,course_key,enabled) VALUES (${aid},${id},'eden_course_a_v1',1) ON DUPLICATE KEY UPDATE enabled=1;`,
+  );
+  const row = await readAgentStateRow(id);
+  const command = await queueOwnershipCommand(account, id, {
+    action: 'claim_agent',
+    expectedRevision: Number(row?.revision ?? 0),
+  });
+  return { commandId: command.commandId };
+}
+
 async function accountCredentials(accountId) {
   const output = await sql(
     `SELECT userid,user_pass FROM login WHERE account_id=${Number(accountId)} LIMIT 1;`,
@@ -4518,7 +4543,10 @@ async function queueJobChangeAction(account, input) {
   const action = String(input.action ?? ''),
     job = String(input.job ?? ''),
     id = instanceId(account.accountId),
-    snapshot = await currentStatusSnapshot(id);
+    // SERVER_AGENT characters have no OpenKore status.json; their authoritative
+    // snapshot comes from the Persistent Agent read model. OpenKore characters
+    // still resolve through status.json first (unchanged legacy path).
+    snapshot = await currentCharacterLiveSnapshot(account, id);
   if (!snapshot) throw new Error('角色目前不在線上');
   const charId = Number(account.characterId);
   if (
@@ -4597,9 +4625,29 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
   const expectedRevision = Number(stateRow.revision);
   if (action === 'route') {
     const route = firstJobRoute(firstJobContent, job);
+    // The real Web-create start maps are iz_int/iz_int01..04, but the academy is
+    // iz_ac01. Resolve the legitimate cross-map walk from the character's
+    // authoritative current position through the canonical rAthena warp graph;
+    // only a character already on the academy map uses the single arrival step.
+    const currentMap = String(snapshot?.map ?? '').trim();
+    if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
+    let routeSteps;
+    let policy = 'DIRECT';
+    if (currentMap === route.map) {
+      routeSteps = firstJobNavigationRoute(route);
+    } else {
+      const plan = planWebRelocation(
+        await serverAgentWarpGraph(),
+        currentMap,
+        route.map,
+      );
+      if (!plan.route) throw new HttpError(409, plan.reason ?? 'route_unavailable');
+      routeSteps = plan.route;
+      policy = plan.policy;
+    }
     const command = await queueOwnershipCommand(account, charId, {
       action: 'start_navigation',
-      route: firstJobNavigationRoute(route),
+      route: routeSteps,
       expectedRevision,
     });
     return {
@@ -4607,6 +4655,8 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
       source: 'persistent_agent',
       action,
       job,
+      policy,
+      fromMap: currentMap,
       destination: { map: route.map, x: route.x, y: route.y },
       command: command.commandId,
     };
@@ -7174,11 +7224,25 @@ async function handleDashboardRequest(request, response) {
       const token = cookie(request, 'ro_session');
       if (token) sessionCache.delete(tokenHash(token));
       const refreshed = await sessionAccount(request);
+      // SERVER_AGENT product path: creation must not depend on an OpenKore
+      // worker. Bootstrap the canonical SERVER_AGENT ownership (claim_agent
+      // command) instead; a character is created authoritatively either way.
+      let serverAgentBootstrap = 'SKIPPED';
       if (refreshed?.characterId) {
-        await setAutomationIntent(refreshed.accountId, true);
-        await startWorker(refreshed);
+        try {
+          await bootstrapServerAgentOwnership(refreshed, refreshed.characterId);
+          serverAgentBootstrap = 'QUEUED';
+        } catch (error) {
+          serverAgentBootstrap = 'UNAVAILABLE';
+          console.error(
+            `Server Agent bootstrap failed for character ${refreshed.characterId}: ${error?.message ?? error}`,
+          );
+        }
       }
-      return json(response, 200, { characterName: refreshed?.characterName });
+      return json(response, 200, {
+        characterName: refreshed?.characterName,
+        serverAgentBootstrap,
+      });
     }
     if (url.pathname === '/api/job-target' && request.method === 'POST') {
       const body = await requestBody(request);
