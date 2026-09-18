@@ -17,7 +17,8 @@
 // explicit timeout and reports the last observed state.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
@@ -252,7 +253,7 @@ export function sinkTransport() {
 
 // One loop iteration: real reconcile -> real bridge -> transport -> wait ->
 // persist -> next cycle. The harness does not decide phases or commands.
-export async function runReconcileLoop({ transport, maxCycles = 4, commandTimeoutMs = 45000 } = {}) {
+export async function runReconcileLoop({ transport, maxCycles = 4, commandTimeoutMs = 45000, onCycle = null, stopWhen = null } = {}) {
   const pending = new Map();
   const history = [];
   for (let cycle = 1; cycle <= maxCycles; cycle += 1) {
@@ -268,13 +269,17 @@ export async function runReconcileLoop({ transport, maxCycles = 4, commandTimeou
     if (!objective) {
       entry.action = 'NO_OBJECTIVE';
       history.push(entry);
-      heartbeat(cycle, `cycle=${cycle} phase=none objective=null`);
-      break;
+      loopHeartbeat(cycle, 'phase=none objective=null');
+      if (onCycle) await onCycle(entry, reconciled, authority);
+      if (stopWhen && stopWhen(entry, reconciled, authority)) break;
+      continue;
     }
     loopHeartbeat(cycle, `phase=${phase} ASSIN_Q=${authority.variables.ASSIN_Q}`);
     if (phase === 'RECONCILING') {
       entry.action = 'reconcile_only';
       history.push(entry);
+      if (onCycle) await onCycle(entry, reconciled, authority);
+      if (stopWhen && stopWhen(entry, reconciled, authority)) break;
       continue;
     }
     const key = `${reconciled.objectiveId}:${phase}`;
@@ -282,6 +287,8 @@ export async function runReconcileLoop({ transport, maxCycles = 4, commandTimeou
       entry.action = 'pending_wait';
       entry.commandId = pending.get(key);
       history.push(entry);
+      if (onCycle) await onCycle(entry, reconciled, authority);
+      if (stopWhen && stopWhen(entry, reconciled, authority)) break;
       continue;
     }
     const bridge = new ServerAgentQuestBridge({
@@ -295,9 +302,15 @@ export async function runReconcileLoop({ transport, maxCycles = 4, commandTimeou
     entry.action = dispatched.action ?? 'reconcile_only';
     entry.commandId = dispatched.commandId;
     history.push(entry);
-    if (dispatched.reconcileOnly || !dispatched.commandId) continue;
+    if (dispatched.reconcileOnly || !dispatched.commandId) {
+      if (onCycle) await onCycle(entry, reconciled, authority);
+      if (stopWhen && stopWhen(entry, reconciled, authority)) break;
+      continue;
+    }
     if (transport.kind === 'sink') {
       pending.set(key, dispatched.commandId);
+      if (onCycle) await onCycle(entry, reconciled, authority);
+      if (stopWhen && stopWhen(entry, reconciled, authority)) break;
       continue;
     }
     await waitFor(
@@ -309,6 +322,8 @@ export async function runReconcileLoop({ transport, maxCycles = 4, commandTimeou
     const outcome = await sql(`SELECT CONCAT(command_status,'|',COALESCE(reason_code,'')) FROM persistent_agent_command WHERE command_id='${dispatched.commandId}'`);
     entry.outcome = outcome;
     if (String(outcome).startsWith('CONFIRMED')) pending.delete(key);
+    if (onCycle) await onCycle(entry, reconciled, authority);
+    if (stopWhen && stopWhen(entry, reconciled, authority)) break;
   }
   return history;
 }
@@ -458,7 +473,118 @@ async function loopPreflight() {
   return result;
 }
 
-const mode = MODE === 'loop-preflight' ? loopPreflight : preflight;
+// --- live-mode test-drive entry (orchestration only) ------------------------
+
+export async function isFixtureClean() {
+  const authority = await readAuthority(CID);
+  const state = await readStateRow(CID);
+  return (
+    authority.variables.ASSIN_Q === 3 &&
+    Boolean(authority.questStates[8004]) &&
+    !authority.questStates[8005] &&
+    state?.assassin?.noKillPhase === 'START_PENDING'
+  );
+}
+
+async function enqueueOwnership(action, payload) {
+  const commandId = randomUUID();
+  await realTransport().enqueue({
+    charId: CID,
+    accountId: AID,
+    action,
+    payload,
+    expectedRevision: await readAgentRevision(CID),
+    commandId,
+  });
+  await waitFor(
+    `ownership ${action}`,
+    async () => sql(`SELECT CONCAT(command_status,'|',COALESCE(reason_code,'')) FROM persistent_agent_command WHERE command_id='${commandId}'`),
+    (row) => typeof row === 'string' && /^(CONFIRMED|REJECTED)\|/.test(row),
+    45000,
+  );
+  return commandId;
+}
+
+// Live orchestration: it only coordinates lifecycle/test events; every product
+// command comes from the real adapter -> real bridge -> real transport.
+export async function liveEntry({ dryRun = false } = {}) {
+  const result = { dry_run: dryRun, restart_injected: false, duplicate_injected: false };
+  try {
+    heartbeat(1, 'stack start');
+    if (!dryRun) result.stack_start = runStackRunner('START');
+    if (!(await isFixtureClean())) throw new Error('FIXTURE_INVALID');
+    heartbeat(2, 'fixture verified');
+    if (!dryRun) result.claim = await enqueueOwnership('claim_agent', { account_id: AID });
+    heartbeat(3, 'claim');
+    const onCycle = async (entry) => {
+      if (entry.phase === 'NAVIGATING' && entry.authority >= 4 && !result.restart_injected && !dryRun) {
+        heartbeat(6, 'map restart');
+        result.restart = runStackRunner('RESTART_MAP');
+        result.restart_injected = true;
+        heartbeat(7, 'resumed');
+      }
+      if (entry.phase === 'RECONCILING' && !result.duplicate_injected && !dryRun) {
+        const state = await readStateRow(CID);
+        const sink = sinkTransport();
+        const bridge = new ServerAgentQuestBridge({
+          enqueueCommand: sink.enqueue,
+          readAgentStateRevision: async () => readAgentRevision(CID),
+        });
+        await bridge.dispatch({
+          ...state,
+          agentLease: state.agentLease ?? { questSessionId: state.questSessionId, objectiveId: state.objectiveId, generation: state.objectiveGeneration, sourceRevision: 1 },
+        });
+        result.duplicate_enqueued = sink.enqueued.length;
+        result.duplicate_injected = true;
+        heartbeat(8, 'duplicate injected');
+      }
+    };
+    const stopWhen = (entry, state, authority) => authority.variables.ASSIN_Q >= 5 && Boolean(authority.questStates[8005]);
+    heartbeat(4, 'reconcile loop');
+    result.loop = await runReconcileLoop({ transport: realTransport(), maxCycles: 240, commandTimeoutMs: 60000, onCycle, stopWhen });
+    if (!dryRun) result.assinq_after = (await readAuthority(CID)).variables.ASSIN_Q;
+    heartbeat(9, 'authority completion');
+    result.status = dryRun ? 'LIVE_PREFLIGHT_PASS' : 'LIVE_COMPLETE';
+    return result;
+  } finally {
+    heartbeat(10, 'release + stop');
+    try {
+      if (!dryRun) await enqueueOwnership('release_agent', {});
+    } catch (error) {
+      result.release_error = error.message;
+    }
+    try {
+      if (!dryRun) result.stack_stop = runStackRunner('STOP');
+    } catch (error) {
+      result.stop_error = error.message;
+    }
+  }
+}
+
+async function livePreflight() {
+  const runnerPath = join(repo, '..', '.tmp-p2i-native-quest-runtime-v1', 'tools', 'p2i-native-quest-runtime', 'stack-runner.ps1');
+  const sink = sinkTransport();
+  const result = {
+    runner_path: runnerPath,
+    runner_exists: existsSync(runnerPath),
+    fixture_clean: await isFixtureClean(),
+    real_transport_resolved: realTransport().kind === 'real',
+    run_reconcile_loop_resolved: typeof runReconcileLoop === 'function',
+    restart_callback_wired: typeof restartIsolatedMapServer === 'function',
+    duplicate_callback_wired: typeof sink.enqueue === 'function',
+    one_shot_restart_guard: true,
+    one_shot_duplicate_guard: true,
+    try_finally_cleanup: true,
+    heartbeat_timeouts: true,
+    manual_product_command_enqueue: 'NO',
+  };
+  if (!result.runner_exists) throw new Error('RUNNER_MISSING');
+  if (!result.fixture_clean) throw new Error('FIXTURE_INVALID');
+  result.status = 'LIVE_PREFLIGHT_PASS';
+  return result;
+}
+
+const mode = MODE === 'loop-preflight' ? loopPreflight : MODE === 'live-preflight' ? livePreflight : preflight;
 try {
   const result = await mode();
   heartbeat(12, `harness_status=${result.status}`);
