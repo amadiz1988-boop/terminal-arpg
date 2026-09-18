@@ -20,6 +20,7 @@
 import {
   buildRouteSteps,
   findWarpPath,
+  listWarpCandidates,
 } from '../persistent-agent/map-route.mjs';
 
 const WALK_SOURCE =
@@ -149,7 +150,25 @@ export function buildEdenRouteContent(graph) {
         throw new Error(`EDEN_ROUTE_NOT_DERIVABLE:${id}:${fromMap}->${toMap}`);
       const route = buildRouteSteps(path);
       if (!route) throw new Error(`EDEN_ROUTE_UNREPRESENTABLE:${id}`);
-      segments[id] = { ...walkSegment(id, chain, fromMap, toMap), hops: path.length, route };
+      // Worst redundant-warp ambiguity across the segment's portal hops. The
+      // Persistent Agent re-evaluates this per hop at runtime with native path
+      // search; this value is provenance for the authored content.
+      const candidateCount = route.reduce(
+        (max, routeStep) =>
+          routeStep.portalTo
+            ? Math.max(
+                max,
+                listWarpCandidates(graph, routeStep.map, routeStep.portalTo).length,
+              )
+            : max,
+        0,
+      );
+      segments[id] = {
+        ...walkSegment(id, chain, fromMap, toMap),
+        hops: path.length,
+        candidateCount,
+        route,
+      };
     } else {
       segments[id] = transportSegment(id, chain, transport, toMap, toX, toY, menuCase);
     }

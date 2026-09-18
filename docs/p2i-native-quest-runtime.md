@@ -541,3 +541,105 @@ native quest-progress acceptance.
 ## FINAL DECISION (BOUNDED FOLLOW-UP A)
 
 `P2I_EDEN_ROUTE_BLOCKER`
+
+---
+
+# P2I BOUNDED EDEN ROUTE RESOLUTION FOLLOW-UP
+
+Continues from `PA b8cd743` / `WEB 4c67534`. Route resolution fixed; native
+quest-progress acceptance still outstanding.
+
+## A/B — GENERIC REDUNDANT-WARP RESOLUTION (PASS)
+
+`src/map/persistent_agent.cpp`:
+
+- `exact_path_reachable(map_data*, sx,sy, tx,ty, cost)` — reachability probe that
+  mirrors `walk_exact_path` exactly (same `CELL_CHKNOPASS` predicate, same
+  corner-safe A*, same expansion budget). This is the NAV4 walkability source, so
+  a candidate is only accepted when the walker that follows can actually reach it.
+- `select_navigation_warp(sd, step)` — for a `portalTo` step, enumerates every
+  canonical rAthena warp NPC on the current map whose destination map matches,
+  scans each warp's trigger rectangle, rejects unreachable candidates, and picks
+  the shortest reachable path with a stable identity tie-break
+  (`exname`/`name`). No map/quest/job names inside the resolver.
+- The navigation tick uses the selected warp's reachable trigger cell instead of
+  the statically authored cell; it logs
+  `ROUTE_PORTAL_SELECTED ... candidates= reachable= warp= target= cost=` and
+  fails with `ROUTE_PORTAL_UNREACHABLE` when no candidate is reachable.
+  `navigation_warp` (first-match) is removed.
+
+`ops/ro-stack/persistent-agent/map-route.mjs` gains `listWarpCandidates(graph,
+from, to)` (canonical candidate enumeration, stable order) and captures the warp
+`name`; `eden-route-content.mjs` records the worst per-hop `candidateCount` as
+content provenance. No second navigation graph; OpenKore is not consulted.
+
+## C — GENERIC REGRESSION
+
+| Case | Evidence |
+| --- | --- |
+| one candidate → unchanged | `pay_arche↔pay_dun00`: `candidates=1 reachable=1 warp=pay005`, route unchanged (live). |
+| multiple candidates, one reachable | `in_orcs01→gef_fild10`: `candidates=5 reachable=1 warp=orc002 target=(123,169) cost=44` (live). |
+| multiple reachable → deterministic shortest/stable | selection sorts by reachable path cost then warp identity; `listWarpCandidates` test returns `['gef018','gef019']` in trigger-cell order. |
+| zero reachable → explicit failure | `ROUTE_PORTAL_UNREACHABLE` (no silent fallback to the first portal). |
+| no NAV4 route regression | `scripts/test-persistent-agent-web-map-route.mjs` → `W4 map-route policy: 11/11 passed`. |
+
+## D — EDEN 40 LIVE RETEST (PASS)
+
+Isolated `route` scenario, `P2I_ROUTE=40`, starting legal state `in_orcs01(122,171)`
+(the real outbound landing cell), behavior under test = return route resolution +
+NAV4 walk + real map transition:
+
+- `ROUTE_PORTAL_SELECTED cid=150071 ... candidates=5 reachable=1 warp=orc002 target=(123,169) cost=44`
+- `PORTAL_REACHED in_orcs01 → gef_fild10 (138,329)`, `MAP_TRANSITION_CONFIRMED`
+- `DESTINATION_REACHED map=gef_fild10 x=223 y=203`
+- `OPENKORE_CONTROLLER_COUNT=0`, `DUAL_AUTHORITY=NO`, production untouched.
+
+No direct position injection; the harness sends the committed route unchanged.
+
+## E — NATIVE QUEST-PROGRESS ACCEPTANCE (NOT RUN)
+
+The route/content/transport layer is now proven for both Eden tiers, but the
+authoritative rAthena quest-progress acceptance (native NPC/dialog/script step
+producing real quest state for 26 and 40) was not executed in this pass.
+`EDEN_26`/`EDEN_40` therefore remain **BLOCKED** at the quest-state gate.
+
+## F — EDEN MEMBERSHIP CLASSIFICATION
+
+The original P2E/Phase-A matrix lists EDEN_TASK as one row whose OpenKore actions
+include `eden_join` together with `eden_equipment12/26/40`
+(`docs/p2i-native-quest-runtime.md` Phase A), so membership is already counted
+inside the EDEN_TASK row.
+
+```
+EDEN_MEMBERSHIP_ALREADY_INCLUDED_IN_EDEN_TASK_ROW = YES
+CURRENT_WEB_MEMBERSHIP_PATH = POST /api/eden/enroll -> queueEdenEnrollment
+CURRENT_TRANSPORT = OpenKore `eden_join` for OPENKORE-owned; explicit 501
+                    (assertNotServerAgentOpenKoreFallback) for SERVER_AGENT
+SERVER_AGENT_NATIVE_PATH = none wired; primitives exist (talk_to_npc +
+                    dialog_select to Secretary Lime Evenor, moc_para01 -> 22508)
+OPENKORE_DEPENDENT = YES
+```
+
+No classification inconsistency: membership was never counted as a separate row,
+so no baseline correction is requested. EDEN_TASK cannot fully close while the
+membership transport remains OpenKore-only for SERVER_AGENT.
+
+## RESULT
+
+```
+REDUNDANT_WARP_RESOLVER = exact_path_reachable + select_navigation_warp (PA/NAV4)
+REACHABILITY_SOURCE = native NAV4 walkability (CELL_CHKNOPASS + A*)
+DETERMINISTIC_SELECTION = shortest reachable cost, then warp identity (exname/name)
+EDEN_40_RETURN_ROUTE = PASS (4c67534 content + PA resolver)
+EDEN_40_SELECTED_WARP = orc002 (in_orcs01 124,171 area; target 123,169)
+EDEN_26_NATIVE_QUEST_PROGRESS = NOT RUN
+EDEN_40_NATIVE_QUEST_PROGRESS = NOT RUN
+EDEN_26 = BLOCKED   EDEN_40 = BLOCKED   EDEN_TASK = OPEN
+OPENKORE_CONTROLLER_COUNT = 0   DUAL_AUTHORITY = 0
+SERVER_AGENT_OPENKORE_FALLBACK = 0
+P2E_OPENKORE_DEPENDENT_BEFORE = 6   P2E_OPENKORE_DEPENDENT_AFTER = 6
+```
+
+## FINAL DECISION
+
+`P2I_EDEN_QUEST_STATE_BLOCKER`

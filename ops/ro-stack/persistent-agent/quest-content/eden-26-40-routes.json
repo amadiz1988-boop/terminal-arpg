@@ -59,6 +59,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 1,
+      "candidateCount": 1,
       "route": [
         {
           "map": "payon",
@@ -84,6 +85,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 1,
+      "candidateCount": 1,
       "route": [
         {
           "map": "pay_arche",
@@ -109,6 +111,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 1,
+      "candidateCount": 1,
       "route": [
         {
           "map": "pay_dun00",
@@ -134,6 +137,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 1,
+      "candidateCount": 1,
       "route": [
         {
           "map": "pay_arche",
@@ -204,6 +208,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 4,
+      "candidateCount": 1,
       "route": [
         {
           "map": "geffen",
@@ -247,6 +252,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 1,
+      "candidateCount": 5,
       "route": [
         {
           "map": "gef_fild10",
@@ -272,6 +278,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 1,
+      "candidateCount": 5,
       "route": [
         {
           "map": "in_orcs01",
@@ -297,6 +304,7 @@
       "whyCanonical": "rAthena-owned physical warp definitions; coordinates computed by map-route.mjs",
       "openKoreSourceRequiredAtRuntime": false,
       "hops": 4,
+      "candidateCount": 1,
       "route": [
         {
           "map": "gef_fild10",

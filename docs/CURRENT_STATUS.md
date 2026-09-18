@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-18 P2I Eden 冗餘 warp 解析後續
+
+- PA 新增通用冗餘 warp 解析：`exact_path_reachable`（與 `walk_exact_path` 同一可通行/A* 判定）＋`select_navigation_warp`（枚舉同目的地所有 canonical warp、淘汰不可達、以最短可達成本＋warp identity 決定性選取）。導航 tick 改走所選 warp 的可達觸發格，並輸出 `ROUTE_PORTAL_SELECTED ... candidates/reachable/warp/target/cost`；無可達候選時明示 `ROUTE_PORTAL_UNREACHABLE`，移除 first-match `navigation_warp`。解析器內無任何地圖／任務／職業特例。
+- Web `map-route.mjs` 新增 `listWarpCandidates`（canonical 候選枚舉）並保留 warp name；`eden-route-content.mjs` 記錄每段最壞 `candidateCount` 作為 provenance。
+- 隔離驗收：`EDEN 40` 回程自 `in_orcs01(122,171)` 起，`candidates=5 reachable=1 warp=orc002`，經 NAV4 真實 warp 完成 `MAP_TRANSITION_CONFIRMED in_orcs01→gef_fild10`、`DESTINATION_REACHED`；`EDEN 26` 單候選不變 PASS；W4 map-route 11/11 PASS。OpenKore controller 0、dual authority 0、production 未觸碰。
+- 尚未執行：EDEN_26/40 原生 rAthena quest-progress 驗收（`EDEN_26/40=BLOCKED`、`EDEN_TASK=OPEN`、`AFTER=6`）。EDEN_TASK 會員資格已含於同一列（`EDEN_MEMBERSHIP_ALREADY_INCLUDED_IN_EDEN_TASK_ROW=YES`），SERVER_AGENT 尚無原生 membership path。詳見 `docs/p2i-native-quest-runtime.md`。
+
 ## 2026-09-18 P2I Bounded Follow-up A — Eden 26/40 路線內容
 
 - 新增 canonical route content：`ops/ro-stack/quest-runtime/eden-route-content.mjs`（產生器）與 `ops/ro-stack/persistent-agent/quest-content/eden-26-40-routes.json`（13 段，含 provenance）。walk 段一律由既有 `persistent-agent/map-route.mjs` 從 rAthena warp scripts 決定性推導；無法推導即丟出 `EDEN_ROUTE_NOT_DERIVABLE`，不猜座標。Eden HQ 進出為原生 NPC transport（`Eden Teleport Officer`／`#eden_out` menu），以腳本 identity 與 file:line 記錄。`OPENKORE_SOURCE_REQUIRED_AT_RUNTIME=NO`。

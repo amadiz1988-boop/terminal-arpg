@@ -87,6 +87,7 @@ export function parseWarpScripts(text) {
       map,
       x: Number(x),
       y: Number(y),
+      name: fields[2] ?? '',
       to,
       toX: Number(toX),
       toY: Number(toY),
@@ -105,6 +106,26 @@ export function buildWarpGraph(warps) {
     graph.get(warp.map).push(warp);
   }
   return graph;
+}
+
+// All canonical physical warps that can move `fromMap` -> `toMap`, ordered by a
+// stable canonical identity (trigger cell, then warp name). A destination map
+// can be served by several redundant warps with different trigger cells; this
+// only enumerates them. Callers that must walk to the trigger choose the
+// reachable one with the native path search at runtime (the Persistent Agent
+// applies that rule authoritatively), so no candidate is silently assumed.
+export function listWarpCandidates(graph, fromMap, toMap) {
+  if (!mapIdPattern.test(String(fromMap)) || !mapIdPattern.test(String(toMap)))
+    return [];
+  return (graph.get(fromMap) ?? [])
+    .filter((warp) => warp.to === toMap)
+    .slice()
+    .sort(
+      (left, right) =>
+        left.x - right.x ||
+        left.y - right.y ||
+        String(left.name ?? '').localeCompare(String(right.name ?? '')),
+    );
 }
 
 // Breadth-first search over physical map warps. Returns the ordered hop list
