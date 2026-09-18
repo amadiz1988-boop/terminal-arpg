@@ -3443,17 +3443,21 @@ const renewalNoviceQuests = Object.freeze([
 ]);
 
 async function queryOnboardingProgress(charId) {
-  const [questOutput, graduationOutput, classOutput] = await Promise.all([
-    sql(
-      `SELECT quest_id,state,count1,count2,count3 FROM quest WHERE char_id=${Number(charId)} AND quest_id IN (${renewalNoviceQuests.map((quest) => quest.id).join(',')});`,
-    ),
-    sql(
-      `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='terminal_academy_graduated' AND \`index\`=0 LIMIT 1;`,
-    ),
-    sql(
-      `SELECT \`class\` FROM \`char\` WHERE char_id=${Number(charId)} LIMIT 1;`,
-    ),
-  ]);
+  const [questOutput, graduationOutput, classOutput, stageOutput] =
+    await Promise.all([
+      sql(
+        `SELECT quest_id,state,count1,count2,count3 FROM quest WHERE char_id=${Number(charId)} AND quest_id IN (${renewalNoviceQuests.map((quest) => quest.id).join(',')});`,
+      ),
+      sql(
+        `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='terminal_academy_graduated' AND \`index\`=0 LIMIT 1;`,
+      ),
+      sql(
+        `SELECT \`class\` FROM \`char\` WHERE char_id=${Number(charId)} LIMIT 1;`,
+      ),
+      sql(
+        `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='terminal_onboarding_stage' AND \`index\`=0 LIMIT 1;`,
+      ),
+    ]);
   const alreadyFirstJob = Number(classOutput || 0) > 0;
   const rows = new Map(
     questOutput
@@ -3490,13 +3494,24 @@ async function queryOnboardingProgress(charId) {
   });
   const activeIndex = quests.findIndex((quest) => quest.status === 'active');
   const nextIndex = quests.findIndex((quest) => quest.status === 'locked');
+  const onboardingStage = Number(stageOutput || 0);
   const graduated = alreadyFirstJob || Number(graduationOutput || 0) > 0;
+  const checkpoint =
+    alreadyFirstJob || graduated || onboardingStage >= 3
+      ? 'FIRST_JOB_READY'
+      : onboardingStage >= 2
+        ? 'ACADEMY_TRANSPORTED'
+        : onboardingStage >= 1
+          ? 'ONBOARDING_STARTED'
+          : 'WEB_CHARACTER_CREATED';
   return {
     source: '遊戲伺服器任務資料',
     quests,
     currentIndex: activeIndex >= 0 ? activeIndex : nextIndex,
     complete: quests.every((quest) => quest.status === 'complete'),
     graduated,
+    stage: onboardingStage,
+    checkpoint,
   };
 }
 
@@ -4720,6 +4735,38 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
     command: command.commandId,
   };
 }
+// Project onboarding forward transition. The Web expresses onboarding intent
+// only; the native bound command `terminal_onboarding_advance` owns the
+// authoritative relocation and the onboarding checkpoint. SERVER_AGENT only.
+async function queueOnboardingAdvance(account) {
+  if (!account.characterId) throw new Error('請先建立角色');
+  const charId = Number(account.characterId);
+  const [character, progress] = await Promise.all([
+    queryCharacter(account.accountId),
+    queryOnboardingProgress(charId),
+  ]);
+  if (!character) throw new Error('找不到角色');
+  if (Number(character.classId) !== 0 || progress.graduated)
+    throw new HttpError(409, 'already_completed');
+  const controller = await readCharacterControllerStatus(account, charId, {
+    includeFarmTarget: false,
+  });
+  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
+    throw new HttpError(409, 'server_agent_required');
+  const stateRow = await readAgentStateRow(charId);
+  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+  const command = await queueOwnershipCommand(account, charId, {
+    action: 'run_server_command',
+    command: 'terminal_onboarding_advance',
+    expectedRevision: Number(stateRow.revision),
+  });
+  return {
+    executor: 'SERVER_AGENT',
+    source: 'persistent_agent',
+    command: command.commandId,
+  };
+}
+
 async function queueOnboardingResume(account, questId) {
   if (!account.characterId) throw new Error('請先建立角色');
   const [character, progress] = await Promise.all([
@@ -8117,6 +8164,8 @@ async function handleDashboardRequest(request, response) {
         await queueOnboardingResume(account, body.questId),
       );
     }
+    if (url.pathname === '/api/onboarding/advance' && request.method === 'POST')
+      return json(response, 202, await queueOnboardingAdvance(account));
     if (url.pathname === '/api/eden/enroll' && request.method === 'POST')
       return json(response, 202, await queueEdenEnrollment(account));
     if (url.pathname === '/api/eden/task' && request.method === 'POST') {
