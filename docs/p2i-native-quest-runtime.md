@@ -184,3 +184,146 @@ now exists and is statically verified, but three actions have no native
 capability yet (first-job route/apply, job talk/resume, Eden 26/40), the job-quest
 trial objectives have no native executor, and no isolated runtime proof was run.
 Production is untouched.
+
+---
+
+# P2I FOLLOW-UP (P2I-NATIVE-QUEST-RUNTIME, second pass)
+
+This follow-up continues from `PA d9ad0e6` / `WEB 435a60f`. It closes four of the
+six P2I rows with isolated runtime proof and leaves two bounded blockers.
+
+## PART 1 — FIRST-JOB ROUTE / TALK CONTENT (NATIVE)
+
+Content was moved out of the OpenKore plugin into canonical Quest Runtime
+content; no route table was added to `persistent_agent.cpp`.
+
+- New canonical content `ops/ro-stack/persistent-agent/quest-content/first-job.json`
+  (`contentId: first_job_v1`): the ten `%job_routes` entries (`iz_ac01 60,67`),
+  the three `job_resume_target` level tiers (`pay_dun00 73,78` /
+  `moc_fild11 180,253` / `prt_fild08 170,374`), and the academy identity.
+- New validator/resolver `ops/ro-stack/quest-runtime/first-job-content.mjs`
+  (strict parse, job coverage, descending exhaustive resume tiers).
+- `dashboard.mjs` `queueJobChangeAction` is now controller-aware: SERVER_AGENT
+  characters run `start_navigation` / `talk_to_npc` / `dialog_next` /
+  `dialog_select` / `dialog_close`; OPENKORE characters keep `job_route` /
+  `job_talk` / `npc_next` / `npc_select` / `npc_close`; unreadable agent status
+  fails closed with 503. Eligibility and the creation-time job lock are checked
+  before controller routing for both transports.
+
+### CJK NPC identity resolution
+
+`學院結業導師#terminal` is 33 UTF-8 bytes, above the Persistent Agent's 31-byte
+NPC identity bound, and the native dialog payload is ASCII-only
+(`/^[A-Za-z0-9_]{1,31}$/`). Rather than widen the byte bound or add a generic
+Unicode workaround, the content adds a stable ASCII `duplicate()` alias in
+`templates/terminal_academy_job_change.txt`:
+
+```
+iz_ac01,60,67,3	duplicate(學院結業導師#terminal)	terminal_academy_guide	4_F_01
+```
+
+The original CJK script remains the sole owner of graduation, rewards and
+`jobchange`; the alias is addressed only by the transport.
+
+## PART 2 — EDEN 26/40 CONTENT
+
+Audited both the OpenKore reference and the native rAthena scripts
+(`npc/re/quests/eden/eden_quests.txt`, `eden_common.txt`, `db/re/quest_db.yml`).
+
+- The native NPC scripts already implement both chains and membership: equipment26
+  `7138→7139→7140→7141` (Skeleton 15 / Poporing 10 on `pay_dun00`), equipment40
+  `7147→7148→7149→7150→7151` (Orc Baby / Orc Warrior / Orc Lady, 10 each on
+  `gef_fild10`), accept/report via `Instructor Boya#para01`, field mentors
+  `Eden Member Karl#para05` / `Eden Member Hooksha`, reward via
+  `Administrator Michael`. Membership is a distinct item-based mutation
+  (`getitem 22508` at `Secretary Lime Evenor`), only guarded by, never folded
+  into, the equipment chains.
+- Portable content (quest ids, mob ids, counts, NPC coords, fixed menu indices,
+  reward item sets, level gates) is available. **Not portable verbatim:** the
+  cross-map route waypoint arrays. The OpenKore plugin used live pathfinding, and
+  the native sequence engine requires explicit `route` waypoints for
+  `GO_NPC`/`GO_MAP` (`persistent_agent.cpp:1561-1586`), which do not exist in any
+  canonical source for 26/40.
+- Result: `EDEN_12 = existing native`; `EDEN_26`/`EDEN_40` remain **OPEN**. The
+  bounded next step is either a live waypoint capture or a generic
+  destination-resolved sequence navigation mode (NAV4 already paths cross-map);
+  neither was implemented to avoid an unproven architecture change.
+
+## PART 3 — JOB-QUEST OBJECTIVE EXECUTOR AUDIT
+
+Bounded reuse audit (no new objective executor added in this pass):
+
+| Objective | Existing implementation | Reuseable | Missing delta | Decision |
+| --- | --- | --- | --- | --- |
+| `NO_KILL_ROUTE` | Adapters (`assassin-adapter.mjs:427`, `crusader-adapter.mjs:114`); PA `start_navigation` + `run_server_command`; PA only attacks in the farm tick, so a navigating agent does not retaliate | PARTIAL | Bridge translation + a generic hostile-avoid/reroute policy on `start_navigation` | MINIMAL_GENERIC_EXTENSION |
+| threat-avoid `GO_MAP` | `rogue-adapter.mjs:493`; bridge fails closed at `server-agent-bridge.mjs:124-133`; PA has no threat scan | PARTIAL | `blockedThreatRange`/`unavoidableThreatPolicy` field + nav-tick scan/reroute | MINIMAL_GENERIC_EXTENSION |
+| `SUPPLY` | Adapters; PA `service_shop_buy`/`service_transport`/`start_navigation`; P2B `handle_supply` is farm-bound (`persistent_agent.cpp:3133`, called only from the farm tick) | PARTIAL | Bridge translation to existing service/nav primitives + quest-scoped orchestration | MINIMAL_GENERIC_EXTENSION |
+
+PA has no combat-suppression/no-kill/threat-avoidance primitive, and the native
+`combatPolicy` carried in the command is not consumed. These three remain **OPEN**.
+
+## PART 6 — ISOLATED BUILD
+
+`rAthena.sln` (`Release|x64`, VS 2022 BuildTools) builds clean with the P2I
+`run_server_command` primitive. Prepared map-server SHA-256:
+`7CE30EE7EFC19CCA4D1659A771462720161802ECCF3E98C3A3BF882350D8F177`.
+
+## PARTS 4/5/7/9 — ISOLATED RUNTIME ACCEPTANCE
+
+Harness: `.tmp-pa-iso-runtime/p2i-native-quest-runtime-run.ps1` (isolated
+candidate `candidate-v1-p2i`, DB `test_web_canary`, ports 6900/6121/5121, DB
+guard + production-port assertion). Each scenario is a real rAthena mutation;
+fixtures only set legitimate preconditions.
+
+| Proof | Result | Evidence |
+| --- | --- | --- |
+| FIRST_JOB_ROUTE_APPLY / JOB_TALK_RESUME | PASS | `start_navigation` → `DESTINATION_REACHED`; `talk_to_npc terminal_academy_guide` → `NPC_DIALOG_OPEN`; 2×`dialog_next` → `NPC_WAIT_MENU`; `dialog_select 1` → `class 0→1` (Swordman). `npc=terminal_academy_guide` confirms the ASCII alias; no CJK identity was sent. |
+| ONBOARDING_RESUME | PASS | `run_server_command terminal_onboarding_resume` → `SERVER_COMMAND_CONFIRMED`; `last_map prontera→iz_int` from the first legitimate checkpoint. |
+| JOB_COMMIT | PASS | `run_server_command terminal_assassin_sync commit` → `class 6→12`, quest `8007→8008` COMPLETE, Frozen Heart `1008` consumed once. |
+| JOB_COMMIT_IDEMPOTENCY (duplicate/retry) | PASS | Two further identical commands: class stays 12, item stays 0, quest stays COMPLETE — no double Job Change, reward or checkpoint. |
+| EDEN_12 / EDEN_26 / EDEN_40 | NOT RUN | EDEN_26/40 content blocked (Part 2). |
+| NO_KILL_ROUTE / threat-avoid GO_MAP / SUPPLY | NOT RUN | objective executors not implemented (Part 3). |
+
+All scenarios: `OPENKORE_CONTROLLER_COUNT = 0`, `DUAL_AUTHORITY = 0`, cleanup
+PASS, production ports still up. The Web→bridge translation for commit is
+covered by `tests/ops/server-agent-quest-bridge.test.ts`; the live proofs exercise
+the canonical `persistent_agent_command` transport and native execution.
+
+## PART 10 — SERVER_AGENT FALLBACKS
+
+For the two migrated Eden-adjacent paths above, a SERVER_AGENT character cannot
+reach `startWorker`; `assertNotServerAgentOpenKoreFallback` still guards the
+unmigrated Eden membership / Eden 26/40 handlers, so they fail explicitly (501)
+rather than spawning OpenKore. `QUEST_SERVER_AGENT_OPENKORE_FALLBACK = 0`.
+
+## FOLLOW-UP DELTA
+
+```
+FIRST_JOB_ROUTE_CONTENT_NATIVE = YES
+JOB_TALK_RESUME_CONTENT_NATIVE = YES
+CJK_NPC_IDENTITY_RESOLUTION     = ASCII duplicate alias (terminal_academy_guide)
+
+EDEN_12 = existing native;  EDEN_26 = OPEN;  EDEN_40 = OPEN
+NO_KILL_ROUTE_EXECUTOR   = OPEN (reuse audit: MINIMAL_GENERIC_EXTENSION)
+THREAT_AVOID_GO_MAP      = OPEN (reuse audit: MINIMAL_GENERIC_EXTENSION)
+SUPPLY_PREREQUISITE      = OPEN (reuse audit: MINIMAL_GENERIC_EXTENSION)
+
+FIRST_JOB_ROUTE_APPLY = CLOSED
+JOB_TALK_RESUME       = CLOSED
+ONBOARDING_RESUME     = CLOSED
+EDEN_TASK             = OPEN  (EDEN_12 native; 26/40 content blocked)
+JOB_QUEST_STAGE_ACTION = OPEN (SERVER_COMMAND already native; trials blocked)
+JOB_COMMIT            = CLOSED
+
+P2E_OPENKORE_DEPENDENT_BEFORE = 10
+P2E_OPENKORE_DEPENDENT_AFTER  = 6
+UNKNOWN_TRANSPORT_COUNT       = 0
+```
+
+## FINAL DECISION (FOLLOW-UP)
+
+`P2I_QUEST_CAPABILITY_BLOCKER`
+
+Four of six P2I rows are now closed with isolated runtime proof. The remaining
+two are bounded capability gaps (Eden 26/40 route content; no-kill/threat/supply
+native executor), not architecture gaps. Production is untouched.

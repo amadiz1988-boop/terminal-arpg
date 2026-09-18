@@ -1679,10 +1679,23 @@ bounded blockers 與驗證狀態見 [p2i-native-quest-runtime.md](p2i-native-que
   Runtime adapters。
 - Web 新增 `ServerAgentQuestBridge` 與 controller-aware dispatch；SERVER_AGENT
   不再有 silent OpenKore fallback，未具 native primitive 的 objective 明確失敗。
-- 結果：`ONBOARDING_RESUME` 與 `JOB_COMMIT` source-complete 但 **runtime 未驗**；
-  first-job route/apply、job talk/resume、Eden 26/40 與 job-quest trials 仍為
-  bounded capability blockers。`OPENKORE_DEPENDENT_AFTER = 10`（未降低）。
-- FINAL_DECISION：`P2I_QUEST_CAPABILITY_BLOCKER`。
+
+### P2I follow-up（第二輪）
+
+- First-job route/talk/resume CONTENT 由 OpenKore plugin 移入 canonical
+  `persistent-agent/quest-content/first-job.json`；`queueJobChangeAction` 對
+  SERVER_AGENT 改走 native `start_navigation` / `talk_to_npc` / `dialog_*`。
+  `學院結業導師#terminal` 以穩定 ASCII `duplicate()` alias `terminal_academy_guide`
+  解析，未放寬 Unicode identity 限制。
+- Isolated runtime 已證實：FIRST_JOB_ROUTE_APPLY、JOB_TALK_RESUME、
+  ONBOARDING_RESUME、JOB_COMMIT（含 duplicate/retry idempotency）PASS；
+  `OPENKORE_CONTROLLER_COUNT=0`、`DUAL_AUTHORITY=0`。
+- Eden 26/40 原生 NPC 任務鏈已存在，但缺少可移植的跨地圖 route waypoint
+  CONTENT，且既存 sequence engine 要求顯式 route；列為 bounded OPEN。
+- NO_KILL_ROUTE / threat-avoid GO_MAP / SUPPLY 經 bounded reuse audit 為
+  MINIMAL_GENERIC_EXTENSION，本輪未實作，列為 bounded OPEN。
+- 結果：`OPENKORE_DEPENDENT_BEFORE = 10`、`AFTER = 6`（4 列關閉）。
+- FINAL_DECISION：`P2I_QUEST_CAPABILITY_BLOCKER`（bounded，非 architecture）。
 
 ## Next Action
 

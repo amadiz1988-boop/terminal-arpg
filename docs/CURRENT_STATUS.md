@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-18 SERVER_AGENT 原生 Quest Runtime 後續（P2I follow-up）
+
+- First-job route／talk／resume 的 CONTENT 由 OpenKore plugin 移入 canonical `ops/ro-stack/persistent-agent/quest-content/first-job.json`（十個一轉 `iz_ac01 60,67` route、三個等級分段 resume target、學院 NPC identity）；`dashboard.mjs` 的 `queueJobChangeAction` 改為 controller-aware：SERVER_AGENT 走 `start_navigation`／`talk_to_npc`／`dialog_next`／`dialog_select`／`dialog_close`，OPENKORE 保留 `job_route`／`job_talk`／`npc_*`，agent 狀態不可讀時 503 fail-closed。資格與創角志願鎖在分流前共用檢查。
+- CJK NPC identity：`學院結業導師#terminal` 以穩定 ASCII `duplicate()` alias `terminal_academy_guide` 解析；未放寬 31-byte identity 上限，也未加入通用 Unicode 特例。原生腳本仍是畢業、獎勵與 `jobchange` 的唯一權威。
+- 隔離驗收（`candidate-v1-p2i`，DB `test_web_canary`，ports 6900/6121/5121，production 未觸碰）：FIRST_JOB_ROUTE_APPLY／JOB_TALK_RESUME、ONBOARDING_RESUME、JOB_COMMIT（含 duplicate/retry idempotency）全部 PASS；`OPENKORE_CONTROLLER_COUNT=0`、`DUAL_AUTHORITY=0`。證據：`.tmp-pa-iso-runtime/p2i-firstjob.result.json`（class 0→1、`npc=terminal_academy_guide`）、`p2i-onboarding.result.json`（last_map prontera→iz_int）、`p2i-jobcommit.result.json`（class 6→12、quest 8007→8008 COMPLETE、item 1008 只消耗一次；重送兩次無 double mutation）。
+- 仍為 bounded OPEN：`EDEN_26`／`EDEN_40` 原生 NPC 任務鏈已存在，但缺可移植的跨地圖 route waypoint CONTENT（sequence engine 要求顯式 route）；`NO_KILL_ROUTE`／threat-avoid `GO_MAP`／`SUPPLY` objective executor 經 bounded reuse audit 判定為 MINIMAL_GENERIC_EXTENSION，本輪未實作。`OPENKORE_DEPENDENT_BEFORE=10`、`AFTER=6`。詳見 `docs/p2i-native-quest-runtime.md`。
+
 ## 2026-09-18 SERVER_AGENT 原生 NPC 對話／服務橋接（P2H）
 
 - SERVER_AGENT 角色的 NPC 對話（talk／next／select／close）改走 canonical `persistent_agent_command` 的 `talk_to_npc`／`dialog_next`／`dialog_select`／`dialog_close`，由 rAthena 原生 script VM 執行；Web 不再依賴 OpenKore `.cmd` 或 status.json 的 dialog 狀態。尚未受 SERVER_AGENT 控制的角色在過渡期仍走原 OpenKore 路徑。

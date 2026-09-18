@@ -144,6 +144,12 @@ iz_ac01_b,60,67,3	duplicate(學院結業導師#terminal)	學院結業導師#term
 iz_ac01_c,60,67,3	duplicate(學院結業導師#terminal)	學院結業導師#terminal_c	4_F_01
 iz_ac01_d,60,67,3	duplicate(學院結業導師#terminal)	學院結業導師#terminal_d	4_F_01
 
+// Stable ASCII identity for the SERVER_AGENT dialog bridge. The native PA
+// talk_to_npc payload is ASCII-only, so the bridge addresses this alias while
+// the original CJK-named script (and every duplicate above) stays the sole
+// owner of the graduation, rewards and job change.
+iz_ac01,60,67,3	duplicate(學院結業導師#terminal)	terminal_academy_guide	4_F_01
+
 // Server-authoritative recovery for Novices who left the Renewal onboarding route.
 // The command only relocates an unfinished Novice. Quest rewards remain owned by
 // the original rAthena quest scripts and the terminal graduation NPC.

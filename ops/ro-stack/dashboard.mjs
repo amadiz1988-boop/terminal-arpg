@@ -50,6 +50,12 @@ import { QuestRuntimeService } from './quest-runtime/service.mjs';
 import { MariaDbQuestRuntimeStore } from './quest-runtime/store.mjs';
 import { OpenKoreQuestBridge } from './quest-runtime/openkore-bridge.mjs';
 import { ServerAgentQuestBridge } from './quest-runtime/server-agent-bridge.mjs';
+import {
+  firstJobNavigationRoute,
+  firstJobResumeTarget,
+  firstJobRoute,
+  parseFirstJobContent,
+} from './quest-runtime/first-job-content.mjs';
 import { AssassinQuestService } from './quest-runtime/assassin-service.mjs';
 import { ASSASSIN_JOB_ADAPTER } from './quest-runtime/assassin-adapter.mjs';
 import { RogueQuestService } from './quest-runtime/rogue-service.mjs';
@@ -169,6 +175,12 @@ const edenCourseASequencePath = join(
   'persistent-agent',
   'quest-sequences',
   'eden-course-a.json',
+);
+const firstJobContentPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'persistent-agent',
+  'quest-content',
+  'first-job.json',
 );
 const port = Number(process.env.RO_DASHBOARD_PORT ?? 8788);
 const host = process.env.RO_DASHBOARD_HOST ?? '127.0.0.1';
@@ -299,6 +311,9 @@ async function loadTwroItemNames() {
 const twroItemNames = await loadTwroItemNames();
 const edenCourseASequence = JSON.parse(
   await readFile(edenCourseASequencePath, 'utf8'),
+);
+const firstJobContent = parseFirstJobContent(
+  JSON.parse(await readFile(firstJobContentPath, 'utf8')),
 );
 const physicalMapGraph = buildPhysicalMapGraph(
   await readFile(openKorePortalsPath, 'utf8'),
@@ -4499,14 +4514,14 @@ async function queueJobChangeAction(account, input) {
     id = instanceId(account.accountId),
     snapshot = await currentStatusSnapshot(id);
   if (!snapshot) throw new Error('角色目前不在線上');
-  // P2I controller routing. The first-job route/talk/resume content still lives
-  // in the OpenKore command plugin, so a SERVER_AGENT character fails explicitly
-  // instead of being silently routed to OpenKore.
-  await assertNotServerAgentOpenKoreFallback(
-    account,
-    Number(account.characterId),
-    'first_job_native_transport_unavailable',
-  );
+  const charId = Number(account.characterId);
+  if (
+    !['route', 'talk', 'next', 'select', 'close', 'resume'].includes(action)
+  )
+    throw new Error('無效的轉職操作');
+  // Content and eligibility rules are shared by both transports. They are
+  // checked before controller routing so a SERVER_AGENT character can never
+  // bypass the first-job policy or the creation-time job lock.
   if (action === 'route' || action === 'talk') {
     if (!allowedFirstJobs.has(job)) throw new Error('無效的一轉職業');
     if (!account.targetJob || account.targetJob !== job)
@@ -4519,25 +4534,135 @@ async function queueJobChangeAction(account, input) {
       throw new Error('角色尚未符合一轉資格');
     if (job === 'supernovice' && Number(snapshot.baseLevel) < 45)
       throw new Error('超級初心者需要 Base Lv.45');
+  }
+  let choice = 0;
+  if (action === 'select') {
+    choice = Number(input.choice);
+    if (!Number.isInteger(choice) || choice < 1 || choice > 20)
+      throw new Error('無效的 NPC 選項');
+  }
+
+  // P2I controller routing. Both first-job route/talk content and resume
+  // targets are canonical Quest Runtime content; a SERVER_AGENT character runs
+  // them through native navigation/dialog primitives. A SERVER_AGENT character
+  // is never silently turned into an OpenKore worker, and an unreadable agent
+  // status fails closed. OPENKORE-controlled characters keep the legacy path.
+  const controller = await readCharacterControllerStatus(account, charId, {
+    includeFarmTarget: false,
+  });
+  if (controller.available && controller.controller === SERVER_AGENT_OWNER)
+    return await queueServerAgentJobChange(account, {
+      action,
+      job,
+      choice,
+      snapshot,
+    });
+  if (
+    !controller.available &&
+    controller.unavailableReason === 'agent_status_unavailable'
+  )
+    throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
+
+  if (action === 'route' || action === 'talk')
     return await queueCharacterCommand(
       account,
       action === 'route' ? 'job_route' : 'job_talk',
       job,
     );
-  }
   if (action === 'next')
     return await queueCharacterCommand(account, 'npc_next', '1');
-  if (action === 'select') {
-    const choice = Number(input.choice);
-    if (!Number.isInteger(choice) || choice < 1 || choice > 20)
-      throw new Error('無效的 NPC 選項');
+  if (action === 'select')
     return await queueCharacterCommand(account, 'npc_select', String(choice));
-  }
   if (action === 'close')
     return await queueCharacterCommand(account, 'npc_close', '1');
-  if (action === 'resume')
-    return await queueCharacterCommand(account, 'job_resume', '1');
-  throw new Error('無效的轉職操作');
+  return await queueCharacterCommand(account, 'job_resume', '1');
+}
+
+// Native first-job route/talk/resume. Only canonical content is used: the Web
+// never supplies coordinates or a job-specific Persistent Agent action. The
+// academy dialog is driven by the same generic dialog primitives the P2H bridge
+// already uses, so the graduation select (and therefore `jobchange`) remains a
+// manual player decision inside the native NPC script.
+async function queueServerAgentJobChange(account, { action, job, choice, snapshot }) {
+  const charId = Number(account.characterId);
+  const academy = firstJobContent.academy;
+  const stateRow = await readAgentStateRow(charId);
+  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+  const expectedRevision = Number(stateRow.revision);
+  if (action === 'route') {
+    const route = firstJobRoute(firstJobContent, job);
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'start_navigation',
+      route: firstJobNavigationRoute(route),
+      expectedRevision,
+    });
+    return {
+      executor: 'SERVER_AGENT',
+      source: 'persistent_agent',
+      action,
+      job,
+      destination: { map: route.map, x: route.x, y: route.y },
+      command: command.commandId,
+    };
+  }
+  if (action === 'resume') {
+    const target = firstJobResumeTarget(
+      firstJobContent,
+      Number(snapshot.baseLevel),
+    );
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'start_navigation',
+      route: firstJobNavigationRoute(target),
+      expectedRevision,
+    });
+    return {
+      executor: 'SERVER_AGENT',
+      source: 'persistent_agent',
+      action,
+      destination: { map: target.map, x: target.x, y: target.y },
+      command: command.commandId,
+    };
+  }
+  if (action === 'talk') {
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'talk_to_npc',
+      npcName: academy.identity,
+      targetMap: academy.map,
+      goal: 'dialog',
+      expectedRevision,
+    });
+    return {
+      executor: 'SERVER_AGENT',
+      source: 'persistent_agent',
+      action,
+      npcName: academy.identity,
+      command: command.commandId,
+    };
+  }
+  if (action === 'select') {
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'dialog_select',
+      index: choice,
+      expectedRevision,
+    });
+    return {
+      executor: 'SERVER_AGENT',
+      source: 'persistent_agent',
+      action,
+      index: choice,
+      command: command.commandId,
+    };
+  }
+  const command = await queueOwnershipCommand(account, charId, {
+    action: action === 'next' ? 'dialog_next' : 'dialog_close',
+    expectedRevision,
+  });
+  return {
+    executor: 'SERVER_AGENT',
+    source: 'persistent_agent',
+    action,
+    command: command.commandId,
+  };
 }
 async function queueOnboardingResume(account, questId) {
   if (!account.characterId) throw new Error('請先建立角色');
