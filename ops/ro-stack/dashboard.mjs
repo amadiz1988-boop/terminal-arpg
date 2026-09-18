@@ -4472,6 +4472,27 @@ function enforceSocialRateLimit(accountId, action) {
   if (now - previous < wait) throw new Error('訊息發送過快');
   socialRateLimits.set(key, now);
 }
+// P2-OPENKORE-EXIT-MAINLINE (row 35): the Persistent Agent contract has no chat
+// or emotion command, so social has no native parity. Production fails closed:
+// SERVER_AGENT => capability gap; legacy OPENKORE => migration required.
+async function productionLegacyOrCapabilityRefusal(account, capabilityCode) {
+  const charId = Number(account?.characterId);
+  const controller =
+    Number.isSafeInteger(charId) && charId > 0
+      ? await readCharacterControllerStatus(account, charId, {
+          includeFarmTarget: false,
+        })
+      : null;
+  if (controller?.available && controller.controller === SERVER_AGENT_OWNER)
+    return { status: 501, body: { error: capabilityCode, code: capabilityCode } };
+  return {
+    status: 409,
+    body: {
+      error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+      code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+    },
+  };
+}
 async function queueSocialAction(account, input) {
   const id = instanceId(account.accountId),
     snapshot = await currentStatusSnapshot(id),
@@ -7999,11 +8020,25 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
+      if (runtimeMode !== 'isolated-test') {
+        const socialRefusal = await productionLegacyOrCapabilityRefusal(
+          account,
+          'CAPABILITY_NOT_NATIVE',
+        );
+        return json(response, socialRefusal.status, socialRefusal.body);
+      }
       return json(response, 202, await queueSocialAction(account, body));
     }
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
+      if (runtimeMode !== 'isolated-test') {
+        const voiceRefusal = await productionLegacyOrCapabilityRefusal(
+          account,
+          'CAPABILITY_NOT_NATIVE',
+        );
+        return json(response, voiceRefusal.status, voiceRefusal.body);
+      }
       return json(response, 201, await queueVoiceMessage(account, request));
     }
     if (
