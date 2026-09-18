@@ -754,6 +754,10 @@ const questRuntimeDispatchBridge = {
       controller.unavailableReason === 'agent_status_unavailable'
     )
       throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
+    // P2-OPENKORE-EXIT-MAINLINE (row 39): the legacy OpenKore `.cmd` bridge is
+    // production-retired; SERVER_AGENT uses the native bridge above.
+    if (runtimeMode !== 'isolated-test')
+      throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
     return await questRuntimeBridge.dispatch(state);
   },
   consumeAccount: (accountId) => questRuntimeBridge.consumeAccount(accountId),
@@ -5401,6 +5405,12 @@ function rejectedStatResult(commandId, statName, reason, state) {
   };
 }
 async function queueCharacterCommand(account, action, argument, options = {}) {
+  // P2-OPENKORE-EXIT-MAINLINE (row 39): the OpenKore `.cmd`/`.result` file
+  // transport is production-retired. SERVER_AGENT uses `persistent_agent_command`;
+  // every production caller of this producer fails closed. Only authorized
+  // isolated/closed-test diagnostics may write `.cmd`.
+  if (runtimeMode !== 'isolated-test')
+    throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
   const commandId = options.commandId || randomUUID(),
     commandDir = join(instancesRoot, instanceId(account.accountId), 'commands'),
     pendingPath = join(commandDir, `${commandId}.pending`),
