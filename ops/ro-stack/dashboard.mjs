@@ -1578,8 +1578,6 @@ async function applyLiveStatusToCharacter(account, character) {
 //   2. SERVER_AGENT live-status read model (fresh only)
 //   3. null (caller keeps save-driven values)
 async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
-  const openkoreSnapshot = await currentStatusSnapshot(id, maximumAgeMs);
-  if (openkoreSnapshot) return openkoreSnapshot;
   const charId = Number(account?.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0) return null;
   let controller;
@@ -1588,8 +1586,17 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
   } catch {
     return null;
   }
-  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
-    return null;
+  const isServerAgent =
+    controller.available && controller.controller === SERVER_AGENT_OWNER;
+  // P2-OPENKORE-EXIT-MAINLINE (rows 11/38): OpenKore status.json is never an
+  // authority in production. A SERVER_AGENT character resolves through the
+  // Persistent Agent read model below; a legacy OPENKORE controller or any
+  // unreadable agent state fails closed instead of falling back to status.json.
+  if (!isServerAgent) {
+    if (runtimeMode !== 'isolated-test') return null;
+    const openkoreSnapshot = await currentStatusSnapshot(id, maximumAgeMs);
+    return openkoreSnapshot ?? null;
+  }
   const live = controller.liveStatus;
   if (!live?.available || !live.fresh) return null;
   const stored = await queryCharacter(account.accountId);
@@ -3219,6 +3226,10 @@ function logProjectionSummary(projection) {
   };
 }
 async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
+  // P2-OPENKORE-EXIT-MAINLINE (row 38): OpenKore status.json is not an authority
+  // in production. Only authorized isolated/closed-test diagnostics may read it;
+  // production resolves SERVER_AGENT state through the Persistent Agent read model.
+  if (runtimeMode !== 'isolated-test') return null;
   return await withWebLatencyStage('bridge', async () => {
   const now = Date.now(),
     priorRead = statusSnapshotReadState.get(id),
