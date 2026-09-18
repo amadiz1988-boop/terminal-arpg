@@ -156,6 +156,7 @@ iz_ac01,60,67,3	duplicate(學院結業導師#terminal)	terminal_academy_guide	4_
 -	script	#terminal_onboarding_recovery	-1,{
 OnInit:
 	bindatcmd("terminal_onboarding_resume",strnpcinfo(3)+"::OnResume",0,100);
+	bindatcmd("terminal_onboarding_advance",strnpcinfo(3)+"::OnAdvance",0,100);
 	bindatcmd("web_eden_return",strnpcinfo(3)+"::OnEdenReturn",0,100);
 	bindatcmd("terminal_archer_repair",strnpcinfo(3)+"::OnArcherRepair",0,100);
 	bindatcmd("terminal_expanded_repair",strnpcinfo(3)+"::OnExpandedRepair",0,100);
@@ -164,6 +165,27 @@ OnInit:
 OnPCLoginEvent:
 	callfunc "F_TerminalGrantJobQuestSkills";
 	callsub S_EnsureTravelWings;
+	if (Class == Job_Novice && terminal_onboarding_stage < 1)
+		terminal_onboarding_stage = 1;
+	end;
+
+// Project onboarding transport (forward transition). A fresh Web-created Novice
+// is legitimately relocated to the academy checkpoint by this native bound
+// command. The command owns the relocation and the onboarding checkpoint; the
+// Web only expresses the onboarding intent through run_server_command.
+// This is NOT the recovery command: terminal_onboarding_resume remains the
+// quest-state recovery path and is not overloaded here.
+OnAdvance:
+	if (Class != Job_Novice || terminal_academy_graduated) {
+		dispbottom "Already graduated; academy transport not required.";
+		end;
+	}
+	if (terminal_onboarding_stage < 2)
+		terminal_onboarding_stage = 2;
+	if (JobLevel >= 10 && getskilllv("NV_BASIC") >= 9)
+		terminal_onboarding_stage = 3;
+	dispbottom "Traveling to the Criatura Academy.";
+	warp "iz_ac01",58,67;
 	end;
 
 OnPCLoadMapEvent:
