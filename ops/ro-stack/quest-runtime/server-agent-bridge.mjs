@@ -33,6 +33,19 @@ export class ServerAgentQuestBridge {
   async dispatch(state) {
     const command = agentCommandFromState(state);
     const translated = translateQuestObjective(command.objective);
+    if (translated.reconcileOnly)
+      return {
+        commandId: null,
+        action: null,
+        payload: {},
+        transport: 'reconcile',
+        reconcileOnly: true,
+        command: {
+          protocolVersion: command.protocolVersion,
+          identity: command.identity,
+          action: null,
+        },
+      };
     const expectedRevision = Number(
       await this.readAgentStateRevision(Number(state.charId)),
     );
@@ -92,7 +105,21 @@ export function translateQuestObjective(objective) {
   if (objective.type === 'SERVER_COMMAND')
     return translateServerCommand(objective);
   if (objective.type === 'GO_MAP') return translateGoMap(objective);
+  if (objective.type === 'NO_KILL_ROUTE') return translateNoKillRoute(objective);
   throw new Error(`QUEST_OBJECTIVE_NOT_NATIVE:${String(objective.type ?? 'UNKNOWN')}`);
+}
+
+// NO_KILL_ROUTE is orchestrated in ordered phases by the Quest Runtime (Assassin
+// adapter): the bridge only translates the current phase into a generic
+// primitive. Phase rules and native authority stay in the adapter; no quest
+// numbers or job rules live here.
+function translateNoKillRoute(objective) {
+  const noKillPhase = String(objective.noKillPhase ?? '');
+  if (noKillPhase === 'START_PENDING')
+    return translateServerCommand(objective);
+  if (noKillPhase === 'NAVIGATING') return translateGoMap(objective);
+  if (noKillPhase === 'RECONCILING') return { reconcileOnly: true };
+  throw new Error(`QUEST_NO_KILL_PHASE_INVALID:${noKillPhase || 'MISSING'}`);
 }
 
 function translateServerCommand(objective) {

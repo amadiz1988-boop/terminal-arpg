@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-18 P2I NO_KILL_ROUTE 子階段編排（source-only）
+
+- Assassin adapter 新增 `AssassinNoKillPhase`（`START_PENDING`→`NAVIGATING`→`RECONCILING`），持久化於既有 `web_quest_runtime.state_json` 的 `state.assassin.noKillPhase`；NO_KILL_ROUTE objective 帶上 `noKillPhase`，reconcile 依原生權威推進：`ASSIN_Q>=4`→NAVIGATING、抵達 `in_moc_16`（或 `ASSIN_Q>=5 && quest 8005`）→RECONCILING、`ASSIN_Q>=5 && quest 8005`→完成進 MAZE。
+- `server-agent-bridge.mjs` 取代原本 `NO_KILL_ROUTE` fail-closed：`START_PENDING`→`run_server_command(no_kill_start)`、`NAVIGATING`→`start_navigation(route)`、`RECONCILING`→reconcile-only（不產生任何命令）。未知子階段／缺 route／缺 command／stale revision 皆 fail closed；PA 無 job/quest 專屬邏輯。
+- 決定性測試（不需 live）：`scripts/test-p2i-no-kill-orchestration.mjs` 12/12 PASS（vitest 鏡像 `tests/ops/server-agent-no-kill-orchestration.test.ts`）。
+- `NO_KILL_ROUTE_EXECUTOR = SOURCE_COMPLETE_RUNTIME_NOT_PROVEN`；P2E 維持 5→5；下一步僅需 fresh Assassin NO_KILL_READY live fixture。未提交的 `dashboard.mjs` 變更保留、未納入 commit。
+
 ## 2026-09-18 P2I Eden 26/40 原生任務進度驗收
 
 - 新增 `ops/ro-stack/templates/terminal_eden_mentors.txt`：`Eden Member Karl#para05`（pay_arche 41,136）與 `Eden Member Hooksha`（in_orcs01 38,175）的 ASCII `duplicate()` alias（`terminal_eden_karl`／`terminal_eden_hooksha`），供 SERVER_AGENT 對話 payload 使用；未新增 PA primitive（既有 dialog bridge + `dialog_input` 已足夠）。

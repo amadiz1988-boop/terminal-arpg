@@ -45,7 +45,7 @@ describe('translateQuestObjective', () => {
 
   it('fails closed for objectives with no native primitive or non-native semantics', () => {
     expect(() => translateQuestObjective({ type: 'NO_KILL_ROUTE' })).toThrow(
-      /QUEST_OBJECTIVE_NOT_NATIVE/,
+      /QUEST_NO_KILL_PHASE_INVALID/,
     );
     expect(() => translateQuestObjective({ type: 'SUPPLY' })).toThrow(
       /QUEST_OBJECTIVE_NOT_NATIVE/,

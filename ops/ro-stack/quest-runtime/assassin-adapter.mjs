@@ -37,6 +37,20 @@ export const AssassinPhase = Object.freeze({
   COMPLETED: 'COMPLETED',
 });
 
+// NO_KILL_ROUTE sub-phase. The Assassin no-kill trial is a single native
+// objective that the Quest Runtime must orchestrate as three ordered phases so
+// the Persistent Agent never needs quest-specific sequencing hooks:
+//   START_PENDING -> dispatch run_server_command(no_kill_start)
+//   NAVIGATING    -> dispatch start_navigation(route)
+//   RECONCILING   -> no mutation; wait for native ASSIN_Q>=5 + quest 8005
+// The phase is persisted in `state.assassin.noKillPhase` (web_quest_runtime
+// state_json) so a restart resumes at the correct phase.
+export const AssassinNoKillPhase = Object.freeze({
+  START_PENDING: 'START_PENDING',
+  NAVIGATING: 'NAVIGATING',
+  RECONCILING: 'RECONCILING',
+});
+
 export const ASSASSIN_INTERACTIONS = defineMissionInteractionDefinitions({
   AT_GUILD: {
     interactionKey: 'assassin.entry',
@@ -298,6 +312,7 @@ export function initializeAssassinState(state) {
       precision: null,
       maze: null,
       guildmaster: null,
+      noKillPhase: null,
       results: { quiz: false, precision: false, noKill: false, maze: false, guildmaster: false, jobChange: false },
     },
   };
@@ -434,13 +449,14 @@ export function applyAssassinAction(state, action, payload, authority, { preflig
       y: 48,
       range: 3,
       completionQuestId: 8005,
+      noKillPhase: AssassinNoKillPhase.START_PENDING,
     }, missionStage, {
       questStatus: QuestStatus.TRIAL_ACTIVE,
       activeTrial: { id: 'assassin.no_kill', startedAt: new Date().toISOString() },
       trialInventoryLock: true,
       previousCombatPolicy: structuredClone(state.combatPolicy),
       combatPolicy: { mode: CombatPolicy.NO_ATTACK, targets: [] },
-      assassin: { ...state.assassin, phase: AssassinPhase.NO_KILL_ACTIVE },
+      assassin: { ...state.assassin, phase: AssassinPhase.NO_KILL_ACTIVE, noKillPhase: AssassinNoKillPhase.START_PENDING },
     });
   }
   if (action === 'MAZE_CHOICE') {
@@ -621,7 +637,34 @@ export function reconcileAssassinState(state, authority) {
       assassin: { ...state.assassin, phase: AssassinPhase.NO_KILL_READY, sourceState, results: { ...state.assassin.results, precision: true } },
     });
   }
-  if (phase === AssassinPhase.NO_KILL_ACTIVE && assinQ >= 5 && authorityQuestState(authority, 8005) >= 0) {
+  if (
+    phase === AssassinPhase.NO_KILL_ACTIVE &&
+    state.assassin.noKillPhase === AssassinNoKillPhase.START_PENDING &&
+    assinQ >= 4
+  ) {
+    return evolve(state, {
+      currentObjective: { ...state.currentObjective, noKillPhase: AssassinNoKillPhase.NAVIGATING },
+      assassin: { ...state.assassin, noKillPhase: AssassinNoKillPhase.NAVIGATING, sourceState },
+    });
+  }
+  if (
+    phase === AssassinPhase.NO_KILL_ACTIVE &&
+    state.assassin.noKillPhase === AssassinNoKillPhase.NAVIGATING &&
+    (authority?.map === state.currentObjective?.map ||
+      (assinQ >= 5 && authorityQuestState(authority, 8005) >= 0))
+  ) {
+    return evolve(state, {
+      currentObjective: { ...state.currentObjective, noKillPhase: AssassinNoKillPhase.RECONCILING },
+      assassin: { ...state.assassin, noKillPhase: AssassinNoKillPhase.RECONCILING, sourceState },
+    });
+  }
+  if (
+    phase === AssassinPhase.NO_KILL_ACTIVE &&
+    (!state.assassin.noKillPhase ||
+      state.assassin.noKillPhase === AssassinNoKillPhase.RECONCILING) &&
+    assinQ >= 5 &&
+    authorityQuestState(authority, 8005) >= 0
+  ) {
     const done = checkpoint(state, 'assassin.no_kill_trial', { officialState: assinQ });
     const node = ASSASSIN_MAZE.entrance;
     return evolve(state, {
