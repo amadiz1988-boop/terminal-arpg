@@ -862,8 +862,9 @@ const ownershipActions = new Set([
   'use_item',
   'card_insert',
   'talk_to_npc',
-  'dialog_next',
-  'dialog_select',
+    'dialog_next',
+    'dialog_select',
+    'dialog_input',
   'dialog_close',
   'service_shop_buy',
   'service_shop_sell',
@@ -2065,6 +2066,11 @@ async function queueOwnershipCommand(
     if (!Number.isSafeInteger(index) || index < 1 || index > 254)
       throw new HttpError(422, 'invalid_transition');
     payloadObject = { index };
+  } else if (action === 'dialog_input') {
+    const text = String(body.text ?? '');
+    if (!text || text.length > 40 || /[\r\n\0]/.test(text))
+      throw new HttpError(422, 'invalid_transition');
+    payloadObject = { text };
   } else if (action === 'start_quest') {
     const taskId = Number(body.taskId);
     const questId = Number(body.questId);
@@ -4731,6 +4737,13 @@ async function queueOnboardingResume(account, questId) {
   }
   throw new Error('角色連線逾時，請再試一次');
 }
+// Stable ASCII identity for the native Eden membership NPC. The upstream
+// rAthena script name `Secretary Lime Evenor` contains spaces/sprites that the
+// Persistent Agent dialog payload does not accept, so the content layer binds a
+// duplicate() alias at the same cell instead of relaxing the payload contract.
+const EDEN_SECRETARY_NPC = 'terminal_eden_secretary';
+const EDEN_SECRETARY_MAP = 'moc_para01';
+
 async function queueEdenEnrollment(account) {
   if (!account.characterId) throw new Error('請先建立角色');
   const character = await queryCharacter(account.accountId);
@@ -4742,11 +4755,37 @@ async function queueEdenEnrollment(account) {
     character.baseLevel,
   );
   if (progress.member) throw new Error('角色已經是伊甸園成員');
-  await assertNotServerAgentOpenKoreFallback(
-    account,
-    Number(account.characterId),
-    'eden_native_transport_unavailable',
-  );
+  const charId = Number(account.characterId);
+  // P2I controller routing. SERVER_AGENT characters open the real Lime Evenor
+  // membership script through the native dialog bridge; the script alone grants
+  // the Eden Group Mark. A SERVER_AGENT character is never silently turned into
+  // an OpenKore worker, and an unreadable agent status fails closed.
+  const controller = await readCharacterControllerStatus(account, charId, {
+    includeFarmTarget: false,
+  });
+  if (controller.available && controller.controller === SERVER_AGENT_OWNER) {
+    const stateRow = await readAgentStateRow(charId);
+    if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'talk_to_npc',
+      npcName: EDEN_SECRETARY_NPC,
+      targetMap: EDEN_SECRETARY_MAP,
+      goal: 'dialog',
+      expectedRevision: Number(stateRow.revision),
+    });
+    return {
+      executor: 'SERVER_AGENT',
+      source: 'persistent_agent',
+      action: 'eden_enroll',
+      npcName: EDEN_SECRETARY_NPC,
+      command: command.commandId,
+    };
+  }
+  if (
+    !controller.available &&
+    controller.unavailableReason === 'agent_status_unavailable'
+  )
+    throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
 
   await setAutomationIntent(account.accountId, true);
   const id = instanceId(account.accountId);
@@ -5830,6 +5869,24 @@ async function queueServerAgentNpcDialog(account, input = {}) {
       commandId: command.commandId,
       action: 'select',
       index,
+      accepted: true,
+      rejected: false,
+      reason: null,
+      command,
+    };
+  }
+  if (action === 'input') {
+    const text = String(input.text ?? '');
+    if (!text || text.length > 40 || /[\r\n\0]/.test(text))
+      throw new HttpError(422, 'invalid_transition');
+    const command = await queueOwnershipCommand(account, charId, {
+      action: 'dialog_input',
+      text,
+      ...base,
+    });
+    return {
+      commandId: command.commandId,
+      action: 'input',
       accepted: true,
       rejected: false,
       reason: null,

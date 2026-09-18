@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-18 P2I Eden 會員資格原生路徑
+
+- 新增通用 native 對話 primitive `dialog_input`（PA `sd->npc_str` + `npc_scriptcont`，與 dialog_next/select 同一 WAIT_INPUT／revision CAS 閘），補齊 P2H 對話橋對使用 `input` 的官方腳本的支援；無任何任務／職業特例。
+- Web `queueEdenEnrollment` 改為 controller-aware：SERVER_AGENT 以 `talk_to_npc` 開啟 `terminal_eden_secretary`（rAthena `Secretary Lime Evenor` 腳本的 ASCII `duplicate()` alias，位於 `moc_para01 27,35`），後續由 `/api/npc-dialog` 的 `next`/`select`/`input` 推進；OPENKORE 保留 legacy，agent 狀態不可讀時 503 fail-closed。Web/PA 皆未直接發放 6219/22508，未直接改任務或會員旗標。
+- 隔離驗收：原生對話流程完成後，官方腳本自行 `getitem 22508`（picklog 0→1、PA read model item 22508 = 1）；重複 enroll 不再發第二個 mark（`membership_idempotent=PASS`）。OpenKore controller 0、dual authority 0、production 未觸碰。
+- 未執行：EDEN_26／40 原生 rAthena quest-progress 驗收（`EDEN_26/40=BLOCKED`、`EDEN_TASK=OPEN`、`AFTER=6`）。另：一個不屬於本 workline 的未提交 `dashboard.mjs` 變更已保留、未納入本次 commit。詳見 `docs/p2i-native-quest-runtime.md`。
+
 ## 2026-09-18 P2I Eden 冗餘 warp 解析後續
 
 - PA 新增通用冗餘 warp 解析：`exact_path_reachable`（與 `walk_exact_path` 同一可通行/A* 判定）＋`select_navigation_warp`（枚舉同目的地所有 canonical warp、淘汰不可達、以最短可達成本＋warp identity 決定性選取）。導航 tick 改走所選 warp 的可達觸發格，並輸出 `ROUTE_PORTAL_SELECTED ... candidates/reachable/warp/target/cost`；無可達候選時明示 `ROUTE_PORTAL_UNREACHABLE`，移除 first-match `navigation_warp`。解析器內無任何地圖／任務／職業特例。
