@@ -49,6 +49,7 @@ import {
 import { QuestRuntimeService } from './quest-runtime/service.mjs';
 import { MariaDbQuestRuntimeStore } from './quest-runtime/store.mjs';
 import { OpenKoreQuestBridge } from './quest-runtime/openkore-bridge.mjs';
+import { ServerAgentQuestBridge } from './quest-runtime/server-agent-bridge.mjs';
 import { AssassinQuestService } from './quest-runtime/assassin-service.mjs';
 import { ASSASSIN_JOB_ADAPTER } from './quest-runtime/assassin-adapter.mjs';
 import { RogueQuestService } from './quest-runtime/rogue-service.mjs';
@@ -678,6 +679,7 @@ const jobChangeCommitters = new Map(
     createAuthoritativeJobChangeCommitter({
       adapter,
       queueCharacterCommand,
+      sendCommitCommand: sendQuestCommitCommand,
       authorityReader: readQuestAuthority,
     }),
   ]),
@@ -699,21 +701,66 @@ const questRuntimeBridge = new OpenKoreQuestBridge({
   instancesRoot,
   service: questRuntimeService,
 });
+// P2I: native SERVER_AGENT Quest Runtime transport. It enqueues the generic
+// `run_server_command` / `start_navigation` primitives on the canonical
+// `persistent_agent_command` queue instead of writing OpenKore `.cmd` files.
+const serverAgentQuestBridge = new ServerAgentQuestBridge({
+  readAgentStateRevision: async (charId) => {
+    const row = await readAgentStateRow(charId);
+    return row ? Number(row.revision) : Number.NaN;
+  },
+  enqueueCommand: async ({ charId, accountId, action, payload, expectedRevision, commandId }) => {
+    await queueOwnershipCommand(
+      { accountId: Number(accountId), characterId: Number(charId) },
+      Number(charId),
+      { action, ...payload, expectedRevision, commandId },
+    );
+  },
+});
+// Controller-aware dispatch: SERVER_AGENT characters use the native transport;
+// OPENKORE characters keep the incumbent file transport. A SERVER_AGENT
+// character whose objective has no native primitive fails explicitly — it never
+// falls back to starting an OpenKore worker.
+const questRuntimeDispatchBridge = {
+  async dispatch(state) {
+    const charId = Number(state.charId);
+    const account = { accountId: Number(state.accountId), characterId: charId };
+    const controller = await readCharacterControllerStatus(account, charId, {
+      includeFarmTarget: false,
+    });
+    if (
+      controller.available &&
+      controller.controller === SERVER_AGENT_OWNER
+    )
+      return await serverAgentQuestBridge.dispatch(state);
+    if (
+      !controller.available &&
+      controller.unavailableReason === 'agent_status_unavailable'
+    )
+      throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
+    return await questRuntimeBridge.dispatch(state);
+  },
+  consumeAccount: (accountId) => questRuntimeBridge.consumeAccount(accountId),
+  refreshWatchedAccounts: () => questRuntimeBridge.refreshWatchedAccounts(),
+  consumeWatchedAccounts: () => questRuntimeBridge.consumeWatchedAccounts(),
+  watchedAccountCount: () => questRuntimeBridge.watchedAccountCount(),
+  watchAccount: (accountId) => questRuntimeBridge.watchAccount(accountId),
+};
 const assassinQuestService = new AssassinQuestService({
   runtimeService: questRuntimeService,
-  bridge: questRuntimeBridge,
+  bridge: questRuntimeDispatchBridge,
 });
 const rogueQuestService = new RogueQuestService({
   runtimeService: questRuntimeService,
-  bridge: questRuntimeBridge,
+  bridge: questRuntimeDispatchBridge,
 });
 const knightQuestService = new KnightQuestService({
   runtimeService: questRuntimeService,
-  bridge: questRuntimeBridge,
+  bridge: questRuntimeDispatchBridge,
 });
 const crusaderQuestService = new CrusaderQuestService({
   runtimeService: questRuntimeService,
-  bridge: questRuntimeBridge,
+  bridge: questRuntimeDispatchBridge,
 });
 const jobQuestServices = new Map([
   [ASSASSIN_JOB_ADAPTER.id, assassinQuestService],
@@ -812,6 +859,7 @@ const ownershipActions = new Set([
   'service_status_reset',
   'start_quest',
   'start_quest_sequence',
+  'run_server_command',
   'cancel_task',
   'stop',
   'stop_farm',
@@ -829,6 +877,7 @@ const rolloutGatedActions = new Set([
   'service_transport',
   'start_quest',
   'start_quest_sequence',
+  'run_server_command',
 ]);
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -2060,6 +2109,17 @@ async function queueOwnershipCommand(
       sequenceId,
       steps: body.steps.map(normalizeQuestSequenceStep),
     };
+  } else if (action === 'run_server_command') {
+    // P2I generic native quest/job execution. The Web supplies only the bound
+    // rAthena command name and validated tokens; the map-server revalidates the
+    // server-side allowlist and the bound NPC script owns every mutation.
+    const command = String(body.command ?? '');
+    const argumentText = String(body.arguments ?? '');
+    if (!/^[a-z][a-z0-9_]{0,30}$/.test(command) ||
+        (argumentText &&
+          !/^[A-Za-z0-9_.:-]{1,64}(?: [A-Za-z0-9_.:-]{1,64}){0,15}$/.test(argumentText)))
+      throw new HttpError(422, 'invalid_transition');
+    payloadObject = argumentText ? { command, arguments: argumentText } : { command };
   } else if (action === 'cancel_task') {
     const taskId = Number(body.taskId ?? 0);
     if (!Number.isSafeInteger(taskId) || taskId < 0)
@@ -2123,6 +2183,44 @@ async function queueOwnershipCommand(
     throw new HttpError(409, 'idempotency_conflict');
   }
   return command;
+}
+
+// P2I canonical job-commit transport. For a SERVER_AGENT character the adapter's
+// resolved server command is executed natively through `run_server_command`; for
+// an OPENKORE character the incumbent `quest_server_command` transport is
+// preserved unchanged. A SERVER_AGENT character never falls back to OpenKore.
+async function sendQuestCommitCommand({ identity, command }) {
+  const charId = Number(identity.charId);
+  const account = { accountId: Number(identity.accountId), characterId: charId };
+  const controller = await readCharacterControllerStatus(account, charId, {
+    includeFarmTarget: false,
+  });
+  if (controller.available && controller.controller === SERVER_AGENT_OWNER) {
+    const stateRow = await readAgentStateRow(charId);
+    if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+    const name = String(command?.name ?? '').replace(/^@/, '');
+    const args = Array.isArray(command?.arguments)
+      ? command.arguments.map((value) => String(value))
+      : [];
+    await queueOwnershipCommand(account, charId, {
+      action: 'run_server_command',
+      command: name,
+      ...(args.length ? { arguments: args.join(' ') } : {}),
+      expectedRevision: Number(stateRow.revision),
+    });
+    return { accepted: true, transport: 'persistent_agent_command' };
+  }
+  if (
+    !controller.available &&
+    controller.unavailableReason === 'agent_status_unavailable'
+  )
+    throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
+  await queueCharacterCommand(
+    { accountId: Number(identity.accountId) },
+    'quest_server_command',
+    JSON.stringify(command),
+  );
+  return { accepted: true, transport: 'openkore' };
 }
 
 await sql(`CREATE TABLE IF NOT EXISTS web_sessions (
@@ -4379,12 +4477,36 @@ async function queueVoiceMessage(account, request) {
   return { accepted: true, voiceId, recipients: recipients.size };
 }
 
+// P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a
+// Web quest action has no native SERVER_AGENT path yet, fail explicitly with a
+// bounded code so the gap stays visible instead of silently regressing.
+async function assertNotServerAgentOpenKoreFallback(account, charId, code) {
+  const controller = await readCharacterControllerStatus(account, charId, {
+    includeFarmTarget: false,
+  });
+  if (controller.available && controller.controller === SERVER_AGENT_OWNER)
+    throw new HttpError(501, code);
+  if (
+    !controller.available &&
+    controller.unavailableReason === 'agent_status_unavailable'
+  )
+    throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
+}
+
 async function queueJobChangeAction(account, input) {
   const action = String(input.action ?? ''),
     job = String(input.job ?? ''),
     id = instanceId(account.accountId),
     snapshot = await currentStatusSnapshot(id);
   if (!snapshot) throw new Error('角色目前不在線上');
+  // P2I controller routing. The first-job route/talk/resume content still lives
+  // in the OpenKore command plugin, so a SERVER_AGENT character fails explicitly
+  // instead of being silently routed to OpenKore.
+  await assertNotServerAgentOpenKoreFallback(
+    account,
+    Number(account.characterId),
+    'first_job_native_transport_unavailable',
+  );
   if (action === 'route' || action === 'talk') {
     if (!allowedFirstJobs.has(job)) throw new Error('無效的一轉職業');
     if (!account.targetJob || account.targetJob !== job)
@@ -4438,6 +4560,33 @@ async function queueOnboardingResume(account, questId) {
   if (Number(character.classId) !== 0 || progress.graduated)
     throw new Error('新生訓練已結束，無法再次傳送或領取獎勵');
 
+  // P2I native onboarding resume. The official resume relocation is already a
+  // bound rAthena NPC command (`terminal_onboarding_resume`); the SERVER_AGENT
+  // runs it directly through the generic server-command primitive. The bound
+  // script alone decides the real checkpoint from authoritative quest state.
+  const onboardingCharId = Number(account.characterId);
+  const controller = await readCharacterControllerStatus(account, onboardingCharId, {
+    includeFarmTarget: false,
+  });
+  if (controller.available && controller.controller === SERVER_AGENT_OWNER) {
+    const stateRow = await readAgentStateRow(onboardingCharId);
+    if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+    return {
+      executor: 'SERVER_AGENT',
+      source: 'persistent_agent',
+      command: await queueOwnershipCommand(account, onboardingCharId, {
+        action: 'run_server_command',
+        command: 'terminal_onboarding_resume',
+        expectedRevision: Number(stateRow.revision),
+      }),
+    };
+  }
+  if (
+    !controller.available &&
+    controller.unavailableReason === 'agent_status_unavailable'
+  )
+    throw new HttpError(503, 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色');
+
   await setAutomationIntent(account.accountId, true);
   const id = instanceId(account.accountId);
   const session = await currentWorkerState(id);
@@ -4468,6 +4617,11 @@ async function queueEdenEnrollment(account) {
     character.baseLevel,
   );
   if (progress.member) throw new Error('角色已經是伊甸園成員');
+  await assertNotServerAgentOpenKoreFallback(
+    account,
+    Number(account.characterId),
+    'eden_native_transport_unavailable',
+  );
 
   await setAutomationIntent(account.accountId, true);
   const id = instanceId(account.accountId);
@@ -4643,6 +4797,11 @@ async function queueEdenTask(account, taskId) {
       };
     }
 
+    await assertNotServerAgentOpenKoreFallback(
+      account,
+      Number(account.characterId),
+      'eden_native_transport_unavailable',
+    );
     await setAutomationIntent(account.accountId, true);
     const id = instanceId(account.accountId);
     const session = await currentWorkerState(id);
@@ -6958,7 +7117,7 @@ async function handleDashboardRequest(request, response) {
           charId: Number(account.characterId),
           accountId: Number(account.accountId),
         },
-        questRuntimeBridge,
+        questRuntimeDispatchBridge,
       );
       return json(response, 202, dispatched);
     }

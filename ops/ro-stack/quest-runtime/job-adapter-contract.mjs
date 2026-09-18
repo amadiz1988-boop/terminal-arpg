@@ -281,24 +281,33 @@ export function createJobQuestAdapterRegistry(adapters) {
 export function createAuthoritativeJobChangeCommitter({
   adapter,
   queueCharacterCommand,
+  sendCommitCommand,
   authorityReader,
   timeoutMs = 20_000,
   pollIntervalMs = 250,
 }) {
   if (
     !adapter ||
-    typeof queueCharacterCommand !== 'function' ||
-    typeof authorityReader !== 'function'
+    typeof authorityReader !== 'function' ||
+    (typeof sendCommitCommand !== 'function' &&
+      typeof queueCharacterCommand !== 'function')
   ) {
     throw new TypeError('job change committer dependencies are required');
   }
   return async function commitJobChange({ identity, authority, payload }) {
     adapter.finalCommit.validate({ identity, authority, payload });
-    await queueCharacterCommand(
-      { accountId: Number(identity.accountId) },
-      'quest_server_command',
-      JSON.stringify(adapter.finalCommit.command),
-    );
+    if (typeof sendCommitCommand === 'function') {
+      await sendCommitCommand({
+        identity: structuredClone(identity),
+        command: adapter.finalCommit.command,
+      });
+    } else {
+      await queueCharacterCommand(
+        { accountId: Number(identity.accountId) },
+        'quest_server_command',
+        JSON.stringify(adapter.finalCommit.command),
+      );
+    }
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));

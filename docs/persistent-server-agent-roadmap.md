@@ -1668,6 +1668,22 @@ Production PR 14 結論：**GO**。Course A controlled recovery matrix現已覆�
 
 Phase 11 結論：僅完成靜態矩陣整理。正式 OpenKore runtime 變更為 0；沒有 runtime 證據，因此不標示 PASS。
 
+## P2I — Native Quest Runtime
+
+P2I 將剩餘 6 個 Player-Web Quest Runtime action 由 OpenKore transport 轉向 canonical
+`persistent_agent_command` → SERVER_AGENT → rAthena native。完整矩陣、reuse gate、
+bounded blockers 與驗證狀態見 [p2i-native-quest-runtime.md](p2i-native-quest-runtime.md)。
+
+- 新增 generic primitive `run_server_command`（server-side allowlist、bound NPC
+  command、revision CAS、native `is_atcommand`）；job-specific 名稱仍留在 Quest
+  Runtime adapters。
+- Web 新增 `ServerAgentQuestBridge` 與 controller-aware dispatch；SERVER_AGENT
+  不再有 silent OpenKore fallback，未具 native primitive 的 objective 明確失敗。
+- 結果：`ONBOARDING_RESUME` 與 `JOB_COMMIT` source-complete 但 **runtime 未驗**；
+  first-job route/apply、job talk/resume、Eden 26/40 與 job-quest trials 仍為
+  bounded capability blockers。`OPENKORE_DEPENDENT_AFTER = 10`（未降低）。
+- FINAL_DECISION：`P2I_QUEST_CAPABILITY_BLOCKER`。
+
 ## Next Action
 
 Production PR 13 已通過受控 Limited Rollout Gate。下一步只能依既有 feature flag 與 AID/CID allowlist開放少量核准測試帳號，持續觀察 ownership conflict、restart recovery、quest failure與reward confirmation telemetry；維持global/course預設關閉及emergency disable能力。不得進Course B、其他等級或全量玩家 rollout。
