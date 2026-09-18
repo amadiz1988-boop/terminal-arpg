@@ -8168,6 +8168,30 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
+      // P2-OPENKORE-EXIT-MAINLINE row 33: supply configuration is persisted to
+      // OpenKore control files and applied via a `supply_cycle_reload` `.cmd`.
+      // The Persistent Agent supply subsystem (P2B) is configured server-side and
+      // exposes no per-account native supply-config command, so production fails
+      // closed instead of writing OpenKore config/.cmd. SERVER_AGENT => capability
+      // gap; legacy OPENKORE => migration required.
+      if (runtimeMode !== 'isolated-test') {
+        const scCharId = Number(account.characterId);
+        const scController = await readCharacterControllerStatus(account, scCharId, {
+          includeFarmTarget: false,
+        });
+        if (
+          scController?.available &&
+          scController.controller === SERVER_AGENT_OWNER
+        )
+          return json(response, 501, {
+            error: 'CAPABILITY_NOT_NATIVE',
+            code: 'CAPABILITY_NOT_NATIVE',
+          });
+        return json(response, 409, {
+          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+        });
+      }
       return json(response, 200, {
         supplyCycle: await saveSupplyCycle(account, body),
       });
