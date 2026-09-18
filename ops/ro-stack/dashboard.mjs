@@ -1272,6 +1272,41 @@ async function readServerAgentDialog(charId) {
   }
 }
 
+// Canonical server-side reset-service descriptor. The Web reads this for the
+// Zeny precheck so the browser never hardcodes the reset cost. Fail-soft: an
+// absent table disables only the UX precheck, never the native path.
+function serviceConfigSchemaUnavailable(error) {
+  return /persistent_agent_service_config.*(?:doesn't exist|does not exist)|Unknown table/i.test(
+    String(error?.message ?? error),
+  );
+}
+
+function parseServiceConfigRow(output) {
+  const line = String(output ?? '').split(/\r?\n/)[0];
+  if (!line) return null;
+  const row = line.split('\t');
+  if (row.length < 5) return null;
+  return {
+    resetNpc: decodeHexText(row[0]),
+    resetNpcMap: decodeHexText(row[1]),
+    resetStatCost: Number(row[2]),
+    resetCostCurrency: decodeHexText(row[3]) || 'zeny',
+    revision: Number(row[4]),
+  };
+}
+
+async function readServerAgentServiceConfig() {
+  try {
+    const output = await sql(
+      `SELECT HEX(COALESCE(reset_npc,'')),HEX(COALESCE(reset_npc_map,'')),reset_stat_cost,HEX(COALESCE(reset_cost_currency,'zeny')),revision FROM persistent_agent_service_config WHERE config_id=1 LIMIT 1;`,
+    );
+    return parseServiceConfigRow(output);
+  } catch (error) {
+    if (serviceConfigSchemaUnavailable(error)) return null;
+    throw error;
+  }
+}
+
 function splitNativeDialogMenu(options) {
   const text = String(options ?? '');
   if (!text) return [];
@@ -5522,15 +5557,48 @@ async function queueServerAgentNpcDialog(account, input = {}) {
 
 // SERVER_AGENT status reset. This does NOT reset anything itself: it opens the
 // configured native Reset Girl NPC script over the same dialog bridge. The
-// native script owns the 5,000z stat cost, the Zeny check and the actual
-// ResetStatus, and the player then chooses the menu option explicitly (no
-// autonomous irreversible selection).
+// native script owns the stat cost, the Zeny check and the actual ResetStatus,
+// and the player then chooses the menu option explicitly (no autonomous
+// irreversible selection).
+//
+// Before starting navigation we precheck the authoritative read-model Zeny
+// against the canonical server-side reset cost. This is UX only: it must never
+// become a replacement authority, so the native script still revalidates and
+// deducts. If the read model or descriptor is unavailable we fail closed rather
+// than start a travel/service flow we cannot precheck.
 async function queueServerAgentStatusReset(account, input = {}) {
   const charId = Number(account.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0)
     throw new HttpError(409, 'character_required');
   const stateRow = await readAgentStateRow(charId);
   if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
+  const [live, serviceConfig] = await Promise.all([
+    readPersistentAgentLiveStatusView(charId),
+    readServerAgentServiceConfig(),
+  ]);
+  if (!live?.available || !live.fresh)
+    throw new HttpError(503, 'agent_status_unavailable');
+  if (!serviceConfig || !Number.isFinite(serviceConfig.resetStatCost))
+    throw new HttpError(503, 'reset_service_config_unavailable');
+  const currentZeny = Number(live.zeny);
+  const resetCost = Number(serviceConfig.resetStatCost);
+  if (currentZeny < resetCost) {
+    // Explicit player-facing insufficient-funds result. No command is enqueued,
+    // so no navigation and no NPC service start.
+    return {
+      status: 'INSUFFICIENT_ZENY',
+      accepted: false,
+      rejected: true,
+      resetPrecheckResult: 'INSUFFICIENT_ZENY',
+      navigationStarted: false,
+      npcServiceStarted: false,
+      currentZeny,
+      resetCost,
+      currency: serviceConfig.resetCostCurrency || 'zeny',
+      resetNpc: serviceConfig.resetNpc,
+      resetNpcMap: serviceConfig.resetNpcMap,
+    };
+  }
   const command = await queueOwnershipCommand(account, charId, {
     action: 'service_status_reset',
     expectedRevision: Number(stateRow.revision),
@@ -5543,6 +5611,12 @@ async function queueServerAgentStatusReset(account, input = {}) {
     reason: null,
     source: 'persistent_agent',
     statusReset: 'NATIVE_RESET_GIRL_DIALOG_OPEN',
+    resetPrecheckResult: 'OK',
+    navigationStarted: true,
+    npcServiceStarted: true,
+    currentZeny,
+    resetCost,
+    currency: serviceConfig.resetCostCurrency || 'zeny',
     command,
   };
 }
@@ -7648,6 +7722,40 @@ async function handleDashboardRequest(request, response) {
         await queueEdenTask(account, String(body.taskId ?? '')),
       );
     }
+    if (url.pathname === '/api/status-reset-info' && request.method === 'GET') {
+      const infoCharId = Number(account.characterId);
+      if (!Number.isSafeInteger(infoCharId) || infoCharId <= 0)
+        return json(response, 409, { error: 'character_required' });
+      const controllerStatus = await readCharacterControllerStatus(
+        account,
+        infoCharId,
+        { includeFarmTarget: false },
+      );
+      if (!controllerStatus.available)
+        return json(response, 503, { error: 'agent_status_unavailable' });
+      if (controllerStatus.controller !== SERVER_AGENT_OWNER)
+        return json(response, 200, { available: false, source: 'openkore' });
+      const [live, serviceConfig] = await Promise.all([
+        readPersistentAgentLiveStatusView(infoCharId),
+        readServerAgentServiceConfig(),
+      ]);
+      if (!live?.available || !live.fresh)
+        return json(response, 503, { error: 'agent_status_unavailable' });
+      if (!serviceConfig)
+        return json(response, 503, { error: 'reset_service_config_unavailable' });
+      const currentZeny = Number(live.zeny);
+      const resetCost = Number(serviceConfig.resetStatCost);
+      return json(response, 200, {
+        available: true,
+        source: 'persistent_agent',
+        resetNpc: serviceConfig.resetNpc,
+        resetNpcMap: serviceConfig.resetNpcMap,
+        resetCost,
+        currentZeny,
+        currency: serviceConfig.resetCostCurrency || 'zeny',
+        insufficient: currentZeny < resetCost,
+      });
+    }
     if (url.pathname === '/api/status-reset' && request.method === 'POST') {
       const resetCharId = Number(account.characterId);
       if (Number.isSafeInteger(resetCharId) && resetCharId > 0) {
@@ -7659,17 +7767,29 @@ async function handleDashboardRequest(request, response) {
         if (
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER
-        )
-          // Product policy: status reset is the native Reset Girl service
-          // (Reset Stats = 5,000 Zeny). This opens that NPC's real script over
-          // the generic dialog bridge; the script owns the Zeny check, the cost
-          // and the actual ResetStatus, and the player then selects the menu
-          // option explicitly. No @resetstat and no parallel reset authority.
-          return json(
-            response,
-            202,
-            await queueServerAgentStatusReset(account, {}),
-          );
+        ) {
+          // Product policy: status reset is the native Reset Girl service. The
+          // precheck reads the authoritative read model Zeny and the canonical
+          // server-side reset cost; if Zeny is insufficient we return an explicit
+          // player-facing result WITHOUT enqueuing, so neither navigation nor the
+          // NPC service starts. The native script still owns the final
+          // revalidation and deduction.
+          const result = await queueServerAgentStatusReset(account, {});
+          if (result.status === 'INSUFFICIENT_ZENY')
+            return json(response, 409, {
+              error: `Zeny 不足：目前 ${result.currentZeny} ${result.currency}，需要 ${result.resetCost} ${result.currency}`,
+              code: 'INSUFFICIENT_ZENY',
+              resetPrecheckResult: 'INSUFFICIENT_ZENY',
+              navigationStarted: false,
+              npcServiceStarted: false,
+              currentZeny: result.currentZeny,
+              resetCost: result.resetCost,
+              currency: result.currency,
+              resetNpc: result.resetNpc,
+              resetNpcMap: result.resetNpcMap,
+            });
+          return json(response, 202, result);
+        }
         if (
           !controllerStatus.available &&
           controllerStatus.unavailableReason === 'agent_status_unavailable'

@@ -8242,7 +8242,17 @@ $('#resetStats').onclick = async () => {
       $('#statNotice').textContent = '伺服器尚未確認能力重置';
     }
   } catch (error) {
-    $('#statNotice').textContent = error.message;
+    const payload = error?.payload;
+    if (payload?.code === 'INSUFFICIENT_ZENY') {
+      // Amounts come from the server-side reset descriptor; the browser never
+      // holds the reset cost constant.
+      const currency = payload.currency ?? 'zeny';
+      $('#statNotice').textContent =
+        `Zeny 不足，未開始前往 Reset Girl：目前 ${payload.currentZeny} ${currency}，` +
+        `需要 ${payload.resetCost} ${currency}。`;
+    } else {
+      $('#statNotice').textContent = error.message;
+    }
   } finally {
     $('#resetStats').disabled = false;
   }

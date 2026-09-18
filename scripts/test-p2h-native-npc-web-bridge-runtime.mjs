@@ -196,6 +196,41 @@ async function completeDialog(commandId, label) {
   return outcome;
 }
 
+async function waitForZeny(expected) {
+  return await waitFor(`zeny == ${expected}`, async () => {
+    await refreshState();
+    return zeny() === Number(expected) ? true : null;
+  }, 30000);
+}
+
+async function countResetCommands() {
+  return Number(
+    await sql(
+      `SELECT COUNT(*) FROM persistent_agent_command WHERE char_id=${primary.charId} AND action='service_status_reset'`,
+    ),
+  );
+}
+
+async function resetInteractionCount() {
+  if (!mapLogPath) return 0;
+  const text = await (await import('node:fs/promises')).readFile(mapLogPath, 'utf8');
+  return (text.match(/NPC_INTERACTION_STARTED cid=\d+ npc=Reset Girl/g) ?? []).length;
+}
+
+// Bypass the Web UX precheck on purpose (race/rogue-client simulation). It uses
+// the same canonical transport and contract, so the native script stays the
+// authority that decides the outcome.
+async function directEnqueueReset() {
+  const revision = Number(
+    await sql(`SELECT COALESCE(revision,0) FROM persistent_agent_state WHERE char_id=${primary.charId}`),
+  );
+  const id = randomUUID();
+  await sql(
+    `INSERT INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${id}',${primary.charId},'service_status_reset','{}','0000000000000000000000000000000000000000000000000000000000000000',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`,
+  );
+  return id;
+}
+
 // Run one full native Reset Girl dialog and choose the option whose native label
 // matches `optionPattern`. Returns the observed zeny delta and the chosen index.
 async function runResetGirlDialog(optionPattern, label) {
@@ -205,6 +240,8 @@ async function runResetGirlDialog(optionPattern, label) {
   });
   assert.equal(status, 202, `${label} status-reset status ${status}`);
   assert.equal(body?.statusReset, 'NATIVE_RESET_GIRL_DIALOG_OPEN', `${label} statusReset ${body?.statusReset}`);
+  assert.equal(body?.resetPrecheckResult, 'OK', `${label} precheck ${body?.resetPrecheckResult}`);
+  assert.equal(body?.navigationStarted, true, `${label} navigationStarted ${body?.navigationStarted}`);
   const outcome = await waitForCommand(body.commandId);
   assert.ok(outcome.startsWith('CONFIRMED|'), `${label} service outcome ${outcome}`);
   const beforeZeny = zeny();
@@ -332,11 +369,29 @@ try {
   });
 
   // --------------------------- RESET GIRL ---------------------------------
-  await check('reset_girl_sufficient_zeny_native_path', async () => {
-    const result = await runResetGirlDialog(/^\s*Reset Stats\s*$/i, 'reset');
+  // The reset cost is read from the server-side reset service descriptor; the
+  // browser/app and this test only consume it.
+  let resetService = null;
+  await check('reset_cost_source_server_descriptor', async () => {
+    const { status, body } = await session.call('/api/status-reset-info');
+    assert.equal(status, 200, `status-reset-info status ${status}`);
+    assert.equal(body?.source, 'persistent_agent');
+    assert.ok(Number.isFinite(Number(body?.resetCost)), 'resetCost missing');
+    assert.equal(Number(body.resetCost), NATIVE_RESET_STAT_COST, `resetCost ${body.resetCost}`);
+    assert.equal(body.currency, 'zeny');
+    assert.equal(body.resetNpc, RESET_NPC);
+    resetService = body;
+    return `npc=${body.resetNpc} map=${body.resetNpcMap} cost=${body.resetCost} ${body.currency}`;
+  });
+
+  // C. Zeny above cost: normal native path.
+  await check('reset_girl_above_cost_native_path', async () => {
+    await waitForZeny(NATIVE_RESET_STAT_COST * 3);
+    const result = await runResetGirlDialog(/^\s*Reset Stats\s*$/i, 'above-cost');
+    assert.equal(result.beforeZeny, NATIVE_RESET_STAT_COST * 3, `before ${result.beforeZeny}`);
     assert.equal(
       result.afterZeny,
-      result.beforeZeny - NATIVE_RESET_STAT_COST,
+      result.beforeZeny - Number(resetService.resetCost),
       `zeny delta ${result.beforeZeny}->${result.afterZeny}`,
     );
     await waitFor('stats reset to 1', async () => {
@@ -365,35 +420,107 @@ try {
     return 'message exposes native 5,000z Reset Stats cost';
   });
 
-  await check('reset_girl_insufficient_zeny_rejected_natively', async () => {
-    // Drain Zeny through the real native service until it is below the native
-    // cost, then prove the script itself refuses without deducting anything.
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      await refreshState();
-      if (zeny() < NATIVE_RESET_STAT_COST) break;
-      await runResetGirlDialog(/^\s*Reset Stats\s*$/i, `drain-${attempt}`);
-    }
-    await refreshState();
-    const lowZeny = zeny();
-    assert.ok(lowZeny < NATIVE_RESET_STAT_COST, `zeny not drained: ${lowZeny}`);
+  await check('reset_girl_drive_to_exact_cost', async () => {
+    await waitForZeny(NATIVE_RESET_STAT_COST * 2);
+    const result = await runResetGirlDialog(/^\s*Reset Stats\s*$/i, 'drive');
+    await waitForZeny(NATIVE_RESET_STAT_COST);
+    return `zeny ${result.beforeZeny}->${result.afterZeny}`;
+  });
+
+  // B. Zeny exactly at cost: precheck allows and the NPC final validation succeeds.
+  await check('reset_girl_exact_cost_native_path', async () => {
+    await waitForZeny(Number(resetService.resetCost));
+    const result = await runResetGirlDialog(/^\s*Reset Stats\s*$/i, 'exact-cost');
+    assert.equal(
+      result.beforeZeny,
+      Number(resetService.resetCost),
+      `before ${result.beforeZeny} != cost ${resetService.resetCost}`,
+    );
+    assert.equal(result.afterZeny, 0, `after ${result.afterZeny}`);
+    return `before=${result.beforeZeny} cost=${resetService.resetCost} after=${result.afterZeny}`;
+  });
+
+  // A. Zeny below cost: explicit precheck result, no travel and no service start.
+  await check('reset_girl_below_cost_precheck_blocks', async () => {
+    await waitForZeny(0);
+    const commandsBefore = await countResetCommands();
+    const interactionsBefore = await resetInteractionCount();
     const beforeStats = RESET_STATS.map((stat) => statValue(stat));
-    const result = await runResetGirlDialog(/^\s*Reset Stats\s*$/i, 'insufficient');
+    const { status, body } = await session.call('/api/status-reset', {
+      method: 'POST',
+      body: JSON.stringify({ commandId: randomUUID() }),
+    });
+    assert.equal(status, 409, `below-cost status ${status}`);
+    assert.equal(body?.code, 'INSUFFICIENT_ZENY', `code ${body?.code}`);
+    assert.equal(body?.resetPrecheckResult, 'INSUFFICIENT_ZENY');
+    assert.equal(body?.navigationStarted, false, 'navigationStarted true');
+    assert.equal(body?.npcServiceStarted, false, 'npcServiceStarted true');
+    assert.equal(Number(body?.currentZeny), 0, `currentZeny ${body?.currentZeny}`);
+    assert.equal(Number(body?.resetCost), Number(resetService.resetCost), `resetCost ${body?.resetCost}`);
+    await sleep(1500);
+    assert.equal(await countResetCommands(), commandsBefore, 'service_status_reset enqueued below cost');
+    assert.equal(await resetInteractionCount(), interactionsBefore, 'Reset Girl navigation started below cost');
     await refreshState();
-    assert.equal(result.afterZeny, lowZeny, `insufficient changed zeny ${lowZeny}->${result.afterZeny}`);
-    const afterStats = RESET_STATS.map((stat) => statValue(stat));
-    assert.deepEqual(afterStats, beforeStats, 'insufficient changed stats');
-    return `zeny stayed ${lowZeny}, native script refused`;
+    assert.deepEqual(RESET_STATS.map((stat) => statValue(stat)), beforeStats, 'stats changed below cost');
+    return `http=409 precheck=${body.resetPrecheckResult} current=${body.currentZeny} cost=${body.resetCost} nav=0 service=0`;
+  });
+
+  // D. Race simulation: the UX precheck is bypassed (stale/rogue client). The
+  // native Reset Girl script must still revalidate and refuse; no reset occurs.
+  await check('reset_girl_final_npc_revalidation_refuses', async () => {
+    await waitForZeny(0);
+    const beforeZeny = zeny();
+    const beforeStats = RESET_STATS.map((stat) => statValue(stat));
+    await directEnqueueReset();
+    const dialog = await waitForDialog(
+      (value) => value?.active && value.phase === 'NPC_WAIT_NEXT',
+      'race reset dialog',
+      45000,
+    );
+    assert.equal(dialog.npcName, RESET_NPC, `race npcName ${dialog.npcName}`);
+    await completeDialog((await postDialog('next')).commandId, 'race next');
+    const menu = await waitForDialog(
+      (value) => value?.stage === 'select' && (value.responses ?? []).length > 0,
+      'race reset menu',
+    );
+    const index = (menu.responses ?? []).findIndex((response) => /^\s*Reset Stats\s*$/i.test(response)) + 1;
+    assert.ok(index >= 1, `reset option missing ${JSON.stringify(menu.responses)}`);
+    await completeDialog((await postDialog('select', { index })).commandId, 'race select');
+    await waitForDialog((value) => !value?.active || value.stage === 'close', 'race script end', 30000);
+    const current = await nativeDialog();
+    if (current?.active)
+      await completeDialog((await postDialog('close')).commandId, 'race close');
+    await waitForDialog((value) => !value?.active, 'race dialog closed');
+    await refreshState();
+    assert.equal(zeny(), beforeZeny, `race changed zeny ${beforeZeny}->${zeny()}`);
+    assert.deepEqual(RESET_STATS.map((stat) => statValue(stat)), beforeStats, 'race changed stats');
+    return `script refused at zeny=${beforeZeny}; no reset`;
   });
 
   await check('no_direct_reset_authority', async () => {
     const log = mapLogPath ? await (await import('node:fs/promises')).readFile(mapLogPath, 'utf8') : '';
     assert.ok(!/@resetstat|atcommand: resetstat/i.test(log), 'map log used @resetstat');
+    const webRoot = process.env.P2H_WEB_ROOT ?? process.cwd();
     const source = await (await import('node:fs/promises')).readFile(
-      join(process.env.P2H_WEB_ROOT ?? process.cwd(), 'ops', 'ro-stack', 'dashboard.mjs'),
+      join(webRoot, 'ops', 'ro-stack', 'dashboard.mjs'),
       'utf8',
     );
     assert.ok(!/pc_resetstate/i.test(source), 'Web references pc_resetstate');
-    return 'no @resetstat, no Web pc_resetstate';
+    // The browser must not hold the reset cost as its own constant; it renders
+    // the server-provided descriptor values.
+    const browser = await (await import('node:fs/promises')).readFile(
+      join(webRoot, 'ops', 'ro-stack', 'dashboard', 'app.js'),
+      'utf8',
+    );
+    assert.ok(
+      !/reset(?:Stat)?Cost\s*[:=]\s*5000\b/.test(browser),
+      'browser hardcodes the reset cost',
+    );
+    assert.ok(
+      /payload\.resetCost/.test(browser),
+      'browser does not render the server reset cost',
+    );
+    return 'no @resetstat, no Web pc_resetstate, no browser reset-cost constant';
   });
 
   await check('openkore_processes_zero', async () => {

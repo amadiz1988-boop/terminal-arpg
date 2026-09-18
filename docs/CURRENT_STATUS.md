@@ -6,7 +6,8 @@
 - P2F 讀取模型新增 additive `persistent_agent_live_dialog`（identity／phase／message／menu／can_next／can_close／waiting_for_input）。字串直接來自原生 `mes`／`select` 實際輸出，不由 Web 生成；`message`／`menu_options` 以 HEX 傳輸避免換行與 Tab 破壞 CLI 讀取。缺少此表時 P2F/P2G 讀取模型仍照常運作。
 - 能力重置採產品決策「RO 原生 Reset Girl 服務，5,000 Zeny」。`POST /api/status-reset` 對 SERVER_AGENT 改為 `service_status_reset`，由伺服器設定（`PERSISTENT_AGENT_RESET_NPC`／`_MAP`，且必須已列入 NPC allowlist）解析 Reset Girl，透過同一對話橋接開啟 `npc/custom/resetnpc.txt`。費用、Zeny 檢查與 `ResetStatus` 全由原生腳本決定；不使用 `@resetstat`、不從 Web 直接 `pc_resetstate`、不重造 Reset Girl 規則。玩家仍需在原生選單明確選擇選項。
 - `dialog_select` 使腳本自行 `close` 後，由玩家／UI 送 `dialog_close` 收尾（與既有 PA 行為一致），完成後 `agent_mode` 回到 `PERSISTENT_IDLE`，可再接受下一次 NPC 操作。
-- 隔離驗收：`.tmp-pa-iso-runtime/p2h-native-npc-web-bridge.result.json`，13/13 PASS，OpenKore process = 0，production 未觸碰。證據含 `P2H_ACCEPTANCE 13/13 PASS`、原生 `NPC_SELECT` index=2、Zeny 12000→7000（精確 -5000）與不足 Zeny 拒絕（Zeny 不變）。
+- P2H 後續（Zeny 前置檢查）：地圖伺服器將已驗證的 Reset 服務描述（NPC、地圖、`reset_stat_cost`、幣別）以 singleton `persistent_agent_service_config` 發佈。`POST /api/status-reset` 對 SERVER_AGENT 先以權威讀取模型的 Zeny 對照此伺服器端成本；不足時回 `409 INSUFFICIENT_ZENY`（`resetPrecheckResult=INSUFFICIENT_ZENY`、`navigationStarted=false`、`npcServiceStarted=false`）且不排入命令，因此不會為了在 NPC 前才發現餘額不足而開始移動。前端不持有成本常數，金額一律取自伺服器回應。此檢查僅為 UX，原生腳本仍做最終複驗與扣款；競態時腳本為準（precheck 通過但權威餘額不足時，NPC 拒絕且不重置）。
+- 隔離驗收：`.tmp-pa-iso-runtime/p2h-native-npc-web-bridge.result.json`，17/17 PASS，OpenKore process = 0，production 未觸碰。證據含 `P2H_ACCEPTANCE 17/17 PASS`、成本來源 `Reset Girl|prontera|5000|zeny`、高於成本 15000→10000、恰好等於成本 5000→0、低於成本 `http=409 precheck=INSUFFICIENT_ZENY nav=0 service=0`、以及繞過 UX 前置檢查後原生腳本仍拒絕（Zeny=0 不變）。
 
 ## 2026-09-18 SERVER_AGENT 玩家操作（P2G）
 
