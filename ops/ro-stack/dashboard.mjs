@@ -8257,6 +8257,15 @@ async function handleDashboardRequest(request, response) {
         return json(response, 503, {
           error: 'Server Agent 狀態暫時無法讀取，已停止操作以保護角色',
         });
+      // P2-OPENKORE-EXIT-MAINLINE row 37: SERVER_AGENT grind-target uses the
+      // native W4 relocation coordinator above. The legacy OPENKORE branch writes
+      // grind-hub/supply `.cmd` via saveGrindTarget; production fails closed
+      // instead (no `.cmd`, no `.result`, no worker, no status.json).
+      if (runtimeMode !== 'isolated-test')
+        return json(response, 409, {
+          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+        });
       return json(response, 202, {
         grindTarget: await saveGrindTarget(account, body.mapId),
       });
