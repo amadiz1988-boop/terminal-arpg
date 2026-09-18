@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-18 P2I 暫停 — 第二轉自動化 CLOSED_TEST 交接
+
+- 產品決定：第二轉自動化改列 `CLOSED_TEST`，**不是** OpenKore Exit blocker；本 workline 暫停，NO_KILL 缺陷記錄待後續 closed-test 續作。本輪未改動產品程式。
+- 產品缺陷（續作前必修）：Assassin adapter 以 `authority.map === currentObjective.map` 判定 `NAVIGATING -> RECONCILING`，對同地圖路線無效；NO_KILL 起點 `in_moc_16 (87,102)`、終點 Barcardi `in_moc_16 (87,48)`，地圖相等在移動前即成立。實測 `no_kill_start` CONFIRMED、`ASSIN_Q 3→4` 後即進 `RECONCILING`，`navigation_start_position == navigation_end_position == in_moc_16:87,102`（無移動），`ASSIN_Q` 停在 4、quest 8005 未出現。修正方向：須以權威「已抵達目標附近」判定，不可只比對地圖。
+- 測試 harness 缺陷（續作前必修）：live harness 在第一個 `NAVIGATING` cycle 即注入 `RESTART_MAP`，可能在移動進展前就打斷導航。
+- source of truth：`EDEN_TASK=CLOSED`、`NO_KILL_ROUTE=SOURCE_COMPLETE_RUNTIME_BLOCKED`、`NO_KILL_PRODUCT_BLOCKER=SAME_MAP_ARRIVAL_PREDICATE`、`NO_KILL_HARNESS_BLOCKER=RESTART_INJECTED_BEFORE_TRAVERSAL_PROGRESS`、`THREAT_AVOID_GO_MAP=OPEN`、`SUPPLY_PREREQUISITE=OPEN`、`SECOND_JOB_PUBLIC_STATUS=CLOSED_TEST`、`OPENKORE_EXIT_BLOCKING=NO`。交接 heads：PA `66f38fd`、WEB `b83e7ac`；隔離 stack 已 STOP，production 與其他 workline 未觸碰。詳見 `docs/p2i-native-quest-runtime.md`。
+
 ## 2026-09-18 P2I NO_KILL_ROUTE 子階段編排（source-only）
 
 - Assassin adapter 新增 `AssassinNoKillPhase`（`START_PENDING`→`NAVIGATING`→`RECONCILING`），持久化於既有 `web_quest_runtime.state_json` 的 `state.assassin.noKillPhase`；NO_KILL_ROUTE objective 帶上 `noKillPhase`，reconcile 依原生權威推進：`ASSIN_Q>=4`→NAVIGATING、抵達 `in_moc_16`（或 `ASSIN_Q>=5 && quest 8005`）→RECONCILING、`ASSIN_Q>=5 && quest 8005`→完成進 MAZE。

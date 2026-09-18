@@ -643,3 +643,48 @@ P2E_OPENKORE_DEPENDENT_BEFORE = 6   P2E_OPENKORE_DEPENDENT_AFTER = 6
 ## FINAL DECISION
 
 `P2I_EDEN_QUEST_STATE_BLOCKER`
+
+---
+
+# PAUSED — CLOSED_TEST HANDOFF (second-job automation)
+
+Product decision: second-job automation is now `CLOSED_TEST` and is **not** an
+OpenKore Exit blocker. Work is paused, not continued; the NO_KILL defect is
+recorded for a later closed-test continuation. No product changes were made.
+
+## PRODUCT DEFECT (must fix before resuming NO_KILL)
+
+The Assassin adapter advances `NAVIGATING -> RECONCILING` when
+`authority.map === currentObjective.map`. This is invalid for a same-map route:
+the Assassin no-kill trial starts at `in_moc_16 (87,102)` and its destination is
+the Barcardi area `in_moc_16 (87,48)`, so map equality is already true before
+any traversal begins. Observed live: `no_kill_start` CONFIRMED and
+`ASSIN_Q 3->4`, then `NAVIGATING -> RECONCILING` with
+`navigation_start_position == navigation_end_position == in_moc_16:87,102`
+(no movement), `ASSIN_Q` stuck at 4, quest `8005` absent.
+
+Required future fix: `NAVIGATING -> RECONCILING` must require authoritative
+arrival at/near the objective destination, not same-map equality alone.
+
+## HARNESS DEFECT (must fix before resuming NO_KILL)
+
+The live harness injects `RESTART_MAP` at the first `NAVIGATING` cycle, i.e.
+immediately after the navigation command confirms and before traversal progress.
+It therefore cancels navigation. Future fix: inject the restart only after
+authoritative movement/progress is observed while still `NAVIGATING`.
+
+## CLOSED-TEST SOURCE OF TRUTH
+
+```
+EDEN_TASK = CLOSED
+NO_KILL_ROUTE = SOURCE_COMPLETE_RUNTIME_BLOCKED
+NO_KILL_PRODUCT_BLOCKER = SAME_MAP_ARRIVAL_PREDICATE
+NO_KILL_HARNESS_BLOCKER = RESTART_INJECTED_BEFORE_TRAVERSAL_PROGRESS
+THREAT_AVOID_GO_MAP = OPEN
+SUPPLY_PREREQUISITE = OPEN
+SECOND_JOB_PUBLIC_STATUS = CLOSED_TEST
+OPENKORE_EXIT_BLOCKING = NO
+```
+
+Heads at handoff: PA `66f38fd`, WEB `b83e7ac`. Owned isolated stack stopped
+(runner STOP); production and other worklines untouched.
