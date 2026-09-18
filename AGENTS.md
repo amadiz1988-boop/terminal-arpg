@@ -309,6 +309,28 @@ low-frequency, bounded, observable, and unable to block the RO world.
 
 Canonical guardrail 若與其他 AC 文件衝突，以 canonical guardrail 為準；本節不複製完整條文。
 
+## Autonomous Player Observability 鐵律（GOV6）
+
+Canonical spec：`docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md`。
+
+任何 Player Life Log、Current Thought、autonomous activity status、player-facing
+decision explanation、Offline Life summary 或 Admin Decision Trace 相關 workline
+開始前，**必須先讀取**上述 canonical spec。
+
+重點硬規則（完整條文只以 canonical spec 為準）：
+
+- 玩家必須永遠能理解角色正在做什麼、背後意圖、為何改變方向、實際結果。
+- `EVENT_LEDGER`（事實）、`DECISION_TRACE`（admin／debug）、`PLAYER_LIFE_LOG`／
+  `CURRENT_THOUGHT`（玩家語意投影）三層必須分離。
+- Player Life Log 必須由 Decision Trace + Event Ledger + authoritative state 推導，
+  不得事後編造理由。
+- `LLM_ENABLED = false` 時 Player Life Log 必須可運作；LLM 不得成為 action
+  selection 解釋的必要來源。
+- 不得向玩家暴露 raw score／personality／relationship 數值或 internal controller state。
+- Observability rendering failure 不得阻塞 Life Director／SERVER_AGENT／rAthena。
+
+GOV6 spec 只 specialize GOV4 Rule 22；本節不複製完整 policy。
+
 ## Pre-Implementation Reuse Gate 鐵律
 
 ```text

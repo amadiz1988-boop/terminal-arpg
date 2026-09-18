@@ -31,6 +31,18 @@ docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md
   or any module document contradicts it, the guardrail wins.
 - This index does not duplicate the guardrail rules.
 
+## 0b. Player observability (authoritative)
+
+```text
+CANONICAL_OBSERVABILITY:
+docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md
+```
+
+- Player Life Log／Current Thought／autonomous activity status／player-facing
+  decision explanation／Offline Life summary 的 authoritative product UX spec 為上述文件。
+- `EVENT_LEDGER`、`DECISION_TRACE`、`PLAYER_LIFE_LOG` 三層分離規則以該文件為準。
+- 該文件 specialize GOV4 Rule 22，不重定義 guardrail。本 index 不複製 observability policy。
+
 ## 1. Authority and principles
 
 ```text

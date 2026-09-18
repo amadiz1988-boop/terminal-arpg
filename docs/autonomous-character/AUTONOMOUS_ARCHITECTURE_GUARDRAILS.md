@@ -461,6 +461,19 @@ Every high-level decision must remain explainable. Required trace:
 
 No opaque "AI decided this" result.
 
+Player-facing observability (Player Life Log / Current Thought / autonomous
+activity status / player-facing decision explanation / offline life summary) and
+the separation between Event Ledger, admin Decision Trace and the player semantic
+projection are specified in:
+
+```text
+CANONICAL_PLAYER_OBSERVABILITY:
+docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md
+```
+
+This guardrail owns the architecture requirement; the observability spec owns the
+Player/Admin separation and product UX rules. Do not duplicate.
+
 ### Rule 23 — Cost control is an architecture constraint
 
 Token/API cost is not an afterthought. Track and bound:
@@ -497,6 +510,9 @@ Do not approve a feature solely because it is technically possible.
 - `AGENTS.md` requires any Autonomous Character / Life Director / Social
   Director / Diary workline to read this document.
 - AC1R and later worklines must treat this document as authoritative.
+- Player-facing observability is canonical in
+  `docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md` (GOV6), which
+  specializes Rule 22 and does not modify any HARD RULE here.
 - `docs/autonomous-character/00-AUTONOMOUS_CHARACTER_V1_INDEX.md` points here.
 - Existing authorities remain in force and are referenced, not redefined:
   - `docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md`

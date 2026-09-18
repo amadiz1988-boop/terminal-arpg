@@ -39,6 +39,14 @@
 - 併入 AC1／AC1R canonical docs lineage，並確認既有 AC1 文件與 guardrail 無矛盾；`REFERENCES.md` 沿用既有 provenance ledger。
 - 本輪只變更治理文件與治理測試，未修改 runtime、production、Dashboard 或任何 AC behavior 邏輯。
 
+## 2026-09-18 GOV6 Autonomous Player Observability 玩家可觀測性規格
+
+- 新增 canonical spec `docs/autonomous-character/AUTONOMOUS_PLAYER_OBSERVABILITY.md`，定義 Player Life Log、Current Thought、autonomous activity status、player-facing decision explanation、Offline Life summary，並明定 `EVENT_LEDGER`（事實）／`DECISION_TRACE`（admin／debug）／`PLAYER_LIFE_LOG`（玩家語意投影）三層分離。
+- 硬規則：player log 必須由 Decision Trace + Event Ledger + authoritative state 推導、不得事後編造理由；`LLM_ENABLED = false` 可運作；不得暴露 raw score／personality／relationship 數值或 internal controller state；observability failure 不得阻塞 Life Director／SERVER_AGENT／rAthena。
+- 定義 bounded player-facing reason taxonomy、semantic activity model、transition log、autonomy level 可見性、log dedupe／coalescing、localization key 與 offline summary policy，並記錄未來 UI／acceptance requirements（GOV6 不實作 UI）。
+- `AGENTS.md`、`docs/autonomous-character/00-AUTONOMOUS_CHARACTER_V1_INDEX.md`、`docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md` 只加入指標與 exact path；完整 policy 不重複。
+- 本輪只變更治理文件，未修改 runtime、production、Dashboard、Life Director 或任何 AC behavior；`REFERENCES.md` 未新增未實際使用的外部來源。
+
 ## 2026-09-17 UI1 玩家道具說明清理與紙娃娃攻擊同步
 
 - 玩家端道具說明不再顯示 `Item ID`、`原廠…` 來源／美術註記與通用「目前無法裝備」。內部 metadata（ItemID、asset role、provenance label）仍保留在 view model，GM／`?debugAssets`／`window.RO_ITEM_DEBUG` 可繼續查看；消耗品、材料、任務道具與 ETC 一律不顯示裝備限制，只有裝備類且有伺服器提供之自然語言限制時才顯示（例如「限定初心者／超級初心者使用」）。
