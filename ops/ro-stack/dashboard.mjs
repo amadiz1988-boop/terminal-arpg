@@ -791,6 +791,32 @@ function registeredJobQuestService(adapterId) {
   if (!service) throw new HttpError(422, '二轉職業 Adapter 尚未註冊');
   return service;
 }
+
+// P2-OPENKORE-EXIT-MAINLINE: second-job automation is CLOSED_TEST only.
+// All registered Quest Runtime job adapters (ASSASSIN/ROGUE/KNIGHT/CRUSADER)
+// are second-job automation. The first-job / public native flow does NOT use
+// these adapters and is intentionally NOT covered by this gate.
+// Reuses existing authorization only: isolated automation allowlists and the
+// existing web_account_flags.is_test privileged-test flag.
+async function isSecondJobClosedTestAuthorized(account) {
+  const accountId = Number(account?.accountId);
+  const characterId = Number(account?.characterId);
+  if (Number.isSafeInteger(accountId) && accountId > 0 && isolatedAutomationAccountAllowlist.has(accountId))
+    return true;
+  if (Number.isSafeInteger(characterId) && characterId > 0 && isolatedAutomationCharacterAllowlist.has(characterId))
+    return true;
+  if (!Number.isSafeInteger(accountId) || accountId <= 0) return false;
+  const row = await sql(
+    `SELECT is_test FROM web_account_flags WHERE account_id=${accountId} LIMIT 1;`,
+  );
+  return String(row ?? '').split('\t')[0].trim() === '1';
+}
+async function assertSecondJobClosedTestAuthorized(account) {
+  if (await isSecondJobClosedTestAuthorized(account)) return;
+  // Fails closed BEFORE any queueCharacterCommand / OpenKoreQuestBridge.dispatch
+  // / startWorker / .cmd creation / OpenKore controller activation.
+  throw new HttpError(403, 'CLOSED_TEST_ONLY');
+}
 let questCallbackPumpActive = false;
 let questCallbackRecoveryDiscoveryComplete = false;
 async function consumeQuestRuntimeCallbacks() {
@@ -7307,6 +7333,7 @@ async function handleDashboardRequest(request, response) {
     ) {
       if (!account.characterId) throw new HttpError(409, '尚未建立角色');
       const body = await requestBody(request);
+      await assertSecondJobClosedTestAuthorized(account);
       const jobQuestService = registeredJobQuestService(body.adapterId);
       try {
         const questRuntime = await jobQuestService.setCareerTarget(
@@ -7343,6 +7370,7 @@ async function handleDashboardRequest(request, response) {
     ) {
       if (!account.characterId) throw new HttpError(409, '尚未建立角色');
       const body = await requestBody(request);
+      await assertSecondJobClosedTestAuthorized(account);
       const requestedAdapterId =
         body.adapterId ??
         (url.pathname === '/api/assassin-quest/action' ? 'ASSASSIN' : null);
@@ -7373,6 +7401,7 @@ async function handleDashboardRequest(request, response) {
     ) {
       if (!account.characterId) throw new HttpError(409, '尚未建立角色');
       const body = await requestBody(request);
+      await assertSecondJobClosedTestAuthorized(account);
       const jobQuestService = registeredJobQuestService(body.adapterId);
       try {
         const result = await jobQuestService.commit(
@@ -7399,6 +7428,7 @@ async function handleDashboardRequest(request, response) {
     ) {
       if (!account.characterId) throw new HttpError(409, '尚未建立角色');
       const body = await requestBody(request);
+      await assertSecondJobClosedTestAuthorized(account);
       const current = await questRuntimeService.readPublicState({
         charId: Number(account.characterId),
         accountId: Number(account.accountId),
