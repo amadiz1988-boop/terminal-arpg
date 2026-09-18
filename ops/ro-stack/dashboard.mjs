@@ -6389,6 +6389,19 @@ function authorizeWorkerLaunch(account) {
 }
 const workerStartPromises = new Map();
 async function startWorker(account) {
+  // P2-OPENKORE-EXIT-MAINLINE choke point: no production path may convert a
+  // SERVER_AGENT (or unreadable) controller into an OpenKore worker. Only an
+  // explicit legacy OPENKORE controller may reach the worker spawn below.
+  const guardCharId = Number(account?.characterId);
+  if (Number.isSafeInteger(guardCharId) && guardCharId > 0) {
+    const guardController = await readCharacterControllerStatus(account, guardCharId, {
+      includeFarmTarget: false,
+    });
+    if (guardController.available && guardController.controller === SERVER_AGENT_OWNER)
+      throw new HttpError(501, 'SERVER_AGENT_CAPABILITY_BLOCKED');
+    if (!guardController.available)
+      throw new HttpError(503, guardController.unavailableReason ?? 'agent_status_unavailable');
+  }
   const id = instanceId(account.accountId);
   const pending = workerStartPromises.get(id);
   if (pending) return await pending;
@@ -6672,6 +6685,11 @@ async function restoreAutomationWorkers() {
   let restored = 0;
   for (const account of accounts) {
     try {
+      const recoveryController = await readCharacterControllerStatus(account, Number(account.characterId), {
+        includeFarmTarget: false,
+      });
+      if (recoveryController.available && recoveryController.controller === SERVER_AGENT_OWNER)
+        continue;
       const wasRunning = (await currentWorkerState(instanceId(account.accountId))).running;
       await startWorker(account);
       if (!wasRunning) restored += 1;
@@ -6696,6 +6714,11 @@ async function reconcileAutomationWorkers() {
     for (const accountId of automationRecoveryFailures.keys())
       if (!desiredIds.has(accountId)) automationRecoveryFailures.delete(accountId);
     for (const account of accounts) {
+      const reconcileController = await readCharacterControllerStatus(account, Number(account.characterId), {
+        includeFarmTarget: false,
+      });
+      if (reconcileController.available && reconcileController.controller === SERVER_AGENT_OWNER)
+        continue;
       const id = instanceId(account.accountId);
       if ((await currentWorkerState(id)).running) {
         automationRecoveryFailures.delete(account.accountId);
@@ -8341,6 +8364,15 @@ async function handleDashboardRequest(request, response) {
         return json(response, 409, {
           error: 'CAPABILITY_NOT_NATIVE',
           code: 'CONTROLLER_UNSUPPORTED',
+        });
+      // P2-OPENKORE-EXIT-MAINLINE: normal production no longer launches an
+      // OpenKore worker from automation. Explicit legacy OPENKORE controllers get
+      // a migration-required refusal; only authorized isolated diagnostics may
+      // still start a worker (stop is always allowed).
+      if (body.action === 'start' && runtimeMode !== 'isolated-test')
+        return json(response, 409, {
+          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
         });
       if (body.action === 'start') {
         // Isolated-test mode: reject before writing intent so a copied
