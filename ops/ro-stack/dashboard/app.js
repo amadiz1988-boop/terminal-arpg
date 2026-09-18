@@ -34,14 +34,16 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r003-monster-display-name');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r005-map-name-index');
   await window.roAssetResolver?.load();
+  void prefetchMapInfo();
 }
 let gameplayModulesPromise = null;
 function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
+      void loadSkillTrees().catch(() => null);
       await Promise.all([
         loadDeferredScript('/pet-showcase.js?v=r001'),
         loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware'),
@@ -202,6 +204,7 @@ const jobNames = {
   defaultAudio = {
     musicEnabled: true,
     soundEnabled: true,
+    muted: false,
     musicVolume: 20,
     soundVolume: 35,
     damageFloatsEnabled: true,
@@ -647,6 +650,10 @@ let authenticated = false,
   minimapTerrainKey = '',
   minimapTracks = new Map(),
   minimapLastPaint = 0,
+  minimapFreshness = null,
+  minimapFreshnessTimer = null,
+  minimapCombatObserved = true,
+  minimapPlayerStale = false,
   lastLiveHp = null,
   damageFlashUntil = 0,
   damageFloatSequence = 0,
@@ -2647,7 +2654,18 @@ function syncAudioControls() {
   const bgm = $('#bgm');
   // Preserve the displayed percentage while halving physical BGM output.
   bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200));
-  bgm.muted = !audioPrefs.musicEnabled;
+  bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted);
+  const audioToggle = $('#quickAudio');
+  if (audioToggle) {
+    const muted = Boolean(audioPrefs.muted);
+    audioToggle.dataset.audioState = muted ? 'muted' : 'on';
+    audioToggle.setAttribute('aria-pressed', String(muted));
+    audioToggle.setAttribute(
+      'aria-label',
+      muted ? '音效已靜音，點擊恢復' : '音效開啟，點擊靜音',
+    );
+    audioToggle.title = muted ? '音效已靜音' : '音效開啟';
+  }
 }
 
 function damageFloatMotion(container, node, lane = 0, sequence = 0) {
@@ -2909,7 +2927,7 @@ function playCombatSound(
   if (
     !key ||
     !combatSounds[key] ||
-    !audioPrefs.soundEnabled ||
+    !(audioPrefs.soundEnabled && !audioPrefs.muted) ||
     audioPrefs.soundVolume <= 0
   )
     return;
@@ -3003,7 +3021,20 @@ async function loadAccountAudio() {
   try {
     const data = await api('/api/preferences');
     accountPreferences = data.preferences;
-    audioPrefs = { ...defaultAudio, ...data.preferences };
+    const localPrefs = (() => {
+      try {
+        return JSON.parse(localStorage.getItem('ro-audio') || '{}');
+      } catch {
+        return {};
+      }
+    })();
+    audioPrefs = {
+      ...defaultAudio,
+      ...data.preferences,
+      ...(typeof localPrefs.muted === 'boolean'
+        ? { muted: localPrefs.muted }
+        : {}),
+    };
     window.PetCompanionSettings?.hydrateFromApi(data.preferences);
     localStorage.setItem('ro-audio', JSON.stringify(audioPrefs));
   } catch {}
@@ -3038,20 +3069,47 @@ function monsterDisplayName(name, mobId) {
   const resolved = window.roAssetResolver?.resolveMonsterDisplayName?.(query);
   return resolved ?? name ?? null;
 }
+const hasHan = (value) => /[\u3400-\u9fff]/u.test(String(value ?? ''));
+// Single shared map display name for every player-facing surface. Reuses the
+// existing project name table first, then the generated map-info index, then
+// the canonical Web map-name index exposed by resolveMapDisplayName, and only
+// then the raw English/OpenKore label.
+function mapDisplayName(mapId, englishName) {
+  const id = String(mapId ?? '').trim();
+  if (!id) return englishName ?? null;
+  if (mapNames[id]) return mapNames[id];
+  const info = mapInfoData?.maps?.[id];
+  if (info?.name && info.name !== id && hasHan(info.name)) return info.name;
+  const canonical = window.roAssetResolver?.resolveMapDisplayName?.(id);
+  if (canonical && hasHan(canonical)) return canonical;
+  return englishName ?? id;
+}
+function mapDisplayLabel(mapId, englishName) {
+  const id = String(mapId ?? '').trim();
+  return `${mapDisplayName(id, englishName)} (${id})`;
+}
+let mapInfoPrefetch = null;
+function prefetchMapInfo() {
+  if (mapInfoData?.maps || mapInfoPrefetch) return mapInfoPrefetch;
+  mapInfoPrefetch = fetch('/ro/data/map-info.json', { cache: 'no-store' })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+      if (data?.maps) mapInfoData = data;
+      return data;
+    })
+    .catch(() => null);
+  return mapInfoPrefetch;
+}
 function localize(line) {
   const passiveProc = passiveProcName(line);
-  const activeSkill = line.match(/You use (.+?) \(Lv: (\d+)\)/),
-    selfSkill = line.match(/You use (.+?) on yourself \(Lv: (\d+)\)/),
-    recoverySkill = line.match(
-      /You use (.+?) on yourself \(Gained: (\d+) hp\)/,
-    );
   for (const [from, to] of Object.entries(names))
     line = line.replaceAll(from, to);
   line = line
     .replace(/^\[\s*(\d+)\/\s*(\d+)\]\s*/, '[HP $1% · SP $2%] ')
     .replace(
-      /Map Change: (prontera|prt_fild08|prt_in)\.gat/,
-      (_, m) => `[地圖] 進入 ${mapNames[m] ?? m}`,
+      /Map Change: ([a-z0-9_@-]+)\.gat(?:\s*\((\d+),\s*(\d+)\))?/i,
+      (_, mapId, x, y) =>
+        `[地圖] 進入 ${mapDisplayLabel(mapId)}${x && y ? ` (${x}, ${y})` : ''}`,
     )
     .replace(
       /Auto-storaging due to itemsMaxWeight/,
@@ -3068,7 +3126,16 @@ function localize(line) {
     .replace(/Auto-storage sequence completed\./, '[補給] 卡普拉存倉完成')
     .replace(/Auto-sell sequence completed\./, '[補給] 戰利品販售完成')
     .replace(/Auto-buy sequence completed\./, '[補給] 補給品購買完成')
-    .replace(/Calculating random route to: /, '[尋路] 計算路徑：')
+    .replace(
+      /Calculating random route to: (.+?) \(([a-z0-9_@-]+)\)(?::|：)\s*(\d+,\s*\d+)/i,
+      (_, englishName, mapId, coordinates) =>
+        `[尋路] 計算路徑：${mapDisplayLabel(mapId, englishName)}：${coordinates}`,
+    )
+    .replace(
+      /Calculating lockMap route to: (.+?)\s*\(([a-z0-9_@-]+)\)/i,
+      (_, englishName, mapId) =>
+        `[尋路] 目標地圖：${mapDisplayLabel(mapId, englishName)}`,
+    )
     .replace(/Moving to /, '[移動] 前往 ')
     .replace(
       /You are now attacking Monster (.+?)(?:\s+\(\d+\))?$/,
@@ -3081,18 +3148,24 @@ function localize(line) {
     .replace(
       /You use (.+?) \(Lv: (\d+)\) on Monster (.+?)(?:\s+\(\d+\))?(?=\s+\(Dmg:|$)/,
       (_, skill, level, name) =>
-        `[主動技能] ${localizedSkillName(activeSkill?.[1] ?? skill)} Lv.${level} · 攻擊 ${monsterDisplayName(name)}`,
+        `[主動技能] ${localizedSkillName(skill)} Lv.${level} · 攻擊 ${monsterDisplayName(name)}`,
+    )
+    .replace(
+      /You use (.+?) on Monster (.+?)(?:\s+\(\d+\))? \(Lv: (\d+)\)/,
+      (_, skill, name, level) =>
+        `[主動技能] ${localizedSkillName(skill)} Lv.${level} · 攻擊 ${monsterDisplayName(name)}`,
     )
     .replace(/You use (.+?) on yourself \(Lv: (\d+)\)/, (_, skill, level) => {
-      const definition = localizedSkillDefinition(selfSkill?.[1] ?? skill);
+      const definition = localizedSkillDefinition(skill);
+      const name = localizedSkillName(skill);
       return definition?.automationMode === 'selfBuff'
-        ? `[輔助技能] ${definition.name} Lv.${level} · 自動維持狀態`
-        : `[主動技能] ${definition?.name ?? skill} Lv.${level} · 以自身為中心施放`;
+        ? `[輔助技能] ${name} Lv.${level} · 自動維持狀態`
+        : `[主動技能] ${name} Lv.${level} · 以自身為中心施放`;
     })
     .replace(
       /You use (.+?) on yourself \(Gained: (\d+) hp\)/,
       (_, skill, gained) =>
-        `[主動技能] ${localizedSkillName(recoverySkill?.[1] ?? skill)} · 自身恢復 ${gained} HP`,
+        `[主動技能] ${localizedSkillName(skill)} · 自身恢復 ${gained} HP`,
     )
     .replace(
       /Monster (.+?)(?:\s+\(\d+\))? attacks you/,
@@ -3140,7 +3213,15 @@ function localizedSkillDefinition(englishName) {
   return null;
 }
 function localizedSkillName(englishName) {
-  return localizedSkillDefinition(englishName)?.name ?? englishName;
+  const name = String(englishName ?? '').trim();
+  if (!name) return name;
+  const definition = localizedSkillDefinition(name);
+  const query = definition?.id
+    ? { skillId: definition.id, internalName: definition.handle, enName: name }
+    : { enName: name };
+  const canonical = window.roAssetResolver?.resolveSkillDisplayName?.(query);
+  if (canonical && hasHan(canonical)) return canonical;
+  return definition?.name ?? name;
 }
 const passiveProcRules = Object.freeze([
   { handle: 'TF_DOUBLE', hits: 2, name: '二刀連擊' },
@@ -3641,16 +3722,68 @@ function updateMinimapTrack(key, x, y, now) {
     until: now + duration,
   });
 }
-function updateMinimapTargets(live) {
+function minimapPresenceApi() {
+  return globalThis.minimapPresence ?? null;
+}
+function compactMinimapViewport() {
+  return window.innerWidth <= 600;
+}
+// Records the authoritative state age carried by the live read model and the
+// monotonic time it was received. The banner then grows the age locally.
+function noteMinimapFreshness(live) {
+  const freshness = live?.freshness;
+  if (!freshness || !Number.isFinite(Number(freshness.ageMs))) return;
+  minimapFreshness = {
+    ageMs: Math.max(0, Number(freshness.ageMs)),
+    authoritativeAt: Number(freshness.authoritativeAt) || null,
+    statusIntervalMs: Number(live.statusIntervalMs) || 0,
+    atPerf: performance.now(),
+  };
+}
+function renderMinimapFreshness() {
+  const element = $('#mapFreshness'),
+    presence = minimapPresenceApi();
+  if (!element || !presence) return;
+  if (!minimapFreshness) {
+    element.textContent = '—';
+    element.dataset.state = 'unknown';
+    element.title = '小地圖資料即時性：等待資料';
+    return;
+  }
+  const ageMs = presence.freshnessAgeMs(minimapFreshness, performance.now()),
+    state = presence.freshnessState(ageMs, minimapFreshness.statusIntervalMs),
+    formatted = presence.formatFreshnessMs(ageMs);
+  element.dataset.state = state;
+  element.textContent = state === 'stale' ? `資料延遲 ${formatted}` : formatted;
+  element.title = `小地圖狀態即時性 ${Math.round(ageMs)}ms`;
+}
+function startMinimapFreshnessClock() {
+  if (minimapFreshnessTimer !== null) return;
+  minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);
+}
+function updateMinimapTargets(live, options = {}) {
   const now = performance.now(),
-    monsters = live.monsters ?? [],
-    players = live.players ?? [],
+    presence = minimapPresenceApi(),
+    combatObserved = options.combatObserved ?? true,
+    staleAgeMs = Number(live?.freshness?.ageMs),
+    playerStale =
+      combatObserved &&
+      Number.isFinite(staleAgeMs) &&
+      presence &&
+      staleAgeMs >= presence.playerStaleThresholdMs(live?.statusIntervalMs);
+  minimapCombatObserved = combatObserved;
+  minimapPlayerStale = playerStale;
+  const monsters = combatObserved ? live.monsters ?? [] : [],
+    players = combatObserved && !playerStale ? live.players ?? [] : [],
     mapMonsterCount = Number(
       live.mapMonsterCount ?? mapInfoData?.maps?.[live.map]?.totalMonsters ?? 0,
     ),
     mapPlayerCount = Number(live.mapPlayerCount ?? 0),
     nextKeys = new Set(['self']);
-  if (minimapLive?.map && minimapLive.map !== live.map) minimapTracks.clear();
+  if (minimapLive?.map && minimapLive.map !== live.map) {
+    minimapTracks.clear();
+    minimapPlayerStale = false;
+  }
   updateMinimapTrack('self', live.playerX, live.playerY, now);
   for (const monster of monsters) {
     const key = `monster:${monster.id}`;
@@ -3691,7 +3824,12 @@ function updateMinimapTargets(live) {
   );
   $('#mapPosition').textContent = mapFieldError
     ? `${mapNames[live.map] ?? live.map} · ${mapFieldError}`
-    : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${monsters.length}`;
+    : compactMinimapViewport()
+      ? `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`
+      : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${monsters.length}`;
+  noteMinimapFreshness(live);
+  startMinimapFreshnessClock();
+  renderMinimapFreshness();
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
@@ -3767,26 +3905,82 @@ function paintMinimap(now) {
       );
       ctx.fill();
     };
-    for (const monster of live.monsters ?? []) {
-      const position = sampleMinimapTrack(
-        minimapTracks.get(`monster:${monster.id}`),
-        now,
-      );
-      point(
-        position.x,
-        position.y,
-        monster.engaged ? 6 : 4,
-        monster.engaged ? '#ff4f62' : '#f4a7d2',
-      );
-    }
-    for (const player of live.players ?? []) {
-      const position = sampleMinimapTrack(
-        minimapTracks.get(`player:${player.id}`),
-        now,
-      );
-      point(position.x, position.y, 5, '#70b8ff');
+    if (minimapCombatObserved) {
+      for (const monster of live.monsters ?? []) {
+        const position = sampleMinimapTrack(
+          minimapTracks.get(`monster:${monster.id}`),
+          now,
+        );
+        point(
+          position.x,
+          position.y,
+          monster.engaged ? 6 : 4,
+          monster.engaged ? '#ff4f62' : '#f4a7d2',
+        );
+      }
     }
     const self = sampleMinimapTrack(minimapTracks.get('self'), now);
+    const selfX = ox + self.x * scale,
+      selfY = oy + (mapField.height - 1 - self.y) * scale,
+      presence = minimapPresenceApi();
+    if (
+      minimapCombatObserved &&
+      !minimapPlayerStale &&
+      presence &&
+      Array.isArray(live.players)
+    ) {
+      const compact = compactMinimapViewport(),
+        fontSize = compact ? 10 : 11,
+        labelCandidates = [];
+      for (const player of live.players) {
+        const position = sampleMinimapTrack(
+          minimapTracks.get(`player:${player.id}`),
+          now,
+        );
+        const playerX = ox + position.x * scale,
+          playerY = oy + (mapField.height - 1 - position.y) * scale;
+        ctx.fillStyle = '#70b8ff';
+        ctx.strokeStyle = '#0b2a45';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.rect(playerX - 3, playerY - 3, 6, 6);
+        ctx.fill();
+        ctx.stroke();
+        const name = String(player.name ?? '').trim();
+        if (!name) continue;
+        labelCandidates.push({
+          key: `player:${player.id}`,
+          text: name,
+          x: playerX,
+          y: playerY,
+          distance: Math.hypot(playerX - selfX, playerY - selfY),
+          markerSize: 6,
+        });
+      }
+      const placements = presence.placePlayerLabels(labelCandidates, {
+        width,
+        height,
+        fontSize,
+        maxLabels: presence.maxPlayerLabels(window.innerWidth),
+        margin: 2,
+      });
+      ctx.font = `${fontSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+      ctx.textBaseline = 'middle';
+      for (const placement of placements) {
+        ctx.fillStyle = '#04121fdd';
+        ctx.fillRect(placement.x, placement.y, placement.w, placement.h);
+        ctx.strokeStyle = '#2f6ea5';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          placement.x + 0.5,
+          placement.y + 0.5,
+          placement.w - 1,
+          placement.h - 1,
+        );
+        ctx.fillStyle = '#dff0ff';
+        ctx.fillText(placement.text, placement.x + 3, placement.y + placement.h / 2);
+      }
+    }
     point(
       self.x,
       self.y,
@@ -3804,10 +3998,10 @@ window.addEventListener('resize', () => {
   if (minimapLive && !minimapFrame)
     minimapFrame = requestAnimationFrame(paintMinimap);
 });
-function renderMinimap(live) {
+function renderMinimap(live, options = {}) {
   if (!live) return;
   ensureMap(live.map);
-  updateMinimapTargets(live);
+  updateMinimapTargets(live, options);
   syncMapInfoToLive(live);
 }
 
@@ -5161,7 +5355,10 @@ async function loadMapInfo(mapId = currentMapInfoId()) {
   } finally {
     if (mapInfoLoadingId === targetMap) mapInfoLoadingId = '';
   }
-  if (minimapLive) updateMinimapTargets(minimapLive);
+  if (minimapLive)
+    updateMinimapTargets(minimapLive, {
+      combatObserved: minimapCombatObserved,
+    });
 }
 function levelRangeText(range) {
   return range ? `Lv. ${range.min}～${range.max}` : '無一般怪物等級資料';
@@ -6602,6 +6799,29 @@ function itemEquipmentEntry(item) {
   };
 }
 
+function syncAdminSurfaceLink(adminSurface) {
+  const headerRow = document.querySelector(
+    '#game header.brand > div:last-child',
+  );
+  if (!headerRow) return;
+  const existing = $('#adminObservatoryLink');
+  if (!adminSurface) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+  const link = document.createElement('a');
+  link.id = 'adminObservatoryLink';
+  link.href = '/admin/observatory.html';
+  link.target = '_blank';
+  link.className = 'admin-nav-link';
+  link.setAttribute('aria-label', '管理後台：Web 體驗監控');
+  link.textContent = '管理後台';
+  const logout = $('#logout');
+  if (logout) headerRow.insertBefore(link, logout);
+  else headerRow.append(link);
+}
+
 async function refreshOnce(full, latencyTrace = null) {
   try {
     const interest = currentWebInterest(),
@@ -6626,8 +6846,7 @@ async function refreshOnce(full, latencyTrace = null) {
     sessionStartedAt = state.startedAt;
     currentRunning = state.running;
     $('#accountName').textContent = `帳號：${state.account.username}`;
-    const adminLink = $('#adminObservatoryLink');
-    if (adminLink) adminLink.style.display = '';
+    syncAdminSurfaceLink(state.account?.adminSurface === true);
     const activeTask = taskInProgress(state.derived);
     $('#status').textContent = activeTask
       ? '任務進行中'
@@ -6650,7 +6869,9 @@ async function refreshOnce(full, latencyTrace = null) {
     $('#jobExpGained').textContent = state.jobExpGained.toLocaleString();
     $('#duration').textContent = duration(state.startedAt);
     setCharacter(state.character, state.derived);
-    renderMinimap(state.derived);
+    renderMinimap(state.derived, {
+      combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
+    });
     if (!incoming.partial) {
       renderOnboarding(
         state.onboarding,
@@ -6724,7 +6945,9 @@ function applyGameEntryLeanState(incoming) {
   }
   $('#automationNotice').textContent = '';
   setCharacterHeader(state.character, state.derived);
-  renderMinimap(state.derived);
+  renderMinimap(state.derived, {
+    combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
+  });
   setMusicContext(state.character?.map);
   $('#game').dataset.hydrationState = 'first-playable';
   $('#game').dataset.hydratedDomains = incoming.hydratedDomains.join(',');
@@ -6995,14 +7218,44 @@ function agentOwnsCharacter() {
   );
 }
 
-function controllerLabel(status) {
-  if (!status || status.available !== true)
-    return '控制來源：Server Agent 狀態不可用';
-  return `控制來源：${status.controlOwner ?? 'UNKNOWN'}　擁有權：${
-    status.ownershipState ?? 'UNKNOWN'
-  }　執行：${status.runtimeState ?? 'UNKNOWN'}　模式：${
-    status.agentMode ?? 'UNKNOWN'
-  }`;
+// Player-facing automation status. This is presentation only: it maps the
+// existing authoritative SERVER_AGENT live phase / agent mode onto natural
+// language and never invents a second automation-state model. When every
+// automation-control field is unresolved the caller hides the strip instead of
+// exposing internal control-plane labels.
+const playerAutomationPhaseLabels = Object.freeze({
+  AUTO_FARM: '自動戰鬥中',
+  RECOVERING: '恢復中',
+  RESPAWNING: '等待復活',
+  SUPPLY: '前往補給',
+  RETURN_TO_FARM: '前往掛機地圖',
+  NAVIGATING: '前往掛機地圖',
+  DEAD: '等待復活',
+  RELEASING: '停止中',
+  IDLE: '已停止',
+});
+const playerAutomationModeLabels = Object.freeze({
+  AUTO_FARM: '自動戰鬥中',
+  AUTO_QUEST: '任務進行中',
+  RECOVERING: '恢復中',
+  DEAD: '等待復活',
+  NAVIGATING: '前往掛機地圖',
+  PERSISTENT_IDLE: '已停止',
+});
+
+function playerAutomationStatus(status) {
+  if (!status || status.available !== true) return null;
+  // OPENKORE ownership is not a player-relevant automation state in this
+  // control surface; the existing 掛機 status line already covers it.
+  if (status.controller !== 'SERVER_AGENT') return null;
+  const live = status.liveStatus;
+  const phase = typeof live?.phase === 'string' ? live.phase.trim() : '';
+  const phaseLabel = phase ? playerAutomationPhaseLabels[phase] : null;
+  if (phaseLabel) return `狀態：${phaseLabel}`;
+  const mode =
+    typeof status.agentMode === 'string' ? status.agentMode.trim() : '';
+  const modeLabel = mode ? playerAutomationModeLabels[mode] : null;
+  return modeLabel ? `狀態：${modeLabel}` : null;
 }
 
 function applyControllerUi(status) {
@@ -7017,8 +7270,14 @@ function applyControllerUi(status) {
     release = $('#canaryRelease'),
     notice = $('#canaryNotice');
   const canaryView = status?.available === true && status.canary === true;
-  panel.hidden = false;
-  badge.textContent = controllerLabel(status);
+  const playerStatus = playerAutomationStatus(status);
+  // The strip is only rendered when it carries a player-facing status or the
+  // character is a canary with control actions. Otherwise it stays hidden.
+  panel.hidden = !(canaryView || playerStatus !== null);
+  badge.hidden = playerStatus === null;
+  badge.textContent = playerStatus ?? '';
+  // Debug/admin instrumentation only: raw fields stay off the visible surface
+  // but remain available to runtime diagnostics and the admin API.
   badge.dataset.available = status?.available === true ? '1' : '0';
   badge.dataset.controller = status?.controller ?? 'UNAVAILABLE';
   badge.dataset.agentMode = status?.agentMode ?? '';
@@ -7035,10 +7294,7 @@ function applyControllerUi(status) {
   $('#start').textContent = '開始掛機';
   $('#stop').textContent = '停止掛機';
   if (!canaryView) {
-    notice.textContent =
-      status?.available === false
-        ? 'Server Agent 狀態暫時無法讀取，僅顯示 OpenKore 相容狀態。'
-        : '';
+    notice.textContent = '';
     return;
   }
   if (status.controller === 'SERVER_AGENT') {
@@ -7448,10 +7704,7 @@ $('#soundToggle').onchange = (event) =>
   setAudio({ soundEnabled: event.target.checked });
 $('#damageFloatToggle').onchange = (event) =>
   setAudio({ damageFloatsEnabled: event.target.checked });
-$('#quickAudio').onclick = () => {
-  document.querySelector('[data-tab="system"]').click();
-  $('#system').scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
+$('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted });
 document.addEventListener('pointerdown', () => unlockAudio(true));
 document.addEventListener('keydown', () => unlockAudio(true));
 hydrateRememberedAccount();

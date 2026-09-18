@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "PROTOTYPE_ONLY",
+  "recordBytes": 600,
+  "tiers": {
+    "HOT": {
+      "retentionHours": 24,
+      "resolution": "high-resolution aggregation",
+      "rotation": "60-second buckets; drop buckets older than 24 hours"
+    },
+    "WARM": {
+      "retentionDays": 7,
+      "resolution": "5-minute roll-up",
+      "rotation": "append roll-up, delete rows older than 7 days"
+    },
+    "COLD": {
+      "retentionDays": 30,
+      "resolution": "hourly and daily summary",
+      "rotation": "delete summaries older than 30 days"
+    }
+  },
+  "caps": {
+    "hotBuckets": 1440,
+    "warmBuckets": 2016,
+    "coldHourlyBuckets": 720,
+    "coldDailyBuckets": 30,
+    "maxActionCardinality": 25,
+    "maxDeploymentCardinality": 32
+  },
+  "deletePolicy": {
+    "mode": "rolling-file",
+    "atomicReplace": true,
+    "keepLastKnownGood": true,
+    "productionTelemetry": false
+  },
+  "storageModel": {
+    "hotBytesPerDay": {
+      "100": 25920000,
+      "300": 77760000,
+      "1000": 259200000
+    },
+    "warmBytesRetained": {
+      "100": 30240000,
+      "300": 30240000,
+      "1000": 30240000
+    },
+    "coldBytesRetainedAtSteadyState": 8625000,
+    "coldBytesWrittenPer30DayMonth": 11250000,
+    "assumptions": [
+      "HOT follows Phase 2 synthetic high-frequency model: 0.5, 1.5, and 5 reports/sec.",
+      "WARM is one action-level aggregate per 5-minute bucket; affected-user counts remain fields in the aggregate.",
+      "COLD steady state contains days 8-30 of a 30-day month; monthly write volume includes all 30 days."
+    ]
+  }
+}

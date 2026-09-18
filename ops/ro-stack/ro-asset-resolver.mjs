@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 
 const indexRoot = new URL('../../docs/ro-asset-index/', import.meta.url);
+const mapNamesIndexUrl = new URL('../../public/ro/data/map-names.json', import.meta.url);
 const indexFiles = Object.freeze({
   items: 'items.json', equipment: 'equipment.json', skills: 'skills.json',
   monsters: 'monsters.json', npcs: 'npcs.json', maps: 'maps.json',
@@ -26,10 +27,27 @@ function valuesFor(entry) {
   ].filter((value) => value !== null && value !== undefined);
 }
 function signature() {
-  return Object.values(indexFiles).map((name) => {
+  const parts = Object.values(indexFiles).map((name) => {
     const info = statSync(new URL(name, indexRoot));
     return `${name}:${info.size}:${info.mtimeMs}`;
-  }).join('|');
+  });
+  try {
+    const info = statSync(mapNamesIndexUrl);
+    parts.push(`map-names:${info.size}:${info.mtimeMs}`);
+  } catch {}
+  return parts.join('|');
+}
+function loadMapNamesIndex() {
+  const mapNames = new Map();
+  let payload = null;
+  try {
+    payload = JSON.parse(readFileSync(mapNamesIndexUrl, 'utf8'));
+    for (const [mapId, name] of Object.entries(payload.entries ?? {})) {
+      const key = normalized(mapId);
+      if (key && !mapNames.has(key)) mapNames.set(key, name);
+    }
+  } catch {}
+  return { payload, mapNames };
 }
 function loadIndexes(force = false) {
   const now = Date.now();
@@ -52,12 +70,15 @@ function loadIndexes(force = false) {
     indexes[kind] = entries;
     lookups[kind] = lookup;
   }
+  const { payload: mapNamesPayload, mapNames } = loadMapNamesIndex();
   cache = Object.freeze({
     sourceSignature,
     version: createHash('sha256').update(sourceSignature).digest('hex').slice(0, 16),
     loadedAt: new Date().toISOString(),
     indexes: Object.freeze(indexes),
     lookups: Object.freeze(lookups),
+    mapNames,
+    mapNamesPayload,
   });
   return cache;
 }
@@ -143,12 +164,29 @@ export function resolveItemAsset(query) {
 }
 export const resolveEquipmentAsset = (query) => resolve('equipment', query);
 export const resolveSkillAsset = (query) => resolve('skills', query);
+export function resolveSkillDisplayName(query) {
+  return resolve('skills', query)?.name ?? null;
+}
 export const resolveMonsterAsset = (query) => resolve('monsters', query);
 export function resolveMonsterDisplayName(query) {
   return resolve('monsters', query)?.name ?? null;
 }
 export const resolveNpcAsset = (query) => resolve('npcs', query);
 export const resolveMapAsset = (query) => resolve('maps', query);
+export function resolveMapDisplayName(query) {
+  const resolved = resolve('maps', query);
+  if (resolved?.name) return resolved.name;
+  const key =
+    query && typeof query === 'object'
+      ? query.mapId ?? query.key ?? query.internalName ?? query.name ?? null
+      : query;
+  if (key === null || key === undefined || key === '') return null;
+  return loadIndexes().mapNames.get(normalized(key)) ?? null;
+}
+export function getRoMapNameIndexSnapshot() {
+  const state = loadIndexes();
+  return { version: state.version, source: state.mapNamesPayload?.source ?? null, names: state.mapNames };
+}
 export const resolvePaperDollAsset = (query) => resolve('paperDoll', query);
 export function reloadRoAssetIndexes() { return loadIndexes(true).version; }
 export function getRoAssetIndexVersion() { return loadIndexes().version; }

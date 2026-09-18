@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Web Experience Observatory Prototype</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <p id="dataSourceLabel" class="eyebrow">ISOLATED PROTOTYPE · SYNTHETIC DATA</p>
+        <h1>Web 體驗總覽</h1>
+        <p class="subtitle">以玩家感知延遲、狀態新鮮度與影響範圍排序的觀測檢視。</p>
+      </div>
+      <div id="deploymentBadge" class="deployment-badge">載入 mock deployment…</div>
+    </header>
+
+    <section class="toolbar" aria-label="觀測篩選">
+      <label>排序方式
+        <select id="sortSelect">
+          <option value="painScore">Pain Score</option>
+          <option value="p95">p95</option>
+          <option value="p99">p99</option>
+          <option value="errorRate">錯誤率 Error</option>
+          <option value="staleRate">過期率 Stale</option>
+          <option value="affectedUsers">受影響玩家</option>
+        </select>
+      </label>
+      <label>狀態
+        <select id="statusSelect">
+          <option value="ALL">全部狀態</option>
+          <option value="RED">RED</option>
+          <option value="YELLOW">YELLOW</option>
+          <option value="GREEN">GREEN</option>
+          <option value="GRAY">GRAY</option>
+        </select>
+      </label>
+      <label>依賴來源
+        <select id="dependencySelect">
+          <option value="ALL">全部</option>
+          <option value="OPENKORE_DEPENDENT">OPENKORE_DEPENDENT</option>
+          <option value="OPENKORE_FREE">OPENKORE_FREE</option>
+        </select>
+      </label>
+      <div id="filterSummary" class="filter-summary"></div>
+      <label>資料來源
+        <select id="dataSourceSelect">
+          <option value="synthetic">SYNTHETIC</option>
+          <option value="live">LIVE CANARY</option>
+        </select>
+      </label>
+    </section>
+
+    <section id="overallHealthPanel" class="panel health-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">PRIMARY SIGNAL</p>
+          <h2>整體健康</h2>
+          <p class="section-subtitle">目前 Web 體驗健康摘要</p>
+        </div>
+        <span id="overallStatus" class="status-pill">GRAY</span>
+      </div>
+      <div id="healthMetrics" class="health-metrics"></div>
+    </section>
+
+    <section id="topProblemsPanel" class="panel problems-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">RED FIRST</p>
+          <h2>主要問題</h2>
+          <p class="section-subtitle">優先處理玩家影響最大的問題</p>
+        </div>
+      </div>
+      <ol id="topProblems" class="problem-list"></ol>
+    </section>
+
+    <section id="categoryPanel" class="panel category-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">7 CATEGORIES</p>
+          <h2>類別健康</h2>
+        </div>
+      </div>
+      <div id="categoryGrid" class="category-grid"></div>
+    </section>
+
+    <section id="freshnessPanel" class="panel freshness-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">KPI</p>
+          <h2>狀態新鮮度</h2>
+          <p class="section-subtitle">Authority → Web 可見的新鮮度</p>
+        </div>
+      </div>
+      <div id="freshnessGrid" class="freshness-grid"></div>
+    </section>
+
+    <section id="deploymentPanel" class="panel deployment-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">DEPLOYMENT / REGRESSION</p>
+          <h2>版本與回歸指標</h2>
+        </div>
+        <span id="storageHealth" class="health-badge">Telemetry storage：HEALTHY</span>
+      </div>
+      <div id="deploymentSummary" class="deployment-summary"></div>
+    </section>
+
+    <section class="panel actions-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">ACTION REGISTRY PROJECTION</p>
+          <h2>操作指標</h2>
+        </div>
+        <span id="actionCount" class="muted"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Category</th>
+              <th>Action</th>
+              <th>Pain</th>
+              <th>p50</th>
+              <th>p95</th>
+              <th>p99</th>
+              <th>Error</th>
+              <th>Stale</th>
+              <th>Affected</th>
+              <th>Trend</th>
+              <th class="optional-mobile">Dependency</th>
+              <th class="optional-mobile">Last deployment</th>
+            </tr>
+          </thead>
+          <tbody id="actionBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside id="detailPanel" class="panel detail-panel" aria-live="polite">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">ACTION DETAIL</p>
+          <h2 id="detailTitle">選取一項操作</h2>
+        </div>
+        <span id="detailStatus" class="status-pill">GRAY</span>
+      </div>
+      <div id="detailBody" class="detail-empty">點選上方 action 查看 latency、freshness、deployment 與 root-cause hint。</div>
+    </aside>
+
+    <section id="retentionPanel" class="panel retention-panel secondary-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">TELEMETRY / STORAGE SETTINGS</p>
+          <h2>遙測儲存設定</h2>
+        </div>
+        <span class="muted">次要設定</span>
+      </div>
+      <div id="retentionGrid" class="retention-grid"></div>
+    </section>
+
+    <footer class="prototype-note">
+      Phase 4A Canary Observatory · LIVE CANARY 僅顯示真實遙測 · SYNTHETIC 保留原型展示
+    </footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>

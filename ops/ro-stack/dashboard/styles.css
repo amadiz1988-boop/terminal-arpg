@@ -51,12 +51,45 @@ button {
   color: #caffdb;
 }
 .quick-audio {
-  margin-left: 5px;
+  margin: 0 5px;
   border: 1px solid #6d8094;
   background: linear-gradient(#fff, #d6dde2);
   color: #315d89;
-  padding: 5px 9px;
+  padding: 4px 6px;
   font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+.quick-audio-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.quick-audio-speaker {
+  fill: currentColor;
+}
+.quick-audio-wave,
+.quick-audio-mute {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.quick-audio-mute {
+  display: none;
+}
+.quick-audio[data-audio-state="muted"] {
+  background: linear-gradient(#efe4e4, #cdbcbc);
+  color: #8a4f4f;
+}
+.quick-audio[data-audio-state="muted"] .quick-audio-wave {
+  display: none;
+}
+.quick-audio[data-audio-state="muted"] .quick-audio-mute {
+  display: inline;
 }
 .window {
   border: 1px solid #273a51;
@@ -1210,6 +1243,9 @@ button {
   background: #fbeceb;
   color: #8a3b3b;
 }
+.controller-badge[hidden] {
+  display: none;
+}
 .canary-controls button {
   min-width: 0;
 }
@@ -2012,7 +2048,7 @@ body.world-map-open {
   gap: 10px;
 }
 .logout {
-  margin-left: 6px;
+  margin-left: 10px;
   background: #d5dcd6;
   border: 1px solid #819086;
   padding: 5px 8px;
@@ -3565,12 +3601,16 @@ html {
   .brand > div:last-child {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 6px;
   }
   .quick-audio,
   .logout {
     margin-left: 0;
     padding: 5px 7px;
+  }
+  .quick-audio {
+    min-width: 32px;
+    min-height: 32px;
   }
   .basic {
     padding: 5px;
@@ -3657,6 +3697,34 @@ html {
 }
 .map-legend .player {
   color: #70b8ff;
+}
+.map-window .titlebar > span:first-child {
+  flex: 0 0 auto;
+}
+.map-window #mapPosition {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-freshness {
+  flex: 0 0 auto;
+  margin-left: 7px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.map-freshness[data-state='live'] {
+  color: #d7ffe9;
+}
+.map-freshness[data-state='slow'] {
+  color: #ffe9a8;
+}
+.map-freshness[data-state='stale'] {
+  color: #ffb3a7;
+}
+.map-freshness[data-state='unknown'] {
+  color: #dfe7ef;
 }
 .map-info-source {
   padding: 7px 9px;
