@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-09-18 SERVER_AGENT P2I 最終能力後續（第三輪）
+
+- 修正既有 rAthena 變數名稱缺陷：`terminal_assassin_precision_active`（33 字元）超過 32 字元上限，會觸發 `set_reg` 錯誤而不持久化。改名為 `terminal_assassin_precision`（27 字元），同步更新 `templates/terminal_assassin_web.txt`（96、193 行，設定語意不變）與 `quest-runtime/assassin-adapter.mjs`（authority variables manifest）。無新增或移除讀取點，restart/resume 語意保留；重跑 JOB_COMMIT：`set_reg_errors=0`、`SET_REG_ERROR_AFTER_FIX=NO`、Job Change 仍恰好一次。
+- 新增隔離 restart/resume 驗收（第二轉 Assassin 路徑，狀態存於 `web_quest_runtime` phase／quest 8007／item 1008／char vars）：`FINAL_READY` checkpoint → 釋放所有權、重啟隔離 map-server → 重新接手 → checkpoint 完整保留、無重播 → `terminal_assassin_sync commit` 續行完成（class 6→12、item 只消耗一次、quest 8008 COMPLETE）。`QUEST_RESTART_RESUME=PASS`，OpenKore controller 0、dual authority 0。
+- 仍為 bounded OPEN：`EDEN_26`／`EDEN_40`（缺可移植跨地圖 route waypoint；已完成 reuse audit，未新增 route 資料）、`NO_KILL_ROUTE`／threat-avoid `GO_MAP`／`SUPPLY` executor（MINIMAL_GENERIC_EXTENSION，未實作）。`OPENKORE_DEPENDENT_BEFORE=6`、`AFTER=6`。詳見 `docs/p2i-native-quest-runtime.md`。
+
 ## 2026-09-18 SERVER_AGENT 原生 Quest Runtime 後續（P2I follow-up）
 
 - First-job route／talk／resume 的 CONTENT 由 OpenKore plugin 移入 canonical `ops/ro-stack/persistent-agent/quest-content/first-job.json`（十個一轉 `iz_ac01 60,67` route、三個等級分段 resume target、學院 NPC identity）；`dashboard.mjs` 的 `queueJobChangeAction` 改為 controller-aware：SERVER_AGENT 走 `start_navigation`／`talk_to_npc`／`dialog_next`／`dialog_select`／`dialog_close`，OPENKORE 保留 `job_route`／`job_talk`／`npc_*`，agent 狀態不可讀時 503 fail-closed。資格與創角志願鎖在分流前共用檢查。

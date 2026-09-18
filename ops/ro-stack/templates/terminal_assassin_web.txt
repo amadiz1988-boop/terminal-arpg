@@ -93,7 +93,7 @@ OnSync:
 		if (Class != Job_Thief || ASSIN_Q2 != 5 || checkquest(8003) == -1) end;
 		if (ASSIN_Q == 2)
 			ASSIN_Q = 1;
-		terminal_assassin_precision_active = 1;
+		terminal_assassin_precision = 1;
 		donpcevent "Beholder#ASNTEST::OnResetmob";
 		set getvariableofnpc(.DisableTraps,"Beholder#ASNTEST"),1;
 		donpcevent "Keeper of the Door#ASN::OnDisable";
@@ -190,7 +190,7 @@ OnSync:
 		completequest 8008;
 		callfunc "Job_Change",Job_Assassin;
 		callfunc "F_ClearJobVar";
-		terminal_assassin_precision_active = 0;
+		terminal_assassin_precision = 0;
 		terminal_assassin_guild_rewarded = 0;
 		terminal_assassin_arrived = 0;
 		dispbottom "Huey 已確認資格，正式轉職為刺客。";

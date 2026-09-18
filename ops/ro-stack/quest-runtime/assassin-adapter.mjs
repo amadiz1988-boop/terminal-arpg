@@ -145,7 +145,7 @@ export const ASSASSIN_SOURCE = Object.freeze({
     'ASSIN_Q2',
     'ASSIN_Q3',
     'terminal_assassin_arrived',
-    'terminal_assassin_precision_active',
+    'terminal_assassin_precision',
     'terminal_assassin_guild_rewarded',
   ],
   guildMap: 'in_moc_16',

@@ -327,3 +327,112 @@ UNKNOWN_TRANSPORT_COUNT       = 0
 Four of six P2I rows are now closed with isolated runtime proof. The remaining
 two are bounded capability gaps (Eden 26/40 route content; no-kill/threat/supply
 native executor), not architecture gaps. Production is untouched.
+
+---
+
+# P2I FINAL CAPABILITY FOLLOW-UP (third pass)
+
+Continues from `PA 87ad8b2` / `WEB c19ee3e`. Closes the Assassin persisted-state
+defect and proves restart/resume. Eden 26/40 route content and the three generic
+objective executors remain OPEN; no transport redesign and no job-specific PA
+logic was added.
+
+## C — ASSASSIN VARIABLE-NAME DEFECT (FIXED)
+
+`terminal_assassin_precision_active` is 33 characters, above rAthena's 32-char
+variable-name limit, so it raised
+`set_reg: Variable name length is too long ... sz=34` and was never persisted.
+
+```
+OLD_ASSASSIN_VARIABLE = terminal_assassin_precision_active   (33 chars)
+NEW_ASSASSIN_VARIABLE = terminal_assassin_precision          (27 chars)
+ALL_REFERENCES_UPDATED = YES
+SET_REG_ERROR_AFTER_FIX = NO
+```
+
+References updated (repo-wide search over non-generated sources):
+
+| File | Lines | Role |
+| --- | --- | --- |
+| `ops/ro-stack/templates/terminal_assassin_web.txt` | 96, 193 | native script set; unchanged semantics (1 on `precision_start`, 0 on `commit`) |
+| `ops/ro-stack/quest-runtime/assassin-adapter.mjs` | 148 | `ASSASSIN_SOURCE.variables` authority manifest |
+
+No read site was removed or added; the flag is still set/cleared at the same
+points, so restart/resume semantics are preserved. Live re-run of JOB_COMMIT:
+`set_reg_errors = 0`, `set_reg_error_after_fix = NO`, job change still exactly
+once.
+
+## D — RESTART / RESUME (PASS)
+
+Isolated `restart` scenario (`tools/p2i-native-quest-runtime/run-p2i-native-quest-acceptance.ps1`)
+on the second-job Assassin path, whose continuation depends on persisted state
+(`web_quest_runtime` phase, quest 8007, Frozen Heart 1008, char vars):
+
+1. Fixture a legitimate `FINAL_READY` checkpoint and persisted SERVER_AGENT
+   ownership; agent auto-loads (`IDLE_READY`).
+2. Capture checkpoint: `class=6`, item `1008=1`, quest `8007` ACTIVE, phase
+   `FINAL_READY`.
+3. Interrupt: release ownership, stop the isolated map-server, restart it.
+4. Restore: re-engage the agent; the checkpoint is byte-for-byte preserved
+   (same class/item/quest/phase) — no replay of earlier stages.
+5. Continue: `run_server_command terminal_assassin_sync commit` → `class 6→12`,
+   item `1008` consumed once, quest `8008` COMPLETE.
+
+`QUEST_RESTART_RESUME = PASS`; `OPENKORE_CONTROLLER_COUNT = 0`,
+`DUAL_AUTHORITY = 0`.
+
+## A / B — REMAINING OPEN (no new implementation this pass)
+
+**A — Eden 26/40 route content.** Reuse audit before adding any route data:
+
+1. NAV4 native navigation (`start_navigation`, `walk_exact_path`): execution
+   engine exists; it consumes explicit routes.
+2. PA scripted transport route source (`eden-course-a.json`): contains
+   `moc_para01`/`moc_fild11` waypoints only.
+3. Portal graph / portal tables (`openkore/tables/portals.txt`,
+   `buildPhysicalMapGraph`): usable to compute inter-map hops, but not yet
+   compiled into per-step waypoint arrays.
+4. Accepted Eden12 content: covers `7128-7132` only.
+5. rAthena map/NPC/warp scripts: warp coordinates exist, not a routable route.
+6. OpenKore routes (last reference): dynamic `move` only; no static waypoints.
+
+No new route segment was authored, so no provenance table is claimed. The
+bounded next step is to compile portal-graph hops + warp targets into canonical
+route waypoints (or add a generic destination-resolved sequence navigation step).
+
+**B — Objective executors.** The bounded reuse audit from the previous pass
+stands: `NO_KILL_ROUTE`, threat-avoid `GO_MAP` and `SUPPLY` are each
+`MINIMAL_GENERIC_EXTENSION` over existing navigation / `service_*` /
+`run_server_command` primitives. Not implemented this pass; no job-specific PA
+action was added.
+
+## DELTA
+
+```
+OLD_ASSASSIN_VARIABLE = terminal_assassin_precision_active
+NEW_ASSASSIN_VARIABLE = terminal_assassin_precision
+SET_REG_ERROR_AFTER_FIX = NO
+QUEST_RESTART_RESUME = PASS
+
+EDEN_26 = OPEN   EDEN_40 = OPEN
+NO_KILL_ROUTE_EXECUTOR = OPEN
+THREAT_AVOID_GO_MAP_EXECUTOR = OPEN
+SUPPLY_PREREQUISITE_EXECUTOR = OPEN
+EDEN_TASK = OPEN
+JOB_QUEST_STAGE_ACTION = OPEN
+
+OPENKORE_CONTROLLER_COUNT_DURING_PROOF = 0
+DUAL_AUTHORITY = 0
+UNKNOWN_TRANSPORT_COUNT = 0
+
+P2E_OPENKORE_DEPENDENT_BEFORE = 6
+P2E_OPENKORE_DEPENDENT_AFTER  = 6
+```
+
+## FINAL DECISION (THIRD PASS)
+
+`P2I_QUEST_CAPABILITY_BLOCKER`
+
+The Assassin defect is fixed and restart/resume is proven; Eden 26/40 route
+content and the three generic objective executors remain bounded OPEN. No
+production change.
