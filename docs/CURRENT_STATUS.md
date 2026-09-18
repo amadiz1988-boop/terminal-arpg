@@ -13,6 +13,32 @@
 - 現行工程優先序仍以 `docs/openkore-exit-source-of-truth.md` 為唯一依據。
 - 本節不描述實作細節；規劃內容見 `docs/PROJECT_ROADMAP.md`。
 
+## 2026-09-17 GOV2 世代歸檔治理閉環
+
+- 確認並凍結專案世代邊界，唯一依據 `docs/PROJECT_GENERATIONS.md`：
+  - `PRE_RATHENA_TERMINAL_ARPG` = `c98a399..4030fb8`，`ARCHIVED / HISTORICAL_REFERENCE_ONLY`。
+  - `RO_TRANSITIONAL_GENERATION` = `9b2adee..a23ab22`，`TRANSITIONAL / NON_CURRENT`，不是 pre-rAthena 的一部分，GOV2 不刪除、不歸檔。
+  - `CURRENT_RO_ARCHITECTURE` = `696e516`（正式 RO pivot）／`1e72c70`（rAthena + OpenKore runtime）以降。
+- 建立 annotated tag `archive/pre-rathena-terminal-arpg-v0`，精確指向 `4030fb846989a92b31447606817613abe24b4b34`。`04081c5` 已移除的舊 ARPG 實作不進行第二次刪除。
+- 依賴稽核（唯讀）：現行 HEAD 無 `game/{simulation,core,economy,items,modifiers,progression}`；runtime/build/test legacy reference 皆為 0；35 個本地／遠端分支與 23 個註冊 worktree 全部為 `CURRENT`；無 pre-rAthena 或 transitional worktree。
+- Reuse gate 的 `legacyProject` 以 `LEGACY_REUSE_SCOPE` 收斂；`PRE_RATHENA_TERMINAL_ARPG` 不在預設 legacy reuse scope。OpenKore（`OPENKORE_REMOVED = NO`）、rAthena native、Current Project reuse 與 approved legacy/reference 均維持不變。
+- 本輪只變更治理文件，未刪除任何 source／branch／worktree，未清理 dirty `terminal-arpg` 工作樹。
+
+## 2026-09-17 GOV3 測試執行效率政策
+
+- 新增 canonical policy `docs/TEST_EXECUTION_POLICY.md`，原則為「Test from the nearest legal reproducible state.」「Accelerate preconditions; never fake the behavior under test.」。
+- 明文規範 precondition acceleration、禁止偽造被測結果、測試分層、event/state-driven wait、`SKIPPED_PREREQUISITE`、最多一次 corrective rerun、harness lifecycle 與時間／token 效率目標。
+- `AGENTS.md` 與 `WORKSPACE_INDEX.md` 只加入指標與 exact path；Player-flow First 驗收與 Representative Evidence Gate 語意不變。
+- 本輪只變更治理文件與治理測試，未修改 runtime、production、Dashboard、PA scheduler 或任何 feature 行為。
+
+## 2026-09-18 GOV4 Autonomous Character 架構守則
+
+- 新增 canonical guardrail `docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md`，為 AC1／AC1R、Life Director、Social Director、Persistent Life、Diary／LLM 與 100／500／1000-character scaling 的 authoritative architecture policy。
+- 文件定義 24 條 HARD RULES：rAthena 唯一 world authority、intent/execution 分離、asynchronous only、LLM 不得進入 real-time decision path、HUMAN_PLAYER autonomy 必須 opt-in、safety 高於 personality、禁止 real-time O(N²) social scan、staggered scheduling、backpressure、failure isolation、performance budget、1000-character feasibility gate、Event Ledger 只存事實、bounded relationship history、source provenance、rollback、observability、cost control 與 phase architecture review。
+- `AGENTS.md`、`WORKSPACE_INDEX.md`、`docs/autonomous-character/00-AUTONOMOUS_CHARACTER_V1_INDEX.md` 只加入強制指標與 exact path；完整條文不重複。
+- 併入 AC1／AC1R canonical docs lineage，並確認既有 AC1 文件與 guardrail 無矛盾；`REFERENCES.md` 沿用既有 provenance ledger。
+- 本輪只變更治理文件與治理測試，未修改 runtime、production、Dashboard 或任何 AC behavior 邏輯。
+
 ## 2026-09-17 UI1 玩家道具說明清理與紙娃娃攻擊同步
 
 - 玩家端道具說明不再顯示 `Item ID`、`原廠…` 來源／美術註記與通用「目前無法裝備」。內部 metadata（ItemID、asset role、provenance label）仍保留在 view model，GM／`?debugAssets`／`window.RO_ITEM_DEBUG` 可繼續查看；消耗品、材料、任務道具與 ETC 一律不顯示裝備限制，只有裝備類且有伺服器提供之自然語言限制時才顯示（例如「限定初心者／超級初心者使用」）。

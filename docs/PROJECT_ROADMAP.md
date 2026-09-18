@@ -195,6 +195,7 @@ Do not create parallel simulation systems.
 | Current status snapshot | `docs/CURRENT_STATUS.md` |
 | Actionable task list | `docs/TODO.md` |
 | Legacy RO milestone roadmap (superseded) | `docs/ROADMAP.md` |
+| Project generation boundaries / legacy reuse scope | `docs/PROJECT_GENERATIONS.md` |
 
 Governance rule: documentation explains the program; it does not replace code,
 tests, or locked sources. If a status document conflicts with repository

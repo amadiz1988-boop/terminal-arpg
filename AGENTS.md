@@ -16,6 +16,29 @@ Roadmap / future work index（規劃狀態與 `IMPLEMENTATION_AUTHORIZED` 的唯
 docs/PROJECT_ROADMAP.md；詳細未來系統：docs/roadmap/。
 `PLANNED` 不代表已授權實作。
 
+## 專案世代邊界（Project Generations）
+
+專案世代分類的唯一依據：`docs/PROJECT_GENERATIONS.md`。本節只列摘要，不複製完整定義。
+
+```text
+PRE_RATHENA_TERMINAL_ARPG = c98a399..4030fb8
+  STATUS: ARCHIVED / HISTORICAL_REFERENCE_ONLY
+  TAG:    archive/pre-rathena-terminal-arpg-v0
+  WORKTREE / ROUTING / DEFAULT SEARCH: NONE
+  REUSE:  NOT IN DEFAULT LEGACY_REUSE_SCOPE
+
+RO_TRANSITIONAL_GENERATION = 9b2adee..a23ab22
+  STATUS: TRANSITIONAL / NON_CURRENT
+  NOT part of PRE_RATHENA_TERMINAL_ARPG; NOT an active workline
+
+CURRENT_RO_ARCHITECTURE = 696e516 onward (formal pivot)
+                         1e72c70 onward (rAthena / OpenKore runtime)
+```
+
+`PRE_RATHENA_TERMINAL_ARPG` 不得作為現行 reusable architecture、runtime authority
+或 architecture precedent；除 Project Control 明確授權 historical research 外，
+不得搜尋或重用其程式碼。
+
 ## Routing First 鐵律
 
 ### Routing Bootstrap — Canonical Path Derivation
@@ -71,6 +94,8 @@ A runtime or source worktree does **not** need local copies of governance docume
 - `terminal-arpg/WORKSPACE_INDEX.md`
 - `terminal-arpg/docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md`
 - `terminal-arpg/docs/testing-fixture-policy.md`
+- `terminal-arpg/docs/TEST_EXECUTION_POLICY.md`
+- `terminal-arpg/docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md`
 - `terminal-arpg/docs/openkore-exit-source-of-truth.md`
 
 Rules:
@@ -242,6 +267,48 @@ Native Client、OpenKore、packet、UI、`status.json`、`.cmd` 與 `.result` �
 
 每次使用測試加速，必須在 runtime evidence、`RESULTS.md` 或 Roadmap 標記 `TEST ACCELERATION`，並記錄加速原因、加速前真實證據、被調整的環境條件、仍由真實系統產生的結果，以及對 production validity 的影響。完整決策與範例見 `.agents/skills/nearest-valid-test-state/SKILL.md`。
 
+## Test Execution Efficiency 鐵律（GOV3）
+
+Canonical policy：`docs/TEST_EXECUTION_POLICY.md`。
+
+```text
+Test from the nearest legal reproducible state.
+Accelerate preconditions; never fake the behavior under test.
+```
+
+- 前置條件可用合法 fixture／已知狀態直接建立，但被測行為必須由真實 authoritative runtime 產生，不得注入假 event 或直接建立預期結果。
+- 前置階段失敗時，dependent 階段必須標記 `SKIPPED_PREREQUISITE`，不得空等或繼續。
+- 無新證據下，失敗 acceptance 最多允許一次 corrective rerun；再失敗即 STOP 診斷。
+- 長流程 harness 必須串流進度與 heartbeat，具 per-stage timeout、overall deadline，並清理 child process／socket。
+- 測試依 focused deterministic → bounded integration → ONE final player-flow acceptance 分層；不得以完整 player flow 當主要除錯手段。
+
+完整 10 條規則、時間／token 效率目標與 harness 要求只在 `docs/TEST_EXECUTION_POLICY.md` 定義，本節不複製。
+
+## Autonomous Character Architecture Guardrails 鐵律（GOV4）
+
+Canonical guardrail：`docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md`。
+
+任何 Autonomous Character、AC1／AC1R、Life Director、Social Director、Persistent Life、Diary／LLM integration 或 100／500／1000-character scaling workline 開始前，**必須先讀取**上述 canonical guardrail，並將其視為該領域的 authoritative architecture policy。
+
+```text
+The autonomous-character system must remain replaceable, asynchronous,
+low-frequency, bounded, observable, and unable to block the RO world.
+```
+
+重點硬規則（完整 24 條只以 canonical guardrail 為準）：
+
+- rAthena 永遠是唯一 world authority；Life Director／Social Director 不得成為第二個 world authority。
+- Life Director 只決定 high-level intent；低階執行屬 Persistent Agent。
+- rAthena 不得同步等待 Life Director、Social Director、LLM、Diary 或任何外部 AI service。
+- LLM 不得進入 real-time decision path；routine behavior 必須在 LLM disabled 下可運作。
+- HUMAN_PLAYER autonomy 必須 opt-in；玩家 disconnect 不得自動啟用 offline life autonomy；玩家手動控制永遠覆蓋 Life Director。
+- Safety／Survival Authority 永遠高於 personality 與 Life Director。
+- 禁止 real-time O(N²) social scan；social candidate 必須來自 bounded set。
+- 必須有 100／500／1000 benchmark gate、failure isolation、replaceability、rollback 與 cost control。
+- AC2、Social Director、Diary／LLM 或 live rollout 前必須完成 architecture review。
+
+Canonical guardrail 若與其他 AC 文件衝突，以 canonical guardrail 為準；本節不複製完整條文。
+
 ## Pre-Implementation Reuse Gate 鐵律
 
 ```text
@@ -252,7 +319,8 @@ WITHOUT PRE_IMPLEMENTATION_REUSE_GATE = PASS
 新增 `NEW_FEATURE`、`NEW_SUBSYSTEM`、`NEW_CAPABILITY`、
 `NEW_EXTERNAL_DEPENDENCY`、`NEW_MAJOR_ALGORITHM`、
 `REPLACEMENT_OF_EXISTING_SUBSYSTEM` 前，必須先完成
-`PRE_IMPLEMENTATION_REUSE_GATE`：先查現行專案與 legacy，再查
+`PRE_IMPLEMENTATION_REUSE_GATE`：先查現行專案與 `LEGACY_REUSE_SCOPE` 內的
+approved legacy（定義見 `docs/PROJECT_GENERATIONS.md`），再查
 `ops/research/external-reuse-registry.json`；OpenKore 相關能力先查
 `docs/openkore-harvest-registry.md`（`OPENKORE_REMOVED = NO` 期間 OpenKore
 為 incumbent legacy reference）；最後才查外部生態。
@@ -314,6 +382,7 @@ Canonical schema、decision taxonomy、failure codes 與 evaluator 只在
 | 官方素材與產出資料 | `public/ro/`、`scripts/`、`THIRD_PARTY_NOTICES.md` |
 | 接手狀態與優先序 | `docs/CURRENT_STATUS.md`、`docs/TODO.md` |
 | Project Roadmap（長期方向、未來工作、授權狀態） | `docs/PROJECT_ROADMAP.md`、`docs/roadmap/` |
+| 專案世代與歸檔邊界（`LEGACY_REUSE_SCOPE`） | `docs/PROJECT_GENERATIONS.md` |
 
 文件可解釋程式，但不取代程式、測試或鎖定來源。現況文件若與程式不一致，先修正文件或建立稽核項目，再宣稱完成。
 

@@ -31,8 +31,10 @@ SHARED_GOVERNANCE_EXACT_PATHS:
   - terminal-arpg/WORKSPACE_INDEX.md
   - terminal-arpg/docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md
   - terminal-arpg/docs/testing-fixture-policy.md
+  - terminal-arpg/docs/TEST_EXECUTION_POLICY.md
   - terminal-arpg/docs/openkore-exit-source-of-truth.md
   - terminal-arpg/docs/PROJECT_ROADMAP.md
+  - terminal-arpg/docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md
 
 SHARED_SUPPORT_ROOTS:
   GATE1A_HARNESS: .tmp-pa-iso-runtime
@@ -67,6 +69,69 @@ Detailed future roadmap:   docs/roadmap/
 - Current engineering priority remains OpenKore Exit, tracked in
   `terminal-arpg/docs/openkore-exit-source-of-truth.md`.
 - Do NOT duplicate the roadmap text into worktrees; read the canonical path.
+
+---
+
+## Canonical Test Execution Policy
+
+```text
+Canonical Test Execution Policy: docs/TEST_EXECUTION_POLICY.md
+```
+
+- `docs/TEST_EXECUTION_POLICY.md` is the single canonical authority for
+  precondition acceleration, result-faking prohibition, test layering,
+  event-driven waiting, prerequisite skipping, rerun limits, harness lifecycle
+  and time / token efficiency targets.
+- It references `docs/testing-fixture-policy.md` for the Player-flow acceptance
+  taxonomy and does not redefine it.
+- Do NOT duplicate the full policy text into worktrees; read the canonical path.
+
+---
+
+## Canonical Autonomous Character Architecture Guardrails
+
+```text
+Canonical AC Architecture Guardrails:
+  docs/autonomous-character/AUTONOMOUS_ARCHITECTURE_GUARDRAILS.md
+```
+
+- The guardrail document is the single canonical authority for AC1／AC1R,
+  Life Director, Social Director, Persistent Life, Diary／LLM integration and
+  100／500／1000-character scaling architecture policy.
+- It defines 24 HARD RULES (rAthena world authority, intent/execution split,
+  asynchronous-only, LLM outside the real-time path, player-granted autonomy,
+  bounded social scans, staggering, failure isolation, cost control, rollback,
+  observability, provenance and the 1000-character feasibility gate).
+- Any Autonomous Character / Life Director / Social Director / Diary workline
+  MUST read it before design or implementation.
+- Do NOT duplicate the full guardrail text into worktrees; read the canonical path.
+
+---
+
+## Project Generation Routing Boundaries
+
+Canonical definition: `docs/PROJECT_GENERATIONS.md`.
+
+```text
+PRE_RATHENA_TERMINAL_ARPG:
+  STATUS:          ARCHIVED / HISTORICAL_REFERENCE_ONLY
+  REF:             git tag archive/pre-rathena-terminal-arpg-v0
+                   -> 4030fb846989a92b31447606817613abe24b4b34
+  WORKTREE:        none
+  ROUTING:         not a routing target
+  SEARCH_SCOPE:    not a default search target
+  REUSE:           NOT IN DEFAULT LEGACY_REUSE_SCOPE
+
+RO_TRANSITIONAL_GENERATION:
+  STATUS:          TRANSITIONAL / NON_CURRENT
+  RANGE:           9b2adee3b0da885c2ca4fcaa1dc57e9b8efd15fe
+                   .. a23ab22693d5b58bcffb070420e13401229bba17
+  ACTIVE_WORKLINE: NO
+  GOV2_ACTION:     not modified
+```
+
+Current worktrees listed below remain untouched. Do not add a routing target,
+worktree or source root for either generation.
 
 ---
 
