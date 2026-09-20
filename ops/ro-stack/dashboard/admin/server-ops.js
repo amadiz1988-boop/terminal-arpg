@@ -4,7 +4,7 @@
 import { characterHealthRank, compareCharacterHealth } from './server-ops-sort.mjs';
 const TABS = [
   ['overview', '總覽'], ['servers', '伺服器'], ['characters', '角色'], ['connectivity', '連線'],
-  ['web', 'Web 體驗'], ['webhealth', 'Web 體感'], ['resources', '系統資源'], ['events', '事件'],
+  ['web', 'Web 體驗'], ['webhealth', 'Web 體感'], ['diagnostic', 'Web 診斷中心'], ['resources', '系統資源'], ['events', '事件'],
 ];
 const ORIGINS = ['PLAYER', 'ADMIN', 'SYSTEM', 'UNKNOWN'];
 const ROLES = ['PRODUCTION', 'CANARY', 'TEST', 'UNKNOWN'];
@@ -18,6 +18,8 @@ const STATUS_LABELS = {
   DEGRADED: '降級', STALE: '資料過期', OFFLINE: '離線', UNKNOWN: '未知',
   DOWN: '停止', ERROR: '錯誤', FAILED: '失敗', QUARANTINED: '隔離',
   RECOVERING: '恢復中', SUCCESS: '成功', AVAILABLE: '可用', UNAVAILABLE: '不可用',
+  PASS: '通過', FAIL: '失敗', PARTIAL: '部分成功', BLOCKED: '已阻擋', NO_EVIDENCE: '無證據',
+  STALE_EVIDENCE: '證據過期', NOT_SUPPORTED: '未支援', CRITICAL: '嚴重',
   MOVEMENT: '移動', COMBAT: '戰鬥', ERROR_ONLY: '錯誤',
   PLAYER_OVERRIDE: '玩家指定', DEFAULT_POLICY: '預設政策', UNCLASSIFIED: '未分類',
   PLAYER: '玩家', WEB: 'Web', SERVER_AGENT: '伺服器代理', AUTO_FARM: '自動掛機',
@@ -37,6 +39,7 @@ const labelEvent = (value) => EVENT_LABELS[String(value ?? '').toUpperCase()] ??
 const state = {
   tab: (location.hash || '#overview').slice(1),
   status: null, health: null, characters: null, events: [],
+  diagnostic: { data: null, loading: false, error: null, status: 'ALL', functionKey: 'ALL', layer: 'ALL' },
   loading: 'loading', error: null, lastLoadedAt: null,
   search: '', busy: false, expanded: null,
   charActions: {},
@@ -208,7 +211,7 @@ function renderTop() {
 }
 function renderTabs() {
   el('tabs').innerHTML = TABS.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${label}</button>`).join('');
-  el('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; location.hash = `#${state.tab}`; renderTabs(); renderTop(); render(); if (state.tab === 'webhealth') void loadWebHealth(); }));
+  el('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; location.hash = `#${state.tab}`; renderTabs(); renderTop(); render(); if (state.tab === 'webhealth') void loadWebHealth(); if (state.tab === 'diagnostic') void loadDiagnostic(); }));
 }
 
 /* ---------- tables ---------- */
@@ -553,6 +556,91 @@ function renderWebHealth() {
     </tr></thead><tbody>${rows || '<tr><td colspan="10" class="empty">尚無資料</td></tr>'}</tbody></table></div>`;
 }
 
+/* ---------- read-only Web diagnostic center ---------- */
+function diagnosticValue(value) {
+  return value === null || value === undefined || value === '' ? '—' : String(value);
+}
+function diagnosticAge(value) {
+  return Number.isFinite(Number(value)) ? fmtAgo(Number(value)) : '—';
+}
+async function loadDiagnostic() {
+  if (state.diagnostic.loading) return;
+  state.diagnostic.loading = true; state.diagnostic.error = null; render();
+  try {
+    const result = await api('/api/admin/web-diagnostic/report');
+    if (!result.ok) throw Object.assign(new Error(result.body?.error ?? 'diagnostic report failed'), { status: result.status });
+    state.diagnostic.data = result.body;
+  } catch (error) {
+    state.diagnostic.error = { status: error.status ?? '—', message: error.message };
+  } finally {
+    state.diagnostic.loading = false; render();
+  }
+}
+async function copyDiagnosticReport() {
+  const markdown = state.diagnostic.data?.markdown;
+  if (!markdown) return;
+  try {
+    await navigator.clipboard.writeText(markdown);
+    pushEvent('INFO', 'web-diagnostic', 'Markdown 診斷報告已複製');
+  } catch (error) {
+    pushEvent('ERROR', 'web-diagnostic', `複製失敗: ${error.message}`);
+  }
+}
+function downloadDiagnosticJson() {
+  const report = state.diagnostic.data;
+  if (!report) return;
+  const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' });
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = href; anchor.download = `web-diagnostic-${new Date(report.generatedAt).toISOString().replace(/[:.]/g, '-')}.json`;
+  anchor.click(); URL.revokeObjectURL(href);
+  pushEvent('INFO', 'web-diagnostic', 'JSON 診斷報告已下載');
+}
+function renderDiagnostic() {
+  const d = state.diagnostic;
+  const report = d.data;
+  const header = `<h3>Web 診斷中心 <span class="muted">唯讀 · ${report ? esc(new Date(report.generatedAt).toLocaleString()) : '尚未載入'}</span></h3>
+    <div class="toolbar"><button class="action" data-diagnostic-refresh${d.loading ? ' disabled' : ''}>${d.loading ? '載入中…' : '重新整理'}</button>
+    <button class="action" data-diagnostic-copy${report ? '' : ' disabled'}>複製 Markdown</button><button class="action" data-diagnostic-download${report ? '' : ' disabled'}>下載 JSON</button></div>`;
+  if (!report) return `${header}${d.error ? `<div class="errorbox">載入失敗 · HTTP ${esc(d.error.status)} · ${esc(d.error.message)}</div>` : '<div class="panel empty">正在建立唯讀診斷報告…</div>'}`;
+  const statuses = ['ALL', 'PASS', 'FAIL', 'PARTIAL', 'DEGRADED', 'BLOCKED', 'NO_EVIDENCE', 'STALE_EVIDENCE', 'NOT_SUPPORTED'];
+  const functions = ['ALL', ...(report.functionRegistry ?? []).map((entry) => entry.functionKey)];
+  const layers = ['ALL', ...(report.actionTraceSummary?.layers ?? [])];
+  const matrix = (report.functionMatrix ?? []).filter((entry) =>
+    (d.status === 'ALL' || entry.status === d.status)
+    && (d.functionKey === 'ALL' || entry.functionKey === d.functionKey)
+    && (d.layer === 'ALL' || entry.failureLayer === d.layer));
+  const rows = matrix.map((entry) => `<tr class="${entry.status === 'FAIL' ? 'abnormal' : ''}">
+    <td><strong>${esc(entry.zhTWLabel)}</strong><br><span class="muted mono">${esc(entry.functionKey)}</span></td><td>${badge(entry.status)}</td>
+    <td>${esc(fmtWhen(entry.recentSuccessAt))}</td><td>${esc(fmtWhen(entry.recentFailureAt))}</td>
+    <td>${esc(entry.character?.name ?? '—')}${entry.character?.charId ? `<br><span class="muted">#${esc(entry.character.charId)}</span>` : ''}</td>
+    <td>${esc(diagnosticValue(entry.failureLayer))}</td><td class="mono">${esc(diagnosticValue(entry.errorCode))}</td>
+    <td>${esc(diagnosticValue(entry.firstBrokenTransition))}</td><td class="num">${esc(diagnosticValue(entry.playerPerceivedP95))}</td>
+    <td class="num">${esc(diagnosticValue(entry.serverP95))}</td><td>${esc(diagnosticAge(entry.evidenceAgeMs))}</td>
+    <td class="mono">${esc(diagnosticValue(entry.traceId))}</td><td>${esc(diagnosticValue(entry.commandStatus))}<br><span class="muted">Controller=${esc(diagnosticValue(entry.controllerCommandCreated))} · Native=${esc(diagnosticValue(entry.nativeReceived))}</span></td><td>${esc(diagnosticValue(entry.evidenceSource))}</td></tr>`).join('');
+  const errors = (report.recentErrors ?? []).map((entry) => `<tr><td>${esc(fmtWhen(entry.occurredAt))}</td><td>${esc(entry.characterName ?? '—')} ${entry.charId ? `#${esc(entry.charId)}` : ''}</td><td>${esc(entry.functionKey ?? entry.action ?? '—')}</td><td>${esc(diagnosticValue(entry.httpStatus))}</td><td class="mono">${esc(entry.errorCode)}</td><td>${esc(entry.failureLayer)}</td><td>${esc(entry.firstBrokenTransition)}</td><td>${esc(diagnosticValue(entry.commandStatus))}<br><span class="muted">Controller 建立：${esc(diagnosticValue(entry.controllerCommandCreated))} · Native 收到：${esc(diagnosticValue(entry.nativeReceived))}</span></td><td>${esc(entry.evidenceSource)}</td></tr>`).join('');
+  const routes = (report.routeDiagnostic ?? []).map((route) => `<tr><td>${esc(route.sourceMap)}</td><td>${esc(route.targetMap)}</td><td>${badge(route.farmEligible ? 'YES' : 'NO')}</td><td>${badge(route.routeFound ? 'YES' : 'NO')}</td><td>${esc(diagnosticValue(route.reason))}</td><td>${esc(route.source)}</td></tr>`).join('');
+  const services = (report.runtimeHealth?.services ?? []).map((service) => `<div class="row"><span>${esc(service.name)}</span><span>${dot(service.health)} ${esc(service.health)} · PID ${esc(diagnosticValue(service.pid))} · listener ${esc(diagnosticValue(service.listenerCount))}</span></div>`).join('');
+  const db = report.dbPool ?? {};
+  return `${header}
+    <div class="panel"><div class="kv"><div class="row"><span>整體狀態</span><strong>${badge(report.overall.status)} ${esc((report.overall.reasons ?? []).join('；'))}</strong></div>
+    <div class="row"><span>報告邊界</span><span>errors ${esc(report.reportBounds?.maxFailures)} · actions ${esc(report.reportBounds?.maxImportantActions)} · trace ${esc(report.reportBounds?.maxTraceEvents)}</span></div>
+    <div class="row"><span>Action Trace</span><span>${badge(report.actionTraceSummary?.status === 'READY' ? 'PASS' : 'NO_EVIDENCE')} ${esc(report.actionTraceSummary?.message ?? '已接入')}</span></div></div></div>
+    <h3>Runtime 與效能</h3><div class="panel"><div class="kv">${services}<div class="row"><span>OpenKore</span><span>${esc(diagnosticValue(report.runtimeHealth?.openKoreCount))}</span></div>
+    <div class="row"><span>Web Experience</span><span>${esc(report.performance?.webExperience?.status ?? report.performance?.status ?? 'NO_EVIDENCE')}</span></div>
+    <div class="row"><span>Event Loop p95</span><span>${esc(diagnosticValue(report.performance?.eventLoopP95))} ms</span></div>
+    <div class="row"><span>DB Pool</span><span>${esc(db.status ?? 'NO_EVIDENCE')} · active ${esc(diagnosticValue(db.active))}/${esc(diagnosticValue(db.limit))} · idle ${esc(diagnosticValue(db.idle))} · waiting ${esc(diagnosticValue(db.waiting))}</span></div></div></div>
+    <h3>功能矩陣</h3><div class="toolbar"><label>狀態</label><select data-diagnostic-status>${statuses.map((value) => `<option value="${value}"${value === d.status ? ' selected' : ''}>${esc(labelStatus(value))}</option>`).join('')}</select>
+    <label>功能</label><select data-diagnostic-function>${functions.map((value) => `<option value="${esc(value)}"${value === d.functionKey ? ' selected' : ''}>${esc(value)}</option>`).join('')}</select>
+    <label>失敗層</label><select data-diagnostic-layer>${layers.map((value) => `<option value="${esc(value)}"${value === d.layer ? ' selected' : ''}>${esc(value)}</option>`).join('')}</select><span class="count">${matrix.length} / ${(report.functionMatrix ?? []).length}</span></div>
+    <div class="table-wrap"><table class="grid"><thead><tr><th>功能</th><th>狀態</th><th>最近成功</th><th>最近失敗</th><th>角色</th><th>失敗層</th><th>錯誤碼</th><th>FIRST_BROKEN_TRANSITION</th><th>玩家 p95</th><th>Server p95</th><th>Evidence Age</th><th>Trace ID</th><th>命令鏈</th><th>來源</th></tr></thead><tbody>${rows || '<tr><td colspan="14" class="empty">沒有符合篩選條件的證據</td></tr>'}</tbody></table></div>
+    <h3>近期錯誤</h3><div class="table-wrap"><table class="grid"><thead><tr><th>時間</th><th>角色</th><th>功能</th><th>HTTP</th><th>錯誤碼</th><th>失敗層</th><th>FIRST_BROKEN_TRANSITION</th><th>命令鏈</th><th>來源</th></tr></thead><tbody>${errors || '<tr><td colspan="9" class="empty">目前沒有錯誤證據</td></tr>'}</tbody></table></div>
+    <h3>路由診斷</h3><div class="table-wrap"><table class="grid"><thead><tr><th>來源</th><th>目標</th><th>可掛機</th><th>找到路線</th><th>原因</th><th>證據來源</th></tr></thead><tbody>${routes}</tbody></table></div>
+    <h3>資料品質與版本來源</h3><div class="panel"><div class="kv"><div class="row"><span>角色資料</span><span>${esc(JSON.stringify(report.characterDataQuality))}</span></div>
+    ${(report.knownGaps ?? []).map((gap) => `<div class="row"><span>${esc(gap.code)}</span><span>${esc(gap.description)}</span></div>`).join('')}
+    ${Object.entries(report.versionProvenance ?? {}).map(([key, value]) => `<div class="row"><span>${esc(key)}</span><span class="mono">${esc(diagnosticValue(value))}</span></div>`).join('')}</div></div>`;
+}
+
 function renderResources() {
   const host = state.status?.hostMetrics, procs = state.health?.procs ?? {};
   let rows = PROCESS_ROLES.map((role) => ({ role, p: procs[role] }));
@@ -600,7 +688,7 @@ function renderError() {
 function render() {
   if (state.loading === 'loading' && !state.status) return renderLoading();
   if (state.loading === 'error' && !state.status) return renderError();
-  const views = { overview: renderOverview, servers: renderServers, characters: renderCharacters, connectivity: renderConnectivity, web: renderWeb, webhealth: renderWebHealth, resources: renderResources, events: renderEvents };
+  const views = { overview: renderOverview, servers: renderServers, characters: renderCharacters, connectivity: renderConnectivity, web: renderWeb, webhealth: renderWebHealth, diagnostic: renderDiagnostic, resources: renderResources, events: renderEvents };
   el('view').innerHTML = (views[state.tab] ?? renderOverview)();
   wireSortHandlers(); wireViewHandlers();
 }
@@ -653,6 +741,12 @@ function wireViewHandlers() {
     if (weHealth.expanded) void loadWebHealthDetail(id);
     else render();
   }));
+  document.querySelector('[data-diagnostic-refresh]')?.addEventListener('click', () => void loadDiagnostic());
+  document.querySelector('[data-diagnostic-copy]')?.addEventListener('click', () => void copyDiagnosticReport());
+  document.querySelector('[data-diagnostic-download]')?.addEventListener('click', downloadDiagnosticJson);
+  document.querySelector('[data-diagnostic-status]')?.addEventListener('change', (event) => { state.diagnostic.status = event.target.value; render(); });
+  document.querySelector('[data-diagnostic-function]')?.addEventListener('change', (event) => { state.diagnostic.functionKey = event.target.value; render(); });
+  document.querySelector('[data-diagnostic-layer]')?.addEventListener('change', (event) => { state.diagnostic.layer = event.target.value; render(); });
   const evs = el('evsev'), evc = el('evcomp'), evr = el('evrange');
   if (evs) evs.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), sev: evs.value }; render(); });
   if (evc) evc.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), comp: evc.value }; render(); });
@@ -751,8 +845,8 @@ async function refresh(force = false) {
 
 /* ---------- boot ---------- */
 el('search').addEventListener('input', () => { state.search = el('search').value; render(); });
-window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(([k]) => k === t)) { state.tab = t; renderTabs(); renderTop(); render(); if (state.tab === 'webhealth') void loadWebHealth(); } });
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(([k]) => k === t)) { state.tab = t; renderTabs(); renderTop(); render(); if (state.tab === 'webhealth') void loadWebHealth(); if (state.tab === 'diagnostic') void loadDiagnostic(); } });
 if (!TABS.some(([k]) => k === state.tab)) state.tab = 'overview';
 renderTabs(); renderLoading();
-(async () => { await loadJobNames(); refresh(true); if (state.tab === 'webhealth') void loadWebHealth(); })();
-setInterval(() => { if (!state.busy) refresh(); if (state.tab === 'webhealth') void loadWebHealth(); }, 10_000);
+(async () => { await loadJobNames(); refresh(true); if (state.tab === 'webhealth') void loadWebHealth(); if (state.tab === 'diagnostic') void loadDiagnostic(); })();
+setInterval(() => { if (!state.busy) refresh(); if (state.tab === 'webhealth') void loadWebHealth(); if (state.tab === 'diagnostic') void loadDiagnostic(); }, 10_000);

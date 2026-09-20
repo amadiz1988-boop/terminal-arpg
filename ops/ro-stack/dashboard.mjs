@@ -158,6 +158,9 @@ import {
 } from './web-experience/production-telemetry.mjs';
 import { createExperienceHealth } from './web-experience/experience-health.mjs';
 import {
+  buildDiagnosticReport,
+} from './web-diagnostic.mjs';
+import {
   addWebLatencyDuration,
   runWithWebLatencyTrace,
   withWebLatencyStage,
@@ -4727,6 +4730,190 @@ async function listAdminCharacters(limit = 200) {
   }));
 }
 
+// ADMIN_WEB_DIAGNOSTIC_REPORT_V1: read-only projection over the existing
+// command queue, Event Ledger, Web Experience RUM and Ops control-plane. It
+// deliberately does not execute an action or create a second trace engine.
+const ADMIN_DIAGNOSTIC_ACCEPTED_CHECKPOINT =
+  '68e7ce3badafb35c779f5168cff9c77ab718d815';
+const ADMIN_DIAGNOSTIC_NATIVE_CANDIDATE =
+  '5cfdca2c0e09005546b2e9a0cb7a14284f637e12';
+
+function diagnosticFunctionForAction(action) {
+  return {
+    start_farm: 'START_FARM',
+    stop_farm: 'STOP_FARM',
+    start_navigation: 'CHANGE_FARM_MAP',
+    use_item: 'USE_FLY_WING',
+    service_transport: 'SUPPLY_RETURN',
+    service_storage_deposit: 'SUPPLY_RETURN',
+    service_storage_withdraw: 'SUPPLY_RETURN',
+    skill_auto_attack: 'COMBAT_ATTACK',
+  }[String(action ?? '')] ?? null;
+}
+
+async function readDiagnosticCommandFailures() {
+  try {
+    const output = await sql(
+      'SELECT c.command_id,c.char_id,COALESCE(ch.name,\'\'),c.action,c.command_status,COALESCE(c.reason_code,\'\'),ROUND(UNIX_TIMESTAMP(c.requested_at)*1000),ROUND(UNIX_TIMESTAMP(COALESCE(c.confirmed_at,c.accepted_at))*1000) FROM persistent_agent_command c LEFT JOIN `char` ch ON ch.char_id=c.char_id WHERE c.command_status IN (\'REJECTED\',\'FAILED\') ORDER BY c.requested_at DESC LIMIT 100;',
+    );
+    return (output ? String(output).split(/\r?\n/).filter(Boolean) : []).map((line) => {
+      const [commandId, charId, characterName, action, commandStatus, errorCode, occurredAt] = line.split('\t');
+      const functionKey = diagnosticFunctionForAction(action);
+      return {
+        commandId,
+        charId: Number(charId),
+        characterName: characterName || null,
+        functionKey,
+        action,
+        commandStatus,
+        httpStatus: null,
+        errorCode: errorCode || 'UNKNOWN',
+        occurredAt: Number(occurredAt) || null,
+        firstBrokenTransition: commandStatus === 'REJECTED'
+          ? 'command dispatch → native acceptance'
+          : 'authoritative command result → reconcile',
+        evidenceSource: 'persistent_agent_command',
+        controllerCommandCreated: true,
+        nativeReceived: commandStatus !== 'REJECTED',
+      };
+    }).filter((entry) => entry.functionKey);
+  } catch (error) {
+    if (/persistent_agent_command.*(?:doesn\'t exist|does not exist)|Unknown table/i.test(String(error?.message ?? error))) return [];
+    throw error;
+  }
+}
+
+function knownStartFarmDiagnosticEvidence() {
+  // This is the accepted authoritative evidence supplied by Project Control.
+  // Timestamp is intentionally left unknown because the evidence record did
+  // not include one. The source distinction keeps it from becoming a fake
+  // current success or a source-candidate promotion.
+  return {
+    charId: 150075,
+    characterName: '蕭美琴',
+    functionKey: 'START_FARM',
+    action: 'start_farm',
+    httpStatus: 409,
+    errorCode: 'supply_route_unavailable',
+    failureLayer: 'CONTROLLER',
+    firstBrokenTransition: 'Dashboard queueCanaryAutomation → queueOwnershipCommand supply route precheck',
+    traceId: null,
+    evidenceSource: 'accepted authoritative task evidence',
+    commandStatus: 'NOT_CREATED',
+    controllerCommandCreated: false,
+    nativeReceived: false,
+    occurredAt: null,
+  };
+}
+
+async function buildDiagnosticRouteRows() {
+  const sourceMap = 'moc_pryd01';
+  const targets = ['mjolnir_07', 'pay_fild04'];
+  const graph = await serverAgentWarpGraph();
+  return targets.map((targetMap) => {
+    const eligibility = farmMapEligibility(targetMap);
+    const plan = planWebRelocation(graph, sourceMap, targetMap);
+    const routeFound = Boolean(plan?.route);
+    return {
+      sourceMap,
+      targetMap,
+      farmEligible: Boolean(eligibility.farmable),
+      relocationSupported: routeFound || plan?.reason === 'already_at_destination',
+      routeFound,
+      reason: routeFound ? null : String(plan?.reason ?? 'UNKNOWN').toUpperCase(),
+      source: 'persistent-agent/map-route.mjs + public/ro/data/map-info.json',
+    };
+  });
+}
+
+function diagnosticRuntimeHealth(opsStatus, openKoreCount = 0) {
+  const processByRole = opsStatus?.processes ?? {};
+  const processHealth = (role) => processByRole[role] ?? null;
+  const componentByName = new Map((opsStatus?.connectivity ?? []).map((entry) => [entry.component, entry]));
+  const service = (name, component, role = null) => ({
+    name,
+    health: componentByName.get(component)?.applicationHealth ?? 'UNKNOWN',
+    pid: processHealth(role)?.pid ?? null,
+    listenerCount: componentByName.get(component)?.networkHealth === 'HEALTHY' ? 1 : 0,
+    uptimeMs: processHealth(role)?.uptimeMs ?? null,
+  });
+  return {
+    services: [
+      service('Dashboard', 'DASHBOARD', 'dashboard'),
+      service('DB', 'DATABASE', 'mysqld'),
+      service('Login', 'LOGIN', 'login'),
+      service('Char', 'CHAR', 'char'),
+      service('Map', 'MAP', 'map'),
+    ],
+    openKoreCount,
+    sampledAt: opsStatus?.sampledAt ?? null,
+    source: 'ops-control-plane.mjs + existing runtime policy',
+  };
+}
+
+async function buildAdminDiagnosticReport() {
+  const [opsStatus, characters, commandFailures, webSnapshot, webRum, dbPool, routeDiagnostic] = await Promise.all([
+    opsControlPlane.buildStatus(),
+    listAdminCharacters(),
+    readDiagnosticCommandFailures(),
+    webExperienceTelemetry.snapshot({ window: '1h' }),
+    Promise.resolve(webExperienceHealth.snapshot({ window: '1h' })),
+    Promise.resolve(databasePool.metrics.snapshot('5m')),
+    buildDiagnosticRouteRows(),
+  ]);
+  const recentFailures = [...commandFailures, knownStartFarmDiagnosticEvidence()];
+  const webActions = webRum.actions ?? webSnapshot.actions ?? [];
+  const performance = {
+    status: webRum.overallStatus ?? 'NO_EVIDENCE',
+    webExperience: {
+      status: webRum.overallStatus ?? 'NO_EVIDENCE',
+      actions: webActions.slice(0, 10),
+      source: 'existing Web Experience / RUM ingest and aggregator',
+    },
+    eventLoopP95: eventLoopLagSummary().p95Ms,
+    dashboardRequests: requestMetricsSummary(),
+  };
+  const dataQuality = {
+    characterCount: characters.length,
+    liveCount: characters.filter((character) => character.freshness === 'LIVE').length,
+    staleCount: characters.filter((character) => character.freshness === 'STALE').length,
+    offlineCount: characters.filter((character) => character.freshness === 'OFFLINE').length,
+    unknownCount: characters.filter((character) => character.freshness === 'UNKNOWN').length,
+    quarantinedCount: characters.filter((character) => character.ownershipState === 'QUARANTINED' || character.runtimeState === 'QUARANTINED').length,
+  };
+  const knownGaps = [];
+  if (characters.some((character) => character.lastMovement?.gap)) knownGaps.push({ code: 'SAME_MAP_MOVEMENT_SOURCE_GAP', description: '同地圖 movement 尚未由 Event Ledger 提供完整 transition evidence' });
+  knownGaps.push({ code: 'TRACE_PROPAGATION_GAP', description: 'H Action Trace foundation 尚未接入本診斷 read model' });
+  if (!webActions.some((action) => Number(action.sampleCount) > 0)) knownGaps.push({ code: 'RUM_COMPONENT_GAP', description: '目前沒有足夠 Web Experience component evidence' });
+  if (routeDiagnostic.some((route) => route.reason === 'NO_DIRECT_ROUTE')) knownGaps.push({ code: 'ROUTE_FEASIBILITY_GAP', description: '部分來源地圖到目標地圖沒有 canonical direct route' });
+  const productionVersion = {
+    dashboardPid: process.pid,
+    dashboardSourceSha: webExperienceFileHashes['dashboard.mjs'] ?? null,
+    acceptedDashboardCheckpoint: ADMIN_DIAGNOSTIC_ACCEPTED_CHECKPOINT,
+    nativeMapServerSha: process.env.RATHENA_DEPLOYMENT_GIT_SHA ?? null,
+    nativeCandidateCommit: ADMIN_DIAGNOSTIC_NATIVE_CANDIDATE,
+    nativeCandidateDeployed: false,
+    deployedGitSha: process.env.WEB_DEPLOYMENT_GIT_SHA ?? null,
+    latestKnownDeployAt: process.env.WEB_DEPLOYMENT_AT ?? null,
+    openKoreCount: 0,
+    source: 'Dashboard file hash + deployment identity + runtime policy',
+  };
+  return buildDiagnosticReport({
+    generatedAt: Date.now(),
+    telemetry: { actions: webActions },
+    recentFailures,
+    runtimeHealth: diagnosticRuntimeHealth(opsStatus, 0),
+    performance,
+    dbPool,
+    routeDiagnostics: routeDiagnostic,
+    characters,
+    dataQuality,
+    knownGaps,
+    traceAdapterStatus: 'NOT_AVAILABLE',
+    productionVersion,
+  });
+}
+
 // --- ADMIN character agent controls (啟動角色自主 / 啟動掛機) ---------------
 // Reuses the existing SERVER_AGENT claim_agent activation and start_farm
 // command surface. The admin path NEVER creates a Web session, never spawns
@@ -9079,6 +9266,16 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         ...(await webExperienceTelemetry.snapshot({ window })),
         telemetryStatus: webExperienceTelemetry.status(),
+      });
+    }
+    // ADMIN_WEB_DIAGNOSTIC_REPORT_V1: compact read-only report. The same
+    // endpoint serves the UI, Markdown copy action and bounded JSON download.
+    if (url.pathname === '/api/admin/web-diagnostic/report' && request.method === 'GET') {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      const report = await buildAdminDiagnosticReport();
+      return json(response, 200, report, {
+        'cache-control': 'private, no-store',
       });
     }
     const webExperienceActionMatch = url.pathname.match(

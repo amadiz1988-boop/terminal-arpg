@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-09-20 Admin Web 唯讀診斷報告候選
+
+- 在 `68e7ce3badafb35c779f5168cff9c77ab718d815` 建立隔離候選，重用既有 Web Experience／RUM、DB pool、request metrics、Server-Timing、Character Admin、Event Ledger、runtime health 與 route planner，新增有界、敏感資訊遮罩的唯讀診斷報告及管理頁功能矩陣。
+- `START_FARM` 對角色 `蕭美琴`（char_id `150075`）依已接受證據固定呈現 `FAIL`：HTTP 409、`supply_route_unavailable`，第一個斷點為 `Dashboard queueCanaryAutomation → queueOwnershipCommand supply route precheck`；Controller 未建立 command，Native 未收到 command。
+- 現行 B／H 工作線與 `dashboard.mjs`、`server-ops.js` 有共享檔案碰撞，候選不得直接部署。Production、DB、遊戲狀態、rAthena 與 Dashboard runtime 均未變更，待 Project Control 解決碰撞後執行 Dashboard-only 可控部署及 Browser 驗收。
+
 ## Future Roadmap
 
 長期方向與未來工作的唯一入口是 `docs/PROJECT_ROADMAP.md`；詳細未來系統置於 `docs/roadmap/`。以下僅為指標，不是現行實作狀態，且不代表已授權實作。
