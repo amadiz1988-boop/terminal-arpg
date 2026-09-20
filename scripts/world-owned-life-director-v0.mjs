@@ -31,6 +31,8 @@ export const DecisionReasonCode = Object.freeze({
   SUPPLY_COMPLETE: 'SUPPLY_COMPLETE',
   DANGER_DETECTED: 'DANGER_DETECTED',
   RECOVERY_COMPLETE: 'RECOVERY_COMPLETE',
+  GOAL_BLOCKED: 'GOAL_BLOCKED',
+  QUEST_SESSION_COMPLETE: 'QUEST_SESSION_COMPLETE',
   PLAYER_CONTROL_FORBIDDEN: 'PLAYER_CONTROL_FORBIDDEN',
 });
 
@@ -238,6 +240,26 @@ export function applyLifeDirectorEvent(state, event = {}) {
   if (type === 'RECOVER_COMPLETE') {
     if (state.CURRENT_MACRO_GOAL !== MacroGoal.RECOVER) throw new Error('RECOVERY_NOT_ACTIVE');
     const next = resumeParent(state, DecisionReasonCode.RECOVERY_COMPLETE, type);
+    return { state: next, decision: next.LAST_DECISION, accepted: true };
+  }
+  if (type === 'GOAL_BLOCKED') {
+    const next = appendDecision(state, {
+      eventType: type,
+      selectedAction: 'GOAL_BLOCKED',
+      reasonCodes: [DecisionReasonCode.GOAL_BLOCKED],
+      cause: event.cause ?? 'GOAL_BLOCKED',
+      mutated: false,
+    });
+    return { state: next, decision: next.LAST_DECISION, accepted: true };
+  }
+  if (type === 'QUEST_SESSION_COMPLETE') {
+    const next = appendDecision(state, {
+      eventType: type,
+      selectedAction: 'QUEST_SESSION_COMPLETE',
+      reasonCodes: [DecisionReasonCode.QUEST_SESSION_COMPLETE],
+      cause: event.cause ?? 'QUEST_SESSION_COMPLETE',
+      mutated: false,
+    });
     return { state: next, decision: next.LAST_DECISION, accepted: true };
   }
   throw new TypeError(`UNSUPPORTED_LIFE_DIRECTOR_EVENT:${type}`);
