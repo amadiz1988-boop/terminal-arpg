@@ -4,7 +4,7 @@
 import { characterHealthRank, compareCharacterHealth } from './server-ops-sort.mjs';
 const TABS = [
   ['overview', '總覽'], ['servers', '伺服器'], ['characters', '角色'], ['connectivity', '連線'],
-  ['web', 'Web 體驗'], ['resources', '系統資源'], ['events', '事件'],
+  ['web', 'Web 體驗'], ['webhealth', 'Web 體感'], ['resources', '系統資源'], ['events', '事件'],
 ];
 const ORIGINS = ['PLAYER', 'ADMIN', 'SYSTEM', 'UNKNOWN'];
 const ROLES = ['PRODUCTION', 'CANARY', 'TEST', 'UNKNOWN'];
@@ -208,7 +208,7 @@ function renderTop() {
 }
 function renderTabs() {
   el('tabs').innerHTML = TABS.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${label}</button>`).join('');
-  el('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; location.hash = `#${state.tab}`; renderTabs(); renderTop(); render(); }));
+  el('tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; location.hash = `#${state.tab}`; renderTabs(); renderTop(); render(); if (state.tab === 'webhealth') void loadWebHealth(); }));
 }
 
 /* ---------- tables ---------- */
@@ -446,6 +446,113 @@ function renderWeb() {
       ${th('web', 'name', 'Check')}${th('web', 'health', 'Health')}${th('web', 'httpStatus', 'HTTP', 'num')}${th('web', 'latencyMs', 'Latency', 'num')}${th('web', 'lastSuccessAt', 'Last success')}${th('web', 'lastFailureAt', 'Last failure')}${th('web', 'consecutiveFailures', 'Failures', 'num')}<th class="no-sort">Last error</th>
     </tr></thead><tbody>${body || '<tr><td colspan="8" class="empty">No checks</td></tr>'}</tbody></table></div>`;
 }
+/* ---------- Web Experience Health (real-user latency, WEB_REAL_USER_EXPERIENCE_V1) ---------- */
+const weHealth = { data: null, window: '5m', expanded: null, detail: {}, error: null, loading: false };
+function fmtLatency(ms) {
+  if (ms === null || ms === undefined) return '—';
+  const v = Number(ms);
+  if (!Number.isFinite(v) || v < 0) return '—';
+  return v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(2)} s`;
+}
+function healthTone(status) {
+  return status === 'HEALTHY' ? 'HEALTHY' : status === 'NO_DATA' ? 'UNKNOWN' : status === 'BAD' ? 'DOWN' : 'DEGRADED';
+}
+async function loadWebHealth(windowName = weHealth.window) {
+  weHealth.window = windowName;
+  weHealth.loading = true;
+  try {
+    const r = await api(`/api/admin/web-experience/health?window=${encodeURIComponent(windowName)}`);
+    if (!r.ok) throw Object.assign(new Error(r.body?.error ?? 'web experience health failed'), { status: r.status });
+    weHealth.data = r.body; weHealth.error = null;
+  } catch (error) {
+    weHealth.data = null; weHealth.error = { status: error.status ?? '—', message: error.message };
+  }
+  weHealth.loading = false;
+  render();
+}
+async function loadWebHealthDetail(actionId, windowName = weHealth.window) {
+  try {
+    const r = await api(`/api/admin/web-experience/health/${encodeURIComponent(actionId)}?window=${encodeURIComponent(windowName)}`);
+    if (r.ok) weHealth.detail[actionId] = r.body;
+  } catch {}
+  render();
+}
+const wehLayerLabels = {
+  requestRttMs: '請求往返時間',
+  serverMs: '我方伺服器',
+  stateConvergenceMs: '狀態收斂',
+  renderMs: '前端渲染',
+  playerPerceivedMs: '玩家體感',
+  networkBrowserWaitMs: '網路／瀏覽器等待',
+  frontendApplyMs: '前端套用',
+};
+const wehBottleneckLabels = {
+  SERVER: '伺服器',
+  NETWORK_BROWSER_WAIT: '網路／瀏覽器等待',
+  FRONTEND_APPLY: '前端處理',
+  SAMPLE_INSUFFICIENT: '樣本不足',
+};
+function renderWebHealthBreakdown(actionId) {
+  const detail = weHealth.detail[actionId];
+  if (!detail) return '<tr class="drawer"><td colspan="10"><div class="muted">載入診斷中…</div></td></tr>';
+  const layers = detail.diagnostic?.layers ?? [];
+  const current = detail.current ?? {};
+  const rows = layers.map((layer) => `<div class="row"><span>${esc(wehLayerLabels[layer.layer] ?? layer.layer)}${layer.layer === detail.diagnostic?.dominantLayer ? ' <span class="badge DEGRADED">主要延遲層</span>' : ''}</span><span>p50 ${fmtLatency(layer.p50)} · p95 ${fmtLatency(layer.p95)} · p99 ${fmtLatency(layer.p99)}</span></div>`).join('');
+  return `<tr class="drawer"><td colspan="10"><div class="kv">
+    <div class="row"><span>操作</span><span>${esc(current.displayName ?? actionId)} <span class="muted mono">${esc(actionId)}</span></span></div>
+    <div class="row"><span>Threshold profile</span><span>${esc(current.profile ?? '—')} · HEALTHY &lt; ${esc(current.thresholds?.healthyMs ?? '—')}ms · DEGRADED &lt; ${esc(current.thresholds?.degradedMs ?? '—')}ms · SLOW &lt; ${esc(current.thresholds?.slowMs ?? '—')}ms</span></div>
+    <div class="row"><span>Dominant layer</span><span>${esc(wehLayerLabels[detail.diagnostic?.dominantLayer] ?? detail.diagnostic?.dominantLayer ?? '—')}</span></div>
+    ${rows}
+    ${current.dataAge ? `<div class="row"><span>小地圖資料年齡</span><span>p50 ${fmtLatency(current.dataAge.p50)} · p95 ${fmtLatency(current.dataAge.p95)} · max ${fmtLatency(current.dataAge.max)}</span></div>` : ''}
+    <div class="row"><span>Last seen</span><span>${esc(fmtWhen(current.lastSeenAt))}${Number.isFinite(current.ageMs) ? ` (${fmtAgo(current.ageMs)})` : ''}</span></div>
+  </div></td></tr>`;
+}
+function renderWebHealth() {
+  const windowBar = ['5m', '1h'].map((w) => `<button class="action" data-weh-window="${w}"${weHealth.window === w ? ' disabled' : ''}>最近${w === '5m' ? ' 5 分鐘' : ' 1 小時'}</button>`).join(' ');
+  const head = `<h3>Web 體感 <span class="muted">玩家可見操作 · Rolling ${esc(weHealth.window)}</span></h3>`;
+  const toolbar = `<div class="toolbar"><label>視窗</label>${windowBar}<span class="count">${weHealth.data ? `overall ${esc(weHealth.data.overallStatus ?? 'NO_DATA')} · ${weHealth.data.totals?.sampleCount ?? 0} samples` : ''}</span>${weHealth.loading ? '<span class="muted">載入中…</span>' : ''}</div>`;
+  if (!weHealth.data) {
+    const err = weHealth.error;
+    return `${head}${toolbar}${err
+      ? `<div class="errorbox"><div>載入失敗 <span class="muted">HTTP ${esc(err.status)}</span></div><div class="muted">${esc(err.message)}</div><button class="action" data-weh-window="${esc(weHealth.window)}">Retry</button></div>`
+      : '<div class="panel empty">尚無真實體感資料（需啟用 Web Experience canary telemetry）。</div>'}`;
+  }
+  const observed = (weHealth.data.actions ?? []).filter((a) => Number(a.sampleCount) > 0);
+  const bottlenecks = observed.reduce((result, action) => {
+    const key = action.primaryBottleneck ?? 'SAMPLE_INSUFFICIENT';
+    result[key] = (result[key] ?? 0) + 1;
+    return result;
+  }, {});
+  const slowest = observed.slice().sort((left, right) => Number(right.p95 ?? -1) - Number(left.p95 ?? -1))[0];
+  const dashboard = weHealth.data.dashboard ?? {};
+  const db = weHealth.data.databasePool ?? {};
+  const summary = `<div class="panel"><div class="kv">
+    <div class="row"><span>目前 Web 體感</span><strong>${esc(weHealth.data.overallStatus ?? 'NO_DATA')}</strong></div>
+    <div class="row"><span>主要瓶頸</span><span>網路／瀏覽器 ${bottlenecks.NETWORK_BROWSER_WAIT ?? 0} 項 · 伺服器 ${bottlenecks.SERVER ?? 0} 項 · 前端 ${bottlenecks.FRONTEND_APPLY ?? 0} 項</span></div>
+    <div class="row"><span>最慢功能</span><span>${slowest ? `${esc(slowest.displayName ?? slowest.actionId)} p95 ${fmtLatency(slowest.p95)}` : '樣本不足'}</span></div>
+    <div class="row"><span>Dashboard Event Loop p95</span><span>${fmtLatency(dashboard.eventLoop?.p95Ms)}</span></div>
+    <div class="row"><span>資料庫連線池</span><span>${esc(db.status ?? 'NO_DATA')} · 使用中 ${db.active ?? '—'} / ${db.limit ?? '—'} · Idle ${db.idle ?? '—'} · Waiting ${db.waiting ?? '—'}</span></div>
+    <div class="row"><span>DB Query p95 / Acquire p95</span><span>${fmtLatency(db.queryLatencyMs?.p95)} / ${fmtLatency(db.acquireLatencyMs?.p95)}</span></div>
+    <div class="row"><span>角色選擇 API p50 / p95</span><span>${fmtLatency(dashboard.requests?.['session-entry']?.p50Ms)} / ${fmtLatency(dashboard.requests?.['session-entry']?.p95Ms)}</span></div>
+  </div></div>`;
+  const rows = (weHealth.data.actions ?? []).map((a) => {
+    const expanded = weHealth.expanded === a.actionId;
+    const main = `<tr class="clickable" data-weh-row="${esc(a.actionId)}"><td><strong>${esc(a.displayName ?? a.actionId)}</strong><br><span class="muted mono">${esc(a.actionId)} · ${esc(a.trafficClass ?? 'FOREGROUND')}</span></td>
+      <td class="num">${fmtLatency(a.p50)}</td><td class="num">${fmtLatency(a.p95)}</td>
+      <td class="num">${fmtLatency(a.components?.serverMs?.p50)} / ${fmtLatency(a.components?.serverMs?.p95)}</td>
+      <td class="num">${fmtLatency(a.components?.networkBrowserWaitMs?.p50)} / ${fmtLatency(a.components?.networkBrowserWaitMs?.p95)}</td>
+      <td class="num">${fmtLatency(a.components?.frontendApplyMs?.p50)} / ${fmtLatency(a.components?.frontendApplyMs?.p95)}</td>
+      <td class="num">${a.successRate === null || a.successRate === undefined ? '—' : `${(a.successRate * 100).toFixed(1)}%`}</td>
+      <td class="num">${a.sampleCount ?? 0}</td><td>${esc(wehBottleneckLabels[a.primaryBottleneck] ?? '樣本不足')}</td><td>${dot(healthTone(a.status))} ${esc(a.status)}</td><td>${esc(fmtWhen(a.lastSeenAt))}</td>
+      <td><button class="link" data-weh-expand="${esc(a.actionId)}">${expanded ? '收起' : '診斷'}</button></td></tr>`;
+    return expanded ? main + renderWebHealthBreakdown(a.actionId) : main;
+  }).join('');
+  return `${head}${toolbar}${summary}
+    <div class="table-wrap"><table class="grid"><thead><tr>
+      <th class="no-sort">動作</th><th class="no-sort num">玩家體感 p50</th><th class="no-sort num">玩家體感 p95</th><th class="no-sort num">伺服器 p50 / p95</th><th class="no-sort num">網路／瀏覽器等待 p50 / p95</th><th class="no-sort num">前端套用 p50 / p95</th><th class="no-sort num">成功率</th><th class="no-sort num">樣本</th><th class="no-sort">主要耗時</th><th class="no-sort">狀態</th><th class="no-sort">最近一次</th><th class="no-sort">診斷</th>
+    </tr></thead><tbody>${rows || '<tr><td colspan="10" class="empty">尚無資料</td></tr>'}</tbody></table></div>`;
+}
+
 function renderResources() {
   const host = state.status?.hostMetrics, procs = state.health?.procs ?? {};
   let rows = PROCESS_ROLES.map((role) => ({ role, p: procs[role] }));
@@ -493,7 +600,7 @@ function renderError() {
 function render() {
   if (state.loading === 'loading' && !state.status) return renderLoading();
   if (state.loading === 'error' && !state.status) return renderError();
-  const views = { overview: renderOverview, servers: renderServers, characters: renderCharacters, connectivity: renderConnectivity, web: renderWeb, resources: renderResources, events: renderEvents };
+  const views = { overview: renderOverview, servers: renderServers, characters: renderCharacters, connectivity: renderConnectivity, web: renderWeb, webhealth: renderWebHealth, resources: renderResources, events: renderEvents };
   el('view').innerHTML = (views[state.tab] ?? renderOverview)();
   wireSortHandlers(); wireViewHandlers();
 }
@@ -526,7 +633,26 @@ function wireViewHandlers() {
     runAdminFarm(Number(b.dataset.agentFarm));
   }));
   document.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { state.filters[s.dataset.filter] = s.value; render(); }));
+  document.querySelector('[data-clear-character-filters]')?.addEventListener('click', () => {
+    state.filters = { web: 'ALL', control: 'ALL', origin: 'ALL', role: 'ALL', map: 'ALL', job: 'ALL', freshness: 'ALL', farmSource: 'ALL', activity: 'ALL' };
+    render();
+  });
   const wf = el('webfail'); if (wf) wf.addEventListener('change', () => { state.webOnlyFailures = wf.checked; render(); });
+  document.querySelectorAll('[data-weh-window]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); void loadWebHealth(b.dataset.wehWindow); }));
+  document.querySelectorAll('[data-weh-expand]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const id = b.dataset.wehExpand;
+    weHealth.expanded = weHealth.expanded === id ? null : id;
+    if (weHealth.expanded) void loadWebHealthDetail(id);
+    else render();
+  }));
+  document.querySelectorAll('[data-weh-row]').forEach((row) => row.addEventListener('click', (ev) => {
+    if (ev.target.closest('button')) return;
+    const id = row.dataset.wehRow;
+    weHealth.expanded = weHealth.expanded === id ? null : id;
+    if (weHealth.expanded) void loadWebHealthDetail(id);
+    else render();
+  }));
   const evs = el('evsev'), evc = el('evcomp'), evr = el('evrange');
   if (evs) evs.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), sev: evs.value }; render(); });
   if (evc) evc.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), comp: evc.value }; render(); });
@@ -625,8 +751,8 @@ async function refresh(force = false) {
 
 /* ---------- boot ---------- */
 el('search').addEventListener('input', () => { state.search = el('search').value; render(); });
-window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(([k]) => k === t)) { state.tab = t; renderTabs(); renderTop(); render(); } });
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(([k]) => k === t)) { state.tab = t; renderTabs(); renderTop(); render(); if (state.tab === 'webhealth') void loadWebHealth(); } });
 if (!TABS.some(([k]) => k === state.tab)) state.tab = 'overview';
 renderTabs(); renderLoading();
-(async () => { await loadJobNames(); refresh(true); })();
-setInterval(() => { if (!state.busy) refresh(); }, 10_000);
+(async () => { await loadJobNames(); refresh(true); if (state.tab === 'webhealth') void loadWebHealth(); })();
+setInterval(() => { if (!state.busy) refresh(); if (state.tab === 'webhealth') void loadWebHealth(); }, 10_000);

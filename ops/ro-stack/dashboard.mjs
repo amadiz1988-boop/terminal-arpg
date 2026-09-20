@@ -71,7 +71,6 @@ import {
   createJobQuestAdapterRegistry,
 } from './quest-runtime/job-adapter-contract.mjs';
 import { CommitType } from './quest-runtime/contracts.mjs';
-import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
   readEdenCourseARollout,
@@ -104,7 +103,6 @@ import {
   supplyHubs,
 } from './grind-hub-routing.mjs';
 import {
-  buildTerminalRoute,
   loadWarpGraph,
   planWebRelocation,
 } from './persistent-agent/map-route.mjs';
@@ -140,7 +138,6 @@ import {
   nativeLifeEventLine,
   parseLifeEventFacts,
   projectLivePosition,
-  projectGameEntryLeanSnapshot,
   projectLiveSnapshot,
   projectNativeFarmStats,
   publicObservationPolicy,
@@ -780,6 +777,9 @@ function percentile(values, ratio) {
 
 function metricDomain(url) {
   const pathname = url?.pathname ?? '';
+  if (pathname === '/api/health') return 'api-health';
+  if (pathname === '/api/session')
+    return url.searchParams.get('view') === 'entry' ? 'session-entry' : 'session-full';
   if (pathname === '/api/combat-stream') return 'combat-stream';
   if (pathname === '/api/events') return 'combat';
   if (/inventory|equipment|item/.test(pathname)) return 'inventory';
@@ -834,6 +834,7 @@ function requestMetricsSummary() {
 function eventLoopLagSummary({ reset = false } = {}) {
   const summary = {
     meanMs: Number(eventLoopDelay.mean) / 1e6 || 0,
+    p50Ms: Number(eventLoopDelay.percentile(50)) / 1e6 || 0,
     maxMs: Number(eventLoopDelay.max) / 1e6 || 0,
     p95Ms: Number(eventLoopDelay.percentile(95)) / 1e6 || 0,
     p99Ms: Number(eventLoopDelay.percentile(99)) / 1e6 || 0,
@@ -1333,12 +1334,6 @@ function normalizeQuestSequenceStep(input, depth = 0) {
       expectedArrivalCondition,
     });
   }
-  if (type === 'FARM_UNTIL') {
-    const map = String(input.map ?? '');
-    if (!sequenceMapPattern.test(map)) throw new HttpError(422, 'invalid_transition');
-    step.map = map;
-    step.condition = normalizeQuestCondition(input.condition);
-  }
   if (type === 'KILL_MONSTER') {
     const map = String(input.map ?? '');
     const questId = Number(input.questId);
@@ -1409,6 +1404,13 @@ function normalizeQuestSequenceStep(input, depth = 0) {
         throw new HttpError(422, 'invalid_transition');
       step[field] = value;
     }
+  }
+  if (type === 'FARM_UNTIL') {
+    const map = String(input.map ?? '');
+    if (!sequenceMapPattern.test(map))
+      throw new HttpError(422, 'invalid_transition');
+    step.map = map;
+    step.condition = normalizeQuestCondition(input.condition);
   }
   if (input.expectedDestinationMap !== undefined) {
     const expectedDestinationMap = String(input.expectedDestinationMap);
@@ -1519,6 +1521,35 @@ function parseOwnershipCommandRow(output) {
     acceptedAt: row[7] || null,
     confirmedAt: row[8] || null,
   };
+}
+
+function parseNoviceCommandRow(output) {
+  if (!output) return null;
+  const row = output.split('\t');
+  let payload = null;
+  try {
+    payload = JSON.parse(row[2] || '{}');
+  } catch {
+    payload = null;
+  }
+  return {
+    commandId: row[0],
+    action: row[1],
+    payload,
+    status: row[3],
+    reasonCode: row[4] || null,
+  };
+}
+
+async function readLatestNoviceCommand(charId, action) {
+  const output = await sql(
+    `SELECT command_id,action,payload,command_status,COALESCE(reason_code,'') FROM persistent_agent_command WHERE char_id=${Number(charId)} AND action='${escapeSql(action)}' ORDER BY requested_at DESC LIMIT 1;`,
+  );
+  return parseNoviceCommandRow(output);
+}
+
+function commandStatusIsLive(command) {
+  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
 }
 
 async function getOwnershipStatus(account, charId) {
@@ -2378,6 +2409,10 @@ async function readCharacterControllerStatus(
         allowFarmTargetFallback,
       });
     }
+    // MOB_SELECTION_REMOVED / NO SILENT FALLBACK: the persisted player-selected
+    // farm map is the ONLY target. There is no canonical-map or default-map
+    // fallback; when it does not resolve, rAthena surfaces the blocker and the
+    // start action stays unavailable.
     return createControllerStatus({
       charId,
       stateRow,
@@ -2449,35 +2484,6 @@ async function queueCanaryAutomation(account, controller, body) {
   };
 }
 
-function parseNoviceCommandRow(output) {
-  if (!output) return null;
-  const row = output.split('\t');
-  let payload = null;
-  try {
-    payload = JSON.parse(row[2] || '{}');
-  } catch {
-    payload = null;
-  }
-  return {
-    commandId: row[0],
-    action: row[1],
-    payload,
-    status: row[3],
-    reasonCode: row[4] || null,
-  };
-}
-
-async function readLatestNoviceCommand(charId, action) {
-  const output = await sql(
-    `SELECT command_id,action,payload,command_status,COALESCE(reason_code,'') FROM persistent_agent_command WHERE char_id=${Number(charId)} AND action='${escapeSql(action)}' ORDER BY requested_at DESC LIMIT 1;`,
-  );
-  return parseNoviceCommandRow(output);
-}
-
-function commandStatusIsLive(command) {
-  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
-}
-
 // W4 server-side relocation coordinator.
 //
 // The rAthena Persistent Agent deliberately forces CONTRACT navigation to resume
@@ -2494,11 +2500,7 @@ const pendingRelocations = new Map();
 const persistedRelocationFileName = 'relocation-pending.json';
 
 function persistedRelocationPath(accountId) {
-  return join(
-    instancesRoot,
-    instanceId(accountId),
-    persistedRelocationFileName,
-  );
+  return join(instancesRoot, instanceId(accountId), persistedRelocationFileName);
 }
 
 async function writePersistedRelocation(account, targetMap) {
@@ -3249,25 +3251,11 @@ async function queueOwnershipCommand(
   // with the SAME server-side resolver used by the Player Web start_navigation
   // path and deliver them on the start_farm command. The farm map is only the
   // origin; there is no per-farm route table and no second planner. Farming on
-  // the service map itself needs no farm-origin leg. A missing service leg is an
-  // explicit blocker because Native requires it after authoritative Save Point.
+  // the service map itself needs no leg. A missing leg is an explicit blocker.
   if (action === 'start_farm' && payloadObject.targetMap) {
     const farmMap = String(payloadObject.targetMap);
-    const graph = await serverAgentWarpGraph();
-    const savePoint = await readCharacterSavePoint(account.accountId);
-    const supplyServiceRoute = savePoint
-      ? buildTerminalRoute(
-          graph,
-          savePoint.map,
-          SUPPLY_SERVICE_MAP,
-          SUPPLY_SERVICE_X,
-          SUPPLY_SERVICE_Y,
-        )
-      : null;
-    if (!supplyServiceRoute)
-      throw new HttpError(409, 'supply_route_unavailable');
-    payloadObject.supplyServiceRoute = supplyServiceRoute;
     if (farmMap !== SUPPLY_SERVICE_MAP) {
+      const graph = await serverAgentWarpGraph();
       const outbound = planWebRelocation(graph, farmMap, SUPPLY_SERVICE_MAP);
       const inbound = planWebRelocation(graph, SUPPLY_SERVICE_MAP, farmMap);
       if (!outbound?.route || !inbound?.route)
@@ -4567,174 +4555,51 @@ async function setCharacterMeta(charId, input) {
   };
 }
 
-function parseAdminFarmTargetSource(targetRules) {
-  try {
-    const parsed = JSON.parse(String(targetRules ?? ''));
-    const source = String(parsed?.source ?? parsed?.targetSource ?? '').toUpperCase();
-    return ['DEFAULT_POLICY', 'PLAYER_OVERRIDE'].includes(source) ? source : 'UNCLASSIFIED';
-  } catch {
-    return 'UNCLASSIFIED';
-  }
-}
-
-function adminFreshness({ resident, online, liveAgeMs }) {
-  if (!online && !resident) return 'OFFLINE';
-  if (Number.isFinite(liveAgeMs)) {
-    if (liveAgeMs <= LIVE_STATUS_MAX_AGE_MS && resident) return 'LIVE';
-    if (liveAgeMs > LIVE_STATUS_MAX_AGE_MS) return 'STALE';
-  }
-  return 'UNKNOWN';
-}
-
-const adminActivityEventTypes = Object.freeze([
-  'MAP_CHANGED', 'MONSTER_TARGET', 'MONSTER_ATTACK', 'MONSTER_HIT',
-  'MONSTER_KILL', 'LOOT_ACQUIRED', 'PLAYER_DEATH',
-]);
-
-function adminActivityEvent(row) {
-  const columns = String(row).split('\t');
-  return {
-    charId: Number(columns[0]),
-    eventId: Number(columns[1]),
-    occurredAt: Number(columns[2]) || null,
-    eventType: columns[3] || '',
-    map: columns[4] && columns[4] !== 'NULL' ? columns[4] : null,
-    facts: persistentLifeFactsFromHex(columns[5]),
-    source: columns[6] || null,
-  };
-}
-
-function buildAdminActivity(events) {
-  const byChar = new Map();
-  for (const event of events) {
-    if (!Number.isSafeInteger(event.charId)) continue;
-    const current = byChar.get(event.charId) ?? { events: [] };
-    current.events.push(event);
-    byChar.set(event.charId, current);
-  }
-  for (const entry of byChar.values()) {
-    entry.events.sort((left, right) => right.occurredAt - left.occurredAt || right.eventId - left.eventId);
-    const latest = (type) => entry.events.find((event) => event.eventType === type) ?? null;
-    const movement = latest('MAP_CHANGED');
-    const combat = entry.events.find((event) => ['MONSTER_TARGET', 'MONSTER_ATTACK', 'MONSTER_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED'].includes(event.eventType)) ?? null;
-    const toMap = movement?.map ?? movement?.facts?.to ?? null;
-    entry.lastMovement = movement ? {
-      at: movement.occurredAt,
-      type: movement.eventType,
-      fromMap: movement.facts?.from ?? null,
-      fromX: movement.facts?.fromX ?? null,
-      fromY: movement.facts?.fromY ?? null,
-      toMap,
-      toX: movement.facts?.toX ?? null,
-      toY: movement.facts?.toY ?? null,
-      source: movement.source,
-      gap: movement.facts?.fromX === undefined,
-    } : null;
-    entry.lastCombat = combat ? {
-      at: combat.occurredAt,
-      eventType: combat.eventType,
-      targetId: combat.facts?.entityId ?? combat.facts?.targetId ?? null,
-      targetMobId: combat.facts?.mobId ?? null,
-      targetName: Number.isSafeInteger(Number(combat.facts?.mobId)) && Number(combat.facts?.mobId) > 0
-        ? resolveMonsterDisplayName({ mobId: Number(combat.facts.mobId) }) ?? null
-        : null,
-      damage: combat.facts?.damage ?? null,
-      map: combat.map ?? combat.facts?.map ?? null,
-      x: combat.facts?.x ?? null,
-      y: combat.facts?.y ?? null,
-      source: combat.source,
-    } : null;
-    entry.lastAttack = latest('MONSTER_ATTACK');
-    entry.lastHit = latest('MONSTER_HIT');
-    entry.lastKill = latest('MONSTER_KILL');
-    entry.lastLoot = latest('LOOT_ACQUIRED');
-    entry.lastDeath = latest('PLAYER_DEATH');
-    entry.lastRecovery = null;
-  }
-  return byChar;
-}
-
-async function readAdminCharacterActivity(charIds) {
-  const ids = [...new Set(charIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
-  if (!ids.length) return { available: true, byChar: new Map() };
-  try {
-    const types = adminActivityEventTypes.map((type) => `'${type}'`).join(',');
-    const output = await sql(
-      `SELECT char_id,event_id,ROUND(UNIX_TIMESTAMP(occurred_at)*1000),event_type,COALESCE(map,''),HEX(COALESCE(facts,'')),source FROM persistent_life_event WHERE char_id IN (${ids.join(',')}) AND event_type IN (${types}) ORDER BY occurred_at DESC,event_id DESC LIMIT ${Math.max(100, ids.length * 16)};`,
-    );
-    const events = (output ? output.split(/\r?\n/) : []).filter(Boolean).map(adminActivityEvent);
-    return { available: true, byChar: buildAdminActivity(events) };
-  } catch (error) {
-    if (persistentLifeEventSchemaUnavailable(error)) return { available: false, byChar: new Map() };
-    throw error;
-  }
-}
-
 // ADMIN character roster for the Server Ops surface. Read-only; joins the
-// existing char table with PA state/live projections and the factual Event Ledger.
+// existing char table with character_meta (missing row ⇒ UNKNOWN).
 async function listAdminCharacters(limit = 200) {
   const out = await sql(
-    `SELECT c.char_id,c.account_id,COALESCE(l.userid,''),c.name,c.class,c.base_level,c.job_level,COALESCE(s.map,c.last_map),c.online,COALESCE(m.character_origin,'UNKNOWN'),COALESCE(m.character_role,'UNKNOWN'),COALESCE(s.resident,0),COALESCE(s.hp,0),COALESCE(s.max_hp,0),COALESCE(s.sp,0),COALESCE(s.max_sp,0),COALESCE(s.zeny,c.zeny,0),COALESCE(s.x,c.last_x,0),COALESCE(s.y,c.last_y,0),COALESCE(c.save_map,''),COALESCE(c.save_x,0),COALESCE(c.save_y,0),COALESCE(s.runtime_phase,''),COALESCE(s.control_owner,''),COALESCE(s.ownership_state,''),COALESCE(s.runtime_state,''),COALESCE(s.agent_mode,''),COALESCE(st.task_type,''),COALESCE(st.task_phase,''),COALESCE(st.last_error_code,''),ROUND(TIMESTAMPDIFF(MICROSECOND,s.updated_at,CURRENT_TIMESTAMP(3))/1000),ROUND(UNIX_TIMESTAMP(s.updated_at)*1000),COALESCE(st.target_map,''),COALESCE(st.target_rules,''),COALESCE(a.last_web_activity_at,0),COALESCE(a.last_web_login_at,0) FROM \`char\` c LEFT JOIN login l ON l.account_id=c.account_id LEFT JOIN character_meta m ON m.char_id=c.char_id LEFT JOIN persistent_agent_live_status s ON s.char_id=c.char_id LEFT JOIN persistent_agent_state st ON st.char_id=c.char_id LEFT JOIN web_account_activity a ON a.account_id=c.account_id ORDER BY c.char_id ASC LIMIT ${Number(limit)};`,
+    `SELECT c.char_id,c.account_id,COALESCE(l.userid,''),c.name,c.class,c.base_level,c.job_level,COALESCE(s.map,c.last_map),c.online,COALESCE(m.character_origin,'UNKNOWN'),COALESCE(m.character_role,'UNKNOWN'),COALESCE(s.resident,0),COALESCE(s.hp,0),COALESCE(s.max_hp,0),COALESCE(s.sp,0),COALESCE(s.max_sp,0),COALESCE(s.x,0),COALESCE(s.y,0),COALESCE(s.runtime_phase,''),COALESCE(s.control_owner,''),COALESCE(s.ownership_state,''),COALESCE(s.runtime_state,''),COALESCE(s.agent_mode,''),COALESCE(st.task_type,''),COALESCE(st.task_phase,''),COALESCE(st.last_error_code,''),ROUND(TIMESTAMPDIFF(MICROSECOND,s.updated_at,CURRENT_TIMESTAMP(3))/1000),COALESCE(a.last_web_activity_at,0),COALESCE(a.last_web_login_at,0) FROM \`char\` c LEFT JOIN login l ON l.account_id=c.account_id LEFT JOIN character_meta m ON m.char_id=c.char_id LEFT JOIN persistent_agent_live_status s ON s.char_id=c.char_id LEFT JOIN persistent_agent_state st ON st.char_id=c.char_id LEFT JOIN web_account_activity a ON a.account_id=c.account_id ORDER BY c.char_id ASC LIMIT ${Number(limit)};`,
   );
   if (!out) return [];
-  const rows = String(out)
+  return String(out)
     .split(/\r?\n/)
     .filter(Boolean)
     .map((line) => {
       const r = line.split('\t');
-      const liveAge = r[30] && r[30] !== 'NULL' ? Number(r[30]) : null;
-      const resident = r[11] === '1';
-      const online = r[8] === '1';
-      const classId = Number(r[4]);
+      const liveAge = r[26] && r[26] !== 'NULL' ? Number(r[26]) : null;
       return {
         charId: Number(r[0]),
         accountId: Number(r[1]),
         accountName: r[2] || '',
         name: r[3],
-        classId,
-        jobName: resolveJobName(classId),
-        jobMappingSource: JOB_MAPPING_SOURCE,
+        classId: Number(r[4]),
         baseLevel: Number(r[5]),
         jobLevel: Number(r[6]),
         map: r[7],
-        online,
+        online: r[8] === '1',
         characterOrigin: r[9] || 'UNKNOWN',
         characterRole: r[10] || 'UNKNOWN',
-        resident,
+        resident: r[11] === '1',
         hp: Number(r[12]),
         maxHp: Number(r[13]),
         sp: Number(r[14]),
         maxSp: Number(r[15]),
-        zeny: Number(r[16]),
-        x: Number(r[17]),
-        y: Number(r[18]),
-        saveMap: r[19] || '',
-        saveX: Number(r[20]),
-        saveY: Number(r[21]),
-        runtimePhase: r[22] || '',
-        controlOwner: r[23] || '',
-        ownershipState: r[24] || '',
-        runtimeState: r[25] || '',
-        agentMode: r[26] || '',
-        taskType: r[27] || '',
-        taskPhase: r[28] || '',
-        lastErrorCode: r[29] || '',
+        x: Number(r[16]),
+        y: Number(r[17]),
+        runtimePhase: r[18] || '',
+        controlOwner: r[19] || '',
+        ownershipState: r[20] || '',
+        runtimeState: r[21] || '',
+        agentMode: r[22] || '',
+        taskType: r[23] || '',
+        taskPhase: r[24] || '',
+        lastErrorCode: r[25] || '',
         liveAgeMs: Number.isFinite(liveAge) ? liveAge : null,
-        updatedAt: Number(r[31]) || null,
-        farmTarget: r[32] || '',
-        farmTargetSource: parseAdminFarmTargetSource(r[33]),
-        lastWebActivityAt: Number(r[34]) || 0,
-        lastWebLoginAt: Number(r[35]) || 0,
-        freshness: adminFreshness({ resident, online, liveAgeMs: liveAge }),
+        lastWebActivityAt: Number(r[27]) || 0,
+        lastWebLoginAt: Number(r[28]) || 0,
       };
     });
-  const activity = await readAdminCharacterActivity(rows.map((row) => row.charId));
-  return rows.map((row) => ({
-    ...row,
-    activitySourceStatus: activity.available ? 'AVAILABLE' : 'UNAVAILABLE',
-    lastRecovery: null,
-    ...((activity.byChar.get(row.charId) ?? {})),
-  }));
 }
 
 // --- ADMIN character agent controls (啟動角色自主 / 啟動掛機) ---------------
@@ -6503,7 +6368,7 @@ async function queueOnboardingAdvance(account) {
     };
   const liveStatus = controller.liveStatus;
   const authoritativeMap = liveStatus?.fresh && liveStatus.map
-    ? String(controller.liveStatus.map)
+    ? String(liveStatus.map)
     : '';
   const authoritativeX = liveStatus?.fresh ? Number(liveStatus.x) : null;
   const authoritativeY = liveStatus?.fresh ? Number(liveStatus.y) : null;
@@ -6662,8 +6527,6 @@ async function reconcileNoviceOnboarding() {
     try {
       await queueOnboardingAdvance({ accountId, characterId: charId });
     } catch (error) {
-      // Eligibility and in-flight command states are expected while the
-      // authoritative runtime is moving. The next bounded tick retries.
       if (!(error instanceof HttpError) ||
           !['already_completed', 'server_agent_required', 'agent_state_unavailable',
             'command_rejected', 'novice_spawn_unsupported'].includes(error.message))
@@ -9050,6 +8913,7 @@ async function handleDashboardRequest(request, response) {
             p95Ms: percentile(databaseMetrics.latencies, 0.95),
             p99Ms: percentile(databaseMetrics.latencies, 0.99),
             pool: databasePool.config,
+            poolMetrics: databasePool.metrics.snapshot('5m'),
           },
           metricsStartedAt: productionMetricsStartedAt,
         },
@@ -9082,6 +8946,8 @@ async function handleDashboardRequest(request, response) {
     }
 
     if (url.pathname === '/api/admin/web-experience/summary') {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1h', '24h'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '1h';
@@ -9094,6 +8960,8 @@ async function handleDashboardRequest(request, response) {
       /^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceActionMatch) {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1h', '24h'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '1h';
@@ -9109,18 +8977,29 @@ async function handleDashboardRequest(request, response) {
     // Same admin boundary as the observatory endpoints above (outer Cloudflare
     // Access owns authorization).
     if (url.pathname === '/api/admin/web-experience/health') {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '5m';
       return json(response, 200, {
         ...webExperienceHealth.snapshot({ window }),
         status: webExperienceHealth.status(),
+        dashboard: {
+          uptimeSeconds: process.uptime(),
+          eventLoop: eventLoopLagSummary(),
+          requests: requestMetricsSummary(),
+          rum: webExperienceHealth.status(),
+        },
+        databasePool: databasePool.metrics.snapshot('5m'),
       });
     }
     const webExperienceHealthMatch = url.pathname.match(
       /^\/api\/admin\/web-experience\/health\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceHealthMatch) {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '5m';
@@ -9669,91 +9548,6 @@ async function handleDashboardRequest(request, response) {
         projectionOnly =
           !fullStateRequested ||
           (hasExplicitInterest && interest !== ObservationInterest.QUEST_PAGE);
-      if (viewMode === 'entry') {
-        const [controller, combatSse] = await Promise.all([
-            readCharacterControllerStatus(account, Number(account.characterId), {
-              includeFarmTarget: false,
-            }),
-            combatSseRollout.state(account.characterId),
-          ]),
-          live = controller.liveStatus?.available
-            ? controller.liveStatus
-            : null,
-          rawEntry = {
-            updatedAt:
-              live?.freshness?.authoritativeAt ?? Date.now(),
-            name: account.characterName,
-            jobId: account.classId,
-            baseLevel: account.baseLevel,
-            jobLevel: account.jobLevel,
-            hp: live?.hp ?? 0,
-            maxHp: live?.maxHp ?? 0,
-            sp: live?.sp ?? 0,
-            maxSp: live?.maxSp ?? 0,
-            map: live?.map ?? null,
-            playerX: live?.x ?? 0,
-            playerY: live?.y ?? 0,
-            webViewMode: controller.agentMode,
-            webInterest: ObservationInterest.COMBAT_PAGE,
-            statusIntervalMs: live?.statusIntervalMs ?? null,
-            domainRevisions: { live: Number(controller.revision ?? 0) },
-          },
-          derived = projectGameEntryLeanSnapshot(rawEntry),
-          character = {
-            charId: account.characterId,
-            name: derived.name || account.characterName,
-            classId: Number(derived.jobId ?? account.classId ?? 0),
-            sex: account.sex,
-            hair: account.hair,
-            hairColor: account.hairColor,
-            targetJob: account.targetJob,
-            baseLevel: Number(derived.baseLevel ?? account.baseLevel ?? 1),
-            jobLevel: Number(derived.jobLevel ?? account.jobLevel ?? 1),
-            hp: Number(derived.hp ?? 0),
-            maxHp: Number(derived.maxHp ?? 0),
-            sp: Number(derived.sp ?? 0),
-            maxSp: Number(derived.maxSp ?? 0),
-            map: derived.map ?? null,
-            x: Number(derived.playerX ?? 0),
-            y: Number(derived.playerY ?? 0),
-            online: live?.fresh === true,
-          },
-          running =
-            controller.controller === SERVER_AGENT_OWNER &&
-            controller.agentMode !== 'PERSISTENT_IDLE';
-        return json(response, 200, {
-          contract: 'GAME_ENTRY_LEAN_STATE',
-          partial: true,
-          firstPlayable: true,
-          uiReady: true,
-          hydratedDomains: ['identity', 'vitals', 'map', 'automation', 'ownership'],
-          deferredDomains: [
-            'quest',
-            'inventory',
-            'equipment',
-            'worldMap',
-            'history',
-            'social',
-            'journal',
-          ],
-          account: { username: account.username },
-          character,
-          derived,
-          running,
-          startedAt: null,
-          automation: {
-            running,
-            mode: controller.agentMode ?? null,
-          },
-          ownership: controller,
-          interest: ObservationInterest.COMBAT_PAGE,
-          domainRevisions: derived.domainRevisions ?? {},
-          combatStream: {
-            ...combatSse,
-            endpoint: '/api/combat-stream',
-          },
-        });
-      }
       if (projectionOnly) {
         const [session, rawSnapshot, world, supplyCycle, grindTarget] =
           await Promise.all([

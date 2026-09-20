@@ -1046,6 +1046,27 @@ function telemetryAuthorityDuration(trace) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
 }
 
+function experienceTimingBreakdown(trace, visibleAtMs = performance.now() - trace.startedAt) {
+  const last = trace?.requests?.at(-1);
+  const numberOrNaN = (value) => value === null || value === undefined ? Number.NaN : Number(value);
+  const fetchTotalMs = numberOrNaN(last?.durationMs);
+  const serverMs = numberOrNaN(trace?.serverMs ?? last?.serverTiming?.app);
+  const responseAt = numberOrNaN(last?.responseReceivedMs);
+  const networkBrowserWaitMs = Number.isFinite(fetchTotalMs) && Number.isFinite(serverMs)
+    ? Math.max(0, fetchTotalMs - serverMs)
+    : null;
+  const frontendApplyMs = Number.isFinite(responseAt) && Number.isFinite(visibleAtMs)
+    ? Math.max(0, visibleAtMs - responseAt)
+    : null;
+  return {
+    clientTotalMs: Number.isFinite(visibleAtMs) ? visibleAtMs : null,
+    fetchTotalMs: Number.isFinite(fetchTotalMs) ? fetchTotalMs : null,
+    serverMs: Number.isFinite(serverMs) ? serverMs : null,
+    networkBrowserWaitMs,
+    frontendApplyMs,
+  };
+}
+
 // WEB_REAL_USER_EXPERIENCE_V1: batched, bounded, fail-soft browser telemetry
 // transport. Never one HTTP request per frame; telemetry never blocks gameplay.
 const webExperienceTelemetryQueue = [];
@@ -1143,6 +1164,10 @@ function sendWebExperienceTelemetry(event) {
     authoritativeStateAt: metric(event.authoritativeStateAt),
     visibleAt: metric(event.visibleAt),
     serverMs: metric(event.serverMs),
+    clientTotalMs: metric(event.clientTotalMs),
+    fetchTotalMs: metric(event.fetchTotalMs),
+    networkBrowserWaitMs: metric(event.networkBrowserWaitMs),
+    frontendApplyMs: metric(event.frontendApplyMs),
     playerPerceivedMs: metric(event.playerPerceivedMs),
     errorCode: /^[A-Z0-9_]{1,64}$/.test(String(event.errorCode ?? ''))
       ? String(event.errorCode)
@@ -1219,6 +1244,7 @@ async function settleExperienceTrace(trace, options = {}) {
       );
     if (trace.visibleAt === null) trace.visibleAt = performance.now();
     const perceived = trace.visibleAt - trace.startedAt;
+    const timing = experienceTimingBreakdown(trace, trace.visibleAt - trace.startedAt);
     const success =
       options.success === true ? true : options.success === false ? false : null;
     sendWebExperienceTelemetry({
@@ -1229,6 +1255,10 @@ async function settleExperienceTrace(trace, options = {}) {
       authoritativeStateAt: trace.authoritativeStateAt - trace.startedAt,
       visibleAt: perceived,
       serverMs: trace.serverMs,
+      clientTotalMs: timing.clientTotalMs,
+      fetchTotalMs: timing.fetchTotalMs,
+      networkBrowserWaitMs: timing.networkBrowserWaitMs,
+      frontendApplyMs: timing.frontendApplyMs,
       durationMs: perceived,
       visibleDurationMs: perceived,
       authorityDurationMs: trace.serverMs,
@@ -1333,12 +1363,19 @@ async function completeLatencyInteraction(trace, metadata = {}) {
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
   const actionId = telemetryActionForInteraction(trace.name);
+  const visibleAtMs = performance.now() - trace.startedAt;
+  const timing = experienceTimingBreakdown(trace, visibleAtMs);
   sendWebExperienceTelemetry({
     name: trace.name,
     actionId,
-    durationMs: performance.now() - trace.startedAt,
-    visibleDurationMs: performance.now() - trace.startedAt,
+    durationMs: visibleAtMs,
+    visibleDurationMs: visibleAtMs,
     authorityDurationMs: telemetryAuthorityDuration(trace),
+    clientTotalMs: timing.clientTotalMs,
+    fetchTotalMs: timing.fetchTotalMs,
+    serverMs: timing.serverMs,
+    networkBrowserWaitMs: timing.networkBrowserWaitMs,
+    frontendApplyMs: timing.frontendApplyMs,
     success: metadata.success,
     error: metadata.error,
     reject: metadata.reject,
@@ -5977,70 +6014,66 @@ async function reconcileFarmTargetAfterNonJsonResponse(mapId, timeoutMs = 4000) 
 }
 function renderWorldMapNodes() {
   const regions = mapInfoData?.worldMap?.regions ?? [],
-    unlockedRegions = regions,
-    unlockedMapCount = unlockedRegions.reduce(
-      (count, region) => count + (region.availableMapIds?.length ?? 1),
-      0,
-    );
+    mapSummaries = mapInfoData?.maps ?? {},
+    selectableMapCount = Object.values(mapSummaries).filter(
+      isFarmableMapSummary,
+    ).length;
   $('#worldMapStatus').textContent =
-    `原廠地圖座標，${unlockedRegions.length} 個區域、${unlockedMapCount} 張地圖；只有有怪物的地圖可設為掛機`;
+    `原廠地圖座標，${regions.length} 個區域、${selectableMapCount} 張可掛機地圖；只有有怪物的地圖可設為掛機`;
   $('#worldMapNodes').replaceChildren(
     ...regions.map((region) => {
-      const         hitArea = document.createElement('button'),
+      const hitArea = document.createElement('button'),
         position = region.position,
-        // PRODUCT RULE: every known map is visible and selectable. No fog,
-        // no farm-allowlist visibility gate. Name/level/monster data is kept.
-        unlocked = true;
+        selectableMapIds = (region.mapIds ?? []).filter((mapId) =>
+          isFarmableMapSummary(mapSummaries[mapId]),
+        ),
+        selectable = selectableMapIds.length > 0,
+        currentTarget = region.mapIds.includes(lastState?.grindTarget?.mapId),
+        currentLocation = region.mapIds.includes(lastState?.derived?.map);
       hitArea.type = 'button';
-      hitArea.className = `world-map-region ${unlocked ? 'unlocked' : 'locked'}`;
+      hitArea.className = `world-map-region ${selectable ? 'selectable' : 'fogged'}`;
       hitArea.dataset.regionId = region.regionId;
       hitArea.dataset.mapId = region.mapId;
       hitArea.dataset.mapIds = region.mapIds.join(' ');
-      hitArea.dataset.mapUnlocked = String(unlocked);
+      hitArea.dataset.mapSelectable = String(selectable);
       hitArea.dataset.mapSelected = String(
         region.mapIds.includes(selectedWorldMapId),
       );
-      hitArea.setAttribute('aria-disabled', String(!unlocked));
+      hitArea.disabled = !selectable;
+      hitArea.setAttribute('aria-disabled', String(!selectable));
       hitArea.style.left = `${(position.x1 / mapInfoData.worldMap.width) * 100}%`;
       hitArea.style.top = `${(position.y1 / mapInfoData.worldMap.height) * 100}%`;
       hitArea.style.width = `${((position.x2 - position.x1) / mapInfoData.worldMap.width) * 100}%`;
       hitArea.style.height = `${((position.y2 - position.y1) / mapInfoData.worldMap.height) * 100}%`;
-      hitArea.classList.toggle(
-        'current-target',
-        region.mapIds.includes(lastState?.grindTarget?.mapId),
-      );
-      hitArea.classList.toggle(
-        'current-location',
-        region.mapIds.includes(lastState?.derived?.map),
-      );
+      hitArea.classList.toggle('current-target', currentTarget);
+      hitArea.classList.toggle('current-location', currentLocation);
       hitArea.classList.toggle(
         'selected',
         region.mapIds.includes(selectedWorldMapId),
       );
-      hitArea.title = unlocked
-        ? `${region.name}（${region.mapId}） ${levelRangeText(region.levelRange)}`
-        : `${region.name}（${region.mapId}） 尚未開放`;
+      const primarySummary = mapSummaries[selectableMapIds[0] ?? region.mapId];
+      hitArea.title = selectable
+        ? `${region.name}（${region.mapId}） ${levelRangeText(primarySummary?.levelRange ?? region.levelRange)}`
+        : `${region.name}（${region.mapId}） 無一般怪物出生資料，無法設為掛機地圖`;
       hitArea.setAttribute('aria-label', hitArea.title);
-      if (unlocked) {
-        const crop = document.createElement('span'),
-          preview = document.createElement('img'),
-          regionWidth = position.x2 - position.x1,
-          regionHeight = position.y2 - position.y1;
-        crop.className = 'world-map-region-crop';
-        preview.className = 'world-map-region-preview';
-        preview.src = mapInfoData.worldMap.image;
-        preview.alt = '';
-        preview.draggable = false;
-        preview.setAttribute('aria-hidden', 'true');
-        preview.style.left = `${(-position.x1 / regionWidth) * 100}%`;
-        preview.style.top = `${(-position.y1 / regionHeight) * 100}%`;
-        preview.style.width = `${(mapInfoData.worldMap.width / regionWidth) * 100}%`;
-        preview.style.height = `${(mapInfoData.worldMap.height / regionHeight) * 100}%`;
-        crop.append(preview);
-        hitArea.append(crop);
-      }
-      // PRODUCT RULE: no fog / no locked branch; every region is selectable.
-      hitArea.onclick = () => void selectWorldMap(region.mapId);
+      const crop = document.createElement('span'),
+        preview = document.createElement('img'),
+        regionWidth = position.x2 - position.x1,
+        regionHeight = position.y2 - position.y1;
+      crop.className = 'world-map-region-crop';
+      preview.className = 'world-map-region-preview';
+      preview.src = mapInfoData.worldMap.image;
+      preview.alt = '';
+      preview.draggable = false;
+      preview.setAttribute('aria-hidden', 'true');
+      preview.style.left = `${(-position.x1 / regionWidth) * 100}%`;
+      preview.style.top = `${(-position.y1 / regionHeight) * 100}%`;
+      preview.style.width = `${(mapInfoData.worldMap.width / regionWidth) * 100}%`;
+      preview.style.height = `${(mapInfoData.worldMap.height / regionHeight) * 100}%`;
+      crop.append(preview);
+      hitArea.append(crop);
+      if (selectable)
+        hitArea.onclick = () => void selectWorldMap(region.mapId);
       return hitArea;
     }),
   );
@@ -6069,10 +6102,7 @@ function selectLockedWorldMap(region) {
 }
 async function selectWorldMap(mapId) {
   const summary = mapInfoData?.maps?.[mapId];
-  // PRODUCT RULE: selection is gated only by registry existence. The former
-  // availableForAfk / unlocked / selectable gate (fog) is removed; the farm
-  // allowlist is no longer a visibility/selection condition.
-  if (!summary) return;
+  if (!summary || !isFarmableMapSummary(summary)) return;
   setSelectedWorldMap(mapId);
   let map = mapInfoCache.get(mapId);
   if (!map) {
@@ -7815,6 +7845,27 @@ async function enter(latencyTrace = null) {
 }
 const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 
+// rAthena applies the travel effect without consuming these project-defined
+// permanent items. Their authoritative success signal is movement, not a
+// quantity decrement.
+const nonConsumableTravelItemIds = new Set([601, 602]);
+
+function authoritativePositionOf(live) {
+  return {
+    map: String(live?.map ?? ''),
+    x: Number(live?.x ?? live?.playerX),
+    y: Number(live?.y ?? live?.playerY),
+  };
+}
+
+function authoritativePositionChanged(before, after) {
+  return Boolean(after?.map) && (
+    before?.map !== after.map ||
+    (Number.isFinite(before?.x) && Number.isFinite(after?.x) && before.x !== after.x) ||
+    (Number.isFinite(before?.y) && Number.isFinite(after?.y) && before.y !== after.y)
+  );
+}
+
 function formatPersistentLifeDuration(session) {
   if (!session?.startedAt || !session?.endedAt) return null;
   const started = Date.parse(String(session.startedAt).replace(' ', 'T'));
@@ -9488,11 +9539,11 @@ $('#openWorldMap').onclick = () =>
     $('#grindTargetSummary').textContent = error.message;
   });
 $('#closeWorldMap').onclick = closeWorldMap;
-$('#persistentLifeTimelineToggle').onclick = () => {
+$('#persistentLifeTimelineToggle')?.addEventListener('click', () => {
   persistentLifeState.timelineOpen = !persistentLifeState.timelineOpen;
   renderPersistentLife();
-};
-$('#persistentLifeDismiss').onclick = () => void dismissPersistentLife();
+});
+$('#persistentLifeDismiss')?.addEventListener('click', () => void dismissPersistentLife());
 $('#worldMapOverlay').addEventListener('click', (event) => {
   if (event.target === $('#worldMapOverlay')) closeWorldMap();
 });
@@ -9535,6 +9586,9 @@ function setItemActionNotice(message) {
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null) {
   const deadline = Date.now() + 7000;
+  const beforePosition = authoritativePositionOf(lastState?.derived);
+  const nonConsumableTravelItem =
+    action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
   let confirmed = false,
     after = null,
     latestLive = null;
@@ -9544,6 +9598,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     latestLive = events.live ?? latestLive;
     after = events.live?.inventory?.find((entry) =>
       inventoryMatchesIdentity(entry, trackedIdentity));
+    const afterPosition = authoritativePositionOf(events.live);
     confirmed =
       action === 'card'
         ? !after || Number(after.amount) < Number(before?.amount ?? 0)
@@ -9551,6 +9606,8 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
           ? after?.equipped === true
           : action === 'unequip'
             ? after?.equipped === false
+          : nonConsumableTravelItem
+            ? Boolean(after) && authoritativePositionChanged(beforePosition, afterPosition)
             : !after || Number(after.amount) < Number(before?.amount ?? 0);
     if (confirmed) break;
   }
