@@ -231,6 +231,28 @@ node scripts/player-scenario-runner.mjs --scenario combat-cycle --char <id> --us
 `--credentials <path>` 或 `--runtime-root <path>`。不得猜測新的 scenario、
 endpoint 或 CLI option；先重新執行 runner `--help` 並讀實作。
 
+## 2C. RATHENA_AUTOCOMBAT_REFERENCE_GATE_V1
+
+For target, movement, combat, loot, teleport, death or offline auto-combat questions, read the rAthena server-side auto-combat matrix before selecting ADOPT, ADAPT or PROJECT_EXTENSION:
+
+```text
+RATHENA_AUTOCOMBAT_REFERENCE_MATRIX = docs/reference-mining/rathena-autocombat-capability-matrix.yml
+RATHENA_AUTOCOMBAT_REFERENCE_DOSSIER = docs/reference-mining/topics/rathena-server-side-autocombat.md
+REFERENCE_IS_FLOOR_NOT_CEILING = YES
+RATHENA_AUTOCOMBAT_IS_SAME_MAP_BIASED = YES
+SERVER_SIDE_AUTOCOMBAT_REFERENCE_FIRST = YES
+```
+
+When the task concerns cross-map supply, return-to-farm, persistent parent intent or recovery after service, return to the Project PA contract. Do not infer a complete lifecycle from a potion trigger, savepoint warp, offline toggle, autoloot hook or stop-on-map-change rule.
+
+```text
+CROSS_MAP_SUPPLY_REQUIRES_PROJECT_CONTRACT = YES
+NO_PUBLIC_EVIDENCE != NOT_SUPPORTED
+NO_PUBLIC_EVIDENCE != PASS
+SUPPLY_RETURN_REFERENCE_SOURCE = PROJECT_PA_CONTRACT_FIRST
+OPENKORE_REFERENCE_COMPARISON_ONLY = YES
+```
+
 ## 8. Scenario 成功判定
 
 HTTP response 只證明該 layer 的 response。完整結果必須由 authoritative state、

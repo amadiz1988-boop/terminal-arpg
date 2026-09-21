@@ -191,6 +191,41 @@ Future work must reuse existing capabilities where possible, including:
 Do not create parallel simulation systems.
 
 ## 8. Related authorities
+### RATHENA_SERVER_SIDE_AUTOCOMBAT_REFERENCE
+
+```text
+STATUS = REFERENCE_COMPLETE
+IMPLEMENTATION_AUTHORIZED = NO
+RATHENA_AUTOCOMBAT_FLOOR = SAME_MAP_SERVER_SIDE_COMBAT
+CROSS_MAP_SUPPLY_REQUIRES_PROJECT_CONTRACT = YES
+PROJECT_CAPABILITY_ABOVE_REFERENCE_FLOOR = YES
+REFERENCE_DOSSIER = docs/reference-mining/topics/rathena-server-side-autocombat.md
+CAPABILITY_MATRIX = docs/reference-mining/rathena-autocombat-capability-matrix.yml
+PROJECT_COMPARISON = docs/reference-mining/rathena-autocombat-vs-project-pa.md
+```
+
+Public rAthena community implementations consistently show a server-side same-map floor: target scan and retarget, pathable approach, normal attack, selected skills, buffs, HP/SP potions, loot filters, teleport safety, death handling and, in selected systems, offline duration. These are community source integrations or showcases, not standard upstream rAthena behavior.
+
+The survey found no public evidence for a complete cross-map lifecycle: low resource -> service route -> buy/sell/storage -> original farm map -> target reacquire -> combat resume. A hook named autoloot-to-storage does not prove a Kafra transaction. Savepoint warp, offline mode and a stop-on-map-change rule also do not prove return-to-farm or reconnect resume.
+
+Roadmap consequences:
+
+| Priority | Capability | Planning consequence |
+| --- | --- | --- |
+| P0 | TARGET / RETARGET parity | Preserve target lock, whitelist, timeout, retarget and authoritative hit evidence in PA. |
+| P0 | MOVEMENT / STUCK recovery | Keep pathability, bounded retry, route reset and arrival evidence. |
+| P0 | LOOT authoritative evidence | Use rAthena loot authority and Event Ledger confirmation. |
+| P1 | POTION / AMMO / WEIGHT | Keep threshold triggers, ammo depletion and capacity stop states. |
+| P1 | DEATH recovery | Confirm death, savepoint/respawn, HP/map state before resume. |
+| P1 | OFFLINE / reconnect | Model ownership, runtime instance, revision and quarantine explicitly. |
+| P1 | cross-map supply | Treat as Project PA contract; public rAthena auto-combat evidence is insufficient. |
+| P1 | return-to-farm | Require authoritative map arrival, target reacquisition and parent-intent resume. |
+| P1 | auto-resume | Require typed checkpoints and Event Ledger evidence after Supply. |
+| P2 | fleet recovery | Add bounded multi-character recovery only after single-character lifecycle evidence. |
+
+The reference is a floor. It does not authorize a second combat engine or change the Persistent Life authority boundary.
+
+
 
 | Topic | Authority |
 | --- | --- |

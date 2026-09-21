@@ -138,7 +138,7 @@ topics:
     official_docs: [conf/battle, doc/script_commands.txt]
     official_samples: []
     forum_refs: []
-    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/rathena-server-side-autocombat.md, docs/reference-mining/rathena-autocombat-capability-matrix.yml]
     authority: src-map
   - topic: '15 MONSTER / SPAWN'
     keywords: [monster, spawn, mob, areamonster]
@@ -282,7 +282,7 @@ topics:
     official_docs: [doc/script_commands.txt, doc/status.txt]
     official_samples: [npc/custom/etc/penal_servitude.txt]
     forum_refs: []
-    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md, docs/reference-mining/topics/rathena-server-side-autocombat.md]
     authority: mixed
   - topic: '31 TELEPORT / FLY WING / BUTTERFLY WING'
     keywords: [Fly Wing, Butterfly Wing, teleport, savepoint]
@@ -291,7 +291,7 @@ topics:
     official_docs: [doc/script_commands.txt]
     official_samples: []
     forum_refs: []
-    project_refs: [docs/RO_FLY_WING_SOURCE_AUDIT.md, docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
+    project_refs: [docs/RO_FLY_WING_SOURCE_AUDIT.md, docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md, docs/reference-mining/topics/rathena-server-side-autocombat.md]
     authority: mixed
   - topic: '32 AUTONOMOUS QUEST SUPPORT'
     keywords: [SERVER_AGENT, quest runtime, GO_NPC, FARM_UNTIL]

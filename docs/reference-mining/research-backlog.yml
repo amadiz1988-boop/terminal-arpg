@@ -62,6 +62,20 @@ topics:
     relatedProjectFlows: [AutoLoot, Auto-Identify, Inventory, Storage, Supply, Fly Wing, Butterfly Wing]
     lastReviewed: '2026-09-21'
     upstreamBaseline: { rAthena: e985006171d2eb320ee512a653f4c83aea3d81b6, OpenKore: 51de1ddfc4449ae5217f6886de702f87ca934030 }
+  - domain: rathena_server_side_autocombat
+    priority: P0
+    status: COMPLETE
+    whyHighValue: Server-side auto-combat references define the same-map floor for target, movement, combat, loot, teleport, death and offline behavior.
+    currentAtlasCoverage: Community Auto Combat, Enhanced Autoattack V2, Offline Battle Mode, ROM:EL inspired Auto Combat, korebot and historical @AutoAttack are consolidated in the dossier and capability matrix.
+    knownGaps: Public evidence does not establish cross-map supply, NPC service, storage transaction, return-to-farm, auto-resume after supply, durable reconnect or fleet recovery.
+    relatedProjectFlows: [AUTO_FARM, target, movement, combat, loot, teleport, death, offline, supply, return-to-farm]
+    lastReviewed: '2026-09-21'
+    upstreamBaseline: { rAthena: e985006171d2eb320ee512a653f4c83aea3d81b6, OpenKore: 51de1ddfc4449ae5217f6886de702f87ca934030 }
+    dossier: docs/reference-mining/topics/rathena-server-side-autocombat.md
+    machineReadableMatrix: docs/reference-mining/rathena-autocombat-capability-matrix.yml
+    projectComparison: docs/reference-mining/rathena-autocombat-vs-project-pa.md
+    followUpCandidates: [rathena_npc_service_routing, kafra_storage_shop_transactions, ammo_reload, weight_thresholds, death_resurrection_lifecycle, offline_autocombat_persistence, map_restart_runtime_recovery, server_side_pathfinding_edge_cases]
+
   - domain: reconnect_session_character_lifecycle
     priority: P1
     status: COMPLETE
