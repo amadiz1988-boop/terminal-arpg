@@ -1,10 +1,14 @@
 import { CommitType } from './contracts.mjs';
 import {
   bindObjectiveToAgent,
+  acknowledgeDialogueResult,
+  advanceDialogueInteraction,
   normalizeAuthority,
   publicQuestState,
   reconcileRestart,
   setCareerTarget,
+  startDialogueInteraction,
+  submitDialogueResponse,
 } from './runtime.mjs';
 import { applyAgentEvent, StaleAgentCallbackError } from './agent-events.mjs';
 import {
@@ -21,6 +25,7 @@ export class QuestRuntimeService {
     authorityReader,
     authoritativeCommitters = {},
     deathRetryThreshold = 3,
+    dialogueAuthorityResponder = null,
   }) {
     if (!store || typeof authorityReader !== 'function')
       throw new TypeError('store and authorityReader are required');
@@ -28,6 +33,7 @@ export class QuestRuntimeService {
     this.authorityReader = authorityReader;
     this.authoritativeCommitters = authoritativeCommitters;
     this.deathRetryThreshold = deathRetryThreshold;
+    this.dialogueAuthorityResponder = dialogueAuthorityResponder;
   }
 
   async loadContext({ charId, accountId }) {
@@ -54,6 +60,60 @@ export class QuestRuntimeService {
   async readPublicState(identity) {
     const { state } = await this.loadContext(identity);
     return publicQuestState(state);
+  }
+
+  async startDialogue(identity, input, expectedRevision) {
+    const { state } = await this.loadContext(identity);
+    if (expectedRevision != null && Number(expectedRevision) !== state.revision)
+      throw new Error('STALE_REVISION');
+    const next = startDialogueInteraction(state, input);
+    return publicQuestState(await this.store.save(next, state.revision));
+  }
+
+  async continueDialogue(identity, expectedRevision) {
+    const { state } = await this.loadContext(identity);
+    if (expectedRevision != null && Number(expectedRevision) !== state.revision)
+      throw new Error('STALE_REVISION');
+    const next = advanceDialogueInteraction(state);
+    return publicQuestState(await this.store.save(next, state.revision));
+  }
+
+  async respondToDialogue(identity, response) {
+    if (typeof this.dialogueAuthorityResponder !== 'function')
+      throw new Error('DIALOGUE_AUTHORITY_RESPONDER_UNAVAILABLE');
+    const { state } = await this.loadContext(identity);
+    const submitted = submitDialogueResponse(state, response);
+    const duplicate = submitted === state;
+    if (duplicate && state.dialogueSession?.status !== 'ANSWERED')
+      return publicQuestState(state);
+    const answered = duplicate
+      ? state
+      : await this.store.save(submitted, state.revision);
+    const authorityResult = await this.dialogueAuthorityResponder({
+      identity: structuredClone(identity),
+      interaction: structuredClone(answered.dialogueSession),
+      response: structuredClone(response),
+    });
+    if (
+      !authorityResult?.authorityEvidence ||
+      authorityResult.authorityEvidence.authority !== 'rAthena' ||
+      authorityResult.authorityEvidence.confirmed !== true
+    ) {
+      throw new Error('SERVER_VERIFICATION_FAILED');
+    }
+    const acknowledged = acknowledgeDialogueResult(
+      answered,
+      authorityResult.authorityEvidence,
+    );
+    return publicQuestState(await this.store.save(acknowledged, answered.revision));
+  }
+
+  async acknowledgeDialogue(identity, evidence, expectedRevision) {
+    const { state } = await this.loadContext(identity);
+    if (expectedRevision != null && Number(expectedRevision) !== state.revision)
+      throw new Error('STALE_REVISION');
+    const next = acknowledgeDialogueResult(state, evidence);
+    return publicQuestState(await this.store.save(next, state.revision));
   }
 
   async updateCareerTarget(identity, { careerTarget, expectedRevision }) {

@@ -14,6 +14,15 @@ import {
 } from './contracts.mjs';
 import { randomUUID } from 'node:crypto';
 import { projectQuestEventLog } from './event-log.mjs';
+import {
+  acknowledgeAuthoritativeResult,
+  advanceAutoContinue,
+  createDialogueSession,
+  openDialogueSession,
+  projectDialogueSession,
+  resumeDialogueSession,
+  submitPlayerResponse,
+} from './dialogue-runtime.mjs';
 
 const defaultDeathRetryThreshold = 3;
 
@@ -86,6 +95,8 @@ export function createQuestState({
     combatPolicy: { mode: CombatPolicy.NORMAL, targets: [] },
     previousCombatPolicy: null,
     routeEvent: null,
+    dialogueSession: null,
+    dialogueTranscript: [],
     missionStage: { type: MissionStageType.RESULT, status: QuestStatus.READY },
     death: {
       stepId: null,
@@ -755,6 +766,152 @@ export function setRouteEvent(state, event, { clock = Date.now } = {}) {
   );
 }
 
+function dialogueMissionStage(session) {
+  const responseType = session.expectedResponse?.responseType;
+  return {
+    type:
+      responseType === 'quiz'
+        ? MissionStageType.QUIZ
+        : responseType === 'choice'
+          ? MissionStageType.CHOICE
+          : MissionStageType.DIALOG,
+    interactionId: session.interactionId,
+    questSessionId: session.questSessionId,
+    npcId: session.npcId,
+    npcName: session.npcName,
+    status: session.status,
+    mode: session.mode,
+    sourceRef: session.sourceRef,
+  };
+}
+
+function dialogueCheckpoint(state, session, clock) {
+  return {
+    stepId: state.currentStep?.id ?? null,
+    completedSteps: [...(state.completedSteps ?? [])],
+    data: {
+      questSessionId: session.questSessionId,
+      interactionId: session.interactionId,
+      sequence: session.sequence,
+      status: session.status,
+      answeredResponseId: session.answeredResponseId,
+    },
+    createdAt: nowIso(clock),
+  };
+}
+
+export function startDialogueInteraction(
+  state,
+  input,
+  { clock = Date.now, idFactory } = {},
+) {
+  const session = openDialogueSession(
+    createDialogueSession(
+      {
+        ...input,
+        questSessionId: input.questSessionId ?? state.questSessionId,
+      },
+      { clock, ...(idFactory ? { idFactory } : {}) },
+    ),
+    { clock, ...(idFactory ? { idFactory } : {}) },
+  );
+  return evolve(
+    state,
+    {
+      dialogueSession: session,
+      dialogueTranscript: session.transcript,
+      checkpoint: dialogueCheckpoint(state, session, clock),
+      questStatus:
+        session.status === 'WAITING_FOR_PLAYER'
+          ? QuestStatus.SUSPENDED
+          : QuestStatus.RUNNING,
+      missionStage: dialogueMissionStage(session),
+    },
+    clock,
+  );
+}
+
+export function advanceDialogueInteraction(
+  state,
+  options = {},
+  { clock = Date.now, idFactory } = {},
+) {
+  if (!state.dialogueSession) throw new Error('DIALOGUE_NOT_ACTIVE');
+  const session = advanceAutoContinue(state.dialogueSession, {
+    clock,
+    ...(idFactory ? { idFactory } : {}),
+  });
+  return evolve(
+    state,
+    {
+      dialogueSession: session,
+      dialogueTranscript: session.transcript,
+      questStatus: session.status === 'COMPLETED' ? QuestStatus.READY : QuestStatus.RUNNING,
+      missionStage: dialogueMissionStage(session),
+      checkpoint: dialogueCheckpoint(state, session, clock),
+    },
+    clock,
+  );
+}
+
+export function submitDialogueResponse(
+  state,
+  response,
+  { clock = Date.now, idFactory } = {},
+) {
+  if (!state.dialogueSession) throw new Error('DIALOGUE_NOT_ACTIVE');
+  const result = submitPlayerResponse(state.dialogueSession, response, {
+    clock,
+    ...(idFactory ? { idFactory } : {}),
+  });
+  if (result.duplicate) return state;
+  return evolve(
+    state,
+    {
+      dialogueSession: result.session,
+      dialogueTranscript: result.session.transcript,
+      questStatus: QuestStatus.SUSPENDED,
+      missionStage: dialogueMissionStage(result.session),
+      checkpoint: dialogueCheckpoint(state, result.session, clock),
+    },
+    clock,
+  );
+}
+
+export function acknowledgeDialogueResult(
+  state,
+  evidence,
+  { clock = Date.now, idFactory } = {},
+) {
+  if (!state.dialogueSession) throw new Error('DIALOGUE_NOT_ACTIVE');
+  const session = acknowledgeAuthoritativeResult(state.dialogueSession, evidence, {
+    clock,
+    ...(idFactory ? { idFactory } : {}),
+  });
+  return evolve(
+    state,
+    {
+      dialogueSession: session,
+      dialogueTranscript: session.transcript,
+      questStatus: QuestStatus.READY,
+      missionStage: dialogueMissionStage(session),
+      checkpoint: dialogueCheckpoint(state, session, clock),
+    },
+    clock,
+  );
+}
+
+export function resumeDialogueInteraction(state) {
+  if (!state.dialogueSession) return state;
+  const session = resumeDialogueSession(state.dialogueSession);
+  return {
+    ...state,
+    dialogueSession: session,
+    dialogueTranscript: session.transcript,
+    missionStage: dialogueMissionStage(session),
+  };
+}
+
 export function reconcileRestart(state, authority, { clock = Date.now } = {}) {
   const normalizedAuthority = normalizeAuthority(authority);
   if (
@@ -765,11 +922,14 @@ export function reconcileRestart(state, authority, { clock = Date.now } = {}) {
     const restored = restoreCombatPolicy(failed, { clock });
     return { ...restored, authority: normalizedAuthority, agentLease: null };
   }
-  return evolve(
+  const restored = evolve(
     state,
     { authority: normalizedAuthority, agentLease: null },
     clock,
   );
+  return restored.dialogueSession
+    ? resumeDialogueInteraction(restored)
+    : restored;
 }
 
 export function publicQuestState(state) {
@@ -800,6 +960,12 @@ export function publicQuestState(state) {
     interruptPolicy: state.interruptPolicy,
     combatPolicy: state.combatPolicy,
     routeEvent: state.routeEvent,
+    dialogueSession: state.dialogueSession,
+    dialogueTranscript: state.dialogueTranscript,
+    dialogueEvents: projectDialogueSession(state.dialogueSession ?? {
+      events: [],
+      transcript: [],
+    }).dialogueEvents,
     missionStage: state.missionStage,
     death: state.death,
     playerLog: eventLog.playerLog,
