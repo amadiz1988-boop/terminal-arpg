@@ -86,14 +86,14 @@ runtime source.
 | File | Source commit / exact origin | Candidate SHA-256 | Semantic purpose |
 | --- | --- | --- | --- |
 | `ops/ro-stack/persistent-agent/canonical-route-requirement-context.mjs` | `62dcf641d825df19ff31b5a24873637a0353d21b` base; Stage 4 authorized implementation | `cc57012e75719d5334ec8e11ac095c2764c42531b790c7c09b28993ea3a267be` | Normalize authoritative requirement context and fail closed on stale/unknown state |
-| `ops/ro-stack/persistent-agent/canonical-route-execution-metadata.mjs` | `62dcf641d825df19ff31b5a24873637a0353d21b` base; Stage 4 authorized implementation | `e71590683a90c823117140476de50134d1d88b22f854db788ec67d46d9656f61` | Normalize generic transport execution metadata |
+| `ops/ro-stack/persistent-agent/canonical-route-execution-metadata.mjs` | `62dcf641d825df19ff31b5a24873637a0353d21b` base; Stage 4 authorized implementation | `258405c8d584ad53b3d239c8067b9902fa3bf6fc85cfbea0414628a10cac4afd` | Normalize generic transport execution metadata |
 | `ops/ro-stack/persistent-agent/canonical-route-script-extractor.mjs` | `62dcf641d825df19ff31b5a24873637a0353d21b` base; current rAthena source patterns | `a580ed8186b65202e1da3af5fd07b99fcd3b55ca22020ced1c5b18931dd5bf0b` | Extract safe script transport metadata and classify unresolved scripts |
 | `ops/ro-stack/persistent-agent/canonical-route-capability-filter.mjs` | `62dcf641d825df19ff31b5a24873637a0353d21b` base; OpenKore bounded replan behavior | `2d006aeacfb9d0272100d0649763d39a14e3a516d32400ee06a938d7717c8470` | Pre-solver capability filtering and bounded canonical replan |
-| `ops/ro-stack/persistent-agent/test-canonical-route-requirement-context.mjs` | Exact Stage 4 test addition | `f931272803ce98e04fcae8668d32599322fef7f928878646258690bbc11a8245` | Requirement context and fail-closed regression |
-| `ops/ro-stack/persistent-agent/test-canonical-route-execution-metadata.mjs` | Exact Stage 4 test addition | `396fdaa98a11682df04d13f4c35ce365458205fbfe28e24a27f2bce51594f02f` | Transport metadata class regression |
+| `ops/ro-stack/persistent-agent/test-canonical-route-requirement-context.mjs` | Exact Stage 4 test addition | `4b24bd36276fa2fa37331a89eb174fa670a2db6cf75f453b3ca66148e3015958` | Requirement context and fail-closed regression |
+| `ops/ro-stack/persistent-agent/test-canonical-route-execution-metadata.mjs` | Exact Stage 4 test addition | `bf6d3f5c64f1683ba5549991e6ebe92927ccaa7c69f780204cf7739caa2c63b5` | Transport metadata class regression |
 | `ops/ro-stack/persistent-agent/test-canonical-route-script-extractor.mjs` | Exact Stage 4 test addition | `47be89a5f465dd673511d44c19092c97ebd2738b495969b47b0ac84867c314aa` | rAthena script pattern and unknown predicate regression |
 | `ops/ro-stack/persistent-agent/test-canonical-route-capability-filter.mjs` | Exact Stage 4 test addition | `984a890594492bf45af42ca05fcd39df607c0fda347d77dd6488838902de9e29` | Metadata isolation, pre-filter and canonical-only replan regression |
-| `ops/ro-stack/persistent-agent/test-canonical-route-stage4-coverage.mjs` | Exact Stage 4 test addition | `c4b01a6f85a3285854298efe21e39be3b0c1b2931270ad5acc6b5bb08bffedc8` | All 24 farmable target coverage and transport matrix |
+| `ops/ro-stack/persistent-agent/test-canonical-route-stage4-coverage.mjs` | Exact Stage 4 test addition | `1a2b9552b38f3c2742f20542dd129772b70c51420a5c87b30941b7154117b03b` | All 24 farmable target coverage and transport matrix |
 
 ```text
 UNKNOWN_HUNKS = NONE
