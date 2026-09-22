@@ -5844,6 +5844,13 @@ async function loadFarmMapAvailability() {
 function farmMapAvailabilityFor(mapId) {
   return farmMapAvailabilityData?.maps?.find((row) => row.map === mapId) ?? null;
 }
+function farmMapSelectionAvailable(mapId, summary = mapInfoData?.maps?.[mapId]) {
+  return (
+    Boolean(summary) &&
+    isFarmableMapSummary(summary) &&
+    farmMapAvailabilityFor(mapId)?.farmSelectionAvailable === true
+  );
+}
 // Player-facing reason when the server refuses a farm-map selection because the
 // relocation planner cannot reach it. Internal reason codes never reach the UI.
 const farmTargetRouteBlockerMessages = {
@@ -6112,70 +6119,66 @@ async function reconcileFarmTargetAfterNonJsonResponse(mapId, timeoutMs = 4000) 
 }
 function renderWorldMapNodes() {
   const regions = mapInfoData?.worldMap?.regions ?? [],
-    unlockedRegions = regions,
-    unlockedMapCount = unlockedRegions.reduce(
-      (count, region) => count + (region.availableMapIds?.length ?? 1),
-      0,
-    );
+    mapSummaries = mapInfoData?.maps ?? {},
+    selectableMapCount =
+      farmMapAvailabilityData?.maps?.filter(
+        (row) => row.farmSelectionAvailable === true && mapSummaries[row.map],
+      ).length ?? 0;
   $('#worldMapStatus').textContent =
-    `原廠地圖座標，${unlockedRegions.length} 個區域、${unlockedMapCount} 張地圖；只有已開放標準路線且有怪物的地圖可設為掛機`;
+    `原廠地圖座標，${regions.length} 個區域、${selectableMapCount} 張可掛機地圖；只有已開放標準路線且有怪物的地圖可設為掛機`;
   $('#worldMapNodes').replaceChildren(
     ...regions.map((region) => {
-      const         hitArea = document.createElement('button'),
+      const hitArea = document.createElement('button'),
         position = region.position,
-        // PRODUCT RULE: every known map is visible and selectable. No fog,
-        // no farm-allowlist visibility gate. Name/level/monster data is kept.
-        unlocked = true;
+        selectableMapIds = (region.mapIds ?? []).filter((mapId) =>
+          farmMapSelectionAvailable(mapId, mapSummaries[mapId]),
+        ),
+        selectable = selectableMapIds.length > 0,
+        currentTarget = region.mapIds.includes(lastState?.grindTarget?.mapId),
+        currentLocation = region.mapIds.includes(lastState?.derived?.map);
       hitArea.type = 'button';
-      hitArea.className = `world-map-region ${unlocked ? 'unlocked' : 'locked'}`;
+      hitArea.className = `world-map-region ${selectable ? 'unlocked' : 'locked'}`;
       hitArea.dataset.regionId = region.regionId;
       hitArea.dataset.mapId = region.mapId;
       hitArea.dataset.mapIds = region.mapIds.join(' ');
-      hitArea.dataset.mapUnlocked = String(unlocked);
+      hitArea.dataset.mapSelectable = String(selectable);
       hitArea.dataset.mapSelected = String(
         region.mapIds.includes(selectedWorldMapId),
       );
-      hitArea.setAttribute('aria-disabled', String(!unlocked));
+      hitArea.disabled = !selectable;
+      hitArea.setAttribute('aria-disabled', String(!selectable));
       hitArea.style.left = `${(position.x1 / mapInfoData.worldMap.width) * 100}%`;
       hitArea.style.top = `${(position.y1 / mapInfoData.worldMap.height) * 100}%`;
       hitArea.style.width = `${((position.x2 - position.x1) / mapInfoData.worldMap.width) * 100}%`;
       hitArea.style.height = `${((position.y2 - position.y1) / mapInfoData.worldMap.height) * 100}%`;
-      hitArea.classList.toggle(
-        'current-target',
-        region.mapIds.includes(lastState?.grindTarget?.mapId),
-      );
-      hitArea.classList.toggle(
-        'current-location',
-        region.mapIds.includes(lastState?.derived?.map),
-      );
+      hitArea.classList.toggle('current-target', currentTarget);
+      hitArea.classList.toggle('current-location', currentLocation);
       hitArea.classList.toggle(
         'selected',
         region.mapIds.includes(selectedWorldMapId),
       );
-      hitArea.title = unlocked
-        ? `${region.name}（${region.mapId}） ${levelRangeText(region.levelRange)}`
-        : `${region.name}（${region.mapId}） 尚未開放`;
+      const primarySummary = mapSummaries[selectableMapIds[0] ?? region.mapId];
+      hitArea.title = selectable
+        ? `${region.name}（${region.mapId}） ${levelRangeText(primarySummary?.levelRange ?? region.levelRange)}`
+        : `${region.name}（${region.mapId}） 尚未開放自動掛機`;
       hitArea.setAttribute('aria-label', hitArea.title);
-      if (unlocked) {
-        const crop = document.createElement('span'),
-          preview = document.createElement('img'),
-          regionWidth = position.x2 - position.x1,
-          regionHeight = position.y2 - position.y1;
-        crop.className = 'world-map-region-crop';
-        preview.className = 'world-map-region-preview';
-        preview.src = mapInfoData.worldMap.image;
-        preview.alt = '';
-        preview.draggable = false;
-        preview.setAttribute('aria-hidden', 'true');
-        preview.style.left = `${(-position.x1 / regionWidth) * 100}%`;
-        preview.style.top = `${(-position.y1 / regionHeight) * 100}%`;
-        preview.style.width = `${(mapInfoData.worldMap.width / regionWidth) * 100}%`;
-        preview.style.height = `${(mapInfoData.worldMap.height / regionHeight) * 100}%`;
-        crop.append(preview);
-        hitArea.append(crop);
-      }
-      // PRODUCT RULE: no fog / no locked branch; every region is selectable.
-      hitArea.onclick = () => void selectWorldMap(region.mapId);
+      const crop = document.createElement('span'),
+        preview = document.createElement('img'),
+        regionWidth = position.x2 - position.x1,
+        regionHeight = position.y2 - position.y1;
+      crop.className = 'world-map-region-crop';
+      preview.className = 'world-map-region-preview';
+      preview.src = mapInfoData.worldMap.image;
+      preview.alt = '';
+      preview.draggable = false;
+      preview.setAttribute('aria-hidden', 'true');
+      preview.style.left = `${(-position.x1 / regionWidth) * 100}%`;
+      preview.style.top = `${(-position.y1 / regionHeight) * 100}%`;
+      preview.style.width = `${(mapInfoData.worldMap.width / regionWidth) * 100}%`;
+      preview.style.height = `${(mapInfoData.worldMap.height / regionHeight) * 100}%`;
+      crop.append(preview);
+      hitArea.append(crop);
+      if (selectable) hitArea.onclick = () => void selectWorldMap(region.mapId);
       return hitArea;
     }),
   );
@@ -6204,8 +6207,6 @@ function selectLockedWorldMap(region) {
 }
 async function selectWorldMap(mapId) {
   const summary = mapInfoData?.maps?.[mapId];
-  // PRODUCT RULE: map visibility remains world-map based. AUTO_FARM selection
-  // is gated by the canonical availability registry after detail is loaded.
   if (!summary) return;
   setSelectedWorldMap(mapId);
   let map = mapInfoCache.get(mapId);
@@ -6221,24 +6222,39 @@ async function selectWorldMap(mapId) {
   title.textContent = map.name;
   const floorPicker = document.createElement('section');
   floorPicker.className = 'world-map-floor-picker';
-  if (summary.dungeon) {
-    const floorTitle = document.createElement('b');
-    floorTitle.textContent = `${summary.dungeon.name}樓層`;
-    const floorButtons = document.createElement('div');
-    floorButtons.className = 'world-map-floor-buttons';
-    const floors = Object.values(mapInfoData.maps)
-      .filter(
+  const region = mapInfoData.worldMap?.regions?.find((candidate) =>
+    candidate.mapIds?.includes(mapId),
+  );
+  const relatedMaps = (summary.dungeon
+    ? Object.values(mapInfoData.maps).filter(
         (candidate) => candidate.dungeon?.id === summary.dungeon.id,
       )
-      .sort((a, b) => a.dungeon.order - b.dungeon.order);
-    for (const floor of floors) {
+    : (region?.mapIds ?? [])
+        .map((candidateMapId) => mapInfoData.maps[candidateMapId])
+        .filter(Boolean)
+  ).sort(
+    (a, b) =>
+      (a.dungeon?.order ?? Number.MAX_SAFE_INTEGER) -
+        (b.dungeon?.order ?? Number.MAX_SAFE_INTEGER) ||
+      a.id.localeCompare(b.id),
+  );
+  if (relatedMaps.length > 1) {
+    const floorTitle = document.createElement('b');
+    floorTitle.textContent = summary.dungeon
+      ? `${summary.dungeon.name}樓層`
+      : '同區域地圖';
+    const floorButtons = document.createElement('div');
+    floorButtons.className = 'world-map-floor-buttons';
+    for (const floor of relatedMaps) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'world-map-floor-button';
       button.dataset.mapId = floor.id;
       button.classList.toggle('selected', floor.id === mapId);
       button.setAttribute('aria-pressed', String(floor.id === mapId));
-      button.textContent = `${floor.dungeon.floorLabel}　${levelRangeText(floor.levelRange)}`;
+      const available = farmMapSelectionAvailable(floor.id, floor);
+      button.disabled = !available;
+      button.textContent = `${floor.dungeon?.floorLabel ?? floor.name}　${levelRangeText(floor.levelRange)}${available ? '' : '　尚未開放'}`;
       button.onclick = () => void selectWorldMap(floor.id);
       floorButtons.append(button);
     }

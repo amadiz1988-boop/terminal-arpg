@@ -1,7 +1,30 @@
 {
   "id": "iz_ac01_b",
   "name": "魔法學院1樓",
+  "category": "OTHER_KNOWN",
   "totalMonsters": 4,
+  "normalMonsterCount": 0,
+  "levelRange": null,
+  "fullLevelRange": null,
+  "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
+  "primaryMonsters": [],
+  "resourceMonsters": [],
+  "bossMonsters": [
+    {
+      "id": 2408,
+      "name": "Dummy 10",
+      "level": 10,
+      "count": 2,
+      "isMvp": false
+    },
+    {
+      "id": 2413,
+      "name": "Dummy 10",
+      "level": 10,
+      "count": 2,
+      "isMvp": false
+    }
+  ],
   "monsters": [
     {
       "id": 2408,
@@ -21,6 +44,9 @@
       "size": "中型",
       "race": "無形",
       "element": "無 1",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
       "sourceFiles": [
         "npc/re/jobs/novice/academy.txt"
       ],
@@ -44,6 +70,9 @@
       "size": "中型",
       "race": "無形",
       "element": "火 1",
+      "isBoss": true,
+      "isMvp": false,
+      "isResource": false,
       "sourceFiles": [
         "npc/re/jobs/novice/academy.txt"
       ],
