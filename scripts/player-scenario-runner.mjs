@@ -127,6 +127,29 @@ class ScenarioApi {
   }
 
   async login() {
+    if (this.options.supportSession) {
+      if (this.options.supportSessionCookie) {
+        this.cookie = String(this.options.supportSessionCookie).split(';')[0];
+        const session = await this.request('/api/session');
+        this.options.supportSessionContext = session.body?.supportSession ?? null;
+        return { ...session, username: session.body?.account?.username ?? null };
+      }
+      const adminToken = String(process.env.SYNTHETIC_SUPPORT_ADMIN_TOKEN ?? '');
+      if (!adminToken)
+        return { ok: false, status: 0, body: { error: 'SUPPORT_ADMIN_TOKEN_REQUIRED' } };
+      const response = await this.request('/api/admin/support-sessions', {
+        method: 'POST',
+        headers: { 'x-ro-local-admin-token': adminToken },
+        body: JSON.stringify({
+          effectiveCharId: this.options.charId,
+          reason: this.options.supportReason,
+          mode: this.options.supportMode,
+          ttlMinutes: this.options.supportTtlMinutes,
+        }),
+      });
+      if (response.ok) this.options.supportSessionContext = response.body?.supportSession ?? null;
+      return { ...response, username: response.body?.supportSession?.effectiveUsername ?? null };
+    }
     const credentials = JSON.parse(await readFile(resolve(ROOT, this.options.credentials), 'utf8'));
     const username = this.options.username ?? credentials.username;
     if (!username)

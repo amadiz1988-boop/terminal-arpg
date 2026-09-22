@@ -4196,3 +4196,16 @@ html {
 .persistent-life-actions button {
   cursor: pointer;
 }
+
+.support-debug-banner {
+  align-items: center;
+  background: #402b13;
+  border: 1px solid #d99a3d;
+  border-radius: 6px;
+  color: #ffe7bd;
+  display: flex;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+  padding: 0.55rem 0.8rem;
+}
+.support-debug-banner button { margin-left: auto; }

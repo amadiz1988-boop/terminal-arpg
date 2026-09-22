@@ -7866,6 +7866,27 @@ async function hydrateCharacterSelectionEquipment(charId) {
     // Equipment is deferred decoration; character selection remains usable.
   }
 }
+
+function syncSupportDebugBanner(supportSession) {
+  const banner = $('#supportDebugBanner');
+  const details = $('#supportDebugDetails');
+  if (!banner || !details) return;
+  if (!supportSession?.supportSessionId) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const remaining = Math.max(0, Number(supportSession.remainingMs ?? 0));
+  const minutes = Math.floor(remaining / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+  details.textContent = `角色 ${supportSession.effectiveCharId} · 帳號 ${supportSession.effectiveAccountId} · 操作者 ${supportSession.actorAdminId} · 模式 ${supportSession.mode} · 剩餘 ${minutes}:${String(seconds).padStart(2, '0')}`;
+  banner.classList.remove('hidden');
+}
+
+$('#supportDebugEnd')?.addEventListener('click', async () => {
+  await api('/api/support-session/revoke', { method: 'POST' });
+  window.location.reload();
+});
+
 async function enter(latencyTrace = null) {
   const [session, health] = await Promise.all([
     api('/api/session?view=entry', { latencyTrace }),
@@ -7874,6 +7895,7 @@ async function enter(latencyTrace = null) {
   $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
   applyObservationPolicy(session.observationPolicy);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
+  syncSupportDebugBanner(session.supportSession);
   authenticated = Boolean(session.account);
   restartWebActivityHeartbeat();
   applyCombatStreamState(session.combatSse);

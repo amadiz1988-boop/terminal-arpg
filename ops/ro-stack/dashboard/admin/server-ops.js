@@ -401,6 +401,7 @@ function renderCharacters() {
       <div class="row"><span>Admin 角色自主 / 掛機</span>
         <span><button class="action" data-agent-autonomy="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動角色自主</button>
         <button class="action" data-agent-farm="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動掛機</button>
+        <button class="action" data-support-debug="${c.charId}">以此角色身分偵錯</button>
         ${agentBusy ? `<span class="muted">${esc(ca.status === 'activating' ? '啟用中…' : '啟動掛機中…')}</span>` : ''}</span></div>
       <div class="row"><span>Admin 執行狀態</span><span>${agentStatusBadge(ca)}</span></div>
       <div class="row"><span>目前 automation mode</span><span>${esc(cm.label)}${c.agentMode ? ` · ${esc(c.agentMode)}` : ''}</span></div>
@@ -525,12 +526,42 @@ function wireViewHandlers() {
     ev.stopPropagation();
     runAdminFarm(Number(b.dataset.agentFarm));
   }));
+  document.querySelectorAll('[data-support-debug]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    openSupportDebug(Number(b.dataset.supportDebug));
+  }));
   document.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { state.filters[s.dataset.filter] = s.value; render(); }));
   const wf = el('webfail'); if (wf) wf.addEventListener('change', () => { state.webOnlyFailures = wf.checked; render(); });
   const evs = el('evsev'), evc = el('evcomp'), evr = el('evrange');
   if (evs) evs.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), sev: evs.value }; render(); });
   if (evc) evc.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), comp: evc.value }; render(); });
   if (evr) evr.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), range: evr.value }; render(); });
+}
+function openSupportDebug(charId) {
+  const box = el('modal').querySelector('.box');
+  box.innerHTML = `<h4>以此角色身分偵錯</h4>
+    <label>原因 <input id="supportReason" maxlength="256" value="Synthetic Player scenario acceptance" /></label>
+    <label>模式 <select id="supportMode"><option value="OBSERVE_ONLY">OBSERVE_ONLY</option><option value="PLAYER_ACTIONS">PLAYER_ACTIONS</option></select></label>
+    <label>期限（分鐘） <input id="supportTtl" type="number" min="1" max="60" value="15" /></label>
+    <div class="muted">支援 session 會顯示操作者、目標角色與剩餘時間，期限到期或撤銷後立即失效。</div>
+    <div class="actions"><button class="action" data-cancel>取消</button><button class="action" data-confirm>建立支援 session</button></div>`;
+  el('modal').classList.add('on');
+  box.querySelector('[data-cancel]').addEventListener('click', () => el('modal').classList.remove('on'));
+  box.querySelector('[data-confirm]').addEventListener('click', async () => {
+    const r = await api('/api/admin/support-sessions', { method: 'POST', body: JSON.stringify({
+      effectiveCharId: charId,
+      reason: box.querySelector('#supportReason').value,
+      mode: box.querySelector('#supportMode').value,
+      ttlMinutes: Number(box.querySelector('#supportTtl').value),
+    }) });
+    if (r.ok) {
+      pushEvent('INFO', 'support-session', `#${charId} ${r.body?.supportSession?.supportSessionId ?? ''}`);
+      window.location.href = '/';
+    } else {
+      pushEvent('ERROR', 'support-session', r.body?.error ?? `HTTP ${r.status}`);
+      el('modal').classList.remove('on');
+    }
+  });
 }
 function pushEvent(severity, component, message) { state.events.push({ at: Date.now(), severity, component, message }); if (state.events.length > 500) state.events.shift(); }
 

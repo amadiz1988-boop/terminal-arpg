@@ -104,6 +104,16 @@ import {
   indexFarmMapAvailability,
 } from './persistent-agent/standard-farm-map-availability.mjs';
 import {
+  SUPPORT_SESSION_CREATED_FROM,
+  SUPPORT_SESSION_MODE,
+  classifySupportMutation,
+  normalizeSupportActor,
+  normalizeSupportSessionInput,
+  redactSupportActionAudit,
+  redactSupportAuditEvent,
+  supportContextView,
+} from './support-session.mjs';
+import {
   buildPhysicalMapGraph,
   nearestSupplyHubForMap,
   supplyHubs,
@@ -3412,6 +3422,46 @@ await sql(`CREATE TABLE IF NOT EXISTS web_sessions (
   expires_at BIGINT UNSIGNED NOT NULL,
   INDEX account_idx (account_id), INDEX expiry_idx (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`ALTER TABLE web_sessions
+  ADD COLUMN IF NOT EXISTS support_session_id CHAR(36) NULL,
+  ADD COLUMN IF NOT EXISTS actor_admin_id VARCHAR(128) NULL,
+  ADD COLUMN IF NOT EXISTS effective_char_id INT UNSIGNED NULL,
+  ADD COLUMN IF NOT EXISTS support_reason VARCHAR(256) NULL,
+  ADD COLUMN IF NOT EXISTS support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NULL,
+  ADD COLUMN IF NOT EXISTS created_from VARCHAR(64) NULL,
+  ADD COLUMN IF NOT EXISTS support_revoked_at BIGINT UNSIGNED NULL,
+  ADD UNIQUE KEY IF NOT EXISTS support_session_idx (support_session_id);`);
+await sql(`CREATE TABLE IF NOT EXISTS web_support_session_events (
+  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_type ENUM('SUPPORT_SESSION_CREATED','SUPPORT_SESSION_USED','SUPPORT_SESSION_REVOKED','SUPPORT_SESSION_EXPIRED') NOT NULL,
+  support_session_id CHAR(36) NOT NULL,
+  actor_admin_id VARCHAR(128) NOT NULL,
+  effective_account_id INT UNSIGNED NOT NULL,
+  effective_char_id INT UNSIGNED NOT NULL,
+  reason VARCHAR(256) NOT NULL,
+  support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NOT NULL,
+  created_from VARCHAR(64) NOT NULL,
+  trace_id VARCHAR(96) NULL,
+  occurred_at BIGINT UNSIGNED NOT NULL,
+  KEY support_session_event_idx (support_session_id,occurred_at),
+  KEY event_type_idx (event_type,occurred_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`CREATE TABLE IF NOT EXISTS web_support_session_action_events (
+  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  support_session_id CHAR(36) NOT NULL,
+  actor_admin_id VARCHAR(128) NOT NULL,
+  effective_account_id INT UNSIGNED NOT NULL,
+  effective_char_id INT UNSIGNED NOT NULL,
+  action_key VARCHAR(96) NOT NULL,
+  resource VARCHAR(192) NOT NULL,
+  command_id VARCHAR(96) NULL,
+  result VARCHAR(32) NOT NULL,
+  error_code VARCHAR(96) NULL,
+  trace_id VARCHAR(96) NULL,
+  occurred_at BIGINT UNSIGNED NOT NULL,
+  KEY support_action_event_idx (support_session_id,occurred_at),
+  KEY action_result_idx (action_key,result,occurred_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_account_activity (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   last_web_login_at BIGINT UNSIGNED NOT NULL,
@@ -3804,6 +3854,11 @@ const webPresenceCleanupTimer = setInterval(() => {
 }, webViewerLeaseMs);
 webPresenceCleanupTimer.unref();
 function json(response, status, body, headers = {}) {
+  if (response.supportActionAudit) {
+    response.supportActionErrorCode = body?.error ?? body?.code ?? null;
+    response.supportActionAudit.commandId =
+      body?.commandId ?? body?.command?.commandId ?? body?.result?.commandId ?? null;
+  }
   const serializeStartedAt = performance.now();
   const payload = JSON.stringify(body);
   addWebLatencyDuration('serialize', performance.now() - serializeStartedAt);
@@ -4006,21 +4061,171 @@ function noteWebActivity(accountId) {
   ).catch(() => {});
 }
 
+const supportUsedAt = new Map();
+
+async function recordSupportSessionEvent(event) {
+  const safe = redactSupportAuditEvent(event);
+  if (!safe.supportSessionId || !safe.actorAdminId || !safe.effectiveAccountId || !safe.effectiveCharId) return;
+  await sql(`INSERT INTO web_support_session_events
+    (event_type,support_session_id,actor_admin_id,effective_account_id,effective_char_id,reason,support_mode,created_from,trace_id,occurred_at)
+    VALUES ('${escapeSql(safe.eventType)}','${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.reason)}','${escapeSql(safe.mode)}','${escapeSql(safe.createdFrom)}',${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`);
+}
+
+async function recordSupportActionEvent(event) {
+  const safe = redactSupportActionAudit(event);
+  if (!safe.supportSessionId || !safe.actorAdminId || !safe.effectiveAccountId || !safe.effectiveCharId) return;
+  await sql(`INSERT INTO web_support_session_action_events
+    (support_session_id,actor_admin_id,effective_account_id,effective_char_id,action_key,resource,command_id,result,error_code,trace_id,occurred_at)
+    VALUES ('${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.actionKey)}','${escapeSql(safe.resource)}',${safe.commandId ? `'${escapeSql(safe.commandId)}'` : 'NULL'},'${escapeSql(safe.result)}',${safe.errorCode ? `'${escapeSql(safe.errorCode)}'` : 'NULL'},${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`);
+}
+
+function supportActionAuditForResponse(response, request, context, decision) {
+  if (!context?.supportSessionId || !decision || decision.actionKey === 'read') return;
+  response.supportActionAudit = {
+    supportSessionId: context.supportSessionId,
+    actorAdminId: context.actorAdminId,
+    effectiveAccountId: context.accountId,
+    effectiveCharId: context.characterId,
+    actionKey: decision.actionKey,
+    resource: decision.resource,
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    commandId: null,
+  };
+  response.once('finish', () => {
+    const audit = response.supportActionAudit;
+    recordSupportActionEvent({
+      ...audit,
+      result: response.statusCode >= 200 && response.statusCode < 300 ? 'PASS' : 'FAIL',
+      errorCode: response.supportActionErrorCode ?? (response.statusCode >= 400 ? `HTTP_${response.statusCode}` : null),
+      occurredAt: Date.now(),
+    }).catch(() => {});
+  });
+}
+
+async function recordSupportUsed(context, request) {
+  const now = Date.now();
+  const key = String(context?.supportSessionId ?? '');
+  if (!key || (supportUsedAt.get(key) ?? 0) > now - 30_000) return;
+  supportUsedAt.set(key, now);
+  await recordSupportSessionEvent({
+    eventType: 'SUPPORT_SESSION_USED',
+    supportSessionId: key,
+    actorAdminId: context.actorAdminId,
+    effectiveAccountId: context.accountId,
+    effectiveCharId: context.characterId,
+    reason: context.reason,
+    mode: context.mode,
+    createdFrom: context.createdFrom,
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    occurredAt: now,
+  }).catch(() => {});
+}
+
+function adminActorFromRequest(request) {
+  if (!isAdminSurfaceHost(request) && !loopbackRequest(request)) return null;
+  const localActor = normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID);
+  const localToken = String(process.env.RO_LOCAL_ADMIN_TOKEN ?? '');
+  const supplied = String(request.headers['x-ro-local-admin-token'] ?? '');
+  if (loopbackRequest(request) && localActor && localToken && supplied && supplied === localToken)
+    return localActor;
+  return null;
+}
+
+async function supportSessionFromRequest(request) {
+  const token = cookie(request, 'ro_session');
+  if (!token) return null;
+  const hash = tokenHash(token);
+  const now = Date.now();
+  const output = await sql(`SELECT s.support_session_id,s.actor_admin_id,s.account_id,s.effective_char_id,
+    s.support_reason,s.support_mode,s.created_from,s.created_at,s.expires_at,s.support_revoked_at
+    FROM web_sessions s WHERE s.token_hash='${hash}' AND s.support_session_id IS NOT NULL LIMIT 1;`);
+  if (!output) return null;
+  const row = output.split('\t');
+  const context = {
+    supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]),
+    characterId: Number(row[3]), reason: row[4] ?? '', mode: row[5] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY,
+    createdFrom: row[6] ?? SUPPORT_SESSION_CREATED_FROM, createdAt: Number(row[7]),
+    expiresAt: Number(row[8]), revokedAt: row[9] && row[9] !== 'NULL' ? Number(row[9]) : null,
+  };
+  if (context.revokedAt) return null;
+  if (context.expiresAt <= now) {
+    await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
+    await recordSupportSessionEvent({
+      ...context,
+      effectiveAccountId: context.accountId,
+      effectiveCharId: context.characterId,
+      eventType: 'SUPPORT_SESSION_EXPIRED',
+      occurredAt: now,
+    }).catch(() => {});
+    return null;
+  }
+  return context;
+}
+
+async function assertSupportSessionDispatchActive(request, context) {
+  if (!context?.supportSessionId) return;
+  const current = await supportSessionFromRequest(request);
+  if (!current || current.supportSessionId !== context.supportSessionId)
+    throw new HttpError(403, 'support_session_revoked');
+}
+
+function supportContextFromAccount(account) {
+  if (!account?.supportSessionId) return null;
+  return {
+    supportSessionId: account.supportSessionId,
+    actorAdminId: account.actorAdminId,
+    accountId: account.accountId,
+    characterId: account.characterId,
+    reason: account.supportReason,
+    mode: account.supportMode,
+    createdFrom: account.supportCreatedFrom,
+    createdAt: account.supportCreatedAt,
+    expiresAt: account.supportExpiresAt,
+  };
+}
+
 async function sessionAccount(request) {
   const token = cookie(request, 'ro_session');
   if (!token) return null;
   const now = Date.now(),
     hash = tokenHash(token),
     cached = sessionCache.get(hash);
-  if (cached && cached.expiresAt > now) return cached.account;
+  if (cached && cached.expiresAt > now) {
+    if (cached.account?.supportSessionId)
+      await recordSupportUsed(supportContextFromAccount(cached.account), request);
+    return cached.account;
+  }
   const output =
-    await sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level
+    await sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level,
+    s.support_session_id,s.actor_admin_id,s.effective_char_id,s.support_reason,s.support_mode,s.created_from,s.created_at,s.support_revoked_at
     FROM web_sessions s JOIN login l ON l.account_id=s.account_id
-    LEFT JOIN \`char\` c ON c.account_id=l.account_id AND c.char_num=0
+    LEFT JOIN \`char\` c ON c.account_id=l.account_id AND ((s.support_session_id IS NOT NULL AND c.char_id=s.effective_char_id) OR (s.support_session_id IS NULL AND c.char_num=0))
     LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0
-    WHERE s.token_hash='${hash}' AND s.expires_at>${now} LIMIT 1;`);
+    WHERE s.token_hash='${hash}' LIMIT 1;`);
   if (!output) return null;
   const row = output.split('\t');
+  const expiresAt = Number(row[8]);
+  const supportSessionId = row[13] && row[13] !== 'NULL' ? row[13] : null;
+  const supportRevokedAt = row[20] && row[20] !== 'NULL' ? Number(row[20]) : null;
+  if (supportRevokedAt || expiresAt <= now) {
+    if (supportSessionId && !supportRevokedAt && expiresAt <= now) {
+      const expired = {
+        supportSessionId,
+        actorAdminId: row[14],
+        accountId: Number(row[0]),
+        characterId: Number(row[15]),
+        reason: row[16] ?? '',
+        mode: row[17] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY,
+        createdFrom: row[18] ?? SUPPORT_SESSION_CREATED_FROM,
+        createdAt: Number(row[19]),
+        expiresAt,
+      };
+      await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
+      await recordSupportSessionEvent({ ...expired, effectiveAccountId: expired.accountId, effectiveCharId: expired.characterId, eventType: 'SUPPORT_SESSION_EXPIRED', occurredAt: now }).catch(() => {});
+    }
+    sessionCache.delete(hash);
+    return null;
+  }
   const account = {
     accountId: Number(row[0]),
     username: row[1],
@@ -4035,8 +4240,19 @@ async function sessionAccount(request) {
     baseLevel: Number(row[11] ?? 1),
     jobLevel: Number(row[12] ?? 1),
   };
-  sessionCache.set(hash, { account, expiresAt: Number(row[8]) });
-  noteWebActivity(account.accountId);
+  if (supportSessionId) {
+    account.supportSessionId = supportSessionId;
+    account.actorAdminId = row[14];
+    account.characterId = Number(row[15]);
+    account.supportReason = row[16] ?? '';
+    account.supportMode = row[17] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY;
+    account.supportCreatedFrom = row[18] ?? SUPPORT_SESSION_CREATED_FROM;
+    account.supportCreatedAt = Number(row[19]);
+    account.supportExpiresAt = expiresAt;
+  }
+  sessionCache.set(hash, { account, expiresAt });
+  if (account.supportSessionId) await recordSupportUsed(supportContextFromAccount(account), request);
+  else noteWebActivity(account.accountId);
   return account;
 }
 
@@ -8788,13 +9004,14 @@ async function serveVoice(voiceId, response) {
     return false;
   }
 }
-function sessionCookie(token, request) {
+function sessionCookie(token, request, maxAgeSeconds = 604800) {
   const secure =
     request.headers['cf-connecting-ip'] ||
     String(request.headers['x-forwarded-proto'] ?? '')
       .split(',')[0]
       .trim() === 'https';
-  return `ro_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secure ? '; Secure' : ''}`;
+  const boundedMaxAge = Math.max(1, Math.min(604800, Number(maxAgeSeconds) || 604800));
+  return `ro_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${boundedMaxAge}${secure ? '; Secure' : ''}`;
 }
 
 // PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER: the Admin surface may submit a
@@ -8999,6 +9216,114 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
+async function createSupportSession(request, body) {
+  const actorAdminId = adminActorFromRequest(request);
+  if (!actorAdminId) throw new HttpError(403, 'admin_auth_required');
+  const normalized = normalizeSupportSessionInput(body);
+  if (!normalized.ok) throw new HttpError(422, normalized.error);
+  const charOutput = await sql(`SELECT c.char_id,c.account_id,l.userid,c.name
+    FROM \`char\` c JOIN login l ON l.account_id=c.account_id
+    WHERE c.char_id=${normalized.effectiveCharId} LIMIT 1;`);
+  if (!charOutput) throw new HttpError(404, 'character_not_found');
+  const [charId, accountId, username, characterName] = charOutput.split('\t');
+  if (body.effectiveAccountId != null && Number(body.effectiveAccountId) !== Number(accountId))
+    throw new HttpError(403, 'support_effective_account_mismatch');
+  const supportSessionId = randomUUID();
+  const token = randomBytes(32).toString('hex');
+  const now = normalized.createdAt;
+  await sql(`DELETE FROM web_sessions WHERE expires_at<=${now};
+    INSERT INTO web_sessions (token_hash,account_id,created_at,expires_at,support_session_id,actor_admin_id,effective_char_id,support_reason,support_mode,created_from,support_revoked_at)
+    VALUES ('${tokenHash(token)}',${Number(accountId)},${now},${normalized.expiresAt},'${supportSessionId}','${escapeSql(actorAdminId)}',${Number(charId)},'${escapeSql(normalized.reason)}','${normalized.mode}','${SUPPORT_SESSION_CREATED_FROM}',NULL);`);
+  const context = {
+    supportSessionId, actorAdminId, accountId: Number(accountId), characterId: Number(charId),
+    reason: normalized.reason, mode: normalized.mode, createdFrom: SUPPORT_SESSION_CREATED_FROM,
+    createdAt: now, expiresAt: normalized.expiresAt,
+  };
+  await recordSupportSessionEvent({
+    ...context,
+    effectiveAccountId: Number(accountId),
+    effectiveCharId: Number(charId),
+    eventType: 'SUPPORT_SESSION_CREATED',
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    occurredAt: now,
+  });
+  return {
+    supportSession: {
+      ...supportContextView(context),
+      effectiveAccountId: Number(accountId),
+      effectiveCharId: Number(charId),
+      effectiveUsername: username,
+      effectiveCharacterName: characterName,
+    },
+    token,
+  };
+}
+
+async function listSupportSessions(request) {
+  if (!adminActorFromRequest(request)) throw new HttpError(403, 'admin_auth_required');
+  const now = Date.now();
+  await sql(`UPDATE web_sessions SET support_revoked_at=${now}
+    WHERE support_session_id IS NOT NULL AND support_revoked_at IS NULL AND expires_at<=${now};`).catch(() => {});
+  const output = await sql(`SELECT support_session_id,actor_admin_id,account_id,effective_char_id,support_reason,support_mode,created_from,created_at,expires_at
+    FROM web_sessions WHERE support_session_id IS NOT NULL AND support_revoked_at IS NULL AND expires_at>${now}
+    ORDER BY created_at DESC LIMIT 100;`);
+  return {
+    sessions: (output ? output.split(/\r?\n/).filter(Boolean) : []).map((line) => {
+      const row = line.split('\t');
+      return supportContextView({
+        supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]),
+        reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]),
+      });
+    }),
+  };
+}
+
+async function revokeSupportSession(request, supportSessionId) {
+  if (!adminActorFromRequest(request)) throw new HttpError(403, 'admin_auth_required');
+  if (!/^[0-9a-f-]{36}$/i.test(supportSessionId)) throw new HttpError(422, 'support_session_invalid');
+  const now = Date.now();
+  const output = await sql(`SELECT support_session_id,actor_admin_id,account_id,effective_char_id,support_reason,support_mode,created_from,created_at,expires_at,support_revoked_at
+    FROM web_sessions WHERE support_session_id='${escapeSql(supportSessionId)}' LIMIT 1;`);
+  if (!output) throw new HttpError(404, 'support_session_not_found');
+  const row = output.split('\t');
+  const context = {
+    supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]),
+    reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]),
+  };
+  if (!row[9] || row[9] === 'NULL') {
+    await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE support_session_id='${escapeSql(supportSessionId)}' AND support_revoked_at IS NULL;`);
+    await recordSupportSessionEvent({
+      ...context,
+      effectiveAccountId: context.accountId,
+      effectiveCharId: context.characterId,
+      eventType: 'SUPPORT_SESSION_REVOKED',
+      traceId: request.headers['x-scenario-trace-id'] ?? null,
+      occurredAt: now,
+    });
+  }
+  for (const [hash, cached] of sessionCache)
+    if (cached.account?.supportSessionId === supportSessionId) sessionCache.delete(hash);
+  return { revoked: true, supportSessionId, revokedAt: now };
+}
+
+async function revokeSupportSessionByHolder(request, context) {
+  if (!context?.supportSessionId) throw new HttpError(401, 'support_session_required');
+  const now = Date.now();
+  await sql(`UPDATE web_sessions SET support_revoked_at=${now}
+    WHERE support_session_id='${escapeSql(context.supportSessionId)}' AND support_revoked_at IS NULL;`);
+  await recordSupportSessionEvent({
+    ...context,
+    effectiveAccountId: context.accountId,
+    effectiveCharId: context.characterId,
+    eventType: 'SUPPORT_SESSION_REVOKED',
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    occurredAt: now,
+  }).catch(() => {});
+  for (const [hash, cached] of sessionCache)
+    if (cached.account?.supportSessionId === context.supportSessionId) sessionCache.delete(hash);
+  return { revoked: true, supportSessionId: context.supportSessionId, revokedAt: now };
+}
+
 async function handleDashboardRequest(request, response) {
   const requestStarted = performance.now();
   let requestMetricUrl = null;
@@ -9022,6 +9347,65 @@ async function handleDashboardRequest(request, response) {
     }
     if (!mutationOriginAllowed(request))
       return json(response, 403, { error: '拒絕跨站操作' });
+    let accountResolved = false;
+    let resolvedAccount = null;
+    const resolveRequestAccount = async () => {
+      if (!accountResolved) {
+        resolvedAccount = await sessionAccount(request);
+        accountResolved = true;
+      }
+      return resolvedAccount;
+    };
+    let supportRequestContext = null;
+    if (mutationMethods.has(request.method ?? 'GET') || url.pathname.startsWith('/api/admin/'))
+      supportRequestContext = supportContextFromAccount(await resolveRequestAccount());
+    if (supportRequestContext && url.pathname.startsWith('/api/admin/'))
+      return json(response, 403, { error: 'support_admin_boundary' });
+    let supportMutationDecision = null;
+    if (supportRequestContext && mutationMethods.has(request.method ?? 'GET')) {
+      const needsBody = url.pathname === '/api/automation' || url.pathname === '/api/item-action';
+      const body = needsBody ? await requestBody(request) : {};
+      supportMutationDecision = classifySupportMutation(supportRequestContext, {
+        method: request.method,
+        path: url.pathname,
+        body,
+      });
+      if (!supportMutationDecision.allowed) {
+        await recordSupportActionEvent({
+          ...supportRequestContext,
+          effectiveAccountId: supportRequestContext.accountId,
+          effectiveCharId: supportRequestContext.characterId,
+          actionKey: supportMutationDecision.actionKey,
+          resource: supportMutationDecision.resource,
+          result: 'DENIED',
+          errorCode: supportMutationDecision.errorCode,
+          traceId: request.headers['x-scenario-trace-id'] ?? null,
+          occurredAt: Date.now(),
+        }).catch(() => {});
+        return json(response, 403, { error: supportMutationDecision.errorCode });
+      }
+    }
+    if (url.pathname === '/api/admin/support-sessions' && request.method === 'POST') {
+      const result = await createSupportSession(request, await requestBody(request));
+      return json(response, 201, { supportSession: result.supportSession }, {
+        'set-cookie': sessionCookie(
+          result.token,
+          request,
+          Math.ceil((result.supportSession.expiresAt - Date.now()) / 1000),
+        ),
+      });
+    }
+    if (url.pathname === '/api/admin/support-sessions' && request.method === 'GET')
+      return json(response, 200, await listSupportSessions(request));
+    const supportRevokeMatch = url.pathname.match(/^\/api\/admin\/support-sessions\/([0-9a-f-]{36})\/revoke$/i);
+    if (supportRevokeMatch && request.method === 'POST')
+      return json(response, 200, await revokeSupportSession(request, supportRevokeMatch[1]));
+    if (url.pathname === '/api/support-session/revoke' && request.method === 'POST') {
+      const result = await revokeSupportSessionByHolder(request, supportRequestContext);
+      return json(response, 200, result, {
+        'set-cookie': 'ro_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
+      });
+    }
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim();
@@ -9299,7 +9683,8 @@ async function handleDashboardRequest(request, response) {
         stderr: run.stderr,
       });
     }
-    const account = await sessionAccount(request);
+    const account = await resolveRequestAccount();
+    supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
@@ -9322,6 +9707,9 @@ async function handleDashboardRequest(request, response) {
               adminSurface: true,
             }
           : null,
+        supportSession: supportRequestContext
+          ? supportContextView(supportRequestContext)
+          : null,
         ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
         combatSse: entryView ? null : await combatSseStateForAccount(account, null),
@@ -9330,6 +9718,10 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (!account) return json(response, 401, { error: '請先登入' });
+    if (supportMutationDecision && supportMutationDecision.actionKey !== 'support_session_revoke') {
+      await assertSupportSessionDispatchActive(request, supportRequestContext);
+      supportActionAuditForResponse(response, request, supportRequestContext, supportMutationDecision);
+    }
     const persistentLifeLatestMatch = url.pathname.match(
       /^\/api\/ro\/agents\/(\d+)\/persistent-life\/latest$/,
     );
