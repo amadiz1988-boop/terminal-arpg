@@ -99,6 +99,11 @@ import {
   decideFarmStart,
 } from './admin-agent-control.mjs';
 import {
+  assertSpecialTransportHoldSet,
+  evaluateFarmMapSelection,
+  indexFarmMapAvailability,
+} from './persistent-agent/standard-farm-map-availability.mjs';
+import {
   buildPhysicalMapGraph,
   nearestSupplyHubForMap,
   supplyHubs,
@@ -207,6 +212,11 @@ const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const publicRoot = join(root, 'public');
 const skillTreePath = join(publicRoot, 'ro', 'data', 'skill-trees.json');
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
+const standardFarmMapRegistryPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'persistent-agent',
+  'standard-farm-map-release-registry.json',
+);
 const webExperienceRegistryPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'web-experience',
@@ -393,6 +403,13 @@ const physicalMapGraph = buildPhysicalMapGraph(
   await readFile(openKorePortalsPath, 'utf8'),
 );
 const mapRoutingIndex = JSON.parse(await readFile(mapInfoIndexPath, 'utf8'));
+const standardFarmMapRegistry = JSON.parse(
+  await readFile(standardFarmMapRegistryPath, 'utf8'),
+);
+const standardFarmMapAvailability = indexFarmMapAvailability(
+  standardFarmMapRegistry,
+);
+assertSpecialTransportHoldSet(standardFarmMapRegistry);
 
 // W4: physical warp topology of the LIVE rAthena map server, used only to
 // resolve a Web-selected SERVER_AGENT destination into an explicit route. The
@@ -430,15 +447,12 @@ const SUPPLY_SERVICE_Y = 219;
 function farmMapEligibility(mapId) {
   const map = mapRoutingIndex.maps?.[String(mapId ?? '')];
   if (!map) return { map: null, farmable: false, reason: 'farm_target_unresolved' };
-  const hasMonster =
-    Number(map.normalMonsterCount ?? 0) > 0 ||
-    Number(map.combatMonsterCount ?? 0) > 0 ||
-    Number(map.bossCount ?? 0) > 0 ||
-    (map.primaryMonsters?.length ?? 0) > 0;
   return {
     map,
-    farmable: hasMonster,
-    reason: hasMonster ? null : 'farm_map_not_farmable',
+    ...evaluateFarmMapSelection({
+      mapSummary: map,
+      availability: standardFarmMapAvailability.get(String(mapId ?? '')),
+    }),
   };
 }
 const webExperienceRegistry = JSON.parse(
@@ -2438,6 +2452,7 @@ async function queueCanaryAutomation(account, controller, body) {
     const eligibility = farmMapEligibility(targetMap);
     if (!eligibility.map) throw new HttpError(409, 'farm_target_unresolved');
     if (!eligibility.farmable) throw new HttpError(409, 'farm_map_not_farmable');
+    if (!eligibility.farmSelectionAvailable) throw new HttpError(409, 'farm_map_not_released');
     const live = controller.liveStatus ?? null;
     const currentMap = live?.fresh && live.map ? String(live.map) : null;
     if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
@@ -2871,9 +2886,11 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
   const eligibility = farmMapEligibility(mapId);
   if (!eligibility.map) throw new HttpError(409, 'farm_target_unresolved');
   // All maps stay visible; only maps with at least one monster spawn are
-  // farm-selectable. No town-name rule, no rollout allowlist, no fallback.
+  // farm-selectable. Release availability is a canonical registry decision.
   if (!eligibility.farmable)
     throw new HttpError(409, 'farm_map_not_farmable');
+  if (!eligibility.farmSelectionAvailable)
+    throw new HttpError(409, 'farm_map_not_released');
   const map = eligibility.map;
 
   // The authoritative current position comes from the PA live-status read model.
@@ -7481,6 +7498,8 @@ async function saveGrindTarget(account, requestedMapId) {
   const eligibility = farmMapEligibility(mapId);
   if (!eligibility.map) throw new HttpError(400, 'farm_target_unresolved');
   if (!eligibility.farmable) throw new HttpError(409, 'farm_map_not_farmable');
+  if (!eligibility.farmSelectionAvailable)
+    throw new HttpError(409, 'farm_map_not_released');
   const map = eligibility.map;
 
   const id = await ensureWorker(account);
@@ -9060,6 +9079,11 @@ async function handleDashboardRequest(request, response) {
       }
       return json(response, 200, assets, {
         etag: `"${assets.version}"`,
+        'cache-control': 'private, max-age=60, must-revalidate',
+      });
+    }
+    if (url.pathname === '/api/farm-map-availability' && request.method === 'GET') {
+      return json(response, 200, standardFarmMapRegistry, {
         'cache-control': 'private, max-age=60, must-revalidate',
       });
     }

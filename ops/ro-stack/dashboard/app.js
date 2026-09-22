@@ -668,6 +668,8 @@ let authenticated = false,
   mapFieldName = '',
   mapFieldError = '',
   mapInfoData = null,
+  farmMapAvailabilityData = null,
+  farmMapAvailabilityPromise = null,
   mapInfoCache = new Map(),
   mapInfoRenderedId = '',
   mapInfoLoadingId = '',
@@ -5824,6 +5826,24 @@ function currentMapInfoId() {
     ''
   );
 }
+async function loadFarmMapAvailability() {
+  if (farmMapAvailabilityData) return farmMapAvailabilityData;
+  if (!farmMapAvailabilityPromise) {
+    farmMapAvailabilityPromise = fetch('/api/farm-map-availability', {
+      cache: 'no-store',
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('掛機地圖開放資料讀取失敗');
+      const data = await response.json();
+      if (!Array.isArray(data?.maps)) throw new Error('掛機地圖開放資料格式錯誤');
+      farmMapAvailabilityData = data;
+      return data;
+    });
+  }
+  return farmMapAvailabilityPromise;
+}
+function farmMapAvailabilityFor(mapId) {
+  return farmMapAvailabilityData?.maps?.find((row) => row.map === mapId) ?? null;
+}
 // Player-facing reason when the server refuses a farm-map selection because the
 // relocation planner cannot reach it. Internal reason codes never reach the UI.
 const farmTargetRouteBlockerMessages = {
@@ -5835,6 +5855,7 @@ const farmTargetRouteBlockerMessages = {
   route_unrepresentable: '目前無法自動前往此掛機地圖',
   service_destination_unavailable: '目前無法自動前往此掛機地圖',
   post_service_route_unreachable: '目前無法自動前往此掛機地圖',
+  farm_map_not_released: '此地圖尚未開放自動掛機',
 };
 function farmTargetBlockedMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ?? reason;
@@ -6097,7 +6118,7 @@ function renderWorldMapNodes() {
       0,
     );
   $('#worldMapStatus').textContent =
-    `原廠地圖座標，${unlockedRegions.length} 個區域、${unlockedMapCount} 張地圖；只有有怪物的地圖可設為掛機`;
+    `原廠地圖座標，${unlockedRegions.length} 個區域、${unlockedMapCount} 張地圖；只有已開放標準路線且有怪物的地圖可設為掛機`;
   $('#worldMapNodes').replaceChildren(
     ...regions.map((region) => {
       const         hitArea = document.createElement('button'),
@@ -6183,9 +6204,8 @@ function selectLockedWorldMap(region) {
 }
 async function selectWorldMap(mapId) {
   const summary = mapInfoData?.maps?.[mapId];
-  // PRODUCT RULE: selection is gated only by registry existence. The former
-  // availableForAfk / unlocked / selectable gate (fog) is removed; the farm
-  // allowlist is no longer a visibility/selection condition.
+  // PRODUCT RULE: map visibility remains world-map based. AUTO_FARM selection
+  // is gated by the canonical availability registry after detail is loaded.
   if (!summary) return;
   setSelectedWorldMap(mapId);
   let map = mapInfoCache.get(mapId);
@@ -6252,17 +6272,24 @@ async function selectWorldMap(mapId) {
     summary.dungeon && mapId !== summary.dungeon.entranceMapId
       ? `移動方式：先抵達${summary.dungeon.name}入口，再依原生樓層傳送點前往${summary.dungeon.floorLabel}。`
       : '移動方式：比較蝴蝶翅膀、卡普拉與步行成本，自動採用可行的最短路徑。';
-  // Farm selectability is spawn-based only. A map without a monster spawn stays
-  // visible and openable, but cannot be set as the farm map.
-  const farmable = isFarmableMapSummary(summary);
+  // Farm selectability requires both a legal monster spawn and a released
+  // standard route. Special-transport maps remain visible for inspection.
+  const availability = farmMapAvailabilityFor(mapId);
+  const spawnFarmable = isFarmableMapSummary(summary);
+  const farmable = spawnFarmable && Boolean(availability?.farmable);
+  const farmSelectionAvailable = farmable && Boolean(availability?.farmSelectionAvailable);
   const isCurrentFarmMap = lastState?.grindTarget?.mapId === mapId;
   const apply = document.createElement('button');
   apply.type = 'button';
   apply.className = 'primary';
-  if (!farmable) {
+  if (!spawnFarmable) {
     apply.textContent = '此地圖沒有可掛機怪物';
     apply.disabled = true;
     apply.title = '此地圖沒有可掛機怪物';
+  } else if (!farmable || !farmSelectionAvailable) {
+    apply.textContent = '尚未開放';
+    apply.disabled = true;
+    apply.title = '特殊交通研究中，尚未開放 AUTO_FARM';
   } else {
     apply.textContent = isCurrentFarmMap ? '目前掛機地圖' : '設定為掛機地圖';
     apply.disabled = isCurrentFarmMap;
@@ -6310,7 +6337,11 @@ async function selectWorldMap(mapId) {
   controls.append(apply);
   const farmNote = document.createElement('p');
   farmNote.className = 'world-map-farm-note';
-  farmNote.textContent = farmable ? '' : '此地圖沒有可掛機怪物，無法設為掛機地圖。';
+  farmNote.textContent = !spawnFarmable
+    ? '此地圖沒有可掛機怪物，無法設為掛機地圖。'
+    : !farmable || !farmSelectionAvailable
+      ? '此地圖涉及特殊交通研究，尚未開放自動掛機。'
+      : '';
   detail.replaceChildren(
     title,
     floorPicker,
@@ -6326,7 +6357,10 @@ async function selectWorldMap(mapId) {
 }
 async function openWorldMap() {
   activateDeferredGameImages();
-  if (!mapInfoData) await loadMapInfo(currentMapInfoId());
+  await Promise.all([
+    mapInfoData ? Promise.resolve() : loadMapInfo(currentMapInfoId()),
+    loadFarmMapAvailability(),
+  ]);
   renderWorldMapNodes();
   syncGrindTargetSummary();
   $('#worldMapOverlay').classList.remove('hidden');

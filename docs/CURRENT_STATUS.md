@@ -728,6 +728,13 @@
 - 重啟前版本的完整 `/api/state` 延遲測試未通過，30 次請求平均 1,475.1ms；本輪已將週期請求移出完整資料庫組裝路徑。新精簡路徑仍需在安全時段載入後重新執行延遲與多人壓測。
 - 本輪未重啟 Dashboard、rAthena 或在線角色程序，執行中服務仍使用重啟前版本。
 
+## 2026-09-23 Normal World Standard Farm Navigation Release V1
+
+- 以 `docs/openkore-reference/world-map-inventory.json` 的 1,295 張權威地圖建立標準農場可用性 projection。分類結果為 321 張合法怪物地圖、136 張標準路線可選地圖、24 張特殊交通暫停地圖、974 張非農場地圖與 161 張路線或 authority 尚未證明的合法怪物地圖。
+- `prt_fild08`、`prt_fild07`、`prt_fild05`、`pay_dun00` 均通過同一 canonical route engine 的標準 `PORTAL` 路線檢查。既有 24 張特殊交通地圖保留在 graph，固定為 `SPECIAL_TRANSPORT_PENDING`，玩家選擇按鈕顯示「尚未開放」並停用。
+- 新增 `standard-farm-map-release-registry.json`、`standard-farm-map-special-transport-backlog.json` 與 `/api/farm-map-availability` 只讀 projection。`start_farm`、SERVER_AGENT relocation、grind-target save 均拒絕未開放地圖，未刪除任何地圖或 rAthena edge。
+- Bounded registry regression 已完成。Production、canonical Dashboard、rAthena 與 OpenKore 均未重啟或修改；Browser UI live acceptance、真實旅程、戰鬥 fixture 與 moving minimap session 尚未執行。
+
 ## 2026-09-14 Phase 4 外部 1000 SSE Viewer 驗證
 
 - 建立 10-process production-like viewer harness；每個 viewer 各自執行 TLS、snapshot、revision、SSE、eventId/order、reconnect、hidden/foreground 與 close。

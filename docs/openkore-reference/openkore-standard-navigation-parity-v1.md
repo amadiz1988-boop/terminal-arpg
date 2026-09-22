@@ -69,3 +69,21 @@ Web canary or combat fixture.
 `FIRST_REAL_JOURNEY_V1` is `NOT_RUN`: no legal live fixture and no moving
 minimap session were available in this no-deploy continuation. Browser and
 Production acceptance remain unproven.
+
+## Normal-world standard release continuation
+
+`NORMAL_WORLD_STANDARD_FARM_NAVIGATION_RELEASE_V1` keeps the 24-map exception
+set above in the graph and projects the full 1,295-map rAthena inventory into
+`ops/ro-stack/persistent-agent/standard-farm-map-release-registry.json`.
+The resulting disjoint counts are 321 legal monster maps, 136 standard-route
+maps, 24 `SPECIAL_TRANSPORT_PENDING` holds, 974 non-farmable maps and 161 legal
+maps whose route or authority remains unproven. The hold backlog is recorded in
+`standard-farm-map-special-transport-backlog.json`.
+
+The four canary candidates `prt_fild08`, `prt_fild07`, `prt_fild05` and
+`pay_dun00` each resolve through the existing canonical weighted route engine
+with standard `PORTAL` execution metadata. No second route engine, weighted
+solver change or per-map navigation hardcode was introduced. Player Web and
+server mutation paths accept only registry rows with
+`farmSelectionAvailable=true`; the 24 hold rows remain visible for inspection
+and disabled with `尚未開放` when a matching map detail projection exists.
