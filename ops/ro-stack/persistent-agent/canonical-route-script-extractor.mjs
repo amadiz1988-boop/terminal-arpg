@@ -315,7 +315,7 @@ export function metadataIndex(records = []) {
   const index = new Map();
   for (const record of records) {
     const current = index.get(record.source);
-    const metadata = { ...(record.metadata ?? {}), requirements: record.requirements ?? {} };
+    const metadata = { ...(record.metadata ?? {}), edgeType: record.edgeType ?? null, requirements: record.requirements ?? {} };
     if (!current) {
       index.set(record.source, metadata);
       continue;

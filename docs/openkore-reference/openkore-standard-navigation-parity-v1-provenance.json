@@ -1,0 +1,51 @@
+{
+  "taskId": "OPENKORE_PARITY_STANDARD_NAVIGATION_AND_EXCEPTION_HANDLING_V1",
+  "parentCheckpoint": "eca6feff1722b3d0bbbb3270626939f73cab0304",
+  "native": {
+    "head": "ba299496c1048729216e8b4d544e875e86337b0e",
+    "branch": "integration/p2-openkore-exit-native-v1",
+    "sourceOrigin": "C:\\Users\\Administrator\\source\\ghost-island-rathena",
+    "trackedBlobEvidence": {
+      "npc/re/jobs/novice/academy.txt@HEAD": "16947da9563a94d4fe611873997311d176ebe263",
+      "npc/re/jobs/novice/academy.txt@worktree": "add58bf44353f191961658fc790f7be39e93a305"
+    }
+  },
+  "candidate": {
+    "worktree": "C:\\Users\\Administrator\\.codex\\stage5-navigation-authority-binding-v1-20260922",
+    "lineage": "356fcf9dc3612e5132e73aef7ab9d515d6a05276 -> eca6feff1722b3d0bbbb3270626939f73cab0304 -> OPENKORE_PARITY_STANDARD_NAVIGATION_AND_EXCEPTION_HANDLING_V1",
+    "productionEquivalence": "NOT_PROVEN",
+    "sha256": {
+      "ops/ro-stack/persistent-agent/canonical-route-capability-filter.mjs": "55fcebfbbdc43a2961650b7e9d4f0361dcc0fd7848960c293809972fb9fadb2c",
+      "ops/ro-stack/persistent-agent/canonical-route-execution-classification.mjs": "6f780558862fd246db2e7a8d20b22bc64a219233e6165a886cf0bb0c18a824e4",
+      "ops/ro-stack/persistent-agent/canonical-route-script-extractor.mjs": "a69d7783bca73c86c29bb7dd3741906ca4686d3f3f6333b31e112cd99e72fe83",
+      "ops/ro-stack/persistent-agent/test-canonical-route-stage4-coverage.mjs": "15362a18eee2955432991ffcbb41ae374d0e0ece839b7d575cc6c7c560f8440d",
+      "ops/ro-stack/persistent-agent/test-canonical-route-standard-parity.mjs": "f25c7800867d8447c61a16beb4ff8cef708ec274fbf56f1a23e8daecb4609469",
+      "docs/openkore-reference/openkore-standard-navigation-parity-v1.md": "0048f01d2f4328b076291d567dd90a131a48041aa14550d6e9cf73da71c62e88"
+    }
+  },
+  "acceptance": {
+    "MAP_FARMABLE": "24/24",
+    "ROUTE_FOUND": "24/24",
+    "KNOWN_EXECUTABLE_COUNT": 146,
+    "SAFE_RUNTIME_PROBE_COUNT": 0,
+    "UNKNOWN_UNSAFE_COUNT": 59,
+    "SPECIAL_TRANSPORT_BLOCKED_COUNT": 24,
+    "STANDARD_EXECUTABLE_TARGETS": "0/24",
+    "FIRST_GENERIC_EXECUTABLE_TARGET": "NONE",
+    "FIRST_REAL_JOURNEY_V1": "NOT_RUN",
+    "COMBAT_FIXTURE_AVAILABLE": "NO",
+    "MINIMAP_MOVING_SESSION_AVAILABLE": "NO",
+    "LEGACY_FALLBACK_INVOCATIONS": 0,
+    "SECOND_ROUTE_ENGINE": "NO",
+    "PER_MAP_HARDCODE": 0,
+    "productionTouched": false,
+    "openkoreRuntime": 0
+  },
+  "semanticProvenance": {
+    "unknownHunks": "NONE",
+    "unrelatedChanges": "NONE",
+    "classification": "ADAPT_OPENKORE_BOUNDED_NAVIGATION_TO_PA_WITH_RATHENA_AUTHORITY",
+    "browserAcceptance": "NOT_RUN",
+    "controlledDeploy": "NOT_RUN"
+  }
+}

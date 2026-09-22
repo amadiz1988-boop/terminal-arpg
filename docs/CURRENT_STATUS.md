@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-22 OpenKore Standard Navigation Parity Continuation
+
+- 延續 `eca6feff1722b3d0bbbb3270626939f73cab0304`，保留 weighted canonical solver、24/24 map classification、rAthena script extractor 與既有 PA adapter；新增 generic execution admission、typed failure、bounded transient retry、exact edge/capability suppression、expiring ledger、authoritative fresh-arrival gate、PA interrupt/resume 與 parent intent preservation。
+- `KNOWN_EXECUTABLE`、`SAFE_RUNTIME_PROBE`、`UNKNOWN_UNSAFE` 均採來源契約分類；未具備 NPC identity、interaction evidence、expected result、bounded retry、safe rejection 或 canonical replan 的邊 fail closed。未建立第二個 planner，未加入 per-map hardcode。
+- Standard synthetic regression `19/19 PASS`，既有 canonical route tests 全數通過。24 張既有 farmable map 維持 `MAP_FARMABLE=24/24`、`ROUTE_FOUND=24/24`；`STANDARD_EXECUTABLE_TARGETS=0/24`，無可宣稱的第一條 farmable real journey。generic graph 的非 farmable／`UNSUPPORTED_UNKNOWN` 節點不列為 canary。
+- 本輪僅 source、component tests、coverage report 與 provenance 變更；未執行 canonical restart、Native rebuild、Production deploy、Browser acceptance 或 live Player Web journey。OpenKore runtime 維持 0。
+
 ## Future Roadmap
 
 長期方向與未來工作的唯一入口是 `docs/PROJECT_ROADMAP.md`；詳細未來系統置於 `docs/roadmap/`。以下僅為指標，不是現行實作狀態，且不代表已授權實作。
