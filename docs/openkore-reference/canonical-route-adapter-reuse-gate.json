@@ -1,0 +1,28 @@
+{
+  "taskCategory": "KNOWN_IMPLEMENTATION_TASK",
+  "REUSE_GATE_INHERITED_FROM": "docs/openkore-reference/canonical-route-stage3-execution-parity.md",
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "navigation-requirement-execution-metadata-adapter-v1",
+    "featureName": "Canonical navigation requirement and execution metadata adapter",
+    "scope": "KNOWN_IMPLEMENTATION_TASK",
+    "taskCategory": "KNOWN_IMPLEMENTATION_TASK",
+    "categories": ["navigation", "routing", "npc", "quest", "transport", "replan"],
+    "openKoreRelevant": true,
+    "decision": "PORTABLE_LOGIC",
+    "checks": {
+      "currentProject": { "status": "CHECKED", "evidence": "Stage 1 canonical-route-model, Stage 2 enrichment and Stage 3 PA adapter at base checkpoint 62dcf641d825df19ff31b5a24873637a0353d21b" },
+      "legacyProject": { "status": "CHECKED", "evidence": "Project Last-Good navigation mapping and bounded retry/replan contract" },
+      "reuseRegistry": { "status": "REGISTRY_HIT", "reference": "ops/research/external-reuse-registry.json:ra-map-iteration,ra-npc-dialog,ra-quest,ok-routing" },
+      "rAthena": { "status": "CHECKED", "evidence": "Locked Renewal rAthena source manifest and current NPC/warp scripts" },
+      "openKore": { "status": "CHECKED", "evidence": "docs/openkore-reference/reference-index.yml:NAVIGATION_ROUTE,PORTAL_MAP_TRANSITION and pinned Project Last-Good" },
+      "externalEcosystem": { "status": "NOT_APPLICABLE", "reason": "No external dependency or copied implementation introduced" },
+      "genericOSS": { "status": "NOT_APPLICABLE", "reason": "Existing deterministic JavaScript contracts are sufficient" }
+    },
+    "whyNotReuse": "",
+    "freshResearchPerformed": false,
+    "freshResearchJustification": "Inherited completed authority closure; only bounded implementation was authorized",
+    "registryUpdateRequired": false,
+    "registryUpdate": { "status": "NO_CHANGE", "entryId": "ok-routing", "evidence": "registryFirst PASS; REUSE_PRIOR_RESULT" },
+    "inheritedFrom": "docs/openkore-reference/canonical-route-stage3-execution-parity.md"
+  }
+}

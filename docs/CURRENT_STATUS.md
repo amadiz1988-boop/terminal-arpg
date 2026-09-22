@@ -13,6 +13,13 @@
 - 現行工程優先序仍以 `docs/openkore-exit-source-of-truth.md` 為唯一依據。
 - 本節不描述實作細節；規劃內容見 `docs/PROJECT_ROADMAP.md`。
 
+## 2026-09-22 Canonical Navigation Requirement and Execution Metadata Adapter
+
+- 以 Stage 3 immutable checkpoint `62dcf641d825df19ff31b5a24873637a0353d21b` 建立 clean candidate，加入 `ROUTE_REQUIREMENT_CONTEXT`、rAthena script extractor、generic execution metadata、capability-aware edge filter 與 bounded canonical replan。
+- Weighted canonical solver、24 張 farmable map classification、現有 PA Journey executor 與 Production runtime 均未修改或觸碰。OpenKore runtime 維持 0。
+- Bounded coverage：`MAP_FARMABLE=24/24`、`ROUTE_FOUND=24/24`、`JOURNEY_EXECUTABLE=0/24`、`AUTO_FARM_READY=0/24`；未解項目均歸入 requirement authority、script pattern 或 NPC metadata，`OTHER_UNEXPLAINED=0`。
+- Requirement context、metadata、extractor、capability filter/replan 與 Stage 1–3 regression tests 通過。候選尚未部署 Production，等待 controlled deploy gate。
+
 ## 2026-09-17 UI1 玩家道具說明清理與紙娃娃攻擊同步
 
 - 玩家端道具說明不再顯示 `Item ID`、`原廠…` 來源／美術註記與通用「目前無法裝備」。內部 metadata（ItemID、asset role、provenance label）仍保留在 view model，GM／`?debugAssets`／`window.RO_ITEM_DEBUG` 可繼續查看；消耗品、材料、任務道具與 ETC 一律不顯示裝備限制，只有裝備類且有伺服器提供之自然語言限制時才顯示（例如「限定初心者／超級初心者使用」）。
