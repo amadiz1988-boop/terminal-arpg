@@ -18,11 +18,12 @@ import {
 } from "./telemetry-aggregator.mjs";
 
 export const CANARY_ACTIONS = Object.freeze([
-  "automation_start",
-  "automation_stop",
-  "minimap_marker_update",
-  "quest_open",
-  "inventory_open",
+  "stat_allocate", "equip_item", "unequip_item", "use_item", "npc_dialog_action", "minimap_freshness",
+  "skill_allocate", "equipment_change", "item_use", "automation_start", "automation_stop", "mode_switch",
+  "target_switch", "farm_map_switch", "minimap_marker_update", "minimap_open", "minimap_close",
+  "map_transition_visible", "quest_open", "dialog_visible", "choice_submit", "journal_update",
+  "inventory_open", "storage_open", "shop_open", "login", "character_select", "enter_game",
+  "combat_state_visible", "target_change_visible",
 ]);
 
 const CANARY_ACTION_SET = new Set(CANARY_ACTIONS);

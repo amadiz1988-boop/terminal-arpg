@@ -454,7 +454,7 @@ index.worldMap.regions = existingWorldMap.regions.map((region) => {
 });
 await writeFile(
   join(outputRoot, 'map-info.json'),
-  `${JSON.stringify(index, null, 2)}\n`,
+  `${JSON.stringify(index)}\n`,
 );
 console.log(
   `RO_MAP_INFO_BUILT maps=${publicMaps.length} monsters=${Object.values(index.maps).reduce((sum, map) => sum + map.totalMonsters, 0)}`,
