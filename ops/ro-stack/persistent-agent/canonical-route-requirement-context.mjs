@@ -5,7 +5,7 @@
 // intentionally left unchanged; callers use evaluateRequirement before
 // passing an edge to that solver.
 
-export const ROUTE_REQUIREMENT_CONTEXT_SCHEMA_VERSION = 1;
+export const ROUTE_REQUIREMENT_CONTEXT_SCHEMA_VERSION = 2;
 
 export const REQUIREMENT_STATUS = Object.freeze({
   READY: 'READY',
@@ -16,7 +16,11 @@ export const REQUIREMENT_STATUS = Object.freeze({
 const FRESHNESS = new Set(['FRESH', 'STALE', 'UNAVAILABLE', 'UNKNOWN']);
 const DOMAIN_NAMES = Object.freeze([
   'quests', 'instances', 'events', 'scriptConditions', 'items', 'zeny',
-  'savePoint', 'npcs', 'position', 'character',
+  'savePoint', 'npcs', 'position', 'character', 'namedVariables',
+]);
+
+const NAMED_VARIABLE_SCOPES = new Set([
+  'CHARACTER', 'ACCOUNT', 'ACCOUNT_GLOBAL', 'MAP_GLOBAL', 'INSTANCE',
 ]);
 
 function text(value) {
@@ -96,6 +100,73 @@ function normalizePosition(value) {
   };
 }
 
+function variableScope(value) {
+  const scope = text(value).toUpperCase();
+  return NAMED_VARIABLE_SCOPES.has(scope) ? scope : 'UNKNOWN';
+}
+
+function variableFreshness(value, fallback) {
+  return freshnessValue(value, fallback);
+}
+
+function normalizeNamedVariable(scopeInput, keyInput, valueInput, meta = {}, defaults = {}) {
+  const scope = variableScope(scopeInput);
+  const key = text(keyInput);
+  if (!key) return null;
+  return {
+    scope,
+    key,
+    value: valueInput,
+    authority: text(meta.authority) || 'UNKNOWN',
+    revision: meta.revision ?? defaults.revision ?? null,
+    freshness: variableFreshness(meta.freshness, defaults.freshness ?? 'UNKNOWN'),
+  };
+}
+
+function normalizeNamedVariables(value, { revision = null, freshness = 'UNKNOWN' } = {}) {
+  const rows = [];
+  if (Array.isArray(value)) {
+    for (const row of value) {
+      const normalized = normalizeNamedVariable(
+        row?.scope,
+        row?.key ?? row?.name,
+        row?.value,
+        row,
+        { revision, freshness },
+      );
+      if (normalized) rows.push(normalized);
+    }
+  } else if (value && typeof value === 'object') {
+    for (const [scopeKey, scopeValue] of Object.entries(value)) {
+      if (scopeValue && typeof scopeValue === 'object' && !Array.isArray(scopeValue)) {
+        for (const [key, raw] of Object.entries(scopeValue)) {
+          const meta = raw && typeof raw === 'object' && Object.hasOwn(raw, 'value')
+            ? raw
+            : { value: raw };
+          const normalized = normalizeNamedVariable(scopeKey, key, meta.value, meta, { revision, freshness });
+          if (normalized) rows.push(normalized);
+        }
+      }
+    }
+  }
+  return Object.fromEntries(rows.map((row) => [`${row.scope}:${row.key}`, row]));
+}
+
+function normalizeCharacter(value) {
+  const character = value && typeof value === 'object' ? { ...value } : {};
+  const classId = character.classId ?? character.class ?? character.job;
+  const baseLevel = character.baseLevel ?? character.level;
+  if (classId !== undefined && classId !== null) {
+    character.classId = classId;
+    character.job = character.job ?? classId;
+  }
+  if (baseLevel !== undefined && baseLevel !== null) {
+    character.baseLevel = baseLevel;
+    character.level = baseLevel;
+  }
+  return character;
+}
+
 function domainFreshness(context, domain) {
   return context?.freshness?.domains?.[domain] ?? 'UNKNOWN';
 }
@@ -112,6 +183,11 @@ function requirementEntries(requirements) {
 }
 
 function unknownScriptRequirement(requirement) {
+  if (Array.isArray(requirement?.authoritativePredicates)) {
+    return {
+      allOf: requirement.authoritativePredicates.map((predicate) => unknownScriptRequirement({ authoritativePredicate: predicate })),
+    };
+  }
   const predicate = requirement?.authoritativePredicate ?? requirement?.scriptPredicate;
   if (!predicate || typeof predicate !== 'object') {
     return { ...requirement, scriptCondition: 'QUEST_OR_JOB_SCRIPT', authority: 'UNKNOWN' };
@@ -136,11 +212,35 @@ function unknownScriptRequirement(requirement) {
   if (kind === 'zeny' && valuePresent(predicate.minimum ?? predicate.amount)) {
     return { zeny: Number(predicate.minimum ?? predicate.amount) };
   }
+  if (kind === 'class' && valuePresent(predicate.id ?? predicate.classId ?? predicate.value)) {
+    return { classId: predicate.id ?? predicate.classId ?? predicate.value };
+  }
+  if (kind === 'character' && text(predicate.field).toLowerCase() === 'baselevel' && valuePresent(predicate.minimum)) {
+    return { level: Number(predicate.minimum) };
+  }
+  if (kind === 'character' && text(predicate.field).toLowerCase() === 'joblevel' && valuePresent(predicate.minimum)) {
+    return { jobLevel: Number(predicate.minimum) };
+  }
+  if (kind === 'named_variable' || kind === 'variable') {
+    return { namedVariable: {
+      scope: predicate.scope,
+      key: predicate.key ?? predicate.name,
+      op: predicate.op ?? predicate.operator ?? 'eq',
+      value: predicate.value,
+    } };
+  }
   return { ...requirement, scriptCondition: 'QUEST_OR_JOB_SCRIPT', authority: 'UNKNOWN' };
 }
 
 export function normalizeRequirementPredicates(requirements = {}) {
   if (!requirements || typeof requirements !== 'object') return {};
+  if (Array.isArray(requirements.authoritativePredicates)) {
+    return {
+      ...requirements,
+      allOf: requirements.authoritativePredicates.map((predicate) => unknownScriptRequirement({ authoritativePredicate: predicate })),
+      authoritativePredicates: undefined,
+    };
+  }
   if (requirements.scriptCondition === 'QUEST_OR_JOB_SCRIPT') {
     return unknownScriptRequirement(requirements);
   }
@@ -149,6 +249,7 @@ export function normalizeRequirementPredicates(requirements = {}) {
 
 export function createRouteRequirementContext(input = {}) {
   const freshness = normalizeFreshness(input.freshness);
+  const namedVariableFreshness = domainFreshness({ freshness }, 'namedVariables');
   const context = {
     schemaVersion: ROUTE_REQUIREMENT_CONTEXT_SCHEMA_VERSION,
     characterId: input.characterId ?? null,
@@ -164,7 +265,14 @@ export function createRouteRequirementContext(input = {}) {
     savePoint: text(input.savePoint) || null,
     npcs: normalizeBooleanMap(input.npcs),
     position: normalizePosition(input.position),
-    character: input.character && typeof input.character === 'object' ? { ...input.character } : {},
+    character: normalizeCharacter(input.character),
+    characterAuthority: input.characterAuthority && typeof input.characterAuthority === 'object'
+      ? { ...input.characterAuthority }
+      : {},
+    namedVariables: normalizeNamedVariables(input.namedVariables ?? input.scriptVariables, {
+      revision: input.revision,
+      freshness: namedVariableFreshness,
+    }),
   };
   return Object.freeze(context);
 }
@@ -178,6 +286,8 @@ export function createRouteRequirementContextFromReadModel({
   liveCharacter,
   liveInventory,
   liveQuest,
+  liveNamedVariables,
+  namedVariables,
   savePoint,
   npcs,
   instances,
@@ -210,12 +320,32 @@ export function createRouteRequirementContextFromReadModel({
       x: status.x ?? character.x,
       y: status.y ?? character.y,
     },
+    characterAuthority: {
+      classId: 'rAthena:pc_readparam(Class)',
+      baseLevel: 'rAthena:pc_readparam(BaseLevel)',
+      jobLevel: 'rAthena:pc_readparam(JobLevel)',
+      ...(character.characterAuthority ?? {}),
+    },
+    namedVariables: liveNamedVariables ?? namedVariables ?? character.namedVariables,
     character: {
-      level: character.level ?? character.baseLevel,
+      classId: character.classId ?? character.job,
+      baseLevel: character.baseLevel ?? character.level,
       jobLevel: character.jobLevel,
-      job: character.job ?? character.classId,
     },
   });
+}
+
+export function readAuthoritativeNamedVariable(context, scope, key) {
+  const normalizedScope = variableScope(scope);
+  const normalizedKey = text(key);
+  const value = context?.namedVariables?.[`${normalizedScope}:${normalizedKey}`];
+  if (!value || value.scope === 'UNKNOWN' || value.authority === 'UNKNOWN') {
+    return { status: REQUIREMENT_STATUS.CONTEXT_UNAVAILABLE, reason: 'named_variable_authority_unknown', domain: 'namedVariables', authority: 'UNKNOWN' };
+  }
+  if (value.freshness !== 'FRESH') {
+    return { status: REQUIREMENT_STATUS.CONTEXT_UNAVAILABLE, reason: 'named_variable_not_fresh', domain: 'namedVariables', authority: value.authority };
+  }
+  return { status: REQUIREMENT_STATUS.READY, value: value.value, variable: value, authority: value.authority };
 }
 
 function unavailable(domain, reason = 'authoritative_context_not_fresh') {
@@ -244,6 +374,12 @@ function checkBooleanDomain(context, domain, key) {
 export function evaluateRequirement(requirements, context) {
   const normalized = normalizeRequirementPredicates(requirements);
   const entries = requirementEntries(normalized);
+  if (Array.isArray(normalized.allOf)) {
+    for (const child of normalized.allOf) {
+      const result = evaluateRequirement(child, context);
+      if (result.status !== REQUIREMENT_STATUS.READY) return result;
+    }
+  }
   if (!entries.length) return { status: REQUIREMENT_STATUS.READY, reason: null, authority: 'NONE' };
 
   if (normalized.scriptCondition === 'QUEST_OR_JOB_SCRIPT' || normalized.authority === 'UNKNOWN') {
@@ -269,6 +405,28 @@ export function evaluateRequirement(requirements, context) {
   if (normalized.scriptCondition !== undefined) {
     const failure = checkBooleanDomain(context, 'scriptConditions', text(normalized.scriptCondition));
     if (failure) return failure;
+  }
+  if (normalized.namedVariable !== undefined) {
+    const variable = normalized.namedVariable;
+    if (!variable || typeof variable !== 'object' || !variable.scope || !variable.key) {
+      return locked('named_variable_identity_unknown', 'namedVariables');
+    }
+    const observed = readAuthoritativeNamedVariable(context, variable.scope, variable.key);
+    if (observed.status !== REQUIREMENT_STATUS.READY) return observed;
+    const op = text(variable.op ?? variable.operator ?? 'eq').toLowerCase();
+    const expected = variable.value;
+    const actual = observed.value;
+    const numeric = Number.isFinite(Number(actual)) && Number.isFinite(Number(expected));
+    const left = numeric ? Number(actual) : actual;
+    const right = numeric ? Number(expected) : expected;
+    const matches = op === 'eq' || op === '==' ? left === right
+      : op === 'ne' || op === '!=' ? left !== right
+        : op === 'gte' || op === '>=' ? left >= right
+          : op === 'gt' || op === '>' ? left > right
+            : op === 'lte' || op === '<=' ? left <= right
+              : op === 'lt' || op === '<' ? left < right
+                : false;
+    if (!matches) return locked('named_variable_predicate_false', 'namedVariables', observed.authority);
   }
   if (normalized.npcAvailable === false) return locked('npc_unavailable', 'npcs', 'AUTHORITATIVE');
   if (normalized.npc !== undefined) {
@@ -297,16 +455,18 @@ export function evaluateRequirement(requirements, context) {
       return locked('ticket_required', 'items', 'AUTHORITATIVE');
     }
   }
-  if (normalized.level !== undefined || normalized.jobLevel !== undefined || normalized.job !== undefined) {
+  if (normalized.level !== undefined || normalized.jobLevel !== undefined || normalized.job !== undefined || normalized.classId !== undefined) {
     if (domainFreshness(context, 'character') !== 'FRESH') return unavailable('character');
-    if (normalized.level !== undefined && Number(context.character?.level) < Number(normalized.level)) return locked('base_level_required', 'character', 'AUTHORITATIVE');
-    if (normalized.jobLevel !== undefined && Number(context.character?.jobLevel) < Number(normalized.jobLevel)) return locked('job_level_required', 'character', 'AUTHORITATIVE');
+    if (normalized.level !== undefined && (!Number.isFinite(Number(context.character?.baseLevel ?? context.character?.level)) || Number(context.character?.baseLevel ?? context.character?.level) < Number(normalized.level))) return locked('base_level_required', 'character', 'AUTHORITATIVE');
+    if (normalized.jobLevel !== undefined && (!Number.isFinite(Number(context.character?.jobLevel)) || Number(context.character?.jobLevel) < Number(normalized.jobLevel))) return locked('job_level_required', 'character', 'AUTHORITATIVE');
     if (normalized.job !== undefined && text(context.character?.job) !== text(normalized.job)) return locked('job_required', 'character', 'AUTHORITATIVE');
+    if (normalized.classId !== undefined && String(context.character?.classId ?? '') !== String(normalized.classId)) return locked('class_required', 'character', 'AUTHORITATIVE');
   }
   const supported = new Set([
     'quest', 'questState', 'instance', 'event', 'scriptCondition', 'npcAvailable', 'npc',
     'savePoint', 'item', 'itemCount', 'zeny', 'ticket', 'ticketId', 'ticketCount',
-    'level', 'jobLevel', 'job', 'authority', 'normalizationStatus',
+    'level', 'jobLevel', 'job', 'classId', 'namedVariable', 'allOf',
+    'authority', 'normalizationStatus', 'requirementAuthority', 'authoritativePredicates',
   ]);
   const unknownKey = entries.find(([key]) => !supported.has(key));
   if (unknownKey) return locked(`unsupported_requirement:${unknownKey[0]}`, 'scriptConditions');

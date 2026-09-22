@@ -15,7 +15,7 @@ const fresh = createRouteRequirementContext({
   freshness: { overall: 'FRESH', domains: {
     quests: 'FRESH', instances: 'FRESH', events: 'FRESH', scriptConditions: 'FRESH',
     items: 'FRESH', zeny: 'FRESH', savePoint: 'FRESH', npcs: 'FRESH',
-    character: 'FRESH', position: 'FRESH',
+    character: 'FRESH', position: 'FRESH', namedVariables: 'FRESH',
   } },
   quests: { q1: 'COMPLETE' },
   items: { 501: 3 },
@@ -23,10 +23,11 @@ const fresh = createRouteRequirementContext({
   savePoint: 'prontera',
   npcs: { 'kaf_prontera2': true },
   position: { map: 'prontera', x: 150, y: 33 },
-  character: { level: 60, jobLevel: 40, job: '1' },
+  character: { level: 60, jobLevel: 40, job: '1', classId: 1 },
+  namedVariables: [{ scope: 'CHARACTER', key: 'route_ready', value: 1, authority: 'rAthena:pc_readreg', revision: 9, freshness: 'FRESH' }],
 });
 
-assert.equal(fresh.schemaVersion, 1);
+assert.equal(fresh.schemaVersion, 2);
 assert.equal(fresh.characterId, 42);
 assert.equal(fresh.position.map, 'prontera');
 assert.equal(contextStatus(fresh), 'FRESH');
@@ -35,6 +36,8 @@ assert.equal(evaluateRequirement({ item: '501', itemCount: 2 }, fresh).status, R
 assert.equal(evaluateRequirement({ zeny: 6000 }, fresh).status, REQUIREMENT_STATUS.LOCKED_REQUIREMENT);
 assert.equal(evaluateRequirement({ npc: 'missing_npc' }, fresh).status, REQUIREMENT_STATUS.LOCKED_REQUIREMENT);
 assert.equal(evaluateRequirement({ scriptCondition: 'QUEST_OR_JOB_SCRIPT' }, fresh).status, REQUIREMENT_STATUS.LOCKED_REQUIREMENT);
+assert.equal(evaluateRequirement({ namedVariable: { scope: 'CHARACTER', key: 'route_ready', op: 'eq', value: 1 } }, fresh).status, REQUIREMENT_STATUS.READY);
+assert.equal(evaluateRequirement({ level: 80 }, fresh).status, REQUIREMENT_STATUS.LOCKED_REQUIREMENT);
 assert.deepEqual(normalizeRequirementPredicates({
   scriptCondition: 'QUEST_OR_JOB_SCRIPT',
   authoritativePredicate: { type: 'quest', id: 'q1', state: 'COMPLETE' },
@@ -51,11 +54,14 @@ const fromReadModel = createRouteRequirementContextFromReadModel({
   liveCharacter: { baseLevel: 35, jobLevel: 20, classId: 1 },
   liveInventory: { items: [{ item_id: 602, amount: 1 }] },
   liveQuest: { quests: [{ quest_id: 100, state: 2 }] },
+  liveNamedVariables: [{ scope: 'CHARACTER', key: 'route_ready', value: 1, authority: 'rAthena:pc_readreg', freshness: 'FRESH' }],
 });
 assert.equal(fromReadModel.items['602'], 1);
 assert.equal(fromReadModel.zeny, 900);
 assert.equal(fromReadModel.position.map, 'payon');
 assert.equal(fromReadModel.quests['100'], 2);
+assert.equal(fromReadModel.characterAuthority.baseLevel, 'rAthena:pc_readparam(BaseLevel)');
+assert.equal(fromReadModel.namedVariables['CHARACTER:route_ready'].authority, 'rAthena:pc_readreg');
 
 const unknownInventory = createRouteRequirementContext({ freshness: 'UNKNOWN', items: { 602: 1 } });
 assert.equal(evaluateRequirement({ item: '602' }, unknownInventory).status, REQUIREMENT_STATUS.CONTEXT_UNAVAILABLE);

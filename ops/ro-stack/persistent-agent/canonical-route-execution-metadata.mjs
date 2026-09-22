@@ -5,6 +5,7 @@
 
 import { CANONICAL_EDGE_TYPE as T } from './canonical-route-model.mjs';
 import { KAFRA_CONTENT, resolveKafraDestination } from './kafra-content.mjs';
+import { readAuthoritativeNamedVariable } from './canonical-route-requirement-context.mjs';
 
 export const EXECUTION_METADATA_SCHEMA_VERSION = 1;
 
@@ -60,6 +61,9 @@ function retryContract(metadata = {}) {
 
 function baseContract(edge, metadata, transportType, interactionMode) {
   const destination = destinationFor(edge, metadata);
+  const expectedPosition = destination.x === undefined || destination.y === undefined
+    ? null
+    : { map: destination.map, x: destination.x, y: destination.y };
   return {
     schemaVersion: EXECUTION_METADATA_SCHEMA_VERSION,
     transportType,
@@ -73,7 +77,11 @@ function baseContract(edge, metadata, transportType, interactionMode) {
       ...(edge?.requirements?.ticket ? { ticket: true } : {}),
     },
     expectedDestination: destination,
-    expectedResult: { currentMap: destination.map },
+    expectedResult: {
+      currentMap: destination.map,
+      ...(expectedPosition ? { position: expectedPosition } : {}),
+      authority: 'rAthena',
+    },
     retry: retryContract(metadata),
     source: edge?.source ?? null,
     authority: edge?.authority ?? 'rAthena',
@@ -92,6 +100,24 @@ function missing(edge, reason, metadata = {}) {
 
 function ready(contract) {
   return { status: EXECUTION_METADATA_STATUS.READY, metadata: Object.freeze(contract) };
+}
+
+function callerFor(edge, metadata) {
+  const candidates = Array.isArray(metadata.callerCandidates) ? metadata.callerCandidates : [];
+  return candidates.find((candidate) => text(candidate?.map) === text(edge?.from))
+    ?? metadata.caller
+    ?? null;
+}
+
+function dynamicDialogueReady(metadata, context) {
+  if (!metadata.dynamicDialogue) return { status: true };
+  const variables = Array.isArray(metadata.requiredNamedVariables) ? metadata.requiredNamedVariables : [];
+  if (!context || !variables.length) return { status: false, reason: 'dynamic_dialogue_unresolved' };
+  for (const variable of variables) {
+    const result = readAuthoritativeNamedVariable(context, variable.scope, variable.key);
+    if (result.status !== 'READY') return { status: false, reason: 'dynamic_dialogue_unresolved' };
+  }
+  return { status: true };
 }
 
 function kafraContract(edge, metadata) {
@@ -126,7 +152,7 @@ function kafraContract(edge, metadata) {
   return ready(contract);
 }
 
-export function normalizeExecutionMetadata(edge, { extractedMetadata = null } = {}) {
+export function normalizeExecutionMetadata(edge, { extractedMetadata = null, context = null } = {}) {
   const metadata = { ...(edge?.metadata ?? {}), ...(extractedMetadata ?? {}) };
   const type = edgeType(edge);
   if (!MAP_PATTERN.test(text(edge?.from)) || !MAP_PATTERN.test(text(edge?.to))) {
@@ -139,18 +165,29 @@ export function normalizeExecutionMetadata(edge, { extractedMetadata = null } = 
     return kafraContract(edge, metadata);
   }
   if (type === T.NPC_TRANSPORT) {
-    const npcName = text(metadata.npcName);
-    const npcMap = text(metadata.npcMap ?? metadata.entryMap ?? edge.from);
+    const caller = callerFor(edge, metadata);
+    const npcName = text(metadata.npcName ?? caller?.npcName);
+    const npcMap = text(metadata.npcMap ?? metadata.entryMap ?? caller?.map ?? edge.from);
     if (!npcName || !npcMap || text(metadata.interactionMode ?? 'DIALOGUE').toUpperCase() !== 'DIALOGUE') {
       return missing(edge, 'npc_identity_or_dialogue_metadata_missing', { npcName, npcMap });
     }
+    const dynamic = dynamicDialogueReady(metadata, context);
+    if (!dynamic.status) return missing(edge, dynamic.reason, { npcName, npcMap, functionName: metadata.functionName ?? null });
     const contract = baseContract(edge, metadata, T.NPC_TRANSPORT, 'DIALOGUE');
     contract.npc = {
       name: npcName,
       map: npcMap,
+      ...(caller?.x !== undefined ? { x: caller.x } : {}),
+      ...(caller?.y !== undefined ? { y: caller.y } : {}),
       ...(coordinate(metadata.x) !== null ? { x: coordinate(metadata.x) } : {}),
       ...(coordinate(metadata.y) !== null ? { y: coordinate(metadata.y) } : {}),
       identitySource: metadata.npcNameSource ?? 'rAthena_METADATA',
+    };
+    contract.dialogue = {
+      ...(metadata.functionName ? { functionName: metadata.functionName } : {}),
+      ...(metadata.callerIdentity ? { callerIdentity: metadata.callerIdentity } : {}),
+      ...(metadata.dialogueBranch ? { branch: metadata.dialogueBranch } : {}),
+      ...(metadata.dynamicDialogue ? { menuSelection: 'AUTHORITATIVE_RUNTIME_BRANCH' } : {}),
     };
     return ready(contract);
   }
@@ -198,4 +235,23 @@ export function normalizeExecutionMetadata(edge, { extractedMetadata = null } = 
 
 export function executionMetadataForEdge(edge, options = {}) {
   return normalizeExecutionMetadata(edge, options);
+}
+
+export function confirmAuthoritativeExecutionResult(contract, observation = {}) {
+  if (!contract || typeof contract !== 'object') return { status: 'REJECTED', reason: 'contract_missing' };
+  const expected = contract.expectedResult ?? {};
+  const currentMap = text(observation.currentMap ?? observation.map);
+  if (!currentMap || currentMap !== text(expected.currentMap)) return { status: 'REJECTED', reason: 'arrival_map_mismatch' };
+  const expectedPosition = expected.position;
+  if (expectedPosition) {
+    const x = Number(observation.x);
+    const y = Number(observation.y);
+    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x !== expectedPosition.x || y !== expectedPosition.y)
+      return { status: 'REJECTED', reason: 'arrival_position_mismatch' };
+  }
+  if (contract.interactionMode === 'DIALOGUE' && observation.interactionAccepted !== true)
+    return { status: 'REJECTED', reason: 'npc_interaction_unconfirmed' };
+  if (contract.cost?.zeny !== undefined && observation.zenyDelta !== undefined && Number(observation.zenyDelta) > -Number(contract.cost.zeny))
+    return { status: 'REJECTED', reason: 'zeny_delta_unconfirmed' };
+  return { status: 'CONFIRMED', authority: expected.authority ?? 'rAthena' };
 }

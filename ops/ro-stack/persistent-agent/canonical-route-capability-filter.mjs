@@ -67,7 +67,7 @@ export function inspectCanonicalEdgeCapability(edge, {
   if (requirement.status === REQUIREMENT_STATUS.LOCKED_REQUIREMENT) {
     return { status: CAPABILITY_STATUS.LOCKED_REQUIREMENT, reason: requirement.reason, domain: requirement.domain, edge: candidate };
   }
-  const execution = normalizeExecutionMetadata(candidate);
+  const execution = normalizeExecutionMetadata(candidate, { context });
   if (execution.status !== EXECUTION_METADATA_STATUS.READY) {
     return { status: CAPABILITY_STATUS.MISSING_EXECUTION_SEAM, reason: execution.reason, edge: candidate, execution };
   }

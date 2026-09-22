@@ -1,0 +1,47 @@
+{
+  "taskId": "NAVIGATION_RUNTIME_AUTHORITY_PROJECTION_AND_TRANSPORT_BINDING_V1",
+  "parentCheckpoint": "356fcf9dc3612e5132e73aef7ab9d515d6a05276",
+  "native": {
+    "head": "ba299496c1048729216e8b4d544e875e86337b0e",
+    "branch": "integration/p2-openkore-exit-native-v1",
+    "sourceOrigin": "C:\\Users\\Administrator\\source\\ghost-island-rathena",
+    "trackedBlobEvidence": {
+      "npc/re/jobs/novice/academy.txt@HEAD": "16947da9563a94d4fe611873997311d176ebe263",
+      "npc/re/jobs/novice/academy.txt@worktree": "add58bf44353f191961658fc790f7be39e93a305"
+    }
+  },
+  "candidate": {
+    "worktree": "C:\\Users\\Administrator\\.codex\\stage5-navigation-authority-binding-v1-20260922",
+    "lineage": "356fcf9dc3612e5132e73aef7ab9d515d6a05276 -> STAGE5_CLEAN_CANDIDATE",
+    "productionEquivalence": "NOT_PROVEN",
+    "sha256": {
+      "ops/ro-stack/persistent-agent/canonical-route-capability-filter.mjs": "1186f11672b38d4598aacc5168732c47b878cd112792e30d5618b9925ffcc849",
+      "ops/ro-stack/persistent-agent/canonical-route-execution-metadata.mjs": "007d2d2889c09156e011835a5bbeb0e04b57a91c302ec0cc4a16bca2edc8b4b7",
+      "ops/ro-stack/persistent-agent/canonical-route-requirement-context.mjs": "3391b82f9f4b1f9b60419b011f53e5c45ded45d6cb3c70de932b5445dd36f1bf",
+      "ops/ro-stack/persistent-agent/canonical-route-script-extractor.mjs": "892a33a7c024d3016cf731383013624f106b5183b91dedd03680c5783b27caf6",
+      "ops/ro-stack/persistent-agent/test-canonical-route-execution-metadata.mjs": "20ce6ef97d33b206812bca219665fafe32bc5663e3fadb8cb0f42fca57082cab",
+      "ops/ro-stack/persistent-agent/test-canonical-route-requirement-context.mjs": "5bbd4327a66402e0ecee4819d0c181b8f4ea4e5be69f9f02cc4df7d56ce4a717",
+      "ops/ro-stack/persistent-agent/test-canonical-route-script-extractor.mjs": "240aed7b50bdf8b961bfb0ce28622eddcdd38d94561b998abee94f03a38874f9",
+      "ops/ro-stack/persistent-agent/test-canonical-route-stage4-coverage.mjs": "47d3bce8ed3e126fe334a76f78f7ef5471632903a96c9ec15495ac4de8fb3f78",
+      "docs/openkore-reference/canonical-route-authority-binding-implementation.md": "fe5224dd71ebc6bcd2b1934ce650240dca64fbb92c553b60c77cfe56e329a50d"
+    }
+  },
+  "semanticProvenance": {
+    "unknownHunks": "NONE",
+    "unrelatedChanges": "NONE",
+    "classifications": {
+      "ops/ro-stack/persistent-agent/canonical-route-requirement-context.mjs": "REQUIREMENT_PROJECTION",
+      "ops/ro-stack/persistent-agent/canonical-route-script-extractor.mjs": "SCRIPT_NORMALIZATION,NPC_CALLER_BINDING",
+      "ops/ro-stack/persistent-agent/canonical-route-execution-metadata.mjs": "EXECUTION_METADATA",
+      "ops/ro-stack/persistent-agent/canonical-route-capability-filter.mjs": "EXECUTION_METADATA",
+      "ops/ro-stack/persistent-agent/test-canonical-route-requirement-context.mjs": "TEST",
+      "ops/ro-stack/persistent-agent/test-canonical-route-script-extractor.mjs": "TEST",
+      "ops/ro-stack/persistent-agent/test-canonical-route-execution-metadata.mjs": "TEST",
+      "ops/ro-stack/persistent-agent/test-canonical-route-stage4-coverage.mjs": "TEST",
+      "docs/openkore-reference/canonical-route-authority-binding-implementation.md": "TEST",
+      "docs/openkore-reference/canonical-route-authority-binding-provenance.json": "TEST"
+    }
+  },
+  "productionTouched": false,
+  "openkoreRuntime": 0
+}
