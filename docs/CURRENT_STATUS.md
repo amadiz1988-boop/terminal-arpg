@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-24 玩家技能樹原廠座標與圖示正式上線
+
+- 玩家技能頁改為七欄技能樹，涵蓋目前可遊玩的 24 個職業。79 份原廠職業座標來自本機 Client `skilltreeview.lub`，原始檔 SHA-256 `40d199be7b2cf734dbb78064c36b4c1bc88505e7890afeeb855b1eca20a437f8`。原廠座標未收錄的特殊技能獨立列示；技能等級、前置條件與加點資格仍依伺服器資料顯示。
+- 技能與空格圖示採已查核的原廠素材，桌面圖示 56px、390px 手機圖示 40px 與點擊區 44px。桌面移入圖示顯示可捲動說明與前置技能標示；手機點圖示開啟說明，於說明內使用獨立加點按鈕。
+- 原始資料與圖片來源記於 `docs/ro-ui-skill-asset-index.json`；`scripts/test-ro-skill-tree-layouts.mjs` 通過 24 職業、587 個原廠座標技能與 4 個圖片雜湊檢查。正式 Browser 驗收使用在線初心者：七欄沒有水平溢位、桌面懸停及長說明捲動通過、手機圖示兩側點擊與說明視窗通過。此角色技能點為 0，加點按鈕停用符合伺服器狀態；其他職業的正式 Browser 視覺驗收與實際加點尚未執行。
+- 正式 Dashboard 透過 manifest 受控部署，最終 receipt：`C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\dashboard\deploy-receipts\manifest-d2f7793f8b6444a695d88e6c9c800cba\deploy-receipt.json`。`DEPLOY_PASS`、Dashboard health true、6901／6122／5122／8788 各一 listener、OpenKore 0；原生 login／char／map 程序未重啟。
+
 ## 2026-09-23 Headless test fixture Admin enqueue source
 
 - 以 Web 安全來源 `fbe9745` 為 parent，新增預設關閉的 Admin fixture 命令入口。沿用 Cloudflare Access Admin host 或本機 Admin token，解析固定 TEST_SUPERUSER／TEST_PLAYER 身分並重查 `is_test=1`，透過既有 `persistent_agent_command` 送出 `test_fixture_atcommand`。
