@@ -4178,6 +4178,7 @@ html {
   width: 280px;
   height: 120px;
   max-width: 100%;
+  transform: scale(2);
   background: #fff url('/ro/client/skin/default/win_msgbox.png') center / 280px 120px no-repeat;
   color: #263954;
   image-rendering: pixelated;
@@ -4202,6 +4203,12 @@ html {
 .character-reset-confirm-actions button:focus-visible {
   outline: 1px solid #244c8a;
   outline-offset: 1px;
+}
+@media (max-width: 600px) {
+  .character-reset-confirm-window { transform: scale(1.25); }
+}
+@media (max-width: 360px) {
+  .character-reset-confirm-window { transform: scale(1.05); }
 }
 .base-stats button {
   touch-action: none;
