@@ -1536,8 +1536,15 @@ const api = async (url, options = {}) => {
     throw error;
   }
   if (!r.ok) {
-    const error = new Error(data.error || '操作失敗');
+    const serverError = String(data.error || '操作失敗');
+    const playerMessage = /openkore/i.test(serverError)
+      ? '此角色的控制狀態需要處理，請聯絡管理員。'
+      : /rathena|renewal/i.test(serverError)
+        ? '操作暫時無法完成，請稍後再試。'
+        : serverError;
+    const error = new Error(playerMessage);
     error.status = r.status;
+    error.code = data.code ?? serverError;
     error.payload = data;
     throw error;
   }
@@ -6353,7 +6360,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   $('#mapInfoTotal').textContent =
     `${map.monsters.length} 種／${map.totalMonsters} 隻`;
   $('#mapInfoSource').textContent =
-    '怪物、重生與掉落採用啟用中的 rAthena Renewal 腳本及資料庫';
+    '怪物、重生與掉落資料以目前遊戲世界的設定為準';
   $('#mapMonsterList').replaceChildren(
     ...map.monsters.map((monster) => {
       const details = document.createElement('details');
@@ -7380,7 +7387,7 @@ function renderAssassinQuest(runtime, character) {
   } else if (phase === 'NAVIGATING') {
     description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'in_moc_16'}。角色正在依正式導航路線移動。`;
   } else if (phase === 'AT_GUILD') {
-    description.textContent = '已抵達 Huey。按下接受後，rAthena 會再次驗證職業、Job Level、技能點與正式任務狀態。';
+    description.textContent = '已抵達 Huey。接受考試前，系統會再次確認職業、Job 等級、技能點與任務進度。';
     controls.append(jobQuestButton('接受刺客轉職考試', () => assassinAction('ACCEPT_QUEST')));
   } else if (phase === 'QUIZ') {
     description.textContent = `十題答對九題即可通過。已嘗試 ${Number(assassin.quiz?.attempts ?? 0)} 次。`;
@@ -7443,11 +7450,11 @@ function renderAssassinQuest(runtime, character) {
     description.textContent = 'Quiz、精準試煉、潛行試煉、迷宮及公會長認可均已完成。Frozen Heart 已由伺服器確認。';
     controls.append(jobQuestButton('完成轉職', commitAssassinJobChange, 'primary'));
   } else if (phase === 'COMPLETED') {
-    description.textContent = 'rAthena 已完成 Assassin Job Change，任務狀態與 Dashboard 已同步。';
+    description.textContent = '刺客轉職已完成，任務進度已更新。';
   } else {
     description.textContent = stage.status === 'FAILED'
       ? `本階段未通過。成績 ${Number(stage.score ?? 0)} / 10，可直接重試此階段。`
-      : '正在等待 rAthena 回報正式任務狀態。';
+      : '正在確認任務進度。';
   }
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = stage.status === 'FAILED'
@@ -7554,7 +7561,7 @@ function renderRogueQuest(runtime, character) {
     }
     controls.append(jobQuestButton('重新檢查並提交', () => rogueAction('SUBMIT_RESOURCE')));
   } else if (phase === 'BRANCH_READY') {
-    description.textContent = '資源已由 rAthena 扣除。聯絡人由伺服器決定並持久化，重新整理不會重抽。';
+    description.textContent = '申請費與材料已交付。聯絡人已確定，重新整理後仍會保留。';
     controls.append(jobQuestButton('取得聯絡人', () => rogueAction('ASSIGN_BRANCH')));
   } else if (phase === 'BRANCH') {
     description.textContent = `${stage.contact}：${stage.requirement}。NPC 提示的密碼為「${stage.passwordHint}」。`;
@@ -7579,12 +7586,12 @@ function renderRogueQuest(runtime, character) {
   } else if (phase === 'ROUTE_ACTIVE') {
     description.textContent = 'THREAT_AVOID 已套用。角色會避開你指定的高威脅目標；無法安全繞行時會返回本路線 checkpoint。';
   } else if (phase === 'FINAL_READY') {
-    description.textContent = '地下路線與正式 NPC 狀態已由 rAthena 確認。按下後執行最終 Job Change。';
+    description.textContent = '地下路線與公會長考驗已完成。按下後即可完成轉職。';
     controls.append(jobQuestButton('完成轉職', commitRogueJobChange, 'primary'));
   } else if (phase === 'COMPLETED') {
-    description.textContent = 'rAthena 已完成 Rogue Job Change，任務狀態與 Dashboard 已同步。';
+    description.textContent = '流氓轉職已完成，任務進度已更新。';
   } else {
-    description.textContent = stage.status === 'INVALID_INPUT' ? '密碼錯誤，可直接重試；前面進度已保留。' : stage.status === 'FAILED' ? `本階段未通過。成績 ${Number(stage.score ?? 0)}，可直接重試 Quiz。` : '正在等待 rAthena 回報正式任務狀態。';
+    description.textContent = stage.status === 'INVALID_INPUT' ? '密碼錯誤，可直接重試；前面進度已保留。' : stage.status === 'FAILED' ? `本階段未通過。成績 ${Number(stage.score ?? 0)}，可直接重試 Quiz。` : '正在確認任務進度。';
   }
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = stage.status === 'FAILED' || stage.status === 'INVALID_INPUT' || stage.status === 'INSUFFICIENT'
@@ -7645,11 +7652,11 @@ function renderKnightQuest(runtime, character) {
   else if (phase === 'NAVIGATING') description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'prt_in'}。導航沿用現有安全中斷與死亡恢復。`;
   else if (phase === 'AT_GUILD') { description.textContent = '接受前會再次驗證 Swordman、Job Lv.40、剩餘技能點與正式任務狀態。'; controls.append(jobQuestButton('接受騎士轉職考試', () => knightAction('ACCEPT_QUEST'))); }
   else if (phase === 'ITEM_ASSIGNING') { description.textContent = stage.jobLevel50Skip ? 'Job Lv.50 會依原始規則跳過材料收集。' : 'Sir Andrew 會依原始隨機規則固定一組材料。'; controls.append(jobQuestButton('取得材料要求', () => knightAction('ASSIGN_ITEMS'))); }
-  else if (phase === 'ITEM_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。材料會由 rAthena 驗證並消耗。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => knightAction('SUBMIT_ITEMS'))); }
+  else if (phase === 'ITEM_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。提交時會確認並收取材料。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => knightAction('SUBMIT_ITEMS'))); }
   else if (phase === 'QUIZ') { description.textContent = `八題必須全部答對。失敗只重試本測驗，已嘗試 ${Number(knight.quiz?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-quiz', 'SUBMIT_QUIZ', 8)); }
   else if (phase === 'WAVE_READY') { description.textContent = '開始前會檢查配置、HP 與補給。進場後連續完成三波正式怪物，每波限時三分鐘。'; controls.append(jobQuestButton('檢查配置與補給後開始', () => knightAction('START_WAVES'), 'primary')); }
   else if (phase === 'WAVE_ACTIVE' || phase === 'WAVE_STARTING') description.textContent = `第 ${Number(stage.wave ?? knight.wave?.current ?? 1)} / 3 波，已擊殺 ${Number(stage.kills ?? knight.wave?.kills ?? 0)} / ${Number(stage.total ?? 0)}。Trial 期間鎖定，不會中途離場補給。`;
-  else if (phase === 'ETHICS') { description.textContent = `依目前載入的 rAthena 程式判定作答。已嘗試 ${Number(knight.ethics?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-ethics', 'SUBMIT_ETHICS', 10)); }
+  else if (phase === 'ETHICS') { description.textContent = `依本次考試規則判定作答。已嘗試 ${Number(knight.ethics?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-ethics', 'SUBMIT_ETHICS', 10)); }
   else if (phase === 'NO_KILL_READY') { description.textContent = '開始前會檢查補給。進場後 NO_ATTACK 會關閉普攻、攻擊技能與 fallback target，維持五分鐘。'; controls.append(jobQuestButton('檢查補給並開始', () => knightAction('START_NO_KILL'), 'primary')); }
   else if (phase === 'NO_KILL_ACTIVE' || phase === 'NO_KILL_STARTING') { const elapsed = stage.startedAtUnix ? Math.max(0, Math.floor(Date.now() / 1000) - Number(stage.startedAtUnix)) : 0; const remaining = Math.max(0, 300 - elapsed); description.textContent = `禁止攻擊，剩餘 ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}。HP ${Number(stage.hp ?? character?.hp ?? 0)} / ${Number(stage.maxHp ?? character?.maxHp ?? 0)}，紅色藥水 ${Number(stage.supply ?? 0)}。`; }
   else if (phase === 'FINAL_DIALOG') {
@@ -7659,8 +7666,8 @@ function renderKnightQuest(runtime, character) {
     const plan = makeSelect('plan', dialog.plans ?? []); const planFollow = makeSelect('planFollow', dialog.plans?.[0]?.followups ?? []); plan.onchange = () => { planFollow.replaceChildren(...(dialog.plans?.[Number(plan.value)]?.followups ?? []).map((label, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = label; return option; })); };
     form.append(reason, reasonFollow, plan, planFollow); form.onsubmit = (event) => { event.preventDefault(); knightAction('SUBMIT_FINAL_DIALOG', { reason: Number(reason.value), reasonFollowup: Number(reasonFollow.value), plan: Number(plan.value), planFollowup: Number(planFollow.value) }); }; const submit = jobQuestButton('提交面談回答', () => {}, 'primary'); submit.type = 'submit'; submit.onclick = null; form.append(submit); controls.append(form);
   } else if (phase === 'FINAL_READY') { description.textContent = '所有考驗與 7 瓶 Awakening Potion 獎勵條件已由伺服器確認。'; controls.append(jobQuestButton('完成轉職', commitKnightJobChange, 'primary')); }
-  else if (phase === 'COMPLETED') description.textContent = 'rAthena 已完成騎士 Job Change、任務完成與獎勵發放。';
-  else description.textContent = stage.status === 'FAILED' ? '本階段未通過，可直接重試；先前 checkpoint 已保留。' : '正在等待 rAthena 回報正式任務狀態。';
+  else if (phase === 'COMPLETED') description.textContent = '騎士轉職已完成，獎勵已發放。';
+  else description.textContent = stage.status === 'FAILED' ? '本階段未通過，可直接重試；先前 checkpoint 已保留。' : '正在確認任務進度。';
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = ['FAILED', 'INSUFFICIENT', 'READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : `伺服器 revision ${Number(runtime?.revision ?? 0)}・${knightPhaseNames[phase] ?? phase}`;
 }
@@ -7699,15 +7706,15 @@ function renderCrusaderQuest(runtime, character) {
   if (phase === 'IDLE') { description.textContent = '志願已保存。正式任務會在抵達 Senior Crusader 並由伺服器受理後開始。'; controls.append(jobQuestButton('前往普隆德拉十字軍總部', () => crusaderAction('NAVIGATE_GUILD'))); }
   else if (phase === 'NAVIGATING') description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'prt_cas'}。`;
   else if (phase === 'AT_GUILD') { description.textContent = '接受前會再次驗證 Swordman、Job Lv.40、剩餘技能點與正式任務狀態。'; controls.append(jobQuestButton('接受十字軍轉職考試', () => crusaderAction('ACCEPT_QUEST'), 'primary')); }
-  else if (phase === 'MATERIAL_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。材料由 rAthena 驗證並消耗。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => crusaderAction('SUBMIT_MATERIALS'))); }
+  else if (phase === 'MATERIAL_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。提交時會確認並收取材料。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => crusaderAction('SUBMIT_MATERIALS'))); }
   else if (phase === 'NO_KILL_READY') { const ready = stage.equipmentRequirement?.ready === true; description.textContent = ready ? '念珠已裝備。進場後角色停止攻擊，主動避開敵人並穿越走廊。' : '需要裝備念珠才能開始試煉。'; controls.append(jobQuestButton('檢查裝備與補給後開始', () => crusaderAction('START_NO_KILL'), 'primary')); }
   else if (phase === 'NO_KILL_ACTIVE' || phase === 'NO_KILL_STARTING') description.textContent = '禁止擊殺規則已啟用。角色停止攻擊，正在避開敵人並前往走廊另一端；Trial 期間不會離場補給。';
   else if (phase === 'QUIZ') { description.textContent = `本次為第 ${Number(stage.setId ?? crusader.quiz?.setId ?? 0)} 組十題。首考需 90 分，重考 80 分；失敗只重試 Quiz。`; controls.append(choiceQuiz(stage, 'crusader-quiz', 'SUBMIT_QUIZ', 10, crusaderAction)); }
-  else if (phase === 'BATTLE_READY') { const rosaryReady = stage.equipmentRequirement?.ready === true; const water = Number(stage.holyWater?.current ?? 0); description.textContent = `${rosaryReady ? '念珠已裝備' : '需要裝備念珠'}，聖水 ${water} / 1。入場時由 rAthena 消耗 1 瓶聖水，四分鐘內完成三波不死系戰鬥。`; controls.append(jobQuestButton('檢查裝備、聖水與補給後開始', () => crusaderAction('START_BATTLE'), 'primary')); }
+  else if (phase === 'BATTLE_READY') { const rosaryReady = stage.equipmentRequirement?.ready === true; const water = Number(stage.holyWater?.current ?? 0); description.textContent = `${rosaryReady ? '念珠已裝備' : '需要裝備念珠'}，聖水 ${water} / 1。入場時需消耗 1 瓶聖水，四分鐘內完成三波不死系戰鬥。`; controls.append(jobQuestButton('檢查裝備、聖水與補給後開始', () => crusaderAction('START_BATTLE'), 'primary')); }
   else if (phase === 'BATTLE_ACTIVE' || phase === 'BATTLE_STARTING') description.textContent = `第 ${Number(stage.wave ?? crusader.battle?.wave ?? 1)} / 3 波，已擊殺 ${Number(stage.kills ?? crusader.battle?.kills ?? 0)} / ${Number(stage.total ?? 0)}。Trial 期間鎖定，不會中途離場補給。`;
-  else if (phase === 'FINAL_READY') { description.textContent = `所有考驗已由 rAthena 確認。獎勵為白色藥水 × ${Number(stage.reward?.amount ?? 6)}。`; controls.append(jobQuestButton('完成轉職', commitCrusaderJobChange, 'primary')); }
-  else if (phase === 'COMPLETED') description.textContent = 'rAthena 已完成十字軍 Job Change、任務完成與獎勵發放。';
-  else description.textContent = stage.status === 'EQUIPMENT_REQUIRED' ? '需要裝備念珠才能開始試煉。' : stage.type === 'SUPPLY' ? '缺少聖水或戰鬥補給，正在依安全中斷規則處理。' : ['FAILED','INSUFFICIENT','READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : '正在等待 rAthena 回報正式任務狀態。';
+  else if (phase === 'FINAL_READY') { description.textContent = `所有考驗已完成。獎勵為白色藥水 × ${Number(stage.reward?.amount ?? 6)}。`; controls.append(jobQuestButton('完成轉職', commitCrusaderJobChange, 'primary')); }
+  else if (phase === 'COMPLETED') description.textContent = '十字軍轉職已完成，獎勵已發放。';
+  else description.textContent = stage.status === 'EQUIPMENT_REQUIRED' ? '需要裝備念珠才能開始試煉。' : stage.type === 'SUPPLY' ? '缺少聖水或戰鬥補給，正在依安全中斷規則處理。' : ['FAILED','INSUFFICIENT','READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : '正在確認任務進度。';
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = ['FAILED','INSUFFICIENT','EQUIPMENT_REQUIRED','READY_TO_RETRY'].includes(stage.status) ? '本階段未推進，既有 checkpoint 已保留。' : `伺服器 revision ${Number(runtime?.revision ?? 0)}・${crusaderPhaseNames[phase] ?? phase}`;
 }
@@ -7820,7 +7827,7 @@ function renderOnboarding(onboarding, character, running, live) {
     ? '新生訓練完成'
     : migratedFirstJob
       ? '一轉完成，任務未記錄'
-      : 'Renewal 新生訓練';
+      : '新生訓練';
   $('#questNotice').textContent = complete
     ? character?.map === 'prt_fild08'
       ? '已抵達普隆德拉原野 08 並開始掛機。後續會依角色等級提供推薦地圖。'
