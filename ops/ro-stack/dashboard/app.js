@@ -6287,7 +6287,7 @@ async function selectWorldMap(mapId) {
   routeNote.textContent =
     summary.dungeon && mapId !== summary.dungeon.entranceMapId
       ? `移動方式：先抵達${summary.dungeon.name}入口，再依原生樓層傳送點前往${summary.dungeon.floorLabel}。`
-      : '移動方式：比較蝴蝶翅膀、卡普拉與步行成本，自動採用可行的最短路徑。';
+      : '移動方式：依目前伺服器傳送點選擇加權路線，角色將實際步行並跨圖。';
   // Farm selectability requires both a legal monster spawn and a released
   // standard route. Special-transport maps remain visible for inspection.
   const availability = farmMapAvailabilityFor(mapId);
@@ -6328,7 +6328,7 @@ async function selectWorldMap(mapId) {
       renderWorldMapNodes();
       apply.textContent = '目前掛機地圖';
       $('#worldMapStatus').textContent =
-        `已設定 ${map.name}，正在評估回城、卡普拉與最短步行路線`;
+        `已設定 ${map.name}，正在規劃標準地圖的加權路線`;
     } catch (error) {
       if (error?.code === 'NON_JSON_RESPONSE') {
         try {
@@ -6338,7 +6338,7 @@ async function selectWorldMap(mapId) {
             renderWorldMapNodes();
             apply.textContent = '目前掛機地圖';
             $('#worldMapStatus').textContent =
-              `已設定 ${map.name}，正在評估回城、卡普拉與最短步行路線`;
+              `已設定 ${map.name}，正在規劃標準地圖的加權路線`;
             return;
           }
         } catch {
