@@ -680,7 +680,10 @@ let authenticated = false,
   mapInfoRequestId = 0,
   selectedWorldMapId = '',
   skillTreeData = null,
+  skillTreeLayouts = null,
+  skillUiAssets = null,
   lastSkillTreeSignature = '',
+  skillControlsOpen = false,
   supplyCycleSettings = null,
   supplyRuleSignature = '',
   openSkillDescriptions = new Set(),
@@ -5494,6 +5497,68 @@ function skillResourceState(skill, level, derived) {
   };
 }
 
+const firstSkillLayout = {
+  1: 'SWORDMAN', 2: 'MAGICIAN', 3: 'ARCHER', 4: 'ACOLYTE',
+  5: 'MERCHANT', 6: 'THIEF',
+};
+const advancedSkillLayout = {
+  7: [1, 'KNIGHT'], 8: [4, 'PRIEST'], 9: [2, 'WIZARD'],
+  10: [5, 'BLACKSMITH'], 11: [3, 'HUNTER'], 12: [6, 'ASSASSIN'],
+  14: [1, 'CRUSADER'], 15: [4, 'MONK'], 16: [2, 'SAGE'],
+  17: [6, 'ROGUE'], 18: [5, 'ALCHEMIST'], 19: [3, 'BARD'],
+  20: [3, 'DANCER'],
+};
+const expandedSkillLayout = {
+  23: 'SUPERNOVICE', 24: 'GUNSLINGER', 25: 'NINJA', 4046: 'TAEKWON',
+};
+function skillLayoutSections(classId) {
+  if (classId === 0) return [{ key: 'JT_NOVICE', name: '初心者' }];
+  if (firstSkillLayout[classId]) return [
+    { key: 'JT_NOVICE', name: '初心者' },
+    { key: `JT_${firstSkillLayout[classId]}`, name: skillTreeData.jobs[String(classId)].name },
+  ];
+  if (advancedSkillLayout[classId]) {
+    const [firstId, advanced] = advancedSkillLayout[classId];
+    return [
+      { key: 'JT_NOVICE', name: '初心者' },
+      { key: `JT_${firstSkillLayout[firstId]}`, name: skillTreeData.jobs[String(firstId)].name },
+      { key: `JT_${advanced}`, name: skillTreeData.jobs[String(classId)].name },
+    ];
+  }
+  if (expandedSkillLayout[classId]) return [
+    { key: `JT_${expandedSkillLayout[classId]}`, name: skillTreeData.jobs[String(classId)].name },
+  ];
+  return [];
+}
+function fillSkillDetail(target, skill, level, liveSkills, derived) {
+  const heading = document.createElement('strong');
+  heading.className = 'skill-detail-heading';
+  heading.textContent = `${skill.name}${skill.englishName ? ` (${skill.englishName})` : ''}`;
+  const maximum = document.createElement('span');
+  maximum.textContent = `目前 Lv.${level} / MAX Lv.${skill.maxLevel}`;
+  const requirements = document.createElement('div');
+  requirements.className = 'skill-detail-requirements';
+  if (skill.requires?.length) {
+    const label = document.createElement('b');
+    label.textContent = '前置技能';
+    requirements.append(label);
+    for (const required of skill.requires) {
+      const owned = Number(liveSkills.get(required.handle)?.level ??
+        (required.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+      const line = document.createElement('span');
+      line.className = owned >= required.level ? 'met' : 'unmet';
+      line.textContent = `${required.name} Lv.${required.level}（目前 Lv.${owned}）`;
+      requirements.append(line);
+    }
+  } else {
+    requirements.textContent = '無前置技能';
+  }
+  const description = document.createElement('p');
+  description.className = 'skill-detail-description';
+  description.textContent = skill.description || '目前沒有此技能說明。';
+  target.replaceChildren(heading, maximum, requirements, description);
+}
+
 function renderSkillTree(character, derived) {
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
@@ -5540,8 +5605,9 @@ function renderSkillTree(character, derived) {
   });
   if (signature === lastSkillTreeSignature) return;
   lastSkillTreeSignature = signature;
-  $('#skillList').replaceChildren(
-    ...job.skills.map((skill) => {
+  const oldDialog = $('#skillDetailDialog');
+  if (oldDialog?.open) oldDialog.close();
+  const controlEntries = job.skills.map((skill) => {
       const live = liveSkills.get(skill.handle),
         level = Number(
           live?.level ??
@@ -5710,17 +5776,207 @@ function renderSkillTree(character, derived) {
         entry.append(automation);
       }
       return entry;
-    }),
-  );
+    });
+
+  const tree = document.createElement('div');
+  tree.className = 'skill-tree-sections';
+  tree.dataset.layoutSource = skillTreeLayouts?.sourceSha256 ?? 'unavailable';
+  const tooltip = document.createElement('div');
+  tooltip.className = 'skill-tree-tooltip';
+  tooltip.id = 'skillTreeTooltip';
+  tooltip.role = 'tooltip';
+  tooltip.hidden = true;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'skillDetailDialog';
+  dialog.className = 'skill-detail-dialog';
+  dialog.setAttribute('aria-label', '技能詳細說明');
+  const dialogBody = document.createElement('div');
+  dialogBody.className = 'skill-detail-body';
+  const dialogActions = document.createElement('div');
+  dialogActions.className = 'skill-detail-actions';
+  const detailAdd = document.createElement('button');
+  detailAdd.type = 'button';
+  detailAdd.id = 'skillDetailAdd';
+  detailAdd.className = 'skill-detail-add';
+  detailAdd.textContent = '提升技能 1 點';
+  const detailClose = document.createElement('button');
+  detailClose.type = 'button';
+  detailClose.className = 'official-skin-button official-cancel';
+  detailClose.setAttribute('aria-label', '關閉技能說明');
+  detailClose.addEventListener('click', () => dialog.close());
+  dialogActions.append(detailAdd, detailClose);
+  dialog.append(dialogBody, dialogActions);
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  const skillByHandle = new Map(job.skills.map((skill) => [skill.handle, skill]));
+  const nodesByHandle = new Map();
+  const placed = new Set();
+  function clearSkillHighlight() {
+    for (const node of nodesByHandle.values()) {
+      node.classList.remove('is-selected', 'is-prerequisite');
+    }
+  }
+  dialog.addEventListener('close', clearSkillHighlight);
+  function highlightSkill(skill) {
+    clearSkillHighlight();
+    nodesByHandle.get(skill.handle)?.classList.add('is-selected');
+    for (const required of skill.requires ?? []) {
+      nodesByHandle.get(required.handle)?.classList.add('is-prerequisite');
+    }
+  }
+  function showTooltip(trigger, skill, level) {
+    if (dialog.open) return;
+    highlightSkill(skill);
+    fillSkillDetail(tooltip, skill, level, liveSkills, derived);
+    tooltip.hidden = false;
+    const bounds = trigger.getBoundingClientRect();
+    const width = tooltip.getBoundingClientRect().width;
+    const height = tooltip.getBoundingClientRect().height;
+    const left = bounds.right + 8 + width <= window.innerWidth - 8
+      ? bounds.right + 8 : Math.max(8, bounds.left - width - 8);
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${Math.max(8, Math.min(bounds.top, window.innerHeight - height - 8))}px`;
+  }
+  function createNode(skill) {
+    const live = liveSkills.get(skill.handle);
+    const level = Number(live?.level ??
+      (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+    const upgradable = Number(live?.upgradable ??
+      (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ?? 0);
+    const canAdd = Boolean(skill.id && availablePoints >= 1 &&
+      upgradable === 1 && level < skill.maxLevel);
+    const resolved = window.roAssetResolver?.resolveSkillAsset({
+      skillId: skill.id, internalName: skill.handle,
+    });
+    const tile = document.createElement('div');
+    tile.className = 'skill-tree-node';
+    tile.dataset.skillHandle = skill.handle;
+    nodesByHandle.set(skill.handle, tile);
+    const name = document.createElement('span');
+    name.className = 'skill-tree-name';
+    name.textContent = resolved?.name ?? skill.name;
+    const iconButton = document.createElement('button');
+    iconButton.type = 'button';
+    iconButton.className = 'skill-tree-icon-button';
+    iconButton.setAttribute('aria-label', `查看${name.textContent}技能說明`);
+    iconButton.setAttribute('aria-describedby', tooltip.id);
+    if (resolved?.asset?.webPath) {
+      const icon = document.createElement('img');
+      icon.src = resolved.asset.webPath;
+      icon.alt = '';
+      icon.dataset.assetStatus = resolved.assetStatus;
+      icon.onerror = () => {
+        icon.replaceWith(document.createTextNode('缺圖'));
+        iconButton.dataset.assetStatus = 'load-error';
+      };
+      iconButton.append(icon);
+    } else {
+      iconButton.textContent = '缺圖';
+      iconButton.dataset.assetStatus = 'missing';
+    }
+    iconButton.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') showTooltip(iconButton, skill, level);
+    });
+    iconButton.addEventListener('pointerleave', () => {
+      tooltip.hidden = true;
+      if (!dialog.open) clearSkillHighlight();
+    });
+    iconButton.addEventListener('focus', () => showTooltip(iconButton, skill, level));
+    iconButton.addEventListener('blur', () => {
+      tooltip.hidden = true;
+      if (!dialog.open) clearSkillHighlight();
+    });
+    iconButton.addEventListener('click', () => {
+      tooltip.hidden = true;
+      highlightSkill(skill);
+      fillSkillDetail(dialogBody, skill, level, liveSkills, derived);
+      detailAdd.dataset.skillId = skill.id;
+      detailAdd.disabled = !canAdd;
+      detailAdd.title = canAdd ? `提升${skill.name}` : '目前無法提升';
+      dialog.showModal();
+      detailClose.focus();
+    });
+    const current = document.createElement('strong');
+    current.className = 'skill-tree-level';
+    current.textContent = String(level);
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'skill-tree-add';
+    add.dataset.skillId = skill.id;
+    add.disabled = !canAdd;
+    add.setAttribute('aria-label', `提升${skill.name}`);
+    add.title = canAdd ? `提升${skill.name}` : '目前無法提升';
+    tile.append(name, iconButton, current, add);
+    return tile;
+  }
+  function appendSection(label, positions) {
+    if (!positions.length) return;
+    const section = document.createElement('section');
+    section.className = 'skill-tree-section';
+    const heading = document.createElement('h3');
+    heading.textContent = `${label} · 技能樹`;
+    const grid = document.createElement('div');
+    grid.className = 'skill-tree-grid';
+    const byPosition = new Map(positions.map(([position, skill]) => [Number(position), skill]));
+    const last = Math.max(...byPosition.keys());
+    const count = Math.ceil((last + 1) / 7) * 7;
+    for (let position = 0; position < count; position++) {
+      const skill = byPosition.get(position);
+      if (skill) grid.append(createNode(skill));
+      else {
+        const blank = document.createElement('span');
+        blank.className = 'skill-tree-empty';
+        blank.setAttribute('aria-hidden', 'true');
+        const image = document.createElement('img');
+        image.src = skillUiAssets.emptySlot.dataUrl;
+        image.alt = '';
+        blank.append(image);
+        grid.append(blank);
+      }
+    }
+    section.append(heading, grid);
+    tree.append(section);
+  }
+  for (const section of skillLayoutSections(classId)) {
+    const positions = Object.entries(skillTreeLayouts?.jobs?.[section.key] ?? {})
+      .filter(([, handle]) => skillByHandle.has(handle) && !placed.has(handle))
+      .map(([position, handle]) => {
+        placed.add(handle);
+        return [position, skillByHandle.get(handle)];
+      });
+    appendSection(section.name, positions);
+  }
+  const extras = job.skills.filter((skill) => !placed.has(skill.handle));
+  if (extras.length) {
+    appendSection('特殊技能（原廠座標未收錄）', extras.map((skill, index) => [index, skill]));
+  }
+  const controls = document.createElement('details');
+  controls.className = 'skill-tree-controls';
+  controls.open = skillControlsOpen;
+  controls.addEventListener('toggle', () => { skillControlsOpen = controls.open; });
+  const controlsLabel = document.createElement('summary');
+  controlsLabel.textContent = '自動施放與進階設定';
+  const controlsList = document.createElement('div');
+  controlsList.className = 'skill-control-list';
+  controlsList.append(...controlEntries);
+  controls.append(controlsLabel, controlsList);
+  $('#skillList').replaceChildren(tree, controls, tooltip, dialog);
 }
 
 async function loadSkillTrees() {
-  if (!skillTreeData) {
-    const response = await fetch('/ro/data/skill-trees.json', {
-      cache: 'no-store',
-    });
-    if (!response.ok) throw new Error('技能資料讀取失敗');
-    skillTreeData = await response.json();
+  if (!skillTreeData || !skillTreeLayouts || !skillUiAssets) {
+    const [treeResponse, layoutResponse, assetResponse] = await Promise.all([
+      fetch('/ro/data/skill-trees.json', { cache: 'no-store' }),
+      fetch('/skill-tree-layouts.json', { cache: 'no-store' }),
+      fetch('/skill-ui-assets.json', { cache: 'no-store' }),
+    ]);
+    if (!treeResponse.ok) throw new Error('技能資料讀取失敗');
+    if (!layoutResponse.ok) throw new Error('原廠技能樹座標讀取失敗');
+    if (!assetResponse.ok) throw new Error('原廠技能格圖檔讀取失敗');
+    [skillTreeData, skillTreeLayouts, skillUiAssets] = await Promise.all([
+      treeResponse.json(), layoutResponse.json(), assetResponse.json(),
+    ]);
     lastSkillTreeSignature = '';
   }
   renderSkillTree(lastState?.character, lastState?.derived);

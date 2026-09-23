@@ -743,6 +743,224 @@ button {
   float: left;
   margin: 0 7px 3px 0;
 }
+.skill-tree-sections {
+  display: grid;
+  gap: 8px;
+}
+.skill-tree-section,
+.skill-tree-tooltip,
+.skill-detail-dialog {
+  background-color: #fff;
+  background-image:
+    url('/ro/client/skin/default/sysbox_bg.png'),
+    url('/ro/client/skin/default/sysbox_mu.png'),
+    url('/ro/client/skin/default/sysbox_md.png'),
+    url('/ro/client/skin/default/sysbox_lm.png'),
+    url('/ro/client/skin/default/sysbox_rm.png'),
+    url('/ro/client/skin/default/sysbox_lu.png'),
+    url('/ro/client/skin/default/sysbox_ru.png'),
+    url('/ro/client/skin/default/sysbox_ld.png'),
+    url('/ro/client/skin/default/sysbox_rd.png');
+  background-position:
+    left top,
+    left top, left bottom, left top, right top,
+    left top, right top, left bottom, right bottom;
+  background-repeat:
+    repeat,
+    repeat-x, repeat-x, repeat-y, repeat-y,
+    no-repeat, no-repeat, no-repeat, no-repeat;
+  background-size: 14px 14px;
+  image-rendering: pixelated;
+  color: #26384f;
+}
+.skill-tree-section {
+  min-width: 0;
+  padding: 14px 14px 10px;
+}
+.skill-tree-section h3 {
+  margin: 0 0 4px;
+  padding: 0 1px 3px;
+  border-bottom: 1px solid #aab5c1;
+  font-size: 13px;
+}
+.skill-tree-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px 0;
+  width: 100%;
+}
+.skill-tree-node,
+.skill-tree-empty {
+  position: relative;
+  min-width: 0;
+  min-height: 67px;
+}
+.skill-tree-node {
+  display: grid;
+  grid-template-rows: 20px 28px 16px;
+  justify-items: center;
+  align-items: center;
+  padding: 1px;
+  text-align: center;
+}
+.skill-tree-name {
+  max-width: 100%;
+  max-height: 20px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 10px;
+  overflow-wrap: anywhere;
+}
+.skill-tree-node.is-selected { outline: 2px solid #315f8c; }
+.skill-tree-node.is-prerequisite { outline: 2px solid #388253; }
+.skill-tree-icon-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #7b2929;
+  font-size: 9px;
+  cursor: help;
+}
+.skill-tree-icon-button img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.skill-tree-icon-button:focus-visible,
+.skill-tree-add:focus-visible {
+  outline: 2px solid #35609a;
+  outline-offset: 1px;
+}
+.skill-tree-level {
+  color: #1d2e43;
+  font-size: 11px;
+  line-height: 15px;
+}
+.skill-tree-empty {
+  display: grid;
+  place-items: start center;
+  padding-top: 23px;
+  image-rendering: pixelated;
+}
+.skill-tree-empty img { width: 24px; height: 24px; }
+.skill-tree-add {
+  position: absolute;
+  top: 22px;
+  left: calc(50% + 13px);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: url('/ro/client/ui/original/status/skill_up_a.png') center / 24px 24px no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.skill-tree-add:active {
+  background-image: url('/ro/client/ui/original/status/skill_up_b.png');
+}
+.skill-tree-add:disabled {
+  background-image: url('/ro/client/ui/original/status/skill_up_c.png');
+  cursor: default;
+}
+.skill-tree-controls {
+  margin-top: 8px;
+}
+.skill-tree-controls > summary {
+  padding: 4px 6px;
+  color: #294d75;
+  cursor: pointer;
+  font-weight: bold;
+}
+.skill-control-list {
+  display: grid;
+  gap: 3px;
+}
+.skill-tree-tooltip {
+  position: fixed;
+  z-index: 1700;
+  width: min(350px, calc(100vw - 16px));
+  max-height: calc(82dvh - 16px);
+  overflow: auto;
+  padding: 15px;
+  pointer-events: none;
+  font: 12px/1.4 Tahoma, 'Microsoft JhengHei', sans-serif;
+}
+.skill-tree-tooltip[hidden] { display: none; }
+.skill-detail-dialog {
+  width: min(420px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  margin: auto;
+  padding: 15px;
+  border: 0;
+  font: 13px/1.4 Tahoma, 'Microsoft JhengHei', sans-serif;
+}
+.skill-detail-dialog::backdrop { background: #14203488; }
+.skill-detail-body {
+  display: grid;
+  gap: 4px;
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+}
+.skill-detail-heading { font-size: 14px; }
+.skill-detail-requirements {
+  display: grid;
+  gap: 2px;
+  padding: 5px 0;
+  border-top: 1px solid #aab5c1;
+  border-bottom: 1px solid #aab5c1;
+}
+.skill-detail-requirements .met { color: #257239; }
+.skill-detail-requirements .unmet { color: #a23829; }
+.skill-detail-description {
+  margin: 2px 0 0;
+  white-space: pre-line;
+}
+.skill-detail-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #aab5c1;
+}
+.skill-detail-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: #1d395a;
+  font: inherit;
+  cursor: pointer;
+}
+.skill-detail-add::before {
+  width: 24px;
+  height: 24px;
+  content: '';
+  background: url('/ro/client/ui/original/status/skill_up_a.png') center / 24px 24px no-repeat;
+  image-rendering: pixelated;
+}
+.skill-detail-add:active::before { background-image: url('/ro/client/ui/original/status/skill_up_b.png'); }
+.skill-detail-add:disabled::before { background-image: url('/ro/client/ui/original/status/skill_up_c.png'); }
+.skill-detail-add:disabled { cursor: default; }
+@media (max-width: 600px), (hover: none) {
+  .skill-tree-add { display: none; }
+  .skill-tree-node { min-height: 70px; }
+  .skill-tree-icon-button { width: 42px; height: 33px; }
+  .skill-tree-tooltip { display: none; }
+}
+@media (max-width: 400px) {
+  .skill-tree-section { padding: 14px 8px 8px; }
+  .skill-tree-name { font-size: 10px; }
+}
 .tabs button.active {
   background-color: transparent;
   background-image:
