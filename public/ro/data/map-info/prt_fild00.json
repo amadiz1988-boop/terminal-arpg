@@ -1,7 +1,7 @@
 {
   "id": "prt_fild00",
   "name": "普隆德拉原野",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 268,
   "normalMonsterCount": 268,
   "levelRange": {
@@ -16,13 +16,13 @@
   "primaryMonsters": [
     {
       "id": 1012,
-      "name": "羅達蛙",
+      "name": "Roda Frog",
       "level": 13,
       "count": 169
     },
     {
       "id": 1094,
-      "name": "蝸牛",
+      "name": "Ambernite",
       "level": 19,
       "count": 65
     }
@@ -30,13 +30,13 @@
   "resourceMonsters": [
     {
       "id": 1080,
-      "name": "綠草",
+      "name": "Green Plant",
       "level": 1,
       "count": 5
     },
     {
       "id": 1083,
-      "name": "光芒草",
+      "name": "Shining Plant",
       "level": 1,
       "count": 1
     }
@@ -46,7 +46,7 @@
     {
       "id": 1080,
       "aegisName": "GREEN_PLANT",
-      "name": "綠草",
+      "name": "Green Plant",
       "count": 5,
       "respawnMinMs": 180000,
       "respawnMaxMs": 360000,
@@ -169,7 +169,7 @@
     {
       "id": 1083,
       "aegisName": "SHINING_PLANT",
-      "name": "光芒草",
+      "name": "Shining Plant",
       "count": 1,
       "respawnMinMs": 900000,
       "respawnMaxMs": 1800000,
@@ -292,7 +292,7 @@
     {
       "id": 1012,
       "aegisName": "RODA_FROG",
-      "name": "羅達蛙",
+      "name": "Roda Frog",
       "count": 169,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -391,7 +391,7 @@
     {
       "id": 2678,
       "aegisName": "C3_RODA_FROG",
-      "name": "菁英羅達蛙",
+      "name": "Roda Frog Ringleader",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -490,7 +490,7 @@
     {
       "id": 1167,
       "aegisName": "SAVAGE_BABE",
-      "name": "小野豬",
+      "name": "Savage Babe",
       "count": 26,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -613,7 +613,7 @@
     {
       "id": 1094,
       "aegisName": "AMBERNITE",
-      "name": "蝸牛",
+      "name": "Ambernite",
       "count": 65,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

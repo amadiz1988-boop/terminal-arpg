@@ -1,7 +1,7 @@
 {
   "id": "int_land01",
   "name": "int_land01",
-  "dungeon": null,
+  "category": "SCRIPT_GATED",
   "totalMonsters": 40,
   "normalMonsterCount": 40,
   "levelRange": {
@@ -16,7 +16,7 @@
   "primaryMonsters": [
     {
       "id": 2401,
-      "name": "波利",
+      "name": "Poring",
       "level": 1,
       "count": 40
     }
@@ -27,7 +27,7 @@
     {
       "id": 2401,
       "aegisName": "G_PORING",
-      "name": "波利",
+      "name": "Poring",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

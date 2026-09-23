@@ -1,7 +1,7 @@
 {
   "id": "izlude",
   "name": "衛星都市 依斯魯得島",
-  "dungeon": null,
+  "category": "TOWN",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

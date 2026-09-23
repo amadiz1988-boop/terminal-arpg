@@ -1,13 +1,7 @@
 {
   "id": "moc_pryd01",
   "name": "夢羅克金字塔 1樓",
-  "dungeon": {
-    "id": "morocc_pyramid",
-    "name": "夢羅克金字塔",
-    "entranceMapId": "moc_pryd01",
-    "floorLabel": "1樓",
-    "order": 1
-  },
+  "category": "SERVICE_ONLY",
   "totalMonsters": 100,
   "normalMonsterCount": 100,
   "levelRange": {

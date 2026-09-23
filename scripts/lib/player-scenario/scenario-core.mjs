@@ -26,7 +26,8 @@ export const EXIT_CODE = Object.freeze({
 const optionNames = new Set([
   '--scenario', '--char', '--source', '--target', '--item-id', '--timeout',
   '--origin', '--username', '--credentials', '--runtime-root', '--json',
-  '--dry-run', '--execute', '--matrix', '--help', '--trace-id',
+  '--dry-run', '--execute', '--matrix', '--help', '--trace-id', '--support-session',
+  '--support-reason', '--support-mode', '--support-ttl',
 ]);
 
 function valueAfter(argv, index, option) {
@@ -52,6 +53,11 @@ export function parseCli(argv = []) {
     dryRun: true,
     matrix: false,
     traceId: null,
+    supportSession: false,
+    supportReason: process.env.SYNTHETIC_SUPPORT_REASON ?? 'Synthetic Player scenario acceptance',
+    supportMode: process.env.SYNTHETIC_SUPPORT_MODE ?? 'PLAYER_ACTIONS',
+    supportTtlMinutes: Number(process.env.SYNTHETIC_SUPPORT_TTL_MINUTES ?? 15),
+    supportSessionCookie: process.env.SYNTHETIC_SUPPORT_SESSION_COOKIE ?? null,
     help: false,
   };
 
@@ -63,8 +69,9 @@ export function parseCli(argv = []) {
       options.help = true;
       continue;
     }
-    if (arg === '--json' || arg === '--matrix') {
-      options[arg.slice(2)] = true;
+    if (arg === '--json' || arg === '--matrix' || arg === '--support-session') {
+      if (arg === '--support-session') options.supportSession = true;
+      else options[arg.slice(2)] = true;
       continue;
     }
     if (arg === '--dry-run') {
@@ -88,6 +95,9 @@ export function parseCli(argv = []) {
     if (arg === '--credentials') options.credentials = value;
     if (arg === '--runtime-root') options.runtimeRoot = value;
     if (arg === '--trace-id') options.traceId = value;
+    if (arg === '--support-reason') options.supportReason = value;
+    if (arg === '--support-mode') options.supportMode = value;
+    if (arg === '--support-ttl') options.supportTtlMinutes = Number(value);
   }
 
   if (options.help) return options;
@@ -107,6 +117,10 @@ export function parseCli(argv = []) {
     throw new Error('--item-id must be a positive integer');
   if (options.matrix && !options.sourceMap)
     throw new Error('--matrix requires --source');
+  if (options.supportSession && (!options.charId || !['OBSERVE_ONLY', 'PLAYER_ACTIONS'].includes(options.supportMode)))
+    throw new Error('--support-session requires --char and a valid --support-mode');
+  if (options.supportSession && (!Number.isSafeInteger(options.supportTtlMinutes) || options.supportTtlMinutes < 1 || options.supportTtlMinutes > 60))
+    throw new Error('--support-ttl must be between 1 and 60 minutes');
   return options;
 }
 
@@ -121,6 +135,7 @@ export function helpText() {
     'Options: --char <id> --source <map> --target <map> --item-id <id>',
     '         --timeout <ms> --origin <url> --username <name>',
     '         --credentials <path> --runtime-root <path> --json --execute',
+    '         --support-session --support-reason <text> --support-mode <mode> --support-ttl <minutes>',
   ].join('\n');
 }
 

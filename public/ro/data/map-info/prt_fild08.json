@@ -1,7 +1,7 @@
 {
   "id": "prt_fild08",
   "name": "普隆德拉原野 08",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 276,
   "normalMonsterCount": 276,
   "levelRange": {
@@ -285,7 +285,7 @@
     {
       "id": 2696,
       "aegisName": "C3_PORING",
-      "name": "怪物 #2696",
+      "name": "Poring Ringleader",
       "count": 1,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -408,7 +408,7 @@
     {
       "id": 2697,
       "aegisName": "C4_PORING",
-      "name": "怪物 #2697",
+      "name": "Furious Poring",
       "count": 1,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -531,7 +531,7 @@
     {
       "id": 2698,
       "aegisName": "C5_PORING",
-      "name": "怪物 #2698",
+      "name": "Elusive Poring",
       "count": 1,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -654,7 +654,7 @@
     {
       "id": 2699,
       "aegisName": "C1_PORING",
-      "name": "迅捷波利",
+      "name": "Swift Poring",
       "count": 1,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -900,7 +900,7 @@
     {
       "id": 2770,
       "aegisName": "C2_LUNATIC",
-      "name": "雄壯瘋兔",
+      "name": "Solid Lunatic",
       "count": 1,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,

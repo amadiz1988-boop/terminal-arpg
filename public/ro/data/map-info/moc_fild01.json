@@ -1,7 +1,7 @@
 {
   "id": "moc_fild01",
   "name": "蘇克拉特沙漠",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 339,
   "normalMonsterCount": 339,
   "levelRange": {
@@ -16,13 +16,13 @@
   "primaryMonsters": [
     {
       "id": 1055,
-      "name": "摩卡",
+      "name": "Muka",
       "level": 23,
       "count": 202
     },
     {
       "id": 1019,
-      "name": "大嘴鳥",
+      "name": "Peco Peco",
       "level": 25,
       "count": 93
     }
@@ -30,7 +30,7 @@
   "resourceMonsters": [
     {
       "id": 1081,
-      "name": "黃草",
+      "name": "Yellow Plant",
       "level": 1,
       "count": 10
     }
@@ -40,7 +40,7 @@
     {
       "id": 1081,
       "aegisName": "YELLOW_PLANT",
-      "name": "黃草",
+      "name": "Yellow Plant",
       "count": 10,
       "respawnMinMs": 450000,
       "respawnMaxMs": 900000,
@@ -163,7 +163,7 @@
     {
       "id": 1047,
       "aegisName": "PECOPECO_EGG",
-      "name": "大嘴鳥蛋",
+      "name": "Peco Peco Egg",
       "count": 31,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -274,7 +274,7 @@
     {
       "id": 1055,
       "aegisName": "MUKA",
-      "name": "摩卡",
+      "name": "Muka",
       "count": 202,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -397,7 +397,7 @@
     {
       "id": 2741,
       "aegisName": "C3_MUKA",
-      "name": "菁英摩卡",
+      "name": "Muka Ringleader",
       "count": 3,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -520,7 +520,7 @@
     {
       "id": 1019,
       "aegisName": "PECOPECO",
-      "name": "大嘴鳥",
+      "name": "Peco Peco",
       "count": 93,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

@@ -1,7 +1,7 @@
 {
   "id": "moc_ruins",
   "name": "沙漠之都 夢羅克",
-  "dungeon": null,
+  "category": "TOWN",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

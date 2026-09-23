@@ -1,7 +1,7 @@
 {
   "id": "prontera",
   "name": "盧恩 米德加茲王國  首都普隆德拉",
-  "dungeon": null,
+  "category": "TOWN",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

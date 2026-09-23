@@ -1,7 +1,7 @@
 {
   "id": "iz_ac02",
   "name": "克里圖拉學院2樓",
-  "dungeon": null,
+  "category": "QUEST_GATED",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

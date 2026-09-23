@@ -1,7 +1,7 @@
 {
   "id": "gef_fild00",
   "name": "吉芬原野",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 238,
   "normalMonsterCount": 238,
   "levelRange": {
@@ -16,7 +16,7 @@
   "primaryMonsters": [
     {
       "id": 1011,
-      "name": "蒼蠅",
+      "name": "Chonchon",
       "level": 5,
       "count": 160
     },
@@ -36,13 +36,13 @@
   "resourceMonsters": [
     {
       "id": 1079,
-      "name": "藍草",
+      "name": "Blue Plant",
       "level": 1,
       "count": 2
     },
     {
       "id": 1080,
-      "name": "綠草",
+      "name": "Green Plant",
       "level": 1,
       "count": 6
     }
@@ -175,7 +175,7 @@
     {
       "id": 1079,
       "aegisName": "BLUE_PLANT",
-      "name": "藍草",
+      "name": "Blue Plant",
       "count": 2,
       "respawnMinMs": 450000,
       "respawnMaxMs": 900000,
@@ -298,7 +298,7 @@
     {
       "id": 1080,
       "aegisName": "GREEN_PLANT",
-      "name": "綠草",
+      "name": "Green Plant",
       "count": 6,
       "respawnMinMs": 180000,
       "respawnMaxMs": 360000,
@@ -421,7 +421,7 @@
     {
       "id": 1011,
       "aegisName": "CHONCHON",
-      "name": "蒼蠅",
+      "name": "Chonchon",
       "count": 160,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -544,7 +544,7 @@
     {
       "id": 2872,
       "aegisName": "C5_CHONCHON",
-      "name": "狡猾蒼蠅",
+      "name": "Elusive Chonchon",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,

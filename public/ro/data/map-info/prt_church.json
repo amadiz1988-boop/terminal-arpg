@@ -1,7 +1,7 @@
 {
   "id": "prt_church",
   "name": "普隆德拉教堂內部",
-  "dungeon": null,
+  "category": "INTERIOR",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

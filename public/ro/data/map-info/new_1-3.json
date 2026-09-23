@@ -1,7 +1,7 @@
 {
   "id": "new_1-3",
   "name": "新手修練場",
-  "dungeon": null,
+  "category": "OTHER_KNOWN",
   "totalMonsters": 32,
   "normalMonsterCount": 32,
   "levelRange": {
@@ -150,7 +150,7 @@
     {
       "id": 2776,
       "aegisName": "C3_LITTLE_PORING",
-      "name": "怪物 #2776",
+      "name": "Baby Poring Ringleader",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,

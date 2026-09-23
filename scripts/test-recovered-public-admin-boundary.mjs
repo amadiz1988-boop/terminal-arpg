@@ -82,11 +82,11 @@ assert.equal(authorize(request('127.0.0.1:8788', {}, '127.0.0.1', 'POST'), statu
 assert.equal(authorize(request('127.0.0.1:8788'), '/api/admin/server/restart'), 404);
 assert.equal(authorize(localAdmin, status), 200);
 assert.equal(authorize(player, '/api/session'), 200);
-assert.ok(source.indexOf(gate) < source.indexOf('const supportRequestContext = await supportSessionFromRequest(request)'));
+assert.ok(source.indexOf(gate) < source.indexOf('let supportRequestContext = null;'));
 assert.ok(source.indexOf(gate) < source.indexOf('const snapshot = await opsControlPlane.buildStatus()'));
 assert.ok(source.indexOf(gate) < source.indexOf("url.pathname === '/api/admin/web-experience/summary'"));
 assert.match(source, /pathname\.startsWith\('\/admin\/'\) &&\s*!isAdminSurfaceHost\(request\) && !adminActorFromRequest\(request\)/);
 assert.match(source, /adminSurface: isAdminSurfaceHost\(request\)/);
-assert.match(source, /supportRequestContext && url\.pathname\.startsWith\('\/api\/admin\/'\).*support_admin_boundary/);
+assert.match(source, /supportRequestContext && url\.pathname\.startsWith\('\/api\/admin\/'\)\)\s*return json\(response, 403, \{ error: 'support_admin_boundary' \}\)/);
 assert.match(playerUi, /syncAdminSurfaceLink\(state\.account\?\.adminSurface === true\)/);
 console.log('RECOVERED_PUBLIC_ADMIN_BOUNDARY_SOURCE_PASS');

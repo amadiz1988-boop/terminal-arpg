@@ -1,7 +1,7 @@
 {
   "id": "iz_int01",
   "name": "介紹地圖",
-  "dungeon": null,
+  "category": "SCRIPT_GATED",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

@@ -1,7 +1,7 @@
 {
   "id": "izlude_in",
   "name": "依斯魯得島內部",
-  "dungeon": null,
+  "category": "INTERIOR",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

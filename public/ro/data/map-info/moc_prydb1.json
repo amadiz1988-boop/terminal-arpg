@@ -1,7 +1,7 @@
 {
   "id": "moc_prydb1",
   "name": "盜賊公會",
-  "dungeon": null,
+  "category": "QUEST_GATED",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

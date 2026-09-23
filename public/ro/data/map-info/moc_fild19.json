@@ -1,7 +1,7 @@
 {
   "id": "moc_fild19",
   "name": "蘇克拉特沙漠",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,

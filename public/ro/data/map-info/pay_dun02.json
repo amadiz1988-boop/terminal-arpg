@@ -1,13 +1,7 @@
 {
   "id": "pay_dun02",
   "name": "斐揚洞穴 3樓",
-  "dungeon": {
-    "id": "payon_cave",
-    "name": "斐揚洞穴",
-    "entranceMapId": "pay_dun00",
-    "floorLabel": "3樓",
-    "order": 3
-  },
+  "category": "SERVICE_ONLY",
   "totalMonsters": 205,
   "normalMonsterCount": 205,
   "levelRange": {
@@ -22,31 +16,31 @@
   "primaryMonsters": [
     {
       "id": 1028,
-      "name": "邪骸士兵",
+      "name": "Soldier Skeleton",
       "level": 34,
       "count": 45
     },
     {
       "id": 1026,
-      "name": "僵屍",
+      "name": "Munak",
       "level": 58,
       "count": 40
     },
     {
       "id": 1068,
-      "name": "海葵",
+      "name": "Hydra",
       "level": 34,
       "count": 31
     },
     {
       "id": 1188,
-      "name": "妖道",
+      "name": "Bongun",
       "level": 59,
       "count": 30
     },
     {
       "id": 1016,
-      "name": "邪骸弓箭手",
+      "name": "Archer Skeleton",
       "level": 50,
       "count": 20
     }
@@ -60,7 +54,7 @@
     },
     {
       "id": 1082,
-      "name": "白草",
+      "name": "White Plant",
       "level": 1,
       "count": 6
     },
@@ -199,7 +193,7 @@
     {
       "id": 1082,
       "aegisName": "WHITE_PLANT",
-      "name": "白草",
+      "name": "White Plant",
       "count": 6,
       "respawnMinMs": 90000,
       "respawnMaxMs": 180000,
@@ -445,7 +439,7 @@
     {
       "id": 1020,
       "aegisName": "MANDRAGORA",
-      "name": "曼陀羅魔花",
+      "name": "Mandragora",
       "count": 3,
       "respawnMinMs": 100000,
       "respawnMaxMs": 300000,
@@ -691,7 +685,7 @@
     {
       "id": 1028,
       "aegisName": "SOLDIER_SKELETON",
-      "name": "邪骸士兵",
+      "name": "Soldier Skeleton",
       "count": 45,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -814,7 +808,7 @@
     {
       "id": 1068,
       "aegisName": "HYDRA",
-      "name": "海葵",
+      "name": "Hydra",
       "count": 31,
       "respawnMinMs": 100000,
       "respawnMaxMs": 374000,
@@ -937,7 +931,7 @@
     {
       "id": 2648,
       "aegisName": "C3_SOLDIER_SKELETON",
-      "name": "菁英邪骸士兵",
+      "name": "Soldier Skeleton Ringlea",
       "count": 3,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -1060,7 +1054,7 @@
     {
       "id": 1016,
       "aegisName": "ARCHER_SKELETON",
-      "name": "邪骸弓箭手",
+      "name": "Archer Skeleton",
       "count": 20,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1183,7 +1177,7 @@
     {
       "id": 1026,
       "aegisName": "MUNAK",
-      "name": "僵屍",
+      "name": "Munak",
       "count": 40,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1306,7 +1300,7 @@
     {
       "id": 1188,
       "aegisName": "BON_GUN",
-      "name": "妖道",
+      "name": "Bongun",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -1429,7 +1423,7 @@
     {
       "id": 1180,
       "aegisName": "NINE_TAIL",
-      "name": "九尾狐",
+      "name": "Nine Tail",
       "count": 1,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

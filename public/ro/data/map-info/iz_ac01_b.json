@@ -1,7 +1,7 @@
 {
   "id": "iz_ac01_b",
-  "name": "學院 1樓",
-  "dungeon": null,
+  "name": "魔法學院1樓",
+  "category": "OTHER_KNOWN",
   "totalMonsters": 4,
   "normalMonsterCount": 0,
   "levelRange": null,
@@ -12,14 +12,14 @@
   "bossMonsters": [
     {
       "id": 2408,
-      "name": "怪物 #2408",
+      "name": "Dummy 10",
       "level": 10,
       "count": 2,
       "isMvp": false
     },
     {
       "id": 2413,
-      "name": "Lv 10 (火屬性)",
+      "name": "Dummy 10",
       "level": 10,
       "count": 2,
       "isMvp": false
@@ -29,7 +29,7 @@
     {
       "id": 2408,
       "aegisName": "DUMMY_10",
-      "name": "怪物 #2408",
+      "name": "Dummy 10",
       "count": 2,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -55,7 +55,7 @@
     {
       "id": 2413,
       "aegisName": "DUMMY_10_FIRE",
-      "name": "Lv 10 (火屬性)",
+      "name": "Dummy 10",
       "count": 2,
       "respawnMinMs": 0,
       "respawnMaxMs": 5000,

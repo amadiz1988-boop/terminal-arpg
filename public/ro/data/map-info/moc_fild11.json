@@ -1,7 +1,7 @@
 {
   "id": "moc_fild11",
   "name": "蘇克拉特沙漠 11",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 318,
   "normalMonsterCount": 318,
   "levelRange": {
@@ -285,7 +285,7 @@
     {
       "id": 2856,
       "aegisName": "C4_DESERT_WOLF_B",
-      "name": "憤怒沙漠之狼",
+      "name": "Furious Baby Desert Wolf",
       "count": 3,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,

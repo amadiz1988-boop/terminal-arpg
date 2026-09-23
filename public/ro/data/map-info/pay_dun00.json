@@ -1,13 +1,7 @@
 {
   "id": "pay_dun00",
   "name": "斐揚洞穴 1樓",
-  "dungeon": {
-    "id": "payon_cave",
-    "name": "斐揚洞穴",
-    "entranceMapId": "pay_dun00",
-    "floorLabel": "1樓",
-    "order": 1
-  },
+  "category": "SERVICE_ONLY",
   "totalMonsters": 125,
   "normalMonsterCount": 125,
   "levelRange": {
@@ -421,7 +415,7 @@
     {
       "id": 2606,
       "aegisName": "C4_ZOMBIE",
-      "name": "憤怒腐屍",
+      "name": "Furious Zombie",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,

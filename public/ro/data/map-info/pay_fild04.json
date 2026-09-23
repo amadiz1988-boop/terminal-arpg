@@ -1,7 +1,7 @@
 {
   "id": "pay_fild04",
   "name": "蘇克拉特沙漠",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 222,
   "normalMonsterCount": 218,
   "levelRange": {
@@ -22,7 +22,7 @@
     },
     {
       "id": 1242,
-      "name": "冰波利",
+      "name": "Marin",
       "level": 37,
       "count": 32
     }
@@ -30,13 +30,13 @@
   "resourceMonsters": [
     {
       "id": 1080,
-      "name": "綠草",
+      "name": "Green Plant",
       "level": 1,
       "count": 5
     },
     {
       "id": 1083,
-      "name": "光芒草",
+      "name": "Shining Plant",
       "level": 1,
       "count": 1
     }
@@ -44,28 +44,28 @@
   "bossMonsters": [
     {
       "id": 1090,
-      "name": "波利之王",
+      "name": "Mastering",
       "level": 42,
       "count": 1,
       "isMvp": false
     },
     {
       "id": 1582,
-      "name": "惡魔波利",
+      "name": "Deviling",
       "level": 66,
       "count": 1,
       "isMvp": false
     },
     {
       "id": 1096,
-      "name": "天使波利",
+      "name": "Angeling",
       "level": 77,
       "count": 1,
       "isMvp": false
     },
     {
       "id": 1120,
-      "name": "幽靈波利",
+      "name": "Ghostring",
       "level": 90,
       "count": 1,
       "isMvp": false
@@ -198,7 +198,7 @@
     {
       "id": 1080,
       "aegisName": "GREEN_PLANT",
-      "name": "綠草",
+      "name": "Green Plant",
       "count": 5,
       "respawnMinMs": 180000,
       "respawnMaxMs": 360000,
@@ -321,7 +321,7 @@
     {
       "id": 1083,
       "aegisName": "SHINING_PLANT",
-      "name": "光芒草",
+      "name": "Shining Plant",
       "count": 1,
       "respawnMinMs": 900000,
       "respawnMaxMs": 1800000,
@@ -444,7 +444,7 @@
     {
       "id": 1113,
       "aegisName": "DROPS",
-      "name": "土波利",
+      "name": "Drops",
       "count": 21,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -690,7 +690,7 @@
     {
       "id": 2703,
       "aegisName": "C5_POPORING",
-      "name": "狡猾波波利",
+      "name": "Elusive Poporing",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -813,7 +813,7 @@
     {
       "id": 1242,
       "aegisName": "MARIN",
-      "name": "冰波利",
+      "name": "Marin",
       "count": 32,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -936,7 +936,7 @@
     {
       "id": 1090,
       "aegisName": "MASTERING",
-      "name": "波利之王",
+      "name": "Mastering",
       "count": 1,
       "respawnMinMs": 1800000,
       "respawnMaxMs": 3600000,
@@ -1059,7 +1059,7 @@
     {
       "id": 1582,
       "aegisName": "DEVILING",
-      "name": "惡魔波利",
+      "name": "Deviling",
       "count": 1,
       "respawnMinMs": 3600000,
       "respawnMaxMs": 7200000,
@@ -1170,7 +1170,7 @@
     {
       "id": 1096,
       "aegisName": "ANGELING",
-      "name": "天使波利",
+      "name": "Angeling",
       "count": 1,
       "respawnMinMs": 1800000,
       "respawnMaxMs": 3600000,
@@ -1281,7 +1281,7 @@
     {
       "id": 1120,
       "aegisName": "GHOSTRING",
-      "name": "幽靈波利",
+      "name": "Ghostring",
       "count": 1,
       "respawnMinMs": 1800000,
       "respawnMaxMs": 3600000,

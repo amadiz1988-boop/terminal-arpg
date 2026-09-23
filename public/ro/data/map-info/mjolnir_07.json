@@ -1,7 +1,7 @@
 {
   "id": "mjolnir_07",
   "name": "妙勒妙勒尼山脈南區",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 243,
   "normalMonsterCount": 243,
   "levelRange": {
@@ -16,19 +16,19 @@
   "primaryMonsters": [
     {
       "id": 1166,
-      "name": "野豬",
+      "name": "Savage",
       "level": 59,
       "count": 161
     },
     {
       "id": 1494,
-      "name": "巨象甲蟲",
+      "name": "Beetle King",
       "level": 55,
       "count": 34
     },
     {
       "id": 1118,
-      "name": "噬人花",
+      "name": "Flora",
       "level": 59,
       "count": 34
     }
@@ -36,19 +36,19 @@
   "resourceMonsters": [
     {
       "id": 1079,
-      "name": "藍草",
+      "name": "Blue Plant",
       "level": 1,
       "count": 2
     },
     {
       "id": 1080,
-      "name": "綠草",
+      "name": "Green Plant",
       "level": 1,
       "count": 7
     },
     {
       "id": 1085,
-      "name": "紅菇",
+      "name": "Red Mushroom",
       "level": 1,
       "count": 2
     }
@@ -58,7 +58,7 @@
     {
       "id": 1079,
       "aegisName": "BLUE_PLANT",
-      "name": "藍草",
+      "name": "Blue Plant",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 360000,
@@ -181,7 +181,7 @@
     {
       "id": 1080,
       "aegisName": "GREEN_PLANT",
-      "name": "綠草",
+      "name": "Green Plant",
       "count": 7,
       "respawnMinMs": 90000,
       "respawnMaxMs": 180000,
@@ -304,7 +304,7 @@
     {
       "id": 1085,
       "aegisName": "RED_MUSHROOM",
-      "name": "紅菇",
+      "name": "Red Mushroom",
       "count": 2,
       "respawnMinMs": 90000,
       "respawnMaxMs": 180000,
@@ -427,7 +427,7 @@
     {
       "id": 1494,
       "aegisName": "KIND_OF_BEETLE",
-      "name": "巨象甲蟲",
+      "name": "Beetle King",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -526,7 +526,7 @@
     {
       "id": 1118,
       "aegisName": "FLORA",
-      "name": "噬人花",
+      "name": "Flora",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -649,7 +649,7 @@
     {
       "id": 1166,
       "aegisName": "SAVAGE",
-      "name": "野豬",
+      "name": "Savage",
       "count": 161,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -772,7 +772,7 @@
     {
       "id": 2673,
       "aegisName": "C3_SAVAGE",
-      "name": "菁英野豬",
+      "name": "Savage Ringleader",
       "count": 3,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,

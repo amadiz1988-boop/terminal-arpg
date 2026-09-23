@@ -1,7 +1,7 @@
 {
   "id": "mjolnir_06",
   "name": "妙勒妙勒尼山脈南區",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 213,
   "normalMonsterCount": 213,
   "levelRange": {
@@ -16,19 +16,19 @@
   "primaryMonsters": [
     {
       "id": 1077,
-      "name": "毒魔菇",
+      "name": "Poison Spore",
       "level": 26,
       "count": 100
     },
     {
       "id": 1056,
-      "name": "狸貓",
+      "name": "Smokie",
       "level": 29,
       "count": 70
     },
     {
       "id": 1018,
-      "name": "克瑞米",
+      "name": "Creamy",
       "level": 23,
       "count": 30
     }
@@ -36,13 +36,13 @@
   "resourceMonsters": [
     {
       "id": 1079,
-      "name": "藍草",
+      "name": "Blue Plant",
       "level": 1,
       "count": 2
     },
     {
       "id": 1085,
-      "name": "紅菇",
+      "name": "Red Mushroom",
       "level": 1,
       "count": 8
     }
@@ -52,7 +52,7 @@
     {
       "id": 1079,
       "aegisName": "BLUE_PLANT",
-      "name": "藍草",
+      "name": "Blue Plant",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 360000,
@@ -175,7 +175,7 @@
     {
       "id": 1085,
       "aegisName": "RED_MUSHROOM",
-      "name": "紅菇",
+      "name": "Red Mushroom",
       "count": 8,
       "respawnMinMs": 90000,
       "respawnMaxMs": 180000,
@@ -298,7 +298,7 @@
     {
       "id": 1018,
       "aegisName": "CREAMY",
-      "name": "克瑞米",
+      "name": "Creamy",
       "count": 30,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -421,7 +421,7 @@
     {
       "id": 1077,
       "aegisName": "POISON_SPORE",
-      "name": "毒魔菇",
+      "name": "Poison Spore",
       "count": 100,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -544,7 +544,7 @@
     {
       "id": 2705,
       "aegisName": "C2_POISON_SPORE",
-      "name": "雄壯毒魔菇",
+      "name": "Solid Poison Spore",
       "count": 3,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -667,7 +667,7 @@
     {
       "id": 1056,
       "aegisName": "SMOKIE",
-      "name": "狸貓",
+      "name": "Smokie",
       "count": 70,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

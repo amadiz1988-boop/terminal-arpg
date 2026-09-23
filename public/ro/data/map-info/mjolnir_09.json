@@ -1,7 +1,7 @@
 {
   "id": "mjolnir_09",
   "name": "妙勒妙勒尼山脈 南邊山麓",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 240,
   "normalMonsterCount": 240,
   "levelRange": {
@@ -16,19 +16,19 @@
   "primaryMonsters": [
     {
       "id": 1167,
-      "name": "小野豬",
+      "name": "Savage Babe",
       "level": 14,
       "count": 159
     },
     {
       "id": 1010,
-      "name": "樹精",
+      "name": "Willow",
       "level": 8,
       "count": 34
     },
     {
       "id": 1004,
-      "name": "蜂兵",
+      "name": "Hornet",
       "level": 11,
       "count": 34
     }
@@ -36,7 +36,7 @@
   "resourceMonsters": [
     {
       "id": 1085,
-      "name": "紅菇",
+      "name": "Red Mushroom",
       "level": 1,
       "count": 11
     }
@@ -46,7 +46,7 @@
     {
       "id": 1085,
       "aegisName": "RED_MUSHROOM",
-      "name": "紅菇",
+      "name": "Red Mushroom",
       "count": 11,
       "respawnMinMs": 90000,
       "respawnMaxMs": 180000,
@@ -169,7 +169,7 @@
     {
       "id": 1010,
       "aegisName": "WILOW",
-      "name": "樹精",
+      "name": "Willow",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -292,7 +292,7 @@
     {
       "id": 1004,
       "aegisName": "HORNET",
-      "name": "蜂兵",
+      "name": "Hornet",
       "count": 34,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -415,7 +415,7 @@
     {
       "id": 1167,
       "aegisName": "SAVAGE_BABE",
-      "name": "小野豬",
+      "name": "Savage Babe",
       "count": 159,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -538,7 +538,7 @@
     {
       "id": 2671,
       "aegisName": "C1_SAVAGE_BABE",
-      "name": "迅捷小野豬",
+      "name": "Swift Savage Babe",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,

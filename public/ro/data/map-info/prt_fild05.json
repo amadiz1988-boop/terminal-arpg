@@ -1,7 +1,7 @@
 {
   "id": "prt_fild05",
   "name": "普隆德拉原野",
-  "dungeon": null,
+  "category": "SERVICE_ONLY",
   "totalMonsters": 292,
   "normalMonsterCount": 292,
   "levelRange": {
@@ -16,19 +16,19 @@
   "primaryMonsters": [
     {
       "id": 1004,
-      "name": "蜂兵",
+      "name": "Hornet",
       "level": 11,
       "count": 199
     },
     {
       "id": 1048,
-      "name": "盜蟲卵",
+      "name": "Thief Bug Egg",
       "level": 20,
       "count": 42
     },
     {
       "id": 1051,
-      "name": "盜蟲",
+      "name": "Thief Bug",
       "level": 21,
       "count": 42
     }
@@ -36,13 +36,13 @@
   "resourceMonsters": [
     {
       "id": 1079,
-      "name": "藍草",
+      "name": "Blue Plant",
       "level": 1,
       "count": 1
     },
     {
       "id": 1080,
-      "name": "綠草",
+      "name": "Green Plant",
       "level": 1,
       "count": 6
     }
@@ -52,7 +52,7 @@
     {
       "id": 1079,
       "aegisName": "BLUE_PLANT",
-      "name": "藍草",
+      "name": "Blue Plant",
       "count": 1,
       "respawnMinMs": 450000,
       "respawnMaxMs": 900000,
@@ -175,7 +175,7 @@
     {
       "id": 1080,
       "aegisName": "GREEN_PLANT",
-      "name": "綠草",
+      "name": "Green Plant",
       "count": 6,
       "respawnMinMs": 450000,
       "respawnMaxMs": 900000,
@@ -298,7 +298,7 @@
     {
       "id": 1004,
       "aegisName": "HORNET",
-      "name": "蜂兵",
+      "name": "Hornet",
       "count": 199,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -421,7 +421,7 @@
     {
       "id": 2798,
       "aegisName": "C5_HORNET",
-      "name": "狡猾蜂兵",
+      "name": "Elusive Hornet",
       "count": 2,
       "respawnMinMs": 180000,
       "respawnMaxMs": 180000,
@@ -544,7 +544,7 @@
     {
       "id": 1048,
       "aegisName": "THIEF_BUG_EGG",
-      "name": "盜蟲卵",
+      "name": "Thief Bug Egg",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,
@@ -667,7 +667,7 @@
     {
       "id": 1051,
       "aegisName": "THIEF_BUG",
-      "name": "盜蟲",
+      "name": "Thief Bug",
       "count": 42,
       "respawnMinMs": 5000,
       "respawnMaxMs": 5000,

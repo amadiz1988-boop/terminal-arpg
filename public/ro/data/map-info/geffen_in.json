@@ -1,7 +1,7 @@
 {
   "id": "geffen_in",
   "name": "吉芬內部",
-  "dungeon": null,
+  "category": "INTERIOR",
   "totalMonsters": 0,
   "normalMonsterCount": 0,
   "levelRange": null,
