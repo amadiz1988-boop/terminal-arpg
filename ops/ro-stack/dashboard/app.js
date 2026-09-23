@@ -358,6 +358,7 @@ const combatSounds = {
   uiConfirm: `${officialCombatSoundRoot}/ui_confirm.wav`,
   uiCancel: `${officialCombatSoundRoot}/ui_cancel.wav`,
   uiOriginalButton: `${officialCombatSoundRoot}/ui_button_original.wav`,
+  uiOriginalCancel: `${officialCombatSoundRoot}/ui_cancel_original.wav`,
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
@@ -431,7 +432,7 @@ const monsterSoundProfiles = Object.freeze({
     death: [],
   },
 });
-const uiSoundKeys = new Set(['uiConfirm', 'uiCancel', 'uiOriginalButton', 'uiOpen', 'uiClose']);
+const uiSoundKeys = new Set(['uiConfirm', 'uiCancel', 'uiOriginalButton', 'uiOriginalCancel', 'uiOpen', 'uiClose']);
 const combatAudio = Object.fromEntries(
   Object.entries(combatSounds).map(([key, source]) => [
     key,
@@ -3475,15 +3476,15 @@ function setMusicContext(context) {
   unlockAudio();
 }
 function reportCombatSound(detail) {
-  if (detail.key === 'uiOriginalButton') {
-    const counter = detail.started ? 'uiOriginalButtonStarted' : 'uiOriginalButtonFailed';
+  if (detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel') {
+    const counter = `${detail.key}${detail.started ? 'Started' : 'Failed'}`;
     const value = String(Number(document.documentElement.dataset[counter] ?? 0) + 1);
     document.documentElement.dataset[counter] = value;
     try { sessionStorage.setItem(counter, value); } catch {}
   }
   document.dispatchEvent(new CustomEvent('ro-combat-sound', { detail }));
 }
-for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed']) {
+for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed', 'uiOriginalCancelStarted', 'uiOriginalCancelFailed']) {
   try {
     document.documentElement.dataset[counter] = sessionStorage.getItem(counter) ?? '0';
   } catch {
@@ -9243,6 +9244,10 @@ window.addEventListener('pageshow', () => {
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button || button.disabled || button.matches('[data-tab]')) return;
+  if (button.matches('#selectLogout, #cardMergeCancel')) {
+    playCombatSound('uiOriginalCancel', 0, '', 0, 0.38);
+    return;
+  }
   if (button.matches('#loginForm button, #characterSelectForm button, #logout')) {
     playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     return;
