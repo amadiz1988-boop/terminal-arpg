@@ -8212,6 +8212,9 @@ function applyControllerUi(status) {
     notice = $('#canaryNotice');
   const canaryView = status?.available === true && status.canary === true;
   const playerStatus = playerAutomationStatus(status);
+  // Keep the main status in sync with the same authoritative controller phase
+  // shown in this panel. Legacy session.running stays false for PA-owned play.
+  if (playerStatus) $('#status').textContent = playerStatus.slice('狀態：'.length);
   const modeLabel =
     status?.controller === 'SERVER_AGENT' ? '指定掛機' : '玩家控制';
   // The strip is only rendered when it carries a player-facing status or the
