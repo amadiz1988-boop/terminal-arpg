@@ -40,6 +40,9 @@ function Assert-WithinRoot([string]$Root, [string]$RelativePath) {
       'ops/ro-stack/persistent-agent/quest-sequences/novice-onboarding.json'
     ) -or
     $RelativePath -match '^public/ro/data/map-info/[A-Za-z0-9_-]+\.json$' -or
+    $RelativePath -eq 'public/ro/client/skills/manifest.json' -or
+    $RelativePath -match '^public/ro/client/skills/[A-Z0-9_]+\.png$' -or
+    $RelativePath -eq 'docs/ro-asset-index/skills.json' -or
     $RelativePath -in @('ops/ro-stack/support-session.mjs', 'ops/ro-stack/ops-control-plane.mjs',
       'ops/ro-stack/web-observation.mjs', 'public/ro/data/map-info.json')
   if (-not $webPath) { throw "UNAUTHORIZED_WEB_PATH:$RelativePath" }
