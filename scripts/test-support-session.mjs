@@ -55,6 +55,8 @@ for (const path of ['/api/characters', '/api/job-target', '/api/social', '/api/s
   assert.equal(classifySupportMutation(observe, { method: 'POST', path, body: {} }).allowed, false);
 
 const player = { supportSessionId: 's', mode: SUPPORT_SESSION_MODE.PLAYER_ACTIONS };
+assert.equal(classifySupportMutation(player, { method: 'POST', path: '/api/character-reset', body: { type: 'stat' } }).actionKey, 'character_reset');
+assert.equal(classifySupportMutation(player, { method: 'POST', path: '/api/status-reset', body: {} }).allowed, false);
 assert.equal(classifySupportMutation(player, { method: 'POST', path: '/api/automation', body: { action: 'start' } }).actionKey, 'start_farm');
 assert.equal(classifySupportMutation(player, { method: 'POST', path: '/api/item-action', body: { action: 'use' } }).allowed, true);
 for (const action of ['claim_agent', 'release_agent', 'run_server_command', 'unknown'])
