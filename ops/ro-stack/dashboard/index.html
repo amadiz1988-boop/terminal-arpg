@@ -9,14 +9,17 @@
     <meta name="theme-color" content="#566d8b" />
     <title>鬼島傳說｜冒險掛機</title>
     <link rel="icon" href="/ro/client/paperdoll/novice-male.png" />
-    <link rel="stylesheet" href="/styles.css?v=r068-inventory-item-actions" />
-    <link rel="stylesheet" href="/ro-ui-kit.css?v=r011-character-select-scale" />
+    <link rel="stylesheet" href="/styles.css?v=r070-login-select-recovery" />
+    <link rel="stylesheet" href="/ro-ui-kit.css?v=r013-login-loading-original" />
   </head>
   <body>
     <section id="auth" class="auth">
       <form id="loginForm" class="auth-card ro-login-card">
         <div class="ro-login-scale-shell">
           <div class="ro-login-stage">
+            <div id="authLoading" class="ro-login-loading hidden" role="status" aria-live="polite" aria-busy="false">
+              <strong id="authLoadingMessage">登入中，請稍候……</strong>
+            </div>
             <label class="ro-login-field ro-login-id">
               <span class="sr-only">帳號</span>
               <input
@@ -53,7 +56,6 @@
           </div>
         </div>
         <div class="ro-login-options">
-          <button id="discordLoginButton" class="discord-login-button" type="button" disabled>使用 Discord 登入</button>
           <label class="ro-login-server">
             <input class="sr-only" type="radio" name="server" value="ghost-island" checked />
             <span>鬼島傳說</span>
@@ -74,11 +76,6 @@
           <strong id="authError" aria-live="polite">正在載入登入功能</strong>
         </div>
       </form>
-      <section id="discordRequiredGate" class="window hidden" aria-live="polite">
-        <div class="titlebar"><span>需要綁定 Discord 才能繼續</span><span>帳號安全</span></div>
-        <p id="discordRequiredMessage">此帳號需要先完成 Discord 綁定。</p>
-        <button id="discordRequiredLink" class="official-skin-button official-ok" type="button">綁定 Discord</button>
-      </section>
       <form id="characterForm" class="window auth-card hidden">
         <div class="titlebar"><span>建立初心者</span><span>創角</span></div>
         <div class="auth-body character-create">
@@ -238,6 +235,29 @@
           <b id="selectCharacterName" class="ro-select-character-name">讀取中</b>
           <small id="selectCharacterMeta" class="ro-select-character-meta">初心者</small>
           <small id="selectCharacterLevel" class="ro-select-character-level">Base 1 / Job 1</small>
+          <div id="selectCharacterSummary" class="ro-select-character-summary" aria-label="角色完整資料">
+            <b id="selectCharacterExp" class="ro-select-character-value ro-select-character-exp">讀取中</b>
+            <b id="selectCharacterHp" class="ro-select-character-value ro-select-character-hp">讀取中</b>
+            <b id="selectCharacterSp" class="ro-select-character-value ro-select-character-sp">讀取中</b>
+            <b id="selectCharacterMap" class="ro-select-character-value ro-select-character-map">讀取中</b>
+            <div class="ro-select-character-stat-values" aria-label="能力值">
+              <b id="selectCharacterStr">讀取中</b>
+              <b id="selectCharacterAgi">讀取中</b>
+              <b id="selectCharacterVit">讀取中</b>
+              <b id="selectCharacterInt">讀取中</b>
+              <b id="selectCharacterDex">讀取中</b>
+              <b id="selectCharacterLuk">讀取中</b>
+            </div>
+            <div class="ro-select-character-supplement" aria-label="其他角色資料">
+              <span>Job EXP <b id="selectCharacterJobExpDisplay">讀取中</b></span>
+              <span>負重 <b id="selectCharacterWeightDisplay">未提供</b></span>
+              <span>Zeny <b id="selectCharacterZenyDisplay">讀取中</b></span>
+            </div>
+            <b id="selectCharacterJobExp" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
+            <b id="selectCharacterStats" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
+            <b id="selectCharacterWeight" class="ro-select-character-data-mirror" aria-hidden="true">未提供</b>
+            <b id="selectCharacterZeny" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
+          </div>
           <div class="login-actions character-select-actions">
             <button
               id="selectLogout"
@@ -293,6 +313,9 @@
           ><button id="logout" class="logout">登出</button>
         </div>
       </header>
+      <div id="supportDebugBanner" class="support-debug-banner hidden" role="status" aria-live="polite">
+        <strong>支援偵錯模式</strong><span id="supportDebugDetails"></span><button id="supportDebugEnd" type="button">結束偵錯</button>
+      </div>
       <section class="window" data-pet-anchor="character-summary">
         <div class="titlebar"><span>基本訊息視窗</span><span>●</span></div>
         <div class="basic">
@@ -498,20 +521,6 @@
             <div><span>死亡次數</span><b id="deaths">0</b></div>
           </div>
         </div>
-        <div class="window persistent-life-window" id="persistentLifeWindow" hidden>
-          <div class="titlebar">
-            <span>你不在的這段時間……</span><span id="persistentLifeStatus"></span>
-          </div>
-          <div class="persistent-life-body">
-            <p id="persistentLifeSummary" class="notice"></p>
-            <ul id="persistentLifeHighlights" class="persistent-life-highlights"></ul>
-            <div class="persistent-life-actions">
-              <button id="persistentLifeTimelineToggle" type="button">查看完整足跡</button
-              ><button id="persistentLifeDismiss" type="button">知道了</button>
-            </div>
-            <ol id="persistentLifeTimeline" class="persistent-life-timeline" hidden></ol>
-          </div>
-        </div>
         <div class="window map-window" data-pet-anchor="map">
           <div class="titlebar">
             <span>即時小地圖</span><span id="mapPosition">等待角色位置</span
@@ -533,9 +542,7 @@
             <div class="map-legend">
               <span class="you">■ 你</span><span class="monster">● 怪物 <b id="mapMonsterCount">0</b></span
               ><span class="engaged">● 交戰</span
-              ><span class="player">■ 玩家 <b id="mapPlayerCount">0</b></span
-              ><span class="npc">● NPC</span
-              ><span class="portal">● 傳送點</span>
+              ><span class="player">■ 玩家 <b id="mapPlayerCount">0</b></span>
             </div>
           </div>
         </div>
@@ -549,9 +556,73 @@
           <div class="titlebar">
             <span>回城補給循環</span><span id="supplyStage">尚未啟用</span>
           </div>
-          <div id="configEditor" class="config-editor" aria-live="polite">
-            <p class="notice">正在讀取角色設定契約…</p>
-          </div>
+          <form id="supplyForm" class="supply-form">
+            <label class="check-row">
+              <input id="supplyEnabled" type="checkbox" />
+              <span>啟用自動回城補給</span>
+            </label>
+            <div class="supply-grid">
+              <label>
+                <span>負重達到</span>
+                <span
+                  ><input
+                    id="supplyWeight"
+                    type="number"
+                    min="40"
+                    max="88"
+                    value="75"
+                  />%</span
+                >
+              </label>
+              <label class="check-row">
+                <input id="supplyStore" type="checkbox" checked />
+                <span>卡普拉存倉</span>
+              </label>
+              <label class="check-row">
+                <input id="supplySell" type="checkbox" checked />
+                <span>販售戰利品</span>
+              </label>
+              <label class="check-row">
+                <input id="supplyBuy" type="checkbox" checked />
+                <span>補充紅色藥水</span>
+              </label>
+              <label>
+                <span>藥水低於</span>
+                <input
+                  id="redPotionMin"
+                  type="number"
+                  min="0"
+                  max="500"
+                  value="20"
+                />
+              </label>
+              <label>
+                <span>補到</span>
+                <input
+                  id="redPotionMax"
+                  type="number"
+                  min="0"
+                  max="1000"
+                  value="100"
+                />
+              </label>
+            </div>
+            <p class="supply-route">
+              普隆德拉道具商販售與補給 → 南門卡普拉存倉 → 自動返回原掛機地圖
+            </p>
+            <details class="supply-rules">
+              <summary>逐項拾取、丟棄、販售與存倉規則</summary>
+              <div id="supplyRuleList"><p>正在讀取背包道具</p></div>
+            </details>
+            <div class="controls">
+              <button id="saveSupply" type="submit" class="primary">
+                套用補給設定
+              </button>
+            </div>
+            <p id="supplyNotice" class="notice">
+              預設保留補品與傳送道具、販售一般戰利品、存放卡片及未穿裝備。
+            </p>
+          </form>
         </div>
         <section class="window combat-window" data-pet-anchor="combat-log">
           <div class="titlebar">
@@ -971,18 +1042,6 @@
         </div>
       </section>
       <section id="system" class="panel" data-pet-anchor="system">
-        <div class="window" id="accountSettings">
-          <div class="titlebar"><span>帳號設定</span><span>登入方式</span></div>
-          <div class="discord-account-settings" aria-live="polite">
-            <strong>Discord</strong>
-            <div id="discordIdentitySummary">未綁定</div>
-            <div class="login-actions">
-              <button id="discordLinkButton" class="official-skin-button official-ok" type="button">綁定 Discord</button>
-              <button id="discordUnlinkButton" class="official-skin-button official-cancel hidden" type="button">解除綁定</button>
-            </div>
-            <small id="discordSettingsNotice">Discord 名稱與頭像只用於顯示。</small>
-          </div>
-        </div>
         <div class="window">
           <div class="titlebar"><span>聲音設定</span><span>帳號共用</span></div>
           <div class="audio-settings">
@@ -1330,11 +1389,9 @@
       preload="metadata"
     ></audio>
     <script src="/ro-ui-kit.js?v=r013-item-quantity-detail" defer></script>
-    <script src="/original-minimap.js?v=ro-original-minimap-v1" defer></script>
     <script src="/minimap-presence.js?v=ui5-1" defer></script>
-    <script type="module" src="/config-editor.js?v=config-v1"></script>
     <script
-      src="/app.js?v=r088-inventory-item-actions"
+      src="/app.js?v=r101-login-audio-alignment"
       defer
       fetchpriority="high"
     ></script>

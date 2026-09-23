@@ -1,0 +1,477 @@
+{
+  "status": "RECOVERED_FROM_VERIFIED_PRODUCTION_RUNTIME",
+  "historical_source_provenance": "UNRESOLVED",
+  "production_root": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack",
+  "recovered_source_root": "C:\\Users\\Administrator\\.codex\\worktrees\\recovered-production-web-closure-v1\\terminal-arpg",
+  "recovered_dependency_count": 78,
+  "files": [
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\dashboard\\index.html",
+      "source_path": "ops/ro-stack/dashboard/index.html",
+      "production_sha256": "D4B9C297155013B66089AE67D9D9D1D85619F33D6B1A9EE5114189C75624A845",
+      "recovered_source_sha256": "D4B9C297155013B66089AE67D9D9D1D85619F33D6B1A9EE5114189C75624A845"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\ops-control-plane.mjs",
+      "source_path": "ops/ro-stack/ops-control-plane.mjs",
+      "production_sha256": "F269AB2D96BA9FE956113753DB267273B7D418C2C49E7E279702E62F06352E60",
+      "recovered_source_sha256": "F269AB2D96BA9FE956113753DB267273B7D418C2C49E7E279702E62F06352E60"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\persistent-agent\\quest-content\\novice-onboarding.allowlists.json",
+      "source_path": "ops/ro-stack/persistent-agent/quest-content/novice-onboarding.allowlists.json",
+      "production_sha256": "EE947F7D4E69B131C3DB83D04427687EFE1556E722858659A9FAF5C9C2D5E8A9",
+      "recovered_source_sha256": "EE947F7D4E69B131C3DB83D04427687EFE1556E722858659A9FAF5C9C2D5E8A9"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\persistent-agent\\quest-sequences\\novice-onboarding.json",
+      "source_path": "ops/ro-stack/persistent-agent/quest-sequences/novice-onboarding.json",
+      "production_sha256": "89A86C3FCC63129C49439B6B422F890EA795363B5777F330088A6D4ACC10A739",
+      "recovered_source_sha256": "89A86C3FCC63129C49439B6B422F890EA795363B5777F330088A6D4ACC10A739"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\support-session.mjs",
+      "source_path": "ops/ro-stack/support-session.mjs",
+      "production_sha256": "87360CDC07981690880B989687958D50FDDC94146DD7B349610ED5FE19BA38F3",
+      "recovered_source_sha256": "87360CDC07981690880B989687958D50FDDC94146DD7B349610ED5FE19BA38F3"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\web-experience\\action-labels.mjs",
+      "source_path": "ops/ro-stack/web-experience/action-labels.mjs",
+      "production_sha256": "5CFDC312D17016978BEB3FB139920A44117E67E7943551D8B49851BF67CF81F5",
+      "recovered_source_sha256": "5CFDC312D17016978BEB3FB139920A44117E67E7943551D8B49851BF67CF81F5"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\web-experience\\experience-health.mjs",
+      "source_path": "ops/ro-stack/web-experience/experience-health.mjs",
+      "production_sha256": "8F9919AC172A542A5F5C75A345B0CEA24134019CD51ABF37FDE89580707CAF89",
+      "recovered_source_sha256": "8F9919AC172A542A5F5C75A345B0CEA24134019CD51ABF37FDE89580707CAF89"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\web-experience\\health-thresholds.json",
+      "source_path": "ops/ro-stack/web-experience/health-thresholds.json",
+      "production_sha256": "1FD2B51BAAA45BECAD85CF13E251D2028F2131F6F3E1EA24DBD031F516645CCD",
+      "recovered_source_sha256": "1FD2B51BAAA45BECAD85CF13E251D2028F2131F6F3E1EA24DBD031F516645CCD"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\ops\\ro-stack\\web-experience\\telemetry-aggregator.mjs",
+      "source_path": "ops/ro-stack/web-experience/telemetry-aggregator.mjs",
+      "production_sha256": "D25791C29C064D89DA0549615688B0D028F44AF2C720BE47F247729062DBD677",
+      "recovered_source_sha256": "D25791C29C064D89DA0549615688B0D028F44AF2C720BE47F247729062DBD677"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\gef_fild00.json",
+      "source_path": "public/ro/data/map-info/gef_fild00.json",
+      "production_sha256": "1809983F04ED62193F39246DB7ACDEB8B8622AA0DEF38CC5869A18CC8A2394A4",
+      "recovered_source_sha256": "1809983F04ED62193F39246DB7ACDEB8B8622AA0DEF38CC5869A18CC8A2394A4"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\geffen_in.json",
+      "source_path": "public/ro/data/map-info/geffen_in.json",
+      "production_sha256": "51B78F3983CE56E683B55847CA40FF4EE617CDB1E1BC9436DDC741585D806E09",
+      "recovered_source_sha256": "51B78F3983CE56E683B55847CA40FF4EE617CDB1E1BC9436DDC741585D806E09"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\geffen.json",
+      "source_path": "public/ro/data/map-info/geffen.json",
+      "production_sha256": "E1CDA07965B477A950E335763F72596AD5E9E4AE59246BAE3A940086B35A787A",
+      "recovered_source_sha256": "E1CDA07965B477A950E335763F72596AD5E9E4AE59246BAE3A940086B35A787A"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\int_land.json",
+      "source_path": "public/ro/data/map-info/int_land.json",
+      "production_sha256": "6C21DC99F93F8CFF489B4373E2ECF668372B7CC7C27B66694C4A1DD4E9FE0E3F",
+      "recovered_source_sha256": "6C21DC99F93F8CFF489B4373E2ECF668372B7CC7C27B66694C4A1DD4E9FE0E3F"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\int_land01.json",
+      "source_path": "public/ro/data/map-info/int_land01.json",
+      "production_sha256": "15D4C91F835C5C939E41204B16DDCBAC60CCA7A36C7173DF531509F815757A4B",
+      "recovered_source_sha256": "15D4C91F835C5C939E41204B16DDCBAC60CCA7A36C7173DF531509F815757A4B"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\int_land02.json",
+      "source_path": "public/ro/data/map-info/int_land02.json",
+      "production_sha256": "57AA23478C04A81E81937923EDD97B130B36089E8D4384D957B136241DAD42D0",
+      "recovered_source_sha256": "57AA23478C04A81E81937923EDD97B130B36089E8D4384D957B136241DAD42D0"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\int_land03.json",
+      "source_path": "public/ro/data/map-info/int_land03.json",
+      "production_sha256": "DB6DF9534D6164DCAB50810481FFF470AB3063C91CDB51A146C6FA5873FC206D",
+      "recovered_source_sha256": "DB6DF9534D6164DCAB50810481FFF470AB3063C91CDB51A146C6FA5873FC206D"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\int_land04.json",
+      "source_path": "public/ro/data/map-info/int_land04.json",
+      "production_sha256": "16306287B2D7295EA173C53CD5D11DB6D0D29A6E6A7C0F74490175006F745382",
+      "recovered_source_sha256": "16306287B2D7295EA173C53CD5D11DB6D0D29A6E6A7C0F74490175006F745382"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac01_a.json",
+      "source_path": "public/ro/data/map-info/iz_ac01_a.json",
+      "production_sha256": "30583D0E2207C724126B98149C6A766265FC6DAD783272ECA8EE080982D6CFE0",
+      "recovered_source_sha256": "30583D0E2207C724126B98149C6A766265FC6DAD783272ECA8EE080982D6CFE0"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac01_b.json",
+      "source_path": "public/ro/data/map-info/iz_ac01_b.json",
+      "production_sha256": "19C92BA86FCF06E70DD2C5987EE86507924008B46510103E7A9DF73BA47086FD",
+      "recovered_source_sha256": "19C92BA86FCF06E70DD2C5987EE86507924008B46510103E7A9DF73BA47086FD"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac01_c.json",
+      "source_path": "public/ro/data/map-info/iz_ac01_c.json",
+      "production_sha256": "40498029ECB16F824D7C23739EEA308DD994DCE2BA20069256F9788D345D826C",
+      "recovered_source_sha256": "40498029ECB16F824D7C23739EEA308DD994DCE2BA20069256F9788D345D826C"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac01_d.json",
+      "source_path": "public/ro/data/map-info/iz_ac01_d.json",
+      "production_sha256": "91DB797647691D03ED852CBBC126BF235577445903C34FCF32BA52875B5EA834",
+      "recovered_source_sha256": "91DB797647691D03ED852CBBC126BF235577445903C34FCF32BA52875B5EA834"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac01.json",
+      "source_path": "public/ro/data/map-info/iz_ac01.json",
+      "production_sha256": "0BA210E7016497E30FAE419B34C3F109D6DAD842A995C90C53B2CF67B119ED97",
+      "recovered_source_sha256": "0BA210E7016497E30FAE419B34C3F109D6DAD842A995C90C53B2CF67B119ED97"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac02_a.json",
+      "source_path": "public/ro/data/map-info/iz_ac02_a.json",
+      "production_sha256": "BC36F7D3EDFC27844E701CBD53848FDBF9971360AB217D006C4A39AD5BD13FA2",
+      "recovered_source_sha256": "BC36F7D3EDFC27844E701CBD53848FDBF9971360AB217D006C4A39AD5BD13FA2"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac02_b.json",
+      "source_path": "public/ro/data/map-info/iz_ac02_b.json",
+      "production_sha256": "A03321DDF09425E20588E3E34C4B5F934466311FAAAD764BD10FD16B3C29DE38",
+      "recovered_source_sha256": "A03321DDF09425E20588E3E34C4B5F934466311FAAAD764BD10FD16B3C29DE38"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac02_c.json",
+      "source_path": "public/ro/data/map-info/iz_ac02_c.json",
+      "production_sha256": "9BA9F92EC44F6F5F4931F06A5495059249E30DC67D389D7E1E743F11E5172264",
+      "recovered_source_sha256": "9BA9F92EC44F6F5F4931F06A5495059249E30DC67D389D7E1E743F11E5172264"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac02_d.json",
+      "source_path": "public/ro/data/map-info/iz_ac02_d.json",
+      "production_sha256": "0EA505BAE4855FD19DFA5BE652EA236A19804207B2C5CEE149B8E80B9DBC7615",
+      "recovered_source_sha256": "0EA505BAE4855FD19DFA5BE652EA236A19804207B2C5CEE149B8E80B9DBC7615"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_ac02.json",
+      "source_path": "public/ro/data/map-info/iz_ac02.json",
+      "production_sha256": "DA5B8BBF70DA3D4D89B80B4328C2EC1FF3629ED40ACAFB4AACDEAA1EFE48C83D",
+      "recovered_source_sha256": "DA5B8BBF70DA3D4D89B80B4328C2EC1FF3629ED40ACAFB4AACDEAA1EFE48C83D"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_dun00.json",
+      "source_path": "public/ro/data/map-info/iz_dun00.json",
+      "production_sha256": "D01C8EE3A345347AAEE6B0534E25C68E87159DF9D52E33716DCA1C709B0FB4DA",
+      "recovered_source_sha256": "D01C8EE3A345347AAEE6B0534E25C68E87159DF9D52E33716DCA1C709B0FB4DA"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_dun01.json",
+      "source_path": "public/ro/data/map-info/iz_dun01.json",
+      "production_sha256": "9F6DD8D1096EF3F34D832C10EA0DB1CFEB593E1294DDB4CF2D9F0ED2204C4437",
+      "recovered_source_sha256": "9F6DD8D1096EF3F34D832C10EA0DB1CFEB593E1294DDB4CF2D9F0ED2204C4437"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_dun02.json",
+      "source_path": "public/ro/data/map-info/iz_dun02.json",
+      "production_sha256": "CF09A6441288DF383B85090B14746E641C8ADD05E4BE759D3CBBD1DB0C043303",
+      "recovered_source_sha256": "CF09A6441288DF383B85090B14746E641C8ADD05E4BE759D3CBBD1DB0C043303"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_dun03.json",
+      "source_path": "public/ro/data/map-info/iz_dun03.json",
+      "production_sha256": "E15FCD8FBCD6929847814C0B0916A59769D41B90C256D155725ABEFD75A7AEC9",
+      "recovered_source_sha256": "E15FCD8FBCD6929847814C0B0916A59769D41B90C256D155725ABEFD75A7AEC9"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_dun04.json",
+      "source_path": "public/ro/data/map-info/iz_dun04.json",
+      "production_sha256": "C224BD1CD94676641AF276129E5FC381B6D7B27B1F8D6DE0251D584738426437",
+      "recovered_source_sha256": "C224BD1CD94676641AF276129E5FC381B6D7B27B1F8D6DE0251D584738426437"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_dun05.json",
+      "source_path": "public/ro/data/map-info/iz_dun05.json",
+      "production_sha256": "CB2ED07AF77D44896FDF131E245B759BF80B29A5BF4F7B90EB2D0A47C29EACE0",
+      "recovered_source_sha256": "CB2ED07AF77D44896FDF131E245B759BF80B29A5BF4F7B90EB2D0A47C29EACE0"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_int.json",
+      "source_path": "public/ro/data/map-info/iz_int.json",
+      "production_sha256": "00328600051831C22E5936155F8F04F124587E207780812C765993CE8569915C",
+      "recovered_source_sha256": "00328600051831C22E5936155F8F04F124587E207780812C765993CE8569915C"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_int01.json",
+      "source_path": "public/ro/data/map-info/iz_int01.json",
+      "production_sha256": "1EBA346007B12748250657778F4945EF63B13BAC7247897552B067B3FC1DC15A",
+      "recovered_source_sha256": "1EBA346007B12748250657778F4945EF63B13BAC7247897552B067B3FC1DC15A"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_int02.json",
+      "source_path": "public/ro/data/map-info/iz_int02.json",
+      "production_sha256": "D96D041B38F9AC18BBBA461895634DD7E195B3FFDCEB7D816E8C5F9721C03B7F",
+      "recovered_source_sha256": "D96D041B38F9AC18BBBA461895634DD7E195B3FFDCEB7D816E8C5F9721C03B7F"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_int03.json",
+      "source_path": "public/ro/data/map-info/iz_int03.json",
+      "production_sha256": "161348D8360069377456BFF245E9BB4144F8CE29442AA4705E01B950C24E4A29",
+      "recovered_source_sha256": "161348D8360069377456BFF245E9BB4144F8CE29442AA4705E01B950C24E4A29"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\iz_int04.json",
+      "source_path": "public/ro/data/map-info/iz_int04.json",
+      "production_sha256": "C67F31235BFC2C2D5E7B2F33F21FCDC3EBDADB95100B32D519EB59AD8AABDAE7",
+      "recovered_source_sha256": "C67F31235BFC2C2D5E7B2F33F21FCDC3EBDADB95100B32D519EB59AD8AABDAE7"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\izlude_a.json",
+      "source_path": "public/ro/data/map-info/izlude_a.json",
+      "production_sha256": "0BEF7F6D0CC7F03BAFEF3F0F6B9470ADE87DBED6F101DC123012D85025C0804D",
+      "recovered_source_sha256": "0BEF7F6D0CC7F03BAFEF3F0F6B9470ADE87DBED6F101DC123012D85025C0804D"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\izlude_b.json",
+      "source_path": "public/ro/data/map-info/izlude_b.json",
+      "production_sha256": "44545D60AEB2C638747AA9D22886D7AA6A200D41D230EB60FCEDE1F92B24DE43",
+      "recovered_source_sha256": "44545D60AEB2C638747AA9D22886D7AA6A200D41D230EB60FCEDE1F92B24DE43"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\izlude_c.json",
+      "source_path": "public/ro/data/map-info/izlude_c.json",
+      "production_sha256": "76F3B5728980BCFC04873639A6C266ABDBAAD389DE79D4D48F17D2C79BC3928F",
+      "recovered_source_sha256": "76F3B5728980BCFC04873639A6C266ABDBAAD389DE79D4D48F17D2C79BC3928F"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\izlude_d.json",
+      "source_path": "public/ro/data/map-info/izlude_d.json",
+      "production_sha256": "2F1BFE9E0F7CB306875331363D752B83EEF30332B0C9C37E49B6713AFD06FFC0",
+      "recovered_source_sha256": "2F1BFE9E0F7CB306875331363D752B83EEF30332B0C9C37E49B6713AFD06FFC0"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\izlude_in.json",
+      "source_path": "public/ro/data/map-info/izlude_in.json",
+      "production_sha256": "2A680F4744FE15A7EA4E05731C05D46A848D57EC352A307A0E0AB1B0F6987366",
+      "recovered_source_sha256": "2A680F4744FE15A7EA4E05731C05D46A848D57EC352A307A0E0AB1B0F6987366"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\izlude.json",
+      "source_path": "public/ro/data/map-info/izlude.json",
+      "production_sha256": "5FCE08B9778966A53F89E89AC07A00D26101A957031175AB3673676107A7F2AC",
+      "recovered_source_sha256": "5FCE08B9778966A53F89E89AC07A00D26101A957031175AB3673676107A7F2AC"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\mjolnir_06.json",
+      "source_path": "public/ro/data/map-info/mjolnir_06.json",
+      "production_sha256": "43ED6E8CFD0693E77613833B8915C69409669159D2025A108D791D20B50670C5",
+      "recovered_source_sha256": "43ED6E8CFD0693E77613833B8915C69409669159D2025A108D791D20B50670C5"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\mjolnir_07.json",
+      "source_path": "public/ro/data/map-info/mjolnir_07.json",
+      "production_sha256": "744234432984B1DEF8855F977E946B8B08CC76BBA29C011BDAB4F6AC3ABF2F31",
+      "recovered_source_sha256": "744234432984B1DEF8855F977E946B8B08CC76BBA29C011BDAB4F6AC3ABF2F31"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\mjolnir_09.json",
+      "source_path": "public/ro/data/map-info/mjolnir_09.json",
+      "production_sha256": "02D3A4FA0192A4CB0060C8A02825D5B2A6B790F45E64DD3B573A63C62DFECE57",
+      "recovered_source_sha256": "02D3A4FA0192A4CB0060C8A02825D5B2A6B790F45E64DD3B573A63C62DFECE57"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_fild01.json",
+      "source_path": "public/ro/data/map-info/moc_fild01.json",
+      "production_sha256": "52100B7CD9D51D1EE3CD46A44D81ECC9E8D215D7BBDFF5CD7D672E8992FC8695",
+      "recovered_source_sha256": "52100B7CD9D51D1EE3CD46A44D81ECC9E8D215D7BBDFF5CD7D672E8992FC8695"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_fild02.json",
+      "source_path": "public/ro/data/map-info/moc_fild02.json",
+      "production_sha256": "C58480CE215BC6D5FC2F2BDF19D0874C6A662539A81CDD5805F7D70322BC441D",
+      "recovered_source_sha256": "C58480CE215BC6D5FC2F2BDF19D0874C6A662539A81CDD5805F7D70322BC441D"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_fild11.json",
+      "source_path": "public/ro/data/map-info/moc_fild11.json",
+      "production_sha256": "3A11A92BA1A50855354AF76D432265F2C8099A3B0736BAAD72C09DC9A200B560",
+      "recovered_source_sha256": "3A11A92BA1A50855354AF76D432265F2C8099A3B0736BAAD72C09DC9A200B560"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_fild19.json",
+      "source_path": "public/ro/data/map-info/moc_fild19.json",
+      "production_sha256": "F740334D2E93B4DD5CF213B42EF83E8D4D6415CBA33F18B6BEB199A61BD1BF04",
+      "recovered_source_sha256": "F740334D2E93B4DD5CF213B42EF83E8D4D6415CBA33F18B6BEB199A61BD1BF04"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_fild20.json",
+      "source_path": "public/ro/data/map-info/moc_fild20.json",
+      "production_sha256": "EF34C2414A8B45429D281658D0349F67FAD2CA405B0085C8189EB3F13318834E",
+      "recovered_source_sha256": "EF34C2414A8B45429D281658D0349F67FAD2CA405B0085C8189EB3F13318834E"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_para01.json",
+      "source_path": "public/ro/data/map-info/moc_para01.json",
+      "production_sha256": "7D64651D5337ACF974E0FC0149567D4D0C9D04BDADA79F6247D64CDA805DF11A",
+      "recovered_source_sha256": "7D64651D5337ACF974E0FC0149567D4D0C9D04BDADA79F6247D64CDA805DF11A"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_pryd01.json",
+      "source_path": "public/ro/data/map-info/moc_pryd01.json",
+      "production_sha256": "CA00E7F3185DEE40DC2F6BE2AAF77BBE0BC6EB3CD26A691DB275525A8C91F173",
+      "recovered_source_sha256": "CA00E7F3185DEE40DC2F6BE2AAF77BBE0BC6EB3CD26A691DB275525A8C91F173"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_pryd02.json",
+      "source_path": "public/ro/data/map-info/moc_pryd02.json",
+      "production_sha256": "85B52D75177C15C3B26D434CBE778B5C1359ED359CA4CC4B9776173AF5E7B141",
+      "recovered_source_sha256": "85B52D75177C15C3B26D434CBE778B5C1359ED359CA4CC4B9776173AF5E7B141"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_pryd03.json",
+      "source_path": "public/ro/data/map-info/moc_pryd03.json",
+      "production_sha256": "8EBC7FFD3154D7FA872870C96E5A81BEB54FE2513DF2502D0A30665B7124BDE2",
+      "recovered_source_sha256": "8EBC7FFD3154D7FA872870C96E5A81BEB54FE2513DF2502D0A30665B7124BDE2"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_pryd04.json",
+      "source_path": "public/ro/data/map-info/moc_pryd04.json",
+      "production_sha256": "6375F33D573953892C562FC6B28DBE243C9763D310CD4E1AC2EA7472E39C753D",
+      "recovered_source_sha256": "6375F33D573953892C562FC6B28DBE243C9763D310CD4E1AC2EA7472E39C753D"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_pryd05.json",
+      "source_path": "public/ro/data/map-info/moc_pryd05.json",
+      "production_sha256": "8AF51F25D9A6D0693B802EE425D57F5EA7FC1496E75B319268524A9CE4991230",
+      "recovered_source_sha256": "8AF51F25D9A6D0693B802EE425D57F5EA7FC1496E75B319268524A9CE4991230"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_pryd06.json",
+      "source_path": "public/ro/data/map-info/moc_pryd06.json",
+      "production_sha256": "525CCDAC5C0DF8E1298098FCE5D2FEE0592446185FC16743C02F34CAAA8CB7F4",
+      "recovered_source_sha256": "525CCDAC5C0DF8E1298098FCE5D2FEE0592446185FC16743C02F34CAAA8CB7F4"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_prydb1.json",
+      "source_path": "public/ro/data/map-info/moc_prydb1.json",
+      "production_sha256": "B5CAD4D525B2292EFAE418D24971A799843563A55AF2D9D982DDD3A8F8D80928",
+      "recovered_source_sha256": "B5CAD4D525B2292EFAE418D24971A799843563A55AF2D9D982DDD3A8F8D80928"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\moc_ruins.json",
+      "source_path": "public/ro/data/map-info/moc_ruins.json",
+      "production_sha256": "DD790A6A8E4499C7827FEBA879DF8629C80EE8D627222732ADA8060A9F3B1285",
+      "recovered_source_sha256": "DD790A6A8E4499C7827FEBA879DF8629C80EE8D627222732ADA8060A9F3B1285"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\morocc.json",
+      "source_path": "public/ro/data/map-info/morocc.json",
+      "production_sha256": "3446F58734D939F5025EF465AF78698CD9AF1876E0B6F1E3B76030AC5994CEF7",
+      "recovered_source_sha256": "3446F58734D939F5025EF465AF78698CD9AF1876E0B6F1E3B76030AC5994CEF7"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\new_1-3.json",
+      "source_path": "public/ro/data/map-info/new_1-3.json",
+      "production_sha256": "3B689674F57E932BE2C1E80CE8430178FDA1338F638E61E0550707DF98287420",
+      "recovered_source_sha256": "3B689674F57E932BE2C1E80CE8430178FDA1338F638E61E0550707DF98287420"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_arche.json",
+      "source_path": "public/ro/data/map-info/pay_arche.json",
+      "production_sha256": "045F5A8FD82A199FB656C2696352423664E8B98D9DF7C8D98999C3211E1D6BE5",
+      "recovered_source_sha256": "045F5A8FD82A199FB656C2696352423664E8B98D9DF7C8D98999C3211E1D6BE5"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_dun00.json",
+      "source_path": "public/ro/data/map-info/pay_dun00.json",
+      "production_sha256": "D00C628BB34AE66DEC9E5DB15E3F223A50A59D5C509F94D59DB3C8202FA35AB3",
+      "recovered_source_sha256": "D00C628BB34AE66DEC9E5DB15E3F223A50A59D5C509F94D59DB3C8202FA35AB3"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_dun01.json",
+      "source_path": "public/ro/data/map-info/pay_dun01.json",
+      "production_sha256": "2F16624F2B9ECA97A0449FF955439174A5FFBE0FA07C87CD3FEE970805FBA6E4",
+      "recovered_source_sha256": "2F16624F2B9ECA97A0449FF955439174A5FFBE0FA07C87CD3FEE970805FBA6E4"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_dun02.json",
+      "source_path": "public/ro/data/map-info/pay_dun02.json",
+      "production_sha256": "EBC09F578509295F512734870C64B9EFF48715AF52A001634EC39F2E8EEE966A",
+      "recovered_source_sha256": "EBC09F578509295F512734870C64B9EFF48715AF52A001634EC39F2E8EEE966A"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_dun03.json",
+      "source_path": "public/ro/data/map-info/pay_dun03.json",
+      "production_sha256": "A97341E3E3BE9DB47805D4E6AF62BD0BC23AF9BFBD8ADC1B806B97929EEEE20F",
+      "recovered_source_sha256": "A97341E3E3BE9DB47805D4E6AF62BD0BC23AF9BFBD8ADC1B806B97929EEEE20F"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_dun04.json",
+      "source_path": "public/ro/data/map-info/pay_dun04.json",
+      "production_sha256": "8401D16C4E63D661FCD26B5D5947C3378EA0DAAB55D9F93849815E683BFD2A69",
+      "recovered_source_sha256": "8401D16C4E63D661FCD26B5D5947C3378EA0DAAB55D9F93849815E683BFD2A69"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_fild04.json",
+      "source_path": "public/ro/data/map-info/pay_fild04.json",
+      "production_sha256": "8AD6DEC95CD9A83CBA30A4A89CFA52CA1A7CCD8E868C7F12DE0AFF3D5FFE529D",
+      "recovered_source_sha256": "8AD6DEC95CD9A83CBA30A4A89CFA52CA1A7CCD8E868C7F12DE0AFF3D5FFE529D"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\pay_gld.json",
+      "source_path": "public/ro/data/map-info/pay_gld.json",
+      "production_sha256": "08D225B7B8A66C6603FD9C110A27C245C3BF06B649668FBA1D2357B956BE9FB3",
+      "recovered_source_sha256": "08D225B7B8A66C6603FD9C110A27C245C3BF06B649668FBA1D2357B956BE9FB3"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\payon_in02.json",
+      "source_path": "public/ro/data/map-info/payon_in02.json",
+      "production_sha256": "0D2BBEB189EADC0D14F454953D9421207EC41DF72910FE15C8364F71DD27510B",
+      "recovered_source_sha256": "0D2BBEB189EADC0D14F454953D9421207EC41DF72910FE15C8364F71DD27510B"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\payon.json",
+      "source_path": "public/ro/data/map-info/payon.json",
+      "production_sha256": "06578BBB00B043BBFD617E33B140C4402E09605FF55C1A1F71BBFE7F0BA1A095",
+      "recovered_source_sha256": "06578BBB00B043BBFD617E33B140C4402E09605FF55C1A1F71BBFE7F0BA1A095"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\prontera.json",
+      "source_path": "public/ro/data/map-info/prontera.json",
+      "production_sha256": "A4F4B6FAAE176E9891571F3F9FA0D1750A5E09E9DA71088E32A6C8D7E053A18A",
+      "recovered_source_sha256": "A4F4B6FAAE176E9891571F3F9FA0D1750A5E09E9DA71088E32A6C8D7E053A18A"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\prt_church.json",
+      "source_path": "public/ro/data/map-info/prt_church.json",
+      "production_sha256": "AA22EC7269F0437B65B73760167319D71BC629BEB1BB04A54968C4A22DD0DC2A",
+      "recovered_source_sha256": "AA22EC7269F0437B65B73760167319D71BC629BEB1BB04A54968C4A22DD0DC2A"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\prt_fild00.json",
+      "source_path": "public/ro/data/map-info/prt_fild00.json",
+      "production_sha256": "059A0E2D789C46DF09D3ED66DDF78C289B4EF3B8C4DC7D6DADC86D2266B1239E",
+      "recovered_source_sha256": "059A0E2D789C46DF09D3ED66DDF78C289B4EF3B8C4DC7D6DADC86D2266B1239E"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\prt_fild05.json",
+      "source_path": "public/ro/data/map-info/prt_fild05.json",
+      "production_sha256": "CC3B94347770D51FADE4CD3385FD54C95CC7CC8E0E4A5ED3772D67015BC39FE2",
+      "recovered_source_sha256": "CC3B94347770D51FADE4CD3385FD54C95CC7CC8E0E4A5ED3772D67015BC39FE2"
+    },
+    {
+      "production_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\public\\ro\\data\\map-info\\prt_fild08.json",
+      "source_path": "public/ro/data/map-info/prt_fild08.json",
+      "production_sha256": "A866398C775860D85EA72C97D71356E8394FC965090C6FD2F6CB6371B5741DF4",
+      "recovered_source_sha256": "A866398C775860D85EA72C97D71356E8394FC965090C6FD2F6CB6371B5741DF4"
+    }
+  ]
+}
