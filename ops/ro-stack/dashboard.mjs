@@ -125,6 +125,10 @@ import {
   planFarmMapChange,
   planWebRelocation,
 } from './persistent-agent/map-route.mjs';
+import {
+  loadCanonicalStandardFarmGraph,
+  planCanonicalStandardFarmMapChange,
+} from './persistent-agent/canonical-standard-farm-route.mjs';
 import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
 import {
   decideNormalizationAction,
@@ -438,6 +442,13 @@ function serverAgentWarpGraph() {
       () => new Map(),
     );
   return serverAgentWarpGraphPromise;
+}
+let standardFarmGraphPromise = null;
+function canonicalStandardFarmGraph() {
+  if (!standardFarmGraphPromise)
+    standardFarmGraphPromise = loadCanonicalStandardFarmGraph(rAthenaRuntimeRoot)
+      .catch((error) => { standardFarmGraphPromise = null; throw error; });
+  return standardFarmGraphPromise;
 }
 
 // GLOBAL_SUPPLY: the ONE canonical configured supply service map (mirrors the
@@ -2640,8 +2651,8 @@ function relocationAccount(pending) {
 // R2 AUTO_FARM deferred-restore resume. Native (AUTO_FARM_RESTORE_DEFERRED)
 // keeps the authoritative target_map / target_rules and loads PERSISTENT_IDLE
 // when a restart happens off the farm map. This server-side loop returns the
-// character with the SAME canonical relocation coordinator (planWebRelocation
-// via queueServerAgentRelocation) and resumes the ORIGINAL farm intent. It never
+// character with the SAME canonical relocation coordinator
+// (queueServerAgentRelocation) and resumes the ORIGINAL farm intent. It never
 // rewrites the target, never farms the current map, and never plans its own
 // route. Only authoritative deferred intent (owner SERVER_AGENT + mode
 // PERSISTENT_IDLE + a persisted target_map/target_rules pair) is eligible, so
@@ -2779,18 +2790,24 @@ async function reconcileRelocations() {
 
       if (pending.stage === 'WAIT_IDLE') {
         if (mode !== 'PERSISTENT_IDLE') continue;
-        await queueOwnershipCommand(
+        const navigationCommand = await queueOwnershipCommand(
           account,
           charId,
           { action: 'start_navigation', expectedRevision: revision },
           { route: pending.route },
         );
+        if (pending.routeEngine)
+          console.info('WEB_WEIGHTED_NAVIGATION_QUEUED ' + JSON.stringify({
+            charId, commandId: navigationCommand.commandId,
+            targetMap: pending.targetMap, engine: pending.routeEngine,
+            sourceDigest: pending.sourceDigest, routeDigest: pending.routeDigest,
+          }));
         pending.stage = 'WAIT_ARRIVAL';
         pending.attempts = 0;
       } else if (pending.stage === 'WAIT_ARRIVAL') {
         if (currentMap !== pending.targetMap || mode !== 'PERSISTENT_IDLE')
           continue;
-        await queueOwnershipCommand(
+        const farmCommand = await queueOwnershipCommand(
           account,
           charId,
           { action: 'start_farm', expectedRevision: revision },
@@ -2801,6 +2818,12 @@ async function reconcileRelocations() {
             deathRecoveryEnabled: true,
           },
         );
+        if (pending.routeEngine)
+          console.info('WEB_WEIGHTED_FARM_QUEUED ' + JSON.stringify({
+            charId, commandId: farmCommand.commandId,
+            targetMap: pending.targetMap, engine: pending.routeEngine,
+            routeDigest: pending.routeDigest,
+          }));
         await clearPersistedRelocation(account);
         pending.stage = 'WAIT_FARM';
         pending.attempts = 0;
@@ -2892,7 +2915,8 @@ async function reconcileRelocations() {
 
 // W4 server-side adapter: turn a Web world-map selection into a SERVER_AGENT
 // relocation. The browser sends only `mapId`; the server validates that the map
-// is a real farmable map and resolves the DIRECT route (rAthena warp topology),
+// is a real farmable map and resolves STANDARD_FARM through the canonical
+// weighted route model over current rAthena portal evidence,
 // then hands the orchestration to reconcileRelocations() above. The player never
 // selects a monster; no mobId is resolved, generated or persisted. No route
 // waypoint, portal sequence or raw command ever comes from the browser.
@@ -2923,14 +2947,35 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
     inventory[itemId] = Number(inventory[itemId] ?? 0) + Number(row.amount ?? 0);
   }
   const savePoint = await readCharacterSavePoint(account.accountId);
-  // One unified planner compares the canonical rAthena physical topology with
-  // the existing Kafra content and emits one existing relocation step contract.
-  const plan = planFarmMapChange(
-    await serverAgentWarpGraph(),
-    currentMap,
-    mapId,
-    { inventory, savePoint, mapSummary: map },
-  );
+  // STANDARD_FARM has one route authority: the accepted weighted model and
+  // PA step adapter. Other service-routing domains keep their existing seam.
+  let plan;
+  if (eligibility.availability?.routeClass === 'STANDARD') {
+    let bundle;
+    try { bundle = await canonicalStandardFarmGraph(); }
+    catch (error) {
+      console.warn(`WEB_STANDARD_FARM_GRAPH_UNAVAILABLE char=${charId}: ${error?.message ?? error}`);
+      throw new HttpError(409, RELOCATION_REASON.FARM_ROUTE_UNAVAILABLE);
+    }
+    plan = planCanonicalStandardFarmMapChange(bundle, currentMap, mapId);
+    const route = plan.steps.find((step) => step.kind === 'DIRECT_TO_TARGET')?.route ?? null;
+    const routeDigest = route
+      ? createHash('sha256').update(JSON.stringify(route)).digest('hex').toUpperCase()
+      : null;
+    plan.routeDigest = routeDigest;
+    console.info('WEB_STANDARD_FARM_WEIGHTED_ROUTE ' + JSON.stringify({
+      charId, fromMap: currentMap, targetMap: mapId,
+      engine: plan.routeEngine, sourceDigest: plan.sourceDigest ?? null,
+      cost: plan.routeCost ?? null, edgeSources: plan.edgeSources,
+      route, routeDigest,
+      reason: plan.reason,
+    }));
+  } else {
+    plan = planFarmMapChange(
+      await serverAgentWarpGraph(), currentMap, mapId,
+      { inventory, savePoint, mapSummary: map },
+    );
+  }
   const grindTarget = {
     mapId,
     name: map.name ?? mapId,
@@ -3003,9 +3048,14 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
       accountId: Number(account.accountId), charId, targetMap: mapId,
       route: directStep.route, stage: 'WAIT_IDLE', attempts: 0,
       busy: false,
+      routeEngine: plan.routeEngine ?? null,
+      sourceDigest: plan.sourceDigest ?? null,
+      routeDigest: plan.routeDigest ?? null,
       deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(directStep.route.length),
     });
-    return { policy: plan.policy, route: directStep.route, targetMap: mapId, command, grindTarget };
+    return { policy: plan.policy, route: directStep.route, targetMap: mapId, command,
+      grindTarget, routeEngine: plan.routeEngine ?? null, routeCost: plan.routeCost ?? null,
+      sourceDigest: plan.sourceDigest ?? null };
   }
 
   await persistGrindTarget();
@@ -3046,6 +3096,8 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
     route: directStep?.route ?? null,
     mode: plan.mode,
     routeCost: plan.routeCost,
+    routeEngine: plan.routeEngine ?? null,
+    sourceDigest: plan.sourceDigest ?? null,
     edgeTypes: plan.edgeTypes,
     targetMap: mapId,
     command,
