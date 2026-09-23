@@ -181,8 +181,11 @@ import {
 } from './web-experience/player-web-observatory.mjs';
 import {
   addWebLatencyDuration,
+  currentWebLatencyTrace,
+  recordWebDiagnosticQuery,
   runWithWebLatencyTrace,
   withWebLatencyStage,
+  webHotPathDiagnosticEnabled,
   webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
@@ -903,7 +906,11 @@ async function executeSql(statement) {
   }
   });
 }
-async function sql(statement) {
+async function sql(statement, category = 'player_required') {
+  if (webHotPathDiagnosticEnabled)
+    recordWebDiagnosticQuery(category === 'player_required' &&
+      currentWebLatencyTrace()?.endpoint.startsWith('/api/admin/')
+      ? 'admin_data' : category);
   if (/^\s*SELECT\b/i.test(statement)) return await executeSql(statement);
   const task = databaseQueue.then(() => executeSql(statement));
   databaseQueue = task.catch(() => {});
@@ -4068,7 +4075,7 @@ async function recordSupportSessionEvent(event) {
   if (!safe.supportSessionId || !safe.actorAdminId || !safe.effectiveAccountId || !safe.effectiveCharId) return;
   await sql(`INSERT INTO web_support_session_events
     (event_type,support_session_id,actor_admin_id,effective_account_id,effective_char_id,reason,support_mode,created_from,trace_id,occurred_at)
-    VALUES ('${escapeSql(safe.eventType)}','${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.reason)}','${escapeSql(safe.mode)}','${escapeSql(safe.createdFrom)}',${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`);
+    VALUES ('${escapeSql(safe.eventType)}','${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.reason)}','${escapeSql(safe.mode)}','${escapeSql(safe.createdFrom)}',${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`, 'sync_monitoring_write');
 }
 
 async function recordSupportActionEvent(event) {
@@ -4138,7 +4145,7 @@ async function supportSessionFromRequest(request) {
   const now = Date.now();
   const output = await sql(`SELECT s.support_session_id,s.actor_admin_id,s.account_id,s.effective_char_id,
     s.support_reason,s.support_mode,s.created_from,s.created_at,s.expires_at,s.support_revoked_at
-    FROM web_sessions s WHERE s.token_hash='${hash}' AND s.support_session_id IS NOT NULL LIMIT 1;`);
+    FROM web_sessions s WHERE s.token_hash='${hash}' AND s.support_session_id IS NOT NULL LIMIT 1;`, 'support_session_lookup');
   if (!output) return null;
   const row = output.split('\t');
   const context = {
@@ -8943,10 +8950,13 @@ function isAdminSurfaceHost(request) {
   const host = String(request?.headers?.host ?? '')
     .split(':')[0]
     .toLowerCase();
-  return adminSurfaceHosts.has(host) || host.startsWith('admin.');
+  return adminSurfaceHosts.has(host);
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
+  if (pathname.startsWith('/admin/') &&
+      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+    return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
   // /admin/ instead of / (which 404s and leaves the page stuck at 載入中).
@@ -9341,6 +9351,9 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    if (url.pathname.startsWith('/api/admin/') &&
+        !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+      return json(response, 404, { error: 'not_found' });
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
@@ -9704,7 +9717,7 @@ async function handleDashboardRequest(request, response) {
               hairColor: account.hairColor,
               baseLevel: account.baseLevel,
               jobLevel: account.jobLevel,
-              adminSurface: true,
+              adminSurface: isAdminSurfaceHost(request),
             }
           : null,
         supportSession: supportRequestContext
