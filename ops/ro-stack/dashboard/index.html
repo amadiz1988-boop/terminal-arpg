@@ -10,7 +10,7 @@
     <title>鬼島傳說｜冒險掛機</title>
     <link rel="icon" href="/ro/client/paperdoll/novice-male.png" />
     <script src="/ro-floor-theme.js?v=1"></script>
-    <link rel="stylesheet" href="/styles.css?v=r105-original-skill-tree" />
+    <link rel="stylesheet" href="/styles.css?v=r106-original-skill-icons" />
     <link rel="stylesheet" href="/ro-ui-kit.css?v=r014-lost-ui-restoration" />
     <link rel="stylesheet" href="/ro-floor-theme.css?v=1" />
   </head>
@@ -1232,13 +1232,18 @@
               ><input id="petCompanionToggle" type="checkbox" checked />
               <span>顯示桌面寵物</span></label
             ><label class="visual-select"
-              >寵物選擇（測試）
+              >寵物選擇
               <select id="petCompanionSpecies">
-                <option value="bulbasaur" selected>妙蛙種子</option>
-                <option value="terasoid">帖拉所伊朵</option>
-                <option value="baphomet">巴風特</option>
-                <option value="angeling">天使波利</option>
-                <option value="moonlight">月夜貓</option>
+                <optgroup label="現有寵物">
+                  <option value="bulbasaur" selected>妙蛙種子</option>
+                  <option value="terasoid">帖拉所伊朵</option>
+                  <option value="baphomet">巴風特</option>
+                  <option value="angeling">天使波利</option>
+                  <option value="moonlight">月夜貓</option>
+                </optgroup>
+                <optgroup label="JRO × Puzzle &amp; Dragons">
+                  <option value="tamadora">たまドラ</option>
+                </optgroup>
               </select></label
             ><label class="pet-size-setting"
               >寵物大小
@@ -1446,7 +1451,7 @@
     <script src="/original-minimap.js?v=ro-original-minimap-v1" defer></script>
     <script src="/minimap-presence.js?v=ui5-1" defer></script>
     <script
-      src="/app.js?v=r105-original-skill-tree"
+      src="/app.js?v=r106-original-skill-icons"
       defer
       fetchpriority="high"
     ></script>

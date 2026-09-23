@@ -8620,7 +8620,7 @@ const damageFloatFonts = new Set([
   'system',
 ]);
 const petActivityLevels = new Set(['quiet', 'normal', 'lively']);
-const petCompanionSpecies = new Set(['bulbasaur', 'terasoid', 'baphomet', 'angeling', 'moonlight']);
+const petCompanionSpecies = new Set(['bulbasaur', 'terasoid', 'baphomet', 'angeling', 'moonlight', 'tamadora']);
 async function queryPreferences(accountId) {
   const cached = preferenceCache.get(Number(accountId));
   if (cached && Date.now() - cached.at < 60000) return { ...cached.value };
