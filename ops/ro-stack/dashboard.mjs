@@ -8839,8 +8839,7 @@ function isAdminSurfaceHost(request) {
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
-  if (pathname.startsWith('/admin/') &&
-      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+  if (pathname.startsWith('/admin/') && !adminActorFromRequest(request))
     return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
@@ -9163,10 +9162,14 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
-    // Public tunnel traffic is loopback too; check Admin host or local actor first.
-    if (url.pathname.startsWith('/api/admin/') &&
-        !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+    // Public tunnel traffic is loopback too. The health sampler accepts a
+    // read-only 403; it has no Admin identity and must not reach the status query.
+    if (url.pathname.startsWith('/api/admin/') && !adminActorFromRequest(request)) {
+      if (url.pathname === '/api/admin/server/status' && request.method === 'GET' &&
+          loopbackRequest(request))
+        return json(response, 403, { error: 'admin_auth_required' });
       return json(response, 404, { error: 'not_found' });
+    }
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
@@ -9512,7 +9515,7 @@ async function handleDashboardRequest(request, response) {
               hairColor: account.hairColor,
               baseLevel: account.baseLevel,
               jobLevel: account.jobLevel,
-              adminSurface: isAdminSurfaceHost(request),
+              adminSurface: Boolean(adminActorFromRequest(request)),
           }
           : null,
         supportSession: account?.supportSessionId
