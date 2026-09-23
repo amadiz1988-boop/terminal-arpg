@@ -4164,6 +4164,45 @@ html {
   cursor: default;
 }
 .skill-reset-action output { font-weight: bold; }
+.character-reset-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.character-reset-confirm.hidden { display: none; }
+.character-reset-confirm-window {
+  position: relative;
+  width: 280px;
+  height: 120px;
+  max-width: 100%;
+  background: #fff url('/ro/client/skin/default/win_msgbox.png') center / 280px 120px no-repeat;
+  color: #263954;
+  image-rendering: pixelated;
+  font: 11px/1.3 Tahoma, 'Microsoft JhengHei', sans-serif;
+}
+.character-reset-confirm-copy {
+  position: absolute;
+  top: 24px;
+  left: 14px;
+  right: 14px;
+  display: grid;
+  gap: 3px;
+}
+.character-reset-confirm-copy strong { font-weight: bold; }
+.character-reset-confirm-actions {
+  position: absolute;
+  right: 12px;
+  bottom: 3px;
+  display: flex;
+  gap: 6px;
+}
+.character-reset-confirm-actions button:focus-visible {
+  outline: 1px solid #244c8a;
+  outline-offset: 1px;
+}
 .base-stats button {
   touch-action: none;
   user-select: none;

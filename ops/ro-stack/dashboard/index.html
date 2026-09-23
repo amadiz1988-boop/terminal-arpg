@@ -1393,6 +1393,25 @@
           <footer><button id="cardMergeCancel" class="official-skin-button official-cancel" type="button" aria-label="取消插卡"></button></footer>
         </div>
       </section>
+      <section
+        id="characterResetConfirm"
+        class="character-reset-confirm hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="角色重置確認"
+      >
+        <div class="character-reset-confirm-window" data-ro-primitive="RoWindow" data-ro-source-state="SOURCE_VERIFIED">
+          <div class="character-reset-confirm-copy">
+            <strong id="resetConfirmQuestion"></strong>
+            <span>本次費用：免費</span>
+            <span id="resetConfirmCooldown"></span>
+          </div>
+          <div class="character-reset-confirm-actions">
+            <button id="resetConfirmOk" class="official-skin-button official-ok" type="button" aria-label="確定重置" data-ro-primitive="RoButton" data-ro-source-state="SOURCE_VERIFIED"></button>
+            <button id="resetConfirmCancel" class="official-skin-button official-cancel" type="button" aria-label="取消重置" data-ro-primitive="RoButton" data-ro-source-state="SOURCE_VERIFIED"></button>
+          </div>
+        </div>
+      </section>
       <div id="petCompanion" class="pet-companion-layer" aria-live="polite">
         <span class="pet-reaction-message" hidden></span>
         <button
@@ -1427,7 +1446,7 @@
     <script src="/original-minimap.js?v=ro-original-minimap-v1" defer></script>
     <script src="/minimap-presence.js?v=ui5-1" defer></script>
     <script
-      src="/app.js?v=r103-character-reset"
+      src="/app.js?v=r104-ro-reset-dialog"
       defer
       fetchpriority="high"
     ></script>

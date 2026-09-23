@@ -9616,6 +9616,48 @@ let characterResetCharId = 0;
 let characterResetPending = null;
 let characterResetPendingCommandId = null;
 let characterResetBusy = false;
+let characterResetDialogResolve = null;
+let characterResetDialogReturnFocus = null;
+function closeCharacterResetDialog(approved = false) {
+  const resolve = characterResetDialogResolve;
+  if (!resolve) return;
+  characterResetDialogResolve = null;
+  show($('#characterResetConfirm'), false);
+  if (characterResetDialogReturnFocus?.isConnected)
+    characterResetDialogReturnFocus.focus({ preventScroll: true });
+  characterResetDialogReturnFocus = null;
+  resolve(approved);
+}
+function confirmCharacterReset(type) {
+  if (characterResetDialogResolve) return Promise.resolve(false);
+  $('#resetConfirmQuestion').textContent = type === 'stat'
+    ? '確定要重置能力值嗎？' : '確定要重置技能點嗎？';
+  $('#resetConfirmCooldown').textContent = type === 'stat'
+    ? '成功後，能力值重置將進入 8 小時冷卻。'
+    : '成功後，技能點重置將進入 8 小時冷卻。';
+  characterResetDialogReturnFocus = document.activeElement;
+  show($('#characterResetConfirm'));
+  const result = new Promise((resolve) => { characterResetDialogResolve = resolve; });
+  $('#resetConfirmCancel').focus({ preventScroll: true });
+  return result;
+}
+$('#resetConfirmOk').addEventListener('click', () => closeCharacterResetDialog(true));
+$('#resetConfirmCancel').addEventListener('click', () => closeCharacterResetDialog(false));
+$('#characterResetConfirm').addEventListener('click', (event) => {
+  if (event.target === $('#characterResetConfirm')) closeCharacterResetDialog(false);
+});
+$('#characterResetConfirm').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeCharacterResetDialog(false);
+  } else if (event.key === 'Tab') {
+    const next = event.shiftKey ? $('#resetConfirmOk') : $('#resetConfirmCancel');
+    if (document.activeElement === next) {
+      event.preventDefault();
+      (event.shiftKey ? $('#resetConfirmCancel') : $('#resetConfirmOk')).focus();
+    }
+  }
+});
 function resetRemainingSeconds(type) {
   if (!characterResetInfo) return null;
   const initial = Number(characterResetInfo[type]?.remainingSeconds);
@@ -9670,13 +9712,12 @@ async function refreshPendingResetCommand() {
   renderCharacterResetState();
 }
 async function submitCharacterReset(type) {
-  if (characterResetBusy || characterResetPending || resetRemainingSeconds(type) !== 0) return;
+  if (characterResetBusy || characterResetPending || characterResetDialogResolve ||
+      resetRemainingSeconds(type) !== 0) return;
   const stat = type === 'stat';
-  const question = stat ? '確定要重置能力值嗎？' : '確定要重置技能點嗎？';
-  const cooldown = stat
-    ? '成功後，能力值重置將進入 8 小時冷卻。'
-    : '成功後，技能點重置將進入 8 小時冷卻。';
-  if (!window.confirm([question, '本次費用：免費', cooldown].join('\n'))) return;
+  const charId = characterResetCharId;
+  if (!await confirmCharacterReset(type) ||
+      charId !== characterResetCharId || resetRemainingSeconds(type) !== 0) return;
   characterResetBusy = true;
   renderCharacterResetState();
   const notice = stat ? $('#statNotice') : $('#skillNotice');
@@ -9714,6 +9755,7 @@ setInterval(() => {
     characterResetCharId = charId;
     characterResetPending = null;
     characterResetPendingCommandId = null;
+    closeCharacterResetDialog(false);
     renderCharacterResetState();
     void refreshCharacterResetInfo().catch(() => {});
   } else if (authenticated && !$('#game').classList.contains('hidden') &&
