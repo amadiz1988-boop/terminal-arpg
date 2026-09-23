@@ -15,6 +15,7 @@ STAT_RESET and SKILL_RESET are free and have separate eight-hour character coold
 - Five Web files passed read-only manifest precheck with 324 runtime dependencies and were deployed through `deploy-dashboard-manifest.ps1`. Receipt: `C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\dashboard\deploy-receipts\manifest-7133f03693fa4de8ad2db7790494ef9a\deploy-receipt.json`.
 - The authorized support-session route was updated through a second one-file prechecked manifest. Receipt: `C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\dashboard\deploy-receipts\manifest-b1179d296f9b402c92a6f21370bb15b4\deploy-receipt.json`.
 - After activation and the bounded restart checks, ports 6901, 6122, 5122, and 8788 each had one listener; `/api/health` returned `ok:true`; OpenKore runtime count was zero. The map log showed resident TEST_PLAYER 150105 and TEST_SUPERUSER 150106 after restart.
+- The Production `npc/scripts_custom.conf` currently comments out `npc/custom/resetnpc.txt`. The Player Web invokes the native PA reset commands, so this release did not activate or exercise the NPC dialog.
 
 ## Live acceptance
 
