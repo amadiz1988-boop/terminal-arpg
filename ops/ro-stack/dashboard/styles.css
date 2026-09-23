@@ -951,6 +951,16 @@ button {
 .skill-detail-add:active::before { background-image: url('/ro/client/ui/original/status/skill_up_b.png'); }
 .skill-detail-add:disabled::before { background-image: url('/ro/client/ui/original/status/skill_up_c.png'); }
 .skill-detail-add:disabled { cursor: default; }
+@media (min-width: 700px) and (hover: hover) {
+  .skill-tree-node,
+  .skill-tree-empty { min-height: 96px; }
+  .skill-tree-node { grid-template-rows: 20px 60px 16px; }
+  .skill-tree-icon-button { width: 60px; height: 60px; }
+  .skill-tree-icon-button img,
+  .skill-tree-empty img { width: 56px; height: 56px; }
+  .skill-tree-empty { padding-top: 22px; }
+  .skill-tree-add { top: 71px; }
+}
 @media (max-width: 600px), (hover: none) {
   .skill-tree-add { display: none; }
   .skill-tree-node { min-height: 80px; }
