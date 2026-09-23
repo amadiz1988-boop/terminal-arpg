@@ -10,11 +10,6 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
-import { createExternalIdentityStore } from './account-external-identity.mjs';
-import {
-  createDiscordAccountAuth,
-  createDiscordRouteHandler,
-} from './discord-account-auth.mjs';
 import { createServer } from 'node:http';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
@@ -104,6 +99,19 @@ import {
   decideFarmStart,
 } from './admin-agent-control.mjs';
 import {
+  SUPPORT_SESSION_CONTEXT,
+  SUPPORT_SESSION_CREATED_FROM,
+  SUPPORT_SESSION_DEFAULT_TTL_MS,
+  SUPPORT_SESSION_MAX_TTL_MS,
+  SUPPORT_SESSION_MODE,
+  classifySupportMutation,
+  normalizeSupportActor,
+  normalizeSupportSessionInput,
+  redactSupportActionAudit,
+  redactSupportAuditEvent,
+  supportContextView,
+} from './support-session.mjs';
+import {
   buildPhysicalMapGraph,
   nearestSupplyHubForMap,
   supplyHubs,
@@ -132,14 +140,6 @@ import {
   existingCommandsForStep,
 } from './persistent-agent/relocation-command-surface.mjs';
 import {
-  canonicalToOpenKorePreview,
-  validateCanonicalConfig,
-} from './dashboard/config-schema.mjs';
-import {
-  loadCanonicalConfig,
-  saveCanonicalConfig,
-} from './dashboard/config-storage.mjs';
-import {
   CharacterProjectionCache,
   CharacterViewerRegistry,
   DomainRevisionTracker,
@@ -154,8 +154,8 @@ import {
   nativeFarmStartedAt,
   nativeLifeEventLine,
   parseLifeEventFacts,
-  projectLivePosition,
   projectGameEntryLeanSnapshot,
+  projectLivePosition,
   projectLiveSnapshot,
   projectNativeFarmStats,
   publicObservationPolicy,
@@ -749,22 +749,6 @@ const databasePool = createDashboardDatabase({
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
 });
 
-const discordIdentityStore = createExternalIdentityStore(databasePool.pool);
-const discordAccountAuth = createDiscordAccountAuth({
-  store: discordIdentityStore,
-  env: process.env,
-  invalidateSession: (hash) => sessionCache.delete(hash),
-});
-const discordRouteHandler = createDiscordRouteHandler({
-  auth: discordAccountAuth,
-  getAccount: (request) => sessionAccount(request),
-  originAllowed: (request) => mutationOriginAllowed(request),
-  allowStart: (request) => {
-    const key = clientAddress(request);
-    return consumeRateLimit(loginClientAttempts, 'discord:' + key, 300_000, 20);
-  },
-});
-
 const productionMetricsStartedAt = Date.now();
 const eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
 eventLoopDelay.enable();
@@ -816,6 +800,9 @@ function percentile(values, ratio) {
 
 function metricDomain(url) {
   const pathname = url?.pathname ?? '';
+  if (pathname === '/api/health') return 'api-health';
+  if (pathname === '/api/session')
+    return url.searchParams.get('view') === 'entry' ? 'session-entry' : 'session-full';
   if (pathname === '/api/combat-stream') return 'combat-stream';
   if (pathname === '/api/events') return 'combat';
   if (/inventory|equipment|item/.test(pathname)) return 'inventory';
@@ -870,6 +857,7 @@ function requestMetricsSummary() {
 function eventLoopLagSummary({ reset = false } = {}) {
   const summary = {
     meanMs: Number(eventLoopDelay.mean) / 1e6 || 0,
+    p50Ms: Number(eventLoopDelay.percentile(50)) / 1e6 || 0,
     maxMs: Number(eventLoopDelay.max) / 1e6 || 0,
     p95Ms: Number(eventLoopDelay.percentile(95)) / 1e6 || 0,
     p99Ms: Number(eventLoopDelay.percentile(99)) / 1e6 || 0,
@@ -1369,12 +1357,6 @@ function normalizeQuestSequenceStep(input, depth = 0) {
       expectedArrivalCondition,
     });
   }
-  if (type === 'FARM_UNTIL') {
-    const map = String(input.map ?? '');
-    if (!sequenceMapPattern.test(map)) throw new HttpError(422, 'invalid_transition');
-    step.map = map;
-    step.condition = normalizeQuestCondition(input.condition);
-  }
   if (type === 'KILL_MONSTER') {
     const map = String(input.map ?? '');
     const questId = Number(input.questId);
@@ -1445,6 +1427,13 @@ function normalizeQuestSequenceStep(input, depth = 0) {
         throw new HttpError(422, 'invalid_transition');
       step[field] = value;
     }
+  }
+  if (type === 'FARM_UNTIL') {
+    const map = String(input.map ?? '');
+    if (!sequenceMapPattern.test(map))
+      throw new HttpError(422, 'invalid_transition');
+    step.map = map;
+    step.condition = normalizeQuestCondition(input.condition);
   }
   if (input.expectedDestinationMap !== undefined) {
     const expectedDestinationMap = String(input.expectedDestinationMap);
@@ -1555,6 +1544,35 @@ function parseOwnershipCommandRow(output) {
     acceptedAt: row[7] || null,
     confirmedAt: row[8] || null,
   };
+}
+
+function parseNoviceCommandRow(output) {
+  if (!output) return null;
+  const row = output.split('\t');
+  let payload = null;
+  try {
+    payload = JSON.parse(row[2] || '{}');
+  } catch {
+    payload = null;
+  }
+  return {
+    commandId: row[0],
+    action: row[1],
+    payload,
+    status: row[3],
+    reasonCode: row[4] || null,
+  };
+}
+
+async function readLatestNoviceCommand(charId, action) {
+  const output = await sql(
+    `SELECT command_id,action,payload,command_status,COALESCE(reason_code,'') FROM persistent_agent_command WHERE char_id=${Number(charId)} AND action='${escapeSql(action)}' ORDER BY requested_at DESC LIMIT 1;`,
+  );
+  return parseNoviceCommandRow(output);
+}
+
+function commandStatusIsLive(command) {
+  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
 }
 
 async function getOwnershipStatus(account, charId) {
@@ -2414,6 +2432,10 @@ async function readCharacterControllerStatus(
         allowFarmTargetFallback,
       });
     }
+    // MOB_SELECTION_REMOVED / NO SILENT FALLBACK: the persisted player-selected
+    // farm map is the ONLY target. There is no canonical-map or default-map
+    // fallback; when it does not resolve, rAthena surfaces the blocker and the
+    // start action stays unavailable.
     return createControllerStatus({
       charId,
       stateRow,
@@ -2455,7 +2477,6 @@ async function queueCanaryAutomation(account, controller, body) {
         ? controller.actionBlockers.startFarm
         : controller.actionBlockers.stopFarm) ?? 'invalid_transition',
     );
-  let skipSupplyRouteResolution = false;
   // A farm target that is not the character's authoritative current map is a
   // relocation, not a direct start: rAthena only accepts start_farm on the
   // target map, so reuse the W4 coordinator (STOP_FARM -> START_NAVIGATION ->
@@ -2470,7 +2491,6 @@ async function queueCanaryAutomation(account, controller, body) {
     const live = controller.liveStatus ?? null;
     const currentMap = live?.fresh && live.map ? String(live.map) : null;
     if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
-    skipSupplyRouteResolution = currentMap === targetMap;
     if (currentMap !== targetMap)
       return await queueServerAgentRelocation(account, controller, targetMap);
   }
@@ -2478,42 +2498,13 @@ async function queueCanaryAutomation(account, controller, body) {
     action,
     expectedRevision: controller.revision,
     ...buildW1CommandPayload(action, { farmTarget: controller.farmTarget }),
-  }, null, { skipSupplyRouteResolution });
+  });
   if (action === W1_ACTION.START_FARM || action === W1_ACTION.STOP_FARM)
     await clearPersistedRelocation(account);
   return {
     executor: SERVER_AGENT_OWNER,
     command,
   };
-}
-
-function parseNoviceCommandRow(output) {
-  if (!output) return null;
-  const row = output.split('\t');
-  let payload = null;
-  try {
-    payload = JSON.parse(row[2] || '{}');
-  } catch {
-    payload = null;
-  }
-  return {
-    commandId: row[0],
-    action: row[1],
-    payload,
-    status: row[3],
-    reasonCode: row[4] || null,
-  };
-}
-
-async function readLatestNoviceCommand(charId, action) {
-  const output = await sql(
-    `SELECT command_id,action,payload,command_status,COALESCE(reason_code,'') FROM persistent_agent_command WHERE char_id=${Number(charId)} AND action='${escapeSql(action)}' ORDER BY requested_at DESC LIMIT 1;`,
-  );
-  return parseNoviceCommandRow(output);
-}
-
-function commandStatusIsLive(command) {
-  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
 }
 
 // W4 server-side relocation coordinator.
@@ -2532,11 +2523,7 @@ const pendingRelocations = new Map();
 const persistedRelocationFileName = 'relocation-pending.json';
 
 function persistedRelocationPath(accountId) {
-  return join(
-    instancesRoot,
-    instanceId(accountId),
-    persistedRelocationFileName,
-  );
+  return join(instancesRoot, instanceId(accountId), persistedRelocationFileName);
 }
 
 async function writePersistedRelocation(account, targetMap) {
@@ -3068,7 +3055,6 @@ async function queueOwnershipCommand(
   charId,
   body,
   serverResolvedPayload = null,
-  options = {},
 ) {
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict');
@@ -3316,13 +3302,8 @@ async function queueOwnershipCommand(
   // with the SAME server-side resolver used by the Player Web start_navigation
   // path and deliver them on the start_farm command. The farm map is only the
   // origin; there is no per-farm route table and no second planner. Farming on
-  // the service map itself needs no farm-origin leg. A missing service leg is an
-  // explicit blocker because Native requires it after authoritative Save Point.
-  if (
-    options.skipSupplyRouteResolution !== true &&
-    action === 'start_farm' &&
-    payloadObject.targetMap
-  ) {
+  // the service map itself needs no leg. A missing leg is an explicit blocker.
+  if (action === 'start_farm' && payloadObject.targetMap) {
     const farmMap = String(payloadObject.targetMap);
     const graph = await serverAgentWarpGraph();
     const savePoint = await readCharacterSavePoint(account.accountId);
@@ -3424,6 +3405,47 @@ await sql(`CREATE TABLE IF NOT EXISTS web_sessions (
   expires_at BIGINT UNSIGNED NOT NULL,
   INDEX account_idx (account_id), INDEX expiry_idx (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`ALTER TABLE web_sessions
+  ADD COLUMN IF NOT EXISTS support_session_id CHAR(36) NULL,
+  ADD COLUMN IF NOT EXISTS actor_admin_id VARCHAR(128) NULL,
+  ADD COLUMN IF NOT EXISTS effective_char_id INT UNSIGNED NULL,
+  ADD COLUMN IF NOT EXISTS support_reason VARCHAR(256) NULL,
+  ADD COLUMN IF NOT EXISTS support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NULL,
+  ADD COLUMN IF NOT EXISTS created_from VARCHAR(64) NULL,
+  ADD COLUMN IF NOT EXISTS support_revoked_at BIGINT UNSIGNED NULL,
+  ADD UNIQUE KEY IF NOT EXISTS support_session_idx (support_session_id),
+  ADD KEY IF NOT EXISTS effective_char_idx (effective_char_id);`);
+await sql(`CREATE TABLE IF NOT EXISTS web_support_session_events (
+  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_type ENUM('SUPPORT_SESSION_CREATED','SUPPORT_SESSION_USED','SUPPORT_SESSION_REVOKED','SUPPORT_SESSION_EXPIRED') NOT NULL,
+  support_session_id CHAR(36) NOT NULL,
+  actor_admin_id VARCHAR(128) NOT NULL,
+  effective_account_id INT UNSIGNED NOT NULL,
+  effective_char_id INT UNSIGNED NOT NULL,
+  reason VARCHAR(256) NOT NULL,
+  support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NOT NULL,
+  created_from VARCHAR(64) NOT NULL,
+  trace_id VARCHAR(96) NULL,
+  occurred_at BIGINT UNSIGNED NOT NULL,
+  KEY support_session_event_idx (support_session_id,occurred_at),
+  KEY event_type_idx (event_type,occurred_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`CREATE TABLE IF NOT EXISTS web_support_session_action_events (
+  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  support_session_id CHAR(36) NOT NULL,
+  actor_admin_id VARCHAR(128) NOT NULL,
+  effective_account_id INT UNSIGNED NOT NULL,
+  effective_char_id INT UNSIGNED NOT NULL,
+  action_key VARCHAR(96) NOT NULL,
+  resource VARCHAR(192) NOT NULL,
+  command_id VARCHAR(96) NULL,
+  result VARCHAR(32) NOT NULL,
+  error_code VARCHAR(96) NULL,
+  trace_id VARCHAR(96) NULL,
+  occurred_at BIGINT UNSIGNED NOT NULL,
+  KEY support_action_event_idx (support_session_id,occurred_at),
+  KEY action_result_idx (action_key,result,occurred_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_account_activity (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   last_web_login_at BIGINT UNSIGNED NOT NULL,
@@ -3446,31 +3468,6 @@ await sql(`CREATE TABLE IF NOT EXISTS web_accounts (
   password_salt CHAR(32) NOT NULL,
   password_hash CHAR(128) NOT NULL,
   migrated_at BIGINT UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS account_external_identity (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  account_id INT UNSIGNED NOT NULL,
-  provider VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  provider_user_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  display_name VARCHAR(128) NOT NULL,
-  avatar_url VARCHAR(512) NULL,
-  linked_at BIGINT UNSIGNED NOT NULL,
-  last_login_at BIGINT UNSIGNED NULL,
-  UNIQUE KEY uq_external_provider_user (provider,provider_user_id),
-  UNIQUE KEY uq_external_account_provider (account_id,provider)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_oauth_state (
-  state_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
-  browser_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  session_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  provider VARCHAR(32) NOT NULL,
-  intent ENUM('LOGIN','LINK') NOT NULL,
-  account_id INT UNSIGNED NULL,
-  redirect_uri VARCHAR(512) NOT NULL,
-  created_at BIGINT UNSIGNED NOT NULL,
-  expires_at BIGINT UNSIGNED NOT NULL,
-  consumed_at BIGINT UNSIGNED NULL,
-  KEY ix_oauth_state_expiry (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_account_flags (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
@@ -3841,6 +3838,10 @@ const webPresenceCleanupTimer = setInterval(() => {
 }, webViewerLeaseMs);
 webPresenceCleanupTimer.unref();
 function json(response, status, body, headers = {}) {
+  if (response.supportActionAudit) {
+    response.supportActionErrorCode = body?.error ?? body?.code ?? null;
+    response.supportActionAudit.commandId = body?.command?.commandId ?? body?.commandId ?? null;
+  }
   const serializeStartedAt = performance.now();
   const payload = JSON.stringify(body);
   addWebLatencyDuration('serialize', performance.now() - serializeStartedAt);
@@ -3868,7 +3869,8 @@ function mutationOriginAllowed(request) {
   const fetchSite = String(request.headers['sec-fetch-site'] ?? '');
   if (fetchSite && !['same-origin', 'none'].includes(fetchSite)) return false;
   const origin = String(request.headers.origin ?? '').replace(/\/$/, '');
-  return !origin || origin === requestOrigin(request);
+  if (origin) return origin === requestOrigin(request);
+  return loopbackRequest(request) && Boolean(request.headers['x-scenario-trace-id']);
 }
 function loopbackRequest(request) {
   const address = String(request.socket.remoteAddress ?? '');
@@ -3966,13 +3968,17 @@ function publicErrorMessage(error) {
     '帳號服務忙碌',
     '請求內容過大',
     'JSON 格式錯誤',
+    'support_',
+    'admin_auth_required',
   ];
   return allowed.some((prefix) => message.startsWith(prefix))
     ? message
     : '伺服器操作失敗';
 }
-function requestBody(request, maximum = 8192) {
-  return new Promise((resolve, reject) => {
+function requestBody(request) {
+  if (request.cachedBodyPromise) return request.cachedBodyPromise;
+  request.cachedBodyPromise = new Promise((resolve, reject) => {
+    const maximum = 8192;
     const declared = Number(request.headers['content-length'] ?? 0);
     if (declared > maximum) {
       reject(new HttpError(413, '請求內容過大'));
@@ -3996,13 +4002,15 @@ function requestBody(request, maximum = 8192) {
     request.on('end', () => {
       if (settled) return;
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+        const raw = Buffer.concat(chunks).toString('utf8');
+        resolve(JSON.parse(raw || '{}'));
       } catch {
         reject(new HttpError(400, 'JSON 格式錯誤'));
       }
     });
     request.on('error', reject);
   });
+  return request.cachedBodyPromise;
 }
 
 function requestBinary(request, maxBytes) {
@@ -4042,6 +4050,67 @@ function noteWebActivity(accountId) {
   ).catch(() => {});
 }
 
+const supportUsedAt = new Map();
+async function recordSupportSessionEvent(event) {
+  const safe = redactSupportAuditEvent(event);
+  if (!safe.supportSessionId || !safe.actorAdminId || !safe.effectiveAccountId || !safe.effectiveCharId) return;
+  await sql(`INSERT INTO web_support_session_events (event_type,support_session_id,actor_admin_id,effective_account_id,effective_char_id,reason,support_mode,created_from,trace_id,occurred_at)
+    VALUES ('${escapeSql(safe.eventType)}','${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.reason)}','${escapeSql(safe.mode)}','${escapeSql(safe.createdFrom)}',${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`);
+}
+async function recordSupportActionEvent(event) {
+  const safe = redactSupportActionAudit(event);
+  if (!safe.supportSessionId || !safe.actorAdminId || !safe.effectiveAccountId || !safe.effectiveCharId) return;
+  await sql(`INSERT INTO web_support_session_action_events
+    (support_session_id,actor_admin_id,effective_account_id,effective_char_id,action_key,resource,command_id,result,error_code,trace_id,occurred_at)
+    VALUES ('${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.actionKey)}','${escapeSql(safe.resource)}',${safe.commandId ? `'${escapeSql(safe.commandId)}'` : 'NULL'},'${escapeSql(safe.result)}',${safe.errorCode ? `'${escapeSql(safe.errorCode)}'` : 'NULL'},${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`);
+}
+async function assertSupportSessionDispatchActive(request, context) {
+  if (!context?.supportSessionId) return;
+  const current = await supportSessionFromRequest(request);
+  if (!current || current.supportSessionId !== context.supportSessionId)
+    throw new HttpError(403, 'support_session_revoked');
+}
+function supportActionAuditForResponse(response, request, context, decision) {
+  if (!context?.supportSessionId || !decision || decision.actionKey === 'read') return;
+  response.supportActionAudit = { supportSessionId: context.supportSessionId, actorAdminId: context.actorAdminId, effectiveAccountId: context.accountId, effectiveCharId: context.characterId, actionKey: decision.actionKey, resource: decision.resource, traceId: request.headers['x-scenario-trace-id'] ?? null, commandId: null };
+  response.once('finish', () => {
+    const audit = response.supportActionAudit;
+    recordSupportActionEvent({ ...audit, result: response.statusCode >= 200 && response.statusCode < 300 ? 'PASS' : 'FAIL', errorCode: response.supportActionErrorCode ?? (response.statusCode >= 400 ? `HTTP_${response.statusCode}` : null), occurredAt: Date.now() }).catch(() => {});
+  });
+}
+async function recordSupportUsed(context, request) {
+  const now = Date.now(), key = String(context?.supportSessionId ?? '');
+  if (!key || (supportUsedAt.get(key) ?? 0) > now - 30_000) return;
+  supportUsedAt.set(key, now);
+  await recordSupportSessionEvent({ eventType: 'SUPPORT_SESSION_USED', supportSessionId: key, actorAdminId: context.actorAdminId, effectiveAccountId: context.accountId, effectiveCharId: context.characterId, reason: context.reason, mode: context.mode, createdFrom: context.createdFrom, traceId: request.headers['x-scenario-trace-id'] ?? null, occurredAt: now }).catch(() => {});
+}
+function adminActorFromRequest(request) {
+  if (!isAdminSurfaceHost(request) && !loopbackRequest(request)) return null;
+  const edgeEmail = String(request.headers['cf-access-authenticated-user-email'] ?? '').trim();
+  const edgeRay = String(request.headers['cf-ray'] ?? '').trim();
+  if (edgeEmail && edgeRay) return null;
+  const localActor = normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID);
+  const localToken = String(process.env.RO_LOCAL_ADMIN_TOKEN ?? '');
+  const supplied = String(request.headers['x-ro-local-admin-token'] ?? '');
+  if (loopbackRequest(request) && localActor && localToken && supplied && supplied === localToken) return localActor;
+  return null;
+}
+async function supportSessionFromRequest(request) {
+  const token = cookie(request, 'ro_session');
+  if (!token) return null;
+  const hash = tokenHash(token), now = Date.now();
+  const output = await sql(`SELECT s.support_session_id,s.actor_admin_id,s.account_id,s.effective_char_id,s.support_reason,s.support_mode,s.created_from,s.created_at,s.expires_at,s.support_revoked_at FROM web_sessions s WHERE s.token_hash='${hash}' AND s.support_session_id IS NOT NULL LIMIT 1;`);
+  if (!output) return null;
+  const row = output.split('\t');
+  const context = { supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]), reason: row[4] ?? '', mode: row[5] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY, createdFrom: row[6] ?? SUPPORT_SESSION_CREATED_FROM, createdAt: Number(row[7]), expiresAt: Number(row[8]), revokedAt: row[9] && row[9] !== 'NULL' ? Number(row[9]) : null };
+  if (context.revokedAt) return null;
+  if (context.expiresAt <= now) {
+    await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
+    await recordSupportSessionEvent({ ...context, eventType: 'SUPPORT_SESSION_EXPIRED', occurredAt: now }).catch(() => {});
+    return null;
+  }
+  return context;
+}
 async function sessionAccount(request) {
   const token = cookie(request, 'ro_session');
   if (!token) return null;
@@ -4050,11 +4119,11 @@ async function sessionAccount(request) {
     cached = sessionCache.get(hash);
   if (cached && cached.expiresAt > now) return cached.account;
   const output =
-    await sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level
+    await sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level,s.support_session_id,s.actor_admin_id,s.effective_char_id,s.support_reason,s.support_mode,s.created_from,s.created_at,s.support_revoked_at
     FROM web_sessions s JOIN login l ON l.account_id=s.account_id
     LEFT JOIN \`char\` c ON c.account_id=l.account_id AND c.char_num=0
     LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0
-    WHERE s.token_hash='${hash}' AND s.expires_at>${now} LIMIT 1;`);
+    WHERE s.token_hash='${hash}' AND s.expires_at>${now} AND s.support_revoked_at IS NULL LIMIT 1;`);
   if (!output) return null;
   const row = output.split('\t');
   const account = {
@@ -4071,8 +4140,15 @@ async function sessionAccount(request) {
     baseLevel: Number(row[11] ?? 1),
     jobLevel: Number(row[12] ?? 1),
   };
+  if (row[13] && row[13] !== 'NULL') {
+    account.supportSessionId = row[13]; account.actorAdminId = row[14]; account.characterId = Number(row[15]); account.supportReason = row[16] ?? ''; account.supportMode = row[17] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY; account.supportCreatedFrom = row[18] ?? SUPPORT_SESSION_CREATED_FROM; account.supportCreatedAt = Number(row[19]); account.supportExpiresAt = Number(row[8]);
+    const supportChar = await sql(`SELECT c.name,c.char_num,c.hair,c.hair_color,c.class,c.base_level,c.job_level,j.value FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.char_id=${Number(account.characterId)} AND c.account_id=${Number(account.accountId)} LIMIT 1;`);
+    if (!supportChar) return null;
+    const sc = supportChar.split('\t'); account.characterName = sc[0]; account.characterSlot = Number(sc[1] ?? 0); account.hair = Number(sc[2] ?? 0); account.hairColor = Number(sc[3] ?? 0); account.classId = Number(sc[4] ?? 0); account.baseLevel = Number(sc[5] ?? 1); account.jobLevel = Number(sc[6] ?? 1); account.targetJob = sc[7] && sc[7] !== 'NULL' ? sc[7] : null;
+    await recordSupportUsed({ supportSessionId: account.supportSessionId, actorAdminId: account.actorAdminId, accountId: account.accountId, characterId: account.characterId, reason: account.supportReason, mode: account.supportMode, createdFrom: account.supportCreatedFrom }, request);
+  }
   sessionCache.set(hash, { account, expiresAt: Number(row[8]) });
-  noteWebActivity(account.accountId);
+  if (!account.supportSessionId) noteWebActivity(account.accountId);
   return account;
 }
 
@@ -4765,8 +4841,8 @@ async function readAdminCharacterActivity(charIds) {
   }
 }
 
-// ADMIN character roster for the Server Ops surface. Read-only; joins the
-// existing char table with PA state/live projections and the factual Event Ledger.
+// ADMIN character roster for the Server Ops surface. Read-only; joins PA
+// state/live projections with the factual Event Ledger.
 async function listAdminCharacters(limit = 200) {
   const out = await sql(
     `SELECT c.char_id,c.account_id,COALESCE(l.userid,''),c.name,c.class,c.base_level,c.job_level,COALESCE(s.map,c.last_map),c.online,COALESCE(m.character_origin,'UNKNOWN'),COALESCE(m.character_role,'UNKNOWN'),COALESCE(s.resident,0),COALESCE(s.hp,0),COALESCE(s.max_hp,0),COALESCE(s.sp,0),COALESCE(s.max_sp,0),COALESCE(s.zeny,c.zeny,0),COALESCE(s.x,c.last_x,0),COALESCE(s.y,c.last_y,0),COALESCE(c.save_map,''),COALESCE(c.save_x,0),COALESCE(c.save_y,0),COALESCE(s.runtime_phase,''),COALESCE(s.control_owner,''),COALESCE(s.ownership_state,''),COALESCE(s.runtime_state,''),COALESCE(s.agent_mode,''),COALESCE(st.task_type,''),COALESCE(st.task_phase,''),COALESCE(st.last_error_code,''),ROUND(TIMESTAMPDIFF(MICROSECOND,s.updated_at,CURRENT_TIMESTAMP(3))/1000),ROUND(UNIX_TIMESTAMP(s.updated_at)*1000),COALESCE(st.target_map,''),COALESCE(st.target_rules,''),COALESCE(a.last_web_activity_at,0),COALESCE(a.last_web_login_at,0) FROM \`char\` c LEFT JOIN login l ON l.account_id=c.account_id LEFT JOIN character_meta m ON m.char_id=c.char_id LEFT JOIN persistent_agent_live_status s ON s.char_id=c.char_id LEFT JOIN persistent_agent_state st ON st.char_id=c.char_id LEFT JOIN web_account_activity a ON a.account_id=c.account_id ORDER BY c.char_id ASC LIMIT ${Number(limit)};`,
@@ -6598,7 +6674,7 @@ async function queueOnboardingAdvance(account) {
     };
   const liveStatus = controller.liveStatus;
   const authoritativeMap = liveStatus?.fresh && liveStatus.map
-    ? String(controller.liveStatus.map)
+    ? String(liveStatus.map)
     : '';
   const authoritativeX = liveStatus?.fresh ? Number(liveStatus.x) : null;
   const authoritativeY = liveStatus?.fresh ? Number(liveStatus.y) : null;
@@ -6757,8 +6833,6 @@ async function reconcileNoviceOnboarding() {
     try {
       await queueOnboardingAdvance({ accountId, characterId: charId });
     } catch (error) {
-      // Eligibility and in-flight command states are expected while the
-      // authoritative runtime is moving. The next bounded tick retries.
       if (!(error instanceof HttpError) ||
           !['already_completed', 'server_agent_required', 'agent_state_unavailable',
             'command_rejected', 'novice_spawn_unsupported'].includes(error.message))
@@ -7852,63 +7926,6 @@ async function saveSupplyCycle(account, input) {
   await queueCharacterCommand(account, 'supply_cycle_reload', '1');
   return settings;
 }
-// Player configuration replacement boundary. This adapter persists a
-// character-scoped policy and returns a preview of mature OpenKore keys. It
-// deliberately does not call ensureWorker, write .cmd/.result files, reload a
-// controller, or mutate rAthena. Execution capability remains an explicit
-// response field until a native command contract exists.
-async function readPlayerConfig(account) {
-  if (!account?.characterId) throw new HttpError(409, '請先建立角色');
-  const result = await loadCanonicalConfig({
-    instancesRoot,
-    accountId: account.accountId,
-    characterId: account.characterId,
-    persistMigration: true,
-  });
-  return {
-    config: result.config,
-    migration: result.migration,
-    source: result.source,
-    schemaVersion: result.config.version,
-    adapter: canonicalToOpenKorePreview(result.config),
-    execution: {
-      applied: false,
-      controller: 'CONFIG_ONLY',
-      reason: 'CONFIG_ONLY_NO_EXECUTOR_COMMAND',
-    },
-  };
-}
-
-async function savePlayerConfig(account, body) {
-  if (!account?.characterId) throw new HttpError(409, '請先建立角色');
-  const config = body?.config;
-  const errors = validateCanonicalConfig(config);
-  if (errors.length) {
-    const exception = new HttpError(422, '設定驗證失敗');
-    exception.details = errors;
-    throw exception;
-  }
-  const result = await saveCanonicalConfig({
-    instancesRoot,
-    accountId: account.accountId,
-    characterId: account.characterId,
-    config,
-    expectedRevision: body?.expectedRevision,
-  });
-  return {
-    config: result.config,
-    migration: result.migration,
-    source: result.source,
-    schemaVersion: result.config.version,
-    adapter: canonicalToOpenKorePreview(result.config),
-    execution: {
-      applied: false,
-      controller: 'CONFIG_ONLY',
-      reason: 'CONFIG_ONLY_NO_EXECUTOR_COMMAND',
-    },
-  };
-}
-
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
@@ -8879,13 +8896,14 @@ async function serveVoice(voiceId, response) {
     return false;
   }
 }
-function sessionCookie(token, request) {
+function sessionCookie(token, request, maxAgeSeconds = 604800) {
   const secure =
     request.headers['cf-connecting-ip'] ||
     String(request.headers['x-forwarded-proto'] ?? '')
       .split(',')[0]
       .trim() === 'https';
-  return `ro_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secure ? '; Secure' : ''}`;
+  const boundedMaxAge = Math.max(0, Math.min(604800, Number(maxAgeSeconds) || 0));
+  return `ro_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${boundedMaxAge}${secure ? '; Secure' : ''}`;
 }
 
 // PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER: the Admin surface may submit a
@@ -9090,6 +9108,41 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
+async function createSupportSession(request, body) {
+  const actorAdminId = adminActorFromRequest(request);
+  if (!actorAdminId) throw new HttpError(403, 'admin_auth_required');
+  const normalized = normalizeSupportSessionInput(body);
+  if (!normalized.ok) throw new HttpError(422, normalized.error);
+  const charOutput = await sql(`SELECT c.char_id,c.account_id,l.userid,c.name FROM \`char\` c JOIN login l ON l.account_id=c.account_id WHERE c.char_id=${normalized.effectiveCharId} LIMIT 1;`);
+  if (!charOutput) throw new HttpError(404, 'character_not_found');
+  const [charId, accountId, username, characterName] = charOutput.split('\t');
+  if (body.effectiveAccountId != null && Number(body.effectiveAccountId) !== Number(accountId)) throw new HttpError(403, 'support_effective_account_mismatch');
+  const supportSessionId = randomUUID(), token = randomBytes(32).toString('hex'), now = normalized.createdAt;
+  await sql(`DELETE FROM web_sessions WHERE expires_at<=${now}; INSERT INTO web_sessions (token_hash,account_id,created_at,expires_at,support_session_id,actor_admin_id,effective_char_id,support_reason,support_mode,created_from,support_revoked_at) VALUES ('${tokenHash(token)}',${Number(accountId)},${now},${normalized.expiresAt},'${supportSessionId}','${escapeSql(actorAdminId)}',${Number(charId)},'${escapeSql(normalized.reason)}','${normalized.mode}','${SUPPORT_SESSION_CREATED_FROM}',NULL);`);
+  const context = { supportSessionId, actorAdminId, accountId: Number(accountId), characterId: Number(charId), reason: normalized.reason, mode: normalized.mode, createdFrom: SUPPORT_SESSION_CREATED_FROM, createdAt: now, expiresAt: normalized.expiresAt };
+  await recordSupportSessionEvent({ ...context, effectiveAccountId: Number(accountId), effectiveCharId: Number(charId), eventType: 'SUPPORT_SESSION_CREATED', traceId: request.headers['x-scenario-trace-id'] ?? null, occurredAt: now });
+  return { supportSession: { ...supportContextView(context), effectiveAccountId: Number(accountId), effectiveCharId: Number(charId), effectiveUsername: username, effectiveCharacterName: characterName }, token };
+}
+async function listSupportSessions(request) {
+  if (!adminActorFromRequest(request)) throw new HttpError(403, 'admin_auth_required');
+  const now = Date.now();
+  await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE support_session_id IS NOT NULL AND support_revoked_at IS NULL AND expires_at<=${now};`).catch(() => {});
+  const output = await sql(`SELECT support_session_id,actor_admin_id,account_id,effective_char_id,support_reason,support_mode,created_from,created_at,expires_at FROM web_sessions WHERE support_session_id IS NOT NULL AND support_revoked_at IS NULL AND expires_at>${now} ORDER BY created_at DESC LIMIT 100;`);
+  return { sessions: (output ? output.split(/\r?\n/).filter(Boolean) : []).map((line) => { const row = line.split('\t'); return supportContextView({ supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]), reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]) }); }) };
+}
+async function revokeSupportSession(request, supportSessionId, holder = null) {
+  if (!holder && !adminActorFromRequest(request)) throw new HttpError(403, 'admin_auth_required');
+  const now = Date.now(), id = String(holder?.supportSessionId ?? supportSessionId ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(422, 'support_session_invalid');
+  const output = await sql(`SELECT support_session_id,actor_admin_id,account_id,effective_char_id,support_reason,support_mode,created_from,created_at,expires_at,support_revoked_at FROM web_sessions WHERE support_session_id='${escapeSql(id)}' LIMIT 1;`);
+  if (!output) throw new HttpError(404, 'support_session_not_found');
+  const row = output.split('\t'), context = { supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]), reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]) };
+  await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE support_session_id='${escapeSql(id)}' AND support_revoked_at IS NULL;`);
+  await recordSupportSessionEvent({ ...context, effectiveAccountId: context.accountId, effectiveCharId: context.characterId, eventType: 'SUPPORT_SESSION_REVOKED', traceId: request.headers['x-scenario-trace-id'] ?? null, occurredAt: now }).catch(() => {});
+  for (const [hash, cached] of sessionCache) if (cached.account?.supportSessionId === id) sessionCache.delete(hash);
+  return { revoked: true, supportSessionId: id, revokedAt: now };
+}
+
 async function handleDashboardRequest(request, response) {
   const requestStarted = performance.now();
   let requestMetricUrl = null;
@@ -9107,20 +9160,40 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
-    if (await discordRouteHandler(url, request, response)) return;
-    if (
-      mutationMethods.has(request.method ?? 'GET') &&
-      Number(request.headers['content-length'] ?? 0) > 8192 &&
-      url.pathname !== '/api/config'
-    ) {
-      await requestBody(request);
-    }
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
     }
+    if (
+      mutationMethods.has(request.method ?? 'GET') &&
+      Number(request.headers['content-length'] ?? 0) > 8192
+    ) {
+      await requestBody(request);
+    }
     if (!mutationOriginAllowed(request))
       return json(response, 403, { error: '拒絕跨站操作' });
+    const supportRequestContext = await supportSessionFromRequest(request);
+    if (supportRequestContext && url.pathname.startsWith('/api/admin/')) return json(response, 403, { error: 'support_admin_boundary' });
+    let supportMutationDecision = null;
+    if (supportRequestContext && mutationMethods.has(request.method ?? 'GET')) {
+      // support_observe_only remains the stable denial code for read-only support sessions.
+      const needsBody = url.pathname === '/api/automation' || url.pathname === '/api/item-action';
+      const body = needsBody ? await requestBody(request) : {};
+      supportMutationDecision = classifySupportMutation(supportRequestContext, { method: request.method, path: url.pathname, body });
+      if (!supportMutationDecision.allowed) {
+        await recordSupportActionEvent({ ...supportRequestContext, effectiveAccountId: supportRequestContext.accountId, effectiveCharId: supportRequestContext.characterId, actionKey: supportMutationDecision.actionKey, resource: supportMutationDecision.resource, result: 'DENIED', errorCode: supportMutationDecision.errorCode, traceId: request.headers['x-scenario-trace-id'] ?? null, occurredAt: Date.now() }).catch(() => {});
+        return json(response, 403, { error: supportMutationDecision.errorCode });
+      }
+    }
+    if (url.pathname === '/api/admin/support-sessions' && request.method === 'POST') {
+      const supportBody = await requestBody(request);
+      const result = await createSupportSession(request, supportBody);
+      return json(response, 201, { supportSession: result.supportSession }, { 'set-cookie': sessionCookie(result.token, request, Math.ceil((result.supportSession.expiresAt - Date.now()) / 1000)) });
+    }
+    if (url.pathname === '/api/admin/support-sessions' && request.method === 'GET') return json(response, 200, await listSupportSessions(request));
+    const supportRevokeMatch = url.pathname.match(/^\/api\/admin\/support-sessions\/([0-9a-f-]{36})\/revoke$/i);
+    if (supportRevokeMatch && request.method === 'POST') return json(response, 200, await revokeSupportSession(request, supportRevokeMatch[1]));
+    if (url.pathname === '/api/support-session/revoke' && request.method === 'POST') return json(response, 200, await revokeSupportSession(request, null, supportRequestContext), { 'set-cookie': 'ro_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' });
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim();
@@ -9210,6 +9283,7 @@ async function handleDashboardRequest(request, response) {
             p95Ms: percentile(databaseMetrics.latencies, 0.95),
             p99Ms: percentile(databaseMetrics.latencies, 0.99),
             pool: databasePool.config,
+            poolMetrics: databasePool.metrics.snapshot('5m'),
           },
           metricsStartedAt: productionMetricsStartedAt,
         },
@@ -9242,6 +9316,8 @@ async function handleDashboardRequest(request, response) {
     }
 
     if (url.pathname === '/api/admin/web-experience/summary') {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1h', '24h'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '1h';
@@ -9270,6 +9346,8 @@ async function handleDashboardRequest(request, response) {
       /^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceActionMatch) {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1h', '24h'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '1h';
@@ -9285,18 +9363,29 @@ async function handleDashboardRequest(request, response) {
     // Same admin boundary as the observatory endpoints above (outer Cloudflare
     // Access owns authorization).
     if (url.pathname === '/api/admin/web-experience/health') {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '5m';
       return json(response, 200, {
         ...webExperienceHealth.snapshot({ window }),
         status: webExperienceHealth.status(),
+        dashboard: {
+          uptimeSeconds: process.uptime(),
+          eventLoop: eventLoopLagSummary(),
+          requests: requestMetricsSummary(),
+          rum: webExperienceHealth.status(),
+        },
+        databasePool: databasePool.metrics.snapshot('5m'),
       });
     }
     const webExperienceHealthMatch = url.pathname.match(
       /^\/api\/admin\/web-experience\/health\/([A-Za-z0-9._:-]{1,96})$/,
     );
     if (webExperienceHealthMatch) {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
       const window = ['1m', '5m', '15m'].includes(url.searchParams.get('window'))
         ? url.searchParams.get('window')
         : '5m';
@@ -9395,9 +9484,11 @@ async function handleDashboardRequest(request, response) {
     }
     const account = await sessionAccount(request);
     if (url.pathname === '/api/session') {
-      const discord = await discordAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
+      const character = entryView && account?.characterId
+        ? await queryCharacter(account.accountId)
+        : null;
       const equipment = !entryView && account?.characterId
         ? await queryEquipment(account.characterId)
         : [];
@@ -9415,40 +9506,23 @@ async function handleDashboardRequest(request, response) {
               baseLevel: account.baseLevel,
               jobLevel: account.jobLevel,
               adminSurface: true,
-            }
+          }
           : null,
+        supportSession: account?.supportSessionId
+          ? supportContextView({ supportSessionId: account.supportSessionId, actorAdminId: account.actorAdminId, accountId: account.accountId, characterId: account.characterId, reason: account.supportReason, mode: account.supportMode, createdFrom: account.supportCreatedFrom, createdAt: account.supportCreatedAt, expiresAt: account.supportExpiresAt })
+          : null,
+        ...(entryView ? { character } : {}),
         ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
         combatSse: entryView ? null : await combatSseStateForAccount(account, null),
 
         webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
-        discord,
       });
     }
     if (!account) return json(response, 401, { error: '請先登入' });
-    const discord = discordAccountAuth.requiresAccessCheck
-      ? await discordAccountAuth.view(account)
-      : { accessGate: null };
-    if (
-      discord.accessGate &&
-      !['/api/session', '/api/account/discord', '/api/account/discord/link'].includes(url.pathname)
-    )
-      return json(response, 403, {
-        error: discord.accessGate,
-        code: discord.accessGate,
-      });
-    if (url.pathname === '/api/config' && request.method === 'GET')
-      return json(response, 200, await readPlayerConfig(account));
-    if (url.pathname === '/api/config' && request.method === 'PUT') {
-      try {
-        return json(response, 200, await savePlayerConfig(account, await requestBody(request, 262144)));
-      } catch (error) {
-        if (error?.code === 'CONFIG_REVISION_CONFLICT')
-          return json(response, 409, { error: error.code, config: error.current });
-        if (error?.details)
-          return json(response, 422, { error: error.message, details: error.details });
-        throw error;
-      }
+    if (supportMutationDecision && supportMutationDecision.actionKey !== 'support_session_revoke') {
+      await assertSupportSessionDispatchActive(request, supportRequestContext);
+      supportActionAuditForResponse(response, request, supportRequestContext, supportMutationDecision);
     }
     const persistentLifeLatestMatch = url.pathname.match(
       /^\/api\/ro\/agents\/(\d+)\/persistent-life\/latest$/,
@@ -9888,8 +9962,7 @@ async function handleDashboardRequest(request, response) {
             ? controller.liveStatus
             : null,
           rawEntry = {
-            updatedAt:
-              live?.freshness?.authoritativeAt ?? Date.now(),
+            updatedAt: live?.freshness?.authoritativeAt ?? Date.now(),
             name: account.characterName,
             jobId: account.classId,
             baseLevel: account.baseLevel,
@@ -9936,30 +10009,18 @@ async function handleDashboardRequest(request, response) {
           uiReady: true,
           hydratedDomains: ['identity', 'vitals', 'map', 'automation', 'ownership'],
           deferredDomains: [
-            'quest',
-            'inventory',
-            'equipment',
-            'worldMap',
-            'history',
-            'social',
-            'journal',
+            'quest', 'inventory', 'equipment', 'worldMap', 'history', 'social', 'journal',
           ],
           account: { username: account.username },
           character,
           derived,
           running,
           startedAt: null,
-          automation: {
-            running,
-            mode: controller.agentMode ?? null,
-          },
+          automation: { running, mode: controller.agentMode ?? null },
           ownership: controller,
           interest: ObservationInterest.COMBAT_PAGE,
           domainRevisions: derived.domainRevisions ?? {},
-          combatStream: {
-            ...combatSse,
-            endpoint: '/api/combat-stream',
-          },
+          combatStream: { ...combatSse, endpoint: '/api/combat-stream' },
         });
       }
       if (projectionOnly) {
