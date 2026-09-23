@@ -42,14 +42,14 @@ assert.equal(adminActorFromRequest(request('127.0.0.1:8788',
 assert.equal(adminActorFromRequest(request('admin.g8land.com',
   { 'cf-access-authenticated-user-email': 'forged@example.invalid', 'cf-ray': 'forged' })), null);
 
-const gateStart = source.indexOf("if (url.pathname.startsWith('/api/admin/') && !adminActorFromRequest(request)) {");
+const gateStart = source.indexOf("if (url.pathname.startsWith('/api/admin/') &&\n        !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {");
 assert.ok(gateStart > 0, 'shared Admin gate missing');
 const gateEnd = source.indexOf("if (!url.pathname.startsWith('/api/'))", gateStart);
 assert.ok(gateEnd > gateStart);
 const gate = source.slice(gateStart, gateEnd);
 const authorize = runInNewContext(
   `(function(request, pathname) { const url = { pathname }; const response = {}; ${gate} return 200; })`,
-  { adminActorFromRequest, loopbackRequest, json: (_response, status) => status },
+  { adminActorFromRequest, isAdminSurfaceHost, loopbackRequest, json: (_response, status) => status },
 );
 const adminDataPaths = [
   '/api/admin/web-experience/summary',
@@ -62,8 +62,13 @@ for (const path of adminDataPaths) {
   assert.equal(authorize(request('play.g8land.com'), path), 404, path);
   assert.equal(authorize(player, path), 404, path);
   assert.equal(authorize(support, path), 404, path);
-  assert.equal(authorize(adminHost, path), 404, path);
+  assert.equal(authorize(adminHost, path), 200, path);
   assert.equal(authorize(request('admin.fake.example'), path), 404, path);
+  assert.equal(authorize(request('play.g8land.com', {
+    'x-forwarded-host': 'admin.g8land.com',
+    'cf-access-authenticated-user-email': 'forged@example.invalid',
+    'cf-ray': 'forged',
+  }), path), 404, path);
   assert.equal(authorize(localAdmin, path), 200, path);
 }
 const status = '/api/admin/server/status';
@@ -72,7 +77,7 @@ assert.match(controlPlane, /fetch\(`http:\/\/127\.0\.0\.1:\$\{dashboardPort\}\$\
 assert.equal(authorize(request('127.0.0.1:8788'), status), 403);
 assert.equal(authorize(request('127.0.0.1:8788', { 'x-ro-local-admin-token': 'invalid' }), status), 403);
 assert.equal(authorize(request('play.g8land.com', {}, '203.0.113.10'), status), 404);
-assert.equal(authorize(request('admin.g8land.com', {}, '203.0.113.10'), status), 404);
+assert.equal(authorize(adminHost, status), 200);
 assert.equal(authorize(request('127.0.0.1:8788', {}, '127.0.0.1', 'POST'), status), 404);
 assert.equal(authorize(request('127.0.0.1:8788'), '/api/admin/server/restart'), 404);
 assert.equal(authorize(localAdmin, status), 200);
@@ -80,7 +85,8 @@ assert.equal(authorize(player, '/api/session'), 200);
 assert.ok(source.indexOf(gate) < source.indexOf('const supportRequestContext = await supportSessionFromRequest(request)'));
 assert.ok(source.indexOf(gate) < source.indexOf('const snapshot = await opsControlPlane.buildStatus()'));
 assert.ok(source.indexOf(gate) < source.indexOf("url.pathname === '/api/admin/web-experience/summary'"));
-assert.match(source, /pathname\.startsWith\('\/admin\/'\) && !adminActorFromRequest\(request\)/);
-assert.match(source, /adminSurface: Boolean\(adminActorFromRequest\(request\)\)/);
+assert.match(source, /pathname\.startsWith\('\/admin\/'\) &&\s*!isAdminSurfaceHost\(request\) && !adminActorFromRequest\(request\)/);
+assert.match(source, /adminSurface: isAdminSurfaceHost\(request\)/);
+assert.match(source, /supportRequestContext && url\.pathname\.startsWith\('\/api\/admin\/'\).*support_admin_boundary/);
 assert.match(playerUi, /syncAdminSurfaceLink\(state\.account\?\.adminSurface === true\)/);
 console.log('RECOVERED_PUBLIC_ADMIN_BOUNDARY_SOURCE_PASS');
