@@ -8835,10 +8835,13 @@ function isAdminSurfaceHost(request) {
   const host = String(request?.headers?.host ?? '')
     .split(':')[0]
     .toLowerCase();
-  return adminSurfaceHosts.has(host) || host.startsWith('admin.');
+  return adminSurfaceHosts.has(host);
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
+  if (pathname.startsWith('/admin/') &&
+      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+    return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
   // /admin/ instead of / (which 404s and leaves the page stuck at 載入中).
@@ -9160,6 +9163,10 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    // Public tunnel traffic is loopback too; check Admin host or local actor first.
+    if (url.pathname.startsWith('/api/admin/') &&
+        !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+      return json(response, 404, { error: 'not_found' });
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
@@ -9505,7 +9512,7 @@ async function handleDashboardRequest(request, response) {
               hairColor: account.hairColor,
               baseLevel: account.baseLevel,
               jobLevel: account.jobLevel,
-              adminSurface: true,
+              adminSurface: isAdminSurfaceHost(request),
           }
           : null,
         supportSession: account?.supportSessionId
