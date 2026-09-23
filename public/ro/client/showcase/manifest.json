@@ -29197,6 +29197,2660 @@
           ]
         ]
       }
+    },
+    "knight-male": {
+      "stand": {
+        "src": "/ro/client/showcase/body/knight-male-stand.png?v=0e8763e39f17cc8c&b=2",
+        "frameCounts": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "columns": 3,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": 0,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -61,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -61,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -5,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -62,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 10,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -62,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -77,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -77,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -10,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -80,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 6,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -78,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -61,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "walk": {
+        "src": "/ro/client/showcase/body/knight-male-walk.png?v=263e261e85eb61bf&b=2",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": 0,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -59,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -60,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 10,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -77,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -77,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -76,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -77,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -77,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -76,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -9,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -77,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -77,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -76,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -60,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -61,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "sit": {
+        "src": "/ro/client/showcase/body/knight-male-sit.png?v=cb339c3bedd0a47f&b=2",
+        "frameCounts": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "columns": 3,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": 0,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -38,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -38,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -5,
+              "offsetY": -39,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -39,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 10,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -41,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -56,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -10,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -40,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -58,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 6,
+              "offsetY": -40,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -39,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -56,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -39,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -39,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "attack": {
+        "src": "/ro/client/showcase/body/knight-male-attack.png?v=f81c698595259506&b=2",
+        "frameCounts": [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "columns": 6,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -3,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -59,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -3,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -59,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 8,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 8,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -7,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -7,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 4,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -59,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 4,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -59,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "bowAttack": {
+        "src": "/ro/client/showcase/body/knight-male-bowAttack.png?v=16398256c337511d&b=2",
+        "frameCounts": [
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9
+        ],
+        "columns": 9,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": 3,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -12,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -42,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 3,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -12,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -42,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -41,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 22,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 24,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -86,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 22,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 24,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -86,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -21,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -23,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -86,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -21,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -23,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -86,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -2,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 13,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -42,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -2,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 13,
+              "offsetY": -64,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -42,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -41,
+              "other": 0
+            }
+          ]
+        ]
+      }
+    },
+    "knight-female": {
+      "stand": {
+        "src": "/ro/client/showcase/body/knight-female-stand.png?v=56da6864f9114f78&b=2",
+        "frameCounts": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "columns": 3,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": 2,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -57,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -3,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -57,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 12,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -57,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -57,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 12,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -11,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 4,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -11,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -58,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "walk": {
+        "src": "/ro/client/showcase/body/knight-female-walk.png?v=2e7be438c9a2b127&b=2",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -56,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -3,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -55,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -54,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -54,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -70,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -10,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -54,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -54,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -55,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "sit": {
+        "src": "/ro/client/showcase/body/knight-female-sit.png?v=39d00e01a66d9802&b=2",
+        "frameCounts": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "columns": 3,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -1,
+              "offsetY": -37,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -38,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -6,
+              "offsetY": -37,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -37,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 12,
+              "offsetY": -54,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -38,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -54,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -38,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 10,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": -11,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -56,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -10,
+              "offsetY": -54,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -53,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": -11,
+              "offsetY": -54,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 6,
+              "offsetY": -38,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -37,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -38,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "attack": {
+        "src": "/ro/client/showcase/body/knight-female-attack.png?v=b0c83492306d55e1&b=2",
+        "frameCounts": [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "columns": 6,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -57,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -57,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 9,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 9,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -8,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -8,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -57,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -60,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -57,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "bowAttack": {
+        "src": "/ro/client/showcase/body/knight-female-bowAttack.png?v=fd036d0e6f8e21f9&b=2",
+        "frameCounts": [
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9
+        ],
+        "columns": 9,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -36,
+              "other": 0
+            },
+            {
+              "offsetX": -27,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -36,
+              "other": 0
+            },
+            {
+              "offsetX": -27,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": -28,
+              "offsetY": -35,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 8,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -66,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 8,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -66,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -65,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -7,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -66,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -7,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -66,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -65,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -36,
+              "other": 0
+            },
+            {
+              "offsetX": 28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -36,
+              "other": 0
+            },
+            {
+              "offsetX": 28,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            },
+            {
+              "offsetX": 29,
+              "offsetY": -35,
+              "other": 0
+            }
+          ]
+        ]
+      }
     }
   },
   "hair": {
@@ -343235,8 +345889,8 @@
   "assetVersioning": {
     "strategy": "per-file-sha256-query",
     "hashPrefixLength": 16,
-    "buildEpoch": 1,
-    "uniqueAssets": 2490,
-    "references": 4550
+    "buildEpoch": 2,
+    "uniqueAssets": 2500,
+    "references": 4560
   }
 }

@@ -9832,6 +9832,9 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/session') {
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
+      const character = entryView && account?.characterId
+        ? await queryCharacter(account.accountId)
+        : null;
       const equipment = !entryView && account?.characterId
         ? await queryEquipment(account.characterId)
         : [];
@@ -9854,6 +9857,7 @@ async function handleDashboardRequest(request, response) {
         supportSession: supportRequestContext
           ? supportContextView(supportRequestContext)
           : null,
+        ...(entryView ? { character } : {}),
         ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
         combatSse: entryView ? null : await combatSseStateForAccount(account, null),

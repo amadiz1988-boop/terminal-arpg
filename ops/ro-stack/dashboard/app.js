@@ -357,6 +357,7 @@ const combatSounds = {
   playerDieThiefFemale: `${officialCombatSoundRoot}/die_thief_female.wav`,
   uiConfirm: `${officialCombatSoundRoot}/ui_confirm.wav`,
   uiCancel: `${officialCombatSoundRoot}/ui_cancel.wav`,
+  uiOriginalButton: `${officialCombatSoundRoot}/ui_button_original.wav`,
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
@@ -430,13 +431,15 @@ const monsterSoundProfiles = Object.freeze({
     death: [],
   },
 });
+const uiSoundKeys = new Set(['uiConfirm', 'uiCancel', 'uiOriginalButton', 'uiOpen', 'uiClose']);
 const combatAudio = Object.fromEntries(
   Object.entries(combatSounds).map(([key, source]) => [
     key,
     Array.from({ length: 4 }, () => {
       const audio = new Audio(source);
-      audio.preload = 'none';
+      audio.preload = uiSoundKeys.has(key) ? 'auto' : 'none';
       audio.setAttribute('playsinline', '');
+      if (uiSoundKeys.has(key)) audio.load();
       return audio;
     }),
   ]),
@@ -686,6 +689,7 @@ let authenticated = false,
   minimapFrame = null,
   minimapTerrain = null,
   minimapTerrainKey = '',
+  minimapOriginalManager = null,
   minimapTracks = new Map(),
   minimapMotionLastMap = '',
   minimapMotionLastAuthoritativeAt = null,
@@ -2555,9 +2559,8 @@ function rotateShowcase(step) {
   selectShowcaseAction('stand', remaining);
 }
 
-async function loadCharacterShowcase() {
-  if (characterShowcase.manifest) return characterShowcase.manifest;
-  if (!characterShowcase.loading) {
+async function loadCharacterShowcase({ preload = true } = {}) {
+  if (!characterShowcase.loading && !characterShowcase.manifest) {
     characterShowcase.loading = fetch('/ro/client/showcase/manifest.json', {
       cache: 'no-store',
     })
@@ -2567,12 +2570,113 @@ async function loadCharacterShowcase() {
       })
       .then((manifest) => {
         characterShowcase.manifest = manifest;
-        void preloadCharacterShowcase();
         return manifest;
       })
       .catch(() => null);
   }
-  return characterShowcase.loading;
+  const manifest = characterShowcase.manifest ?? (await characterShowcase.loading);
+  if (preload && manifest) await preloadCharacterShowcase();
+  return manifest;
+}
+
+async function preloadCharacterSelectionFrame(character) {
+  if (!characterShowcase.manifest) return false;
+  const layers = rankingLayerAsset(
+    {
+      classId: character.classId,
+      appearance: character,
+      equipment: character.equipment ?? [],
+    },
+    'stand',
+  );
+  if (!layers.body?.src || !layers.hair?.src) return false;
+  const sources = new Set();
+  for (const asset of Object.values(layers)) {
+    for (const source of [asset?.src, asset?.backSrc, asset?.frontSrc])
+      if (source) sources.add(source);
+  }
+  await Promise.all([...sources].map(preloadShowcaseSource));
+  return true;
+}
+
+function setAuthLoading(visible, message = '登入中，請稍候……') {
+  const loading = $('#authLoading');
+  if (!loading) return;
+  loading.classList.toggle('hidden', !visible);
+  loading.setAttribute('aria-busy', String(visible));
+  $('#authLoadingMessage').textContent = message;
+}
+
+async function prepareCharacterSelectionCore(character) {
+  characterShowcase.character = character;
+  characterShowcase.equipment = character.equipment ?? [];
+  let paperdollReady = false;
+  try {
+    await loadCharacterSelectionAssets();
+    await loadCharacterShowcase({ preload: false });
+    paperdollReady = await preloadCharacterSelectionFrame(character);
+  } catch {
+    paperdollReady = false;
+  }
+  if (!paperdollReady) await preloadShowcaseSource(bodyAsset(character));
+  const selectPaperdoll = $('#selectPaperdoll');
+  selectPaperdoll.style.backgroundImage = paperdollReady
+    ? ''
+    : `url("${bodyAsset(character)}")`;
+  selectPaperdoll.style.backgroundPosition = 'center bottom';
+  selectPaperdoll.style.backgroundRepeat = 'no-repeat';
+  paintRankingCharacter(
+    selectPaperdoll,
+    {
+      classId: character.classId,
+      appearance: character,
+      equipment: character.equipment ?? [],
+    },
+    'stand',
+    0,
+  );
+  return true;
+}
+
+function renderCharacterSelectionSummary(character) {
+  const value = (input, fallback = '未提供') =>
+    input === null || input === undefined || input === ''
+      ? fallback
+      : Number.isFinite(Number(input))
+        ? Number(input).toLocaleString()
+        : String(input);
+  const baseExp = value(character.baseExp);
+  const jobExp = value(character.jobExp);
+  $('#selectCharacterExp').textContent = baseExp;
+  $('#selectCharacterJobExp').textContent = jobExp;
+  $('#selectCharacterJobExpDisplay').textContent = jobExp;
+  $('#selectCharacterHp').textContent = `${value(character.hp)} / ${value(character.maxHp)}`;
+  $('#selectCharacterSp').textContent = `${value(character.sp)} / ${value(character.maxSp)}`;
+  const stats = [
+    ['STR', character.str],
+    ['AGI', character.agi],
+    ['VIT', character.vit],
+    ['INT', character.int],
+    ['DEX', character.dex],
+    ['LUK', character.luk],
+  ];
+  $('#selectCharacterStats').textContent = stats
+    .map(([name, stat]) => `${name} ${value(stat)}`)
+    .join('　');
+  stats.forEach(([name, stat]) => {
+    const key = name[0] + name.slice(1).toLowerCase();
+    $(`#selectCharacter${key}`).textContent = value(stat);
+  });
+  $('#selectCharacterMap').textContent = value(character.map);
+  const zeny = value(character.zeny);
+  $('#selectCharacterZeny').textContent = zeny;
+  $('#selectCharacterZenyDisplay').textContent = zeny;
+  const weight =
+    character.weight === null || character.weight === undefined
+      ? '未提供'
+      : `${value(character.weight.current)} / ${value(character.weight.max)}`;
+  $('#selectCharacterWeight').textContent = weight;
+  $('#selectCharacterWeightDisplay').textContent = weight;
 }
 
 function setupCharacterShowcase() {
@@ -3341,12 +3445,13 @@ function unlockAudio(fromUserGesture = false) {
     $('#bgm')
       .play()
       .catch(() => {});
-  if (!fromUserGesture || $('#game').classList.contains('hidden')) return;
+  if (!fromUserGesture) return;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (AudioContextClass) {
     combatAudioContext ||= new AudioContextClass();
     if (combatAudioContext.state === 'suspended')
       void combatAudioContext.resume().catch(() => {});
+    for (const key of uiSoundKeys) void prepareCombatAudio(key);
   }
 }
 function setMusicContext(context) {
@@ -3370,6 +3475,11 @@ function setMusicContext(context) {
   unlockAudio();
 }
 function reportCombatSound(detail) {
+  if (detail.key === 'uiOriginalButton') {
+    const trace = (globalThis.roOriginalButtonSoundTrace ??= []);
+    trace.push({ started: detail.started, backend: detail.backend });
+    if (trace.length > 20) trace.shift();
+  }
   document.dispatchEvent(new CustomEvent('ro-combat-sound', { detail }));
 }
 function playCombatSound(
@@ -4126,8 +4236,58 @@ function parseFld2(bytes) {
     throw new Error('地圖尺寸不符');
   return { width, height, cells: bytes.slice(4) };
 }
+function originalMinimapApi() {
+  return globalThis.roOriginalMinimap ?? null;
+}
+function ensureOriginalMinimapManager() {
+  const api = originalMinimapApi();
+  if (!api) return null;
+  if (!minimapOriginalManager) {
+    minimapOriginalManager = api.createManager({
+      onChange: () => {
+        minimapTerrain = null;
+        minimapTerrainKey = '';
+        if (minimapLive && !minimapFrame)
+          minimapFrame = requestAnimationFrame(paintMinimap);
+      },
+    });
+    const canvas = $('#minimap');
+    canvas?.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        const direction = event.deltaY < 0 ? 2 : 0.5;
+        minimapOriginalManager.setZoom(
+          minimapOriginalManager.getZoom() * direction,
+        );
+      },
+      { passive: false },
+    );
+    globalThis.RO_MINIMAP_DEBUG = Object.freeze({
+      setMode(mode) {
+        return minimapOriginalManager.setMode(mode);
+      },
+      getMode() {
+        return minimapOriginalManager.getMode();
+      },
+      setZoom(zoom) {
+        return minimapOriginalManager.setZoom(zoom);
+      },
+      getZoom() {
+        return minimapOriginalManager.getZoom();
+      },
+      getState(map = minimapLive?.map) {
+        return minimapOriginalManager.state(map);
+      },
+    });
+  }
+  return minimapOriginalManager;
+}
 async function ensureMap(name) {
-  if (!name || mapFieldName === name) return;
+  if (!name) return;
+  const originalManager = ensureOriginalMinimapManager();
+  void originalManager?.load(name);
+  if (mapFieldName === name) return;
   mapFieldName = name;
   mapField = null;
   mapFieldError = '';
@@ -4375,8 +4535,17 @@ function updateMinimapTargets(live, options = {}) {
 function syncMinimapCanvas(canvas) {
   const available = Math.floor(canvas.parentElement.clientWidth - 12);
   if (available < 240) return;
+  const original = ensureOriginalMinimapManager()?.state(mapFieldName),
+    originalWidth = Number(original?.entry?.width),
+    originalHeight = Number(original?.entry?.height),
+    useOriginal =
+      original?.mode === 'RO_ORIGINAL' &&
+      Number.isFinite(originalWidth) &&
+      Number.isFinite(originalHeight),
+    naturalWidth = useOriginal ? originalWidth : mapField?.width,
+    naturalHeight = useOriginal ? originalHeight : mapField?.height;
   const width = available,
-    ratio = mapField ? mapField.height / mapField.width : 1,
+    ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1,
     height = Math.max(240, Math.round(width * ratio));
   canvas.style.height = `${height}px`;
   if (canvas.width !== width || canvas.height !== height) {
@@ -4386,28 +4555,20 @@ function syncMinimapCanvas(canvas) {
     minimapTerrainKey = '';
   }
 }
-function terrainLayer(width, height) {
-  const key = `${mapFieldName}:${width}:${height}`;
+function terrainLayer() {
+  const key = `${mapFieldName}:${mapField?.width}:${mapField?.height}`;
   if (minimapTerrain && minimapTerrainKey === key) return minimapTerrain;
   const layer = document.createElement('canvas');
-  layer.width = width;
-  layer.height = height;
-  const ctx = layer.getContext('2d'),
-    scale = Math.min(width / mapField.width, height / mapField.height),
-    ox = (width - mapField.width * scale) / 2,
-    oy = (height - mapField.height * scale) / 2;
+  layer.width = mapField.width;
+  layer.height = mapField.height;
+  const ctx = layer.getContext('2d');
   ctx.fillStyle = '#050805';
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, layer.width, layer.height);
   ctx.fillStyle = '#617365';
   for (let y = 0; y < mapField.height; y++)
     for (let x = 0; x < mapField.width; x++)
       if (mapField.cells[y * mapField.width + x] & 1)
-        ctx.fillRect(
-          ox + x * scale,
-          oy + (mapField.height - 1 - y) * scale,
-          Math.max(1, scale + 0.2),
-          Math.max(1, scale + 0.2),
-        );
+        ctx.fillRect(x, mapField.height - 1 - y, 1, 1);
   minimapTerrain = layer;
   minimapTerrainKey = key;
   return layer;
@@ -4429,22 +4590,56 @@ function paintMinimap(now) {
   ctx.fillStyle = '#050805';
   ctx.fillRect(0, 0, width, height);
   if (mapField) {
-    ctx.drawImage(terrainLayer(width, height), 0, 0);
-    const scale = Math.min(width / mapField.width, height / mapField.height),
-      ox = (width - mapField.width * scale) / 2,
-      oy = (height - mapField.height * scale) / 2;
+    const originalApi = originalMinimapApi(),
+      originalManager = ensureOriginalMinimapManager(),
+      background = originalManager?.state(mapFieldName),
+      sourceWidth =
+        background?.mode === 'RO_ORIGINAL'
+          ? Number(background.entry?.width)
+          : mapField.width,
+      sourceHeight =
+        background?.mode === 'RO_ORIGINAL'
+          ? Number(background.entry?.height)
+          : mapField.height,
+      baseRect = originalApi
+        ? originalApi.fitRect(width, height, sourceWidth, sourceHeight)
+        : { x: 0, y: 0, width, height },
+      rect = originalApi
+        ? originalApi.viewportRect(
+            baseRect,
+            mapField,
+            { x: live.playerX, y: live.playerY },
+            originalManager?.getZoom() ?? 1,
+            { width, height },
+          )
+        : baseRect;
+    if (background?.mode === 'RO_ORIGINAL' && background.image)
+      ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
+    else
+      ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
+    canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
+    canvas.dataset.fallbackReason = background?.reason ?? '';
+    canvas.title =
+      background?.mode === 'RO_ORIGINAL'
+        ? 'RO 原廠彩色小地圖'
+        : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
+    const projected = (x, y) =>
+      originalApi
+        ? originalApi.worldMapCoordinate({ x, y }, mapField, rect)
+        : { x: rect.x + x, y: rect.y + mapField.height - y };
     const point = (x, y, size, color) => {
+      const pixel = projected(x, y);
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(
-        ox + x * scale,
-        oy + (mapField.height - 1 - y) * scale,
-        size / 2,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
       ctx.fill();
     };
+    const route = Array.isArray(live.route) ? live.route : [];
+    for (const step of route) point(step.x, step.y, 2, '#fff2a8');
+    for (const portal of live.portals ?? [])
+      point(portal.x ?? portal.pos?.x, portal.y ?? portal.pos?.y, 6, '#ff9854');
+    for (const npc of live.npcs ?? [])
+      point(npc.x ?? npc.pos?.x, npc.y ?? npc.pos?.y, 5, '#c873ff');
     if (minimapCombatObserved) {
       for (const monster of live.monsters ?? []) {
         const position = sampleMinimapTrack(
@@ -4460,8 +4655,9 @@ function paintMinimap(now) {
       }
     }
     const self = sampleMinimapTrack(minimapTracks.get('self'), now);
-    const selfX = ox + self.x * scale,
-      selfY = oy + (mapField.height - 1 - self.y) * scale,
+    const selfPixel = projected(self.x, self.y),
+      selfX = selfPixel.x,
+      selfY = selfPixel.y,
       presence = minimapPresenceApi();
     if (
       minimapCombatObserved &&
@@ -4477,8 +4673,9 @@ function paintMinimap(now) {
           minimapTracks.get(`player:${player.id}`),
           now,
         );
-        const playerX = ox + position.x * scale,
-          playerY = oy + (mapField.height - 1 - position.y) * scale;
+        const playerPixel = projected(position.x, position.y),
+          playerX = playerPixel.x,
+          playerY = playerPixel.y;
         ctx.fillStyle = '#70b8ff';
         ctx.strokeStyle = '#0b2a45';
         ctx.lineWidth = 1;
@@ -6287,7 +6484,7 @@ async function selectWorldMap(mapId) {
   routeNote.textContent =
     summary.dungeon && mapId !== summary.dungeon.entranceMapId
       ? `移動方式：先抵達${summary.dungeon.name}入口，再依原生樓層傳送點前往${summary.dungeon.floorLabel}。`
-      : '移動方式：比較蝴蝶翅膀、卡普拉與步行成本，自動採用可行的最短路徑。';
+      : '移動方式：依目前伺服器傳送點選擇加權路線，角色將實際步行並跨圖。';
   // Farm selectability requires both a legal monster spawn and a released
   // standard route. Special-transport maps remain visible for inspection.
   const availability = farmMapAvailabilityFor(mapId);
@@ -6328,7 +6525,7 @@ async function selectWorldMap(mapId) {
       renderWorldMapNodes();
       apply.textContent = '目前掛機地圖';
       $('#worldMapStatus').textContent =
-        `已設定 ${map.name}，正在評估回城、卡普拉與最短步行路線`;
+        `已設定 ${map.name}，正在規劃標準地圖的加權路線`;
     } catch (error) {
       if (error?.code === 'NON_JSON_RESPONSE') {
         try {
@@ -6338,7 +6535,7 @@ async function selectWorldMap(mapId) {
             renderWorldMapNodes();
             apply.textContent = '目前掛機地圖';
             $('#worldMapStatus').textContent =
-              `已設定 ${map.name}，正在評估回城、卡普拉與最短步行路線`;
+              `已設定 ${map.name}，正在規劃標準地圖的加權路線`;
             return;
           }
         } catch {
@@ -7900,6 +8097,7 @@ async function enter(latencyTrace = null) {
   restartWebActivityHeartbeat();
   applyCombatStreamState(session.combatSse);
   if (!session.account) {
+    setAuthLoading(false);
     setMusicContext('title');
     show($('#auth'));
     show($('#loginForm'));
@@ -7911,6 +8109,7 @@ async function enter(latencyTrace = null) {
     return;
   }
   if (!session.account.characterId || !session.account.characterName) {
+    setAuthLoading(false);
     setMusicContext('title');
     currentCreateSex = session.account.sex === 'F' ? 'F' : 'M';
     document.querySelector(
@@ -7928,15 +8127,21 @@ async function enter(latencyTrace = null) {
     void loadAccountAudio();
     return;
   }
+  setAuthLoading(true, '登入成功，正在準備角色資料……');
+  const requiredCharacterFields = [
+    'baseExp', 'jobExp', 'zeny', 'str', 'agi', 'vit', 'int', 'dex', 'luk',
+    'hp', 'maxHp', 'sp', 'maxSp', 'map',
+  ];
+  if (!session.character || requiredCharacterFields.some(
+    (field) => session.character[field] === null || session.character[field] === undefined,
+  )) throw new Error('角色資料尚未完整，請重試登入');
   const character = {
     charId: session.account.characterId,
     name: session.account.characterName,
-    classId: session.account.classId,
-    sex: session.account.sex,
-    hair: session.account.hair,
-    hairColor: session.account.hairColor,
-    baseLevel: session.account.baseLevel,
-    jobLevel: session.account.jobLevel,
+    ...session.account,
+    ...(session.character ?? {}),
+    name: session.character?.name ?? session.account.characterName,
+    equipment: session.equipment ?? [],
   };
   gameEntryBootstrap = {
     account: { username: session.account.username },
@@ -7944,59 +8149,33 @@ async function enter(latencyTrace = null) {
     derived: {
       ...character,
       jobId: character.classId,
-      playerX: session.account.x,
-      playerY: session.account.y,
-      hp: session.account.hp,
-      maxHp: session.account.maxHp,
-      sp: session.account.sp,
-      maxSp: session.account.maxSp,
-      map: session.account.map,
+      playerX: character.x,
+      playerY: character.y,
+      hp: character.hp,
+      maxHp: character.maxHp,
+      sp: character.sp,
+      maxSp: character.maxSp,
+      map: character.map,
     },
   };
   const selectPaperdoll = $('#selectPaperdoll');
   selectPaperdoll.dataset.direction = '0';
-  characterShowcase.character = character;
-  characterShowcase.equipment = session.equipment ?? [];
-  paintRankingCharacter(
-    selectPaperdoll,
-    {
-      classId: character.classId,
-      appearance: character,
-      equipment: session.equipment ?? [],
-    },
-    'stand',
-    0,
-  );
   $('#selectCharacterName').textContent = character.name;
   $('#selectCharacterMeta').textContent =
     jobNames[character.classId] ?? `職業 ${character.classId}`;
   $('#selectCharacterLevel').textContent =
     `Base ${character.baseLevel} / Job ${character.jobLevel}`;
+  renderCharacterSelectionSummary(character);
+  setMusicContext('title');
+  await prepareCharacterSelectionCore(character);
   show($('#auth'));
   show($('#loginForm'), false);
   show($('#characterForm'), false);
   show($('#characterSelectForm'));
   show($('#game'), false);
-  setTimeout(() => {
-    void hydrateCharacterSelectionEquipment(character.charId);
-    void loadAccountAudio();
-    setMusicContext('title');
-    void loadCharacterSelectionAssets()
-      .then(() => loadCharacterShowcase())
-      .then(() => {
-        paintRankingCharacter(
-          selectPaperdoll,
-          {
-            classId: character.classId,
-            appearance: character,
-            equipment: characterShowcase.equipment,
-          },
-          'stand',
-          0,
-        );
-      })
-      .catch(() => {});
-  }, 0);
+  setAuthLoading(false);
+  void hydrateCharacterSelectionEquipment(character.charId);
+  void loadAccountAudio();
   scheduleGameplayModuleWarmup();
 }
 const persistentLifeState = { charId: null, data: null, timelineOpen: false };
@@ -8212,6 +8391,9 @@ function applyControllerUi(status) {
     notice = $('#canaryNotice');
   const canaryView = status?.available === true && status.canary === true;
   const playerStatus = playerAutomationStatus(status);
+  // Keep the main status in sync with the same authoritative controller phase
+  // shown in this panel. Legacy session.running stays false for PA-owned play.
+  if (playerStatus) $('#status').textContent = playerStatus.slice('狀態：'.length);
   const modeLabel =
     status?.controller === 'SERVER_AGENT' ? '指定掛機' : '玩家控制';
   // The strip is only rendered when it carries a player-facing status or the
@@ -8522,6 +8704,7 @@ $('#loginForm').onsubmit = async (event) => {
   const latencyTrace = beginLatencyInteraction('login');
   const submit = $('#loginSubmit');
   submit.disabled = true;
+  setAuthLoading(true, '登入中，請稍候……');
   $('#authError').textContent = '正在連線，首次登入會建立帳號';
   try {
     await api('/api/account', {
@@ -8538,6 +8721,7 @@ $('#loginForm').onsubmit = async (event) => {
     await enter(latencyTrace);
   } catch (error) {
     $('#authError').textContent = error.message;
+    setAuthLoading(false);
   } finally {
     submit.disabled = false;
     void completeLatencyInteraction(latencyTrace, {
@@ -9051,6 +9235,10 @@ window.addEventListener('pageshow', () => {
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button || button.disabled || button.matches('[data-tab]')) return;
+  if (button.matches('#loginForm button, #characterSelectForm button, #logout')) {
+    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
+    return;
+  }
   if (button.matches('[data-stat]')) {
     window.RoOriginalUiKit?.RoUiSound.play('ui.status.increase');
     return;
@@ -9067,7 +9255,7 @@ document.addEventListener('click', (event) => {
           : 'uiOpen'
         : 'uiConfirm';
   playCombatSound(key, 0, '', 0, 0.38);
-});
+}, true);
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
     playCombatSound('uiTab', 0, '', 0, 0.42);
@@ -9674,11 +9862,11 @@ $('#openWorldMap').onclick = () =>
     $('#grindTargetSummary').textContent = error.message;
   });
 $('#closeWorldMap').onclick = closeWorldMap;
-$('#persistentLifeTimelineToggle').onclick = () => {
+$('#persistentLifeTimelineToggle')?.addEventListener('click', () => {
   persistentLifeState.timelineOpen = !persistentLifeState.timelineOpen;
   renderPersistentLife();
-};
-$('#persistentLifeDismiss').onclick = () => void dismissPersistentLife();
+});
+$('#persistentLifeDismiss')?.addEventListener('click', () => void dismissPersistentLife());
 $('#worldMapOverlay').addEventListener('click', (event) => {
   if (event.target === $('#worldMapOverlay')) closeWorldMap();
 });
@@ -9711,6 +9899,7 @@ enter(initialEntryTrace).then(
       visibleTarget: authenticated ? 'character-select' : 'login',
     }),
 ).catch((error) => {
+  setAuthLoading(false);
   $('#loginServerStatus').textContent = '無法連線';
   $('#authError').textContent = error.message;
   $('#loginSubmit').disabled = false;

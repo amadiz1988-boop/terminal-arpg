@@ -132,7 +132,7 @@
     const equipment = characterState?.equipment ?? [];
     if (!character || !manifest) return { layers: [], missing: ['character-or-manifest'], source: null, verification: 'X' };
     const sex = character.sex === 'F' ? 'female' : 'male';
-    const jobs = { 0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief', 21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja' };
+    const jobs = { 0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief', 7: 'knight', 21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja' };
     const job = jobs[Number(character.classId)];
     const hair = Math.max(1, Math.min(42, Number(character.hair) || 1));
     const equipmentAt = (bit, slots, excluded = []) => equipment.find((item) =>
