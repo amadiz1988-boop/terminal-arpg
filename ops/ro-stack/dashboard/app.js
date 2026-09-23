@@ -3476,11 +3476,19 @@ function setMusicContext(context) {
 }
 function reportCombatSound(detail) {
   if (detail.key === 'uiOriginalButton') {
-    const trace = (globalThis.roOriginalButtonSoundTrace ??= []);
-    trace.push({ started: detail.started, backend: detail.backend });
-    if (trace.length > 20) trace.shift();
+    const counter = detail.started ? 'uiOriginalButtonStarted' : 'uiOriginalButtonFailed';
+    const value = String(Number(document.documentElement.dataset[counter] ?? 0) + 1);
+    document.documentElement.dataset[counter] = value;
+    try { sessionStorage.setItem(counter, value); } catch {}
   }
   document.dispatchEvent(new CustomEvent('ro-combat-sound', { detail }));
+}
+for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed']) {
+  try {
+    document.documentElement.dataset[counter] = sessionStorage.getItem(counter) ?? '0';
+  } catch {
+    document.documentElement.dataset[counter] = '0';
+  }
 }
 function playCombatSound(
   key,
@@ -9115,7 +9123,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           ? beginLatencyInteraction('inventory_open')
           : null;
     const previousInterest = currentWebInterest();
-    playCombatSound('uiTab', 0, '', 0, 0.42);
+    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-tab],.panel')
       .forEach((element) => element.classList.remove('active'));
@@ -9239,26 +9247,14 @@ document.addEventListener('click', (event) => {
     playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     return;
   }
-  if (button.matches('[data-stat]')) {
-    window.RoOriginalUiKit?.RoUiSound.play('ui.status.increase');
-    return;
-  }
+  if (button.matches('#cardArtPreviewAction') && button.dataset.itemAction !== 'card') return;
+  if (button.matches('.card-merge-candidate')) return;
   if (button.matches('[data-inventory]')) return;
-  const key =
-    button.id === 'stop' ||
-    button.id === 'logout' ||
-    button.id === 'selectLogout'
-      ? 'uiCancel'
-      : button.hasAttribute('aria-expanded')
-        ? button.getAttribute('aria-expanded') === 'true'
-          ? 'uiClose'
-          : 'uiOpen'
-        : 'uiConfirm';
-  playCombatSound(key, 0, '', 0, 0.38);
+  playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
 }, true);
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
-    playCombatSound('uiTab', 0, '', 0, 0.42);
+    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-inventory]')
       .forEach((element) => element.classList.remove('active'));
