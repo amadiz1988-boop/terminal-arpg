@@ -5786,6 +5786,10 @@ function renderSkillTree(character, derived) {
   tooltip.id = 'skillTreeTooltip';
   tooltip.role = 'tooltip';
   tooltip.hidden = true;
+  tooltip.addEventListener('pointerleave', () => {
+    tooltip.hidden = true;
+    clearSkillHighlight();
+  });
   const dialog = document.createElement('dialog');
   dialog.id = 'skillDetailDialog';
   dialog.className = 'skill-detail-dialog';
@@ -5833,8 +5837,8 @@ function renderSkillTree(character, derived) {
     const bounds = trigger.getBoundingClientRect();
     const width = tooltip.getBoundingClientRect().width;
     const height = tooltip.getBoundingClientRect().height;
-    const left = bounds.right + 8 + width <= window.innerWidth - 8
-      ? bounds.right + 8 : Math.max(8, bounds.left - width - 8);
+    const left = bounds.right + width <= window.innerWidth - 8
+      ? bounds.right : Math.max(8, bounds.left - width);
     tooltip.style.left = `${left}px`;
     tooltip.style.top = `${Math.max(8, Math.min(bounds.top, window.innerHeight - height - 8))}px`;
   }
@@ -5878,7 +5882,8 @@ function renderSkillTree(character, derived) {
     iconButton.addEventListener('pointerenter', (event) => {
       if (event.pointerType === 'mouse') showTooltip(iconButton, skill, level);
     });
-    iconButton.addEventListener('pointerleave', () => {
+    iconButton.addEventListener('pointerleave', (event) => {
+      if (event.relatedTarget === tooltip || tooltip.contains(event.relatedTarget)) return;
       tooltip.hidden = true;
       if (!dialog.open) clearSkillHighlight();
     });

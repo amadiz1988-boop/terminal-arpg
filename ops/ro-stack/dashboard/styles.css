@@ -793,11 +793,11 @@ button {
 .skill-tree-empty {
   position: relative;
   min-width: 0;
-  min-height: 67px;
+  min-height: 80px;
 }
 .skill-tree-node {
   display: grid;
-  grid-template-rows: 20px 28px 16px;
+  grid-template-rows: 20px 44px 16px;
   justify-items: center;
   align-items: center;
   padding: 1px;
@@ -816,8 +816,8 @@ button {
 .skill-tree-icon-button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -826,8 +826,8 @@ button {
   cursor: help;
 }
 .skill-tree-icon-button img {
-  width: 24px;
-  height: 24px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -844,14 +844,14 @@ button {
 .skill-tree-empty {
   display: grid;
   place-items: start center;
-  padding-top: 23px;
+  padding-top: 24px;
   image-rendering: pixelated;
 }
-.skill-tree-empty img { width: 24px; height: 24px; }
+.skill-tree-empty img { width: 40px; height: 40px; }
 .skill-tree-add {
   position: absolute;
-  top: 22px;
-  left: calc(50% + 13px);
+  top: 55px;
+  right: 1px;
   width: 24px;
   height: 24px;
   padding: 0;
@@ -887,7 +887,7 @@ button {
   max-height: calc(82dvh - 16px);
   overflow: auto;
   padding: 15px;
-  pointer-events: none;
+  pointer-events: auto;
   font: 12px/1.4 Tahoma, 'Microsoft JhengHei', sans-serif;
 }
 .skill-tree-tooltip[hidden] { display: none; }
@@ -953,8 +953,7 @@ button {
 .skill-detail-add:disabled { cursor: default; }
 @media (max-width: 600px), (hover: none) {
   .skill-tree-add { display: none; }
-  .skill-tree-node { min-height: 70px; }
-  .skill-tree-icon-button { width: 42px; height: 33px; }
+  .skill-tree-node { min-height: 80px; }
   .skill-tree-tooltip { display: none; }
 }
 @media (max-width: 400px) {
