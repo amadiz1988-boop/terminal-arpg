@@ -26,3 +26,12 @@ On the actual Player Web, both reset controls, free cost, and eight-hour descrip
 ## Acceptance limits
 
 The canonical test characters currently have no allocated skill points. A successful skill reset and the reverse action order were not observed live. The 7h59m59s and 8h00m00s boundaries, clock manipulation, and an active PA safe-stop transition were not exercised live. Source guards and the native server-time comparison were inspected, but those scenarios remain `NOT MEASURED`. The observed skill rejection proves the failed-skill-no-cooldown case only. Formal deployment is active; full 15-scenario acceptance is pending a legal test state with allocated skill points and bounded cooldown boundary setup.
+
+## Original RO reset confirmation window
+
+The browser-native confirmation was replaced with an in-page window using the Client's `skin/default/win_msgbox.bmp` artwork, published as `public/ro/client/skin/default/win_msgbox.png`. The original 280×120 image has indexed SHA-256 `095e357d11010a4a4d69779935aa3655d6b2001fca9e3b336cd30f104571ffb3`. The OK and Cancel buttons use the indexed original Client button state images. Asset source is verified in `docs/ro-ui-asset-index.json`; original Client interaction behavior is not verified, so this is an original-asset Web adaptation rather than a 1:1 behavior claim.
+
+- Source checkpoints: `349477766ae00bd6ec241023e0cb17c2afd12ae2` for the dialog and `fd17974e63ff4eac8acd413ff0db4b6b8b26575a` for responsive scaling.
+- The three-file Web deployment receipt is `C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\dashboard\deploy-receipts\manifest-ae65edf3aa9e4e93a6f7cccfd66855c5\deploy-receipt.json`. The one-file scale update receipt is `C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\dashboard\deploy-receipts\manifest-4a7bae7e9d6a44399bd14f224ac32e8a\deploy-receipt.json`.
+- Production `app.js`, `index.html`, and `styles.css` SHA-256 hashes matched the clean candidate after deployment. `/api/health` returned `ok:true`; ports 6901, 6122, 5122, and 8788 each had one listener; OpenKore process count was zero. Native PIDs stayed unchanged.
+- Actual Player Web at the default desktop viewport and 390×844 displayed the RO artwork, exact stat or skill reset text, and bitmap OK/Cancel buttons. No browser JavaScript confirm appeared. Cancel on both reset dialogs and Escape on the stat dialog closed the window. The visible reset availability remained `可立即重置`; no real-account reset was submitted.
