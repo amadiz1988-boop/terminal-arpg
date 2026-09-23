@@ -10,6 +10,7 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createTestFixtureCommandTransport } from './test-fixture-command.mjs';
 import { createServer } from 'node:http';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
@@ -9111,6 +9112,79 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
+function adminTestFixtureTransportContext(request) {
+  const localActor = adminActorFromRequest(request);
+  const localHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(request.headers.host ?? ''));
+  if (localActor && localHost && loopbackRequest(request))
+    return { context: 'ADMIN_TRANSPORT', actorAdminId: localActor,
+      authMethod: 'LOCAL_ADMIN_TOKEN' };
+  if (isAdminSurfaceHost(request))
+    return { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
+      authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+  return null;
+}
+
+async function grantNativeTestFixtureCommand(normalized) {
+  // One short-lived command grant satisfies Native's existing session check.
+  // It is never a Browser credential or a Player Web session.
+  await sql(`CREATE TABLE IF NOT EXISTS web_admin_sessions (
+    session_hash CHAR(64) NOT NULL PRIMARY KEY,
+    session_id CHAR(36) NOT NULL UNIQUE,
+    actor_admin_id VARCHAR(128) NOT NULL,
+    auth_method VARCHAR(48) NOT NULL,
+    created_from VARCHAR(64) NOT NULL,
+    created_at BIGINT UNSIGNED NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    revoked_at BIGINT UNSIGNED NULL,
+    INDEX admin_session_actor_idx (actor_admin_id),
+    INDEX admin_session_expiry_idx (expires_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  const createdAt = Date.now();
+  const sessionHash = createHash('sha256').update(normalized.adminSessionId).digest('hex');
+  await sql(`INSERT INTO web_admin_sessions
+    (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)
+    VALUES ('${sessionHash}','${escapeSql(normalized.adminSessionId)}',
+    '${escapeSql(normalized.adminActorId)}','${escapeSql(normalized.adminAuthMethod)}',
+    'TEST_FIXTURE_COMMAND',${createdAt},${createdAt + 300000},NULL);`);
+}
+
+async function handleAdminTestFixtureCommand(url, request, response) {
+  const isSubmit = url.pathname === '/api/admin/test-fixture/command';
+  const resultMatch = url.pathname.match(/^\/api\/admin\/test-fixture\/command\/([0-9a-f-]{36})$/i);
+  if (!isSubmit && !resultMatch) return false;
+  const adminContext = adminTestFixtureTransportContext(request);
+  if (!adminContext) {
+    json(response, 403, { error: 'admin_auth_required' });
+    return true;
+  }
+  if ((isSubmit && request.method !== 'POST') || (resultMatch && request.method !== 'GET')) {
+    json(response, 405, { error: 'method_not_allowed' });
+    return true;
+  }
+  if (isSubmit && process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED !== '1') {
+    json(response, 503, { error: 'fixture_transport_disabled' });
+    return true;
+  }
+  try {
+    const registry = JSON.parse(await readFile(
+      new URL('../../docs/project-control/canonical-test-fixtures.json', import.meta.url), 'utf8'));
+    const transport = createTestFixtureCommandTransport({
+      sql, escapeSql, registry,
+      audit: (event) => recordRolloutEvent(sql, event),
+      nativeGrant: grantNativeTestFixtureCommand,
+    });
+    const result = isSubmit
+      ? await transport.submit(await requestBody(request),
+        { ...adminContext, sessionId: randomUUID() })
+      : await transport.result(resultMatch[1], url.searchParams.get('fixtureRole'), adminContext);
+    json(response, result.status, result.body);
+  } catch {
+    console.error('Admin test fixture command unavailable.');
+    json(response, 503, { error: 'fixture_command_unavailable' });
+  }
+  return true;
+}
+
 async function createSupportSession(request, body) {
   const actorAdminId = adminActorFromRequest(request);
   if (!actorAdminId) throw new HttpError(403, 'admin_auth_required');
@@ -9230,6 +9304,7 @@ async function handleDashboardRequest(request, response) {
       );
     }
     if (await handleAdminFixtureNavigationRequest(url, request, response)) return;
+    if (await handleAdminTestFixtureCommand(url, request, response)) return;
     if (url.pathname === '/api/account' && request.method === 'DELETE') {
       const token = cookie(request, 'ro_session');
       if (token) {

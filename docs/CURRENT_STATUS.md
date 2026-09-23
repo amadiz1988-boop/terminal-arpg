@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-23 Headless test fixture Admin enqueue source
+
+- 以 Web 安全來源 `fbe9745` 為 parent，新增預設關閉的 Admin fixture 命令入口。沿用 Cloudflare Access Admin host 或本機 Admin token，解析固定 TEST_SUPERUSER／TEST_PLAYER 身分並重查 `is_test=1`，透過既有 `persistent_agent_command` 送出 `test_fixture_atcommand`。
+- 每筆已允許的命令建立短效 Native 授權記錄；Web 不裁定 GM 權限。Native `8776ca57` 仍以 resident `sd->group` 和 rAthena `is_atcommand(..., type=1)` 裁定。來源與既有 Admin 安全測試通過，Production 部署及兩組角色的 live 權限驗收未執行。
+
 ## 2026-09-22 Discord OAuth Account Linking V1
 
 - 已加入 provider-neutral `account_external_identity` 與一次性 `web_oauth_state` migration，沿用既有 rAthena `login.account_id`、Web password credential 與 `web_sessions`，沒有建立第二套 account 或 character authority。
