@@ -11,6 +11,7 @@ import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { createTestFixtureCommandTransport } from './test-fixture-command.mjs';
+import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createServer } from 'node:http';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
@@ -9305,8 +9306,39 @@ async function grantNativeTestFixtureCommand(normalized) {
     (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)
     VALUES ('${sessionHash}','${escapeSql(normalized.adminSessionId)}',
     '${escapeSql(normalized.adminActorId)}','${escapeSql(normalized.adminAuthMethod)}',
-    'TEST_FIXTURE_COMMAND',${createdAt},${createdAt + 300000},NULL);`);
+    '${escapeSql(normalized.createdFrom ?? 'TEST_FIXTURE_COMMAND')}',${createdAt},${createdAt + 300000},NULL);`);
 }
+
+async function auditAdminQuarantineRecovery(event) {
+  await sql(`CREATE TABLE IF NOT EXISTS web_admin_quarantine_recovery_events (
+    event_id CHAR(36) NOT NULL PRIMARY KEY,
+    actor_admin_id VARCHAR(128) NULL,
+    char_id INT UNSIGNED NOT NULL,
+    command_id CHAR(36) NULL,
+    action VARCHAR(48) NOT NULL,
+    result VARCHAR(64) NOT NULL,
+    before_state_json LONGTEXT NULL,
+    after_state_json LONGTEXT NULL,
+    occurred_at BIGINT UNSIGNED NOT NULL,
+    INDEX recovery_char_time_idx (char_id,occurred_at),
+    INDEX recovery_command_idx (command_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  const nullable = (value) => value == null ? 'NULL' : `'${escapeSql(value)}'`;
+  await sql(`INSERT INTO web_admin_quarantine_recovery_events
+    (event_id,actor_admin_id,char_id,command_id,action,result,before_state_json,after_state_json,occurred_at)
+    VALUES ('${randomUUID()}',${nullable(event.adminIdentity)},${Number(event.charId) || 0},
+      ${nullable(event.commandId)},'${escapeSql(event.action)}','${escapeSql(event.result)}',
+      ${nullable(event.beforeState && JSON.stringify(event.beforeState))},
+      ${nullable(event.afterState && JSON.stringify(event.afterState))},${Number(event.timestamp)});`);
+}
+
+const adminQuarantineRecoveryTransport = createAdminQuarantineRecoveryTransport({
+  sql,
+  audit: auditAdminQuarantineRecovery,
+  issueGrant: ({ sessionId, actorAdminId, authMethod }) =>
+    grantNativeTestFixtureCommand({ adminSessionId: sessionId, adminActorId: actorAdminId,
+      adminAuthMethod: authMethod, createdFrom: 'QUARANTINE_RECOVERY' }),
+});
 
 async function handleAdminTestFixtureCommand(url, request, response) {
   const isSubmit = url.pathname === '/api/admin/test-fixture/command';
@@ -9735,6 +9767,32 @@ async function handleDashboardRequest(request, response) {
     // --- Server Ops (C3): ADMIN-only, authorization enforced before mutation ---
     if (url.pathname === '/api/admin/characters' && request.method === 'GET') {
       return json(response, 200, { characters: await listAdminCharacters() });
+    }
+    const adminRecoveryMatch = url.pathname.match(
+      /^\/api\/admin\/characters\/(\d{1,10})\/quarantine-recovery(?:\/([0-9a-f-]{36}))?$/i,
+    );
+    if (adminRecoveryMatch) {
+      const isResult = Boolean(adminRecoveryMatch[2]);
+      if (request.method !== (isResult ? 'GET' : 'POST'))
+        return json(response, 405, { error: 'method_not_allowed' });
+      try {
+        const context = {
+          charId: adminRecoveryMatch[1],
+          adminContext: adminTestFixtureTransportContext(request),
+          originAllowed: mutationOriginAllowed(request),
+          supportSession: Boolean(supportRequestContext),
+        };
+        const result = isResult
+          ? await adminQuarantineRecoveryTransport.result({ ...context,
+            commandId: adminRecoveryMatch[2] })
+          : await adminQuarantineRecoveryTransport.submit(context);
+        return json(response, result.status, result.body);
+      } catch (error) {
+        if (error instanceof AdminRecoveryError)
+          return json(response, error.status, { ok: false, error: error.code });
+        console.error('Admin quarantine recovery unavailable:', error);
+        return json(response, 503, { ok: false, error: 'recovery_unavailable' });
+      }
     }
     const adminCharacterMetaMatch = url.pathname.match(
       /^\/api\/admin\/characters\/(\d{1,10})\/meta$/,

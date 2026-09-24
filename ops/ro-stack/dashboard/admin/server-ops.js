@@ -375,7 +375,8 @@ function renderCharacters() {
     const expanded = state.expanded === c.charId;
     const wp = webPresence(c), cm = controlMode(c);
     const ca = state.charActions[c.charId] ?? { status: 'idle' };
-    const agentBusy = ca.status === 'activating' || ca.status === 'starting';
+    const agentBusy = ca.status === 'activating' || ca.status === 'starting' || ca.status === 'recovering';
+    const quarantined = c.ownershipState === 'QUARANTINED' && c.runtimeState === 'QUARANTINED';
     const main = `<tr class="clickable" data-char-row="${c.charId}">
       <td>${dot(charHealthKey(c))}</td>
       <td>${esc(c.accountName || '—')}</td><td>${esc(c.name)}</td><td>${esc(jobName(c))}</td><td class="num">${c.baseLevel} / ${c.jobLevel}</td><td>${esc(c.map || '—')}</td><td>${esc(c.updatedAt ? fmtWhen(c.updatedAt) : '尚無資料')}</td>
@@ -402,8 +403,9 @@ function renderCharacters() {
         <span><button class="action" data-agent-autonomy="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動角色自主</button>
         <button class="action" data-agent-farm="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動掛機</button>
         <button class="action" data-support-debug="${c.charId}">以此角色身分偵錯</button>
-        ${agentBusy ? `<span class="muted">${esc(ca.status === 'activating' ? '啟用中…' : '啟動掛機中…')}</span>` : ''}</span></div>
+        ${agentBusy ? `<span class="muted">${esc(ca.status === 'recovering' ? '安全恢復中…' : ca.status === 'activating' ? '啟用中…' : '啟動掛機中…')}</span>` : ''}</span></div>
       <div class="row"><span>Admin 執行狀態</span><span>${agentStatusBadge(ca)}</span></div>
+      ${quarantined ? `<div class="row"><span>隔離恢復</span><span><button class="action" data-recover-char="${c.charId}"${agentBusy ? ' disabled' : ''}>安全恢復</button></span></div>` : ''}
       <div class="row"><span>目前 automation mode</span><span>${esc(cm.label)}${c.agentMode ? ` · ${esc(c.agentMode)}` : ''}</span></div>
       <div class="row"><span>最後 command 結果</span><span>${ca.command ? `<span class="mono">${esc(ca.command)}</span>` : '<span class="muted">—</span>'}</span></div>
       <div class="row"><span>最近活動</span><span>移動：${esc(activityLabel(c, 'movement'))}<br />戰鬥：${esc(activityLabel(c, 'combat'))}</span></div>
@@ -530,6 +532,10 @@ function wireViewHandlers() {
     ev.stopPropagation();
     openSupportDebug(Number(b.dataset.supportDebug));
   }));
+  document.querySelectorAll('[data-recover-char]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    confirmQuarantineRecovery(Number(b.dataset.recoverChar));
+  }));
   document.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { state.filters[s.dataset.filter] = s.value; render(); }));
   const wf = el('webfail'); if (wf) wf.addEventListener('change', () => { state.webOnlyFailures = wf.checked; render(); });
   const evs = el('evsev'), evc = el('evcomp'), evr = el('evrange');
@@ -583,6 +589,50 @@ async function refreshCharacters() {
   if (state.status) state.health = computeHealth(state.status, state.characters);
   renderTop();
   render();
+}
+function confirmQuarantineRecovery(charId) {
+  const character = (state.characters ?? []).find((c) => c.charId === charId);
+  if (!character || character.ownershipState !== 'QUARANTINED' ||
+      character.runtimeState !== 'QUARANTINED') return;
+  const box = el('modal').querySelector('.box');
+  box.innerHTML = `<h4>確定將此角色安全恢復至待機狀態？</h4>
+    <div class="row"><span>角色名稱</span><span>${esc(character.name)}</span></div>
+    <div class="row"><span>Char ID</span><span>${charId}</span></div>
+    <div class="row"><span>隔離原因</span><span>${esc(character.lastErrorCode || '未記錄')}</span></div>
+    <div class="actions"><button class="action" data-cancel>取消</button><button class="action" data-confirm>安全恢復</button></div>`;
+  el('modal').classList.add('on');
+  box.querySelector('[data-cancel]').addEventListener('click', () => el('modal').classList.remove('on'));
+  box.querySelector('[data-confirm]').addEventListener('click', async () => {
+    el('modal').classList.remove('on');
+    await runQuarantineRecovery(charId);
+  }, { once: true });
+}
+async function runQuarantineRecovery(charId) {
+  setCharAction(charId, { status: 'recovering', message: '安全恢復中…' });
+  render();
+  try {
+    const submitted = await api(`/api/admin/characters/${charId}/quarantine-recovery`, { method: 'POST' });
+    if (!submitted.ok || !submitted.body?.commandId) throw new Error(submitted.body?.error ?? `HTTP ${submitted.status}`);
+    const commandId = submitted.body.commandId;
+    setCharAction(charId, { status: 'recovering', message: '等待 Native 確認…', command: commandId });
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const result = await api(`/api/admin/characters/${charId}/quarantine-recovery/${commandId}`);
+      if (!result.ok || result.body?.state === 'FAILED')
+        throw new Error(result.body?.reasonCode || result.body?.error || `HTTP ${result.status}`);
+      if (result.body?.state === 'RECOVERED') {
+        setCharAction(charId, { status: 'confirmed', message: '已安全恢復至待機', command: commandId });
+        pushEvent('INFO', 'quarantine-recovery', `#${charId} RECOVERED ${commandId}`);
+        await refreshCharacters();
+        return;
+      }
+    }
+    throw new Error('恢復尚未確認，請檢查權威狀態');
+  } catch (error) {
+    setCharAction(charId, { status: 'failed', message: error.message });
+    pushEvent('ERROR', 'quarantine-recovery', `#${charId} ${error.message}`);
+  }
+  await refreshCharacters();
 }
 async function runAdminAutonomy(charId) {
   setCharAction(charId, { status: 'activating', message: '啟用 SERVER_AGENT…' });
