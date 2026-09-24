@@ -10,6 +10,7 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createTestFixtureCommandTransport } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore } from './account-external-identity.mjs';
 import {
@@ -110,6 +111,16 @@ import {
   indexFarmMapAvailability,
 } from './persistent-agent/standard-farm-map-availability.mjs';
 import {
+  SUPPORT_SESSION_CREATED_FROM,
+  SUPPORT_SESSION_MODE,
+  classifySupportMutation,
+  normalizeSupportActor,
+  normalizeSupportSessionInput,
+  redactSupportActionAudit,
+  redactSupportAuditEvent,
+  supportContextView,
+} from './support-session.mjs';
+import {
   buildPhysicalMapGraph,
   nearestSupplyHubForMap,
   supplyHubs,
@@ -120,6 +131,10 @@ import {
   planFarmMapChange,
   planWebRelocation,
 } from './persistent-agent/map-route.mjs';
+import {
+  loadCanonicalStandardFarmGraph,
+  planCanonicalStandardFarmMapChange,
+} from './persistent-agent/canonical-standard-farm-route.mjs';
 import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
 import { worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
@@ -197,8 +212,11 @@ import {
 } from './web-experience/player-web-observatory.mjs';
 import {
   addWebLatencyDuration,
+  currentWebLatencyTrace,
+  recordWebDiagnosticQuery,
   runWithWebLatencyTrace,
   withWebLatencyStage,
+  webHotPathDiagnosticEnabled,
   webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
@@ -454,6 +472,13 @@ function serverAgentWarpGraph() {
       () => new Map(),
     );
   return serverAgentWarpGraphPromise;
+}
+let standardFarmGraphPromise = null;
+function canonicalStandardFarmGraph() {
+  if (!standardFarmGraphPromise)
+    standardFarmGraphPromise = loadCanonicalStandardFarmGraph(rAthenaRuntimeRoot)
+      .catch((error) => { standardFarmGraphPromise = null; throw error; });
+  return standardFarmGraphPromise;
 }
 
 worldMapTownFlagMaps = new Set([
@@ -996,7 +1021,11 @@ async function executeSql(statement) {
   }
   });
 }
-async function sql(statement) {
+async function sql(statement, category = 'player_required') {
+  if (webHotPathDiagnosticEnabled)
+    recordWebDiagnosticQuery(category === 'player_required' &&
+      currentWebLatencyTrace()?.endpoint.startsWith('/api/admin/')
+      ? 'admin_data' : category);
   if (/^\s*SELECT\b/i.test(statement)) return await executeSql(statement);
   const task = databaseQueue.then(() => executeSql(statement));
   databaseQueue = task.catch(() => {});
@@ -2933,8 +2962,8 @@ function relocationAccount(pending) {
 // R2 AUTO_FARM deferred-restore resume. Native (AUTO_FARM_RESTORE_DEFERRED)
 // keeps the authoritative target_map / target_rules and loads PERSISTENT_IDLE
 // when a restart happens off the farm map. This server-side loop returns the
-// character with the SAME canonical relocation coordinator (planWebRelocation
-// via queueServerAgentRelocation) and resumes the ORIGINAL farm intent. It never
+// character with the SAME canonical relocation coordinator
+// (queueServerAgentRelocation) and resumes the ORIGINAL farm intent. It never
 // rewrites the target, never farms the current map, and never plans its own
 // route. Only authoritative deferred intent (owner SERVER_AGENT + mode
 // PERSISTENT_IDLE + a persisted target_map/target_rules pair) is eligible, so
@@ -3209,12 +3238,18 @@ async function reconcileRelocations() {
         pending.attempts = 0;
       } else if (pending.stage === 'WAIT_IDLE') {
         if (mode !== 'PERSISTENT_IDLE') continue;
-        await queueOwnershipCommand(
+        const navigationCommand = await queueOwnershipCommand(
           account,
           charId,
           { action: 'start_navigation', expectedRevision: revision },
           { route: pending.route },
         );
+        if (pending.routeEngine)
+          console.info('WEB_WEIGHTED_NAVIGATION_QUEUED ' + JSON.stringify({
+            charId, commandId: navigationCommand.commandId,
+            targetMap: pending.targetMap, engine: pending.routeEngine,
+            sourceDigest: pending.sourceDigest, routeDigest: pending.routeDigest,
+          }));
         pending.stage = 'WAIT_ARRIVAL';
         pending.attempts = 0;
       } else if (pending.stage === 'WAIT_ARRIVAL') {
@@ -3232,6 +3267,12 @@ async function reconcileRelocations() {
           },
         );
         pending.commandId = command.commandId;
+        if (pending.routeEngine)
+          console.info('WEB_WEIGHTED_FARM_QUEUED ' + JSON.stringify({
+            charId, commandId: command.commandId,
+            targetMap: pending.targetMap, engine: pending.routeEngine,
+            routeDigest: pending.routeDigest,
+          }));
         pending.stage = 'WAIT_FARM';
         pending.attempts = 0;
       } else if (pending.stage === 'WAIT_FARM') {
@@ -3352,7 +3393,8 @@ async function reconcileRelocations() {
 
 // W4 server-side adapter: turn a Web world-map selection into a SERVER_AGENT
 // relocation. The browser sends only `mapId`; the server validates that the map
-// is a real farmable map and resolves the DIRECT route (rAthena warp topology),
+// is a real farmable map and resolves STANDARD_FARM through the canonical
+// weighted route model over current rAthena portal evidence,
 // then hands the orchestration to reconcileRelocations() above. The player never
 // selects a monster; no mobId is resolved, generated or persisted. No route
 // waypoint, portal sequence or raw command ever comes from the browser.
@@ -3523,14 +3565,35 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
     inventory[itemId] = Number(inventory[itemId] ?? 0) + Number(row.amount ?? 0);
   }
   const savePoint = await readCharacterSavePoint(account.accountId);
-  // One unified planner compares the canonical rAthena physical topology with
-  // the existing Kafra content and emits one existing relocation step contract.
-  const plan = planFarmMapChange(
-    await serverAgentWarpGraph(),
-    currentMap,
-    mapId,
-    { inventory, savePoint, mapSummary: map },
-  );
+  // STANDARD_FARM has one route authority: the accepted weighted model and
+  // PA step adapter. Other service-routing domains keep their existing seam.
+  let plan;
+  if (eligibility.availability?.routeClass === 'STANDARD') {
+    let bundle;
+    try { bundle = await canonicalStandardFarmGraph(); }
+    catch (error) {
+      console.warn(`WEB_STANDARD_FARM_GRAPH_UNAVAILABLE char=${charId}: ${error?.message ?? error}`);
+      throw new HttpError(409, RELOCATION_REASON.FARM_ROUTE_UNAVAILABLE);
+    }
+    plan = planCanonicalStandardFarmMapChange(bundle, currentMap, mapId);
+    const route = plan.steps.find((step) => step.kind === 'DIRECT_TO_TARGET')?.route ?? null;
+    const routeDigest = route
+      ? createHash('sha256').update(JSON.stringify(route)).digest('hex').toUpperCase()
+      : null;
+    plan.routeDigest = routeDigest;
+    console.info('WEB_STANDARD_FARM_WEIGHTED_ROUTE ' + JSON.stringify({
+      charId, fromMap: currentMap, targetMap: mapId,
+      engine: plan.routeEngine, sourceDigest: plan.sourceDigest ?? null,
+      cost: plan.routeCost ?? null, edgeSources: plan.edgeSources,
+      route, routeDigest,
+      reason: plan.reason,
+    }));
+  } else {
+    plan = planFarmMapChange(
+      await serverAgentWarpGraph(), currentMap, mapId,
+      { inventory, savePoint, mapSummary: map },
+    );
+  }
   const grindTarget = {
     mapId,
     name: map.name ?? mapId,
@@ -3665,9 +3728,14 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
       accountId: Number(account.accountId), charId, targetMap: mapId,
       route: directStep.route, stage: 'WAIT_IDLE', attempts: 0,
       busy: false,
+      routeEngine: plan.routeEngine ?? null,
+      sourceDigest: plan.sourceDigest ?? null,
+      routeDigest: plan.routeDigest ?? null,
       deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(directStep.route.length),
     });
-    return { policy: plan.policy, route: directStep.route, targetMap: mapId, command, grindTarget };
+    return { policy: plan.policy, route: directStep.route, targetMap: mapId, command,
+      grindTarget, routeEngine: plan.routeEngine ?? null, routeCost: plan.routeCost ?? null,
+      sourceDigest: plan.sourceDigest ?? null };
   }
 
   const farmActive =
@@ -3704,6 +3772,8 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
     route: directStep?.route ?? null,
     mode: plan.mode,
     routeCost: plan.routeCost,
+    routeEngine: plan.routeEngine ?? null,
+    sourceDigest: plan.sourceDigest ?? null,
     edgeTypes: plan.edgeTypes,
     targetMap: mapId,
     command,
@@ -4065,6 +4135,46 @@ await sql(`CREATE TABLE IF NOT EXISTS web_sessions (
   created_at BIGINT UNSIGNED NOT NULL,
   expires_at BIGINT UNSIGNED NOT NULL,
   INDEX account_idx (account_id), INDEX expiry_idx (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`ALTER TABLE web_sessions
+  ADD COLUMN IF NOT EXISTS support_session_id CHAR(36) NULL,
+  ADD COLUMN IF NOT EXISTS actor_admin_id VARCHAR(128) NULL,
+  ADD COLUMN IF NOT EXISTS effective_char_id INT UNSIGNED NULL,
+  ADD COLUMN IF NOT EXISTS support_reason VARCHAR(256) NULL,
+  ADD COLUMN IF NOT EXISTS support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NULL,
+  ADD COLUMN IF NOT EXISTS created_from VARCHAR(64) NULL,
+  ADD COLUMN IF NOT EXISTS support_revoked_at BIGINT UNSIGNED NULL,
+  ADD UNIQUE KEY IF NOT EXISTS support_session_idx (support_session_id);`);
+await sql(`CREATE TABLE IF NOT EXISTS web_support_session_events (
+  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event_type ENUM('SUPPORT_SESSION_CREATED','SUPPORT_SESSION_USED','SUPPORT_SESSION_REVOKED','SUPPORT_SESSION_EXPIRED') NOT NULL,
+  support_session_id CHAR(36) NOT NULL,
+  actor_admin_id VARCHAR(128) NOT NULL,
+  effective_account_id INT UNSIGNED NOT NULL,
+  effective_char_id INT UNSIGNED NOT NULL,
+  reason VARCHAR(256) NOT NULL,
+  support_mode ENUM('OBSERVE_ONLY','PLAYER_ACTIONS') NOT NULL,
+  created_from VARCHAR(64) NOT NULL,
+  trace_id VARCHAR(96) NULL,
+  occurred_at BIGINT UNSIGNED NOT NULL,
+  KEY support_session_event_idx (support_session_id,occurred_at),
+  KEY event_type_idx (event_type,occurred_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`CREATE TABLE IF NOT EXISTS web_support_session_action_events (
+  event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  support_session_id CHAR(36) NOT NULL,
+  actor_admin_id VARCHAR(128) NOT NULL,
+  effective_account_id INT UNSIGNED NOT NULL,
+  effective_char_id INT UNSIGNED NOT NULL,
+  action_key VARCHAR(96) NOT NULL,
+  resource VARCHAR(192) NOT NULL,
+  command_id VARCHAR(96) NULL,
+  result VARCHAR(32) NOT NULL,
+  error_code VARCHAR(96) NULL,
+  trace_id VARCHAR(96) NULL,
+  occurred_at BIGINT UNSIGNED NOT NULL,
+  KEY support_action_event_idx (support_session_id,occurred_at),
+  KEY action_result_idx (action_key,result,occurred_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_account_activity (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
@@ -4483,6 +4593,11 @@ const webPresenceCleanupTimer = setInterval(() => {
 }, webViewerLeaseMs);
 webPresenceCleanupTimer.unref();
 function json(response, status, body, headers = {}) {
+  if (response.supportActionAudit) {
+    response.supportActionErrorCode = body?.error ?? body?.code ?? null;
+    response.supportActionAudit.commandId =
+      body?.commandId ?? body?.command?.commandId ?? body?.result?.commandId ?? null;
+  }
   const serializeStartedAt = performance.now();
   const payload = JSON.stringify(body);
   addWebLatencyDuration('serialize', performance.now() - serializeStartedAt);
@@ -4684,21 +4799,172 @@ function noteWebActivity(accountId) {
   ).catch(() => {});
 }
 
+const supportUsedAt = new Map();
+
+async function recordSupportSessionEvent(event) {
+  const safe = redactSupportAuditEvent(event);
+  if (!safe.supportSessionId || !safe.actorAdminId || !safe.effectiveAccountId || !safe.effectiveCharId) return;
+  await sql(`INSERT INTO web_support_session_events
+    (event_type,support_session_id,actor_admin_id,effective_account_id,effective_char_id,reason,support_mode,created_from,trace_id,occurred_at)
+    VALUES ('${escapeSql(safe.eventType)}','${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.reason)}','${escapeSql(safe.mode)}','${escapeSql(safe.createdFrom)}',${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`, 'sync_monitoring_write');
+}
+
+async function recordSupportActionEvent(event) {
+  const safe = redactSupportActionAudit(event);
+  if (!safe.supportSessionId || !safe.actorAdminId || !safe.effectiveAccountId || !safe.effectiveCharId) return;
+  await sql(`INSERT INTO web_support_session_action_events
+    (support_session_id,actor_admin_id,effective_account_id,effective_char_id,action_key,resource,command_id,result,error_code,trace_id,occurred_at)
+    VALUES ('${escapeSql(safe.supportSessionId)}','${escapeSql(safe.actorAdminId)}',${safe.effectiveAccountId},${safe.effectiveCharId},'${escapeSql(safe.actionKey)}','${escapeSql(safe.resource)}',${safe.commandId ? `'${escapeSql(safe.commandId)}'` : 'NULL'},'${escapeSql(safe.result)}',${safe.errorCode ? `'${escapeSql(safe.errorCode)}'` : 'NULL'},${safe.traceId ? `'${escapeSql(safe.traceId)}'` : 'NULL'},${safe.occurredAt});`);
+}
+
+function supportActionAuditForResponse(response, request, context, decision) {
+  if (!context?.supportSessionId || !decision || decision.actionKey === 'read') return;
+  response.supportActionAudit = {
+    supportSessionId: context.supportSessionId,
+    actorAdminId: context.actorAdminId,
+    effectiveAccountId: context.accountId,
+    effectiveCharId: context.characterId,
+    actionKey: decision.actionKey,
+    resource: decision.resource,
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    commandId: null,
+  };
+  response.once('finish', () => {
+    const audit = response.supportActionAudit;
+    recordSupportActionEvent({
+      ...audit,
+      result: response.statusCode >= 200 && response.statusCode < 300 ? 'PASS' : 'FAIL',
+      errorCode: response.supportActionErrorCode ?? (response.statusCode >= 400 ? `HTTP_${response.statusCode}` : null),
+      occurredAt: Date.now(),
+    }).catch(() => {});
+  });
+}
+
+async function recordSupportUsed(context, request) {
+  const now = Date.now();
+  const key = String(context?.supportSessionId ?? '');
+  if (!key || (supportUsedAt.get(key) ?? 0) > now - 30_000) return;
+  supportUsedAt.set(key, now);
+  await recordSupportSessionEvent({
+    eventType: 'SUPPORT_SESSION_USED',
+    supportSessionId: key,
+    actorAdminId: context.actorAdminId,
+    effectiveAccountId: context.accountId,
+    effectiveCharId: context.characterId,
+    reason: context.reason,
+    mode: context.mode,
+    createdFrom: context.createdFrom,
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    occurredAt: now,
+  }).catch(() => {});
+}
+
+function adminActorFromRequest(request) {
+  if (isAdminSurfaceHost(request)) return 'CLOUDFLARE_ACCESS_EDGE';
+  if (!loopbackRequest(request)) return null;
+  const localActor = normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID);
+  const localToken = String(process.env.RO_LOCAL_ADMIN_TOKEN ?? '');
+  const supplied = String(request.headers['x-ro-local-admin-token'] ?? '');
+  if (loopbackRequest(request) && localActor && localToken && supplied && supplied === localToken)
+    return localActor;
+  return null;
+}
+
+async function supportSessionFromRequest(request) {
+  const token = cookie(request, 'ro_session');
+  if (!token) return null;
+  const hash = tokenHash(token);
+  const now = Date.now();
+  const output = await sql(`SELECT s.support_session_id,s.actor_admin_id,s.account_id,s.effective_char_id,
+    s.support_reason,s.support_mode,s.created_from,s.created_at,s.expires_at,s.support_revoked_at
+    FROM web_sessions s WHERE s.token_hash='${hash}' AND s.support_session_id IS NOT NULL LIMIT 1;`, 'support_session_lookup');
+  if (!output) return null;
+  const row = output.split('\t');
+  const context = {
+    supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]),
+    characterId: Number(row[3]), reason: row[4] ?? '', mode: row[5] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY,
+    createdFrom: row[6] ?? SUPPORT_SESSION_CREATED_FROM, createdAt: Number(row[7]),
+    expiresAt: Number(row[8]), revokedAt: row[9] && row[9] !== 'NULL' ? Number(row[9]) : null,
+  };
+  if (context.revokedAt) return null;
+  if (context.expiresAt <= now) {
+    await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
+    await recordSupportSessionEvent({
+      ...context,
+      effectiveAccountId: context.accountId,
+      effectiveCharId: context.characterId,
+      eventType: 'SUPPORT_SESSION_EXPIRED',
+      occurredAt: now,
+    }).catch(() => {});
+    return null;
+  }
+  return context;
+}
+
+async function assertSupportSessionDispatchActive(request, context) {
+  if (!context?.supportSessionId) return;
+  const current = await supportSessionFromRequest(request);
+  if (!current || current.supportSessionId !== context.supportSessionId)
+    throw new HttpError(403, 'support_session_revoked');
+}
+
+function supportContextFromAccount(account) {
+  if (!account?.supportSessionId) return null;
+  return {
+    supportSessionId: account.supportSessionId,
+    actorAdminId: account.actorAdminId,
+    accountId: account.accountId,
+    characterId: account.characterId,
+    reason: account.supportReason,
+    mode: account.supportMode,
+    createdFrom: account.supportCreatedFrom,
+    createdAt: account.supportCreatedAt,
+    expiresAt: account.supportExpiresAt,
+  };
+}
+
 async function sessionAccount(request) {
   const token = cookie(request, 'ro_session');
   if (!token) return null;
   const now = Date.now(),
     hash = tokenHash(token),
     cached = sessionCache.get(hash);
-  if (cached && cached.expiresAt > now) return cached.account;
+  if (cached && cached.expiresAt > now) {
+    if (cached.account?.supportSessionId)
+      await recordSupportUsed(supportContextFromAccount(cached.account), request);
+    return cached.account;
+  }
   const output =
-    await sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level
+    await sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level,
+    s.support_session_id,s.actor_admin_id,s.effective_char_id,s.support_reason,s.support_mode,s.created_from,s.created_at,s.support_revoked_at
     FROM web_sessions s JOIN login l ON l.account_id=s.account_id
-    LEFT JOIN \`char\` c ON c.account_id=l.account_id AND c.char_num=0
+    LEFT JOIN \`char\` c ON c.account_id=l.account_id AND ((s.support_session_id IS NOT NULL AND c.char_id=s.effective_char_id) OR (s.support_session_id IS NULL AND c.char_num=0))
     LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0
-    WHERE s.token_hash='${hash}' AND s.expires_at>${now} LIMIT 1;`);
+    WHERE s.token_hash='${hash}' LIMIT 1;`);
   if (!output) return null;
   const row = output.split('\t');
+  const expiresAt = Number(row[8]);
+  const supportSessionId = row[13] && row[13] !== 'NULL' ? row[13] : null;
+  const supportRevokedAt = row[20] && row[20] !== 'NULL' ? Number(row[20]) : null;
+  if (supportRevokedAt || expiresAt <= now) {
+    if (supportSessionId && !supportRevokedAt && expiresAt <= now) {
+      const expired = {
+        supportSessionId,
+        actorAdminId: row[14],
+        accountId: Number(row[0]),
+        characterId: Number(row[15]),
+        reason: row[16] ?? '',
+        mode: row[17] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY,
+        createdFrom: row[18] ?? SUPPORT_SESSION_CREATED_FROM,
+        createdAt: Number(row[19]),
+        expiresAt,
+      };
+      await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
+      await recordSupportSessionEvent({ ...expired, effectiveAccountId: expired.accountId, effectiveCharId: expired.characterId, eventType: 'SUPPORT_SESSION_EXPIRED', occurredAt: now }).catch(() => {});
+    }
+    sessionCache.delete(hash);
+    return null;
+  }
   const account = {
     accountId: Number(row[0]),
     username: row[1],
@@ -4713,8 +4979,19 @@ async function sessionAccount(request) {
     baseLevel: Number(row[11] ?? 1),
     jobLevel: Number(row[12] ?? 1),
   };
-  sessionCache.set(hash, { account, expiresAt: Number(row[8]) });
-  noteWebActivity(account.accountId);
+  if (supportSessionId) {
+    account.supportSessionId = supportSessionId;
+    account.actorAdminId = row[14];
+    account.characterId = Number(row[15]);
+    account.supportReason = row[16] ?? '';
+    account.supportMode = row[17] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY;
+    account.supportCreatedFrom = row[18] ?? SUPPORT_SESSION_CREATED_FROM;
+    account.supportCreatedAt = Number(row[19]);
+    account.supportExpiresAt = expiresAt;
+  }
+  sessionCache.set(hash, { account, expiresAt });
+  if (account.supportSessionId) await recordSupportUsed(supportContextFromAccount(account), request);
+  else noteWebActivity(account.accountId);
   return account;
 }
 
@@ -9154,7 +9431,7 @@ const damageFloatFonts = new Set([
   'system',
 ]);
 const petActivityLevels = new Set(['quiet', 'normal', 'lively']);
-const petCompanionSpecies = new Set(['bulbasaur', 'terasoid', 'baphomet', 'angeling', 'moonlight']);
+const petCompanionSpecies = new Set(['bulbasaur', 'terasoid', 'baphomet', 'angeling', 'moonlight', 'tamadora']);
 async function queryPreferences(accountId) {
   const cached = preferenceCache.get(Number(accountId));
   if (cached && Date.now() - cached.at < 60000) return { ...cached.value };
@@ -9534,6 +9811,9 @@ function isAdminSurfaceHost(request) {
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
+  if (pathname.startsWith('/admin/') &&
+      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+    return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
   // /admin/ instead of / (which 404s and leaves the page stuck at 載入中).
@@ -9591,13 +9871,14 @@ async function serveVoice(voiceId, response) {
     return false;
   }
 }
-function sessionCookie(token, request) {
+function sessionCookie(token, request, maxAgeSeconds = 604800) {
   const secure =
     request.headers['cf-connecting-ip'] ||
     String(request.headers['x-forwarded-proto'] ?? '')
       .split(',')[0]
       .trim() === 'https';
-  return `ro_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secure ? '; Secure' : ''}`;
+  const boundedMaxAge = Math.max(1, Math.min(604800, Number(maxAgeSeconds) || 604800));
+  return `ro_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${boundedMaxAge}${secure ? '; Secure' : ''}`;
 }
 
 // PHASE_4B_ADMIN_FIXTURE_NAVIGATION_PRODUCER: the Admin surface may submit a
@@ -9802,6 +10083,187 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
+function adminTestFixtureTransportContext(request) {
+  const localActor = adminActorFromRequest(request);
+  const localHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(request.headers.host ?? ''));
+  if (localActor && localHost && loopbackRequest(request))
+    return { context: 'ADMIN_TRANSPORT', actorAdminId: localActor,
+      authMethod: 'LOCAL_ADMIN_TOKEN' };
+  if (isAdminSurfaceHost(request))
+    return { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
+      authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+  return null;
+}
+
+async function grantNativeTestFixtureCommand(normalized) {
+  // One short-lived command grant satisfies Native's existing session check.
+  // It is never a Browser credential or a Player Web session.
+  await sql(`CREATE TABLE IF NOT EXISTS web_admin_sessions (
+    session_hash CHAR(64) NOT NULL PRIMARY KEY,
+    session_id CHAR(36) NOT NULL UNIQUE,
+    actor_admin_id VARCHAR(128) NOT NULL,
+    auth_method VARCHAR(48) NOT NULL,
+    created_from VARCHAR(64) NOT NULL,
+    created_at BIGINT UNSIGNED NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    revoked_at BIGINT UNSIGNED NULL,
+    INDEX admin_session_actor_idx (actor_admin_id),
+    INDEX admin_session_expiry_idx (expires_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  const createdAt = Date.now();
+  const sessionHash = createHash('sha256').update(normalized.adminSessionId).digest('hex');
+  await sql(`INSERT INTO web_admin_sessions
+    (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)
+    VALUES ('${sessionHash}','${escapeSql(normalized.adminSessionId)}',
+    '${escapeSql(normalized.adminActorId)}','${escapeSql(normalized.adminAuthMethod)}',
+    'TEST_FIXTURE_COMMAND',${createdAt},${createdAt + 300000},NULL);`);
+}
+
+async function handleAdminTestFixtureCommand(url, request, response) {
+  const isSubmit = url.pathname === '/api/admin/test-fixture/command';
+  const resultMatch = url.pathname.match(/^\/api\/admin\/test-fixture\/command\/([0-9a-f-]{36})$/i);
+  if (!isSubmit && !resultMatch) return false;
+  const adminContext = adminTestFixtureTransportContext(request);
+  if (!adminContext) {
+    json(response, 403, { error: 'admin_auth_required' });
+    return true;
+  }
+  if ((isSubmit && request.method !== 'POST') || (resultMatch && request.method !== 'GET')) {
+    json(response, 405, { error: 'method_not_allowed' });
+    return true;
+  }
+  if (isSubmit && process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED !== '1') {
+    json(response, 503, { error: 'fixture_transport_disabled' });
+    return true;
+  }
+  try {
+    const registry = JSON.parse(await readFile(
+      new URL('../../docs/project-control/canonical-test-fixtures.json', import.meta.url), 'utf8'));
+    const transport = createTestFixtureCommandTransport({
+      sql, escapeSql, registry,
+      audit: (event) => recordRolloutEvent(sql, event),
+      nativeGrant: grantNativeTestFixtureCommand,
+    });
+    const result = isSubmit
+      ? await transport.submit(await requestBody(request),
+        { ...adminContext, sessionId: randomUUID() })
+      : await transport.result(resultMatch[1], url.searchParams.get('fixtureRole'), adminContext);
+    json(response, result.status, result.body);
+  } catch {
+    console.error('Admin test fixture command unavailable.');
+    json(response, 503, { error: 'fixture_command_unavailable' });
+  }
+  return true;
+}
+
+async function createSupportSession(request, body) {
+  const actorAdminId = adminActorFromRequest(request);
+  if (!actorAdminId) throw new HttpError(403, 'admin_auth_required');
+  const normalized = normalizeSupportSessionInput(body);
+  if (!normalized.ok) throw new HttpError(422, normalized.error);
+  const charOutput = await sql(`SELECT c.char_id,c.account_id,l.userid,c.name
+    FROM \`char\` c JOIN login l ON l.account_id=c.account_id
+    WHERE c.char_id=${normalized.effectiveCharId} LIMIT 1;`);
+  if (!charOutput) throw new HttpError(404, 'character_not_found');
+  const [charId, accountId, username, characterName] = charOutput.split('\t');
+  if (body.effectiveAccountId != null && Number(body.effectiveAccountId) !== Number(accountId))
+    throw new HttpError(403, 'support_effective_account_mismatch');
+  const supportSessionId = randomUUID();
+  const token = randomBytes(32).toString('hex');
+  const now = normalized.createdAt;
+  await sql(`DELETE FROM web_sessions WHERE expires_at<=${now};
+    INSERT INTO web_sessions (token_hash,account_id,created_at,expires_at,support_session_id,actor_admin_id,effective_char_id,support_reason,support_mode,created_from,support_revoked_at)
+    VALUES ('${tokenHash(token)}',${Number(accountId)},${now},${normalized.expiresAt},'${supportSessionId}','${escapeSql(actorAdminId)}',${Number(charId)},'${escapeSql(normalized.reason)}','${normalized.mode}','${SUPPORT_SESSION_CREATED_FROM}',NULL);`);
+  const context = {
+    supportSessionId, actorAdminId, accountId: Number(accountId), characterId: Number(charId),
+    reason: normalized.reason, mode: normalized.mode, createdFrom: SUPPORT_SESSION_CREATED_FROM,
+    createdAt: now, expiresAt: normalized.expiresAt,
+  };
+  await recordSupportSessionEvent({
+    ...context,
+    effectiveAccountId: Number(accountId),
+    effectiveCharId: Number(charId),
+    eventType: 'SUPPORT_SESSION_CREATED',
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    occurredAt: now,
+  });
+  return {
+    supportSession: {
+      ...supportContextView(context),
+      effectiveAccountId: Number(accountId),
+      effectiveCharId: Number(charId),
+      effectiveUsername: username,
+      effectiveCharacterName: characterName,
+    },
+    token,
+  };
+}
+
+async function listSupportSessions(request) {
+  if (!adminActorFromRequest(request)) throw new HttpError(403, 'admin_auth_required');
+  const now = Date.now();
+  await sql(`UPDATE web_sessions SET support_revoked_at=${now}
+    WHERE support_session_id IS NOT NULL AND support_revoked_at IS NULL AND expires_at<=${now};`).catch(() => {});
+  const output = await sql(`SELECT support_session_id,actor_admin_id,account_id,effective_char_id,support_reason,support_mode,created_from,created_at,expires_at
+    FROM web_sessions WHERE support_session_id IS NOT NULL AND support_revoked_at IS NULL AND expires_at>${now}
+    ORDER BY created_at DESC LIMIT 100;`);
+  return {
+    sessions: (output ? output.split(/\r?\n/).filter(Boolean) : []).map((line) => {
+      const row = line.split('\t');
+      return supportContextView({
+        supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]),
+        reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]),
+      });
+    }),
+  };
+}
+
+async function revokeSupportSession(request, supportSessionId) {
+  if (!adminActorFromRequest(request)) throw new HttpError(403, 'admin_auth_required');
+  if (!/^[0-9a-f-]{36}$/i.test(supportSessionId)) throw new HttpError(422, 'support_session_invalid');
+  const now = Date.now();
+  const output = await sql(`SELECT support_session_id,actor_admin_id,account_id,effective_char_id,support_reason,support_mode,created_from,created_at,expires_at,support_revoked_at
+    FROM web_sessions WHERE support_session_id='${escapeSql(supportSessionId)}' LIMIT 1;`);
+  if (!output) throw new HttpError(404, 'support_session_not_found');
+  const row = output.split('\t');
+  const context = {
+    supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]), characterId: Number(row[3]),
+    reason: row[4], mode: row[5], createdFrom: row[6], createdAt: Number(row[7]), expiresAt: Number(row[8]),
+  };
+  if (!row[9] || row[9] === 'NULL') {
+    await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE support_session_id='${escapeSql(supportSessionId)}' AND support_revoked_at IS NULL;`);
+    await recordSupportSessionEvent({
+      ...context,
+      effectiveAccountId: context.accountId,
+      effectiveCharId: context.characterId,
+      eventType: 'SUPPORT_SESSION_REVOKED',
+      traceId: request.headers['x-scenario-trace-id'] ?? null,
+      occurredAt: now,
+    });
+  }
+  for (const [hash, cached] of sessionCache)
+    if (cached.account?.supportSessionId === supportSessionId) sessionCache.delete(hash);
+  return { revoked: true, supportSessionId, revokedAt: now };
+}
+
+async function revokeSupportSessionByHolder(request, context) {
+  if (!context?.supportSessionId) throw new HttpError(401, 'support_session_required');
+  const now = Date.now();
+  await sql(`UPDATE web_sessions SET support_revoked_at=${now}
+    WHERE support_session_id='${escapeSql(context.supportSessionId)}' AND support_revoked_at IS NULL;`);
+  await recordSupportSessionEvent({
+    ...context,
+    effectiveAccountId: context.accountId,
+    effectiveCharId: context.characterId,
+    eventType: 'SUPPORT_SESSION_REVOKED',
+    traceId: request.headers['x-scenario-trace-id'] ?? null,
+    occurredAt: now,
+  }).catch(() => {});
+  for (const [hash, cached] of sessionCache)
+    if (cached.account?.supportSessionId === context.supportSessionId) sessionCache.delete(hash);
+  return { revoked: true, supportSessionId: context.supportSessionId, revokedAt: now };
+}
+
 function adminRecoveryTransportContext(request) {
   if (isAdminSurfaceHost(request))
     return { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
@@ -9878,12 +10340,9 @@ async function handleDashboardRequest(request, response) {
     );
     requestMetricUrl = url;
     if (await discordRouteHandler(url, request, response)) return;
-    if (
-      mutationMethods.has(request.method ?? 'GET') &&
-      Number(request.headers['content-length'] ?? 0) > 8192 &&
-      url.pathname !== '/api/config'
-    ) {
-      await requestBody(request);
+    if (url.pathname.startsWith('/api/admin/') &&
+        !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {
+      return json(response, 403, { error: 'admin_auth_required' });
     }
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
@@ -9891,8 +10350,69 @@ async function handleDashboardRequest(request, response) {
     }
     if (!mutationOriginAllowed(request))
       return json(response, 403, { error: '拒絕跨站操作' });
-    if (url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request))
-      return json(response, 403, { error: 'admin_auth_required' });
+    if (url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)) {
+      if (!adminActorFromRequest(request))
+        return json(response, 403, { error: 'admin_auth_required' });
+    }
+    let accountResolved = false;
+    let resolvedAccount = null;
+    const resolveRequestAccount = async () => {
+      if (!accountResolved) {
+        resolvedAccount = await sessionAccount(request);
+        accountResolved = true;
+      }
+      return resolvedAccount;
+    };
+    let supportRequestContext = null;
+    if (mutationMethods.has(request.method ?? 'GET') || url.pathname.startsWith('/api/admin/'))
+      supportRequestContext = supportContextFromAccount(await resolveRequestAccount());
+    if (supportRequestContext && url.pathname.startsWith('/api/admin/'))
+      return json(response, 403, { error: 'support_admin_boundary' });
+    let supportMutationDecision = null;
+    if (supportRequestContext && mutationMethods.has(request.method ?? 'GET')) {
+      const needsBody = url.pathname === '/api/automation' || url.pathname === '/api/item-action';
+      const body = needsBody ? await requestBody(request) : {};
+      supportMutationDecision = classifySupportMutation(supportRequestContext, {
+        method: request.method,
+        path: url.pathname,
+        body,
+      });
+      if (!supportMutationDecision.allowed) {
+        await recordSupportActionEvent({
+          ...supportRequestContext,
+          effectiveAccountId: supportRequestContext.accountId,
+          effectiveCharId: supportRequestContext.characterId,
+          actionKey: supportMutationDecision.actionKey,
+          resource: supportMutationDecision.resource,
+          result: 'DENIED',
+          errorCode: supportMutationDecision.errorCode,
+          traceId: request.headers['x-scenario-trace-id'] ?? null,
+          occurredAt: Date.now(),
+        }).catch(() => {});
+        return json(response, 403, { error: supportMutationDecision.errorCode });
+      }
+    }
+    if (url.pathname === '/api/admin/support-sessions' && request.method === 'POST') {
+      const result = await createSupportSession(request, await requestBody(request));
+      return json(response, 201, { supportSession: result.supportSession }, {
+        'set-cookie': sessionCookie(
+          result.token,
+          request,
+          Math.ceil((result.supportSession.expiresAt - Date.now()) / 1000),
+        ),
+      });
+    }
+    if (url.pathname === '/api/admin/support-sessions' && request.method === 'GET')
+      return json(response, 200, await listSupportSessions(request));
+    const supportRevokeMatch = url.pathname.match(/^\/api\/admin\/support-sessions\/([0-9a-f-]{36})\/revoke$/i);
+    if (supportRevokeMatch && request.method === 'POST')
+      return json(response, 200, await revokeSupportSession(request, supportRevokeMatch[1]));
+    if (url.pathname === '/api/support-session/revoke' && request.method === 'POST') {
+      const result = await revokeSupportSessionByHolder(request, supportRequestContext);
+      return json(response, 200, result, {
+        'set-cookie': 'ro_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
+      });
+    }
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim();
@@ -9917,6 +10437,7 @@ async function handleDashboardRequest(request, response) {
       );
     }
     if (await handleAdminFixtureNavigationRequest(url, request, response)) return;
+    if (await handleAdminTestFixtureCommand(url, request, response)) return;
     if (url.pathname === '/api/account' && request.method === 'DELETE') {
       const token = cookie(request, 'ro_session');
       if (token) {
@@ -10197,7 +10718,8 @@ async function handleDashboardRequest(request, response) {
         stderr: run.stderr,
       });
     }
-    const account = await sessionAccount(request);
+    const account = await resolveRequestAccount();
+    supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
       const discord = await discordAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
@@ -10221,8 +10743,11 @@ async function handleDashboardRequest(request, response) {
               hairColor: account.hairColor,
               baseLevel: account.baseLevel,
               jobLevel: account.jobLevel,
-              adminSurface: true,
+              adminSurface: isAdminSurfaceHost(request),
             }
+          : null,
+        supportSession: supportRequestContext
+          ? supportContextView(supportRequestContext)
           : null,
         ...(entryView ? { character } : {}),
         ...(entryView ? {} : { equipment }),
@@ -10245,6 +10770,10 @@ async function handleDashboardRequest(request, response) {
         error: discord.accessGate,
         code: discord.accessGate,
       });
+    if (supportMutationDecision && supportMutationDecision.actionKey !== 'support_session_revoke') {
+      await assertSupportSessionDispatchActive(request, supportRequestContext);
+      supportActionAuditForResponse(response, request, supportRequestContext, supportMutationDecision);
+    }
     if (url.pathname === '/api/config' && request.method === 'GET')
       return json(response, 200, await readPlayerConfig(account));
     if (url.pathname === '/api/config' && request.method === 'PUT') {

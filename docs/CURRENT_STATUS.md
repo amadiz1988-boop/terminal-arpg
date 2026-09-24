@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-24 M1 Web Full Production Superset V2 來源整合
+
+- 以 M1 Web `0cbfd0b4` 為基礎，整合目前 Production 已接受的技能樹、原版按鈕音效、Admin recovery/security、support session、寵物與地板素材，同時保留 M1 World Map、Supply、同圖掛機、傳送呈現、角色設定與 Discord 帳號連結。完整來源與 Production 資產分類見 [M1 Web Full Production Superset V2](project-control/m1-web-full-production-superset-v2.md)。
+- 限定來源測試已通過；Production 部署、服務重啟、端點測試及 Browser 驗收均未執行。
+
 ## 2026-09-24 M1 Web 與 Admin recovery 來源整合
 
 - 從 M1 Web `dff86f79` 整合 Production 已接受的 Admin quarantine recovery `be9ddb39`：沿用既有 recovery adapter 與 Native command，補齊 Admin API、Fleet「安全恢復」及 Cloudflare Access Admin host 邊界。公開 Player host 與無憑證 loopback 的 Admin API 請求回 403，沒有新增 Player session 或 Admin Browser 登入流程。

@@ -368,6 +368,8 @@ const combatSounds = {
   playerDieThiefFemale: `${officialCombatSoundRoot}/die_thief_female.wav`,
   uiConfirm: `${officialCombatSoundRoot}/ui_confirm.wav`,
   uiCancel: `${officialCombatSoundRoot}/ui_cancel.wav`,
+  uiOriginalButton: `${officialCombatSoundRoot}/ui_button_original.wav`,
+  uiOriginalCancel: `${officialCombatSoundRoot}/ui_cancel_original.wav`,
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
@@ -444,7 +446,8 @@ const monsterSoundProfiles = Object.freeze({
 });
 const travelCueKeys = new Set(['readyPortal', 'portal', 'warp', 'flyWing']);
 const uiSoundKeys = new Set([
-  'uiConfirm', 'uiCancel', 'uiOpen', 'uiClose', ...travelCueKeys,
+  'uiConfirm', 'uiCancel', 'uiOriginalButton', 'uiOriginalCancel',
+  'uiOpen', 'uiClose', ...travelCueKeys,
 ]);
 const combatAudio = Object.fromEntries(
   Object.entries(combatSounds).map(([key, source]) => [
@@ -694,7 +697,10 @@ let authenticated = false,
   mapInfoRequestId = 0,
   selectedWorldMapId = '',
   skillTreeData = null,
+  skillTreeLayouts = null,
+  skillUiAssets = null,
   lastSkillTreeSignature = '',
+  skillControlsOpen = false,
   supplyCycleSettings = null,
   supplyRuleSignature = '',
   openSkillDescriptions = new Set(),
@@ -1550,8 +1556,15 @@ const api = async (url, options = {}) => {
     throw error;
   }
   if (!r.ok) {
-    const error = new Error(data.error || '操作失敗');
+    const serverError = String(data.error || '操作失敗');
+    const playerMessage = /openkore/i.test(serverError)
+      ? '此角色的控制狀態需要處理，請聯絡管理員。'
+      : /rathena|renewal/i.test(serverError)
+        ? '操作暫時無法完成，請稍後再試。'
+        : serverError;
+    const error = new Error(playerMessage);
     error.status = r.status;
+    error.code = data.code ?? serverError;
     error.payload = data;
     throw error;
   }
@@ -2607,13 +2620,14 @@ async function preloadCharacterSelectionFrame(character) {
     },
     'stand',
   );
+  if (!layers.body?.src || !layers.hair?.src) return false;
   const sources = new Set();
   for (const asset of Object.values(layers)) {
     for (const source of [asset?.src, asset?.backSrc, asset?.frontSrc])
       if (source) sources.add(source);
   }
   await Promise.all([...sources].map(preloadShowcaseSource));
-  return sources.size > 0;
+  return true;
 }
 
 function setAuthLoading(visible, message = '登入中，請稍候……') {
@@ -3498,7 +3512,20 @@ function setMusicContext(context) {
   unlockAudio();
 }
 function reportCombatSound(detail) {
+  if (detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel') {
+    const counter = `${detail.key}${detail.started ? 'Started' : 'Failed'}`;
+    const value = String(Number(document.documentElement.dataset[counter] ?? 0) + 1);
+    document.documentElement.dataset[counter] = value;
+    try { sessionStorage.setItem(counter, value); } catch {}
+  }
   document.dispatchEvent(new CustomEvent('ro-combat-sound', { detail }));
+}
+for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed', 'uiOriginalCancelStarted', 'uiOriginalCancelFailed']) {
+  try {
+    document.documentElement.dataset[counter] = sessionStorage.getItem(counter) ?? '0';
+  } catch {
+    document.documentElement.dataset[counter] = '0';
+  }
 }
 function stopTravelCue(key) {
   travelCueSessions.get(key)?.stop();
@@ -5572,6 +5599,68 @@ function skillResourceState(skill, level, derived) {
   };
 }
 
+const firstSkillLayout = {
+  1: 'SWORDMAN', 2: 'MAGICIAN', 3: 'ARCHER', 4: 'ACOLYTE',
+  5: 'MERCHANT', 6: 'THIEF',
+};
+const advancedSkillLayout = {
+  7: [1, 'KNIGHT'], 8: [4, 'PRIEST'], 9: [2, 'WIZARD'],
+  10: [5, 'BLACKSMITH'], 11: [3, 'HUNTER'], 12: [6, 'ASSASSIN'],
+  14: [1, 'CRUSADER'], 15: [4, 'MONK'], 16: [2, 'SAGE'],
+  17: [6, 'ROGUE'], 18: [5, 'ALCHEMIST'], 19: [3, 'BARD'],
+  20: [3, 'DANCER'],
+};
+const expandedSkillLayout = {
+  23: 'SUPERNOVICE', 24: 'GUNSLINGER', 25: 'NINJA', 4046: 'TAEKWON',
+};
+function skillLayoutSections(classId) {
+  if (classId === 0) return [{ key: 'JT_NOVICE', name: '初心者' }];
+  if (firstSkillLayout[classId]) return [
+    { key: 'JT_NOVICE', name: '初心者' },
+    { key: `JT_${firstSkillLayout[classId]}`, name: skillTreeData.jobs[String(classId)].name },
+  ];
+  if (advancedSkillLayout[classId]) {
+    const [firstId, advanced] = advancedSkillLayout[classId];
+    return [
+      { key: 'JT_NOVICE', name: '初心者' },
+      { key: `JT_${firstSkillLayout[firstId]}`, name: skillTreeData.jobs[String(firstId)].name },
+      { key: `JT_${advanced}`, name: skillTreeData.jobs[String(classId)].name },
+    ];
+  }
+  if (expandedSkillLayout[classId]) return [
+    { key: `JT_${expandedSkillLayout[classId]}`, name: skillTreeData.jobs[String(classId)].name },
+  ];
+  return [];
+}
+function fillSkillDetail(target, skill, level, liveSkills, derived) {
+  const heading = document.createElement('strong');
+  heading.className = 'skill-detail-heading';
+  heading.textContent = `${skill.name}${skill.englishName ? ` (${skill.englishName})` : ''}`;
+  const maximum = document.createElement('span');
+  maximum.textContent = `目前 Lv.${level} / MAX Lv.${skill.maxLevel}`;
+  const requirements = document.createElement('div');
+  requirements.className = 'skill-detail-requirements';
+  if (skill.requires?.length) {
+    const label = document.createElement('b');
+    label.textContent = '前置技能';
+    requirements.append(label);
+    for (const required of skill.requires) {
+      const owned = Number(liveSkills.get(required.handle)?.level ??
+        (required.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+      const line = document.createElement('span');
+      line.className = owned >= required.level ? 'met' : 'unmet';
+      line.textContent = `${required.name} Lv.${required.level}（目前 Lv.${owned}）`;
+      requirements.append(line);
+    }
+  } else {
+    requirements.textContent = '無前置技能';
+  }
+  const description = document.createElement('p');
+  description.className = 'skill-detail-description';
+  description.textContent = skill.description || '目前沒有此技能說明。';
+  target.replaceChildren(heading, maximum, requirements, description);
+}
+
 function renderSkillTree(character, derived) {
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
@@ -5618,8 +5707,9 @@ function renderSkillTree(character, derived) {
   });
   if (signature === lastSkillTreeSignature) return;
   lastSkillTreeSignature = signature;
-  $('#skillList').replaceChildren(
-    ...job.skills.map((skill) => {
+  const oldDialog = $('#skillDetailDialog');
+  if (oldDialog?.open) oldDialog.close();
+  const controlEntries = job.skills.map((skill) => {
       const live = liveSkills.get(skill.handle),
         level = Number(
           live?.level ??
@@ -5788,17 +5878,212 @@ function renderSkillTree(character, derived) {
         entry.append(automation);
       }
       return entry;
-    }),
-  );
+    });
+
+  const tree = document.createElement('div');
+  tree.className = 'skill-tree-sections';
+  tree.dataset.layoutSource = skillTreeLayouts?.sourceSha256 ?? 'unavailable';
+  const tooltip = document.createElement('div');
+  tooltip.className = 'skill-tree-tooltip';
+  tooltip.id = 'skillTreeTooltip';
+  tooltip.role = 'tooltip';
+  tooltip.hidden = true;
+  tooltip.addEventListener('pointerleave', () => {
+    tooltip.hidden = true;
+    clearSkillHighlight();
+  });
+  const dialog = document.createElement('dialog');
+  dialog.id = 'skillDetailDialog';
+  dialog.className = 'skill-detail-dialog';
+  dialog.setAttribute('aria-label', '技能詳細說明');
+  const dialogBody = document.createElement('div');
+  dialogBody.className = 'skill-detail-body';
+  const dialogActions = document.createElement('div');
+  dialogActions.className = 'skill-detail-actions';
+  const detailAdd = document.createElement('button');
+  detailAdd.type = 'button';
+  detailAdd.id = 'skillDetailAdd';
+  detailAdd.className = 'skill-detail-add';
+  detailAdd.textContent = '提升技能 1 點';
+  const detailClose = document.createElement('button');
+  detailClose.type = 'button';
+  detailClose.className = 'official-skin-button official-cancel';
+  detailClose.setAttribute('aria-label', '關閉技能說明');
+  detailClose.addEventListener('click', () => dialog.close());
+  dialogActions.append(detailAdd, detailClose);
+  dialog.append(dialogBody, dialogActions);
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  const skillByHandle = new Map(job.skills.map((skill) => [skill.handle, skill]));
+  const nodesByHandle = new Map();
+  const placed = new Set();
+  function clearSkillHighlight() {
+    for (const node of nodesByHandle.values()) {
+      node.classList.remove('is-selected', 'is-prerequisite');
+    }
+  }
+  dialog.addEventListener('close', clearSkillHighlight);
+  function highlightSkill(skill) {
+    clearSkillHighlight();
+    nodesByHandle.get(skill.handle)?.classList.add('is-selected');
+    for (const required of skill.requires ?? []) {
+      nodesByHandle.get(required.handle)?.classList.add('is-prerequisite');
+    }
+  }
+  function showTooltip(trigger, skill, level) {
+    if (dialog.open) return;
+    highlightSkill(skill);
+    fillSkillDetail(tooltip, skill, level, liveSkills, derived);
+    tooltip.hidden = false;
+    const bounds = trigger.getBoundingClientRect();
+    const width = tooltip.getBoundingClientRect().width;
+    const height = tooltip.getBoundingClientRect().height;
+    const left = bounds.right + width <= window.innerWidth - 8
+      ? bounds.right : Math.max(8, bounds.left - width);
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${Math.max(8, Math.min(bounds.top, window.innerHeight - height - 8))}px`;
+  }
+  function createNode(skill) {
+    const live = liveSkills.get(skill.handle);
+    const level = Number(live?.level ??
+      (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+    const upgradable = Number(live?.upgradable ??
+      (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ?? 0);
+    const canAdd = Boolean(skill.id && availablePoints >= 1 &&
+      upgradable === 1 && level < skill.maxLevel);
+    const resolved = window.roAssetResolver?.resolveSkillAsset({
+      skillId: skill.id, internalName: skill.handle,
+    });
+    const tile = document.createElement('div');
+    tile.className = 'skill-tree-node';
+    tile.dataset.skillHandle = skill.handle;
+    nodesByHandle.set(skill.handle, tile);
+    const name = document.createElement('span');
+    name.className = 'skill-tree-name';
+    name.textContent = resolved?.name ?? skill.name;
+    const iconButton = document.createElement('button');
+    iconButton.type = 'button';
+    iconButton.className = 'skill-tree-icon-button';
+    iconButton.setAttribute('aria-label', `查看${name.textContent}技能說明`);
+    iconButton.setAttribute('aria-describedby', tooltip.id);
+    if (resolved?.asset?.webPath) {
+      const icon = document.createElement('img');
+      icon.src = resolved.asset.webPath;
+      icon.alt = '';
+      icon.dataset.assetStatus = resolved.assetStatus;
+      icon.onerror = () => {
+        icon.replaceWith(document.createTextNode('缺圖'));
+        iconButton.dataset.assetStatus = 'load-error';
+      };
+      iconButton.append(icon);
+    } else {
+      iconButton.textContent = '缺圖';
+      iconButton.dataset.assetStatus = 'missing';
+    }
+    iconButton.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') showTooltip(iconButton, skill, level);
+    });
+    iconButton.addEventListener('pointerleave', (event) => {
+      if (event.relatedTarget === tooltip || tooltip.contains(event.relatedTarget)) return;
+      tooltip.hidden = true;
+      if (!dialog.open) clearSkillHighlight();
+    });
+    iconButton.addEventListener('focus', () => showTooltip(iconButton, skill, level));
+    iconButton.addEventListener('blur', () => {
+      tooltip.hidden = true;
+      if (!dialog.open) clearSkillHighlight();
+    });
+    iconButton.addEventListener('click', () => {
+      tooltip.hidden = true;
+      highlightSkill(skill);
+      fillSkillDetail(dialogBody, skill, level, liveSkills, derived);
+      detailAdd.dataset.skillId = skill.id;
+      detailAdd.disabled = !canAdd;
+      detailAdd.title = canAdd ? `提升${skill.name}` : '目前無法提升';
+      dialog.showModal();
+      detailClose.focus();
+    });
+    const current = document.createElement('strong');
+    current.className = 'skill-tree-level';
+    current.textContent = String(level);
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'skill-tree-add';
+    add.dataset.skillId = skill.id;
+    add.disabled = !canAdd;
+    add.setAttribute('aria-label', `提升${skill.name}`);
+    add.title = canAdd ? `提升${skill.name}` : '目前無法提升';
+    tile.append(name, iconButton, current, add);
+    return tile;
+  }
+  function appendSection(label, positions) {
+    if (!positions.length) return;
+    const section = document.createElement('section');
+    section.className = 'skill-tree-section';
+    const heading = document.createElement('h3');
+    heading.textContent = `${label} · 技能樹`;
+    const grid = document.createElement('div');
+    grid.className = 'skill-tree-grid';
+    const byPosition = new Map(positions.map(([position, skill]) => [Number(position), skill]));
+    const last = Math.max(...byPosition.keys());
+    const count = Math.ceil((last + 1) / 7) * 7;
+    for (let position = 0; position < count; position++) {
+      const skill = byPosition.get(position);
+      if (skill) grid.append(createNode(skill));
+      else {
+        const blank = document.createElement('span');
+        blank.className = 'skill-tree-empty';
+        blank.setAttribute('aria-hidden', 'true');
+        const image = document.createElement('img');
+        image.src = skillUiAssets.emptySlot.dataUrl;
+        image.alt = '';
+        blank.append(image);
+        grid.append(blank);
+      }
+    }
+    section.append(heading, grid);
+    tree.append(section);
+  }
+  for (const section of skillLayoutSections(classId)) {
+    const positions = Object.entries(skillTreeLayouts?.jobs?.[section.key] ?? {})
+      .filter(([, handle]) => skillByHandle.has(handle) && !placed.has(handle))
+      .map(([position, handle]) => {
+        placed.add(handle);
+        return [position, skillByHandle.get(handle)];
+      });
+    appendSection(section.name, positions);
+  }
+  const extras = job.skills.filter((skill) => !placed.has(skill.handle));
+  if (extras.length) {
+    appendSection('特殊技能（原廠座標未收錄）', extras.map((skill, index) => [index, skill]));
+  }
+  const controls = document.createElement('details');
+  controls.className = 'skill-tree-controls';
+  controls.open = skillControlsOpen;
+  controls.addEventListener('toggle', () => { skillControlsOpen = controls.open; });
+  const controlsLabel = document.createElement('summary');
+  controlsLabel.textContent = '自動施放與進階設定';
+  const controlsList = document.createElement('div');
+  controlsList.className = 'skill-control-list';
+  controlsList.append(...controlEntries);
+  controls.append(controlsLabel, controlsList);
+  $('#skillList').replaceChildren(tree, controls, tooltip, dialog);
 }
 
 async function loadSkillTrees() {
-  if (!skillTreeData) {
-    const response = await fetch('/ro/data/skill-trees.json', {
-      cache: 'no-store',
-    });
-    if (!response.ok) throw new Error('技能資料讀取失敗');
-    skillTreeData = await response.json();
+  if (!skillTreeData || !skillTreeLayouts || !skillUiAssets) {
+    const [treeResponse, layoutResponse, assetResponse] = await Promise.all([
+      fetch('/ro/data/skill-trees.json', { cache: 'no-store' }),
+      fetch('/skill-tree-layouts.json', { cache: 'no-store' }),
+      fetch('/skill-ui-assets.json', { cache: 'no-store' }),
+    ]);
+    if (!treeResponse.ok) throw new Error('技能資料讀取失敗');
+    if (!layoutResponse.ok) throw new Error('原廠技能樹座標讀取失敗');
+    if (!assetResponse.ok) throw new Error('原廠技能格圖檔讀取失敗');
+    [skillTreeData, skillTreeLayouts, skillUiAssets] = await Promise.all([
+      treeResponse.json(), layoutResponse.json(), assetResponse.json(),
+    ]);
     lastSkillTreeSignature = '';
   }
   renderSkillTree(lastState?.character, lastState?.derived);
@@ -6184,7 +6469,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   $('#mapInfoTotal').textContent =
     `${map.monsters.length} 種／${map.totalMonsters} 隻`;
   $('#mapInfoSource').textContent =
-    '怪物、重生與掉落採用啟用中的 rAthena Renewal 腳本及資料庫';
+    '怪物、重生與掉落資料以目前遊戲世界的設定為準';
   $('#mapMonsterList').replaceChildren(
     ...map.monsters.map((monster) => {
       const details = document.createElement('details');
@@ -7389,7 +7674,7 @@ function renderAssassinQuest(runtime, character) {
   } else if (phase === 'NAVIGATING') {
     description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'in_moc_16'}。角色正在依正式導航路線移動。`;
   } else if (phase === 'AT_GUILD') {
-    description.textContent = '已抵達 Huey。按下接受後，rAthena 會再次驗證職業、Job Level、技能點與正式任務狀態。';
+    description.textContent = '已抵達 Huey。接受考試前，系統會再次確認職業、Job 等級、技能點與任務進度。';
     controls.append(jobQuestButton('接受刺客轉職考試', () => assassinAction('ACCEPT_QUEST')));
   } else if (phase === 'QUIZ') {
     description.textContent = `十題答對九題即可通過。已嘗試 ${Number(assassin.quiz?.attempts ?? 0)} 次。`;
@@ -7452,11 +7737,11 @@ function renderAssassinQuest(runtime, character) {
     description.textContent = 'Quiz、精準試煉、潛行試煉、迷宮及公會長認可均已完成。Frozen Heart 已由伺服器確認。';
     controls.append(jobQuestButton('完成轉職', commitAssassinJobChange, 'primary'));
   } else if (phase === 'COMPLETED') {
-    description.textContent = 'rAthena 已完成 Assassin Job Change，任務狀態與 Dashboard 已同步。';
+    description.textContent = '刺客轉職已完成，任務進度已更新。';
   } else {
     description.textContent = stage.status === 'FAILED'
       ? `本階段未通過。成績 ${Number(stage.score ?? 0)} / 10，可直接重試此階段。`
-      : '正在等待 rAthena 回報正式任務狀態。';
+      : '正在確認任務進度。';
   }
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = stage.status === 'FAILED'
@@ -7563,7 +7848,7 @@ function renderRogueQuest(runtime, character) {
     }
     controls.append(jobQuestButton('重新檢查並提交', () => rogueAction('SUBMIT_RESOURCE')));
   } else if (phase === 'BRANCH_READY') {
-    description.textContent = '資源已由 rAthena 扣除。聯絡人由伺服器決定並持久化，重新整理不會重抽。';
+    description.textContent = '申請費與材料已交付。聯絡人已確定，重新整理後仍會保留。';
     controls.append(jobQuestButton('取得聯絡人', () => rogueAction('ASSIGN_BRANCH')));
   } else if (phase === 'BRANCH') {
     description.textContent = `${stage.contact}：${stage.requirement}。NPC 提示的密碼為「${stage.passwordHint}」。`;
@@ -7588,12 +7873,12 @@ function renderRogueQuest(runtime, character) {
   } else if (phase === 'ROUTE_ACTIVE') {
     description.textContent = 'THREAT_AVOID 已套用。角色會避開你指定的高威脅目標；無法安全繞行時會返回本路線 checkpoint。';
   } else if (phase === 'FINAL_READY') {
-    description.textContent = '地下路線與正式 NPC 狀態已由 rAthena 確認。按下後執行最終 Job Change。';
+    description.textContent = '地下路線與公會長考驗已完成。按下後即可完成轉職。';
     controls.append(jobQuestButton('完成轉職', commitRogueJobChange, 'primary'));
   } else if (phase === 'COMPLETED') {
-    description.textContent = 'rAthena 已完成 Rogue Job Change，任務狀態與 Dashboard 已同步。';
+    description.textContent = '流氓轉職已完成，任務進度已更新。';
   } else {
-    description.textContent = stage.status === 'INVALID_INPUT' ? '密碼錯誤，可直接重試；前面進度已保留。' : stage.status === 'FAILED' ? `本階段未通過。成績 ${Number(stage.score ?? 0)}，可直接重試 Quiz。` : '正在等待 rAthena 回報正式任務狀態。';
+    description.textContent = stage.status === 'INVALID_INPUT' ? '密碼錯誤，可直接重試；前面進度已保留。' : stage.status === 'FAILED' ? `本階段未通過。成績 ${Number(stage.score ?? 0)}，可直接重試 Quiz。` : '正在確認任務進度。';
   }
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = stage.status === 'FAILED' || stage.status === 'INVALID_INPUT' || stage.status === 'INSUFFICIENT'
@@ -7654,11 +7939,11 @@ function renderKnightQuest(runtime, character) {
   else if (phase === 'NAVIGATING') description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'prt_in'}。導航沿用現有安全中斷與死亡恢復。`;
   else if (phase === 'AT_GUILD') { description.textContent = '接受前會再次驗證 Swordman、Job Lv.40、剩餘技能點與正式任務狀態。'; controls.append(jobQuestButton('接受騎士轉職考試', () => knightAction('ACCEPT_QUEST'))); }
   else if (phase === 'ITEM_ASSIGNING') { description.textContent = stage.jobLevel50Skip ? 'Job Lv.50 會依原始規則跳過材料收集。' : 'Sir Andrew 會依原始隨機規則固定一組材料。'; controls.append(jobQuestButton('取得材料要求', () => knightAction('ASSIGN_ITEMS'))); }
-  else if (phase === 'ITEM_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。材料會由 rAthena 驗證並消耗。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => knightAction('SUBMIT_ITEMS'))); }
+  else if (phase === 'ITEM_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。提交時會確認並收取材料。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => knightAction('SUBMIT_ITEMS'))); }
   else if (phase === 'QUIZ') { description.textContent = `八題必須全部答對。失敗只重試本測驗，已嘗試 ${Number(knight.quiz?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-quiz', 'SUBMIT_QUIZ', 8)); }
   else if (phase === 'WAVE_READY') { description.textContent = '開始前會檢查配置、HP 與補給。進場後連續完成三波正式怪物，每波限時三分鐘。'; controls.append(jobQuestButton('檢查配置與補給後開始', () => knightAction('START_WAVES'), 'primary')); }
   else if (phase === 'WAVE_ACTIVE' || phase === 'WAVE_STARTING') description.textContent = `第 ${Number(stage.wave ?? knight.wave?.current ?? 1)} / 3 波，已擊殺 ${Number(stage.kills ?? knight.wave?.kills ?? 0)} / ${Number(stage.total ?? 0)}。Trial 期間鎖定，不會中途離場補給。`;
-  else if (phase === 'ETHICS') { description.textContent = `依目前載入的 rAthena 程式判定作答。已嘗試 ${Number(knight.ethics?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-ethics', 'SUBMIT_ETHICS', 10)); }
+  else if (phase === 'ETHICS') { description.textContent = `依本次考試規則判定作答。已嘗試 ${Number(knight.ethics?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-ethics', 'SUBMIT_ETHICS', 10)); }
   else if (phase === 'NO_KILL_READY') { description.textContent = '開始前會檢查補給。進場後 NO_ATTACK 會關閉普攻、攻擊技能與 fallback target，維持五分鐘。'; controls.append(jobQuestButton('檢查補給並開始', () => knightAction('START_NO_KILL'), 'primary')); }
   else if (phase === 'NO_KILL_ACTIVE' || phase === 'NO_KILL_STARTING') { const elapsed = stage.startedAtUnix ? Math.max(0, Math.floor(Date.now() / 1000) - Number(stage.startedAtUnix)) : 0; const remaining = Math.max(0, 300 - elapsed); description.textContent = `禁止攻擊，剩餘 ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}。HP ${Number(stage.hp ?? character?.hp ?? 0)} / ${Number(stage.maxHp ?? character?.maxHp ?? 0)}，紅色藥水 ${Number(stage.supply ?? 0)}。`; }
   else if (phase === 'FINAL_DIALOG') {
@@ -7668,8 +7953,8 @@ function renderKnightQuest(runtime, character) {
     const plan = makeSelect('plan', dialog.plans ?? []); const planFollow = makeSelect('planFollow', dialog.plans?.[0]?.followups ?? []); plan.onchange = () => { planFollow.replaceChildren(...(dialog.plans?.[Number(plan.value)]?.followups ?? []).map((label, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = label; return option; })); };
     form.append(reason, reasonFollow, plan, planFollow); form.onsubmit = (event) => { event.preventDefault(); knightAction('SUBMIT_FINAL_DIALOG', { reason: Number(reason.value), reasonFollowup: Number(reasonFollow.value), plan: Number(plan.value), planFollowup: Number(planFollow.value) }); }; const submit = jobQuestButton('提交面談回答', () => {}, 'primary'); submit.type = 'submit'; submit.onclick = null; form.append(submit); controls.append(form);
   } else if (phase === 'FINAL_READY') { description.textContent = '所有考驗與 7 瓶 Awakening Potion 獎勵條件已由伺服器確認。'; controls.append(jobQuestButton('完成轉職', commitKnightJobChange, 'primary')); }
-  else if (phase === 'COMPLETED') description.textContent = 'rAthena 已完成騎士 Job Change、任務完成與獎勵發放。';
-  else description.textContent = stage.status === 'FAILED' ? '本階段未通過，可直接重試；先前 checkpoint 已保留。' : '正在等待 rAthena 回報正式任務狀態。';
+  else if (phase === 'COMPLETED') description.textContent = '騎士轉職已完成，獎勵已發放。';
+  else description.textContent = stage.status === 'FAILED' ? '本階段未通過，可直接重試；先前 checkpoint 已保留。' : '正在確認任務進度。';
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = ['FAILED', 'INSUFFICIENT', 'READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : `伺服器 revision ${Number(runtime?.revision ?? 0)}・${knightPhaseNames[phase] ?? phase}`;
 }
@@ -7708,15 +7993,15 @@ function renderCrusaderQuest(runtime, character) {
   if (phase === 'IDLE') { description.textContent = '志願已保存。正式任務會在抵達 Senior Crusader 並由伺服器受理後開始。'; controls.append(jobQuestButton('前往普隆德拉十字軍總部', () => crusaderAction('NAVIGATE_GUILD'))); }
   else if (phase === 'NAVIGATING') description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'prt_cas'}。`;
   else if (phase === 'AT_GUILD') { description.textContent = '接受前會再次驗證 Swordman、Job Lv.40、剩餘技能點與正式任務狀態。'; controls.append(jobQuestButton('接受十字軍轉職考試', () => crusaderAction('ACCEPT_QUEST'), 'primary')); }
-  else if (phase === 'MATERIAL_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。材料由 rAthena 驗證並消耗。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => crusaderAction('SUBMIT_MATERIALS'))); }
+  else if (phase === 'MATERIAL_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。提交時會確認並收取材料。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => crusaderAction('SUBMIT_MATERIALS'))); }
   else if (phase === 'NO_KILL_READY') { const ready = stage.equipmentRequirement?.ready === true; description.textContent = ready ? '念珠已裝備。進場後角色停止攻擊，主動避開敵人並穿越走廊。' : '需要裝備念珠才能開始試煉。'; controls.append(jobQuestButton('檢查裝備與補給後開始', () => crusaderAction('START_NO_KILL'), 'primary')); }
   else if (phase === 'NO_KILL_ACTIVE' || phase === 'NO_KILL_STARTING') description.textContent = '禁止擊殺規則已啟用。角色停止攻擊，正在避開敵人並前往走廊另一端；Trial 期間不會離場補給。';
   else if (phase === 'QUIZ') { description.textContent = `本次為第 ${Number(stage.setId ?? crusader.quiz?.setId ?? 0)} 組十題。首考需 90 分，重考 80 分；失敗只重試 Quiz。`; controls.append(choiceQuiz(stage, 'crusader-quiz', 'SUBMIT_QUIZ', 10, crusaderAction)); }
-  else if (phase === 'BATTLE_READY') { const rosaryReady = stage.equipmentRequirement?.ready === true; const water = Number(stage.holyWater?.current ?? 0); description.textContent = `${rosaryReady ? '念珠已裝備' : '需要裝備念珠'}，聖水 ${water} / 1。入場時由 rAthena 消耗 1 瓶聖水，四分鐘內完成三波不死系戰鬥。`; controls.append(jobQuestButton('檢查裝備、聖水與補給後開始', () => crusaderAction('START_BATTLE'), 'primary')); }
+  else if (phase === 'BATTLE_READY') { const rosaryReady = stage.equipmentRequirement?.ready === true; const water = Number(stage.holyWater?.current ?? 0); description.textContent = `${rosaryReady ? '念珠已裝備' : '需要裝備念珠'}，聖水 ${water} / 1。入場時需消耗 1 瓶聖水，四分鐘內完成三波不死系戰鬥。`; controls.append(jobQuestButton('檢查裝備、聖水與補給後開始', () => crusaderAction('START_BATTLE'), 'primary')); }
   else if (phase === 'BATTLE_ACTIVE' || phase === 'BATTLE_STARTING') description.textContent = `第 ${Number(stage.wave ?? crusader.battle?.wave ?? 1)} / 3 波，已擊殺 ${Number(stage.kills ?? crusader.battle?.kills ?? 0)} / ${Number(stage.total ?? 0)}。Trial 期間鎖定，不會中途離場補給。`;
-  else if (phase === 'FINAL_READY') { description.textContent = `所有考驗已由 rAthena 確認。獎勵為白色藥水 × ${Number(stage.reward?.amount ?? 6)}。`; controls.append(jobQuestButton('完成轉職', commitCrusaderJobChange, 'primary')); }
-  else if (phase === 'COMPLETED') description.textContent = 'rAthena 已完成十字軍 Job Change、任務完成與獎勵發放。';
-  else description.textContent = stage.status === 'EQUIPMENT_REQUIRED' ? '需要裝備念珠才能開始試煉。' : stage.type === 'SUPPLY' ? '缺少聖水或戰鬥補給，正在依安全中斷規則處理。' : ['FAILED','INSUFFICIENT','READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : '正在等待 rAthena 回報正式任務狀態。';
+  else if (phase === 'FINAL_READY') { description.textContent = `所有考驗已完成。獎勵為白色藥水 × ${Number(stage.reward?.amount ?? 6)}。`; controls.append(jobQuestButton('完成轉職', commitCrusaderJobChange, 'primary')); }
+  else if (phase === 'COMPLETED') description.textContent = '十字軍轉職已完成，獎勵已發放。';
+  else description.textContent = stage.status === 'EQUIPMENT_REQUIRED' ? '需要裝備念珠才能開始試煉。' : stage.type === 'SUPPLY' ? '缺少聖水或戰鬥補給，正在依安全中斷規則處理。' : ['FAILED','INSUFFICIENT','READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : '正在確認任務進度。';
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = ['FAILED','INSUFFICIENT','EQUIPMENT_REQUIRED','READY_TO_RETRY'].includes(stage.status) ? '本階段未推進，既有 checkpoint 已保留。' : `伺服器 revision ${Number(runtime?.revision ?? 0)}・${crusaderPhaseNames[phase] ?? phase}`;
 }
@@ -7829,7 +8114,7 @@ function renderOnboarding(onboarding, character, running, live) {
     ? '新生訓練完成'
     : migratedFirstJob
       ? '一轉完成，任務未記錄'
-      : 'Renewal 新生訓練';
+      : '新生訓練';
   $('#questNotice').textContent = complete
     ? character?.map === 'prt_fild08'
       ? '已抵達普隆德拉原野 08 並開始掛機。後續會依角色等級提供推薦地圖。'
@@ -8577,6 +8862,27 @@ async function hydrateCharacterSelectionEquipment(charId) {
     // Equipment is deferred decoration; character selection remains usable.
   }
 }
+
+function syncSupportDebugBanner(supportSession) {
+  const banner = $('#supportDebugBanner');
+  const details = $('#supportDebugDetails');
+  if (!banner || !details) return;
+  if (!supportSession?.supportSessionId) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const remaining = Math.max(0, Number(supportSession.remainingMs ?? 0));
+  const minutes = Math.floor(remaining / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+  details.textContent = `角色 ${supportSession.effectiveCharId} · 帳號 ${supportSession.effectiveAccountId} · 操作者 ${supportSession.actorAdminId} · 模式 ${supportSession.mode} · 剩餘 ${minutes}:${String(seconds).padStart(2, '0')}`;
+  banner.classList.remove('hidden');
+}
+
+$('#supportDebugEnd')?.addEventListener('click', async () => {
+  await api('/api/support-session/revoke', { method: 'POST' });
+  window.location.reload();
+});
+
 async function enter(latencyTrace = null) {
   const [session, health] = await Promise.all([
     api('/api/session?view=entry', { latencyTrace }),
@@ -8585,6 +8891,7 @@ async function enter(latencyTrace = null) {
   $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
   applyObservationPolicy(session.observationPolicy);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
+  syncSupportDebugBanner(session.supportSession);
   const returnNotice = discordReturnNotice();
   syncDiscordUi(session.discord);
   authenticated = Boolean(session.account);
@@ -8603,7 +8910,7 @@ async function enter(latencyTrace = null) {
     return;
   }
   if (session.discord?.accessGate) {
-    if (typeof setAuthLoading === 'function') setAuthLoading(false);
+    setAuthLoading(false);
     setMusicContext('title');
     show($('#auth'));
     show($('#loginForm'), false);
@@ -8615,8 +8922,8 @@ async function enter(latencyTrace = null) {
       session.discord.accessGate === 'discord_guild_membership_unavailable'
         ? '官方 Discord 成員驗證尚未設定。'
         : session.discord.accessGate === 'discord_guild_membership_required'
-        ? '此帳號需要官方 Discord 公會資格才能繼續。'
-        : '此帳號需要先完成 Discord 綁定。';
+          ? '此帳號需要官方 Discord 公會資格才能繼續。'
+          : '此帳號需要先完成 Discord 綁定。';
     return;
   }
   if (!session.account.characterId || !session.account.characterName) {
@@ -8923,6 +9230,9 @@ function applyControllerUi(status) {
     notice = $('#canaryNotice');
   const canaryView = status?.available === true && status.canary === true;
   const playerStatus = playerAutomationStatus(status);
+  // Keep the main status in sync with the same authoritative controller phase
+  // shown in this panel. Legacy session.running stays false for PA-owned play.
+  if (playerStatus) $('#status').textContent = playerStatus.slice('狀態：'.length);
   const modeLabel =
     status?.controller === 'SERVER_AGENT' ? '指定掛機' : '玩家控制';
   // The strip is only rendered when it carries a player-facing status or the
@@ -9671,7 +9981,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           ? beginLatencyInteraction('inventory_open')
           : null;
     const previousInterest = currentWebInterest();
-    playCombatSound('uiTab', 0, '', 0, 0.42);
+    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-tab],.panel')
       .forEach((element) => element.classList.remove('active'));
@@ -9791,26 +10101,22 @@ window.addEventListener('pageshow', () => {
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button || button.disabled || button.matches('[data-tab]')) return;
-  if (button.matches('[data-stat]')) {
-    window.RoOriginalUiKit?.RoUiSound.play('ui.status.increase');
+  if (button.matches('#selectLogout, #cardMergeCancel')) {
+    playCombatSound('uiOriginalCancel', 0, '', 0, 0.38);
     return;
   }
+  if (button.matches('#loginForm button, #characterSelectForm button, #logout')) {
+    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
+    return;
+  }
+  if (button.matches('#cardArtPreviewAction') && button.dataset.itemAction !== 'card') return;
+  if (button.matches('.card-merge-candidate')) return;
   if (button.matches('[data-inventory]')) return;
-  const key =
-    button.id === 'stop' ||
-    button.id === 'logout' ||
-    button.id === 'selectLogout'
-      ? 'uiCancel'
-      : button.hasAttribute('aria-expanded')
-        ? button.getAttribute('aria-expanded') === 'true'
-          ? 'uiClose'
-          : 'uiOpen'
-        : 'uiConfirm';
-  playCombatSound(key, 0, '', 0, 0.38);
+  playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
 }, true);
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
-    playCombatSound('uiTab', 0, '', 0, 0.42);
+    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-inventory]')
       .forEach((element) => element.classList.remove('active'));
@@ -10167,6 +10473,48 @@ let characterResetCharId = 0;
 let characterResetPending = null;
 let characterResetPendingCommandId = null;
 let characterResetBusy = false;
+let characterResetDialogResolve = null;
+let characterResetDialogReturnFocus = null;
+function closeCharacterResetDialog(approved = false) {
+  const resolve = characterResetDialogResolve;
+  if (!resolve) return;
+  characterResetDialogResolve = null;
+  show($('#characterResetConfirm'), false);
+  if (characterResetDialogReturnFocus?.isConnected)
+    characterResetDialogReturnFocus.focus({ preventScroll: true });
+  characterResetDialogReturnFocus = null;
+  resolve(approved);
+}
+function confirmCharacterReset(type) {
+  if (characterResetDialogResolve) return Promise.resolve(false);
+  $('#resetConfirmQuestion').textContent = type === 'stat'
+    ? '確定要重置能力值嗎？' : '確定要重置技能點嗎？';
+  $('#resetConfirmCooldown').textContent = type === 'stat'
+    ? '成功後，能力值重置將進入 8 小時冷卻。'
+    : '成功後，技能點重置將進入 8 小時冷卻。';
+  characterResetDialogReturnFocus = document.activeElement;
+  show($('#characterResetConfirm'));
+  const result = new Promise((resolve) => { characterResetDialogResolve = resolve; });
+  $('#resetConfirmCancel').focus({ preventScroll: true });
+  return result;
+}
+$('#resetConfirmOk').addEventListener('click', () => closeCharacterResetDialog(true));
+$('#resetConfirmCancel').addEventListener('click', () => closeCharacterResetDialog(false));
+$('#characterResetConfirm').addEventListener('click', (event) => {
+  if (event.target === $('#characterResetConfirm')) closeCharacterResetDialog(false);
+});
+$('#characterResetConfirm').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeCharacterResetDialog(false);
+  } else if (event.key === 'Tab') {
+    const next = event.shiftKey ? $('#resetConfirmOk') : $('#resetConfirmCancel');
+    if (document.activeElement === next) {
+      event.preventDefault();
+      (event.shiftKey ? $('#resetConfirmCancel') : $('#resetConfirmOk')).focus();
+    }
+  }
+});
 function resetRemainingSeconds(type) {
   if (!characterResetInfo) return null;
   const initial = Number(characterResetInfo[type]?.remainingSeconds);
@@ -10221,13 +10569,12 @@ async function refreshPendingResetCommand() {
   renderCharacterResetState();
 }
 async function submitCharacterReset(type) {
-  if (characterResetBusy || characterResetPending || resetRemainingSeconds(type) !== 0) return;
+  if (characterResetBusy || characterResetPending || characterResetDialogResolve ||
+      resetRemainingSeconds(type) !== 0) return;
   const stat = type === 'stat';
-  const question = stat ? '確定要重置能力值嗎？' : '確定要重置技能點嗎？';
-  const cooldown = stat
-    ? '成功後，能力值重置將進入 8 小時冷卻。'
-    : '成功後，技能點重置將進入 8 小時冷卻。';
-  if (!window.confirm([question, '本次費用：免費', cooldown].join('\n'))) return;
+  const charId = characterResetCharId;
+  if (!await confirmCharacterReset(type) ||
+      charId !== characterResetCharId || resetRemainingSeconds(type) !== 0) return;
   characterResetBusy = true;
   renderCharacterResetState();
   const notice = stat ? $('#statNotice') : $('#skillNotice');
@@ -10265,6 +10612,7 @@ setInterval(() => {
     characterResetCharId = charId;
     characterResetPending = null;
     characterResetPendingCommandId = null;
+    closeCharacterResetDialog(false);
     renderCharacterResetState();
     void refreshCharacterResetInfo().catch(() => {});
   } else if (authenticated && !$('#game').classList.contains('hidden') &&
@@ -10448,7 +10796,44 @@ $('#npcActions').onclick = (event) => {
       beginExperienceTrace('npc_dialog_action'),
     );
 };
-// Configuration is owned by config-editor.js and /api/config.
+if ($('#supplyForm')) $('#supplyForm').onsubmit = async (event) => {
+  event.preventDefault();
+  const save = $('#saveSupply');
+  save.disabled = true;
+  $('#supplyNotice').textContent = '正在套用自動補給設定';
+  try {
+    const rules = [...document.querySelectorAll('[data-supply-item-id]')]
+        .map((select) => ({
+          itemId: Number(select.dataset.supplyItemId),
+          action: select.value,
+        }))
+        .filter((rule) => rule.action !== 'default'),
+      result = await api('/api/supply-cycle', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          enabled: $('#supplyEnabled').checked,
+          returnWeight: Number($('#supplyWeight').value),
+          store: $('#supplyStore').checked,
+          sell: $('#supplySell').checked,
+          buy: $('#supplyBuy').checked,
+          redPotionMin: Number($('#redPotionMin').value),
+          redPotionMax: Number($('#redPotionMax').value),
+          rules,
+        }),
+      });
+    supplyCycleSettings = result.supplyCycle;
+    supplyRuleSignature = '';
+    $('#supplyNotice').textContent = result.supplyCycle.enabled
+      ? '設定已生效，達到條件會自動回城並在完成後返回掛機地圖'
+      : '回城補給循環已關閉';
+    await refresh();
+  } catch (error) {
+    $('#supplyNotice').textContent = error.message;
+  } finally {
+    save.disabled = false;
+  }
+};
 $('#start').onclick = () => act('start');
 $('#stop').onclick = () => act('stop');
 $('#canaryClaim').onclick = () => void actCanary('claim_agent');
