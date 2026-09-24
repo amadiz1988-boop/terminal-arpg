@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import {
   AdminRecoveryError,
   authorizeAdminRecovery,
@@ -90,4 +92,33 @@ test('authorization contract creates no Player session or Admin identity mapping
     'CLOUDFLARE_ACCESS_EDGE');
   assert.throws(() => authorizeAdminRecovery({ adminContext: null, originAllowed: true }),
     { code: 'admin_auth_required' });
+});
+
+test('Dashboard recovery route and Fleet action preserve the Access host boundary', async () => {
+  const dashboard = await readFile(new URL('../dashboard.mjs', import.meta.url), 'utf8');
+  const fleet = await readFile(new URL('../dashboard/admin/server-ops.js', import.meta.url), 'utf8');
+  const hostStart = dashboard.indexOf('const adminSurfaceHosts =');
+  const hostEnd = dashboard.indexOf('async function serveFile(', hostStart);
+  const contextStart = dashboard.indexOf('function adminRecoveryTransportContext(');
+  const contextEnd = dashboard.indexOf('async function grantNativeQuarantineRecovery(', contextStart);
+  assert.ok(hostStart >= 0 && hostEnd > hostStart && contextStart >= 0 && contextEnd > contextStart);
+  const contextFor = runInNewContext(
+    dashboard.slice(hostStart, hostEnd) + dashboard.slice(contextStart, contextEnd) +
+      '\nadminRecoveryTransportContext',
+    { process: { env: { RO_ADMIN_HOSTS: 'admin.g8land.com' } } },
+  );
+  const request = (host) => ({ headers: { host } });
+  assert.equal(contextFor(request('admin.g8land.com'))?.actorAdminId, 'CLOUDFLARE_ACCESS_EDGE');
+  assert.equal(contextFor(request('play.g8land.com')), null);
+  assert.equal(contextFor(request('localhost:8788')), null);
+  assert.equal(contextFor(request('admin.evil.example')), null);
+  const gate = dashboard.indexOf("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)");
+  const route = dashboard.indexOf('const adminRecoveryMatch = url.pathname.match(');
+  assert.ok(gate > 0 && route > gate, 'Admin host gate precedes recovery API');
+  assert.match(dashboard.slice(route, route + 1300), /adminQuarantineRecoveryTransport\.submit\(context\)/);
+  assert.match(dashboard.slice(route, route + 1300), /adminQuarantineRecoveryTransport\.result\(/);
+  assert.match(fleet, /data-recover-char/);
+  assert.match(fleet, /async function runQuarantineRecovery\(charId\)/);
+  assert.match(fleet, /state === 'RECOVERED'/);
+  assert.doesNotMatch(dashboard.slice(route, route + 1300), /web_sessions|UPDATE persistent_agent_state/i);
 });

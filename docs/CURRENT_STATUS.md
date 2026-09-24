@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-09-24 M1 Web 與 Admin recovery 來源整合
+
+- 從 M1 Web `dff86f79` 整合 Production 已接受的 Admin quarantine recovery `be9ddb39`：沿用既有 recovery adapter 與 Native command，補齊 Admin API、Fleet「安全恢復」及 Cloudflare Access Admin host 邊界。公開 Player host 與無憑證 loopback 的 Admin API 請求回 403，沒有新增 Player session 或 Admin Browser 登入流程。
+- 同圖 AUTO_FARM 舊測試改為執行目前 World Map 入口。進行中的掛機維持原狀；待機只送出 `start_farm`；測試確認傳送指令 0、費用 0、冷卻寫入 0、非必要重啟 0。
+- World Map、Map Info、Supply、設定映射、傳送音效狀態機、Admin recovery/security、Web canary 的限定來源測試通過。Production 部署、服務重啟與 Browser 驗收均未執行；來源驗證不代表 Production 玩家流程通過。
+
 ## 2026-09-24 M1 世界移動與掛機規格
 
 - 產品決策唯一權威：[M1 世界移動、補給與介面產品決策 V1](project-control/canonical-m1-world-travel-supply-ui-v1.md)，狀態 `CANONICAL / ACTIVE`。玩家換掛機地圖與 Supply 世界段採直接權威傳送；城內補給仍用既有 Navigation。可見根及其正常常駐樓層依新規格分類，舊 STANDARD、28/136 與泛用 `QUEST_ACCESS_REVIEW_REQUIRED` 限制只保留歷史證據。

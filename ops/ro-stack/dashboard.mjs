@@ -10,6 +10,7 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore } from './account-external-identity.mjs';
 import {
   createDiscordAccountAuth,
@@ -9529,7 +9530,7 @@ function isAdminSurfaceHost(request) {
   const host = String(request?.headers?.host ?? '')
     .split(':')[0]
     .toLowerCase();
-  return adminSurfaceHosts.has(host) || host.startsWith('admin.');
+  return adminSurfaceHosts.has(host);
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
@@ -9801,6 +9802,64 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
+function adminRecoveryTransportContext(request) {
+  if (isAdminSurfaceHost(request))
+    return { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
+      authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+  return null;
+}
+
+async function grantNativeQuarantineRecovery({ sessionId, actorAdminId, authMethod }) {
+  // This short-lived Native command grant is neither a Browser nor a Player session.
+  await sql(`CREATE TABLE IF NOT EXISTS web_admin_sessions (
+    session_hash CHAR(64) NOT NULL PRIMARY KEY,
+    session_id CHAR(36) NOT NULL UNIQUE,
+    actor_admin_id VARCHAR(128) NOT NULL,
+    auth_method VARCHAR(48) NOT NULL,
+    created_from VARCHAR(64) NOT NULL,
+    created_at BIGINT UNSIGNED NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    revoked_at BIGINT UNSIGNED NULL,
+    INDEX admin_session_actor_idx (actor_admin_id),
+    INDEX admin_session_expiry_idx (expires_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  const createdAt = Date.now();
+  const sessionHash = createHash('sha256').update(sessionId).digest('hex');
+  await sql(`INSERT INTO web_admin_sessions
+    (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)
+    VALUES ('${sessionHash}','${escapeSql(sessionId)}','${escapeSql(actorAdminId)}',
+      '${escapeSql(authMethod)}','QUARANTINE_RECOVERY',${createdAt},${createdAt + 300000},NULL);`);
+}
+
+async function auditAdminQuarantineRecovery(event) {
+  await sql(`CREATE TABLE IF NOT EXISTS web_admin_quarantine_recovery_events (
+    event_id CHAR(36) NOT NULL PRIMARY KEY,
+    actor_admin_id VARCHAR(128) NULL,
+    char_id INT UNSIGNED NOT NULL,
+    command_id CHAR(36) NULL,
+    action VARCHAR(48) NOT NULL,
+    result VARCHAR(64) NOT NULL,
+    before_state_json LONGTEXT NULL,
+    after_state_json LONGTEXT NULL,
+    occurred_at BIGINT UNSIGNED NOT NULL,
+    INDEX recovery_char_time_idx (char_id,occurred_at),
+    INDEX recovery_command_idx (command_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+  const nullable = (value) => value == null ? 'NULL' : `'${escapeSql(value)}'`;
+  await sql(`INSERT INTO web_admin_quarantine_recovery_events
+    (event_id,actor_admin_id,char_id,command_id,action,result,before_state_json,after_state_json,occurred_at)
+    VALUES ('${randomUUID()}',${nullable(event.adminIdentity)},${Number(event.charId) || 0},
+      ${nullable(event.commandId)},'${escapeSql(event.action)}','${escapeSql(event.result)}',
+      ${nullable(event.beforeState && JSON.stringify(event.beforeState))},
+      ${nullable(event.afterState && JSON.stringify(event.afterState))},${Number(event.timestamp)});`);
+}
+
+const adminQuarantineRecoveryTransport = createAdminQuarantineRecoveryTransport({
+  sql,
+  audit: auditAdminQuarantineRecovery,
+  issueGrant: grantNativeQuarantineRecovery,
+});
+
 async function handleDashboardRequest(request, response) {
   const requestStarted = performance.now();
   let requestMetricUrl = null;
@@ -9832,6 +9891,8 @@ async function handleDashboardRequest(request, response) {
     }
     if (!mutationOriginAllowed(request))
       return json(response, 403, { error: '拒絕跨站操作' });
+    if (url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request))
+      return json(response, 403, { error: 'admin_auth_required' });
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim();
@@ -10024,6 +10085,33 @@ async function handleDashboardRequest(request, response) {
     // --- Server Ops (C3): ADMIN-only, authorization enforced before mutation ---
     if (url.pathname === '/api/admin/characters' && request.method === 'GET') {
       return json(response, 200, { characters: await listAdminCharacters() });
+    }
+    const adminRecoveryMatch = url.pathname.match(
+      /^\/api\/admin\/characters\/(\d{1,10})\/quarantine-recovery(?:\/([0-9a-f-]{36}))?$/i,
+    );
+    if (adminRecoveryMatch) {
+      const isResult = Boolean(adminRecoveryMatch[2]);
+      if (request.method !== (isResult ? 'GET' : 'POST'))
+        return json(response, 405, { error: 'method_not_allowed' });
+      try {
+        const context = {
+          charId: adminRecoveryMatch[1],
+          adminContext: adminRecoveryTransportContext(request),
+          originAllowed: mutationOriginAllowed(request),
+          supportSession: false,
+        };
+        const result = isResult
+          ? await adminQuarantineRecoveryTransport.result({
+            ...context, commandId: adminRecoveryMatch[2],
+          })
+          : await adminQuarantineRecoveryTransport.submit(context);
+        return json(response, result.status, result.body);
+      } catch (error) {
+        if (error instanceof AdminRecoveryError)
+          return json(response, error.status, { ok: false, error: error.code });
+        console.error('Admin quarantine recovery unavailable:', error);
+        return json(response, 503, { ok: false, error: 'recovery_unavailable' });
+      }
     }
     const adminCharacterMetaMatch = url.pathname.match(
       /^\/api\/admin\/characters\/(\d{1,10})\/meta$/,
