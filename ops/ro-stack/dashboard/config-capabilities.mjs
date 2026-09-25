@@ -1,4 +1,4 @@
-import { CONFIG_FORM_SCHEMA } from './config-schema.mjs';
+import { CONFIG_FORM_SCHEMA, defaultConfigRow, getConfigPath } from './config-schema.mjs';
 
 // UI metadata only. The server must explicitly attest each accepted executor
 // capability before a stored configuration field can become interactive.
@@ -54,4 +54,59 @@ export function configCapabilityCounts(execution) {
     }
   }
   return counts;
+}
+
+// The config document retains historical fields for migration. A Player write
+// may change only fields that the current executor explicitly attests. Array
+// admission is narrower than its top-level capability: unsupported row
+// predicates remain visible as read-only historical values.
+const supportedRowPaths = Object.freeze({
+  buy: new Set(['item', 'disabled', 'minAmount', 'maxAmount']),
+  attackSkill: new Set(['skill', 'level', 'disabled', 'conditions.hp',
+    'conditions.sp', 'conditions.timeout']),
+  itemUse: new Set(['item', 'disabled', 'conditions.hp', 'conditions.timeout']),
+});
+
+export function configRowFieldSupported(kind, path) {
+  return supportedRowPaths[kind]?.has(path) === true;
+}
+
+function changedPaths(before, after, prefix = '') {
+  if (JSON.stringify(before) === JSON.stringify(after)) return [];
+  if (Array.isArray(before) || Array.isArray(after) ||
+      !before || !after || typeof before !== 'object' || typeof after !== 'object')
+    return [prefix];
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .flatMap((key) => changedPaths(before[key], after[key], prefix ? `${prefix}.${key}` : key));
+}
+
+function arrayRowChangesSupported(before, after, kind) {
+  if (!supportedRowPaths[kind]) return false;
+  if (!Array.isArray(before) || !Array.isArray(after)) return false;
+  for (let index = 0; index < after.length; index++) {
+    const baseline = before[index] ?? defaultConfigRow(kind);
+    if (changedPaths(baseline, after[index]).some((path) => !configRowFieldSupported(kind, path)))
+      return false;
+  }
+  return true;
+}
+
+export function configWriteAdmission(before, after, execution) {
+  const arrays = new Map(Object.values(CONFIG_FORM_SCHEMA)
+    .flatMap((schema) => schema.arrays ?? []).map((descriptor) => [descriptor.path, descriptor.kind]));
+  const scalarPaths = new Set(Object.values(CONFIG_FORM_SCHEMA)
+    .flatMap((schema) => schema.fields).map((descriptor) => descriptor.path));
+  const errors = [];
+  for (const path of changedPaths(before, after)) {
+    if (path === 'revision' || path === 'version') continue;
+    if (configCapability(execution, path) !== 'SUPPORTED' ||
+        !(scalarPaths.has(path) || arrays.has(path))) {
+      errors.push(path);
+      continue;
+    }
+    const kind = arrays.get(path);
+    if (kind && !arrayRowChangesSupported(getConfigPath(before, path),
+      getConfigPath(after, path), kind)) errors.push(path);
+  }
+  return { ok: errors.length === 0, unsupportedPaths: errors };
 }

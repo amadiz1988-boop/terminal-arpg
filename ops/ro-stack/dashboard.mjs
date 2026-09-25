@@ -172,6 +172,7 @@ import {
   saveCanonicalConfig,
 } from './dashboard/config-storage.mjs';
 import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
+import { configWriteAdmission } from './dashboard/config-capabilities.mjs';
 import {
   CharacterProjectionCache,
   CharacterViewerRegistry,
@@ -8846,6 +8847,18 @@ async function savePlayerConfig(account, body) {
   if (errors.length) {
     const exception = new HttpError(422, '設定驗證失敗');
     exception.details = errors;
+    throw exception;
+  }
+  const current = await loadCanonicalConfig({
+    instancesRoot, accountId: account.accountId,
+    characterId: account.characterId, persistMigration: false,
+  });
+  const admission = configWriteAdmission(current.config, config,
+    await nativeSupplyConfigExecution(account, current.config));
+  if (!admission.ok) {
+    const exception = new HttpError(422, 'CONFIG_EXECUTOR_UNAVAILABLE');
+    exception.details = admission.unsupportedPaths.map((path) => ({ path,
+      message: 'CONFIG_EXECUTOR_UNAVAILABLE' }));
     throw exception;
   }
   if (nativeSupplyPolicyCommandEnabled) {

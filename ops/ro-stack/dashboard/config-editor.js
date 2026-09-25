@@ -10,7 +10,8 @@ import {
   defaultCanonicalConfig,
   validateCanonicalConfig,
 } from './config-schema.mjs';
-import { CONFIG_SECTIONS, configCapability, configCapabilityCounts, configControlVisible, configSection } from './config-capabilities.mjs';
+import { CONFIG_SECTIONS, configCapability, configCapabilityCounts, configControlVisible,
+  configRowFieldSupported, configSection } from './config-capabilities.mjs';
 
 const $ = (root, selector) => root.querySelector(selector);
 const text = (value) => String(value ?? '');
@@ -144,7 +145,7 @@ function makeArrayEditor(root, state, descriptor, render, capability) {
       if (descriptorField.min !== undefined) input.min = String(descriptorField.min);
       if (descriptorField.max !== undefined) input.max = String(descriptorField.max);
       if (type === 'number') input.inputMode = 'numeric';
-      input.disabled = capability !== 'SUPPORTED';
+      input.disabled = capability !== 'SUPPORTED' || !configRowFieldSupported(descriptor.kind, key);
       const update = () => {
         const next = type === 'checkbox' ? input.checked : type === 'number' ? Number(input.value) : type === 'select' && typeof descriptorField.default === 'number' ? Number(input.value) : input.value;
         setPath(item, key, next);
