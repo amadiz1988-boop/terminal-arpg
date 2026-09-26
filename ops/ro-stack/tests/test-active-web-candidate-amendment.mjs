@@ -356,4 +356,15 @@ test('pending Native stage not reconciled',x=>{x.pending.native_stage_reconciled
     console.log(`PASS ${++count} final receipt binds complete immutable amendment history`);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
+{
+  const x=deltaFixture(), p='ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+  const reason='M1_FARM_DIRECT_TELEPORT_AUTO_START_PRODUCTION_ACCEPTANCE_V1';
+  addAction(x,p);
+  assert.deepEqual(validateManifestDelta(x.oldManifest,x.nextManifest,reason,true).added_paths,[p]);
+  assert.throws(()=>validateManifestDelta(x.oldManifest,x.nextManifest,'UNKNOWN',true),/ADDITION_UNAPPROVED/);
+  assert.throws(()=>validateManifestDelta(x.oldManifest,x.nextManifest,reason,false),/ROLLBACK_COVERAGE/);
+  addAction(x,'unrelated');
+  assert.throws(()=>validateManifestDelta(x.oldManifest,x.nextManifest,reason,true),/ADDITION_UNAPPROVED/);
+  console.log(`PASS ${++count} Farm lifecycle addition is exact and rollback-bound`);
+}
 console.log(`WEB_CANDIDATE_AMENDMENT_TEST_COUNT=${count}`);

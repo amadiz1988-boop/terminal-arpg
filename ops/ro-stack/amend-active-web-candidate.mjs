@@ -19,6 +19,7 @@ const sha = value => /^[a-f0-9]{40}$/i.test(value || '');
 const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex').toUpperCase();
 const fail = code => { throw Error(code); };
 const approvedAdditivePaths = new Map([
+  ['M1_FARM_DIRECT_TELEPORT_AUTO_START_PRODUCTION_ACCEPTANCE_V1', 'ops/ro-stack/dashboard/farm-operation-lifecycle.mjs'],
   ['LOCAL_DEVELOPER_ADMIN_ENTRYPOINT_ADDITIVE_MANIFEST_V1', 'ops/ro-stack/developer-admin-action.mjs'],
   ['M1_SETTINGS_EXECUTOR_AND_TEST_FIXTURE_V1', 'ops/ro-stack/dashboard/self-recovery-skill-profile.mjs'],
   ['M1_V15_FIXED_FIXTURE_AND_DASHBOARD_LAUNCHER_V1', 'ops/ro-stack/dashboard-service.ps1'],

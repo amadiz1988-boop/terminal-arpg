@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inspectSavedTownDelta, validateCommandContractManifest,
   COMMAND_CONTRACT_AMENDMENT as policy } from '../native-command-contract-amendment.mjs';
 import { digest } from '../legacy-production-baseline.mjs';
-import { verifyCommandContractAmendment, settingsContractCompatibilityValid } from '../native-promotion-contract.mjs';
+import { verifyCommandContractAmendment, settingsContractCompatibilityValid, farmContractCompatibilityValid } from '../native-promotion-contract.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const nativeRoot = 'C:/Users/Administrator/source/ghost-island-rathena';
@@ -173,4 +173,18 @@ test('Native and configuration changes rejected',()=>assert.equal(settingsContra
 test('runtime path addition/removal rejected',()=>assert.equal(settingsContractCompatibilityValid({...compatible,addedOrRemoved:true}),false));
 test('all three accepted Settings changes retain bounded scope',()=>assert.equal(settingsContractCompatibilityValid({...compatible,changedPaths:[
   'ops/ro-stack/dashboard/config-editor.js','ops/ro-stack/dashboard/config-schema.mjs','ops/ro-stack/dashboard/config-capabilities.mjs']}),true));
+const farmFacts = {...compatible, candidateSha:'c514feca8042157393060c054631ab7f1c440221',
+  addedOrRemoved:true, addedPaths:['ops/ro-stack/dashboard/farm-operation-lifecycle.mjs'], removedPaths:[],
+  changedPaths:['ops/ro-stack/dashboard.mjs','ops/ro-stack/dashboard/farm-operation-lifecycle.mjs']};
+test('exact admitted Farm candidate accepts bounded new module',()=>assert.equal(farmContractCompatibilityValid(farmFacts),true));
+test('Farm successor SHA cannot inherit admission',()=>assert.equal(farmContractCompatibilityValid({...farmFacts,candidateSha:'f'.repeat(40)}),false));
+test('Farm unrelated path and missing lifecycle rejected',()=>{
+  assert.equal(farmContractCompatibilityValid({...farmFacts,changedPaths:[...farmFacts.changedPaths,'ops/ro-stack/dashboard/app.js']}),false);
+  assert.equal(farmContractCompatibilityValid({...farmFacts,addedPaths:[]}),false);
+  assert.equal(farmContractCompatibilityValid({...farmFacts,removedPaths:['old']}),false);
+});
+test('Farm authority and current tests remain mandatory',()=>{
+  for(const key of ['subjectValid','lineageValid','historyValid','candidateExact','nativeUnchanged','testsPassed'])
+    assert.equal(farmContractCompatibilityValid({...farmFacts,[key]:false}),false,key);
+});
 console.log(`NATIVE_COMMAND_CONTRACT_AMENDMENT_TESTS=${count}`);

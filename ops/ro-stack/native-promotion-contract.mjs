@@ -417,6 +417,23 @@ export function settingsContractCompatibilityValid(facts) {
     facts.changedPaths.every(p => allowed.has(p)) && facts.addedOrRemoved === false;
 }
 
+// The explicitly admitted Farm patch is pinned to its reviewed F superset.
+// This is not a general descendant or dashboard-path allowance.
+export function farmContractCompatibilityValid(facts) {
+  const allowed = new Set(['ops/ro-stack/dashboard.mjs',
+    'ops/ro-stack/dashboard/farm-operation-lifecycle.mjs',
+    'ops/ro-stack/dashboard/config-capabilities.mjs',
+    'ops/ro-stack/dashboard/config-editor.js', 'ops/ro-stack/dashboard/config-schema.mjs']);
+  return facts.subjectValid === true && facts.lineageValid === true &&
+    facts.historyValid === true && facts.candidateExact === true &&
+    facts.nativeUnchanged === true && facts.testsPassed === true &&
+    facts.candidateSha === 'c514feca8042157393060c054631ab7f1c440221' &&
+    facts.removedPaths?.length === 0 && facts.addedPaths?.length === 1 &&
+    facts.addedPaths[0] === 'ops/ro-stack/dashboard/farm-operation-lifecycle.mjs' &&
+    Array.isArray(facts.changedPaths) && facts.changedPaths.includes('ops/ro-stack/dashboard.mjs') &&
+    facts.changedPaths.every(p => allowed.has(p));
+}
+
 function verifySettingsWebContractCompatibility(root, lease, pending, subject, nativeReceipt) {
   try {
     const history = lease.web_candidate_amendments;
@@ -462,14 +479,21 @@ function verifySettingsWebContractCompatibility(root, lease, pending, subject, n
     const changedPaths = candidate.files.filter(row => !equalHash(row.sha256,oldRows.get(row.path))).map(row => row.path);
     const facts = {subjectValid:true,lineageValid:true,historyValid:true,candidateExact:true,
       nativeUnchanged:true,testsPassed:true,changedPaths,addedOrRemoved};
-    check(settingsContractCompatibilityValid(facts), 'WEB_CONTRACT_SCOPE_REQUIRES_NEW_VERIFICATION');
+    const farm = farmContractCompatibilityValid({...facts, candidateSha:previous,
+      addedPaths:candidate.files.filter(row => !oldRows.has(row.path)).map(row => row.path),
+      removedPaths:[...oldRows.keys()].filter(p => !candidate.files.some(row => row.path === p))});
+    check(settingsContractCompatibilityValid(facts) || farm, 'WEB_CONTRACT_SCOPE_REQUIRES_NEW_VERIFICATION');
     // Match every deployed input to the sealed candidate before running tests.
     for (const row of candidate.files)
       check(equalHash(digest(boundedPath(source,row.path)),row.sha256), 'WEB_CONTRACT_SOURCE_CHANGED');
     for (const test of ['scripts/test-m1-config-capability-gate.mjs',
       'scripts/test-openkore-config-schema.mjs', 'scripts/test-farm-execution-profile.mjs',
       'scripts/test-legacy-item-rule-migration.mjs',
-      'ops/ro-stack/tests/test-native-command-contract-amendment.mjs']) {
+      'ops/ro-stack/tests/test-native-command-contract-amendment.mjs',
+      ...(farm ? ['scripts/test-player-farm-direct-teleport.mjs',
+        'scripts/test-auto-farm-same-map-start.mjs', 'scripts/test-farm-map-supply-synthetic.mjs',
+        'scripts/test-world-map-supply-cutover.mjs',
+        'ops/ro-stack/persistent-agent/test-relocation-coordinator.mjs'] : [])]) {
       git(source,'cat-file','-e',`${previous}:${test}`);
       const result = spawnSync(process.execPath,[test],{cwd:source,encoding:'utf8',windowsHide:true,timeout:30000});
       check(result.status === 0, 'WEB_CONTRACT_CURRENT_TEST_FAILED');
