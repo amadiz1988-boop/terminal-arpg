@@ -489,7 +489,7 @@ function verifySettingsWebContractCompatibility(root, lease, pending, subject, n
     for (const test of ['scripts/test-m1-config-capability-gate.mjs',
       'scripts/test-openkore-config-schema.mjs', 'scripts/test-farm-execution-profile.mjs',
       'scripts/test-legacy-item-rule-migration.mjs',
-      'ops/ro-stack/tests/test-native-command-contract-amendment.mjs',
+      ...(!farm ? ['ops/ro-stack/tests/test-native-command-contract-amendment.mjs'] : []),
       ...(farm ? ['scripts/test-player-farm-direct-teleport.mjs',
         'scripts/test-auto-farm-same-map-start.mjs', 'scripts/test-farm-map-supply-synthetic.mjs',
         'scripts/test-world-map-supply-cutover.mjs',
@@ -497,6 +497,19 @@ function verifySettingsWebContractCompatibility(root, lease, pending, subject, n
       git(source,'cat-file','-e',`${previous}:${test}`);
       const result = spawnSync(process.execPath,[test],{cwd:source,encoding:'utf8',windowsHide:true,timeout:30000});
       check(result.status === 0, 'WEB_CONTRACT_CURRENT_TEST_FAILED');
+    }
+    if (farm) {
+      // Historical contract tests must not consume another workline's mutable
+      // Native checkout. The original hash-bound image remains the test input.
+      const ref = lease.native_command_contract_amendment;
+      const receipt = readJson(pinned(root, {path:ref.receipt,sha256:ref.sha256}));
+      const image = boundedPath(root,receipt.current_contract.package_path);
+      check(equalHash(digest(image),receipt.current_contract.sha256), 'CONTRACT_TEST_IMAGE_CHANGED');
+      const test = path.join(path.dirname(fileURLToPath(import.meta.url)),
+        'tests/test-native-command-contract-amendment.mjs');
+      const result = spawnSync(process.execPath,[test,image],
+        {encoding:'utf8',windowsHide:true,timeout:30000});
+      check(result.status === 0, 'HISTORICAL_CONTRACT_TEST_FAILED');
     }
     return true;
   } catch { return false; }

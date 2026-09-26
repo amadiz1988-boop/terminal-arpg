@@ -10,7 +10,8 @@ import { verifyCommandContractAmendment, settingsContractCompatibilityValid, far
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const nativeRoot = 'C:/Users/Administrator/source/ghost-island-rathena';
-const newFile = path.join(nativeRoot, policy.sourcePath);
+// Explicit historical image still must pass the immutable policy hash below.
+const newFile = process.argv[2] ? path.resolve(process.argv[2]) : path.join(nativeRoot, policy.sourcePath);
 const next = JSON.parse(fs.readFileSync(newFile)), old = structuredClone(next);
 const oldSaved = old.commands.find(x => x.action === 'set_saved_town');
 oldSaved.payload.optional = {};
