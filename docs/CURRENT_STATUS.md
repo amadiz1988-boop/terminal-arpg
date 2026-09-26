@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-27 SUPPLY_REQUIRED 重送與取消契約阻擋
+
+- 隔離重現一次選圖、同 revision 兩次恢復掃描產生三筆 teleport，maintenance entry 為零。Web 重送 owner 仍為 A。
+- 指定 Native `dd62c0d` 的補給中 Stop 明確回 `SUPPLY_IN_PROGRESS`，補給完成由 Native 自行返回並啟動 Farm，無法以 Web pending 取消保證零重啟。依 owner boundary 停止 gameplay 修改，只保存測試與[精確阻擋報告](project-control/m1-player-farm-supply-retry-closure.md)。既有 Farm lifecycle、設定分類與桌機／手機數字保存回歸通過；Production 未操作，Supply closure 尚未 PASS。
+
 ## 2026-09-27 選圖直接傳送與自動掛機交接
 
 - 已依最新決策保留直接權威傳送，加入選圖規則快照、固定 activation command ID、角色內序列化與取消 fence。Stop 清除記憶體待辦並保存取消標記；晚到回呼、重複觀察、重啟恢復皆有隔離回歸。桌機／手機真實 handler 的隔離 Browser 接線測試通過，Production 與玩家狀態未操作。
