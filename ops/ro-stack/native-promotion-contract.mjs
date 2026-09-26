@@ -372,8 +372,8 @@ export function verifyCommandContractAmendment(root, lease, pending, nativeRecei
       manifest.lease_id === lease.lease_id && manifest.owner_task_id === lease.owner_task_id &&
       receipt.native_git_sha === historical.native_git_sha &&
       manifest.native_git_sha === historical.native_git_sha &&
-      receipt.web_git_sha === lease.web_deploy_git_sha &&
-      manifest.web_git_sha === lease.web_deploy_git_sha &&
+      /^[a-f0-9]{40}$/i.test(receipt.web_git_sha || '') &&
+      manifest.web_git_sha === receipt.web_git_sha &&
       equalHash(receipt.candidate_manifest_sha256,ref.candidate_manifest_sha256) &&
       equalHash(manifest.active_candidate_manifest_sha256,historical.candidate_manifest_sha256) &&
       Array.isArray(manifest.executables) && manifest.executables.length === 3 &&
@@ -399,6 +399,81 @@ export function verifyCommandContractAmendment(root, lease, pending, nativeRecei
       receipt.rollback_ready === true && receipt.runtime_health?.pass === true &&
       receipt.openkore_runtime_count === 0,
     'CONTRACT_AMENDMENT_INVALID');
+    return receipt.web_git_sha === lease.web_deploy_git_sha ||
+      verifySettingsWebContractCompatibility(root, lease, pending, receipt.web_git_sha, nativeReceipt);
+  } catch { return false; }
+}
+
+// Historical Native attestations keep their original Web subject. A later
+// Settings-only Web candidate needs independent, current compatibility proof.
+// Other runtime deltas require new verification rather than ancestry alone.
+export function settingsContractCompatibilityValid(facts) {
+  const allowed = new Set(['ops/ro-stack/dashboard/config-capabilities.mjs',
+    'ops/ro-stack/dashboard/config-editor.js', 'ops/ro-stack/dashboard/config-schema.mjs']);
+  return facts.subjectValid === true && facts.lineageValid === true &&
+    facts.historyValid === true && facts.candidateExact === true &&
+    facts.nativeUnchanged === true && facts.testsPassed === true &&
+    Array.isArray(facts.changedPaths) && facts.changedPaths.length > 0 &&
+    facts.changedPaths.every(p => allowed.has(p)) && facts.addedOrRemoved === false;
+}
+
+function verifySettingsWebContractCompatibility(root, lease, pending, subject, nativeReceipt) {
+  try {
+    const history = lease.web_candidate_amendments;
+    check(lease.status === 'ACTIVE' && Array.isArray(history) &&
+      JSON.stringify(history) === JSON.stringify(pending.web_candidate_amendments) &&
+      pending.web_git_sha === lease.web_deploy_git_sha, 'WEB_CONTRACT_HISTORY_REQUIRED');
+    const start = history.findIndex(row => row.old_web_git_sha === subject);
+    check(start >= 0, 'WEB_CONTRACT_SUBJECT_NOT_IN_HISTORY');
+    let previous = subject, subjectManifest;
+    for (const row of history.slice(start)) {
+      const audit = readJson(pinned(root, {path:row.audit_receipt,sha256:row.audit_sha256}));
+      const priorFile = pinned(root, {path:row.previous_web_candidate_receipt,
+        sha256:row.previous_web_candidate_receipt_sha256});
+      const prior = readJson(priorFile);
+      check(row.old_web_git_sha === previous && audit.old_web_git_sha === previous &&
+        audit.new_web_git_sha === row.new_web_git_sha && audit.lease_id === lease.lease_id &&
+        audit.lease_owner === lease.owner_task_id && prior.lease_id === lease.lease_id &&
+        prior.owner_task_id === lease.owner_task_id && prior.result === 'CANDIDATE_ACTIVE',
+      'WEB_CONTRACT_HISTORY_INVALID');
+      const attestedNative = readJson(pinned(root, audit.native_stage_receipt_reference));
+      check(attestedNative.native_git_sha === nativeReceipt.native_git_sha &&
+        JSON.stringify(attestedNative.artifacts) === JSON.stringify(nativeReceipt.artifacts) &&
+        JSON.stringify(attestedNative.config_artifacts) === JSON.stringify(nativeReceipt.config_artifacts),
+      'WEB_CONTRACT_NATIVE_CHANGED');
+      if (!subjectManifest) {
+        check(prior.web_git_sha === subject, 'WEB_CONTRACT_SUBJECT_INVALID');
+        const file = path.join(path.dirname(priorFile), 'manifest.json');
+        check(equalHash(digest(file), prior.manifest_sha256), 'WEB_CONTRACT_SUBJECT_MANIFEST_CHANGED');
+        subjectManifest = readManifest(file);
+        check(subjectManifest.web_git_sha === subject, 'WEB_CONTRACT_SUBJECT_INVALID');
+      }
+      previous = row.new_web_git_sha;
+    }
+    check(previous === lease.web_deploy_git_sha &&
+      equalHash(digest(lease.admission_manifest),lease.admission_manifest_sha256), 'WEB_CONTRACT_CANDIDATE_INVALID');
+    const candidate = readManifest(lease.admission_manifest), source = candidate.candidate_root;
+    check(candidate.web_git_sha === previous && candidate.candidate_native_commit === nativeReceipt.native_git_sha &&
+      git(source,'rev-parse','HEAD') === previous && !git(source,'status','--porcelain=v1','--untracked-files=all'),
+    'WEB_CONTRACT_CANDIDATE_NOT_EXACT');
+    git(source,'merge-base','--is-ancestor',subject,previous);
+    const oldRows = new Map(subjectManifest.files.map(row => [row.path,row.sha256]));
+    const addedOrRemoved = candidate.files.length !== oldRows.size || candidate.files.some(row => !oldRows.has(row.path));
+    const changedPaths = candidate.files.filter(row => !equalHash(row.sha256,oldRows.get(row.path))).map(row => row.path);
+    const facts = {subjectValid:true,lineageValid:true,historyValid:true,candidateExact:true,
+      nativeUnchanged:true,testsPassed:true,changedPaths,addedOrRemoved};
+    check(settingsContractCompatibilityValid(facts), 'WEB_CONTRACT_SCOPE_REQUIRES_NEW_VERIFICATION');
+    // Match every deployed input to the sealed candidate before running tests.
+    for (const row of candidate.files)
+      check(equalHash(digest(boundedPath(source,row.path)),row.sha256), 'WEB_CONTRACT_SOURCE_CHANGED');
+    for (const test of ['scripts/test-m1-config-capability-gate.mjs',
+      'scripts/test-openkore-config-schema.mjs', 'scripts/test-farm-execution-profile.mjs',
+      'scripts/test-legacy-item-rule-migration.mjs',
+      'ops/ro-stack/tests/test-native-command-contract-amendment.mjs']) {
+      git(source,'cat-file','-e',`${previous}:${test}`);
+      const result = spawnSync(process.execPath,[test],{cwd:source,encoding:'utf8',windowsHide:true,timeout:30000});
+      check(result.status === 0, 'WEB_CONTRACT_CURRENT_TEST_FAILED');
+    }
     return true;
   } catch { return false; }
 }

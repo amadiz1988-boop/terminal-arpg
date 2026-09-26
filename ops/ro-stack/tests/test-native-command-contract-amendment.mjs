@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inspectSavedTownDelta, validateCommandContractManifest,
   COMMAND_CONTRACT_AMENDMENT as policy } from '../native-command-contract-amendment.mjs';
 import { digest } from '../legacy-production-baseline.mjs';
-import { verifyCommandContractAmendment } from '../native-promotion-contract.mjs';
+import { verifyCommandContractAmendment, settingsContractCompatibilityValid } from '../native-promotion-contract.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const nativeRoot = 'C:/Users/Administrator/source/ghost-island-rathena';
@@ -118,6 +118,17 @@ test('post-deploy verifier pins image, preimage, executables and receipt', () =>
       candidate_manifest_sha256:m.active_candidate_manifest_sha256,
       artifacts:rows.map(x=>({path:x.production_path,sha256:x.sha256}))};
     assert.equal(verifyCommandContractAmendment(root,lease,{native_command_contract_amendment:ref},nativeReceipt),true);
+    const immutable = fs.readFileSync(path.join(root,rPath));
+    assert.equal(verifyCommandContractAmendment(root,{...lease,web_deploy_git_sha:'c'.repeat(40)},
+      {native_command_contract_amendment:ref},nativeReceipt),false,'descendant SHA alone is insufficient');
+    write(rPath,{...receipt,web_git_sha:'d'.repeat(40)});
+    assert.equal(verifyCommandContractAmendment(root,lease,{native_command_contract_amendment:ref},nativeReceipt),false,
+      'historical subject tampering rejected');
+    fs.writeFileSync(path.join(root,rPath),immutable);
+    const missingRef={...ref,receipt:'.local/ro-stack/missing.json'};
+    assert.equal(verifyCommandContractAmendment(root,{...lease,native_command_contract_amendment:missingRef},
+      {native_command_contract_amendment:missingRef},nativeReceipt),false,'missing receipt rejected');
+    assert.deepEqual(fs.readFileSync(path.join(root,rPath)),immutable);
     const successorSha='b'.repeat(40);
     const priorPath='.local/ro-stack/native-prior.json';
     const prior={...nativeReceipt,config_artifacts:[{sha256:m.config_artifacts[0].sha256}]};
@@ -147,4 +158,19 @@ test('post-deploy verifier pins image, preimage, executables and receipt', () =>
     assert.equal(verifyCommandContractAmendment(root,lease,{native_command_contract_amendment:ref},nativeReceipt),false);
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
 });
+const compatible={subjectValid:true,lineageValid:true,historyValid:true,candidateExact:true,
+  nativeUnchanged:true,testsPassed:true,addedOrRemoved:false,
+  changedPaths:['ops/ro-stack/dashboard/config-editor.js']};
+test('bounded Settings descendant with current compatibility accepted',()=>assert.equal(settingsContractCompatibilityValid(compatible),true));
+test('contract relevant delta requires new verification',()=>assert.equal(settingsContractCompatibilityValid({...compatible,changedPaths:['ops/ro-stack/dashboard.mjs']}),false));
+test('invalid historical subject rejected',()=>assert.equal(settingsContractCompatibilityValid({...compatible,subjectValid:false}),false));
+test('invalid history rejected',()=>assert.equal(settingsContractCompatibilityValid({...compatible,historyValid:false}),false));
+test('invalid candidate ancestry or dirty candidate rejected',()=>{
+  for(const key of ['lineageValid','candidateExact'])assert.equal(settingsContractCompatibilityValid({...compatible,[key]:false}),false);
+});
+test('current tests remain required',()=>assert.equal(settingsContractCompatibilityValid({...compatible,testsPassed:false}),false));
+test('Native and configuration changes rejected',()=>assert.equal(settingsContractCompatibilityValid({...compatible,nativeUnchanged:false}),false));
+test('runtime path addition/removal rejected',()=>assert.equal(settingsContractCompatibilityValid({...compatible,addedOrRemoved:true}),false));
+test('all three accepted Settings changes retain bounded scope',()=>assert.equal(settingsContractCompatibilityValid({...compatible,changedPaths:[
+  'ops/ro-stack/dashboard/config-editor.js','ops/ro-stack/dashboard/config-schema.mjs','ops/ro-stack/dashboard/config-capabilities.mjs']}),true));
 console.log(`NATIVE_COMMAND_CONTRACT_AMENDMENT_TESTS=${count}`);
