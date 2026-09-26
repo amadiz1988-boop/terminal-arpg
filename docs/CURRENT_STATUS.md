@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 攻擊策略唯讀契約
+
+- combat.attack.mode 已依 Web/Native 准入分類為單一值唯讀；46 項設定重算為 16 可編輯、4 唯讀、25 停用、1 隱藏。來源與隔離瀏覽器回歸完成，Production 未部署。F 的保存驗收分母改為 16；完整證據與既有失焦重繪提醒見 [契約報告](project-control/m1-settings-combat-attack-mode-contract-closure.md)。
+
 ## 2026-09-26 F 五張原廠掛機地圖 Native 准入阻擋
 
 - 授權的 Native `15d5c35` 已通過來源權威、f7 祖先與精確三檔差異檢查；25 項新來源檢查 PASS，並已推至 Native GitHub main。Fresh Release x64 編譯成功，但既有 canonical 離線測試仍要求舊怪物來源白名單，以 `M1_DYNAMIC_NORMAL_SPAWN_SOURCE_FAILED` 中止。完整證據與下一授權需求見 [五圖 Native 建置阻擋](project-control/m1-v15-five-map-native-build-blocker-2026-09-26.md)。Production 保持 f7，五圖 live 驗收尚未執行。
