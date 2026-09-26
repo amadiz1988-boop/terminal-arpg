@@ -2,6 +2,8 @@
 
 Status: `BLOCKED_AT_LOW_HP_RECOVERY`. Owner: F｜M1 最終整合. Lease: `869f1725-dbd0-452d-b9dd-37ee79cc3f9a`. No new Native or Web artifact was deployed. All timestamps below are UTC on 2026-09-26 unless stated otherwise.
 
+Superseded acceptance classification, 2026-09-27 Project Control correction: the revised map-flow gate ends at authoritative `AUTO_FARM_TARGET`. The normal Player Web `ver_tunn` flow below reached that gate, so `VER_TUNN_MAP_FLOW=PASS`. The subsequent `NO_LEGAL_RECOVERY_ACTION` and unexpected post-stop transfer/start remain separate open capability findings. The historical instruction below to withhold map-flow PASS and stop the other three map tests no longer applies. Continued five-map and Settings evidence is in `m1-v15-final-acceptance-continuation-2026-09-27.md`.
+
 ## Outage preimage and classification
 
 - The accepted Native source is `2eae230904970c7368e1d1f8752bf4b1033cb2cd`. Production executable SHA-256 values matched `.local/ro-stack/native-promotion-receipt-2eae23090497.json`: login `FF29D20F29EC3D940EBE9D3B6A5D5AE1CE515452F4E2AA2E706F423E59136721`, char `E72E8FE50C07EFF23EB9DCE0B21A1659E5353E2184EE58A7462CF7077FF15623`, map `2075EAFE4D78459012ACC4D6D15DD9B94B658E0C2159013877B0DA7DBA7CD01B`. Production `persistent_agent_commands.json` SHA-256 was `4A7392E038F4394E5B5CE7F5EB6F3CFD4C1E835D46EEC582DC9EFA608AE6FCF2`.
