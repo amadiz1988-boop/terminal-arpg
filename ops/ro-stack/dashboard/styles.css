@@ -2336,7 +2336,7 @@ body.world-map-open {
   --bifrost-ink: #fbf4e2;
   --bifrost-night: #12162e;
   --bifrost-violet: #34284f;
-  --bifrost-art: url('/assets/ui-themes/rainbow-bridge/heimdall-idle.webp');
+  --bifrost-art: url('/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp');
   --bifrost-glass: linear-gradient(180deg, rgb(255 255 255 / 11%), rgb(255 255 255 / 2%) 55%, rgb(255 255 255 / 5%));
   --bifrost-glass-hover: linear-gradient(180deg, rgb(255 226 160 / 24%), rgb(255 226 160 / 6%));
 }
@@ -2521,7 +2521,7 @@ body.world-map-open {
   inset: 0;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 50%, #1b1428, #000 70%);
+  background: #000;
 }
 .world-map-travel-cinematic.hidden { display: none; }
 .world-map-travel-cinematic video {
@@ -2555,7 +2555,7 @@ body.world-map-open {
       var(--bifrost-art) center 16% / 100% auto no-repeat;
   }
   .world-map-travel-cinematic video {
-    object-fit: cover;
+    object-fit: contain;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -5150,3 +5150,7 @@ html {
   padding: 0.55rem 0.8rem;
 }
 .support-debug-banner button { margin-left: auto; }
+
+body.heimdall-transfer-active { overflow: hidden; overscroll-behavior: none; }
+.world-map-travel-cinematic { touch-action: none; overscroll-behavior: none; }
+.world-map-travel-cinematic-status { max-width: 90vw; width: max-content; text-align: center; overflow-wrap: anywhere; }

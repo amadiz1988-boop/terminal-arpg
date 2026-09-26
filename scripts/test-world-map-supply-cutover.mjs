@@ -64,10 +64,8 @@ assert.doesNotMatch(html, /worldMapTownLabels|world-map-town-labels/);
 assert.match(app, /selectedWorldMapCategory === 'towns'\) selectTownWorldMap\(row\.map\)/);
 assert.match(app, /await waitForWorldMapAuthority\(\(state\) =>\s*state\.player\?\.currentMap === mapId\)/);
 assert.match(app, /worldMapTravelPresentation\.preflightAccepted\(/);
-assert.match(app, /playCue: playWorldMapTravelCue/);
-// The Heimdall film carries warp/fly_wing; the original cues remain its fallback.
-assert.match(app, /if \(worldMapFilmFallback\) return playTravelCue\(key, options\)/);
-assert.match(app, /resolve\(playTravelCue\(key, options\)\)/);
+assert.match(app, /playPresentation: destination => media.play\(destination\)/);
+assert.doesNotMatch(app, /worldMapFilmFallback|resolve\(playTravelCue\(key, options\)\)/);
 assert.match(app, /detail\.replaceChildren\(\s*heading,\s*teleportInfo,\s*floorPicker/);
 assert.match(app, /saveCurrentWorldMapTown\(currentTown\.map\)/);
 assert.match(dashboard, /'SAVED_TOWN_REQUIRES_PRESENCE'/);

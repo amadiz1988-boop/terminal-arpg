@@ -4,7 +4,7 @@ export function createWorldMapTeleportPresentation(adapter) {
   let state = 'IDLE';
   let generation = 0;
   let arrived = false;
-  let audioComplete = false;
+  let mediaComplete = false;
   let destination = null;
 
   const stage = (next) => {
@@ -13,16 +13,10 @@ export function createWorldMapTeleportPresentation(adapter) {
   };
   const active = () => ['PREFLIGHT_PENDING', 'TELEPORT_CONFIRMED',
     'FINAL_TELEPORT', 'WAIT_FOR_ARRIVAL'].includes(state);
-  const stopSelection = () => {
-    adapter.stopCue('readyPortal');
-    adapter.stopCue('portal');
-  };
-  const stopTransition = () => {
-    adapter.stopCue('warp');
-    adapter.stopCue('flyWing');
-  };
+  const stopSelection = () => {};
+  const stopTransition = () => adapter.stopPresentation();
   const finish = () => {
-    if (!arrived || !audioComplete || !active()) return;
+    if (!arrived || !mediaComplete || !active()) return;
     const completed = destination;
     stage('ARRIVED');
     adapter.resumeBgm(completed.mapId);
@@ -34,7 +28,7 @@ export function createWorldMapTeleportPresentation(adapter) {
     stopTransition();
     destination = null;
     arrived = false;
-    audioComplete = false;
+    mediaComplete = false;
     stage('IDLE');
     adapter.resumeBgm();
     adapter.onFailure(error);
@@ -47,12 +41,9 @@ export function createWorldMapTeleportPresentation(adapter) {
       if (state !== 'IDLE' && state !== 'ARRIVED') return false;
       generation += 1;
       arrived = false;
-      audioComplete = false;
+      mediaComplete = false;
       destination = null;
       stage('MAP_PORTAL_OPEN');
-      // A and sustained B begin together; neither starts a game command.
-      void adapter.playCue('readyPortal').catch(adapter.onFailure);
-      void adapter.playCue('portal', { loop: true }).catch(adapter.onFailure);
       return true;
     },
     beginSubmission() {
@@ -75,22 +66,25 @@ export function createWorldMapTeleportPresentation(adapter) {
       stage('TELEPORT_CONFIRMED');
       void (async () => {
         try {
-          const warp = await adapter.playCue('warp');
-          if (ticket !== generation || warp !== 'ended') return;
-          stage('FINAL_TELEPORT');
-          const teleport = await adapter.playCue('flyWing');
-          if (ticket !== generation || teleport !== 'ended') return;
-          audioComplete = true;
+          await adapter.playPresentation(destination);
+          if (ticket !== generation) return;
+          mediaComplete = true;
           if (arrived) finish();
           else stage('WAIT_FOR_ARRIVAL');
         } catch (error) {
-          if (ticket === generation) fail(error);
+          // Media failure is presentation-only; authority keeps running.
+          if (ticket !== generation) return;
+          adapter.showFallback?.(destination);
+          mediaComplete = true;
+          if (arrived) finish();
+          else stage('WAIT_FOR_ARRIVAL');
         }
       })();
       return true;
     },
-    authoritativeArrival(mapId) {
+    authoritativeArrival(mapId, runtimeName = mapId) {
       if (!active() || destination?.mapId !== mapId) return false;
+      destination = { mapId, name: runtimeName };
       arrived = true;
       finish();
       return true;
@@ -107,7 +101,7 @@ export function createWorldMapTeleportPresentation(adapter) {
       stopTransition();
       destination = null;
       arrived = false;
-      audioComplete = false;
+      mediaComplete = false;
       stage('IDLE');
       return true;
     },

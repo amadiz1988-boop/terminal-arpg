@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-09-27 A2 海姆達爾最終來源整合
+
+- 使用私有 a0937d6 的 content-hashed 立繪／影片映射；正常 UI 顯示後 2.5 秒預載，Save-Data／弱網延後；確認手勢僅靜音準備，server ACCEPT 後才呈現。舊彩虹橋獨立音效序列與音效 fallback 已移除，取代下方 2026-09-26 的舊 fallback 記錄。
+- READY 最多等 800ms；影片失敗、拒播、timeout 都進黑幕，權威抵達仍可返回。保留先抵達時播完當前影片的 A2 行為。桌機／手機 contain，手機鎖捲動。
+- 18 項呈現／媒體測試、世界地圖 40 cases、供給 cutover 72 tests 與投影測試通過；1440×900／390×844 隔離 Browser 已驗證成功與失敗路徑。公開海姆達爾 binary = 0，Production／Native／玩家狀態未改。
+- F 負責 immutable headers、私有 binary staging、controlled deploy 與最後真實 Browser smoke。精確清單與證據見 [A2 最終來源交接](project-control/a2-heimdall-final-source-integration-v1.md)。
+
 ## 2026-09-26 彩虹橋海姆達爾主題與傳送影片來源候選
 
 - 彩虹橋介面套用海姆達爾專屬主題：深色夜空框架、金色標題與彩虹分隔線；世界地圖本身維持原比例且不被遮擋。下方地圖清單以海姆達爾立繪為背景，城鎮、野外、洞穴按鈕及分頁改為半透明玻璃按鈕，讓背景透出。傳送確認窗與地圖資訊彈窗同步換色。

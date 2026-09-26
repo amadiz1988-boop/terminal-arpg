@@ -809,7 +809,11 @@ function equipmentTooltip(resolved, fallback = {}, slot = null) {
   }
   return lines.join('\n');
 }
-const show = (el, on = true) => el.classList.toggle('hidden', !on);
+const show = (el, on = true) => {
+  el.classList.toggle('hidden', !on);
+  if (el.id === 'game' && on) void ensureHeimdallMedia().then(media =>
+    media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
+};
 async function loadItemIconManifest() {
   if (!itemIconManifestPromise) {
     itemIconManifestPromise = fetch('/ro/client/manifest.json', {
@@ -6949,6 +6953,7 @@ async function selectWorldMap(mapId) {
     const submit = $('#worldMapConfirmSubmit');
     submit.textContent = '確定更換';
     submit.disabled = false;
+    prepareWorldMapTravelFilm('high');
     confirm.classList.remove('hidden');
     $('#worldMapConfirmCancel').onclick = () => {
       confirm.classList.add('hidden');
@@ -6977,7 +6982,7 @@ async function selectWorldMap(mapId) {
           (result.reason === 'WORLD_MAP_SUPPLY_QUEUED'
             ? `已保留 ${map.name}，正在完成補給並等待返程掛機`
             : `已送出 ${map.name} 傳送，等待伺服器確認抵達並啟動掛機`);
-        await waitForWorldMapAuthority((state) =>
+        const arrival = await waitForWorldMapAuthority((state) =>
           state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
         result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000,
         result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? result.command : null);
@@ -6988,7 +6993,8 @@ async function selectWorldMap(mapId) {
           void refresh({ full: false });
         } else {
           await refresh({ full: false });
-          worldMapTravelPresentation.authoritativeArrival(mapId);
+          worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
+        arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
         }
       } catch (error) {
         if (error?.code === 'NON_JSON_RESPONSE') {
@@ -7112,9 +7118,12 @@ async function ensureWorldMapTravelPresentation() {
   const { createWorldMapTeleportPresentation } =
     await worldMapTravelModulePromise;
   if (worldMapTravelPresentation) return worldMapTravelPresentation;
+  const media = await ensureHeimdallMedia();
+  if (worldMapTravelPresentation) return worldMapTravelPresentation;
   worldMapTravelPresentation = createWorldMapTeleportPresentation({
-    playCue: playWorldMapTravelCue,
-    stopCue: stopWorldMapTravelCue,
+    playPresentation: destination => media.play(destination),
+    stopPresentation: () => media.stop(),
+    showFallback: destination => media.showFallback(destination),
     pauseBgm: () => $('#bgm').pause(),
     resumeBgm: (mapId) => setMusicContext(mapId ||
       farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map),
@@ -7127,7 +7136,7 @@ async function ensureWorldMapTravelPresentation() {
       $('#closeWorldMap').disabled = locked;
       $('#worldMapConfirmCancel').disabled = locked;
       const label = {
-        MAP_PORTAL_OPEN: '傳送之陣已啟動，請選擇目的地',
+        MAP_PORTAL_OPEN: '',
         PREFLIGHT_PENDING: '正在確認傳送資格',
         TELEPORT_CONFIRMED: '傳送之陣正在啟動',
         FINAL_TELEPORT: '正在傳送',
@@ -7140,7 +7149,7 @@ async function ensureWorldMapTravelPresentation() {
         status.classList.remove('hidden');
       }
       if (stage === 'IDLE' || stage === 'MAP_PORTAL_OPEN') showWorldMapTravelFilm(false);
-      if (label) $('#worldMapStatus').textContent = label;
+      if (label !== undefined) $('#worldMapStatus').textContent = label;
     },
     onComplete: ({ mapId, name }) => {
       showWorldMapTravelFilm(false);
@@ -7151,7 +7160,7 @@ async function ensureWorldMapTravelPresentation() {
     },
     onFailure: (error) => {
       showWorldMapTravelFilm(false);
-      showWorldMapNotice(farmTargetBlockedMessage(error?.message ?? '傳送音效播放失敗'));
+      showWorldMapNotice(farmTargetBlockedMessage(error?.message ?? '傳送未完成'));
     },
   });
   const acceptTravel = worldMapTravelPresentation.preflightAccepted;
@@ -7163,98 +7172,27 @@ async function ensureWorldMapTravelPresentation() {
   $('#worldMapConfirmSubmit').addEventListener('click', primeWorldMapTravelFilm, true);
   return worldMapTravelPresentation;
 }
-// Rainbow Bridge travel film. It carries warp.wav from 0 s and fly_wing.wav from
-// warpEnd, so it replaces those two cues; the audio cues remain the fallback.
-const worldMapTravelFilm = Object.freeze({
-  src: '/assets/ui-themes/rainbow-bridge/heimdall-teleport.mp4',
-  warpEnd: 5.689,
-});
-const worldMapFilmSessions = new Map();
-let worldMapFilmFallback = false;
-let worldMapFilmActive = false;
+// The retained media controller is presentation-only. Assets stay in the private package.
+let heimdallMediaPromise;
+let heimdallMedia;
 let worldMapTravelFilmTarget = '';
-function prepareWorldMapTravelFilm() {
-  const video = $('#worldMapTravelVideo');
-  if (!video.getAttribute('src')) {
-    video.preload = 'auto';
-    video.src = worldMapTravelFilm.src;
-    video.load();
-  }
-  return video;
-}
-function primeWorldMapTravelFilm() {
-  const video = prepareWorldMapTravelFilm();
-  if (worldMapFilmActive || !video.paused) return;
-  video.muted = false;
-  void video.play().then(() => {
-    if (worldMapFilmActive) return;
-    video.pause();
-    video.currentTime = 0;
-  }).catch(() => {});
-}
-function showWorldMapTravelFilm(visible) {
-  $('#worldMapTravelCinematic').classList.toggle('hidden', !visible);
-  if (visible) return;
-  worldMapFilmActive = false;
-  $('#worldMapTravelVideo').pause();
-  $('#worldMapTravelCinematicStatus').classList.add('hidden');
-}
-function stopWorldMapTravelCue(key) {
-  worldMapFilmSessions.get(key)?.stop();
-  stopTravelCue(key);
-}
-function playWorldMapTravelCue(key, options) {
-  if (key !== 'warp' && key !== 'flyWing') return playTravelCue(key, options);
-  if (key === 'warp') worldMapFilmFallback = false;
-  if (worldMapFilmFallback) return playTravelCue(key, options);
-  const video = prepareWorldMapTravelFilm();
-  return new Promise((resolve) => {
-    let frame = 0;
-    let done = false;
-    const cleanup = () => {
-      done = true;
-      cancelAnimationFrame(frame);
-      video.removeEventListener('timeupdate', check);
-      video.removeEventListener('ended', check);
-      video.removeEventListener('error', fallback);
-      if (worldMapFilmSessions.get(key) === session) worldMapFilmSessions.delete(key);
-    };
-    const finish = (result) => {
-      if (done) return;
-      cleanup();
-      resolve(result);
-    };
-    function fallback() {
-      if (done) return;
-      cleanup();
-      worldMapFilmFallback = true;
-      showWorldMapTravelFilm(false);
-      resolve(playTravelCue(key, options));
-    }
-    function check() {
-      if (done) return;
-      if (video.ended || (key === 'warp' && video.currentTime >= worldMapTravelFilm.warpEnd))
-        finish('ended');
-      else if (key === 'warp') frame = requestAnimationFrame(check);
-    }
-    const session = { stop: () => { video.pause(); finish('cancelled'); } };
-    worldMapFilmSessions.set(key, session);
-    video.addEventListener('error', fallback);
-    video.addEventListener('timeupdate', check);
-    video.addEventListener('ended', check);
-    if (key === 'warp') {
-      worldMapFilmActive = true;
-      video.muted = !(audioPrefs.soundEnabled && !audioPrefs.muted);
-      video.volume = Math.max(0, Math.min(1, audioPrefs.soundVolume / 100));
-      video.currentTime = 0;
-      $('#worldMapTravelCinematicStatus').classList.add('hidden');
-      showWorldMapTravelFilm(true);
-      void video.play().then(check).catch(fallback);
-    } else {
-      check();
-      if (!done && video.paused && !video.ended) void video.play().catch(fallback);
-    }
+function ensureHeimdallMedia() {
+  return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia }) => {
+    heimdallMedia = createHeimdallMedia({
+      video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'),
+      status: $('#worldMapTravelCinematicStatus'),
+      getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
+        volume: audioPrefs.soundVolume / 100 }),
+    });
+    return heimdallMedia;
   });
+}
+function prepareWorldMapTravelFilm(priority = 'low') {
+  void ensureHeimdallMedia().then(media => media.preload(priority));
+}
+function primeWorldMapTravelFilm() { heimdallMedia?.unlock(); }
+function showWorldMapTravelFilm(visible) {
+  if (!visible) heimdallMedia?.stop();
 }
 function showWorldMapNotice(message) {
   $('#worldMapStatus').textContent = message;
@@ -8592,6 +8530,7 @@ function selectTownWorldMap(mapId) {
   const submit = $('#worldMapConfirmSubmit');
   submit.textContent = '確定傳送';
   submit.disabled = false;
+  prepareWorldMapTravelFilm('high');
   confirm.classList.remove('hidden');
   $('#worldMapConfirmCancel').onclick = () => {
     confirm.classList.add('hidden');
@@ -8615,10 +8554,11 @@ function selectTownWorldMap(mapId) {
       worldMapTravelPresentation.preflightAccepted({
         mapId, name: town.name ?? town.map,
       });
-      await waitForWorldMapAuthority((state) =>
+      const arrival = await waitForWorldMapAuthority((state) =>
         state.player?.currentMap === mapId);
       await refresh({ full: false });
-      worldMapTravelPresentation.authoritativeArrival(mapId);
+      worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
+        arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
     } catch (error) {
       if (!worldMapTravelPresentation.failed(error))
         worldMapTravelPresentation.preflightRejected();
@@ -10962,7 +10902,7 @@ addEventListener('keydown', (event) => {
     closeWorldMapDetail();
   } else if (!$('#worldMapOverlay').classList.contains('hidden')) closeWorldMap();
 });
-addEventListener('pagehide', () => worldMapTravelPresentation?.dispose());
+addEventListener('pagehide', () => { worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
 setInterval(() => {
   if (!$('#game').classList.contains('hidden'))
     $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt);
