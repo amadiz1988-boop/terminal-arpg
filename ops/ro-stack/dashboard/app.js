@@ -7113,8 +7113,8 @@ async function ensureWorldMapTravelPresentation() {
     await worldMapTravelModulePromise;
   if (worldMapTravelPresentation) return worldMapTravelPresentation;
   worldMapTravelPresentation = createWorldMapTeleportPresentation({
-    playCue: playTravelCue,
-    stopCue: stopTravelCue,
+    playCue: playWorldMapTravelCue,
+    stopCue: stopWorldMapTravelCue,
     pauseBgm: () => $('#bgm').pause(),
     resumeBgm: (mapId) => setMusicContext(mapId ||
       farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map),
@@ -7134,19 +7134,127 @@ async function ensureWorldMapTravelPresentation() {
         WAIT_FOR_ARRIVAL: '等待伺服器確認抵達',
       }[stage];
       if (stage === 'PREFLIGHT_PENDING') $('#worldMapNotice').classList.add('hidden');
+      if (stage === 'WAIT_FOR_ARRIVAL' && !$('#worldMapTravelCinematic').classList.contains('hidden')) {
+        const status = $('#worldMapTravelCinematicStatus');
+        status.textContent = `正在前往${worldMapTravelFilmTarget || '目的地'}`;
+        status.classList.remove('hidden');
+      }
+      if (stage === 'IDLE' || stage === 'MAP_PORTAL_OPEN') showWorldMapTravelFilm(false);
       if (label) $('#worldMapStatus').textContent = label;
     },
     onComplete: ({ mapId, name }) => {
+      showWorldMapTravelFilm(false);
       $('#worldMapConfirm').classList.add('hidden');
       closeWorldMap();
       showWorldMapArrival(name || mapId);
       void refresh({ full: false });
     },
     onFailure: (error) => {
+      showWorldMapTravelFilm(false);
       showWorldMapNotice(farmTargetBlockedMessage(error?.message ?? '傳送音效播放失敗'));
     },
   });
+  const acceptTravel = worldMapTravelPresentation.preflightAccepted;
+  worldMapTravelPresentation.preflightAccepted = (destination) => {
+    worldMapTravelFilmTarget = destination?.name || destination?.mapId || '';
+    return acceptTravel(destination);
+  };
+  // The confirm click is the player's gesture; it unlocks film playback with sound.
+  $('#worldMapConfirmSubmit').addEventListener('click', primeWorldMapTravelFilm, true);
   return worldMapTravelPresentation;
+}
+// Rainbow Bridge travel film. It carries warp.wav from 0 s and fly_wing.wav from
+// warpEnd, so it replaces those two cues; the audio cues remain the fallback.
+const worldMapTravelFilm = Object.freeze({
+  src: '/assets/ui-themes/rainbow-bridge/heimdall-teleport.mp4',
+  warpEnd: 5.689,
+});
+const worldMapFilmSessions = new Map();
+let worldMapFilmFallback = false;
+let worldMapFilmActive = false;
+let worldMapTravelFilmTarget = '';
+function prepareWorldMapTravelFilm() {
+  const video = $('#worldMapTravelVideo');
+  if (!video.getAttribute('src')) {
+    video.preload = 'auto';
+    video.src = worldMapTravelFilm.src;
+    video.load();
+  }
+  return video;
+}
+function primeWorldMapTravelFilm() {
+  const video = prepareWorldMapTravelFilm();
+  if (worldMapFilmActive || !video.paused) return;
+  video.muted = false;
+  void video.play().then(() => {
+    if (worldMapFilmActive) return;
+    video.pause();
+    video.currentTime = 0;
+  }).catch(() => {});
+}
+function showWorldMapTravelFilm(visible) {
+  $('#worldMapTravelCinematic').classList.toggle('hidden', !visible);
+  if (visible) return;
+  worldMapFilmActive = false;
+  $('#worldMapTravelVideo').pause();
+  $('#worldMapTravelCinematicStatus').classList.add('hidden');
+}
+function stopWorldMapTravelCue(key) {
+  worldMapFilmSessions.get(key)?.stop();
+  stopTravelCue(key);
+}
+function playWorldMapTravelCue(key, options) {
+  if (key !== 'warp' && key !== 'flyWing') return playTravelCue(key, options);
+  if (key === 'warp') worldMapFilmFallback = false;
+  if (worldMapFilmFallback) return playTravelCue(key, options);
+  const video = prepareWorldMapTravelFilm();
+  return new Promise((resolve) => {
+    let frame = 0;
+    let done = false;
+    const cleanup = () => {
+      done = true;
+      cancelAnimationFrame(frame);
+      video.removeEventListener('timeupdate', check);
+      video.removeEventListener('ended', check);
+      video.removeEventListener('error', fallback);
+      if (worldMapFilmSessions.get(key) === session) worldMapFilmSessions.delete(key);
+    };
+    const finish = (result) => {
+      if (done) return;
+      cleanup();
+      resolve(result);
+    };
+    function fallback() {
+      if (done) return;
+      cleanup();
+      worldMapFilmFallback = true;
+      showWorldMapTravelFilm(false);
+      resolve(playTravelCue(key, options));
+    }
+    function check() {
+      if (done) return;
+      if (video.ended || (key === 'warp' && video.currentTime >= worldMapTravelFilm.warpEnd))
+        finish('ended');
+      else if (key === 'warp') frame = requestAnimationFrame(check);
+    }
+    const session = { stop: () => { video.pause(); finish('cancelled'); } };
+    worldMapFilmSessions.set(key, session);
+    video.addEventListener('error', fallback);
+    video.addEventListener('timeupdate', check);
+    video.addEventListener('ended', check);
+    if (key === 'warp') {
+      worldMapFilmActive = true;
+      video.muted = !(audioPrefs.soundEnabled && !audioPrefs.muted);
+      video.volume = Math.max(0, Math.min(1, audioPrefs.soundVolume / 100));
+      video.currentTime = 0;
+      $('#worldMapTravelCinematicStatus').classList.add('hidden');
+      showWorldMapTravelFilm(true);
+      void video.play().then(check).catch(fallback);
+    } else {
+      check();
+      if (!done && video.paused && !video.ended) void video.play().catch(fallback);
+    }
+  });
 }
 function showWorldMapNotice(message) {
   $('#worldMapStatus').textContent = message;
@@ -7164,6 +7272,7 @@ async function openWorldMap() {
   $('#worldMapOverlay').classList.remove('hidden');
   document.body.classList.add('world-map-open');
   activateDeferredGameImages();
+  prepareWorldMapTravelFilm();
   farmMapAvailabilityData = null;
   farmMapAvailabilityPromise = null;
   try {
@@ -7183,6 +7292,7 @@ async function openWorldMap() {
 }
 function closeWorldMap() {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
+  showWorldMapTravelFilm(false);
   worldMapOpenGeneration += 1;
   worldMapTravelPresentation?.cancel();
   closeWorldMapDetail({ restoreFocus: false });
