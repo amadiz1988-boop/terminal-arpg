@@ -3,7 +3,7 @@
 ## 2026-09-27 選圖直接傳送與自動掛機交接
 
 - 已整合 A `278bc7dc` 的直接傳送交接：選圖規則快照、固定 activation command ID、角色內序列化與取消 fence。Stop 清除記憶體待辦並保存取消標記；來源測試與 Production 驗收分開記錄。
-- 不採跨系統 Farm parent ID、不讓 start_farm 承擔跨圖 Navigation。來源證據見[直接傳送交接報告](project-control/m1-player-farm-direct-teleport-auto-start.md)。F 受控部署與單一代表場景驗收尚未完成。
+- 不採跨系統 Farm parent ID、不讓 start_farm 承擔跨圖 Navigation。來源證據見[直接傳送交接報告](project-control/m1-player-farm-direct-teleport-auto-start.md)。F 已以同一 lease 受控部署 `c514feca`，Dashboard 與 Native 健康；TEST_PLAYER 150105 的 501 數量為 0，現有固定 fixture 不提供 501，尚未滿足本次要求的客觀補給前置條件。未點擊 Farm，Browser 自動交接與 Stop 驗收維持 BLOCKED，不能計為 A 修正失敗。詳見[部署與前置阻擋紀錄](project-control/m1-farm-c514-production-acceptance-2026-09-27.md)。
 
 ## 2026-09-27 F V15 五地圖續行測試前置
 
