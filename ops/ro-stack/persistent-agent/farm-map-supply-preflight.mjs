@@ -26,6 +26,9 @@ export function farmSwitchReachedTarget({ currentMap, targetMap, mode }) {
 }
 
 export function mayRetryFarmSwitch(intent, revision, now = Date.now()) {
+  if (intent?.maintenance || (Number.isSafeInteger(intent?.attemptRevision) &&
+      (!Number.isSafeInteger(revision) || revision <= intent.attemptRevision)))
+    return false;
   if (!intent || !Number.isSafeInteger(intent.attempts) || intent.attempts >= 3)
     return false;
   if (intent?.retryAfter > now) return false;

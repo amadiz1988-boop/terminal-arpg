@@ -44,7 +44,8 @@ assert.equal(farmSwitchReachedTarget({ currentMap: 'mjolnir_07',
   targetMap: 'mjolnir_07', mode: 'AUTO_FARM' }), true);
 const blocked = { attemptRevision: 30, attempts: 2, retryAfter: 2000 };
 assert.equal(mayRetryFarmSwitch(blocked, 30, 1000), false);
-assert.equal(mayRetryFarmSwitch(blocked, 30, 2000), true);
+assert.equal(mayRetryFarmSwitch(blocked, 30, 2000), false);
+assert.equal(mayRetryFarmSwitch(blocked, 31, 2000), true);
 assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 30, 3000), false);
 assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 31, 1000), false);
 assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 31, 3000), false);
@@ -69,12 +70,17 @@ assert.equal(paidDecision({ live: { ...paidLive, revision: 30 } }).allowed, fals
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const switchSource = dashboard.slice(dashboard.indexOf('async function queuePlayerWorldMapTeleport('),
   dashboard.indexOf('async function queueServerAgentRelocation('));
-assert.ok(switchSource.indexOf("action: 'prepare_farm_switch'") <
+assert.ok(switchSource.indexOf('await queueFarmMaintenance(account, pending,') >= 0);
+assert.ok(switchSource.indexOf('await queueFarmMaintenance(account, pending,') <
   switchSource.indexOf("action: 'stop_farm'"));
 assert.match(switchSource, /parentFarmMap: controller\.targetMap/);
-assert.match(switchSource, /stage: 'WAIT_PREPARED_FARM'/);
+const maintenanceSource = dashboard.slice(dashboard.indexOf('async function submitFarmMaintenance('),
+  dashboard.indexOf('async function queuePlayerWorldMapTeleport('));
+assert.match(maintenanceSource, /pending.stage = 'WAIT_PREPARED_FARM'/);
+assert.match(maintenanceSource, /action: 'prepare_farm_switch'/);
 assert.match(switchSource, /nativeSupplyPolicyCommandEnabled && kind === 'farm'\s*\? \{ nextFarmMap: mapId \} : null/);
-assert.match(switchSource, /const farmRules = mode === 'PERSISTENT_IDLE'[\s\S]*?buildCanonicalFarmRules\(account[\s\S]*?\{ farmRules \}/);
+assert.match(maintenanceSource, /farmSelectionActivation\(account, pending.targetMap, true\)/);
+assert.match(maintenanceSource, /farmRules: pending.activation.rules, supplyPolicy, \.\.\.services/);
 assert.match(switchSource, /kind === 'farm' && currentMap === mapId[\s\S]*?cost: 0, cooldownSeconds: 0/);
 const admittedSelection = switchSource.slice(switchSource.indexOf('relocationRequests.add(charId)'));
 assert.ok(admittedSelection.indexOf("kind === 'farm' && currentMap === mapId") <
@@ -89,4 +95,4 @@ assert.ok(dashboard.includes('attempts: Math.min(3'));
 assert.ok(dashboard.includes("action: 'resume_paid_farm_switch'"));
 assert.ok(dashboard.includes("stage: 'WAIT_PAID_FARM_RESUME'"));
 assert.ok(dashboard.includes('paidResumeAttempted: true'));
-console.log('FARM_MAP_SUPPLY_SYNTHETIC_PASS cases=44 authority=simulated');
+console.log('FARM_MAP_SUPPLY_SYNTHETIC_PASS authority=simulated revision_guard=PASS maintenance_adapter=PASS');

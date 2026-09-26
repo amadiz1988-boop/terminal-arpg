@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-27 Web Supply retry 來源閉合
+
+- 中控將 Web retry 與 Native cancellation 分開後，已修正 SUPPLY_REQUIRED 的 durable replay：同 revision 傳送重試 0、既有 maintenance entry 1；waiting／blocked／Stop 後 Web continuation 均有隔離回歸。正常直接傳送、設定與桌機／手機保存回歸通過。
+- 僅 source partial ready；Native 補給期間 Stop cancellation 仍待 D，不部署、不宣稱完整 Supply PASS。完整範圍、fail-closed 限制、測試及交接見[Web 補給重送閉合報告](project-control/m1-player-farm-supply-web-retry-closed.md)。下方 80891fc9 診斷保留為歷史證據。
+
 ## 2026-09-27 SUPPLY_REQUIRED 重送與取消契約阻擋
 
 - 隔離重現一次選圖、同 revision 兩次恢復掃描產生三筆 teleport，maintenance entry 為零。Web 重送 owner 仍為 A。

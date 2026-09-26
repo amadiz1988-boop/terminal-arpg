@@ -2816,7 +2816,8 @@ function persistedRelocationPath(accountId) {
 async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
   { parentFarmMap = null, blockedReason = null, retryAfter = 0,
     attemptRevision = null, attempts = 0,
-    paidResumeAttempted = false, activation = null } = {}) {
+    paidResumeAttempted = false, activation = null, maintenance = null,
+    stage = 'WAITING_FOR_TELEPORT' } = {}) {
   if (!activation && kind === 'world-map-farm') {
     const prior = await readPersistedRelocation(account.accountId);
     if (prior?.targetMap === targetMap) activation = prior.activation ?? null;
@@ -2833,6 +2834,8 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
     attempts,
     paidResumeAttempted,
     activation,
+    maintenance,
+    stage,
     createdAt: Date.now(),
   });
 }
@@ -2853,7 +2856,8 @@ async function readPersistedRelocation(accountId) {
           ? value.attemptRevision : null,
         attempts: Number.isSafeInteger(value.attempts) ? value.attempts : 0,
         paidResumeAttempted: value.paidResumeAttempted === true,
-        activation: value.activation ?? null }
+        activation: value.activation ?? null,
+        maintenance: value.maintenance ?? null, stage: value.stage ?? null }
       : null;
   } catch {
     return null;
@@ -2934,6 +2938,12 @@ async function reconcilePersistedRelocations(selectedRow = null) {
       continue;
     const intent = await readPersistedRelocation(accountId);
     if (!intent || intent.cancelled || (intent.characterId && intent.characterId !== charId)) continue;
+    if (intent.maintenance) {
+      pendingRelocations.set(charId, { ...intent, accountId, charId, kind: 'farm',
+        stage: 'WAIT_PREPARED_FARM', commandId: intent.maintenance.commandId,
+        commandRevision: intent.maintenance.revision, busy: false });
+      continue;
+    }
     persistedRelocationRecoveryRunning.add(charId);
     try {
       const account = { accountId, characterId: charId };
@@ -3112,6 +3122,7 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
       const account = { accountId, characterId: charId };
       const cancellation = await readPersistedRelocation(accountId);
       if (cancellation?.cancelled && cancellation.characterId === charId) continue;
+      if (cancellation?.maintenance && cancellation.characterId === charId) continue;
       const controller = await readCharacterControllerStatus(account, charId, {
         includeFarmTarget: false,
       });
@@ -3177,6 +3188,15 @@ async function reconcileRelocations(selectedCharId = null) {
       continue;
     }
     if (pending.busy) continue;
+    if (pending.maintenance) {
+      pending.busy = true;
+      try { await observeFarmMaintenance(relocationAccount(pending), pending); }
+      catch (error) {
+        if (error.message !== 'farm_intent_cancelled')
+          console.warn(`WEB_MAINTENANCE_OBSERVE_FAILED char=${charId}: ${error.message}`);
+      } finally { pending.busy = false; }
+      continue;
+    }
       if (Date.now() > pending.deadline) {
         pendingRelocations.delete(charId);
         if (pending.stage === 'WAIT_PREPARED_FARM' ||
@@ -3277,6 +3297,10 @@ async function reconcileRelocations(selectedCharId = null) {
         const stopped = await getOwnershipCommand(account, charId, pending.commandId);
         if (['REJECTED', 'FAILED'].includes(stopped.status)) {
           console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${stopped.reasonCode}`);
+          if (pending.kind === 'farm' && String(stopped.reasonCode).startsWith('SUPPLY_')) {
+            await queueFarmMaintenance(account, pending, revision, stopped.reasonCode);
+            continue;
+          }
           pendingRelocations.delete(charId);
           if (stopped.reasonCode !== 'SUPPLY_REQUIRED')
             await clearPersistedRelocation(account);
@@ -3292,10 +3316,16 @@ async function reconcileRelocations(selectedCharId = null) {
         pending.commandId = queued.commandId;
         pending.stage = 'WAIT_WORLD_MAP_ARRIVAL';
         pending.attempts = 0;
+        await writePersistedRelocation(account, pending.targetMap, `world-map-${pending.kind}`,
+          { activation: pending.activation, stage: pending.stage });
       } else if (pending.stage === 'WAIT_WORLD_MAP_ARRIVAL') {
         const teleport = await getOwnershipCommand(account, charId, pending.commandId);
         if (['REJECTED', 'FAILED'].includes(teleport.status)) {
           console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${teleport.reasonCode}`);
+          if (pending.kind === 'farm' && String(teleport.reasonCode).startsWith('SUPPLY_')) {
+            await queueFarmMaintenance(account, pending, revision, teleport.reasonCode);
+            continue;
+          }
           pendingRelocations.delete(charId);
           if (teleport.reasonCode !== 'SUPPLY_REQUIRED')
             await clearPersistedRelocation(account);
@@ -3518,11 +3548,133 @@ async function queueArrivedFarmActivation(account, pending, revision) {
   activation.expectedRevision ??= revision;
   // Persist the exact ID/revision/rules before submission. An uncertain SQL
   // response or Dashboard restart retries the same command, never a new start.
-  await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', { activation });
+  await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', { activation, stage: 'WAIT_FARM' });
   return queueOwnershipCommand(account, Number(account.characterId), {
     action: 'start_farm', expectedRevision: activation.expectedRevision,
     commandId: activation.commandId,
   }, activation.rules, activation);
+}
+
+async function persistFarmMaintenance(account, pending) {
+  await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', {
+    parentFarmMap: pending.parentFarmMap ?? null, activation: pending.activation,
+    maintenance: pending.maintenance, stage: 'WAIT_PREPARED_FARM',
+    blockedReason: pending.maintenance.reason ?? null,
+    attemptRevision: pending.maintenance.revision,
+  });
+}
+
+async function submitFarmMaintenance(account, pending) {
+  const maintenance = pending.maintenance;
+  if (maintenance.phase !== 'REQUIRED') return;
+  try {
+    if (!nativeSupplyPolicyCommandEnabled) throw new HttpError(409, 'CAPABILITY_NOT_NATIVE');
+    const row = playerWorldMapProjection.farmRows.get(pending.targetMap);
+    if (!row?.farmSelectionAvailable) throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+    if (!row.landing || row.landing.x <= 0 || row.landing.y <= 0)
+      throw new HttpError(409, 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE');
+    pending.activation ??= await farmSelectionActivation(account, pending.targetMap, true);
+    if (pending.activation.rules?.targetMap !== pending.targetMap)
+      throw new HttpError(409, 'farm_activation_invalid');
+    const [services, supplyPolicy] = await Promise.all([
+      nativeSupplyServicePlan(account), loadNativeSupplyPolicy(account),
+    ]);
+    farmOperations.assertCurrent();
+    maintenance.commandId = randomUUID();
+    maintenance.payload = { targetMap: pending.targetMap, kind: 'farm',
+      anchorX: row.landing.x, anchorY: row.landing.y,
+      farmRules: pending.activation.rules, supplyPolicy, ...services };
+    // Write-ahead: recovery observes this command, never submits a second entry.
+    maintenance.phase = 'WAITING';
+    pending.commandId = maintenance.commandId;
+    await persistFarmMaintenance(account, pending);
+    return await queueOwnershipCommand(account, Number(account.characterId), {
+      action: 'prepare_farm_switch', commandId: maintenance.commandId,
+      expectedRevision: maintenance.revision,
+    }, maintenance.payload);
+  } catch (error) {
+    if (error.message === 'farm_intent_cancelled') throw error;
+    // An uncertain enqueue response is observed by the saved ID, never replayed.
+    if (!maintenance.commandId) maintenance.phase = 'BLOCKED';
+    maintenance.reason = String(error.message);
+    await persistFarmMaintenance(account, pending);
+  }
+}
+
+async function queueFarmMaintenance(account, pending, revision, reason = 'SUPPLY_REQUIRED') {
+  if (pending.maintenance) return;
+  pending.stage = 'WAIT_PREPARED_FARM';
+  pending.maintenance = { phase: reason === 'SUPPLY_REQUIRED' ? 'REQUIRED'
+    : reason === 'SUPPLY_IN_PROGRESS' ? 'WAITING' : 'BLOCKED',
+    revision, reason, commandId: null };
+  pendingRelocations.set(Number(account.characterId), pending);
+  await persistFarmMaintenance(account, pending);
+  return submitFarmMaintenance(account, pending);
+}
+
+async function observeFarmMaintenance(account, pending) {
+  const maintenance = pending.maintenance;
+  if (maintenance.phase === 'BLOCKED') return;
+  if (maintenance.phase === 'REQUIRED') {
+    await submitFarmMaintenance(account, pending);
+    return;
+  }
+  const charId = Number(account.characterId);
+  const [ownership, live] = await Promise.all([
+    getOwnershipStatus(account, charId), readPersistentAgentLiveStatusView(charId),
+  ]);
+  farmOperations.assertCurrent();
+  if (ownership?.owner !== SERVER_AGENT_OWNER || ownership.ownershipState !== SERVER_AGENT_OWNER ||
+      ownership.agentEnabled !== true || !live?.fresh) return;
+  const receipt = ownership.targetRules?._pendingFarmSwitch;
+  if (receipt?.targetMap === pending.targetMap && receipt.stage === 'BLOCKED') {
+    maintenance.phase = 'BLOCKED';
+    maintenance.reason = receipt.reason || 'SUPPLY_SERVICE_UNAVAILABLE';
+    await persistFarmMaintenance(account, pending);
+    return;
+  }
+  // SUPPLY_IN_PROGRESS can refer to a Native-owned command already in flight.
+  // Observe that receipt only for this destination; never create another entry.
+  const observedId = maintenance.observedCommandId ?? maintenance.commandId;
+  const command = observedId ? await getOwnershipCommand(account, charId, observedId)
+    .catch((error) => {
+      if (error.message === 'command_not_found') return null;
+      throw error;
+    }) : null;
+  if (!observedId || command?.reasonCode === 'SUPPLY_IN_PROGRESS') {
+    if (receipt?.targetMap === pending.targetMap && commandIdPattern.test(String(receipt.commandId ?? ''))) {
+      if (maintenance.observedCommandId !== receipt.commandId) {
+        maintenance.observedCommandId = receipt.commandId;
+        await persistFarmMaintenance(account, pending);
+      }
+    }
+    return;
+  }
+  if (['REJECTED', 'FAILED'].includes(command?.status)) {
+    maintenance.phase = 'BLOCKED';
+    maintenance.reason = command.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE';
+    await persistFarmMaintenance(account, pending);
+    return;
+  }
+  // prepare_farm_switch owns verified Supply -> paid teleport -> Farm. Its
+  // CONFIRMED result plus fresh arrival/AUTO_FARM closes the same selection;
+  // Web must not issue a second teleport or start_farm after Native completes.
+  if (command?.status === 'CONFIRMED' && Number(ownership.revision) > maintenance.revision &&
+      live.revision === Number(ownership.revision) && live.resident === true &&
+      farmSwitchReachedTarget({ currentMap: live.map, targetMap: pending.targetMap,
+        mode: ownership.agentMode })) {
+    const row = playerWorldMapProjection.farmRows.get(pending.targetMap);
+    if (!row?.farmSelectionAvailable) return;
+    await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId), 'grind-target.json'), {
+      mapId: pending.targetMap, name: row.name ?? pending.targetMap,
+      levelRange: mapRoutingIndex.maps?.[pending.targetMap]?.levelRange ?? null,
+      source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
+    });
+    farmOperations.assertCurrent();
+    observationConfigCache.delete(`grind:${Number(account.accountId)}`);
+    await clearPersistedRelocation(account);
+    pendingRelocations.delete(charId);
+  }
 }
 
 async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
@@ -3605,36 +3757,19 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     if (nativeSupplyPolicyCommandEnabled && kind === 'farm') {
       const preflight = await readFarmMapSupplyPreflight(account, controller);
       if (!preflight.allowed) {
-        // prepare_farm_switch still requires an authored anchor. Keep this
-        // supply branch fail-closed; ordinary travel uses Native's 0,0 mode.
-        if (!row.landing)
-          throw new HttpError(409, 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE');
-        if (!recovering)
-          await writePersistedRelocation(account, mapId, 'world-map-farm',
-            { parentFarmMap: controller.targetMap ?? null });
         if (preflight.reason !== 'SUPPLY_REQUIRED')
           throw new HttpError(503, preflight.reason);
-        const [services, supplyPolicy] = await Promise.all([
-          nativeSupplyServicePlan(account), loadNativeSupplyPolicy(account),
-        ]);
-        const farmRules = mode === 'PERSISTENT_IDLE'
-          ? await buildCanonicalFarmRules(account, { targetMap: mapId,
-              lootEnabled: true, survivalEnabled: true,
-              deathRecoveryEnabled: true }) : null;
-        const command = await queueOwnershipCommand(account, charId,
-          { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision) },
-          { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
-            kind: 'farm', supplyPolicy, ...services,
-            ...(farmRules ? { farmRules } : {}) });
-        pendingRelocations.set(charId, {
-          accountId: Number(account.accountId), charId, targetMap: mapId,
-          parentFarmMap: controller.targetMap ?? null,
-          stage: 'WAIT_PREPARED_FARM', commandId: command.commandId,
-          commandRevision: Number(controller.revision),
-          attempts: 0, busy: false, deadline: Date.now() + 300_000,
-        });
+        const pending = { accountId: Number(account.accountId), charId,
+          targetMap: mapId, kind: 'farm', parentFarmMap: controller.targetMap ?? null,
+          activation: replacementActivation ?? await farmSelectionActivation(account, mapId, recovering),
+          busy: false };
+        const command = await queueFarmMaintenance(account, pending, Number(controller.revision));
+        if (pending.maintenance.phase === 'BLOCKED')
+          throw new HttpError(409, pending.maintenance.reason);
+        if (!command) throw new HttpError(503, pending.maintenance.reason || 'SUPPLY_COMMAND_SUBMISSION_UNCONFIRMED');
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
-          command, supplyReason: preflight.supplyReason };
+          command,
+          supplyReason: preflight.supplyReason };
       }
     }
     const availability = await playerWorldMapAvailability(account);
@@ -3677,6 +3812,8 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL',
       attempts: 0, busy: false, deadline: Date.now() + 60_000,
     });
+    await writePersistedRelocation(account, mapId, intentKind, { activation,
+      stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL' });
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
       cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
   } finally {
