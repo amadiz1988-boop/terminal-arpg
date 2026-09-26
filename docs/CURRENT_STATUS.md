@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-27 F V15 五地圖續行測試前置
+
+- Production Native `2eae2309` 的被動攻擊診斷已完成，觀察器已關閉；`ver_eju` 已有 rAthena 權威傷害與 PA `AUTO_FARM_HIT` 證據。其餘地圖、World Map Production Browser、Settings 及 40 項能力最終驗收仍待逐項核定。診斷紀錄見 [M1 攻擊結果觀察](project-control/m1-attack-resolution-observability-runtime-acceptance-2026-09-27.md)。
+- 固定 TEST_PLAYER 150105 的既有等級與戰鬥 fixture 工具新增受限 `--run-id`，使本輪準備與還原使用獨立不可覆寫收據；省略參數仍沿用舊路徑。這僅延伸測試證據命名，不變更 Player API、Native 或遊戲規則。本輪 Production 測試結果仍以後續實際執行證據為準。
+
 ## 2026-09-26 F V15 3678 Production 死亡返回仍阻擋
 
 - 同一 lease 已受控部署 Native `3678ed86`，map binary 與 config 分別符合核准位元組雜湊 `1FF0338C…`、`4A7392E0…`。單一 runtime、ProcDump、回滾與 Dashboard health 通過；Web 仍為 `1346bd05`，首次推廣未完成。

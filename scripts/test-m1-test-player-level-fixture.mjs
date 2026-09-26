@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { validateLevelFixtureIdentity, levelFixtureUpdate,
-  rollbackLevelFixture, fullHealthConfirmed } from './m1-test-player-level-fixture.mjs';
+  rollbackLevelFixture, fullHealthConfirmed,
+  fixtureEvidenceSuffix } from './m1-test-player-level-fixture.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const preimage = JSON.parse(fs.readFileSync(path.join(root,
@@ -72,4 +73,11 @@ test('healthy prerequisite requires fresh authoritative full HP and SP', () => {
     { charId: 150094 }, { liveFresh: false }, { hp: 4981 },
     { sp: 172 }, { maxHp: 0 }, { maxSp: 0 }, { hp: null },
   ]) assert.equal(fullHealthConfirmed({ ...live, ...change }), false);
+});
+
+test('fresh fixture run id preserves earlier immutable receipt paths', () => {
+  assert.equal(fixtureEvidenceSuffix(undefined), '');
+  assert.equal(fixtureEvidenceSuffix('v15-mapflow-20260927'), '-v15-mapflow-20260927');
+  for (const bad of ['', '.', '../old', 'A', 'x'.repeat(41), '--execute'])
+    assert.throws(() => fixtureEvidenceSuffix(bad), /FIXTURE_RUN_ID_INVALID/);
 });

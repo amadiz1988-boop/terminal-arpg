@@ -24,6 +24,13 @@ const args = Object.fromEntries(process.argv.slice(2).flatMap((arg, i, all) =>
   arg.startsWith('--') ? [[arg.slice(2), all[i + 1]]] : []));
 const action = args.action ?? 'preflight';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export function fixtureEvidenceSuffix(runId) {
+  if (runId === undefined) return '';
+  ensure(typeof runId === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(runId),
+    'FIXTURE_RUN_ID_INVALID');
+  return `-${runId}`;
+}
+const runSuffix = fixtureEvidenceSuffix(args['run-id']);
 const levelFields = ['class', 'base_level', 'base_exp'];
 const levelSnapshot = character => Object.fromEntries(levelFields.map(key => [key, character[key]]));
 
@@ -206,7 +213,7 @@ async function main() {
     const priorEvidenceDir = path.join(ROOT, '.local/ro-stack/fixture-evidence',
       `m1-level-${CHAR}-${LEASE}`);
     const evidenceDir = path.join(ROOT, '.local/ro-stack/fixture-evidence',
-      `m1-level-${CHAR}-${LEASE}-${EXPECTED_NATIVE.slice(0, 12)}`);
+      `m1-level-${CHAR}-${LEASE}-${EXPECTED_NATIVE.slice(0, 12)}${runSuffix}`);
     if (action === 'health') {
       ensure(fs.existsSync(path.join(evidenceDir, 'prepared.json')) &&
         !fs.existsSync(path.join(evidenceDir, 'restored.json')),

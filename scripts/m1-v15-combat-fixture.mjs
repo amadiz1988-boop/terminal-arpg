@@ -8,7 +8,7 @@ import yaml from 'js-yaml';
 import { runtimeAdapter } from '../ops/ro-stack/deploy-native-candidate.mjs';
 import { readJson } from '../ops/ro-stack/legacy-production-baseline.mjs';
 import { git, verifyNativeStage } from '../ops/ro-stack/native-promotion-contract.mjs';
-import { prepareHealthyRuntime } from './m1-test-player-level-fixture.mjs';
+import { fixtureEvidenceSuffix, prepareHealthyRuntime } from './m1-test-player-level-fixture.mjs';
 
 const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NATIVE = 'C:\\Users\\Administrator\\source\\ghost-island-rathena';
@@ -24,11 +24,11 @@ const ITEMS = Object.freeze([
   { id: 15185, aegis: 'Para_Team_Armor160', slot: 'armor' },
 ]);
 const FIELDS = ['str', 'agi', 'vit', 'int', 'dex', 'luk', 'status_point'];
-const EVIDENCE = path.join(ROOT, '.local/ro-stack/fixture-evidence',
-  `m1-v15-combat-${CHAR}-${LEASE}-${NATIVE_SHA.slice(0, 12)}`);
 const args = Object.fromEntries(process.argv.slice(2).flatMap((arg, i, all) =>
   arg.startsWith('--') ? [[arg.slice(2), all[i + 1]]] : []));
 const action = args.action ?? 'preflight';
+const EVIDENCE = path.join(ROOT, '.local/ro-stack/fixture-evidence',
+  `m1-v15-combat-${CHAR}-${LEASE}-${NATIVE_SHA.slice(0, 12)}${fixtureEvidenceSuffix(args['run-id'])}`);
 const need = (condition, code) => { if (!condition) throw Error(code); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
