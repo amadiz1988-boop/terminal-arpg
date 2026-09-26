@@ -106,7 +106,8 @@ function rowField(root, state, field, onChange, capability) {
     setPath(state, field.path, next);
   };
   input.addEventListener('input', update);
-  input.addEventListener('change', () => { update(); onChange(); });
+  // Numeric edits already update the draft; preserve the pending Save click.
+  input.addEventListener('change', () => { update(); if (field.type !== 'number') onChange(); });
   label.append(caption, input);
   if (field.fixed) {
     const fixed = document.createElement('small');
@@ -176,7 +177,7 @@ function makeArrayEditor(root, state, descriptor, render, capability) {
         setPath(item, key, next);
       };
       input.addEventListener('input', update);
-      input.addEventListener('change', () => { update(); render(); });
+      input.addEventListener('change', () => { update(); if (type !== 'number') render(); });
       field.append(caption, input);
       row.append(field);
     }

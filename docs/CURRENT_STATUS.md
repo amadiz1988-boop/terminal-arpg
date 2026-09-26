@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 數字設定直接保存
+
+- 已修正一般設定與清單數字欄位在 change 時重繪、吞掉保存點擊的問題。隔離桌機與觸控手機皆通過直接保存、重新載入、原值還原、非法值拒絕及鍵盤回歸；46 項分類與 16 項保存驗收分母不變。Production 未部署，詳見[事件修正報告](project-control/m1-settings-numeric-blur-save-interaction.md)。
+
 ## 2026-09-27 攻擊策略唯讀契約
 
 - combat.attack.mode 已依 Web/Native 准入分類為單一值唯讀；46 項設定重算為 16 可編輯、4 唯讀、25 停用、1 隱藏。來源與隔離瀏覽器回歸完成，Production 未部署。F 的保存驗收分母改為 16；完整證據與既有失焦重繪提醒見 [契約報告](project-control/m1-settings-combat-attack-mode-contract-closure.md)。
