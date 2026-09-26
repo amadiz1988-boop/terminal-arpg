@@ -4835,6 +4835,7 @@ function paintMinimap(now) {
         ctx.fillText(placement.text, placement.x + 3, placement.y + placement.h / 2);
       }
     }
+    window.GhostIslandTownService?.paintMinimap?.({ map: mapFieldName, projected, canvas, self });
     point(
       self.x,
       self.y,
@@ -11114,3 +11115,6 @@ document.addEventListener('dblclick', async (event) => {
     item.classList.remove('pending');
   }
 });
+
+// Repaint after a refine surface closes; use the existing minimap engine.
+window.requestMinimapPaint = () => { if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap); };
