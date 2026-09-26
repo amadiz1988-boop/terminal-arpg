@@ -27,6 +27,14 @@
 - 治理修正 `50a959ae` 已推至 GitHub main。同一 lease 的受控修訂預檢 PASS，正式工具套用契約並依既有原子 Native 生命週期重啟；Production 契約 SHA-256 為 `4DA600DCF955D3510EE1289C0F28D257D1D5C1BAB03D90B9E28DCEC3789E73A0`，原契約 preimage 與三個未替換的執行檔均有回滾證據。login／char／map 各一，Dashboard 與 DB PID 未變，ProcDump 綁定新 map PID，OpenKore 0，隔離角色 0，Dashboard health HTTP 200。
 - 一般 TEST_PLAYER 150105 以正常登入和 `/api/saved-town` 將 Morocc Kafra `(156,46)` 設為權威 Saved Town，指令 `CONFIRMED` 且讀回一致；`prt_fild05` 野外儲存據點 Town Travel 至 `(274,243)` 與 Saved Town 也確認，之後已返回 Morocc 並有界輪詢確認原存點恢復。`supply.enabled` 實際 Player 設定寫入、Native `CONFIRMED`、讀回和原值還原 PASS。Lv170 group-0 fixture 尚無已確認的合法準備路徑，五圖 live 與剩餘 Settings／40 項能力驗收仍未完成；Heimdall 私有資產未交接，最終推廣收據未簽發。
 
+## 2026-09-27 數字設定直接保存
+
+- 已修正一般設定與清單數字欄位在 change 時重繪、吞掉保存點擊的問題。隔離桌機與觸控手機皆通過直接保存、重新載入、原值還原、非法值拒絕及鍵盤回歸；46 項分類與 16 項保存驗收分母不變。Production 未部署，詳見[事件修正報告](project-control/m1-settings-numeric-blur-save-interaction.md)。
+
+## 2026-09-27 攻擊策略唯讀契約
+
+- combat.attack.mode 已依 Web/Native 准入分類為單一值唯讀；46 項設定重算為 16 可編輯、4 唯讀、25 停用、1 隱藏。來源與隔離瀏覽器回歸完成，Production 未部署。F 的保存驗收分母改為 16；完整證據與既有失焦重繪提醒見 [契約報告](project-control/m1-settings-combat-attack-mode-contract-closure.md)。
+
 ## 2026-09-26 F 五張原廠掛機地圖 Native 准入阻擋
 
 - 授權的 Native `15d5c35` 已通過來源權威、f7 祖先與精確三檔差異檢查；25 項新來源檢查 PASS，並已推至 Native GitHub main。Fresh Release x64 編譯成功，但既有 canonical 離線測試仍要求舊怪物來源白名單，以 `M1_DYNAMIC_NORMAL_SPAWN_SOURCE_FAILED` 中止。完整證據與下一授權需求見 [五圖 Native 建置阻擋](project-control/m1-v15-five-map-native-build-blocker-2026-09-26.md)。Production 保持 f7，五圖 live 驗收尚未執行。

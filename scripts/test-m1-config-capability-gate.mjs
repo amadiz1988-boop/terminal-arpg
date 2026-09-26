@@ -17,7 +17,7 @@ const unaccepted = { applied: false, reason: 'CONFIG_ONLY_NO_EXECUTOR_COMMAND' }
 const initial = configCapabilityCounts(unaccepted);
 assert.equal(initial.SUPPORTED, 0);
 assert.equal(initial.PARTIAL + initial.UNAVAILABLE, all.filter((descriptor) =>
-  !descriptor.fixed && configControlVisible(descriptor.path)).length);
+  !descriptor.fixed && !descriptor.readOnly && configControlVisible(descriptor.path)).length);
 assert.equal(configControlVisible('combat.attack.routeToLock'), false);
 assert.equal(configCapability(unaccepted, 'combat.skills.attackSlots'), 'PARTIAL');
 assert.equal(configCapability(unaccepted, 'combat.skills.partySkills'), 'UNAVAILABLE');
@@ -76,18 +76,19 @@ assert.equal(configCapability({ editable: true,
   capabilities: m1ConfigExecutionCapabilities(true, true) }, 'combat.skills.selfSkills'), 'SUPPORTED');
 const m1Execution = { editable: true, capabilities: m1ConfigExecutionCapabilities(true, true) };
 const visible = all.filter((descriptor) => configControlVisible(descriptor.path));
-const editable = visible.filter((descriptor) => !descriptor.fixed &&
+const editable = visible.filter((descriptor) => !descriptor.fixed && !descriptor.readOnly &&
   configCapability(m1Execution, descriptor.path) === 'SUPPORTED');
-const disabled = visible.filter((descriptor) => !descriptor.fixed &&
+const disabled = visible.filter((descriptor) => !descriptor.fixed && !descriptor.readOnly &&
   configCapability(m1Execution, descriptor.path) !== 'SUPPORTED');
 assert.equal(all.length, 46);
 assert.equal(visible.length, 45);
 assert.equal(visible.filter((descriptor) => descriptor.fixed).length, 3);
 assert.deepEqual(configCapabilityCounts(m1Execution),
-  { SUPPORTED: 17, PARTIAL: 20, UNAVAILABLE: 5 });
-assert.equal(editable.length, M1_EXECUTOR_PATHS.length);
-assert.equal(new Set(M1_EXECUTOR_PATHS).size, editable.length);
-assert.deepEqual(new Set(editable.map((descriptor) => descriptor.path)), new Set(M1_EXECUTOR_PATHS));
+  { SUPPORTED: 16, PARTIAL: 20, UNAVAILABLE: 5 });
+assert.equal(editable.length, 16);
+assert.equal(visible.filter((descriptor) => descriptor.fixed || descriptor.readOnly).length, 4);
+assert.deepEqual(new Set(editable.map((descriptor) => descriptor.path)),
+  new Set(M1_EXECUTOR_PATHS.filter((path) => path !== 'combat.attack.mode')));
 assert.equal(disabled.length, 25);
 for (const descriptor of disabled) {
   const path = descriptor.path;

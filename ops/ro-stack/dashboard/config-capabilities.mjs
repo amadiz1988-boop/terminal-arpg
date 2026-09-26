@@ -64,7 +64,7 @@ export function configCapabilityCounts(execution) {
   const counts = { SUPPORTED: 0, PARTIAL: 0, UNAVAILABLE: 0 };
   for (const schema of Object.values(CONFIG_FORM_SCHEMA)) {
     for (const descriptor of [...schema.fields, ...(schema.arrays ?? [])]) {
-      if (descriptor.fixed || !configControlVisible(descriptor.path)) continue;
+      if (descriptor.fixed || descriptor.readOnly || !configControlVisible(descriptor.path)) continue;
       counts[configCapability(execution, descriptor.path)]++;
     }
   }

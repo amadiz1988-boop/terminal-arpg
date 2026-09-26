@@ -81,7 +81,7 @@ export const GHOST_ISLAND_SUPPLY_CONFIG_SCHEMA = Object.freeze({
 export const GHOST_ISLAND_COMBAT_CONFIG_SCHEMA = Object.freeze({
   title:'戰鬥設定',fields:[
     {...select('combat.profile','戰鬥模式','MELEE_DAMAGE',COMBAT_PROFILES),group:'模式'},
-    {...select('combat.attack.mode','攻擊策略',2,[-1,0,1,2],['完全停攻','只反擊','協助攻擊','主動攻擊']),group:'攻擊',matureKey:'attackAuto'},
+    {...select('combat.attack.mode','攻擊策略',2,[-1,0,1,2],['完全停攻','只反擊','協助攻擊','主動攻擊']),group:'攻擊',matureKey:'attackAuto',readOnly:true},
     flag('combat.attack.useWeapon','使用武器普攻',true,{group:'攻擊',matureKey:'attackUseWeapon'}),
     num('combat.attack.distance','攻擊距離',1,{max:30,step:0.1,group:'攻擊',matureKey:'attackDistance'}),
     num('combat.attack.maxDistance','最大攻擊距離',1,{max:30,step:0.1,group:'攻擊',matureKey:'attackMaxDistance'}),

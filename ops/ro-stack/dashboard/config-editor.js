@@ -33,6 +33,11 @@ function setPath(value, path, next) {
 }
 
 function fieldInput(field, value) {
+  if (field.readOnly) {
+    const output = document.createElement('output');
+    output.textContent = value === 2 ? '主動攻擊' : `${String(value)}（歷史設定）`;
+    return output;
+  }
   if (field.type === 'select') {
     const select = document.createElement('select');
     const m1Options = field.path === 'combat.profile'
@@ -75,7 +80,7 @@ function capabilityHint(status) {
 }
 
 function rowField(root, state, field, onChange, capability) {
-  const locked = field.fixed || capability !== 'SUPPORTED';
+  const locked = field.fixed || field.readOnly || capability !== 'SUPPORTED';
   const label = document.createElement('label');
   label.className = `config-field${field.advanced ? ' config-advanced-field' : ''}${locked ? ' config-disabled' : ''}`;
   const caption = document.createElement('span');
@@ -92,6 +97,7 @@ function rowField(root, state, field, onChange, capability) {
     input.disabled = true;
   }
   const update = () => {
+    if (locked) return;
     let next;
     if (field.type === 'checkbox') next = input.checked;
     else if (field.type === 'number') next = Number(input.value);
@@ -100,13 +106,19 @@ function rowField(root, state, field, onChange, capability) {
     setPath(state, field.path, next);
   };
   input.addEventListener('input', update);
-  input.addEventListener('change', () => { update(); onChange(); });
+  // Numeric edits already update the draft; preserve the pending Save click.
+  input.addEventListener('change', () => { update(); if (field.type !== 'number') onChange(); });
   label.append(caption, input);
   if (field.fixed) {
     const fixed = document.createElement('small');
     fixed.className = 'config-capability-status';
     fixed.textContent = '固定政策';
     label.append(fixed);
+  } else if (field.readOnly) {
+    const hint = document.createElement('small');
+    hint.className = 'config-capability-status';
+    hint.textContent = '唯讀';
+    label.append(hint);
   } else if (capability !== 'SUPPORTED') label.append(capabilityHint(capability));
   return label;
 }
@@ -165,7 +177,7 @@ function makeArrayEditor(root, state, descriptor, render, capability) {
         setPath(item, key, next);
       };
       input.addEventListener('input', update);
-      input.addEventListener('change', () => { update(); render(); });
+      input.addEventListener('change', () => { update(); if (type !== 'number') render(); });
       field.append(caption, input);
       row.append(field);
     }
