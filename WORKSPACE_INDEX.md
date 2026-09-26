@@ -2,6 +2,34 @@
 
 Authority document. Read this before any grep/glob/read/edit. Do not modify without Project Control.
 
+## ASSET | Licensed Web Asset Authority
+
+```text
+WORKLINE: ASSET
+STATUS: CANONICAL
+ROLE: PRIVATE_LICENSED_WEB_ASSET_SOURCE_AUTHORITY
+ACTIVE_WORKTREE: C:\Users\Administrator\source\ghost-island-assets
+ACTIVE_BRANCH: verify on entry
+CANONICAL_REMOTE: amadiz1988-boop/ghost-island-assets
+DEFAULT_BRANCH: main
+CANONICAL_BASELINE_HEAD: 3fe1ef7e203fc01ad45cc93ff73551bfa841b537
+SOURCE_AUTHORITY: YES
+VISIBILITY: PRIVATE
+PUBLIC_WEB_REPO: amadiz1988-boop/terminal-arpg
+LICENSED_BINARY_IN_PUBLIC_WEB_REPO: FORBIDDEN
+SEARCH_SCOPE: ACTIVE_WORKTREE_ONLY
+CROSS_WORKTREE_ALLOWED: NO
+DO_NOT_SEARCH: C:\ root, sibling worktrees, unrelated asset folders
+RULE: All licensed Web runtime binary packages must originate from this canonical private asset source.
+      Local Pictures/ROIMG files are source-input material only, not Git source authority.
+HEAD_VERIFICATION:
+  - verify git toplevel exact path
+  - verify origin repository exact identity
+  - verify active branch
+  - verify HEAD ancestry from origin/main
+  - never treat runtime copies or Pictures source folders as repository authority
+```
+
 ## Bootstrap Path Resolution
 
 ```
