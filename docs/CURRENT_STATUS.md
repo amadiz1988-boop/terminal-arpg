@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-27 選圖直接傳送與自動掛機交接
+
+- 已整合 A `278bc7dc` 的直接傳送交接：選圖規則快照、固定 activation command ID、角色內序列化與取消 fence。Stop 清除記憶體待辦並保存取消標記；來源測試與 Production 驗收分開記錄。
+- 不採跨系統 Farm parent ID、不讓 start_farm 承擔跨圖 Navigation。來源證據見[直接傳送交接報告](project-control/m1-player-farm-direct-teleport-auto-start.md)。F 受控部署與單一代表場景驗收尚未完成。
+
 ## 2026-09-27 F V15 五地圖續行測試前置
 
 - Production Native `2eae2309` 的被動攻擊診斷已完成，觀察器已關閉；`ver_eju` 已有 rAthena 權威傷害與 PA `AUTO_FARM_HIT` 證據。其餘地圖、World Map Production Browser、Settings 及 40 項能力最終驗收仍待逐項核定。診斷紀錄見 [M1 攻擊結果觀察](project-control/m1-attack-resolution-observability-runtime-acceptance-2026-09-27.md)。

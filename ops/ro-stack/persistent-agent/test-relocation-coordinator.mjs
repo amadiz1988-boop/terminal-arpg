@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createFarmOperationLifecycle } from '../dashboard/farm-operation-lifecycle.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRelocationProgress, nextRelocationAction, relocationStageNeedsCommand } from './relocation-executor.mjs';
@@ -15,8 +16,8 @@ assert.match(sameMapSelection, /controller\.agentMode !== 'PERSISTENT_IDLE'/);
 assert.match(sameMapSelection, /action: 'stop_farm'/);
 assert.match(sameMapSelection, /stage: 'WAIT_START_FARM'/);
 assert.match(source, /if \(pendingRelocations\.has\(charId\) \|\| relocationRequests\.has\(charId\)\)\s+throw new HttpError\(409, 'farm_relocation_in_progress'\)/);
-const body = source.slice(source.indexOf('async function reconcileRelocations()'),
-  source.indexOf('// W4 server-side adapter:', source.indexOf('async function reconcileRelocations()')));
+const body = source.slice(source.indexOf('async function reconcileRelocations('),
+  source.indexOf('// W4 server-side adapter:', source.indexOf('async function reconcileRelocations(')));
 function fixture() {
   const state = { revision: 1, agentMode: 'PERSISTENT_IDLE', controlOwner: 'SERVER_AGENT' };
   const live = { fresh: true, map: 'prontera' };
@@ -34,6 +35,7 @@ function fixture() {
   let cleared = 0;
   let failQueue = false;
   const dependencies = {
+    farmOperations: createFarmOperationLifecycle(),
     pendingRelocations, relocationAccount: () => ({ accountId: 1, characterId: 1 }),
     clearPersistedRelocation: async () => { cleared++; },
     readAgentStateRow: async () => state, readPersistentAgentLiveStatusView: async () => live,
