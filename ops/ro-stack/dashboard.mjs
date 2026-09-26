@@ -18,6 +18,7 @@ import {
   createDiscordRouteHandler,
 } from './discord-account-auth.mjs';
 import { createServer } from 'node:http';
+import { createFarmOperationLifecycle } from './dashboard/farm-operation-lifecycle.mjs';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
   appendFile,
@@ -2648,7 +2649,7 @@ async function readCharacterControllerStatus(
         allowFarmTargetFallback,
       });
     }
-    return createControllerStatus({
+    const status = createControllerStatus({
       charId,
       stateRow,
       rollout,
@@ -2656,6 +2657,13 @@ async function readCharacterControllerStatus(
       liveStatus,
       farmRunning: nativeFarm.available ? nativeFarm.active === true : null,
     });
+    if (status.controller === SERVER_AGENT_OWNER && status.ownershipState === SERVER_AGENT_OWNER &&
+        status.canary && status.agentEnabled && status.liveStatus?.fresh && status.liveStatus.resident === true &&
+        pendingRelocations.has(charId)) {
+      status.actions.stopFarm = true;
+      delete status.actionBlockers.stopFarm;
+    }
+    return status;
   } catch (error) {
     return createUnavailableControllerStatus(
       charId,
@@ -2671,6 +2679,37 @@ async function readCharacterControllerStatus(
 // payload, and rAthena remains the only owner of the transition.
 async function queueCanaryAutomation(account, controller, body) {
   const charId = Number(account.characterId);
+  if (!farmOperations.owns(charId)) {
+    if (body.action === 'stop') {
+      const hadPending = pendingRelocations.has(charId) || relocationRequests.has(charId);
+      return farmOperations.cancel(charId, async () => {
+        pendingRelocations.delete(charId);
+        deferredFarmResume.delete(charId);
+        const persisted = await readPersistedRelocation(account.accountId);
+        await writeJsonAtomic(persistedRelocationPath(account.accountId), {
+          cancelled: true, characterId: charId, createdAt: Date.now(),
+        });
+        const activationId = farmOperations.activation(charId);
+        if (activationId) {
+          const settled = await waitForResetCommand(account, charId, activationId)
+            .catch((error) => {
+              if (error.message === 'command_not_found') return { status: 'NOT_FOUND' };
+              throw error;
+            });
+          if (!['CONFIRMED', 'REJECTED', 'FAILED', 'NOT_FOUND'].includes(settled.status))
+            throw new HttpError(409, 'farm_activation_settling');
+        }
+        const current = await readCharacterControllerStatus(account, charId,
+          { includeFarmTarget: true });
+        if ((hadPending || persisted?.targetMap) && current.available && current.controller === SERVER_AGENT_OWNER &&
+            current.agentMode === 'PERSISTENT_IDLE')
+          return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED' };
+        return queueCanaryAutomation(account, current, body);
+      });
+    }
+    return farmOperations.run(charId,
+      () => queueCanaryAutomation(account, controller, body), { explicit: true });
+  }
   const action =
     body.action === 'start'
       ? W1_ACTION.START_FARM
@@ -2713,7 +2752,7 @@ async function queueCanaryAutomation(account, controller, body) {
     expectedRevision: controller.revision,
     ...buildW1CommandPayload(action, { farmTarget: controller.farmTarget }),
   });
-  if (action === W1_ACTION.START_FARM || action === W1_ACTION.STOP_FARM)
+  if (action === W1_ACTION.START_FARM)
     await clearPersistedRelocation(account);
   return {
     executor: SERVER_AGENT_OWNER,
@@ -2763,6 +2802,7 @@ function commandStatusIsLive(command) {
 // The browser still sends only `mapId`. The Dashboard never walks the character,
 // never invents waypoints and never overrides ownership/revision CAS.
 const pendingRelocations = new Map();
+const farmOperations = createFarmOperationLifecycle();
 const persistedRelocationFileName = 'relocation-pending.json';
 
 function persistedRelocationPath(accountId) {
@@ -2776,8 +2816,14 @@ function persistedRelocationPath(accountId) {
 async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
   { parentFarmMap = null, blockedReason = null, retryAfter = 0,
     attemptRevision = null, attempts = 0,
-    paidResumeAttempted = false } = {}) {
+    paidResumeAttempted = false, activation = null } = {}) {
+  if (!activation && kind === 'world-map-farm') {
+    const prior = await readPersistedRelocation(account.accountId);
+    if (prior?.targetMap === targetMap) activation = prior.activation ?? null;
+  }
+  farmOperations.assertCurrent();
   await writeJsonAtomic(persistedRelocationPath(account.accountId), {
+    characterId: Number(account.characterId) || null,
     targetMap,
     kind,
     parentFarmMap,
@@ -2786,6 +2832,7 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
     attemptRevision,
     attempts,
     paidResumeAttempted,
+    activation,
     createdAt: Date.now(),
   });
 }
@@ -2795,15 +2842,18 @@ async function readPersistedRelocation(accountId) {
     const value = JSON.parse(
       await readFile(persistedRelocationPath(accountId), 'utf8'),
     );
+    if (value?.cancelled === true) return { cancelled: true, characterId: Number(value.characterId) };
     return /^[a-z0-9_]{1,31}$/.test(String(value?.targetMap ?? ''))
       ? { targetMap: String(value.targetMap), kind: String(value.kind ?? 'route-farm'),
+        characterId: Number(value.characterId) || null,
         parentFarmMap: String(value.parentFarmMap ?? '') || null,
         blockedReason: String(value.blockedReason ?? '') || null,
         retryAfter: Number(value.retryAfter) || 0,
         attemptRevision: Number.isSafeInteger(value.attemptRevision)
           ? value.attemptRevision : null,
         attempts: Number.isSafeInteger(value.attempts) ? value.attempts : 0,
-        paidResumeAttempted: value.paidResumeAttempted === true }
+        paidResumeAttempted: value.paidResumeAttempted === true,
+        activation: value.activation ?? null }
       : null;
   } catch {
     return null;
@@ -2856,11 +2906,11 @@ async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
 // START_NAVIGATION and the arrival-triggered START_FARM. The intent file is
 // only a durable handoff marker; route resolution and commands remain on the
 // existing coordinator and native command contract.
-async function reconcilePersistedRelocations() {
+async function reconcilePersistedRelocations(selectedRow = null) {
   if (isolatedTestMode) return;
   let rows;
   try {
-    rows = await sql(
+    rows = selectedRow ?? await sql(
         "SELECT char_id,account_id,agent_mode FROM persistent_agent_state WHERE control_owner='SERVER_AGENT' AND ownership_state='SERVER_AGENT' AND agent_enabled=1 AND agent_mode IN ('PERSISTENT_IDLE','AUTO_FARM');",
     );
   } catch (error) {
@@ -2872,13 +2922,18 @@ async function reconcilePersistedRelocations() {
     const [charIdText, accountIdText] = line.split('\t');
     const charId = Number(charIdText);
     const accountId = Number(accountIdText);
+    if (!farmOperations.owns(charId)) {
+      await farmOperations.run(charId, () => reconcilePersistedRelocations(line))
+        .catch((error) => { if (error.message !== 'farm_intent_cancelled') throw error; });
+      continue;
+    }
     if (!Number.isSafeInteger(charId) || charId <= 0 ||
         !Number.isSafeInteger(accountId) || accountId <= 0 ||
         pendingRelocations.has(charId) ||
         persistedRelocationRecoveryRunning.has(charId))
       continue;
     const intent = await readPersistedRelocation(accountId);
-    if (!intent) continue;
+    if (!intent || intent.cancelled || (intent.characterId && intent.characterId !== charId)) continue;
     persistedRelocationRecoveryRunning.add(charId);
     try {
       const account = { accountId, characterId: charId };
@@ -2947,8 +3002,11 @@ async function reconcilePersistedRelocations() {
         }
         const farmPayload = { targetMap: intent.targetMap, lootEnabled: true,
           survivalEnabled: true, deathRecoveryEnabled: true };
-        const command = await queueOwnershipCommand(account, charId,
-          { action: 'start_farm', expectedRevision: Number(controller.revision) }, farmPayload);
+        const command = intent.kind === 'world-map-farm'
+          ? await queueArrivedFarmActivation(account, intent, Number(controller.revision))
+          : await queueOwnershipCommand(account, charId,
+            { action: 'start_farm', expectedRevision: Number(controller.revision) }, farmPayload);
+        if (!command) continue;
         pendingRelocations.set(charId, {
           accountId, charId, targetMap: intent.targetMap,
           stage: 'WAIT_FARM', commandId: command.commandId,
@@ -2967,10 +3025,11 @@ async function reconcilePersistedRelocations() {
           'farm', { recovering: true });
       }
     } catch (error) {
+      if (error.message === 'farm_intent_cancelled') continue;
       console.warn(`WEB_RELOCATION_RECOVERY_BLOCKED char=${charId} reason=${error?.message ?? error}`);
       if (intent.kind === 'world-map-farm') {
         const state = await readAgentStateRow(charId).catch(() => null);
-        await writePersistedRelocation({ accountId }, intent.targetMap,
+        await writePersistedRelocation({ accountId, characterId: charId }, intent.targetMap,
           'world-map-farm', { parentFarmMap: intent.parentFarmMap,
             blockedReason: String(error?.message ?? 'SUPPLY_SERVICE_UNAVAILABLE'),
             retryAfter: Date.now() + 300_000,
@@ -3003,11 +3062,11 @@ function relocationAccount(pending) {
 const deferredFarmResume = new Map(); // charId -> { revision, targetMap, retryAt, attempts }
 const deferredFarmResumeRunning = new Set();
 
-async function reconcileDeferredFarmRestores() {
+async function reconcileDeferredFarmRestores(selectedRow = null) {
   if (isolatedTestMode) return;
   let rows;
   try {
-    rows = await sql(
+    rows = selectedRow ?? await sql(
       "SELECT char_id,account_id,revision,target_map,target_rules FROM persistent_agent_state WHERE control_owner='SERVER_AGENT' AND ownership_state='SERVER_AGENT' AND agent_enabled=1 AND agent_mode='PERSISTENT_IDLE' AND target_map IS NOT NULL AND target_map<>'' AND target_rules IS NOT NULL AND target_rules<>'';",
     );
   } catch (error) {
@@ -3024,6 +3083,12 @@ async function reconcileDeferredFarmRestores() {
     const targetMap = String(parts[3] ?? '');
     const targetRules = parts.slice(4).join('\t');
     if (!Number.isSafeInteger(charId) || charId <= 0 || !targetMap) continue;
+    if (!farmOperations.owns(charId)) {
+      await farmOperations.run(charId, () => reconcileDeferredFarmRestores(line))
+        .catch((error) => { if (error.message !== 'farm_intent_cancelled') throw error; });
+      seen.add(charId);
+      continue;
+    }
     seen.add(charId);
     // Stale-intent protection: a changed revision or target means the deferred
     // intent is no longer the one we observed.
@@ -3045,6 +3110,8 @@ async function reconcileDeferredFarmRestores() {
     deferredFarmResumeRunning.add(charId);
     try {
       const account = { accountId, characterId: charId };
+      const cancellation = await readPersistedRelocation(accountId);
+      if (cancellation?.cancelled && cancellation.characterId === charId) continue;
       const controller = await readCharacterControllerStatus(account, charId, {
         includeFarmTarget: false,
       });
@@ -3080,6 +3147,7 @@ async function reconcileDeferredFarmRestores() {
         attempts: 0,
       });
     } catch (error) {
+      if (error.message === 'farm_intent_cancelled') continue;
       const attempts = Number(deferredFarmResume.get(charId)?.attempts ?? 0) + 1;
       const backoff = Math.min(120000, 5000 * 2 ** Math.min(attempts, 5));
       deferredFarmResume.set(charId, {
@@ -3097,11 +3165,17 @@ async function reconcileDeferredFarmRestores() {
     }
   }
   for (const charId of [...deferredFarmResume.keys()])
-    if (!seen.has(charId)) deferredFarmResume.delete(charId);
+    if (!selectedRow && !seen.has(charId)) deferredFarmResume.delete(charId);
 }
 
-async function reconcileRelocations() {
+async function reconcileRelocations(selectedCharId = null) {
   for (const [charId, pending] of [...pendingRelocations]) {
+    if (selectedCharId !== null && charId !== selectedCharId) continue;
+    if (!farmOperations.owns(charId)) {
+      await farmOperations.run(charId, () => reconcileRelocations(charId))
+        .catch((error) => { if (error.message !== 'farm_intent_cancelled') throw error; });
+      continue;
+    }
     if (pending.busy) continue;
       if (Date.now() > pending.deadline) {
         pendingRelocations.delete(charId);
@@ -3237,19 +3311,8 @@ async function reconcileRelocations() {
         const grindTargetPath = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
         await writeJsonAtomic(grindTargetPath, pending.grindTarget);
         observationConfigCache.delete(`grind:${Number(account.accountId)}`);
-        let farmCommand;
-        try {
-          farmCommand = await queueOwnershipCommand(account, charId,
-            { action: 'start_farm', expectedRevision: revision },
-            { targetMap: pending.targetMap, lootEnabled: true,
-              survivalEnabled: true, deathRecoveryEnabled: true });
-        } catch (error) {
-          if (error?.message !== 'supply_route_unavailable') throw error;
-          farmCommand = await queueOwnershipCommand(account, charId,
-            { action: 'start_farm', expectedRevision: revision },
-            { targetMap: pending.targetMap, lootEnabled: true,
-              survivalEnabled: true, deathRecoveryEnabled: true });
-        }
+        const farmCommand = await queueArrivedFarmActivation(account, pending, revision);
+        if (!farmCommand) continue;
         pending.commandId = farmCommand.commandId;
         pending.stage = 'WAIT_FARM';
         pending.attempts = 0;
@@ -3390,6 +3453,7 @@ async function reconcileRelocations() {
         pending.commandRevision = revision;
       }
     } catch (error) {
+      if (error.message === 'farm_intent_cancelled') continue;
       pending.attempts = Number(pending.attempts ?? 0) + 1;
       console.warn(
         `WEB_RELOCATION_STEP_FAILED char=${charId} stage=${pending.stage} attempt=${pending.attempts}: ${error?.message ?? error}`,
@@ -3434,12 +3498,60 @@ async function reconcileRelocations() {
 // waypoint, portal sequence or raw command ever comes from the browser.
 const relocationRequests = new Set();
 
+async function farmSelectionActivation(account, targetMap, recovering) {
+  const prior = recovering ? await readPersistedRelocation(account.accountId) : null;
+  if (prior?.targetMap === targetMap && prior.activation) return prior.activation;
+  return { commandId: randomUUID(), rules: await buildCanonicalFarmRules(account, {
+    targetMap, lootEnabled: true, survivalEnabled: true, deathRecoveryEnabled: true,
+  }) };
+}
+
+async function queueArrivedFarmActivation(account, pending, revision) {
+  const live = await readPersistentAgentLiveStatusView(Number(account.characterId));
+  farmOperations.assertCurrent();
+  if (!live?.fresh || live.map !== pending.targetMap) return null;
+  pending.activation ??= await farmSelectionActivation(account, pending.targetMap, true);
+  const activation = pending.activation;
+  if (!commandIdPattern.test(String(activation.commandId ?? '')) ||
+      activation.rules?.targetMap !== pending.targetMap)
+    throw new HttpError(409, 'farm_activation_invalid');
+  activation.expectedRevision ??= revision;
+  // Persist the exact ID/revision/rules before submission. An uncertain SQL
+  // response or Dashboard restart retries the same command, never a new start.
+  await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', { activation });
+  return queueOwnershipCommand(account, Number(account.characterId), {
+    action: 'start_farm', expectedRevision: activation.expectedRevision,
+    commandId: activation.commandId,
+  }, activation.rules, activation);
+}
+
 async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   kind = 'farm', { recovering = false } = {}) {
   const charId = Number(account.characterId);
+  if (!farmOperations.owns(charId))
+    return farmOperations.run(charId,
+      () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering }),
+      { explicit: !recovering });
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId) || !['farm', 'town'].includes(kind))
     throw new HttpError(400, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+  const previous = pendingRelocations.get(charId);
+  let replacementActivation = null;
+  if (!recovering && previous?.kind === 'farm' && kind === 'farm' &&
+      previous.targetMap !== mapId && previous.stage === 'WAIT_WORLD_MAP_ARRIVAL' &&
+      controller.agentMode === 'PERSISTENT_IDLE' && controller.liveStatus?.fresh) {
+    const row = playerWorldMapProjection.farmRows.get(mapId);
+    const selection = (await playerWorldMapAvailability(account)).maps
+      .find((entry) => entry.map === mapId);
+    if (row?.farmSelectionAvailable && selection?.buttonState === 'AVAILABLE' &&
+        (!nativeSupplyPolicyCommandEnabled ||
+          (await readFarmMapSupplyPreflight(account, controller)).allowed)) {
+      replacementActivation = await farmSelectionActivation(account, mapId, false);
+      farmOperations.replaceCurrent();
+      pendingRelocations.delete(charId);
+      await clearPersistedRelocation(account);
+    }
+  }
   if (pendingRelocations.has(charId) || relocationRequests.has(charId))
     throw new HttpError(409, 'farm_relocation_in_progress');
   relocationRequests.add(charId);
@@ -3465,22 +3577,24 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
         source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
       };
-      if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm');
+      const activation = replacementActivation ?? await farmSelectionActivation(account, mapId, recovering);
+      if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation });
       let command;
       try {
         await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId),
           'grind-target.json'), grindTarget);
         observationConfigCache.delete(`grind:${Number(account.accountId)}`);
-        command = await queueOwnershipCommand(account, charId,
-          { action: 'start_farm', expectedRevision: Number(controller.revision) },
-          { targetMap: mapId, lootEnabled: true, survivalEnabled: true,
-            deathRecoveryEnabled: true });
+        command = await queueArrivedFarmActivation(account,
+          { targetMap: mapId, activation }, Number(controller.revision));
+        if (!command) throw new HttpError(409, 'farm_arrival_not_confirmed');
       } catch (error) {
-        if (!recovering) await clearPersistedRelocation(account);
+        if (!recovering && farmOperations.activation(charId) !== activation.commandId)
+          await clearPersistedRelocation(account);
         throw error;
       }
       pendingRelocations.set(charId, {
         accountId: Number(account.accountId), charId, targetMap: mapId,
+        activation,
         stage: 'WAIT_FARM', commandId: command.commandId,
         attempts: 0, busy: false,
         deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
@@ -3538,7 +3652,9 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       updatedAt: Date.now(),
     } : null;
     const intentKind = `world-map-${kind}`;
-    if (!recovering) await writePersistedRelocation(account, mapId, intentKind);
+    const activation = kind === 'farm'
+      ? replacementActivation ?? await farmSelectionActivation(account, mapId, recovering) : null;
+    if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation });
     let command;
     try {
       command = mode === 'AUTO_FARM'
@@ -3557,7 +3673,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     }
     pendingRelocations.set(charId, {
       accountId: Number(account.accountId), charId, targetMap: mapId,
-      kind, landing: row.landing, grindTarget, commandId: command.commandId,
+      kind, landing: row.landing, grindTarget, activation, commandId: command.commandId,
       stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL',
       attempts: 0, busy: false, deadline: Date.now() + 60_000,
     });
@@ -3844,7 +3960,9 @@ async function queueOwnershipCommand(
   charId,
   body,
   serverResolvedPayload = null,
+  resolvedFarmActivation = null,
 ) {
+  farmOperations.assertCurrent();
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict');
   const action = String(body.action ?? '');
@@ -4099,7 +4217,7 @@ async function queueOwnershipCommand(
   }
   if (action === 'start_farm') {
     // IDLE prepare and ordinary farm start share this exact character policy.
-    payloadObject = await buildCanonicalFarmRules(account, payloadObject);
+    payloadObject = resolvedFarmActivation?.rules ?? await buildCanonicalFarmRules(account, payloadObject);
   if (nativeSupplyPolicyCommandEnabled &&
       (action === 'stop_farm' && payloadObject.nextFarmMap ||
       action === 'world_map_teleport' && payloadObject.kind === 'farm')
@@ -4110,6 +4228,8 @@ async function queueOwnershipCommand(
   const payloadHash = createHash('sha256')
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
     .digest('hex');
+  farmOperations.assertCurrent();
+  if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(
     `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );

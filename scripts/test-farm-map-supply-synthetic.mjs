@@ -76,8 +76,9 @@ assert.match(switchSource, /stage: 'WAIT_PREPARED_FARM'/);
 assert.match(switchSource, /nativeSupplyPolicyCommandEnabled && kind === 'farm'\s*\? \{ nextFarmMap: mapId \} : null/);
 assert.match(switchSource, /const farmRules = mode === 'PERSISTENT_IDLE'[\s\S]*?buildCanonicalFarmRules\(account[\s\S]*?\{ farmRules \}/);
 assert.match(switchSource, /kind === 'farm' && currentMap === mapId[\s\S]*?cost: 0, cooldownSeconds: 0/);
-assert.ok(switchSource.indexOf("kind === 'farm' && currentMap === mapId") <
-  switchSource.indexOf('readFarmMapSupplyPreflight(account, controller)'));
+const admittedSelection = switchSource.slice(switchSource.indexOf('relocationRequests.add(charId)'));
+assert.ok(admittedSelection.indexOf("kind === 'farm' && currentMap === mapId") <
+  admittedSelection.indexOf('readFarmMapSupplyPreflight(account, controller)'));
 assert.match(switchSource, /if \(nativeSupplyPolicyCommandEnabled && kind === 'farm'\) \{\s*const preflight/);
 assert.match(switchSource, /nativeSupplyPolicyCommandEnabled && kind === 'farm'\s*\? \{ nextFarmMap: mapId \} : null/);
 assert.match(dashboard, /if \(farmRules\.supplyPolicy\.enabled\) \{[\s\S]*?Object\.assign\(farmRules, services\)/);

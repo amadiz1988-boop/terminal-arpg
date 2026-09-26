@@ -1,7 +1,8 @@
-// Source characterization only: known gaps below are not acceptance PASS.
+// Isolated coordinator regression; mock authority is not Production acceptance.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { W1_ACTION, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
@@ -16,19 +17,29 @@ function between(start, end) {
   return source.slice(a, b);
 }
 const selectSource = between('async function queuePlayerWorldMapTeleport(', 'async function queueServerAgentRelocation(');
-const reconcileSource = between('async function reconcileRelocations()', 'const relocationRequests =');
+const activationSource = between('async function farmSelectionActivation(', 'async function queuePlayerWorldMapTeleport(');
+const reconcileSource = between('async function reconcileRelocations(', 'const relocationRequests =');
 const stopSource = between('async function queueCanaryAutomation(', 'function parseNoviceCommandRow(');
 const clearSource = between('async function clearPersistedRelocation(', 'const persistedRelocationRecoveryRunning =');
 const account = { accountId: 1, characterId: 2 };
-function scenario() {
+export function scenario() {
   const calls = [], pendingRelocations = new Map();
   const observation = { map: 'prontera', mode: 'PERSISTENT_IDLE', revision: 7 };
-  let durable = false;
+  let durable = null;
+  const farmOperations = createFarmOperationLifecycle();
+  let serial = 0;
   const context = {
-    console, pendingRelocations, relocationRequests: new Set(),
+    console, pendingRelocations, relocationRequests: new Set(), farmOperations,
+    deferredFarmResume: new Map(), randomUUID: () => `activation-${++serial}`,
+    commandIdPattern: /^activation-\d+$/,
+    buildCanonicalFarmRules: async (_account, rules) => ({ ...rules, combatProfile: 'MELEE_DAMAGE' }),
+    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
+      liveStatus: { fresh: true, map: observation.map }, agentMode: observation.mode, revision: observation.revision,
+      actions: { stopFarm: observation.mode !== 'PERSISTENT_IDLE' }, actionBlockers: { stopFarm: 'nothing_to_stop' } }),
+    waitForResetCommand: async () => ({ status: 'CONFIRMED' }),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION, buildW1CommandPayload,
     nativeSupplyPolicyCommandEnabled: true,
-    HttpError: class extends Error {},
+    HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
     playerWorldMapProjection: { farmRows: new Map([['pay_fild04', {
       kind: 'farm', farmSelectionAvailable: true, name: 'Field', landing: { x: 10, y: 10 },
     }]]), townRows: new Map() },
@@ -37,11 +48,16 @@ function scenario() {
     playerWorldMapAvailability: async () => ({ maps: [{ map: 'pay_fild04', buttonState: 'AVAILABLE', cost: 0, cooldownSeconds: 60 }] }),
     readFarmMapSupplyPreflight: async () => ({ allowed: true }),
     loadNativeSupplyPolicy: async () => nativeSupplyPolicy(defaultCanonicalConfig()),
-    writePersistedRelocation: async () => { durable = true; },
+    writePersistedRelocation: async (_account, targetMap, kind, extra = {}) => {
+      farmOperations.assertCurrent(); durable = { targetMap, kind, ...extra };
+    },
+    readPersistedRelocation: async () => durable,
     persistedRelocationPath: () => '/in-memory-only',
-    unlink: async () => { durable = false; },
+    unlink: async () => { durable = null; },
     queueOwnershipCommand: async (_account, _charId, body, payload) => {
-      const commandId = `synthetic-${calls.length + 1}`;
+      farmOperations.assertCurrent();
+      const commandId = body.commandId ?? `synthetic-${calls.length + 1}`;
+      if (body.action === 'start_farm') farmOperations.recordActivation(2, commandId);
       calls.push({ ...body, payload, commandId });
       return { commandId, status: 'CONFIRMED' };
     },
@@ -52,10 +68,12 @@ function scenario() {
     readServerAgentDialog: async () => ({ active: false }),
     relocationAccount: () => account,
     join: (...parts) => parts.join('/'), instancesRoot: '/in-memory-only', instanceId: String,
-    writeJsonAtomic: async () => {}, observationConfigCache: new Map(),
+    writeJsonAtomic: async (_path, value) => { if (value.cancelled) durable = value; }, observationConfigCache: new Map(),
+    coordinatorDeadlineMsForRouteSteps: () => 60000,
+    readGrindTarget: async () => ({ mapId: observation.map }),
   };
-  const api = runInNewContext(`${clearSource}\n${selectSource}\n${reconcileSource}\n${stopSource}\n({ select: queuePlayerWorldMapTeleport, reconcile: reconcileRelocations, stop: queueCanaryAutomation })`, context);
-  return { calls, pendingRelocations, observation, api, durable: () => durable,
+  const api = runInNewContext(`${clearSource}\n${activationSource}\n${selectSource}\n${reconcileSource}\n${stopSource}\n({ select: queuePlayerWorldMapTeleport, reconcile: reconcileRelocations, stop: queueCanaryAutomation })`, context);
+  return { calls, pendingRelocations, observation, api, context, farmOperations, durable: () => durable,
     select: () => api.select(account, { liveStatus: { fresh: true, map: observation.map }, agentMode: observation.mode, revision: observation.revision }, 'pay_fild04') };
 }
 
@@ -75,28 +93,28 @@ assert.equal(normal.calls.length, 2, 'ordinary repeated poll does not duplicate 
 normal.observation.mode = 'AUTO_FARM';
 await normal.api.reconcile();
 assert.equal(normal.pendingRelocations.size, 0);
-assert.equal(normal.durable(), false);
+assert.equal(normal.durable(), null);
 
 // Nearest source state: an existing navigation pending arrival and a legal
 // NAVIGATING Stop admission. Native responses are mocked, not live evidence.
 const stopped = scenario();
 await stopped.select();
-stopped.pendingRelocations.get(2).stage = 'WAIT_ARRIVAL';
+stopped.observation.mode = 'NAVIGATING';
 await stopped.api.stop(account, { actions: { stopFarm: true }, actionBlockers: {},
   agentMode: 'NAVIGATING', revision: 8 }, { action: 'stop' });
-assert.equal(stopped.durable(), false, 'disk intent cleared');
-assert.equal(stopped.pendingRelocations.size, 1, 'KNOWN GAP: memory intent survives Stop');
+assert.equal(stopped.durable().cancelled, true, 'durable cancellation replaces pending intent');
+assert.equal(stopped.pendingRelocations.size, 0, 'memory intent cancelled');
 Object.assign(stopped.observation, { map: 'pay_fild04', mode: 'PERSISTENT_IDLE', revision: 9 });
 await stopped.api.reconcile();
-assert.deepEqual(stopped.calls.map(x => x.action), ['world_map_teleport', 'stop_farm', 'start_farm'],
-  'KNOWN GAP: late authoritative arrival can emit a start after Stop');
+assert.deepEqual(stopped.calls.map(x => x.action), ['world_map_teleport', 'stop_farm'],
+  'late authoritative arrival cannot emit a start after Stop');
 
 const worldMapBrowser = browser.slice(browser.indexOf('async function selectWorldMap(mapId)'), browser.indexOf('async function selectWorldMap(mapId)') + 15000);
 assert.match(worldMapBrowser, /api\('\/api\/grind-target'/);
 assert.match(worldMapBrowser, /JSON\.stringify\(\{ mapId \}\)/);
 assert.match(browser, /\$\('#stop'\)\.onclick = \(\) => act\('stop'\)/);
 assert.match(stopSource, /clearPersistedRelocation\(account\)/);
-assert.doesNotMatch(clearSource, /pendingRelocations|deferredFarmResume/);
+assert.match(stopSource, /pendingRelocations.delete\(charId\)/);
 
 const config = defaultCanonicalConfig();
 const row = defaultConfigRow('itemUse');
@@ -123,7 +141,7 @@ assert.equal(policy.storageEnabled, false);
 assert.equal(policy.sellEnabled, true);
 assert.equal(policy.buyEnabled, config.supply.services.buy.enabled);
 
-console.log(JSON.stringify({ characterization: 'PASS', authority: 'SOURCE_VM_MOCK_ONLY',
+console.log(JSON.stringify({ regression: 'PASS', authority: 'SOURCE_VM_MOCK_ONLY',
   coordinator: 'TRAVEL_THEN_SEPARATE_START_FARM', travelCommands: 1, startCommands: 1,
-  sameParent: false, repeatedPollExtraStart: 0, stopMemoryCancellation: 'KNOWN_GAP_REPRODUCED',
-  postStopStartCommands: 1, settingsProjection: 'PASS', productAcceptance: 'BLOCKED' }, null, 2));
+  repeatedPollExtraStart: 0, stopMemoryCancellation: 'PASS',
+  postStopStartCommands: 0, settingsProjection: 'PASS', liveAcceptance: 'NOT_RUN' }, null, 2));

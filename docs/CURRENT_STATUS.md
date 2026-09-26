@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-27 選圖直接傳送與自動掛機交接
+
+- 已依最新決策保留直接權威傳送，加入選圖規則快照、固定 activation command ID、角色內序列化與取消 fence。Stop 清除記憶體待辦並保存取消標記；晚到回呼、重複觀察、重啟恢復皆有隔離回歸。桌機／手機真實 handler 的隔離 Browser 接線測試通過，Production 與玩家狀態未操作。
+- 本輪不採跨系統 Farm parent ID、不讓 start_farm 承擔跨圖 Navigation。完整測試、既有私人音效缺檔及 availability 固定數量斷言限制，見[直接傳送交接報告](project-control/m1-player-farm-direct-teleport-auto-start.md)。F 尚需授權部署後單一代表場景驗收。
+
 ## 2026-09-27 數字設定直接保存
 
 - 已修正一般設定與清單數字欄位在 change 時重繪、吞掉保存點擊的問題。隔離桌機與觸控手機皆通過直接保存、重新載入、原值還原、非法值拒絕及鍵盤回歸；46 項分類與 16 項保存驗收分母不變。Production 未部署，詳見[事件修正報告](project-control/m1-settings-numeric-blur-save-interaction.md)。

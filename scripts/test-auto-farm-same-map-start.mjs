@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { worldMapTeleportDecision } from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -12,6 +13,9 @@ function scenario(agentMode) {
   const calls = [];
   const pendingRelocations = new Map();
   const context = {
+    farmOperations: createFarmOperationLifecycle(),
+    farmSelectionActivation: async () => ({ commandId: 'same-map-command' }),
+    queueArrivedFarmActivation: async () => { calls.push('start_farm'); return { commandId: 'same-map-command' }; },
     pendingRelocations,
     relocationRequests: new Set(),
     playerWorldMapProjection: { farmRows: new Map([['pay_fild04', {

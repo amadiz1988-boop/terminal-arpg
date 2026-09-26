@@ -80,9 +80,11 @@ assert.match(worldCoordinator, /action: 'world_map_teleport'[\s\S]*?pending\.kin
   'stop-then-teleport farm transition carries the same policy');
 assert.doesNotMatch(worldQueue, /SAVED_TOWN_REQUIRED/);
 assert.match(dashboard, /async function buildCanonicalFarmRules\([\s\S]*?Object\.assign\(farmRules, services\)[\s\S]*?farmRules\.supplyServiceRoute/);
-assert.match(worldQueue, /if \(kind === 'farm' && currentMap === mapId\) \{[\s\S]*?action: 'start_farm'[\s\S]*?stage: 'WAIT_FARM'[\s\S]*?cost: 0, cooldownSeconds: 0/);
-assert.ok(worldQueue.indexOf("if (kind === 'farm' && currentMap === mapId)") <
-  worldQueue.indexOf('readFarmMapSupplyPreflight(account, controller)'),
+assert.match(worldQueue, /if \(kind === 'farm' && currentMap === mapId\) \{[\s\S]*?queueArrivedFarmActivation\(account,[\s\S]*?stage: 'WAIT_FARM'[\s\S]*?cost: 0, cooldownSeconds: 0/);
+assert.match(dashboard, /async function queueArrivedFarmActivation[\s\S]*?action: 'start_farm'/);
+const admittedSelection = worldQueue.slice(worldQueue.indexOf('relocationRequests.add(charId)'));
+assert.ok(admittedSelection.indexOf("if (kind === 'farm' && currentMap === mapId)") <
+  admittedSelection.indexOf('readFarmMapSupplyPreflight(account, controller)'),
   'same-map IDLE starts a farm before cross-map supply preflight');
 assert.match(dashboard, /sameMapIdleFarmStart[\s\S]*?live\?\.agentMode === 'PERSISTENT_IDLE'/);
 assert.match(app, /if \(result.reason !== 'WORLD_MAP_FARM_START_QUEUED'\)\s*worldMapTravelPresentation\.preflightAccepted/);
