@@ -1,5 +1,50 @@
 # F 選圖自動掛機部署與驗收前置阻擋
 
+## 501 授權續行檢查（2026-09-27 03:38 +08:00）
+
+最新指示 `5ef19dce-68c2-4ae1-a974-3e2598c718cd` 已授權 TEST_PLAYER 的暫時 501 準備，同時明定「既有授權 fixture 路徑無法提供 501 即 STOP」及「不得修改應用程式」。本輪唯讀核對後觸發該停止條件，沒有提交 fixture mutation、Farm、Stop 或部署。
+
+已部署 `2eae2309:src/map/test_fixture_atcommand.hpp:test_fixture_atcommand_self_scoped` 明定自用 command set；Web transport 以 fixtureRole 決定 actor，無另一個 target player 參數。固定 M1 profile 僅含 601/602 與 502/503。`scripts/m1-v15-combat-fixture.mjs` 固定 13438/15185、Lv170/JOB4190、舊 Web SHA，透過停服與離線 DB 準備裝備；它沒有任意 501 數量介面，未執行或改造。
+
+```text
+FIRST_BROKEN_TRANSITION = authorized fixture request -> existing 501 provision/restore capability
+ROOT_CAUSE = existing bounded helpers have no 501 provision/restore interface for group-0 TEST_PLAYER
+MINIMAL_FIX = NONE; application source modification forbidden
+PRODUCTION_WEB_SHA = c514feca8042157393060c054631ab7f1c440221 (existing candidate receipt)
+PRODUCTION_NATIVE_SHA = 2eae230904970c7368e1d1f8752bf4b1033cb2cd (existing accepted binary binding; no replacement)
+ITEM_501_TEST_QUANTITY = NOT_FINALIZED; stopped at provisioning capability gate
+ACTIVE_NATIVE_SUPPLY_PREDICATE = 2eae2309 persistent_agent_m1_supply_policy.hpp:m1_buy_due => current <= minimum && current < maximum; legacy supply_replenishment_required => current < supply_min_count
+ITEM_501_TEST_QUANTITY_REASON = no quantity will be guessed or injected through a new path
+WEIGHT_MAINTENANCE_DUE_AFTER_501 = NOT_MEASURED
+STORE_DUE_AFTER_501 = NOT_MEASURED
+SELL_DUE_AFTER_501 = NOT_MEASURED
+FIXTURE_ITEM_501_PROVISION = BLOCKED_EXISTING_PATH_UNAVAILABLE
+INVENTORY_GENERATION_AFTER_PROVISION = NOT_APPLICABLE
+INVENTORY_GENERATION_MONOTONIC = NOT_TESTED; no mutation
+SUPPLY_PREFLIGHT_EXPECTED_REQUIRED = NOT_PROVEN_NO
+PLAYER_FARM_CLICK_COUNT = 0
+PLAYER_SECOND_ACTION_COUNT = 0
+TEST_HARNESS_START_FARM_COUNT = 0
+PLAYER_STOP_CLICK_COUNT = 0
+DIRECT_TELEPORT_ARRIVAL_AUTO_START_SCAN_TARGET = NOT_RUN
+PLAYER_LOG_FARM_HANDOFF = NOT_RUN
+MINIMAP_DESTINATION_ARRIVAL_MOVEMENT = NOT_RUN
+POST_STOP_RESTART_REQUEST_CALLBACK_COUNTS = NOT_MEASURED
+FIXTURE_ITEM_501_RESTORED = NOT_APPLICABLE; no provision
+TEST_PLAYER_RESTORED = NO_MUTATION; current idle confirmed
+ZENY_BEFORE = 10000
+ZENY_AFTER = 10000 (read-only snapshot; no mutation)
+BLOCKED_BY_CURRENT_NATIVE_PREFLIGHT_DESPITE_SATISFIED_FIXTURE = NOT_TESTED
+FINAL_RUNTIME_HEALTH = PASS at 2026-09-26T19:38:10Z
+PRODUCTION_TOUCHED = NO in this continuation
+PLAYER_STATE_MUTATED = NO in this continuation
+RUNTIME_RESTARTED = NO in this continuation
+READY / DONE = BLOCKED / NO
+NEXT_REQUIRED_ACTION = supply an exact existing authorized 501 provision/restore helper, or separately authorize its implementation and delivery; F then resumes the same single Browser scenario
+```
+
+唯讀快照：candidate checkout `.local/m1-farm-501-authorization-observation.json`。150105 / 2000163、Lv7 初心者、Morocc(156,46)、HP71/71、SP17/17、PERSISTENT_IDLE、farmTarget 空、pending relocation 不存在、weight2520/max20300、inventory slots20/100。login10752、char34708、map38252、Dashboard38068，與上一輪相同。未宣稱本輪完成完整 mutation preimage、最小 quantity 計算或 Browser 驗收。既有 promotion receipt 尚為 CANDIDATE_ACTIVE，developer console 的最終 receipt 查詢回 NOT_FOUND / last_deploy_receipt_unresolved，未補造最終推廣收據。
+
 WORKLINE_ID = M1_FARM_DIRECT_TELEPORT_AUTO_START_PRODUCTION_ACCEPTANCE_V1
 
 ## 結果
