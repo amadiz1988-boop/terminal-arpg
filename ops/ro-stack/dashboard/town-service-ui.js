@@ -238,12 +238,91 @@ function surfaceHost() {
 
 function closeSurface() {
   const wrap = surfaceHost();
+  stopSurfaceMedia(state.surface);
   state.surface?.remove();
   state.surface = null;
   wrap?.classList.remove('town-service-open');
   state.intent = closeServiceIntent(state.intent);
   renderStatus();
   repaint();
+}
+
+// Media keeps playing after its element leaves the page, so every surface
+// change pauses the forge film explicitly.
+function stopSurfaceMedia(surface) {
+  for (const video of surface?.querySelectorAll('video') ?? []) {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
+// ---------- Refinery: Sindri & Brok forge film ----------
+const FORGE_FILM = Object.freeze({
+  src: '/assets/ui-themes/forge-brothers/forge-loop.mp4',
+  poster: '/assets/ui-themes/forge-brothers/forge-poster.jpg',
+  // Heavy strike inside the 7.2 s loop; the Refine window shakes with it.
+  heavyStrikes: [5.85],
+});
+
+function forgeSoundAllowed() {
+  try {
+    // audioPrefs is the Dashboard's global sound setting (app.js).
+    // eslint-disable-next-line no-undef
+    return audioPrefs.soundEnabled && !audioPrefs.muted && audioPrefs.soundVolume > 0;
+  } catch { return true; }
+}
+function forgeVolume() {
+  // eslint-disable-next-line no-undef
+  try { return Math.max(0, Math.min(1, audioPrefs.soundVolume / 100)) * 0.7; } catch { return 0.5; }
+}
+
+function forgeBanner(frame) {
+  const banner = create('div', 'forge-banner');
+  const video = create('video', 'forge-film');
+  Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: FORGE_FILM.poster });
+  video.setAttribute('playsinline', '');
+  video.setAttribute('disablepictureinpicture', '');
+  video.src = FORGE_FILM.src;
+  const names = create('div', 'forge-names');
+  names.append(create('span', 'forge-name', '辛德里'), create('span', 'forge-name', '布洛克'));
+  const sound = create('button', 'forge-sound');
+  sound.type = 'button';
+  const paintSound = () => {
+    sound.textContent = video.muted ? '🔇' : '🔊';
+    sound.title = video.muted ? '開啟鍛造聲' : '關閉鍛造聲';
+    sound.setAttribute('aria-label', sound.title);
+  };
+  sound.addEventListener('click', () => {
+    video.muted = !video.muted;
+    video.volume = forgeVolume();
+    if (video.paused) void video.play().catch(() => {});
+    paintSound();
+  });
+  banner.append(video, names, sound);
+  // Try with sound first; browsers without a recent gesture fall back to muted.
+  video.muted = !forgeSoundAllowed();
+  video.volume = forgeVolume();
+  void video.play().catch(() => {
+    video.muted = true;
+    paintSound();
+    return video.play();
+  }).catch(() => {});
+  paintSound();
+  let last = 0;
+  video.addEventListener('timeupdate', () => {
+    const now = video.currentTime;
+    for (const at of FORGE_FILM.heavyStrikes) {
+      const crossed = last <= now ? last < at && now >= at : now >= at || last < at;
+      if (!crossed || now - at > 0.3) continue;
+      frame.classList.remove('forge-quake');
+      void frame.offsetWidth;
+      frame.classList.add('forge-quake');
+    }
+    last = now;
+  });
+  frame.addEventListener('animationend', () => frame.classList.remove('forge-quake'));
+  return banner;
 }
 
 function roWindow(title, subtitle) {
@@ -590,6 +669,7 @@ function refineSurface(service) {
   button.addEventListener('pointerleave', () => { if (!button.disabled) button.dataset.state = 'normal'; });
   button.addEventListener('click', () => { notice.textContent = '預覽模式：精煉尚未連接伺服器。'; });
   body.append(list, board);
+  frame.querySelector('.titlebar').after(forgeBanner(frame));
   frame.append(body, notice);
   paint();
   scene.append(frame);
@@ -599,6 +679,7 @@ function refineSurface(service) {
 function openSurface(service) {
   const wrap = surfaceHost();
   if (!wrap || !service) return;
+  stopSurfaceMedia(state.surface);
   state.surface?.remove();
   const builders = { KAFRA_STORAGE: storageSurface, SHOP: shopSurface, REFINERY: refineSurface };
   const surface = create('div', 'town-service-surface');

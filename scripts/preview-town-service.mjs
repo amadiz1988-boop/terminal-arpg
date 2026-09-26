@@ -23,7 +23,7 @@ const mime = {
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp',
   '.bmp': 'image/bmp', '.gif': 'image/gif', '.wav': 'audio/wav', '.mp3': 'audio/mpeg',
-  '.bin': 'application/octet-stream', '.gz': 'application/gzip',
+  '.bin': 'application/octet-stream', '.gz': 'application/gzip', '.mp4': 'video/mp4', '.jpg': 'image/jpeg',
 };
 
 async function fromRoots(roots, relative) {

@@ -331,6 +331,93 @@
 .refine-button[data-state='press'] { background-image: url('/ro/client/town-service/bt_refining_press.png'); }
 .refine-button[data-state='disable'] { background-image: url('/ro/client/town-service/bt_refining_disable.png'); cursor: default; }
 
+/* Refinery: Sindri & Brok forge film above the original refine board. */
+.refine-scene {
+  background:
+    linear-gradient(rgb(12 8 6 / 72%), rgb(12 8 6 / 86%)),
+    url('/assets/ui-themes/forge-brothers/forge-poster.jpg') center / cover no-repeat,
+    #140c08;
+}
+.forge-banner {
+  position: relative;
+  flex: 0 0 auto;
+  aspect-ratio: 16 / 6.4;
+  overflow: hidden;
+  background: #120a06;
+  border-bottom: 1px solid #6b4a2a;
+}
+.forge-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+  pointer-events: none;
+}
+.forge-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 62%, rgb(10 6 4 / 78%));
+  pointer-events: none;
+}
+.forge-names {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 16% 0 14%;
+  pointer-events: none;
+}
+.forge-name {
+  color: #f6d9a0;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 6px #000, 0 1px 2px #000;
+}
+.forge-sound {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgb(246 217 160 / 55%);
+  border-radius: 50%;
+  background: rgb(18 10 6 / 55%);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.refine-scene .town-service-window.forge-quake { animation: forge-quake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+@keyframes forge-quake {
+  10% { translate: -4px 2px; }
+  22% { translate: 5px -3px; }
+  36% { translate: -4px 3px; }
+  52% { translate: 3px -2px; }
+  70% { translate: -2px 1px; }
+  86% { translate: 1px 0; }
+  100% { translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refine-scene .town-service-window.forge-quake { animation: none; }
+}
+@media (max-width: 520px) {
+  .forge-banner { aspect-ratio: 16 / 8; }
+  .forge-name { font-size: 12px; }
+  /* The banner shortens the body; keep the refine board first and scrolled into view. */
+  .refine-scene .town-service-refine { flex-direction: column; }
+  .refine-scene .town-service-refine-board { order: -1; }
+}
+
+
 /* 系統設定 → 介面／主題 → 卡普拉主題 */
 .kafra-theme-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; padding: 8px; }
 .kafra-theme-option {
