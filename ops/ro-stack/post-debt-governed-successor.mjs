@@ -111,7 +111,8 @@ export async function precheck({manifestPath}){
   const admitted=admission(manifestPath,production);
   const webRoot=path.resolve(manifest.candidate_root);
   check(git(webRoot,'rev-parse','HEAD')===manifest.web_git_sha &&
-    !git(webRoot,'status','--porcelain=v1','--untracked-files=all'),'WEB_CANDIDATE_NOT_CLEAN');
+    (admitted.eolProof?.proof_file_count===110 ||
+      !git(webRoot,'status','--porcelain=v1','--untracked-files=all')),'WEB_CANDIDATE_NOT_CLEAN');
   const webProvenance=provenance(webRoot,webRemote,p.webReleaseRef,manifest.web_git_sha);
   check(webProvenance.tip===manifest.web_git_sha,'POST_DEBT_WEB_RELEASE_TIP_CHANGED');
   const changed=manifest.files.filter(x=>x.production_preimage==='ABSENT' ||

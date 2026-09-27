@@ -7,6 +7,7 @@ import {boundedPath,digest,readJson} from './legacy-production-baseline.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
+import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
@@ -114,7 +115,10 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   const m=readManifest(file);validateHeader(m);
   const root=path.resolve(m.candidate_root),authority=readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
   fail(path.resolve(m.production_root).toLowerCase()===path.resolve(productionRoot).toLowerCase(),'MANIFEST_PRODUCTION_ROOT_MISMATCH');
-  fail(git(root,'rev-parse','HEAD')===m.web_git_sha && !git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_NOT_CLEAN_EXACT_SHA');
+  fail(git(root,'rev-parse','HEAD')===m.web_git_sha,'CANDIDATE_NOT_EXACT_SHA');
+  const eolProof=m.promotion_mode===POST_DEBT.mode && m.eol_materialization
+    ? verifyPostDebtEolProof({root,production:productionRoot,manifest:m}) : null;
+  if(!eolProof)fail(!git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_NOT_CLEAN_EXACT_SHA');
   fail(git(root,'remote','get-url','origin')===authority.web.repository,'CANONICAL_REMOTE_MISMATCH');
   const postDebt=m.promotion_mode===POST_DEBT.mode;
   if(postDebt){
@@ -134,7 +138,7 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   fail(assetReleaseErrors(authority.assets,pkg).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
   const assetManifest=readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
-  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages}),assetPackage:pkg,manifest:m};
+  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages}),assetPackage:pkg,manifest:m,eolProof};
 }
 export function verifyDeployed(m,root){
   validateHeader(m);

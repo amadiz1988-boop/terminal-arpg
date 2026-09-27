@@ -7,10 +7,10 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {POST_DEBT as p} from '../ops/ro-stack/post-debt-successor-gate.mjs';
-import {admission,readManifest,receiptIdentity,verifyWebReceipt} from '../ops/ro-stack/web-complete-manifest.mjs';
+import {admission,readManifest,receiptIdentity,verifyWebReceipt,validateHeader} from '../ops/ro-stack/web-complete-manifest.mjs';
 import {boundedPath,digest,readJson} from '../ops/ro-stack/legacy-production-baseline.mjs';
+import {reproduceEolLayout,sourceBlob,materializedStatusPaths} from '../ops/ro-stack/post-debt-eol-proof.mjs';
 
-const here=path.dirname(fileURLToPath(import.meta.url));
 const fail=(condition,code)=>{if(!condition)throw Error(code);};
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex').toUpperCase();
 function git(root,...args){
@@ -18,35 +18,7 @@ function git(root,...args){
   fail(result.status===0 && !result.error,`GIT_FAILED:${args[0]}`);
   return result.stdout;
 }
-function sourceBlob(root,commit,relative){
-  const oid=git(root,'rev-parse',`${commit}:${relative}`).toString('utf8').trim();
-  fail(/^[a-f0-9]{40}$/.test(oid),'GIT_BLOB_OID_INVALID');
-  return {oid,bytes:git(root,'cat-file','blob',oid)};
-}
-function parts(bytes){
-  const lines=[],ends=[];let start=0;
-  for(let i=0;i<bytes.length;i++){
-    if(bytes[i]!==10 && bytes[i]!==13)continue;
-    lines.push(bytes.subarray(start,i));
-    const length=bytes[i]===13 && bytes[i+1]===10 ? 2 : 1;
-    ends.push(bytes.subarray(i,i+length));i+=length-1;start=i+1;
-  }
-  lines.push(bytes.subarray(start));
-  return {lines,ends};
-}
-export function reproduceEolLayout(gitBytes,baselineBytes){
-  const source=parts(gitBytes),baseline=parts(baselineBytes);
-  fail(source.lines.length===baseline.lines.length && source.ends.length===baseline.ends.length,
-    'SEMANTIC_CONTENT_MISMATCH');
-  for(let i=0;i<source.lines.length;i++)
-    fail(source.lines[i].equals(baseline.lines[i]),'SEMANTIC_CONTENT_MISMATCH');
-  const layout=Buffer.concat(baseline.ends.map(x=>Buffer.concat([Buffer.from([x.length]),x])));
-  const output=Buffer.concat(source.lines.flatMap((line,i)=>i<baseline.ends.length
-    ? [line,baseline.ends[i]]:[line]));
-  return {output,layoutDigest:sha(layout),normalizedEqual:true};
-}
-
-export function materialize({candidateRoot,productionRoot,beforeManifest,receiptPath,dryRun=false}){
+export function materialize({candidateRoot,productionRoot,beforeManifest,receiptPath,dryRun=false,resume=false}){
   const root=fs.realpathSync(candidateRoot),prod=fs.realpathSync(productionRoot);
   fail(prod.toLowerCase()==='c:\\users\\administrator\\ghost-island-production\\ro-stack',
     'PRODUCTION_ROOT_INVALID');
@@ -54,11 +26,15 @@ export function materialize({candidateRoot,productionRoot,beforeManifest,receipt
     !path.resolve(receiptPath).toLowerCase().startsWith(prod.toLowerCase()+path.sep),
   'RECEIPT_MUST_BE_EXTERNAL');
   fail(dryRun || !fs.existsSync(receiptPath),'RECEIPT_ALREADY_EXISTS');
-  const candidate=admission(beforeManifest,prod);
-  const manifest=candidate.manifest;
+  const manifest=resume?readManifest(beforeManifest):admission(beforeManifest,prod).manifest;
+  if(resume){
+    validateHeader(manifest);
+    fail(git(root,'rev-parse','HEAD').toString('utf8').trim()===manifest.web_git_sha,
+      'RESUME_SOURCE_SHA_CHANGED');
+  }
   fail(manifest.promotion_mode===p.mode && manifest.web_git_sha==='f9d200dfb51ae6a8c44d1341c8b94ffc6c2d219f' &&
     manifest.file_count===5747,'CANDIDATE_IDENTITY_INVALID');
-  fail(candidate.assetPackage?.asset_count===5107 || manifest.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE').length===5107,
+  fail(manifest.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE').length===5107,
     'PRIVATE_ASSET_COUNT_INVALID');
   const state=readJson(boundedPath(prod,'.local/ro-stack/production-deployment-state.json'));
   fail(state.current_web_git_sha===p.webBefore && state.current_native_git_sha===p.nativeBefore &&
@@ -105,10 +81,10 @@ export function materialize({candidateRoot,productionRoot,beforeManifest,receipt
     normalized_equal_count:110,baseline_hash_verified_count:110,
     reproduced_baseline_hash_match_count:110,exact_blob_count:104,mixed_eol_count:6,
     production_touched:false,candidate_touched:false};
-  for(const x of planned)fs.writeFileSync(x.target,x.output);
+  if(!resume)for(const x of planned)fs.writeFileSync(x.target,x.output);
   for(const x of planned)fail(digest(x.target)===x.record.OUTPUT_SHA256,'MATERIALIZED_HASH_MISMATCH');
-  fail(git(root,'status','--porcelain=v1','--untracked-files=all').toString('utf8').trim()==='',
-    'MATERIALIZED_CHECKOUT_DIRTY');
+  fail(JSON.stringify(materializedStatusPaths(root))===JSON.stringify(planned.map(x=>x.path).sort()),
+    'MATERIALIZED_CHECKOUT_DIRTY_SET');
   const receipt={schema_version:'ci824-eol-byte-reproduction-v1',decision_id:'CI-824-TW:M1_FINAL_UI_ACCEPTANCE_CLOSURE_V1:WEB_EOL_BYTE_REPRODUCTION',
     semantic_source_sha:manifest.web_git_sha,semantic_source_tree:git(root,'show','-s','--format=%T',manifest.web_git_sha).toString('utf8').trim(),
     baseline_sha:p.webBefore,baseline_manifest_sha256:digest(baselinePath),before_manifest_sha256:digest(beforeManifest),
@@ -125,6 +101,6 @@ export function materialize({candidateRoot,productionRoot,beforeManifest,receipt
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const a=Object.fromEntries(process.argv.slice(2).flatMap((x,i,all)=>x.startsWith('--')?[[x.slice(2),all[i+1]]]:[]));
   try{console.log(JSON.stringify(materialize({candidateRoot:a['candidate-root'],productionRoot:a['production-root'],
-    beforeManifest:a['before-manifest'],receiptPath:a.receipt,dryRun:a['dry-run']==='true'})));}
+    beforeManifest:a['before-manifest'],receiptPath:a.receipt,dryRun:a['dry-run']==='true',resume:a.resume==='true'})));}
   catch(error){console.log(JSON.stringify({result:'BLOCKED',error:error.message}));process.exitCode=1;}
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {reproduceEolLayout} from './materialize-post-debt-eol.mjs';
+import {reproduceEolLayout} from '../ops/ro-stack/post-debt-eol-proof.mjs';
 
 let count=0;
 const test=(name,source,baseline,expected)=>{

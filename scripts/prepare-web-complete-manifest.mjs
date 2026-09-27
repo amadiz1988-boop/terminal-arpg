@@ -9,9 +9,9 @@ try{
   const root=fs.realpathSync(a['candidate-root']),prod=fs.realpathSync(a['production-root']),out=path.resolve(a.output);
   fail(!out.toLowerCase().startsWith(prod.toLowerCase()+path.sep) && !out.toLowerCase().startsWith(root.toLowerCase()+path.sep),'EXTERNAL_OUTPUT_REQUIRED');
   const sha=git(root,'rev-parse','HEAD');fail(sha===a['web-sha'],'EXACT_WEB_SHA_REQUIRED');
-  fail(!git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_DIRTY');
-  const authority=readJson(fileURLToPath(new URL('../docs/project-control/production-release-authority.json',import.meta.url)));
   const postDebt=a['promotion-mode']===POST_DEBT.mode;
+  fail(postDebt && a['eol-receipt'] || !git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_DIRTY');
+  const authority=readJson(fileURLToPath(new URL('../docs/project-control/production-release-authority.json',import.meta.url)));
   fail(!a['promotion-mode'] || a['promotion-mode']==='FIRST_GITHUB_FIRST_PROMOTION' || postDebt,'PROMOTION_MODE_INVALID');
   if(postDebt){
     fail(a['native-sha']===POST_DEBT.nativeAfter,'POST_DEBT_NATIVE_SHA_INVALID');
@@ -47,6 +47,13 @@ try{
     file_count:files.length,total_payload_bytes:files.reduce((s,f)=>s+f.size,0),generated_at:'git:'+sha,removed_files:[],files,
     promotion_mode:postDebt?POST_DEBT.mode:'FIRST_GITHUB_FIRST_PROMOTION',
     candidate_native_commit:postDebt?POST_DEBT.nativeAfter:authority.native.accepted_source_sha};
+  if(postDebt && a['eol-receipt']){
+    const receipt=path.resolve(a['eol-receipt']);
+    fail(!receipt.toLowerCase().startsWith(root.toLowerCase()+path.sep) &&
+      !receipt.toLowerCase().startsWith(prod.toLowerCase()+path.sep),'EOL_RECEIPT_MUST_BE_EXTERNAL');
+    m.eol_materialization=readJson(receipt);
+    m.eol_materialization_receipt_sha256=digest(receipt);
+  }
   // F adds its pinned combined preflight and Native manifest before sealing the
   // final lease input. They can be provided here to avoid editing a sealed file.
   for(const [arg,key] of [['native-manifest','native_candidate_manifest'],['first-evidence','first_promotion_evidence']])if(a[arg]){

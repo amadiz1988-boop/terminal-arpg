@@ -216,7 +216,11 @@ function Read-Plan {
       throw 'CANDIDATE_COMMIT_MISMATCH'
     }
     $dirty = @(& git -C $candidate status --porcelain --untracked-files=all 2>&1)
-    if ($LASTEXITCODE -ne 0 -or $dirty.Count -gt 0) { throw 'CANDIDATE_WORKTREE_DIRTY' }
+    $materializedAdmission = $postDebtFixture -and $data.eol_materialization -and
+      (($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -eq (Get-Sha256 $manifestPath))
+    if ($LASTEXITCODE -ne 0 -or ($dirty.Count -gt 0 -and -not $materializedAdmission)) {
+      throw 'CANDIDATE_WORKTREE_DIRTY'
+    }
   }
   $closure = $null
   if (-not $Rollback) {
