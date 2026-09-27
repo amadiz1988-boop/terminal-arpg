@@ -9,8 +9,82 @@ export const GITHUB_REPOSITORY = 'amadiz1988-boop/ghost-island-rathena';
 const GITHUB_API = 'https://api.github.com/repos/' + GITHUB_REPOSITORY;
 const SHA = /^[0-9a-f]{40}$/i;
 
+// PC attachment 9d7d054e: one temporary source-worktree admission, not a
+// canonical-root replacement or a Production promotion authorization.
+export const SOURCE_ROOT_EXCEPTION = Object.freeze({
+  id: 'CI824-M1-RRQR-B593-01',
+  workline: 'M1_RECOVERY_RESPAWN_QUARANTINE_REGRESSION_V1',
+  baton: 'CI-824-TW',
+  root: 'C:\\Users\\Administrator\\source\\ghost-island-rathena-m1-ammo-safe-block-release-v1',
+  base: 'b5938a67832c4f6826b3718ec9cf1ff7c35095bb',
+  ref: 'refs/heads/codex/m1-world-map-teleport-contract-v1',
+  remote: 'https://github.com/amadiz1988-boop/ghost-island-rathena.git'
+});
+
 const normalizePath = value => path.win32.normalize(path.resolve(value))
   .replace(/^\\\\\?\\/, '').replace(/[\\/]$/, '').toLowerCase();
+
+export function exceptionRequestReason({ root, exceptionId, workline, baton, expectedHead,
+  startFromCurrentMain = false }) {
+  const e = SOURCE_ROOT_EXCEPTION;
+  if (exceptionId !== e.id) return 'SOURCE_ROOT_EXCEPTION_ID_MISMATCH';
+  if (workline !== e.workline) return 'SOURCE_ROOT_EXCEPTION_WORKLINE_MISMATCH';
+  if (baton !== e.baton) return 'SOURCE_ROOT_EXCEPTION_BATON_MISMATCH';
+  if (!root || normalizePath(root) !== normalizePath(e.root)) return 'NON_CANONICAL_NATIVE_ROOT';
+  if (!SHA.test(expectedHead || '')) return 'SOURCE_ROOT_EXCEPTION_EXACT_HEAD_REQUIRED';
+  if (startFromCurrentMain) return 'SOURCE_ROOT_EXCEPTION_MAIN_MODE_CONFLICT';
+  return null;
+}
+
+// Every post-entry commit must explicitly carry this workline's provenance.
+// Ancestry alone, an arbitrary expected SHA, or a branch name is insufficient.
+export function exceptionSnapshotReason(request, snapshot) {
+  const reason = exceptionRequestReason(request);
+  if (reason) return reason;
+  const e = SOURCE_ROOT_EXCEPTION;
+  if (!snapshot.realpath || !snapshot.top ||
+      normalizePath(snapshot.realpath) !== normalizePath(e.root) ||
+      normalizePath(snapshot.top) !== normalizePath(e.root)) return 'SOURCE_ROOT_EXCEPTION_PATH_MISMATCH';
+  if (snapshot.ref !== e.ref) return 'SOURCE_ROOT_EXCEPTION_REF_MISMATCH';
+  if (snapshot.origin !== e.remote) return 'SOURCE_ROOT_EXCEPTION_REMOTE_MISMATCH';
+  if (snapshot.head !== request.expectedHead) return 'SOURCE_ROOT_EXCEPTION_HEAD_MISMATCH';
+  if (snapshot.trackedClean !== true) return 'SOURCE_ROOT_EXCEPTION_TRACKED_DIRTY';
+  if (snapshot.baseAncestor !== true) return 'SOURCE_ROOT_EXCEPTION_BASE_NOT_ANCESTOR';
+  if (snapshot.head !== e.base) {
+    const commits = snapshot.commits;
+    if (!Array.isArray(commits) || !commits.length || commits.length > 32 ||
+        commits[0].sha !== snapshot.head) return 'SOURCE_ROOT_EXCEPTION_DESCENDANT_UNATTESTED';
+    for (let i = 0; i < commits.length; i++) {
+      const c = commits[i];
+      if (!SHA.test(c.sha || '') || c.parent !== (commits[i + 1]?.sha ?? e.base) ||
+          c.trailers !== `Workline-Id: ${e.workline}\nProject-Control-Baton: ${e.baton}\nSource-Root-Exception: ${e.id}`)
+        return 'SOURCE_ROOT_EXCEPTION_DESCENDANT_UNATTESTED';
+    }
+  }
+  return null;
+}
+
+function readExceptionSnapshot(root) {
+  const e = SOURCE_ROOT_EXCEPTION;
+  const head = git(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
+  const tracked = git(root, ['status', '--porcelain=v1', '--untracked-files=no']);
+  const range = git(root, ['rev-list', '--max-count=33', `${e.base}..HEAD`]);
+  const commits = [];
+  if (range.ok) for (const sha of range.text.split(/\r?\n/).filter(Boolean)) {
+    const parent = git(root, ['show', '-s', '--format=%P', sha]);
+    const body = git(root, ['show', '-s', '--format=%B', sha]);
+    const trailers = body.ok ? git(root, ['interpret-trailers', '--parse'], body.text) : { text: '' };
+    commits.push({ sha, parent: parent.text, trailers: trailers.text.replace(/\r\n/g, '\n') });
+  }
+  return {
+    realpath: fs.realpathSync.native(root), top: git(root, ['rev-parse', '--show-toplevel']).text,
+    ref: git(root, ['symbolic-ref', '-q', 'HEAD']).text,
+    origin: git(root, ['remote', 'get-url', 'origin']).text, head: head.text,
+    trackedClean: tracked.ok && !tracked.text,
+    baseAncestor: git(root, ['merge-base', '--is-ancestor', e.base, 'HEAD']).ok,
+    commits: range.ok ? commits : null
+  };
+}
 
 export function classifyRoot(root) {
   const selected = normalizePath(root);
@@ -113,23 +187,33 @@ function initialReport(root) {
 const failed = (report, reason) => ({ ...report, REASON: reason });
 
 export async function nativeSourceAuthorityPreflight({
-  root = CANONICAL_ROOT, startFromCurrentMain = false
+  root = CANONICAL_ROOT, startFromCurrentMain = false,
+  exceptionId, workline, baton, expectedHead
 } = {}) {
   const report = initialReport(root);
-  const pathReason = classifyRoot(root);
+  const exception = [exceptionId, workline, baton, expectedHead].some(value => value !== undefined);
+  const request = { root, startFromCurrentMain, exceptionId, workline, baton, expectedHead };
+  const selectedAuthority = exception ? SOURCE_ROOT_EXCEPTION.root : CANONICAL_ROOT;
+  if (exception) Object.assign(report, {
+    SOURCE_ROOT_EXCEPTION_ID: exceptionId,
+    SOURCE_ROOT_EXCEPTION_VALID: false,
+    GLOBAL_CANONICAL_NATIVE_SOURCE_CHANGED: false,
+    SOURCE_AUTHORITY_CLASSIFICATION: 'PROJECT_CONTROL_TEMPORARY_ADMITTED_NATIVE_WORKTREE'
+  });
+  const pathReason = exception ? exceptionRequestReason(request) : classifyRoot(root);
   if (pathReason) return failed(report, pathReason);
   report.LEGACY_ARCHIVE_NOT_ACTIVE_SOURCE = true;
   report.CANONICAL_PATH_NOT_TMP_WORKTREE = true;
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory())
     return failed(report, 'CANONICAL_PATH_MISSING');
   report.CANONICAL_PATH_EXISTS = true;
-  if (normalizePath(fs.realpathSync.native(root)) !== normalizePath(CANONICAL_ROOT))
+  if (normalizePath(fs.realpathSync.native(root)) !== normalizePath(selectedAuthority))
     return failed(report, 'NON_CANONICAL_NATIVE_ROOT');
 
   const inside = git(root, ['rev-parse', '--is-inside-work-tree']);
   const top = git(root, ['rev-parse', '--show-toplevel']);
   if (!inside.ok || inside.text !== 'true' || !top.ok ||
-      normalizePath(top.text) !== normalizePath(CANONICAL_ROOT))
+      normalizePath(top.text) !== normalizePath(selectedAuthority))
     return failed(report, 'NOT_GIT_REPOSITORY');
   report.IS_GIT_REPOSITORY = true;
 
@@ -146,6 +230,11 @@ export async function nativeSourceAuthorityPreflight({
   report.WORKTREE_STATUS = status.text ? 'DIRTY' : 'CLEAN';
   report.WORKTREE_CHANGE_COUNT = status.text ? status.text.split(/\r?\n/).length : 0;
 
+  if (exception) {
+    const reason = exceptionSnapshotReason(request, readExceptionSnapshot(root));
+    if (reason) return failed(report, reason);
+  }
+
   const origin = git(root, ['remote', 'get-url', 'origin']);
   if (!origin.ok) return failed(report, 'WRONG_REMOTE');
   const originReason = classifyOrigin(origin.text);
@@ -161,6 +250,18 @@ export async function nativeSourceAuthorityPreflight({
       metadata?.private !== true || metadata?.default_branch !== 'main')
     return failed(report, 'PRIVATE_GITHUB_IDENTITY_UNVERIFIED');
   report.REMOTE_ORIGIN_MATCHES_PRIVATE_GITHUB = true;
+
+  if (exception) {
+    const authorizedRef = git(root, ['ls-remote', 'origin', SOURCE_ROOT_EXCEPTION.ref]);
+    const rows = authorizedRef.text.split(/\r?\n/).filter(Boolean);
+    const [remoteHead, ref] = (rows[0] || '').split(/\s+/);
+    if (!authorizedRef.ok || rows.length !== 1 || ref !== SOURCE_ROOT_EXCEPTION.ref ||
+        !SHA.test(remoteHead || '') ||
+        !git(root, ['merge-base', '--is-ancestor', SOURCE_ROOT_EXCEPTION.base, remoteHead]).ok ||
+        !git(root, ['merge-base', '--is-ancestor', remoteHead, expectedHead]).ok)
+      return failed(report, 'SOURCE_ROOT_EXCEPTION_REMOTE_REF_MISMATCH');
+    report.EXCEPTION_REMOTE_REF_HEAD = remoteHead;
+  }
 
   const remote = git(root, ['ls-remote', 'origin', 'refs/heads/main']);
   const match = remote.text.match(/^([0-9a-f]{40})\s+refs\/heads\/main$/i);
@@ -193,6 +294,15 @@ export async function nativeSourceAuthorityPreflight({
   if (startFromCurrentMain &&
       (report.CURRENT_BRANCH !== 'main' || report.CURRENT_HEAD.toLowerCase() !== report.REMOTE_MAIN_HEAD))
     return failed(report, 'START_FROM_CURRENT_MAIN_REQUIRED');
+  if (exception) {
+    const reason = exceptionSnapshotReason(request, readExceptionSnapshot(root));
+    if (reason) return failed(report, reason);
+    report.SOURCE_ROOT_EXCEPTION_VALID = true;
+    report.EXCEPTION_REQUIRED_ANCESTOR = SOURCE_ROOT_EXCEPTION.base;
+    report.EXCEPTION_WORKLINE_ID = workline;
+    report.EXCEPTION_BATON = baton;
+    report.TRACKED_WORKTREE_STATUS = 'CLEAN';
+  }
   report.NATIVE_SOURCE_AUTHORITY_PREFLIGHT = 'PASS';
   return report;
 }
@@ -200,14 +310,19 @@ export async function nativeSourceAuthorityPreflight({
 function options(argv) {
   let root = null;
   let startFromCurrentMain = false;
+  const extra = {};
+  const fields = { '--source-root-exception': 'exceptionId', '--workline': 'workline',
+    '--baton': 'baton', '--expected-head': 'expectedHead' };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--root' && argv[i + 1] && !argv[i + 1].startsWith('--'))
       root = argv[++i];
     else if (argv[i] === '--start-from-current-main') startFromCurrentMain = true;
+    else if (fields[argv[i]] && argv[i + 1] && !argv[i + 1].startsWith('--') &&
+        extra[fields[argv[i]]] === undefined) extra[fields[argv[i]]] = argv[++i];
     else throw Error('INVALID_ARGUMENT');
   }
   if (!root) throw Error('NATIVE_ROOT_ARGUMENT_REQUIRED');
-  return { root, startFromCurrentMain };
+  return { root, startFromCurrentMain, ...extra };
 }
 
 if (process.argv[1] && normalizePath(process.argv[1]) === normalizePath(fileURLToPath(import.meta.url))) {

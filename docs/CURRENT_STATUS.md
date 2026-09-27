@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 CI-824-TW 限定 Native source-root 准入
+
+- PC 附件 `9d7d054e` 明確授權 `CI824-M1-RRQR-B593-01`。F 增加完整 root/workline/baton/ref/remote/base/exact HEAD/tracked-clean 例外，全球 canonical 不變，其餘 root 仍拒絕。實際 b593 release root 唯讀准入及 26 項測試 PASS；詳見 [限定准入紀錄](project-control/m1-exact-native-source-root-admission-v1.md)。Native gameplay、Production、lease 與角色均未修改。Recovery 已分類 VALID_POLICY_RESULT；Death/respawn 回歸由 D 准入後續修，Player LOG 仍有安全投影缺口，M1 尚未完成。
+
 ## 2026-09-27 CI-824-TW 契約後繼准入
 
 - 最新 live：`b5938a67` 已同 lease 受控部署，正常關閉 10,376ms PASS；服務、ProcDump、binary/schema hash PASS，OpenKore 0。單次 Farm 已 CONFIRMED、抵達 prt_fild01、自動 AUTO_FARM/TARGET；Browser LOG 缺交接事件。角色低 HP 恢復失敗後死亡並因 `RESPAWN_NAVIGATION_REQUIRED` quarantine，Stop 停用、未派送。`PLAYER_FLOW=PARTIAL / BROWSER_ACCEPTANCE=FAIL / M1_DONE=NO`。Death Return 屬本 baton 明確排除範圍，停止追加操作並回 Project Control；lease 保留、未回滾。

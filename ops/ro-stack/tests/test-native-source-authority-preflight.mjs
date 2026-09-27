@@ -63,7 +63,9 @@ await test('current canonical root passes authenticated read-only checks', async
   assert.equal(JSON.parse(missingRoot.stdout).REASON, 'NATIVE_ROOT_ARGUMENT_REQUIRED');
   const result = await nativeSourceAuthorityPreflight();
   assert.equal(result.NATIVE_SOURCE_AUTHORITY_PREFLIGHT, 'PASS', result.REASON);
-  assert.equal(result.CURRENT_BRANCH, 'main');
+  // Normal preflight accepts canonical-lineage feature branches; only the
+  // explicit startFromCurrentMain mode requires main. Do not switch an owner's checkout.
+  assert.equal(result.CURRENT_BRANCH, git(CANONICAL_ROOT, 'branch', '--show-current'));
   assert.equal(result.REMOTE_ORIGIN_MATCHES_PRIVATE_GITHUB, true);
   assert.equal(result.WORKTREE_STATUS_REPORTED, true);
 });
