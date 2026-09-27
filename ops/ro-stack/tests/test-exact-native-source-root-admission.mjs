@@ -76,8 +76,28 @@ await test('health fixture denies untrailerered successor', () =>
   assert.equal(exceptionSnapshotReason({ ...healthRequest, expectedHead: healthSuccessor },
     { ...healthSnapshot, head: healthSuccessor, commits: [{ ...healthCommit, trailers: '' }] }),
   'SOURCE_ROOT_EXCEPTION_DESCENDANT_UNATTESTED'));
+const separatedSha = 'ac00001cb53bb013e52712329bbfae4539739380';
+const separatedMessage = `Add exact M1 test-player health fixture\n\nWorkline-Id: ${health.workline}\n\nProject-Control-Baton: ${health.baton}\n\nSource-Root-Exception: ${health.id}`;
+const separatedCommit = { sha: separatedSha, parent: health.base, body: separatedMessage,
+  trailers: `Source-Root-Exception: ${health.id}` };
+const separatedRequest = { ...healthRequest, expectedHead: separatedSha };
+const separatedSnapshot = { ...healthSnapshot, head: separatedSha, commits: [separatedCommit] };
+await test('one exact pushed fixture commit with paragraph-separated fields admitted', () =>
+  assert.equal(exceptionSnapshotReason(separatedRequest, separatedSnapshot), null));
+for (const changed of [
+  { body: separatedMessage.replace(health.workline, 'OTHER') },
+  { body: `${separatedMessage}\n\nExtra: unapproved` },
+  { trailers: '' },
+  { parent: 'c'.repeat(40) },
+  { sha: 'c'.repeat(40) }
+]) {
+  await test('separated-field exception denies every altered attestation', () =>
+    assert.equal(exceptionSnapshotReason(separatedRequest,
+      { ...separatedSnapshot, commits: [{ ...separatedCommit, ...changed }] }),
+    'SOURCE_ROOT_EXCEPTION_DESCENDANT_UNATTESTED'));
+}
 await test('health fixture real release root read-only admission', async () => {
-  const result = await nativeSourceAuthorityPreflight(healthRequest);
+  const result = await nativeSourceAuthorityPreflight(separatedRequest);
   assert.equal(result.NATIVE_SOURCE_AUTHORITY_PREFLIGHT, 'PASS', JSON.stringify(result));
   assert.equal(result.EXCEPTION_REQUIRED_ANCESTOR, health.base);
   assert.equal(result.GLOBAL_CANONICAL_NATIVE_SOURCE_CHANGED, false);

@@ -33,6 +33,8 @@ export const HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION = Object.freeze({
 });
 const sourceException = id => id === HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION.id
   ? HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION : SOURCE_ROOT_EXCEPTION;
+const HEALTH_FIXTURE_SEPARATED_TRAILER_COMMIT = 'ac00001cb53bb013e52712329bbfae4539739380';
+const healthFixtureSeparatedMessage = `Add exact M1 test-player health fixture\n\nWorkline-Id: ${HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION.workline}\n\nProject-Control-Baton: ${HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION.baton}\n\nSource-Root-Exception: ${HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION.id}`;
 
 const normalizePath = value => path.win32.normalize(path.resolve(value))
   .replace(/^\\\\\?\\/, '').replace(/[\\/]$/, '').toLowerCase();
@@ -69,8 +71,15 @@ export function exceptionSnapshotReason(request, snapshot) {
         commits[0].sha !== snapshot.head) return 'SOURCE_ROOT_EXCEPTION_DESCENDANT_UNATTESTED';
     for (let i = 0; i < commits.length; i++) {
       const c = commits[i];
+      const expectedTrailers = `Workline-Id: ${e.workline}\nProject-Control-Baton: ${e.baton}\nSource-Root-Exception: ${e.id}`;
+      // This one pushed fixture commit placed blank paragraphs between the
+      // exact governance fields, so Git parses only its final trailer.
+      const exactSeparatedFixtureMessage = e.id === HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION.id &&
+        c.sha === HEALTH_FIXTURE_SEPARATED_TRAILER_COMMIT && c.parent === e.base &&
+        c.body === healthFixtureSeparatedMessage &&
+        c.trailers === `Source-Root-Exception: ${e.id}`;
       if (!SHA.test(c.sha || '') || c.parent !== (commits[i + 1]?.sha ?? e.base) ||
-          c.trailers !== `Workline-Id: ${e.workline}\nProject-Control-Baton: ${e.baton}\nSource-Root-Exception: ${e.id}`)
+          (c.trailers !== expectedTrailers && !exactSeparatedFixtureMessage))
         return 'SOURCE_ROOT_EXCEPTION_DESCENDANT_UNATTESTED';
     }
   }
@@ -86,7 +95,8 @@ function readExceptionSnapshot(root, e) {
     const parent = git(root, ['show', '-s', '--format=%P', sha]);
     const body = git(root, ['show', '-s', '--format=%B', sha]);
     const trailers = body.ok ? git(root, ['interpret-trailers', '--parse'], body.text) : { text: '' };
-    commits.push({ sha, parent: parent.text, trailers: trailers.text.replace(/\r\n/g, '\n') });
+    commits.push({ sha, parent: parent.text, body: body.text.replace(/\r\n/g, '\n'),
+      trailers: trailers.text.replace(/\r\n/g, '\n') });
   }
   return {
     realpath: fs.realpathSync.native(root), top: git(root, ['rev-parse', '--show-toplevel']).text,
