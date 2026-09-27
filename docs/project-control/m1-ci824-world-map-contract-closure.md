@@ -119,4 +119,12 @@ Immutable local evidence `.local/ci824-live-result.json` SHA256
 `16E886052BF9F423B217F3007BA1B0165E6822578EC6C1A6B58E9CC96813ED65`
 pins observer, pre/post snapshots and Browser captures. Runtime logs, secrets and
 images are uncommitted. Automatic return target CONTROL CENTER 5; baton CI-824-TW;
-chain F -> D -> F. Return outcome recorded after the messaging tool responds.
+chain F -> D -> F.
+
+PROJECT_CONTROL_AUTO_RETURN_SUPPORTED=YES;
+PROJECT_CONTROL_AUTO_RETURN_ATTEMPTED=YES;
+PROJECT_CONTROL_AUTO_RETURN_RESULT=SUCCESS.
+Native send_message_to_thread returned the originating conversation ID
+`6ab3bcc1-720c-83e8-b87a-1b1f02e8ffc5` with isError=false. Final blocked receipt,
+baton, lease disposition and checkpoint8d46d435 were delivered; user manual copy
+is not required. Delivery does not claim Project Control has reviewed or approved.
