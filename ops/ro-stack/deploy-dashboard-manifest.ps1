@@ -447,7 +447,7 @@ try {
       Join-Path $PSScriptRoot 'production-promotion-gate.mjs' }
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) { throw 'PRODUCTION_PROMOTION_GATE_MISSING' }
     $gateMode = if ($Deploy) { 'deploy' } else { 'precheck' }
-    $gateArgs = if ($postDebtFixture) { @('--action','web-gate') } else { @() }
+    $gateArgs = if ($postDebtFixture -or $playerLogSuccessor) { @('--action','web-gate') } else { @() }
     $gateOutput = & node $gate @gateArgs --mode $gateMode --manifest $Manifest --production-root $ProductionRoot --owner $OwnerTaskId 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { throw "PRODUCTION_PROMOTION_GATE_BLOCKED:$($gateOutput.Trim())" }
   }
