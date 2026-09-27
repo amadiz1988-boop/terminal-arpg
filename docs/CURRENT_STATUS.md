@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 F 重建 Native 部署安全閘門
+
+- 已核對並獲准部署 `fb2c74c1`，但既有部署工具的 `shutdownContract` 對該 exact release 回傳 false：shutdown callback 仍直接執行 PA／玩家／FIFO 操作，缺少 main-thread handoff 與 PA lifecycle stop guard。未放寬閘門、未更改 Native、未觸碰 Production 或玩家狀態；最小 Player-flow 驗收未執行。完整證據及 Native release owner 待處理項目見 [部署安全阻擋](project-control/m1-fb2c74c-shutdown-admission-blocker-2026-09-27.md)。
+
 ## 2026-09-27 選圖直接傳送與自動掛機交接
 
 - 已整合 A `278bc7dc` 的直接傳送交接：選圖規則快照、固定 activation command ID、角色內序列化與取消 fence。Stop 清除記憶體待辦並保存取消標記；來源測試與 Production 驗收分開記錄。
