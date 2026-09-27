@@ -42,16 +42,41 @@ export function materializedStatusPaths(root){
   fail(rows.every(x=>/^ M /.test(x)),'MATERIALIZED_CHECKOUT_UNEXPECTED_DIRTY');
   return rows.map(x=>x.slice(3)).sort();
 }
+export function baselineStateAllowsEolProof(state,pending,lease){
+  const before=state?.current_native_git_sha===p.nativeBefore &&
+    state.current_web_git_sha===p.webBefore && state.production_drift==='CLOSED' &&
+    state.deployment_disposition==='PROMOTED_WITH_OPEN_ACCEPTANCE_DEBT' &&
+    state.deployment_lease==='FREE' && !pending && !lease;
+  const staged=state?.current_native_git_sha===p.nativeAfter &&
+    state.current_web_git_sha===p.webBefore && state.production_drift==='OPEN' &&
+    state.drift_reason==='POST_DEBT_SUCCESSOR_PENDING' &&
+    state.deployment_disposition==='PROMOTED_WITH_OPEN_ACCEPTANCE_DEBT' &&
+    state.deployment_lease==='ACTIVE' &&
+    pending?.previous_native_sha===p.nativeBefore && pending.previous_web_sha===p.webBefore &&
+    pending.target_native_sha===p.nativeAfter && pending.native_stage==='COMPLETE' &&
+    pending.web_stage==='PENDING' && pending.project_control_decision_id===p.decision &&
+    lease?.lease_id===pending.lease_id && lease.owner_task_id===p.owner &&
+    lease.generation==='POST_DEBT_SUCCESSOR' && lease.status==='ACTIVE' &&
+    lease.native_deploy_git_sha===p.nativeAfter;
+  return before || staged;
+}
 export function acceptedBaseline(production){
   const state=readJson(boundedPath(production,'.local/ro-stack/production-deployment-state.json'));
-  fail(state.current_web_git_sha===p.webBefore && state.current_native_git_sha===p.nativeBefore &&
-    state.deployment_disposition==='PROMOTED_WITH_OPEN_ACCEPTANCE_DEBT' && state.production_drift==='CLOSED',
+  const pendingPath=boundedPath(production,'.local/ro-stack/post-debt-successor.pending.json');
+  const leasePath=boundedPath(production,'.local/ro-stack/production-deployment-lease/lease.json');
+  const pending=fs.existsSync(pendingPath)?readJson(pendingPath):null;
+  const lease=fs.existsSync(leasePath)?readJson(leasePath):null;
+  fail(baselineStateAllowsEolProof(state,pending,lease),
   'PRODUCTION_BASELINE_STATE_INVALID');
   const debtPath=boundedPath(production,state.last_deploy_receipt),debt=readJson(debtPath);
   const closedPath=boundedPath(production,state.first_promotion_closed_journal),closed=readJson(closedPath);
   fail(digest(debtPath)===closed.receipt_sha256.toUpperCase() &&
     digest(closedPath)===state.first_promotion_closed_journal_sha256.toUpperCase(),
   'ACCEPTED_BASELINE_RECEIPT_INVALID');
+  if(pending)fail(pending.previous_debt_receipt===state.last_deploy_receipt &&
+    pending.previous_debt_receipt_sha256===digest(debtPath) &&
+    pending.old_journal_sha256===digest(closedPath),
+  'POST_DEBT_BASELINE_LINK_CHANGED');
   const manifestPath=boundedPath(production,debt.web_build_manifest.path),manifest=readJson(manifestPath);
   fail(digest(manifestPath)===debt.web_build_manifest.sha256.toUpperCase() &&
     manifest.web_git_sha===p.webBefore && manifest.file_count===5747 && manifest.files.length===5747,
