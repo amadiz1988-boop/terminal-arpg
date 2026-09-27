@@ -192,10 +192,29 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
 // Zeny, map or state parameter is admitted.
 export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nativeGrant, registry }) {
   const action = 'prepare_m1_acceptance_fixture';
-  const profiles = new Set(['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1']);
+  const healthProfile = 'M1_TEST_PLAYER_HEALTH_V1';
+  const profiles = new Set(['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1', healthProfile]);
   const targetCharId = 150105;
   const targetAccountId = 2000163;
   const fixture = resolveCanonicalTestFixture(registry, 'TEST_PLAYER');
+  const issuer = resolveCanonicalTestFixture(registry, 'TEST_SUPERUSER');
+
+  async function healthIdentitiesEligible() {
+    if (!issuer.ok || issuer.charId !== 150106 || issuer.accountId !== 2000164)
+      return false;
+    const identity = async charId => {
+      const row = await sql(`SELECT c.account_id,l.group_id,COALESCE(f.is_test,0) FROM \`char\` c
+        JOIN login l ON l.account_id=c.account_id
+        LEFT JOIN web_account_flags f ON f.account_id=c.account_id
+        WHERE c.char_id=${charId} LIMIT 1;`);
+      const [accountId, groupId, testFlag] = String(row ?? '').split('\t').map(Number);
+      return { accountId, groupId, testFlag };
+    };
+    const actor = await identity(issuer.charId);
+    const target = await identity(targetCharId);
+    return actor.accountId === issuer.accountId && actor.groupId === 99 && actor.testFlag === 1 &&
+      target.accountId === targetAccountId && target.groupId === 0 && target.testFlag === 1;
+  }
 
   async function eligible() {
     if (!fixture.ok || fixture.charId !== targetCharId || fixture.accountId !== targetAccountId)
@@ -237,7 +256,14 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
     const revision = await eligible();
     if (revision === false)
       return { status: 403, body: { requestId, state: 'DENIED', error: 'fixture_identity_rejected' } };
-    const payload = JSON.stringify({ adminSessionId: context.sessionId, targetCharId, profile });
+    if (profile === healthProfile && !await healthIdentitiesEligible())
+      return { status: 403, body: { requestId, state: 'DENIED', error: 'fixture_identity_rejected' } };
+    const payload = JSON.stringify(profile === healthProfile
+      ? { adminSessionId: context.sessionId, profile,
+        issuerAccountId: issuer.accountId, issuerCharId: issuer.charId,
+        targetAccountId, targetCharId,
+        worklineId: 'M1_TEST_PLAYER_HEALTH_FIXTURE_V1', projectControlBaton: 'CI-824-TW' }
+      : { adminSessionId: context.sessionId, targetCharId, profile });
     const payloadHash = createHash('sha256')
       .update(`${action}\0${targetCharId}\0${revision}\0${payload}`).digest('hex');
     await audit({ accountId: targetAccountId, charId: targetCharId,
@@ -269,7 +295,8 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
       WHERE command_id='${escapeSql(requestId)}' AND event_type='M1_ACCEPTANCE_FIXTURE'
       ORDER BY event_id DESC LIMIT 1;`);
     const [nativeEvent = '', nativeResultAt = ''] = String(output ?? '').split('\t');
-    const expectedEvent = command.profile === 'M1_ECONOMY_CLEANUP_V1' ? 'CLEANED' : 'PREREQUISITES_READY';
+    const expectedEvent = command.profile === 'M1_ECONOMY_CLEANUP_V1' ? 'CLEANED'
+      : command.profile === healthProfile ? 'HEALTH_READY' : 'PREREQUISITES_READY';
     const confirmed = command.status === 'CONFIRMED' && nativeEvent === expectedEvent;
     return { status: 200, body: { requestId, fixtureRole: 'TEST_PLAYER', targetCharId,
       profile: command.profile,

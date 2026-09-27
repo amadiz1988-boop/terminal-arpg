@@ -29,6 +29,7 @@ const cloud = { ...local, authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const request = { profile: 'M1_FLY_SUPPLY_V1' };
 
 function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_READY',
+  issuerGroup = 99, issuerTestFlag = 1, issuerAccountId = 2000164, targetGroup = 0,
   auditFails = false, registryValue = registry } = {}) {
   const sqlLog = [], grants = [], audits = [];
   let queued = null, commandStatus = 'QUEUED';
@@ -36,6 +37,10 @@ function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_REA
     sqlLog.push(statement);
     if (statement.includes('JOIN persistent_agent_state s'))
       return `${accountId}\t${testFlag}\t7`;
+    if (statement.includes('JOIN login l'))
+      return statement.includes('c.char_id=150106')
+        ? `${issuerAccountId}\t${issuerGroup}\t${issuerTestFlag}`
+        : `${accountId}\t${targetGroup}\t${testFlag}`;
     if (statement.includes('INSERT IGNORE INTO persistent_agent_command')) {
       const id = statement.match(/VALUES \('([0-9a-f-]{36})'/)?.[1];
       const hash = statement.match(/'([0-9a-f]{64})',7,'QUEUED'/)?.[1];
@@ -110,5 +115,38 @@ for (const profile of ['M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1']) {
   assert.equal(result.body.profile, profile);
   assert.equal((await sample.transport.submit({ profile, itemId: 999 }, local)).status, 422);
   assert.equal((await sample.transport.submit({ profile, zeny: 999 }, local)).status, 422);
+}
+const healthProfile = 'M1_TEST_PLAYER_HEALTH_V1';
+const health = fixture({ event: 'HEALTH_READY' });
+const healthQueued = await health.transport.submit({ profile: healthProfile }, local);
+assert.equal(healthQueued.status, 202);
+assert.deepEqual(health.queued.payload, {
+  adminSessionId: local.sessionId, profile: healthProfile,
+  issuerAccountId: 2000164, issuerCharId: 150106,
+  targetAccountId: 2000163, targetCharId: 150105,
+  worklineId: 'M1_TEST_PLAYER_HEALTH_FIXTURE_V1', projectControlBaton: 'CI-824-TW',
+});
+assert.equal(health.grants[0].createdFrom, healthProfile);
+assert.equal(health.queued.payload.issuerCharId, 150106);
+assert.ok(health.sqlLog.some(row => row.includes('JOIN login l') && row.includes('c.char_id=150106')));
+assert.ok(health.sqlLog.some(row => row.includes('JOIN login l') && row.includes('c.char_id=150105')));
+health.commandStatus = 'CONFIRMED';
+assert.equal((await health.transport.result(health.queued.id, local)).body.state, 'CONFIRMED');
+assert.equal((await health.transport.submit({ profile: healthProfile }, cloud)).status, 403);
+for (const body of [
+  { profile: healthProfile, issuerCharId: 150106 },
+  { profile: healthProfile, targetCharId: 150105 },
+  { profile: healthProfile, worklineId: 'OTHER' },
+  { profile: healthProfile, projectControlBaton: 'OTHER' },
+]) assert.equal((await health.transport.submit(body, local)).status, 422);
+for (const options of [
+  { issuerGroup: 0 }, { issuerTestFlag: 0 }, { issuerAccountId: 2000163 },
+  { targetGroup: 99 }, { testFlag: 0 }, { accountId: 2000164 },
+  { registryValue: { identities: registry.identities.map(row => row.logicalRole === 'TEST_SUPERUSER'
+    ? { ...row, characterId: 150094 } : row) } },
+]) {
+  const denied = fixture(options);
+  assert.equal((await denied.transport.submit({ profile: healthProfile }, local)).status, 403);
+  assert.equal(denied.queued, null);
 }
 console.log('M1_ACCEPTANCE_FIXTURE_TRANSPORT_TEST_PASS');
