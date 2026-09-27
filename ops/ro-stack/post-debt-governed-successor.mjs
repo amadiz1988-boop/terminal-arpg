@@ -112,11 +112,11 @@ export async function precheck({manifestPath}){
   const webRoot=path.resolve(manifest.candidate_root);
   check(git(webRoot,'rev-parse','HEAD')===manifest.web_git_sha &&
     !git(webRoot,'status','--porcelain=v1','--untracked-files=all'),'WEB_CANDIDATE_NOT_CLEAN');
-  const webProvenance=provenance(webRoot,webRemote,'refs/heads/main',manifest.web_git_sha);
+  const webProvenance=provenance(webRoot,webRemote,p.webReleaseRef,manifest.web_git_sha);
+  check(webProvenance.tip===manifest.web_git_sha,'POST_DEBT_WEB_RELEASE_TIP_CHANGED');
   const changed=manifest.files.filter(x=>x.production_preimage==='ABSENT' ||
     x.sha256.toUpperCase()!==x.production_preimage_sha256?.toUpperCase()).map(x=>x.path).sort();
-  check(changed.length>0 && changed.every(x=>['ops/ro-stack/dashboard.mjs',
-    'ops/ro-stack/test-fixture-command.mjs'].includes(x)),'WEB_FIXTURE_SCOPE_CHANGED');
+  check(same(changed,p.webChangedPaths),'WEB_FIXTURE_SCOPE_CHANGED');
   const native=nativeCandidate(),baseline=oldDebtBaseline();
   const runtime=await runtimeAdapter(production,owner,'PRECHECK')('snapshot');
   const result=authorizePostDebtSuccessor({state:baseline.state,debtReceipt:baseline.debt,

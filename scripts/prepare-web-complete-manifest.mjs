@@ -40,7 +40,8 @@ try{
       source_class:expected.assets.has(p)?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE',
       ...(exists?{production_preimage_sha256:digest(target),...(p===legacyLauncherPath && digest(target)===legacyLauncherPreimageSha?{production_preimage_class:'EXISTING_LEGACY_PRODUCTION_PREIMAGE'}:{})}:{production_preimage:'ABSENT'})};
   });
-  const m={schema_version:schema,candidate_id:'web-'+sha,web_git_sha:sha,candidate_commit:sha,canonical_repository:authority.web.repository,canonical_branch:'main',
+  const m={schema_version:schema,candidate_id:'web-'+sha,web_git_sha:sha,candidate_commit:sha,canonical_repository:authority.web.repository,
+    canonical_branch:postDebt?POST_DEBT.webReleaseRef.slice('refs/heads/'.length):'main',
     candidate_root:root,production_root:prod,asset_release:authority.assets.release_tag,asset_package_sha256:authority.assets.package_sha256,
     asset_manifest_sha256:authority.assets.manifest_sha256,private_asset_package_root:fs.realpathSync(a['package-root']),
     file_count:files.length,total_payload_bytes:files.reduce((s,f)=>s+f.size,0),generated_at:'git:'+sha,removed_files:[],files,

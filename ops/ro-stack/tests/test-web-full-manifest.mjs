@@ -8,6 +8,7 @@ import {schema,policy,manifestDigest,validateHeader,validateFiles,validateAuthor
 import {digest} from '../legacy-production-baseline.mjs';
 import {commitAcceptedBaseline} from '../production-deployment-state.mjs';
 import {runtimeClosure} from '../manifest-runtime-closure.mjs';
+import {POST_DEBT} from '../post-debt-successor-gate.mjs';
 const tempBase=spawnSync('pwsh',['-NoProfile','-Command','[IO.Path]::GetTempPath()'],{encoding:'utf8',windowsHide:true}).stdout.trim();
 const root=fs.mkdtempSync(path.join(tempBase,'web-full-manifest-'));
 const tool=fileURLToPath(new URL('../deploy-dashboard-manifest.ps1',import.meta.url));
@@ -61,6 +62,16 @@ try{
  for(const p of ['../escape.json','C:/escape.json','/escape.json','public/ro/a.json:stream','public/ro/con.json'])test(`unsafe path ${p}`,()=>assert.throws(()=>validateHeader(mutated(f,m=>{m.files[0].path=p;m.files[0].relative_path=p;})),/INVALID_MANIFEST_PATH/));
  test('non-Web executable path blocked',()=>assert.throws(()=>validateHeader(mutated(f,m=>{m.files[0].path='map-server.exe';m.files[0].relative_path='map-server.exe';})),/UNAUTHORIZED_WEB_PATH/));
  test('wrong Web SHA header blocked',()=>assert.throws(()=>validateHeader(mutated(f,m=>m.web_git_sha='b'.repeat(40))),/COMPLETE_MANIFEST_HEADER_INVALID/));
+ test('post-debt release ref header admitted',()=>assert.equal(validateHeader(mutated(f,m=>{
+  m.promotion_mode=POST_DEBT.mode;
+  m.canonical_branch=POST_DEBT.webReleaseRef.slice('refs/heads/'.length);
+ })).file_count,f.m.file_count));
+ test('post-debt main ref header denied',()=>assert.throws(()=>validateHeader(mutated(f,m=>{
+  m.promotion_mode=POST_DEBT.mode;
+ })),/COMPLETE_MANIFEST_HEADER_INVALID/));
+ test('standard manifest release ref header denied',()=>assert.throws(()=>validateHeader(mutated(f,m=>{
+  m.canonical_branch=POST_DEBT.webReleaseRef.slice('refs/heads/'.length);
+ })),/COMPLETE_MANIFEST_HEADER_INVALID/));
  const authority={assets:{release_tag:f.m.asset_release,package_sha256:f.m.asset_package_sha256,manifest_sha256:f.m.asset_manifest_sha256}};
  test('wrong private release blocked',()=>assert.throws(()=>validateAuthority({...f.m,asset_release:'wrong'},authority),/ASSET_RELEASE_MISMATCH/));
  test('wrong package SHA blocked',()=>assert.throws(()=>validateAuthority({...f.m,asset_package_sha256:'3'.repeat(64)},authority),/ASSET_PACKAGE_HASH_MISMATCH/));

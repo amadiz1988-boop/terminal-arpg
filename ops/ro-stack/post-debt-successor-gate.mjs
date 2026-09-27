@@ -7,6 +7,8 @@ export const POST_DEBT = Object.freeze({
   workline: 'M1_TEST_PLAYER_HEALTH_FIXTURE_V1',
   nativeBefore: '6b87b345f18049d4cbba6d68cc1fee0447f6081e',
   webBefore: 'c514feca8042157393060c054631ab7f1c440221',
+  webReleaseRef: 'refs/heads/release/ci824-m1-health-fixture-web-v1',
+  webChangedPaths: Object.freeze(['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/test-fixture-command.mjs']),
   nativeAfter: 'ac00001cb53bb013e52712329bbfae4539739380',
   debts: Object.freeze(['MINIMAP_MOVING_MARKER', 'PLAYER_LOG_FARM_HANDOFF'])
 });

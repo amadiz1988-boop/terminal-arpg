@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {boundedPath,digest,readJson} from './legacy-production-baseline.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
+import {POST_DEBT} from './post-debt-successor-gate.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
@@ -48,7 +49,7 @@ export function validateHeader(m, limits=policy){
   fail(Array.isArray(m.files) && m.files.length>0 && m.files.length<=limits.max_files,'MANIFEST_FILE_COUNT_EXCEEDS_POLICY');
   fail(m.file_count===m.files.length && /^[a-f0-9]{40}$/i.test(m.web_git_sha || '') && m.web_git_sha===m.candidate_commit &&
     /^[A-Za-z0-9_-]+$/.test(m.candidate_id||'') && m.canonical_repository==='https://github.com/amadiz1988-boop/terminal-arpg.git' &&
-    m.canonical_branch==='main' && typeof m.generated_at==='string' && m.generated_at.length>0 &&
+    m.canonical_branch===(m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
     typeof m.asset_release==='string' && m.asset_release.length>0 && /^[a-f0-9]{64}$/i.test(m.asset_package_sha256||'') && /^[a-f0-9]{64}$/i.test(m.asset_manifest_sha256||''),'COMPLETE_MANIFEST_HEADER_INVALID');
   fail(m.manifest_digest===manifestDigest(m),'MANIFEST_DIGEST_MISMATCH');
   const seen=new Set(),folded=new Set();let total=0;
@@ -115,7 +116,19 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   fail(path.resolve(m.production_root).toLowerCase()===path.resolve(productionRoot).toLowerCase(),'MANIFEST_PRODUCTION_ROOT_MISMATCH');
   fail(git(root,'rev-parse','HEAD')===m.web_git_sha && !git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_NOT_CLEAN_EXACT_SHA');
   fail(git(root,'remote','get-url','origin')===authority.web.repository,'CANONICAL_REMOTE_MISMATCH');
-  if(verifyRemote){const tip=git(root,'ls-remote','--exit-code','origin',authority.web.release_ref).split(/\s/)[0];git(root,'fetch','--no-tags','--no-write-fetch-head','origin',authority.web.release_ref);git(root,'merge-base','--is-ancestor',m.web_git_sha,tip);}
+  const postDebt=m.promotion_mode===POST_DEBT.mode;
+  if(postDebt){
+    fail(git(root,'show','-s','--format=%P',m.web_git_sha)===POST_DEBT.webBefore,'POST_DEBT_WEB_PARENT_INVALID');
+    const changed=git(root,'diff','--name-only',POST_DEBT.webBefore,m.web_git_sha).split(/\r?\n/).filter(Boolean).sort();
+    fail(JSON.stringify(changed)===JSON.stringify([...POST_DEBT.webChangedPaths].sort()),'POST_DEBT_WEB_SOURCE_SCOPE_CHANGED');
+  }
+  if(verifyRemote){
+    const ref=postDebt ? POST_DEBT.webReleaseRef : authority.web.release_ref;
+    const tip=git(root,'ls-remote','--exit-code','origin',ref).split(/\s/)[0];
+    git(root,'fetch','--no-tags','--no-write-fetch-head','origin',ref);
+    if(postDebt)fail(tip===m.web_git_sha,'POST_DEBT_WEB_RELEASE_TIP_CHANGED');
+    else git(root,'merge-base','--is-ancestor',m.web_git_sha,tip);
+  }
   validateAuthority(m,authority);
   const pkg=inspectPrivatePackage(root,m.private_asset_package_root,authority.assets);
   fail(assetReleaseErrors(authority.assets,pkg).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
