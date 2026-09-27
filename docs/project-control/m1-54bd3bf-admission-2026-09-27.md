@@ -1,5 +1,56 @@
 # M1 shutdown successor deployment admission
 
+## Successor 18cc946f: contract closed, deployment admission blocked
+
+Authority: user attachment `bb2928cd-be22-477a-b678-144a328ae947`.
+F to D handoff and D to the same F completion return both succeeded.
+D returned source/component PASS; this is not Production acceptance.
+
+Independently verified on 2026-09-27:
+
+- Local HEAD and live GitHub `refs/heads/codex/m1-start-farm-profile-alignment-v1`:
+  `18cc946fc21ebfaed52b7150c143afcc70351997`.
+- Tree: `48f733681194961514502b7986596f88e9cab001`.
+- Map binary SHA256:
+  `8F09EE3AAB4AF7B9FAD854EAE3EFCAB594B8D3EB5C7B9235260628A633CC27EF`.
+- Materialized command schema SHA256:
+  `0362DE7E4F7E35B4A3807ED73A9D93007BE7ACC556920B13CE9B42E9D9079511`.
+- Existing real-Web default payload diagnostic: PASS, validator exit 0,
+  undeclared fields empty, strict unknown-field validation retained.
+- Existing untracked test output directories preserved and not deployed.
+
+Read-only invocation of the actual `verifyNativeRemote` admission function
+returns `NATIVE_SHA_NOT_APPROVED`. The current governance authority still pins
+`2eae230904970c7368e1d1f8752bf4b1033cb2cd` and `refs/heads/main`.
+This is a mismatch between the newly authorized release and the machine-readable
+admission policy, not withdrawal of the user's deployment authorization.
+
+The candidate is not a descendant of deployed `2eae2309`:
+`git merge-base --is-ancestor <deployed-sha> <candidate-sha>` exits 1.
+`validateNextNativeAmendment` requires `descendant === true`; remote verification
+and manifest/build validation additionally require main. These are separate
+gates: changing the accepted SHA alone cannot admit this release truthfully.
+The existing mandatory V15 suite and build receipt requirements also remain
+unresolved as recorded below. No gate was removed or represented as PASS.
+
+Required next decision is the governance scope for an exact, non-fast-forward
+replacement admission, including its applicable test receipt mapping. Such a
+path must preserve exact source/artifact/config pins, capability coverage,
+rollback, same-owner lease and single-runtime checks. No second deployment
+authorization is requested. No change to gameplay or Native source is needed
+to close the now-passing start_farm contract.
+
+FIRST_BROKEN_TRANSITION = authorized successor -> machine-readable deployment admission
+START_FARM_CONTRACT = PASS / component only
+BIDIRECTIONAL_WORKER_HANDOFF = PASS
+DEPLOYMENT_ADMISSION = BLOCKED / NATIVE_SHA_NOT_APPROVED
+CONTROLLED_DEPLOY = NOT_RUN
+PLAYER_FLOW / BROWSER / NORMAL_STOP = NOT_RUN
+PRODUCTION_TOUCHED = NO
+RUNTIME_RESTARTED = NO
+PLAYER_STATE_MUTATED = NO
+M1_LOCAL_HUNTING_DONE = NO
+
 ## Successor 18eba1e follow-up
 
 Read conditional authority `e8d0937b-8b89-445c-8519-933fdc86955a`.

@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-09-27 F 收到 D start_farm PASS 並核對部署准入
+
+- D 已完成雙向自動交接；F 核對 `18cc946f` 的遠端 ref、tree、binary 與 schema hash，實際 Web 預設 start_farm payload 送入候選 C++ validator 已 PASS，exit 0。此契約斷點已關閉。
+- 既有正式准入函式仍回 `NATIVE_SHA_NOT_APPROVED`：治理資料固定 `2eae2309/main`，且 amendment 限制後繼提交；新候選非該部署版本後繼。需要精確重建 release 的治理准入規則與收據對應，未繞過閘門或撤回既有部署授權。Production、runtime、玩家均未變更；Player/Browser/Stop 尚未執行。詳見 [集中准入紀錄](project-control/m1-54bd3bf-admission-2026-09-27.md)。
+
 ## 2026-09-27 F start_farm 實際 validator 准入
 
 - `18eba1e6` release/binary/schema 雜湊核對通過，三項 Supply command 註冊已補齊。現行 Web 預設 profile 送入候選 C++ validator，start_farm 因 attackDistance、attackMaxDistance 未宣告而回報 unknown_field / invalid_payload，exit 1。新增唯讀可重現診斷，未刪除 Web 欄位、未改 Native、未部署；詳見 [集中准入紀錄](project-control/m1-54bd3bf-admission-2026-09-27.md)。
