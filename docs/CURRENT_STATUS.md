@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 F shutdown successor 准入核對
+
+- `54bd3bf1` exact SHA/tree/binary 核對通過，既有 shutdown gate 已恢復 PASS。39 項 restart restore 與 24 項 Farm target 檢查通過；舊部署准入要求的缺彈 PA safe-block source test 對新候選失敗，來源查不到原契約函式及事件標記。此為 source admission mismatch，未宣稱 live gameplay 失敗。未部署、未重啟、未修改玩家；詳見 [successor 准入紀錄](project-control/m1-54bd3bf-admission-2026-09-27.md)。
+
 ## 2026-09-27 F 重建 Native 部署安全閘門
 
 - 已核對並獲准部署 `fb2c74c1`，但既有部署工具的 `shutdownContract` 對該 exact release 回傳 false：shutdown callback 仍直接執行 PA／玩家／FIFO 操作，缺少 main-thread handoff 與 PA lifecycle stop guard。未放寬閘門、未更改 Native、未觸碰 Production 或玩家狀態；最小 Player-flow 驗收未執行。完整證據及 Native release owner 待處理項目見 [部署安全阻擋](project-control/m1-fb2c74c-shutdown-admission-blocker-2026-09-27.md)。
