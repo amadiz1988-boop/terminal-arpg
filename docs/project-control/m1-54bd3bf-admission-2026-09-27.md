@@ -1,5 +1,50 @@
 # M1 shutdown successor deployment admission
 
+## Successor 18eba1e follow-up
+
+Read conditional authority `e8d0937b-8b89-445c-8519-933fdc86955a`.
+Live remote ref/local HEAD=`18eba1e6ba03bd1cbd360eb8646d1d5746878efd`;
+tree=`9e470b3a6d9c15d3c96ab7c7a8b12dee66ae1c14`.
+Measured map SHA256=`586C0ED35C7D963EDBA2EC729BF08B930A753A4113A4DD5237CE61FE7FEA1E0A`;
+schema artifact SHA256=`95AD5DF2FBECA9ECBD88F017A993EFEDC89BBF206A3714DA6161A993D86A2D1D`.
+These match the handoff. Three Supply command registration gap is CLOSED.
+Exact candidate schema is required; whole old Production schema reuse is not
+authorized by D's three-command compatibility proof.
+
+Executed `scripts/check-m1-release-start-farm-contract.mjs <candidate-root>`.
+It uses real Web defaultCanonicalConfig/resolveFarmExecutionProfile and the
+candidate compiled test_pa_contract.exe, with a unique temporary JSON matrix.
+No server, DB, credentials, fixture mutation or Production write is involved.
+
+Result: validator exit 1, PA_COMMAND_CONTRACT_FAIL 1. Expected valid Web
+start_farm payload was rejected as unknown_field / invalid_payload, with exactly
+`attackDistance` and `attackMaxDistance` undeclared. Both are unconditionally
+produced by current Web resolveFarmExecutionProfile, including defaults 1/1;
+buildCanonicalFarmRules merges that profile into start_farm payload. Candidate
+start_farm has strictUnknownFields=true. The outcome assertion fails while
+class/reason/unknown-field assertions pass. This is an actual component boundary
+failure, not a claim of an executed live Player failure.
+
+First diagnostic attempt exposed a test-harness assumption: unexpected INVALID
+still reads expect.class/reason. Missing those fields caused the diagnostic
+executable to assert. Diagnostic matrix now provides them while still requiring
+PASS, and the rerun exits normally with the single intended outcome failure.
+No map-server was executed or crashed by this test.
+
+FIRST_BROKEN_TRANSITION = Web start_farm payload -> Native schema validation
+NATIVE_VERSION / BINARY / SCHEMA_HASH = PASS
+THREE_SUPPLY_COMMAND_REGISTRATIONS = PASS
+DIRECT_FARM_START_CONTRACT = FAIL
+PRODUCTION_TOUCHED / RUNTIME_RESTARTED / PLAYER_STATE_MUTATED = NO
+LIVE_ACCEPTANCE / BROWSER / NORMAL_STOP = NOT_RUN
+M1_LOCAL_HUNTING_DONE = NO
+
+Other previously recorded optional-field/parser compatibility and governance
+bundle/ref/amendment requirements remain unresolved. Do not infer all start_farm
+fields are compatible merely by adding two declarations: Native parsing and
+execution must match the Web's accepted contract. No Native patch, Web field
+stripping, old-schema implicit reuse or gameplay redesign was performed.
+
 ## Successor 0ac986d follow-up
 
 Authorization attachment `0ef6816d-8540-4582-8131-cc4a11ae0a18` was read.

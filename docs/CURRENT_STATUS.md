@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 F start_farm 實際 validator 准入
+
+- `18eba1e6` release/binary/schema 雜湊核對通過，三項 Supply command 註冊已補齊。現行 Web 預設 profile 送入候選 C++ validator，start_farm 因 attackDistance、attackMaxDistance 未宣告而回報 unknown_field / invalid_payload，exit 1。新增唯讀可重現診斷，未刪除 Web 欄位、未改 Native、未部署；詳見 [集中准入紀錄](project-control/m1-54bd3bf-admission-2026-09-27.md)。
+
 ## 2026-09-27 F ammo successor command 契約核對
 
 - `0ac986d7` exact SHA/tree/binary 與 shutdown、ammo gates 通過。候選 schema 未登錄 Web Supply 流程使用的 configure_supply_policy、prepare_farm_switch、resume_paid_farm_switch；Production schema 有登錄。候選含 processor 不代表 schema 准入通過。尚未建立新 binary 與舊 schema 的相容證據，未部署、未重啟、未改玩家。完整差異與剩餘准入工作集中於 [successor 准入紀錄](project-control/m1-54bd3bf-admission-2026-09-27.md)。
