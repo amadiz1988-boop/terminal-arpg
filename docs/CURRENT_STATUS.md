@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 F 精確非快轉准入
+
+- 使用者明確授權唯一 `2eae2309 → 18cc946f` 替換。部署工具加入精確 tuple、tree、ref、三個 binary 與 schema pin；保留正常快轉及既有安全閘門。16 組真實候選測試通過，唯讀 plan 已 eligible，Native＋schema 回滾完整，同一 F lease 有效。尚待受控部署與最小玩家驗收，詳見 [精確准入紀錄](project-control/m1-exact-non-ff-native-promotion-v1.md)。
+
 ## 2026-09-27 F 收到 D start_farm PASS 並核對部署准入
 
 - D 已完成雙向自動交接；F 核對 `18cc946f` 的遠端 ref、tree、binary 與 schema hash，實際 Web 預設 start_farm payload 送入候選 C++ validator 已 PASS，exit 0。此契約斷點已關閉。

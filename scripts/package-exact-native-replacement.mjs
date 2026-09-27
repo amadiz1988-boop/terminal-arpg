@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// Package the PC-approved D Release artifacts; never rebuild/overwrite them.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { randomUUID, createHash } from 'node:crypto';
+import { EXACT_NATIVE_REPLACEMENT as p, EXACT_RELEASE_SUITE } from '../ops/ro-stack/exact-native-replacement.mjs';
+import { git, verifyNativeRemote, groups, shutdownContract } from '../ops/ro-stack/native-promotion-contract.mjs';
+import { digest, windowsPowerShellEnv } from '../ops/ro-stack/legacy-production-baseline.mjs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const need=(ok,code)=>{if(!ok)throw Error(code);};
+const write=(f,v)=>fs.writeFileSync(f,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n',{flag:'wx'});
+const a=Object.fromEntries(process.argv.slice(2).flatMap((x,i,v)=>x.startsWith('--')?[[x.slice(2),v[i+1]]]:[]));
+async function main(){
+  need(a.output && a.artifacts,'OUTPUT_AND_ARTIFACT_ROOT_REQUIRED');
+  const output=path.resolve(a.output), donor=fs.realpathSync(a.artifacts);
+  const resume=a['resume-before-tests']==='true';
+  need((!fs.existsSync(output) || resume && !fs.existsSync(path.join(output,'tests')) && !fs.existsSync(path.join(output,'build-receipt.json'))) && !output.toLowerCase().startsWith(root.toLowerCase()+path.sep) &&
+    !output.toLowerCase().startsWith('c:\\users\\administrator\\ghost-island-production\\'), 'FRESH_EXTERNAL_OUTPUT_REQUIRED');
+  const authority=JSON.parse(fs.readFileSync(path.join(root,'docs/project-control/production-release-authority.json'))).native;
+  verifyNativeRemote(donor,p.to,authority);
+  need(git(donor,'rev-parse','HEAD')===p.to && git(donor,'rev-parse','HEAD^{tree}')===p.tree &&
+    git(donor,'diff','HEAD','--')==='', 'DONOR_TRACKED_SOURCE_CHANGED');
+  const expected={'login-server.exe':p.loginBinary,'char-server.exe':p.charBinary,'map-server.exe':p.binary};
+  for(const [name,hash] of Object.entries(expected)) need(digest(path.join(donor,name))===hash,'APPROVED_ARTIFACT_CHANGED:'+name);
+  const executionFile=path.join(root,'docs/project-control/m1-18cc-build-execution-evidence.json');
+  const execution=JSON.parse(fs.readFileSync(executionFile));
+  need(execution.exitCode===0 && execution.source_sha===p.to && execution.tool_execution_id==='exec-715c7005-f63c-4088-8135-13e2b8580b51','BUILD_EXECUTION_EVIDENCE_INVALID');
+  fs.mkdirSync(output,{recursive:true});
+  const source=path.join(output,'source');
+  if (!resume) {
+    git(output,'clone','--config','core.autocrlf=true','--no-tags','--single-branch','--branch',p.branch,p.repository,source);
+    git(source,'checkout','--detach',p.to);
+  }
+  // Fetch the previous deployed lineage only for diff/regression evidence.
+  git(source,'fetch','--no-tags','--no-write-fetch-head','origin','refs/heads/main');
+  verifyNativeRemote(source,p.to,authority);
+  need(git(source,'rev-parse','HEAD^{tree}')===p.tree && git(source,'status','--porcelain=v1','--untracked-files=all')==='','CLEAN_EXACT_TREE_REQUIRED');
+  const report=fs.readFileSync(path.join(source,execution.committed_report),'utf8');
+  need(report.includes(p.binary) && report.includes('Full rAthena.sln /t:Rebuild') && report.includes('PASS'),'COMMITTED_BUILD_REPORT_MISSING');
+  for(const [name,hash] of Object.entries(expected)){
+    if (!resume) fs.copyFileSync(path.join(donor,name),path.join(source,name),fs.constants.COPYFILE_EXCL);
+    need(digest(path.join(source,name))===hash,'PACKAGE_BINARY_CHANGED');
+  }
+  const contract='conf/persistent_agent_commands.json';
+  need(digest(path.join(source,contract))===p.schema && git(source,'rev-parse','HEAD:'+contract)===p.schemaBlob,'MATERIALIZED_SCHEMA_CHANGED');
+  const normalized=fs.readFileSync(path.join(source,contract),'utf8').replace(/\r\n/g,'\n');
+  need(createHash('sha256').update(normalized).digest('hex').toUpperCase()===p.schemaGitHash &&
+    JSON.parse(normalized).contractVersion===1,'SCHEMA_BLOB_OR_VERSION_CHANGED');
+  write(path.join(output,'build-execution.json'),execution);
+  fs.copyFileSync(path.join(source,execution.committed_report),path.join(output,'committed-build-report.md'),fs.constants.COPYFILE_EXCL);
+  const testDir=path.join(output,'tests');fs.mkdirSync(testDir);
+  const suites=[];
+  async function run(id,cmd,args){
+    const logName=String(suites.length).padStart(2,'0')+'-'+path.basename(id).replace(/[^a-z0-9.-]/gi,'_')+'.log';
+    const logFile=path.join(testDir,logName),fd=fs.openSync(logFile,'wx');
+    console.log('RUN '+id);
+    let code;
+    try{code=await new Promise((resolve,reject)=>{
+      const child=spawn(cmd,args,{cwd:source,windowsHide:true,env:windowsPowerShellEnv(),stdio:['ignore',fd,fd]});
+      const timer=setTimeout(()=>{child.kill();reject(Error('BOUNDED_SUITE_TIMEOUT:'+id));},600000);
+      child.on('error',e=>{clearTimeout(timer);reject(e);});child.on('exit',c=>{clearTimeout(timer);resolve(c);});
+    });}finally{fs.closeSync(fd);}
+    need(code===0,'SUITE_FAILED:'+id+':'+logFile);
+    suites.push({test_suite:id,result:'PASS',receipt:{path:'tests/'+logName,sha256:digest(logFile)}});
+    console.log('PASS '+id);
+  }
+  for(const id of new Set(Object.values(groups))){
+    const file=id==='C++ M1 supply policy'?'tools/pa-command-contract/build-and-test-m1-supply-policy.ps1':id;
+    need(fs.existsSync(path.join(source,file)),'REQUIRED_SUITE_MISSING:'+file);
+    await run(id,file.endsWith('.mjs')?'node':'powershell.exe',file.endsWith('.mjs')?[file]:['-NoProfile','-ExecutionPolicy','Bypass','-File',file]);
+  }
+  const additional=[
+    'tools/pa-command-contract/build-and-test-start-farm-profile.ps1',
+    'tools/pa-command-contract/test-start-farm-web-contract.mjs',
+    'tools/pa-command-contract/test-m1-schema-alignment.mjs',
+    'tools/pa-command-contract/test-m1-reconstructed-release.mjs',
+    'tools/pa-shutdown-handoff/build-and-test-shutdown-handoff.ps1',
+    'tools/pa-supply-recovery/test-supply-recovery.mjs',
+    'tools/pa-command-contract/build-and-test-ammo-block.ps1',
+  ];
+  for(const file of additional) await run(file,file.endsWith('.mjs')?'node':'powershell.exe',
+    file.endsWith('.mjs')?[file,...(file.endsWith('test-start-farm-web-contract.mjs')?[root]:
+      file.endsWith('test-m1-schema-alignment.mjs')?[path.join(root,'ops/ro-stack/dashboard.mjs')]:[])]:['-NoProfile','-ExecutionPolicy','Bypass','-File',file]);
+  need(shutdownContract(source),'SHUTDOWN_CONTRACT_FAILED');
+  // Preserve newly generated untracked test evidence outside the clean source.
+  // Never remove any file from the original D checkout.
+  const generated=git(source,'ls-files','--others','--exclude-standard').split(/\r?\n/).filter(Boolean);
+  for(const file of generated){
+    need(/^tools\/[a-z0-9-]+\/out\/[a-zA-Z0-9_./-]+$/.test(file),'UNEXPECTED_UNTRACKED_FILE:'+file);
+    const from=path.resolve(source,file),to=path.resolve(output,'generated-test-evidence',file);
+    need(from.startsWith(source+path.sep) && to.startsWith(path.join(output,'generated-test-evidence')+path.sep) &&
+      fs.lstatSync(from).isFile(),'GENERATED_PATH_INVALID');
+    fs.mkdirSync(path.dirname(to),{recursive:true});fs.renameSync(from,to);
+  }
+  need(git(source,'status','--porcelain=v1','--untracked-files=all')==='' && git(source,'rev-parse','HEAD')===p.to,'SOURCE_CHANGED_AFTER_TESTS');
+  const pin=file=>({path:file,sha256:digest(path.join(output,file))});
+  write(path.join(output,'tests/exact-release-contracts.json'),{result:'PASS',
+    marker:'EXACT_M1_REQUIRED_CONTRACTS_PASS',native_git_sha:p.to,source_tree:p.tree,
+    suites:suites.map(x=>({test_suite:x.test_suite,receipt:x.receipt})),
+    web_source_sha:git(root,'rev-parse','HEAD'),web_source_clean:git(root,'diff','HEAD','--','ops/ro-stack/dashboard.mjs','ops/ro-stack/dashboard','ops/ro-stack/persistent-agent')==='',
+    scope:'Current M1 executor and security coverage. Retired storage/economy fixture behaviors are not reintroduced.'});
+  const extra={test_suite:EXACT_RELEASE_SUITE,result:'PASS',receipt:pin('tests/exact-release-contracts.json')};
+  const receipt={schema_version:'native-build-v1',build_id:'approved-artifact-'+randomUUID(),built_at:'SEE_CAPTURED_BUILD_EXECUTION',
+    packaged_at:new Date().toISOString(),native_git_sha:p.to,source_tree:p.tree,canonical_repository:p.repository,canonical_branch:p.branch,
+    build_configuration:'Release x64',toolchain:{version:'MSBuild 2022 BuildTools; captured successful D execution'},
+    binary_path:'source/map-server.exe',binary_sha256:p.binary,artifacts:Object.entries(expected).map(([path,sha256])=>({path,sha256})),
+    config_artifacts:[{source_path:contract,candidate_package_path:'source/'+contract,source_git_sha:p.to,source_blob_oid:p.schemaBlob,sha256:p.schema}],
+    source_root:source,source_tree_state:'CLEAN',tests_run:[...suites,extra],tests_result:'PASS',
+    build_log:pin('build-execution.json'),build_evidence_kind:execution.evidence_kind,committed_build_report:pin('committed-build-report.md'),
+    provenance_model:'SOURCE_SHA_LOCKED_REBUILD',rebuild_executed_by:'D',rebuilt_by_packager:false};
+  write(path.join(output,'build-receipt.json'),receipt);
+  console.log(JSON.stringify({result:'PASS',build_receipt:path.join(output,'build-receipt.json'),sha256:digest(path.join(output,'build-receipt.json')),suites:suites.length,production_mutated:false}));
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1;});

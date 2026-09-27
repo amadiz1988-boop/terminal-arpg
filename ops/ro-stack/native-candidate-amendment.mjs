@@ -13,6 +13,7 @@ import { nativeReceiptValid, activeNativeReceiptPath, equalHash, git, pinned, ve
   verifyNativeRemote, shutdownContract, sourceBody, groups } from './native-promotion-contract.mjs';
 import { validateIncidentRecovery } from './native-incident-recovery-gate.mjs';
 import { replaceContractImage, restoreContractPreimage } from './native-runtime-contract-artifact.mjs';
+import { EXACT_NATIVE_REPLACEMENT as exact, exactReplacementArtifacts, exactReplacementTransition } from './exact-native-replacement.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const governanceRoot = path.resolve(here, '../..');
@@ -420,6 +421,17 @@ export async function deployAmendedNative({ root, owner, leaseId, adapter, now =
   check(equalHash(digest(file), a.candidate_manifest_sha256), 'CANDIDATE_MANIFEST_TAMPERED');
   const m = readJson(file), base = path.dirname(file), b = readJson(pinned(base, m.build_receipt));
   check(m.native_git_sha === policy.new_sha && b.native_git_sha === m.native_git_sha, 'CANDIDATE_SHA_MISMATCH');
+  if (policy.reason === exact.reason || m.native_git_sha === exact.to) {
+    check(exactReplacementArtifacts(b, m) && exactReplacementTransition({
+      previousSha: policy.old_sha, newSha: policy.new_sha, scope: exact.scope,
+      reason: policy.reason, owner, leaseId, lease, sourceDiff: m.diff_audit,
+      candidateManifest: m }), 'EXACT_NATIVE_REPLACEMENT_INVALID');
+    const authority = readJson(path.join(governanceRoot, 'docs/project-control/production-release-authority.json')).native;
+    verifyNativeRemote(b.source_root, m.native_git_sha, authority);
+    check(git(b.source_root, 'rev-parse', 'HEAD') === exact.to &&
+      git(b.source_root, 'rev-parse', 'HEAD^{tree}') === exact.tree &&
+      git(b.source_root, 'status', '--porcelain=v1', '--untracked-files=all') === '', 'EXACT_NATIVE_SOURCE_CHANGED');
+  }
   check(b.artifacts.every(x => equalHash(digest(boundedPath(b.source_root, x.path)), x.sha256)), 'CANDIDATE_BINARY_CHANGED');
   for (const item of m.lifecycle_files) pinned(root, item);
   const current = currentNativeStage(root, lease, pending, policy.old_sha);
@@ -431,7 +443,7 @@ export async function deployAmendedNative({ root, owner, leaseId, adapter, now =
       equalHash(digest(boundedPath(base, saved.path)), item.sha256))),
   'INTERMEDIATE_ROLLBACK_NOT_READY');
   const config = m.config_deployment;
-  check(!['M1_MOROCC_NOOP_DEATH_MAINTENANCE_V1', 'M1_SAVED_TOWN_NOOP_VALIDATOR_V1'].includes(policy.reason) || config,
+  check(!['M1_MOROCC_NOOP_DEATH_MAINTENANCE_V1', 'M1_SAVED_TOWN_NOOP_VALIDATOR_V1', exact.reason].includes(policy.reason) || config,
     'NATIVE_CONFIG_DEPLOYMENT_REQUIRED');
   if (config) check(config.text_transform === 'NONE' &&
     config.source_path === 'conf/persistent_agent_commands.json' &&
@@ -540,6 +552,10 @@ export async function deployAmendedNative({ root, owner, leaseId, adapter, now =
       native_git_sha: m.native_git_sha, native_build_sha256: m.binary_sha256, build_receipt_sha256: m.build_receipt.sha256,
       candidate_manifest_sha256: String(a.candidate_manifest_sha256).toUpperCase(), previous_binary_sha256: String(oldMap.sha256).toUpperCase(),
       new_binary_sha256: m.binary_sha256, previous_binaries: current.receipt.artifacts, artifacts,
+      ...(policy.reason === exact.reason ? { promotion_mode: exact.mode,
+        promotion_from_sha: exact.from, promotion_to_sha: exact.to,
+        production_source_ref: exact.ref, production_source_tree: exact.tree,
+        deployed_schema_provenance_sha: exact.to } : {}),
       ...(config ? { config_artifacts: [{ source_path: config.source_path, path: config.production_path,
         sha256: config.sha256, preimage_sha256: config.preimage_sha256,
         rollback_path: rel(root, path.join(archive, 'stage', 'contract-preimage.json')) }] } : {}),

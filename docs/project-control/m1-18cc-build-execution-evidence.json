@@ -1,0 +1,16 @@
+{
+  "evidence_kind": "CAPTURED_CODEX_TOOL_EXECUTION_NOT_RAW_MSBUILD_LOG",
+  "source_thread_id": "01a0b880-d55b-7662-9147-8fe26bcd6522",
+  "tool_execution_id": "exec-715c7005-f63c-4088-8135-13e2b8580b51",
+  "command": "MSBuild.exe rAthena.sln /t:Rebuild /p:Configuration=Release /p:Platform=x64 /m:4 /nologo /v:quiet /clp:ErrorsOnly",
+  "cwd": "C:\\Users\\Administrator\\source\\ghost-island-rathena-m1-ammo-safe-block-release-v1",
+  "status": "completed",
+  "exitCode": 0,
+  "durationMs": 138232,
+  "raw_build_log_file": null,
+  "source_sha": "18cc946fc21ebfaed52b7150c143afcc70351997",
+  "source_binding": "D completion handoff: full rebuild followed by unchanged Native source, exact committed report and GitHub tree. F independently checks tracked source equality and all artifact hashes before packaging.",
+  "committed_report": "tools/pa-command-contract/M1-START-FARM-PROFILE-ALIGNMENT.md",
+  "excluded_failed_execution": "exec-f2273c60-cd11-4c9d-95d9-00b79738e8d0",
+  "limitation": "Build preceded release documentation commit. No claim that a fresh rebuild reproduces identical PE bytes. This receipt captures existing successful build evidence; it is not a newly executed build."
+}

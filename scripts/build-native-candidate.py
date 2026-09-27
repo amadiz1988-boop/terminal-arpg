@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'amadiz1988-boop/ghost-island-rathena'
 URL = 'https://github.com/' + REPO + '.git'
+EXACT_SHA = '18cc946fc21ebfaed52b7150c143afcc70351997'
 
 
 def require(ok, code):
@@ -62,11 +63,15 @@ def remote_metadata():
 
 def execute(args):
     authority = read(ROOT / 'docs/project-control/production-release-authority.json')['native']
-    require(args.sha == authority['accepted_source_sha'] and authority['github_repository'] == URL,
+    replacement = args.sha == EXACT_SHA
+    require((args.sha == authority['accepted_source_sha'] or replacement) and authority['github_repository'] == URL,
             'NATIVE_SHA_NOT_APPROVED')
     metadata = remote_metadata()
     if args.verify_remote_only:
         return metadata
+    # This approval pins the existing D Release bytes. A fresh PE build is not
+    # automatically the same approved artifact; use the exact-artifact packager.
+    require(not replacement, 'EXACT_APPROVED_ARTIFACT_PACKAGE_REQUIRED')
     require(bool(args.output), 'OUTPUT_REQUIRED')
     dest = Path(args.output).resolve()
     production = Path(r'C:\Users\Administrator\ghost-island-production\ro-stack').resolve()

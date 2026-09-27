@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { boundedPath, digest, FIRST_PROMOTION, legacyIdentity, readJson } from './legacy-production-baseline.mjs';
 import { activeNativeReceiptPath, equalHash, nativeReceiptValid } from './native-promotion-contract.mjs';
+import { EXACT_NATIVE_REPLACEMENT as exact, exactReplacementTransition } from './exact-native-replacement.mjs';
 
 export const HISTORICAL_NATIVE_AMENDMENT = Object.freeze({
   oldSha: 'a4c736d865eeedca398aad97aeff1c1036f2dc39',
@@ -264,6 +265,7 @@ export const M1_ATTACK_RESOLUTION_OBSERVABILITY_AMENDMENT = Object.freeze({
   ]),
 });
 export const APPROVED_NATIVE_AMENDMENTS = Object.freeze([
+  Object.freeze({ reason: exact.reason, scope: exact.scope, sourcePaths: Object.freeze([]) }),
   M1_SECOND_NATIVE_AMENDMENT, M1_INVENTORY_MAINTENANCE_NATIVE_AMENDMENT,
   M1_INVENTORY_PROJECTION_CORRECTION, M1_FARM_WORLD_TELEPORT_SPAWN_CORRECTION,
   M1_START_FARM_SUPPLY_CONTRACT_CORRECTION, M1_AUTO_FARM_QUARANTINE_RECOVERY_CORRECTION,
@@ -351,6 +353,9 @@ export function validateNativeAmendmentHistory(root, lease, pending) {
       'HISTORICAL_NATIVE_AMENDMENT_CHANGED');
     } else {
       const approvedEntry = approvedNativeAmendment(entry.reason);
+      if (entry.reason === exact.reason) require(entry.old_native_git_sha === exact.from &&
+        entry.new_native_git_sha === exact.to && audit.source_diff?.source_tree === exact.tree &&
+        equalHash(audit.source_diff?.sha256, exact.diffHash), 'EXACT_NATIVE_HISTORY_CHANGED');
       require(audit.schema_version === 'native-candidate-amendment-v2' &&
         !!approvedEntry && audit.approved_scope === approvedEntry.scope &&
         audit.rollback_target === entry.old_native_git_sha &&
@@ -422,14 +427,14 @@ export function validateNextNativeAmendment(root, input) {
     previousSha === pending.native_git_sha, 'PREVIOUS_NATIVE_CANDIDATE_MISMATCH');
   require(SHA.test(newSha ?? '') && newSha !== previousSha &&
     !history.some(entry => entry.new_native_git_sha === newSha) &&
-    githubReachable === true && descendant === true,
+    githubReachable === true && (descendant === true || exactReplacementTransition(input)),
   'NEW_NATIVE_CANDIDATE_NOT_REACHABLE');
   const approved = approvedNativeAmendment(reason);
   require(!!approved && scope === approved.scope &&
     !history.some(entry => entry.reason === reason), 'NATIVE_AMENDMENT_REASON_UNAPPROVED');
   require(sourceDiff?.scope === scope && Array.isArray(sourceDiff.files) &&
     sourceDiff.files.length > 0 && new Set(sourceDiff.files).size === sourceDiff.files.length &&
-    sourceDiff.files.every(file => approved.sourcePaths.includes(file)),
+    (exactReplacementTransition(input) || sourceDiff.files.every(file => approved.sourcePaths.includes(file))),
   'NATIVE_AMENDMENT_DIFF_OUT_OF_SCOPE');
   require(regressionPassed === true && rollbackReady === true && runtimeMatchesDeployed === true,
     'NATIVE_AMENDMENT_EVIDENCE_INCOMPLETE');

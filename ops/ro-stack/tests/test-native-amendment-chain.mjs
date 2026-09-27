@@ -27,6 +27,7 @@ import { HISTORICAL_NATIVE_AMENDMENT as old, M1_SECOND_NATIVE_AMENDMENT as polic
   validateNativeAmendmentHistory, validateHistoricalNativeAnchor, validateNextNativeAmendment,
   applyNextNativeAmendment, deployedNativeRuntimeMatches } from '../native-amendment-chain.mjs';
 import { retirementDecision } from '../native-candidate-amendment.mjs';
+import { EXACT_NATIVE_REPLACEMENT as exact } from '../exact-native-replacement.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex').toUpperCase();
 const owner = 'F｜M1 最終整合', leaseId = '869f1725-dbd0-452d-b9dd-37ee79cc3f9a';
@@ -175,6 +176,45 @@ function deployedSecond(x) {
   x.put('.local/ro-stack/first-github-first-promotion.pending.json', pending);
   return { lease, pending, second };
 }
+function exactInput(x) {
+  x.input.newSha = exact.from;
+  x.input.candidateManifest.native_git_sha = exact.from;
+  x.put('build/new.json', x.input.candidateManifest);
+  x.input.candidateManifestSha256 = hash(fs.readFileSync(x.plan.candidateManifestPath));
+  applyNextNativeAmendment(x.root, x.plan);
+  const lease=JSON.parse(fs.readFileSync(x.files.lease)), pending=JSON.parse(fs.readFileSync(x.files.pending));
+  const receipt=x.nativeReceipt(exact.from,exact.from.slice(0,12),'predecessor',x.input.candidateManifestSha256);
+  lease.active_native_candidate={...lease.active_native_candidate,deployed:true,deploy_receipt:receipt.path};
+  pending.active_native_candidate=lease.active_native_candidate;
+  lease.native_deploy_git_sha=pending.native_git_sha=exact.from;
+  lease.native_candidate_manifest_sha256=x.input.candidateManifestSha256;
+  pending.native_receipt_path=receipt.path;pending.native_receipt_sha256=receipt.sha256;
+  const manifest={native_git_sha:exact.to,binary_sha256:exact.binary,
+    config_deployment:{source_git_sha:exact.to,sha256:exact.schema},
+    amendment_of:{native_git_sha:exact.from,reason:exact.reason,candidate_manifest_sha256:x.input.candidateManifestSha256},
+    rollback_reference:{intermediate_rollback:{native_git_sha:exact.from}}};
+  const file=x.put('build/exact.json',manifest);
+  return {...x.input,lease,pending,previousSha:exact.from,newSha:exact.to,reason:exact.reason,scope:exact.scope,
+    candidateManifest:manifest,candidateManifestSha256:hash(fs.readFileSync(file)),descendant:false,
+    previousReceiptSha256:receipt.sha256,
+    sourceDiff:{scope:exact.scope,files:['src/map/persistent_agent.cpp'],source_tree:exact.tree,sha256:exact.diffHash}};
+}
+test('exact non-FF candidate reaches real amendment validator with intact history',x=>{
+  assert.equal(validateNextNativeAmendment(x.root,exactInput(x)).history.length,2);
+});
+for(const [name,mutate] of [
+  ['different target',i=>{i.newSha='f'.repeat(40);}],
+  ['different predecessor',i=>{i.previousSha='f'.repeat(40);}],
+  ['binary mismatch',i=>{i.candidateManifest.binary_sha256='F'.repeat(64);}],
+  ['schema mismatch',i=>{i.candidateManifest.config_deployment.sha256='F'.repeat(64);}],
+  ['unreachable remote',i=>{i.githubReachable=false;}],
+  ['incomplete rollback',i=>{i.rollbackReady=false;}],
+  ['released lease',i=>{i.lease.status='RELEASED';}],
+  ['failed regression',i=>{i.regressionPassed=false;}],
+  ['wrong diff',i=>{i.sourceDiff.sha256='F'.repeat(64);}],
+]) test('exact amendment denies '+name,x=>{
+  const input=exactInput(x);mutate(input);assert.throws(()=>validateNextNativeAmendment(x.root,input));
+});
 function thirdInputFor(x, reason, files) {
   const { lease, pending, second } = deployedSecond(x);
   const selected = reason === inventory.reason ? inventory : policy;

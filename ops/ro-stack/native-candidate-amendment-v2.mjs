@@ -2,7 +2,7 @@
 // Same-lease M1 amendment after the immutable shutdown-race candidate.
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { boundedPath, digest, readJson, FIRST_PROMOTION, windowsPowerShellEnv } from './legacy-production-baseline.mjs';
@@ -13,6 +13,7 @@ import { M1_SECOND_NATIVE_AMENDMENT, approvedNativeAmendment, validateHistorical
   validateNextNativeAmendment, applyNextNativeAmendment,
   deployedNativeRuntimeMatches } from './native-amendment-chain.mjs';
 import { INCIDENT, validateIncidentRecovery } from './native-incident-recovery-gate.mjs';
+import { EXACT_NATIVE_REPLACEMENT as exact, exactReplacementTuple, EXACT_RELEASE_SUITE, EXACT_REQUIRED_SUITES } from './exact-native-replacement.mjs';
 
 // The approved reason selects the exact source scope; default keeps the
 // historical second amendment invocation unchanged.
@@ -32,14 +33,31 @@ const files = root => ({ lease: boundedPath(root, '.local/ro-stack/production-de
   pending: boundedPath(root, '.local/ro-stack/first-github-first-promotion.pending.json'),
   state: boundedPath(root, '.local/ro-stack/production-deployment-state.json') });
 const sourceDiff = (src, previous, next) => {
+  if (approved.reason === exact.reason) {
+    need(exactReplacementTuple(previous, next, approved.scope) &&
+      git(src, 'rev-parse', `${next}^{tree}`) === exact.tree, 'EXACT_NATIVE_TUPLE_REQUIRED');
+    const diff = git(src, 'diff', '--name-status', '--no-renames', previous, next).replace(/\r\n/g, '\n') + '\n';
+    const sha256 = createHash('sha256').update(diff).digest('hex').toUpperCase();
+    need(sha256 === exact.diffHash, 'EXACT_NATIVE_DIFF_CHANGED');
+    return { scope: exact.scope, files: diff.trim().split('\n').map(row => row.split('\t')[1]).sort(),
+      source_tree: exact.tree, sha256, promotion_mode: exact.mode };
+  }
   git(src, 'merge-base', '--is-ancestor', previous, next);
   const names = git(src, 'diff', '--name-only', previous, next).split(/\r?\n/).filter(Boolean).sort();
   need(names.length > 0 && names.every(name => approved.sourcePaths.includes(name)), 'NATIVE_AMENDMENT_DIFF_OUT_OF_SCOPE');
   return { scope: approved.scope, files: names };
 };
 const configDeployment = (buildRoot, prod, authority, build) => {
-  if (!['M1_MOROCC_NOOP_DEATH_MAINTENANCE_V1', 'M1_SAVED_TOWN_NOOP_VALIDATOR_V1'].includes(approved.reason)) return null;
-  const pin = authority.deployment_provenance, item = build.config_artifacts?.[0];
+  if (!['M1_MOROCC_NOOP_DEATH_MAINTENANCE_V1', 'M1_SAVED_TOWN_NOOP_VALIDATOR_V1', exact.reason].includes(approved.reason)) return null;
+  const item = build.config_artifacts?.[0];
+  const pin = approved.reason === exact.reason ? {
+    model: 'SOURCE_SHA_LOCKED_REBUILD', text_transform: 'NONE', native_git_sha: exact.to,
+    build_receipt_sha256: digest(path.join(buildRoot, 'build-receipt.json')),
+    map_binary_sha256: exact.binary, config_source_path: 'conf/persistent_agent_commands.json',
+    config_source_blob_oid: exact.schemaBlob, config_candidate_sha256: exact.schema,
+    config_production_path: '.local/ro-stack/rathena/conf/persistent_agent_commands.json',
+    config_production_preimage_sha256: exact.schemaPreimage,
+  } : authority.deployment_provenance;
   const receipt = path.join(buildRoot, 'build-receipt.json');
   need(['GIT_BLOB_PLUS_DEPLOYMENT_BYTES', 'SOURCE_SHA_LOCKED_REBUILD'].includes(pin?.model) &&
     pin.text_transform === 'NONE' &&
@@ -59,6 +77,23 @@ const configDeployment = (buildRoot, prod, authority, build) => {
     preimage_sha256: pin.config_production_preimage_sha256,
     rollback_path: 'intermediate-rollback/persistent_agent_commands.json', text_transform: 'NONE' };
 };
+
+export function verifyExactReleaseSuite(buildRoot, build) {
+  const row = build.tests_run?.find(r => r.test_suite === EXACT_RELEASE_SUITE && r.result === 'PASS');
+  const evidence = readJson(pinned(buildRoot, row?.receipt));
+  need(build.native_git_sha === exact.to && build.source_tree === exact.tree &&
+    evidence.native_git_sha === exact.to && evidence.source_tree === exact.tree &&
+    evidence.result === 'PASS' && evidence.marker === 'EXACT_M1_REQUIRED_CONTRACTS_PASS' &&
+    evidence.web_source_clean === true, 'EXACT_RELEASE_SUITE_INVALID');
+  for (const id of new Set([...Object.values(groups), ...EXACT_REQUIRED_SUITES])) {
+    const test = build.tests_run.find(r => r.test_suite === id && r.result === 'PASS');
+    need(test && evidence.suites.some(r => r.test_suite === id &&
+      r.receipt?.path === test.receipt?.path && equalHash(r.receipt?.sha256, test.receipt?.sha256)),
+    'EXACT_RELEASE_SUITE_MISSING:' + id);
+    pinned(buildRoot, test.receipt);
+  }
+  return row;
+}
 
 // Preparation runs only against a clean GitHub-sourced Native build directory.
 // The build source, authoritative runtime, and immutable receipts stay separate.
@@ -108,6 +143,11 @@ export function prepareNextNativeCandidate({ buildRoot, prod, authority,
     manifestHash: lease.native_candidate_manifest_sha256 }) &&
     current.artifacts.every(item => equalHash(digest(boundedPath(prod, item.path)), item.sha256)),
   'PREVIOUS_NATIVE_RUNTIME_CHANGED');
+  let m1Suite;
+  if (approved.reason === exact.reason) {
+    need(runSuite, 'EXACT_RELEASE_SUITE_REQUIRED');
+    m1Suite = verifyExactReleaseSuite(buildRoot, b);
+  } else {
   const log = path.join(buildRoot, 'tests', 'm1-v15-executor-fixture.log');
   need(runSuite && fs.existsSync(boundedPath(src, SUITE)), 'M1_V15_DIRECT_SUITE_REQUIRED');
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
@@ -124,7 +164,8 @@ export function prepareNextNativeCandidate({ buildRoot, prod, authority,
       output.includes('M1_ECONOMY_TEST_PLAYER_SOURCE_PASS')) &&
     git(src, 'status', '--porcelain=v1', '--untracked-files=all') === '',
   'M1_V15_DIRECT_SUITE_FAILED');
-  const m1Suite = { test_suite: SUITE, result: 'PASS', receipt: { path: 'tests/m1-v15-executor-fixture.log', sha256: digest(log) } };
+  m1Suite = { test_suite: SUITE, result: 'PASS', receipt: { path: 'tests/m1-v15-executor-fixture.log', sha256: digest(log) } };
+  }
   const rollbackDir = path.join(buildRoot, 'intermediate-rollback');
   fs.mkdirSync(rollbackDir);
   const intermediate = current.artifacts.map(item => {
@@ -169,7 +210,7 @@ export function prepareNextNativeCandidate({ buildRoot, prod, authority,
   const manifest = { schema_version: 'native-candidate-v1', candidate_id: 'native-' + randomUUID(),
     native_git_sha: b.native_git_sha, binary_sha256: b.binary_sha256,
     build_receipt: pin('build-receipt.json'), regression: pin('native-regression.json'),
-    canonical_repository: b.canonical_repository, canonical_branch: 'main',
+    canonical_repository: b.canonical_repository, canonical_branch: b.canonical_branch,
     required_database: 'ragnarok', required_runtime_ports: [6901, 6122, 5122, 8788],
     required_openkore_count: 0,
     required_capability_baseline: { path: state.accepted_capability_manifest,
@@ -204,16 +245,22 @@ export function planNextNativeAmendment({ root, owner, leaseId, manifestFile, ma
     webCapabilities: lease.candidate_capabilities || [], webRoot: governanceRoot,
     webSha: git(governanceRoot, 'rev-parse', 'HEAD') });
   const regression = readJson(pinned(buildRoot, manifest.regression));
-  const m1Suite = regression.additional_suites?.find(row => row.test_suite === SUITE && row.result === 'PASS');
+  const selectedSuite = approved.reason === exact.reason ? EXACT_RELEASE_SUITE : SUITE;
+  const m1Suite = regression.additional_suites?.find(row => row.test_suite === selectedSuite && row.result === 'PASS');
   const output = m1Suite && fs.readFileSync(pinned(buildRoot, m1Suite.receipt), 'utf8');
+  if (approved.reason === exact.reason) {
+    const expected = verifyExactReleaseSuite(buildRoot, build);
+    need(m1Suite && equalHash(m1Suite.receipt?.sha256, expected.receipt.sha256), 'EXACT_RELEASE_SUITE_CHANGED');
+  }
   const regressionPassed = inspected.eligible === true && !!output &&
+    (approved.reason === exact.reason ? output.includes('EXACT_M1_REQUIRED_CONTRACTS_PASS') :
     output.includes('M1_SETTINGS_EXECUTOR_TEST_PASS') &&
     output.includes('M1_FIXTURE_SECURITY_TEST_PASS') &&
     (approved.reason !== 'M1_ECONOMY_TEST_PLAYER_V1' ||
-      output.includes('M1_ECONOMY_TEST_PLAYER_SOURCE_PASS'));
+      output.includes('M1_ECONOMY_TEST_PLAYER_SOURCE_PASS')));
   const ir = manifest.rollback_reference?.intermediate_rollback;
   const config = manifest.config_deployment;
-  const configReady = !['M1_MOROCC_NOOP_DEATH_MAINTENANCE_V1', 'M1_SAVED_TOWN_NOOP_VALIDATOR_V1'].includes(approved.reason) ||
+  const configReady = !['M1_MOROCC_NOOP_DEATH_MAINTENANCE_V1', 'M1_SAVED_TOWN_NOOP_VALIDATOR_V1', exact.reason].includes(approved.reason) ||
     (config?.text_transform === 'NONE' && config.source_git_sha === build.native_git_sha &&
       config.source_blob_oid === build.config_artifacts?.[0]?.source_blob_oid &&
       equalHash(config.sha256, build.config_artifacts?.[0]?.sha256) &&
@@ -242,7 +289,7 @@ export function planNextNativeAmendment({ root, owner, leaseId, manifestFile, ma
     promotionId: `${FIRST_PROMOTION}:${pending.started_at}`, candidateManifest: manifest,
     candidateManifestSha256: manifestSha, sourceDiff: diff,
     githubReachable: inspected.eligible === true,
-    descendant: true, regressionPassed, rollbackReady, runtimeMatchesDeployed,
+    descendant: approved.reason !== exact.reason, regressionPassed, rollbackReady, runtimeMatchesDeployed,
     incidentRecovery, incidentEvidence,
     previousReceiptSha256: digest(currentFile),
     tests: { m1_suite: m1Suite?.receipt, native_groups: regression.groups?.length,

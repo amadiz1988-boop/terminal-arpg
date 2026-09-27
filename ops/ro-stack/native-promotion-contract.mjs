@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { boundedPath, digest, readJson, FIRST_PROMOTION, legacyIdentity, verifyLegacyBaseline, pendingPath } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, readManifest, receiptIdentity } from './web-complete-manifest.mjs';
+import { EXACT_NATIVE_REPLACEMENT as exact, exactReplacementSource, exactReplacementArtifacts } from './exact-native-replacement.mjs';
 
 export const NATIVE_REPOSITORY = 'https://github.com/amadiz1988-boop/ghost-island-rathena.git';
 export const nativeReceiptPath = '.local/ro-stack/native-promotion-receipt.json';
@@ -143,10 +144,14 @@ export function git(root, ...args) {
   check(r.status === 0, `GIT_${args[0]}_FAILED`); return r.stdout.trim();
 }
 export function verifyNativeRemote(root, sha, authority) {
-  check(sha === authority.accepted_source_sha && authority.github_repository === NATIVE_REPOSITORY, 'NATIVE_SHA_NOT_APPROVED');
+  const replacement = exactReplacementSource(sha, authority.github_repository, exact.ref);
+  check((sha === authority.accepted_source_sha || replacement) && authority.github_repository === NATIVE_REPOSITORY, 'NATIVE_SHA_NOT_APPROVED');
   check(git(root, 'remote', 'get-url', 'origin') === NATIVE_REPOSITORY, 'NATIVE_REMOTE_INVALID');
-  const tip = git(root, 'ls-remote', '--exit-code', 'origin', 'refs/heads/main').split(/\s/)[0];
-  git(root, 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', 'refs/heads/main');
+  const ref = replacement ? exact.ref : 'refs/heads/main';
+  const tip = git(root, 'ls-remote', '--exit-code', 'origin', ref).split(/\s/)[0];
+  git(root, 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', ref);
+  if (replacement) check(tip === exact.to && git(root, 'cat-file', '-t', sha) === 'commit' &&
+    git(root, 'rev-parse', `${sha}^{tree}`) === exact.tree, 'EXACT_NATIVE_SOURCE_CHANGED');
   git(root, 'merge-base', '--is-ancestor', sha, tip);
   const entry = fileURLToPath(new URL('../../scripts/build-native-candidate.py',import.meta.url));
   const privacy = spawnSync('python',[entry,'--sha',sha,'--verify-remote-only'],{encoding:'utf8',windowsHide:true,timeout:45000});
@@ -196,12 +201,15 @@ export function evaluateNative({ manifest: m, build: b, authority, reachable, so
   artifactsValid, configValid = true, regressionValid, capabilities, rollbackValid, state, lease, owner, leaseId,
   manifestHash, mode = 'precheck', runtime }) {
   const errors = []; const need = (ok, code) => { if (!ok) errors.push(code); };
+  const replacement = m?.native_git_sha === exact.to;
+  const replacementValid = replacement && exactReplacementArtifacts(b, m);
+  if (replacement) need(replacementValid, 'EXACT_NATIVE_REPLACEMENT_INVALID');
   need(m?.schema_version === 'native-candidate-v1' && /^[A-Za-z0-9_-]+$/.test(m.candidate_id || ''), 'NATIVE_MANIFEST_INVALID');
-  need(m?.native_git_sha === authority.accepted_source_sha && /^[a-f0-9]{40}$/.test(m?.native_git_sha || '') && reachable, 'NATIVE_SHA_NOT_CANONICAL');
-  need(m?.canonical_repository === NATIVE_REPOSITORY && m.canonical_branch === 'main', 'NATIVE_REMOTE_INVALID');
+  need((m?.native_git_sha === authority.accepted_source_sha || replacementValid) && /^[a-f0-9]{40}$/.test(m?.native_git_sha || '') && reachable, 'NATIVE_SHA_NOT_CANONICAL');
+  need(m?.canonical_repository === NATIVE_REPOSITORY && m.canonical_branch === (replacement ? exact.branch : 'main'), 'NATIVE_REMOTE_INVALID');
   need(b?.schema_version === 'native-build-v1' && b.build_id && b.built_at && b.toolchain?.version &&
     b.native_git_sha === m.native_git_sha && b.canonical_repository === m.canonical_repository &&
-    b.canonical_branch === 'main' && b.build_configuration === 'Release x64', 'NATIVE_BUILD_RECEIPT_INVALID');
+    b.canonical_branch === (replacement ? exact.branch : 'main') && b.build_configuration === 'Release x64', 'NATIVE_BUILD_RECEIPT_INVALID');
   need(b?.source_tree_state === 'CLEAN' && sourceClean, 'NATIVE_SOURCE_DIRTY');
   need(artifactsValid && equalHash(b?.binary_sha256, m?.binary_sha256), 'NATIVE_BINARY_MISMATCH');
   need(configValid, 'NATIVE_COMMAND_CONTRACT_ARTIFACT_INVALID');
@@ -231,6 +239,8 @@ export function inspectNativeCandidate({ file, sha256, root, state, authority, m
   const buildFile = pinned(base, m.build_receipt), build = readJson(buildFile), buildBase = path.dirname(buildFile);
   check(build.binary_path === 'source/map-server.exe' && path.resolve(build.source_root) === path.join(buildBase, 'source'), 'NATIVE_BUILD_LAYOUT_INVALID');
   const source = build.source_root;
+  if (m.native_git_sha === exact.to) check(git(source, 'rev-parse', 'HEAD^{tree}') === exact.tree &&
+    exactReplacementArtifacts(build, m), 'EXACT_NATIVE_REPLACEMENT_INVALID');
   const reachable = remoteVerifier(source, m.native_git_sha, authority);
   const sourceClean = git(source, 'rev-parse', 'HEAD') === m.native_git_sha && !git(source, 'status', '--porcelain=v1', '--untracked-files=all');
   const artifactsValid = JSON.stringify((build.artifacts || []).map(x => x.path).sort()) === JSON.stringify(['char-server.exe','login-server.exe','map-server.exe']) &&
@@ -247,6 +257,16 @@ export function inspectNativeCandidate({ file, sha256, root, state, authority, m
     equalHash(digest(boundedPath(buildBase, configs[0].candidate_package_path)), configs[0].sha256) &&
     git(source, 'rev-parse', `HEAD:${configs[0].source_path}`) === configs[0].source_blob_oid;
   pinned(buildBase, build.build_log);
+  if (m.native_git_sha === exact.to) {
+    const evidence = readJson(pinned(buildBase, build.build_log));
+    const reportFile = pinned(buildBase, build.committed_build_report);
+    check(evidence.evidence_kind === 'CAPTURED_CODEX_TOOL_EXECUTION_NOT_RAW_MSBUILD_LOG' &&
+      evidence.exitCode === 0 && evidence.source_sha === exact.to &&
+      evidence.tool_execution_id === 'exec-715c7005-f63c-4088-8135-13e2b8580b51' &&
+      fs.readFileSync(reportFile,'utf8').replace(/\r\n/g,'\n').trim() ===
+        git(source,'show',`${exact.to}:tools/pa-command-contract/M1-START-FARM-PROFILE-ALIGNMENT.md`).replace(/\r\n/g,'\n'),
+      'EXACT_BUILD_PROVENANCE_INVALID');
+  }
   const suites = build.tests_run || [];
   check(suites.length > 0 && new Set(suites.map(x => x.test_suite)).size === suites.length, 'NATIVE_TEST_SUITES_INVALID');
   for (const suite of suites) pinned(buildBase, suite.receipt);
