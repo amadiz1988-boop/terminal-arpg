@@ -441,7 +441,9 @@ try {
     if (-not $OwnerTaskId) { throw 'DEPLOYMENT_OWNER_TASK_ID_REQUIRED' }
     $admissionHeader = Read-GovernanceJson $Manifest
     $postDebtFixture = [string]$admissionHeader.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
-    $gate = if ($postDebtFixture) { Join-Path $PSScriptRoot 'post-debt-governed-successor.mjs' } else {
+    $playerLogSuccessor = [string]$admissionHeader.promotion_mode -ceq 'M1_PLAYER_LOG_WEB_SUCCESSOR_V1'
+    $gate = if ($postDebtFixture) { Join-Path $PSScriptRoot 'post-debt-governed-successor.mjs' } elseif ($playerLogSuccessor) {
+      Join-Path $PSScriptRoot 'player-log-web-successor.mjs' } else {
       Join-Path $PSScriptRoot 'production-promotion-gate.mjs' }
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) { throw 'PRODUCTION_PROMOTION_GATE_MISSING' }
     $gateMode = if ($Deploy) { 'deploy' } else { 'precheck' }

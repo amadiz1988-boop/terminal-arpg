@@ -12,7 +12,10 @@ try{
   const postDebt=a['promotion-mode']===POST_DEBT.mode;
   fail(postDebt && a['eol-receipt'] || !git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_DIRTY');
   const authority=readJson(fileURLToPath(new URL('../docs/project-control/production-release-authority.json',import.meta.url)));
-  fail(!a['promotion-mode'] || a['promotion-mode']==='FIRST_GITHUB_FIRST_PROMOTION' || postDebt,'PROMOTION_MODE_INVALID');
+  const playerLogSuccessor=a['promotion-mode']==='M1_PLAYER_LOG_WEB_SUCCESSOR_V1';
+  fail(!a['promotion-mode'] || a['promotion-mode']==='FIRST_GITHUB_FIRST_PROMOTION' || postDebt || playerLogSuccessor,'PROMOTION_MODE_INVALID');
+  if(playerLogSuccessor)fail(a['native-sha']==='ac00001cb53bb013e52712329bbfae4539739380' &&
+    !a['first-evidence'] && !a['native-manifest'] && !a['eol-receipt'],'WEB_ONLY_SUCCESSOR_INPUT_INVALID');
   if(postDebt){
     fail(a['native-sha']===POST_DEBT.nativeAfter,'POST_DEBT_NATIVE_SHA_INVALID');
     fail(git(root,'merge-base','--is-ancestor',POST_DEBT.webBefore,sha)==='','POST_DEBT_WEB_ANCESTRY_INVALID');
@@ -45,8 +48,8 @@ try{
     candidate_root:root,production_root:prod,asset_release:authority.assets.release_tag,asset_package_sha256:authority.assets.package_sha256,
     asset_manifest_sha256:authority.assets.manifest_sha256,private_asset_package_root:fs.realpathSync(a['package-root']),
     file_count:files.length,total_payload_bytes:files.reduce((s,f)=>s+f.size,0),generated_at:'git:'+sha,removed_files:[],files,
-    promotion_mode:postDebt?POST_DEBT.mode:'FIRST_GITHUB_FIRST_PROMOTION',
-    candidate_native_commit:postDebt?POST_DEBT.nativeAfter:authority.native.accepted_source_sha};
+    promotion_mode:postDebt?POST_DEBT.mode:playerLogSuccessor?'M1_PLAYER_LOG_WEB_SUCCESSOR_V1':'FIRST_GITHUB_FIRST_PROMOTION',
+    candidate_native_commit:postDebt?POST_DEBT.nativeAfter:playerLogSuccessor?a['native-sha']:authority.native.accepted_source_sha};
   if(postDebt && a['eol-receipt']){
     const receipt=path.resolve(a['eol-receipt']);
     fail(!receipt.toLowerCase().startsWith(root.toLowerCase()+path.sep) &&
