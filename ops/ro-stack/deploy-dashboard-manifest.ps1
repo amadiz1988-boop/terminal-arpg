@@ -326,11 +326,7 @@ function Invoke-DashboardService([string]$Action) {
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
   $startInfo = [Diagnostics.ProcessStartInfo]::new()
   $startInfo.FileName = (Get-Command pwsh -ErrorAction Stop).Source
-  $startInfo.ArgumentList.Add('-NoProfile')
-  $startInfo.ArgumentList.Add('-File')
-  $startInfo.ArgumentList.Add($service)
-  $startInfo.ArgumentList.Add('-Action')
-  $startInfo.ArgumentList.Add($Action)
+  $startInfo.Arguments = "-NoProfile -File `"$service`" -Action $Action"
   $startInfo.UseShellExecute = $false
   $startInfo.CreateNoWindow = $true
   $startInfo.RedirectStandardOutput = $true

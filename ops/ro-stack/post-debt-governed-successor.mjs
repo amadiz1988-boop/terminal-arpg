@@ -282,6 +282,22 @@ function runWebDeploy(manifestPath){
   return result;
 }
 
+function failedAttemptRecovery(lease,pending){
+  const receiptRel=`.local/ro-stack/post-debt-failed-attempt-recovery-${lease.lease_id}.json`;
+  const recovery=readJson(file(receiptRel));
+  check(recovery.state==='RECOVERABLE_AFTER_FAILED_ATTEMPT_NO_WEB_FILE_MUTATION' &&
+    recovery.transaction_id===pending.lease_id && recovery.lease_id===lease.lease_id &&
+    recovery.lease_owner===owner && recovery.attempt_1?.web_file_mutation_count===0 &&
+    recovery.attempt_1?.rollback_result==='FAILED' &&
+    recovery.baseline_verification?.web_file_hash_matches===5747 &&
+    recovery.baseline_verification?.web_file_count===5747 &&
+    recovery.baseline_verification?.current_web_git_sha===p.webBefore &&
+    recovery.baseline_verification?.current_native_git_sha===p.nativeAfter &&
+    hash(file(recovery.attempt_1.failure_receipt))===recovery.attempt_1.failure_receipt_sha256,
+  'POST_DEBT_FAILED_ATTEMPT_RECOVERY_INVALID');
+  return {path:receiptRel,sha256:hash(file(receiptRel)),attempt:recovery.attempt_1};
+}
+
 export function resumeWebContext({manifest,lease,pending,nativeReceipt,webProvenance}){
   check(lease.status==='ACTIVE' && lease.owner_task_id===owner &&
     lease.generation==='POST_DEBT_SUCCESSOR' && pending.lease_id===lease.lease_id &&
@@ -299,7 +315,7 @@ export function resumeWebContext({manifest,lease,pending,nativeReceipt,webProven
       after:nativeReceipt.runtime_health}};
 }
 
-async function finalize(plan,transaction,nativeResult,webResult){
+async function finalize(plan,transaction,nativeResult,webResult,recovery=null){
   const lease=readJson(file(leaseRel)),pending=readJson(file(pendingRel)),state=readJson(file(stateRel));
   check(lease.lease_id===transaction.lease.lease_id && lease.status==='ACTIVE' &&
     pending.native_stage==='COMPLETE' && pending.web_stage==='PENDING' &&
@@ -331,6 +347,9 @@ async function finalize(plan,transaction,nativeResult,webResult){
     web_provenance:plan.webProvenance,native_deployment_receipt:{path:nativeResult.receiptRel,
       sha256:hash(file(nativeResult.receiptRel))},
     web_deployment_receipt:webReference.web_deployment_receipt,
+    ...(recovery ? {failed_attempt_recovery:{path:recovery.path,sha256:recovery.sha256},
+      web_stage_attempts:[{ordinal:1,...recovery.attempt},
+        {ordinal:2,result:'SUCCESS',web_deployment_receipt:webReference.web_deployment_receipt}]} : {}),
     web_build_manifest:{path:path.relative(production,path.join(path.dirname(webReceiptPath),'manifest.json')).replaceAll('\\','/'),
       sha256:hash(path.join(path.dirname(webReceiptPath),'manifest.json'))},
     rollback:{native:pending.rollback_native,web:webReceiptRel,
@@ -366,15 +385,21 @@ export async function execute({manifestPath}){
   return finalize(plan,transaction,nativeResult,webResult);
 }
 
-export async function resumeWeb({manifestPath}){
+async function resumeWebPlan({manifestPath}){
   await webGate({manifestPath,mode:'precheck',requestOwner:owner});
   const manifest=readManifest(manifestPath),lease=readJson(file(leaseRel)),
     pending=readJson(file(pendingRel)),nativeReceipt=readJson(file(pending.native_receipt));
   const webProvenance=provenance(path.resolve(manifest.candidate_root),webRemote,
     p.webReleaseRef,manifest.web_git_sha);
   const context=resumeWebContext({manifest,lease,pending,nativeReceipt,webProvenance});
+  const recovery=failedAttemptRecovery(lease,pending);
+  return {context,recovery,leaseId:lease.lease_id};
+}
+
+export async function resumeWeb({manifestPath}){
+  const {context,recovery}=await resumeWebPlan({manifestPath});
   const webResult=runWebDeploy(manifestPath);
-  return finalize(context.plan,context.transaction,context.nativeResult,webResult);
+  return finalize(context.plan,context.transaction,context.nativeResult,webResult,recovery);
 }
 
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
@@ -394,6 +419,10 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
         runtime:r.runtime.pids,production_touched:false}));
     }else if(a.action==='execute' && a.execute==='true'){
       console.log(JSON.stringify(await execute({manifestPath:a.manifest})));
+    }else if(a.action==='resume-web-precheck'){
+      const r=await resumeWebPlan({manifestPath:a.manifest});
+      console.log(JSON.stringify({eligible:true,lease_id:r.leaseId,recovery_receipt_sha256:r.recovery.sha256,
+        web_stage_attempt:2,production_touched:false}));
     }else if(a.action==='resume-web' && a.execute==='true'){
       console.log(JSON.stringify(await resumeWeb({manifestPath:a.manifest})));
     }else throw Error('ARGUMENTS_REQUIRED');
