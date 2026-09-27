@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { SOURCE_ROOT_EXCEPTION as e, CANONICAL_ROOT, classifyRoot,
+import { SOURCE_ROOT_EXCEPTION as e, HEALTH_FIXTURE_SOURCE_ROOT_EXCEPTION as health, CANONICAL_ROOT, classifyRoot,
   exceptionRequestReason, exceptionSnapshotReason, nativeSourceAuthorityPreflight
 } from '../native-source-authority-preflight.mjs';
 
@@ -47,11 +47,39 @@ await test('CLI unknown/partial tuple fails closed', () => {
   assert.equal(out.status, 1);
   assert.equal(JSON.parse(out.stdout).REASON, 'SOURCE_ROOT_EXCEPTION_ID_MISMATCH');
 });
-await test('real exact release root authenticated read-only admission', async () => {
+await test('historical exception cannot admit the current release head', async () => {
   const result = await nativeSourceAuthorityPreflight(request);
-  assert.equal(result.NATIVE_SOURCE_AUTHORITY_PREFLIGHT, 'PASS', JSON.stringify(result));
-  assert.equal(result.SOURCE_ROOT_EXCEPTION_VALID, true);
+  assert.equal(result.NATIVE_SOURCE_AUTHORITY_PREFLIGHT, 'FAIL', JSON.stringify(result));
+  assert.equal(result.REASON, 'SOURCE_ROOT_EXCEPTION_HEAD_MISMATCH');
   assert.equal(result.CANONICAL_PATH, CANONICAL_ROOT);
+  assert.equal(result.GLOBAL_CANONICAL_NATIVE_SOURCE_CHANGED, false);
+});
+const healthRequest = { root: health.root, exceptionId: health.id,
+  workline: health.workline, baton: health.baton, expectedHead: health.base };
+const healthSnapshot = { ...snapshot, head: health.base };
+await test('health fixture exact accepted-entry tuple', () => {
+  assert.equal(exceptionSnapshotReason(healthRequest, healthSnapshot), null);
+  assert.equal(exceptionRequestReason(healthRequest), null);
+});
+for (const [field, value] of [['exceptionId', e.id], ['workline', e.workline],
+  ['baton', 'OTHER'], ['root', `${health.root}-sibling`], ['expectedHead', '']]) {
+  await test(`health fixture denies mismatched ${field}`, () =>
+    assert.ok(exceptionRequestReason({ ...healthRequest, [field]: value })));
+}
+const healthSuccessor = 'b'.repeat(40);
+const healthCommit = { sha: healthSuccessor, parent: health.base, trailers:
+  `Workline-Id: ${health.workline}\nProject-Control-Baton: ${health.baton}\nSource-Root-Exception: ${health.id}` };
+await test('health fixture exact attested successor', () =>
+  assert.equal(exceptionSnapshotReason({ ...healthRequest, expectedHead: healthSuccessor },
+    { ...healthSnapshot, head: healthSuccessor, commits: [healthCommit] }), null));
+await test('health fixture denies untrailerered successor', () =>
+  assert.equal(exceptionSnapshotReason({ ...healthRequest, expectedHead: healthSuccessor },
+    { ...healthSnapshot, head: healthSuccessor, commits: [{ ...healthCommit, trailers: '' }] }),
+  'SOURCE_ROOT_EXCEPTION_DESCENDANT_UNATTESTED'));
+await test('health fixture real release root read-only admission', async () => {
+  const result = await nativeSourceAuthorityPreflight(healthRequest);
+  assert.equal(result.NATIVE_SOURCE_AUTHORITY_PREFLIGHT, 'PASS', JSON.stringify(result));
+  assert.equal(result.EXCEPTION_REQUIRED_ANCESTOR, health.base);
   assert.equal(result.GLOBAL_CANONICAL_NATIVE_SOURCE_CHANGED, false);
   assert.equal(result.TRACKED_WORKTREE_STATUS, 'CLEAN');
   if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({
