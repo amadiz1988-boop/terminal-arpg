@@ -80,6 +80,26 @@ export function verifyDebtDecision({ lease, state, pending, native, web, runtime
     Object.values(accepted.gates).every(g => g?.pass === true && typeof g.evidence === 'string' && g.evidence.length > 0), 'ACCEPTANCE_GATE_INVALID');
   return true;
 }
+export function verifyFinalEvidence(evidence) {
+  const frames = evidence?.marker?.frames;
+  check(evidence?.baton === scope.baton && evidence.workline === 'M1_FINAL_UI_ACCEPTANCE_CLOSURE_V1' &&
+    evidence.marker?.pass === true && Array.isArray(frames) && frames.length === 2 &&
+    frames.every(f => typeof f.at === 'string' && Number.isFinite(Date.parse(f.at)) &&
+      /^[a-z0-9_]{1,31}$/.test(f.map || '') && Number.isInteger(f.x) && Number.isInteger(f.y) &&
+      Number.isFinite(f.marker?.x) && Number.isFinite(f.marker?.y) &&
+      typeof f.screenshot?.path === 'string' && /^[a-f0-9]{64}$/i.test(f.screenshot.sha256 || '')) &&
+    frames[0].map === frames[1].map && Date.parse(frames[0].at) < Date.parse(frames[1].at) &&
+    (frames[0].x !== frames[1].x || frames[0].y !== frames[1].y) &&
+    (frames[0].marker.x !== frames[1].marker.x || frames[0].marker.y !== frames[1].marker.y) &&
+    evidence.playerLog?.pass === true &&
+    ['FARM_ACCEPTED','ARRIVED','AUTO_FARM_STARTED','TARGET_ACQUIRED'].every(k =>
+      typeof evidence.playerLog.facts?.[k]?.browserText === 'string' &&
+      evidence.playerLog.facts[k].browserText.length > 0 &&
+      typeof evidence.playerLog.facts[k].authority === 'string' && evidence.playerLog.facts[k].authority.length > 0) &&
+    evidence.inheritedGates?.pass === true && evidence.inheritedGates?.evidence &&
+    evidence.liveAcceptance?.pass === true && evidence.liveAcceptance?.evidence, 'FINAL_UI_EVIDENCE_INCOMPLETE');
+  return true;
+}
 function findWeb(root) {
   const base = boundedPath(root, '.local/ro-stack/dashboard/deploy-receipts');
   const hits = fs.readdirSync(base, { withFileTypes: true }).filter(x => x.isDirectory()).flatMap(x => {
@@ -182,15 +202,17 @@ export async function closeOpenDebt({ root, sourceRoot, evidenceFile, execute = 
   const g = governance(root), state = readJson(g.state), debt = readJson(g.receipt), closed = readJson(g.closed);
   const evidence = readJson(evidenceFile);
   check(state.deployment_disposition === 'PROMOTED_WITH_OPEN_ACCEPTANCE_DEBT' &&
+    state.current_native_git_sha === scope.nativeSha && state.current_web_git_sha === scope.webSha &&
     JSON.stringify(state.open_acceptance_debts) === JSON.stringify(scope.debts) &&
     !fs.existsSync(g.pending) && !fs.existsSync(g.lease) &&
     equalHash(digest(g.receipt), closed.receipt_sha256) &&
     equalHash(digest(g.closed), state.first_promotion_closed_journal_sha256), 'DEBT_STATE_INVALID');
-  check(evidence?.baton === scope.baton && evidence.workline === 'M1_FINAL_UI_ACCEPTANCE_CLOSURE_V1' &&
-    evidence.marker?.pass === true && evidence.marker?.evidence &&
-    evidence.playerLog?.pass === true && evidence.playerLog?.evidence &&
-    evidence.inheritedGates?.pass === true && evidence.inheritedGates?.evidence &&
-    evidence.liveAcceptance?.pass === true && evidence.liveAcceptance?.evidence, 'FINAL_UI_EVIDENCE_INCOMPLETE');
+  verifyFinalEvidence(evidence);
+  for (const frame of evidence.marker.frames) {
+    const screenshot = path.resolve(frame.screenshot.path);
+    check(screenshot.startsWith(path.resolve(sourceRoot, '.local') + path.sep), 'MARKER_SCREENSHOT_SCOPE_INVALID');
+    check(equalHash(digest(screenshot), frame.screenshot.sha256), 'MARKER_SCREENSHOT_HASH_MISMATCH');
+  }
   const native = readJson(boundedPath(root, debt.native_deployment_receipt.path));
   check(equalHash(digest(boundedPath(root, debt.native_deployment_receipt.path)), debt.native_deployment_receipt.sha256) &&
     native.artifacts.every(x => equalHash(digest(boundedPath(root, x.path)), x.sha256)), 'DEPLOYED_HASH_MISMATCH');

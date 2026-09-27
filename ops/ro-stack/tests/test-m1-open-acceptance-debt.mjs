@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { verifyDebtDecision, scope } from '../m1-open-acceptance-debt.mjs';
+import { verifyDebtDecision, verifyFinalEvidence, scope } from '../m1-open-acceptance-debt.mjs';
 
 const gates = ['source','artifact','security','rollback','runtime','teleport','arrival','autoFarm','target','normalStop','idleAfterStop','noRestart','notQuarantined','openkoreZero'];
 const valid = () => ({
@@ -48,4 +48,16 @@ deny('source provenance drift', x => { x.provenance.native.commit='a'.repeat(40)
 deny('active deployment stage', x => { x.locksClear=false; }, 'ACTIVE_OR_FAILED_DEPLOYMENT_STAGE');
 deny('attempt to mark acceptance pass', x => { x.accepted.liveAcceptancePass=true; }, 'ACCEPTANCE_GATE_INVALID');
 deny('attempt to mark M1 done', x => { x.accepted.m1LocalHuntingDone=true; }, 'ACCEPTANCE_GATE_INVALID');
+const final = () => ({ baton: scope.baton, workline: 'M1_FINAL_UI_ACCEPTANCE_CLOSURE_V1',
+  marker: { pass: true, frames: [
+    { at: '2026-09-27T00:00:00Z', map: 'prt_fild01', x: 10, y: 20, marker: { x: 50, y: 60 }, screenshot: { path: 'a.png', sha256: 'a'.repeat(64) } },
+    { at: '2026-09-27T00:00:01Z', map: 'prt_fild01', x: 11, y: 21, marker: { x: 51, y: 61 }, screenshot: { path: 'b.png', sha256: 'b'.repeat(64) } }] },
+  playerLog: { pass: true, facts: Object.fromEntries(['FARM_ACCEPTED','ARRIVED','AUTO_FARM_STARTED','TARGET_ACQUIRED'].map(k =>
+    [k, { browserText: k, authority: 'fixture command/state' }])) },
+  inheritedGates: { pass: true, evidence: 'fixture' }, liveAcceptance: { pass: true, evidence: 'fixture' } });
+assert.equal(verifyFinalEvidence(final()), true); console.log(`PASS ${++count} final evidence exact marker/log shape`);
+const badMarker = final(); badMarker.marker.frames[1].marker.x=50; badMarker.marker.frames[1].marker.y=60;
+assert.throws(() => verifyFinalEvidence(badMarker), /FINAL_UI_EVIDENCE_INCOMPLETE/); console.log(`PASS ${++count} unchanged visual marker denied`);
+const badLog = final(); delete badLog.playerLog.facts.TARGET_ACQUIRED;
+assert.throws(() => verifyFinalEvidence(badLog), /FINAL_UI_EVIDENCE_INCOMPLETE/); console.log(`PASS ${++count} missing factual Player LOG denied`);
 console.log(`M1_OPEN_ACCEPTANCE_DEBT_TESTS_PASS=${count}`);
