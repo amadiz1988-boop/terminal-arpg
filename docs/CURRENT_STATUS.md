@@ -2,6 +2,8 @@
 
 ## 2026-09-27 CI-824-TW 契約後繼准入
 
+- 最新 live：`b5938a67` 已同 lease 受控部署，正常關閉 10,376ms PASS；服務、ProcDump、binary/schema hash PASS，OpenKore 0。單次 Farm 已 CONFIRMED、抵達 prt_fild01、自動 AUTO_FARM/TARGET；Browser LOG 缺交接事件。角色低 HP 恢復失敗後死亡並因 `RESPAWN_NAVIGATION_REQUIRED` quarantine，Stop 停用、未派送。`PLAYER_FLOW=PARTIAL / BROWSER_ACCEPTANCE=FAIL / M1_DONE=NO`。Death Return 屬本 baton 明確排除範圍，停止追加操作並回 Project Control；lease 保留、未回滾。
+
 - F 已依授權自動交接 D 並收到 `b5938a67` 後繼版本。原始 Web payload、Supply 欄位、dynamic spawn 與 Native 0,0 安全落點契約已完成 source closure，D 完整建置及 19 組回歸 PASS。F 精確 package、同一 lease、18cc rollback pair 與唯讀 plan PASS；舊 Web attestation 改由完整 Native 修訂鏈驗證歷史 subject。尚待受控替換與單次 Player Farm/Stop 驗收。詳見 [CI-824-TW 紀錄](project-control/m1-ci824-world-map-contract-closure.md)。
 
 ## 2026-09-27 F 精確非快轉准入
