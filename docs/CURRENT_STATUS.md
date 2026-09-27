@@ -1,10 +1,21 @@
 # 目前狀態
 
+## 2026-09-28 KRM UI Fidelity Hold
+
+`CURRENT_PHASE=BLOCKED / UI_FIDELITY_RECONCILIATION`。
+使用者指出 Merchant、Refine、Kafra 與已討論介面不一致，停止 UI 部署與驗收宣告。
+Merchant/Refine 有歷史使用者派工要求保留已接受介面；Kafra exact approval 綁定為 UNKNOWN。
+商人三件媒體、卡普拉 37 張主題圖仍在原來源，但未納入 release；Refine 存在外層尺寸、
+控制與流程差異。既有隔離操作測試不構成 frozen UI fidelity PASS。
+交易 source 保留，Production 未由本 KRM 工作線修改；部署須等待 Project Control ACK。
+詳見 [UI provenance 與決策報告](project-control/ci824-krm-ui-fidelity-hold-v1.md)。
+
 ## 2026-09-28 KRM current-Production forward-port
 
 Merchant、Refine、Kafra 的接受 patch 已逐段移植到 GitHub 可重建基底
 `3b9a02c97befd301b72ecbbe48eb603106181ed6`，保留現有玩家紀錄、小地圖、技能與治理。
-54 項服務來源測試及桌面／390×844 合併隔離 Browser 通過；Production 未修改。
+54 項服務來源測試及桌面／390×844 合併隔離操作測試已有紀錄；該紀錄不證明
+封版 UI 一致性，正式 UI acceptance 依上方 HOLD 撤回。Production 未修改。
 Native successor 准入受既有首次 promotion scope 限制，正式發布仍未完成。
 來源、重疊區段與精確停止條件見
 [KRM forward-port 記錄](project-control/ci824-krm-forward-port-v1.md)。
