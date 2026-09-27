@@ -5,6 +5,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assertLeaseFence } from './baton-ledger.mjs';
+import { assertIsolatedRoot } from './baton-ledger-isolated-store.mjs';
 
 const sha = value => /^[0-9a-f]{40}$/i.test(String(value || ''));
 const hash = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex').toUpperCase();
@@ -27,6 +29,93 @@ const writeAtomic = (file, value) => {
   fs.writeFileSync(temporary, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' });
   fs.renameSync(temporary, file);
 };
+
+// Existing deployment authority primitive, shared with the dormant Baton adapter.
+// A partial claim is retained for reconciliation; it must never be adopted or overwritten.
+export function claimDeploymentLease(leaseDir, lease) {
+  fs.mkdirSync(leaseDir);
+  writeNew(path.join(leaseDir, 'lease.json'), lease);
+}
+
+// Phase 2A seam: explicit fixture roots only. Existing CLI remains unactivated.
+// Channels are trusted PC/owner transports supplied by the fixture host, not request roles.
+// effect must use the existing deployment/receipt gates. This wrapper adds no deploy authority.
+export function createIsolatedBatonLeaseAdapter({ productionRoot, readTask, pcRequest, ownerRequest, evidence }) {
+  const root = assertIsolatedRoot(productionRoot);
+  const leaseDir = path.join(root, 'production-deployment-lease');
+  const leaseFile = path.join(leaseDir, 'lease.json');
+  const loadLease = () => fs.existsSync(leaseFile) ? read(leaseFile) : null;
+  const checkIdentity = identity => {
+    const t = readTask();
+    if (t.TASK_ID !== identity.TASK_ID || t.owner !== identity.owner || t.baton_epoch !== identity.baton_epoch
+      || t.state !== 'ACTIVE' || t.baton_state !== 'HELD') fail('STALE_EPOCH_OR_OWNER');
+    return t;
+  };
+  const reserve = (identity, action, operation_id) => {
+    if (!/^[0-9a-f-]{36}$/i.test(operation_id || '')) fail('LEASE_OPERATION_ID_REQUIRED');
+    const reserved = ownerRequest('RESERVE_ACTION', { step: 'DEPLOYMENT', action, lease_id: identity.lease_id }, operation_id);
+    // A receipt is readback only, including unknown outcomes; it never runs an effect again.
+    if (reserved.replay) fail('LEASE_OPERATION_REPLAY:RECONCILE_EXISTING_RECEIPT');
+    return reserved.receipt.operation_id;
+  };
+  const complete = (reservation_id, outcome) => ownerRequest('COMPLETE_ACTION', { reservation_id, outcome: 'COMPLETED', evidence_ref: evidence(outcome) });
+  const record = (identity, status, result) => pcRequest('LEASE_RECORD', { lease_id: identity.lease_id, status, receipt_ref: evidence(result) });
+  const unknownOutcome = error => {
+    try {
+      if (readTask().state !== 'QUARANTINED') pcRequest('QUARANTINE', { reason: 'LEASE_EFFECT_OUTCOME_UNKNOWN' });
+    } catch (persistenceError) { throw new Error('QUARANTINE_PERSISTENCE_UNCONFIRMED', { cause: persistenceError }); }
+    throw error;
+  };
+  return Object.freeze({
+    acquire({ identity, lease, authorization_ref, precheck, operation_id }) {
+      checkIdentity(identity);
+      if (fs.existsSync(leaseDir)) fail('LEASE_REACQUIRE_BLOCKED');
+      // precheck is the existing authoritative promotion gate, before reserving or claiming.
+      if (typeof precheck !== 'function' || precheck(lease) !== true) fail('PRODUCTION_PROMOTION_GATE_BLOCKED');
+      if (lease.owner_task_id !== identity.TASK_ID || lease.owner !== identity.owner || lease.baton_epoch !== identity.baton_epoch
+        || lease.lease_id !== identity.lease_id || lease.status !== 'ACTIVE' || !sha(lease.web_deploy_git_sha)) fail('LEASE_IDENTITY_MISMATCH');
+      pcRequest('LEASE_RESERVE', { lease_id: identity.lease_id, candidate_sha: lease.web_deploy_git_sha,
+        scope: lease.target_scope, authorization_ref });
+      const reservation = reserve(identity, lease.emergency ? 'acquire-emergency' : 'acquire', operation_id);
+      assertLeaseFence(readTask(), identity, loadLease(), { acquiring: true, reservation_id: reservation });
+      // On any failure keep reservation + RESERVED pointer. No TTL reclaim or guessed rollback.
+      try {
+        claimDeploymentLease(leaseDir, lease);
+        complete(reservation, { claimed: lease });
+        record(identity, 'ACTIVE', { claimed: lease });
+      } catch (error) { unknownOutcome(error); }
+      return lease;
+    },
+    perform({ identity, action, effect, operation_id, receipt }) {
+      const task = checkIdentity(identity);
+      if (Object.keys(task.in_flight).length) fail('LEASE_RECONCILIATION_REQUIRED');
+      if (!['deploy', 'rollback', 'finalize', 'normalize-hotfix'].includes(action)) fail('INVALID_STATE_ACTION');
+      if (['finalize', 'normalize-hotfix'].includes(action)) {
+        const prior = loadLease();
+        if (!receiptComplete(receipt, root) || receipt.owner_task_id !== identity.TASK_ID
+          || receipt.lease_id !== identity.lease_id || receipt.baton_epoch !== identity.baton_epoch
+          || receipt.owner !== identity.owner) fail('POSTDEPLOY_FENCE_RECEIPT_INVALID');
+        if (!prior || (action === 'normalize-hotfix') !== (prior.emergency === true)) fail('LEASE_MODE_MISMATCH');
+        if (!prior.emergency && (receipt.web_git_sha !== prior.web_deploy_git_sha || receipt.native_git_sha !== prior.native_deploy_git_sha)) fail('LEASE_SHA_MISMATCH');
+        if (JSON.stringify([...(receipt.accepted_capabilities || [])].sort()) !== JSON.stringify([...(prior.candidate_capabilities || [])].sort())) fail('RECEIPT_CAPABILITY_SET_MISMATCH');
+      }
+      const reservation = reserve(identity, action, operation_id);
+      const lease = loadLease();
+      assertLeaseFence(readTask(), identity, lease, { reservation_id: reservation });
+      // Unknown effect outcome deliberately leaves in_flight and the lease pointer in place.
+      try {
+        const result = effect(lease, receipt);
+        if (result?.confirmed !== true || result instanceof Promise) fail('LEASE_EFFECT_UNCONFIRMED');
+        if (['finalize', 'normalize-hotfix'].includes(action)) {
+          if (fs.existsSync(leaseDir)) fail('LEASE_RELEASE_UNCONFIRMED');
+        }
+        complete(reservation, result);
+        if (['finalize', 'normalize-hotfix'].includes(action)) record(identity, 'RELEASED', result);
+        return result;
+      } catch (error) { unknownOutcome(error); }
+    },
+  });
+}
 function gitReachable(root, remote, ref, commit) {
   if (!root || !remote || !ref || !sha(commit) || !/^https:\/\/github\.com\//.test(remote)) return false;
   const options = { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 };
@@ -117,8 +206,7 @@ function main() {
       candidate_capabilities: capabilities, status: 'ACTIVE', emergency: action === 'acquire-emergency',
       incident: action === 'acquire-emergency' ? args.incident : null,
       git_flow_unavailable_reason: action === 'acquire-emergency' ? args['git-flow-unavailable-reason'] : null };
-    fs.mkdirSync(leaseDir); // Atomic claim. Existing owner is never displaced.
-    try { writeNew(leaseFile, lease); } catch (error) { fs.rmdirSync(leaseDir); throw error; }
+    claimDeploymentLease(leaseDir, lease); // Atomic claim. Existing owner is never displaced.
     process.stdout.write(JSON.stringify({ acquired: true, lease }) + '\n');
     return;
   }

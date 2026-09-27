@@ -3,12 +3,15 @@
 STATUS = CANONICAL_CONTRACT_ONLY
 WORKLINE_ID = CI824_BATON_GOVERNANCE_SOLIDIFICATION_V1
 POLICY_AUTHORITY = AGENTS.md
-IMPLEMENTATION_STATUS = NOT_IMPLEMENTED
-PRODUCTION_LEASE_EPOCH_FENCE = PHASE_2_REQUIRED
+IMPLEMENTATION_STATUS = PHASE_2A_SOURCE_AND_ISOLATED_TESTS
+PRODUCTION_LEASE_EPOCH_FENCE = ISOLATED_SOURCE_SEAM_ONLY
+RUNTIME_ACTIVATION = NOT_ACTIVATED
+PLATFORM_POWER_LOSS_DURABILITY = DURABILITY_UNPROVEN
 
 本契約定義 Project Control 的任務控制權。Project Control 是唯一 control plane，
 Worker 是 execution plane；Chat 與工具送達回條只作通知。本文中的 MUST 是 Phase 2
-實作及啟用的驗收條件。本次文件提交不建立 ledger、租約、程序或 Production 交易。
+實作及啟用的驗收條件。Phase 1 文件提交不建立 ledger、租約、程序或 Production 交易。
+Phase 2A 來源與隔離驗證進度見第 12 節；正式 ledger 與 Production fence 保持停用。
 M1_LOCAL_HUNTING_DONE = YES 為本次派工給定前提；M1 保持 CLOSED，既有證據與交易保留。
 
 ## 1. Authority 與 invariant
@@ -263,7 +266,8 @@ M1 已結束的交易與 evidence 維持原紀錄，本次不回填或改判。
 
 ## 9. Production lease 的 Phase 2 fence
 
-現有 source 的 lease 綁 owner_task_id，尚無 baton_epoch；本階段不修改程式或既有租約。
+既有 CLI 的 lease 綁 owner_task_id，尚未啟用 baton_epoch；Phase 1 未修改程式或既有租約。
+Phase 2A 的隔離 adapter 見第 12 節，不代表現行 Production 入口已有 fence。
 Phase 2 必須讓 acquisition、reacquisition、emergency、deploy、rollback、finalize、
 normalize-hotfix 的授權核對同一 `(TASK_ID, baton_epoch, owner, lease_id)`。
 scope、Git SHA、manifest、receipt、drift、Single Runtime 與既有 admission gates 全數保留。
@@ -336,3 +340,91 @@ Phase 1 結束僅代表 schema／semantics 可交實作，Phase 2 與 Production
 `72da1e2199c952a7f7fc9affdeed2a01be286444eb700bd754eb32198fcb18af`。
 WORKSPACE_INDEX.md 與其餘既有 dirty files 保留。checkpoint 只包含第 10 節七份 EDIT_SURFACE。
 PROJECT_CONTROL_ACK_RECEIVED = NOT_ACTIVATED；本紀錄不宣稱 runtime return 已被 PC 接收。
+
+## 12. Phase 2A source checkpoint 與隔離驗證
+
+日期：2026-09-27。接續 Phase 1 checkpoint `8cf9a04f9c129f410723df7709959d8dce8972ad`。
+本節記錄實作限制與驗證，不改變前述 authority／transition 契約。
+
+```text
+REUSE_DECISION = ADAPT_LOCAL_FILE_PRIMITIVES
+EXISTING_PRIMITIVES = production-deployment-state.mjs directory claim / exclusive create / receiptComplete
+NEW_COMPONENTS_REQUIRED = Baton reducer + Windows locked snapshot fixture host
+WHY_NOT_REUSE = existing writeAtomic lacks OS lifetime lock, CAS, flush, atomic receipt/dedupe/outbox
+SOURCE_AND_ISOLATED_TESTS = PASS
+PHASE_2A_PASS = NO
+PHASE_2B_READY = NO
+BLOCKER = DURABILITY_UNPROVEN
+PRODUCTION_TOUCHED = NO
+REAL_LEASE_USED = NO
+RUNTIME_RESTARTED = NO
+PROJECT_CONTROL_ACK_RECEIVED = NOT_ACTIVATED
+```
+
+### 實作對照
+
+| 精確檔案 | 實作與界限 |
+| --- | --- |
+| `ops/ro-stack/baton-ledger.mjs` | schema/hash validation、PC-only CREATE/CAS、epoch history、handoff/return/operation 全域 dedupe、immutable receipts、PASS manifest 與 append-only invalidation、decision、reservation、return ACK、outbox |
+| `ops/ro-stack/baton-ledger-store.ps1` | Windows/NTFS fixture host；FileShare.None handle lock、exclusive evidence write + SHA256、Flush(true)、同目錄 MoveFileExW(REPLACE_EXISTING\|WRITE_THROUGH)、替換後 flush、commit.pending |
+| `ops/ro-stack/baton-ledger-isolated-store.mjs` | 有界短生命週期呼叫；固定 temp fixture root、reparse 拒絕、authority registration、locked readback、讀取 committed evidence 時拒絕候選 blob 掩蓋缺失 |
+| `ops/ro-stack/production-deployment-state.mjs` | 重用 directory claim 與 receiptComplete；新增停用的 isolated lease adapter，核對 task/epoch/owner/lease、reservation、precheck、final receipt、release ordering 與 action replay |
+| `ops/ro-stack/tests/test-baton-governance.mjs` | 9 項指定 failure traces、核心狀態、隔離租約與真實 Windows 多程序／中斷測試 |
+
+唯一可執行 disk host 限於 Windows 暫存目錄內 `baton-fixture-*`，拒絕 canonical ledger 與
+Production root；不建立第二個正式 ledger、服務或 scheduler。JS reducer 是純狀態機。
+`principal` 是可信 host 的通道輸入；request.actor_id 只用於比對，不能升格 role。
+目前 host 明確是隔離 fixture transport，沒有宣稱具正式 PC／Worker 認證。
+正式 OS ACL、單一 PC registration 與 authenticated transport admission 均屬 activation gate。
+
+既有部署 CLI 仍沿用既有 authority。隔離 adapter 的 `precheck`／`effect` callback 是
+既有部署與 GitHub／manifest／drift／hotfix admission 的注入接點，測試 callback 只處理
+fixture 檔案；測試中的 receipt、PID 與 acceptance 欄位不代表 live acceptance。
+acquire、emergency acquire 與 deploy／rollback／finalize／normalize-hotfix 共享 tuple fence。
+現行 CLI／PowerShell 入口尚未接成正式 authenticated fenced transport，完整 Production
+safety acceptance 維持未通過。隔離 adapter 目前不提供 QUARANTINED recovery 執行入口，
+持有者失聯、半完成與未知 effect 一律保留 reservation／lease 並阻擋。
+
+### 儲存與故障語義
+
+- lock file 永久存在；handle 關閉或程序終止才釋放鎖。競爭直接回 `LEDGER_LOCK_BUSY`。
+  不以 PID、年齡、TTL、刪檔或自動 takeover 取得 authority。
+- evidence、receipt、dedupe、outbox 與狀態 proposal 在鎖內驗證；只有 parent 寫檔。
+  proposal child 只回傳資料，parent 終止後沒有 orphan writer。
+- snapshot 及 evidence I/O 前先保存 `commit.pending`；部分寫入、flush／rename failure
+  與替換後程序終止均留下 marker。後續 read/admission 回
+  `COMMIT_OUTCOME_UNKNOWN:PROJECT_CONTROL_DECISION_REQUIRED`，不自動選舊 snapshot。
+- 替換完成、flush 與 marker 清除後回覆遺失，使用原 operation ID／原封存 bytes 讀回
+  receipt；`EXECUTION_AUTHORIZED=false`，副作用不重跑。
+- registration 保留 root／authority；缺 state、corrupt snapshot、未知 enum、owner/epoch
+  history 衝突或 evidence hash 失配都 fail closed。state hash 提供 corruption detection，
+  不提供對抗磁碟管理員的 authentication。runtime 檔案不加入 Git。
+- outbox 首次加三次重試，10／30／60 秒，attempt 先保存；最後一次 send 的結果遺失時，
+  `OUTBOX_EXHAUSTED` 只標 quarantine，沒有第五次 send。terminal task 本體維持不變。
+- downstream outbox 保存固定 target/key 與 consumed receipt，不直接派工。
+  正式 consumer 仍須在同一 durable admission 內建立 target，確認既有 target 或保持 pending。
+- lease 與 ledger 保持分檔，沒有跨檔 atomic 宣稱。未知 claim/effect 保留 reservation，
+  明確 receipt 與 lease 解除後才可清 ledger pointer；所有 lease ID 永久 tombstone。
+
+### 驗證結果與未完成 gate
+
+執行 `node ops/ro-stack/tests/test-baton-governance.mjs`：50/50 PASS。
+分類為 critical 9、CAS 3、handoff 3、return 4、decision 2、state 1、outbox 5、
+dedupe 2、corruption 2、isolated lease 9、disk/readback 3、Windows lock 2、crash 5。
+執行 `node ops/ro-stack/tests/test-production-promotion-governance.mjs`：23/23 PASS。
+本次六檔 patch 的 `git diff --check` 通過；whole-worktree 檢查仍回 exit 2，
+包含既有 `ops/ro-stack/patches/persistent-agent-rollout.patch` 空白錯誤，保留原檔。
+測試使用 Node 24.12.0、PowerShell 7.6.5、Windows 本機 NTFS；host 使用
+PowerShell `ConvertFrom-Json -DateKind String` 保留封存時間文字。
+沒有 Browser、遊戲 runtime、MariaDB、Native、正式租約或 Production 操作。
+
+真實 Windows process exit、handle release、CAS contention 與跨程序 readback 已測；
+突然斷電／磁碟控制器 cache／filesystem metadata barrier 的平台驗收仍為
+`DURABILITY_UNPROVEN`。依第 2 節第 6 點，完整 Phase 2A gate 尚未通過，保留 source
+checkpoint 並回報 PC。需要隔離主機／虛擬機的 crash/power-loss 驗證或明定可接受的
+平台耐久性證明，保持現行正式主機與 Production 零變更。
+
+平台依據：[Microsoft FileShare](https://learn.microsoft.com/en-us/dotnet/api/system.io.fileshare)
+與 [Microsoft MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw)。
+API 文件與 process-crash 測試不當作突然斷電測試結果。
+Phase 2B、正式通道接線、active task cutover 與 Production acceptance 仍需獨立授權。
