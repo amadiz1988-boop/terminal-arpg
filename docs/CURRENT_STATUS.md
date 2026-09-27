@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 F ammo successor command 契約核對
+
+- `0ac986d7` exact SHA/tree/binary 與 shutdown、ammo gates 通過。候選 schema 未登錄 Web Supply 流程使用的 configure_supply_policy、prepare_farm_switch、resume_paid_farm_switch；Production schema 有登錄。候選含 processor 不代表 schema 准入通過。尚未建立新 binary 與舊 schema 的相容證據，未部署、未重啟、未改玩家。完整差異與剩餘准入工作集中於 [successor 准入紀錄](project-control/m1-54bd3bf-admission-2026-09-27.md)。
+
 ## 2026-09-27 F shutdown successor 准入核對
 
 - `54bd3bf1` exact SHA/tree/binary 核對通過，既有 shutdown gate 已恢復 PASS。39 項 restart restore 與 24 項 Farm target 檢查通過；舊部署准入要求的缺彈 PA safe-block source test 對新候選失敗，來源查不到原契約函式及事件標記。此為 source admission mismatch，未宣稱 live gameplay 失敗。未部署、未重啟、未修改玩家；詳見 [successor 准入紀錄](project-control/m1-54bd3bf-admission-2026-09-27.md)。
