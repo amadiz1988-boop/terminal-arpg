@@ -9,7 +9,7 @@ import {createRequire} from 'node:module';
 import {getRoAssetPublicSnapshot} from '../ops/ro-stack/ro-asset-resolver.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const root=path.resolve(import.meta.dirname,'..'), output=path.join(root,'.local/krm-ui-restoration/integrated');
+const root=path.resolve(import.meta.dirname,'..'), output=path.join(root,'.local/krm-ui-finalization/integrated');
 await fs.mkdir(output,{recursive:true});
 const ports={merchant:18931,refine:18932,kafra:18933}, children=[], commandOwners=new Map(), evidence=[];
 let browser,server;
@@ -30,9 +30,6 @@ try{
   if(p.includes('/ownership/commands/'))service=commandOwners.get(p.split('/').pop());
   if(p.startsWith('/assets/ui-themes/forge-brothers/')||p.includes('/town-service/')||/\/(Knife|Phracon)\./.test(p)||p.includes('/ui/refine/'))service='refine';
   if(service){const r=await fetch(`http://127.0.0.1:${ports[service]}${req.url}`,{method:req.method,body,headers:req.headers.range?{range:req.headers.range}:{}});
-   // Explicit single-option presentation scenario. The original multi-option
-   // fixture is unchanged; its ambiguity is tested in the frozen Browser suite.
-   if(p==='/api/refine'){const v=await r.json();v.items?.forEach(i=>{i.options=i.options.slice(0,1);});json(res,v);return;}
    res.writeHead(r.status,Object.fromEntries([...r.headers].filter(([k])=>!['transfer-encoding','connection','content-encoding'].includes(k))));res.end(Buffer.from(await r.arrayBuffer()));return;}
   if(p==='/api/ro-assets'){json(res,getRoAssetPublicSnapshot());return;}
   if(p==='/api/session'){json(res,{account:null});return;}if(p.startsWith('/api/')){json(res,{ok:true,online:true});return;}
@@ -53,26 +50,41 @@ try{
   const checkWidth=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator('[data-tab=merchant]').click();await page.locator('.shop-scene .town-service-trade-row input').first().waitFor();
   let m=await(await fetch('http://127.0.0.1:18931/metrics')).json();
+  assert.equal(await page.locator('.shop-scene .town-service-trade-row input').count(),2);
   await page.locator('.shop-scene .town-service-trade-row input').first().fill('1');
+  await page.locator('.shop-scene .town-service-trade-row input').nth(1).fill('2');
+  assert.equal(await page.locator('.shop-scene .town-service-trade-row input').first().inputValue(),'0');
   await page.locator('.shop-scene .primary').evaluate(b=>{b.click();b.click();});
   await page.waitForFunction(()=>document.querySelector('#merchantStatus').textContent.includes('伺服器已確認'));
   assert.equal((await(await fetch('http://127.0.0.1:18931/metrics')).json()).postCount,m.postCount+1);
-  await page.getByRole('tab',{name:'販賣',exact:true}).click();await page.locator('.shop-scene .town-service-trade-row input').first().fill('1');await page.locator('.shop-scene .primary').click();
+  await page.getByRole('tab',{name:'販賣',exact:true}).click();await page.locator('.shop-scene .town-service-trade-row input').first().fill('1');await page.locator('.shop-scene .town-service-trade-row input').nth(1).fill('2');assert.equal(await page.locator('.shop-scene .town-service-trade-row input').first().inputValue(),'0');await page.locator('.shop-scene .primary').click();
   await page.waitForFunction(()=>document.querySelector('.shop-scene').dataset.state==='CONFIRMED'&&!document.querySelector('.shop-scene .primary').disabled);
-  const sold=await(await fetch('http://127.0.0.1:18931/metrics')).json();assert.equal(sold.postCount,m.postCount+2);assert.equal(sold.zeny,m.zeny-25);
+  const sold=await(await fetch('http://127.0.0.1:18931/metrics')).json();assert.equal(sold.postCount,m.postCount+2);assert.equal(sold.zeny,m.zeny-80);assert.equal(sold.secondAmount,m.secondAmount);
+  const submitted=sold.intents.slice(-2);assert.deepEqual(submitted.map(v=>[v.itemId,v.quantity,v.inventoryIndex??null]),[[1201,2,null],[1201,2,8]]);assert.equal(new Set(submitted.map(v=>v.commandId)).size,2);assert.ok(submitted.every(v=>!('unitPrice' in v)&&!('totalAmount' in v)));
+  await page.getByRole('tab',{name:'購買',exact:true}).click();
+  if(viewport.width===390){const bag=await page.locator('.shop-scene .town-service-bag-window').boundingBox(),nav=await page.locator('#game > nav.tabs').boundingBox();assert.ok(bag.y+bag.height<=nav.y,'merchant bag hidden by navigation');}
   await checkWidth();await page.screenshot({path:path.join(output,`${viewport.width}-merchant.png`)});await page.locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-merchant-surface.png`)});
   await page.evaluate(()=>window.previousMerchant=document.querySelector('.merchant-film'));
-  evidence.push({viewport,service:'Merchant',buy:true,sell:true,doubleClickOnePost:true});
+  evidence.push({viewport,service:'Merchant',buy:true,sell:true,multiItemCatalog:true,singleSelectedRow:true,exactQuantityAndIdentity:true,noPriceInIntent:true,doubleClickOnePost:true});
   await fetch('http://127.0.0.1:18932/fixture/SUCCESS',{method:'POST'});
   await page.locator('[data-tab=refine]').click();await page.locator('.forge-list-row').first().waitFor();
   assert.equal(await page.evaluate(()=>previousMerchant.paused&&previousMerchant.voice.paused&&!previousMerchant.getAttribute('src')&&!previousMerchant.voice.getAttribute('src')),true);
   await page.locator('.forge-list-row').first().click();await page.getByRole('button',{name:'精煉',exact:true}).last().click();
-  await page.waitForFunction(()=>document.querySelector('.refine-scene').dataset.state==='CONFIRMED'&&document.querySelector('.forge-stage').dataset.phase==='result-success');
-  assert.equal((await(await fetch('http://127.0.0.1:18932/metrics')).json()).postCount,1);
-  await checkWidth();await page.screenshot({path:path.join(output,`${viewport.width}-refine.png`)});await page.locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-refine-surface.png`)});
-  await page.locator('.forge-return').click();assert.equal(await page.locator('.forge-stage').getAttribute('data-phase'),'ready');assert.equal((await(await fetch('http://127.0.0.1:18932/metrics')).json()).postCount,1);
+  const dialog=page.getByRole('dialog',{name:'精煉方式'});
+  assert.equal(await dialog.getByRole('radio').count(),2);
+  for(const [index,expected] of [[0,'50 Zeny'],[1,'125 Zeny']]){
+    await dialog.getByRole('radio').nth(index).check();assert.ok((await dialog.innerText()).includes(expected));
+    assert.equal(await dialog.getByRole('button',{name:'確定精煉'}).isDisabled(),true);
+    await dialog.getByRole('checkbox').check();assert.equal(await dialog.getByRole('button',{name:'確定精煉'}).isDisabled(),true);
+    await dialog.evaluate(form=>form.requestSubmit());
+  }
+  assert.ok((await dialog.innerText()).includes('風險資料'));
+  assert.equal((await(await fetch('http://127.0.0.1:18932/metrics')).json()).postCount,0);
+  await checkWidth();await page.screenshot({path:path.join(output,viewport.width+'-refine-options.png')});
+  await dialog.getByRole('button',{name:'返回'}).click();
+  await page.screenshot({path:path.join(output,viewport.width+'-refine.png')});await page.locator('.town-service-surface').screenshot({path:path.join(output,viewport.width+'-refine-surface.png')});
   await page.locator('.refine-scene .town-service-close').click();await page.locator('[data-tab=refine]').click();await page.waitForFunction(()=>document.querySelector('.refine-scene')?.dataset.state==='IDLE');assert.equal(await page.locator('.forge-stage').getAttribute('data-phase'),'wait');
-  evidence.push({viewport,service:'Refine',receiptAndReadback:true,postCount:1,backWithoutMutation:true,scope:'SINGLE_NATIVE_OPTION_FIXTURE_ONLY'});
+  evidence.push({viewport,service:'Refine',allOptionsShown:true,blessingChoice:true,missingRiskBlocksSubmission:true,postCount:0,functionalPass:false,riskConfirmationPass:false,scope:'NATIVE_RISK_CONTRACT_ABSENT'});
   await fetch('http://127.0.0.1:18933/test/reset');await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
   await page.waitForFunction(()=>document.querySelector('.kafra-art')?.naturalWidth>0);
   const artBefore=await page.locator('.kafra-scene').getAttribute('data-kafra-image');

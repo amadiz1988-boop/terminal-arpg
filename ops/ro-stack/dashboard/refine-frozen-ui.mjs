@@ -9,9 +9,9 @@ export function refineSurface(controller){
   const stage=create('div','forge-stage'),video=forgeFilm(stage),reaction=create('img','forge-reaction');reaction.alt='';
   const flash=create('span','forge-flash'),plate=create('span','forge-plate'),risk=create('span','forge-risk');
   const riskIcon=create('img');riskIcon.src=asset(`${REFINE_UI}/ico_notice.png`);riskIcon.alt='';
-  risk.append(riskIcon,create('span','','超過安全精煉值，失敗時裝備會消失'));
+  risk.append(riskIcon,create('span','',''));
   const slot=create('span','forge-slot forge-slot-item');slot.title='精煉中的裝備';
-  const material=create('span','forge-slot forge-slot-material'),blessing=create('span','forge-slot forge-slot-blessing');blessing.title='鐵匠的祝福（預留位置）';
+  const material=create('span','forge-slot forge-slot-material'),blessing=create('span','forge-slot forge-slot-blessing');blessing.title='鐵匠的祝福';
   const result=create('span','forge-result'),actions=create('div','forge-actions'),button=create('button','refine-button');button.type='button';button.setAttribute('aria-label','精煉');
   const cost=create('span','refine-cost');button.append(cost);
   const again=create('button','forge-result-button forge-again','再次精煉'),back=create('button','forge-result-button forge-return','返回');again.type=back.type='button';actions.append(button,again,back);
@@ -30,12 +30,45 @@ export function refineSurface(controller){
   const choose=()=>{
     const item=selected(),snapshot=controller.snapshot;option=null;service=null;selectionProblem='';
     if(!item)return;
-    // Frozen UI has no option/service picker. Never choose a paid option silently.
-    if(item.options.length!==1){selectionProblem='此裝備有多種精煉方式，封版選擇操作待確認。';return;}
     if(snapshot.services.length!==1){selectionProblem='精煉服務入口尚未唯一確認。';return;}
-    option=item.options[0];service=snapshot.services[0];
-    if(!option.eligible){selectionProblem=option.reason||'目前無法使用此精煉方式';return;}
-    try{controller.select(item,option,false,service);}catch(e){selectionProblem=e.message;}
+    service=snapshot.services[0];
+    // A sole option can be previewed. Multiple options require an explicit choice.
+    option=item.options.length===1?item.options[0]:null;
+  };
+  const optionsDialog=()=>{
+    if(locked()||!selected()||!service)return;
+    scene.querySelector('.town-service-quantity')?.remove();
+    const snapshot=controller.snapshot,item=selected(),overlay=create('div','town-service-quantity');
+    const form=create('form','window town-service-quantity-window'),body=create('div','town-service-quantity-body refine-options-body');
+    form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label','精煉方式');
+    form.append(create('div','titlebar','精煉方式'));
+    body.append(create('strong','',`+${item.currentRefine} ${displayItem(item).name}`));
+    const options=create('div','refine-option-rows');options.setAttribute('role','radiogroup');options.setAttribute('aria-label','精煉選項');
+    const useBlessing=create('input');useBlessing.type='checkbox';useBlessing.id='refineUseBlessing';
+    const blessingLabel=create('label','refine-blessing-choice'),blessingText=create('span');blessingLabel.append(useBlessing,blessingText);
+    const warning=create('p','refine-option-warning');warning.setAttribute('role','status');
+    const actions=create('div','town-service-quantity-actions'),cancel=create('button','','返回'),confirm=create('button','primary','確定精煉');cancel.type='button';confirm.type='submit';confirm.disabled=true;
+    const update=()=>{
+      useBlessing.disabled=!option?.blessingAllowed||!option?.blessingEligible;
+      if(useBlessing.disabled)useBlessing.checked=false;
+      blessingText.textContent=option?`鐵匠的祝福：${option.blessingAllowed?`${displayItem({itemId:option.blessingItemId}).name} × ${option.blessingAmount}${option.blessingEligible?'（可用）':`（${option.blessingReason||'目前不可用'}）`}`:'此方式不支援'}`:'請先選擇精煉方式';
+      // Native RefineOption / export_refine_options currently expose no failure-risk
+      // contract (including blessing variants). Do not infer safety or submit.
+      warning.textContent=option?'伺服器尚未提供此方式的裝備損毀或降級風險資料，暫時無法提交精煉。':'請選擇精煉方式。';
+      confirm.disabled=true;
+      paint();
+    };
+    for(const candidate of item.options){
+      const label=create('label','refine-option-row'),radio=create('input');radio.type='radio';radio.name='refineOption';radio.value=String(candidate.costType);radio.checked=candidate===option;
+      radio.addEventListener('change',()=>{if(controller.snapshot!==snapshot||selected()!==item){overlay.remove();controller.selection=null;option=null;notice.textContent='精煉資料已更新，請重新選擇裝備。';paint();return;}option=candidate;useBlessing.checked=false;update();});
+      label.append(radio,create('span','',`${displayItem({itemId:candidate.materialItemId}).name} × ${candidate.materialAmount} · ${Number(candidate.zeny).toLocaleString('en-US')} Zeny · costType ${candidate.costType}${candidate.eligible?'':`（${candidate.reason||'目前不可用'}）`}`));options.append(label);
+    }
+    useBlessing.addEventListener('change',update);
+    cancel.addEventListener('click',()=>{overlay.remove();button.focus();});
+    form.addEventListener('submit',event=>{event.preventDefault();update();});
+    form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cancel.click();}});
+    actions.append(cancel,confirm);body.append(options,blessingLabel,warning);form.append(body,actions);overlay.append(form);scene.append(overlay);update();
+    options.querySelector('input')?.focus();
   };
   const paint=()=>{
     const item=selected(),view=item&&displayItem(item),phase=stage.dataset.phase;
@@ -45,8 +78,8 @@ export function refineSurface(controller){
     const mat=option&&displayItem({itemId:option.materialItemId});
     material.replaceChildren(...(mat?[itemIcon(mat)]:[]));material.title=mat?`精煉材料：${mat.name}`:'精煉材料';material.classList.toggle('filled',Boolean(mat));
     // No client safe-refine table: absent authoritative risk metadata stays unknown.
-    risk.hidden=!item||busy||option?.breakOnFailure!==true;
-    button.disabled=!controller.selection||busy||Boolean(selectionProblem);button.dataset.state=button.disabled?'disable':'normal';
+    risk.hidden=true;
+    button.disabled=!item||!service||busy||Boolean(selectionProblem);button.dataset.state=button.disabled?'disable':'normal';
     cost.textContent=option?Number(option.zeny).toLocaleString('en-US'):'';
     again.disabled=locked()||!controller.snapshot?.items?.some(i=>i.inventoryIndex===selectedIndex);
     list.replaceChildren(...(controller.snapshot?.items??[]).filter(i=>i.options.length).map(item=>{
@@ -86,7 +119,7 @@ export function refineSurface(controller){
   };
   button.addEventListener('pointerdown',()=>{if(!button.disabled)button.dataset.state='press';});
   for(const type of ['pointerup','pointerleave'])button.addEventListener(type,()=>{if(!button.disabled)button.dataset.state='normal';});
-  button.addEventListener('click',()=>{if(!button.disabled)void controller.submit();});
+  button.addEventListener('click',()=>{if(!button.disabled)optionsDialog();});
   again.addEventListener('click',()=>{reset();if(selected())button.click();});back.addEventListener('click',reset);
   listToggle.addEventListener('click',()=>{const collapsed=listPanel.classList.toggle('collapsed');listToggle.setAttribute('aria-expanded',String(!collapsed));});
   notice.tabIndex=0;const check=()=>{if(controller.pending)void controller.checkResult();};notice.addEventListener('click',check);notice.addEventListener('keydown',e=>{if(e.key==='Enter')check();});

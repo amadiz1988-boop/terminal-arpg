@@ -10,17 +10,19 @@ let revision = 20;
 let generation = 10;
 let zeny = 1000;
 let amount = 2;
+let secondAmount = 3;
+const intents=[];
 let postCount = 0;
 let nextMode = 'CONFIRMED';
 const commands = new Map();
 function snapshot() {
   return { charId: 7, revision, inventoryGeneration: generation, zeny,
     map: 'prontera', available: true, consistent: true,
-    inventory: [{ inventoryIndex: 4, inventoryGeneration: generation, itemId: 501, amount }],
+    inventory: [{ inventoryIndex: 4, inventoryGeneration: generation, itemId: 501, amount },{inventoryIndex: 8, inventoryGeneration: generation, itemId: 1201, amount: secondAmount}],
     shops: [{ npcName: 'ToolDealer', targetMap: 'prontera', shopType: 'NORMAL_ZENY',
-      buy: [{ itemId: 501, unitPrice: 50, maxQuantityPerCommand: 30000 }],
+      buy: [{ itemId: 501, unitPrice: 50, maxQuantityPerCommand: 30000 },{ itemId: 1201, unitPrice: 80, maxQuantityPerCommand: 30000 }],
       sell: [{ inventoryIndex: 4, inventoryGeneration: generation, itemId: 501,
-        amount, unitPrice: 25 }] }] };
+        amount, unitPrice: 25 },{ inventoryIndex: 8, inventoryGeneration: generation, itemId: 1201, amount: secondAmount, unitPrice: 40 }] }] };
 }
 function json(response, status, body) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
@@ -47,7 +49,7 @@ createServer(async (request, response) => {
     response.end(body); return;
   }
   if (path === '/api/merchant') { json(response, 200, snapshot()); return; }
-  if (path === '/metrics') { json(response, 200, { postCount, revision, generation, zeny, amount }); return; }
+  if (path === '/metrics') { json(response, 200, { postCount, revision, generation, zeny, amount, secondAmount, intents }); return; }
   if (path === '/test/next-stale') { nextMode = 'STALE'; json(response, 200, { nextMode }); return; }
   if (path === '/test/next-reject') { nextMode = 'REJECTED'; json(response, 200, { nextMode }); return; }
   if (/^\/api\/ro\/agents\/7\/ownership\/commands\/[0-9a-f-]+$/i.test(path)) {
@@ -63,8 +65,9 @@ createServer(async (request, response) => {
       command.completed = true;
       revision += 1;
       generation += 1;
-      if (command.operation === 'BUY') { zeny -= 50; amount += 1; }
-      else { zeny += 25; amount -= 1; }
+      const change=command.operation==='BUY'?command.receipt.quantity:-command.receipt.quantity;
+      zeny += command.operation==='BUY'?-command.receipt.totalAmount:command.receipt.totalAmount;
+      if(command.receipt.itemId===501)amount+=change;else secondAmount+=change;
       command.receipt.resultingRevision = revision;
       command.receipt.inventoryGenerationAfter = generation;
       command.receipt.zenyAfter = zeny;
@@ -80,20 +83,23 @@ createServer(async (request, response) => {
       nextMode = 'CONFIRMED';
       json(response, 409, { error: 'MERCHANT_SELECTION_STALE' }); return;
     }
+    if(commands.has(payload.commandId)){json(response,202,{command:{status:'QUEUED',commandId:payload.commandId}});return;}
+    if(![501,1201].includes(payload.itemId)||!Number.isSafeInteger(payload.quantity)||payload.quantity<1){json(response,400,{error:'INVALID'});return;}
     if (payload.expectedRevision !== revision ||
         (payload.action === 'service_shop_sell' &&
-          (payload.inventoryIndex !== 4 || payload.inventoryGeneration !== generation))) {
+          (payload.inventoryIndex !== (payload.itemId===501?4:8) || payload.inventoryGeneration !== generation))) {
       json(response, 409, { error: 'MERCHANT_SELECTION_STALE' }); return;
     }
-    postCount += 1;
+    postCount += 1;intents.push(payload);
     const operation = payload.action === 'service_shop_buy' ? 'BUY' : 'SELL';
+    const unitPrice=payload.itemId===501?(operation==='BUY'?50:25):(operation==='BUY'?80:40);
     const mode = nextMode;
     nextMode = 'CONFIRMED';
     commands.set(payload.commandId, { operation, mode, polls: 0, completed: false,
       receipt: { commandId: payload.commandId, npcName: 'ToolDealer', targetMap: 'prontera',
-        operation, itemId: 501, inventoryIndex: operation === 'BUY' ? -1 : 4,
-        quantity: 1, unitPrice: operation === 'BUY' ? 50 : 25,
-        totalAmount: operation === 'BUY' ? 50 : 25,
+        operation, itemId: payload.itemId, inventoryIndex: operation === 'BUY' ? -1 : payload.inventoryIndex,
+        quantity: payload.quantity, unitPrice,
+        totalAmount: unitPrice*payload.quantity,
         zenyBefore: zeny, zenyAfter: zeny,
         inventoryGenerationBefore: generation, inventoryGenerationAfter: generation,
         resultingRevision: revision, status: 'CONFIRMED' } });

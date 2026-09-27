@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const root=path.resolve(import.meta.dirname,'..'),output=path.join(root,'.local/krm-ui-restoration/browser');
+const root=path.resolve(import.meta.dirname,'..'),output=path.join(root,'.local/krm-ui-finalization/browser');
 const reference=process.env.KRM_FROZEN_REFERENCE_ROOT;
 if(!reference)throw Error('KRM_FROZEN_REFERENCE_ROOT required');
 const old=path.join(reference,'ops/ro-stack/dashboard'),dash=path.join(root,'ops/ro-stack/dashboard');
@@ -38,7 +38,7 @@ const server=createServer(async(req,res)=>{try{
    if(ref)scene=type==='merchant'?shopSurface({npcName:'道具商人'}):refineSurface({npcName:'辛德里與布羅克'});
    else {
     const catalog={consistent:true,available:true,charId:7,zeny:data.zeny,inventory:data.bag.map((i,index)=>({...i,inventoryIndex:index})),shops:[{npcName:'道具商人',buy:data.shop.map(i=>({...i,unitPrice:i.price,maxQuantityPerCommand:99})),sell:data.sellable.map((i,index)=>({...i,unitPrice:i.price,inventoryIndex:index}))}]};
-    const refine={consistent:true,available:true,services:[{npcName:'Hollgrehenn',targetMap:'prt_in'}],items:data.refine.map((i,index)=>({...i,currentRefine:i.refine,inventoryIndex:index,options:[{costType:0,materialItemId:i.material.itemId,materialAmount:1,zeny:i.cost,eligible:true,breakOnFailure:i.refine>=7}]}))};
+    const refine={consistent:true,available:true,services:[{npcName:'Hollgrehenn',targetMap:'prt_in'}],items:data.refine.map((i,index)=>({...i,currentRefine:i.refine,inventoryIndex:index,options:[{costType:0,materialItemId:i.material.itemId,materialAmount:1,zeny:i.cost,eligible:true,blessingAllowed:true,blessingEligible:true,blessingItemId:6635,blessingAmount:2}]}))};
     window.roAssetResolver={resolveItemAsset:item=>{const i=[...data.bag,...data.shop,...data.refine,...data.refine.map(i=>i.material)].find(i=>i.itemId===item.itemId);return{displayName:i?.name,asset:{webPath:i?.icon}};}};
     const c={state:'IDLE',snapshot:type==='merchant'?catalog:refine,pending:null,busy:false,checking:false,selection:null,select(item,option,blessing,service){this.selection={item,option,blessing,service};this.state='READY';scene?.render('READY',this.snapshot);},async submit(){
       if(this.pending)return false;window.submissions=(window.submissions||0)+1;
@@ -114,19 +114,31 @@ try{
     })));
     assert.deepEqual(await controls(pages[0]),await controls(restored),'selected controls differ');
     for(let i=0;i<pages.length;i++)await pages[i].locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-refine-selected-${i?'restored':'reference'}.png`)});
-    for(const page of pages){await page.locator('.refine-button').click();assert.equal(await page.locator('.forge-stage').getAttribute('data-phase'),'process');}
+    // Animation geometry is driven directly by a synthetic receipt controller.
+    // This never proves risk confirmation or product submission is available.
+    await pages[0].locator('.refine-button').click();
+    const visualSubmit=()=>{const c=window.controller;c.select(c.snapshot.items[0],c.snapshot.items[0].options[0],false,c.snapshot.services[0]);return c.submit();};
+    await restored.evaluate(visualSubmit);
+    for(const page of pages)assert.equal(await page.locator('.forge-stage').getAttribute('data-phase'),'process');
     for(const page of pages)await page.waitForFunction(()=>document.querySelector('.forge-stage').dataset.phase==='result-success');
     await restored.waitForTimeout(700);
     assert.deepEqual(await controls(pages[0]),await controls(restored),'result controls differ');
     for(let i=0;i<pages.length;i++)await pages[i].locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-refine-success-${i?'restored':'reference'}.png`)});
     const submitted=await restored.evaluate(()=>window.submissions);await restored.locator('.forge-return').click();assert.equal(await restored.evaluate(()=>window.submissions),submitted);
-    await restored.locator('.refine-button').click();await restored.waitForFunction(()=>document.querySelector('.forge-stage').dataset.phase==='result-success');
-    await restored.locator('.forge-again').click();await restored.waitForFunction(n=>window.submissions===n+2,submitted);await restored.waitForFunction(()=>document.querySelector('.forge-stage').dataset.phase==='result-success');await restored.locator('.forge-return').click();
+    await restored.evaluate(visualSubmit);await restored.waitForFunction(()=>document.querySelector('.forge-stage').dataset.phase==='result-success');
+    await restored.locator('.forge-again').click();await restored.getByRole('dialog',{name:'精煉方式'}).waitFor();
+    assert.equal(await restored.evaluate(()=>window.submissions),submitted+1);
+    assert.equal(await restored.getByRole('button',{name:'確定精煉'}).isDisabled(),true);
+    await restored.getByRole('dialog').getByRole('button',{name:'返回'}).click();
     await restored.evaluate(()=>{window.controller.snapshot.items[0].options.push({...window.controller.snapshot.items[0].options[0],costType:1});});
-    await restored.locator('.forge-list-row').first().click();assert.equal(await restored.locator('.refine-button').isDisabled(),true);
-    assert.ok((await restored.locator('.town-service-notice').innerText()).includes('多種精煉方式'));
+    await restored.locator('.forge-list-row').first().click();await restored.locator('.refine-button').click();
+    assert.equal(await restored.getByRole('dialog').getByRole('radio').count(),2);
+    await restored.getByRole('dialog').getByRole('radio').nth(1).check();
+    assert.equal(await restored.getByRole('button',{name:'確定精煉'}).isDisabled(),true);
+    assert.ok((await restored.getByRole('dialog').innerText()).includes('風險資料'));
+
    }
-   evidence.push({viewport,service,geometryEqual:differences.length===0,differences,controls:service==='refine'?['selected','process','success','back-no-submit','again-one-submit','multi-option-block']:['buy-sell','camera-boundaries','sound-toggle','voice-cleanup'],reference:metrics[0],restored:metrics[1]});
+   evidence.push({viewport,service,geometryEqual:differences.length===0,differences,controls:service==='refine'?['selected','process','success','back-no-submit','again-missing-risk-block','multi-option-dialog','synthetic-result-animation-only']:['buy-sell','camera-boundaries','sound-toggle','voice-cleanup'],reference:metrics[0],restored:metrics[1]});
   }
   assert.deepEqual(errors,[]);
   await context.close();

@@ -31,7 +31,11 @@ export function merchantSurface(controller) {
       qty.type='number';qty.dataset.itemId=String(row.itemId);qty.dataset.index=String(row.inventoryIndex??'');
       qty.min='0';qty.max=String(mode==='buy'?row.maxQuantityPerCommand:row.amount);qty.value=String(quantities.get(row)||0);qty.inputMode='numeric';qty.disabled=pending();
       qty.setAttribute('aria-label',`${item.name} 數量`);
-      qty.addEventListener('input',()=>{const n=Math.max(0,Math.min(Number(qty.max),Math.floor(Number(qty.value)||0)));quantities.set(row,n);updateTotal();});
+      qty.addEventListener('input',()=>{
+        const n=Math.max(0,Math.min(Number(qty.max),Math.floor(Number(qty.value)||0)));
+        if(n>0){quantities.clear();for(const input of list.querySelectorAll('input'))if(input!==qty)input.value='0';}
+        qty.value=String(n);quantities.set(row,n);updateTotal();
+      });
       const owned=mode==='sell'?create('small','',`持有 ${row.amount}`):null;
       line.append(itemIcon(item),create('span','town-service-trade-name',item.name),...(owned?[owned]:[]),create('span','town-service-price',zeny(row.unitPrice)),qty);
       return line;

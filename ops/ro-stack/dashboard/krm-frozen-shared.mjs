@@ -21,7 +21,15 @@ export function openSurface(scene){
   if(!host)throw Error('SERVICE_SURFACE_UNAVAILABLE');
   const surface=create('div','town-service-surface');surface.append(scene);
   host.classList.add('town-service-open');host.append(surface);activeSurface={surface,scene,host};
-  surface.scrollIntoView({block:'nearest'});return surface;
+  surface.scrollIntoView({block:'nearest'});
+  requestAnimationFrame(()=>{
+    if(activeSurface?.surface!==surface)return;
+    const nav=document.querySelector('#game > nav.tabs');
+    if(!nav||getComputedStyle(nav).position!=='fixed')return;
+    const overlap=scene.getBoundingClientRect().bottom-nav.getBoundingClientRect().top+8;
+    if(overlap>0)window.scrollBy({top:overlap,behavior:'instant'});
+  });
+  return surface;
 }
 if(typeof document!=='undefined'){
  document.querySelectorAll('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>{if(tab.dataset.tab!=='hunt')closeSurface();}));
