@@ -1,12 +1,17 @@
-# Project Control Response Protocol V1
+# Project Control Response Protocol V1.1
 
 Status: CANONICAL
 
-Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.1`
+Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.2`
 
 This document persists Project Control response, routing, acceptance, and
 checkpoint rules across Project Control conversations. It operationalizes
 `AGENTS.md`; it does not replace or fork that policy.
+
+Baton semantics are defined only in [Baton Governance Protocol V1](baton-governance-protocol-v1.md).
+This is a contract-only revision; durable runtime and lease fencing await Phase 2.
+Chat reports are notifications. Verify durable owner, epoch and report disposition
+before projecting status or dispatching. RECEIVER_ACK grants no execution authority.
 
 ## 1. Mandatory A-E footer
 
@@ -46,19 +51,21 @@ Allowed states are `WORKING`, `WAITING`, `BLOCKED`, `HOLD`, `ACTIVE`, and
 `CLOSED`.
 
 ```text
-WORKING = formally dispatched and no completion or blocker report received
-WAITING = no formal dispatch is running; waiting for the next handoff or dependency
+WORKING = formally dispatched, durable ACTIVE/HELD owner with execution permitted
+WAITING = execution waiting, including RETURN_PENDING before durable PC ACK
 BLOCKED = an explicit blocker prevents continuation
 HOLD = Project Control intentionally paused the line; self施工 is forbidden
 ACTIVE = Project Control itself continues operating
-CLOSED = the atomic task is completed and closed
+CLOSED = durable terminal disposition after Project Control ACK
 ```
 
 These rules are mandatory:
 
 - No formal dispatch means the line cannot be `WORKING`.
-- After a worker reports completion, Project Control immediately sets
-  `WAITING` or `CLOSED` unless the same response dispatches the next step.
+- FINAL_RETURN projects `WAITING / RETURN_PENDING` until durable PC ACK.
+  Only a terminal disposition projects CLOSED; sending or receiving Chat is insufficient.
+- DECISION_REQUEST retains ownership. Read CONTINUE_WORK_AFTER_REPORT and
+  the explicit permitted steps; it does not authorize a replacement worker.
 - A future action is not current work.
 - No new worker report means no assumed completion.
 - Project Control tracks A-E and does not require the user to repost a dispatch
@@ -687,8 +694,10 @@ After every worker report, Project Control must:
 
 1. verify the acceptance evidence;
 2. correct checkpoint ownership and status;
-3. update `WORKING` / `WAITING` / `BLOCKED` / `HOLD` / `CLOSED`;
-4. dispatch a safe next step immediately;
+3. validate REPORT_TYPE, durable owner/epoch, CONTINUE_WORK_AFTER_REPORT and ACK
+   disposition before updating `WORKING` / `WAITING` / `BLOCKED` / `HOLD` / `CLOSED`;
+4. persist the return ACK and unique downstream dispatch intent atomically when
+   accepting FINAL_RETURN; dispatch an authorized next step through the Baton contract;
 5. start independent worklines when ownership checks permit;
 6. update Full Web, Quest, Native, and Diary gates;
 7. append the current A-E six-column table.
@@ -817,7 +826,7 @@ owner reassignment. Workers do not cross A-E scope on their own.
 ## 13. Versioning
 
 ```text
-PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1
+PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1.1
 ```
 
 Substantive future changes use `V1.1` or `V2` and update the `AGENTS.md`

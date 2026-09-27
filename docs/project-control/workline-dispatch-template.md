@@ -1,9 +1,10 @@
 # WORKLINE_DISPATCH_TEMPLATE_V1
 
 STATUS: CANONICAL
+REVISION: V1.1 (Baton governance; V1 template identifier retained)
 
 POLICY AUTHORITY:
-AGENTS.md / PC-DISPATCH-STANDARD-v1.1
+AGENTS.md / PC-DISPATCH-STANDARD-v1.2
 
 PURPOSE:
 Canonical structure for starting a new Project Control workline.
@@ -79,6 +80,27 @@ The identifier is stable for the whole workline. A continuation of the same
 workline reuses the same ID; it does not create a second workline.
 
 ---
+
+## 2A. Baton 入場欄位
+
+遵循 [Baton Governance Protocol V1](baton-governance-protocol-v1.md)，
+Phase 2 啟用後從唯一 ledger 讀取以下欄位；prompt 與 Chat ACK 不提供執行權。
+啟用前填 `NOT_ACTIVATED`，保留使用者的明確派工範圍，不自建 ledger 或捏造 epoch。
+
+```text
+TASK_ID =
+BATON_PROTOCOL_STATUS = ACTIVE / NOT_ACTIVATED
+BATON_STATE_REF =
+EXPECTED_OWNER =
+EXPECTED_BATON_EPOCH =
+EXPECTED_TASK_REVISION =
+HANDOFF_ID =
+COMMIT_RECEIPT_REF =
+COMPLETED_GATES_MANIFEST_REF =
+```
+
+接收者必須讀回 durable owner／新 epoch，並通過 action admission 才可開始。
+OFFER 與 RECEIVER_ACK 保留原 owner；已完成 PASS gate 從 manifest 繼承。
 
 ## 3. ROLE
 
@@ -820,6 +842,22 @@ evidence (as required) =
 ```
 
 Every final report also includes:
+
+報告先區分 PROGRESS、DECISION_REQUEST、HANDOFF_OFFER、FINAL_RETURN，
+依 [Baton contract](baton-governance-protocol-v1.md) 保存 evidence，再通知。
+增加下列必要欄位；契約尚未啟用時，durable runtime 欄位填 NOT_ACTIVATED。
+
+```text
+REPORT_TYPE =
+CONTINUE_WORK_AFTER_REPORT =
+TASK_ID / baton_epoch =
+RETURN_ID / return_body_hash =
+EVIDENCE_MANIFEST_REF =
+PROJECT_CONTROL_ACK_RECEIVED = YES / NO / NOT_ACTIVATED
+```
+
+FINAL_RETURN 送出後等待 durable PC ACK；DECISION_REQUEST 保留 owner，
+明列 blocking_steps／continue_allowed_steps。ACK 不隱含後續 phase 授權。
 
 ```text
 BOUNDED_BLOCKERS_FOUND =

@@ -1,9 +1,10 @@
 # WORKLINE_CONTINUATION_TEMPLATE_V1
 
 STATUS: CANONICAL
+REVISION: V1.1 (Baton governance; V1 template identifier retained)
 
 POLICY AUTHORITY:
-AGENTS.md / PC-DISPATCH-STANDARD-v1.1
+AGENTS.md / PC-DISPATCH-STANDARD-v1.2
 
 PURPOSE:
 Canonical structure for continuing an existing workline
@@ -82,9 +83,11 @@ LAST_CONFIRMED_GOOD
 → RESUME ORIGINAL TASK
 ```
 
-Record intermediate blockers in work context. Send a final report when the
-original task is done, a `PC_STOP_*` condition is triggered, Production safety
-requires an immediate halt, or canonical evidence needs a decision. A blocker
+Record intermediate blockers in work context. Use FINAL_RETURN when the original
+task is done; use DECISION_REQUEST for `PC_STOP_*`, an immediate Production safety
+halt or unresolved canonical evidence. Explicitly record permitted continuation
+steps and persist WAITING/QUARANTINED for affected steps. A decision request
+retains ownership and does not authorize replacement. A blocker
 directly exposed by the previous step stays in this execution chain while its
 owner and authority remain unchanged. Do not reopen completed discovery or
 repeat accepted PASS evidence. Existing no-progress circuit breakers remain
@@ -167,6 +170,22 @@ WORKLINE_ID = <original stable identifier>
 ```
 
 A continuation MUST NOT create a second duplicate workline.
+
+遵循 [Baton Governance Protocol V1](baton-governance-protocol-v1.md)。
+同 owner 續作保留 TASK_ID／epoch；換執行者先完成 durable PC transfer commit。
+continuation 必須讀取 durable CURRENT_PHASE 與 completed_gates，prompt 遺漏不重跑 PASS。
+Phase 2 啟用前將 runtime 欄位填 NOT_ACTIVATED，沿用明確派工範圍。
+
+```text
+TASK_ID =
+BATON_PROTOCOL_STATUS = ACTIVE / NOT_ACTIVATED
+BATON_STATE_REF =
+EXPECTED_OWNER / EXPECTED_BATON_EPOCH / EXPECTED_TASK_REVISION =
+HANDOFF_ID / COMMIT_RECEIPT_REF =
+COMPLETED_GATES_MANIFEST_REF =
+PENDING_DECISION_REF =
+PENDING_RETURN_REF =
+```
 
 ---
 
@@ -643,8 +662,9 @@ Do not judge the source FAIL. Re-obtain a stable window and retest.
 
 Report an unresolved continuation blocker only when `PC_STOP_*`, an immediate
 Production safety halt or an unresolved canonical contradiction applies. Keep
-routine same-scope blockers in the original execution chain. The stop report
-contains only:
+routine same-scope blockers in the original execution chain. Use DECISION_REQUEST,
+retain the owner, and explicitly identify stopped and independently permitted steps.
+The stop report contains:
 
 ```text
 CURRENT_PHASE =
@@ -654,6 +674,9 @@ ACTUAL =
 FIRST_BROKEN_TRANSITION =
 BLOCKER_LAYER =
 SOURCE_CHANGE_REQUIRED =
+REPORT_TYPE = DECISION_REQUEST
+CONTINUE_WORK_AFTER_REPORT = true / false
+blocking_steps / continue_allowed_steps =
 ```
 
 Do not rewrite the whole project history.
@@ -661,6 +684,21 @@ Do not rewrite the whole project history.
 ---
 
 ## 12. FINAL REPORT
+
+依 [Baton contract](baton-governance-protocol-v1.md) 先保存 evidence，並增加：
+
+```text
+REPORT_TYPE = FINAL_RETURN / DECISION_REQUEST
+CONTINUE_WORK_AFTER_REPORT = true / false
+TASK_ID / baton_epoch =
+RETURN_ID / return_body_hash =
+EVIDENCE_MANIFEST_REF =
+PROJECT_CONTROL_ACK_RECEIVED = YES / NO / NOT_ACTIVATED
+```
+
+FINAL_RETURN 在 durable PC ACK 前維持 RETURN_PENDING；契約啟用前的 runtime 欄位填
+NOT_ACTIVATED。下方 CLOSED 僅用於已確認 durable terminal disposition。
+必要 Baton 欄位可超過下方舊版篇幅上限，保留精簡 factual report。
 
 ```text
 12-16 lines maximum

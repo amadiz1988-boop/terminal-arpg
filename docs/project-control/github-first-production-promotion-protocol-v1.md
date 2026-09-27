@@ -35,6 +35,17 @@ admission hook on its authorized binary deployment path.
 
 ## Web admission and owner lease
 
+### Baton epoch fence requirement (Phase 2)
+
+[Baton Governance Protocol V1, section 9](baton-governance-protocol-v1.md#9-production-lease-的-phase-2-fence)
+defines the required TASK_ID + baton_epoch + owner + lease_id fence, acquisition
+reservation and reconciliation ordering. This is a contract-only extension:
+the current source described below has no epoch fence. Phase 1 changes no lease,
+Production state or deployment code. Closed/stale epochs must not acquire or
+reacquire after activation; pending leases block Baton transfer and task closure.
+Existing GitHub, manifest, drift, receipt and single-owner gates remain required.
+Historical closed M1 transactions retain their existing records.
+
 The general Web entry is `ops/ro-stack/deploy-dashboard-manifest.ps1`. Its
 `-Precheck` and `-Deploy` modes require `-OwnerTaskId` and call
 `production-promotion-gate.mjs` before runtime health or endpoint access.

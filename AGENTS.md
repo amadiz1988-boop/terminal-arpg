@@ -26,18 +26,28 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 
 ## Project Control Dispatch Standard
 
-版本：`PC-DISPATCH-STANDARD-v1.1`
+版本：`PC-DISPATCH-STANDARD-v1.2`
 
 完整的 Project Control 回覆、A～E 狀態表、模型／Fast 欄位、平行派工、
 Browser acceptance、真實使用者 evidence 與 Git checkpoint 操作規則，見
 `docs/project-control/project-control-response-protocol.md`。該文件是本節
 的 canonical operational reference；AGENTS.md 仍是 policy authority。
 
+Baton ownership、ACK、handoff、return 與 durable evidence 的唯一契約：
+[Baton Governance Protocol V1](docs/project-control/baton-governance-protocol-v1.md)。
+`BATON_GOVERNANCE = CANONICAL_CONTRACT_ONLY`；runtime 實作與 lease epoch fence
+等待 Phase 2 授權及驗收。OFFER／RECEIVER_ACK 保留原 owner；只有 PC durable CAS
+commit 轉移 ownership 並增加 epoch。FINAL_RETURN 需 durable PC ACK 才可關閉；
+DECISION_REQUEST 保留 owner，依明列的合法獨立步驟繼續。Chat 僅作通知。
+`ACTIVE_BATON_OWNER_COUNT = 1` 適用於每個非 terminal task，terminal task 為 0。
+現行 response protocol 與兩份 workline template 的 Baton 修訂版為 V1.1，
+檔名維持原路徑；模板識別符 V1 保留為相容入口。
+
 最重要鐵律：
 
 - 每次 Project Control 回覆底部固定附 A～E 六欄工作表，模型與 1.5× Fast 欄位不得省略。
 - 每份派工固定使用外層 Header → 單一可複製 Worker prompt → 外層 Footer；三行 destination/model/Fast 不得進入 prompt 本體，Header/Footer 必須一致。
-- 沒有正式派工不得標 `WORKING`；Worker 完成後沒有下一棒即改 `WAITING` 或 `CLOSED`。
+- 沒有正式派工不得標 `WORKING`；FINAL_RETURN 待 ACK 顯示 `WAITING / RETURN_PENDING`，以 durable PC ACK 的 terminal disposition 判定 `CLOSED`。DECISION_REQUEST 依明列 continuation 與 durable state 判定。
 - 平行施工以不發生 file、runtime、fixture、Browser session、deploy collision 為前提。
 - Browser Web 驗收採 control-by-control；真實使用者 Browser FAIL 優先於其他 fixture PASS。
 - Git checkpoint 必須精確對應本次 patch；mixed file 無法隔離時標記 `BLOCKED_BY_MIXED_FILE`。
@@ -346,7 +356,7 @@ UI styling 預設 frozen。除非使用者明確要求，不得進行 cosmetic r
 - Worker 只取得當前任務需要的 context。
 - 一般 worker prompt：背景保持精簡，但 implementation phases 必須明確完整。
 - Worker final report：約 10–20 行。`PASS` 只報結果與 test counts；`FAIL` 才附必要 evidence。
-- 如果 worker 對話開始堆積大量歷史：`STOP` → 新開 worker conversation → short `CURRENT SOURCE OF TRUTH` handoff。不要無限累積上下文。
+- 如果 worker 對話開始堆積大量歷史：保存 checkpoint 與 durable evidence，依 Baton Governance Protocol V1 完成交接後，由獲得正式授權的接收視窗接續。等待期間保留原 owner，對話切換本身不轉移 ownership。
 
 ### 11. Git Checkpoint Policy
 
@@ -2027,7 +2037,9 @@ git status --porcelain --untracked-files=no
 
 一個 Kilo 對話只處理一個 atomic goal。
 
-當下列任一情況發生，執行 `HANDOFF → NEW CONVERSATION`：
+下列情況先保存 checkpoint 與 durable evidence；同 owner、同 scope 的工作依
+CONTINUE_IN_PLACE_FIRST 接續。需要更換執行者時，使用 Baton Governance Protocol V1
+的 OFFER → RECEIVER_ACK → durable PC COMMIT，接收者讀回新 epoch 才能執行：
 
 - milestone 完成
 - blocker 已定位

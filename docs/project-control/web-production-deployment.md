@@ -59,6 +59,12 @@ dependencies. At that stage, V5 had not yet been deployed.
 
 ## Entrypoints
 
+Baton 與部署租約的 Phase 2 契約見
+[Baton Governance Protocol V1](baton-governance-protocol-v1.md#9-production-lease-的-phase-2-fence)。
+future lease 授權須綁定 TASK_ID、baton_epoch、owner 與 lease_id，並以 durable reservation
+阻擋部署中的 handoff／terminal；現行 owner-only lease 尚未實作 epoch fence。
+本文既有 manifest、rollback、receipt 與服務管理流程保留。Phase 1 僅更新文件。
+
 - `CANONICAL_WEB_DEPLOY_TOOL=ops/ro-stack/deploy-dashboard-manifest.ps1`:
   the sole general multi-file Production Web entrypoint. Modes are
   `-Precheck`, `-Deploy`, and `-Rollback`.
