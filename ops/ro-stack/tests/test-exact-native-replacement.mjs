@@ -70,8 +70,8 @@ test('arbitrary future branch / ref / SHA denied', () => {
 test('previous non-FF approval is no longer an active deployment permit', () => {
   assert.equal(exactReplacementSource('18cc946fc21ebfaed52b7150c143afcc70351997',p.repository,
     'refs/heads/codex/m1-start-farm-profile-alignment-v1'),false);
-  assert.equal(p.from,'18cc946fc21ebfaed52b7150c143afcc70351997');
-  assert.equal(p.to,'b5938a67832c4f6826b3718ec9cf1ff7c35095bb');
+  assert.equal(p.from,'b5938a67832c4f6826b3718ec9cf1ff7c35095bb');
+  assert.equal(p.to,'6b87b345f18049d4cbba6d68cc1fee0447f6081e');
   assert.equal(p.mode,'EXACT_APPROVED_RELEASE_SUCCESSOR');
 });
 console.log(`EXACT_NON_FF_ADMISSION_TEST=PASS checks=${count}; synthetic tool tests only`);

@@ -24,10 +24,12 @@ async function main(){
     git(donor,'diff','HEAD','--')==='', 'DONOR_TRACKED_SOURCE_CHANGED');
   const expected={'login-server.exe':p.loginBinary,'char-server.exe':p.charBinary,'map-server.exe':p.binary};
   for(const [name,hash] of Object.entries(expected)) need(digest(path.join(donor,name))===hash,'APPROVED_ARTIFACT_CHANGED:'+name);
-  const executionFile=path.join(donor,'tools/pa-command-contract/out/world-map-release-receipt.json');
+  const executionFile=path.join(donor,'tools/pa-command-contract/out/death-release-6b87b345f180.json');
   const execution=JSON.parse(fs.readFileSync(executionFile));
-  need(execution.build?.exitCode===0 && execution.sourceSha===p.to && execution.sourceTree===p.tree &&
-    execution.build.session===17881 && execution.build.target==='Rebuild','BUILD_EXECUTION_EVIDENCE_INVALID');
+  need(digest(executionFile)===p.regressionReceipt && execution.sha===p.to && execution.tree===p.tree &&
+    execution.base===p.from && execution.build?.rebuild===true && execution.build.configuration==='Release' &&
+    execution.build.platform==='x64' && execution.freshFetch && execution.freshTree &&
+    execution.productionTouched===false,'BUILD_EXECUTION_EVIDENCE_INVALID');
   fs.mkdirSync(output,{recursive:true});
   const source=path.join(output,'source');
   if (!resume) {
@@ -40,7 +42,8 @@ async function main(){
   need(git(source,'rev-parse','HEAD^{tree}')===p.tree && git(source,'status','--porcelain=v1','--untracked-files=all')==='','CLEAN_EXACT_TREE_REQUIRED');
   need(git(source,'merge-base',p.from,p.to)===p.from,'SUCCESSOR_ANCESTRY_REQUIRED');
   const report=fs.readFileSync(path.join(source,p.committedReport),'utf8');
-  need(report.includes('Full Release x64 Rebuild PASS') && report.includes('CI-824-TW'),'COMMITTED_BUILD_REPORT_MISSING');
+  need(report.includes('Full rAthena.sln Release x64 Rebuild') && report.includes('CI-824-TW') &&
+    report.includes('SOURCE_REGRESSION_CLOSED = YES'),'COMMITTED_BUILD_REPORT_MISSING');
   for(const [name,hash] of Object.entries(expected)){
     if (!resume) fs.copyFileSync(path.join(donor,name),path.join(source,name),fs.constants.COPYFILE_EXCL);
     need(digest(path.join(source,name))===hash,'PACKAGE_BINARY_CHANGED');
@@ -52,10 +55,10 @@ async function main(){
     JSON.parse(normalized).contractVersion===1,'SCHEMA_BLOB_OR_VERSION_CHANGED');
   write(path.join(output,'build-execution.json'),execution);
   fs.copyFileSync(path.join(source,p.committedReport),path.join(output,'committed-build-report.md'),fs.constants.COPYFILE_EXCL);
-  for(const [name,expectedHash] of [['world-map-final-release-build.log',p.buildLog],['world-map-final-release-build.binlog',p.buildBinlog],['world-map-regressions/receipt.json',p.regressionReceipt]]){
+  for(const [name,expectedHash] of [['death-final-release-build-v3.log',p.buildLog],['death-final-release-build-v3.binlog',p.buildBinlog],['death-release-6b87b345f180.json',p.regressionReceipt]]){
     const from=path.join(donor,'tools/pa-command-contract/out',name);
     need(digest(from)===expectedHash,'BUILD_EVIDENCE_CHANGED:'+name);
-    const dest=name.includes('/')?'regression-execution.json':name;
+    const dest=name.endsWith('.json')?'regression-execution.json':name;
     fs.copyFileSync(from,path.join(output,dest),fs.constants.COPYFILE_EXCL);
   }
   const testDir=path.join(output,'tests');fs.mkdirSync(testDir);
@@ -75,11 +78,25 @@ async function main(){
     console.log('PASS '+id);
   }
   // Reuse the exact successor's 19 completed programs; do not reopen historical gates.
-  const regression=JSON.parse(fs.readFileSync(path.join(output,'regression-execution.json')));
+  const regression=execution.regressions;
   need(regression.pass===true && regression.liveMutation===false && regression.tests.length===19 &&
     regression.tests.every(t=>t.exit===0 && !t.error),'SUCCESSOR_REGRESSION_FAILED');
   for(const id of new Set([...Object.values(groups),...EXACT_REQUIRED_SUITES])){
     const file=id==='C++ M1 supply policy'?'tools/pa-command-contract/build-and-test-m1-supply-policy.ps1':id;
+    const deathName={
+      'tools/pa-command-contract/build-and-test-death-return.ps1':'death-executor',
+      'tools/pa-command-contract/test-death-return-scope.mjs':'death-scope',
+      'tools/pa-kafra-save/generate-catalog.mjs':'kafra-catalog'
+    }[id];
+    if(deathName){
+      const t=execution.tests.find(t=>t.name===deathName);
+      need(t?.exit===0 && path.resolve(t.log).startsWith(path.resolve(donor,'tools/pa-command-contract/out')+path.sep) &&
+        digest(t.log)===t.sha256 && fs.existsSync(path.join(source,file)),'DEATH_SUITE_EVIDENCE_INVALID:'+id);
+      const logName=deathName+'.log';
+      fs.copyFileSync(t.log,path.join(testDir,logName),fs.constants.COPYFILE_EXCL);
+      suites.push({test_suite:id,result:'PASS',receipt:{path:'tests/'+logName,sha256:t.sha256}});
+      continue;
+    }
     const matches=regression.tests.filter(t=>t.args.includes(file));
     if(matches.length===0 && file==='tools/pa-quarantine-idle-recovery/build-and-test.ps1'){
       await run(id,'powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',file]);
@@ -118,7 +135,7 @@ async function main(){
     binary_path:'source/map-server.exe',binary_sha256:p.binary,artifacts:Object.entries(expected).map(([path,sha256])=>({path,sha256})),
     config_artifacts:[{source_path:contract,candidate_package_path:'source/'+contract,source_git_sha:p.to,source_blob_oid:p.schemaBlob,sha256:p.schema}],
     source_root:source,source_tree_state:'CLEAN',tests_run:[...suites,extra],tests_result:'PASS',
-    build_log:pin('world-map-final-release-build.log'),build_binlog:pin('world-map-final-release-build.binlog'),
+    build_log:pin('death-final-release-build-v3.log'),build_binlog:pin('death-final-release-build-v3.binlog'),
     build_execution:pin('build-execution.json'),regression_execution:pin('regression-execution.json'),
     build_evidence_kind:'RAW_MSBUILD_LOG_AND_BINLOG',committed_build_report:pin('committed-build-report.md'),
     provenance_model:'SOURCE_SHA_LOCKED_REBUILD',rebuild_executed_by:'D',rebuilt_by_packager:false};

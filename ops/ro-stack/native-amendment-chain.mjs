@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { boundedPath, digest, FIRST_PROMOTION, legacyIdentity, readJson } from './legacy-production-baseline.mjs';
 import { activeNativeReceiptPath, equalHash, nativeReceiptValid } from './native-promotion-contract.mjs';
-import { EXACT_NATIVE_REPLACEMENT as exact, HISTORICAL_EXACT_NATIVE_REPLACEMENT as historicalExact, exactReplacementTransition } from './exact-native-replacement.mjs';
+import { EXACT_NATIVE_REPLACEMENT as exact, HISTORICAL_EXACT_NATIVE_REPLACEMENT as historicalExact, WORLD_MAP_EXACT_NATIVE_REPLACEMENT as worldMapExact, exactReplacementTransition } from './exact-native-replacement.mjs';
 
 export const HISTORICAL_NATIVE_AMENDMENT = Object.freeze({
   oldSha: 'a4c736d865eeedca398aad97aeff1c1036f2dc39',
@@ -267,6 +267,7 @@ export const M1_ATTACK_RESOLUTION_OBSERVABILITY_AMENDMENT = Object.freeze({
 export const APPROVED_NATIVE_AMENDMENTS = Object.freeze([
   Object.freeze({ reason: exact.reason, scope: exact.scope, sourcePaths: Object.freeze([]) }),
   Object.freeze({ reason: historicalExact.reason, scope: historicalExact.scope, sourcePaths: Object.freeze([]) }),
+  Object.freeze({ reason: worldMapExact.reason, scope: worldMapExact.scope, sourcePaths: Object.freeze([]) }),
   M1_SECOND_NATIVE_AMENDMENT, M1_INVENTORY_MAINTENANCE_NATIVE_AMENDMENT,
   M1_INVENTORY_PROJECTION_CORRECTION, M1_FARM_WORLD_TELEPORT_SPAWN_CORRECTION,
   M1_START_FARM_SUPPLY_CONTRACT_CORRECTION, M1_AUTO_FARM_QUARANTINE_RECOVERY_CORRECTION,
@@ -360,6 +361,9 @@ export function validateNativeAmendmentHistory(root, lease, pending) {
       if (entry.reason === exact.reason) require(entry.old_native_git_sha === exact.from &&
         entry.new_native_git_sha === exact.to && audit.source_diff?.source_tree === exact.tree &&
         equalHash(audit.source_diff?.sha256, exact.diffHash), 'EXACT_NATIVE_HISTORY_CHANGED');
+      if (entry.reason === worldMapExact.reason) require(entry.old_native_git_sha === worldMapExact.from &&
+        entry.new_native_git_sha === worldMapExact.to && audit.source_diff?.source_tree === worldMapExact.tree &&
+        equalHash(audit.source_diff?.sha256, worldMapExact.diffHash), 'EXACT_NATIVE_HISTORY_CHANGED');
       require(audit.schema_version === 'native-candidate-amendment-v2' &&
         !!approvedEntry && audit.approved_scope === approvedEntry.scope &&
         audit.rollback_target === entry.old_native_git_sha &&

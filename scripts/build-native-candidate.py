@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'amadiz1988-boop/ghost-island-rathena'
 URL = 'https://github.com/' + REPO + '.git'
-EXACT_SHA = 'b5938a67832c4f6826b3718ec9cf1ff7c35095bb'
+EXACT_SHA = '6b87b345f18049d4cbba6d68cc1fee0447f6081e'
 
 
 def require(ok, code):

@@ -23,7 +23,7 @@ export const HISTORICAL_EXACT_NATIVE_REPLACEMENT = Object.freeze({
   diffHash: 'D247CD59DAA4FF5AE73D93AE8C1D8CFB49403D1B617971F1FD15BC82CFD02570',
 });
 // CI-824-TW: one bounded successor. The prior tuple remains history-only.
-export const EXACT_NATIVE_REPLACEMENT = Object.freeze({
+export const WORLD_MAP_EXACT_NATIVE_REPLACEMENT = Object.freeze({
   ...HISTORICAL_EXACT_NATIVE_REPLACEMENT,
   from: '18cc946fc21ebfaed52b7150c143afcc70351997',
   to: 'b5938a67832c4f6826b3718ec9cf1ff7c35095bb',
@@ -46,6 +46,23 @@ export const EXACT_NATIVE_REPLACEMENT = Object.freeze({
   regressionReceipt: 'EB8BCC57EB4E912905D9FF85BBC548E607345F0F0FB4ADFEC7ACA5F4C4C3DF5C',
   committedReport: 'tools/pa-command-contract/M1-WORLD-MAP-CONTRACT-ALIGNMENT.md',
 });
+// PC 9d7d054e: exact death-only successor; prior tuples stay history-only.
+export const EXACT_NATIVE_REPLACEMENT = Object.freeze({
+  ...WORLD_MAP_EXACT_NATIVE_REPLACEMENT,
+  from: WORLD_MAP_EXACT_NATIVE_REPLACEMENT.to,
+  to: '6b87b345f18049d4cbba6d68cc1fee0447f6081e',
+  tree: '7062abd3d7d942255efdd2931bce9d714f13a460',
+  reason: 'M1_RECOVERY_RESPAWN_QUARANTINE_REGRESSION_V1',
+  binary: 'FAD8381601C57D98D7751D2F068B94236D63B9B8903E89690AC34CE00324FC92',
+  loginBinary: '94316CF488608FAF0F1FF21CC1E07577C6B45EF260DBED4A4679EE062C590F6F',
+  charBinary: '7C512A3E19319563C0BD4E893340789F933F67024799A382FC4D5BAF0D56A243',
+  schemaPreimage: WORLD_MAP_EXACT_NATIVE_REPLACEMENT.schema,
+  diffHash: 'C1195D82E335772AB79BD2F5958E801FEFB46898F9738898A11D9E4AAC03FCB3',
+  buildLog: '830C51265AA8F6B9D7CBAB78A83CD17BD7FEB5933F3BC5308F69EE5E9A4F71C4',
+  buildBinlog: 'CDAFBE5A0940D3A479F9F69F5B89A3D69DD3B4C47E636BD5897805CECDF2488A',
+  regressionReceipt: '8E892F1BDD4BAA20AB6DD072D7892F089CFAD0EC3B27401F25A948EB5697095A',
+  committedReport: 'tools/pa-command-contract/M1-DEATH-RETURN-RESTORE.md',
+});
 export const EXACT_RELEASE_SUITE = 'exact-release-profile-supply-security';
 export const EXACT_REQUIRED_SUITES = Object.freeze([
   'tools/pa-command-contract/build-and-test-start-farm-profile.ps1',
@@ -58,6 +75,9 @@ export const EXACT_REQUIRED_SUITES = Object.freeze([
   'tools/pa-command-contract/test-world-map-contract.mjs',
   'tools/pa-command-contract/build-and-test-world-map.ps1',
   'tools/pa-command-contract/test-world-map-web-constructor.mjs',
+  'tools/pa-command-contract/build-and-test-death-return.ps1',
+  'tools/pa-command-contract/test-death-return-scope.mjs',
+  'tools/pa-kafra-save/generate-catalog.mjs',
 ]);
 const p = EXACT_NATIVE_REPLACEMENT;
 const sameHash = (a, b) => typeof a === 'string' && a.toUpperCase() === b;

@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 CI-824-TW Death Return 後繼候選
+
+- D 正式交回 `6b87b345f18049d4cbba6d68cc1fee0447f6081e`，base `b5938a67`，Recovery policy 維持 VALID_POLICY_RESULT。F exact source admission PASS；乾淨候選 package 已核對三個 binary、schema provenance、D 最終 v3 raw build log/binlog、19 組既有程式與 3 組 death/catalog 證據，另執行 canonical quarantine idle harness PASS。工具只准入此 exact successor，先前 promotion tuples 留作歷史核驗。受控部署與最終 Player Farm/Stop 尚待執行；Player LOG 已正式分類 NEW_AUTHORIZED_PROJECTION_REQUIRED，不冒充玩家 feed PASS。
+
 ## 2026-09-27 CI-824-TW 限定 Native source-root 准入
 
 - PC 附件 `9d7d054e` 明確授權 `CI824-M1-RRQR-B593-01`。F 增加完整 root/workline/baton/ref/remote/base/exact HEAD/tracked-clean 例外，全球 canonical 不變，其餘 root 仍拒絕。實際 b593 release root 唯讀准入及 26 項測試 PASS；詳見 [限定准入紀錄](project-control/m1-exact-native-source-root-admission-v1.md)。Native gameplay、Production、lease 與角色均未修改。Recovery 已分類 VALID_POLICY_RESULT；Death/respawn 回歸由 D 准入後續修，Player LOG 仍有安全投影缺口，M1 尚未完成。
