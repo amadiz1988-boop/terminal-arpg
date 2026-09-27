@@ -282,6 +282,23 @@ function runWebDeploy(manifestPath){
   return result;
 }
 
+export function resumeWebContext({manifest,lease,pending,nativeReceipt,webProvenance}){
+  check(lease.status==='ACTIVE' && lease.owner_task_id===owner &&
+    lease.generation==='POST_DEBT_SUCCESSOR' && pending.lease_id===lease.lease_id &&
+    pending.native_stage==='COMPLETE' && pending.web_stage==='PENDING' &&
+    pending.native_receipt && nativeReceipt.lease_id===lease.lease_id &&
+    nativeReceipt.native_git_sha===p.nativeAfter &&
+    manifest.web_git_sha===lease.web_deploy_git_sha &&
+    webProvenance.sha===manifest.web_git_sha && webProvenance.tip===manifest.web_git_sha &&
+    same(nativeReceipt.after_pids,nativeReceipt.runtime_health?.pids),
+  'POST_DEBT_RESUME_IDENTITY_INVALID');
+  return {plan:{manifest,native:{tree:nativeReceipt.native_source_tree,
+    provenance:nativeReceipt.source_provenance},webProvenance,
+    runtime:{pids:nativeReceipt.before_pids,source:'native_receipt_before_pids'}},
+    transaction:{lease},nativeResult:{receiptRel:pending.native_receipt,
+      after:nativeReceipt.runtime_health}};
+}
+
 async function finalize(plan,transaction,nativeResult,webResult){
   const lease=readJson(file(leaseRel)),pending=readJson(file(pendingRel)),state=readJson(file(stateRel));
   check(lease.lease_id===transaction.lease.lease_id && lease.status==='ACTIVE' &&
@@ -349,6 +366,17 @@ export async function execute({manifestPath}){
   return finalize(plan,transaction,nativeResult,webResult);
 }
 
+export async function resumeWeb({manifestPath}){
+  await webGate({manifestPath,mode:'precheck',requestOwner:owner});
+  const manifest=readManifest(manifestPath),lease=readJson(file(leaseRel)),
+    pending=readJson(file(pendingRel)),nativeReceipt=readJson(file(pending.native_receipt));
+  const webProvenance=provenance(path.resolve(manifest.candidate_root),webRemote,
+    p.webReleaseRef,manifest.web_git_sha);
+  const context=resumeWebContext({manifest,lease,pending,nativeReceipt,webProvenance});
+  const webResult=runWebDeploy(manifestPath);
+  return finalize(context.plan,context.transaction,context.nativeResult,webResult);
+}
+
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const a=Object.fromEntries(process.argv.slice(2).flatMap((x,i,all)=>x.startsWith('--')?[[x.slice(2),all[i+1]]]:[]));
   try{
@@ -366,6 +394,8 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
         runtime:r.runtime.pids,production_touched:false}));
     }else if(a.action==='execute' && a.execute==='true'){
       console.log(JSON.stringify(await execute({manifestPath:a.manifest})));
+    }else if(a.action==='resume-web' && a.execute==='true'){
+      console.log(JSON.stringify(await resumeWeb({manifestPath:a.manifest})));
     }else throw Error('ARGUMENTS_REQUIRED');
   }catch(error){console.log(JSON.stringify({eligible:false,error:error.message}));process.exitCode=1;}
 }

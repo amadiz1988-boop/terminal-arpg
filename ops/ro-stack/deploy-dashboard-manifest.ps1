@@ -37,6 +37,11 @@ function Get-Sha256([string]$Path) {
   return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()
 }
 
+function Test-FullyQualifiedPath([string]$Path) {
+  return [bool]($Path -match '^[A-Za-z]:[\\/]' -or
+    $Path -match '^\\\\[^\\]+\\[^\\]+(?:\\|$)')
+}
+
 function Assert-WithinRoot([string]$Root, [string]$RelativePath) {
   if (-not $script:completePaths -and ($RelativePath -notmatch '^[A-Za-z0-9_./-]+$' -or
       $RelativePath -match '(^|/)\.{1,2}(/|$)' -or $RelativePath.Contains('//'))) {
@@ -99,7 +104,7 @@ function Read-Plan {
   $manifestInput = if ($Rollback -and -not $Manifest -and $ReceiptPath) {
     Join-Path (Split-Path -Parent $ReceiptPath) 'manifest.json'
   } else { $Manifest }
-  if (-not $manifestInput -or -not [IO.Path]::IsPathFullyQualified($manifestInput) -or
+  if (-not $manifestInput -or -not (Test-FullyQualifiedPath $manifestInput) -or
       -not (Test-Path -LiteralPath $manifestInput -PathType Leaf)) { throw 'MANIFEST_ABSOLUTE_PATH_REQUIRED' }
   $manifestPath = (Resolve-Path -LiteralPath $manifestInput).Path
   if ((Get-Item -LiteralPath $manifestPath).Length -gt $manifestPolicy.max_manifest_bytes) { throw 'MANIFEST_BYTES_EXCEED_POLICY' }
@@ -111,8 +116,8 @@ function Read-Plan {
     foreach ($f in $data.files) { $script:completePaths.Add([string]$f.path) | Out-Null }
   } elseif (-not $TestMode -and -not $Rollback) { throw 'COMPLETE_MANIFEST_REQUIRED' }
   if ($data.candidate_commit -notmatch '^[0-9a-fA-F]{40}$' -or
-      -not [IO.Path]::IsPathFullyQualified([string]$data.candidate_root) -or
-      -not [IO.Path]::IsPathFullyQualified([string]$data.production_root)) {
+      -not (Test-FullyQualifiedPath ([string]$data.candidate_root)) -or
+      -not (Test-FullyQualifiedPath ([string]$data.production_root))) {
     throw 'MANIFEST_SCHEMA_INVALID'
   }
   $production = (Resolve-Path -LiteralPath $ProductionRoot).Path
@@ -283,7 +288,7 @@ function Assert-Topology($State, [int[]]$ExpectedNativePids = @(), [switch]$Allo
   if (-not $TestMode -and $State.DashboardPid -gt 0) {
     $process = Get-CimInstance Win32_Process -Filter "ProcessId = $($State.DashboardPid)"
     $expected = Join-Path $plan.Production 'ops\ro-stack\dashboard.mjs'
-    if (-not $process -or -not $process.CommandLine.Contains($expected, [StringComparison]::OrdinalIgnoreCase)) {
+    if (-not $process -or $process.CommandLine.IndexOf($expected, [StringComparison]::OrdinalIgnoreCase) -lt 0) {
       throw 'DASHBOARD_PROCESS_IDENTITY_FAILED'
     }
   }

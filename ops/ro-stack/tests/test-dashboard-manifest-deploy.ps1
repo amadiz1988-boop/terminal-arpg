@@ -47,9 +47,13 @@ function New-Fixture([string]$Name) {
   }
 }
 
-function Invoke-Tool($Fixture, [string[]]$Arguments) {
-  $output = @(& pwsh -NoProfile -File $tool -Manifest $Fixture.Manifest -ProductionRoot $Fixture.Production -TestMode @Arguments 2>&1)
-  $code = $LASTEXITCODE
+function Invoke-Tool($Fixture, [string[]]$Arguments, [string]$Shell = 'pwsh') {
+  $modulePath = $env:PSModulePath
+  if ($Shell -eq 'powershell.exe') { Remove-Item Env:PSModulePath -ErrorAction SilentlyContinue }
+  try {
+    $output = @(& $Shell -NoProfile -File $tool -Manifest $Fixture.Manifest -ProductionRoot $Fixture.Production -TestMode @Arguments 2>&1)
+    $code = $LASTEXITCODE
+  } finally { $env:PSModulePath = $modulePath }
   $json = try { ($output -join "`n") | ConvertFrom-Json } catch { $null }
   return [pscustomobject]@{ ExitCode = $code; Json = $json; Output = $output -join "`n" }
 }
@@ -186,6 +190,21 @@ try {
     Assert ($r.ExitCode -eq 0 -and $r.Json.result -eq 'PRECHECK_PASS') $r.Output
     Assert ($r.Json.file_count -eq 3 -and -not $r.Json.production_touched) 'precheck receipt invalid'
     Assert ($r.Json.candidate_root -ceq $f.Candidate) 'precheck candidate root differs from manifest source'
+    Assert-Preimage $f
+  }
+  Run-Test 'Windows PowerShell 5.1 precheck reaches the manifest path gate' {
+    $f = New-Fixture 'ps51-precheck'
+    $r = Invoke-Tool $f @('-Precheck') 'powershell.exe'
+    Assert ($r.ExitCode -eq 0 -and $r.Json.result -eq 'PRECHECK_PASS') $r.Output
+    Assert (-not $r.Json.production_touched -and $r.Json.file_count -eq $paths.Count) 'PS5.1 precheck changed fixture'
+    Assert-Preimage $f
+  }
+  Run-Test 'Windows PowerShell 5.1 deploy and rollback preserve fixture bytes' {
+    $f = New-Fixture 'ps51-deploy'
+    $deployed = Invoke-Tool $f @('-Deploy') 'powershell.exe'
+    Assert ($deployed.ExitCode -eq 0 -and $deployed.Json.result -eq 'DEPLOY_PASS') $deployed.Output
+    $rolledBack = Invoke-Tool $f @('-Rollback', '-ReceiptPath', $deployed.Json.receipt) 'powershell.exe'
+    Assert ($rolledBack.ExitCode -eq 0 -and $rolledBack.Json.result -eq 'ROLLBACK_PASS') $rolledBack.Output
     Assert-Preimage $f
   }
   Run-Test 'bad production preimage fails closed' {
