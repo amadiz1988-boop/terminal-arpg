@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { verifyDebtDecision, verifyFinalEvidence, scope } from '../m1-open-acceptance-debt.mjs';
+import { verifyDebtDecision, verifyFinalEvidence, acceptedNativeArtifactProjection, scope } from '../m1-open-acceptance-debt.mjs';
 
 const gates = ['source','artifact','security','rollback','runtime','teleport','arrival','autoFarm','target','normalStop','idleAfterStop','noRestart','notQuarantined','openkoreZero'];
 const valid = () => ({
@@ -34,6 +34,15 @@ const pass = (name, mutate) => { const v=valid(); mutate?.(v); assert.equal(veri
 const deny = (name, mutate, code) => { const v=valid(); mutate(v); assert.throws(() => verifyDebtDecision(v), new RegExp(code)); console.log(`PASS ${++count} ${name}`); };
 pass('exact healthy candidate with only two UI debts');
 pass('live acceptance false and M1 done false are accepted');
+const nativeProjection={artifacts:['login','char','map'].map((name,i)=>({
+  path:`.local/ro-stack/rathena/${name}-server.exe`,sha256:String(i+1).repeat(64)})),
+  new_binary_sha256:'3'.repeat(64)};
+assert.deepEqual(acceptedNativeArtifactProjection(nativeProjection),{
+  native_binaries:nativeProjection.artifacts,current_native_binary_sha256:'3'.repeat(64)});
+console.log(`PASS ${++count} accepted Native artifacts replace stale legacy state hashes`);
+assert.throws(()=>acceptedNativeArtifactProjection({...nativeProjection,new_binary_sha256:'4'.repeat(64)}),
+  /NATIVE_ARTIFACT_PROJECTION_INVALID/);
+console.log(`PASS ${++count} mismatched map hash cannot enter accepted state`);
 deny('unhealthy runtime', x => { x.runtime.pass=false; }, 'RUNTIME_UNHEALTHY');
 deny('wrong Native SHA', x => { x.lease.native_deploy_git_sha='a'.repeat(40); }, 'DEPLOYED_SHA_MISMATCH');
 deny('wrong Web SHA', x => { x.lease.web_deploy_git_sha='a'.repeat(40); }, 'DEPLOYED_SHA_MISMATCH');

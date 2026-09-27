@@ -80,6 +80,14 @@ export function verifyDebtDecision({ lease, state, pending, native, web, runtime
     Object.values(accepted.gates).every(g => g?.pass === true && typeof g.evidence === 'string' && g.evidence.length > 0), 'ACCEPTANCE_GATE_INVALID');
   return true;
 }
+
+export function acceptedNativeArtifactProjection(native) {
+  check(native?.artifacts?.length===3 && native.artifacts.every(x=>x.path && /^[a-f0-9]{64}$/i.test(x.sha256)) &&
+    native.artifacts.find(x=>x.path.endsWith('/map-server.exe'))?.sha256===native.new_binary_sha256,
+  'NATIVE_ARTIFACT_PROJECTION_INVALID');
+  return {native_binaries:native.artifacts.map(x=>({path:x.path,sha256:x.sha256})),
+    current_native_binary_sha256:native.new_binary_sha256};
+}
 export function verifyFinalEvidence(evidence) {
   const frames = evidence?.marker?.frames;
   check(evidence?.baton === scope.baton && evidence.workline === 'M1_FINAL_UI_ACCEPTANCE_CLOSURE_V1' &&
@@ -150,6 +158,7 @@ export async function acceptOpenDebt({ root, sourceRoot, evidenceFile, execute =
   const g = governance(root), lease = readJson(g.lease), pending = readJson(g.pending);
   const accepted = readJson(evidenceFile), evidenceHash = digest(evidenceFile);
   const v = await observed(root, lease, pending, sourceRoot, accepted);
+  const nativeProjection=acceptedNativeArtifactProjection(v.native);
   const receipt = { schema_version: 'ci824-open-ui-debt-v1', result: 'PROMOTED_WITH_OPEN_ACCEPTANCE_DEBT',
     baton: scope.baton, workline: accepted.workline, lease_id: scope.leaseId, owner_task_id: scope.owner,
     web_git_sha: scope.webSha, native_git_sha: scope.nativeSha,
@@ -177,6 +186,7 @@ export async function acceptOpenDebt({ root, sourceRoot, evidenceFile, execute =
     live_acceptance_results: { pass: false }, m1_local_hunting_done: false, project_control_authorization: scope.baton };
   writeNew(g.closed, closed);
   const next = { ...v.state, baseline_mode: 'GITHUB_FIRST', historical_provenance: 'GITHUB_FIRST_RECEIPT',
+    ...nativeProjection,
     current_web_git_sha: scope.webSha, current_native_git_sha: scope.nativeSha, production_drift: 'CLOSED',
     drift_reason: null, deployment_disposition: receipt.result,
     open_acceptance_debts: scope.debts, open_acceptance_debt_count: 2,
