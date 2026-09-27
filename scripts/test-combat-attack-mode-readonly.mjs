@@ -56,7 +56,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('http://127.0.0.1:' + server.address().port);
-    await page.getByText('設定已讀取', { exact: true }).waitFor();
+    await page.locator('.config-editor-status').filter({ hasText: /^$/ }).waitFor({ state: 'attached' });
     for (const value of [-1, 0, 1]) {
       const candidate = clone(stored);
       candidate.combat.attack.mode = value;
@@ -79,6 +79,7 @@ try {
     }
     // Even a dispatched DOM event on the output must not change saved state.
     await mode.evaluate(el => { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.getByRole('tab', { name: '補給', exact: true }).click();
     const weight = page.locator('[data-config-path="supply.weightTriggerPercent"]');
     await page.evaluate(() => {
       window.settingsEvents = [];
@@ -138,7 +139,8 @@ try {
     expected.supply.weightTriggerPercent = 74;
     assert.deepEqual(stored, expected);
     await page.reload();
-    await page.getByText('設定已讀取', { exact: true }).waitFor();
+    await page.locator('.config-editor-status').filter({ hasText: /^$/ }).waitFor({ state: 'attached' });
+    await page.getByRole('tab', { name: '補給', exact: true }).click();
     assert.equal(await page.locator('[data-config-path="supply.weightTriggerPercent"]').inputValue(), '74');
     assert.equal(await mode.textContent(), '主動攻擊');
     const saveDirect = async (control, value, verify) => {
@@ -153,7 +155,8 @@ try {
       assert.equal(writes, prior + 1);
       verify();
       await page.reload();
-      await page.getByText('設定已讀取', { exact: true }).waitFor();
+      await page.locator('.config-editor-status').filter({ hasText: /^$/ }).waitFor({ state: 'attached' });
+      await page.getByRole('tab', { name: '補給', exact: true }).click();
       assert.equal(await control.inputValue(), value);
     };
     await saveDirect(weight, '75', () => assert.deepEqual(stored, base));
