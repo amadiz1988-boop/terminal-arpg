@@ -2,7 +2,7 @@
 
 ## 2026-09-27 F 精確非快轉准入
 
-- 使用者明確授權唯一 `2eae2309 → 18cc946f` 替換。部署工具加入精確 tuple、tree、ref、三個 binary 與 schema pin；保留正常快轉及既有安全閘門。16 組真實候選測試通過，唯讀 plan 已 eligible，Native＋schema 回滾完整，同一 F lease 有效。尚待受控部署與最小玩家驗收，詳見 [精確准入紀錄](project-control/m1-exact-non-ff-native-promotion-v1.md)。
+- 使用者明確授權唯一 `2eae2309 → 18cc946f` 替換。工具 checkpoint `94e66a38` 已推送，168 項工具檢查與 16 組真實候選程式通過。Native＋同版本 schema 已受控部署，正常關閉 gate PASS，服務健康、hash 相符、OpenKore 0。玩家單次選擇 prt_fild01 後，Native `world_map_teleport` 回 `invalid_payload`；角色仍為 morocc/PERSISTENT_IDLE，沒有 pending intent。Player/Browser FAIL，正常 Stop 未到達；未回滾，lease 保留，M1 未完成。此 gameplay contract 超出本次工具修改授權，詳見 [精確准入紀錄](project-control/m1-exact-non-ff-native-promotion-v1.md)。
 
 ## 2026-09-27 F 收到 D start_farm PASS 並核對部署准入
 
