@@ -15,6 +15,9 @@
     <link rel="stylesheet" href="/ro-ui-kit.css?v=r014-lost-ui-restoration" />
     <link rel="stylesheet" href="/ro-floor-theme.css?v=r108-m1-full-superset" />
     <link rel="stylesheet" href="/ui-theme.css?v=ui-theme-v1" />
+    <link rel="stylesheet" href="/merchant-ui.css?v=merchant-v1" />
+    <link rel="stylesheet" href="/refine-ui.css?v=refine-v1" />
+    <link rel="stylesheet" href="/kafra-ui.css?v=kafra-v1" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -501,6 +504,8 @@
         ><button data-tab="skills">技能</button
         ><button data-tab="equipment">裝備</button
         ><button data-tab="inventory">道具</button
+        ><button data-tab="refine">精煉</button><button data-tab="merchant">商店</button
+        ><button data-tab="kafra">倉庫</button
         ><button data-tab="mapInfo">地圖情報</button
         ><button data-tab="rankings">排行榜</button
         ><button data-tab="system">系統</button>
@@ -955,6 +960,24 @@
           <p id="itemNotice" class="notice">
             雙擊消耗品使用；雙擊裝備穿上或卸下。
           </p>
+        </div>
+      </section>
+      <section id="refine" class="panel" data-pet-anchor="inventory"></section>
+      <section id="merchant" class="panel" data-pet-anchor="inventory">
+        <div class="window">
+          <div class="titlebar"><span>商店</span><span id="merchantStatus">開啟後讀取</span></div>
+          <div class="controls">
+            <button id="merchantRefresh" type="button">更新商店資料</button>
+            <button id="merchantCheck" type="button" hidden>檢查結果</button>
+          </div>
+          <div id="merchantContent" class="merchant-content"></div>
+        </div>
+      </section>
+      <section id="kafra" class="panel" data-pet-anchor="inventory">
+        <div class="window">
+          <div class="titlebar"><span>卡普拉倉庫</span><span id="kafraStatus" role="status" aria-live="polite">開啟後讀取</span></div>
+          <div class="controls"><button id="kafraRefresh" type="button">更新背包與倉庫</button><button id="kafraCheck" type="button" hidden>檢查交易結果</button></div>
+          <div id="kafraContent"></div>
         </div>
       </section>
       <section id="mapInfo" class="panel" data-pet-anchor="map-info">
@@ -1444,5 +1467,8 @@
       fetchpriority="high"
     ></script>
     <script src="/player-web-observability.js?v=v1" defer></script>
+    <script type="module" src="/merchant-ui.mjs?v=merchant-v1"></script>
+    <script type="module" src="/refine-ui.mjs?v=refine-v1"></script>
+    <script type="module" src="/kafra-ui.mjs?v=kafra-v1"></script>
   </body>
 </html>

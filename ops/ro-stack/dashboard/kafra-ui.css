@@ -1,0 +1,6 @@
+.kafra-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.kafra-line { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #8b795c55; }
+.kafra-line span, #kafraStatus { overflow-wrap: anywhere; min-width: 0; }
+.kafra-line input { width: 100%; min-width: 0; box-sizing: border-box; }
+#kafra .titlebar { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .kafra-columns { grid-template-columns: minmax(0, 1fr); } }

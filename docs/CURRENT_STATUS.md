@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-09-28 KRM current-Production forward-port
+
+Merchant、Refine、Kafra 的接受 patch 已逐段移植到 GitHub 可重建基底
+`3b9a02c97befd301b72ecbbe48eb603106181ed6`，保留現有玩家紀錄、小地圖、技能與治理。
+54 項服務來源測試及桌面／390×844 合併隔離 Browser 通過；Production 未修改。
+Native successor 准入受既有首次 promotion scope 限制，正式發布仍未完成。
+來源、重疊區段與精確停止條件見
+[KRM forward-port 記錄](project-control/ci824-krm-forward-port-v1.md)。
+
 ## 2026-09-27 CI-824-TW Death Return 後繼候選
 
 - D 正式交回 `6b87b345f18049d4cbba6d68cc1fee0447f6081e`，base `b5938a67`，Recovery policy 維持 VALID_POLICY_RESULT。F exact source admission PASS；乾淨候選 package 已核對三個 binary、schema provenance、D 最終 v3 raw build log/binlog、19 組既有程式與 3 組 death/catalog 證據，另執行 canonical quarantine idle harness PASS。工具只准入此 exact successor，先前 promotion tuples 留作歷史核驗。受控部署與最終 Player Farm/Stop 尚待執行；Player LOG 已正式分類 NEW_AUTHORIZED_PROJECTION_REQUIRED，不冒充玩家 feed PASS。

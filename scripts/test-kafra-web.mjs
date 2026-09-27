@@ -1,0 +1,184 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { createHash, randomUUID } from 'node:crypto';
+import { kafraSnapshot, kafraCommandPayload, validateKafraSelection, parseKafraReceipt,
+  kafraReadbackReady, normalizeKafraPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import { KafraController, itemLabel } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
+import { snapshot, commandId, syntheticTransfer } from './kafra-test-data.mjs';
+import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+const store = () => { const m = new Map(); return { getItem: k => m.get(k), setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; };
+function intent(s, op = 'DEPOSIT') { return kafraCommandPayload(s, (op === 'DEPOSIT' ? s.inventory : s.storage)[1], op, 2, commandId); }
+test('deposit and withdrawal preserve exact slot, full attributes and both generations', () => {
+  const s = snapshot();
+  for (const op of ['DEPOSIT','WITHDRAW']) {
+    const p = intent(s, op); assert.equal(p.quantity, 2); assert.equal(p.itemIdentity.refine, 1);
+    assert.equal(p[op === 'DEPOSIT' ? 'inventoryIndex' : 'storageIndex'], op === 'DEPOSIT' ? 4 : 3);
+    assert.equal(p.inventoryGeneration, 10); assert.equal(p.storageGeneration, 30);
+    validateKafraSelection(s, p);
+    const { after, receipt } = syntheticTransfer(s, p);
+    assert.ok(parseKafraReceipt(receipt)); assert.ok(kafraReadbackReady(after, receipt, p));
+    assert.equal(s.inventory[1].amount, 5);
+  }
+});
+test('stale generation, moved slot, wrong attributes and foreign owner fail closed', () => {
+  const s = snapshot(), p = intent(s);
+  for (const patch of [{ inventoryGeneration: 9 }, { storageGeneration: 29 }, { expectedRevision: 19 },
+    { inventoryIndex: 0 }, { itemIdentity: { ...p.itemIdentity, refine: 7 } }])
+    assert.throws(() => validateKafraSelection(s, { ...p, ...patch }));
+  assert.throws(() => normalizeKafraPayload({ ...p, accountId: 9 }, 8, 7));
+  for (const identityPatch of [{ cards: [4001,0,0,0] }, { uniqueId: '12345' },
+    { options: [{ id: 1, value: 4, param: 0 }, ...p.itemIdentity.options.slice(1)] }])
+    assert.throws(() => validateKafraSelection(s, { ...p, itemIdentity: { ...p.itemIdentity, ...identityPatch } }));
+});
+test('receipt and both readbacks are required, including exact equal-generation rows', () => {
+  const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
+  for (const patch of [{ sourceAmountAfter: 999 }, { storageAfter: null }, { itemIdentity: {} },
+    { sourceAmountBefore: 999, sourceAmountAfter: 997 }, { zenyAfter: null }])
+    assert.equal(parseKafraReceipt({ ...receipt, ...patch }), null);
+  for (const patch of [{ storageGeneration: 30 }, { inventoryGeneration: 10 }, { revision: 20 },
+    { storage: s.storage }, { inventory: s.inventory }, { accountId: 9 }, { consistent: false }])
+    assert.equal(kafraReadbackReady({ ...after, ...patch }, receipt, p), false);
+  assert.equal(kafraReadbackReady(after, receipt, { ...p, quantity: 1 }), false);
+});
+test('authoritative projection requires owner, freshness and matched revisions', () => {
+  const s = snapshot(), now = Date.now();
+  const input = { accountId: 8, charId: 7, now, service: s.service,
+    state: { accountId: 8, charId: 7, revision: 20, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE' },
+    live: { accountId: 8, fresh: true, revision: 20, map: 'prontera' },
+    model: { character: { revision: 20, inventoryGeneration: 10 }, inventory: s.inventory },
+    storageRow: { revision: 20, generation: 30, updatedAt: now, available: true, activeCommandId: '',
+      snapshot: { schemaVersion: 1, accountId: 8, storId: 0, capacity: 600, usedSlots: 2, entries: s.storage } } };
+  assert.equal(kafraSnapshot(input).available, true);
+  assert.equal(kafraSnapshot({ ...input, storageRow: { ...input.storageRow, activeCommandId: commandId } }).available, false);
+  for (const patch of [{ revision: 19 }, { updatedAt: now - 20000 }, { generation: 0 }])
+    assert.equal(kafraSnapshot({ ...input, storageRow: { ...input.storageRow, ...patch } }).consistent, false);
+});
+test('double click only posts once, HTTP acceptance waits for dual readback', async () => {
+  const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p), events = [];
+  let posts = 0, release;
+  const gate = new Promise(r => { release = r; });
+  const c = new KafraController({ storage: store(), newId: () => commandId, wait: async () => {},
+    update: state => events.push(state), request: async (path, options) => {
+      if (options?.method === 'POST') { posts++; await gate; return {}; }
+      if (path === '/api/kafra') return after;
+      return { command: { commandId, action: p.action, status: 'CONFIRMED', resultingRevision: receipt.resultingRevision, receipt } };
+    } }); c.snapshot = s;
+  const first = c.submit(s.inventory[1], 'DEPOSIT', 2);
+  assert.equal(await c.submit(s.inventory[1], 'DEPOSIT', 2), false); assert.equal(posts, 1);
+  assert.equal(c.state, 'SUBMITTING'); release(); await first;
+  assert.equal(c.state, 'CONFIRMED'); assert.ok(events.includes('WAITING_CONFIRMATION'));
+});
+test('uncertain refreshes both sides, persists intent and resumes by GET only', async () => {
+  const s = snapshot(), saved = store(); let posts = 0, reads = 0;
+  const request = async (path, options) => {
+    if (options?.method === 'POST') { posts++; return {}; }
+    if (path === '/api/kafra') { reads++; return s; }
+    return { command: { commandId, action: 'service_storage_deposit', status: 'ACCEPTED', receipt: {
+      commandId, accountId: 8, charId: 7, storId: 0, operation: 'DEPOSIT', outcome: 'UNCERTAIN', reason: 'STORAGE_RESULT_UNKNOWN' } } };
+  };
+  const c = new KafraController({ storage: saved, request, newId: () => commandId }); c.snapshot = s;
+  await c.submit(s.inventory[1], 'DEPOSIT', 2); assert.equal(c.state, 'UNCERTAIN');
+  assert.equal(await c.submit(s.inventory[1], 'DEPOSIT', 2), false);
+  const resumed = new KafraController({ storage: saved, request }); await resumed.open();
+  assert.equal(posts, 1); assert.ok(reads >= 2); assert.equal(resumed.pending.commandId, commandId);
+});
+test('rejection reads current projections without locally moving items', async () => {
+  const s = snapshot(); const c = new KafraController({ storage: store(), newId: () => commandId,
+    request: async (path, options) => options?.method === 'POST' ? {} : path === '/api/kafra' ? s :
+      { command: { commandId, action: 'service_storage_withdraw', status: 'REJECTED', reasonCode: 'INVENTORY_CAPACITY_REJECTED' } } });
+  c.snapshot = s; await c.submit(s.storage[1], 'WITHDRAW', 1);
+  assert.equal(c.state, 'REJECTED'); assert.equal(c.pending, null); assert.equal(c.snapshot.storage[1].amount, 4);
+});
+test('full capacity is display data, server decides admission; same IDs remain distinct', () => {
+  const s = snapshot(); s.capacity = s.usedSlots;
+  assert.doesNotThrow(() => intent(s)); assert.notEqual(itemLabel(s.inventory[0]), itemLabel(s.inventory[1]));
+});
+test('authenticated route, Native receipt parser and preflight precede insertion; shared Merchant unchanged', () => {
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  assert.match(source, /url.pathname === '\/api\/kafra'[\s\S]*?if \(!account\) throw new HttpError\(401/);
+  assert.match(source, /readServerAgentReadModel\(charId, true\)/);
+  assert.match(source, /parseKafraReceipt\(JSON.parse/);
+  assert.ok(source.indexOf('if (existingHash !== payloadHash)') < source.indexOf('validateKafraSelection(await'));
+  assert.match(source, /split\('\\t'\)\[11\]/);
+});
+test('actual enqueue function binds owner, deduplicates before stale-readback check, rejects changed intent', async () => {
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const start = source.indexOf('async function queueOwnershipCommand(');
+  const body = source.slice(start, source.indexOf('\n}', start) + 2);
+  const s = snapshot(), p = intent(s); let row = null, reads = 0, inserts = 0;
+  class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+  const enqueue = runInNewContext(`(${body})`, { Number, String, JSON, Set, HttpError,
+    farmOperations: { assertCurrent() {}, recordActivation() { throw new Error('unexpected farm activation'); } },
+    ownershipActions: new Set(['service_storage_deposit','service_storage_withdraw']), rolloutGatedActions: new Set(),
+    runtimeMode: 'isolated-test', isKafraAction, normalizeKafraPayload, validateKafraSelection, createHash, randomUUID,
+    commandIdPattern: /^[0-9a-f-]{36}$/i, escapeSql: v => v.replaceAll("'", "''"),
+    recordRolloutEvent: async () => {}, readKafraSnapshot: async () => { reads++; return s; },
+    getOwnershipCommand: async () => row.command,
+    sql: async query => {
+      if (query.startsWith('SELECT c.payload_hash')) return row?.hash || '';
+      if (query.startsWith('INSERT IGNORE')) {
+        inserts++; const hash = query.match(/','([0-9a-f]{64})',20,'QUEUED'/)?.[1]; assert.ok(hash);
+        row = { hash, command: { commandId, action: p.action, expectedRevision: 20, status: 'QUEUED' } }; return '';
+      }
+      if (query.startsWith('SELECT payload_hash')) return row.hash;
+      throw new Error(query);
+    } });
+  const owner = { characterId: 7, accountId: 8 };
+  await assert.rejects(enqueue({ ...owner, characterId: 9 }, 7, p), /ownership_conflict/);
+  await assert.rejects(enqueue(owner, 7, { ...p, commandId: undefined }), /invalid_command_id/);
+  await enqueue(owner, 7, p); assert.equal(inserts, 1); assert.equal(reads, 1);
+  s.storageGeneration++; row.command.status = 'CONFIRMED';
+  assert.equal((await enqueue(owner, 7, p)).status, 'CONFIRMED');
+  assert.equal((await enqueue(owner, 7, { ...p,
+    itemIdentity: Object.fromEntries(Object.entries(p.itemIdentity).reverse()) })).status, 'CONFIRMED');
+  assert.equal(inserts, 1); assert.equal(reads, 1);
+  await assert.rejects(enqueue(owner, 7, { ...p, quantity: 1 }), /idempotency_conflict/);
+  assert.equal(inserts, 1);
+});
+test('actual extended inventory reader consumes identity column and retains the existing model', async () => {
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const fn = name => { const start = source.indexOf(name); return source.slice(start, source.indexOf('\n}', start) + 2); };
+  const parser = runInNewContext(`(${fn('function parseLiveInventoryRows(')})`);
+  const row = snapshot().inventory[1];
+  const raw = [4,10,501,5,0,1,1,0,0,0,0,Buffer.from(JSON.stringify(row.itemIdentity)).toString('hex')].join('\t');
+  const read = runInNewContext(`(${fn('async function readServerAgentReadModel(')})`, {
+    Number, JSON, Promise, parseLiveInventoryRows: parser, parseLiveCharacterRow: () => ({}),
+    parseLiveSkillRows: () => [], parseLiveEntityRows: () => [], parseLiveQuestRows: () => [],
+    decodeHexText: v => Buffer.from(v, 'hex').toString(), persistentAgentReadModelSchemaUnavailable: () => false,
+    sql: async q => q.includes('FROM persistent_agent_live_inventory') ? raw : '' });
+  const model = await read(7, true);
+  assert.equal(model.inventory[0].inventoryIndex, 4);
+  assert.equal(JSON.stringify(model.inventory[0].itemIdentity), JSON.stringify(row.itemIdentity));
+});
+test('network loss retains pending intent; storage failure sends nothing', async () => {
+  const s = snapshot(); let posts = 0;
+  const c = new KafraController({ storage: store(), newId: () => commandId,
+    request: async (path, options) => { if (options?.method === 'POST') { posts++; throw new Error('network'); } return s; } });
+  c.snapshot = s; await c.submit(s.inventory[1], 'DEPOSIT', 2);
+  assert.equal(c.state, 'UNCERTAIN'); assert.equal(c.pending.commandId, commandId); assert.equal(posts, 1);
+  const broken = new KafraController({ storage: { setItem: () => { throw new Error('storage disabled'); } },
+    newId: () => commandId, request: async (path, options) => { if (options?.method === 'POST') posts++; return s; } });
+  broken.snapshot = s; await broken.submit(s.inventory[1], 'DEPOSIT', 2); assert.equal(posts, 1);
+});
+test('contradictory final status and receipt remain uncertain', async () => {
+  const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
+  const c = new KafraController({ storage: store(), newId: () => commandId, wait: async () => {},
+    request: async (path, options) => options?.method === 'POST' ? {} : path === '/api/kafra' ? after :
+      { command: { commandId, action: p.action, status: 'REJECTED', receipt } } });
+  c.snapshot = s; await c.submit(s.inventory[1], 'DEPOSIT', 2);
+  assert.equal(c.state, 'UNCERTAIN'); assert.equal(c.pending.commandId, commandId);
+});
+test('confirmed command waits for both readbacks and matching resulting revision', async () => {
+  const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
+  for (const mismatch of ['storage', 'revision']) {
+    const c = new KafraController({ storage: store(), newId: () => commandId, wait: async () => {},
+      request: async (path, options) => options?.method === 'POST' ? {} : path === '/api/kafra'
+        ? { ...after, storageGeneration: mismatch === 'storage' ? s.storageGeneration : after.storageGeneration }
+        : { command: { commandId, action: p.action, status: 'CONFIRMED', receipt,
+          resultingRevision: mismatch === 'revision' ? 999 : receipt.resultingRevision } } });
+    c.snapshot = s; await c.submit(s.inventory[1], 'DEPOSIT', 2);
+    assert.equal(c.state, 'UNCERTAIN'); assert.equal(c.pending.commandId, commandId);
+  }
+});

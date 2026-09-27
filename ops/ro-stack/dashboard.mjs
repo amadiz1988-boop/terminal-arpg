@@ -10,6 +10,10 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
+import { kafraSnapshot, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
+import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
+import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore } from './account-external-identity.mjs';
@@ -1364,6 +1368,7 @@ const ownershipActions = new Set([
   'dialog_close',
   'service_shop_buy',
   'service_shop_sell',
+  'service_refine_item',
   'service_storage_deposit',
   'service_storage_withdraw',
   'service_save_point',
@@ -1387,6 +1392,7 @@ const rolloutGatedActions = new Set([
   'talk_to_npc',
   'service_shop_buy',
   'service_shop_sell',
+  'service_refine_item',
   'service_storage_deposit',
   'service_storage_withdraw',
   'service_save_point',
@@ -2366,7 +2372,7 @@ function serverAgentNpcDialog(dialog) {
   };
 }
 
-async function readServerAgentReadModel(charId) {
+async function readServerAgentReadModel(charId, includeItemIdentity = false) {
   try {
     const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
       await Promise.all([
@@ -2374,7 +2380,7 @@ async function readServerAgentReadModel(charId) {
           `SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`,
         ),
         sql(
-          `SELECT inventory_index,inventory_generation,item_id,amount,equip_mask,identified,refine,card0,card1,card2,card3 FROM persistent_agent_live_inventory WHERE char_id=${Number(charId)} ORDER BY inventory_index;`,
+          `SELECT inventory_index,inventory_generation,item_id,amount,equip_mask,identified,refine,card0,card1,card2,card3${includeItemIdentity ? ',HEX(identity_json)' : ''} FROM persistent_agent_live_inventory WHERE char_id=${Number(charId)} ORDER BY inventory_index;`,
         ),
         sql(
           `SELECT skill_id,level,upgradable,handle FROM persistent_agent_live_skill WHERE char_id=${Number(charId)} ORDER BY skill_id;`,
@@ -2388,7 +2394,9 @@ async function readServerAgentReadModel(charId) {
       ]);
     return {
       character: parseLiveCharacterRow(characterOut),
-      inventory: parseLiveInventoryRows(inventoryOut),
+      inventory: parseLiveInventoryRows(inventoryOut).map((row, i) => includeItemIdentity
+        ? { ...row, itemIdentity: JSON.parse(decodeHexText(inventoryOut.split('\n')[i].split('\t')[11])) }
+        : row),
       skills: parseLiveSkillRows(skillOut),
       entities: parseLiveEntityRows(entityOut),
       quests: parseLiveQuestRows(questOut),
@@ -2843,6 +2851,74 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
     activation,
     createdAt: Date.now(),
   });
+}
+
+async function readRefineSnapshot(account) {
+  return readRefineModel(account, { sql, readState: readAgentStateRow,
+    readLive: readPersistentAgentLiveStatusRow, readModel: readServerAgentReadModel,
+    maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
+}
+
+async function readMerchantSnapshot(account) {
+  const charId = Number(account?.characterId);
+  const accountId = Number(account?.accountId);
+  if (!Number.isSafeInteger(charId) || charId <= 0 ||
+      !Number.isSafeInteger(accountId) || accountId <= 0)
+    throw new HttpError(409, 'merchant_character_unavailable');
+  const unavailable = (reason) => ({ charId, available: false, consistent: false, reason });
+  const schema = await sql(
+    `SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_shop'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_command' AND COLUMN_NAME='result_json');`,
+  );
+  if (schema !== '1\t1') return unavailable('MERCHANT_SCHEMA_UNAVAILABLE');
+  const [state, liveRow, model, catalogOut] = await Promise.all([
+    readAgentStateRow(charId),
+    readPersistentAgentLiveStatusRow(charId),
+    readServerAgentReadModel(charId),
+    sql(`SELECT revision,inventory_generation,HEX(catalog_json) FROM persistent_agent_live_shop WHERE char_id=${charId} AND account_id=${accountId} LIMIT 1;`),
+  ]);
+  let catalogRow = null;
+  if (catalogOut) {
+    const [revision, inventoryGeneration, catalogHex] = catalogOut.split('\t');
+    try {
+      catalogRow = {
+        revision: Number(revision),
+        inventoryGeneration: Number(inventoryGeneration),
+        catalog: JSON.parse(decodeHexText(catalogHex)),
+      };
+    } catch { return unavailable('MERCHANT_CATALOG_INVALID'); }
+  }
+  const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }),
+    accountId: liveRow?.accountId };
+  return merchantSnapshot({ charId, accountId, state, live, model, catalogRow });
+}
+
+async function readKafraSnapshot(account) {
+  const charId = Number(account?.characterId), accountId = Number(account?.accountId);
+  if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0)
+    throw new HttpError(409, 'KAFRA_OWNER_UNAVAILABLE');
+  const unavailable = reason => ({ charId, accountId, consistent: false, available: false, reason });
+  const schema = await sql("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_storage'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json');");
+  if (schema !== '1\t1') return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
+  try {
+    const [state, liveRow, model, out] = await Promise.all([
+      readAgentStateRow(charId), readPersistentAgentLiveStatusRow(charId), readServerAgentReadModel(charId, true),
+      sql(`SELECT revision,storage_generation,available,COALESCE(active_command_id,''),ROUND(UNIX_TIMESTAMP(updated_at)*1000),HEX(snapshot_json) FROM persistent_agent_live_storage WHERE account_id=${accountId} AND stor_id=0 LIMIT 1;`),
+    ]);
+    if (!out) return unavailable('KAFRA_READBACK_STALE');
+    const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
+    const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
+    const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
+      service: SUPPLY_TOWN_STORAGE[live.map] ?? null,
+      storageRow: { revision: Number(revision), generation: Number(generation), available: available === '1',
+        activeCommandId, updatedAt: Number(updatedAt), snapshot: JSON.parse(decodeHexText(hex)) } });
+    if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage])
+      row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
+    return snapshot;
+  } catch (error) {
+    if (persistentAgentReadModelSchemaUnavailable(error)) return unavailable('KAFRA_SCHEMA_UNAVAILABLE');
+    if (error instanceof SyntaxError) return unavailable('KAFRA_READBACK_STALE');
+    throw error;
+  }
 }
 
 async function readPersistedRelocation(accountId) {
@@ -3960,6 +4036,19 @@ async function getOwnershipCommand(account, charId, commandId) {
   );
   const command = parseOwnershipCommandRow(output);
   if (!command) throw new HttpError(404, 'command_not_found');
+  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item') {
+    const receiptHex = await sql(
+      `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
+    );
+    try {
+      command.receipt = (command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(JSON.parse(decodeHexText(receiptHex)));
+    } catch { command.receipt = null; }
+  }
+  if (isKafraAction(command.action)) {
+    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    try { command.receipt = parseKafraReceipt(JSON.parse(decodeHexText(hex))); }
+    catch { command.receipt = null; }
+  }
   return command;
 }
 
@@ -4001,6 +4090,8 @@ async function queueOwnershipCommand(
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
     throw new HttpError(422, 'stale_revision');
   const commandId = String(body.commandId ?? randomUUID()).toLowerCase();
+  if (isKafraAction(action) && !commandIdPattern.test(String(body.commandId ?? '')))
+    throw new HttpError(422, 'invalid_command_id');
   if (!commandIdPattern.test(commandId))
     throw new HttpError(422, 'invalid_command_id');
   let payloadObject = {};
@@ -4190,6 +4281,16 @@ async function queueOwnershipCommand(
     if (!Number.isSafeInteger(taskId) || taskId < 0)
       throw new HttpError(422, 'invalid_transition');
     payloadObject = taskId > 0 ? { taskId } : {};
+  } else if (isKafraAction(action)) {
+    try { payloadObject = normalizeKafraPayload(body, Number(account.accountId), charId); }
+    catch { throw new HttpError(422, 'KAFRA_INTENT_INVALID'); }
+  } else if (action === 'service_refine_item') {
+    const snapshot = await readRefineSnapshot(account);
+    try {
+      const intent = validateRefineIntent(snapshot, body);
+      const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
+      payloadObject = payload;
+    } catch { throw new HttpError(409, 'REFINE_SELECTION_STALE'); }
   } else if (action.startsWith('service_') && action !== 'service_status_reset') {
     // Generic service actions carry an explicit NPC identity from the browser.
     // service_status_reset is the exception: the Web must NOT name the Reset
@@ -4209,6 +4310,32 @@ async function queueOwnershipCommand(
         throw new HttpError(422, 'invalid_transition');
       payloadObject.itemId = itemId;
       payloadObject.quantity = quantity;
+    }
+    if (action === 'service_shop_buy' || action === 'service_shop_sell') {
+      const snapshot = await readMerchantSnapshot(account);
+      if (!snapshot.consistent || !snapshot.available)
+        throw new HttpError(409, snapshot.reason || 'MERCHANT_CATALOG_UNAVAILABLE');
+      if (snapshot.revision !== expectedRevision)
+        throw new HttpError(409, 'stale_revision');
+      if (!snapshot.shops.some((shop) => shop.npcName === npcName &&
+          shop.targetMap === targetMap &&
+          (action === 'service_shop_buy'
+            ? shop.buy.some((row) => row.itemId === payloadObject.itemId &&
+                quantity <= row.maxQuantityPerCommand)
+            : shop.sell.some((row) => row.itemId === payloadObject.itemId &&
+                row.inventoryIndex === Number(body.inventoryIndex) &&
+                row.inventoryGeneration === Number(body.inventoryGeneration) &&
+                quantity <= row.amount))))
+        throw new HttpError(409, 'MERCHANT_SELECTION_STALE');
+      if (action === 'service_shop_sell') {
+        const inventoryIndex = Number(body.inventoryIndex);
+        const inventoryGeneration = Number(body.inventoryGeneration);
+        if (!Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 ||
+            !Number.isSafeInteger(inventoryGeneration) || inventoryGeneration < 1)
+          throw new HttpError(422, 'invalid_payload');
+        payloadObject.inventoryIndex = inventoryIndex;
+        payloadObject.inventoryGeneration = inventoryGeneration;
+      }
     }
     if (action === 'service_save_point' || action === 'service_transport') {
       const destinationMap = String(body.destinationMap ?? '');
@@ -4236,10 +4363,19 @@ async function queueOwnershipCommand(
   const payloadHash = createHash('sha256')
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
     .digest('hex');
+  if (isKafraAction(action)) {
+    const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    if (existingHash) {
+      if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
+      return getOwnershipCommand(account, charId, commandId);
+    }
+    try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
+    catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE'); }
+  }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
+    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -10923,6 +11059,18 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await resolveRequestAccount();
+    if (url.pathname === '/api/kafra' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readKafraSnapshot(account));
+    }
+    if (url.pathname === '/api/refine' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readRefineSnapshot(account));
+    }
+    if (url.pathname === '/api/merchant' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readMerchantSnapshot(account));
+    }
     supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
       const discord = await discordAccountAuth.view(account);
