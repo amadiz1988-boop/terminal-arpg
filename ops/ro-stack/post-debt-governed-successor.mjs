@@ -402,6 +402,58 @@ export async function resumeWeb({manifestPath}){
   return finalize(context.plan,context.transaction,context.nativeResult,webResult,recovery);
 }
 
+async function appliedWebPlan({manifestPath,webReceiptPath}){
+  const manifest=readManifest(manifestPath),lease=readJson(file(leaseRel)),
+    pending=readJson(file(pendingRel)),state=readJson(file(stateRel));
+  check(lease.lease_id==='fd20349c-fb13-47c8-91cd-7de82675d602' &&
+    lease.status==='ACTIVE' && lease.owner_task_id===owner &&
+    lease.admission_manifest_sha256===hash(manifestPath) &&
+    path.resolve(lease.admission_manifest).toLowerCase()===path.resolve(manifestPath).toLowerCase() &&
+    lease.manifest_digest===manifest.manifest_digest &&
+    manifest.file_count===5747 && manifest.web_git_sha===lease.web_deploy_git_sha &&
+    manifest.candidate_native_commit===p.nativeAfter &&
+    state.current_native_git_sha===p.nativeAfter && state.current_web_git_sha===p.webBefore &&
+    state.production_drift==='OPEN' && state.drift_reason==='POST_DEBT_SUCCESSOR_PENDING' &&
+    same(state.open_acceptance_debts,p.debts) && state.live_acceptance_results?.pass===false &&
+    state.m1_local_hunting_done===false && pending.lease_id===lease.lease_id &&
+    pending.native_stage==='COMPLETE' && pending.web_stage==='PENDING',
+  'RECEIPT_RECONCILIATION_IDENTITY_INVALID');
+  check(hash(file(pending.native_receipt))===pending.native_receipt_sha256,
+    'RECEIPT_RECONCILIATION_NATIVE_RECEIPT_CHANGED');
+  const nativeReceipt=readJson(file(pending.native_receipt));
+  check(nativeReceipt.artifacts?.every(x=>hash(file(x.path))===x.sha256) &&
+    hash(file(nativeReceipt.config_artifact.path))===nativeReceipt.config_artifact.sha256,
+  'RECEIPT_RECONCILIATION_NATIVE_ARTIFACT_CHANGED');
+  const webProvenance=provenance(path.resolve(manifest.candidate_root),webRemote,
+    p.webReleaseRef,manifest.web_git_sha);
+  const context=resumeWebContext({manifest,lease,pending,nativeReceipt,webProvenance});
+  const recovery=failedAttemptRecovery(lease,pending);
+  const receiptPath=path.resolve(webReceiptPath);
+  const receiptRoot=file('.local/ro-stack/dashboard/deploy-receipts')+path.sep;
+  check(receiptPath.toLowerCase().startsWith(receiptRoot.toLowerCase()) &&
+    path.basename(receiptPath)==='deploy-receipt.json',
+  'RECEIPT_RECONCILIATION_WEB_RECEIPT_PATH_INVALID');
+  const receiptRel=path.relative(production,receiptPath).replaceAll('\\','/');
+  const webReference={...receiptIdentity(manifest),owner_task_id:owner,lease_id:lease.lease_id,
+    files:manifest.files,web_deployment_receipt:{path:receiptRel,sha256:hash(receiptPath)}};
+  verifyWebReceipt(webReference,production,lease);
+  const runtime=await runtimeAdapter(production,owner,lease.lease_id)('snapshot');
+  check(runtime.pass===true && runtime.counts?.login===1 && runtime.counts?.char===1 &&
+    runtime.counts?.map===1 && runtime.dashboard_pid>0 && runtime.database_pid>0 &&
+    runtime.openkore_runtime_count===0 &&
+    runtime.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES' &&
+    runtime.pids?.map===nativeReceipt.runtime_health?.pids?.map &&
+    runtime.dashboard_pid!==nativeReceipt.runtime_health?.dashboard_pid,
+  'RECEIPT_RECONCILIATION_RUNTIME_INVALID');
+  return {context,recovery,receiptPath,webReference,runtime};
+}
+
+export async function reconcileAppliedWeb({manifestPath,webReceiptPath}){
+  const result=await appliedWebPlan({manifestPath,webReceiptPath});
+  return finalize(result.context.plan,result.context.transaction,result.context.nativeResult,
+    {receipt:result.receiptPath},result.recovery);
+}
+
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const a=Object.fromEntries(process.argv.slice(2).flatMap((x,i,all)=>x.startsWith('--')?[[x.slice(2),all[i+1]]]:[]));
   try{
@@ -425,6 +477,16 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
         web_stage_attempt:2,production_touched:false}));
     }else if(a.action==='resume-web' && a.execute==='true'){
       console.log(JSON.stringify(await resumeWeb({manifestPath:a.manifest})));
+    }else if(a.action==='reconcile-applied-web-precheck'){
+      check(a['web-receipt'] && path.isAbsolute(a['web-receipt']),'WEB_RECEIPT_REQUIRED');
+      const r=await appliedWebPlan({manifestPath:a.manifest,webReceiptPath:a['web-receipt']});
+      console.log(JSON.stringify({eligible:true,lease_id:r.context.transaction.lease.lease_id,
+        web_sha:r.context.plan.manifest.web_git_sha,web_receipt_sha256:r.webReference.web_deployment_receipt.sha256,
+        file_count:r.context.plan.manifest.file_count,runtime:r.runtime.pids,production_touched:false}));
+    }else if(a.action==='reconcile-applied-web' && a.execute==='true'){
+      check(a['web-receipt'] && path.isAbsolute(a['web-receipt']),'WEB_RECEIPT_REQUIRED');
+      console.log(JSON.stringify(await reconcileAppliedWeb({manifestPath:a.manifest,
+        webReceiptPath:a['web-receipt']})));
     }else throw Error('ARGUMENTS_REQUIRED');
   }catch(error){console.log(JSON.stringify({eligible:false,error:error.message}));process.exitCode=1;}
 }
