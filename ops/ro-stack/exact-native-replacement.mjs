@@ -1,5 +1,5 @@
 // One Project Control approval (00e8952e). Never a branch-wide exception.
-export const EXACT_NATIVE_REPLACEMENT = Object.freeze({
+export const HISTORICAL_EXACT_NATIVE_REPLACEMENT = Object.freeze({
   from: '2eae230904970c7368e1d1f8752bf4b1033cb2cd',
   to: '18cc946fc21ebfaed52b7150c143afcc70351997',
   tree: '48f733681194961514502b7986596f88e9cab001',
@@ -22,6 +22,30 @@ export const EXACT_NATIVE_REPLACEMENT = Object.freeze({
   schemaGitHash: 'CFFD28CC4416D8A14048823C0FBEB1772B3F9BF243BB88AF4D04AB5ED5CB3C05',
   diffHash: 'D247CD59DAA4FF5AE73D93AE8C1D8CFB49403D1B617971F1FD15BC82CFD02570',
 });
+// CI-824-TW: one bounded successor. The prior tuple remains history-only.
+export const EXACT_NATIVE_REPLACEMENT = Object.freeze({
+  ...HISTORICAL_EXACT_NATIVE_REPLACEMENT,
+  from: '18cc946fc21ebfaed52b7150c143afcc70351997',
+  to: 'b5938a67832c4f6826b3718ec9cf1ff7c35095bb',
+  tree: 'e5b5d8e64f97e4818859ce29e136f6795a718af8',
+  ref: 'refs/heads/codex/m1-world-map-teleport-contract-v1',
+  branch: 'codex/m1-world-map-teleport-contract-v1',
+  reason: 'M1_WORLD_MAP_TELEPORT_CONTRACT_CLOSURE_V1',
+  mode: 'EXACT_APPROVED_RELEASE_SUCCESSOR',
+  binary: 'C526370105107FC87F47BCBEB2D226E5A54E93BD0D288421A7317442EB02FE94',
+  loginBinary: 'B61E440604B00F715752DFA733606DF160A8652ABBB1A4211B42604ECC421DA3',
+  charBinary: '7750AE5222DE2CA0DD20B3C8621268190947FEEF8A17474A09430BE29316C04A',
+  schemaPreimage: HISTORICAL_EXACT_NATIVE_REPLACEMENT.schema,
+  schema: '7EB71D1E7C890EC551700E00685420025A100E3E4F6ED8C602E047576047DF66',
+  donorSchema: '8824BBDD1AEA3E0BA49FE651472A0AC7FF9A106A2AC93C675F114CE7DA84D28B',
+  schemaBlob: '6eb61dcb1ee68a583ef8964cc3bba8d6be84400f',
+  schemaGitHash: 'CB820F4926996766B683302FD619F2917BCD4B1F23B2E4D290CF61972D76DF5E',
+  diffHash: '5C85AF05F46BD94127D5A06EE971590DFB2264E313F9B121FC4F728F378C2278',
+  buildLog: 'EEF97D5F342D10321EF9291E69C50D6B767A9AD38886439189A18D7E74F86DF2',
+  buildBinlog: '1CEC7D57C3ACC9365A7351E7B332E8C370D14C74E98B1C84EA438FE5FFCA9EC6',
+  regressionReceipt: 'EB8BCC57EB4E912905D9FF85BBC548E607345F0F0FB4ADFEC7ACA5F4C4C3DF5C',
+  committedReport: 'tools/pa-command-contract/M1-WORLD-MAP-CONTRACT-ALIGNMENT.md',
+});
 export const EXACT_RELEASE_SUITE = 'exact-release-profile-supply-security';
 export const EXACT_REQUIRED_SUITES = Object.freeze([
   'tools/pa-command-contract/build-and-test-start-farm-profile.ps1',
@@ -31,6 +55,9 @@ export const EXACT_REQUIRED_SUITES = Object.freeze([
   'tools/pa-shutdown-handoff/build-and-test-shutdown-handoff.ps1',
   'tools/pa-supply-recovery/test-supply-recovery.mjs',
   'tools/pa-command-contract/build-and-test-ammo-block.ps1',
+  'tools/pa-command-contract/test-world-map-contract.mjs',
+  'tools/pa-command-contract/build-and-test-world-map.ps1',
+  'tools/pa-command-contract/test-world-map-web-constructor.mjs',
 ]);
 const p = EXACT_NATIVE_REPLACEMENT;
 const sameHash = (a, b) => typeof a === 'string' && a.toUpperCase() === b;

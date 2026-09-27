@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
-import { EXACT_NATIVE_REPLACEMENT as p, EXACT_RELEASE_SUITE } from '../ops/ro-stack/exact-native-replacement.mjs';
+import { EXACT_NATIVE_REPLACEMENT as p, EXACT_RELEASE_SUITE, EXACT_REQUIRED_SUITES } from '../ops/ro-stack/exact-native-replacement.mjs';
 import { git, verifyNativeRemote, groups, shutdownContract } from '../ops/ro-stack/native-promotion-contract.mjs';
 import { digest, windowsPowerShellEnv } from '../ops/ro-stack/legacy-production-baseline.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -24,9 +24,10 @@ async function main(){
     git(donor,'diff','HEAD','--')==='', 'DONOR_TRACKED_SOURCE_CHANGED');
   const expected={'login-server.exe':p.loginBinary,'char-server.exe':p.charBinary,'map-server.exe':p.binary};
   for(const [name,hash] of Object.entries(expected)) need(digest(path.join(donor,name))===hash,'APPROVED_ARTIFACT_CHANGED:'+name);
-  const executionFile=path.join(root,'docs/project-control/m1-18cc-build-execution-evidence.json');
+  const executionFile=path.join(donor,'tools/pa-command-contract/out/world-map-release-receipt.json');
   const execution=JSON.parse(fs.readFileSync(executionFile));
-  need(execution.exitCode===0 && execution.source_sha===p.to && execution.tool_execution_id==='exec-715c7005-f63c-4088-8135-13e2b8580b51','BUILD_EXECUTION_EVIDENCE_INVALID');
+  need(execution.build?.exitCode===0 && execution.sourceSha===p.to && execution.sourceTree===p.tree &&
+    execution.build.session===17881 && execution.build.target==='Rebuild','BUILD_EXECUTION_EVIDENCE_INVALID');
   fs.mkdirSync(output,{recursive:true});
   const source=path.join(output,'source');
   if (!resume) {
@@ -37,8 +38,9 @@ async function main(){
   git(source,'fetch','--no-tags','--no-write-fetch-head','origin','refs/heads/main');
   verifyNativeRemote(source,p.to,authority);
   need(git(source,'rev-parse','HEAD^{tree}')===p.tree && git(source,'status','--porcelain=v1','--untracked-files=all')==='','CLEAN_EXACT_TREE_REQUIRED');
-  const report=fs.readFileSync(path.join(source,execution.committed_report),'utf8');
-  need(report.includes(p.binary) && report.includes('Full rAthena.sln /t:Rebuild') && report.includes('PASS'),'COMMITTED_BUILD_REPORT_MISSING');
+  need(git(source,'merge-base',p.from,p.to)===p.from,'SUCCESSOR_ANCESTRY_REQUIRED');
+  const report=fs.readFileSync(path.join(source,p.committedReport),'utf8');
+  need(report.includes('Full Release x64 Rebuild PASS') && report.includes('CI-824-TW'),'COMMITTED_BUILD_REPORT_MISSING');
   for(const [name,hash] of Object.entries(expected)){
     if (!resume) fs.copyFileSync(path.join(donor,name),path.join(source,name),fs.constants.COPYFILE_EXCL);
     need(digest(path.join(source,name))===hash,'PACKAGE_BINARY_CHANGED');
@@ -49,7 +51,13 @@ async function main(){
   need(createHash('sha256').update(normalized).digest('hex').toUpperCase()===p.schemaGitHash &&
     JSON.parse(normalized).contractVersion===1,'SCHEMA_BLOB_OR_VERSION_CHANGED');
   write(path.join(output,'build-execution.json'),execution);
-  fs.copyFileSync(path.join(source,execution.committed_report),path.join(output,'committed-build-report.md'),fs.constants.COPYFILE_EXCL);
+  fs.copyFileSync(path.join(source,p.committedReport),path.join(output,'committed-build-report.md'),fs.constants.COPYFILE_EXCL);
+  for(const [name,expectedHash] of [['world-map-final-release-build.log',p.buildLog],['world-map-final-release-build.binlog',p.buildBinlog],['world-map-regressions/receipt.json',p.regressionReceipt]]){
+    const from=path.join(donor,'tools/pa-command-contract/out',name);
+    need(digest(from)===expectedHash,'BUILD_EVIDENCE_CHANGED:'+name);
+    const dest=name.includes('/')?'regression-execution.json':name;
+    fs.copyFileSync(from,path.join(output,dest),fs.constants.COPYFILE_EXCL);
+  }
   const testDir=path.join(output,'tests');fs.mkdirSync(testDir);
   const suites=[];
   async function run(id,cmd,args){
@@ -66,23 +74,25 @@ async function main(){
     suites.push({test_suite:id,result:'PASS',receipt:{path:'tests/'+logName,sha256:digest(logFile)}});
     console.log('PASS '+id);
   }
-  for(const id of new Set(Object.values(groups))){
+  // Reuse the exact successor's 19 completed programs; do not reopen historical gates.
+  const regression=JSON.parse(fs.readFileSync(path.join(output,'regression-execution.json')));
+  need(regression.pass===true && regression.liveMutation===false && regression.tests.length===19 &&
+    regression.tests.every(t=>t.exit===0 && !t.error),'SUCCESSOR_REGRESSION_FAILED');
+  for(const id of new Set([...Object.values(groups),...EXACT_REQUIRED_SUITES])){
     const file=id==='C++ M1 supply policy'?'tools/pa-command-contract/build-and-test-m1-supply-policy.ps1':id;
-    need(fs.existsSync(path.join(source,file)),'REQUIRED_SUITE_MISSING:'+file);
-    await run(id,file.endsWith('.mjs')?'node':'powershell.exe',file.endsWith('.mjs')?[file]:['-NoProfile','-ExecutionPolicy','Bypass','-File',file]);
+    const matches=regression.tests.filter(t=>t.args.includes(file));
+    if(matches.length===0 && file==='tools/pa-quarantine-idle-recovery/build-and-test.ps1'){
+      await run(id,'powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',file]);
+      continue;
+    }
+    need(matches.length===1 && fs.existsSync(path.join(source,file)),'REQUIRED_SUITE_MISSING:'+id);
+    const test=matches[0];
+    need(path.resolve(test.log).startsWith(path.resolve(donor,'tools/pa-command-contract/out/world-map-regressions')+path.sep),'TEST_LOG_PATH_INVALID');
+    const logName=String(suites.length).padStart(2,'0')+'-'+test.name+'.log';
+    fs.copyFileSync(test.log,path.join(testDir,logName),fs.constants.COPYFILE_EXCL);
+    suites.push({test_suite:id,result:'PASS',receipt:{path:'tests/'+logName,sha256:digest(path.join(testDir,logName))}});
+    console.log('VERIFIED_INHERITED '+id);
   }
-  const additional=[
-    'tools/pa-command-contract/build-and-test-start-farm-profile.ps1',
-    'tools/pa-command-contract/test-start-farm-web-contract.mjs',
-    'tools/pa-command-contract/test-m1-schema-alignment.mjs',
-    'tools/pa-command-contract/test-m1-reconstructed-release.mjs',
-    'tools/pa-shutdown-handoff/build-and-test-shutdown-handoff.ps1',
-    'tools/pa-supply-recovery/test-supply-recovery.mjs',
-    'tools/pa-command-contract/build-and-test-ammo-block.ps1',
-  ];
-  for(const file of additional) await run(file,file.endsWith('.mjs')?'node':'powershell.exe',
-    file.endsWith('.mjs')?[file,...(file.endsWith('test-start-farm-web-contract.mjs')?[root]:
-      file.endsWith('test-m1-schema-alignment.mjs')?[path.join(root,'ops/ro-stack/dashboard.mjs')]:[])]:['-NoProfile','-ExecutionPolicy','Bypass','-File',file]);
   need(shutdownContract(source),'SHUTDOWN_CONTRACT_FAILED');
   // Preserve newly generated untracked test evidence outside the clean source.
   // Never remove any file from the original D checkout.
@@ -108,7 +118,9 @@ async function main(){
     binary_path:'source/map-server.exe',binary_sha256:p.binary,artifacts:Object.entries(expected).map(([path,sha256])=>({path,sha256})),
     config_artifacts:[{source_path:contract,candidate_package_path:'source/'+contract,source_git_sha:p.to,source_blob_oid:p.schemaBlob,sha256:p.schema}],
     source_root:source,source_tree_state:'CLEAN',tests_run:[...suites,extra],tests_result:'PASS',
-    build_log:pin('build-execution.json'),build_evidence_kind:execution.evidence_kind,committed_build_report:pin('committed-build-report.md'),
+    build_log:pin('world-map-final-release-build.log'),build_binlog:pin('world-map-final-release-build.binlog'),
+    build_execution:pin('build-execution.json'),regression_execution:pin('regression-execution.json'),
+    build_evidence_kind:'RAW_MSBUILD_LOG_AND_BINLOG',committed_build_report:pin('committed-build-report.md'),
     provenance_model:'SOURCE_SHA_LOCKED_REBUILD',rebuild_executed_by:'D',rebuilt_by_packager:false};
   write(path.join(output,'build-receipt.json'),receipt);
   console.log(JSON.stringify({result:'PASS',build_receipt:path.join(output,'build-receipt.json'),sha256:digest(path.join(output,'build-receipt.json')),suites:suites.length,production_mutated:false}));

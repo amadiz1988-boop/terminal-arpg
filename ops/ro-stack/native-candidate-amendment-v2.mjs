@@ -34,6 +34,7 @@ const files = root => ({ lease: boundedPath(root, '.local/ro-stack/production-de
   state: boundedPath(root, '.local/ro-stack/production-deployment-state.json') });
 const sourceDiff = (src, previous, next) => {
   if (approved.reason === exact.reason) {
+    need(git(src, 'merge-base', previous, next) === previous, 'SUCCESSOR_ANCESTRY_REQUIRED');
     need(exactReplacementTuple(previous, next, approved.scope) &&
       git(src, 'rev-parse', `${next}^{tree}`) === exact.tree, 'EXACT_NATIVE_TUPLE_REQUIRED');
     const diff = git(src, 'diff', '--name-status', '--no-renames', previous, next).replace(/\r\n/g, '\n') + '\n';
@@ -289,7 +290,7 @@ export function planNextNativeAmendment({ root, owner, leaseId, manifestFile, ma
     promotionId: `${FIRST_PROMOTION}:${pending.started_at}`, candidateManifest: manifest,
     candidateManifestSha256: manifestSha, sourceDiff: diff,
     githubReachable: inspected.eligible === true,
-    descendant: approved.reason !== exact.reason, regressionPassed, rollbackReady, runtimeMatchesDeployed,
+    descendant: true, regressionPassed, rollbackReady, runtimeMatchesDeployed,
     incidentRecovery, incidentEvidence,
     previousReceiptSha256: digest(currentFile),
     tests: { m1_suite: m1Suite?.receipt, native_groups: regression.groups?.length,

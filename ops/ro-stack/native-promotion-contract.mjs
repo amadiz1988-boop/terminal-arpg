@@ -258,13 +258,16 @@ export function inspectNativeCandidate({ file, sha256, root, state, authority, m
     git(source, 'rev-parse', `HEAD:${configs[0].source_path}`) === configs[0].source_blob_oid;
   pinned(buildBase, build.build_log);
   if (m.native_git_sha === exact.to) {
-    const evidence = readJson(pinned(buildBase, build.build_log));
+    const evidence = readJson(pinned(buildBase, build.build_execution));
     const reportFile = pinned(buildBase, build.committed_build_report);
-    check(evidence.evidence_kind === 'CAPTURED_CODEX_TOOL_EXECUTION_NOT_RAW_MSBUILD_LOG' &&
-      evidence.exitCode === 0 && evidence.source_sha === exact.to &&
-      evidence.tool_execution_id === 'exec-715c7005-f63c-4088-8135-13e2b8580b51' &&
+    check(evidence.build?.exitCode === 0 && evidence.build.target === 'Rebuild' &&
+      evidence.build.configuration === 'Release' && evidence.build.platform === 'x64' &&
+      evidence.sourceSha === exact.to && evidence.sourceTree === exact.tree &&
+      digest(pinned(buildBase, build.build_log)) === exact.buildLog &&
+      digest(pinned(buildBase, build.build_binlog)) === exact.buildBinlog &&
+      digest(pinned(buildBase, build.regression_execution)) === exact.regressionReceipt &&
       fs.readFileSync(reportFile,'utf8').replace(/\r\n/g,'\n').trim() ===
-        git(source,'show',`${exact.to}:tools/pa-command-contract/M1-START-FARM-PROFILE-ALIGNMENT.md`).replace(/\r\n/g,'\n'),
+        git(source,'show',`${exact.to}:${exact.committedReport}`).replace(/\r\n/g,'\n'),
       'EXACT_BUILD_PROVENANCE_INVALID');
   }
   const suites = build.tests_run || [];
@@ -456,6 +459,20 @@ export function farmContractCompatibilityValid(facts) {
 
 function verifySettingsWebContractCompatibility(root, lease, pending, subject, nativeReceipt) {
   try {
+    // A Web receipt attests its original Native subject. Later same-lease
+    // Native promotions carry their own pinned tests and immutable receipts.
+    const sealedCandidate = readManifest(lease.admission_manifest);
+    let webNativeReceipt = nativeReceipt;
+    if (sealedCandidate.candidate_native_commit !== nativeReceipt.native_git_sha) {
+      const subjectSha = sealedCandidate.candidate_native_commit;
+      check(runtimeConfigNativeLineageValid(root,lease,pending,subjectSha),
+        'WEB_CONTRACT_NATIVE_LINEAGE_INVALID');
+      const successor = lease.native_candidate_amendments.find(row=>row.old_native_git_sha===subjectSha);
+      check(successor?.previous_native_receipt,'WEB_CONTRACT_NATIVE_SUBJECT_MISSING');
+      webNativeReceipt = readJson(pinned(root,successor.previous_native_receipt));
+      check(nativeReceiptValid(webNativeReceipt,{nativeSha:subjectSha,leaseId:lease.lease_id}),
+        'WEB_CONTRACT_NATIVE_SUBJECT_INVALID');
+    }
     const history = lease.web_candidate_amendments;
     check(lease.status === 'ACTIVE' && Array.isArray(history) &&
       JSON.stringify(history) === JSON.stringify(pending.web_candidate_amendments) &&
@@ -474,9 +491,9 @@ function verifySettingsWebContractCompatibility(root, lease, pending, subject, n
         prior.owner_task_id === lease.owner_task_id && prior.result === 'CANDIDATE_ACTIVE',
       'WEB_CONTRACT_HISTORY_INVALID');
       const attestedNative = readJson(pinned(root, audit.native_stage_receipt_reference));
-      check(attestedNative.native_git_sha === nativeReceipt.native_git_sha &&
-        JSON.stringify(attestedNative.artifacts) === JSON.stringify(nativeReceipt.artifacts) &&
-        JSON.stringify(attestedNative.config_artifacts) === JSON.stringify(nativeReceipt.config_artifacts),
+      check(attestedNative.native_git_sha === webNativeReceipt.native_git_sha &&
+        JSON.stringify(attestedNative.artifacts) === JSON.stringify(webNativeReceipt.artifacts) &&
+        JSON.stringify(attestedNative.config_artifacts) === JSON.stringify(webNativeReceipt.config_artifacts),
       'WEB_CONTRACT_NATIVE_CHANGED');
       if (!subjectManifest) {
         check(prior.web_git_sha === subject, 'WEB_CONTRACT_SUBJECT_INVALID');
@@ -490,7 +507,7 @@ function verifySettingsWebContractCompatibility(root, lease, pending, subject, n
     check(previous === lease.web_deploy_git_sha &&
       equalHash(digest(lease.admission_manifest),lease.admission_manifest_sha256), 'WEB_CONTRACT_CANDIDATE_INVALID');
     const candidate = readManifest(lease.admission_manifest), source = candidate.candidate_root;
-    check(candidate.web_git_sha === previous && candidate.candidate_native_commit === nativeReceipt.native_git_sha &&
+    check(candidate.web_git_sha === previous && candidate.candidate_native_commit === webNativeReceipt.native_git_sha &&
       git(source,'rev-parse','HEAD') === previous && !git(source,'status','--porcelain=v1','--untracked-files=all'),
     'WEB_CONTRACT_CANDIDATE_NOT_EXACT');
     git(source,'merge-base','--is-ancestor',subject,previous);
@@ -622,5 +639,5 @@ export function verifyNativeStage(root, state, lease, webManifestHash) {
     check(equalHash(digest(boundedPath(root,rollback.web_manifest)),state.current_web_manifest_sha256) &&
       [...current.files,...state.native_binaries].every(x=>equalHash(digest(boundedPath(root,`${rollback.root}/${x.path}`)),x.sha256)), 'ROLLBACK_CHANGED');
     return {...current,pass:true,rollbackReady:true,nativeStage:true,receipt:r};
-  } catch { return {pass:false,rollbackReady:false,nativeStage:false}; }
+  } catch (error) { return {pass:false,rollbackReady:false,nativeStage:false,error:error.message}; }
 }

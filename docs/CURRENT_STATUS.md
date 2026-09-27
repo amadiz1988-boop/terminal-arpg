@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-09-27 CI-824-TW 契約後繼准入
+
+- F 已依授權自動交接 D 並收到 `b5938a67` 後繼版本。原始 Web payload、Supply 欄位、dynamic spawn 與 Native 0,0 安全落點契約已完成 source closure，D 完整建置及 19 組回歸 PASS。F 精確 package、同一 lease、18cc rollback pair 與唯讀 plan PASS；舊 Web attestation 改由完整 Native 修訂鏈驗證歷史 subject。尚待受控替換與單次 Player Farm/Stop 驗收。詳見 [CI-824-TW 紀錄](project-control/m1-ci824-world-map-contract-closure.md)。
+
 ## 2026-09-27 F 精確非快轉准入
 
 - 使用者明確授權唯一 `2eae2309 → 18cc946f` 替換。工具 checkpoint `94e66a38` 已推送，168 項工具檢查與 16 組真實候選程式通過。Native＋同版本 schema 已受控部署，正常關閉 gate PASS，服務健康、hash 相符、OpenKore 0。玩家單次選擇 prt_fild01 後，Native `world_map_teleport` 回 `invalid_payload`；角色仍為 morocc/PERSISTENT_IDLE，沒有 pending intent。Player/Browser FAIL，正常 Stop 未到達；未回滾，lease 保留，M1 未完成。此 gameplay contract 超出本次工具修改授權，詳見 [精確准入紀錄](project-control/m1-exact-non-ff-native-promotion-v1.md)。
