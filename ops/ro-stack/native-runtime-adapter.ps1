@@ -108,17 +108,30 @@ function Get-Snapshot {
 function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$LeaseId) {
   $lease = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-lease\lease.json')
   $state = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-state.json')
-  $pending = Read-GovernanceJson (Join-Path $RuntimeRoot 'first-github-first-promotion.pending.json')
+  $postDebt = [string]$lease.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
+  $pendingPath = if ($postDebt) { 'post-debt-successor.pending.json' } else { 'first-github-first-promotion.pending.json' }
+  $pending = Read-GovernanceJson (Join-Path $RuntimeRoot $pendingPath)
   $ordinal = [StringComparison]::Ordinal
+  $modeValid = if ($postDebt) {
+    $postDebtOwner = [string]::Concat([char[]]@(0x46,0xFF5C,0x4D,0x31,0x20,0x6700,0x7D42,0x6574,0x5408))
+    [string]$lease.generation -ceq 'POST_DEBT_SUCCESSOR' -and
+    [string]$lease.owner_task_id -ceq $postDebtOwner -and
+    [string]$lease.native_deploy_git_sha -ceq 'ac00001cb53bb013e52712329bbfae4539739380' -and
+    [string]$pending.project_control_decision_id -ceq 'CI-824-TW:M1_FINAL_UI_ACCEPTANCE_CLOSURE_V1:POST_DEBT_SUCCESSOR_DEPLOY' -and
+    [string]$state.production_drift -ceq 'OPEN' -and
+    [string]$state.drift_reason -ceq 'POST_DEBT_SUCCESSOR_PENDING'
+  } else {
+    [string]$lease.promotion_mode -ceq 'FIRST_GITHUB_FIRST_PROMOTION' -and
+    [string]$state.production_drift -ceq 'OPEN' -and
+    [string]$state.drift_reason -ceq 'FIRST_PROMOTION_PENDING_FINAL_RECEIPT'
+  }
   if ([string]::IsNullOrEmpty($LeaseId) -or [string]::IsNullOrEmpty($Owner) -or
       -not [string]::Equals([string]$lease.lease_id, $LeaseId, $ordinal) -or
       -not [string]::Equals([string]$lease.owner_task_id, $Owner, $ordinal) -or
       -not [string]::Equals([string]$lease.status, 'ACTIVE', $ordinal) -or
-      -not [string]::Equals([string]$lease.promotion_mode, 'FIRST_GITHUB_FIRST_PROMOTION', $ordinal) -or
+      -not $modeValid -or
       -not [string]::Equals([string]$pending.lease_id, $LeaseId, $ordinal) -or
-      -not [string]::Equals([string]$pending.owner_task_id, $Owner, $ordinal) -or
-      -not [string]::Equals([string]$state.production_drift, 'OPEN', $ordinal) -or
-      -not [string]::Equals([string]$state.drift_reason, 'FIRST_PROMOTION_PENDING_FINAL_RECEIPT', $ordinal)) {
+      -not [string]::Equals([string]$pending.owner_task_id, $Owner, $ordinal)) {
     throw 'NATIVE_LEASE_NOT_OWNED'
   }
 }

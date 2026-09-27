@@ -3,6 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {boundedPath,digest,readJson} from '../ops/ro-stack/legacy-production-baseline.mjs';
 import {schema,expectedPayload,manifestDigest,admission,git,fail,validateHeader,legacyLauncherPath,legacyLauncherPreimageSha} from '../ops/ro-stack/web-complete-manifest.mjs';
+import { POST_DEBT } from '../ops/ro-stack/post-debt-successor-gate.mjs';
 const args=process.argv.slice(2),a=Object.fromEntries(args.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),args[i+1]]]:[]));
 try{
   const root=fs.realpathSync(a['candidate-root']),prod=fs.realpathSync(a['production-root']),out=path.resolve(a.output);
@@ -10,6 +11,13 @@ try{
   const sha=git(root,'rev-parse','HEAD');fail(sha===a['web-sha'],'EXACT_WEB_SHA_REQUIRED');
   fail(!git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_DIRTY');
   const authority=readJson(fileURLToPath(new URL('../docs/project-control/production-release-authority.json',import.meta.url)));
+  const postDebt=a['promotion-mode']===POST_DEBT.mode;
+  fail(!a['promotion-mode'] || a['promotion-mode']==='FIRST_GITHUB_FIRST_PROMOTION' || postDebt,'PROMOTION_MODE_INVALID');
+  if(postDebt){
+    fail(a['native-sha']===POST_DEBT.nativeAfter,'POST_DEBT_NATIVE_SHA_INVALID');
+    fail(git(root,'merge-base','--is-ancestor',POST_DEBT.webBefore,sha)==='','POST_DEBT_WEB_ANCESTRY_INVALID');
+    fail(!a['first-evidence'] && !a['native-manifest'],'POST_DEBT_FIRST_PROMOTION_INPUT_FORBIDDEN');
+  }
   const assets=readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,sha,assets,{audit:a.audit==='true'});
   if(a.audit==='true'){
@@ -36,7 +44,8 @@ try{
     candidate_root:root,production_root:prod,asset_release:authority.assets.release_tag,asset_package_sha256:authority.assets.package_sha256,
     asset_manifest_sha256:authority.assets.manifest_sha256,private_asset_package_root:fs.realpathSync(a['package-root']),
     file_count:files.length,total_payload_bytes:files.reduce((s,f)=>s+f.size,0),generated_at:'git:'+sha,removed_files:[],files,
-    promotion_mode:'FIRST_GITHUB_FIRST_PROMOTION',candidate_native_commit:authority.native.accepted_source_sha};
+    promotion_mode:postDebt?POST_DEBT.mode:'FIRST_GITHUB_FIRST_PROMOTION',
+    candidate_native_commit:postDebt?POST_DEBT.nativeAfter:authority.native.accepted_source_sha};
   // F adds its pinned combined preflight and Native manifest before sealing the
   // final lease input. They can be provided here to avoid editing a sealed file.
   for(const [arg,key] of [['native-manifest','native_candidate_manifest'],['first-evidence','first_promotion_evidence']])if(a[arg]){
