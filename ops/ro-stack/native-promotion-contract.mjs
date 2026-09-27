@@ -260,10 +260,13 @@ export function inspectNativeCandidate({ file, sha256, root, state, authority, m
   if (m.native_git_sha === exact.to) {
     const evidence = readJson(pinned(buildBase, build.build_execution));
     const reportFile = pinned(buildBase, build.committed_build_report);
-    check(evidence.build?.exitCode === 0 && evidence.build.target === 'Rebuild' &&
+    check(evidence.build?.rebuild === true && evidence.base === exact.from &&
       evidence.build.configuration === 'Release' && evidence.build.platform === 'x64' &&
-      evidence.sourceSha === exact.to && evidence.sourceTree === exact.tree &&
+      evidence.sha === exact.to && evidence.tree === exact.tree &&
+      digest(pinned(buildBase, build.build_execution)) === exact.regressionReceipt &&
       digest(pinned(buildBase, build.build_log)) === exact.buildLog &&
+      /(?:^|\n)\s*0 個錯誤\s*(?:\r?\n|$)/.test(new TextDecoder('gb18030').decode(
+        fs.readFileSync(pinned(buildBase, build.build_log)))) &&
       digest(pinned(buildBase, build.build_binlog)) === exact.buildBinlog &&
       digest(pinned(buildBase, build.regression_execution)) === exact.regressionReceipt &&
       fs.readFileSync(reportFile,'utf8').replace(/\r\n/g,'\n').trim() ===
