@@ -3,10 +3,10 @@
 STATUS = CANONICAL_CONTRACT_ONLY
 WORKLINE_ID = CI824_BATON_GOVERNANCE_SOLIDIFICATION_V1
 POLICY_AUTHORITY = AGENTS.md
-IMPLEMENTATION_STATUS = PHASE_2A_SOURCE_AND_ISOLATED_TESTS
+IMPLEMENTATION_STATUS = PHASE_2A_ACCEPTED_WITH_DEFERRED_DURABILITY_DEBT
 PRODUCTION_LEASE_EPOCH_FENCE = ISOLATED_SOURCE_SEAM_ONLY
 RUNTIME_ACTIVATION = NOT_ACTIVATED
-PLATFORM_POWER_LOSS_DURABILITY = DURABILITY_UNPROVEN
+PLATFORM_POWER_LOSS_DURABILITY = NOT_VERIFIED
 
 本契約定義 Project Control 的任務控制權。Project Control 是唯一 control plane，
 Worker 是 execution plane；Chat 與工具送達回條只作通知。本文中的 MUST 是 Phase 2
@@ -352,9 +352,13 @@ EXISTING_PRIMITIVES = production-deployment-state.mjs directory claim / exclusiv
 NEW_COMPONENTS_REQUIRED = Baton reducer + Windows locked snapshot fixture host
 WHY_NOT_REUSE = existing writeAtomic lacks OS lifetime lock, CAS, flush, atomic receipt/dedupe/outbox
 SOURCE_AND_ISOLATED_TESTS = PASS
-PHASE_2A_PASS = NO
-PHASE_2B_READY = NO
-BLOCKER = DURABILITY_UNPROVEN
+PHASE_2A_SOURCE_IMPLEMENTATION = PASS
+PHASE_2A_ISOLATED_TESTS = PASS
+PHASE_2A_POWER_LOSS_DURABILITY = NOT_VERIFIED
+PHASE_2A_ACCEPTED_WITH_DEFERRED_DURABILITY_DEBT = YES
+DURABILITY_DEBT = KNOWN / ACCEPTED / DEFERRED
+PHASE_2B_ACTIVATION = NOT_AUTHORIZED
+PRODUCT_WORK_BLOCKED_BY_2A = NO
 PRODUCTION_TOUCHED = NO
 REAL_LEASE_USED = NO
 RUNTIME_RESTARTED = NO
@@ -406,7 +410,7 @@ safety acceptance 維持未通過。隔離 adapter 目前不提供 QUARANTINED r
 - lease 與 ledger 保持分檔，沒有跨檔 atomic 宣稱。未知 claim/effect 保留 reservation，
   明確 receipt 與 lease 解除後才可清 ledger pointer；所有 lease ID 永久 tombstone。
 
-### 驗證結果與未完成 gate
+### 驗證結果與延後的耐久性債務
 
 執行 `node ops/ro-stack/tests/test-baton-governance.mjs`：50/50 PASS。
 分類為 critical 9、CAS 3、handoff 3、return 4、decision 2、state 1、outbox 5、
@@ -418,11 +422,15 @@ dedupe 2、corruption 2、isolated lease 9、disk/readback 3、Windows lock 2、
 PowerShell `ConvertFrom-Json -DateKind String` 保留封存時間文字。
 沒有 Browser、遊戲 runtime、MariaDB、Native、正式租約或 Production 操作。
 
-真實 Windows process exit、handle release、CAS contention 與跨程序 readback 已測；
-突然斷電／磁碟控制器 cache／filesystem metadata barrier 的平台驗收仍為
-`DURABILITY_UNPROVEN`。依第 2 節第 6 點，完整 Phase 2A gate 尚未通過，保留 source
-checkpoint 並回報 PC。需要隔離主機／虛擬機的 crash/power-loss 驗證或明定可接受的
-平台耐久性證明，保持現行正式主機與 Production 零變更。
+真實 Windows process exit、handle release、CAS contention 與跨程序 readback 已測。
+突然整台 Windows 斷電時，磁碟控制器 cache、filesystem metadata barrier，以及
+成功回覆後已確認提交的存活性均未驗證；`POWER_LOSS_DURABILITY = NOT_VERIFIED`。
+Project Control 於 2026-09-27 接受此項 `KNOWN / ACCEPTED / DEFERRED` 工程債，
+以來源實作與隔離測試 PASS 關閉 Phase 2A，產品工作不再受此 gate 阻擋。
+這項接受不構成突然斷電測試 PASS，也不授權 Phase 2B、正式 ledger、runtime 接線或
+Production fence 啟用；第 2 節第 6 點的平台驗證仍是未來 activation gate。
+只有已存在適用的拋棄式 Windows VM、Project Control 明確重新授權耐久性工作，
+或出現真實耐久性／復原缺陷證據時，才重新開啟該項驗證；不得自動重開。
 
 平台依據：[Microsoft FileShare](https://learn.microsoft.com/en-us/dotnet/api/system.io.fileshare)
 與 [Microsoft MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw)。
