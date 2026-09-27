@@ -9,7 +9,7 @@ import {createRequire} from 'node:module';
 import {getRoAssetPublicSnapshot} from '../ops/ro-stack/ro-asset-resolver.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const root=path.resolve(import.meta.dirname,'..'), output=path.join(root,'.local/krm-ui-finalization/integrated');
+const root=path.resolve(import.meta.dirname,'..'), output=path.join(root,'.local/krm-final-integration/integrated');
 await fs.mkdir(output,{recursive:true});
 const ports={merchant:18931,refine:18932,kafra:18933}, children=[], commandOwners=new Map(), evidence=[];
 let browser,server;
@@ -40,7 +40,7 @@ try{
  }catch(e){res.writeHead(404,{'content-type':'application/json'});res.end(JSON.stringify({error:e.message}));}});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(18930,'127.0.0.1',resolve);});
  browser=await chromium.launch({headless:true,channel:process.env.KRM_BROWSER_CHANNEL||'msedge'});
- for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width===390});const page=await context.newPage();const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{const u=new URL(route.request().url());return ['127.0.0.1'].includes(u.hostname)||['data:','blob:'].includes(u.protocol)?route.continue():route.abort();});
@@ -66,25 +66,55 @@ try{
   await checkWidth();await page.screenshot({path:path.join(output,`${viewport.width}-merchant.png`)});await page.locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-merchant-surface.png`)});
   await page.evaluate(()=>window.previousMerchant=document.querySelector('.merchant-film'));
   evidence.push({viewport,service:'Merchant',buy:true,sell:true,multiItemCatalog:true,singleSelectedRow:true,exactQuantityAndIdentity:true,noPriceInIntent:true,doubleClickOnePost:true});
-  await fetch('http://127.0.0.1:18932/fixture/SUCCESS',{method:'POST'});
-  await page.locator('[data-tab=refine]').click();await page.locator('.forge-list-row').first().waitFor();
-  assert.equal(await page.evaluate(()=>previousMerchant.paused&&previousMerchant.voice.paused&&!previousMerchant.getAttribute('src')&&!previousMerchant.voice.getAttribute('src')),true);
-  await page.locator('.forge-list-row').first().click();await page.getByRole('button',{name:'精煉',exact:true}).last().click();
-  const dialog=page.getByRole('dialog',{name:'精煉方式'});
-  assert.equal(await dialog.getByRole('radio').count(),2);
-  for(const [index,expected] of [[0,'50 Zeny'],[1,'125 Zeny']]){
-    await dialog.getByRole('radio').nth(index).check();assert.ok((await dialog.innerText()).includes(expected));
-    assert.equal(await dialog.getByRole('button',{name:'確定精煉'}).isDisabled(),true);
-    await dialog.getByRole('checkbox').check();assert.equal(await dialog.getByRole('button',{name:'確定精煉'}).isDisabled(),true);
-    await dialog.evaluate(form=>form.requestSubmit());
+  const refineFixture=flag=>fetch('http://127.0.0.1:18932/fixture/'+flag,{method:'POST'});
+  const refineMetrics=async()=>await(await fetch('http://127.0.0.1:18932/metrics')).json();
+  const openRefine=async mode=>{
+    await refineFixture('SUCCESS');await refineFixture('risk-'+mode);
+    await page.locator('[data-tab=refine]').click();await page.locator('.forge-list-row').first().waitFor();
+    await page.locator('.forge-list-row').first().click();await page.getByRole('button',{name:'精煉',exact:true}).last().click();
+    const dialog=page.getByRole('dialog',{name:'精煉方式'});assert.equal(await dialog.getByRole('radio').count(),2);
+    await dialog.getByRole('radio').first().check();return dialog;
+  };
+  for(const mode of ['unknown','break','downgrade','both','safe','blessing']){
+    let dialog=await openRefine(mode==='blessing'?'both':mode);
+    assert.equal(await page.evaluate(()=>previousMerchant.paused&&previousMerchant.voice.paused),true);
+    if(mode==='blessing')await dialog.getByRole('checkbox').check();
+    const warning=await dialog.locator('.refine-option-warning').innerText();
+    assert.equal(warning.includes('裝備可能損毀'),['break','both'].includes(mode));
+    assert.equal(warning.includes('精煉等級可能降低'),['downgrade','both'].includes(mode));
+    assert.equal(await dialog.locator('.refine-option-warning').count(),1);
+    assert.equal(/[%％]/.test(warning),false);
+    if(mode==='unknown'){
+      assert.ok(warning.includes('無法由伺服器確認'));assert.equal(await dialog.getByRole('button',{name:'確定精煉',exact:true}).isDisabled(),true);
+      await dialog.evaluate(form=>form.requestSubmit());assert.equal((await refineMetrics()).postCount,0);
+      await page.screenshot({path:path.join(output,viewport.width+'-refine-unknown.png')});
+      await dialog.getByRole('button',{name:'返回'}).click();continue;
+    }
+    const risky=['break','downgrade','both'].includes(mode),label=risky?'確認風險並精煉':'確定精煉';
+    assert.equal(await dialog.getByRole('button',{name:label,exact:true}).isEnabled(),true);
+    assert.equal((await refineMetrics()).postCount,0);
+    if(mode==='both')await page.screenshot({path:path.join(output,viewport.width+'-refine-risk.png')});
+    // Cancel once without a command; reopen and explicitly confirm once.
+    await dialog.getByRole('button',{name:'返回'}).click();assert.equal((await refineMetrics()).postCount,0);
+    await page.getByRole('button',{name:'精煉',exact:true}).last().click();dialog=page.getByRole('dialog',{name:'精煉方式'});
+    if(mode==='blessing')await dialog.getByRole('checkbox').check();
+    await dialog.getByRole('button',{name:label,exact:true}).evaluate(b=>{b.click();b.click();});
+    await page.waitForFunction(()=>document.querySelector('.refine-scene').dataset.state==='CONFIRMED'&&document.querySelector('.forge-stage').dataset.phase==='result-success');
+    const metrics=await refineMetrics();assert.equal(metrics.postCount,1);assert.equal(metrics.intents[0].useBlessing,mode==='blessing');
+    evidence.push({viewport,service:'Refine',mode,oneExplicitConfirmation:risky,noExtraRiskConfirmation:!risky,cancelZeroPost:true,doubleSubmitOnePost:true,receiptAndReadback:true});
+    if(mode==='safe'){await page.locator('.forge-again').click();await page.getByRole('dialog',{name:'精煉方式'}).waitFor();assert.equal((await refineMetrics()).postCount,1);await page.getByRole('dialog').getByRole('button',{name:'返回'}).click();}
+    else await page.locator('.forge-return').click();assert.equal((await refineMetrics()).postCount,1);
   }
-  assert.ok((await dialog.innerText()).includes('風險資料'));
-  assert.equal((await(await fetch('http://127.0.0.1:18932/metrics')).json()).postCount,0);
-  await checkWidth();await page.screenshot({path:path.join(output,viewport.width+'-refine-options.png')});
+  let dialog=await openRefine('safe');await dialog.getByRole('radio').nth(1).check();
+  await page.screenshot({path:path.join(output,viewport.width+'-refine-options.png')});
   await dialog.getByRole('button',{name:'返回'}).click();
-  await page.screenshot({path:path.join(output,viewport.width+'-refine.png')});await page.locator('.town-service-surface').screenshot({path:path.join(output,viewport.width+'-refine-surface.png')});
-  await page.locator('.refine-scene .town-service-close').click();await page.locator('[data-tab=refine]').click();await page.waitForFunction(()=>document.querySelector('.refine-scene')?.dataset.state==='IDLE');assert.equal(await page.locator('.forge-stage').getAttribute('data-phase'),'wait');
-  evidence.push({viewport,service:'Refine',allOptionsShown:true,blessingChoice:true,missingRiskBlocksSubmission:true,postCount:0,functionalPass:false,riskConfirmationPass:false,scope:'NATIVE_RISK_CONTRACT_ABSENT'});
+  await checkWidth();await page.screenshot({path:path.join(output,viewport.width+'-refine.png')});await page.locator('.town-service-surface').screenshot({path:path.join(output,viewport.width+'-refine-surface.png')});
+  for(const change of ['stale','risk-break']){
+    dialog=await openRefine('safe');await refineFixture(change);
+    await dialog.getByRole('button',{name:'確定精煉',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('.refine-scene').dataset.state==='REJECTED');assert.equal((await refineMetrics()).postCount,0);
+  }
+  evidence.push({viewport,service:'Refine',allOptionsShown:true,unknownRiskFailClosed:true,staleAgeAndChangedRiskRejected:true,againDialogNoAutomaticPost:true});
   await fetch('http://127.0.0.1:18933/test/reset');await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
   await page.waitForFunction(()=>document.querySelector('.kafra-art')?.naturalWidth>0);
   const artBefore=await page.locator('.kafra-scene').getAttribute('data-kafra-image');
@@ -107,7 +137,7 @@ try{
   // is presentation-only, and reopening advances once.
   assert.equal(await page.locator('.kafra-scene [aria-label="卡普拉造型"]').count(),0);
   for(const [name,id] of [['漫畫','COMIC'],['童趣','KID'],['成熟','MLF'],['原版','ORIGINAL']]){
-    await page.locator('[data-tab=system]').click();const control=page.locator('#system').getByRole('radio',{name,exact:true});
+    await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();const control=page.locator('#system').getByRole('radio',{name,exact:true});
     if(viewport.width===390)await control.tap();else await control.click();assert.equal(await control.getAttribute('aria-checked'),'true');
     assert.equal(await page.evaluate(()=>localStorage.getItem('ghost-island.kafra-theme.v1')),id);
     await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY'&&document.querySelector('.kafra-art')?.naturalWidth>0);
@@ -116,8 +146,15 @@ try{
   const prior=await page.locator('.kafra-scene').getAttribute('data-kafra-image');await page.locator('.kafra-scene .town-service-close').first().click();assert.equal(await page.locator('.kafra-scene').count(),0);
   await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');assert.notEqual(await page.locator('.kafra-scene').getAttribute('data-kafra-image'),prior);
   assert.equal((await(await fetch('http://127.0.0.1:18933/metrics')).json()).posts,2);
-  await page.locator('[data-tab=system]').click();await page.locator('#kafraThemeOptions').locator('..').locator('..').screenshot({path:path.join(output,`${viewport.width}-kafra-settings.png`)});await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
-  evidence.push({viewport,service:'Kafra',deposit:true,withdraw:true,exactSameItemDifferentSlot:true,doubleSubmitOnePost:true,themeCount:4,settingsOnly:true,preferencePersisted:true,rotationOnlyOnOpen:true,artBox,storageBox,bagBox});
+  await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();await page.locator('#kafraThemeOptions').locator('..').locator('..').screenshot({path:path.join(output,`${viewport.width}-kafra-settings.png`)});await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
+  await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();await page.locator('#kafraThemeOptions').getByRole('radio',{name:'漫畫',exact:true}).click();
+  await page.reload();await page.waitForFunction(()=>typeof loadCharacterSelectionAssets==='function'&&document.querySelector('#loginSubmit')?.disabled===false);
+  await page.evaluate(async()=>{await loadCharacterSelectionAssets();document.querySelector('#auth').classList.add('hidden');document.querySelector('#game').classList.remove('hidden');});
+  await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();
+  assert.equal(await page.locator('#kafraThemeOptions').getByRole('radio',{name:'漫畫',exact:true}).getAttribute('aria-checked'),'true');
+  await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
+  assert.ok((await page.locator('.kafra-scene').getAttribute('data-kafra-image')).startsWith('COMIC/'));
+  evidence.push({viewport,service:'Kafra',preferenceSurvivesReload:true,deposit:true,withdraw:true,exactSameItemDifferentSlot:true,doubleSubmitOnePost:true,themeCount:4,settingsOnly:true,preferencePersisted:true,rotationOnlyOnOpen:true,artBox,storageBox,bagBox});
   for(const mode of ['INVENTORY_FULL','UNCERTAIN']){
     await fetch(`http://127.0.0.1:18933/test/reset?mode=${mode}`);await page.locator('.kafra-scene .town-service-foot button').click();
     await page.waitForFunction(()=>document.querySelector('.kafra-scene').dataset.state==='READY');

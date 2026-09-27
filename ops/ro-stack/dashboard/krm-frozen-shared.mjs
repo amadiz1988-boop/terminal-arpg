@@ -11,6 +11,7 @@ export function closeSurface(){
   for(const media of activeSurface.surface.querySelectorAll('video,audio')){
     media.merchantCleanup?.();media.pause();media.removeAttribute('src');media.load();
   }
+  if(activeSurface.paddingPanel)activeSurface.paddingPanel.style.paddingBottom=activeSurface.previousPadding;
   activeSurface.surface.remove();activeSurface.host.classList.remove('town-service-open');activeSurface=null;
   window.requestMinimapPaint?.();
 }
@@ -26,6 +27,11 @@ export function openSurface(scene){
     if(activeSurface?.surface!==surface)return;
     const nav=document.querySelector('#game > nav.tabs');
     if(!nav||getComputedStyle(nav).position!=='fixed')return;
+    // The restored IA ends with the map. Keep enough scrollable space below
+    // its service surface for the actual fixed navigation; restore on close.
+    const panel=host.closest('.panel');
+    if(panel){activeSurface.paddingPanel=panel;activeSurface.previousPadding=panel.style.paddingBottom;
+      panel.style.paddingBottom=`${Math.max(parseFloat(getComputedStyle(panel).paddingBottom)||0,nav.getBoundingClientRect().height+8)}px`;}
     const overlap=scene.getBoundingClientRect().bottom-nav.getBoundingClientRect().top+8;
     if(overlap>0)window.scrollBy({top:overlap,behavior:'instant'});
   });

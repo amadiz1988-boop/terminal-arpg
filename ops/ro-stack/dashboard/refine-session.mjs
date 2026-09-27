@@ -1,4 +1,4 @@
-import {refinePayload,validateRefineIntent,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
+import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const key=id=>`refine-pending-${id}`;
 async function request(path,options) {
@@ -29,16 +29,23 @@ export class RefineController {
   }
   select(item,option,blessing,service) {
     if(this.busy||this.pending)return false;
-    this.selection=refinePayload(this.snapshot,item,option,blessing,service,this.newId());
+    this.selection=null;this.selectionContext=null;
+    const intent=refinePayload(this.snapshot,item,option,blessing,service,this.newId());
+    this.selectionContext=refineSelectionContext(this.snapshot,intent);this.selection=intent;
     this.emit('READY');return true;
   }
-  async submit() {
+  async submit({riskConfirmed=false}={}) {
     if(this.busy||this.pending||!this.selection)return false;
     this.busy=true;
     const intent=this.selection;
     try {
       if(this.now()-this.loadedAt>=this.snapshot.expiresInMs)throw Error('REFINE_SELECTION_STALE');
-      await this.read();validateRefineIntent(this.snapshot,intent);
+      const context=this.selectionContext;
+      if(!context||refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
+      if((context.risk.mayBreak||context.risk.mayDowngrade)&&riskConfirmed!==true)throw Error('REFINE_RISK_CONFIRMATION_REQUIRED');
+      await this.read();
+      if(!Number.isFinite(this.snapshot.expiresInMs)||this.snapshot.expiresInMs<=0)throw Error('REFINE_SELECTION_STALE');
+      if(refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       this.pending={...intent,charId:this.snapshot.charId,accountId:this.snapshot.accountId};
       // Persist before transmission; storage failure must stop the POST.
       this.storage.setItem(key(this.pending.charId),JSON.stringify(this.pending));

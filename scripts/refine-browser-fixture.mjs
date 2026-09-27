@@ -29,10 +29,16 @@ setInterval(async()=>{const m=await(await fetch('/metrics')).json();document.que
 const server=createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;}
- if(path==='/metrics'){json(res,200,{postCount});return;}
+ if(path==='/metrics'){json(res,200,{postCount,intents:[...commands.values()].map(c=>c.intent)});return;}
  if(path.startsWith('/fixture/')&&req.method==='POST'){
   const flag=path.split('/').pop();if(['SUCCESS','FAILURE','DOWNGRADE','BREAK','PRESERVED'].includes(flag)){mode=flag;current=input();commands.clear();postCount=0;stale=hold=readback=false;}
   if(flag==='stale')stale=true;if(flag==='identity')current.model.inventory[0].itemId=999;
+  if(flag.startsWith('risk-'))for(const item of current.row.catalog.items)for(const option of item.options){
+   option.risks=[false,true].map(useBlessing=>({useBlessing,riskKnown:flag!=='risk-unknown',
+    mayBreak:flag==='risk-unknown'?null:!useBlessing&&['risk-break','risk-both'].includes(flag),
+    mayDowngrade:flag==='risk-unknown'?null:!useBlessing&&['risk-downgrade','risk-both'].includes(flag),
+    riskReason:flag==='risk-unknown'?'REFINE_RISK_UNKNOWN':''}));
+  }
   if(flag==='hold')hold=true;if(flag==='release')hold=false;if(flag==='readback')readback=true;if(flag==='reconcile')readback=false;
   json(res,200,{mode});return;
  }
@@ -46,7 +52,7 @@ const server=createServer(async(req,res)=>{try{
    Object.assign(r,{materialItemId:p.materialItemId,costType:p.costType,useBlessing:p.useBlessing});
    const opt=current.row.catalog.items.find(i=>i.inventoryIndex===p.inventoryIndex).options.find(o=>o.costType===p.costType);
    r.zenyCost=opt.zeny;r.zenyAfter=r.zenyBefore-opt.zeny;r.blessingAmountAfter=p.useBlessing?2:4;
-   commands.set(p.commandId,{commandId:p.commandId,action:p.action,status:'ACCEPTED',resultingRevision:23,receipt:r,polls:0});
+   commands.set(p.commandId,{commandId:p.commandId,action:p.action,status:'ACCEPTED',resultingRevision:23,receipt:r,polls:0,intent:p});
   }
   json(res,202,{command:{commandId:p.commandId,status:'QUEUED'}});return;
  }

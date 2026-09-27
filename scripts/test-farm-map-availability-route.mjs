@@ -153,13 +153,14 @@ try {
   const visibleIds = new Set(ok.body.worldMap.regions.flatMap((row) => row.mapIds));
   const farmIds = new Set(ok.body.maps.map((row) => row.map));
   const townIds = new Set(ok.body.towns.map((row) => row.map));
-  assert.equal(ok.body.maps.length, 274);
+  // Accepted b926868c Native-aligned catalog; same counts as test-player-world-map-projection.mjs.
+  assert.equal(ok.body.maps.length, 281);
   assert.equal(ok.body.towns.length, 27);
   assert.equal(ok.body.destinationList.towns.length, 27);
-  assert.equal(ok.body.destinationList.wild.length, 125);
-  assert.equal(ok.body.destinationList.caves.length, 149);
-  assert.equal(visibleIds.size, 295);
-  assert.equal(Object.keys(ok.body.worldMap.maps).length, 298);
+  assert.equal(ok.body.destinationList.wild.length, 128);
+  assert.equal(ok.body.destinationList.caves.length, 153);
+  assert.equal(visibleIds.size, 302);
+  assert.equal(Object.keys(ok.body.worldMap.maps).length, 305);
   assert.ok(ok.body.maps.every((row) => visibleIds.has(row.map)));
   assert.ok(ok.body.towns.every((row) => ok.body.worldMap.maps[row.map] &&
     row.savedPoint?.x > 0 && row.savedPoint?.y > 0));

@@ -3,7 +3,8 @@ export const commandId='11111111-1111-4111-8111-111111111111';
 export const service={npcName:'Hollgrehenn',targetMap:'prt_in',label:'忽克連'};
 export function input() {
  const option={costType:0,materialItemId:1010,materialAmount:1,zeny:50,eligible:true,reason:'',
-  blessingAllowed:true,blessingItemId:6635,blessingAmount:2,blessingEligible:true,blessingReason:''};
+  blessingAllowed:true,blessingItemId:6635,blessingAmount:2,blessingEligible:true,blessingReason:'',
+  risks:[false,true].map(useBlessing=>({useBlessing,riskKnown:true,mayBreak:false,mayDowngrade:false,riskReason:''}))};
  const items=[0,3].map((index)=>({inventoryIndex:index,itemId:1201,inventoryGeneration:'10',currentRefine:index===0?4:7,
   identity:{nameid:1201},eligible:true,reason:'',options:[{...option},{...option,costType:1,materialItemId:985,materialAmount:1,zeny:125}]}));
  return {charId:7,accountId:8,maxAgeMs:15000,services:[service],

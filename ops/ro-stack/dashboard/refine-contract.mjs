@@ -70,6 +70,33 @@ export function validateRefineIntent(snapshot, body) {
   const service=snapshot.services?.find(s=>s.npcName===body.npcName && s.targetMap===body.targetMap);
   return refinePayload(snapshot,item,option,body.useBlessing,service,body.commandId);
 }
+// Accepted Native 8382039d risks are variants of the same option, never rules
+// inferred from refine level, costType, material or blessing availability.
+export function refineRisk(option,useBlessing) {
+  const unknown={riskKnown:false,mayBreak:null,mayDowngrade:null};
+  if(typeof useBlessing!=='boolean'||!Array.isArray(option?.risks)||option.risks.length!==2)return unknown;
+  const variants=new Set();
+  for(const risk of option.risks){
+    if(!risk||typeof risk.useBlessing!=='boolean'||variants.has(risk.useBlessing)||typeof risk.riskReason!=='string'||
+      typeof risk.riskKnown!=='boolean'||(risk.riskKnown?
+        typeof risk.mayBreak!=='boolean'||typeof risk.mayDowngrade!=='boolean':risk.mayBreak!==null||risk.mayDowngrade!==null))return unknown;
+    variants.add(risk.useBlessing);
+  }
+  return option.risks.find(r=>r.useBlessing===useBlessing);
+}
+const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?
+  Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value;
+export function refineSelectionContext(snapshot,intent){
+  validateRefineIntent(snapshot,intent);
+  const item=snapshot.items.find(i=>i.inventoryIndex===intent.inventoryIndex&&i.itemId===intent.itemId);
+  const option=item.options.find(o=>o.costType===intent.costType&&o.materialItemId===intent.materialItemId);
+  const risk=refineRisk(option,intent.useBlessing);
+  if(!risk.riskKnown)throw Error('REFINE_RISK_UNKNOWN');
+  return {risk,fingerprint:JSON.stringify(stable({accountId:snapshot.accountId,charId:snapshot.charId,
+    revision:snapshot.revision,inventoryGeneration:snapshot.inventoryGeneration,item:{inventoryIndex:item.inventoryIndex,
+      itemId:item.itemId,currentRefine:item.currentRefine,identity:item.identity},option,useBlessing:intent.useBlessing,
+    npcName:intent.npcName,targetMap:intent.targetMap}))};
+}
 export function parseRefineReceipt(v) {
   if (!v || v.status!=='CONFIRMED' || v.operation!=='REFINE' || !uuid(v.commandId) ||
       !['SUCCESS','FAILURE','DOWNGRADE','BREAK','PRESERVED'].includes(v.outcome) ||

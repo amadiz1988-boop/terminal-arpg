@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-09-28 KRM 最終 UI 與風險整合，等待目視核准
+
+ca626aa0 上逐段整合 ef495af 的掛機／系統資訊架構，接上 Native 8382039d 的依祝福
+區分風險投影。精煉已完成已知風險一次確認、未知阻擋及送出前 freshness／identity 核對。
+110 項來源測試、共用 route／entrypoint、1440×900 與 390×844 隔離 Browser 通過。
+商店／精煉封版呈現、卡普拉四造型與裝置保存維持；Task 內容與 Browser 幾何不變。
+原 ca626aa0 Native risk 缺口已解除。最終候選圖集待使用者本人核准，Production 未修改，
+部署准入仍屬後續 PC 階段。詳見 [最終整合回傳](project-control/ci824-krm-final-ui-risk-integration-v1.md)。
+
 ## 2026-09-28 KRM 封版收尾候選，精煉風險投影待補
 
 續接 e641eb62：商店多品項沿用封版數量欄，每次只保留一列選取；精煉所有權威 options

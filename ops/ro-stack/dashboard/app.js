@@ -4663,6 +4663,9 @@ function updateMinimapTargets(live, options = {}) {
     : compactMinimapViewport()
       ? `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`
       : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${retainStale ? (minimapLive?.monsters?.length ?? monsters.length) : monsters.length}${retainStale ? ' · 狀態更新延遲' : ''}`;
+  $('#logMapPosition').textContent = mapFieldError
+    ? `${mapNames[live.map] ?? live.map} · ${mapFieldError}`
+    : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`;
   noteMinimapFreshness(live);
   startMinimapFreshnessClock();
   renderMinimapFreshness();
@@ -6702,8 +6705,8 @@ function syncGrindTargetSummary(target = lastState?.grindTarget) {
   }
   const summary = target?.mapId ? mapInfoData?.maps?.[target.mapId] : null;
   $('#grindTargetSummary').textContent = target?.mapId
-    ? `掛機目標：${summary?.name ?? target.name ?? target.mapId}（${target.mapId}）`
-    : '掛機目標：尚未設定';
+    ? `目標：${summary?.name ?? target.name ?? target.mapId}`
+    : '目標：尚未設定';
 }
 // The persisted grind target is the player's last selection and is the only
 // farm target: there is no silent fallback or normalization. Always render the
@@ -6714,7 +6717,7 @@ function syncAuthoritativeFarmTarget(status) {
   const summary = mapInfoData?.maps?.[targetMap];
   const name =
     summary?.name ?? lastState?.grindTarget?.name ?? targetMap;
-  $('#grindTargetSummary').textContent = `掛機目標：${name}（${targetMap}）`;
+  $('#grindTargetSummary').textContent = `目標：${name}`;
 }
 async function reconcileFarmTargetAfterNonJsonResponse(mapId, timeoutMs = 4000) {
   const targetMap = String(mapId ?? ''),
@@ -9225,7 +9228,7 @@ function playerAutomationStatus(status) {
 function playerAutomationBlockedReason(status) {
   const blockers = status?.actionBlockers ?? {};
   if (blockers.startFarm === 'farm_target_unresolved')
-    return '此角色尚未設定伺服器可受理的掛機地圖，請先更換掛機地圖。';
+    return '此角色尚未設定伺服器可受理的掛機地圖，請先使用彩虹橋選擇地圖。';
   if (blockers.startFarm === 'task_already_active') return '掛機正在進行中。';
   if (blockers.startFarm === 'rollout_not_allowlisted')
     return '此角色目前尚未開放自動掛機。';
@@ -9271,8 +9274,8 @@ function applyControllerUi(status) {
   badge.dataset.liveReason = live?.reason ?? '';
   badge.dataset.supplyItemAmount = live ? String(live.supplyItemAmount ?? '') : '';
   claim.hidden = !(canaryView && status.actions?.claim === true);
-  $('#start').textContent = '開始指定掛機';
-  $('#stop').textContent = '停止掛機';
+  $('#start').textContent = '玩家狩獵';
+  $('#stop').textContent = '角色自主';
   if (!canaryView) {
     notice.textContent = '';
     return;

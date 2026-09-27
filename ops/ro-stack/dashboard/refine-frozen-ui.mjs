@@ -1,4 +1,5 @@
 import {RefineController} from './refine-session.mjs';
+import {refineRisk} from './refine-contract.mjs';
 import {refineAssets} from './refine-assets.mjs';
 import {create,openSurface,roWindow,forgeFilm,forgeSoundToggle,forgeQuake,forgeSparks,forgeSoundAllowed,forgeVolume,itemIcon,displayItem,FORGE_REACTION,REFINE_UI,REFINE_SOUND} from './krm-frozen-shared.mjs';
 const asset=src=>refineAssets[src]||src;
@@ -52,10 +53,11 @@ export function refineSurface(controller){
       useBlessing.disabled=!option?.blessingAllowed||!option?.blessingEligible;
       if(useBlessing.disabled)useBlessing.checked=false;
       blessingText.textContent=option?`鐵匠的祝福：${option.blessingAllowed?`${displayItem({itemId:option.blessingItemId}).name} × ${option.blessingAmount}${option.blessingEligible?'（可用）':`（${option.blessingReason||'目前不可用'}）`}`:'此方式不支援'}`:'請先選擇精煉方式';
-      // Native RefineOption / export_refine_options currently expose no failure-risk
-      // contract (including blessing variants). Do not infer safety or submit.
-      warning.textContent=option?'伺服器尚未提供此方式的裝備損毀或降級風險資料，暫時無法提交精煉。':'請選擇精煉方式。';
-      confirm.disabled=true;
+      const risk=refineRisk(option,useBlessing.checked);
+      const risks=[...(risk.mayBreak===true?['裝備可能損毀']:[]),...(risk.mayDowngrade===true?['精煉等級可能降低']:[])];
+      warning.textContent=!option?'請選擇精煉方式。':!risk.riskKnown?'目前精煉風險無法由伺服器確認，暫時無法提交精煉。':risks.length?`${risks.join('；')}。請確認接受上述風險後再精煉。`:'';
+      confirm.textContent=risk.riskKnown&&risks.length?'確認風險並精煉':'確定精煉';
+      confirm.disabled=!risk.riskKnown||locked()||!(useBlessing.checked?option?.blessingAllowed&&option?.blessingEligible:option?.eligible);
       paint();
     };
     for(const candidate of item.options){
@@ -65,7 +67,16 @@ export function refineSurface(controller){
     }
     useBlessing.addEventListener('change',update);
     cancel.addEventListener('click',()=>{overlay.remove();button.focus();});
-    form.addEventListener('submit',event=>{event.preventDefault();update();});
+    form.addEventListener('submit',event=>{
+      event.preventDefault();if(locked())return;
+      if(controller.snapshot!==snapshot||selected()!==item){overlay.remove();controller.selection=null;option=null;notice.textContent='精煉資料已更新，請重新選擇裝備。';paint();return;}
+      update();if(confirm.disabled)return;
+      try{
+        const risk=refineRisk(option,useBlessing.checked);
+        if(controller.select(item,option,useBlessing.checked,service)===false)return;
+        overlay.remove();void controller.submit({riskConfirmed:risk.mayBreak===true||risk.mayDowngrade===true});
+      }catch(error){warning.textContent=error.message;confirm.disabled=true;}
+    });
     form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cancel.click();}});
     actions.append(cancel,confirm);body.append(options,blessingLabel,warning);form.append(body,actions);overlay.append(form);scene.append(overlay);update();
     options.querySelector('input')?.focus();
