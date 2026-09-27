@@ -199,6 +199,10 @@ import {
   withLiveFreshness,
 } from './web-observation.mjs';
 import {
+  playerGameplayLiveStatus,
+  readPlayerGameplayCommands,
+} from './player-gameplay-log.mjs';
+import {
   CombatSseBroker,
   CombatSseRollout,
   gateCombatSseForServerAgent,
@@ -1968,12 +1972,16 @@ async function nativeSupplyServicePlan(account) {
 // True when the character is owned by the native SERVER_AGENT controller. Used
 // by the combat terminal to pick the native Event Ledger source instead of the
 // OpenKore worker text log. Tolerates a missing read model and never throws.
-async function characterIsServerAgentControlled(characterId) {
-  const charId = Number(characterId);
+async function characterIsServerAgentControlled(account) {
+  const charId = Number(account?.characterId);
+  const accountId = Number(account?.accountId);
   if (!Number.isSafeInteger(charId) || charId <= 0) return false;
+  if (!Number.isSafeInteger(accountId) || accountId <= 0) return false;
   try {
     const live = await readPersistentAgentLiveStatusRow(charId);
     return (
+      live?.charId === charId &&
+      live?.accountId === accountId &&
       live?.controlOwner === SERVER_AGENT_OWNER &&
       live?.ownershipState === SERVER_AGENT_OWNER
     );
@@ -2017,7 +2025,7 @@ async function readNativeCombatLog(
   if (!Number.isSafeInteger(charId) || charId <= 0)
     return { available: false, lines: [], cursor: 0, reset: true };
   const hasCursor =
-    Number.isSafeInteger(requestedEventId) && requestedEventId > 0;
+    Number.isSafeInteger(requestedEventId) && requestedEventId >= 0;
   const types = NATIVE_COMBAT_EVENT_TYPES.map((type) => `'${type}'`).join(',');
   let output;
   try {
@@ -5595,7 +5603,7 @@ async function combatSseStateForAccount(account, snapshot) {
     snapshot?.serverAgentReadModel === true ||
     (Number.isSafeInteger(characterId) &&
       characterId > 0 &&
-      (await characterIsServerAgentControlled(characterId)));
+      (await characterIsServerAgentControlled(account)));
   return gateCombatSseForServerAgent(base, serverAgentControlled);
 }
 
@@ -11956,16 +11964,29 @@ async function handleDashboardRequest(request, response) {
             : [],
         combatDelta = coalesceCombatEvents(deltaLines);
       let nativeLog = null;
+      let gameplayLog = null;
       if (interest === ObservationInterest.COMBAT_PAGE) {
         const serverAgentControlled =
           rawLive?.serverAgentReadModel === true ||
           (!rawLines.length &&
-            (await characterIsServerAgentControlled(account.characterId)));
-        if (serverAgentControlled)
-          nativeLog = await readNativeCombatLog(
-            account.characterId,
-            Number.isInteger(requested) && requested >= 0 ? requested : null,
-          );
+            (await characterIsServerAgentControlled(account)));
+        if (serverAgentControlled) {
+          const [combat, commands, liveRow] = await Promise.all([
+            readNativeCombatLog(
+              account.characterId,
+              Number.isInteger(requested) && requested >= 0 ? requested : null,
+            ),
+            readPlayerGameplayCommands(
+              sql, account, url.searchParams.get('gameplayCursor'),
+            ),
+            readPersistentAgentLiveStatusRow(account.characterId),
+          ]);
+          nativeLog = combat;
+          gameplayLog = {
+            ...commands,
+            status: playerGameplayLiveStatus(liveRow, account, LIVE_STATUS_MAX_AGE_MS),
+          };
+        }
       }
       return json(response, 200, {
         cursor: nativeLog?.available
@@ -11973,6 +11994,7 @@ async function handleDashboardRequest(request, response) {
           : session.projection.cursor,
         reset: nativeLog?.available ? nativeLog.reset : !valid,
         lines: nativeLog?.available ? nativeLog.lines : rawLines,
+        gameplayLog,
         combatDelta:
           interest === ObservationInterest.COMBAT_PAGE
             ? undefined

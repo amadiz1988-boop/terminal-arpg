@@ -624,6 +624,8 @@ let authenticated = false,
   positionTimer = null,
   positionInFlight = false,
   eventCursor = null,
+  gameplayLogCursor = null,
+  gameplayStatusKey = null,
   combatStreamConfig = {
     enabled: false,
     eligible: false,
@@ -3937,11 +3939,13 @@ function eventClass(line) {
   if (/route|Moving|Map Change/.test(line)) return 'route';
   return 'system';
 }
-function eventNode(line) {
+function eventNode(line, sourceAt) {
   const row = document.createElement('div');
   row.className = `event ${eventClass(line)}`;
   const time = document.createElement('small');
-  time.textContent = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+  time.textContent = sourceAt === undefined
+    ? new Date().toLocaleTimeString('zh-TW', { hour12: false })
+    : String(sourceAt ?? '').match(/\b(\d{2}:\d{2}:\d{2})\b/)?.[1] ?? '';
   const message = document.createElement('span');
   message.textContent = localize(line);
   row.append(time, message);
@@ -4211,6 +4215,21 @@ function renderEventDelta(lines, reset = false) {
   log.scrollTop = log.scrollHeight;
   lastEventAt = performance.now();
   $('#logLatency').textContent = '即時';
+}
+function renderGameplayLogDelta(gameplayLog) {
+  if (!gameplayLog) return;
+  const log = $('#log');
+  for (const event of gameplayLog.events ?? []) {
+    if (!event?.id || !event?.at || !event?.line) continue;
+    log.append(eventNode(event.line, event.at));
+  }
+  if (gameplayLog.status?.key && gameplayLog.status.key !== gameplayStatusKey) {
+    log.append(eventNode(gameplayLog.status.line, gameplayLog.status.at));
+    gameplayStatusKey = gameplayLog.status.key;
+  }
+  gameplayLogCursor = gameplayLog.cursor ?? null;
+  while (log.childElementCount > 220) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
 }
 function socialNode(entry) {
   const row = document.createElement('div');
@@ -5097,6 +5116,8 @@ function eventApiUrl({ cursor = eventCursor, forceHigh = false } = {}) {
     ? ObservationInterest.COMBAT_PAGE
     : currentWebInterest();
   if (cursor !== null) parameters.set('cursor', String(cursor));
+  if (gameplayLogCursor !== null)
+    parameters.set('gameplayCursor', gameplayLogCursor);
   parameters.set('viewer', webViewerId);
   parameters.set('interest', interest);
   parameters.set('view', currentWebViewMode(interest));
@@ -5283,6 +5304,7 @@ async function pollEvents() {
     const data = await api(eventApiUrl());
     eventCursor = data.cursor;
     renderEventDelta(data.lines, data.reset);
+    renderGameplayLogDelta(data.gameplayLog);
     if (data.interest === ObservationInterest.COMBAT_PAGE)
       renderMinimap(data.live);
     if (data.live && lastState?.character) {
@@ -9374,6 +9396,8 @@ async function enterGame(latencyTrace = null) {
   closeCombatStream();
   clearTimeout(socialTimer);
   eventCursor = null;
+  gameplayLogCursor = null;
+  gameplayStatusKey = null;
   socialCursor = null;
   eventPollFailures = 0;
   socialPollFailures = 0;
@@ -9986,6 +10010,8 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       previousInterest !== ObservationInterest.COMBAT_PAGE
     ) {
       eventCursor = null;
+      gameplayLogCursor = null;
+      gameplayStatusKey = null;
       combatStreamLastEventId = '';
       combatStreamSeenIds.clear();
     }
