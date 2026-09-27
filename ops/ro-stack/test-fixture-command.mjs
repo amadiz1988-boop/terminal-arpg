@@ -4,6 +4,7 @@ const sessionIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const commandPattern = /^[a-z][a-z0-9_]{0,30}$/;
 const argumentsPattern = /^[A-Za-z0-9_,.\- ]{0,200}$/;
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const m1HealthSnapshotPattern = /^d=([01]);hp=(\d+);max=(\d+);m=([a-z0-9_]{1,31});x=(\d+);y=(\d+)$/;
 const requestFields = new Set(['fixtureRole', 'command', 'arguments', 'requestId']);
 const fixtureRoles = new Set(['TEST_SUPERUSER', 'TEST_PLAYER']);
 
@@ -77,6 +78,20 @@ export function testFixtureCommandResult(command) {
     return { state: 'COMMAND_NOT_ALLOWED' };
   if (reason === 'atcommand_permission_denied') return { state: 'DENIED' };
   return { state: 'FAILED' };
+}
+
+export function parseM1HealthSnapshotRow(row) {
+  const [eventType, accountText, charText, code, timestamp, ...extra] = String(row ?? '').split('\t');
+  const match = m1HealthSnapshotPattern.exec(code ?? '');
+  if (extra.length || !['M1_HEALTH_BEFORE', 'M1_HEALTH_AFTER'].includes(eventType) ||
+      Number(accountText) !== 2000163 || Number(charText) !== 150105 ||
+      !timestamp || !match || code.length > 64) return null;
+  const [, deadText, hpText, maxText, map, xText, yText] = match;
+  const hp = Number(hpText), maxHp = Number(maxText), x = Number(xText), y = Number(yText);
+  if (![hp, maxHp, x, y].every(Number.isSafeInteger) || maxHp < 1 || hp > maxHp)
+    return null;
+  return { eventType, accountId: 2000163, charId: 150105, timestamp,
+    dead: deadText === '1', hp, maxHp, map, x, y };
 }
 
 const queueAction = 'test_fixture_atcommand';
@@ -297,14 +312,32 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
     const [nativeEvent = '', nativeResultAt = ''] = String(output ?? '').split('\t');
     const expectedEvent = command.profile === 'M1_ECONOMY_CLEANUP_V1' ? 'CLEANED'
       : command.profile === healthProfile ? 'HEALTH_READY' : 'PREREQUISITES_READY';
-    const confirmed = command.status === 'CONFIRMED' && nativeEvent === expectedEvent;
+    let health = null;
+    if (command.profile === healthProfile && command.status === 'CONFIRMED' && nativeEvent === expectedEvent) {
+      const snapshots = await sql(`SELECT event_type,account_id,char_id,COALESCE(error_code,''),created_at
+        FROM persistent_agent_rollout_event WHERE command_id='${escapeSql(requestId)}'
+        AND event_type IN ('M1_HEALTH_BEFORE','M1_HEALTH_AFTER') ORDER BY event_id ASC LIMIT 3;`);
+      const rows = String(snapshots ?? '').split('\n').filter(Boolean).map(parseM1HealthSnapshotRow);
+      if (rows.length === 2 && rows[0]?.eventType === 'M1_HEALTH_BEFORE' &&
+          rows[1]?.eventType === 'M1_HEALTH_AFTER' && !rows[1].dead && rows[1].hp > 0)
+        health = { issuerAccountId: 2000164, issuerCharId: 150106,
+          targetAccountId: targetAccountId, targetCharId,
+          before: rows[0], after: rows[1],
+          noOp: !rows[0].dead && rows[0].hp === rows[0].maxHp &&
+            rows[0].hp === rows[1].hp && rows[0].maxHp === rows[1].maxHp &&
+            rows[0].map === rows[1].map && rows[0].x === rows[1].x && rows[0].y === rows[1].y };
+    }
+    const confirmed = command.status === 'CONFIRMED' && nativeEvent === expectedEvent &&
+      (command.profile !== healthProfile || health !== null);
     return { status: 200, body: { requestId, fixtureRole: 'TEST_PLAYER', targetCharId,
       profile: command.profile,
       state: confirmed ? 'CONFIRMED' : command.status === 'REJECTED' ? 'REJECTED'
         : command.status === 'CONFIRMED' ? 'FAILED' : 'QUEUED',
       reason: command.status === 'CONFIRMED' && !confirmed
-        ? 'NATIVE_RESULT_MISSING' : command.reasonCode,
+        ? nativeEvent !== expectedEvent ? 'NATIVE_RESULT_MISSING' : 'NATIVE_SNAPSHOT_MISSING'
+        : command.reasonCode,
       nativeEvent, nativeResultAt: nativeResultAt || null,
+      ...(health ? { health } : {}),
       acceptedAt: command.acceptedAt, confirmedAt: command.confirmedAt } };
   }
 

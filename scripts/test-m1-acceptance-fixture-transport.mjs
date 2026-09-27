@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from '../ops/ro-stack/test-fixture-command.mjs';
+import { createM1AcceptanceFixtureTransport, fixtureTransportEnabled, parseM1HealthSnapshotRow } from '../ops/ro-stack/test-fixture-command.mjs';
 
 assert.equal(fixtureTransportEnabled('M1_ACCEPTANCE', {}), false);
 assert.equal(fixtureTransportEnabled('GENERIC', {}), false);
@@ -30,6 +30,8 @@ const request = { profile: 'M1_FLY_SUPPLY_V1' };
 
 function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_READY',
   issuerGroup = 99, issuerTestFlag = 1, issuerAccountId = 2000164, targetGroup = 0,
+  healthBefore = 'M1_HEALTH_BEFORE\t2000163\t150105\td=1;hp=0;max=71;m=prt_fild01;x=59;y=336\t2026-09-27 12:00:00.000',
+  healthAfter = 'M1_HEALTH_AFTER\t2000163\t150105\td=0;hp=71;max=71;m=prt_fild01;x=59;y=336\t2026-09-27 12:00:01.000',
   auditFails = false, registryValue = registry } = {}) {
   const sqlLog = [], grants = [], audits = [];
   let queued = null, commandStatus = 'QUEUED';
@@ -51,6 +53,8 @@ function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_REA
     }
     if (statement.includes('FROM persistent_agent_command c'))
       return queued ? `${queued.id}\t150105\tprepare_m1_acceptance_fixture\t7\t${commandStatus}\t\t\t\t\t${queued.hash}\t${JSON.stringify(queued.payload)}` : '';
+    if (statement.includes("event_type IN ('M1_HEALTH_BEFORE','M1_HEALTH_AFTER')"))
+      return [healthBefore, healthAfter].filter(Boolean).join('\n');
     if (statement.includes('FROM persistent_agent_rollout_event'))
       return `${event}\t2026-09-25 12:00:00.000`;
     throw Error('unexpected fixture SQL');
@@ -131,7 +135,16 @@ assert.equal(health.queued.payload.issuerCharId, 150106);
 assert.ok(health.sqlLog.some(row => row.includes('JOIN login l') && row.includes('c.char_id=150106')));
 assert.ok(health.sqlLog.some(row => row.includes('JOIN login l') && row.includes('c.char_id=150105')));
 health.commandStatus = 'CONFIRMED';
-assert.equal((await health.transport.result(health.queued.id, local)).body.state, 'CONFIRMED');
+const healthResult = (await health.transport.result(health.queued.id, local)).body;
+assert.equal(healthResult.state, 'CONFIRMED');
+assert.equal(healthResult.health.before.dead, true);
+assert.equal(healthResult.health.before.hp, 0);
+assert.equal(healthResult.health.after.dead, false);
+assert.equal(healthResult.health.after.hp, 71);
+assert.equal(healthResult.health.after.map, 'prt_fild01');
+assert.equal(healthResult.health.noOp, false);
+assert.equal(parseM1HealthSnapshotRow('M1_HEALTH_BEFORE\t2000163\t150105\td=1;hp=0;max=71;m=prt_fild01;x=59;y=336\t2026-09-27').hp, 0);
+assert.equal(parseM1HealthSnapshotRow('M1_HEALTH_BEFORE\t2000163\t150105\td=1;hp=72;max=71;m=prt_fild01;x=59;y=336\t2026-09-27'), null);
 assert.equal((await health.transport.submit({ profile: healthProfile }, cloud)).status, 403);
 for (const body of [
   { profile: healthProfile, issuerCharId: 150106 },
@@ -148,5 +161,18 @@ for (const options of [
   const denied = fixture(options);
   assert.equal((await denied.transport.submit({ profile: healthProfile }, local)).status, 403);
   assert.equal(denied.queued, null);
+}
+for (const options of [
+  { healthBefore: '' },
+  { healthAfter: '' },
+  { healthAfter: 'M1_HEALTH_AFTER\t2000164\t150106\td=0;hp=71;max=71;m=prt_fild01;x=59;y=336\t2026-09-27' },
+  { healthAfter: 'M1_HEALTH_AFTER\t2000163\t150105\td=1;hp=0;max=71;m=prt_fild01;x=59;y=336\t2026-09-27' },
+]) {
+  const bad = fixture({ event: 'HEALTH_READY', ...options });
+  await bad.transport.submit({ profile: healthProfile }, local);
+  bad.commandStatus = 'CONFIRMED';
+  const result = (await bad.transport.result(bad.queued.id, local)).body;
+  assert.equal(result.state, 'FAILED');
+  assert.equal(result.reason, 'NATIVE_SNAPSHOT_MISSING');
 }
 console.log('M1_ACCEPTANCE_FIXTURE_TRANSPORT_TEST_PASS');
