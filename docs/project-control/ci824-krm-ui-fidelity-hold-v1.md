@@ -1,5 +1,8 @@
 # CI824 KRM UI Fidelity Hold V1
 
+> 歷史 audit。本次後續使用者已授權 Kafra 新配置；Merchant / Refine source 恢復
+> 與部署未解除限制，以 [UI Restoration V1](ci824-krm-ui-restoration-v1.md) 為最新狀態。
+
 REPORT_TYPE = DECISION_REQUEST
 WORKLINE_ID = CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1
 CURRENT_PHASE = BLOCKED / UI_FIDELITY_RECONCILIATION

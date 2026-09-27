@@ -2,7 +2,8 @@
 
 > UI FIDELITY HOLD：本頁的 source/isolated operation 結果不構成封版 UI acceptance。
 > 使用者已指出三套 UI 差異，部署停止，直到 Project Control ACK。
-> 當前狀態與逐項 provenance 以 [UI Fidelity Hold V1](ci824-krm-ui-fidelity-hold-v1.md) 為準。
+> 原始差異見 [UI Fidelity Hold V1](ci824-krm-ui-fidelity-hold-v1.md)；最新 source 恢復、
+> Kafra 新配置授權及未解除限制見 [UI Restoration V1](ci824-krm-ui-restoration-v1.md)。
 
 WORKLINE_ID = CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1
 REPORT_TYPE = DECISION_REQUEST

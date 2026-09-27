@@ -57,7 +57,7 @@ test('unknown blocks new transaction and retains pending',async()=>{const h=harn
 test('receipt with stale readback remains reconciling',async()=>{const h=harness();h.c.request=async path=>path==='/api/refine'?snapshot():{command:{commandId,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};
  h.store.setItem('refine-pending-7',JSON.stringify(pending()));await h.c.resume();assert.equal(h.c.state,'RECONCILING');assert.ok(h.c.pending);});
 test('NO_BROWSER_RNG and Dashboard integration canaries',()=>{
- for(const file of ['refine-ui.mjs','refine-session.mjs','refine-contract.mjs'])assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`,import.meta.url),'utf8'),/Math\.random\s*\(/);
+ for(const file of ['refine-ui.mjs','refine-frozen-ui.mjs','refine-session.mjs','refine-contract.mjs'])assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`,import.meta.url),'utf8'),/Math\.random\s*\(/);
  const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');assert.match(source,/validateRefineIntent\(snapshot, body\)/);assert.match(source,/parseRefineReceipt : parseMerchantReceipt/);
  const html=readFileSync(new URL('../ops/ro-stack/dashboard/index.html',import.meta.url),'utf8');assert.match(html,/data-tab="refine"/);assert.match(html,/refine-ui.mjs/);
 });

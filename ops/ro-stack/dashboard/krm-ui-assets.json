@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 1,
+  "distribution": "PRIVATE_LOCAL_ONLY",
+  "reference": "USER_HANDOFF_SOURCE_AND_2026-09-28_KAFRA_LAYOUT_AUTHORIZATION",
+  "assets": [
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_01.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_01.fe6218a9afe54eff.png",
+      "sha256": "fe6218a9afe54eff01379329b8a080b52e3733243bd952125db471b515aa8178",
+      "bytes": 191722,
+      "width": 320,
+      "height": 480
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_02.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_02.30297662a9177012.png",
+      "sha256": "30297662a9177012b89099e758d5861d2b716d9febc6e1e30226b8e00adbbdad",
+      "bytes": 201499,
+      "width": 320,
+      "height": 480
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_03.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_03.7036609fc2db0caa.png",
+      "sha256": "7036609fc2db0caa80851f3c3e0644a9bc7d5bd3edf4209dda5a0824b00466a2",
+      "bytes": 217922,
+      "width": 320,
+      "height": 480
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_04.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_04.2b75f8ba1de0a3e1.png",
+      "sha256": "2b75f8ba1de0a3e10d63aeb8183acc171c64ddd6ead7ed1ac968f5823c878300",
+      "bytes": 161331,
+      "width": 320,
+      "height": 480
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_05.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_05.6a34d78772f4e113.png",
+      "sha256": "6a34d78772f4e1133da0e38952a83be6fed03873f6d646c37860525d91534c91",
+      "bytes": 208269,
+      "width": 320,
+      "height": 480
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_06.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_06.4e49a7f783ae4cbf.png",
+      "sha256": "4e49a7f783ae4cbf910a6ee36a0bdc873376b490828be480893e42b1e6a0eddf",
+      "bytes": 214353,
+      "width": 390,
+      "height": 480
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_07.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_07.4eb99bd846260b23.png",
+      "sha256": "4eb99bd846260b233641c96cfc7e22730636f2b236a1ecb22a7ad6cbb1e9b606",
+      "bytes": 61968,
+      "width": 320,
+      "height": 480
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_08.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_08.536c1bf81f2c9d9a.png",
+      "sha256": "536c1bf81f2c9d9acfd87f99d9af7f7215ff35ad8d705e9d7e9d0e1fe7a29e05",
+      "bytes": 144853,
+      "width": 323,
+      "height": 482
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_09.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_09.295a65d05e614375.png",
+      "sha256": "295a65d05e614375afc877ba6785d9b25a75b40e518ef48a9b5cd30fd0abfcfe",
+      "bytes": 150066,
+      "width": 323,
+      "height": 482
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/ORIGINAL/kafra_do01.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_do01.18605f2d0251f2d1.png",
+      "sha256": "18605f2d0251f2d1dc370d33ab1844b205992440b2e48bd47348ab562d925a04",
+      "bytes": 176190,
+      "width": 480,
+      "height": 720
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_01.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_01.f204250a806fbf9e.png",
+      "sha256": "f204250a806fbf9e5fa92c1028a39ef1570b4db5d23f34b59b9ed0381d8840df",
+      "bytes": 126977,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_02.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_02.54f7216005c9161e.png",
+      "sha256": "54f7216005c9161e691e36b466487df36915123d21490fae0d9aaaf63e40e3b4",
+      "bytes": 118248,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_03.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_03.46bd7db7c3556085.png",
+      "sha256": "46bd7db7c35560852242cb27e6e43617efcd3a47f7456763f1145f0307f47b84",
+      "bytes": 121569,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_04.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_04.e46b6ec212a46971.png",
+      "sha256": "e46b6ec212a46971bb21e686536d8e8c43423ce27e8abfc4cca9e3306c918718",
+      "bytes": 101571,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_05.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_05.c53e1f14723f9316.png",
+      "sha256": "c53e1f14723f93161fe22120f5d3337f3a26edbd318e8c3a5628aa358d66af85",
+      "bytes": 151269,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_06.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_06.8b05477953b07ddb.png",
+      "sha256": "8b05477953b07ddb0012ce96fdb1676327bffafcb5e8c77019643c62c0fb3205",
+      "bytes": 165876,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_07.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_07.51c1bb9b04a6e96c.png",
+      "sha256": "51c1bb9b04a6e96ccc15861982d54af8ea5667c979ef778956efa79377f9c1df",
+      "bytes": 127473,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/COMIC/kafra_08.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_08.52be95725c2428e5.png",
+      "sha256": "52be95725c2428e5514d26b25e72ac92aae1193836500898f8f00773020ece21",
+      "bytes": 132091,
+      "width": 384,
+      "height": 512
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_01.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_01.5be641758be6f1b3.png",
+      "sha256": "5be641758be6f1b309ac29949c2254b6662969417d16385d06fd72f751b05d62",
+      "bytes": 247211,
+      "width": 400,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_02.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_02.99137f4e1a339489.png",
+      "sha256": "99137f4e1a339489f0e0f08d6850d3b01fa754497fcc672d73e9e15fae165d13",
+      "bytes": 219145,
+      "width": 400,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_03.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_03.fd4b19c75a6037f4.png",
+      "sha256": "fd4b19c75a6037f41e43ff77e49e00430750ff5c974eaf26c4f47a02d7641699",
+      "bytes": 228115,
+      "width": 410,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_04.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_04.081dfd2ba5f747e8.png",
+      "sha256": "081dfd2ba5f747e85420c1c7a88aa1171c308c2884d039474d24152ddd92f9bd",
+      "bytes": 246441,
+      "width": 400,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_05.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_05.7bf78b02d2de656e.png",
+      "sha256": "7bf78b02d2de656e7d4138e88e8394ccba949413cd4e834e8d11a3609ef04baa",
+      "bytes": 252684,
+      "width": 400,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_06.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_06.c1b34ec3de902a89.png",
+      "sha256": "c1b34ec3de902a8971454b5f51184af80d4ce53355739eeee39b0b6f35ec0b71",
+      "bytes": 294664,
+      "width": 560,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_07.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_07.e81d250a354689e5.png",
+      "sha256": "e81d250a354689e5f52af3123b9cf020f6dff595a6379d6392b481266d79d9c6",
+      "bytes": 214434,
+      "width": 410,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_08.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_08.32ad968418d5cafe.png",
+      "sha256": "32ad968418d5cafe4b73cdd2ee2bcbd254ad1111599d7de9a8321e46ff245dfd",
+      "bytes": 245759,
+      "width": 420,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_09.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_09.8b52879ea97b8d72.png",
+      "sha256": "8b52879ea97b8d723edc7c8c9f977d6d771c7d9a5dbb08106785b17f6e222bd2",
+      "bytes": 264393,
+      "width": 405,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/KID/kafra_do01.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_do01.2cfd57cff453e647.png",
+      "sha256": "2cfd57cff453e6472d7774f1a5a3f8f6a9af2b06263111fc60f1ba5f0f755f3e",
+      "bytes": 205873,
+      "width": 400,
+      "height": 600
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_01.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_01.ff2aec411948cf0d.png",
+      "sha256": "ff2aec411948cf0d0ea1b7377a675816529509a8829f6c821da1f93e117f2494",
+      "bytes": 344486,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_02.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_02.50f150420ca6577d.png",
+      "sha256": "50f150420ca6577d41344f4365f6c6930069df2bf383eda475c86766dd05d3e4",
+      "bytes": 364865,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_03.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_03.ff4d167bd6b0e331.png",
+      "sha256": "ff4d167bd6b0e331a60834d0880c09771912d09b87b25ae57a7fa73807fb2f47",
+      "bytes": 321655,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_04.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_04.fcf670317e315bef.png",
+      "sha256": "fcf670317e315bef2928dea97b48b74ae846c0e8f9fe2d1c3b108dff77e6d3d9",
+      "bytes": 224440,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_05.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_05.88fdc7496ce68adc.png",
+      "sha256": "88fdc7496ce68adc0f45ede639a9bf72ef2c2cedcd8cb339a450b6e265f00a89",
+      "bytes": 317760,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_06.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_06.4cce99f5dd6956f6.png",
+      "sha256": "4cce99f5dd6956f66e57146e3e7396dcd8ea492a5745443b0cf3c5c717e2c13d",
+      "bytes": 311268,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_07.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_07.1ab18629a3e730ff.png",
+      "sha256": "1ab18629a3e730ff4e755c3e275500dc7329fdf668d072f7e90f9bc9e2e2c2c7",
+      "bytes": 219143,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_08.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_08.28d8085cb3555829.png",
+      "sha256": "28d8085cb355582995e76cd417edd3a04ad96ac6f3513a8b93932eb61c160578",
+      "bytes": 225494,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/kafra-themes/MLF/kafra_09.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_09.b1d5f04d0164591c.png",
+      "sha256": "b1d5f04d0164591c534e45d27e40a579e115f390f70f6a1d58420368efe0eb39",
+      "bytes": 270312,
+      "width": 520,
+      "height": 650
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_01.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_01.247d4c0ea4eaeaf7.png",
+      "sha256": "247d4c0ea4eaeaf72a21adced26cf10d2f047c792cf63c7dc16afa60181b55d4",
+      "bytes": 1705,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_02.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_02.dfacd63332d3d990.png",
+      "sha256": "dfacd63332d3d9904f3ee6b33e57c496674f6244e63190ff402584c300cf9faf",
+      "bytes": 1805,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_03.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_03.bc5a30e5a8081a7c.png",
+      "sha256": "bc5a30e5a8081a7cf868da51773f9f5ead856dfac04b13efe89cead3bb9b3803",
+      "bytes": 1827,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_04.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_04.e9bc3800da39163c.png",
+      "sha256": "e9bc3800da39163c6ac58f2a7042a47d53ee4233a94ed6fd643305b5ddb55f00",
+      "bytes": 1821,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_05.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_05.9edc4b8150ed27cc.png",
+      "sha256": "9edc4b8150ed27cc1fbff7edda77d52a6cddf24cfa7b4e1f789cf79ef2ec390c",
+      "bytes": 1818,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_06.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_06.8f789a498ebcd7bf.png",
+      "sha256": "8f789a498ebcd7bf5922f82cdba277f2d9edee9d98b0d7031dc14c1c3c35d312",
+      "bytes": 1810,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_07.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_07.cdd6f812f03ac0fd.png",
+      "sha256": "cdd6f812f03ac0fd36923ff781da14140b999d7cbaca506336f8ae3fad4c2266",
+      "bytes": 1811,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "public/ro/client/town-service/tab_item_08.png",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_08.55da0c7d11e9713f.png",
+      "sha256": "55da0c7d11e9713f06d0ef6bf5741e3473b2bf66c0cdb492c76a08d90df2d414",
+      "bytes": 1804,
+      "width": 20,
+      "height": 235
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.mp4",
+      "sha256": "53c10ee702ce0778d8e53213b30cb5ba27036b5a492daca1c7d7637f284a17d4",
+      "bytes": 1967036
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-poster.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-poster.jpg",
+      "sha256": "730388401eb4220eafb4debddf474bf407f4adb06092439643eb0aef06882690",
+      "bytes": 205807
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.mp3",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.mp3",
+      "sha256": "705d17b9933f8217fb10e540f245020e4bfd60a6ce6e758b298b7d400c8cd033",
+      "bytes": 802525
+    }
+  ]
+}

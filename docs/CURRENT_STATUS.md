@@ -1,5 +1,17 @@
 # 目前狀態
 
+## 2026-09-28 KRM 視覺恢復與卡普拉新配置
+
+Merchant / Refine 已依交接來源恢復影片、原視窗、道具格、清單與主要控制，交易
+controller / contract 保持不變。桌機與 390×844 原稿初始 geometry 比對一致；
+source 54 項與隔離操作測試通過，仍不構成完整封版 / Production 驗收。
+使用者追加授權 F 決定 Kafra 配置，現採左倉庫、右人物、下方背包；四個造型選項
+依後續指示移到「系統設定 → 卡普拉造型」，裝置保存、下次開啟套用。
+Kafra 的歷史 approval 缺口由本次新配置授權取代，無需再選歷史候選。
+Merchant 多品項與單項契約、Refine 多 option / 祝福 / 權威風險資訊仍須 PC 決策。
+Production 未修改，部署 HOLD 保留。詳見
+[恢復與決策紀錄](project-control/ci824-krm-ui-restoration-v1.md)。
+
 ## 2026-09-28 KRM UI Fidelity Hold
 
 `CURRENT_PHASE=BLOCKED / UI_FIDELITY_RECONCILIATION`。

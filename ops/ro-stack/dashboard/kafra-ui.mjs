@@ -87,7 +87,7 @@ export class KafraController {
     this.emit('UNCERTAIN', '等待伺服器交易結果及最新背包、倉庫資料');
   }
 }
-const reasons = {
+export const reasons = {
   KAFRA_SELECTION_STALE: '資料已更新，請重新選擇物品', stale_revision: '角色狀態已更新，請重新選擇',
   STALE_INVENTORY_GENERATION: '背包已更新，請重新選擇物品', STALE_STORAGE_GENERATION: '倉庫已更新，請重新選擇物品',
   STORAGE_ADMISSION_REJECTED: '伺服器拒絕存入，請確認物品限制與倉庫容量',
@@ -106,49 +106,4 @@ export function itemLabel(row) {
     `${!i.identify ? '｜未鑑定' : ''}${i.enchantGrade ? `｜附魔等級 ${i.enchantGrade}` : ''}` +
     `${i.bound ? `｜綁定 ${i.bound}` : ''}${i.expireTime ? `｜到期 ${new Date(i.expireTime * 1000).toLocaleString('zh-TW')}` : ''}`;
 }
-export function mountKafra() {
-  const panel = document.querySelector('#kafra');
-  const tab = document.querySelector('[data-tab="kafra"]');
-  if (!panel || !tab) return;
-  const status = panel.querySelector('#kafraStatus'), content = panel.querySelector('#kafraContent');
-  const refresh = panel.querySelector('#kafraRefresh'), check = panel.querySelector('#kafraCheck');
-  const labels = { IDLE: '讀取中', READY: '選擇單件物品存入或領出', SUBMITTING: '送出中',
-    WAITING_CONFIRMATION: '等待伺服器確認與雙側資料更新', CONFIRMED: '交易已確認，背包與倉庫已更新',
-    REJECTED: '交易遭拒絕', UNCERTAIN: '結果待確認，正在核對資料' };
-  const controller = new KafraController({ update(state, snapshot, detail) {
-    panel.dataset.state = state;
-    status.textContent = labels[state] + (typeof detail === 'string' ? `：${reasons[detail] || detail}` : '');
-    check.hidden = !controller.pending; check.disabled = controller.busy;
-    refresh.disabled = controller.busy || Boolean(controller.pending);
-    content.replaceChildren();
-    if (!snapshot?.consistent) {
-      const p = document.createElement('p'); p.textContent = reasons[snapshot?.reason] || '資料尚未可用'; content.append(p); return;
-    }
-    const capacity = document.createElement('p'); capacity.id = 'kafraCapacity';
-    capacity.textContent = `倉庫：${snapshot.usedSlots} / ${snapshot.capacity} 格`;
-    content.append(capacity);
-    if (!snapshot.available) { const p = document.createElement('p'); p.textContent = reasons[snapshot.reason] || '目前無法交易'; content.append(p); }
-    const columns = document.createElement('div'); columns.className = 'kafra-columns';
-    for (const [title, operation, rows] of [['背包','DEPOSIT',snapshot.inventory],['倉庫','WITHDRAW',snapshot.storage]]) {
-      const group = document.createElement('section'); const heading = document.createElement('h3'); heading.textContent = title; group.append(heading);
-      if (!rows.length) { const p = document.createElement('p'); p.textContent = '空'; group.append(p); }
-      for (const row of rows) {
-        const line = document.createElement('div'); line.className = 'kafra-line';
-        const info = document.createElement('span'); info.textContent = itemLabel(row);
-        const input = document.createElement('input'); input.type = 'number'; input.min = '1'; input.max = String(row.amount); input.value = '1';
-        input.setAttribute('aria-label', `${title}欄位 ${row.inventoryIndex ?? row.storageIndex} 數量`);
-        const button = document.createElement('button'); button.type = 'button'; button.textContent = operation === 'DEPOSIT' ? '存入' : '領出';
-        button.dataset.operation = operation; button.dataset.index = String(row.inventoryIndex ?? row.storageIndex);
-        button.disabled = input.disabled = controller.busy || Boolean(controller.pending) || !snapshot.available || state === 'UNCERTAIN';
-        button.addEventListener('click', () => controller.submit(row, operation, Number(input.value)).catch(e => { status.textContent = reasons[e.message] || e.message; }));
-        line.append(info, input, button); group.append(line);
-      }
-      columns.append(group);
-    }
-    content.append(columns);
-  }});
-  tab.addEventListener('click', () => controller.open());
-  refresh.addEventListener('click', () => controller.open());
-  check.addEventListener('click', () => controller.check());
-}
-if (typeof document !== 'undefined') mountKafra();
+if (typeof document !== 'undefined') import('./kafra-surface.mjs').then(({mountKafra})=>mountKafra());
