@@ -1,0 +1,7 @@
+#merchant .merchant-content { padding: 0.75rem; }
+#merchant .merchant-content section { margin: 0.75rem 0; }
+#merchant .merchant-content h3, #merchant .merchant-content h4 { margin: 0.5rem 0; }
+#merchant .merchant-line { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.4rem 0; border-top: 1px solid rgba(255,255,255,0.15); }
+#merchant .merchant-line span { overflow-wrap: anywhere; }
+#merchant .merchant-line button { flex: 0 0 auto; }
+@media (max-width: 600px) { #merchant .merchant-line { align-items: flex-start; flex-direction: column; } }

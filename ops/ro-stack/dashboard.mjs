@@ -10,6 +10,7 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { createExternalIdentityStore } from './account-external-identity.mjs';
 import {
   createDiscordAccountAuth,
@@ -2728,6 +2729,39 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
   });
 }
 
+async function readMerchantSnapshot(account) {
+  const charId = Number(account?.characterId);
+  const accountId = Number(account?.accountId);
+  if (!Number.isSafeInteger(charId) || charId <= 0 ||
+      !Number.isSafeInteger(accountId) || accountId <= 0)
+    throw new HttpError(409, 'merchant_character_unavailable');
+  const unavailable = (reason) => ({ charId, available: false, consistent: false, reason });
+  const schema = await sql(
+    `SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_shop'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_command' AND COLUMN_NAME='result_json');`,
+  );
+  if (schema !== '1\t1') return unavailable('MERCHANT_SCHEMA_UNAVAILABLE');
+  const [state, liveRow, model, catalogOut] = await Promise.all([
+    readAgentStateRow(charId),
+    readPersistentAgentLiveStatusRow(charId),
+    readServerAgentReadModel(charId),
+    sql(`SELECT revision,inventory_generation,HEX(catalog_json) FROM persistent_agent_live_shop WHERE char_id=${charId} AND account_id=${accountId} LIMIT 1;`),
+  ]);
+  let catalogRow = null;
+  if (catalogOut) {
+    const [revision, inventoryGeneration, catalogHex] = catalogOut.split('\t');
+    try {
+      catalogRow = {
+        revision: Number(revision),
+        inventoryGeneration: Number(inventoryGeneration),
+        catalog: JSON.parse(decodeHexText(catalogHex)),
+      };
+    } catch { return unavailable('MERCHANT_CATALOG_INVALID'); }
+  }
+  const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }),
+    accountId: liveRow?.accountId };
+  return merchantSnapshot({ charId, accountId, state, live, model, catalogRow });
+}
+
 async function readPersistedRelocation(accountId) {
   try {
     const value = JSON.parse(
@@ -3723,6 +3757,14 @@ async function getOwnershipCommand(account, charId, commandId) {
   );
   const command = parseOwnershipCommandRow(output);
   if (!command) throw new HttpError(404, 'command_not_found');
+  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell') {
+    const receiptHex = await sql(
+      `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
+    );
+    try {
+      command.receipt = parseMerchantReceipt(JSON.parse(decodeHexText(receiptHex)));
+    } catch { command.receipt = null; }
+  }
   return command;
 }
 
@@ -3970,6 +4012,32 @@ async function queueOwnershipCommand(
         throw new HttpError(422, 'invalid_transition');
       payloadObject.itemId = itemId;
       payloadObject.quantity = quantity;
+    }
+    if (action === 'service_shop_buy' || action === 'service_shop_sell') {
+      const snapshot = await readMerchantSnapshot(account);
+      if (!snapshot.consistent || !snapshot.available)
+        throw new HttpError(409, snapshot.reason || 'MERCHANT_CATALOG_UNAVAILABLE');
+      if (snapshot.revision !== expectedRevision)
+        throw new HttpError(409, 'stale_revision');
+      if (!snapshot.shops.some((shop) => shop.npcName === npcName &&
+          shop.targetMap === targetMap &&
+          (action === 'service_shop_buy'
+            ? shop.buy.some((row) => row.itemId === payloadObject.itemId &&
+                quantity <= row.maxQuantityPerCommand)
+            : shop.sell.some((row) => row.itemId === payloadObject.itemId &&
+                row.inventoryIndex === Number(body.inventoryIndex) &&
+                row.inventoryGeneration === Number(body.inventoryGeneration) &&
+                quantity <= row.amount))))
+        throw new HttpError(409, 'MERCHANT_SELECTION_STALE');
+      if (action === 'service_shop_sell') {
+        const inventoryIndex = Number(body.inventoryIndex);
+        const inventoryGeneration = Number(body.inventoryGeneration);
+        if (!Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 ||
+            !Number.isSafeInteger(inventoryGeneration) || inventoryGeneration < 1)
+          throw new HttpError(422, 'invalid_payload');
+        payloadObject.inventoryIndex = inventoryIndex;
+        payloadObject.inventoryGeneration = inventoryGeneration;
+      }
     }
     if (action === 'service_save_point' || action === 'service_transport') {
       const destinationMap = String(body.destinationMap ?? '');
@@ -10110,6 +10178,10 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await sessionAccount(request);
+    if (url.pathname === '/api/merchant' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readMerchantSnapshot(account));
+    }
     if (url.pathname === '/api/session') {
       const discord = await discordAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
