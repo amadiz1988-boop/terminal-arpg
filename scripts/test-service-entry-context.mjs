@@ -31,7 +31,7 @@ function setup(){
   for(const kind of ['hunt','merchant','refine','kafra','quests']){
     const tab=new Element('button');tab.dataset.tab=kind;document.append(tab);tabs[kind]=tab;
     let panel=kind==='hunt'?farm:new Element('section');panel.id=kind;panel.className='panel';if(kind!=='hunt')document.append(panel);panels[kind]=panel;
-    tab.addEventListener('click',()=>{window.ServiceEntryContext.navigate(kind);for(const p of Object.values(panels))p.classList.remove('active');for(const t of Object.values(tabs))t.classList.remove('active');tab.classList.add('active');panel.classList.add('active');});
+    tab.addEventListener('click',()=>{if(window.ServiceEntryContext.navigate(kind)===false)return;for(const p of Object.values(panels))p.classList.remove('active');for(const t of Object.values(tabs))t.classList.remove('active');tab.classList.add('active');panel.classList.add('active');});
   }
   window.getServiceEntryIdentity=()=>7;
   const snapshot={charId:7,revision:21,map:'prt_in',consistent:true,available:true,shops:[{npcName:'Tool Dealer',targetMap:'prt_in'}]};
@@ -66,4 +66,14 @@ test('pagehide detaches presentation only; persisted pageshow restores same rece
   const show=new Event('pageshow');show.persisted=true;f.window.dispatchEvent(show);await tick();
   assert.equal(f.farm.isConnected,false);f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   assert.equal(f.mounts,1);assert.equal(f.posts.length,1);
+});
+test('300 alternating service clicks and navigation attempts preserve one command and film',async()=>{
+  const f=setup();f.tabs.merchant.click();await tick();const film=f.document.querySelector('video');film.currentTime=3;
+  for(let i=0;i<100;i++){f.tabs.kafra.click();f.tabs.refine.click();f.tabs.merchant.click();f.tabs.quests.click();}
+  await tick();assert.equal(f.posts.length,1);assert.equal(f.mounts,0);assert.equal(film.currentTime,3);
+  assert.equal(f.document.querySelector('video'),film);assert.equal(f.panels.merchant.classList.contains('active'),true);
+  assert.equal(f.document.querySelector('#hunt'),null);
+  for(const kind of ['merchant','refine','kafra'])assert.equal(f.tabs[kind].disabled,true);
+  film.dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
+  for(const kind of ['merchant','refine','kafra'])assert.equal(f.tabs[kind].disabled,false);
 });

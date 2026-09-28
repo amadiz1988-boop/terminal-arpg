@@ -30,14 +30,22 @@ function isolateFarm() {
 }
 function restoreFarm() {if(farm){marker.replaceWith(farm); farm=null; marker=null;}}
 const session = typeof document === 'undefined' ? null : new ServiceEntrySession({update:paint});
+function lockEntries(locked) {
+  for (const kind of Object.keys(titles)) {
+    const button=document.querySelector(`[data-tab="${kind.toLowerCase()}"]`);
+    if(button){button.disabled=locked;button.setAttribute('aria-busy',String(locked));}
+  }
+}
 function paint(state, detail) {
   const view = active; if (!view) return;
+  lockEntries(!['READY','ERROR'].includes(state));
   view.panel.dataset.serviceState = state;
   view.retry.hidden = state !== 'ERROR';
   view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
+    if(detail==='SERVICE_ANIMATION_INCOMPLETE')view.status.textContent='傳送動畫未能完整播放，請重試播放；角色狀態將重新核對。';
     if(detail==='SERVICE_PREVIOUS_ENTRY_PENDING')view.status.textContent='前一次服務仍在核對，請返回該服務重試。';
   }
   if (state !== 'READY') return;
@@ -54,9 +62,10 @@ function leave({remember = false} = {}) {
   stopMedia(); active.close?.();
   if (!remember) rememberView(active.charId,null);
   active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
-  active = null; restoreFarm();
+  active = null; lockEntries(false); restoreFarm();
 }
 function enter(kind) {
+  if (session.busy) return; // one shared transition across all service buttons
   if (active?.kind === kind) return; // rapid clicks never replay the command or film
   leave();
   const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
@@ -71,13 +80,13 @@ function enter(kind) {
   active={kind,charId,panel,host,transition,status,retry,...binding};
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
   const run=()=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia);};
-  retry.addEventListener('pointerdown',()=>media.unlock());
+  retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',run); run();
 }
 export function registerServiceEntry(kind, binding) {
   bindings.set(kind,binding);
   const tab=document.querySelector(`[data-tab="${kind.toLowerCase()}"]`);
-  const unlock=()=>{ensureMedia();media.unlock();};
+  const unlock=()=>{if(session.busy || active?.kind===kind)return;ensureMedia();media.unlock();};
   tab?.addEventListener('pointerdown',unlock);
   tab?.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))unlock();});
   tab?.addEventListener('click',()=>{unlock();enter(kind);});
@@ -87,7 +96,11 @@ if (typeof document !== 'undefined') {
   window.ServiceEntryContext = {
     // Existing renderers can update the retained DOM without mounting Farm behind services.
     query(selector) {return farm?.matches(selector) ? farm : farm?.querySelector(selector);},
-    navigate(tab) {if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();},
+    navigate(tab) {
+      if(session.busy)return false;
+      if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();
+      return true;
+    },
     close() {if(active){active.close?.(); paint('ERROR','SERVICE_SURFACE_CLOSED');}},
     restore(charId) {
       if (!Number.isSafeInteger(charId)||charId<=0||restoredCharacter===charId) return;

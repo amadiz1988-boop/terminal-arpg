@@ -7,7 +7,7 @@ export const HEIMDALL_ASSETS = Object.freeze({
 export const deferHeimdallPreload = connection => Boolean(connection?.saveData || ['slow-2g','2g','3g'].includes(connection?.effectiveType));
 export function createServiceMedia(video, {timing = {login:2500, readiness:800, load:12000, playback:12000},
   getAudio = () => ({muted:true, volume:0})} = {}) {
-  let promise, state = 'NOT_REQUESTED', loadTimer, loginTimer, stopPlayback, generation = 0, accepted = false, unlockPending = false;
+  let promise, playbackPromise, state = 'NOT_REQUESTED', loadTimer, loginTimer, stopPlayback, generation = 0, accepted = false, unlockPending = false;
   function preload() {
     clearTimeout(loginTimer);loginTimer=null;
     if (promise) return promise;
@@ -28,6 +28,35 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
     return promise;
   }
   function stop() { accepted=false; generation++; stopPlayback?.('cancelled'); video.pause(); video.hidden = true; }
+  async function playOnce() {
+      stop(); accepted=true; const ticket = generation;
+      // An explicit retry may reload a failed asset once. Repeated gestures and
+      // concurrent play calls share the same bounded load and playback promise.
+      if(state==='FAILED'){promise=null;state='NOT_REQUESTED';}
+      const loaded = await preload();
+      if (ticket !== generation) return 'cancelled';
+      if (loaded !== 'READY' || state !== 'READY') return 'failed';
+      const audio = getAudio(); video.muted = audio.muted; video.volume = Math.max(0, Math.min(1, audio.volume));
+      video.currentTime = 0; video.hidden = false;
+      return new Promise(resolve => {
+        let settled = false, timer;
+        const finish = result => {
+          if (settled) return; settled = true; clearTimeout(timer);
+          video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
+          stopPlayback = null; video.pause(); video.hidden = true; resolve(result);
+        };
+        const ended = () => {if(video.ended!==false)finish('ended');}, failed = () => finish('failed');
+        stopPlayback = finish; video.addEventListener('ended', ended); video.addEventListener('error', failed);
+        timer = setTimeout(failed, timing.playback);
+        const mutedRetry=()=>{
+          if(settled || ticket!==generation)return;
+          if(video.muted){failed();return;}
+          video.muted=true;
+          try{Promise.resolve(video.play()).catch(failed);}catch{failed();}
+        };
+        try { Promise.resolve(video.play()).catch(mutedRetry); } catch { mutedRetry(); }
+      });
+  }
   return {
     preload, stop,
     scheduleLogin(connection, stillVisible = () => true) {
@@ -43,32 +72,10 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
         if(!accepted){video.pause();video.currentTime=0;}
       }).catch(()=>{}).finally(()=>{unlockPending=false;});}catch{unlockPending=false;}
     },
-    async play() {
-      stop(); accepted=true; const ticket = generation; let tolerance;
-      const loaded = await Promise.race([preload(), new Promise(r => {tolerance=setTimeout(()=>r('TIMEOUT'),timing.readiness);})]);
-      clearTimeout(tolerance);
-      if (ticket !== generation) return 'cancelled';
-      if (loaded !== 'READY' || state !== 'READY') return 'fallback';
-      const audio = getAudio(); video.muted = audio.muted; video.volume = Math.max(0, Math.min(1, audio.volume));
-      video.currentTime = 0; video.hidden = false;
-      return new Promise(resolve => {
-        let settled = false, timer;
-        const finish = result => {
-          if (settled) return; settled = true; clearTimeout(timer);
-          video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
-          stopPlayback = null; video.pause(); video.hidden = true; resolve(result);
-        };
-        const ended = () => finish('ended'), failed = () => finish('fallback');
-        stopPlayback = finish; video.addEventListener('ended', ended); video.addEventListener('error', failed);
-        timer = setTimeout(failed, timing.playback);
-        const mutedRetry=()=>{
-          if(settled || ticket!==generation)return;
-          if(video.muted){failed();return;}
-          video.muted=true;
-          try{Promise.resolve(video.play()).catch(failed);}catch{failed();}
-        };
-        try { Promise.resolve(video.play()).catch(mutedRetry); } catch { mutedRetry(); }
-      });
+    play() {
+      if(playbackPromise)return playbackPromise;
+      const current=playOnce().finally(()=>{if(playbackPromise===current){playbackPromise=null;accepted=false;}});
+      playbackPromise=current;return current;
     },
     dispose(){clearTimeout(loginTimer);stop();},
   };

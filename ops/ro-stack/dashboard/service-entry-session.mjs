@@ -23,9 +23,10 @@ export class ServiceEntrySession {
     this.busy = true;
     const ticket = ++this.generation, current = () => ticket === this.generation;
     this.emit('TRANSITION');
-    let mediaResult, terminalConfirmed = false;
-    // Observe rejections immediately; a missing/blocked film cannot cancel travel.
-    const media = Promise.resolve().then(play).catch(() => 'fallback').then(r => {mediaResult = r;});
+    let mediaResult, media, terminalConfirmed = false;
+    const startMedia = () => {
+      media ??= Promise.resolve().then(play).catch(() => 'failed').then(r => {mediaResult = r;});
+    };
     try {
       if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
       let intent;
@@ -35,7 +36,9 @@ export class ServiceEntrySession {
         const {charId: storedCharId, ...body} = intent;
         serviceEntryPayload(body);
         if (storedCharId !== charId || intent.serviceKind !== serviceKind) throw Error('SERVICE_PREVIOUS_ENTRY_PENDING');
+        startMedia();
       } else {
+        startMedia();
         const {ownership} = await this.request(`/api/ro/agents/${charId}/ownership`);
         if (!current()) return false;
         if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
@@ -49,11 +52,14 @@ export class ServiceEntrySession {
         } catch (error) {
           // Definitive admission failures have no queued operation. Ambiguous
           // transport failures retain the ID and are reconciled by GET on retry.
+          // A rate limiter can reject a duplicate while the original request
+          // is still being admitted. Keep its ID until receipt/404 reconciliation.
           if ([403,409,422].includes(error.status) && error.message !== 'idempotency_conflict') this.storage.removeItem(key(charId));
           throw error;
         }
       }
       for (let attempt = 0; attempt < this.attempts && current(); attempt++) {
+        if(mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         let result;
         const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
         try { result = await this.request(commandPath); }
@@ -84,6 +90,7 @@ export class ServiceEntrySession {
             if (!mediaResult) this.emit('WAITING_MEDIA');
             await media;
             if (!current() || mediaResult === 'cancelled') return false;
+            if(mediaResult !== 'ended')throw Error('SERVICE_ANIMATION_INCOMPLETE');
             // Arrival can become stale while the video is playing. Re-read before mount.
             const [latest, latestController] = await readback();
             if (!current()) return false;
@@ -100,7 +107,13 @@ export class ServiceEntrySession {
         if (terminalConfirmed) this.storage.removeItem(key(charId));
         throw Error('SERVICE_ENTRY_WAIT_TIMEOUT');
       }
-    } catch (error) { if (current()) this.emit('ERROR', error.message); }
+    } catch (error) {
+      // Once started, let the one film finish even when admission fails early.
+      // Failed playback is never an alternate path into a service UI.
+      if(current() && media)await media;
+      if(current())this.emit('ERROR',mediaResult && !['ended','cancelled'].includes(mediaResult)
+        ? 'SERVICE_ANIMATION_INCOMPLETE' : error.message);
+    }
     finally { if (current()) this.busy = false; }
     return false;
   }

@@ -76,9 +76,33 @@ test('stale arrival after film does not mount',async()=>{
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
   assert.equal(f.events.some(e=>e.state==='READY'),false);
 });
-test('media fallback still requires authority and then opens service',async()=>{
+test('media failure never opens service and retry reuses the confirmed command',async()=>{
   const f=fixture();await f.session.enter('MERCHANT',7,async()=>'fallback');
-  assert.equal(f.session.state,'READY');assert.equal(f.events.at(-1).detail.mediaResult,'fallback');
+  assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ANIMATION_INCOMPLETE');
+  assert.equal(f.events.some(e=>e.state==='READY'),false);
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
+});
+test('100 parallel mixed-service calls share a single pending entry and media run',async()=>{
+  const media=deferred(),f=fixture();let films=0;
+  const play=()=>{films++;return media.promise;};
+  const run=f.session.enter('MERCHANT',7,play);
+  const repeated=await Promise.all(Array.from({length:100},(_,i)=>f.session.enter(['MERCHANT','REFINE','KAFRA'][i%3],7,play)));
+  await flush();assert.ok(repeated.every(x=>x===false));assert.equal(f.posts().length,1);assert.equal(films,1);
+  media.resolve('ended');assert.equal(await run,true);
+});
+test('early authoritative rejection still waits for the started film and does not cancel Native',async()=>{
+  const media=deferred(),f=fixture({request:path=>path.includes('/commands/')?{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE'}}:undefined});
+  const run=f.session.enter('MERCHANT',7,()=>media.promise);await flush();
+  assert.equal(f.session.busy,true);assert.equal(f.events.some(x=>x.state==='ERROR'),false);
+  media.resolve('ended');await run;assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'NO_ROUTE');
+  assert.equal(f.posts().length,1);
+});
+test('429 keeps identity because an identical request may already be queued',async()=>{
+  const media=deferred(),f=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('SERVICE_ENTRY_RATE_LIMITED'),{status:429});}});
+  const run=f.session.enter('MERCHANT',7,()=>media.promise);await flush();
+  assert.equal(f.session.busy,true);assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
+  media.resolve('ended');await run;assert.equal(f.session.state,'ERROR');assert.equal(f.posts().length,1);
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
 });
 test('failed arrival produces service error; explicit retry is a new intent after rejection',async()=>{
   let reject=true;const f=fixture({request:path=>path.includes('/commands/')&&reject?{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE'}}:undefined});
@@ -120,15 +144,31 @@ class Video extends EventTarget {
   constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
   load(){this.loads++;}pause(){}play(){return Promise.resolve();}
 }
-test('narrow A2 media uses one preload and waits for real ended; bounded stall falls back',async()=>{
+test('narrow A2 media uses one preload and waits for real ended; bounded stall fails',async()=>{
   const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:20}});
   const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
-  assert.equal(await m.play(),'fallback');assert.equal(v.loads,1);assert.equal(v.src,HEIMDALL_ASSETS.video.url);
+  assert.equal(await m.play(),'failed');assert.equal(v.loads,1);assert.equal(v.src,HEIMDALL_ASSETS.video.url);
 });
 test('media load/play rejection and detach settle without affecting server',async()=>{
   const v=new Video();v.play=()=>Promise.reject(Error('autoplay'));const m=createServiceMedia(v);
-  assert.equal(await m.play(),'fallback');
+  assert.equal(await m.play(),'failed');
   v.play=()=>Promise.resolve();const p=m.play();await flush();m.stop();assert.equal(await p,'cancelled');
+});
+test('media play is single-flight and ignores a premature ended event',async()=>{
+  const v=new Video();let plays=0;v.play=()=>{plays++;return Promise.resolve();};
+  const m=createServiceMedia(v);const p=m.play();
+  for(let i=0;i<100;i++)assert.equal(m.play(),p);
+  await flush();assert.equal(plays,1);v.currentTime=2;v.ended=false;
+  v.dispatchEvent(new Event('ended'));await flush();assert.equal(v.hidden,false);assert.equal(v.currentTime,2);
+  v.ended=true;v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
+});
+test('slow first media load waits for readiness and explicit retry reloads only after failure',async()=>{
+  const v=new Video();v.readyState=0;const m=createServiceMedia(v,{timing:{readiness:1,load:100,playback:100}});
+  const first=m.play();await flush();assert.equal(v.loads,1);v.dispatchEvent(new Event('error'));
+  assert.equal(await first,'failed');const retry=m.play();assert.equal(v.loads,2);
+  for(let i=0;i<30;i++)assert.equal(m.play(),retry);
+  v.dispatchEvent(new Event('canplay'));await flush();v.dispatchEvent(new Event('ended'));
+  assert.equal(await retry,'ended');m.dispose();
 });
 test('stable UI preload requests once; repeated gestures and play reuse that request',async()=>{
   const v=new Video(),m=createServiceMedia(v,{timing:{login:2,readiness:2,load:5,playback:50}});
@@ -150,11 +190,11 @@ test('mobile audible-play rejection retries muted once and still waits for ended
   const p=m.play();await flush();assert.equal(plays,2);assert.equal(v.muted,true);assert.equal(v.hidden,false);
   v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
 });
-test('gesture calls play synchronously; blocked audio AND muted playback uses bounded fallback',async()=>{
+test('gesture calls play synchronously; blocked audio AND muted playback fails closed',async()=>{
   const v=new Video();let plays=0;v.play=()=>{plays++;return Promise.reject(Error('blocked'));};
   const m=createServiceMedia(v,{getAudio:()=>({muted:false,volume:1})});
   m.unlock();assert.equal(plays,1);await flush();
-  assert.equal(await m.play(),'fallback');assert.equal(plays,3);m.dispose();
+  assert.equal(await m.play(),'failed');assert.equal(plays,3);m.dispose();
 });
 const read=p=>readFileSync(p,'utf8');
 test('route integration isolates real Farm DOM and never selects hunt from service surface',()=>{
@@ -175,7 +215,7 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
   }
   const p='ops/ro-stack/dashboard/app.js';let current=read(p).replaceAll('\r\n','\n');
   current=current.replace("const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);\nwindow.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;\nwindow.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});", "const $ = (s) => document.querySelector(s);")
-    .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    window.ServiceEntryContext?.navigate(button.dataset.tab);','');
+    .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;','');
   // G8L25 explicitly replaces the combat transport identity seam. Check its
   // frozen render tail separately, then compare every other app byte.
   const original=old(p),start='function renderNativeCombatDelta(',end='function renderGameplayLogDelta(';

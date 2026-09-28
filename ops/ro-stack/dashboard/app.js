@@ -10049,7 +10049,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           ? beginLatencyInteraction('inventory_open')
           : null;
     const previousInterest = currentWebInterest();
-    window.ServiceEntryContext?.navigate(button.dataset.tab);
+    if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;
     playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-tab],.panel')

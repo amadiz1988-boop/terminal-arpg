@@ -1,5 +1,16 @@
 # 目前狀態
 
+## 2026-09-28 G8L-24 完整動畫與重複觸發防護補充
+
+依使用者追加要求，三個服務共用同一進行中入口鎖。動畫與抵達尚未全部完成時，
+服務按鈕暫停操作，其他頁籤事件也不能中斷並重新觸發服務動畫。媒體播放共用單一
+Promise，實際 ended 才滿足畫面開啟條件；下載、播放或逾時失敗會顯示重試，
+保留既有 Native 命令 identity 核對，不以媒體 fallback 開啟服務 UI。
+因此下方較早紀錄的「動畫完成或有界媒體 fallback」行為已由本決策取代。
+前端聚焦 42/42 PASS，含 300 次交替按鈕、100 次並行 session/media 呼叫、
+早期拒絕仍等待既有動畫、播放失敗後同 ID 重試，以及封版視覺來源保持。
+API 與 Native 防濫用整合及最終 Production 驗收另行記錄，不以此來源測試宣告完成。
+
 ## 2026-09-28 G8L-25 Native Combat Observation Web reader 來源候選
 
 Web Combat Log 改讀 Native 固定契約 `persistent_agent_combat_event`，查詢前驗證
