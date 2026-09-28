@@ -1,0 +1,382 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { KRM, krmDigest } from '../krm-release-identity.mjs';
+import { windowsPowerShellEnv } from '../legacy-production-baseline.mjs';
+import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest } from '../krm-authority-adapter.mjs';
+
+// Read only the three accepted blobs at the explicitly authorized Native root.
+const sqlBytes=KRM.sql.map(row=>{
+  const r=spawnSync('git',['show',`${KRM.native.accepted_source_sha}:${row.path}`],
+    {cwd:KRM.native.source_root,windowsHide:true,timeout:10000});
+  assert.equal(r.status,0);assert.equal(krmDigest(r.stdout),row.git_blob_sha256);return r.stdout;
+});
+const put=(p,bytes)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,bytes);};
+const names=['login','char','map'];
+const base=['persistent_agent_command','persistent_agent_live_inventory'].map(table=>
+  ({kind:'table',table,engine:'InnoDB',table_type:'BASE TABLE'}));
+
+// Independent fixture metadata is derived from the accepted SQL, including
+// every column and ordered primary-key component. It is never sent to a DB.
+function migrationRows(bytes) {
+  const sql=bytes.toString(),rows=[];
+  const column=(table,line,ordinal)=>{
+    const m=/`(\w+)`\s+(INT|BIGINT|TINYINT|SMALLINT|LONGTEXT|DATETIME\(3\)|VARCHAR\(128\))( UNSIGNED)?\s+(NOT NULL|NULL)(?: DEFAULT (\d+))?/i.exec(line);
+    assert.ok(m,line);const typ=(m[2]+(m[3] || '')).toLowerCase().replace(/^(int|bigint|tinyint|smallint)\b/, '$1(11)');
+    return {kind:'column',table,name:m[1],type:typ,nullable:m[4]==='NULL'?'YES':'NO',default:m[5] ?? 'NULL',extra:'',ordinal};
+  };
+  const alter=/ALTER TABLE `(\w+)`\s+ADD COLUMN IF NOT EXISTS ([^;]+)/.exec(sql);
+  if(alter) rows.push(column(alter[1],alter[2],99));
+  const create=/CREATE TABLE IF NOT EXISTS `(\w+)` \(([\s\S]+)\) ENGINE=InnoDB;/.exec(sql);
+  assert.ok(create);const table=create[1];rows.push({kind:'table',table,engine:'InnoDB',table_type:'BASE TABLE'});
+  let ordinal=0;
+  for(const line of create[2].split('\n').map(x=>x.trim()).filter(x=>x.startsWith('`'))) rows.push(column(table,line,++ordinal));
+  const keys=/PRIMARY KEY \(([^)]+)\)/.exec(create[2])[1].match(/`\w+`/g);
+  keys.forEach((key,i)=>rows.push({kind:'index',table,name:'PRIMARY',column:key.slice(1,-1),
+    non_unique:0,seq:i+1,sub_part:null,index_type:'BTREE'}));
+  return rows;
+}
+const additions=sqlBytes.map(migrationRows);
+function fixture(t,options={}) {
+  const fixtureRoot=fs.mkdtempSync(path.join(os.tmpdir(),'krm-authority-test-'));
+  const root=path.join(fixtureRoot,'production-fixture'),txRoot=path.join(root,'.local/ro-stack/krm-transactions/tx-test');
+  const bundleRoot=path.join(txRoot,'bundle');fs.mkdirSync(bundleRoot,{recursive:true});
+  // Cleanup is confined to the exact mkdtemp directory returned above.
+  t.after(()=>{assert.ok(path.dirname(fixtureRoot)===path.resolve(os.tmpdir()));fs.rmSync(fixtureRoot,{recursive:true,force:true});});
+  const bundle={native:[...names.map(n=>`.local/ro-stack/rathena/${n}-server.exe`),
+    '.local/ro-stack/rathena/conf/persistent_agent_commands.json'].map((p,i)=>{
+    const old=Buffer.from('old-'+i),next=Buffer.from('new-'+i);put(path.join(root,p),old);put(path.join(bundleRoot,'native/'+i),next);
+    return {path:p,source:'native/'+i,sha256:krmDigest(next),preimage_sha256:krmDigest(old)};
+  }),sql:KRM.sql.map((r,i)=>{put(path.join(bundleRoot,'sql/'+i),sqlBytes[i]);return {path:r.path,source:'sql/'+i,sha256:r.git_blob_sha256};})};
+  const ctx={root,txRoot,bundleRoot,bundle,transactionId:'tx-test',lease:{promotion_mode:KRM.mode,status:'ACTIVE',
+    owner_task_id:KRM.owner,lease_id:'lease-test',transaction_id:'tx-test'},assertOwned:()=>{
+    if(options.lost)throw Error('OWNERSHIP_LOST');options.owned?.();
+  }};
+  const healthy=(offset=0)=>({pass:true,counts:{login:1,char:1,map:1},pids:{login:10+offset,char:11+offset,map:12+offset},
+    processes:Object.fromEntries(names.map((n,i)=>[n,{pid:10+i+offset,executable_path:path.join(root,`.local/ro-stack/rathena/${n}-server.exe`),
+      started_at:offset?'2026-09-28T01:00:00.000Z':'2026-09-28T00:00:00.000Z'}])),
+    database_pid:90,dashboard_pid:91,openkore_runtime_count:0,procdump_receipt:{mapPid:12+offset,procdumpAttachStatus:'ATTACHED'},
+    procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'},procdump_account:'NT AUTHORITY\\SYSTEM'});
+  let current=healthy(),rows=structuredClone(base);const calls=[],applied=[];
+  const injection={fixtureRoot,runtime:async action=>{
+    calls.push(action);options.onRuntime?.(action,{get current(){return current;},set current(v){current=v;},ctx});
+    if(action==='snapshot')return structuredClone(current);
+    if(action==='stop')current={...current,pass:false,counts:{login:0,char:0,map:0},pids:{},processes:{}};
+    if(action==='start')current=healthy(100);
+    options.afterRuntime?.(action,{get current(){return current;},set current(v){current=v;},ctx});
+  },sql:{read:async()=>structuredClone(rows),apply:async bytes=>{
+    const index=sqlBytes.findIndex(b=>b.equals(bytes));assert.ok(index>=0);applied.push(Buffer.from(bytes));
+    if(options.sqlFailure)throw Error('secret-password-must-not-appear');
+    rows.push(...structuredClone(additions[index]));options.afterSql?.(rows);
+  }}};
+  return {ctx,injection,calls,applied,healthy,get rows(){return rows;},set rows(v){rows=v;},
+    get current(){return current;},set current(v){current=v;},create:()=>createKrmAuthorityAdapterForTest(ctx,injection)};
+}
+
+test('all accepted SQL bytes execute once and complete readbacks include every definition',async t=>{
+  const f=fixture(t),a=await f.create();
+  for(let i=0;i<3;i++)assert.equal((await a.inspectSql(i)).state,'BEFORE');
+  for(let i=0;i<3;i++){
+    const r=await a.applySql(i);assert.equal(r.state,'AFTER');assert.deepEqual(f.applied[i],sqlBytes[i]);
+    assert.equal(r.evidence.sha256,KRM.sql[i].git_blob_sha256);
+    await assert.rejects(a.applySql(i),/REAPPLY/);
+  }
+  assert.equal(f.applied.length,3);assert.deepEqual(f.calls,[]);
+});
+
+for(const [label,mutate] of [
+  ['partial ALTER',r=>r.filter(x=>x.kind!=='table' || !x.table.endsWith('_shop')).filter(x=>!x.table.endsWith('_shop'))],
+  ['partial CREATE',r=>r.filter(x=>x.name!=='result_json')],
+  ['missing column',r=>r.filter(x=>x.name!=='inventory_generation')],
+  ['wrong unsigned',r=>r.map(x=>x.name==='char_id'&&x.kind==='column'?{...x,type:'int(11)'}:x)],
+  ['wrong NULL',r=>r.map(x=>x.name==='result_json'?{...x,nullable:'NO'}:x)],
+  ['wrong default',r=>r.map(x=>x.name==='result_json'?{...x,default:"'x'"}:x)],
+  ['wrong extra',r=>r.map(x=>x.name==='result_json'?{...x,extra:'VIRTUAL GENERATED'}:x)],
+  ['wrong precision',r=>r.map(x=>x.name==='updated_at'?{...x,type:'datetime'}:x)],
+  ['missing primary',r=>r.filter(x=>x.kind!=='index')],
+  ['wrong index',r=>r.map(x=>x.kind==='index'?{...x,column:'account_id'}:x)],
+  ['prefix key',r=>r.map(x=>x.kind==='index'?{...x,sub_part:1}:x)],
+  ['nonunique key',r=>r.map(x=>x.kind==='index'?{...x,non_unique:1}:x)],
+  ['wrong engine',r=>r.map(x=>x.kind==='table'?{...x,engine:'MyISAM'}:x)],
+  ['view',r=>r.map(x=>x.kind==='table'?{...x,table_type:'VIEW'}:x)],
+  ['extra column',r=>[...r,{...r.find(x=>x.kind==='column'&&x.table.endsWith('_shop')),name:'unadmitted',ordinal:7}]],
+  ['duplicate column',r=>[...r,r.find(x=>x.name==='result_json')]]
+]) test('ambiguous schema fails closed: '+label,async t=>{
+  const f=fixture(t);f.rows=[...structuredClone(base),...mutate(structuredClone(additions[0]))];const a=await f.create();
+  assert.equal((await a.inspectSql(0)).state,'AMBIGUOUS');await assert.rejects(a.applySql(0),/AMBIGUOUS/);assert.equal(f.applied.length,0);
+});
+test('storage default, composite primary order and varchar width are required',async t=>{
+  const f=fixture(t),a=await f.create();
+  for(const change of [r=>{r.find(x=>x.name==='available').default='0';},
+    r=>{r.find(x=>x.kind==='index').column='stor_id';},r=>{r.find(x=>x.name==='active_command_id').type='varchar(64)';}]) {
+    const rows=structuredClone(additions[2]);change(rows);f.rows=[...base,...rows];assert.equal((await a.inspectSql(2)).state,'AMBIGUOUS');
+  }
+});
+test('base table and ordered predecessors are required',async t=>{
+  const f=fixture(t),a=await f.create();await assert.rejects(a.applySql(1),/PREDECESSOR/);
+  f.rows=[];assert.equal((await a.inspectSql(0)).state,'AMBIGUOUS');assert.equal(f.applied.length,0);
+});
+test('no SQL retry after uncertain execution and client errors are redacted',async t=>{
+  const f=fixture(t,{sqlFailure:true}),a=await f.create();
+  await assert.rejects(a.applySql(0),e=>e.message==='KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');
+  await assert.rejects(a.applySql(0),/REAPPLY/);assert.equal(f.applied.length,1);
+});
+test('SQL partial success cannot produce AFTER',async t=>{
+  const f=fixture(t,{afterSql:r=>r.splice(r.findIndex(x=>x.name==='catalog_json'),1)}),a=await f.create();
+  await assert.rejects(a.applySql(0),/POSTCONDITIONS/);assert.equal((await a.inspectSql(0)).state,'AMBIGUOUS');
+});
+test('SQL bytes rechecked at execution; no arbitrary path or fourth SQL admitted',async t=>{
+  const f=fixture(t),a=await f.create();put(path.join(f.ctx.bundleRoot,'sql/0'),Buffer.from('SELECT 1;'));
+  await assert.rejects(a.applySql(0),/BYTES_CHANGED/);assert.equal(f.applied.length,0);
+  await assert.rejects(a.inspectSql(-1),/INDEX/);
+  const g=fixture(t);g.ctx.bundle.sql.push(g.ctx.bundle.sql[0]);await assert.rejects(g.create(),/FILESET/);
+});
+test('Native success: only four files, exact rollback, one stop/start and receipt process identity',async t=>{
+  const f=fixture(t),a=await f.create(),r=await a.applyNative();assert.equal(r.result,'COMPLETE');
+  assert.equal(f.calls.filter(x=>x==='stop').length,1);assert.equal(f.calls.filter(x=>x==='start').length,1);
+  assert.equal(f.calls[f.calls.indexOf('stop')+1],'snapshot');
+  for(const [i,row] of f.ctx.bundle.native.entries()) {
+    assert.equal(krmDigest(fs.readFileSync(path.join(f.ctx.root,row.path))),row.sha256);
+    assert.equal(krmDigest(fs.readFileSync(path.join(f.ctx.root,r.rollback,'preimages',String(i)))),row.preimage_sha256);
+  }
+  assert.equal((await a.verifyNative(r)).verified,true);
+  await assert.rejects(a.applyNative(),/PREIMAGE_SHA256_CHANGED|ATTEMPT_EXISTS/);
+  f.current.processes.map.started_at='2026-09-28T02:00:00Z';await assert.rejects(a.verifyNative(r),/PROCESS_CHANGED/);
+});
+test('Native receipt permits later Web Dashboard PID but rejects DB change, unbound artifacts and modified bytes',async t=>{
+  const f=fixture(t),a=await f.create(),r=await a.applyNative();
+  f.current.dashboard_pid++;assert.equal((await a.verifyNative(r)).verified,true);
+  f.current.database_pid++;await assert.rejects(a.verifyNative(r),/DEPENDENCY/);f.current.database_pid--;
+  await assert.rejects(a.verifyNative({...r,transaction_id:'other'}),/UNBOUND/);
+  await assert.rejects(a.verifyNative({...r,artifacts:[r.artifacts[0],r.artifacts[0],...r.artifacts.slice(2)]}),/UNBOUND/);
+  put(path.join(f.ctx.root,r.artifacts[3].path),'changed');await assert.rejects(a.verifyNative(r),/SHA256_CHANGED/);
+});
+test('sealed parent context produces durable bound Native child receipt, never SQL child receipts',async t=>{
+  const f=fixture(t);const bundleFile=path.join(f.ctx.bundleRoot,'bundle.json');
+  put(bundleFile,JSON.stringify(f.ctx.bundle));f.ctx.bundleHash=krmDigest(fs.readFileSync(bundleFile));
+  f.ctx.lease.bundle_sha256=f.ctx.bundleHash;
+  const a=await f.create();await a.applySql(0);assert.equal(fs.existsSync(path.join(f.ctx.txRoot,'authority/sql-0.json')),false);
+  const result=await a.applyNative();const receipt=JSON.parse(fs.readFileSync(path.join(f.ctx.txRoot,'authority/native.json')));
+  assert.deepEqual(receipt,{stage:'native',result:'COMPLETE',actual:result,transaction_id:f.ctx.transactionId,
+    lease_id:f.ctx.lease.lease_id,owner_task_id:KRM.owner,bundle_sha256:f.ctx.bundleHash});
+  const resumed=await f.create();assert.equal((await resumed.verifyNative(receipt.actual)).verified,true);
+  assert.deepEqual(fs.readdirSync(path.join(f.ctx.txRoot,'authority')),['native.json']);
+});
+for(const [label,modify] of [
+  ['duplicate runtime',s=>{s.counts.map=2;}],['missing runtime',s=>{s.counts.login=0;}],
+  ['OpenKore',s=>{s.openkore_runtime_count=1;}],['path drift',s=>{s.processes.map.executable_path='C:/unrelated/map-server.exe';}],
+  ['missing start time',s=>{s.processes.map.started_at=null;}],['ProcDump',s=>{s.procdump_process_identity.PROCESS_IDENTITY_MATCH='NO';}]
+])test('Native before mutation guard: '+label,async t=>{
+  const f=fixture(t);modify(f.current);const a=await f.create();await assert.rejects(a.applyNative());assert.ok(!f.calls.includes('stop'));
+});
+test('wrong preimage and arbitrary Native file are refused before stop',async t=>{
+  const f=fixture(t),a=await f.create();put(path.join(f.ctx.root,f.ctx.bundle.native[0].path),'drift');
+  await assert.rejects(a.applyNative(),/PREIMAGE/);assert.ok(!f.calls.includes('stop'));
+  f.ctx.bundle.native[0].path='.local/ro-stack/rathena/other.exe';await assert.rejects(f.create(),/FILESET/);
+});
+test('stop incomplete forbids copying and starting; no automatic retry',async t=>{
+  const f=fixture(t,{afterRuntime:(action,s)=>{if(action==='stop')s.current.counts.map=1;}}),a=await f.create();
+  await assert.rejects(a.applyNative(),/NOT_STOPPED/);assert.ok(!f.calls.includes('start'));
+  for(const r of f.ctx.bundle.native)assert.equal(krmDigest(fs.readFileSync(path.join(f.ctx.root,r.path))),r.preimage_sha256);
+  f.current=f.healthy();await assert.rejects(a.applyNative(),/ATTEMPT_EXISTS/);
+});
+test('DB identity change after stop blocks all replacements',async t=>{
+  const f=fixture(t,{afterRuntime:(action,s)=>{if(action==='stop')s.current.database_pid++;}}),a=await f.create();
+  await assert.rejects(a.applyNative(),/DEPENDENCY/);assert.ok(!f.calls.includes('start'));
+});
+test('start happens once; stale replacement PIDs never produce COMPLETE',async t=>{
+  const f=fixture(t,{afterRuntime:(action,s)=>{if(action==='start')s.current=f.healthy();}}),a=await f.create();
+  await assert.rejects(a.applyNative(),/REPLACEMENT_IDENTITY/);assert.equal(f.calls.filter(x=>x==='start').length,1);
+});
+test('lease lost after stop blocks copying and start',async t=>{
+  const options={afterRuntime:action=>{if(action==='stop')options.lost=true;}};
+  const f=fixture(t,options),a=await f.create();await assert.rejects(a.applyNative(),/OWNERSHIP_LOST/);
+  assert.ok(!f.calls.includes('start'));for(const r of f.ctx.bundle.native)assert.equal(krmDigest(fs.readFileSync(path.join(f.ctx.root,r.path))),r.preimage_sha256);
+});
+test('lease lost after SQL mutation blocks receipt with no replay',async t=>{
+  const options={afterSql:()=>{options.lost=true;}},f=fixture(t,options),a=await f.create();
+  await assert.rejects(a.applySql(0),/OWNERSHIP_LOST/);options.lost=false;await assert.rejects(a.applySql(0),/REAPPLY/);
+});
+test('production factory and injected roots are disjoint; traversal and junctions refused',async t=>{
+  const f=fixture(t);await assert.rejects(createKrmAuthorityAdapter(f.ctx),/CANONICAL_PRODUCTION/);
+  await assert.rejects(createKrmAuthorityAdapterForTest(f.ctx,{...f.injection,fixtureRoot:f.ctx.root}),/TEST_ROOT/);
+  f.ctx.bundle.native[0].source='../escape';await assert.rejects(f.create(),/INVALID_BASELINE_PATH/);
+  f.ctx.bundle.native[0].source='native/0';const link=path.join(f.injection.fixtureRoot,'junction');
+  fs.symlinkSync(f.ctx.root,link,'junction');const linked={...f.ctx,root:link};
+  await assert.rejects(createKrmAuthorityAdapterForTest(linked,f.injection),/REPARSE/);
+});
+test('context requires KRM exact lease, immutable bundle bytes and confined transaction paths',async t=>{
+  const f=fixture(t);f.ctx.lease.promotion_mode='FIRST_GITHUB_FIRST_PROMOTION';await assert.rejects(f.create(),/LEASE/);
+  f.ctx.lease.promotion_mode=KRM.mode;f.ctx.lease.transaction_id='wrong';await assert.rejects(f.create(),/LEASE/);
+  f.ctx.lease.transaction_id='tx-test';put(path.join(f.ctx.bundleRoot,'native/0'),'changed');await assert.rejects(f.create(),/BYTES_CHANGED/);
+});
+test('explicit preflight permits missing transaction and external sealed bundle, performs reads only',async t=>{
+  const f=fixture(t),external=path.join(f.injection.fixtureRoot,'sealed-bundle');
+  fs.renameSync(f.ctx.bundleRoot,external);fs.rmdirSync(f.ctx.txRoot);f.ctx.bundleRoot=external;
+  const seal=path.join(external,'bundle.json');put(seal,JSON.stringify(f.ctx.bundle));
+  f.ctx.bundleHash=krmDigest(fs.readFileSync(seal));f.ctx.lease.bundle_sha256=f.ctx.bundleHash;
+  let reads=0;f.ctx.assertReadOwned=()=>{reads++;};f.ctx.assertOwned=()=>{throw Error('NO_ACTIVE_LEASE');};
+  f.ctx.preflightOnly=true;const a=await f.create();
+  assert.equal((await a.snapshot()).pass,true);
+  for(let i=0;i<3;i++)assert.equal((await a.inspectSql(i)).state,'BEFORE');
+  assert.equal(reads,8);assert.equal(fs.existsSync(f.ctx.txRoot),false);
+  await assert.rejects(a.applySql(0),/PREFLIGHT_READ_ONLY/);await assert.rejects(a.applyNative(),/PREFLIGHT_READ_ONLY/);
+  await assert.rejects(a.verifyNative({}),/PREFLIGHT_READ_ONLY/);
+  assert.equal(f.applied.length,0);assert.deepEqual(f.calls,['snapshot']);assert.equal(fs.existsSync(f.ctx.txRoot),false);
+  f.ctx.preflightOnly=false;await assert.rejects(f.create(),/DIRECTORY_REPARSE_OR_MISSING/);
+});
+test('PREPARING and partial finalize reads use parent read authority; mutations remain strictly owned',async t=>{
+  const options={},f=fixture(t,options);let reads=0;f.ctx.assertReadOwned=()=>{reads++;};
+  const a=await f.create(),r=await a.applyNative();options.lost=true;reads=0;
+  assert.equal((await a.snapshot()).pass,true);assert.equal((await a.inspectSql(0)).state,'BEFORE');
+  f.current.dashboard_pid++;assert.equal((await a.verifyNative(r)).verified,true);assert.ok(reads>=8);
+  await assert.rejects(a.applySql(0),/OWNERSHIP_LOST/);await assert.rejects(a.applyNative(),/OWNERSHIP_LOST/);
+  assert.equal(f.applied.length,0);assert.equal(f.calls.filter(x=>x==='start').length,1);
+});
+test('read authority rejects preflight before any runtime or SQL query',async t=>{
+  const f=fixture(t);f.ctx.assertReadOwned=()=>{throw Error('READ_AUTHORITY_LOST');};const a=await f.create();
+  await assert.rejects(a.snapshot(),/READ_AUTHORITY_LOST/);await assert.rejects(a.inspectSql(0),/READ_AUTHORITY_LOST/);
+  assert.equal(f.calls.length,0);assert.equal(f.applied.length,0);
+});
+
+test('parent engine plus real authority adapter: preflight, PREPARING, four-file Native apply and finalize cleanup recovery',async t=>{
+  const {fixture:parentFixture}=await import('./krm-executor-fixture.mjs');
+  const {executeKrm}=await import('../krm-release-executor.mjs');
+  const {STATE,hash,read,at}=await import('../krm-executor-contract.mjs');
+  const {KRM_LEASE,KRM_PENDING}=await import('../krm-successor-contract.mjs');
+  const f=parentFixture();
+  t.after(()=>{
+    assert.equal(path.dirname(fs.realpathSync.native(f.base)),fs.realpathSync.native(os.tmpdir()));
+    assert.ok(path.basename(f.base).startsWith('krm-executor-'));
+    fs.rmSync(f.base,{recursive:true,force:true});
+  });
+  // Keep the shared helper untouched; replace only this temp bundle's fixture
+  // comments with exact accepted SQL bytes, then reseal its test-mode hash.
+  for(const [i,row] of f.bundle.sql.entries()) {
+    put(at(f.bundleRoot,row.source),sqlBytes[i]);row.sha256=hash(at(f.bundleRoot,row.source));
+    assert.equal(row.sha256.toLowerCase(),KRM.sql[i].git_blob_sha256);
+  }
+  put(f.opts.bundleFile,JSON.stringify(f.bundle,null,2)+'\n');f.opts.bundleSha256=hash(f.opts.bundleFile);
+  const txRoot=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
+  const nativeProcessProof=()=>{
+    f.runtime.processes=Object.fromEntries(names.map(n=>[n,{pid:f.runtime.pids[n],
+      executable_path:at(f.root,`.local/ro-stack/rathena/${n}-server.exe`),
+      started_at:f.calls.start?'2026-09-28T02:00:00.000Z':'2026-09-28T01:00:00.000Z'}]));
+    f.runtime.procdump_receipt={mapPid:f.runtime.pids.map,procdumpAttachStatus:'ATTACHED'};
+    f.runtime.procdump_account='NT AUTHORITY\\SYSTEM';
+  };
+  nativeProcessProof();
+  const schemaRows=structuredClone(base),readPhases=[],lifecycle=[],sqlExecuted=[];
+  let latestAdapter;
+  const payloadFactory=f.opts.adapterFactory;
+  f.opts.adapterFactory=async ctx=>{
+    if(ctx.preflightOnly) {
+      assert.equal(fs.existsSync(ctx.txRoot),false,'first preflight must precede transaction creation');
+      assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+      assert.equal(ctx.bundleRoot,f.bundleRoot);
+    }
+    const recordRead=()=>{
+      ctx.assertReadOwned();
+      readPhases.push({preflight:ctx.preflightOnly===true,
+        journal:fs.existsSync(at(ctx.txRoot,'journal.json'))?read(at(ctx.txRoot,'journal.json')).status:null,
+        pending:fs.existsSync(at(f.root,KRM_PENDING)),lease:fs.existsSync(at(f.root,KRM_LEASE)),
+        drift:read(at(f.root,STATE)).production_drift});
+    };
+    const actual=await createKrmAuthorityAdapterForTest({...ctx,assertReadOwned:recordRead},{fixtureRoot:f.base,
+      runtime:async action=>{
+        lifecycle.push(action);
+        if(action==='snapshot')return structuredClone(f.runtime);
+        ctx.assertOwned();
+        if(action==='stop') {
+          f.calls.stop++;f.runtime.pass=false;f.runtime.counts={login:0,char:0,map:0};f.runtime.pids={};f.runtime.processes={};
+        } else if(action==='start') {
+          // The real adapter has already copied exactly the four admitted files.
+          for(const row of ctx.bundle.native)assert.equal(hash(at(ctx.root,row.path)),row.sha256.toUpperCase());
+          f.calls.start++;f.runtime.pass=true;f.runtime.counts={login:1,char:1,map:1};f.runtime.pids={login:21,char:22,map:23};
+          nativeProcessProof();
+        } else assert.fail('unadmitted lifecycle action');
+      },sql:{read:async()=>structuredClone(schemaRows),apply:async bytes=>{
+        ctx.assertOwned();const index=sqlBytes.findIndex(b=>b.equals(bytes));assert.ok(index>=0);
+        assert.deepEqual(sqlExecuted,Array.from({length:index},(_,i)=>i),'SQL must execute once in canonical order');
+        f.calls.sql[index]++;sqlExecuted.push(index);schemaRows.push(...structuredClone(additions[index]));
+      }}});
+    // Only payload is borrowed from the parent fixture. SQL, Native copy,
+    // receipts, preconditions and verification all use the actual new adapter.
+    latestAdapter=actual;return {...actual,applyPayload:payloadFactory(ctx).applyPayload};
+  };
+  const run=(action,extra={})=>executeKrm({...f.opts,action,...extra});
+  assert.equal((await run('apply')).result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.ok(readPhases.some(r=>r.preflight && !r.lease && !r.pending && r.drift==='CLOSED'));
+  assert.ok(readPhases.some(r=>r.journal==='PREPARING' && r.lease && !r.pending && r.drift==='CLOSED'));
+  assert.deepEqual(f.calls.sql,[1,1,1]);assert.equal(f.calls.stop,1);assert.equal(f.calls.start,1);
+  assert.equal(f.calls.native,0,'parent mock Native implementation must never run');
+  assert.equal(f.calls.assets,1);assert.equal(f.calls.web,1);
+  const nativeReceipt=read(at(txRoot,'authority/native.json'));
+  assert.equal(nativeReceipt.bundle_sha256,f.opts.bundleSha256);
+  assert.ok(f.runtime.dashboard_pid>nativeReceipt.actual.runtime_after.dashboard_pid);
+  for(const [i,row] of f.bundle.native.entries()) {
+    assert.equal(hash(at(f.root,row.path)),row.sha256.toUpperCase());
+    assert.equal(hash(at(txRoot,'native-authority/preimages/'+i)),row.preimage_sha256.toUpperCase());
+  }
+  const accepted=f.acceptance();
+  await assert.rejects(run('finalize',{...accepted,afterDurable:async point=>{
+    if(point==='pending-closed')throw Error('TEST_AFTER_PENDING_CLEANUP');
+  }}),/TEST_AFTER_PENDING_CLEANUP/);
+  assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),true);
+  await assert.rejects(run('resume',{afterDurable:async point=>{
+    if(point!=='lease-released')return;
+    assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+    assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);
+    const before=hash(at(f.root,STATE));
+    assert.equal((await latestAdapter.snapshot()).pass,true);
+    for(let i=0;i<3;i++)assert.equal((await latestAdapter.inspectSql(i)).state,'AFTER');
+    assert.equal((await latestAdapter.verifyNative(nativeReceipt.actual)).verified,true);
+    assert.equal(hash(at(f.root,STATE)),before,'post-release verification is read-only');
+    throw Error('TEST_AFTER_LEASE_CLEANUP');
+  }}),/TEST_AFTER_LEASE_CLEANUP/);
+  assert.ok(readPhases.some(r=>!r.preflight && !r.pending && !r.lease && r.drift==='CLOSED'));
+  const sharedState=hash(at(f.root,STATE)),callsBefore=structuredClone(f.calls),queriesBefore=readPhases.length;
+  assert.equal((await run('resume')).result,'FINALIZED');
+  assert.equal((await run('finalize')).result,'ALREADY_FINALIZED');
+  assert.equal(hash(at(f.root,STATE)),sharedState);assert.deepEqual(f.calls,callsBefore);
+  assert.equal(readPhases.length,queriesBefore,'released historical completion does not re-query authority');
+  assert.deepEqual(read(at(f.root,STATE)).failed_attempt_history,['preserved-failure']);
+  assert.equal(read(at(f.root,STATE)).first_promotion_phase,'HISTORICAL_KEEP');
+  assert.equal(read(at(f.root,STATE)).deployment_lease,'RELEASED');
+  assert.equal(read(at(txRoot,'journal.json')).status,'FINALIZED');
+  assert.equal(lifecycle.filter(a=>a==='stop').length,1);assert.equal(lifecycle.filter(a=>a==='start').length,1);
+});
+
+test('PowerShell AST isolated KRM gate: positive, malformed, failure, mode/action and old-mode compatibility',t=>{
+  const f=fixture(t),folder=f.injection.fixtureRoot;
+  const source=fileURLToPath(new URL('../native-runtime-adapter.ps1',import.meta.url));
+  const extractor=path.join(folder,'extract.ps1'),extracted=path.join(folder,'function.ps1');
+  put(extractor,`param($Source,$Output)\n$errors=$null;$tokens=$null\n$ast=[System.Management.Automation.Language.Parser]::ParseFile($Source,[ref]$tokens,[ref]$errors)\nif($errors.Count){throw 'PARSE_FAILED'}\n$f=$ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'Assert-NativeLeaseOwned'},$true)\n[IO.File]::WriteAllText($Output,$f.Extent.Text,(New-Object Text.UTF8Encoding($false)))\n`);
+  const ps=(file,args=[])=>spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',file,...args],
+    {encoding:'utf8',windowsHide:true,timeout:20000,env:windowsPowerShellEnv()});
+  const extractedResult=ps(extractor,[source,extracted]);assert.equal(extractedResult.status,0,extractedResult.stderr);
+  const harness=path.join(folder,'harness.ps1'),runtime=path.join(folder,'runtime');
+  const leasePath=path.join(runtime,'production-deployment-lease/lease.json');
+  put(path.join(folder,'krm-release-executor.mjs'),`import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';\nconst dir=path.dirname(fileURLToPath(import.meta.url));fs.writeFileSync(path.join(dir,'args.json'),JSON.stringify(process.argv.slice(2)));const mode=fs.readFileSync(path.join(dir,'gate-mode'),'utf8');if(mode==='fail')process.exit(1);if(mode==='bad')console.log('bad json');else console.log(JSON.stringify({eligible:mode==='string'?'true':mode==='true'}));`);
+  put(harness,`param($Action='stop',$Owner,$LeaseId='lease-test')\n$ErrorActionPreference='Stop'\n$ProductionRoot=$PSScriptRoot\nfunction Read-GovernanceJson($p){Get-Content -LiteralPath $p -Raw -Encoding UTF8 | ConvertFrom-Json}\n. (Join-Path $PSScriptRoot 'function.ps1')\nAssert-NativeLeaseOwned (Join-Path $PSScriptRoot 'runtime') $Owner $LeaseId\nWrite-Output 'PASS'\n`);
+  const run=(action='stop',owner=KRM.owner)=>ps(harness,['-Action',action,'-Owner',owner]);
+  const writeLease=l=>put(leasePath,JSON.stringify(l));writeLease(f.ctx.lease);
+  for(const action of ['stop','start']) {
+    put(path.join(folder,'gate-mode'),'true');const r=run(action);assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/PASS/);
+    const args=JSON.parse(fs.readFileSync(path.join(folder,'args.json')));
+    assert.deepEqual(args,['--action','native-gate','--production-root',fs.realpathSync.native(folder),'--transaction','tx-test','--owner',KRM.owner,
+      '--lease-id','lease-test','--native-action',action]);
+  }
+  for(const mode of ['false','string','bad','fail']) {put(path.join(folder,'gate-mode'),mode);assert.notEqual(run().status,0);}
+  put(path.join(folder,'gate-mode'),'true');assert.notEqual(run('stop-remaining').status,0);assert.notEqual(run('stop','other').status,0);
+  writeLease({...f.ctx.lease,status:'RELEASED'});assert.notEqual(run().status,0);
+  // Old promotion branch is executed unchanged and does not use the KRM gate.
+  writeLease({...f.ctx.lease,promotion_mode:'FIRST_GITHUB_FIRST_PROMOTION'});
+  put(path.join(runtime,'production-deployment-state.json'),JSON.stringify({production_drift:'OPEN',drift_reason:'FIRST_PROMOTION_PENDING_FINAL_RECEIPT'}));
+  put(path.join(runtime,'first-github-first-promotion.pending.json'),JSON.stringify({owner_task_id:KRM.owner,lease_id:'lease-test'}));
+  put(path.join(folder,'gate-mode'),'fail');const old=run();assert.equal(old.status,0,old.stderr);
+});

@@ -8,6 +8,8 @@ param(
   [string]$ReceiptPath,
   [string]$ReceiptDirectory,
   [string]$OwnerTaskId,
+  [ValidateSet('assets', 'web')][string]$KrmPhase,
+  [string]$KrmTransaction,
   [switch]$TestMode,
   [int]$SimulateFailureAfter = 0,
   [switch]$SimulateStartFailure,
@@ -425,6 +427,21 @@ function Test-Preimages($Entries) {
             (Get-Sha256 $entry.Target) -eq $entry.PreimageHash) { $matched++ }
   }
   return [ordered]@{ matched = $matched; total = @($Entries).Count; pass = $matched -eq @($Entries).Count }
+}
+
+# KRM owns admission and transaction state; this entrypoint retains sole ownership
+# of Dashboard lifecycle and payload copy/restore mechanics.
+if ($KrmPhase -or $KrmTransaction) {
+  try {
+    . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
+    $krmResult = Invoke-KrmDashboardPhase
+    $krmResult | ConvertTo-Json -Depth 12
+    if ($krmResult.result -eq 'COMPLETE') { exit 0 }
+    exit 1
+  } catch {
+    [ordered]@{ result = 'FAIL_CLOSED'; error = $_.Exception.Message } | ConvertTo-Json
+    exit 1
+  }
 }
 
 $plan = $null

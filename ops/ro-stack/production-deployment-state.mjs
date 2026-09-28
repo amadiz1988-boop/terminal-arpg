@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { verifyWebReceipt, safeRelative, readManifest } from './web-complete-manifest.mjs';
 import { nativeReceiptValid, isNativeReceiptPath, activeNativeReceiptPath, equalHash } from './native-promotion-contract.mjs';
 import { gracefulShutdownLiveSatisfied } from './native-candidate-amendment.mjs';
+import { verifyKrmFinalReceipt } from './krm-executor-contract.mjs';
 import { FIRST_PROMOTION, legacyIdentity, verifyLegacyBaseline, transitionedState, consumedPath, pendingPath, readJson } from './legacy-production-baseline.mjs';
 
 const sha = value => /^[0-9a-f]{40}$/i.test(String(value || ''));
@@ -44,6 +45,9 @@ function gitReachable(root, remote, ref, commit) {
 }
 
 export function receiptComplete(receipt, root) {
+  if(receipt?.schema_version==='krm-deployment-receipt-v1') {
+    try{return verifyKrmFinalReceipt(receipt,root);}catch{return false;}
+  }
   if (!receipt || !/^[A-Za-z0-9_-]+$/.test(receipt.deploy_id || '') || !receipt.deployed_at || !receipt.owner_task_id ||
       !receipt.canonical_product_checkpoint || !sha(receipt.web_git_sha) || !sha(receipt.native_git_sha) ||
       !/^https:\/\/github\.com\//.test(receipt.github_remote || '') || !receipt.github_ref ||
@@ -153,9 +157,17 @@ export function commitAcceptedBaseline(root, state, lease, receipt) {
   return next;
 }
 
-function main() {
+async function main() {
   const argv = process.argv.slice(2);
   const args = Object.fromEntries(argv.flatMap((x, i) => x.startsWith('--') ? [[x.slice(2), argv[i + 1]]] : []));
+  if(['krm-apply','krm-upgrade','krm-resume','krm-finalize'].includes(args.action)) {
+    if(args.execute!=='true' || args['test-mode'])fail('KRM_EXPLICIT_PRODUCTION_EXECUTOR_REQUIRED');
+    const {executeKrm}=await import('./krm-release-executor.mjs');
+    const result=await executeKrm({action:args.action.slice(4),root:args['production-root'],owner:args.owner,
+      transactionId:args.transaction,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],
+      acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256']});
+    process.stdout.write(JSON.stringify(result)+'\n');return;
+  }
   const root = path.resolve(args['production-root'] || '');
   const canonical = 'C:\\Users\\Administrator\\ghost-island-production\\ro-stack';
   if (!args['production-root'] || (args['test-mode'] === 'true' ? !root.startsWith(os.tmpdir() + path.sep) : root.toLowerCase() !== canonical.toLowerCase())) fail('PRODUCTION_ROOT_INVALID');
@@ -286,5 +298,5 @@ function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(); } catch (error) { process.stdout.write(JSON.stringify({ ok: false, error: error.message }) + '\n'); process.exitCode = 1; }
+  main().catch(error=>{process.stdout.write(JSON.stringify({ ok: false, error: error.message }) + '\n'); process.exitCode = 1;});
 }

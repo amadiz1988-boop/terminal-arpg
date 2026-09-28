@@ -329,6 +329,13 @@ async function main(){
   const argv=process.argv.slice(2),a=Object.fromEntries(argv.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),argv[i+1]]]:[]));
   const root=path.resolve(a['production-root']||'');
   check(root.toLowerCase()==='c:\\users\\administrator\\ghost-island-production\\ro-stack','CANONICAL_ROOT_REQUIRED');
+  if(['krm-apply','krm-upgrade','krm-resume','krm-finalize'].includes(a.action)) {
+    check(a.execute==='true' && a.owner,'KRM_EXPLICIT_EXECUTE_REQUIRED');
+    const {executeKrm}=await import('./krm-release-executor.mjs');
+    console.log(JSON.stringify(await executeKrm({action:a.action.slice(4),root,owner:a.owner,transactionId:a.transaction,
+      bundleFile:a.bundle,bundleSha256:a['bundle-sha256'],acceptanceFile:a.acceptance,acceptanceSha256:a['acceptance-sha256']})));
+    return;
+  }
   if(a.action==='krm-precheck'){
     check(a.manifest && a['native-root'] && a.owner && a.execute!=='true','KRM_PRECHECK_ARGUMENTS_REQUIRED');
     const {precheckKrmRelease}=await import('./krm-release-precheck.mjs');

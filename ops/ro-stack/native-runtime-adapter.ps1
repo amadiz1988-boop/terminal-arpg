@@ -107,6 +107,41 @@ function Get-Snapshot {
 # owner names are compared as written, with no case folding or normalization.
 function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$LeaseId) {
   $lease = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-lease\lease.json')
+  if ([string]$lease.promotion_mode -ceq 'CI824_KRM_GOVERNED_SUCCESSOR_V1') {
+    $ordinal = [StringComparison]::Ordinal
+    if ($Action -cnotin @('stop','start') -or [string]::IsNullOrEmpty($Owner) -or
+        [string]::IsNullOrEmpty($LeaseId) -or [string]::IsNullOrEmpty([string]$lease.transaction_id) -or
+        -not [string]::Equals([string]$lease.owner_task_id, $Owner, $ordinal) -or
+        -not [string]::Equals([string]$lease.lease_id, $LeaseId, $ordinal) -or
+        -not [string]::Equals([string]$lease.status, 'ACTIVE', $ordinal)) { throw 'KRM_NATIVE_LEASE_NOT_OWNED' }
+    # The parent validates the sealed bundle, durable intent and owned state.
+    # This entry grants only stop/start through the existing sole lifecycle.
+    $gateScript = Join-Path $PSScriptRoot 'krm-release-executor.mjs'
+    $gateArgs = @($gateScript,'--action','native-gate','--production-root',$ProductionRoot.TrimEnd('\'),
+      '--transaction',[string]$lease.transaction_id,'--owner',$Owner,'--lease-id',$LeaseId,'--native-action',$Action)
+    if (@($gateArgs | Where-Object { $_ -match '["\r\n]' -or $_.EndsWith('\') }).Count) { throw 'KRM_NATIVE_GATE_ARGUMENT_INVALID' }
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = (Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $startInfo.Arguments = ($gateArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $startInfo
+    try {
+      if (-not $process.Start()) { throw 'KRM_NATIVE_GATE_FAILED' }
+      $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+      $stderrTask = $process.StandardError.ReadToEndAsync()
+      if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
+      if ($process.ExitCode -ne 0) { throw 'KRM_NATIVE_GATE_FAILED' }
+      if (-not $stdoutTask.Wait(1000) -or -not $stderrTask.Wait(1000)) { throw 'KRM_NATIVE_GATE_OUTPUT_TIMEOUT' }
+      try { $gate = $stdoutTask.Result | ConvertFrom-Json -ErrorAction Stop } catch { throw 'KRM_NATIVE_GATE_INVALID' }
+    } finally { $process.Dispose() }
+    if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
+    return
+  }
   $state = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-state.json')
   $postDebt = [string]$lease.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
   $pendingPath = if ($postDebt) { 'post-debt-successor.pending.json' } else { 'first-github-first-promotion.pending.json' }

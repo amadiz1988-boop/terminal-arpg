@@ -181,8 +181,15 @@ async function main() {
   const authority = readJson(authorityFile);
   const manifest = readManifest(args.manifest);
   if(isKrm(manifest)){
-    // This bounded admission entry never acquires/reuses a first-promotion lease.
-    if(mode!=='precheck')fail('KRM_MUTATION_ENTRY_NOT_ADMITTED');
+    // The executor owns lease acquisition. A payload mutation is admitted only
+    // for its exact in-progress phase, never through legacy acquire semantics.
+    if(mode!=='precheck') {
+      if(mode!=='deploy' || !args.transaction || !args.phase)fail('KRM_GOVERNED_EXECUTOR_REQUIRED');
+      const {executorGate}=await import('./krm-release-executor.mjs');
+      const result=executorGate({root:args['production-root'],transactionId:args.transaction,phase:args.phase,owner:args.owner});
+      if(result.manifest_sha256!==fileHash(args.manifest))fail('KRM_MANIFEST_CHANGED');
+      process.stdout.write(JSON.stringify(result)+'\n');return;
+    }
     const {precheckKrmRelease}=await import('./krm-release-precheck.mjs');
     const result=await precheckKrmRelease({manifestPath:path.resolve(args.manifest),
       productionRoot:args['production-root'],owner:args.owner,

@@ -56,6 +56,10 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
   const build = await attempt('NATIVE_BUILD',()=>{
     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot);
     const ids=new Set(result.tests_run.map(x=>x.test_suite));
+    // inspectKrmNativeBuild verifies the exact 2b2c6c7 test-only contract and
+    // retains the sole historical stale failure. It fulfills this suite slot.
+    if(result.test_contract?.identity==='krm-restart-restore-2b2c6c7' && ids.has(result.test_contract.tooling_path))
+      ids.add('tools/pa-restart-restore/Test-PaRestartRestore.ps1');
     check(Object.values(groups).every(x=>ids.has(x)) && shutdownContract(nativeRoot),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
     check(['merchant-source-harness.mjs','refine-source-harness.mjs','kafra-source-harness.mjs',
       'test-merchant-command-cas.mjs','test-merchant-native.cpp','test-refine-native.cpp','test-kafra-native.cpp']

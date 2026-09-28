@@ -1,5 +1,15 @@
 # 目前狀態
 
+## 2026-09-28 KRM 受控部署 executor，限隔離驗證
+
+沿用既有 deployment state、全域 lease、Native lifecycle 與 manifest-driven
+Dashboard 部署器，補入 APPLY／UPGRADE、RESUME、FINALIZE。交易固定已准入
+bundle，逐階段保存 intent／receipt，驗明完成後跳過，狀態不明時保留租約並停止恢復。
+資產與 Web 分成同一 manifest 的互斥階段，結案前要求實際功能、Browser 與目視核准證據。
+Native 原始失敗已由 D 判定為 STALE_TEST_CONTRACT；獨立 2b2c6c7 測試契約納入
+tooling，產品仍固定 8382039d。原始失敗紀錄保留。Production／SQL／產品來源均未修改。
+範圍與執行契約見 [KRM governed executor](project-control/ci824-krm-governed-executor-v1.md)。
+
 ## 2026-09-28 KRM 發布准入工具修正，Native 回歸阻擋
 
 獨立 tooling 分支固定玩家 Web edd0972f 與 Native 8382039d，加入精確影片／

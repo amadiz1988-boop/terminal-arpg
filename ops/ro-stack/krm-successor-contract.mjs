@@ -126,8 +126,85 @@ export function inspectKrmNativeBuild(buildFile, nativeRoot) {
   check(buildFile && fs.existsSync(buildFile), 'KRM_NATIVE_BUILD_RECEIPT_REQUIRED');
   const b = readJson(buildFile),base = path.dirname(buildFile);
   const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
+  const tooling=b.build_tooling, toolingHead=git(toolingRoot,'rev-parse','HEAD');
   check(b.build_tooling?.ref===KRM.tooling_ref && b.build_tooling.source_tree_state==='CLEAN' &&
-    b.build_tooling.git_sha===git(toolingRoot,'rev-parse','HEAD'), 'KRM_BUILD_TOOLING_IDENTITY_CHANGED');
+    /^[a-f0-9]{40}$/.test(tooling.git_sha || '') && tooling.pushed_sha===tooling.git_sha &&
+    tooling.repository===KRM.web.repository, 'KRM_BUILD_TOOLING_IDENTITY_CHANGED');
+  // A published ancestor is reusable only while every executable input remains
+  // byte-identical to the admitted build checkpoint. No caller bypass flag.
+  check(git(toolingRoot,'remote','get-url','origin')===KRM.web.repository &&
+    git(toolingRoot,'ls-remote','--exit-code','origin',KRM.tooling_ref).split(/\s/)[0]===toolingHead,
+    'KRM_BUILD_TOOLING_NOT_PUSHED');
+  git(toolingRoot,'merge-base','--is-ancestor',tooling.git_sha,toolingHead);
+  const toolingPaths=['scripts/build-native-candidate.py','scripts/test-krm-native-release.ps1',
+    'scripts/krm-native-restart-contract.ps1','docs/project-control/ci824-krm-release-contract.json'];
+  check(tooling.files?.length===toolingPaths.length &&
+    JSON.stringify(tooling.files.map(x=>x.path).sort())===JSON.stringify([...toolingPaths].sort()) &&
+    tooling.files.every(row=>sameHash(digest(boundedPath(toolingRoot,row.path)),row.sha256) &&
+      row.source_blob_oid===git(toolingRoot,'rev-parse',tooling.git_sha+':'+row.path) &&
+      row.source_blob_oid===git(toolingRoot,'rev-parse',toolingHead+':'+row.path) &&
+      !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all','--',row.path)),
+    'KRM_BUILD_TOOLING_BYTES_CHANGED');
+  const contract=b.test_contract;
+  const restartTest='tools/pa-restart-restore/Test-PaRestartRestore.ps1';
+  check(contract?.identity==='krm-restart-restore-2b2c6c7' &&
+    contract.repository===KRM.native.repository &&
+    contract.source_commit==='2b2c6c724b4a13c1ae72667d4b95fc86dd1e5f8d' &&
+    contract.ref===contract.source_commit && contract.source_parent===KRM.native.accepted_source_sha &&
+    contract.product_sha===KRM.native.accepted_source_sha && contract.source_path===restartTest &&
+    contract.source_blob_oid==='3d7bfc8faa2afaf640891734a6727294594eed25' &&
+    contract.tooling_path==='scripts/krm-native-restart-contract.ps1' &&
+    contract.path==='test-contract/Test-PaRestartRestore.ps1' &&
+    contract.provenance==='EXPLICIT_TEST_ONLY_CHECKPOINT' &&
+    sameHash(contract.sha256,'c161414a281c843458885c3b3dcc544a87806ba6dcbb8a8249c5a9374cf610ad') &&
+    sameHash(digest(boundedPath(base,contract.path)),contract.sha256), 'KRM_TEST_CONTRACT_CHANGED');
+  const original=b.original_regression;
+  check(original?.result==='FAIL' && original.classification==='STALE_TEST_CONTRACT' &&
+    original.exit_code===1 && original.test_suite===restartTest &&
+    original.receipt?.path==='tests/Test-PaRestartRestore.ps1.log' &&
+    original.results?.path==='tests/results.json' && original.runner_log?.path==='regression.log',
+    'KRM_ORIGINAL_REGRESSION_REQUIRED');
+  for (const ref of [original.receipt,original.results,original.runner_log])
+    check(sameHash(digest(boundedPath(base,ref.path)),ref.sha256),'KRM_ORIGINAL_REGRESSION_CHANGED');
+  const offlineTests=[
+    'tools/pa-command-contract/Test-PaCommandContract.ps1',
+    'tools/pa-command-contract/build-and-test-pa-contract.ps1',
+    'tools/pa-quarantine-idle-recovery/build-and-test.ps1',restartTest,
+    'tools/pa-command-contract/Test-M1CanonicalSource.ps1',
+    'tools/pa-command-contract/Test-M1AmmoBlockedSource.ps1',
+    'tools/pa-post-warp-observation/Test-NonConsumableAmmo.ps1',
+    'tools/pa-post-warp-observation/Test-PostWarpObservation.ps1',
+    'tools/pa-fly-rejection/build-and-test-fly-rejection.ps1',
+    'tools/pa-recovery-policy/build-and-test-recovery-policy.ps1',
+    'tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs',
+    'tools/pa-supply-recovery/test-supply-recovery.mjs','C++ M1 supply policy'];
+  const originalResults=readJson(boundedPath(base,original.results.path));
+  check(Array.isArray(originalResults) && originalResults.length===offlineTests.length &&
+    JSON.stringify(originalResults.map(x=>x.test).sort())===JSON.stringify([...offlineTests].sort()) &&
+    originalResults.every(x=>x.exitCode===(x.test===restartTest?1:0)), 'KRM_ORIGINAL_REGRESSION_UNEXPECTED');
+  const readLog=relative=>{
+    const bytes=fs.readFileSync(boundedPath(base,relative));
+    return bytes.toString(bytes[0]===0xff && bytes[1]===0xfe?'utf16le':'utf8')
+      .replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+  };
+  const originalLines=readLog(original.receipt.path);
+  check(originalLines.at(-1)==='PA_RESTART_RESTORE_FAIL 1/39' &&
+    originalLines.filter(x=>x.startsWith('PASS ')).length===38 &&
+    JSON.stringify(originalLines.filter(x=>x.startsWith('FAIL ')))===JSON.stringify(['FAIL stopped_farm_clears_target_intent']),
+    'KRM_ORIGINAL_REGRESSION_UNEXPECTED');
+  const corrected=b.tests_run?.find(x=>x.test_suite===contract.tooling_path);
+  check(corrected?.receipt?.path==='tests/krm-native-restart-contract.ps1.log','KRM_TEST_CONTRACT_RESULT_REQUIRED');
+  const correctedLines=readLog(corrected.receipt.path);
+  check(correctedLines.at(-1)==='PA_RESTART_RESTORE_PASS checks=41' &&
+    correctedLines.filter(x=>x.startsWith('PASS ')).length===41 &&
+    !correctedLines.some(x=>x.startsWith('FAIL ')), 'KRM_TEST_CONTRACT_FAILED');
+  const expectedTests=[...offlineTests.filter(x=>x!==restartTest),contract.tooling_path,
+    ...['merchant-source-harness.mjs','refine-source-harness.mjs','kafra-source-harness.mjs',
+      'test-merchant-command-cas.mjs','test-merchant-native.cpp','test-refine-native.cpp','test-kafra-native.cpp']
+      .map(x=>'tools/pa-command-contract/'+x)].sort();
+  check(b.tests_run?.length===expectedTests.length &&
+    JSON.stringify(b.tests_run.map(x=>x.test_suite).sort())===JSON.stringify(expectedTests),
+    'KRM_NATIVE_REGRESSION_COVERAGE_INVALID');
   check(b.schema_version === 'native-build-v1' && b.native_git_sha === KRM.native.accepted_source_sha &&
     b.canonical_repository === KRM.native.repository &&
     b.canonical_branch === KRM.native.release_ref.slice('refs/heads/'.length) &&
