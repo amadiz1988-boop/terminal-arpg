@@ -136,28 +136,12 @@ try{
   assert.ok(artBox.width>0&&storageBox.height>200&&bagBox.height>=140);
   if(viewport.width===390){assert.ok(bagBox.y>=storageBox.y+storageBox.height);const b=await page.locator('.kafra-scene [data-operation="DEPOSIT"]').first().boundingBox();assert.ok(b.width>=44&&b.height>=44);const nav=await page.locator('#game > nav.tabs').boundingBox();assert.ok(bagBox.y+bagBox.height<=nav.y,'bag footer hidden by fixed navigation');}
   await checkWidth();await page.screenshot({path:path.join(output,`${viewport.width}-kafra.png`)});await page.locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-kafra-surface.png`)});
-  // All artwork remains visible and immutable within a session. Changing theme
-  // is presentation-only, and reopening advances once.
-  assert.equal(await page.locator('.kafra-scene [aria-label="卡普拉造型"]').count(),0);
-  for(const [name,id] of [['黃仁勳','JENSEN'],['漫畫','COMIC'],['童趣','KID'],['成熟','MLF'],['原版','ORIGINAL']]){
-    await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();const control=page.locator('#system').getByRole('radio',{name,exact:true});
-    if(viewport.width===390)await control.tap();else await control.click();assert.equal(await control.getAttribute('aria-checked'),'true');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('ghost-island.kafra-theme.v2')),id);
-    await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY'&&(document.querySelector('.kafra-art')?.naturalWidth>0||document.querySelector('.kafra-film')?.readyState>=2));
-    assert.ok((await page.locator('.kafra-scene').getAttribute('data-kafra-image')).startsWith(`${id}/`));
-  }
+  // Storage always uses the Jensen film theme; there is no theme picker.
+  assert.equal(await page.locator('#kafraThemeOptions').count(),0);
   const prior=await page.locator('.kafra-scene').getAttribute('data-kafra-image');await page.locator('.kafra-scene .town-service-close').first().click();assert.equal(await page.locator('.kafra-scene').count(),0);
   await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');assert.notEqual(await page.locator('.kafra-scene').getAttribute('data-kafra-image'),prior);
   assert.equal((await(await fetch('http://127.0.0.1:18933/metrics')).json()).posts,2);
-  await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();await page.locator('#kafraThemeOptions').locator('..').locator('..').screenshot({path:path.join(output,`${viewport.width}-kafra-settings.png`)});await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
-  await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();await page.locator('#kafraThemeOptions').getByRole('radio',{name:'漫畫',exact:true}).click();
-  await page.reload();await page.waitForFunction(()=>typeof loadCharacterSelectionAssets==='function'&&document.querySelector('#loginSubmit')?.disabled===false);
-  await page.evaluate(async()=>{await loadCharacterSelectionAssets();document.querySelector('#auth').classList.add('hidden');document.querySelector('#game').classList.remove('hidden');});
-  await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();
-  assert.equal(await page.locator('#kafraThemeOptions').getByRole('radio',{name:'漫畫',exact:true}).getAttribute('aria-checked'),'true');
-  await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
-  assert.ok((await page.locator('.kafra-scene').getAttribute('data-kafra-image')).startsWith('COMIC/'));
-  evidence.push({viewport,service:'Kafra',preferenceSurvivesReload:true,deposit:true,withdraw:true,exactSameItemDifferentSlot:true,doubleSubmitOnePost:true,themeCount:5,jensenFilmDefault:true,shockOnConfirmedTransfer:true,settingsOnly:true,preferencePersisted:true,rotationOnlyOnOpen:true,artBox,storageBox,bagBox});
+  evidence.push({viewport,service:'Kafra',deposit:true,withdraw:true,exactSameItemDifferentSlot:true,doubleSubmitOnePost:true,jensenFilmOnly:true,noThemePicker:true,shockOnConfirmedTransfer:true,costumeChangesOnReopen:true,artBox,storageBox,bagBox});
   for(const mode of ['INVENTORY_FULL','UNCERTAIN']){
     await fetch(`http://127.0.0.1:18933/test/reset?mode=${mode}`);await page.locator('.kafra-scene .town-service-foot button').click();
     await page.waitForFunction(()=>document.querySelector('.kafra-scene').dataset.state==='READY');

@@ -196,3 +196,11 @@ KAFRA_RO_SFX = NONE (user removed level_up and item_pickup)
 KAFRA_FILM_ELEMENT = always muted; sound toggle controls ambience and effects
 AUDIO_PROVENANCE = see kafra-themes-manifest.json JENSEN.provenance.audio
 ```
+
+2026-09-28 補充：取消主題選擇、手機體驗
+```text
+KAFRA_THEME_PICKER = REMOVED (Storage always JENSEN; ORIGINAL/COMIC/KID/MLF art removed from manifest and asset list)
+KAFRA_PHONE = 250 px Jensen-centred film crop, host 700 px, 40 px sound button, shock close-up
+KAFRA_MOBILE_DATA = ambience 22.05 kHz (1.32 MB, immutable cache); Save-Data skips ambience
+KAFRA_BACKGROUND_TAB = film and audio pause when the page is hidden
+```

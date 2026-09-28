@@ -74,10 +74,6 @@
 .kafra-art { right: 0; bottom: 0; height: 100%; max-width: 66%; object-position: right bottom; }
 .kafra-scene .town-service-storage-window { top: 8px; left: 8px; width: var(--kafra-list-w); height: calc(100% - 16px); max-height: none; }
 .kafra-scene .town-service-bag-window { top: auto; bottom: 8px; left: calc(var(--kafra-list-w) + 16px); width: min(430px, calc(100% - var(--kafra-list-w) - 24px)); min-width: 0; height: 152px; max-height: none; }
-#kafraThemeOptions { display: flex; width: min(380px, 100%); border: 1px solid #748394; background: #cbd2d6; }
-#kafraThemeOptions button { flex: 1; min-width: 0; min-height: 44px; padding: 4px 6px; border: 0; border-right: 1px solid #91a0aa; border-bottom: 2px solid transparent; background: linear-gradient(#eef1f2, #c4ccd1); color: #24394d; font-size: 13px; cursor: pointer; }
-#kafraThemeOptions button.active { border-bottom-color: #356da3; background: #fff; color: #173f70; font-weight: bold; }
-.kafra-theme-settings { display: block; }
 .kafra-scene .town-service-bag-grid { grid-template-columns: repeat(auto-fill, 44px); }
 .kafra-scene .town-service-slot { width: 44px; height: 44px; }
 .kafra-scene .town-service-slot:disabled,.kafra-scene .town-service-storage-row:disabled { opacity: .55; cursor: wait; }
@@ -196,3 +192,19 @@
 }
 .kafra-scene.forge-quake-strong { animation: forge-quake-strong 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
 .kafra-scene.forge-quake { animation: forge-quake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+/* Phones: a taller, Jensen-centred crop of the film, a thumb-sized sound
+   button and a slightly taller host so the storage list keeps its height. */
+@media (max-width: 520px) {
+  .service-entry-host[data-service-kind="KAFRA"]:has(.kafra-film-scene),
+  .minimap-wrap.town-service-open:has(.kafra-film-scene) { height: 700px; }
+  .kafra-film-scene .kafra-film {
+    height: 250px;
+    aspect-ratio: auto;
+    object-fit: cover;
+    object-position: 78% 18%;
+    transform-origin: 56% 20%;
+  }
+  .kafra-film-scene .town-service-storage-window { top: 256px; }
+  .kafra-scene .forge-sound { top: 8px; right: 8px; width: 40px; height: 40px; font-size: 18px; }
+}

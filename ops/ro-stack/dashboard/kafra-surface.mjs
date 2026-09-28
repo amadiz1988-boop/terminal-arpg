@@ -1,7 +1,7 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {KafraController,reasons,itemLabel} from './kafra-ui.mjs';
 import {create,openSurface,closeSurface,roWindow,itemIcon,displayItem,quantityDialog,forgeSoundToggle} from './krm-frozen-shared.mjs';
-import {KAFRA_THEME_STORAGE_KEY,KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme,resetKafraRotation} from './kafra-themes.mjs';
+import {KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme} from './kafra-themes.mjs';
 import {kafraFilm} from './kafra-film.mjs';
 
 const categories=[['item','消耗'],['cash','商城'],['armor','防具'],['weapon','武器'],['costume','服飾'],['throwable','投擲'],['card','卡片'],['etc','其他']];
@@ -12,24 +12,12 @@ function category(row){
 }
 const readPreference=key=>{try{return localStorage.getItem(key);}catch{return null;}};
 const savePreference=(key,value)=>{try{localStorage.setItem(key,value);}catch{/* Art preferences never block storage. */}};
-function mountThemeSettings(manifest){
-  const host=document.querySelector('#kafraThemeOptions');if(!host)return;
-  let selected=resolveKafraTheme(manifest,readPreference(KAFRA_THEME_STORAGE_KEY));
-  const labels={JENSEN:'黃仁勳',ORIGINAL:'原版',COMIC:'漫畫',KID:'童趣',MLF:'成熟'};
-  const paint=()=>{for(const button of host.children){const on=button.dataset.theme===selected;button.setAttribute('aria-checked',String(on));button.classList.toggle('active',on);}};
-  host.replaceChildren(...manifest.themes.map(theme=>{
-    const button=create('button','',labels[theme.id]||theme.label);button.type='button';button.dataset.theme=theme.id;button.setAttribute('role','radio');
-    button.addEventListener('click',()=>{
-      if(selected!==theme.id){selected=theme.id;savePreference(KAFRA_THEME_STORAGE_KEY,selected);savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(resetKafraRotation(selected)));}paint();
-    });return button;
-  }));paint();
-}
-
 // New composition authorized by the user on 2026-09-28. Historical candidate
 // assets are reused; this file does not claim an earlier UI approval.
 export function kafraSurface(controller,manifest){
   const scene=create('div','town-service-scene kafra-scene');
-  let theme=resolveKafraTheme(manifest,readPreference(KAFRA_THEME_STORAGE_KEY));
+  // One Storage presentation for everyone (the manifest default); no theme picker.
+  const theme=resolveKafraTheme(manifest,null);
   let rotation;try{rotation=JSON.parse(readPreference(KAFRA_ROTATION_STORAGE_KEY));}catch{rotation=null;}
   let film=null;
   if(isKafraFilmTheme(manifest,theme)){
@@ -119,7 +107,6 @@ export function mountKafra(){
   const controller=new KafraController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   // Fetch only presentation metadata; all transactional data comes from /api/kafra.
   const manifest=fetch('/kafra-themes-manifest.json').then(r=>{if(!r.ok)throw Error('卡普拉素材清單讀取失敗');return r.json();});
-  void manifest.then(mountThemeSettings).catch(error=>{const note=document.querySelector('#kafraThemeNote');if(note)note.textContent=error.message;});
   registerServiceEntry('KAFRA', {close:closeSurface, mount:async({host,snapshot,isCurrent})=>{
     const data=await manifest;
     if(!isCurrent())return;

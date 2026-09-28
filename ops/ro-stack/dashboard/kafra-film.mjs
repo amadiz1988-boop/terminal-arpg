@@ -40,6 +40,14 @@ export function kafraFilm(pick,shakeTarget){
   const audio=AudioContextClass?new AudioContextClass():null;
   let master,ambientGain,ambientSource=null,shockBuffer=null,pendingShock=false;
   const level=()=>sound.muted||!forgeSoundAllowed()?0:Math.min(1,forgeVolume()/0.7);
+  // Data saver keeps the short shock thump but skips the ambience download.
+  const saveData=Boolean(navigator.connection?.saveData);
+  const onVisibility=()=>{
+    if(disposed)return;
+    if(document.hidden){video.pause();void audio?.suspend().catch(()=>{});}
+    else{void video.play().catch(()=>{});void audio?.resume().catch(()=>{});}
+  };
+  document.addEventListener('visibilitychange',onVisibility);
   if(audio){
     master=audio.createGain();master.gain.value=0;master.connect(audio.destination);
     ambientGain=audio.createGain();ambientGain.gain.value=AMBIENT_LEVEL;ambientGain.connect(master);
@@ -48,7 +56,7 @@ export function kafraFilm(pick,shakeTarget){
     sound.addEventListener('volumechange',()=>{if(!sound.muted)void audio.resume().catch(()=>{});applyLevel(0.25);});
     const unlock=()=>{if(audio.state==='suspended')void audio.resume().then(()=>applyLevel(1.2)).catch(()=>{});};
     shakeTarget.addEventListener('pointerdown',unlock);
-    void loadBuffer(audio,pick.ambientUrl).then(buffer=>{
+    void loadBuffer(audio,saveData?null:pick.ambientUrl).then(buffer=>{
       if(!buffer||disposed)return;
       ambientSource=audio.createBufferSource();ambientSource.buffer=buffer;ambientSource.loop=true;ambientSource.connect(ambientGain);ambientSource.start();
       video.dataset.ambient='playing';
@@ -98,6 +106,7 @@ export function kafraFilm(pick,shakeTarget){
   shakeTarget.addEventListener('animationend',event=>{if(event.target===shakeTarget)shakeTarget.classList.remove('forge-quake','forge-quake-strong');});
   video.merchantCleanup=()=>{
     disposed=true;cancelAnimationFrame(frameId);resize.disconnect();
+    document.removeEventListener('visibilitychange',onVisibility);
     try{ambientSource?.stop();}catch{/* already stopped */}
     void audio?.close().catch(()=>{});
   };
