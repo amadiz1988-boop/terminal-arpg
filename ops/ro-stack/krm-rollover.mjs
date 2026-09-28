@@ -90,13 +90,16 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       bundle_file:path.resolve(bundleFile),original,next,created_at:now()});
     await durable(afterDurable,'intent',ctx);
     for(const r of [bundle.preflight,bundle.manifest,bundle.baseline,...(bundle.native_build?[bundle.native_build]:[]),
-      p.journal,p.lease,p.pending,p.state,...p.history,...Object.values(bundle.asset_component||{})])copyVerified(at(bundleRoot,r.path),at(txRoot,'bundle/'+r.path),r.sha256);
+      p.journal,p.lease,p.pending,p.state,...p.history,...Object.values(bundle.asset_component||{}),
+      ...(bundle.hub_package?[bundle.hub_package.manifest,...bundle.hub_package.files]:[])])
+      copyVerified(at(bundleRoot,r.path),at(txRoot,'bundle/'+r.path),r.sha256);
     for(const r of [...bundle.native,...bundle.sql,...bundle.files,...bundle.config])
       copyVerified(at(bundleRoot,r.source),at(txRoot,'bundle/'+r.source),r.sha256);
     copyVerified(bundleFile,at(txRoot,'bundle/bundle.json'),bundleHash);
     await durable(afterDurable,'bundle',ctx);
     const rollback=structuredClone(bundle.rollback);
-    for(const row of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),...rollback.config_preimages]) {
+    for(const row of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),
+      ...rollback.config_preimages.filter(r=>r.action==='RESTORE_PREIMAGE')]) {
       const backup=at(txRoot,'rollback/'+row.path);copyVerified(at(root,row.path),backup,row.sha256);
       row.backup_path=path.relative(root,backup).replaceAll('\\','/');
     }
@@ -138,12 +141,17 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
 // restoration: an interrupted replacement requires explicit recovery.
 export async function applyRolloverConfig(ctx,afterDurable) {
   const rows=ctx.bundle.config,backups=verifyReference(ctx.root,read(at(ctx.txRoot,'journal.json')).rollback).config_preimages;
-  check(rows?.length===2 && equal(rows.map(r=>r.path).sort(),['ops/ro-stack/ro-stack.ps1','ops/ro-stack/stack.config.psd1']),
+  const targets=KRM.rollover?.hub_package?.targets?.map(x=>x.path)||[];
+  check(rows?.length===2+targets.length && equal(rows.map(r=>r.path),
+    ['ops/ro-stack/stack.config.psd1','ops/ro-stack/ro-stack.ps1',...targets]),
     'KRM_CONFIG_PATHS_INVALID');
   assertFiles(ctx.root,rows,'preimage_sha256');
   for(const [i,row] of rows.entries()) {
     ctx.assertOwned();const backup=backups.find(x=>x.path===row.path);
-    check(backup && sameHash(hash(at(ctx.root,backup.backup_path)),row.preimage_sha256),'KRM_CONFIG_BACKUP_CHANGED');
+    check(backup && (row.preimage_sha256===null
+      ? backup.action==='REMOVE_CREATED_PATH' && backup.sha256===null && !backup.backup_path
+      : backup.action==='RESTORE_PREIMAGE' && sameHash(hash(at(ctx.root,backup.backup_path)),row.preimage_sha256)),
+      'KRM_CONFIG_BACKUP_CHANGED');
     const target=at(ctx.root,row.path),temp=target+'.krm-'+ctx.transactionId+'-'+randomUUID()+'.partial';
     copyVerified(at(ctx.bundleRoot,row.source),temp,row.sha256);
     ctx.assertOwned();assertFiles(ctx.root,[row],'preimage_sha256');

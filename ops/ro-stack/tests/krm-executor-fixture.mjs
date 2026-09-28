@@ -110,6 +110,7 @@ export async function rolloverFixture({realPayload=false}={}) {
     oldJournal=read(at(oldTx,'journal.json')),oldBundle=read(at(oldTx,'bundle/bundle.json'));
   const dir=at(f.base,'successor');fs.mkdirSync(dir);
   const b=structuredClone(oldBundle),originalSpec=structuredClone(KRM.rollover);
+  const fixtureSpec=structuredClone(originalSpec);delete fixtureSpec.hub_package;
   const configPath='ops/ro-stack/stack.config.psd1',launcher='ops/ro-stack/ro-stack.ps1';
   f.put(f.root,configPath,'@{ FeatureOverride = $true; Service = "old" }');
   for(const row of [...b.native,...b.sql,...b.files]) {
@@ -146,7 +147,7 @@ export async function rolloverFixture({realPayload=false}={}) {
   };
   b.predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
     ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,seal(p[k])])),history:p.history.map(seal)};
-  KRM.rollover={...originalSpec,predecessor:{...originalSpec?.predecessor,transaction_id:p.transaction_id,
+  KRM.rollover={...fixtureSpec,predecessor:{...originalSpec?.predecessor,transaction_id:p.transaction_id,
     bundle_sha256:p.bundle_sha256,journal_sha256:p.journal.sha256,lease_id:oldJournal.lease.lease_id,release:oldBundle.release},
     config:{...originalSpec?.config,path:configPath,launcher_path:launcher,preimage_sha256:b.config[0].preimage_sha256}};
   b.rollback={...b.rollback,predecessor_bundle_sha256:p.bundle_sha256,previous_web_sha:oldBundle.release.web_sha,

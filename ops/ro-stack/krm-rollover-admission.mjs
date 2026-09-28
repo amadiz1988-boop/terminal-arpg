@@ -42,7 +42,8 @@ export function verifyKrmCompositeAssetExtension(previous,next) {
 // Collect exact hash-bound references, including each nested copied history.
 export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transactionId,{testMode=false}={}) {
   const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[];
-  for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{})].filter(Boolean)) {
+  for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{}),
+    ...(b.hub_package?[b.hub_package.manifest,...b.hub_package.files]:[])].filter(Boolean)) {
     verifyReference(base,ref);history.push(reference(root,at(base,ref.path)));
   }
   if(b.predecessor)for(const ref of [b.predecessor.journal,b.predecessor.lease,b.predecessor.pending,b.predecessor.state,...b.predecessor.history]) {
@@ -162,7 +163,8 @@ export function inspectRolloverPredecessor(root,manifest) {
   const assetDelta=inspectRolloverAssetDelta(b.files,manifest.files);
   const rollback=verifyReference(root,j.rollback);history.push(j.rollback);
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_PREDECESSOR_ROLLBACK_INVALID');
-  for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),...(rollback.config_preimages||[])])
+  for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),
+    ...(rollback.config_preimages||[]).filter(r=>r.action==='RESTORE_PREIMAGE')])
     check(r.backup_path && sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_PREDECESSOR_ROLLBACK_CHANGED');
   // Failure records stay in place, with their exact bytes covered by admission.
   const failures=at(root,tx+'/failures');
@@ -175,8 +177,146 @@ export function inspectRolloverPredecessor(root,manifest) {
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true};
 }
 
-// Only the two authorized keys are changed. Everything else, including BOM,
-// comments, line endings and Production-specific overrides, is preserved.
+// The predecessor's two-key patch remains available for historical receipts.
+// The Hub successor adds only its four pinned allowlist keys and sealed Native files.
+export const HUB_FILES=['db/import/map_cache.dat','db/import/map_index.txt','conf/import/g8l_hub_map.conf',
+  'npc/custom/g8l_service_hub.txt','npc/custom/g8l_service_hub_merchant.txt','npc/g8l_service_hub.conf',
+  'hub.json','merchant-catalog.json','service-item-ids.txt'];
+const HUB_TARGETS=['db/import/map_cache.dat','db/import/map_index.txt','conf/import/map_conf.txt',
+  'npc/scripts_custom.conf','conf/import/g8l_hub_map.conf','npc/custom/g8l_service_hub.txt',
+  'npc/custom/g8l_service_hub_merchant.txt','npc/g8l_service_hub.conf']
+  .map(p=>'.local/ro-stack/rathena/'+p);
+const hubName='g8l_hub';
+function hubPackage(root,spec) {
+  check(spec?.schema_version==='krm-hub-package-v1' && path.isAbsolute(spec.package_root||'') &&
+    /^[a-f0-9]{40}$/i.test(spec.native_git_sha||'') &&
+    spec.native_git_sha===KRM.native.accepted_source_sha,'KRM_HUB_PACKAGE_CONTRACT_INVALID');
+  const packageRoot=fs.realpathSync.native(spec.package_root),production=fs.realpathSync.native(root);
+  check(!packageRoot.toLowerCase().startsWith(production.toLowerCase()+path.sep) &&
+    packageRoot.toLowerCase()!==production.toLowerCase(),'KRM_HUB_PACKAGE_PRODUCTION_FORBIDDEN');
+  const manifestFile=at(packageRoot,'manifest.json'),manifest=read(manifestFile);
+  check(sameHash(hash(manifestFile),spec.manifest_sha256) && manifest.schemaVersion===1 &&
+    manifest.mode==='ISOLATED_SOURCE_PACKAGE' && manifest.productionAdmission===false &&
+    manifest.map===hubName && manifest.mapIndex===1990 && manifest.shared===true &&
+    manifest.instance===false && manifest.monsterSpawnDefinitions===0 &&
+    equal(manifest.files?.map(x=>x.path).sort(),[...HUB_FILES].sort()),'KRM_HUB_MANIFEST_INVALID');
+  const files=new Map();
+  for(const row of manifest.files) {
+    check(Number.isSafeInteger(row.bytes) && row.bytes>0 && /^[a-f0-9]{64}$/i.test(row.sha256||''),
+      'KRM_HUB_FILE_MANIFEST_INVALID');
+    const file=at(packageRoot,row.path),bytes=fs.readFileSync(file);
+    check(bytes.length===row.bytes && sameHash(krmDigest(bytes),row.sha256),'KRM_HUB_SOURCE_CHANGED:'+row.path);
+    files.set(row.path,bytes);
+  }
+  const hub=JSON.parse(files.get('hub.json')),
+    catalog=JSON.parse(files.get('merchant-catalog.json'));
+  check(hub.internalName===hubName && hub.mapIndex===1990 && hub.shared===true && hub.instance===false &&
+    equal(hub.monsterSpawns,[]) && hub.services?.length===3 &&
+    equal(hub.services.map(x=>x.npc),['G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage']) &&
+    hub.services[0].displayName==='Donald J. Trump' && hub.services[1].displayName==='Sindri and Brok' &&
+    hub.services[2].namePending===true && hub.services[2].displayName===null &&
+    catalog.counts?.items===348 && catalog.items?.length===348,'KRM_HUB_IDENTITY_INVALID');
+  const ids=files.get('service-item-ids.txt').toString('utf8').trim().split(',').map(Number);
+  check(ids.length===348 && new Set(ids).size===348 && ids.every(x=>Number.isSafeInteger(x)&&x>0) &&
+    equal(ids,catalog.items.map(x=>x.itemId)),'KRM_HUB_ITEMS_INVALID');
+  check(files.get('conf/import/g8l_hub_map.conf').equals(Buffer.from('map: g8l_hub\n')) &&
+    files.get('npc/g8l_service_hub.conf').equals(Buffer.from('npc: npc/custom/g8l_service_hub.txt\nnpc: npc/custom/g8l_service_hub_merchant.txt\n')),
+    'KRM_HUB_IMPORT_FRAGMENT_INVALID');
+  return {files,ids};
+}
+function addLine(before,line) {
+  const s=before.toString('utf8'),newline=s.includes('\r\n')?'\r\n':'\n';
+  check(!s.split(/\r?\n/).some(x=>x.trim()===line),'KRM_HUB_IMPORT_DUPLICATE');
+  return Buffer.concat([before,Buffer.from((s.length&&!/[\r\n]$/.test(s)?newline:'')+line+newline)]);
+}
+function cacheEntries(bytes) {
+  check(bytes.length>=8 && bytes.readUInt32LE(0)===bytes.length,'KRM_HUB_MAP_CACHE_INVALID');
+  const count=bytes.readUInt16LE(4),names=new Set();let offset=8;
+  for(let i=0;i<count;i++) {
+    check(offset+20<=bytes.length,'KRM_HUB_MAP_CACHE_INVALID');
+    const name=bytes.subarray(offset,offset+12).toString('ascii').split('\0')[0].toLowerCase(),
+      length=bytes.readInt32LE(offset+16);
+    check(name && length>=0 && offset+20+length<=bytes.length && !names.has(name),'KRM_HUB_MAP_CACHE_INVALID');
+    names.add(name);offset+=20+length;
+  }
+  check(offset===bytes.length,'KRM_HUB_MAP_CACHE_INVALID');return names;
+}
+function mergeCache(old,fragment) {
+  const added=cacheEntries(fragment);
+  check(added.size===1 && added.has(hubName),'KRM_HUB_MAP_CACHE_FRAGMENT_INVALID');
+  if(old===null)return fragment;
+  const previous=cacheEntries(old);
+  check(!previous.has(hubName) && old.readUInt16LE(4)<65535,'KRM_HUB_MAP_CACHE_COLLISION');
+  const merged=Buffer.concat([old,fragment.subarray(8)]);
+  merged.writeUInt32LE(merged.length,0);merged.writeUInt16LE(old.readUInt16LE(4)+1,4);
+  check(cacheEntries(merged).size===previous.size+1,'KRM_HUB_MAP_CACHE_MERGE_INVALID');return merged;
+}
+function indexEntries(bytes) {
+  const text=bytes?.toString('utf8')||'',usedNames=new Set(),usedIds=new Set();let last=-1;
+  for(const raw of text.replace(/^\uFEFF/,'').split(/\r?\n/)) {
+    const line=raw.split('//',1)[0].trim();if(!line)continue;
+    const parts=line.split(/\s+/);last=parts.length>1?Number(parts[1]):last+1;
+    check(Number.isSafeInteger(last) && last>=0 && !usedNames.has(parts[0].toLowerCase()) &&
+      !usedIds.has(last),'KRM_HUB_MAP_INDEX_INVALID');
+    usedNames.add(parts[0].toLowerCase());usedIds.add(last);
+  }
+  return {usedNames,usedIds};
+}
+function mergeIndex(old,fragment,main) {
+  check(fragment.equals(Buffer.from('g8l_hub\t1990\n')),'KRM_HUB_MAP_INDEX_FRAGMENT_INVALID');
+  const {usedNames,usedIds}=indexEntries(old),mainEntries=indexEntries(main);
+  for(const name of mainEntries.usedNames)usedNames.add(name);
+  for(const id of mainEntries.usedIds)usedIds.add(id);
+  check(!usedNames.has(hubName) && !usedIds.has(1990),'KRM_HUB_MAP_INDEX_COLLISION');
+  return addLine(old||Buffer.alloc(0),'g8l_hub\t1990');
+}
+export function inspectHubPackageTargets(root,packageSpec,configBytes) {
+  const {files,ids}=hubPackage(root,packageSpec),prefix='.local/ro-stack/rathena/';
+  const output=new Map();
+  const getOld=p=>fs.existsSync(at(root,p))?fs.readFileSync(at(root,p)):null;
+  const cachePath=prefix+'db/import/map_cache.dat',indexPath=prefix+'db/import/map_index.txt';
+  output.set(cachePath,mergeCache(getOld(cachePath),files.get('db/import/map_cache.dat')));
+  output.set(indexPath,mergeIndex(getOld(indexPath),files.get('db/import/map_index.txt'),
+    getOld(prefix+'db/map_index.txt')));
+  const mapImport=prefix+'conf/import/map_conf.txt',npcImport=prefix+'npc/scripts_custom.conf';
+  check(getOld(mapImport)!==null && getOld(npcImport)!==null,'KRM_HUB_IMPORT_BASE_MISSING');
+  output.set(mapImport,addLine(getOld(mapImport),'import: conf/import/g8l_hub_map.conf'));
+  output.set(npcImport,addLine(getOld(npcImport),'import: npc/g8l_service_hub.conf'));
+  for(const p of HUB_FILES.slice(2,6))output.set(prefix+p,files.get(p));
+  // The allowlist is part of the same pre-Native config stage and retains all existing values.
+  const text=configBytes.toString('utf8');
+  const extend=(key,values,integer=false)=>{
+    const pattern=new RegExp('^([ \\t]*'+key+'[ \\t]*=[ \\t]*)(@\\([^\\r\\n]*\\))','gm'),matches=[...text.matchAll(pattern)];
+    check(matches.length===1,'KRM_HUB_ALLOWLIST_KEY_INVALID:'+key);
+    const raw=matches[0][2],existing=integer
+      ? [...raw.matchAll(/\b\d+\b/g)].map(x=>Number(x[0]))
+      : [...raw.matchAll(/'([^']*)'/g)].map(x=>x[1]);
+    check(integer?/^@\(\s*\d+(?:\s*,\s*\d+)*\s*\)$/.test(raw):
+      /^@\(\s*'[^']*'(?:\s*,\s*'[^']*')*\s*\)$/.test(raw),'KRM_HUB_ALLOWLIST_LITERAL_INVALID');
+    check(integer || values.every(x=>!existing.includes(x)),'KRM_HUB_ALLOWLIST_COLLISION');
+    const merged=integer?[...new Set([...existing,...values])]:[...existing,...values];
+    return {match:matches[0][0],replacement:matches[0][1]+'@('+merged
+      .map(x=>integer?String(x):"'"+x+"'").join(',')+')'};
+  };
+  const changes=[extend('PersistentAgentServiceMapAllowlist',[hubName]),
+    extend('PersistentAgentServiceNpcAllowlist',['G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage']),
+    extend('PersistentAgentRefineNpcAllowlist',['G8L_HubRefine']),
+    extend('PersistentAgentServiceItemAllowlist',ids,true)];
+  let result=text;for(const c of changes)result=result.replace(c.match,c.replacement);
+  check(changes.every(c=>result.includes(c.replacement)) && result!==text,'KRM_HUB_CONFIG_CHANGE_INVALID');
+  const rows=[...output].map(([p,bytes])=>({path:p,source:'config/'+p,sha256:krmDigest(bytes),
+    preimage_sha256:getOld(p)===null?null:krmDigest(getOld(p)),bytes}));
+  check(equal(rows.map(r=>r.path),HUB_TARGETS),'KRM_HUB_TARGET_ORDER_INVALID');
+  return {bytes:Buffer.from(result),rows};
+}
+function hubConfigRows(root,packageSpec,configBytes) {
+  const planned=inspectHubPackageTargets(root,packageSpec,configBytes),rows=planned.rows;
+  check(equal(packageSpec.targets?.map(x=>x.path),HUB_TARGETS) && rows.every((r,i)=>
+    sameHash(packageSpec.targets[i].sha256,r.sha256) &&
+    (r.preimage_sha256===null?packageSpec.targets[i].preimage_sha256===null:
+      sameHash(packageSpec.targets[i].preimage_sha256,r.preimage_sha256))),'KRM_HUB_TARGET_HASH_CHANGED');
+  return planned;
+}
 export function prepareRolloverConfig(root,sourceRoot,manifest,baseline) {
   const c=KRM.rollover?.config;check(c,'KRM_ROLLOVER_CONFIG_REQUIRED');
   const input=fs.readFileSync(at(root,c.path)),source=fs.readFileSync(at(sourceRoot,c.path));
@@ -195,6 +335,25 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline) {
       source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
   }
   check(!c.mode || c.mode==='APPLY','KRM_CONFIG_MODE_INVALID');
+  if(KRM.rollover.hub_package) {
+    check(equal(c.changed_keys,['PersistentAgentServiceMapAllowlist','PersistentAgentServiceNpcAllowlist',
+      'PersistentAgentRefineNpcAllowlist',
+      'PersistentAgentServiceItemAllowlist']) && c.path==='ops/ro-stack/stack.config.psd1' &&
+      c.launcher_path==='ops/ro-stack/ro-stack.ps1','KRM_HUB_CONFIG_CONTRACT_INVALID');
+    const hub=hubConfigRows(root,KRM.rollover.hub_package,input),launcher=manifest.files.find(r=>r.path===c.launcher_path);
+    check(sameHash(krmDigest(hub.bytes),c.sha256) && launcher?.source_class==='GIT_SOURCE' &&
+      sameHash(launcher.sha256,c.launcher_sha256),'KRM_HUB_CONFIG_HASH_CHANGED');
+    const rows=[{path:c.path,source:'config/stack.config.psd1',sha256:c.sha256,
+      preimage_sha256:c.preimage_sha256},
+      {path:c.launcher_path,source:'payload/'+c.launcher_path,sha256:c.launcher_sha256,
+        preimage_sha256:launcher.production_preimage_sha256},
+      ...hub.rows.map(({bytes,...row})=>row)];
+    return {bytes:hub.bytes,payloads:[{source:rows[0].source,bytes:hub.bytes},
+      ...hub.rows.map(r=>({source:r.source,bytes:r.bytes}))],rows,mode:'APPLY',
+      evidence:{pass:true,mode:'APPLY',changed_keys:c.changed_keys,unrelated_bytes_preserved:true,
+        hub_package_manifest_sha256:KRM.rollover.hub_package.manifest_sha256,
+        source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
+  }
   const before=input.toString('utf8'),accepted=source.toString('utf8');
   const key='PersistentAgentServiceNpcAllowlist';
   const pattern=new RegExp('^([ \\t]*'+key+'[ \\t]*=[ \\t]*)(@\\([^\\r\\n]*\\))','gm');
@@ -226,7 +385,8 @@ export function rolloverRollback(baseline,manifest,config) {
     native_preimages:baseline.bundle.native.map(({path,sha256})=>({path,sha256})),
     web_preimages:manifest.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256,
       action:r.production_preimage==='ABSENT'?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
-    config_preimages:config.rows.map(r=>({path:r.path,sha256:config.mode==='ADOPT'?r.sha256:r.preimage_sha256,action:'RESTORE_PREIMAGE'})),
+    config_preimages:config.rows.map(r=>({path:r.path,sha256:config.mode==='ADOPT'?r.sha256:r.preimage_sha256,
+      action:r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
     sql:KRM.rollback.sql,sql_paths:KRM.sql.map(r=>r.path),automatic_destructive_sql:false,lease_release:KRM.rollback.lease_release,
     ...(retained?{additive_sql_retention:retained}:{})};
 }

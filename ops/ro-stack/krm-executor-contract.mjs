@@ -328,7 +328,8 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
   const rollback=verifyReference(root,receipt.rollback_contract);
   check(equal(rollback.additive_sql_retention||null,krmAdditiveSqlRetention()),'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_TERMINAL_ROLLBACK_INVALID');
-  for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),...(rollback.config_preimages||[])])
+  for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),
+    ...(rollback.config_preimages||[]).filter(r=>r.action==='RESTORE_PREIMAGE')])
     check(r.backup_path && sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_TERMINAL_BACKUP_CHANGED');
   const a=verifyReference(root,receipt.acceptance),base=path.dirname(at(root,receipt.acceptance.path));
   check(a.schema_version==='krm-acceptance-v1' && a.transaction_id===receipt.transaction_id && a.lease_id===receipt.lease_id &&

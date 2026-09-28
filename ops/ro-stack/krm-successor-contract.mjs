@@ -144,18 +144,26 @@ export function verifyKrmRollbackBackups(root, rollback, manifest) {
       ? back.action==='REMOVE_CREATED_PATH' && back.sha256===null
       : back.action==='RESTORE_PREIMAGE' && sameHash(back.sha256,row.production_preimage_sha256));
   }),'KRM_ROLLBACK_COVERAGE_INVALID');
-  if(recovery)check(rollback.config_preimages?.length===2 &&
+  if(recovery)check(rollback.config_preimages?.length===(KRM.rollover?.hub_package?10:2) &&
     rollback.config_preimages[0].path===KRM.rollover.config.path &&
     sameHash(rollback.config_preimages[0].sha256,KRM.rollover.config.preimage_sha256) &&
     rollback.config_preimages[1].path===KRM.rollover.config.launcher_path &&
-    sameHash(rollback.config_preimages[1].sha256,byPath.get(KRM.rollover.config.launcher_path)?.sha256),
+    sameHash(rollback.config_preimages[1].sha256,byPath.get(KRM.rollover.config.launcher_path)?.sha256) &&
+    (!KRM.rollover?.hub_package || rollback.config_preimages.slice(2).every((row,i)=>{
+      const expected=KRM.rollover.hub_package.targets[i];
+      return row.path===expected.path && (expected.preimage_sha256===null
+        ? row.action==='REMOVE_CREATED_PATH' && row.sha256===null
+        : row.action==='RESTORE_PREIMAGE' && sameHash(row.sha256,expected.preimage_sha256));
+    })),
     'KRM_CONFIG_ROLLBACK_COVERAGE_INVALID');
   const rows = [...rollback.native_preimages,...rollback.web_preimages.filter(x=>x.action==='RESTORE_PREIMAGE'),
-    ...(rollback.config_preimages||[])];
+    ...(rollback.config_preimages||[]).filter(x=>x.action==='RESTORE_PREIMAGE')];
   check(rows.every(row => row.backup_path && sameHash(digest(boundedPath(root,row.backup_path)),row.sha256)),
     'KRM_ROLLBACK_BACKUP_UNVERIFIED');
   check(rollback.web_preimages.every(row => ['RESTORE_PREIMAGE','REMOVE_CREATED_PATH'].includes(row.action) &&
     (row.action!=='REMOVE_CREATED_PATH' || row.sha256===null)), 'KRM_ROLLBACK_ACTION_INVALID');
+  check((rollback.config_preimages||[]).every(row => ['RESTORE_PREIMAGE','REMOVE_CREATED_PATH'].includes(row.action) &&
+    (row.action!=='REMOVE_CREATED_PATH' || row.sha256===null)), 'KRM_CONFIG_ROLLBACK_ACTION_INVALID');
   return true;
 }
 

@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { KRM,krmDigest } from '../krm-release-identity.mjs';
+import { at,hash,reference,writeNew } from '../krm-executor-contract.mjs';
+import { HUB_FILES,inspectHubPackageTargets,prepareRolloverConfig,rolloverRollback } from '../krm-rollover-admission.mjs';
+import { copyVerified,sealRolloverConfigPayloads,verifyKrmConfigSourcePaths,
+  verifyKrmHubSealedPackage } from '../krm-release-bundle.mjs';
+import { applyRolloverConfig } from '../krm-rollover.mjs';
+
+function put(root,name,bytes) {
+  const file=at(root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);
+  return file;
+}
+function cache(name) {
+  const encoded=zlib.deflateSync(Buffer.from([0,1,1,0])),b=Buffer.alloc(28+encoded.length);
+  b.writeUInt32LE(b.length,0);b.writeUInt16LE(1,4);b.write(name,8,'ascii');
+  b.writeInt16LE(2,20);b.writeInt16LE(2,22);b.writeInt32LE(encoded.length,24);encoded.copy(b,28);return b;
+}
+function setup(t) {
+  const base=fs.mkdtempSync(path.join(os.tmpdir(),'krm-hub-tooling-')),
+    root=path.join(base,'runtime'),sourceRoot=path.join(base,'candidate'),packageRoot=path.join(base,'package'),
+    bundleRoot=path.join(base,'bundle'),txRoot=path.join(root,'transaction');
+  for(const dir of [root,sourceRoot,packageRoot,bundleRoot,txRoot])fs.mkdirSync(dir);
+  const original=KRM.rollover;t.after(()=>{KRM.rollover=original;fs.rmSync(base,{recursive:true,force:true});});
+  const prefix='.local/ro-stack/rathena/',configPath='ops/ro-stack/stack.config.psd1',
+    launcher='ops/ro-stack/ro-stack.ps1';
+  const config=Buffer.from("@{\r\n  Unrelated = 'keep'\r\n  PersistentAgentServiceMapAllowlist = @('prontera')\r\n  PersistentAgentServiceNpcAllowlist = @('old_npc')\r\n  PersistentAgentRefineNpcAllowlist = @('Hollgrehenn')\r\n  PersistentAgentServiceItemAllowlist = @(501)\r\n}\r\n");
+  put(root,configPath,config);put(sourceRoot,configPath,config);
+  put(root,launcher,'old-launcher');put(sourceRoot,launcher,'new-launcher');
+  put(root,prefix+'db/import/map_cache.dat',cache('old_map'));
+  put(root,prefix+'db/import/map_index.txt','old_map\t1900\r\n');
+  put(root,prefix+'db/map_index.txt','prontera\t0\n');
+  put(root,prefix+'conf/import/map_conf.txt','// map imports\r\n');
+  put(root,prefix+'npc/scripts_custom.conf','// existing scripts\r\nnpc: npc/custom/old.txt\r\n');
+  const ids=Array.from({length:348},(_,i)=>501+i),hub={internalName:'g8l_hub',mapIndex:1990,shared:true,
+    instance:false,monsterSpawns:[],services:[
+      {npc:'G8L_HubMerchant',displayName:'Donald J. Trump'},
+      {npc:'G8L_HubRefine',displayName:'Sindri and Brok'},
+      {npc:'#G8L_HubStorage',displayName:null,namePending:true}]};
+  const sources=new Map([
+    ['db/import/map_cache.dat',cache('g8l_hub')],
+    ['db/import/map_index.txt',Buffer.from('g8l_hub\t1990\n')],
+    ['conf/import/g8l_hub_map.conf',Buffer.from('map: g8l_hub\n')],
+    ['npc/custom/g8l_service_hub.txt',Buffer.from('g8l_hub,24,20,4\tscript\tSindri and Brok::G8L_HubRefine\t4_M_DWARF,{}\n')],
+    ['npc/custom/g8l_service_hub_merchant.txt',Buffer.from('g8l_hub,14,20,4\tshop\tDonald J. Trump::G8L_HubMerchant\t83,501:50\n')],
+    ['npc/g8l_service_hub.conf',Buffer.from('npc: npc/custom/g8l_service_hub.txt\nnpc: npc/custom/g8l_service_hub_merchant.txt\n')],
+    ['hub.json',Buffer.from(JSON.stringify(hub)+'\n')],
+    ['merchant-catalog.json',Buffer.from(JSON.stringify({counts:{items:348},items:ids.map(itemId=>({itemId}))})+'\n')],
+    ['service-item-ids.txt',Buffer.from(ids.join(',')+'\n')]]);
+  assert.deepEqual([...sources.keys()],HUB_FILES);
+  const files=[...sources].map(([name,bytes])=>{put(packageRoot,name,bytes);return {path:name,sha256:krmDigest(bytes),bytes:bytes.length};});
+  const packageManifest={schemaVersion:1,mode:'ISOLATED_SOURCE_PACKAGE',productionAdmission:false,
+    map:'g8l_hub',mapIndex:1990,shared:true,instance:false,monsterSpawnDefinitions:0,files};
+  put(packageRoot,'manifest.json',JSON.stringify(packageManifest,null,2)+'\n');
+  const packageSpec={schema_version:'krm-hub-package-v1',package_root:packageRoot,
+    manifest_sha256:hash(at(packageRoot,'manifest.json')),native_git_sha:KRM.native.accepted_source_sha};
+  const plan=inspectHubPackageTargets(root,packageSpec,config);
+  packageSpec.targets=plan.rows.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}));
+  KRM.rollover={...original,hub_package:packageSpec,config:{...original.config,mode:'APPLY',path:configPath,
+    launcher_path:launcher,preimage_sha256:krmDigest(config),source_sha256:krmDigest(config),
+    sha256:krmDigest(plan.bytes),launcher_sha256:hash(at(sourceRoot,launcher)),
+    changed_keys:['PersistentAgentServiceMapAllowlist','PersistentAgentServiceNpcAllowlist',
+      'PersistentAgentRefineNpcAllowlist','PersistentAgentServiceItemAllowlist']}};
+  const manifest={files:[{path:launcher,source_class:'GIT_SOURCE',sha256:hash(at(sourceRoot,launcher)),
+    production_preimage_sha256:hash(at(root,launcher)),production_preimage:'PRESENT'}]};
+  return {root,sourceRoot,packageRoot,bundleRoot,txRoot,configPath,launcher,config,plan,packageSpec,manifest,prefix};
+}
+
+test('Hub package plans exact merged targets and seals source paths before Native',async t=>{
+  const f=setup(t),before=hash(at(f.root,f.configPath));
+  const result=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{});
+  assert.equal(result.rows.length,10);assert.equal(result.payloads.length,9);
+  assert.equal(hash(at(f.root,f.configPath)),before);
+  assert.match(result.bytes.toString(),/Unrelated = 'keep'/);
+  assert.match(result.bytes.toString(),/PersistentAgentServiceMapAllowlist = @\('prontera','g8l_hub'\)/);
+  assert.match(result.bytes.toString(),/PersistentAgentServiceNpcAllowlist = @\('old_npc','G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage'\)/);
+  assert.match(result.bytes.toString(),/PersistentAgentRefineNpcAllowlist = @\('Hollgrehenn','G8L_HubRefine'\)/);
+  assert.equal([...result.bytes.toString().matchAll(/\b501\b/g)].length,1);
+  assert.equal(result.rows.filter(x=>x.preimage_sha256===null).length,4);
+  put(f.bundleRoot,'payload/'+f.launcher,'new-launcher');
+  sealRolloverConfigPayloads(f.bundleRoot,result);
+  for(const row of result.rows)assert.equal(hash(at(f.bundleRoot,row.source)).toLowerCase(),row.sha256.toLowerCase());
+  assert.equal(verifyKrmConfigSourcePaths(result.rows,f.packageSpec),true);
+  assert.throws(()=>verifyKrmConfigSourcePaths(result.rows.map((r,i)=>i===2
+    ? {...r,source:'config/unreviewed.txt'}:r),f.packageSpec),/KRM_CONFIG_SOURCE_PATH_INVALID/);
+  const manifest=JSON.parse(fs.readFileSync(at(f.packageRoot,'manifest.json'),'utf8'));
+  copyVerified(at(f.packageRoot,'manifest.json'),at(f.bundleRoot,'hub-package/manifest.json'),
+    f.packageSpec.manifest_sha256);
+  const sealed={schema_version:'krm-hub-package-seal-v1',manifest:{path:'hub-package/manifest.json',
+    sha256:f.packageSpec.manifest_sha256},files:manifest.files.map(row=>{
+      const destination='hub-package/'+row.path;
+      copyVerified(at(f.packageRoot,row.path),at(f.bundleRoot,destination),row.sha256);
+      return {path:destination,sha256:row.sha256};
+    })};
+  assert.equal(verifyKrmHubSealedPackage(f.bundleRoot,sealed,f.packageSpec),true);
+  fs.appendFileSync(at(f.bundleRoot,sealed.files[0].path),'drift');
+  assert.throws(()=>verifyKrmHubSealedPackage(f.bundleRoot,sealed,f.packageSpec),
+    /KRM_HUB_SEALED_SOURCE_CHANGED/);
+  assert.equal(fs.existsSync(at(f.root,f.prefix+'npc/g8l_service_hub.conf')),false);
+});
+
+test('Hub config stage copies every sealed file and marks new paths for removal',async t=>{
+  const f=setup(t),result=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{});
+  put(f.bundleRoot,'payload/'+f.launcher,'new-launcher');sealRolloverConfigPayloads(f.bundleRoot,result);
+  const rollback=rolloverRollback({bundle:{release:{web_sha:'w',native_sha:'n'},native:[]},
+    predecessor:{journal:{path:'old/journal.json',sha256:'a'.repeat(64)},bundle_sha256:'b'.repeat(64)}},f.manifest,result);
+  assert.equal(rollback.config_preimages.filter(x=>x.action==='REMOVE_CREATED_PATH').length,4);
+  for(const row of rollback.config_preimages.filter(x=>x.action==='RESTORE_PREIMAGE')) {
+    row.backup_path='transaction/rollback/'+row.path;
+    put(f.root,row.backup_path,fs.readFileSync(at(f.root,row.path)));
+  }
+  writeNew(at(f.root,'transaction/rollback.json'),rollback);
+  writeNew(at(f.root,'transaction/journal.json'),{rollback:reference(f.root,at(f.root,'transaction/rollback.json'))});
+  const ctx={root:f.root,txRoot:f.txRoot,bundleRoot:f.bundleRoot,transactionId:'hub-fixture',
+    bundle:{config:result.rows,config_identity_sha256:krmDigest(JSON.stringify(result.rows))},assertOwned:()=>{}};
+  const actual=await applyRolloverConfig(ctx);
+  assert.equal(actual.files.length,10);
+  for(const row of result.rows)assert.equal(hash(at(f.root,row.path)).toLowerCase(),row.sha256.toLowerCase());
+  assert.ok(fs.readFileSync(at(f.root,f.prefix+'db/import/map_cache.dat')).includes(Buffer.from('old_map')));
+  assert.ok(fs.readFileSync(at(f.root,f.prefix+'db/import/map_cache.dat')).includes(Buffer.from('g8l_hub')));
+  assert.match(fs.readFileSync(at(f.root,f.prefix+'npc/scripts_custom.conf'),'utf8'),/npc: npc\/custom\/old.txt\r\nimport: npc\/g8l_service_hub.conf/);
+});
+
+test('interrupted multi-file config keeps the exact partial state for explicit recovery',async t=>{
+  const f=setup(t),result=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{});
+  put(f.bundleRoot,'payload/'+f.launcher,'new-launcher');sealRolloverConfigPayloads(f.bundleRoot,result);
+  const rollback={config_preimages:result.rows.map(r=>({path:r.path,sha256:r.preimage_sha256,
+    action:r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'}))};
+  for(const row of rollback.config_preimages.filter(x=>x.action==='RESTORE_PREIMAGE')) {
+    row.backup_path='transaction/rollback/'+row.path;
+    put(f.root,row.backup_path,fs.readFileSync(at(f.root,row.path)));
+  }
+  writeNew(at(f.root,'transaction/rollback.json'),rollback);
+  writeNew(at(f.root,'transaction/journal.json'),{rollback:reference(f.root,at(f.root,'transaction/rollback.json'))});
+  const ctx={root:f.root,txRoot:f.txRoot,bundleRoot:f.bundleRoot,transactionId:'hub-interrupted',
+    bundle:{config:result.rows,config_identity_sha256:krmDigest(JSON.stringify(result.rows))},assertOwned:()=>{}};
+  await assert.rejects(applyRolloverConfig(ctx,point=>{
+    if(point==='config:file:6')throw Error('FIXTURE_INTERRUPTION');
+  }),/FIXTURE_INTERRUPTION/);
+  for(const row of result.rows.slice(0,7))
+    assert.equal(hash(at(f.root,row.path)).toLowerCase(),row.sha256.toLowerCase());
+  for(const row of result.rows.slice(7))assert.equal(fs.existsSync(at(f.root,row.path)),false);
+  assert.equal(rollback.config_preimages[6].action,'REMOVE_CREATED_PATH');
+  assert.equal(rollback.config_preimages[6].backup_path,undefined);
+});
+
+test('Hub admission fails closed on package, map, target and preimage drift',t=>{
+  const f=setup(t);
+  const expectFailure=(change,pattern)=>{
+    const restore=change();assert.throws(()=>prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{}),pattern);restore();
+  };
+  expectFailure(()=>{const old=f.packageSpec.targets[0].sha256;f.packageSpec.targets[0].sha256='0'.repeat(64);
+    return ()=>f.packageSpec.targets[0].sha256=old;},/KRM_HUB_TARGET_HASH_CHANGED/);
+  expectFailure(()=>{const file=at(f.packageRoot,'service-item-ids.txt'),old=fs.readFileSync(file);
+    fs.appendFileSync(file,',999');return ()=>fs.writeFileSync(file,old);},/KRM_HUB_SOURCE_CHANGED/);
+  expectFailure(()=>{const file=at(f.root,f.prefix+'db/import/map_index.txt'),old=fs.readFileSync(file);
+    fs.writeFileSync(file,'g8l_hub\t1990\n');return ()=>fs.writeFileSync(file,old);},/KRM_HUB_MAP_INDEX_COLLISION/);
+  expectFailure(()=>{const file=at(f.root,f.prefix+'db/import/map_cache.dat'),old=fs.readFileSync(file);
+    fs.writeFileSync(file,cache('g8l_hub'));return ()=>fs.writeFileSync(file,old);},/KRM_HUB_MAP_CACHE_COLLISION/);
+  expectFailure(()=>{const file=at(f.root,f.configPath),old=fs.readFileSync(file);
+    fs.appendFileSync(file,'unreviewed');return ()=>fs.writeFileSync(file,old);},/KRM_CONFIG_SOURCE_OR_PREIMAGE_CHANGED/);
+});
