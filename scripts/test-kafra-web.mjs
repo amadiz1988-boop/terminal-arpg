@@ -107,9 +107,12 @@ test('actual enqueue function binds owner, deduplicates before stale-readback ch
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   const start = source.indexOf('async function queueOwnershipCommand(');
   const body = source.slice(start, source.indexOf('\n}', start) + 2);
+  const coreStart = source.indexOf('async function queueServiceEntryCommand(');
+  const core = source.slice(coreStart, source.indexOf('\n}', coreStart) + 2);
+  assert.ok(coreStart >= 0);
   const s = snapshot(), p = intent(s); let row = null, reads = 0, inserts = 0;
   class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
-  const enqueue = runInNewContext(`(${body})`, { Number, String, JSON, Set, HttpError,
+  const enqueue = runInNewContext(`${core}\n(${body})`, { Number, String, JSON, Set, HttpError,
     farmOperations: { assertCurrent() {}, recordActivation() { throw new Error('unexpected farm activation'); } },
     ownershipActions: new Set(['service_storage_deposit','service_storage_withdraw']), rolloutGatedActions: new Set(),
     runtimeMode: 'isolated-test', isKafraAction, normalizeKafraPayload, validateKafraSelection, createHash, randomUUID,

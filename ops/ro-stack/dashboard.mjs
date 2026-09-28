@@ -1,4 +1,5 @@
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
+import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {
   createHmac,
@@ -885,6 +886,8 @@ class HttpError extends Error {
     this.retryAfter = retryAfter;
   }
 }
+
+const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
 
 const secrets = JSON.parse(
   await readFile(join(runtime, 'secrets.json'), 'utf8'),
@@ -3991,6 +3994,59 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
 // ---------------------------------------------------------------------------
 
 
+async function queueServiceEntryCommand(
+  account,
+  charId,
+  body,
+  serverResolvedPayload = null,
+) {
+  farmOperations.assertCurrent();
+  if (!account || !Number.isSafeInteger(Number(account.accountId)) || Number(account.accountId) <= 0)
+    throw new HttpError(401, 'login_required');
+  if (!Number.isSafeInteger(charId) || charId <= 0 || Number(account.characterId) !== charId)
+    throw new HttpError(403, 'ownership_conflict');
+  let payload;
+  try { payload = JSON.stringify(serviceEntryPayload(body)); }
+  catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID'); }
+  // Service entry has no caller-resolved route or other trusted payload escape.
+  if (serverResolvedPayload !== null)
+    throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID');
+  const accountId = Number(account.accountId);
+  const commandId = body.commandId.toLowerCase();
+  const payloadHash = createHash('sha256')
+    .update(`service_enter\0${charId}\0${body.expectedRevision}\0${payload}`).digest('hex');
+  return serviceEntryAdmission.run({ accountId, charId, commandId, payloadHash }, async () => {
+    // Check replay before current revision/cooldown: a receipt remains readable
+    // after the original command advances revision or consumes its cooldown.
+    const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${accountId} LIMIT 1;`);
+    if (existingHash) {
+      if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
+      return getOwnershipCommand(account, charId, commandId);
+    }
+    const ownership = await getOwnershipStatus(account, charId);
+    if (ownership.owner !== SERVER_AGENT_OWNER || ownership.ownershipState !== SERVER_AGENT_OWNER || !ownership.agentEnabled)
+      throw new HttpError(409, 'agent_not_owner');
+    if (ownership.revision !== body.expectedRevision)
+      throw new HttpError(409, 'stale_revision');
+    // Account-wide, across all service kinds/characters, including after a
+    // Dashboard restart. Unknown statuses fail closed; no age-out of pending.
+    const scope = `FROM persistent_agent_state s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id WHERE s.account_id=${accountId} AND c.action='service_enter'`;
+    const pending = await sql(`SELECT c.command_id ${scope} AND c.command_status NOT IN ('CONFIRMED','REJECTED','CANCELLED') LIMIT 1;`);
+    if (pending) throw new HttpError(429, 'SERVICE_ENTRY_BUSY', 1);
+    // Native acceptance can follow request time. The later trusted timestamp
+    // is conservative relative to Native's accepted_at cooldown authority.
+    const lastEntryAt = 'GREATEST(c.requested_at,COALESCE(c.accepted_at,c.requested_at))';
+    const retryAfter = await sql(`SELECT GREATEST(1,CEIL(TIMESTAMPDIFF(MICROSECOND,CURRENT_TIMESTAMP(3),DATE_ADD(${lastEntryAt},INTERVAL ${ENTRY_COOLDOWN_MS * 1000} MICROSECOND))/1000000)) ${scope} AND ${lastEntryAt} > DATE_SUB(CURRENT_TIMESTAMP(3),INTERVAL ${ENTRY_COOLDOWN_MS * 1000} MICROSECOND) ORDER BY ${lastEntryAt} DESC LIMIT 1;`);
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      if (!Number.isSafeInteger(seconds) || seconds < 1)
+        throw new HttpError(503, 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE');
+      throw new HttpError(429, 'SERVICE_ENTRY_COOLDOWN', seconds);
+    }
+    return queueOwnershipCommand(account, charId, body, null, null, serviceEntryAdmission);
+  });
+}
+
 async function getOwnershipCommand(account, charId, commandId) {
   if (
     Number(account.characterId) !== charId ||
@@ -4029,7 +4085,12 @@ async function queueOwnershipCommand(
   body,
   serverResolvedPayload = null,
   resolvedFarmActivation = null,
+  serviceEntryPermit = null,
 ) {
+  // Only the private admission instance can re-enter after admission. Request
+  // JSON cannot supply this object; all canonical checks below still execute.
+  if (body?.action === 'service_enter' && serviceEntryPermit !== serviceEntryAdmission)
+    return queueServiceEntryCommand(account, charId, body, serverResolvedPayload);
   farmOperations.assertCurrent();
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict');
@@ -5001,6 +5062,12 @@ function publicErrorMessage(error) {
     'invalid_command_id',
     'ownership_not_found',
     'command_not_found',
+    'SERVICE_ENTRY_BUSY',
+    'SERVICE_ENTRY_COOLDOWN',
+    'SERVICE_ENTRY_RATE_LIMIT',
+    'SERVICE_ENTRY_CAPACITY',
+    'SERVICE_ENTRY_ADMISSION_UNAVAILABLE',
+    'SERVICE_ENTRY_INTENT_INVALID',
     'rollout_disabled',
     'rollout_not_allowlisted',
     'rollout_schema_unavailable',

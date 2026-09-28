@@ -1,5 +1,16 @@
 # 目前狀態
 
+## 2026-09-28 G8L-24 API 防濫用來源候選
+
+已認證的同帳號三種服務共用准入鎖與 8000ms 節流；不同 commandId 並行請求
+會被拒絕，相同 ID 與相同 payload 取得既有結果。持久化 pending／requested_at／
+accepted_at 核對在 Dashboard 重啟後仍保留，429 帶 Retry-After。
+記憶體最多 1024 帳號、64 同時操作與每帳號每窗口 8 次請求，並限制同 ID 等待者。
+原始 ownership、revision、rollout、payload hash 與 Native authority 持續生效。
+Parent 合併 KRM、服務入口、防濫用與 Combat 投影測試 166/166 PASS。
+實際隔離 Browser 已確認完整影片、三入口鎖定與播放失敗同命令重試；這些證據
+不代表 Production 驗收或壓力測試。Native 持久化准入與最後部署仍待完成。
+
 ## 2026-09-28 G8L-24 完整動畫與重複觸發防護補充
 
 依使用者追加要求，三個服務共用同一進行中入口鎖。動畫與抵達尚未全部完成時，
