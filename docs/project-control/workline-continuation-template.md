@@ -1,10 +1,10 @@
 # WORKLINE_CONTINUATION_TEMPLATE_V1
 
 STATUS: CANONICAL
-REVISION: V1.2 (user relay minimization; V1 template identifier retained; Baton contract unchanged)
+REVISION: V1.3 (Linear tracking plane; V1 template identifier retained; Baton contract unchanged)
 
 POLICY AUTHORITY:
-AGENTS.md / PC-DISPATCH-STANDARD-v1.3
+AGENTS.md / PC-DISPATCH-STANDARD-v1.4
 
 PURPOSE:
 Canonical structure for continuing an existing workline
@@ -189,6 +189,57 @@ change to frozen UI; an architecture boundary change; a security boundary change
 scope expansion; an irreversible or destructive Production or database decision;
 a source-authority conflict; a choice among valid product options; explicit human
 visual or gameplay acceptance; a Worker handoff that cannot obtain ACK.
+
+---
+
+## 0C. LINEAR_TRACKING_PLANE_V1
+
+Inherit AGENTS.md LINEAR_TRACKING_PLANE_V1. Linear projects the existing Baton
+and Project Control state. It does not grant source, release, Production, or
+Baton authority, and it does not schedule work.
+
+```text
+LINEAR_ROLE = TRACKING_PLANE_ONLY
+LINEAR_SYNC = CURRENT / DEFERRED
+WORKLINE_ID =
+OWNER =
+PARENT_WORKLINE =
+CURRENT_PHASE =
+CURRENT_BATON_OWNER =
+SOURCE_SHA_OR_CHECKPOINT =
+LAST_CONFIRMED_GOOD =
+FIRST_BROKEN_TRANSITION =
+BLOCKER =
+PRODUCTION_TOUCHED =
+HANDOFF_ID =
+HANDOFF_FROM =
+HANDOFF_TO =
+HANDOFF_STATUS =
+ACK_ID =
+LINEAR_ISSUE =
+```
+
+Status projection:
+
+```text
+WORKING → Working
+WAITING_ACK → Waiting ACK
+WAITING_DECISION → Waiting Decision
+STANDBY → Standby
+FINAL_RETURN_PENDING → Review / Return Pending
+FINAL_RETURN_ACKED → Done
+```
+
+Update Linear owner and active workline state only after durable COMMIT.
+RECEIVER_ACK leaves the sender as owner. Done requires submitted FINAL_RETURN,
+PROJECT_CONTROL_ACK_RECEIVED = YES, and disposition ACCEPT. A manual Linear Done
+move does not complete the workline. REJECT and SUPERSEDE do not mark Done.
+
+Keep full evidence in Git, canonical docs, Baton ledger evidence, and deployment
+receipts. Linear keeps the summary, link, and checkpoint. A note under
+docs/project-control/inbox/ may link to those copies and is not a second ledger.
+When the Linear connector or API is unavailable, continue Git, Baton, and durable
+evidence with LINEAR_SYNC = DEFERRED.
 
 ---
 
@@ -864,7 +915,8 @@ PLAYER_FLOW_EQUIVALENCE
 
 ```text
 TEMPLATE = WORKLINE_CONTINUATION_TEMPLATE_V1
-REVISION = V1.2
+REVISION = V1.3
+LINEAR_TRACKING_PLANE = V1
 USER_RELAY_MINIMIZATION = V1
 BATON_CONTRACT = UNCHANGED
 ```

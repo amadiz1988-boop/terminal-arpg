@@ -451,3 +451,22 @@ Chat 仍只作通知。HANDOFF_ID、RETURN_ID、dedupe、retry、ACTIVE_BATON_OW
 
 Parent 對已確定產品決策、authority 與 scope 的 bounded child 派工，仍須建立正式 task 或完成本協議 handoff。
 Child PASS 不關閉 Parent，也不略過 Parent evidence 與 PROJECT_CONTROL_ACK。
+
+## 14. Linear tracking compatibility
+
+LINEAR_TRACKING_PLANE_V1 只把本協議的 durable state 投影到 Linear。
+它不修改第 4 到第 7 節，也不建立第二個 scheduler、ledger 或 ACK。
+
+Linear issue 記錄 WORKLINE_ID、OWNER、PARENT_WORKLINE、CURRENT_PHASE、CURRENT_BATON_OWNER、SOURCE_SHA_OR_CHECKPOINT、LAST_CONFIRMED_GOOD、FIRST_BROKEN_TRANSITION、BLOCKER、PRODUCTION_TOUCHED。
+交接另記錄 HANDOFF_ID、HANDOFF_FROM、HANDOFF_TO、HANDOFF_STATUS、ACK_ID。
+這些欄位是摘要。owner 與 epoch 仍以 ledger CAS 為準。
+
+WAITING_ACK 表示 OFFERED 且尚未有 durable RECEIVER_ACK。RECEIVER_ACK 不改變 owner。
+只有 durable COMMIT receipt 之後，才把 Linear 的 owner 與 active workline state 改成收方。
+FINAL_RETURN_PENDING 對應 RETURN_PENDING。
+Linear Done 只投影 durable PROJECT_CONTROL_ACK disposition ACCEPT。
+手動把 issue 移到 Done、REJECT 與 SUPERSEDE 都不產生 terminal ACK。
+
+完整證據留在 Git、canonical docs、本 ledger evidence 與 deployment receipts。
+Linear 保存摘要、連結與 checkpoint。docs/project-control/inbox/ 的 Git tracked 連結從屬於這些證據。
+Linear connector 或 API 不可用時，本協議流程繼續，LINEAR_SYNC = DEFERRED。

@@ -26,7 +26,7 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 
 ## Project Control Dispatch Standard
 
-版本：`PC-DISPATCH-STANDARD-v1.3`
+版本：`PC-DISPATCH-STANDARD-v1.4`
 
 完整的 Project Control 回覆、A～E 狀態表、模型／Fast 欄位、平行派工、
 Browser acceptance、真實使用者 evidence 與 Git checkpoint 操作規則，見
@@ -40,9 +40,10 @@ Baton ownership、ACK、handoff、return 與 durable evidence 的唯一契約：
 commit 轉移 ownership 並增加 epoch。FINAL_RETURN 需 durable PC ACK 才可關閉；
 DECISION_REQUEST 保留 owner，依明列的合法獨立步驟繼續。Chat 僅作通知。
 `ACTIVE_BATON_OWNER_COUNT = 1` 適用於每個非 terminal task，terminal task 為 0。
-現行 response protocol 與兩份 workline template 的 Baton 修訂版為 V1.1，
-使用者轉述精簡的附加修訂為 V1.2。檔名維持原路徑；模板識別符 V1 保留為相容入口。
-Baton 狀態機、ACK、COMMIT、dedupe 與 retry 不因精簡使用者回覆而改變。
+現行 response protocol 與兩份 workline template 的 Baton 修訂版為 V1.1。
+使用者轉述精簡與 Linear tracking plane 是附加修訂。
+目前 template REVISION = V1.3，response protocol = V1.3。檔名與模板識別符 V1 維持不變。
+Baton 狀態機、ACK、COMMIT、dedupe 與 retry 不因使用者回覆精簡或 Linear 追蹤而改變。
 
 ### USER_RELAY_MINIMIZATION_V1
 
@@ -79,9 +80,44 @@ PARENT_OWNS_BOUNDED_CHILD = YES
 
 回到 Project Control 或使用者的事項限於：新產品決策、已封版 UI 必須改變、architecture boundary 改變、security boundary 改變、scope expansion、不可逆或 destructive Production／DB 決策、source authority 衝突、多個合理產品方案需選擇、明確要求使用者目視或 gameplay 驗收、Worker-to-Worker handoff 最終無法取得 ACK。
 
+### LINEAR_TRACKING_PLANE_V1
+
+```text
+LINEAR_ROLE = TRACKING_PLANE_ONLY
+LINEAR_IS_SOURCE_AUTHORITY = NO
+LINEAR_IS_RELEASE_AUTHORITY = NO
+LINEAR_IS_PRODUCTION_AUTHORITY = NO
+LINEAR_IS_BATON_AUTHORITY = NO
+LINEAR_IS_SECOND_SCHEDULER = NO
+```
+
+每個 substantial workline 建立或對應一個 Linear issue。issue 至少記錄 WORKLINE_ID、OWNER、PARENT_WORKLINE、CURRENT_PHASE、CURRENT_BATON_OWNER、SOURCE_SHA_OR_CHECKPOINT、LAST_CONFIRMED_GOOD、FIRST_BROKEN_TRANSITION、BLOCKER、PRODUCTION_TOUCHED。交接期間另記錄 HANDOFF_ID、HANDOFF_FROM、HANDOFF_TO、HANDOFF_STATUS、ACK_ID。
+
+Linear 呈現既有治理狀態，包含 workline、owner、phase、blocker、status、parent/child 與可見性。Git、canonical docs、Baton ledger evidence 與 deployment receipts 保存完整證據。Linear 只保存摘要、連結與 checkpoint。`docs/project-control/inbox/` 若存放 Git tracked 摘要連結，仍從屬於上述證據，不構成第二份 ledger。
+
+狀態只依 durable Baton 與 Project Control ACK 投影：
+
+```text
+WORKING → Working
+WAITING_ACK → Waiting ACK
+WAITING_DECISION → Waiting Decision
+STANDBY → Standby
+FINAL_RETURN_PENDING → Review / Return Pending
+FINAL_RETURN_ACKED → Done
+```
+
+WORKING 對應已正式派工且 execution permitted 的 ACTIVE/HELD。WAITING_ACK 對應 OFFERED 且尚未取得 durable RECEIVER_ACK。RECEIVER_ACK 之後、COMMIT 之前，owner 仍是送方，Linear active owner 不變。WAITING_DECISION 對應未完成的 DECISION_REQUEST，owner 保留。STANDBY 對應沒有正式派工、HOLD，或沒有 return/decision 的等待。FINAL_RETURN_PENDING 對應 RETURN_PENDING。FINAL_RETURN_ACKED 只對應 durable PROJECT_CONTROL_ACK disposition ACCEPT。REJECT 與 SUPERSEDE 不標 Done。
+
+手動把 Linear issue 移到 Done 不構成 Project Control 完成。Done 只在 FINAL_RETURN 已送出且 PROJECT_CONTROL_ACK_RECEIVED = YES、disposition = ACCEPT 後投影。
+
+OFFER、RECEIVER_ACK、COMMIT 完成並有 durable COMMIT receipt 後，才更新 Linear 的 owner 與 active workline state。
+
+Linear connector 或 API 不可用時，Git、Baton 與 durable evidence 繼續。該次同步記錄 LINEAR_SYNC = DEFERRED，工作不因此停止，也不另建 scheduler。
+
 最重要鐵律：
 
 - 使用者回覆使用 `USER_RELAY_MINIMIZATION_V1`。工作管理保留 A～E 六欄、模型與 1.5× Fast；完整 contract 留在 Worker 指示與 durable evidence。
+- Linear 使用 `LINEAR_TRACKING_PLANE_V1`。它只投影既有 workline 狀態；source、release、Production 與 Baton authority 維持原契約。
 - 每份派工固定使用外層 Header → 單一可複製 Worker prompt → 外層 Footer；三行 destination/model/Fast 不得進入 prompt 本體，Header/Footer 必須一致。
 - 沒有正式派工不得標 `WORKING`；FINAL_RETURN 待 ACK 顯示 `WAITING / RETURN_PENDING`，以 durable PC ACK 的 terminal disposition 判定 `CLOSED`。DECISION_REQUEST 依明列 continuation 與 durable state 判定。
 - 平行施工以不發生 file、runtime、fixture、Browser session、deploy collision 為前提。

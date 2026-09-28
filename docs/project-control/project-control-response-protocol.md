@@ -2,7 +2,7 @@
 
 Status: CANONICAL
 
-Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.3`
+Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.4`
 
 This document persists Project Control response, routing, acceptance, and
 checkpoint rules across Project Control conversations. It operationalizes
@@ -61,6 +61,40 @@ or database action, source-authority conflict, a choice among valid product
 options, explicit visual or gameplay acceptance, or a handoff that cannot obtain
 ACK. Compact wording does not change owner, epoch, HANDOFF_ID, RETURN_ID, dedupe,
 retry, RECEIVER_ACK, COMMIT or PROJECT_CONTROL_ACK.
+
+## 1B. Linear tracking plane
+
+Linear follows AGENTS.md LINEAR_TRACKING_PLANE_V1. It is a tracking projection
+of the durable workline, owner, phase, blocker, parent/child link, and status.
+Git remains source and checkpoint authority. Deployment receipts remain release
+and Production evidence. Baton Governance Protocol V1 remains ownership authority.
+Linear does not add a scheduler.
+
+```text
+WORKING → Working
+WAITING_ACK → Waiting ACK
+WAITING_DECISION → Waiting Decision
+STANDBY → Standby
+FINAL_RETURN_PENDING → Review / Return Pending
+FINAL_RETURN_ACKED → Done
+```
+
+WAITING_ACK is OFFERED before durable RECEIVER_ACK. The sender stays owner until
+durable COMMIT, and only that receipt updates the Linear owner. Done requires a
+submitted FINAL_RETURN with PROJECT_CONTROL_ACK_RECEIVED = YES and disposition
+ACCEPT. Moving the Linear issue to Done by hand leaves the Baton state unchanged.
+REJECT and SUPERSEDE stay off Done.
+
+Record WORKLINE_ID, OWNER, PARENT_WORKLINE, CURRENT_PHASE, CURRENT_BATON_OWNER,
+SOURCE_SHA_OR_CHECKPOINT, LAST_CONFIRMED_GOOD, FIRST_BROKEN_TRANSITION, BLOCKER,
+PRODUCTION_TOUCHED, and the current HANDOFF_ID, HANDOFF_FROM, HANDOFF_TO,
+HANDOFF_STATUS, and ACK_ID when a handoff exists. Store a summary and links on
+the issue. Full evidence remains in Git, canonical docs, Baton ledger evidence,
+and deployment receipts. docs/project-control/inbox/ may hold a Git-tracked link
+and is not a second ledger.
+
+If the Linear connector or API is unavailable, set LINEAR_SYNC = DEFERRED and
+continue the Git, Baton, and durable evidence flow.
 
 ## 1. Mandatory A-E footer
 
@@ -875,8 +909,8 @@ owner reassignment. Workers do not cross A-E scope on their own.
 ## 13. Versioning
 
 ```text
-PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1.2
+PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1.3
 ```
 
-Substantive future changes use `V1.3` or `V2` and update the `AGENTS.md`
+Substantive future changes use `V1.4` or `V2` and update the `AGENTS.md`
 authority pointer in the same change.

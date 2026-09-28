@@ -1,10 +1,10 @@
 # WORKLINE_DISPATCH_TEMPLATE_V1
 
 STATUS: CANONICAL
-REVISION: V1.2 (user relay minimization; V1 template identifier retained; Baton contract unchanged)
+REVISION: V1.3 (Linear tracking plane; V1 template identifier retained; Baton contract unchanged)
 
 POLICY AUTHORITY:
-AGENTS.md / PC-DISPATCH-STANDARD-v1.3
+AGENTS.md / PC-DISPATCH-STANDARD-v1.4
 
 PURPOSE:
 Canonical structure for starting a new Project Control workline.
@@ -93,6 +93,71 @@ change to frozen UI, an architecture or security boundary change, scope expansio
 an irreversible or destructive Production or database decision, a source-authority
 conflict, a choice among valid product options, explicit human visual or gameplay
 acceptance, or a Worker handoff that cannot obtain ACK.
+
+---
+
+## 0C. LINEAR_TRACKING_PLANE_V1
+
+This dispatch inherits AGENTS.md LINEAR_TRACKING_PLANE_V1.
+
+```text
+LINEAR_ROLE = TRACKING_PLANE_ONLY
+LINEAR_IS_SOURCE_AUTHORITY = NO
+LINEAR_IS_RELEASE_AUTHORITY = NO
+LINEAR_IS_PRODUCTION_AUTHORITY = NO
+LINEAR_IS_BATON_AUTHORITY = NO
+LINEAR_IS_SECOND_SCHEDULER = NO
+```
+
+A substantial workline creates or matches one Linear issue. Record:
+
+```text
+WORKLINE_ID =
+OWNER =
+PARENT_WORKLINE =
+CURRENT_PHASE =
+CURRENT_BATON_OWNER =
+SOURCE_SHA_OR_CHECKPOINT =
+LAST_CONFIRMED_GOOD =
+FIRST_BROKEN_TRANSITION =
+BLOCKER =
+PRODUCTION_TOUCHED =
+HANDOFF_ID =
+HANDOFF_FROM =
+HANDOFF_TO =
+HANDOFF_STATUS =
+ACK_ID =
+LINEAR_ISSUE =
+LINEAR_SYNC = CURRENT / DEFERRED
+```
+
+Project the durable Baton state onto Linear with this mapping only:
+
+```text
+WORKING → Working
+WAITING_ACK → Waiting ACK
+WAITING_DECISION → Waiting Decision
+STANDBY → Standby
+FINAL_RETURN_PENDING → Review / Return Pending
+FINAL_RETURN_ACKED → Done
+```
+
+WORKING means formal dispatch and ACTIVE/HELD with execution permitted.
+WAITING_ACK means OFFERED before durable RECEIVER_ACK. After RECEIVER_ACK and
+before COMMIT, the sender remains CURRENT_BATON_OWNER. Update Linear owner and
+active workline state only after a durable COMMIT receipt.
+WAITING_DECISION keeps the owner while DECISION_REQUEST is unresolved.
+STANDBY covers no formal dispatch, HOLD, or waiting without a return or decision.
+FINAL_RETURN_PENDING is RETURN_PENDING. Done requires a submitted FINAL_RETURN
+plus PROJECT_CONTROL_ACK_RECEIVED = YES and disposition ACCEPT. REJECT and
+SUPERSEDE do not mark Done. Moving a Linear issue to Done by hand does not
+complete the workline.
+
+Linear stores the summary, issue link, and checkpoint. Full evidence stays in
+Git, canonical docs, Baton ledger evidence, and deployment receipts. A Git-tracked
+note under docs/project-control/inbox/ may point at those copies and does not
+become a second ledger. If the Linear connector or API is unavailable, continue
+Git, Baton, and durable evidence, and set LINEAR_SYNC = DEFERRED.
 
 ---
 
@@ -976,7 +1041,8 @@ CONTEXT_BUDGET_VIOLATION =
 
 ```text
 TEMPLATE = WORKLINE_DISPATCH_TEMPLATE_V1
-REVISION = V1.2
+REVISION = V1.3
+LINEAR_TRACKING_PLANE = V1
 USER_RELAY_MINIMIZATION = V1
 BATON_CONTRACT = UNCHANGED
 ```
