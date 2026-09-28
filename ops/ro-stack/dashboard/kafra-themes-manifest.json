@@ -296,18 +296,18 @@
       ],
       "audio": {
         "ambient": {
-          "file": "jensen-ambient.053a762a6e271b09.wav",
-          "sha256": "053a762a6e271b095ef2342872c1d431b289d2be9d7e50e804d70797e3f1ecf4",
+          "file": "jensen-ambient.0cff67b6b08c2e54.wav",
+          "sha256": "0cff67b6b08c2e549219dac4c4726fd3457726801e6177b1f6bd18e82f588e1e",
           "bytes": 1280044,
           "format": "PCM WAV mono 32 kHz 16-bit",
-          "description": "20 s gapless warehouse ambience: room tone, warm pad, sparkle chimes, wood creaks, lantern crackle"
+          "description": "20 s gapless market ambience: distant crowd murmur, vendor calls, footsteps, coin clinks, a passing cart, room reverb"
         },
         "shock": {
-          "file": "jensen-shock.a119c53c0bb959b3.wav",
-          "sha256": "a119c53c0bb959b3831807c69acd49424b1504bf9dee53005008b28e2820242f",
+          "file": "jensen-shock.404fa05ec2bf58e3.wav",
+          "sha256": "404fa05ec2bf58e323083186263d6f25b194b043badf44924b1017a13c2ca925",
           "bytes": 192044,
           "format": "PCM WAV mono 32 kHz 16-bit",
-          "description": "3 s shock hit aligned to film 5.0 s: riser, sub impact, power-up sweep, shimmer, tumbling crates"
+          "description": "3 s crowd reaction aligned to film 5.0 s: soft low thump, crowd ooh, warm applause, coin clinks"
         }
       }
     },

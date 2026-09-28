@@ -2,15 +2,11 @@
 //   0.0 to 5.0 s  ambient loop (idle, greeting wave, idle)
 //   5.0 to 8.0 s  shock segment (flash, lunge, light burst), then back to idle.
 // The shock plays once when Storage opens and again after every confirmed
-// transfer. Sound runs on Web Audio: a gapless 20 s warehouse ambience loop and
-// a one-shot shock hit, both synthesized for this theme (see manifest provenance),
-// plus the original client level-up and item-pickup effects.
+// transfer. Sound runs on Web Audio only: a gapless 20 s market ambience loop and
+// a one-shot crowd reaction, both synthesized for this theme (see manifest provenance).
 import {create,forgeSoundAllowed,forgeVolume,forgeQuake} from './krm-frozen-shared.mjs';
 export const KAFRA_FILM_TIMING=Object.freeze({loopEnd:4.92,shockAt:5.0,hitAt:5.18,shockEnd:7.35});
-// Original client effects (public/ro/client/sfx/official).
-const SHOCK_SOUND='/ro/client/sfx/official/level_up.wav';
-const TRANSFER_SOUND='/ro/client/sfx/official/item_pickup.wav';
-const AMBIENT_LEVEL=0.6,AMBIENT_DUCK=0.3,SHOCK_LEVEL=0.9,LEVEL_UP_LEVEL=0.55;
+const AMBIENT_LEVEL=0.5,AMBIENT_DUCK=0.3,SHOCK_LEVEL=0.8;
 const phoneLayout=()=>window.matchMedia('(max-width: 520px)').matches;
 const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buffers=new Map();
@@ -37,7 +33,6 @@ export function kafraFilm(pick,shakeTarget){
   video.setAttribute('aria-hidden','true');
   video.src=pick.url;video.dataset.film=pick.film.id;
   const sound=new SoundSwitch(!forgeSoundAllowed());video.sound=sound;
-  const effects=new Set();
   let mode='shock',hitDone=false,frameId=0,disposed=false;
   // ---- Web Audio: ambience loop + shock hit ----
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
@@ -74,16 +69,10 @@ export function kafraFilm(pick,shakeTarget){
     ambientGain.gain.linearRampToValueAtTime(AMBIENT_DUCK,now+0.12);
     ambientGain.gain.setValueAtTime(AMBIENT_DUCK,now+1.6);ambientGain.gain.linearRampToValueAtTime(AMBIENT_LEVEL,now+3.2);
   }
-const effect=(src,gain=1)=>{
-    if(sound.muted||!forgeSoundAllowed()||!video.isConnected)return;
-    const one=new Audio(src);one.volume=Math.min(1,forgeVolume()/0.7)*gain;effects.add(one);
-    one.addEventListener('ended',()=>effects.delete(one),{once:true});void one.play().catch(()=>{});
-  };
   const start=()=>void video.play().catch(()=>{});
   let shockAudioStarted=false;
-  video.kafraShock=(withTransfer=false)=>{
+  video.kafraShock=()=>{
     mode='shock';hitDone=false;shockAudioStarted=false;
-    if(withTransfer)effect(TRANSFER_SOUND);
     if(video.readyState>=1)video.currentTime=KAFRA_FILM_TIMING.shockAt;
     start();
   };
@@ -95,7 +84,7 @@ const effect=(src,gain=1)=>{
     if(mode==='ambient'&&now>=KAFRA_FILM_TIMING.loopEnd)video.currentTime=0;
     if(mode==='shock'&&!shockAudioStarted&&!video.paused&&now>=KAFRA_FILM_TIMING.shockAt&&now<KAFRA_FILM_TIMING.hitAt+0.3){shockAudioStarted=true;playShockAudio();}
     if(mode==='shock'&&!hitDone&&now>=KAFRA_FILM_TIMING.hitAt){
-      hitDone=true;effect(SHOCK_SOUND,LEVEL_UP_LEVEL);if(!reducedMotion())forgeQuake(shakeTarget,true);
+      hitDone=true;if(!reducedMotion())forgeQuake(shakeTarget,true);
     }
     video.classList.toggle('kafra-zoom',phoneLayout()&&mode==='shock'&&now>=KAFRA_FILM_TIMING.hitAt&&now<KAFRA_FILM_TIMING.shockEnd);
     frameId=requestAnimationFrame(tick);
@@ -108,8 +97,6 @@ const effect=(src,gain=1)=>{
   shakeTarget.addEventListener('animationend',event=>{if(event.target===shakeTarget)shakeTarget.classList.remove('forge-quake','forge-quake-strong');});
   video.merchantCleanup=()=>{
     disposed=true;cancelAnimationFrame(frameId);resize.disconnect();
-    for(const one of effects){one.pause();one.removeAttribute('src');one.load();}
-    effects.clear();
     try{ambientSource?.stop();}catch{/* already stopped */}
     void audio?.close().catch(()=>{});
   };

@@ -104,7 +104,7 @@ export function kafraSurface(controller,manifest){
   };
   scene.render=(state,snapshot,detail)=>{
     if(!active)return;scene.dataset.state=state;
-    if(film&&state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;film.kafraShock(true);}
+    if(film&&state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;film.kafraShock();}
     notice.textContent=states[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${reasons[detail]||detail}`;
     if(snapshot?.reason)notice.textContent=reasons[snapshot.reason]||'目前無法使用倉庫';paint();

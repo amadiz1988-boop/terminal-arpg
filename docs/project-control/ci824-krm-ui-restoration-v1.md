@@ -179,7 +179,7 @@ KAFRA_DEFAULT_THEME = JENSEN (kind=film, 12 costumes from ORIGINAL kafra_01..09,
 KAFRA_FILM = 1280x720 H.264 8 s, no audio; 0-5 s ambient loop, 5-8 s shock segment
 SHOCK_TRIGGERS = Storage open, each new CONFIRMED receipt commandId
 COSTUME_SELECTION = OPEN_EVENT_RANDOM_NO_REPEAT (theme key v2)
-SFX = public/ro/client/sfx/official level_up.wav, item_pickup.wav (sound toggle gated)
+SFX = superseded by synthesized market audio below
 PROVENANCE = kafra-themes-manifest.json JENSEN.provenance; private source Pictures/ROIMG/kafra/JENSEN_FILM
 MEDIA_HTTP = content-hash Jensen URLs served video/mp4 + Range via service-entry-media-http.mjs
 TRANSACTION_AUTHORITY_CHANGED = NO
@@ -189,8 +189,9 @@ PRODUCTION = NOT_DEPLOYED
 
 2026-09-28 補充：環境音
 ```text
-KAFRA_AMBIENT = Web Audio gapless 20 s loop (room tone, warm pad, chimes, wood creaks, lantern crackle)
-KAFRA_SHOCK_AUDIO = synthesized 3 s hit aligned to film 5.0 s; ambience ducks during shock
+KAFRA_AMBIENT = Web Audio gapless 20 s market loop (distant crowd murmur, vendor calls, footsteps, coin clinks, passing cart)
+KAFRA_SHOCK_AUDIO = synthesized 3 s crowd reaction (soft thump, ooh, applause) aligned to film 5.0 s; ambience ducks
+KAFRA_RO_SFX = NONE (user removed level_up and item_pickup)
 KAFRA_FILM_ELEMENT = always muted; sound toggle controls ambience and effects
 AUDIO_PROVENANCE = locally synthesized, no third-party recordings
 ```
