@@ -286,3 +286,27 @@ SKILL_CONDITION_GATE. Input: a skill entry with State, Target, Rate, Cooldown an
 | @autopilot | 93c7507c (base 752d3143) | 2026-09-28 | sc->data[] API, MAX_WALKPATH, 2019 skill data | YES for code, NO for contracts |
 | AzzyAI | dc014477 | 2026-09-28 | client-side only | YES (2020, unmaintained) |
 | AzzyAI-RE | 014c3e3e | 2026-09-28 | client-side only | NO |
+
+## 9. Application to current M1 stabilization rows
+
+The mined contracts are usable now, before any autonomy work, because the M1 required closure contract in docs/openkore-reference/m1-core-hunting-closure.md already names the transitions that are unproven. Each row below pairs a PARTIAL M1 row with the source-verified floor a worker can turn into the bounded fixture that row demands. The floor is a starting value to validate against Project regression, never a value to inherit silently.
+
+| M1 row | FIRST_BROKEN_TRANSITION (closure table) | Mined floor | Fixture it enables |
+|---|---|---|---|
+| H02 Retarget | give-up reasons and TTL differ | Population Engine sticky target 2000 ms, target exclusion 500 ms after forced clear, recently_cleared_targets map, target_lost_tick; AzzyAI Unreachable counter cap | reason-specific bounded retarget proof with a typed RETARGET reason per clear |
+| H03 Same-map path | deviation and repath parity unproven | Population Engine local navigation FSM DirectAdvance, WallFollow, Recover with 16 blocked cells and expiry, path_exec_fail_count, last_move_fail cooldown, one walk per tick | bounded no-progress fixture that asserts state progression instead of blind re-walk |
+| C05 Skill fallback | no legal live hit or no-hit proof | Population Engine 70% forced basic attack, skill fail clears target after 2000 ms, SP reserve 15%, LOS gate before cast | wait, retarget or explicit fallback fixture with a deterministic branch per failure |
+| C06 Attack retry | failure reasons and limits unclassified | Population Engine attack_fail_count clear at 5, move_fail_count, last_skill_fail plus last_failed_target; @autopilot path length over 29 discarded as wall | separate approach, cast and target retry tests with explicit ceilings |
+| C07 Lost target | lost, unreachable and killed unproven | Population Engine target_lost_tick and exclusion window; AzzyAI unreachable versus killed handling in SelectEnemy | typed reason and rescan proof |
+| C08 LOS and unreachable | LOS and wall cases untested | Population Engine path_search_long pre-cast gate; @autopilot shootable and reachable split (isshootable, isreachable) | bounded legal range and LOS fixtures |
+| C13 Conditions | enabled-action predicate subset stops before command | Population Engine 35 condition families plus boolean trees; State has_target or no_target; Target self, ally or current | transport a supported condition subset and disable the remainder explicitly |
+| C19 Target priority | aggressive, party and clean priority unproven | AzzyAI priority raises when the mob is aggressive to a friend or self, tie-break by distance, kill-steal check; Population Engine Defensive mode reacts to monsters threatening party members | M1 target matrix without a monster picker |
+| R01 HP threshold | native 30/60 and stack 70/80 differ from pinned 40/100 | Population Engine non-tank flee at 30%; @autopilot HP item at 50%; AzzyAI FleeHP 20 and HealSelfHP 80 | evidence table for the accepted action-specific gate; the decision stays with Project Control |
+| R05 Recovery skill | stored self-skill row conditions stop before action | Population Engine buff maintenance recasts when the status expires (not_self_status) and reactive cast on damage | enabled-row predicate and cast effect proof |
+| R15 Retry and timeout | per-action retry ceilings unproven | Population Engine PE_SHELL_DEFER_MAX_ATTEMPTS 150 at 200 ms (about 30 s), attack timeout 4000 ms, item pick timeout 5000 ms | deterministic no-progress limit tests |
+| R16 Stuck | legal fallback and terminal state unproven | Population Engine blocked-cell memory, Recover state and walk failure cooldown; @autopilot acknowledged stuck is the negative example | no rapid identical retry and a safe terminal |
+| R19 Quarantine | safe failure terminal not covered in core flow | Population Engine typed start rejection codes (MAP_TOWN_BLOCKED, OVERWEIGHT_BLOCKED, INVALID_MAP, NOT_ACTIVE_OR_WARPING and others), manual_stop_requested, action_on_end none, return-to-savepoint or relog | explicit blocker code per terminal instead of a generic failure |
+
+Rows outside this table (world travel, supply, loot, weight, state projection, factual events) keep their existing owners; the mined sources add nothing above the Project Last-Good there.
+
+Status of the autonomy line while stabilization runs: the WORLD_OWNED Life Director V0 and PA adapter V0 PoC remain on worktree terminal-arpg-life-director-v0 at f5a30f40eaa4451776f52a96ffc2677fb5263ff0 (branch feature/world-owned-life-director-v0), unmerged and parked. Their known design corrections (interrupt ownership belongs to the PA reflex layer, GOAL_BLOCKED escalation, persisted state with revision CAS) are recorded in docs/project-control/pl-world-owned-pa-adapter-v0-results.md on that branch and are not scheduled until Project Control reopens the line.
