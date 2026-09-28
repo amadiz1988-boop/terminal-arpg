@@ -148,9 +148,15 @@
 | [Hercules autotrade primitive](https://github.com/HerculesWS/Hercules) | GPL-3.0 | 2026-07-21 | Hercules map-server / C | offline vending lifecycle 與 map quit persistence | 否 / pattern | 中 / coverage【資料不足，無法確認】 | ABI/API 漂移 | MEDIUM | B / ADOPT_PATTERN |
 | [Hercules AFK dummy player forum plugin](https://board.herc.ws/threads/plugin-for-id-not-active-be-afk-player.11312/) | Unknown | historical | Community prototype / 【資料不足，無法確認】 | 以 dummy/autotrade 模擬離線玩家 | 否 | 低 / coverage【資料不足，無法確認】 | 授權不明，禁止抄碼 | PROHIBITIVE | D / REJECT |
 | [eAthena historical source](https://github.com/eathena/eathena) | GPL-3.0 | 2014-12-20 | Historical RO emulator / C/C++ + NPC script | 歷史 lineage 與舊 packet/server patterns | 否 | 低 / 有測試資產；coverage 數值【資料不足，無法確認】 | 導入前查 CVE/lockfile/release | PROHIBITIVE | D / REJECT |
-| [rAthena server-side autopilot forum release](https://rathena.org/board/topic/119137-server-side-ai-command-autopilot/) | Unknown | historical | Community prototype / 【資料不足，無法確認】 | server-side autopilot prototype | 否 | 低 / coverage【資料不足，無法確認】 | 授權不明，禁止抄碼 | HIGH | D / REJECT |
+| [rAthena server-side autopilot forum release](https://rathena.org/board/topic/119137-server-side-ai-command-autopilot/) | GPL-3.0（SeravySensei/rathena fork，2026-09-28 補查） | 2020-09-15 | rAthena map-server / C++ | party-follower tick、danger distance、tank pull、leader follow contract | 否 / pattern | 低 / coverage【資料不足，無法確認】 | 程式碼落後 master 3175 commits、舊 status API、作者承認 stuck；code = REJECT_LEGACY | HIGH | C / ADOPT_PATTERN |
 | [rAthena auto combat showcase](https://rathena.org/board/topic/148752-showcase-auto-combat-feature-%E2%80%94-rathena-automation/) | Unknown | 2026 | Community prototype / 【資料不足，無法確認】 | 近期 server-side automation UI 與行為展示 | 否 / reference | 中 / coverage【資料不足，無法確認】 | 授權不明，禁止抄碼 | MEDIUM | C / REFERENCE_ONLY |
 | [rAthena AutoTrade2 release](https://rathena.org/board/topic/149428-release-offline-vending-system-autotrade2/) | Unknown | 2026 | Community prototype / 【資料不足，無法確認】 | NPC clone 型離線露天商店 | 否 / reference | 中 / coverage【資料不足，無法確認】 | 授權不明，禁止抄碼 | MEDIUM | C / REFERENCE_ONLY |
+| [Population Engine vendored delta](https://github.com/Flux159/ragnarokoffline.app/tree/2677ba6a24c2112118b16a4f881fa28631cf8996/third-party/population-engine) | GPL-3.0 | 2026-09-25 | rAthena map-server / C++ + YAML | fd=0 shell lifecycle（已吸收）、party companion、town life、data-driven skill policy、demand-driven population cost | 否 / pattern | 中 / upstream 有 CI build 與手動驗收紀錄 | patch 針對 Flux159 fork；無 supply、quest、自主跨圖、persistence | MEDIUM | B / ADOPT_PATTERN |
+| [AzzyAI-RE](https://github.com/AoShinRO/AzzyAI-RE) | Unknown（只允許原樣散布） | 2026-05-17 | RO client Lua（homunculus/mercenary） | per-monster tactic vector、owner-relative bounds pattern | 否 / reference | 低 / coverage【資料不足，無法確認】 | client-side，禁止抄碼 | HIGH | C / REFERENCE_ONLY |
+
+2026-09-28 增量更新（`OSS_AUTONOMOUS_CHARACTER_CAPABILITIES`）：上述三筆的原始碼、鎖定 commit、授權與能力歸屬見
+`docs/reference-mining/topics/oss-autonomous-character-capabilities.md` 與
+`docs/reference-mining/oss-autonomy-capability-matrix.yml`。autopilot 因授權已確認而自 Do-not-use list 移出；其程式碼仍為 REJECT_LEGACY。
 
 ## 7. Generic infrastructure candidates
 
@@ -209,7 +215,7 @@
 |---|---|---|
 | eAthena historical source | D / REJECT | 2014 後無有效維護，packet 與核心架構陳舊 |
 | Hercules AFK dummy player forum plugin | D / REJECT | 授權不清、dummy shortcut、缺 recovery/test |
-| rAthena server-side autopilot forum release | D / REJECT | 記錄 stuck 限制，授權不清 |
+| rAthena @autopilot 原始碼直接移植 | REJECT_LEGACY | 2019 base、舊 status API、MAX_WALKPATH 依賴、作者承認 stuck；只採 behavior contract |
 | Temporal cluster | D / REJECT | 引入獨立 workflow cluster，重複 ownership 基礎設施 |
 | 未授權 forum snippets | REJECT | Unknown license，禁止抄 code |
 | OpenKore packet-bot logic 直接入 map-server | REJECT | authority、lifecycle 與 timer 模型衝突 |

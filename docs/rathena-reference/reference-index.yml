@@ -329,3 +329,12 @@ topics:
     forum_refs: []
     project_refs: [docs/rathena-reference/debugging.md, docs/player-action-trace-foundation.md]
     authority: source-first
+  - topic: '36 SERVER-SIDE CHARACTER AI / HEADLESS SHELL'
+    keywords: [population engine, fake player, headless shell, autopilot, party companion, tank, support, follow, daily cycle, wander, chat throttle, skill policy]
+    authoritative_paths: [src/map/unit.cpp, src/map/pc.cpp, src/map/party.cpp, src/map/mob.cpp, src/map/skill.cpp, db/re/mob_skill_db.yml]
+    symbols: [unit_walktoxy, unit_walktobl, unit_attack, unit_skilluse_id, battle_check_target, pc_setnewpc, pc_setpos, map_addblock, party_search]
+    official_docs: [doc/source_doc.txt, doc/mob_skill_db.txt]
+    official_samples: [db/re/mob_skill_db.yml]
+    forum_refs: [https://rathena.org/board/topic/149283-population-engine-advance-fake-players/, https://rathena.org/board/topic/119137-server-side-ai-command-autopilot/]
+    project_refs: [docs/reference-mining/topics/oss-autonomous-character-capabilities.md, docs/reference-mining/oss-autonomy-capability-matrix.yml, docs/reference-mining/topics/rathena-server-side-autocombat.md]
+    authority: mixed
