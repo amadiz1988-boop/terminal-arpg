@@ -136,7 +136,7 @@ rollback hashes; source/path tampering; and single-runtime rejection.
 | Existing exact KRM admission and rollback contract | 46/46 PASS |
 | PowerShell payload/rollback/path/ownership fixtures | 38/38 PASS |
 | Real parent gate + canonical PowerShell integration | 3/3 PASS |
-| Native build selection and test-contract unit tests | 17/17 PASS, including 20 inspector cases |
+| Native build selection and test-contract unit tests | 20/20 PASS, including 20 inspector cases |
 | Existing Native promotion regression | 48/48 PASS |
 | Existing manifest deploy regression | 28/28 PASS |
 | Existing Native runtime adapter regression | 12/12 PASS |
@@ -148,6 +148,14 @@ External current test evidence is retained under
 The Native test-contract integration evidence is under
 `C:/Users/Administrator/.codex/artifacts/ci824-krm-test-contract-integration-20260928T032013Z/`.
 These files and synthetic acceptance records are not Production acceptance.
+
+The first fresh executor build (`ci824-krm-native-executor-build-20260928-01`)
+compiled Release x64 with zero errors and passed the corrected restart contract
+and all seven KRM programs, then correctly refused a PASS receipt because five
+harness-generated `.inc` files remained untracked. The builder now records hashes
+and removes only those five exact output paths in its fresh clone, in addition to
+its existing known compiler outputs. Tracked or unknown files are never removed.
+The failed attempt is retained unchanged; a new build is required for a receipt.
 
 PRODUCTION_TOUCHED = NO
 WEB_PRODUCT_SOURCE_CHANGED = NO

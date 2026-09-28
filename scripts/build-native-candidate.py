@@ -142,6 +142,29 @@ def run(args, cwd=ROOT, log=None):
     return r.stdout.strip()
 
 
+def remove_generated_test_outputs(src, is_krm=False):
+    # Exact output paths of the pinned harnesses, confined to the fresh clone.
+    paths = [f'tools/{folder}/out/{name}.{suffix}'
+             for folder, name in [('pa-command-contract', 'test_pa_contract'),
+                                  ('pa-fly-rejection', 'test_fly_rejection'),
+                                  ('pa-quarantine-idle-recovery', 'test_quarantine_idle_recovery'),
+                                  ('pa-recovery-policy', 'test_recovery_policy')]
+             for suffix in ['exe', 'obj']]
+    if is_krm:
+        paths.extend('tools/pa-command-contract/out/' + name for name in
+                     ['kafra-source.inc', 'merchant-source.inc', 'refine-options-types.inc',
+                      'refine-projection-source.inc', 'refine-source.inc'])
+    generated = []
+    for relative in paths:
+        p = src / relative
+        if p.exists():
+            require(p.resolve().is_relative_to(src.resolve()) and not p.is_symlink(), 'GENERATED_PATH_INVALID')
+            require(run(['git', 'ls-files', '--', relative], src) == '', 'GENERATED_PATH_TRACKED')
+            generated.append({'path': relative, 'sha256': digest(p)})
+            p.unlink()
+    return generated
+
+
 def remote_metadata():
     token = os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN')
     if not token:
@@ -227,17 +250,7 @@ def execute(args):
         results.extend(krm_results)
     # These are the only unignored outputs of the pinned canonical test programs.
     # Remove exact generated files inside this newly created clone, never source.
-    generated = []
-    for folder, name in [('pa-command-contract', 'test_pa_contract'),
-                         ('pa-fly-rejection', 'test_fly_rejection'),
-                         ('pa-quarantine-idle-recovery', 'test_quarantine_idle_recovery'),
-                         ('pa-recovery-policy', 'test_recovery_policy')]:
-        for suffix in ['exe', 'obj']:
-            p = src / 'tools' / folder / 'out' / (name + '.' + suffix)
-            if p.exists():
-                require(p.resolve().is_relative_to(src.resolve()) and not p.is_symlink(), 'GENERATED_PATH_INVALID')
-                generated.append({'path': p.relative_to(src).as_posix(), 'sha256': digest(p)})
-                p.unlink()
+    generated = remove_generated_test_outputs(src, is_krm)
     require(run(['git', 'status', '--porcelain=v1', '--untracked-files=all'], src) == '', 'SOURCE_NOT_CLEAN_AFTER_BUILD')
     require(run(['git', 'rev-parse', 'HEAD'], src) == args.sha, 'SOURCE_SHA_CHANGED')
     artifacts = [{'path': name + '-server.exe', 'sha256': digest(src / (name + '-server.exe'))}

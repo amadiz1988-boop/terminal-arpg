@@ -273,5 +273,38 @@ console.log(JSON.stringify({passed:cases.length}));
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {'passed': 20})
 
+class GeneratedHarnessCleanup(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.source = Path(self.temp.name) / 'source'
+        self.output = self.source / 'tools/pa-command-contract/out'
+        self.output.mkdir(parents=True)
+        self.names = ['kafra-source.inc', 'merchant-source.inc', 'refine-options-types.inc',
+                      'refine-projection-source.inc', 'refine-source.inc']
+        for name in self.names + ['unrecognized.inc']:
+            (self.output / name).write_bytes(('generated ' + name).encode())
+
+    def test_exact_krm_outputs_recorded_and_removed_unknown_preserved(self):
+        with patch.object(builder, 'run', return_value=''):
+            records = builder.remove_generated_test_outputs(self.source, True)
+        self.assertEqual(len(records), 5)
+        self.assertEqual({Path(r['path']).name for r in records}, set(self.names))
+        self.assertTrue(all(len(r['sha256']) == 64 for r in records))
+        self.assertTrue((self.output / 'unrecognized.inc').exists())
+        self.assertTrue(all(not (self.output / name).exists() for name in self.names))
+
+    def test_legacy_build_does_not_remove_krm_outputs(self):
+        with patch.object(builder, 'run', return_value=''):
+            self.assertEqual(builder.remove_generated_test_outputs(self.source), [])
+        self.assertTrue(all((self.output / name).exists() for name in self.names))
+
+    def test_tracked_source_never_removed(self):
+        with patch.object(builder, 'run', return_value='tools/pa-command-contract/out/kafra-source.inc'):
+            with self.assertRaisesRegex(ValueError, 'GENERATED_PATH_TRACKED'):
+                builder.remove_generated_test_outputs(self.source, True)
+        self.assertTrue(all((self.output / name).exists() for name in self.names))
+
+
 if __name__ == '__main__':
     unittest.main()
