@@ -324,11 +324,17 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline) {
     'KRM_CONFIG_SOURCE_OR_PREIMAGE_CHANGED');
   if(c.mode==='ADOPT') {
     const b=baseline?.bundle,rows=b?.config,launcher=manifest.files.find(r=>r.path===c.launcher_path);
-    check(rows?.length===2 && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(rows))) &&
+    // A Hub-applied predecessor carries its eight Hub targets. Adoption keeps
+    // those exact applied bytes; the contract must pin each as its own preimage.
+    const hub=KRM.rollover.hub_package,targets=hub?HUB_TARGETS:[];
+    check(rows?.length===2+targets.length && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(rows))) &&
       rows[0].path===c.path && sameHash(rows[0].sha256,c.sha256) && sameHash(c.sha256,c.preimage_sha256) &&
       rows[1].path===c.launcher_path && sameHash(rows[1].sha256,c.launcher_sha256) &&
       launcher?.source_class==='GIT_SOURCE' && sameHash(launcher.sha256,c.launcher_sha256) &&
-      sameHash(launcher.production_preimage_sha256,c.launcher_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
+      sameHash(launcher.production_preimage_sha256,c.launcher_sha256) &&
+      (!hub || equal(hub.targets?.map(x=>x.path),HUB_TARGETS) && rows.slice(2).every((r,i)=>
+        r.path===HUB_TARGETS[i] && sameHash(r.sha256,hub.targets[i].sha256) &&
+        sameHash(hub.targets[i].preimage_sha256,hub.targets[i].sha256))),'KRM_CONFIG_ADOPTION_CHANGED');
     assertFiles(root,rows);
     return {bytes:input,rows:structuredClone(rows),mode:'ADOPT',evidence:{pass:true,mode:'ADOPT',
       unchanged_bytes_preserved:true,config_identity_sha256:b.config_identity_sha256,
@@ -386,7 +392,8 @@ export function rolloverRollback(baseline,manifest,config) {
     web_preimages:manifest.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256,
       action:r.production_preimage==='ABSENT'?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
     config_preimages:config.rows.map(r=>({path:r.path,sha256:config.mode==='ADOPT'?r.sha256:r.preimage_sha256,
-      action:r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
+      // Adopted rows are already the predecessor's applied state; rollback restores them.
+      action:config.mode!=='ADOPT' && r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
     sql:KRM.rollback.sql,sql_paths:KRM.sql.map(r=>r.path),automatic_destructive_sql:false,lease_release:KRM.rollback.lease_release,
     ...(retained?{additive_sql_retention:retained}:{})};
 }

@@ -148,6 +148,42 @@ test('interrupted multi-file config keeps the exact partial state for explicit r
   assert.equal(rollback.config_preimages[6].backup_path,undefined);
 });
 
+test('Hub-applied predecessor config is adopted without replay and rollback retains its Hub files',t=>{
+  const f=setup(t),applied=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{});
+  // Model the governed predecessor that already applied the Hub config stage.
+  const bytes=new Map(applied.payloads.map(x=>[x.source,x.bytes]));
+  for(const row of applied.rows)put(f.root,row.path,row.path===f.launcher?'new-launcher':bytes.get(row.source));
+  for(const row of applied.rows)assert.equal(hash(at(f.root,row.path)).toLowerCase(),row.sha256.toLowerCase());
+  const previous={config:applied.rows,config_identity_sha256:krmDigest(JSON.stringify(applied.rows))};
+  const applyConfig=KRM.rollover.config,appliedTargets=structuredClone(f.packageSpec.targets);
+  const adopt=()=>{
+    KRM.rollover={...KRM.rollover,config:{...applyConfig,mode:'ADOPT',preimage_sha256:applyConfig.sha256},
+      hub_package:{...f.packageSpec,targets:appliedTargets.map(x=>({...x,preimage_sha256:x.sha256}))}};
+  };
+  adopt();
+  const manifest={files:[{...f.manifest.files[0],production_preimage_sha256:hash(at(f.root,f.launcher))}]};
+  const before=applied.rows.map(r=>hash(at(f.root,r.path)));
+  const adopted=prepareRolloverConfig(f.root,f.sourceRoot,manifest,{bundle:previous});
+  assert.equal(adopted.mode,'ADOPT');assert.deepEqual(adopted.rows,applied.rows);assert.equal(adopted.payloads,undefined);
+  assert.deepEqual(applied.rows.map(r=>hash(at(f.root,r.path))),before);
+  const rollback=rolloverRollback({bundle:{release:{web_sha:'w',native_sha:'n'},native:[]},
+    predecessor:{journal:{path:'old/journal.json',sha256:'a'.repeat(64)},bundle_sha256:'b'.repeat(64)}},manifest,adopted);
+  assert.equal(rollback.config_preimages.length,10);
+  assert.ok(rollback.config_preimages.every((x,i)=>x.action==='RESTORE_PREIMAGE' &&
+    x.sha256.toLowerCase()===applied.rows[i].sha256.toLowerCase()));
+  // Unpinned applied preimages, a missing Hub row or live drift all fail closed.
+  KRM.rollover.hub_package.targets[4].preimage_sha256=null;
+  assert.throws(()=>prepareRolloverConfig(f.root,f.sourceRoot,manifest,{bundle:previous}),/KRM_CONFIG_ADOPTION_CHANGED/);
+  adopt();
+  const short={config:applied.rows.slice(0,2),config_identity_sha256:krmDigest(JSON.stringify(applied.rows.slice(0,2)))};
+  assert.throws(()=>prepareRolloverConfig(f.root,f.sourceRoot,manifest,{bundle:short}),/KRM_CONFIG_ADOPTION_CHANGED/);
+  const hubFile=at(f.root,f.prefix+'npc/g8l_service_hub.conf'),old=fs.readFileSync(hubFile);
+  fs.appendFileSync(hubFile,'drift');
+  assert.throws(()=>prepareRolloverConfig(f.root,f.sourceRoot,manifest,{bundle:previous}));
+  fs.writeFileSync(hubFile,old);
+  assert.equal(prepareRolloverConfig(f.root,f.sourceRoot,manifest,{bundle:previous}).mode,'ADOPT');
+});
+
 test('Hub admission fails closed on package, map, target and preimage drift',t=>{
   const f=setup(t);
   const expectFailure=(change,pattern)=>{
