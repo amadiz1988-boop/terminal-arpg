@@ -14,5 +14,10 @@ export async function readRefineSnapshot(account,{sql,readState,readLive,readMod
   let row=null;
   if(output)try{const [revision,inventoryGeneration,hex,age]=output.split('\t');row={revision,inventoryGeneration,
     catalog:JSON.parse(Buffer.from(hex,'hex').toString('utf8')),ageMs:Number(age)};}catch{return unavailable('REFINE_CATALOG_INVALID');}
-  return refineSnapshot({charId,accountId,state,live,model,row,maxAgeMs,services:REFINE_SERVICES});
+  // Hub endpoint presence is projected by Native; the map name alone grants no service.
+  const services=live?.map==='g8l_hub'
+    ? (Array.isArray(row?.catalog?.services)?row.catalog.services:[]).filter(s=>
+      s?.npcName==='G8L_HubRefine' && s.targetMap==='g8l_hub')
+    : REFINE_SERVICES;
+  return refineSnapshot({charId,accountId,state,live,model,row,maxAgeMs,services});
 }

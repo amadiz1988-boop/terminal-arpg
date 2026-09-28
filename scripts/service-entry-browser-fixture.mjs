@@ -12,11 +12,21 @@ const root=path.resolve(import.meta.dirname,'..'),dash=path.join(root,'ops/ro-st
 const port=Number(process.env.SERVICE_ENTRY_FIXTURE_PORT||18935);
 const assetRoot=process.env.HEIMDALL_FIXTURE_ROOT||'C:/Users/Administrator/.codex/artifacts/ci824-krm-service-assets-20260928/heimdall/v1';
 const ports={merchant:port+1,refine:port+2,kafra:port+3},children=[],entries=new Map(),owners=new Map();
+const worldTree=process.env.WORLD_TREE_FIXTURE==='1';
+let hubPosition='alberta';
+const hubNames={merchant:['G8L_HubMerchant','Donald J. Trump'],refine:['G8L_HubRefine','Sindri and Brok'],kafra:['#G8L_HubStorage','倉庫']};
 let selected='merchant',delay=1500,mode='TELEPORT',mediaFailure=false;
 const metrics={entryPosts:[],transactionPosts:[],entryGets:0};
 const json=(res,data,status=200)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(data));};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const snapshot=async kind=>{const r=await fetch(`http://127.0.0.1:${ports[kind]}/api/${kind}`);return r.json();};
+function hubSnapshot(kind,s){
+  if(!worldTree)return s;
+  s.map='g8l_hub';
+  for(const row of s.shops??s.services??[]){row.npcName=hubNames[kind][0];row.displayName=hubNames[kind][1];row.targetMap='g8l_hub';}
+  if(s.service)s.service={map:'g8l_hub',npc:hubNames.kafra[0],storageMenuIndex:1};
+  return s;
+}
+const snapshot=async kind=>{const r=await fetch(`http://127.0.0.1:${ports[kind]}/api/${kind}`);return hubSnapshot(kind,await r.json());};
 const identity=(kind,s)=>kind==='merchant'?s.shops[0]:kind==='refine'?s.services[0]:{npcName:s.service.npc,targetMap:s.service.map};
 async function startFixture(kind){
   const child=spawn(process.execPath,[`scripts/${kind}-browser-fixture.mjs`],{cwd:root,windowsHide:true,
@@ -39,10 +49,13 @@ try{
     const url=new URL(req.url,`http://127.0.0.1:${port}`),p=url.pathname;
     if(p==='/fixture/metrics')return json(res,metrics);
     if(p==='/fixture/config'){
+      if(worldTree&&['alberta','g8l_hub'].includes(url.searchParams.get('position'))){
+        hubPosition=url.searchParams.get('position');entries.clear();
+      }
       if(url.searchParams.has('delay'))delay=Math.max(0,Math.min(120000,Number(url.searchParams.get('delay'))||0));
       if(['TELEPORT','WALK_FALLBACK','ALREADY_NEAR','REJECTED','ACCEPTED','WRONG_POSITION','NORMALIZED_POSITION','UNREADY','STALE'].includes(url.searchParams.get('mode')))mode=url.searchParams.get('mode');
       if(url.searchParams.has('mediaFailure'))mediaFailure=url.searchParams.get('mediaFailure')==='1';
-      return json(res,{delay,mode,mediaFailure});
+      return json(res,{delay,mode,mediaFailure,...(worldTree?{hubPosition}:{})});
     }
     if(p==='/fixture/boot.mjs'){res.writeHead(200,{'content-type':'text/javascript'});return res.end(boot);}
     let raw='';if(req.method==='POST')for await(const part of req)raw+=part;
@@ -53,15 +66,16 @@ try{
     }
     if(p==='/api/ro/agents/7/controller'){
       const s=await snapshot(selected),entry=[...entries.values()].at(-1);
+      if(worldTree&&entry&&Date.now()-entry.at>=entry.delay&&!['REJECTED','ACCEPTED'].includes(entry.mode))hubPosition='g8l_hub';
       return json(res,{charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:s.revision,
-        liveStatus:{fresh:entry?.mode!=='STALE',resident:true,revision:s.revision,map:s.map,x:entry?.mode==='WRONG_POSITION'?999:126,y:entry?.mode==='NORMALIZED_POSITION'?77:76}});
+        liveStatus:{fresh:entry?.mode!=='STALE',resident:true,revision:s.revision,map:worldTree?hubPosition:s.map,x:entry?.mode==='WRONG_POSITION'?999:126,y:entry?.mode==='NORMALIZED_POSITION'?77:76}});
     }
     if(p.endsWith('/ownership/commands') && req.method==='POST'){
       const body=JSON.parse(raw);
       if(body.action==='service_enter'){
         try{serviceEntryPayload(body);}catch{return json(res,{error:'SERVICE_ENTRY_INTENT_INVALID'},422);}
         metrics.entryPosts.push(body);selected=body.serviceKind.toLowerCase();
-        if(!entries.has(body.commandId))entries.set(body.commandId,{body,kind:selected,at:Date.now(),delay,mode});
+        if(!entries.has(body.commandId))entries.set(body.commandId,{body,kind:selected,at:Date.now(),delay,mode,originMap:hubPosition});
         else if(JSON.stringify(entries.get(body.commandId).body)!==JSON.stringify(body))return json(res,{error:'idempotency_conflict'},409);
         return json(res,{command:{charId:7,commandId:body.commandId,action:'service_enter',status:'QUEUED'}},202);
       }
@@ -74,6 +88,7 @@ try{
       const status=Date.now()-e.at<e.delay||e.mode==='ACCEPTED'?'ACCEPTED':e.mode==='REJECTED'?'REJECTED':'CONFIRMED';
       const receipt=status==='CONFIRMED'?{operation:'SERVICE_ENTER',status,commandId:id,serviceKind:e.body.serviceKind,npcName:npc.npcName,targetMap:npc.targetMap,x:126,y:76,
         travelMode:['TELEPORT','WALK_FALLBACK','ALREADY_NEAR'].includes(e.mode)?e.mode:'TELEPORT',ready:e.mode!=='UNREADY',resultingRevision:s.revision}:null;
+      if(worldTree&&receipt){receipt.originMap=e.originMap;receipt.entryMode=e.originMap==='g8l_hub'?'SAME_MAP':'CROSS_MAP';if(receipt.entryMode==='SAME_MAP')receipt.travelMode='WALK_FALLBACK';}
       return json(res,{command:{charId:7,commandId:id,action:'service_enter',status,resultingRevision:s.revision,receipt,reasonCode:status==='REJECTED'?'SERVICE_ENTRY_RESTART_INTERRUPTED':null}});
     }
     let kind=Object.keys(ports).find(k=>p===`/api/${k}`);
@@ -81,6 +96,7 @@ try{
     if(p.endsWith('/ownership/commands')&&raw){const b=JSON.parse(raw);kind=owners.get(b.commandId);}
     if(p.startsWith('/assets/ui-themes/forge-brothers/')||p.includes('/town-service/')||/\/(Knife|Phracon)\./.test(p)||p.includes('/ui/refine/'))kind='refine';
     if(kind){const r=await fetch(`http://127.0.0.1:${ports[kind]}${req.url}`,{method:req.method,body:raw||undefined,headers:req.headers.range?{range:req.headers.range}:{}});
+      if(worldTree&&p===`/api/${kind}`)return json(res,hubSnapshot(kind,await r.json()),r.status);
       res.writeHead(r.status,Object.fromEntries([...r.headers].filter(([k])=>!['transfer-encoding','connection','content-encoding'].includes(k))));res.end(Buffer.from(await r.arrayBuffer()));return;}
     if(p==='/api/ro-assets')return json(res,getRoAssetPublicSnapshot());
     if(p==='/api/session')return json(res,{account:null});

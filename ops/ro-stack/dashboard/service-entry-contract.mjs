@@ -1,5 +1,16 @@
 // SERVICE_ENTER_V1: Native chooses the destination and owns travel/readiness.
 export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA']);
+export const SERVICE_HUB_MAP = 'g8l_hub';
+// Presentation hint only. The submitted intent never contains a destination.
+export function serviceEntryPresentation(controller, charId) {
+  const live = controller?.liveStatus;
+  if (controller?.charId !== charId || controller.available !== true ||
+      controller.controller !== 'SERVER_AGENT' || controller.ownershipState !== 'SERVER_AGENT' ||
+      controller.agentEnabled !== true || live?.fresh !== true || live.resident !== true ||
+      !Number.isSafeInteger(controller.revision) || live.revision !== controller.revision ||
+      typeof live.map !== 'string' || !live.map) return 'DEFERRED';
+  return live.map === SERVICE_HUB_MAP ? 'LOCAL' : 'FULL';
+}
 const int = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const uuid = s => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
 export function serviceEntryPayload(body) {
@@ -14,6 +25,11 @@ export function parseServiceEntryReceipt(r) {
       !/^[a-z0-9_]{1,31}$/.test(r.targetMap) || !int(r.x) || !int(r.y) || r.x > 32767 || r.y > 32767 ||
       !['TELEPORT','WALK_FALLBACK','ALREADY_NEAR'].includes(r.travelMode) || r.ready !== true ||
       !int(r.resultingRevision, 1)) return null;
+  if (r.entryMode !== undefined &&
+      (!['SAME_MAP','CROSS_MAP'].includes(r.entryMode) || r.targetMap !== SERVICE_HUB_MAP ||
+       !/^[a-z0-9_]{1,31}$/.test(r.originMap) ||
+       (r.entryMode === 'SAME_MAP' ? r.originMap !== SERVICE_HUB_MAP || r.travelMode === 'TELEPORT'
+         : r.originMap === SERVICE_HUB_MAP))) return null;
   return r;
 }
 export function serviceEntryReady(command, snapshot, intent, controller) {

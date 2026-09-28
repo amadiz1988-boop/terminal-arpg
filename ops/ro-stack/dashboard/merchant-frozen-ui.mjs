@@ -50,7 +50,7 @@ export function merchantSurface(controller) {
     if(snapshot!==lastSnapshot){lastSnapshot=snapshot;quantities.clear();bag.splice(0,bag.length,...(snapshot?.inventory??[]).map(displayItem));}
     // Frozen UI has one shop. Do not invent a shop picker or silently choose one.
     shop=snapshot?.available&&snapshot?.shops?.length===1?snapshot.shops[0]:null;
-    frame.querySelector('.town-service-preview-tag').textContent=shop?.npcName??'';
+    frame.querySelector('.town-service-preview-tag').textContent=shop?.displayName??shop?.npcName??'';
     wallet.textContent=snapshot?.consistent?`持有 ${zeny(snapshot.zeny)}`:'讀取中';
     notice.textContent=labels[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${detail}`;

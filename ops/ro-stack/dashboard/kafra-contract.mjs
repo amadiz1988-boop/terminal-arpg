@@ -3,6 +3,14 @@ const uuid = (s) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
   ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
 export const isKafraAction = (s) => ['service_storage_deposit', 'service_storage_withdraw'].includes(s);
+export function kafraServiceProjection(map, snapshot, legacyService = null) {
+  if (map !== 'g8l_hub') return legacyService;
+  const service = snapshot?.service;
+  // Hub availability is published by Native. Never manufacture a ready endpoint
+  // from the player's map or from a Browser-supplied NPC name.
+  return service?.map === 'g8l_hub' && service.npc === '#G8L_HubStorage' && service.storageMenuIndex === 1
+    ? service : null;
+}
 export function sameIdentity(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;

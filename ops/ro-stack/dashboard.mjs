@@ -14,7 +14,7 @@ import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
-import { kafraSnapshot, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
+import { kafraSnapshot, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
@@ -2876,10 +2876,11 @@ async function readKafraSnapshot(account) {
     if (!out) return unavailable('KAFRA_READBACK_STALE');
     const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
     const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
+    const storageSnapshot = JSON.parse(decodeHexText(hex));
     const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
-      service: SUPPLY_TOWN_STORAGE[live.map] ?? null,
+      service: kafraServiceProjection(live.map, storageSnapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null),
       storageRow: { revision: Number(revision), generation: Number(generation), available: available === '1',
-        activeCommandId, updatedAt: Number(updatedAt), snapshot: JSON.parse(decodeHexText(hex)) } });
+        activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot } });
     if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage])
       row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
     return snapshot;

@@ -40,6 +40,20 @@ test('read model uses account-scoped SELECT and fails closed without schema',asy
  assert.match(calls[1],/char_id=7 AND account_id=8/);
  assert.equal((await readRefineSnapshot({accountId:8,characterId:7},{...deps,sql:async()=>'0\t1'})).consistent,false);
 });
+
+test('Hub Refine service must be present in the current Native projection',async()=>{
+ const v=input();v.live.map='g8l_hub';
+ const service={npcName:'G8L_HubRefine',targetMap:'g8l_hub',displayName:'Sindri and Brok'};
+ v.row.catalog.services=[service];
+ const deps={readState:async()=>v.state,readLive:async()=>v.live,readModel:async()=>v.model,maxAgeMs:15000,
+ sql:async q=>q.includes('information_schema')?'1\t1':`20\t10\t${Buffer.from(JSON.stringify(v.row.catalog)).toString('hex')}\t0`};
+ const account={accountId:8,characterId:7};
+ const s=await readRefineSnapshot(account,deps);assert.deepEqual(s.services,[service]);
+ assert.equal(refinePayload(s,s.items[0],s.items[0].options[0],false,s.services[0],commandId).npcName,'G8L_HubRefine');
+ for(const services of [undefined,[],[{...service,npcName:'Hollgrehenn'}],[{...service,targetMap:'prt_in'}]]){
+   v.row.catalog.services=services;assert.deepEqual((await readRefineSnapshot(account,deps)).services,[]);
+ }
+});
 function harness(mode='SUCCESS',store=storage()) {
  let posts=0,polled=0,done=false;const states=[];
  const c=new RefineController({storage:store,newId:()=>commandId,wait:async()=>{},update:s=>states.push(s),request:async(path,options)=>{

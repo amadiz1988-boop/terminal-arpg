@@ -38,15 +38,21 @@ function lockEntries(locked) {
 }
 function paint(state, detail) {
   const view = active; if (!view) return;
-  lockEntries(!['READY','ERROR'].includes(state));
+  lockEntries(!['READY','ERROR','CLOSED'].includes(state));
   view.panel.dataset.serviceState = state;
-  view.retry.hidden = state !== 'ERROR';
+  view.retry.hidden = !['ERROR','CLOSED'].includes(state);
+  view.retry.textContent = state === 'CLOSED' ? '重新開啟' : '重試';
   view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
     if(detail==='SERVICE_ANIMATION_INCOMPLETE')view.status.textContent='傳送動畫未能完整播放，請重試播放；角色狀態將重新核對。';
     if(detail==='SERVICE_PREVIOUS_ENTRY_PENDING')view.status.textContent='前一次服務仍在核對，請返回該服務重試。';
+  }
+  if (state === 'CLOSED') {
+    view.status.textContent='服務視窗已關閉，角色保留在目前位置。';
+    view.transition.hidden=false;
+    delete view.panel.dataset.serviceError;
   }
   if (state !== 'READY') return;
   view.status.textContent = '服務已就緒';
@@ -66,7 +72,10 @@ function leave({remember = false} = {}) {
 }
 function enter(kind) {
   if (session.busy) return; // one shared transition across all service buttons
-  if (active?.kind === kind) return; // rapid clicks never replay the command or film
+  if (active?.kind === kind) {
+    if(active.panel.dataset.serviceState==='CLOSED')active.run();
+    return; // rapid clicks never replay the command or film
+  }
   leave();
   const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
   if (!binding || !panel) return;
@@ -80,6 +89,7 @@ function enter(kind) {
   active={kind,charId,panel,host,transition,status,retry,...binding};
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
   const run=()=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia);};
+  active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',run); run();
 }
@@ -101,7 +111,7 @@ if (typeof document !== 'undefined') {
       if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();
       return true;
     },
-    close() {if(active){active.close?.(); paint('ERROR','SERVICE_SURFACE_CLOSED');}},
+    close() {if(active && !session.busy){session.leave(active.charId);active.close?.();paint('CLOSED');}},
     restore(charId) {
       if (!Number.isSafeInteger(charId)||charId<=0||restoredCharacter===charId) return;
       ensureMedia();media.scheduleLogin(globalThis.navigator?.connection,()=>!document.hidden);

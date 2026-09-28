@@ -220,10 +220,13 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
   const old=p=>execFileSync('git',['show',`${base}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
   for(const f of ['krm-frozen.css','kafra-ui.css','styles.css'])assert.equal(read(`ops/ro-stack/dashboard/${f}`).replaceAll('\r\n','\n'),old(`ops/ro-stack/dashboard/${f}`));
   for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine'],['kafra-surface.mjs','export function kafraSurface','export function mountKafra']]){
-    const p=`ops/ro-stack/dashboard/${f}`,a=read(p).replaceAll('\r\n','\n'),b=old(p);
+    const p=`ops/ro-stack/dashboard/${f}`,b=old(p);
+    // G8L42 binds the authoritative display name in the existing tag only.
+    const a=read(p).replaceAll('\r\n','\n').replace("shop?.displayName??shop?.npcName??''", "shop?.npcName??''");
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
   const p='ops/ro-stack/dashboard/app.js';let current=read(p).replaceAll('\r\n','\n');
+  current=current.replace("  g8l_hub: '伊格德拉希爾(世界樹)',\n",'');
   current=current.replace("const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);\nwindow.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;\nwindow.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});", "const $ = (s) => document.querySelector(s);")
     .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;','');
   // G8L25 explicitly replaces the combat transport identity seam. Check its

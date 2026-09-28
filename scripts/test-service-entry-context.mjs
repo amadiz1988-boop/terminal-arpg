@@ -67,6 +67,19 @@ test('pagehide detaches presentation only; persisted pageshow restores same rece
   assert.equal(f.farm.isConnected,false);f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   assert.equal(f.mounts,1);assert.equal(f.posts.length,1);
 });
+
+test('closing a ready service leaves the character context and reopens with a new entry',async()=>{
+  const f=setup();f.tabs.merchant.click();await tick();
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(f.mounts,1);f.window.ServiceEntryContext.close();
+  assert.equal(f.panels.merchant.dataset.serviceState,'CLOSED');
+  assert.equal(f.document.querySelector('#hunt'),null);assert.equal(f.posts.length,1);
+  assert.equal(f.storage.getItem('service-entry-pending-7'),null);
+  assert.match(f.document.querySelector('.service-entry-status').textContent,/角色保留/);
+  f.tabs.merchant.click();await tick();assert.equal(f.posts.length,2);
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(f.mounts,2);
+});
 test('300 alternating service clicks and navigation attempts preserve one command and film',async()=>{
   const f=setup();f.tabs.merchant.click();await tick();const film=f.document.querySelector('video');film.currentTime=3;
   for(let i=0;i<100;i++){f.tabs.kafra.click();f.tabs.refine.click();f.tabs.merchant.click();f.tabs.quests.click();}

@@ -1,4 +1,4 @@
-import {SERVICE_KINDS, serviceEntryPayload, serviceEntryReady} from './service-entry-contract.mjs';
+import {SERVICE_KINDS, serviceEntryPayload, serviceEntryReady, serviceEntryPresentation} from './service-entry-contract.mjs';
 const key = id => `service-entry-pending-${id}`;
 export async function serviceRequest(path, options = {}) {
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 12000);
@@ -23,7 +23,7 @@ export class ServiceEntrySession {
     this.busy = true;
     const ticket = ++this.generation, current = () => ticket === this.generation;
     this.emit('TRANSITION');
-    let mediaResult, media, terminalConfirmed = false;
+    let mediaResult, media, terminalConfirmed = false, presentation = 'DEFERRED';
     const startMedia = () => {
       media ??= Promise.resolve().then(play).catch(() => 'failed').then(r => {mediaResult = r;});
     };
@@ -33,18 +33,25 @@ export class ServiceEntrySession {
       const raw = this.storage.getItem(key(charId));
       if (raw) {
         intent = JSON.parse(raw);
-        const {charId: storedCharId, ...body} = intent;
+        const {charId: storedCharId, presentation: savedPresentation, ...body} = intent;
         serviceEntryPayload(body);
         if (storedCharId !== charId || intent.serviceKind !== serviceKind) throw Error('SERVICE_PREVIOUS_ENTRY_PENDING');
-        startMedia();
+        if (savedPresentation !== undefined && !['FULL','LOCAL','DEFERRED'].includes(savedPresentation))
+          throw Error('SERVICE_PRESENTATION_INVALID');
+        // Legacy pending entries retain their full-playback obligation.
+        presentation = savedPresentation ?? 'FULL';
+        if (presentation === 'FULL') startMedia();
       } else {
-        startMedia();
-        const {ownership} = await this.request(`/api/ro/agents/${charId}/ownership`);
+        const [{ownership}, controller] = await Promise.all([
+          this.request(`/api/ro/agents/${charId}/ownership`),
+          this.request(`/api/ro/agents/${charId}/controller`)]);
         if (!current()) return false;
         if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
             ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled) throw Error('SERVICE_OWNER_UNAVAILABLE');
         const body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};
-        serviceEntryPayload(body); intent = {charId, ...body};
+        presentation = serviceEntryPresentation(controller, charId);
+        if (presentation === 'FULL') startMedia();
+        serviceEntryPayload(body); intent = {charId, presentation, ...body};
         this.storage.setItem(key(charId), JSON.stringify(intent));
         try {
           await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
@@ -59,7 +66,7 @@ export class ServiceEntrySession {
         }
       }
       for (let attempt = 0; attempt < this.attempts && current(); attempt++) {
-        if(mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
+        if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         let result;
         const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
         try { result = await this.request(commandPath); }
@@ -67,7 +74,7 @@ export class ServiceEntrySession {
           if (!current() || error.status !== 404 || attempt !== 0) throw error;
           // Lost POST before admission: replay the SAME persisted intent once.
           // Native/Web dedupe keeps it one logical operation even if admission raced.
-          const {charId: ignoredCharId, ...body} = intent;
+          const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
           await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
             method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
           if (!current()) return false;
@@ -87,10 +94,15 @@ export class ServiceEntrySession {
           const [snapshot, controller] = await readback();
           if (!current()) return false;
           if (serviceEntryReady(command, snapshot, intent, controller)) {
+            // Only a validated Native same-Hub receipt can waive the film.
+            // A stale/local hint or modified browser storage cannot waive a real transfer.
+            if (command.receipt.entryMode !== 'SAME_MAP') startMedia();
+            if (!media) mediaResult = 'local';
             if (!mediaResult) this.emit('WAITING_MEDIA');
             await media;
             if (!current() || mediaResult === 'cancelled') return false;
-            if(mediaResult !== 'ended')throw Error('SERVICE_ANIMATION_INCOMPLETE');
+            if(mediaResult !== 'ended' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
+              throw Error('SERVICE_ANIMATION_INCOMPLETE');
             // Arrival can become stale while the video is playing. Re-read before mount.
             const [latest, latestController] = await readback();
             if (!current()) return false;
@@ -111,7 +123,7 @@ export class ServiceEntrySession {
       // Once started, let the one film finish even when admission fails early.
       // Failed playback is never an alternate path into a service UI.
       if(current() && media)await media;
-      if(current())this.emit('ERROR',mediaResult && !['ended','cancelled'].includes(mediaResult)
+      if(current())this.emit('ERROR',media && mediaResult && !['ended','cancelled'].includes(mediaResult)
         ? 'SERVICE_ANIMATION_INCOMPLETE' : error.message);
     }
     finally { if (current()) this.busy = false; }

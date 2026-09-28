@@ -90,6 +90,7 @@ function scheduleWorldMapWarmup() {
   }, 1000);
 }
 const mapNames = {
+  g8l_hub: '伊格德拉希爾(世界樹)',
   prontera: '普隆德拉',
   prt_in: '普隆德拉室內商店',
   prt_cas: '普隆德拉十字軍總部',
