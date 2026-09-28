@@ -5,6 +5,7 @@ import {
   statSync,
 } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isPinnedKrmManifest, krmAsset } from '../ops/ro-stack/krm-release-identity.mjs';
 
 const DEFAULT_MANIFEST = 'docs/project-control/web-runtime-assets-manifest-v1.json';
 const DEFAULT_LOCK = 'docs/project-control/web-runtime-asset-package-lock-v1.json';
@@ -34,6 +35,7 @@ export function validateManifest(manifest) {
   if (manifest.asset_count !== manifest.assets.length)
     throw new Error('invalid_manifest_asset_count');
   const seen = new Set();
+  const krm = isPinnedKrmManifest(manifest);
   const classes = { AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: 0 };
   let previous = '';
   for (const asset of manifest.assets) {
@@ -41,7 +43,7 @@ export function validateManifest(manifest) {
     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
       path === 'ops/ro-stack/dashboard/skill-ui-assets.json' ||
-      UI_THEME_ASSET_PATH.test(path));
+      UI_THEME_ASSET_PATH.test(path) || (krm && !!krmAsset(path)));
     if (!approvedRoot || path.includes(':') || path.includes('\\') ||
         path.split('/').some(part => !part || part === '.' || part === '..') || isAbsolute(path) ||
         path <= previous || seen.has(path.toLowerCase())) throw new Error('invalid_manifest_path');
@@ -50,7 +52,8 @@ export function validateManifest(manifest) {
         asset.required_for_web_runtime !== true ||
         asset.extension !== extname(path).toLowerCase() ||
         !Object.hasOwn(classes, asset.source_class) ||
-        !SOURCE_KINDS.has(asset.source_provenance?.kind))
+        !(SOURCE_KINDS.has(asset.source_provenance?.kind) ||
+          (krm && ['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE'].includes(asset.source_provenance?.kind))))
       throw new Error('invalid_manifest_asset');
     classes[asset.source_class] += 1;
     seen.add(path.toLowerCase());

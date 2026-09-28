@@ -4,21 +4,26 @@ import {fileURLToPath} from 'node:url';
 import {boundedPath,digest,readJson} from '../ops/ro-stack/legacy-production-baseline.mjs';
 import {schema,expectedPayload,manifestDigest,admission,git,fail,validateHeader,legacyLauncherPath,legacyLauncherPreimageSha} from '../ops/ro-stack/web-complete-manifest.mjs';
 import { POST_DEBT } from '../ops/ro-stack/post-debt-successor-gate.mjs';
+import { KRM } from '../ops/ro-stack/krm-release-identity.mjs';
+import { readKrmAssetManifest } from '../ops/ro-stack/krm-private-asset-gate.mjs';
 const args=process.argv.slice(2),a=Object.fromEntries(args.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),args[i+1]]]:[]));
 try{
   const root=fs.realpathSync(a['candidate-root']),prod=fs.realpathSync(a['production-root']),out=path.resolve(a.output);
   fail(!out.toLowerCase().startsWith(prod.toLowerCase()+path.sep) && !out.toLowerCase().startsWith(root.toLowerCase()+path.sep),'EXTERNAL_OUTPUT_REQUIRED');
   const sha=git(root,'rev-parse','HEAD');fail(sha===a['web-sha'],'EXACT_WEB_SHA_REQUIRED');
   const postDebt=a['promotion-mode']===POST_DEBT.mode;
+  const krm=a['promotion-mode']===KRM.mode;
   fail(postDebt && a['eol-receipt'] || !git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_DIRTY');
-  const authority=readJson(fileURLToPath(new URL('../docs/project-control/production-release-authority.json',import.meta.url)));
-  fail(!a['promotion-mode'] || a['promotion-mode']==='FIRST_GITHUB_FIRST_PROMOTION' || postDebt,'PROMOTION_MODE_INVALID');
+  const authority=krm?KRM:readJson(fileURLToPath(new URL('../docs/project-control/production-release-authority.json',import.meta.url)));
+  fail(!a['promotion-mode'] || a['promotion-mode']==='FIRST_GITHUB_FIRST_PROMOTION' || postDebt || krm,'PROMOTION_MODE_INVALID');
+  if(krm) fail(sha===KRM.web.accepted_source_sha && a['native-sha']===KRM.native.accepted_source_sha &&
+    a['private-checkout'] && a['base-package-root'] && !a['first-evidence'] && !a['eol-receipt'],'KRM_INPUT_INVALID');
   if(postDebt){
     fail(a['native-sha']===POST_DEBT.nativeAfter,'POST_DEBT_NATIVE_SHA_INVALID');
     fail(git(root,'merge-base','--is-ancestor',POST_DEBT.webBefore,sha)==='','POST_DEBT_WEB_ANCESTRY_INVALID');
     fail(!a['first-evidence'] && !a['native-manifest'],'POST_DEBT_FIRST_PROMOTION_INPUT_FORBIDDEN');
   }
-  const assets=readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
+  const assets=krm?readKrmAssetManifest(a['private-checkout']):readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,sha,assets,{audit:a.audit==='true'});
   if(a.audit==='true'){
     const missing=expected.paths.filter(p=>!fs.existsSync(boundedPath(root,p)));
@@ -41,12 +46,15 @@ try{
       ...(exists?{production_preimage_sha256:digest(target),...(p===legacyLauncherPath && digest(target)===legacyLauncherPreimageSha?{production_preimage_class:'EXISTING_LEGACY_PRODUCTION_PREIMAGE'}:{})}:{production_preimage:'ABSENT'})};
   });
   const m={schema_version:schema,candidate_id:'web-'+sha,web_git_sha:sha,candidate_commit:sha,canonical_repository:authority.web.repository,
-    canonical_branch:postDebt?POST_DEBT.webReleaseRef.slice('refs/heads/'.length):'main',
+    canonical_branch:krm?KRM.web.release_ref.slice('refs/heads/'.length):postDebt?POST_DEBT.webReleaseRef.slice('refs/heads/'.length):'main',
     candidate_root:root,production_root:prod,asset_release:authority.assets.release_tag,asset_package_sha256:authority.assets.package_sha256,
     asset_manifest_sha256:authority.assets.manifest_sha256,private_asset_package_root:fs.realpathSync(a['package-root']),
     file_count:files.length,total_payload_bytes:files.reduce((s,f)=>s+f.size,0),generated_at:'git:'+sha,removed_files:[],files,
-    promotion_mode:postDebt?POST_DEBT.mode:'FIRST_GITHUB_FIRST_PROMOTION',
+    promotion_mode:krm?KRM.mode:postDebt?POST_DEBT.mode:'FIRST_GITHUB_FIRST_PROMOTION',
     candidate_native_commit:postDebt?POST_DEBT.nativeAfter:authority.native.accepted_source_sha};
+  if(krm) Object.assign(m,{asset_git_sha:KRM.assets.git_sha,
+    private_asset_checkout_root:fs.realpathSync(a['private-checkout']),
+    private_asset_base_package_root:fs.realpathSync(a['base-package-root'])});
   if(postDebt && a['eol-receipt']){
     const receipt=path.resolve(a['eol-receipt']);
     fail(!receipt.toLowerCase().startsWith(root.toLowerCase()+path.sep) &&

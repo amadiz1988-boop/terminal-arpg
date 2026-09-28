@@ -63,6 +63,13 @@ def remote_metadata():
 
 def execute(args):
     authority = read(ROOT / 'docs/project-control/production-release-authority.json')['native']
+    krm = read(ROOT / 'docs/project-control/ci824-krm-release-contract.json')
+    is_krm = args.promotion_mode == krm['mode']
+    require(args.promotion_mode is None or is_krm, 'PROMOTION_MODE_INVALID')
+    if is_krm:
+        authority = {**krm['native'], 'github_repository': krm['native']['repository']}
+    branch = authority['release_ref'].removeprefix('refs/heads/') if is_krm else 'main'
+    require(not is_krm or args.sha == krm['native']['accepted_source_sha'], 'KRM_EXACT_NATIVE_SHA_REQUIRED')
     replacement = args.sha == EXACT_SHA
     require((args.sha == authority['accepted_source_sha'] or replacement) and authority['github_repository'] == URL,
             'NATIVE_SHA_NOT_APPROVED')
@@ -79,8 +86,10 @@ def execute(args):
             'FRESH_EXTERNAL_OUTPUT_REQUIRED')
     dest.mkdir(parents=True, exist_ok=False)
     src = dest / 'source'
-    run(['git', 'clone', '--no-tags', '--single-branch', '--branch', 'main', URL, str(src)])
-    run(['git', 'merge-base', '--is-ancestor', args.sha, 'origin/main'], src)
+    run(['git', 'clone', '--no-tags', '--single-branch', '--branch', branch, URL, str(src)])
+    if is_krm:
+        require(run(['git','rev-parse','HEAD'],src) == args.sha, 'KRM_RELEASE_TIP_CHANGED')
+    run(['git', 'merge-base', '--is-ancestor', args.sha, 'origin/' + branch], src)
     run(['git', 'checkout', '--detach', args.sha], src)
     require(run(['git', 'status', '--porcelain=v1', '--untracked-files=all'], src) == '', 'SOURCE_NOT_CLEAN')
     vswhere = r'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
@@ -96,6 +105,13 @@ def execute(args):
         src, dest / 'regression.log')
     results = read(tests / 'results.json')
     require(results and all(x['exitCode'] == 0 for x in results), 'REGRESSION_FAILED')
+    if is_krm:
+        run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',
+             str(ROOT / 'scripts/test-krm-native-release.ps1'),'-SourceRoot',str(src),
+             '-OutputDirectory',str(tests)],src,dest / 'krm-regression.log')
+        krm_results = read(tests / 'krm-results.json')
+        require(krm_results and all(x['exitCode'] == 0 for x in krm_results), 'KRM_REGRESSION_FAILED')
+        results.extend(krm_results)
     # These are the only unignored outputs of the pinned canonical test programs.
     # Remove exact generated files inside this newly created clone, never source.
     generated = []
@@ -126,13 +142,17 @@ def execute(args):
                        'receipt': {'path': log.relative_to(dest).as_posix(), 'sha256': digest(log)}})
     receipt = {'schema_version': 'native-build-v1', 'build_id': 'native-' + uuid.uuid4().hex,
                'built_at': datetime.now(timezone.utc).isoformat(), 'native_git_sha': args.sha,
-               'canonical_repository': URL, 'canonical_branch': 'main', 'build_configuration': 'Release x64',
+               'canonical_repository': URL, 'canonical_branch': branch, 'build_configuration': 'Release x64',
                'toolchain': {'msbuild': msbuild, 'version': version}, 'binary_path': 'source/map-server.exe',
                'binary_sha256': artifacts[2]['sha256'], 'artifacts': artifacts,
                'config_artifacts': config_artifacts, 'source_root': str(src),
                'source_tree_state': 'CLEAN', 'tests_run': suites, 'tests_result': 'PASS',
                'remote': metadata, 'generated_test_outputs': generated,
                'build_log': {'path': 'build.log', 'sha256': digest(dest / 'build.log')}}
+    if is_krm:
+        require(run(['git','status','--porcelain=v1','--untracked-files=all']) == '', 'KRM_BUILD_TOOLING_NOT_CLEAN')
+        receipt['build_tooling'] = {'git_sha':run(['git','rev-parse','HEAD']),
+                                    'ref':krm['tooling_ref'], 'source_tree_state':'CLEAN'}
     with open(dest / 'build-receipt.json', 'x', encoding='utf-8') as f:
         json.dump(receipt, f, indent=2)
     return {'build_receipt': str(dest / 'build-receipt.json'), 'sha256': digest(dest / 'build-receipt.json'),
@@ -144,6 +164,7 @@ if __name__ == '__main__':
     p.add_argument('--sha', required=True)
     p.add_argument('--output')
     p.add_argument('--verify-remote-only', action='store_true')
+    p.add_argument('--promotion-mode')
     try:
         print(json.dumps(execute(p.parse_args())))
     except Exception as error:

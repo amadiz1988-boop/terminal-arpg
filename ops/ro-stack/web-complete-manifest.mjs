@@ -8,6 +8,8 @@ import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
+import {KRM,isKrm,krmAsset,assertKrmTuple} from './krm-release-identity.mjs';
+import {readKrmAssetManifest} from './krm-private-asset-gate.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
@@ -27,8 +29,9 @@ export function safeRelative(p){
   fail(p.split('/').every(s=>s && s!=='.' && s!=='..' && !/[. ]$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)),'INVALID_MANIFEST_PATH');
   return p;
 }
-export function webPath(p){
+export function webPath(p,m){
   safeRelative(p);
+  if (isKrm(m) && krmAsset(p)) { assertKrmTuple(m); return p; }
   fail(/^(?:ops\/ro-stack\/(?:[A-Za-z0-9_-]+\.mjs|dashboard-service\.ps1|ro-stack\.ps1|dashboard\/assets\/.+\.(?:png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|(?:dashboard|persistent-agent|web-experience|quest-runtime)\/.+\.(?:mjs|js|json|css|html))|public\/ro\/.+\.(?:json|png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|docs\/ro-asset-index\/.+\.json|docs\/ro-floor-theme-asset-index\.json|docs\/project-control\/canonical-test-fixtures\.json)$/.test(p),'UNAUTHORIZED_WEB_PATH');
   return p;
 }
@@ -46,16 +49,20 @@ export function git(root,...args){const r=spawnSync('git',args,{cwd:root,encodin
 export function readManifest(file){fail(fs.statSync(file).size<=policy.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');return readJson(file);}
 export function validateHeader(m, limits=policy){
   fail(m?.schema_version===schema,'COMPLETE_MANIFEST_REQUIRED');
+  if (isKrm(m)) assertKrmTuple(m);
   fail(Buffer.byteLength(JSON.stringify(m))<=limits.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');
   fail(Array.isArray(m.files) && m.files.length>0 && m.files.length<=limits.max_files,'MANIFEST_FILE_COUNT_EXCEEDS_POLICY');
   fail(m.file_count===m.files.length && /^[a-f0-9]{40}$/i.test(m.web_git_sha || '') && m.web_git_sha===m.candidate_commit &&
     /^[A-Za-z0-9_-]+$/.test(m.candidate_id||'') && m.canonical_repository==='https://github.com/amadiz1988-boop/terminal-arpg.git' &&
-    m.canonical_branch===(m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
+    m.canonical_branch===(isKrm(m) ? KRM.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
     typeof m.asset_release==='string' && m.asset_release.length>0 && /^[a-f0-9]{64}$/i.test(m.asset_package_sha256||'') && /^[a-f0-9]{64}$/i.test(m.asset_manifest_sha256||''),'COMPLETE_MANIFEST_HEADER_INVALID');
   fail(m.manifest_digest===manifestDigest(m),'MANIFEST_DIGEST_MISMATCH');
   const seen=new Set(),folded=new Set();let total=0;
   for(const f of m.files){
-    webPath(f.relative_path);
+    webPath(f.relative_path,m);
+    const pinnedAsset = isKrm(m) && krmAsset(f.relative_path);
+    if (pinnedAsset) fail(f.source_class==='PRIVATE_ASSET_RELEASE' && f.size===pinnedAsset.size &&
+      typeof f.sha256==='string' && f.sha256.toLowerCase()===pinnedAsset.sha256,'KRM_FROZEN_ASSET_CHANGED');
     fail(!seen.has(f.relative_path),'DUPLICATE_MANIFEST_PATH');seen.add(f.relative_path);
     fail(!folded.has(f.relative_path.toLowerCase()),'WINDOWS_CASE_COLLISION');folded.add(f.relative_path.toLowerCase());
     fail(f.path===f.relative_path && /^[a-f0-9]{64}$/i.test(f.sha256||'') && f.sha256===f.candidate_sha256,'MANIFEST_FILE_HASH_INVALID');
@@ -113,7 +120,7 @@ export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPrei
 
 export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true}={}){
   const m=readManifest(file);validateHeader(m);
-  const root=path.resolve(m.candidate_root),authority=readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
+  const root=path.resolve(m.candidate_root),authority=isKrm(m)?KRM:readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
   fail(path.resolve(m.production_root).toLowerCase()===path.resolve(productionRoot).toLowerCase(),'MANIFEST_PRODUCTION_ROOT_MISMATCH');
   fail(git(root,'rev-parse','HEAD')===m.web_git_sha,'CANDIDATE_NOT_EXACT_SHA');
   const eolProof=m.promotion_mode===POST_DEBT.mode && m.eol_materialization
@@ -130,13 +137,15 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
     const ref=postDebt ? POST_DEBT.webReleaseRef : authority.web.release_ref;
     const tip=git(root,'ls-remote','--exit-code','origin',ref).split(/\s/)[0];
     git(root,'fetch','--no-tags','--no-write-fetch-head','origin',ref);
-    if(postDebt)fail(tip===m.web_git_sha,'POST_DEBT_WEB_RELEASE_TIP_CHANGED');
+    if(postDebt || isKrm(m))fail(tip===m.web_git_sha,postDebt?'POST_DEBT_WEB_RELEASE_TIP_CHANGED':'KRM_WEB_RELEASE_TIP_CHANGED');
     else git(root,'merge-base','--is-ancestor',m.web_git_sha,tip);
   }
   validateAuthority(m,authority);
-  const pkg=inspectPrivatePackage(root,m.private_asset_package_root,authority.assets);
+  const pkg=inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
+    {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root});
   fail(assetReleaseErrors(authority.assets,pkg).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
-  const assetManifest=readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
+  const assetManifest=isKrm(m)?readKrmAssetManifest(m.private_asset_checkout_root):
+    readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
   return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages}),assetPackage:pkg,manifest:m,eolProof};
 }

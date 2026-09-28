@@ -1,0 +1,110 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { KRM, krmDigest } from './krm-release-identity.mjs';
+import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
+import { admission, git } from './web-complete-manifest.mjs';
+import { runtimeAdapter } from './deploy-native-candidate.mjs';
+import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
+  verifyKrmSource, KRM_PENDING, KRM_LEASE } from './krm-successor-contract.mjs';
+import { groups, shutdownContract } from './native-promotion-contract.mjs';
+
+const toolingRoot = fileURLToPath(new URL('../../',import.meta.url));
+export const KRM_PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
+const check = (ok,code) => { if (!ok) throw Error(code); };
+const equalPath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+
+export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
+  const migrations = KRM.sql.map(row => {
+    const result = spawnSync('git',['show',KRM.native.accepted_source_sha+':'+row.path],
+      {cwd:nativeRoot,windowsHide:true,timeout:30000});
+    check(result.status===0 && krmDigest(result.stdout)===row.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
+    return {path:row.path,sha256:row.git_blob_sha256};
+  });
+  const client = fs.readdirSync('C:/Program Files').filter(x=>/^MariaDB [0-9]/.test(x)).sort().reverse()
+    .map(x=>path.join('C:/Program Files',x,'bin/mariadb.exe')).find(fs.existsSync);
+  const password = readJson(boundedPath(productionRoot,'.local/ro-stack/secrets.json')).databasePassword;
+  check(client && password,'KRM_SQL_READ_UNAVAILABLE');
+  const run = statement => {
+    check(statement.startsWith('SELECT '),'KRM_SQL_READ_ONLY_REQUIRED');
+    const r = spawnSync(client,['--ssl=OFF','--protocol=tcp','-h','127.0.0.1','-P','3307',
+      '-u','rathena_local','-D','ragnarok','--batch','--raw','--skip-column-names','-e',statement],
+      {env:{...process.env,MYSQL_PWD:password},encoding:'utf8',windowsHide:true,timeout:5000});
+    check(r.status===0,'KRM_SQL_READ_FAILED');
+    return r.stdout.trim().split(/\r?\n/).filter(Boolean).map(x=>x.split('\t'));
+  };
+  const tables = run("SELECT TABLE_NAME,ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA='ragnarok' AND TABLE_NAME IN ('persistent_agent_command','persistent_agent_live_inventory','persistent_agent_live_shop','persistent_agent_live_refine','persistent_agent_live_storage')");
+  const columns = run("SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='ragnarok' AND ((TABLE_NAME='persistent_agent_command' AND COLUMN_NAME='result_json') OR (TABLE_NAME='persistent_agent_live_inventory' AND COLUMN_NAME='identity_json'))");
+  const base = ['persistent_agent_command','persistent_agent_live_inventory'];
+  check(base.every(x=>tables.some(row=>row[0]===x && row[1]==='InnoDB')),'KRM_SQL_BASE_TABLE_REQUIRED');
+  check(tables.length===2 && columns.length===0,'KRM_SQL_EXISTING_SCHEMA_RECONCILIATION_REQUIRED');
+  return {pass:true,scope:'READ_ONLY_ADMISSION',migrations,applied:false,
+    rollback:KRM.rollback.sql,measured_at:new Date().toISOString()};
+}
+
+export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot,buildReceipt,owner}) {
+  check(equalPath(productionRoot,KRM_PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
+  check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
+  const errors = [],attempt = async (label,fn) => {
+    try { return await fn(); } catch(error) { errors.push(label+':'+error.message); return null; }
+  };
+  const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
+  const web = await attempt('WEB',()=>admission(manifestPath,productionRoot));
+  const baseline = await attempt('BASELINE',()=>inspectKrmBaseline(productionRoot,manifest));
+  const nativeProvenance = await attempt('NATIVE_SOURCE',()=>verifyKrmSource(nativeRoot,KRM.native));
+  const build = await attempt('NATIVE_BUILD',()=>{
+    const result=inspectKrmNativeBuild(buildReceipt,nativeRoot);
+    const ids=new Set(result.tests_run.map(x=>x.test_suite));
+    check(Object.values(groups).every(x=>ids.has(x)) && shutdownContract(nativeRoot),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
+    check(['merchant-source-harness.mjs','refine-source-harness.mjs','kafra-source-harness.mjs',
+      'test-merchant-command-cas.mjs','test-merchant-native.cpp','test-refine-native.cpp','test-kafra-native.cpp']
+      .every(x=>ids.has('tools/pa-command-contract/'+x)),'KRM_NATIVE_DOMAIN_REGRESSION_REQUIRED');
+    return result;
+  });
+  const tooling = await attempt('TOOLING',()=>{
+    const sha=git(toolingRoot,'rev-parse','HEAD');
+    verifyKrmSource(toolingRoot,{repository:KRM.web.repository,release_ref:KRM.tooling_ref,accepted_source_sha:sha});
+    return {git_sha:sha,ref:KRM.tooling_ref};
+  });
+  const capabilities=await attempt('CAPABILITIES',()=>{
+    check(baseline && web && nativeProvenance,'KRM_CAPABILITY_INPUTS_REQUIRED');
+    const registry=readJson(path.join(toolingRoot,'docs/project-control/production-capabilities.json')).capabilities;
+    const candidatePaths=new Set(manifest.files.map(x=>x.path));
+    const missing=baseline.state.accepted_capabilities.filter(id=>{
+      const row=registry.find(x=>x.id===id);
+      return !row?.source_paths?.length || !row.source_paths.every(p=>row.scope==='NATIVE'
+        ? !!git(nativeRoot,'ls-tree','--name-only',KRM.native.accepted_source_sha,'--',p)
+        : candidatePaths.has(p));
+    });
+    check(missing.length===0,'KRM_CAPABILITY_MISSING:'+missing.join(','));
+    return {pass:true,count:baseline.state.accepted_capabilities.length};
+  });
+  const sql=await attempt('SQL',()=>inspectKrmSqlAdmission(productionRoot,nativeRoot));
+  const runtime=await attempt('RUNTIME',()=>runtimeAdapter(productionRoot,owner,'PRECHECK')('snapshot'));
+  const file=p=>boundedPath(productionRoot,p);
+  const activeLease=fs.existsSync(path.dirname(file(KRM_LEASE)))?{}:null;
+  const pending=fs.existsSync(file(KRM_PENDING))?{}:null;
+  const otherTransactionAbsent=['.local/ro-stack/first-github-first-promotion.pending.json',
+    '.local/ro-stack/post-debt-successor.pending.json','.local/ro-stack/native-deploy.lock',
+    '.local/ro-stack/native-amendment-deploy.lock','.local/ro-stack/dashboard-deploy.lock']
+    .every(p=>!fs.existsSync(file(p)));
+  const decision=evaluateKrmSuccessor({state:baseline?.state,manifest,activeLease,pending,evidence:{
+    productionHashesMatch:!!baseline,rollbackReady:!!baseline?.rollback,otherTransactionAbsent,
+    webAdmission:web?.PRESTAGE_COMPLETE===true,nativeProvenance:!!nativeProvenance,nativeBuild:!!build,
+    toolingProvenance:!!tooling,capabilitySuperset:capabilities?.pass===true,sqlAdmission:sql?.pass===true,
+    runtimeHealthy:runtime?.pass===true && ['login','char','map'].every(x=>runtime.counts?.[x]===1) &&
+      runtime.dashboard_pid>0 && runtime.database_pid>0 &&
+      runtime.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES',
+    openkoreCount:runtime?.openkore_runtime_count}});
+  check(digest(manifestPath)===inputHash,'KRM_ADMISSION_MANIFEST_CHANGED');
+  if(baseline)check(digest(file('.local/ro-stack/production-deployment-state.json'))===baseline.stateHash,
+    'KRM_PRECHECK_BASELINE_CHANGED');
+  return {...decision,eligible:decision.eligible && errors.length===0,
+    errors:[...new Set([...decision.errors,...errors])],tooling,web_sha:KRM.web.accepted_source_sha,
+    native_sha:KRM.native.accepted_source_sha,asset_sha:KRM.assets.git_sha,
+    web_admission:web?.PRESTAGE_COMPLETE===true,baseline_verified:!!baseline,
+    native_source_verified:!!nativeProvenance,native_build_verified:!!build,
+    sql_admission:sql,capabilities,runtime,rollback_plan:baseline?.rollback,
+    rollback_backups_created:false,admission_manifest_sha256:inputHash};
+}

@@ -329,6 +329,23 @@ async function main(){
   const argv=process.argv.slice(2),a=Object.fromEntries(argv.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),argv[i+1]]]:[]));
   const root=path.resolve(a['production-root']||'');
   check(root.toLowerCase()==='c:\\users\\administrator\\ghost-island-production\\ro-stack','CANONICAL_ROOT_REQUIRED');
+  if(a.action==='krm-precheck'){
+    check(a.manifest && a['native-root'] && a.owner && a.execute!=='true','KRM_PRECHECK_ARGUMENTS_REQUIRED');
+    const {precheckKrmRelease}=await import('./krm-release-precheck.mjs');
+    const result=await precheckKrmRelease({manifestPath:path.resolve(a.manifest),productionRoot:root,
+      nativeRoot:path.resolve(a['native-root']),buildReceipt:a['build-receipt']?path.resolve(a['build-receipt']):null,owner:a.owner});
+    if(a.output){
+      const dest=path.resolve(a.output),relative=path.relative(root,dest);
+      check(relative.startsWith('..'+path.sep)||path.isAbsolute(relative),'KRM_OUTPUT_MUST_BE_EXTERNAL');
+      write(dest,result);
+    }
+    const {rollback_plan,runtime,...summary}=result;
+    console.log(JSON.stringify({...summary,rollback_plan_file:a.output||null,
+      rollback_web_path_count:rollback_plan?.web_preimages.length,
+      runtime_healthy:runtime?.pass===true}));
+    if(!result.eligible)process.exitCode=1;
+    return;
+  }
   check(git(sourceRoot,'status','--porcelain=v1','--untracked-files=all')==='','GOVERNANCE_SOURCE_DIRTY');
   const sha=git(sourceRoot,'rev-parse','HEAD'),url=git(sourceRoot,'remote','get-url','origin');
   check(url==='https://github.com/amadiz1988-boop/terminal-arpg.git','GOVERNANCE_REMOTE_INVALID');

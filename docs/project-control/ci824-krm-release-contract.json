@@ -1,0 +1,446 @@
+{
+  "schema_version": 1,
+  "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
+  "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
+  "owner": "F｜M1 KRM Service Release",
+  "tooling_ref": "refs/heads/codex/krm-release-tooling-v1",
+  "web": {
+    "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+    "release_ref": "refs/heads/release/ci824-m1-krm-services-v1",
+    "accepted_source_sha": "edd0972f98dd4588b4e5cbd68171331624f94eff"
+  },
+  "native": {
+    "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+    "release_ref": "refs/heads/release/ci824-m1-krm-native-v1",
+    "accepted_source_sha": "8382039d762786ede1cbfef4a46297c2042aaf60",
+    "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
+  },
+  "baseline": {
+    "web_sha": "3b9a02c97befd301b72ecbbe48eb603106181ed6",
+    "native_sha": "ac00001cb53bb013e52712329bbfae4539739380",
+    "receipt": ".local/ro-stack/deployment-receipts/M1_PLAYER_LOG_WEB_86a663ba-1a0d-41be-a252-07eb2af01714.json",
+    "receipt_sha256": "636e9f1ff9f088950a2a48de207a3db8286d141849c9ca89679a905d2d0411f0"
+  },
+  "assets": {
+    "remote_model": "GITHUB_PRIVATE_COMPOSITE",
+    "repository": "amadiz1988-boop/ghost-island-assets",
+    "release_ref": "refs/heads/release/ci824-m1-krm-assets-v1-metadata",
+    "git_sha": "389dc9f9c37d62f76eacfdbba83a8d3a9bff1fad",
+    "release_tag": "ci824-m1-krm-v1",
+    "package_id": "ghost-island-web-runtime-assets-v1",
+    "package_version": "ci824-m1-krm-v1",
+    "asset_count": 5211,
+    "manifest_path": "krm/v1/manifest/manifest.json",
+    "manifest_sha256": "42317aafbe9e93e3196a15ae065d8950d21f37d2ef9e01c22c0c83c21fecd609",
+    "package_metadata_path": "krm/v1/asset-package.json",
+    "package_sha256": "9432a0b70e7e7ec4e51229608062f81e8cee53a277ce85c17e6e510c243ded06",
+    "asset_tree_sha256": "8a7171cf83f508a14fb83a132220774fdea8059780bdd3edfae78a952f85a78b",
+    "components": {
+      "existing_runtime_release": {
+        "release_id": 396406644,
+        "release_tag": "web-runtime-assets-v1.2.0",
+        "package_sha256": "3d756f09a31bd0f254b6a1296b6850848bf96918fe1c416c48cd63b1aadf3f34",
+        "manifest_sha256": "17744c6acf75363d819b4b5b4e996da874fde87569559b45e7d7e6696f3eb787",
+        "archive_sha256": "13ed604b844b152d8c3c749bc104f12f81030e59b7042598a8d0a13b594a61b3",
+        "asset_count": 5139
+      },
+      "refine_private_git": {
+        "git_commit": "54929c86afac7396bfd4bf182af20727f4301c01",
+        "manifest_path": "refine/v1/manifest/package.json",
+        "manifest_sha256": "b6d59682c2ba35db70e1a8120cdb30b2bb39468d4f82c87fd8939e4bcd79fabc",
+        "asset_count": 24
+      },
+      "krm_exact_overlay": {
+        "web_head": "edd0972f98dd4588b4e5cbd68171331624f94eff",
+        "native_head": "8382039d762786ede1cbfef4a46297c2042aaf60",
+        "source_manifest_sha256": "75d8e5722bd5fa8ec9a1c47379b7c2a409e5621c0c124ee4b21009f52c3994ae",
+        "admission_sha256": "77785131c693d36f76a8e09a5b24583fbd4c68c480d8caf3299c792160b37b40",
+        "asset_count": 48
+      }
+    },
+    "additional_paths": [
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-fail.a0a549e3d7e7ae14.jpg",
+        "size": 221212,
+        "sha256": "a0a549e3d7e7ae144ce6b41363b16e54c139d843d7a9c15aaaacaa9350305d2e"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-loop.a1faadc75564ce18.mp4",
+        "size": 1891608,
+        "sha256": "a1faadc75564ce1846959689fb856d93b32d719b719ba0fe08b03f2eda0cb5bd"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-poster.3f190afe4397ad8f.jpg",
+        "size": 156838,
+        "sha256": "3f190afe4397ad8fa8840979e6083246ace2348a04ad2d99d132743fe7723dde"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-success.038c953dcdd69bfc.jpg",
+        "size": 262434,
+        "sha256": "038c953dcdd69bfc4b7ac68b81264e8cdd1a03a284c18cb464013f4090e56718"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_01.f204250a806fbf9e.png",
+        "size": 126977,
+        "sha256": "f204250a806fbf9e5fa92c1028a39ef1570b4db5d23f34b59b9ed0381d8840df"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_02.54f7216005c9161e.png",
+        "size": 118248,
+        "sha256": "54f7216005c9161e691e36b466487df36915123d21490fae0d9aaaf63e40e3b4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_03.46bd7db7c3556085.png",
+        "size": 121569,
+        "sha256": "46bd7db7c35560852242cb27e6e43617efcd3a47f7456763f1145f0307f47b84"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_04.e46b6ec212a46971.png",
+        "size": 101571,
+        "sha256": "e46b6ec212a46971bb21e686536d8e8c43423ce27e8abfc4cca9e3306c918718"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_05.c53e1f14723f9316.png",
+        "size": 151269,
+        "sha256": "c53e1f14723f93161fe22120f5d3337f3a26edbd318e8c3a5628aa358d66af85"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_06.8b05477953b07ddb.png",
+        "size": 165876,
+        "sha256": "8b05477953b07ddb0012ce96fdb1676327bffafcb5e8c77019643c62c0fb3205"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_07.51c1bb9b04a6e96c.png",
+        "size": 127473,
+        "sha256": "51c1bb9b04a6e96ccc15861982d54af8ea5667c979ef778956efa79377f9c1df"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_08.52be95725c2428e5.png",
+        "size": 132091,
+        "sha256": "52be95725c2428e5514d26b25e72ac92aae1193836500898f8f00773020ece21"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_01.5be641758be6f1b3.png",
+        "size": 247211,
+        "sha256": "5be641758be6f1b309ac29949c2254b6662969417d16385d06fd72f751b05d62"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_02.99137f4e1a339489.png",
+        "size": 219145,
+        "sha256": "99137f4e1a339489f0e0f08d6850d3b01fa754497fcc672d73e9e15fae165d13"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_03.fd4b19c75a6037f4.png",
+        "size": 228115,
+        "sha256": "fd4b19c75a6037f41e43ff77e49e00430750ff5c974eaf26c4f47a02d7641699"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_04.081dfd2ba5f747e8.png",
+        "size": 246441,
+        "sha256": "081dfd2ba5f747e85420c1c7a88aa1171c308c2884d039474d24152ddd92f9bd"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_05.7bf78b02d2de656e.png",
+        "size": 252684,
+        "sha256": "7bf78b02d2de656e7d4138e88e8394ccba949413cd4e834e8d11a3609ef04baa"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_06.c1b34ec3de902a89.png",
+        "size": 294664,
+        "sha256": "c1b34ec3de902a8971454b5f51184af80d4ce53355739eeee39b0b6f35ec0b71"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_07.e81d250a354689e5.png",
+        "size": 214434,
+        "sha256": "e81d250a354689e5f52af3123b9cf020f6dff595a6379d6392b481266d79d9c6"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_08.32ad968418d5cafe.png",
+        "size": 245759,
+        "sha256": "32ad968418d5cafe4b73cdd2ee2bcbd254ad1111599d7de9a8321e46ff245dfd"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_09.8b52879ea97b8d72.png",
+        "size": 264393,
+        "sha256": "8b52879ea97b8d723edc7c8c9f977d6d771c7d9a5dbb08106785b17f6e222bd2"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_do01.2cfd57cff453e647.png",
+        "size": 205873,
+        "sha256": "2cfd57cff453e6472d7774f1a5a3f8f6a9af2b06263111fc60f1ba5f0f755f3e"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_01.ff2aec411948cf0d.png",
+        "size": 344486,
+        "sha256": "ff2aec411948cf0d0ea1b7377a675816529509a8829f6c821da1f93e117f2494"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_02.50f150420ca6577d.png",
+        "size": 364865,
+        "sha256": "50f150420ca6577d41344f4365f6c6930069df2bf383eda475c86766dd05d3e4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_03.ff4d167bd6b0e331.png",
+        "size": 321655,
+        "sha256": "ff4d167bd6b0e331a60834d0880c09771912d09b87b25ae57a7fa73807fb2f47"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_04.fcf670317e315bef.png",
+        "size": 224440,
+        "sha256": "fcf670317e315bef2928dea97b48b74ae846c0e8f9fe2d1c3b108dff77e6d3d9"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_05.88fdc7496ce68adc.png",
+        "size": 317760,
+        "sha256": "88fdc7496ce68adc0f45ede639a9bf72ef2c2cedcd8cb339a450b6e265f00a89"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_06.4cce99f5dd6956f6.png",
+        "size": 311268,
+        "sha256": "4cce99f5dd6956f66e57146e3e7396dcd8ea492a5745443b0cf3c5c717e2c13d"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_07.1ab18629a3e730ff.png",
+        "size": 219143,
+        "sha256": "1ab18629a3e730ff4e755c3e275500dc7329fdf668d072f7e90f9bc9e2e2c2c7"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_08.28d8085cb3555829.png",
+        "size": 225494,
+        "sha256": "28d8085cb355582995e76cd417edd3a04ad96ac6f3513a8b93932eb61c160578"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_09.b1d5f04d0164591c.png",
+        "size": 270312,
+        "sha256": "b1d5f04d0164591c534e45d27e40a579e115f390f70f6a1d58420368efe0eb39"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_01.fe6218a9afe54eff.png",
+        "size": 191722,
+        "sha256": "fe6218a9afe54eff01379329b8a080b52e3733243bd952125db471b515aa8178"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_02.30297662a9177012.png",
+        "size": 201499,
+        "sha256": "30297662a9177012b89099e758d5861d2b716d9febc6e1e30226b8e00adbbdad"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_03.7036609fc2db0caa.png",
+        "size": 217922,
+        "sha256": "7036609fc2db0caa80851f3c3e0644a9bc7d5bd3edf4209dda5a0824b00466a2"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_04.2b75f8ba1de0a3e1.png",
+        "size": 161331,
+        "sha256": "2b75f8ba1de0a3e10d63aeb8183acc171c64ddd6ead7ed1ac968f5823c878300"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_05.6a34d78772f4e113.png",
+        "size": 208269,
+        "sha256": "6a34d78772f4e1133da0e38952a83be6fed03873f6d646c37860525d91534c91"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_06.4e49a7f783ae4cbf.png",
+        "size": 214353,
+        "sha256": "4e49a7f783ae4cbf910a6ee36a0bdc873376b490828be480893e42b1e6a0eddf"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_07.4eb99bd846260b23.png",
+        "size": 61968,
+        "sha256": "4eb99bd846260b233641c96cfc7e22730636f2b236a1ecb22a7ad6cbb1e9b606"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_08.536c1bf81f2c9d9a.png",
+        "size": 144853,
+        "sha256": "536c1bf81f2c9d9acfd87f99d9af7f7215ff35ad8d705e9d7e9d0e1fe7a29e05"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_09.295a65d05e614375.png",
+        "size": 150066,
+        "sha256": "295a65d05e614375afc877ba6785d9b25a75b40e518ef48a9b5cd30fd0abfcfe"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_do01.18605f2d0251f2d1.png",
+        "size": 176190,
+        "sha256": "18605f2d0251f2d1dc370d33ab1844b205992440b2e48bd47348ab562d925a04"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_01.247d4c0ea4eaeaf7.png",
+        "size": 1705,
+        "sha256": "247d4c0ea4eaeaf72a21adced26cf10d2f047c792cf63c7dc16afa60181b55d4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_02.dfacd63332d3d990.png",
+        "size": 1805,
+        "sha256": "dfacd63332d3d9904f3ee6b33e57c496674f6244e63190ff402584c300cf9faf"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_03.bc5a30e5a8081a7c.png",
+        "size": 1827,
+        "sha256": "bc5a30e5a8081a7cf868da51773f9f5ead856dfac04b13efe89cead3bb9b3803"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_04.e9bc3800da39163c.png",
+        "size": 1821,
+        "sha256": "e9bc3800da39163c6ac58f2a7042a47d53ee4233a94ed6fd643305b5ddb55f00"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_05.9edc4b8150ed27cc.png",
+        "size": 1818,
+        "sha256": "9edc4b8150ed27cc1fbff7edda77d52a6cddf24cfa7b4e1f789cf79ef2ec390c"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_06.8f789a498ebcd7bf.png",
+        "size": 1810,
+        "sha256": "8f789a498ebcd7bf5922f82cdba277f2d9edee9d98b0d7031dc14c1c3c35d312"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_07.cdd6f812f03ac0fd.png",
+        "size": 1811,
+        "sha256": "cdd6f812f03ac0fd36923ff781da14140b999d7cbaca506336f8ae3fad4c2266"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_08.55da0c7d11e9713f.png",
+        "size": 1804,
+        "sha256": "55da0c7d11e9713f06d0ef6bf5741e3473b2bf66c0cdb492c76a08d90df2d414"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.mp4",
+        "size": 1967036,
+        "sha256": "53c10ee702ce0778d8e53213b30cb5ba27036b5a492daca1c7d7637f284a17d4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-poster.jpg",
+        "size": 205807,
+        "sha256": "730388401eb4220eafb4debddf474bf407f4adb06092439643eb0aef06882690"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.mp3",
+        "size": 802525,
+        "sha256": "705d17b9933f8217fb10e540f245020e4bfd60a6ce6e758b298b7d400c8cd033"
+      },
+      {
+        "relative_path": "public/ro/client/items/Knife.c8215ff5ef135c09.png",
+        "size": 317,
+        "sha256": "c8215ff5ef135c09a5c51a96e449f7d886199f45fae578598fb5c3b708fd07a3"
+      },
+      {
+        "relative_path": "public/ro/client/items/Phracon.991391e6d3296648.png",
+        "size": 404,
+        "sha256": "991391e6d32966481089fcccccc3e3c953da90bfaa26f6147f43e6dc6cf32bc5"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_1.d241b3cabcdab873.wav",
+        "size": 7690,
+        "sha256": "d241b3cabcdab87353f63e2c8e9f6b8b2131bd3409b3d36b46117a8f68164df2"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_2.b70a666a1fd76b12.wav",
+        "size": 7834,
+        "sha256": "b70a666a1fd76b12cdeee30343b8d818ae47a30c3d6d568c4dc6b989f10d80c3"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_failed.9dd6478fa974553a.wav",
+        "size": 29514,
+        "sha256": "9dd6478fa974553adb99493f001f637bee796ec5fed1265cb6bc588ee285d56d"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_success.ff24c32cffe9e1be.wav",
+        "size": 64434,
+        "sha256": "ff24c32cffe9e1be3981018544ec20788b117de6496e37dc620333dc5ba432b6"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_again_success_normal.8c34852f13eb24d8.png",
+        "size": 3498,
+        "sha256": "8c34852f13eb24d855f9aa5aa3b59c34c2b826f30e712835b18b3752fef84f99"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_again_success_press.3a6f9fab74c258b8.png",
+        "size": 3466,
+        "sha256": "3a6f9fab74c258b8b671326f418973ce49213c3653058e9ddb3b84b0de43c59e"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_disable.a853341f7777db75.png",
+        "size": 2343,
+        "sha256": "a853341f7777db7596e5d54070f36cfb46755b8fcc55313e8fbd4ea9a614ef2b"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_normal.6952289ef4672d32.png",
+        "size": 3746,
+        "sha256": "6952289ef4672d3297cbbfebd831b29a76fa9d560b860e73abe8e723ebd442fc"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_press.bb695a5d5a171225.png",
+        "size": 3699,
+        "sha256": "bb695a5d5a1712257ade890a272d7977ad85f0a1e17fe6d594ac98f1d109935a"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_fail_normal.c2958829114e39c1.png",
+        "size": 2380,
+        "sha256": "c2958829114e39c150ff08cf2e6c7492b1a08618bc1d8f5e25907fedfe4e39e1"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_fail_press.6f1bf6d4172bf856.png",
+        "size": 2422,
+        "sha256": "6f1bf6d4172bf856994f2868f4dc39b321c976e3efb574eb71763cce1e9182d7"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_success_normal.8085ff2f5683b533.png",
+        "size": 2415,
+        "sha256": "8085ff2f5683b533274c870a2c91dfbb04939efe54e67debab589a29f068e2a6"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_success_press.e6a69a51fa464ac6.png",
+        "size": 2369,
+        "sha256": "e6a69a51fa464ac62c8dfd6a39283524719464de31a87ed1034ed4a51d697f2d"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/ico_notice.31050cb70b8e2cb3.png",
+        "size": 194,
+        "sha256": "31050cb70b8e2cb3e14949e71e4f231b1eb62d1645c594cce84af0f5b642fa8d"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/slot_item_off.b63c1181400fd8eb.png",
+        "size": 2720,
+        "sha256": "b63c1181400fd8eb36120450424c02322f5401163ab1b2fa3047aa565e626756"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/slot_select_blue0.12608397dcb3c6a0.png",
+        "size": 4026,
+        "sha256": "12608397dcb3c6a03d52548e8dd1af0f331d115252ad6de5d6b4354369968f1c"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/slot_select_red.e0c56d11a04e3f20.png",
+        "size": 4057,
+        "sha256": "e0c56d11a04e3f20c0de7e69593711bd5ddfda4bd18f475d5a71bf622e1a5f0e"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/smithy.11f7bb046677fb1f.png",
+        "size": 262,
+        "sha256": "11f7bb046677fb1f79a82860723fc30194cb4bfb820cfc32f64a2c69176548ce"
+      }
+    ]
+  },
+  "sql": [
+    {
+      "path": "sql-files/upgrades/upgrade_20260927_merchant.sql",
+      "git_blob_sha256": "8d4adfa7d76918299977be23516be924494eb4f4b1ad9bb7448e60eeb6ca1431"
+    },
+    {
+      "path": "sql-files/upgrades/upgrade_20260927_refine_options.sql",
+      "git_blob_sha256": "8fd99f4eca9f4a66851cf3686b46336a85ff5ff018ce241b6ab06a48e27ebfeb"
+    },
+    {
+      "path": "sql-files/upgrades/upgrade_20260927_kafra_storage.sql",
+      "git_blob_sha256": "ccacc7c2e0738b1073e7ceb126558f3ed8d875fd43c06429baa38b85355125ad"
+    }
+  ],
+  "rollback": {
+    "target": "PINNED_CURRENT_GITHUB_FIRST_BASELINE",
+    "native": "ALL_THREE_BINARIES_AND_COMMAND_CONTRACT",
+    "web": "MANIFEST_PREIMAGES_INCLUDING_NEW_PATH_REMOVAL",
+    "sql": "RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA",
+    "automatic_destructive_sql": false,
+    "lease_release": "ONLY_AFTER_VERIFIED_ROLLBACK_OR_FINAL_ACCEPTANCE"
+  }
+}

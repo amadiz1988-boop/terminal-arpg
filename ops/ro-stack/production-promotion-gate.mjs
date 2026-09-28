@@ -10,6 +10,7 @@ import { inspectNativeCandidate, verifyNativeStage, stagedRuntimeConfigPin } fro
 import { admission, assertLeaseManifest, safeRelative, readManifest } from './web-complete-manifest.mjs';
 import { receiptComplete } from './production-deployment-state.mjs';
 import { assetReleaseErrors } from './private-asset-release-gate.mjs';
+import { KRM, isKrm } from './krm-release-identity.mjs';
 
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const authorityFile = path.join(sourceRoot, 'docs/project-control/production-release-authority.json');
@@ -173,12 +174,25 @@ function productionHashes(productionRoot, state, promotionMode, lease, manifestH
   return { pass: true, receipt };
 }
 
-function main() {
+async function main() {
   const args = Object.fromEntries(process.argv.slice(2).map((value, index, all) => value.startsWith('--') ? [value.slice(2), all[index + 1]] : null).filter(Boolean));
   const mode = args.mode || 'precheck';
   if (!['precheck', 'acquire', 'deploy'].includes(mode) || !args.manifest || !args['production-root'] || !args.owner) fail('GATE_ARGUMENTS_REQUIRED');
   const authority = readJson(authorityFile);
   const manifest = readManifest(args.manifest);
+  if(isKrm(manifest)){
+    // This bounded admission entry never acquires/reuses a first-promotion lease.
+    if(mode!=='precheck')fail('KRM_MUTATION_ENTRY_NOT_ADMITTED');
+    const {precheckKrmRelease}=await import('./krm-release-precheck.mjs');
+    const result=await precheckKrmRelease({manifestPath:path.resolve(args.manifest),
+      productionRoot:args['production-root'],owner:args.owner,
+      nativeRoot:args['native-root']||KRM.native.source_root,buildReceipt:args['build-receipt']});
+    const {rollback_plan,runtime,...summary}=result;
+    process.stdout.write(JSON.stringify({...summary,rollback_web_path_count:rollback_plan?.web_preimages.length,
+      runtime_healthy:runtime?.pass===true})+'\n');
+    if(!result.eligible)process.exitCode=1;
+    return;
+  }
   const inputHash=fileHash(args.manifest);
   Object.defineProperty(manifest,'_manifestPath',{value:path.resolve(args.manifest)});
   const promotionMode = args['promotion-mode'] || manifest.promotion_mode || 'NORMAL';
@@ -205,5 +219,5 @@ function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(); } catch (error) { process.stdout.write(JSON.stringify({ eligible: false, errors: [error.message] }) + '\n'); process.exitCode = 1; }
+  main().catch(error=>{process.stdout.write(JSON.stringify({ eligible: false, errors: [error.message] }) + '\n');process.exitCode=1;});
 }

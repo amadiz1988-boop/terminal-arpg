@@ -1,5 +1,17 @@
 # 目前狀態
 
+## 2026-09-28 KRM 發布准入工具修正，Native 回歸阻擋
+
+獨立 tooling 分支固定玩家 Web edd0972f 與 Native 8382039d，加入精確影片／
+composite asset admission、GITHUB_FIRST successor 唯讀入口與完整回復計畫。
+ASSET 以 metadata-only successor 389dc9f9 修正 5211 素材分類統計，全部素材 bytes 不變。
+工具測試 187 項 PASS；實際完整 Web 清單 5874 檔准入 PASS。
+Native fresh Release x64 編譯成功，既有離線回歸在
+Test-PaRestartRestore.ps1 的 stopped_farm_clears_target_intent 失敗，12/13 程式 PASS。
+KRM 七個離線程式另行 PASS，無法取代上述缺口。依 owner 邊界回 D 核對 source/test；
+KRM mutation adapter 尚未接入，SQL／lease／Production 均未修改，未執行新 Browser 驗收。
+詳見 [發布工具與停止紀錄](project-control/ci824-krm-release-tooling-v1.md)。
+
 ## 2026-09-28 KRM 最終 UI 與風險整合，等待目視核准
 
 ca626aa0 上逐段整合 ef495af 的掛機／系統資訊架構，接上 Native 8382039d 的依祝福
