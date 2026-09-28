@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test,before,after } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -9,8 +9,12 @@ import { KRM, krmDigest } from '../krm-release-identity.mjs';
 import { windowsPowerShellEnv } from '../legacy-production-baseline.mjs';
 import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest,krmSqlSchemas } from '../krm-authority-adapter.mjs';
 
+// Keep the historical three-migration fixture isolated from the current combat SQL.
+const currentSql=KRM.sql,historicalSql=currentSql.slice(0,3);
+before(()=>{KRM.sql=historicalSql;});
+after(()=>{KRM.sql=currentSql;});
 // Read only the three accepted blobs at the explicitly authorized Native root.
-const sqlBytes=KRM.sql.map(row=>{
+const sqlBytes=historicalSql.map(row=>{
   const r=spawnSync('git',['show',`${KRM.native.accepted_source_sha}:${row.path}`],
     {cwd:KRM.native.source_root,windowsHide:true,timeout:10000});
   assert.equal(r.status,0);assert.equal(krmDigest(r.stdout),row.git_blob_sha256);return r.stdout;

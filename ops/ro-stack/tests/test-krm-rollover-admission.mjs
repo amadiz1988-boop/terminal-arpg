@@ -12,10 +12,13 @@ function fixture() {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-admission-')),source=path.join(root,'source');
   const put=(base,p,data)=>{const file=at(base,p);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,data);return krmDigest(data);};
   const old=structuredClone(KRM.rollover);
+  // This fixture proves the pre-Hub two-file config contract.
+  delete KRM.rollover.hub_package;
   const before="\ufeff@{\r\n  PersistentAgentServiceNpcAllowlist = @('Kafra','Tool Dealer#Extended_Prt')\r\n  WebM1AcceptanceFixtureEnabled = $true # preserve override\r\n}\r\n";
   const after=before.replace("@('Kafra','Tool Dealer#Extended_Prt')","@('Kafra','Tool Dealer#Extended_Prt','Hollgrehenn')\r\n  PersistentAgentRefineNpcAllowlist = @('Hollgrehenn')");
   const c=KRM.rollover.config;
   c.mode='APPLY';KRM.rollover.native_mode='APPLY';
+  c.changed_keys=['PersistentAgentServiceNpcAllowlist','PersistentAgentRefineNpcAllowlist'];
   c.preimage_sha256=put(root,c.path,before);c.sha256=krmDigest(after);c.source_sha256=put(source,c.path,after);
   c.launcher_sha256=put(source,c.launcher_path,'new launcher');
   const pre=put(root,c.launcher_path,'old launcher');
