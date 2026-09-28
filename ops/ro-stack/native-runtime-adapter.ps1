@@ -14,6 +14,7 @@ $native = Join-Path $runtime 'rathena'
 $launcher = Join-Path $ProductionRoot 'ops\ro-stack\ro-stack.ps1'
 . (Join-Path $PSScriptRoot 'procdump-process-identity.ps1')
 . (Join-Path $PSScriptRoot 'governance-json.ps1')
+. (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
 # Windows PowerShell 5.1 started below pwsh 7 can inherit a PowerShell 7
 # PSModulePath and load the wrong Utility module. Callers pass a normalized
 # environment; a mismatch fails here instead of silently voiding hash gates.
@@ -24,14 +25,27 @@ if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) { throw 'POWE
 # therefore held open by the services and a synchronous reader never sees EOF.
 # The launcher runs with file-backed stdio and the adapter waits only for the
 # launcher process itself, bounded by TimeoutSeconds.
+# Recovery alone uses the isolated-proven CIM worker outside caller jobs.
+# Other lifecycle paths retain their existing launcher and stdio semantics.
 function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [string]$LogRoot, [int]$TimeoutSeconds = 150, [bool]$MonitorRecovery = $false) {
   New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
   $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
   $out = Join-Path $LogRoot ('native-adapter-{0}-{1}.out.log' -f $LauncherAction, $stamp)
   $err = Join-Path $LogRoot ('native-adapter-{0}-{1}.err.log' -f $LauncherAction, $stamp)
   $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $Launcher + '"'),'-Action',$LauncherAction) -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
-  $null = $process.Handle
+  $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$Launcher,'-Action',$LauncherAction)
+  if ($MonitorRecovery) {
+    $process = Start-CimDetachedLauncher -FilePath $shell -ArgumentList $args -WorkingDirectory (Get-Location).Path -StandardOutput $out -StandardError $err
+  } else {
+    $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $Launcher + '"'),'-Action',$LauncherAction) -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+    $null = $process.Handle
+  }
+  $callerInJob = Test-ProcessInAnyJob $PID
+  $launcherInJob = $(try { Test-ProcessInAnyJob $process.Id } catch { $null })
+  Write-Host ('KRM_LAUNCHER_PID={0}' -f $process.Id)
+  Write-Host ('KRM_LAUNCHER_CALLER_IN_JOB={0}' -f $callerInJob)
+  Write-Host ('KRM_LAUNCHER_IN_JOB={0}' -f $launcherInJob)
+  if ($MonitorRecovery -and $launcherInJob -ne $false) { try { $process.Kill() } catch {}; throw 'KRM_LAUNCHER_JOB_BREAKAWAY_FAILED' }
   if ($MonitorRecovery) {
     Write-Host ('KRM_RECOVERY_LAUNCH_STDOUT={0}' -f $out)
     Write-Host ('KRM_RECOVERY_LAUNCH_STDERR={0}' -f $err)
@@ -76,7 +90,19 @@ function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [str
   foreach ($log in @($out, $err)) {
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
   }
-  return [pscustomobject]@{ exit_code = $process.ExitCode; stdout = $out; stderr = $err }
+  $result=[pscustomobject]@{ exit_code = $process.ExitCode; stdout = $out; stderr = $err; launcher_pid = $process.Id; caller_in_job = $callerInJob; launcher_in_job = $launcherInJob; job_independence=$(if($MonitorRecovery){$process.Evidence}else{$null}) }
+  $process.Close()
+  return $result
+}
+
+# Durable evidence that the started services are outside every job the caller
+# belongs to; the snapshot contract itself is unchanged.
+function Write-NativeJobMembership([object]$Snapshot) {
+  foreach ($name in @('login','char','map')) {
+    $servicePid = [int]$Snapshot.pids[$name]
+    $membership = $(try { Test-ProcessInAnyJob $servicePid } catch { $null })
+    Write-Host ('KRM_NATIVE_JOB_MEMBERSHIP_{0}={1}:{2}' -f $name.ToUpperInvariant(), $servicePid, $membership)
+  }
 }
 
 function Get-Snapshot {
@@ -96,7 +122,8 @@ function Get-Snapshot {
     if ($matches.Count -ne 1 -or $holders.Count -ne 1) { $pass = $false; continue }
     $pids[$name] = [int]$matches[0].ProcessId
     $processes[$name] = [ordered]@{ pid = [int]$matches[0].ProcessId; executable_path = [string]$matches[0].ExecutablePath;
-      started_at = $(if ($matches[0].CreationDate) { ([DateTime]$matches[0].CreationDate).ToUniversalTime().ToString('o') } else { $null }) }
+      started_at = $(if ($matches[0].CreationDate) { ([DateTime]$matches[0].CreationDate).ToUniversalTime().ToString('o') } else { $null });
+      in_any_job = $(try { Test-ProcessInAnyJob ([int]$matches[0].ProcessId) } catch { $null }) }
     if ([string]$matches[0].ExecutablePath -ine (Join-Path $native ($name + '-server.exe')) -or
         $holders[0] -ne $matches[0].ProcessId) { $pass = $false }
   }
@@ -106,8 +133,11 @@ function Get-Snapshot {
   $dashboard = @($listeners | Where-Object LocalPort -eq 8788 | Select-Object -ExpandProperty OwningProcess -Unique)
   $db = @($listeners | Where-Object LocalPort -eq 3307 | Select-Object -ExpandProperty OwningProcess -Unique)
   $launchers = @($all | Where-Object { $_.Name -match '^(powershell|pwsh)\.exe$' -and
-    $_.CommandLine -match 'ro-stack\.ps1' -and $_.CommandLine -match '(?i)(-Action\s+|"-Action"\s+")(start|restart|stop)' } |
+    ($_.CommandLine -match 'map-launcher\.ps1' -or ($_.CommandLine -match 'ro-stack\.ps1' -and $_.CommandLine -match '(?i)(-Action\s+|"-Action"\s+")(start|restart|stop)')) } |
     Select-Object -ExpandProperty ProcessId)
+  $recoveryActors = @($all | Where-Object { $_.Name -eq 'node.exe' -and
+    $_.CommandLine -match 'krm-release-executor\.mjs' -and $_.CommandLine -match '--action\s+(recover-runtime|apply|upgrade|resume|rollover)' } | Select-Object -ExpandProperty ProcessId)
+  $mapTask=Get-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap' -ErrorAction Stop
   if ($dashboard.Count -ne 1 -or $db.Count -ne 1 -or $openkore -ne 0) { $pass = $false }
   $capture = $null
   $identity = $null
@@ -144,6 +174,7 @@ function Get-Snapshot {
     if ($identity.PROCESS_IDENTITY_MATCH -ne 'YES') { $capture = $null }
   }
   return [pscustomobject]@{pass=$pass; counts=$counts; pids=$pids; processes=$processes; native_port_owners=$nativePortOwners;
+    recovery_actor_pids=@($recoveryActors | ForEach-Object { [int]$_ }); canonical_map_task_state=[string]$mapTask.State;
     launcher_pids=@($launchers | ForEach-Object { [int]$_ }); lifecycle_lock_present=[bool](Test-Path -LiteralPath (Join-Path $runtime 'lifecycle.lock'));
     openkore_runtime_count=$openkore;
     dashboard_pid= $(if($dashboard.Count -eq 1){$dashboard[0]}else{0}); database_pid=$(if($db.Count -eq 1){$db[0]}else{0});
@@ -239,6 +270,16 @@ if ($Action -eq 'recover') {
     if ($after.counts[$name] -ne 1 -or @($after.native_port_owners[$name]).Count -ne 1 -or
         $after.native_port_owners[$name][0] -ne $after.pids[$name]) { throw 'KRM_RECOVERY_PARTIAL_START' }
   }
+  Write-NativeJobMembership $after
+  foreach ($name in @('login','char','map')) {
+    if ($after.processes[$name].in_any_job -ne $false) { throw ('KRM_NATIVE_JOB_INDEPENDENCE_UNPROVEN_'+$name) }
+  }
+  $lease=Read-GovernanceJson (Join-Path $runtime 'production-deployment-lease\lease.json')
+  $proofPath=Join-Path $runtime ('krm-transactions\'+$lease.transaction_id+'\operational-recovery\job-independence.json')
+  Write-LaunchEvidence $proofPath @{transaction_id=$lease.transaction_id;lease_id=$lease.lease_id;fencing_generation=$lease.fencing_generation;
+    bundle_sha256=$lease.bundle_sha256;launcher=$launch.job_independence;services=$after.processes;
+    launcher_script=@{path=$launcher;sha256=(Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash};
+    config_identity=$lease.config_identity_sha256;observed_at=[DateTime]::UtcNow.ToString('o')}
   Write-GovernanceJsonStdout $after
   exit 0
 }

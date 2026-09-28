@@ -28,6 +28,8 @@ function Get-NetTCPConnection {
   $i=11;foreach($port in $script:ports){[pscustomobject]@{LocalPort=$port;OwningProcess=$i};$i++}
 }
 function Test-Path {return $true}
+function Get-ScheduledTask { [pscustomobject]@{State='Ready'} }
+function Test-ProcessInAnyJob { return $false }
 # In-memory receipt bytes decoded by the real explicit UTF-8 reader.
 function Read-GovernanceJson([string]$Path) {
   ConvertFrom-GovernanceJsonBytes (ConvertTo-GovernanceJsonBytes @{mapPid=$(if($script:wrongMap){99}else{13});procdumpAttachedPid=13;procdumpAttachStatus='ATTACHED';procdumpProcessId=20;mapProcessStartTime=$script:receiptStarted.ToString('o');mapBinaryPath=(Join-Path $native 'map-server.exe')})

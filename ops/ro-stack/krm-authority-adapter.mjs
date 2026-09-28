@@ -396,6 +396,7 @@ async function factory(input,injection) {
     readOwned();return true;
   };
   const recoverRuntime=async()=>{
+    need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     owned();return runtime('recover');
   };
   return {snapshot,inspectSql,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime};

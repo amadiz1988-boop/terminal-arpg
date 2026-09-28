@@ -12,7 +12,7 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
   predecessorNativeRecovery,assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
-import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
+import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,inspectRecoveryTarget,assertJobIndependence,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -78,6 +78,13 @@ function recoveryGeneration(ctx) {
     g.fencing_generation===ctx.lease.fencing_generation && sameHash(g.bundle_sha256,ctx.bundleHash) &&
     equal(g.original_native_stage,journal(ctx).stages.native) &&
     equal(g.stale_state,attempt.stale_state),'KRM_RUNTIME_GENERATION_INVALID');
+  if(!ctx.testMode && ctx.transactionId===RECOVERY_TRANSACTION) {
+    check(g.job_independence?.path===reference(ctx.root,at(ctx.txRoot,'operational-recovery/job-independence.json')).path,
+      'KRM_RECOVERY_JOB_EVIDENCE_MISSING');
+    const proof=verifyReference(ctx.root,g.job_independence);
+    check(sameHash(proof.launcher?.helper_sha256,hash(at(here,'job-breakaway-launch.ps1'))),'KRM_RECOVERY_JOB_HELPER_CHANGED');
+    assertJobIndependence(proof,g.runtime,ctx.bundle);
+  }
   return {generation:g,reference:result.generation};
 }
 function failure(ctx,stage,error,actual=null) {
@@ -338,13 +345,15 @@ async function recoverOperationalRuntime(ctx,a,afterDurable) {
   check(!exists(recoveryAttemptPath(ctx)),'KRM_RECOVERY_ATTEMPT_EXISTS_NO_RETRY');
   check(!exists(at(ctx.txRoot,'final-receipt.json')),'KRM_RECOVERY_AFTER_FINALIZE_FORBIDDEN');
   const before=assertRecoveryVacant(await a.snapshot());await a.recoveryProbe();ctx.assertOwned();
+  if(!ctx.testMode)inspectRecoveryTarget(ctx.root,before,{executorPid:process.pid});
   const stale=at(ctx.root,'.local/ro-stack/state.json');let staleRef=null;
   if(exists(stale)) {
     const archived=at(ctx.txRoot,'operational-recovery/stale-state.json');
     copyVerified(stale,archived,hash(stale));staleRef=reference(ctx.root,archived);
     check(sameHash(hash(stale),staleRef.sha256),'KRM_RECOVERY_STALE_STATE_CHANGED');
   }
-  assertRecoveryVacant(await a.snapshot());ctx.assertOwned();
+  const latest=assertRecoveryVacant(await a.snapshot());ctx.assertOwned();
+  if(!ctx.testMode)inspectRecoveryTarget(ctx.root,latest,{executorPid:process.pid});
   const executorClaim=read(at(ctx.txRoot,'executor.lock.json'));
   check(executorClaim.pid===process.pid && executorClaim.transaction_id===ctx.transactionId,
     'KRM_RECOVERY_EXECUTOR_CLAIM_CHANGED');
@@ -367,6 +376,16 @@ async function recoverOperationalRuntime(ctx,a,afterDurable) {
       if(i<29)await new Promise(resolve=>setTimeout(resolve,1000));
     }
     assertRecoveryLive(after,ctx.root,ctx.bundle);
+    let jobEvidence=null;
+    if(!ctx.testMode) {
+      jobEvidence=reference(ctx.root,at(ctx.txRoot,'operational-recovery/job-independence.json'));
+      const proof=verifyReference(ctx.root,jobEvidence);
+      check(sameHash(proof.launcher?.helper_sha256,hash(at(here,'job-breakaway-launch.ps1'))),'KRM_RECOVERY_JOB_HELPER_CHANGED');
+      check(proof.transaction_id===ctx.transactionId && proof.lease_id===ctx.lease.lease_id &&
+        proof.fencing_generation===ctx.lease.fencing_generation && sameHash(proof.bundle_sha256,ctx.bundleHash),
+        'KRM_RECOVERY_JOB_EVIDENCE_UNBOUND');
+      assertJobIndependence(proof,after,ctx.bundle);
+    }
     check(after.database_pid===before.database_pid && after.dashboard_pid===before.dashboard_pid,
       'KRM_RECOVERY_DEPENDENCY_CHANGED');
     check(['login','char','map'].every(n=>after.pids[n]!==before.pids?.[n]),'KRM_RECOVERY_OLD_PID_REUSED');
@@ -378,7 +397,8 @@ async function recoverOperationalRuntime(ctx,a,afterDurable) {
         exe_hash:row.sha256,config_identity:ctx.bundle.config_identity_sha256}];
     }));
     const generation=bind(ctx,{schema_version:'krm-runtime-generation-v1',runtime_generation_id:attempt.runtime_generation_id,
-      timestamp:now(),original_native_stage:j.stages.native,stale_state:staleRef,services,runtime:after});
+      timestamp:now(),original_native_stage:j.stages.native,stale_state:staleRef,services,runtime:after,
+      ...(jobEvidence?{job_independence:jobEvidence}:{})});
     const generationFile=at(ctx.txRoot,'operational-recovery/generation.json');writeNew(generationFile,generation);
     if(afterDurable)await afterDurable('recovery-generation',ctx);
     writeNew(recoveryResultPath(ctx),bind(ctx,{schema_version:'krm-operational-recovery-result-v1',
@@ -403,6 +423,30 @@ async function recoverOperationalRuntime(ctx,a,afterDurable) {
         partial_runtime:partial,failed_at:now(),retry_permitted:false}));
     throw error;
   }
+}
+
+// No executor lock, intent, receipt, staging, or lifecycle mutation. This entry
+// reuses the same context, rollback and stage validators as governed recovery.
+export async function preflightOperationalRecovery({root,transactionId,owner=KRM.owner,testMode=false,adapterFactory}={}) {
+  check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
+  const ctx=context(root,transactionId,testMode),j=journal(ctx);
+  check(testMode || transactionId===RECOVERY_TRANSACTION && ctx.bundleHash.toUpperCase()===RECOVERY_BUNDLE,
+    'KRM_RECOVERY_TRANSACTION_NOT_AUTHORIZED');
+  ctx.assertOwned();
+  check(j.status==='APPLIED' && j.revision===10 && stagesFor(ctx.bundle).every(s=>j.stages[s]),'KRM_RECOVERY_APPLIED_REVISION_REQUIRED');
+  check(!exists(recoveryAttemptPath(ctx)) && !exists(at(ctx.txRoot,'executor.lock.json')),'KRM_RECOVERY_ATTEMPT_OR_EXECUTOR_EXISTS');
+  for(const stage of stagesFor(ctx.bundle))verifyStageIdentity(ctx,stage,verifyReference(ctx.root,j.stages[stage]));
+  verifyRollback(ctx);assertFiles(root,[...ctx.bundle.native,...ctx.bundle.files,...(ctx.bundle.config||[])]);
+  ctx.preflightOnly=true;
+  ctx.assertReadOwned=()=>own(ctx);
+  ctx.assertOwned=()=>{throw Error('KRM_PREFLIGHT_READ_ONLY');};
+  const a=await authority(ctx,adapterFactory),snapshot=assertRecoveryVacant(await a.snapshot());
+  const target=testMode?null:inspectRecoveryTarget(root,snapshot);
+  await a.recoveryProbe();ctx.assertReadOwned();
+  return {result:'RECOVERY_ELIGIBLE_READ_ONLY',transaction_id:transactionId,bundle_sha256:ctx.bundleHash,
+    lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,journal_revision:j.revision,
+    rollback_verified:true,sealed_bytes_verified:true,stages_verified:Object.keys(j.stages),target,runtime:snapshot,
+    measured_at:now(),production_mutated:false,recovery_attempt_consumed:false};
 }
 
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
@@ -682,6 +726,7 @@ async function main() {
   if(args.action==='payload-gate'||args.action==='native-gate')return executorGate({...common,
     phase:args.phase,leaseId:args['lease-id'],nativeAction:args['native-action']});
   check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+  if(args.action==='recovery-preflight')return preflightOperationalRecovery(common);
   if(args.action==='seal')return sealKrmBundle({manifestPath:args.manifest,nativeRoot:args['native-root'],
     buildReceipt:args['build-receipt'],productionRoot:common.root,owner:common.owner,output:args.output,rollover:args.rollover==='true'});
   check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');

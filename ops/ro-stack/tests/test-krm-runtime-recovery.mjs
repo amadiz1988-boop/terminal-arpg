@@ -2,15 +2,76 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { executeKrm,executorGate } from '../krm-release-executor.mjs';
+import { executeKrm,executorGate,preflightOperationalRecovery } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
 import { at,read,hash,atomic,STATE,verifyKrmFinalReceipt } from '../krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
-import { assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from '../krm-runtime-recovery.mjs';
+import { assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent,assertJobIndependence } from '../krm-runtime-recovery.mjs';
+import { assertRecoveryAuthority,assertRecoveryActors,assertNoCompetingSuccessor,RECOVERY_TRANSACTION,RECOVERY_BUNDLE,RECOVERY_LEASE,SEALED_TOOLING_HEAD } from '../krm-runtime-recovery.mjs';
 
 const names=['login','char','map'];
 const tx=f=>at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
 const run=(f,action='recover-runtime',other={})=>executeKrm({...f.opts,action,...other});
+
+test('sealed historical transaction names are allowed; unsealed successor and unknown names reject',()=>{
+  const old='CI824_KRM_SUCCESSOR_20260928_02';
+  const bundle={predecessor:{history:[{original_path:'.local/ro-stack/krm-transactions/'+old+'/journal.json'}]}};
+  assert.equal(assertNoCompetingSuccessor([old,RECOVERY_TRANSACTION],bundle),true);
+  for(const unknown of ['CI824_KRM_SERVICE_SUCCESSOR_20260928_06','aaa-unknown'])
+    assert.throws(()=>assertNoCompetingSuccessor([old,RECOVERY_TRANSACTION,unknown],bundle),/COMPETING_SUCCESSOR/);
+  assert.throws(()=>assertNoCompetingSuccessor([old,RECOVERY_TRANSACTION],{}),/COMPETING_SUCCESSOR/);
+});
+
+test('Successor05 exact authority and competing actor checks fail closed',()=>{
+  const common={transaction_id:RECOVERY_TRANSACTION,lease_id:RECOVERY_LEASE,bundle_sha256:RECOVERY_BUNDLE,fencing_generation:4};
+  const good={journal:{...common,status:'APPLIED',revision:10},lease:{...common,status:'ACTIVE'},pending:{...common},
+    state:{production_drift:'OPEN',pending_krm_transaction:RECOVERY_TRANSACTION,fencing_generation:4},
+    bundleHash:RECOVERY_BUNDLE,bundle:{tooling:{git_sha:SEALED_TOOLING_HEAD}}};
+  assert.equal(assertRecoveryAuthority(good),true);
+  for(const mutate of [x=>x.journal.transaction_id='Successor03',x=>x.journal.status='READY',x=>x.journal.revision=9,
+    x=>x.lease.lease_id='wrong',x=>x.lease.status='RELEASED',x=>x.lease.fencing_generation=3,
+    x=>x.pending.fencing_generation=3,x=>x.state.fencing_generation=5,x=>x.state.production_drift='CLOSED',
+    x=>x.bundleHash='a'.repeat(64),x=>x.bundle.tooling.git_sha='wrong']) {
+    const x=structuredClone(good);mutate(x);assert.throws(()=>assertRecoveryAuthority(x),/IDENTITY_INVALID/);
+  }
+  assert.equal(assertRecoveryActors({recovery_actor_pids:[],canonical_map_task_state:'Ready'}),true);
+  assert.equal(assertRecoveryActors({recovery_actor_pids:[12],canonical_map_task_state:'Ready'},12),true);
+  for(const x of [{recovery_actor_pids:[13],canonical_map_task_state:'Ready'},
+    {recovery_actor_pids:[],canonical_map_task_state:'Running'},{}])assert.throws(()=>assertRecoveryActors(x,12),/COMPETING_ACTOR/);
+});
+
+test('read-only recovery preflight verifies receipts without lock, attempt or writes',async t=>{
+  const {f,calls}=await ready(t);
+  const before=Object.fromEntries([STATE,KRM_LEASE,KRM_PENDING,
+    path.relative(f.root,at(tx(f),'journal.json')).replaceAll('\\','/')].map(p=>[p,hash(at(f.root,p))]));
+  const result=await preflightOperationalRecovery(f.opts);
+  assert.equal(result.result,'RECOVERY_ELIGIBLE_READ_ONLY');
+  assert.equal(result.production_mutated,false);assert.equal(calls.recover,0);
+  assert.equal(fs.existsSync(at(tx(f),'executor.lock.json')),false);
+  assert.equal(fs.existsSync(at(tx(f),'operational-recovery')),false);
+  for(const [p,h] of Object.entries(before))assert.equal(hash(at(f.root,p)),h);
+  const map=f.successorBundle.native.find(r=>r.path.endsWith('/map-server.exe'));
+  fs.appendFileSync(at(f.root,map.path),'drift');
+  await assert.rejects(preflightOperationalRecovery(f.opts),/DRIFT|CHANGED/);
+  assert.equal(calls.recover,0);
+});
+
+test('job-independence receipt rejects membership, missing proof and changed identities',()=>{
+  const digest='a'.repeat(64),config='b'.repeat(64);
+  const processes=Object.fromEntries(names.map((n,i)=>[n,{pid:i+10,started_at:'2026-09-29T00:00:00Z',executable_path:n+'.exe',in_any_job:false}]));
+  const proof={launcher:{mechanism:'LOCAL_CIM_WIN32_PROCESS_CREATE',caller:{pid:1,in_any_job:true},
+    worker:{pid:2,in_any_job:false},child:{pid:3,in_any_job:false},helper_sha256:digest},
+    launcher_script:{sha256:digest},config_identity:config,services:structuredClone(processes)};
+  const bundle={config:[{path:'ops/ro-stack/ro-stack.ps1',sha256:digest}],config_identity_sha256:config};
+  assert.equal(assertJobIndependence(proof,{processes},bundle),proof);
+  assert.throws(()=>assertJobIndependence(null,{processes},bundle),/UNPROVEN/);
+  for(const mutate of [p=>p.launcher.worker.in_any_job=true,p=>p.launcher.child.in_any_job=null,
+    p=>p.services.map.in_any_job=true,p=>p.services.char.pid=99,p=>p.services.login.started_at='different',
+    p=>p.launcher_script.sha256='c'.repeat(64),p=>p.config_identity='c'.repeat(64)]) {
+    const changed=structuredClone(proof);mutate(changed);
+    assert.throws(()=>assertJobIndependence(changed,{processes},bundle),/UNPROVEN|CHANGED/);
+  }
+});
 async function ready(t) {
   const f=await rolloverFixture();t.after(f.restoreSpec);
   await run(f,'rollover');
