@@ -1,7 +1,8 @@
 import {HEIMDALL_ASSETS} from './service-entry-heimdall.mjs';
 import {createHash} from 'node:crypto';
 // Kafra Jensen films and posters use content-hash names; the name must match the bytes.
-const KAFRA_FILM = /^\/assets\/ui-themes\/kafra\/JENSEN\/jensen-[a-z0-9]+\.([0-9a-f]{16})\.(mp4|jpg)$/;
+const KAFRA_FILM = /^\/assets\/ui-themes\/kafra\/JENSEN\/jensen-[a-z0-9]+\.([0-9a-f]{16})\.(mp4|jpg|wav)$/;
+const KAFRA_TYPES = {mp4:'video/mp4', jpg:'image/jpeg', wav:'audio/wav'};
 const kafraDigests = new Map();
 function kafraFilmAsset(pathname, content) {
   const match = KAFRA_FILM.exec(pathname);
@@ -9,7 +10,7 @@ function kafraFilmAsset(pathname, content) {
   let sha256 = kafraDigests.get(pathname);
   if (!sha256) { sha256 = createHash('sha256').update(content).digest('hex'); kafraDigests.set(pathname, sha256); }
   if (!sha256.startsWith(match[1])) return null;
-  return {sha256, video: match[2] === 'mp4', type: match[2] === 'mp4' ? 'video/mp4' : 'image/jpeg'};
+  return {sha256, video: match[2] === 'mp4', type: KAFRA_TYPES[match[2]]};
 }
 // Exact immutable names only. Asset admission verifies bytes before promotion.
 export function serveServiceEntryMedia(pathname, content, response, request = {}, securityHeaders = {}) {

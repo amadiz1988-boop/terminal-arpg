@@ -36,7 +36,7 @@ export function kafraSurface(controller,manifest){
     // A different costume on every open; the shock segment plays on entry.
     const pick=takeKafraFilm(manifest,theme,rotation);
     film=kafraFilm(pick,scene);scene.classList.add('kafra-film-scene');scene.dataset.kafraImage=`${pick.theme}/${pick.film.id}`;
-    scene.append(film,forgeSoundToggle(film,'卡普拉音效'));
+    scene.append(film,forgeSoundToggle(film.sound,'卡普拉音效'));
     rotation=pick.rotation;savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(rotation));
   }
   const backdrop=create('img','kafra-backdrop'),art=create('img','kafra-art');backdrop.alt='';art.alt='卡普拉服務人員';

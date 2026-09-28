@@ -40,10 +40,16 @@ try{
   await page.evaluate(()=>openKafra());await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
   costumes.push(await page.locator('.kafra-scene').getAttribute('data-kafra-image'));
   assert.ok(costumes[0].startsWith('JENSEN/'));
+  // Sound: silent film element, gapless ambience loop and one shock hit on entry.
+  await page.waitForFunction(()=>document.querySelector('.kafra-film')?.dataset.ambient==='playing',null,{timeout:15000});
+  assert.equal(await page.evaluate(()=>document.querySelector('.kafra-film').muted),true);
   // Entry: the shock segment plays first, then the ambient loop.
   await page.waitForFunction(()=>{const v=document.querySelector('.kafra-film');return v.readyState>=2&&v.currentTime>=5.5&&v.currentTime<7;},null,{timeout:15000});
   await page.locator('.town-service-surface').screenshot({path:path.join(output,viewport.width+'-shock.png')});
   await page.waitForFunction(()=>{const v=document.querySelector('.kafra-film');return !v.paused&&v.currentTime>=2.4&&v.currentTime<3.2;},null,{timeout:15000});
+  assert.equal(await page.evaluate(()=>document.querySelector('.kafra-film').dataset.shockAudio),'1');
+  const toggle=page.locator('.kafra-scene .forge-sound');const before=await toggle.getAttribute('aria-label');
+  await toggle.click();assert.notEqual(await toggle.getAttribute('aria-label'),before);await toggle.click();assert.equal(await toggle.getAttribute('aria-label'),before);
   await page.locator('.town-service-surface').screenshot({path:path.join(output,viewport.width+'-ambient.png')});
   const loop=await page.evaluate(async()=>{const v=document.querySelector('.kafra-film');let max=0;const t0=performance.now();while(performance.now()-t0<6500){max=Math.max(max,v.currentTime);await new Promise(r=>setTimeout(r,50));}return max;});
   assert.ok(loop<5.05,'ambient loop entered the shock segment: '+loop);
@@ -58,6 +64,7 @@ try{
   await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).evaluate(b=>{b.click();b.click();});
   await page.waitForFunction(()=>document.querySelector('.kafra-scene').dataset.state==='CONFIRMED');
   await page.waitForFunction(()=>{const v=document.querySelector('.kafra-film');return v.currentTime>=5&&v.currentTime<8;},null,{timeout:5000});
+  await page.waitForFunction(()=>document.querySelector('.kafra-film').dataset.shockAudio==='2',null,{timeout:5000});
   await page.locator('.town-service-surface').screenshot({path:path.join(output,viewport.width+'-confirmed.png')});
   const metrics=await(await fetch(base+'/metrics')).json();assert.equal(metrics.posts,1);
   // Every reopen shows a different costume.

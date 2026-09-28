@@ -49,7 +49,8 @@
             8
           ]
         },
-        "privateSource": "Pictures/ROIMG/kafra/JENSEN_FILM"
+        "privateSource": "Pictures/ROIMG/kafra/JENSEN_FILM",
+        "audio": "procedurally synthesized locally (numpy/scipy); no third-party recordings; private source Pictures/ROIMG/kafra/JENSEN_FILM/audio"
       },
       "films": [
         {
@@ -292,7 +293,23 @@
             "shock": "1f307664677ad6dbdb0b03c1ae4cbfbab2070203d1e435dd095fa022385f8849"
           }
         }
-      ]
+      ],
+      "audio": {
+        "ambient": {
+          "file": "jensen-ambient.053a762a6e271b09.wav",
+          "sha256": "053a762a6e271b095ef2342872c1d431b289d2be9d7e50e804d70797e3f1ecf4",
+          "bytes": 1280044,
+          "format": "PCM WAV mono 32 kHz 16-bit",
+          "description": "20 s gapless warehouse ambience: room tone, warm pad, sparkle chimes, wood creaks, lantern crackle"
+        },
+        "shock": {
+          "file": "jensen-shock.a119c53c0bb959b3.wav",
+          "sha256": "a119c53c0bb959b3831807c69acd49424b1504bf9dee53005008b28e2820242f",
+          "bytes": 192044,
+          "format": "PCM WAV mono 32 kHz 16-bit",
+          "description": "3 s shock hit aligned to film 5.0 s: riser, sub impact, power-up sweep, shimmer, tumbling crates"
+        }
+      }
     },
     {
       "id": "ORIGINAL",

@@ -186,3 +186,11 @@ TRANSACTION_AUTHORITY_CHANGED = NO
 KAFRA_PRESENTATION_BROWSER = ISOLATED_PASS (scripts/test-kafra-film-browser.mjs, 1440 / 390)
 PRODUCTION = NOT_DEPLOYED
 ```
+
+2026-09-28 補充：環境音
+```text
+KAFRA_AMBIENT = Web Audio gapless 20 s loop (room tone, warm pad, chimes, wood creaks, lantern crackle)
+KAFRA_SHOCK_AUDIO = synthesized 3 s hit aligned to film 5.0 s; ambience ducks during shock
+KAFRA_FILM_ELEMENT = always muted; sound toggle controls ambience and effects
+AUDIO_PROVENANCE = locally synthesized, no third-party recordings
+```

@@ -1,45 +1,101 @@
-// Jensen Kafra film. One 8 s file per costume:
+// Jensen Kafra film. One 8 s silent file per costume:
 //   0.0 to 5.0 s  ambient loop (idle, greeting wave, idle)
 //   5.0 to 8.0 s  shock segment (flash, lunge, light burst), then back to idle.
 // The shock plays once when Storage opens and again after every confirmed
-// transfer. The film carries no audio; the sound toggle gates the RO effects.
+// transfer. Sound runs on Web Audio: a gapless 20 s warehouse ambience loop and
+// a one-shot shock hit, both synthesized for this theme (see manifest provenance),
+// plus the original client level-up and item-pickup effects.
 import {create,forgeSoundAllowed,forgeVolume,forgeQuake} from './krm-frozen-shared.mjs';
 export const KAFRA_FILM_TIMING=Object.freeze({loopEnd:4.92,shockAt:5.0,hitAt:5.18,shockEnd:7.35});
 // Original client effects (public/ro/client/sfx/official).
 const SHOCK_SOUND='/ro/client/sfx/official/level_up.wav';
 const TRANSFER_SOUND='/ro/client/sfx/official/item_pickup.wav';
+const AMBIENT_LEVEL=0.6,AMBIENT_DUCK=0.3,SHOCK_LEVEL=0.9,LEVEL_UP_LEVEL=0.55;
 const phoneLayout=()=>window.matchMedia('(max-width: 520px)').matches;
 const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buffers=new Map();
+function loadBuffer(context,url){
+  if(!url)return Promise.resolve(null);
+  if(!buffers.has(url))buffers.set(url,fetch(url).then(r=>{if(!r.ok)throw Error(url);return r.arrayBuffer();}).catch(error=>{buffers.delete(url);throw error;}));
+  return buffers.get(url).then(bytes=>context.decodeAudioData(bytes.slice(0))).catch(()=>null);
+}
+
+// The sound toggle speaks the media element vocabulary (muted, volumechange)
+// while the film itself always stays muted, so autoplay never blocks it.
+class SoundSwitch extends EventTarget{
+  constructor(muted){super();this._muted=muted;this.paused=false;this.volume=1;}
+  get muted(){return this._muted;}
+  set muted(value){value=Boolean(value);if(value===this._muted)return;this._muted=value;this.dispatchEvent(new Event('volumechange'));}
+  closest(){return null;}
+  play(){return Promise.resolve();}
+}
 
 export function kafraFilm(pick,shakeTarget){
   const video=create('video','kafra-film');
-  Object.assign(video,{loop:false,playsInline:true,preload:'auto',poster:pick.posterUrl});
-  video.setAttribute('playsinline','');video.setAttribute('disablepictureinpicture','');
+  Object.assign(video,{loop:false,playsInline:true,preload:'auto',poster:pick.posterUrl,muted:true});
+  video.setAttribute('playsinline','');video.setAttribute('disablepictureinpicture','');video.setAttribute('muted','');
   video.setAttribute('aria-hidden','true');
   video.src=pick.url;video.dataset.film=pick.film.id;
-  video.muted=!forgeSoundAllowed();
+  const sound=new SoundSwitch(!forgeSoundAllowed());video.sound=sound;
   const effects=new Set();
-  let mode='shock',hitDone=false,frameId=0;
-  const sound=src=>{
-    if(video.muted||!forgeSoundAllowed()||!video.isConnected)return;
-    const audio=new Audio(src);audio.volume=Math.min(1,forgeVolume()/0.7);effects.add(audio);
-    audio.addEventListener('ended',()=>effects.delete(audio),{once:true});void audio.play().catch(()=>{});
+  let mode='shock',hitDone=false,frameId=0,disposed=false;
+  // ---- Web Audio: ambience loop + shock hit ----
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  const audio=AudioContextClass?new AudioContextClass():null;
+  let master,ambientGain,ambientSource=null,shockBuffer=null,pendingShock=false;
+  const level=()=>sound.muted||!forgeSoundAllowed()?0:Math.min(1,forgeVolume()/0.7);
+  if(audio){
+    master=audio.createGain();master.gain.value=0;master.connect(audio.destination);
+    ambientGain=audio.createGain();ambientGain.gain.value=AMBIENT_LEVEL;ambientGain.connect(master);
+    const applyLevel=(fade=0.4)=>{const now=audio.currentTime;master.gain.cancelScheduledValues(now);master.gain.setValueAtTime(master.gain.value,now);master.gain.linearRampToValueAtTime(level(),now+fade);};
+    video.kafraAudioLevel=applyLevel;
+    sound.addEventListener('volumechange',()=>{if(!sound.muted)void audio.resume().catch(()=>{});applyLevel(0.25);});
+    const unlock=()=>{if(audio.state==='suspended')void audio.resume().then(()=>applyLevel(1.2)).catch(()=>{});};
+    shakeTarget.addEventListener('pointerdown',unlock);
+    void loadBuffer(audio,pick.ambientUrl).then(buffer=>{
+      if(!buffer||disposed)return;
+      ambientSource=audio.createBufferSource();ambientSource.buffer=buffer;ambientSource.loop=true;ambientSource.connect(ambientGain);ambientSource.start();
+      video.dataset.ambient='playing';
+      unlock();applyLevel(1.2);
+    });
+    void loadBuffer(audio,pick.shockUrl).then(buffer=>{shockBuffer=buffer;if(pendingShock&&buffer){pendingShock=false;playShockAudio();}});
+  }
+  function playShockAudio(){
+    if(!audio||disposed)return;
+    if(!shockBuffer){pendingShock=true;return;}
+    const source=audio.createBufferSource(),gain=audio.createGain();
+    source.buffer=shockBuffer;gain.gain.value=SHOCK_LEVEL;source.connect(gain).connect(master);
+    // Align the synthesized hit with the film position where the shock started.
+    const offset=Math.max(0,Math.min(shockBuffer.duration-0.05,video.currentTime-KAFRA_FILM_TIMING.shockAt));
+    source.start(audio.currentTime,offset);
+    video.dataset.shockAudio=String(Number(video.dataset.shockAudio||0)+1);
+    const now=audio.currentTime;
+    ambientGain.gain.cancelScheduledValues(now);ambientGain.gain.setValueAtTime(ambientGain.gain.value,now);
+    ambientGain.gain.linearRampToValueAtTime(AMBIENT_DUCK,now+0.12);
+    ambientGain.gain.setValueAtTime(AMBIENT_DUCK,now+1.6);ambientGain.gain.linearRampToValueAtTime(AMBIENT_LEVEL,now+3.2);
+  }
+const effect=(src,gain=1)=>{
+    if(sound.muted||!forgeSoundAllowed()||!video.isConnected)return;
+    const one=new Audio(src);one.volume=Math.min(1,forgeVolume()/0.7)*gain;effects.add(one);
+    one.addEventListener('ended',()=>effects.delete(one),{once:true});void one.play().catch(()=>{});
   };
   const start=()=>void video.play().catch(()=>{});
+  let shockAudioStarted=false;
   video.kafraShock=(withTransfer=false)=>{
-    mode='shock';hitDone=false;
-    if(withTransfer)sound(TRANSFER_SOUND);
+    mode='shock';hitDone=false;shockAudioStarted=false;
+    if(withTransfer)effect(TRANSFER_SOUND);
     if(video.readyState>=1)video.currentTime=KAFRA_FILM_TIMING.shockAt;
     start();
   };
   video.addEventListener('loadedmetadata',()=>{if(mode==='shock')video.currentTime=KAFRA_FILM_TIMING.shockAt;},{once:true});
   video.addEventListener('ended',()=>{mode='ambient';video.currentTime=0;start();});
   const tick=()=>{
-    if(!video.isConnected&&video.dataset.mounted){return;}
+    if(disposed)return;
     const now=video.currentTime;
     if(mode==='ambient'&&now>=KAFRA_FILM_TIMING.loopEnd)video.currentTime=0;
+    if(mode==='shock'&&!shockAudioStarted&&!video.paused&&now>=KAFRA_FILM_TIMING.shockAt&&now<KAFRA_FILM_TIMING.hitAt+0.3){shockAudioStarted=true;playShockAudio();}
     if(mode==='shock'&&!hitDone&&now>=KAFRA_FILM_TIMING.hitAt){
-      hitDone=true;sound(SHOCK_SOUND);if(!reducedMotion())forgeQuake(shakeTarget,true);
+      hitDone=true;effect(SHOCK_SOUND,LEVEL_UP_LEVEL);if(!reducedMotion())forgeQuake(shakeTarget,true);
     }
     video.classList.toggle('kafra-zoom',phoneLayout()&&mode==='shock'&&now>=KAFRA_FILM_TIMING.hitAt&&now<KAFRA_FILM_TIMING.shockEnd);
     frameId=requestAnimationFrame(tick);
@@ -48,12 +104,14 @@ export function kafraFilm(pick,shakeTarget){
     const scene=video.parentElement;
     if(scene)video.style.setProperty('--kafra-closeup-scale',String(Math.max(1,Math.min(2.4,scene.clientHeight/(scene.clientWidth*9/16)))));
   });
-  frameId=requestAnimationFrame(()=>{video.dataset.mounted='1';if(video.parentElement)resize.observe(video.parentElement);tick();});
+  frameId=requestAnimationFrame(()=>{if(video.parentElement)resize.observe(video.parentElement);tick();});
   shakeTarget.addEventListener('animationend',event=>{if(event.target===shakeTarget)shakeTarget.classList.remove('forge-quake','forge-quake-strong');});
   video.merchantCleanup=()=>{
-    cancelAnimationFrame(frameId);resize.disconnect();
-    for(const audio of effects){audio.pause();audio.removeAttribute('src');audio.load();}
+    disposed=true;cancelAnimationFrame(frameId);resize.disconnect();
+    for(const one of effects){one.pause();one.removeAttribute('src');one.load();}
     effects.clear();
+    try{ambientSource?.stop();}catch{/* already stopped */}
+    void audio?.close().catch(()=>{});
   };
   start();
   return video;

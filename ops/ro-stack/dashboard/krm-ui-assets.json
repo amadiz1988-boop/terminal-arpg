@@ -524,6 +524,18 @@
       "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.73c19980ad1a998d.jpg",
       "sha256": "73c19980ad1a998dd63496b27763a4477848b093bda95a065b728d53703b218d",
       "bytes": 180421
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.053a762a6e271b09.wav",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.053a762a6e271b09.wav",
+      "sha256": "053a762a6e271b095ef2342872c1d431b289d2be9d7e50e804d70797e3f1ecf4",
+      "bytes": 1280044
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.a119c53c0bb959b3.wav",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.a119c53c0bb959b3.wav",
+      "sha256": "a119c53c0bb959b3831807c69acd49424b1504bf9dee53005008b28e2820242f",
+      "bytes": 192044
     }
   ]
 }

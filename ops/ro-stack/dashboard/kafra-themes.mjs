@@ -56,12 +56,15 @@ export function takeKafraFilm(manifest, themeId, rotation, random = Math.random)
   let index = Math.min(count - 1, Math.floor(random() * (count > 1 && last >= 0 ? count - 1 : count)));
   if (count > 1 && last >= 0 && index >= last) index += 1;
   const film = theme.films[index];
+  const sound = (entry) => (entry?.file ? kafraImageUrl(manifest, themeId, { file: entry.file }) : null);
   return {
     theme: themeId,
     index,
     film,
     url: kafraImageUrl(manifest, themeId, { file: film.file }),
     posterUrl: kafraImageUrl(manifest, themeId, { file: film.poster }),
+    ambientUrl: sound(theme.audio?.ambient),
+    shockUrl: sound(theme.audio?.shock),
     rotation: { theme: themeId, last: index },
   };
 }
