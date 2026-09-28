@@ -703,3 +703,77 @@
 @media (max-width: 520px) and (prefers-reduced-motion: reduce) {
   .shop-scene .merchant-film { transition: none; }
 }
+
+/* Refine forge glass: original button bitmaps kept, warm tint and glass layer on top. */
+.forge-actions .refine-button {
+  isolation: isolate;
+  background: linear-gradient(rgb(255 196 110 / 22%), rgb(90 44 12 / 30%));
+  border-radius: 9px;
+  clip-path: none;
+  box-shadow: inset 0 0 0 1px rgb(255 222 160 / 70%), inset 0 0 14px rgb(255 170 70 / 28%),
+    0 4px 14px rgb(0 0 0 / 50%), 0 0 22px rgb(255 150 40 / 35%);
+  backdrop-filter: blur(6px) saturate(1.2);
+}
+.forge-actions .refine-button::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: url('/ro/client/town-service/bt_refining_normal.6952289ef4672d32.png') center / 100% 100% no-repeat;
+  filter: sepia(1) saturate(2.3) hue-rotate(-10deg) brightness(.95) contrast(1.05);
+  opacity: .62;
+}
+.forge-actions .refine-button[data-state='press']::before { background-image: url('/ro/client/town-service/bt_refining_press.bb695a5d5a171225.png'); }
+.forge-actions .refine-button[data-state='disable']::before {
+  background-image: url('/ro/client/town-service/bt_refining_disable.a853341f7777db75.png');
+  filter: grayscale(1) sepia(.5) brightness(.55); opacity: .5;
+}
+.forge-actions .refine-button::after {
+  content: ''; position: absolute; inset: 1px 1px 52% 1px; pointer-events: none;
+  border-radius: 8px 8px 50% 50% / 8px 8px 10px 10px;
+  background: linear-gradient(rgb(255 238 205 / 34%), transparent);
+}
+.forge-actions .refine-cost { position: relative; }
+/* Failure return button: smoke glass matching the dejected forge scene. */
+.forge-refine[data-phase='result-fail'] .forge-return {
+  position: relative; isolation: isolate; border-radius: 9px; clip-path: none;
+  background: linear-gradient(rgb(190 200 215 / 20%), rgb(30 34 44 / 45%));
+  box-shadow: inset 0 0 0 1px rgb(210 220 235 / 55%), 0 4px 14px rgb(0 0 0 / 50%);
+  backdrop-filter: blur(6px);
+}
+.forge-refine[data-phase='result-fail'] .forge-return::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: url('/ro/client/town-service/bt_refining_return_fail_normal.c2958829114e39c1.png') center / 100% 100% no-repeat;
+  filter: grayscale(.85) brightness(.8); opacity: .55;
+}
+.forge-refine[data-phase='result-fail'] .forge-return:active::before {
+  background-image: url('/ro/client/town-service/bt_refining_return_fail_press.6f1bf6d4172bf856.png');
+}
+/* Phone: square forge stage fills the service area; slots follow the cover crop
+   (x' = 1.778x - 38.9% of the 16:9 frame). The button rests on the anvil base. */
+@media (max-width: 520px) {
+  .forge-stage { aspect-ratio: 1 / 1; }
+  .forge-slot-material { left: 27.2%; width: 12.4%; }
+  .forge-slot-blessing { left: 71.3%; width: 12.4%; }
+  .forge-slot-item { left: 41.3%; width: 16%; }
+  .forge-plate { max-width: 70%; }
+  .forge-actions {
+    position: relative; top: auto; left: auto; z-index: 3; margin-top: -30px;
+    padding: 0 8px 10px; background: linear-gradient(transparent, #1d130c 70%);
+  }
+}
+/* Phone: the forge floor reflects the stage and fills the rest of the refine window.
+   The layer starts below titlebar + square stage (margin % = window width), then flips
+   so the poster bottom meets the stage's lower edge. 177.8% matches the stage crop. */
+@media (max-width: 520px) {
+  .refine-scene .town-service-window.forge-window { height: calc(100% - 16px); isolation: isolate; }
+  .refine-scene .town-service-window.forge-window::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    margin-top: calc(100% + 30px);
+    background:
+      linear-gradient(to bottom, rgb(18 10 6 / 94%), rgb(18 10 6 / 30%)),
+      url('/assets/ui-themes/forge-brothers/forge-poster.3f190afe4397ad8f.jpg') center bottom / 177.8% auto no-repeat;
+    transform: scaleY(-1);
+    filter: blur(5px) saturate(1.15);
+  }
+  .forge-actions { background: linear-gradient(transparent, rgb(20 11 6 / 30%)); }
+  .forge-list { background: rgb(22 12 6 / 55%); border-color: rgb(246 217 160 / 22%); }
+  .forge-window .town-service-notice { background: rgb(18 10 6 / 70%); }
+}
