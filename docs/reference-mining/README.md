@@ -90,3 +90,13 @@ cross-map Supply、return-to-farm、resume、Quest、Social 與 Life 給 PA。
 Dossier：`docs/reference-mining/topics/rathena-server-side-autocombat.md`；矩陣：
 `docs/reference-mining/rathena-autocombat-capability-matrix.yml`；Project 比較：
 `docs/reference-mining/rathena-autocombat-vs-project-pa.md`。
+
+`OSS_AUTONOMOUS_CHARACTER_CAPABILITIES` 已完成 open-source character AI mining cycle。
+它以鎖定 commit 讀取 Population Engine（GPL-3.0）、SeravySensei `@autopilot`（rathena
+fork，GPL-3.0，程式碼 stale）與 AzzyAI（reference only）的原始碼，抽出 headless shell
+lifecycle（已在 PA）、movement ownership token、data-driven skill policy、party companion
+contract、tank intercept、leader follow、danger distance、daily cycle、wander/chat throttle、
+demand-driven population cost 與 per-monster tactic vector，並將每項能力對應到 Local
+Hunting、Party Support、Life Director 與 PL2 的 owner 層。Dossier：
+`docs/reference-mining/topics/oss-autonomous-character-capabilities.md`；矩陣：
+`docs/reference-mining/oss-autonomy-capability-matrix.yml`。
