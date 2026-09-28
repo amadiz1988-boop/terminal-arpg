@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { KRM, krmDigest } from '../krm-release-identity.mjs';
+import { KRM, krmDigest,krmAdditiveSqlRetention } from '../krm-release-identity.mjs';
 import { webPath, validateHeader, manifestDigest } from '../web-complete-manifest.mjs';
 import { assetReleaseErrors } from '../private-asset-release-gate.mjs';
 import { evaluateKrmSuccessor, verifyKrmRollbackBackups } from '../krm-successor-contract.mjs';
@@ -71,6 +71,7 @@ test('accepted Heimdall provenance requires an exact pinned composite manifest a
     const tree=krmDigest(`${row.relative_path}\0${row.size}\0${row.sha256}\n`);
     const m={schema_version:1,asset_count:1,package_required_asset_count:1,
       source_class_counts:{AUTHORIZED_CLIENT_SOURCE:0,PRIVATE_PACKAGE_REQUIRED:1},expected_package_tree_sha256:tree,assets:[row]};
+    KRM.assets.additional_paths=KRM.assets.additional_paths.filter(x=>x.relative_path!==row.relative_path);
     KRM.assets.additional_paths.push({relative_path:row.relative_path,sha256:row.sha256,size:row.size});
     KRM.assets.manifest_sha256=krmDigest(JSON.stringify(m,null,2)+'\n');assert.equal(validateManifest(m),tree);
     KRM.assets.manifest_sha256='0'.repeat(64);assert.throws(()=>validateManifest(m),/invalid_manifest/);
@@ -115,7 +116,7 @@ test('rollback requires all verified backups and retains additive SQL',()=>{
     const m=manifest();
     const rollback={schema_version:'krm-rollback-contract-v1',previous_web_sha:KRM.baseline.web_sha,
       previous_native_sha:KRM.baseline.native_sha,previous_receipt:{path:KRM.baseline.receipt,sha256:KRM.baseline.receipt_sha256},
-      sql:KRM.rollback.sql,automatic_destructive_sql:false,
+      sql:KRM.rollback.sql,automatic_destructive_sql:false,additive_sql_retention:krmAdditiveSqlRetention(),
       native_preimages:['char-server.exe','login-server.exe','map-server.exe','conf/persistent_agent_commands.json']
         .map(x=>({path:'.local/ro-stack/rathena/'+x,sha256:hash,backup_path:'backup'})),
       web_preimages:[{path:m.files[0].path,action:'REMOVE_CREATED_PATH',sha256:null}]};
@@ -123,7 +124,8 @@ test('rollback requires all verified backups and retains additive SQL',()=>{
     for(const change of [
       x=>{x.native_preimages=[];},x=>{x.native_preimages[0].backup_path='../escape';},
       x=>{x.web_preimages=[];},x=>{x.web_preimages[0].action='RESTORE_PREIMAGE';},
-      x=>{x.automatic_destructive_sql=true;},x=>{x.previous_native_sha='a'.repeat(40);}
+      x=>{x.automatic_destructive_sql=true;},x=>{x.previous_native_sha='a'.repeat(40);},
+      x=>{delete x.additive_sql_retention;}
     ]){const bad=structuredClone(rollback);change(bad);assert.throws(()=>verifyKrmRollbackBackups(temp,bad,m));}
     fs.writeFileSync(path.join(temp,'backup'),'tampered');
     assert.throws(()=>verifyKrmRollbackBackups(temp,rollback,m),/BACKUP_UNVERIFIED/);

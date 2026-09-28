@@ -30,6 +30,13 @@ test('pre-Native config keeps BOM CRLF and unrelated Production overrides byte e
     assert.equal(x.evidence.unrelated_bytes_preserved,true);
   } finally {f.close();}
 });
+test('config admission rejects CRLF to LF conversion despite equal normalized text',()=>{
+  const f=fixture();try {
+    const changed=f.before.replace(/\r\n/g,'\n');
+    assert.notEqual(changed,f.before);f.put(f.root,KRM.rollover.config.path,changed);
+    assert.throws(()=>prepareRolloverConfig(f.root,f.source,f.manifest),/KRM_CONFIG/);
+  } finally {f.close();}
+});
 for(const name of ['preimage','source','launcher','derived config','duplicate key','extra NPC'])test('config admission rejects '+name,()=>{
   const f=fixture();try {
     const c=KRM.rollover.config;

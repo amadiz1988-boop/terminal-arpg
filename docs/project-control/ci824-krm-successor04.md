@@ -20,6 +20,21 @@ as are current tooling ancestry, unchanged builder inputs, Native profile,
 Native source identity and SQL inputs. This permits Web release repinning
 without rebuilding identical Native binaries or weakening build provenance.
 
+G8L37 corrects fresh-checkout builder-source reuse only. The three named builder
+source files require the exact historical receipt digest, the same historical
+and current Git blob, and UTF-8 text equal after CRLF-to-LF conversion only.
+BOM, standalone CR, textual edits and provenance mismatches are rejected.
+This comparison never normalizes Production payload, config, SQL, manifests,
+release receipts or historical builder evidence. Native is not rebuilt.
+Regression coverage includes mixed endings, real edits, unexpected blobs,
+historical-byte tampering, and exact-byte payload/config drift rejection.
+G8L37 authorizes exactly one new formal read-only admission after the clean,
+published tooling checkpoint is verified; another admission failure stops.
+Two existing admission fixtures are reconciled to the accepted contract:
+the Heimdall negative-path test removes its now-preexisting allowed path,
+and rollback evidence includes the required additive-SQL retention binding.
+Both stale-fixture failures reproduce on original tooling `03a45447`.
+
 Formal admission binds the complete payload, exact source refs, rollback
 preimages, predecessor history and current runtime generation. Rollover uses
 the existing lease with a durable fenced handoff. The successor applies only

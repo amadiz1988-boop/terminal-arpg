@@ -1,12 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KRM, assertKrmTuple,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
 
 const check = (ok, code) => { if (!ok) throw Error(code); };
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a || '') && a.toLowerCase() === String(b).toLowerCase();
+const reusableBuilderSources=new Set(['scripts/build-native-candidate.py',
+  'scripts/test-krm-native-release.ps1','scripts/krm-native-restart-contract.ps1']);
+export function validateKrmBuilderCheckoutReuse({file,expectedSha256,expectedBlob,
+  historicalBlob,checkoutBlob,historicalBytes,checkoutBytes}) {
+  check(reusableBuilderSources.has(file),'KRM_BUILDER_REUSE_SCOPE_INVALID');
+  check(/^[a-f0-9]{40}$/.test(expectedBlob||'') && historicalBlob===expectedBlob &&
+    checkoutBlob===expectedBlob,'KRM_BUILDER_REUSE_BLOB_CHANGED');
+  check(Buffer.isBuffer(historicalBytes) && Buffer.isBuffer(checkoutBytes) &&
+    sameHash(krmDigest(historicalBytes),expectedSha256),'KRM_BUILDER_HISTORY_BYTES_CHANGED');
+  // This exception belongs only to reused builder source. Historical bytes,
+  // payloads, config, SQL, manifests and receipts retain their exact digests.
+  const normalize=bytes=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true})
+    .decode(bytes).replace(/\r\n/g,'\n');
+  let identical=false;
+  try { identical=normalize(historicalBytes)===normalize(checkoutBytes); } catch {}
+  check(identical,'KRM_BUILDER_CHECKOUT_CONTENT_CHANGED');
+  return true;
+}
 export function validateKrmNativeBuildReuse(contract,build,buildHash,originalContract) {
   const reuse=contract.native_build_reuse,equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   check(reuse?.schema_version==='krm-native-build-reuse-v1' && contract.rollover?.native_mode==='ADOPT' &&
@@ -242,12 +260,18 @@ function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
     !git(buildToolingRoot,'status','--porcelain=v1','--untracked-files=all') &&
     git(buildToolingRoot,'ls-remote','--exit-code','origin',tooling.ref).split(/\s/)[0]===tooling.git_sha,
     'KRM_ORIGINAL_BUILD_TOOLING_CHANGED');
-  check(setEqual(tooling.files?.map(x=>x.path),toolingPaths)&&tooling.files.every(x=>
-    sameHash(digest(boundedPath(buildToolingRoot,x.path)),x.sha256)&&
-    x.source_blob_oid===git(toolingRoot,'rev-parse',tooling.git_sha+':'+x.path)&&
-    (reuse && x.path==='docs/project-control/ci824-krm-release-contract.json' ||
-      x.source_blob_oid===git(toolingRoot,'rev-parse',head+':'+x.path)&&sameHash(digest(boundedPath(toolingRoot,x.path)),x.sha256))&&
-    !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all','--',x.path)), 'KRM_BUILD_TOOLING_BYTES_CHANGED');
+  check(setEqual(tooling.files?.map(x=>x.path),toolingPaths)&&tooling.files.every(x=>{
+    const original=boundedPath(buildToolingRoot,x.path),current=boundedPath(toolingRoot,x.path);
+    const historicalBlob=git(toolingRoot,'rev-parse',tooling.git_sha+':'+x.path);
+    if(!sameHash(digest(original),x.sha256) || x.source_blob_oid!==historicalBlob ||
+      git(toolingRoot,'status','--porcelain=v1','--untracked-files=all','--',x.path))return false;
+    if(reuse && x.path==='docs/project-control/ci824-krm-release-contract.json')return true;
+    const checkoutBlob=git(toolingRoot,'rev-parse',head+':'+x.path);
+    return reuse?validateKrmBuilderCheckoutReuse({file:x.path,expectedSha256:x.sha256,
+      expectedBlob:x.source_blob_oid,historicalBlob,checkoutBlob,
+      historicalBytes:fs.readFileSync(original),checkoutBytes:fs.readFileSync(current)}):
+      x.source_blob_oid===checkoutBlob && sameHash(digest(current),x.sha256);
+  }), 'KRM_BUILD_TOOLING_BYTES_CHANGED');
   const inputPaths=[...new Set(['tools/canonical-source-validation/run-offline.ps1',...domains,
     ...offline.filter(x=>x!=='C++ M1 supply policy'),'tools/pa-command-contract/test-m1-supply-policy.cpp',
     ...p.focused_tests.flatMap(x=>x.inputs)])].sort();
