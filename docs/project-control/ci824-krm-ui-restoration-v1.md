@@ -189,7 +189,7 @@ PRODUCTION = NOT_DEPLOYED
 
 2026-09-28 補充：環境音
 ```text
-KAFRA_AMBIENT = Web Audio gapless 20 s market loop (distant crowd murmur, vendor calls, footsteps, coin clinks, passing cart)
+KAFRA_AMBIENT = Web Audio gapless 20 s market loop (soft room tone, footsteps, coin clinks, passing carts; voices removed by user)
 KAFRA_SHOCK_AUDIO = synthesized 3 s crowd reaction (soft thump, ooh, applause) aligned to film 5.0 s; ambience ducks
 KAFRA_RO_SFX = NONE (user removed level_up and item_pickup)
 KAFRA_FILM_ELEMENT = always muted; sound toggle controls ambience and effects
