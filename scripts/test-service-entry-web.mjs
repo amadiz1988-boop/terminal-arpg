@@ -53,8 +53,18 @@ test('receipt identity, revision and destination readback all fail closed',()=>{
   for(const c of [{...command,status:'ACCEPTED'},{...command,charId:8},{...command,commandId:'other'},{...command,resultingRevision:22},{...command,receipt:{...receipt,serviceKind:'KAFRA'}}])
     assert.equal(serviceEntryReady(c,snapshot,intent,controller),false);
 });
-test('historical arrival is insufficient after movement, stale live state or changed owner',()=>{
-  for(const change of [{x:127},{y:77},{map:'prontera'},{revision:20},{fresh:false},{resident:false}])
+test('Native-ready Merchant and Refine accept normalized live coordinates, but never unready receipts',()=>{
+  for(const serviceKind of ['MERCHANT','REFINE']) {
+    const s={...snapshot,services:snapshot.shops};
+    const c={...command,receipt:{...receipt,serviceKind}};
+    const i={...intent,serviceKind};
+    const normalized={...controller,liveStatus:{...controller.liveStatus,x:receipt.x,y:receipt.y+1}};
+    assert.equal(serviceEntryReady(c,s,i,normalized),true);
+    assert.equal(serviceEntryReady({...c,receipt:{...c.receipt,ready:false}},s,i,controller),false);
+  }
+});
+test('authoritative arrival still requires current map, revision, freshness and owner',()=>{
+  for(const change of [{map:'prontera'},{revision:20},{fresh:false},{resident:false}])
     assert.equal(serviceEntryReady(command,snapshot,intent,{...controller,liveStatus:{...controller.liveStatus,...change}}),false);
   assert.equal(serviceEntryReady(command,snapshot,intent,{...controller,controller:'CLIENT'}),false);
 });

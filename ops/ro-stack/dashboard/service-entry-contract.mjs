@@ -19,6 +19,8 @@ export function parseServiceEntryReceipt(r) {
 export function serviceEntryReady(command, snapshot, intent, controller) {
   const r = parseServiceEntryReceipt(command?.receipt);
   const live = controller?.liveStatus;
+  // Native has already checked legal NPC proximity before committing ready=true.
+  // Fresh matching service context survives a normalized adjacent live tile.
   if (!r || command.commandId !== intent.commandId || command.charId !== intent.charId ||
       command.action !== 'service_enter' || command.status !== 'CONFIRMED' ||
       command.resultingRevision !== r.resultingRevision || r.commandId !== intent.commandId ||
@@ -28,8 +30,7 @@ export function serviceEntryReady(command, snapshot, intent, controller) {
       controller.available !== true || controller.controller !== 'SERVER_AGENT' ||
       controller.ownershipState !== 'SERVER_AGENT' || controller.agentEnabled !== true ||
       controller.revision !== snapshot.revision || live?.revision !== snapshot.revision ||
-      live.fresh !== true || live.resident !== true || live.map !== r.targetMap ||
-      live.x !== r.x || live.y !== r.y) return false;
+      live.fresh !== true || live.resident !== true || live.map !== r.targetMap) return false;
   const services = r.serviceKind === 'MERCHANT' ? snapshot.shops :
     r.serviceKind === 'REFINE' ? snapshot.services : [snapshot.service];
   return Array.isArray(services) && services.some(s => r.serviceKind === 'KAFRA'

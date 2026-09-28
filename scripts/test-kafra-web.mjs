@@ -70,6 +70,34 @@ test('double click only posts once, HTTP acceptance waits for dual readback', as
   assert.equal(c.state, 'SUBMITTING'); release(); await first;
   assert.equal(c.state, 'CONFIRMED'); assert.ok(events.includes('WAITING_CONFIRMATION'));
 });
+test('confirmed deposit and withdraw automatically refetch delayed authoritative generations', async () => {
+  for (const operation of ['DEPOSIT', 'WITHDRAW']) {
+    const s = snapshot(), p = intent(s, operation), { after, receipt } = syntheticTransfer(s, p);
+    const events = [], waits = [];
+    let posts = 0, commandReads = 0, projectionReads = 0;
+    const c = new KafraController({ storage: store(), newId: () => commandId,
+      wait: async ms => { waits.push(ms); }, update: (state, data) => events.push({ state, data }),
+      request: async (path, options) => {
+        if (options?.method === 'POST') { posts++; return {}; }
+        if (path === '/api/kafra') return ++projectionReads <= 13 ?
+          { ...after, consistent: false, available: false, reason: 'KAFRA_READBACK_STALE' } : after;
+        commandReads++;
+        return { command: { commandId, action: p.action, status: 'CONFIRMED',
+          resultingRevision: receipt.resultingRevision, receipt } };
+      } });
+    c.snapshot = s;
+    const row = (operation === 'DEPOSIT' ? s.inventory : s.storage)[1];
+    await c.submit(row, operation, 2);
+    assert.equal(c.state, 'CONFIRMED');
+    assert.equal(c.pending, null);
+    assert.equal(c.snapshot, after);
+    assert.equal(events.at(-1).data, after);
+    assert.equal(posts, 1);
+    assert.equal(commandReads, 1);
+    assert.equal(projectionReads, 14);
+    assert.ok(waits.length >= 13 && waits.every(ms => ms >= 1000 && ms <= 8000));
+  }
+});
 test('uncertain refreshes both sides, persists intent and resumes by GET only', async () => {
   const s = snapshot(), saved = store(); let posts = 0, reads = 0;
   const request = async (path, options) => {

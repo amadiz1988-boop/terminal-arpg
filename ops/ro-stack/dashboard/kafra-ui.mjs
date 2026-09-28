@@ -65,8 +65,11 @@ export class KafraController {
   }
   async poll() {
     const intent = this.pending;
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const { command } = await this.request(`/api/ro/agents/${intent.charId}/ownership/commands/${intent.commandId}`);
+    let confirmed = null, projectionAttempt = 0;
+    // The receipt is durable. Once confirmed, only the authoritative dual
+    // projection needs refetching; never submit the transaction again.
+    for (let attempt = 0; attempt < (confirmed ? 36 : 12); attempt++) {
+      const { command } = confirmed || await this.request(`/api/ro/agents/${intent.charId}/ownership/commands/${intent.commandId}`);
       if (command.commandId !== intent.commandId || command.action !== intent.action) {
         this.emit('UNCERTAIN', '交易回覆尚未可核對'); return;
       }
@@ -79,10 +82,16 @@ export class KafraController {
           kafraReadbackReady(this.snapshot, receipt, intent)) {
         this.clear(); this.emit('CONFIRMED', receipt); return;
       }
+      if (command.status === 'CONFIRMED' && receipt?.outcome === 'CONFIRMED' &&
+          command.resultingRevision === receipt.resultingRevision) confirmed = { command };
       if (receipt?.outcome === 'UNCERTAIN' || !['QUEUED','ACCEPTED','CONFIRMED'].includes(command.status)) {
         this.emit('UNCERTAIN', '正在核對背包與倉庫，請稍後檢查同一筆交易'); return;
       }
-      this.emit('WAITING_CONFIRMATION'); await this.wait(1000);
+      this.emit('WAITING_CONFIRMATION');
+      // Readback is accepted only by receipt identity, revision, generations
+      // and exact rows. Bounded backoff allows delayed Native projections.
+      if (attempt + 1 < (confirmed ? 36 : 12))
+        await this.wait(confirmed ? Math.min(1000 * 2 ** Math.floor(projectionAttempt++ / 4), 8000) : 1000);
     }
     this.emit('UNCERTAIN', '等待伺服器交易結果及最新背包、倉庫資料');
   }

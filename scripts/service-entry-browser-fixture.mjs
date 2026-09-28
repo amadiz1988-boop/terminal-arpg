@@ -40,7 +40,7 @@ try{
     if(p==='/fixture/metrics')return json(res,metrics);
     if(p==='/fixture/config'){
       if(url.searchParams.has('delay'))delay=Math.max(0,Math.min(120000,Number(url.searchParams.get('delay'))||0));
-      if(['TELEPORT','WALK_FALLBACK','ALREADY_NEAR','REJECTED','ACCEPTED','WRONG_POSITION','STALE'].includes(url.searchParams.get('mode')))mode=url.searchParams.get('mode');
+      if(['TELEPORT','WALK_FALLBACK','ALREADY_NEAR','REJECTED','ACCEPTED','WRONG_POSITION','NORMALIZED_POSITION','UNREADY','STALE'].includes(url.searchParams.get('mode')))mode=url.searchParams.get('mode');
       if(url.searchParams.has('mediaFailure'))mediaFailure=url.searchParams.get('mediaFailure')==='1';
       return json(res,{delay,mode,mediaFailure});
     }
@@ -54,7 +54,7 @@ try{
     if(p==='/api/ro/agents/7/controller'){
       const s=await snapshot(selected),entry=[...entries.values()].at(-1);
       return json(res,{charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:s.revision,
-        liveStatus:{fresh:entry?.mode!=='STALE',resident:true,revision:s.revision,map:s.map,x:entry?.mode==='WRONG_POSITION'?999:126,y:76}});
+        liveStatus:{fresh:entry?.mode!=='STALE',resident:true,revision:s.revision,map:s.map,x:entry?.mode==='WRONG_POSITION'?999:126,y:entry?.mode==='NORMALIZED_POSITION'?77:76}});
     }
     if(p.endsWith('/ownership/commands') && req.method==='POST'){
       const body=JSON.parse(raw);
@@ -73,7 +73,7 @@ try{
       metrics.entryGets++;const e=entries.get(id),s=await snapshot(e.kind),npc=identity(e.kind,s);
       const status=Date.now()-e.at<e.delay||e.mode==='ACCEPTED'?'ACCEPTED':e.mode==='REJECTED'?'REJECTED':'CONFIRMED';
       const receipt=status==='CONFIRMED'?{operation:'SERVICE_ENTER',status,commandId:id,serviceKind:e.body.serviceKind,npcName:npc.npcName,targetMap:npc.targetMap,x:126,y:76,
-        travelMode:['TELEPORT','WALK_FALLBACK','ALREADY_NEAR'].includes(e.mode)?e.mode:'TELEPORT',ready:true,resultingRevision:s.revision}:null;
+        travelMode:['TELEPORT','WALK_FALLBACK','ALREADY_NEAR'].includes(e.mode)?e.mode:'TELEPORT',ready:e.mode!=='UNREADY',resultingRevision:s.revision}:null;
       return json(res,{command:{charId:7,commandId:id,action:'service_enter',status,resultingRevision:s.revision,receipt,reasonCode:status==='REJECTED'?'SERVICE_ENTRY_RESTART_INTERRUPTED':null}});
     }
     let kind=Object.keys(ports).find(k=>p===`/api/${k}`);

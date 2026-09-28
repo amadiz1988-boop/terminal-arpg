@@ -25,8 +25,18 @@ const server = createServer(async (req, res) => {
       if (mode === 'FULL') view.capacity = view.usedSlots;
       json(res, 200, { mode }); return;
     }
-    if (path === '/metrics') { json(res, 200, { posts, view, intents: [...commands.values()].map(c => c.intent) }); return; }
-    if (path === '/api/kafra') { json(res, 200, view); return; }
+    if (path === '/metrics') { json(res, 200, { posts, view, intents: [...commands.values()].map(c => c.intent),
+      staleReadsRemaining: [...commands.values()].at(-1)?.staleReadsRemaining ?? 0 }); return; }
+    if (path === '/api/kafra') {
+      const last = [...commands.values()].at(-1);
+      if (mode === 'DELAYED_PROJECTION' && last?.done && last.staleReadsRemaining > 0) {
+        last.staleReadsRemaining--;
+        json(res, 200, { accountId: view.accountId, charId: view.charId,
+          consistent: false, available: false, reason: 'KAFRA_READBACK_STALE' });
+      }
+      else json(res, 200, view);
+      return;
+    }
     if (path === '/api/ro/agents/7/ownership/commands' && req.method === 'POST') {
       let raw = ''; for await (const part of req) raw += part;
       const p = JSON.parse(raw); posts++;
@@ -46,7 +56,8 @@ const server = createServer(async (req, res) => {
           charId: 7, storId: 0, operation: c.intent.action.endsWith('deposit') ? 'DEPOSIT' : 'WITHDRAW',
           outcome: 'UNCERTAIN', reason: 'STORAGE_RESULT_UNKNOWN' } } }); return;
       }
-      if (!c.done) { const result = syntheticTransfer(view, c.intent); view = result.after; c.receipt = result.receipt; c.done = true; }
+      if (!c.done) { const result = syntheticTransfer(view, c.intent); view = result.after; c.receipt = result.receipt;
+        c.staleReadsRemaining = mode === 'DELAYED_PROJECTION' ? 12 : 0; c.done = true; }
       json(res, 200, { command: { ...common, status: 'CONFIRMED', resultingRevision: c.receipt.resultingRevision, receipt: c.receipt } }); return;
     }
     json(res, 404, { error: 'not_found' });
