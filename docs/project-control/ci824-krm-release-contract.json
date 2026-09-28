@@ -12,7 +12,7 @@
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
     "release_ref": "refs/heads/codex/world-tree-native-integration-v1",
-    "accepted_source_sha": "468bd139dc09c4cd64d4f1c8380df4bd233472b6",
+    "accepted_source_sha": "75b28c2cb28faf4e7a7ead618b88ceed82430a61",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -683,7 +683,7 @@
     "hub_package": {
       "schema_version": "krm-hub-package-v1",
       "package_root": "C:/Users/Administrator/.codex/artifacts/ci824-g8l42-world-tree/native-hub-package-v2",
-      "native_git_sha": "468bd139dc09c4cd64d4f1c8380df4bd233472b6",
+      "native_git_sha": "75b28c2cb28faf4e7a7ead618b88ceed82430a61",
       "manifest_sha256": "dacc6e78407693ab0d176ee10fd23eddd6d8aee59d64b6a509a98cfc4829b717",
       "targets": [
         {
@@ -732,7 +732,7 @@
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "468bd139dc09c4cd64d4f1c8380df4bd233472b6",
+    "source_sha": "75b28c2cb28faf4e7a7ead618b88ceed82430a61",
     "release_ref": "refs/heads/codex/world-tree-native-integration-v1",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
@@ -772,7 +772,7 @@
           "src/map/persistent_agent_service_hub.hpp"
         ],
         "output": "service-entry",
-        "pass_marker": "HUB_SERVICE_ENTRY checks=67 failed=0",
+        "pass_marker": "HUB_SERVICE_ENTRY checks=67 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
         "artifacts": [
           "result.json",
           "tests.log",
@@ -868,6 +868,8 @@
         "inputs": [
           "tools/shared-service-hub/run_cpp_contract_test.py",
           "tools/shared-service-hub/test_hub_contract.cpp",
+          "tools/shared-service-hub/test_map_server_header.cpp",
+          "src/map/map-server.vcxproj",
           "src/map/persistent_agent_service_hub.hpp"
         ],
         "output": "hub-cpp",
@@ -878,7 +880,9 @@
           "compile.log",
           "compile.cmd",
           "hub_contract.exe",
-          "hub_contract.obj"
+          "hub_contract.obj",
+          "map_server_header.exe",
+          "map_server_header.obj"
         ]
       }
     ],
