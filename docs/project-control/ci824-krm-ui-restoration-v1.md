@@ -204,3 +204,10 @@ KAFRA_PHONE = 250 px Jensen-centred film crop, host 700 px, 40 px sound button, 
 KAFRA_MOBILE_DATA = ambience 22.05 kHz (1.32 MB, immutable cache); Save-Data skips ambience
 KAFRA_BACKGROUND_TAB = film and audio pause when the page is hidden
 ```
+
+2026-09-28 補充：分類按鈕與手機玻璃
+```text
+KAFRA_CATEGORY_TABS = drawn glass buttons (vertical on desktop, 8-up horizontal strip on phones); RO tab_item bitmaps retired
+KAFRA_PHONE_GLASS = blurred costume poster behind panels, panel alpha 0.30
+KAFRA_PRIVATE_ASSETS = 29 (Jensen 26 + Merchant 3)
+```

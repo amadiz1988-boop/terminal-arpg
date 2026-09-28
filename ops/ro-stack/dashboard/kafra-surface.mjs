@@ -24,7 +24,10 @@ export function kafraSurface(controller,manifest){
     // A different costume on every open; the shock segment plays on entry.
     const pick=takeKafraFilm(manifest,theme,rotation);
     film=kafraFilm(pick,scene);scene.classList.add('kafra-film-scene');scene.dataset.kafraImage=`${pick.theme}/${pick.film.id}`;
-    scene.append(film,forgeSoundToggle(film.sound,'卡普拉音效'));
+    // Phones show the film only at the top; a blurred still of the same costume
+    // fills the rest so the glass panels have warm light to show through.
+    const filmBackdrop=create('img','kafra-film-backdrop');filmBackdrop.alt='';filmBackdrop.src=pick.posterUrl;
+    scene.append(filmBackdrop,film,forgeSoundToggle(film.sound,'卡普拉音效'));
     rotation=pick.rotation;savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(rotation));
   }
   const backdrop=create('img','kafra-backdrop'),art=create('img','kafra-art');backdrop.alt='';art.alt='卡普拉服務人員';
@@ -60,7 +63,6 @@ export function kafraSurface(controller,manifest){
   };
   const paint=()=>{
     const snapshot=controller.snapshot,disabled=blocked();
-    const index=categories.findIndex(([id])=>id===selectedCategory);categoryTabs.style.backgroundImage=`url('${manifest.categoryTabs[index].url}')`;
     for(const tab of categoryTabs.children)tab.setAttribute('aria-selected',String(tab.dataset.category===selectedCategory));
     const rows=(snapshot?.consistent?snapshot.storage:[])||[];
     list.replaceChildren(...rows.filter(row=>category(row)===selectedCategory).map(row=>{
@@ -78,8 +80,9 @@ export function kafraSurface(controller,manifest){
     count.textContent=snapshot?.consistent?`數量 ${snapshot.usedSlots} / ${snapshot.capacity}`:'讀取中';bagFoot.textContent=`道具 ${inventory.length} 種 · 點選後輸入數量`;
     refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending;check.disabled=controller.busy;
   };
-  categories.forEach(([id,label],index)=>{
-    const tab=create('button');tab.type='button';tab.dataset.category=id;tab.title=label;tab.setAttribute('role','tab');tab.setAttribute('aria-label',label);tab.style.top=`${index*12.5}%`;
+  categories.forEach(([id,label])=>{
+    // Drawn category tabs in the shared glass style (replaces the RO tab bitmaps).
+    const tab=create('button','',label);tab.type='button';tab.dataset.category=id;tab.title=label;tab.setAttribute('role','tab');tab.setAttribute('aria-label',label);
     tab.addEventListener('click',()=>{selectedCategory=id;paint();});categoryTabs.append(tab);
   });
   const states={IDLE:'讀取中',READY:'點選物品，選擇存入或領出的數量',SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'交易已確認，背包與倉庫已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請檢查同一筆交易'};

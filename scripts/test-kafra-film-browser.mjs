@@ -54,7 +54,17 @@ try{
   const loop=await page.evaluate(async()=>{const v=document.querySelector('.kafra-film');let max=0;const t0=performance.now();while(performance.now()-t0<6500){max=Math.max(max,v.currentTime);await new Promise(r=>setTimeout(r,50));}return max;});
   assert.ok(loop<5.05,'ambient loop entered the shock segment: '+loop);
   const glass=await page.evaluate(()=>getComputedStyle(document.querySelector('.kafra-scene .town-service-storage-window')).backgroundColor);
-  assert.match(glass,/rgba\(28, 16, 8, 0\.38\)/);
+  assert.match(glass,viewport.width===390?/rgba\(28, 16, 8, 0\.3\)/:/rgba\(28, 16, 8, 0\.38\)/);
+  if(viewport.width===390)assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.kafra-film-backdrop')).display),'block');
+  // Drawn category tabs: labelled, selectable, no bitmap, thumb-sized on phones.
+  const tabs=page.locator('.kafra-scene [role=tab]');assert.equal(await tabs.count(),8);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.kafra-scene .town-service-storage-tabs')).backgroundImage),'none');
+  const weapon=tabs.filter({hasText:'武器'});if(viewport.width===390)await weapon.tap();else await weapon.click();
+  assert.equal(await weapon.getAttribute('aria-selected'),'true');
+  if(viewport.width===390)assert.ok((await weapon.boundingBox()).height>=40);
+  // Every tab of the phone strip starts inside the visible storage window width.
+  if(viewport.width===390){const strip=await page.locator('.kafra-scene .town-service-storage-tabs').boundingBox();const visible=await tabs.evaluateAll((b,right)=>b.filter(x=>x.getBoundingClientRect().right<=right+1).length,strip.x+strip.width);assert.equal(visible,8,'phone tab strip shows every category: '+visible);}
+  const first=tabs.first();if(viewport.width===390)await first.tap();else await first.click();
   const storageBox=await page.locator('.kafra-scene .town-service-storage-window').boundingBox(),bagBox=await page.locator('.kafra-scene .town-service-bag-window').boundingBox(),filmBox=await page.locator('.kafra-film').boundingBox();
   assert.ok(storageBox.height>200&&bagBox.height>=120&&filmBox.width>0);
   if(viewport.width===390)assert.ok(bagBox.y>=storageBox.y+storageBox.height&&storageBox.y>=filmBox.y+filmBox.height-8,'phone order: film, storage, bag');

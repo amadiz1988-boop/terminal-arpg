@@ -208,3 +208,92 @@
   .kafra-film-scene .town-service-storage-window { top: 256px; }
   .kafra-scene .forge-sound { top: 8px; right: 8px; width: 40px; height: 40px; font-size: 18px; }
 }
+
+/* Category tabs drawn in the glass theme (the RO tab bitmaps were retired). */
+.kafra-scene .town-service-storage-tabs {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 32px;
+  width: 32px;
+  height: auto;
+  align-self: stretch;
+  gap: 3px;
+  padding: 4px 3px;
+  border-right: 1px solid rgb(255 214 150 / 22%);
+  background: rgb(0 0 0 / 20%);
+  background-image: none;
+  opacity: 1;
+  overflow-y: auto;
+}
+.kafra-scene .town-service-storage-tabs button {
+  position: static;
+  flex: 1 1 0;
+  min-height: 34px;
+  width: 100%;
+  height: auto;
+  padding: 3px 0;
+  border: 1px solid rgb(255 214 150 / 22%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 6%);
+  color: #e9d6b2;
+  font-size: 12px;
+  line-height: 1.05;
+  letter-spacing: 1px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+  cursor: pointer;
+}
+.kafra-scene .town-service-storage-tabs button:hover { background: rgb(255 210 140 / 16%); color: #fff3dc; }
+.kafra-scene .town-service-storage-tabs button[aria-selected='true'] {
+  border-color: rgb(255 220 150 / 75%);
+  background: linear-gradient(rgb(255 214 130 / 55%), rgb(190 120 40 / 50%));
+  color: #fff;
+  font-weight: bold;
+}
+.kafra-scene .town-service-storage-tabs button:focus-visible { outline: 2px solid #ffd98a; outline-offset: -2px; }
+/* Phones: a horizontal, thumb-sized tab strip above the list. */
+@media (max-width: 520px) {
+  .kafra-scene .town-service-storage-body { flex-direction: column; }
+  .kafra-scene .town-service-storage-tabs {
+    flex: 0 0 auto;
+    flex-direction: row;
+    width: auto;
+    height: auto;
+    padding: 4px;
+    border-right: 0;
+    border-bottom: 1px solid rgb(255 214 150 / 22%);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .kafra-scene .town-service-storage-tabs button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 2px;
+    letter-spacing: 0;
+    writing-mode: horizontal-tb;
+    font-size: 13px;
+  }
+}
+
+/* Phone glass: blurred costume still behind the panels (desktop uses the film). */
+.kafra-film-backdrop { display: none; }
+@media (max-width: 520px) {
+  .kafra-film-scene { background: #22170d; }
+  .kafra-film-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 62% 45%;
+    filter: blur(8px) brightness(.72) saturate(1.15);
+    transform: scale(1.08);
+    pointer-events: none;
+  }
+  .kafra-film-scene .town-service-window { background: rgb(28 16 8 / 30%); }
+}
