@@ -437,3 +437,28 @@ test('unfixed fourth SQL contract is blocked, and Native cannot start before add
   spec.retention.seconds=1;assert.throws(()=>krmSqlSchemas(),/(SCHEMA_CONTRACT|SCHEMA_RETAINED_ROLLBACK)_REQUIRED/);
   spec.retention.seconds=7200;spec.life_schema_unchanged=false;assert.throws(()=>krmSqlSchemas(),/(SCHEMA_CONTRACT|SCHEMA_RETAINED_ROLLBACK)_REQUIRED/);
 });
+
+test('additive schema resolves the migration charset default and unnamed CHECK without guessing a collation',async t=>{
+  const {f,spec,newRows}=additiveFixture(t);
+  spec.collation={character_set_default:'utf8mb4'};
+  spec.columns[2].charset='utf8mb4';spec.columns[2].collation=spec.collation;
+  spec.checks=[{name:null,clause:'JSON_VALID(`facts`) AND OCTET_LENGTH(`facts`) <= 4096'}];
+  newRows.find(x=>x.kind==='column'&&x.name==='facts').charset='utf8mb4';
+  newRows.find(x=>x.kind==='column'&&x.name==='facts').collation='utf8mb4_bin';
+  newRows.find(x=>x.kind==='check').clause='json_valid(`facts`) and octet_length(`facts`) <= 4096';
+  f.rows.push({kind:'charset',charset:'utf8mb4',default_collation:'utf8mb4_bin'});
+  const a=await f.create();assert.equal((await a.inspectSql(3)).state,'BEFORE');
+  await a.applySql(3);assert.equal((await a.inspectSql(3)).state,'AFTER');
+  f.rows.find(x=>x.kind==='charset').default_collation='utf8mb4_general_ci';
+  assert.equal((await a.inspectSql(3)).state,'AMBIGUOUS');
+  f.rows.find(x=>x.kind==='charset').default_collation='utf8mb4_bin';
+  f.rows.find(x=>x.kind==='check').clause='json_valid(`facts`)';
+  assert.equal((await a.inspectSql(3)).state,'AMBIGUOUS');
+});
+
+test('missing or duplicate charset-default evidence blocks additive apply before any mutation',async t=>{
+  const {f,spec,writes}=additiveFixture(t);spec.collation={character_set_default:'utf8mb4'};
+  const a=await f.create();await assert.rejects(a.applySql(3),/AMBIGUOUS/);
+  f.rows.push(...Array.from({length:2},()=>({kind:'charset',charset:'utf8mb4',default_collation:'utf8mb4_bin'})));
+  await assert.rejects(a.applySql(3),/AMBIGUOUS/);assert.equal(writes.length,0);
+});

@@ -88,7 +88,7 @@ def native_build_profile(krm):
                 'KRM_FOCUSED_TEST_INVALID')
         require(isinstance(row['inputs'], list) and row['test'] in row['inputs'] and
                 len(set(row['inputs'])) == len(row['inputs']) and
-                all(re.fullmatch(r'(tools|src)/[A-Za-z0-9_./-]+', x) and
+                all(re.fullmatch(r'(tools|src|sql-files)/[A-Za-z0-9_./-]+', x) and
                     '..' not in x.split('/') for x in row['inputs']), 'KRM_TEST_INPUTS_INVALID')
         require(isinstance(row['artifacts'], list) and len(set(row['artifacts'])) == len(row['artifacts']) and
                 all(re.fullmatch(r'[A-Za-z0-9_.-]+', x) and x not in ('.', '..') for x in row['artifacts']) and

@@ -45,8 +45,9 @@ export function krmSqlSchemas() {
   need(spec?.kind==='ADDITIVE_CREATE_TABLE' && spec.life_schema_unchanged===true &&
     spec.retention?.seconds===7200 && spec.retention?.maxRowsPerCharacter===5000 && spec.rollback===KRM.rollback.sql &&
     KRM.sql[3].path==='sql-files/upgrades/upgrade_20260928_combat_observation.sql' &&
-    spec.table==='persistent_agent_combat_event' && !spec.alter && typeof spec.collation==='string' &&
-    Array.isArray(spec.checks) && spec.checks.length>0 && spec.checks.every(x=>typeof x.name==='string' && typeof x.clause==='string') &&
+    spec.table==='persistent_agent_combat_event' && !spec.alter &&
+    (typeof spec.collation==='string' || spec.collation?.character_set_default==='utf8mb4') &&
+    Array.isArray(spec.checks) && spec.checks.length>0 && spec.checks.every(x=>(typeof x.name==='string' || x.name===null) && typeof x.clause==='string') &&
     new Set(spec.checks.map(x=>x.name)).size===spec.checks.length &&
     Array.isArray(spec.columns) && spec.columns.length>0 &&
     new Set(spec.columns.map(x=>x.name)).size===spec.columns.length &&
@@ -64,17 +65,24 @@ const sqlTables=()=>[...tables,...krmSqlSchemas().slice(3).map(x=>x.table)];
 const type = x => String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase())
   .join('').replace(/\b(tinyint|smallint|mediumint|int|bigint)\(\d+\)/g,'$1');
 const defaultValue = x => x === 'NULL' || x === null ? null : String(x);
-function columnMatches(actual,expected) {
+function columnMatches(actual,expected,resolveCollation=x=>x) {
   return actual && actual.name===expected.name && type(actual.type)===type(expected.type) &&
     actual.nullable===expected.nullable && defaultValue(actual.default)===expected.default && actual.extra===expected.extra &&
     (!Object.hasOwn(expected,'charset') || actual.charset===expected.charset) &&
-    (!Object.hasOwn(expected,'collation') || actual.collation===expected.collation);
+    (!Object.hasOwn(expected,'collation') || actual.collation===resolveCollation(expected.collation));
 }
+const checkClause=x=>String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase().replace(/\s+/g,'')).join('');
 function classify(index,rows) {
   const spec=krmSqlSchemas()[index], reasons=[];
+  const resolveCollation=x=>{
+    if(typeof x==='string' || x===null)return x;
+    const matches=rows.filter(r=>r.kind==='charset' && r.charset===x?.character_set_default);
+    return matches.length===1?matches[0].default_collation:undefined;
+  };
   const tableRows=t=>rows.filter(r=>r.kind==='table' && r.table===t);
+  if(typeof spec.collation==='object' && !resolveCollation(spec.collation))reasons.push('CHARACTER_SET_DEFAULT_UNVERIFIED');
   const engine=t=>{const a=tableRows(t);return a.length===1 && a[0].engine==='InnoDB' && a[0].table_type==='BASE TABLE' &&
-    (t!==spec.table || !spec.collation || a[0].collation===spec.collation);};
+    (t!==spec.table || !spec.collation || !!resolveCollation(spec.collation) && a[0].collation===resolveCollation(spec.collation));};
   if (!tables.slice(0,2).every(engine)) reasons.push('BASE_TABLE_ENGINE_OR_IDENTITY');
   const columns=rows.filter(r=>r.kind==='column' && r.table===spec.table).sort((a,b)=>Number(a.ordinal)-Number(b.ordinal));
   const indexes=rows.filter(r=>r.kind==='index' && r.table===spec.table).sort((a,b)=>Number(a.seq)-Number(b.seq));
@@ -83,9 +91,10 @@ function classify(index,rows) {
   const expectedIndexes=[{name:'PRIMARY',non_unique:0,columns:spec.primary},...(spec.indexes||[])]
     .flatMap(x=>x.columns.map((column,i)=>({name:x.name,non_unique:x.non_unique,seq:i+1,column})));
   const full=engine(spec.table) && (!spec.checks || checks.length===spec.checks.length &&
-    new Set(checks.map(x=>x.name)).size===checks.length && checks.every(x=>spec.checks.some(y=>y.name===x.name && y.clause===x.clause))) &&
+    new Set(checks.map(x=>x.name)).size===checks.length && checks.every(x=>spec.checks.some(y=>
+      (y.name===null || y.name===x.name) && checkClause(y.clause)===checkClause(x.clause)))) &&
     columns.length===spec.columns.length && columns.every((c,i)=>
-    Number(c.ordinal)===i+1 && columnMatches(c,spec.columns[i])) && indexes.length===expectedIndexes.length &&
+    Number(c.ordinal)===i+1 && columnMatches(c,spec.columns[i],resolveCollation)) && indexes.length===expectedIndexes.length &&
     new Set(indexes.map(x=>x.name+':'+x.seq)).size===indexes.length &&
     indexes.every(r=>expectedIndexes.some(x=>x.name===r.name && Number(r.non_unique)===x.non_unique &&
       Number(r.seq)===x.seq && r.column===x.column && r.sub_part===null && r.index_type==='BTREE'));
@@ -121,8 +130,10 @@ return `SELECT JSON_OBJECT('kind','table','table',TABLE_NAME,'engine',ENGINE,'ta
  FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='ragnarok' AND TABLE_NAME IN (${tableList})
  UNION ALL SELECT JSON_OBJECT('kind','check','table',t.TABLE_NAME,'name',c.CONSTRAINT_NAME,'clause',c.CHECK_CLAUSE)
  FROM information_schema.CHECK_CONSTRAINTS c JOIN information_schema.TABLE_CONSTRAINTS t
- ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME
- WHERE t.CONSTRAINT_SCHEMA='ragnarok' AND t.CONSTRAINT_TYPE='CHECK' AND t.TABLE_NAME IN (${tableList});`;
+ ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME AND c.TABLE_NAME=t.TABLE_NAME
+ WHERE t.CONSTRAINT_SCHEMA='ragnarok' AND t.CONSTRAINT_TYPE='CHECK' AND t.TABLE_NAME IN (${tableList})
+ UNION ALL SELECT JSON_OBJECT('kind','charset','charset',CHARACTER_SET_NAME,'default_collation',DEFAULT_COLLATE_NAME)
+ FROM information_schema.CHARACTER_SETS WHERE CHARACTER_SET_NAME='utf8mb4';`;
 }
 function sqlTransport(root) {
   const run=(bytes,readOnly)=>{
@@ -242,7 +253,8 @@ async function factory(input,injection) {
   const inspectSql=async index=>{
     need(Number.isInteger(index) && index>=0 && index<bundle.sql.length,'KRM_SQL_INDEX_INVALID');
     readOwned();const rows=await sql.read();readOwned();
-    need(Array.isArray(rows) && rows.every(r=>r && ['table','column','index','check'].includes(r.kind) && sqlTables().includes(r.table)),
+    need(Array.isArray(rows) && rows.every(r=>r && (r.kind==='charset'?r.charset==='utf8mb4':
+      ['table','column','index','check'].includes(r.kind) && sqlTables().includes(r.table))),
       'KRM_SQL_READBACK_INVALID');
     return classify(index,rows);
   };

@@ -368,6 +368,14 @@ class DirectNativeBuild(unittest.TestCase):
         legacy['native_build'] = {'profile': 'LEGACY_838_STALE_TEST'}
         self.assertIsNone(builder.native_build_profile(legacy))
 
+    def test_focused_sql_input_is_source_bound_and_traversal_stays_blocked(self):
+        row = self.profile['focused_tests'][0]
+        row['inputs'].append('sql-files/upgrades/upgrade_20260928_combat_observation.sql')
+        self.assertEqual(builder.native_build_profile(self.krm), self.profile)
+        row['inputs'][-1] = 'sql-files/../outside.sql'
+        with self.assertRaisesRegex(ValueError, 'TEST_INPUTS_INVALID'):
+            builder.native_build_profile(self.krm)
+
     def test_missing_unknown_cross_product_profiles_fail_closed(self):
         for mutate, error in [
             (lambda k: k.pop('native_build'), 'PROFILE_REQUIRED'),
@@ -523,6 +531,8 @@ class DirectBuildAdmission(unittest.TestCase):
                       'Parent must integrate the delivered verifier proposal; no admission bypass.')
         begin = text.index('function inspectKrmDirectNativeBuild(')
         code = text[begin:text.index('\n}', begin) + 2]
+        helper = text.index('export function assertKrmCombatBuildCoverage(')
+        code = text[helper:begin].replace('export function ', 'function ') + code
         row = self.profile['focused_tests'][0]
         out = self.dest / 'tests' / row['output']; out.mkdir()
         input_names = sorted({builder.OFFLINE_RUNNER, *builder.KRM_TESTS,

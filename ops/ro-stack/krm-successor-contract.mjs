@@ -190,7 +190,7 @@ function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
     /^tools\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.(py|ps1|mjs)$/.test(x.test)&&
     x.runner===({'.py':'python-output','.ps1':'powershell','.mjs':'node'})[path.extname(x.test)]&&
     /^[a-z0-9][a-z0-9-]*$/.test(x.output)&&Array.isArray(x.inputs)&&x.inputs.includes(x.test)&&
-    new Set(x.inputs).size===x.inputs.length&&x.inputs.every(n=>/^(tools|src)\/[A-Za-z0-9_./-]+$/.test(n)&&!n.split('/').includes('..'))&&
+    new Set(x.inputs).size===x.inputs.length&&x.inputs.every(n=>/^(tools|src|sql-files)\/[A-Za-z0-9_./-]+$/.test(n)&&!n.split('/').includes('..'))&&
     Array.isArray(x.artifacts)&&new Set(x.artifacts).size===x.artifacts.length&&
     x.artifacts.every(n=>/^[A-Za-z0-9_.-]+$/.test(n)&&!['.','..'].includes(n))&&
     typeof x.pass_marker==='string'&&x.pass_marker&&!/[\r\n]/.test(x.pass_marker)), 'KRM_FOCUSED_TEST_INVALID');

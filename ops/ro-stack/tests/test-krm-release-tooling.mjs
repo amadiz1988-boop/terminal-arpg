@@ -62,6 +62,22 @@ test('legacy manifest validation remains strict',()=>{
   m.assets[0].relative_path='ops/ro-stack/dashboard/assets/foreign.mp4';
   assert.throws(()=>validateManifest(m));
 });
+test('accepted Heimdall provenance requires an exact pinned composite manifest and admitted path',()=>{
+  const saved=structuredClone(KRM.assets);
+  try {
+    const row={relative_path:'ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4',
+      size:7,sha256:krmDigest('fixture'),extension:'.mp4',required_for_web_runtime:true,source_class:'PRIVATE_PACKAGE_REQUIRED',
+      source_provenance:{kind:'APPROVED_HEIMDALL_PRIVATE_GIT',private_path:'heimdall/v1/video/fixture.mp4'}};
+    const tree=krmDigest(`${row.relative_path}\0${row.size}\0${row.sha256}\n`);
+    const m={schema_version:1,asset_count:1,package_required_asset_count:1,
+      source_class_counts:{AUTHORIZED_CLIENT_SOURCE:0,PRIVATE_PACKAGE_REQUIRED:1},expected_package_tree_sha256:tree,assets:[row]};
+    KRM.assets.additional_paths.push({relative_path:row.relative_path,sha256:row.sha256,size:row.size});
+    KRM.assets.manifest_sha256=krmDigest(JSON.stringify(m,null,2)+'\n');assert.equal(validateManifest(m),tree);
+    KRM.assets.manifest_sha256='0'.repeat(64);assert.throws(()=>validateManifest(m),/invalid_manifest/);
+    KRM.assets.manifest_sha256=krmDigest(JSON.stringify(m,null,2)+'\n');KRM.assets.additional_paths.pop();
+    assert.throws(()=>validateManifest(m),/invalid_manifest_path/);
+  } finally {KRM.assets=saved;}
+});
 const privateProof=()=>({...KRM.assets,available:true,valid:true,private:true,remote_verified:true});
 test('composite identity admitted',()=>assert.deepEqual(assetReleaseErrors(KRM.assets,privateProof()),[]));
 for(const key of ['private','remote_verified','valid','git_sha','release_ref','package_sha256','manifest_sha256','asset_count','asset_tree_sha256'])
