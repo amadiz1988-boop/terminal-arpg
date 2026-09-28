@@ -178,7 +178,11 @@ export function inspectKrmNativeBuild(buildFile, nativeRoot) {
     'tools/pa-recovery-policy/build-and-test-recovery-policy.ps1',
     'tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs',
     'tools/pa-supply-recovery/test-supply-recovery.mjs','C++ M1 supply policy'];
-  const originalResults=readJson(boundedPath(base,original.results.path));
+  // Preserved Windows PowerShell test output can carry a UTF-8 BOM. Decode
+  // only this already hash-verified external artifact with optional BOM;
+  // governance receipts retain their strict no-BOM reader.
+  const originalResults=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(
+    fs.readFileSync(boundedPath(base,original.results.path))));
   check(Array.isArray(originalResults) && originalResults.length===offlineTests.length &&
     JSON.stringify(originalResults.map(x=>x.test).sort())===JSON.stringify([...offlineTests].sort()) &&
     originalResults.every(x=>x.exitCode===(x.test===restartTest?1:0)), 'KRM_ORIGINAL_REGRESSION_UNEXPECTED');

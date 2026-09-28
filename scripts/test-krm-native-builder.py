@@ -236,6 +236,8 @@ const inspect=new Function('fs','path','fileURLToPath','git','KRM','digest','bou
   fs,path,()=>root,git,krm,digest,boundedPath,p=>JSON.parse(fs.readFileSync(p,'utf8')),check,sameHash);
 const cases=[
  ['published-ancestor',null,null],
+ ['original-utf8-bom',null,null],
+ ['original-invalid-utf8',null,'encoded data'],
  ['unpushed',null,'NOT_PUSHED'],
  ['unrelated',null,'NOT_ANCESTOR'],
  ['dirty',null,'BYTES_CHANGED'],
@@ -256,9 +258,15 @@ const cases=[
  ['binary-changed',b=>b.artifacts[0].sha256='0'.repeat(64),'ARTIFACT_CHANGED'],
  ['config-changed',b=>b.config_artifacts[0].sha256='0'.repeat(64),'COMMAND_CONTRACT_CHANGED'],
 ];
+const originalFile=path.join(base,pristine.original_regression.results.path);
+const originalBytes=fs.readFileSync(originalFile);
 for(const [name,mutate,expected] of cases){
   mode=name;
   const b=structuredClone(pristine); if(mutate)mutate(b);
+  fs.writeFileSync(originalFile,name==='original-utf8-bom'
+    ? Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),originalBytes])
+    : name==='original-invalid-utf8' ? Buffer.concat([originalBytes,Buffer.from([0xff])]) : originalBytes);
+  b.original_regression && (b.original_regression.results.sha256=digest(originalFile));
   fs.writeFileSync(receiptFile,JSON.stringify(b));
   let error=null;
   try {inspect(receiptFile,native)} catch(e){error=e.message}
@@ -271,7 +279,7 @@ console.log(JSON.stringify({passed:cases.length}));
                               'receiptFile': str(receipt_file), 'krm': KRM}),
             capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout), {'passed': 20})
+        self.assertEqual(json.loads(result.stdout), {'passed': 22})
 
 class GeneratedHarnessCleanup(unittest.TestCase):
     def setUp(self):

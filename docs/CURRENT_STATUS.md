@@ -8,6 +8,8 @@ bundle，逐階段保存 intent／receipt，驗明完成後跳過，狀態不明
 資產與 Web 分成同一 manifest 的互斥階段，結案前要求實際功能、Browser 與目視核准證據。
 Native 原始失敗已由 D 判定為 STALE_TEST_CONTRACT；獨立 2b2c6c7 測試契約納入
 tooling，產品仍固定 8382039d。原始失敗紀錄保留。Production／SQL／產品來源均未修改。
+全新 Release x64 建置完成，20/20 回歸程式與實際 build receipt 准入 PASS，來源樹 CLEAN。
+executor／adapter／既有 KRM 合計 137/137 隔離測試 PASS；父線可繼續唯讀准入與發布準備。
 範圍與執行契約見 [KRM governed executor](project-control/ci824-krm-governed-executor-v1.md)。
 
 ## 2026-09-28 KRM 發布准入工具修正，Native 回歸阻擋

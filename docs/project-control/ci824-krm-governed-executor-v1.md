@@ -1,161 +1,136 @@
-# KRM governed release executor V1
+# KRM 受控發布 Executor V1
 
 WORKLINE_ID = CI824_KRM_GOVERNED_RELEASE_EXECUTOR_V1
 PARENT = F｜M1 KRM Service Release
 TOOLING_BASE = eb750ca075eac2ecc0a80a8b1cee89821a432c08
 
-## Scope and identities
+## 範圍與固定版本
 
-This extends the existing production deployment transaction, global lease,
-deployment state, Native lifecycle adapter and manifest-driven Dashboard
-deployer. It does not replace the product, SQL, private assets or service manager.
+沿用既有部署交易、全域租約、deployment state、Native lifecycle adapter 與
+manifest-driven Dashboard 部署器，補入 APPLY／UPGRADE、RESUME、FINALIZE。
+本次僅修改部署與治理工具。
 
-| Identity | Immutable commit |
+| 身分 | 固定 commit |
 | --- | --- |
 | Web | edd0972f98dd4588b4e5cbd68171331624f94eff |
-| Native product | 8382039d762786ede1cbfef4a46297c2042aaf60 |
-| Private asset metadata | 389dc9f9c37d62f76eacfdbba83a8d3a9bff1fad |
-| Native restart test contract only | 2b2c6c724b4a13c1ae72667d4b95fc86dd1e5f8d |
+| Native 產品 | 8382039d762786ede1cbfef4a46297c2042aaf60 |
+| 私有素材 metadata | 389dc9f9c37d62f76eacfdbba83a8d3a9bff1fad |
+| Native restart 測試契約 | 2b2c6c724b4a13c1ae72667d4b95fc86dd1e5f8d |
 
-The last entry changes only `tools/pa-restart-restore/Test-PaRestartRestore.ps1`.
-Its parent is the accepted Native commit. The copied tooling test has exact blob
-`3d7bfc8faa2afaf640891734a6727294594eed25` and SHA-256
-`c161414a281c843458885c3b3dcc544a87806ba6dcbb8a8249c5a9374cf610ad`.
-LF is explicit in `.gitattributes` to preserve these bytes on fresh checkout.
-It verifies normal Stop clearing rules and supply cancellation surviving restart.
+測試契約僅修改 `tools/pa-restart-restore/Test-PaRestartRestore.ps1`，parent 為
+核准 Native。工具內保存 exact blob `3d7bfc8faa2afaf640891734a6727294594eed25`，
+SHA-256 為 `c161414a281c843458885c3b3dcc544a87806ba6dcbb8a8249c5a9374cf610ad`。
+`.gitattributes` 固定 LF，維持 fresh checkout 位元組一致。
 
-The builder retains the original 38/39 restart test failure and its logs. Only
-that exact known stale assertion may be reconciled by the independent 41/41
-contract. Other failures, missing tests or changed evidence block admission.
-The build receipt separates `native_git_sha`, `build_tooling`, `test_contract`
-and `original_regression`. Reuse of an earlier tooling build requires published
-Git ancestry and unchanged exact build-input blobs and hashes.
+原始 restart 結果 38/39 與失敗日誌完整保留。僅限已確認的 stale assertion，
+以獨立 41/41 測試契約核對正常 Stop 清除規則及 supply cancellation 的重啟保存。
+其他失敗、測試缺漏或證據變動仍阻擋准入。收據分開記錄 `native_git_sha`、
+`build_tooling`、`test_contract`、`original_regression`。沿用前版工具建置須驗證
+已發布的 Git ancestry，以及四個建置輸入的 exact blob 與 SHA-256。
+原始 PowerShell 結果允許 UTF-8 BOM，先驗 hash 再嚴格解碼；治理 JSON 維持禁止 BOM。
 
-## Entry and immutable admission
+## 入口與 immutable bundle
 
-`krm-release-executor.mjs --action seal` runs the existing read-only KRM precheck,
-then copies the admitted manifest, Native build receipt, SQL blobs and all
-manifest payload bytes to an external bundle directory. The manifest remains
-unchanged. The production baseline is copied byte-for-byte. The returned bundle
-SHA-256 is the admission identity, and executable tooling input hashes are pinned.
-Seal never changes Production, obtains a lease or starts services.
+`krm-release-executor.mjs --action seal` 執行既有唯讀 KRM precheck，將准入 manifest、
+Native build receipt、SQL Git blobs、全部 payload 與 baseline 原始位元組封裝至外部目錄。
+manifest 保持不變，bundle SHA-256 作為准入身分，並固定 executor tooling hashes。
+seal 僅建立外部封裝，Production 不變。
 
-Required seal arguments: `--manifest`, `--native-root` (accepted fresh-build
-checkout), `--build-receipt`, `--production-root`, `--owner`, `--output` (new
-external directory). The existing Node/acorn tooling dependency remains required.
+seal 必填：`--manifest`、`--native-root`、`--build-receipt`、`--production-root`、
+`--owner`、`--output`。Native root 必須是核准 SHA 的全新建置來源。
+沿用既有 Node/acorn 依賴。
 
-The existing `production-deployment-state.mjs` and `deploy-native-candidate.mjs`
-accept `--action krm-apply`, `krm-upgrade`, `krm-resume`, `krm-finalize`. They route
-to the same executor. Direct executor actions omit the `krm-` prefix. Mutating
-CLI calls require `--execute true`, canonical `--production-root`, exact
-`--owner "F｜M1 KRM Service Release"` and a stable `--transaction` identifier.
-Initial apply additionally requires `--bundle` and `--bundle-sha256`.
-Resume uses the durable transaction; it performs no Git fetch or source discovery.
-There is no Production CLI injection or test bypass. Test executors require
-programmatic adapters and verified OS-temporary roots.
+既有 `production-deployment-state.mjs` 與 `deploy-native-candidate.mjs` 支援
+`--action krm-apply`、`krm-upgrade`、`krm-resume`、`krm-finalize`，全部導向同一 executor。
+直接呼叫 executor 時省略 `krm-` 前綴。異動入口要求 `--execute true`、canonical
+`--production-root`、`--owner "F｜M1 KRM Service Release"` 與固定 `--transaction`。
+首次 apply 另需 `--bundle`、`--bundle-sha256`。resume 讀取持久交易，無產品來源探索。
+Production CLI 沒有 fixture 注入入口；測試 adapter 僅允許驗證過的 OS 暫存根目錄。
 
-## Durable execution
+## 持久交易與恢復
 
-The shared lease remains `.local/ro-stack/production-deployment-lease/lease.json`.
-Pending state is `.local/ro-stack/krm-successor.pending.json`. Per-transaction
-history is `.local/ro-stack/krm-transactions/<transaction>/`.
+共用租約：`.local/ro-stack/production-deployment-lease/lease.json`。
+待完成交易：`.local/ro-stack/krm-successor.pending.json`。
+歷史證據：`.local/ro-stack/krm-transactions/<transaction>/`。
 
-1. Publish initialization identity before lease acquisition. Publish the populated
-   lease directory atomically on Windows; record bundle identity and baseline.
-   Interrupted immutable staging resumes under the same lease. Each published
-   record is complete and flushed; partial writes remain non-authoritative evidence.
-2. Verify live baseline hashes, SQL preconditions and single-runtime health.
-   Copy and verify all four Native preimages and every manifest preimage. New
-   paths carry an explicit removal action. Preserve the prior deployment receipt.
-3. Open drift and execute `sql-0`, `sql-1`, `sql-2`, `native`, `assets`, `web`.
-   The SQL order and bytes remain the accepted Native migrations. Each statement
-   group has its own intent and completion receipt. Readback verifies complete
-   columns, primary keys, engine and ALTER postconditions, not table presence alone.
-4. Native uses the existing sole lifecycle adapter: prove old process identities,
-   stop, prove zero Native processes, replace only four admitted files, then start
-   once and verify new exact process identities, database and ProcDump attachment.
-5. Assets and Web are disjoint partitions of the same immutable manifest.
-   `deploy-dashboard-manifest.ps1 -Deploy -KrmPhase assets|web -KrmTransaction ...`
-   uses the original atomic replacement, backup/restore, watchdog and sole
-   `dashboard-service.ps1` lifecycle. Each phase has its own durable child receipt.
-   Both payload phases verify that Native PIDs remain unchanged.
-6. Resume verifies completed receipts and actual state, skipping every proven
-   completed mutation. A child receipt can reconcile a crashed parent without
-   invoking the child again. An intent without authoritative completion stops at
-   `STOP_RECOVER`, preserving the lease, OPEN drift, preimages and failed attempts.
+1. 先發布 initialization 身分，再以 Windows 原子目錄發布取得完整租約。
+   同一交易可恢復中斷的 bundle staging。每份正式紀錄先完成寫入與 flush，殘片保留為證據。
+2. 驗證 baseline hashes、SQL 前置狀態及唯一 runtime。備份並驗證四個 Native 檔案與
+   所有 manifest preimages，新路徑明列 REMOVE_CREATED_PATH，保留前次部署收據。
+3. 開啟 drift，依序執行 `sql-0`、`sql-1`、`sql-2`、`native`、`assets`、`web`。
+   SQL 內容及次序固定核准版本，各階段先 intent、再異動、再 authoritative readback 與 receipt。
+   SQL readback 核對完整欄位、主鍵、engine 及 ALTER 結果。
+4. Native 經既有唯一 lifecycle adapter，確認舊 process identity，停止並證明 Native 數量為零，
+   僅替換准入四檔，啟動一次，再驗 process identity、資料庫與 ProcDump attachment。
+5. assets／Web 是同一 manifest 的互斥集合，經 `deploy-dashboard-manifest.ps1 -Deploy
+   -KrmPhase assets|web -KrmTransaction ...` 沿用 atomic replacement、backup/restore、watchdog
+   及唯一 `dashboard-service.ps1`。兩階段各有 child receipt，並確認 Native PID 未改變。
+6. resume 驗證 receipt 與實際狀態後跳過已完成異動。child receipt 可補齊 parent 中斷造成的
+   紀錄缺口。僅有 intent、缺乏 authoritative completion 時進入 `STOP_RECOVER`，保留租約、
+   OPEN drift、preimages 及失敗紀錄。
 
-Completed-stage drift, changed bundle/tooling, foreign lease, incomplete schema,
-partial replacement or missing evidence never implies success. A dead executor
-lock can be reclaimed under the same transaction; the durable stage intents still
-prohibit ambiguous replay. Live or uncertain executor ownership fails closed.
+完成階段發生 drift、bundle/tooling 改變、外來租約、schema 不完整或替換狀態不明時，
+均停止。死亡 executor 的執行鎖可由同一交易接手，durable intent 仍禁止模糊重播。
+執行者存活或 ownership 無法確認時維持阻擋。
 
-## Finalize and recovery
+## Finalize 與 rollback 契約
 
-Apply ends at `APPLIED_AWAITING_ACCEPTANCE`, with lease retained and drift OPEN.
-Finalize additionally takes `--acceptance` and `--acceptance-sha256`. Acceptance
-is a `krm-acceptance-v1` JSON record with exact transaction ID, lease ID,
-bundle SHA-256, release tuple and `functional`, `browser`, `user_visual` gates.
-Each gate requires `pass:true` and a `{path,sha256}` evidence reference relative
-to that acceptance file. Evidence itself carries `pass:true` and the release
-tuple; functional and browser evidence also carry the transaction ID. Synthetic
-fixtures cannot be represented as live acceptance. Historical user visual approval
-may be reused only for the exact unchanged release identities.
+apply 完成停在 `APPLIED_AWAITING_ACCEPTANCE`，保留租約與 OPEN drift。
+finalize 另需 `--acceptance`、`--acceptance-sha256`。`krm-acceptance-v1` 必須包含 exact
+transaction、lease、bundle hash、release tuple，以及 `functional`、`browser`、`user_visual`
+三個 gate。每個 gate 要求 `pass:true` 與相對 acceptance 檔案的 `{path,sha256}` 證據。
+證據本身需 `pass:true` 與同一 release tuple；functional／browser 另需同一 transaction。
+fixture 證據僅證明隔離流程。歷史目視核准僅可用於完全相同的 release identities。
 
-After verifying all apply receipts, current files, rollback backups, runtime and
-acceptance evidence, finalize seals the evidence and terminal receipt, commits
-the exact release identities to existing deployment state, closes pending state,
-and releases the same lease. All shared state writes occur before lease release.
-Interrupted finalization resumes from its durable terminal receipt. Duplicate
-finalize reads the same receipt and performs no deployment mutation. Historical
-failed attempts and prior first-promotion metadata remain intact.
+finalize 驗證所有階段、檔案、rollback 備份、runtime 與驗收證據，封存 terminal receipt，
+提交 exact release identities、關閉 pending／drift，再釋放原租約。全部共享狀態寫入
+在釋放前完成。中斷時由 durable terminal receipt 繼續；重複 finalize 唯讀回傳同一結果。
+租約已交由後續交易持有時，原交易僅能完成自身歷史紀錄。保留所有歷史失敗與首次 promotion metadata。
 
-Rollback policy is the admitted previous Web/Native baseline: restore all Native
-files and Web preimages, remove created paths, retain additive SQL schema and
-transaction data. No destructive SQL rollback is generated. Payload exceptions
-attempt the existing scoped file rollback while ownership is intact. Native or
-SQL ambiguity stops for explicit recovery; a generic force/retry or second
-rollback framework is not introduced by this task.
+rollback 固定前版 Web／Native baseline：恢復 preimages、移除新建路徑，保留 additive SQL
+schema 與交易資料。payload 例外在 ownership 有效時執行既有 scoped rollback。
+Native／SQL 模糊狀態要求明確 recovery，沒有 destructive SQL rollback 或 force replay。
 
-## Validation boundary
+## 驗證結果與證據邊界
 
-Tests use the nearest legal state: a sealed admitted fixture bundle and isolated
-deployment state. They exercise real temporary-file writes, receipts, rollback,
-and the canonical PowerShell payload entry. Native process lifecycle and SQL
-transport are simulated; no second Native server or database is started.
+隔離測試採 sealed fixture bundle 與暫存 deployment state，實際寫入檔案、收據與 rollback，
+並執行 canonical PowerShell payload 入口。SQL transport、Native process lifecycle 使用模擬，
+全程未啟動第二套 Native server 或資料庫，未執行 Production／Browser 驗收。
 
-Coverage includes clean apply; failure before mutation; interruption after every
-SQL, Native, assets and Web stage; receipt/journal durability gaps; initialization
-recovery; duplicate resume/finalize; finalization interruptions; lease ownership
-and release; successor concurrency; drift closure; missing acceptance evidence;
-rollback hashes; source/path tampering; and single-runtime rejection.
+涵蓋 clean apply、異動前失敗、各 SQL／Native／assets／Web 階段後中斷、receipt/journal 缺口、
+初始化恢復、重複 resume/finalize、finalize 中斷、租約與後續交易競爭、drift closure、
+驗收證據缺漏、rollback hashes、路徑／來源竄改及 single-runtime 拒絕條件。
 
-| Verification | Result |
+| 驗證 | 結果 |
 | --- | --- |
-| Executor transitions, durability and recovery | 47/47 PASS |
-| Native/SQL adapter, including real four-file copy with parent engine | 44/44 PASS |
-| Existing exact KRM admission and rollback contract | 46/46 PASS |
-| PowerShell payload/rollback/path/ownership fixtures | 38/38 PASS |
-| Real parent gate + canonical PowerShell integration | 3/3 PASS |
-| Native build selection and test-contract unit tests | 20/20 PASS, including 20 inspector cases |
-| Existing Native promotion regression | 48/48 PASS |
-| Existing manifest deploy regression | 28/28 PASS |
-| Existing Native runtime adapter regression | 12/12 PASS |
-| Existing promotion governance regression | 31/31 PASS |
-| Pinned restart test against accepted Native source | 41/41 PASS |
+| Executor 狀態、持久化、恢復 | 47/47 PASS |
+| Native／SQL adapter，含 parent engine 與四檔實際複製 | 44/44 PASS |
+| 既有 KRM 准入與 rollback | 46/46 PASS |
+| PowerShell payload／rollback／path／ownership | 38/38 PASS |
+| parent gate 與 canonical PowerShell 整合 | 3/3 PASS |
+| Native builder | 20/20 PASS，含 22 個 inspector 案例 |
+| 既有 Native promotion | 48/48 PASS |
+| 既有 manifest deploy | 28/28 PASS |
+| 既有 Native runtime adapter | 12/12 PASS |
+| 既有 promotion governance | 31/31 PASS |
+| 核准 Native 上的 pinned restart 契約 | 41/41 PASS |
+| 全新 Native Release x64 | 0 errors，143 warnings |
+| 全新 Native 回歸程式 | 20/20 PASS |
+| 實際 build receipt 與 clean exact source 准入 | PASS |
 
-External current test evidence is retained under
-`C:/Users/Administrator/.codex/artifacts/ci824-krm-executor-validation-20260928-01/`.
-The Native test-contract integration evidence is under
-`C:/Users/Administrator/.codex/artifacts/ci824-krm-test-contract-integration-20260928T032013Z/`.
-These files and synthetic acceptance records are not Production acceptance.
+隔離證據：`C:/Users/Administrator/.codex/artifacts/ci824-krm-executor-validation-20260928-01/`。
+測試契約證據：`C:/Users/Administrator/.codex/artifacts/ci824-krm-test-contract-integration-20260928T032013Z/`。
 
-The first fresh executor build (`ci824-krm-native-executor-build-20260928-01`)
-compiled Release x64 with zero errors and passed the corrected restart contract
-and all seven KRM programs, then correctly refused a PASS receipt because five
-harness-generated `.inc` files remained untracked. The builder now records hashes
-and removes only those five exact output paths in its fresh clone, in addition to
-its existing known compiler outputs. Tracked or unknown files are never removed.
-The failed attempt is retained unchanged; a new build is required for a receipt.
+第一次建置 `ci824-krm-native-executor-build-20260928-01` 在編譯、restart 與 KRM 測試通過後，
+因五個 harness 產生的未追蹤 `.inc` 檔停止。工具已加入精確五路徑的 hash 紀錄與清理，
+tracked／未知檔案維持原狀。該失敗嘗試完整保留。
+
+第二次全新建置與 PASS 收據位於
+`C:/Users/Administrator/.codex/artifacts/ci824-krm-native-executor-build-20260928-02/build-receipt.json`。
+收據 SHA-256：`b422d183411051259213e1e29bcb19a45e9f9a55c5b5178b6fca87cadb34d99a`。
+建置 tooling：`11e706bda68d663c55316fe39e287ecfcc46a081`；Native：核准 `8382039d`。
+實際 inspector 結果保存為隔離證據目錄中的 `native-build-inspection.json`。
+原始 stale failure 仍保留於此成功建置的 `original_regression`。
 
 PRODUCTION_TOUCHED = NO
 WEB_PRODUCT_SOURCE_CHANGED = NO
@@ -163,7 +138,7 @@ NATIVE_PRODUCT_SOURCE_CHANGED = NO
 PRIVATE_ASSET_BYTES_CHANGED = NO
 SQL_CONTENT_CHANGED = NO
 CHARACTER_LIFE_DIRECTION_COMPATIBILITY = N/A
+READY_FOR_PARENT_RESUME = YES
 
-Parent continuation requires a clean published tooling checkpoint, fresh accepted
-Native build receipt with the pinned test contract, fresh read-only admission,
-and explicit Production authorization. This executor task does not deploy.
+父線可使用已發布 tooling 與新建置收據繼續唯讀准入、封裝及原發布流程。
+Production mutation 仍須既有明確授權、租約與全部准入條件。本工作線停止於隔離驗證與工具交付。
