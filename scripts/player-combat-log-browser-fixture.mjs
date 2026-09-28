@@ -26,26 +26,27 @@ function extract(source, name) {
   }
   throw Error('UNCLOSED_FUNCTION_' + name);
 }
-const at = '2026-09-28 13:00:00.123000';
-const event = (eventId, eventType, facts) => ({eventId,eventType,facts,map:'prt_fild05',at});
-const raw = [
-  event(1,'MONSTER_TARGET',{mobId:1002,entityId:999}),
-  event(2,'MONSTER_ATTACK',{mobId:1002,entityId:999}),
-  event(11,'MONSTER_HIT',{mobId:1002,entityId:999,damage:42,hpBefore:100,hpAfter:58}),
-  event(12,'MONSTER_HIT',{mobId:1002,entityId:999,damage:42,hpBefore:100,hpAfter:58}),
-  event(13,'MONSTER_KILL',{mobId:1002,entityId:999}),
-  event(14,'LOOT_ACQUIRED',{itemId:909,amount:2}),
-];
-const lineFor = e=>nativeLifeEventLine({...e,mobName:'波利',itemName:'傑勒比結晶'});
-const events = raw.map(e=>projectPlayerCombatEvent(e,lineFor)).filter(Boolean);
-const extra = projectPlayerCombatEvent({...raw[2],eventId:15},lineFor);
+const runtimeInstanceId='11111111-1111-4111-8111-111111111111';
+const event=(sequence,eventType,facts)=>({cursor:String(9007199254740990n+BigInt(sequence)),
+ eventId:`${runtimeInstanceId}:${sequence}`,runtimeInstanceId,producerSequence:String(sequence),executionEpoch:'9007199254740993',
+ accountId:2000163,charId:150105,occurredAt:'2026-09-28T13:00:00.123Z',eventType,map:'prt_fild05',isTest:true,
+ source:{COMBAT_HIT:'rathena.status.damage',MONSTER_KILL:'rathena.mob.dead',LOOT_ACQUIRED:'rathena.inventory.pickup'}[eventType]??'intent',facts});
+const hitFacts={mobId:1002,entityId:999,sourceEntityId:150105,damage:42,hpBefore:100,hpAfter:58,skillId:0,
+ attribution:'RATHENA_SOURCE_MASTER',evidenceKind:'STATUS_DAMAGE_APPLIED'};
+const raw=[event(1,'MONSTER_TARGET',{mobId:1002,entityId:999}),event(2,'MONSTER_ATTACK',{mobId:1002,entityId:999}),
+ event(11,'COMBAT_HIT',hitFacts),event(12,'COMBAT_HIT',hitFacts),
+ event(13,'MONSTER_KILL',{mobId:1002,entityId:999,attribution:'RATHENA_FINAL_KILL_CREDIT',evidenceKind:'MOB_DEAD_FINAL'}),
+ event(14,'LOOT_ACQUIRED',{itemId:909,amount:2,floorId:777,evidenceKind:'PA_PICKUP_INVENTORY_CONFIRMED'})];
+const lineFor=e=>nativeLifeEventLine({...e,eventType:e.eventType==='COMBAT_HIT'?'MONSTER_HIT':e.eventType,mobName:'波利',itemName:'傑勒比結晶'});
+const events=raw.map(e=>projectPlayerCombatEvent(e,lineFor)).filter(Boolean);
+const extra=projectPlayerCombatEvent(event(15,'COMBAT_HIT',hitFacts),lineFor);
 function script(isBaseline) {
   const source = isBaseline ? old : current;
   const functions=['eventClass','eventNode','damageEvent','shouldRenderPlayerLog','localize','renderEventDelta'];
   if(!isBaseline) functions.push('renderNativeCombatDelta');
   return `
 const $ = s=>document.querySelector(s);
-let nativeCombatEventId=0,eventLines=[],lastEventAt=0;
+let nativeCombatEventId='0',nativeCombatEventIds=new Set(),eventLines=[],lastEventAt=0;
 const damageAccumulation=new Map(),names={};
 const passiveProcName=()=>'',monsterDisplayName=x=>x;
 const playInterfaceEventSound=()=>{},presentCombatEvent=()=>{};

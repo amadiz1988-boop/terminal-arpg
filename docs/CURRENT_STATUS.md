@@ -1,5 +1,20 @@
 # 目前狀態
 
+## 2026-09-28 G8L-25 Native Combat Observation Web reader 來源候選
+
+Web Combat Log 改讀 Native 固定契約 `persistent_agent_combat_event`，查詢前驗證
+account／char 與 PA state 歸屬，查詢內再次限定兩者；既有 Life guards 保留。
+只投影 COMBAT_HIT／MONSTER_KILL／LOOT_ACQUIRED，保留來源歸因及 opaque event ID，
+不混入 Life IDs、攻擊意圖或推測事件。最新 5000 筆先取出，再套用兩小時與 cursor 篩選，
+每頁最多 200 筆。BIGINT 全程為十進位字串，HTTP cursor 使用 `combat:v1:` namespace；
+舊 Life 游標首次讀取重設，新來源增量重連保持精度。缺表回傳可觀察 unavailable 狀態。
+Combat Log 文字／DOM／音效／動畫與封版 CSS 保留；只更新事件 identity／排序／去重接線。
+合併服務入口與 Combat 聚焦測試 128/128 通過，含舊游標 932120 升級及超過 2^53
+的 caller／URL／poll／render 流程；active Web entrypoint 與隔離 HTTP fixture 檢查通過。
+SQL 保留範圍以 source query 與合成資料驗證，實際 MariaDB／Native live 留待 Parent。
+隔離 Browser fixture 已更新固定 envelope；Production 未修改，未宣告 live PASS。
+
+
 ## 2026-09-28 G8L-24 服務入口隔離與 Heimdall 轉場來源候選
 
 服務入口改用獨立 panel；進入時將 Farm DOM 脫離文件，明確離開後還原同一份內容。

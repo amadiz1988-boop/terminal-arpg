@@ -206,6 +206,8 @@ import {
 import {
   playerGameplayLiveStatus,
   readPlayerCombatEvents,
+  decodePlayerCombatCursor,
+  encodePlayerCombatCursor,
   readPlayerGameplayCommands,
 } from './player-gameplay-log.mjs';
 import {
@@ -2003,7 +2005,7 @@ async function characterIsServerAgentControlled(account) {
 // Native SERVER_AGENT combat terminal source. A SERVER_AGENT-owned character
 // has no OpenKore worker text log, so the last-good text-log projection is
 // always empty for it. The combat terminal is fed from the authoritative
-// rAthena Persistent Life event ledger instead. Read-only, bounded, and only
+// independent Native combat observation outlet. Read-only, bounded, and only
 // used when the character is owned by SERVER_AGENT.
 function persistentLifeEventSchemaUnavailable(error) {
   return /persistent_life_event.*(?:doesn't exist|does not exist)|Unknown table/i.test(
@@ -2028,16 +2030,18 @@ function nativeCombatEventLineForRow(event) {
 
 async function readNativeCombatLog(
   account,
-  requestedEventId,
+  requestedCursor,
   limit = logProjectionInitialLines,
 ) {
+  const cursor = decodePlayerCombatCursor(requestedCursor);
   try {
-    return await readPlayerCombatEvents(
-      sql, account, requestedEventId, limit, nativeCombatEventLineForRow,
+    const result = await readPlayerCombatEvents(
+      sql, account, cursor, limit, nativeCombatEventLineForRow,
     );
+    return { ...result, cursor: encodePlayerCombatCursor(result.cursor) };
   } catch (error) {
-    if (persistentLifeEventSchemaUnavailable(error))
-      return { available: false, events: [], lines: [], cursor: 0, reset: true };
+    if (/persistent_agent_combat_event.*(?:doesn't exist|does not exist)|Unknown table.*persistent_agent_combat_event/i.test(String(error?.message ?? error)))
+      return { available: false, events: [], lines: [], cursor: encodePlayerCombatCursor(cursor ?? '0'), reset: cursor === null, reason: 'COMBAT_OUTLET_UNAVAILABLE' };
     throw error;
   }
 }
@@ -12102,7 +12106,7 @@ async function handleDashboardRequest(request, response) {
           const [combat, commands, liveRow] = await Promise.all([
             readNativeCombatLog(
               account,
-              Number.isInteger(requested) && requested >= 0 ? requested : null,
+              url.searchParams.get('cursor'),
             ),
             readPlayerGameplayCommands(
               sql, account, url.searchParams.get('gameplayCursor'),
@@ -12123,6 +12127,7 @@ async function handleDashboardRequest(request, response) {
         reset: nativeLog ? nativeLog.reset : !valid,
         lines: nativeLog ? nativeLog.lines : rawLines,
         combatEvents: nativeLog ? nativeLog.events : undefined,
+        combatOutlet: nativeLog ? { available: nativeLog.available, reason: nativeLog.reason ?? null } : undefined,
         gameplayLog,
         combatDelta:
           interest === ObservationInterest.COMBAT_PAGE

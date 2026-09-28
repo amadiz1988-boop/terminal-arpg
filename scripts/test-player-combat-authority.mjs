@@ -1,111 +1,183 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
 import * as gameplay from '../ops/ro-stack/player-gameplay-log.mjs';
 import { nativeLifeEventLine } from '../ops/ro-stack/web-observation.mjs';
-const account = { accountId: 2000163, characterId: 150105 };
+const account = { accountId:2000163, characterId:150105 };
 const at = '2026-09-28 13:00:00.123000';
-const hit = (eventId) => ({ eventId, eventType: 'MONSTER_HIT', at, map: 'prt_fild05',
-  facts: { mobId: 1002, entityId: 999, damage: 42, hpBefore: 100, hpAfter: 58 } });
-const project = (e) => gameplay.projectPlayerCombatEvent(e, nativeLifeEventLine);
-const row = (e) => [e.eventId, e.eventType, e.map, JSON.stringify(e.facts), e.at].join('\t');
+const runtimeInstanceId = '11111111-1111-4111-8111-111111111111';
+const hit = cursor => ({cursor:String(cursor),eventId:`${runtimeInstanceId}:${cursor}`,runtimeInstanceId,
+  producerSequence:String(cursor),executionEpoch:'9007199254740993',accountId:account.accountId,
+  charId:account.characterId,occurredAt:'2026-09-28T13:00:00.123Z',eventType:'COMBAT_HIT',
+  map:'prt_fild05',source:'rathena.status.damage',isTest:true,
+  facts:{mobId:1002,entityId:999,sourceEntityId:150105,damage:42,hpBefore:100,hpAfter:58,
+    skillId:0,attribution:'RATHENA_SOURCE_MASTER',evidenceKind:'STATUS_DAMAGE_APPLIED'}});
+const kill = cursor => ({...hit(cursor),eventType:'MONSTER_KILL',source:'rathena.mob.dead',
+  facts:{mobId:1002,entityId:999,attribution:'RATHENA_FINAL_KILL_CREDIT',evidenceKind:'MOB_DEAD_FINAL'}});
+const loot = cursor => ({...hit(cursor),eventType:'LOOT_ACQUIRED',source:'rathena.inventory.pickup',
+  facts:{itemId:909,amount:2,floorId:777,evidenceKind:'PA_PICKUP_INVENTORY_CONFIRMED'}});
+const project = e => gameplay.projectPlayerCombatEvent(e,nativeLifeEventLine);
+const row = e => [e.cursor,e.eventId,e.accountId,e.charId,e.runtimeInstanceId,e.producerSequence,
+  e.executionEpoch,e.occurredAt.replace('T',' ').replace('Z','000'),e.eventType,e.map,e.source,
+  e.isTest?1:0,Buffer.from(JSON.stringify(e.facts)).toString('hex')].join('\t');
+const sqlRows = rows => async q => q.includes('persistent_agent_combat_event') ? rows.map(row).join('\n') : String(account.characterId);
+const read = (sql,cursor=null,limit=100) => gameplay.readPlayerCombatEvents(sql,account,cursor,limit,nativeLifeEventLine);
 
-test('ledger target, attack and retry intent never become factual Player Log rows', () => {
-  for (const eventType of ['MONSTER_TARGET','MONSTER_ATTACK','ATTACK_RETRY'])
-    assert.equal(project({ ...hit(1), eventType }), null);
+test('BIGINT cursor and envelope sequences never round through Number',()=>{
+  for(const value of ['0','9007199254740993','18446744073709551615'])assert.equal(gameplay.combatCursor(value),value);
+  for(const value of ['01','-1','1e4','1 OR 1=1','18446744073709551616',9007199254740992,{},null])assert.equal(gameplay.combatCursor(value),null);
+  const e=project(hit('9007199254740993'));
+  assert.equal(e.cursor,'9007199254740993');assert.equal(e.producerSequence,e.cursor);
+  assert.equal(e.executionEpoch,'9007199254740993');assert.equal(e.id,`combat:${e.eventId}`);
+  assert.equal(e.at,at);assert.equal(e.isTest,true);assert.match(e.line,/Dmg: 42/);
+  assert.equal(project({...hit(1),cursor:1}),null);
 });
-test('positive hit keeps stable ledger identity, source timestamp and observed damage', () => {
-  const event = project(hit(12));
-  assert.equal(event.id, 'native:12');
-  assert.equal(event.eventId, 12);
-  assert.equal(event.at, at);
-  assert.match(event.line, /Dmg: 42/);
-  assert.equal(project({ ...hit(13), facts: { ...hit(13).facts, damage: 0 } }), null);
-  assert.equal(project({ ...hit(13), facts: { ...hit(13).facts, hpAfter: 99 } }), null);
-  assert.equal(project({ ...hit(13), at: '' }), null);
+test('only post-resolution facts with exact source attribution are admitted',()=>{
+  for(const eventType of ['MONSTER_TARGET','MONSTER_ATTACK','ATTACK_RETRY','MONSTER_HIT'])assert.equal(project({...hit(1),eventType}),null);
+  for(const patch of [{source:'persistent_life_event'},{eventId:'native:1'},{runtimeInstanceId:'bad'},
+    {occurredAt:'2026-02-31T13:00:00.123Z'},{isTest:'1'},{map:'x\tsecret'},
+    {producerSequence:'0'},{executionEpoch:1}])assert.equal(project({...hit(1),...patch}),null);
+  for(const patch of [{damage:0},{hpAfter:99},{attribution:'HP_SAMPLE'},{evidenceKind:'INFERRED'},
+    {sourceEntityId:0},{skillId:-1}])assert.equal(project({...hit(1),facts:{...hit(1).facts,...patch}}),null);
+  assert.match(project(kill(2)).line,/died/);assert.match(project(loot(3)).line,/x 2/);
+  assert.equal(project({...kill(2),facts:{...kill(2).facts,attribution:'DISAPPEARED'}}),null);
+  assert.equal(project({...loot(3),facts:{...loot(3).facts,evidenceKind:'PICKUP_INTENT'}}),null);
+  assert.equal(project({...loot(3),facts:{...loot(3).facts,amount:0}}),null);
+  assert.equal('secret' in project({...hit(1),facts:{...hit(1).facts,secret:'hidden'}}).facts,false);
 });
-test('kill and acquired loot require concrete authoritative facts', () => {
-  assert.match(project({ ...hit(14), eventType: 'MONSTER_KILL' }).line, /died/);
-  const loot = { ...hit(15), eventType: 'LOOT_ACQUIRED', facts: { itemId: 909, amount: 2 } };
-  assert.match(project(loot).line, /x 2/);
-  assert.equal(project({ ...loot, facts: { itemId: 909 } }), null);
-  assert.equal(project({ ...loot, facts: { itemId: 0, amount: 2 } }), null);
-});
-test('account-scoped incremental ledger query pages oldest unseen events, never latest-window truncation', async () => {
-  const statements = [];
-  const data = [hit(11), hit(12), hit(13)];
-  const sql = async q => {
-    statements.push(q);
-    const after = Number(q.match(/e.event_id > (\d+)/)?.[1] ?? 0);
-    return data.filter(e => e.eventId > after).slice(0, 2).map(row).join('\n');
-  };
-  const first = await gameplay.readPlayerCombatEvents(sql, account, 10, 2, nativeLifeEventLine);
-  assert.deepEqual(first.events.map(e => e.eventId), [11,12]);
-  const next = await gameplay.readPlayerCombatEvents(sql, account, first.cursor, 2, nativeLifeEventLine);
-  assert.deepEqual(next.events.map(e => e.eventId), [13]);
-  assert.match(statements[0], /ch.account_id=2000163/);
-  assert.match(statements[0], /s.account_id=ch.account_id/);
-  assert.match(statements[0], /e.char_id=150105/);
-  assert.match(statements[0], /ORDER BY e.event_id ASC LIMIT 2/);
-  assert.doesNotMatch(statements[0], /'MONSTER_TARGET'|'MONSTER_ATTACK'/);
-});
-test('initial snapshot reorders by ID, malformed facts consume cursor, zero cursor stays incremental', async () => {
-  const initial = await gameplay.readPlayerCombatEvents(async () => [row(hit(3)),row(hit(2))].join('\n'), account, null, 100, nativeLifeEventLine);
-  assert.equal(initial.reset, true);
-  assert.deepEqual(initial.events.map(e => e.eventId), [2,3]);
-  const bad = { ...hit(4), facts: { ...hit(4).facts, damage: -1 } };
-  const delta = await gameplay.readPlayerCombatEvents(async () => row(bad), account, 0, 100, nativeLifeEventLine);
-  assert.equal(delta.reset, false);
-  assert.equal(delta.cursor, 4);
-  assert.deepEqual(delta.events, []);
-  let called = false;
-  const invalid = await gameplay.readPlayerCombatEvents(async () => { called = true; }, {accountId:0}, 0, 100, nativeLifeEventLine);
-  assert.equal(called, false);
-  assert.equal(invalid.available, false);
-});
-
-const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
-function extract(name) {
-  const start = app.indexOf('function ' + name + '(');
-  assert.ok(start >= 0, name);
-  const open = app.indexOf('{', start);
-  let depth = 0;
-  for (let i = open; i < app.length; i++) {
-    if(app[i] === '{') depth++;
-    if(app[i] === '}' && --depth === 0) return app.slice(start, i+1);
+test('authenticated account and char ownership is checked before any outlet query',async()=>{
+  for(const invalid of [{accountId:0},{...account,characterId:'150105 OR 1=1'},{...account,accountId:4294967296}]){
+    const r=await gameplay.readPlayerCombatEvents(()=>{throw Error('MUST NOT QUERY');},invalid,'0',100,nativeLifeEventLine);
+    assert.equal(r.available,false);
   }
-  throw Error('Unclosed function ' + name);
-}
-test('same authoritative ID renders once; same timestamp/damage with different IDs both remain', () => {
-  const rows = [];
-  const log = { append: r => rows.push(r), get childElementCount() {return rows.length;},
-    get firstElementChild() {return {remove() { rows.shift(); }};}, scrollTop:0, scrollHeight:10 };
-  const context = { nativeCombatEventId:0, eventLines:[], lastEventAt:0,
-    $: id => id === '#log' ? log : {textContent:''}, performance:{now:()=>1},
-    eventNode:(line,at)=>({line,at}), shouldRenderPlayerLog:()=>true,
-    renderEventDelta:()=>{ rows.length=0; }, playInterfaceEventSound:()=>{},
-    requestAnimationFrame: f=>f(), presentCombatEvent:()=>{} };
-  vm.createContext(context);
-  vm.runInContext(extract('renderNativeCombatDelta'),context);
-  context.renderNativeCombatDelta([project(hit(12)),project(hit(11)),project(hit(12))],false);
-  assert.equal(rows.length,2);
-  assert.deepEqual(rows.map(r=>r.at),[at,at]);
-  context.renderNativeCombatDelta([project(hit(11)),project(hit(12))],false);
-  assert.equal(rows.length,2);
-  context.renderNativeCombatDelta([project(hit(13))],false);
-  assert.equal(rows.length,3);
-  context.renderNativeCombatDelta([project(hit(11))],true);
-  assert.equal(rows.length,1);
+  const queries=[];const r=await read(async q=>{queries.push(q);return '150106';},'9007199254740993');
+  assert.equal(r.available,false);assert.equal(r.cursor,'9007199254740993');assert.equal(queries.length,1);
+  assert.doesNotMatch(queries[0],/persistent_agent_combat_event/);
+  assert.match(queries[0],/ch.account_id=2000163/);assert.match(queries[0],/ch.char_id=150105/);
+  assert.match(queries[0],/s.account_id=ch.account_id/);
 });
-test('legacy Player Log hides target/retry lines but preserves actual hit, kill and loot', () => {
-  const context={};
-  vm.createContext(context);
-  vm.runInContext(extract('damageEvent')+'\n'+extract('shouldRenderPlayerLog'),context);
-  for(const line of ['You are now attacking Monster Poring (999)','You attack Monster Poring (999)',
-    'Can\'t reach or damage target','Dropping target Monster Poring','Routing towards Monster Poring'])
-    assert.equal(context.shouldRenderPlayerLog(line),false,line);
-  for(const e of [project(hit(11)),project({...hit(12),eventType:'MONSTER_KILL'}),
-    project({...hit(13),eventType:'LOOT_ACQUIRED',facts:{itemId:909,amount:1}})])
-    assert.equal(context.shouldRenderPlayerLog(e.line),true);
+test('latest 5000 precedes age and cursor filters, final limit clamps to 200',async()=>{
+  const queries=[];
+  await read(async q=>{queries.push(q);return q.includes('persistent_agent_combat_event')?'':String(account.characterId);},'9007199254740993',9999);
+  const q=queries[1];assert.match(q,/FROM \(SELECT c\.\* FROM persistent_agent_combat_event c/);
+  assert.match(q,/c.account_id=2000163 AND c.char_id=150105 ORDER BY c.cursor DESC LIMIT 5000\) e WHERE e.occurred_at >= UTC_TIMESTAMP\(3\) - INTERVAL 2 HOUR/);
+  assert.match(q,/AND e.cursor > 9007199254740993 ORDER BY e.cursor ASC LIMIT 200;/);
+  assert.match(q,/s.account_id=ch.account_id/);assert.doesNotMatch(queries.join('\n'),/persistent_life_|is_test\s*=|UNION/i);
+});
+test('retention intersection model pages retained rows and reconnects beyond 2^53',async()=>{
+  const base=9007199254740993n,now=Date.parse('2026-09-28T14:00:00Z');
+  const data=Array.from({length:5003},(_,i)=>hit(base+BigInt(i)));data[4].occurredAt='2026-09-28T11:59:59.999Z';
+  const sql=async q=>{
+    if(!q.includes('persistent_agent_combat_event'))return String(account.characterId);
+    const after=BigInt(q.match(/e.cursor > (\d+)/)[1]),limit=Number(q.match(/ASC LIMIT (\d+)/)[1]);
+    return data.slice(-5000).filter(e=>Date.parse(e.occurredAt)>=now-7200000&&BigInt(e.cursor)>after).slice(0,limit).map(row).join('\n');
+  };
+  const first=await read(sql,null,2);assert.equal(first.reset,true);
+  assert.deepEqual(first.events.map(e=>e.cursor),[String(base+3n),String(base+5n)]);
+  const next=await read(sql,first.cursor,2);assert.equal(next.reset,false);
+  assert.deepEqual(next.events.map(e=>e.cursor),[String(base+6n),String(base+7n)]);
+  assert.ok(first.events.every(e=>e.isTest));
+});
+test('foreign rows cannot advance cursor; malformed owned facts cannot poison reconnect',async()=>{
+  const foreign={...hit(90),accountId:2000164},wrongChar={...hit(91),charId:150106};
+  const malformed={...hit(4),facts:{...hit(4).facts,damage:-1}},duplicate={...hit(3),cursor:'5'};
+  const r=await read(sqlRows([foreign,wrongChar,duplicate,malformed,hit(3),hit(2)]),'0');
+  assert.deepEqual(r.events.map(e=>e.cursor),['2','3']);assert.equal(r.cursor,'5');assert.equal(r.reset,false);
+  assert.deepEqual((await read(sqlRows([hit(3),malformed,duplicate]),r.cursor)).events,[]);
+  assert.equal((await read(sqlRows([foreign,wrongChar]),'5')).cursor,'5');
+});
+test('invalid cursor cannot enter SQL and corrupted TSV or hex facts are discarded',async()=>{
+  const queries=[];const r=await read(async q=>{
+    queries.push(q);return q.includes('persistent_agent_combat_event')?'bad\n'+row(hit(1)).replace(/[^\t]+$/,'zz'):String(account.characterId);
+  },'0;DROP TABLE char');
+  assert.equal(r.reset,true);assert.equal(r.cursor,'1');assert.deepEqual(r.events,[]);
+  assert.doesNotMatch(queries.join(' '),/DROP TABLE/);
+});
+const app=readFileSync(new URL('../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
+function extract(name,source=app){
+  const start=source.indexOf('function '+name+'(');assert.ok(start>=0,name);
+  const open=source.indexOf('{',start);let depth=0;
+  for(let i=open;i<source.length;i++){
+    if(source[i]==='{')depth++;
+    if(source[i]==='}'&&--depth===0)return source.slice(start,i+1);
+  }
+  throw Error('Unclosed '+name);
+}
+function renderer(){
+  const rows=[];const log={append:r=>rows.push(r),get childElementCount(){return rows.length;},
+    get firstElementChild(){return {remove(){rows.shift();}};},scrollTop:0,scrollHeight:10};
+  const context={nativeCombatEventId:'0',nativeCombatEventIds:new Set(),eventLines:[],lastEventAt:0,
+    $:id=>id==='#log'?log:{textContent:''},performance:{now:()=>1},eventNode:(line,at)=>({line,at}),
+    shouldRenderPlayerLog:()=>true,renderEventDelta:()=>{rows.length=0;},playInterfaceEventSound:()=>{},
+    requestAnimationFrame:f=>f(),presentCombatEvent:()=>{}};
+  vm.createContext(context);vm.runInContext(extract('renderNativeCombatDelta'),context);return {rows,context};
+}
+test('renderer reconnect dedupes opaque IDs; equal-time/equal-damage distinct events remain',()=>{
+  const {rows,context}=renderer(),a=project(hit('9007199254740993')),b=project(hit('9007199254740994'));
+  context.renderNativeCombatDelta([b,a,a],false);assert.equal(rows.length,2);
+  context.renderNativeCombatDelta([a,b],false);assert.equal(rows.length,2);
+  context.renderNativeCombatDelta([{...b,cursor:'9007199254740995'}],false);assert.equal(rows.length,2);
+  context.renderNativeCombatDelta([project(hit('9007199254740996'))],false);assert.equal(rows.length,3);
+  assert.deepEqual(rows.map(r=>r.at),[at,at,at]);context.renderNativeCombatDelta([a],true);assert.equal(rows.length,1);
+});
+test('renderer ignores malformed cursor and Life namespace without poisoning valid events',()=>{
+  const {rows,context}=renderer(),a=project(hit(2));
+  context.renderNativeCombatDelta([null,{...a,cursor:'x'},{...a,cursor:'18446744073709551616'},
+    {...a,cursor:9007199254740992},{...a,id:'native:2'},{...a,eventId:2},a],false);assert.equal(rows.length,1);
+});
+test('Combat UI formatter, DOM, audio and animation tail are byte-preserved from G24',()=>{
+  const old=execFileSync('git',['show','187bfa9db1415c741b813de89d7d6ad07ed1f5ad:ops/ro-stack/dashboard/app.js'],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
+  for(const name of ['eventNode','eventClass','damageEvent','shouldRenderPlayerLog','renderEventDelta'])assert.equal(extract(name).replaceAll('\r\n','\n'),extract(name,old));
+  const tail='    if (!shouldRenderPlayerLog(event.line)) continue;';
+  const a=extract('renderNativeCombatDelta').replaceAll('\r\n','\n'),b=extract('renderNativeCombatDelta',old);assert.equal(a.slice(a.indexOf(tail)),b.slice(b.indexOf(tail)));
+  const context={};vm.createContext(context);vm.runInContext(extract('damageEvent')+'\n'+extract('shouldRenderPlayerLog'),context);
+  for(const line of ['You are now attacking Monster Poring (999)','You attack Monster Poring (999)',"Can't reach or damage target"])assert.equal(context.shouldRenderPlayerLog(line),false);
+  for(const e of [project(hit(11)),project(kill(12)),project(loot(13))])assert.equal(context.shouldRenderPlayerLog(e.line),true);
+});
+test('Dashboard passes raw cursor and exposes missing-schema status without Life fallback',()=>{
+  const dashboard=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+  assert.match(dashboard,/readNativeCombatLog\(\s*account,\s*url.searchParams.get\('cursor'\)/);
+  assert.match(dashboard,/combatOutlet: nativeLog \? \{ available: nativeLog.available/);
+  const block=dashboard.slice(dashboard.indexOf('async function readNativeCombatLog('),dashboard.indexOf('// Farm Statistics'));
+  assert.doesNotMatch(block,/persistentLifeEventSchemaUnavailable|persistent_life_event/);assert.match(block,/COMBAT_OUTLET_UNAVAILABLE/);
+});
+
+test('real caller + Browser URL/poll/render upgrade old Life cursor then reconnect above 2^53',async()=>{
+  const dashboard=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+  let data=[hit(7)];const statements=[];
+  const server={...gameplay,logProjectionInitialLines:100,nativeCombatEventLineForRow:nativeLifeEventLine,
+    sql:async q=>{
+      statements.push(q);if(!q.includes('persistent_agent_combat_event'))return String(account.characterId);
+      const after=BigInt(q.match(/e.cursor > (\d+)/)[1]);return data.filter(e=>BigInt(e.cursor)>after).map(row).join('\n');
+    }};
+  vm.createContext(server);vm.runInContext('async '+extract('readNativeCombatLog',dashboard),server);
+  const {rows,context}=renderer(),requests=[],responses=[];
+  Object.assign(context,{URLSearchParams,eventCursor:932120,nativeCombatEventId:'932120',gameplayLogCursor:null,
+    authenticated:true,eventPollActive:false,eventPollRestartRequested:false,eventPollFailures:0,
+    currentWebInterest:()=> 'COMBAT_PAGE',ObservationInterest:{COMBAT_PAGE:'COMBAT_PAGE',NO_WEB:'NO_WEB'},
+    webViewerId:'fixture',currentWebViewMode:()=> 'high',renderGameplayLogDelta:()=>{},renderMinimap:()=>{},
+    lastState:null,combatStreamActive:false,eventPollInterval:()=>1000,POLL_RETRY_MAX_MS:10000,setTimeout:()=>1,
+    api:async path=>{
+      requests.push(path);const url=new URL(path,'http://fixture');
+      const result=await server.readNativeCombatLog(account,url.searchParams.get('cursor'));
+      responses.push(result);return {...result,combatEvents:result.events,interest:'COMBAT_PAGE'};
+    }});
+  vm.runInContext(app.slice(app.indexOf('function eventApiUrl('),app.indexOf('function reportWebPresence('))+'\nasync '+extract('pollEvents'),context);
+  await context.pollEvents();assert.equal(context.eventPollFailures,0);
+  assert.equal(context.eventCursor,'combat:v1:7');assert.equal(responses[0].reset,true);assert.equal(rows.length,1);
+  assert.match(statements[1],/e.cursor > 0 /);
+  data=[hit('9007199254740993'),hit('9007199254740994')];await context.pollEvents();
+  assert.equal(context.eventCursor,'combat:v1:9007199254740994');assert.equal(rows.length,3);
+  await context.pollEvents();assert.equal(rows.length,3);assert.equal(responses[2].reset,false);
+  assert.equal(new URL(requests[2],'http://fixture').searchParams.get('cursor'),'combat:v1:9007199254740994');
+  assert.match(statements.at(-1),/e.cursor > 9007199254740994 /);
+  for(const old of ['932120','life:v1:932120','combat:v0:932120','combat:v2:932120']){
+    const result=await server.readNativeCombatLog(account,old);assert.equal(result.reset,true);
+  }
+  server.sql=async()=>{throw Error("Table 'persistent_agent_combat_event' doesn't exist");};
+  const missing=await server.readNativeCombatLog(account,'combat:v1:9007199254740994');
+  assert.equal(missing.cursor,'combat:v1:9007199254740994');assert.equal(missing.reset,false);
+  assert.equal(missing.reason,'COMBAT_OUTLET_UNAVAILABLE');
 });

@@ -626,7 +626,8 @@ let authenticated = false,
   positionTimer = null,
   positionInFlight = false,
   eventCursor = null,
-  nativeCombatEventId = 0,
+  nativeCombatEventId = '0',
+  nativeCombatEventIds = new Set(),
   gameplayLogCursor = null,
   gameplayStatusKey = null,
   combatStreamConfig = {
@@ -4225,15 +4226,23 @@ function renderEventDelta(lines, reset = false) {
 // hit, sound or loot row. Different IDs remain distinct even with identical text.
 function renderNativeCombatDelta(events, reset = false) {
   if (reset) {
-    nativeCombatEventId = 0;
+    nativeCombatEventId = '0';
+    nativeCombatEventIds.clear();
     renderEventDelta([], true);
   }
   const log = $('#log');
   let appended = false;
-  for (const event of [...events].sort((a, b) => a.eventId - b.eventId)) {
-    if (!Number.isSafeInteger(event?.eventId) || event.eventId <= nativeCombatEventId ||
-        event.id !== `native:${event.eventId}` || !event.at || !event.line) continue;
-    nativeCombatEventId = event.eventId;
+  const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
+  const ordered = events.filter(event => validCursor(event?.cursor))
+    .sort((a, b) => BigInt(a.cursor) < BigInt(b.cursor) ? -1 : BigInt(a.cursor) > BigInt(b.cursor) ? 1 : 0);
+  for (const event of ordered) {
+    if (BigInt(event.cursor) <= BigInt(nativeCombatEventId) ||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]{0,19}$/i.test(event.eventId ?? '') ||
+        event.id !== `combat:${event.eventId}` || !event.at || !event.line) continue;
+    nativeCombatEventId = event.cursor;
+    if (nativeCombatEventIds.has(event.eventId)) continue;
+    nativeCombatEventIds.add(event.eventId);
+    while (nativeCombatEventIds.size > 5000) nativeCombatEventIds.delete(nativeCombatEventIds.values().next().value);
     if (!shouldRenderPlayerLog(event.line)) continue;
     eventLines.push(event.line);
     const row = eventNode(event.line, event.at);

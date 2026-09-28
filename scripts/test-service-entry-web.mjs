@@ -165,7 +165,7 @@ test('route integration isolates real Farm DOM and never selects hunt from servi
   assert.match(read('ops/ro-stack/dashboard/service-entry.css'),/service-entry-cinematic \{ position: fixed; z-index: 1250; inset: 0;/);
   for(const module of ['merchant-frozen-ui','refine-frozen-ui','kafra-surface'])assert.match(read(`ops/ro-stack/dashboard/${module}.mjs`),/registerServiceEntry/);
 });
-test('frozen CSS, media compositions, Task/Farm IA and combat source preserved from dispatch SHA',()=>{
+test('frozen CSS, media compositions, Task/Farm IA and combat presentation preserved from dispatch SHA',()=>{
   const base='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
   const old=p=>execFileSync('git',['show',`${base}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
   for(const f of ['krm-frozen.css','kafra-ui.css','styles.css'])assert.equal(read(`ops/ro-stack/dashboard/${f}`).replaceAll('\r\n','\n'),old(`ops/ro-stack/dashboard/${f}`));
@@ -176,7 +176,15 @@ test('frozen CSS, media compositions, Task/Farm IA and combat source preserved f
   const p='ops/ro-stack/dashboard/app.js';let current=read(p).replaceAll('\r\n','\n');
   current=current.replace("const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);\nwindow.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;\nwindow.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});", "const $ = (s) => document.querySelector(s);")
     .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    window.ServiceEntryContext?.navigate(button.dataset.tab);','');
-  assert.equal(current,old(p));
+  // G8L25 explicitly replaces the combat transport identity seam. Check its
+  // frozen render tail separately, then compare every other app byte.
+  const original=old(p),start='function renderNativeCombatDelta(',end='function renderGameplayLogDelta(';
+  const currentRender=current.slice(current.indexOf(start),current.indexOf(end));
+  const oldRender=original.slice(original.indexOf(start),original.indexOf(end));
+  const frozenTail='    if (!shouldRenderPlayerLog(event.line)) continue;';
+  assert.equal(currentRender.slice(currentRender.indexOf(frozenTail)),oldRender.slice(oldRender.indexOf(frozenTail)));
+  current=current.replace(currentRender,oldRender).replace("  nativeCombatEventId = '0',\n  nativeCombatEventIds = new Set(),",'  nativeCombatEventId = 0,');
+  assert.equal(current,original);
 });
 test('existing API admission handles service_enter before generic NPC payload path',()=>{
   const source=read('ops/ro-stack/dashboard.mjs');
