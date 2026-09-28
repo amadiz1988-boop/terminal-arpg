@@ -3,16 +3,16 @@
   "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
   "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
   "owner": "F｜M1 KRM Service Release",
-  "tooling_ref": "refs/heads/codex/krm-successor-rollover-v1",
+  "tooling_ref": "refs/heads/codex/krm-service-release-v2",
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
     "release_ref": "refs/heads/codex/krm-postdeploy-recovery-v1",
-    "accepted_source_sha": "42f2bd5d1035566ff9113c81fd3a3cbe954037f9"
+    "accepted_source_sha": "783e9e87caff92f2d0a9ad374fd4951d4ffc9c8d"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
     "release_ref": "refs/heads/codex/krm-native-recovery-v1",
-    "accepted_source_sha": "336b19bd0893eb16727f120d0058abc90e194d91",
+    "accepted_source_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -24,17 +24,17 @@
   "assets": {
     "remote_model": "GITHUB_PRIVATE_COMPOSITE",
     "repository": "amadiz1988-boop/ghost-island-assets",
-    "release_ref": "refs/heads/release/ci824-m1-krm-assets-v1-metadata",
-    "git_sha": "389dc9f9c37d62f76eacfdbba83a8d3a9bff1fad",
-    "release_tag": "ci824-m1-krm-v1",
+    "release_ref": "refs/heads/codex/krm-service-assets-v2",
+    "git_sha": "2ce7a69f6b2c5b99886656683431b8faeb8b8963",
+    "release_tag": "ci824-m1-krm-service-entry-v2",
     "package_id": "ghost-island-web-runtime-assets-v1",
-    "package_version": "ci824-m1-krm-v1",
-    "asset_count": 5211,
+    "package_version": "ci824-m1-krm-service-entry-v2",
+    "asset_count": 5213,
     "manifest_path": "krm/v1/manifest/manifest.json",
-    "manifest_sha256": "42317aafbe9e93e3196a15ae065d8950d21f37d2ef9e01c22c0c83c21fecd609",
+    "manifest_sha256": "529b07ff0cbfc396d5c9368edcef656e3e5d9e5d40a136c96fd56154afe3c3f9",
     "package_metadata_path": "krm/v1/asset-package.json",
-    "package_sha256": "9432a0b70e7e7ec4e51229608062f81e8cee53a277ce85c17e6e510c243ded06",
-    "asset_tree_sha256": "8a7171cf83f508a14fb83a132220774fdea8059780bdd3edfae78a952f85a78b",
+    "package_sha256": "2912fc50e868bba9e823f796667feecb623a5a6c6ab819001d52b062eb597e95",
+    "asset_tree_sha256": "29887b9c78a0e53775d494e7c7b4448a6be7b6cbe88d43454dd524deeb55c568",
     "components": {
       "existing_runtime_release": {
         "release_id": 396406644,
@@ -56,6 +56,12 @@
         "source_manifest_sha256": "75d8e5722bd5fa8ec9a1c47379b7c2a409e5621c0c124ee4b21009f52c3994ae",
         "admission_sha256": "77785131c693d36f76a8e09a5b24583fbd4c68c480d8caf3299c792160b37b40",
         "asset_count": 48
+      },
+      "heimdall_private_git": {
+        "git_commit": "a0937d618522d673395eb2ce761054d20f59f02f",
+        "manifest_path": "heimdall/v1/manifest/manifest.json",
+        "manifest_sha256": "2a29aa055f29be4af3a4dd36b58e2cdf3f65eeac7e86e6677a721ab1d3d4898b",
+        "asset_count": 2
       }
     },
     "additional_paths": [
@@ -418,8 +424,19 @@
         "relative_path": "public/ro/client/town-service/smithy.11f7bb046677fb1f.png",
         "size": 262,
         "sha256": "11f7bb046677fb1f79a82860723fc30194cb4bfb820cfc32f64a2c69176548ce"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp",
+        "size": 130856,
+        "sha256": "06cd03910777132dbd2591e9eb10b22d7c295c13c41a1ea202e97f7f52832fd0"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4",
+        "size": 4362901,
+        "sha256": "1fe0ba29ba676f54c2f7834107dd76bef973ea95faaa84e3bd66dce8bc59d4d1"
       }
-    ]
+    ],
+    "schema_version": 1
   },
   "sql": [
     {
@@ -433,6 +450,185 @@
     {
       "path": "sql-files/upgrades/upgrade_20260927_kafra_storage.sql",
       "git_blob_sha256": "ccacc7c2e0738b1073e7ceb126558f3ed8d875fd43c06429baa38b85355125ad"
+    },
+    {
+      "path": "sql-files/upgrades/upgrade_20260928_combat_observation.sql",
+      "git_blob_sha256": "2fdf07fa113dedc01256c255d57a570102da15e6e6105f4dfa70cb84e077eff2",
+      "schema_contract": {
+        "kind": "ADDITIVE_CREATE_TABLE",
+        "table": "persistent_agent_combat_event",
+        "life_schema_unchanged": true,
+        "retention": {
+          "seconds": 7200,
+          "maxRowsPerCharacter": 5000
+        },
+        "rollback": "RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA",
+        "collation": {
+          "character_set_default": "utf8mb4"
+        },
+        "columns": [
+          {
+            "name": "cursor",
+            "type": "bigint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "auto_increment",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "event_id",
+            "type": "varchar(96)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "ascii",
+            "collation": "ascii_bin"
+          },
+          {
+            "name": "account_id",
+            "type": "int unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "char_id",
+            "type": "int unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "runtime_instance_id",
+            "type": "char(36)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "ascii",
+            "collation": "ascii_bin"
+          },
+          {
+            "name": "producer_sequence",
+            "type": "bigint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "execution_epoch",
+            "type": "bigint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "occurred_at",
+            "type": "datetime(3)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "event_type",
+            "type": "enum('COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED')",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          },
+          {
+            "name": "map",
+            "type": "varchar(31)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          },
+          {
+            "name": "source",
+            "type": "varchar(48)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          },
+          {
+            "name": "is_test",
+            "type": "tinyint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "facts",
+            "type": "longtext",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          }
+        ],
+        "primary": [
+          "cursor"
+        ],
+        "indexes": [
+          {
+            "name": "combat_event_id",
+            "non_unique": 0,
+            "columns": [
+              "event_id"
+            ]
+          },
+          {
+            "name": "combat_owner_cursor",
+            "non_unique": 1,
+            "columns": [
+              "account_id",
+              "char_id",
+              "cursor"
+            ]
+          },
+          {
+            "name": "combat_age",
+            "non_unique": 1,
+            "columns": [
+              "occurred_at",
+              "cursor"
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "name": null,
+            "clause": "JSON_VALID(`facts`) AND OCTET_LENGTH(`facts`) <= 4096"
+          }
+        ]
+      }
     }
   ],
   "rollback": {
@@ -445,36 +641,47 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_KRM_SUCCESSOR_ROLLOVER_PLUS_COMBAT_LOG_RECOVERY",
+    "authorization": "CI824_KRM_LINKED_RECOVERY_G8L24_G8L25",
     "predecessor": {
-      "transaction_id": "CI824_KRM_RELEASE_20260928_01",
-      "bundle_sha256": "380ddb39423a3854ee50ce1cf4ccda7168bf8a2662eaf607954d475f176001b1",
-      "journal_revision": 8,
+      "transaction_id": "CI824_KRM_SUCCESSOR_20260928_02",
+      "bundle_sha256": "83AB8C7973E694754016731F0962AFB81D33525C53FA50D6CAA709FAE9895CCD",
+      "journal_revision": 9,
       "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
       "release": {
-        "web_sha": "edd0972f98dd4588b4e5cbd68171331624f94eff",
-        "native_sha": "8382039d762786ede1cbfef4a46297c2042aaf60",
+        "web_sha": "42f2bd5d1035566ff9113c81fd3a3cbe954037f9",
+        "native_sha": "336b19bd0893eb16727f120d0058abc90e194d91",
         "asset_sha": "389dc9f9c37d62f76eacfdbba83a8d3a9bff1fad"
       },
-      "journal_sha256": "CD939A3E94B307CF7C9636F4FF158C90D8BC6813543D41D69EA1CBDF5B4FA8F4"
+      "journal_sha256": "947F78286A65FC4ED8BAB73D48176D324D8A57A2B5332778AA00FB3B2D0FD6AC"
     },
     "config": {
       "path": "ops/ro-stack/stack.config.psd1",
-      "preimage_sha256": "689C6AD26DE8C2DF867AD61E9D170BFD3E1553BFF9DCFE8297EC4FDA35A6CC95",
+      "preimage_sha256": "6A399E3F4DD114AA47350151DACAC1DE7EB70DB31AA26D987A4263A0B82E563E",
       "sha256": "6A399E3F4DD114AA47350151DACAC1DE7EB70DB31AA26D987A4263A0B82E563E",
-      "source_sha256": "D58080C656F5D499576BEB36307A363BA21FC25D366825F9F864DF25FEC24256",
+      "source_sha256": "d58080c656f5d499576beb36307a363ba21fc25d366825f9f864df25fec24256",
       "launcher_path": "ops/ro-stack/ro-stack.ps1",
       "launcher_sha256": "E56645171F881C094B4AE03A332707F44B5EC00300AC5AAF367049A002CB7DB3",
       "changed_keys": [
         "PersistentAgentServiceNpcAllowlist",
         "PersistentAgentRefineNpcAllowlist"
-      ]
+      ],
+      "mode": "ADOPT"
+    },
+    "assets": {
+      "previous": {
+        "path": "C:/Users/Administrator/.codex/artifacts/ci824-krm-successor-20260928-01/service-release-previous-asset-manifest.json",
+        "sha256": "42317aafbe9e93e3196a15ae065d8950d21f37d2ef9e01c22c0c83c21fecd609"
+      },
+      "candidate": {
+        "path": "C:/Users/Administrator/.codex/artifacts/ci824-krm-service-assets-fresh-20260928/krm/v1/manifest/manifest.json",
+        "sha256": "529b07ff0cbfc396d5c9368edcef656e3e5d9e5d40a136c96fd56154afe3c3f9"
+      }
     }
   },
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "336b19bd0893eb16727f120d0058abc90e194d91",
+    "source_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
     "release_ref": "refs/heads/codex/krm-native-recovery-v1",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
@@ -488,7 +695,8 @@
         "runner": "python-output",
         "inputs": [
           "tools/pa-command-contract/test-service-approach.py",
-          "tools/pa-command-contract/test-service-approach.cpp"
+          "tools/pa-command-contract/test-service-approach.cpp",
+          "src/map/persistent_agent.cpp"
         ],
         "output": "service-approach",
         "pass_marker": "SERVICE_APPROACH_CHECKS 20 FAILURES 0",
@@ -501,8 +709,94 @@
           "service-approach-test.exe",
           "test.obj"
         ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-service-entry.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-service-entry.py",
+          "tools/pa-command-contract/test-service-entry.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp"
+        ],
+        "output": "service-entry",
+        "pass_marker": "SERVICE_ENTRY checks=63 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "entry-extracted.cpp",
+          "entry-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-combat-observation.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-combat-observation.py",
+          "tools/pa-command-contract/test-combat-observation.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent.hpp",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/persistent_agent_state.hpp",
+          "src/map/status.cpp",
+          "src/map/mob.cpp"
+        ],
+        "output": "combat-observation",
+        "pass_marker": "COMBAT_OBSERVATION checks=88 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "combat-extracted.cpp",
+          "combat-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-combat-observation-sql.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-combat-observation-sql.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/status.cpp",
+          "src/map/mob.cpp",
+          "sql-files/upgrades/upgrade_20260928_combat_observation.sql",
+          "tools/pa-command-contract/combat-observation-read.sql"
+        ],
+        "output": "combat-sql",
+        "pass_marker": "COMBAT_SQL_CONTRACT checks=47 engine=SQLITE_MEMORY native_predicates=EXTRACTED mariadb_live=NOT_RUN",
+        "artifacts": []
+      },
+      {
+        "test": "tools/pa-command-contract/test-service-entry-abuse.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-service-entry-abuse.py",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/persistent_agent_state.hpp"
+        ],
+        "output": "service-entry-abuse",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "admission-extracted.cpp",
+          "admission-test.exe",
+          "test.obj"
+        ],
+        "pass_marker": "SERVICE_ENTRY_ABUSE_CPP checks=58 failed=0"
       }
     ],
-    "combat_tests": []
+    "combat_tests": [
+      "tools/pa-command-contract/test-combat-observation.py",
+      "tools/pa-command-contract/test-combat-observation-sql.py"
+    ]
   }
 }
