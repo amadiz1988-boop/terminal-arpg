@@ -22,6 +22,7 @@ The public 2016 wiki folder listing mentions `/src/plugins/`, but the current ma
 | custom atcommand | `src/custom/atcommand.inc`, `doc/source_doc.txt` | `SOURCE_LEVEL_EXTENSION` |
 | custom script command | `src/custom/script.inc`, `BUILDIN_FUNC` registration | `SOURCE_LEVEL_EXTENSION` |
 | source patch / diff | normal C++ source and build system | `SOURCE_LEVEL_EXTENSION` |
+| vendored source delta (new files plus patches against a pinned rAthena), e.g. Population Engine | `third-party/population-engine/files` and `patches/` applied to a clean pin | `SOURCE_LEVEL_EXTENSION` |
 | external controller / bot | outside rAthena runtime | `EXTERNAL_TOOL` |
 | Hercules plugin API | Hercules ecosystem | `EXTERNAL_TO_RATHENA` |
 
@@ -30,6 +31,7 @@ The public 2016 wiki folder listing mentions `/src/plugins/`, but the current ma
 - A forum post calling a `.diff` a plugin is a source patch, not a runtime plugin.
 - A `.txt` NPC script is a script extension, not a C++ module.
 - Hercules `src/plugins` examples must not be copied as rAthena canonical architecture.
+- Population Engine and `@autopilot` are source patch sets, not runtime plugins; their behavior contracts live in `docs/reference-mining/topics/oss-autonomous-character-capabilities.md`.
 - `OpenKore` is an external controller reference; it is not an rAthena extension mechanism.
 
 ## Reuse decision

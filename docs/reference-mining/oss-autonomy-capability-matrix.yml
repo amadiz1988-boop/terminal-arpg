@@ -1,0 +1,259 @@
+schema: OSS_AUTONOMY_CAPABILITY_MATRIX_V1
+last_reviewed: '2026-09-28'
+dossier: docs/reference-mining/topics/oss-autonomous-character-capabilities.md
+scope: source-verified capabilities of open-source character AI; not Project runtime certification
+value_vocabulary:
+  SOURCE_VERIFIED: capability read from pinned source
+  NOT_PRESENT: pinned source confirms the capability is absent
+  PROJECT_LAST_GOOD: capability already proven by Project evidence
+  PARTIAL: capability exists with documented limits
+classification_vocabulary: [REUSE, ADAPT, IMPROVE, REJECT_LEGACY, NOT_APPLICABLE]
+sources:
+  S1:
+    title: Population Engine vendored delta (Flux159/ragnarokoffline.app)
+    url: https://github.com/Flux159/ragnarokoffline.app/tree/2677ba6a24c2112118b16a4f881fa28631cf8996/third-party/population-engine
+    commit: 2677ba6a24c2112118b16a4f881fa28631cf8996
+    vendored_upstream: YlenXWalker/Population-Engine a191b70 (2026-08-18)
+    rathena_pin: e985006171d2eb320ee512a653f4c83aea3d81b6
+    license: GPL-3.0
+    license_gate: PASS
+  S2:
+    title: Population Engine companion development guide
+    url: https://github.com/Flux159/ragnarokoffline.app/blob/2677ba6a24c2112118b16a4f881fa28631cf8996/docs/COMPANION_DEVELOPMENT.md
+    commit: 2677ba6a24c2112118b16a4f881fa28631cf8996
+    license: GPL-3.0
+    license_gate: PASS
+  S3:
+    title: SeravySensei rAthena @autopilot branch
+    url: https://github.com/SeravySensei/rathena/tree/Autopilot
+    commit: 93c7507c00604929bb3f03c77c49e98bd9fc7823
+    merge_base: 752d3143f5f9cabcc5a6326db2cf75102954e887
+    license: GPL-3.0 (fork of rathena/rathena)
+    license_gate: PASS_CODE_STALE
+    forum: https://rathena.org/board/topic/119137-server-side-ai-command-autopilot/
+  S4:
+    title: SpenceKonde/AzzyAI
+    url: https://github.com/SpenceKonde/AzzyAI
+    commit: dc0144773286d52ca5f86d774abaf3d445bc7c7b
+    license: none (headers permit distribution in unmodified form only)
+    license_gate: REFERENCE_ONLY
+  S5:
+    title: AoShinRO/AzzyAI-RE
+    url: https://github.com/AoShinRO/AzzyAI-RE
+    commit: 014c3e3e8ff4665bc6bd5d217c17137fcc19bb17
+    license: none (same headers as S4)
+    license_gate: REFERENCE_ONLY
+  S6:
+    title: Project Population Engine PoC and PA lineage
+    ref: PERSISTENT_AGENT_LINEAGE root 3ffdad1420feadde1e4d96667d7a33136bddb3c5; docs/openkore-exit-source-of-truth.md
+implementations:
+  - id: population_engine
+    evidence: [S1, S2]
+    runtime_side: SERVER_MAP
+    headless_shell_lifecycle: SOURCE_VERIFIED
+    behavior_vocabulary: SOURCE_VERIFIED None|Wander|Combat|Support|Sit|Social|Vendor|Guard
+    role_model: SOURCE_VERIFIED None|Tank|Support|Attacker
+    engagement_mode: SOURCE_VERIFIED Passive|Defensive|Attack (leader controlled)
+    daily_cycle: SOURCE_VERIFIED town shells 06-18 base, 18-22 Social, 22-06 Sit
+    movement_ownership_token: SOURCE_VERIFIED None|Combat|Loot|Roam with reason, lock and counters
+    local_navigation_fsm: SOURCE_VERIFIED DirectAdvance|WallFollow|Recover with 16 blocked cells
+    sticky_target: SOURCE_VERIFIED 2000 ms
+    target_exclusion: SOURCE_VERIFIED 500 ms
+    stuck_target_timeout: SOURCE_VERIFIED 4000 ms attack, 5000 ms item
+    ai_flags: SOURCE_VERIFIED default 0x3D2
+    flee_low_hp: SOURCE_VERIFIED non-tank below 30%
+    boss_avoidance: SOURCE_VERIFIED non-tank
+    pack_target_share: SOURCE_VERIFIED
+    skill_policy_data: SOURCE_VERIFIED 58 jobs, 1369 entries, 35 conditions plus boolean trees
+    reactive_cast_on_damage: SOURCE_VERIFIED
+    party_recruitment_consent: SOURCE_VERIFIED whisper, 60 s window, formal invite
+    companion_cap: SOURCE_VERIFIED 4 default, 11 max
+    leader_only_party_chat_commands: SOURCE_VERIFIED
+    owner_follow_and_map_teleport: SOURCE_VERIFIED
+    idle_formation: SOURCE_VERIFIED
+    tank_intercept: SOURCE_VERIFIED mob targeting real-party ally
+    support_approach_injured: SOURCE_VERIFIED ally below 50%
+    companion_resurrection: SOURCE_VERIFIED priest-line level 3, virtual gemstone
+    dead_companion_actor_retained: SOURCE_VERIFIED same map only
+    companion_loot_to_owner: SOURCE_VERIFIED patch 0003
+    virtual_ammunition: SOURCE_VERIFIED pc_isequip validated
+    wander: SOURCE_VERIFIED 500 ms tick, radius 12, 1000+1000 ms cooldown, visible maps only
+    ambient_chat: SOURCE_VERIFIED 19 categories, 362 lines, 15000+5000 ms cooldown, context aware
+    whisper_reply: SOURCE_VERIFIED
+    demand_driven_population: SOURCE_VERIFIED occupied maps, 5 min grace, density_pct
+    measured_cost: SOURCE_VERIFIED 0.3-0.4 MB per shell, 184 shells 5.7% CPU, 1855 shells 22-25% CPU
+    supply_journey: NOT_PRESENT
+    self_directed_cross_map_travel: NOT_PRESENT
+    quest_npc_dialogue: NOT_PRESENT
+    companion_persistence_across_restart: NOT_PRESENT
+    event_ledger: NOT_PRESENT
+    confidence: HIGH_SOURCE_READ_BEHAVIOR_UNVERIFIED_IN_PROJECT
+    notes: Shell lifecycle already absorbed by PA. Patches target the Flux159 rAthena fork; re-derive against Project native head before any native use.
+  - id: autopilot
+    evidence: [S3]
+    runtime_side: SERVER_MAP
+    headless_shell_lifecycle: NOT_PRESENT (controls a logged-in character)
+    behavior_vocabulary: SOURCE_VERIFIED Tank|Tank+|Skill|Support|Off
+    role_model: SOURCE_VERIFIED via mode
+    engagement_mode: NOT_PRESENT
+    daily_cycle: NOT_PRESENT
+    movement_ownership_token: NOT_PRESENT
+    local_navigation_fsm: NOT_PRESENT (newwalk plus path_search)
+    sticky_target: NOT_PRESENT
+    stuck_target_timeout: NOT_PRESENT (author acknowledged stuck)
+    danger_distance_model: SOURCE_VERIFIED 14 cell scan, protection aware
+    tank_pull_rules: SOURCE_VERIFIED skill order then Provoke last
+    tank_targeting: SOURCE_VERIFIED nearest reachable within leader cap, path over 29 discarded
+    leader_follow: SOURCE_VERIFIED tank ahead 2+dist, non-tank offset, 6 cells under attack
+    sit_with_leader: SOURCE_VERIFIED within 14 cells
+    mount_with_leader: SOURCE_VERIFIED
+    warp_follow_heuristic: SOURCE_VERIFIED nearest warp NPC
+    sp_item_policy: SOURCE_VERIFIED goal percent and ordered item list
+    hp_item_policy: SOURCE_VERIFIED at 50 percent with ordered item list
+    aspd_potion: SOURCE_VERIFIED
+    ammo_by_element: SOURCE_VERIFIED arrows, bullets, kunai, cannonballs
+    party_chat_complaints: SOURCE_VERIFIED overweight, low SP, missing gear, low gems
+    skill_policy_data: NOT_PRESENT (hard-coded per class, about 8000 lines)
+    element_gating: SOURCE_VERIFIED elemstrong and elemallowed
+    aoe_priority_around_tank: SOURCE_VERIFIED
+    emergency_spells_when_in_danger: SOURCE_VERIFIED
+    homunculus_control: SOURCE_VERIFIED
+    supply_journey: NOT_PRESENT
+    quest_npc_dialogue: NOT_PRESENT
+    persistence: NOT_PRESENT (sd->state only)
+    reconnect_resume: NOT_PRESENT
+    confidence: HIGH_SOURCE_READ_BEHAVIOR_UNVERIFIED_IN_PROJECT
+    notes: sc->data[] API and MAX_WALKPATH dependency make the code STALE_REFERENCE; contracts remain valid.
+  - id: azzyai
+    evidence: [S4, S5]
+    runtime_side: CLIENT_LUA_HOMUNCULUS_MERCENARY
+    headless_shell_lifecycle: NOT_APPLICABLE
+    per_monster_tactic_vector: SOURCE_VERIFIED basic|skill|kite|cast|push|debuff|class|rescue|snipe|ks|chase
+    owner_relative_bounds: SOURCE_VERIFIED stationary 14/15 against mobile 7/3
+    enemy_selection: SOURCE_VERIFIED priority then distance, opportunistic within 3 cells, unreachable cap
+    assist_friend_targets: SOURCE_VERIFIED
+    kill_steal_check: SOURCE_VERIFIED
+    kite_policy: SOURCE_VERIFIED never|react|always
+    rescue_owner: SOURCE_VERIFIED RescueOwnerLowHP 80
+    rest_when_owner_sits: SOURCE_VERIFIED
+    server_side_execution: NOT_APPLICABLE
+    confidence: HIGH_SOURCE_READ_PATTERN_ONLY
+    notes: Distribute-unmodified-only notice; pattern extraction only.
+  - id: project_pa
+    evidence: [S6]
+    runtime_side: SERVER_MAP_FD0
+    headless_shell_lifecycle: PROJECT_LAST_GOOD
+    same_map_combat: PROJECT_LAST_GOOD Gate 1A
+    survival_and_death_recovery: PROJECT_LAST_GOOD Gate 1B
+    supply_journey: PROJECT_LAST_GOOD Gate 2
+    cross_map_navigation_and_return: PROJECT_LAST_GOOD Gate 3 and W4
+    quest_runtime: PARTIAL
+    role_model: PARTIAL (COMBAT_PROFILE catalog accepted, PARTY_HEAL and PARTY_FOLLOW not implemented)
+    daily_cycle: NOT_PRESENT
+    town_life_execution: NOT_PRESENT
+    party_companion_contract: NOT_PRESENT
+    data_driven_skill_policy: NOT_PRESENT (start_farm carries one attack skill)
+    event_ledger: PROJECT_LAST_GOOD
+    notes: PROJECT_CAPABILITY_ABOVE_REFERENCE_FLOOR for supply, travel, recovery and ledger; below for party companion, town life and data-driven skill policy.
+reuse_map:
+  - capability: headless_shell_lifecycle
+    source: population_engine
+    classification: REUSE
+    project_owner: PA native
+    milestone: DONE
+  - capability: movement_ownership_token_and_local_nav_fsm
+    source: population_engine
+    classification: ADAPT
+    project_owner: Local Hunting executor and PA journey
+    milestone: M1
+  - capability: target_and_cadence_defaults
+    source: population_engine
+    classification: ADAPT
+    project_owner: Local Hunting executor
+    milestone: M1
+  - capability: data_driven_skill_policy_schema
+    source: population_engine
+    classification: ADAPT
+    project_owner: AutoSkill tactical options
+    milestone: M1
+  - capability: reactive_cast_on_damage
+    source: population_engine
+    classification: ADAPT
+    project_owner: Local Hunting executor
+    milestone: M1
+  - capability: role_model_tank_support_attacker
+    source: [population_engine, autopilot]
+    classification: ADAPT
+    project_owner: COMBAT_PROFILE HEAL_SUPPORT, COMBAT_SUPPORT, FOLLOW_SUPPORT
+    milestone: M1_STAGE_3C
+  - capability: tank_intercept_and_pull
+    source: [population_engine, autopilot]
+    classification: ADAPT
+    project_owner: Party Support
+    milestone: M1_STAGE_3C
+  - capability: leader_follow_formation_sit
+    source: [autopilot, population_engine]
+    classification: ADAPT
+    project_owner: FOLLOW_SUPPORT
+    milestone: M1_STAGE_3C
+  - capability: danger_distance_model
+    source: autopilot
+    classification: ADAPT
+    project_owner: survival and recovery decision inputs
+    milestone: M1
+  - capability: consent_based_recruitment
+    source: population_engine
+    classification: ADAPT
+    project_owner: PL2 Social PA invitation policy
+    milestone: PL2
+  - capability: leader_only_party_chat_commands
+    source: population_engine
+    classification: ADAPT
+    project_owner: player interaction runtime
+    milestone: PL2
+  - capability: behavior_vocabulary_and_daily_cycle
+    source: population_engine
+    classification: ADAPT
+    project_owner: Life Director REST, IDLE, SOCIAL_BREAK
+    milestone: M3_WORLD_OWNED_V0
+  - capability: wander_and_chat_throttles
+    source: population_engine
+    classification: ADAPT
+    project_owner: PA town-life execution
+    milestone: M3
+  - capability: demand_driven_population_and_cost
+    source: population_engine
+    classification: ADAPT
+    project_owner: resident capacity planning
+    milestone: M3_PL2
+  - capability: self_maintenance_item_lists
+    source: autopilot
+    classification: NOT_APPLICABLE
+    project_owner: PA Supply and Recovery (already authoritative)
+    milestone: DONE
+  - capability: party_chat_complaints_as_facts
+    source: autopilot
+    classification: ADAPT
+    project_owner: Life Director and Diary
+    milestone: PL1
+  - capability: per_monster_tactic_vector
+    source: [azzyai, openkore_mon_control]
+    classification: ADAPT
+    project_owner: target policy
+    milestone: M1
+  - capability: owner_relative_aggro_and_move_bounds
+    source: azzyai
+    classification: ADAPT
+    project_owner: FOLLOW_SUPPORT
+    milestone: M1_STAGE_3C
+  - capability: autopilot_source_code
+    source: autopilot
+    classification: REJECT_LEGACY
+    project_owner: none
+    milestone: NONE
+  - capability: azzyai_source_code
+    source: azzyai
+    classification: NOT_APPLICABLE
+    project_owner: none
+    milestone: NONE
+

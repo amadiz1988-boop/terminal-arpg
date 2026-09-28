@@ -993,25 +993,83 @@
       "url": "https://rathena.org/board/topic/119137-server-side-ai-command-autopilot/",
       "sourceType": "Forum",
       "category": "Combat / Navigation",
-      "license": "Unknown",
-      "repository": "rAthena forum",
-      "version": null,
-      "lastCheckedAt": "2026-09-14T00:00:00+08:00",
-      "lastMeaningfulActivity": "historical",
-      "status": "REJECT",
-      "rating": "D",
+      "license": "GPL-3.0 (fork of rathena/rathena)",
+      "repository": "SeravySensei/rathena (branch Autopilot)",
+      "version": "93c7507c00604929bb3f03c77c49e98bd9fc7823",
+      "lastCheckedAt": "2026-09-28T00:00:00+08:00",
+      "lastMeaningfulActivity": "2020-09-15",
+      "status": "ADOPT_PATTERN",
+      "rating": "C",
       "applicableWorklines": [
         "A",
         "B",
         "Future-Life-Social"
       ],
-      "solves": "server-side autopilot prototype",
+      "solves": "party-follower tick contract、danger distance model、tank pull rules、leader follow/formation、party-chat complaints",
+      "integrationCost": "HIGH",
+      "maintenanceRisk": "HIGH",
+      "licenseRisk": "LOW_WITHIN_EXISTING_GPL_CORE",
+      "notes": "2026-09-28 增量查核：原始碼公開於 SeravySensei/rathena Autopilot branch（merge base 752d3143，2019-09-21），授權隨 rathena fork 為 GPL-3.0，解除授權阻擋。程式碼落後 rathena/master 3175 commits、使用 sc->data[] 舊 API、依賴加大 MAX_WALKPATH，作者承認 stuck：code = REJECT_LEGACY，只採 behavior contract。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md。",
+      "evidenceLinks": [
+        "https://rathena.org/board/topic/119137-server-side-ai-command-autopilot/",
+        "https://github.com/SeravySensei/rathena/tree/Autopilot",
+        "https://github.com/rathena/rathena/compare/master...SeravySensei:rathena:Autopilot"
+      ]
+    },
+    {
+      "id": "gh-population-engine",
+      "name": "Population Engine server-side fake players (vendored delta)",
+      "url": "https://github.com/Flux159/ragnarokoffline.app/tree/2677ba6a24c2112118b16a4f881fa28631cf8996/third-party/population-engine",
+      "sourceType": "rAthena",
+      "category": "Headless character / Population / Party companion",
+      "license": "GPL-3.0",
+      "repository": "Flux159/ragnarokoffline.app (vendors YlenXWalker/Population-Engine a191b70)",
+      "version": "2677ba6a24c2112118b16a4f881fa28631cf8996",
+      "lastCheckedAt": "2026-09-28T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-09-25",
+      "status": "ADOPT_PATTERN",
+      "rating": "B",
+      "applicableWorklines": [
+        "A",
+        "B",
+        "Future-Life-Social"
+      ],
+      "solves": "fd=0 shell lifecycle（已吸收為 PA lineage 起點 3ffdad1）、party companion contract、town life（wander/chat/daily cycle）、data-driven skill policy schema、demand-driven population 與 cost baseline",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "licenseRisk": "LOW_WITHIN_EXISTING_GPL_CORE",
+      "notes": "GPL-3.0 與 rAthena 相同，rAthena pin e985006 與 Project Atlas 相同。shell lifecycle 已在 PA；其餘只採 behavior contract。patch 針對 Flux159 fork，導入 native 前需對 Project native head 重新推導。無 supply、quest、自主跨圖旅行、companion persistence。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md；矩陣：docs/reference-mining/oss-autonomy-capability-matrix.yml。",
+      "evidenceLinks": [
+        "https://github.com/Flux159/ragnarokoffline.app/tree/2677ba6a24c2112118b16a4f881fa28631cf8996/third-party/population-engine",
+        "https://github.com/Flux159/ragnarokoffline.app/blob/2677ba6a24c2112118b16a4f881fa28631cf8996/docs/COMPANION_DEVELOPMENT.md",
+        "https://rathena.org/board/topic/149283-population-engine-advance-fake-players/"
+      ]
+    },
+    {
+      "id": "gh-azzyai",
+      "name": "AzzyAI / AzzyAI-RE homunculus and mercenary AI",
+      "url": "https://github.com/AoShinRO/AzzyAI-RE",
+      "sourceType": "Generic OSS",
+      "category": "Client-side tactics AI",
+      "license": "Unknown (no LICENSE file; headers permit distribution in unmodified form only)",
+      "repository": "AoShinRO/AzzyAI-RE (lineage SpenceKonde/AzzyAI dc014477)",
+      "version": "014c3e3e8ff4665bc6bd5d217c17137fcc19bb17",
+      "lastCheckedAt": "2026-09-28T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-05-17",
+      "status": "REFERENCE_ONLY",
+      "rating": "C",
+      "applicableWorklines": [
+        "B",
+        "Future-Life-Social"
+      ],
+      "solves": "per-monster tactic vector、owner-relative aggro/move bounds、kite/rescue/kill-steal policy pattern",
       "integrationCost": "HIGH",
       "maintenanceRisk": "HIGH",
       "licenseRisk": "BLOCKER",
-      "notes": "作者公開承認 stuck 問題，授權不清。",
+      "notes": "Client Lua，只在 RO client 內控制 homunculus/mercenary，EXTERNAL_TO_RATHENA。授權只允許原樣散布，禁止抄碼；只取 tactic 詞彙與 config 語意作 pattern。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md。",
       "evidenceLinks": [
-        "https://rathena.org/board/topic/119137-server-side-ai-command-autopilot/"
+        "https://github.com/AoShinRO/AzzyAI-RE",
+        "https://github.com/SpenceKonde/AzzyAI"
       ]
     },
     {

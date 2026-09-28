@@ -1,5 +1,5 @@
 schema: CONTINUOUS_REFERENCE_MINING_BACKLOG_V1
-last_reviewed: '2026-09-21'
+last_reviewed: '2026-09-28'
 owner: F
 continuousMiningEnabled: true
 sourcePriority:
@@ -136,3 +136,14 @@ topics:
     relatedProjectFlows: [Supply, buy, sell, storage, weight]
     lastReviewed: NOT_REVIEWED_THIS_CYCLE
     upstreamBaseline: { rAthena: e985006171d2eb320ee512a653f4c83aea3d81b6, OpenKore: 51de1ddfc4449ae5217f6886de702f87ca934030 }
+  - domain: oss_autonomous_character_capabilities
+    priority: P1
+    status: COMPLETE
+    whyHighValue: M1 Party Support, M3 Character Autonomy, PL2 Social PA and the WORLD_OWNED Life Director need mature party companion, town life, tactics and data-driven skill policy contracts without a second runtime.
+    currentAtlasCoverage: Population Engine (GPL-3.0), SeravySensei @autopilot (GPL-3.0 fork, code stale) and AzzyAI (reference only) were read from pinned source; capability ownership and behavior contracts are consolidated in the dossier and matrix.
+    knownGaps: None of the sources provides supply journey, self-directed cross-map travel, quest dialogue, companion persistence or an Event Ledger; Population Engine cost figures are upstream measurements, not canonical map-server measurements.
+    relatedProjectFlows: [Local Hunting AutoSkill, Party Support, Life Director REST/IDLE/SOCIAL_BREAK, PL2 invitation policy, resident capacity planning]
+    lastReviewed: '2026-09-28'
+    upstreamBaseline: { PopulationEngine: 2677ba6a24c2112118b16a4f881fa28631cf8996, Autopilot: 93c7507c00604929bb3f03c77c49e98bd9fc7823, AzzyAIRE: 014c3e3e8ff4665bc6bd5d217c17137fcc19bb17, rAthena: e985006171d2eb320ee512a653f4c83aea3d81b6 }
+    dossier: docs/reference-mining/topics/oss-autonomous-character-capabilities.md
+    machineReadableMatrix: docs/reference-mining/oss-autonomy-capability-matrix.yml
