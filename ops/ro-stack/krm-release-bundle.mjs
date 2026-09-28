@@ -8,6 +8,7 @@ import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,identities,assertRoot,predecessorEvidence } from './krm-executor-contract.mjs';
 import { prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
+import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 const executorFiles=['krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
@@ -161,10 +162,15 @@ export function verifyBundle(file,sha256,root,testMode=false) {
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
     b.sql_adoption_count===undefined && !b.config_mode,'KRM_CONFIG_WITHOUT_ROLLOVER');
   if(!testMode) {
-    check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
-      !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
-    check(b.executor_tooling?.length===executorFiles.length && b.executor_tooling.every((r,i)=>r.path===executorFiles[i] &&
-      sameHash(hash(at(toolingRoot,r.path)),r.sha256)),'KRM_EXECUTOR_TOOLING_CHANGED');
+    const amended=sha256.toUpperCase()===RECOVERY_BUNDLE &&
+      path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',RECOVERY_TRANSACTION,'bundle/bundle.json').toLowerCase();
+    if(amended)verifyRecoveryToolingAmendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
+    else {
+      check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
+        !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
+      check(b.executor_tooling?.length===executorFiles.length && b.executor_tooling.every((r,i)=>r.path===executorFiles[i] &&
+        sameHash(hash(at(toolingRoot,r.path)),r.sha256)),'KRM_EXECUTOR_TOOLING_CHANGED');
+    }
     check(proof.native_build_verified===true && proof.baseline_verified===true && proof.web_admission===true &&
       proof.native_source_verified===true && proof.sql_admission?.pass===true && proof.capabilities?.pass===true &&
       proof.tooling?.ref===KRM.tooling_ref && equal(proof.tooling,b.tooling),'KRM_PREFLIGHT_INCOMPLETE');

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath,pathToFileURL } from 'node:url';
-import { KRM,krmDigest } from '../krm-release-identity.mjs';
+import { KRM,krmDigest,krmAdditiveSqlRetention } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import { hash,writeNew,read,at,reference,identities,STATE,atomic,phaseRows,STAGES } from '../krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
@@ -39,7 +39,8 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
     previous_receipt:{path:KRM.baseline.receipt,sha256:KRM.baseline.receipt_sha256},
     native_preimages:native.map(r=>({path:r.path,sha256:r.preimage_sha256})),
     web_preimages:files.map(r=>({path:r.path,sha256:r.preimage_sha256,action:r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
-    sql:KRM.rollback.sql,sql_paths:KRM.sql.map(r=>r.path),automatic_destructive_sql:false,lease_release:KRM.rollback.lease_release};
+    sql:KRM.rollback.sql,sql_paths:KRM.sql.map(r=>r.path),automatic_destructive_sql:false,
+    additive_sql_retention:krmAdditiveSqlRetention(),lease_release:KRM.rollback.lease_release};
   const preflight={eligible:true,...identities(),admission_manifest_sha256:hash(at(bundleRoot,'manifest.json')),rollback_plan:rollback};
   writeNew(at(bundleRoot,'preflight.json'),preflight);
   const bundle={schema_version:'krm-admitted-bundle-v1',release:identities(),owner_task_id:KRM.owner,production_root:root,test_mode:true,
@@ -48,7 +49,7 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
   writeNew(at(bundleRoot,'bundle.json'),bundle);
   const runtime={pass:true,counts:{login:1,char:1,map:1},pids:{login:11,char:12,map:13},dashboard_pid:9000,database_pid:20,
     openkore_runtime_count:0,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}};
-  const calls={sql:[0,0,0],native:0,assets:0,web:0,start:0,stop:0},sqlState=['BEFORE','BEFORE','BEFORE'];
+  const calls={sql:KRM.sql.map(()=>0),native:0,assets:0,web:0,start:0,stop:0},sqlState=KRM.sql.map(()=>'BEFORE');
   let failNative=false;
   const adapterFactory=ctx=>({
     snapshot:async()=>structuredClone(runtime),
@@ -97,7 +98,13 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
 // substitute the exact precursor spec in memory and restore it with cleanup.
 export async function rolloverFixture({realPayload=false}={}) {
   const {executeKrm}=await import('../krm-release-executor.mjs');
-  const f=fixture({rolloverPrecursor:true});await executeKrm({...f.opts,action:'apply'});
+  const originalSql=KRM.sql;
+  let f;
+  try {
+    KRM.sql=originalSql.slice(0,3);
+    f=fixture({rolloverPrecursor:true});await executeKrm({...f.opts,action:'apply'});
+  } finally {KRM.sql=originalSql;}
+  f.calls.sql.push(0);f.sqlState.push('BEFORE');
   const oldOpts={...f.opts},oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+oldOpts.transactionId),
     oldJournal=read(at(oldTx,'journal.json')),oldBundle=read(at(oldTx,'bundle/bundle.json'));
   const dir=at(f.base,'successor');fs.mkdirSync(dir);
@@ -110,6 +117,11 @@ export async function rolloverFixture({realPayload=false}={}) {
     if(b.sql.includes(row))continue;
     row.preimage_sha256=hash(at(f.root,row.path));
     if(row.source_class!=='PRIVATE_ASSET_RELEASE')row.sha256=f.put(dir,row.source,'successor-'+row.path);
+  }
+  if(originalSql.length===4) {
+    const source='sql/3.sql';
+    b.sql.push({path:originalSql[3].path,source,sha256:f.put(dir,source,'-- fixture 3')});
+    b.sql_adoption_count=3;
   }
   b.config=[{path:configPath,source:'config/stack.config.psd1',preimage_sha256:hash(at(f.root,configPath)),
     sha256:f.put(dir,'config/stack.config.psd1','@{ FeatureOverride = $true; Service = "Hollgrehenn" }')},
@@ -140,7 +152,8 @@ export async function rolloverFixture({realPayload=false}={}) {
     previous_native_sha:oldBundle.release.native_sha,previous_receipt:p.journal,
     native_preimages:b.native.map(r=>({path:r.path,sha256:r.preimage_sha256})),
     web_preimages:b.files.map(r=>({path:r.path,sha256:r.preimage_sha256,action:'RESTORE_PREIMAGE'})),
-    config_preimages:b.config.map(r=>({path:r.path,sha256:r.preimage_sha256,action:'RESTORE_PREIMAGE'}))};
+    config_preimages:b.config.map(r=>({path:r.path,sha256:r.preimage_sha256,action:'RESTORE_PREIMAGE'})),
+    additive_sql_retention:krmAdditiveSqlRetention()};
   const m=read(at(f.bundleRoot,'manifest.json'));
   m.files=b.files.map(r=>({path:r.path,relative_path:r.path,sha256:r.sha256,candidate_sha256:r.sha256,source_class:r.source_class,
     size:fs.statSync(at(dir,r.source)).size,production_preimage:'PRESENT',production_preimage_sha256:r.preimage_sha256}));

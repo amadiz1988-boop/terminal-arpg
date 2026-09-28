@@ -197,6 +197,19 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
     equal(receipt.release,identities()) && receipt.live_acceptance_results?.pass===true,'KRM_TERMINAL_IDENTITY_INVALID');
   const bundle=verifyReference(root,receipt.bundle);
   check(bundle.schema_version==='krm-admitted-bundle-v1' && equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');
+  if(receipt.runtime_generation) {
+    const g=verifyReference(root,receipt.runtime_generation);
+    check(g.schema_version==='krm-runtime-generation-v1' && g.transaction_id===receipt.transaction_id &&
+      g.lease_id===receipt.lease_id && sameHash(g.bundle_sha256,receipt.bundle.sha256) &&
+      g.fencing_generation===receipt.fencing_generation &&
+      equal(g.original_native_stage,receipt.stages.native) &&
+      ['login','char','map'].every(n=>g.services?.[n]?.pid===receipt.runtime?.pids?.[n] &&
+        g.services[n].start_time===receipt.runtime?.processes?.[n]?.started_at &&
+        g.services[n].exe_path===receipt.runtime?.processes?.[n]?.executable_path &&
+        sameHash(g.services[n].exe_hash,bundle.native.find(r=>r.path.endsWith('/'+n+'-server.exe'))?.sha256) &&
+        sameHash(g.services[n].config_identity,bundle.config_identity_sha256)),
+      'KRM_TERMINAL_RUNTIME_GENERATION_INVALID');
+  }
   const admission=verifyReference(path.dirname(at(root,receipt.bundle.path)),bundle.preflight);
   check(admission.eligible===true,'KRM_TERMINAL_ADMISSION_INVALID');
   const bundleRoot=path.dirname(at(root,receipt.bundle.path));

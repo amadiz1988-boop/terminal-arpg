@@ -151,7 +151,7 @@ function sqlTransport(root) {
     need(!r.error && r.status===0,readOnly?'KRM_SQL_READ_FAILED':'KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');
     return r.stdout;
   };
-  return {read:async()=>{
+  return {ping:async()=>need(run(Buffer.from('SELECT 1;'),true).trim()==='1','KRM_DATABASE_PING_FAILED'),read:async()=>{
     const out=run(Buffer.from(schemaQuery()),true);
     try {return out.trim().split(/\r?\n/).filter(Boolean).map(row=>JSON.parse(row));}
     catch {throw Error('KRM_SQL_READBACK_INVALID');}
@@ -244,6 +244,12 @@ async function factory(input,injection) {
   const runtime=injection?.runtime || (await import('./deploy-native-candidate.mjs')).runtimeAdapter(
     root,lease.owner_task_id,lease.lease_id,{logRoot:path.join(txRoot,'native-lifecycle-logs')});
   const sql=injection?.sql || sqlTransport(root);
+  const dashboard=async route=>{
+    if(injection?.dashboard)return injection.dashboard(route);
+    const response=await fetch('http://127.0.0.1:8788'+route,{signal:AbortSignal.timeout(5000)});
+    need(response.status===200,'KRM_DASHBOARD_PROBE_FAILED');
+    return response.json();
+  };
   const readOwned=()=>{(ctx.assertReadOwned || ctx.assertOwned)();};
   const owned=()=>{
     ctx.assertOwned();realDirectory(txRoot);realDirectory(bundleRoot);
@@ -363,7 +369,7 @@ async function factory(input,injection) {
       runtime_before:before,runtime_after:after,rollback:path.relative(root,rollback).split(path.sep).join('/')};
     publishNativeReceipt(result);return result;
   };
-  const verifyNative=async receipt=>{
+  const verifyNative=async(receipt,generation=null)=>{
     need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     readOwned();need(receipt?.result==='COMPLETE' && receipt.transaction_id===transactionId && receipt.lease_id===lease.lease_id &&
       receipt.artifacts?.length===4 && new Set(receipt.artifacts.map(r=>r.path)).size===4 && bundle.native.every(r=>
@@ -375,12 +381,23 @@ async function factory(input,injection) {
     // Web's later governed stage legitimately replaces Dashboard. Native and DB
     // identities remain pinned across assets/Web verification and reconciliation.
     need(current.database_pid===receipt.runtime_after.database_pid,'KRM_DEPENDENCY_IDENTITY_CHANGED');
-    need(names.every(n=>current.pids[n]===receipt.runtime_after.pids[n] &&
-      current.processes[n].started_at===receipt.runtime_after.processes[n].started_at &&
+    const expected=generation?.runtime || receipt.runtime_after;
+    need(names.every(n=>current.pids[n]===expected.pids[n] &&
+      current.processes[n].started_at===expected.processes[n].started_at &&
       !names.some(old=>receipt.runtime_before.pids[old]===current.pids[n])), 'KRM_NATIVE_RECEIPT_PROCESS_CHANGED');
     readOwned();return {result:'COMPLETE',verified:true,artifacts:receipt.artifacts,runtime:current};
   };
-  return {snapshot,inspectSql,applySql,applyNative,verifyNative};
+  const recoveryProbe=async({fullHealth=false}={})=>{
+    readOwned();
+    need(typeof sql.ping==='function','KRM_DATABASE_PING_REQUIRED');await sql.ping();
+    need((await dashboard('/api/probe'))?.ok===true,'KRM_DASHBOARD_PROBE_FAILED');
+    if(fullHealth)need((await dashboard('/api/health'))?.ok===true,'KRM_DASHBOARD_HEALTH_FAILED');
+    readOwned();return true;
+  };
+  const recoverRuntime=async()=>{
+    owned();return runtime('recover');
+  };
+  return {snapshot,inspectSql,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime};
 }
 
 // Admission uses the same complete schema classifier as execution. This

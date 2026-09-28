@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('snapshot','stop','start','retire-known-buggy-map','stop-remaining')][string]$Action,
+  [Parameter(Mandatory=$true)][ValidateSet('snapshot','stop','start','recover','retire-known-buggy-map','stop-remaining')][string]$Action,
   [Parameter(Mandatory=$true)][string]$ProductionRoot,
   [string]$Owner, [string]$LeaseId,
   # retire-known-buggy-map only: exact pinned identity of the hung pre-fix map.
@@ -24,7 +24,7 @@ if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) { throw 'POWE
 # therefore held open by the services and a synchronous reader never sees EOF.
 # The launcher runs with file-backed stdio and the adapter waits only for the
 # launcher process itself, bounded by TimeoutSeconds.
-function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [string]$LogRoot, [int]$TimeoutSeconds = 150) {
+function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [string]$LogRoot, [int]$TimeoutSeconds = 150, [bool]$MonitorRecovery = $false) {
   New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
   $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
   $out = Join-Path $LogRoot ('native-adapter-{0}-{1}.out.log' -f $LauncherAction, $stamp)
@@ -32,7 +32,47 @@ function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [str
   $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $Launcher + '"'),'-Action',$LauncherAction) -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
   $null = $process.Handle
-  if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { throw 'LAUNCHER_TIMEOUT' }
+  if ($MonitorRecovery) {
+    Write-Host ('KRM_RECOVERY_LAUNCH_STDOUT={0}' -f $out)
+    Write-Host ('KRM_RECOVERY_LAUNCH_STDERR={0}' -f $err)
+  }
+  if ($MonitorRecovery) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $seen = @{}
+    try {
+      while (-not $process.WaitForExit(250)) {
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'LAUNCHER_TIMEOUT' }
+        # Listener ownership is captured first; a service starting between
+        # observations then appears in the later process snapshot.
+        $ports = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+          Where-Object LocalPort -in @(6901,6122,5122))
+        $running = @(Get-CimInstance Win32_Process | Where-Object Name -in @('login-server.exe','char-server.exe','map-server.exe'))
+        $counts = @{}
+        foreach ($spec in @(@('login',6901),@('char',6122),@('map',5122))) {
+          $name = [string]$spec[0]; $port = [int]$spec[1]
+          $match = @($running | Where-Object Name -eq ($name + '-server.exe'))
+          $owners = @($ports | Where-Object LocalPort -eq $port | Select-Object -ExpandProperty OwningProcess -Unique)
+          $counts[$name] = $match.Count
+          if ($seen.ContainsKey($name) -and ($match.Count -ne 1 -or [int]$match[0].ProcessId -ne [int]$seen[$name])) {
+            throw ('KRM_RECOVERY_MONITOR_PID_DISAPPEARED_{0}' -f $name)
+          }
+          if ($match.Count -gt 1 -or $owners.Count -gt 1 -or
+              ($match.Count -eq 1 -and [string]$match[0].ExecutablePath -ine (Join-Path $native ($name + '-server.exe'))) -or
+              ($owners.Count -eq 1 -and ($match.Count -ne 1 -or $owners[0] -ne $match[0].ProcessId))) {
+            throw ('KRM_RECOVERY_MONITOR_COLLISION_{0}' -f $name)
+          }
+          if ($match.Count -eq 1) { $seen[$name] = [int]$match[0].ProcessId }
+        }
+        if (($counts.char -eq 1 -and $counts.login -ne 1) -or
+            ($counts.map -eq 1 -and ($counts.login -ne 1 -or $counts.char -ne 1))) {
+          throw 'KRM_RECOVERY_MONITOR_ORDER_CHANGED'
+        }
+      }
+    } catch {
+      try { if (-not $process.HasExited) { $process.Kill() } } catch {}
+      throw
+    }
+  } elseif (-not $process.WaitForExit($TimeoutSeconds * 1000)) { throw 'LAUNCHER_TIMEOUT' }
   foreach ($log in @($out, $err)) {
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
   }
@@ -45,12 +85,14 @@ function Get-Snapshot {
   $counts = [ordered]@{}
   $pids = [ordered]@{}
   $processes = [ordered]@{}
+  $nativePortOwners = [ordered]@{}
   $pass = $true
   foreach ($entry in @(@('login',6901),@('char',6122),@('map',5122))) {
     $name = [string]$entry[0]; $port = [int]$entry[1]
     $matches = @($all | Where-Object Name -eq ($name + '-server.exe'))
     $counts[$name] = $matches.Count
     $holders = @($listeners | Where-Object LocalPort -eq $port | Select-Object -ExpandProperty OwningProcess -Unique)
+    $nativePortOwners[$name] = @($holders | ForEach-Object { [int]$_ })
     if ($matches.Count -ne 1 -or $holders.Count -ne 1) { $pass = $false; continue }
     $pids[$name] = [int]$matches[0].ProcessId
     $processes[$name] = [ordered]@{ pid = [int]$matches[0].ProcessId; executable_path = [string]$matches[0].ExecutablePath;
@@ -63,6 +105,9 @@ function Get-Snapshot {
       (-not $_.CommandLine -or $_.CommandLine -match 'openkore|\bkore\.pl')) }).Count
   $dashboard = @($listeners | Where-Object LocalPort -eq 8788 | Select-Object -ExpandProperty OwningProcess -Unique)
   $db = @($listeners | Where-Object LocalPort -eq 3307 | Select-Object -ExpandProperty OwningProcess -Unique)
+  $launchers = @($all | Where-Object { $_.Name -match '^(powershell|pwsh)\.exe$' -and
+    $_.CommandLine -match 'ro-stack\.ps1' -and $_.CommandLine -match '(?i)(-Action\s+|"-Action"\s+")(start|restart|stop)' } |
+    Select-Object -ExpandProperty ProcessId)
   if ($dashboard.Count -ne 1 -or $db.Count -ne 1 -or $openkore -ne 0) { $pass = $false }
   $capture = $null
   $identity = $null
@@ -98,7 +143,9 @@ function Get-Snapshot {
     }
     if ($identity.PROCESS_IDENTITY_MATCH -ne 'YES') { $capture = $null }
   }
-  return [pscustomobject]@{pass=$pass; counts=$counts; pids=$pids; processes=$processes; openkore_runtime_count=$openkore;
+  return [pscustomobject]@{pass=$pass; counts=$counts; pids=$pids; processes=$processes; native_port_owners=$nativePortOwners;
+    launcher_pids=@($launchers | ForEach-Object { [int]$_ }); lifecycle_lock_present=[bool](Test-Path -LiteralPath (Join-Path $runtime 'lifecycle.lock'));
+    openkore_runtime_count=$openkore;
     dashboard_pid= $(if($dashboard.Count -eq 1){$dashboard[0]}else{0}); database_pid=$(if($db.Count -eq 1){$db[0]}else{0});
     procdump_receipt=$capture; procdump_process_identity=$identity; procdump_account=$dumpAccount; measured_at=[DateTime]::UtcNow.ToString('o')}
 }
@@ -109,7 +156,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
   $lease = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-lease\lease.json')
   if ([string]$lease.promotion_mode -ceq 'CI824_KRM_GOVERNED_SUCCESSOR_V1') {
     $ordinal = [StringComparison]::Ordinal
-    if ($Action -cnotin @('stop','start') -or [string]::IsNullOrEmpty($Owner) -or
+    if ($Action -cnotin @('stop','start','recover') -or [string]::IsNullOrEmpty($Owner) -or
         [string]::IsNullOrEmpty($LeaseId) -or [string]::IsNullOrEmpty([string]$lease.transaction_id) -or
         -not [string]::Equals([string]$lease.owner_task_id, $Owner, $ordinal) -or
         -not [string]::Equals([string]$lease.lease_id, $LeaseId, $ordinal) -or
@@ -173,6 +220,28 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
 
 if ($Action -eq 'snapshot') { Write-GovernanceJsonStdout (Get-Snapshot); exit 0 }
 Assert-NativeLeaseOwned $runtime $Owner $LeaseId
+if ($Action -eq 'recover') {
+  $before = Get-Snapshot
+  if ($before.openkore_runtime_count -ne 0 -or $before.dashboard_pid -le 0 -or $before.database_pid -le 0 -or
+      $before.lifecycle_lock_present -or @($before.launcher_pids).Count -ne 0) { throw 'KRM_RECOVERY_DEPENDENCY_OR_LAUNCHER_CHANGED' }
+  foreach ($name in @('login','char','map')) {
+    if ($before.counts[$name] -ne 0 -or @($before.native_port_owners[$name]).Count -ne 0) { throw 'KRM_RECOVERY_NATIVE_COLLISION' }
+  }
+  # The sealed Production launcher owns lifecycle.lock, stale tracked-state
+  # cleanup, the validated start order, and all map environment arguments.
+  $launch = Invoke-BoundedLauncher $launcher 'restart' (Join-Path $runtime 'logs') 150 $true
+  Write-Host ('KRM_RECOVERY_LAUNCH_EXIT_CODE={0}' -f $launch.exit_code)
+  Write-Host ('KRM_RECOVERY_LAUNCH_STDOUT={0}' -f $launch.stdout)
+  Write-Host ('KRM_RECOVERY_LAUNCH_STDERR={0}' -f $launch.stderr)
+  if ($launch.exit_code -ne 0) { throw 'KRM_RECOVERY_LAUNCH_FAILED' }
+  $after = Get-Snapshot
+  foreach ($name in @('login','char','map')) {
+    if ($after.counts[$name] -ne 1 -or @($after.native_port_owners[$name]).Count -ne 1 -or
+        $after.native_port_owners[$name][0] -ne $after.pids[$name]) { throw 'KRM_RECOVERY_PARTIAL_START' }
+  }
+  Write-GovernanceJsonStdout $after
+  exit 0
+}
 # KNOWN_BUGGY_OLD_RUNTIME_RETIREMENT. The caller (native-candidate-amendment.mjs)
 # decides eligibility; this action re-proves the exact process identity at the
 # termination boundary and terminates that one PID only. It never targets

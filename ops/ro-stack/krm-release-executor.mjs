@@ -11,6 +11,7 @@ import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mj
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
+import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -54,6 +55,30 @@ function journal(ctx){return read(at(ctx.txRoot,'journal.json'));}
 function save(ctx,j){atomic(at(ctx.txRoot,'journal.json'),{...j,revision:j.revision+1,updated_at:now()});}
 function stagePath(ctx,s){return at(ctx.txRoot,'stages/'+s+'.json');}
 function intentPath(ctx,s){return at(ctx.txRoot,'stages/'+s+'.intent.json');}
+function recoveryAttemptPath(ctx){return at(ctx.txRoot,'operational-recovery/attempt.json');}
+function recoveryResultPath(ctx){return at(ctx.txRoot,'operational-recovery/result.json');}
+function recoveryGeneration(ctx) {
+  if(!exists(recoveryAttemptPath(ctx)))return null;
+  check(exists(recoveryResultPath(ctx)),'KRM_RECOVERY_ATTEMPT_UNRESOLVED_NO_RETRY');
+  const result=read(recoveryResultPath(ctx)),attempt=verifyReference(ctx.root,result.attempt),g=verifyReference(ctx.root,result.generation);
+  check(result.schema_version==='krm-operational-recovery-result-v1' &&
+    result.attempt.path===reference(ctx.root,recoveryAttemptPath(ctx)).path &&
+    result.generation.path===at(ctx.txRoot,'operational-recovery/generation.json').slice(ctx.root.length+1).replaceAll('\\','/') &&
+    result.transaction_id===ctx.transactionId && result.lease_id===ctx.lease.lease_id &&
+    sameHash(result.bundle_sha256,ctx.bundleHash) && result.fencing_generation===ctx.lease.fencing_generation &&
+    attempt.schema_version==='krm-operational-recovery-attempt-v1' &&
+    attempt.transaction_id===ctx.transactionId && attempt.lease_id===ctx.lease.lease_id &&
+    attempt.fencing_generation===ctx.lease.fencing_generation && attempt.journal_revision===10 &&
+    /^[a-f0-9-]{36}$/i.test(attempt.runtime_generation_id||'') &&
+    equal(attempt.stages,journal(ctx).stages) &&
+    g.schema_version==='krm-runtime-generation-v1' && g.runtime_generation_id===result.runtime_generation_id &&
+    g.runtime_generation_id===attempt.runtime_generation_id &&
+    g.transaction_id===ctx.transactionId && g.lease_id===ctx.lease.lease_id &&
+    g.fencing_generation===ctx.lease.fencing_generation && sameHash(g.bundle_sha256,ctx.bundleHash) &&
+    equal(g.original_native_stage,journal(ctx).stages.native) &&
+    equal(g.stale_state,attempt.stale_state),'KRM_RUNTIME_GENERATION_INVALID');
+  return {generation:g,reference:result.generation};
+}
 function failure(ctx,stage,error,actual=null) {
   writeNew(at(ctx.txRoot,'failures/'+now().replaceAll(':','-')+'-'+randomUUID()+'.json'),{
     transaction_id:ctx.transactionId,lease_id:ctx.lease.lease_id,bundle_sha256:ctx.bundleHash,
@@ -241,7 +266,12 @@ async function verifyCompleted(ctx,a,s,r) {
       equal(r.actual.files,ctx.bundle.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
       'KRM_CONFIG_RECEIPT_INVALID');
   }
-  else if(s==='native'){assertFiles(ctx.root,ctx.bundle.native);await a.verifyNative(r.actual);}
+  else if(s==='native'){
+    assertFiles(ctx.root,ctx.bundle.native);
+    const generation=recoveryGeneration(ctx)?.generation;
+    if(generation)assertGenerationCurrent(await a.snapshot(),generation,ctx.root,ctx.bundle);
+    await a.verifyNative(r.actual,generation);
+  }
   else {
     if(s==='assets' && ctx.bundle.asset_delta) {
       verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual.adoption);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);
@@ -279,9 +309,94 @@ function runPayload(ctx,s) {
   verifyPayloadReceipt(ctx,s,read(receipt));return {receipt:reference(ctx.root,receipt)};
 }
 
+async function recoverOperationalRuntime(ctx,a,afterDurable) {
+  check(ctx.testMode || ctx.transactionId===RECOVERY_TRANSACTION && ctx.bundleHash.toUpperCase()===RECOVERY_BUNDLE,
+    'KRM_RECOVERY_TRANSACTION_NOT_AUTHORIZED');
+  ctx.assertOwned();const j=journal(ctx);
+  check(j.status==='APPLIED' && j.revision===10 && stagesFor(ctx.bundle).every(s=>j.stages[s]),
+    'KRM_RECOVERY_APPLIED_REVISION_REQUIRED');
+  for(const s of stagesFor(ctx.bundle))verifyStageIdentity(ctx,s,verifyReference(ctx.root,j.stages[s]));
+  verifyRollback(ctx);assertFiles(ctx.root,[...ctx.bundle.native,...ctx.bundle.files,...(ctx.bundle.config||[])]);
+  const existing=recoveryGeneration(ctx);
+  if(existing) {
+    const current=assertGenerationCurrent(await a.snapshot(),existing.generation,ctx.root,ctx.bundle);
+    await a.recoveryProbe({fullHealth:true});
+    return {result:'ALREADY_RECOVERED',transaction_id:ctx.transactionId,
+      runtime_generation_id:existing.generation.runtime_generation_id,runtime:current,mutated:false};
+  }
+  check(!exists(recoveryAttemptPath(ctx)),'KRM_RECOVERY_ATTEMPT_EXISTS_NO_RETRY');
+  check(!exists(at(ctx.txRoot,'final-receipt.json')),'KRM_RECOVERY_AFTER_FINALIZE_FORBIDDEN');
+  const before=assertRecoveryVacant(await a.snapshot());await a.recoveryProbe();ctx.assertOwned();
+  const stale=at(ctx.root,'.local/ro-stack/state.json');let staleRef=null;
+  if(exists(stale)) {
+    const archived=at(ctx.txRoot,'operational-recovery/stale-state.json');
+    copyVerified(stale,archived,hash(stale));staleRef=reference(ctx.root,archived);
+    check(sameHash(hash(stale),staleRef.sha256),'KRM_RECOVERY_STALE_STATE_CHANGED');
+  }
+  assertRecoveryVacant(await a.snapshot());ctx.assertOwned();
+  const executorClaim=read(at(ctx.txRoot,'executor.lock.json'));
+  check(executorClaim.pid===process.pid && executorClaim.transaction_id===ctx.transactionId,
+    'KRM_RECOVERY_EXECUTOR_CLAIM_CHANGED');
+  const attempt=bind(ctx,{schema_version:'krm-operational-recovery-attempt-v1',journal_revision:j.revision,
+    stages:structuredClone(j.stages),stale_state:staleRef,pre_runtime:before,
+    executor_claim:{pid:executorClaim.pid,token:executorClaim.token},
+    runtime_generation_id:randomUUID(),
+    reserved_at:now(),max_sequences:1,launcher:'SEALED_PRODUCTION_RO_STACK_RESTART'});
+  writeNew(recoveryAttemptPath(ctx),attempt);
+  if(afterDurable)await afterDurable('recovery-attempt',ctx);
+  try {
+    ctx.assertOwned();await a.recoverRuntime();
+    let after;
+    for(let i=0;i<30;i++) {
+      after=await a.snapshot();
+      check(['login','char','map'].every(n=>after.counts?.[n]===1 &&
+        after.native_port_owners?.[n]?.length===1 && after.native_port_owners[n][0]===after.pids?.[n]),
+        'KRM_RECOVERY_PARTIAL_OR_COLLIDING_RUNTIME');
+      if(after.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES')break;
+      if(i<29)await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    assertRecoveryLive(after,ctx.root,ctx.bundle);
+    check(after.database_pid===before.database_pid && after.dashboard_pid===before.dashboard_pid,
+      'KRM_RECOVERY_DEPENDENCY_CHANGED');
+    check(['login','char','map'].every(n=>after.pids[n]!==before.pids?.[n]),'KRM_RECOVERY_OLD_PID_REUSED');
+    await a.recoveryProbe({fullHealth:true});ctx.assertOwned();
+    assertFiles(ctx.root,[...ctx.bundle.native,...ctx.bundle.files,...(ctx.bundle.config||[])]);
+    const services=Object.fromEntries(['login','char','map'].map(n=>{
+      const p=after.processes[n],row=ctx.bundle.native.find(r=>r.path.endsWith('/'+n+'-server.exe'));
+      return [n,{pid:p.pid,start_time:p.started_at,exe_path:p.executable_path,
+        exe_hash:row.sha256,config_identity:ctx.bundle.config_identity_sha256}];
+    }));
+    const generation=bind(ctx,{schema_version:'krm-runtime-generation-v1',runtime_generation_id:attempt.runtime_generation_id,
+      timestamp:now(),original_native_stage:j.stages.native,stale_state:staleRef,services,runtime:after});
+    const generationFile=at(ctx.txRoot,'operational-recovery/generation.json');writeNew(generationFile,generation);
+    if(afterDurable)await afterDurable('recovery-generation',ctx);
+    writeNew(recoveryResultPath(ctx),bind(ctx,{schema_version:'krm-operational-recovery-result-v1',
+      attempt:reference(ctx.root,recoveryAttemptPath(ctx)),generation:reference(ctx.root,generationFile),
+      runtime_generation_id:generation.runtime_generation_id,completed_at:now()}));
+    return {result:'RECOVERED',transaction_id:ctx.transactionId,
+      runtime_generation_id:generation.runtime_generation_id,runtime:after,mutated:true};
+  } catch(error) {
+    const logRoot=at(ctx.txRoot,'native-lifecycle-logs');
+    const logs=exists(logRoot)?fs.readdirSync(logRoot).filter(x=>x.includes('recover')).map(x=>reference(ctx.root,path.join(logRoot,x))):[];
+    const output=logs.filter(x=>x.path.endsWith('.out.log')).map(x=>fs.readFileSync(at(ctx.root,x.path),'utf8')).join('\n');
+    let partial=null;try{partial=await a.snapshot();}catch{}
+    if(!exists(at(ctx.txRoot,'operational-recovery/failure.json')))
+      writeNew(at(ctx.txRoot,'operational-recovery/failure.json'),bind(ctx,{schema_version:'krm-operational-recovery-failure-v1',
+        attempt:reference(ctx.root,recoveryAttemptPath(ctx)),error:error.message,
+        exit_code:output.match(/KRM_RECOVERY_LAUNCH_EXIT_CODE=(\d+)/)?.[1]===undefined?null:
+          Number(output.match(/KRM_RECOVERY_LAUNCH_EXIT_CODE=(\d+)/)[1]),
+        launcher_stdout:output.match(/KRM_RECOVERY_LAUNCH_STDOUT=([^\r\n]+)/)?.[1]||null,
+        launcher_stderr:output.match(/KRM_RECOVERY_LAUNCH_STDERR=([^\r\n]+)/)?.[1]||null,
+        logs,partial_generation:{runtime_generation_id:attempt.runtime_generation_id,
+          result:'PARTIAL_UNVERIFIED',observed_at:now(),runtime:partial},
+        partial_runtime:partial,failed_at:now(),retry_permitted:false}));
+    throw error;
+  }
+}
+
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256}={}) {
-  check(['apply','upgrade','rollover','resume','finalize'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
+  check(['apply','upgrade','rollover','resume','finalize','recover-runtime'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
   check(!afterDurable || testMode,'KRM_FAULT_INJECTION_TEST_ONLY');
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
   let ctx;
@@ -317,7 +432,9 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       return {result:'FINALIZED',transaction_id:transactionId,receipt:ref,lease_released:true,
         terminal_drift:'CLOSED',production_drift:read(at(ctx.root,STATE)).production_drift};
     }
-    const a=await authority(ctx,adapterFactory);await prepare(ctx,a);
+    const a=await authority(ctx,adapterFactory);
+    if(action==='recover-runtime'){stage='operational-recovery';return await recoverOperationalRuntime(ctx,a,afterDurable);}
+    await prepare(ctx,a);
     if(action==='finalize' || exists(at(ctx.txRoot,'final-receipt.json')))
       return await finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable});
     ctx.assertOwned();verifyRollback(ctx);
@@ -438,6 +555,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       release:identities(),web_git_sha:KRM.web.accepted_source_sha,native_git_sha:KRM.native.accepted_source_sha,
       asset_git_sha:KRM.assets.git_sha,bundle:reference(ctx.root,at(ctx.txRoot,'bundle/bundle.json')),
       rollback_contract:j.rollback,stages:j.stages,acceptance:reference(ctx.root,sealed),
+      ...(recoveryGeneration(ctx)?{runtime_generation:recoveryGeneration(ctx).reference}:{}),
       ...(ctx.bundle.predecessor?{handoff:reference(ctx.root,at(ctx.txRoot,'handoff.complete.json'))}:{}),
       live_acceptance_results:{pass:true},runtime:health,openkore_runtime_count:0,
       previous_receipt:ctx.bundle.rollback.previous_receipt,accepted_capabilities:ctx.baseline.accepted_capabilities,
@@ -492,12 +610,36 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
     terminal_drift:'CLOSED',production_drift:read(at(ctx.root,STATE)).production_drift};
 }
 
-// Child gates read only the pinned bundle and transaction journal. They neither
-// rediscover sources nor acquire another lease/framework.
+// Payload and original Native gates are read-only. The operational recovery
+// gate consumes one durable launch claim under the same executor and lease.
 export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,testMode=false}) {
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');const ctx=context(root,transactionId,testMode);ctx.assertOwned();verifyRollback(ctx);
   const stages=stagesFor(ctx.bundle),s=phase||'native';check(stages.includes(s),'KRM_GATE_PHASE_INVALID');
   const j=journal(ctx),index=stages.indexOf(s);
+  const recoveryNative=!phase && nativeAction==='recover';
+  if(recoveryNative) {
+    check(exists(at(ctx.txRoot,'executor.lock.json')),'KRM_RECOVERY_EXECUTOR_NOT_ACTIVE');
+    const claim=read(at(ctx.txRoot,'executor.lock.json'));
+    check(claim.transaction_id===ctx.transactionId,'KRM_RECOVERY_EXECUTOR_CLAIM_INVALID');
+    try{process.kill(claim.pid,0);}catch{throw Error('KRM_RECOVERY_EXECUTOR_NOT_ACTIVE');}
+    check(s==='native' && leaseId===ctx.lease.lease_id && j.status==='APPLIED' && j.revision===10 &&
+      stages.every(x=>j.stages[x] && exists(stagePath(ctx,x))) && exists(recoveryAttemptPath(ctx)) &&
+      !exists(recoveryResultPath(ctx)) && !exists(at(ctx.txRoot,'operational-recovery/failure.json')),
+      'KRM_RECOVERY_GATE_NOT_AUTHORIZED');
+    const attempt=read(recoveryAttemptPath(ctx));
+    check(attempt.transaction_id===ctx.transactionId && attempt.lease_id===ctx.lease.lease_id &&
+      attempt.fencing_generation===ctx.lease.fencing_generation && equal(attempt.stages,j.stages) &&
+      attempt.max_sequences===1 && /^[a-f0-9-]{36}$/i.test(attempt.runtime_generation_id||'') &&
+      attempt.executor_claim?.pid===claim.pid &&
+      attempt.executor_claim?.token===claim.token && !exists(at(ctx.txRoot,'operational-recovery/launch-claim.json')),
+      'KRM_RECOVERY_GATE_ATTEMPT_CHANGED');
+    assertFiles(ctx.root,[...ctx.bundle.native,...ctx.bundle.files,...(ctx.bundle.config||[])]);
+    writeNew(at(ctx.txRoot,'operational-recovery/launch-claim.json'),bind(ctx,{
+      schema_version:'krm-operational-recovery-launch-claim-v1',
+      attempt:reference(ctx.root,recoveryAttemptPath(ctx)),executor_claim:attempt.executor_claim,
+      runtime_generation_id:attempt.runtime_generation_id,claimed_at:now()}));
+    return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx),recovery_attempt:reference(ctx.root,recoveryAttemptPath(ctx))};
+  }
   check(stages.slice(0,index).every(x=>j.stages[x] && exists(stagePath(ctx,x))) &&
     !j.stages[s] && !exists(stagePath(ctx,s)) && exists(intentPath(ctx,s)),'KRM_STAGE_NOT_AUTHORIZED');
   const intent=read(intentPath(ctx,s));check(intent.lease_id===ctx.lease.lease_id && sameHash(intent.bundle_sha256,ctx.bundleHash),'KRM_INTENT_CHANGED');
