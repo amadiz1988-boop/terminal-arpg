@@ -6,6 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { KRM, krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
+import {verifyStartOwnership} from './krm-launch-ownership.mjs';
+
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
 const need = (ok, code) => { if (!ok) throw Error(code); };
 const samePath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
@@ -368,6 +370,10 @@ async function factory(input,injection) {
     const result={result:'COMPLETE',transaction_id:transactionId,lease_id:lease.lease_id,
       artifacts:bundle.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256})),
       runtime_before:before,runtime_after:after,rollback:path.relative(root,rollback).split(path.sep).join('/')};
+    if(bundle.launch_ownership==='krm-start-ownership-v1') {
+      const relative='.local/ro-stack/krm-transactions/'+transactionId+'/authority/native-start-ownership.json';
+      result.job_independence=verifyStartOwnership(ctx,{path:relative,sha256:hash(boundedPath(root,relative))},'native',after);
+    }
     publishNativeReceipt(result);return result;
   };
   const verifyNative=async(receipt,generation=null)=>{
@@ -386,6 +392,7 @@ async function factory(input,injection) {
     need(names.every(n=>current.pids[n]===expected.pids[n] &&
       current.processes[n].started_at===expected.processes[n].started_at &&
       !names.some(old=>receipt.runtime_before.pids[old]===current.pids[n])), 'KRM_NATIVE_RECEIPT_PROCESS_CHANGED');
+    verifyStartOwnership(ctx,receipt.job_independence,'native',current);
     readOwned();return {result:'COMPLETE',verified:true,artifacts:receipt.artifacts,runtime:current};
   };
   const recoveryProbe=async({fullHealth=false}={})=>{

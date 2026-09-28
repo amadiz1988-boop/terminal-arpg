@@ -14,6 +14,8 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
+import {verifyStartOwnership} from './krm-launch-ownership.mjs';
+
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
 const otherLocks=['first-github-first-promotion.pending.json','post-debt-successor.pending.json',
@@ -293,6 +295,7 @@ async function verifyCompleted(ctx,a,s,r) {
   }
 }
 function verifyPayloadReceipt(ctx,s,p) {
+  if(s==='web')verifyStartOwnership(ctx,p.job_independence,'dashboard',p.runtime_after);
   const rows=phaseRows(ctx.bundle,s);
   check(p.schema_version==='krm-payload-receipt-v1' && p.result==='COMPLETE' && p.phase===s &&
     p.transaction_id===ctx.transactionId && p.lease_id===ctx.lease.lease_id &&

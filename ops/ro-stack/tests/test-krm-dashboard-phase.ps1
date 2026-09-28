@@ -6,7 +6,7 @@ if ($LASTEXITCODE -ne 0) { throw 'TEST_TEMP_REALPATH_FAILED' }
 $root = Join-Path $tempRoot ('krm-payload-test-' + [guid]::NewGuid().ToString('N'))
 $toolsRoot = Join-Path $root 'tool/ops/ro-stack'
 New-Item -ItemType Directory -Force -Path $toolsRoot | Out-Null
-foreach ($name in @('deploy-dashboard-manifest.ps1', 'krm-dashboard-phase.ps1', 'governance-json.ps1')) {
+foreach ($name in @('deploy-dashboard-manifest.ps1', 'krm-dashboard-phase.ps1', 'governance-json.ps1', 'job-breakaway-launch.ps1')) {
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot "../$name") -Destination (Join-Path $toolsRoot $name)
 }
 $policyDirectory = Join-Path $root 'tool/docs/project-control'

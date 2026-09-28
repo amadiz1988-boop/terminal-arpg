@@ -11,7 +11,7 @@ import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmComp
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
-const executorFiles=['krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
+const executorFiles=['job-breakaway-launch.ps1','krm-launch-ownership.mjs','krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
   'krm-authority-adapter.mjs','krm-dashboard-phase.ps1','deploy-dashboard-manifest.ps1','native-runtime-adapter.ps1',
   'deploy-native-candidate.mjs','krm-successor-contract.mjs','krm-release-identity.mjs',
   'legacy-production-baseline.mjs','governance-json.ps1','procdump-process-identity.ps1',
@@ -148,7 +148,7 @@ export async function sealKrmBundle({manifestPath,nativeRoot,buildReceipt,produc
   }
   check(hash(at(productionRoot,STATE))===beforeStateHash,'KRM_BASELINE_CHANGED_DURING_SEAL');
   const b={schema_version:'krm-admitted-bundle-v1',release:identities(),owner_task_id:owner,
-    production_root:path.resolve(productionRoot),test_mode:false,sealed_at:now(),tooling:proof.tooling,
+    production_root:path.resolve(productionRoot),test_mode:false,sealed_at:now(),tooling:proof.tooling,launch_ownership:'krm-start-ownership-v1',
     preflight:reference(output,at(output,'preflight.json')),manifest:reference(output,at(output,'manifest.json')),
     native_build:reference(output,at(output,'native-build.json')),baseline:reference(output,at(output,'baseline.json')),
     baseline_sha256:beforeStateHash,rollback:proof.rollback_plan,native,sql,files,

@@ -262,6 +262,19 @@ function Invoke-KrmDashboardPhase {
     $after = Get-Topology
     Assert-Topology $after $before.NativePids
     if ($after.DashboardPid -eq $before.DashboardPid) { throw 'DASHBOARD_PID_UNCHANGED' }
+    if (-not $TestMode) {
+      . (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
+      $dashboardIdentity=Get-LaunchProcessIdentity ([int]$after.DashboardPid)
+      if ($dashboardIdentity.in_any_job -ne $false -or $script:krmDashboardLaunch.child.in_any_job -ne $false) { throw 'KRM_DASHBOARD_JOB_OWNERSHIP_UNPROVEN' }
+      $proofRelative=$runRelative+'/dashboard-start-ownership.json'
+      $proofPath=Get-KrmBoundedPath $production $proofRelative
+      Write-LaunchEvidence $proofPath @{
+        schema_version='krm-start-ownership-v1';role='dashboard';transaction_id=$gate.transaction_id;
+        lease_id=$gate.lease_id;fencing_generation=$gate.fencing_generation;bundle_sha256=$gate.bundle_sha256;
+        config_identity_sha256=$gate.config_identity_sha256;launcher=$script:krmDashboardLaunch;
+        services=@{dashboard=$dashboardIdentity};observed_at=[DateTime]::UtcNow.ToString('o')}
+      $record['job_independence']=@{path=$proofRelative;sha256=(Get-Sha256 $proofPath)}
+    }
     foreach ($entry in $entries) {
       Assert-KrmNoReparse $entry.Target
       if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw 'KRM_FINAL_HASH_MISMATCH' }

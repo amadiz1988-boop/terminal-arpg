@@ -18,6 +18,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'governance-json.ps1')
+. (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
 # Node child output and this tool's JSON result use UTF-8 explicitly, independent
 # of the console code page inherited by a redirected process.
 try { [Console]::OutputEncoding = Get-GovernanceUtf8Encoding } catch { throw 'CONSOLE_UTF8_ENCODING_UNAVAILABLE' }
@@ -326,6 +327,16 @@ function Place-NewFileAtomic([string]$Source, [string]$Target) {
 
 function Invoke-DashboardService([string]$Action) {
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
+  if ($KrmPhase -ceq 'web' -and $Action -ceq 'start') {
+    $stamp=[Guid]::NewGuid().ToString('N')
+    $process=Start-CimDetachedLauncher -FilePath (Get-Command pwsh -ErrorAction Stop).Source -ArgumentList @('-NoProfile','-File',$service,'-Action',$Action) -WorkingDirectory (Get-Location).Path -StandardOutput (Join-Path $runRoot ('dashboard-start-'+$stamp+'.out.log')) -StandardError (Join-Path $runRoot ('dashboard-start-'+$stamp+'.err.log'))
+    try {
+      if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'DASHBOARD_SERVICE_start_TIMEOUT' }
+      if ($process.ExitCode -ne 0) { throw ('DASHBOARD_SERVICE_start_FAILED:'+ $process.ExitCode) }
+      $script:krmDashboardLaunch=$process.Evidence
+    } finally { $process.Close() }
+    return
+  }
   $startInfo = [Diagnostics.ProcessStartInfo]::new()
   $startInfo.FileName = (Get-Command pwsh -ErrorAction Stop).Source
   $startInfo.Arguments = "-NoProfile -File `"$service`" -Action $Action"

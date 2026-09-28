@@ -14,6 +14,7 @@ $native = Join-Path $runtime 'rathena'
 $launcher = Join-Path $ProductionRoot 'ops\ro-stack\ro-stack.ps1'
 . (Join-Path $PSScriptRoot 'procdump-process-identity.ps1')
 . (Join-Path $PSScriptRoot 'governance-json.ps1')
+. (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
 # Windows PowerShell 5.1 started below pwsh 7 can inherit a PowerShell 7
 # PSModulePath and load the wrong Utility module. Callers pass a normalized
 # environment; a mismatch fails here instead of silently voiding hash gates.
@@ -30,8 +31,15 @@ function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [str
   $out = Join-Path $LogRoot ('native-adapter-{0}-{1}.out.log' -f $LauncherAction, $stamp)
   $err = Join-Path $LogRoot ('native-adapter-{0}-{1}.err.log' -f $LauncherAction, $stamp)
   $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  # Only process ownership changes. The canonical launcher still owns all
+  # server arguments/config/environment, startup order, locks and cleanup.
+  $independent = $LauncherAction -ceq 'start'
+  if ($independent) {
+    $process = Start-CimDetachedLauncher -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$Launcher,'-Action',$LauncherAction) -WorkingDirectory (Get-Location).Path -StandardOutput $out -StandardError $err
+  } else {
   $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $Launcher + '"'),'-Action',$LauncherAction) -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
   $null = $process.Handle
+  }
   if ($MonitorRecovery) {
     Write-Host ('KRM_RECOVERY_LAUNCH_STDOUT={0}' -f $out)
     Write-Host ('KRM_RECOVERY_LAUNCH_STDERR={0}' -f $err)
@@ -72,11 +80,14 @@ function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [str
       try { if (-not $process.HasExited) { $process.Kill() } } catch {}
       throw
     }
-  } elseif (-not $process.WaitForExit($TimeoutSeconds * 1000)) { throw 'LAUNCHER_TIMEOUT' }
+  } elseif (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+    try { $process.Kill() } finally { $process.Close() }
+    throw 'LAUNCHER_TIMEOUT'
+  }
   foreach ($log in @($out, $err)) {
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
   }
-  return [pscustomobject]@{ exit_code = $process.ExitCode; stdout = $out; stderr = $err }
+  try { return [pscustomobject]@{ exit_code = $process.ExitCode; stdout = $out; stderr = $err; job_independence=$(if($independent){$process.Evidence}else{$null}) } } finally { $process.Close() }
 }
 
 function Get-Snapshot {
@@ -96,7 +107,8 @@ function Get-Snapshot {
     if ($matches.Count -ne 1 -or $holders.Count -ne 1) { $pass = $false; continue }
     $pids[$name] = [int]$matches[0].ProcessId
     $processes[$name] = [ordered]@{ pid = [int]$matches[0].ProcessId; executable_path = [string]$matches[0].ExecutablePath;
-      started_at = $(if ($matches[0].CreationDate) { ([DateTime]$matches[0].CreationDate).ToUniversalTime().ToString('o') } else { $null }) }
+      started_at = $(if ($matches[0].CreationDate) { ([DateTime]$matches[0].CreationDate).ToUniversalTime().ToString('o') } else { $null });
+      in_any_job = $(try { Test-ProcessInAnyJob ([int]$matches[0].ProcessId) } catch { $null }) }
     if ([string]$matches[0].ExecutablePath -ine (Join-Path $native ($name + '-server.exe')) -or
         $holders[0] -ne $matches[0].ProcessId) { $pass = $false }
   }
@@ -299,6 +311,24 @@ if ($Action -eq 'stop-remaining') {
 # environment, guard and exactly one replacement. No replacement runtime engine.
 $launch = Invoke-BoundedLauncher $launcher $Action (Join-Path $runtime 'logs')
 if ($launch.exit_code -ne 0) { throw 'EXISTING_LIFECYCLE_FAILED' }
+if ($Action -ceq 'start') {
+  $after = Get-Snapshot
+  foreach ($name in @('login','char','map')) {
+    if ($after.counts[$name] -ne 1 -or $after.processes[$name].in_any_job -ne $false -or
+        @($after.native_port_owners[$name]).Count -ne 1 -or $after.native_port_owners[$name][0] -ne $after.pids[$name]) {
+      throw ('KRM_ORDINARY_START_IDENTITY_UNPROVEN_'+$name)
+    }
+  }
+  $lease=Read-GovernanceJson (Join-Path $runtime 'production-deployment-lease/lease.json')
+  $proofRoot=Join-Path $runtime ('krm-transactions/'+$lease.transaction_id+'/authority')
+  New-Item -ItemType Directory -Force -Path $proofRoot | Out-Null
+  Write-LaunchEvidence (Join-Path $proofRoot 'native-start-ownership.json') @{
+    schema_version='krm-start-ownership-v1';role='native';transaction_id=$lease.transaction_id;
+    lease_id=$lease.lease_id;fencing_generation=$lease.fencing_generation;bundle_sha256=$lease.bundle_sha256;
+    config_identity_sha256=$lease.config_identity_sha256;launcher=$launch.job_independence;
+    services=$after.processes;launcher_script=@{path=$launcher;sha256=(Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash};
+    observed_at=[DateTime]::UtcNow.ToString('o')}
+}
 if ($Action -eq 'stop') {
   $left = @(Get-CimInstance Win32_Process | Where-Object Name -in @('login-server.exe','char-server.exe','map-server.exe'))
   $ports = @(Get-NetTCPConnection -State Listen | Where-Object LocalPort -in @(6901,6122,5122))
