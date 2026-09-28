@@ -77,3 +77,69 @@ export function playerGameplayLiveStatus(row, account, maxAgeMs = 15_000) {
     line,
   } : null;
 }
+
+// Player-facing facts only. Target acquisition, attack intent and retry events
+// remain in the diagnostic ledger and never become inferred combat outcomes.
+export const PLAYER_COMBAT_EVENT_TYPES = Object.freeze([
+  'MONSTER_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED', 'PLAYER_DEATH',
+  'MAP_CHANGED', 'FLY_WING_RELOCATED', 'NPC_INTERACTION',
+  'SESSION_STARTED', 'SESSION_ENDED',
+]);
+
+export function projectPlayerCombatEvent(event, lineForEvent) {
+  if (!Number.isSafeInteger(event?.eventId) || event.eventId <= 0 ||
+      !timestampPattern.test(event.at ?? '') ||
+      !PLAYER_COMBAT_EVENT_TYPES.includes(event.eventType)) return null;
+  const facts = event.facts;
+  if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return null;
+  const positive = value => Number.isSafeInteger(value) && value > 0;
+  if (event.eventType.startsWith('MONSTER_') && !positive(facts.mobId)) return null;
+  if (event.eventType === 'MONSTER_HIT') {
+    if (!positive(facts.damage)) return null;
+    if ('hpBefore' in facts || 'hpAfter' in facts) {
+      if (!positive(facts.hpBefore) || !Number.isSafeInteger(facts.hpAfter) ||
+          facts.hpAfter < 0 || facts.hpBefore - facts.hpAfter !== facts.damage) return null;
+    }
+  }
+  if (event.eventType === 'LOOT_ACQUIRED' &&
+      (!positive(facts.itemId) || !positive(facts.amount))) return null;
+  const line = event.eventType === 'PLAYER_DEATH' ? 'You have died' : lineForEvent(event);
+  return typeof line === 'string' && line ? {
+    id: `native:${event.eventId}`, eventId: event.eventId,
+    eventType: event.eventType, at: event.at, line,
+  } : null;
+}
+
+// Initial history is bounded; incremental pages are oldest-unseen first so a
+// burst cannot drop facts. The cursor advances over rejected/malformed rows too.
+export async function readPlayerCombatEvents(sql, account, requestedEventId, limit, lineForEvent) {
+  const accountId = Number(account?.accountId), charId = Number(account?.characterId);
+  const hasCursor = Number.isSafeInteger(requestedEventId) && requestedEventId >= 0;
+  const empty = { available: false, events: [], lines: [], cursor: 0, reset: true };
+  if (!Number.isSafeInteger(accountId) || accountId <= 0 ||
+      !Number.isSafeInteger(charId) || charId <= 0) return empty;
+  const boundedLimit = Math.max(1, Math.min(100, Math.trunc(Number(limit)) || 100));
+  const types = PLAYER_COMBAT_EVENT_TYPES.map(type => `'${type}'`).join(',');
+  const after = hasCursor ? ` AND e.event_id > ${requestedEventId}` : '';
+  const output = await sql(
+    'SELECT e.event_id,e.event_type,e.map,e.facts,' +
+    "DATE_FORMAT(e.occurred_at,'%Y-%m-%d %H:%i:%s.%f') " +
+    'FROM persistent_life_event e ' +
+    'JOIN `char` ch ON ch.char_id=e.char_id AND ch.account_id=' + accountId + ' ' +
+    'JOIN persistent_agent_state s ON s.char_id=ch.char_id AND s.account_id=ch.account_id ' +
+    `WHERE e.char_id=${charId} AND e.event_type IN (${types})${after} ` +
+    `ORDER BY e.event_id ${hasCursor ? 'ASC' : 'DESC'} LIMIT ${boundedLimit};`,
+  );
+  const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map(line => {
+    const [id, eventType, map, rawFacts, at] = line.split('\t');
+    let facts = null;
+    try { facts = JSON.parse(rawFacts); } catch {}
+    return { eventId: Number(id), eventType, map: map === 'NULL' ? '' : map, facts, at };
+  }).filter(event => Number.isSafeInteger(event.eventId) && event.eventId > 0)
+    .sort((a, b) => a.eventId - b.eventId);
+  const cursor = rows.reduce((maximum, event) => Math.max(maximum, event.eventId),
+    hasCursor ? requestedEventId : 0);
+  const events = rows.filter(event => !hasCursor || event.eventId > requestedEventId)
+    .map(event => projectPlayerCombatEvent(event, lineForEvent)).filter(Boolean);
+  return { available: true, events, lines: events.map(event => event.line), cursor, reset: !hasCursor };
+}

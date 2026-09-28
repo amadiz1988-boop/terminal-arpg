@@ -183,7 +183,6 @@ import {
   CharacterProjectionCache,
   CharacterViewerRegistry,
   DomainRevisionTracker,
-  NATIVE_COMBAT_EVENT_TYPES,
   OBSERVATION_POLICY,
   ObservationInterest,
   coalesceCombatEventLines,
@@ -204,6 +203,7 @@ import {
 } from './web-observation.mjs';
 import {
   playerGameplayLiveStatus,
+  readPlayerCombatEvents,
   readPlayerGameplayCommands,
 } from './player-gameplay-log.mjs';
 import {
@@ -2023,61 +2023,19 @@ function nativeCombatEventLineForRow(event) {
 }
 
 async function readNativeCombatLog(
-  characterId,
+  account,
   requestedEventId,
   limit = logProjectionInitialLines,
 ) {
-  const charId = Number(characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0)
-    return { available: false, lines: [], cursor: 0, reset: true };
-  const hasCursor =
-    Number.isSafeInteger(requestedEventId) && requestedEventId >= 0;
-  const types = NATIVE_COMBAT_EVENT_TYPES.map((type) => `'${type}'`).join(',');
-  let output;
   try {
-    output = await sql(
-      `SELECT event_id,event_type,map,facts FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type IN (${types}) ` +
-        `ORDER BY occurred_at DESC, event_id DESC LIMIT ${Number(limit)};`,
+    return await readPlayerCombatEvents(
+      sql, account, requestedEventId, limit, nativeCombatEventLineForRow,
     );
   } catch (error) {
     if (persistentLifeEventSchemaUnavailable(error))
-      return { available: false, lines: [], cursor: 0, reset: true };
+      return { available: false, events: [], lines: [], cursor: 0, reset: true };
     throw error;
   }
-  const events = (output ? output.split(/\r?\n/) : [])
-    .filter(Boolean)
-    .map((line) => {
-      const row = line.split('\t');
-      return {
-        eventId: Number(row[0]),
-        eventType: row[1] || '',
-        map: row[2] && row[2] !== 'NULL' ? row[2] : '',
-        facts: parseLifeEventFacts(row[3]),
-      };
-    })
-    .filter((event) => Number.isSafeInteger(event.eventId))
-    .sort((left, right) => left.eventId - right.eventId);
-  const newest = events.reduce(
-    (maximum, event) => Math.max(maximum, event.eventId),
-    0,
-  );
-  if (!hasCursor)
-    return {
-      available: true,
-      lines: events.map(nativeCombatEventLineForRow).filter(Boolean),
-      cursor: newest,
-      reset: true,
-    };
-  return {
-    available: true,
-    lines: events
-      .filter((event) => event.eventId > requestedEventId)
-      .map(nativeCombatEventLineForRow)
-      .filter(Boolean),
-    cursor: Math.max(requestedEventId, newest),
-    reset: false,
-  };
 }
 
 // Farm Statistics PA projection source (Farm Stats PA Migration). A
@@ -12130,7 +12088,7 @@ async function handleDashboardRequest(request, response) {
         if (serverAgentControlled) {
           const [combat, commands, liveRow] = await Promise.all([
             readNativeCombatLog(
-              account.characterId,
+              account,
               Number.isInteger(requested) && requested >= 0 ? requested : null,
             ),
             readPlayerGameplayCommands(
@@ -12146,11 +12104,12 @@ async function handleDashboardRequest(request, response) {
         }
       }
       return json(response, 200, {
-        cursor: nativeLog?.available
+        cursor: nativeLog
           ? nativeLog.cursor
           : session.projection.cursor,
-        reset: nativeLog?.available ? nativeLog.reset : !valid,
-        lines: nativeLog?.available ? nativeLog.lines : rawLines,
+        reset: nativeLog ? nativeLog.reset : !valid,
+        lines: nativeLog ? nativeLog.lines : rawLines,
+        combatEvents: nativeLog ? nativeLog.events : undefined,
         gameplayLog,
         combatDelta:
           interest === ObservationInterest.COMBAT_PAGE

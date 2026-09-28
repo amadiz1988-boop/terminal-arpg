@@ -624,6 +624,7 @@ let authenticated = false,
   positionTimer = null,
   positionInFlight = false,
   eventCursor = null,
+  nativeCombatEventId = 0,
   gameplayLogCursor = null,
   gameplayStatusKey = null,
   combatStreamConfig = {
@@ -3953,6 +3954,7 @@ function eventNode(line, sourceAt) {
 }
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
+  if (/^(?:You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
   if (!/^You attack Monster /i.test(text)) return true;
   const damage = damageEvent(text);
   return Boolean(damage && Number(damage.total) > 0);
@@ -4215,6 +4217,38 @@ function renderEventDelta(lines, reset = false) {
   log.scrollTop = log.scrollHeight;
   lastEventAt = performance.now();
   $('#logLatency').textContent = '即時';
+}
+// The ledger ID, not message text or a time window, identifies a combat fact.
+// Poll batches are ordered by ID; replayed/overlapping batches cannot replay a
+// hit, sound or loot row. Different IDs remain distinct even with identical text.
+function renderNativeCombatDelta(events, reset = false) {
+  if (reset) {
+    nativeCombatEventId = 0;
+    renderEventDelta([], true);
+  }
+  const log = $('#log');
+  let appended = false;
+  for (const event of [...events].sort((a, b) => a.eventId - b.eventId)) {
+    if (!Number.isSafeInteger(event?.eventId) || event.eventId <= nativeCombatEventId ||
+        event.id !== `native:${event.eventId}` || !event.at || !event.line) continue;
+    nativeCombatEventId = event.eventId;
+    if (!shouldRenderPlayerLog(event.line)) continue;
+    eventLines.push(event.line);
+    const row = eventNode(event.line, event.at);
+    log.append(row);
+    appended = true;
+    if (!reset) {
+      playInterfaceEventSound(event.line);
+      requestAnimationFrame(() => presentCombatEvent(row, event.line));
+    }
+  }
+  while (eventLines.length > 1000) eventLines.shift();
+  while (log.childElementCount > 220) log.firstElementChild.remove();
+  if (appended) {
+    log.scrollTop = log.scrollHeight;
+    lastEventAt = performance.now();
+    $('#logLatency').textContent = '即時';
+  }
 }
 function renderGameplayLogDelta(gameplayLog) {
   if (!gameplayLog) return;
@@ -5306,7 +5340,9 @@ async function pollEvents() {
   try {
     const data = await api(eventApiUrl());
     eventCursor = data.cursor;
-    renderEventDelta(data.lines, data.reset);
+    if (Array.isArray(data.combatEvents))
+      renderNativeCombatDelta(data.combatEvents, data.reset);
+    else renderEventDelta(data.lines, data.reset);
     renderGameplayLogDelta(data.gameplayLog);
     if (data.interest === ObservationInterest.COMBAT_PAGE)
       renderMinimap(data.live);

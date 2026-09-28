@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-09-28 G8L-21 Combat Log 來源修正與隔離驗證
+
+Player Log 從 Native ledger 保留事件 ID 與原始時間，排除索敵、攻擊意圖及重試訊息；
+增量查詢依最早未讀 ID 分頁，相同 ID 去重，不合併不同 ID 的同時間／同傷害事件。
+聚焦測試 9/9 通過；1440×900、390×844 來源 fixture Browser 去重與 LOG 幾何對照通過。
+HTML／CSS／資產與 KRM 資訊架構保持原樣。Native 無變更，Production 未觸及；
+真實玩家 Production 驗收與 Git checkpoint 由 parent 負責，尚未宣告 Production PASS。
+完整結果保存於本機 artifacts/ci824-krm-successor-20260928-01/combat-result.json 及 .md。
+
 ## 2026-09-28 KRM 最終 UI 與風險整合，等待目視核准
 
 ca626aa0 上逐段整合 ef495af 的掛機／系統資訊架構，接上 Native 8382039d 的依祝福

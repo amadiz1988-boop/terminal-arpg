@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import {
   playerGameplayLiveStatus,
+  readPlayerCombatEvents,
   readPlayerGameplayCommands,
 } from '../ops/ro-stack/player-gameplay-log.mjs';
 
@@ -130,6 +131,7 @@ assert.match(app, /renderGameplayLogDelta\(data\.gameplayLog\)/);
 assert.match(dashboard, /readPlayerGameplayCommands\(\s*sql, account, url\.searchParams\.get\('gameplayCursor'\)/);
 assert.match(dashboard, /gameplayLog,/);
 const combatContext = {
+  readPlayerCombatEvents,
   NATIVE_COMBAT_EVENT_TYPES: ['MONSTER_HIT'],
   logProjectionInitialLines: 100,
   sql: async () => '',
@@ -139,8 +141,26 @@ const combatContext = {
 };
 vm.createContext(combatContext);
 vm.runInContext(extractFunction(dashboard, 'readNativeCombatLog'), combatContext);
-assert.equal((await combatContext.readNativeCombatLog(account.characterId, null)).reset, true);
-const zeroCursor = await combatContext.readNativeCombatLog(account.characterId, 0);
+assert.equal((await combatContext.readNativeCombatLog(account, null)).reset, true);
+const zeroCursor = await combatContext.readNativeCombatLog(account, 0);
 assert.equal(zeroCursor.reset, false);
 assert.equal(zeroCursor.cursor, 0);
+combatContext.sql = async () => { throw new Error('missing ledger'); };
+combatContext.persistentLifeEventSchemaUnavailable = () => true;
+const unavailable = await combatContext.readNativeCombatLog(account, 0);
+assert.equal(unavailable.available, false);
+assert.equal(unavailable.events.length, 0);
+// Exercise the actual route response mapping: PA ledger failure must not fall
+// back to session stdout, and an unrelated legacy session keeps its old path.
+const routeStart = dashboard.indexOf('cursor: nativeLog');
+const routeEnd = dashboard.indexOf('gameplayLog,', routeStart);
+const responseMapping = dashboard.slice(routeStart, routeEnd);
+const routeContext = {nativeLog: unavailable, session:{projection:{cursor:99}},
+  valid:true, rawLines:['You attack Monster Poring (999) - Dmg: 999']};
+const unavailableResponse = vm.runInNewContext('({' + responseMapping + '})', routeContext);
+assert.equal(unavailableResponse.lines.length, 0);
+assert.equal(unavailableResponse.combatEvents.length, 0);
+assert.equal(unavailableResponse.cursor, 0);
+routeContext.nativeLog = null;
+assert.equal(vm.runInNewContext('({' + responseMapping + '})', routeContext).lines.length, 1);
 console.log('PLAYER_GAMEPLAY_LOG_PROJECTION PASS');
