@@ -9,6 +9,8 @@ const argv=process.argv.slice(2), option=(key,def)=>argv.includes(key)?argv[argv
 const assetRoot=resolve(option('--assets','C:/Users/Administrator/source/ghost-island-assets/heimdall/v1'));
 const manifest=JSON.parse(await readFile(join(assetRoot,'manifest/manifest.json'),'utf8'));
 const media=new Map(manifest.assets.map(a=>[a.deploy.browser_url,join(assetRoot,a.private_path)]));
+// Candidate backdrop until F admits it into the private package manifest.
+if(!media.has(HEIMDALL_ASSETS.backdrop.url)&&option('--backdrop'))media.set(HEIMDALL_ASSETS.backdrop.url,resolve(option('--backdrop')));
 const app=await readFile(join(dashboard,'app.js'),'utf8'), html=await readFile(join(dashboard,'index.html'),'utf8');
 const chunk=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a);if(a<0||b<0)throw Error('fixture source boundary missing');return app.slice(a,b);};
 const productionHandlers=chunk('function renderWorldMapNodes()', 'function syncMapInfoToLive(')+

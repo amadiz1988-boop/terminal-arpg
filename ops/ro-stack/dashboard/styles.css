@@ -2545,6 +2545,36 @@ body.world-map-open {
   animation: bifrost-status-pulse 1.6s ease-in-out infinite;
 }
 .world-map-travel-cinematic-status.hidden { display: none; }
+.world-map-travel-backdrop { display: none; }
+/* Desktop: the 9:16 film sits on its own painted 16:9 continuation. The backdrop
+   follows the film's edge light, so flashes and the closing blackout span the screen. */
+@media (min-aspect-ratio: 1/1) and (min-width: 701px) {
+  .world-map-travel-cinematic[data-presentation='playing'] .world-map-travel-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: #000 center / cover no-repeat;
+    filter: brightness(var(--heimdall-backdrop-light, 0))
+      saturate(calc(1 + var(--heimdall-backdrop-glow, 0) * 0.35));
+  }
+  .world-map-travel-cinematic[data-presentation='playing'] .world-map-travel-backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 75% at 50% 62%, var(--heimdall-backdrop-tint, #ecc97c), transparent 72%);
+    mix-blend-mode: screen;
+    opacity: calc(var(--heimdall-backdrop-glow, 0) * 0.85);
+  }
+  .world-map-travel-cinematic video {
+    inset: 0 auto;
+    left: 50%;
+    width: calc(100vh * 9 / 16);
+    transform: translateX(-50%);
+    object-fit: cover;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%);
+  }
+}
 @keyframes bifrost-status-pulse {
   50% { opacity: 0.45; }
 }

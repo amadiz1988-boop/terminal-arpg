@@ -7180,7 +7180,7 @@ function ensureHeimdallMedia() {
   return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia }) => {
     heimdallMedia = createHeimdallMedia({
       video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'),
-      status: $('#worldMapTravelCinematicStatus'),
+      status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'),
       getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
         volume: audioPrefs.soundVolume / 100 }),
     });
