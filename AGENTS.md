@@ -82,6 +82,11 @@ PARENT_OWNS_BOUNDED_CHILD = YES
 
 ### LINEAR_TRACKING_PLANE_V1
 
+實際專案、control header、事件更新與查詢方式見
+[Linear Project Control Integration V1](docs/project-control/linear-project-control-integration.md)。
+Codex「鬼島 work 實作」對應 `g8land / P-G8L-1`；重要狀態轉移更新同卡與新 event comment。
+PC 查詢先讀 Linear，缺少或過期證據再核對來源。本次未建立背景同步或每分鐘 heartbeat。
+
 ```text
 LINEAR_ROLE = TRACKING_PLANE_ONLY
 LINEAR_IS_SOURCE_AUTHORITY = NO

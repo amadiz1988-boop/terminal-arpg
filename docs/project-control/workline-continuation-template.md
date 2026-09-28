@@ -194,6 +194,10 @@ visual or gameplay acceptance; a Worker handoff that cannot obtain ACK.
 
 ## 0C. LINEAR_TRACKING_PLANE_V1
 
+實際專案與事件契約見 [Linear Project Control Integration V1](linear-project-control-integration.md)。
+讀既有 LINEAR_ISSUE，從 CURRENT_PHASE 續作，保留 WORKLINE_ID；補核對 N/A 與 NEEDS_CHECK。
+同卡記錄重要狀態轉移；同步失敗保存原 EVENT_ID，恢復時先讀回，不重跑施工。
+
 Inherit AGENTS.md LINEAR_TRACKING_PLANE_V1. Linear projects the existing Baton
 and Project Control state. It does not grant source, release, Production, or
 Baton authority, and it does not schedule work.

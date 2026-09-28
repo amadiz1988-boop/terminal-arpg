@@ -100,6 +100,10 @@ acceptance, or a Worker handoff that cannot obtain ACK.
 
 This dispatch inherits AGENTS.md LINEAR_TRACKING_PLANE_V1.
 
+具體專案 `P-G8L-1`、control header、event 欄位與視圖規則見
+[Linear Project Control Integration V1](linear-project-control-integration.md)。
+派工先以 WORKLINE_ID 核對既有 issue，記錄 LINEAR_ISSUE；重要狀態轉移更新同卡，保留其他內容。
+
 ```text
 LINEAR_ROLE = TRACKING_PLANE_ONLY
 LINEAR_IS_SOURCE_AUTHORITY = NO
