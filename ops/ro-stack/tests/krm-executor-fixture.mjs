@@ -118,6 +118,8 @@ export async function rolloverFixture({realPayload=false}={}) {
   b.config=b.config.map(({path,source,sha256,preimage_sha256})=>({path,source,sha256,preimage_sha256}));
   b.config_identity_sha256=krmDigest(JSON.stringify(b.config));
   const history=[reference(f.root,at(oldTx,'bundle/bundle.json')),reference(f.root,at(oldTx,'journal.json')),oldJournal.rollback];
+  for(const ref of [oldBundle.preflight,oldBundle.manifest,oldBundle.baseline])
+    history.push(reference(f.root,at(oldTx,'bundle/'+ref.path)));
   for(const s of STAGES) {
     history.push(oldJournal.stages[s]);const r=read(at(f.root,oldJournal.stages[s].path));
     if(r.actual.receipt)history.push(r.actual.receipt);

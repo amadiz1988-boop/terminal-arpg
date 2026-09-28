@@ -5,10 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { windowsPowerShellEnv } from './legacy-production-baseline.mjs';
-import { KRM } from './krm-release-identity.mjs';
+import { KRM,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups } from './krm-successor-contract.mjs';
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
-import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
+import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 
@@ -120,7 +120,7 @@ async function prepare(ctx,a) {
   const state=read(at(root,STATE)),alreadyOpen=state.pending_krm_transaction===ctx.transactionId && state.production_drift==='OPEN';
   check(alreadyOpen || sameHash(hash(at(root,STATE)),bundle.baseline_sha256),'KRM_BASELINE_STATE_CHANGED');
   assertFiles(root,[...bundle.native,...bundle.files],'preimage_sha256');assertRuntime(await a.snapshot());
-  for(let i=0;i<3;i++)check((await a.inspectSql(i)).state==='BEFORE','KRM_SQL_PRECONDITION_CHANGED');
+  for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state==='BEFORE','KRM_SQL_PRECONDITION_CHANGED');
   const rollback=structuredClone(bundle.rollback);
   for(const row of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null)]) {
     const backup=at(txRoot,'rollback/'+row.path);
@@ -163,7 +163,7 @@ async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterD
     (!exists(path.dirname(at(root,KRM_LEASE))) || (exists(at(root,KRM_LEASE)) && equal(read(at(root,KRM_LEASE)),lease))) &&
     !exists(at(root,KRM_PENDING)),'KRM_PREFLIGHT_CHANGED');
   const a=await authority(temporary,adapterFactory);
-  assertRuntime(await a.snapshot());for(let i=0;i<3;i++)check((await a.inspectSql(i)).state==='BEFORE','KRM_SQL_PREFLIGHT_STALE');
+  assertRuntime(await a.snapshot());for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state==='BEFORE','KRM_SQL_PREFLIGHT_STALE');
   if(!existing) {
     fs.mkdirSync(txRoot,{recursive:true});
     writeNew(initFile,{schema_version:'krm-initialization-v1',transaction_id:transactionId,owner_task_id:KRM.owner,
@@ -215,22 +215,37 @@ async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterD
   } finally {release();}
 }
 
+function adoption(ctx,s) {
+  const p=ctx.bundle.predecessor,j=verifyReference(ctx.bundleRoot,p.journal);
+  return {reused_from:{transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,receipt:j.stages[s]}};
+}
+
 async function observe(ctx,a,s) {
   if(s.startsWith('sql-'))return a.inspectSql(Number(s.slice(4)));
   return {files:actualFiles(ctx.root,phaseRows(ctx.bundle,s)),runtime:await a.snapshot()};
 }
 async function verifyCompleted(ctx,a,s,r) {
   verifyStageIdentity(ctx,s,r);
+  check(!!r.actual?.reused_from===adoptsStage(ctx.bundle,s),'KRM_STAGE_ADOPTION_MODE_CHANGED');
   if(r.actual?.reused_from)verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual);
-  if(s.startsWith('sql-'))check((await a.inspectSql(Number(s.slice(4)))).state==='AFTER','KRM_COMPLETED_SQL_DRIFT');
+  if(s.startsWith('sql-')) {
+    if(!r.actual.reused_from)check(r.actual.state==='AFTER' && (ctx.testMode ||
+      sameHash(r.actual.evidence?.sha256,ctx.bundle.sql[Number(s.slice(4))].sha256)),'KRM_SQL_RECEIPT_INVALID');
+    if(s==='sql-3' && !r.actual.reused_from)check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention()) &&
+      r.actual.before?.state==='BEFORE' && r.actual.automatic_destructive_sql===false,'KRM_SCHEMA_RETAINED_RECEIPT_REQUIRED');
+    check((await a.inspectSql(Number(s.slice(4)))).state==='AFTER','KRM_COMPLETED_SQL_DRIFT');
+  }
   else if(s==='config') {
     assertFiles(ctx.root,ctx.bundle.config);
-    check(sameHash(r.actual.config_identity_sha256,ctx.bundle.config_identity_sha256) &&
+    if(!r.actual.reused_from)check(sameHash(r.actual.config_identity_sha256,ctx.bundle.config_identity_sha256) &&
       equal(r.actual.files,ctx.bundle.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
       'KRM_CONFIG_RECEIPT_INVALID');
   }
   else if(s==='native'){assertFiles(ctx.root,ctx.bundle.native);await a.verifyNative(r.actual);}
   else {
+    if(s==='assets' && ctx.bundle.asset_delta) {
+      verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual.adoption);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);
+    }
     assertFiles(ctx.root,phaseRows(ctx.bundle,s));
     if(!r.actual.reused_from)verifyPayloadReceipt(ctx,s,verifyReference(ctx.root,r.actual.receipt));
     assertRuntime(await a.snapshot());
@@ -316,7 +331,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         continue;
       }
       check(!j.stages[s],'KRM_COMPLETED_RECEIPT_MISSING');
-      if(ctx.bundle.predecessor && ['sql-0','sql-1','sql-2','assets'].includes(s)) {
+      if(adoptsStage(ctx.bundle,s)) {
         check(!exists(intentPath(ctx,s)),'KRM_ADOPTION_INTENT_CONFLICT');
         const p=ctx.bundle.predecessor,old=verifyReference(ctx.bundleRoot,p.journal);
         const r=bind(ctx,{stage:s,result:'COMPLETE',actual:{reused_from:{transaction_id:p.transaction_id,
@@ -333,6 +348,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         const child=at(ctx.txRoot,(s==='assets'||s==='web')?'payload/'+s+'/deploy-receipt.json':'authority/'+s+'.json');
         if(exists(child)) {
           const raw=read(child),actual=(s==='assets'||s==='web')?{receipt:reference(ctx.root,child)}:raw.actual;
+          if(s==='assets' && ctx.bundle.asset_delta)actual.adoption=adoption(ctx,s);
           if(s!=='assets'&&s!=='web') {
             // Native adapter v1 binds lease/tx/bundle but predates numerical
             // fences. Validate its identity explicitly; the parent receipt
@@ -357,11 +373,18 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       if(afterDurable)await afterDurable('intent:'+s,ctx);
       ctx.assertOwned();let actual;
       if(s.startsWith('sql-')) {
-        await a.applySql(Number(s.slice(4)));actual=await a.inspectSql(Number(s.slice(4)));
+        const applied=await a.applySql(Number(s.slice(4)));actual=await a.inspectSql(Number(s.slice(4)));
+        actual={...actual,before:expected,rollback:KRM.rollback.sql,automatic_destructive_sql:false,
+          ...(Number(s.slice(4))===3?{additive_sql_retention:krmAdditiveSqlRetention()}:{}),
+          ...(applied?.sha256?{path:applied.path,sha256:applied.sha256}:{})};
         check(actual.state==='AFTER','KRM_SQL_POSTCONDITION_FAILED');
       } else if(s==='config')actual=await applyRolloverConfig(ctx,afterDurable);
       else if(s==='native') {if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);actual=await a.applyNative();}
-      else actual=a.applyPayload?await a.applyPayload(s):runPayload(ctx,s);
+      else {
+        if(s==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,s,adoption(ctx,s));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
+        actual=a.applyPayload?await a.applyPayload(s):runPayload(ctx,s);
+        if(s==='assets' && ctx.bundle.asset_delta)actual.adoption=adoption(ctx,s);
+      }
       const r=bind(ctx,{stage:s,result:'COMPLETE',expected,actual,
         recovery_decision:'SKIP_CONFIRMED_STAGE_ON_RESUME',completed_at:now()});
       await verifyCompleted(ctx,a,s,r);
@@ -485,6 +508,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   try{process.kill(claim.pid,0);}catch{throw Error('KRM_EXECUTOR_NOT_ACTIVE');}
   if(phase) {
     check(['assets','web'].includes(phase),'KRM_PAYLOAD_PHASE_INVALID');
+    if(phase==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,phase,adoption(ctx,phase));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
     const rows=phaseRows(ctx.bundle,phase);assertFiles(ctx.root,rows,'preimage_sha256');
     return {eligible:true,transaction_id:transactionId,lease_id:ctx.lease.lease_id,owner_task_id:owner,
       bundle_sha256:ctx.bundleHash,manifest_sha256:ctx.bundle.manifest.sha256,phase,...fence(ctx),

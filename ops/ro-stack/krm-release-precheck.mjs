@@ -9,7 +9,7 @@ import { runtimeAdapter } from './deploy-native-candidate.mjs';
 import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
   verifyKrmSource, KRM_PENDING, KRM_LEASE } from './krm-successor-contract.mjs';
 import { groups, shutdownContract } from './native-promotion-contract.mjs';
-import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback } from './krm-rollover-admission.mjs';
+import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
 
 const toolingRoot = fileURLToPath(new URL('../../',import.meta.url));
@@ -54,7 +54,21 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
   const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
   const web = await attempt('WEB',()=>admission(manifestPath,productionRoot));
   const baseline = await attempt('BASELINE',()=>rollover?inspectRolloverPredecessor(productionRoot,manifest):inspectKrmBaseline(productionRoot,manifest));
-  const config=rollover?await attempt('CONFIG',()=>prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest)):null;
+  const config=rollover?await attempt('CONFIG',()=>prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest,baseline)):null;
+  const assetComponent=baseline?.assetDelta?await attempt('ASSET_COMPONENT',()=>{
+    const refs=KRM.rollover.assets;
+    check(refs?.previous && refs?.candidate,'KRM_ASSET_COMPONENT_REQUIRED');
+    for(const ref of Object.values(refs))check(path.isAbsolute(ref.path) &&
+      !path.resolve(ref.path).toLowerCase().startsWith(path.resolve(productionRoot).toLowerCase()+path.sep) &&
+      digest(ref.path).toLowerCase()===ref.sha256.toLowerCase(),'KRM_ASSET_COMPONENT_CHANGED');
+    const oldManifest=readJson(path.join(productionRoot,'.local/ro-stack/krm-transactions',baseline.predecessor.transaction_id,
+      'bundle',baseline.bundle.manifest.path));
+    check(refs.previous.sha256.toLowerCase()===oldManifest.asset_manifest_sha256.toLowerCase() &&
+      refs.candidate.sha256.toLowerCase()===KRM.assets.manifest_sha256.toLowerCase() &&
+      JSON.stringify(verifyKrmCompositeAssetExtension(readJson(refs.previous.path),readJson(refs.candidate.path)))===JSON.stringify(baseline.assetDelta),
+      'KRM_ASSET_COMPONENT_BINDING_INVALID');
+    return refs;
+  }):null;
   if(rollover && baseline && config)baseline.rollback=rolloverRollback(baseline,manifest,config);
   const nativeProvenance = await attempt('NATIVE_SOURCE',()=>verifyKrmSource(nativeRoot,KRM.native));
   const build = await attempt('NATIVE_BUILD',()=>{
@@ -96,8 +110,9 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
       check(r.status===0 && krmDigest(r.stdout)===row.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
     }
     const readback=await inspectKrmAppliedSql(productionRoot);
-    check(readback.length===3 && readback.every(r=>r.state==='AFTER'),'KRM_COMPLETED_SQL_DRIFT');
-    return {pass:true,scope:'READ_ONLY_PREDECESSOR_RECEIPT_REUSE',applied:true,replay:false,readback,
+    const adopted=baseline.bundle.sql.length;
+    check(readback.length===KRM.sql.length && readback.every((r,i)=>r.state===(i<adopted?'AFTER':'BEFORE')),'KRM_COMPLETED_SQL_DRIFT');
+    return {pass:true,scope:'READ_ONLY_PREDECESSOR_RECEIPT_REUSE_WITH_ADDITIVE_SUPERSET',adopted_count:adopted,replay:false,readback,
       migrations:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256}))};
   });
   const runtime=await attempt('RUNTIME',()=>runtimeAdapter(productionRoot,owner,'PRECHECK')('snapshot'));
@@ -130,6 +145,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     web_admission:web?.PRESTAGE_COMPLETE===true,baseline_verified:!!baseline,
     native_source_verified:!!nativeProvenance,native_build_verified:!!build,
     sql_admission:sql,capabilities,runtime,rollback_plan:baseline?.rollback,
-    ...(rollover?{predecessor:baseline?.predecessor,config_admission:config?.evidence}:{}),
+    ...(rollover?{predecessor:baseline?.predecessor,config_admission:config?.evidence,
+      ...(baseline?.assetDelta?{asset_delta:baseline.assetDelta,asset_component:assetComponent}:{})}:{}),
     rollback_backups_created:false,admission_manifest_sha256:inputHash};
 }

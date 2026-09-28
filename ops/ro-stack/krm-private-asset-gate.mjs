@@ -64,7 +64,7 @@ export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, 
   for (const row of base.assets) check(JSON.stringify(rows.get(row.relative_path)) === JSON.stringify(row),
     'KRM_BASE_ASSET_NOT_PRESERVED');
   for (const row of manifest.assets.filter(row => row.source_provenance.kind === 'REFINE_PRIVATE_GIT_PACKAGE' ||
-    row.source_provenance.kind === 'APPROVED_KRM_EXACT_BYTES')) {
+    row.source_provenance.kind === 'APPROVED_KRM_EXACT_BYTES' || row.source_provenance.kind === 'APPROVED_HEIMDALL_PRIVATE_GIT')) {
     const original = fs.readFileSync(boundedPath(privateRoot, row.source_provenance.private_path));
     check(original.length === row.size && krmDigest(original) === row.sha256, 'KRM_OVERLAY_BYTES_CHANGED');
   }

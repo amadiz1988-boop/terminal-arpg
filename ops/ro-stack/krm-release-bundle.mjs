@@ -3,11 +3,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { KRM, assertKrmTuple, krmDigest } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
-import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,identities,assertRoot } from './krm-executor-contract.mjs';
-import { prepareRolloverConfig } from './krm-rollover-admission.mjs';
+import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,identities,assertRoot,predecessorEvidence } from './krm-executor-contract.mjs';
+import { prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 const executorFiles=['krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
@@ -66,7 +66,8 @@ export async function sealKrmBundle({manifestPath,nativeRoot,buildReceipt,produc
   });
   let recovery={};
   if(rollover) {
-    const config=prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest);
+    const previous=read(at(productionRoot,'.local/ro-stack/krm-transactions/'+proof.predecessor.transaction_id+'/bundle/bundle.json'));
+    const config=prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest,{bundle:previous});
     const file=at(output,config.rows[0].source);fs.mkdirSync(path.dirname(file),{recursive:true});
     fs.writeFileSync(file,config.bytes,{flag:'wx'});
     check(sameHash(hash(file),config.rows[0].sha256),'KRM_CONFIG_SEAL_CHANGED');
@@ -78,7 +79,16 @@ export async function sealKrmBundle({manifestPath,nativeRoot,buildReceipt,produc
     const p=proof.predecessor;
     const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
       ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,sealRef(p[k])])),history:p.history.map(sealRef)};
-    recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows))};
+    recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
+      sql_adoption_count:previous.sql.length,...(config.mode?{config_mode:config.mode}:{})};
+    if(proof.asset_delta) {
+      recovery.asset_delta=proof.asset_delta;recovery.asset_component={};
+      for(const key of ['previous','candidate']) {
+        const ref=proof.asset_component[key],destination='assets/'+key+'-manifest.json';
+        copyVerified(ref.path,at(output,destination),ref.sha256);
+        recovery.asset_component[key]=reference(output,at(output,destination));
+      }
+    }
   }
   check(hash(at(productionRoot,STATE))===beforeStateHash,'KRM_BASELINE_CHANGED_DURING_SEAL');
   const b={schema_version:'krm-admitted-bundle-v1',release:identities(),owner_task_id:owner,
@@ -98,6 +108,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     b.owner_task_id===KRM.owner && b.test_mode===testMode &&
     path.resolve(b.production_root).toLowerCase()===path.resolve(root).toLowerCase(),'KRM_BUNDLE_CONTRACT_INVALID');
   const proof=verifyReference(dir,b.preflight),m=verifyReference(dir,b.manifest),state=verifyReference(dir,b.baseline);
+  check(equal(b.rollback?.additive_sql_retention||null,krmAdditiveSqlRetention()),'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
   assertKrmTuple(m);validateHeader(m);
   check(proof.eligible===true && proof.web_sha===b.release.web_sha && proof.native_sha===b.release.native_sha &&
     proof.asset_sha===b.release.asset_sha && sameHash(proof.admission_manifest_sha256,b.manifest.sha256) &&
@@ -122,15 +133,33 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     const j=verifyReference(dir,p.journal),l=verifyReference(dir,p.lease);
     check(j.status==='APPLIED' && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
       equal(j.lease,l) && l.status==='ACTIVE' && l.owner_task_id===KRM.owner,'KRM_PREDECESSOR_SEAL_INVALID');
+    const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+    check((b.sql_adoption_count??3)===old.sql.length && old.sql.every((r,i)=>equal(r,b.sql[i])) &&
+      b.sql.length>=old.sql.length && b.sql.length<=4,'KRM_SQL_SUPERSET_INVALID');
+    check(equal(inspectRolloverAssetDelta(old.files,b.files),b.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
+    if(b.asset_delta) {
+      check(b.asset_component && equal(proof.asset_delta,b.asset_delta),'KRM_ASSET_COMPONENT_REQUIRED');
+      const previous=verifyReference(dir,b.asset_component.previous),candidate=verifyReference(dir,b.asset_component.candidate);
+      check(equal(verifyKrmCompositeAssetExtension(previous,candidate),b.asset_delta) &&
+        sameHash(b.asset_component.candidate.sha256,KRM.assets.manifest_sha256),'KRM_ASSET_COMPONENT_CHANGED');
+      const previousManifest=verifyReference(path.dirname(at(dir,predecessorEvidence(b,dir,
+        {path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).ref.path)),old.manifest);
+      check(sameHash(b.asset_component.previous.sha256,previousManifest.asset_manifest_sha256),'KRM_ASSET_PREDECESSOR_COMPONENT_CHANGED');
+    } else check(!b.asset_component,'KRM_UNEXPECTED_ASSET_COMPONENT');
+    check(!b.config_mode || ['ADOPT','APPLY'].includes(b.config_mode),'KRM_CONFIG_MODE_INVALID');
+    if(b.config_mode==='ADOPT')check(equal(b.config,old.config) &&
+      sameHash(b.config_identity_sha256,old.config_identity_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
     check(b.config?.length===2 && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(b.config))),
       'KRM_CONFIG_IDENTITY_INVALID');
     if(!testMode) {
       const c=KRM.rollover.config;
       check(proof.config_admission?.pass===true && b.config[0].path===c.path && sameHash(b.config[0].sha256,c.sha256) &&
-        sameHash(b.config[0].preimage_sha256,c.preimage_sha256) && b.config[1].path===c.launcher_path &&
+        (b.config_mode==='ADOPT'?c.mode==='ADOPT' && sameHash(b.config[0].sha256,c.preimage_sha256):
+          c.mode!=='ADOPT' && sameHash(b.config[0].preimage_sha256,c.preimage_sha256)) && b.config[1].path===c.launcher_path &&
         sameHash(b.config[1].sha256,c.launcher_sha256),'KRM_CONFIG_NOT_ADMITTED');
     }
-  } else check(!b.config && !b.config_identity_sha256,'KRM_CONFIG_WITHOUT_ROLLOVER');
+  } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
+    b.sql_adoption_count===undefined && !b.config_mode,'KRM_CONFIG_WITHOUT_ROLLOVER');
   if(!testMode) {
     check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
       !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
@@ -169,10 +198,10 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     at(root,r.path);
     const duplicate=b.files.find(x=>x.path===r.path);
     check(!paths.has(r.path.toLowerCase()) || duplicate && r.path===KRM.rollover.config.launcher_path &&
-      sameHash(r.sha256,duplicate.sha256) && sameHash(r.preimage_sha256,duplicate.preimage_sha256),'KRM_CONFIG_PAYLOAD_COLLISION');
+      sameHash(r.sha256,duplicate.sha256) && sameHash(b.config_mode==='ADOPT'?r.sha256:r.preimage_sha256,duplicate.preimage_sha256),'KRM_CONFIG_PAYLOAD_COLLISION');
     paths.add(r.path.toLowerCase());
     const rollback=b.rollback.config_preimages?.find(x=>x.path===r.path);
-    check(rollback && sameHash(rollback.sha256,r.preimage_sha256),'KRM_CONFIG_ROLLBACK_UNBOUND');
+    check(rollback && sameHash(rollback.sha256,b.config_mode==='ADOPT'?r.sha256:r.preimage_sha256),'KRM_CONFIG_ROLLBACK_UNBOUND');
   }
   for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(hash(at(dir,r.source)),r.sha256),'KRM_STAGED_BYTES_CHANGED');
   return {bundle:b,bundleRoot:dir,manifest:m,baseline:state};

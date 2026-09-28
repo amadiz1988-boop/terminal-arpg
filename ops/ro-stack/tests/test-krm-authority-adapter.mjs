@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { KRM, krmDigest } from '../krm-release-identity.mjs';
 import { windowsPowerShellEnv } from '../legacy-production-baseline.mjs';
-import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest } from '../krm-authority-adapter.mjs';
+import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest,krmSqlSchemas } from '../krm-authority-adapter.mjs';
 
 // Read only the three accepted blobs at the explicitly authorized Native root.
 const sqlBytes=KRM.sql.map(row=>{
@@ -379,4 +379,61 @@ test('PowerShell AST isolated KRM gate: positive, malformed, failure, mode/actio
   put(path.join(runtime,'production-deployment-state.json'),JSON.stringify({production_drift:'OPEN',drift_reason:'FIRST_PROMOTION_PENDING_FINAL_RECEIPT'}));
   put(path.join(runtime,'first-github-first-promotion.pending.json'),JSON.stringify({owner_task_id:KRM.owner,lease_id:'lease-test'}));
   put(path.join(folder,'gate-mode'),'fail');const old=run();assert.equal(old.status,0,old.stderr);
+});
+
+function additiveFixture(t) {
+  const f=fixture(t),saved=structuredClone(KRM.sql),bytes=Buffer.from('-- isolated schema adapter bytes, no DDL');
+  t.after(()=>{KRM.sql=saved;});
+  const spec={kind:'ADDITIVE_CREATE_TABLE',life_schema_unchanged:true,
+    retention:{seconds:7200,maxRowsPerCharacter:5000},rollback:KRM.rollback.sql,
+    table:'persistent_agent_combat_event',collation:'utf8mb4_bin',
+    columns:[{name:'cursor',type:'bigint unsigned',nullable:'NO',default:null,extra:'auto_increment'},
+      {name:'event_id',type:'varchar(96)',nullable:'NO',default:null,extra:'',charset:'ascii',collation:'ascii_bin'},
+      {name:'facts',type:'longtext',nullable:'NO',default:null,extra:''}],
+    primary:['cursor'],indexes:[{name:'event_id',non_unique:0,columns:['event_id']}],
+    checks:[{name:'facts',clause:'json_valid(`facts`)'}]};
+  KRM.sql.push({path:'sql-files/upgrades/upgrade_20260928_combat_observation.sql',git_blob_sha256:krmDigest(bytes),schema_contract:spec});
+  put(path.join(f.ctx.bundleRoot,'sql/3'),bytes);
+  f.ctx.bundle.sql.push({path:KRM.sql[3].path,source:'sql/3',sha256:krmDigest(bytes)});
+  put(path.join(f.ctx.bundleRoot,'bundle.json'),JSON.stringify(f.ctx.bundle));
+  f.ctx.bundleHash=krmDigest(fs.readFileSync(path.join(f.ctx.bundleRoot,'bundle.json')));f.ctx.lease.bundle_sha256=f.ctx.bundleHash;
+  f.rows=[...structuredClone(base),...structuredClone(additions.flat())];
+  const newRows=[{kind:'table',table:spec.table,engine:'InnoDB',table_type:'BASE TABLE',collation:spec.collation},
+    ...spec.columns.map((r,i)=>({kind:'column',table:spec.table,...r,ordinal:i+1})),
+    ...[{name:'PRIMARY',non_unique:0,columns:spec.primary},...spec.indexes].flatMap(x=>x.columns.map((column,i)=>
+      ({kind:'index',table:spec.table,name:x.name,non_unique:x.non_unique,column,seq:i+1,sub_part:null,index_type:'BTREE'}))),
+    ...spec.checks.map(x=>({kind:'check',table:spec.table,...x}))];
+  const writes=[];f.injection.sql.apply=async input=>{assert.deepEqual(input,bytes);writes.push(input);f.rows=[...f.rows,...structuredClone(newRows)];};
+  return {f,spec,newRows,writes};
+}
+
+test('fourth additive SQL exact bytes, full schema, durable pre/post receipt and no replay',async t=>{
+  const {f,writes}=additiveFixture(t),a=await f.create();
+  assert.equal((await a.inspectSql(3)).state,'BEFORE');
+  const r=await a.applySql(3);assert.equal(r.state,'AFTER');assert.equal(r.before.state,'BEFORE');
+  assert.equal(r.rollback,KRM.rollback.sql);assert.equal(r.automatic_destructive_sql,false);
+  const receipt=JSON.parse(fs.readFileSync(path.join(f.ctx.txRoot,'authority/sql-3.json')));
+  assert.equal(receipt.bundle_sha256,f.ctx.bundleHash);assert.equal(receipt.actual.evidence.sha256,KRM.sql[3].git_blob_sha256);
+  assert.equal(receipt.actual.evidence.information_schema.some(x=>x.kind==='check'),true);
+  await assert.rejects(a.applySql(3),/REAPPLY/);assert.equal(writes.length,1);
+});
+
+for(const fault of ['collation','charset','unique','check','auto_increment','extra-column'])
+test('fourth SQL schema rejects '+fault,async t=>{
+  const {f,newRows}=additiveFixture(t),rows=structuredClone(newRows),a=await f.create();
+  if(fault==='collation')rows.find(x=>x.kind==='table').collation='utf8mb4_general_ci';
+  if(fault==='charset')rows.find(x=>x.kind==='column'&&x.name==='event_id').charset='utf8mb4';
+  if(fault==='unique')rows.find(x=>x.kind==='index'&&x.name==='event_id').non_unique=1;
+  if(fault==='check')rows.find(x=>x.kind==='check').clause='1';
+  if(fault==='auto_increment')rows.find(x=>x.kind==='column'&&x.name==='cursor').extra='';
+  if(fault==='extra-column')rows.push({...rows.find(x=>x.kind==='column'),name:'unexpected',ordinal:4});
+  f.rows=[...f.rows,...rows];assert.equal((await a.inspectSql(3)).state,'AMBIGUOUS');
+  await assert.rejects(a.applySql(3),/AMBIGUOUS/);
+});
+
+test('unfixed fourth SQL contract is blocked, and Native cannot start before additive completion',async t=>{
+  const {f,spec}=additiveFixture(t),a=await f.create();
+  await assert.rejects(a.applyNative(),/NATIVE_SQL_NOT_READY/);assert.deepEqual(f.calls,[]);
+  spec.retention.seconds=1;assert.throws(()=>krmSqlSchemas(),/(SCHEMA_CONTRACT|SCHEMA_RETAINED_ROLLBACK)_REQUIRED/);
+  spec.retention.seconds=7200;spec.life_schema_unchanged=false;assert.throws(()=>krmSqlSchemas(),/(SCHEMA_CONTRACT|SCHEMA_RETAINED_ROLLBACK)_REQUIRED/);
 });

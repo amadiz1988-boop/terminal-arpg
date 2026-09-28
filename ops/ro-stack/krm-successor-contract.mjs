@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KRM, assertKrmTuple } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
 
@@ -85,6 +85,8 @@ export function inspectKrmBaseline(productionRoot, manifest) {
 // for mutation; a preflight plan must never be reported as a rollback receipt.
 export function verifyKrmRollbackBackups(root, rollback, manifest) {
   assertKrmTuple(manifest);
+  check(JSON.stringify(rollback?.additive_sql_retention||null)===JSON.stringify(krmAdditiveSqlRetention()),
+    'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
   const recovery=!!rollback?.predecessor_bundle_sha256,predecessor=KRM.rollover?.predecessor;
   const expected=recovery?{
     web_sha:predecessor?.release.web_sha,native_sha:predecessor?.release.native_sha,
@@ -139,6 +141,15 @@ export function verifyKrmSource(root, authority) {
 // Parent-owned integration proposal. Insert this helper before inspectKrmNativeBuild,
 // then add the dispatch shown in native-builder-integration.md to its first line.
 // Uses the existing module's fs/path/fileURLToPath/git/KRM/readJson/digest/boundedPath/check/sameHash.
+export function assertKrmCombatBuildCoverage(profile) {
+  if(KRM.sql.length<=3)return;
+  check(KRM.sql.length===4 && KRM.sql[3].path==='sql-files/upgrades/upgrade_20260928_combat_observation.sql' &&
+    Array.isArray(profile?.combat_tests) && profile.combat_tests.length>0,'KRM_COMBAT_OBSERVATION_BUILD_REQUIRED');
+  const focused=profile.focused_tests?.filter(x=>profile.combat_tests.includes(x.test))||[];
+  check(focused.length===profile.combat_tests.length &&
+    ['src/map/status.cpp','src/map/mob.cpp','src/map/persistent_agent.cpp'].every(p=>focused.some(x=>x.inputs?.includes(p))),
+    'KRM_COMBAT_OBSERVATION_SOURCE_COVERAGE_REQUIRED');
+}
 function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
   const legacy='8382039d762786ede1cbfef4a46297c2042aaf60';
   const approachSha='336b19bd0893eb16727f120d0058abc90e194d91';
@@ -165,6 +176,7 @@ function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
   const setEqual=(a,b)=>Array.isArray(a)&&a.length===b.length&&equal([...a].sort(),[...b].sort());
   const logName=test=>test==='C++ M1 supply policy'?'m1-policy.log':path.basename(test)+'.log';
   const p=KRM.native_build,sha=KRM.native.accepted_source_sha;
+  assertKrmCombatBuildCoverage(p);
   check(sha!==legacy&&/^[a-f0-9]{40}$/.test(sha)&&p?.schema_version===1&&p.profile==='NATIVE_SOURCE_DIRECT_PASS'&&
     p.source_sha===sha&&p.release_ref===KRM.native.release_ref&&/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(p.release_ref),
     'KRM_NATIVE_BUILD_PROFILE_REQUIRED');

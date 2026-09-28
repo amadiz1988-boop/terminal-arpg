@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { KRM } from './krm-release-identity.mjs';
 import { KRM_LEASE,KRM_PENDING,verifyKrmRollbackBackups } from './krm-successor-contract.mjs';
 import { verifyBundle,copyVerified } from './krm-release-bundle.mjs';
-import { STATE,STAGES,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
+import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta } from './krm-rollover-admission.mjs';
+import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
   verifyReference,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence } from './krm-executor-contract.mjs';
 
 const exists=fs.existsSync;
@@ -69,34 +70,23 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     const oldBundleRef={path:path.relative(root,at(oldRoot,'bundle/bundle.json')).replaceAll('\\','/'),sha256:p.bundle_sha256};
     const oldBundle=predecessorEvidence(bundle,bundleRoot,oldBundleRef).value;
     check(equal(oldBundle.release,original.pending.release),'KRM_PREDECESSOR_RELEASE_CHANGED');
-    assertFiles(root,[...oldBundle.native,...oldBundle.files]);
-    assertFiles(root,[...bundle.native,...bundle.files,...bundle.config],'preimage_sha256');
-    for(const s of STAGES) {
-      const r=predecessorEvidence(bundle,bundleRoot,oldJournal.stages[s]).value;
-      check(r.result==='COMPLETE' && r.stage===s && r.transaction_id===p.transaction_id && r.lease_id===lease.lease_id &&
-        r.owner_task_id===KRM.owner && sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_PREDECESSOR_STAGE_INVALID');
-      if(s.startsWith('sql-')) {
-        const i=Number(s.slice(4));check(equal(oldBundle.sql[i],bundle.sql[i]) && r.actual.state==='AFTER','KRM_REUSED_SQL_IDENTITY_CHANGED');
-      } else if(s==='assets'||s==='web') {
-        const payload=predecessorEvidence(bundle,bundleRoot,r.actual.receipt).value;
-        const rows=oldBundle.files.filter(x=>(s==='assets')===(x.source_class==='PRIVATE_ASSET_RELEASE'));
-        check(payload.result==='COMPLETE' && payload.phase===s && payload.transaction_id===p.transaction_id &&
-          payload.lease_id===lease.lease_id && payload.owner_task_id===KRM.owner && sameHash(payload.bundle_sha256,p.bundle_sha256) &&
-          payload.files?.length===rows.length && new Set(payload.files.map(x=>x.path)).size===rows.length &&
-          rows.every(x=>payload.files.some(y=>y.path===x.path && sameHash(x.sha256,y.sha256))),'KRM_PREDECESSOR_PAYLOAD_INVALID');
-        for(const row of payload.files)if(row.preimage_sha256!==null)
-          check(row.backup_path && sameHash(hash(at(root,row.backup_path)),row.preimage_sha256),'KRM_PREDECESSOR_BACKUP_CHANGED');
-      }
-    }
-    const assets=b=>b.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE').map(({path,sha256})=>({path,sha256})).sort((a,b)=>a.path.localeCompare(b.path));
-    check(equal(assets(oldBundle),assets(bundle)),'KRM_REUSED_ASSETS_CHANGED');
+    assertFiles(root,[...oldBundle.native,...oldBundle.files,...(oldBundle.config||[])]);
+    assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
+    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,original.lease,p.bundle_sha256,p.transaction_id,{testMode});
+    for(const ref of history)check(p.history.some(x=>x.original_path===ref.path && sameHash(x.sha256,ref.sha256)),
+      'KRM_PREDECESSOR_HISTORY_NOT_SEALED');
+    check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
+      'KRM_REUSED_SQL_IDENTITY_CHANGED');
+    check(equal(inspectRolloverAssetDelta(oldBundle.files,bundle.files),bundle.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
+    if(bundle.config_mode==='ADOPT')check(equal(bundle.config,oldBundle.config) &&
+      sameHash(bundle.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
     const a=await authority(ctx,args.adapterFactory);
-    assertRuntime(await a.snapshot());for(let i=0;i<3;i++)check((await a.inspectSql(i)).state==='AFTER','KRM_ROLLOVER_SQL_NOT_AFTER');
+    assertRuntime(await a.snapshot());for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
     if(!prior)writeNew(intentFile,{schema_version:'krm-rollover-handoff-v1',...binding,predecessor:p.transaction_id,
       bundle_file:path.resolve(bundleFile),original,next,created_at:now()});
     await durable(afterDurable,'intent',ctx);
     for(const r of [bundle.preflight,bundle.manifest,bundle.baseline,...(bundle.native_build?[bundle.native_build]:[]),
-      p.journal,p.lease,p.pending,p.state,...p.history])copyVerified(at(bundleRoot,r.path),at(txRoot,'bundle/'+r.path),r.sha256);
+      p.journal,p.lease,p.pending,p.state,...p.history,...Object.values(bundle.asset_component||{})])copyVerified(at(bundleRoot,r.path),at(txRoot,'bundle/'+r.path),r.sha256);
     for(const r of [...bundle.native,...bundle.sql,...bundle.files,...bundle.config])
       copyVerified(at(bundleRoot,r.source),at(txRoot,'bundle/'+r.source),r.sha256);
     copyVerified(bundleFile,at(txRoot,'bundle/bundle.json'),bundleHash);
@@ -116,8 +106,8 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     await durable(afterDurable,'journal',ctx);
     // Recheck after lengthy staging. No old payload mutation has occurred.
     for(const ref of [p.journal,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
-    assertFiles(root,[...oldBundle.native,...oldBundle.files]);assertFiles(root,bundle.config,'preimage_sha256');
-    assertRuntime(await a.snapshot());for(let i=0;i<3;i++)check((await a.inspectSql(i)).state==='AFTER','KRM_ROLLOVER_SQL_NOT_AFTER');
+    assertFiles(root,[...oldBundle.native,...oldBundle.files,...(oldBundle.config||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
+    assertRuntime(await a.snapshot());for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
     for(const [index,key,file] of [[0,'lease',KRM_LEASE],[1,'pending',KRM_PENDING],[2,'state',STATE]]) {
       const cut=checkShared();if(cut===index)atomic(at(root,file),next[key]);
       await durable(afterDurable,key,ctx);

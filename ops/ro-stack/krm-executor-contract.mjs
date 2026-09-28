@@ -3,14 +3,29 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
-import { KRM } from './krm-release-identity.mjs';
+import { KRM,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
-export const stagesFor = b => b.predecessor ? ['sql-0','sql-1','sql-2','config','native','assets','web'] : STAGES;
+export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
+export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
+  ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT':s==='assets'&&!b.asset_delta);
 export const phaseRows = (b,s) => s==='native'?b.native:s==='config'?b.config:
   b.files.filter(r=>(s==='assets')===(r.source_class==='PRIVATE_ASSET_RELEASE') &&
+    (s!=='assets' || !b.asset_delta || b.asset_delta.added.some(x=>x.path===r.path)) &&
     !(b.config||[]).some(c=>c.path.toLowerCase()===r.path.toLowerCase()));
+export const adoptedAssetRows = b => b.asset_delta?.adopted || b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
+export const configPreimages = b => (b.config||[]).map(r=>b.config_mode==='ADOPT'?{...r,preimage_sha256:r.sha256}:r);
+export function verifyAssetPartition(b) {
+  if(!b.asset_delta)return;
+  const d=b.asset_delta,all=b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE'),byPath=new Map(all.map(r=>[r.path,r]));
+  check(d.schema_version==='krm-asset-delta-v1' && Array.isArray(d.adopted) && Array.isArray(d.added) && d.added.length>0,
+    'KRM_ASSET_PARTITION_INVALID');
+  const rows=[...d.adopted,...d.added];
+  check(rows.length===all.length && new Set(rows.map(x=>x.path.toLowerCase())).size===rows.length &&
+    rows.every(x=>sameHash(byPath.get(x.path)?.sha256,x.sha256)) &&
+    d.added.every(x=>byPath.get(x.path).preimage_sha256===null),'KRM_ASSET_PARTITION_INVALID');
+}
 export const check = (ok,code) => { if (!ok) throw Error(code); };
 export const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 export const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a || '') && a.toUpperCase() === String(b).toUpperCase();
@@ -87,25 +102,95 @@ export function predecessorEvidence(bundle,base,ref) {
   return {value:verifyReference(base,matches[0]),ref:matches[0]};
 }
 export function verifyAdoption(bundle,base,stage,actual) {
-  const p=bundle.predecessor,j=verifyReference(base,p.journal),lease=verifyReference(base,p.lease);
-  check(['sql-0','sql-1','sql-2','assets'].includes(stage) && actual?.reused_from?.transaction_id===p.transaction_id &&
-    sameHash(actual.reused_from.bundle_sha256,p.bundle_sha256) && equal(actual.reused_from.receipt,j.stages[stage]),
-    'KRM_ADOPTION_IDENTITY_INVALID');
-  const r=predecessorEvidence(bundle,base,j.stages[stage]).value;
-  check(r.result==='COMPLETE' && r.stage===stage && r.transaction_id===p.transaction_id && r.lease_id===lease.lease_id &&
-    r.owner_task_id===KRM.owner && sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_ADOPTED_STAGE_INVALID');
-  const oldBundle=predecessorEvidence(bundle,base,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',
-    sha256:p.bundle_sha256}).value;
-  if(stage.startsWith('sql-')) {
-    const i=Number(stage.slice(4));check(equal(oldBundle.sql[i],bundle.sql[i]) && r.actual.state==='AFTER','KRM_ADOPTED_SQL_INVALID');
-  } else {
-    const payload=predecessorEvidence(bundle,base,r.actual.receipt).value,rows=phaseRows(bundle,stage);
-    check(payload.result==='COMPLETE' && payload.phase===stage && payload.transaction_id===p.transaction_id &&
-      payload.lease_id===lease.lease_id && payload.owner_task_id===KRM.owner && sameHash(payload.bundle_sha256,p.bundle_sha256) &&
-      payload.files?.length===rows.length && new Set(payload.files.map(x=>x.path)).size===rows.length &&
-      rows.every(x=>payload.files.some(y=>y.path===x.path && sameHash(x.sha256,y.sha256))),'KRM_ADOPTED_PAYLOAD_INVALID');
+  check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config'].includes(stage)) &&
+    bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
+  // Every transitive byte must be covered by the outer admitted history.
+  // A nested bundle's relative references alone cannot admit loose files.
+  const sealed=new Map(),visited=new Set();
+  for(const ref of [bundle.predecessor.journal,bundle.predecessor.lease,...bundle.predecessor.history]) {
+    const file=at(base,ref.path),key=file.toLowerCase(),previous=sealed.get(key);
+    check(!previous || sameHash(previous,ref.sha256),'KRM_ADOPTION_SEAL_CONFLICT');
+    sealed.set(key,ref.sha256);
   }
-  return r;
+  const load=(dir,ref)=>{
+    check(ref?.path && sameHash(sealed.get(at(dir,ref.path).toLowerCase()),ref.sha256),
+      'KRM_ADOPTION_CHAIN_NOT_SEALED');
+    return verifyReference(dir,ref);
+  };
+  const evidence=(b,dir,ref)=>{
+    const p=b.predecessor;
+    check(ref?.path && ref.sha256,'KRM_PREDECESSOR_EVIDENCE_REQUIRED');
+    const matches=[p.journal,...p.history].filter(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+    check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
+    return {value:load(dir,matches[0]),file:at(dir,matches[0].path)};
+  };
+  let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration;
+  while(true) {
+    verifyAssetPartition(current);
+    const p=current.predecessor;
+    check(p && /^[A-Za-z0-9_-]+$/.test(p.transaction_id) && !visited.has(p.transaction_id),'KRM_ADOPTION_CHAIN_CYCLE_OR_INVALID');
+    visited.add(p.transaction_id);
+    const j=load(dir,p.journal),lease=load(dir,p.lease);
+    check(j.status==='APPLIED' && j.transaction_id===p.transaction_id && j.owner_task_id===KRM.owner &&
+      sameHash(j.bundle_sha256,p.bundle_sha256) && equal(j.lease,lease) && lease.status==='ACTIVE' &&
+      lease.transaction_id===p.transaction_id && lease.owner_task_id===KRM.owner && sameHash(lease.bundle_sha256,p.bundle_sha256) &&
+      (!chainLease || lease.lease_id===chainLease),'KRM_ADOPTED_JOURNAL_INVALID');
+    chainLease=lease.lease_id;
+    if(youngerGeneration!==undefined)check(youngerGeneration===(lease.fencing_generation??0)+1,'KRM_ADOPTION_CHAIN_FENCE_INVALID');
+    youngerGeneration=lease.fencing_generation??0;
+    check(reuse?.reused_from?.transaction_id===p.transaction_id && sameHash(reuse.reused_from.bundle_sha256,p.bundle_sha256) &&
+      equal(reuse.reused_from.receipt,j.stages[stage]),'KRM_ADOPTION_IDENTITY_INVALID');
+    const r=evidence(current,dir,j.stages[stage]).value;
+    check(r.result==='COMPLETE' && r.stage===stage && r.transaction_id===p.transaction_id && r.lease_id===lease.lease_id &&
+      r.owner_task_id===KRM.owner && sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_ADOPTED_STAGE_INVALID');
+    const prior=evidence(current,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});
+    const oldBundle=prior.value;
+    check(oldBundle.schema_version==='krm-admitted-bundle-v1' && oldBundle.owner_task_id===KRM.owner,'KRM_ADOPTED_BUNDLE_INVALID');
+    verifyAssetPartition(oldBundle);
+    check(!!r.actual?.reused_from===adoptsStage(oldBundle,stage),'KRM_ADOPTED_STAGE_MODE_INVALID');
+    if(oldBundle.predecessor)check(Number.isSafeInteger(lease.fencing_generation) && lease.fencing_generation>0 &&
+      r.fencing_generation===lease.fencing_generation && sameHash(r.config_identity_sha256,oldBundle.config_identity_sha256) &&
+      sameHash(lease.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_ADOPTED_STAGE_FENCE_INVALID');
+    if(stage.startsWith('sql-')) {
+      const i=Number(stage.slice(4));check(equal(oldBundle.sql[i],current.sql[i]),'KRM_ADOPTED_SQL_INVALID');
+    } else if(stage==='config') {
+      check(equal(current.config,oldBundle.config) && sameHash(current.config_identity_sha256,oldBundle.config_identity_sha256),
+        'KRM_ADOPTED_CONFIG_CHANGED');
+    } else {
+      const rows=adoptedAssetRows(current),oldRows=oldBundle.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE');
+      check(rows.length===oldRows.length && new Set(rows.map(x=>x.path.toLowerCase())).size===rows.length &&
+        new Set(oldRows.map(x=>x.path.toLowerCase())).size===oldRows.length &&
+        rows.every(x=>oldRows.some(y=>y.path===x.path && sameHash(x.sha256,y.sha256))),'KRM_ADOPTED_ASSET_SET_CHANGED');
+    }
+    first??=r;
+    if(r.actual?.reused_from) {current=oldBundle;dir=path.dirname(prior.file);reuse=r.actual;continue;}
+    if(stage==='config') {
+      check(sameHash(r.actual?.config_identity_sha256,oldBundle.config_identity_sha256) &&
+        equal(r.actual.files,oldBundle.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
+        'KRM_ADOPTED_CONFIG_INVALID');
+      return first;
+    }
+    if(stage.startsWith('sql-')) {
+      check(r.actual?.state==='AFTER' && (bundle.test_mode ||
+        sameHash(r.actual.evidence?.sha256,oldBundle.sql[Number(stage.slice(4))].sha256)),'KRM_ADOPTED_SQL_INVALID');
+      if(stage==='sql-3')check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention()) &&
+        r.actual.before?.state==='BEFORE' && r.actual.automatic_destructive_sql===false,'KRM_SCHEMA_RETAINED_RECEIPT_REQUIRED');
+    }
+    else {
+      const payload=evidence(current,dir,r.actual?.receipt).value,rows=phaseRows(oldBundle,stage);
+      check(payload.result==='COMPLETE' && payload.phase===stage && payload.transaction_id===p.transaction_id &&
+        payload.lease_id===lease.lease_id && payload.owner_task_id===KRM.owner && sameHash(payload.bundle_sha256,p.bundle_sha256) &&
+        payload.files?.length===rows.length && new Set(payload.files.map(x=>x.path.toLowerCase())).size===rows.length &&
+        rows.every(x=>payload.files.some(y=>y.path===x.path && sameHash(x.sha256,y.sha256))),'KRM_ADOPTED_PAYLOAD_INVALID');
+      if(oldBundle.predecessor)check(payload.fencing_generation===lease.fencing_generation &&
+        sameHash(payload.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_ADOPTED_PAYLOAD_FENCE_INVALID');
+      if(oldBundle.asset_delta) {
+        check(r.actual.adoption,'KRM_ASSET_DELTA_ADOPTION_REQUIRED');
+        current=oldBundle;dir=path.dirname(prior.file);reuse=r.actual.adoption;continue;
+      }
+    }
+    return first;
+  }
 }
 export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
   check(receipt?.schema_version==='krm-deployment-receipt-v1' && receipt.result==='PROMOTED' &&
@@ -131,19 +216,34 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
       r.lease_id===receipt.lease_id && sameHash(r.bundle_sha256,receipt.bundle.sha256),'KRM_TERMINAL_STAGE_INVALID');
     if(bundle.predecessor)check(r.fencing_generation===receipt.fencing_generation &&
       sameHash(r.config_identity_sha256,receipt.config_identity_sha256),'KRM_TERMINAL_STAGE_FENCE_INVALID');
+    check(!!r.actual?.reused_from===adoptsStage(bundle,stage),'KRM_TERMINAL_ADOPTION_MODE_CHANGED');
     if(r.actual.reused_from)verifyAdoption(bundle,bundleRoot,stage,r.actual);
+    else if(stage.startsWith('sql-')) {
+      check(r.actual.state==='AFTER' && (bundle.test_mode ||
+        sameHash(r.actual.evidence?.sha256,bundle.sql[Number(stage.slice(4))].sha256)),'KRM_TERMINAL_SQL_INVALID');
+      if(stage==='sql-3')check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention()) &&
+        r.actual.before?.state==='BEFORE' && r.actual.automatic_destructive_sql===false,'KRM_SCHEMA_RETAINED_RECEIPT_REQUIRED');
+    }
     else if(stage==='config')check(sameHash(r.actual.config_identity_sha256,bundle.config_identity_sha256) &&
       equal(r.actual.files,bundle.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
       'KRM_TERMINAL_CONFIG_INVALID');
     else if(stage==='assets'||stage==='web') {
+      if(stage==='assets' && bundle.asset_delta)verifyAdoption(bundle,bundleRoot,stage,r.actual.adoption);
       const p=verifyReference(root,r.actual.receipt);
       check(p.result==='COMPLETE' && p.phase===stage && p.transaction_id===receipt.transaction_id &&
-        p.lease_id===receipt.lease_id && sameHash(p.bundle_sha256,receipt.bundle.sha256),'KRM_TERMINAL_PAYLOAD_INVALID');
+        p.lease_id===receipt.lease_id && p.owner_task_id===KRM.owner && sameHash(p.bundle_sha256,receipt.bundle.sha256),
+        'KRM_TERMINAL_PAYLOAD_INVALID');
+      const rows=phaseRows(bundle,stage);
+      check(p.files?.length===rows.length && new Set(p.files.map(x=>x.path.toLowerCase())).size===rows.length &&
+        rows.every(x=>p.files.some(y=>y.path===x.path && sameHash(y.sha256,x.sha256) &&
+          (x.preimage_sha256===null?y.preimage_sha256===null:sameHash(x.preimage_sha256,y.preimage_sha256)))),
+        'KRM_TERMINAL_PAYLOAD_COVERAGE_INVALID');
       if(bundle.predecessor)check(p.fencing_generation===receipt.fencing_generation &&
         sameHash(p.config_identity_sha256,bundle.config_identity_sha256),'KRM_TERMINAL_PAYLOAD_FENCE_INVALID');
     }
   }
   const rollback=verifyReference(root,receipt.rollback_contract);
+  check(equal(rollback.additive_sql_retention||null,krmAdditiveSqlRetention()),'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_TERMINAL_ROLLBACK_INVALID');
   for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),...(rollback.config_preimages||[])])
     check(r.backup_path && sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_TERMINAL_BACKUP_CHANGED');
