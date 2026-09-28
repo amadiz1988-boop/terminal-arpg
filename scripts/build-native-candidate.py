@@ -359,7 +359,7 @@ def execute(args):
     dest.mkdir(parents=True, exist_ok=False)
     test_contract = materialize_test_contract(dest, args.sha) if is_krm and not profile else None
     src = dest / 'source'
-    run(['git', 'clone', '-c', 'core.autocrlf=false', '--no-tags', '--single-branch', '--branch', branch, URL, str(src)])
+    run(['git', 'clone', '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', '--no-tags', '--single-branch', '--branch', branch, URL, str(src)])
     if is_krm:
         require(run(['git','rev-parse','HEAD'],src) == args.sha, 'KRM_RELEASE_TIP_CHANGED')
     run(['git', 'merge-base', '--is-ancestor', args.sha, 'origin/' + branch], src)
