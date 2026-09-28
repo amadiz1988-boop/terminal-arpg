@@ -3,16 +3,16 @@
   "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
   "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
   "owner": "F｜M1 KRM Service Release",
-  "tooling_ref": "refs/heads/codex/krm-successor04-tooling-v1",
+  "tooling_ref": "refs/heads/codex/world-tree-tooling-integration-v1",
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
-    "release_ref": "refs/heads/codex/krm-acceptance-fix-v1",
-    "accepted_source_sha": "909bda7856ffbe87da5314a9ef549923b61f5cc7"
+    "release_ref": "refs/heads/codex/world-tree-integration-v1",
+    "accepted_source_sha": "8579d36906b63cfa23bf39930749f075f82c0b83"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
-    "release_ref": "refs/heads/codex/krm-native-recovery-v1",
-    "accepted_source_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
+    "release_ref": "refs/heads/codex/world-tree-native-integration-v1",
+    "accepted_source_sha": "468bd139dc09c4cd64d4f1c8380df4bd233472b6",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -641,31 +641,33 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_KRM_SUCCESSOR04_GOVERNED_RELEASE_V1",
+    "authorization": "CI824_KRM_SUCCESSOR05_WORLD_TREE_V1",
     "predecessor": {
-      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260928_03",
-      "bundle_sha256": "2B03125875C707BEED69B7D42658D226EA34A245FEC356CCBF023BA6D46DB1CE",
+      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260928_04",
+      "bundle_sha256": "79BBA6DC7BB284089F9F8AAD785FF8EB8A90B7F771CFC1CA03E91AF005EF7C55",
       "journal_revision": 10,
       "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
       "release": {
-        "web_sha": "783e9e87caff92f2d0a9ad374fd4951d4ffc9c8d",
+        "web_sha": "909bda7856ffbe87da5314a9ef549923b61f5cc7",
         "native_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
         "asset_sha": "2ce7a69f6b2c5b99886656683431b8faeb8b8963"
       },
-      "journal_sha256": "B0542FEB1DBBD9A6088CC085826D93832D52B568C648E7B6A4857DA78DC11ABE"
+      "journal_sha256": "5FEC1062E87C876C599ED5DF6B877FFA6C432FC11A3139FFEF73CE80049C0998"
     },
     "config": {
       "path": "ops/ro-stack/stack.config.psd1",
-      "preimage_sha256": "6A399E3F4DD114AA47350151DACAC1DE7EB70DB31AA26D987A4263A0B82E563E",
-      "sha256": "6A399E3F4DD114AA47350151DACAC1DE7EB70DB31AA26D987A4263A0B82E563E",
+      "preimage_sha256": "6a399e3f4dd114aa47350151dacac1de7eb70db31aa26d987a4263a0b82e563e",
+      "sha256": "2c17d2e87dd71da9f3ce51211ebfa9fb538cd175b62cd945493e998c9cec84c0",
       "source_sha256": "d58080c656f5d499576beb36307a363ba21fc25d366825f9f864df25fec24256",
       "launcher_path": "ops/ro-stack/ro-stack.ps1",
       "launcher_sha256": "E56645171F881C094B4AE03A332707F44B5EC00300AC5AAF367049A002CB7DB3",
       "changed_keys": [
+        "PersistentAgentServiceMapAllowlist",
         "PersistentAgentServiceNpcAllowlist",
-        "PersistentAgentRefineNpcAllowlist"
+        "PersistentAgentRefineNpcAllowlist",
+        "PersistentAgentServiceItemAllowlist"
       ],
-      "mode": "ADOPT"
+      "mode": "APPLY"
     },
     "assets": {
       "previous": {
@@ -677,13 +679,61 @@
         "sha256": "529b07ff0cbfc396d5c9368edcef656e3e5d9e5d40a136c96fd56154afe3c3f9"
       }
     },
-    "native_mode": "ADOPT"
+    "native_mode": "APPLY",
+    "hub_package": {
+      "schema_version": "krm-hub-package-v1",
+      "package_root": "C:/Users/Administrator/.codex/artifacts/ci824-g8l42-world-tree/native-hub-package-v2",
+      "native_git_sha": "468bd139dc09c4cd64d4f1c8380df4bd233472b6",
+      "manifest_sha256": "dacc6e78407693ab0d176ee10fd23eddd6d8aee59d64b6a509a98cfc4829b717",
+      "targets": [
+        {
+          "path": ".local/ro-stack/rathena/db/import/map_cache.dat",
+          "sha256": "0c959c3e937fd2af07d7779541e9f5dd296a96077efad25c29ae9f1aaec6ef4d",
+          "preimage_sha256": "6cc16abd70eefb90dc0ba0d14fb088630873b2c6ad943f7442356735984c35a3"
+        },
+        {
+          "path": ".local/ro-stack/rathena/db/import/map_index.txt",
+          "sha256": "d540b23145c18fea4226da6319543805a492da3a24c02cd01df58d3c1dcb12bd",
+          "preimage_sha256": "e92007a8d0c7c0238c67e3ef4a99a79cbaeb41905090afbd0cb0f618152bcc1c"
+        },
+        {
+          "path": ".local/ro-stack/rathena/conf/import/map_conf.txt",
+          "sha256": "6db10107250860173d983688c5e1af82a495dc20cec8d24a5d4ac5d6247b8b13",
+          "preimage_sha256": "c6edae2495e463fb22711c0bfdb00766b5c6f81486494ab3d763099d7d13313a"
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/scripts_custom.conf",
+          "sha256": "a7d31f5f6d7ca86456271ecdcab901f0e6c5ba03c2d11b502f0e1f74bc285a34",
+          "preimage_sha256": "7e2938fd7a6ab50fc9eef5e5db6e3f037a93fc717d816507bd0354a50ab1b3c3"
+        },
+        {
+          "path": ".local/ro-stack/rathena/conf/import/g8l_hub_map.conf",
+          "sha256": "b720cf0dc2128c9f8b9202cc4c7e4b0fdf5d6bfe2283cef0a23b0958b3f0dd88",
+          "preimage_sha256": null
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/custom/g8l_service_hub.txt",
+          "sha256": "4fd504f6fb36a62215d0407e6be7ace378b6de5c3d2638ec2bc7be33f9fda729",
+          "preimage_sha256": null
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/custom/g8l_service_hub_merchant.txt",
+          "sha256": "5693ba7c9c68b62521bba70613ce506669a060df7c0d829d2b512560c0fdabc4",
+          "preimage_sha256": null
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/g8l_service_hub.conf",
+          "sha256": "d18649556988f8cbf8ade7c0573615a61fa1ed69901e837791afb53a6ef62acc",
+          "preimage_sha256": null
+        }
+      ]
+    }
   },
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
-    "release_ref": "refs/heads/codex/krm-native-recovery-v1",
+    "source_sha": "468bd139dc09c4cd64d4f1c8380df4bd233472b6",
+    "release_ref": "refs/heads/codex/world-tree-native-integration-v1",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
       "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25",
@@ -718,10 +768,11 @@
           "tools/pa-command-contract/test-service-entry.py",
           "tools/pa-command-contract/test-service-entry.cpp",
           "tools/pa-command-contract/test-service-approach.py",
-          "src/map/persistent_agent.cpp"
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent_service_hub.hpp"
         ],
         "output": "service-entry",
-        "pass_marker": "SERVICE_ENTRY checks=63 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "pass_marker": "HUB_SERVICE_ENTRY checks=67 failed=0",
         "artifacts": [
           "result.json",
           "tests.log",
@@ -793,46 +844,47 @@
           "test.obj"
         ],
         "pass_marker": "SERVICE_ENTRY_ABUSE_CPP checks=58 failed=0"
+      },
+      {
+        "test": "tools/shared-service-hub/test_hub_package.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/shared-service-hub/test_hub_package.py",
+          "tools/shared-service-hub/build.py",
+          "tools/shared-service-hub/hub.json",
+          "tools/shared-service-hub/merchant-research.json",
+          "src/map/persistent_agent.cpp"
+        ],
+        "output": "hub-package",
+        "pass_marker": "HUB_PACKAGE_TEST_PASS",
+        "artifacts": [
+          "result.json",
+          "tests.log"
+        ]
+      },
+      {
+        "test": "tools/shared-service-hub/run_cpp_contract_test.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/shared-service-hub/run_cpp_contract_test.py",
+          "tools/shared-service-hub/test_hub_contract.cpp",
+          "src/map/persistent_agent_service_hub.hpp"
+        ],
+        "output": "hub-cpp",
+        "pass_marker": "HUB_CPP_CONTRACT_PASS",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "hub_contract.exe",
+          "hub_contract.obj"
+        ]
       }
     ],
     "combat_tests": [
       "tools/pa-command-contract/test-combat-observation.py",
       "tools/pa-command-contract/test-combat-observation-sql.py"
     ]
-  },
-  "native_build_reuse": {
-    "schema_version": "krm-native-build-reuse-v1",
-    "native_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
-    "build_receipt_sha256": "D0CC9B7F0DC17E9681AA9AE69C95D82093B61D637CF9476A1CF42F05C412D9E2",
-    "tooling_root": "C:/Users/Administrator/.codex/worktrees/krm-service-release/terminal-arpg",
-    "tooling": {
-      "git_sha": "03a454471644558ae9cb1cc6d46ec793ca158e5d",
-      "ref": "refs/heads/codex/krm-service-release-v2",
-      "source_tree_state": "CLEAN",
-      "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
-      "pushed_sha": "03a454471644558ae9cb1cc6d46ec793ca158e5d",
-      "files": [
-        {
-          "path": "scripts/build-native-candidate.py",
-          "sha256": "7D306B93F484BEC84C9F078EBB4C456209943695D0B09E6FEACA863022A69058",
-          "source_blob_oid": "06d132964e1c179af3b77a1bcfb01862984b1101"
-        },
-        {
-          "path": "scripts/test-krm-native-release.ps1",
-          "sha256": "DA7562ED9AA26185A6280ABCE6CC9B7067841ACE3CBE8A651B1AAADED63576AE",
-          "source_blob_oid": "6221d94cd123fec50211219e80e054ca2de3ee00"
-        },
-        {
-          "path": "scripts/krm-native-restart-contract.ps1",
-          "sha256": "C161414A281C843458885C3B3DCC544A87806BA6DCBB8A8249C5A9374CF610AD",
-          "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25"
-        },
-        {
-          "path": "docs/project-control/ci824-krm-release-contract.json",
-          "sha256": "9794E0812C3A416EDD597C0CE61D07362A67DF78C97D7E9D007DF592E04CD34F",
-          "source_blob_oid": "b6455353c8a8fc74aaae166b9f9840ed21d1898f"
-        }
-      ]
-    }
   }
 }

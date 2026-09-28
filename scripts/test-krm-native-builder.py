@@ -25,6 +25,9 @@ KRM.pop('native_build', None)
 
 def successor_contract(sha=builder.APPROACH_SHA):
     contract = copy.deepcopy(KRM)
+    # This fixture models the historical service-approach build before combat SQL3.
+    # Keep it independent of the parent's current four-migration release profile.
+    contract['sql'] = contract['sql'][:3]
     contract['native'].update(accepted_source_sha=sha, release_ref='refs/heads/codex/krm-native-recovery-v1')
     contract['native_build'] = {
         'schema_version': 1, 'profile': builder.DIRECT_PROFILE, 'source_sha': sha,
