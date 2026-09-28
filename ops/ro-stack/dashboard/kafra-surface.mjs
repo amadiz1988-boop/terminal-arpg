@@ -1,5 +1,6 @@
+import {registerServiceEntry} from './service-entry.mjs';
 import {KafraController,reasons,itemLabel} from './kafra-ui.mjs';
-import {create,openSurface,roWindow,itemIcon,displayItem,quantityDialog} from './krm-frozen-shared.mjs';
+import {create,openSurface,closeSurface,roWindow,itemIcon,displayItem,quantityDialog} from './krm-frozen-shared.mjs';
 import {KAFRA_THEME_STORAGE_KEY,KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,resetKafraRotation} from './kafra-themes.mjs';
 
 const categories=[['item','消耗'],['cash','商城'],['armor','防具'],['weapon','武器'],['costume','服飾'],['throwable','投擲'],['card','卡片'],['etc','其他']];
@@ -102,16 +103,14 @@ export function kafraSurface(controller,manifest){
 }
 
 export function mountKafra(){
-  const tab=document.querySelector('[data-tab="kafra"]');if(!tab)return;let scene,opening=0;
+  const tab=document.querySelector('[data-tab="kafra"]');if(!tab)return;let scene;
   const controller=new KafraController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   // Fetch only presentation metadata; all transactional data comes from /api/kafra.
   const manifest=fetch('/kafra-themes-manifest.json').then(r=>{if(!r.ok)throw Error('卡普拉素材清單讀取失敗');return r.json();});
   void manifest.then(mountThemeSettings).catch(error=>{const note=document.querySelector('#kafraThemeNote');if(note)note.textContent=error.message;});
-  tab.addEventListener('click',()=>{
-    const attempt=++opening;
-    void manifest.then(data=>{
-      if(attempt!==opening||!tab.classList.contains('active'))return;
-      scene=kafraSurface(controller,data);openSurface(scene);void controller.open();
-    }).catch(error=>{const panel=document.querySelector('#kafra');if(panel)panel.textContent=error.message;});
-  });
+  registerServiceEntry('KAFRA', {close:closeSurface, mount:async({host,snapshot,isCurrent})=>{
+    const data=await manifest;
+    if(!isCurrent())return;
+    controller.snapshot=snapshot;scene=kafraSurface(controller,data);openSurface(scene,host);void controller.open();
+  }});
 }

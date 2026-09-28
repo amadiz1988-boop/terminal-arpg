@@ -1,0 +1,92 @@
+import {ServiceEntrySession} from './service-entry-session.mjs';
+import {createServiceMedia} from './service-entry-heimdall.mjs';
+const titles = {MERCHANT:'商店', REFINE:'精煉', KAFRA:'倉庫'};
+const bindings = new Map();
+let active = null, farm = null, marker = null, restoredCharacter = null;
+const viewKey = id => `service-entry-view-${id}`;
+const rememberView = (id, kind) => {try {if(kind)sessionStorage.setItem(viewKey(id),kind);else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
+const el = (tag, cls, text) => {const n=document.createElement(tag); n.className=cls; if(text)n.textContent=text; return n;};
+let video, media;
+function ensureMedia() {
+  if (media) return;
+  video = el('video', 'service-entry-film'); video.hidden = true;
+  video.setAttribute('playsinline',''); video.setAttribute('disablepictureinpicture','');
+  media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0}});
+}
+function isolateFarm() {
+  if (farm) return;
+  farm = document.querySelector('#hunt');
+  if (!farm) throw Error('SERVICE_CONTEXT_UNAVAILABLE');
+  marker = document.createComment('Farm context retained while service is active');
+  farm.replaceWith(marker); farm.classList.remove('active');
+}
+function restoreFarm() {if(farm){marker.replaceWith(farm); farm=null; marker=null;}}
+const session = typeof document === 'undefined' ? null : new ServiceEntrySession({update:paint});
+function paint(state, detail) {
+  const view = active; if (!view) return;
+  view.panel.dataset.serviceState = state;
+  view.retry.hidden = state !== 'ERROR';
+  view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
+    state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
+  if (state === 'ERROR') {
+    media.stop(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
+    if(detail==='SERVICE_PREVIOUS_ENTRY_PENDING')view.status.textContent='前一次服務仍在核對，請返回該服務重試。';
+  }
+  if (state !== 'READY') return;
+  view.status.textContent = '服務已就緒';
+  // The original frozen surface is constructed only after both gates pass.
+  Promise.resolve().then(() => view.mount({host:view.host, snapshot:detail.snapshot,
+    isCurrent:() => active === view && view.panel.classList.contains('active')})).then(() => {
+    if (active === view) view.transition.hidden = true;
+  }).catch(error => {if(active === view)paint('ERROR',error.message);});
+}
+function leave({remember = false} = {}) {
+  if (!active) return;
+  if (remember) session.detach(); else session.leave(active.charId);
+  media.stop(); active.close?.();
+  if (!remember) rememberView(active.charId,null);
+  active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
+  active = null; restoreFarm();
+}
+function enter(kind) {
+  if (active?.kind === kind) return; // rapid clicks never replay the command or film
+  leave();
+  const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
+  if (!binding || !panel) return;
+  const charId=Number(window.getServiceEntryIdentity?.());
+  isolateFarm(); ensureMedia();
+  const host=el('div','service-entry-host'), transition=el('div','service-entry-transition');
+  host.dataset.serviceKind=kind;
+  const status=el('p','service-entry-status'), retry=el('button','service-entry-retry','重試');
+  status.setAttribute('role','status'); retry.type='button'; retry.hidden=true;
+  transition.append(video,status,retry); panel.replaceChildren(host,transition);
+  active={kind,charId,panel,host,transition,status,retry,...binding};
+  if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
+  const run=()=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,()=>media.play());};
+  retry.addEventListener('click',run); run();
+}
+export function registerServiceEntry(kind, binding) {
+  bindings.set(kind,binding);
+  document.querySelector(`[data-tab="${kind.toLowerCase()}"]`)?.addEventListener('click',()=>enter(kind));
+  window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));
+}
+if (typeof document !== 'undefined') {
+  window.ServiceEntryContext = {
+    // Existing renderers can update the retained DOM without mounting Farm behind services.
+    query(selector) {return farm?.matches(selector) ? farm : farm?.querySelector(selector);},
+    navigate(tab) {if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();},
+    close() {if(active){active.close?.(); paint('ERROR','SERVICE_SURFACE_CLOSED');}},
+    restore(charId) {
+      if (!Number.isSafeInteger(charId)||charId<=0||restoredCharacter===charId) return;
+      if(active && active.charId!==charId)leave({remember:true});
+      let kind;try{kind=sessionStorage.getItem(viewKey(charId));}catch{return;}
+      if(kind && !bindings.has(kind))return;
+      restoredCharacter=charId;
+      // One initial restoration only; subsequent PA updates never navigate.
+      if(kind)queueMicrotask(()=>document.querySelector(`[data-tab="${kind.toLowerCase()}"]`)?.click());
+    },
+  };
+  window.addEventListener('pagehide',()=>leave({remember:true}));
+  window.addEventListener('pageshow',event=>{if(event.persisted){restoredCharacter=null; window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));}});
+  // Visibility changes leave the selected route and receipt identity intact.
+}

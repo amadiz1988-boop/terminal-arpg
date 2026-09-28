@@ -1,4 +1,6 @@
-const $ = (s) => document.querySelector(s);
+const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
+window.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;
+window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});
 let configEditorCharacterId = null;
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
@@ -5395,6 +5397,7 @@ async function pollEvents() {
 }
 
 function setCharacterHeader(c, derived) {
+  window.ServiceEntryContext?.restore(Number(c.charId));
   const liveBaseLevel = Number(derived?.baseLevel),
     liveJobLevel = Number(derived?.jobLevel),
     classId = Number(derived?.jobId ?? c.classId),
@@ -10037,6 +10040,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           ? beginLatencyInteraction('inventory_open')
           : null;
     const previousInterest = currentWebInterest();
+    window.ServiceEntryContext?.navigate(button.dataset.tab);
     playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-tab],.panel')

@@ -1,0 +1,112 @@
+import {SERVICE_KINDS, serviceEntryPayload, serviceEntryReady} from './service-entry-contract.mjs';
+const key = id => `service-entry-pending-${id}`;
+export async function serviceRequest(path, options = {}) {
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 12000);
+  try {
+    const response = await fetch(path, {credentials:'same-origin', ...options, signal:abort.signal});
+    const data = await response.json();
+    if (!response.ok) { const error = Error(data.error || `HTTP ${response.status}`); error.status = response.status; throw error; }
+    return data;
+  } finally { clearTimeout(timer); }
+}
+// Closing the view invalidates callbacks only. It never cancels a Native command.
+export class ServiceEntrySession {
+  constructor({request = serviceRequest, storage = sessionStorage, wait = ms => new Promise(r => setTimeout(r, ms)),
+    newId = () => crypto.randomUUID(), update = () => {}, attempts = 90} = {}) {
+    Object.assign(this, {request, storage, wait, newId, update, attempts});
+    this.generation = 0; this.busy = false; this.state = 'IDLE';
+  }
+  emit(state, detail) { this.state = state; this.update(state, detail); }
+  detach() { this.generation++; this.busy = false; }
+  async enter(serviceKind, charId, play) {
+    if (this.busy || !SERVICE_KINDS.includes(serviceKind)) return false;
+    this.busy = true;
+    const ticket = ++this.generation, current = () => ticket === this.generation;
+    this.emit('TRANSITION');
+    let mediaResult, terminalConfirmed = false;
+    // Observe rejections immediately; a missing/blocked film cannot cancel travel.
+    const media = Promise.resolve().then(play).catch(() => 'fallback').then(r => {mediaResult = r;});
+    try {
+      if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
+      let intent;
+      const raw = this.storage.getItem(key(charId));
+      if (raw) {
+        intent = JSON.parse(raw);
+        const {charId: storedCharId, ...body} = intent;
+        serviceEntryPayload(body);
+        if (storedCharId !== charId || intent.serviceKind !== serviceKind) throw Error('SERVICE_PREVIOUS_ENTRY_PENDING');
+      } else {
+        const {ownership} = await this.request(`/api/ro/agents/${charId}/ownership`);
+        if (!current()) return false;
+        if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
+            ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled) throw Error('SERVICE_OWNER_UNAVAILABLE');
+        const body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};
+        serviceEntryPayload(body); intent = {charId, ...body};
+        this.storage.setItem(key(charId), JSON.stringify(intent));
+        try {
+          await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+        } catch (error) {
+          // Definitive admission failures have no queued operation. Ambiguous
+          // transport failures retain the ID and are reconciled by GET on retry.
+          if ([403,409,422].includes(error.status) && error.message !== 'idempotency_conflict') this.storage.removeItem(key(charId));
+          throw error;
+        }
+      }
+      for (let attempt = 0; attempt < this.attempts && current(); attempt++) {
+        let result;
+        const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
+        try { result = await this.request(commandPath); }
+        catch (error) {
+          if (!current() || error.status !== 404 || attempt !== 0) throw error;
+          // Lost POST before admission: replay the SAME persisted intent once.
+          // Native/Web dedupe keeps it one logical operation even if admission raced.
+          const {charId: ignoredCharId, ...body} = intent;
+          await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+          if (!current()) return false;
+          result = await this.request(commandPath);
+        }
+        const {command} = result;
+        if (!current()) return false;
+        if (command?.commandId !== intent.commandId || command.charId !== charId || command.action !== 'service_enter')
+          throw Error('SERVICE_RECEIPT_MISMATCH');
+        if (command.status === 'REJECTED') {
+          this.storage.removeItem(key(charId)); throw Error(command.reasonCode || 'SERVICE_ENTRY_REJECTED');
+        }
+        if (command.status === 'CONFIRMED') {
+          terminalConfirmed = true;
+          const readback = () => Promise.all([this.request(`/api/${serviceKind.toLowerCase()}`),
+            this.request(`/api/ro/agents/${charId}/controller`)]);
+          const [snapshot, controller] = await readback();
+          if (!current()) return false;
+          if (serviceEntryReady(command, snapshot, intent, controller)) {
+            if (!mediaResult) this.emit('WAITING_MEDIA');
+            await media;
+            if (!current() || mediaResult === 'cancelled') return false;
+            // Arrival can become stale while the video is playing. Re-read before mount.
+            const [latest, latestController] = await readback();
+            if (!current()) return false;
+            if (serviceEntryReady(command, latest, intent, latestController)) {
+              this.emit('READY', {snapshot:latest, receipt:command.receipt, mediaResult}); return true;
+            }
+          }
+        } else if (!['QUEUED','ACCEPTED'].includes(command.status)) throw Error('SERVICE_STATUS_UNKNOWN');
+        this.emit('WAITING_ARRIVAL'); await this.wait(1000);
+      }
+      if (current()) {
+        // A terminal operation is safe to replace on an explicit retry. Never
+        // replace QUEUED/ACCEPTED or a transport-ambiguous operation.
+        if (terminalConfirmed) this.storage.removeItem(key(charId));
+        throw Error('SERVICE_ENTRY_WAIT_TIMEOUT');
+      }
+    } catch (error) { if (current()) this.emit('ERROR', error.message); }
+    finally { if (current()) this.busy = false; }
+    return false;
+  }
+  leave(charId) {
+    // Uncertain/pending entries survive navigation and reload; READY is a settled entry.
+    if (this.state === 'READY') this.storage.removeItem(key(charId));
+    this.detach();
+  }
+}

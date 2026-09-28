@@ -15,32 +15,13 @@ export function closeSurface(){
   activeSurface.surface.remove();activeSurface.host.classList.remove('town-service-open');activeSurface=null;
   window.requestMinimapPaint?.();
 }
-export function openSurface(scene){
+export function openSurface(scene, host){
   closeSurface();
-  document.querySelector('[data-tab="hunt"]:not(.active)')?.click();
-  const host=document.querySelector('.map-window .minimap-wrap');
-  if(!host)throw Error('SERVICE_SURFACE_UNAVAILABLE');
+  if(!host?.isConnected || !host.classList.contains('service-entry-host'))throw Error('SERVICE_SURFACE_UNAVAILABLE');
   const surface=create('div','town-service-surface');surface.append(scene);
   host.classList.add('town-service-open');host.append(surface);activeSurface={surface,scene,host};
   surface.scrollIntoView({block:'nearest'});
-  requestAnimationFrame(()=>{
-    if(activeSurface?.surface!==surface)return;
-    const nav=document.querySelector('#game > nav.tabs');
-    if(!nav||getComputedStyle(nav).position!=='fixed')return;
-    // The restored IA ends with the map. Keep enough scrollable space below
-    // its service surface for the actual fixed navigation; restore on close.
-    const panel=host.closest('.panel');
-    if(panel){activeSurface.paddingPanel=panel;activeSurface.previousPadding=panel.style.paddingBottom;
-      panel.style.paddingBottom=`${Math.max(parseFloat(getComputedStyle(panel).paddingBottom)||0,nav.getBoundingClientRect().height+8)}px`;}
-    const overlap=scene.getBoundingClientRect().bottom-nav.getBoundingClientRect().top+8;
-    if(overlap>0)window.scrollBy({top:overlap,behavior:'instant'});
-  });
   return surface;
-}
-if(typeof document!=='undefined'){
- document.querySelectorAll('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>{if(tab.dataset.tab!=='hunt')closeSurface();}));
- document.addEventListener('visibilitychange',()=>{if(document.hidden)closeSurface();});
- window.addEventListener('pagehide',closeSurface);
 }
 export function displayItem(row){
  const resolved=window.roAssetResolver?.resolveItemAsset(row);
@@ -244,7 +225,7 @@ function roWindowFrame(title, subtitle) {
   close.type = 'button';
   close.title = '關閉';
   close.setAttribute('aria-label', '關閉');
-  close.addEventListener('click', closeSurface);
+  close.addEventListener('click', () => { closeSurface(); window.ServiceEntryContext?.close(); });
   bar.append(close);
   frame.append(bar);
   return frame;

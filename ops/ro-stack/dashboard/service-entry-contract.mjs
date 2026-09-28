@@ -1,0 +1,38 @@
+// SERVICE_ENTER_V1: Native chooses the destination and owns travel/readiness.
+export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA']);
+const int = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
+const uuid = s => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
+export function serviceEntryPayload(body) {
+  if (!body || Object.keys(body).some(k => !['action','commandId','expectedRevision','serviceKind'].includes(k)) ||
+      body.action !== 'service_enter' || !uuid(body.commandId) || !int(body.expectedRevision) ||
+      !SERVICE_KINDS.includes(body.serviceKind)) throw Error('SERVICE_ENTRY_INTENT_INVALID');
+  return {serviceKind: body.serviceKind};
+}
+export function parseServiceEntryReceipt(r) {
+  if (!r || r.operation !== 'SERVICE_ENTER' || r.status !== 'CONFIRMED' || !uuid(r.commandId) ||
+      !SERVICE_KINDS.includes(r.serviceKind) || typeof r.npcName !== 'string' || !r.npcName ||
+      !/^[a-z0-9_]{1,31}$/.test(r.targetMap) || !int(r.x) || !int(r.y) || r.x > 32767 || r.y > 32767 ||
+      !['TELEPORT','WALK_FALLBACK','ALREADY_NEAR'].includes(r.travelMode) || r.ready !== true ||
+      !int(r.resultingRevision, 1)) return null;
+  return r;
+}
+export function serviceEntryReady(command, snapshot, intent, controller) {
+  const r = parseServiceEntryReceipt(command?.receipt);
+  const live = controller?.liveStatus;
+  if (!r || command.commandId !== intent.commandId || command.charId !== intent.charId ||
+      command.action !== 'service_enter' || command.status !== 'CONFIRMED' ||
+      command.resultingRevision !== r.resultingRevision || r.commandId !== intent.commandId ||
+      r.serviceKind !== intent.serviceKind || !snapshot?.consistent || !snapshot.available ||
+      snapshot.charId !== intent.charId || !int(snapshot.revision, r.resultingRevision) ||
+      snapshot.map !== r.targetMap || controller?.charId !== intent.charId ||
+      controller.available !== true || controller.controller !== 'SERVER_AGENT' ||
+      controller.ownershipState !== 'SERVER_AGENT' || controller.agentEnabled !== true ||
+      controller.revision !== snapshot.revision || live?.revision !== snapshot.revision ||
+      live.fresh !== true || live.resident !== true || live.map !== r.targetMap ||
+      live.x !== r.x || live.y !== r.y) return false;
+  const services = r.serviceKind === 'MERCHANT' ? snapshot.shops :
+    r.serviceKind === 'REFINE' ? snapshot.services : [snapshot.service];
+  return Array.isArray(services) && services.some(s => r.serviceKind === 'KAFRA'
+    ? s?.npc === r.npcName && s.map === r.targetMap
+    : s?.npcName === r.npcName && s.targetMap === r.targetMap);
+}

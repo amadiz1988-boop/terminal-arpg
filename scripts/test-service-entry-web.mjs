@@ -1,0 +1,178 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {runInNewContext} from 'node:vm';
+import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import {createServiceMedia, HEIMDALL_ASSETS} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {serveServiceEntryMedia} from '../ops/ro-stack/dashboard/service-entry-media-http.mjs';
+const commandId='123e4567-e89b-42d3-a456-426614174000';
+const body={action:'service_enter',commandId,expectedRevision:20,serviceKind:'MERCHANT'};
+const intent={charId:7,...body};
+const receipt={operation:'SERVICE_ENTER',status:'CONFIRMED',commandId,serviceKind:'MERCHANT',npcName:'Tool Dealer',targetMap:'prt_in',x:126,y:76,travelMode:'TELEPORT',ready:true,resultingRevision:21};
+const command={charId:7,commandId,action:'service_enter',status:'CONFIRMED',resultingRevision:21,receipt};
+const snapshot={charId:7,revision:21,consistent:true,available:true,map:'prt_in',shops:[{npcName:'Tool Dealer',targetMap:'prt_in'}]};
+const controller={charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,liveStatus:{fresh:true,resident:true,revision:21,map:'prt_in',x:126,y:76}};
+const store=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
+const flush=()=>new Promise(r=>setImmediate(r));
+function fixture(overrides={}) {
+  const events=[],requests=[],storage=overrides.storage||store();
+  const request=async(path,options)=>{
+    requests.push({path,options});
+    if(overrides.request){const r=await overrides.request(path,options);if(r!==undefined)return r;}
+    if(path.endsWith('/controller'))return controller;
+    if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
+    if(options?.method==='POST')return {command:{...command,status:'QUEUED',receipt:null}};
+    if(path.includes('/commands/'))return {command};
+    return snapshot;
+  };
+  const session=new ServiceEntrySession({request,storage,newId:()=>commandId,wait:async()=>{},attempts:3,update:(state,detail)=>events.push({state,detail}),...overrides,request});
+  return {session,events,requests,storage,posts:()=>requests.filter(r=>r.options?.method==='POST')};
+}
+test('strict intent carries only serviceKind to Native; rejects client routing and invalid identity',()=>{
+  assert.deepEqual(serviceEntryPayload(body),{serviceKind:'MERCHANT'});
+  for(const extra of [{npcName:'x'},{targetMap:'prontera'},{x:1},{route:[]},{serviceKind:'FARM'},{commandId:''},{expectedRevision:'20'}])
+    assert.throws(()=>serviceEntryPayload({...body,...extra}));
+});
+test('receipt rejects unknown readiness, mode, unsafe revision, wrong operation',()=>{
+  assert.ok(parseServiceEntryReceipt(receipt));
+  for(const change of [{ready:false},{status:'ACCEPTED'},{travelMode:'CLIENT_MOVE'},{resultingRevision:2**54},{x:-1},{operation:'BUY'}])
+    assert.equal(parseServiceEntryReceipt({...receipt,...change}),null);
+});
+for(const serviceKind of ['MERCHANT','REFINE','KAFRA'])for(const travelMode of ['TELEPORT','WALK_FALLBACK','ALREADY_NEAR']) {
+  test(`${serviceKind} accepts authoritative ${travelMode} with matching fresh service`,()=>{
+    const s={...snapshot,services:snapshot.shops,service:{npc:receipt.npcName,map:receipt.targetMap}};
+    assert.equal(serviceEntryReady({...command,receipt:{...receipt,serviceKind,travelMode}},s,{...intent,serviceKind},controller),true);
+  });
+}
+test('receipt identity, revision and destination readback all fail closed',()=>{
+  for(const s of [{...snapshot,charId:8},{...snapshot,revision:20},{...snapshot,consistent:false},{...snapshot,available:false},{...snapshot,map:'prontera'},{...snapshot,shops:[]}])
+    assert.equal(serviceEntryReady(command,s,intent,controller),false);
+  for(const c of [{...command,status:'ACCEPTED'},{...command,charId:8},{...command,commandId:'other'},{...command,resultingRevision:22},{...command,receipt:{...receipt,serviceKind:'KAFRA'}}])
+    assert.equal(serviceEntryReady(c,snapshot,intent,controller),false);
+});
+test('historical arrival is insufficient after movement, stale live state or changed owner',()=>{
+  for(const change of [{x:127},{y:77},{map:'prontera'},{revision:20},{fresh:false},{resident:false}])
+    assert.equal(serviceEntryReady(command,snapshot,intent,{...controller,liveStatus:{...controller.liveStatus,...change}}),false);
+  assert.equal(serviceEntryReady(command,snapshot,intent,{...controller,controller:'CLIENT'}),false);
+});
+test('arrival first waits for ended film; rapid clicks submit once',async()=>{
+  const media=deferred(),f=fixture();const run=f.session.enter('MERCHANT',7,()=>media.promise);
+  assert.equal(await f.session.enter('MERCHANT',7,()=>Promise.resolve('ended')),false);
+  await flush();assert.equal(f.session.state,'WAITING_MEDIA');assert.equal(f.posts().length,1);
+  media.resolve('ended');await run;assert.equal(f.session.state,'READY');
+  assert.deepEqual(JSON.parse(f.posts()[0].options.body),body);
+});
+test('media first stays loading until authoritative arrival; 202 is never ready',async()=>{
+  const gate=deferred();let polls=0;
+  const f=fixture({wait:()=>gate.promise,request:path=>path.includes('/commands/')&&polls++===0?{command:{...command,status:'ACCEPTED',receipt:null}}:undefined});
+  const run=f.session.enter('MERCHANT',7,async()=>'ended');await flush();assert.equal(f.session.state,'WAITING_ARRIVAL');
+  gate.resolve();await run;assert.equal(f.session.state,'READY');
+});
+test('stale arrival after film does not mount',async()=>{
+  let reads=0;const f=fixture({request:path=>path==='/api/merchant'&&++reads>1?{...snapshot,map:'wrong'}:undefined});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+  assert.equal(f.events.some(e=>e.state==='READY'),false);
+});
+test('media fallback still requires authority and then opens service',async()=>{
+  const f=fixture();await f.session.enter('MERCHANT',7,async()=>'fallback');
+  assert.equal(f.session.state,'READY');assert.equal(f.events.at(-1).detail.mediaResult,'fallback');
+});
+test('failed arrival produces service error; explicit retry is a new intent after rejection',async()=>{
+  let reject=true;const f=fixture({request:path=>path.includes('/commands/')&&reject?{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE'}}:undefined});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+  assert.equal(f.storage.getItem('service-entry-pending-7'),null);
+  reject=false;await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');
+});
+test('lost POST response retains command ID; retry GET resolves without another POST',async()=>{
+  let fail=true;const f=fixture({request:(_p,o)=>{if(fail&&o?.method==='POST'){fail=false;throw Error('network');}}});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
+});
+test('lost pre-admission POST replays same persisted ID and body once on 404',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));let missing=true;
+  const f=fixture({storage,request:path=>{if(path.includes('/commands/')&&missing){missing=false;throw Object.assign(Error('command_not_found'),{status:404});}}});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
+  assert.deepEqual(JSON.parse(f.posts()[0].options.body),body);
+});
+test('detached session never mounts or sends cancellation; restored session polls same ID',async()=>{
+  const media=deferred(),f=fixture();const run=f.session.enter('MERCHANT',7,()=>media.promise);await flush();
+  f.session.detach();media.resolve('ended');await run;assert.equal(f.events.some(e=>e.state==='READY'),false);
+  const restored=fixture({storage:f.storage});await restored.session.enter('MERCHANT',7,async()=>'ended');
+  assert.equal(restored.session.state,'READY');assert.equal(restored.posts().length,0);
+  assert.ok([...f.requests,...restored.requests].every(r=>!r.options||JSON.parse(r.options.body).action==='service_enter'));
+});
+test('storage failure prevents POST, while stale admission permits refreshed retry',async()=>{
+  const f=fixture({storage:{getItem:()=>null,setItem:()=>{throw Error('denied');}}});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.posts().length,0);assert.equal(f.session.state,'ERROR');
+  const g=fixture({request:(_p,o)=>{if(o?.method==='POST')throw Object.assign(Error('stale_revision'),{status:409});}});
+  await g.session.enter('MERCHANT',7,async()=>'ended');assert.equal(g.storage.getItem('service-entry-pending-7'),null);
+});
+test('pending identity cannot be replaced by another service or corrupted stored request',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));const f=fixture({storage});
+  await f.session.enter('KAFRA',7,async()=>'ended');assert.equal(f.posts().length,0);assert.equal(f.session.state,'ERROR');
+  storage.setItem('service-entry-pending-7',JSON.stringify({...intent,npcName:'client-chosen'}));
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.posts().length,0);
+});
+class Video extends EventTarget {
+  constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
+  load(){this.loads++;}pause(){}play(){return Promise.resolve();}
+}
+test('narrow A2 media uses one preload and waits for real ended; bounded stall falls back',async()=>{
+  const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:20}});
+  const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
+  assert.equal(await m.play(),'fallback');assert.equal(v.loads,1);assert.equal(v.src,HEIMDALL_ASSETS.video.url);
+});
+test('media load/play rejection and detach settle without affecting server',async()=>{
+  const v=new Video();v.play=()=>Promise.reject(Error('autoplay'));const m=createServiceMedia(v);
+  assert.equal(await m.play(),'fallback');
+  v.play=()=>Promise.resolve();const p=m.play();await flush();m.stop();assert.equal(await p,'cancelled');
+});
+const read=p=>readFileSync(p,'utf8');
+test('route integration isolates real Farm DOM and never selects hunt from service surface',()=>{
+  const shared=read('ops/ro-stack/dashboard/krm-frozen-shared.mjs'),entry=read('ops/ro-stack/dashboard/service-entry.mjs');
+  assert.doesNotMatch(shared,/data-tab="hunt"|\.map-window \.minimap-wrap|visibilitychange/);
+  assert.match(entry,/farm\.replaceWith\(marker\)/);assert.match(entry,/marker\.replaceWith\(farm\)/);
+  for(const module of ['merchant-frozen-ui','refine-frozen-ui','kafra-surface'])assert.match(read(`ops/ro-stack/dashboard/${module}.mjs`),/registerServiceEntry/);
+});
+test('frozen CSS, media compositions, Task/Farm IA and combat source preserved from dispatch SHA',()=>{
+  const base='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
+  const old=p=>execFileSync('git',['show',`${base}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
+  for(const f of ['krm-frozen.css','kafra-ui.css','styles.css'])assert.equal(read(`ops/ro-stack/dashboard/${f}`).replaceAll('\r\n','\n'),old(`ops/ro-stack/dashboard/${f}`));
+  for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine'],['kafra-surface.mjs','export function kafraSurface','export function mountKafra']]){
+    const p=`ops/ro-stack/dashboard/${f}`,a=read(p).replaceAll('\r\n','\n'),b=old(p);
+    assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
+  }
+  const p='ops/ro-stack/dashboard/app.js';let current=read(p).replaceAll('\r\n','\n');
+  current=current.replace("const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);\nwindow.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;\nwindow.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});", "const $ = (s) => document.querySelector(s);")
+    .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    window.ServiceEntryContext?.navigate(button.dataset.tab);','');
+  assert.equal(current,old(p));
+});
+test('existing API admission handles service_enter before generic NPC payload path',()=>{
+  const source=read('ops/ro-stack/dashboard.mjs');
+  assert.ok(source.indexOf("} else if (action === 'service_enter')")<source.indexOf("} else if (action.startsWith('service_')"));
+  assert.match(source,/command\.receipt = parseServiceEntryReceipt/);
+  for(const name of ['ownershipActions','rolloutGatedActions'])assert.match(source.slice(source.indexOf(`const ${name}`),source.indexOf(']);',source.indexOf(`const ${name}`))),/'service_enter'/);
+  const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nasync function queueOwnershipCommand',a);
+  const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
+    sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false});
+  return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
+});
+function http(range,method='GET',pathname=HEIMDALL_ASSETS.video.url,extra={}){
+  const result={},content=Buffer.from('0123456789');
+  result.handled=serveServiceEntryMedia(pathname,content,{writeHead:(status,headers)=>Object.assign(result,{status,headers}),end:body=>result.body=body},{method,headers:{...(range?{range}:{}),...extra}});return result;
+}
+test('exact Heimdall immutable URLs serve correct MIME, length, full GET and HEAD',()=>{
+  const r=http();assert.equal(r.status,200);assert.equal(r.headers['content-type'],'video/mp4');assert.equal(r.headers['content-length'],10);
+  assert.equal(r.headers['cache-control'],'public, max-age=31536000, immutable');assert.equal(http(null,'HEAD').body,undefined);
+  assert.equal(http(null,'GET',HEIMDALL_ASSETS.art.url).headers['content-type'],'image/webp');assert.equal(http(null,'GET','/other.mp4').handled,false);
+});
+test('MP4 bounded, open and suffix ranges return exact 206 bytes and lengths',()=>{
+  for(const [range,want,cr] of [['bytes=2-5','2345','bytes 2-5/10'],['bytes=7-','789','bytes 7-9/10'],['bytes=-3','789','bytes 7-9/10']]){
+    const r=http(range);assert.equal(r.status,206);assert.equal(r.body.toString(),want);assert.equal(r.headers['content-length'],want.length);assert.equal(r.headers['content-range'],cr);
+  }
+  for(const range of ['bytes=99-','bytes=4-2','bytes=-0','bytes=-','bytes=1-2,4-5'])assert.equal(http(range).status,416);
+  assert.equal(http('bytes=1-2','GET',HEIMDALL_ASSETS.video.url,{'if-range':'other'}).status,200);
+});

@@ -1,5 +1,6 @@
+import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
-import {create,zeny,openSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,displayItem} from './krm-frozen-shared.mjs';
+import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,displayItem} from './krm-frozen-shared.mjs';
 
 // The frozen shopSurface composition. Only data, command and status binding differ.
 export function merchantSurface(controller) {
@@ -70,11 +71,11 @@ export function merchantSurface(controller) {
 }
 
 export function mountMerchant(){
-  const tab=document.querySelector('[data-tab="merchant"]');if(!tab)return;
   let scene=null;
   const controller=new MerchantController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
-  tab.addEventListener('click',()=>queueMicrotask(()=>{
-    scene=merchantSurface(controller);openSurface(scene);
+  registerServiceEntry('MERCHANT', {close:closeSurface, mount:({host,snapshot,isCurrent})=>{
+    if(!isCurrent())return;
+    controller.snapshot=snapshot; scene=merchantSurface(controller);openSurface(scene,host);
     void controller.resume().catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});
-  }));
+  }});
 }

@@ -1,0 +1,68 @@
+// DOM lifecycle simulation, not Browser/UI acceptance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+class Element extends EventTarget {
+  constructor(tag){super();this.tag=tag;this.children=[];this.className='';this.dataset={};this.style={};this.hidden=false;this.readyState=3;}
+  get classList(){return {contains:c=>this.className.split(' ').includes(c),add:c=>{if(!this.classList.contains(c))this.className+=` ${c}`;},remove:c=>{this.className=this.className.split(' ').filter(x=>x!==c).join(' ');}};}
+  matches(s){if(s.startsWith('#'))return this.id===s.slice(1);if(s.startsWith('.'))return this.classList.contains(s.slice(1));const m=/^\[data-tab="(.*)"\]$/.exec(s);return m?this.dataset.tab===m[1]:this.tag===s;}
+  querySelector(s){for(const c of this.children){if(c.matches(s))return c;const n=c.querySelector(s);if(n)return n;}return null;}
+  append(...nodes){for(const n of nodes){n.remove();n.parent=this;this.children.push(n);}}
+  remove(){if(this.parent){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null;}}
+  replaceWith(n){const parent=this.parent,i=parent.children.indexOf(this);n.remove();parent.children[i]=n;n.parent=parent;this.parent=null;}
+  replaceChildren(...nodes){for(const n of [...this.children])n.remove();this.append(...nodes);}
+  setAttribute(name,value){this[name]=value;}
+  get isConnected(){let p=this;while(p){if(p.tag==='document')return true;p=p.parent;}return false;}
+  click(){this.dispatchEvent(new Event('click'));}pause(){}load(){}play(){return Promise.resolve();}
+}
+const tick=()=>new Promise(r=>setImmediate(r));
+const source=readFileSync(new URL('../ops/ro-stack/dashboard/service-entry.mjs',import.meta.url),'utf8')
+  .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
+function setup(){
+  const document=new Element('document'),window=new EventTarget(),data=new Map(),posts=[];
+  const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  document.createElement=tag=>new Element(tag);document.createComment=()=>new Element('comment');
+  const farm=new Element('section');farm.id='hunt';farm.className='panel active';const log=new Element('div');log.id='log';farm.append(log);document.append(farm);
+  const panels={},tabs={};
+  for(const kind of ['hunt','merchant','refine','kafra','quests']){
+    const tab=new Element('button');tab.dataset.tab=kind;document.append(tab);tabs[kind]=tab;
+    let panel=kind==='hunt'?farm:new Element('section');panel.id=kind;panel.className='panel';if(kind!=='hunt')document.append(panel);panels[kind]=panel;
+    tab.addEventListener('click',()=>{window.ServiceEntryContext.navigate(kind);for(const p of Object.values(panels))p.classList.remove('active');for(const t of Object.values(tabs))t.classList.remove('active');tab.classList.add('active');panel.classList.add('active');});
+  }
+  window.getServiceEntryIdentity=()=>7;
+  const snapshot={charId:7,revision:21,map:'prt_in',consistent:true,available:true,shops:[{npcName:'Tool Dealer',targetMap:'prt_in'}]};
+  let entryBody;
+  class Session extends ServiceEntrySession{
+    constructor({update}){super({update,storage,newId:()=> '123e4567-e89b-42d3-a456-426614174000',request:async(p,o)=>{
+      if(o){entryBody=JSON.parse(o.body);posts.push(entryBody);return {};}
+      if(p.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
+      if(p.endsWith('/controller'))return {charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,liveStatus:{fresh:true,resident:true,revision:21,map:'prt_in',x:126,y:76}};
+      if(p.includes('/commands/'))return {command:{charId:7,commandId:entryBody.commandId,action:'service_enter',status:'CONFIRMED',resultingRevision:21,receipt:{operation:'SERVICE_ENTER',status:'CONFIRMED',commandId:entryBody.commandId,serviceKind:entryBody.serviceKind,npcName:'Tool Dealer',targetMap:'prt_in',x:126,y:76,travelMode:'TELEPORT',ready:true,resultingRevision:21}}};
+      return snapshot;
+    }});}
+  }
+  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,queueMicrotask,Number,Promise,Map,Error});
+  let mounts=0,closed=0;
+  register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
+  return {document,window,farm,log,panels,tabs,storage,posts,get mounts(){return mounts;},get closed(){return closed;}};
+}
+test('Farm is disconnected throughout service; visibility/PA updates cannot redirect; explicit navigation restores same DOM',async()=>{
+  const f=setup();f.tabs.merchant.click();f.tabs.merchant.click();await tick();
+  assert.equal(f.document.querySelector('#hunt'),null);assert.equal(f.farm.isConnected,false);
+  assert.equal(f.window.ServiceEntryContext.query('#log'),f.log);assert.equal(f.posts.length,1);assert.equal(f.mounts,0);
+  f.window.ServiceEntryContext.restore(7);f.document.dispatchEvent(new Event('visibilitychange'));await tick();
+  assert.equal(f.mounts,0);assert.equal(f.panels.merchant.classList.contains('active'),true);
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
+  f.tabs.quests.click();assert.equal(f.document.querySelector('#hunt'),f.farm);assert.equal(f.farm.isConnected,true);
+  assert.equal(f.panels.quests.classList.contains('active'),true);assert.equal(f.posts.length,1);
+});
+test('pagehide detaches presentation only; persisted pageshow restores same receipt without POST',async()=>{
+  const f=setup();f.tabs.merchant.click();await tick();f.window.dispatchEvent(new Event('pagehide'));await tick();
+  assert.equal(f.mounts,0);assert.equal(f.farm.isConnected,true);assert.ok(f.storage.getItem('service-entry-pending-7'));
+  const show=new Event('pageshow');show.persisted=true;f.window.dispatchEvent(show);await tick();
+  assert.equal(f.farm.isConnected,false);f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(f.mounts,1);assert.equal(f.posts.length,1);
+});

@@ -1,7 +1,8 @@
+import {registerServiceEntry} from './service-entry.mjs';
 import {RefineController} from './refine-session.mjs';
 import {refineRisk} from './refine-contract.mjs';
 import {refineAssets} from './refine-assets.mjs';
-import {create,openSurface,roWindow,forgeFilm,forgeSoundToggle,forgeQuake,forgeSparks,forgeSoundAllowed,forgeVolume,itemIcon,displayItem,FORGE_REACTION,REFINE_UI,REFINE_SOUND} from './krm-frozen-shared.mjs';
+import {create,openSurface,closeSurface,roWindow,forgeFilm,forgeSoundToggle,forgeQuake,forgeSparks,forgeSoundAllowed,forgeVolume,itemIcon,displayItem,FORGE_REACTION,REFINE_UI,REFINE_SOUND} from './krm-frozen-shared.mjs';
 const asset=src=>refineAssets[src]||src;
 
 export function refineSurface(controller){
@@ -138,7 +139,11 @@ export function refineSurface(controller){
   scene.render(controller.state,controller.snapshot,controller.detail);return scene;
 }
 export function mountRefine(){
-  const tab=document.querySelector('[data-tab="refine"]');if(!tab)return;let scene;
+  let scene;
   const controller=new RefineController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
-  tab.addEventListener('click',()=>queueMicrotask(()=>{scene=refineSurface(controller);openSurface(scene);void controller.resume().catch(e=>controller.emit('UNCERTAIN',e.message));}));
+  registerServiceEntry('REFINE', {close:closeSurface, mount:({host,snapshot,isCurrent})=>{
+    if(!isCurrent())return;
+    controller.snapshot=snapshot;scene=refineSurface(controller);openSurface(scene,host);
+    void controller.resume().catch(e=>controller.emit('UNCERTAIN',e.message));
+  }});
 }

@@ -1,0 +1,16 @@
+/* Independent host preserves the approved service container geometry. */
+#merchant, #refine, #kafra { position: relative; }
+.service-entry-host { position: relative; height: clamp(460px, 60vh, 720px); overflow: hidden; background: #050805; border: 1px solid transparent; }
+.service-entry-transition { position: absolute; inset: 0; z-index: 4; background: #000; color: #fff; display: grid; place-content: center; text-align: center; }
+.service-entry-transition[hidden], .service-entry-film[hidden] { display: none; }
+.service-entry-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.service-entry-status, .service-entry-retry { z-index: 1; position: relative; }
+.service-entry-transition:has(.service-entry-film:not([hidden])) .service-entry-status { visibility: hidden; }
+.service-entry-retry { justify-self: center; }
+@media (max-width: 520px) {
+  .service-entry-host { height: 520px; }
+  .service-entry-host[data-service-kind="MERCHANT"] { height: 640px; }
+  .service-entry-host[data-service-kind="KAFRA"] { height: 660px; }
+  #merchant, #refine, #kafra { padding-bottom: 84px; }
+  .service-entry-transition { bottom: 84px; }
+}

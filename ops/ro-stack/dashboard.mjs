@@ -1,3 +1,5 @@
+import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
+import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {
   createHmac,
   createHash,
@@ -1366,6 +1368,7 @@ const ownershipActions = new Set([
     'dialog_select',
     'dialog_input',
   'dialog_close',
+  'service_enter',
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
@@ -1390,6 +1393,7 @@ const rolloutGatedActions = new Set([
   'world_map_teleport',
   'set_saved_town',
   'talk_to_npc',
+  'service_enter',
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
@@ -4002,6 +4006,11 @@ async function getOwnershipCommand(account, charId, commandId) {
       command.receipt = (command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(JSON.parse(decodeHexText(receiptHex)));
     } catch { command.receipt = null; }
   }
+  if (command.action === 'service_enter') {
+    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    try { command.receipt = parseServiceEntryReceipt(JSON.parse(decodeHexText(hex))); }
+    catch { command.receipt = null; }
+  }
   if (isKafraAction(command.action)) {
     const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
     try { command.receipt = parseKafraReceipt(JSON.parse(decodeHexText(hex))); }
@@ -4239,6 +4248,9 @@ async function queueOwnershipCommand(
     if (!Number.isSafeInteger(taskId) || taskId < 0)
       throw new HttpError(422, 'invalid_transition');
     payloadObject = taskId > 0 ? { taskId } : {};
+  } else if (action === 'service_enter') {
+    try { payloadObject = serviceEntryPayload(body); }
+    catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID'); }
   } else if (isKafraAction(action)) {
     try { payloadObject = normalizeKafraPayload(body, Number(account.accountId), charId); }
     catch { throw new HttpError(422, 'KAFRA_INTENT_INVALID'); }
@@ -10118,6 +10130,7 @@ async function serveFile(pathname, response, request) {
   if (!target) return false;
   try {
     const content = await readFile(target);
+    if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
     response.writeHead(200, {
       'content-type':
         mime[extname(target).toLowerCase()] ?? 'application/octet-stream',

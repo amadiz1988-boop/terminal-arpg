@@ -1,5 +1,19 @@
 # 目前狀態
 
+## 2026-09-28 G8L-24 服務入口隔離與 Heimdall 轉場來源候選
+
+服務入口改用獨立 panel；進入時將 Farm DOM 脫離文件，明確離開後還原同一份內容。
+只送出 Native `SERVICE_ENTER_V1` 高階 intent，動畫完成或有界媒體 fallback 後，仍須核對
+CONFIRMED receipt、角色／服務 identity、revision、最新 catalog、live 地圖與座標才掛載封版 UI。
+保留 pending commandId 的重試／session restore，關閉 Browser 不傳送 PA 取消命令。
+Merchant／Refine／Kafra 封版視覺 CSS 與 surface composition、Task／Farm IA、Combat source 保留。
+A2 `9c4f78d0` 的 Heimdall 媒體以窄範圍 semantic port 重用；兩個私有 hash URL 提供
+immutable cache 與 MP4 Range 206，binary 由 Parent 以 private Git `a0937d6` 准入。
+110 項聚焦來源／DOM 模擬測試與 active Web entrypoint 通過；完整 npm test/lint 因此工作樹
+未安裝 vitest/oxlint 而未執行。Browser／Native live／Production 驗收留給 Parent，未宣告 PASS。
+隔離 fixture：`scripts/service-entry-browser-fixture.mjs`；本輪 Production 未修改。
+
+
 ## 2026-09-28 G8L-21 Combat Log 來源修正與隔離驗證
 
 Player Log 從 Native ledger 保留事件 ID 與原始時間，排除索敵、攻擊意圖及重試訊息；
