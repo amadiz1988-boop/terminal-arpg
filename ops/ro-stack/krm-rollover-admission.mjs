@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KRM,krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
-import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption } from './krm-executor-contract.mjs';
+import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
+  verifySealedPayload,verifyHistoryReference } from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
 const serviceAssets=[
@@ -39,15 +40,33 @@ export function verifyKrmCompositeAssetExtension(previous,next) {
   return delta;
 }
 
+// The sealed Hub manifest is governance JSON and is parsed and validated. The
+// listed payload files are opaque bytes and are bound by path, hash and size.
+function inspectSealedHubPackage(root,base,hub) {
+  const manifest=verifyReference(base,hub?.manifest),listed=Array.isArray(manifest?.files)?manifest.files:[];
+  check(hub.schema_version==='krm-hub-package-seal-v1' && hub.manifest.path==='hub-package/manifest.json' &&
+    manifest.mode==='ISOLATED_SOURCE_PACKAGE' && manifest.productionAdmission===false &&
+    manifest.map===hubName && manifest.mapIndex===1990 && Array.isArray(hub.files) &&
+    hub.files.length===listed.length && equal(listed.map(x=>x.path).sort(),[...HUB_FILES].sort()) &&
+    listed.every((r,i)=>hub.files[i]?.path==='hub-package/'+r.path && sameHash(hub.files[i].sha256,r.sha256)),
+    'KRM_PREDECESSOR_HUB_PACKAGE_INVALID');
+  const refs=[reference(root,at(base,hub.manifest.path))];
+  hub.files.forEach((ref,i)=>{
+    verifySealedPayload(base,ref,Number.isSafeInteger(listed[i].bytes)?listed[i].bytes:undefined);
+    refs.push(reference(root,at(base,ref.path)));
+  });
+  return refs;
+}
+
 // Collect exact hash-bound references, including each nested copied history.
 export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transactionId,{testMode=false}={}) {
   const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[];
-  for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{}),
-    ...(b.hub_package?[b.hub_package.manifest,...b.hub_package.files]:[])].filter(Boolean)) {
+  for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{})].filter(Boolean)) {
     verifyReference(base,ref);history.push(reference(root,at(base,ref.path)));
   }
+  if(b.hub_package)history.push(...inspectSealedHubPackage(root,base,b.hub_package));
   if(b.predecessor)for(const ref of [b.predecessor.journal,b.predecessor.lease,b.predecessor.pending,b.predecessor.state,...b.predecessor.history]) {
-    verifyReference(base,ref);history.push(reference(root,at(base,ref.path)));
+    verifyHistoryReference(base,ref);history.push(reference(root,at(base,ref.path)));
   }
   if(b.predecessor)for(const ref of [b.predecessor.journal,...b.predecessor.history]) {
     check(ref.original_path && sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');

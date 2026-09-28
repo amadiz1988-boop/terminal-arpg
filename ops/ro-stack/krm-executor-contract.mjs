@@ -78,6 +78,24 @@ export function verifyReference(root,ref) {
   check(ref && sameHash(hash(at(root,ref.path)),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
   return read(at(root,ref.path));
 }
+// Sealed Hub package payloads (binary map cache, scripts, catalogs) are opaque
+// bytes: exact sealed path, hash and listed size only. The Hub manifest and all
+// other governance references stay parsed JSON evidence via verifyReference.
+const SEALED_HUB_PAYLOAD=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)?hub-package\/(?!manifest\.json$)[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
+export function isSealedHubPayload(p) {
+  return typeof p==='string' && SEALED_HUB_PAYLOAD.test(p) && !p.split('/').some(x=>x==='.'||x==='..');
+}
+export function verifySealedPayload(root,ref,size) {
+  check(ref && isSealedHubPayload(ref.original_path??ref.path),'KRM_SEALED_PAYLOAD_PATH_INVALID');
+  const file=at(root,ref.path);
+  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256) &&
+    (size===undefined || fs.statSync(file).size===size),'KRM_EVIDENCE_HASH_CHANGED');
+  return null;
+}
+// Copied predecessor history: Hub payload bytes by hash, everything else as JSON.
+export function verifyHistoryReference(root,ref) {
+  return isSealedHubPayload(ref?.original_path) ? verifySealedPayload(root,ref) : verifyReference(root,ref);
+}
 export function actualFiles(root,rows) {
   return rows.map(row=>({path:row.path,sha256:fs.existsSync(at(root,row.path))?hash(at(root,row.path)):null}));
 }

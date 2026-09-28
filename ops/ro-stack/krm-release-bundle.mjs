@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
-import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery } from './krm-executor-contract.mjs';
+import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery } from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
@@ -185,7 +185,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     check(p.history.length===proof.predecessor.history.length && p.history.every((r,i)=>
       r.original_path===proof.predecessor.history[i].path && sameHash(r.sha256,proof.predecessor.history[i].sha256)),
       'KRM_PREDECESSOR_HISTORY_BINDING_INVALID');
-    for(const ref of p.history)verifyReference(dir,ref);
+    for(const ref of p.history)verifyHistoryReference(dir,ref);
     const j=verifyReference(dir,p.journal),l=verifyReference(dir,p.lease);
     check(j.status==='APPLIED' && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
       equal(j.lease,l) && l.status==='ACTIVE' && l.owner_task_id===KRM.owner,'KRM_PREDECESSOR_SEAL_INVALID');
