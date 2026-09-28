@@ -7,6 +7,8 @@ import { runInNewContext } from 'node:vm';
 import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { loadCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const buildStart = source.indexOf('async function buildCanonicalFarmRules(');
@@ -28,6 +30,7 @@ class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
 const context = {
+  farmOperations: createFarmOperationLifecycle(), isKafraAction,
   instancesRoot: root, loadCanonicalConfig, resolveFarmExecutionProfile,
   nativeSupplyPolicyCommandEnabled: false,
   readCharacterSavePoint: async () => null, SUPPLY_TOWN_SERVICES: {},

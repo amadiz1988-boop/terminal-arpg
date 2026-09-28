@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const start = source.indexOf('async function queuePlayerWorldMapTeleport(');
@@ -11,6 +12,10 @@ function fixture(supplyAllowed) {
   const commands = [];
   const pendingRelocations = new Map();
   const context = {
+    farmOperations: createFarmOperationLifecycle(),
+    farmSelectionActivation: async (_account, targetMap) => ({
+      commandId: 'map-only-activation', rules: { targetMap },
+    }),
     pendingRelocations,
     relocationRequests: new Set(),
     playerWorldMapProjection: { farmRows: new Map([['tur_dun05', {

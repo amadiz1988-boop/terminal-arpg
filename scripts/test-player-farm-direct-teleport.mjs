@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { scenario } from './test-player-farm-coordinator-classification.mjs';
 
 const account = { accountId: 1, characterId: 2 };
@@ -151,6 +152,7 @@ const queueSource = source.slice(source.indexOf('async function queueOwnershipCo
   source.indexOf('// P2I canonical job-commit transport.'));
 const actualQueue = runInNewContext(`${queueSource}\nqueueOwnershipCommand`, {
   farmOperations: gate, ownershipActions: new Set(['start_farm']), rolloutGatedActions: new Set(),
+  isKafraAction,
   runtimeMode: 'production', commandIdPattern: /^[a-f0-9-]{36}$/, randomUUID, createHash,
   nativeSupplyPolicyCommandEnabled: false,
   buildCanonicalFarmRules: async (_account, payload) => {
