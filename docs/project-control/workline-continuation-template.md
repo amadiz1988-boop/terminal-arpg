@@ -1,10 +1,10 @@
 # WORKLINE_CONTINUATION_TEMPLATE_V1
 
 STATUS: CANONICAL
-REVISION: V1.1 (Baton governance; V1 template identifier retained)
+REVISION: V1.2 (user relay minimization; V1 template identifier retained; Baton contract unchanged)
 
 POLICY AUTHORITY:
-AGENTS.md / PC-DISPATCH-STANDARD-v1.2
+AGENTS.md / PC-DISPATCH-STANDARD-v1.3
 
 PURPOSE:
 Canonical structure for continuing an existing workline
@@ -130,6 +130,8 @@ UI acceptance still requires real Browser evidence when the feature demands it.
 Ask the user to act only for a product decision, credential consent, an external
 human-only step or UI acceptance that cannot be automated lawfully. The user is
 not a command relay or worker-to-worker message bus.
+Section 0B states the compact user reply, the Parent bounded-child rule, and the
+complete return list. Baton ownership stays in Baton Governance Protocol V1.
 
 ```text
 PASSWORD_REQUIRED_FOR_TEST_FIXTURE = NO
@@ -149,6 +151,44 @@ USER_MANUAL_ACTION_REQUIRED = YES / NO
 
 If manual action is required, state why existing authorized automation and
 fixtures cannot complete that step.
+
+---
+
+## 0B. USER_RELAY_MINIMIZATION_V1
+
+Inherit AGENTS.md USER_RELAY_MINIMIZATION_V1.
+
+```text
+USER_FACING = CONCISE
+WORKER_FACING = SUFFICIENTLY_DETAILED
+USER_IS_WORKER_MESSAGE_BUS = NO
+PARENT_OWNS_BOUNDED_CHILD = YES
+```
+
+Continuation prompts keep the full technical contract for the Worker. The user
+receives the compact 【CI-824-TW】 reply. Keep the Worker contract out of the user
+reply unless the user asked, a product or risk decision is required, a major
+failure or Production incident must be explained, or several valid options
+require a user choice.
+
+Worker-to-worker continuation uses OFFER, RECEIVER_ACK, then Project Control
+durable CAS COMMIT. RECEIVER_ACK keeps the original owner and grants the receiver
+no execution authority. Only COMMIT changes owner and increments epoch. Retry uses
+the same HANDOFF_ID and returns the stored result. A missing ACK retains the
+original owner and is reported to the user. Chat delivery is not ACK.
+
+A Parent with fixed product decision, authority and scope dispatches its own
+bounded child for a small Native gap, Web adapter, test contract, release
+provenance, manifest or asset admission, bounded deployment tooling, or isolated
+Browser verification. After Child PASS, the Parent resumes the original task.
+The child requires a formal task or Baton handoff. Child PASS does not close the
+Parent and does not skip Parent evidence or PROJECT_CONTROL_ACK.
+
+Return to Project Control or the user only for: a new product decision; a required
+change to frozen UI; an architecture boundary change; a security boundary change;
+scope expansion; an irreversible or destructive Production or database decision;
+a source-authority conflict; a choice among valid product options; explicit human
+visual or gameplay acceptance; a Worker handoff that cannot obtain ACK.
 
 ---
 
@@ -824,6 +864,9 @@ PLAYER_FLOW_EQUIVALENCE
 
 ```text
 TEMPLATE = WORKLINE_CONTINUATION_TEMPLATE_V1
+REVISION = V1.2
+USER_RELAY_MINIMIZATION = V1
+BATON_CONTRACT = UNCHANGED
 ```
 
 No silent semantic change. Future substantive change:

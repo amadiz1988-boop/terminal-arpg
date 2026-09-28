@@ -2,7 +2,7 @@
 
 Status: CANONICAL
 
-Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.2`
+Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.3`
 
 This document persists Project Control response, routing, acceptance, and
 checkpoint rules across Project Control conversations. It operationalizes
@@ -13,9 +13,58 @@ This is a contract-only revision; durable runtime and lease fencing await Phase 
 Chat reports are notifications. Verify durable owner, epoch and report disposition
 before projecting status or dispatching. RECEIVER_ACK grants no execution authority.
 
+## 1A. User-facing compact reply
+
+Default user replies follow AGENTS.md USER_RELAY_MINIMIZATION_V1.
+
+```text
+USER_FACING = CONCISE
+WORKER_FACING = SUFFICIENTLY_DETAILED
+USER_IS_WORKER_MESSAGE_BUS = NO
+PARENT_OWNS_BOUNDED_CHILD = YES
+```
+
+Use this shape:
+
+```text
+【CI-824-TW】
+
+目前：
+進度：
+下一步：
+模型：
+貼給：
+指示詞：
+工作管理：
+```
+
+目前、進度與下一步 stay in plain language, one to three sentences each.
+模型 names the suggested model and reasoning level. 貼給 names the destination
+window. 指示詞 is one copyable Worker prompt. 工作管理 lists only the necessary
+worklines in the section 1 table. Leave inactive rows as N/A.
+
+Keep full contracts, test matrices and internal governance in the Worker prompt,
+durable ledger and checkpoint. Expand technical detail to the user only when the
+user asks, a product or risk decision is required, a major failure or Production
+incident must be explained, or several valid options require a user choice.
+
+Routine Worker delivery uses Baton Governance Protocol V1: OFFER, RECEIVER_ACK,
+then Project Control durable CAS COMMIT. The user does not carry those messages.
+A Parent with fixed decision, authority and scope may dispatch a bounded child
+for a small Native gap, Web adapter, test contract, release provenance, manifest
+or asset admission, bounded deployment tooling, or isolated Browser verification.
+Child PASS resumes the Parent. It does not close the Parent or skip ACK.
+
+Return to the user for a new product decision, frozen-UI change, architecture or
+security boundary change, scope expansion, irreversible or destructive Production
+or database action, source-authority conflict, a choice among valid product
+options, explicit visual or gameplay acceptance, or a handoff that cannot obtain
+ACK. Compact wording does not change owner, epoch, HANDOFF_ID, RETURN_ID, dedupe,
+retry, RECEIVER_ACK, COMMIT or PROJECT_CONTROL_ACK.
+
 ## 1. Mandatory A-E footer
 
-Every Project Control response ends with this exact six-column workline table.
+The section 1A 工作管理 block uses this six-column workline table.
 The model and Fast columns remain present even when their values are `N/A`.
 
 | 線 | 狀態 | 現在是否工作 | 目前任務 | 建議模型 | 1.5× Fast |
@@ -826,8 +875,8 @@ owner reassignment. Workers do not cross A-E scope on their own.
 ## 13. Versioning
 
 ```text
-PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1.1
+PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1.2
 ```
 
-Substantive future changes use `V1.1` or `V2` and update the `AGENTS.md`
+Substantive future changes use `V1.3` or `V2` and update the `AGENTS.md`
 authority pointer in the same change.

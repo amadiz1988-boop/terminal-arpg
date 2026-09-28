@@ -436,3 +436,18 @@ Production fence 啟用；第 2 節第 6 點的平台驗證仍是未來 activati
 與 [Microsoft MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw)。
 API 文件與 process-crash 測試不當作突然斷電測試結果。
 Phase 2B、正式通道接線、active task cutover 與 Production acceptance 仍需獨立授權。
+
+## 13. User relay compatibility
+
+USER_RELAY_MINIMIZATION_V1 只約束 Project Control 對使用者的回覆長度，以及例行訊息由誰傳遞。
+它不修改第 4 到第 7 節。
+
+OFFER 與 RECEIVER_ACK 保留原 owner。只有 Project Control durable CAS COMMIT 轉移 ownership 並增加 epoch。
+FINAL_RETURN 仍等待 durable PROJECT_CONTROL_ACK。DECISION_REQUEST 仍保留 owner。
+Chat 仍只作通知。HANDOFF_ID、RETURN_ID、dedupe、retry、ACTIVE_BATON_OWNER_COUNT 與 PASS manifest 維持原契約。
+
+無法取得 RECEIVER_ACK 時，handoff 停留在原 owner，並依 USER_RELAY_MINIMIZATION_V1 回報使用者。
+這不構成 CANCEL，也不建立第二個 owner。
+
+Parent 對已確定產品決策、authority 與 scope 的 bounded child 派工，仍須建立正式 task 或完成本協議 handoff。
+Child PASS 不關閉 Parent，也不略過 Parent evidence 與 PROJECT_CONTROL_ACK。

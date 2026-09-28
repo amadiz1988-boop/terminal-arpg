@@ -26,7 +26,7 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 
 ## Project Control Dispatch Standard
 
-版本：`PC-DISPATCH-STANDARD-v1.2`
+版本：`PC-DISPATCH-STANDARD-v1.3`
 
 完整的 Project Control 回覆、A～E 狀態表、模型／Fast 欄位、平行派工、
 Browser acceptance、真實使用者 evidence 與 Git checkpoint 操作規則，見
@@ -41,11 +41,47 @@ commit 轉移 ownership 並增加 epoch。FINAL_RETURN 需 durable PC ACK 才可
 DECISION_REQUEST 保留 owner，依明列的合法獨立步驟繼續。Chat 僅作通知。
 `ACTIVE_BATON_OWNER_COUNT = 1` 適用於每個非 terminal task，terminal task 為 0。
 現行 response protocol 與兩份 workline template 的 Baton 修訂版為 V1.1，
-檔名維持原路徑；模板識別符 V1 保留為相容入口。
+使用者轉述精簡的附加修訂為 V1.2。檔名維持原路徑；模板識別符 V1 保留為相容入口。
+Baton 狀態機、ACK、COMMIT、dedupe 與 retry 不因精簡使用者回覆而改變。
+
+### USER_RELAY_MINIMIZATION_V1
+
+```text
+USER_FACING = CONCISE
+WORKER_FACING = SUFFICIENTLY_DETAILED
+USER_IS_WORKER_MESSAGE_BUS = NO
+PARENT_OWNS_BOUNDED_CHILD = YES
+```
+
+正常的 Project Control 使用者回覆只包含：任務做到哪、目前進度、下一步、建議模型、貼到哪個工作視窗、一份可直接貼上的 Worker 指示詞、簡短工作管理狀態。
+
+預設把完整工程 contract、測試矩陣與內部治理正文留在 Worker prompt、durable ledger 與 checkpoint。下列情況才對使用者展開技術內容：使用者明確要求、需要產品決策、需要核准風險、重大失敗或 Production 事故、多個方案必須由使用者選擇。
+
+使用者回覆固定使用：
+
+```text
+【CI-824-TW】
+
+目前：
+進度：
+下一步：
+模型：
+貼給：
+指示詞：
+工作管理：
+```
+
+工作管理只列必要工作線。A～E 六欄、模型與 1.5× Fast 留在這個區塊；沒有活動的列填 N/A。指示詞外層 Header 與 Footer 仍放 destination、模型與 Fast，三者不進入 Worker prompt 本體。
+
+例行工作在 Worker 之間傳遞時，使用 Baton Governance Protocol V1：OFFER、RECEIVER_ACK，再由 Project Control durable CAS COMMIT。RECEIVER_ACK 保留原 owner。只有 COMMIT 轉移 ownership 並增加 epoch。無法取得 ACK 時保留原 owner，並把該 handoff 回報使用者。
+
+產品決策、authority 與 scope 都已確定時，Parent Worker 可自行派 bounded child。允許的 child 範圍是小型 Native 缺口、Web adapter、測試契約、release provenance、manifest 或 asset admission、bounded deployment tooling、isolated Browser 驗證。Child PASS 後 Parent 依原任務續作。Child 的 task 或 handoff 仍走 Baton，Child PASS 不關閉 Parent，也不略過 Parent evidence 與 PROJECT_CONTROL_ACK。
+
+回到 Project Control 或使用者的事項限於：新產品決策、已封版 UI 必須改變、architecture boundary 改變、security boundary 改變、scope expansion、不可逆或 destructive Production／DB 決策、source authority 衝突、多個合理產品方案需選擇、明確要求使用者目視或 gameplay 驗收、Worker-to-Worker handoff 最終無法取得 ACK。
 
 最重要鐵律：
 
-- 每次 Project Control 回覆底部固定附 A～E 六欄工作表，模型與 1.5× Fast 欄位不得省略。
+- 使用者回覆使用 `USER_RELAY_MINIMIZATION_V1`。工作管理保留 A～E 六欄、模型與 1.5× Fast；完整 contract 留在 Worker 指示與 durable evidence。
 - 每份派工固定使用外層 Header → 單一可複製 Worker prompt → 外層 Footer；三行 destination/model/Fast 不得進入 prompt 本體，Header/Footer 必須一致。
 - 沒有正式派工不得標 `WORKING`；FINAL_RETURN 待 ACK 顯示 `WAITING / RETURN_PENDING`，以 durable PC ACK 的 terminal disposition 判定 `CLOSED`。DECISION_REQUEST 依明列 continuation 與 durable state 判定。
 - 平行施工以不發生 file、runtime、fixture、Browser session、deploy collision 為前提。

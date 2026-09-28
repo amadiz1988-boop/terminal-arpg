@@ -1,10 +1,10 @@
 # WORKLINE_DISPATCH_TEMPLATE_V1
 
 STATUS: CANONICAL
-REVISION: V1.1 (Baton governance; V1 template identifier retained)
+REVISION: V1.2 (user relay minimization; V1 template identifier retained; Baton contract unchanged)
 
 POLICY AUTHORITY:
-AGENTS.md / PC-DISPATCH-STANDARD-v1.2
+AGENTS.md / PC-DISPATCH-STANDARD-v1.3
 
 PURPOSE:
 Canonical structure for starting a new Project Control workline.
@@ -57,6 +57,42 @@ Do not use manual Player login or passwords as default test prerequisites;
 follow `docs/testing-fixture-policy.md` and retain real Browser acceptance
 where required. Stop for the canonical `PC_STOP_*` conditions or an immediate
 Production safety halt, not for routine same-scope blockers.
+
+---
+
+## 0B. USER_RELAY_MINIMIZATION_V1
+
+This dispatch inherits AGENTS.md USER_RELAY_MINIMIZATION_V1.
+
+```text
+USER_FACING = CONCISE
+WORKER_FACING = SUFFICIENTLY_DETAILED
+USER_IS_WORKER_MESSAGE_BUS = NO
+PARENT_OWNS_BOUNDED_CHILD = YES
+```
+
+The copyable Worker prompt remains the full technical contract. Project Control's
+message to the user uses the compact 【CI-824-TW】 form and does not paste this
+contract by default. Header and Footer stay outside the Worker prompt.
+
+Routine delivery between Workers uses Baton Governance Protocol V1:
+OFFER, then RECEIVER_ACK, then Project Control durable CAS COMMIT.
+RECEIVER_ACK keeps the original owner. Only COMMIT changes owner and increments
+epoch. A missing ACK keeps the original owner and is reported to the user.
+The user does not copy routine results between Workers.
+
+When product decision, authority and scope are already fixed, the Parent Worker
+dispatches a bounded child for a small Native gap, Web adapter, test contract,
+release provenance, manifest or asset admission, bounded deployment tooling, or
+isolated Browser verification. Child PASS resumes the Parent task. The child uses
+a formal task or Baton handoff. Child PASS does not close the Parent and does not
+skip Parent evidence or PROJECT_CONTROL_ACK.
+
+Return to Project Control or the user only for a new product decision, a required
+change to frozen UI, an architecture or security boundary change, scope expansion,
+an irreversible or destructive Production or database decision, a source-authority
+conflict, a choice among valid product options, explicit human visual or gameplay
+acceptance, or a Worker handoff that cannot obtain ACK.
 
 ---
 
@@ -940,6 +976,9 @@ CONTEXT_BUDGET_VIOLATION =
 
 ```text
 TEMPLATE = WORKLINE_DISPATCH_TEMPLATE_V1
+REVISION = V1.2
+USER_RELAY_MINIMIZATION = V1
+BATON_CONTRACT = UNCHANGED
 ```
 
 No silent semantic change. Future substantive change:
