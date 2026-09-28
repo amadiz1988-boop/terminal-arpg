@@ -85,6 +85,24 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
         check(x.backup_path && sameHash(hash(at(root,x.backup_path)),x.preimage_sha256),'KRM_PREDECESSOR_PAYLOAD_BACKUP_CHANGED');
     }
   }
+  const recoveryRoot=tx+'/operational-recovery/',attemptFile=at(root,recoveryRoot+'attempt.json');
+  if(fs.existsSync(attemptFile)) {
+    const resultFile=at(root,recoveryRoot+'result.json'),generationFile=at(root,recoveryRoot+'generation.json');
+    check(fs.existsSync(resultFile) && fs.existsSync(generationFile) &&
+      !fs.existsSync(at(root,recoveryRoot+'failure.json')),'KRM_PREDECESSOR_RECOVERY_UNRESOLVED');
+    const attempt=reference(root,attemptFile),result=reference(root,resultFile),generation=reference(root,generationFile);
+    const a=read(attemptFile),r=read(resultFile),g=read(generationFile);
+    check(a.schema_version==='krm-operational-recovery-attempt-v1' &&
+      r.schema_version==='krm-operational-recovery-result-v1' &&
+      g.schema_version==='krm-runtime-generation-v1' &&
+      [a,r,g].every(x=>x.transaction_id===transactionId && x.lease_id===lease.lease_id &&
+        sameHash(x.bundle_sha256,bundleHash) && x.fencing_generation===lease.fencing_generation) &&
+      a.journal_revision===j.revision && equal(a.stages,j.stages) && a.max_sequences===1 &&
+      equal(r.attempt,attempt) && equal(r.generation,generation) &&
+      g.runtime_generation_id===a.runtime_generation_id && r.runtime_generation_id===a.runtime_generation_id &&
+      equal(g.original_native_stage,j.stages.native),'KRM_PREDECESSOR_RECOVERY_INVALID');
+    history.push(attempt,result,generation);
+  }
   if(b.predecessor) {
     const completeFile=at(root,tx+'/handoff.complete.json'),complete=read(completeFile),intent=verifyReference(root,j.handoff);
     history.push(j.handoff,reference(root,completeFile));
@@ -138,6 +156,9 @@ export function inspectRolloverPredecessor(root,manifest) {
   assertFiles(root,[...b.native,...b.files,...(b.config||[])]);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
   history.push(...inspectAppliedRolloverHistory(root,b,j,lease,spec.bundle_sha256,spec.transaction_id));
+  if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
+    history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
+    history.some(r=>r.path===tx+'/operational-recovery/generation.json'),'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED');
   const assetDelta=inspectRolloverAssetDelta(b.files,manifest.files);
   const rollback=verifyReference(root,j.rollback);history.push(j.rollback);
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_PREDECESSOR_ROLLBACK_INVALID');

@@ -7,7 +7,7 @@ import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { fixture } from './krm-executor-fixture.mjs';
 const tx=f=>at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
 const run=(f,action='apply',more={})=>executeKrm({...f.opts,action,...more});
-const once=f=>{assert.deepEqual(f.calls.sql,[1,1,1]);for(const s of ['native','assets','web'])assert.equal(f.calls[s],1,s);assert.equal(f.calls.start,1);};
+const once=f=>{assert.deepEqual(f.calls.sql,f.sqlState.map(()=>1));for(const s of ['native','assets','web'])assert.equal(f.calls[s],1,s);assert.equal(f.calls.start,1);};
 
 test('clean apply, one finalize, lease release, closed drift and historical evidence retained',async()=>{
   const f=fixture();assert.equal((await run(f)).result,'APPLIED_AWAITING_ACCEPTANCE');once(f);
@@ -103,7 +103,7 @@ for(const published of [false,true])test('lease claim partial survives recovery 
 test('preflight failure before mutation leaves runtime, lease and state unchanged',async()=>{
   const f=fixture(),before=hash(at(f.root,STATE));f.runtime.counts.map=2;
   await assert.rejects(run(f),/SINGLE_RUNTIME_REQUIRED/);assert.equal(hash(at(f.root,STATE)),before);
-  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.deepEqual(f.calls.sql,[0,0,0]);
+  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.deepEqual(f.calls.sql,f.sqlState.map(()=>0));
 });
 test('Native interruption never starts a second runtime or retries unknown replacement',async()=>{
   const f=fixture();f.failNative=true;await assert.rejects(run(f),/NATIVE_INTERRUPTION/);

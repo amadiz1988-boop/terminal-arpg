@@ -6,12 +6,17 @@ import { executeKrm,executorGate } from '../krm-release-executor.mjs';
 import { rolloverFixture,fixture as regularFixture } from './krm-executor-fixture.mjs';
 import { at,read,hash,writeNew,atomic,STATE,verifyKrmFinalReceipt,reference } from '../krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
+import { KRM } from '../krm-release-identity.mjs';
 
 async function fixture(t) {const f=await rolloverFixture();t.after(f.restoreSpec);return f;}
 const tx=f=>at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
 const crash=name=>async point=>{if(point===name)throw Error('CRASH:'+name);};
 const immutable=f=>[f.successorBundle.predecessor.journal,...f.successorBundle.predecessor.history]
   .forEach(r=>assert.equal(hash(at(f.root,r.original_path)),r.sha256));
+async function withPredecessorSql(fn) {
+  const current=KRM.sql;KRM.sql=current.slice(0,3);
+  try{return await fn();}finally{KRM.sql=current;}
+}
 
 test('rollover preserves predecessor and lease, adopts SQL/assets, config precedes native and finalizes',async t=>{
   const f=await fixture(t),base=f.opts.adapterFactory,seen=[];
@@ -23,7 +28,7 @@ test('rollover preserves predecessor and lease, adopts SQL/assets, config preced
   const r=await executeKrm({...f.opts,action:'rollover'});
   assert.equal(r.result,'APPLIED_AWAITING_ACCEPTANCE');assert.equal(r.fencing_generation,1);
   assert.equal(r.lease_id,f.oldJournal.lease.lease_id);assert.deepEqual(seen,['native','web']);
-  assert.deepEqual(f.calls.sql,[1,1,1]);assert.equal(f.calls.assets,1);assert.equal(f.calls.web,2);
+  assert.deepEqual(f.calls.sql,[1,1,1,1]);assert.equal(f.calls.assets,1);assert.equal(f.calls.web,2);
   assert.equal(read(at(f.root,KRM_LEASE)).transaction_id,f.opts.transactionId);immutable(f);
   const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
   assert.equal(done.result,'FINALIZED');assert.equal(read(at(f.root,STATE)).production_drift,'CLOSED');
@@ -35,9 +40,9 @@ test('rollover preserves predecessor and lease, adopts SQL/assets, config preced
 for(const point of ['intent','bundle','journal','lease','pending','state','complete'])test('handoff crash resumes at '+point,async t=>{
   const f=await fixture(t);
   await assert.rejects(executeKrm({...f.opts,action:'rollover',afterDurable:crash('rollover:'+point)}),/CRASH/);
-  immutable(f);assert.deepEqual(f.calls.sql,[1,1,1]);assert.equal(f.calls.native,1);
+  immutable(f);assert.deepEqual(f.calls.sql,[1,1,1,0]);assert.equal(f.calls.native,1);
   const r=await executeKrm({...f.opts,action:'resume'});assert.equal(r.fencing_generation,1);
-  assert.deepEqual(f.calls.sql,[1,1,1]);assert.equal(f.calls.assets,1);assert.equal(f.calls.native,2);immutable(f);
+  assert.deepEqual(f.calls.sql,[1,1,1,1]);assert.equal(f.calls.assets,1);assert.equal(f.calls.native,2);immutable(f);
 });
 
 for(const point of ['intent:config','config:file:0','config:file:1'])test('ambiguous config stops without replay '+point,async t=>{
@@ -71,7 +76,7 @@ test('both executor locks exclude concurrent old and successor execution before 
   const f=await fixture(t);
   await assert.rejects(executeKrm({...f.opts,action:'rollover',afterDurable:async point=>{
     if(point==='rollover:intent') {
-      await assert.rejects(executeKrm({...f.oldOpts,action:'resume'}),/KRM_EXECUTOR_BUSY/);
+      await assert.rejects(withPredecessorSql(()=>executeKrm({...f.oldOpts,action:'resume'})),/KRM_EXECUTOR_BUSY/);
       await assert.rejects(executeKrm({...f.opts,action:'rollover'}),/KRM_EXECUTOR_BUSY/);
       throw Error('CRASH');
     }
@@ -81,10 +86,11 @@ test('both executor locks exclude concurrent old and successor execution before 
 test('handoff rebind fences cached predecessor ownership and payload gate',async t=>{
   const f=await fixture(t),base=f.opts.adapterFactory;
   let oldContext;
-  await executeKrm({...f.oldOpts,action:'resume',adapterFactory:ctx=>{oldContext=ctx;return base(ctx);}});
+  await withPredecessorSql(()=>executeKrm({...f.oldOpts,action:'resume',adapterFactory:ctx=>{oldContext=ctx;return base(ctx);}}));
   await executeKrm({...f.opts,action:'rollover'});
   assert.throws(()=>oldContext.assertOwned(),/KRM_LEASE_NOT_OWNED/);
-  assert.throws(()=>executorGate({root:f.root,transactionId:f.oldOpts.transactionId,phase:'web',owner:f.opts.owner,testMode:true}),/KRM_LEASE_NOT_OWNED/);
+  await withPredecessorSql(()=>assert.throws(()=>executorGate({root:f.root,transactionId:f.oldOpts.transactionId,
+    phase:'web',owner:f.opts.owner,testMode:true}),/KRM_LEASE_NOT_OWNED/));
   immutable(f);
 });
 
@@ -184,7 +190,7 @@ test('successor rollover uses real PowerShell gate and payload with numeric fenc
     }
   }});
   assert.ok(gateSeen);assert.equal(applied.result,'APPLIED_AWAITING_ACCEPTANCE');
-  assert.deepEqual(f.calls.sql,[1,1,1]);assert.equal(f.calls.native,2);
+  assert.deepEqual(f.calls.sql,[1,1,1,1]);assert.equal(f.calls.native,2);
   assert.equal(f.calls.assets,1);assert.equal(f.calls.web,1); // precursor adapter calls only
   assert.equal(fs.existsSync(at(tx(f),'payload/assets')),false);
   assert.equal(read(at(tx(f),'stages/assets.json')).actual.reused_from.transaction_id,f.oldOpts.transactionId);

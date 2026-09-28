@@ -3,11 +3,11 @@
   "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
   "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
   "owner": "F｜M1 KRM Service Release",
-  "tooling_ref": "refs/heads/codex/krm-service-release-v2",
+  "tooling_ref": "refs/heads/codex/krm-successor04-tooling-v1",
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
-    "release_ref": "refs/heads/codex/krm-postdeploy-recovery-v1",
-    "accepted_source_sha": "783e9e87caff92f2d0a9ad374fd4951d4ffc9c8d"
+    "release_ref": "refs/heads/codex/krm-acceptance-fix-v1",
+    "accepted_source_sha": "909bda7856ffbe87da5314a9ef549923b61f5cc7"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
@@ -641,18 +641,18 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_KRM_LINKED_RECOVERY_G8L24_G8L25",
+    "authorization": "CI824_KRM_SUCCESSOR04_GOVERNED_RELEASE_V1",
     "predecessor": {
-      "transaction_id": "CI824_KRM_SUCCESSOR_20260928_02",
-      "bundle_sha256": "83AB8C7973E694754016731F0962AFB81D33525C53FA50D6CAA709FAE9895CCD",
-      "journal_revision": 9,
+      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260928_03",
+      "bundle_sha256": "2B03125875C707BEED69B7D42658D226EA34A245FEC356CCBF023BA6D46DB1CE",
+      "journal_revision": 10,
       "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
       "release": {
-        "web_sha": "42f2bd5d1035566ff9113c81fd3a3cbe954037f9",
-        "native_sha": "336b19bd0893eb16727f120d0058abc90e194d91",
-        "asset_sha": "389dc9f9c37d62f76eacfdbba83a8d3a9bff1fad"
+        "web_sha": "783e9e87caff92f2d0a9ad374fd4951d4ffc9c8d",
+        "native_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
+        "asset_sha": "2ce7a69f6b2c5b99886656683431b8faeb8b8963"
       },
-      "journal_sha256": "947F78286A65FC4ED8BAB73D48176D324D8A57A2B5332778AA00FB3B2D0FD6AC"
+      "journal_sha256": "B0542FEB1DBBD9A6088CC085826D93832D52B568C648E7B6A4857DA78DC11ABE"
     },
     "config": {
       "path": "ops/ro-stack/stack.config.psd1",
@@ -676,7 +676,8 @@
         "path": "C:/Users/Administrator/.codex/artifacts/ci824-krm-service-assets-fresh-20260928/krm/v1/manifest/manifest.json",
         "sha256": "529b07ff0cbfc396d5c9368edcef656e3e5d9e5d40a136c96fd56154afe3c3f9"
       }
-    }
+    },
+    "native_mode": "ADOPT"
   },
   "native_build": {
     "schema_version": 1,
@@ -798,5 +799,40 @@
       "tools/pa-command-contract/test-combat-observation.py",
       "tools/pa-command-contract/test-combat-observation-sql.py"
     ]
+  },
+  "native_build_reuse": {
+    "schema_version": "krm-native-build-reuse-v1",
+    "native_sha": "8629a2462aec3effd3a63997d6dd00322975149d",
+    "build_receipt_sha256": "D0CC9B7F0DC17E9681AA9AE69C95D82093B61D637CF9476A1CF42F05C412D9E2",
+    "tooling_root": "C:/Users/Administrator/.codex/worktrees/krm-service-release/terminal-arpg",
+    "tooling": {
+      "git_sha": "03a454471644558ae9cb1cc6d46ec793ca158e5d",
+      "ref": "refs/heads/codex/krm-service-release-v2",
+      "source_tree_state": "CLEAN",
+      "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+      "pushed_sha": "03a454471644558ae9cb1cc6d46ec793ca158e5d",
+      "files": [
+        {
+          "path": "scripts/build-native-candidate.py",
+          "sha256": "7D306B93F484BEC84C9F078EBB4C456209943695D0B09E6FEACA863022A69058",
+          "source_blob_oid": "06d132964e1c179af3b77a1bcfb01862984b1101"
+        },
+        {
+          "path": "scripts/test-krm-native-release.ps1",
+          "sha256": "DA7562ED9AA26185A6280ABCE6CC9B7067841ACE3CBE8A651B1AAADED63576AE",
+          "source_blob_oid": "6221d94cd123fec50211219e80e054ca2de3ee00"
+        },
+        {
+          "path": "scripts/krm-native-restart-contract.ps1",
+          "sha256": "C161414A281C843458885C3B3DCC544A87806BA6DCBB8A8249C5A9374CF610AD",
+          "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25"
+        },
+        {
+          "path": "docs/project-control/ci824-krm-release-contract.json",
+          "sha256": "9794E0812C3A416EDD597C0CE61D07362A67DF78C97D7E9D007DF592E04CD34F",
+          "source_blob_oid": "b6455353c8a8fc74aaae166b9f9840ed21d1898f"
+        }
+      ]
+    }
   }
 }

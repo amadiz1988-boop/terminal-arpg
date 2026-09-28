@@ -307,6 +307,7 @@ async function factory(input,injection) {
     owned();need(!fs.existsSync(target),'KRM_NATIVE_CHILD_RECEIPT_EXISTS');fs.renameSync(temporary,target);
   };
   const applyNative=async()=>{
+    need(bundle.native_mode!=='ADOPT','KRM_ADOPTED_NATIVE_MUTATION_FORBIDDEN');
     need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     const additiveReady=async()=>{if(bundle.sql.length>3)for(let i=0;i<bundle.sql.length;i++)
       need((await inspectSql(i)).state==='AFTER','KRM_NATIVE_SQL_NOT_READY');};

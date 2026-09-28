@@ -4,12 +4,14 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { KRM,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
+import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
 export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
-  ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT':s==='assets'&&!b.asset_delta);
+  ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT':
+    s==='native'?b.native_mode==='ADOPT':s==='assets'&&!b.asset_delta);
 export const phaseRows = (b,s) => s==='native'?b.native:s==='config'?b.config:
   b.files.filter(r=>(s==='assets')===(r.source_class==='PRIVATE_ASSET_RELEASE') &&
     (s!=='assets' || !b.asset_delta || b.asset_delta.added.some(x=>x.path===r.path)) &&
@@ -101,8 +103,56 @@ export function predecessorEvidence(bundle,base,ref) {
   check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
   return {value:verifyReference(base,matches[0]),ref:matches[0]};
 }
+export function predecessorNativeRecovery(bundle,base) {
+  const p=bundle.predecessor;
+  check(p && bundle.native_mode==='ADOPT','KRM_NATIVE_ADOPTION_NOT_AUTHORIZED');
+  const prefix='.local/ro-stack/krm-transactions/'+p.transaction_id+'/operational-recovery/';
+  const get=name=>{
+    const matches=p.history.filter(r=>r.original_path===prefix+name);
+    check(matches.length===1,'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED:'+name);
+    return {ref:matches[0],value:verifyReference(base,matches[0])};
+  };
+  const attempt=get('attempt.json'),result=get('result.json'),generation=get('generation.json');
+  const j=verifyReference(base,p.journal),g=generation.value,a=attempt.value,r=result.value;
+  check(j.status==='APPLIED' && j.revision===10 && j.stages.native &&
+    a.schema_version==='krm-operational-recovery-attempt-v1' &&
+    r.schema_version==='krm-operational-recovery-result-v1' &&
+    g.schema_version==='krm-runtime-generation-v1' &&
+    [a,r,g].every(x=>x.transaction_id===p.transaction_id &&
+      sameHash(x.bundle_sha256,p.bundle_sha256) && x.lease_id===j.lease.lease_id &&
+      x.fencing_generation===j.lease.fencing_generation) &&
+    a.journal_revision===10 && a.max_sequences===1 && equal(a.stages,j.stages) &&
+    r.attempt.path===attempt.ref.original_path && sameHash(r.attempt.sha256,attempt.ref.sha256) &&
+    r.generation.path===generation.ref.original_path && sameHash(r.generation.sha256,generation.ref.sha256) &&
+    r.runtime_generation_id===a.runtime_generation_id && g.runtime_generation_id===a.runtime_generation_id &&
+    equal(g.original_native_stage,j.stages.native) && equal(g.stale_state,a.stale_state) &&
+    ['login','char','map'].every(n=>{
+      const x=g.services?.[n],row=bundle.native.find(y=>y.path.endsWith('/'+n+'-server.exe'));
+      return Number.isSafeInteger(x?.pid) && x.pid>0 && x.pid===g.runtime?.pids?.[n] &&
+        x.start_time===g.runtime?.processes?.[n]?.started_at &&
+        path.resolve(x.exe_path||'').toLowerCase()===path.resolve(g.runtime.processes[n].executable_path||'').toLowerCase() &&
+        sameHash(x.exe_hash,row?.sha256) && sameHash(x.config_identity,bundle.config_identity_sha256);
+    }),'KRM_NATIVE_RECOVERY_GENERATION_INVALID');
+  assertRuntime(g.runtime);
+  check(['login','char','map'].every(n=>g.runtime.native_port_owners?.[n]?.length===1 &&
+    g.runtime.native_port_owners[n][0]===g.services[n].pid) &&
+    new Set(['login','char','map'].map(n=>g.services[n].pid)).size===3,
+    'KRM_NATIVE_RECOVERY_RUNTIME_INVALID');
+  return {attempt:attempt.ref,result:result.ref,generation:generation.ref,value:g};
+}
+export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
+  assertRecoveryLive(snapshot,root,bundle);
+  check(snapshot.database_pid===g.runtime.database_pid &&
+    ['login','char','map'].every(n=>{
+      const p=snapshot.processes[n],old=g.services[n],row=bundle.native.find(r=>r.path.endsWith('/'+n+'-server.exe'));
+      return p.pid===old.pid && p.started_at===old.start_time &&
+        path.resolve(p.executable_path||'').toLowerCase()===path.resolve(old.exe_path||'').toLowerCase() &&
+        sameHash(old.exe_hash,row?.sha256) && sameHash(old.config_identity,bundle.config_identity_sha256);
+    }),'KRM_ADOPTED_NATIVE_GENERATION_CHANGED');
+  return snapshot;
+}
 export function verifyAdoption(bundle,base,stage,actual) {
-  check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config'].includes(stage)) &&
+  check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native'].includes(stage)) &&
     bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
   // Every transitive byte must be covered by the outer admitted history.
   // A nested bundle's relative references alone cannot admit loose files.
@@ -156,6 +206,19 @@ export function verifyAdoption(bundle,base,stage,actual) {
     } else if(stage==='config') {
       check(equal(current.config,oldBundle.config) && sameHash(current.config_identity_sha256,oldBundle.config_identity_sha256),
         'KRM_ADOPTED_CONFIG_CHANGED');
+    } else if(stage==='native') {
+      check(current.native.length===oldBundle.native.length && current.native.every(x=>
+        oldBundle.native.some(y=>x.path===y.path && sameHash(x.sha256,y.sha256) &&
+          sameHash(x.preimage_sha256,y.sha256))) &&
+        sameHash(current.config_identity_sha256,oldBundle.config_identity_sha256) &&
+        current.config_mode==='ADOPT','KRM_ADOPTED_NATIVE_CHANGED');
+      if(!r.actual?.reused_from) {
+        const recovery=predecessorNativeRecovery(bundle,base);
+        check(equal(actual.recovery,{attempt:recovery.attempt,result:recovery.result,generation:recovery.generation}) &&
+          equal(r.actual?.artifacts,oldBundle.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))) &&
+          r.actual?.result==='COMPLETE','KRM_ADOPTED_NATIVE_RECEIPT_INVALID');
+        assertRuntime(r.actual.runtime_before);assertRuntime(r.actual.runtime_after);
+      }
     } else {
       const rows=adoptedAssetRows(current),oldRows=oldBundle.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE');
       check(rows.length===oldRows.length && new Set(rows.map(x=>x.path.toLowerCase())).size===rows.length &&
@@ -164,6 +227,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
     }
     first??=r;
     if(r.actual?.reused_from) {current=oldBundle;dir=path.dirname(prior.file);reuse=r.actual;continue;}
+    if(stage==='native')return first;
     if(stage==='config') {
       check(sameHash(r.actual?.config_identity_sha256,oldBundle.config_identity_sha256) &&
         equal(r.actual.files,oldBundle.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
@@ -196,13 +260,20 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
   check(receipt?.schema_version==='krm-deployment-receipt-v1' && receipt.result==='PROMOTED' &&
     equal(receipt.release,identities()) && receipt.live_acceptance_results?.pass===true,'KRM_TERMINAL_IDENTITY_INVALID');
   const bundle=verifyReference(root,receipt.bundle);
+  const bundleRoot=path.dirname(at(root,receipt.bundle.path));
   check(bundle.schema_version==='krm-admitted-bundle-v1' && equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');
+  if(bundle.native_mode==='ADOPT')check(!!receipt.runtime_generation,'KRM_TERMINAL_NATIVE_GENERATION_REQUIRED');
   if(receipt.runtime_generation) {
     const g=verifyReference(root,receipt.runtime_generation);
-    check(g.schema_version==='krm-runtime-generation-v1' && g.transaction_id===receipt.transaction_id &&
-      g.lease_id===receipt.lease_id && sameHash(g.bundle_sha256,receipt.bundle.sha256) &&
-      g.fencing_generation===receipt.fencing_generation &&
-      equal(g.original_native_stage,receipt.stages.native) &&
+    const adopted=bundle.native_mode==='ADOPT',recovery=adopted?predecessorNativeRecovery(bundle,bundleRoot):null;
+    check(g.schema_version==='krm-runtime-generation-v1' &&
+      (adopted ? equal(receipt.runtime_generation,reference(root,at(bundleRoot,recovery.generation.path))) &&
+        g.transaction_id===bundle.predecessor.transaction_id &&
+        sameHash(g.bundle_sha256,bundle.predecessor.bundle_sha256) &&
+        equal(g.original_native_stage,verifyReference(bundleRoot,bundle.predecessor.journal).stages.native) :
+        g.transaction_id===receipt.transaction_id && g.lease_id===receipt.lease_id &&
+        sameHash(g.bundle_sha256,receipt.bundle.sha256) &&
+        g.fencing_generation===receipt.fencing_generation && equal(g.original_native_stage,receipt.stages.native)) &&
       ['login','char','map'].every(n=>g.services?.[n]?.pid===receipt.runtime?.pids?.[n] &&
         g.services[n].start_time===receipt.runtime?.processes?.[n]?.started_at &&
         g.services[n].exe_path===receipt.runtime?.processes?.[n]?.executable_path &&
@@ -212,7 +283,6 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
   }
   const admission=verifyReference(path.dirname(at(root,receipt.bundle.path)),bundle.preflight);
   check(admission.eligible===true,'KRM_TERMINAL_ADMISSION_INVALID');
-  const bundleRoot=path.dirname(at(root,receipt.bundle.path));
   if(bundle.predecessor)check(sameHash(receipt.config_identity_sha256,bundle.config_identity_sha256) &&
     Number.isSafeInteger(receipt.fencing_generation) && receipt.fencing_generation>0,'KRM_TERMINAL_FENCE_INVALID');
   if(bundle.predecessor) {

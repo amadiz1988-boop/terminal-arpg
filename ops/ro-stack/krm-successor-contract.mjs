@@ -7,6 +7,18 @@ import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
 
 const check = (ok, code) => { if (!ok) throw Error(code); };
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a || '') && a.toLowerCase() === String(b).toLowerCase();
+export function validateKrmNativeBuildReuse(contract,build,buildHash,originalContract) {
+  const reuse=contract.native_build_reuse,equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  check(reuse?.schema_version==='krm-native-build-reuse-v1' && contract.rollover?.native_mode==='ADOPT' &&
+    reuse.native_sha===contract.native.accepted_source_sha && build.native_git_sha===reuse.native_sha &&
+    contract.rollover.predecessor.release.native_sha===reuse.native_sha &&
+    sameHash(reuse.build_receipt_sha256,buildHash) && equal(reuse.tooling,build.build_tooling) &&
+    path.isAbsolute(reuse.tooling_root),'KRM_NATIVE_BUILD_REUSE_IDENTITY_CHANGED');
+  check(equal(originalContract.native,contract.native) && equal(originalContract.native_build,contract.native_build) &&
+    equal(build.native_build,contract.native_build) && equal(originalContract.sql,contract.sql) &&
+    originalContract.tooling_ref===reuse.tooling.ref,'KRM_NATIVE_BUILD_REUSE_INPUTS_CHANGED');
+  return reuse;
+}
 export const KRM_PENDING = '.local/ro-stack/krm-successor.pending.json';
 export const KRM_LEASE = '.local/ro-stack/production-deployment-lease/lease.json';
 
@@ -215,17 +227,26 @@ function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
     git(nativeRoot,'ls-remote','--exit-code','origin',p.release_ref).split(/\s/)[0]===sha,'KRM_NATIVE_SOURCE_CHANGED');
   git(nativeRoot,'merge-base','--is-ancestor',approachSha,sha);
   const tooling=b.build_tooling,head=git(toolingRoot,'rev-parse','HEAD');
+  const reuse=KRM.native_build_reuse?validateKrmNativeBuildReuse(KRM,b,digest(buildFile),
+    readJson(boundedPath(KRM.native_build_reuse.tooling_root,'docs/project-control/ci824-krm-release-contract.json'))):null;
+  const buildToolingRoot=reuse?reuse.tooling_root:toolingRoot;
   const toolingPaths=['scripts/build-native-candidate.py','scripts/test-krm-native-release.ps1',
     'scripts/krm-native-restart-contract.ps1','docs/project-control/ci824-krm-release-contract.json'];
-  check(tooling?.ref===KRM.tooling_ref&&tooling.source_tree_state==='CLEAN'&&/^[a-f0-9]{40}$/.test(tooling.git_sha||'')&&
+  check(tooling?.ref===(reuse?reuse.tooling.ref:KRM.tooling_ref)&&tooling.source_tree_state==='CLEAN'&&/^[a-f0-9]{40}$/.test(tooling.git_sha||'')&&
     tooling.pushed_sha===tooling.git_sha&&tooling.repository===KRM.web.repository,'KRM_BUILD_TOOLING_IDENTITY_CHANGED');
   check(git(toolingRoot,'remote','get-url','origin')===KRM.web.repository&&
     git(toolingRoot,'ls-remote','--exit-code','origin',KRM.tooling_ref).split(/\s/)[0]===head,'KRM_BUILD_TOOLING_NOT_PUSHED');
   git(toolingRoot,'merge-base','--is-ancestor',tooling.git_sha,head);
+  if(reuse)check(git(buildToolingRoot,'rev-parse','HEAD')===tooling.git_sha &&
+    git(buildToolingRoot,'remote','get-url','origin')===KRM.web.repository &&
+    !git(buildToolingRoot,'status','--porcelain=v1','--untracked-files=all') &&
+    git(buildToolingRoot,'ls-remote','--exit-code','origin',tooling.ref).split(/\s/)[0]===tooling.git_sha,
+    'KRM_ORIGINAL_BUILD_TOOLING_CHANGED');
   check(setEqual(tooling.files?.map(x=>x.path),toolingPaths)&&tooling.files.every(x=>
-    sameHash(digest(boundedPath(toolingRoot,x.path)),x.sha256)&&
+    sameHash(digest(boundedPath(buildToolingRoot,x.path)),x.sha256)&&
     x.source_blob_oid===git(toolingRoot,'rev-parse',tooling.git_sha+':'+x.path)&&
-    x.source_blob_oid===git(toolingRoot,'rev-parse',head+':'+x.path)&&
+    (reuse && x.path==='docs/project-control/ci824-krm-release-contract.json' ||
+      x.source_blob_oid===git(toolingRoot,'rev-parse',head+':'+x.path)&&sameHash(digest(boundedPath(toolingRoot,x.path)),x.sha256))&&
     !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all','--',x.path)), 'KRM_BUILD_TOOLING_BYTES_CHANGED');
   const inputPaths=[...new Set(['tools/canonical-source-validation/run-offline.ps1',...domains,
     ...offline.filter(x=>x!=='C++ M1 supply policy'),'tools/pa-command-contract/test-m1-supply-policy.cpp',

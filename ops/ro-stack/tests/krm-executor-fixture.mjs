@@ -56,11 +56,12 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
     inspectSql:async i=>({state:sqlState[i],evidence:{schema:'isolated-'+i}}),
     applySql:async i=>{ctx.assertOwned();calls.sql[i]++;sqlState[i]='AFTER';},
     applyNative:async()=>{
-      ctx.assertOwned();calls.native++;calls.stop++;runtime.counts={login:0,char:0,map:0};
+      ctx.assertOwned();const before=structuredClone(runtime);calls.native++;calls.stop++;runtime.counts={login:0,char:0,map:0};
       if(failNative)throw Error('ISOLATED_NATIVE_INTERRUPTION');
       for(const r of ctx.bundle.native)fs.copyFileSync(at(ctx.bundleRoot,r.source),at(root,r.path));
       calls.start++;runtime.counts={login:1,char:1,map:1};runtime.pids={login:21,char:22,map:23};
-      return {result:'COMPLETE',runtime_after:structuredClone(runtime)};
+      return {result:'COMPLETE',artifacts:ctx.bundle.native.map(({path,sha256,preimage_sha256})=>
+        ({path,sha256,preimage_sha256})),runtime_before:before,runtime_after:structuredClone(runtime)};
     },
     verifyNative:async r=>{if(r.result!=='COMPLETE'||runtime.counts.map!==1)throw Error('ISOLATED_NATIVE_NOT_COMPLETE');return true;},
     ...(!realPayload?{applyPayload:async phase=>{

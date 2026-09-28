@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
-import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,identities,assertRoot,predecessorEvidence } from './krm-executor-contract.mjs';
+import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery } from './krm-executor-contract.mjs';
 import { prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
@@ -81,7 +81,8 @@ export async function sealKrmBundle({manifestPath,nativeRoot,buildReceipt,produc
     const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
       ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,sealRef(p[k])])),history:p.history.map(sealRef)};
     recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
-      sql_adoption_count:previous.sql.length,...(config.mode?{config_mode:config.mode}:{})};
+      sql_adoption_count:previous.sql.length,...(config.mode?{config_mode:config.mode}:{}),
+      ...(KRM.rollover?.native_mode==='ADOPT'?{native_mode:'ADOPT'}:{})};
     if(proof.asset_delta) {
       recovery.asset_delta=proof.asset_delta;recovery.asset_component={};
       for(const key of ['previous','candidate']) {
@@ -150,6 +151,16 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     check(!b.config_mode || ['ADOPT','APPLY'].includes(b.config_mode),'KRM_CONFIG_MODE_INVALID');
     if(b.config_mode==='ADOPT')check(equal(b.config,old.config) &&
       sameHash(b.config_identity_sha256,old.config_identity_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
+    check((testMode || KRM.rollover?.native_mode!=='ADOPT' || b.native_mode==='ADOPT') &&
+      (!b.native_mode || b.native_mode==='ADOPT' && (testMode || KRM.rollover?.native_mode==='ADOPT')),
+      'KRM_NATIVE_MODE_INVALID');
+    if(b.native_mode==='ADOPT') {
+      check(b.config_mode==='ADOPT' && b.release.native_sha===old.release.native_sha &&
+        b.native.length===old.native.length && b.native.every(r=>old.native.some(x=>
+          x.path===r.path && sameHash(x.sha256,r.sha256) && sameHash(r.preimage_sha256,x.sha256))) &&
+        (testMode || proof.native_adoption?.pass===true),'KRM_NATIVE_ADOPTION_IDENTITY_CHANGED');
+      predecessorNativeRecovery(b,dir);
+    }
     check(b.config?.length===2 && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(b.config))),
       'KRM_CONFIG_IDENTITY_INVALID');
     if(!testMode) {
@@ -160,7 +171,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
         sameHash(b.config[1].sha256,c.launcher_sha256),'KRM_CONFIG_NOT_ADMITTED');
     }
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
-    b.sql_adoption_count===undefined && !b.config_mode,'KRM_CONFIG_WITHOUT_ROLLOVER');
+    b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode,'KRM_CONFIG_WITHOUT_ROLLOVER');
   if(!testMode) {
     const amended=sha256.toUpperCase()===RECOVERY_BUNDLE &&
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',RECOVERY_TRANSACTION,'bundle/bundle.json').toLowerCase();

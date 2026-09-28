@@ -11,10 +11,12 @@ import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
 import { groups, shutdownContract } from './native-promotion-contract.mjs';
 import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
+import { assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
 
 const toolingRoot = fileURLToPath(new URL('../../',import.meta.url));
 export const KRM_PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
 const check = (ok,code) => { if (!ok) throw Error(code); };
+const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
 const equalPath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
 export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
@@ -116,6 +118,30 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
       migrations:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256}))};
   });
   const runtime=await attempt('RUNTIME',()=>runtimeAdapter(productionRoot,owner,'PRECHECK')('snapshot'));
+  const nativeAdoption=rollover && KRM.rollover?.native_mode==='ADOPT'?await attempt('NATIVE_ADOPTION',()=>{
+    check(baseline?.bundle && runtime,'KRM_NATIVE_ADOPTION_INPUT_REQUIRED');
+    const old=baseline.bundle,tx=baseline.predecessor.transaction_id;
+    check(old.release.native_sha===KRM.native.accepted_source_sha &&
+      baseline.bundle.native.every(r=>sameHash(digest(path.join(productionRoot,r.path)),r.sha256)) &&
+      config?.mode==='ADOPT','KRM_NATIVE_ADOPTION_IDENTITY_CHANGED');
+    const result=baseline.predecessor.history.find(r=>r.path===`.local/ro-stack/krm-transactions/${tx}/operational-recovery/result.json`);
+    check(result && sameHash(digest(path.join(productionRoot,result.path)),result.sha256),
+      'KRM_NATIVE_RECOVERY_RESULT_REQUIRED');
+    const recovery=readJson(path.join(productionRoot,result.path));
+    for(const [name,ref] of [['attempt.json',recovery.attempt],['generation.json',recovery.generation]]) {
+      const expected=baseline.predecessor.history.find(r=>r.path===
+        `.local/ro-stack/krm-transactions/${tx}/operational-recovery/${name}`);
+      check(expected && ref?.path===expected.path && sameHash(ref.sha256,expected.sha256) &&
+        sameHash(digest(path.join(productionRoot,expected.path)),expected.sha256),
+        'KRM_NATIVE_RECOVERY_EVIDENCE_CHANGED');
+    }
+    const generation=readJson(path.join(productionRoot,recovery.generation.path));
+    check(recovery.runtime_generation_id===generation.runtime_generation_id &&
+      recovery.transaction_id===tx && generation.transaction_id===tx,
+      'KRM_NATIVE_RECOVERY_IDENTITY_CHANGED');
+    assertAdoptedNativeCurrent(runtime,generation,productionRoot,old);
+    return {pass:true,result,generation:recovery.generation,runtime_generation_id:generation.runtime_generation_id};
+  }):null;
   const file=p=>boundedPath(productionRoot,p);
   const activeLease=fs.existsSync(path.dirname(file(KRM_LEASE)))?{}:null;
   const pending=fs.existsSync(file(KRM_PENDING))?{}:null;
@@ -127,6 +153,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     productionHashesMatch:!!baseline,rollbackReady:!!baseline?.rollback,otherTransactionAbsent,
     webAdmission:web?.PRESTAGE_COMPLETE===true,nativeProvenance:!!nativeProvenance,nativeBuild:!!build,
     toolingProvenance:!!tooling,capabilitySuperset:capabilities?.pass===true,sqlAdmission:sql?.pass===true,
+    nativeAdoption:!rollover || KRM.rollover?.native_mode!=='ADOPT' || nativeAdoption?.pass===true,
     runtimeHealthy:runtime?.pass===true && ['login','char','map'].every(x=>runtime.counts?.[x]===1) &&
       runtime.dashboard_pid>0 && runtime.database_pid>0 &&
       runtime.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES',
@@ -146,6 +173,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     native_source_verified:!!nativeProvenance,native_build_verified:!!build,
     sql_admission:sql,capabilities,runtime,rollback_plan:baseline?.rollback,
     ...(rollover?{predecessor:baseline?.predecessor,config_admission:config?.evidence,
+      ...(nativeAdoption?{native_adoption:nativeAdoption}:{}),
       ...(baseline?.assetDelta?{asset_delta:baseline.assetDelta,asset_component:assetComponent}:{})}:{}),
     rollback_backups_created:false,admission_manifest_sha256:inputHash};
 }

@@ -15,6 +15,7 @@ function fixture() {
   const before="\ufeff@{\r\n  PersistentAgentServiceNpcAllowlist = @('Kafra','Tool Dealer#Extended_Prt')\r\n  WebM1AcceptanceFixtureEnabled = $true # preserve override\r\n}\r\n";
   const after=before.replace("@('Kafra','Tool Dealer#Extended_Prt')","@('Kafra','Tool Dealer#Extended_Prt','Hollgrehenn')\r\n  PersistentAgentRefineNpcAllowlist = @('Hollgrehenn')");
   const c=KRM.rollover.config;
+  c.mode='APPLY';KRM.rollover.native_mode='APPLY';
   c.preimage_sha256=put(root,c.path,before);c.sha256=krmDigest(after);c.source_sha256=put(source,c.path,after);
   c.launcher_sha256=put(source,c.launcher_path,'new launcher');
   const pre=put(root,c.launcher_path,'old launcher');
@@ -60,7 +61,7 @@ test('predecessor admission requires bound COMPLETE history and refuses asset or
     add(KRM_LEASE,lease);add(KRM_PENDING,{...lease,release:s.release});
     add(STATE,{production_drift:'OPEN',pending_krm_transaction:s.transaction_id,drift_reason:'KRM_SUCCESSOR_PENDING'});
     const stages={};
-    for(const stage of ['sql-0','sql-1','sql-2','native','assets','web']) {
+    for(const stage of [...KRM.sql.map((_,i)=>'sql-'+i),'native','assets','web']) {
       let actual={};
       if(stage.startsWith('sql-'))actual={state:'AFTER',evidence:{sha256:b.sql[Number(stage.slice(4))].sha256}};
       if(stage==='assets'||stage==='web')actual={receipt:add(tx+'/payload/'+stage+'/deploy-receipt.json',{
