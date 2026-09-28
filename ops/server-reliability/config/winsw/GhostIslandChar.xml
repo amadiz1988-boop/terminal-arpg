@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PHASE1_APPLY = NO. Do not install this file in Phase 1. -->
+<service>
+  <id>GhostIslandChar</id>
+  <name>GhostIslandChar</name>
+  <description>Ghost Island rAthena char-server.exe. Template only until Phase 2 authorization.</description>
+  <executable>C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena\char-server.exe</executable>
+  <workingdirectory>C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena</workingdirectory>
+  <depend>GhostIslandLogin</depend>
+  <startmode>Automatic</startmode>
+  <logpath>C:\ProgramData\GhostIsland\reliability\logs\GhostIslandChar</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="20 sec"/>
+  <onfailure action="none"/>
+  <resetfailure>1 day</resetfailure>
+  <env name="GI_SERVICE_ID" value="GhostIslandChar"/>
+</service>

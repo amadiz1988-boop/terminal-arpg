@@ -1,0 +1,46 @@
+{
+  "uid": "ghost-island-reliability",
+  "title": "Ghost Island reliability",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "tags": ["ghost-island", "reliability"],
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "probe_success",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "refId": "A", "expr": "probe_success" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "service running",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "refId": "A", "expr": "windows_service_state{name=~\"GhostIsland.*\",state=\"running\"}" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "private bytes",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [{ "refId": "A", "expr": "windows_process_private_bytes{process=~\"login-server.*|char-server.*|map-server.*|mysqld.*\"}" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "backup age seconds",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [{ "refId": "A", "expr": "time() - ghostisland_backup_last_success_timestamp_seconds" }]
+    }
+  ]
+}

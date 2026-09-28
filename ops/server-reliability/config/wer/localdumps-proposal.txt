@@ -1,0 +1,30 @@
+PHASE1_APPLY = NO
+REGISTRY_CHANGED = NO
+THIS FILE IS NOT A .REG FILE. DO NOT IMPORT IT IN PHASE 1.
+
+Source: Microsoft Learn, Collecting User-Mode Dumps.
+DumpType 2 = Full dump. DumpCount proposal = 3.
+Do not create or edit the global LocalDumps key.
+
+Per-executable keys, Phase 2 only:
+
+HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\login-server.exe
+  DumpFolder REG_EXPAND_SZ C:\ProgramData\GhostIsland\reliability\dumps\login
+  DumpCount  REG_DWORD     3
+  DumpType   REG_DWORD     2
+
+HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\char-server.exe
+  DumpFolder REG_EXPAND_SZ C:\ProgramData\GhostIsland\reliability\dumps\char
+  DumpCount  REG_DWORD     3
+  DumpType   REG_DWORD     2
+
+HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\map-server.exe
+  DumpFolder REG_EXPAND_SZ C:\ProgramData\GhostIsland\reliability\dumps\map
+  DumpCount  REG_DWORD     3
+  DumpType   REG_DWORD     2
+
+Before import:
+1. Create the three folders.
+2. Grant write to the service account that will own the crashing process.
+3. Confirm no global LocalDumps values are changed.
+4. Record the operator, time, and the three key paths.

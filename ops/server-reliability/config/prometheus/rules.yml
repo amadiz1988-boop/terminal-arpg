@@ -1,0 +1,89 @@
+# PHASE1_APPLY = NO
+# Do not load until services are expected up and /metrics labels are confirmed.
+groups:
+  - name: ghost-island-reliability
+    rules:
+      - alert: MariaDBPingFailed
+        expr: ghostisland_mariadb_ping != 1 or absent(ghostisland_mariadb_ping)
+        for: 1m
+        labels:
+          severity: page
+          service: mariadb
+        annotations:
+          summary: MariaDB ping textfile is missing or not 1.
+
+      - alert: LoginProbeFailed
+        expr: probe_success{service="login"} == 0
+        for: 1m
+        labels:
+          severity: page
+          service: login
+        annotations:
+          summary: login TCP probe failed.
+
+      - alert: CharProbeFailed
+        expr: probe_success{service="char"} == 0
+        for: 1m
+        labels:
+          severity: page
+          service: char
+        annotations:
+          summary: char TCP probe failed.
+
+      - alert: MapProbeFailed
+        expr: probe_success{service="map"} == 0
+        for: 1m
+        labels:
+          severity: page
+          service: map
+        annotations:
+          summary: map TCP probe failed.
+
+      - alert: DashboardProbeFailed
+        expr: probe_success{service="dashboard"} == 0
+        for: 1m
+        labels:
+          severity: page
+          service: dashboard
+        annotations:
+          summary: Dashboard health HTTP probe failed.
+
+      - alert: GameServiceStopped
+        expr: windows_service_state{name=~"GhostIsland(Login|Char|Map)",state="running"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: A game service is not running. Exit 0 does not auto restart.
+
+      - alert: GameProcessAbsent
+        expr: absent(windows_process_info{process=~"login-server.*"}) or absent(windows_process_info{process=~"char-server.*"}) or absent(windows_process_info{process=~"map-server.*"})
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: One of the three game processes has no process metric.
+
+      - alert: RestartStorm
+        expr: changes(windows_process_start_time_seconds_timestamp{process=~"login-server.*|char-server.*|map-server.*"}[1d]) > 2
+        labels:
+          severity: page
+        annotations:
+          summary: More than two process starts in one day.
+
+      - alert: BackupStale
+        expr: (time() - ghostisland_backup_last_success_timestamp_seconds > 93600) or absent(ghostisland_backup_last_success_timestamp_seconds)
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: No successful backup timestamp within 26 hours.
+
+      - alert: DiskFreeLow
+        expr: windows_logical_disk_free_bytes{volume="C:"} < 21474836480
+        for: 10m
+        labels:
+          severity: ticket
+          threshold_class: PHASE2_TUNABLE
+        annotations:
+          summary: Proposal only. C: free space is under 20 GiB. Not a measured standard.

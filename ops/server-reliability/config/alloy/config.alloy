@@ -1,0 +1,36 @@
+// PHASE1_APPLY = NO
+// Validate with Alloy v1.20.0 before first start.
+// Do not enable prometheus.exporter.windows here.
+
+local.file_match "winsw_logs" {
+  path_targets = [{
+    __path__ = "C:/ProgramData/GhostIsland/reliability/logs/*/*.log",
+    job      = "winsw",
+  }]
+}
+
+loki.source.file "winsw_logs" {
+  targets    = local.file_match.winsw_logs.targets
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.source.windowsevent "application" {
+  eventlog_name = "Application"
+  poll_interval = "10s"
+  forward_to    = [loki.write.local.receiver]
+  labels        = { job = "windows-event" }
+}
+
+loki.source.windowsevent "scm" {
+  eventlog_name = "System"
+  xpath_query   = "*[System[Provider[@Name='Service Control Manager']]]"
+  poll_interval = "10s"
+  forward_to    = [loki.write.local.receiver]
+  labels        = { job = "scm" }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,24 @@
+# NOT PROVISIONED
+# ALERT_DELIVERY = UNCONFIGURED
+# Do not copy this file into Grafana provisioning.
+# Replace the placeholder names only after a channel is chosen.
+# Do not commit real tokens or SMTP credentials.
+
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: ghost-island-unconfigured
+    receivers:
+      - uid: telegram-unconfigured
+        type: telegram
+        settings:
+          bottoken: TELEGRAM_BOT_TOKEN_FROM_ENV
+          chatid: TELEGRAM_CHAT_ID_FROM_ENV
+      - uid: discord-unconfigured
+        type: discord
+        settings:
+          url: DISCORD_WEBHOOK_URL_FROM_ENV
+      - uid: email-unconfigured
+        type: email
+        settings:
+          addresses: EMAIL_ADDRESS_FROM_ENV

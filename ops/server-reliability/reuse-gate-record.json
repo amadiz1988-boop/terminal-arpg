@@ -1,0 +1,21 @@
+{
+  "packageId": "CI824-SERVER-RELIABILITY-V1",
+  "checkedOn": "2026-09-28",
+  "adoptionAuthorized": false,
+  "registryCanonicalUpdate": "NOT_DONE",
+  "reason": "Canonical registry file is already dirty on an unrelated branch. Research record stays in this package.",
+  "decisions": [
+    {"id": "winsw-2.12.0", "decision": "ADOPT_PATTERN", "license": "LICENSE_FILE_NOT_OPENED", "freshness": "PRE_ADOPTION_VERIFY"},
+    {"id": "windows-exporter-0.31.8", "decision": "ADOPT_PATTERN", "license": "MIT", "freshness": "FRESH"},
+    {"id": "prometheus-3.15.0", "decision": "ADOPT_PATTERN", "license": "LICENSE_FILE_NOT_OPENED", "freshness": "PRE_ADOPTION_VERIFY"},
+    {"id": "grafana-13.2.2", "decision": "ADOPT_PATTERN", "license": "AGPL-3.0-only", "freshness": "FRESH"},
+    {"id": "alloy-1.20.0", "decision": "ADOPT_PATTERN", "license": "LICENSE_FILE_NOT_OPENED", "freshness": "PRE_ADOPTION_VERIFY"},
+    {"id": "loki-3.7.8", "decision": "ADOPT_PATTERN", "license": "AGPL-3.0", "freshness": "FRESH"},
+    {"id": "blackbox-exporter-0.28.0", "decision": "ADOPT_PATTERN", "license": "LICENSE_FILE_NOT_OPENED", "freshness": "FRESH"},
+    {"id": "restic-0.19.1", "decision": "ADOPT_PATTERN", "license": "BSD-2-Clause", "freshness": "FRESH"},
+    {"id": "mariadb-dump-12.3.3.0", "decision": "REUSE", "license": "COPYING_NOT_OPENED", "freshness": "FRESH"},
+    {"id": "procdump", "decision": "REFERENCE_ONLY", "license": "Sysinternals", "freshness": "MISSING_LOCAL_BINARY"},
+    {"id": "kopia", "decision": "REJECT", "license": "NOT_LOCKED", "freshness": "NO_RECHECK"},
+    {"id": "uptime-kuma", "decision": "REJECT", "license": "NOT_LOCKED", "freshness": "NO_RECHECK"}
+  ]
+}

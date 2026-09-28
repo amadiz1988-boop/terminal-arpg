@@ -1,0 +1,8 @@
+# PHASE1_APPLY = NO
+# windows_exporter v0.31.8
+# Do not run lodctr.
+--web.listen-address=127.0.0.1:9182
+--collectors.enabled=[defaults],process,textfile
+--collector.process.include=^(login-server|char-server|map-server|mysqld).*
+--no-collector.process.cmdline
+--collector.textfile.directories=C:\ProgramData\GhostIsland\reliability\textfile
