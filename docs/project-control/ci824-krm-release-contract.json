@@ -3,7 +3,7 @@
   "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
   "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
   "owner": "F｜M1 KRM Service Release",
-  "tooling_ref": "refs/heads/codex/g8l62-governed-start-ownership",
+  "tooling_ref": "refs/heads/codex/refine-fixture-tooling-v1",
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
     "release_ref": "refs/heads/codex/refine-fixture-web-v1",
