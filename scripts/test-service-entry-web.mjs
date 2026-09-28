@@ -130,11 +130,39 @@ test('media load/play rejection and detach settle without affecting server',asyn
   assert.equal(await m.play(),'fallback');
   v.play=()=>Promise.resolve();const p=m.play();await flush();m.stop();assert.equal(await p,'cancelled');
 });
+test('stable UI preload requests once; repeated gestures and play reuse that request',async()=>{
+  const v=new Video(),m=createServiceMedia(v,{timing:{login:2,readiness:2,load:5,playback:50}});
+  m.scheduleLogin({effectiveType:'4g'});m.scheduleLogin({effectiveType:'4g'});
+  await new Promise(r=>setTimeout(r,8));assert.equal(v.loads,1);
+  m.unlock();m.unlock();const p=m.play();await flush();v.dispatchEvent(new Event('ended'));
+  assert.equal(await p,'ended');assert.equal(v.loads,1);m.dispose();
+});
+test('SaveData and weak connections defer idle preload until explicit gesture',async()=>{
+  for(const connection of [{saveData:true},{effectiveType:'slow-2g'},{effectiveType:'2g'},{effectiveType:'3g'}]){
+    const v=new Video(),m=createServiceMedia(v,{timing:{login:1,readiness:2,load:5,playback:10}});
+    m.scheduleLogin(connection);await new Promise(r=>setTimeout(r,3));assert.equal(v.loads,0);
+    m.unlock();assert.equal(v.loads,1);m.dispose();
+  }
+});
+test('mobile audible-play rejection retries muted once and still waits for ended',async()=>{
+  const v=new Video();let plays=0;v.play=()=>{plays++;return v.muted?Promise.resolve():Promise.reject(Error('NotAllowedError'));};
+  const m=createServiceMedia(v,{getAudio:()=>({muted:false,volume:1})});
+  const p=m.play();await flush();assert.equal(plays,2);assert.equal(v.muted,true);assert.equal(v.hidden,false);
+  v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
+});
+test('gesture calls play synchronously; blocked audio AND muted playback uses bounded fallback',async()=>{
+  const v=new Video();let plays=0;v.play=()=>{plays++;return Promise.reject(Error('blocked'));};
+  const m=createServiceMedia(v,{getAudio:()=>({muted:false,volume:1})});
+  m.unlock();assert.equal(plays,1);await flush();
+  assert.equal(await m.play(),'fallback');assert.equal(plays,3);m.dispose();
+});
 const read=p=>readFileSync(p,'utf8');
 test('route integration isolates real Farm DOM and never selects hunt from service surface',()=>{
   const shared=read('ops/ro-stack/dashboard/krm-frozen-shared.mjs'),entry=read('ops/ro-stack/dashboard/service-entry.mjs');
   assert.doesNotMatch(shared,/data-tab="hunt"|\.map-window \.minimap-wrap|visibilitychange/);
   assert.match(entry,/farm\.replaceWith\(marker\)/);assert.match(entry,/marker\.replaceWith\(farm\)/);
+  assert.match(entry,/document\.body\.append\(cinematic\)/);
+  assert.match(read('ops/ro-stack/dashboard/service-entry.css'),/service-entry-cinematic \{ position: fixed; z-index: 1250; inset: 0;/);
   for(const module of ['merchant-frozen-ui','refine-frozen-ui','kafra-surface'])assert.match(read(`ops/ro-stack/dashboard/${module}.mjs`),/registerServiceEntry/);
 });
 test('frozen CSS, media compositions, Task/Farm IA and combat source preserved from dispatch SHA',()=>{

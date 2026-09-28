@@ -4,10 +4,12 @@ export const HEIMDALL_ASSETS = Object.freeze({
   art: {url:'/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp', sha256:'06cd03910777132dbd2591e9eb10b22d7c295c13c41a1ea202e97f7f52832fd0'},
   video: {url:'/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4', sha256:'1fe0ba29ba676f54c2f7834107dd76bef973ea95faaa84e3bd66dce8bc59d4d1'},
 });
-export function createServiceMedia(video, {timing = {readiness:800, load:12000, playback:12000},
+export const deferHeimdallPreload = connection => Boolean(connection?.saveData || ['slow-2g','2g','3g'].includes(connection?.effectiveType));
+export function createServiceMedia(video, {timing = {login:2500, readiness:800, load:12000, playback:12000},
   getAudio = () => ({muted:true, volume:0})} = {}) {
-  let promise, state = 'NOT_REQUESTED', loadTimer, stopPlayback, generation = 0;
+  let promise, state = 'NOT_REQUESTED', loadTimer, loginTimer, stopPlayback, generation = 0, accepted = false, unlockPending = false;
   function preload() {
+    clearTimeout(loginTimer);loginTimer=null;
     if (promise) return promise;
     state = 'LOADING';
     promise = new Promise(resolve => {
@@ -25,11 +27,24 @@ export function createServiceMedia(video, {timing = {readiness:800, load:12000, 
     });
     return promise;
   }
-  function stop() { generation++; stopPlayback?.('cancelled'); video.pause(); video.hidden = true; }
+  function stop() { accepted=false; generation++; stopPlayback?.('cancelled'); video.pause(); video.hidden = true; }
   return {
     preload, stop,
+    scheduleLogin(connection, stillVisible = () => true) {
+      if(loginTimer || promise || deferHeimdallPreload(connection))return;
+      loginTimer=setTimeout(()=>{loginTimer=null;if(stillVisible())void preload();},timing.login ?? 2500);
+    },
+    unlock() {
+      void preload();
+      if(accepted || unlockPending || state==='FAILED')return;
+      unlockPending=true;video.muted=true;
+      // Directly inside pointer/keyboard activation, before ownership fetch.
+      try {Promise.resolve(video.play()).then(()=>{
+        if(!accepted){video.pause();video.currentTime=0;}
+      }).catch(()=>{}).finally(()=>{unlockPending=false;});}catch{unlockPending=false;}
+    },
     async play() {
-      stop(); const ticket = generation; let tolerance;
+      stop(); accepted=true; const ticket = generation; let tolerance;
       const loaded = await Promise.race([preload(), new Promise(r => {tolerance=setTimeout(()=>r('TIMEOUT'),timing.readiness);})]);
       clearTimeout(tolerance);
       if (ticket !== generation) return 'cancelled';
@@ -46,8 +61,15 @@ export function createServiceMedia(video, {timing = {readiness:800, load:12000, 
         const ended = () => finish('ended'), failed = () => finish('fallback');
         stopPlayback = finish; video.addEventListener('ended', ended); video.addEventListener('error', failed);
         timer = setTimeout(failed, timing.playback);
-        try { Promise.resolve(video.play()).catch(failed); } catch { failed(); }
+        const mutedRetry=()=>{
+          if(settled || ticket!==generation)return;
+          if(video.muted){failed();return;}
+          video.muted=true;
+          try{Promise.resolve(video.play()).catch(failed);}catch{failed();}
+        };
+        try { Promise.resolve(video.play()).catch(mutedRetry); } catch { mutedRetry(); }
       });
     },
+    dispose(){clearTimeout(loginTimer);stop();},
   };
 }

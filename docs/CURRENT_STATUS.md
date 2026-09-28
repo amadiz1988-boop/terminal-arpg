@@ -9,7 +9,9 @@ CONFIRMED receipt、角色／服務 identity、revision、最新 catalog、live 
 Merchant／Refine／Kafra 封版視覺 CSS 與 surface composition、Task／Farm IA、Combat source 保留。
 A2 `9c4f78d0` 的 Heimdall 媒體以窄範圍 semantic port 重用；兩個私有 hash URL 提供
 immutable cache 與 MP4 Range 206，binary 由 Parent 以 private Git `a0937d6` 准入。
-110 項聚焦來源／DOM 模擬測試與 active Web entrypoint 通過；完整 npm test/lint 因此工作樹
+穩定 UI 後 2500ms 預載一次，SaveData／弱網延後；入口手勢解鎖與有聲拒絕後靜音重試，
+影片使用 body 下獨立全螢幕 contain 層，封版服務容器尺寸保持原值。
+114 項聚焦來源／DOM 模擬測試與 active Web entrypoint 通過；完整 npm test/lint 因此工作樹
 未安裝 vitest/oxlint 而未執行。Browser／Native live／Production 驗收留給 Parent，未宣告 PASS。
 隔離 fixture：`scripts/service-entry-browser-fixture.mjs`；本輪 Production 未修改。
 

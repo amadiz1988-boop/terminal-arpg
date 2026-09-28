@@ -6,12 +6,20 @@ let active = null, farm = null, marker = null, restoredCharacter = null;
 const viewKey = id => `service-entry-view-${id}`;
 const rememberView = (id, kind) => {try {if(kind)sessionStorage.setItem(viewKey(id),kind);else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
 const el = (tag, cls, text) => {const n=document.createElement(tag); n.className=cls; if(text)n.textContent=text; return n;};
-let video, media;
+let video, media, cinematic, mediaViewGeneration=0;
 function ensureMedia() {
   if (media) return;
   video = el('video', 'service-entry-film'); video.hidden = true;
   video.setAttribute('playsinline',''); video.setAttribute('disablepictureinpicture','');
+  cinematic=el('div','service-entry-cinematic');cinematic.hidden=true;cinematic.append(video);document.body.append(cinematic);
   media = createServiceMedia(video, {getAudio:() => window.getServiceEntryAudio?.() ?? {muted:true,volume:0}});
+}
+function stopMedia(){mediaViewGeneration++;media?.stop();if(cinematic)cinematic.hidden=true;document.body.classList.remove('service-entry-film-active');}
+async function playMedia(){
+  const ticket=++mediaViewGeneration;
+  cinematic.hidden=false;document.body.classList.add('service-entry-film-active');
+  try{return await media.play();}
+  finally{if(ticket===mediaViewGeneration){cinematic.hidden=true;document.body.classList.remove('service-entry-film-active');}}
 }
 function isolateFarm() {
   if (farm) return;
@@ -29,7 +37,7 @@ function paint(state, detail) {
   view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR') {
-    media.stop(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
+    stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
     if(detail==='SERVICE_PREVIOUS_ENTRY_PENDING')view.status.textContent='前一次服務仍在核對，請返回該服務重試。';
   }
   if (state !== 'READY') return;
@@ -43,7 +51,7 @@ function paint(state, detail) {
 function leave({remember = false} = {}) {
   if (!active) return;
   if (remember) session.detach(); else session.leave(active.charId);
-  media.stop(); active.close?.();
+  stopMedia(); active.close?.();
   if (!remember) rememberView(active.charId,null);
   active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
   active = null; restoreFarm();
@@ -59,15 +67,20 @@ function enter(kind) {
   host.dataset.serviceKind=kind;
   const status=el('p','service-entry-status'), retry=el('button','service-entry-retry','重試');
   status.setAttribute('role','status'); retry.type='button'; retry.hidden=true;
-  transition.append(video,status,retry); panel.replaceChildren(host,transition);
+  transition.append(status,retry); panel.replaceChildren(host,transition);
   active={kind,charId,panel,host,transition,status,retry,...binding};
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
-  const run=()=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,()=>media.play());};
+  const run=()=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia);};
+  retry.addEventListener('pointerdown',()=>media.unlock());
   retry.addEventListener('click',run); run();
 }
 export function registerServiceEntry(kind, binding) {
   bindings.set(kind,binding);
-  document.querySelector(`[data-tab="${kind.toLowerCase()}"]`)?.addEventListener('click',()=>enter(kind));
+  const tab=document.querySelector(`[data-tab="${kind.toLowerCase()}"]`);
+  const unlock=()=>{ensureMedia();media.unlock();};
+  tab?.addEventListener('pointerdown',unlock);
+  tab?.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))unlock();});
+  tab?.addEventListener('click',()=>{unlock();enter(kind);});
   window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));
 }
 if (typeof document !== 'undefined') {
@@ -78,6 +91,7 @@ if (typeof document !== 'undefined') {
     close() {if(active){active.close?.(); paint('ERROR','SERVICE_SURFACE_CLOSED');}},
     restore(charId) {
       if (!Number.isSafeInteger(charId)||charId<=0||restoredCharacter===charId) return;
+      ensureMedia();media.scheduleLogin(globalThis.navigator?.connection,()=>!document.hidden);
       if(active && active.charId!==charId)leave({remember:true});
       let kind;try{kind=sessionStorage.getItem(viewKey(charId));}catch{return;}
       if(kind && !bindings.has(kind))return;

@@ -23,6 +23,7 @@ const source=readFileSync(new URL('../ops/ro-stack/dashboard/service-entry.mjs',
   .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
 function setup(){
   const document=new Element('document'),window=new EventTarget(),data=new Map(),posts=[];
+  document.body=document;
   const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
   document.createElement=tag=>new Element(tag);document.createComment=()=>new Element('comment');
   const farm=new Element('section');farm.id='hunt';farm.className='panel active';const log=new Element('div');log.id='log';farm.append(log);document.append(farm);
