@@ -526,15 +526,15 @@
       "bytes": 180421
     },
     {
-      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.a1b409bb8cb50352.wav",
-      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.a1b409bb8cb50352.wav",
-      "sha256": "a1b409bb8cb503520f1b319f2d9b2053ed48bfd1742e39b53f9c3614677291d3",
-      "bytes": 1280044
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.9f56448841a0a8ec.wav",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.9f56448841a0a8ec.wav",
+      "sha256": "9f56448841a0a8ec27bd9a0198b561f04771092238f1dcb0338c5b1f6b9583e7",
+      "bytes": 1920044
     },
     {
-      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.dd5305b1e8d78347.wav",
-      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.dd5305b1e8d78347.wav",
-      "sha256": "dd5305b1e8d78347ff4915e66930f404adaf2639a2ae8ba039c9201e72ef248f",
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.a1472210f9ea4926.wav",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.a1472210f9ea4926.wav",
+      "sha256": "a1472210f9ea49269b4cc397f0526588d8afc36e5166cb5352321ccbb2e6fe1b",
       "bytes": 192044
     }
   ]

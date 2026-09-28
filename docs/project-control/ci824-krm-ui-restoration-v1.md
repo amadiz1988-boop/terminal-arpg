@@ -189,9 +189,10 @@ PRODUCTION = NOT_DEPLOYED
 
 2026-09-28 補充：環境音
 ```text
-KAFRA_AMBIENT = Web Audio gapless 20 s market loop (soft room tone, footsteps, passing carts; voices and coins removed by user)
-KAFRA_SHOCK_AUDIO = synthesized 3 s crowd reaction (soft thump, ooh, applause) aligned to film 5.0 s; ambience ducks
+KAFRA_AMBIENT = Web Audio gapless 30 s traditional-market crowd loop from user-provided videoplayback.mp4 (84-116 s)
+KAFRA_AMBIENT_LICENSE = UNKNOWN_USER_SUPPLIED, PRIVATE_ONLY
+KAFRA_SHOCK_AUDIO = synthesized soft low thump only, aligned to film 5.18 s hit; ambience ducks
 KAFRA_RO_SFX = NONE (user removed level_up and item_pickup)
 KAFRA_FILM_ELEMENT = always muted; sound toggle controls ambience and effects
-AUDIO_PROVENANCE = locally synthesized, no third-party recordings
+AUDIO_PROVENANCE = see kafra-themes-manifest.json JENSEN.provenance.audio
 ```

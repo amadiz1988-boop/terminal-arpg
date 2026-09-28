@@ -2,8 +2,9 @@
 //   0.0 to 5.0 s  ambient loop (idle, greeting wave, idle)
 //   5.0 to 8.0 s  shock segment (flash, lunge, light burst), then back to idle.
 // The shock plays once when Storage opens and again after every confirmed
-// transfer. Sound runs on Web Audio only: a gapless 20 s market ambience loop and
-// a one-shot crowd reaction, both synthesized for this theme (see manifest provenance).
+// transfer. Sound runs on Web Audio only: a gapless 30 s market crowd loop taken
+// from a user-provided recording and a synthesized low thump on each shock
+// (see manifest provenance).
 import {create,forgeSoundAllowed,forgeVolume,forgeQuake} from './krm-frozen-shared.mjs';
 export const KAFRA_FILM_TIMING=Object.freeze({loopEnd:4.92,shockAt:5.0,hitAt:5.18,shockEnd:7.35});
 const AMBIENT_LEVEL=0.5,AMBIENT_DUCK=0.3,SHOCK_LEVEL=0.8;
