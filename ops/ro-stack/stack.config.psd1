@@ -45,7 +45,8 @@
   PersistentAgentNpcMaxRetries = 3
   PersistentAgentServiceEnabled = $true
   PersistentAgentServiceMapAllowlist = @('prt_fild05','prt_in','geffen_in','izlude_in','payon','alberta_in','cmd_in01','aldeba_in','prontera','geffen','izlude','alberta','comodo','aldebaran')
-  PersistentAgentServiceNpcAllowlist = @('Tool Dealer#Extended_Prt','Tool Dealer#Extended_Prt1','Tool Dealer#Extended_Gef','Tool Dealer#iz','Tool Dealer#pay3','Tool Dealer#Extended_Alb2','Tool Dealer#Extended_Cmd','Tool Dealer#Extended_Alde','kaf_prontera2','kaf_geffen','Kafra Employee#iz','kaf_payon','kaf_alberta2','kaf_comodo','kaf_aldebaran')
+  PersistentAgentServiceNpcAllowlist = @('Tool Dealer#Extended_Prt','Tool Dealer#Extended_Prt1','Tool Dealer#Extended_Gef','Tool Dealer#iz','Tool Dealer#pay3','Tool Dealer#Extended_Alb2','Tool Dealer#Extended_Cmd','Tool Dealer#Extended_Alde','kaf_prontera2','kaf_geffen','Kafra Employee#iz','kaf_payon','kaf_alberta2','kaf_comodo','kaf_aldebaran','Hollgrehenn')
+  PersistentAgentRefineNpcAllowlist = @('Hollgrehenn')
   PersistentAgentServiceItemAllowlist = @(501)
   PersistentAgentServiceDestinationAllowlist = @()
   PersistentAgentServiceTimeoutMilliseconds = 15000

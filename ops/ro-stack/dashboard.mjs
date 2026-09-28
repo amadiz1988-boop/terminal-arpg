@@ -4297,7 +4297,14 @@ async function queueOwnershipCommand(
     // Girl, so its identity is resolved server-side and its payload stays empty.
     const npcName = String(body.npcName ?? '');
     const targetMap = String(body.targetMap ?? '');
-    if (!/^[A-Za-z0-9_]{1,31}$/.test(npcName) ||
+    const merchantAction = action === 'service_shop_buy' || action === 'service_shop_sell';
+    // Merchant names include spaces and # suffixes. Syntax is only a transport
+    // guard; the fresh Native catalog below admits the exact service and row.
+    const npcNameValid = merchantAction
+      ? npcName.length >= 1 && npcName.length <= 31 && !/[^A-Za-z0-9_ #.-]/.test(npcName)
+      : /^[A-Za-z0-9_]{1,31}$/.test(npcName);
+    if (!npcNameValid ||
+        (merchantAction && /[\u0000-\u001f\u007f]/.test(targetMap)) ||
         !/^[a-z0-9_]{1,31}$/.test(targetMap))
       throw new HttpError(422, 'invalid_transition');
     payloadObject = { npcName, targetMap };
@@ -4311,21 +4318,23 @@ async function queueOwnershipCommand(
       payloadObject.itemId = itemId;
       payloadObject.quantity = quantity;
     }
-    if (action === 'service_shop_buy' || action === 'service_shop_sell') {
+    if (merchantAction) {
       const snapshot = await readMerchantSnapshot(account);
       if (!snapshot.consistent || !snapshot.available)
         throw new HttpError(409, snapshot.reason || 'MERCHANT_CATALOG_UNAVAILABLE');
       if (snapshot.revision !== expectedRevision)
         throw new HttpError(409, 'stale_revision');
-      if (!snapshot.shops.some((shop) => shop.npcName === npcName &&
-          shop.targetMap === targetMap &&
+      if (snapshot.map !== targetMap || !snapshot.shops.some((shop) =>
+          shop.npcName === npcName && shop.targetMap === targetMap &&
+          shop.shopType === 'NORMAL_ZENY' &&
           (action === 'service_shop_buy'
             ? shop.buy.some((row) => row.itemId === payloadObject.itemId &&
-                quantity <= row.maxQuantityPerCommand)
+                payloadObject.quantity <= row.maxQuantityPerCommand)
             : shop.sell.some((row) => row.itemId === payloadObject.itemId &&
                 row.inventoryIndex === Number(body.inventoryIndex) &&
                 row.inventoryGeneration === Number(body.inventoryGeneration) &&
-                quantity <= row.amount))))
+                row.inventoryGeneration === snapshot.inventoryGeneration &&
+                payloadObject.quantity <= row.amount))))
         throw new HttpError(409, 'MERCHANT_SELECTION_STALE');
       if (action === 'service_shop_sell') {
         const inventoryIndex = Number(body.inventoryIndex);
