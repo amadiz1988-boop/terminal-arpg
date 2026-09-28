@@ -2336,7 +2336,7 @@ body.world-map-open {
   --bifrost-ink: #fbf4e2;
   --bifrost-night: #12162e;
   --bifrost-violet: #34284f;
-  --bifrost-art: url('/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp');
+  --bifrost-art: url('/assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp');
   --bifrost-glass: linear-gradient(180deg, rgb(255 255 255 / 11%), rgb(255 255 255 / 2%) 55%, rgb(255 255 255 / 5%));
   --bifrost-glass-hover: linear-gradient(180deg, rgb(255 226 160 / 24%), rgb(255 226 160 / 6%));
 }
@@ -2546,33 +2546,29 @@ body.world-map-open {
 }
 .world-map-travel-cinematic-status.hidden { display: none; }
 .world-map-travel-backdrop { display: none; }
-/* Desktop: the 9:16 film sits on its own painted 16:9 continuation. The backdrop
-   follows the film's edge light, so flashes and the closing blackout span the screen. */
+/* Desktop plays its own 16:9 film, rendered with the same camera, so the sides move,
+   flash and fade with the centre. Up to 16:9 the film covers the screen. On wider
+   screens it is contained, and the still backdrops fill the side bars, blurred and
+   dimmed, following the film's light. */
 @media (min-aspect-ratio: 1/1) and (min-width: 701px) {
+  .world-map-travel-cinematic video { object-fit: cover; }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 701px) and (min-aspect-ratio: 16/9) {
+  .world-map-travel-cinematic video { object-fit: contain; }
   .world-map-travel-cinematic[data-presentation='playing'] .world-map-travel-backdrop {
     display: block;
     position: absolute;
-    inset: 0;
+    inset: -40px;
     background: #000 center / cover no-repeat;
-    filter: brightness(var(--heimdall-backdrop-light, 0))
-      saturate(calc(1 + var(--heimdall-backdrop-glow, 0) * 0.35));
+    filter: blur(24px) brightness(calc(var(--heimdall-backdrop-light, 0) * 0.7));
   }
-  .world-map-travel-cinematic[data-presentation='playing'] .world-map-travel-backdrop::after {
+  /* Close-up continuation, faded in while the film pushes into the face. */
+  .world-map-travel-cinematic[data-presentation='playing'] .world-map-travel-backdrop::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 60% 75% at 50% 62%, var(--heimdall-backdrop-tint, #ecc97c), transparent 72%);
-    mix-blend-mode: screen;
-    opacity: calc(var(--heimdall-backdrop-glow, 0) * 0.85);
-  }
-  .world-map-travel-cinematic video {
-    inset: 0 auto;
-    left: 50%;
-    width: calc(100vh * 9 / 16);
-    transform: translateX(-50%);
-    object-fit: cover;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%);
+    background: var(--heimdall-closeup-art, none) center / cover no-repeat;
+    opacity: var(--heimdall-backdrop-closeup, 0);
   }
 }
 @keyframes bifrost-status-pulse {

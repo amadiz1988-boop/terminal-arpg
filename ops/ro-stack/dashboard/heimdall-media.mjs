@@ -1,35 +1,73 @@
-// Manifest identities from ghost-island-assets a0937d618522d673395eb2ce761054d20f59f02f.
-// Binary ownership and immutable HTTP caching belong to F's deployment layer.
+// 海姆.馬斯克.達爾 V1. Binaries live in the private asset package (heim-musk-dall/v1);
+// binary ownership and immutable HTTP caching belong to F's deployment layer.
+const THEME = '/assets/ui-themes/rainbow-bridge/';
+const asset = (id, file, sha256) => Object.freeze({ id, url: THEME + file, sha256 });
+export const HEIMDALL_ENDINGS = Object.freeze(['stern', 'wave', 'salute']);
+// Desktop layout (landscape, wider than 700 px) plays the 16:9 film; phones keep the portrait film.
+export const HEIMDALL_WIDE_QUERY = '(min-aspect-ratio: 1/1) and (min-width: 701px)';
+export const heimdallWideLayout = () => typeof matchMedia === 'function' && matchMedia(HEIMDALL_WIDE_QUERY).matches;
 export const HEIMDALL_ASSETS = Object.freeze({
-  art: Object.freeze({ id: 'heimdall.primary_illustration.v1',
-    url: '/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp',
-    sha256: '06cd03910777132dbd2591e9eb10b22d7c295c13c41a1ea202e97f7f52832fd0' }),
-  video: Object.freeze({ id: 'heimdall.transfer_video.v1',
-    url: '/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4',
-    sha256: '1fe0ba29ba676f54c2f7834107dd76bef973ea95faaa84e3bd66dce8bc59d4d1' }),
-  // Desktop-only 16:9 continuation of the film scene; phones keep the original film.
-  backdrop: Object.freeze({ id: 'heimdall.transfer_backdrop.v1',
-    url: '/assets/ui-themes/rainbow-bridge/heimdall-transfer-backdrop.82a710085397.webp',
-    sha256: '82a710085397c80e85acc07bcdd7e2187205ae05b41c1c3c5507bfdc64d91be4' }),
+  art: asset('heim-musk-dall.primary_illustration.v1', 'heim-musk-dall-idle.49fd488c8954.webp',
+    '49fd488c8954c8c0594939ac292ec33a0dfa16e2ffeadbbb919e847beaa4e0a3'),
+  // One film per ending; each teleport plays one at random. Soundtracks are identical.
+  videos: Object.freeze({
+    stern: asset('heim-musk-dall.transfer_video.stern.v1', 'heim-musk-dall-transfer-stern.985695009d94.mp4',
+      '985695009d949001d5bbb0085d7a133e223166181588663bf66f3697f4dcc79a'),
+    wave: asset('heim-musk-dall.transfer_video.wave.v1', 'heim-musk-dall-transfer-wave.937ff4f2c63d.mp4',
+      '937ff4f2c63d0b40f220ae09d48e3c1b8306697f39a6418db30277787bd6f3e4'),
+    salute: asset('heim-musk-dall.transfer_video.salute.v1', 'heim-musk-dall-transfer-salute.f0fb0dccc84d.mp4',
+      'f0fb0dccc84db357a998d2c6274f0b4a131a7bec4ddd83e36021cc937eb88094'),
+  }),
+  // Desktop 16:9 films: same ending, camera and soundtrack, rendered on a wide canvas.
+  wideVideos: Object.freeze({
+    stern: asset('heim-musk-dall.transfer_video_wide.stern.v1', 'heim-musk-dall-transfer-stern-wide.133e4c8cf018.mp4',
+      '133e4c8cf0186c2c58da45952bfb1dde4612b4b14451f12b55ac1652c86ed5ad'),
+    wave: asset('heim-musk-dall.transfer_video_wide.wave.v1', 'heim-musk-dall-transfer-wave-wide.45f3b775c7c5.mp4',
+      '45f3b775c7c57bddc9054b3c143b3bd30eb4447fae1260ec9b94d1a317c8ceb4'),
+    salute: asset('heim-musk-dall.transfer_video_wide.salute.v1', 'heim-musk-dall-transfer-salute-wide.fb224b03103b.mp4',
+      'fb224b03103b73de03b540f4638dce8b903e4f7f5d1b15679845e885364c1203'),
+  }),
+  // Still continuations: fill the side bars on screens wider than 16:9 only.
+  backdrop: asset('heim-musk-dall.transfer_backdrop.full.v1', 'heim-musk-dall-transfer-backdrop.08417e985387.webp',
+    '08417e985387c2d7762bd18c2280f492ad9da8d8efcd27741ddb9037438aa1da'),
+  closeupBackdrop: asset('heim-musk-dall.transfer_backdrop.closeup.v1', 'heim-musk-dall-transfer-backdrop-closeup.6eca6b994400.webp',
+    '6eca6b994400b960b5ca7e87add8bccee7d7e4b067e62a1e551a273f591eb6df'),
 });
+// The film's camera push runs 4.12 s to 4.95 s, then holds the face close-up to the end.
+// The backdrop cross-fades over the last part of the push, when the framing is nearly final.
+export const HEIMDALL_CLOSEUP = Object.freeze({ start: 4.72, full: 4.95 });
 export const HEIMDALL_TIMING = Object.freeze({ login: 2500, readiness: 800, load: 12000, playback: 12000 });
-// Mean edge luminance of the film frame the backdrop was painted from.
-export const HEIMDALL_BACKDROP_REFERENCE_LUMA = 122;
+// Mean edge luminance of the wide film at the full-body (1 s) and close-up (5.3 s) framing.
+export const HEIMDALL_BACKDROP_REFERENCE_LUMA = Object.freeze({ full: 91, closeup: 117 });
+// Random ending; avoids repeating the previous one so consecutive teleports differ.
+export function pickHeimdallEnding(random = Math.random, previous = null) {
+  const pool = HEIMDALL_ENDINGS.filter(e => e !== previous);
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+}
+export function closeupMix(time, closeup = HEIMDALL_CLOSEUP) {
+  const u = Math.max(0, Math.min(1, (time - closeup.start) / (closeup.full - closeup.start)));
+  return u * u * (3 - 2 * u);
+}
 export function deferHeimdallPreload(connection) {
   return Boolean(connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType));
 }
 
 // Follows the film's own light: samples the outer film columns every frame and
 // drives backdrop brightness and glow, so flashes and the final blackout reach the edges.
-export function createBackdropSync({ video, backdrop, wide = () => matchMedia('(min-aspect-ratio: 1/1) and (min-width: 701px)').matches,
-  reference = HEIMDALL_BACKDROP_REFERENCE_LUMA, frame = requestAnimationFrame, cancel = cancelAnimationFrame }) {
-  let raf = 0, ctx, level = 0, glow = [236, 201, 124], sampling = true;
+// Also cross-fades the full-body backdrop into the close-up backdrop as the camera pushes in.
+export function createBackdropSync({ video, backdrop, wide = heimdallWideLayout,
+  reference = HEIMDALL_BACKDROP_REFERENCE_LUMA, closeup = HEIMDALL_CLOSEUP,
+  frame = requestAnimationFrame, cancel = cancelAnimationFrame }) {
+  let raf = 0, ctx, level = 0, glow = [236, 201, 124], sampling = true, mix = 0;
   const apply = (value) => {
     backdrop.style.setProperty('--heimdall-backdrop-light', value.toFixed(3));
     backdrop.style.setProperty('--heimdall-backdrop-glow', Math.max(0, value - 1).toFixed(3));
     backdrop.style.setProperty('--heimdall-backdrop-tint', `rgb(${glow.join(' ')})`);
+    backdrop.style.setProperty('--heimdall-backdrop-closeup', mix.toFixed(3));
   };
   function sample() {
+    mix = closeupMix(video.currentTime || 0, closeup);
+    const ref = reference.full + (reference.closeup - reference.full) * mix;
     if (sampling && video.readyState >= 2) {
       try {
         ctx ||= Object.assign(document.createElement('canvas'), { width: 2, height: 8 })
@@ -43,7 +81,7 @@ export function createBackdropSync({ video, backdrop, wide = () => matchMedia('(
         const n = px.length / 4;
         const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / n;
         glow = [r, g, b].map(v => Math.round(v / n));
-        return Math.min(2.2, luma / reference);
+        return Math.min(2.2, luma / ref);
       } catch { sampling = false; }
     }
     // Time envelope when frames cannot be read: fade in, hold, fade into the closing black.
@@ -57,8 +95,8 @@ export function createBackdropSync({ video, backdrop, wide = () => matchMedia('(
     raf = frame(tick);
   }
   return {
-    start() { cancel(raf); level = 0; apply(0); if (wide()) raf = frame(tick); },
-    stop() { cancel(raf); raf = 0; level = 0; apply(0); },
+    start() { cancel(raf); level = 0; mix = 0; apply(0); if (wide()) raf = frame(tick); },
+    stop() { cancel(raf); raf = 0; level = 0; mix = 0; apply(0); },
   };
 }
 
@@ -66,9 +104,11 @@ export function createBackdropSync({ video, backdrop, wide = () => matchMedia('(
 // No gameplay requests, map changes, arrival assumptions or legacy sound cues.
 export function createHeimdallMedia({ video, overlay, status, body = document.body,
   getAudio = () => ({ muted: false, volume: 1 }), createImage = () => new Image(),
-  timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null }) {
-  let state = 'NOT_REQUESTED', promise, image, backdropImage, loadTimer, loginTimer;
+  timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, random = Math.random,
+  wide = heimdallWideLayout }) {
+  let state = 'NOT_REQUESTED', promise, image, backdropImages = [], loadTimer, loginTimer;
   let generation = 0, accepted = false, stopPlayback, unlockPending = false;
+  let ending = null, played = false;
   const sync = backdropSync || (backdrop ? createBackdropSync({ video, backdrop }) : null);
   const emit = () => { overlay.dataset.mediaState = state; };
   emit();
@@ -76,10 +116,17 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     if (priority === 'high') video.setAttribute('fetchpriority', 'high');
     if (promise) return promise;
     state = 'LOADING'; emit();
+    ending = pickHeimdallEnding(random, ending);
+    overlay.dataset.mediaEnding = ending;
+    const layout = wide() ? 'wide' : 'portrait';
+    overlay.dataset.mediaLayout = layout;
     image = createImage(); image.src = HEIMDALL_ASSETS.art.url;
     if (backdrop) {
-      backdropImage = createImage(); backdropImage.src = HEIMDALL_ASSETS.backdrop.url;
+      backdropImages = [HEIMDALL_ASSETS.backdrop, HEIMDALL_ASSETS.closeupBackdrop].map(a => {
+        const img = createImage(); img.src = a.url; return img;
+      });
       backdrop.style.backgroundImage = `url("${HEIMDALL_ASSETS.backdrop.url}")`;
+      backdrop.style.setProperty('--heimdall-closeup-art', `url("${HEIMDALL_ASSETS.closeupBackdrop.url}")`);
     }
     promise = new Promise((resolve) => {
       const settle = (next) => {
@@ -96,7 +143,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
       loadTimer = setTimeout(failed, timing.load);
       video.preload = 'auto'; video.loop = false;
       video.setAttribute('fetchpriority', priority);
-      video.src = HEIMDALL_ASSETS.video.url;
+      video.src = (layout === 'wide' ? HEIMDALL_ASSETS.wideVideos : HEIMDALL_ASSETS.videos)[ending].url;
       video.load();
       if (video.readyState >= 3) ready();
     });
@@ -117,6 +164,8 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     stopPlayback?.(); stopPlayback = undefined;
     video.pause(); sync?.stop(); overlay.classList.add('hidden'); overlay.setAttribute('aria-hidden', 'true');
     status.classList.add('hidden'); body.classList.remove('heimdall-transfer-active');
+    // After a teleport, the next preload draws a fresh ending.
+    if (played) { played = false; promise = undefined; state = 'NOT_REQUESTED'; emit(); }
   }
   async function play(destination) {
     const ticket = ++generation; accepted = true;
@@ -132,6 +181,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     video.volume = Math.max(0, Math.min(1, audio.volume));
     video.currentTime = 0; video.classList.remove('hidden');
     overlay.dataset.presentation = 'playing';
+    played = true;
     sync?.start();
     return new Promise(resolve => {
       let timer, settled = false;
