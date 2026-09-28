@@ -3,7 +3,7 @@
   "kind": "KAFRA_SERVICE_ART_THEMES",
   "distribution": "PRIVATE_LOCAL_ONLY",
   "publicGitBinaryCount": 0,
-  "defaultTheme": "ORIGINAL",
+  "defaultTheme": "JENSEN",
   "webRoot": "/assets/ui-themes/kafra",
   "source": {
     "type": "USER_AUTHORIZED_LOCAL_DIRECTORY",
@@ -12,6 +12,288 @@
   },
   "conversion": "BMP to PNG via scripts/convert-bmp-transparent.ps1 (magenta key transparent)",
   "themes": [
+    {
+      "id": "JENSEN",
+      "label": "黃仁勳",
+      "kind": "film",
+      "provenance": {
+        "type": "AI_GENERATED_PARODY_FILM",
+        "likenessReferences": [
+          {
+            "file": "jensen huang1.jpg",
+            "sha256": "1de1482b297f37002ed1b5efc934523aa198f3b80264ebfcd8c4c5c909995d25"
+          },
+          {
+            "file": "jensen huang2.jpg",
+            "sha256": "d329da53af09cd35ffc1f3cf2970daa85823eb5ff37b67a6d36711b63d368e9a"
+          },
+          {
+            "file": "jensen huang3.jpg",
+            "sha256": "6bec2c2cd5b6e0dcab9f8fb9d10aee2f7508a9b93d1d07c60e7211f7988dabe2"
+          },
+          {
+            "file": "jensen huang4.webp",
+            "sha256": "90dd228903950ba94b84dce0cf7fab80ce0088637cbcbcf19e5191e2fb06035a"
+          }
+        ],
+        "costumeReferences": "Pictures/ROIMG/kafra/ORIGINAL (original RO client illustrations)",
+        "frames": "image generation from the likeness and costume references; idle, greet and shock keyframes per costume",
+        "composition": "deterministic local composite (camera moves, crossfades, flash, shake, light rays, particles); H.264 1280x720 30 fps, no audio",
+        "timing": {
+          "ambientLoop": [
+            0,
+            5
+          ],
+          "shock": [
+            5,
+            8
+          ]
+        },
+        "privateSource": "Pictures/ROIMG/kafra/JENSEN_FILM"
+      },
+      "films": [
+        {
+          "id": "k01",
+          "label": "卡普拉 1",
+          "file": "jensen-k01.670e65025f660413.mp4",
+          "poster": "jensen-k01.935e2ac021c57997.jpg",
+          "sha256": "670e65025f6604138fac25e41c880c3534b95a9201b19b3c508ff9e4d1253b7b",
+          "posterSha256": "935e2ac021c57997e68a8f84f019ad67ed3c977e151be11ecd7dde6a5e927e85",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_01.bmp",
+            "sha256": "fe17a23ae4d00e08d527f25f0dd956597f5cd65ab58b104b09e74d24cce35b9e"
+          },
+          "generatedFrames": {
+            "idle": "144ef5d398d8b6bce6215cdad2ec0c3d770a68718d293f536e9aa5b3a9766318",
+            "greet": "61e69afeae2feb8e9299cba32f4540cc21d091c0e69211f15dcfc1a02f2f9548",
+            "shock": "897380e7375e5195292fc72671f46d6aa5eb08058566b36c02f18af3ee7da1cd"
+          }
+        },
+        {
+          "id": "k02",
+          "label": "卡普拉 2",
+          "file": "jensen-k02.47dd16da6156819c.mp4",
+          "poster": "jensen-k02.5c5798e37c234b9e.jpg",
+          "sha256": "47dd16da6156819cc3159e3e280c552cc9e05121bc785d0e48e603257c0d9a61",
+          "posterSha256": "5c5798e37c234b9eba69dbfa3c3e9c88b12ff5523bf3d72f704cd922f3987217",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_02.bmp",
+            "sha256": "8b117b27811a3dccf5d9323270e1fdc42a04dfa087e597ca6a2938155721881d"
+          },
+          "generatedFrames": {
+            "idle": "81e54afc83e98d047af8b236eb4463e32aa06fa88dccfa8d45a02a8b40f4a59c",
+            "greet": "095fcb0204d5d247c3d17730379ff0a60ca05509a92bc5c81b59863cbab7bccc",
+            "shock": "9feb88693fcc5acb6015be56a4fe66116b8bf92ad80fb305704b113d47f1c41d"
+          }
+        },
+        {
+          "id": "k03",
+          "label": "卡普拉 3",
+          "file": "jensen-k03.8427089f28d921a4.mp4",
+          "poster": "jensen-k03.3c5e9bc34a2b54d9.jpg",
+          "sha256": "8427089f28d921a48dc2fb680cebb1b6f806d7a2e63f4f033a2d4d55f8c2270e",
+          "posterSha256": "3c5e9bc34a2b54d9d4bd9317848691bc947eed6aaffc18c03f7f42295eaecc57",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_03.bmp",
+            "sha256": "208bcb0f7d94bfa9db6ee00bab4a63024d358f73f72bf78be734d0938cd4497d"
+          },
+          "generatedFrames": {
+            "idle": "de95c701e3a225fee05699792495c48f1ff1d330df94cad1889919b245d101ab",
+            "greet": "d37a77ba44d32e46016eef299be39e08e3552d2b39748a026f5a9d18ac43b7c5",
+            "shock": "ac855f51c2ca8727ea60b3f141634202579f286cb6214201f53bec3c9c1c6fa2"
+          }
+        },
+        {
+          "id": "k04",
+          "label": "卡普拉 4",
+          "file": "jensen-k04.082f57aec7ff78ac.mp4",
+          "poster": "jensen-k04.60afd54789c969b0.jpg",
+          "sha256": "082f57aec7ff78ac92ae482cf87ccee05ad2650ce69703125bd09d44e6eb675d",
+          "posterSha256": "60afd54789c969b07118e7a004b8a4ce0b8d36b546f5536c6c9aadf1a8d149e5",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_04.bmp",
+            "sha256": "c610c969d03755b51d93abb2a9b05c9771db894aef3820818db8666da7573382"
+          },
+          "generatedFrames": {
+            "idle": "aa50458a7ed471226d5946f2d759c57d586676e4d5794f708d3f3be1c5874110",
+            "greet": "0a4ab022714083eb6ce6b57800fcb9aad31053881944328032346e50ab1fc8d7",
+            "shock": "f2c9802aec3c6d0627afcebc219980ef6d64bdc31fac374a6244a924d38a11bd"
+          }
+        },
+        {
+          "id": "k05",
+          "label": "卡普拉 5",
+          "file": "jensen-k05.55d344fc05b74b12.mp4",
+          "poster": "jensen-k05.3d01ed85808ed004.jpg",
+          "sha256": "55d344fc05b74b120e9c34845176ee12711aa0ade2e2c0d04755879a2fc499e5",
+          "posterSha256": "3d01ed85808ed004ca02aee45dcda0d2a7cedc649023f9f9b71e22ce4ef64fc1",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_05.bmp",
+            "sha256": "272d6f1a17cd01fbd56d7ae4ebfce48edc0dcc59179083c23090e0e1c1203e63"
+          },
+          "generatedFrames": {
+            "idle": "61b3e15fdac30bb2d8beaa50d1d07f5f6c71979d7a8c9ac25bb0790bfb0b9cdc",
+            "greet": "5e535e8fb3a76c11e3d91e26cdcad63f4dd0ee7e4f0b9df006f0301fe0256ab8",
+            "shock": "45d62743b93cf8c10552493e9c329690201909e56e1908cc6a28286c61838cd2"
+          }
+        },
+        {
+          "id": "k06",
+          "label": "卡普拉 6",
+          "file": "jensen-k06.7dc8d57bcb775e32.mp4",
+          "poster": "jensen-k06.e0b5d588273b6cd2.jpg",
+          "sha256": "7dc8d57bcb775e32684a996c83c8e1b9ccb823854984073c1d5b741a5255c681",
+          "posterSha256": "e0b5d588273b6cd2f86e604e9ffd9f4c61bd6c11e07346d88bdc078e0ae602d9",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_06.bmp",
+            "sha256": "c9cd1473c35cef7098f4747e4f099e420f304f0d9bbf11640ea3058a4903e892"
+          },
+          "generatedFrames": {
+            "idle": "6d1bf35007138f6636e762f976876e0185a531b0ebd430f5b1c810326ed77dbc",
+            "greet": "238309602f7b37ecba50f075e5695c091725478596d699e8fc2b7ef85055b29a",
+            "shock": "85d187489fa5a211885d02a4d4b2c08f9160c1d03a388ab74e9d27113b1892bf"
+          }
+        },
+        {
+          "id": "k07",
+          "label": "卡普拉 7",
+          "file": "jensen-k07.6791c8e6f9ea5d53.mp4",
+          "poster": "jensen-k07.42973ef2a76ede23.jpg",
+          "sha256": "6791c8e6f9ea5d53140a6152e71767fba8060afa6fca83ddf38f1a0c79c45aa4",
+          "posterSha256": "42973ef2a76ede2390ae48af57f422602826a51b990ec16b94878a6f0ef74dbb",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_07.bmp",
+            "sha256": "1a8ac4666ad16ff1e64a8efb5c6415a419d0eef2841811d9406983e4cdbb0e12"
+          },
+          "generatedFrames": {
+            "idle": "fa61627a4625308f346efd25c42433c2b213a4adc688dd1f87c64ea1542efa75",
+            "greet": "be86c8c7e8b4c970837b3db7b06e845a3b35ab7f525b5f06d83f97dc6471dd28",
+            "shock": "920f145bbc23e0e4266d8d25f474f56d37037677932ce936b32f6a99b4a13f59"
+          }
+        },
+        {
+          "id": "k08",
+          "label": "卡普拉 8",
+          "file": "jensen-k08.7ba9b2763796ae57.mp4",
+          "poster": "jensen-k08.5a6f855d60398bef.jpg",
+          "sha256": "7ba9b2763796ae5798259a8a12bcc57679457450b46c25fb68ba7d0bab199129",
+          "posterSha256": "5a6f855d60398befd4e3719feebb03debc41e4cb74d9bd514b023eca576b9b76",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_08.bmp",
+            "sha256": "459b7d7941eca5e34f2d393949451165a2c3c4dbc0889689b12c85becfec9840"
+          },
+          "generatedFrames": {
+            "idle": "283dbd7c3a7e5ec67298bc01005feb08f6fe65beac218d1da293aefaec4f03f3",
+            "greet": "0d5f12c8ebe855cd856e2c8a6afb9843d6dcee78a2524303eaf13b7b6efa2958",
+            "shock": "ee4aa796119ce02e10eabf3c696f2a1677196cbce9c3585b39bb2e61cf7ad035"
+          }
+        },
+        {
+          "id": "k09",
+          "label": "卡普拉 9",
+          "file": "jensen-k09.236922397755c399.mp4",
+          "poster": "jensen-k09.67bbd7b3b8f10f38.jpg",
+          "sha256": "236922397755c3996ec2d1f12a72724e03a5d95d3b09848330c475481fa901c9",
+          "posterSha256": "67bbd7b3b8f10f38e9682ea04a63d1d23e41264363c8fbf49b14a721307e704e",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_09.bmp",
+            "sha256": "4989e93e6796c40f780430aabe5a52b84f6e874fcd285e1fc0baf1f88e6a3391"
+          },
+          "generatedFrames": {
+            "idle": "97971eee9d0671dfb18d523fa9e3434d55e103a4dea825da3853787c3513b9d3",
+            "greet": "ec276c9db23b7ba55c55f4fd9a7ca45b992bf8bab816739b7ce572a7f000f362",
+            "shock": "1bbbd1a5ab644d7c94d3a981d98278690bc3519cab9374d0633290829b31a50e"
+          }
+        },
+        {
+          "id": "kdo",
+          "label": "貓耳卡普拉",
+          "file": "jensen-kdo.9c05a90df39f5275.mp4",
+          "poster": "jensen-kdo.e24a43d7d17a8234.jpg",
+          "sha256": "9c05a90df39f5275b4c55801116a93c49730260d7d5044a71736187e60aabdb8",
+          "posterSha256": "e24a43d7d17a8234535a3ff567e77a10733c47a3c22693919a672115ede5eca8",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/kafra_do01.bmp",
+            "sha256": "5b15d7077a7236c4dc22f4c6983d20ddd4a4e0977c2ff6bb83d2c71efe374156"
+          },
+          "generatedFrames": {
+            "idle": "c761c5e97dd2f981aeeee77906f0af4f887c58210776545c4d4db7df5fed348f",
+            "greet": "b8e5bf6fa0e8019b050e67945e89f8c50e3896e0f49d7244ca661be01fad24fa",
+            "shock": "a88ebfd472281d727991b5f5b6cb233b4584696084dedd2e0adf2ba4aac205cb"
+          }
+        },
+        {
+          "id": "z01",
+          "label": "Zonda",
+          "file": "jensen-z01.49760e509a09dfd8.mp4",
+          "poster": "jensen-z01.e737c00c606fe769.jpg",
+          "sha256": "49760e509a09dfd8827c152e2b6618d281da4b354e75197ea3888f00d570ab51",
+          "posterSha256": "e737c00c606fe769a2877404cb7d6b9fd5dbe168668436878a1e624894b93d4e",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/zonda_01.bmp",
+            "sha256": "40d1fc0119fb8c73731e21ec22f753aa9472e01066012486b11fc7449f1468b7"
+          },
+          "generatedFrames": {
+            "idle": "9d12b4ad63be9788a7892cdfa8c91ba394bcbc9299a59b9354f6e869735d4526",
+            "greet": "68fe2d5d747f2be21e3aaa656b1c5764630591ba6c2858210d182ab26fb276ac",
+            "shock": "f92c6fba89da0635079b1645e545fc841db0133f49d03bf6ee457dccc9983038"
+          }
+        },
+        {
+          "id": "zdo",
+          "label": "貓耳 Zonda",
+          "file": "jensen-zdo.3c4888f737513747.mp4",
+          "poster": "jensen-zdo.73c19980ad1a998d.jpg",
+          "sha256": "3c4888f737513747110bd655cdeba5b65a3e05340a8ce2599755dbfad55ea3ff",
+          "posterSha256": "73c19980ad1a998dd63496b27763a4477848b093bda95a065b728d53703b218d",
+          "width": 1280,
+          "height": 720,
+          "durationSeconds": 8,
+          "costumeSource": {
+            "file": "ORIGINAL/zonda_do01.bmp",
+            "sha256": "85ac50bdafb8e6c644cacbbbb7775fd63fcb56d1c78537cfa31479b6eb2bdc66"
+          },
+          "generatedFrames": {
+            "idle": "a231bf2b8fb026642c46793ec0ee63b464cda860c4c9fb5079629e2e8e805240",
+            "greet": "0dde82d93f1f1fe67858bc69672d32139be5a3fd185f08e9ae742a5e2ba25c2e",
+            "shock": "1f307664677ad6dbdb0b03c1ae4cbfbab2070203d1e435dd095fa022385f8849"
+          }
+        }
+      ]
+    },
     {
       "id": "ORIGINAL",
       "label": "ORIGINAL",

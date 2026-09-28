@@ -95,3 +95,104 @@
   .kafra-scene .town-service-storage-name { white-space: normal; overflow-wrap: anywhere; }
   .kafra-scene .town-service-storage-row { min-height: 44px; }
 }
+
+/* 2026-09-28 user-authorized restyle: same glass theme as the Merchant shop
+   and Refine forge. Layout (storage left, art right, bag bottom) is unchanged. */
+.kafra-scene { background: #22170d; }
+.kafra-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% 35%;
+  pointer-events: none;
+}
+.kafra-scene .forge-sound { position: absolute; right: 10px; top: 10px; z-index: 2; }
+.kafra-scene .town-service-window {
+  border: 1px solid rgb(255 214 150 / 45%);
+  border-radius: 8px;
+  background: rgb(28 16 8 / 38%);
+  backdrop-filter: blur(7px) saturate(1.15);
+  box-shadow: 0 6px 22px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 240 210 / 25%);
+  color: #fbeed4;
+}
+.kafra-scene .town-service-window > .titlebar {
+  background: linear-gradient(rgb(255 225 170 / 28%), rgb(120 70 30 / 22%));
+  border-bottom: 1px solid rgb(255 214 150 / 35%);
+  color: #fff3dc;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+.kafra-scene .town-service-preview-tag { color: #f5d9a6; }
+.kafra-scene .town-service-close {
+  border: 1px solid rgb(255 220 160 / 55%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 12%);
+  color: #fff3dc;
+}
+.kafra-scene .town-service-storage-body,
+.kafra-scene .town-service-storage-list,
+.kafra-scene .town-service-bag-grid { background: transparent; }
+.kafra-scene .town-service-storage-tabs { opacity: .92; border-right: 1px solid rgb(255 214 150 / 30%); }
+.kafra-scene .town-service-storage-row {
+  border-bottom-color: rgb(255 214 150 / 16%);
+  background: transparent;
+  color: #fbeed4;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+.kafra-scene .town-service-storage-row:hover,
+.kafra-scene .town-service-storage-row:focus-visible { background: rgb(255 210 140 / 16%); }
+.kafra-scene .town-service-storage-row b { color: #ffd98a; }
+.kafra-scene .town-service-empty { color: #e0c9a2; }
+.kafra-scene .town-service-foot { border-top-color: rgb(255 214 150 / 30%); color: #f1dfbf; }
+.kafra-scene .town-service-foot button,
+.kafra-scene .kafra-check {
+  border: 1px solid rgb(255 220 150 / 70%);
+  border-radius: 4px;
+  background: linear-gradient(rgb(255 214 130 / 55%), rgb(190 120 40 / 55%));
+  color: #fff;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+.kafra-scene .town-service-notice { color: #ffcf9a; text-shadow: 0 1px 2px rgb(0 0 0 / 60%); }
+.kafra-scene .town-service-slot {
+  border: 1px solid rgb(255 214 150 / 40%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 14%);
+}
+.kafra-scene .town-service-slot:hover,
+.kafra-scene .town-service-slot:focus-visible { border-color: #ffd98a; background: rgb(255 210 140 / 26%); }
+.kafra-scene .town-service-slot b { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.kafra-scene .town-service-quantity-window {
+  border: 1px solid rgb(255 214 150 / 55%);
+  border-radius: 8px;
+  background: rgb(36 22 10 / 82%);
+  backdrop-filter: blur(8px);
+  color: #fbeed4;
+}
+.kafra-scene .town-service-quantity-window > .titlebar { background: linear-gradient(rgb(255 225 170 / 30%), rgb(120 70 30 / 25%)); color: #fff3dc; }
+.kafra-scene .town-service-quantity-body input { border: 1px solid rgb(255 214 150 / 50%); border-radius: 4px; background: rgb(0 0 0 / 30%); color: #fff6e4; }
+.kafra-scene .town-service-quantity-actions .primary { border: 1px solid rgb(255 220 150 / 70%); border-radius: 4px; background: linear-gradient(rgb(255 214 130 / 60%), rgb(190 120 40 / 60%)); color: #fff; font-weight: bold; }
+.kafra-scene .kafra-item-details { color: #e8d4b0; }
+@media (max-width: 520px) {
+  .kafra-film-scene {
+    background: linear-gradient(rgb(27 15 7 / 55%), rgb(27 15 7 / 75%)), #22170d;
+  }
+  .kafra-film-scene .kafra-film {
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    transform-origin: 72% 0;
+    transform: scale(1);
+    transition: transform 900ms cubic-bezier(.22, .61, .36, 1);
+  }
+  .kafra-film-scene .kafra-film.kafra-zoom { transform: scale(var(--kafra-closeup-scale, 1.8)); transition-duration: 160ms; }
+  .kafra-film-scene .town-service-storage-window { top: 214px; bottom: 168px; left: 8px; width: calc(100% - 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kafra-film-scene .kafra-film { transition: none; }
+}
+.kafra-scene.forge-quake-strong { animation: forge-quake-strong 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.kafra-scene.forge-quake { animation: forge-quake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }

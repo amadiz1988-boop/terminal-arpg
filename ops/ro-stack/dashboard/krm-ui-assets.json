@@ -380,6 +380,150 @@
       "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.mp3",
       "sha256": "705d17b9933f8217fb10e540f245020e4bfd60a6ce6e758b298b7d400c8cd033",
       "bytes": 802525
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.670e65025f660413.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.670e65025f660413.mp4",
+      "sha256": "670e65025f6604138fac25e41c880c3534b95a9201b19b3c508ff9e4d1253b7b",
+      "bytes": 1527398
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.935e2ac021c57997.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.935e2ac021c57997.jpg",
+      "sha256": "935e2ac021c57997e68a8f84f019ad67ed3c977e151be11ecd7dde6a5e927e85",
+      "bytes": 186939
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.47dd16da6156819c.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.47dd16da6156819c.mp4",
+      "sha256": "47dd16da6156819cc3159e3e280c552cc9e05121bc785d0e48e603257c0d9a61",
+      "bytes": 1414694
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.5c5798e37c234b9e.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.5c5798e37c234b9e.jpg",
+      "sha256": "5c5798e37c234b9eba69dbfa3c3e9c88b12ff5523bf3d72f704cd922f3987217",
+      "bytes": 160767
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.8427089f28d921a4.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.8427089f28d921a4.mp4",
+      "sha256": "8427089f28d921a48dc2fb680cebb1b6f806d7a2e63f4f033a2d4d55f8c2270e",
+      "bytes": 1535907
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.3c5e9bc34a2b54d9.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.3c5e9bc34a2b54d9.jpg",
+      "sha256": "3c5e9bc34a2b54d9d4bd9317848691bc947eed6aaffc18c03f7f42295eaecc57",
+      "bytes": 182389
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.082f57aec7ff78ac.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.082f57aec7ff78ac.mp4",
+      "sha256": "082f57aec7ff78ac92ae482cf87ccee05ad2650ce69703125bd09d44e6eb675d",
+      "bytes": 1506084
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.60afd54789c969b0.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.60afd54789c969b0.jpg",
+      "sha256": "60afd54789c969b07118e7a004b8a4ce0b8d36b546f5536c6c9aadf1a8d149e5",
+      "bytes": 180677
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.55d344fc05b74b12.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.55d344fc05b74b12.mp4",
+      "sha256": "55d344fc05b74b120e9c34845176ee12711aa0ade2e2c0d04755879a2fc499e5",
+      "bytes": 1457258
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.3d01ed85808ed004.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.3d01ed85808ed004.jpg",
+      "sha256": "3d01ed85808ed004ca02aee45dcda0d2a7cedc649023f9f9b71e22ce4ef64fc1",
+      "bytes": 165636
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.7dc8d57bcb775e32.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.7dc8d57bcb775e32.mp4",
+      "sha256": "7dc8d57bcb775e32684a996c83c8e1b9ccb823854984073c1d5b741a5255c681",
+      "bytes": 1413831
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.e0b5d588273b6cd2.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.e0b5d588273b6cd2.jpg",
+      "sha256": "e0b5d588273b6cd2f86e604e9ffd9f4c61bd6c11e07346d88bdc078e0ae602d9",
+      "bytes": 173408
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.6791c8e6f9ea5d53.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.6791c8e6f9ea5d53.mp4",
+      "sha256": "6791c8e6f9ea5d53140a6152e71767fba8060afa6fca83ddf38f1a0c79c45aa4",
+      "bytes": 1556889
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.42973ef2a76ede23.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.42973ef2a76ede23.jpg",
+      "sha256": "42973ef2a76ede2390ae48af57f422602826a51b990ec16b94878a6f0ef74dbb",
+      "bytes": 190618
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.7ba9b2763796ae57.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.7ba9b2763796ae57.mp4",
+      "sha256": "7ba9b2763796ae5798259a8a12bcc57679457450b46c25fb68ba7d0bab199129",
+      "bytes": 1687648
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.5a6f855d60398bef.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.5a6f855d60398bef.jpg",
+      "sha256": "5a6f855d60398befd4e3719feebb03debc41e4cb74d9bd514b023eca576b9b76",
+      "bytes": 195972
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.236922397755c399.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.236922397755c399.mp4",
+      "sha256": "236922397755c3996ec2d1f12a72724e03a5d95d3b09848330c475481fa901c9",
+      "bytes": 1503611
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.67bbd7b3b8f10f38.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.67bbd7b3b8f10f38.jpg",
+      "sha256": "67bbd7b3b8f10f38e9682ea04a63d1d23e41264363c8fbf49b14a721307e704e",
+      "bytes": 176355
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.9c05a90df39f5275.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.9c05a90df39f5275.mp4",
+      "sha256": "9c05a90df39f5275b4c55801116a93c49730260d7d5044a71736187e60aabdb8",
+      "bytes": 1600500
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.e24a43d7d17a8234.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.e24a43d7d17a8234.jpg",
+      "sha256": "e24a43d7d17a8234535a3ff567e77a10733c47a3c22693919a672115ede5eca8",
+      "bytes": 202743
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.49760e509a09dfd8.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.49760e509a09dfd8.mp4",
+      "sha256": "49760e509a09dfd8827c152e2b6618d281da4b354e75197ea3888f00d570ab51",
+      "bytes": 1505697
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.e737c00c606fe769.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.e737c00c606fe769.jpg",
+      "sha256": "e737c00c606fe769a2877404cb7d6b9fd5dbe168668436878a1e624894b93d4e",
+      "bytes": 183210
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.3c4888f737513747.mp4",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.3c4888f737513747.mp4",
+      "sha256": "3c4888f737513747110bd655cdeba5b65a3e05340a8ce2599755dbfad55ea3ff",
+      "bytes": 1602808
+    },
+    {
+      "reference_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.73c19980ad1a998d.jpg",
+      "deploy_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.73c19980ad1a998d.jpg",
+      "sha256": "73c19980ad1a998dd63496b27763a4477848b093bda95a065b728d53703b218d",
+      "bytes": 180421
     }
   ]
 }

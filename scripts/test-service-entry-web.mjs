@@ -208,8 +208,9 @@ test('route integration isolates real Farm DOM and never selects hunt from servi
 test('frozen CSS, media compositions, Task/Farm IA and combat presentation preserved from dispatch SHA',()=>{
   const base='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
   const old=p=>execFileSync('git',['show',`${base}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
-  for(const f of ['krm-frozen.css','kafra-ui.css','styles.css'])assert.equal(read(`ops/ro-stack/dashboard/${f}`).replaceAll('\r\n','\n'),old(`ops/ro-stack/dashboard/${f}`));
-  for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine'],['kafra-surface.mjs','export function kafraSurface','export function mountKafra']]){
+  // kafra-ui.css and kafraSurface: user-authorized 2026-09-28 Jensen film + glass restyle.
+  for(const f of ['krm-frozen.css','styles.css'])assert.equal(read(`ops/ro-stack/dashboard/${f}`).replaceAll('\r\n','\n'),old(`ops/ro-stack/dashboard/${f}`));
+  for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine']]){
     const p=`ops/ro-stack/dashboard/${f}`,a=read(p).replaceAll('\r\n','\n'),b=old(p);
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
@@ -251,4 +252,15 @@ test('MP4 bounded, open and suffix ranges return exact 206 bytes and lengths',()
   }
   for(const range of ['bytes=99-','bytes=4-2','bytes=-0','bytes=-','bytes=1-2,4-5'])assert.equal(http(range).status,416);
   assert.equal(http('bytes=1-2','GET',HEIMDALL_ASSETS.video.url,{'if-range':'other'}).status,200);
+});
+
+test('Kafra Jensen hashed films serve video/mp4 with exact ranges; renamed bytes are refused',async()=>{
+  const {serveServiceEntryMedia}=await import('../ops/ro-stack/dashboard/service-entry-media-http.mjs');
+  const {createHash}=await import('node:crypto');
+  const bytes=Buffer.from('kafra-film-bytes-0123456789'),h=createHash('sha256').update(bytes).digest('hex');
+  const url=`/assets/ui-themes/kafra/JENSEN/jensen-k01.${h.slice(0,16)}.mp4`;
+  const res=()=>{const r={status:0,headers:null,body:null,writeHead(s,h){r.status=s;r.headers=h;},end(b){r.body=b;}};return r;};
+  let r=res();assert.equal(serveServiceEntryMedia(url,bytes,r,{method:'GET',headers:{range:'bytes=3-7'}}),true);
+  assert.equal(r.status,206);assert.equal(r.headers['content-type'],'video/mp4');assert.equal(String(r.body),'ra-fi');
+  r=res();assert.equal(serveServiceEntryMedia(url.replace('k01','k02').replace(h.slice(0,16),'0'.repeat(16)),bytes,r,{method:'GET',headers:{}}),false);
 });

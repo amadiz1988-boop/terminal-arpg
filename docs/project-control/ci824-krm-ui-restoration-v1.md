@@ -167,3 +167,22 @@ kafra-themes-manifest.json、krm-ui-assets.json；Browser tests / asset material
 Production deployment-state 唯讀查核仍為 Web `3b9a02c97befd301b72ecbbe48eb603106181ed6`、
 Native `ac00001cb53bb013e52712329bbfae4539739380`。本輪沒有部署、取得 lease、
 restart、SQL、Native build 或真實角色操作。這份 state 不替代全檔 drift / health / Browser 驗收。
+
+
+## 2026-09-28 Kafra Jensen film and glass restyle
+
+使用者於本日直接授權：倉庫改用黃仁勳穿原廠卡普拉服裝的動畫背景，每次開啟換一套服裝，
+並具備與商店相同的震撼動作；倉庫視窗改用商店／精煉一致的玻璃風格，格局維持不變。
+
+```text
+KAFRA_DEFAULT_THEME = JENSEN (kind=film, 12 costumes from ORIGINAL kafra_01..09, kafra_do01, zonda_01, zonda_do01)
+KAFRA_FILM = 1280x720 H.264 8 s, no audio; 0-5 s ambient loop, 5-8 s shock segment
+SHOCK_TRIGGERS = Storage open, each new CONFIRMED receipt commandId
+COSTUME_SELECTION = OPEN_EVENT_RANDOM_NO_REPEAT (theme key v2)
+SFX = public/ro/client/sfx/official level_up.wav, item_pickup.wav (sound toggle gated)
+PROVENANCE = kafra-themes-manifest.json JENSEN.provenance; private source Pictures/ROIMG/kafra/JENSEN_FILM
+MEDIA_HTTP = content-hash Jensen URLs served video/mp4 + Range via service-entry-media-http.mjs
+TRANSACTION_AUTHORITY_CHANGED = NO
+KAFRA_PRESENTATION_BROWSER = ISOLATED_PASS (scripts/test-kafra-film-browser.mjs, 1440 / 390)
+PRODUCTION = NOT_DEPLOYED
+```

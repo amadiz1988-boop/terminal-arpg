@@ -1,7 +1,8 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {KafraController,reasons,itemLabel} from './kafra-ui.mjs';
-import {create,openSurface,closeSurface,roWindow,itemIcon,displayItem,quantityDialog} from './krm-frozen-shared.mjs';
-import {KAFRA_THEME_STORAGE_KEY,KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,resetKafraRotation} from './kafra-themes.mjs';
+import {create,openSurface,closeSurface,roWindow,itemIcon,displayItem,quantityDialog,forgeSoundToggle} from './krm-frozen-shared.mjs';
+import {KAFRA_THEME_STORAGE_KEY,KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme,resetKafraRotation} from './kafra-themes.mjs';
+import {kafraFilm} from './kafra-film.mjs';
 
 const categories=[['item','消耗'],['cash','商城'],['armor','防具'],['weapon','武器'],['costume','服飾'],['throwable','投擲'],['card','卡片'],['etc','其他']];
 function category(row){
@@ -14,7 +15,7 @@ const savePreference=(key,value)=>{try{localStorage.setItem(key,value);}catch{/*
 function mountThemeSettings(manifest){
   const host=document.querySelector('#kafraThemeOptions');if(!host)return;
   let selected=resolveKafraTheme(manifest,readPreference(KAFRA_THEME_STORAGE_KEY));
-  const labels={ORIGINAL:'原版',COMIC:'漫畫',KID:'童趣',MLF:'成熟'};
+  const labels={JENSEN:'黃仁勳',ORIGINAL:'原版',COMIC:'漫畫',KID:'童趣',MLF:'成熟'};
   const paint=()=>{for(const button of host.children){const on=button.dataset.theme===selected;button.setAttribute('aria-checked',String(on));button.classList.toggle('active',on);}};
   host.replaceChildren(...manifest.themes.map(theme=>{
     const button=create('button','',labels[theme.id]||theme.label);button.type='button';button.dataset.theme=theme.id;button.setAttribute('role','radio');
@@ -28,10 +29,20 @@ function mountThemeSettings(manifest){
 // assets are reused; this file does not claim an earlier UI approval.
 export function kafraSurface(controller,manifest){
   const scene=create('div','town-service-scene kafra-scene');
-  const backdrop=create('img','kafra-backdrop'),art=create('img','kafra-art');backdrop.alt='';art.alt='卡普拉服務人員';scene.append(backdrop,art);
   let theme=resolveKafraTheme(manifest,readPreference(KAFRA_THEME_STORAGE_KEY));
   let rotation;try{rotation=JSON.parse(readPreference(KAFRA_ROTATION_STORAGE_KEY));}catch{rotation=null;}
+  let film=null;
+  if(isKafraFilmTheme(manifest,theme)){
+    // A different costume on every open; the shock segment plays on entry.
+    const pick=takeKafraFilm(manifest,theme,rotation);
+    film=kafraFilm(pick,scene);scene.classList.add('kafra-film-scene');scene.dataset.kafraImage=`${pick.theme}/${pick.film.id}`;
+    scene.append(film,forgeSoundToggle(film,'卡普拉音效'));
+    rotation=pick.rotation;savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(rotation));
+  }
+  const backdrop=create('img','kafra-backdrop'),art=create('img','kafra-art');backdrop.alt='';art.alt='卡普拉服務人員';
+  if(!film)scene.append(backdrop,art);
   const setArt=()=>{
+    if(film)return;
     const pick=takeKafraImage(manifest,theme,rotation);if(!pick)return;
     backdrop.src=art.src=pick.url;scene.dataset.kafraImage=`${pick.theme}/${pick.image.file}`;
     rotation=pick.rotation;savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(rotation));
@@ -45,7 +56,7 @@ export function kafraSurface(controller,manifest){
   const notice=create('p','town-service-notice');notice.id='kafraStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const check=create('button','','檢查交易結果');check.type='button';check.hidden=true;check.className='kafra-check';
   body.append(categoryTabs,list);frame.append(body,foot,notice,check);bagFrame.append(grid,bagFoot);scene.append(frame,bagFrame);
-  let selectedCategory='item',active=true;
+  let selectedCategory='item',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const blocked=()=>controller.busy||Boolean(controller.pending)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
   const transfer=(row,operation)=>{
     if(blocked())return;
@@ -93,6 +104,7 @@ export function kafraSurface(controller,manifest){
   };
   scene.render=(state,snapshot,detail)=>{
     if(!active)return;scene.dataset.state=state;
+    if(film&&state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;film.kafraShock(true);}
     notice.textContent=states[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${reasons[detail]||detail}`;
     if(snapshot?.reason)notice.textContent=reasons[snapshot.reason]||'目前無法使用倉庫';paint();

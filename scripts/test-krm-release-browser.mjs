@@ -116,7 +116,8 @@ try{
   }
   evidence.push({viewport,service:'Refine',allOptionsShown:true,unknownRiskFailClosed:true,staleAgeAndChangedRiskRejected:true,againDialogNoAutomaticPost:true});
   await fetch('http://127.0.0.1:18933/test/reset');await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
-  await page.waitForFunction(()=>document.querySelector('.kafra-art')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.querySelector('.kafra-film')?.readyState>=2);
+  assert.ok((await page.locator('.kafra-scene').getAttribute('data-kafra-image')).startsWith('JENSEN/'),'Jensen film is the default Kafra theme');
   const artBefore=await page.locator('.kafra-scene').getAttribute('data-kafra-image');
   for(const [operation,index] of [['DEPOSIT',4],['WITHDRAW',3]]){
     const item=page.locator(`.kafra-scene [data-operation="${operation}"][data-index="${index}"]`);
@@ -124,23 +125,25 @@ try{
     await page.getByRole('dialog').getByRole('spinbutton',{name:'數量',exact:true}).fill('2');
     await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).evaluate(b=>{b.click();b.click();});
     await page.waitForFunction(()=>document.querySelector('.kafra-scene').dataset.state==='CONFIRMED');
+    // A confirmed transfer cues the shock segment of the same costume film.
+    await page.waitForFunction(()=>{const v=document.querySelector('.kafra-film');return v&&v.currentTime>=5&&v.currentTime<8;});
   }
   const km=await(await fetch('http://127.0.0.1:18933/metrics')).json();assert.equal(km.posts,2);
   assert.equal(km.intents[0].inventoryIndex,4);assert.equal(km.intents[1].storageIndex,3);
   assert.equal(km.intents[0].itemIdentity.refine,1);assert.equal(km.intents[1].itemIdentity.refine,1);
   assert.equal(await page.locator('.kafra-scene').getAttribute('data-kafra-image'),artBefore);
-  const artBox=await page.locator('.kafra-art').boundingBox(),storageBox=await page.locator('.kafra-scene .town-service-storage-window').boundingBox(),bagBox=await page.locator('.kafra-scene .town-service-bag-window').boundingBox();
+  const artBox=await page.locator('.kafra-film').boundingBox(),storageBox=await page.locator('.kafra-scene .town-service-storage-window').boundingBox(),bagBox=await page.locator('.kafra-scene .town-service-bag-window').boundingBox();
   assert.ok(artBox.width>0&&storageBox.height>200&&bagBox.height>=140);
   if(viewport.width===390){assert.ok(bagBox.y>=storageBox.y+storageBox.height);const b=await page.locator('.kafra-scene [data-operation="DEPOSIT"]').first().boundingBox();assert.ok(b.width>=44&&b.height>=44);const nav=await page.locator('#game > nav.tabs').boundingBox();assert.ok(bagBox.y+bagBox.height<=nav.y,'bag footer hidden by fixed navigation');}
   await checkWidth();await page.screenshot({path:path.join(output,`${viewport.width}-kafra.png`)});await page.locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-kafra-surface.png`)});
   // All artwork remains visible and immutable within a session. Changing theme
   // is presentation-only, and reopening advances once.
   assert.equal(await page.locator('.kafra-scene [aria-label="卡普拉造型"]').count(),0);
-  for(const [name,id] of [['漫畫','COMIC'],['童趣','KID'],['成熟','MLF'],['原版','ORIGINAL']]){
+  for(const [name,id] of [['黃仁勳','JENSEN'],['漫畫','COMIC'],['童趣','KID'],['成熟','MLF'],['原版','ORIGINAL']]){
     await page.locator('[data-tab=system]').click();await page.locator('[data-subtabs=system] [data-subtab=interface]').click();const control=page.locator('#system').getByRole('radio',{name,exact:true});
     if(viewport.width===390)await control.tap();else await control.click();assert.equal(await control.getAttribute('aria-checked'),'true');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('ghost-island.kafra-theme.v1')),id);
-    await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY'&&document.querySelector('.kafra-art')?.naturalWidth>0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('ghost-island.kafra-theme.v2')),id);
+    await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY'&&(document.querySelector('.kafra-art')?.naturalWidth>0||document.querySelector('.kafra-film')?.readyState>=2));
     assert.ok((await page.locator('.kafra-scene').getAttribute('data-kafra-image')).startsWith(`${id}/`));
   }
   const prior=await page.locator('.kafra-scene').getAttribute('data-kafra-image');await page.locator('.kafra-scene .town-service-close').first().click();assert.equal(await page.locator('.kafra-scene').count(),0);
@@ -154,7 +157,7 @@ try{
   assert.equal(await page.locator('#kafraThemeOptions').getByRole('radio',{name:'漫畫',exact:true}).getAttribute('aria-checked'),'true');
   await page.locator('[data-tab=kafra]').click();await page.waitForFunction(()=>document.querySelector('.kafra-scene')?.dataset.state==='READY');
   assert.ok((await page.locator('.kafra-scene').getAttribute('data-kafra-image')).startsWith('COMIC/'));
-  evidence.push({viewport,service:'Kafra',preferenceSurvivesReload:true,deposit:true,withdraw:true,exactSameItemDifferentSlot:true,doubleSubmitOnePost:true,themeCount:4,settingsOnly:true,preferencePersisted:true,rotationOnlyOnOpen:true,artBox,storageBox,bagBox});
+  evidence.push({viewport,service:'Kafra',preferenceSurvivesReload:true,deposit:true,withdraw:true,exactSameItemDifferentSlot:true,doubleSubmitOnePost:true,themeCount:5,jensenFilmDefault:true,shockOnConfirmedTransfer:true,settingsOnly:true,preferencePersisted:true,rotationOnlyOnOpen:true,artBox,storageBox,bagBox});
   for(const mode of ['INVENTORY_FULL','UNCERTAIN']){
     await fetch(`http://127.0.0.1:18933/test/reset?mode=${mode}`);await page.locator('.kafra-scene .town-service-foot button').click();
     await page.waitForFunction(()=>document.querySelector('.kafra-scene').dataset.state==='READY');
