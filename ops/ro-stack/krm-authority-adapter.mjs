@@ -318,6 +318,14 @@ async function factory(input,injection) {
   return {snapshot,inspectSql,applySql,applyNative,verifyNative};
 }
 
+// Admission uses the same complete schema classifier as execution. This
+// read-only entry exposes no mutation transport and accepts no SQL text.
+export async function inspectKrmAppliedSql(root) {
+  need(samePath(realDirectory(root),PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
+  const rows=await sqlTransport(root).read();
+  return schemas.map((_,index)=>classify(index,rows));
+}
+
 export async function createKrmAuthorityAdapter(ctx) {return factory(ctx);}
 
 // No CLI/test-mode switch. All injected I/O is confined to a fresh caller-owned

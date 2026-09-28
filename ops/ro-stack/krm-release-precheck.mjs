@@ -9,6 +9,8 @@ import { runtimeAdapter } from './deploy-native-candidate.mjs';
 import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
   verifyKrmSource, KRM_PENDING, KRM_LEASE } from './krm-successor-contract.mjs';
 import { groups, shutdownContract } from './native-promotion-contract.mjs';
+import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback } from './krm-rollover-admission.mjs';
+import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
 
 const toolingRoot = fileURLToPath(new URL('../../',import.meta.url));
 export const KRM_PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -43,7 +45,7 @@ export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
     rollback:KRM.rollback.sql,measured_at:new Date().toISOString()};
 }
 
-export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot,buildReceipt,owner}) {
+export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false}) {
   check(equalPath(productionRoot,KRM_PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
   const errors = [],attempt = async (label,fn) => {
@@ -51,7 +53,9 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
   };
   const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
   const web = await attempt('WEB',()=>admission(manifestPath,productionRoot));
-  const baseline = await attempt('BASELINE',()=>inspectKrmBaseline(productionRoot,manifest));
+  const baseline = await attempt('BASELINE',()=>rollover?inspectRolloverPredecessor(productionRoot,manifest):inspectKrmBaseline(productionRoot,manifest));
+  const config=rollover?await attempt('CONFIG',()=>prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest)):null;
+  if(rollover && baseline && config)baseline.rollback=rolloverRollback(baseline,manifest,config);
   const nativeProvenance = await attempt('NATIVE_SOURCE',()=>verifyKrmSource(nativeRoot,KRM.native));
   const build = await attempt('NATIVE_BUILD',()=>{
     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot);
@@ -84,7 +88,18 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     check(missing.length===0,'KRM_CAPABILITY_MISSING:'+missing.join(','));
     return {pass:true,count:baseline.state.accepted_capabilities.length};
   });
-  const sql=await attempt('SQL',()=>inspectKrmSqlAdmission(productionRoot,nativeRoot));
+  const sql=await attempt('SQL',async()=>{
+    if(!rollover)return inspectKrmSqlAdmission(productionRoot,nativeRoot);
+    check(baseline,'KRM_PREDECESSOR_REQUIRED');
+    for(const row of KRM.sql) {
+      const r=spawnSync('git',['show',KRM.native.accepted_source_sha+':'+row.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
+      check(r.status===0 && krmDigest(r.stdout)===row.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
+    }
+    const readback=await inspectKrmAppliedSql(productionRoot);
+    check(readback.length===3 && readback.every(r=>r.state==='AFTER'),'KRM_COMPLETED_SQL_DRIFT');
+    return {pass:true,scope:'READ_ONLY_PREDECESSOR_RECEIPT_REUSE',applied:true,replay:false,readback,
+      migrations:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256}))};
+  });
   const runtime=await attempt('RUNTIME',()=>runtimeAdapter(productionRoot,owner,'PRECHECK')('snapshot'));
   const file=p=>boundedPath(productionRoot,p);
   const activeLease=fs.existsSync(path.dirname(file(KRM_LEASE)))?{}:null;
@@ -93,14 +108,19 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     '.local/ro-stack/post-debt-successor.pending.json','.local/ro-stack/native-deploy.lock',
     '.local/ro-stack/native-amendment-deploy.lock','.local/ro-stack/dashboard-deploy.lock']
     .every(p=>!fs.existsSync(file(p)));
-  const decision=evaluateKrmSuccessor({state:baseline?.state,manifest,activeLease,pending,evidence:{
+  const evidence={
     productionHashesMatch:!!baseline,rollbackReady:!!baseline?.rollback,otherTransactionAbsent,
     webAdmission:web?.PRESTAGE_COMPLETE===true,nativeProvenance:!!nativeProvenance,nativeBuild:!!build,
     toolingProvenance:!!tooling,capabilitySuperset:capabilities?.pass===true,sqlAdmission:sql?.pass===true,
     runtimeHealthy:runtime?.pass===true && ['login','char','map'].every(x=>runtime.counts?.[x]===1) &&
       runtime.dashboard_pid>0 && runtime.database_pid>0 &&
       runtime.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES',
-    openkoreCount:runtime?.openkore_runtime_count}});
+    openkoreCount:runtime?.openkore_runtime_count};
+  const decision=rollover?{
+    eligible:!!baseline?.predecessor && !!config && Object.entries(evidence).every(([k,v])=>k==='openkoreCount'?v===0:v===true),
+    errors:Object.entries(evidence).filter(([k,v])=>k==='openkoreCount'?v!==0:v!==true).map(([k])=>'KRM_ROLLOVER_GATE:'+k),
+    mode:KRM.mode,entry:'GOVERNED_PREDECESSOR_ROLLOVER',production_touched:false
+  }:evaluateKrmSuccessor({state:baseline?.state,manifest,activeLease,pending,evidence});
   check(digest(manifestPath)===inputHash,'KRM_ADMISSION_MANIFEST_CHANGED');
   if(baseline)check(digest(file('.local/ro-stack/production-deployment-state.json'))===baseline.stateHash,
     'KRM_PRECHECK_BASELINE_CHANGED');
@@ -110,5 +130,6 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     web_admission:web?.PRESTAGE_COMPLETE===true,baseline_verified:!!baseline,
     native_source_verified:!!nativeProvenance,native_build_verified:!!build,
     sql_admission:sql,capabilities,runtime,rollback_plan:baseline?.rollback,
+    ...(rollover?{predecessor:baseline?.predecessor,config_admission:config?.evidence}:{}),
     rollback_backups_created:false,admission_manifest_sha256:inputHash};
 }

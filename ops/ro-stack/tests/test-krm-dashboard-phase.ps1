@@ -364,5 +364,30 @@ try {
   Assert ($r.Code -eq 0) "SHORT_ROOT_LONG_TEMP_FAILED:$($r.Text)"
   $checks.Add('short-root-with-long-temp-PS7')
 } finally { $env:TEMP = $savedTemp; $env:TMP = $savedTmp }
+foreach ($case in @('valid-fence','stale-generation','missing-fence','changed-config')) {
+  $f = New-Fixture ('rollover-' + $case)
+  $f.Gate | Add-Member fencing_generation 1
+  $f.Gate | Add-Member config_identity_sha256 ('c' * 64)
+  foreach ($relative in @('.local/ro-stack/production-deployment-lease/lease.json', '.local/ro-stack/krm-successor.pending.json')) {
+    $file = Join-Path $f.Production $relative
+    $value = Read-GovernanceJson $file
+    $value | Add-Member fencing_generation 1
+    $value | Add-Member config_identity_sha256 ('c' * 64)
+    Write-GovernanceJson $file $value
+  }
+  if ($case -eq 'stale-generation') { $f.Gate.fencing_generation = 2 }
+  if ($case -eq 'missing-fence') { $f.Gate.PSObject.Properties.Remove('fencing_generation') }
+  if ($case -eq 'changed-config') { $f.Gate.config_identity_sha256 = 'd' * 64 }
+  $r = Run $f
+  if ($case -eq 'valid-fence') {
+    Assert ($r.Code -eq 0) "ROLLOVER_FENCE_VALID_FAILED:$($r.Text)"
+    $receipt = Read-GovernanceJson $f.Receipt
+    Assert ($receipt.fencing_generation -eq 1 -and $receipt.config_identity_sha256 -eq ('c' * 64)) 'ROLLOVER_RECEIPT_UNBOUND'
+  } else {
+    Assert ($r.Code -ne 0 -and $r.Json.error -match 'KRM_ROLLOVER_FENCE') "ROLLOVER_FENCE_NOT_REJECTED:$($r.Text)"
+    Assert-Untouched $f
+  }
+  $checks.Add('rollover-' + $case)
+}
 [ordered]@{ result = 'PASS'; passed = $checks.Count; checks = $checks.ToArray(); evidence_root = $root;
   production_touched = $false; gate = 'ISOLATED_STUB'; topology = 'SYNTHETIC'; file_mutations = 'REAL_TEMP_FILES' } | ConvertTo-Json -Depth 5

@@ -1,17 +1,20 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { KRM } from '../krm-release-identity.mjs';
+import { fileURLToPath,pathToFileURL } from 'node:url';
+import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
-import { hash,writeNew,read,at,reference,identities,STATE } from '../krm-executor-contract.mjs';
+import { hash,writeNew,read,at,reference,identities,STATE,atomic,phaseRows,STAGES } from '../krm-executor-contract.mjs';
+import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 
-export function fixture({realPayload=false}={}) {
+export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
   const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-executor-'))),root=path.join(base,'runtime'),bundleRoot=path.join(base,'admitted');
   fs.mkdirSync(root);fs.mkdirSync(bundleRoot);
   const put=(r,p,bytes)=>{const f=at(r,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,bytes);return hash(f);};
   const rows=[['ops/ro-stack/dashboard/app.js','GIT_SOURCE','web-old','web-new'],
     ['public/ro/fixture.png','PRIVATE_ASSET_RELEASE','image-old','image-new'],
     ['public/ro/created.png','PRIVATE_ASSET_RELEASE',null,'new-image']];
+  if(rolloverPrecursor)rows.push(['ops/ro-stack/ro-stack.ps1','GIT_SOURCE','launcher-old','launcher-predecessor']);
   const files=rows.map(([p,c,old,bytes])=>({path:p,source:'payload/'+p,source_class:c,
     preimage_sha256:old===null?null:put(root,p,old),sha256:put(bundleRoot,'payload/'+p,bytes)}));
   const native=['login-server.exe','char-server.exe','map-server.exe','conf/persistent_agent_commands.json'].map(p=>({
@@ -61,7 +64,7 @@ export function fixture({realPayload=false}={}) {
     verifyNative:async r=>{if(r.result!=='COMPLETE'||runtime.counts.map!==1)throw Error('ISOLATED_NATIVE_NOT_COMPLETE');return true;},
     ...(!realPayload?{applyPayload:async phase=>{
       ctx.assertOwned();calls[phase]++;
-      const files=ctx.bundle.files.filter(r=>(phase==='assets')===(r.source_class==='PRIVATE_ASSET_RELEASE'));
+      const files=phaseRows(ctx.bundle,phase);
       const receiptFile=at(ctx.txRoot,'payload/'+phase+'/deploy-receipt.json');
       const proof=files.map(r=>{
         let backup_path=null;if(r.preimage_sha256){const b=at(ctx.txRoot,'payload/'+phase+'/backup/'+r.path);
@@ -71,7 +74,8 @@ export function fixture({realPayload=false}={}) {
       });
       runtime.dashboard_pid++;
       writeNew(receiptFile,{schema_version:'krm-payload-receipt-v1',phase,result:'COMPLETE',transaction_id:ctx.transactionId,
-        lease_id:ctx.lease.lease_id,owner_task_id:KRM.owner,bundle_sha256:ctx.bundleHash,files:proof});
+        lease_id:ctx.lease.lease_id,owner_task_id:KRM.owner,bundle_sha256:ctx.bundleHash,files:proof,
+        ...(ctx.bundle.predecessor?{fencing_generation:ctx.lease.fencing_generation,config_identity_sha256:ctx.bundle.config_identity_sha256}:{})});
       return {receipt:reference(root,receiptFile)};
     }}:{})
   });
@@ -87,4 +91,102 @@ export function fixture({realPayload=false}={}) {
     writeNew(at(dir,'acceptance.json'),a);return {acceptanceFile:at(dir,'acceptance.json'),acceptanceSha256:hash(at(dir,'acceptance.json'))};
   };
   return {base,root,bundleRoot,bundle,opts,put,acceptance,calls,runtime,sqlState,set failNative(v){failNative=v;}};
+}
+
+// Programmatic fixture only. The production contract is never relaxed: tests
+// substitute the exact precursor spec in memory and restore it with cleanup.
+export async function rolloverFixture({realPayload=false}={}) {
+  const {executeKrm}=await import('../krm-release-executor.mjs');
+  const f=fixture({rolloverPrecursor:true});await executeKrm({...f.opts,action:'apply'});
+  const oldOpts={...f.opts},oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+oldOpts.transactionId),
+    oldJournal=read(at(oldTx,'journal.json')),oldBundle=read(at(oldTx,'bundle/bundle.json'));
+  const dir=at(f.base,'successor');fs.mkdirSync(dir);
+  const b=structuredClone(oldBundle),originalSpec=structuredClone(KRM.rollover);
+  const configPath='ops/ro-stack/stack.config.psd1',launcher='ops/ro-stack/ro-stack.ps1';
+  f.put(f.root,configPath,'@{ FeatureOverride = $true; Service = "old" }');
+  for(const row of [...b.native,...b.sql,...b.files]) {
+    const source=at(f.bundleRoot,row.source),target=at(dir,row.source);
+    fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target);
+    if(b.sql.includes(row))continue;
+    row.preimage_sha256=hash(at(f.root,row.path));
+    if(row.source_class!=='PRIVATE_ASSET_RELEASE')row.sha256=f.put(dir,row.source,'successor-'+row.path);
+  }
+  b.config=[{path:configPath,source:'config/stack.config.psd1',preimage_sha256:hash(at(f.root,configPath)),
+    sha256:f.put(dir,'config/stack.config.psd1','@{ FeatureOverride = $true; Service = "Hollgrehenn" }')},
+    {...b.files.find(r=>r.path===launcher)}];
+  // Config rows use precisely the parent's four fields and ordering.
+  b.config=b.config.map(({path,source,sha256,preimage_sha256})=>({path,source,sha256,preimage_sha256}));
+  b.config_identity_sha256=krmDigest(JSON.stringify(b.config));
+  const history=[reference(f.root,at(oldTx,'bundle/bundle.json')),reference(f.root,at(oldTx,'journal.json')),oldJournal.rollback];
+  for(const s of STAGES) {
+    history.push(oldJournal.stages[s]);const r=read(at(f.root,oldJournal.stages[s].path));
+    if(r.actual.receipt)history.push(r.actual.receipt);
+  }
+  const p={transaction_id:oldOpts.transactionId,bundle_sha256:oldOpts.bundleSha256,
+    journal:reference(f.root,at(oldTx,'journal.json')),lease:reference(f.root,at(f.root,KRM_LEASE)),
+    pending:reference(f.root,at(f.root,KRM_PENDING)),state:reference(f.root,at(f.root,STATE)),history};
+  const seal=ref=>{
+    const destination='predecessor-evidence/'+ref.path;fs.mkdirSync(path.dirname(at(dir,destination)),{recursive:true});
+    fs.copyFileSync(at(f.root,ref.path),at(dir,destination));return {path:destination,sha256:ref.sha256,original_path:ref.path};
+  };
+  b.predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
+    ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,seal(p[k])])),history:p.history.map(seal)};
+  KRM.rollover={...originalSpec,predecessor:{...originalSpec?.predecessor,transaction_id:p.transaction_id,
+    bundle_sha256:p.bundle_sha256,journal_sha256:p.journal.sha256,lease_id:oldJournal.lease.lease_id,release:oldBundle.release},
+    config:{...originalSpec?.config,path:configPath,launcher_path:launcher,preimage_sha256:b.config[0].preimage_sha256}};
+  b.rollback={...b.rollback,predecessor_bundle_sha256:p.bundle_sha256,previous_web_sha:oldBundle.release.web_sha,
+    previous_native_sha:oldBundle.release.native_sha,previous_receipt:p.journal,
+    native_preimages:b.native.map(r=>({path:r.path,sha256:r.preimage_sha256})),
+    web_preimages:b.files.map(r=>({path:r.path,sha256:r.preimage_sha256,action:'RESTORE_PREIMAGE'})),
+    config_preimages:b.config.map(r=>({path:r.path,sha256:r.preimage_sha256,action:'RESTORE_PREIMAGE'}))};
+  const m=read(at(f.bundleRoot,'manifest.json'));
+  m.files=b.files.map(r=>({path:r.path,relative_path:r.path,sha256:r.sha256,candidate_sha256:r.sha256,source_class:r.source_class,
+    size:fs.statSync(at(dir,r.source)).size,production_preimage:'PRESENT',production_preimage_sha256:r.preimage_sha256}));
+  m.total_payload_bytes=m.files.reduce((n,r)=>n+r.size,0);m.manifest_digest=manifestDigest(m);
+  writeNew(at(dir,'manifest.json'),m);b.manifest=reference(dir,at(dir,'manifest.json'));
+  writeNew(at(dir,'baseline.json'),read(at(f.root,STATE)));b.baseline=reference(dir,at(dir,'baseline.json'));b.baseline_sha256=b.baseline.sha256;
+  const proof={eligible:true,...identities(),entry:'GOVERNED_PREDECESSOR_ROLLOVER',predecessor:p,
+    admission_manifest_sha256:b.manifest.sha256,rollback_plan:b.rollback};
+  writeNew(at(dir,'preflight.json'),proof);b.preflight=reference(dir,at(dir,'preflight.json'));
+  writeNew(at(dir,'bundle.json'),b);
+  Object.assign(f.opts,{transactionId:'isolated-successor',bundleFile:at(dir,'bundle.json'),bundleSha256:hash(at(dir,'bundle.json'))});
+  let restoreGateEnvironment=()=>{};
+  if(realPayload) {
+    // Carry only this temp fixture's precursor spec into the real Node gate
+    // launched by canonical PowerShell. No gate response or check is stubbed.
+    // The preload rejects an executor invocation unless it is this exact
+    // temp transaction's read-only TestMode payload-gate. Other Node helpers
+    // (e.g. realpath) are left untouched. Production modules gain no bypass.
+    const executor=fileURLToPath(new URL('../krm-release-executor.mjs',import.meta.url));
+    const identity=new URL('../krm-release-identity.mjs',import.meta.url).href;
+    const preload=at(f.base,'isolated-rollover-gate-preload.mjs');
+    fs.writeFileSync(preload,`import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+if (process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === ${JSON.stringify(executor.toLowerCase())}) {
+  const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
+  const root=${JSON.stringify(f.root)};
+  if(args.action!=='payload-gate' || args['test-mode']!=='true' || args.transaction!==${JSON.stringify(f.opts.transactionId)} ||
+    args.owner!==${JSON.stringify(KRM.owner)} || !args['production-root'] ||
+    path.resolve(args['production-root']).toLowerCase()!==root.toLowerCase() ||
+    !fs.realpathSync.native(root).toLowerCase().startsWith(fs.realpathSync.native(os.tmpdir()).toLowerCase()+path.sep))
+    throw Error('ISOLATED_ROLLOVER_GATE_ONLY');
+  const {KRM}=await import(${JSON.stringify(identity)});
+  KRM.rollover=${JSON.stringify(KRM.rollover)};
+}
+`,{flag:'wx'});
+    const previous=process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS=[previous,'--import='+pathToFileURL(preload).href].filter(Boolean).join(' ');
+    restoreGateEnvironment=()=>{if(previous===undefined)delete process.env.NODE_OPTIONS;else process.env.NODE_OPTIONS=previous;};
+    const isolated=f.opts.adapterFactory;
+    f.opts.adapterFactory=ctx=>{
+      const a=isolated(ctx);
+      if(ctx.bundle.predecessor)delete a.applyPayload;
+      return a;
+    };
+  }
+  return {...f,successorBundle:b,successorRoot:dir,oldOpts,oldTx,oldJournal,
+    restoreSpec:()=>{restoreGateEnvironment();KRM.rollover=originalSpec;},reseal:()=>{
+      atomic(at(dir,'bundle.json'),b);f.opts.bundleSha256=hash(at(dir,'bundle.json'));
+    }};
 }

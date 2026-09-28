@@ -3,6 +3,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import sys
 from pathlib import Path
 import subprocess
 import urllib.request
@@ -47,6 +49,148 @@ KRM_TESTS = ['tools/pa-command-contract/' + name for name in [
     'merchant-source-harness.mjs', 'refine-source-harness.mjs', 'kafra-source-harness.mjs',
     'test-merchant-command-cas.mjs', 'test-merchant-native.cpp', 'test-refine-native.cpp',
     'test-kafra-native.cpp']]
+DIRECT_PROFILE = 'NATIVE_SOURCE_DIRECT_PASS'
+APPROACH_SHA = '336b19bd0893eb16727f120d0058abc90e194d91'
+APPROACH_TEST = 'tools/pa-command-contract/test-service-approach.py'
+OFFLINE_RUNNER = 'tools/canonical-source-validation/run-offline.ps1'
+
+
+def native_build_profile(krm):
+    """Only the tracked canonical contract selects a new product/test tuple."""
+    sha = krm['native']['accepted_source_sha']
+    profile = krm.get('native_build')
+    if sha == KRM_PRODUCT_SHA:
+        require(profile is None or profile == {'profile': 'LEGACY_838_STALE_TEST'},
+                'KRM_LEGACY_PROFILE_CHANGED')
+        return None
+    require(isinstance(profile, dict) and profile.get('profile') == DIRECT_PROFILE and
+            profile.get('schema_version') == 1 and profile.get('source_sha') == sha and
+            re.fullmatch('[a-f0-9]{40}', sha) and
+            profile.get('release_ref') == krm['native']['release_ref'] and
+            re.fullmatch(r'refs/heads/[A-Za-z0-9_./-]+', profile['release_ref']),
+            'KRM_NATIVE_BUILD_PROFILE_REQUIRED')
+    restart = profile.get('restart_contract', {})
+    require(restart == {'source_path': RESTART_TEST,
+                       'source_blob_oid': TEST_CONTRACT['source_blob_oid'],
+                       'sha256': TEST_CONTRACT['sha256'], 'checks': 41},
+            'KRM_DIRECT_RESTART_CONTRACT_CHANGED')
+    focused = profile.get('focused_tests')
+    require(isinstance(focused, list) and focused and
+            len({x.get('test') for x in focused}) == len(focused), 'KRM_FOCUSED_COVERAGE_INVALID')
+    names = set(OFFLINE_TESTS + KRM_TESTS)
+    outputs = set()
+    for row in focused:
+        require(set(row) == {'test', 'runner', 'inputs', 'output', 'artifacts', 'pass_marker'} and
+                isinstance(row['test'], str) and row['test'] not in names and
+                re.fullmatch(r'tools/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\.(py|ps1|mjs)', row['test']) and
+                row['runner'] == {'.py': 'python-output', '.ps1': 'powershell', '.mjs': 'node'}[Path(row['test']).suffix] and
+                re.fullmatch(r'[a-z0-9][a-z0-9-]*', row['output']) and row['output'] not in outputs,
+                'KRM_FOCUSED_TEST_INVALID')
+        require(isinstance(row['inputs'], list) and row['test'] in row['inputs'] and
+                len(set(row['inputs'])) == len(row['inputs']) and
+                all(re.fullmatch(r'(tools|src)/[A-Za-z0-9_./-]+', x) and
+                    '..' not in x.split('/') for x in row['inputs']), 'KRM_TEST_INPUTS_INVALID')
+        require(isinstance(row['artifacts'], list) and len(set(row['artifacts'])) == len(row['artifacts']) and
+                all(re.fullmatch(r'[A-Za-z0-9_.-]+', x) and x not in ('.', '..') for x in row['artifacts']) and
+                isinstance(row['pass_marker'], str) and row['pass_marker'] and
+                '\n' not in row['pass_marker'] and '\r' not in row['pass_marker'], 'KRM_FOCUSED_EVIDENCE_INVALID')
+        names.add(row['test'])
+        outputs.add(row['output'])
+    approach = next((x for x in focused if x['test'] == APPROACH_TEST), {})
+    require(approach.get('runner') == 'python-output' and
+            approach.get('pass_marker') == 'SERVICE_APPROACH_CHECKS 20 FAILURES 0' and
+            'tools/pa-command-contract/test-service-approach.cpp' in approach.get('inputs', []) and
+            set(['result.json', 'tests.log', 'compile.log', 'compile.cmd',
+                 'service-approach-extracted.cpp', 'service-approach-test.exe', 'test.obj']) <= set(approach.get('artifacts', [])),
+            'KRM_APPROACH_COVERAGE_REQUIRED')
+    combat = profile.get('combat_tests')
+    require(isinstance(combat, list) and len(set(combat)) == len(combat) and
+            all(x in {t['test'] for t in focused} and x != APPROACH_TEST for x in combat) and
+            (sha == APPROACH_SHA or combat), 'KRM_COMBAT_COVERAGE_REQUIRED')
+    # Log basenames are part of the existing pipeline; reject collisions.
+    suites = OFFLINE_TESTS + KRM_TESTS + [x['test'] for x in focused]
+    require(len({suite_log(x) for x in suites}) == len(suites), 'KRM_LOG_PATH_COLLISION')
+    return profile
+
+
+def suite_log(test):
+    return 'm1-policy.log' if test == 'C++ M1 supply policy' else Path(test).name + '.log'
+
+
+def evidence(dest, file):
+    file = Path(file)
+    require(file.resolve().is_relative_to(dest.resolve()) and not file.is_symlink(), 'KRM_EVIDENCE_PATH_INVALID')
+    return {'path': file.relative_to(dest).as_posix(), 'sha256': digest(file)}
+
+
+def direct_source_identity(src, krm, profile):
+    sha = profile['source_sha']
+    require(run(['git', 'rev-parse', 'HEAD'], src) == sha, 'SOURCE_SHA_CHANGED')
+    run(['git', 'merge-base', '--is-ancestor', APPROACH_SHA, sha], src)
+    inputs = {OFFLINE_RUNNER, *KRM_TESTS,
+              *[x for x in OFFLINE_TESTS if x != 'C++ M1 supply policy'],
+              'tools/pa-command-contract/test-m1-supply-policy.cpp'}
+    for row in profile['focused_tests']:
+        inputs.update(row['inputs'])
+    records = []
+    for name in sorted(inputs):
+        file = src / name
+        require(file.resolve().is_relative_to(src.resolve()) and not file.is_symlink(), 'KRM_TEST_INPUT_PATH_INVALID')
+        oid = run(['git', 'rev-parse', sha + ':' + name], src)
+        blob = subprocess.run(['git', 'cat-file', 'blob', oid], cwd=src, capture_output=True)
+        require(blob.returncode == 0 and digest(file) == hash_bytes(blob.stdout), 'KRM_TEST_INPUT_BYTES_CHANGED')
+        records.append({'path': name, 'source_blob_oid': oid, 'sha256': digest(file)})
+    restart = next(x for x in records if x['path'] == RESTART_TEST)
+    require(restart['source_blob_oid'] == profile['restart_contract']['source_blob_oid'] and
+            restart['sha256'] == profile['restart_contract']['sha256'], 'KRM_DIRECT_RESTART_CONTRACT_CHANGED')
+    return {'source_sha': sha, 'source_tree_oid': run(['git', 'rev-parse', sha + '^{tree}'], src),
+            'release_ref': profile['release_ref'], 'inputs': records}
+
+
+def direct_regressions(dest, results, exit_code, profile):
+    require(len(results) == len(OFFLINE_TESTS) and
+            sorted(x['test'] for x in results) == sorted(OFFLINE_TESTS), 'KRM_OFFLINE_COVERAGE_INVALID')
+    require(type(exit_code) is int and exit_code == 0 and
+            all(type(x['exitCode']) is int and x['exitCode'] == 0 for x in results), 'KRM_DIRECT_REGRESSION_FAILED')
+    log = dest / 'tests' / suite_log(RESTART_TEST)
+    lines = log_text(log).splitlines()
+    checks = profile['restart_contract']['checks']
+    require(lines and lines[-1] == f'PA_RESTART_RESTORE_PASS checks={checks}' and
+            sum(x.startswith('PASS ') for x in lines) == checks and
+            not any(x.startswith('FAIL ') for x in lines), 'KRM_DIRECT_RESTART_OUTPUT_INVALID')
+    return {'result': 'PASS', 'classification': 'CANONICAL_DIRECT_PASS', 'exit_code': 0,
+            'test_suite': RESTART_TEST, 'receipt': evidence(dest, log),
+            'results': evidence(dest, dest / 'tests/results.json'),
+            'runner_log': evidence(dest, dest / 'regression.log')}
+
+
+def run_focused_tests(dest, src, profile):
+    results, artifacts = [], []
+    for row in profile['focused_tests']:
+        test = src / row['test']
+        out = dest / 'tests' / row['output']
+        require(not out.exists(), 'KRM_FOCUSED_OUTPUT_NOT_FRESH')
+        if row['runner'] == 'python-output':
+            command = [sys.executable, '-B', str(test), '--output', str(out)]
+        elif row['runner'] == 'powershell':
+            command = ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(test)]
+        else:
+            command = ['node', str(test)]
+        log = dest / 'tests' / suite_log(row['test'])
+        run(command, src, log)
+        lines = log_text(log).splitlines()
+        require(lines.count(row['pass_marker']) == 1 and not any(x.startswith('FAIL ') for x in lines),
+                'KRM_FOCUSED_PASS_MARKER_MISSING')
+        if row['test'] == APPROACH_TEST:
+            result = read(out / 'result.json')
+            require(result.get('result') == 'PASS' and result.get('baseline') is False and
+                    result.get('runtime_started') is False and
+                    result.get('source_sha256', '').upper() == digest(src / 'src/map/persistent_agent.cpp') and
+                    result.get('generated_sha256', '').upper() == digest(out / 'service-approach-extracted.cpp'),
+                    'KRM_APPROACH_RESULT_INVALID')
+        artifacts.extend(evidence(dest, out / name) for name in row['artifacts'])
+        results.append({'test': row['test'], 'exitCode': 0})
+    return results, artifacts
 
 
 def require(ok, code):
@@ -199,6 +343,7 @@ def execute(args):
     replacement = args.sha == EXACT_SHA
     require((args.sha == authority['accepted_source_sha'] or replacement) and authority['github_repository'] == URL,
             'NATIVE_SHA_NOT_APPROVED')
+    profile = native_build_profile(krm) if is_krm else None
     metadata = remote_metadata()
     if args.verify_remote_only:
         return metadata
@@ -212,14 +357,20 @@ def execute(args):
     require(not dest.exists() and not dest.is_relative_to(ROOT) and not dest.is_relative_to(production),
             'FRESH_EXTERNAL_OUTPUT_REQUIRED')
     dest.mkdir(parents=True, exist_ok=False)
-    test_contract = materialize_test_contract(dest, args.sha) if is_krm else None
+    test_contract = materialize_test_contract(dest, args.sha) if is_krm and not profile else None
     src = dest / 'source'
-    run(['git', 'clone', '--no-tags', '--single-branch', '--branch', branch, URL, str(src)])
+    run(['git', 'clone', '-c', 'core.autocrlf=false', '--no-tags', '--single-branch', '--branch', branch, URL, str(src)])
     if is_krm:
         require(run(['git','rev-parse','HEAD'],src) == args.sha, 'KRM_RELEASE_TIP_CHANGED')
     run(['git', 'merge-base', '--is-ancestor', args.sha, 'origin/' + branch], src)
     run(['git', 'checkout', '--detach', args.sha], src)
     require(run(['git', 'status', '--porcelain=v1', '--untracked-files=all'], src) == '', 'SOURCE_NOT_CLEAN')
+    if profile:
+        source_identity = direct_source_identity(src, krm, profile)
+        test_contract = {'identity': DIRECT_PROFILE, 'repository': URL, 'ref': profile['release_ref'],
+                         'source_commit': args.sha, 'product_sha': args.sha,
+                         **profile['restart_contract'], 'path': 'source/' + RESTART_TEST,
+                         'provenance': 'CANONICAL_NATIVE_SOURCE'}
     vswhere = r'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
     msbuild = run([vswhere, '-latest', '-products', '*', '-requires', 'Microsoft.Component.MSBuild',
                    '-find', r'MSBuild\**\Bin\MSBuild.exe']).splitlines()[0]
@@ -234,7 +385,9 @@ def execute(args):
     with (dest / 'regression.log').open('w', encoding='utf-8') as log:
         offline_exit = subprocess.run(offline_command, cwd=src, stdout=log, stderr=subprocess.STDOUT).returncode
     results = read(tests / 'results.json')
-    if is_krm:
+    if profile:
+        original_regression = direct_regressions(dest, results, offline_exit, profile)
+    elif is_krm:
         results, original_regression = reconcile_krm_regressions(dest, src, results, offline_exit, test_contract)
     else:
         require(offline_exit == 0, 'REGRESSION_FAILED')
@@ -242,12 +395,16 @@ def execute(args):
     if is_krm:
         run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',
              str(ROOT / 'scripts/test-krm-native-release.ps1'),'-SourceRoot',str(src),
-             '-OutputDirectory',str(tests)],src,dest / 'krm-regression.log')
+             '-OutputDirectory',str(tests),'-PromotionMode',krm['mode']],src,dest / 'krm-regression.log')
         krm_results = read(tests / 'krm-results.json')
         require(len(krm_results) == len(KRM_TESTS) and
                 sorted(x['test'] for x in krm_results) == sorted(KRM_TESTS) and
                 all(x['exitCode'] == 0 for x in krm_results), 'KRM_REGRESSION_FAILED')
         results.extend(krm_results)
+    if profile:
+        focused_results, focused_artifacts = run_focused_tests(dest, src, profile)
+        results.extend(focused_results)
+        require(direct_source_identity(src, krm, profile) == source_identity, 'KRM_SOURCE_TEST_INPUTS_CHANGED')
     # These are the only unignored outputs of the pinned canonical test programs.
     # Remove exact generated files inside this newly created clone, never source.
     generated = remove_generated_test_outputs(src, is_krm)
@@ -263,7 +420,7 @@ def execute(args):
                          'sha256': digest(src / contract_path)}]
     suites = []
     for item in results:
-        log = tests / ('m1-policy.log' if item['test'] == 'C++ M1 supply policy' else Path(item['test']).name + '.log')
+        log = tests / suite_log(item['test'])
         suites.append({'test_suite': item['test'], 'result': 'PASS',
                        'receipt': {'path': log.relative_to(dest).as_posix(), 'sha256': digest(log)}})
     receipt = {'schema_version': 'native-build-v1', 'build_id': 'native-' + uuid.uuid4().hex,
@@ -281,6 +438,23 @@ def execute(args):
         receipt['build_tooling'] = build_tooling
         receipt['test_contract'] = test_contract
         receipt['original_regression'] = original_regression
+        if profile:
+            require(direct_regressions(dest, read(tests / 'results.json'), offline_exit, profile) == original_regression,
+                    'KRM_DIRECT_REGRESSION_EVIDENCE_CHANGED')
+            receipt['native_build'] = profile
+            receipt['source_identity'] = source_identity
+            receipt['test_manifest'] = {
+                'schema_version': 1,
+                'required_suites': OFFLINE_TESTS + KRM_TESTS + [x['test'] for x in profile['focused_tests']],
+                'results': [evidence(dest, tests / 'results.json'), evidence(dest, tests / 'krm-results.json')],
+                'runner_logs': [evidence(dest, dest / 'regression.log'), evidence(dest, dest / 'krm-regression.log')],
+                'focused_results': focused_results, 'focused_artifacts': focused_artifacts,
+                'compiled_artifacts': [evidence(dest, tests / (name + suffix))
+                                       for name in ['m1-policy', 'merchant', 'refine', 'kafra']
+                                       for suffix in ['.exe', '.obj']],
+                'stderr_artifacts': [evidence(dest, tests / (Path(name).name + '.log.stderr'))
+                                     for name in KRM_TESTS if name.endswith('.mjs')],
+            }
     with open(dest / 'build-receipt.json', 'x', encoding='utf-8') as f:
         json.dump(receipt, f, indent=2)
     return {'build_receipt': str(dest / 'build-receipt.json'), 'sha256': digest(dest / 'build-receipt.json'),

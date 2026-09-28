@@ -85,17 +85,24 @@ export function inspectKrmBaseline(productionRoot, manifest) {
 // for mutation; a preflight plan must never be reported as a rollback receipt.
 export function verifyKrmRollbackBackups(root, rollback, manifest) {
   assertKrmTuple(manifest);
+  const recovery=!!rollback?.predecessor_bundle_sha256,predecessor=KRM.rollover?.predecessor;
+  const expected=recovery?{
+    web_sha:predecessor?.release.web_sha,native_sha:predecessor?.release.native_sha,
+    receipt:'.local/ro-stack/krm-transactions/'+predecessor?.transaction_id+'/journal.json',
+    receipt_sha256:predecessor?.journal_sha256
+  }:KRM.baseline;
+  if(recovery)check(sameHash(rollback.predecessor_bundle_sha256,predecessor?.bundle_sha256),'KRM_ROLLBACK_PREDECESSOR_INVALID');
   check(rollback?.schema_version === 'krm-rollback-contract-v1' &&
-    rollback.previous_web_sha === KRM.baseline.web_sha &&
-    rollback.previous_native_sha === KRM.baseline.native_sha &&
+    rollback.previous_web_sha === expected.web_sha &&
+    rollback.previous_native_sha === expected.native_sha &&
     rollback.sql === KRM.rollback.sql && rollback.automatic_destructive_sql === false,
     'KRM_ROLLBACK_IDENTITY_INVALID');
   const nativePaths=['char-server.exe','login-server.exe','map-server.exe','conf/persistent_agent_commands.json']
     .map(x=>'.local/ro-stack/rathena/'+x).sort();
   check(rollback.native_preimages?.length===4 &&
     JSON.stringify(rollback.native_preimages.map(x=>x.path).sort())===JSON.stringify(nativePaths) &&
-    rollback.previous_receipt?.path===KRM.baseline.receipt &&
-    sameHash(rollback.previous_receipt.sha256,KRM.baseline.receipt_sha256) &&
+    rollback.previous_receipt?.path===expected.receipt &&
+    sameHash(rollback.previous_receipt.sha256,expected.receipt_sha256) &&
     rollback.web_preimages?.length===manifest.files.length && manifest.files.length>0,
     'KRM_ROLLBACK_COVERAGE_INVALID');
   const byPath=new Map(rollback.web_preimages.map(x=>[x.path,x]));
@@ -105,7 +112,14 @@ export function verifyKrmRollbackBackups(root, rollback, manifest) {
       ? back.action==='REMOVE_CREATED_PATH' && back.sha256===null
       : back.action==='RESTORE_PREIMAGE' && sameHash(back.sha256,row.production_preimage_sha256));
   }),'KRM_ROLLBACK_COVERAGE_INVALID');
-  const rows = [...rollback.native_preimages,...rollback.web_preimages.filter(x=>x.action==='RESTORE_PREIMAGE')];
+  if(recovery)check(rollback.config_preimages?.length===2 &&
+    rollback.config_preimages[0].path===KRM.rollover.config.path &&
+    sameHash(rollback.config_preimages[0].sha256,KRM.rollover.config.preimage_sha256) &&
+    rollback.config_preimages[1].path===KRM.rollover.config.launcher_path &&
+    sameHash(rollback.config_preimages[1].sha256,byPath.get(KRM.rollover.config.launcher_path)?.sha256),
+    'KRM_CONFIG_ROLLBACK_COVERAGE_INVALID');
+  const rows = [...rollback.native_preimages,...rollback.web_preimages.filter(x=>x.action==='RESTORE_PREIMAGE'),
+    ...(rollback.config_preimages||[])];
   check(rows.every(row => row.backup_path && sameHash(digest(boundedPath(root,row.backup_path)),row.sha256)),
     'KRM_ROLLBACK_BACKUP_UNVERIFIED');
   check(rollback.web_preimages.every(row => ['RESTORE_PREIMAGE','REMOVE_CREATED_PATH'].includes(row.action) &&
@@ -122,7 +136,163 @@ export function verifyKrmSource(root, authority) {
   return true;
 }
 
+// Parent-owned integration proposal. Insert this helper before inspectKrmNativeBuild,
+// then add the dispatch shown in native-builder-integration.md to its first line.
+// Uses the existing module's fs/path/fileURLToPath/git/KRM/readJson/digest/boundedPath/check/sameHash.
+function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
+  const legacy='8382039d762786ede1cbfef4a46297c2042aaf60';
+  const approachSha='336b19bd0893eb16727f120d0058abc90e194d91';
+  const restart='tools/pa-restart-restore/Test-PaRestartRestore.ps1';
+  const approach='tools/pa-command-contract/test-service-approach.py';
+  const restartOid='3d7bfc8faa2afaf640891734a6727294594eed25';
+  const restartHash='C161414A281C843458885C3B3DCC544A87806BA6DCBB8A8249C5A9374CF610AD';
+  const offline=[
+    'tools/pa-command-contract/Test-PaCommandContract.ps1',
+    'tools/pa-command-contract/build-and-test-pa-contract.ps1',
+    'tools/pa-quarantine-idle-recovery/build-and-test.ps1',restart,
+    'tools/pa-command-contract/Test-M1CanonicalSource.ps1',
+    'tools/pa-command-contract/Test-M1AmmoBlockedSource.ps1',
+    'tools/pa-post-warp-observation/Test-NonConsumableAmmo.ps1',
+    'tools/pa-post-warp-observation/Test-PostWarpObservation.ps1',
+    'tools/pa-fly-rejection/build-and-test-fly-rejection.ps1',
+    'tools/pa-recovery-policy/build-and-test-recovery-policy.ps1',
+    'tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs',
+    'tools/pa-supply-recovery/test-supply-recovery.mjs','C++ M1 supply policy'];
+  const domains=['merchant-source-harness.mjs','refine-source-harness.mjs','kafra-source-harness.mjs',
+    'test-merchant-command-cas.mjs','test-merchant-native.cpp','test-refine-native.cpp','test-kafra-native.cpp']
+    .map(x=>'tools/pa-command-contract/'+x);
+  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const setEqual=(a,b)=>Array.isArray(a)&&a.length===b.length&&equal([...a].sort(),[...b].sort());
+  const logName=test=>test==='C++ M1 supply policy'?'m1-policy.log':path.basename(test)+'.log';
+  const p=KRM.native_build,sha=KRM.native.accepted_source_sha;
+  check(sha!==legacy&&/^[a-f0-9]{40}$/.test(sha)&&p?.schema_version===1&&p.profile==='NATIVE_SOURCE_DIRECT_PASS'&&
+    p.source_sha===sha&&p.release_ref===KRM.native.release_ref&&/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(p.release_ref),
+    'KRM_NATIVE_BUILD_PROFILE_REQUIRED');
+  check(p.restart_contract?.source_path===restart&&p.restart_contract.source_blob_oid===restartOid&&
+    p.restart_contract.sha256===restartHash&&p.restart_contract.checks===41,'KRM_DIRECT_RESTART_CONTRACT_CHANGED');
+  check(Array.isArray(p.focused_tests)&&p.focused_tests.length>0,'KRM_FOCUSED_COVERAGE_INVALID');
+  const focused=p.focused_tests.map(x=>x.test),all=[...offline,...domains,...focused];
+  check(new Set(all).size===all.length&&new Set(all.map(logName)).size===all.length,'KRM_FOCUSED_COVERAGE_INVALID');
+  check(new Set(p.focused_tests.map(x=>x.output)).size===focused.length&&p.focused_tests.every(x=>
+    setEqual(Object.keys(x),['test','runner','inputs','output','artifacts','pass_marker'])&&
+    /^tools\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.(py|ps1|mjs)$/.test(x.test)&&
+    x.runner===({'.py':'python-output','.ps1':'powershell','.mjs':'node'})[path.extname(x.test)]&&
+    /^[a-z0-9][a-z0-9-]*$/.test(x.output)&&Array.isArray(x.inputs)&&x.inputs.includes(x.test)&&
+    new Set(x.inputs).size===x.inputs.length&&x.inputs.every(n=>/^(tools|src)\/[A-Za-z0-9_./-]+$/.test(n)&&!n.split('/').includes('..'))&&
+    Array.isArray(x.artifacts)&&new Set(x.artifacts).size===x.artifacts.length&&
+    x.artifacts.every(n=>/^[A-Za-z0-9_.-]+$/.test(n)&&!['.','..'].includes(n))&&
+    typeof x.pass_marker==='string'&&x.pass_marker&&!/[\r\n]/.test(x.pass_marker)), 'KRM_FOCUSED_TEST_INVALID');
+  const a=p.focused_tests.find(x=>x.test===approach);
+  check(a?.runner==='python-output'&&a.pass_marker==='SERVICE_APPROACH_CHECKS 20 FAILURES 0'&&
+    a.inputs.includes('tools/pa-command-contract/test-service-approach.cpp')&&
+    ['result.json','tests.log','compile.log','compile.cmd','service-approach-extracted.cpp','service-approach-test.exe','test.obj']
+      .every(x=>a.artifacts.includes(x)), 'KRM_APPROACH_COVERAGE_REQUIRED');
+  check(Array.isArray(p.combat_tests)&&new Set(p.combat_tests).size===p.combat_tests.length&&
+    p.combat_tests.every(x=>focused.includes(x)&&x!==approach)&&(sha===approachSha||p.combat_tests.length>0),
+    'KRM_COMBAT_COVERAGE_REQUIRED');
+  check(buildFile&&fs.existsSync(buildFile),'KRM_NATIVE_BUILD_RECEIPT_REQUIRED');
+  const b=readJson(buildFile),base=path.dirname(buildFile),toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
+  check(equal(b.native_build,p),'KRM_NATIVE_BUILD_PROFILE_CHANGED');
+  check(b.schema_version==='native-build-v1'&&b.native_git_sha===sha&&b.canonical_repository===KRM.native.repository&&
+    b.canonical_branch===p.release_ref.slice(11)&&b.build_configuration==='Release x64'&&b.source_tree_state==='CLEAN'&&
+    b.tests_result==='PASS'&&b.toolchain?.version&&b.built_at&&path.resolve(b.source_root)===path.resolve(nativeRoot)&&
+    b.binary_path==='source/map-server.exe'&&b.remote?.private===true&&
+    b.remote.repository==='amadiz1988-boop/ghost-island-rathena'&&b.remote.branch==='main', 'KRM_NATIVE_BUILD_IDENTITY_INVALID');
+  check(git(nativeRoot,'rev-parse','HEAD')===sha&&git(nativeRoot,'remote','get-url','origin')===KRM.native.repository&&
+    !git(nativeRoot,'status','--porcelain=v1','--untracked-files=all')&&
+    git(nativeRoot,'ls-remote','--exit-code','origin',p.release_ref).split(/\s/)[0]===sha,'KRM_NATIVE_SOURCE_CHANGED');
+  git(nativeRoot,'merge-base','--is-ancestor',approachSha,sha);
+  const tooling=b.build_tooling,head=git(toolingRoot,'rev-parse','HEAD');
+  const toolingPaths=['scripts/build-native-candidate.py','scripts/test-krm-native-release.ps1',
+    'scripts/krm-native-restart-contract.ps1','docs/project-control/ci824-krm-release-contract.json'];
+  check(tooling?.ref===KRM.tooling_ref&&tooling.source_tree_state==='CLEAN'&&/^[a-f0-9]{40}$/.test(tooling.git_sha||'')&&
+    tooling.pushed_sha===tooling.git_sha&&tooling.repository===KRM.web.repository,'KRM_BUILD_TOOLING_IDENTITY_CHANGED');
+  check(git(toolingRoot,'remote','get-url','origin')===KRM.web.repository&&
+    git(toolingRoot,'ls-remote','--exit-code','origin',KRM.tooling_ref).split(/\s/)[0]===head,'KRM_BUILD_TOOLING_NOT_PUSHED');
+  git(toolingRoot,'merge-base','--is-ancestor',tooling.git_sha,head);
+  check(setEqual(tooling.files?.map(x=>x.path),toolingPaths)&&tooling.files.every(x=>
+    sameHash(digest(boundedPath(toolingRoot,x.path)),x.sha256)&&
+    x.source_blob_oid===git(toolingRoot,'rev-parse',tooling.git_sha+':'+x.path)&&
+    x.source_blob_oid===git(toolingRoot,'rev-parse',head+':'+x.path)&&
+    !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all','--',x.path)), 'KRM_BUILD_TOOLING_BYTES_CHANGED');
+  const inputPaths=[...new Set(['tools/canonical-source-validation/run-offline.ps1',...domains,
+    ...offline.filter(x=>x!=='C++ M1 supply policy'),'tools/pa-command-contract/test-m1-supply-policy.cpp',
+    ...p.focused_tests.flatMap(x=>x.inputs)])].sort();
+  const source=b.source_identity;
+  check(source?.source_sha===sha&&source.release_ref===p.release_ref&&
+    source.source_tree_oid===git(nativeRoot,'rev-parse',sha+'^{tree}')&&setEqual(source.inputs?.map(x=>x.path),inputPaths)&&
+    source.inputs.every(x=>sameHash(digest(boundedPath(nativeRoot,x.path)),x.sha256)&&
+      x.source_blob_oid===git(nativeRoot,'rev-parse',sha+':'+x.path)&&
+      x.source_blob_oid===git(nativeRoot,'hash-object','--no-filters',x.path)), 'KRM_SOURCE_TEST_INPUTS_CHANGED');
+  const c=b.test_contract, restartInput=source.inputs.find(x=>x.path===restart);
+  check(c?.identity==='NATIVE_SOURCE_DIRECT_PASS'&&c.repository===KRM.native.repository&&c.ref===p.release_ref&&
+    c.source_commit===sha&&c.product_sha===sha&&c.source_path===restart&&c.path==='source/'+restart&&
+    c.provenance==='CANONICAL_NATIVE_SOURCE'&&c.checks===41&&c.source_blob_oid===restartOid&&
+    sameHash(c.sha256,restartHash)&&restartInput.source_blob_oid===restartOid&&sameHash(restartInput.sha256,restartHash)&&
+    sameHash(digest(boundedPath(base,c.path)),restartHash)&&!('tooling_path' in c)&&!('source_parent' in c),
+    'KRM_DIRECT_RESTART_CONTRACT_CHANGED');
+  const verifyRef=(ref,expected)=>{
+    check(ref&&ref.path===expected&&sameHash(digest(boundedPath(base,expected)),ref.sha256),'KRM_NATIVE_BUILD_EVIDENCE_CHANGED');
+  };
+  const readLog=relative=>{
+    const bytes=fs.readFileSync(boundedPath(base,relative));
+    return new TextDecoder(bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':'utf-8',{fatal:true}).decode(bytes)
+      .replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/);
+  };
+  const jsonEvidence=relative=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(boundedPath(base,relative))));
+  const resultSet=(rows,expected)=>setEqual(rows?.map(x=>x.test),expected)&&rows.every(x=>x.exitCode===0);
+  const original=b.original_regression;
+  check(original?.result==='PASS'&&original.classification==='CANONICAL_DIRECT_PASS'&&original.exit_code===0&&
+    original.test_suite===restart,'KRM_DIRECT_REGRESSION_REQUIRED');
+  verifyRef(original.receipt,'tests/'+logName(restart));verifyRef(original.results,'tests/results.json');
+  verifyRef(original.runner_log,'regression.log');
+  const lines=readLog(original.receipt.path);
+  check(lines.at(-1)==='PA_RESTART_RESTORE_PASS checks=41'&&lines.filter(x=>x.startsWith('PASS ')).length===41&&
+    !lines.some(x=>x.startsWith('FAIL ')), 'KRM_DIRECT_RESTART_OUTPUT_INVALID');
+  check(setEqual(b.tests_run?.map(x=>x.test_suite),all)&&b.tests_run.every(x=>x.result==='PASS'),'KRM_NATIVE_REGRESSION_COVERAGE_INVALID');
+  b.tests_run.forEach(x=>verifyRef(x.receipt,'tests/'+logName(x.test_suite)));
+  verifyRef(b.build_log,'build.log');
+  const manifest=b.test_manifest;
+  check(manifest?.schema_version===1&&equal(manifest.required_suites,all)&&
+    resultSet(manifest.focused_results,focused),'KRM_TEST_MANIFEST_INVALID');
+  check(setEqual(manifest.results?.map(x=>x.path),['tests/results.json','tests/krm-results.json'])&&
+    setEqual(manifest.runner_logs?.map(x=>x.path),['regression.log','krm-regression.log']),'KRM_TEST_MANIFEST_INVALID');
+  [...manifest.results,...manifest.runner_logs].forEach(x=>verifyRef(x,x.path));
+  check(resultSet(jsonEvidence('tests/results.json'),offline)&&resultSet(jsonEvidence('tests/krm-results.json'),domains),
+    'KRM_DIRECT_REGRESSION_FAILED');
+  const focusedArtifacts=p.focused_tests.flatMap(x=>x.artifacts.map(n=>'tests/'+x.output+'/'+n));
+  const compiled=['m1-policy','merchant','refine','kafra'].flatMap(n=>['.exe','.obj'].map(s=>'tests/'+n+s));
+  const stderr=domains.filter(x=>x.endsWith('.mjs')).map(x=>'tests/'+path.basename(x)+'.log.stderr');
+  check(setEqual(manifest.focused_artifacts?.map(x=>x.path),focusedArtifacts)&&
+    setEqual(manifest.compiled_artifacts?.map(x=>x.path),compiled)&&
+    setEqual(manifest.stderr_artifacts?.map(x=>x.path),stderr),'KRM_TEST_ARTIFACT_COVERAGE_INVALID');
+  [...manifest.focused_artifacts,...manifest.compiled_artifacts,...manifest.stderr_artifacts].forEach(x=>verifyRef(x,x.path));
+  for(const row of p.focused_tests){
+    const lines=readLog('tests/'+logName(row.test));
+    check(lines.filter(x=>x===row.pass_marker).length===1&&!lines.some(x=>x.startsWith('FAIL ')), 'KRM_FOCUSED_PASS_MARKER_MISSING');
+  }
+  const approachResult=jsonEvidence('tests/'+a.output+'/result.json');
+  check(approachResult.result==='PASS'&&approachResult.baseline===false&&approachResult.runtime_started===false&&
+    sameHash(approachResult.source_sha256,digest(boundedPath(nativeRoot,'src/map/persistent_agent.cpp')))&&
+    sameHash(approachResult.generated_sha256,digest(boundedPath(base,'tests/'+a.output+'/service-approach-extracted.cpp'))),
+    'KRM_APPROACH_RESULT_INVALID');
+  const names=['char-server.exe','login-server.exe','map-server.exe'];
+  check(setEqual(b.artifacts?.map(x=>x.path),names)&&b.artifacts.every(x=>
+    sameHash(digest(boundedPath(nativeRoot,x.path)),x.sha256))&&
+    sameHash(b.binary_sha256,b.artifacts.find(x=>x.path==='map-server.exe').sha256),'KRM_NATIVE_BUILD_ARTIFACT_CHANGED');
+  const config=b.config_artifacts?.[0],configPath='conf/persistent_agent_commands.json';
+  check(b.config_artifacts?.length===1&&config.source_path===configPath&&config.candidate_package_path==='source/'+configPath&&
+    config.source_git_sha===sha&&config.source_blob_oid===git(nativeRoot,'rev-parse',sha+':'+configPath)&&
+    config.source_blob_oid===git(nativeRoot,'hash-object','--no-filters',configPath)&&
+    sameHash(config.sha256,digest(boundedPath(nativeRoot,configPath))), 'KRM_NATIVE_COMMAND_CONTRACT_CHANGED');
+  return b;
+}
+
 export function inspectKrmNativeBuild(buildFile, nativeRoot) {
+  if (KRM.native.accepted_source_sha !== '8382039d762786ede1cbfef4a46297c2042aaf60')
+    return inspectKrmDirectNativeBuild(buildFile, nativeRoot);
+  check(!KRM.native_build || (KRM.native_build.profile === 'LEGACY_838_STALE_TEST' &&
+    Object.keys(KRM.native_build).length === 1), 'KRM_LEGACY_PROFILE_CHANGED');
   check(buildFile && fs.existsSync(buildFile), 'KRM_NATIVE_BUILD_RECEIPT_REQUIRED');
   const b = readJson(buildFile),base = path.dirname(buildFile);
   const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));

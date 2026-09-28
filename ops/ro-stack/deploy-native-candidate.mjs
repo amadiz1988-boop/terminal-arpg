@@ -329,7 +329,7 @@ async function main(){
   const argv=process.argv.slice(2),a=Object.fromEntries(argv.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),argv[i+1]]]:[]));
   const root=path.resolve(a['production-root']||'');
   check(root.toLowerCase()==='c:\\users\\administrator\\ghost-island-production\\ro-stack','CANONICAL_ROOT_REQUIRED');
-  if(['krm-apply','krm-upgrade','krm-resume','krm-finalize'].includes(a.action)) {
+  if(['krm-apply','krm-upgrade','krm-resume','krm-finalize','krm-rollover'].includes(a.action)) {
     check(a.execute==='true' && a.owner,'KRM_EXPLICIT_EXECUTE_REQUIRED');
     const {executeKrm}=await import('./krm-release-executor.mjs');
     console.log(JSON.stringify(await executeKrm({action:a.action.slice(4),root,owner:a.owner,transactionId:a.transaction,
@@ -340,7 +340,8 @@ async function main(){
     check(a.manifest && a['native-root'] && a.owner && a.execute!=='true','KRM_PRECHECK_ARGUMENTS_REQUIRED');
     const {precheckKrmRelease}=await import('./krm-release-precheck.mjs');
     const result=await precheckKrmRelease({manifestPath:path.resolve(a.manifest),productionRoot:root,
-      nativeRoot:path.resolve(a['native-root']),buildReceipt:a['build-receipt']?path.resolve(a['build-receipt']):null,owner:a.owner});
+      nativeRoot:path.resolve(a['native-root']),buildReceipt:a['build-receipt']?path.resolve(a['build-receipt']):null,owner:a.owner,
+      rollover:a.rollover==='true'});
     if(a.output){
       const dest=path.resolve(a.output),relative=path.relative(root,dest);
       check(relative.startsWith('..'+path.sep)||path.isAbsolute(relative),'KRM_OUTPUT_MUST_BE_EXTERNAL');

@@ -79,6 +79,19 @@ function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
       $state.current_deploy_id -cne $Gate.predeploy_baseline) {
     throw 'KRM_EXPECTED_DEPLOYMENT_STATE_CHANGED'
   }
+  if ($Gate.PSObject.Properties.Name -contains 'fencing_generation') {
+    if ($Gate.fencing_generation -isnot [ValueType] -or [long]$Gate.fencing_generation -lt 1 -or
+        $lease.fencing_generation -cne $Gate.fencing_generation -or
+        $pending.fencing_generation -cne $Gate.fencing_generation -or
+        [string]$Gate.config_identity_sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
+        $lease.config_identity_sha256 -ine $Gate.config_identity_sha256 -or
+        $pending.config_identity_sha256 -ine $Gate.config_identity_sha256) {
+      throw 'KRM_ROLLOVER_FENCE_CHANGED'
+    }
+  } elseif (($lease.PSObject.Properties.Name -contains 'fencing_generation') -or
+      ($pending.PSObject.Properties.Name -contains 'fencing_generation')) {
+    throw 'KRM_ROLLOVER_FENCE_MISSING'
+  }
 }
 
 function Invoke-KrmDashboardPhase {
@@ -195,6 +208,10 @@ function Invoke-KrmDashboardPhase {
       files = @($entries | ForEach-Object { [ordered]@{ path = $_.Path; sha256 = $_.CandidateHash;
         preimage_sha256 = if ($_.PreimageAbsent) { $null } else { $_.PreimageHash };
         backup_path = if ($_.PreimageAbsent) { $null } else { "$runRelative/backup/$($_.Path)" } } }) }
+    if ($gate.PSObject.Properties.Name -contains 'fencing_generation') {
+      $record['fencing_generation'] = $gate.fencing_generation
+      $record['config_identity_sha256'] = $gate.config_identity_sha256
+    }
     New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
     $record['result'] = 'INTENT'
     Write-KrmDurableRecord $intentFile $record

@@ -3,16 +3,16 @@
   "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
   "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
   "owner": "F｜M1 KRM Service Release",
-  "tooling_ref": "refs/heads/codex/krm-release-tooling-v1",
+  "tooling_ref": "refs/heads/codex/krm-successor-rollover-v1",
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
-    "release_ref": "refs/heads/release/ci824-m1-krm-services-v1",
-    "accepted_source_sha": "edd0972f98dd4588b4e5cbd68171331624f94eff"
+    "release_ref": "refs/heads/codex/krm-postdeploy-recovery-v1",
+    "accepted_source_sha": "42f2bd5d1035566ff9113c81fd3a3cbe954037f9"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
-    "release_ref": "refs/heads/release/ci824-m1-krm-native-v1",
-    "accepted_source_sha": "8382039d762786ede1cbfef4a46297c2042aaf60",
+    "release_ref": "refs/heads/codex/krm-native-recovery-v1",
+    "accepted_source_sha": "336b19bd0893eb16727f120d0058abc90e194d91",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -442,5 +442,67 @@
     "sql": "RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA",
     "automatic_destructive_sql": false,
     "lease_release": "ONLY_AFTER_VERIFIED_ROLLBACK_OR_FINAL_ACCEPTANCE"
+  },
+  "rollover": {
+    "schema_version": "krm-rollover-authority-v1",
+    "authorization": "CI824_KRM_SUCCESSOR_ROLLOVER_PLUS_COMBAT_LOG_RECOVERY",
+    "predecessor": {
+      "transaction_id": "CI824_KRM_RELEASE_20260928_01",
+      "bundle_sha256": "380ddb39423a3854ee50ce1cf4ccda7168bf8a2662eaf607954d475f176001b1",
+      "journal_revision": 8,
+      "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+      "release": {
+        "web_sha": "edd0972f98dd4588b4e5cbd68171331624f94eff",
+        "native_sha": "8382039d762786ede1cbfef4a46297c2042aaf60",
+        "asset_sha": "389dc9f9c37d62f76eacfdbba83a8d3a9bff1fad"
+      },
+      "journal_sha256": "CD939A3E94B307CF7C9636F4FF158C90D8BC6813543D41D69EA1CBDF5B4FA8F4"
+    },
+    "config": {
+      "path": "ops/ro-stack/stack.config.psd1",
+      "preimage_sha256": "689C6AD26DE8C2DF867AD61E9D170BFD3E1553BFF9DCFE8297EC4FDA35A6CC95",
+      "sha256": "6A399E3F4DD114AA47350151DACAC1DE7EB70DB31AA26D987A4263A0B82E563E",
+      "source_sha256": "D58080C656F5D499576BEB36307A363BA21FC25D366825F9F864DF25FEC24256",
+      "launcher_path": "ops/ro-stack/ro-stack.ps1",
+      "launcher_sha256": "E56645171F881C094B4AE03A332707F44B5EC00300AC5AAF367049A002CB7DB3",
+      "changed_keys": [
+        "PersistentAgentServiceNpcAllowlist",
+        "PersistentAgentRefineNpcAllowlist"
+      ]
+    }
+  },
+  "native_build": {
+    "schema_version": 1,
+    "profile": "NATIVE_SOURCE_DIRECT_PASS",
+    "source_sha": "336b19bd0893eb16727f120d0058abc90e194d91",
+    "release_ref": "refs/heads/codex/krm-native-recovery-v1",
+    "restart_contract": {
+      "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
+      "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25",
+      "sha256": "C161414A281C843458885C3B3DCC544A87806BA6DCBB8A8249C5A9374CF610AD",
+      "checks": 41
+    },
+    "focused_tests": [
+      {
+        "test": "tools/pa-command-contract/test-service-approach.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-service-approach.py",
+          "tools/pa-command-contract/test-service-approach.cpp"
+        ],
+        "output": "service-approach",
+        "pass_marker": "SERVICE_APPROACH_CHECKS 20 FAILURES 0",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "service-approach-extracted.cpp",
+          "service-approach-test.exe",
+          "test.obj"
+        ]
+      }
+    ],
+    "combat_tests": []
   }
 }

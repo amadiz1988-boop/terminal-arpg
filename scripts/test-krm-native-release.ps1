@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory=$true)][string]$SourceRoot,
-  [Parameter(Mandatory=$true)][string]$OutputDirectory
+  [Parameter(Mandatory=$true)][string]$OutputDirectory,
+  [string]$PromotionMode
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath $SourceRoot).Path
@@ -10,7 +11,19 @@ if ($source -match '[&|<>^%!"]' -or $output -match '[&|<>^%!"]' -or
   throw 'ISOLATED_NATIVE_PATH_REQUIRED'
 }
 $head = (& git -C $source rev-parse HEAD | Out-String).Trim()
-if ($head -cne '8382039d762786ede1cbfef4a46297c2042aaf60') { throw 'EXACT_NATIVE_SHA_REQUIRED' }
+if ($LASTEXITCODE -ne 0) { throw 'NATIVE_SOURCE_GIT_REQUIRED' }
+$legacySha = '8382039d762786ede1cbfef4a46297c2042aaf60'
+$expectedSha = $legacySha
+if ($PromotionMode) {
+  $contract = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../docs/project-control/ci824-krm-release-contract.json') | ConvertFrom-Json
+  if ($PromotionMode -cne $contract.mode -or $contract.native.repository -cne 'https://github.com/amadiz1988-boop/ghost-island-rathena.git') { throw 'PROMOTION_MODE_INVALID' }
+  $expectedSha = $contract.native.accepted_source_sha
+  if ($expectedSha -cne $legacySha -and (
+      $contract.native_build.profile -cne 'NATIVE_SOURCE_DIRECT_PASS' -or
+      $contract.native_build.source_sha -cne $expectedSha -or
+      $contract.native_build.release_ref -cne $contract.native.release_ref)) { throw 'KRM_NATIVE_BUILD_PROFILE_REQUIRED' }
+}
+if ($expectedSha -cnotmatch '^[a-f0-9]{40}$' -or $head -cne $expectedSha) { throw 'EXACT_NATIVE_SHA_REQUIRED' }
 $results = @()
 Push-Location $source
 try {
