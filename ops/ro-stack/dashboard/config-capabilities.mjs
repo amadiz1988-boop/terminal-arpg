@@ -18,7 +18,8 @@ const outsideM1SupplyPaths = new Set([
 export function configControlVisible(path) {
   // Cross-map travel is controlled by the World Map action, not Player
   // Navigation settings. Retain the stored schema field for migration only.
-  return path !== 'combat.attack.routeToLock';
+  // G8L-93: Supply purchases are mandatory, so the purchase switch is hidden.
+  return path !== 'combat.attack.routeToLock' && path !== 'supply.services.buy.enabled';
 }
 
 export function configSection(path) {

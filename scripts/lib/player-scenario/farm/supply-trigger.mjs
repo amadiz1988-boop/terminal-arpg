@@ -8,29 +8,46 @@
 //   Butterfly Wing to reach its Saved Town, completes Supply, returns to the
 //   original farm map and resumes AUTO_FARM.
 // - A character never keeps fighting until death because it has no potions.
-// There is no "missing Butterfly Wing", "safe retreat" or GOAL_BLOCKED branch
-// in this flow; a checker must not invent one.
+// - Red-potion Supply cannot be disabled; it starts on the first authoritative
+//   decision cycle (SUPPLY_TRIGGER_INITIAL_DELAY = 0), including at low HP.
+// There is no "Supply can be switched off", "missing Butterfly Wing", "safe
+// retreat" or "GOAL_BLOCKED instead of Supply" branch; a checker must not
+// invent one.
 //
-// Native triggers (persistent_agent_m1_supply_policy.hpp):
-// - BUY_RULE: authoritative count < minAmount (and < maxAmount).
-// - INVENTORY_WEIGHT: weight percent >= weightTriggerPercent, with a disposable
-//   item and an enabled storage/sell service.
-// - INVENTORY_SLOTS: used slots >= inventorySlotTrigger, same conditions.
+// Two distinct reasons (persistent_agent_m1_supply_policy.hpp):
+// - RED_POTION_SUPPLY = SUPPLY_REQUIRED: a buy rule's authoritative count is
+//   < minAmount (and < maxAmount). This is the only Supply trigger.
+// - INVENTORY_MAINTENANCE (「自動背包整理」, never SUPPLY_REQUIRED): weight
+//   percent >= weightTriggerPercent or used slots >= inventorySlotTrigger, with
+//   a disposable item and an enabled storage/sell service.
 
 export const SUPPLY_PRODUCT_RULE = Object.freeze({
-  butterflyWing: Object.freeze({ itemId: 602, builtIn: true, alwaysAvailable: true, consumed: false, weight: 0 }),
+  butterflyWing: Object.freeze({ itemId: 602, builtIn: true, availability: 'ALWAYS', consumption: 0,
+    weight: 'N/A', inventoryRequirement: 'N/A' }),
+  playerCanDisableSupply: false,
+  initialDelayMs: 0,
   onRequired: Object.freeze(['STOP_NEW_COMBAT', 'BUTTERFLY_WING', 'SAVED_TOWN', 'SUPPLY', 'RETURN_TO_FARM_MAP', 'RESUME_AUTO_FARM']),
-  forbiddenBranches: Object.freeze(['NO_BUTTERFLY_WING', 'SAFE_RETREAT', 'GOAL_BLOCKED_INSTEAD_OF_SUPPLY', 'FIGHT_UNTIL_DEATH']),
+  forbiddenBranches: Object.freeze(['SUPPLY_DISABLED', 'NO_BUTTERFLY_WING', 'SAFE_RETREAT',
+    'GOAL_BLOCKED_INSTEAD_OF_SUPPLY', 'FIGHT_UNTIL_DEATH']),
 });
+
+// Live acceptance matrix for the dedicated character (run after deployment).
+export const SUPPLY_LIVE_MATRIX = Object.freeze([
+  { id: 'A', potion: 21, expect: 'CONTINUE_FARM' },
+  { id: 'B', potion: 20, expect: 'CONTINUE_FARM' },
+  { id: 'C', potion: 19, expect: 'SUPPLY_NOW_NO_NEW_TARGET' },
+  { id: 'D', potion: 0, expect: 'BUTTERFLY_WING_SUPPLY_TO_MAX_RETURN_RESUME' },
+  { id: 'E', potion: 0, lowHp: true, expect: 'SUPPLY_NOW_NO_DELAY_NO_TARGET' },
+  { id: 'F', potion: 0, expect: 'RETURN_ORIGINAL_MAP_REAL_TARGET_REAL_HIT' },
+]);
 
 const OK = 'PASS';
 const BAD = 'FAIL';
 const NA = 'N/A';
 const row = (id, status, value, expected, detail = null) => ({ id, status, value, expected, detail });
 
-// Oracle for one authoritative inventory reading. Returns which triggers are
-// due; it never reads the Butterfly Wing count or the character's weight for
-// the consumable trigger.
+// RED_POTION_SUPPLY oracle for one authoritative inventory reading. It never
+// reads the Butterfly Wing count, weight or slots.
 export function expectedSupplyRequired(policy, reading = {}) {
   const due = [];
   if (!policy || typeof policy !== 'object') return { available: false, required: null, due };
@@ -40,16 +57,21 @@ export function expectedSupplyRequired(policy, reading = {}) {
     if (current < rule.minAmount && current < rule.maxAmount)
       due.push({ trigger: 'BUY_RULE', itemId: rule.itemId, current, minAmount: rule.minAmount });
   }
-  const disposable = reading.disposable === true;
-  if (disposable && (policy.storageEnabled || policy.sellEnabled)) {
-    if (Number.isFinite(reading.weightPercent) && policy.weightTriggerPercent > 0 &&
-        reading.weightPercent >= policy.weightTriggerPercent)
-      due.push({ trigger: 'INVENTORY_WEIGHT', current: reading.weightPercent, threshold: policy.weightTriggerPercent });
-    else if (Number.isFinite(reading.usedSlots) && policy.inventorySlotTrigger > 0 &&
-        reading.usedSlots >= policy.inventorySlotTrigger)
-      due.push({ trigger: 'INVENTORY_SLOTS', current: reading.usedSlots, threshold: policy.inventorySlotTrigger });
-  }
   return { available: true, required: due.length > 0, due };
+}
+
+// INVENTORY_MAINTENANCE oracle. Separate from Supply; never sets SUPPLY_REQUIRED.
+export function expectedInventoryMaintenance(policy, reading = {}) {
+  if (!policy || typeof policy !== 'object') return { available: false, reason: null };
+  if (reading.disposable !== true || !(policy.storageEnabled || policy.sellEnabled))
+    return { available: true, reason: null };
+  if (Number.isFinite(reading.weightPercent) && policy.weightTriggerPercent > 0 &&
+      reading.weightPercent >= policy.weightTriggerPercent)
+    return { available: true, reason: 'INVENTORY_WEIGHT' };
+  if (Number.isFinite(reading.usedSlots) && policy.inventorySlotTrigger > 0 &&
+      reading.usedSlots >= policy.inventorySlotTrigger)
+    return { available: true, reason: 'INVENTORY_SLOTS' };
+  return { available: true, reason: null };
 }
 
 // The projected policy must keep the consumable trigger armed.
@@ -76,15 +98,19 @@ function blockCause(event) {
   return event.fields?.cause ?? event.reason ?? null;
 }
 
-// Supply cycles of the M1 journey: ACCEPTED (logged after the Saved Town
-// arrival) -> services -> RETURN confirmation. Retries stay in one cycle.
+// Journeys of the M1 maintenance owner: ACCEPTED (logged after the Saved Town
+// arrival) -> services -> RETURN confirmation. Retries stay in one cycle. kind
+// is SUPPLY when a buy rule was due, else INVENTORY_MAINTENANCE.
 export function m1SupplyCycles(events = []) {
   const cycles = [];
   let open = null;
   for (const event of events) {
     if (event.name === 'M1_FARM_SUPPLY_ACCEPTED') {
       if (!open) {
-        open = { acceptedIndex: event.index, reason: event.reason ?? null, supply: event.fields?.supply ?? null,
+        const supply = event.fields?.supply ?? null;
+        open = { acceptedIndex: event.index, acceptedAt: event.observedAt ?? null,
+          kind: supply && supply !== 'NONE' ? 'SUPPLY' : 'INVENTORY_MAINTENANCE',
+          reason: event.reason ?? null, supply,
           maintenance: event.fields?.maintenance ?? null, attempts: 0, blocks: [], returnedIndex: null,
           combatBeforeReturn: [], deathIndex: null };
         cycles.push(open);
@@ -102,20 +128,35 @@ export function m1SupplyCycles(events = []) {
   return cycles;
 }
 
-// Windows in which Native itself reported Supply as due. Ends at a return
-// confirmation, an explicit stop or a new farm start.
+const ATTACK_START_NAMES = new Set(['AUTO_FARM_ATTACK', 'POST_SUPPLY_ATTACK', 'POST_DEATH_ATTACK', 'POST_RELOCATION_ATTACK']);
+
+// Windows in which Native itself reported red-potion Supply as due. Ends at a
+// return confirmation, an explicit stop or a new farm start.
 function dueWindows(events = []) {
   const windows = [];
   let open = null;
   for (const event of events) {
     const supply = event.fields?.supply;
-    const signal = event.name === 'M1_FARM_SUPPLY_ACCEPTED' ||
+    const signal = (event.name === 'M1_FARM_SUPPLY_ACCEPTED' && supply && supply !== 'NONE') ||
       (event.name === 'RECOVERY_BLOCKED' && (supply === 'DEFERRED' || supply === 'UNREACHABLE')) ||
       ((event.name === 'M1_FARM_SWITCH_BLOCKED' || event.name === 'M1_SUPPLY_BLOCKED' || event.name === 'SUPPLY_BLOCKED') &&
         PRE_WING_CAUSES.has(blockCause(event)));
-    if (signal && !open) { open = { startIndex: event.index, signal: event.name, targets: [] }; windows.push(open); continue; }
+    if (signal && !open) {
+      open = { startIndex: event.index, startAt: event.observedAt ?? null, signal: event.name,
+        deferred: event.name === 'RECOVERY_BLOCKED' && supply === 'DEFERRED', targets: [], attacks: [],
+        acceptedIndex: event.name === 'M1_FARM_SUPPLY_ACCEPTED' ? event.index : null,
+        acceptedAt: event.name === 'M1_FARM_SUPPLY_ACCEPTED' ? event.observedAt ?? null : null };
+      windows.push(open);
+      continue;
+    }
     if (!open) continue;
+    if (event.name === 'RECOVERY_BLOCKED' && supply === 'DEFERRED') open.deferred = true;
+    if (event.name === 'M1_FARM_SUPPLY_ACCEPTED' && open.acceptedIndex === null) {
+      open.acceptedIndex = event.index;
+      open.acceptedAt = event.observedAt ?? null;
+    }
     if (TARGET_NAMES.has(event.name)) open.targets.push(event.index);
+    if (ATTACK_START_NAMES.has(event.name)) open.attacks.push(event.index);
     if (RETURN_NAMES.has(event.name) || event.name === 'AUTO_FARM_STOPPED' || event.name === 'AUTO_FARM_STARTED') open = null;
   }
   return windows;
@@ -142,10 +183,14 @@ export function missedSupplyDeaths(events = []) {
   return deaths;
 }
 
-// bundle: { events, policy?, wingReadback?: { before, after } }
+// bundle: { events, policy?, wingReadback?: { before, after } }. Invariants
+// cover red-potion Supply only; inventory maintenance journeys are reported
+// separately in maintenanceCycles.
 export function supplyTriggerInvariants(bundle = {}) {
   const events = bundle.events ?? [];
-  const cycles = m1SupplyCycles(events);
+  const allCycles = m1SupplyCycles(events);
+  const cycles = allCycles.filter((cycle) => cycle.kind === 'SUPPLY');
+  const maintenanceCycles = allCycles.filter((cycle) => cycle.kind === 'INVENTORY_MAINTENANCE');
   const windows = dueWindows(events);
   const out = [supplyPolicyProjection(bundle.policy ?? null)];
 
@@ -153,6 +198,21 @@ export function supplyTriggerInvariants(bundle = {}) {
   out.push(windows.length
     ? row('SUPPLY_REQUIRED_TRUE_NO_NEW_TARGET', newTargets.length ? BAD : OK, newTargets.length, 0, newTargets.slice(0, 5))
     : row('SUPPLY_REQUIRED_TRUE_NO_NEW_TARGET', NA, null, 0, 'NO_SUPPLY_REQUIRED_IN_WINDOW'));
+
+  const newAttacks = windows.flatMap((window) => window.attacks.map((index) => ({ dueSince: window.startIndex, index })));
+  out.push(windows.length
+    ? row('SUPPLY_REQUIRED_TRUE_NO_NEW_ATTACK_INITIATION', newAttacks.length ? BAD : OK, newAttacks.length, 0, newAttacks.slice(0, 5))
+    : row('SUPPLY_REQUIRED_TRUE_NO_NEW_ATTACK_INITIATION', NA, null, 0, 'NO_SUPPLY_REQUIRED_IN_WINDOW'));
+
+  // Initial delay: Native deferred a due Supply (RECOVERY_BLOCKED supply=DEFERRED)
+  // or, when observation times exist, acceptance came later than the due signal.
+  const delayed = windows.filter((window) => window.deferred ||
+    (Number.isFinite(window.startAt) && Number.isFinite(window.acceptedAt) && window.acceptedAt > window.startAt))
+    .map((window) => ({ dueSince: window.startIndex, deferred: window.deferred,
+      delayMs: Number.isFinite(window.startAt) && Number.isFinite(window.acceptedAt) ? window.acceptedAt - window.startAt : null }));
+  out.push(windows.length
+    ? row('SUPPLY_TRIGGER_INITIAL_DELAY', delayed.length ? BAD : OK, delayed.length ? delayed.length : 0, 0, delayed.slice(0, 5))
+    : row('SUPPLY_TRIGGER_INITIAL_DELAY', NA, null, 0, 'NO_SUPPLY_REQUIRED_IN_WINDOW'));
 
   const notStarted = events.filter((event) =>
     ['M1_FARM_SWITCH_BLOCKED', 'M1_SUPPLY_BLOCKED', 'SUPPLY_BLOCKED'].includes(event.name) &&
@@ -169,8 +229,10 @@ export function supplyTriggerInvariants(bundle = {}) {
     ? row('BUTTERFLY_WING_CONSUMPTION', wing.before === wing.after ? OK : BAD, wing.before - wing.after, 0, wing)
     : row('BUTTERFLY_WING_CONSUMPTION', NA, null, 0, 'NO_602_READBACK_SOURCE_CONTRACT_ONLY'));
 
+  // A Supply block that names the wing means a wing presence/weight gate exists.
+  // SUPPLY_INVENTORY_WEIGHT_BLOCKED concerns the potions being bought, not the wing.
   const weightBlocks = events.filter((event) => /SUPPLY|SWITCH/.test(event.name) && /BLOCK/.test(event.name) &&
-    /WING|WEIGHT/.test(String(blockCause(event))));
+    /WING|BUTTERFLY/.test(String(blockCause(event))));
   out.push(row('BUTTERFLY_WING_WEIGHT_CHECK', weightBlocks.length ? BAD : OK, weightBlocks.length ? 'CHECKED' : 'N/A', 'N/A',
     weightBlocks.map((event) => ({ index: event.index, cause: blockCause(event) }))));
 
@@ -182,6 +244,5 @@ export function supplyTriggerInvariants(bundle = {}) {
 
   const missed = missedSupplyDeaths(events);
   out.push(row('DEATH_CAUSED_BY_MISSED_SUPPLY_TRIGGER', missed.length ? BAD : OK, missed.length, 0, missed.slice(0, 10)));
-  return { invariants: out, cycles, dueWindows: windows, missedDeaths: missed };
+  return { invariants: out, cycles, maintenanceCycles, dueWindows: windows, missedDeaths: missed };
 }
-

@@ -1,14 +1,16 @@
 // Convert one character's saved configuration into the bounded native policy.
 // Names are deliberately excluded: item identity must be a numeric rAthena ID.
 //
-// Product rule (G8L-93, canonical-m1-world-travel-supply-ui-v1.md): consumable
-// Supply is mandatory for AUTO_FARM. When a buy rule is due, Native stops new
-// combat and uses the built-in Butterfly Wing (always available, never
-// consumed, weightless) to reach the Saved Town, buys, returns to the original
-// farm map and resumes. A character never fights on without potions, so the
-// projected enabled/buyEnabled are always true. The stored supply.enabled and
-// service toggles only gate weight/slot maintenance (storage/sell). There is
-// no "missing Butterfly Wing", "safe retreat" or GOAL_BLOCKED branch here.
+// Product rule (G8L-93, canonical-m1-world-travel-supply-ui-v1.md):
+// RED_POTION_SUPPLY is mandatory for AUTO_FARM and the player cannot disable
+// it, so the projected enabled/buyEnabled are always true. When a buy rule is
+// due Native stops new combat on the first decision cycle, uses the built-in
+// Butterfly Wing (always available, never consumed, weightless, no inventory
+// requirement) to reach the Saved Town, buys to maxAmount, returns to the
+// original farm map and resumes. The stored supply.enabled (UI 「自動背包整理」)
+// and the storage/sell toggles only gate INVENTORY_MAINTENANCE (weight/slot),
+// which is never SUPPLY_REQUIRED. There is no "Supply disabled", "missing
+// Butterfly Wing", "safe retreat" or GOAL_BLOCKED-instead-of-Supply branch.
 export function nativeSupplyPolicy(config) {
   const supply = config?.supply;
   const enabled = supply?.enabled;

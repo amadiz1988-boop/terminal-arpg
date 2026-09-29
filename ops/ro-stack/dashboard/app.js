@@ -6033,9 +6033,9 @@ function setSupplyCycle(settings, live, inventory = []) {
     enabled = Boolean(settings?.enabled),
     stage = runtime?.stage,
     phaseLabel = supplyPhaseLabels[live?.runtimePhase];
-  $('#supplyStage').textContent = enabled
-    ? (phaseLabel ?? supplyStageLabels[stage] ?? '掛機循環待命')
-    : '尚未啟用';
+  // G8L-93: red-potion Supply is always on; settings.enabled only means 自動背包整理.
+  $('#supplyStage').textContent =
+    phaseLabel ?? supplyStageLabels[stage] ?? '掛機循環待命';
   if (!$('#supplyForm')) return;
   const editing = $('#supplyForm').contains(document.activeElement);
   if (!editing) {

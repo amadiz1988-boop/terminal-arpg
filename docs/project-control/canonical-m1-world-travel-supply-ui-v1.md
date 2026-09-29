@@ -131,26 +131,35 @@ AUTO_STORAGE = OUTSIDE_M1
 ### AUTO_FARM 補給觸發（G8L-93）
 
 ```text
-M1_AUTO_FARM_SUPPLY_TRIGGER_V1 = CANONICAL / ACTIVE（2026-09-29，G8L-93）
-SUPPLY_MANDATORY_FOR_AUTO_FARM = YES
-BUTTERFLY_WING = BUILT_IN / ALWAYS_AVAILABLE / NON_CONSUMABLE / WEIGHT_0
-NO_BUTTERFLY_WING_STATE = DOES_NOT_EXIST
-SUPPLY_REQUIRED_TRUE_NO_NEW_TARGET = TRUE
-SUPPLY_REQUIRED_TRUE_BUTTERFLY_WING_STARTS = TRUE
+M1_AUTO_FARM_SUPPLY_TRIGGER_V1 = CANONICAL / ACTIVE（2026-09-30，G8L-93）
+RED_POTION_SUPPLY = ALWAYS_ENABLED / PLAYER_CANNOT_DISABLE
+SUPPLY_TRIGGER = BUY_RULE_ONLY（count < minAmount）
+INVENTORY_MAINTENANCE = SEPARATE_REASON（weight / slot，「自動背包整理」）
+RED_POTION_SUPPLY != INVENTORY_MAINTENANCE
+BUTTERFLY_WING = BUILT_IN_SUPPLY_TRANSPORT
+BUTTERFLY_WING_AVAILABILITY = ALWAYS
 BUTTERFLY_WING_CONSUMPTION = 0
 BUTTERFLY_WING_WEIGHT_CHECK = N/A
+BUTTERFLY_WING_INVENTORY_REQUIREMENT = N/A
+SUPPLY_TRIGGER_INITIAL_DELAY = 0
+SUPPLY_REQUIRED_TRUE_NO_NEW_TARGET = TRUE
+SUPPLY_REQUIRED_TRUE_NO_NEW_ATTACK_INITIATION = TRUE
+SUPPLY_REQUIRED_TRUE_BUTTERFLY_WING_STARTS = TRUE
 SUPPLY_COMPLETE_BEFORE_FARM_RESUME = TRUE
 DEATH_CAUSED_BY_MISSED_SUPPLY_TRIGGER = 0
+START_AUTO_FARM_WITHOUT_SUPPLY_HOME = REJECT / SUPPLY_HOME_REQUIRED
+NOT_EXISTING = SUPPLY_DISABLED / NO_BUTTERFLY_WING / SAFE_RETREAT / GOAL_BLOCKED_INSTEAD_OF_SUPPLY
 ```
 
-蝴蝶翅膀是補給流程的內建能力：永遠可用、不消耗、無重量，不存在「沒有蝴蝶翅膀」的狀態。補給判定不讀取蝴蝶翅膀數量，也不讀取角色重量。掛機角色不得因沒有補品而繼續戰鬥到死；消耗品補給對 `AUTO_FARM` 為必備能力，玩家設定中的「啟用自動補給」與「採購」不能關閉它。儲存的 `supply.enabled` 只影響重量／格數的存倉與販售維護，該部分仍依上方現行 M1 決策處理。
+紅藥水補給是掛機核心流程，永遠啟用，玩家不能關閉。Web 送給 Native 的補給政策固定 `enabled = true`、`buyEnabled = true`。玩家設定不提供「採購」開關；舊資料中的 `supply.services.buy.enabled` 只為相容保留，不影響執行。儲存的 `supply.enabled` 在畫面上稱為「自動背包整理」，只控制重量與格數的背包維護（存倉／販售），不控制紅藥水補給。
 
-`SUPPLY_REQUIRED` 成立條件是任一採購規則的權威背包數量嚴格低於 `minAmount`（且低於 `maxAmount`）。數量等於 `minAmount` 時不觸發，`minAmount - 1` 是第一個觸發數量，`minAmount = 0` 永不觸發。預設規則為紅藥水 501，`minAmount 20`、`maxAmount 100`。門檻來源是 Native `m1_buy_due`／`m1_supply_required`（`persistent_agent_m1_supply_policy.hpp`），Web 端由 `nativeSupplyPolicy` 投影角色設定。
+`SUPPLY_REQUIRED` 只有一種觸發：任一採購規則的權威背包數量嚴格低於 `minAmount`（且低於 `maxAmount`）。預設紅藥水 501，`minAmount 20`、`maxAmount 100`：21 與 20 不觸發，19 與 0 觸發；`minAmount = 0` 的規則永不觸發。門檻來源是 Native `m1_buy_due`／`m1_supply_required`（`persistent_agent_m1_supply_policy.hpp`）。重量 >= `weightTriggerPercent` 或已用格數 >= `inventorySlotTrigger` 屬 `INVENTORY_MAINTENANCE`，由 `m1_inventory_maintenance_need` 判定，永遠不設定 `SUPPLY_REQUIRED`；依上方現行 M1 決策，一般掛機不因重量或格數觸發紅藥水補給。
 
-判定成立的同一個掛機週期內依序執行：停止新戰鬥 → 蝴蝶翅膀回 Saved Town → 城內補給 → 權威背包驗證 → 返回原掛機地圖 → 恢復 `AUTO_FARM`。掛機開始後的防抖時間只適用重量／格數維護，不延後消耗品補給。補給完成前不得重新接怪。Worker 不得自行推導「沒有蝴蝶翅膀」「安全撤退」或以 `GOAL_BLOCKED` 取代補給的流程；Saved Town 或服務不可用時沿用上方既有的 `SUPPLY_HOME_REQUIRED` 與安全阻擋規則。
+判定成立的第一個權威決策週期立即執行：停止取得新目標與發起新攻擊 → 蝴蝶翅膀回儲存主城 → 城內補給至 `maxAmount` → 權威背包驗證 → 返回原掛機地圖 → 恢復 `AUTO_FARM`。沒有啟動延遲；HP 已低且紅藥水低於門檻時同樣立即補給，不讓怪物額外攻擊。補給完成前不得重新接怪。蝴蝶翅膀是補給流程內建的傳送能力，永遠可用、不消耗、不看重量、不需要背包持有；補給判定不讀取它的數量。
 
-驗證工具：Native `tools/pa-command-contract/Test-M1SupplyAlignment.ps1`（門檻單元測試與原始碼契約），Web `scripts/test-native-supply-policy.mjs`、`scripts/test-auto-farm-supply-trigger.mjs`，歷史日誌以 `node scripts/auto-farm-validation.mjs --profile replay-log --log <map.out.log> --char <cid> --supply-policy <json>` 檢查上述六項 invariant。
+開始掛機前，Web 先確認角色的權威儲存主城具備合法補給服務（存倉與商店路線）。不存在時拒絕開始掛機並回報 `SUPPLY_HOME_REQUIRED`，避免開始一個無法完成補給閉環的掛機。Worker 不得推導「補給可整體關閉」「沒有蝴蝶翅膀」「安全撤退」或「沒補品就 `GOAL_BLOCKED`」等流程。
 
+驗證工具：Native `tools/pa-command-contract/Test-M1SupplyAlignment.ps1`（門檻單元測試與原始碼契約），Web `scripts/test-native-supply-policy.mjs`、`scripts/test-auto-farm-supply-trigger.mjs`；歷史日誌以 `node scripts/auto-farm-validation.mjs --profile replay-log --log <map.out.log> --char <cid> --supply-policy <json>` 檢查上述 invariant。實機驗收矩陣 A～F（紅藥水 21／20／19／0、低 HP 加 0 瓶、回原地圖後真實目標與命中）定義於 `scripts/lib/player-scenario/farm/supply-trigger.mjs` 的 `SUPPLY_LIVE_MATRIX`。
 
 ## M1 設定與 Fly Wing 拒絕
 

@@ -48,8 +48,8 @@ export function replayNativeLog({ path, charId, policy = null, lines = null, sup
     deaths,
     survival,
     supply,
-    supplyTrigger: { cycles: supplyTrigger.cycles, dueWindows: supplyTrigger.dueWindows,
-      missedDeaths: supplyTrigger.missedDeaths },
+    supplyTrigger: { cycles: supplyTrigger.cycles, maintenanceCycles: supplyTrigger.maintenanceCycles,
+      dueWindows: supplyTrigger.dueWindows, missedDeaths: supplyTrigger.missedDeaths },
     lootPicked: loot.picked,
   };
   result.step('target -> hit -> kill chain present', correlation.kills.length > 0 && events.some((event) => event.name === 'AUTO_FARM_HIT'));

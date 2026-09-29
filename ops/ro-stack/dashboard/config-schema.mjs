@@ -63,14 +63,20 @@ const serviceFields = (name,label,key) => [flag(`supply.services.${name}.enabled
   num(`supply.services.${name}.distance`,`${label} 距離`,3,{group:'NPC 進階',advanced:true,matureKey:`${key}_distance`})];
 export const GHOST_ISLAND_SUPPLY_CONFIG_SCHEMA = Object.freeze({
   title:'補給設定', fields:[
-    flag('supply.enabled','啟用自動補給',false,{group:'基本'}),
+    // G8L-93: red-potion Supply is mandatory and has no player switch. The
+    // stored supply.enabled key only enables weight/slot INVENTORY_MAINTENANCE.
+    flag('supply.enabled','自動背包整理',false,{group:'基本'}),
     num('supply.weightTriggerPercent','負重觸發',75,{min:40,max:88,group:'基本',matureKey:'itemsMaxWeight_sellOrStore'}),
     num('supply.inventorySlotTrigger','背包格數觸發',99,{max:1000,group:'基本',matureKey:'itemsMaxNum_sellOrStore'}),
     ...serviceFields('storage','存倉','storageAuto'),...serviceFields('sell','販售','sellAuto'),
+    // Stored for migration only; hidden because Supply purchases cannot be turned off.
     flag('supply.services.buy.enabled','採購',true,{group:'服務'}),flag('supply.services.withdraw.enabled','提領',false,{group:'服務'}),
     num('supply.services.storage.minZeny','存倉最低 Zeny',50,{max:2000000000,group:'NPC 進階',advanced:true,matureKey:'minStorageZeny'}),
     flag('supply.services.storage.keepOpen','保持倉庫開啟',false,{group:'NPC 進階',advanced:true,matureKey:'storageAuto_keepOpen'}),
-    flag('supply.tools.butterflyWing.required','蝴蝶翅膀需存在',true,{group:'固定政策',fixed:true}),
+    // Butterfly Wing is the built-in Supply transport: always available, never
+    // consumed, weightless, no inventory requirement. The stored fixed values
+    // stay unchanged so existing character configs keep validating.
+    flag('supply.tools.butterflyWing.required','蝴蝶翅膀：補給內建傳送，永遠可用',true,{group:'固定政策',fixed:true}),
     flag('supply.loot.autoLoot','自動拾取',true,{group:'固定政策',fixed:true}),flag('supply.loot.autoStore','自動存放拾取物',false,{group:'固定政策',fixed:true}),
   ], arrays:[
     {path:'supply.services.buy.rules',title:'採購道具',kind:'buy',matureKey:'buyAuto'},
