@@ -77,6 +77,33 @@ async function defaultContractLoader(name) {
 }
 
 const matchesItem = (row, itemId) => itemId == null || row.itemId === Number(itemId);
+const number = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+const itemAmount = (snapshot, itemId) => {
+  if (!Array.isArray(snapshot?.inventory)) return null;
+  let total = 0;
+  for (const row of snapshot.inventory) {
+    if (row.itemId !== itemId) continue;
+    const amount = number(row.amount);
+    if (amount === null) return null;
+    total += amount;
+  }
+  return total;
+};
+const equipmentIdentity = item => {
+  if (!item?.identity || typeof item.identity !== 'object') return null;
+  const { refine, ...unchanged } = item.identity;
+  return JSON.stringify(Object.fromEntries(Object.entries(unchanged).sort(([a], [b]) => a.localeCompare(b))));
+};
+const selectedEquipment = (snapshot, index) =>
+  snapshot?.items?.find(item => item.inventoryIndex === index) ?? null;
+const refineResourcesUnchanged = (before, after, plan, payload) => Boolean(
+  after?.consistent && after.charId === before.charId && after.accountId === before.accountId &&
+  after.zeny === before.zeny && after.revision === before.revision &&
+  after.inventoryGeneration === before.inventoryGeneration &&
+  itemAmount(after, payload.materialItemId) === plan.materialBefore &&
+  (!payload.useBlessing || itemAmount(after, plan.option.blessingItemId) === plan.blessingBefore) &&
+  equipmentIdentity(selectedEquipment(after, payload.inventoryIndex)) === plan.identityBefore &&
+  selectedEquipment(after, payload.inventoryIndex)?.currentRefine === plan.refineBefore);
 
 // Per-kind adapters: which snapshot to read, how to select a row, and how to judge
 // the receipt and the authoritative readback. All judgement comes from the contract.
@@ -117,21 +144,63 @@ export const SERVICE_ADAPTERS = Object.freeze({
     plan(contract, snapshot, spec, options, commandId) {
       const service = snapshot.services?.[0];
       if (!service) return { blocked: 'REFINE_SERVICE_UNAVAILABLE' };
-      for (const item of snapshot.items ?? []) {
-        if (!matchesItem(item, options.itemId) || !item.eligible) continue;
-        for (const option of item.options ?? []) {
-          if (!option.eligible) continue;
-          // Scenario refines only when the Native risk projection says the item cannot break.
-          const risk = contract.refineRisk(option, false);
-          if (!risk?.riskKnown || risk.mayBreak !== false) continue;
-          return { payload: contract.refinePayload(snapshot, item, option, false, service, commandId) };
-        }
-      }
-      return { blocked: 'REFINE_SAFE_OPTION_UNAVAILABLE' };
+      if (!options.dryRun && (options.refineInventoryIndex == null || options.refineCostType == null))
+        return { blocked: 'REFINE_EXPLICIT_SELECTION_REQUIRED' };
+      const item = (snapshot.items ?? []).find(row => matchesItem(row, options.itemId) &&
+        (options.refineInventoryIndex == null || row.inventoryIndex === options.refineInventoryIndex));
+      if (!item) return { blocked: 'REFINE_EQUIPMENT_UNAVAILABLE' };
+      if (!item.eligible) return { blocked: 'REFINE_EQUIPMENT_INELIGIBLE:' + item.reason };
+      const option = (item.options ?? []).find(row =>
+        options.refineCostType == null || row.costType === options.refineCostType);
+      if (!option) return { blocked: 'REFINE_OPTION_UNAVAILABLE' };
+      const useBlessing = options.useBlessing === true;
+      if (!(useBlessing ? option.blessingAllowed && option.blessingEligible : option.eligible))
+        return { blocked: 'REFINE_OPTION_INELIGIBLE:' + (useBlessing ? option.blessingReason : option.reason) };
+      const risk = contract.refineRisk(option, useBlessing);
+      if (!risk?.riskKnown) return { blocked: 'REFINE_RISK_UNKNOWN' };
+      if ((risk.mayBreak || risk.mayDowngrade) && options.confirmRisk !== true)
+        return { blocked: 'REFINE_RISK_CONFIRMATION_REQUIRED' };
+      const materialBefore = itemAmount(snapshot, option.materialItemId);
+      const blessingBefore = itemAmount(snapshot, option.blessingItemId);
+      if (materialBefore === null || (useBlessing && blessingBefore === null))
+        return { blocked: 'REFINE_MATERIAL_READBACK_UNAVAILABLE' };
+      if (materialBefore < option.materialAmount ||
+          (useBlessing && blessingBefore < option.blessingAmount))
+        return { blocked: 'REFINE_MATERIAL_INSUFFICIENT' };
+      if (!Number.isSafeInteger(snapshot.zeny) || snapshot.zeny < option.zeny)
+        return { blocked: 'REFINE_ZENY_INSUFFICIENT' };
+      const payload = contract.refinePayload(snapshot, item, option, useBlessing, service, commandId);
+      const context = contract.refineSelectionContext(snapshot, payload);
+      const identityBefore = equipmentIdentity(item);
+      if (!identityBefore || !Number.isSafeInteger(item.currentRefine))
+        return { blocked: 'REFINE_EQUIPMENT_IDENTITY_UNAVAILABLE' };
+      return { payload, context, option, identityBefore, refineBefore: item.currentRefine,
+        materialBefore, blessingBefore };
     },
-    receiptOk: (contract, receipt, payload) => receipt?.commandId === payload.commandId,
-    readbackOk: (contract, snapshot, receipt, payload, before) => contract.refineReadbackReady(snapshot, receipt,
-      { ...payload, charId: before.charId, accountId: before.accountId }),
+    receiptOk(contract, receipt, payload, spec, plan, before) {
+      return contract.receiptMatches(receipt, payload) &&
+        receipt.refineLevelBefore === plan.refineBefore &&
+        receipt.zenyBefore === before.zeny &&
+        receipt.zenyCost === plan.option.zeny &&
+        receipt.zenyAfter === before.zeny - plan.option.zeny &&
+        receipt.materialAmountBefore === plan.materialBefore &&
+        receipt.materialAmountAfter === plan.materialBefore - plan.option.materialAmount &&
+        (!payload.useBlessing || (receipt.blessingAmountBefore === plan.blessingBefore &&
+          receipt.blessingAmountAfter === plan.blessingBefore - plan.option.blessingAmount));
+    },
+    readbackOk(contract, snapshot, receipt, payload, before, plan) {
+      if (!contract.refineReadbackReady(snapshot, receipt,
+        { ...payload, charId: before.charId, accountId: before.accountId })) return false;
+      if (itemAmount(snapshot, payload.materialItemId) !== receipt.materialAmountAfter) return false;
+      if (payload.useBlessing && itemAmount(snapshot, plan.option.blessingItemId) !== receipt.blessingAmountAfter)
+        return false;
+      const afterItem = selectedEquipment(snapshot, payload.inventoryIndex);
+      return receipt.itemPresentAfter
+        ? equipmentIdentity(afterItem) === plan.identityBefore &&
+          afterItem.currentRefine === receipt.refineLevelAfter &&
+          afterItem.identity.refine === receipt.refineLevelAfter
+        : afterItem === null;
+    },
   },
 });
 
@@ -184,42 +253,107 @@ async function executeWithContract({ api, options, spec, base, parity, contractL
     return finish(base, steps, { blocked: true, failReason: 'DRY_RUN_READY_USE_EXECUTE',
       extra: { precondition, plannedPayload: payload, contractParity: parity } });
   }
-  const post = await api.request('/api/ro/agents/' + charId + '/ownership/commands', {
-    method: 'POST', body: JSON.stringify(payload),
-  });
+  if (spec.kind === 'REFINE') {
+    let refreshed;
+    try {
+      const response = await api.request(adapter.snapshotPath);
+      refreshed = response.ok ? response.body : null;
+      if (!refreshed?.consistent || !refreshed.available ||
+          !Number.isFinite(refreshed.expiresInMs) || refreshed.expiresInMs <= 0)
+        throw Error('REFINE_SELECTION_STALE');
+      if (contract.refineSelectionContext(refreshed, payload).fingerprint !== plan.context.fingerprint)
+        throw Error('REFINE_SELECTION_STALE');
+    } catch (error) {
+      return finish(base, steps, { blocked: true, failReason: error.message,
+        extra: { precondition, commandId, submitted: false } });
+    }
+  }
+  let post;
+  try {
+    post = await api.request('/api/ro/agents/' + charId + '/ownership/commands', {
+      method: 'POST', body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    return finish(base, steps, { blocked: true, failReason: 'COMMAND_SUBMISSION_UNKNOWN',
+      extra: { precondition, commandId, submitted: 'UNKNOWN', error: error.message } });
+  }
   const queued = post.body?.command ?? null;
   steps.controller = transition(STEP_NAMES.controller, post.status === 202 && queued?.commandId === commandId,
     post.status === 202 ? (queued ? null : 'command_not_created') : post.body?.error ?? 'http_' + post.status,
     { httpStatus: post.status });
-  if (!steps.controller.ok) return finish(base, steps, { extra: { precondition, commandId } });
-  const polled = await pollCommand(api, charId, commandId, options);
+  if (!steps.controller.ok) {
+    let rejectionReadbackClean = null;
+    if (spec.kind === 'REFINE' && post.status >= 400 && post.status < 500) {
+      try {
+        const response = await api.request(adapter.snapshotPath);
+        rejectionReadbackClean = refineResourcesUnchanged(before, response.body, plan, payload);
+      } catch { rejectionReadbackClean = false; }
+    }
+    return finish(base, steps, { extra: { precondition, commandId, submitted: 'UNKNOWN',
+      rejectionReadbackClean } });
+  }
+  let polled;
+  try { polled = await pollCommand(api, charId, commandId, options); }
+  catch (error) {
+    return finish(base, steps, { blocked: true, failReason: 'COMMAND_STATUS_UNKNOWN',
+      extra: { precondition, commandId, submitted: true, error: error.message } });
+  }
   const status = String(polled.command?.status ?? 'UNKNOWN').toUpperCase();
   steps.command = transition(STEP_NAMES.command, polled.leftQueue,
     polled.leftQueue ? null : (polled.lastError ?? 'native_not_received'), { status, timedOut: !polled.leftQueue && polled.timedOut });
   const receipt = polled.command?.receipt ?? null;
-  const receiptOk = status === 'CONFIRMED' && adapter.receiptOk(contract, receipt, payload, spec);
+  const receiptOk = status === 'CONFIRMED' && adapter.receiptOk(contract, receipt, payload, spec, plan, before);
   steps.native = transition(STEP_NAMES.native, receiptOk,
     receiptOk ? null : status === 'CONFIRMED' ? 'RECEIPT_MISSING_OR_MISMATCH' : (polled.command?.reasonCode || status),
     { status, reasonCode: polled.command?.reasonCode ?? null, timedOut: polled.timedOut && status !== 'CONFIRMED' });
   let after = null;
   let readback = false;
+  let readbackError = null;
   if (receiptOk) {
     const started = Date.now();
     while (Date.now() - started <= options.timeoutMs) {
-      const response = await api.request(adapter.snapshotPath);
+      let response;
+      try { response = await api.request(adapter.snapshotPath); }
+      catch (error) { readbackError = error.message; break; }
       after = response.body ?? null;
-      if (after?.charId === charId && adapter.readbackOk(contract, after, receipt, payload, before)) { readback = true; break; }
+      if (after?.charId === charId && adapter.readbackOk(contract, after, receipt, payload, before, plan)) { readback = true; break; }
       await sleep(Math.min(1000, Math.max(100, options.timeoutMs / 20)));
     }
+  } else if (spec.kind === 'REFINE' && status === 'REJECTED') {
+    try {
+      const response = await api.request(adapter.snapshotPath);
+      after = response.body ?? null;
+    } catch (error) { readbackError = error.message; }
   }
+  const rejectionClean = spec.kind !== 'REFINE' || status !== 'REJECTED' ||
+    refineResourcesUnchanged(before, after, plan, payload);
   steps.state = transition(STEP_NAMES.state, readback, readback ? null : spec.kind + '_READBACK_NOT_CONVERGED',
-    { revisionBefore: before.revision ?? null, revisionAfter: after?.revision ?? null });
-  const events = await api.events();
+    { revisionBefore: before.revision ?? null, revisionAfter: after?.revision ?? null,
+      rejectionClean: status === 'REJECTED' ? rejectionClean : null });
+  let events;
+  try { events = await api.events(); }
+  catch { events = { ok: false, status: 0 }; }
   steps.events = transition(STEP_NAMES.events, events.ok, events.ok ? null : 'events_http_' + events.status,
     { observationOnly: true, note: 'no required ledger event for this service; checks ledger reachability' });
+  const refineObserved = spec.kind === 'REFINE' ? {
+    before: { map: before.map, revision: before.revision, inventoryGeneration: before.inventoryGeneration,
+      zeny: before.zeny, refineLevel: plan.refineBefore, materialAmount: plan.materialBefore,
+      equipmentIdentityMatched: true },
+    after: after ? { map: after.map, revision: after.revision, inventoryGeneration: after.inventoryGeneration,
+      zeny: after.zeny, refineLevel: selectedEquipment(after, payload.inventoryIndex)?.currentRefine ?? null,
+      materialAmount: itemAmount(after, payload.materialItemId),
+      equipmentIdentityMatched: status === 'REJECTED'
+        ? equipmentIdentity(selectedEquipment(after, payload.inventoryIndex)) === plan.identityBefore
+        : receipt?.itemPresentAfter
+          ? equipmentIdentity(selectedEquipment(after, payload.inventoryIndex)) === plan.identityBefore
+          : selectedEquipment(after, payload.inventoryIndex) === null } : null,
+  } : null;
   return finish(base, steps, { extra: { precondition, commandId, receipt,
+    commandStatus: status, submitted: true, readbackError,
+    rejectionReadbackClean: status === 'REJECTED' ? rejectionClean : null,
     traceCorrelation: polled.command?.traceId ?? null,
-    observed: { before: { map: before.map, revision: before.revision }, after: after ? { map: after.map, revision: after.revision } : null } } });
+    observed: refineObserved ?? { before: { map: before.map, revision: before.revision },
+      after: after ? { map: after.map, revision: after.revision } : null } } });
 }
 
 export async function executeServiceScenario({

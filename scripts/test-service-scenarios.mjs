@@ -7,6 +7,7 @@ import {
   PARITY,
 } from './lib/player-scenario/command-contract-parity.mjs';
 import { executeServiceScenario, SERVICE_SCENARIOS } from './lib/player-scenario/service-scenarios.mjs';
+import { parseCli } from './lib/player-scenario/scenario-core.mjs';
 import { traceScenarioResult } from './lib/player-scenario/trace-adapter.mjs';
 
 let checks = 0;
@@ -106,7 +107,8 @@ await test('parity: real Dashboard and Native sources are analyzable', () => {
   assert.ok(report.actions.some((row) => row.action === 'service_shop_buy'));
 });
 
-function fakeApi({ snapshot, afterSnapshot, commandStatus = 'CONFIRMED', receipt, postStatus = 202 }) {
+function fakeApi({ snapshot, refreshedSnapshot = snapshot, afterSnapshot, commandStatus = 'CONFIRMED',
+  reasonCode = 'SERVICE_REJECTED', receipt, postStatus = 202, postError = null }) {
   const calls = [];
   let merchantReads = 0;
   return {
@@ -116,9 +118,13 @@ function fakeApi({ snapshot, afterSnapshot, commandStatus = 'CONFIRMED', receipt
       calls.push({ path, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null });
       if (['/api/merchant', '/api/kafra', '/api/refine'].includes(path)) {
         merchantReads += 1;
-        return { ok: true, status: 200, body: merchantReads === 1 ? snapshot : afterSnapshot };
+        const body = path === '/api/refine'
+          ? merchantReads === 1 ? snapshot : merchantReads === 2 ? refreshedSnapshot : afterSnapshot
+          : merchantReads === 1 ? snapshot : afterSnapshot;
+        return { ok: true, status: 200, body };
       }
       if (init.method === 'POST') {
+        if (postError) throw postError;
         const body = JSON.parse(init.body);
         this.commandId = body.commandId;
         return { ok: postStatus < 300, status: postStatus,
@@ -128,7 +134,7 @@ function fakeApi({ snapshot, afterSnapshot, commandStatus = 'CONFIRMED', receipt
     },
     async command() {
       return { ok: true, status: 200, body: { command: { commandId: this.commandId, status: commandStatus,
-        reasonCode: commandStatus === 'REJECTED' ? 'SERVICE_REJECTED' : null,
+        reasonCode: commandStatus === 'REJECTED' ? reasonCode : null,
         receipt: receipt ? { ...receipt, commandId: this.commandId } : null, traceId: 'scenario-x-12345678' } } };
     },
     async events() { return { ok: true, status: 200, names: [] }; },
@@ -244,12 +250,17 @@ const risks = (mayBreak) => [
 ];
 const refineOption = (mayBreak) => ({ costType: 0, materialItemId: 1010, materialAmount: 1, zeny: 50, blessingItemId: 6635,
   blessingAmount: 0, eligible: true, blessingAllowed: false, blessingEligible: false, reason: '', blessingReason: '', risks: risks(mayBreak) });
+const refineIdentity = level => ({ itemId: 1201, uniqueId: '7', refine: level, cards: [0, 0, 0, 0] });
 const refineBefore = (mayBreak = false) => ({ charId: 150094, accountId: 2000001, revision: 10, inventoryGeneration: 3, zeny: 1000,
-  map: 'prontera', consistent: true, available: true, services: [{ npcName: 'Hollgrehenn', targetMap: 'prontera' }],
-  items: [{ inventoryIndex: 4, itemId: 1201, inventoryGeneration: 3, currentRefine: 0, eligible: true, reason: '', identity: {}, options: [refineOption(mayBreak)] }],
-  inventory: [{ inventoryIndex: 4, itemId: 1201, refine: 0, inventoryGeneration: 3 }] });
+  map: 'prontera', consistent: true, available: true, expiresInMs: 15000,
+  services: [{ npcName: 'Hollgrehenn', targetMap: 'prontera' }],
+  items: [{ inventoryIndex: 4, itemId: 1201, inventoryGeneration: 3, currentRefine: 0, eligible: true,
+    reason: '', identity: refineIdentity(0), options: [refineOption(mayBreak)] }],
+  inventory: [{ inventoryIndex: 4, itemId: 1201, refine: 0, amount: 1, inventoryGeneration: 3 },
+    { inventoryIndex: 5, itemId: 1010, amount: 1, inventoryGeneration: 3 }] });
 const refineAfter = { ...refineBefore(), revision: 11, inventoryGeneration: 4, zeny: 950,
-  inventory: [{ inventoryIndex: 4, itemId: 1201, refine: 1, inventoryGeneration: 4 }] };
+  items: [{ ...refineBefore().items[0], inventoryGeneration: 4, currentRefine: 1, identity: refineIdentity(1) }],
+  inventory: [{ inventoryIndex: 4, itemId: 1201, refine: 1, amount: 1, inventoryGeneration: 4 }] };
 const refineReceipt = { status: 'CONFIRMED', operation: 'REFINE', outcome: 'SUCCESS', npcName: 'Hollgrehenn', targetMap: 'prontera',
   useBlessing: false, itemPresentAfter: true, inventoryIndex: 4, costType: 0, refineLevelBefore: 0, refineLevelAfter: 1,
   zenyCost: 50, zenyBefore: 1000, zenyAfter: 950, materialAmountBefore: 1, materialAmountAfter: 0,
@@ -258,17 +269,213 @@ const refineReceipt = { status: 'CONFIRMED', operation: 'REFINE', outcome: 'SUCC
 
 await test('refine-item execute PASS uses refine contract receipt plus readback', async () => {
   const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter, receipt: refineReceipt });
-  const result = await executeServiceScenario({ api, options, traceId: 't10', scenario: 'refine-item', parityLoader: passParity });
+  const result = await executeServiceScenario({ api, options: { ...options, refineInventoryIndex: 4, refineCostType: 0 },
+    traceId: 't10', scenario: 'refine-item', parityLoader: passParity });
   assert.equal(result.result, 'PASS', result.failReason);
   assert.equal(api.calls.find((call) => call.method === 'POST').body.useBlessing, false);
 });
 
 await test('refine-item refuses options that may break the item', async () => {
   const api = fakeApi({ snapshot: refineBefore(true), afterSnapshot: refineAfter, receipt: refineReceipt });
-  const result = await executeServiceScenario({ api, options, traceId: 't11', scenario: 'refine-item', parityLoader: passParity });
+  const result = await executeServiceScenario({ api, options: { ...options, refineInventoryIndex: 4, refineCostType: 0 },
+    traceId: 't11', scenario: 'refine-item', parityLoader: passParity });
   assert.equal(result.result, 'BLOCKED');
-  assert.equal(result.failReason, 'REFINE_SAFE_OPTION_UNAVAILABLE');
+  assert.equal(result.failReason, 'REFINE_RISK_CONFIRMATION_REQUIRED');
   assert.equal(api.calls.some((call) => call.method === 'POST'), false);
+});
+
+const refineOptions = { ...options, refineInventoryIndex: 4, refineCostType: 0, itemId: 1201 };
+const runRefine = (api, overrides = {}) => executeServiceScenario({
+  api, options: { ...refineOptions, ...overrides }, traceId: 'refine-contract',
+  scenario: 'refine-item', parityLoader: passParity,
+});
+const posts = api => api.calls.filter(call => call.method === 'POST');
+const clone = value => structuredClone(value);
+
+await test('refine CLI accepts only explicit refine selection parameters', () => {
+  const parsed = parseCli(['--scenario', 'refine-item', '--item-id', '1201', '--inventory-index', '4',
+    '--cost-type', '0', '--use-blessing', '--confirm-risk']);
+  assert.equal(parsed.refineInventoryIndex, 4);
+  assert.equal(parsed.refineCostType, 0);
+  assert.equal(parsed.useBlessing, true);
+  assert.equal(parsed.confirmRisk, true);
+  assert.throws(() => parseCli(['--scenario', 'merchant-buy', '--cost-type', '0']), /refine options require/);
+  assert.throws(() => parseCli(['--scenario', 'refine-item', '--inventory-index', '-1']), /inventory-index/);
+});
+
+for (const [name, overrides, reason] of [
+  ['explicit selection', { refineInventoryIndex: null }, 'REFINE_EXPLICIT_SELECTION_REQUIRED'],
+  ['invalid option', { refineCostType: 9 }, 'REFINE_OPTION_UNAVAILABLE'],
+]) await test('refine refuses ' + name + ' before POST', async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter, receipt: refineReceipt });
+  const result = await runRefine(api, overrides);
+  assert.equal(result.result, 'BLOCKED');
+  assert.equal(result.failReason, reason);
+  assert.equal(posts(api).length, 0);
+});
+
+for (const [name, change, reason] of [
+  ['insufficient material', s => { s.inventory.pop(); }, 'REFINE_MATERIAL_INSUFFICIENT'],
+  ['insufficient Zeny', s => { s.zeny = 0; }, 'REFINE_ZENY_INSUFFICIENT'],
+  ['Native ineligible option', s => { s.items[0].options[0].eligible = false; s.items[0].options[0].reason = 'MATERIAL_INSUFFICIENT'; },
+    'REFINE_OPTION_INELIGIBLE:MATERIAL_INSUFFICIENT'],
+  ['unknown risk', s => { s.items[0].options[0].risks[0].riskKnown = false; },
+    'REFINE_RISK_UNKNOWN'],
+]) await test('refine refuses ' + name + ' before POST', async () => {
+  const before = clone(refineBefore()); change(before);
+  const api = fakeApi({ snapshot: before, afterSnapshot: before, receipt: refineReceipt });
+  const result = await runRefine(api);
+  assert.equal(result.result, 'BLOCKED');
+  assert.equal(result.failReason, reason);
+  assert.equal(posts(api).length, 0);
+});
+
+await test('risk confirmation sends the selected Native option once', async () => {
+  const before = refineBefore(true);
+  const api = fakeApi({ snapshot: before, afterSnapshot: refineAfter, receipt: refineReceipt });
+  const result = await runRefine(api, { confirmRisk: true });
+  assert.equal(result.result, 'PASS', result.failReason);
+  assert.equal(posts(api).length, 1);
+  assert.equal(posts(api)[0].body.costType, 0);
+  assert.equal(posts(api)[0].body.inventoryIndex, 4);
+  assert.equal(posts(api)[0].body.materialItemId, 1010);
+  assert.equal('confirmRisk' in posts(api)[0].body, false);
+});
+
+await test('blessing selection checks its own materials and Native risk', async () => {
+  const before = clone(refineBefore(true));
+  const option = before.items[0].options[0];
+  option.blessingAllowed = true;
+  option.blessingEligible = true;
+  option.blessingAmount = 2;
+  before.inventory.push({ inventoryIndex: 6, itemId: 6635, amount: 2, inventoryGeneration: 3 });
+  const after = clone(refineAfter);
+  after.items[0].options[0] = clone(option);
+  const receiptValue = { ...refineReceipt, useBlessing: true, blessingAmountBefore: 2, blessingAmountAfter: 0 };
+  const api = fakeApi({ snapshot: before, afterSnapshot: after, receipt: receiptValue });
+  const result = await runRefine(api, { useBlessing: true });
+  assert.equal(result.result, 'PASS', result.failReason);
+  assert.equal(posts(api).length, 1);
+  assert.equal(posts(api)[0].body.useBlessing, true);
+});
+
+for (const [name, change] of [
+  ['revision', s => { s.revision += 1; }],
+  ['inventory generation', s => { s.inventoryGeneration += 1; }],
+  ['equipment identity', s => { s.items[0].identity.uniqueId = 'replacement'; }],
+  ['option cost', s => { s.items[0].options[0].zeny += 1; }],
+  ['risk', s => { s.items[0].options[0].risks[0].mayDowngrade = true; }],
+]) await test('refine refresh rejects changed ' + name, async () => {
+  const refreshed = clone(refineBefore()); change(refreshed);
+  const api = fakeApi({ snapshot: refineBefore(), refreshedSnapshot: refreshed, afterSnapshot: refineAfter, receipt: refineReceipt });
+  const result = await runRefine(api, { confirmRisk: true });
+  assert.equal(result.result, 'BLOCKED');
+  assert.equal(result.failReason, 'REFINE_SELECTION_STALE');
+  assert.equal(posts(api).length, 0);
+});
+
+await test('Native reject retains command and verifies no resource change', async () => {
+  const before = refineBefore();
+  const api = fakeApi({ snapshot: before, afterSnapshot: before, commandStatus: 'REJECTED',
+    reasonCode: 'INSUFFICIENT_MATERIAL' });
+  const result = await runRefine(api);
+  assert.equal(result.result, 'FAIL');
+  assert.equal(result.failReason, 'INSUFFICIENT_MATERIAL');
+  assert.equal(result.rejectionReadbackClean, true);
+  assert.equal(result.receipt, null);
+  assert.equal(result.commandId, posts(api)[0].body.commandId);
+  assert.equal(posts(api).length, 1);
+});
+
+await test('stale revision admission rejection verifies unchanged resources', async () => {
+  const before = refineBefore();
+  const api = fakeApi({ snapshot: before, afterSnapshot: before, postStatus: 409 });
+  const result = await runRefine(api);
+  assert.equal(result.result, 'FAIL');
+  assert.equal(result.failReason, 'stale_revision');
+  assert.equal(result.rejectionReadbackClean, true);
+  assert.equal(result.commandId, posts(api)[0].body.commandId);
+  assert.equal(posts(api).length, 1);
+});
+
+await test('rejected command with changed resources cannot claim clean rejection', async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter, commandStatus: 'REJECTED' });
+  const result = await runRefine(api);
+  assert.equal(result.rejectionReadbackClean, false);
+});
+
+await test('ambiguous POST retains original command and never resubmits', async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter,
+    postError: new Error('network disconnected') });
+  const result = await runRefine(api);
+  assert.equal(result.result, 'BLOCKED');
+  assert.equal(result.failReason, 'COMMAND_SUBMISSION_UNKNOWN');
+  assert.equal(result.submitted, 'UNKNOWN');
+  assert.equal(result.commandId, posts(api)[0].body.commandId);
+  assert.equal(posts(api).length, 1);
+});
+
+await test('unknown Native result retains command and never resubmits', async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter, commandStatus: 'UNCERTAIN' });
+  const result = await runRefine(api);
+  assert.equal(result.result, 'FAIL');
+  assert.equal(result.commandStatus, 'UNCERTAIN');
+  assert.equal(result.commandId, posts(api)[0].body.commandId);
+  assert.equal(posts(api).length, 1);
+});
+
+await test('Native status timeout keeps the command identity without retry', async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter, commandStatus: 'ACCEPTED' });
+  const result = await runRefine(api, { timeoutMs: 5 });
+  assert.equal(result.result, 'FAIL');
+  assert.equal(result.commandId, posts(api)[0].body.commandId);
+  assert.equal(posts(api).length, 1);
+});
+
+await test('receipt mismatch fails at Native result with original command identity', async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter,
+    receipt: { ...refineReceipt, costType: 1 } });
+  const result = await runRefine(api);
+  assert.equal(result.result, 'FAIL');
+  assert.equal(result.failReason, 'RECEIPT_MISSING_OR_MISMATCH');
+  assert.equal(result.commandId, posts(api)[0].body.commandId);
+});
+
+for (const [name, after, receiptValue] of [
+  ['stale inventory', refineBefore(), refineReceipt],
+  ['wrong material count', { ...refineAfter, inventory: [...refineAfter.inventory,
+    { inventoryIndex: 5, itemId: 1010, amount: 1, inventoryGeneration: 4 }] }, refineReceipt],
+  ['equipment replacement', { ...refineAfter, items: [{ ...refineAfter.items[0],
+    identity: { ...refineAfter.items[0].identity, uniqueId: 'replacement' } }] }, refineReceipt],
+]) await test('refine readback rejects ' + name, async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: after, receipt: receiptValue });
+  const result = await runRefine(api, { timeoutMs: 5 });
+  assert.equal(result.result, 'FAIL');
+  assert.equal(result.firstBrokenTransition, 'Native Result -> Authoritative State');
+  assert.equal(result.commandId, posts(api)[0].body.commandId);
+  assert.equal(posts(api).length, 1);
+});
+
+for (const [outcome, level, present] of [
+  ['FAILURE', 4, true], ['DOWNGRADE', 3, true], ['BREAK', null, false], ['PRESERVED', 4, true],
+]) await test('refine interprets ' + outcome + ' receipt and authoritative readback', async () => {
+  const before = clone(refineBefore());
+  before.items[0].currentRefine = 4;
+  before.items[0].identity.refine = 4;
+  before.inventory[0].refine = 4;
+  const after = { ...clone(refineAfter),
+    items: present ? [{ ...clone(refineAfter.items[0]), currentRefine: level, identity: refineIdentity(level) }] : [],
+    inventory: present ? [{ ...clone(refineAfter.inventory[0]), refine: level }] : [] };
+  const receiptValue = { ...refineReceipt, outcome, refineLevelBefore: 4,
+    refineLevelAfter: level, itemPresentAfter: present };
+  const api = fakeApi({ snapshot: before, afterSnapshot: after, receipt: receiptValue });
+  const result = await runRefine(api);
+  assert.equal(result.result, 'PASS', result.failReason);
+  assert.equal(result.receipt.outcome, outcome);
+  assert.equal(result.observed.before.materialAmount, 1);
+  assert.equal(result.observed.after.materialAmount, 0);
+  assert.equal(result.observed.after.zeny, 950);
+  assert.equal(result.observed.after.equipmentIdentityMatched, true);
 });
 
 await test('missing contract module is BLOCKED, not a crash', async () => {
