@@ -498,10 +498,12 @@ Constitution 目前寫 `LLM = NARRATOR ONLY`。P1 已由使用者決定；條文
 | S1 | 61a3beb | `handle_idle_death`：非掛機、非任務時死亡，等 `pa_idle_death_respawn_delay`（預設 10000 ms，可重載，0 關閉）讓他人原地復活，逾時以 native pc_respawn 回儲存點；寫 PLAYER_DEATH（context IDLE）與 DEATH_RECOVERED；需 PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED | 15 policy、12 wiring |
 | S2 | 5f29bb9 | `note_goal_blocked`：15 個 safe-idle 出口、quest_recovery_blocked、fail_quest、兩個導航失敗出口寫 GOAL_BLOCKED（intent、原因代碼、目標地圖），同原因同 revision 去重；FARM_SESSION_STOPPED 加 reason STOP_COMMAND；原狀態轉移不變 | 9 source |
 | S3 | 0414a4c | Read model 寫入合併：技能、附近實體、任務改單一多列 INSERT；六種投影內容未變時略過，最長 30 秒強制重寫；失敗或清除時忘記快取；live status、商店、精煉、倉庫不變 | 11 policy、10 source |
+| S5（Native 部分） | 5f994ce | 收訊：clif_wis_message、clif_GlobalMessage（區域）、clif_party_message 三個觀察點，把送到 SERVER_AGENT 的密語、附近聊天、隊伍聊天寫入 persistent_agent_inbox；每角色 10 秒最多 30 則、保留最新 200 則；原本送訊行為不變；pa_social_inbox 預設 1；無資料表時自動停用 | 18 policy、11 source |
 
 共同驗證：完整 Release x64 編譯 0 錯誤；Kafra、Merchant、Refine、M1 七組、farm engagement、combat SQL 48 項、command contract 673 項全數通過。
+
+S5 的 Web 讀取與送出、S4 容量量測的規格見 `docs/research/pa-social-inbox-web-and-capacity-spec.md`。
 
 未完成：未合併、未部署、無 live 證據。Native Production promotion 仍依 GitHub First 規則暫停；live 驗收需授權部署後以 TEST_PLAYER 執行（非掛機死亡重生、GOAL_BLOCKED 出現在帳本、同規模下 SQL 量下降）。S3 為估算改善，實際數字由 S4 量測。
 
 尚未處理：S3 的「有人觀看才完整輸出」需要 Web 傳遞觀察興趣，本輪先做不需改 Web 的合併與略過；S4 容量量測、S5 收訊與 Web 聊天、S6 控制權與 Discord 強制綁定、S7 Life Director。
-
