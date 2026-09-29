@@ -499,6 +499,16 @@ DISCORD_REQUIRED_FOR_AUTONOMY = YES
 
 未綁定 Discord 的帳號不得啟用角色自主。雙重把關：Web 切換 AUTONOMOUS 前檢查 `account_external_identity`；Native 在 AUTONOMOUS 狀態下每條 Life Director 指令再檢查一次，解除綁定後以 DISCORD_IDENTITY_REQUIRED 拒絕。世界居民（WORLD_OWNED）不需要 Discord。
 
+### 17.6 個性（Genesis）第一版（使用者選方案 A，2026-09-29）
+
+5 項隱藏氣質：sociability、risk、diligence、curiosity、sensitivity。由 `char_id` 加產生器版本決定，種子保存，重讀不重骰；以中間值為主的有界常態分布，極端值稀少；V1 只有弱影響（社交傾向影響休息時機、長度與是否回應附近點名，勤奮影響最短停留），其餘三項先保存；不漂移、不顯示給玩家。背景、早期記憶、敏感點與人格漂移維持第 61 節 TBD。實作：terminal-arpg-life-director-v0 `d54fa8d7`（Life Director V1，20 項測試）。
+
+### 17.7 放棄角色與因果（既有文件核對）
+
+既有決策見 `docs/character-life-social-simulation-roadmap.md`「One Active Character / Permanent Release」「Karma / Fate System」與 `docs/roadmap/character-autonomy-player-agency.md` 第 8 到 11、56 節：玩家放棄角色為不可逆的 VOLUNTARY_RELEASE，角色不刪除，轉為 FREE_AGENT／WORLD_OWNED 繼續生活，原玩家永久不能收回，帳號釋放現役名額；帳號視為跨世代的 Soul，因果為多維度（abandonment_karma、memory_strength、resentment、gratitude、attachment、fate_affinity），只影響相遇機率與傾向，不寫死結果；新舊角色不具第四面牆知識。完整 schema、Self-Emancipation 時間尺度與 Finalization Gate 均為 TBD。
+
+與目前實作的落差：控制權表（Native ed51cb1）只有 WORLD_OWNED，尚未區分「系統居民」與「玩家放棄的自由角色」；放棄流程、現役名額與因果欄位尚未實作。
+
 ## 18. S1 到 S3 施工紀錄（Native 分支 `codex/m1-combat-engagement-v1`）
 
 | 階段 | Commit | 內容 | 測試 |
