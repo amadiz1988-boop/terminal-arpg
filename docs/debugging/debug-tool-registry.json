@@ -56,6 +56,28 @@
       "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。merchant-* 以 receipt 加 /api/merchant 回讀判定；storage-*、refine-item 先做契約比對，Web 無回讀時回報 BLOCKED。"
     },
     {
+      "id": "teleport-validation-system-v1",
+      "status": "PARTIAL",
+      "path": "scripts/teleport-validation.mjs",
+      "layers": ["API", "AUTH", "OWNERSHIP", "CONTROLLER", "COMMAND_DISPATCH", "NATIVE_ACCEPT", "RATHENA_AUTHORITY", "RECONCILE", "DATA_INDEX"],
+      "covers": ["teleport-destination-inventory", "teleport-all-pair-graph", "teleport-smoke-30", "teleport-representative", "teleport-full-live-runner", "teleport-negative-policy", "fly-wing", "butterfly-wing"],
+      "command": "node scripts/teleport-validation.mjs --profile catalog|smoke|representative|full|negative|wings [--execute --json <file>]",
+      "test": "node scripts/test-teleport-validation.mjs",
+      "limits": "Source graph and mocked contracts tested. Live mutation requires --execute, exact TEST_PLAYER identity and checkpoint. Native world_map_teleport/use_item receipts, Dashboard command receipt projection, and approved boundary fixtures are not yet available; no live PASS claimed.",
+      "gapIds": ["GAP-G8L89-NATIVE-DESTINATION-CATALOG", "GAP-G8L89-NATIVE-TELEPORT-RECEIPT", "GAP-G8L89-WEB-RECEIPT-READBACK", "GAP-G8L89-BOUNDARY-FIXTURES"]
+    },
+    {
+      "id": "teleport-ui-automation-v1",
+      "status": "PARTIAL",
+      "path": "scripts/teleport-ui-validation.mjs",
+      "layers": ["BROWSER", "API", "RATHENA_AUTHORITY", "RECONCILE", "ASSET_RENDER"],
+      "covers": ["world-map-button-state", "world-map-price", "world-map-cooldown-countdown", "world-map-animation-state"],
+      "command": "node scripts/teleport-ui-validation.mjs --destination <map> [--expect-cooldown] [--execute --json <file>]",
+      "test": "node scripts/test-teleport-validation.mjs",
+      "limits": "Headless browser harness is source-tested only. Current World Map source uses audio cues; video-start and automatic cooldown countdown remain unproven and fail closed. Service UI paths are not covered.",
+      "gapIds": ["GAP-G8L89-SERVICE-UI-AUTOMATION"]
+    },
+    {
       "id": "player-action-trace",
       "status": "PARTIAL",
       "path": "scripts/lib/player-scenario/trace-adapter.mjs",
@@ -261,6 +283,51 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L89-NATIVE-DESTINATION-CATALOG",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "Read-only Native per-map teleport eligibility inventory for exact parity with Web destinations and map source",
+      "layers": ["NATIVE_ACCEPT", "DATA_INDEX"],
+      "requiredTool": "Native policy export or bounded read-only admission probe with mapId, class, level, fee, cooldown and reason",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-SERVICE-UI-AUTOMATION",
+      "status": "OPEN",
+      "owner": "B",
+      "capability": "Headless UI assertions for Merchant, Refine, and Storage entry/switch, modal state, and animation suppression in Hub",
+      "layers": ["BROWSER", "RECONCILE", "ASSET_RENDER"],
+      "requiredTool": "Bounded real-browser service control harness with TEST_PLAYER auth and authoritative service readback",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-NATIVE-TELEPORT-RECEIPT",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "World Map and travel-wing terminal receipts with commandId, source, destination, fee or item outcome, and resulting revision",
+      "layers": ["NATIVE_ACCEPT", "RATHENA_AUTHORITY", "RECONCILE"],
+      "requiredTool": "Native receipt contract and bounded regression; the validation tool must remain fail-closed until receipt and readback match",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-WEB-RECEIPT-READBACK",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "Ownership command GET returns whitelisted Native receipts for teleport, service entry, and travel wings",
+      "layers": ["API", "RECONCILE"],
+      "requiredTool": "Bounded authenticated command receipt projection for TEST_PLAYER with exact commandId and character ownership",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-BOUNDARY-FIXTURES",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "TEST_PLAYER level, exact Zeny, cooldown reset, and save-point boundary fixtures with cleanup and residual check",
+      "layers": ["RATHENA_AUTHORITY", "RECONCILE"],
+      "requiredTool": "Approved isolated fixture adapter that never fabricates teleport outcome or receipt",
+      "closedBy": []
+    },
     {
       "id": "GAP-MERCHANT-CATALOG-DIAGNOSTIC",
       "status": "CLOSED",

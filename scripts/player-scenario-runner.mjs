@@ -478,11 +478,17 @@ async function executeWing(options, traceId, itemId) {
   if (!login.ok) return blockedResult(scenario, traceId, login.body?.error ?? 'AUTH_FAILED');
   const beforeResult = await api.state();
   const before = beforeResult.state;
+  const availability = await api.request('/api/farm-map-availability');
+  const savePoint = availability.ok ? availability.body?.player?.savedTown ?? null : null;
   const charId = options.charId ?? before.charId;
   const item = findInventoryItem(before, itemId);
   if (!charId || (options.charId && before.charId && Number(options.charId) !== Number(before.charId)))
     return blockedResult(scenario, traceId, 'CHARACTER_OWNERSHIP_MISMATCH', `observed=${before.charId}`);
   if (!item) return blockedResult(scenario, traceId, `ITEM_${itemId}_UNAVAILABLE`, `map=${before.map ?? 'UNKNOWN'}`);
+  if (itemId === DEFAULT_ITEM_IDS.butterfly &&
+    (!savePoint?.map || !Number.isSafeInteger(Number(savePoint.x)) ||
+      !Number.isSafeInteger(Number(savePoint.y))))
+    return blockedResult(scenario, traceId, 'AUTHORITATIVE_SAVEPOINT_UNAVAILABLE');
   const response = await api.request('/api/item-action', {
     method: 'POST',
     body: JSON.stringify({
@@ -514,17 +520,28 @@ async function executeWing(options, traceId, itemId) {
   );
   const after = observation.stateResult.state;
   const commandStep = transition('Command -> Native Receive', Boolean(command), command ? null : 'command_not_created');
-  const nativeStep = transition('Native Receive -> Native Result', commandStatusAccepted(observation.command),
-    observation.command?.reasonCode ?? observation.command?.status ?? 'native_result_timeout',
+  const nativeConfirmed = observation.command?.status === 'CONFIRMED';
+  const nativeStep = transition('Native Receive -> Native Result', nativeConfirmed,
+    nativeConfirmed ? null : observation.command?.reasonCode ?? observation.command?.status ?? 'native_result_timeout',
     { status: observation.command?.status ?? null, reasonCode: observation.command?.reasonCode ?? null });
   const changed = positionChanged(before, after);
   const afterItem = findInventoryItem(after, itemId);
   const countUnchanged = afterItem ? itemAmount(afterItem) === itemAmount(item) : false;
   const savePointOk = itemId === DEFAULT_ITEM_IDS.fly ||
-    (Boolean(after.savePoint) && after.map === after.savePoint);
-  const stateStep = transition('Native Result -> Authoritative State', changed && countUnchanged && savePointOk,
-    changed && countUnchanged && savePointOk ? null :
-      `positionChanged=${changed} countUnchanged=${countUnchanged} savePoint=${after.savePoint ?? 'UNKNOWN'}`,
+    (after.map === savePoint.map && after.x === Number(savePoint.x) &&
+      after.y === Number(savePoint.y));
+  const wingPositionOk = itemId !== DEFAULT_ITEM_IDS.fly || before.map === after.map;
+  const zenyBefore = numberOrNull(before.raw?.liveStatus?.zeny ?? before.raw?.character?.zeny);
+  const zenyAfter = numberOrNull(after.raw?.liveStatus?.zeny ?? after.raw?.character?.zeny);
+  const receipt = observation.command?.receipt ?? null;
+  const receiptOk = receipt?.commandId === command?.commandId &&
+    Number(receipt?.itemId) === itemId &&
+    (receipt?.targetMap ?? receipt?.destinationMap) === after.map;
+  const stateOk = changed && countUnchanged && savePointOk && wingPositionOk &&
+    zenyBefore !== null && zenyBefore === zenyAfter && receiptOk;
+  const stateStep = transition('Native Result -> Authoritative State', stateOk,
+    stateOk ? null : !receiptOk ? 'RECEIPT_MISSING_OR_MISMATCH' :
+      `positionChanged=${changed} countUnchanged=${countUnchanged} savePoint=${savePoint?.map ?? 'UNKNOWN'}`,
     { before, after, countBefore: itemAmount(item), countAfter: afterItem ? itemAmount(afterItem) : null });
   const eventsStep = transition('Authoritative State -> Event Ledger', !observation.lastError,
     observation.lastError);
@@ -629,7 +646,7 @@ async function run(options) {
   return result;
 }
 
-export { mapFeasibility, normalizeState, positionChanged, run };
+export { ScenarioApi, mapFeasibility, normalizeState, positionChanged, run };
 
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : null;
 const modulePath = fileURLToPath(import.meta.url);
