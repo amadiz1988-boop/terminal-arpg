@@ -3,6 +3,7 @@
 // Validates the debug tool registry and a Worker debugging report.
 // Policy: docs/debugging/debug-tooling-policy.md
 import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,13 +53,27 @@ function list(value) {
   return isEmpty(value) ? [] : String(value).split(/[,\s]+/).map((item) => item.trim()).filter(Boolean);
 }
 
-export function validateRegistry(registry, { root = ROOT, checkPaths = true } = {}) {
+// Relative tool paths must be tracked in Git so a fresh checkout can run them.
+export function gitTrackedPaths(root = ROOT, paths = []) {
+  const relative = paths.filter((path) => path && !isAbsolute(path));
+  if (relative.length === 0) return new Set();
+  try {
+    const output = execFileSync('git', ['ls-files', '--', ...relative], { cwd: root, encoding: 'utf8' });
+    return new Set(output.split(/\r?\n/).filter(Boolean));
+  } catch {
+    return null;
+  }
+}
+
+export function validateRegistry(registry, { root = ROOT, checkPaths = true, trackedPaths = undefined } = {}) {
   const errors = [];
   if (!registry || typeof registry !== 'object') return ['REGISTRY_INVALID: not an object'];
   if (registry.schema !== 'ghost-island.debug-tool-registry.v1') errors.push('REGISTRY_SCHEMA_MISMATCH');
   const layers = new Set(registry.layers ?? []);
   const toolIds = new Set();
   const gapIds = new Set((registry.gaps ?? []).map((gap) => gap.id));
+  const tracked = trackedPaths !== undefined ? trackedPaths
+    : checkPaths ? gitTrackedPaths(root, (registry.tools ?? []).map((tool) => tool.path)) : null;
   for (const tool of registry.tools ?? []) {
     const label = 'TOOL ' + (tool.id ?? '<missing id>');
     if (isEmpty(tool.id)) errors.push(label + ': id missing');
@@ -69,6 +84,9 @@ export function validateRegistry(registry, { root = ROOT, checkPaths = true } = 
     else if (checkPaths) {
       const full = isAbsolute(tool.path) ? tool.path : join(root, tool.path);
       if (!existsSync(full)) errors.push(label + ': path not found ' + tool.path);
+      else if (tracked && !isAbsolute(tool.path) && !tracked.has(tool.path)) {
+        errors.push(label + ': path not tracked in Git ' + tool.path);
+      }
     }
     if (isEmpty(tool.command)) errors.push(label + ': command missing');
     if (!Array.isArray(tool.layers) || tool.layers.length === 0) errors.push(label + ': layers missing');

@@ -8,6 +8,11 @@ export const SCENARIOS = Object.freeze([
   'use-butterfly-wing',
   'supply-return',
   'combat-cycle',
+  'merchant-buy',
+  'merchant-sell',
+  'storage-deposit',
+  'storage-withdraw',
+  'refine-item',
 ]);
 
 export const RESULT = Object.freeze({

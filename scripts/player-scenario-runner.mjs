@@ -22,6 +22,7 @@ import {
 } from './lib/player-scenario/scenario-core.mjs';
 import { traceScenarioResult } from './lib/player-scenario/trace-adapter.mjs';
 import { nativeCombatContext, observeNativeCombat } from './lib/player-scenario/native-combat-observer.mjs';
+import { executeServiceScenario, isServiceScenario } from './lib/player-scenario/service-scenarios.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DEFAULT_RATHENA_ROOT = 'C:\\Users\\Administrator\\source\\ghost-island-rathena';
@@ -688,6 +689,9 @@ async function run(options) {
   let result;
   if (options.matrix || (scenario === 'change-farm-map' && options.dryRun)) {
     result = await runMapMatrix(options, traceId);
+  } else if (isServiceScenario(scenario)) {
+    // Service scenarios run a read-only precheck in dry-run and dispatch only with --execute.
+    result = await executeServiceScenario({ api: new ScenarioApi(options, traceId), options, traceId, scenario });
   } else if (options.dryRun) {
     result = blockedResult(scenario, traceId, 'DRY_RUN_DEFAULT_USE_EXECUTE_FOR_LIVE_SCENARIO', 'NOT_EXECUTED', '--dry-run');
   } else if (scenario === 'start-farm' || scenario === 'stop-farm') {

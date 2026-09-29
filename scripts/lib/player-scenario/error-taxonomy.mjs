@@ -13,6 +13,9 @@ const entries = [
   ['COMMAND_NOT_CREATED', 'COMMAND_DISPATCH', 'CREATE', '未建立命令'],
   ['INVALID_PRECONDITION', 'CONTROLLER', 'PRECONDITION', '操作前提不成立'],
   ['TRACE_PROPAGATION_GAP', 'RECONCILE', 'CORRELATE', 'trace 尚未跨所有 production layer 持續傳遞'],
+  ['COMMAND_CONTRACT_MISMATCH', 'CONTROLLER', 'VALIDATION', 'Dashboard 指令欄位與 Native 指令契約不一致'],
+  ['SERVICE_READBACK_UNAVAILABLE', 'CONTROLLER', 'PRECONDITION', 'Web 未提供服務操作所需的權威回讀'],
+  ['RECEIPT_MISMATCH', 'NATIVE_ACCEPT', 'VERIFY', '伺服器回執缺少或與指令不符'],
   ['UNKNOWN_ERROR', 'API', 'UNKNOWN', '未分類錯誤'],
 ];
 
@@ -47,6 +50,10 @@ export function classifyError(value, fallback = 'UNKNOWN_ERROR') {
   if (!raw) return errorDescriptor(fallback);
   const upper = raw.toUpperCase();
   if (ERROR_TAXONOMY[upper]) return ERROR_TAXONOMY[upper];
+  if (/^CONTRACT_PARITY_FAIL/.test(upper)) return ERROR_TAXONOMY.COMMAND_CONTRACT_MISMATCH;
+  if (/^WEB_[A-Z]+_READBACK_UNAVAILABLE$|^MERCHANT_(SNAPSHOT|CATALOG|READBACK|OWNER|SCHEMA)_/.test(upper)) return ERROR_TAXONOMY.SERVICE_READBACK_UNAVAILABLE;
+  if (/^RECEIPT_/.test(upper)) return ERROR_TAXONOMY.RECEIPT_MISMATCH;
+  if (/^MERCHANT_READBACK_NOT_CONVERGED$/.test(upper)) return ERROR_TAXONOMY.STATE_TRANSITION_TIMEOUT;
   const normalized = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_');
   const alias = aliases.get(normalized);
   if (alias) return ERROR_TAXONOMY[alias];

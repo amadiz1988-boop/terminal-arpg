@@ -87,6 +87,7 @@ N/A、UNKNOWN、TBD、`<placeholder>` 與未選擇的模板選項一律視為未
 - 有 timeout 與輸出上限；移除 password、token、secret、cookie、authorization、credential。
 - 附一支 bounded test，登記表 `test` 欄填入其命令。
 - 登記表項目含 id、status、path、layers、covers、command、test、limits。
+- 相對路徑必須已納入 Git；只存在本機的檔案不得登記，檢查程式會以 \`path not tracked in Git\` 擋下。
 
 ## 7. 指令
 
@@ -100,6 +101,8 @@ node scripts/test-check-debug-tool-evidence.mjs
 
 ## 8. 登記表現況（2026-09-29）
 
-工具：player-scenario-runner、player-action-trace、web-latency-trace、web-experience-health、ui-action-response-audit、native-gi-trace-probe、ro-stack-health、server-reliability-health、paperdoll-sync-probe、monster-name-identity-audit。
+工具：player-scenario-runner、player-action-trace、command-contract-parity、scenario-trace-correlation、web-latency-trace、web-experience-health、native-gi-trace-probe、ro-stack-health、server-reliability-health、paperdoll-sync-probe、monster-name-identity-audit。
 
-開放缺口：GAP-TRACE-PROPAGATION、GAP-MERCHANT-SCENARIO、GAP-REFINE-SCENARIO、GAP-KAFRA-STORAGE-SCENARIO。以登記表為準。
+開放缺口：GAP-TRACE-EVENT-LEDGER（owner D）、GAP-SERVICE-WEB-READBACK（owner A）。以登記表為準。
+
+偵錯發現記錄於 `docs/debugging/findings/`，檔名 `<日期>-<主題>.md`，並附第 3 節欄位。

@@ -44,11 +44,16 @@
         "use-butterfly-wing",
         "supply-return",
         "combat-cycle",
-        "farm-map-matrix"
+        "farm-map-matrix",
+        "merchant-buy",
+        "merchant-sell",
+        "storage-deposit",
+        "storage-withdraw",
+        "refine-item"
       ],
       "command": "node scripts/player-scenario-runner.mjs --scenario <name> --char <id> --username <name> [--execute] --json",
-      "test": "node scripts/test-player-scenario-runner.mjs",
-      "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。只支援 covers 所列場景。"
+      "test": "node scripts/test-player-scenario-runner.mjs && node scripts/test-service-scenarios.mjs",
+      "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。merchant-* 以 receipt 加 /api/merchant 回讀判定；storage-*、refine-item 先做契約比對，Web 無回讀時回報 BLOCKED。"
     },
     {
       "id": "player-action-trace",
@@ -72,10 +77,49 @@
       ],
       "command": "由 player-scenario-runner --json 輸出 trace；schema 見 scripts/lib/player-scenario/trace-schema.mjs",
       "test": "node scripts/test-player-action-trace-foundation.mjs",
-      "limits": "TRACE_PROPAGATION_GAP = PRESENT，下游 layer 只由 scenario 觀察推得。",
+      "limits": "Dashboard command 已可回傳 traceId（需部署）；Event Ledger 尚無 commandId/traceId 欄位。",
       "gapIds": [
-        "GAP-TRACE-PROPAGATION"
+        "GAP-TRACE-EVENT-LEDGER"
       ]
+    },
+    {
+      "id": "command-contract-parity",
+      "status": "READY",
+      "path": "scripts/diagnose-command-contract-parity.mjs",
+      "layers": [
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "NATIVE_RECEIVE"
+      ],
+      "covers": [
+        "dashboard-native-command-contract",
+        "service-payload-parity",
+        "merchant-buy",
+        "merchant-sell",
+        "storage-deposit",
+        "storage-withdraw",
+        "refine-item"
+      ],
+      "command": "node scripts/diagnose-command-contract-parity.mjs [--action <service_action>] [--json]",
+      "test": "node scripts/test-service-scenarios.mjs",
+      "limits": "比對本機 source 與 Native conf/persistent_agent_commands.json；不代表已部署版本。"
+    },
+    {
+      "id": "scenario-trace-correlation",
+      "status": "PARTIAL",
+      "path": "ops/ro-stack/dashboard/scenario-trace-correlation.mjs",
+      "layers": [
+        "API",
+        "CONTROLLER",
+        "COMMAND_DISPATCH"
+      ],
+      "covers": [
+        "scenario-trace-to-command",
+        "command-traceId-echo"
+      ],
+      "command": "runner 送出 x-scenario-trace-id；POST/GET ownership command 回應帶 traceId，Dashboard log 輸出 SCENARIO_TRACE_COMMAND",
+      "test": "node ops/ro-stack/dashboard/test-scenario-trace-correlation.mjs",
+      "limits": "In-memory bounded（512 筆、1 小時）；Dashboard 重啟即清空；Production 需 manifest deploy 後生效。"
     },
     {
       "id": "web-latency-trace",
@@ -117,23 +161,6 @@
       "limits": "Web telemetry read model，不含 Native/PA transition timeline。"
     },
     {
-      "id": "ui-action-response-audit",
-      "status": "READY",
-      "path": "scripts/audit-ui-action-response.mjs",
-      "layers": [
-        "BROWSER",
-        "API",
-        "RECONCILE"
-      ],
-      "covers": [
-        "ui-click-to-visible-latency",
-        "stat-allocation"
-      ],
-      "command": "UI_ACTION_ORIGIN=<origin> UI_ACTION_RUNS=<n> node scripts/audit-ui-action-response.mjs",
-      "test": null,
-      "limits": "需要本機 Chrome 與 .local 測試帳號 fixture。"
-    },
-    {
       "id": "native-gi-trace-probe",
       "status": "PARTIAL",
       "path": "C:/Users/Administrator/source/ghost-island-rathena/src/common/gi_trace.hpp",
@@ -150,7 +177,7 @@
       "test": "node scripts/test-rathena-debug-reference.mjs",
       "limits": "已編譯；runtime trace integration 尚未部署。",
       "gapIds": [
-        "GAP-TRACE-PROPAGATION"
+        "GAP-TRACE-EVENT-LEDGER"
       ]
     },
     {
@@ -217,9 +244,9 @@
   "gaps": [
     {
       "id": "GAP-TRACE-PROPAGATION",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "A",
-      "capability": "traceId 跨入 Dashboard command、Native 與 Event Ledger",
+      "capability": "traceId 跨入 Dashboard command（Event Ledger 部分拆至 GAP-TRACE-EVENT-LEDGER）",
       "layers": [
         "CONTROLLER",
         "COMMAND_DISPATCH",
@@ -227,11 +254,13 @@
         "EVENT_LEDGER"
       ],
       "requiredTool": "Dashboard 接收 x-scenario-trace-id 並寫入 command 與 ledger row",
-      "closedBy": []
+      "closedBy": [
+        "scenario-trace-correlation"
+      ]
     },
     {
       "id": "GAP-MERCHANT-SCENARIO",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "A",
       "capability": "Merchant 買賣 synthetic scenario",
       "layers": [
@@ -241,11 +270,14 @@
         "RECONCILE"
       ],
       "requiredTool": "player-scenario-runner 新增 merchant-buy / merchant-sell，驗 receipt 與 authoritative readback",
-      "closedBy": []
+      "closedBy": [
+        "player-scenario-runner",
+        "command-contract-parity"
+      ]
     },
     {
       "id": "GAP-REFINE-SCENARIO",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "A",
       "capability": "Refine synthetic scenario",
       "layers": [
@@ -255,11 +287,15 @@
         "RECONCILE"
       ],
       "requiredTool": "player-scenario-runner 新增 refine，驗 receipt、inventoryGeneration 與 readback",
-      "closedBy": []
+      "closedBy": [
+        "player-scenario-runner",
+        "command-contract-parity"
+      ],
+      "note": "診斷工具完成；live 精煉驗證依 GAP-SERVICE-WEB-READBACK。"
     },
     {
       "id": "GAP-KAFRA-STORAGE-SCENARIO",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "A",
       "capability": "Kafra 倉庫存取 synthetic scenario",
       "layers": [
@@ -269,6 +305,34 @@
         "RECONCILE"
       ],
       "requiredTool": "player-scenario-runner 新增 storage-deposit / storage-withdraw，驗 commandId 與 readback",
+      "closedBy": [
+        "player-scenario-runner",
+        "command-contract-parity"
+      ],
+      "note": "診斷工具完成；live 存取驗證依 GAP-SERVICE-WEB-READBACK。"
+    },
+    {
+      "id": "GAP-TRACE-EVENT-LEDGER",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "Event Ledger row 帶 commandId 或 traceId",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "EVENT_LEDGER"
+      ],
+      "requiredTool": "persistent_life_event 寫入 command correlation（Native schema 變更）",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-SERVICE-WEB-READBACK",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "Web 提供倉庫內容與精煉所需的權威回讀，供 storage-*/refine-item live 驗證",
+      "layers": [
+        "API",
+        "RECONCILE"
+      ],
+      "requiredTool": "Kafra storage / refine readback endpoint（依 Native 契約的 storageGeneration、itemIdentity）",
       "closedBy": []
     }
   ]
