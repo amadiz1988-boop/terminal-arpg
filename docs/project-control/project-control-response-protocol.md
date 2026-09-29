@@ -1,16 +1,104 @@
-# Project Control Response Protocol V1
+# Project Control Response Protocol V1.1
 
 Status: CANONICAL
 
-Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.1`
+Policy authority: `AGENTS.md` / `PC-DISPATCH-STANDARD-v1.4`
 
 This document persists Project Control response, routing, acceptance, and
 checkpoint rules across Project Control conversations. It operationalizes
 `AGENTS.md`; it does not replace or fork that policy.
 
+Baton semantics are defined only in [Baton Governance Protocol V1](baton-governance-protocol-v1.md).
+This is a contract-only revision; durable runtime and lease fencing await Phase 2.
+Chat reports are notifications. Verify durable owner, epoch and report disposition
+before projecting status or dispatching. RECEIVER_ACK grants no execution authority.
+
+## 1A. User-facing compact reply
+
+Default user replies follow AGENTS.md USER_RELAY_MINIMIZATION_V1.
+
+```text
+USER_FACING = CONCISE
+WORKER_FACING = SUFFICIENTLY_DETAILED
+USER_IS_WORKER_MESSAGE_BUS = NO
+PARENT_OWNS_BOUNDED_CHILD = YES
+```
+
+Use this shape:
+
+```text
+【CI-824-TW】
+
+目前：
+進度：
+下一步：
+模型：
+貼給：
+指示詞：
+工作管理：
+```
+
+目前、進度與下一步 stay in plain language, one to three sentences each.
+模型 names the suggested model and reasoning level. 貼給 names the destination
+window. 指示詞 is one copyable Worker prompt. 工作管理 lists only the necessary
+worklines in the section 1 table. Leave inactive rows as N/A.
+
+Keep full contracts, test matrices and internal governance in the Worker prompt,
+durable ledger and checkpoint. Expand technical detail to the user only when the
+user asks, a product or risk decision is required, a major failure or Production
+incident must be explained, or several valid options require a user choice.
+
+Routine Worker delivery uses Baton Governance Protocol V1: OFFER, RECEIVER_ACK,
+then Project Control durable CAS COMMIT. The user does not carry those messages.
+A Parent with fixed decision, authority and scope may dispatch a bounded child
+for a small Native gap, Web adapter, test contract, release provenance, manifest
+or asset admission, bounded deployment tooling, or isolated Browser verification.
+Child PASS resumes the Parent. It does not close the Parent or skip ACK.
+
+Return to the user for a new product decision, frozen-UI change, architecture or
+security boundary change, scope expansion, irreversible or destructive Production
+or database action, source-authority conflict, a choice among valid product
+options, explicit visual or gameplay acceptance, or a handoff that cannot obtain
+ACK. Compact wording does not change owner, epoch, HANDOFF_ID, RETURN_ID, dedupe,
+retry, RECEIVER_ACK, COMMIT or PROJECT_CONTROL_ACK.
+
+## 1B. Linear tracking plane
+
+Linear follows AGENTS.md LINEAR_TRACKING_PLANE_V1. It is a tracking projection
+of the durable workline, owner, phase, blocker, parent/child link, and status.
+Git remains source and checkpoint authority. Deployment receipts remain release
+and Production evidence. Baton Governance Protocol V1 remains ownership authority.
+Linear does not add a scheduler.
+
+```text
+WORKING → Working
+WAITING_ACK → Waiting ACK
+WAITING_DECISION → Waiting Decision
+STANDBY → Standby
+FINAL_RETURN_PENDING → Review / Return Pending
+FINAL_RETURN_ACKED → Done
+```
+
+WAITING_ACK is OFFERED before durable RECEIVER_ACK. The sender stays owner until
+durable COMMIT, and only that receipt updates the Linear owner. Done requires a
+submitted FINAL_RETURN with PROJECT_CONTROL_ACK_RECEIVED = YES and disposition
+ACCEPT. Moving the Linear issue to Done by hand leaves the Baton state unchanged.
+REJECT and SUPERSEDE stay off Done.
+
+Record WORKLINE_ID, OWNER, PARENT_WORKLINE, CURRENT_PHASE, CURRENT_BATON_OWNER,
+SOURCE_SHA_OR_CHECKPOINT, LAST_CONFIRMED_GOOD, FIRST_BROKEN_TRANSITION, BLOCKER,
+PRODUCTION_TOUCHED, and the current HANDOFF_ID, HANDOFF_FROM, HANDOFF_TO,
+HANDOFF_STATUS, and ACK_ID when a handoff exists. Store a summary and links on
+the issue. Full evidence remains in Git, canonical docs, Baton ledger evidence,
+and deployment receipts. docs/project-control/inbox/ may hold a Git-tracked link
+and is not a second ledger.
+
+If the Linear connector or API is unavailable, set LINEAR_SYNC = DEFERRED and
+continue the Git, Baton, and durable evidence flow.
+
 ## 1. Mandatory A-E footer
 
-Every Project Control response ends with this exact six-column workline table.
+The section 1A 工作管理 block uses this six-column workline table.
 The model and Fast columns remain present even when their values are `N/A`.
 
 | 線 | 狀態 | 現在是否工作 | 目前任務 | 建議模型 | 1.5× Fast |
@@ -31,13 +119,14 @@ D = Persistent Agent / Native / Combat / Supply / Navigation / native capability
 E = Quest / Job Change / Quest integration
 ```
 
-`F = ON_DEMAND REFERENCE / RESEARCH WORKLINE` for rAthena and OpenKore Atlas
-research, indexing, source mapping, provenance and reference-conflict review.
-F is normally `WAITING` or `CLOSED`, is not permanently active, and does not
-directly modify gameplay. Reopen F only for an Atlas gap, stale reference,
-version conflict, new subsystem, upstream meaning change or high-value
-forum/community research.
-The fixed Project Control footer remains the A-E six-column table.
+`F = REFERENCE_MINING_OWNER` for rAthena and OpenKore Atlas research, indexing,
+source mapping, provenance and reference-conflict review. F capability remains
+available even when no topic is active. Valid topic states are `ON_DEMAND`,
+`PROACTIVE_RESEARCH`, `REFERENCE_GAP` and `CLOSED_TOPIC`; F does not directly
+modify gameplay. The active queue is
+`docs/reference-mining/research-backlog.yml` and is a proactive research queue,
+not the product roadmap. The fixed Project Control footer remains the A-E
+six-column table.
 
 ## 2. Workline states
 
@@ -45,19 +134,21 @@ Allowed states are `WORKING`, `WAITING`, `BLOCKED`, `HOLD`, `ACTIVE`, and
 `CLOSED`.
 
 ```text
-WORKING = formally dispatched and no completion or blocker report received
-WAITING = no formal dispatch is running; waiting for the next handoff or dependency
+WORKING = formally dispatched, durable ACTIVE/HELD owner with execution permitted
+WAITING = execution waiting, including RETURN_PENDING before durable PC ACK
 BLOCKED = an explicit blocker prevents continuation
 HOLD = Project Control intentionally paused the line; self施工 is forbidden
 ACTIVE = Project Control itself continues operating
-CLOSED = the atomic task is completed and closed
+CLOSED = durable terminal disposition after Project Control ACK
 ```
 
 These rules are mandatory:
 
 - No formal dispatch means the line cannot be `WORKING`.
-- After a worker reports completion, Project Control immediately sets
-  `WAITING` or `CLOSED` unless the same response dispatches the next step.
+- FINAL_RETURN projects `WAITING / RETURN_PENDING` until durable PC ACK.
+  Only a terminal disposition projects CLOSED; sending or receiving Chat is insufficient.
+- DECISION_REQUEST retains ownership. Read CONTINUE_WORK_AFTER_REPORT and
+  the explicit permitted steps; it does not authorize a replacement worker.
 - A future action is not current work.
 - No new worker report means no assumed completion.
 - Project Control tracks A-E and does not require the user to repost a dispatch
@@ -415,6 +506,156 @@ requires the OpenKore reference-first gate. Before that gate passes, only bounde
 read-only diagnostics and isolated instrumentation that preserves gameplay
 semantics are allowed.
 
+## 5E. SYNTHETIC_FIRST_DEBUGGING_GATE_V1
+
+For cross-layer runtime or control-flow work, Project Control must require the
+following diagnostic gate before repeated manual Browser interaction:
+
+```text
+SYNTHETIC_FIRST_TRIGGERED = YES
+DIAGNOSTIC_SOURCE =
+ACTION_TRACE =
+SCENARIO =
+FIRST_BROKEN_TRANSITION =
+OWNER =
+MINIMAL_FIX =
+SYNTHETIC_REGRESSION =
+SYNTHETIC_LIVE_ACCEPTANCE =
+BROWSER_FINAL_ACCEPTANCE =
+```
+
+The canonical sequence is:
+
+```text
+LAST_GOOD / CURRENT
+→ WEB_DIAGNOSTIC / RUNTIME_HEALTH
+→ ACTION_TRACE
+→ SYNTHETIC_SCENARIO
+→ FIRST_BROKEN_TRANSITION
+→ OWNER
+→ MINIMAL_FIX
+→ BOUNDED_TEST
+→ SYNTHETIC_REGRESSION
+→ CLEAN_CHECKPOINT
+→ SUPERSET / PROVENANCE
+→ CONTROLLED_DEPLOY
+→ SYNTHETIC_LIVE_ACCEPTANCE
+→ BROWSER_FINAL_ACCEPTANCE
+```
+
+When scenario support exists, use
+`scripts/player-scenario-runner.mjs` and the playbook at
+`.agents/skills/synthetic-first-debugging/SKILL.md`. The supported scenario
+set is `start-farm`, `stop-farm`, `change-farm-map`, `use-fly-wing`,
+`use-butterfly-wing`, `supply-return` and `combat-cycle`.
+
+This gate preserves the following boundaries:
+
+```text
+HTTP 200 != PASS
+SOURCE_PASS != PRODUCTION_PASS
+NO_EVIDENCE != PASS
+STALE_EVIDENCE != CURRENT_PASS
+SYNTHETIC_PASS != BROWSER_FINAL_ACCEPTANCE
+```
+
+`SYNTHETIC_FIRST_TRIGGERED = N/A` is valid for pure documentation, design,
+CSS-only, asset-review, static-content and reference-research work. A pure
+Browser/presentation defect may begin in Browser and must record the Browser
+transition as the suspected domain. Synthetic diagnosis never bypasses Quest
+Flow First, either Reference Atlas, Single Runtime Policy or nearest legal
+reproducible state.
+
+Owner routing is bounded by the first proven failure:
+
+```text
+A finds the boundary has entered Native → STOP, OWNER = D
+D finds Native healthy and Web projection wrong → STOP, OWNER = A / B
+B finds server state correct and DOM reconciliation wrong → B continues
+```
+
+Default logical routing is Browser/presentation → B, Dashboard/API/Controller
+→ A, Native/PA → D, Quest semantics → E and reference gap → F. Admin diagnostic
+read model → G and Synthetic/Trace infrastructure → H require explicit Project
+Control assignment; G/H do not expand the fixed A-E footer table.
+
+Project Control status updates for this gate stay concise:
+
+```text
+CURRENT BLOCKER =
+FIRST_BROKEN_TRANSITION =
+OWNER =
+NEXT DIRECT ACTION =
+```
+
+## 5F. CONTINUOUS_REFERENCE_MINING_V1
+
+Reference mining is continuous across two modes:
+
+```text
+REACTIVE_LOOKUP = development / blocker lookup against existing Atlas knowledge
+PROACTIVE_MINING = F follows the canonical Research Backlog without an urgent blocker
+REFERENCE_MINING_IS_CONTINUOUS = YES
+```
+
+For semantic, runtime or gameplay work, the Worker startup record includes:
+
+```text
+RATHENA_ATLAS_TRIGGERED = YES / NO / N/A
+OPENKORE_ATLAS_TRIGGERED = YES / NO / N/A
+REFERENCE_MINING_GAP = YES / NO
+REFERENCE_TOPIC =
+REFERENCE_CLASSIFICATION = REUSE / ADAPT / IMPROVE / REJECT_LEGACY / NOT_APPLICABLE
+PROACTIVE_BACKLOG = docs/reference-mining/research-backlog.yml
+STALE_REFERENCE = YES / NO / UNKNOWN
+MINING_DONE = YES / NO / N/A
+```
+
+If the relevant Atlas topic is sufficient, reuse its exact source pointers and
+do not repeat broad forum research. If coverage is missing and the domain is
+semantic or high-risk, set `REFERENCE_MINING_GAP = YES` and route the topic to F.
+Low-risk local UI, CSS and static work may use `REFERENCE_MINING_GAP = N/A` and
+must not be blocked by Continuous Mining.
+
+Evidence priority is:
+
+```text
+CURRENT_PROJECT_CANONICAL_SOURCE
+→ CURRENT_AUTHORITATIVE_UPSTREAM_SOURCE
+→ OFFICIAL_DOCS / WIKI
+→ HIGH_VALUE_RATHENA_FORUM_TECHNICAL_EVIDENCE
+→ OPENKORE_AUTHORITATIVE_SOURCE / DOCS
+→ OTHER_COMMUNITY_MATERIAL
+```
+
+`FORUM != AUTHORITY`. Forum or Wiki findings require current upstream
+verification, Project Last-Good comparison, applicability classification and an
+Atlas/index update. Current source semantics win stale or conflicting material;
+record `ADAPT` or `REJECT_LEGACY`, and preserve `UPSTREAM_BASELINE`,
+`LAST_REVIEWED`, `VERSION_CONFLICT` and `STALE_REFERENCE`.
+
+`MINING_DONE = YES` requires:
+
+```text
+QUESTION
+PROJECT_RELEVANCE
+AUTHORITATIVE_SOURCE_CHECK
+FORUM/WIKI_FINDING
+CURRENT_VERSION_APPLICABILITY
+PROJECT_LAST_GOOD_CHECK
+CLASSIFICATION
+SOURCE_POINTERS
+RISKS
+ATLAS_UPDATE
+INDEX_UPDATE
+```
+
+Continuous Mining supplements the existing rAthena Atlas, OpenKore Atlas,
+Quest Flow First, Synthetic First and Project Last-Good rules. Synthetic First
+must locate the runtime break before broad semantic mining; Quest Flow First
+retains its canonical sequence. F owns research; C owns governance; other
+worklines consume indexed topics.
+
 ## 6. Continuation discipline
 
 Existing worklines continue through:
@@ -536,8 +777,10 @@ After every worker report, Project Control must:
 
 1. verify the acceptance evidence;
 2. correct checkpoint ownership and status;
-3. update `WORKING` / `WAITING` / `BLOCKED` / `HOLD` / `CLOSED`;
-4. dispatch a safe next step immediately;
+3. validate REPORT_TYPE, durable owner/epoch, CONTINUE_WORK_AFTER_REPORT and ACK
+   disposition before updating `WORKING` / `WAITING` / `BLOCKED` / `HOLD` / `CLOSED`;
+4. persist the return ACK and unique downstream dispatch intent atomically when
+   accepting FINAL_RETURN; dispatch an authorized next step through the Baton contract;
 5. start independent worklines when ownership checks permit;
 6. update Full Web, Quest, Native, and Diary gates;
 7. append the current A-E six-column table.
@@ -666,8 +909,8 @@ owner reassignment. Workers do not cross A-E scope on their own.
 ## 13. Versioning
 
 ```text
-PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1
+PROTOCOL = PROJECT-CONTROL-RESPONSE-PROTOCOL-V1.3
 ```
 
-Substantive future changes use `V1.1` or `V2` and update the `AGENTS.md`
+Substantive future changes use `V1.4` or `V2` and update the `AGENTS.md`
 authority pointer in the same change.

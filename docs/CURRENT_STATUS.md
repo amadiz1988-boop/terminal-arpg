@@ -1,5 +1,28 @@
 # 目前狀態
 
+## 2026-09-24 M1 世界移動與掛機規格
+
+- 產品決策唯一權威：[M1 世界移動、補給與介面產品決策 V1](project-control/canonical-m1-world-travel-supply-ui-v1.md)，狀態 `CANONICAL / ACTIVE`。玩家換掛機地圖與 Supply 世界段採直接權威傳送；城內補給仍用既有 Navigation。可見根及其正常常駐樓層依新規格分類，舊 STANDARD、28/136 與泛用 `QUEST_ACCESS_REVIEW_REQUIRED` 限制只保留歷史證據。
+- 此項為規格固化；來源實作、合成測試、本機 Browser 與 Production 玩家 Browser 的完成狀態各自核定，本段不宣告 M1 產品驗收通過。
+
+## 2026-09-23 更換掛機地圖的大地圖迷霧移除
+
+- 原廠世界地圖取消底圖暗化與區域明暗拼貼，保留既有可選地圖條件與停用狀態；未變更掛機或換圖指令。
+- Source checkpoint `a5efb93`，整合部署 checkpoint `a342c0c`。正式 manifest 部署通過，Browser 重整後確認地圖無迷霧、可選區域仍能開啟資訊、不可選區域維持停用，`/api/health` 為 `ok:true`，OpenKore 執行數為 0。
+
+## 2026-09-23 M1 Local Hunting 來源閉合進度
+
+- 已將 pinned OpenKore 59 項成熟能力完整分派至 M1 必要 38、M1 選用 14、後續 6、不適用 1；每個 M1 必要項的現況、PA seam、首個斷點、修正與 UI 啟用條件記於 `docs/openkore-reference/m1-core-hunting-closure.md`。這是來源盤點，尚非玩家流程驗收。
+- Synthetic 換圖矩陣改用與 Player endpoint 相同的 `planFarmMapChange`。先前只查 direct physical route，將 `moc_pryd01` 到 `mjolnir_07`／`pay_fild04` 均誤列 `NO_DIRECT_ROUTE`；完整 weighted planner 對兩者皆產生 Kafra multimodal candidate。矩陣未驗角色物資、SavePoint、執行、到達或戰鬥恢復。
+- `test-openkore-mature-capability-census.mjs`、`test-player-scenario-runner.mjs` 及既有 multimodal planner 測試通過。M1 source candidate 尚未完成；Production 未部署、runtime 未重啟。
+
+## 2026-09-22 Discord OAuth Account Linking V1
+
+- 已加入 provider-neutral `account_external_identity` 與一次性 `web_oauth_state` migration，沿用既有 rAthena `login.account_id`、Web password credential 與 `web_sessions`，沒有建立第二套 account 或 character authority。
+- 已加入 server-side Discord authorization-code flow、`identify` 最小 scope、state／flow-cookie／原 session 綁定、callback replay 防護、session rotation、Discord unique identity mapping 與安全 unlink。未知 Discord identity fail closed，V1 限定既有帳號綁定與已綁定帳號登入。
+- `DISCORD_LINK_REQUIRED` 預設關閉；`DISCORD_GUILD_ID`／`DISCORD_GUILD_MEMBERSHIP_REQUIRED` 保留 extension seam，沒有 Bot、Role、踢人或 feedback bot。真實 Discord provider 尚未配置，因此 Browser OAuth callback acceptance 為 `REQUIRES_CONFIGURED_DISCORD_APP`。
+- 驗證：`node scripts/test-discord-oauth-account-linking.mjs` 通過 11 項 flow checks，`node --test scripts/test-discord-identity-store.mjs` 通過 19 項 persistence／route checks；Node syntax checks 通過。Production 未部署、未重啟。
+
 ## Future Roadmap
 
 長期方向與未來工作的唯一入口是 `docs/PROJECT_ROADMAP.md`；詳細未來系統置於 `docs/roadmap/`。以下僅為指標，不是現行實作狀態，且不代表已授權實作。
@@ -721,3 +744,14 @@
 - 1,000 reconnect 全數恢復；分批 hidden → foreground 全數恢復；5 個刻意 slow viewers 均被 64 KiB queue gate 要求 resnapshot，正常 viewers 未受拖累；單角色第 9 viewer 正確拒絕。
 - 最終封存時正式 `play.g8land.com` direct canary 為 p50/p95/p99 141/143/143ms；390×844 UI 三次均通過，p95 分別為 148/143/147ms、resume 最大 627.4ms、polling request 0、application error 0，未觀察到真人 Web 體驗退化。
 - rAthena、production Dashboard、OpenKore 均未重啟。DB 沒有 query storm，connection pool 維持 deferred。完整證據位於 `.local/ro-stack/evidence/PHASE4_1000_SSE_CANONICAL`。
+
+## 2026-09-24 M1 World Map 傳送音效來源候選
+
+- 使用者定案的原始 Client WAV 為 A `ef_readyportal.wav`、B `ef_portal.wav`、C `warp.wav`、D `ef_teleportation.wav`；來源與 hash 記於 `docs/ro-original-ui/ro-warp-portal-teleport-audio-provenance.md`。
+- World Map 過場來源接入既有 Dashboard preflight、權威到達與 Web 音訊系統；取消或拒絕不播放 C/D，到達與 D 完成都成立後才揭露目的地並恢復 BGM。蒼蠅翅膀音效僅在權威成功位移時觸發，物品不消耗規則未更動。
+- 此為 source candidate。Production 未部署、runtime 未重啟；桌面與 390×844 Player Browser 聲音及視覺驗收仍待受控部署後執行。
+
+## 2026-09-24 M1 部署前閘門 V3
+
+- 五個 Native 忽略的舊 Supply 設定已從 Web 的 `SUPPORTED` 能力宣告移除；它們依 `c0450b1c` 歸為 M1 排除或明確產品覆寫，並保持停用。AUTO_FARM 未追蹤測試的隔離角色可啟動預期已更正，來源測試通過。
+- 目前 Production map binary 缺少可連到 canonical Native checkpoint 的部署收據；ProcDump 雖有對應 sidecar，map 的 debugger 查核為未附掛，正式 attachment 收據仍是 `FAILED`。因此受控部署、Fly／Supply 實機閉環與 Browser 驗收均延期，Production 和 runtime 未更動。詳見 `docs/openkore-reference/m1-predeploy-gate-v3-2026-09-24.md`。

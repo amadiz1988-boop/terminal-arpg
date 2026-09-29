@@ -1,26 +1,146 @@
 ﻿# 鬼島傳說工作規則
 
-本文件是每個 Work／Codex 工作的第一份上下文。專案目前以 `ops/ro-stack/dashboard.mjs` 提供的 8788 Dashboard 為唯一玩家入口，rAthena Renewal、OpenKore 與 MariaDB 為現行服務。Vinext 瀏覽器 demo 與 D1 API 原型只保留為封存程式碼，接手時依 `docs/CURRENT_STATUS.md` 判斷實際執行環境。
+本文件是每個 Work／Codex 工作的第一份上下文。專案目前以 `ops/ro-stack/dashboard.mjs` 提供的 8788 Dashboard 為唯一玩家入口，rAthena Renewal、SERVER_AGENT／PA 與 MariaDB 為現行服務。OpenKore 保留為歷史參考，runtime count 維持 0。Vinext 瀏覽器 demo 與 D1 API 原型只保留為封存程式碼，接手時依 `docs/CURRENT_STATUS.md` 判斷實際執行環境。
+
+## Headless Control Authority
+
+```text
+CLIENT_REQUIRED_FOR_PRODUCT_RUNTIME = NO
+CLIENT_REQUIRED_FOR_TESTING = NO
+CLIENT_REQUIRED_FOR_ADMIN_CONTROL = NO
+NATIVE_CLIENT_REQUIRED_FOR_ACCEPTANCE = NO
+OPENKORE_RUNTIME_REQUIRED = NO
+OPENKORE_RUNTIME_FOR_TESTING = FORBIDDEN
+TEST_CONTROL_MUST_BE_HEADLESS = YES
+CANONICAL_PLAYER_CONTROL = WEB → SERVER_AGENT / PA → rAthena
+CANONICAL_TEST_CONTROL = ADMIN / TEST TRANSPORT → SERVER_AGENT / TEST FIXTURE ADAPTER → rAthena authority
+```
+
+Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。
+
+## Admin Access Boundary
+
+`ADMIN_ACCESS_BOUNDARY_FROZEN = YES`。Admin Browser 的登入與身分權威為 `CLOUDFLARE_ACCESS_EDGE`；Dashboard 不另建 Admin Browser 身分系統、不要求重新登入，也不要求 Cloudflare identity header、JWT 或 Gmail 地址映射。Player host、普通 Player 與 Support-only 均不得讀取 Admin data。`server_admin_api` 的無憑證 loopback `GET /api/admin/server/status` 以 HTTP 403 視為健康，沒有 Admin data 或寫入權限。未符合明定重啟條件，不得重開 Admin Browser identity 深查。完整邊界、六項重啟條件與免密碼測試規則見 `docs/project-control/admin-access-boundary.md`；本文件仍為 policy authority。
 
 執行 substantial Repository 工作前，先依 `.agents/skills/task-model-router/SKILL.md` 判斷建議模型、推理強度與速度，並在施工前提醒使用者。該 Skill 只負責建議，不得改變任務 scope，也不得自行宣稱已切換模型。
 
 ## Project Control Dispatch Standard
 
-版本：`PC-DISPATCH-STANDARD-v1.1`
+版本：`PC-DISPATCH-STANDARD-v1.4`
 
 完整的 Project Control 回覆、A～E 狀態表、模型／Fast 欄位、平行派工、
 Browser acceptance、真實使用者 evidence 與 Git checkpoint 操作規則，見
 `docs/project-control/project-control-response-protocol.md`。該文件是本節
 的 canonical operational reference；AGENTS.md 仍是 policy authority。
 
+Baton ownership、ACK、handoff、return 與 durable evidence 的唯一契約：
+[Baton Governance Protocol V1](docs/project-control/baton-governance-protocol-v1.md)。
+`BATON_GOVERNANCE = CANONICAL_CONTRACT_ONLY`；runtime 實作與 lease epoch fence
+等待 Phase 2 授權及驗收。OFFER／RECEIVER_ACK 保留原 owner；只有 PC durable CAS
+commit 轉移 ownership 並增加 epoch。FINAL_RETURN 需 durable PC ACK 才可關閉；
+DECISION_REQUEST 保留 owner，依明列的合法獨立步驟繼續。Chat 僅作通知。
+`ACTIVE_BATON_OWNER_COUNT = 1` 適用於每個非 terminal task，terminal task 為 0。
+現行 response protocol 與兩份 workline template 的 Baton 修訂版為 V1.1。
+使用者轉述精簡與 Linear tracking plane 是附加修訂。
+目前 template REVISION = V1.3，response protocol = V1.3。檔名與模板識別符 V1 維持不變。
+Baton 狀態機、ACK、COMMIT、dedupe 與 retry 不因使用者回覆精簡或 Linear 追蹤而改變。
+
+### USER_RELAY_MINIMIZATION_V1
+
+```text
+USER_FACING = CONCISE
+WORKER_FACING = SUFFICIENTLY_DETAILED
+USER_IS_WORKER_MESSAGE_BUS = NO
+PARENT_OWNS_BOUNDED_CHILD = YES
+```
+
+正常的 Project Control 使用者回覆只包含：任務做到哪、目前進度、下一步、建議模型、貼到哪個工作視窗、一份可直接貼上的 Worker 指示詞、簡短工作管理狀態。
+
+預設把完整工程 contract、測試矩陣與內部治理正文留在 Worker prompt、durable ledger 與 checkpoint。下列情況才對使用者展開技術內容：使用者明確要求、需要產品決策、需要核准風險、重大失敗或 Production 事故、多個方案必須由使用者選擇。
+
+使用者回覆固定使用：
+
+```text
+【CI-824-TW】
+
+目前：
+進度：
+下一步：
+模型：
+貼給：
+指示詞：
+工作管理：
+```
+
+工作管理只列必要工作線。A～E 六欄、模型與 1.5× Fast 留在這個區塊；沒有活動的列填 N/A。指示詞外層 Header 與 Footer 仍放 destination、模型與 Fast，三者不進入 Worker prompt 本體。
+
+例行工作在 Worker 之間傳遞時，使用 Baton Governance Protocol V1：OFFER、RECEIVER_ACK，再由 Project Control durable CAS COMMIT。RECEIVER_ACK 保留原 owner。只有 COMMIT 轉移 ownership 並增加 epoch。無法取得 ACK 時保留原 owner，並把該 handoff 回報使用者。
+
+產品決策、authority 與 scope 都已確定時，Parent Worker 可自行派 bounded child。允許的 child 範圍是小型 Native 缺口、Web adapter、測試契約、release provenance、manifest 或 asset admission、bounded deployment tooling、isolated Browser 驗證。Child PASS 後 Parent 依原任務續作。Child 的 task 或 handoff 仍走 Baton，Child PASS 不關閉 Parent，也不略過 Parent evidence 與 PROJECT_CONTROL_ACK。
+
+回到 Project Control 或使用者的事項限於：新產品決策、已封版 UI 必須改變、architecture boundary 改變、security boundary 改變、scope expansion、不可逆或 destructive Production／DB 決策、source authority 衝突、多個合理產品方案需選擇、明確要求使用者目視或 gameplay 驗收、Worker-to-Worker handoff 最終無法取得 ACK。
+
+### LINEAR_TRACKING_PLANE_V1
+
+實際專案、control header、事件更新與查詢方式見
+[Linear Project Control Integration V1](docs/project-control/linear-project-control-integration.md)。
+Codex「鬼島 work 實作」對應 `g8land / P-G8L-1`；重要狀態轉移更新同卡與新 event comment。
+PC 查詢先讀 Linear，缺少或過期證據再核對來源。本次未建立背景同步或每分鐘 heartbeat。
+
+```text
+LINEAR_ROLE = TRACKING_PLANE_ONLY
+LINEAR_IS_SOURCE_AUTHORITY = NO
+LINEAR_IS_RELEASE_AUTHORITY = NO
+LINEAR_IS_PRODUCTION_AUTHORITY = NO
+LINEAR_IS_BATON_AUTHORITY = NO
+LINEAR_IS_SECOND_SCHEDULER = NO
+```
+
+每個 substantial workline 建立或對應一個 Linear issue。issue 至少記錄 WORKLINE_ID、OWNER、PARENT_WORKLINE、CURRENT_PHASE、CURRENT_BATON_OWNER、SOURCE_SHA_OR_CHECKPOINT、LAST_CONFIRMED_GOOD、FIRST_BROKEN_TRANSITION、BLOCKER、PRODUCTION_TOUCHED。交接期間另記錄 HANDOFF_ID、HANDOFF_FROM、HANDOFF_TO、HANDOFF_STATUS、ACK_ID。
+
+Linear 呈現既有治理狀態，包含 workline、owner、phase、blocker、status、parent/child 與可見性。Git、canonical docs、Baton ledger evidence 與 deployment receipts 保存完整證據。Linear 只保存摘要、連結與 checkpoint。`docs/project-control/inbox/` 若存放 Git tracked 摘要連結，仍從屬於上述證據，不構成第二份 ledger。
+
+狀態只依 durable Baton 與 Project Control ACK 投影：
+
+```text
+WORKING → Working
+WAITING_ACK → Waiting ACK
+WAITING_DECISION → Waiting Decision
+STANDBY → Standby
+FINAL_RETURN_PENDING → Review / Return Pending
+FINAL_RETURN_ACKED → Done
+```
+
+WORKING 對應已正式派工且 execution permitted 的 ACTIVE/HELD。WAITING_ACK 對應 OFFERED 且尚未取得 durable RECEIVER_ACK。RECEIVER_ACK 之後、COMMIT 之前，owner 仍是送方，Linear active owner 不變。WAITING_DECISION 對應未完成的 DECISION_REQUEST，owner 保留。STANDBY 對應沒有正式派工、HOLD，或沒有 return/decision 的等待。FINAL_RETURN_PENDING 對應 RETURN_PENDING。FINAL_RETURN_ACKED 只對應 durable PROJECT_CONTROL_ACK disposition ACCEPT。REJECT 與 SUPERSEDE 不標 Done。
+
+手動把 Linear issue 移到 Done 不構成 Project Control 完成。Done 只在 FINAL_RETURN 已送出且 PROJECT_CONTROL_ACK_RECEIVED = YES、disposition = ACCEPT 後投影。
+
+OFFER、RECEIVER_ACK、COMMIT 完成並有 durable COMMIT receipt 後，才更新 Linear 的 owner 與 active workline state。
+
+Linear connector 或 API 不可用時，Git、Baton 與 durable evidence 繼續。該次同步記錄 LINEAR_SYNC = DEFERRED，工作不因此停止，也不另建 scheduler。
+
 最重要鐵律：
 
-- 每次 Project Control 回覆底部固定附 A～E 六欄工作表，模型與 1.5× Fast 欄位不得省略。
+- 使用者回覆使用 `USER_RELAY_MINIMIZATION_V1`。工作管理保留 A～E 六欄、模型與 1.5× Fast；完整 contract 留在 Worker 指示與 durable evidence。
+- Linear 使用 `LINEAR_TRACKING_PLANE_V1`。它只投影既有 workline 狀態；source、release、Production 與 Baton authority 維持原契約。
 - 每份派工固定使用外層 Header → 單一可複製 Worker prompt → 外層 Footer；三行 destination/model/Fast 不得進入 prompt 本體，Header/Footer 必須一致。
-- 沒有正式派工不得標 `WORKING`；Worker 完成後沒有下一棒即改 `WAITING` 或 `CLOSED`。
+- 沒有正式派工不得標 `WORKING`；FINAL_RETURN 待 ACK 顯示 `WAITING / RETURN_PENDING`，以 durable PC ACK 的 terminal disposition 判定 `CLOSED`。DECISION_REQUEST 依明列 continuation 與 durable state 判定。
 - 平行施工以不發生 file、runtime、fixture、Browser session、deploy collision 為前提。
 - Browser Web 驗收採 control-by-control；真實使用者 Browser FAIL 優先於其他 fixture PASS。
 - Git checkpoint 必須精確對應本次 patch；mixed file 無法隔離時標記 `BLOCKED_BY_MIXED_FILE`。
+- Production Web 多檔部署只走 manifest-driven `deploy-dashboard-manifest.ps1`；先通過唯讀 precheck，保留完整 rollback 與 receipt，僅由 `dashboard-service.ps1` 管理單一 Dashboard。不得直接複製檔案或重啟 rAthena；完整契約與驗收狀態見 `docs/project-control/web-production-deployment.md`。
+
+GitHub First Production 硬規則：`GITHUB_CANONICAL_SOURCE_OF_TRUTH=YES`、
+`DEPLOY_FROM_CANONICAL_GIT_SHA_ONLY=YES`、`SINGLE_PRODUCTION_DEPLOYMENT_OWNER=YES`、
+`PRODUCTION_DRIFT_BLOCKS_DEPLOY=YES`。正式部署需 exact SHA、authorized GitHub ref
+可追溯性、clean/tracked source、Production receipt/hash、capability superset、
+同一 owner lease、完成後的 live acceptance 與 Git SHA receipt。release ref 或基線
+未定即 `DEPLOYMENT=BLOCKED`。使用者自開視窗及緊急 hotfix 同樣適用。
+`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、直接複製
+Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
+Native GitHub remote/ref 與准入工具未完成前，Native Production promotion 暫停。
+完整流程與目前阻擋項見
+`docs/project-control/github-first-production-promotion-protocol-v1.md`。
 
 本節固定 Project Control 1／2／3 歸納出的開發方法，避免更換 Project Control 對話後：開發方向遺失、已完成能力被重新實作、派工格式退化、工作線 scope 失控、大量 recursive search、infrastructure／refactor 蓋過玩家功能恢復，或功能恢復而沒有 Git checkpoint。
 
@@ -51,6 +171,143 @@ LAST_GOOD
 ```text
 "How should we redesign this system?"
 ```
+
+### SYNTHETIC_FIRST_DEBUGGING_GATE_V1
+
+跨層 runtime／control-flow 問題涉及 Player Web、Dashboard API、Auth、
+Ownership、Controller、Command Dispatch、Native、Persistent Agent、
+rAthena、Event Ledger 或 state reconciliation 時，必須先使用
+`SYNTHETIC_FIRST_DEBUGGING_GATE_V1`。正式順序為：
+
+```text
+DIAGNOSTIC FIRST
+→ TRACE FIRST
+→ SYNTHETIC FIRST
+→ FIRST_BROKEN_TRANSITION
+→ MINIMAL FIX
+→ SYNTHETIC REGRESSION
+→ BROWSER LAST
+```
+
+完整 Worker 執行方式見：
+`.agents/skills/synthetic-first-debugging/SKILL.md`。
+
+Canonical execution sequence：
+
+```text
+LAST_GOOD / CURRENT
+→ WEB_DIAGNOSTIC / RUNTIME_HEALTH
+→ ACTION_TRACE
+→ SYNTHETIC_SCENARIO
+→ FIRST_BROKEN_TRANSITION
+→ OWNER
+→ MINIMAL_FIX
+→ BOUNDED_TEST
+→ SYNTHETIC_REGRESSION
+→ CLEAN_CHECKPOINT
+→ SUPERSET / PROVENANCE
+→ CONTROLLED_DEPLOY
+→ SYNTHETIC_LIVE_ACCEPTANCE
+→ BROWSER_FINAL_ACCEPTANCE
+```
+
+`HTTP 200 != PASS`、`SOURCE_PASS != PRODUCTION_PASS`、`NO_EVIDENCE != PASS`、
+`STALE_EVIDENCE != CURRENT_PASS`。Synthetic PASS 不取代涉及 UI 的 Player Web
+最終 Browser acceptance。
+
+有既有 scenario 支援時，Worker 必須優先使用
+`scripts/player-scenario-runner.mjs`。預設為 dry-run；live mutation 需要
+明確 `--execute`，並使用合法 auth、canonical endpoint、canonical controller
+與唯一 canonical runtime。不得 bypass auth、手動改 DB、偽造 success 或建立
+第二套 runtime。
+
+純 CSS／layout／DOM／browser-only presentation defect 可由 Browser 先定位，
+並將 Browser 標為 `FIRST_BROKEN_TRANSITION` domain。此例外不改變 Browser
+final acceptance 規則。
+
+Owner stop rule：
+
+```text
+A 發現斷點已進 Native → STOP，OWNER = D
+D 發現 Native 正常而 Web projection 錯 → STOP，OWNER = A / B
+B 發現 server state 正確但 DOM reconcile 錯 → B 繼續
+```
+
+預設 owner routing 為：Browser／presentation → B、Dashboard／API／Controller
+→ A、Native／PA → D、Quest semantics → E、reference gap → F。Admin diagnostic
+read model → G 與 Synthetic／Trace infrastructure → H 僅是 Project Control
+明確指定後才成立的邏輯 owner，不改變既有 A～E footer 狀態表。
+
+不得跨 owner 擴修。Synthetic First 只負責 bounded reproduction／diagnosis，
+不覆蓋 Quest Flow First、rAthena Reference Atlas、OpenKore Reference Atlas、
+Single Runtime Policy、nearest legal reproducible state、Browser final
+acceptance 或 Git hygiene。
+
+### CONTINUOUS_REFERENCE_MINING_V1
+
+```text
+REFERENCE_MINING_IS_CONTINUOUS = YES
+REFERENCE_LOOKUP_MODE = REACTIVE_LOOKUP / PROACTIVE_MINING
+F = REFERENCE_MINING_OWNER
+C = GOVERNANCE / PRIORITY / GATE
+OTHER_WORKLINES = ATLAS_CONSUMERS
+```
+
+Reference work has two valid modes. `REACTIVE_LOOKUP` runs before development or
+when a blocker appears. `PROACTIVE_MINING` lets F work the canonical
+`docs/reference-mining/research-backlog.yml` when no urgent request is active.
+An existing Atlas answer is reused; a semantic or high-risk gap becomes
+`REFERENCE_MINING_GAP = YES` and routes to F. A topic can be `CLOSED_TOPIC` while
+the F capability remains available.
+
+Evidence priority is fixed:
+
+```text
+CURRENT_PROJECT_CANONICAL_SOURCE
+→ CURRENT_AUTHORITATIVE_UPSTREAM_SOURCE
+→ OFFICIAL_DOCS / WIKI
+→ HIGH_VALUE_RATHENA_FORUM_TECHNICAL_EVIDENCE
+→ OPENKORE_AUTHORITATIVE_SOURCE / DOCS
+→ OTHER_COMMUNITY_MATERIAL
+```
+
+`FORUM != AUTHORITY`. Every forum or community finding must pass:
+
+```text
+FORUM_FINDING
+→ CURRENT_UPSTREAM_SOURCE_VERIFICATION
+→ PROJECT_LAST_GOOD_COMPARISON
+→ APPLICABILITY_CLASSIFICATION
+→ ATLAS_UPDATE
+```
+
+Use only `REUSE`, `ADAPT`, `IMPROVE`, `REJECT_LEGACY` or `NOT_APPLICABLE`.
+Every inheritable reference record carries `UPSTREAM_BASELINE`, `LAST_REVIEWED`,
+`VERSION_CONFLICT` and `STALE_REFERENCE`. Current source semantics win a stale
+or conflicting reference; record `ADAPT` or `REJECT_LEGACY`, never inherit
+silently.
+
+`REFERENCE_MINING_DONE = YES` requires a durable record containing:
+
+```text
+QUESTION
+PROJECT_RELEVANCE
+AUTHORITATIVE_SOURCE_CHECK
+FORUM/WIKI_FINDING
+CURRENT_VERSION_APPLICABILITY
+PROJECT_LAST_GOOD_CHECK
+CLASSIFICATION
+SOURCE_POINTERS
+RISKS
+ATLAS_UPDATE
+INDEX_UPDATE
+```
+
+Continuous mining applies to runtime semantics, server authority, navigation,
+combat, Quest, item, session, protocol, performance, security and high-risk
+architecture. It does not block low-risk local UI or CSS work. Synthetic First
+still diagnoses the actual runtime break before a broad semantic reference
+search; Quest Flow First and both Reference Atlas gates retain their order.
 
 ### 2. Project Control Migration
 
@@ -176,7 +433,7 @@ UI styling 預設 frozen。除非使用者明確要求，不得進行 cosmetic r
 - Worker 只取得當前任務需要的 context。
 - 一般 worker prompt：背景保持精簡，但 implementation phases 必須明確完整。
 - Worker final report：約 10–20 行。`PASS` 只報結果與 test counts；`FAIL` 才附必要 evidence。
-- 如果 worker 對話開始堆積大量歷史：`STOP` → 新開 worker conversation → short `CURRENT SOURCE OF TRUTH` handoff。不要無限累積上下文。
+- 如果 worker 對話開始堆積大量歷史：保存 checkpoint 與 durable evidence，依 Baton Governance Protocol V1 完成交接後，由獲得正式授權的接收視窗接續。等待期間保留原 owner，對話切換本身不轉移 ownership。
 
 ### 11. Git Checkpoint Policy
 
@@ -375,6 +632,24 @@ Use WORKLINE_CONTINUATION_TEMPLATE_V1.
 Continue from CURRENT_PHASE.
 Do not restart audit.
 ```
+
+### CONTINUE_IN_PLACE_EXECUTION_POLICY
+
+```text
+CONTINUE_IN_PLACE_FIRST = YES
+ORIGINAL_WINDOW_OWNS_BOUNDED_BLOCKERS = YES
+BOUNDED_BLOCKER_AUTONOMOUS_RESOLUTION_REQUIRED = YES
+WORKER_MUST_EXECUTE_TO_COMPLETION_WITHIN_SCOPE = YES
+```
+
+既有工作線遇到同一 owner、同一 capability scope、可由既有架構處理的 bounded blocker，
+須在原視窗依 `FIRST_BROKEN_TRANSITION → ROOT_CAUSE → MINIMAL_FIX → BOUNDED_TEST
+→ CHECKPOINT → RESUME ORIGINAL TASK` 處理。例行同範圍 blocker 不送回 Project Control；
+僅觸發 canonical `PROJECT_CONTROL_STOP_CONDITIONS` 時回報決策。缺少舊指令或本機參數
+應先依既有文件與工具安全重建。人工 Player login／密碼不得作為預設測試前置；
+優先使用已授權的 headless fixture／test control，並保留正式 Browser 驗收要求。
+完整執行與停止條件見 `docs/project-control/workline-continuation-template.md`；
+既有 routing、security、Single Runtime 與 no-progress 安全閥仍有效。
 
 ## Short-Term Product North Star
 
@@ -749,6 +1024,8 @@ Canonical schema、decision taxonomy、failure codes 與 evaluator 只在
 4. 功能最終 PASS 必須由 Player-flow test 完成。
 5. 玩家會走路、使用蒼蠅翅膀、回城、補給、使用 Kafra、找 NPC、換地圖、找怪、戰鬥、撿物或死亡後恢復時，主要驗收優先覆蓋同一條真實行為鏈。
 6. Diagnostic test 可以高度人工化，只用於定位底層問題，不能取代 Player-flow acceptance。
+
+固定測試身分契約見 `docs/project-control/canonical-test-identities.md`：`TEST_SUPERUSER` 僅建立測試前置條件，`TEST_PLAYER` 以一般玩家權限執行最終驗收。`GM_FIXTURE_RESULT != PLAYER_FLOW_PASS`；每次測試加速必須揭露原因、管理員動作、先前真實證據與有效性限制。測試帳號須排除公開排名與正式經濟、Life／Social 模擬；帳密、token、cookie 與 secret 只存放本機受控憑證機制，禁止寫入 Git、治理文件或測試回報。
 
 ## OPENKORE-REFERENCE / PA-RUNTIME POLICY 鐵律
 
@@ -1274,10 +1551,114 @@ DIRECT_CODE_REUSE_ALLOWED = YES/NO/UNKNOWN
 若 `LICENSE = UNKNOWN`，則 `DIRECT_CODE_REUSE_ALLOWED = NO`：可以研究行為，但不得
 直接 copy source。OpenKore 亦同樣適用。
 
+### 13A. Mature Capability Reuse First
+
+所有 substantial implementation workline 在 SOURCE CHANGE 前必須完成
+`MATURE_CAPABILITY_REUSE_FIRST` gate：先查 current project capability、historical
+Last-Good、成熟 rAthena server-side capability、OpenKore mature capability 與
+Project Control 指定 reference。成熟能力存在時，預設採 `REUSE / PORT / ADAPT`，
+不得直接建立第二套核心 engine、planner、state machine、world data 或 recovery
+logic。
+
+```text
+MATURE_CAPABILITY_REUSE_FIRST = YES
+MATURE_REFERENCE_FIRST = REQUIRED
+RESULT_EQUIVALENT_OR_BETTER_THAN_MATURE_REFERENCE = REQUIRED
+CUSTOM_IMPLEMENTATION_APPROVAL_GATE = REQUIRED
+CUSTOM_IMPLEMENTATION_ALLOWED = NO_UNTIL_PROJECT_CONTROL_APPROVES
+NAVIGATION_ROUTE_ENGINE_COUNT = 1
+PER_MAP_NAVIGATION_HARDCODE = FORBIDDEN
+```
+
+Navigation 必須使用 `OPENKORE_NAVIGATION_REUSE_FIRST = YES` 與
+`OPENKORE_ROUTE_PARITY_REQUIRED = YES`。OpenKore 保持 runtime 0；
+`RUNTIME_REUSE != CAPABILITY_REUSE`。完整 authority boundary、adapter seam、
+custom planner migration status 與 adoption audit 見
+`docs/architecture/local-hunting-hybrid-architecture.md`。
+
+任何 dispatch 必須記錄：
+
+```text
+OPENKORE_EXISTING_CAPABILITY =
+OPENKORE_REFERENCE =
+OPENKORE_REUSE_SEAM =
+CUSTOM_CODE_REQUIRED =
+WHY =
+```
+
+若 `CUSTOM_IMPLEMENTATION_REQUIRED`，必須同時提供 reuse 不可行原因、架構衝突、
+license 狀態、reference capability 缺口，並取得 Project Control 明確批准。
+
+`MATURE_CAPABILITY_DELTA_GATE` 自動套用於新增／替換 capability、behavior、config
+semantics、exposed mature-capability UI、exception/recovery 或 mature capability data
+model 變更。`REUSE_GATE_INHERITED_FROM` 只有在下列三項均為 `YES` 時有效：
+
+```text
+SAME_CAPABILITY_SCOPE = YES
+REFERENCE_COVERAGE_STILL_COMPLETE = YES
+NO_NEW_CAPABILITY_SURFACE = YES
+```
+
+否則必須設定 `DELTA_REFERENCE_AUDIT_REQUIRED = YES`。Web、UI、presentation、
+bug-fix、maintenance 或 `KNOWN_IMPLEMENTATION_TASK` 標籤不豁免 capability delta。
+適用 workline source change 前必須依 `docs/pre-implementation-reuse-gate.md`
+完成 mature reference matrix，且 `MATURE_CAPABILITY_LOSS = NONE`、
+`RESULT_EQUIVALENT_OR_BETTER = PASS`；applicable 欄位含 `UNKNOWN` 時不得 PASS。
+
 本節強化既有 `Single Runtime Policy`、`PC-DISPATCH-STANDARD`、
 `LAST_GOOD → CURRENT → FIRST_BROKEN_TRANSITION`、Browser UI acceptance、
 Git hygiene 與 OpenKore Exit 驗收規則；若文字與既有規則重複，保留原規則，本節只
 引用與強化，不取代其中任何一條。
+
+### 13B. RO Ecosystem Reuse First
+
+任何 RO-domain substantial implementation 在 custom implementation 前，必須完成
+`ECOSYSTEM_REFERENCE_SWEEP`。適用範圍包含 Navigation、Combat、NPC、Quest、Items、
+Skills、Pathfinding、Warp、Kafra、AI、server automation、character lifecycle 與
+map/world data。掃描必須先讀既有 project research、historical accepted implementation
+與 reference atlas，再依適用性檢查 rAthena source、official docs/wiki、Forum、Issues/PR/
+Discussions、mature scripts/config/DB patterns，以及 OpenKore source、tables/data、docs/wiki
+與 community-established behavior。
+
+```text
+RO_ECOSYSTEM_REUSE_FIRST = YES
+REFERENCE_SWEEP_REQUIRED = YES
+ECOSYSTEM_REFERENCE_SWEEP_COMPLETED = YES / NO
+MATURE_SOLUTION_FOUND = YES / NO / PARTIAL
+REUSE_CLASSIFICATION = DIRECT_REUSE / PORT / ADAPTER / INTEGRATION_ONLY /
+                        PROJECT_POLICY / CUSTOM_REQUIRED
+CUSTOM_IMPLEMENTATION_APPROVED = YES / NO
+```
+
+來源層級為 `canonical source/runtime evidence`、`official maintained docs/data`、
+`maintainer PR/Issue/technical discussion`、`rAthena Forum/OpenKore community proven
+patterns`、`generic external articles`。低層級來源只能發現候選；採用前必須回驗目前
+source、runtime authority、Project Last-Good 與 license。`FORUM_POST != CANONICAL_TRUTH`，
+但找到成熟解法時不得忽略後自行建立簡化版本，必須追到可 reuse 的 implementation seam。
+
+施工前 worker 必須回報：
+
+```text
+PROJECT_EXISTING_CAPABILITY =
+RATHENA_SOURCE_CAPABILITY =
+RATHENA_DOCS_CAPABILITY =
+RATHENA_FORUM_CAPABILITY =
+RATHENA_ISSUE_PR_CAPABILITY =
+OPENKORE_SOURCE_CAPABILITY =
+OPENKORE_DATA_CAPABILITY =
+OPENKORE_COMMUNITY_CAPABILITY =
+REFERENCE_SOURCE =
+REUSE_SEAM =
+```
+
+若 `ECOSYSTEM_REFERENCE_SWEEP_COMPLETED != YES`，`IMPLEMENTATION_AUTHORIZATION = NO`。
+若既有 research checkpoint 新鮮可用，worker 必須沿用其 provenance；只有 stale、version
+mismatch 或缺少必要 evidence 時才能做 targeted incremental research，不得重跑同一問題的
+全量搜尋。Navigation 額外要求 rAthena world/map/warp/NPC authority、已知 routing pattern、
+OpenKore `MapRoute`/`CalcMapRoute`/`Route` 與成熟 map/portal/NPC/weight/recovery data 一起
+納入 reuse evaluation。此規則補充 `MATURE_CAPABILITY_REUSE_FIRST`，不取代 Quest Flow
+First、兩個 Reference Atlas、Single Runtime、Synthetic First、nearest legal state、
+Browser acceptance 與 Git hygiene。
 
 ## PLAYER WEB RESPONSE EXPERIENCE POLICY 鐵律
 
@@ -1423,9 +1804,15 @@ authoritative source 為準並安排 Atlas correction。只有在
 `REFERENCE_GAP = CONFIRMED` 並提出 `NEW_IMPLEMENTATION`。
 
 預設只讀 reference-index、相關 topic 與必要的 lookup-playbook，不要求
-Worker 閱讀完整 Atlas。F 為按需的 rAthena／OpenKore Reference research、
-indexing、source mapping、provenance 與 conflict review workline，預設
-`WAITING / CLOSED`，不直接修改 gameplay。
+Worker 閱讀完整 Atlas。F 為 `REFERENCE_MINING_OWNER`，可處於
+`ON_DEMAND`、`PROACTIVE_RESEARCH`、`REFERENCE_GAP` 或 `CLOSED_TOPIC`；
+F 只做 research、indexing、source mapping、provenance 與 conflict review，
+不直接修改 gameplay。優先類別為 P0 debugging／logging／packet／crash、
+navigation／warp／portal／pathfinding、monster AI／combat／target／retarget、
+item／loot／inventory／storage／weight；P1 reconnect／lifecycle、NPC／Quest、
+performance／SQL／timers、client compatibility／PACKETVER；P2 extension、
+security 與 exploit mitigation。具體排序以
+`docs/reference-mining/research-backlog.yml` 為準。
 
 ## Quest Flow First Hard Gate
 
@@ -1620,7 +2007,7 @@ git diff --check
 - discovery tool calls (grep/glob/find/read-for-location/git-archaeology) <= 10 per blocker -> checkpoint: `NEW_EVIDENCE_FOUND YES/NO`
 - repeated-search loop self-detection: 3 consecutive equivalent intent -> `SEARCH_LOOP_DETECTED`, STOP
 - silent/opaque work >= 5 min without observable progress -> STOP; all shell commands must have bounded timeout
-- stuck -> return evidence to Project Control, do not self-expand scope or attempt invalid acceptance shortcut
+- stuck -> halt unsafe or repeated attempts, preserve evidence and seek new bounded evidence in place; return to Project Control only on `PC_STOP_*`, without scope expansion or invalid acceptance shortcuts
 
 Complete definitions: [RO Automation Product Constitution](docs/RO_AUTOMATION_PRODUCT_CONSTITUTION.md#execution-budget--no-progress-circuit-breaker)
 
@@ -1727,7 +2114,9 @@ git status --porcelain --untracked-files=no
 
 一個 Kilo 對話只處理一個 atomic goal。
 
-當下列任一情況發生，執行 `HANDOFF → NEW CONVERSATION`：
+下列情況先保存 checkpoint 與 durable evidence；同 owner、同 scope 的工作依
+CONTINUE_IN_PLACE_FIRST 接續。需要更換執行者時，使用 Baton Governance Protocol V1
+的 OFFER → RECEIVER_ACK → durable PC COMMIT，接收者讀回新 epoch 才能執行：
 
 - milestone 完成
 - blocker 已定位

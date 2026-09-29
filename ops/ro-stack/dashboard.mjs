@@ -10,6 +10,12 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
+import { createExternalIdentityStore } from './account-external-identity.mjs';
+import {
+  createDiscordAccountAuth,
+  createDiscordRouteHandler,
+} from './discord-account-auth.mjs';
 import { createServer } from 'node:http';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
@@ -99,6 +105,11 @@ import {
   decideFarmStart,
 } from './admin-agent-control.mjs';
 import {
+  assertSpecialTransportHoldSet,
+  evaluateFarmMapSelection,
+  indexFarmMapAvailability,
+} from './persistent-agent/standard-farm-map-availability.mjs';
+import {
   buildPhysicalMapGraph,
   nearestSupplyHubForMap,
   supplyHubs,
@@ -106,24 +117,46 @@ import {
 import {
   buildTerminalRoute,
   loadWarpGraph,
+  planFarmMapChange,
   planWebRelocation,
 } from './persistent-agent/map-route.mjs';
+import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
+import { worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
+import { farmMapSupplyPreflight, farmSwitchReachedTarget,
+  mayRetryFarmSwitch, paidFarmSwitchResumeDecision } from './persistent-agent/farm-map-supply-preflight.mjs';
+import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
+import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from './persistent-agent/supply-town-services.mjs';
+import {
+  buildWorldMapTeleportCatalog,
+  parseBlockedWorldMapFlags,
+  parseTownMapFlags,
+} from './persistent-agent/world-map-teleport-catalog.mjs';
 import {
   decideNormalizationAction,
   resolveSpawnEntry as resolveNoviceSpawnEntry,
 } from './persistent-agent/novice-onboarding-spawn.mjs';
 import {
   coordinatorDeadlineMsForRouteSteps,
-  planRelocation,
-  RELOCATION_POLICY,
   RELOCATION_REASON,
 } from './persistent-agent/relocation-policy.mjs';
 import {
+  createRelocationProgress,
+  relocationStageNeedsCommand,
   nextRelocationAction,
 } from './persistent-agent/relocation-executor.mjs';
 import {
   existingCommandsForStep,
 } from './persistent-agent/relocation-command-surface.mjs';
+import {
+  applySupplyCycleSettings,
+  canonicalToOpenKorePreview,
+  validateCanonicalConfig,
+} from './dashboard/config-schema.mjs';
+import {
+  loadCanonicalConfig,
+  saveCanonicalConfig,
+} from './dashboard/config-storage.mjs';
+import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
 import {
   CharacterProjectionCache,
   CharacterViewerRegistry,
@@ -158,6 +191,10 @@ import {
   deploymentIdentity,
 } from './web-experience/production-telemetry.mjs';
 import { createExperienceHealth } from './web-experience/experience-health.mjs';
+import {
+  buildObservatoryReport,
+  createPlayerWebObservatory,
+} from './web-experience/player-web-observatory.mjs';
 import {
   addWebLatencyDuration,
   runWithWebLatencyTrace,
@@ -201,6 +238,11 @@ const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const publicRoot = join(root, 'public');
 const skillTreePath = join(publicRoot, 'ro', 'data', 'skill-trees.json');
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
+const standardFarmMapRegistryPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'persistent-agent',
+  'standard-farm-map-release-registry.json',
+);
 const webExperienceRegistryPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'web-experience',
@@ -254,6 +296,8 @@ const isolatedLatencyTrace =
 // is preserved. RO_RUNTIME_MODE=isolated-test separates cloned fixture DATA
 // from execution INTENT so copied desired_running / state.json never launches
 // OpenKore on its own.
+// Enable only after the matching native command is deployed and accepted.
+const nativeSupplyPolicyCommandEnabled = process.env.PA_NATIVE_SUPPLY_POLICY_ENABLED === '1';
 const runtimeMode = normalizeRuntimeMode(process.env.RO_RUNTIME_MODE);
 const isolatedTestMode = isIsolatedTestMode(runtimeMode);
 const isolatedAutomationAccountAllowlist = parseIdentityAllowlist(
@@ -387,6 +431,15 @@ const physicalMapGraph = buildPhysicalMapGraph(
   await readFile(openKorePortalsPath, 'utf8'),
 );
 const mapRoutingIndex = JSON.parse(await readFile(mapInfoIndexPath, 'utf8'));
+const standardFarmMapRegistry = JSON.parse(
+  await readFile(standardFarmMapRegistryPath, 'utf8'),
+);
+const standardFarmMapAvailability = indexFarmMapAvailability(
+  standardFarmMapRegistry,
+);
+assertSpecialTransportHoldSet(standardFarmMapRegistry);
+let worldMapTeleportCatalog = null;
+let worldMapTownFlagMaps = null;
 
 // W4: physical warp topology of the LIVE rAthena map server, used only to
 // resolve a Web-selected SERVER_AGENT destination into an explicit route. The
@@ -403,37 +456,91 @@ function serverAgentWarpGraph() {
   return serverAgentWarpGraphPromise;
 }
 
-// GLOBAL_SUPPLY: the ONE canonical configured supply service map (mirrors the
-// native supply service identity Tool Dealer#Extended_Prt @ prt_fild05 290,221).
-// It is a single service destination, never a per-farm route table: the farm
-// map is only the route origin and every origin reuses the same resolver.
-const SUPPLY_SERVICE_MAP = 'prt_fild05';
-// The canonical service NPC cell (Tool Dealer#Extended_Prt @ prt_fild05 290,221).
-// The generic resolver terminates at a warp-landing cell, but native supply
-// arrival requires the character within 4 cells of the NPC. The OUT leg must
-// therefore terminate at ONE service point shared by every farm origin; this is
-// not a per-farm waypoint table.
-const SUPPLY_SERVICE_X = 289;
-const SUPPLY_SERVICE_Y = 219;
+worldMapTownFlagMaps = new Set([
+  ...parseTownMapFlags(await readFile(join(rAthenaRuntimeRoot,
+    'npc/mapflag/town.txt'), 'utf8').catch(() => '')),
+  ...parseTownMapFlags(await readFile(join(rAthenaRuntimeRoot,
+    'npc/re/mapflag/town.txt'), 'utf8').catch(() => '')),
+]);
+worldMapTeleportCatalog = await buildWorldMapTeleportCatalog({
+  mapInfo: mapRoutingIndex,
+  sourceIndex: JSON.parse(await readFile(join(root,
+    'ops/ro-stack/persistent-agent/world-map-teleport-source.json'), 'utf8')),
+  mapCache: await loadRathenaMapCache(),
+  graph: await serverAgentWarpGraph(),
+  publicRoot,
+  townFlagMaps: worldMapTownFlagMaps,
+  blockedFlagMaps: new Set((await Promise.all([
+    'npc/mapflag/nowarpto.txt', 'npc/re/mapflag/nowarpto.txt',
+    'npc/mapflag/restricted.txt', 'npc/re/mapflag/restricted.txt',
+    'npc/mapflag/gvg.txt', 'npc/re/mapflag/gvg.txt',
+    'npc/mapflag/battleground.txt',
+  ].map(async (path) => [...parseBlockedWorldMapFlags(
+    await readFile(join(rAthenaRuntimeRoot, path), 'utf8').catch(() => ''),
+  )]))).flat()),
+  mapNames: JSON.parse(await readFile(join(publicRoot,
+    'ro/data/map-names.json'), 'utf8')).entries,
+});
 
-// Farm map eligibility: a canonical map is farm-selectable only when it has at
-// least one monster spawn. Visibility is never gated. Eligibility comes from the
-// canonical map-info metadata the world map already renders, not from a
-// town-name rule, a region unlock, a rollout allowlist or a static map/mob
-// allowlist. The player selects the MAP only; AUTO_FARM chooses the monster.
+// Supply uses the rAthena save point for world movement and keeps the existing
+// route planner only for the saved town's local shop service leg.
+
+// Farm map eligibility requires authoritative spawn detail plus the canonical
+// standard-route release decision. Player Web only projects this registry.
 function farmMapEligibility(mapId) {
   const map = mapRoutingIndex.maps?.[String(mapId ?? '')];
   if (!map) return { map: null, farmable: false, reason: 'farm_target_unresolved' };
-  const hasMonster =
-    Number(map.normalMonsterCount ?? 0) > 0 ||
-    Number(map.combatMonsterCount ?? 0) > 0 ||
-    Number(map.bossCount ?? 0) > 0 ||
-    (map.primaryMonsters?.length ?? 0) > 0;
+  const teleport = worldMapTeleportCatalog?.get(String(mapId ?? ''));
+  if (teleport) return { map, ...teleport,
+    reason: teleport.farmSelectionAvailable ? null : teleport.availabilityReason };
   return {
     map,
-    farmable: hasMonster,
-    reason: hasMonster ? null : 'farm_map_not_farmable',
+    ...evaluateFarmMapSelection({
+      mapSummary: map,
+      availability: standardFarmMapAvailability.get(String(mapId ?? '')),
+    }),
   };
+}
+
+async function playerWorldMapAvailability(account) {
+  const charId = Number(account.characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    return { maps: [], towns: [], player: null, cooldownSeconds: 60 };
+  const [character, live] = await Promise.all([
+    sql(`SELECT c.base_level,c.zeny,COALESCE(r.value,0),c.save_map,c.save_x,c.save_y FROM \`char\` c LEFT JOIN char_reg_num r ON r.char_id=c.char_id AND r.\`key\`='world_teleport_available_at' AND r.\`index\`=0 WHERE c.char_id=${charId} AND c.account_id=${Number(account.accountId)} LIMIT 1;`),
+    readPersistentAgentLiveStatusView(charId),
+  ]);
+  const [levelText, zenyText, availableText, savedMap, savedX, savedY] = String(character ?? '').split('\t');
+  const baseLevel = Number(levelText);
+  const zeny = live?.fresh ? Number(live.zeny) : Number(zenyText);
+  const currentMap = live?.fresh ? String(live.map ?? '') : null;
+  const availableAt = Number(availableText) || 0;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const currentIsTown = worldMapTownFlagMaps.has(currentMap);
+  const savedTown = worldMapTeleportCatalog.get(savedMap)?.kind === 'town'
+    ? { map: savedMap, name: worldMapTeleportCatalog.get(savedMap).name,
+      x: Number(savedX), y: Number(savedY) } : null;
+  const rows = [...worldMapTeleportCatalog.values()].map((row) => {
+    if (row.kind === 'farm' && !row.farmSelectionAvailable)
+      return { ...row, buttonState: 'UNAVAILABLE_MAP', cost: null };
+    if (!currentMap || !Number.isSafeInteger(baseLevel) || !Number.isSafeInteger(zeny))
+      return { ...row, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
+    const decision = worldMapTeleportDecision({ kind: row.kind,
+      currentMap, targetMap: row.map, baseLevel, minLevel: row.minLevel,
+      zeny, currentIsTown, availableAt, nowSeconds });
+    const sameMapIdleFarmStart = row.kind === 'farm' &&
+      decision.reason === 'ALREADY_ON_TARGET_MAP' &&
+      live?.agentMode === 'PERSISTENT_IDLE';
+    return { ...row, buttonState: sameMapIdleFarmStart ? 'AVAILABLE' : decision.reason,
+      cost: decision.cost ?? (row.kind === 'town' ? 0 : baseLevel <= 66 ? 0 : row.minLevel * 10),
+      cooldownRemaining: decision.cooldownRemaining ?? 0,
+      cooldownSeconds: decision.cooldownSeconds ?? 0,
+      currentZeny: zeny };
+  });
+  return { maps: rows.filter((row) => row.kind === 'farm'),
+    towns: rows.filter((row) => row.kind === 'town'),
+    player: { baseLevel, zeny, currentMap, phase: live?.fresh ? live.phase : null,
+      availableAt, savedTown, savedTownSetupRequired: !savedTown }, cooldownSeconds: 60 };
 }
 const webExperienceRegistry = JSON.parse(
   await readFile(webExperienceRegistryPath, 'utf8'),
@@ -475,6 +582,7 @@ const webExperienceTelemetry = createProductionTelemetry({
 // WEB_REAL_USER_EXPERIENCE_V1 rolling read model. Fed by the SAME ingest
 // endpoint and canary eligibility as production telemetry; no second transport.
 const webExperienceHealth = createExperienceHealth();
+const playerWebObservatory = createPlayerWebObservatory();
 
 async function loadSkillAutomationDefinitions() {
   const data = JSON.parse(await readFile(skillTreePath, 'utf8'));
@@ -727,6 +835,22 @@ const databasePool = createDashboardDatabase({
   queueLimit: process.env.RO_DB_QUEUE_LIMIT,
   connectTimeoutMs: process.env.RO_DB_CONNECT_TIMEOUT_MS,
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
+});
+
+const discordIdentityStore = createExternalIdentityStore(databasePool.pool);
+const discordAccountAuth = createDiscordAccountAuth({
+  store: discordIdentityStore,
+  env: process.env,
+  invalidateSession: (hash) => sessionCache.delete(hash),
+});
+const discordRouteHandler = createDiscordRouteHandler({
+  auth: discordAccountAuth,
+  getAccount: (request) => sessionAccount(request),
+  originAllowed: (request) => mutationOriginAllowed(request),
+  allowStart: (request) => {
+    const key = clientAddress(request);
+    return consumeRateLimit(loginClientAttempts, 'discord:' + key, 300_000, 20);
+  },
 });
 
 const productionMetricsStartedAt = Date.now();
@@ -1154,10 +1278,17 @@ const ownershipActions = new Set([
   'release_agent',
   'start_farm',
   'start_navigation',
+  'prepare_farm_switch',
+  'configure_supply_policy',
+  'resume_paid_farm_switch',
+  'world_map_teleport',
+  'set_saved_town',
   'equip_item',
   'unequip_item',
   'allocate_stat_point',
   'allocate_skill_point',
+  'reset_character_stat',
+  'reset_character_skill',
   'use_item',
   'card_insert',
   'talk_to_npc',
@@ -1171,7 +1302,6 @@ const ownershipActions = new Set([
   'service_storage_withdraw',
   'service_save_point',
   'service_transport',
-  'service_status_reset',
   'start_quest',
   'start_quest_sequence',
   'run_server_command',
@@ -1183,6 +1313,11 @@ const rolloutGatedActions = new Set([
   'claim_agent',
   'start_farm',
   'start_navigation',
+  'prepare_farm_switch',
+  'configure_supply_policy',
+  'resume_paid_farm_switch',
+  'world_map_teleport',
+  'set_saved_town',
   'talk_to_npc',
   'service_shop_buy',
   'service_shop_sell',
@@ -1658,6 +1793,115 @@ async function readPersistentAgentLiveStatusView(charId) {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
   });
 }
+// M1 map-switch admission reads a native decision from the same authoritative
+// live-status exporter. The native stop_farm and teleport commands recheck it;
+// this read only prevents an avoidable stop when service is already required.
+const supplyPreflightWarningChars = new Set();
+async function readFarmMapSupplyPreflight(account, controller) {
+  const charId = Number(account.characterId);
+  let snapshot = null;
+  try {
+    const output = await sql(
+      `SELECT char_id,account_id,revision,resident,COALESCE(map,''),ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000),inventory_slots,inventory_max_slots,weight,max_weight,supply_required,COALESCE(supply_reason,'') FROM persistent_agent_live_status WHERE char_id=${charId} AND account_id=${Number(account.accountId)} LIMIT 1;`,
+    );
+    if (output) {
+      const row = output.split('\t');
+      const integer = (value) => /^\d+$/.test(String(value ?? '')) ? Number(value) : null;
+      snapshot = {
+        charId: integer(row[0]), accountId: integer(row[1]), revision: integer(row[2]),
+        resident: row[3] === '1', map: row[4], ageMs: integer(row[5]),
+        inventorySlots: integer(row[6]), inventoryMaxSlots: integer(row[7]),
+        weight: integer(row[8]), maxWeight: integer(row[9]),
+        supplyRequired: row[10] === '1' ? true : row[10] === '0' ? false : null,
+        supplyReason: row[11] || null,
+      };
+    }
+  } catch (error) {
+    // Older schema and read failures are both an unavailable preflight. They
+    // cannot authorize a destructive map switch.
+    if (!supplyPreflightWarningChars.has(charId)) {
+      supplyPreflightWarningChars.add(charId);
+      console.warn(`FARM_MAP_SUPPLY_PREFLIGHT_UNAVAILABLE char=${charId}: ${error?.message ?? error}`);
+    }
+  }
+  return farmMapSupplyPreflight(snapshot, { accountId: Number(account.accountId),
+    charId, revision: Number(controller.revision),
+    currentMap: controller.liveStatus?.map ?? null,
+    maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
+}
+
+async function loadNativeSupplyPolicy(account) {
+  try {
+    const { config } = await loadCanonicalConfig({ instancesRoot,
+      accountId: Number(account.accountId), characterId: Number(account.characterId),
+      persistMigration: true });
+    return nativeSupplyPolicy(config);
+  } catch (error) {
+    console.warn(`SUPPLY_POLICY_UNAVAILABLE char=${Number(account.characterId)}: ${error?.message ?? error}`);
+    throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
+  }
+}
+
+async function buildCanonicalFarmRules(account, base) {
+  const charId = Number(account.characterId);
+  const { config } = await loadCanonicalConfig({ instancesRoot,
+    accountId: Number(account.accountId), characterId: charId,
+    persistMigration: false });
+  const requested = { ...base };
+  if (requested.skillEnabled === undefined)
+    requested.skillEnabled = ['SKILL_CAST', 'HYBRID_DAMAGE'].includes(config.combat.profile);
+  const executionProfile = resolveFarmExecutionProfile(config, requested);
+  if (!executionProfile.ok)
+    throw new HttpError(409, executionProfile.reason);
+  const farmRules = { ...requested, ...executionProfile.payload };
+  if (farmRules.skillEnabled &&
+      (!Number.isSafeInteger(farmRules.skillId) || farmRules.skillId <= 0))
+    throw new HttpError(422, 'invalid_transition');
+  if (nativeSupplyPolicyCommandEnabled) {
+    try { farmRules.supplyPolicy = nativeSupplyPolicy(config); }
+    catch { throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE'); }
+    if (farmRules.supplyPolicy.enabled) {
+      const services = await nativeSupplyServicePlan(account);
+      Object.assign(farmRules, services);
+      // Keep the previous single-shop keys for the existing low-consumable path.
+      farmRules.supplyServiceRoute = services.shopServiceRoute;
+      farmRules.supplyNpcName = services.shopNpcName;
+    }
+  }
+  if (!nativeSupplyPolicyCommandEnabled || !farmRules.supplyPolicy.enabled) {
+    const savePoint = await readCharacterSavePoint(account.accountId, charId);
+    const shop = SUPPLY_TOWN_SERVICES[savePoint?.map];
+    if (shop) {
+      const graph = await serverAgentWarpGraph();
+      const route = buildTerminalRoute(graph, savePoint.map,
+        shop.map, shop.x, shop.y);
+      if (!route) throw new HttpError(409, 'SAVED_TOWN_SERVICE_UNAVAILABLE');
+      farmRules.supplyServiceRoute = route;
+      farmRules.supplyNpcName = shop.npc;
+    }
+  }
+  return farmRules;
+}
+
+async function nativeSupplyServicePlan(account) {
+  const savePoint = await readCharacterSavePoint(account.accountId,
+    account.characterId);
+  const storage = SUPPLY_TOWN_STORAGE[savePoint?.map];
+  const shop = SUPPLY_TOWN_SERVICES[savePoint?.map];
+  if (!storage || !shop || storage.map !== savePoint.map)
+    throw new HttpError(409, 'SUPPLY_HOME_REQUIRED');
+  const graph = await serverAgentWarpGraph();
+  const storageServiceRoute = buildTerminalRoute(graph, savePoint.map,
+    storage.map, storage.x, storage.y);
+  const shopServiceRoute = buildTerminalRoute(graph, savePoint.map,
+    shop.map, shop.x, shop.y);
+  if (!storageServiceRoute || !shopServiceRoute)
+    throw new HttpError(409, 'SUPPLY_SERVICE_UNAVAILABLE');
+  return { storageNpcName: storage.npc, shopNpcName: shop.npc,
+    storageMenuIndex: storage.storageMenuIndex,
+    storageServiceRoute, shopServiceRoute };
+}
+
 
 // True when the character is owned by the native SERVER_AGENT controller. Used
 // by the combat terminal to pick the native Event Ledger source instead of the
@@ -2001,41 +2245,6 @@ async function readServerAgentDialog(charId) {
     return parseLiveDialogRow(output);
   } catch (error) {
     if (persistentAgentDialogSchemaUnavailable(error)) return null;
-    throw error;
-  }
-}
-
-// Canonical server-side reset-service descriptor. The Web reads this for the
-// Zeny precheck so the browser never hardcodes the reset cost. Fail-soft: an
-// absent table disables only the UX precheck, never the native path.
-function serviceConfigSchemaUnavailable(error) {
-  return /persistent_agent_service_config.*(?:doesn't exist|does not exist)|Unknown table/i.test(
-    String(error?.message ?? error),
-  );
-}
-
-function parseServiceConfigRow(output) {
-  const line = String(output ?? '').split(/\r?\n/)[0];
-  if (!line) return null;
-  const row = line.split('\t');
-  if (row.length < 5) return null;
-  return {
-    resetNpc: decodeHexText(row[0]),
-    resetNpcMap: decodeHexText(row[1]),
-    resetStatCost: Number(row[2]),
-    resetCostCurrency: decodeHexText(row[3]) || 'zeny',
-    revision: Number(row[4]),
-  };
-}
-
-async function readServerAgentServiceConfig() {
-  try {
-    const output = await sql(
-      `SELECT HEX(COALESCE(reset_npc,'')),HEX(COALESCE(reset_npc_map,'')),reset_stat_cost,HEX(COALESCE(reset_cost_currency,'zeny')),revision FROM persistent_agent_service_config WHERE config_id=1 LIMIT 1;`,
-    );
-    return parseServiceConfigRow(output);
-  } catch (error) {
-    if (serviceConfigSchemaUnavailable(error)) return null;
     throw error;
   }
 }
@@ -2430,11 +2639,13 @@ async function queueCanaryAutomation(account, controller, body) {
     const eligibility = farmMapEligibility(targetMap);
     if (!eligibility.map) throw new HttpError(409, 'farm_target_unresolved');
     if (!eligibility.farmable) throw new HttpError(409, 'farm_map_not_farmable');
+    if (!eligibility.farmSelectionAvailable)
+      throw new HttpError(409, 'farm_map_not_released');
     const live = controller.liveStatus ?? null;
     const currentMap = live?.fresh && live.map ? String(live.map) : null;
     if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
     if (currentMap !== targetMap)
-      return await queueServerAgentRelocation(account, controller, targetMap);
+      return await queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm');
   }
   const command = await queueOwnershipCommand(account, charId, {
     action,
@@ -2501,11 +2712,54 @@ function persistedRelocationPath(accountId) {
   );
 }
 
-async function writePersistedRelocation(account, targetMap) {
+async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
+  { parentFarmMap = null, blockedReason = null, retryAfter = 0,
+    attemptRevision = null, attempts = 0,
+    paidResumeAttempted = false } = {}) {
   await writeJsonAtomic(persistedRelocationPath(account.accountId), {
     targetMap,
+    kind,
+    parentFarmMap,
+    blockedReason,
+    retryAfter,
+    attemptRevision,
+    attempts,
+    paidResumeAttempted,
     createdAt: Date.now(),
   });
+}
+
+async function readMerchantSnapshot(account) {
+  const charId = Number(account?.characterId);
+  const accountId = Number(account?.accountId);
+  if (!Number.isSafeInteger(charId) || charId <= 0 ||
+      !Number.isSafeInteger(accountId) || accountId <= 0)
+    throw new HttpError(409, 'merchant_character_unavailable');
+  const unavailable = (reason) => ({ charId, available: false, consistent: false, reason });
+  const schema = await sql(
+    `SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_live_shop'),(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_command' AND COLUMN_NAME='result_json');`,
+  );
+  if (schema !== '1\t1') return unavailable('MERCHANT_SCHEMA_UNAVAILABLE');
+  const [state, liveRow, model, catalogOut] = await Promise.all([
+    readAgentStateRow(charId),
+    readPersistentAgentLiveStatusRow(charId),
+    readServerAgentReadModel(charId),
+    sql(`SELECT revision,inventory_generation,HEX(catalog_json) FROM persistent_agent_live_shop WHERE char_id=${charId} AND account_id=${accountId} LIMIT 1;`),
+  ]);
+  let catalogRow = null;
+  if (catalogOut) {
+    const [revision, inventoryGeneration, catalogHex] = catalogOut.split('\t');
+    try {
+      catalogRow = {
+        revision: Number(revision),
+        inventoryGeneration: Number(inventoryGeneration),
+        catalog: JSON.parse(decodeHexText(catalogHex)),
+      };
+    } catch { return unavailable('MERCHANT_CATALOG_INVALID'); }
+  }
+  const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }),
+    accountId: liveRow?.accountId };
+  return merchantSnapshot({ charId, accountId, state, live, model, catalogRow });
 }
 
 async function readPersistedRelocation(accountId) {
@@ -2514,7 +2768,14 @@ async function readPersistedRelocation(accountId) {
       await readFile(persistedRelocationPath(accountId), 'utf8'),
     );
     return /^[a-z0-9_]{1,31}$/.test(String(value?.targetMap ?? ''))
-      ? { targetMap: String(value.targetMap) }
+      ? { targetMap: String(value.targetMap), kind: String(value.kind ?? 'route-farm'),
+        parentFarmMap: String(value.parentFarmMap ?? '') || null,
+        blockedReason: String(value.blockedReason ?? '') || null,
+        retryAfter: Number(value.retryAfter) || 0,
+        attemptRevision: Number.isSafeInteger(value.attemptRevision)
+          ? value.attemptRevision : null,
+        attempts: Number.isSafeInteger(value.attempts) ? value.attempts : 0,
+        paidResumeAttempted: value.paidResumeAttempted === true }
       : null;
   } catch {
     return null;
@@ -2526,6 +2787,42 @@ async function clearPersistedRelocation(account) {
 }
 
 const persistedRelocationRecoveryRunning = new Set();
+async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
+  if (!nativeSupplyPolicyCommandEnabled) return null;
+  if (ownership?.owner !== SERVER_AGENT_OWNER ||
+      ownership.ownershipState !== SERVER_AGENT_OWNER ||
+      ownership.agentEnabled !== true)
+    return null;
+  const receipt = ownership?.targetRules?._pendingFarmSwitch;
+  const original = receipt?.commandId
+    ? await getOwnershipCommand(account, Number(account.characterId),
+      receipt.commandId).catch(() => null) : null;
+  const decision = paidFarmSwitchResumeDecision({ intent, pending: receipt,
+    command: original, live, revision: Number(ownership?.revision) });
+  if (!decision.allowed) return null;
+  // Persist the one-shot attempt before dispatch. A Web restart cannot replay
+  // a paid arrival and Native independently checks the durable receipt.
+  await writePersistedRelocation(account, intent.targetMap, 'world-map-farm', {
+    parentFarmMap: intent.parentFarmMap,
+    blockedReason: 'SUPPLY_PAID_ARRIVAL_RESUME_PENDING',
+    retryAfter: Date.now() + 300_000,
+    attemptRevision: Number(ownership.revision),
+    attempts: intent.attempts,
+    paidResumeAttempted: true,
+  });
+  const command = await queueOwnershipCommand(account, Number(account.characterId),
+    { action: 'resume_paid_farm_switch', expectedRevision: Number(ownership.revision) },
+    { targetMap: intent.targetMap });
+  pendingRelocations.set(Number(account.characterId), {
+    accountId: Number(account.accountId), charId: Number(account.characterId),
+    targetMap: intent.targetMap, parentFarmMap: intent.parentFarmMap,
+    stage: 'WAIT_PAID_FARM_RESUME', commandId: command.commandId,
+    commandRevision: Number(ownership.revision), attempts: 0, busy: false,
+    deadline: Date.now() + 60_000,
+  });
+  return command;
+}
+
 
 // A Dashboard restart must not erase a player-confirmed map change between
 // START_NAVIGATION and the arrival-triggered START_FARM. The intent file is
@@ -2536,7 +2833,7 @@ async function reconcilePersistedRelocations() {
   let rows;
   try {
     rows = await sql(
-      "SELECT char_id,account_id,agent_mode FROM persistent_agent_state WHERE control_owner='SERVER_AGENT' AND ownership_state='SERVER_AGENT' AND agent_enabled=1 AND agent_mode='PERSISTENT_IDLE';",
+        "SELECT char_id,account_id,agent_mode FROM persistent_agent_state WHERE control_owner='SERVER_AGENT' AND ownership_state='SERVER_AGENT' AND agent_enabled=1 AND agent_mode IN ('PERSISTENT_IDLE','AUTO_FARM');",
     );
   } catch (error) {
     if (agentStateSchemaUnavailable(error)) return;
@@ -2565,21 +2862,92 @@ async function reconcilePersistedRelocations() {
       const live = controller.liveStatus ?? null;
       const currentMap = live?.fresh && live.map ? String(live.map) : null;
       if (!currentMap) continue;
+      if (nativeSupplyPolicyCommandEnabled && intent.kind === 'world-map-farm') {
+        const ownership = await getOwnershipStatus(account, charId).catch(() => null);
+        if (!ownership) continue;
+        const receipt = ownership.targetRules?._pendingFarmSwitch;
+        if (currentMap === intent.targetMap && controller.agentMode === 'AUTO_FARM' &&
+            !receipt) {
+          await clearPersistedRelocation(account);
+          continue;
+        }
+        if (receipt?.targetMap === intent.targetMap &&
+            (receipt.stage === 'ARRIVED_PAID' ||
+              receipt.stageBeforeBlock === 'ARRIVED_PAID')) {
+          if (!intent.paidResumeAttempted)
+            await tryResumePaidFarmSwitch(account, intent, ownership, live);
+          continue; // Native owns this paid arrival; never repeat transactions.
+        }
+        if (intent.paidResumeAttempted ||
+            !mayRetryFarmSwitch(intent, Number(controller.revision)))
+          continue;
+      }
+      if (controller.agentMode === 'AUTO_FARM' &&
+          intent.kind !== 'world-map-farm' && intent.kind !== 'world-map-town')
+        continue;
       if (currentMap === intent.targetMap) {
-        await queueOwnershipCommand(
-          account,
-          charId,
-          { action: 'start_farm', expectedRevision: Number(controller.revision) },
-          {
-            targetMap: intent.targetMap,
-            lootEnabled: true,
-            survivalEnabled: true,
-            deathRecoveryEnabled: true,
-          },
-        );
-        await clearPersistedRelocation(account);
+        if (intent.kind === 'world-map-town') {
+          await clearPersistedRelocation(account);
+          continue;
+        }
+        if (intent.kind === 'world-map-farm') {
+          if (farmSwitchReachedTarget({ currentMap, targetMap: intent.targetMap,
+            mode: controller.agentMode })) {
+            await clearPersistedRelocation(account);
+            continue;
+          }
+          if (nativeSupplyPolicyCommandEnabled) {
+            const preflight = await readFarmMapSupplyPreflight(account, controller);
+            if (!preflight.allowed) {
+              if (preflight.reason === 'SUPPLY_REQUIRED')
+                await queuePlayerWorldMapTeleport(account, controller,
+                  intent.targetMap, 'farm', { recovering: true });
+              continue;
+            }
+          }
+          const row = worldMapTeleportCatalog.get(intent.targetMap);
+          if (!row?.farmSelectionAvailable) {
+            await clearPersistedRelocation(account);
+            continue;
+          }
+          await writeJsonAtomic(join(instancesRoot, instanceId(accountId), 'grind-target.json'), {
+            mapId: intent.targetMap, name: row.name ?? intent.targetMap,
+            levelRange: mapRoutingIndex.maps?.[intent.targetMap]?.levelRange ?? null,
+            source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
+          });
+          observationConfigCache.delete(`grind:${accountId}`);
+        }
+        const farmPayload = { targetMap: intent.targetMap, lootEnabled: true,
+          survivalEnabled: true, deathRecoveryEnabled: true };
+        const command = await queueOwnershipCommand(account, charId,
+          { action: 'start_farm', expectedRevision: Number(controller.revision) }, farmPayload);
+        pendingRelocations.set(charId, {
+          accountId, charId, targetMap: intent.targetMap,
+          stage: 'WAIT_FARM', commandId: command.commandId,
+          attempts: 0, busy: false,
+          deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+        });
+      } else if (intent.kind === 'world-map-farm' || intent.kind === 'world-map-town') {
+        if (nativeSupplyPolicyCommandEnabled && intent.kind === 'world-map-farm' &&
+            (await readFarmMapSupplyPreflight(account, controller)).reason ===
+              'SUPPLY_PREFLIGHT_UNAVAILABLE')
+          continue;
+        await queuePlayerWorldMapTeleport(account, controller, intent.targetMap,
+          intent.kind === 'world-map-town' ? 'town' : 'farm', { recovering: true });
       } else {
-        await queueServerAgentRelocation(account, controller, intent.targetMap);
+        await queuePlayerWorldMapTeleport(account, controller, intent.targetMap,
+          'farm', { recovering: true });
+      }
+    } catch (error) {
+      console.warn(`WEB_RELOCATION_RECOVERY_BLOCKED char=${charId} reason=${error?.message ?? error}`);
+      if (intent.kind === 'world-map-farm') {
+        const state = await readAgentStateRow(charId).catch(() => null);
+        await writePersistedRelocation({ accountId }, intent.targetMap,
+          'world-map-farm', { parentFarmMap: intent.parentFarmMap,
+            blockedReason: String(error?.message ?? 'SUPPLY_SERVICE_UNAVAILABLE'),
+            retryAfter: Date.now() + 300_000,
+            attemptRevision: Number(state?.revision ?? -1),
+            attempts: intent.attempts + 1 });
       }
     } finally {
       persistedRelocationRecoveryRunning.delete(charId);
@@ -2675,8 +3043,7 @@ async function reconcileDeferredFarmRestores() {
           },
         );
       } else {
-        // Canonical relocation: same resolver + coordinator as a player map pick.
-        await queueServerAgentRelocation(account, controller, targetMap);
+        await queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm');
       }
       deferredFarmResume.set(charId, {
         revision,
@@ -2708,18 +3075,41 @@ async function reconcileDeferredFarmRestores() {
 async function reconcileRelocations() {
   for (const [charId, pending] of [...pendingRelocations]) {
     if (pending.busy) continue;
-    if (Date.now() > pending.deadline) {
-      pendingRelocations.delete(charId);
-      await clearPersistedRelocation(relocationAccount(pending));
+      if (Date.now() > pending.deadline) {
+        pendingRelocations.delete(charId);
+        if (pending.stage === 'WAIT_PREPARED_FARM' ||
+            pending.stage === 'WAIT_PAID_FARM_RESUME') {
+          const account = relocationAccount(pending);
+          const [state, prior] = await Promise.all([
+            readAgentStateRow(charId).catch(() => null),
+            readPersistedRelocation(account.accountId).catch(() => null),
+          ]);
+          await writePersistedRelocation(account, pending.targetMap,
+            'world-map-farm', { parentFarmMap: pending.parentFarmMap,
+              blockedReason: pending.stage === 'WAIT_PAID_FARM_RESUME'
+                ? 'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED'
+                : 'SUPPLY_SERVICE_TIMEOUT',
+              retryAfter: Date.now() + 300_000,
+              attemptRevision: Number(state?.revision ?? pending.commandRevision),
+              attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
+              paidResumeAttempted: pending.stage === 'WAIT_PAID_FARM_RESUME' ||
+                prior?.paidResumeAttempted === true })
+            .catch((writeError) => console.warn(
+              `WEB_RELOCATION_INTENT_PERSIST_FAILED char=${charId}: ${writeError?.message ?? writeError}`));
+        } else {
+          await clearPersistedRelocation(relocationAccount(pending));
+        }
       console.warn(`WEB_RELOCATION_TIMEOUT char=${charId} stage=${pending.stage}`);
       continue;
     }
     pending.busy = true;
     try {
       const account = relocationAccount(pending);
-      const [stateRow, live] = await Promise.all([
+      const [stateRow, live, savePoint, dialog] = await Promise.all([
         readAgentStateRow(charId),
         readPersistentAgentLiveStatusView(charId),
+        readCharacterSavePoint(account.accountId, charId),
+        readServerAgentDialog(charId),
       ]);
       if (
         !stateRow ||
@@ -2733,7 +3123,124 @@ async function reconcileRelocations() {
       const currentMap = live?.fresh && live.map ? String(live.map) : null;
       const revision = Number(stateRow.revision);
 
-      if (pending.stage === 'WAIT_IDLE') {
+      if (pending.stage === 'WAIT_PREPARED_FARM') {
+        const prepared = await getOwnershipCommand(account, charId, pending.commandId);
+        if (['REJECTED', 'FAILED'].includes(prepared.status)) {
+          console.warn(`WORLD_MAP_SUPPLY_BLOCKED char=${charId} reason=${prepared.reasonCode}`);
+          if (prepared.reasonCode === 'SUPPLY_RESTART_RETRY_REQUIRED' &&
+              currentMap === pending.targetMap) {
+            const [intent, ownership] = await Promise.all([
+              readPersistedRelocation(account.accountId),
+              getOwnershipStatus(account, charId),
+            ]);
+            if (intent && await tryResumePaidFarmSwitch(account, intent,
+              ownership, live)) continue;
+          }
+          pendingRelocations.delete(charId);
+          const previous = await readPersistedRelocation(account.accountId);
+          await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', {
+            parentFarmMap: pending.parentFarmMap,
+            blockedReason: prepared.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE',
+            retryAfter: Date.now() + 300_000,
+            attemptRevision: revision,
+            attempts: (previous?.attempts ?? 0) + 1,
+            paidResumeAttempted: previous?.paidResumeAttempted === true,
+          });
+          continue;
+        }
+        if (prepared.status === 'CONFIRMED' && farmSwitchReachedTarget({
+          currentMap, targetMap: pending.targetMap, mode })) {
+          pendingRelocations.delete(charId);
+          await clearPersistedRelocation(account);
+        }
+      } else if (pending.stage === 'WAIT_PAID_FARM_RESUME') {
+        const resumed = await getOwnershipCommand(account, charId, pending.commandId);
+        if (['REJECTED', 'FAILED'].includes(resumed.status)) {
+          pendingRelocations.delete(charId);
+          await writePersistedRelocation(account, pending.targetMap,
+            'world-map-farm', { parentFarmMap: pending.parentFarmMap,
+              blockedReason: resumed.reasonCode ||
+                'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED',
+              retryAfter: Date.now() + 300_000,
+              attemptRevision: revision, attempts: 3,
+              paidResumeAttempted: true });
+          continue;
+        }
+        if (resumed.status === 'CONFIRMED' && farmSwitchReachedTarget({
+          currentMap, targetMap: pending.targetMap, mode })) {
+          pendingRelocations.delete(charId);
+          await clearPersistedRelocation(account);
+        }
+      } else if (pending.stage === 'WAIT_WORLD_MAP_IDLE') {
+        const stopped = await getOwnershipCommand(account, charId, pending.commandId);
+        if (['REJECTED', 'FAILED'].includes(stopped.status)) {
+          console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${stopped.reasonCode}`);
+          pendingRelocations.delete(charId);
+          if (stopped.reasonCode !== 'SUPPLY_REQUIRED')
+            await clearPersistedRelocation(account);
+          continue;
+        }
+        if (stopped.status !== 'CONFIRMED' || mode !== 'PERSISTENT_IDLE') continue;
+        const queued = await queueOwnershipCommand(account, charId,
+          { action: 'world_map_teleport', expectedRevision: revision },
+          { targetMap: pending.targetMap, kind: pending.kind,
+            anchorX: pending.landing.x, anchorY: pending.landing.y });
+        pending.commandId = queued.commandId;
+        pending.stage = 'WAIT_WORLD_MAP_ARRIVAL';
+        pending.attempts = 0;
+      } else if (pending.stage === 'WAIT_WORLD_MAP_ARRIVAL') {
+        const teleport = await getOwnershipCommand(account, charId, pending.commandId);
+        if (['REJECTED', 'FAILED'].includes(teleport.status)) {
+          console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${teleport.reasonCode}`);
+          pendingRelocations.delete(charId);
+          if (teleport.reasonCode !== 'SUPPLY_REQUIRED')
+            await clearPersistedRelocation(account);
+          continue;
+        }
+        if (teleport.status !== 'CONFIRMED' || currentMap !== pending.targetMap ||
+            mode !== 'PERSISTENT_IDLE') continue;
+        if (pending.kind === 'town') {
+          pendingRelocations.delete(charId);
+          await clearPersistedRelocation(account);
+          continue;
+        }
+        const grindTargetPath = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
+        await writeJsonAtomic(grindTargetPath, pending.grindTarget);
+        observationConfigCache.delete(`grind:${Number(account.accountId)}`);
+        let farmCommand;
+        try {
+          farmCommand = await queueOwnershipCommand(account, charId,
+            { action: 'start_farm', expectedRevision: revision },
+            { targetMap: pending.targetMap, lootEnabled: true,
+              survivalEnabled: true, deathRecoveryEnabled: true });
+        } catch (error) {
+          if (error?.message !== 'supply_route_unavailable') throw error;
+          farmCommand = await queueOwnershipCommand(account, charId,
+            { action: 'start_farm', expectedRevision: revision },
+            { targetMap: pending.targetMap, lootEnabled: true,
+              survivalEnabled: true, deathRecoveryEnabled: true });
+        }
+        pending.commandId = farmCommand.commandId;
+        pending.stage = 'WAIT_FARM';
+        pending.attempts = 0;
+      } else if (pending.stage === 'WAIT_START_FARM') {
+        if (mode !== 'PERSISTENT_IDLE' || currentMap !== pending.targetMap)
+          continue;
+        const command = await queueOwnershipCommand(
+          account,
+          charId,
+          { action: 'start_farm', expectedRevision: revision },
+          {
+            targetMap: pending.targetMap,
+            lootEnabled: true,
+            survivalEnabled: true,
+            deathRecoveryEnabled: true,
+          },
+        );
+        pending.commandId = command.commandId;
+        pending.stage = 'WAIT_FARM';
+        pending.attempts = 0;
+      } else if (pending.stage === 'WAIT_IDLE') {
         if (mode !== 'PERSISTENT_IDLE') continue;
         await queueOwnershipCommand(
           account,
@@ -2746,7 +3253,7 @@ async function reconcileRelocations() {
       } else if (pending.stage === 'WAIT_ARRIVAL') {
         if (currentMap !== pending.targetMap || mode !== 'PERSISTENT_IDLE')
           continue;
-        await queueOwnershipCommand(
+        const command = await queueOwnershipCommand(
           account,
           charId,
           { action: 'start_farm', expectedRevision: revision },
@@ -2757,19 +3264,54 @@ async function reconcileRelocations() {
             deathRecoveryEnabled: true,
           },
         );
-        await clearPersistedRelocation(account);
+        pending.commandId = command.commandId;
         pending.stage = 'WAIT_FARM';
         pending.attempts = 0;
       } else if (pending.stage === 'WAIT_FARM') {
-        if (mode === 'AUTO_FARM' && currentMap === pending.targetMap)
+        if (mode === 'AUTO_FARM' && currentMap === pending.targetMap) {
+          await clearPersistedRelocation(account);
           pendingRelocations.delete(charId);
+        } else if (pending.commandId) {
+          const acknowledged = await getOwnershipCommand(account, charId, pending.commandId);
+          if (['REJECTED', 'FAILED'].includes(acknowledged?.status)) {
+            console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=${acknowledged.reasonCode ?? acknowledged.status}`);
+            await clearPersistedRelocation(account);
+            pendingRelocations.delete(charId);
+          }
+        }
       } else if (pending.stage === 'RELOCATION' && pending.relocationPlan) {
         // Cross-region relocation: wait for authoritative progress (revision
         // bump) between commands; one existing contract action at a time.
-        if (pending.commandPending && revision === pending.commandRevision)
+        if (pending.commandPending) {
+          const acknowledged = await getOwnershipCommand(account, charId, pending.commandId);
+          if (['REJECTED', 'FAILED'].includes(acknowledged?.status)) {
+            console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=${acknowledged.reasonCode ?? acknowledged.status}`);
+            pendingRelocations.delete(charId);
+            await clearPersistedRelocation(account);
+            continue;
+          }
+          if (acknowledged?.status !== 'CONFIRMED') continue;
+        }
+        const currentStep = pending.relocationPlan.steps[pending.relocationProgress.index];
+        if (mode !== 'PERSISTENT_IDLE' && currentStep?.kind !== 'START_FARM')
           continue;
         pending.commandPending = false;
-        const observation = { currentMap, agentMode: mode };
+        const stageIndex = pending.relocationProgress.index;
+        const step = pending.relocationPlan.steps[stageIndex];
+        const expanded = existingCommandsForStep(step, { kafra: pending.kafraContext });
+        if (expanded.missing) {
+          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=kafra_dialog_failed missing=${expanded.missing ?? 'none'}`);
+          pendingRelocations.delete(charId);
+          continue;
+        }
+        const sent = pending.commandIndexByStage[stageIndex] ?? 0;
+        const observation = {
+          currentMap,
+          agentMode: mode,
+          savePoint: savePoint?.map ?? null,
+          dialogClosed: dialog != null && dialog.active !== true,
+          commandSequenceComplete: sent >= expanded.commands.length,
+        };
         const next = nextRelocationAction(pending.relocationPlan,
           pending.relocationProgress, observation);
         if (next.reason) {
@@ -2779,43 +3321,22 @@ async function reconcileRelocations() {
         }
         if (next.done) {
           pendingRelocations.delete(charId);
+          await clearPersistedRelocation(account);
           continue;
         }
-        if (!next.action)
+        const needsNextCommand = relocationStageNeedsCommand(
+          step, pending.relocationProgress, sent, expanded.commands.length,
+        );
+        if (!next.action && !needsNextCommand)
           continue; // waiting for an authoritative observation
-        const stageIndex = next.stageIndex;
-        const step = pending.relocationPlan.steps[stageIndex];
-        const expanded = existingCommandsForStep(step, { kafra: pending.kafraContext });
-        if (expanded.missing || expanded.commands.length === 0) {
-          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=kafra_dialog_failed missing=${expanded.missing ?? 'none'}`);
-          pendingRelocations.delete(charId);
-          continue;
-        }
-        const sent = pending.commandIndexByStage[stageIndex] ?? 0;
         if (sent >= expanded.commands.length)
           continue; // stage commands sent; wait for authoritative confirmation
         const command = expanded.commands[sent];
         let payload = command.payload;
-        // The relocation planner's walking route is a list of MAP NAMES; the
-        // native start_navigation contract expects route[] elements to be
-        // objects { map, x, y, portalTo? }. Canonicalize through the SAME
-        // proven builder used by the DIRECT path (planWebRelocation /
-        // buildRouteSteps) instead of inventing a second route serializer.
-        if (command.action === 'start_navigation') {
-          const hops = Array.isArray(payload?.route) ? payload.route : [];
-          const fromMap = String(hops[0] ?? '');
-          const toMap = String(hops[hops.length - 1] ?? '');
-          const navPlan = fromMap && toMap
-            ? planWebRelocation(await serverAgentWarpGraph(), fromMap, toMap)
-            : null;
-          if (!navPlan?.route) {
-            console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=route_unrepresentable`);
-            pendingRelocations.delete(charId);
-            continue;
-          }
-          payload = { ...payload, route: navPlan.route };
-        }
-        await queueOwnershipCommand(
+        // The unified planner already emits canonical {map,x,y,portalTo}
+        // routes. Dispatch that exact route; no second route serializer or
+        // OpenKore-derived re-planning is allowed at execution time.
+        const queued = await queueOwnershipCommand(
           account,
           charId,
           { action: command.action, expectedRevision: revision },
@@ -2823,6 +3344,7 @@ async function reconcileRelocations() {
         );
         pending.commandIndexByStage[stageIndex] = sent + 1;
         pending.commandPending = true;
+        pending.commandId = queued.commandId;
         pending.commandRevision = revision;
       }
     } catch (error) {
@@ -2832,7 +3354,28 @@ async function reconcileRelocations() {
       );
       if (pending.attempts > 6) {
         pendingRelocations.delete(charId);
-        await clearPersistedRelocation(relocationAccount(pending));
+        if (pending.stage === 'WAIT_PREPARED_FARM' ||
+            pending.stage === 'WAIT_PAID_FARM_RESUME') {
+          const account = relocationAccount(pending);
+          const [state, prior] = await Promise.all([
+            readAgentStateRow(charId).catch(() => null),
+            readPersistedRelocation(account.accountId).catch(() => null),
+          ]);
+          await writePersistedRelocation(account, pending.targetMap,
+            'world-map-farm', { parentFarmMap: pending.parentFarmMap,
+              blockedReason: pending.stage === 'WAIT_PAID_FARM_RESUME'
+                ? 'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED'
+                : 'SUPPLY_SERVICE_UNAVAILABLE',
+              retryAfter: Date.now() + 300_000,
+              attemptRevision: Number(state?.revision ?? pending.commandRevision),
+              attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
+              paidResumeAttempted: pending.stage === 'WAIT_PAID_FARM_RESUME' ||
+                prior?.paidResumeAttempted === true })
+            .catch((writeError) => console.warn(
+              `WEB_RELOCATION_INTENT_PERSIST_FAILED char=${charId}: ${writeError?.message ?? writeError}`));
+        } else {
+          await clearPersistedRelocation(relocationAccount(pending));
+        }
       }
     } finally {
       pending.busy = false;
@@ -2846,17 +3389,159 @@ async function reconcileRelocations() {
 // then hands the orchestration to reconcileRelocations() above. The player never
 // selects a monster; no mobId is resolved, generated or persisted. No route
 // waypoint, portal sequence or raw command ever comes from the browser.
+const relocationRequests = new Set();
+
+async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
+  kind = 'farm', { recovering = false } = {}) {
+  const charId = Number(account.characterId);
+  const mapId = String(requestedMapId ?? '').trim();
+  if (!/^[a-z0-9_]{1,31}$/.test(mapId) || !['farm', 'town'].includes(kind))
+    throw new HttpError(400, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+  if (pendingRelocations.has(charId) || relocationRequests.has(charId))
+    throw new HttpError(409, 'farm_relocation_in_progress');
+  relocationRequests.add(charId);
+  try {
+    const row = worldMapTeleportCatalog.get(mapId);
+    if (!row || row.kind !== kind ||
+        (kind === 'farm' && !row.farmSelectionAvailable) ||
+        (kind === 'town' && !row.townTeleportAvailable))
+      throw new HttpError(409, row?.availabilityReason ?? 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+    const currentMap = controller.liveStatus?.fresh ? controller.liveStatus.map : null;
+    if (!currentMap) throw new HttpError(503, 'agent_position_unavailable');
+    const mode = String(controller.agentMode ?? '');
+    if (mode !== 'PERSISTENT_IDLE' && mode !== 'AUTO_FARM')
+      throw new HttpError(409, 'WORLD_MAP_BUSY');
+    if (currentMap === mapId && (kind === 'town' || mode === 'AUTO_FARM'))
+      return { reason: 'ALREADY_ON_TARGET_MAP', message: '已經在該地圖',
+        targetMap: mapId, grindTarget: await readGrindTarget(account) };
+    if (kind === 'farm' && currentMap === mapId) {
+      const grindTarget = {
+        mapId, name: row.name ?? mapId,
+        levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
+        source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
+      };
+      if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm');
+      let command;
+      try {
+        await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId),
+          'grind-target.json'), grindTarget);
+        observationConfigCache.delete(`grind:${Number(account.accountId)}`);
+        command = await queueOwnershipCommand(account, charId,
+          { action: 'start_farm', expectedRevision: Number(controller.revision) },
+          { targetMap: mapId, lootEnabled: true, survivalEnabled: true,
+            deathRecoveryEnabled: true });
+      } catch (error) {
+        if (!recovering) await clearPersistedRelocation(account);
+        throw error;
+      }
+      pendingRelocations.set(charId, {
+        accountId: Number(account.accountId), charId, targetMap: mapId,
+        stage: 'WAIT_FARM', commandId: command.commandId,
+        attempts: 0, busy: false,
+        deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+      });
+      return { reason: 'WORLD_MAP_FARM_START_QUEUED', targetMap: mapId,
+        cost: 0, cooldownSeconds: 0, command };
+    }
+    if (nativeSupplyPolicyCommandEnabled && kind === 'farm') {
+      const preflight = await readFarmMapSupplyPreflight(account, controller);
+      if (!preflight.allowed) {
+        if (!recovering)
+          await writePersistedRelocation(account, mapId, 'world-map-farm',
+            { parentFarmMap: controller.targetMap ?? null });
+        if (preflight.reason !== 'SUPPLY_REQUIRED')
+          throw new HttpError(503, preflight.reason);
+        const [services, supplyPolicy] = await Promise.all([
+          nativeSupplyServicePlan(account), loadNativeSupplyPolicy(account),
+        ]);
+        const farmRules = mode === 'PERSISTENT_IDLE'
+          ? await buildCanonicalFarmRules(account, { targetMap: mapId,
+              lootEnabled: true, survivalEnabled: true,
+              deathRecoveryEnabled: true }) : null;
+        const command = await queueOwnershipCommand(account, charId,
+          { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision) },
+          { targetMap: mapId, anchorX: row.landing.x, anchorY: row.landing.y,
+            kind: 'farm', supplyPolicy, ...services,
+            ...(farmRules ? { farmRules } : {}) });
+        pendingRelocations.set(charId, {
+          accountId: Number(account.accountId), charId, targetMap: mapId,
+          parentFarmMap: controller.targetMap ?? null,
+          stage: 'WAIT_PREPARED_FARM', commandId: command.commandId,
+          commandRevision: Number(controller.revision),
+          attempts: 0, busy: false, deadline: Date.now() + 300_000,
+        });
+        return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
+          command, supplyReason: preflight.supplyReason };
+      }
+    }
+    const availability = await playerWorldMapAvailability(account);
+    const selection = (kind === 'town' ? availability.towns : availability.maps)
+      .find((candidate) => candidate.map === mapId);
+    if (!selection || selection.buttonState !== 'AVAILABLE') {
+      const reason = selection?.buttonState ?? 'PLAYER_STATE_UNAVAILABLE';
+      throw new HttpError(409, reason === 'INSUFFICIENT_ZENY'
+        ? `INSUFFICIENT_ZENY required=${selection.cost} current=${selection.currentZeny}` : reason);
+    }
+    const grindTarget = kind === 'farm' ? {
+      mapId, name: row.name ?? mapId,
+      levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
+      source: FARM_MAP_SOURCE.PLAYER_OVERRIDE,
+      updatedAt: Date.now(),
+    } : null;
+    const intentKind = `world-map-${kind}`;
+    if (!recovering) await writePersistedRelocation(account, mapId, intentKind);
+    let command;
+    try {
+      command = mode === 'AUTO_FARM'
+        ? await queueOwnershipCommand(account, charId,
+          { action: 'stop_farm', expectedRevision: Number(controller.revision) },
+          nativeSupplyPolicyCommandEnabled && kind === 'farm'
+            ? { nextFarmMap: mapId } : null)
+        : await queueOwnershipCommand(account, charId,
+          { action: 'world_map_teleport', expectedRevision: Number(controller.revision) },
+          { targetMap: mapId, kind, anchorX: row.landing.x, anchorY: row.landing.y });
+    } catch (error) {
+      if (!recovering) await clearPersistedRelocation(account);
+      throw error;
+    }
+    pendingRelocations.set(charId, {
+      accountId: Number(account.accountId), charId, targetMap: mapId,
+      kind, landing: row.landing, grindTarget, commandId: command.commandId,
+      stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL',
+      attempts: 0, busy: false, deadline: Date.now() + 60_000,
+    });
+    return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
+      cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
+  } finally {
+    relocationRequests.delete(charId);
+  }
+}
+
 async function queueServerAgentRelocation(account, controller, requestedMapId) {
+  const charId = Number(account.characterId);
+  // Serialize admission before the first async read or intent write.
+  if (pendingRelocations.has(charId) || relocationRequests.has(charId))
+    throw new HttpError(409, 'farm_relocation_in_progress');
+  relocationRequests.add(charId);
+  try {
+    return await queueServerAgentRelocationPrepared(account, controller, requestedMapId);
+  } finally {
+    relocationRequests.delete(charId);
+  }
+}
+
+async function queueServerAgentRelocationPrepared(account, controller, requestedMapId) {
   const charId = Number(account.characterId);
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId))
     throw new HttpError(400, 'farm_target_unresolved');
   const eligibility = farmMapEligibility(mapId);
   if (!eligibility.map) throw new HttpError(409, 'farm_target_unresolved');
-  // All maps stay visible; only maps with at least one monster spawn are
-  // farm-selectable. No town-name rule, no rollout allowlist, no fallback.
+  // All maps stay visible; the release registry independently gates commands.
   if (!eligibility.farmable)
     throw new HttpError(409, 'farm_map_not_farmable');
+  if (!eligibility.farmSelectionAvailable)
+    throw new HttpError(409, 'farm_map_not_released');
   const map = eligibility.map;
 
   // The authoritative current position comes from the PA live-status read model.
@@ -2864,13 +3549,20 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
   const currentMap = live?.fresh && live.map ? String(live.map) : null;
   if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
 
-  // Phase 3 route policy: a Web map change is DIRECT. Supply / storage /
-  // save-point needs are owned by the Persistent Agent supply subsystem; they
-  // are never turned into an automatic town / Kafra detour here.
-  const plan = planWebRelocation(
+  const readModel = await readServerAgentReadModel(charId);
+  const inventory = {};
+  for (const row of readModel?.inventory ?? []) {
+    const itemId = String(row.itemId);
+    inventory[itemId] = Number(inventory[itemId] ?? 0) + Number(row.amount ?? 0);
+  }
+  const savePoint = await readCharacterSavePoint(account.accountId);
+  // One unified planner compares the canonical rAthena physical topology with
+  // the existing Kafra content and emits one existing relocation step contract.
+  const plan = planFarmMapChange(
     await serverAgentWarpGraph(),
     currentMap,
     mapId,
+    { inventory, savePoint, mapSummary: map },
   );
   const grindTarget = {
     mapId,
@@ -2889,53 +3581,99 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
     !persistedGrindTarget
     || String(persistedGrindTarget.mapId ?? '') !== mapId
     || persistedGrindTarget.source !== FARM_MAP_SOURCE.PLAYER_OVERRIDE;
+  const grindTargetPath = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
+  const priorTargetBytes = targetChanged
+    ? await readFile(grindTargetPath, 'utf8').catch((error) => {
+        if (error?.code === 'ENOENT') return null;
+        throw error;
+      })
+    : null;
   const persistGrindTarget = async () => {
     if (!targetChanged) return;
-    await writeJsonAtomic(
-      join(instancesRoot, instanceId(account.accountId), 'grind-target.json'),
-      grindTarget,
-    );
+    await writeJsonAtomic(grindTargetPath, grindTarget);
     observationConfigCache.delete(`grind:${Number(account.accountId)}`);
   };
-
-  if (!plan.route) {
-    if (plan.reason !== 'already_at_destination') {
-      // The canonical rAthena warp resolver above found no walking route. The
-      // restored last-good planner can still return a plan, but every such plan
-      // needs either a Kafra/NPC service transfer (production disabled) or a
-      // pure walking route on the legacy portal table that the canonical
-      // topology rejects. Scheduling it would later be dropped by
-      // reconcileRelocations() with only a console.warn, so a valid but
-      // unreachable farm map is an explicit, player-visible blocker here.
-      const relocationPlan = planRelocation({
-        currentMap,
-        target: { targetMap: mapId, source: 'selected' },
-        graph: physicalMapGraph,
-        mapSummary: map,
-      });
-      console.warn(
-        `WEB_RELOCATION_UNREACHABLE char=${charId} map=${mapId} reason=${
-          relocationPlan.policy === RELOCATION_POLICY.UNREACHABLE
-            ? relocationPlan.reason ?? 'unknown'
-            : relocationPlan.policy
-        }`,
-      );
-      throw new HttpError(409, RELOCATION_REASON.FARM_ROUTE_UNAVAILABLE);
+  const dispatchWithIntent = async (action, persistRelocation) => {
+    try {
+      await persistGrindTarget();
+      if (persistRelocation) await writePersistedRelocation(account, mapId);
+      return action ? await action() : null;
+    } catch (error) {
+      if (persistRelocation) await clearPersistedRelocation(account);
+      if (targetChanged) {
+        if (priorTargetBytes === null) {
+          await unlink(grindTargetPath).catch((unlinkError) => {
+            if (unlinkError?.code !== 'ENOENT') throw unlinkError;
+          });
+        } else {
+          const rollbackPath = `${grindTargetPath}.rollback-${randomUUID()}`;
+          try {
+            await writeFile(rollbackPath, priorTargetBytes, 'utf8');
+            await rename(rollbackPath, grindTargetPath);
+          } catch (rollbackError) {
+            await unlink(rollbackPath).catch(() => {});
+            throw rollbackError;
+          }
+        }
+        observationConfigCache.delete(`grind:${Number(account.accountId)}`);
+      }
+      throw error;
     }
+  };
+
+  if (plan.mode === 'UNREACHABLE') {
+    console.warn(`WEB_RELOCATION_UNREACHABLE char=${charId} map=${mapId} reason=${plan.reason}`);
+    throw new HttpError(409, RELOCATION_REASON.FARM_ROUTE_UNAVAILABLE);
+  }
+  if (plan.mode === 'ALREADY_AT_DESTINATION') {
     pendingRelocations.delete(charId);
     await clearPersistedRelocation(account);
-    await persistGrindTarget();
-    const command = await queueOwnershipCommand(
-      account,
-      charId,
-      { action: 'start_farm', expectedRevision: Number(controller.revision) },
-      {
+    // The current map can equal the newly selected target while an old farm
+    // session is still active. Native start_farm accepts only PERSISTENT_IDLE;
+    // reuse the existing stop/idle/start coordinator without a navigation leg.
+    if (controller.agentMode !== 'PERSISTENT_IDLE') {
+      const command = await dispatchWithIntent(
+        () => queueOwnershipCommand(account, charId, {
+          action: 'stop_farm', expectedRevision: Number(controller.revision),
+        }),
+        true,
+      );
+      pendingRelocations.set(charId, {
+        accountId: Number(account.accountId), charId, targetMap: mapId,
+        stage: 'WAIT_START_FARM', attempts: 0, busy: false,
+        deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+      });
+      return {
+        policy: plan.policy,
+        route: null,
+        reason: plan.reason,
         targetMap: mapId,
-        lootEnabled: true,
-        survivalEnabled: true,
-        deathRecoveryEnabled: true,
-      },
+        command,
+        grindTarget,
+      };
+    }
+    const command = await dispatchWithIntent(
+      () => queueOwnershipCommand(
+        account,
+        charId,
+        { action: 'start_farm', expectedRevision: Number(controller.revision) },
+        {
+          targetMap: mapId,
+          lootEnabled: true,
+          survivalEnabled: true,
+          deathRecoveryEnabled: true,
+        },
+      ),
+      true,
     );
+    // A queued command is not an authoritative farm transition. Keep the
+    // durable intent and let the same coordinator confirm AUTO_FARM.
+    pendingRelocations.set(charId, {
+      accountId: Number(account.accountId), charId, targetMap: mapId,
+      stage: 'WAIT_FARM', commandId: command.commandId,
+      attempts: 0, busy: false,
+      deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+    });
     return {
       policy: plan.policy,
       route: null,
@@ -2946,35 +3684,60 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
     };
   }
 
-  await persistGrindTarget();
-  await writePersistedRelocation(account, mapId);
+  const directStep = plan.steps.find((step) => step.kind === 'DIRECT_TO_TARGET');
+  const isSimpleDirect = plan.mode === 'DIRECT' && directStep &&
+    plan.steps.length === 2;
+  if (isSimpleDirect) {
+    const farmActive = Boolean(controller.agentMode) && controller.agentMode !== 'PERSISTENT_IDLE';
+    const command = await dispatchWithIntent(farmActive
+      ? () => queueOwnershipCommand(account, charId, {
+          action: 'stop_farm', expectedRevision: Number(controller.revision),
+        })
+      : null, true);
+    pendingRelocations.set(charId, {
+      accountId: Number(account.accountId), charId, targetMap: mapId,
+      route: directStep.route, stage: 'WAIT_IDLE', attempts: 0,
+      busy: false,
+      deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(directStep.route.length),
+    });
+    return { policy: plan.policy, route: directStep.route, targetMap: mapId, command, grindTarget };
+  }
+
   const farmActive =
     Boolean(controller.agentMode) && controller.agentMode !== 'PERSISTENT_IDLE';
-  let command = null;
-  if (farmActive) {
-    command = await queueOwnershipCommand(account, charId, {
-      action: 'stop_farm',
-      expectedRevision: Number(controller.revision),
-    });
-  }
+  const command = await dispatchWithIntent(farmActive
+    ? () => queueOwnershipCommand(account, charId, {
+        action: 'stop_farm', expectedRevision: Number(controller.revision),
+      })
+    : null, true);
   pendingRelocations.set(charId, {
     accountId: Number(account.accountId),
     charId,
     targetMap: mapId,
-    route: plan.route,
-    stage: 'WAIT_IDLE',
+    route: null,
+    stage: 'RELOCATION',
+    relocationPlan: plan,
+    kafraContext: kafraContextForPlan(plan),
+    relocationProgress: createRelocationProgress(),
+    commandIndexByStage: {},
+    commandPending: false,
+    commandRevision: null,
     attempts: 0,
     busy: false,
     // Use the ALREADY RESOLVED route length; never re-plan a second route.
     deadline:
       Date.now() +
       coordinatorDeadlineMsForRouteSteps(
-        Array.isArray(plan.route) ? plan.route.length : 1,
+        Math.max(1, plan.steps.reduce((count, step) =>
+          count + (Array.isArray(step.route) ? step.route.length : 1), 0)),
       ),
   });
   return {
     policy: plan.policy,
-    route: plan.route,
+    route: directStep?.route ?? null,
+    mode: plan.mode,
+    routeCost: plan.routeCost,
+    edgeTypes: plan.edgeTypes,
     targetMap: mapId,
     command,
     grindTarget,
@@ -2994,6 +3757,14 @@ async function getOwnershipCommand(account, charId, commandId) {
   );
   const command = parseOwnershipCommandRow(output);
   if (!command) throw new HttpError(404, 'command_not_found');
+  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell') {
+    const receiptHex = await sql(
+      `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
+    );
+    try {
+      command.receipt = parseMerchantReceipt(JSON.parse(decodeHexText(receiptHex)));
+    } catch { command.receipt = null; }
+  }
   return command;
 }
 
@@ -3048,7 +3819,10 @@ async function queueOwnershipCommand(
       throw new HttpError(422, 'invalid_transition');
     const skillEnabled = body.skillEnabled === true;
     const skillId = Number(body.skillId ?? 0);
-    if (skillEnabled && (!Number.isSafeInteger(skillId) || skillId <= 0 || skillId > 65535))
+    // A character's ordered attackSkillSlots may provide the skill ID after
+    // authenticated config resolution below. Legacy one-skill requests still
+    // require a valid ID before dispatch.
+    if (skillEnabled && (!Number.isSafeInteger(skillId) || skillId < 0 || skillId > 65535))
       throw new HttpError(422, 'invalid_transition');
     payloadObject = {
       targetMap,
@@ -3058,6 +3832,13 @@ async function queueOwnershipCommand(
       survivalEnabled: body.survivalEnabled === true,
       deathRecoveryEnabled: body.deathRecoveryEnabled === true,
     };
+  } else if (action === 'configure_supply_policy') {
+    if (!nativeSupplyPolicyCommandEnabled)
+      throw new HttpError(501, 'CAPABILITY_NOT_NATIVE');
+    payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
+  } else if (action === 'resume_paid_farm_switch') {
+    // Only the server-side paid-arrival recovery path may construct this.
+    throw new HttpError(422, 'invalid_transition');
   } else if (action === 'start_navigation') {
     if (!Array.isArray(body.route) || body.route.length < 1 || body.route.length > 16)
       throw new HttpError(422, 'invalid_transition');
@@ -3232,6 +4013,32 @@ async function queueOwnershipCommand(
       payloadObject.itemId = itemId;
       payloadObject.quantity = quantity;
     }
+    if (action === 'service_shop_buy' || action === 'service_shop_sell') {
+      const snapshot = await readMerchantSnapshot(account);
+      if (!snapshot.consistent || !snapshot.available)
+        throw new HttpError(409, snapshot.reason || 'MERCHANT_CATALOG_UNAVAILABLE');
+      if (snapshot.revision !== expectedRevision)
+        throw new HttpError(409, 'stale_revision');
+      if (!snapshot.shops.some((shop) => shop.npcName === npcName &&
+          shop.targetMap === targetMap &&
+          (action === 'service_shop_buy'
+            ? shop.buy.some((row) => row.itemId === payloadObject.itemId &&
+                quantity <= row.maxQuantityPerCommand)
+            : shop.sell.some((row) => row.itemId === payloadObject.itemId &&
+                row.inventoryIndex === Number(body.inventoryIndex) &&
+                row.inventoryGeneration === Number(body.inventoryGeneration) &&
+                quantity <= row.amount))))
+        throw new HttpError(409, 'MERCHANT_SELECTION_STALE');
+      if (action === 'service_shop_sell') {
+        const inventoryIndex = Number(body.inventoryIndex);
+        const inventoryGeneration = Number(body.inventoryGeneration);
+        if (!Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 ||
+            !Number.isSafeInteger(inventoryGeneration) || inventoryGeneration < 1)
+          throw new HttpError(422, 'invalid_payload');
+        payloadObject.inventoryIndex = inventoryIndex;
+        payloadObject.inventoryGeneration = inventoryGeneration;
+      }
+    }
     if (action === 'service_save_point' || action === 'service_transport') {
       const destinationMap = String(body.destinationMap ?? '');
       const destinationX = Number(body.destinationX);
@@ -3245,41 +4052,14 @@ async function queueOwnershipCommand(
       payloadObject.destinationY = destinationY;
     }
   }
-  // GLOBAL_SUPPLY generic relocation delivery: resolve the canonical supply legs
-  // with the SAME server-side resolver used by the Player Web start_navigation
-  // path and deliver them on the start_farm command. The farm map is only the
-  // origin; there is no per-farm route table and no second planner. Farming on
-  // the service map itself needs no farm-origin leg. A missing service leg is an
-  // explicit blocker because Native requires it after authoritative Save Point.
-  if (action === 'start_farm' && payloadObject.targetMap) {
-    const farmMap = String(payloadObject.targetMap);
-    const graph = await serverAgentWarpGraph();
-    const savePoint = await readCharacterSavePoint(account.accountId);
-    const supplyServiceRoute = savePoint
-      ? buildTerminalRoute(
-          graph,
-          savePoint.map,
-          SUPPLY_SERVICE_MAP,
-          SUPPLY_SERVICE_X,
-          SUPPLY_SERVICE_Y,
-        )
-      : null;
-    if (!supplyServiceRoute)
-      throw new HttpError(409, 'supply_route_unavailable');
-    payloadObject.supplyServiceRoute = supplyServiceRoute;
-    if (farmMap !== SUPPLY_SERVICE_MAP) {
-      const outbound = planWebRelocation(graph, farmMap, SUPPLY_SERVICE_MAP);
-      const inbound = planWebRelocation(graph, SUPPLY_SERVICE_MAP, farmMap);
-      if (!outbound?.route || !inbound?.route)
-        throw new HttpError(409, 'supply_route_unavailable');
-      const supplyRouteOut = outbound.route.map((step, index) =>
-        index === outbound.route.length - 1 && !step.portalTo && step.map === SUPPLY_SERVICE_MAP
-          ? { ...step, x: SUPPLY_SERVICE_X, y: SUPPLY_SERVICE_Y }
-          : step,
-      );
-      payloadObject.supplyRouteOut = supplyRouteOut;
-      payloadObject.supplyRouteBack = inbound.route;
-    }
+  if (action === 'start_farm') {
+    // IDLE prepare and ordinary farm start share this exact character policy.
+    payloadObject = await buildCanonicalFarmRules(account, payloadObject);
+  if (nativeSupplyPolicyCommandEnabled &&
+      (action === 'stop_farm' && payloadObject.nextFarmMap ||
+      action === 'world_map_teleport' && payloadObject.kind === 'farm')
+      )
+    payloadObject.supplyPolicy = await loadNativeSupplyPolicy(account);
   }
   const payload = JSON.stringify(payloadObject);
   const payloadHash = createHash('sha256')
@@ -3375,6 +4155,31 @@ await sql(`CREATE TABLE IF NOT EXISTS web_accounts (
   password_salt CHAR(32) NOT NULL,
   password_hash CHAR(128) NOT NULL,
   migrated_at BIGINT UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`CREATE TABLE IF NOT EXISTS account_external_identity (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  account_id INT UNSIGNED NOT NULL,
+  provider VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  provider_user_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  display_name VARCHAR(128) NOT NULL,
+  avatar_url VARCHAR(512) NULL,
+  linked_at BIGINT UNSIGNED NOT NULL,
+  last_login_at BIGINT UNSIGNED NULL,
+  UNIQUE KEY uq_external_provider_user (provider,provider_user_id),
+  UNIQUE KEY uq_external_account_provider (account_id,provider)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`CREATE TABLE IF NOT EXISTS web_oauth_state (
+  state_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  browser_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  session_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  provider VARCHAR(32) NOT NULL,
+  intent ENUM('LOGIN','LINK') NOT NULL,
+  account_id INT UNSIGNED NULL,
+  redirect_uri VARCHAR(512) NOT NULL,
+  created_at BIGINT UNSIGNED NOT NULL,
+  expires_at BIGINT UNSIGNED NOT NULL,
+  consumed_at BIGINT UNSIGNED NULL,
+  KEY ix_oauth_state_expiry (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_account_flags (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
@@ -3875,9 +4680,8 @@ function publicErrorMessage(error) {
     ? message
     : '伺服器操作失敗';
 }
-function requestBody(request) {
+function requestBody(request, maximum = 8192) {
   return new Promise((resolve, reject) => {
-    const maximum = 8192;
     const declared = Number(request.headers['content-length'] ?? 0);
     if (declared > maximum) {
       reject(new HttpError(413, '請求內容過大'));
@@ -7319,9 +8123,9 @@ async function readGrindTarget(account) {
   }
 }
 
-async function readCharacterSavePoint(accountId) {
+async function readCharacterSavePoint(accountId, charId = null) {
   const output = await sql(
-    `SELECT save_map,save_x,save_y FROM \`char\` WHERE account_id=${Number(accountId)} AND char_num=0 LIMIT 1;`,
+    `SELECT save_map,save_x,save_y FROM \`char\` WHERE account_id=${Number(accountId)} AND ${Number.isSafeInteger(Number(charId)) && Number(charId) > 0 ? `char_id=${Number(charId)}` : 'char_num=0'} LIMIT 1;`,
   );
   if (!output) return null;
   const [map, xText, yText] = output.split('\t'),
@@ -7439,6 +8243,8 @@ async function saveGrindTarget(account, requestedMapId) {
   const eligibility = farmMapEligibility(mapId);
   if (!eligibility.map) throw new HttpError(400, 'farm_target_unresolved');
   if (!eligibility.farmable) throw new HttpError(409, 'farm_map_not_farmable');
+  if (!eligibility.farmSelectionAvailable)
+    throw new HttpError(409, 'farm_map_not_released');
   const map = eligibility.map;
 
   const id = await ensureWorker(account);
@@ -7757,6 +8563,104 @@ async function saveSupplyCycle(account, input) {
   await queueCharacterCommand(account, 'supply_cycle_reload', '1');
   return settings;
 }
+
+const nativeSupplyConfigPaths = [
+  'supply.enabled', 'supply.services.buy.enabled', 'supply.services.buy.rules',
+];
+const configOnlyExecution = () => ({ applied: false, controller: 'CONFIG_ONLY',
+  reason: 'CONFIG_ONLY_NO_EXECUTOR_COMMAND' });
+
+async function nativeSupplyConfigExecution(account, config) {
+  if (!nativeSupplyPolicyCommandEnabled) return configOnlyExecution();
+  const charId = Number(account.characterId);
+  const controller = await readCharacterControllerStatus(account, charId,
+    { includeFarmTarget: false });
+  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
+    return { ...configOnlyExecution(), reason: 'NATIVE_SUPPLY_POLICY_UNAVAILABLE' };
+  const ownership = await getOwnershipStatus(account, charId).catch(() => null);
+  if (!ownership)
+    return { ...configOnlyExecution(), reason: 'SUPPLY_STATE_UNAVAILABLE' };
+  const activePolicy = ownership.agentMode === 'AUTO_FARM'
+    ? ownership.targetRules?.supplyPolicy : null;
+  const applied = activePolicy != null &&
+    JSON.stringify(activePolicy) === JSON.stringify(nativeSupplyPolicy(config));
+  return { applied, editable: true, controller: SERVER_AGENT_OWNER,
+    reason: applied ? null : ownership.agentMode === 'PERSISTENT_IDLE'
+      ? 'SAVED_FOR_NEXT_FARM' : 'POLICY_NOT_YET_CONFIRMED', capabilities: Object.fromEntries(
+      nativeSupplyConfigPaths.map((path) => [path, 'SUPPORTED'])) };
+}
+
+async function configureSavedNativeSupplyPolicy(account, execution) {
+  if (!execution.editable) return execution;
+  try {
+    const charId = Number(account.characterId);
+    const state = await readAgentStateRow(charId);
+    if (!state || state.accountId !== Number(account.accountId))
+      return { ...execution, reason: 'SUPPLY_STATE_UNAVAILABLE' };
+    const command = await queueOwnershipCommand(account, charId,
+      { action: 'configure_supply_policy', expectedRevision: state.revision });
+    const settled = await waitForResetCommand(account, charId, command.commandId);
+    return { ...execution, applied: settled.status === 'CONFIRMED',
+      reason: settled.status === 'CONFIRMED' ? null :
+        settled.reasonCode || `SUPPLY_POLICY_${settled.status}`,
+      command: settled };
+  } catch (error) {
+    return { ...execution, reason: error?.message || 'SUPPLY_POLICY_UNAVAILABLE' };
+  }
+}
+
+// Character-scoped config is the durable source. The native command applies
+// supply policy to a resident agent only after the deployment gate is enabled.
+async function readPlayerConfig(account) {
+  if (!account?.characterId) throw new HttpError(409, '請先建立角色');
+  const result = await loadCanonicalConfig({
+    instancesRoot,
+    accountId: account.accountId,
+    characterId: account.characterId,
+    persistMigration: true,
+  });
+  return {
+    config: result.config,
+    migration: result.migration,
+    source: result.source,
+    schemaVersion: result.config.version,
+    adapter: canonicalToOpenKorePreview(result.config),
+    execution: await nativeSupplyConfigExecution(account, result.config),
+  };
+}
+
+async function savePlayerConfig(account, body) {
+  if (!account?.characterId) throw new HttpError(409, '請先建立角色');
+  const config = body?.config;
+  const errors = validateCanonicalConfig(config);
+  if (errors.length) {
+    const exception = new HttpError(422, '設定驗證失敗');
+    exception.details = errors;
+    throw exception;
+  }
+  if (nativeSupplyPolicyCommandEnabled) {
+    try { nativeSupplyPolicy(config); }
+    catch { throw new HttpError(422, 'SUPPLY_POLICY_UNAVAILABLE'); }
+  }
+  const result = await saveCanonicalConfig({
+    instancesRoot,
+    accountId: account.accountId,
+    characterId: account.characterId,
+    config,
+    expectedRevision: body?.expectedRevision,
+  });
+  const execution = await configureSavedNativeSupplyPolicy(account,
+    await nativeSupplyConfigExecution(account, result.config));
+  return {
+    config: result.config,
+    migration: result.migration,
+    source: result.source,
+    schemaVersion: result.config.version,
+    adapter: canonicalToOpenKorePreview(result.config),
+    execution,
+  };
+}
+
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
@@ -7888,70 +8792,103 @@ async function queueServerAgentNpcDialog(account, input = {}) {
   throw new HttpError(422, 'invalid_transition');
 }
 
-// SERVER_AGENT status reset. This does NOT reset anything itself: it opens the
-// configured native Reset Girl NPC script over the same dialog bridge. The
-// native script owns the stat cost, the Zeny check and the actual ResetStatus,
-// and the player then chooses the menu option explicitly (no autonomous
-// irreversible selection).
-//
-// Before starting navigation we precheck the authoritative read-model Zeny
-// against the canonical server-side reset cost. This is UX only: it must never
-// become a replacement authority, so the native script still revalidates and
-// deducts. If the read model or descriptor is unavailable we fail closed rather
-// than start a travel/service flow we cannot precheck.
-async function queueServerAgentStatusReset(account, input = {}) {
+const characterResetCooldownSeconds = 8 * 60 * 60;
+async function readCharacterResetCooldowns(charId) {
+  const id = Number(charId);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new HttpError(409, 'character_required');
+  const output = await sql(
+    `SELECT FLOOR(UNIX_TIMESTAMP()),` +
+    `COALESCE(MAX(CASE WHEN \`key\`='last_stat_reset_at' THEN value END),0),` +
+    `COALESCE(MAX(CASE WHEN \`key\`='last_skill_reset_at' THEN value END),0) ` +
+    `FROM char_reg_num WHERE char_id=${id} AND \`index\`=0 ` +
+    `AND \`key\` IN ('last_stat_reset_at','last_skill_reset_at');`,
+  );
+  const [nowText, statText, skillText] = String(output ?? '').split('\t');
+  const serverNow = Number(nowText);
+  if (!Number.isSafeInteger(serverNow) || serverNow <= 0)
+    throw new HttpError(503, 'reset_cooldown_unavailable');
+  const state = (valueText) => {
+    const lastResetAt = Number(valueText ?? 0);
+    const availableAt = lastResetAt > 0
+      ? lastResetAt + characterResetCooldownSeconds : 0;
+    return {
+      lastResetAt,
+      availableAt,
+      remainingSeconds: Math.max(0, availableAt - serverNow),
+      available: availableAt <= serverNow,
+    };
+  };
+  return {
+    cost: 0,
+    cooldownSeconds: characterResetCooldownSeconds,
+    scope: 'CHARACTER',
+    serverNow,
+    stat: state(statText),
+    skill: state(skillText),
+  };
+}
+
+async function waitForResetCommand(account, charId, commandId) {
+  const deadline = Date.now() + 12000;
+  let command;
+  do {
+    command = await getOwnershipCommand(account, charId, commandId);
+    if (command.status === 'CONFIRMED' || command.status === 'REJECTED' ||
+        command.status === 'CANCELLED') return command;
+    await sleep(200);
+  } while (Date.now() < deadline);
+  return command;
+}
+
+async function queueCharacterReset(account, type, commandId) {
   const charId = Number(account.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0)
     throw new HttpError(409, 'character_required');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-  const [live, serviceConfig] = await Promise.all([
-    readPersistentAgentLiveStatusView(charId),
-    readServerAgentServiceConfig(),
-  ]);
-  if (!live?.available || !live.fresh)
-    throw new HttpError(503, 'agent_status_unavailable');
-  if (!serviceConfig || !Number.isFinite(serviceConfig.resetStatCost))
-    throw new HttpError(503, 'reset_service_config_unavailable');
-  const currentZeny = Number(live.zeny);
-  const resetCost = Number(serviceConfig.resetStatCost);
-  if (currentZeny < resetCost) {
-    // Explicit player-facing insufficient-funds result. No command is enqueued,
-    // so no navigation and no NPC service start.
-    return {
-      status: 'INSUFFICIENT_ZENY',
-      accepted: false,
-      rejected: true,
-      resetPrecheckResult: 'INSUFFICIENT_ZENY',
-      navigationStarted: false,
-      npcServiceStarted: false,
-      currentZeny,
-      resetCost,
-      currency: serviceConfig.resetCostCurrency || 'zeny',
-      resetNpc: serviceConfig.resetNpc,
-      resetNpcMap: serviceConfig.resetNpcMap,
-    };
-  }
-  const command = await queueOwnershipCommand(account, charId, {
-    action: 'service_status_reset',
-    expectedRevision: Number(stateRow.revision),
-    commandId: input.commandId,
+  if (type !== 'stat' && type !== 'skill')
+    throw new HttpError(422, 'invalid_reset_type');
+  if (!commandIdPattern.test(commandId))
+    throw new HttpError(422, 'invalid_command_id');
+  return withStatCommandLock(charId, async () => {
+    let prior = null;
+    try {
+      prior = await getOwnershipCommand(account, charId, commandId);
+    } catch (error) {
+      if (!(error instanceof HttpError) || error.statusCode !== 404) throw error;
+    }
+    const action = type === 'stat' ? 'reset_character_stat' : 'reset_character_skill';
+    if (prior) {
+      if (prior.action !== action) throw new HttpError(409, 'idempotency_conflict');
+      return { command: await waitForResetCommand(account, charId, commandId),
+        cooldowns: await readCharacterResetCooldowns(charId) };
+    }
+    const controller = await readCharacterControllerStatus(account, charId, {
+      includeFarmTarget: false,
+    });
+    if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
+      throw new HttpError(409, 'server_agent_required');
+    const cooldowns = await readCharacterResetCooldowns(charId);
+    if (!cooldowns[type].available)
+      throw new HttpError(409, 'reset_cooldown_active');
+    let state = await readAgentStateRow(charId);
+    if (!state) throw new HttpError(503, 'agent_state_unavailable');
+    if (state.agentMode !== 'PERSISTENT_IDLE') {
+      const stop = await queueOwnershipCommand(account, charId, {
+        action: 'stop_farm', expectedRevision: Number(state.revision),
+      });
+      const stopped = await waitForResetCommand(account, charId, stop.commandId);
+      if (stopped.status !== 'CONFIRMED')
+        throw new HttpError(409, 'reset_safe_stop_failed');
+      state = await readAgentStateRow(charId);
+      if (!state || state.agentMode !== 'PERSISTENT_IDLE')
+        throw new HttpError(409, 'reset_safe_stop_failed');
+    }
+    const command = await queueOwnershipCommand(account, charId, {
+      action, expectedRevision: Number(state.revision), commandId,
+    });
+    return { command: await waitForResetCommand(account, charId, command.commandId),
+      cooldowns: await readCharacterResetCooldowns(charId) };
   });
-  return {
-    commandId: command.commandId,
-    accepted: true,
-    rejected: false,
-    reason: null,
-    source: 'persistent_agent',
-    statusReset: 'NATIVE_RESET_GIRL_DIALOG_OPEN',
-    resetPrecheckResult: 'OK',
-    navigationStarted: true,
-    npcServiceStarted: true,
-    currentZeny,
-    resetCost,
-    currency: serviceConfig.resetCostCurrency || 'zeny',
-    command,
-  };
 }
 
 async function allocateStatusPoint(account, statName, input = {}) {
@@ -8048,12 +8985,6 @@ async function allocateStatusPoint(account, statName, input = {}) {
     });
   });
 }
-async function resetStatusPoints(account) {
-  const snapshot = await currentStatusSnapshot(instanceId(account.accountId));
-  if (!snapshot) throw new Error('角色目前不在線上');
-  return await queueCharacterCommand(account, 'reset_stats', '1');
-}
-
 async function queueSkillAutomation(account, input) {
   const mode = String(input.mode ?? ''),
     enabled = input.enabled === true;
@@ -8955,6 +9886,14 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    if (await discordRouteHandler(url, request, response)) return;
+    if (
+      mutationMethods.has(request.method ?? 'GET') &&
+      Number(request.headers['content-length'] ?? 0) > 8192 &&
+      url.pathname !== '/api/config'
+    ) {
+      await requestBody(request);
+    }
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
@@ -9019,6 +9958,11 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, assets, {
         etag: `"${assets.version}"`,
         'cache-control': 'private, max-age=60, must-revalidate',
+      });
+    }
+    if (url.pathname === '/api/farm-map-availability' && request.method === 'GET') {
+      return json(response, 200, await playerWorldMapAvailability(account), {
+        'cache-control': 'private, no-store',
       });
     }
     if (url.pathname === '/api/internal/probe') {
@@ -9089,6 +10033,22 @@ async function handleDashboardRequest(request, response) {
         ...(await webExperienceTelemetry.snapshot({ window })),
         telemetryStatus: webExperienceTelemetry.status(),
       });
+    }
+    if (url.pathname === '/api/admin/web-experience/observatory') {
+      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      const snapshot = playerWebObservatory.snapshot({ windowMs: 15 * 60_000 });
+      const activeSessions = webPresenceSummary().viewers;
+      const production = process.env.WEB_DEPLOYMENT_GIT_SHA ?? process.env.GIT_SHA ?? 'CURRENT';
+      return json(response, 200, {
+        ...snapshot,
+        activeSessions,
+        production,
+        report: buildObservatoryReport(snapshot, {
+          production,
+          activeSessions,
+        }),
+      }, { 'cache-control': 'private, no-store' });
     }
     const webExperienceActionMatch = url.pathname.match(
       /^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$/,
@@ -9218,9 +10178,17 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await sessionAccount(request);
+    if (url.pathname === '/api/merchant' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readMerchantSnapshot(account));
+    }
     if (url.pathname === '/api/session') {
+      const discord = await discordAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
+      const character = entryView && account?.characterId
+        ? await queryCharacter(account.accountId)
+        : null;
       const equipment = !entryView && account?.characterId
         ? await queryEquipment(account.characterId)
         : [];
@@ -9240,14 +10208,40 @@ async function handleDashboardRequest(request, response) {
               adminSurface: true,
             }
           : null,
+        ...(entryView ? { character } : {}),
         ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
         combatSse: entryView ? null : await combatSseStateForAccount(account, null),
 
         webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
+        discord,
       });
     }
     if (!account) return json(response, 401, { error: '請先登入' });
+    const discord = discordAccountAuth.requiresAccessCheck
+      ? await discordAccountAuth.view(account)
+      : { accessGate: null };
+    if (
+      discord.accessGate &&
+      !['/api/session', '/api/account/discord', '/api/account/discord/link'].includes(url.pathname)
+    )
+      return json(response, 403, {
+        error: discord.accessGate,
+        code: discord.accessGate,
+      });
+    if (url.pathname === '/api/config' && request.method === 'GET')
+      return json(response, 200, await readPlayerConfig(account));
+    if (url.pathname === '/api/config' && request.method === 'PUT') {
+      try {
+        return json(response, 200, await savePlayerConfig(account, await requestBody(request, 262144)));
+      } catch (error) {
+        if (error?.code === 'CONFIG_REVISION_CONFLICT')
+          return json(response, 409, { error: error.code, config: error.current });
+        if (error?.details)
+          return json(response, 422, { error: error.message, details: error.details });
+        throw error;
+      }
+    }
     const persistentLifeLatestMatch = url.pathname.match(
       /^\/api\/ro\/agents\/(\d+)\/persistent-life\/latest$/,
     );
@@ -9349,11 +10343,16 @@ async function handleDashboardRequest(request, response) {
       // legacy event object is still accepted. The batch is bounded so a hostile
       // or buggy client cannot amplify one request into unbounded work.
       const events = Array.isArray(body?.events) ? body.events.slice(0, 64) : [body];
+      const observatoryEvents = events.filter((event) => event?.kind === 'WEB_OBSERVABILITY');
+      const legacyEvents = events.filter((event) => event?.kind !== 'WEB_OBSERVABILITY');
+      const observatoryAccepted = webExperienceTelemetry.isEligible(identity)
+        ? playerWebObservatory.ingestBatch(observatoryEvents).filter((result) => result.ok).length
+        : 0;
       let accepted = 0;
       let rejected = 0;
       let lastResult = { accepted: false, reason: 'NO_EVENTS' };
       const eligible = webExperienceTelemetry.isEligible(identity);
-      for (const event of events) {
+      for (const event of legacyEvents) {
         try {
           lastResult = webExperienceTelemetry.record(event, identity);
         } catch {
@@ -9373,6 +10372,7 @@ async function handleDashboardRequest(request, response) {
         ok: accepted > 0,
         accepted,
         rejected,
+        observatoryAccepted,
         telemetry: lastResult,
       });
     }
@@ -10456,25 +11456,36 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      // P2-OPENKORE-EXIT-MAINLINE row 33: supply configuration is persisted to
-      // OpenKore control files and applied via a `supply_cycle_reload` `.cmd`.
-      // The Persistent Agent supply subsystem (P2B) is configured server-side and
-      // exposes no per-account native supply-config command, so production fails
-      // closed instead of writing OpenKore config/.cmd. SERVER_AGENT => capability
-      // gap; legacy OPENKORE => migration required.
+      // The old supply form now updates the same character-scoped policy as
+      // /api/config. The native command remains gated until its deployment is
+      // accepted; the legacy OpenKore control files are never written here.
       if (runtimeMode !== 'isolated-test') {
         const scCharId = Number(account.characterId);
         const scController = await readCharacterControllerStatus(account, scCharId, {
           includeFarmTarget: false,
         });
-        if (
-          scController?.available &&
-          scController.controller === SERVER_AGENT_OWNER
-        )
-          return json(response, 501, {
-            error: 'CAPABILITY_NOT_NATIVE',
-            code: 'CAPABILITY_NOT_NATIVE',
-          });
+        if (scController?.available && scController.controller === SERVER_AGENT_OWNER) {
+          if (!nativeSupplyPolicyCommandEnabled)
+            return json(response, 501, {
+              error: 'CAPABILITY_NOT_NATIVE', code: 'CAPABILITY_NOT_NATIVE',
+            });
+          const settings = normalizeSupplyCycle(body);
+          const current = await loadCanonicalConfig({ instancesRoot,
+            accountId: account.accountId, characterId: scCharId,
+            persistMigration: true });
+          const config = applySupplyCycleSettings(current.config, settings);
+          try {
+            const saved = await savePlayerConfig(account, { config,
+              expectedRevision: current.config.revision });
+            return json(response, saved.execution.applied ? 200 : 202, {
+              supplyCycle: settings, config: saved.config,
+              execution: saved.execution });
+          } catch (error) {
+            if (error?.code === 'CONFIG_REVISION_CONFLICT')
+              return json(response, 409, { error: error.code, config: error.current });
+            throw error;
+          }
+        }
         return json(response, 409, {
           error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
           code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
@@ -10501,7 +11512,7 @@ async function handleDashboardRequest(request, response) {
         return json(
           response,
           202,
-          await queueServerAgentRelocation(account, controllerStatus, body.mapId),
+          await queuePlayerWorldMapTeleport(account, controllerStatus, body.mapId, 'farm'),
         );
       if (
         !controllerStatus.available &&
@@ -10522,6 +11533,37 @@ async function handleDashboardRequest(request, response) {
       return json(response, 202, {
         grindTarget: await saveGrindTarget(account, body.mapId),
       });
+    }
+    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {
+      if (!account.characterId)
+        return json(response, 409, { error: '請先建立角色' });
+      const body = await requestBody(request);
+      const controller = await readCharacterControllerStatus(account,
+        Number(account.characterId), { includeFarmTarget: false });
+      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
+        return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
+      return json(response, 202,
+        await queuePlayerWorldMapTeleport(account, controller, body.mapId, 'town'));
+    }
+    if (url.pathname === '/api/saved-town' && request.method === 'POST') {
+      if (!account.characterId)
+        return json(response, 409, { error: '請先建立角色' });
+      const body = await requestBody(request);
+      const mapId = String(body.mapId ?? '');
+      const town = worldMapTeleportCatalog.get(mapId);
+      if (!town || town.kind !== 'town' || !town.townTeleportAvailable)
+        throw new HttpError(409, 'TOWN_DESTINATION_REQUIRED');
+      const controller = await readCharacterControllerStatus(account,
+        Number(account.characterId), { includeFarmTarget: false });
+      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER ||
+          controller.agentMode !== 'PERSISTENT_IDLE' || !controller.liveStatus?.fresh)
+        throw new HttpError(409, 'SERVER_AGENT_IDLE_REQUIRED');
+      if (controller.liveStatus.map !== mapId)
+        throw new HttpError(409, 'SAVED_TOWN_REQUIRES_PRESENCE');
+      const command = await queueOwnershipCommand(account, Number(account.characterId),
+        { action: 'set_saved_town', expectedRevision: Number(controller.revision) },
+        { targetMap: mapId });
+      return json(response, 202, { command, targetMap: mapId });
     }
     if (url.pathname === '/api/job-change' && request.method === 'POST') {
       if (!account.characterId)
@@ -10652,86 +11694,27 @@ async function handleDashboardRequest(request, response) {
       const infoCharId = Number(account.characterId);
       if (!Number.isSafeInteger(infoCharId) || infoCharId <= 0)
         return json(response, 409, { error: 'character_required' });
-      const controllerStatus = await readCharacterControllerStatus(
-        account,
-        infoCharId,
-        { includeFarmTarget: false },
-      );
-      if (!controllerStatus.available)
-        return json(response, 503, { error: 'agent_status_unavailable' });
-      if (controllerStatus.controller !== SERVER_AGENT_OWNER)
-        return json(response, 200, { available: false, source: 'openkore' });
-      const [live, serviceConfig] = await Promise.all([
-        readPersistentAgentLiveStatusView(infoCharId),
-        readServerAgentServiceConfig(),
-      ]);
-      if (!live?.available || !live.fresh)
-        return json(response, 503, { error: 'agent_status_unavailable' });
-      if (!serviceConfig)
-        return json(response, 503, { error: 'reset_service_config_unavailable' });
-      const currentZeny = Number(live.zeny);
-      const resetCost = Number(serviceConfig.resetStatCost);
-      return json(response, 200, {
-        available: true,
-        source: 'persistent_agent',
-        resetNpc: serviceConfig.resetNpc,
-        resetNpcMap: serviceConfig.resetNpcMap,
-        resetCost,
-        currentZeny,
-        currency: serviceConfig.resetCostCurrency || 'zeny',
-        insufficient: currentZeny < resetCost,
-      });
+      return json(response, 200, await readCharacterResetCooldowns(infoCharId));
     }
-    if (url.pathname === '/api/status-reset' && request.method === 'POST') {
-      const resetCharId = Number(account.characterId);
-      if (Number.isSafeInteger(resetCharId) && resetCharId > 0) {
-        const controllerStatus = await readCharacterControllerStatus(
-          account,
-          resetCharId,
-          { includeFarmTarget: false },
-        );
-        if (
-          controllerStatus.available &&
-          controllerStatus.controller === SERVER_AGENT_OWNER
-        ) {
-          // Product policy: status reset is the native Reset Girl service. The
-          // precheck reads the authoritative read model Zeny and the canonical
-          // server-side reset cost; if Zeny is insufficient we return an explicit
-          // player-facing result WITHOUT enqueuing, so neither navigation nor the
-          // NPC service starts. The native script still owns the final
-          // revalidation and deduction.
-          const result = await queueServerAgentStatusReset(account, {});
-          if (result.status === 'INSUFFICIENT_ZENY')
-            return json(response, 409, {
-              error: `Zeny 不足：目前 ${result.currentZeny} ${result.currency}，需要 ${result.resetCost} ${result.currency}`,
-              code: 'INSUFFICIENT_ZENY',
-              resetPrecheckResult: 'INSUFFICIENT_ZENY',
-              navigationStarted: false,
-              npcServiceStarted: false,
-              currentZeny: result.currentZeny,
-              resetCost: result.resetCost,
-              currency: result.currency,
-              resetNpc: result.resetNpc,
-              resetNpcMap: result.resetNpcMap,
-            });
-          return json(response, 202, result);
-        }
-        if (
-          !controllerStatus.available &&
-          controllerStatus.unavailableReason === 'agent_status_unavailable'
-        )
-          return json(response, 503, {
-            error: '系統狀態暫時無法讀取，已停止操作以保護角色',
-          });
-      }
-      // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
-      // .cmd for status reset. Legacy OPENKORE gets a migration-required refusal.
-      if (runtimeMode !== 'isolated-test')
-        return json(response, 409, {
-          error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-          code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-        });
-      return json(response, 202, await resetStatusPoints(account));
+    if (url.pathname === '/api/character-reset' && request.method === 'POST') {
+      const body = await requestBody(request);
+      const type = String(body.type ?? '');
+      const commandId = String(body.commandId ?? '').toLowerCase();
+      const result = await queueCharacterReset(account, type, commandId);
+      return json(response, result.command.status === 'CONFIRMED' ? 200 : 202, result);
+    }
+    if (url.pathname === '/api/character-reset-command' && request.method === 'GET') {
+      const charId = Number(account.characterId);
+      if (!Number.isSafeInteger(charId) || charId <= 0)
+        return json(response, 409, { error: 'character_required' });
+      const commandId = String(url.searchParams.get('commandId') ?? '').toLowerCase();
+      if (!commandIdPattern.test(commandId))
+        return json(response, 422, { error: 'invalid_command_id' });
+      const command = await getOwnershipCommand(account, charId, commandId);
+      if (command.action !== 'reset_character_stat' && command.action !== 'reset_character_skill')
+        return json(response, 403, { error: 'ownership_conflict' });
+      return json(response, 200, { command,
+        cooldowns: await readCharacterResetCooldowns(charId) });
     }
     if (url.pathname === '/api/item-action' && request.method === 'POST') {
       if (!account.characterId)

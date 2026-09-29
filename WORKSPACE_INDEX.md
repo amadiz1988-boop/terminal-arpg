@@ -2,6 +2,34 @@
 
 Authority document. Read this before any grep/glob/read/edit. Do not modify without Project Control.
 
+## ASSET | Licensed Web Asset Authority
+
+```text
+WORKLINE: ASSET
+STATUS: CANONICAL
+ROLE: PRIVATE_LICENSED_WEB_ASSET_SOURCE_AUTHORITY
+ACTIVE_WORKTREE: C:\Users\Administrator\source\ghost-island-assets
+ACTIVE_BRANCH: verify on entry
+CANONICAL_REMOTE: amadiz1988-boop/ghost-island-assets
+DEFAULT_BRANCH: main
+CANONICAL_BASELINE_HEAD: 3fe1ef7e203fc01ad45cc93ff73551bfa841b537
+SOURCE_AUTHORITY: YES
+VISIBILITY: PRIVATE
+PUBLIC_WEB_REPO: amadiz1988-boop/terminal-arpg
+LICENSED_BINARY_IN_PUBLIC_WEB_REPO: FORBIDDEN
+SEARCH_SCOPE: ACTIVE_WORKTREE_ONLY
+CROSS_WORKTREE_ALLOWED: NO
+DO_NOT_SEARCH: C:\ root, sibling worktrees, unrelated asset folders
+RULE: All licensed Web runtime binary packages must originate from this canonical private asset source.
+      Local Pictures/ROIMG files are source-input material only, not Git source authority.
+HEAD_VERIFICATION:
+  - verify git toplevel exact path
+  - verify origin repository exact identity
+  - verify active branch
+  - verify HEAD ancestry from origin/main
+  - never treat runtime copies or Pictures source folders as repository authority
+```
+
 ## Bootstrap Path Resolution
 
 ```
@@ -53,6 +81,32 @@ SHARED_SUPPORT_ROOTS:
 
 ---
 
+## Canonical Production Web Deployment
+
+```text
+CANONICAL_WEB_DEPLOY_TOOL: ops/ro-stack/deploy-dashboard-manifest.ps1
+CANONICAL_DASHBOARD_LIFECYCLE: ops/ro-stack/dashboard-service.ps1
+DEPLOY_TOOL_CHECKPOINT: 8f3073079e075771cd63c2a830da100e722068a7
+DEPLOY_TOOL_SOURCE_OF_TRUTH: terminal-arpg canonical shared checkout
+DEPLOY_TOOL_ACCEPTED_BASELINE_WORKTREE: C:\Users\Administrator\.codex\worktrees\manifest-web-only-deploy-v1\terminal-arpg
+DEPLOY_TOOL_IN_SHARED_HEAD: YES
+CANONICAL_DEPLOYMENT_POLICY: ACTIVE
+SOURCE_VALIDATED: YES
+OFFLINE_VALIDATED: YES (8/8)
+PRODUCTION_VALIDATED: NO
+PRODUCTION_VALIDATION_STATUS: NOT_REACHED
+```
+
+`deploy-dashboard-checkpoint.ps1` and `deploy-web-journey-atomic.ps1` are
+`LEGACY_BOUNDED_DEPLOY_TOOL` / `SOURCE_REFERENCE=YES`, not general Production
+release entrypoints. The accepted checkpoint worktree is provenance, while the
+integrated tool in `terminal-arpg` is source authority. Do not use a Production
+runtime copy as source.
+Policy, release gates, receipt contract, and current gaps:
+`docs/project-control/web-production-deployment.md`.
+
+---
+
 ## Canonical Project Roadmap
 
 ```text
@@ -71,6 +125,27 @@ Detailed future roadmap:   docs/roadmap/
 ---
 
 ## Persistent Agent Native Source Authority
+
+### M1 Local Hunting continuation routing, 2026-09-24
+
+```text
+WORKLINE_ID: OPENKORE_MATURE_CAPABILITY_GAP_CENSUS_AND_CLOSURE_V1
+F_ROLE: OpenKore pinned-source comparison and evidence only
+F_PHASE: REFERENCE_RECONCILIATION
+NATIVE_OWNER: canonical Native source
+NATIVE_ACTIVE_WORKTREE: C:\Users\Administrator\source\ghost-island-rathena
+NATIVE_EXACT_FILES_FIRST: src/map/persistent_agent.cpp, src/map/persistent_agent.hpp, tools/pa-command-contract/
+NATIVE_PHASE: SUPPLY_AND_INVENTORY_SOURCE_RECONCILIATION
+WEB_OWNER: canonical Web source, Workline B
+WEB_ACTIVE_WORKTREE: C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\terminal-arpg
+WEB_EXACT_FILES_FIRST: ops/ro-stack/dashboard.mjs, ops/ro-stack/dashboard/config-schema.mjs, ops/ro-stack/persistent-agent/, scripts/test-world-map-teleport.mjs
+WEB_PHASE: FARM_MAP_PREFLIGHT_AND_SETTINGS_SOURCE_RECONCILIATION
+PRODUCT_AUTHORITY: docs/project-control/canonical-m1-world-travel-supply-ui-v1.md
+VALIDATION_PHASE: SOURCE_AND_SYNTHETIC_FIRST; VERIFIED_TEST_AND_BROWSER_AFTER_CONTROLLED_DEPLOY
+HISTORICAL_TMP_WORKTREE_IMPLEMENTATION: FORBIDDEN
+```
+
+本段處理現行 M1 續作的 owner 路由；下方 F 區塊仍只描述 W1–W4 歷史來源，不授權在其 `.tmp-*` 工作樹施工。兩個 canonical 工作樹開始修改前各自核對 branch、HEAD 與既有 dirty 變更。
 
 CANONICAL_NATIVE_SOURCE:
 C:\Users\Administrator\source\ghost-island-rathena
@@ -230,15 +305,22 @@ CROSS_WORKTREE_ALLOWED: NO
 
 ```
 WORKLINE:        E
-STATUS:          ROUTING_REQUIRES_PROJECT_CONTROL
-ACTIVE_WORKTREE: UNRESOLVED
-ACTIVE_BRANCH:   UNRESOLVED
-CANONICAL_HEAD:  UNRESOLVED
-SOURCE_OF_TRUTH: UNRESOLVED
-LAST_VERIFIED:   2026-09-16
-DO_NOT_SEARCH:   Do not start work. Report ROUTING_STALE and stop.
-SEARCH_SCOPE:       N/A (ROUTING_STALE)
+STATUS:          READY
+ACTIVE_WORKTREE: C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-quest-dialogue-runtime-v1-canonical
+ACTIVE_BRANCH:   feat/quest-dialogue-runtime-v1-canonical
+CANONICAL_HEAD:  16648143597a49482c787d308fd63943b4891716
+BASE_HEAD:       fae560807caaaa24419e0da5c441fd08fb9fc0ba
+SOURCE_OF_TRUTH: Quest/Web/Runtime = C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-quest-dialogue-runtime-v1-canonical
+NATIVE_AUTHORITY: C:\Users\Administrator\source\ghost-island-rathena (READ-ONLY; route Native defects to D)
+NAVIGATION_REFERENCE: 31bc821257c47d0793fb3f2586d5eb9e17ad58cc (REFERENCE_DEPENDENCY; not an implementation base requirement)
+LOCAL_HUNTING_ADR: docs/architecture/local-hunting-hybrid-architecture.md
+LOCAL_HUNTING_STATUS: ACCEPTED / MIGRATION_IN_PROGRESS / STAGE2_NOT_GLOBALLY_PROMOTED
+RATHENA_AUTOCOMBAT_REFERENCE: 961ac3c (REFERENCE_DEPENDENCY)
+LAST_VERIFIED:   2026-09-21
+DO_NOT_SEARCH:   Use the resolved E worktree only. Do not search sibling worktrees.
+SEARCH_SCOPE:    E worktree exact paths; Native authority read-only when explicitly required
 CROSS_WORKTREE_ALLOWED: NO
+ROUTING_STALE:   NO
 ```
 
 ---

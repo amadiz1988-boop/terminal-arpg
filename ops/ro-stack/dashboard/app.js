@@ -1,4 +1,15 @@
 const $ = (s) => document.querySelector(s);
+let configEditorCharacterId = null;
+function mountCharacterConfigEditor(characterId) {
+  const root = $('#configEditor');
+  const id = Number(characterId);
+  if (!root || !Number.isSafeInteger(id) || id <= 0 || configEditorCharacterId === id) return;
+  configEditorCharacterId = id;
+  root.dataset.configEditorMounted = '';
+  root.replaceChildren();
+  if (window.GhostIslandConfigEditor?.mount)
+    void window.GhostIslandConfigEditor.mount(root);
+}
 const rememberedAccountStorageKey = 'ghost-island.remembered-account.v1';
 function hydrateRememberedAccount() {
   try {
@@ -372,6 +383,7 @@ const combatSounds = {
   itemDrinkPotion: `${officialCombatSoundRoot}/item_drink_potion.wav`,
   flyWing: `${officialCombatSoundRoot}/fly_wing.wav`,
   warp: `${officialCombatSoundRoot}/warp.wav`,
+  readyPortal: `${officialCombatSoundRoot}/ready_portal.wav`,
   portal: `${officialCombatSoundRoot}/portal.wav`,
   heal: `${officialCombatSoundRoot}/heal.wav`,
   levelUp: `${officialCombatSoundRoot}/level_up.wav`,
@@ -430,13 +442,18 @@ const monsterSoundProfiles = Object.freeze({
     death: [],
   },
 });
+const travelCueKeys = new Set(['readyPortal', 'portal', 'warp', 'flyWing']);
+const uiSoundKeys = new Set([
+  'uiConfirm', 'uiCancel', 'uiOpen', 'uiClose', ...travelCueKeys,
+]);
 const combatAudio = Object.fromEntries(
   Object.entries(combatSounds).map(([key, source]) => [
     key,
     Array.from({ length: 4 }, () => {
       const audio = new Audio(source);
-      audio.preload = 'none';
+      audio.preload = uiSoundKeys.has(key) ? 'auto' : 'none';
       audio.setAttribute('playsinline', '');
+      if (uiSoundKeys.has(key)) audio.load();
       return audio;
     }),
   ]),
@@ -447,6 +464,7 @@ const combatAudioCursor = Object.fromEntries(
 let combatAudioContext = null;
 const combatAudioBuffers = new Map();
 const combatAudioBufferLoads = new Map();
+const travelCueSessions = new Map();
 const emotions = [
   { id: 0, symbol: '❗', label: '驚嘆', source: '*!*' },
   { id: 1, symbol: '❓', label: '疑問', source: '*?*' },
@@ -668,6 +686,8 @@ let authenticated = false,
   mapFieldName = '',
   mapFieldError = '',
   mapInfoData = null,
+  farmMapAvailabilityData = null,
+  farmMapAvailabilityPromise = null,
   mapInfoCache = new Map(),
   mapInfoRenderedId = '',
   mapInfoLoadingId = '',
@@ -684,7 +704,12 @@ let authenticated = false,
   minimapFrame = null,
   minimapTerrain = null,
   minimapTerrainKey = '',
+  minimapOriginalManager = null,
   minimapTracks = new Map(),
+  minimapMotionLastMap = '',
+  minimapMotionLastAuthoritativeAt = null,
+  minimapMotionLastReceivedAt = null,
+  minimapMotionGaps = [],
   minimapLastPaint = 0,
   minimapFreshness = null,
   minimapFreshnessTimer = null,
@@ -707,6 +732,9 @@ let audioPrefs = (() => {
     return { ...defaultAudio };
   }
 })();
+let worldMapTravelPresentation = null;
+let worldMapTravelModulePromise = null;
+let worldMapOpenGeneration = 0;
 let accountPreferences = null;
 let availableItemIcons = null;
 let itemIconManifestPromise = null;
@@ -1009,6 +1037,63 @@ let minimapTelemetryLastAt = 0;
 let minimapTelemetryLastPosition = null;
 let minimapFreshnessTelemetryLastAt = 0;
 
+function minimapMotionApi() {
+  const api = globalThis.minimapPresence;
+  return api && typeof api.updateMotionTrack === 'function' ? api : null;
+}
+
+function minimapMotionRumSnapshot() {
+  const api = minimapMotionApi();
+  return api
+    ? {
+        ...api.summarizeMotionGaps(minimapMotionGaps),
+        spikeLayer: 'UNKNOWN',
+        model: 'SNAPSHOT_INTERPOLATION',
+        maxExtrapolationMs: api.motionConfig.maxExtrapolationMs,
+      }
+    : {
+        count: 0,
+        p50: null,
+        p95: null,
+        p99: null,
+        max: null,
+        countGt500Ms: 0,
+        countGt1000Ms: 0,
+        countGt2000Ms: 0,
+        spikeLayer: 'UNKNOWN',
+        model: 'SNAPSHOT_INTERPOLATION',
+        maxExtrapolationMs: 0,
+      };
+}
+globalThis.minimapRUM = minimapMotionRumSnapshot;
+
+function noteMinimapDeliveryGap(live, now) {
+  const map = String(live?.map ?? '');
+  const authoritativeAt = Number(
+    live?.freshness?.authoritativeAt ?? live?.updatedAt,
+  );
+  if (!map || !Number.isFinite(authoritativeAt)) return null;
+  if (
+    minimapMotionLastMap === map &&
+    minimapMotionLastAuthoritativeAt === authoritativeAt
+  )
+    return null;
+  const gapMs =
+    minimapMotionLastMap === map &&
+    Number.isFinite(minimapMotionLastReceivedAt)
+      ? Math.max(0, now - minimapMotionLastReceivedAt)
+      : null;
+  minimapMotionLastMap = map;
+  minimapMotionLastAuthoritativeAt = authoritativeAt;
+  minimapMotionLastReceivedAt = now;
+  if (gapMs === null) return null;
+  minimapMotionGaps.push(gapMs);
+  if (minimapMotionGaps.length > 240) minimapMotionGaps.shift();
+  globalThis.playerWebObservability?.record('MINIMAP', 'snapshot_gap_ms', gapMs, 'ms', { map });
+  if (gapMs >= 500) globalThis.playerWebObservability?.record('MINIMAP', gapMs >= 2000 ? 'snapshot_gap_gt2000_ms' : gapMs >= 1000 ? 'snapshot_gap_gt1000_ms' : 'snapshot_gap_gt500_ms', gapMs, 'ms', { map });
+  return gapMs;
+}
+
 function applyWebExperienceTelemetry(config = {}) {
   webExperienceTelemetry.enabled = config.enabled === true;
   webExperienceTelemetry.eligible = config.eligible === true;
@@ -1016,6 +1101,16 @@ function applyWebExperienceTelemetry(config = {}) {
     Array.isArray(config.actions) ? config.actions : [],
   );
   webExperienceTelemetry.deploymentId = config.deploymentId ?? null;
+  globalThis.__webExperienceTelemetryConfig = { enabled: webExperienceTelemetry.enabled, eligible: webExperienceTelemetry.eligible };
+  if (webExperienceTelemetry.enabled && webExperienceTelemetry.eligible && !globalThis.__playerWebObservabilityInitialRouteRecorded) {
+    const navigation = performance.getEntriesByType('navigation')[0];
+    const routeMs = Number(navigation?.loadEventEnd || navigation?.duration);
+    if (Number.isFinite(routeMs)) {
+      globalThis.playerWebObservability?.record('ROUTE_NAVIGATION', 'route_complete_ms', routeMs, 'ms', { source: 'navigation_timing' });
+      globalThis.__playerWebObservabilityInitialRouteRecorded = true;
+    }
+
+  }
 }
 
 function telemetryActionForInteraction(name) {
@@ -1120,6 +1215,27 @@ function sendWebExperienceTelemetry(event) {
   if (!webExperienceTelemetry.enabled || !webExperienceTelemetry.eligible)
     return;
   const actionId = telemetryActionForInteraction(event.name) ?? event.actionId;
+  try {
+    const actionDomain =
+      actionId === 'automation_start' || actionId === 'automation_stop'
+        ? 'FARM_STATUS'
+        : actionId === 'quest_open' || actionId === 'npc_dialog_action'
+          ? 'QUEST_UI'
+          : actionId === 'inventory_open' || actionId === 'equip_item' || actionId === 'unequip_item' || actionId === 'use_item'
+            ? 'INVENTORY'
+            : actionId === 'minimap_freshness'
+              ? 'MINIMAP'
+              : 'BROWSER_RENDER_HEALTH';
+    const duration = Number(event.durationMs);
+    if (Number.isFinite(duration))
+      globalThis.playerWebObservability?.record(
+        actionDomain,
+        'action_duration_ms',
+        duration,
+        'ms',
+        { actionId, success: event.success === true, error: event.error === true },
+      );
+  } catch {}
   if (!webExperienceTelemetry.actions.has(actionId)) return;
   const metric = (value) => (Number.isFinite(Number(value)) ? Number(value) : null);
   const payload = {
@@ -1393,6 +1509,15 @@ const api = async (url, options = {}) => {
   const r = await fetch(url, requestOptions),
     responseReceivedAt = performance.now(),
     traceEnabled = r.headers.get('x-web-latency-trace') === 'on';
+  try {
+    globalThis.playerWebObservability?.record(
+      'HTTP_API',
+      'request_duration_ms',
+      responseReceivedAt - requestStartedAt,
+      'ms',
+      { endpoint: new URL(url, location.href).pathname, status: r.status },
+    );
+  } catch {}
   if (traceEnabled) webLatencyTrace.enabled = true;
   const responseContentType = r.headers.get('content-type') ?? '',
     responseText = await r.text();
@@ -2452,9 +2577,8 @@ function rotateShowcase(step) {
   selectShowcaseAction('stand', remaining);
 }
 
-async function loadCharacterShowcase() {
-  if (characterShowcase.manifest) return characterShowcase.manifest;
-  if (!characterShowcase.loading) {
+async function loadCharacterShowcase({ preload = true } = {}) {
+  if (!characterShowcase.loading && !characterShowcase.manifest) {
     characterShowcase.loading = fetch('/ro/client/showcase/manifest.json', {
       cache: 'no-store',
     })
@@ -2464,12 +2588,112 @@ async function loadCharacterShowcase() {
       })
       .then((manifest) => {
         characterShowcase.manifest = manifest;
-        void preloadCharacterShowcase();
         return manifest;
       })
       .catch(() => null);
   }
-  return characterShowcase.loading;
+  const manifest = characterShowcase.manifest ?? (await characterShowcase.loading);
+  if (preload && manifest) await preloadCharacterShowcase();
+  return manifest;
+}
+
+async function preloadCharacterSelectionFrame(character) {
+  if (!characterShowcase.manifest) return false;
+  const layers = rankingLayerAsset(
+    {
+      classId: character.classId,
+      appearance: character,
+      equipment: character.equipment ?? [],
+    },
+    'stand',
+  );
+  const sources = new Set();
+  for (const asset of Object.values(layers)) {
+    for (const source of [asset?.src, asset?.backSrc, asset?.frontSrc])
+      if (source) sources.add(source);
+  }
+  await Promise.all([...sources].map(preloadShowcaseSource));
+  return sources.size > 0;
+}
+
+function setAuthLoading(visible, message = '登入中，請稍候……') {
+  const loading = $('#authLoading');
+  if (!loading) return;
+  loading.classList.toggle('hidden', !visible);
+  loading.setAttribute('aria-busy', String(visible));
+  $('#authLoadingMessage').textContent = message;
+}
+
+async function prepareCharacterSelectionCore(character) {
+  characterShowcase.character = character;
+  characterShowcase.equipment = character.equipment ?? [];
+  let paperdollReady = false;
+  try {
+    await loadCharacterSelectionAssets();
+    await loadCharacterShowcase({ preload: false });
+    paperdollReady = await preloadCharacterSelectionFrame(character);
+  } catch {
+    paperdollReady = false;
+  }
+  if (!paperdollReady) await preloadShowcaseSource(bodyAsset(character));
+  const selectPaperdoll = $('#selectPaperdoll');
+  selectPaperdoll.style.backgroundImage = paperdollReady
+    ? ''
+    : `url("${bodyAsset(character)}")`;
+  selectPaperdoll.style.backgroundPosition = 'center bottom';
+  selectPaperdoll.style.backgroundRepeat = 'no-repeat';
+  paintRankingCharacter(
+    selectPaperdoll,
+    {
+      classId: character.classId,
+      appearance: character,
+      equipment: character.equipment ?? [],
+    },
+    'stand',
+    0,
+  );
+  return true;
+}
+
+function renderCharacterSelectionSummary(character) {
+  const value = (input, fallback = '未提供') =>
+    input === null || input === undefined || input === ''
+      ? fallback
+      : Number.isFinite(Number(input))
+        ? Number(input).toLocaleString()
+        : String(input);
+  const baseExp = value(character.baseExp);
+  const jobExp = value(character.jobExp);
+  $('#selectCharacterExp').textContent = baseExp;
+  $('#selectCharacterJobExp').textContent = jobExp;
+  $('#selectCharacterJobExpDisplay').textContent = jobExp;
+  $('#selectCharacterHp').textContent = `${value(character.hp)} / ${value(character.maxHp)}`;
+  $('#selectCharacterSp').textContent = `${value(character.sp)} / ${value(character.maxSp)}`;
+  const stats = [
+    ['STR', character.str],
+    ['AGI', character.agi],
+    ['VIT', character.vit],
+    ['INT', character.int],
+    ['DEX', character.dex],
+    ['LUK', character.luk],
+  ];
+  $('#selectCharacterStats').textContent = stats
+    .map(([name, stat]) => `${name} ${value(stat)}`)
+    .join('　');
+  stats.forEach(([name, stat]) => {
+    const key = name[0] + name.slice(1).toLowerCase();
+    $(`#selectCharacter${key}`).textContent = value(stat);
+  });
+  $('#selectCharacterMap').textContent = value(character.map);
+  const zeny = value(character.zeny);
+  $('#selectCharacterZeny').textContent = zeny;
+  $('#selectCharacterZenyDisplay').textContent = zeny;
+  const weight =
+    character.weight === null || character.weight === undefined
+      ? '未提供'
+      : `${value(character.weight.current)} / ${value(character.weight.max)}`;
+  $('#selectCharacterWeight').textContent = weight;
+  $('#selectCharacterWeightDisplay').textContent = weight;
 }
 
 function setupCharacterShowcase() {
@@ -3007,6 +3231,7 @@ function syncAudioControls() {
   // Preserve the displayed percentage while halving physical BGM output.
   bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200));
   bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted);
+  for (const session of travelCueSessions.values()) session.updateVolume?.();
   const audioToggle = $('#quickAudio');
   if (audioToggle) {
     const muted = Boolean(audioPrefs.muted);
@@ -3234,19 +3459,22 @@ function prepareCombatAudio(key) {
   return loading;
 }
 function unlockAudio(fromUserGesture = false) {
-  if (audioPrefs.musicEnabled && audioPrefs.musicVolume > 0)
+  if (!worldMapTravelPresentation?.isTransitionActive() &&
+      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0)
     $('#bgm')
       .play()
       .catch(() => {});
-  if (!fromUserGesture || $('#game').classList.contains('hidden')) return;
+  if (!fromUserGesture) return;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (AudioContextClass) {
     combatAudioContext ||= new AudioContextClass();
     if (combatAudioContext.state === 'suspended')
       void combatAudioContext.resume().catch(() => {});
+    for (const key of uiSoundKeys) void prepareCombatAudio(key);
   }
 }
 function setMusicContext(context) {
+  if (worldMapTravelPresentation?.isTransitionActive()) return;
   const bgm = $('#bgm');
   const source = musicSources[context];
   if (!source) {
@@ -3260,7 +3488,10 @@ function setMusicContext(context) {
     bgm.load();
     return;
   }
-  if (source === currentMusic) return;
+  if (source === currentMusic) {
+    if (bgm.paused) unlockAudio();
+    return;
+  }
   currentMusic = source;
   bgm.src = source;
   bgm.load();
@@ -3268,6 +3499,76 @@ function setMusicContext(context) {
 }
 function reportCombatSound(detail) {
   document.dispatchEvent(new CustomEvent('ro-combat-sound', { detail }));
+}
+function stopTravelCue(key) {
+  travelCueSessions.get(key)?.stop();
+}
+function playTravelCue(key, { loop = false } = {}) {
+  if (!travelCueKeys.has(key)) return Promise.reject(new Error('unknown travel cue'));
+  stopTravelCue(key);
+  return new Promise((resolve, reject) => {
+    const session = { source: null, gain: null, audio: null, settled: false };
+    const volume = () => Math.max(0, Math.min(1, audioPrefs.soundVolume / 100));
+    const audible = () => audioPrefs.soundEnabled && !audioPrefs.muted;
+    const settle = (result, error = null) => {
+      if (session.settled) return;
+      session.settled = true;
+      if (travelCueSessions.get(key) === session) travelCueSessions.delete(key);
+      if (session.audio) {
+        session.audio.onended = null;
+        session.audio.onerror = null;
+        session.audio.loop = false;
+      }
+      if (error) reject(error);
+      else resolve(result);
+    };
+    session.updateVolume = () => {
+      if (session.gain) session.gain.gain.value = audible() ? volume() : 0;
+      if (session.audio) {
+        session.audio.volume = volume();
+        session.audio.muted = !audible();
+      }
+    };
+    session.stop = () => {
+      if (session.source) {
+        session.source.onended = null;
+        try { session.source.stop(); } catch {}
+      }
+      if (session.audio) session.audio.pause();
+      settle('cancelled');
+    };
+    travelCueSessions.set(key, session);
+    void prepareCombatAudio(key).then(() => {
+      if (session.settled) return;
+      const buffer = combatAudioBuffers.get(key);
+      if (combatAudioContext?.state === 'running' && buffer) {
+        session.source = combatAudioContext.createBufferSource();
+        session.gain = combatAudioContext.createGain();
+        session.source.buffer = buffer;
+        session.source.loop = loop;
+        session.source.connect(session.gain);
+        session.gain.connect(combatAudioContext.destination);
+        session.updateVolume();
+        session.source.onended = () => settle('ended');
+        session.source.start();
+        reportCombatSound({ key, backend: 'web-audio', started: true,
+          loop, volume: audible() ? volume() : 0 });
+        return;
+      }
+      session.audio = combatAudio[key]?.at(-1);
+      if (!session.audio) throw new Error(`音效不存在：${key}`);
+      session.audio.pause();
+      session.audio.currentTime = 0;
+      session.audio.loop = loop;
+      session.updateVolume();
+      session.audio.onended = () => settle('ended');
+      session.audio.onerror = () => settle(null, new Error(`音效播放失敗：${key}`));
+      void session.audio.play().then(() => {
+        reportCombatSound({ key, backend: 'html-audio', started: true,
+          loop, volume: audible() ? volume() : 0 });
+      }).catch((error) => settle(null, error));
+    }).catch((error) => settle(null, error));
+  });
 }
 function playCombatSound(
   key,
@@ -3315,7 +3616,8 @@ function playCombatSound(
     }
     const pool = combatAudio[key];
     if (!pool?.length) return;
-    const cursor = combatAudioCursor[key]++ % pool.length,
+    const available = travelCueKeys.has(key) ? pool.length - 1 : pool.length,
+      cursor = combatAudioCursor[key]++ % available,
       sound = pool[cursor];
     sound.currentTime = 0;
     sound.muted = false;
@@ -3615,6 +3917,12 @@ function eventNode(line) {
   row.append(time, message);
   return row;
 }
+function shouldRenderPlayerLog(line) {
+  const text = String(line ?? '');
+  if (!/^You attack Monster /i.test(text)) return true;
+  const damage = damageEvent(text);
+  return Boolean(damage && Number(damage.total) > 0);
+}
 function damageEvent(line) {
   if (!/You (?:attack|use)/.test(line)) return null;
   const target = line.match(/Monster (.+?) \((\d+)\)/),
@@ -3704,12 +4012,9 @@ function playMonsterSoundSequence(
     playCombatSound(key, baseDelay + offset, combatEventId, hitIndex, 0.88);
 }
 function playInterfaceEventSound(line) {
-  if (/Fly Wing|蝶翅膀|蒼蠅翅膀/i.test(line)) {
+  if (/^Fly Wing relocated$/.test(line)) {
+    if (worldMapTravelPresentation?.isTransitionActive()) return;
     playCombatSound('flyWing', 0, '', 0, 0.72);
-    return;
-  }
-  if (/Map Change|teleport|warp|傳送/i.test(line)) {
-    playCombatSound('warp', 0, '', 0, 0.62);
     return;
   }
   if (/Item .+ picked up|picked up .+|取得道具|獲得物品/i.test(line)) {
@@ -3861,15 +4166,17 @@ function renderEventDelta(lines, reset = false) {
   }
   if (!lines.length) return;
   eventLines.push(...lines);
-  for (const line of lines) {
+  while (eventLines.length > 1000) eventLines.shift();
+  const playerLogLines = lines.filter(shouldRenderPlayerLog);
+  for (const line of playerLogLines) {
     const row = eventNode(line);
     log.append(row);
-    playInterfaceEventSound(line);
+    if (!reset || !/^Fly Wing relocated$/.test(line))
+      playInterfaceEventSound(line);
     if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));
   }
   while (log.childElementCount > 220) {
     log.firstElementChild.remove();
-    eventLines.shift();
   }
   log.scrollTop = log.scrollHeight;
   lastEventAt = performance.now();
@@ -4016,8 +4323,58 @@ function parseFld2(bytes) {
     throw new Error('地圖尺寸不符');
   return { width, height, cells: bytes.slice(4) };
 }
+function originalMinimapApi() {
+  return globalThis.roOriginalMinimap ?? null;
+}
+function ensureOriginalMinimapManager() {
+  const api = originalMinimapApi();
+  if (!api) return null;
+  if (!minimapOriginalManager) {
+    minimapOriginalManager = api.createManager({
+      onChange: () => {
+        minimapTerrain = null;
+        minimapTerrainKey = '';
+        if (minimapLive && !minimapFrame)
+          minimapFrame = requestAnimationFrame(paintMinimap);
+      },
+    });
+    const canvas = $('#minimap');
+    canvas?.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        const direction = event.deltaY < 0 ? 2 : 0.5;
+        minimapOriginalManager.setZoom(
+          minimapOriginalManager.getZoom() * direction,
+        );
+      },
+      { passive: false },
+    );
+    globalThis.RO_MINIMAP_DEBUG = Object.freeze({
+      setMode(mode) {
+        return minimapOriginalManager.setMode(mode);
+      },
+      getMode() {
+        return minimapOriginalManager.getMode();
+      },
+      setZoom(zoom) {
+        return minimapOriginalManager.setZoom(zoom);
+      },
+      getZoom() {
+        return minimapOriginalManager.getZoom();
+      },
+      getState(map = minimapLive?.map) {
+        return minimapOriginalManager.state(map);
+      },
+    });
+  }
+  return minimapOriginalManager;
+}
 async function ensureMap(name) {
-  if (!name || mapFieldName === name) return;
+  if (!name) return;
+  const originalManager = ensureOriginalMinimapManager();
+  void originalManager?.load(name);
+  if (mapFieldName === name) return;
   mapFieldName = name;
   mapField = null;
   mapFieldError = '';
@@ -4182,6 +4539,7 @@ function updateMinimapTargets(live, options = {}) {
   const retainStale = !mapUnavailable
     && Boolean(playerStale)
     && Boolean(minimapLive?.map);
+  noteMinimapDeliveryGap(live, now);
   if (!retainStale) {
     updateMinimapTrack('self', live.playerX, live.playerY, now);
     for (const monster of monsters) {
@@ -4264,8 +4622,17 @@ function updateMinimapTargets(live, options = {}) {
 function syncMinimapCanvas(canvas) {
   const available = Math.floor(canvas.parentElement.clientWidth - 12);
   if (available < 240) return;
+  const original = ensureOriginalMinimapManager()?.state(mapFieldName),
+    originalWidth = Number(original?.entry?.width),
+    originalHeight = Number(original?.entry?.height),
+    useOriginal =
+      original?.mode === 'RO_ORIGINAL' &&
+      Number.isFinite(originalWidth) &&
+      Number.isFinite(originalHeight),
+    naturalWidth = useOriginal ? originalWidth : mapField?.width,
+    naturalHeight = useOriginal ? originalHeight : mapField?.height;
   const width = available,
-    ratio = mapField ? mapField.height / mapField.width : 1,
+    ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1,
     height = Math.max(240, Math.round(width * ratio));
   canvas.style.height = `${height}px`;
   if (canvas.width !== width || canvas.height !== height) {
@@ -4275,28 +4642,20 @@ function syncMinimapCanvas(canvas) {
     minimapTerrainKey = '';
   }
 }
-function terrainLayer(width, height) {
-  const key = `${mapFieldName}:${width}:${height}`;
+function terrainLayer() {
+  const key = `${mapFieldName}:${mapField?.width}:${mapField?.height}`;
   if (minimapTerrain && minimapTerrainKey === key) return minimapTerrain;
   const layer = document.createElement('canvas');
-  layer.width = width;
-  layer.height = height;
-  const ctx = layer.getContext('2d'),
-    scale = Math.min(width / mapField.width, height / mapField.height),
-    ox = (width - mapField.width * scale) / 2,
-    oy = (height - mapField.height * scale) / 2;
+  layer.width = mapField.width;
+  layer.height = mapField.height;
+  const ctx = layer.getContext('2d');
   ctx.fillStyle = '#050805';
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, layer.width, layer.height);
   ctx.fillStyle = '#617365';
   for (let y = 0; y < mapField.height; y++)
     for (let x = 0; x < mapField.width; x++)
       if (mapField.cells[y * mapField.width + x] & 1)
-        ctx.fillRect(
-          ox + x * scale,
-          oy + (mapField.height - 1 - y) * scale,
-          Math.max(1, scale + 0.2),
-          Math.max(1, scale + 0.2),
-        );
+        ctx.fillRect(x, mapField.height - 1 - y, 1, 1);
   minimapTerrain = layer;
   minimapTerrainKey = key;
   return layer;
@@ -4318,22 +4677,56 @@ function paintMinimap(now) {
   ctx.fillStyle = '#050805';
   ctx.fillRect(0, 0, width, height);
   if (mapField) {
-    ctx.drawImage(terrainLayer(width, height), 0, 0);
-    const scale = Math.min(width / mapField.width, height / mapField.height),
-      ox = (width - mapField.width * scale) / 2,
-      oy = (height - mapField.height * scale) / 2;
+    const originalApi = originalMinimapApi(),
+      originalManager = ensureOriginalMinimapManager(),
+      background = originalManager?.state(mapFieldName),
+      sourceWidth =
+        background?.mode === 'RO_ORIGINAL'
+          ? Number(background.entry?.width)
+          : mapField.width,
+      sourceHeight =
+        background?.mode === 'RO_ORIGINAL'
+          ? Number(background.entry?.height)
+          : mapField.height,
+      baseRect = originalApi
+        ? originalApi.fitRect(width, height, sourceWidth, sourceHeight)
+        : { x: 0, y: 0, width, height },
+      rect = originalApi
+        ? originalApi.viewportRect(
+            baseRect,
+            mapField,
+            { x: live.playerX, y: live.playerY },
+            originalManager?.getZoom() ?? 1,
+            { width, height },
+          )
+        : baseRect;
+    if (background?.mode === 'RO_ORIGINAL' && background.image)
+      ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
+    else
+      ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
+    canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
+    canvas.dataset.fallbackReason = background?.reason ?? '';
+    canvas.title =
+      background?.mode === 'RO_ORIGINAL'
+        ? 'RO 原廠彩色小地圖'
+        : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
+    const projected = (x, y) =>
+      originalApi
+        ? originalApi.worldMapCoordinate({ x, y }, mapField, rect)
+        : { x: rect.x + x, y: rect.y + mapField.height - y };
     const point = (x, y, size, color) => {
+      const pixel = projected(x, y);
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(
-        ox + x * scale,
-        oy + (mapField.height - 1 - y) * scale,
-        size / 2,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
       ctx.fill();
     };
+    const route = Array.isArray(live.route) ? live.route : [];
+    for (const step of route) point(step.x, step.y, 2, '#fff2a8');
+    for (const portal of live.portals ?? [])
+      point(portal.x ?? portal.pos?.x, portal.y ?? portal.pos?.y, 6, '#ff9854');
+    for (const npc of live.npcs ?? [])
+      point(npc.x ?? npc.pos?.x, npc.y ?? npc.pos?.y, 5, '#c873ff');
     if (minimapCombatObserved) {
       for (const monster of live.monsters ?? []) {
         const position = sampleMinimapTrack(
@@ -4349,8 +4742,9 @@ function paintMinimap(now) {
       }
     }
     const self = sampleMinimapTrack(minimapTracks.get('self'), now);
-    const selfX = ox + self.x * scale,
-      selfY = oy + (mapField.height - 1 - self.y) * scale,
+    const selfPixel = projected(self.x, self.y),
+      selfX = selfPixel.x,
+      selfY = selfPixel.y,
       presence = minimapPresenceApi();
     if (
       minimapCombatObserved &&
@@ -4366,8 +4760,9 @@ function paintMinimap(now) {
           minimapTracks.get(`player:${player.id}`),
           now,
         );
-        const playerX = ox + position.x * scale,
-          playerY = oy + (mapField.height - 1 - position.y) * scale;
+        const playerPixel = projected(position.x, position.y),
+          playerX = playerPixel.x,
+          playerY = playerPixel.y;
         ctx.fillStyle = '#70b8ff';
         ctx.strokeStyle = '#0b2a45';
         ctx.lineWidth = 1;
@@ -4579,6 +4974,7 @@ function startCombatStream() {
     const data = JSON.parse(event.data);
     combatStreamActive = true;
     combatStreamFailures = 0;
+    globalThis.playerWebObservability?.record('SSE', 'reconnect_count', combatStreamFailures, 'count', { event: 'ready' });
     eventCursor = Number(data.cursor);
     combatStreamRevision = Number(data.combatRevision ?? combatStreamRevision);
     clearTimeout(eventTimer);
@@ -4588,6 +4984,9 @@ function startCombatStream() {
   source.addEventListener('combat_delta', (event) => {
     if (source !== combatStream) return;
     const data = JSON.parse(event.data);
+    const deliveryDelay = Date.now() - Number(data.timestamp ?? Date.now());
+    globalThis.playerWebObservability?.record('SSE', 'event_gap_ms', Math.max(0, deliveryDelay), 'ms', { eventId: data.eventId ?? null });
+    globalThis.playerWebObservability?.record('COMBAT_PRESENTATION', 'event_delivery_latency_ms', Math.max(0, deliveryDelay), 'ms', { event: 'combat_delta' });
     if (!rememberCombatEventId(data.eventId)) return;
     if (
       Number(data.characterId) !== Number(lastState?.character?.charId) ||
@@ -4613,6 +5012,7 @@ function startCombatStream() {
     combatStream = null;
     combatStreamActive = false;
     combatStreamFailures += 1;
+    globalThis.playerWebObservability?.record('SSE', 'reconnect_count', combatStreamFailures, 'count', { event: 'error' });
     $('#logLatency').textContent = '即時連線恢復中';
     restartEventPolling();
     scheduleCombatStreamReconnect();
@@ -5636,6 +6036,7 @@ function setSupplyCycle(settings, live, inventory = []) {
   $('#supplyStage').textContent = enabled
     ? (phaseLabel ?? supplyStageLabels[stage] ?? '掛機循環待命')
     : '尚未啟用';
+  if (!$('#supplyForm')) return;
   const editing = $('#supplyForm').contains(document.activeElement);
   if (!editing) {
     $('#supplyEnabled').checked = enabled;
@@ -5710,6 +6111,38 @@ function currentMapInfoId() {
     ''
   );
 }
+async function loadFarmMapAvailability() {
+  if (farmMapAvailabilityData) return farmMapAvailabilityData;
+  if (!farmMapAvailabilityPromise) {
+    farmMapAvailabilityPromise = fetch('/api/farm-map-availability', {
+      cache: 'no-store',
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('掛機地圖開放資料讀取失敗');
+      const data = await response.json();
+      if (!Array.isArray(data?.maps))
+        throw new Error('掛機地圖開放資料格式錯誤');
+      farmMapAvailabilityData = data;
+      if (mapInfoData?.maps)
+        for (const row of data.maps)
+          if (row.summary && !mapInfoData.maps[row.map])
+            mapInfoData.maps[row.map] = row.summary;
+      return data;
+    });
+  }
+  return farmMapAvailabilityPromise;
+}
+function farmMapAvailabilityFor(mapId) {
+  return (
+    farmMapAvailabilityData?.maps?.find((row) => row.map === mapId) ?? null
+  );
+}
+function farmMapSelectionAvailable(mapId, summary = mapInfoData?.maps?.[mapId]) {
+  return (
+    Boolean(summary) &&
+    isFarmableMapSummary(summary) &&
+    farmMapAvailabilityFor(mapId)?.farmSelectionAvailable === true
+  );
+}
 // Player-facing reason when the server refuses a farm-map selection because the
 // relocation planner cannot reach it. Internal reason codes never reach the UI.
 const farmTargetRouteBlockerMessages = {
@@ -5721,6 +6154,13 @@ const farmTargetRouteBlockerMessages = {
   route_unrepresentable: '目前無法自動前往此掛機地圖',
   service_destination_unavailable: '目前無法自動前往此掛機地圖',
   post_service_route_unreachable: '目前無法自動前往此掛機地圖',
+  SUPPLY_REQUIRED: '角色需要先完成補給，所選掛機地圖已保留',
+  SUPPLY_PREFLIGHT_UNAVAILABLE: '補給狀態暫時無法確認，所選掛機地圖已保留',
+  SUPPLY_HOME_REQUIRED: '請先設定有效的儲存主城；所選掛機地圖已保留',
+  SUPPLY_SERVICE_UNAVAILABLE: '城內服務暫時無法使用；所選掛機地圖已保留',
+  SUPPLY_POLICY_UNAVAILABLE: '補給規則暫時無法確認；所選掛機地圖已保留',
+  SUPPLY_NOT_REQUIRED: '補給需求已解除；正在重新確認切圖',
+  farm_map_not_released: '此地圖尚未開放自動掛機',
 };
 function farmTargetBlockedMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ?? reason;
@@ -5977,73 +6417,118 @@ async function reconcileFarmTargetAfterNonJsonResponse(mapId, timeoutMs = 4000) 
 }
 function renderWorldMapNodes() {
   const regions = mapInfoData?.worldMap?.regions ?? [],
-    unlockedRegions = regions,
-    unlockedMapCount = unlockedRegions.reduce(
-      (count, region) => count + (region.availableMapIds?.length ?? 1),
-      0,
-    );
+    mapSummaries = mapInfoData?.maps ?? {},
+    selectableMapCount = farmMapAvailabilityData?.maps?.filter(
+      (row) => row.farmSelectionAvailable === true && mapSummaries[row.map],
+    ).length ?? 0;
   $('#worldMapStatus').textContent =
-    `原廠地圖座標，${unlockedRegions.length} 個區域、${unlockedMapCount} 張地圖；只有有怪物的地圖可設為掛機`;
+    `原廠地圖座標，${regions.length} 個區域、${selectableMapCount} 張可掛機地圖；跨地圖選擇使用直達傳送`;
+  renderWorldMapTowns();
   $('#worldMapNodes').replaceChildren(
     ...regions.map((region) => {
-      const         hitArea = document.createElement('button'),
+      const hitArea = document.createElement('button'),
         position = region.position,
-        // PRODUCT RULE: every known map is visible and selectable. No fog,
-        // no farm-allowlist visibility gate. Name/level/monster data is kept.
-        unlocked = true;
+        selectableMapIds = (region.mapIds ?? []).filter((mapId) =>
+          farmMapSelectionAvailable(mapId, mapSummaries[mapId]),
+        ),
+        selectable = selectableMapIds.length > 0,
+        currentTarget = region.mapIds.includes(lastState?.grindTarget?.mapId),
+        currentLocation = region.mapIds.includes(lastState?.derived?.map);
       hitArea.type = 'button';
-      hitArea.className = `world-map-region ${unlocked ? 'unlocked' : 'locked'}`;
+      hitArea.className = `world-map-region selectable ${selectable ? 'farmable' : 'inspection-only'}`;
       hitArea.dataset.regionId = region.regionId;
+      hitArea.dataset.labelKind = region.labelKind ?? 'normal';
       hitArea.dataset.mapId = region.mapId;
       hitArea.dataset.mapIds = region.mapIds.join(' ');
-      hitArea.dataset.mapUnlocked = String(unlocked);
+      hitArea.dataset.mapSelectable = 'true';
+      hitArea.dataset.farmAvailable = String(selectable);
       hitArea.dataset.mapSelected = String(
         region.mapIds.includes(selectedWorldMapId),
       );
-      hitArea.setAttribute('aria-disabled', String(!unlocked));
+      hitArea.setAttribute('aria-disabled', 'false');
       hitArea.style.left = `${(position.x1 / mapInfoData.worldMap.width) * 100}%`;
       hitArea.style.top = `${(position.y1 / mapInfoData.worldMap.height) * 100}%`;
       hitArea.style.width = `${((position.x2 - position.x1) / mapInfoData.worldMap.width) * 100}%`;
       hitArea.style.height = `${((position.y2 - position.y1) / mapInfoData.worldMap.height) * 100}%`;
-      hitArea.classList.toggle(
-        'current-target',
-        region.mapIds.includes(lastState?.grindTarget?.mapId),
-      );
-      hitArea.classList.toggle(
-        'current-location',
-        region.mapIds.includes(lastState?.derived?.map),
-      );
+      const hitAreaSize = (position.x2 - position.x1) * (position.y2 - position.y1);
+      hitArea.style.zIndex = String(region.labelKind === 'red'
+        ? 1000 : Math.max(1, 900 - Math.ceil(hitAreaSize / 50)));
+      hitArea.classList.toggle('current-target', currentTarget);
+      hitArea.classList.toggle('current-location', currentLocation);
       hitArea.classList.toggle(
         'selected',
         region.mapIds.includes(selectedWorldMapId),
       );
-      hitArea.title = unlocked
-        ? `${region.name}（${region.mapId}） ${levelRangeText(region.levelRange)}`
-        : `${region.name}（${region.mapId}） 尚未開放`;
+      const primarySummary = mapSummaries[selectableMapIds[0] ?? region.mapId];
+      hitArea.title = selectable
+        ? `${region.name}（${region.mapId}） ${levelRangeText(primarySummary?.levelRange ?? region.levelRange)}`
+        : `${region.name}（${region.mapId}） 點選查看地圖與限制`;
       hitArea.setAttribute('aria-label', hitArea.title);
-      if (unlocked) {
-        const crop = document.createElement('span'),
-          preview = document.createElement('img'),
-          regionWidth = position.x2 - position.x1,
-          regionHeight = position.y2 - position.y1;
-        crop.className = 'world-map-region-crop';
-        preview.className = 'world-map-region-preview';
-        preview.src = mapInfoData.worldMap.image;
-        preview.alt = '';
-        preview.draggable = false;
-        preview.setAttribute('aria-hidden', 'true');
-        preview.style.left = `${(-position.x1 / regionWidth) * 100}%`;
-        preview.style.top = `${(-position.y1 / regionHeight) * 100}%`;
-        preview.style.width = `${(mapInfoData.worldMap.width / regionWidth) * 100}%`;
-        preview.style.height = `${(mapInfoData.worldMap.height / regionHeight) * 100}%`;
-        crop.append(preview);
-        hitArea.append(crop);
-      }
-      // PRODUCT RULE: no fog / no locked branch; every region is selectable.
-      hitArea.onclick = () => void selectWorldMap(region.mapId);
+      const crop = document.createElement('span'),
+        preview = document.createElement('img'),
+        regionWidth = position.x2 - position.x1,
+        regionHeight = position.y2 - position.y1;
+      crop.className = 'world-map-region-crop';
+      preview.className = 'world-map-region-preview';
+      preview.src = mapInfoData.worldMap.image;
+      preview.alt = '';
+      preview.draggable = false;
+      preview.setAttribute('aria-hidden', 'true');
+      preview.style.left = `${(-position.x1 / regionWidth) * 100}%`;
+      preview.style.top = `${(-position.y1 / regionHeight) * 100}%`;
+      preview.style.width = `${(mapInfoData.worldMap.width / regionWidth) * 100}%`;
+      preview.style.height = `${(mapInfoData.worldMap.height / regionHeight) * 100}%`;
+      crop.append(preview);
+      hitArea.append(crop);
       return hitArea;
     }),
   );
+  $('#worldMapCanvas').onclick = (event) => {
+    const keyboardRegion = event.detail === 0 &&
+      event.target.closest('.world-map-region');
+    if (keyboardRegion) void selectWorldMap(keyboardRegion.dataset.mapId);
+    else void selectWorldMapRegionAtPoint(event, regions);
+  };
+  renderWorldMapRegionIndex(regions);
+}
+function worldMapRegionsAtPoint(event, regions) {
+  const bounds = $('#worldMapNodes').getBoundingClientRect();
+  const x = bounds.width > 0
+    ? (event.clientX - bounds.left) / bounds.width * mapInfoData.worldMap.width : -1;
+  const y = bounds.height > 0
+    ? (event.clientY - bounds.top) / bounds.height * mapInfoData.worldMap.height : -1;
+  return regions.filter((candidate) => x >= candidate.position.x1 &&
+    x <= candidate.position.x2 && y >= candidate.position.y1 &&
+    y <= candidate.position.y2);
+}
+function renderWorldMapOverlapChoices(choices, selectedMapId) {
+    if (choices.length < 2) return;
+    const picker = document.createElement('section');
+    picker.className = 'world-map-overlap-picker';
+    const title = document.createElement('b');
+    title.textContent = '此位置的地圖';
+    picker.append(title);
+    for (const candidate of choices) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.mapId = candidate.mapId;
+      button.className = 'world-map-overlap-choice';
+      button.textContent = `${candidate.name}（${candidate.mapId}）`;
+      button.setAttribute('aria-pressed', String(candidate.mapId === selectedMapId));
+      button.onclick = async () => {
+        if (candidate.kind === 'town') selectTownWorldMap(candidate.mapId);
+        else await selectWorldMap(candidate.mapId);
+        renderWorldMapOverlapChoices(choices, candidate.mapId);
+      };
+      picker.append(button);
+    }
+    $('#worldMapDetail').prepend(picker);
+}
+async function selectWorldMapRegionAtPoint(event, regions) {
+  const choices = worldMapRegionsAtPoint(event, regions);
+  if (!choices.length) return;
+  await selectWorldMap(choices[0].mapId);
+  renderWorldMapOverlapChoices(choices, choices[0].mapId);
 }
 function setSelectedWorldMap(mapId) {
   selectedWorldMapId = mapId;
@@ -6069,16 +6554,21 @@ function selectLockedWorldMap(region) {
 }
 async function selectWorldMap(mapId) {
   const summary = mapInfoData?.maps?.[mapId];
-  // PRODUCT RULE: selection is gated only by registry existence. The former
-  // availableForAfk / unlocked / selectable gate (fog) is removed; the farm
-  // allowlist is no longer a visibility/selection condition.
-  if (!summary) return;
+  if (!summary) {
+    const region = mapInfoData?.worldMap?.regions?.find((candidate) =>
+      candidate.mapIds?.includes(mapId));
+    if (region) selectLockedWorldMap({ ...region,
+      unlockCondition: '地圖詳細資料未收錄' });
+    return;
+  }
   setSelectedWorldMap(mapId);
   let map = mapInfoCache.get(mapId);
   if (!map) {
-    const response = await fetch(summary.detail, { cache: 'no-store' });
-    if (!response.ok) throw new Error('地圖詳細情報讀取失敗');
-    map = await response.json();
+    if (summary.detail) {
+      const response = await fetch(summary.detail, { cache: 'no-store' });
+      if (!response.ok) throw new Error('地圖詳細情報讀取失敗');
+      map = await response.json();
+    } else map = summary;
     mapInfoCache.set(mapId, map);
   }
   if (selectedWorldMapId !== mapId) return;
@@ -6087,24 +6577,38 @@ async function selectWorldMap(mapId) {
   title.textContent = map.name;
   const floorPicker = document.createElement('section');
   floorPicker.className = 'world-map-floor-picker';
-  if (summary.dungeon) {
-    const floorTitle = document.createElement('b');
-    floorTitle.textContent = `${summary.dungeon.name}樓層`;
-    const floorButtons = document.createElement('div');
-    floorButtons.className = 'world-map-floor-buttons';
-    const floors = Object.values(mapInfoData.maps)
-      .filter(
+  const region = mapInfoData.worldMap?.regions?.find((candidate) =>
+    candidate.mapIds?.includes(mapId),
+  );
+  const relatedMaps = (summary.dungeon
+    ? Object.values(mapInfoData.maps).filter(
         (candidate) => candidate.dungeon?.id === summary.dungeon.id,
       )
-      .sort((a, b) => a.dungeon.order - b.dungeon.order);
-    for (const floor of floors) {
+    : (region?.mapIds ?? [])
+        .map((candidateMapId) => mapInfoData.maps[candidateMapId])
+        .filter(Boolean)
+  ).sort(
+    (a, b) =>
+      (a.dungeon?.order ?? Number.MAX_SAFE_INTEGER) -
+        (b.dungeon?.order ?? Number.MAX_SAFE_INTEGER) ||
+      a.id.localeCompare(b.id),
+  );
+  if (relatedMaps.length > 1) {
+    const floorTitle = document.createElement('b');
+    floorTitle.textContent = summary.dungeon
+      ? `${summary.dungeon.name}樓層`
+      : region?.labelKind === 'red' ? `${region.name}樓層` : '同區域地圖';
+    const floorButtons = document.createElement('div');
+    floorButtons.className = 'world-map-floor-buttons';
+    for (const floor of relatedMaps) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'world-map-floor-button';
       button.dataset.mapId = floor.id;
       button.classList.toggle('selected', floor.id === mapId);
       button.setAttribute('aria-pressed', String(floor.id === mapId));
-      button.textContent = `${floor.dungeon.floorLabel}　${levelRangeText(floor.levelRange)}`;
+      const available = farmMapSelectionAvailable(floor.id, floor);
+      button.textContent = `${floor.dungeon?.floorLabel ?? floor.name}　${levelRangeText(floor.levelRange)}${available ? '' : '　可檢視'}`;
       button.onclick = () => void selectWorldMap(floor.id);
       floorButtons.append(button);
     }
@@ -6134,71 +6638,121 @@ async function selectWorldMap(mapId) {
   controls.className = 'controls';
   const routeNote = document.createElement('p');
   routeNote.className = 'world-map-route-note';
-  routeNote.textContent =
-    summary.dungeon && mapId !== summary.dungeon.entranceMapId
-      ? `移動方式：先抵達${summary.dungeon.name}入口，再依原生樓層傳送點前往${summary.dungeon.floorLabel}。`
-      : '移動方式：比較蝴蝶翅膀、卡普拉與步行成本，自動採用可行的最短路徑。';
-  // Farm selectability is spawn-based only. A map without a monster spawn stays
-  // visible and openable, but cannot be set as the farm map.
-  const farmable = isFarmableMapSummary(summary);
-  const isCurrentFarmMap = lastState?.grindTarget?.mapId === mapId;
+  routeNote.textContent = '移動方式：伺服器核准後直達地圖安全落點。';
+  const availability = farmMapAvailabilityFor(mapId);
+  const spawnFarmable = isFarmableMapSummary(summary);
+  const farmable = spawnFarmable && Boolean(availability?.farmable);
+  const farmSelectionAvailable =
+    farmable && availability?.farmSelectionAvailable === true;
+  const buttonState = availability?.buttonState ?? 'UNAVAILABLE_MAP';
+  const teleportInfo = document.createElement('p');
+  teleportInfo.className = 'world-map-teleport-info';
+  teleportInfo.textContent = `地圖需求：${availability?.minLevel ? `Base Lv.${availability.minLevel}` : '未開放'}　傳送費：${availability?.cost === 0 ? '免費' : Number.isFinite(availability?.cost) ? `${availability.cost} Zeny` : '待確認'}　冷卻：${availability?.cooldownSeconds ?? 60} 秒`;
   const apply = document.createElement('button');
   apply.type = 'button';
   apply.className = 'primary';
-  if (!farmable) {
+  if (!spawnFarmable) {
     apply.textContent = '此地圖沒有可掛機怪物';
     apply.disabled = true;
     apply.title = '此地圖沒有可掛機怪物';
-  } else {
-    apply.textContent = isCurrentFarmMap ? '目前掛機地圖' : '設定為掛機地圖';
-    apply.disabled = isCurrentFarmMap;
-  }
-  apply.onclick = async () => {
+  } else if (!farmable || !farmSelectionAvailable) {
+    apply.textContent = '尚未開放';
     apply.disabled = true;
-    apply.textContent = '正在套用';
-    try {
-      const result = await api('/api/grind-target', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mapId }),
-      });
-      lastState = {
-        ...lastState,
-        grindTarget: result.grindTarget,
-        grindHubTransition: result.grindTarget.hubTransition ?? null,
-      };
-      syncGrindTargetSummary(result.grindTarget);
-      renderWorldMapNodes();
-      apply.textContent = '目前掛機地圖';
-      $('#worldMapStatus').textContent =
-        `已設定 ${map.name}，正在評估回城、卡普拉與最短步行路線`;
-    } catch (error) {
-      if (error?.code === 'NON_JSON_RESPONSE') {
-        try {
-          const reconciledTarget = await reconcileFarmTargetAfterNonJsonResponse(mapId);
-          if (reconciledTarget?.mapId === mapId) {
-            syncGrindTargetSummary(reconciledTarget);
-            renderWorldMapNodes();
-            apply.textContent = '目前掛機地圖';
-            $('#worldMapStatus').textContent =
-              `已設定 ${map.name}，正在評估回城、卡普拉與最短步行路線`;
-            return;
-          }
-        } catch {
-          // Fall through to the bounded user-facing error below.
+    apply.title = availability?.availabilityReason ?? '地圖尚未開放';
+  } else {
+    apply.textContent = buttonState === 'ALREADY_ON_TARGET_MAP' ? '已經在該地圖'
+      : buttonState === 'LEVEL_TOO_LOW' ? `需要 Base Lv.${availability.minLevel}`
+        : buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN'
+          ? `${availability.cooldownRemaining} 秒後可再次傳送`
+          : buttonState === 'INSUFFICIENT_ZENY'
+            ? `Zeny 不足：需 ${availability.cost}，現有 ${availability.currentZeny}`
+            : '更換該地圖掛機';
+    apply.disabled = buttonState !== 'AVAILABLE';
+  }
+  apply.onclick = () => {
+    if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
+    const confirm = $('#worldMapConfirm');
+    $('#worldMapConfirmTitle').textContent = `是否更換至${map.name}掛機？`;
+    $('#worldMapConfirmCost').textContent =
+      `傳送費用：${availability?.cost === 0 ? '免費' : `${availability?.cost ?? '待確認'} Zeny`}`;
+    const submit = $('#worldMapConfirmSubmit');
+    submit.textContent = '確定更換';
+    submit.disabled = false;
+    confirm.classList.remove('hidden');
+    $('#worldMapConfirmCancel').onclick = () => closeWorldMap();
+    submit.onclick = async () => {
+      if (!worldMapTravelPresentation?.beginSubmission()) return;
+      submit.disabled = true;
+      apply.disabled = true;
+      try {
+        const result = await api('/api/grind-target', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ mapId }),
+        });
+        if (result.reason === 'ALREADY_ON_TARGET_MAP') {
+          worldMapTravelPresentation.preflightRejected();
+          confirm.classList.add('hidden');
+          $('#worldMapStatus').textContent = '已在該地圖掛機';
+          return;
         }
+        confirm.classList.add('hidden');
+        if (result.reason !== 'WORLD_MAP_FARM_START_QUEUED')
+          worldMapTravelPresentation.preflightAccepted({ mapId, name: map.name });
+        $('#worldMapStatus').textContent = result.message ??
+          (result.reason === 'WORLD_MAP_SUPPLY_QUEUED'
+            ? `已保留 ${map.name}，正在完成補給並等待返程掛機`
+            : `已送出 ${map.name} 傳送，等待伺服器確認抵達並啟動掛機`);
+        await waitForWorldMapAuthority((state) =>
+          state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
+        result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000,
+        result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? result.command : null);
+        if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
+          worldMapTravelPresentation.preflightRejected();
+          closeWorldMap();
+          renderWorldMapNodes();
+          void refresh({ full: false });
+        } else {
+          await refresh({ full: false });
+          worldMapTravelPresentation.authoritativeArrival(mapId);
+        }
+      } catch (error) {
+        if (error?.code === 'NON_JSON_RESPONSE') {
+          try {
+            const reconciledTarget = await reconcileFarmTargetAfterNonJsonResponse(mapId);
+            if (reconciledTarget?.mapId === mapId) {
+              syncGrindTargetSummary(reconciledTarget);
+              renderWorldMapNodes();
+              worldMapTravelPresentation.preflightRejected();
+              $('#worldMapStatus').textContent =
+                `已送出 ${map.name} 傳送，等待伺服器確認`;
+              return;
+            }
+          } catch {}
+        }
+        if (!worldMapTravelPresentation.failed(error))
+          worldMapTravelPresentation.preflightRejected();
+        confirm.classList.add('hidden');
+        $('#worldMapStatus').textContent = farmTargetBlockedMessage(error.message);
+      } finally {
+        submit.disabled = false;
+        apply.disabled = false;
       }
-      apply.disabled = false;
-      apply.textContent = '設定為掛機地圖';
-      $('#worldMapStatus').textContent = farmTargetBlockedMessage(error.message);
-    }
+    };
+    submit.focus();
   };
   controls.append(apply);
   const farmNote = document.createElement('p');
   farmNote.className = 'world-map-farm-note';
-  farmNote.textContent = farmable ? '' : '此地圖沒有可掛機怪物，無法設為掛機地圖。';
+  farmNote.textContent = !spawnFarmable
+    ? '此地圖沒有可掛機怪物，無法設為掛機地圖。'
+    : !farmable || !farmSelectionAvailable
+      ? `此地圖尚未開放：${availability?.availabilityReason ?? '資料不足'}。`
+      : '';
   detail.replaceChildren(
     title,
+    controls,
+    teleportInfo,
     floorPicker,
     mapIdLine,
     monsterTitle,
@@ -6207,22 +6761,108 @@ async function selectWorldMap(mapId) {
     resources,
     routeNote,
     farmNote,
-    controls,
   );
 }
+function renderWorldMapRegionIndex(regions) {
+  const input = $('#worldMapRegionSearch');
+  const list = $('#worldMapRegionIndex');
+  const render = () => {
+    const query = input.value.trim().toLocaleLowerCase();
+    list.replaceChildren(...regions.filter((region) =>
+      !query || `${region.name} ${region.mapIds.join(' ')}`.toLocaleLowerCase().includes(query))
+      .map((region) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.mapId = region.mapId;
+        button.textContent = `${region.name}（${region.mapId}）`;
+        button.onclick = () => {
+          if (farmMapAvailabilityData?.towns?.some((town) => town.map === region.mapId))
+            selectTownWorldMap(region.mapId);
+          else void selectWorldMap(region.mapId);
+        };
+        return button;
+      }));
+  };
+  input.oninput = render;
+  render();
+}
+async function ensureWorldMapTravelPresentation() {
+  if (worldMapTravelPresentation) return worldMapTravelPresentation;
+  worldMapTravelModulePromise ||= import('/world-map-teleport-presentation.mjs');
+  const { createWorldMapTeleportPresentation } =
+    await worldMapTravelModulePromise;
+  if (worldMapTravelPresentation) return worldMapTravelPresentation;
+  worldMapTravelPresentation = createWorldMapTeleportPresentation({
+    playCue: playTravelCue,
+    stopCue: stopTravelCue,
+    pauseBgm: () => $('#bgm').pause(),
+    resumeBgm: (mapId) => setMusicContext(mapId ||
+      farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map),
+    onStage: (stage) => {
+      const locked = ['PREFLIGHT_PENDING', 'TELEPORT_CONFIRMED',
+        'FINAL_TELEPORT', 'WAIT_FOR_ARRIVAL'].includes(stage);
+      $('#worldMapOverlay').dataset.travelState = stage;
+      $('#worldMapOverlay').setAttribute('aria-busy', String(locked));
+      $('#worldMapOverlay').querySelector('.world-map-layout').inert = locked;
+      $('#closeWorldMap').disabled = locked;
+      $('#worldMapConfirmCancel').disabled = locked;
+      const label = {
+        MAP_PORTAL_OPEN: '傳送之陣已啟動，請選擇目的地',
+        PREFLIGHT_PENDING: '正在確認傳送資格',
+        TELEPORT_CONFIRMED: '傳送之陣正在啟動',
+        FINAL_TELEPORT: '正在傳送',
+        WAIT_FOR_ARRIVAL: '等待伺服器確認抵達',
+      }[stage];
+      if (label) $('#worldMapStatus').textContent = label;
+    },
+    onComplete: ({ mapId, name }) => {
+      $('#worldMapConfirm').classList.add('hidden');
+      closeWorldMap();
+      showWorldMapArrival(name || mapId);
+      void refresh({ full: false });
+    },
+    onFailure: (error) => {
+      $('#worldMapStatus').textContent =
+        farmTargetBlockedMessage(error?.message ?? '傳送音效播放失敗');
+    },
+  });
+  return worldMapTravelPresentation;
+}
 async function openWorldMap() {
-  activateDeferredGameImages();
-  if (!mapInfoData) await loadMapInfo(currentMapInfoId());
-  renderWorldMapNodes();
-  syncGrindTargetSummary();
+  const presentation = await ensureWorldMapTravelPresentation();
+  if (!presentation.open()) return;
+  const generation = ++worldMapOpenGeneration;
   $('#worldMapOverlay').classList.remove('hidden');
   document.body.classList.add('world-map-open');
+  activateDeferredGameImages();
+  farmMapAvailabilityData = null;
+  farmMapAvailabilityPromise = null;
+  try {
+    await Promise.all([
+      mapInfoData ? Promise.resolve() : loadMapInfo(currentMapInfoId()),
+      loadFarmMapAvailability(),
+    ]);
+  } catch (error) {
+    closeWorldMap();
+    throw error;
+  }
+  if (generation !== worldMapOpenGeneration ||
+      presentation.state !== 'MAP_PORTAL_OPEN') return;
+  for (const row of farmMapAvailabilityData?.maps ?? [])
+    if (row.summary && !mapInfoData.maps[row.map])
+      mapInfoData.maps[row.map] = row.summary;
+  renderWorldMapNodes();
+  syncGrindTargetSummary();
   void reportWebPresence();
   restartCombatDelivery();
   restartStatePolling();
   $('#closeWorldMap').focus();
 }
 function closeWorldMap() {
+  if (worldMapTravelPresentation?.isTransitionActive()) return;
+  worldMapOpenGeneration += 1;
+  worldMapTravelPresentation?.cancel();
+  $('#worldMapConfirm').classList.add('hidden');
   $('#worldMapOverlay').classList.add('hidden');
   document.body.classList.remove('world-map-open');
   void reportWebPresence();
@@ -7467,6 +8107,240 @@ function syncAdminSurfaceLink(adminSurface) {
   else headerRow.append(link);
 }
 
+function renderWorldMapTowns() {
+  const towns = farmMapAvailabilityData?.towns ?? [];
+  const area = $('#worldMapTowns');
+  const labels = $('#worldMapTownLabels');
+  const other = document.createElement('div');
+  other.className = 'world-map-town-list';
+  $('#worldMapSavedTown').textContent = `儲存主城：${farmMapAvailabilityData?.player?.savedTown?.name ?? '尚未設定'}`;
+  $('#worldMapSavedTownHint').classList.toggle('hidden',
+    farmMapAvailabilityData?.player?.savedTownSetupRequired !== true);
+  const positioned = new Set();
+  const overlayButtons = [];
+  for (const town of towns) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'world-map-town-label';
+    button.dataset.mapId = town.map;
+    button.textContent = town.name ?? town.map;
+    button.onclick = (event) => {
+      event.stopPropagation();
+      selectTownWorldMap(town.map);
+      const overlapping = worldMapRegionsAtPoint(event,
+        mapInfoData?.worldMap?.regions ?? []);
+      const choices = [{ mapId: town.map, name: town.name ?? town.map,
+        kind: 'town' }, ...overlapping.filter((region) => region.mapId !== town.map)];
+      renderWorldMapOverlapChoices(choices, town.map);
+    };
+    const position = mapInfoData?.worldMap?.regions?.find((region) =>
+      region.mapIds?.includes(town.map))?.position;
+    if (position) {
+      button.style.left = `${((position.x1 + position.x2) / 2 / mapInfoData.worldMap.width) * 100}%`;
+      button.style.top = `${((position.y1 + position.y2) / 2 / mapInfoData.worldMap.height) * 100}%`;
+      overlayButtons.push(button);
+      positioned.add(town.map);
+    } else {
+      button.className = '';
+      other.append(button);
+    }
+  }
+  labels.replaceChildren(...overlayButtons);
+  area.replaceChildren(other);
+  area.classList.toggle('hidden', other.childElementCount === 0);
+}
+
+async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
+  let nextCommandPollAt = 0;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (command?.commandId && command?.charId && Date.now() >= nextCommandPollAt) {
+      const status = await api(`/api/ro/agents/${command.charId}/ownership/commands/${command.commandId}`);
+      if (status.command?.status === 'REJECTED' &&
+          status.command.reasonCode === 'SUPPLY_RESTART_RETRY_REQUIRED') {
+        command = null; // Web recovery now follows the native paid receipt.
+      } else if (['REJECTED', 'FAILED'].includes(status.command?.status))
+        throw new Error(status.command.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE');
+      nextCommandPollAt = Date.now() + 3000;
+    }
+    const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
+    if (response.ok) {
+      const state = await response.json();
+      farmMapAvailabilityData = state;
+      if (predicate(state)) return state;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 750));
+  }
+  throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
+}
+
+function showWorldMapArrival(name) {
+  const toast = $('#worldMapArrivalToast');
+  toast.textContent = `已抵達 ${name}`;
+  toast.classList.remove('hidden');
+  setTimeout(() => toast.classList.add('hidden'), 3000);
+}
+
+function selectTownWorldMap(mapId) {
+  const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId);
+  if (!town) return;
+  const detail = $('#worldMapDetail');
+  const title = document.createElement('h3');
+  title.textContent = town.name ?? town.map;
+  const info = document.createElement('p');
+  info.className = 'world-map-meta';
+  info.textContent = `Map ID：${town.map}\n類型：主城\n傳送費：免費\n傳送冷卻：田野回城無、主城互傳 30 秒\n目前儲存主城：${farmMapAvailabilityData?.player?.savedTown?.name ?? '尚未設定'}`;
+  info.style.whiteSpace = 'pre-line';
+  const action = document.createElement('button');
+  action.type = 'button';
+  action.className = 'primary';
+  action.textContent = town.buttonState === 'ALREADY_ON_TARGET_MAP'
+    ? '已經在該地圖'
+    : town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN'
+      ? `${town.cooldownRemaining} 秒後可再次傳送`
+      : `傳送至${town.name ?? town.map}`;
+  action.disabled = town.buttonState !== 'AVAILABLE';
+  action.onclick = () => {
+    if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
+    const confirm = $('#worldMapConfirm');
+    $('#worldMapConfirmTitle').textContent = `是否傳送至${town.name ?? town.map}？`;
+    $('#worldMapConfirmCost').textContent = '傳送費用：免費';
+    $('#worldMapConfirmSubmit').textContent = '確定傳送';
+    confirm.classList.remove('hidden');
+    $('#worldMapConfirmCancel').onclick = () => closeWorldMap();
+    $('#worldMapConfirmSubmit').onclick = async () => {
+      const submit = $('#worldMapConfirmSubmit');
+      if (!worldMapTravelPresentation?.beginSubmission()) return;
+      submit.disabled = true;
+      try {
+        const result = await api('/api/world-map-teleport', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ mapId }),
+        });
+        if (result.reason === 'ALREADY_ON_TARGET_MAP') {
+          worldMapTravelPresentation.preflightRejected();
+          confirm.classList.add('hidden');
+          $('#worldMapStatus').textContent = '已在該地圖';
+          return;
+        }
+        confirm.classList.add('hidden');
+        worldMapTravelPresentation.preflightAccepted({
+          mapId, name: town.name ?? town.map,
+        });
+        await waitForWorldMapAuthority((state) =>
+          state.player?.currentMap === mapId);
+        await refresh({ full: false });
+        worldMapTravelPresentation.authoritativeArrival(mapId);
+      } catch (error) {
+        if (!worldMapTravelPresentation.failed(error))
+          worldMapTravelPresentation.preflightRejected();
+        $('#worldMapStatus').textContent = farmTargetBlockedMessage(error.message);
+        confirm.classList.add('hidden');
+      } finally { submit.disabled = false; }
+    };
+    $('#worldMapConfirmSubmit').focus();
+  };
+  const saved = farmMapAvailabilityData?.player?.savedTown?.map === mapId;
+  const physicallyHere = farmMapAvailabilityData?.player?.currentMap === mapId;
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.textContent = saved ? '目前儲存主城' : '設為儲存主城';
+  save.disabled = saved || !physicallyHere;
+  save.onclick = async () => {
+    save.disabled = true;
+    try {
+      await api('/api/saved-town', { method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mapId }) });
+      await waitForWorldMapAuthority((state) => state.player?.savedTown?.map === mapId);
+      renderWorldMapTowns();
+      selectTownWorldMap(mapId);
+    } catch (error) {
+      $('#worldMapStatus').textContent = farmTargetBlockedMessage(error.message);
+      save.disabled = false;
+    }
+  };
+  detail.replaceChildren(title, info, action, save);
+}
+
+function syncDiscordUi(discord, { required = false } = {}) {
+  const state = discord ?? {};
+  const login = $('#discordLoginButton');
+  const link = $('#discordLinkButton');
+  const unlink = $('#discordUnlinkButton');
+  const summary = $('#discordIdentitySummary');
+  const notice = $('#discordSettingsNotice');
+  const requiredLink = $('#discordRequiredLink');
+  if (requiredLink) {
+    requiredLink.disabled = !state.configured || state.linked;
+    requiredLink.classList.toggle('hidden', Boolean(state.linked));
+  }
+  if (login) {
+    login.disabled = !state.configured;
+    login.title = state.configured ? '' : 'Discord 登入尚未設定';
+  }
+  if (link) {
+    link.disabled = !state.configured || !state.managementAllowed;
+    link.classList.toggle('hidden', Boolean(state.linked));
+  }
+  if (unlink) {
+    unlink.disabled = !state.managementAllowed;
+    unlink.classList.toggle('hidden', !state.linked);
+  }
+  if (summary) {
+    summary.replaceChildren();
+    if (state.identity) {
+      if (state.identity.avatarUrl) {
+        const image = document.createElement('img');
+        image.src = state.identity.avatarUrl;
+        image.alt = '';
+        image.width = 32;
+        image.height = 32;
+        image.className = 'discord-avatar';
+        summary.append(image);
+      }
+      const label = document.createElement('span');
+      label.textContent = state.identity.displayName + ' · 已綁定';
+      summary.append(label);
+    } else {
+      summary.textContent = state.configured ? '未綁定' : 'Discord 登入尚未設定';
+    }
+  }
+  if (notice) notice.textContent = state.guildMembershipRequired
+    ? '官方 Discord 公會資格會在啟用後由伺服器驗證。'
+    : 'Discord 名稱與頭像只用於顯示。';
+  const gate = $('#discordRequiredGate');
+  if (gate) gate.classList.toggle('hidden', !required);
+}
+
+const discordMessages = {
+  linked: 'Discord 已綁定。',
+  logged_in: 'Discord 登入成功。',
+  discord_oauth_cancelled: '已取消 Discord 授權。',
+  login_required: '請先登入 Ghost Island，再綁定 Discord。',
+  discord_oauth_not_configured: 'Discord 登入尚未設定。',
+  discord_oauth_state_invalid: '驗證已失效或已使用，請重新開始。',
+  discord_account_not_linked: '此 Discord 尚未綁定，請先用原帳號完成綁定。',
+  discord_identity_already_linked: '此 Discord 已綁定其他 Ghost Island 帳號。',
+  discord_link_session_required: '請以原帳號重新登入，再開始綁定。',
+  discord_unlink_requires_alternative_login: '請先建立另一種登入方式，再解除 Discord 綁定。',
+};
+function discordReturnNotice() {
+  const value = new URLSearchParams(location.search).get('discord');
+  if (!value) return null;
+  history.replaceState({}, document.title, location.pathname);
+  return discordMessages[value] ?? 'Discord 驗證未完成。';
+}
+async function beginDiscordLink() {
+  const result = await api('/api/account/discord/link', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  });
+  if (!result.authorizationUrl) throw new Error('Discord 綁定尚未就緒');
+  location.assign(result.authorizationUrl);
+}
+
 async function refreshOnce(full, latencyTrace = null) {
   try {
     const interest = currentWebInterest(),
@@ -7492,6 +8366,7 @@ async function refreshOnce(full, latencyTrace = null) {
     sessionEndedAt = state.endedAt ?? null;
     currentRunning = state.running;
     $('#accountName').textContent = `帳號：${state.account.username}`;
+    mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId);
     syncAdminSurfaceLink(state.account?.adminSurface === true);
     const activeTask = taskInProgress(state.derived);
     $('#status').textContent = activeTask
@@ -7710,10 +8585,13 @@ async function enter(latencyTrace = null) {
   $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
   applyObservationPolicy(session.observationPolicy);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
+  const returnNotice = discordReturnNotice();
+  syncDiscordUi(session.discord);
   authenticated = Boolean(session.account);
   restartWebActivityHeartbeat();
   applyCombatStreamState(session.combatSse);
   if (!session.account) {
+    setAuthLoading(false);
     setMusicContext('title');
     show($('#auth'));
     show($('#loginForm'));
@@ -7721,10 +8599,28 @@ async function enter(latencyTrace = null) {
     show($('#characterSelectForm'), false);
     syncAudioControls();
     $('#loginSubmit').disabled = false;
-    $('#authError').textContent = '';
+    $('#authError').textContent = returnNotice ?? '';
+    return;
+  }
+  if (session.discord?.accessGate) {
+    if (typeof setAuthLoading === 'function') setAuthLoading(false);
+    setMusicContext('title');
+    show($('#auth'));
+    show($('#loginForm'), false);
+    show($('#characterForm'), false);
+    show($('#characterSelectForm'), false);
+    show($('#game'), false);
+    syncDiscordUi(session.discord, { required: true });
+    $('#discordRequiredMessage').textContent =
+      session.discord.accessGate === 'discord_guild_membership_unavailable'
+        ? '官方 Discord 成員驗證尚未設定。'
+        : session.discord.accessGate === 'discord_guild_membership_required'
+        ? '此帳號需要官方 Discord 公會資格才能繼續。'
+        : '此帳號需要先完成 Discord 綁定。';
     return;
   }
   if (!session.account.characterId || !session.account.characterName) {
+    setAuthLoading(false);
     setMusicContext('title');
     currentCreateSex = session.account.sex === 'F' ? 'F' : 'M';
     document.querySelector(
@@ -7738,19 +8634,25 @@ async function enter(latencyTrace = null) {
       currentCreateSex,
       $('#hair').value,
     );
-    $('#characterError').textContent = '請先建立角色';
+    $('#characterError').textContent = returnNotice ?? '請先建立角色';
     void loadAccountAudio();
     return;
   }
+  setAuthLoading(true, '登入成功，正在準備角色資料……');
+  const requiredCharacterFields = [
+    'baseExp', 'jobExp', 'zeny', 'str', 'agi', 'vit', 'int', 'dex', 'luk',
+    'hp', 'maxHp', 'sp', 'maxSp', 'map',
+  ];
+  if (!session.character || requiredCharacterFields.some(
+    (field) => session.character[field] === null || session.character[field] === undefined,
+  )) throw new Error('角色資料尚未完整，請重試登入');
   const character = {
     charId: session.account.characterId,
     name: session.account.characterName,
-    classId: session.account.classId,
-    sex: session.account.sex,
-    hair: session.account.hair,
-    hairColor: session.account.hairColor,
-    baseLevel: session.account.baseLevel,
-    jobLevel: session.account.jobLevel,
+    ...session.account,
+    ...(session.character ?? {}),
+    name: session.character?.name ?? session.account.characterName,
+    equipment: session.equipment ?? [],
   };
   gameEntryBootstrap = {
     account: { username: session.account.username },
@@ -7758,62 +8660,57 @@ async function enter(latencyTrace = null) {
     derived: {
       ...character,
       jobId: character.classId,
-      playerX: session.account.x,
-      playerY: session.account.y,
-      hp: session.account.hp,
-      maxHp: session.account.maxHp,
-      sp: session.account.sp,
-      maxSp: session.account.maxSp,
-      map: session.account.map,
+      playerX: character.x,
+      playerY: character.y,
+      hp: character.hp,
+      maxHp: character.maxHp,
+      sp: character.sp,
+      maxSp: character.maxSp,
+      map: character.map,
     },
   };
   const selectPaperdoll = $('#selectPaperdoll');
   selectPaperdoll.dataset.direction = '0';
-  characterShowcase.character = character;
-  characterShowcase.equipment = session.equipment ?? [];
-  paintRankingCharacter(
-    selectPaperdoll,
-    {
-      classId: character.classId,
-      appearance: character,
-      equipment: session.equipment ?? [],
-    },
-    'stand',
-    0,
-  );
   $('#selectCharacterName').textContent = character.name;
   $('#selectCharacterMeta').textContent =
     jobNames[character.classId] ?? `職業 ${character.classId}`;
   $('#selectCharacterLevel').textContent =
     `Base ${character.baseLevel} / Job ${character.jobLevel}`;
+  renderCharacterSelectionSummary(character);
+  setMusicContext('title');
+  await prepareCharacterSelectionCore(character);
   show($('#auth'));
   show($('#loginForm'), false);
   show($('#characterForm'), false);
   show($('#characterSelectForm'));
   show($('#game'), false);
-  setTimeout(() => {
-    void hydrateCharacterSelectionEquipment(character.charId);
-    void loadAccountAudio();
-    setMusicContext('title');
-    void loadCharacterSelectionAssets()
-      .then(() => loadCharacterShowcase())
-      .then(() => {
-        paintRankingCharacter(
-          selectPaperdoll,
-          {
-            classId: character.classId,
-            appearance: character,
-            equipment: characterShowcase.equipment,
-          },
-          'stand',
-          0,
-        );
-      })
-      .catch(() => {});
-  }, 0);
+  setAuthLoading(false);
+  void hydrateCharacterSelectionEquipment(character.charId);
+  void loadAccountAudio();
   scheduleGameplayModuleWarmup();
 }
 const persistentLifeState = { charId: null, data: null, timelineOpen: false };
+
+// rAthena applies the travel effect without consuming these project-defined
+// permanent items. Their authoritative success signal is movement, not a
+// quantity decrement.
+const nonConsumableTravelItemIds = new Set([601, 602]);
+
+function authoritativePositionOf(live) {
+  return {
+    map: String(live?.map ?? ''),
+    x: Number(live?.x ?? live?.playerX),
+    y: Number(live?.y ?? live?.playerY),
+  };
+}
+
+function authoritativePositionChanged(before, after) {
+  return Boolean(after?.map) && (
+    before?.map !== after.map ||
+    (Number.isFinite(before?.x) && Number.isFinite(after?.x) && before.x !== after.x) ||
+    (Number.isFinite(before?.y) && Number.isFinite(after?.y) && before.y !== after.y)
+  );
+}
 
 function formatPersistentLifeDuration(session) {
   if (!session?.startedAt || !session?.endedAt) return null;
@@ -8331,11 +9228,39 @@ async function runEdenTask(taskId) {
   setTimeout(refresh, 300);
 }
 
+$('#discordLoginButton')?.addEventListener('click', () => {
+  location.assign('/auth/discord');
+});
+$('#discordRequiredLink')?.addEventListener('click', () => {
+  void beginDiscordLink().catch((error) => {
+    $('#discordRequiredMessage').textContent = error.message;
+  });
+});
+$('#discordLinkButton')?.addEventListener('click', () => {
+  void beginDiscordLink().catch((error) => {
+    $('#discordSettingsNotice').textContent = error.message;
+  });
+});
+$('#discordUnlinkButton')?.addEventListener('click', async () => {
+  const button = $('#discordUnlinkButton');
+  button.disabled = true;
+  try {
+    const result = await api('/api/account/discord', { method: 'DELETE' });
+    syncDiscordUi(result.discord);
+    if (result.discord?.accessGate) await enter();
+  } catch (error) {
+    $('#discordSettingsNotice').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $('#loginForm').onsubmit = async (event) => {
   event.preventDefault();
   const latencyTrace = beginLatencyInteraction('login');
   const submit = $('#loginSubmit');
   submit.disabled = true;
+  setAuthLoading(true, '登入中，請稍候……');
   $('#authError').textContent = '正在連線，首次登入會建立帳號';
   try {
     await api('/api/account', {
@@ -8352,6 +9277,7 @@ $('#loginForm').onsubmit = async (event) => {
     await enter(latencyTrace);
   } catch (error) {
     $('#authError').textContent = error.message;
+    setAuthLoading(false);
   } finally {
     submit.disabled = false;
     void completeLatencyInteraction(latencyTrace, {
@@ -8881,7 +9807,7 @@ document.addEventListener('click', (event) => {
           : 'uiOpen'
         : 'uiConfirm';
   playCombatSound(key, 0, '', 0, 0.38);
-});
+}, true);
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
     playCombatSound('uiTab', 0, '', 0, 0.42);
@@ -8900,8 +9826,7 @@ let statHoldDelay = null,
   statHoldPointerId = null,
   statHoldButton = null,
   statQueueActive = false,
-  statAuthoritativeState = null,
-  resetArmedUntil = 0;
+  statAuthoritativeState = null;
 const statCommandQueue = [];
 const statCommandQueueLimit = 20;
 const statHoldTiming = Object.freeze({
@@ -9236,39 +10161,120 @@ window.addEventListener('blur', stopStatHold);
 $('#stats').addEventListener('contextmenu', (event) => {
   if (event.target.closest('[data-stat]')) event.preventDefault();
 });
-$('#resetStats').onclick = async () => {
-  if (Date.now() > resetArmedUntil) {
-    resetArmedUntil = Date.now() + 5000;
-    $('#statNotice').textContent =
-      '再次點擊「全部重置」確認，角色會保持在線與掛機。';
-    return;
+let characterResetInfo = null;
+let characterResetFetchedAt = 0;
+let characterResetCharId = 0;
+let characterResetPending = null;
+let characterResetPendingCommandId = null;
+let characterResetBusy = false;
+function resetRemainingSeconds(type) {
+  if (!characterResetInfo) return null;
+  const initial = Number(characterResetInfo[type]?.remainingSeconds);
+  if (!Number.isFinite(initial)) return null;
+  return Math.max(0, initial - Math.floor((performance.now() - characterResetFetchedAt) / 1000));
+}
+function formatResetRemaining(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  return [hours, minutes, rest].map((value) => String(value).padStart(2, '0')).join(':');
+}
+function renderCharacterResetState() {
+  for (const [type, buttonId, stateId] of [
+    ['stat', 'resetStats', 'statResetState'],
+    ['skill', 'resetSkills', 'skillResetState'],
+  ]) {
+    const remaining = resetRemainingSeconds(type);
+    const pending = characterResetPending === type;
+    $(`#${stateId}`).textContent = pending
+      ? '伺服器確認中'
+      : remaining === null ? '狀態讀取中'
+        : remaining > 0 ? `冷卻中：${formatResetRemaining(remaining)}`
+          : '可立即重置';
+    $(`#${buttonId}`).disabled = characterResetBusy || pending || remaining === null || remaining > 0;
   }
-  resetArmedUntil = 0;
-  const beforeUpdate = Number(lastState?.derived?.updatedAt ?? 0);
-  $('#resetStats').disabled = true;
-  $('#statNotice').textContent = '正在重置能力值';
+}
+async function refreshCharacterResetInfo() {
+  if (!authenticated || $('#game').classList.contains('hidden')) return;
+  const charId = Number(lastState?.character?.charId ?? 0);
+  if (!Number.isSafeInteger(charId) || charId <= 0) return;
+  const info = await api('/api/status-reset-info');
+  if (charId !== Number(lastState?.character?.charId ?? 0)) return;
+  characterResetInfo = info;
+  characterResetFetchedAt = performance.now();
+  characterResetCharId = charId;
+  if (characterResetPending && Number(info[characterResetPending]?.remainingSeconds) > 0)
+    characterResetPending = characterResetPendingCommandId = null;
+  renderCharacterResetState();
+}
+async function refreshPendingResetCommand() {
+  if (!characterResetPendingCommandId) return;
+  const result = await api(`/api/character-reset-command?commandId=${encodeURIComponent(characterResetPendingCommandId)}`);
+  if (result.command?.status === 'REJECTED' || result.command?.status === 'CANCELLED') {
+    const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
+    notice.textContent = `重置未完成：${result.command.reasonCode ?? '伺服器拒絕'}`;
+    characterResetPending = characterResetPendingCommandId = null;
+  } else if (result.command?.status === 'CONFIRMED') {
+    characterResetPendingCommandId = null;
+    void refresh();
+  }
+  renderCharacterResetState();
+}
+async function submitCharacterReset(type) {
+  if (characterResetBusy || characterResetPending || resetRemainingSeconds(type) !== 0) return;
+  const stat = type === 'stat';
+  const question = stat ? '確定要重置能力值嗎？' : '確定要重置技能點嗎？';
+  const cooldown = stat
+    ? '成功後，能力值重置將進入 8 小時冷卻。'
+    : '成功後，技能點重置將進入 8 小時冷卻。';
+  if (!window.confirm([question, '本次費用：免費', cooldown].join('\n'))) return;
+  characterResetBusy = true;
+  renderCharacterResetState();
+  const notice = stat ? $('#statNotice') : $('#skillNotice');
+  notice.textContent = stat ? '正在重置能力值' : '正在重置技能點';
   try {
-    await api('/api/status-reset', { method: 'POST' });
-    const confirmed = await waitForLive(
-      (live) =>
-        Number(live.updatedAt ?? 0) > beforeUpdate &&
-        ['str', 'agi', 'vit', 'int', 'dex', 'luk'].every(
-          (stat) => Number(live[stat]) === 1,
-        ),
-    );
-    if (confirmed) {
-      lastState = { ...lastState, derived: confirmed };
-      setCharacter(lastState.character, confirmed);
-      $('#statNotice').textContent = '能力值已重置，掛機持續進行。';
+    const result = await api('/api/character-reset', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type, commandId: crypto.randomUUID() }),
+    });
+    if (result.command?.status === 'REJECTED' || result.command?.status === 'CANCELLED') {
+      notice.textContent = `重置未完成：${result.command.reasonCode ?? '伺服器拒絕'}`;
     } else {
-      $('#statNotice').textContent = '伺服器尚未確認能力重置';
+      characterResetPending = type;
+      characterResetPendingCommandId = result.command?.status === 'CONFIRMED'
+        ? null : result.command?.commandId ?? null;
+      notice.textContent = result.command?.status === 'CONFIRMED'
+        ? '伺服器已確認重置，正在同步冷卻。' : '伺服器仍在處理重置。';
     }
+    await refreshCharacterResetInfo();
+    if (result.command?.status === 'CONFIRMED') void refresh();
   } catch (error) {
-    $('#statNotice').textContent = error.message;
+    notice.textContent = error.message;
   } finally {
-    $('#resetStats').disabled = false;
+    characterResetBusy = false;
+    renderCharacterResetState();
   }
-};
+}
+$('#resetStats').onclick = () => void submitCharacterReset('stat');
+$('#resetSkills').onclick = () => void submitCharacterReset('skill');
+setInterval(() => {
+  const charId = Number(lastState?.character?.charId ?? 0);
+  if (charId !== characterResetCharId) {
+    characterResetInfo = null;
+    characterResetCharId = charId;
+    characterResetPending = null;
+    characterResetPendingCommandId = null;
+    renderCharacterResetState();
+    void refreshCharacterResetInfo().catch(() => {});
+  } else if (authenticated && !$('#game').classList.contains('hidden') &&
+             (characterResetPending || performance.now() - characterResetFetchedAt > 15000)) {
+    void refreshCharacterResetInfo().catch(() => {});
+    if (characterResetPendingCommandId)
+      void refreshPendingResetCommand().catch(() => {});
+  }
+  renderCharacterResetState();
+}, 1000);
 $('#skillList').onclick = async (event) => {
   const button = event.target.closest('[data-skill-id]');
   if (!button || button.disabled) return;
@@ -9442,44 +10448,7 @@ $('#npcActions').onclick = (event) => {
       beginExperienceTrace('npc_dialog_action'),
     );
 };
-$('#supplyForm').onsubmit = async (event) => {
-  event.preventDefault();
-  const save = $('#saveSupply');
-  save.disabled = true;
-  $('#supplyNotice').textContent = '正在套用自動補給設定';
-  try {
-    const rules = [...document.querySelectorAll('[data-supply-item-id]')]
-        .map((select) => ({
-          itemId: Number(select.dataset.supplyItemId),
-          action: select.value,
-        }))
-        .filter((rule) => rule.action !== 'default'),
-      result = await api('/api/supply-cycle', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          enabled: $('#supplyEnabled').checked,
-          returnWeight: Number($('#supplyWeight').value),
-          store: $('#supplyStore').checked,
-          sell: $('#supplySell').checked,
-          buy: $('#supplyBuy').checked,
-          redPotionMin: Number($('#redPotionMin').value),
-          redPotionMax: Number($('#redPotionMax').value),
-          rules,
-        }),
-      });
-    supplyCycleSettings = result.supplyCycle;
-    supplyRuleSignature = '';
-    $('#supplyNotice').textContent = result.supplyCycle.enabled
-      ? '設定已生效，達到條件會自動回城並在完成後返回掛機地圖'
-      : '回城補給循環已關閉';
-    await refresh();
-  } catch (error) {
-    $('#supplyNotice').textContent = error.message;
-  } finally {
-    save.disabled = false;
-  }
-};
+// Configuration is owned by config-editor.js and /api/config.
 $('#start').onclick = () => act('start');
 $('#stop').onclick = () => act('stop');
 $('#canaryClaim').onclick = () => void actCanary('claim_agent');
@@ -9488,18 +10457,20 @@ $('#openWorldMap').onclick = () =>
     $('#grindTargetSummary').textContent = error.message;
   });
 $('#closeWorldMap').onclick = closeWorldMap;
-$('#persistentLifeTimelineToggle').onclick = () => {
+$('#persistentLifeTimelineToggle')?.addEventListener('click', () => {
   persistentLifeState.timelineOpen = !persistentLifeState.timelineOpen;
   renderPersistentLife();
-};
-$('#persistentLifeDismiss').onclick = () => void dismissPersistentLife();
+});
+$('#persistentLifeDismiss')?.addEventListener('click', () => void dismissPersistentLife());
 $('#worldMapOverlay').addEventListener('click', (event) => {
   if (event.target === $('#worldMapOverlay')) closeWorldMap();
 });
 addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !$('#worldMapOverlay').classList.contains('hidden'))
-    closeWorldMap();
+  if (event.key !== 'Escape') return;
+  if (!$('#worldMapConfirm').classList.contains('hidden') ||
+      !$('#worldMapOverlay').classList.contains('hidden')) closeWorldMap();
 });
+addEventListener('pagehide', () => worldMapTravelPresentation?.dispose());
 setInterval(() => {
   if (!$('#game').classList.contains('hidden'))
     $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt);
@@ -9525,6 +10496,7 @@ enter(initialEntryTrace).then(
       visibleTarget: authenticated ? 'character-select' : 'login',
     }),
 ).catch((error) => {
+  setAuthLoading(false);
   $('#loginServerStatus').textContent = '無法連線';
   $('#authError').textContent = error.message;
   $('#loginSubmit').disabled = false;
@@ -9535,6 +10507,9 @@ function setItemActionNotice(message) {
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null) {
   const deadline = Date.now() + 7000;
+  const beforePosition = authoritativePositionOf(lastState?.derived);
+  const nonConsumableTravelItem =
+    action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
   let confirmed = false,
     after = null,
     latestLive = null;
@@ -9544,6 +10519,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     latestLive = events.live ?? latestLive;
     after = events.live?.inventory?.find((entry) =>
       inventoryMatchesIdentity(entry, trackedIdentity));
+    const afterPosition = authoritativePositionOf(events.live);
     confirmed =
       action === 'card'
         ? !after || Number(after.amount) < Number(before?.amount ?? 0)
@@ -9551,11 +10527,17 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
           ? after?.equipped === true
           : action === 'unequip'
             ? after?.equipped === false
+          : nonConsumableTravelItem
+            ? Boolean(after) &&
+              Number(after.amount) === Number(before?.amount) &&
+              authoritativePositionChanged(beforePosition, afterPosition)
             : !after || Number(after.amount) < Number(before?.amount ?? 0);
     if (confirmed) break;
   }
   if (confirmed) {
     markExperienceAuthoritative(experienceTrace);
+    if (action === 'use' && Number(before?.itemId) === 601)
+      playCombatSound('flyWing', 0, '', 0, 0.72);
     if (after) {
       inventoryItems = inventoryItems.map((item) =>
         inventoryMatchesIdentity(item, trackedIdentity)

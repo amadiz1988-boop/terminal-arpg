@@ -1,5 +1,5 @@
 atlas: OPENKORE_REFERENCE_ATLAS
-last_verified: 2026-09-20
+last_verified: 2026-09-21
 upstream:
   repository: https://github.com/OpenKore/openkore
   branch: master
@@ -73,6 +73,7 @@ topics:
     pa_design_implication: "Use rAthena map state and persisted destination intent."
     pa_flexibility_allowed: "Yes, server-side route planning can reduce polling."
     common_misunderstandings: "A configured route does not prove it was selected."
+    project_refs: [docs/reference-mining/topics/navigation-warp-portal-pathfinding.md]
   - id: 04
     topic: PORTAL_MAP_TRANSITION
     keywords: [portal, mapRoute, actorFinishedMovement, map change]
@@ -92,6 +93,7 @@ topics:
     pa_design_implication: "Treat map change as server event, not client movement completion."
     pa_flexibility_allowed: "Yes, route candidates may be generated from authoritative data."
     common_misunderstandings: "Same-map movement success is not cross-map success."
+    project_refs: [docs/reference-mining/topics/navigation-warp-portal-pathfinding.md]
   - id: 05
     topic: FIELD_PATHFINDING
     keywords: [Field, isWalkable, getRoute, avoidWalls]
@@ -111,6 +113,7 @@ topics:
     pa_design_implication: "Prefer authoritative movement outcome over client path replay."
     pa_flexibility_allowed: "Yes, planner may differ if arrival and safety are equivalent."
     common_misunderstandings: "A coordinate list alone is not a collision-aware path."
+    project_refs: [docs/reference-mining/topics/navigation-warp-portal-pathfinding.md]
   - id: 06
     topic: LOCKMAP_FARM
     keywords: [lockMap, lockMap_x, lockMap_y, farm]
@@ -130,6 +133,7 @@ topics:
     pa_design_implication: "Player selects map; server agent selects valid target."
     pa_flexibility_allowed: "Yes, target selection remains autonomous within the map."
     common_misunderstandings: "lockMap names the farm map, not a monster."
+    project_refs: [docs/reference-mining/topics/navigation-warp-portal-pathfinding.md]
   - id: 07
     topic: TARGET_SELECTION
     keywords: [target, attackID, priority, target selection]
@@ -149,25 +153,27 @@ topics:
     pa_design_implication: "Use authoritative monster eligibility and ownership."
     pa_flexibility_allowed: "Yes, priority can include persistent character policy."
     common_misunderstandings: "Player map choice does not imply player monster choice."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 08
     topic: MOB_SEARCH
     keywords: [mob search, scan, aggressives, teleportAuto_search]
     upstream_paths: [src/AI/Attack.pm, src/AI/CoreLogic.pm, src/Actor/Monster.pm]
     symbols: [ai_getAggressives, targetGone, process]
     config_keys: [teleportAuto_search, teleportAuto_minAggressives, attackAuto]
-    mature_behavior: "Scan visible actors, filter eligibility, and search again after target loss."
-    state_transitions: "idle -> scan -> target or search escape"
+    mature_behavior: "Scan visible actors and filter eligibility; pinned teleportAuto_search gates auto-attack by tagged search-monster count, not no-target teleport."
+    state_transitions: "idle -> tagged-monster count gate -> eligible target or continued scan"
     retry_policy: "Bounded scan and search intervals."
-    recovery_policy: "Reset target, repath or use configured teleport search."
+    recovery_policy: "Reset target and rescan; GI no-target Fly is a separate explicit project policy."
     edge_cases: "No mobs, hidden mobs, map boundaries, stale actor IDs."
     project_last_good: "Gate 1A mob scan; future Fly Wing roaming is research only."
     project_acceptance_evidence: "Gate 1A PLAYER_FLOW_PASS."
     current_pa: "AUTO_FARM scan and target state."
-    current_pa_gap: "Fly Wing roaming policy is not implemented by this task."
+    current_pa_gap: "GI no-target Fly source path exists; authoritative post-warp combat acceptance is open."
     reuse_classification: ADAPT
     pa_design_implication: "Separate scan policy from movement and teleport authority."
     pa_flexibility_allowed: "Yes, autonomous search may use server-side indexes."
     common_misunderstandings: "No visible target is evidence for search, not proof that no target exists."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 09
     topic: RETARGETING
     keywords: [retarget, targetGone, lost target, target timeout]
@@ -187,6 +193,7 @@ topics:
     pa_design_implication: "Make target invalidation observable and idempotent."
     pa_flexibility_allowed: "Yes, event ledger may replace polling flags."
     common_misunderstandings: "Repathing without target invalidation can create a no-progress loop."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 10
     topic: COMBAT
     keywords: [attack, combat, hit, damage, AI::Attack]
@@ -206,6 +213,7 @@ topics:
     pa_design_implication: "Retain combat invariants, improve observability and authority."
     pa_flexibility_allowed: "Yes, event-driven hit confirmation is preferred."
     common_misunderstandings: "A command sent is not a confirmed hit."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 11
     topic: ATTACK_AUTO
     keywords: [attackAuto, attackAuto_party, attackAuto_notInTown]
@@ -225,6 +233,7 @@ topics:
     pa_design_implication: "Represent mode transitions in durable state."
     pa_flexibility_allowed: "Yes, PA may use explicit state instead of config mutation."
     common_misunderstandings: "attackAuto=1 does not prove the agent is currently attacking."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 12
     topic: MONSTER_CONTROL
     keywords: [mon_control, avoid, KS, aggressive]
@@ -244,6 +253,7 @@ topics:
     pa_design_implication: "Keep policy data separate from rAthena monster state."
     pa_flexibility_allowed: "Yes, policy may be character-specific."
     common_misunderstandings: "Avoiding a monster is not the same as failing to find it."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 13
     topic: LOOT
     keywords: [itemsTakeAuto, pickupitems, item take, loot]
@@ -255,7 +265,7 @@ topics:
     retry_policy: "Skip inaccessible or expired drops."
     recovery_policy: "Resume target after pickup or clear stale item."
     edge_cases: "Weight, party ownership, item expiry and map change."
-    project_last_good: "Gate 1A loot pickup and status-export item observation."
+    project_last_good: "Gate 1A loot pickup and status-export item observation; docs/reference-mining/topics/item-loot-inventory-storage-weight.md."
     project_acceptance_evidence: "Gate 1A PLAYER_FLOW_PASS."
     current_pa: "Native PA loot and rAthena inventory authority."
     current_pa_gap: "Fine-grained party loot policy is not proven."
@@ -263,6 +273,7 @@ topics:
     pa_design_implication: "Inventory update must be authoritative before resume."
     pa_flexibility_allowed: "Yes, server event can replace item polling."
     common_misunderstandings: "Configured pickup list does not prove an item was picked."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 14
     topic: ITEM_USE
     keywords: [use, item, pc_useitem, item cooldown]
@@ -273,8 +284,9 @@ topics:
     state_transitions: "available -> requested -> confirmed or rejected"
     retry_policy: "Retry only after cooldown or timeout."
     recovery_policy: "Re-read inventory and state after rejection."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
     edge_cases: "Non-consumable custom item, map change and stale inventory."
-    project_last_good: "Gate 1B potion recovery and Fly Wing item 601 diagnostic."
+    project_last_good: "Gate 1B potion recovery and Fly Wing item 601 diagnostic; docs/reference-mining/topics/item-loot-inventory-storage-weight.md."
     project_acceptance_evidence: "Gate 1B HP recovery and Fly Wing diagnostic evidence."
     current_pa: "rAthena pc_useitem and native PA item intent."
     current_pa_gap: "Generic item action coverage remains partial."
@@ -293,7 +305,7 @@ topics:
     retry_policy: "Wait for inventory readiness and re-read after transaction."
     recovery_policy: "Block dependent action until authoritative snapshot is ready."
     edge_cases: "Full slots, overweight, delayed packet and duplicate item IDs."
-    project_last_good: "status-export inventory checks and Gate 2 inventory/Zeny confirmation."
+    project_last_good: "status-export inventory checks and Gate 2 inventory/Zeny confirmation; docs/reference-mining/topics/item-loot-inventory-storage-weight.md."
     project_acceptance_evidence: "Gate 2 supply cycle."
     current_pa: "rAthena inventory state and PA read model."
     current_pa_gap: "Restart durability of every inventory-derived intent is partial."
@@ -369,7 +381,7 @@ topics:
     retry_policy: "NPC and storage session timeout."
     recovery_policy: "Close stale session, restore supply intent and retry boundedly."
     edge_cases: "Password, no NPC, death and storage capacity."
-    project_last_good: "Historical storageAuto config and Eden supply branch."
+    project_last_good: "Historical storageAuto config and Eden supply branch; docs/reference-mining/topics/item-loot-inventory-storage-weight.md."
     project_acceptance_evidence: "Storage is reference branch; Gate 2 buy path is accepted."
     current_pa: "Supply service contract with rAthena storage authority."
     current_pa_gap: "Player-flow storage closure is not proven."
@@ -415,6 +427,7 @@ topics:
     pa_design_implication: "Preserve intent across supply substates and restart."
     pa_flexibility_allowed: "Yes, PA may improve persistence and observability."
     common_misunderstandings: "Walking fallback must not replace the primary save-point contract."
+    project_refs: [docs/openkore-reference/supply.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
   - id: 22
     topic: WEIGHT_THRESHOLDS
     keywords: [itemsMaxWeight, weight, overweight, capacity]
@@ -426,7 +439,7 @@ topics:
     retry_policy: "Do not repeat service while weight state is unchanged."
     recovery_policy: "Re-read weight after sell/store and resume only under threshold."
     edge_cases: "Delayed weight packet, full slots and protected items."
-    project_last_good: "Historical config and status-export supply guard."
+    project_last_good: "Historical config and status-export supply guard; docs/reference-mining/topics/item-loot-inventory-storage-weight.md."
     project_acceptance_evidence: "Gate 2 supply target evidence; weight branch remains partial."
     current_pa: "rAthena inventory weight observation."
     current_pa_gap: "Full weight-triggered storage player flow is not proven."
@@ -453,6 +466,7 @@ topics:
     pa_design_implication: "Server respawn event is the transition authority."
     pa_flexibility_allowed: "Yes, state restoration may be more durable than config replay."
     common_misunderstandings: "Issuing respawn is not proof of respawned map."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
   - id: 24
     topic: STUCK_RECOVERY
     keywords: [stuck, route failure, nudge, unstuck]
@@ -472,6 +486,7 @@ topics:
     pa_design_implication: "Prefer explicit progress telemetry over blind random walking."
     pa_flexibility_allowed: "Yes, recovery can be server-event driven."
     common_misunderstandings: "Repeated move commands are not recovery."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md]
   - id: 25
     topic: TIMEOUT_RETRY_BACKOFF
     keywords: [timeout, retry, backoff, maxTries]
@@ -491,13 +506,14 @@ topics:
     pa_design_implication: "Every retry needs a reason, key, ceiling and next-at timestamp."
     pa_flexibility_allowed: "Yes, PA may improve timing with event signals."
     common_misunderstandings: "A timeout is a state transition, not permission to loop forever."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
   - id: 26
     topic: TELEPORT
     keywords: [teleportAuto, Task::Teleport, random warp, respawn]
     upstream_paths: [src/Task/Teleport.pm, src/AI/CoreLogic.pm, src/Task/CalcMapRoute.pm]
     symbols: [Task::Teleport::run, ai_useTeleport, getTeleportItemCooldownTimeoutSec]
     config_keys: [teleportAuto, teleportAuto_hp, teleportAuto_search, teleportAuto_deadly]
-    mature_behavior: "Use teleport for configured safety, search or respawn reasons and wait for map result."
+    mature_behavior: "Use teleport for configured safety, route, target-loss or respawn reasons and wait for map result; teleportAuto_search is not a no-target teleport call."
     state_transitions: "reason -> request -> cooldown/map wait -> reacquire"
     retry_policy: "Cooldown-aware retry with bounded give-up."
     recovery_policy: "Re-read map, target and inventory after teleport."
@@ -505,30 +521,32 @@ topics:
     project_last_good: "Gate 1B escape/recovery and Fly Wing diagnostic."
     project_acceptance_evidence: "Gate 1B and RO_FLY_WING_SOURCE_AUDIT."
     current_pa: "rAthena item use and native PA relocation."
-    current_pa_gap: "Generic teleport search policy is future work."
+    current_pa_gap: "Danger/escape and other reason-specific policies remain distinct from GI no-target Fly."
     reuse_classification: ADAPT
     pa_design_implication: "Record teleport reason and authoritative result."
     pa_flexibility_allowed: "Yes, PA can use non-consumable item semantics."
     common_misunderstandings: "Teleport command success does not prove reattachment or target reacquisition."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
   - id: 27
     topic: FLY_WING
     keywords: [Fly Wing, item 601, random warp, teleport search]
     upstream_paths: [src/Task/Teleport.pm, src/Task/CalcMapRoute.pm, control/config.txt]
-    symbols: [ai_useTeleport, route_warpByItem, teleportAuto_search]
+    symbols: [ai_useTeleport, route_warpByItem, processAutoAttack]
     config_keys: [route_warpByItem, route_warpItem_minGain, teleportAuto_search]
-    mature_behavior: "Use random-warp item to escape or search when policy and cooldown allow."
-    state_transitions: "search need -> item use -> random map position -> scan"
+    mature_behavior: "Use random-warp item for exact configured teleport reasons; teleportAuto_search is only a tagged-monster count gate in processAutoAttack. GI no-target Fly is an explicit project override."
+    state_transitions: "configured reason -> item use -> authoritative random position -> rescan"
     retry_policy: "Respect cooldown and bounded attempts."
     recovery_policy: "Reacquire target or remain in lockMap policy."
     edge_cases: "Project item 601 is non-consumable; random map result is authoritative."
     project_last_good: "Gate 1A/1B Fly Wing diagnostic item 601 count 30 -> 30."
     project_acceptance_evidence: "docs/RO_FLY_WING_SOURCE_AUDIT.md diagnostic PASS only."
-    current_pa: "Native rAthena Fly Wing item effect; roaming not implemented here."
-    current_pa_gap: "Future roaming acceptance and post-warp agent reattach remain gaps."
+    current_pa: "Native rAthena Fly Wing item effect and GI no-target relocation path."
+    current_pa_gap: "GI no-target Fly post-warp rescan and combat live acceptance remain open."
     reuse_classification: ADAPT
     pa_design_implication: "Reuse reason, cooldown, result and reacquire semantics; preserve non-consumption."
     pa_flexibility_allowed: "Yes, roaming planner remains open."
     common_misunderstandings: "Fly Wing is not Butterfly Wing and does not select save point."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
   - id: 28
     topic: BUTTERFLY_WING
     keywords: [Butterfly Wing, item 602, save point, return]
@@ -548,6 +566,7 @@ topics:
     pa_design_implication: "Project rule overrides item consumption while preserving save-point result."
     pa_flexibility_allowed: "Yes, route planning after save point is PA-owned."
     common_misunderstandings: "A non-consumable item can still have cooldown or state transition rules."
+    project_refs: [docs/reference-mining/topics/monster-ai-combat-target-retarget.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
   - id: 29
     topic: SKILL_AUTOMATION
     keywords: [UseSkill, skill, raiseSkill, cast]
@@ -662,6 +681,7 @@ topics:
     pa_design_implication: "Reuse primitives and phase semantics; keep quest truth in rAthena."
     pa_flexibility_allowed: "Yes, generic phase machines may replace plugin branching."
     common_misunderstandings: "Project custom quest automation is not upstream OpenKore capability."
+    project_refs: [docs/openkore-reference/quest-automation.md, docs/reference-mining/topics/reconnect-session-character-lifecycle.md]
   - id: 35
     topic: MACRO
     keywords: [macro, macro plugin, macro command]
@@ -768,14 +788,15 @@ topics:
     retry_policy: "Delay and rate limit reconnect attempts."
     recovery_policy: "Restore owned phase only after authoritative state is loaded."
     edge_cases: "Duplicate session, stale map, service transaction and death."
-    project_last_good: "PA reconnect reconciliation events and job resume state."
-    project_acceptance_evidence: "Persistent-agent audit references; full OpenKore reconnect is historical."
-    current_pa: "Native PA lifecycle and persistent state."
-    current_pa_gap: "Production reconnect persistence acceptance remains outside this task."
+    project_last_good: "PA reconnect reconciliation events, job resume state and lifecycle dossier."
+    project_acceptance_evidence: "Persistent-agent audit references; full OpenKore reconnect is historical; see docs/reference-mining/topics/reconnect-session-character-lifecycle.md."
+    current_pa: "Native PA lifecycle, safe pause, runtime instance, execution epoch and persistent state."
+    current_pa_gap: "Production reconnect persistence acceptance, explicit SUPERSEDED status and service transaction ambiguity remain open."
     reuse_classification: ADAPT
     pa_design_implication: "Reconnect is reconciliation, not blind replay."
     pa_flexibility_allowed: "Yes, server-side lease/state can be stronger."
     common_misunderstandings: "A TCP reconnect does not prove gameplay resume."
+    project_refs: [docs/reference-mining/topics/reconnect-session-character-lifecycle.md, docs/reference-mining/reconnect-lifecycle-capability-matrix.yml]
   - id: 41
     topic: PARTY
     keywords: [party, attackAuto_party, party share]
@@ -871,3 +892,22 @@ topics:
     pa_design_implication: "Reference semantics are a floor; PA may be more authoritative and observable."
     pa_flexibility_allowed: "Yes, with WHY_DEVIATE and equivalence evidence."
     common_misunderstandings: "Server authority migration does not mean OpenKore runtime returns."
+  - id: 46
+    topic: MINIMAP_FIELD_WX_MAP
+    keywords: [minimap, Field.pm, fld2, rawMap, XPM, Wx MapViewer, wx_map]
+    upstream_paths: [src/Field.pm, src/Interface/Wx/MapViewer.pm, src/Interface/Wx.pm, control/config.txt]
+    symbols: [Field::image, Field::loadFile, _updateBitmap, _posXYToView, setRoute, updateMapViewer]
+    config_keys: [wx_map_maxAutoSize, wx_map_monsterSticking, wx_map_npcSticking, wx_map_playersSticking, wx_map_portalSticking, wx_map_route, wx_map_namesDetail, wx_map_playerNameZoom, wx_map_partyNameZoom, wx_map_portalDestinations]
+    mature_behavior: "Keep FLD2 collision authority separate from best-available map imagery and render independent actor, portal and route overlays."
+    state_transitions: "field load -> image select or rawMap fallback -> coordinate scale -> overlays"
+    retry_policy: "No image retry loop; regenerate collision XPM and rebuild on field or zoom change."
+    recovery_policy: "Missing image falls back to rawMap collision without disabling overlays."
+    edge_cases: "Map alias, instance base name, non-square Field, missing image, viewport clamping and interaction sticking."
+    project_last_good: "Current Dashboard FLD2 collision renderer and authoritative live markers."
+    project_acceptance_evidence: "docs/openkore-reference/minimap-field-wx-map-v1.md"
+    current_pa: "rAthena live status supplies coordinates; Dashboard owns presentation only."
+    current_pa_gap: "NPC, portal, route and zoom projections are not currently supplied to the Player minimap."
+    reuse_classification: ADAPT
+    pa_design_implication: "Select original imagery independently while retaining collision fallback and marker authority."
+    pa_flexibility_allowed: "Yes, the Web renderer may improve labels and fallback diagnostics without changing gameplay authority."
+    common_misunderstandings: "A color minimap image is not pathfinding or collision authority."

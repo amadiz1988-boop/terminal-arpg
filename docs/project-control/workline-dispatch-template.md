@@ -1,9 +1,10 @@
 # WORKLINE_DISPATCH_TEMPLATE_V1
 
 STATUS: CANONICAL
+REVISION: V1.3 (Linear tracking plane; V1 template identifier retained; Baton contract unchanged)
 
 POLICY AUTHORITY:
-AGENTS.md / PC-DISPATCH-STANDARD-v1.1
+AGENTS.md / PC-DISPATCH-STANDARD-v1.4
 
 PURPOSE:
 Canonical structure for starting a new Project Control workline.
@@ -38,6 +39,130 @@ Continue from CURRENT_PHASE.
 Do not restart audit.
 ```
 
+Every substantial dispatch inherits the execution contract in
+`workline-continuation-template.md` section 0A:
+
+```text
+EXECUTE_TO_COMPLETION = YES
+CONTINUE_IN_PLACE_FIRST = YES
+BOUNDED_BLOCKER_AUTONOMY = REQUIRED
+RETURN_TO_PC_ONLY_ON_STOP_CONDITION = YES
+USER_INTERRUPTION_MINIMIZATION = REQUIRED
+```
+
+The original window owns a same-owner, same-scope bounded blocker. Resolve it,
+checkpoint the bounded fix and resume the original objective. Missing local
+operational detail is reconstructed and validated through existing authority.
+Do not use manual Player login or passwords as default test prerequisites;
+follow `docs/testing-fixture-policy.md` and retain real Browser acceptance
+where required. Stop for the canonical `PC_STOP_*` conditions or an immediate
+Production safety halt, not for routine same-scope blockers.
+
+---
+
+## 0B. USER_RELAY_MINIMIZATION_V1
+
+This dispatch inherits AGENTS.md USER_RELAY_MINIMIZATION_V1.
+
+```text
+USER_FACING = CONCISE
+WORKER_FACING = SUFFICIENTLY_DETAILED
+USER_IS_WORKER_MESSAGE_BUS = NO
+PARENT_OWNS_BOUNDED_CHILD = YES
+```
+
+The copyable Worker prompt remains the full technical contract. Project Control's
+message to the user uses the compact 【CI-824-TW】 form and does not paste this
+contract by default. Header and Footer stay outside the Worker prompt.
+
+Routine delivery between Workers uses Baton Governance Protocol V1:
+OFFER, then RECEIVER_ACK, then Project Control durable CAS COMMIT.
+RECEIVER_ACK keeps the original owner. Only COMMIT changes owner and increments
+epoch. A missing ACK keeps the original owner and is reported to the user.
+The user does not copy routine results between Workers.
+
+When product decision, authority and scope are already fixed, the Parent Worker
+dispatches a bounded child for a small Native gap, Web adapter, test contract,
+release provenance, manifest or asset admission, bounded deployment tooling, or
+isolated Browser verification. Child PASS resumes the Parent task. The child uses
+a formal task or Baton handoff. Child PASS does not close the Parent and does not
+skip Parent evidence or PROJECT_CONTROL_ACK.
+
+Return to Project Control or the user only for a new product decision, a required
+change to frozen UI, an architecture or security boundary change, scope expansion,
+an irreversible or destructive Production or database decision, a source-authority
+conflict, a choice among valid product options, explicit human visual or gameplay
+acceptance, or a Worker handoff that cannot obtain ACK.
+
+---
+
+## 0C. LINEAR_TRACKING_PLANE_V1
+
+This dispatch inherits AGENTS.md LINEAR_TRACKING_PLANE_V1.
+
+具體專案 `P-G8L-1`、control header、event 欄位與視圖規則見
+[Linear Project Control Integration V1](linear-project-control-integration.md)。
+派工先以 WORKLINE_ID 核對既有 issue，記錄 LINEAR_ISSUE；重要狀態轉移更新同卡，保留其他內容。
+
+```text
+LINEAR_ROLE = TRACKING_PLANE_ONLY
+LINEAR_IS_SOURCE_AUTHORITY = NO
+LINEAR_IS_RELEASE_AUTHORITY = NO
+LINEAR_IS_PRODUCTION_AUTHORITY = NO
+LINEAR_IS_BATON_AUTHORITY = NO
+LINEAR_IS_SECOND_SCHEDULER = NO
+```
+
+A substantial workline creates or matches one Linear issue. Record:
+
+```text
+WORKLINE_ID =
+OWNER =
+PARENT_WORKLINE =
+CURRENT_PHASE =
+CURRENT_BATON_OWNER =
+SOURCE_SHA_OR_CHECKPOINT =
+LAST_CONFIRMED_GOOD =
+FIRST_BROKEN_TRANSITION =
+BLOCKER =
+PRODUCTION_TOUCHED =
+HANDOFF_ID =
+HANDOFF_FROM =
+HANDOFF_TO =
+HANDOFF_STATUS =
+ACK_ID =
+LINEAR_ISSUE =
+LINEAR_SYNC = CURRENT / DEFERRED
+```
+
+Project the durable Baton state onto Linear with this mapping only:
+
+```text
+WORKING → Working
+WAITING_ACK → Waiting ACK
+WAITING_DECISION → Waiting Decision
+STANDBY → Standby
+FINAL_RETURN_PENDING → Review / Return Pending
+FINAL_RETURN_ACKED → Done
+```
+
+WORKING means formal dispatch and ACTIVE/HELD with execution permitted.
+WAITING_ACK means OFFERED before durable RECEIVER_ACK. After RECEIVER_ACK and
+before COMMIT, the sender remains CURRENT_BATON_OWNER. Update Linear owner and
+active workline state only after a durable COMMIT receipt.
+WAITING_DECISION keeps the owner while DECISION_REQUEST is unresolved.
+STANDBY covers no formal dispatch, HOLD, or waiting without a return or decision.
+FINAL_RETURN_PENDING is RETURN_PENDING. Done requires a submitted FINAL_RETURN
+plus PROJECT_CONTROL_ACK_RECEIVED = YES and disposition ACCEPT. REJECT and
+SUPERSEDE do not mark Done. Moving a Linear issue to Done by hand does not
+complete the workline.
+
+Linear stores the summary, issue link, and checkpoint. Full evidence stays in
+Git, canonical docs, Baton ledger evidence, and deployment receipts. A Git-tracked
+note under docs/project-control/inbox/ may point at those copies and does not
+become a second ledger. If the Linear connector or API is unavailable, continue
+Git, Baton, and durable evidence, and set LINEAR_SYNC = DEFERRED.
+
 ---
 
 ## 1. WINDOW
@@ -60,6 +185,27 @@ The identifier is stable for the whole workline. A continuation of the same
 workline reuses the same ID; it does not create a second workline.
 
 ---
+
+## 2A. Baton 入場欄位
+
+遵循 [Baton Governance Protocol V1](baton-governance-protocol-v1.md)，
+Phase 2 啟用後從唯一 ledger 讀取以下欄位；prompt 與 Chat ACK 不提供執行權。
+啟用前填 `NOT_ACTIVATED`，保留使用者的明確派工範圍，不自建 ledger 或捏造 epoch。
+
+```text
+TASK_ID =
+BATON_PROTOCOL_STATUS = ACTIVE / NOT_ACTIVATED
+BATON_STATE_REF =
+EXPECTED_OWNER =
+EXPECTED_BATON_EPOCH =
+EXPECTED_TASK_REVISION =
+HANDOFF_ID =
+COMMIT_RECEIPT_REF =
+COMPLETED_GATES_MANIFEST_REF =
+```
+
+接收者必須讀回 durable owner／新 epoch，並通過 action admission 才可開始。
+OFFER 與 RECEIVER_ACK 保留原 owner；已完成 PASS gate 從 manifest 繼承。
 
 ## 3. ROLE
 
@@ -252,6 +398,41 @@ OPTIMIZATION_REASON =
 
 Missing evidence blocks source edit. Reference conflict or deliberate deviation
 returns to Project Control for approval.
+
+### 10A.1. RO_ECOSYSTEM_REFERENCE_SWEEP_HARD_GATE
+
+Any substantial RO-domain implementation must complete the ecosystem sweep before
+custom source changes. Read existing project research and accepted history first;
+then check only applicable rAthena and OpenKore ecosystem sources. The dispatch
+must carry:
+
+```text
+RO_ECOSYSTEM_REUSE_FIRST = YES
+REFERENCE_SWEEP_REQUIRED = YES
+ECOSYSTEM_REFERENCE_SWEEP_COMPLETED = YES / NO
+PROJECT_EXISTING_CAPABILITY =
+RATHENA_SOURCE_CAPABILITY =
+RATHENA_DOCS_CAPABILITY =
+RATHENA_FORUM_CAPABILITY =
+RATHENA_ISSUE_PR_CAPABILITY =
+OPENKORE_SOURCE_CAPABILITY =
+OPENKORE_DATA_CAPABILITY =
+OPENKORE_COMMUNITY_CAPABILITY =
+MATURE_SOLUTION_FOUND = YES / NO / PARTIAL
+REFERENCE_SOURCE =
+REUSE_SEAM =
+REUSE_CLASSIFICATION = DIRECT_REUSE / PORT / ADAPTER /
+                        INTEGRATION_ONLY / PROJECT_POLICY / CUSTOM_REQUIRED
+CUSTOM_IMPLEMENTATION_APPROVED = YES / NO
+```
+
+Applicable sources are current project, historical accepted implementation,
+rAthena source/docs/wiki/forum/issues/PR/discussions/mature scripts or data, and
+OpenKore source/tables/docs/wiki/issues/discussions/community patterns. A forum or
+issue discovery must be verified against current source and authority before reuse.
+Existing research is inherited when fresh; only stale, version-mismatched or
+evidence-missing topics permit incremental research. If the sweep is incomplete,
+implementation authorization is `NO`.
 
 The required final report fields are:
 
@@ -480,6 +661,159 @@ topic, follow Project Last-Good links, compare locked OpenKore behavior,
 rAthena authority and Current PA, then identify `FIRST_BROKEN_TRANSITION`.
 `UNKNOWN` does not prove absence. Do not read the full Atlas by default.
 
+### 10C.1. MATURE_CAPABILITY_REUSE_FIRST_HARD_GATE
+
+Every substantial implementation workline must complete this gate before any
+source change. It applies to capability restoration, refactor, optimization and
+new feature work. A UI, Web or presentation task also triggers when it exposes
+or configures a mature capability. Navigation additionally requires OpenKore
+route parity.
+
+```text
+MATURE_CAPABILITY_REUSE_FIRST = YES
+CAPABILITY_SCOPE =
+MATURE_REFERENCE_APPLICABLE = YES / NO
+REFERENCE_GATE = PASS / INHERITED_PASS / FAIL / BLOCKED
+DELTA_REFERENCE_AUDIT_REQUIRED = YES / NO
+REUSE_GATE_INHERITED_FROM =
+SAME_CAPABILITY_SCOPE = YES / NO
+REFERENCE_COVERAGE_STILL_COMPLETE = YES / NO
+NO_NEW_CAPABILITY_SURFACE = YES / NO
+OPENKORE_EXISTING_CAPABILITY =
+OPENKORE_REFERENCE =
+OPENKORE_REUSE_SEAM =
+CUSTOM_CODE_REQUIRED = YES / NO / UNKNOWN
+WHY =
+REFERENCE_SEARCH_COMPLETED = YES / NO
+MATURE_CAPABILITY_EXISTS = YES / NO / PARTIAL
+REFERENCE_SOURCE =
+CURRENT_PROJECT_CAPABILITY =
+REUSE_CLASSIFICATION = DIRECT_REUSE / PORT / ADAPTER / PROJECT_POLICY_LAYER / INTEGRATION_ONLY / CUSTOM_IMPLEMENTATION_REQUIRED
+```
+
+Parent inheritance is accepted only when all three inheritance predicates are
+`YES`. Otherwise the Worker must complete the bounded delta audit and report:
+
+```text
+CURRENT_GI_CAPABILITY =
+OPENKORE_CAPABILITY =
+RATHENA_CAPABILITY =
+OTHER_MATURE_REFERENCE =
+MATURE_EXCEPTION_BEHAVIOR =
+MATURE_RECOVERY_BEHAVIOR =
+MATURE_CONFIG_SEMANTICS =
+MATURE_UI_SEMANTICS =
+DIRECT_REUSE =
+ADAPT =
+PROJECT_POLICY =
+IMPROVEMENTS =
+MATURE_CAPABILITY_LOSS = NONE
+RESULT_EQUIVALENT_OR_BETTER = PASS
+```
+
+Applicable values cannot be `UNKNOWN`. Any capability loss or result below the
+mature reference blocks source change and acceptance.
+
+When `CUSTOM_IMPLEMENTATION_REQUIRED`, the Worker must also provide:
+
+```text
+WHY_REUSE_NOT_POSSIBLE =
+ARCHITECTURAL_CONFLICT =
+LICENSE_CONSTRAINT =
+MISSING_REFERENCE_CAPABILITY =
+PROJECT_CONTROL_APPROVAL_REQUIRED = YES
+```
+
+Without explicit Project Control approval, `CUSTOM_IMPLEMENTATION_ALLOWED = NO`.
+For Navigation, require:
+
+```text
+OPENKORE_NAVIGATION_REUSE_FIRST = YES
+OPENKORE_ROUTE_PARITY_REQUIRED = YES
+NAVIGATION_ROUTE_ENGINE_COUNT = 1
+PER_MAP_NAVIGATION_HARDCODE = FORBIDDEN
+```
+
+The gate precedes implementation and does not supersede Quest Flow First,
+either Reference Atlas, Synthetic First, Single Runtime Policy, nearest legal
+reproducible state, Browser final acceptance or Git hygiene.
+
+---
+
+## 10D. SYNTHETIC_FIRST_DEBUGGING_GATE_V1
+
+For a runtime or control-flow workline involving Web, Dashboard API, Auth,
+Ownership, Controller, Command Dispatch, Native, Persistent Agent, rAthena,
+Event Ledger or state reconciliation, include this gate before repeated manual
+Browser interaction:
+
+```text
+SYNTHETIC_FIRST_TRIGGERED = YES
+DIAGNOSTIC_SOURCE =
+ACTION_TRACE =
+SCENARIO =
+FIRST_BROKEN_TRANSITION =
+OWNER =
+MINIMAL_FIX =
+SYNTHETIC_REGRESSION =
+SYNTHETIC_LIVE_ACCEPTANCE =
+BROWSER_FINAL_ACCEPTANCE =
+```
+
+When supported, explicitly instruct the Worker to use
+`scripts/player-scenario-runner.mjs` and the
+`.agents/skills/synthetic-first-debugging/SKILL.md` playbook. Do not require
+this gate for pure documentation, design discussion, CSS-only, asset review,
+static content or reference research; record `SYNTHETIC_FIRST_TRIGGERED = N/A`.
+
+The Worker must preserve these distinctions:
+
+```text
+HTTP 200 != PASS
+SOURCE_PASS != PRODUCTION_PASS
+NO_EVIDENCE != PASS
+STALE_EVIDENCE != CURRENT_PASS
+SYNTHETIC_PASS != BROWSER_FINAL_ACCEPTANCE
+```
+
+Owner stop rule:
+
+```text
+A finds Native boundary reached → STOP, OWNER = D
+D finds Native healthy and Web projection wrong → STOP, OWNER = A / B
+B finds server state correct and DOM reconciliation wrong → B continues
+```
+
+Synthetic First does not supersede Quest Flow First, rAthena/OpenKore
+Reference Atlas gates, Single Runtime Policy, nearest legal reproducible state,
+Browser final acceptance or Git hygiene.
+
+---
+
+## 10E. CONTINUOUS_REFERENCE_MINING_V1
+
+For a semantic, runtime or gameplay workline, include the reference startup
+record below. Existing Atlas coverage is consumed before any new research:
+
+```text
+REFERENCE_MINING_IS_CONTINUOUS = YES
+RATHENA_REFERENCE_TRIGGERED = YES / NO / N/A
+OPENKORE_REFERENCE_TRIGGERED = YES / NO / N/A
+REFERENCE_MINING_GAP = YES / NO / N/A
+REFERENCE_TOPIC =
+REFERENCE_CLASSIFICATION = REUSE / ADAPT / IMPROVE / REJECT_LEGACY / NOT_APPLICABLE
+PROACTIVE_BACKLOG = docs/reference-mining/research-backlog.yml
+STALE_REFERENCE = YES / NO / UNKNOWN
+MINING_DONE = YES / NO / N/A
+```
+
+If `REFERENCE_MINING_GAP = YES`, route the topic to F. If the relevant Atlas is
+already sufficient, reuse its exact source pointers and do not repeat broad
+forum research. Pure documentation, CSS/layout, static content and low-risk
+local UI may use `REFERENCE_MINING_GAP = N/A`. This section supplements and
+does not reorder Quest Flow First, either Reference Atlas, Synthetic First,
+Project Last-Good or Single Runtime gates.
+
 ---
 
 ## 11. LAST_GOOD / CURRENT / FIRST_BROKEN_TRANSITION
@@ -540,16 +874,13 @@ Rules:
 
 ## 14. STOP_CONDITIONS
 
-```text
-scope insufficient
-requires unrelated architecture rewrite
-external runtime restart invalidates test
-mixed-file Git conflict
-reference conflict requires Project Control
-second runtime would be required
-```
-
-On STOP: return the blocker only. Do not expand scope to work around it.
+Use `PROJECT_CONTROL_STOP_CONDITIONS` (`PC_STOP_1` through `PC_STOP_10`) in
+`workline-continuation-template.md` section 0A. The dispatch must add any
+task-specific safety or authorization stop. A same-owner bounded blocker with
+an existing canonical path stays in the original window. Scope expansion,
+authority changes, unrelated architecture, security bypass and a second
+runtime remain prohibited. An invalidated live test requires a stable retest
+window; it does not by itself make source fail.
 
 ---
 
@@ -615,6 +946,73 @@ ACTUAL =
 evidence (as required) =
 ```
 
+Every final report also includes:
+
+報告先區分 PROGRESS、DECISION_REQUEST、HANDOFF_OFFER、FINAL_RETURN，
+依 [Baton contract](baton-governance-protocol-v1.md) 保存 evidence，再通知。
+增加下列必要欄位；契約尚未啟用時，durable runtime 欄位填 NOT_ACTIVATED。
+
+```text
+REPORT_TYPE =
+CONTINUE_WORK_AFTER_REPORT =
+TASK_ID / baton_epoch =
+RETURN_ID / return_body_hash =
+EVIDENCE_MANIFEST_REF =
+PROJECT_CONTROL_ACK_RECEIVED = YES / NO / NOT_ACTIVATED
+```
+
+FINAL_RETURN 送出後等待 durable PC ACK；DECISION_REQUEST 保留 owner，
+明列 blocking_steps／continue_allowed_steps。ACK 不隱含後續 phase 授權。
+
+```text
+BOUNDED_BLOCKERS_FOUND =
+BOUNDED_BLOCKERS_RESOLVED_IN_PLACE =
+PROJECT_CONTROL_STOP_TRIGGERED = YES / NO
+PROJECT_CONTROL_STOP_REASON =
+USER_MANUAL_ACTION_REQUIRED = YES / NO
+```
+
+Explain a required manual step by naming why existing authorized automation
+or fixture control cannot lawfully complete it.
+
+For a runtime or control-flow workline, also report:
+
+```text
+SYNTHETIC_FIRST_TRIGGERED
+DIAGNOSTIC_SOURCE
+ACTION_TRACE
+SCENARIO
+FIRST_BROKEN_TRANSITION
+OWNER
+MINIMAL_FIX
+SYNTHETIC_REGRESSION
+SYNTHETIC_LIVE_ACCEPTANCE
+BROWSER_FINAL_ACCEPTANCE
+RATHENA_REFERENCE_TRIGGERED
+OPENKORE_REFERENCE_TRIGGERED
+REFERENCE_MINING_GAP
+REFERENCE_TOPIC
+REFERENCE_CLASSIFICATION
+MINING_DONE
+```
+
+For every capability-changing workline, also report:
+
+```text
+CAPABILITY_SCOPE
+MATURE_REFERENCE_AUDIT
+OPENKORE_REFERENCE
+RATHENA_REFERENCE
+MATURE_EXCEPTION_BEHAVIOR_REVIEWED
+MATURE_UI_CONFIG_REVIEWED
+DELTA_REFERENCE_AUDIT_REQUIRED
+MATURE_CAPABILITY_LOSS
+RESULT_EQUIVALENT_OR_BETTER
+```
+
+PASS requires `MATURE_CAPABILITY_LOSS = NONE`,
+`RESULT_EQUIVALENT_OR_BETTER = PASS` and no `UNKNOWN` applicable value.
+
 No chat-style retrospective.
 
 ---
@@ -647,6 +1045,10 @@ CONTEXT_BUDGET_VIOLATION =
 
 ```text
 TEMPLATE = WORKLINE_DISPATCH_TEMPLATE_V1
+REVISION = V1.3
+LINEAR_TRACKING_PLANE = V1
+USER_RELAY_MINIMIZATION = V1
+BATON_CONTRACT = UNCHANGED
 ```
 
 No silent semantic change. Future substantive change:
