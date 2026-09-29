@@ -14,11 +14,15 @@ function Get-RAthenaProcessDecision {
     [Parameter(Mandatory = $true)][string]$CanonicalRoot,
     [Parameter(Mandatory = $true)][hashtable]$CanonicalPorts,
     [Parameter(Mandatory = $true)][array]$ServerNames,
-    [AllowEmptyCollection()][array]$CanonicalPids = @()
+    [AllowEmptyCollection()][array]$CanonicalPids = @(),
+    $RegisteredTestRuntime = $null
   )
 
   $survivors = @()
   $unauthorized = @()
+  $split = Split-RegisteredTestRuntime -Servers $Servers -Registry $RegisteredTestRuntime -ServerNames $ServerNames
+  $testRuntime = @($split.exempt | ForEach-Object { [int]$_.pid })
+  $Servers = @($split.remaining)
 
   foreach ($name in $ServerNames) {
     $type = $name -replace '-server\.exe$', ''
@@ -46,7 +50,7 @@ function Get-RAthenaProcessDecision {
     }
   }
 
-  return [pscustomobject]@{ survivors = $survivors; unauthorized = $unauthorized }
+  return [pscustomobject]@{ survivors = $survivors; unauthorized = $unauthorized; testRuntime = $testRuntime }
 }
 
 # Classify a live parent chain (nearest ancestor first) without treating a

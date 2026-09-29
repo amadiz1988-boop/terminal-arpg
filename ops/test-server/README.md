@@ -38,3 +38,15 @@ PRODUCTION_ACCESS  = 只在 LoadSchema 讀取專案資料表的結構（--no-dat
 1. 修改 Production runtime sentinel，只允許登記的單一測試服（固定路徑加固定連接埠）。屬 Production 工具變更，須走 GitHub First 發布流程。
 2. 測試服放在另一台主機或虛擬機，與 Production 完全不共用硬體。
 
+## 放行測試服（使用者 2026-09-29 選擇方案 1）
+
+Source 已完成：`ops/ro-stack/registered-test-runtime.psd1` 登記唯一的測試服（根目錄 `C:\Users\Administrator\ghost-island-test\rathena`，連接埠 16901／16122／15122）。`runtime-sentinel.ps1` 與 `runtime-guard.ps1` 使用同一組判斷（`runtime-guard.lib.ps1` 的 Read-RegisteredTestRuntime、Test-RegisteredTestRuntimeServer、Split-RegisteredTestRuntime）：
+
+- 每種伺服器只豁免一台，且只能在登記根目錄、只監聽登記連接埠；多開、佔用正式或額外連接埠、同名前綴資料夾一律照舊處理。
+- 登記檔不存在、無法解析、與正式根目錄重疊或使用正式／退役連接埠時，視為沒有登記，單一執行環境規則完全照舊。
+- 守護程式輸出的 LOGIN／CHAR／MAP_COUNT 只計正式伺服器，另輸出 REGISTERED_TEST_RUNTIME。
+- 測試：`ops/ro-stack/tests/test-registered-test-runtime.ps1` 29 項（PowerShell 5.1 與 7 皆 PASS）；既有 sentinel 11 項、guard 12 項 PASS。
+
+部署狀態：BLOCKED。2026-09-29 13:47 讀取 Production deployment state：lease ACTIVE，owner「F｜M1 KRM Service Release」（CI-824 Successor07）。依 SINGLE_PRODUCTION_DEPLOYMENT_OWNER，等 F 線釋出 lease 後，以正式流程部署 `runtime-guard.lib.ps1`、`runtime-sentinel.lib.ps1`、`runtime-sentinel.ps1`、`runtime-guard.ps1`、`registered-test-runtime.psd1`，並重啟 GhostIslandRO-RuntimeSentinel 排程工作。部署前這五個檔案的 Production 版本與 repo 基準一致（hash 相同），沒有額外漂移。
+
+其他既有漂移（不在本次範圍）：`runtime-procdump-sidecar.lib.ps1` repo 較新（Production 尚未部署 9 月 24 日之後的修正）；`ro-stack.ps1` Production 多 49 行 PERSISTENT_AGENT_* 設定，已由既有工作分支處理（5a31570a），主工作區此檔另有未提交修改。
