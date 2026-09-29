@@ -212,3 +212,52 @@ test('successor rollover uses real PowerShell gate and payload with numeric fenc
   assert.equal(final.result,'FINALIZED');assert.equal(verifyKrmFinalReceipt(read(at(f.root,final.receipt.path)),f.root),true);
   immutable(f);
 });
+
+
+// A successor may start after its predecessor was FINALIZED: the released lease
+// identity continues with the next fence, and every terminal receipt stays sealed.
+async function terminalFixture(t) {const f=await rolloverFixture({terminal:true});t.after(f.restoreSpec);return f;}
+const terminalImmutable=f=>[f.successorBundle.predecessor.journal,...Object.values(f.successorBundle.predecessor.terminal),
+  ...f.successorBundle.predecessor.history].forEach(r=>assert.equal(hash(at(f.root,r.original_path)),r.sha256));
+
+test('rollover from a FINALIZED predecessor continues the lease with the next fence and finalizes',async t=>{
+  const f=await terminalFixture(t);
+  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);
+  assert.equal(read(at(f.root,STATE)).production_drift,'CLOSED');
+  const r=await executeKrm({...f.opts,action:'rollover'});
+  assert.equal(r.result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.equal(r.fencing_generation,(f.oldJournal.lease.fencing_generation??0)+1);assert.equal(r.lease_id,f.oldJournal.lease.lease_id);
+  const lease=read(at(f.root,KRM_LEASE));assert.equal(lease.transaction_id,f.opts.transactionId);assert.equal(lease.status,'ACTIVE');
+  assert.equal(read(at(f.root,STATE)).production_drift,'OPEN');
+  assert.deepEqual(f.calls.sql,[1,1,1,1]);terminalImmutable(f);
+  const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  assert.equal(done.result,'FINALIZED');assert.equal(read(at(f.root,STATE)).production_drift,'CLOSED');
+  assert.equal(verifyKrmFinalReceipt(read(at(f.root,done.receipt.path)),f.root),true);terminalImmutable(f);
+  assert.equal((await executeKrm({...f.opts,action:'resume'})).result,'ALREADY_FINALIZED');
+});
+
+for(const point of ['intent','bundle','journal','lease','pending','state','complete'])test('terminal handoff crash resumes at '+point,async t=>{
+  const f=await terminalFixture(t);
+  await assert.rejects(executeKrm({...f.opts,action:'rollover',afterDurable:crash('rollover:'+point)}),/CRASH/);
+  const r=await executeKrm({...f.opts,action:'resume'});
+  assert.equal(r.fencing_generation,(f.oldJournal.lease.fencing_generation??0)+1);terminalImmutable(f);
+});
+
+for(const kind of ['final-receipt','lease-released','foreign-lease','foreign-pending','state','journal'])test('terminal rollover refuses drift '+kind,async t=>{
+  const f=await terminalFixture(t);
+  if(kind==='final-receipt')fs.appendFileSync(at(f.oldTx,'final-receipt.json'),' ');
+  if(kind==='lease-released')fs.appendFileSync(at(f.oldTx,'lease-released.json'),' ');
+  if(kind==='foreign-lease')writeNew(at(f.root,KRM_LEASE),{...f.oldJournal.lease,transaction_id:'foreign'});
+  if(kind==='foreign-pending')writeNew(at(f.root,KRM_PENDING),{transaction_id:'foreign'});
+  if(kind==='state')atomic(at(f.root,STATE),{...read(at(f.root,STATE)),pending_krm_transaction:'foreign'});
+  if(kind==='journal')fs.appendFileSync(at(f.oldTx,'journal.json'),' ');
+  await assert.rejects(executeKrm({...f.opts,action:'rollover'}),/KRM_/);
+  if(kind!=='foreign-lease')assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+  assert.equal(f.calls.native,1);
+});
+
+test('a non-terminal contract cannot adopt a FINALIZED predecessor',async t=>{
+  const f=await terminalFixture(t);delete KRM.rollover.predecessor.terminal;
+  await assert.rejects(executeKrm({...f.opts,action:'rollover'}),/KRM_/);
+  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+});

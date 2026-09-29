@@ -85,7 +85,9 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
     owner:KRM.owner,testMode:true,adapterFactory};
   const acceptance=()=>{
     const tx=at(root,'.local/ro-stack/krm-transactions/'+opts.transactionId),j=read(at(tx,'journal.json'));
-    const dir=path.join(base,'acceptance');fs.mkdirSync(dir);
+    // One acceptance directory per transaction; a finalized predecessor and its successor both accept.
+    const dir=fs.existsSync(path.join(base,'acceptance'))?path.join(base,'acceptance-'+opts.transactionId):path.join(base,'acceptance');
+    fs.mkdirSync(dir);
     const a={schema_version:'krm-acceptance-v1',transaction_id:opts.transactionId,lease_id:j.lease.lease_id,
       bundle_sha256:opts.bundleSha256,release:identities(),gates:{}};
     for(const key of ['functional','browser','user_visual']){const file=at(dir,key+'.json');writeNew(file,{pass:true,release:identities(),transaction_id:opts.transactionId});
@@ -97,13 +99,14 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
 
 // Programmatic fixture only. The production contract is never relaxed: tests
 // substitute the exact precursor spec in memory and restore it with cleanup.
-export async function rolloverFixture({realPayload=false}={}) {
+export async function rolloverFixture({realPayload=false,terminal=false}={}) {
   const {executeKrm}=await import('../krm-release-executor.mjs');
   const originalSql=KRM.sql;
   let f;
   try {
     KRM.sql=originalSql.slice(0,3);
     f=fixture({rolloverPrecursor:true});await executeKrm({...f.opts,action:'apply'});
+    if(terminal)await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
   } finally {KRM.sql=originalSql;}
   f.calls.sql.push(0);f.sqlState.push('BEFORE');
   const oldOpts={...f.opts},oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+oldOpts.transactionId),
@@ -111,6 +114,9 @@ export async function rolloverFixture({realPayload=false}={}) {
   const dir=at(f.base,'successor');fs.mkdirSync(dir);
   const b=structuredClone(oldBundle),originalSpec=structuredClone(KRM.rollover);
   const fixtureSpec=structuredClone(originalSpec);delete fixtureSpec.hub_package;
+  // Scenario fixtures choose their own predecessor mode and asset additions.
+  delete fixtureSpec.asset_additions;
+  const {terminal:_mode,final_receipt_sha256:_receipt,...basePredecessor}=originalSpec?.predecessor||{};
   const configPath='ops/ro-stack/stack.config.psd1',launcher='ops/ro-stack/ro-stack.ps1';
   f.put(f.root,configPath,'@{ FeatureOverride = $true; Service = "old" }');
   for(const row of [...b.native,...b.sql,...b.files]) {
@@ -138,17 +144,22 @@ export async function rolloverFixture({realPayload=false}={}) {
     history.push(oldJournal.stages[s]);const r=read(at(f.root,oldJournal.stages[s].path));
     if(r.actual.receipt)history.push(r.actual.receipt);
   }
+  const terminalRefs=terminal?{final_receipt:reference(f.root,at(oldTx,'final-receipt.json')),
+    closed:reference(f.root,at(oldTx,'closed.json')),lease_released:reference(f.root,at(oldTx,'lease-released.json'))}:null;
   const p={transaction_id:oldOpts.transactionId,bundle_sha256:oldOpts.bundleSha256,
-    journal:reference(f.root,at(oldTx,'journal.json')),lease:reference(f.root,at(f.root,KRM_LEASE)),
-    pending:reference(f.root,at(f.root,KRM_PENDING)),state:reference(f.root,at(f.root,STATE)),history};
+    journal:reference(f.root,at(oldTx,'journal.json')),lease:terminal?null:reference(f.root,at(f.root,KRM_LEASE)),
+    pending:terminal?null:reference(f.root,at(f.root,KRM_PENDING)),state:reference(f.root,at(f.root,STATE)),history,
+    ...(terminal?{terminal:terminalRefs}:{})};
   const seal=ref=>{
     const destination='predecessor-evidence/'+ref.path;fs.mkdirSync(path.dirname(at(dir,destination)),{recursive:true});
     fs.copyFileSync(at(f.root,ref.path),at(dir,destination));return {path:destination,sha256:ref.sha256,original_path:ref.path};
   };
   b.predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
-    ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,seal(p[k])])),history:p.history.map(seal)};
-  KRM.rollover={...fixtureSpec,predecessor:{...originalSpec?.predecessor,transaction_id:p.transaction_id,
-    bundle_sha256:p.bundle_sha256,journal_sha256:p.journal.sha256,lease_id:oldJournal.lease.lease_id,release:oldBundle.release},
+    ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,p[k]?seal(p[k]):null])),history:p.history.map(seal),
+    ...(terminal?{terminal:Object.fromEntries(Object.entries(terminalRefs).map(([k,r])=>[k,seal(r)]))}:{})};
+  KRM.rollover={...fixtureSpec,predecessor:{...basePredecessor,transaction_id:p.transaction_id,
+    bundle_sha256:p.bundle_sha256,journal_sha256:p.journal.sha256,lease_id:oldJournal.lease.lease_id,release:oldBundle.release,
+    ...(terminal?{terminal:'FINALIZED',final_receipt_sha256:terminalRefs.final_receipt.sha256}:{})},
     config:{...originalSpec?.config,path:configPath,launcher_path:launcher,preimage_sha256:b.config[0].preimage_sha256}};
   b.rollback={...b.rollback,predecessor_bundle_sha256:p.bundle_sha256,previous_web_sha:oldBundle.release.web_sha,
     previous_native_sha:oldBundle.release.native_sha,previous_receipt:p.journal,

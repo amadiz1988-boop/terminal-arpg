@@ -14,6 +14,8 @@ function fixture() {
   const old=structuredClone(KRM.rollover);
   // This fixture proves the pre-Hub two-file config contract.
   delete KRM.rollover.hub_package;
+  // These fixtures prove the APPLIED-predecessor contract.
+  delete KRM.rollover.predecessor.terminal;delete KRM.rollover.predecessor.final_receipt_sha256;delete KRM.rollover.asset_additions;
   const before="\ufeff@{\r\n  PersistentAgentServiceNpcAllowlist = @('Kafra','Tool Dealer#Extended_Prt')\r\n  WebM1AcceptanceFixtureEnabled = $true # preserve override\r\n}\r\n";
   const after=before.replace("@('Kafra','Tool Dealer#Extended_Prt')","@('Kafra','Tool Dealer#Extended_Prt','Hollgrehenn')\r\n  PersistentAgentRefineNpcAllowlist = @('Hollgrehenn')");
   const c=KRM.rollover.config;

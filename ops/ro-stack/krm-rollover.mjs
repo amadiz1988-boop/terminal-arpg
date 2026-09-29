@@ -7,7 +7,7 @@ import { verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta } from './krm-rollover-admission.mjs';
 import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
   verifyReference,verifyHistoryReference,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease } from './krm-executor-contract.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 
@@ -30,13 +30,21 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
   try {
     if(p.aborted_lineage)unlockAborted=lock({txRoot:transactionPath(root,p.aborted_lineage.at(-1).transaction_id),transactionId:p.aborted_lineage.at(-1).transaction_id});
     unlock=lock({txRoot,transactionId});
-    const original={lease:verifyReference(bundleRoot,p.lease),pending:verifyReference(bundleRoot,p.pending),state:verifyReference(bundleRoot,p.state)};
+    const terminal=!!p.terminal;
+    check(!(terminal && p.aborted_lineage),'KRM_TERMINAL_PREDECESSOR_MODE_INVALID');
+    const original=terminal?{lease:null,pending:null,state:verifyReference(bundleRoot,p.state)}:
+      {lease:verifyReference(bundleRoot,p.lease),pending:verifyReference(bundleRoot,p.pending),state:verifyReference(bundleRoot,p.state)};
+    const terminalRefs=terminal?TERMINAL_KEYS.map(k=>p.terminal[k]):[];
     const oldJournal=verifyReference(bundleRoot,p.journal);
-    check(p.lease.original_path===KRM_LEASE && p.pending.original_path===KRM_PENDING && p.state.original_path===STATE &&
+    const oldTxPath=path.relative(root,oldRoot).replaceAll('\\','/');
+    check((terminal ? p.lease===null && p.pending===null &&
+        TERMINAL_KEYS.every((k,i)=>p.terminal[k].original_path===oldTxPath+'/'+['final-receipt.json','closed.json','lease-released.json'][i])
+      : p.lease.original_path===KRM_LEASE && p.pending.original_path===KRM_PENDING) && p.state.original_path===STATE &&
       p.journal.original_path===path.relative(root,at(oldRoot,'journal.json')).replaceAll('\\','/'), 'KRM_ROLLOVER_REFERENCE_LOCATION');
-    const generation=original.lease.fencing_generation??0;
+    const baseLease=terminal?predecessorLease(p,bundleRoot):original.lease;
+    const generation=baseLease.fencing_generation??0;
     check(Number.isSafeInteger(generation) && generation>=0 && generation<Number.MAX_SAFE_INTEGER,'KRM_FENCE_GENERATION_INVALID');
-    const lease={...original.lease,transaction_id:transactionId,bundle_sha256:bundleHash,
+    const lease={...baseLease,transaction_id:transactionId,bundle_sha256:bundleHash,
       fencing_generation:generation+1,predecessor_transaction_id:p.transaction_id,
       web_deploy_git_sha:bundle.release.web_sha,native_deploy_git_sha:bundle.release.native_sha,asset_git_sha:bundle.release.asset_sha,
       config_identity_sha256:bundle.config_identity_sha256,admission_manifest_sha256:bundle.manifest.sha256,
@@ -45,9 +53,10 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       fencing_generation:lease.fencing_generation,config_identity_sha256:bundle.config_identity_sha256};
     const next={lease,pending:{schema_version:'krm-successor-pending-v1',...binding,release:identities()},
       state:{...original.state,drift_reason:'KRM_SUCCESSOR_PENDING',pending_krm_transaction:transactionId,deployment_lease:'ACTIVE',fencing_generation:lease.fencing_generation,
-        config_identity_sha256:bundle.config_identity_sha256}};
+        config_identity_sha256:bundle.config_identity_sha256,...(terminal?{production_drift:'OPEN'}:{})}};
     const ctx={root,txRoot,transactionId,testMode,preflightOnly:true,...opened,bundleHash,lease};
-    const shared=()=>({lease:read(at(root,KRM_LEASE)),pending:read(at(root,KRM_PENDING)),state:read(at(root,STATE))});
+    const optional=file=>exists(at(root,file))?read(at(root,file)):null;
+    const shared=()=>({lease:optional(KRM_LEASE),pending:optional(KRM_PENDING),state:read(at(root,STATE))});
     // Only these ordered durable cuts are legal; a lookalike arbitrary mixture
     // must never be interpreted as authorization to finish a handoff.
     const cuts=[original,{...original,lease:next.lease},{...original,lease:next.lease,pending:next.pending},next];
@@ -61,15 +70,20 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     checkShared();
     if(prior)check(prior.transaction_id===transactionId && equal(prior.original,original) && equal(prior.next,next) &&
       sameHash(prior.bundle_sha256,bundleHash),'KRM_HANDOFF_INTENT_CHANGED');
-    if(!p.aborted_lineage)check(equal(oldJournal.lease,original.lease) && oldJournal.status==='APPLIED' && original.lease.status==='ACTIVE' &&
+    if(terminal)check(oldJournal.status==='FINALIZED' && equal(oldJournal.lease,baseLease) && baseLease.status==='ACTIVE' &&
+      baseLease.transaction_id===p.transaction_id && baseLease.owner_task_id===KRM.owner &&
+      sameHash(baseLease.bundle_sha256,p.bundle_sha256) && original.state.production_drift==='CLOSED' &&
+      original.state.deployment_lease==='RELEASED' && original.state.pending_krm_transaction===null &&
+      original.state.current_deploy_id===p.transaction_id,'KRM_PREDECESSOR_IDENTITY_CHANGED');
+    else if(!p.aborted_lineage)check(equal(oldJournal.lease,original.lease) && oldJournal.status==='APPLIED' && original.lease.status==='ACTIVE' &&
       original.lease.transaction_id===p.transaction_id && original.lease.owner_task_id===KRM.owner &&
       sameHash(original.lease.bundle_sha256,p.bundle_sha256) && original.pending.transaction_id===p.transaction_id &&
       original.pending.lease_id===original.lease.lease_id && original.state.pending_krm_transaction===p.transaction_id,
       'KRM_PREDECESSOR_IDENTITY_CHANGED');
     // All immutable copied history must still match its original. Shared
     // lease/pending/state are intentionally handled separately above.
-    for(const ref of [p.journal,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
-    for(const name of ['closed.json','final-receipt.json','lease-released.json'])
+    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
+    if(!terminal)for(const name of ['closed.json','final-receipt.json','lease-released.json'])
       check(!exists(at(oldRoot,name)),'KRM_PREDECESSOR_ALREADY_TERMINAL');
     const oldBundleRef={path:path.relative(root,at(oldRoot,'bundle/bundle.json')).replaceAll('\\','/'),sha256:p.bundle_sha256};
     const oldBundle=predecessorEvidence(bundle,bundleRoot,oldBundleRef).value;
@@ -79,7 +93,8 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
           const sealed=p.history.find(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
           check(sealed,'KRM_ABORT_LINEAGE_NOT_SEALED');return verifyHistoryReference(bundleRoot,sealed);
         }});
-    } else check(equal(oldBundle.release,original.pending.release),'KRM_PREDECESSOR_RELEASE_CHANGED');
+    } else check(equal(oldBundle.release,terminal?verifyReference(bundleRoot,p.terminal.final_receipt).release:original.pending.release),
+      'KRM_PREDECESSOR_RELEASE_CHANGED');
     assertFiles(root,[...oldBundle.native,...oldBundle.files,...(oldBundle.config||[])]);
     assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
     const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode});
@@ -99,8 +114,8 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       bundle_file:path.resolve(bundleFile),original,next,created_at:now()});
     await durable(afterDurable,'intent',ctx);
     for(const r of [bundle.preflight,bundle.manifest,bundle.baseline,...(bundle.native_build?[bundle.native_build]:[]),
-      p.journal,p.lease,p.pending,p.state,...p.history,...Object.values(bundle.asset_component||{}),
-      ...(bundle.hub_package?[bundle.hub_package.manifest,...bundle.hub_package.files]:[])])
+      p.journal,p.lease,p.pending,p.state,...terminalRefs,...p.history,...Object.values(bundle.asset_component||{}),
+      ...(bundle.hub_package?[bundle.hub_package.manifest,...bundle.hub_package.files]:[])].filter(Boolean))
       copyVerified(at(bundleRoot,r.path),at(txRoot,'bundle/'+r.path),r.sha256);
     for(const r of [...bundle.native,...bundle.sql,...bundle.files,...bundle.config])
       copyVerified(at(bundleRoot,r.source),at(txRoot,'bundle/'+r.source),r.sha256);
@@ -121,13 +136,14 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     if(exists(journalFile))check(equal(read(journalFile),j),'KRM_HANDOFF_JOURNAL_CHANGED');else writeNew(journalFile,j);
     await durable(afterDurable,'journal',ctx);
     // Recheck after lengthy staging. No old payload mutation has occurred.
-    for(const ref of [p.journal,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
+    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
     assertFiles(root,[...oldBundle.native,...oldBundle.files,...(oldBundle.config||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
     const staged=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(staged,nativeRecovery.value,root,bundle);
     for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
     for(const [index,key,file] of [[0,'lease',KRM_LEASE],[1,'pending',KRM_PENDING],[2,'state',STATE]]) {
-      const cut=checkShared();if(cut===index)atomic(at(root,file),next[key]);
+      const cut=checkShared();
+      if(cut===index) {fs.mkdirSync(path.dirname(at(root,file)),{recursive:true});atomic(at(root,file),next[key]);}
       await durable(afterDurable,key,ctx);
     }
     check(equal(shared(),next),'KRM_HANDOFF_COMMIT_CHANGED');

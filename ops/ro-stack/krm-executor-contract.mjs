@@ -10,6 +10,28 @@ import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
+// A FINALIZED predecessor has released its shared lease and pending files.
+// Its lease identity is the journal's lease, bound to the three sealed
+// terminal receipts. Any other terminal shape fails closed.
+export const TERMINAL_KEYS = ['final_receipt','closed','lease_released'];
+export function predecessorLease(p,dir) {
+  if(!p.terminal)return verifyReference(dir,p.lease);
+  check(p.lease===null && p.pending===null && TERMINAL_KEYS.every(k=>p.terminal[k]?.path && p.terminal[k]?.sha256),
+    'KRM_TERMINAL_PREDECESSOR_INVALID');
+  const j=verifyReference(dir,p.journal),[fr,cl,rel]=TERMINAL_KEYS.map(k=>verifyReference(dir,p.terminal[k])),l=j.lease;
+  const same=x=>x.transaction_id===p.transaction_id && x.lease_id===l?.lease_id &&
+    x.fencing_generation===l?.fencing_generation && sameHash(x.bundle_sha256,p.bundle_sha256);
+  check(j.status==='FINALIZED' && j.transaction_id===p.transaction_id && j.owner_task_id===KRM.owner &&
+    sameHash(j.bundle_sha256,p.bundle_sha256) && l?.status==='ACTIVE' && l.transaction_id===p.transaction_id &&
+    l.owner_task_id===KRM.owner && sameHash(l.bundle_sha256,p.bundle_sha256) &&
+    fr.result==='PROMOTED' && same(fr) && same(cl) && same(rel) &&
+    sameHash(j.final_receipt?.sha256,p.terminal.final_receipt.sha256) &&
+    sameHash(cl.receipt?.sha256,p.terminal.final_receipt.sha256) &&
+    sameHash(rel.terminal_receipt?.sha256,p.terminal.final_receipt.sha256),'KRM_TERMINAL_PREDECESSOR_INVALID');
+  return l;
+}
+export const predecessorOriginalLease=(p,dir)=>p.terminal?(predecessorLease(p,dir),null):verifyReference(dir,p.lease);
+export const predecessorJournalStatus=p=>p.terminal?'FINALIZED':'APPLIED';
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
 export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
   ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT':
@@ -179,7 +201,8 @@ export function verifyAdoption(bundle,base,stage,actual) {
   // Every transitive byte must be covered by the outer admitted history.
   // A nested bundle's relative references alone cannot admit loose files.
   const sealed=new Map(),visited=new Set();
-  for(const ref of [bundle.predecessor.journal,bundle.predecessor.lease,...bundle.predecessor.history]) {
+  for(const ref of [bundle.predecessor.journal,bundle.predecessor.lease,...Object.values(bundle.predecessor.terminal||{}),
+    ...bundle.predecessor.history].filter(Boolean)) {
     const file=at(base,ref.path),key=file.toLowerCase(),previous=sealed.get(key);
     check(!previous || sameHash(previous,ref.sha256),'KRM_ADOPTION_SEAL_CONFLICT');
     sealed.set(key,ref.sha256);
@@ -202,7 +225,8 @@ export function verifyAdoption(bundle,base,stage,actual) {
     const p=current.predecessor;
     check(p && /^[A-Za-z0-9_-]+$/.test(p.transaction_id) && !visited.has(p.transaction_id),'KRM_ADOPTION_CHAIN_CYCLE_OR_INVALID');
     visited.add(p.transaction_id);
-    const j=load(dir,p.journal),controlLease=load(dir,p.lease),lease=j.lease;
+    if(p.terminal)for(const k of TERMINAL_KEYS)load(dir,p.terminal[k]);
+    const j=load(dir,p.journal),controlLease=p.terminal?predecessorLease(p,dir):load(dir,p.lease),lease=j.lease;
     if(p.aborted_lineage) {
       const info=p.aborted_lineage[0],terminal=evidence(current,dir,info.receipt).value;
       const product=evidence(current,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
@@ -216,7 +240,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
           return verifyHistoryReference(dir,captured);
         }});
     } else check(equal(lease,controlLease),'KRM_ADOPTED_JOURNAL_INVALID');
-    check(j.status==='APPLIED' && j.transaction_id===p.transaction_id && j.owner_task_id===KRM.owner &&
+    check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && j.owner_task_id===KRM.owner &&
       sameHash(j.bundle_sha256,p.bundle_sha256) && equal(j.lease,lease) && lease.status==='ACTIVE' &&
       lease.transaction_id===p.transaction_id && lease.owner_task_id===KRM.owner && sameHash(lease.bundle_sha256,p.bundle_sha256) &&
       (!chainLease || lease.lease_id===chainLease),'KRM_ADOPTED_JOURNAL_INVALID');
@@ -321,11 +345,12 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
   if(bundle.predecessor)check(sameHash(receipt.config_identity_sha256,bundle.config_identity_sha256) &&
     Number.isSafeInteger(receipt.fencing_generation) && receipt.fencing_generation>0,'KRM_TERMINAL_FENCE_INVALID');
   if(bundle.predecessor) {
-    const h=verifyReference(root,receipt.handoff),intent=verifyReference(root,h.intent),old=verifyReference(bundleRoot,bundle.predecessor.lease);
+    const h=verifyReference(root,receipt.handoff),intent=verifyReference(root,h.intent),old=predecessorLease(bundle.predecessor,bundleRoot);
     check(h.transaction_id===receipt.transaction_id && h.lease_id===receipt.lease_id && h.lease_id===old.lease_id &&
       sameHash(h.bundle_sha256,receipt.bundle.sha256) && sameHash(h.config_identity_sha256,bundle.config_identity_sha256) &&
       h.fencing_generation===receipt.fencing_generation && h.fencing_generation===(old.fencing_generation??0)+1 &&
-      equal(intent.original.lease,old) && intent.next.lease.transaction_id===receipt.transaction_id &&
+      equal(intent.original.lease,predecessorOriginalLease(bundle.predecessor,bundleRoot)) &&
+      intent.next.lease.transaction_id===receipt.transaction_id &&
       intent.next.lease.fencing_generation===h.fencing_generation,'KRM_TERMINAL_HANDOFF_INVALID');
   }
   for(const stage of stagesFor(bundle)) {

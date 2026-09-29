@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
-import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery } from './krm-executor-contract.mjs';
+import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
+  TERMINAL_KEYS,predecessorLease,predecessorJournalStatus } from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
@@ -169,7 +170,8 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     };
     const p=proof.predecessor;
     const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
-      ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,sealRef(p[k])])),history:p.history.map(sealRef),
+      ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,p[k]?sealRef(p[k]):null])),history:p.history.map(sealRef),
+      ...(p.terminal?{terminal:Object.fromEntries(TERMINAL_KEYS.map(k=>[k,sealRef(p.terminal[k])]))}:{}),
       ...(p.aborted_lineage?{aborted_lineage:p.aborted_lineage}: {})};
     recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
       ...(hubPackage?{hub_package:hubPackage}:{}),
@@ -210,7 +212,10 @@ export function verifyBundle(file,sha256,root,testMode=false) {
   check(proof.eligible===true && proof.web_sha===b.release.web_sha && proof.native_sha===b.release.native_sha &&
     proof.asset_sha===b.release.asset_sha && sameHash(proof.admission_manifest_sha256,b.manifest.sha256) &&
     sameHash(b.baseline.sha256,b.baseline_sha256) && equal(proof.rollback_plan,b.rollback) &&
-    (b.predecessor ? state.production_drift==='OPEN' && state.pending_krm_transaction===(b.predecessor.aborted_lineage?.at(-1)?.transaction_id||b.predecessor.transaction_id) &&
+    (b.predecessor ? (b.predecessor.terminal
+      ? state.production_drift==='CLOSED' && state.pending_krm_transaction===null && state.deployment_lease==='RELEASED' &&
+        state.current_deploy_id===b.predecessor.transaction_id
+      : state.production_drift==='OPEN' && state.pending_krm_transaction===(b.predecessor.aborted_lineage?.at(-1)?.transaction_id||b.predecessor.transaction_id)) &&
       proof.entry==='GOVERNED_PREDECESSOR_ROLLOVER' :
       state.production_drift==='CLOSED' && state.current_web_git_sha===KRM.baseline.web_sha &&
       state.current_native_git_sha===KRM.baseline.native_sha),'KRM_ADMISSION_BINDING_INVALID');
@@ -218,16 +223,27 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     const p=b.predecessor,spec=KRM.rollover?.predecessor;
     check(spec && (testMode || p.transaction_id===spec.transaction_id && sameHash(p.bundle_sha256,spec.bundle_sha256)),
       'KRM_ROLLOVER_PREDECESSOR_NOT_AUTHORIZED');
+    check((spec.terminal==='FINALIZED')===!!p.terminal && !(p.terminal && p.aborted_lineage) &&
+      !!p.terminal===!!proof.predecessor?.terminal,'KRM_TERMINAL_PREDECESSOR_MODE_INVALID');
     for(const k of ['journal','lease','pending','state']) {
-      const ref=p[k];check(ref.original_path && sameHash(ref.sha256,proof.predecessor?.[k]?.sha256) &&
+      const ref=p[k];
+      if(p.terminal && (k==='lease'||k==='pending')) {
+        check(ref===null && proof.predecessor?.[k]===null,'KRM_ROLLOVER_EVIDENCE_BINDING_INVALID');continue;
+      }
+      check(ref?.original_path && sameHash(ref.sha256,proof.predecessor?.[k]?.sha256) &&
         ref.original_path===proof.predecessor[k].path,'KRM_ROLLOVER_EVIDENCE_BINDING_INVALID');
+      verifyReference(dir,ref);
+    }
+    if(p.terminal)for(const k of TERMINAL_KEYS) {
+      const ref=p.terminal[k];check(ref?.original_path && sameHash(ref.sha256,proof.predecessor.terminal[k]?.sha256) &&
+        ref.original_path===proof.predecessor.terminal[k].path,'KRM_ROLLOVER_EVIDENCE_BINDING_INVALID');
       verifyReference(dir,ref);
     }
     check(p.history.length===proof.predecessor.history.length && p.history.every((r,i)=>
       r.original_path===proof.predecessor.history[i].path && sameHash(r.sha256,proof.predecessor.history[i].sha256)),
       'KRM_PREDECESSOR_HISTORY_BINDING_INVALID');
     for(const ref of p.history)verifyHistoryReference(dir,ref);
-    const j=verifyReference(dir,p.journal),l=verifyReference(dir,p.lease);
+    const j=verifyReference(dir,p.journal),l=predecessorLease(p,dir);
     check(equal(p.aborted_lineage||null,proof.predecessor.aborted_lineage||null),'KRM_ABORT_LINEAGE_SEAL_CHANGED');
     if(p.aborted_lineage) {
       const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
@@ -237,7 +253,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
           check(matches.length>0,'KRM_ABORT_LINEAGE_NOT_SEALED');return verifyHistoryReference(dir,matches[0]);
         }});
     }
-    check(j.status==='APPLIED' && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
+    check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
       (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===KRM.owner,'KRM_PREDECESSOR_SEAL_INVALID');
     const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
     check((b.sql_adoption_count??3)===old.sql.length && old.sql.every((r,i)=>equal(r,b.sql[i])) &&

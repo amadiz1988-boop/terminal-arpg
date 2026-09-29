@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { KRM,krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
-  verifySealedPayload,verifyHistoryReference } from './krm-executor-contract.mjs';
+  verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease } from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
@@ -18,7 +18,10 @@ export function inspectRolloverAssetDelta(previous,next) {
   check(old.every(x=>sameHash(byPath.get(x.path)?.sha256,x.sha256)),'KRM_ROLLOVER_ASSET_IDENTITY_CHANGED');
   const oldPaths=new Set(old.map(x=>x.path)),added=current.filter(x=>!oldPaths.has(x.path));
   if(!added.length)return null;
-  check(added.length===2 && added.every(x=>serviceAssets.includes(x.path) &&
+  // The contract names the exact additions of this rollover; anything else fails closed.
+  const allowed=KRM.rollover?.asset_additions??serviceAssets;
+  check(Array.isArray(allowed) && new Set(allowed).size===allowed.length &&
+    added.length===allowed.length && added.every(x=>allowed.includes(x.path) &&
     KRM.assets.additional_paths.some(y=>y.relative_path===x.path && sameHash(y.sha256,x.sha256)) &&
     (Object.hasOwn(x,'preimage_sha256')?x.preimage_sha256===null:x.production_preimage==='ABSENT')),
     'KRM_ASSET_DELTA_NOT_ADMITTED');
@@ -34,7 +37,7 @@ export function verifyKrmCompositeAssetExtension(previous,next) {
   check(previous.assets.every(x=>equal(x,byPath.get(x.relative_path))),'KRM_COMPOSITE_METADATA_CHANGED');
   const asFiles=assets=>assets.map(x=>({path:x.relative_path,sha256:x.sha256,source_class:'PRIVATE_ASSET_RELEASE',preimage_sha256:null}));
   const delta=inspectRolloverAssetDelta(asFiles(previous.assets),asFiles(rows));
-  check(delta && rows.length===previous.assets.length+2,'KRM_COMPOSITE_ADDITIONS_REQUIRED');
+  check(delta && rows.length===previous.assets.length+delta.added.length,'KRM_COMPOSITE_ADDITIONS_REQUIRED');
   for(const row of rows.filter(x=>delta.added.some(y=>y.path===x.relative_path))) {
     const pinned=KRM.assets.additional_paths.find(x=>x.relative_path===row.relative_path);
     check(Number.isSafeInteger(row.size) && row.size>0 && row.size===pinned.size,'KRM_COMPOSITE_ADDITION_SIZE_CHANGED');
@@ -67,7 +70,8 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     verifyReference(base,ref);history.push(reference(root,at(base,ref.path)));
   }
   if(b.hub_package)history.push(...inspectSealedHubPackage(root,base,b.hub_package));
-  if(b.predecessor)for(const ref of [b.predecessor.journal,b.predecessor.lease,b.predecessor.pending,b.predecessor.state,...b.predecessor.history]) {
+  if(b.predecessor)for(const ref of [b.predecessor.journal,b.predecessor.lease,b.predecessor.pending,b.predecessor.state,
+    ...Object.values(b.predecessor.terminal||{}),...b.predecessor.history].filter(Boolean)) {
     verifyHistoryReference(base,ref);history.push(reference(root,at(base,ref.path)));
   }
   if(b.predecessor)for(const ref of [b.predecessor.journal,...b.predecessor.history]) {
@@ -128,8 +132,9 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   if(b.predecessor) {
     const completeFile=at(root,tx+'/handoff.complete.json'),complete=read(completeFile),intent=verifyReference(root,j.handoff);
     history.push(j.handoff,reference(root,completeFile));
-    const priorLease=verifyReference(base,b.predecessor.lease);
-    check(equal(complete.intent,j.handoff) && equal(intent.next.lease,lease) && equal(intent.original.lease,priorLease) &&
+    const priorLease=predecessorLease(b.predecessor,base);
+    check(equal(complete.intent,j.handoff) && equal(intent.next.lease,lease) &&
+      equal(intent.original.lease,predecessorOriginalLease(b.predecessor,base)) &&
       complete.transaction_id===transactionId && complete.lease_id===lease.lease_id && sameHash(complete.bundle_sha256,bundleHash) &&
       complete.fencing_generation===lease.fencing_generation && lease.fencing_generation===(priorLease.fencing_generation??0)+1 &&
       sameHash(complete.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_HANDOFF_INVALID');
@@ -153,14 +158,38 @@ export function inspectRolloverPredecessor(root,manifest) {
   const bundleFile=at(root,tx+'/bundle/bundle.json');
   check(sameHash(hash(bundleFile),spec.bundle_sha256),'KRM_PREDECESSOR_BUNDLE_CHANGED');
   const b=read(bundleFile),base=path.dirname(bundleFile);
-  check(j.status==='APPLIED' && j.revision===spec.journal_revision && j.transaction_id===spec.transaction_id &&
+  const terminal=spec.terminal==='FINALIZED';
+  check(['APPLIED','FINALIZED'].includes(spec.terminal??'APPLIED'),'KRM_ROLLOVER_AUTHORITY_REQUIRED');
+  check(j.status===(terminal?'FINALIZED':'APPLIED') && j.revision===spec.journal_revision && j.transaction_id===spec.transaction_id &&
     j.owner_task_id===KRM.owner && sameHash(j.bundle_sha256,spec.bundle_sha256) &&
     equal(b.release,spec.release),'KRM_PREDECESSOR_NOT_APPLIED');
-  for(const p of ['final-receipt.json','closed.json','lease-released.json'])
+  const terminalFiles={final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'};
+  if(!terminal)for(const p of Object.values(terminalFiles))
     check(!fs.existsSync(at(root,tx+'/'+p)),'KRM_PREDECESSOR_ALREADY_TERMINAL');
-  const lease=read(at(root,KRM_LEASE)),pending=read(at(root,KRM_PENDING)),state=read(at(root,STATE));
-  const aborted=equal(lease,j.lease)?null:inspectAbortedLineage(root,{predecessor:spec,journal:j,bundle:b,lease,pending,state});
-  if(!aborted)check(lease.status==='ACTIVE' && lease.lease_id===spec.lease_id && equal(lease,j.lease) &&
+  let lease,pending,state,aborted=null,terminalRefs=null;
+  if(terminal) {
+    // Successor after a FINALIZED predecessor: no shared lease or pending may
+    // exist, and the promoted state must still be exactly that predecessor.
+    check(!fs.existsSync(at(root,KRM_LEASE)) && !fs.existsSync(at(root,KRM_PENDING)),'KRM_TERMINAL_SHARED_LEASE_PRESENT');
+    terminalRefs=Object.fromEntries(Object.entries(terminalFiles).map(([k,f])=>[k,reference(root,at(root,tx+'/'+f))]));
+    check(sameHash(terminalRefs.final_receipt.sha256,spec.final_receipt_sha256),'KRM_TERMINAL_RECEIPT_CHANGED');
+    lease=predecessorLease({transaction_id:spec.transaction_id,bundle_sha256:spec.bundle_sha256,lease:null,pending:null,
+      journal:reference(root,journalFile),terminal:terminalRefs},root);
+    state=read(at(root,STATE));
+    const receipt=read(at(root,terminalRefs.final_receipt.path));
+    check(lease.lease_id===spec.lease_id && equal(receipt.release,spec.release) &&
+      state.production_drift==='CLOSED' && state.deployment_lease==='RELEASED' && state.pending_krm_transaction===null &&
+      state.deployment_disposition==='PROMOTED' && state.current_deploy_id===spec.transaction_id &&
+      state.last_deploy_receipt===terminalRefs.final_receipt.path &&
+      sameHash(state.last_deploy_receipt_sha256,terminalRefs.final_receipt.sha256) &&
+      state.fencing_generation===lease.fencing_generation &&
+      state.current_web_git_sha===spec.release.web_sha && state.current_native_git_sha===spec.release.native_sha &&
+      state.current_asset_git_sha===spec.release.asset_sha,'KRM_TERMINAL_PREDECESSOR_STATE_CHANGED');
+  } else {
+    lease=read(at(root,KRM_LEASE));pending=read(at(root,KRM_PENDING));state=read(at(root,STATE));
+    aborted=equal(lease,j.lease)?null:inspectAbortedLineage(root,{predecessor:spec,journal:j,bundle:b,lease,pending,state});
+  }
+  if(!aborted && !terminal)check(lease.status==='ACTIVE' && lease.lease_id===spec.lease_id && equal(lease,j.lease) &&
     lease.transaction_id===spec.transaction_id && lease.owner_task_id===KRM.owner &&
     sameHash(lease.bundle_sha256,spec.bundle_sha256) && pending.transaction_id===spec.transaction_id &&
     pending.lease_id===lease.lease_id && pending.owner_task_id===KRM.owner &&
@@ -179,6 +208,10 @@ export function inspectRolloverPredecessor(root,manifest) {
   assertFiles(root,[...b.native,...b.files,...(b.config||[])]);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
   history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id));
+  if(terminal) {
+    const acceptance=at(root,tx+'/acceptance.json');
+    if(fs.existsSync(acceptance))history.push(reference(root,acceptance));
+  }
   if(aborted)history.push(...aborted.history);
   if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
@@ -195,8 +228,9 @@ export function inspectRolloverPredecessor(root,manifest) {
     const file=at(failures,name);check(fs.lstatSync(file).isFile(),'KRM_FAILURE_HISTORY_INVALID');history.push(reference(root,file));
   }
   const predecessor={transaction_id:spec.transaction_id,bundle_sha256:spec.bundle_sha256,
-    journal:reference(root,journalFile),lease:reference(root,at(root,KRM_LEASE)),
-    pending:reference(root,at(root,KRM_PENDING)),state:reference(root,at(root,STATE)),history,
+    journal:reference(root,journalFile),
+    lease:terminal?null:reference(root,at(root,KRM_LEASE)),pending:terminal?null:reference(root,at(root,KRM_PENDING)),
+    state:reference(root,at(root,STATE)),history,...(terminal?{terminal:terminalRefs}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true};
 }
