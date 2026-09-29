@@ -26,6 +26,8 @@ $canonicalPorts = @{ login = 6901; char = 6122; map = 5122 }
 $retiredPorts = @(6902, 6123, 5123, 8792, 6904, 6124, 5124, 6905, 6125, 5125)
 $serverNames = @('login-server.exe', 'char-server.exe', 'map-server.exe')
 $unauthorizedToken = 'UNAUTHORIZED_RATHENA_RUNTIME'
+$registeredTestRuntimePath = Join-Path $scriptRoot 'registered-test-runtime.psd1'
+$testRuntimeForbiddenPorts = @(@($canonicalPorts.Values) + $retiredPorts + @(3307, 8788))
 if (-not $AuditPath) { $AuditPath = Join-Path $projectRoot '.local\ro-stack\sentinel-audit.log' }
 $statePath = Join-Path $projectRoot '.local\ro-stack\state.json'
 
@@ -72,7 +74,8 @@ function Get-CanonicalPids {
 
 function Invoke-SentinelTick {
   $servers = @(Get-LiveServers)
-  $decision = Get-RAthenaProcessDecision -Servers $servers -CanonicalRoot $canonicalRoot -CanonicalPorts $canonicalPorts -ServerNames $serverNames -CanonicalPids @(Get-CanonicalPids)
+  $registeredTestRuntime = Read-RegisteredTestRuntime -Path $registeredTestRuntimePath -CanonicalRoot $canonicalRoot -ForbiddenPorts $testRuntimeForbiddenPorts
+  $decision = Get-RAthenaProcessDecision -Servers $servers -CanonicalRoot $canonicalRoot -CanonicalPorts $canonicalPorts -ServerNames $serverNames -CanonicalPids @(Get-CanonicalPids) -RegisteredTestRuntime $registeredTestRuntime
   $survivors = @($decision.survivors)
   $unauthorized = @($decision.unauthorized)
 
@@ -125,15 +128,19 @@ function Invoke-SentinelTick {
     Write-Audit @{ timestamp = [DateTimeOffset]::UtcNow.ToString('o'); action = 'INCIDENT_EVIDENCE_ERROR'; reason = [string]$_.Exception.Message }
   }
   try {
-    $guardAfter = Get-RAthenaProcessDecision -Servers $liveAfter -CanonicalRoot $canonicalRoot -CanonicalPorts $canonicalPorts -ServerNames $serverNames -CanonicalPids @(Get-CanonicalPids)
+    $guardAfter = Get-RAthenaProcessDecision -Servers $liveAfter -CanonicalRoot $canonicalRoot -CanonicalPorts $canonicalPorts -ServerNames $serverNames -CanonicalPids @(Get-CanonicalPids) -RegisteredTestRuntime $registeredTestRuntime
     [void](Invoke-MapProcDumpTick (Join-Path $projectRoot '.local\ro-stack') $canonicalRoot $liveAfter $guardAfter ($Mode -eq 'Enforce' -and -not $DryRun))
   } catch {
     Write-Audit @{ timestamp = [DateTimeOffset]::UtcNow.ToString('o'); action = 'PROCDUMP_ATTACH_ERROR'; reason = (Protect-IncidentText ([string]$_.Exception.Message)) }
   }
   function Count-Name($all, $name) { return @($all | Where-Object { $_.name -eq $name }).Count }
-  $loginCount = Count-Name $liveAfter 'login-server.exe'
-  $charCount = Count-Name $liveAfter 'char-server.exe'
-  $mapCount = Count-Name $liveAfter 'map-server.exe'
+  # Counts describe the Production runtime; the registered test runtime is reported separately.
+  $testSplit = Split-RegisteredTestRuntime -Servers $liveAfter -Registry $registeredTestRuntime -ServerNames $serverNames
+  $productionLive = @($testSplit.remaining)
+  $loginCount = Count-Name $productionLive 'login-server.exe'
+  $charCount = Count-Name $productionLive 'char-server.exe'
+  $mapCount = Count-Name $productionLive 'map-server.exe'
+  $testRuntimeLine = if ($registeredTestRuntime) { "REGISTERED_TEST_RUNTIME=$($registeredTestRuntime.name) PIDS=$((@($testSplit.exempt | ForEach-Object { [int]$_.pid }) -join ','))" } else { 'REGISTERED_TEST_RUNTIME=none' }
 
   function Test-CanonicalProtected($all, $name, $port) {
     return @($all | Where-Object { $_.name -eq $name -and (Test-RuntimePathCanonical -Path $_.path -CanonicalRoot $canonicalRoot) -and (@($_.ports) -contains $port) }).Count -gt 0
@@ -165,6 +172,7 @@ function Invoke-SentinelTick {
   Write-Host "CANONICAL_CHAR_PROTECTED=$(if ($charProtected) { 'YES' } else { 'NO' })"
   Write-Host "CANONICAL_MAP_PROTECTED=$(if ($mapProtected) { 'YES' } else { 'NO' })"
   Write-Host "LOGIN_COUNT=$loginCount CHAR_COUNT=$charCount MAP_COUNT=$mapCount"
+  Write-Host $testRuntimeLine
   Write-Host "CLOUDFLARED_MANAGEMENT_MODE=$cloudflaredMode"
   Write-Host "CLOUDFLARED_TERMINAL_ATTACHED=$(if ($terminalAttached) { 'YES' } else { 'NO' })"
   if ($cloudflaredLines.Count -eq 0) { Write-Host 'CLOUDFLARED_PID=none' }
