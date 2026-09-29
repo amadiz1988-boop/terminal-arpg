@@ -640,8 +640,19 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
         check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
           nativeNotStarted(intent.expected,observed),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        // The first attempt may have staged copies only. Keep them as evidence
+        // after proving every backup still equals the untouched Production byte.
+        const staging=at(ctx.txRoot,'native-authority');let superseded=null;
+        if(exists(staging)) {
+          const pre=read(at(staging,'preimages.json'));
+          check(pre.transaction_id===ctx.transactionId && Array.isArray(pre.artifacts) && pre.artifacts.length>0 &&
+            pre.artifacts.every(x=>intent.expected.files.some(f=>f.path===x.path && sameHash(f.sha256,x.sha256)) &&
+              sameHash(hash(at(staging,x.backup)),x.sha256)),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+          superseded='native-authority.superseded-'+randomUUID();fs.renameSync(staging,at(ctx.txRoot,superseded));
+        }
         writeNew(at(ctx.txRoot,'recovery/native-not-started-'+randomUUID()+'.json'),bind(ctx,{stage:s,result:'NOT_STARTED_VERIFIED',
-          intent:reference(ctx.root,intentPath(ctx,s)),observed,recovery_decision:'REISSUE_NATIVE_WITH_ORIGINAL_INTENT',at:now()}));
+          intent:reference(ctx.root,intentPath(ctx,s)),observed,superseded_staging:superseded,
+          recovery_decision:'REISSUE_NATIVE_WITH_ORIGINAL_INTENT',at:now()}));
         reissued=intent;
       }
       assertRuntime(await a.snapshot());verifyRollback(ctx);

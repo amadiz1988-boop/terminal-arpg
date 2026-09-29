@@ -8,7 +8,7 @@ import { git } from './web-complete-manifest.mjs';
 export const S10_TRANSACTION = 'CI824_KRM_SERVICE_SUCCESSOR_20260929_10';
 export const S10_BUNDLE = '813067E5CECCEC81E31482E20FCF56411B6D605331F4327600AE0192FCE1121A';
 export const S10_SEALED_TOOLING = '75153b4c6a9d4624019b36b60db9fa6daff96de3';
-export const S10_RECOVERY_REF = 'refs/tags/ci824-g8l86-native-gate-recovery-v1';
+export const S10_RECOVERY_REF = 'refs/tags/ci824-g8l86-native-gate-recovery-v2';
 const canonicalRemote = 'https://github.com/amadiz1988-boop/terminal-arpg.git';
 const allowed = new Set([
   'ops/ro-stack/native-runtime-adapter.ps1',
