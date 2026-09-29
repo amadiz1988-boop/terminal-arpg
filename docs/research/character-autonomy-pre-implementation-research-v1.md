@@ -551,3 +551,53 @@ S5 的 Web 讀取與送出、S4 容量量測的規格見 `docs/research/pa-socia
 未完成：未合併、未部署、無 live 證據。Native Production promotion 仍依 GitHub First 規則暫停；live 驗收需授權部署後以 TEST_PLAYER 執行（非掛機死亡重生、GOAL_BLOCKED 出現在帳本、同規模下 SQL 量下降）。S3 為估算改善，實際數字由 S4 量測。
 
 尚未處理：S3 的「有人觀看才完整輸出」需要 Web 傳遞觀察興趣，本輪先做不需改 Web 的合併與略過；S4 容量量測、S5 收訊與 Web 聊天、S6 控制權與 Discord 強制綁定、S7 Life Director。
+
+## 20. 第三輪研究：接上真實世界前的六個問題（2026-09-29，僅研究，未部署）
+
+### 20.1 Life Director 怎麼拿到完整掛機規則
+
+事實：Dashboard 的 `buildCanonicalFarmRules`（`ops/ro-stack/dashboard.mjs` 約 1845 行）由五個零件組成：`loadCanonicalConfig`、`resolveFarmExecutionProfile`（`dashboard/farm-execution-profile.mjs`）、`nativeSupplyPolicy`（`persistent-agent/native-supply-policy.mjs`）、補給點表 `SUPPLY_TOWN_SERVICES`／`SUPPLY_TOWN_STORAGE`（`persistent-agent/supply-town-services.mjs`）、路線 `buildTerminalRoute` 加傳點圖。前四個已是獨立模組；只有「讀存檔點」（一行 SQL）與「讀傳點圖」（`loadWarpGraph` 快取）寫在 Dashboard 內。
+
+事實：payon 同時有道具商（`Tool Dealer#pay3`）與倉庫（`kaf_payon`，選單第 2 項），Aldric 存檔在 payon 可以走完整補給流程，不會觸發 `SUPPLY_HOME_REQUIRED`。
+
+建議：把這段組裝抽成共用模組 `persistent-agent/canonical-farm-rules.mjs`，存檔點讀取與傳點圖以參數注入；Dashboard 與 Life Director 都呼叫同一份。放棄兩個替代方案：呼叫 Dashboard 內部端點會讓 Life Director 依賴 Web 行程，預先算好的固定設定會在規則更新後過期。抽模組會動到 `dashboard.mjs`（A／F 的檔案），所以等 M1 穩定後以小型重構派工，Life Director 先在自己分支用同一組模組呼叫，禁止複製規則內容。
+
+### 20.2 依等級選狩獵地圖
+
+事實：`public/ro/data/map-info.json` 已有每張圖的怪物等級範圍 `levelRange`（排除資源怪與 Boss，取出生數占 10% 以上的代表怪）。136 張已放行掛機地圖全部有這個欄位，不需要新資料。
+
+事實：Aldric 基本等級 40。等級範圍與 30 到 45 重疊的已放行地圖有 27 張；payon 附近是 `pay_fild04`（30 到 37）、`pay_dun01`（34 到 53）、`pay_dun02`、`pay_dun03`。目前設定用的 `pay_dun00`（17 到 30）偏低。
+
+建議規則（決定性、可重現）：候選 = 已放行 且 `levelRange.max` 介於 等級 減 10 到 等級 加 5；排序先看離存檔城鎮的路線成本，再看等級差；性格「冒險」只把上限往上或往下移 1 到 3 級，「好奇」只在同分時換圖。地圖只在回城補給完或死亡復原後重新挑選，狩獵途中不換圖，符合「延續是預設」。
+
+### 20.3 組隊、治療、復活對無連線代理角色的限制
+
+事實：`party_invite`（`src/map/party.cpp` 455 行）在被邀請者 `session_isActive(fd)` 為假時直接回 `PARTY_REPLY_REJECTED`。代理角色 fd 為 0，所以玩家邀請居民一定被拒，這是原版 rAthena 行為。
+
+事實：反方向（居民當隊長邀請玩家）在 Native 內可行：訊息函式 `clif_displaymessage` 對無效連線直接略過，邀請封包送到的是玩家端。
+
+建議：V1 先只做「居民邀請玩家」與「居民接受已知玩家的邀請」兩條。後者需要在 `party_invite` 對代理角色改成寫入收件匣事件，由 Life Director 決定後呼叫 `party_reply_invite`，這是新 Native 能力，排在收件匣（G8L-71）合併之後。治療與復活本身在伺服器端生效，與連線無關；缺的是觀察點（誰治療或復活了居民），同樣以收件匣事件補上，只記事實不改規則。
+
+### 20.4 DeepSeek 費用估算
+
+來源：DeepSeek 官方價目頁（api-docs.deepseek.com，2026-09-29 查詢）。【資料不足，無法確認】本環境未取得可核對的 deepseek-flash 單價頁面快照，下列只列公式，不列金額。
+
+每次對話約 輸入 400 token、輸出 80 token（`maxTokens = 80`）。全服上限每日 2000 次（`dialogue.mjs` globalDay），單日最多約 80 萬輸入 token、16 萬輸出 token。月費 = 30 × (0.8 × 輸入單價每百萬 + 0.16 × 輸出單價每百萬)。上限寫死在程式，超過一律改用模板回覆，所以最壞費用有封頂。
+
+### 20.5 正式機資料表結構沒有進 Git（新缺口 F11，高）
+
+事實：正式機 42 張專案表（結構快照 `C:\Users\Administrator\ghost-island-test\schema\production-project-schema.sql`，只有結構無資料）中，約 19 張在 Web 與 Native 兩個 Repo 都找不到建表語句，只有後續修改欄位的腳本（例如 `ops/ro-stack/sql/012`、`013` 對 `persistent_agent_live_status`）。包含 `persistent_life_session`、`persistent_life_event`、`persistent_agent_live_status`、`persistent_agent_live_character`、`persistent_agent_rollout_*`、`web_account_roles`、`web_quest_runtime`、`character_meta`。Native 啟動時只檢查表是否存在，不會建表。
+
+影響：從 Git 乾淨重建資料庫做不到，違反「Production 已部署但 Git 無法 fresh-checkout 重建不算完成」。測試服這次是靠正式機結構快照才建起來。
+
+建議：新增一條小工作線，把結構快照整理成「基準建表檔」放進 Git，之後的欄位修改腳本排在它後面，並加一個測試：空資料庫套用基準加全部修改後，結構與正式機快照一致。屬於 D／A 的資料庫範圍，L 視窗不自行施工。
+
+### 20.6 決策紀錄與事實日記怎麼接
+
+事實：事件帳本 `persistent_life_event` 記「發生了什麼」（session、sequence、事件類型、facts）；`life_director_decision` 記「為什麼這樣做」（原因碼、下達的 command_id）。PL1-A 事實日記規定每句都要能追到帳本事實，LLM 不得編造。
+
+建議：兩張表以 `command_id` 串起來。日記投影只從帳本取事實；決策紀錄只能當「意圖說明」附在事實旁邊（例如「因為藥水不足回城補給」），沒有對應帳本事實的決策不得寫成已發生的事。Life Director 下指令時把 command_id 同時寫進決策紀錄與指令表即可，帳本不需改欄位。
+
+### 20.7 本輪結論
+
+六題沒有需要使用者做的新產品決策。新增一個缺口 F11（資料表結構未進 Git），建議獨立派工給資料庫 owner。其餘項目都排在既有依賴後面：F 釋放部署租約、G8L-71 收件匣合併、M1 穩定。
