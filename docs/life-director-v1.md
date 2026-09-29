@@ -76,6 +76,17 @@ Map choice happens only when a HUNT starts, resumes after a break or recovers fr
 
 Route cost (G8L-80): the release registry's `standardRouteCost` is measured from prontera for every map, so it cannot tell a resident which maps are near its home. The worker computes `homeRouteCosts` from the resident's save town with the shared planner `map-route.mjs` `planWebRelocation` over the live warp graph (20 per portal hop, 200 when unreachable) and passes it to `huntOptionsFromCatalog`; the registry value is only a fallback. `scoreMap` weighs 0.05 per hop, capped at 10 hops. Checked on real data (map-info, release registry, Native npc warps): a level 40 payon resident now ranks pay_fild09 and pay_fild04 first; a bold one may still travel for a closer level fit.
 
+## Action permissions (user decision 2026-09-29)
+
+`permissions.mjs` `checkAction` runs in the worker before any command is enqueued. A refused command is dropped, the decision is recorded with outcome `DENIED` and reason `PERMISSION_DENIED:<reason>:<action>`.
+
+| Authority | equip_item, unequip_item, card_insert, service_refine_item | service_shop_sell, service_storage_deposit, service_storage_withdraw |
+|---|---|---|
+| AUTONOMOUS (player switched autonomy on) | never: `EQUIPMENT_RESERVED_FOR_OWNER` | only items with payload `itemKind` CONSUMABLE or ETC; unknown kind refused |
+| WORLD_OWNED (native resident) | allowed in principle; refused `WORLD_OWNED_EQUIPMENT_NOT_IMPLEMENTED` until the executor exists (G8L-83) | same, equipment items wait for G8L-83 |
+
+The Native control authority fence still decides issuer and epoch. A matching Native equipment rule for AUTONOMOUS is tracked in G8L-83.
+
 ## Test
 
-`node scripts/test-life-director-v1.mjs` (40 checks).
+`node scripts/test-life-director-v1.mjs` (42 checks).

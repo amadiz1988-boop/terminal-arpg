@@ -17,6 +17,7 @@ import { gameDay, motiveConfig, reflectDay, ruleDayPlan } from './day-plan.mjs';
 import { buildDayFacts, summarizeDay } from './day-facts.mjs';
 import { initialMood, moodWords, reconcileMood } from './mood.mjs';
 import { legalHuntOptions } from './hunt-map.mjs';
+import { checkAction } from './permissions.mjs';
 
 const SPEAKING = new Set([Outcome.CONTINUE, Outcome.OBSERVE]);
 
@@ -55,7 +56,8 @@ async function dailyReflection({ io, state, resident, observation, now, usage, l
   return reasons;
 }
 
-export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAULT_LIMITS, provider = null }) {
+// decideFn is injectable for tests only; production uses policy.decide.
+export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAULT_LIMITS, provider = null, decideFn = decide }) {
   if (!(await io.enabled())) return { stopped: true, reason: 'KILL_SWITCH', decisions: [] };
   const decisions = [];
   let usage = pruneUsage(await io.loadUsage(), now);
@@ -77,7 +79,7 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
       : [];
     const personal = motiveConfig(personalizeConfig(config, state.genesis.temperament),
       state.dayPlan?.motive, state.mood, state.genesis.temperament);
-    const decision = decide(state, observation, personal);
+    const decision = decideFn(state, observation, personal);
     let next = decision.nextState;
     let command = decision.command;
     let replySource = null;
@@ -111,6 +113,17 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
     }
 
     let commandId = null;
+    // Permission gate: equipment belongs to the owner of an AUTONOMOUS
+    // character; a refused command is never enqueued and is recorded.
+    let permissionReason = null;
+    if (command) {
+      const permitted = checkAction(next.authority, command);
+      if (!permitted.ok) {
+        permissionReason = `PERMISSION_DENIED:${permitted.reason}:${command.action}`;
+        command = null;
+        next.pendingCommand = null;
+      }
+    }
     if (command) {
       commandId = io.newCommandId();
       next.pendingCommand = { ...next.pendingCommand, commandId };
@@ -129,7 +142,8 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
       authorityEpoch: next.authorityEpoch,
       outcome: command && decision.outcome !== Outcome.ISSUE ? 'REPLY' : decision.outcome,
       goal: top?.goal ?? null,
-      reasons: [...dayReasons, ...decision.reasons],
+      reasons: [...dayReasons, ...decision.reasons, ...(permissionReason ? [permissionReason] : [])],
+      ...(permissionReason ? { outcome: 'DENIED' } : {}), // outcome column is VARCHAR(16)
       commandId,
       commandAction: command?.action ?? null,
       replySource,

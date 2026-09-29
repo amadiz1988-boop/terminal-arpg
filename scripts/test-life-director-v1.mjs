@@ -8,6 +8,7 @@ import { GENESIS_VERSION, TRAITS, generateGenesis, personaStyle, personalizeConf
 import { createDeepSeekProvider } from '../ops/life-director/providers/deepseek.mjs';
 import { homeRouteCosts, huntOptionsFromCatalog, selectHuntMap } from '../ops/life-director/hunt-map.mjs';
 import { scoreMap } from '../ops/life-director/experience.mjs';
+import { checkAction } from '../ops/life-director/permissions.mjs';
 import { MOOD_DEFS, effectiveTemperament, initialMood, moodEffects, moodWords, reconcileMood } from '../ops/life-director/mood.mjs';
 import { motiveConfig, reflectDay, ruleDayPlan } from '../ops/life-director/day-plan.mjs';
 import { buildDayFacts } from '../ops/life-director/day-facts.mjs';
@@ -654,6 +655,40 @@ await check('distance weighs against level fit without capping early', () => {
   const at = (c) => scoreMap({ option: opt(c), baseLevel: 40, experience: {}, temperament: T5() }).parts.distance;
   assert.ok(at(20) > at(60) && at(60) > at(160));
   assert.equal(at(1000), at(200));
+});
+
+await check('AUTONOMOUS never touches equipment; WORLD_OWNED equipment waits for its executor', () => {
+  for (const action of ['equip_item', 'unequip_item', 'card_insert', 'service_refine_item']) {
+    assert.deepEqual(checkAction('AUTONOMOUS', { action }), { ok: false, reason: 'EQUIPMENT_RESERVED_FOR_OWNER' });
+    assert.deepEqual(checkAction('WORLD_OWNED', { action }), { ok: false, reason: 'WORLD_OWNED_EQUIPMENT_NOT_IMPLEMENTED' });
+    assert.equal(checkAction('WORLD_OWNED', { action }, { worldOwnedEquipment: true }).ok, true);
+  }
+  for (const action of ['service_shop_sell', 'service_storage_deposit', 'service_storage_withdraw']) {
+    assert.equal(checkAction('AUTONOMOUS', { action, payload: { itemKind: 'CONSUMABLE' } }).ok, true);
+    assert.equal(checkAction('AUTONOMOUS', { action, payload: { itemKind: 'ETC' } }).ok, true);
+    assert.equal(checkAction('AUTONOMOUS', { action, payload: { itemKind: 'WEAPON' } }).reason, 'EQUIPMENT_RESERVED_FOR_OWNER');
+    assert.equal(checkAction('AUTONOMOUS', { action, payload: {} }).reason, 'EQUIPMENT_RESERVED_FOR_OWNER');
+  }
+  for (const action of ['world_map_teleport', 'start_farm', 'stop_farm', 'social_private', 'service_enter'])
+    assert.equal(checkAction('AUTONOMOUS', { action }).ok, true);
+  assert.equal(checkAction('PLAYER_DIRECTED', { action: 'start_farm' }).reason, 'AUTHORITY_NOT_OWNED');
+});
+
+await check('a refused equipment command is never enqueued and the refusal is recorded', async () => {
+  const w = makeWorld();
+  const equipDecide = (s) => ({ outcome: Outcome.ISSUE, reasons: ['TEST'], nextState: { ...structuredClone(s), pendingCommand: { goal: 'HUNT', step: 'X', commandId: null } },
+    command: { action: 'equip_item', payload: { inventoryIndex: 3 }, issuer: 'LIFE_DIRECTOR', authorityEpoch: 1, expectedRevision: 10 } });
+  for (const [authority, reason] of [['WORLD_OWNED', 'WORLD_OWNED_EQUIPMENT_NOT_IMPLEMENTED'], ['AUTONOMOUS', 'EQUIPMENT_RESERVED_FOR_OWNER']]) {
+    w.states.clear();
+    w.io.listResidents = async () => [{ charId: 900001, accountId: 800001, name: 'Resident01', authority, authorityEpoch: 1, profile: PROFILE, genesis: NEUTRAL }];
+    const out = await runTick({ io: w.io, now: 0, decideFn: equipDecide });
+    const d = out.decisions[0];
+    assert.equal(d.outcome, 'DENIED');
+    assert.equal(d.commandId, null);
+    assert.ok(d.reasons.includes(`PERMISSION_DENIED:${reason}:equip_item`));
+    assert.equal(w.commands.size, 0);
+    assert.equal(w.states.get(900001).state.pendingCommand, null);
+  }
 });
 
 console.log(`LIFE_DIRECTOR_V1_PASS checks=${passes}`);
