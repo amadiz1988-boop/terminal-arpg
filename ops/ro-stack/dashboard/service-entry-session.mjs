@@ -42,10 +42,24 @@ export class ServiceEntrySession {
         presentation = savedPresentation ?? 'FULL';
         if (presentation === 'FULL') startMedia();
       } else {
-        const [{ownership}, controller] = await Promise.all([
+        let [{ownership}, controller] = await Promise.all([
           this.request(`/api/ro/agents/${charId}/ownership`),
           this.request(`/api/ro/agents/${charId}/controller`)]);
         if (!current()) return false;
+        if (ownership?.charId === charId && ownership.agentMode === 'SERVICE_FAILED') {
+          // A failed earlier service keeps the character in SERVICE_FAILED and Native refuses new
+          // entries. Release it with the player's own stop command, then enter on the fresh revision.
+          await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'stop'})});
+          for (let attempt = 0; attempt < 20 && current() && ownership?.agentMode === 'SERVICE_FAILED'; attempt++) {
+            await this.wait(500);
+            ({ownership} = await this.request(`/api/ro/agents/${charId}/ownership`));
+          }
+          if (!current()) return false;
+          if (ownership?.agentMode !== 'PERSISTENT_IDLE') throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
+          controller = await this.request(`/api/ro/agents/${charId}/controller`);
+          if (!current()) return false;
+        }
         if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
             ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled) throw Error('SERVICE_OWNER_UNAVAILABLE');
         const body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};
@@ -107,6 +121,8 @@ export class ServiceEntrySession {
             const [latest, latestController] = await readback();
             if (!current()) return false;
             if (serviceEntryReady(command, latest, intent, latestController)) {
+              // READY is settled: a reload must not resume this completed entry.
+              this.storage.removeItem(key(charId));
               this.emit('READY', {snapshot:latest, receipt:command.receipt, mediaResult}); return true;
             }
           }

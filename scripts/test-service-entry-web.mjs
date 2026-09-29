@@ -153,6 +153,31 @@ test('pending identity cannot be replaced by another service or corrupted stored
   storage.setItem('service-entry-pending-7',JSON.stringify({...intent,npcName:'client-chosen'}));
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.posts().length,0);
 });
+test('READY clears the stored entry so a reload or another service starts fresh (G8L-86)',async()=>{
+  const f=fixture();await f.session.enter('MERCHANT',7,async()=>'ended');
+  assert.equal(f.session.state,'READY');assert.equal(f.storage.getItem('service-entry-pending-7'),null);
+  const reloaded=fixture({storage:f.storage});await reloaded.session.enter('REFINE',7,async()=>'ended');
+  assert.equal(reloaded.posts().length,1);assert.equal(JSON.parse(reloaded.posts()[0].options.body).serviceKind,'REFINE');
+});
+test('SERVICE_FAILED is released by the player stop command before a fresh entry (G8L-86)',async()=>{
+  let mode='SERVICE_FAILED',revision=30;
+  const f=fixture({request:(path,options)=>{
+    if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision,agentMode:mode}};
+    if(path==='/api/automation'){assert.equal(JSON.parse(options.body).action,'stop');mode='PERSISTENT_IDLE';revision=31;return {command:{status:'QUEUED'}};}
+  }});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');
+  const posts=f.posts();assert.equal(posts[0].path,'/api/automation');
+  const entry=JSON.parse(posts[1].options.body);assert.equal(entry.action,'service_enter');assert.equal(entry.expectedRevision,31);
+});
+test('SERVICE_FAILED that does not release stops with a service error and no entry',async()=>{
+  const f=fixture({request:path=>{
+    if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:30,agentMode:'SERVICE_FAILED'}};
+    if(path==='/api/automation')return {command:{status:'QUEUED'}};
+  }});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+  assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
+  assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
+});
 class Video extends EventTarget {
   constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
   load(){this.loads++;}pause(){}play(){return Promise.resolve();}
