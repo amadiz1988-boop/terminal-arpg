@@ -441,3 +441,67 @@ S1 到 S3 屬於 M1 穩定化範圍，可併入現有工作線；S5 與 F 線聊
 | P3 | S1 到 S3 是否併入目前 M1 穩定化工作 | 是 |
 | P4 | 同一個人多帳號是否受「一人一角色」限制 | 待定，影響 D10 |
 
+
+## 17. 產品決策紀錄（使用者，2026-09-29）
+
+| # | 決策 | 結果 | 設計影響 |
+|---|---|---|---|
+| P1 | 自主角色與真人對話 | 直接接 LLM，限制次數 | 見 17.1；需 Project Control 同步修訂 Constitution 的 LLM 條款 |
+| P2 | 世界居民帳號 | 固定名稱的帳號系列 | 見 17.2 |
+| P3 | S1 到 S3 併入 M1 穩定化 | 是 | S1 已開工（17.4） |
+| P4 | 同一人多帳號 | 違反一人一角色 | 見 17.3 |
+
+### 17.1 LLM 對話邊界（P1）
+
+```text
+LLM_ROLE_IN_DIALOGUE = 產生說話內容
+LLM_DECIDES_ACTIONS  = NO（組隊、交易、移動、戰鬥仍由規則與 PA 決定）
+FACT_SOURCE          = Event Ledger、live status、角色設定；LLM 不得宣稱未發生的事
+DELIVERY             = social_private / social_public / social_party，經 Native 既有洗頻與長度檢查
+FALLBACK             = 超過額度、逾時或服務不可用時改用模板
+```
+
+次數限制（初始值，可由設定調整）：
+
+| 層級 | 限制 |
+|---|---|
+| 每位居民 | 每小時 20 次、每日 100 次 |
+| 每位真人玩家對同一居民 | 每小時 10 次 |
+| 全伺服器 | 每日總額度（依費用設定） |
+| 冷卻 | 同一對話對象 10 秒內最多 1 次 |
+
+輸出檢查：長度 ≤ 80 字元（Native social_message_valid 上限）、敏感詞過濾、不得包含帳號密碼或金錢承諾。每次呼叫寫 decision record（對象、token 數、是否 fallback），全文只存 inbox 短期。
+
+Constitution 目前寫 `LLM = NARRATOR ONLY`。P1 已由使用者決定；條文修訂屬 Project Control 權責，本文件只記錄決策與邊界。
+
+### 17.2 居民帳號系列（P2）
+
+- 命名：固定前綴加流水號，例如 `gi_resident_001` 起，角色名另取世界內名稱。
+- Dashboard 既有 `character_meta.character_origin` 允許 PLAYER、ADMIN、SYSTEM、UNKNOWN；居民使用 SYSTEM，不新增值。
+- `web_account_flags.is_test` 必須為 0，否則 life session 不開、帳本空白（第 11 節）。
+- 不綁 Discord、不可 Web 登入；control_authority = WORLD_OWNED。
+
+### 17.3 一人一角色（P4）
+
+- 「一個人」以 Discord 身分認定：`account_external_identity` 已強制一個 Discord 只能綁一個遊戲帳號（`discord_identity_already_linked`）。
+- 帳號層已有 `pa_auto_max_farms_per_account`（fef722d），可限制每帳號同時代管角色數。
+- 剩餘漏洞：只用密碼、未綁 Discord 的玩家帳號。要讓規則成立，玩家帳號需強制綁定 Discord 才能使用代管或自主功能；此項列為 S6 的一部分。
+
+### 17.4 S1 施工紀錄
+
+見第 18 節。
+
+## 18. S1 到 S3 施工紀錄（Native 分支 `codex/m1-combat-engagement-v1`）
+
+| 階段 | Commit | 內容 | 測試 |
+|---|---|---|---|
+| S1 | 61a3beb | `handle_idle_death`：非掛機、非任務時死亡，等 `pa_idle_death_respawn_delay`（預設 10000 ms，可重載，0 關閉）讓他人原地復活，逾時以 native pc_respawn 回儲存點；寫 PLAYER_DEATH（context IDLE）與 DEATH_RECOVERED；需 PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED | 15 policy、12 wiring |
+| S2 | 5f29bb9 | `note_goal_blocked`：15 個 safe-idle 出口、quest_recovery_blocked、fail_quest、兩個導航失敗出口寫 GOAL_BLOCKED（intent、原因代碼、目標地圖），同原因同 revision 去重；FARM_SESSION_STOPPED 加 reason STOP_COMMAND；原狀態轉移不變 | 9 source |
+| S3 | 0414a4c | Read model 寫入合併：技能、附近實體、任務改單一多列 INSERT；六種投影內容未變時略過，最長 30 秒強制重寫；失敗或清除時忘記快取；live status、商店、精煉、倉庫不變 | 11 policy、10 source |
+
+共同驗證：完整 Release x64 編譯 0 錯誤；Kafra、Merchant、Refine、M1 七組、farm engagement、combat SQL 48 項、command contract 673 項全數通過。
+
+未完成：未合併、未部署、無 live 證據。Native Production promotion 仍依 GitHub First 規則暫停；live 驗收需授權部署後以 TEST_PLAYER 執行（非掛機死亡重生、GOAL_BLOCKED 出現在帳本、同規模下 SQL 量下降）。S3 為估算改善，實際數字由 S4 量測。
+
+尚未處理：S3 的「有人觀看才完整輸出」需要 Web 傳遞觀察興趣，本輪先做不需改 Web 的合併與略過；S4 容量量測、S5 收訊與 Web 聊天、S6 控制權與 Discord 強制綁定、S7 Life Director。
+
