@@ -64,3 +64,23 @@ export function diaryInsertSql({ charId, day, diary, facts, plan }) {
     `'${escapeSql((diary.factIds ?? []).join(',').slice(0, 255))}','${escapeSql(JSON.stringify(facts ?? []))}',` +
     `'${escapeSql(JSON.stringify(plan ?? null))}',CURRENT_TIMESTAMP(3));`;
 }
+
+// Intent panel lines (G8L-85). Player Web reads text only; source_reason stays
+// for debugging and is never returned to Player Web.
+export const THOUGHT_KINDS = new Set(['PLAN', 'THOUGHT', 'MOOD']);
+export const THOUGHT_KEEP = 200;
+
+export function thoughtInsertSql(charId, lines) {
+  const id = uint(charId, 'charId');
+  const values = lines.map((l) => {
+    if (!THOUGHT_KINDS.has(l.kind)) throw new TypeError('thought.kind');
+    return `(${id},CURRENT_TIMESTAMP(3),'${l.kind}','${escapeSql(String(l.text).slice(0, 160))}','${escapeSql(String(l.sourceReason ?? '').slice(0, 64))}')`;
+  });
+  return `INSERT INTO life_director_thought (char_id,occurred_at,kind,text,source_reason) VALUES ${values.join(',')};`;
+}
+
+export function thoughtPruneSql(charId, keep = THOUGHT_KEEP) {
+  const id = uint(charId, 'charId');
+  return `DELETE FROM life_director_thought WHERE char_id=${id} AND thought_id < (SELECT m FROM (SELECT MIN(thought_id) AS m FROM ` +
+    `(SELECT thought_id FROM life_director_thought WHERE char_id=${id} ORDER BY thought_id DESC LIMIT ${uint(keep, 'keep')}) k) x);`;
+}

@@ -18,6 +18,7 @@ import { buildDayFacts, summarizeDay } from './day-facts.mjs';
 import { initialMood, moodWords, reconcileMood } from './mood.mjs';
 import { legalHuntOptions } from './hunt-map.mjs';
 import { checkAction } from './permissions.mjs';
+import { nextVoiceState, voiceLines } from './voice.mjs';
 
 const SPEAKING = new Set([Outcome.CONTINUE, Outcome.OBSERVE]);
 
@@ -131,6 +132,14 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
       commandId = io.newCommandId();
       next.pendingCommand = { ...next.pendingCommand, commandId };
     }
+    // The character's voice for the intent panel (G8L-85): fixed templates,
+    // arrival only after Native confirmed the teleport.
+    const lines = voiceLines({ before: stored ?? {}, next, decision, command, observation, dayReasons });
+    if (dayReasons.some((r) => r.startsWith('DIARY:'))) {
+      const mood = moodWords(next.mood, next.genesis.temperament);
+      if (mood) lines.unshift({ kind: 'MOOD', text: mood.replace(/^最近的狀態：/, '').replace(/。$/, ''), sourceReason: 'DAILY_MOOD' });
+    }
+    next.voice = nextVoiceState({ before: stored ?? {}, command, commandId, observation, lines });
     const saved = await io.saveState(next, stored ? stored.revision : null);
     if (!saved) {
       const entry = { charId: state.charId, authorityEpoch: next.authorityEpoch, outcome: 'CAS_CONFLICT', reasons: ['STATE_REVISION_CHANGED'] };
@@ -153,6 +162,8 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
     };
     await io.recordDecision(entry);
     decisions.push(entry);
+    if (lines.length && io.recordThoughts) await io.recordThoughts(state.charId, lines);
+    entry.thoughts = lines.map((l) => l.text);
   }
   await io.saveUsage(usage);
   return { stopped: false, decisions };

@@ -112,6 +112,11 @@ try {
   });
 
   await check('inbox rows decode sender and text from VARBINARY', async () => {
+    const texts = (await q(`SELECT kind,text FROM life_director_thought WHERE char_id=${CHAR} ORDER BY thought_id`)).map(([k, t]) => `${k}:${t}`);
+    assert.ok(texts.some((t) => t.startsWith('THOUGHT:請求海姆·馬斯克·達爾協助，傳送至')), texts.join(' | '));
+    assert.ok(texts.some((t) => t.startsWith('THOUGHT:在海姆·馬斯克·達爾的協助下，抵達')), texts.join(' | '));
+    const [[src]] = await q(`SELECT COUNT(*) FROM life_director_thought WHERE char_id=${CHAR} AND text LIKE '%TRAVEL%'`);
+    assert.equal(Number(src), 0);
     await q(`INSERT INTO persistent_agent_inbox (char_id,account_id,kind,sender_char_id,sender_name,message,map,created_at) VALUES (${CHAR},${ACC},'WHISPER',190101,CONVERT('TestPlayerOne' USING utf8mb4),CONVERT('你好 Aldric' USING utf8mb4),'payon',NOW(3))`);
     const [m] = await io.loadInbox(CHAR, 0);
     assert.deepEqual([m.kind, m.senderName, m.text, m.senderCharId], ['WHISPER', 'TestPlayerOne', '你好 Aldric', 190101]);
@@ -152,6 +157,16 @@ try {
     assert.equal(out.stopped, true);
     const [[n1]] = await q('SELECT COUNT(*) FROM life_director_decision');
     assert.equal(Number(n1), Number(n0));
+  });
+
+  await check('intent panel keeps only the newest 200 lines per character', async () => {
+    const many = Array.from({ length: 230 }, (_, i) => ({ kind: 'THOUGHT', text: `測試 ${i}`, sourceReason: 'TEST' }));
+    await io.recordThoughts(CHAR, many);
+    const [[n, newest]] = await q(`SELECT COUNT(*),MAX(text) FROM life_director_thought WHERE char_id=${CHAR}`);
+    assert.equal(Number(n), 200);
+    const [[last]] = await q(`SELECT text FROM life_director_thought WHERE char_id=${CHAR} ORDER BY thought_id DESC LIMIT 1`);
+    assert.equal(last, '測試 229');
+    void newest;
   });
 
   console.log(`LIFE_DIRECTOR_MARIADB_PASS checks=${passes} db=${dbName}`);

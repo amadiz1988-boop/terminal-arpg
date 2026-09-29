@@ -4,7 +4,7 @@
 // (issuer LIFE_DIRECTOR, authority epoch). No gameplay state is written here.
 
 import { randomUUID } from 'node:crypto';
-import { commandInsertSql, decisionInsertSql, diaryInsertSql, escapeSql, stateCasUpdateSql, stateInsertSql } from './store.mjs';
+import { commandInsertSql, decisionInsertSql, diaryInsertSql, escapeSql, stateCasUpdateSql, stateInsertSql, thoughtInsertSql, thoughtPruneSql } from './store.mjs';
 
 const DAY = 86_400_000;
 const TAIPEI_OFFSET = 8 * 3_600_000;
@@ -75,8 +75,8 @@ export function createMariaDbIo({ db, world = null }) {
       } : null;
       let pendingCommand = null;
       if (state.pendingCommand?.commandId) {
-        const [p] = await rows(`SELECT command_status,reason_code FROM persistent_agent_command WHERE command_id='${escapeSql(state.pendingCommand.commandId)}'`);
-        pendingCommand = p ? { status: p[0] === 'FAILED' ? 'REJECTED' : p[0], reason: p[1] ?? null } : { status: 'QUEUED' };
+        const [p] = await rows(`SELECT command_status,reason_code,result_json FROM persistent_agent_command WHERE command_id='${escapeSql(state.pendingCommand.commandId)}'`);
+        pendingCommand = p ? { status: p[0] === 'FAILED' ? 'REJECTED' : p[0], reason: p[1] ?? null, result: parseJson(p[2], null) } : { status: 'QUEUED' };
       }
       const events = (await rows(
         `SELECT event_id,event_type,map,facts FROM persistent_life_event WHERE char_id=${charId} AND event_id>${uint(state.ledgerCursor ?? 0, 'cursor')} ORDER BY event_id LIMIT 200`))
@@ -124,6 +124,11 @@ export function createMariaDbIo({ db, world = null }) {
     newCommandId: () => randomUUID(),
     async enqueueCommand(command) { await rows(commandInsertSql(command)); },
     async recordDecision(entry) { await rows(decisionInsertSql(entry)); },
+    async recordThoughts(charId, lines) {
+      if (!lines?.length) return;
+      await rows(thoughtInsertSql(charId, lines));
+      await rows(thoughtPruneSql(charId));
+    },
 
     async loadUsage() {
       try {

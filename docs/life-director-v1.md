@@ -102,8 +102,25 @@ Observation mapping: `live.revision` is `persistent_agent_state.revision` (the v
 
 Bugs found by the database test and fixed: command ids must be canonical UUIDs (`command_id` is CHAR(36); `ld-` prefixed ids were silently truncated by INSERT IGNORE), so `commandInsertSql` now validates the id and uses a plain INSERT; JSON-checked columns may arrive as objects, so `parseJson` accepts strings, Buffers and objects.
 
+## Character voice for the intent panel (G8L-85, L side)
+
+`voice.mjs` turns each pass into short first-person lines with fixed templates (no LLM); the worker writes them to `life_director_thought` (kind PLAN, THOUGHT or MOOD; newest 200 per character). Player Web will read kind, text and time only; `source_reason` stays for debugging.
+
+Travel is narrated as help from the keeper **海姆·馬斯克·達爾** (user decision 2026-09-29; name with first, middle and last part; one constant `TRAVEL_HELPER_NAME`):
+
+| Moment | Line |
+|---|---|
+| world_map_teleport issued (farm) | 請求海姆·馬斯克·達爾協助，傳送至〈地圖〉 |
+| world_map_teleport issued (town) | 請求海姆·馬斯克·達爾協助，傳送回〈城鎮〉 |
+| trip to the World Tree (g8l_hub), for social or any service, from another map | 請求海姆·馬斯克·達爾協助，前往世界樹（找商人／倉庫／精煉師） |
+| service_enter inside the hub | 走去世界樹的〈商人／倉庫／精煉師〉那裡 |
+| Native CONFIRMED (service_enter only with receipt entryMode CROSS_MAP) | 在海姆·馬斯克·達爾的協助下，抵達〈地點〉 |
+| rejected: cooldown / Zeny / supply | 海姆·馬斯克·達爾要我稍等一下再出發／盤纏不夠，海姆·馬斯克·達爾沒辦法送我／補給不夠，先整理一下再出發 |
+
+Other lines: day plan reason (PLAN), daily mood words after reflection (MOOD), supply trip start, social break start and end by temperament, death recovery, blocked goal. Other rejections stay silent. Lines never contain player or control words (`FORBIDDEN_WORDS`), internal codes or hidden numbers, and the same line is not written twice in a row. The daily reflection prompt tells the LLM that long-distance travel in this world is helped by 海姆·馬斯克·達爾.
+
 ## Test
 
-`node scripts/test-life-director-v1.mjs` (42 checks).
+`node scripts/test-life-director-v1.mjs` (47 checks).
 
-`node scripts/test-life-director-mariadb.mjs` (7 checks) on the isolated test server MariaDB 3308 with `LIFE_DIRECTOR_TEST_DB_PASSWORD`: random scratch database with the Production structure reference, Native control-authority and inbox upgrades (ed51cb1) and this schema; dropped afterwards. Production is refused.
+`node scripts/test-life-director-mariadb.mjs` (8 checks) on the isolated test server MariaDB 3308 with `LIFE_DIRECTOR_TEST_DB_PASSWORD`: random scratch database with the Production structure reference, Native control-authority and inbox upgrades (ed51cb1) and this schema; dropped afterwards. Production is refused.

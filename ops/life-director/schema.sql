@@ -49,6 +49,21 @@ CREATE TABLE IF NOT EXISTS `life_director_decision` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Daily reflection (decision C): one narrated or factual diary per resident
+-- Intent panel (G8L-85): the character's plan, thoughts and mood as text.
+-- Written by Life Director only; Player Web reads kind, text and time.
+-- source_reason is for debugging and never returned to Player Web.
+CREATE TABLE IF NOT EXISTS `life_director_thought` (
+  `thought_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `char_id` INT UNSIGNED NOT NULL,
+  `occurred_at` DATETIME(3) NOT NULL,
+  `kind` VARCHAR(8) NOT NULL,
+  `text` VARCHAR(160) NOT NULL,
+  `source_reason` VARCHAR(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`thought_id`),
+  KEY `thought_owner` (`char_id`,`thought_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Daily reflection (decision C): one narrated or factual diary per resident
 -- per game day, with the facts it was checked against and tomorrow's plan
 -- (intent). Hidden parameters (temperament, mood) are never stored here.
 CREATE TABLE IF NOT EXISTS `life_director_diary` (

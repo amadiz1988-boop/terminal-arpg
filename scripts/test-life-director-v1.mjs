@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG, Outcome, chooseHuntTarget, decide, initialState } from '../ops/life-director/policy.mjs';
 import { DEFAULT_LIMITS, composeReply, planReply, sanitizeReply, wantsReply } from '../ops/life-director/dialogue.mjs';
-import { commandInsertSql, decisionInsertSql, diaryInsertSql, escapeSql, inboxReadSql, stateCasUpdateSql } from '../ops/life-director/store.mjs';
+import { commandInsertSql, decisionInsertSql, diaryInsertSql, escapeSql, inboxReadSql, stateCasUpdateSql, thoughtInsertSql, thoughtPruneSql } from '../ops/life-director/store.mjs';
+import { FORBIDDEN_WORDS, nextVoiceState, serviceRequestLine, travelRequestLine, voiceLines } from '../ops/life-director/voice.mjs';
 import { runTick } from '../ops/life-director/worker.mjs';
 import { GENESIS_VERSION, TRAITS, generateGenesis, personaStyle, personalizeConfig } from '../ops/life-director/genesis.mjs';
 import { createDeepSeekProvider } from '../ops/life-director/providers/deepseek.mjs';
@@ -691,6 +692,68 @@ await check('a refused equipment command is never enqueued and the refusal is re
     assert.equal(w.commands.size, 0);
     assert.equal(w.states.get(900001).state.pendingCommand, null);
   }
+});
+
+await check('teleport is narrated as the keeper helping: request first, arrival only after Native confirms', async () => {
+  const w = makeWorld();
+  let d = await step(w, 0);
+  assert.equal(d.commandAction, 'world_map_teleport');
+  assert.ok(d.thoughts.includes('請求海姆·馬斯克·達爾協助，傳送至prt_fild08'));
+  assert.ok(!d.thoughts.some((t) => t.includes('抵達')));
+  d = await step(w, 1000);
+  assert.ok(d.thoughts.includes('在海姆·馬斯克·達爾的協助下，抵達prt_fild08'));
+  d = await step(w, 2000);
+  assert.ok(!d.thoughts.some((t) => t.includes('抵達')));
+});
+
+await check('keeper refusals are told in the world, other rejections stay silent', () => {
+  const before = { pendingCommand: { step: 'TRAVEL', commandId: 'c1' }, voice: { travel: { action: 'world_map_teleport', map: 'pay_dun01', kind: 'farm', commandId: 'c1' } } };
+  const lines = (reason) => voiceLines({ before, next: {}, decision: { reasons: [] }, command: null,
+    observation: { pendingCommand: { status: 'REJECTED', reason }, live: {} } }).map((l) => l.text);
+  assert.deepEqual(lines('WORLD_MAP_TELEPORT_COOLDOWN'), ['海姆·馬斯克·達爾要我稍等一下再出發']);
+  assert.deepEqual(lines('INSUFFICIENT_ZENY'), ['盤纏不夠，海姆·馬斯克·達爾沒辦法送我']);
+  assert.deepEqual(lines('SUPPLY_REQUIRED'), ['補給不夠，先整理一下再出發']);
+  assert.deepEqual(lines('WORLD_MAP_SAFE_LANDING_UNAVAILABLE'), []);
+});
+
+await check('World Tree trips for services and socializing also call the keeper; inside the hub the character walks', () => {
+  assert.equal(serviceRequestLine('MERCHANT', 'payon'), '請求海姆·馬斯克·達爾協助，前往世界樹找商人');
+  assert.equal(serviceRequestLine('KAFRA', 'pay_fild04'), '請求海姆·馬斯克·達爾協助，前往世界樹找倉庫');
+  assert.equal(serviceRequestLine('REFINE', 'payon'), '請求海姆·馬斯克·達爾協助，前往世界樹找精煉師');
+  assert.equal(serviceRequestLine('MERCHANT', 'g8l_hub'), '走去世界樹的商人那裡');
+  assert.equal(travelRequestLine({ targetMap: 'g8l_hub', kind: 'town' }, {}), '請求海姆·馬斯克·達爾協助，前往世界樹');
+  const before = { pendingCommand: { commandId: 's1' }, voice: { travel: { action: 'service_enter', map: 'g8l_hub', kind: 'MERCHANT', commandId: 's1' } } };
+  const after = (entryMode) => voiceLines({ before, next: {}, decision: { reasons: [] }, command: null,
+    observation: { pendingCommand: { status: 'CONFIRMED', result: { entryMode } }, live: { map: 'g8l_hub' } } }).map((l) => l.text);
+  assert.deepEqual(after('CROSS_MAP'), ['在海姆·馬斯克·達爾的協助下，抵達世界樹']);
+  assert.deepEqual(after('SAME_MAP'), []);
+  const cmd = { action: 'service_enter', payload: { serviceKind: 'MERCHANT' } };
+  const issued = voiceLines({ before: {}, next: {}, decision: { reasons: [] }, command: cmd, observation: { live: { map: 'payon' } } });
+  assert.equal(issued[0].text, '請求海姆·馬斯克·達爾協助，前往世界樹找商人');
+  assert.equal(nextVoiceState({ before: {}, command: cmd, commandId: 's9', observation: { live: {} }, lines: issued }).travel.map, 'g8l_hub');
+});
+
+await check('voice lines never mention a player or control, never repeat back to back, never show codes', () => {
+  const t = { sociability: 0.8, risk: 0.2 };
+  const all = voiceLines({ before: {}, next: { genesis: { temperament: t }, dayPlan: { reason: '想變強' } },
+    decision: { reasons: ['DEATH_RECOVERED', 'HUNT_MAP_CHANGED', 'GOAL_BLOCKED:X', 'SOCIAL_BREAK_DUE', 'SOCIAL_BREAK_COMPLETE', 'RESUME_PARENT_GOAL'] },
+    command: { action: 'world_map_teleport', payload: { targetMap: 'payon', kind: 'town' } },
+    observation: { live: { reflexActive: true, map: 'x' }, mapNames: { payon: '斐揚' } }, dayReasons: ['DAY_PLAN:LLM:LEVEL_UP'] });
+  assert.ok(all.length >= 6);
+  for (const l of all) {
+    assert.ok(!FORBIDDEN_WORDS.some((word) => l.text.includes(word)), l.text);
+    assert.ok(!/[A-Z_]{4,}/.test(l.text), l.text);
+  }
+  assert.ok(all.some((l) => l.text === '那裡太危險了，換個地方吧'));
+  const again = voiceLines({ before: { voice: { lastText: '這樣行不通，先換個做法' } }, next: {}, decision: { reasons: ['GOAL_BLOCKED:X'] }, command: null, observation: { live: {} } });
+  assert.equal(again.length, 0);
+});
+
+await check('thought SQL keeps kind, text and source apart and prunes to the newest 200', () => {
+  const sql = thoughtInsertSql(7, [{ kind: 'THOUGHT', text: "走去'商人'那裡", sourceReason: 'HUB_SERVICE:MERCHANT' }]);
+  assert.ok(sql.startsWith('INSERT INTO life_director_thought') && sql.includes("走去\\'商人\\'那裡") && sql.includes('HUB_SERVICE:MERCHANT'));
+  assert.throws(() => thoughtInsertSql(7, [{ kind: 'OTHER', text: 'x' }]), /thought.kind/);
+  assert.ok(thoughtPruneSql(7).includes('LIMIT 200'));
 });
 
 console.log(`LIFE_DIRECTOR_V1_PASS checks=${passes}`);

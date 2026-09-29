@@ -11,6 +11,7 @@
 import { MOTIVES, describeExperience, scoreMap } from './experience.mjs';
 import { checkDiary, factualDiary } from './day-facts.mjs';
 import { effectiveTemperament, moodEffects } from './mood.mjs';
+import { TRAVEL_HELPER_NAME } from './voice.mjs';
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
@@ -119,7 +120,7 @@ export function buildReflectionPrompt({ name, style = '', moodText = '', baseLev
     `- ${option.map}（${option.name ?? option.map}，怪物等級 ${option.levelRange.min} 到 ${option.levelRange.max}，${option.dungeon ? '地城' : '野外'}，${describeExperience(experience, option.map)}）`).join('\n');
   const motives = MOTIVES.map((m) => `${m}：${MOTIVE_WORDS[m]}`).join('；');
   return {
-    system: `你是 RO 世界裡的居民「${name}」，等級 ${baseLevel}。${style}${moodText}今天結束了。先用第一人稱寫今天的日記，只能寫事實清單裡的事，並標出引用的事實編號；再依照你的個性、狀態和經歷，決定明天想做什麼，只能從提供的清單選。只回 JSON。`,
+    system: `你是 RO 世界裡的居民「${name}」，等級 ${baseLevel}。${style}${moodText}在這個世界，遠距離傳送由${TRAVEL_HELPER_NAME}協助。今天結束了。先用第一人稱寫今天的日記，只能寫事實清單裡的事，並標出引用的事實編號；再依照你的個性、狀態和經歷，決定明天想做什麼，只能從提供的清單選。只回 JSON。`,
     user: `今天的事實：\n${factLines}\n明天可選的動機：${motives}\n明天可去的狩獵地圖：\n${mapLines}\n請回傳 {"diary":"繁體中文日記，120 字內","facts":["引用的事實編號"],"tomorrow":{"motive":"動機代碼","maps":["最多三個地圖代碼"],"reason":"一句繁體中文，30 字內"}}`,
     temperature: DAY_PLAN_LIMITS.temperature,
   };
