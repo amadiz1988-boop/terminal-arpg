@@ -1038,12 +1038,38 @@ function resetCompletedQuestSection() {
   if ($('#completedQuestList')) $('#completedQuestList').replaceChildren();
 }
 function setRandomLoginBackground() {
-  const verifiedBackgrounds = ['login-background-original'];
+  const verifiedBackgrounds = [
+    'login-background-original',
+    'login-background-lofi-01',
+    'login-background-lofi-02',
+    'login-background-lofi-03',
+    'login-background-lofi-04',
+    'login-background-lofi-05',
+    'login-background-lofi-06',
+    'login-background-lofi-07',
+    'login-background-lofi-08',
+    'login-background-lofi-09',
+    'login-background-lofi-10',
+  ];
+  const previous = (() => {
+    try {
+      return sessionStorage.getItem('ghost-island.login-background.last');
+    } catch {
+      return null;
+    }
+  })();
+  const candidates = verifiedBackgrounds.filter((name) => name !== previous);
   const bytes = new Uint32Array(1);
   crypto.getRandomValues(bytes);
-  $('#auth').classList.add(
-    verifiedBackgrounds[bytes[0] % verifiedBackgrounds.length],
-  );
+  const selected = (candidates.length ? candidates : verifiedBackgrounds)[
+    bytes[0] % (candidates.length ? candidates.length : verifiedBackgrounds.length)
+  ];
+  const auth = $('#auth');
+  auth.classList.remove(...verifiedBackgrounds);
+  auth.classList.add(selected);
+  try {
+    sessionStorage.setItem('ghost-island.login-background.last', selected);
+  } catch {}
 }
 const webLatencyTrace = {
   enabled: false,

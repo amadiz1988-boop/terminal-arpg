@@ -92,7 +92,7 @@ try {
         "[...document.querySelector('#auth').classList].find(x=>x.startsWith('login-background-'))",
       ),
     );
-    if (backgrounds.size === 2) break;
+    if (backgrounds.size >= 2) break;
     await call('Page.reload', { ignoreCache: true });
     await ready();
   }
@@ -201,7 +201,11 @@ try {
     }
   })()`);
   const pass =
-    backgrounds.size === 2 &&
+    backgrounds.size >= 2 &&
+    [...backgrounds].every((background) =>
+      background === 'login-background-original' ||
+        /^login-background-lofi-(0[1-9]|10)$/.test(background),
+    ) &&
     layout.documentWidth <= layout.width &&
     layout.cardLeft >= 0 &&
     layout.cardRight <= layout.width &&
