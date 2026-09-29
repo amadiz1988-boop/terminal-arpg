@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildDestinationInventory, buildTeleportGraph,
@@ -137,6 +137,16 @@ assert.ok(selectUnknownMapCases(canonical).every((row) =>
   row.reason === 'WORLD_MAP_DESTINATION_UNAVAILABLE'));
 const resumeDir = await mkdtemp(join(tmpdir(), 'g8l89-resume-test-'));
 try {
+  const catalogPath = join(resumeDir, 'catalog.json');
+  const markdownPath = join(resumeDir, 'catalog.md');
+  const catalogOutput = await runTeleportValidation(parseTeleportCli(['--profile', 'catalog',
+    '--base-level', '7', '--zeny', '0', '--json', catalogPath,
+    '--markdown', markdownPath]), { graph: { ...graph,
+    authority: { WEB_ONLY: [], NATIVE_ONLY: [], POLICY_ONLY: [], UNRESOLVED: [] } } });
+  assert.equal(catalogOutput.result, 'PASS');
+  assert.equal(JSON.parse(await readFile(catalogPath, 'utf8')).edges.length,
+    graph.summary.TOTAL_EDGES);
+  assert.match(await readFile(markdownPath, 'utf8'), /FULL_CONTRACT_MATRIX/);
   const resumePath = join(resumeDir, 'result.json');
   const resumeEdge = { ...canonical.edges.find((row) => row.caseId === 'prontera>izlude') };
   const resumeGraph = { ...canonical, edges: [resumeEdge], summary: {
