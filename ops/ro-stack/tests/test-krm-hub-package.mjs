@@ -7,7 +7,8 @@ import zlib from 'node:zlib';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { at,hash,reference,writeNew } from '../krm-executor-contract.mjs';
 import { HUB_FILES,inspectHubPackageTargets,prepareRolloverConfig,rolloverRollback } from '../krm-rollover-admission.mjs';
-import { copyVerified,sealRolloverConfigPayloads,verifyKrmConfigSourcePaths,
+import { copyVerified,sealRolloverConfigPayloads,verifyKrmConfigSourcePaths,verifyKrmHubConfigMode,
+  verifyKrmHubTargetAdmission,
   verifyKrmHubSealedPackage } from '../krm-release-bundle.mjs';
 import { applyRolloverConfig } from '../krm-rollover.mjs';
 
@@ -164,7 +165,39 @@ test('Hub-applied predecessor config is adopted without replay and rollback reta
   const manifest={files:[{...f.manifest.files[0],production_preimage_sha256:hash(at(f.root,f.launcher))}]};
   const before=applied.rows.map(r=>hash(at(f.root,r.path)));
   const adopted=prepareRolloverConfig(f.root,f.sourceRoot,manifest,{bundle:previous});
-  assert.equal(adopted.mode,'ADOPT');assert.deepEqual(adopted.rows,applied.rows);assert.equal(adopted.payloads,undefined);
+  assert.equal(adopted.mode,'ADOPT');assert.deepEqual(adopted.rows,applied.rows);
+  assert.equal(verifyKrmHubConfigMode({config_mode:'ADOPT',config:adopted.rows,
+    config_identity_sha256:previous.config_identity_sha256},previous),true);
+  assert.throws(()=>verifyKrmHubConfigMode({config_mode:'ADOPT',config:adopted.rows.slice(1),
+    config_identity_sha256:previous.config_identity_sha256},previous),/KRM_HUB_CONFIG_APPLY_REQUIRED/);
+  assert.throws(()=>verifyKrmHubConfigMode({config_mode:'ADOPT',config:adopted.rows,
+    config_identity_sha256:'0'.repeat(64)},previous),/KRM_HUB_CONFIG_APPLY_REQUIRED/);
+  assert.equal(verifyKrmHubTargetAdmission(adopted.rows.slice(2),KRM.rollover.hub_package,'ADOPT'),true);
+  assert.equal(verifyKrmHubTargetAdmission(adopted.rows.slice(2).slice(1),KRM.rollover.hub_package,'ADOPT'),false);
+  assert.equal(verifyKrmHubTargetAdmission(adopted.rows.slice(2),{...KRM.rollover.hub_package,
+    targets:KRM.rollover.hub_package.targets.map((r,i)=>i===0?{...r,preimage_sha256:'0'.repeat(64)}:r)},'ADOPT'),false);
+  assert.equal(adopted.payloads.length,9);
+  const adoptedBundle=path.join(path.dirname(f.bundleRoot),'adopted-bundle');
+  fs.mkdirSync(adoptedBundle);
+  put(adoptedBundle,'payload/'+f.launcher,'new-launcher');
+  sealRolloverConfigPayloads(adoptedBundle,adopted);
+  for(const row of adopted.rows)
+    assert.equal(hash(at(adoptedBundle,row.source)).toLowerCase(),row.sha256.toLowerCase());
+  for(const changed of [
+    {...adopted,payloads:adopted.payloads.slice(0,-1)},
+    {...adopted,payloads:[...adopted.payloads.slice(0,-1),adopted.payloads[0]]},
+    {...adopted,payloads:adopted.payloads.map((p,i)=>i===2?{...p,bytes:Buffer.from('drift')}:p)},
+    {...adopted,payloads:adopted.payloads.map((p,i)=>i===2?{...p,size:p.size+1}:p)},
+    {...adopted,payloads:adopted.payloads.map((p,i)=>i===2?{...p,source:'config/wrong-path'}:p)},
+  ]) {
+    const reject=path.join(path.dirname(f.bundleRoot),'reject-'+Math.random().toString(36).slice(2));
+    fs.mkdirSync(reject);put(reject,'payload/'+f.launcher,'new-launcher');
+    assert.throws(()=>sealRolloverConfigPayloads(reject,changed),
+      /KRM_CONFIG_PAYLOAD_COVERAGE_INVALID|KRM_CONFIG_ADOPTED_COVERAGE_INVALID/);
+  }
+  const drifted={...previous,config:applied.rows.map((r,i)=>i===2?{...r,sha256:'0'.repeat(64)}:r)};
+  assert.throws(()=>prepareRolloverConfig(f.root,f.sourceRoot,manifest,{bundle:drifted}),
+    /KRM_CONFIG_ADOPTION_CHANGED/);
   assert.deepEqual(applied.rows.map(r=>hash(at(f.root,r.path))),before);
   const rollback=rolloverRollback({bundle:{release:{web_sha:'w',native_sha:'n'},native:[]},
     predecessor:{journal:{path:'old/journal.json',sha256:'a'.repeat(64)},bundle_sha256:'b'.repeat(64)}},manifest,adopted);

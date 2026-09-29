@@ -36,6 +36,11 @@ export function sealRolloverConfigPayloads(output,config) {
   const payloads=config.payloads||[{source:config.rows[0].source,bytes:config.bytes}];
   check(payloads.length===config.rows.length-1 && config.rows[1].source.startsWith('payload/'),
     'KRM_CONFIG_PAYLOAD_COVERAGE_INVALID');
+  if(config.mode==='ADOPT')check(
+    new Set(payloads.map(p=>p.source.toLowerCase())).size===payloads.length &&
+    payloads.every(p=>config.rows.some((r,i)=>i!==1 && r.source===p.source &&
+      p.size===p.bytes.length && sameHash(krmDigest(p.bytes),r.sha256))),
+    'KRM_CONFIG_ADOPTED_COVERAGE_INVALID');
   for(const payload of payloads) {
     const row=config.rows.find(x=>x.source===payload.source);
     check(row && !fs.existsSync(at(output,payload.source)) && sameHash(krmDigest(payload.bytes),row.sha256),
@@ -81,6 +86,34 @@ export async function sealKrmBundle({manifestPath,nativeRoot,buildReceipt,produc
   check(!path.resolve(output).toLowerCase().startsWith(path.resolve(productionRoot).toLowerCase()+path.sep),'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
   const proof=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover});
   check(proof.eligible,'KRM_ADMISSION_FAILED:'+proof.errors.join(','));
+  return constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof});
+}
+
+export function verifyKrmHubConfigMode(bundle,previous) {
+  const hub=KRM.rollover?.hub_package;
+  check(!hub || bundle.config_mode==='APPLY' ||
+    bundle.config_mode==='ADOPT' && KRM.rollover?.config?.mode==='ADOPT' &&
+    equal(bundle.config,previous.config) &&
+    sameHash(bundle.config_identity_sha256,previous.config_identity_sha256),
+  'KRM_HUB_CONFIG_APPLY_REQUIRED');
+  return true;
+}
+
+export function verifyKrmHubTargetAdmission(rows,hub,mode) {
+  return Array.isArray(rows) && rows.length===hub.targets?.length && rows.every((r,i)=>
+    r.path===hub.targets[i]?.path && sameHash(r.sha256,hub.targets[i].sha256) &&
+    (mode==='ADOPT'?sameHash(r.sha256,hub.targets[i].preimage_sha256):
+      r.preimage_sha256===null?hub.targets[i].preimage_sha256===null:
+        sameHash(r.preimage_sha256,hub.targets[i].preimage_sha256)));
+}
+
+// The production entry always obtains its own fresh admission before construction.
+function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,proof}) {
+  assertRoot(productionRoot,false);
+  check(owner===KRM.owner && !fs.existsSync(output) && proof?.eligible===true,
+    'KRM_CONSTRUCTION_ARGUMENTS_INVALID');
+  check(!path.resolve(output).toLowerCase().startsWith(path.resolve(productionRoot).toLowerCase()+path.sep),
+    'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
   const manifest=read(manifestPath),build=read(buildReceipt),baseline=read(at(productionRoot,STATE));
   const beforeStateHash=hash(at(productionRoot,STATE));
   fs.mkdirSync(output,{recursive:false});
@@ -220,7 +253,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     else check(!b.hub_package,'KRM_UNEXPECTED_HUB_PACKAGE');
     check(b.config?.length===(hub?10:2) && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(b.config))),
       'KRM_CONFIG_IDENTITY_INVALID');
-    check(!hub || b.config_mode==='APPLY','KRM_HUB_CONFIG_APPLY_REQUIRED');
+    verifyKrmHubConfigMode(b,old);
     verifyKrmConfigSourcePaths(b.config,hub);
     if(!testMode) {
       const c=KRM.rollover.config;
@@ -228,10 +261,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
         (b.config_mode==='ADOPT'?c.mode==='ADOPT' && sameHash(b.config[0].sha256,c.preimage_sha256):
           c.mode!=='ADOPT' && sameHash(b.config[0].preimage_sha256,c.preimage_sha256)) && b.config[1].path===c.launcher_path &&
         sameHash(b.config[1].sha256,c.launcher_sha256) && (!hub ||
-          b.config.slice(2).every((r,i)=>r.path===hub.targets[i]?.path &&
-            sameHash(r.sha256,hub.targets[i].sha256) &&
-            (r.preimage_sha256===null?hub.targets[i].preimage_sha256===null:
-              sameHash(r.preimage_sha256,hub.targets[i].preimage_sha256)))),
+          verifyKrmHubTargetAdmission(b.config.slice(2),hub,b.config_mode)),
         'KRM_CONFIG_NOT_ADMITTED');
     }
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&

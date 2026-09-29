@@ -355,7 +355,19 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline) {
         r.path===HUB_TARGETS[i] && sameHash(r.sha256,hub.targets[i].sha256) &&
         sameHash(hub.targets[i].preimage_sha256,hub.targets[i].sha256))),'KRM_CONFIG_ADOPTION_CHANGED');
     assertFiles(root,rows);
-    return {bytes:input,rows:structuredClone(rows),mode:'ADOPT',evidence:{pass:true,mode:'ADOPT',
+    const adopted=rows.filter((_,i)=>i!==1);
+    check(new Set(adopted.map(r=>r.source.toLowerCase())).size===adopted.length &&
+      adopted.every((r,i)=>r.source===(i===0?'config/stack.config.psd1':'config/'+r.path)),
+      'KRM_CONFIG_ADOPTED_SOURCE_AMBIGUOUS');
+    const payloads=adopted.map(r=>{
+      const file=at(root,r.path);
+      check(fs.lstatSync(file).isFile(),'KRM_CONFIG_ADOPTED_SOURCE_INVALID');
+      const bytes=fs.readFileSync(file),size=fs.statSync(file).size;
+      check(size===bytes.length && sameHash(krmDigest(bytes),r.sha256),
+        'KRM_CONFIG_ADOPTED_BYTES_CHANGED');
+      return {source:r.source,bytes,size};
+    });
+    return {bytes:input,payloads,rows:structuredClone(rows),mode:'ADOPT',evidence:{pass:true,mode:'ADOPT',
       unchanged_bytes_preserved:true,config_identity_sha256:b.config_identity_sha256,
       source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
   }
