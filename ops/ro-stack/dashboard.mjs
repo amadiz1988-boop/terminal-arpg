@@ -192,6 +192,10 @@ import {
 } from './web-experience/production-telemetry.mjs';
 import { createExperienceHealth } from './web-experience/experience-health.mjs';
 import {
+  createScenarioTraceCorrelation,
+  scenarioTraceIdFrom,
+} from './dashboard/scenario-trace-correlation.mjs';
+import {
   buildObservatoryReport,
   createPlayerWebObservatory,
 } from './web-experience/player-web-observatory.mjs';
@@ -1329,6 +1333,9 @@ const rolloutGatedActions = new Set([
   'start_quest_sequence',
   'run_server_command',
 ]);
+const scenarioTraceCorrelation = createScenarioTraceCorrelation({
+  log: (line) => console.log(line),
+});
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const questSequenceStepTypes = new Set([
@@ -10436,22 +10443,28 @@ async function handleDashboardRequest(request, response) {
     if (ownershipCommandsMatch && request.method === 'POST') {
       const charId = Number(ownershipCommandsMatch[1]);
       const body = await requestBody(request);
-      return json(response, 202, {
-        command: await queueOwnershipCommand(account, charId, body),
+      const command = await queueOwnershipCommand(account, charId, body);
+      // DEBUG_TOOLING: correlate a synthetic scenario trace with the command it created.
+      const traceId = scenarioTraceCorrelation.record({
+        traceId: scenarioTraceIdFrom(request),
+        commandId: command?.commandId,
+        charId,
+        action: command?.action,
       });
+      return json(response, 202, { command: traceId ? { ...command, traceId } : command });
     }
     const ownershipCommandMatch = url.pathname.match(
       /^\/api\/ro\/agents\/(\d+)\/ownership\/commands\/([0-9a-f-]+)$/i,
     );
     if (ownershipCommandMatch && request.method === 'GET') {
       const charId = Number(ownershipCommandMatch[1]);
-      return json(response, 200, {
-        command: await getOwnershipCommand(
-          account,
-          charId,
-          ownershipCommandMatch[2].toLowerCase(),
-        ),
-      });
+      const command = await getOwnershipCommand(
+        account,
+        charId,
+        ownershipCommandMatch[2].toLowerCase(),
+      );
+      const traceId = scenarioTraceCorrelation.lookup(command?.commandId)?.traceId ?? null;
+      return json(response, 200, { command: traceId ? { ...command, traceId } : command });
     }
     if (url.pathname === '/api/preferences' && request.method === 'GET')
       return json(response, 200, {

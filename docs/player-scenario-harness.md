@@ -59,14 +59,28 @@ node scripts/player-scenario-runner.mjs --scenario use-fly-wing --char 150094 --
 node scripts/player-scenario-runner.mjs --scenario use-butterfly-wing --char 150094 --username <user> --execute
 node scripts/player-scenario-runner.mjs --scenario supply-return --char 150094 --username <user> --execute
 node scripts/player-scenario-runner.mjs --scenario combat-cycle --char 150094 --username <user> --execute
+node scripts/player-scenario-runner.mjs --scenario merchant-buy --username <user> [--item-id <id>] [--execute]
+node scripts/player-scenario-runner.mjs --scenario merchant-sell --username <user> [--item-id <id>] [--execute]
+node scripts/player-scenario-runner.mjs --scenario storage-deposit --json
+node scripts/player-scenario-runner.mjs --scenario storage-withdraw --json
+node scripts/player-scenario-runner.mjs --scenario refine-item --json
 ```
 
 `--json` emits the same checkpoint structure for CI. Exit code `0` is PASS,
 `1` is FAIL and `2` is BLOCKED or invalid precondition. Every run carries a
-`traceId` and sends it as `x-scenario-trace-id`; current Dashboard command and
-ledger records do not persist that header across every layer, so
-`TRACE_PROPAGATION_GAP = PRESENT` until the architecture adds a correlation
-field without changing the command schema.
+`traceId` and sends it as `x-scenario-trace-id`. The Dashboard ownership command
+POST/GET responses echo `traceId` for commands created with that header
+(bounded in-memory correlation, effective after deployment). Event Ledger rows
+still carry no command correlation, so `TRACE_PROPAGATION_GAP = PRESENT` remains
+until `GAP-TRACE-EVENT-LEDGER` closes.
+
+Service scenarios: `merchant-buy` and `merchant-sell` read `/api/merchant` in
+dry-run and print the planned payload; `--execute` dispatches one unit and
+passes only with a CONFIRMED receipt plus converged `/api/merchant` readback.
+`storage-*` and `refine-item` first run command contract parity against the
+Native contract and stop at `Controller -> Command` on mismatch without any
+HTTP call; with parity they stop BLOCKED until the Web exposes storage/refine
+readback.
 
 ## Scenario contracts
 

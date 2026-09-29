@@ -8,7 +8,7 @@ import { BoundedTraceStore } from './lib/player-scenario/trace-store.mjs';
 
 const registryCheck = validateActionRegistry();
 assert.equal(registryCheck.ok, true, registryCheck.errors.join(','));
-assert.equal(Object.keys(ACTION_REGISTRY).length, 11);
+assert.equal(Object.keys(ACTION_REGISTRY).length, 16);
 assert.equal(actionKeyForScenario('start-farm'), 'start_farm');
 assert.equal(actionKeyForScenario('supply-return'), 'supply_return');
 assert.equal(ACTION_REGISTRY.start_farm.zhTWLabel, '開始掛機');

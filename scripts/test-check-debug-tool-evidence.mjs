@@ -10,13 +10,17 @@ import {
 } from './check-debug-tool-evidence.mjs';
 
 const registry = JSON.parse(readFileSync(DEFAULT_REGISTRY, 'utf8'));
+// Gap-flow tests use a synthetic gap so live registry progress never breaks them.
+const fixtureRegistry = structuredClone(registry);
+fixtureRegistry.gaps.push({ id: 'GAP-TEST-OPEN', status: 'OPEN', owner: 'A', capability: 'fixture',
+  layers: ['API'], requiredTool: 'fixture tool', closedBy: [] });
 let passed = 0;
 function test(name, fn) {
   fn();
   passed += 1;
   console.log('PASS ' + name);
 }
-const check = (text, options) => checkReport(parseReport(text), registry, options);
+const check = (text, options) => checkReport(parseReport(text), fixtureRegistry, options);
 
 test('canonical registry is valid and every path exists', () => {
   assert.deepEqual(validateRegistry(registry), []);
@@ -32,6 +36,11 @@ test('registry rejects duplicate ids, unknown layers and CLOSED gap without clos
   assert.match(errors, /duplicate id/);
   assert.match(errors, /unknown layer NOT_A_LAYER/);
   assert.match(errors, /CLOSED gap requires closedBy/);
+});
+
+test('registry rejects a tool path that exists locally but is not tracked in Git', () => {
+  const errors = validateRegistry(registry, { trackedPaths: new Set() }).join('\n');
+  assert.match(errors, /path not tracked in Git scripts\/player-scenario-runner\.mjs/);
 });
 
 test('non-debug report is N/A', () => {
@@ -104,7 +113,7 @@ test('TOOL_BLOCKED_BY_RUNTIME needs the blocked tool id and evidence', () => {
 
 test('GAP_ROUTED requires a registered open gap, owner and detail', () => {
   const ok = check([
-    'ROOT_CAUSE = x', 'DEBUG_TOOL_GATE = GAP_ROUTED', 'DEBUG_TOOL_GAP_ID = GAP-MERCHANT-SCENARIO',
+    'ROOT_CAUSE = x', 'DEBUG_TOOL_GATE = GAP_ROUTED', 'DEBUG_TOOL_GAP_ID = GAP-TEST-OPEN',
     'DEBUG_TOOL_GAP_OWNER = A', 'DEBUG_TOOL_NOT_USED_DETAIL = 需要 Dashboard 新增 merchant scenario，屬 A owner',
   ].join('\n'));
   assert.deepEqual(ok.errors, []);
@@ -114,13 +123,13 @@ test('GAP_ROUTED requires a registered open gap, owner and detail', () => {
 
 test('GAP_BUILT requires the gap CLOSED by one of the used tools', () => {
   const report = [
-    'ROOT_CAUSE = x', 'DEBUG_TOOL_GATE = GAP_BUILT', 'DEBUG_TOOL_GAP_ID = GAP-MERCHANT-SCENARIO',
+    'ROOT_CAUSE = x', 'DEBUG_TOOL_GATE = GAP_BUILT', 'DEBUG_TOOL_GAP_ID = GAP-TEST-OPEN',
     'DEBUG_TOOL_IDS = player-scenario-runner', 'DEBUG_TOOL_COMMAND = node scripts/player-scenario-runner.mjs --scenario merchant-buy --json',
     'DEBUG_TOOL_RESULT = PASS', 'DEBUG_TOOL_EVIDENCE = trace sc-9',
   ].join('\n');
   assert.match(check(report).errors.join('\n'), /must be CLOSED/);
-  const closed = structuredClone(registry);
-  const gap = closed.gaps.find((entry) => entry.id === 'GAP-MERCHANT-SCENARIO');
+  const closed = structuredClone(fixtureRegistry);
+  const gap = closed.gaps.find((entry) => entry.id === 'GAP-TEST-OPEN');
   gap.status = 'CLOSED';
   gap.closedBy = ['player-scenario-runner'];
   assert.deepEqual(validateRegistry(closed, { checkPaths: false }), []);
