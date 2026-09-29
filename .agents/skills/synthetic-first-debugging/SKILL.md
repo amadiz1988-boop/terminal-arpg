@@ -410,5 +410,7 @@ READY = YES / NO
 `DEBUG_TOOL_*` 欄位依 `DEBUG_TOOLING_MANDATORY_V1`（`docs/debugging/debug-tooling-policy.md`）填寫，
 交回前執行 `node scripts/check-debug-tool-evidence.mjs --report <file>`。scenario 不支援的
 capability 先登記 `GAP-*`，擴充 runner 或轉交 owner。
+唯讀任務同樣要執行檢查：以 stdin 傳入報告（`node scripts/check-debug-tool-evidence.mjs --report -`），不需寫檔。`DEBUG_TOOL_*` 每個欄位獨立一行。無法登記缺口時列出建議的 GAP 內容，`READY / DONE = NO`。
+驗收時 Project Control 以 `--final` 重跑檢查：報告必須附上檢查程式輸出的 `DEBUG_TOOL_CHECK = PASS sha256:…` 行，報告在檢查後被修改或只寫 PASS 都判定不合格。
 
 `BROWSER_FINAL_ACCEPTANCE = PASS` 只有實際 Browser UI evidence 存在時才可填寫。

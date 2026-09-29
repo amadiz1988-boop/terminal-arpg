@@ -63,6 +63,10 @@ export function parityStep(action, parityLoader = loadParity) {
   if (parity.result === PARITY.UNKNOWN || !row) {
     return { ok: false, blocked: true, reason: 'CONTRACT_PARITY_' + (parity.reason ?? 'UNKNOWN'), parity };
   }
+  if (row.result === PARITY.INCONCLUSIVE) {
+    // Static analysis cannot see a helper-built payload; continue to the live path.
+    return { ok: true, blocked: false, reason: null, parity: row, inconclusive: true };
+  }
   if (row.result !== PARITY.PASS) {
     const missing = row.missingRequired.length ? ':missing=' + row.missingRequired.join('|') : '';
     const unknown = row.unknownFields.length ? ':unknown=' + row.unknownFields.join('|') : '';

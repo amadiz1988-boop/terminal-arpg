@@ -41,6 +41,26 @@ LIVE_VERIFIED = NO
 修正需要 Web 先取得 storageGeneration、itemIdentity 等權威回讀，登記為
 `GAP-SERVICE-WEB-READBACK`。精煉的 Web 開放屬產品決策，未在本次處理。
 
+## 範圍更正（2026-09-29 觸發測試後）
+
+上表的比對對象是分支 `fix/post-exit-web-auto-v1` 的 source。這個分支不包含 Kafra Web 整合（`7cc06ff0`、`8579d369`），
+所以倉庫 FAIL 只適用於此分支。Production Dashboard 與 release 分支（例如 `codex/ci824-successor10-release-web`）
+以 `normalizeKafraPayload`、`validateRefineIntent` 組裝完整 payload，Production 已有 4 筆 CONFIRMED 存入紀錄（測試角色 150105）。
+
+比對工具原本把輔助函式組成的 payload 誤判為缺欄位。修正後會解析 `isKafraAction` 這類判斷函式與 else-if 互斥，
+輔助函式組成的 payload 回報 `INCONCLUSIVE`。對 Production 的結果：
+
+```text
+service_shop_buy / sell = PASS
+service_save_point / transport = PASS
+service_storage_deposit / withdraw = INCONCLUSIVE
+service_refine_item = INCONCLUSIVE
+service_enter = INCONCLUSIVE
+```
+
+此分支若要部署，需先併入 release 分支的 Kafra 與 Refine 整合，否則會退回 Production 已有的倉庫功能。
+
+
 ## DEBUG_TOOLING 欄位
 
 ```text
@@ -52,5 +72,5 @@ DEBUG_TOOL_COMMAND = node scripts/diagnose-command-contract-parity.mjs
 DEBUG_TOOL_RESULT = FAIL
 DEBUG_TOOL_EVIDENCE = trace scenario-storage-deposit-0716e882-790b-44e0-a300-10592dbfc88e；本文件結果表
 DEBUG_TOOL_GAP_ID = GAP-KAFRA-STORAGE-SCENARIO
-DEBUG_TOOL_CHECK = PASS
+DEBUG_TOOL_CHECK = PASS sha256:69870c039759b190
 ```

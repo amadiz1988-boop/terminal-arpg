@@ -524,6 +524,8 @@ Valid `DEBUG_TOOL_NOT_USED_REASON` codes: `NON_RUNTIME_CHANGE`,
 `BROWSER_ONLY_PRESENTATION`, `TOOL_BLOCKED_BY_RUNTIME`. Run
 `node scripts/check-debug-tool-evidence.mjs --report <file>` before returning;
 FAIL keeps `READY / DONE = NO`. Contract: `docs/debugging/debug-tooling-policy.md`.
+Read-only tasks must still run the checker by piping the report on stdin (`node scripts/check-debug-tool-evidence.mjs --report -`); no file is needed. Put each `DEBUG_TOOL_*` field on its own line. When a gap cannot be registered, list the proposed GAP entry and keep `READY / DONE = NO`.
+Acceptance reruns the checker with `--final`: the report must carry the `DEBUG_TOOL_CHECK = PASS sha256:…` line printed by the checker; an edited report or a bare PASS claim fails.
 
 
 ## 5F. CONTINUOUS_REFERENCE_MINING_V1

@@ -212,6 +212,8 @@ CHECKER_FAIL_BLOCKS_READY = YES
 
 Worker 交回偵錯報告前執行 `node scripts/check-debug-tool-evidence.mjs --report <file>`；
 FAIL 時 `READY / DONE` 只能為 NO。Project Control 收件時以同一檢查判定。
+唯讀任務同樣要執行檢查：以 stdin 傳入報告（`node scripts/check-debug-tool-evidence.mjs --report -`），不需寫檔。`DEBUG_TOOL_*` 每個欄位獨立一行。無法登記缺口時列出建議的 GAP 內容，`READY / DONE = NO`。
+驗收時 Project Control 以 `--final` 重跑檢查：報告必須附上檢查程式輸出的 `DEBUG_TOOL_CHECK = PASS sha256:…` 行，報告在檢查後被修改或只寫 PASS 都判定不合格。
 本規則與 `SYNTHETIC_FIRST_DEBUGGING_GATE_V1` 並用，完整操作契約見
 `docs/debugging/debug-tooling-policy.md`。
 
