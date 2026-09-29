@@ -7,7 +7,7 @@ const asset=src=>refineAssets[src]||src;
 
 export function refineSurface(controller){
   const scene=create('div','town-service-scene refine-scene');
-  const frame=roWindow('精煉','辛德里與布羅克');frame.classList.add('forge-window');
+  const frame=roWindow('精煉','Sindri and Brok');frame.classList.add('forge-window');
   const stage=create('div','forge-stage'),video=forgeFilm(stage),reaction=create('img','forge-reaction');reaction.alt='';
   const flash=create('span','forge-flash'),plate=create('span','forge-plate'),risk=create('span','forge-risk');
   const riskIcon=create('img');riskIcon.src=asset(`${REFINE_UI}/ico_notice.png`);riskIcon.alt='';

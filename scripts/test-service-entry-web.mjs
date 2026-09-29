@@ -223,7 +223,9 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
   for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine']]){
     const p=`ops/ro-stack/dashboard/${f}`,b=old(p);
     // G8L42 binds the authoritative display name in the existing tag only.
-    const a=read(p).replaceAll('\r\n','\n').replace("shop?.displayName??shop?.npcName??''", "shop?.npcName??''");
+    // G8L-86 applies the Project Control Refine display name in the existing title slot only.
+    const a=read(p).replaceAll('\r\n','\n').replace("shop?.displayName??shop?.npcName??''", "shop?.npcName??''")
+      .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')");
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
   const p='ops/ro-stack/dashboard/app.js';let current=read(p).replaceAll('\r\n','\n');
