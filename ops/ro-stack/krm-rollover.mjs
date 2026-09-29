@@ -6,8 +6,10 @@ import { KRM_LEASE,KRM_PENDING,verifyKrmRollbackBackups } from './krm-successor-
 import { verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta } from './krm-rollover-admission.mjs';
 import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
-  verifyReference,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
+  verifyReference,verifyHistoryReference,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
   predecessorNativeRecovery,assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
+
+import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 
 const exists=fs.existsSync;
 const durable=async(hook,name,ctx)=>{if(hook)await hook('rollover:'+name,ctx);};
@@ -24,8 +26,9 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
   check(p && p.transaction_id!==transactionId,'KRM_ROLLOVER_PREDECESSOR_REQUIRED');
   const oldRoot=transactionPath(root,p.transaction_id);
   check(exists(oldRoot),'KRM_PREDECESSOR_MISSING');
-  const unlockOld=lock({txRoot:oldRoot,transactionId:p.transaction_id});let unlock;
+  const unlockOld=lock({txRoot:oldRoot,transactionId:p.transaction_id});let unlock,unlockAborted;
   try {
+    if(p.aborted_lineage)unlockAborted=lock({txRoot:transactionPath(root,p.aborted_lineage.at(-1).transaction_id),transactionId:p.aborted_lineage.at(-1).transaction_id});
     unlock=lock({txRoot,transactionId});
     const original={lease:verifyReference(bundleRoot,p.lease),pending:verifyReference(bundleRoot,p.pending),state:verifyReference(bundleRoot,p.state)};
     const oldJournal=verifyReference(bundleRoot,p.journal);
@@ -41,7 +44,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     const binding={transaction_id:transactionId,lease_id:lease.lease_id,owner_task_id:KRM.owner,bundle_sha256:bundleHash,
       fencing_generation:lease.fencing_generation,config_identity_sha256:bundle.config_identity_sha256};
     const next={lease,pending:{schema_version:'krm-successor-pending-v1',...binding,release:identities()},
-      state:{...original.state,pending_krm_transaction:transactionId,deployment_lease:'ACTIVE',fencing_generation:lease.fencing_generation,
+      state:{...original.state,drift_reason:'KRM_SUCCESSOR_PENDING',pending_krm_transaction:transactionId,deployment_lease:'ACTIVE',fencing_generation:lease.fencing_generation,
         config_identity_sha256:bundle.config_identity_sha256}};
     const ctx={root,txRoot,transactionId,testMode,preflightOnly:true,...opened,bundleHash,lease};
     const shared=()=>({lease:read(at(root,KRM_LEASE)),pending:read(at(root,KRM_PENDING)),state:read(at(root,STATE))});
@@ -58,7 +61,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     checkShared();
     if(prior)check(prior.transaction_id===transactionId && equal(prior.original,original) && equal(prior.next,next) &&
       sameHash(prior.bundle_sha256,bundleHash),'KRM_HANDOFF_INTENT_CHANGED');
-    check(equal(oldJournal.lease,original.lease) && oldJournal.status==='APPLIED' && original.lease.status==='ACTIVE' &&
+    if(!p.aborted_lineage)check(equal(oldJournal.lease,original.lease) && oldJournal.status==='APPLIED' && original.lease.status==='ACTIVE' &&
       original.lease.transaction_id===p.transaction_id && original.lease.owner_task_id===KRM.owner &&
       sameHash(original.lease.bundle_sha256,p.bundle_sha256) && original.pending.transaction_id===p.transaction_id &&
       original.pending.lease_id===original.lease.lease_id && original.state.pending_krm_transaction===p.transaction_id,
@@ -70,10 +73,16 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       check(!exists(at(oldRoot,name)),'KRM_PREDECESSOR_ALREADY_TERMINAL');
     const oldBundleRef={path:path.relative(root,at(oldRoot,'bundle/bundle.json')).replaceAll('\\','/'),sha256:p.bundle_sha256};
     const oldBundle=predecessorEvidence(bundle,bundleRoot,oldBundleRef).value;
-    check(equal(oldBundle.release,original.pending.release),'KRM_PREDECESSOR_RELEASE_CHANGED');
+    if(p.aborted_lineage) {
+      verifyAbortedLineage({predecessor:KRM.rollover.predecessor,journal:oldJournal,bundle:oldBundle,...original,
+        lineage:p.aborted_lineage,testMode,resolve:ref=>{
+          const sealed=p.history.find(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+          check(sealed,'KRM_ABORT_LINEAGE_NOT_SEALED');return verifyHistoryReference(bundleRoot,sealed);
+        }});
+    } else check(equal(oldBundle.release,original.pending.release),'KRM_PREDECESSOR_RELEASE_CHANGED');
     assertFiles(root,[...oldBundle.native,...oldBundle.files,...(oldBundle.config||[])]);
     assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
-    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,original.lease,p.bundle_sha256,p.transaction_id,{testMode});
+    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode});
     for(const ref of history)check(p.history.some(x=>x.original_path===ref.path && sameHash(x.sha256,ref.sha256)),
       'KRM_PREDECESSOR_HISTORY_NOT_SEALED');
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
@@ -134,7 +143,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       transaction_id:transactionId,bundle_sha256:bundleHash,stage:'HANDOFF',result:'STOP_RECOVER',error:error.message,
       recovery_decision:'RETAIN_ACTIVE_LEASE; RESUME_ONLY_EXACT_DURABLE_HANDOFF_CUT',at:now()});
     throw error;
-  } finally {if(unlock)unlock();unlockOld();}
+  } finally {if(unlock)unlock();if(unlockAborted)unlockAborted();unlockOld();}
 }
 
 // Config uses the executor's intent and preimage contract. No catch-and-guess

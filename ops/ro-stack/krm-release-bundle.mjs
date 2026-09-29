@@ -12,6 +12,8 @@ import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } f
 
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,verifyWebRecoveryTooling} from './krm-web-recovery.mjs';
 
+import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
+
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 const executorFiles=['job-breakaway-launch.ps1','krm-launch-ownership.mjs','krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
   'krm-authority-adapter.mjs','krm-dashboard-phase.ps1','deploy-dashboard-manifest.ps1','native-runtime-adapter.ps1',
@@ -167,7 +169,8 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     };
     const p=proof.predecessor;
     const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
-      ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,sealRef(p[k])])),history:p.history.map(sealRef)};
+      ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,sealRef(p[k])])),history:p.history.map(sealRef),
+      ...(p.aborted_lineage?{aborted_lineage:p.aborted_lineage}: {})};
     recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
       ...(hubPackage?{hub_package:hubPackage}:{}),
       sql_adoption_count:previous.sql.length,...(config.mode?{config_mode:config.mode}:{}),
@@ -189,6 +192,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     preflight:reference(output,at(output,'preflight.json')),manifest:reference(output,at(output,'manifest.json')),
     native_build:reference(output,at(output,'native-build.json')),baseline:reference(output,at(output,'baseline.json')),
     baseline_sha256:beforeStateHash,rollback:proof.rollback_plan,native,sql,files,
+    abort_tooling:['krm-abort.mjs','krm-abort-lineage.mjs'].map(p=>({path:'ops/ro-stack/'+p,sha256:hash(at(toolingRoot,'ops/ro-stack/'+p))})),
     executor_tooling:executorFiles.map(p=>({path:p,sha256:hash(at(toolingRoot,p))})),...recovery};
   writeNew(at(output,'bundle.json'),b);
   return {bundle:at(output,'bundle.json'),sha256:hash(at(output,'bundle.json')),file_count:files.length,production_touched:false};
@@ -206,7 +210,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
   check(proof.eligible===true && proof.web_sha===b.release.web_sha && proof.native_sha===b.release.native_sha &&
     proof.asset_sha===b.release.asset_sha && sameHash(proof.admission_manifest_sha256,b.manifest.sha256) &&
     sameHash(b.baseline.sha256,b.baseline_sha256) && equal(proof.rollback_plan,b.rollback) &&
-    (b.predecessor ? state.production_drift==='OPEN' && state.pending_krm_transaction===b.predecessor.transaction_id &&
+    (b.predecessor ? state.production_drift==='OPEN' && state.pending_krm_transaction===(b.predecessor.aborted_lineage?.at(-1)?.transaction_id||b.predecessor.transaction_id) &&
       proof.entry==='GOVERNED_PREDECESSOR_ROLLOVER' :
       state.production_drift==='CLOSED' && state.current_web_git_sha===KRM.baseline.web_sha &&
       state.current_native_git_sha===KRM.baseline.native_sha),'KRM_ADMISSION_BINDING_INVALID');
@@ -224,8 +228,17 @@ export function verifyBundle(file,sha256,root,testMode=false) {
       'KRM_PREDECESSOR_HISTORY_BINDING_INVALID');
     for(const ref of p.history)verifyHistoryReference(dir,ref);
     const j=verifyReference(dir,p.journal),l=verifyReference(dir,p.lease);
+    check(equal(p.aborted_lineage||null,proof.predecessor.aborted_lineage||null),'KRM_ABORT_LINEAGE_SEAL_CHANGED');
+    if(p.aborted_lineage) {
+      const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+      verifyAbortedLineage({predecessor:spec,journal:j,bundle:old,lease:l,pending:verifyReference(dir,p.pending),state,
+        lineage:p.aborted_lineage,testMode,resolve:ref=>{
+          const matches=p.history.filter(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+          check(matches.length>0,'KRM_ABORT_LINEAGE_NOT_SEALED');return verifyHistoryReference(dir,matches[0]);
+        }});
+    }
     check(j.status==='APPLIED' && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
-      equal(j.lease,l) && l.status==='ACTIVE' && l.owner_task_id===KRM.owner,'KRM_PREDECESSOR_SEAL_INVALID');
+      (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===KRM.owner,'KRM_PREDECESSOR_SEAL_INVALID');
     const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
     check((b.sql_adoption_count??3)===old.sql.length && old.sql.every((r,i)=>equal(r,b.sql[i])) &&
       b.sql.length>=old.sql.length && b.sql.length<=4,'KRM_SQL_SUPERSET_INVALID');
@@ -283,6 +296,9 @@ export function verifyBundle(file,sha256,root,testMode=false) {
         !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
       check(b.executor_tooling?.length===executorFiles.length && b.executor_tooling.every((r,i)=>r.path===executorFiles[i] &&
         sameHash(hash(at(toolingRoot,r.path)),r.sha256)),'KRM_EXECUTOR_TOOLING_CHANGED');
+      check(b.abort_tooling?.length===2 && ['krm-abort.mjs','krm-abort-lineage.mjs'].every((p,i)=>
+        b.abort_tooling[i].path==='ops/ro-stack/'+p && sameHash(hash(at(toolingRoot,b.abort_tooling[i].path)),b.abort_tooling[i].sha256)),
+        'KRM_ABORT_TOOLING_CHANGED');
       check(b.dashboard_ownership==='krm-dashboard-caller-ownership-v2' &&
         b.dashboard_caller_helper?.path==='ops/ro-stack/dashboard-caller-job.ps1' &&
         sameHash(hash(at(toolingRoot,b.dashboard_caller_helper.path)),b.dashboard_caller_helper.sha256),

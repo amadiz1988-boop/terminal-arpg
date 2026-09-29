@@ -5,6 +5,8 @@ import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,v
   verifySealedPayload,verifyHistoryReference } from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
+import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
+
 const serviceAssets=[
   'ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp',
   'ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4'];
@@ -157,7 +159,8 @@ export function inspectRolloverPredecessor(root,manifest) {
   for(const p of ['final-receipt.json','closed.json','lease-released.json'])
     check(!fs.existsSync(at(root,tx+'/'+p)),'KRM_PREDECESSOR_ALREADY_TERMINAL');
   const lease=read(at(root,KRM_LEASE)),pending=read(at(root,KRM_PENDING)),state=read(at(root,STATE));
-  check(lease.status==='ACTIVE' && lease.lease_id===spec.lease_id && equal(lease,j.lease) &&
+  const aborted=equal(lease,j.lease)?null:inspectAbortedLineage(root,{predecessor:spec,journal:j,bundle:b,lease,pending,state});
+  if(!aborted)check(lease.status==='ACTIVE' && lease.lease_id===spec.lease_id && equal(lease,j.lease) &&
     lease.transaction_id===spec.transaction_id && lease.owner_task_id===KRM.owner &&
     sameHash(lease.bundle_sha256,spec.bundle_sha256) && pending.transaction_id===spec.transaction_id &&
     pending.lease_id===lease.lease_id && pending.owner_task_id===KRM.owner &&
@@ -175,7 +178,8 @@ export function inspectRolloverPredecessor(root,manifest) {
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
   assertFiles(root,[...b.native,...b.files,...(b.config||[])]);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
-  history.push(...inspectAppliedRolloverHistory(root,b,j,lease,spec.bundle_sha256,spec.transaction_id));
+  history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id));
+  if(aborted)history.push(...aborted.history);
   if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/generation.json'),'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED');
@@ -192,7 +196,8 @@ export function inspectRolloverPredecessor(root,manifest) {
   }
   const predecessor={transaction_id:spec.transaction_id,bundle_sha256:spec.bundle_sha256,
     journal:reference(root,journalFile),lease:reference(root,at(root,KRM_LEASE)),
-    pending:reference(root,at(root,KRM_PENDING)),state:reference(root,at(root,STATE)),history};
+    pending:reference(root,at(root,KRM_PENDING)),state:reference(root,at(root,STATE)),history,
+    ...(aborted?{aborted_lineage:aborted.lineage}: {})};
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true};
 }
 

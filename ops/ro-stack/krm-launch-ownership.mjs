@@ -17,7 +17,7 @@ export function verifyStartOwnership(ctx,ref,role,runtime) {
   const recovery=role==='dashboard' && !!ctx.webRecoveryTooling;
   const callerOwnership=role==='dashboard' && (recovery || ctx.bundle.dashboard_ownership==='krm-dashboard-caller-ownership-v2');
   const expected='.local/ro-stack/krm-transactions/'+ctx.transactionId+'/'+
-    (role==='native'?'authority/native-start-ownership.json':(recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
+    (role==='native'?(ctx.abortOperation?'abort/authority/native-start-ownership.json':'authority/native-start-ownership.json'):(recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
   check(ref?.path===expected,'REFERENCE_PATH');
   const bytes=fs.readFileSync(boundedPath(ctx.root,ref.path));
   check(sameHash(krmDigest(bytes),ref.sha256),'HASH');

@@ -199,6 +199,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       try { $gate = $stdoutTask.Result | ConvertFrom-Json -ErrorAction Stop } catch { throw 'KRM_NATIVE_GATE_INVALID' }
     } finally { $process.Dispose() }
     if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
+    $script:krmAbort = $gate.abort -eq $true
     return
   }
   $state = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-state.json')
@@ -320,7 +321,8 @@ if ($Action -ceq 'start') {
     }
   }
   $lease=Read-GovernanceJson (Join-Path $runtime 'production-deployment-lease/lease.json')
-  $proofRoot=Join-Path $runtime ('krm-transactions/'+$lease.transaction_id+'/authority')
+  $proofSuffix = if ($script:krmAbort) { '/abort/authority' } else { '/authority' }
+  $proofRoot=Join-Path $runtime ('krm-transactions/'+$lease.transaction_id+$proofSuffix)
   New-Item -ItemType Directory -Force -Path $proofRoot | Out-Null
   Write-LaunchEvidence (Join-Path $proofRoot 'native-start-ownership.json') @{
     schema_version='krm-start-ownership-v1';role='native';transaction_id=$lease.transaction_id;

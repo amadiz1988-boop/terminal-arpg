@@ -14,6 +14,7 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
+import {executeKrmAbort,precheckKrmAbort,abortNativeGate} from './krm-abort.mjs';
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,WEB_RECOVERY_DIR,inspectWebRecoveryHistory} from './krm-web-recovery.mjs';
 import {verifyStartOwnership,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 
@@ -542,7 +543,8 @@ async function recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable
 }
 
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
-  testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256}={}) {
+  testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256}={}) {
+  if(action==='abort')return executeKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256},{lock});
   check(['apply','upgrade','rollover','resume','finalize','recover-runtime','recover-web'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
   check(!afterDurable || testMode,'KRM_FAULT_INJECTION_TEST_ONLY');
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
@@ -764,6 +766,8 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
 // Payload and original Native gates are read-only. The operational recovery
 // gate consumes one durable launch claim under the same executor and lease.
 export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,webRecovery=false,testMode=false}) {
+  if(!phase && fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json')))
+    return abortNativeGate({root,transactionId,owner,leaseId,nativeAction,testMode});
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');const ctx=context(root,transactionId,testMode);ctx.assertOwned();verifyRollback(ctx);
   const stages=stagesFor(ctx.bundle),s=phase||'native';check(stages.includes(s),'KRM_GATE_PHASE_INVALID');
   const j=journal(ctx),index=stages.indexOf(s);
@@ -833,9 +837,11 @@ async function main() {
   if(args.action==='seal')return sealKrmBundle({manifestPath:args.manifest,nativeRoot:args['native-root'],
     buildReceipt:args['build-receipt'],productionRoot:common.root,owner:common.owner,output:args.output,rollover:args.rollover==='true'});
   if(args.action==='admit-web-recovery')return admitWebRecovery({...common,testsFile:args.tests,testsSha256:args['tests-sha256'],buildReceipt:args['build-receipt']});
+  if(args.action==='abort-precheck')return precheckKrmAbort({...common,expectedRevision:Number(args.revision),leaseId:args['lease-id'],fence:Number(args.fence)});
   check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
   return executeKrm({...common,action:args.action,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],
-    acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256']});
+    acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],
+    expectedRevision:Number(args.revision),leaseId:args['lease-id'],fence:Number(args.fence),proofFile:args.proof,proofSha256:args['proof-sha256']});
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   main().then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message}));process.exitCode=1;});

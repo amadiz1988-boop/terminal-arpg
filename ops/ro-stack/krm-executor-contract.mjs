@@ -6,6 +6,8 @@ import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs'
 import { KRM,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
+import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
+
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
@@ -200,13 +202,26 @@ export function verifyAdoption(bundle,base,stage,actual) {
     const p=current.predecessor;
     check(p && /^[A-Za-z0-9_-]+$/.test(p.transaction_id) && !visited.has(p.transaction_id),'KRM_ADOPTION_CHAIN_CYCLE_OR_INVALID');
     visited.add(p.transaction_id);
-    const j=load(dir,p.journal),lease=load(dir,p.lease);
+    const j=load(dir,p.journal),controlLease=load(dir,p.lease),lease=j.lease;
+    if(p.aborted_lineage) {
+      const info=p.aborted_lineage[0],terminal=evidence(current,dir,info.receipt).value;
+      const product=evidence(current,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+      check(terminal.predecessor.transaction_id===p.transaction_id && sameHash(terminal.predecessor.bundle_sha256,p.bundle_sha256) &&
+        sameHash(terminal.predecessor.journal_sha256,p.journal.sha256),'KRM_ADOPTION_ABORT_PREDECESSOR_CHANGED');
+      verifyAbortedLineage({predecessor:terminal.predecessor,journal:j,bundle:product,lease:controlLease,
+        pending:verifyReference(dir,p.pending),state:verifyReference(dir,p.state),lineage:p.aborted_lineage,
+        testMode:bundle.test_mode,resolve:ref=>{
+          const captured=p.history.find(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+          check(captured && sameHash(sealed.get(at(dir,captured.path).toLowerCase()),ref.sha256),'KRM_ABORT_LINEAGE_NOT_SEALED');
+          return verifyHistoryReference(dir,captured);
+        }});
+    } else check(equal(lease,controlLease),'KRM_ADOPTED_JOURNAL_INVALID');
     check(j.status==='APPLIED' && j.transaction_id===p.transaction_id && j.owner_task_id===KRM.owner &&
       sameHash(j.bundle_sha256,p.bundle_sha256) && equal(j.lease,lease) && lease.status==='ACTIVE' &&
       lease.transaction_id===p.transaction_id && lease.owner_task_id===KRM.owner && sameHash(lease.bundle_sha256,p.bundle_sha256) &&
       (!chainLease || lease.lease_id===chainLease),'KRM_ADOPTED_JOURNAL_INVALID');
     chainLease=lease.lease_id;
-    if(youngerGeneration!==undefined)check(youngerGeneration===(lease.fencing_generation??0)+1,'KRM_ADOPTION_CHAIN_FENCE_INVALID');
+    if(youngerGeneration!==undefined)check(youngerGeneration===(controlLease.fencing_generation??0)+1,'KRM_ADOPTION_CHAIN_FENCE_INVALID');
     youngerGeneration=lease.fencing_generation??0;
     check(reuse?.reused_from?.transaction_id===p.transaction_id && sameHash(reuse.reused_from.bundle_sha256,p.bundle_sha256) &&
       equal(reuse.reused_from.receipt,j.stages[stage]),'KRM_ADOPTION_IDENTITY_INVALID');
