@@ -530,6 +530,7 @@ DISCORD_REQUIRED_FOR_AUTONOMY = YES
 | Life Director V1 | G8L-56 | terminal-arpg | `feature/world-owned-life-director-v0` | 717d5095 | 獨立 |
 | 研究與決策 | G8L-56／G8L-54 | terminal-arpg | `codex/l-autonomy-research` | 本分支 | dd1d433b |
 | 測試服與守護程式放行 | G8L-75 | terminal-arpg | `codex/test-server-isolation` | 33d9fcd7 | dd1d433b |
+| 資料表建表腳本補回（F11） | G8L-76 | terminal-arpg | `codex/project-schema-restore` | 9ac2273f | origin/main 94604916 |
 
 同一份收件匣有兩條分支：自主線的疊加版本（5f994ce）與提供給 G8L-71 的版本（1a6ec10），內容相同（後者多一行註解）。收件匣的合併與部署由 G8L-71／F 負責；L 視窗不合併也不部署它。本機共用分支 `fix/post-exit-web-auto-v1` 上的同名存檔點保留不動，以本表的分支為準。
 
@@ -593,6 +594,8 @@ S5 的 Web 讀取與送出、S4 容量量測的規格見 `docs/research/pa-socia
 影響：從 Git 乾淨重建資料庫做不到，違反「Production 已部署但 Git 無法 fresh-checkout 重建不算完成」。測試服這次是靠正式機結構快照才建起來。
 
 建議：新增一條小工作線，把結構快照整理成「基準建表檔」放進 Git，之後的欄位修改腳本排在它後面，並加一個測試：空資料庫套用基準加全部修改後，結構與正式機快照一致。屬於 D／A 的資料庫範圍，L 視窗不自行施工。
+
+處理結果（使用者指示在 L 視窗直接處理，G8L-76）：001 到 009 其實在 Git 歷史中，9 月 24 日重建 V6 時沒帶過來，已逐位元組還原；010 從未提交，依正式機結構重建；另發現 Dashboard 仍在使用但建立語句已被刪除的三個在線欄位與一個索引，補成 014。全新資料庫重建後 42 表、400 欄、89 索引與正式機一致，測試為 `scripts/test-project-schema-reproducible.mjs`。
 
 ### 20.6 決策紀錄與事實日記怎麼接
 
