@@ -16,6 +16,7 @@ import { createDashboardDatabase } from './dashboard-db.mjs';
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { kafraSnapshot, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
+import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
@@ -1387,6 +1388,8 @@ const ownershipActions = new Set([
   'cancel_task',
   'stop',
   'stop_farm',
+  // G8L-71: server-constructed only; see submitPublicChat.
+  PUBLIC_CHAT_ACTION,
 ]);
 const rolloutGatedActions = new Set([
   'claim_agent',
@@ -4157,8 +4160,9 @@ async function queueOwnershipCommand(
     if (!nativeSupplyPolicyCommandEnabled)
       throw new HttpError(501, 'CAPABILITY_NOT_NATIVE');
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
-  } else if (action === 'resume_paid_farm_switch') {
-    // Only the server-side paid-arrival recovery path may construct this.
+  } else if (action === 'resume_paid_farm_switch' || action === 'social_public') {
+    // Only trusted server paths may construct these payloads (paid-arrival
+    // recovery; session-bound public chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
   } else if (action === 'start_navigation') {
     if (!Array.isArray(body.route) || body.route.length < 1 || body.route.length > 16)
@@ -4420,7 +4424,7 @@ async function queueOwnershipCommand(
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
+    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || action === 'social_public' ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -5075,6 +5079,10 @@ function publicErrorMessage(error) {
     'rollout_identity_invalid',
     'eden_course_a_disabled',
     'emergency_disabled',
+    // G8L-71 public chat codes; the Browser maps them to player text.
+    'CHAT_',
+    'CAPABILITY_NOT_NATIVE',
+    'LEGACY_OPENKORE_MIGRATION_REQUIRED',
     '登入嘗試過多',
     '新帳號建立過於頻繁',
     '帳號服務忙碌',
@@ -7534,40 +7542,48 @@ async function productionLegacyOrCapabilityRefusal(account, capabilityCode) {
     },
   };
 }
-async function queueSocialAction(account, input) {
-  const id = instanceId(account.accountId),
-    snapshot = await currentStatusSnapshot(id),
-    session = await currentWorkerState(id);
-  if (!session.running || !snapshot) throw new Error('角色目前不在線上');
-  const action = String(input.action ?? '');
-  let argument = '';
-  if (action === 'chat') {
-    const channel = String(input.channel ?? 'public'),
-      message = String(input.message ?? '').trim();
-    if (!allowedSocialChannels.has(channel)) throw new Error('此頻道無法使用');
-    if (!message) throw new Error('訊息內容不得為空白');
-    if (Array.from(message).length > 80) throw new Error('訊息最多 80 個字');
-    if (/[\u0000-\u001f\u007f]/u.test(message))
-      throw new Error('訊息包含不允許的控制字元');
-    if (/^[@/]/u.test(message)) throw new Error('一般頻道不接受指令字首');
-    if (channel === 'private') {
-      const target = String(input.target ?? '').trim();
-      if (!socialTargetPattern.test(target))
-        throw new Error('密語對象格式不符');
-      argument = `${target}\t${message}`;
-    } else argument = message;
-    enforceSocialRateLimit(account.accountId, `chat_${channel}`);
-    return await queueCharacterCommand(account, `social_${channel}`, argument);
-  } else if (action === 'emotion') {
-    const emotionId = Number(input.emotionId);
-    if (!Number.isInteger(emotionId) || !allowedEmotionIds.has(emotionId))
-      throw new Error('無效的表情');
-    argument = String(emotionId);
-  } else {
-    throw new Error('無效的社交操作');
+// G8L-71 authoritative Player public chat. The session names the actor; the
+// server reads the current revision and queues one social_public PA command.
+// Native rAthena accepts or rejects it; no optimistic success is produced here.
+async function readPublicChatCapability(account) {
+  const charId = Number(account.characterId);
+  const [stateRow, liveStatus] = await Promise.all([
+    readAgentStateRow(charId),
+    readPersistentAgentLiveStatusView(charId),
+  ]);
+  return { stateRow, ...publicChatCapability({ accountId: account.accountId, charId, stateRow, liveStatus }) };
+}
+async function submitPublicChat(account, body) {
+  const charId = Number(account.characterId);
+  const request = normalizePublicChatRequest(body, randomUUID);
+  const capability = await readPublicChatCapability(account);
+  if (!capability.outbound) {
+    if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
+      throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
+    throw new HttpError(409, capability.reason);
   }
-  enforceSocialRateLimit(account.accountId, action);
-  return await queueCharacterCommand(account, `social_${action}`, argument);
+  enforceSocialRateLimit(account.accountId, 'chat_public');
+  const command = await queueOwnershipCommand(account, charId, {
+    action: PUBLIC_CHAT_ACTION,
+    commandId: request.commandId,
+    expectedRevision: capability.stateRow.revision,
+  }, { message: request.message });
+  return { commandId: command.commandId, status: command.status, transport: 'persistent_agent_command' };
+}
+// Inbound reads Native-confirmed receipts of resident senders (plus the viewer)
+// through the (char_id,command_status,requested_at) index, bounded by time.
+async function readPublicChatFeed(account, cursorText) {
+  const viewer = Number(account.characterId);
+  const output = await sql(
+    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json) FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (s.resident=1 OR s.char_id=${viewer}) AND c.action='${PUBLIC_CHAT_ACTION}' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
+  );
+  const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map((line) => {
+    const [commandId, charId, at, hex] = line.split('\t');
+    let text = '';
+    try { text = decodeHexText(hex); } catch { text = ''; }
+    return [commandId, charId, at, text];
+  });
+  return selectPublicChatFeed(rows, viewer, cursorText);
 }
 
 const voiceTypes = new Map([
@@ -12209,49 +12225,35 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/social' && request.method === 'GET') {
-      const id = instanceId(account.accountId),
-        fileRevision = await socialEventRevision(id),
-        events = await tracedCharacterProjection(
-          {
-            characterId: account.characterId,
-            domain: 'social',
-            revision: fileRevision,
-            variant: 'events',
-            ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-          },
-          async () => await readSocialEvents(id, account.characterName),
-        ),
-        socialRevision = domainRevisionTracker.observe(account.characterId, {
-          social: fileRevision,
-        }).social,
-        requested = url.searchParams.has('cursor')
-          ? Number(url.searchParams.get('cursor'))
-          : null,
-        valid =
-          Number.isInteger(requested) &&
-          requested >= 0 &&
-          requested <= events.length &&
-          events.length - requested <= 300,
-        start = valid ? requested : Math.max(0, events.length - 120);
+      // G8L-71: text chat comes only from Native-confirmed public chat
+      // receipts addressed to this viewer. The legacy social.jsonl file is no
+      // longer a text-chat source. Both directions must be ready for chat.
+      if (!account.characterId)
+        return json(response, 409, { error: '請先建立角色' });
+      const [feed, capability] = await Promise.all([
+        readPublicChatFeed(account, url.searchParams.get('cursor')),
+        readPublicChatCapability(account),
+      ]);
+      const socialRevision = domainRevisionTracker.observe(account.characterId, {
+        social: feed.cursor,
+      }).social;
       return json(response, 200, {
-        cursor: events.length,
-        reset: !valid,
-        events: events.slice(start),
+        cursor: feed.cursor,
+        reset: feed.reset,
+        events: feed.events,
         socialRevision,
+        capabilities: {
+          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
+          emotion: false,
+          voice: false,
+        },
       });
     }
     if (url.pathname === '/api/social' && request.method === 'POST') {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      if (runtimeMode !== 'isolated-test') {
-        const socialRefusal = await productionLegacyOrCapabilityRefusal(
-          account,
-          'CAPABILITY_NOT_NATIVE',
-        );
-        return json(response, socialRefusal.status, socialRefusal.body);
-      }
-      return json(response, 202, await queueSocialAction(account, body));
+      return json(response, 202, await submitPublicChat(account, body));
     }
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)

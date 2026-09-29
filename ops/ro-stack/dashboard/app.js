@@ -668,6 +668,8 @@ let authenticated = false,
     }
   })(),
   chatReady = false,
+  chatTransportReady = false,
+  chatCapabilities = null,
   pendingChatRows = new Map(),
   pendingTaskEvents = [],
   taskCommandPendingUntil = 0,
@@ -4357,7 +4359,13 @@ function renderSocialDelta(events, reset = false) {
   if (events.length) feed.querySelector('.chat-empty')?.remove();
   for (const entry of events) {
     socialEvents.push(entry);
-    if (entry.sender === currentCharacterName) {
+    // G8L-71: the authoritative event replaces the sender's pending row by
+    // the exact command identity; a matching local text alone is not proof.
+    const pendingById = entry.commandId ? pendingChatRows.get(entry.commandId) : null;
+    if (pendingById) {
+      pendingById.remove();
+      pendingChatRows.delete(entry.commandId);
+    } else if (!entry.commandId && entry.sender === currentCharacterName) {
       const key = pendingChatKey(
         entry.channel || 'public',
         entry.target,
@@ -4369,12 +4377,14 @@ function renderSocialDelta(events, reset = false) {
         pendingChatRows.delete(key);
       }
     }
-    feed.append(socialNode(entry));
-    if (entry.sender === currentCharacterName)
+    const node = socialNode(entry);
+    if (entry.commandId) node.dataset.commandId = entry.commandId;
+    feed.append(node);
+    if (entry.own === true || (!entry.commandId && entry.sender === currentCharacterName))
       $('#chatStatus').textContent =
         entry.type === 'error'
           ? `伺服器拒絕：${entry.message}`
-          : '伺服器已確認並回送。';
+          : '遊戲伺服器已確認送出。';
   }
   while (socialEvents.length > 300) socialEvents.shift();
   while (feed.childElementCount > 120) feed.firstElementChild.remove();
@@ -4397,7 +4407,13 @@ async function pollSocial() {
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
     socialPollFailures = 0;
-    if (!chatReady) applyChatReadiness(true);
+    // Re-evaluate every poll: outbound capability can change while the
+    // inbound feed stays readable (for example, the character goes offline).
+    const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
+    chatCapabilities = data.capabilities ?? null;
+    applyChatReadiness(true);
+    // Keep send/receipt feedback while readiness is unchanged.
+    if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
   } catch (error) {
     socialPollFailures += 1;
     applyChatReadiness(
@@ -9825,21 +9841,51 @@ function chatPrerequisitesMet() {
 }
 function chatChannelHint(channel) {
   return channel === 'public'
-    ? '一般文字會送給附近玩家；錄音送給同地圖玩家，最長 30 秒。'
+    ? '一般文字會送給附近玩家。'
     : '文字由遊戲伺服器指定頻道收發。';
 }
+// G8L-71: the server reports each direction. Public text sends through the
+// Native PA command and is read back from Native-confirmed receipts; other
+// channels, emotion and voice stay closed until they have the same proof.
+function chatCapabilityReady(channel = currentChatSendChannel) {
+  const text = chatCapabilities?.publicText;
+  return channel === 'public' && text?.outbound === true && text?.inbound === true;
+}
+const chatErrorTexts = {
+  CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
+  CHAT_MESSAGE_EMPTY: '訊息內容不得為空白',
+  CHAT_MESSAGE_CONTROL_CHARACTER: '訊息包含不允許的字元',
+  CHAT_COMMAND_PREFIX_FORBIDDEN: '一般頻道不接受指令字首',
+  CHAT_CHARACTER_OFFLINE: '角色目前不在線上，暫時無法發言',
+  CHAT_ACTOR_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
+  CHAT_REVISION_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
+  CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
+  LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
+  MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
+  stale_revision: '角色狀態剛更新，請再送一次',
+  STALE_REVISION: '角色狀態剛更新，請再送一次',
+};
+function chatErrorText(code) {
+  return chatErrorTexts[code] ?? (typeof code === 'string' && /[\u4e00-\u9fff]/u.test(code) ? code : '訊息未送出');
+}
 // Single owner of the chat control state. Ready only while the session, the
-// character context and the live social transport are all proven; everything
-// else fails closed.
+// character context, the inbound feed and the outbound capability for the
+// selected channel are all proven; everything else fails closed.
 function applyChatReadiness(ready, status = null) {
-  chatReady = ready === true && chatPrerequisitesMet();
+  chatTransportReady = ready === true;
+  if (!chatTransportReady) chatCapabilities = null;
+  chatReady = chatTransportReady && chatPrerequisitesMet() && chatCapabilityReady();
   const disabled = !chatReady;
   $('#chatInput').disabled = disabled;
   $('#chatSend').disabled = disabled;
-  $('#emotionToggle').disabled = disabled || currentChatSendChannel !== 'public';
-  $('#voiceRecord').disabled = disabled || currentChatSendChannel !== 'public';
+  $('#emotionToggle').disabled = disabled || chatCapabilities?.emotion !== true;
+  $('#voiceRecord').disabled = disabled || chatCapabilities?.voice !== true;
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
+  else if (chatTransportReady && chatPrerequisitesMet())
+    $('#chatStatus').textContent = currentChatSendChannel === 'public'
+      ? chatErrorText(chatCapabilities?.publicText?.reason)
+      : '此頻道尚未開放，請改用一般頻道';
 }
 function selectChatSendChannel(channel) {
   const definition = chatChannelDefs[channel];
@@ -9848,7 +9894,7 @@ function selectChatSendChannel(channel) {
   $('#chatSendChannel').value = channel;
   show($('#chatRecipientRow'), Boolean(definition.target));
   const input = $('#chatInput');
-  applyChatReadiness(chatReady, chatReady ? null : $('#chatStatus').textContent);
+  applyChatReadiness(chatTransportReady);
   input.placeholder = definition.target
     ? '輸入密語內容'
     : `輸入${definition.label}訊息`;
@@ -9913,7 +9959,7 @@ $('#chatSendChannel').onchange = (event) =>
   selectChatSendChannel(event.target.value);
 $('#chatForm').onsubmit = async (event) => {
   event.preventDefault();
-  if (!chatReady || !chatPrerequisitesMet()) {
+  if (!chatReady || !chatPrerequisitesMet() || !chatCapabilityReady()) {
     applyChatReadiness(false, '正在同步對話紀錄');
     return;
   }
@@ -9929,6 +9975,12 @@ $('#chatForm').onsubmit = async (event) => {
     $('#chatRecipient').focus();
     return;
   }
+  // Native accepts at most 80 UTF-8 bytes; keep the text for editing.
+  if (new TextEncoder().encode(message).length > 80) {
+    $('#chatStatus').textContent = chatErrorText('CHAT_MESSAGE_TOO_LONG');
+    return;
+  }
+  const commandId = crypto.randomUUID();
   input.value = '';
   input.focus();
   $('#chatSend').disabled = true;
@@ -9941,33 +9993,56 @@ $('#chatForm').onsubmit = async (event) => {
     sender: currentCharacterName,
     message,
   });
-  const pendingKey = pendingChatKey(channel, target, message);
-  pendingChatRows.get(pendingKey)?.remove();
-  pendingChatRows.set(pendingKey, pending);
+  pending.dataset.commandId = commandId;
+  pendingChatRows.set(commandId, pending);
   $('#chatFeed').querySelector('.chat-empty')?.remove();
   $('#chatFeed').append(pending);
   $('#chatFeed').scrollTop = $('#chatFeed').scrollHeight;
+  const failPending = (code) => {
+    pending.classList.remove('pending');
+    pending.classList.add('error');
+    pending.querySelector('span').textContent = `${message}（${chatErrorText(code)}）`;
+    pendingChatRows.delete(commandId);
+    $('#chatStatus').textContent = chatErrorText(code);
+  };
   try {
     const accepted = await api('/api/social', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'chat', channel, target, message }),
+      body: JSON.stringify({ action: 'chat', channel, message, commandId }),
     });
-    pending.dataset.commandId = accepted.commandId || '';
-    $('#chatStatus').textContent = '已送出，等待伺服器確認';
+    if (accepted.commandId !== commandId) throw new Error('CHAT_COMMAND_IDENTITY_CHANGED');
+    $('#chatStatus').textContent = '已送出，等待遊戲伺服器確認';
+    void trackChatCommand(commandId, failPending);
   } catch (error) {
-    pending.classList.remove('pending');
-    pending.classList.add('error');
-    pending.querySelector('span').textContent =
-      `${message}（${error.message}）`;
-    pendingChatRows.delete(pendingKey);
+    failPending(error.message);
     if (/登入/.test(error.message)) applyChatReadiness(false, '請重新登入後使用對話');
-    else $('#chatStatus').textContent = error.message;
   } finally {
     $('#chatSend').disabled = !chatReady;
     input.focus();
   }
 };
+// Follows the Native command to its terminal state. REJECTED is shown at
+// once; CONFIRMED only asks for the authoritative feed event, which is what
+// finally replaces the pending row.
+async function trackChatCommand(commandId, failPending) {
+  const charId = Number(lastState?.character?.charId);
+  if (!Number.isSafeInteger(charId) || charId <= 0) return;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, attempt < 4 ? 250 : 500));
+    if (!pendingChatRows.has(commandId)) return;
+    let command = null;
+    try {
+      ({ command } = await api(`/api/ro/agents/${charId}/ownership/commands/${commandId}`));
+    } catch { continue; }
+    if (command?.status === 'REJECTED') return failPending(command.reasonCode || 'MESSAGE_REJECTED_BY_NATIVE_POLICY');
+    if (command?.status === 'CONFIRMED') {
+      $('#chatStatus').textContent = '遊戲伺服器已接受，正在同步對話';
+      return void pollSocial();
+    }
+  }
+  if (pendingChatRows.has(commandId)) $('#chatStatus').textContent = '尚未收到遊戲伺服器確認，訊息狀態未定';
+}
 function preferredVoiceMimeType() {
   return [
     'audio/mp4',
