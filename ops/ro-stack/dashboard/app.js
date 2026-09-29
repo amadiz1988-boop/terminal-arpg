@@ -3243,7 +3243,7 @@ function syncAudioControls() {
     if ($(`#${id}`)) $(`#${id}`).textContent = `${audioPrefs.musicVolume}%`;
   $('#soundVolume').value = audioPrefs.soundVolume;
   $('#soundValue').textContent = `${audioPrefs.soundVolume}%`;
-  $('#authMusicToggle').checked = audioPrefs.musicEnabled;
+  if ($('#authMusicToggle')) $('#authMusicToggle').checked = audioPrefs.musicEnabled;
   $('#musicToggle').checked = audioPrefs.musicEnabled;
   $('#soundToggle').checked = audioPrefs.soundEnabled;
   $('#damageFloatToggle').checked = audioPrefs.damageFloatsEnabled;
@@ -3299,6 +3299,17 @@ function syncAudioControls() {
       muted ? '音效已靜音，點擊恢復' : '音效開啟，點擊靜音',
     );
     audioToggle.title = muted ? '音效已靜音' : '音效開啟';
+  }
+  const authAudio = $('#authAudio');
+  if (authAudio) {
+    const audible = Boolean(audioPrefs.musicEnabled && !audioPrefs.muted);
+    authAudio.dataset.audioState = audible ? 'on' : 'muted';
+    authAudio.setAttribute('aria-pressed', String(!audible));
+    authAudio.setAttribute(
+      'aria-label',
+      audible ? '背景音樂開啟，點擊靜音' : '背景音樂已靜音，點擊播放',
+    );
+    authAudio.title = audible ? '背景音樂開啟' : '背景音樂已靜音';
   }
 }
 
@@ -9064,6 +9075,7 @@ async function enter(latencyTrace = null) {
     readLoginHealth(latencyTrace),
   ]);
   $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
+  $('#loginServerStatus').dataset.state = health.ok ? 'ok' : 'down';
   applyObservationPolicy(session.observationPolicy);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
@@ -9843,8 +9855,15 @@ for (const input of document.querySelectorAll('[name=createSex]'))
       $('#hair').value,
     );
   };
-$('#authMusicVolume').oninput = (event) =>
-  setAudio({ musicVolume: Number(event.target.value) });
+if ($('#authMusicVolume'))
+  $('#authMusicVolume').oninput = (event) =>
+    setAudio({ musicVolume: Number(event.target.value) });
+$('#authAudio').onclick = () =>
+  setAudio(
+    audioPrefs.musicEnabled && !audioPrefs.muted
+      ? { muted: true }
+      : { muted: false, musicEnabled: true },
+  );
 $('#musicVolume').oninput = (event) =>
   setAudio({ musicVolume: Number(event.target.value) });
 $('#soundVolume').oninput = (event) =>
@@ -9863,8 +9882,9 @@ $('#damageFloatPositionY').oninput = (event) =>
   setAudio({ damageFloatPositionY: Number(event.target.value) });
 $('#damageFloatArc').oninput = (event) =>
   setAudio({ damageFloatArc: Number(event.target.value) });
-$('#authMusicToggle').onchange = (event) =>
-  setAudio({ musicEnabled: event.target.checked });
+if ($('#authMusicToggle'))
+  $('#authMusicToggle').onchange = (event) =>
+    setAudio({ musicEnabled: event.target.checked });
 $('#rememberAccount').onchange = (event) => {
   if (!event.target.checked) persistRememberedAccount('');
 };
@@ -11147,6 +11167,7 @@ enter(initialEntryTrace).then(
 ).catch((error) => {
   setAuthLoading(false);
   $('#loginServerStatus').textContent = '無法連線';
+  $('#loginServerStatus').dataset.state = 'down';
   $('#authError').textContent = error.message;
   $('#loginSubmit').disabled = false;
 });

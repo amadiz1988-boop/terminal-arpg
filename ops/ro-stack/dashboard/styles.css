@@ -2689,7 +2689,7 @@ body.world-map-open {
   }
 }
 .auth[class*='login-background-lofi-']::after {
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.2) 0 28%, rgba(255, 255, 255, 0.06) 62%);
+  background: transparent;
 }
 .auth-ambient {
   position: fixed;
