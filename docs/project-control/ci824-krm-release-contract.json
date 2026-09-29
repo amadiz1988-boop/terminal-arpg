@@ -7,12 +7,12 @@
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
     "release_ref": "refs/heads/codex/refine-fixture-web-v1",
-    "accepted_source_sha": "1f35d48f304b9955a484f9abe7c3f01672737e42"
+    "accepted_source_sha": "cf8230e709579c4aa5ff6823a3c06a449d283547"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
     "release_ref": "refs/heads/codex/refine-fixture-native-v1",
-    "accepted_source_sha": "ae935bc3ba53e74fddbceab46b9b3e61f934f741",
+    "accepted_source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -1482,20 +1482,18 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1",
+    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1_TELEPORT",
     "predecessor": {
-      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260929_09",
-      "bundle_sha256": "06A61E77FFF254A386950624E6D251355C7B38CA59493F5512B7085BC5EA1FC4",
-      "journal_revision": 11,
+      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260929_10",
+      "bundle_sha256": "813067E5CECCEC81E31482E20FCF56411B6D605331F4327600AE0192FCE1121A",
+      "journal_revision": 10,
       "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
       "release": {
-        "web_sha": "0e80fafcd8ac278f723ce9c52bae23d58cc8676d",
-        "native_sha": "414fbed2739416b64fbed36f295587daeadf6fab",
-        "asset_sha": "2ce7a69f6b2c5b99886656683431b8faeb8b8963"
+        "web_sha": "1f35d48f304b9955a484f9abe7c3f01672737e42",
+        "native_sha": "ae935bc3ba53e74fddbceab46b9b3e61f934f741",
+        "asset_sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
       },
-      "journal_sha256": "923E886A4ADB028DA5243747FA1598CD5CDB2FDE19B3A1233543B2671F7C653A",
-      "terminal": "FINALIZED",
-      "final_receipt_sha256": "86112973DD66648CF046B47A8BB626BC292042612C325002ED5B714F3E5C464C"
+      "journal_sha256": "1AA08C05AA58A4F2EC66A7428474E00A9AE1CA0EA935DBA218041143A3A3C8E7"
     },
     "config": {
       "path": "ops/ro-stack/stack.config.psd1",
@@ -1744,7 +1742,7 @@
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "ae935bc3ba53e74fddbceab46b9b3e61f934f741",
+    "source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
     "release_ref": "refs/heads/codex/refine-fixture-native-v1",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
