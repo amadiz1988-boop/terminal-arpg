@@ -7,12 +7,12 @@
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
     "release_ref": "refs/heads/codex/refine-fixture-web-v1",
-    "accepted_source_sha": "5ba35fcddf448b15bd14b3d55c06b47abe13896c"
+    "accepted_source_sha": "75069b17c2ebf2da0a4f45f25a2795c70ac11469"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
     "release_ref": "refs/heads/codex/refine-fixture-native-v1",
-    "accepted_source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+    "accepted_source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -1482,7 +1482,7 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1_SERVICE_ENTRY",
+    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1_G8L92_STORAGE",
     "predecessor": {
       "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260929_12",
       "bundle_sha256": "ADC81F7926E77F88C60235AB48B388E648EAFA0E74CED17092F926F3634A6CD0",
@@ -1742,7 +1742,7 @@
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+    "source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
     "release_ref": "refs/heads/codex/refine-fixture-native-v1",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
@@ -1906,7 +1906,7 @@
           "src/map/m1_acceptance_fixture.hpp"
         ],
         "output": "refine-fixture",
-        "pass_marker": "REFINE_FIXTURE_NATIVE checks=49 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "pass_marker": "REFINE_FIXTURE_NATIVE checks=69 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
         "artifacts": [
           "result.json",
           "tests.log",
@@ -1937,6 +1937,28 @@
           "compile.cmd",
           "public-chat-extracted.cpp",
           "public-chat-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-storage-fixture.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-storage-fixture.py",
+          "tools/pa-command-contract/test-storage-fixture.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/m1_acceptance_fixture.hpp"
+        ],
+        "output": "storage-fixture",
+        "pass_marker": "STORAGE_FIXTURE_NATIVE_TEST_PASS checks=42",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "storage-fixture-extracted.cpp",
+          "storage-fixture-test.exe",
           "test.obj"
         ]
       }
