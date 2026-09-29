@@ -1104,6 +1104,109 @@
       ]
     },
     {
+      "id": "gh-ylenxwalker-population-engine",
+      "name": "YlenXWalker/Population-Engine (upstream Advance Fake Players)",
+      "url": "https://github.com/YlenXWalker/Population-Engine",
+      "sourceType": "rAthena",
+      "category": "Headless character / Population / Fake players",
+      "license": "GPL-3.0",
+      "repository": "YlenXWalker/Population-Engine",
+      "version": "a191b70c",
+      "lastCheckedAt": "2026-09-29T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-05-28",
+      "status": "ADOPT_PATTERN",
+      "rating": "B",
+      "applicableWorklines": [
+        "A",
+        "B",
+        "Future-Life-Social"
+      ],
+      "solves": "Upstream of the vendored Population Engine: fake player shells, wander, chat, combat, vending; head a191b70 equals the Flux159 vendored base",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "licenseRisk": "LOW_WITHIN_EXISTING_GPL_CORE",
+      "notes": "公開 GPL-3.0，只有 main 5 個 commit，head a191b70c 與 Flux159 vendored 基底相同；論壇所稱 private 已過時。之後追上游以此為準。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md section 11。",
+      "evidenceLinks": [
+        "https://github.com/YlenXWalker/Population-Engine",
+        "https://rathena.org/board/topic/149283-population-engine-advance-fake-players/"
+      ]
+    },
+    {
+      "id": "gh-frankenstein-ro-fakeplayer",
+      "name": "Frankenstein-Ro experimental Fake Player (player-look monster spawns)",
+      "url": "https://github.com/lnfernu/Frankenstein-Ro/blob/4ecc37ee08eae8793f6979435f224ebc3237b742/npc/re/mobs/cust_wsm.txt",
+      "sourceType": "rAthena",
+      "category": "Population illusion (monster spawn)",
+      "license": "GPL-3.0",
+      "repository": "lnfernu/Frankenstein-Ro",
+      "version": "4ecc37ee08eae8793f6979435f224ebc3237b742",
+      "lastCheckedAt": "2026-09-29T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-09-06",
+      "status": "REFERENCE_ONLY",
+      "rating": "C",
+      "applicableWorklines": [
+        "Future-Life-Social"
+      ],
+      "solves": "Lowest-cost crowd illusion: permanent spawns of player-look monster IDs on fields and dungeons",
+      "integrationCost": "LOW",
+      "maintenanceRisk": "LOW",
+      "licenseRisk": "LOW_WITHIN_EXISTING_GPL_CORE",
+      "notes": "cust_wsm.txt 為 290 行 monster spawn（Anya 20022、Cenia 20024 等），預設關閉；無角色殼、聊天、組隊或生活行為。README 稱參考 OfflineRO。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md section 11。",
+      "evidenceLinks": [
+        "https://github.com/lnfernu/Frankenstein-Ro"
+      ]
+    },
+    {
+      "id": "offlinero-prerenewal-pack",
+      "name": "OfflineRO Pre-Renewal Pack fake-player files",
+      "url": "https://ragnarokoffline.github.io/",
+      "sourceType": "rAthena",
+      "category": "Population illusion (unverified)",
+      "license": "Unknown",
+      "repository": "ragnarokoffline.github.io",
+      "version": null,
+      "lastCheckedAt": "2026-09-29T00:00:00+08:00",
+      "lastMeaningfulActivity": "unknown",
+      "status": "REFERENCE_ONLY",
+      "rating": "D",
+      "applicableWorklines": [
+        "Future-Life-Social"
+      ],
+      "solves": "Possible source of the Frankenstein-Ro fake player approach",
+      "integrationCost": "HIGH",
+      "maintenanceRisk": "HIGH",
+      "licenseRisk": "BLOCKER",
+      "notes": "只有搜尋結果提及 fake-player 相關檔案，未打開內容、未確認授權，推定與 Frankenstein-Ro 同為 monster spawn 作法。引用前必須先驗證。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md section 11。",
+      "evidenceLinks": [
+        "https://ragnarokoffline.github.io/"
+      ]
+    },
+    {
+      "id": "forum-zell-fakeplayer-script-command",
+      "name": "Zell [SCRIPT COMMAND] Fake Player (2019)",
+      "url": "https://rathena.org/board/topic/120751-release-script-command-fake-player/",
+      "sourceType": "Forum",
+      "category": "Headless character spawn",
+      "license": "Unknown",
+      "repository": "rAthena forum",
+      "version": "2019-09-01",
+      "lastCheckedAt": "2026-09-29T00:00:00+08:00",
+      "lastMeaningfulActivity": "2019-09-01",
+      "status": "REJECT",
+      "rating": "D",
+      "applicableWorklines": [
+        "Future-Life-Social"
+      ],
+      "solves": "fakeplayer(...) script command that spawns a fake player and returns its GID",
+      "integrationCost": "HIGH",
+      "maintenanceRisk": "HIGH",
+      "licenseRisk": "BLOCKER",
+      "notes": "只生成角色、沒有 AI；未確認 GitHub repo，授權不明，2019 年代 API。PA fd=0 殼已超越此能力。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md section 11。",
+      "evidenceLinks": [
+        "https://rathena.org/board/topic/120751-release-script-command-fake-player/"
+      ]
+    },
+    {
       "id": "forum-rathena-autocombat",
       "name": "rAthena auto combat showcase",
       "url": "https://rathena.org/board/topic/148752-showcase-auto-combat-feature-%E2%80%94-rathena-automation/",
