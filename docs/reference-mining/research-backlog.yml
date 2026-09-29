@@ -148,3 +148,13 @@ topics:
     upstreamBaseline: { PopulationEngine: 2677ba6a24c2112118b16a4f881fa28631cf8996, Autopilot: 93c7507c00604929bb3f03c77c49e98bd9fc7823, AzzyAIRE: 014c3e3e8ff4665bc6bd5d217c17137fcc19bb17, rAthena: e985006171d2eb320ee512a653f4c83aea3d81b6 }
     dossier: docs/reference-mining/topics/oss-autonomous-character-capabilities.md
     machineReadableMatrix: docs/reference-mining/oss-autonomy-capability-matrix.yml
+  - domain: pa_social_perception_fd0
+    priority: P0
+    status: COMPLETE_RESEARCH_ONLY
+    whyHighValue: Headless PA characters cannot receive whispers, chat, party or guild invites, trade or friend requests, heals or resurrections; this blocks player interaction for autonomous characters and already affects Web-controlled characters after OpenKore Exit.
+    currentAtlasCoverage: Source-verified inbound matrix, session gate root cause, Population Engine hook reference, option comparison and a proposed perception contract.
+    knownGaps: No live Browser evidence for the Player Web inbound chat finding; reply policy (template, intent or LLM) undecided; death recovery versus incoming resurrection undefined.
+    relatedProjectFlows: [Player Web chat, PL2 Social PA, Social Director, Life Director, Diary interaction facts]
+    lastReviewed: '2026-09-29'
+    upstreamBaseline: { rAthena: e985006171d2eb320ee512a653f4c83aea3d81b6, ProjectNative: 6daacfe, PopulationEngine: a191b70c }
+    dossier: docs/reference-mining/topics/pa-social-perception.md

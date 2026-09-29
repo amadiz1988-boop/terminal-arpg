@@ -100,3 +100,8 @@ demand-driven population cost 與 per-monster tactic vector，並將每項能力
 Hunting、Party Support、Life Director 與 PL2 的 owner 層。Dossier：
 `docs/reference-mining/topics/oss-autonomous-character-capabilities.md`；矩陣：
 `docs/reference-mining/oss-autonomy-capability-matrix.yml`。
+
+`PA_SOCIAL_PERCEPTION_FD0` 已完成研究（未實作）。fd=0 的 PA 角色收不到任何伺服器送出的封包；
+組隊與公會邀請被 session gate 直接拒絕，私訊、聊天、治療與復活沒有觀察點。另發現 Player Web
+的收訊來源 `social.jsonl` 原由 OpenKore 產生，OpenKore Exit 後已無 producer。Dossier：
+`docs/reference-mining/topics/pa-social-perception.md`。
