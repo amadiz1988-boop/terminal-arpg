@@ -7,12 +7,12 @@
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
     "release_ref": "refs/heads/codex/refine-fixture-web-v1",
-    "accepted_source_sha": "6fed378828b0c5f455d282671f36011a050e8e59"
+    "accepted_source_sha": "aa4f5247f461e471f9b52d5e8363d19b0a02364f"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
     "release_ref": "refs/heads/codex/refine-fixture-native-v1",
-    "accepted_source_sha": "6daacfedd3f3291ed3024d0d303d682ba2808551",
+    "accepted_source_sha": "414fbed2739416b64fbed36f295587daeadf6fab",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -641,7 +641,7 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_KRM_SUCCESSOR07_PLAYER_CHAT_READY_V1",
+    "authorization": "CI824_KRM_AUTHORITATIVE_PLAYER_CHAT_V1",
     "predecessor": {
       "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260928_06",
       "bundle_sha256": "5BDE314B1BA3BE7FDB901A263C1F93F251646BA62452D4215254E7AE26594BCD",
@@ -732,7 +732,7 @@
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "6daacfedd3f3291ed3024d0d303d682ba2808551",
+    "source_sha": "414fbed2739416b64fbed36f295587daeadf6fab",
     "release_ref": "refs/heads/codex/refine-fixture-native-v1",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
@@ -904,6 +904,29 @@
           "compile.cmd",
           "refine-fixture-extracted.cpp",
           "refine-fixture-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-public-chat-observation.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-public-chat-observation.py",
+          "tools/pa-command-contract/test-public-chat-observation.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/clif.cpp"
+        ],
+        "output": "public-chat-observation",
+        "pass_marker": "PUBLIC_CHAT_OBSERVATION checks=20 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "public-chat-extracted.cpp",
+          "public-chat-test.exe",
           "test.obj"
         ]
       }
