@@ -167,3 +167,47 @@ kafra-themes-manifest.json、krm-ui-assets.json；Browser tests / asset material
 Production deployment-state 唯讀查核仍為 Web `3b9a02c97befd301b72ecbbe48eb603106181ed6`、
 Native `ac00001cb53bb013e52712329bbfae4539739380`。本輪沒有部署、取得 lease、
 restart、SQL、Native build 或真實角色操作。這份 state 不替代全檔 drift / health / Browser 驗收。
+
+
+## 2026-09-28 Kafra Jensen film and glass restyle
+
+使用者於本日直接授權：倉庫改用黃仁勳穿原廠卡普拉服裝的動畫背景，每次開啟換一套服裝，
+並具備與商店相同的震撼動作；倉庫視窗改用商店／精煉一致的玻璃風格，格局維持不變。
+
+```text
+KAFRA_DEFAULT_THEME = JENSEN (kind=film, 12 costumes from ORIGINAL kafra_01..09, kafra_do01, zonda_01, zonda_do01)
+KAFRA_FILM = 1280x720 H.264 8 s, no audio; 0-5 s ambient loop, 5-8 s shock segment
+SHOCK_TRIGGERS = Storage open, each new CONFIRMED receipt commandId
+COSTUME_SELECTION = OPEN_EVENT_RANDOM_NO_REPEAT (theme key v2)
+SFX = superseded by synthesized market audio below
+PROVENANCE = kafra-themes-manifest.json JENSEN.provenance; private source Pictures/ROIMG/kafra/JENSEN_FILM
+MEDIA_HTTP = content-hash Jensen URLs served video/mp4 + Range via service-entry-media-http.mjs
+TRANSACTION_AUTHORITY_CHANGED = NO
+KAFRA_PRESENTATION_BROWSER = ISOLATED_PASS (scripts/test-kafra-film-browser.mjs, 1440 / 390)
+PRODUCTION = NOT_DEPLOYED
+```
+
+2026-09-28 補充：環境音
+```text
+KAFRA_AMBIENT = Web Audio gapless 30 s traditional-market crowd loop from user-provided videoplayback.mp4 (84-116 s)
+KAFRA_AMBIENT_LICENSE = UNKNOWN_USER_SUPPLIED, PRIVATE_ONLY
+KAFRA_SHOCK_AUDIO = synthesized soft low thump only, aligned to film 5.18 s hit; ambience ducks
+KAFRA_RO_SFX = NONE (user removed level_up and item_pickup)
+KAFRA_FILM_ELEMENT = always muted; sound toggle controls ambience and effects
+AUDIO_PROVENANCE = see kafra-themes-manifest.json JENSEN.provenance.audio
+```
+
+2026-09-28 補充：取消主題選擇、手機體驗
+```text
+KAFRA_THEME_PICKER = REMOVED (Storage always JENSEN; ORIGINAL/COMIC/KID/MLF art removed from manifest and asset list)
+KAFRA_PHONE = 250 px Jensen-centred film crop, host 700 px, 40 px sound button, shock close-up
+KAFRA_MOBILE_DATA = ambience 22.05 kHz (1.32 MB, immutable cache); Save-Data skips ambience
+KAFRA_BACKGROUND_TAB = film and audio pause when the page is hidden
+```
+
+2026-09-28 補充：分類按鈕與手機玻璃
+```text
+KAFRA_CATEGORY_TABS = drawn glass buttons (vertical on desktop, 8-up horizontal strip on phones); RO tab_item bitmaps retired
+KAFRA_PHONE_GLASS = blurred costume poster behind panels, panel alpha 0.30
+KAFRA_PRIVATE_ASSETS = 29 (Jensen 26 + Merchant 3)
+```
