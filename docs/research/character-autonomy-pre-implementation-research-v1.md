@@ -619,3 +619,22 @@ S5 的 Web 讀取與送出、S4 容量量測的規格見 `docs/research/pa-socia
 ### 20.7 本輪結論
 
 六題沒有需要使用者做的新產品決策。新增一個缺口 F11（資料表結構未進 Git），建議獨立派工給資料庫 owner。其餘項目都排在既有依賴後面：F 釋放部署租約、G8L-71 收件匣合併、M1 穩定。
+
+## 21. 目前進度與下一步（接手先讀這節，2026-09-29）
+
+Linear 主卡 G8L-56 最上方的 CURRENT STATE 與本節一致；兩邊不一致時以 Git 存檔點為準。
+
+| 項目 | 狀態 | 位置 |
+|---|---|---|
+| Life Director V1.1（自主選擇 C、每日回顧、情緒 4 項） | 原始碼完成，38/38 PASS，未部署 | `feature/world-owned-life-director-v0` @ 11d58e36 |
+| 決策、憲章修訂 | 完成 | 本分支 §17.9、憲章「修訂紀錄」 |
+| 資料表建表腳本補回（F11） | In Review | G8L-76，`codex/project-schema-restore` @ 9ac2273f |
+| 測試服與守護程式放行 | 等 F 釋放部署租約 | G8L-75，`codex/test-server-isolation` @ 33d9fcd7 |
+| Native：M1 戰鬥、PA 穩定、收件匣、控制權 | 已推送，等合併與部署 | §19 |
+
+下一步依序：
+
+1. G8L-78 LD-1 資料庫轉接與常駐程式（可立即開始，只用隔離測試服）
+2. G8L-80 LD-3 路程成本資料查核（可立即開始）
+3. G8L-79 LD-2 共用掛機規則模組（動到 dashboard.mjs，需與 A／F 協調）
+4. G8L-81 LD-4 Aldric 測試服一日 live 驗收（等 LD-1 與 G8L-75）
