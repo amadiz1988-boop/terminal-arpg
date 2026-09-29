@@ -77,7 +77,8 @@ export function scoreMap({ option, baseLevel, experience, temperament = {}, moti
     parts.novelty = curiosity * (motive === 'EXPLORE' ? 0.6 : 0.25);
   }
   if (option.map === previousMap) parts.familiar = motive === 'EXPLORE' ? 0 : 0.1;
-  if (Number.isFinite(option.routeCost)) parts.distance = -Math.min(option.routeCost, 50) / 100;
+  // 20 per portal hop: one hop costs 0.05, about half a level of fit; capped at 10 hops.
+  if (Number.isFinite(option.routeCost)) parts.distance = -Math.min(option.routeCost, 200) / 400;
   const total = Object.values(parts).reduce((sum, v) => sum + v, 0);
   return { total: Math.round(total * 1000) / 1000, parts };
 }

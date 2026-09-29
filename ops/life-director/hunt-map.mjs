@@ -18,8 +18,28 @@
 
 export const HUNT_FIT_BELOW = 10;
 export const HUNT_FIT_ABOVE = 5;
+// One portal hop costs this much route cost; the release registry uses the
+// same scale (20 per edge), so both sources rank maps alike.
+export const ROUTE_COST_PER_HOP = 20;
+export const ROUTE_COST_UNREACHABLE = 200;
 
-export function huntOptionsFromCatalog(catalogRows, mapInfo, releaseRegistry = null) {
+// G8L-80: route cost must start from the resident's own save town. The
+// release registry's standardRouteCost starts from prontera for every map,
+// so a payon resident saw a geffen field as close as a payon field. Hops come
+// from the shared planner (map-route.mjs planWebRelocation), injected so this
+// module stays pure; no second route engine.
+export function homeRouteCosts({ graph, homeMap, maps, plan }) {
+  const out = new Map();
+  for (const map of maps ?? []) {
+    if (map === homeMap) { out.set(map, 0); continue; }
+    const result = plan(graph, homeMap, map);
+    out.set(map, Number.isSafeInteger(result?.hops) && result.route ? result.hops * ROUTE_COST_PER_HOP : ROUTE_COST_UNREACHABLE);
+  }
+  return out;
+}
+
+// homeCosts (from homeRouteCosts) wins over the registry's prontera-based cost.
+export function huntOptionsFromCatalog(catalogRows, mapInfo, releaseRegistry = null, homeCosts = null) {
   const rows = catalogRows instanceof Map ? [...catalogRows.values()] : [...(catalogRows ?? [])];
   const summaries = mapInfo?.maps ?? {};
   const routeCost = new Map((releaseRegistry?.maps ?? [])
@@ -35,7 +55,7 @@ export function huntOptionsFromCatalog(catalogRows, mapInfo, releaseRegistry = n
       levelRange: { min: range.min, max: range.max },
       landing: { x: row.landing.x, y: row.landing.y },
       dungeon: Boolean(summary?.dungeon),
-      routeCost: routeCost.get(row.map) ?? null,
+      routeCost: homeCosts?.get(row.map) ?? routeCost.get(row.map) ?? null,
     });
   }
   return out;

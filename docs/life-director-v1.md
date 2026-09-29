@@ -74,6 +74,8 @@ Hidden values: temperament and mood numbers never reach the LLM, the diary table
 
 Map choice happens only when a HUNT starts, resumes after a break or recovers from death; never mid-hunt. A re-chosen map ends the old farm session through stop_farm only when the PA farm target (`live.farmMap`) differs.
 
+Route cost (G8L-80): the release registry's `standardRouteCost` is measured from prontera for every map, so it cannot tell a resident which maps are near its home. The worker computes `homeRouteCosts` from the resident's save town with the shared planner `map-route.mjs` `planWebRelocation` over the live warp graph (20 per portal hop, 200 when unreachable) and passes it to `huntOptionsFromCatalog`; the registry value is only a fallback. `scoreMap` weighs 0.05 per hop, capped at 10 hops. Checked on real data (map-info, release registry, Native npc warps): a level 40 payon resident now ranks pay_fild09 and pay_fild04 first; a bold one may still travel for a closer level fit.
+
 ## Test
 
-`node scripts/test-life-director-v1.mjs` (38 checks).
+`node scripts/test-life-director-v1.mjs` (40 checks).

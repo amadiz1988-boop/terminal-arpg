@@ -6,7 +6,8 @@ import { commandInsertSql, decisionInsertSql, diaryInsertSql, escapeSql, inboxRe
 import { runTick } from '../ops/life-director/worker.mjs';
 import { GENESIS_VERSION, TRAITS, generateGenesis, personaStyle, personalizeConfig } from '../ops/life-director/genesis.mjs';
 import { createDeepSeekProvider } from '../ops/life-director/providers/deepseek.mjs';
-import { huntOptionsFromCatalog, selectHuntMap } from '../ops/life-director/hunt-map.mjs';
+import { homeRouteCosts, huntOptionsFromCatalog, selectHuntMap } from '../ops/life-director/hunt-map.mjs';
+import { scoreMap } from '../ops/life-director/experience.mjs';
 import { MOOD_DEFS, effectiveTemperament, initialMood, moodEffects, moodWords, reconcileMood } from '../ops/life-director/mood.mjs';
 import { motiveConfig, reflectDay, ruleDayPlan } from '../ops/life-director/day-plan.mjs';
 import { buildDayFacts } from '../ops/life-director/day-facts.mjs';
@@ -624,6 +625,35 @@ await check('diary SQL keeps facts and plan, escapes text and rejects unknown so
   assert.ok(sql.startsWith('INSERT IGNORE INTO life_director_diary'));
   assert.ok(sql.includes("今天\\'很好\\'") && sql.includes('"motive":"REST"'));
   assert.throws(() => diaryInsertSql({ charId: 7, day: 10, diary: { text: 'x', source: 'OTHER' } }), /diary.source/);
+});
+
+await check('route cost starts from the resident home town through the shared planner (G8L-80)', () => {
+  const fakePlan = (graph, from, to) => (graph[from]?.[to] ? { route: [{ map: from }, { map: to }], hops: graph[from][to] } : { route: null, reason: 'no_direct_route' });
+  const graph = { payon: { pay_fild04: 3, gef_fild02: 6 } };
+  const costs = homeRouteCosts({ graph, homeMap: 'payon', maps: ['pay_fild04', 'gef_fild02', 'payon', 'far_away'], plan: fakePlan });
+  assert.equal(costs.get('pay_fild04'), 60);
+  assert.equal(costs.get('gef_fild02'), 120);
+  assert.equal(costs.get('payon'), 0);
+  assert.equal(costs.get('far_away'), 200);
+  const rows = new Map([
+    ['pay_fild04', { map: 'pay_fild04', kind: 'farm', farmSelectionAvailable: true, landing: { x: 1, y: 1 } }],
+    ['gef_fild02', { map: 'gef_fild02', kind: 'farm', farmSelectionAvailable: true, landing: { x: 2, y: 2 } }],
+  ]);
+  const info = { maps: { pay_fild04: { levelRange: { min: 34, max: 38 } }, gef_fild02: { levelRange: { min: 34, max: 38 } } } };
+  const registry = { maps: [{ map: 'pay_fild04', standardRouteCost: 60 }, { map: 'gef_fild02', standardRouteCost: 60 }] };
+  const opts = huntOptionsFromCatalog(rows, info, registry, costs);
+  assert.deepEqual(opts.map((o) => o.routeCost), [60, 120]);
+  const s = { dayPlan: null, experience: {}, genesis: { temperament: T5() }, mood: null };
+  assert.equal(chooseHuntTarget(s, { live: { baseLevel: 40 }, huntOptions: opts }).choice.map, 'pay_fild04');
+  const prontera = huntOptionsFromCatalog(rows, info, registry);
+  assert.deepEqual(prontera.map((o) => o.routeCost), [60, 60]);
+});
+
+await check('distance weighs against level fit without capping early', () => {
+  const opt = (routeCost) => ({ map: 'm', levelRange: { min: 37, max: 37 }, landing: { x: 1, y: 1 }, dungeon: false, routeCost });
+  const at = (c) => scoreMap({ option: opt(c), baseLevel: 40, experience: {}, temperament: T5() }).parts.distance;
+  assert.ok(at(20) > at(60) && at(60) > at(160));
+  assert.equal(at(1000), at(200));
 });
 
 console.log(`LIFE_DIRECTOR_V1_PASS checks=${passes}`);
