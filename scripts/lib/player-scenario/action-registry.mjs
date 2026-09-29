@@ -12,15 +12,24 @@ const definitions = [
   ['combat_log_load', 'combat_state_visible', '戰鬥紀錄', 'readOnly', '/api/events?interest=combat', 'bounded Event Ledger window is available', 'EVENT_LEDGER'],
   ['farm_stats_load', 'farm_stats_load', '掛機統計', 'readOnly', '/api/state?view=full', 'farm state projection is available', 'PA_STATE'],
   ['supply_return', 'supply_return', '補給流程', 'readOnly', '/api/state?view=full', 'supply pause, save-point return, service, route-back and combat resume', 'RECONCILE'],
+  ['merchant_buy', 'merchant_buy', '城鎮服務', 'mutation', '/api/ro/agents/:charId/ownership/commands', 'CONFIRMED receipt plus /api/merchant readback', 'RECONCILE'],
+  ['merchant_sell', 'merchant_sell', '城鎮服務', 'mutation', '/api/ro/agents/:charId/ownership/commands', 'CONFIRMED receipt plus exact inventory identity plus /api/merchant readback', 'RECONCILE'],
+  ['storage_deposit', 'storage_deposit', '城鎮服務', 'mutation', '/api/ro/agents/:charId/ownership/commands', 'Native contract parity plus receipt plus storage readback', 'RECONCILE'],
+  ['storage_withdraw', 'storage_withdraw', '城鎮服務', 'mutation', '/api/ro/agents/:charId/ownership/commands', 'Native contract parity plus receipt plus storage readback', 'RECONCILE'],
+  ['refine_item', 'refine_item', '城鎮服務', 'mutation', '/api/ro/agents/:charId/ownership/commands', 'Native contract parity plus receipt plus inventory readback', 'RECONCILE'],
 ];
+
+const customLabels = Object.freeze({
+  farm_stats_load: '載入掛機統計', supply_return: '補給返程',
+  merchant_buy: '商店買入', merchant_sell: '商店販售',
+  storage_deposit: '倉庫存入', storage_withdraw: '倉庫領出', refine_item: '精煉裝備',
+});
 
 export const ACTION_REGISTRY = Object.freeze(Object.fromEntries(definitions.map(([
   actionKey, labelKey, category, mutation, endpoint, successCondition, terminalLayer,
 ]) => [actionKey, Object.freeze({
   actionKey,
-  zhTWLabel: labelKey === 'farm_stats_load' ? '載入掛機統計'
-    : labelKey === 'supply_return' ? '補給返程'
-      : actionLabel(labelKey),
+  zhTWLabel: customLabels[labelKey] ?? actionLabel(labelKey),
   category,
   mutation,
   readOnly: mutation === 'readOnly',
