@@ -371,3 +371,25 @@ Assessment: the videos show nothing the vendor text does not claim, and nothing 
 ### 10.3 Rules for use
 
 Cite a row here as "vendor claim, ronovelty.com, 2026-09-29" when it motivates a requirement. Before any implementation, the requirement still passes PRE_IMPLEMENTATION_REUSE_GATE against rAthena source, Project Last-Good and the open-source floors in sections 2 to 6. Do not purchase, decompile or copy any product without a separate Project Control decision and license review.
+
+## 11. Fake player ecosystem survey (2026-09-29)
+
+```text
+QUESTION = Is there an open-source implementation closer to the Shakto Fake Players feature set than Population Engine?
+ANSWER = NO. Population Engine remains the only lawful, source-available and feature-complete reference.
+MODE = EVALUATION_ONLY (no implementation authorized by this survey)
+```
+
+| Source | Verified facts | Classification |
+|---|---|---|
+| YlenXWalker/Population-Engine (https://github.com/YlenXWalker/Population-Engine) | Public, GPL-3.0, single branch main, 5 commits, head a191b70c "fix build in linux" 2026-05-28. The 2026 forum statement that the GitHub repository is private is outdated. | ADOPT_PATTERN. This head is exactly the vendored base in Flux159/ragnarokoffline.app, so sections 2.1 to 2.9 already cover the latest upstream; track upstream here for future changes. |
+| Flux159/ragnarokoffline.app third-party/population-engine (2677ba6a) | Upstream plus RAGNAROKMAC changes: recruitable companions, demand-driven spawning, density setting, virtual ammunition, appearance and naming fixes. | ADOPT_PATTERN; already mined in section 2. |
+| lnfernu/Frankenstein-Ro (https://github.com/lnfernu/Frankenstein-Ro, head 4ecc37ee) | GPL-3.0. README describes an experimental Fake Player system inspired by OfflineRO, disabled by default and enabled through npc/re/mobs/cust_wsm.txt. That file is 290 lines of permanent monster spawns that use player-look monster IDs (for example Anya 20022, Cenia 20024, Nano 2551, Lando 20021, Knight Arms 20826) on fields and dungeons. | REFERENCE_ONLY. Lowest-cost crowd illusion with monsters; no shell, chat, party or life behavior. |
+| OfflineRO Pre-Renewal Pack (https://ragnarokoffline.github.io/) | Search results mention fake-player related files. Frankenstein-Ro names OfflineRO as its inspiration. Contents and license were not opened. | UNVERIFIED, expected to be the same monster-spawn approach. Open and license-check before any citation. |
+| Zell [SCRIPT COMMAND] Fake Player (https://rathena.org/board/topic/120751-release-script-command-fake-player/) | Forum post 2019-08-26 adding a fakeplayer(...) script command that creates a fake player and returns its GID; 2019-09-01 follow-up fakeplayercommand.txt wrapper. No GitHub repository confirmed; license unknown. | NOT_APPLICABLE. Spawn only, no AI; Project PA shell already exceeds it. |
+| rAthena forum topic 69703 (about setting a fake player online) | Historical discussion of reusing the login path (clif_parse_WantToConnection); current rAthena requires building and maintaining map_session_data directly. | NOT_APPLICABLE; historical background solved by the PA fd=0 shell. |
+| dastgirp/HPM-Plugins, Hercules forum topic 21970, Hercules Plugin Manager wiki | No autonomous fake-player plugin found; forum thread is about appearing AFK; HPM plugins are Hercules-only C sources. The @autoattack plugin controls a real logged-in character. | NOT_APPLICABLE (Hercules plugin API is not rAthena). |
+| hendra814 GitHub | Only rathena-1 (GPL-3.0 fork, 2024-06), my-script and ROenglishRE. No standalone fake-player project. | NOT_APPLICABLE. |
+| GitHub repository search "fake player rathena", "fakeplayer ragnarok" | No results. | Search exhausted for repositories; Hercules-specific repository search was not run. |
+
+Shakto-only behaviors with no open-source implementation found: weekday and weekend population time curves, intent-matched chat replies with placeholders and typing delay, and staged spawning on empty maps before fan-out (section 10.4). These remain Project design work on top of the PA shell and the Population Engine patterns.

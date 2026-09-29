@@ -154,6 +154,12 @@
 | [Population Engine vendored delta](https://github.com/Flux159/ragnarokoffline.app/tree/2677ba6a24c2112118b16a4f881fa28631cf8996/third-party/population-engine) | GPL-3.0 | 2026-09-25 | rAthena map-server / C++ + YAML | fd=0 shell lifecycle（已吸收）、party companion、town life、data-driven skill policy、demand-driven population cost | 否 / pattern | 中 / upstream 有 CI build 與手動驗收紀錄 | patch 針對 Flux159 fork；無 supply、quest、自主跨圖、persistence | MEDIUM | B / ADOPT_PATTERN |
 | [AzzyAI-RE](https://github.com/AoShinRO/AzzyAI-RE) | Unknown（只允許原樣散布） | 2026-05-17 | RO client Lua（homunculus/mercenary） | per-monster tactic vector、owner-relative bounds pattern | 否 / reference | 低 / coverage【資料不足，無法確認】 | client-side，禁止抄碼 | HIGH | C / REFERENCE_ONLY |
 | [ronovelty.com Shakto paid mods](https://ronovelty.com/) | Commercial closed source | 2026 | rAthena source mods（付費，未取得原始碼） | Autoattack V2、Autosupport、Fake Players 功能清單，作 M1 / Party Support / population 規格缺口比對 | 否 / reference | 無法評估 / 只有賣方宣稱 | 閉源付費，禁止購買、反編譯或抄碼 | PROHIBITIVE | C / REFERENCE_ONLY |
+| [YlenXWalker/Population-Engine](https://github.com/YlenXWalker/Population-Engine) | GPL-3.0 | 2026-05-28 | rAthena map-server / C++ + YAML（上游） | Population Engine 上游，head a191b70 與 vendored 版本相同 | 否 / pattern | 中 / coverage【資料不足，無法確認】 | 追上游時以此為準 | MEDIUM | B / ADOPT_PATTERN |
+| [Frankenstein-Ro Fake Player](https://github.com/lnfernu/Frankenstein-Ro) | GPL-3.0 | 2026-09-06 | rAthena NPC script（monster spawn） | 用外觀像玩家的怪物營造人潮 | 否 / reference | 低 / 無 AI | 只有怪物 spawn，沒有角色殼或生活行為 | LOW | C / REFERENCE_ONLY |
+| [OfflineRO Pre-Renewal Pack](https://ragnarokoffline.github.io/) | Unknown | 未知 | 未驗證 | 可能的 fake-player 檔案 | 否 | 未驗證 | 未開檔、授權不明 | HIGH | D / REFERENCE_ONLY |
+| [Zell Fake Player script command](https://rathena.org/board/topic/120751-release-script-command-fake-player/) | Unknown | 2019-09-01 | rAthena script command | 生成假玩家並回傳 GID | 否 | 低 / 無 AI | 授權不明、2019 年代 API | HIGH | D / REJECT |
+
+2026-09-29 fake player 生態評估：沒有比 Population Engine 更完整的開源實作；詳見 `docs/reference-mining/topics/oss-autonomous-character-capabilities.md` 第 11 節。
 
 2026-09-28 增量更新（`OSS_AUTONOMOUS_CHARACTER_CAPABILITIES`）：上述三筆的原始碼、鎖定 commit、授權與能力歸屬見
 `docs/reference-mining/topics/oss-autonomous-character-capabilities.md` 與
