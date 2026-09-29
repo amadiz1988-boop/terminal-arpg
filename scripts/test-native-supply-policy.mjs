@@ -19,8 +19,16 @@ for (const path of [
 
 const config = defaultCanonicalConfig();
 const policy = nativeSupplyPolicy(config);
+// G8L-93: consumable Supply is mandatory. The stored default supply.enabled is
+// false, yet the projected policy must still fire the buy trigger; the stored
+// toggle only gates weight/slot maintenance.
 assert.deepEqual([policy.enabled, policy.storageEnabled, policy.sellEnabled, policy.buyEnabled],
-  [false, true, true, true]);
+  [true, false, false, true]);
+assert.deepEqual(policy.buyRules, [{ itemId: 501, minAmount: 20, maxAmount: 100 }]);
+config.supply.enabled = true;
+assert.deepEqual([nativeSupplyPolicy(config).storageEnabled, nativeSupplyPolicy(config).sellEnabled],
+  [true, true]);
+config.supply.enabled = false;
 assert.equal(policy.weightTriggerPercent, 75);
 assert.equal(policy.inventorySlotTrigger, 99);
 assert.deepEqual(policy.itemRules[0], { itemId: 0, keepAmount: 0, storage: true, sell: false });
@@ -45,7 +53,7 @@ config.supply.services.sell.enabled = false;
 config.supply.services.buy.enabled = false;
 const disabledServices = nativeSupplyPolicy(config);
 assert.deepEqual([disabledServices.enabled, disabledServices.storageEnabled,
-  disabledServices.sellEnabled, disabledServices.buyEnabled], [true, false, false, false]);
+  disabledServices.sellEnabled, disabledServices.buyEnabled], [true, false, false, true]);
 assert.deepEqual(disabledServices.buyRules.map((row) => row.itemId), [501]);
 config.supply.services.buy.enabled = 'false';
 assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
@@ -55,4 +63,4 @@ assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
 config.supply.itemRules.pop();
 config.supply.services.buy.rules[0].maxAmount = 0;
 assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
-console.log('NATIVE_SUPPLY_POLICY_SOURCE_PASS cases=14');
+console.log('NATIVE_SUPPLY_POLICY_SOURCE_PASS cases=17');

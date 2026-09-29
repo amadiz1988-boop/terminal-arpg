@@ -128,6 +128,30 @@ AUTO_STORAGE = OUTSIDE_M1
 
 補給耗盡觸發只涵蓋實際消耗的 HP／SP 物品及現行 M1 runtime 已支援的技能必需消耗物；蒼蠅翅膀、蝴蝶翅膀、箭矢、子彈均排除。缺少必要相容彈藥屬於合法性／可用性阻擋，不建立彈藥耗盡補貨循環。背包滿格或重量阻擋保持安全、可恢復、無隔離與有界重試；不得自動觸發 M1 存倉或販售。切換掛機地圖的權威補給預檢保留，僅檢查現行 M1 支援的戰鬥延續消耗物與安全條件。
 
+### AUTO_FARM 補給觸發（G8L-93）
+
+```text
+M1_AUTO_FARM_SUPPLY_TRIGGER_V1 = CANONICAL / ACTIVE（2026-09-29，G8L-93）
+SUPPLY_MANDATORY_FOR_AUTO_FARM = YES
+BUTTERFLY_WING = BUILT_IN / ALWAYS_AVAILABLE / NON_CONSUMABLE / WEIGHT_0
+NO_BUTTERFLY_WING_STATE = DOES_NOT_EXIST
+SUPPLY_REQUIRED_TRUE_NO_NEW_TARGET = TRUE
+SUPPLY_REQUIRED_TRUE_BUTTERFLY_WING_STARTS = TRUE
+BUTTERFLY_WING_CONSUMPTION = 0
+BUTTERFLY_WING_WEIGHT_CHECK = N/A
+SUPPLY_COMPLETE_BEFORE_FARM_RESUME = TRUE
+DEATH_CAUSED_BY_MISSED_SUPPLY_TRIGGER = 0
+```
+
+蝴蝶翅膀是補給流程的內建能力：永遠可用、不消耗、無重量，不存在「沒有蝴蝶翅膀」的狀態。補給判定不讀取蝴蝶翅膀數量，也不讀取角色重量。掛機角色不得因沒有補品而繼續戰鬥到死；消耗品補給對 `AUTO_FARM` 為必備能力，玩家設定中的「啟用自動補給」與「採購」不能關閉它。儲存的 `supply.enabled` 只影響重量／格數的存倉與販售維護，該部分仍依上方現行 M1 決策處理。
+
+`SUPPLY_REQUIRED` 成立條件是任一採購規則的權威背包數量嚴格低於 `minAmount`（且低於 `maxAmount`）。數量等於 `minAmount` 時不觸發，`minAmount - 1` 是第一個觸發數量，`minAmount = 0` 永不觸發。預設規則為紅藥水 501，`minAmount 20`、`maxAmount 100`。門檻來源是 Native `m1_buy_due`／`m1_supply_required`（`persistent_agent_m1_supply_policy.hpp`），Web 端由 `nativeSupplyPolicy` 投影角色設定。
+
+判定成立的同一個掛機週期內依序執行：停止新戰鬥 → 蝴蝶翅膀回 Saved Town → 城內補給 → 權威背包驗證 → 返回原掛機地圖 → 恢復 `AUTO_FARM`。掛機開始後的防抖時間只適用重量／格數維護，不延後消耗品補給。補給完成前不得重新接怪。Worker 不得自行推導「沒有蝴蝶翅膀」「安全撤退」或以 `GOAL_BLOCKED` 取代補給的流程；Saved Town 或服務不可用時沿用上方既有的 `SUPPLY_HOME_REQUIRED` 與安全阻擋規則。
+
+驗證工具：Native `tools/pa-command-contract/Test-M1SupplyAlignment.ps1`（門檻單元測試與原始碼契約），Web `scripts/test-native-supply-policy.mjs`、`scripts/test-auto-farm-supply-trigger.mjs`，歷史日誌以 `node scripts/auto-farm-validation.mjs --profile replay-log --log <map.out.log> --char <cid> --supply-policy <json>` 檢查上述六項 invariant。
+
+
 ## M1 設定與 Fly Wing 拒絕
 
 玩家設定區順序為：1 掛機、2 戰鬥、3 技能、4 HP / SP、5 補給、6 蒼蠅翅膀、7 蝴蝶翅膀 / 回城、8 恢復、9 進階 / 尚未支援；不加入玩家 Navigation 區。每個設定須可追溯 `OPENKORE_FILE`、`OPENKORE_SYMBOL`、`OPENKORE_CONFIG`、`OPENKORE_DEFAULT`、`OPENKORE_BEHAVIOR`、`GI_RUNTIME_MAPPING`、`UI_CONTROL`、`UI_STATE`。`UI_ENABLEMENT <= RUNTIME_CAPABILITY`，`ENABLED_UI_NO_OP_COUNT=0`；執行尚未接通的控制須停用或唯讀。

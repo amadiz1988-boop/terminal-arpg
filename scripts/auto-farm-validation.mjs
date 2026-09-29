@@ -33,14 +33,14 @@ export function parseArgs(argv) {
     retryFailed: null, provision: false, soakMs: null, observeMs: null, deathMap: null, crossMapTarget: null,
     sweepProfile: 'smoke', sweepLimit: 4, runtimeRoot: process.env.RO_RUNTIME_ROOT ?? DEFAULT_RUNTIME_ROOT,
     nativeRoot: process.env.RO_RATHENA_ROOT ?? null, allowChar: false, pollMs: 750, keepRunning: false,
-    supplyFixture: null, supplyFailureFixture: null, log: null, char: null, help: false };
+    supplyFixture: null, supplyFailureFixture: null, log: null, char: null, supplyPolicy: null, help: false };
   const values = { '--profile': 'profile', '--scenario': 'scenario', '--origin': 'origin', '--credentials': 'credentials',
     '--out': 'out', '--seed': 'seed', '--steps': 'steps', '--replay': 'replay', '--resume': 'resume',
     '--retry-failed': 'retryFailed', '--soak-ms': 'soakMs', '--observe-ms': 'observeMs', '--death-map': 'deathMap',
     '--cross-map-target': 'crossMapTarget', '--sweep-profile': 'sweepProfile', '--sweep-limit': 'sweepLimit',
     '--runtime-root': 'runtimeRoot', '--native-root': 'nativeRoot', '--poll-ms': 'pollMs',
     '--supply-fixture': 'supplyFixture', '--supply-failure-fixture': 'supplyFailureFixture', '--log': 'log',
-    '--char': 'char' };
+    '--char': 'char', '--supply-policy': 'supplyPolicy' };
   const flags = { '--execute': 'execute', '--json': 'json', '--markdown': 'markdown', '--shrink': 'shrink',
     '--provision': 'provision', '--allow-char': 'allowChar', '--keep-running': 'keepRunning', '--help': 'help' };
   for (let index = 0; index < argv.length; index += 1) {
@@ -74,7 +74,7 @@ export function helpText() {
     '         --resume <artifact> --retry-failed <artifact> --soak-ms <ms> --observe-ms <ms>',
     '         --death-map <map> --cross-map-target <map> --sweep-profile smoke|full --sweep-limit <n>',
     '         --out <dir> --json --markdown --origin <url>',
-    'Offline: --profile replay-log --log <map.out.log> --char <cid>  (read-only historical replay)',
+    'Offline: --profile replay-log --log <map.out.log> --char <cid> [--supply-policy <json>]  (read-only historical replay)',
   ].join('\n');
 }
 
@@ -193,7 +193,9 @@ export async function main(argv = process.argv.slice(2)) {
     const policy = await loadFarmPolicy(options.nativeRoot ?? undefined);
     run.policy = policy.available ? { engagement: policy.engagement, supply: policy.supply, sources: policy.sources } : policy;
     run.testCharacter = { charId: options.char, mode: 'HISTORICAL_REPLAY', log: options.log };
-    run.scenarios.push(replayNativeLog({ path: options.log, charId: options.char, policy }));
+    // --supply-policy: the supplyPolicy JSON of the start_farm payload that governed the log window.
+    const supplyPolicy = options.supplyPolicy ? JSON.parse(readFileSync(options.supplyPolicy, 'utf8')) : null;
+    run.scenarios.push(replayNativeLog({ path: options.log, charId: options.char, policy, supplyPolicy }));
     return writeRun(run, options, ledger);
   }
   if (options.provision) {
