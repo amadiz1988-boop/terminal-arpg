@@ -40,10 +40,40 @@ Genesis effects at V1 (neutral 0.5 equals the base config): sociability shortens
 
 - MariaDB adapter and process loop (reads live status, ledger, inbox, control authority, Discord link; writes through store.mjs).
 - Canonical farm rules: start_farm must use the Dashboard `buildCanonicalFarmRules` output (supply policy, skills); V1 takes a prebuilt profile.
-- LLM provider selection and budget.
+- LLM provider: DeepSeek chosen (providers/deepseek.mjs); daily reflection provider instance and budget wiring belong to the process loop.
 - First resident account (gi_resident_001 series), profile and live acceptance.
+- Motive REST / SOCIALIZE change rhythm only (break timing and length); QUEST and trade motives wait for their executors.
+- Background, early memory seeds, more temperament traits and learned disposition drift remain TBD (player-agency roadmap section 61).
+
+## Autonomy V1.1: decision C (2026-09-29)
+
+A resident chooses what to do from its own parameters, not from a fixed level table and not at random.
+
+Three layers:
+
+1. Legal window (fixed): `hunt-map.mjs` `legalHuntOptions`. Only farm-selectable maps with a safe landing from the shared world-map teleport catalog, within level - 10 to level + 5. Nothing outside it can be chosen.
+2. Lived experience (per character): `experience.mjs`. Ledger facts (MONSTER_KILL, LOOT_ACQUIRED, PLAYER_DEATH) and actual farming time build a per-map record. `scoreMap` ranks legal maps by level fit, kill and loot rates, deaths weighted by (1 - risk), novelty weighted by curiosity, familiarity and route cost, with today's motive.
+3. Daily intent: `day-plan.mjs` `reflectDay`. Once per game day (Asia/Taipei) ONE LLM call receives the character's temperament words, mood words, numbered day facts and the legal options, and returns `{"diary","facts","tomorrow":{"motive","maps","reason"}}`.
+
+What the LLM output controls:
+
+| Field | Effect |
+|---|---|
+| diary, facts | stored in `life_director_diary`; no action |
+| tomorrow.motive | LEVEL_UP, EARN_ZENY, EXPLORE weight map ranking; REST, SOCIALIZE shorten the time before a break and lengthen it (`motiveConfig`) |
+| tomorrow.maps | preferred hunt maps in order; the first one still legal at HUNT start is used (`HUNT_MAP_BY:DAY_PLAN`) |
+| tomorrow.reason | intent text; next day's facts quote it as intent, never as fact |
+
+The LLM never sends commands, coordinates, farm rules or numbers. Life Director turns the plan into the same PA actions as before. Checks: motive must be one of five codes, maps are filtered to the legal list and re-checked at HUNT start, the diary must cite fact ids and every number, map code and known name must come from the facts (`day-facts.mjs` `checkDiary`). A bad diary falls back to the factual diary and a bad plan falls back to `ruleDayPlan`, independently. Caps: the reflection counts toward the dialogue global and per-resident daily caps; temperature 0.3.
+
+Rule plan (no LLM, over cap, error): motive from temperament and mood only, maps from experience ranking; no random or seeded variation.
+
+Mood (`mood.mjs`, MEDIUM time scale): stress, confidence, loneliness, socialDesire. Reconciled once per day from the day summary (drift 30 % back to a temperament baseline, change capped at 0.2 per day, bounded 0.05 to 0.95). Mood never changes temperament; it nudges today's decisions through `effectiveTemperament` (risk) and `moodEffects` (rest, social). Extension point: add one entry to `MOOD_DEFS` (key, baseline, daily, words, effects); no other code changes.
+
+Hidden values: temperament and mood numbers never reach the LLM, the diary table, decision records or player UI; the LLM receives words (`temperamentWords`, `moodWords`).
+
+Map choice happens only when a HUNT starts, resumes after a break or recovers from death; never mid-hunt. A re-chosen map ends the old farm session through stop_farm only when the PA farm target (`live.farmMap`) differs.
 
 ## Test
 
-`node scripts/test-life-director-v1.mjs` (20 checks).
-
+`node scripts/test-life-director-v1.mjs` (38 checks).

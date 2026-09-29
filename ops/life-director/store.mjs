@@ -49,3 +49,13 @@ export function inboxReadSql(charId, accountId, afterId, limit = 20) {
     `ORDER BY inbox_id LIMIT ${Math.min(uint(limit, 'limit'), 50)};`;
 }
 
+// One diary per resident per game day (idempotent). The text is narrative;
+// facts_json keeps the numbered facts it was checked against, so every diary
+// stays traceable to Event Ledger facts. plan_json is intent, never fact.
+export function diaryInsertSql({ charId, day, diary, facts, plan }) {
+  if (!['LLM', 'FACTUAL'].includes(diary?.source)) throw new TypeError('diary.source');
+  return `INSERT IGNORE INTO life_director_diary (char_id,game_day,diary_text,diary_source,cited_fact_ids,facts_json,plan_json,created_at) VALUES (` +
+    `${uint(charId, 'charId')},${uint(day, 'day')},'${escapeSql(String(diary.text).slice(0, 400))}','${diary.source}',` +
+    `'${escapeSql((diary.factIds ?? []).join(',').slice(0, 255))}','${escapeSql(JSON.stringify(facts ?? []))}',` +
+    `'${escapeSql(JSON.stringify(plan ?? null))}',CURRENT_TIMESTAMP(3));`;
+}

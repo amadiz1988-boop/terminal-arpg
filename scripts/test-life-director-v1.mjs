@@ -1,11 +1,15 @@
 // Life Director V1 deterministic tests. No database, network or runtime.
 import assert from 'node:assert/strict';
-import { DEFAULT_CONFIG, Outcome, decide, initialState } from '../ops/life-director/policy.mjs';
+import { DEFAULT_CONFIG, Outcome, chooseHuntTarget, decide, initialState } from '../ops/life-director/policy.mjs';
 import { DEFAULT_LIMITS, composeReply, planReply, sanitizeReply, wantsReply } from '../ops/life-director/dialogue.mjs';
-import { commandInsertSql, decisionInsertSql, escapeSql, inboxReadSql, stateCasUpdateSql } from '../ops/life-director/store.mjs';
+import { commandInsertSql, decisionInsertSql, diaryInsertSql, escapeSql, inboxReadSql, stateCasUpdateSql } from '../ops/life-director/store.mjs';
 import { runTick } from '../ops/life-director/worker.mjs';
 import { GENESIS_VERSION, TRAITS, generateGenesis, personaStyle, personalizeConfig } from '../ops/life-director/genesis.mjs';
 import { createDeepSeekProvider } from '../ops/life-director/providers/deepseek.mjs';
+import { huntOptionsFromCatalog, selectHuntMap } from '../ops/life-director/hunt-map.mjs';
+import { MOOD_DEFS, effectiveTemperament, initialMood, moodEffects, moodWords, reconcileMood } from '../ops/life-director/mood.mjs';
+import { motiveConfig, reflectDay, ruleDayPlan } from '../ops/life-director/day-plan.mjs';
+import { buildDayFacts } from '../ops/life-director/day-facts.mjs';
 
 let passes = 0;
 async function check(name, fn) {
@@ -373,6 +377,253 @@ await check('DeepSeek provider sends an OpenAI-compatible request and never leak
   const reply = await composeReply({ plan: { mode: 'LLM' }, provider: failing, persona: { name: 'R' }, facts: [], message: { text: '你好', senderName: 'B' } });
   assert.equal(reply.source, 'TEMPLATE');
   assert.throws(() => createDeepSeekProvider({ apiKey: 'k', baseUrl: 'http://x' }), /HTTPS/);
+});
+
+const OPTIONS = Object.freeze([
+  { map: 'pay_dun00', levelRange: { min: 17, max: 30 }, landing: { x: 21, y: 183 }, dungeon: true, routeCost: 5 },
+  { map: 'pay_fild04', levelRange: { min: 30, max: 37 }, landing: { x: 348, y: 333 }, dungeon: false, routeCost: 3 },
+  { map: 'pay_dun01', levelRange: { min: 34, max: 53 }, landing: { x: 19, y: 33 }, dungeon: true, routeCost: 6 },
+  { map: 'prt_fild08', levelRange: { min: 1, max: 8 }, landing: { x: 180, y: 360 }, dungeon: false, routeCost: 1 },
+]);
+const T5 = (over = {}) => ({ sociability: 0.5, risk: 0.5, diligence: 0.5, curiosity: 0.5, sensitivity: 0.5, ...over });
+
+await check('hunt map fits the level and ignores maps that are too weak or too strong', () => {
+  const r = selectHuntMap({ baseLevel: 40, options: OPTIONS, temperament: T5() });
+  assert.equal(r.choice.map, 'pay_fild04');
+  assert.deepEqual(r.choice.anchor, { x: 348, y: 333 });
+  assert.ok(r.reasons.includes('HUNT_MAP_LEVEL_FIT'));
+  assert.equal(selectHuntMap({ baseLevel: 90, options: OPTIONS }).choice, null);
+  assert.deepEqual(selectHuntMap({ baseLevel: 90, options: OPTIONS }).reasons, ['HUNT_MAP_NO_LEVEL_FIT']);
+  assert.equal(selectHuntMap({ baseLevel: 0, options: OPTIONS }).choice, null);
+});
+
+await check('risk shifts the level preference; cautious residents avoid dungeons', () => {
+  const bold = selectHuntMap({ baseLevel: 40, options: OPTIONS, temperament: T5({ risk: 0.95 }) });
+  assert.equal(bold.choice.map, 'pay_dun01');
+  const pair = [
+    { map: 'x_dun', levelRange: { min: 15, max: 21 }, landing: { x: 1, y: 1 }, dungeon: true, routeCost: 1 },
+    { map: 'x_fild', levelRange: { min: 17, max: 22 }, landing: { x: 2, y: 2 }, dungeon: false, routeCost: 1 },
+  ];
+  assert.equal(selectHuntMap({ baseLevel: 22, options: pair, temperament: T5({ risk: 0.34 }) }).choice.map, 'x_fild');
+  assert.equal(selectHuntMap({ baseLevel: 22, options: pair, temperament: T5({ risk: 0.36 }) }).choice.map, 'x_dun');
+});
+
+await check('ties keep the previous map unless the resident is curious; result is deterministic', () => {
+  const tie = [
+    { map: 'a_fild', levelRange: { min: 36, max: 38 }, landing: { x: 1, y: 1 }, dungeon: false, routeCost: 5 },
+    { map: 'b_fild', levelRange: { min: 36, max: 38 }, landing: { x: 2, y: 2 }, dungeon: false, routeCost: 5 },
+  ];
+  assert.equal(selectHuntMap({ baseLevel: 40, options: tie, previousMap: 'b_fild' }).choice.map, 'b_fild');
+  assert.equal(selectHuntMap({ baseLevel: 40, options: tie, previousMap: 'b_fild', temperament: T5({ curiosity: 0.9 }) }).choice.map, 'a_fild');
+  assert.equal(selectHuntMap({ baseLevel: 40, options: [...tie].reverse() }).choice.map, 'a_fild');
+});
+
+await check('catalog projection keeps only farm-selectable maps with landing and level data', () => {
+  const rows = new Map([
+    ['pay_fild04', { map: 'pay_fild04', kind: 'farm', farmSelectionAvailable: true, landing: { x: 348, y: 333, source: 's' } }],
+    ['gef_fild13', { map: 'gef_fild13', kind: 'farm', farmSelectionAvailable: false, landing: { x: 1, y: 1 } }],
+    ['payon', { map: 'payon', kind: 'town', farmSelectionAvailable: false, landing: { x: 1, y: 1 } }],
+    ['nolanding', { map: 'nolanding', kind: 'farm', farmSelectionAvailable: true, landing: null }],
+  ]);
+  const opts = huntOptionsFromCatalog(rows, { maps: { pay_fild04: { levelRange: { min: 30, max: 37 }, dungeon: false } } },
+    { maps: [{ map: 'pay_fild04', standardRouteCost: 3 }] });
+  assert.deepEqual(opts, [{ map: 'pay_fild04', levelRange: { min: 30, max: 37 }, landing: { x: 348, y: 333 }, dungeon: false, routeCost: 3 }]);
+});
+
+await check('resident hunts a level-fit map and re-chooses only after death recovery, never mid-hunt', async () => {
+  const w = makeWorld();
+  w.ch.baseLevel = 40;
+  const load = w.io.loadObservation;
+  w.io.loadObservation = async (s, now) => ({ ...(await load(s, now)), huntOptions: OPTIONS });
+  let t = 0;
+  let d = await step(w, t);
+  assert.equal(w.commands.get(d.commandId).payload.targetMap, 'pay_fild04');
+  assert.ok(d.reasons.includes('HUNT_MAP:pay_fild04'));
+  d = await step(w, (t += 1000));
+  assert.equal(d.commandAction, 'start_farm');
+  assert.equal(w.commands.get(d.commandId).payload.targetMap, 'pay_fild04');
+  w.ch.farmMap = 'pay_fild04';
+  w.ch.baseLevel = 52;
+  d = await step(w, (t += 30 * MIN));
+  assert.equal(d.outcome, 'CONTINUE');
+  assert.ok(!d.reasons.some((r) => r.startsWith('HUNT_MAP')));
+  w.event('DEATH_RECOVERED');
+  d = await step(w, (t += MIN));
+  assert.ok(d.reasons.includes('HUNT_MAP:pay_dun01') && d.reasons.includes('HUNT_MAP_CHANGED'));
+  assert.equal(d.commandAction, 'stop_farm');
+  w.ch.farmMap = null;
+  d = await step(w, (t += 1000));
+  assert.equal(d.commandAction, 'world_map_teleport');
+  assert.equal(w.commands.get(d.commandId).payload.targetMap, 'pay_dun01');
+});
+
+await check('no level-fit map cools HUNT down instead of issuing a command', async () => {
+  const w = makeWorld();
+  w.ch.baseLevel = 99;
+  const load = w.io.loadObservation;
+  w.io.loadObservation = async (s, now) => ({ ...(await load(s, now)), huntOptions: OPTIONS });
+  const d = await step(w, 0);
+  assert.notEqual(d.goal, 'HUNT');
+  assert.ok(![...w.commands.values()].some((c) => c.action === 'start_farm'));
+});
+
+const DAYMS = 86_400_000;
+const LEGAL = OPTIONS.filter((o) => o.map !== 'prt_fild08');
+
+await check('mood moves with the day, stays bounded, drifts back and never changes temperament', () => {
+  const tp = { sociability: 0.6, risk: 0.5, diligence: 0.5, curiosity: 0.5, sensitivity: 0.7 };
+  const before = structuredClone(tp);
+  let m = initialMood(tp);
+  const start = { ...m };
+  for (let i = 0; i < 5; i++) m = reconcileMood(m, { kills: 50, loot: 5, deaths: 3, talkers: 0, huntHours: 3 }, tp);
+  assert.ok(m.stress > start.stress && m.confidence < start.confidence && m.loneliness > start.loneliness);
+  for (const v of Object.values(m)) assert.ok(v >= 0.05 && v <= 0.95);
+  const once = reconcileMood(start, { kills: 0, loot: 0, deaths: 99, talkers: 0, huntHours: 1 }, tp);
+  assert.ok(once.stress - start.stress <= 0.2 + 1e-9);
+  let calm = m;
+  for (let i = 0; i < 20; i++) calm = reconcileMood(calm, { kills: 0, loot: 0, deaths: 0, talkers: 1, huntHours: 0 }, tp);
+  assert.ok(Math.abs(calm.stress - start.stress) < 0.1);
+  assert.deepEqual(tp, before);
+  assert.ok(effectiveTemperament(tp, m).risk < tp.risk);
+  const words = moodWords(m, tp);
+  assert.ok(words.includes('壓力有點大') && !/\d/.test(words));
+});
+
+await check('a new mood is added by registering one definition', () => {
+  const defs = [...MOOD_DEFS, { key: 'gratitude', baseline: () => 0.3, daily: (d) => d.talkers * 0.05,
+    words: ['', '心懷感激'], effects: (v, b) => ({ social: (v - b) * 0.5 }) }];
+  let m = initialMood({}, defs);
+  assert.equal(m.gratitude, 0.3);
+  m = reconcileMood(m, { kills: 0, loot: 0, deaths: 0, talkers: 3, huntHours: 0 }, {}, defs);
+  assert.ok(m.gratitude > 0.3);
+  assert.ok(moodWords(m, {}, defs).includes('心懷感激'));
+  assert.ok(moodEffects(m, {}, defs).social > 0);
+});
+
+await check('rule plan follows parameters only: same input same plan; stress rests, loneliness socializes', () => {
+  const base = { charId: 1, day: 10, experience: {}, options: LEGAL, baseLevel: 40, previousMap: null };
+  const tp = T5({ sociability: 0.6 });
+  const a = ruleDayPlan({ ...base, temperament: tp }), b = ruleDayPlan({ ...base, charId: 2, day: 11, temperament: tp });
+  assert.equal(a.motive, b.motive);
+  assert.deepEqual(a.maps, b.maps);
+  const stressed = { ...initialMood(tp), stress: 0.95, socialDesire: 0.3 };
+  assert.equal(ruleDayPlan({ ...base, temperament: T5(), mood: stressed }).motive, 'REST');
+  const lonely = { ...initialMood(tp), socialDesire: 0.95, loneliness: 0.9 };
+  assert.equal(ruleDayPlan({ ...base, temperament: tp, mood: lonely }).motive, 'SOCIALIZE');
+});
+
+const FACTS = buildDayFacts({ events: [{ type: 'MONSTER_KILL', map: 'pay_fild04' }, { type: 'MONSTER_KILL', map: 'pay_fild04' },
+  { type: 'PLAYER_DEATH', map: 'pay_fild04' }], messages: [{ senderName: 'Bob' }], mapNames: { pay_fild04: '蘇克拉特沙漠' } });
+const reflectArgs = (provider, over = {}) => ({ provider, charId: 7, name: 'Aldric', style: '個性：偏謹慎。', moodText: '',
+  temperament: T5(), mood: null, experience: {}, options: LEGAL, baseLevel: 40, previousMap: null, facts: FACTS,
+  knownNames: ['Bob', 'Eve'], now: 10 * DAYMS, usage: { calls: [] }, limits: DEFAULT_LIMITS, ...over });
+const llm = (obj) => async (prompt) => { llm.last = prompt; return typeof obj === 'string' ? obj : JSON.stringify(obj); };
+
+await check('one LLM call returns diary and tomorrow plan; the plan is exactly what the resident will do', async () => {
+  const r = await reflectDay(reflectArgs(llm({ diary: '今天在蘇克拉特沙漠打倒 2 隻怪，倒下 1 次，還和Bob聊了幾句。', facts: ['F1', 'F2', 'F3'],
+    tomorrow: { motive: 'LEVEL_UP', maps: ['pay_dun01', 'hack_map', 'pay_fild04'], reason: '想變強，去洞穴試試' } })));
+  assert.equal(r.called, true);
+  assert.equal(r.diary.source, 'LLM');
+  assert.deepEqual(r.plan.maps, ['pay_dun01', 'pay_fild04']);
+  assert.equal(r.plan.source, 'LLM');
+  assert.equal(llm.last.temperature, 0.3);
+  assert.ok(llm.last.system.includes('偏謹慎') && !/0\.\d/.test(llm.last.system));
+  assert.ok(llm.last.user.includes('F1：在蘇克拉特沙漠打倒 2 隻怪物'));
+});
+
+await check('a diary that invents facts is replaced by the factual diary, a good plan is kept', async () => {
+  const r = await reflectDay(reflectArgs(llm({ diary: '今天打倒 50 隻怪，還和Eve組隊。', facts: ['F1'],
+    tomorrow: { motive: 'EXPLORE', maps: ['pay_dun01'], reason: '去新地方' } })));
+  assert.equal(r.diary.source, 'FACTUAL');
+  assert.ok(r.diary.fallback.startsWith('LLM_DIARY_UNBACKED'));
+  assert.equal(r.diary.text, '在蘇克拉特沙漠打倒 2 隻怪物。在蘇克拉特沙漠倒下 1 次。和Bob聊了 1 句。');
+  assert.equal(r.plan.source, 'LLM');
+  assert.equal(r.plan.motive, 'EXPLORE');
+});
+
+await check('bad motive, broken JSON, errors and caps all fall back to rules', async () => {
+  let r = await reflectDay(reflectArgs(llm({ diary: '今天在蘇克拉特沙漠打倒 2 隻怪。', facts: ['F1'], tomorrow: { motive: 'KILL_PLAYERS', maps: ['pay_dun01'] } })));
+  assert.equal(r.plan.source, 'RULE');
+  assert.equal(r.diary.source, 'LLM');
+  r = await reflectDay(reflectArgs(llm('我明天想去打怪')));
+  assert.equal(r.plan.source, 'RULE');
+  assert.equal(r.diary.source, 'FACTUAL');
+  r = await reflectDay(reflectArgs(async () => { throw new Error('down'); }));
+  assert.equal(r.plan.fallback, 'LLM_UNAVAILABLE');
+  let called = false;
+  const full = { calls: Array.from({ length: DEFAULT_LIMITS.globalDay }, (_, i) => ({ at: 10 * DAYMS - i, residentId: 99 })) };
+  r = await reflectDay(reflectArgs(async () => { called = true; return '{}'; }, { usage: full }));
+  assert.equal(called, false);
+  assert.equal(r.plan.fallback, 'GLOBAL_DAILY_CAP');
+});
+
+function dayWorld(provider) {
+  const w = makeWorld();
+  w.ch.baseLevel = 40;
+  w.diaries = [];
+  w.dayEvents = new Map();
+  const load = w.io.loadObservation;
+  w.io.loadObservation = async (s, now) => ({ ...(await load(s, now)), huntOptions: OPTIONS, mapNames: { pay_fild04: '蘇克拉特沙漠' } });
+  w.io.loadDayRecord = async (charId, day) => w.dayEvents.get(day) ?? { events: [], messages: [] };
+  w.io.saveDiary = async (d) => { w.diaries.push(d); };
+  w.provider = provider;
+  return w;
+}
+
+await check('day rollover: one reflection, diary saved, and the resident goes where the LLM planned', async () => {
+  let calls = 0;
+  const provider = async () => { calls += 1; return JSON.stringify({ diary: '今天在蘇克拉特沙漠打倒 2 隻怪。', facts: ['F1'],
+    tomorrow: { motive: 'LEVEL_UP', maps: ['pay_dun01'], reason: '想去洞穴練功' } }); };
+  const w = dayWorld(provider);
+  const t0 = 10 * DAYMS - 8 * 3_600_000 + 1000;              // 00:00:01 Taipei, game day 10
+  let d = await step(w, t0, { provider });
+  assert.ok(d.reasons.includes('DAY_PLAN:RULE:LEVEL_UP') || d.reasons.some((r) => r.startsWith('DAY_PLAN:RULE:')));
+  assert.equal(calls, 0);
+  w.dayEvents.set(10, { events: [{ type: 'MONSTER_KILL', map: 'pay_fild04' }, { type: 'MONSTER_KILL', map: 'pay_fild04' }], messages: [] });
+  await step(w, t0 + 1000, { provider });
+  d = await step(w, t0 + DAYMS, { provider });                 // game day 11
+  assert.equal(calls, 1);
+  assert.equal(w.diaries.length, 1);
+  assert.equal(w.diaries[0].day, 10);
+  assert.equal(w.diaries[0].diary.source, 'LLM');
+  assert.ok(d.reasons.includes('DIARY:LLM') && d.reasons.includes('DAY_PLAN:LLM:LEVEL_UP'));
+  await step(w, t0 + DAYMS + 1000, { provider });
+  assert.equal(calls, 1);                                      // no second reflection the same day
+  const s = w.states.get(900001).state;
+  assert.deepEqual(s.dayPlan.maps, ['pay_dun01']);
+  assert.equal(chooseHuntTarget(s, { live: { baseLevel: 40 }, huntOptions: OPTIONS }).choice.map, 'pay_dun01');
+  assert.ok(chooseHuntTarget(s, { live: { baseLevel: 40 }, huntOptions: OPTIONS }).reasons.includes('HUNT_MAP_BY:DAY_PLAN'));
+});
+
+await check('a planned map that is no longer legal is skipped; experience decides instead', () => {
+  const s = { dayPlan: { motive: 'LEVEL_UP', maps: ['mjolnir_08'] }, experience: {}, genesis: { temperament: T5() }, mood: null };
+  const r = chooseHuntTarget(s, { live: { baseLevel: 40 }, huntOptions: OPTIONS });
+  assert.ok(r.reasons.includes('HUNT_MAP_BY:EXPERIENCE'));
+  assert.notEqual(r.choice.map, 'mjolnir_08');
+});
+
+await check('lived experience changes the choice: a cautious resident avoids where it keeps dying', () => {
+  const base = { dayPlan: null, genesis: { temperament: T5({ risk: 0.2 }) }, mood: null };
+  const first = chooseHuntTarget({ ...base, experience: {} }, { live: { baseLevel: 40 }, huntOptions: LEGAL }).choice.map;
+  const bad = { [first]: { huntMs: 3 * 3_600_000, kills: 100, loot: 10, deaths: 9, visits: 3, lastAt: 1 } };
+  const next = chooseHuntTarget({ ...base, experience: bad }, { live: { baseLevel: 40 }, huntOptions: LEGAL }).choice.map;
+  assert.notEqual(next, first);
+});
+
+await check('motive and mood shape the day rhythm through config only', () => {
+  const rest = motiveConfig(DEFAULT_CONFIG, 'REST', null, T5());
+  assert.ok(rest.socialBreakAfterMs < DEFAULT_CONFIG.socialBreakAfterMs);
+  assert.ok(rest.socialBreakDurationMs > DEFAULT_CONFIG.socialBreakDurationMs);
+  const lonely = motiveConfig(DEFAULT_CONFIG, 'LEVEL_UP', { ...initialMood(T5()), socialDesire: 0.9, loneliness: 0.8 }, T5());
+  assert.ok(lonely.socialBias > 0);
+  assert.equal(motiveConfig(DEFAULT_CONFIG, 'LEVEL_UP', null, T5()).socialBreakAfterMs, DEFAULT_CONFIG.socialBreakAfterMs);
+});
+
+await check('diary SQL keeps facts and plan, escapes text and rejects unknown sources', () => {
+  const sql = diaryInsertSql({ charId: 7, day: 10, diary: { text: "今天'很好'", factIds: ['F1'], source: 'LLM' }, facts: FACTS, plan: { motive: 'REST' } });
+  assert.ok(sql.startsWith('INSERT IGNORE INTO life_director_diary'));
+  assert.ok(sql.includes("今天\\'很好\\'") && sql.includes('"motive":"REST"'));
+  assert.throws(() => diaryInsertSql({ charId: 7, day: 10, diary: { text: 'x', source: 'OTHER' } }), /diary.source/);
 });
 
 console.log(`LIFE_DIRECTOR_V1_PASS checks=${passes}`);

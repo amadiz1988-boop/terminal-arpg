@@ -14,6 +14,10 @@
 // - At most one command per character per decision; every command carries
 //   issuer LIFE_DIRECTOR and the current authority epoch.
 
+import { legalHuntOptions } from './hunt-map.mjs';
+import { addHuntTime, foldEvents, markVisit, scoreMap } from './experience.mjs';
+import { effectiveTemperament } from './mood.mjs';
+
 export const Goal = Object.freeze({ HUNT: 'HUNT', SOCIAL_BREAK: 'SOCIAL_BREAK', IDLE: 'IDLE', QUEST: 'QUEST' });
 
 export const Outcome = Object.freeze({
@@ -50,6 +54,7 @@ export const Reason = Object.freeze({
   GOAL_ON_COOLDOWN: 'GOAL_ON_COOLDOWN',
   FALLBACK_IDLE: 'FALLBACK_IDLE',
   STEP_ADVANCE: 'STEP_ADVANCE',
+  HUNT_MAP_PROFILE: 'HUNT_MAP_PROFILE',
 });
 
 export const OWNED_AUTHORITIES = new Set(['WORLD_OWNED', 'AUTONOMOUS']);
@@ -109,6 +114,39 @@ function activeSince(entry) {
   return entry.resumedAt ?? entry.startedAt;
 }
 
+// Hunt target for a HUNT that starts, resumes or recovers (decision C):
+// layer 1 legal window (shared teleport catalog + level fit), then the day
+// plan's preferred maps in order, then the resident's own experience ranked
+// with today's motive and mood-adjusted temperament. Without huntOptions the
+// fixed profile map is used.
+export function chooseHuntTarget(state, observation) {
+  const profile = state.profile ?? {};
+  if (Array.isArray(observation.huntOptions)) {
+    const baseLevel = observation.live?.baseLevel;
+    if (!Number.isSafeInteger(baseLevel) || baseLevel <= 0) return { choice: null, reasons: ['HUNT_MAP_LEVEL_UNKNOWN'] };
+    const legal = legalHuntOptions(observation.huntOptions, baseLevel);
+    if (!legal.length) return { choice: null, reasons: ['HUNT_MAP_NO_LEVEL_FIT'] };
+    const previousMap = state.lastHuntMap ?? null;
+    const pick = (option, by) => {
+      const reasons = [`HUNT_MAP:${option.map}`, `HUNT_MAP_BY:${by}`];
+      if (previousMap && option.map === previousMap) reasons.push('HUNT_MAP_KEPT');
+      else if (previousMap) reasons.push('HUNT_MAP_CHANGED');
+      return { choice: { map: option.map, anchor: { x: option.landing.x, y: option.landing.y } }, reasons };
+    };
+    const byMap = new Map(legal.map((o) => [o.map, o]));
+    const planned = (state.dayPlan?.maps ?? []).map((m) => byMap.get(m)).find(Boolean);
+    if (planned) return pick(planned, 'DAY_PLAN');
+    const temperament = effectiveTemperament(state.genesis?.temperament, state.mood);
+    const motive = state.dayPlan?.motive ?? 'LEVEL_UP';
+    const ranked = legal.map((option) => ({ option, score: scoreMap({ option, baseLevel, experience: state.experience, temperament, motive, previousMap }).total }))
+      .sort((a, b) => b.score - a.score || a.option.map.localeCompare(b.option.map));
+    return pick(ranked[0].option, 'EXPERIENCE');
+  }
+  if (profile.huntMap && profile.huntAnchor)
+    return { choice: { map: profile.huntMap, anchor: profile.huntAnchor }, reasons: [Reason.HUNT_MAP_PROFILE] };
+  return { choice: null, reasons: ['HUNT_MAP_NO_PROFILE'] };
+}
+
 // Scores are a readable rule table, not a tuned utility function.
 function scoreCandidates(state, observation, config) {
   const now = observation.now;
@@ -120,7 +158,7 @@ function scoreCandidates(state, observation, config) {
     if (!config.acceptedGoals.includes(goal)) { add(goal, null, Reason.EXECUTOR_NOT_ACCEPTED); continue; }
     if (onCooldown(state, goal, now)) { add(goal, null, Reason.GOAL_ON_COOLDOWN); continue; }
     if (goal === 'HUNT')
-      add(goal, state.profile?.huntMap && state.profile?.farmRules && state.profile?.huntAnchor ? 0.6 : null, 'HUNT_PROFILE');
+      add(goal, state.profile?.farmRules && chooseHuntTarget(state, observation).choice ? 0.6 : null, 'HUNT_PROFILE');
     if (goal === 'SOCIAL_BREAK')
       add(goal, state.profile?.town ? (huntedFor >= config.socialBreakAfterMs ? 0.8 : 0.2 + (config.socialBias ?? 0)) : null,
         huntedFor >= config.socialBreakAfterMs ? Reason.SOCIAL_BREAK_DUE : 'SOCIAL_BASELINE');
@@ -136,14 +174,21 @@ export function planCommand(state, observation) {
   const live = observation.live;
   const profile = state.profile ?? {};
   if (top.goal === 'HUNT') {
-    if (live.agentMode === 'AUTO_FARM') return null;
-    if (live.map !== profile.huntMap)
+    const target = top.target ?? { map: profile.huntMap, anchor: profile.huntAnchor };
+    if (live.agentMode === 'AUTO_FARM') {
+      // A re-chosen map ends the old farm session first. farmMap is the PA
+      // farm target (persistent_agent_state.target_map), so a supply trip
+      // through town never looks like a different hunt.
+      if (live.farmMap && live.farmMap !== target.map) return { action: 'stop_farm', payload: {}, step: 'STOP_FARM' };
+      return null;
+    }
+    if (live.map !== target.map)
       return {
         action: 'world_map_teleport',
-        payload: { targetMap: profile.huntMap, kind: 'farm', anchorX: profile.huntAnchor.x, anchorY: profile.huntAnchor.y },
+        payload: { targetMap: target.map, kind: 'farm', anchorX: target.anchor.x, anchorY: target.anchor.y },
         step: 'TRAVEL',
       };
-    return { action: 'start_farm', payload: { ...profile.farmRules, targetMap: profile.huntMap }, step: 'FARM' };
+    return { action: 'start_farm', payload: { ...profile.farmRules, targetMap: target.map }, step: 'FARM' };
   }
   if (top.goal === 'SOCIAL_BREAK') {
     if (live.agentMode === 'AUTO_FARM') return { action: 'stop_farm', payload: {}, step: 'STOP_FARM' };
@@ -198,6 +243,8 @@ export function decide(stateIn, observation, config = DEFAULT_CONFIG) {
 
   // 2. Ledger events since the cursor (facts only; order preserved).
   let boundary = false;
+  let retarget = false;
+  state.experience = foldEvents(state.experience ?? {}, observation.events, now);
   for (const event of observation.events ?? []) {
     state.ledgerCursor = Math.max(state.ledgerCursor, Number(event.eventId) || 0);
     if (event.type === 'GOAL_BLOCKED') {
@@ -208,6 +255,7 @@ export function decide(stateIn, observation, config = DEFAULT_CONFIG) {
     } else if (event.type === 'DEATH_RECOVERED') {
       reasons.push(Reason.DEATH_RECOVERED);
       boundary = true;
+      retarget = true;
     } else if (event.type === 'FARM_SESSION_STOPPED' || event.type === 'MAP_CHANGED') {
       boundary = true;
     }
@@ -217,6 +265,18 @@ export function decide(stateIn, observation, config = DEFAULT_CONFIG) {
   const live = observation.live;
   if (!live || !live.resident) return result(Outcome.WAIT, [...reasons, Reason.NOT_RESIDENT], state);
   if (!(live.ageMs <= config.staleLiveMs)) return result(Outcome.WAIT, [...reasons, Reason.LIVE_STALE], state);
+
+  // Time actually spent farming the chosen map feeds the resident's experience.
+  {
+    const hunting = currentGoal(state);
+    if (hunting?.goal === 'HUNT' && hunting.target && live.agentMode === 'AUTO_FARM' &&
+        (live.farmMap ?? live.map) === hunting.target.map && state.lastTickAt) {
+      const elapsed = Math.min(now - state.lastTickAt, 10 * 60_000);
+      state.experience = addHuntTime(state.experience, hunting.target.map, elapsed, now);
+      state.dayHuntMs = (state.dayHuntMs ?? 0) + Math.max(0, elapsed);
+    }
+    state.lastTickAt = now;
+  }
 
   // 4. The previous command.
   if (state.pendingCommand) {
@@ -253,6 +313,7 @@ export function decide(stateIn, observation, config = DEFAULT_CONFIG) {
       top.step = null;
       top.resumedAt = now;
       reasons.push(Reason.RESUME_PARENT_GOAL);
+      retarget = true;
     }
     boundary = true;
   }
@@ -293,6 +354,20 @@ export function decide(stateIn, observation, config = DEFAULT_CONFIG) {
     top = currentGoal(state);
   } else {
     reasons.push(Reason.CONTINUITY_DEFAULT);
+  }
+
+  // 7b. A HUNT picks its map when it starts, resumes or recovers; never mid-hunt.
+  if (top.goal === 'HUNT' && (!top.target || retarget)) {
+    const picked = chooseHuntTarget(state, observation);
+    reasons.push(...picked.reasons);
+    if (!picked.choice) {
+      state.cooldowns.HUNT = now + config.blockedCooldownMs;
+      state.goalStack = [];
+      return result(Outcome.WAIT, reasons, state);
+    }
+    top.target = picked.choice;
+    state.lastHuntMap = picked.choice.map;
+    state.experience = markVisit(state.experience ?? {}, picked.choice.map, now);
   }
 
   // 8. One command toward the current goal.

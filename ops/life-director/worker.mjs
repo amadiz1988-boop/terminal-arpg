@@ -12,8 +12,48 @@
 import { DEFAULT_CONFIG, Outcome, decide, initialState } from './policy.mjs';
 import { DEFAULT_LIMITS, composeReply, planReply, pruneUsage } from './dialogue.mjs';
 import { generateGenesis, personaStyle, personalizeConfig } from './genesis.mjs';
+import { temperamentWords } from './genesis.mjs';
+import { gameDay, motiveConfig, reflectDay, ruleDayPlan } from './day-plan.mjs';
+import { buildDayFacts, summarizeDay } from './day-facts.mjs';
+import { initialMood, moodWords, reconcileMood } from './mood.mjs';
+import { legalHuntOptions } from './hunt-map.mjs';
 
 const SPEAKING = new Set([Outcome.CONTINUE, Outcome.OBSERVE]);
+
+// Once per game day: reflect on the finished day (diary + mood) and plan the
+// new one. The first day of a resident has nothing to reflect on, so it only
+// plans from rules. Returns reason codes for the decision record.
+async function dailyReflection({ io, state, resident, observation, now, usage, limits, provider }) {
+  const today = gameDay(now);
+  if (state.reflectedDay === today || !observation.live?.resident || !Array.isArray(observation.huntOptions)) return [];
+  const temperament = state.genesis.temperament;
+  const baseLevel = observation.live.baseLevel;
+  const options = legalHuntOptions(observation.huntOptions, baseLevel);
+  const reasons = [];
+  if (state.reflectedDay == null) {
+    state.dayPlan = ruleDayPlan({ charId: state.charId, day: today, temperament, experience: state.experience ?? {},
+      options, baseLevel, previousMap: state.lastHuntMap ?? null, mood: state.mood });
+  } else {
+    const record = await io.loadDayRecord(state.charId, state.reflectedDay);
+    const events = record?.events ?? [], messages = record?.messages ?? [];
+    const facts = buildDayFacts({ events, messages, mapNames: observation.mapNames ?? {}, yesterdayPlan: state.dayPlan });
+    state.mood = reconcileMood(state.mood, summarizeDay({ events, messages, huntMs: state.dayHuntMs ?? 0 }), temperament);
+    const result = await reflectDay({
+      provider, charId: state.charId, name: resident.name, style: temperamentWords(temperament),
+      moodText: moodWords(state.mood, temperament), temperament, mood: state.mood, experience: state.experience ?? {},
+      options, baseLevel, previousMap: state.lastHuntMap ?? null, facts,
+      knownNames: [...new Set(messages.map((m) => m.senderName).filter(Boolean))], now, usage, limits,
+    });
+    if (result.called) usage.calls.push({ at: now, residentId: state.charId, sender: '__REFLECTION__' });
+    await io.saveDiary({ charId: state.charId, day: state.reflectedDay, diary: result.diary, facts, plan: result.plan });
+    state.dayPlan = result.plan;
+    reasons.push(`DIARY:${result.diary.source}`);
+  }
+  state.reflectedDay = today;
+  state.dayHuntMs = 0;
+  reasons.push(`DAY_PLAN:${state.dayPlan.source}:${state.dayPlan.motive}`);
+  return reasons;
+}
 
 export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAULT_LIMITS, provider = null }) {
   if (!(await io.enabled())) return { stopped: true, reason: 'KILL_SWITCH', decisions: [] };
@@ -29,8 +69,14 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
     state.lastReplyAt ??= {};
     // Genesis is generated once and stored; a reload never re-rolls it.
     state.genesis ??= resident.genesis ?? generateGenesis(state.charId);
-    const personal = personalizeConfig(config, state.genesis.temperament);
     const observation = await io.loadObservation(state, now);
+    state.experience ??= {};
+    state.mood ??= initialMood(state.genesis.temperament);
+    const dayReasons = io.loadDayRecord
+      ? await dailyReflection({ io, state, resident, observation, now, usage, limits, provider })
+      : [];
+    const personal = motiveConfig(personalizeConfig(config, state.genesis.temperament),
+      state.dayPlan?.motive, state.mood, state.genesis.temperament);
     const decision = decide(state, observation, personal);
     let next = decision.nextState;
     let command = decision.command;
@@ -83,7 +129,7 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
       authorityEpoch: next.authorityEpoch,
       outcome: command && decision.outcome !== Outcome.ISSUE ? 'REPLY' : decision.outcome,
       goal: top?.goal ?? null,
-      reasons: decision.reasons,
+      reasons: [...dayReasons, ...decision.reasons],
       commandId,
       commandAction: command?.action ?? null,
       replySource,

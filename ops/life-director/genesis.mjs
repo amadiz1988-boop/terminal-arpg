@@ -86,3 +86,20 @@ export function personaStyle(temperament) {
   if (temperament.curiosity >= 0.65) parts.push('對新地方很好奇');
   return parts.length ? `個性：${parts.join('，')}。` : '';
 }
+
+// Full temperament as graded behavior words for daily reflection. Every trait
+// is described (five bands), so the LLM reasons from this character's
+// parameters. Numbers are never sent, so they can never leak into a diary.
+const TRAIT_BANDS = Object.freeze({
+  sociability: ['很怕生', '有點內向', '與人相處普通', '喜歡交朋友', '非常愛聊天'],
+  risk: ['非常謹慎', '偏謹慎', '冒險心普通', '喜歡挑戰', '很愛冒險'],
+  diligence: ['很懶散', '步調悠閒', '勤勞程度普通', '做事認真', '非常拚命'],
+  curiosity: ['很戀舊', '偏好熟悉的地方', '好奇心普通', '對新地方好奇', '非常愛探索'],
+  sensitivity: ['很粗線條', '不太在意小事', '情緒普通', '心思細膩', '非常敏感'],
+});
+
+export function temperamentWords(temperament) {
+  if (!temperament) return '';
+  const band = (v) => (v < 0.3 ? 0 : v < 0.43 ? 1 : v < 0.57 ? 2 : v < 0.7 ? 3 : 4);
+  return '個性：' + TRAITS.map((t) => TRAIT_BANDS[t][band(temperament[t] ?? 0.5)]).join('，') + '。';
+}

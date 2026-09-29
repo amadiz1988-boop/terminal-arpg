@@ -28,7 +28,7 @@ export function createDeepSeekProvider({
       body: JSON.stringify({
         model,
         max_tokens: maxTokens,
-        temperature,
+        temperature: Number.isFinite(prompt.temperature) ? prompt.temperature : temperature,
         stream: false,
         messages: [
           { role: 'system', content: factLines ? `${prompt.system}\n已發生的事實：\n${factLines}` : prompt.system },
@@ -43,4 +43,3 @@ export function createDeepSeekProvider({
     return text;
   };
 }
-

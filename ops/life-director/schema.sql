@@ -25,3 +25,17 @@ CREATE TABLE IF NOT EXISTS `life_director_decision` (
   KEY `decision_age` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Daily reflection (decision C): one narrated or factual diary per resident
+-- per game day, with the facts it was checked against and tomorrow's plan
+-- (intent). Hidden parameters (temperament, mood) are never stored here.
+CREATE TABLE IF NOT EXISTS `life_director_diary` (
+  `char_id` INT UNSIGNED NOT NULL,
+  `game_day` INT UNSIGNED NOT NULL,
+  `diary_text` VARCHAR(400) NOT NULL,
+  `diary_source` VARCHAR(16) NOT NULL,
+  `cited_fact_ids` VARCHAR(255) NOT NULL,
+  `facts_json` LONGTEXT NOT NULL CHECK (JSON_VALID(`facts_json`)),
+  `plan_json` LONGTEXT NOT NULL CHECK (JSON_VALID(`plan_json`)),
+  `created_at` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`char_id`,`game_day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
