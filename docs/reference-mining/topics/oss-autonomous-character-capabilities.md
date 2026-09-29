@@ -350,6 +350,24 @@ Smaller products that match player-visible farm feedback: @session (experience m
 | Separate EXP and drop ratio while automated; concurrent automation cap per IP or device | No Project policy | Product and operations decision, not an engineering default |
 | Population time curve, weighted town areas, staged spawning | No Project policy | M3 / PL2 population planning |
 
+
+### 10.4 Fake Players demo videos (observed 2026-09-29)
+
+Two vendor videos are embedded on the Fake Players product page: "Fake Players - Plugged with autoattack" (https://youtu.be/JFgFVyEqVN8, 12:45, published 2025-09-28) and "Fake players - Training ground" (https://youtu.be/aByUrDmCv4I, 2:27, published 2025-10-02). Neither has captions and both descriptions only link the product page. Observation used the public YouTube storyboard previews (320x180 frames every 5 s and every 2 s), so text in chat bubbles and the chat log is not readable; only on-screen behavior is recorded.
+
+| Time | Observed behavior | Maps to |
+|---|---|---|
+| Training ground 0:00-0:30 | Several hundred shells packed on a small island map, then removed | Staging on large empty maps before fan-out |
+| Training ground 0:36-1:30 | Shells inside indoor rooms casting area skills together | Class skill use at scale |
+| Training ground 1:50-2:27 | Shells spread across a field around monsters, a few chat boxes | Grind behavior after fan-out |
+| Autoattack 0:00-2:10 | Town square, a handful of shells walking, speech bubbles over heads while the recorder stands still | Town wander plus ambient and reply chat |
+| Autoattack 3:00-4:30 | Dungeon, shells and the recorder fighting with skill effects and damage numbers | Shell autoattack in combat |
+| Autoattack 4:30-5:10 | Field maps with shells fighting | Field grind |
+| Autoattack 6:00-12:00 | Town market area, recorder stands next to shells, chat bubbles appear repeatedly and the chat log grows | Player-to-shell chat replies with typing delay and cooldown |
+| Autoattack 12:00-12:45 | Field with skill effects | Combat |
+
+Assessment: the videos show nothing the vendor text does not claim, and nothing beyond the source-verified Population Engine floor except time-of-day population curves, intent-matched replies and staged spawning. Those three are configuration and scheduling logic on top of a headless shell, and the Project already has the shell lifecycle (PA lineage root 3ffdad1) and a GPL-3.0 reference implementation of population, wander and chat (section 2).
+
 ### 10.3 Rules for use
 
 Cite a row here as "vendor claim, ronovelty.com, 2026-09-29" when it motivates a requirement. Before any implementation, the requirement still passes PRE_IMPLEMENTATION_REUSE_GATE against rAthena source, Project Last-Good and the open-source floors in sections 2 to 6. Do not purchase, decompile or copy any product without a separate Project Control decision and license review.
