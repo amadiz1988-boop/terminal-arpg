@@ -289,10 +289,12 @@ await check('LLM caps, timeouts and unsafe output fall back to templates', async
 
 await check('SQL builders escape input and fence every command', () => {
   assert.equal(escapeSql("a'b\\c"), "a\\'b\\\\c");
-  const sql = commandInsertSql({ commandId: "x'1", charId: 1, action: 'start_farm', payload: { targetMap: "p'x" }, expectedRevision: 3, authorityEpoch: 2 });
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const sql = commandInsertSql({ commandId: id, charId: 1, action: 'start_farm', payload: { targetMap: "p'x" }, expectedRevision: 3, authorityEpoch: 2 });
   assert.ok(sql.includes("'LIFE_DIRECTOR',2);"));
-  assert.ok(sql.includes("x\\'1"));
-  assert.throws(() => commandInsertSql({ commandId: 'a', charId: 1, action: 'DROP TABLE', payload: {}, expectedRevision: 1, authorityEpoch: 1 }));
+  assert.ok(sql.startsWith('INSERT INTO persistent_agent_command') && sql.includes("p\\'x"));
+  assert.throws(() => commandInsertSql({ commandId: id, charId: 1, action: 'DROP TABLE', payload: {}, expectedRevision: 1, authorityEpoch: 1 }));
+  assert.throws(() => commandInsertSql({ commandId: "ld-x'1", charId: 1, action: 'start_farm', payload: {}, expectedRevision: 1, authorityEpoch: 1 }), /commandId/);
   assert.ok(stateCasUpdateSql({ charId: 1 }, 4).endsWith('WHERE char_id=1 AND revision=4;'));
   assert.ok(decisionInsertSql({ charId: 1, authorityEpoch: 1, outcome: 'WAIT', reasons: ['LIVE_STALE'] }).includes("'LIVE_STALE'"));
   assert.ok(inboxReadSql(1, 2, 3, 999).includes('LIMIT 50;'));

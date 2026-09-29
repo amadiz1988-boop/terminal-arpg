@@ -57,7 +57,10 @@ async function dailyReflection({ io, state, resident, observation, now, usage, l
 }
 
 // decideFn is injectable for tests only; production uses policy.decide.
-export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAULT_LIMITS, provider = null, decideFn = decide }) {
+// provider serves short chat replies; reflectionProvider serves the daily
+// reflection, which needs a longer reply (defaults to provider).
+export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAULT_LIMITS, provider = null,
+  reflectionProvider = provider, decideFn = decide }) {
   if (!(await io.enabled())) return { stopped: true, reason: 'KILL_SWITCH', decisions: [] };
   const decisions = [];
   let usage = pruneUsage(await io.loadUsage(), now);
@@ -75,7 +78,7 @@ export async function runTick({ io, now, config = DEFAULT_CONFIG, limits = DEFAU
     state.experience ??= {};
     state.mood ??= initialMood(state.genesis.temperament);
     const dayReasons = io.loadDayRecord
-      ? await dailyReflection({ io, state, resident, observation, now, usage, limits, provider })
+      ? await dailyReflection({ io, state, resident, observation, now, usage, limits, provider: reflectionProvider })
       : [];
     const personal = motiveConfig(personalizeConfig(config, state.genesis.temperament),
       state.dayPlan?.motive, state.mood, state.genesis.temperament);

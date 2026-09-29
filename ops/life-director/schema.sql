@@ -1,5 +1,28 @@
 -- Life Director V1 state and decision records. Source-only; apply through the
 -- governed release. Decision state only: no world truth lives here.
+
+-- Kill switch and shared LLM usage. Without the row, or with enabled=0, the
+-- worker writes nothing (fail closed). Enabling is an explicit admin action.
+CREATE TABLE IF NOT EXISTS `life_director_control` (
+  `id` TINYINT UNSIGNED NOT NULL,
+  `enabled` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `usage_json` LONGTEXT NOT NULL DEFAULT '{"calls":[]}' CHECK (JSON_VALID(`usage_json`)),
+  `updated_at` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Characters the Director may run. A resident also needs a
+-- persistent_agent_control_authority row with WORLD_OWNED or AUTONOMOUS;
+-- this table alone grants nothing. profile_json holds farm rules and home
+-- town until the shared canonical farm rules module (G8L-79) replaces them.
+CREATE TABLE IF NOT EXISTS `life_director_resident` (
+  `char_id` INT UNSIGNED NOT NULL,
+  `enabled` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `profile_json` LONGTEXT NOT NULL CHECK (JSON_VALID(`profile_json`)),
+  `created_at` DATETIME(3) NOT NULL,
+  PRIMARY KEY (`char_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS `life_director_state` (
   `char_id` INT UNSIGNED NOT NULL,
   `account_id` INT UNSIGNED NOT NULL,

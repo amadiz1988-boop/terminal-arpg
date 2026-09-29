@@ -38,7 +38,7 @@ Genesis effects at V1 (neutral 0.5 equals the base config): sociability shortens
 
 ## Not yet done
 
-- MariaDB adapter and process loop (reads live status, ledger, inbox, control authority, Discord link; writes through store.mjs).
+- Live run on the isolated test server with a real map-server (G8L-81; needs the G8L-75 deployment).
 - Canonical farm rules: start_farm must use the Dashboard `buildCanonicalFarmRules` output (supply policy, skills); V1 takes a prebuilt profile.
 - LLM provider: DeepSeek chosen (providers/deepseek.mjs); daily reflection provider instance and budget wiring belong to the process loop.
 - First resident account (gi_resident_001 series), profile and live acceptance.
@@ -87,6 +87,23 @@ Route cost (G8L-80): the release registry's `standardRouteCost` is measured from
 
 The Native control authority fence still decides issuer and epoch. A matching Native equipment rule for AUTONOMOUS is tracked in G8L-83.
 
+## MariaDB adapter and process loop (G8L-78)
+
+| Module | Role |
+|---|---|
+| `ops/ro-stack/persistent-agent/world-map-teleport-context.mjs` | Shared assembly of the world-map teleport catalog inputs (map flags, source index, rAthena map cache, warp graph, map names). Same steps as dashboard.mjs; Dashboard switches to it in G8L-79 (until then `parseRathenaMapCache` exists twice, tracked debt). |
+| `world.mjs` | Legal hunt options per home town from the catalog, map levels and `homeRouteCosts`; cached per process. |
+| `mariadb-io.mjs` | io contract for runTick. SELECT only on Native tables (control authority, Discord link, live status, PA state, ledger, inbox, command status); writes Life Director tables and fenced `persistent_agent_command` rows. |
+| `run.mjs` | Process loop (`--once` for one pass). Refuses Production: port 3307 or database `ragnarok` exit 2 `LIFE_DIRECTOR_START_REFUSED`. Separate LLM settings for chat (80 tokens) and daily reflection (400 tokens). |
+
+New tables in `schema.sql`: `life_director_control` (kill switch, default off; shared LLM usage) and `life_director_resident` (explicit registration; still needs a WORLD_OWNED or AUTONOMOUS authority row).
+
+Observation mapping: `live.revision` is `persistent_agent_state.revision` (the value Native compares with `expected_revision`); `farmMap` is `persistent_agent_state.target_map` while AUTO_FARM; `reflexActive` when `runtime_phase` starts with SUPPLY, RECOVER, RETURN, DEATH, RESPAWN, STORAGE or RELOCATION; FAILED commands count as REJECTED.
+
+Bugs found by the database test and fixed: command ids must be canonical UUIDs (`command_id` is CHAR(36); `ld-` prefixed ids were silently truncated by INSERT IGNORE), so `commandInsertSql` now validates the id and uses a plain INSERT; JSON-checked columns may arrive as objects, so `parseJson` accepts strings, Buffers and objects.
+
 ## Test
 
 `node scripts/test-life-director-v1.mjs` (42 checks).
+
+`node scripts/test-life-director-mariadb.mjs` (7 checks) on the isolated test server MariaDB 3308 with `LIFE_DIRECTOR_TEST_DB_PASSWORD`: random scratch database with the Production structure reference, Native control-authority and inbox upgrades (ed51cb1) and this schema; dropped afterwards. Production is refused.

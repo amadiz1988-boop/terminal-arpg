@@ -34,11 +34,16 @@ export function decisionInsertSql(entry) {
     `'${reasons}',${opt(entry.commandId)},${opt(entry.commandAction)},${opt(entry.replySource)},CURRENT_TIMESTAMP(3));`;
 }
 
+// persistent_agent_command.command_id is CHAR(36): a canonical UUID only.
+export const COMMAND_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Plain INSERT (no IGNORE): a truncated or invalid row must fail loudly.
 export function commandInsertSql({ commandId, charId, action, payload, expectedRevision, authorityEpoch }) {
   if (!/^[a-z_]{3,48}$/.test(action)) throw new TypeError('action');
+  if (!COMMAND_ID_PATTERN.test(String(commandId))) throw new TypeError('commandId');
   const body = JSON.stringify(payload ?? {});
   const hash = createHash('sha256').update(`${action}\0${charId}\0${expectedRevision}\0${body}`).digest('hex');
-  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at,issuer,authority_epoch) VALUES (` +
+  return `INSERT INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at,issuer,authority_epoch) VALUES (` +
     `'${escapeSql(commandId)}',${uint(charId, 'charId')},'${action}','${escapeSql(body)}','${hash}',${uint(expectedRevision, 'expectedRevision')},` +
     `'QUEUED',CURRENT_TIMESTAMP(3),'LIFE_DIRECTOR',${uint(authorityEpoch, 'authorityEpoch')});`;
 }
