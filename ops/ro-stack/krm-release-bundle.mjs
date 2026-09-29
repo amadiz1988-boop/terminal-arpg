@@ -184,6 +184,8 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   check(hash(at(productionRoot,STATE))===beforeStateHash,'KRM_BASELINE_CHANGED_DURING_SEAL');
   const b={schema_version:'krm-admitted-bundle-v1',release:identities(),owner_task_id:owner,
     production_root:path.resolve(productionRoot),test_mode:false,sealed_at:now(),tooling:proof.tooling,launch_ownership:'krm-start-ownership-v1',
+    dashboard_ownership:'krm-dashboard-caller-ownership-v2',
+    dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},
     preflight:reference(output,at(output,'preflight.json')),manifest:reference(output,at(output,'manifest.json')),
     native_build:reference(output,at(output,'native-build.json')),baseline:reference(output,at(output,'baseline.json')),
     baseline_sha256:beforeStateHash,rollback:proof.rollback_plan,native,sql,files,
@@ -281,6 +283,10 @@ export function verifyBundle(file,sha256,root,testMode=false) {
         !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
       check(b.executor_tooling?.length===executorFiles.length && b.executor_tooling.every((r,i)=>r.path===executorFiles[i] &&
         sameHash(hash(at(toolingRoot,r.path)),r.sha256)),'KRM_EXECUTOR_TOOLING_CHANGED');
+      check(b.dashboard_ownership==='krm-dashboard-caller-ownership-v2' &&
+        b.dashboard_caller_helper?.path==='ops/ro-stack/dashboard-caller-job.ps1' &&
+        sameHash(hash(at(toolingRoot,b.dashboard_caller_helper.path)),b.dashboard_caller_helper.sha256),
+        'KRM_DASHBOARD_CALLER_HELPER_CHANGED');
     }
     check(proof.native_build_verified===true && proof.baseline_verified===true && proof.web_admission===true &&
       proof.native_source_verified===true && proof.sql_admission?.pass===true && proof.capabilities?.pass===true &&

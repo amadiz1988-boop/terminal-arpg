@@ -15,13 +15,14 @@ const samePath=(a,b)=>!!a && !!b && path.resolve(a).toLowerCase()===path.resolve
 export function verifyStartOwnership(ctx,ref,role,runtime) {
   if(ctx.bundle.launch_ownership!=='krm-start-ownership-v1')return null;
   const recovery=role==='dashboard' && !!ctx.webRecoveryTooling;
+  const callerOwnership=role==='dashboard' && (recovery || ctx.bundle.dashboard_ownership==='krm-dashboard-caller-ownership-v2');
   const expected='.local/ro-stack/krm-transactions/'+ctx.transactionId+'/'+
     (role==='native'?'authority/native-start-ownership.json':(recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
   check(ref?.path===expected,'REFERENCE_PATH');
   const bytes=fs.readFileSync(boundedPath(ctx.root,ref.path));
   check(sameHash(krmDigest(bytes),ref.sha256),'HASH');
   const p=JSON.parse(bytes.toString('utf8'));
-  check(p.schema_version===(recovery?'krm-dashboard-caller-ownership-v2':'krm-start-ownership-v1') && p.role===role &&
+  check(p.schema_version===(callerOwnership?'krm-dashboard-caller-ownership-v2':'krm-start-ownership-v1') && p.role===role &&
     p.transaction_id===ctx.transactionId && p.lease_id===ctx.lease.lease_id &&
     p.fencing_generation===ctx.lease.fencing_generation && sameHash(p.bundle_sha256,ctx.bundleHash) &&
     sameHash(p.config_identity_sha256,ctx.bundle.config_identity_sha256),'IDENTITY');
@@ -35,7 +36,7 @@ export function verifyStartOwnership(ctx,ref,role,runtime) {
   check(Object.keys(p.services||{}).sort().join(',')===names.slice().sort().join(','),'SERVICE_SET');
   for(const name of names) {
     const s=p.services[name],pid=role==='native'?runtime?.pids?.[name]:runtime?.DashboardPid;
-    check((recovery?typeof s?.in_any_job==='boolean':s?.in_any_job===false) && Number.isSafeInteger(s.pid) && s.pid===pid &&
+    check((callerOwnership?typeof s?.in_any_job==='boolean':s?.in_any_job===false) && Number.isSafeInteger(s.pid) && s.pid===pid &&
       Number.isFinite(Date.parse(s.started_at)),'PROCESS');
     if(role==='native') {
       check(runtime.processes?.[name]?.in_any_job===false && s.started_at===runtime.processes[name].started_at &&
@@ -45,15 +46,19 @@ export function verifyStartOwnership(ctx,ref,role,runtime) {
         krmDigest(fs.readFileSync(s.executable_path))),'DASHBOARD_PROCESS');
     }
   }
-  if(recovery)verifyDashboardCallerProof(ctx,p,runtime);
+  if(callerOwnership)verifyDashboardCallerProof(ctx,p,runtime);
   return ref;
 }
 
 
 export function verifyDashboardCallerProof(ctx,p,runtime) {
   const proof=p.caller_job_proof,job=proof?.caller_job,node=p.services?.dashboard;
-  check(ctx.webRecoveryTooling?.git_sha===p.admitted_tooling_sha,'ADMITTED_TOOLING');
-  const helper=ctx.webRecoveryTooling.files.find(r=>r.path==='ops/ro-stack/dashboard-caller-job.ps1');
+  if(ctx.webRecoveryTooling)check(ctx.webRecoveryTooling.git_sha===p.admitted_tooling_sha,'ADMITTED_TOOLING');
+  else check(ctx.bundle.dashboard_ownership==='krm-dashboard-caller-ownership-v2','ORDINARY_CALLER_CONTRACT');
+  const helper=ctx.webRecoveryTooling
+    ? ctx.webRecoveryTooling.files.find(r=>r.path==='ops/ro-stack/dashboard-caller-job.ps1')
+    : ctx.bundle.dashboard_caller_helper;
+  check(helper?.path==='ops/ro-stack/dashboard-caller-job.ps1','CALLER_HELPER_IDENTITY');
   const service=ctx.bundle.files.find(r=>r.path==='ops/ro-stack/dashboard-service.ps1');
   check(proof?.schema_version==='dashboard-caller-job-v1' &&
     sameHash(proof.helper_sha256,helper?.sha256) && sameHash(proof.service_sha256,service?.sha256),'CALLER_PROOF_SOURCE');

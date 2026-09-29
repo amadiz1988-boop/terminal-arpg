@@ -5,19 +5,19 @@ import { createHash } from 'node:crypto';
 import { KRM } from './krm-release-identity.mjs';
 import { boundedPath } from './legacy-production-baseline.mjs';
 
-export const WEB_RECOVERY_TRANSACTION = 'CI824_KRM_SERVICE_SUCCESSOR_20260928_06';
-export const WEB_RECOVERY_BUNDLE = '5BDE314B1BA3BE7FDB901A263C1F93F251646BA62452D4215254E7AE26594BCD';
-export const WEB_RECOVERY_TOOLING_BASE = 'c918478b95121afe3ab182c6fd9774b4a47d8ff9';
+export const WEB_RECOVERY_TRANSACTION = 'CI824_KRM_SERVICE_SUCCESSOR_20260929_07';
+export const WEB_RECOVERY_BUNDLE = '843F15D1379856E216F8B035CB0B5C94B9ABCDA4CE3B7B85102C67EC14D9D31E';
+export const WEB_RECOVERY_TOOLING_BASE = 'cf5e76a62db6676beaf8a07ba66383a0225a826b';
 export const WEB_RECOVERY_DIR = 'web-recovery/attempt-1';
 
 const REF = 'refs/heads/codex/refine-fixture-tooling-v1';
 const REMOTE = 'https://github.com/amadiz1988-boop/terminal-arpg.git';
-const RETAINED_ROOT = 'C:/Users/Administrator/.codex/artifacts/ci824-g8l69-web-recovery/sealed-executor-source';
+const RETAINED_ROOT = 'C:/Users/Administrator/.codex/artifacts/ci824-g8l70/option1/sealed-executor-source';
 const RETAINED_PROVENANCE = RETAINED_ROOT + '/provenance.json';
-const RETAINED_PROVENANCE_SHA = '74C1A89D8E1C611042173D68A3AE0ADAEF2FDD1C57E0FC47BEE7E3161BAD25FF';
+const RETAINED_PROVENANCE_SHA = 'C217C6A7C4358A450B8640C437213D9ED6F50DE52E257CD080269088A270D2D2';
 const LEASE_ID = '90a7785d-c967-40e0-963e-249b3ec2a6b9';
-const FENCE = 5;
-const FAILURE = 'failure-1d2272f733d44bc1bc3114e74861d69e.json';
+const FENCE = 6;
+const FAILURE = 'failure-f22e1ec11e5c45d38bcda269c68e5966.json';
 const STAGES = ['sql-0','sql-1','sql-2','sql-3','config','native','assets'];
 const ALLOWED = new Set([
   'ops/ro-stack/krm-web-recovery.mjs',
@@ -30,7 +30,8 @@ const ALLOWED = new Set([
   'ops/ro-stack/tests/test-dashboard-caller-job.ps1',
   'ops/ro-stack/tests/test-krm-web-recovery.mjs',
   'ops/ro-stack/tests/test-krm-launch-ownership.mjs',
-  'docs/project-control/g8l69-web-recovery.md',
+  'ops/ro-stack/tests/test-governed-start-ownership.ps1',
+  'docs/project-control/g8l70-ordinary-web-ownership.md',
 ]);
 const BUILD_INPUTS = ['scripts/build-native-candidate.py', 'scripts/test-krm-native-release.ps1',
   'scripts/krm-native-restart-contract.ps1',

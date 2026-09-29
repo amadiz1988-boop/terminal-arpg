@@ -270,7 +270,6 @@ function Invoke-KrmDashboardPhase {
     if (-not $TestMode) {
       . (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
       $dashboardIdentity=Get-LaunchProcessIdentity ([int]$after.DashboardPid)
-      if (-not $KrmWebRecovery -and ($dashboardIdentity.in_any_job -ne $false -or $script:krmDashboardLaunch.child.in_any_job -ne $false)) { throw 'KRM_DASHBOARD_JOB_OWNERSHIP_UNPROVEN' }
       $proofRelative=$runRelative+'/dashboard-start-ownership.json'
       $proofPath=Get-KrmBoundedPath $production $proofRelative
       $ownership=@{
@@ -278,11 +277,11 @@ function Invoke-KrmDashboardPhase {
         lease_id=$gate.lease_id;fencing_generation=$gate.fencing_generation;bundle_sha256=$gate.bundle_sha256;
         config_identity_sha256=$gate.config_identity_sha256;launcher=$script:krmDashboardLaunch;
         services=@{dashboard=$dashboardIdentity};observed_at=[DateTime]::UtcNow.ToString('o')}
-      if($KrmWebRecovery){
+      if($KrmPhase -ceq 'web'){
         if($script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or $script:krmCallerJobProof.node.pid -ne $dashboardIdentity.pid -or $script:krmCallerJobProof.node.started_at -cne $dashboardIdentity.started_at){throw 'KRM_DASHBOARD_CALLER_OWNERSHIP_UNPROVEN'}
         $ownership.schema_version='krm-dashboard-caller-ownership-v2'
         $ownership.caller_job_proof=$script:krmCallerJobProof
-        $ownership.admitted_tooling_sha=$gate.admitted_tooling_sha
+        if($KrmWebRecovery){$ownership.admitted_tooling_sha=$gate.admitted_tooling_sha}
       }
       Write-LaunchEvidence $proofPath $ownership
       $record['job_independence']=@{path=$proofRelative;sha256=(Get-Sha256 $proofPath)}

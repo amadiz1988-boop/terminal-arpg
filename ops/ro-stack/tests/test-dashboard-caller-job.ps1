@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$EvidenceRoot,[Parameter(Mandatory=$true)][string]$ToolingRoot,[switch]$Unused)
+param([Parameter(Mandatory=$true)][string]$EvidenceRoot,[Parameter(Mandatory=$true)][string]$ToolingRoot,[ValidateSet('ordinary','recovery')][string]$WebPath='ordinary')
 $ErrorActionPreference='Stop'
 $ops=Join-Path ([IO.Path]::GetFullPath($ToolingRoot)) 'ops/ro-stack'
 . (Join-Path $ops 'dashboard-caller-job.ps1')
@@ -74,7 +74,7 @@ function Capture-Node {
 }
 function Start-ProvenDashboard {
   $argsForService=@('-NoProfile','-File',$wrapper,'-Service',(Join-Path $serviceDir 'dashboard-service.ps1'),'-Action','start')
-  $proof=Start-DashboardWithCallerJob -ProductionRoot $fixture -OutputRoot $root -ServiceArguments $argsForService -HealthUri ('http://127.0.0.1:'+$port+'/api/health') -AfterStart {
+  $activity={
     param($node)
     $script:known+=,$node
     [IO.File]::WriteAllText((Join-Path $root 'spawn-child.go'),'go')
@@ -85,6 +85,24 @@ function Start-ProvenDashboard {
     }
     Assert ($null -eq (Read-LaunchEvidence (Join-Path $root 'spawn-child.done.json')).error) 'node_child_spawn_completed'
   }
+  # Execute the exact shipping ordinary/recovery dispatcher. Only the isolated
+  # listener transport and child-activity stimulus are bound by the harness.
+  $tokens=$null;$errors=$null
+  $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $ops 'deploy-dashboard-manifest.ps1'),[ref]$tokens,[ref]$errors)
+  if($errors.Count){throw 'DEPLOY_SOURCE_PARSE_FAILED'}
+  $fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Invoke-DashboardService'},$true)
+  # Extracted functions have no file-backed PSScriptRoot; bind only that path.
+  Invoke-Expression ($fn.Extent.Text.Replace('$PSScriptRoot',("'"+$ops.Replace("'","''")+"'")))
+  $plan=@{Production=$fixture};$runRoot=$root;$KrmPhase='web';$KrmWebRecovery=$WebPath -ceq 'recovery'
+  $PSDefaultParameterValues=@{
+    'Start-DashboardWithCallerJob:ServiceArguments'=$argsForService
+    'Start-DashboardWithCallerJob:HealthUri'=('http://127.0.0.1:'+$port+'/api/health')
+    # PowerShell evaluates scriptblock defaults. Return the callback itself.
+    'Start-DashboardWithCallerJob:AfterStart'={ $activity }.GetNewClosure()
+  }
+  Invoke-DashboardService 'start'
+  $proof=$script:krmCallerJobProof
+  Assert ($null -ne $proof -and $proof.node.pid -gt 0) ($WebPath+'_shipping_web_dispatcher')
   Assert ($proof.caller_job.known_member -eq $true) 'known_caller_child_membership_detected'
   Assert ((Get-DashboardJobClass $true $true) -ceq 'CALLER_JOB_MEMBER') 'known_caller_child_rejected'
   Assert ((Get-DashboardJobClass $null $true) -ceq 'UNKNOWN') 'unknown_membership_rejected'
@@ -146,6 +164,6 @@ try {
       $cleanup+=@{pid=$row.pid;started_at=$row.started_at;result='EXACT_IDENTITY_STOPPED'}
     }
   }
-  Write-LaunchEvidence (Join-Path $root 'result.json') @{pass=$ok;checks=$checks;launches=$launches;nodes=$nodeEvidence;cleanup=$cleanup;service_sha256=(Get-FileHash (Join-Path $serviceDir 'dashboard-service.ps1')).Hash;helper_sha256=(Get-FileHash (Join-Path $ops 'dashboard-caller-job.ps1')).Hash;production_touched=$false}
+  Write-LaunchEvidence (Join-Path $root 'result.json') @{pass=$ok;web_path=$WebPath;checks=$checks;launches=$launches;nodes=$nodeEvidence;cleanup=$cleanup;service_sha256=(Get-FileHash (Join-Path $serviceDir 'dashboard-service.ps1')).Hash;helper_sha256=(Get-FileHash (Join-Path $ops 'dashboard-caller-job.ps1')).Hash;production_touched=$false}
 }
 Write-Output ('DASHBOARD_CALLER_JOB_PROOF_PASS checks='+$checks.Count)

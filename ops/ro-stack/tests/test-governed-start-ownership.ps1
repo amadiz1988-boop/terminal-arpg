@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$EvidenceRoot)
+param([Parameter(Mandatory=$true)][string]$EvidenceRoot,[switch]$NativeOnly)
 $ErrorActionPreference='Stop'
 $ops=Split-Path -Parent $PSScriptRoot
 . (Join-Path $ops 'job-breakaway-launch.ps1')
@@ -106,25 +106,14 @@ try {
   Check ($failed.exit_code -ne 0) 'launch_failure_propagates'
   $failedRow=@(Read-TestRows (Join-Path $EvidenceRoot 'native-identities.json'))[0]
   Check ($null -eq (Get-Process -Id $failedRow.pid -ErrorAction SilentlyContinue)) 'canonical_failure_cleanup_preserved'
-  $KrmPhase='web';$runRoot=Join-Path $EvidenceRoot 'web-logs'
-  New-Item -ItemType Directory $runRoot | Out-Null
-  $plan=@{Production=(Join-Path $EvidenceRoot 'dashboard-fixture')}
-  $service=Join-Path $plan.Production 'ops/ro-stack/dashboard-service.ps1'
-  New-Item -ItemType Directory (Split-Path $service) -Force|Out-Null
-  @'
-param([string]$Action)
-if($Action -cne 'start'){throw 'ACTION_CHANGED'}
-$p=Start-Process -FilePath $env:CI824_LAUNCH_SHELL -ArgumentList @('-NoProfile','-Command','Start-Sleep -Seconds 90') -WorkingDirectory $env:CI824_START_FIXTURE -WindowStyle Hidden -PassThru
-@{pid=$p.Id;started=$p.StartTime.ToUniversalTime().ToString('o')}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $env:CI824_START_FIXTURE 'dashboard-identity.json')
-Start-Sleep -Milliseconds 800
-'@ | Set-Content -LiteralPath $service -Encoding UTF8
-  Invoke-DashboardService 'start'
-  $d=Get-Content (Join-Path $EvidenceRoot 'dashboard-identity.json') -Raw|ConvertFrom-Json
-  $known+=,[pscustomobject]@{pid=$d.pid;started=$d.started;kind='dashboard'}
-  $identity=Get-ReadyIdentity ([int]$d.pid) ([DateTime]$d.started) $shell
-  $p=$identity.process
-  Check ($script:krmDashboardLaunch.mechanism -ceq 'LOCAL_CIM_WIN32_PROCESS_CREATE') 'dashboard_uses_same_proven_helper'
-  Check ($p.StartTime.ToUniversalTime().Ticks -eq ([DateTime]$d.started).ToUniversalTime().Ticks -and (Test-ProcessInAnyJob $p.Id) -eq $false) 'dashboard_survives_launcher_outside_jobs'
+  if(-not $NativeOnly){
+    # Dashboard uses the real Node/caller-Job suite; the former harmless-shell
+    # stand-in cannot prove the revised Dashboard ownership contract.
+    $dashboardEvidence=Join-Path $EvidenceRoot 'dashboard-caller-proof'
+    & (Join-Path $PSScriptRoot 'test-dashboard-caller-job.ps1') -EvidenceRoot $dashboardEvidence -ToolingRoot (Split-Path -Parent (Split-Path -Parent $ops)) -WebPath ordinary
+    $dashboardProof=Read-LaunchEvidence (Join-Path $dashboardEvidence 'result.json')
+    Check ($dashboardProof.pass -eq $true) 'dashboard_real_node_caller_ownership'
+  }
   $completed=$true
 } finally {
   $cleanup=@()

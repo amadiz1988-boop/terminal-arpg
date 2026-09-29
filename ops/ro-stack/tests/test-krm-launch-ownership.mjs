@@ -49,7 +49,7 @@ test('historical receipt remains readable without inventing ownership proof',t=>
   const f=fixture(t);delete f.ctx.bundle.launch_ownership;assert.equal(verifyStartOwnership(f.ctx,null,'native',null),null);
 });
 
-function callerFixture(t,{selfJob=true}={}) {
+function callerFixture(t,{selfJob=true,ordinary=false}={}) {
   const f=fixture(t,'dashboard'),h='a'.repeat(64),stamp=f.proof.services.dashboard.started_at;
   f.ctx.webRecoveryTooling={git_sha:'b'.repeat(40),files:[{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:h}]};
   f.ctx.bundle.files=[{path:'ops/ro-stack/dashboard-service.ps1',sha256:h}];
@@ -66,11 +66,18 @@ function callerFixture(t,{selfJob=true}={}) {
     launcher:structuredClone(f.proof.launcher),node:structuredClone(node),before:{...node,in_any_job:false},after_activity:structuredClone(node),
     caller_job_member:false,caller_job_member_before:false,caller_job_member_after:false,caller_end_survival:'PASS',
     ownership_state:selfJob?'SELF_OWNED_JOB':'NO_JOB',health_uri:'http://127.0.0.1:8788/api/health'};
+  if(ordinary){
+    f.ctx.bundle.dashboard_ownership='krm-dashboard-caller-ownership-v2';
+    f.ctx.bundle.dashboard_caller_helper=f.ctx.webRecoveryTooling.files[0];
+    delete f.ctx.webRecoveryTooling;delete f.proof.admitted_tooling_sha;
+    f.ref.path=f.ref.path.replace('/web-recovery/attempt-1/payload/web/','/payload/web/');
+  }
   f.write();return f;
 }
-for(const selfJob of [false,true])test('Dashboard exact caller exclusion and survival accepts '+(selfJob?'SELF_OWNED_JOB':'NO_JOB'),t=>{
-  const f=callerFixture(t,{selfJob});assert.deepEqual(f.run(),f.ref);
+for(const ordinary of [false,true])for(const selfJob of [false,true])test((ordinary?'ordinary':'recovery')+' Dashboard exact caller exclusion and survival accepts '+(selfJob?'SELF_OWNED_JOB':'NO_JOB'),t=>{
+  const f=callerFixture(t,{selfJob,ordinary});assert.deepEqual(f.run(),f.ref);
 });
+for(const ordinary of [false,true])
 for(const [name,mutate] of [
   ['known caller member',p=>p.caller_job_member=true],
   ['unknown caller member',p=>p.caller_job_member=null],
@@ -91,8 +98,14 @@ for(const [name,mutate] of [
   ['changed helper',p=>p.helper_sha256='b'.repeat(64)],
   ['changed service script',p=>p.service_sha256='b'.repeat(64)],
   ['launcher caller mismatch',p=>p.caller_job.owner.pid=99],
-])test('Dashboard caller contract rejects '+name,t=>{
-  const f=callerFixture(t);mutate(f.proof.caller_job_proof);f.write();assert.throws(f.run,/KRM_START_OWNERSHIP_/);
+])test((ordinary?'ordinary':'recovery')+' Dashboard caller contract rejects '+name,t=>{
+  const f=callerFixture(t,{ordinary});mutate(f.proof.caller_job_proof);f.write();assert.throws(f.run,/KRM_START_OWNERSHIP_/);
+});
+test('ordinary proof requires sealed helper identity and caller proof',t=>{
+  const f=callerFixture(t,{ordinary:true});f.ctx.bundle.dashboard_caller_helper.sha256='c'.repeat(64);
+  assert.throws(f.run,/CALLER_PROOF_SOURCE/);
+  f.ctx.bundle.dashboard_caller_helper.sha256='a'.repeat(64);delete f.proof.caller_job_proof;
+  f.write();assert.throws(f.run,/CALLER_PROOF_SOURCE/);
 });
 test('Dashboard amended receipt requires admitted tooling and exact recovery path',t=>{
   const f=callerFixture(t);f.proof.admitted_tooling_sha='c'.repeat(40);f.write();assert.throws(f.run,/ADMITTED_TOOLING/);

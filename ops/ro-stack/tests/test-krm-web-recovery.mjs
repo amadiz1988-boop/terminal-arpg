@@ -96,7 +96,7 @@ function fixture(t) {
   const failure = {...payload,result:'FAILED',automatic_rollback_attempted:true,
     automatic_rollback_result:'PREIMAGE_RESTORED',recovery_required:true,
     files_mutated:[web[0].path],files_restored:[web[0].path]};
-  const failurePath = `${tx}/payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json`;
+  const failurePath = `${tx}/payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json`;
   json(root,failurePath,failure);
   const saveJournal = () => json(root,`${tx}/journal.json`,journal);
   const saveFailure = () => json(root,failurePath,failure);
@@ -156,13 +156,13 @@ test('tooling refuses an unpinned bundle before any Git access',()=>{
 
 test('retained sealed executor bytes and source blobs match pinned provenance',()=>{
   const toolingRoot=fileURLToPath(new URL('../../../',import.meta.url));
-  const provenanceFile='C:/Users/Administrator/.codex/artifacts/ci824-g8l69-web-recovery/sealed-executor-source/provenance.json';
+  const provenanceFile='C:/Users/Administrator/.codex/artifacts/ci824-g8l70/option1/sealed-executor-source/provenance.json';
   const provenance=read(provenanceFile);
   const bundle={executor_tooling:provenance.files.map(({path,sha256})=>({path,sha256}))};
   const executorFiles=provenance.files.map(row=>row.path);
   const retained=verifyRetainedExecutorSource({bundle,toolingRoot,executorFiles});
   assert.deepEqual(retained,{path:provenanceFile,
-    sha256:'74C1A89D8E1C611042173D68A3AE0ADAEF2FDD1C57E0FC47BEE7E3161BAD25FF'});
+    sha256:'C217C6A7C4358A450B8640C437213D9ED6F50DE52E257CD080269088A270D2D2'});
   assert.equal(hash(provenanceFile),retained.sha256);
   const changed=structuredClone(bundle);
   changed.executor_tooling[0].sha256='0'.repeat(64);
@@ -242,7 +242,7 @@ async function failedRolloverWeb(t) {
       fs.copyFileSync(at(ctx.bundleRoot,changed.source),at(ctx.root,changed.path));
       fs.copyFileSync(at(ctx.root,files[0].backup_path),at(ctx.root,changed.path));
       f.runtime.dashboard_pid++;
-      json(ctx.root,`${relative}/payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json`,
+      json(ctx.root,`${relative}/payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json`,
         {...header,result:'FAILED',failure_phase:'FILE_REPLACEMENT',error:'ISOLATED_WEB_FAILURE',
           automatic_rollback_attempted:true,automatic_rollback_result:'PREIMAGE_RESTORED',
           files_mutated:[changed.path],files_restored:[changed.path],
@@ -281,7 +281,7 @@ async function failedRolloverWeb(t) {
   const topFailures=fs.readdirSync(at(tx,'failures')).filter(name=>name.endsWith('.json'))
     .map(name=>reference(f.root,at(tx,`failures/${name}`)));
   const originalHashes=['stages/web.intent.json','payload/web/deploy-intent.json',
-    'payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json']
+    'payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json']
     .map(name=>hash(at(tx,name)));
   const admit=()=>admitWebRecovery({root:f.root,transactionId:f.opts.transactionId,testMode:true,
     adapterFactory:f.opts.adapterFactory});
@@ -298,7 +298,7 @@ function assertOriginals(x) {
   for(const [stage,ref] of Object.entries(x.priorRefs))assert.deepEqual(journal.stages[stage],ref);
   assert.deepEqual(x.f.calls,x.priorCalls);
   assert.deepEqual(['stages/web.intent.json','payload/web/deploy-intent.json',
-    'payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json']
+    'payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json']
     .map(name=>hash(at(x.tx,name))),x.originalHashes);
   for(const ref of x.topFailures)assert.equal(hash(at(x.f.root,ref.path)),ref.sha256);
 }
@@ -311,7 +311,7 @@ test('real isolated rollover stops at restored Web and admission is read only',a
   assert.deepEqual(x.f.calls,x.priorCalls);
   assert.equal(x.webRecoveries,0);
   assert.deepEqual(['stages/web.intent.json','payload/web/deploy-intent.json',
-    'payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json']
+    'payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json']
     .map(name=>hash(at(x.tx,name))),x.originalHashes);
   assertOriginals(x);
 });
@@ -321,7 +321,7 @@ test('admission seals payload failure and original top-level executor failures',
   assert.ok(x.topFailures.length>0);
   const originals=admission.history.originals;
   const payloadFailure=reference(x.f.root,
-    at(x.tx,'payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json'));
+    at(x.tx,'payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json'));
   assert.deepEqual(originals.find(r=>r.path===payloadFailure.path),payloadFailure);
   for(const expected of x.topFailures)
     assert.deepEqual(originals.find(r=>r.path===expected.path),expected);
@@ -386,9 +386,9 @@ test('invalid history and stale admission fail before the Web attempt',async t=>
   await assert.rejects(executeKrm({...x.f.opts,action:'recover-web',...args}),/ADMISSION_STALE/);
   assert.equal(fs.existsSync(at(x.tx,`${WEB_RECOVERY_DIR}/attempt.json`)),false);
   assert.equal(x.webRecoveries,0);
-  const originalFailure=at(x.tx,'payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json');
+  const originalFailure=at(x.tx,'payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json');
   const failure=read(originalFailure);failure.lease_id='foreign';
-  json(x.tx,'payload/web/failure-1d2272f733d44bc1bc3114e74861d69e.json',failure);
+  json(x.tx,'payload/web/failure-f22e1ec11e5c45d38bcda269c68e5966.json',failure);
   await assert.rejects(x.admit(),/FAILURE_IDENTITY_CHANGED/);
   assert.equal(x.webRecoveries,0);
 });
@@ -431,7 +431,7 @@ test('realPayload TestMode recover-web reaches canonical PowerShell gate and new
   const originalDir=at(tx,'payload/web');
   const failureNames=fs.readdirSync(originalDir).filter(name=>/^failure-.*\.json$/.test(name));
   assert.equal(failureNames.length,1);
-  const fixedName='failure-1d2272f733d44bc1bc3114e74861d69e.json';
+  const fixedName='failure-f22e1ec11e5c45d38bcda269c68e5966.json';
   fs.renameSync(at(originalDir,failureNames[0]),at(originalDir,fixedName));
   const j=read(at(tx,'journal.json'));
   assert.equal(j.status,'READY');assert.equal(j.revision,8);
