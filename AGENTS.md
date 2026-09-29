@@ -193,6 +193,28 @@ read model → G 與 Synthetic／Trace infrastructure → H 僅是 Project Contr
 Single Runtime Policy、nearest legal reproducible state、Browser final
 acceptance 或 Git hygiene。
 
+### DEBUG_TOOLING_MANDATORY_V1
+
+```text
+DEBUG_TOOL_REQUIRED = YES
+NO_TOOL_IS_NOT_A_REASON = YES
+MISSING_TOOL_MUST_BE_BUILT_OR_ROUTED = YES
+CHECKER_FAIL_BLOCKS_READY = YES
+```
+
+所有偵錯（bug、regression、測試失敗、runtime 行為錯誤、跨層斷點）先查
+`docs/debugging/debug-tool-registry.json`，使用涵蓋該 capability 與 layer 的登記工具定位
+`FIRST_BROKEN_TRANSITION`。不使用工具時，只接受 `NON_RUNTIME_CHANGE`、
+`BROWSER_ONLY_PRESENTATION`、`TOOL_BLOCKED_BY_RUNTIME` 三種理由代碼，並附具體說明。
+登記表沒有對應工具時，先登記 `GAP-*`，在本工作線授權範圍內製作工具並登記後使用
+（`GAP_BUILT`）；需要其他 owner 或未授權 scope 時依 owner routing 轉交（`GAP_ROUTED`）。
+新工具優先擴充既有工具，須 headless、預設唯讀、mutation 需 `--execute`、附 bounded test。
+
+Worker 交回偵錯報告前執行 `node scripts/check-debug-tool-evidence.mjs --report <file>`；
+FAIL 時 `READY / DONE` 只能為 NO。Project Control 收件時以同一檢查判定。
+本規則與 `SYNTHETIC_FIRST_DEBUGGING_GATE_V1` 並用，完整操作契約見
+`docs/debugging/debug-tooling-policy.md`。
+
 ### CONTINUOUS_REFERENCE_MINING_V1
 
 ```text
@@ -478,6 +500,10 @@ GIT_CHECKPOINT =
 PRODUCTION_TOUCHED =
 READY / DONE =
 ```
+
+偵錯報告另加 `DEBUG_TOOLING_MANDATORY_V1` 欄位（`DEBUG_TOOL_GATE`、`DEBUG_TOOL_IDS`、
+`DEBUG_TOOL_COMMAND`、`DEBUG_TOOL_RESULT`、`DEBUG_TOOL_EVIDENCE`、`DEBUG_TOOL_CHECK`，
+不使用或缺口時另填理由與 gap 欄位），格式見 `docs/debugging/debug-tooling-policy.md`。
 
 ### 16. Browser / UI Live Acceptance Policy
 

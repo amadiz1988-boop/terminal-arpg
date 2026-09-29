@@ -398,7 +398,17 @@ BROWSER_FINAL_ACCEPTANCE = PASS / REQUIRES_BROWSER / N/A
 SOURCE_PASS = PASS / FAIL / N/A
 PRODUCTION_PASS = PASS / FAIL / NOT_PROVEN
 TRACE_PROPAGATION_GAP = PRESENT / ABSENT / UNKNOWN
+DEBUG_TOOL_GATE = USED / NOT_USED / GAP_BUILT / GAP_ROUTED
+DEBUG_TOOL_IDS =
+DEBUG_TOOL_COMMAND =
+DEBUG_TOOL_RESULT = PASS / FAIL / BLOCKED
+DEBUG_TOOL_EVIDENCE =
+DEBUG_TOOL_CHECK = PASS / FAIL
 READY = YES / NO
 ```
+
+`DEBUG_TOOL_*` 欄位依 `DEBUG_TOOLING_MANDATORY_V1`（`docs/debugging/debug-tooling-policy.md`）填寫，
+交回前執行 `node scripts/check-debug-tool-evidence.mjs --report <file>`。scenario 不支援的
+capability 先登記 `GAP-*`，擴充 runner 或轉交 owner。
 
 `BROWSER_FINAL_ACCEPTANCE = PASS` 只有實際 Browser UI evidence 存在時才可填寫。

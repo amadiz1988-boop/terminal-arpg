@@ -718,6 +718,35 @@ Browser final acceptance or Git hygiene.
 
 ---
 
+## 10D.1. DEBUG_TOOLING_MANDATORY_V1
+
+Every debugging workline (bug, regression, test failure, runtime misbehaviour,
+cross-layer break) must use a tool registered in
+`docs/debugging/debug-tool-registry.json`. "No tool exists" is not a valid
+reason: register a `GAP-*`, build and register the tool inside the authorized
+scope (`GAP_BUILT`), or route it to the owning workline (`GAP_ROUTED`). The final
+report must include:
+
+```text
+DEBUG_TOOL_GATE = USED / NOT_USED / GAP_BUILT / GAP_ROUTED
+DEBUG_TOOL_IDS =
+DEBUG_TOOL_COMMAND =
+DEBUG_TOOL_RESULT = PASS / FAIL / BLOCKED
+DEBUG_TOOL_EVIDENCE =
+DEBUG_TOOL_NOT_USED_REASON =
+DEBUG_TOOL_NOT_USED_DETAIL =
+DEBUG_TOOL_GAP_ID =
+DEBUG_TOOL_GAP_OWNER =
+DEBUG_TOOL_CHECK = PASS / FAIL
+```
+
+Valid `DEBUG_TOOL_NOT_USED_REASON` codes: `NON_RUNTIME_CHANGE`,
+`BROWSER_ONLY_PRESENTATION`, `TOOL_BLOCKED_BY_RUNTIME`. Run
+`node scripts/check-debug-tool-evidence.mjs --report <file>` before returning;
+FAIL keeps `READY / DONE = NO`. Contract: `docs/debugging/debug-tooling-policy.md`.
+
+---
+
 ## 10E. CONTINUOUS_REFERENCE_MINING_V1
 
 For a semantic, runtime or gameplay workline, include the reference startup
