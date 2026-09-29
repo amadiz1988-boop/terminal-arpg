@@ -648,6 +648,7 @@ let authenticated = false,
   combatStreamRecoveryPromise = null,
   eventLines = [],
   socialTimer = null,
+  socialPollActive = false,
   socialPollFailures = 0,
   socialCursor = null,
   socialEvents = [],
@@ -4381,8 +4382,14 @@ function renderSocialDelta(events, reset = false) {
   if (events.length) feed.scrollTop = feed.scrollHeight;
 }
 async function pollSocial() {
+  clearTimeout(socialTimer);
   const interest = currentWebInterest();
-  if (!authenticated || interest === ObservationInterest.NO_WEB) return;
+  if (!authenticated || interest === ObservationInterest.NO_WEB) {
+    applyChatReadiness(false, '對話尚未連線');
+    return;
+  }
+  if (socialPollActive) return;
+  socialPollActive = true;
   const pollStartedAt = performance.now();
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
@@ -4390,10 +4397,15 @@ async function pollSocial() {
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
     socialPollFailures = 0;
+    if (!chatReady) applyChatReadiness(true);
   } catch (error) {
     socialPollFailures += 1;
-    if (!/登入/.test(error.message))
-      $('#chatStatus').textContent = '對話重新連線中';
+    applyChatReadiness(
+      false,
+      /登入/.test(error.message) ? '請重新登入後使用對話' : '對話重新連線中',
+    );
+  } finally {
+    socialPollActive = false;
   }
   const socialInterval = policyForInterest(interest).socialPollMs;
   socialTimer = setTimeout(
@@ -8774,6 +8786,7 @@ async function refreshOnce(full, latencyTrace = null) {
       clearTimeout(eventTimer);
       closeCombatStream();
       clearTimeout(socialTimer);
+      applyChatReadiness(false, '請重新登入後使用對話');
     } else {
       $('#status').textContent = '控制層斷線';
       $('#worldLamp').textContent = '無法連線';
@@ -9435,7 +9448,7 @@ async function enterGame(latencyTrace = null) {
     })
     .catch((error) => console.error('DEFERRED_GAME_MODULE_LOAD_FAILED', error));
   void loadOfficialDamageAssets();
-  chatReady = false;
+  applyChatReadiness(false, '正在同步對話紀錄');
   selectChatChannel(currentChatChannel);
   selectChatSendChannel(currentChatSendChannel);
   await Promise.all([
@@ -9454,6 +9467,7 @@ async function enterGame(latencyTrace = null) {
   eventPollFailures = 0;
   socialPollFailures = 0;
   restartStatePolling();
+  void pollSocial();
   void hydrateGameEntryBackground().catch((error) => {
     console.error('GAME_ENTRY_BACKGROUND_HYDRATION_FAILED', error);
     restartCombatDelivery();
@@ -9802,25 +9816,43 @@ function selectChatChannel(channel) {
     });
   applyChatFilter();
 }
+function chatPrerequisitesMet() {
+  return (
+    authenticated === true &&
+    Boolean(currentCharacterName) &&
+    !$('#game').classList.contains('hidden')
+  );
+}
+function chatChannelHint(channel) {
+  return channel === 'public'
+    ? '一般文字會送給附近玩家；錄音送給同地圖玩家，最長 30 秒。'
+    : '文字由遊戲伺服器指定頻道收發。';
+}
+// Single owner of the chat control state. Ready only while the session, the
+// character context and the live social transport are all proven; everything
+// else fails closed.
+function applyChatReadiness(ready, status = null) {
+  chatReady = ready === true && chatPrerequisitesMet();
+  const disabled = !chatReady;
+  $('#chatInput').disabled = disabled;
+  $('#chatSend').disabled = disabled;
+  $('#emotionToggle').disabled = disabled || currentChatSendChannel !== 'public';
+  $('#voiceRecord').disabled = disabled || currentChatSendChannel !== 'public';
+  if (status !== null) $('#chatStatus').textContent = status;
+  else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
+}
 function selectChatSendChannel(channel) {
   const definition = chatChannelDefs[channel];
   if (!definition || channel === 'all' || definition.readonly) return;
   currentChatSendChannel = channel;
   $('#chatSendChannel').value = channel;
   show($('#chatRecipientRow'), Boolean(definition.target));
-  const disabled = !chatReady,
-    input = $('#chatInput');
-  input.disabled = disabled;
-  $('#chatSend').disabled = disabled;
-  $('#emotionToggle').disabled = disabled || channel !== 'public';
-  $('#voiceRecord').disabled = disabled || channel !== 'public';
+  const input = $('#chatInput');
+  applyChatReadiness(chatReady, chatReady ? null : $('#chatStatus').textContent);
   input.placeholder = definition.target
     ? '輸入密語內容'
     : `輸入${definition.label}訊息`;
-  $('#chatStatus').textContent =
-    channel === 'public'
-      ? '一般文字會送給附近玩家；錄音送給同地圖玩家，最長 30 秒。'
-      : '文字由遊戲伺服器指定頻道收發。';
+  if (chatReady) $('#chatStatus').textContent = chatChannelHint(channel);
   input.focus();
 }
 function renderChatChannelSettings() {
@@ -9881,8 +9913,8 @@ $('#chatSendChannel').onchange = (event) =>
   selectChatSendChannel(event.target.value);
 $('#chatForm').onsubmit = async (event) => {
   event.preventDefault();
-  if (!chatReady) {
-    $('#chatStatus').textContent = '正在同步對話紀錄';
+  if (!chatReady || !chatPrerequisitesMet()) {
+    applyChatReadiness(false, '正在同步對話紀錄');
     return;
   }
   const input = $('#chatInput'),
@@ -9929,9 +9961,10 @@ $('#chatForm').onsubmit = async (event) => {
     pending.querySelector('span').textContent =
       `${message}（${error.message}）`;
     pendingChatRows.delete(pendingKey);
-    $('#chatStatus').textContent = error.message;
+    if (/登入/.test(error.message)) applyChatReadiness(false, '請重新登入後使用對話');
+    else $('#chatStatus').textContent = error.message;
   } finally {
-    $('#chatSend').disabled = false;
+    $('#chatSend').disabled = !chatReady;
     input.focus();
   }
 };
