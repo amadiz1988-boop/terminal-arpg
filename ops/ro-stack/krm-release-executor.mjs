@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { windowsPowerShellEnv } from './legacy-production-baseline.mjs';
 import { KRM,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
-import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups } from './krm-successor-contract.mjs';
+import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } from './krm-successor-contract.mjs';
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
@@ -14,7 +14,8 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
-import {verifyStartOwnership} from './krm-launch-ownership.mjs';
+import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,WEB_RECOVERY_DIR,inspectWebRecoveryHistory} from './krm-web-recovery.mjs';
+import {verifyStartOwnership,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -259,6 +260,10 @@ async function observe(ctx,a,s) {
 }
 async function verifyCompleted(ctx,a,s,r) {
   verifyStageIdentity(ctx,s,r);
+  if(s==='web' && r.actual?.recovery_attempt){
+    check(equal(r.actual.recovery_attempt,reference(ctx.root,webAttemptFile(ctx))),'KRM_WEB_RECOVERY_REFERENCE_CHANGED');
+    verifyWebAttempt(ctx);
+  }
   check(!!r.actual?.reused_from===adoptsStage(ctx.bundle,s),'KRM_STAGE_ADOPTION_MODE_CHANGED');
   if(r.actual?.reused_from)verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual);
   if(s.startsWith('sql-')) {
@@ -291,7 +296,10 @@ async function verifyCompleted(ctx,a,s,r) {
     }
     assertFiles(ctx.root,phaseRows(ctx.bundle,s));
     if(!r.actual.reused_from)verifyPayloadReceipt(ctx,s,verifyReference(ctx.root,r.actual.receipt));
-    assertRuntime(await a.snapshot());
+    const runtime=await a.snapshot();assertRuntime(runtime);
+    if(s==='web' && ctx.webRecoveryTooling && !ctx.testMode){
+      const payload=verifyReference(ctx.root,r.actual.receipt);verifyLiveDashboardOwnership(ctx,payload.job_independence,runtime);
+    }
   }
 }
 function verifyPayloadReceipt(ctx,s,p) {
@@ -308,18 +316,20 @@ function verifyPayloadReceipt(ctx,s,p) {
   for(const r of p.files)if(r.preimage_sha256!==null)
     check(r.backup_path && sameHash(hash(at(ctx.root,r.backup_path)),r.preimage_sha256),'KRM_PAYLOAD_BACKUP_CHANGED');
 }
-function runPayload(ctx,s) {
+function runPayload(ctx,s,webRecovery=false) {
   const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(here,'deploy-dashboard-manifest.ps1'),
     '-Deploy','-KrmPhase',s,'-KrmTransaction',ctx.transactionId,'-ProductionRoot',ctx.root,'-OwnerTaskId',KRM.owner];
+  if(webRecovery)args.push('-KrmWebRecovery');
   if(ctx.testMode)args.push('-TestMode');
   // File handles avoid waiting for inherited pipe EOF from the service child.
   // Exit status plus the canonical durable receipt remain mandatory.
-  const logs=at(ctx.txRoot,'payload/'+s);fs.mkdirSync(logs,{recursive:true});
+  const relative=(webRecovery?WEB_RECOVERY_DIR+'/':'')+'payload/'+s;
+  const logs=at(ctx.txRoot,relative);fs.mkdirSync(logs,{recursive:true});
   const out=fs.openSync(at(logs,'executor.stdout.log'),'wx'),err=fs.openSync(at(logs,'executor.stderr.log'),'wx');
   let r;try {r=spawnSync('powershell.exe',args,{stdio:['ignore',out,err],windowsHide:true,
     env:windowsPowerShellEnv(),timeout:1800000});} finally {fs.fsyncSync(out);fs.fsyncSync(err);fs.closeSync(out);fs.closeSync(err);}
   check(r.status===0 && !r.error,'KRM_PAYLOAD_EXECUTOR_FAILED');
-  const receipt=at(ctx.txRoot,'payload/'+s+'/deploy-receipt.json');
+  const receipt=at(ctx.txRoot,relative+'/deploy-receipt.json');
   verifyPayloadReceipt(ctx,s,read(receipt));return {receipt:reference(ctx.root,receipt)};
 }
 
@@ -408,9 +418,132 @@ async function recoverOperationalRuntime(ctx,a,afterDurable) {
   }
 }
 
+
+function assertWebRecoveryAuthorized(ctx) {
+  check(ctx.testMode || ctx.transactionId===WEB_RECOVERY_TRANSACTION &&
+    sameHash(ctx.bundleHash,WEB_RECOVERY_BUNDLE) && !!ctx.webRecoveryTooling,'KRM_WEB_RECOVERY_NOT_AUTHORIZED');
+}
+function webAttemptFile(ctx){return at(ctx.txRoot,WEB_RECOVERY_DIR+'/attempt.json');}
+function verifyWebAttempt(ctx) {
+  assertWebRecoveryAuthorized(ctx);
+  const attempt=read(webAttemptFile(ctx)),j=journal(ctx);
+  check(attempt.schema_version==='krm-web-recovery-attempt-v1' && attempt.max_attempts===1 &&
+    attempt.transaction_id===ctx.transactionId && attempt.lease_id===ctx.lease.lease_id &&
+    attempt.fencing_generation===ctx.lease.fencing_generation && sameHash(attempt.bundle_sha256,ctx.bundleHash) &&
+    equal(attempt.tooling,ctx.webRecoveryTooling||null),'KRM_WEB_RECOVERY_ATTEMPT_CHANGED');
+  for(const [stage,ref] of Object.entries(attempt.history.stages)) {
+    check(equal(j.stages[stage],ref),'KRM_WEB_RECOVERY_PRIOR_STAGE_CHANGED');verifyReference(ctx.root,ref);
+  }
+  check(Object.keys(attempt.history.stages).length===7,'KRM_WEB_RECOVERY_HISTORY_INCOMPLETE');
+  for(const ref of attempt.history.originals)verifyReference(ctx.root,ref);
+  const admitted=verifyReference(ctx.root,attempt.admission);
+  check(admitted.schema_version==='krm-web-recovery-admission-v1' && admitted.eligible===true &&
+    admitted.production_mutated===false && equal(admitted.history,attempt.history) &&
+    admitted.transaction_id===ctx.transactionId && sameHash(admitted.bundle_sha256,ctx.bundleHash) &&
+    equal(admitted.tooling,attempt.tooling),'KRM_WEB_RECOVERY_ADMISSION_CHANGED');
+  return attempt;
+}
+function verifyWebProofEvidence(ctx,file,sha256) {
+  if(ctx.testMode)return null;
+  check(file && sameHash(hash(file),sha256),'KRM_WEB_RECOVERY_TEST_EVIDENCE_REQUIRED');
+  const evidence=read(file);
+  check(evidence.schema_version==='krm-web-recovery-tests-v1' && evidence.pass===true &&
+    evidence.tooling_sha===ctx.webRecoveryTooling.git_sha,'KRM_WEB_RECOVERY_TEST_IDENTITY');
+  const proof=verifyReference(path.dirname(file),evidence.isolated_proof);
+  const helper=ctx.webRecoveryTooling.files.find(r=>r.path==='ops/ro-stack/dashboard-caller-job.ps1');
+  check(proof.pass===true && proof.production_touched===false && sameHash(proof.helper_sha256,helper?.sha256) &&
+    sameHash(proof.service_sha256,ctx.bundle.files.find(r=>r.path==='ops/ro-stack/dashboard-service.ps1')?.sha256) &&
+    proof.checks?.length>=57 && proof.checks.every(r=>r.pass===true),'KRM_WEB_RECOVERY_ISOLATED_PROOF_FAILED');
+  for(const name of ['initial_exact_caller_job_exclusion','after_child_exact_caller_job_exclusion',
+    'same_node_survives_caller_termination','known_caller_child_rejected','unknown_membership_rejected',
+    'duplicate_start_single_instance','canonical_stop_pass','restart_new_process_identity','failure_cleanup_exact_identity'])
+    check(proof.checks.some(r=>r.name===name && r.pass===true),'KRM_WEB_RECOVERY_ISOLATED_PROOF_MISSING:'+name);
+  const regression=verifyReference(path.dirname(file),evidence.regressions);
+  check(regression.pass===true && regression.tooling_sha===ctx.webRecoveryTooling.git_sha &&
+    regression.suites?.length>0 && regression.suites.every(r=>r.exit_code===0 && r.tests>0),
+    'KRM_WEB_RECOVERY_REGRESSIONS_FAILED');
+  return {path:path.resolve(file),sha256:hash(file),value:evidence};
+}
+async function webRecoveryReadiness(ctx,a) {
+  assertWebRecoveryAuthorized(ctx);ctx.assertOwned();
+  const history=inspectWebRecoveryHistory(ctx,journal(ctx));
+  verifyRollback(ctx);
+  for(const [stage,ref] of Object.entries(history.stages))await verifyCompleted(ctx,a,stage,verifyReference(ctx.root,ref));
+  const runtime=await a.snapshot();assertRuntime(runtime);
+  if(!ctx.testMode)await a.recoveryProbe({fullHealth:true});
+  ctx.assertOwned();check(equal(history,inspectWebRecoveryHistory(ctx,journal(ctx))),'KRM_WEB_RECOVERY_CHANGED_DURING_READ');
+  return {history,runtime};
+}
+export async function admitWebRecovery({root,transactionId,owner=KRM.owner,testMode=false,adapterFactory,
+  testsFile,testsSha256,buildReceipt}={}) {
+  check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
+  const ctx=context(root,transactionId,testMode);assertWebRecoveryAuthorized(ctx);
+  check(!exists(webAttemptFile(ctx)) && !exists(at(ctx.txRoot,'executor.lock.json')),'KRM_WEB_RECOVERY_COMPETING_ACTOR');
+  const evidence=verifyWebProofEvidence(ctx,testsFile,testsSha256);
+  let build=null;
+  if(!ctx.testMode){
+    check(buildReceipt && sameHash(hash(buildReceipt),ctx.bundle.native_build.sha256),'KRM_WEB_RECOVERY_BUILD_RECEIPT_CHANGED');
+    const original=read(buildReceipt);
+    inspectKrmNativeBuild(buildReceipt,original.source_root);
+    build={path:path.resolve(buildReceipt),sha256:hash(buildReceipt),source_sha:original.native_git_sha,tooling:original.build_tooling};
+  }
+  const {history,runtime}=await webRecoveryReadiness(ctx,await authority(ctx,adapterFactory));
+  return bind(ctx,{schema_version:'krm-web-recovery-admission-v1',eligible:true,production_mutated:false,
+    tooling:ctx.webRecoveryTooling||null,history,runtime,tests:evidence,
+    original_build_receipt:ctx.bundle.native_build||null,build_verification:build,build_receipt_reused:true,admitted_at:now()});
+}
+async function recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable}={}) {
+  assertWebRecoveryAuthorized(ctx);ctx.assertOwned();
+  const attemptFile=webAttemptFile(ctx),child=at(ctx.txRoot,WEB_RECOVERY_DIR+'/payload/web/deploy-receipt.json');
+  if(exists(stagePath(ctx,'web'))) {
+    check(exists(attemptFile),'KRM_WEB_RECOVERY_UNEXPECTED_WEB_RECEIPT');verifyWebAttempt(ctx);
+    await verifyCompleted(ctx,a,'web',read(stagePath(ctx,'web')));
+    const j=journal(ctx);if(!j.stages.web)save(ctx,{...j,stages:{...j.stages,web:reference(ctx.root,stagePath(ctx,'web'))}});
+  } else {
+    if(exists(attemptFile)) {
+      verifyWebAttempt(ctx);check(exists(child),'KRM_WEB_RECOVERY_ATTEMPT_USED_NO_RETRY');
+    } else {
+      check(admissionFile && sameHash(hash(admissionFile),admissionSha256),'KRM_WEB_RECOVERY_ADMISSION_REQUIRED');
+      const admission=read(admissionFile),ready=await webRecoveryReadiness(ctx,a);
+      check(admission.schema_version==='krm-web-recovery-admission-v1' && admission.eligible===true &&
+        admission.production_mutated===false && admission.transaction_id===ctx.transactionId &&
+        admission.lease_id===ctx.lease.lease_id && admission.fencing_generation===ctx.lease.fencing_generation &&
+        sameHash(admission.bundle_sha256,ctx.bundleHash) && equal(admission.tooling,ctx.webRecoveryTooling||null) &&
+        equal(admission.history,ready.history) &&
+        equal(admission.runtime.pids,ready.runtime.pids) && admission.runtime.database_pid===ready.runtime.database_pid &&
+        admission.runtime.dashboard_pid===ready.runtime.dashboard_pid,'KRM_WEB_RECOVERY_ADMISSION_STALE');
+      if(!ctx.testMode){
+        verifyWebProofEvidence(ctx,admission.tests.path,admission.tests.sha256);
+        check(admission.build_verification && sameHash(hash(admission.build_verification.path),ctx.bundle.native_build.sha256) &&
+          sameHash(admission.build_verification.sha256,ctx.bundle.native_build.sha256),'KRM_WEB_RECOVERY_BUILD_RECEIPT_CHANGED');
+      }
+      const admissionRelative=path.relative(ctx.root,at(ctx.txRoot,WEB_RECOVERY_DIR+'/admission.json')).replaceAll('\\','/');
+      ctx.assertOwned();writeNew(attemptFile,bind(ctx,{schema_version:'krm-web-recovery-attempt-v1',
+        max_attempts:1,tooling:ctx.webRecoveryTooling||null,history:ready.history,runtime_before:ready.runtime,
+        executor_claim:read(at(ctx.txRoot,'executor.lock.json')),
+        admission:{path:admissionRelative,sha256:admissionSha256},started_at:now(),
+        recovery_decision:'ONE_WEB_ATTEMPT_ONLY;KEEP_ALL_PRIOR_RECEIPTS;STOP_IF_NO_DURABLE_COMPLETION'}));
+      copyVerified(admissionFile,at(ctx.root,admissionRelative),admissionSha256);
+      if(afterDurable)await afterDurable('web-recovery:intent',ctx);
+      if(a.applyWebRecovery)await a.applyWebRecovery();else runPayload(ctx,'web',true);
+      if(afterDurable)await afterDurable('web-recovery:child',ctx);
+    }
+    const attempt=verifyWebAttempt(ctx);
+    const r=bind(ctx,{stage:'web',result:'COMPLETE',expected:read(intentPath(ctx,'web')).expected,
+      actual:{receipt:reference(ctx.root,child),recovery_attempt:reference(ctx.root,attemptFile)},
+      recovery_decision:'WEB_RECOVERY_COMPLETE_PRIOR_STAGES_NOT_REPLAYED',completed_at:now()});
+    await verifyCompleted(ctx,a,'web',r);ctx.assertOwned();writeNew(stagePath(ctx,'web'),r);
+    if(afterDurable)await afterDurable('web-recovery:receipt',ctx);
+    const j=journal(ctx);save(ctx,{...j,stages:{...j.stages,web:reference(ctx.root,stagePath(ctx,'web'))}});
+  }
+  const j=journal(ctx);if(j.status!=='APPLIED')save(ctx,{...j,status:'APPLIED'});
+  return {result:'APPLIED_AWAITING_ACCEPTANCE',transaction_id:ctx.transactionId,web_recovery_attempt:1,
+    prior_stages_replayed:false,lease_released:false,production_drift:'OPEN',...fence(ctx)};
+}
+
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
-  testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256}={}) {
-  check(['apply','upgrade','rollover','resume','finalize','recover-runtime'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
+  testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256}={}) {
+  check(['apply','upgrade','rollover','resume','finalize','recover-runtime','recover-web'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
   check(!afterDurable || testMode,'KRM_FAULT_INJECTION_TEST_ONLY');
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
   let ctx;
@@ -448,6 +581,9 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     }
     const a=await authority(ctx,adapterFactory);
     if(action==='recover-runtime'){stage='operational-recovery';return await recoverOperationalRuntime(ctx,a,afterDurable);}
+    if(action==='recover-web' || action==='resume' && exists(webAttemptFile(ctx)) && !exists(stagePath(ctx,'web'))) {
+      stage='web-recovery';return await recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable});
+    }
     await prepare(ctx,a);
     if(action==='finalize' || exists(at(ctx.txRoot,'final-receipt.json')))
       return await finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable});
@@ -627,7 +763,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
 
 // Payload and original Native gates are read-only. The operational recovery
 // gate consumes one durable launch claim under the same executor and lease.
-export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,testMode=false}) {
+export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,webRecovery=false,testMode=false}) {
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');const ctx=context(root,transactionId,testMode);ctx.assertOwned();verifyRollback(ctx);
   const stages=stagesFor(ctx.bundle),s=phase||'native';check(stages.includes(s),'KRM_GATE_PHASE_INVALID');
   const j=journal(ctx),index=stages.indexOf(s);
@@ -666,10 +802,19 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   if(phase) {
     check(['assets','web'].includes(phase),'KRM_PAYLOAD_PHASE_INVALID');
     if(phase==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,phase,adoption(ctx,phase));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
+    if(webRecovery){
+      check(phase==='web','KRM_WEB_RECOVERY_WEB_ONLY');
+      const attempt=verifyWebAttempt(ctx);
+      check(j.status==='READY' && j.revision===8 && equal(attempt.executor_claim,claim) &&
+        !exists(at(ctx.txRoot,WEB_RECOVERY_DIR+'/payload/web/deploy-intent.json')),
+        'KRM_WEB_RECOVERY_GATE_ATTEMPT_CHANGED');
+      check(equal(inspectWebRecoveryHistory(ctx,j),attempt.history),'KRM_WEB_RECOVERY_GATE_HISTORY_CHANGED');
+    }
     const rows=phaseRows(ctx.bundle,phase);assertFiles(ctx.root,rows,'preimage_sha256');
     return {eligible:true,transaction_id:transactionId,lease_id:ctx.lease.lease_id,owner_task_id:owner,
       bundle_sha256:ctx.bundleHash,manifest_sha256:ctx.bundle.manifest.sha256,phase,...fence(ctx),
-      receipt_path:at(ctx.txRoot,'payload/'+phase+'/deploy-receipt.json'),predeploy_baseline:ctx.baseline.current_deploy_id,
+      ...(webRecovery?{web_recovery:WEB_RECOVERY_DIR,admitted_tooling_sha:ctx.webRecoveryTooling?.git_sha||'isolated'}:{}),
+      receipt_path:at(ctx.txRoot,(webRecovery?WEB_RECOVERY_DIR+'/':'')+'payload/'+phase+'/deploy-receipt.json'),predeploy_baseline:ctx.baseline.current_deploy_id,
       files:rows.map(r=>({...r,source:at(ctx.bundleRoot,r.source)}))};
   }
   check(leaseId===ctx.lease.lease_id && ['start','stop'].includes(nativeAction),'KRM_NATIVE_GATE_ARGUMENTS');
@@ -683,13 +828,14 @@ async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
   if(args.action==='payload-gate'||args.action==='native-gate')return executorGate({...common,
-    phase:args.phase,leaseId:args['lease-id'],nativeAction:args['native-action']});
+    phase:args.phase,leaseId:args['lease-id'],nativeAction:args['native-action'],webRecovery:args['web-recovery']==='true'});
   check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
   if(args.action==='seal')return sealKrmBundle({manifestPath:args.manifest,nativeRoot:args['native-root'],
     buildReceipt:args['build-receipt'],productionRoot:common.root,owner:common.owner,output:args.output,rollover:args.rollover==='true'});
+  if(args.action==='admit-web-recovery')return admitWebRecovery({...common,testsFile:args.tests,testsSha256:args['tests-sha256'],buildReceipt:args['build-receipt']});
   check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
   return executeKrm({...common,action:args.action,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],
-    acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256']});
+    acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256']});
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   main().then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message}));process.exitCode=1;});

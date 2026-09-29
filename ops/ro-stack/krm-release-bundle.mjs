@@ -10,6 +10,8 @@ import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyRe
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
+import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,verifyWebRecoveryTooling} from './krm-web-recovery.mjs';
+
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 const executorFiles=['job-breakaway-launch.ps1','krm-launch-ownership.mjs','krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
   'krm-authority-adapter.mjs','krm-dashboard-phase.ps1','deploy-dashboard-manifest.ps1','native-runtime-adapter.ps1',
@@ -266,10 +268,14 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     }
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
     b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode,'KRM_CONFIG_WITHOUT_ROLLOVER');
+  let webRecoveryTooling=null;
   if(!testMode) {
+    const webAmended=sha256.toUpperCase()===WEB_RECOVERY_BUNDLE &&
+      path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',WEB_RECOVERY_TRANSACTION,'bundle/bundle.json').toLowerCase();
     const amended=sha256.toUpperCase()===RECOVERY_BUNDLE &&
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',RECOVERY_TRANSACTION,'bundle/bundle.json').toLowerCase();
-    if(amended)verifyRecoveryToolingAmendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
+    if(webAmended)webRecoveryTooling=verifyWebRecoveryTooling({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
+    else if(amended)verifyRecoveryToolingAmendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
     else {
       check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
         !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
@@ -318,5 +324,5 @@ export function verifyBundle(file,sha256,root,testMode=false) {
       'KRM_CONFIG_ROLLBACK_UNBOUND');
   }
   for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(hash(at(dir,r.source)),r.sha256),'KRM_STAGED_BYTES_CHANGED');
-  return {bundle:b,bundleRoot:dir,manifest:m,baseline:state};
+  return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(webRecoveryTooling?{webRecoveryTooling}:{})};
 }

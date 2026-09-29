@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {krmDigest} from '../krm-release-identity.mjs';
-import {verifyStartOwnership} from '../krm-launch-ownership.mjs';
+import {verifyStartOwnership,assertDashboardCurrentIdentity} from '../krm-launch-ownership.mjs';
 
 function fixture(t,role='native') {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-start-proof-'));
@@ -47,4 +47,62 @@ test('missing reference, byte drift and path swap rejected',t=>{
 });
 test('historical receipt remains readable without inventing ownership proof',t=>{
   const f=fixture(t);delete f.ctx.bundle.launch_ownership;assert.equal(verifyStartOwnership(f.ctx,null,'native',null),null);
+});
+
+function callerFixture(t,{selfJob=true}={}) {
+  const f=fixture(t,'dashboard'),h='a'.repeat(64),stamp=f.proof.services.dashboard.started_at;
+  f.ctx.webRecoveryTooling={git_sha:'b'.repeat(40),files:[{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:h}]};
+  f.ctx.bundle.files=[{path:'ops/ro-stack/dashboard-service.ps1',sha256:h}];
+  f.ref.path=f.ref.path.replace('/payload/web/','/web-recovery/attempt-1/payload/web/');
+  f.proof.schema_version='krm-dashboard-caller-ownership-v2';
+  f.proof.admitted_tooling_sha=f.ctx.webRecoveryTooling.git_sha;
+  Object.assign(f.proof.launcher.caller,{pid:10,started_at:stamp,in_any_job:true});
+  f.proof.services.dashboard.in_any_job=selfJob;f.proof.services.dashboard.parent_pid=2;
+  const node=structuredClone(f.proof.services.dashboard),token='a'.repeat(32);
+  f.proof.caller_job_proof={schema_version:'dashboard-caller-job-v1',token,
+    helper_sha256:h,service_sha256:h,request_sha256:h,caller:{account:'TEST'},
+    caller_job:{name:'Local\\CI824_DashboardCaller_'+token,limit_flags:8192,kill_on_job_close:true,
+      known_member:true,closed:true,owner_terminated:true,owner:structuredClone(f.proof.launcher.caller)},
+    launcher:structuredClone(f.proof.launcher),node:structuredClone(node),before:{...node,in_any_job:false},after_activity:structuredClone(node),
+    caller_job_member:false,caller_job_member_before:false,caller_job_member_after:false,caller_end_survival:'PASS',
+    ownership_state:selfJob?'SELF_OWNED_JOB':'NO_JOB',health_uri:'http://127.0.0.1:8788/api/health'};
+  f.write();return f;
+}
+for(const selfJob of [false,true])test('Dashboard exact caller exclusion and survival accepts '+(selfJob?'SELF_OWNED_JOB':'NO_JOB'),t=>{
+  const f=callerFixture(t,{selfJob});assert.deepEqual(f.run(),f.ref);
+});
+for(const [name,mutate] of [
+  ['known caller member',p=>p.caller_job_member=true],
+  ['unknown caller member',p=>p.caller_job_member=null],
+  ['unknown before',p=>delete p.caller_job_member_before],
+  ['caller member after child',p=>p.caller_job_member_after=true],
+  ['unknown job handle identity',p=>p.caller_job.name='unknown'],
+  ['no KILL_ON_JOB_CLOSE',p=>p.caller_job.limit_flags=0],
+  ['caller still alive',p=>p.caller_job.owner_terminated=false],
+  ['caller close unproven',p=>p.caller_job.closed=false],
+  ['survival failed',p=>p.caller_end_survival='FAIL'],
+  ['known member calibration absent',p=>p.caller_job.known_member=false],
+  ['classification caller member',p=>p.ownership_state='CALLER_JOB_MEMBER'],
+  ['classification unknown',p=>p.ownership_state='UNKNOWN'],
+  ['same PID new generation',p=>p.node.started_at='2026-09-29T00:00:00Z'],
+  ['different surviving PID',p=>p.node.pid=123],
+  ['different parent',p=>p.node.parent_pid=999],
+  ['changed executable',p=>p.node.executable_sha256='b'.repeat(64)],
+  ['changed helper',p=>p.helper_sha256='b'.repeat(64)],
+  ['changed service script',p=>p.service_sha256='b'.repeat(64)],
+  ['launcher caller mismatch',p=>p.caller_job.owner.pid=99],
+])test('Dashboard caller contract rejects '+name,t=>{
+  const f=callerFixture(t);mutate(f.proof.caller_job_proof);f.write();assert.throws(f.run,/KRM_START_OWNERSHIP_/);
+});
+test('Dashboard amended receipt requires admitted tooling and exact recovery path',t=>{
+  const f=callerFixture(t);f.proof.admitted_tooling_sha='c'.repeat(40);f.write();assert.throws(f.run,/ADMITTED_TOOLING/);
+  delete f.ctx.webRecoveryTooling;assert.throws(f.run,/REFERENCE_PATH/);
+});
+
+test('current Dashboard retains exact surviving identity and permits self-owned Job',t=>{
+  const f=callerFixture(t),current=structuredClone(f.proof.services.dashboard),runtime={dashboard_pid:current.pid};
+  assert.equal(assertDashboardCurrentIdentity(f.proof,current,runtime),true);
+  for(const patch of [{pid:999},{started_at:'2026-09-29T01:01:01Z'},{executable_sha256:'c'.repeat(64)},
+    {account:'other'},{parent_pid:999},{in_any_job:null}])
+    assert.throws(()=>assertDashboardCurrentIdentity(f.proof,{...current,...patch},runtime),/CURRENT_DASHBOARD_IDENTITY/);
 });

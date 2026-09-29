@@ -134,6 +134,7 @@ function Invoke-KrmDashboardPhase {
     if (-not (Test-Path -LiteralPath $production -PathType Container)) { throw 'KRM_ROOT_MISSING' }
     $gateArgs = @('--action', 'payload-gate', '--production-root', $production,
       '--transaction', $KrmTransaction, '--phase', $KrmPhase, '--owner', $OwnerTaskId)
+    if ($KrmWebRecovery) { $gateArgs += @('--web-recovery', 'true') }
     if ($TestMode) { $gateArgs += @('--test-mode', 'true') }
     $gateOutput = & node (Join-Path $PSScriptRoot 'krm-release-executor.mjs') @gateArgs | Out-String
     if ($LASTEXITCODE -ne 0) { throw 'KRM_PAYLOAD_GATE_BLOCKED' }
@@ -145,6 +146,10 @@ function Invoke-KrmDashboardPhase {
         [string]$gate.manifest_sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
         $null -eq $gate.predeploy_baseline) { throw 'KRM_PAYLOAD_GATE_IDENTITY_INVALID' }
     $runRelative = ".local/ro-stack/krm-transactions/$KrmTransaction/payload/$KrmPhase"
+    if($KrmWebRecovery){
+      if($KrmPhase -cne 'web' -or $gate.web_recovery -cne 'web-recovery/attempt-1' -or -not $gate.admitted_tooling_sha){throw 'KRM_WEB_RECOVERY_GATE_INVALID'}
+      $runRelative=".local/ro-stack/krm-transactions/$KrmTransaction/web-recovery/attempt-1/payload/web"
+    }
     $runRoot = Get-KrmBoundedPath $production $runRelative
     $receiptFile = Join-Path $runRoot 'deploy-receipt.json'
     $intentFile = Join-Path $runRoot 'deploy-intent.json'
@@ -265,14 +270,21 @@ function Invoke-KrmDashboardPhase {
     if (-not $TestMode) {
       . (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
       $dashboardIdentity=Get-LaunchProcessIdentity ([int]$after.DashboardPid)
-      if ($dashboardIdentity.in_any_job -ne $false -or $script:krmDashboardLaunch.child.in_any_job -ne $false) { throw 'KRM_DASHBOARD_JOB_OWNERSHIP_UNPROVEN' }
+      if (-not $KrmWebRecovery -and ($dashboardIdentity.in_any_job -ne $false -or $script:krmDashboardLaunch.child.in_any_job -ne $false)) { throw 'KRM_DASHBOARD_JOB_OWNERSHIP_UNPROVEN' }
       $proofRelative=$runRelative+'/dashboard-start-ownership.json'
       $proofPath=Get-KrmBoundedPath $production $proofRelative
-      Write-LaunchEvidence $proofPath @{
+      $ownership=@{
         schema_version='krm-start-ownership-v1';role='dashboard';transaction_id=$gate.transaction_id;
         lease_id=$gate.lease_id;fencing_generation=$gate.fencing_generation;bundle_sha256=$gate.bundle_sha256;
         config_identity_sha256=$gate.config_identity_sha256;launcher=$script:krmDashboardLaunch;
         services=@{dashboard=$dashboardIdentity};observed_at=[DateTime]::UtcNow.ToString('o')}
+      if($KrmWebRecovery){
+        if($script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or $script:krmCallerJobProof.node.pid -ne $dashboardIdentity.pid -or $script:krmCallerJobProof.node.started_at -cne $dashboardIdentity.started_at){throw 'KRM_DASHBOARD_CALLER_OWNERSHIP_UNPROVEN'}
+        $ownership.schema_version='krm-dashboard-caller-ownership-v2'
+        $ownership.caller_job_proof=$script:krmCallerJobProof
+        $ownership.admitted_tooling_sha=$gate.admitted_tooling_sha
+      }
+      Write-LaunchEvidence $proofPath $ownership
       $record['job_independence']=@{path=$proofRelative;sha256=(Get-Sha256 $proofPath)}
     }
     foreach ($entry in $entries) {

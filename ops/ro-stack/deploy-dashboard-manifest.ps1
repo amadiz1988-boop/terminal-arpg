@@ -9,6 +9,7 @@ param(
   [string]$ReceiptDirectory,
   [string]$OwnerTaskId,
   [ValidateSet('assets', 'web')][string]$KrmPhase,
+  [switch]$KrmWebRecovery,
   [string]$KrmTransaction,
   [switch]$TestMode,
   [int]$SimulateFailureAfter = 0,
@@ -327,6 +328,12 @@ function Place-NewFileAtomic([string]$Source, [string]$Target) {
 
 function Invoke-DashboardService([string]$Action) {
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
+  if ($KrmWebRecovery -and $Action -ceq 'start') {
+    . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
+    $script:krmCallerJobProof=Start-DashboardWithCallerJob -ProductionRoot $plan.Production -OutputRoot $runRoot
+    $script:krmDashboardLaunch=$script:krmCallerJobProof.launcher
+    return
+  }
   if ($KrmPhase -ceq 'web' -and $Action -ceq 'start') {
     $stamp=[Guid]::NewGuid().ToString('N')
     $process=Start-CimDetachedLauncher -FilePath (Get-Command pwsh -ErrorAction Stop).Source -ArgumentList @('-NoProfile','-File',$service,'-Action',$Action) -WorkingDirectory (Get-Location).Path -StandardOutput (Join-Path $runRoot ('dashboard-start-'+$stamp+'.out.log')) -StandardError (Join-Path $runRoot ('dashboard-start-'+$stamp+'.err.log'))
@@ -356,7 +363,15 @@ function Invoke-DashboardService([string]$Action) {
 
 function Invoke-DashboardStop([int]$OldPid) {
   if ($TestMode) { $script:fixtureDashboardPid = 0; return }
-  Invoke-DashboardService 'stop'
+  $ownedProcess=$null
+  if($KrmWebRecovery){
+    . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
+    $state=Read-LaunchEvidence (Join-Path $plan.Production '.local/ro-stack/dashboard/state.json')
+    if([int]$state.pid -ne $OldPid){throw 'DASHBOARD_STOP_STATE_IDENTITY_CHANGED'}
+    $identity=Get-LaunchProcessIdentity $OldPid
+    $ownedProcess=Assert-DashboardProcessIdentity $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs')
+  }
+  try { Invoke-DashboardService 'stop' } finally { if($ownedProcess){$ownedProcess.Dispose()} }
   $deadline = (Get-Date).AddSeconds(10)
   do {
     $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)
