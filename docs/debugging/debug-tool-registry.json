@@ -239,9 +239,43 @@
       "command": "node scripts/audit-monster-name-identity.mjs",
       "test": null,
       "limits": "需要 .local/ro-stack/rathena/db/re/mob_db.yml。"
+    },
+    {
+      "id": "merchant-catalog-diagnostic",
+      "status": "READY",
+      "path": "scripts/diagnose-merchant-catalog.mjs",
+      "layers": [
+        "API",
+        "DATA_INDEX",
+        "ASSET_RENDER"
+      ],
+      "covers": [
+        "merchant-catalog-completeness",
+        "merchant-category-data",
+        "merchant-item-name",
+        "merchant-icon-readability"
+      ],
+      "command": "node scripts/diagnose-merchant-catalog.mjs --catalog <source-json> --merchant <snapshot-json> --assets <index-json> --asset-root <public-dir>",
+      "test": "node scripts/test-diagnose-merchant-catalog.mjs",
+      "limits": "唯讀離線快照；輸出逐項缺口及來源 SHA，不宣稱目前 Production 或 Browser PASS。"
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-MERCHANT-CATALOG-DIAGNOSTIC",
+      "status": "CLOSED",
+      "owner": "A",
+      "capability": "Merchant 348 項來源目錄、API 快照、繁中名稱與圖示逐項比對",
+      "layers": [
+        "API",
+        "DATA_INDEX",
+        "ASSET_RENDER"
+      ],
+      "requiredTool": "唯讀 Merchant catalog diagnostic with category and asset decode checks",
+      "closedBy": [
+        "merchant-catalog-diagnostic"
+      ]
+    },
     {
       "id": "GAP-TRACE-PROPAGATION",
       "status": "CLOSED",

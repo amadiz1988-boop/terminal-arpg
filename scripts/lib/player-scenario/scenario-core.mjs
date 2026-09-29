@@ -29,7 +29,8 @@ export const EXIT_CODE = Object.freeze({
 });
 
 const optionNames = new Set([
-  '--scenario', '--char', '--source', '--target', '--item-id', '--timeout',
+  '--scenario', '--char', '--source', '--target', '--item-id', '--slot-index', '--quantity', '--inventory-generation',
+  '--expected-result', '--expected-reject-code', '--requery-command-id', '--timeout',
   '--origin', '--username', '--credentials', '--runtime-root', '--json',
   '--dry-run', '--execute', '--matrix', '--help', '--trace-id',
 ]);
@@ -48,6 +49,12 @@ export function parseCli(argv = []) {
     sourceMap: null,
     targetMap: null,
     itemId: null,
+    slotIndex: null,
+    quantity: 1,
+    inventoryGeneration: null,
+    expectedResult: 'CONFIRMED',
+    expectedRejectCode: null,
+    requeryCommandId: null,
     timeoutMs: 30_000,
     origin: process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788',
     username: process.env.SYNTHETIC_PLAYER_USERNAME ?? null,
@@ -87,6 +94,12 @@ export function parseCli(argv = []) {
     if (arg === '--source') options.sourceMap = value;
     if (arg === '--target') options.targetMap = value;
     if (arg === '--item-id') options.itemId = Number(value);
+    if (arg === '--slot-index') options.slotIndex = Number(value);
+    if (arg === '--quantity') options.quantity = Number(value);
+    if (arg === '--inventory-generation') options.inventoryGeneration = Number(value);
+    if (arg === '--expected-result') options.expectedResult = value.toUpperCase();
+    if (arg === '--expected-reject-code') options.expectedRejectCode = value.toUpperCase();
+    if (arg === '--requery-command-id') options.requeryCommandId = value;
     if (arg === '--timeout') options.timeoutMs = Number(value);
     if (arg === '--origin') options.origin = value.replace(/\/$/, '');
     if (arg === '--username') options.username = value;
@@ -110,6 +123,20 @@ export function parseCli(argv = []) {
     throw new Error('--timeout must be between 1 and 3600000 milliseconds');
   if (options.itemId != null && (!Number.isSafeInteger(options.itemId) || options.itemId <= 0))
     throw new Error('--item-id must be a positive integer');
+  if (options.slotIndex != null && (!Number.isSafeInteger(options.slotIndex) || options.slotIndex < 0))
+    throw new Error('--slot-index must be a nonnegative integer');
+  if (!Number.isSafeInteger(options.quantity) || options.quantity < 1 || options.quantity > 30000)
+    throw new Error('--quantity must be between 1 and 30000');
+  if (options.inventoryGeneration != null && (!Number.isSafeInteger(options.inventoryGeneration) || options.inventoryGeneration < 1))
+    throw new Error('--inventory-generation must be a positive integer');
+  if (!['CONFIRMED', 'REJECTED'].includes(options.expectedResult))
+    throw new Error('--expected-result must be CONFIRMED or REJECTED');
+  if (options.expectedRejectCode != null && !/^[A-Z0-9_]{1,64}$/.test(options.expectedRejectCode))
+    throw new Error('--expected-reject-code must be a reason code');
+  if (options.expectedRejectCode && options.expectedResult !== 'REJECTED')
+    throw new Error('--expected-reject-code requires REJECTED');
+  if (options.requeryCommandId != null && !/^[0-9a-f-]{36}$/i.test(options.requeryCommandId))
+    throw new Error('--requery-command-id must be a UUID');
   if (options.matrix && !options.sourceMap)
     throw new Error('--matrix requires --source');
   return options;
@@ -123,7 +150,9 @@ export function helpText() {
     '',
     `Scenarios: ${SCENARIOS.join(', ')}`,
     'Safe default is --dry-run. Mutating scenarios require --execute.',
-    'Options: --char <id> --source <map> --target <map> --item-id <id>',
+    'Options: --char <id> --source <map> --target <map> --item-id <id> --slot-index <n> --quantity <n>',
+    '         --inventory-generation <n> --expected-result <CONFIRMED|REJECTED>',
+    '         --expected-reject-code <code> --requery-command-id <uuid>',
     '         --timeout <ms> --origin <url> --username <name>',
     '         --credentials <path> --runtime-root <path> --json --execute',
   ].join('\n');

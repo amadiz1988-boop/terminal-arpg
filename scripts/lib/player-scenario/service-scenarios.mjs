@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import {
   merchantCommandPayload,
   merchantReadbackReady,
+  parseMerchantReceipt,
 } from '../../../ops/ro-stack/dashboard/merchant-contract.mjs';
 import { loadParity, PARITY } from './command-contract-parity.mjs';
 import {
@@ -75,13 +76,71 @@ export function parityStep(action, parityLoader = loadParity) {
   return { ok: true, blocked: false, reason: null, parity: row };
 }
 
-function selectMerchantRow(snapshot, operation, itemId) {
+function selectMerchantRow(snapshot, operation, itemId, slotIndex) {
   for (const shop of snapshot.shops ?? []) {
     const rows = operation === 'BUY' ? shop.buy : shop.sell;
-    const row = rows.find((entry) => itemId == null || entry.itemId === Number(itemId));
+    const row = rows.find((entry) =>
+      (itemId == null || entry.itemId === Number(itemId)) &&
+      (operation !== 'SELL' || slotIndex == null || entry.inventoryIndex === Number(slotIndex)));
     if (row) return { shop, row };
   }
   return null;
+}
+
+function inventoryAmount(snapshot, itemId) {
+  return (snapshot?.inventory ?? []).reduce((sum, row) =>
+    sum + (Number(row.itemId) === Number(itemId) ? Number(row.amount) : 0), 0);
+}
+
+function slotAmount(snapshot, index, itemId) {
+  const row = (snapshot?.inventory ?? []).find((entry) => entry.inventoryIndex === index);
+  return row?.itemId === itemId ? Number(row.amount) : 0;
+}
+
+function merchantEvidence(snapshot) {
+  return {
+    charId: snapshot.charId, map: snapshot.map, revision: snapshot.revision,
+    inventoryGeneration: snapshot.inventoryGeneration, zeny: snapshot.zeny,
+    inventory: structuredClone(snapshot.inventory ?? []),
+  };
+}
+
+function rejectionUnchanged(before, after) {
+  return after?.charId === before.charId && after?.consistent === true &&
+    after.map === before.map && after.zeny === before.zeny &&
+    after.inventoryGeneration === before.inventoryGeneration &&
+    JSON.stringify(after.inventory) === JSON.stringify(before.inventory);
+}
+
+export function merchantTransactionDelta(before, after, receipt, { operation, itemId, quantity, inventoryIndex = null, commandId }) {
+  const parsed = parseMerchantReceipt(receipt);
+  const amountBefore = inventoryAmount(before, itemId);
+  const amountAfter = inventoryAmount(after, itemId);
+  const itemDelta = amountAfter - amountBefore;
+  const zenyDelta = Number(after?.zeny) - Number(before.zeny);
+  const expectedItemDelta = operation === 'BUY' ? quantity : -quantity;
+  const expectedZenyDelta = operation === 'BUY' ? -Number(receipt?.totalAmount) : Number(receipt?.totalAmount);
+  const selectedSlotDelta = operation === 'SELL'
+    ? slotAmount(after, inventoryIndex, itemId) - slotAmount(before, inventoryIndex, itemId) : null;
+  const checks = {
+    receipt: Boolean(parsed && parsed.commandId === commandId && parsed.operation === operation &&
+      parsed.itemId === itemId && parsed.quantity === quantity &&
+      (operation !== 'SELL' || parsed.inventoryIndex === inventoryIndex)),
+    receiptMath: Boolean(parsed && Number.isSafeInteger(parsed.unitPrice * quantity) &&
+      parsed.totalAmount === parsed.unitPrice * quantity &&
+      parsed.zenyBefore === before.zeny &&
+      parsed.zenyAfter - parsed.zenyBefore === expectedZenyDelta &&
+      parsed.inventoryGenerationBefore === before.inventoryGeneration &&
+      parsed.resultingRevision > before.revision),
+    readback: Boolean(parsed && merchantReadbackReady(after, parsed, commandId) &&
+      after?.charId === before.charId && after?.map === before.map &&
+      after?.zeny === parsed.zenyAfter),
+    inventory: itemDelta === expectedItemDelta &&
+      (operation !== 'SELL' || selectedSlotDelta === -quantity),
+    zeny: zenyDelta === expectedZenyDelta,
+  };
+  return { ok: Object.values(checks).every(Boolean), checks, itemDelta, zenyDelta,
+    selectedSlotDelta, expectedItemDelta, expectedZenyDelta };
 }
 
 async function pollCommand(api, charId, commandId, options) {
@@ -90,9 +149,11 @@ async function pollCommand(api, charId, commandId, options) {
   let lastError = null;
   let leftQueue = false;
   while (Date.now() - started <= options.timeoutMs) {
-    const response = await api.command(charId, commandId);
-    command = response.body?.command ?? null;
-    if (!response.ok) lastError = response.body?.error ?? 'command_http_' + response.status;
+    try {
+      const response = await api.command(charId, commandId);
+      command = response.body?.command ?? null;
+      if (!response.ok) lastError = response.body?.error ?? 'command_http_' + response.status;
+    } catch (error) { lastError = error.message; }
     const status = String(command?.status ?? '').toUpperCase();
     if (status && status !== 'QUEUED') leftQueue = true;
     if (['CONFIRMED', 'REJECTED', 'FAILED', 'UNCERTAIN'].includes(status)) break;
@@ -105,6 +166,24 @@ async function executeMerchant({ api, options, traceId, scenario, spec, base, pa
   const steps = {};
   const login = await api.login();
   if (!login.ok) return finish(base, steps, { blocked: true, failReason: login.body?.error ?? 'AUTH_FAILED' });
+  if (options.requeryCommandId) {
+    const commandId = options.requeryCommandId;
+    const charId = options.charId;
+    if (!charId) return finish(base, steps, { blocked: true, failReason: 'CHAR_REQUIRED_FOR_REQUERY' });
+    base.charId = charId;
+    const queried = await api.command(charId, commandId);
+    const command = queried.body?.command ?? null;
+    const sameId = queried.ok && command?.commandId === commandId;
+    steps.api = transition(STEP_NAMES.api, queried.ok, queried.ok ? null : 'command_http_' + queried.status);
+    steps.controller = transition(STEP_NAMES.controller, sameId, sameId ? null : 'COMMAND_ID_MISMATCH', { observationOnly: true });
+    steps.command = transition(STEP_NAMES.command, sameId, sameId ? null : 'COMMAND_NOT_FOUND', { observationOnly: true });
+    steps.native = transition(STEP_NAMES.native, sameId && ['CONFIRMED', 'REJECTED', 'UNCERTAIN'].includes(command.status),
+      sameId ? command.status : 'COMMAND_NOT_FOUND', { status: command?.status ?? null, reasonCode: command?.reasonCode ?? null });
+    steps.state = transition(STEP_NAMES.state, false, 'PRE_SNAPSHOT_UNAVAILABLE_FOR_DELTA', { observationOnly: true });
+    return finish(base, steps, { blocked: true, failReason: 'TERMINAL_REQUERY_ONLY',
+      extra: { commandId, receipt: command?.receipt ?? null, terminalStatus: command?.status ?? null,
+        evidenceScope: 'COMMAND_ONLY_NO_TRANSACTION_PASS', postCount: 0 } });
+  }
   const beforeResponse = await api.request('/api/merchant');
   const before = beforeResponse.body ?? {};
   steps.api = transition(STEP_NAMES.api, beforeResponse.ok, beforeResponse.ok ? null : before.error ?? 'merchant_http_' + beforeResponse.status,
@@ -117,60 +196,116 @@ async function executeMerchant({ api, options, traceId, scenario, spec, base, pa
   if (!before.consistent || !before.available)
     return finish(base, steps, { blocked: true, failReason: before.reason ?? 'MERCHANT_SNAPSHOT_UNAVAILABLE',
       extra: { precondition: 'merchant snapshot not consistent/available at map=' + (before.map ?? 'UNKNOWN') } });
-  const selection = selectMerchantRow(before, spec.operation, options.itemId);
+  const selection = selectMerchantRow(before, spec.operation, options.itemId, options.slotIndex);
   if (!selection)
     return finish(base, steps, { blocked: true, failReason: 'MERCHANT_ROW_UNAVAILABLE',
       extra: { precondition: 'no ' + spec.operation + ' row' + (options.itemId ? ' for item ' + options.itemId : '') } });
+  if (spec.operation === 'SELL' && options.slotIndex == null)
+    return finish(base, steps, { blocked: true, failReason: 'EXACT_SELL_SLOT_REQUIRED' });
+  if (spec.operation === 'SELL' && options.inventoryGeneration == null)
+    return finish(base, steps, { blocked: true, failReason: 'EXACT_SELL_GENERATION_REQUIRED' });
   const commandId = randomUUID();
   let payload;
   try {
-    payload = merchantCommandPayload(before, selection.shop, selection.row, spec.operation, 1, commandId);
+    payload = merchantCommandPayload(before, selection.shop, selection.row, spec.operation, options.quantity ?? 1, commandId);
   } catch (error) {
     return finish(base, steps, { blocked: true, failReason: error.message });
   }
+  if (spec.operation === 'SELL' && Number(options.inventoryGeneration) !== payload.inventoryGeneration)
+    return finish(base, steps, { blocked: true, failReason: 'MERCHANT_SELECTION_STALE' });
   const precondition = 'map=' + before.map + ' zeny=' + before.zeny + ' npc=' + payload.npcName +
     ' item=' + payload.itemId + ' revision=' + before.revision;
+  const preSnapshot = merchantEvidence(before);
   if (options.dryRun) {
     return finish(base, steps, { blocked: true, failReason: 'DRY_RUN_READY_USE_EXECUTE',
-      extra: { precondition, plannedPayload: payload, contractParity: parity } });
+      extra: { precondition, plannedPayload: payload, preSnapshot, contractParity: parity } });
   }
-  const post = await api.request('/api/ro/agents/' + charId + '/ownership/commands', {
-    method: 'POST', body: JSON.stringify(payload),
-  });
-  const queued = post.body?.command ?? null;
-  steps.controller = transition(STEP_NAMES.controller, post.status === 202 && queued?.commandId === commandId,
-    post.status === 202 ? (queued ? null : 'command_not_created') : post.body?.error ?? 'http_' + post.status,
-    { httpStatus: post.status });
-  if (!steps.controller.ok) return finish(base, steps, { extra: { precondition, commandId } });
-  const polled = await pollCommand(api, charId, commandId, options);
-  const status = String(polled.command?.status ?? 'UNKNOWN').toUpperCase();
-  steps.command = transition(STEP_NAMES.command, polled.leftQueue,
-    polled.leftQueue ? null : (polled.lastError ?? 'native_not_received'), { status, timedOut: !polled.leftQueue && polled.timedOut });
-  const receipt = polled.command?.receipt ?? null;
-  const receiptOk = status === 'CONFIRMED' && receipt?.commandId === commandId && receipt?.operation === spec.operation;
-  steps.native = transition(STEP_NAMES.native, receiptOk,
-    receiptOk ? null : status === 'CONFIRMED' ? 'RECEIPT_MISSING_OR_MISMATCH' : (polled.command?.reasonCode || status),
-    { status, reasonCode: polled.command?.reasonCode ?? null, timedOut: polled.timedOut && status !== 'CONFIRMED' });
+  let post = null;
+  let postError = null;
+  try {
+    post = await api.request('/api/ro/agents/' + charId + '/ownership/commands', {
+      method: 'POST', body: JSON.stringify(payload),
+    });
+  } catch (error) { postError = error; }
+  const queued = post?.body?.command ?? null;
+  const admitted = post?.status === 202 && queued?.commandId === commandId;
+  let polled = null;
+  if (admitted || postError) polled = await pollCommand(api, charId, commandId, options);
+  const recovered = Boolean(postError && polled?.command?.commandId === commandId);
+  const admissionReason = post?.body?.error ?? post?.body?.reasonCode ?? null;
+  const expectedReject = options.expectedResult === 'REJECTED';
+  if (!admitted && !recovered && !expectedReject)
+    return finish(base, { ...steps, controller: transition(STEP_NAMES.controller, false,
+      postError ? 'POST_OUTCOME_UNKNOWN' : admissionReason ?? 'http_' + post?.status) },
+    { blocked: Boolean(postError), failReason: postError ? 'POST_OUTCOME_UNKNOWN_REQUERY_SAME_COMMAND_ID' : null,
+      extra: { precondition, commandId, preSnapshot, postCount: 1 } });
+  const status = String(polled?.command?.status ?? 'UNKNOWN').toUpperCase();
+  const reasonCode = polled?.command?.reasonCode ?? admissionReason;
+  const terminalIdentity = polled?.command?.commandId === commandId &&
+    polled?.command?.action === spec.action;
+  const rejectMatches = expectedReject && terminalIdentity && status === 'REJECTED' &&
+    (!options.expectedRejectCode || String(reasonCode ?? '').toUpperCase() === options.expectedRejectCode);
+  steps.controller = transition(STEP_NAMES.controller, admitted || recovered || rejectMatches,
+    admitted || recovered || rejectMatches ? null : admissionReason ?? 'http_' + post?.status,
+    { httpStatus: post?.status ?? null, recoveredAfterLostPost: recovered });
+  if (!steps.controller.ok) return finish(base, steps, { extra: { precondition, commandId, preSnapshot, postCount: 1 } });
+  steps.command = transition(STEP_NAMES.command, terminalIdentity && polled?.leftQueue === true,
+    terminalIdentity ? (polled?.lastError ?? 'native_not_received') : 'COMMAND_ID_OR_ACTION_MISMATCH',
+    { status, observationOnly: !polled, timedOut: Boolean(polled?.timedOut && !polled?.leftQueue) });
+  const receipt = polled?.command?.receipt ?? null;
+  const parsedReceipt = parseMerchantReceipt(receipt);
+  const receiptOk = status === 'CONFIRMED' && parsedReceipt?.commandId === commandId &&
+    parsedReceipt.operation === spec.operation;
+  const successReceipt = receipt?.status === 'CONFIRMED' || receipt?.outcome === 'CONFIRMED';
+  steps.native = transition(STEP_NAMES.native, expectedReject ? rejectMatches && !successReceipt : receiptOk,
+    expectedReject ? (rejectMatches ? (successReceipt ? 'REJECTED_WITH_SUCCESS_RECEIPT' : null) : reasonCode ?? status) :
+      receiptOk ? null : status === 'CONFIRMED' ? 'RECEIPT_MISSING_OR_MISMATCH' : (reasonCode || status),
+    { status, reasonCode, timedOut: Boolean(polled?.timedOut && !receiptOk), observationOnly: !polled });
   let after = null;
-  let readback = false;
-  if (receiptOk) {
+  let delta = null;
+  let unchanged = false;
+  if (receiptOk || rejectMatches) {
     const started = Date.now();
     while (Date.now() - started <= options.timeoutMs) {
-      const response = await api.request('/api/merchant');
+      let response;
+      try { response = await api.request('/api/merchant'); }
+      catch { await sleep(Math.min(1000, Math.max(100, options.timeoutMs / 20))); continue; }
       after = response.body ?? null;
-      if (after?.charId === charId && merchantReadbackReady(after, receipt, commandId)) { readback = true; break; }
+      if (receiptOk) {
+        delta = merchantTransactionDelta(before, after, parsedReceipt, { operation: spec.operation,
+          itemId: payload.itemId, quantity: payload.quantity, inventoryIndex: payload.inventoryIndex ?? null, commandId });
+        if (delta.ok) break;
+      } else if (response.ok && rejectionUnchanged(before, after)) { unchanged = true; break; }
       await sleep(Math.min(1000, Math.max(100, options.timeoutMs / 20)));
     }
   }
-  const zenyBeforeOk = receipt ? receipt.zenyBefore === before.zeny : false;
-  steps.state = transition(STEP_NAMES.state, readback && zenyBeforeOk,
-    readback ? (zenyBeforeOk ? null : 'RECEIPT_ZENY_BEFORE_MISMATCH') : 'MERCHANT_READBACK_NOT_CONVERGED',
-    { zenyBefore: before.zeny, zenyAfter: after?.zeny ?? null, receiptZenyAfter: receipt?.zenyAfter ?? null });
-  const events = await api.events();
+  const stateOk = expectedReject ? unchanged && !successReceipt : delta?.ok === true;
+  steps.state = transition(STEP_NAMES.state, stateOk,
+    stateOk ? null : expectedReject ? 'REJECTION_MUTATION_OR_READBACK_UNVERIFIED' : 'MERCHANT_EXACT_DELTA_NOT_VERIFIED',
+    { delta, zeroMutation: expectedReject ? unchanged : null,
+      zenyBefore: before.zeny, zenyAfter: after?.zeny ?? null, receiptZenyAfter: receipt?.zenyAfter ?? null });
+  let requery = null;
+  if (polled) {
+    try { requery = await api.command(charId, commandId); }
+    catch { requery = null; }
+  }
+  const requeryCommand = requery?.body?.command ?? null;
+  const receiptKey = (value) => value == null ? null :
+    JSON.stringify(Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))));
+  const sameCommand = !polled || (requery?.ok && requeryCommand?.commandId === commandId &&
+    requeryCommand.status === polled.command?.status &&
+    receiptKey(requeryCommand.receipt) === receiptKey(receipt));
+  if (!sameCommand) steps.native = transition(STEP_NAMES.native, false, 'SAME_COMMAND_ID_REQUERY_MISMATCH',
+    { status, reasonCode });
+  let events;
+  try { events = await api.events(); }
+  catch { events = { ok: false, status: 0 }; }
   steps.events = transition(STEP_NAMES.events, events.ok, events.ok ? null : 'events_http_' + events.status,
     { observationOnly: true, note: 'merchant has no required ledger event; checks ledger reachability' });
-  return finish(base, steps, { extra: { precondition, commandId, receipt, traceCorrelation: polled.command?.traceId ?? null,
-    observed: { before: { map: before.map, zeny: before.zeny, revision: before.revision }, after: after ? { map: after.map, zeny: after.zeny, revision: after.revision } : null } } });
+  return finish(base, steps, { extra: { precondition, commandId, receipt, terminalStatus: status, reasonCode,
+    traceCorrelation: polled?.command?.traceId ?? null, postCount: 1, sameCommandIdQuery: sameCommand,
+    catalogPrice: selection.row.unitPrice, catalogPriceMatch: parsedReceipt ? parsedReceipt.unitPrice === selection.row.unitPrice : null,
+    observed: { before: preSnapshot, after: after ? merchantEvidence(after) : null } } });
 }
 
 export async function executeServiceScenario({ api, options, traceId, scenario, parityLoader = loadParity }) {

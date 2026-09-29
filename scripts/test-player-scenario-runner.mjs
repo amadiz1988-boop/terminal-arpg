@@ -33,6 +33,17 @@ const execute = parseCli(['--scenario', 'start-farm', '--execute', '--char', '15
 assert.equal(execute.dryRun, false);
 assert.equal(execute.charId, 150094);
 
+const merchantOptions = parseCli(['--scenario', 'merchant-sell', '--char', '150105', '--item-id', '501',
+  '--slot-index', '4', '--inventory-generation', '9', '--quantity', '2',
+  '--expected-result', 'REJECTED', '--expected-reject-code', 'STALE_INVENTORY_GENERATION']);
+assert.equal(merchantOptions.slotIndex, 4);
+assert.equal(merchantOptions.inventoryGeneration, 9);
+assert.equal(merchantOptions.quantity, 2);
+assert.equal(merchantOptions.expectedResult, 'REJECTED');
+assert.equal(merchantOptions.expectedRejectCode, 'STALE_INVENTORY_GENERATION');
+assert.throws(() => parseCli(['--scenario', 'merchant-buy', '--quantity', '0']), /quantity/);
+assert.throws(() => parseCli(['--scenario', 'merchant-buy', '--expected-reject-code', 'OVERWEIGHT']), /requires REJECTED/);
+
 assert.throws(
   () => parseCli(['--scenario', 'start-farm', '--execute', '--timeout', '0']),
   /timeout/,
