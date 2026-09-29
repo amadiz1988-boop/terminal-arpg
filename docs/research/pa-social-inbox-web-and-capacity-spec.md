@@ -10,11 +10,11 @@ Native ed51cb1 已在分派前檢查控制權。Web 需要：
 3. WORLD_OWNED 與 ADMIN_OVERRIDE 只能由 Admin 路由設定；居民帳號系列（例如 `gi_resident_001`）不可 Web 登入。
 4. `queueOwnershipCommand` 寫入指令時帶 `issuer='WEB'` 與目前 `authority_epoch`；角色為 AUTONOMOUS 或 WORLD_OWNED 時在 Web 端先回 409 AUTHORITY_MISMATCH。
 5. Admin 隔離恢復的直接 INSERT 帶 `issuer='ADMIN'`。
-6. UI 鎖定（使用者決策 2026-09-29）：角色為 AUTONOMOUS 時，Player Web 只顯示掛機頁，其他頁面與面板（背包、裝備、技能、任務、世界地圖傳送、商店、倉庫、精煉、聊天送出）全部隱藏，避免玩家與自主搶控制權。掛機頁為唯讀監控：顯示目前地圖、目前活動、今日動機的文字與理由（不顯示任何性格或情緒數值），掛機設定欄位停用。整個介面只保留一個操作「收回控制」。收回時 epoch 加一，Life Director 尚未執行的指令全部失效，介面恢復一般模式。
-7. 伺服器端同步把關：UI 鎖定只是呈現。AUTONOMOUS 時所有會改變角色的 Player API 一律回 409 AUTHORITY_MISMATCH（收回控制除外）；Native control authority fence 再拒絕任何 issuer=WEB 的指令。前端被繞過也不會搶到控制權。
+6. 自主期間唯讀（使用者決策 2026-09-29，修正版）：角色為 AUTONOMOUS 時，Player Web 所有頁面照常可以查看（掛機頁、背包、裝備、技能、任務、地圖、商店、倉庫、精煉、聊天紀錄等），但任何會影響角色的操作一律不能執行，包括送出聊天、使用或移動物品、穿脫裝備、商店買賣、倉庫存領、精煉、插卡、技能加點、任務操作、傳送、掛機設定與開始停止掛機。這些控制項維持原有樣式，點擊時不送出請求，改顯示提示「角色自主中，請先停止自主」。畫面固定顯示一個「自主中」狀態與唯一可用的操作「停止自主」（收回控制）。收回時 epoch 加一，Life Director 尚未執行的指令全部失效，操作恢復。
+7. 伺服器端同步把關：前端提示只是呈現。AUTONOMOUS 時所有會改變角色的 Player API（含聊天送出）一律回 409 AUTHORITY_MISMATCH，前端把此錯誤顯示為同一句提示「角色自主中，請先停止自主」；只有停止自主例外。Native control authority fence 再拒絕任何 issuer=WEB 的指令。前端被繞過也不會搶到控制權。讀取類 API 不受影響。
 8. 傳送動畫：自主角色（AUTONOMOUS 與 WORLD_OWNED）的傳送一律不播放彩虹橋動畫，擁有者正在看也不播；掛機頁只更新地圖與時間軸一筆「前往某地」。
 
-驗收：Source 測試覆蓋 CAS 衝突、無 Discord 被拒、AUTONOMOUS 時 Web 指令被拒；Synthetic 驗證 STALE_AUTHORITY_EPOCH；Browser 以 TEST_PLAYER 逐項驗證：開啟自主後只剩唯讀掛機頁、其他頁面網址直接開啟也被導回掛機頁、設定欄位無法修改、收回控制後介面恢復、自主傳送不播放動畫。
+驗收：Source 測試覆蓋 CAS 衝突、無 Discord 被拒、AUTONOMOUS 時每一個會改變角色的 Web API（含聊天）被拒、讀取 API 正常；Synthetic 驗證 STALE_AUTHORITY_EPOCH；Browser 以 TEST_PLAYER 逐頁驗證：開啟自主後各頁仍可查看、每個操作點擊後只出現「角色自主中，請先停止自主」且沒有送出請求、直接呼叫 API 也被拒、停止自主後操作恢復、自主傳送不播放動畫。
 ```text
 STATUS                    = SPEC / NOT IMPLEMENTED IN WEB
 NATIVE_DEPENDENCY         = ghost-island-rathena codex/m1-combat-engagement-v1 @ 5f994ce
