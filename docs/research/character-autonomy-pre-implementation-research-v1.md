@@ -518,6 +518,21 @@ DISCORD_REQUIRED_FOR_AUTONOMY = YES
 | P6 | 第一位居民 | 由開發者決定：劍士 Aldric，40 級，佩特（payon）一帶，帳號 gi_resident_001 |
 | P7 | 測試環境 | 新增與正式伺服器隔離的測試服；見 `ops/test-server/README.md` |
 
+## 19. 分支與卡片對照（2026-09-29，全部已推上 GitHub，本機與遠端 SHA 一致）
+
+| 工作線 | Linear | Repo | 分支 | 存檔點 | 依賴 |
+|---|---|---|---|---|---|
+| M1 掛機戰鬥 | G8L-60 | ghost-island-rathena | `codex/m1-combat-engagement-v1` | fef722d | 6daacfe |
+| M1 PA 穩定基礎（S1 到 S3） | G8L-74 | ghost-island-rathena | `codex/m1-pa-stability-foundation-v1` | 0414a4c | 疊在 fef722d 上 |
+| 收件匣（自主線用） | G8L-71 相關 | ghost-island-rathena | `codex/pa-social-inbox-v1` | 5f994ce | 疊在 0414a4c 上 |
+| 收件匣（交給 G8L-71） | G8L-71 | ghost-island-rathena | `codex/g8l71-pa-social-inbox-receive` | 1a6ec10 | 疊在 G8L-71 的 414fbed 上，可快轉合併 |
+| 控制權把關 | G8L-56 | ghost-island-rathena | `codex/pa-control-authority-v1` | ed51cb1 | 疊在 5f994ce 上 |
+| Life Director V1 | G8L-56 | terminal-arpg | `feature/world-owned-life-director-v0` | 717d5095 | 獨立 |
+| 研究與決策 | G8L-56／G8L-54 | terminal-arpg | `codex/l-autonomy-research` | 本分支 | dd1d433b |
+| 測試服與守護程式放行 | G8L-75 | terminal-arpg | `codex/test-server-isolation` | 33d9fcd7 | dd1d433b |
+
+同一份收件匣有兩條分支：自主線的疊加版本（5f994ce）與提供給 G8L-71 的版本（1a6ec10），內容相同（後者多一行註解）。收件匣的合併與部署由 G8L-71／F 負責；L 視窗不合併也不部署它。本機共用分支 `fix/post-exit-web-auto-v1` 上的同名存檔點保留不動，以本表的分支為準。
+
 
 ## 18. S1 到 S3 施工紀錄（Native 分支 `codex/m1-combat-engagement-v1`）
 
