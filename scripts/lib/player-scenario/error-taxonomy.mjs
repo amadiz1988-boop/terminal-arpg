@@ -51,9 +51,9 @@ export function classifyError(value, fallback = 'UNKNOWN_ERROR') {
   const upper = raw.toUpperCase();
   if (ERROR_TAXONOMY[upper]) return ERROR_TAXONOMY[upper];
   if (/^CONTRACT_PARITY_FAIL/.test(upper)) return ERROR_TAXONOMY.COMMAND_CONTRACT_MISMATCH;
-  if (/^WEB_[A-Z]+_READBACK_UNAVAILABLE$|^MERCHANT_(SNAPSHOT|CATALOG|READBACK|OWNER|SCHEMA)_/.test(upper)) return ERROR_TAXONOMY.SERVICE_READBACK_UNAVAILABLE;
+  if (/_CONTRACT_UNAVAILABLE$|^WEB_[A-Z]+_READBACK_UNAVAILABLE$|^(MERCHANT|KAFRA|REFINE)_(SNAPSHOT|CATALOG|READBACK|OWNER|SCHEMA|SERVICE)_(?!.*NOT_CONVERGED)/.test(upper)) return ERROR_TAXONOMY.SERVICE_READBACK_UNAVAILABLE;
   if (/^RECEIPT_/.test(upper)) return ERROR_TAXONOMY.RECEIPT_MISMATCH;
-  if (/^MERCHANT_READBACK_NOT_CONVERGED$/.test(upper)) return ERROR_TAXONOMY.STATE_TRANSITION_TIMEOUT;
+  if (/^(MERCHANT|KAFRA|REFINE)_READBACK_NOT_CONVERGED$/.test(upper)) return ERROR_TAXONOMY.STATE_TRANSITION_TIMEOUT;
   const normalized = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_');
   const alias = aliases.get(normalized);
   if (alias) return ERROR_TAXONOMY[alias];

@@ -114,7 +114,7 @@ function fakeApi({ snapshot, afterSnapshot, commandStatus = 'CONFIRMED', receipt
     async login() { return { ok: true, status: 200, body: {} }; },
     async request(path, init = {}) {
       calls.push({ path, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null });
-      if (path === '/api/merchant') {
+      if (['/api/merchant', '/api/kafra', '/api/refine'].includes(path)) {
         merchantReads += 1;
         return { ok: true, status: 200, body: merchantReads === 1 ? snapshot : afterSnapshot };
       }
@@ -202,10 +202,80 @@ await test('storage parity failure stops before any HTTP call', async () => {
   assert.equal(api.calls.length, 0);
 });
 
-await test('storage with passing parity is BLOCKED on missing Web readback', async () => {
-  const result = await executeServiceScenario({ api: fakeApi({ snapshot }), options, traceId: 't8', scenario: 'storage-withdraw', parityLoader: passParity });
+const identity = { internalId: 0, itemId: 501, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0,
+  favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0],
+  options: Array.from({ length: 5 }, () => ({ id: 0, value: 0, param: 0 })) };
+const kafraBefore = { accountId: 2000001, charId: 150094, storId: 0, revision: 10, inventoryGeneration: 3,
+  storageGeneration: 5, capacity: 600, usedSlots: 0, map: 'prontera', consistent: true, available: true,
+  service: { npc: 'kaf_prontera2', map: 'prontera', storageMenuIndex: 2 },
+  inventory: [{ inventoryIndex: 2, itemId: 501, amount: 5, inventoryGeneration: 3, itemIdentity: identity }], storage: [] };
+const kafraAfter = { ...kafraBefore, revision: 11, inventoryGeneration: 4, storageGeneration: 6, usedSlots: 1,
+  inventory: [{ inventoryIndex: 2, itemId: 501, amount: 4, inventoryGeneration: 4, itemIdentity: identity }],
+  storage: [{ storageIndex: 0, itemId: 501, amount: 1, itemIdentity: identity }] };
+const kafraReceipt = { operation: 'DEPOSIT', accountId: 2000001, charId: 150094, storId: 0, outcome: 'CONFIRMED', reason: '',
+  sourceIndex: 2, destinationIndex: 0, itemId: 501, amount: 1, itemIdentity: identity,
+  inventoryGenerationBefore: 3, inventoryGenerationAfter: 4, storageGenerationBefore: 5, storageGenerationAfter: 6,
+  resultingRevision: 11, capacityBefore: 600, capacityAfter: 600,
+  sourceAmountBefore: 5, sourceAmountAfter: 4, destinationAmountBefore: 0, destinationAmountAfter: 1,
+  zenyBefore: 0, zenyAfter: 0, storageTicketsBefore: 0, storageTicketsAfter: 0,
+  inventoryBefore: [null, null, { amount: 5, itemIdentity: identity }], inventoryAfter: [null, null, { amount: 4, itemIdentity: identity }],
+  storageBefore: [null], storageAfter: [{ amount: 1, itemIdentity: identity }] };
+
+await test('storage-deposit execute PASS uses kafra contract receipt plus readback', async () => {
+  const api = fakeApi({ snapshot: kafraBefore, afterSnapshot: kafraAfter, receipt: kafraReceipt });
+  const result = await executeServiceScenario({ api, options, traceId: 't8', scenario: 'storage-deposit', parityLoader: passParity });
+  assert.equal(result.result, 'PASS', result.failReason);
+  const post = api.calls.find((call) => call.method === 'POST').body;
+  assert.equal(post.action, 'service_storage_deposit');
+  assert.equal(post.storageGeneration, 5);
+  assert.equal(post.inventoryIndex, 2);
+});
+
+await test('storage-deposit without converged readback FAILS at state', async () => {
+  const api = fakeApi({ snapshot: kafraBefore, afterSnapshot: kafraBefore, receipt: kafraReceipt });
+  const result = await executeServiceScenario({ api, options, traceId: 't9', scenario: 'storage-deposit', parityLoader: passParity });
+  assert.equal(result.firstBrokenTransition, 'Native Result -> Authoritative State');
+  assert.equal(result.failReason, 'KAFRA_READBACK_NOT_CONVERGED');
+});
+
+const risks = (mayBreak) => [
+  { useBlessing: false, riskKnown: true, mayBreak, mayDowngrade: false, riskReason: 'fixture' },
+  { useBlessing: true, riskKnown: true, mayBreak: false, mayDowngrade: false, riskReason: 'fixture' },
+];
+const refineOption = (mayBreak) => ({ costType: 0, materialItemId: 1010, materialAmount: 1, zeny: 50, blessingItemId: 6635,
+  blessingAmount: 0, eligible: true, blessingAllowed: false, blessingEligible: false, reason: '', blessingReason: '', risks: risks(mayBreak) });
+const refineBefore = (mayBreak = false) => ({ charId: 150094, accountId: 2000001, revision: 10, inventoryGeneration: 3, zeny: 1000,
+  map: 'prontera', consistent: true, available: true, services: [{ npcName: 'Hollgrehenn', targetMap: 'prontera' }],
+  items: [{ inventoryIndex: 4, itemId: 1201, inventoryGeneration: 3, currentRefine: 0, eligible: true, reason: '', identity: {}, options: [refineOption(mayBreak)] }],
+  inventory: [{ inventoryIndex: 4, itemId: 1201, refine: 0, inventoryGeneration: 3 }] });
+const refineAfter = { ...refineBefore(), revision: 11, inventoryGeneration: 4, zeny: 950,
+  inventory: [{ inventoryIndex: 4, itemId: 1201, refine: 1, inventoryGeneration: 4 }] };
+const refineReceipt = { status: 'CONFIRMED', operation: 'REFINE', outcome: 'SUCCESS', npcName: 'Hollgrehenn', targetMap: 'prontera',
+  useBlessing: false, itemPresentAfter: true, inventoryIndex: 4, costType: 0, refineLevelBefore: 0, refineLevelAfter: 1,
+  zenyCost: 50, zenyBefore: 1000, zenyAfter: 950, materialAmountBefore: 1, materialAmountAfter: 0,
+  blessingAmountBefore: 0, blessingAmountAfter: 0, itemId: 1201, materialItemId: 1010,
+  inventoryGenerationBefore: 3, inventoryGenerationAfter: 4, resultingRevision: 11 };
+
+await test('refine-item execute PASS uses refine contract receipt plus readback', async () => {
+  const api = fakeApi({ snapshot: refineBefore(), afterSnapshot: refineAfter, receipt: refineReceipt });
+  const result = await executeServiceScenario({ api, options, traceId: 't10', scenario: 'refine-item', parityLoader: passParity });
+  assert.equal(result.result, 'PASS', result.failReason);
+  assert.equal(api.calls.find((call) => call.method === 'POST').body.useBlessing, false);
+});
+
+await test('refine-item refuses options that may break the item', async () => {
+  const api = fakeApi({ snapshot: refineBefore(true), afterSnapshot: refineAfter, receipt: refineReceipt });
+  const result = await executeServiceScenario({ api, options, traceId: 't11', scenario: 'refine-item', parityLoader: passParity });
   assert.equal(result.result, 'BLOCKED');
-  assert.equal(result.failReason, 'WEB_STORAGE_READBACK_UNAVAILABLE');
+  assert.equal(result.failReason, 'REFINE_SAFE_OPTION_UNAVAILABLE');
+  assert.equal(api.calls.some((call) => call.method === 'POST'), false);
+});
+
+await test('missing contract module is BLOCKED, not a crash', async () => {
+  const result = await executeServiceScenario({ api: fakeApi({ snapshot: kafraBefore }), options, traceId: 't12',
+    scenario: 'storage-withdraw', parityLoader: passParity, contractLoader: async () => { throw new Error('missing'); } });
+  assert.equal(result.result, 'BLOCKED');
+  assert.equal(result.failReason, 'KAFRA_CONTRACT_UNAVAILABLE');
 });
 
 await test('every service scenario maps to a Native action', () => {

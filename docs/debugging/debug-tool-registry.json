@@ -53,7 +53,7 @@
       ],
       "command": "node scripts/player-scenario-runner.mjs --scenario <name> --char <id> --username <name> [--execute] --json",
       "test": "node scripts/test-player-scenario-runner.mjs && node scripts/test-service-scenarios.mjs",
-      "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。merchant-* 以 receipt 加 /api/merchant 回讀判定；storage-*、refine-item 先做契約比對，Web 無回讀時回報 BLOCKED。"
+      "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。merchant-*、storage-*、refine-item 以既有 contract（merchant/kafra/refine-contract.mjs）的 receipt 與回讀判定；refine-item 只選 Native 風險投影確認不會損壞的選項。"
     },
     {
       "id": "player-action-trace",
@@ -196,22 +196,6 @@
       "limits": "唯讀 health；不得用 start/restart 取代診斷。"
     },
     {
-      "id": "server-reliability-health",
-      "status": "PARTIAL",
-      "path": "ops/server-reliability/config/health/single-runtime-precheck.ps1",
-      "layers": [
-        "RUNTIME_HEALTH"
-      ],
-      "covers": [
-        "single-runtime-precheck",
-        "mariadb-ping",
-        "runtime-identity"
-      ],
-      "command": "GI_RELIABILITY_APPLY=YES powershell -File ops/server-reliability/config/health/single-runtime-precheck.ps1 -Mode PostStart",
-      "test": null,
-      "limits": "Phase 2 template；未設 GI_RELIABILITY_APPLY=YES 時只輸出提示並 exit 2。"
-    },
-    {
       "id": "paperdoll-sync-probe",
       "status": "READY",
       "path": "scripts/probe-ro-paperdoll-sync.mjs",
@@ -325,7 +309,7 @@
     },
     {
       "id": "GAP-SERVICE-WEB-READBACK",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "A",
       "capability": "Web 提供倉庫內容與精煉所需的權威回讀，供 storage-*/refine-item live 驗證",
       "layers": [
@@ -333,7 +317,10 @@
         "RECONCILE"
       ],
       "requiredTool": "Kafra storage / refine readback endpoint（依 Native 契約的 storageGeneration、itemIdentity）",
-      "closedBy": []
+      "closedBy": [
+        "player-scenario-runner"
+      ],
+      "note": "release 分支已有 /api/kafra、/api/refine 回讀；runner live 路徑已接上。"
     }
   ]
 }

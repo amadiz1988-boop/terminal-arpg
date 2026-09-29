@@ -77,10 +77,12 @@ until `GAP-TRACE-EVENT-LEDGER` closes.
 Service scenarios: `merchant-buy` and `merchant-sell` read `/api/merchant` in
 dry-run and print the planned payload; `--execute` dispatches one unit and
 passes only with a CONFIRMED receipt plus converged `/api/merchant` readback.
-`storage-*` and `refine-item` first run command contract parity against the
-Native contract and stop at `Controller -> Command` on mismatch without any
-HTTP call; with parity they stop BLOCKED until the Web exposes storage/refine
-readback.
+All service scenarios first run command contract parity against the Native
+contract and stop at `Controller -> Command` on a proven mismatch without any
+HTTP call (INCONCLUSIVE continues). `storage-*` read `/api/kafra` and
+`refine-item` reads `/api/refine`; payload, receipt and readback checks reuse
+`kafra-contract.mjs` and `refine-contract.mjs`. `refine-item --execute` only
+selects an option whose Native risk projection says the item cannot break.
 
 ## Scenario contracts
 

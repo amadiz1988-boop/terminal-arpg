@@ -108,8 +108,8 @@ node scripts/test-check-debug-tool-evidence.mjs
 
 ## 8. 登記表現況（2026-09-29）
 
-工具：player-scenario-runner、player-action-trace、command-contract-parity、scenario-trace-correlation、web-latency-trace、web-experience-health、native-gi-trace-probe、ro-stack-health、server-reliability-health、paperdoll-sync-probe、monster-name-identity-audit。
+工具：player-scenario-runner、player-action-trace、command-contract-parity、scenario-trace-correlation、web-latency-trace、web-experience-health、native-gi-trace-probe、ro-stack-health、paperdoll-sync-probe、monster-name-identity-audit。
 
-開放缺口：GAP-TRACE-EVENT-LEDGER（owner D）、GAP-SERVICE-WEB-READBACK（owner A）。以登記表為準。
+開放缺口：GAP-TRACE-EVENT-LEDGER（owner D）。以登記表為準。
 
 偵錯發現記錄於 `docs/debugging/findings/`，檔名 `<日期>-<主題>.md`，並附第 3 節欄位。
