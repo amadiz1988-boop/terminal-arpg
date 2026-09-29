@@ -20,6 +20,10 @@ CHECKER_FAIL_BLOCKS_READY = YES
 3. 登記表沒有涵蓋的工具時，先把缺口登記進 `gaps`，再製作工具並登記進 `tools`，用新工具完成偵錯。
 4. 製作工具需要其他 owner 或未授權範圍時，依 owner routing 轉交，報告填 `GAP_ROUTED`。
 5. 最終報告交回前執行檢查程式。檢查 FAIL 時 `READY / DONE` 只能填 NO。
+6. 唯讀任務也必須執行檢查，報告以 stdin 傳入：`node scripts/check-debug-tool-evidence.mjs --report -`。「唯讀不能寫檔」不是略過檢查的理由。
+7. `DEBUG_TOOL_*` 每個欄位獨立一行；同一行串接多個欄位會被判定不合格。
+8. 唯讀任務發現缺口但無法寫入登記表時，在報告列出建議的 GAP 內容（id、capability、layers、owner、requiredTool），`READY / DONE = NO`，由 owner 登記後重跑檢查。
+9. 檢查 PASS 時，檢查程式輸出 `DEBUG_TOOL_CHECK = PASS sha256:…`，原樣貼入最終報告。Project Control 驗收以 `--final` 重跑：缺少此行、只寫 PASS、或報告在檢查後被修改（摘要不符）皆判定不合格。空白報告回報 `REPORT_EMPTY`（exit 2），不會判為 PASS。
 
 判定為偵錯報告的條件：報告含 `DEBUG_TOOL_GATE`，或 `ROOT_CAUSE`、`FIRST_BROKEN_TRANSITION`、`MINIMAL_FIX` 任一欄有實際內容。
 
@@ -71,6 +75,7 @@ N/A、UNKNOWN、TBD、`<placeholder>` 與未選擇的模板選項一律視為未
 | TOOL_BLOCKED_BY_RUNTIME | 工具已登記，canonical runtime 或 fixture 無法使用 | IDS 列出被阻擋工具，EVIDENCE 附阻擋證據 |
 
 「沒有工具」「來不及」「手動比較快」都不是合法理由。沒有工具時走第 5 節。
+`TOOL_BLOCKED_BY_RUNTIME` 只適用於登記工具涵蓋該能力、但 runtime 暫時不可用的情況。登記表沒有涵蓋的能力一律走缺口流程；報告提到未登記的 `GAP-*` 或以「沒有工具／情境」說明不使用時，檢查程式判定不合格。
 
 ## 5. 缺口處理
 
@@ -98,6 +103,8 @@ node scripts/test-check-debug-tool-evidence.mjs
 ```
 
 `--report -` 從 stdin 讀取報告。exit code：0 PASS 或非偵錯報告、1 FAIL、2 用法錯誤。
+
+`diagnose-command-contract-parity.mjs` 為靜態比對。payload 由輔助函式組成或分支條件無法解析時回報 `INCONCLUSIVE`（exit 3），這時改用 live scenario 驗證，不得視為 PASS 或 FAIL。
 
 ## 8. 登記表現況（2026-09-29）
 

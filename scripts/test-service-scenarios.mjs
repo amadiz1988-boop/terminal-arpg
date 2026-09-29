@@ -45,9 +45,42 @@ const dashboardSource = [
 ].join('\n');
 
 await test('conditionApplies handles eq, prefix and exclusion', () => {
-  assert.equal(conditionApplies("if (action === 'a' || action === 'b') {", 'b'), true);
-  assert.equal(conditionApplies("if (action.startsWith('service_') && action !== 'service_x') {", 'service_x'), false);
-  assert.equal(conditionApplies('if (serverResolvedPayload) {', 'service_y'), true);
+  assert.equal(conditionApplies("if (action === 'a' || action === 'b') {", 'b'), 'YES');
+  assert.equal(conditionApplies("if (action.startsWith('service_') && action !== 'service_x') {", 'service_x'), 'NO');
+  assert.equal(conditionApplies('if (serverResolvedPayload) {', 'service_y'), 'YES');
+  assert.equal(conditionApplies('if (isUnknownHelper(action)) {', 'service_y'), 'MAYBE');
+});
+
+await test('parity: helper predicate plus helper-built payload is INCONCLUSIVE, never a false FAIL', () => {
+  const source = [
+    'const ownershipActions = new Set([',
+    "  'service_shop_buy',",
+    "  'service_storage_deposit',",
+    ']);',
+    'async function queueOwnershipCommand(account, charId, body, serverResolvedPayload = null) {',
+    '  let payloadObject = {};',
+    '  if (serverResolvedPayload) {',
+    '    payloadObject = serverResolvedPayload;',
+    '  } else if (isKafraAction(action)) {',
+    '    try { payloadObject = normalizeKafraPayload(body); }',
+    "    catch { throw new Error('x'); }",
+    "  } else if (action.startsWith('service_')) {",
+    '    payloadObject = { npcName, targetMap };',
+    "    if (action === 'service_shop_buy' || action === 'service_storage_deposit') {",
+    '      payloadObject.itemId = itemId;',
+    '      payloadObject.quantity = quantity;',
+    '    }',
+    '  }',
+    '}',
+  ].join('\n');
+  const helper = "export const isKafraAction = (s) => ['service_storage_deposit', 'service_storage_withdraw'].includes(s);";
+  const report = analyzeParity({ dashboardSource: source, nativeContract: contract, moduleSources: [helper] });
+  const byAction = Object.fromEntries(report.actions.map((row) => [row.action, row]));
+  assert.equal(byAction.service_shop_buy.result, PARITY.PASS, 'else-if chain keeps the generic branch for merchant');
+  assert.equal(byAction.service_storage_deposit.result, PARITY.INCONCLUSIVE);
+  assert.match(byAction.service_storage_deposit.inconclusive.join(','), /HELPER_BUILT_PAYLOAD/);
+  const unresolved = analyzeParity({ dashboardSource: source, nativeContract: contract });
+  assert.equal(unresolved.actions.find((row) => row.action === 'service_storage_deposit').result, PARITY.INCONCLUSIVE);
 });
 
 await test('parity: matching payload PASS, missing field FAIL, brace-less guard respected', () => {

@@ -18,5 +18,7 @@ description: 在 terminal-arpg 內以證據定位並修正單一錯誤，保留�
 9. 檢查差異只包含本次除錯，回報證據後停止。
 
 不使用工具只接受 `NON_RUNTIME_CHANGE`、`BROWSER_ONLY_PRESENTATION`、`TOOL_BLOCKED_BY_RUNTIME`，並須附具體說明。「沒有工具」不是理由。
+唯讀任務同樣要執行檢查：以 stdin 傳入報告（`node scripts/check-debug-tool-evidence.mjs --report -`），不需寫檔。`DEBUG_TOOL_*` 每個欄位獨立一行。無法登記缺口時列出建議的 GAP 內容，`READY / DONE = NO`。
+驗收時 Project Control 以 `--final` 重跑檢查：報告必須附上檢查程式輸出的 `DEBUG_TOOL_CHECK = PASS sha256:…` 行，報告在檢查後被修改或只寫 PASS 都判定不合格。
 
 若無法重現，記錄已嘗試的輸入與觀察結果，不以猜測替代原因；若需要改變產品規則，先停在明確的決策點。

@@ -28,9 +28,10 @@ export function main(argv) {
     lines.push(row.action + ' = ' + row.result + (row.problems.length ? ' ' + row.problems.join(',') : ''));
     if (row.missingRequired.length) lines.push('  MISSING_REQUIRED = ' + row.missingRequired.join(', '));
     if (row.unknownFields.length) lines.push('  UNKNOWN_FIELDS = ' + row.unknownFields.join(', '));
+    if (row.inconclusive?.length) lines.push('  INCONCLUSIVE = ' + row.inconclusive.join(', ') + ' (static analysis cannot see helper-built payload; use a live scenario)');
     if (row.firstBrokenTransition) lines.push('  FIRST_BROKEN_TRANSITION = ' + row.firstBrokenTransition);
   }
-  return { code, output: lines.join('\n') };
+  return { code: report.result === PARITY.INCONCLUSIVE ? 3 : code, output: lines.join('\n') };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -4,6 +4,7 @@
 // Policy: docs/debugging/debug-tooling-policy.md
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,6 +49,15 @@ export function isDebugReport(fields) {
   if ('DEBUG_TOOL_GATE' in fields) return true;
   return DEBUG_MARKERS.some((key) => !isEmpty(fields[key]));
 }
+
+// Enum fields may carry a trailing note, e.g. "FAIL（僅影響此分支）".
+function leadingToken(value) {
+  if (isEmpty(value)) return '';
+  return /^([A-Z_]+)/.exec(String(value).trim())?.[1] ?? '';
+}
+
+// Wording that describes a missing tool. NOT_USED must not hide a tool gap.
+const GAP_WORDING = /沒有[^，。；\n]{0,12}(工具|情境|scenario)|登記表沒有|無對應工具|no (registered )?(tool|scenario)|not covered|GAP-[A-Z0-9-]+/i;
 
 function list(value) {
   return isEmpty(value) ? [] : String(value).split(/[,\s]+/).map((item) => item.trim()).filter(Boolean);
@@ -121,7 +131,7 @@ function checkToolUse(fields, registry, errors) {
     else if (tool.status === 'DEPRECATED') errors.push('DEBUG_TOOL_IDS tool ' + id + ' is DEPRECATED');
   }
   if (isEmpty(fields.DEBUG_TOOL_COMMAND)) errors.push('DEBUG_TOOL_COMMAND missing: 貼上實際執行的命令');
-  if (!RESULT_VALUES.includes(String(fields.DEBUG_TOOL_RESULT ?? '').trim())) {
+  if (!RESULT_VALUES.includes(leadingToken(fields.DEBUG_TOOL_RESULT))) {
     errors.push('DEBUG_TOOL_RESULT must be PASS / FAIL / BLOCKED');
   }
   if (isEmpty(fields.DEBUG_TOOL_EVIDENCE)) errors.push('DEBUG_TOOL_EVIDENCE missing: 附輸出路徑、traceId 或關鍵輸出');
@@ -135,14 +145,27 @@ function findGap(fields, registry, errors) {
     return null;
   }
   const gap = (registry.gaps ?? []).find((entry) => entry.id === gapId);
-  if (!gap) errors.push('DEBUG_TOOL_GAP_ID ' + gapId + ' not registered in registry gaps');
+  if (!gap) {
+    errors.push('DEBUG_TOOL_GAP_ID ' + gapId + ' not registered in registry gaps' +
+      '（無法寫入登記表的唯讀任務：在報告列出建議的 GAP 內容並保持 READY = NO，由 owner 登記後重跑檢查）');
+  }
   return gap ?? null;
 }
 
-export function checkReport(fields, registry, { require = false } = {}) {
+export function checkReport(fields, registry, { require = false, text = '' } = {}) {
   const errors = [];
   const debug = require || isDebugReport(fields);
   if (!debug) return { applicable: false, gate: null, errors };
+  for (const [key, value] of Object.entries(fields)) {
+    if (key.startsWith('DEBUG_TOOL') && /[;\uFF1B]\s*DEBUG_TOOL_[A-Z_]+\s*=/.test(String(value))) {
+      errors.push(key + ' 內含其他 DEBUG_TOOL 欄位：每個欄位必須獨立一行');
+    }
+  }
+  const selfCheck = String(fields.DEBUG_TOOL_CHECK ?? '');
+  if (/NOT[\s_]*RUN|未執行|沒有執行|SKIP/i.test(selfCheck)) {
+    errors.push('DEBUG_TOOL_CHECK 未執行：唯讀任務也能執行，報告可經 stdin 傳入 ' +
+      '(node scripts/check-debug-tool-evidence.mjs --report -)，不需要建立檔案');
+  }
   const gate = String(fields.DEBUG_TOOL_GATE ?? '').trim();
   if (!GATE_VALUES.includes(gate)) {
     errors.push('DEBUG_TOOL_GATE must be one of ' + GATE_VALUES.join(' / ') + '（偵錯報告必填）');
@@ -167,6 +190,10 @@ export function checkReport(fields, registry, { require = false } = {}) {
       errors.push('DEBUG_TOOL_NOT_USED_DETAIL missing: 說明本工作線為何不能自行建工具');
     }
   } else if (gate === 'NOT_USED') {
+    const wording = [fields.DEBUG_TOOL_NOT_USED_DETAIL, fields.DEBUG_TOOL_EVIDENCE].join(' ');
+    if (GAP_WORDING.test(wording)) {
+      errors.push('NOT_USED 的說明描述的是工具缺口：改用 DEBUG_TOOL_GATE = GAP_ROUTED 或 GAP_BUILT 並填 DEBUG_TOOL_GAP_ID');
+    }
     const reason = String(fields.DEBUG_TOOL_NOT_USED_REASON ?? '').trim();
     if (!(reason in NOT_USED_REASONS)) {
       errors.push('DEBUG_TOOL_NOT_USED_REASON must be ' + Object.keys(NOT_USED_REASONS).join(' / ') +
@@ -187,16 +214,47 @@ export function checkReport(fields, registry, { require = false } = {}) {
       errors.push('BROWSER_ONLY_PRESENTATION requires DEBUG_TOOL_EVIDENCE (Browser screenshot / console / DOM evidence)');
     }
   }
+  // Any GAP id mentioned anywhere in the report must be registered and reported through the gap flow.
+  const registeredGaps = new Set((registry.gaps ?? []).map((entry) => entry.id));
+  const mentioned = [...new Set(String(text).match(/\bGAP-[A-Z0-9][A-Z0-9-]*[A-Z0-9]\b/g) ?? [])];
+  for (const gapId of mentioned) {
+    if (!registeredGaps.has(gapId) && gapId !== String(fields.DEBUG_TOOL_GAP_ID ?? '').trim()) {
+      errors.push('報告提到未登記缺口 ' + gapId + '：以 DEBUG_TOOL_GATE = GAP_ROUTED 回報並保持 READY = NO，由 owner 登記');
+    }
+  }
   return { applicable: true, gate, errors };
 }
 
+// Fingerprint of the report without its DEBUG_TOOL_CHECK line. The checker prints it on
+// PASS; the final report must carry it so acceptance can prove the checked text is the
+// delivered text.
+export function reportDigest(text) {
+  const normalized = String(text).split(/\r?\n/)
+    .filter((line) => !/^\s*(?:[-*]\s+)?\x60?DEBUG_TOOL_CHECK\s*=/.test(line))
+    .map((line) => line.trim()).filter(Boolean).join('\n');
+  return createHash('sha256').update(normalized, 'utf8').digest('hex').slice(0, 16);
+}
+
+export function verifyCheckDigest(fields, text, { final = false } = {}) {
+  const value = String(fields.DEBUG_TOOL_CHECK ?? '').trim();
+  const match = /sha256:([0-9a-f]{16})/.exec(value);
+  if (match) {
+    return match[1] === reportDigest(text) ? []
+      : ['DEBUG_TOOL_CHECK 摘要不符：報告在檢查後被修改，或摘要不是由檢查程式產生'];
+  }
+  if (/^PASS\b/.test(value)) return ['DEBUG_TOOL_CHECK = PASS 缺少 sha256 摘要：自行宣稱無法驗證，請貼上檢查程式輸出的 DEBUG_TOOL_CHECK 行'];
+  if (final) return ['缺少 DEBUG_TOOL_CHECK 行：先執行檢查，把輸出的 DEBUG_TOOL_CHECK 行貼入最終報告'];
+  return [];
+}
+
 function parseArgs(argv) {
-  const options = { report: null, registry: DEFAULT_REGISTRY, require: false, json: false, registryOnly: false, help: false };
+  const options = { report: null, registry: DEFAULT_REGISTRY, require: false, final: false, json: false, registryOnly: false, help: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--report') options.report = argv[++index];
     else if (arg === '--registry') options.registry = argv[++index];
     else if (arg === '--require') options.require = true;
+    else if (arg === '--final') { options.final = true; options.require = true; }
     else if (arg === '--json') options.json = true;
     else if (arg === '--registry-only') options.registryOnly = true;
     else if (arg === '--help' || arg === '-h') options.help = true;
@@ -208,7 +266,9 @@ function parseArgs(argv) {
 const HELP = [
   'Usage:',
   '  node scripts/check-debug-tool-evidence.mjs --registry-only [--json]',
-  '  node scripts/check-debug-tool-evidence.mjs --report <file|-> [--require] [--json]',
+  '  node scripts/check-debug-tool-evidence.mjs --report <file|-> [--require] [--final] [--json]',
+  '',
+  '--final: acceptance mode. Requires the DEBUG_TOOL_CHECK line with the sha256 printed on PASS.',
   '',
   'Exit codes: 0 PASS / N/A, 1 FAIL, 2 usage error.',
   'Policy: docs/debugging/debug-tooling-policy.md',
@@ -233,7 +293,11 @@ export function run(argv, { stdin = () => readFileSync(0, 'utf8') } = {}) {
   if (!options.registryOnly) {
     if (!options.report) return { code: 2, output: '--report is required\n' + HELP };
     const text = options.report === '-' ? stdin() : readFileSync(options.report, 'utf8');
-    const report = checkReport(parseReport(text), registry, { require: options.require });
+    if (!String(text).trim()) return { code: 2, output: 'REPORT_EMPTY: 報告內容為空；PowerShell 請用 Get-Content -Raw <file> | node ... --report -，或直接傳檔案路徑' };
+    const fields = parseReport(text);
+    const report = checkReport(fields, registry, { require: options.require, text });
+    if (report.applicable) report.errors.push(...verifyCheckDigest(fields, text, { final: options.final }));
+    result.digest = reportDigest(text);
     result.report = !report.applicable ? 'N/A' : report.errors.length ? 'FAIL' : 'PASS';
     result.gate = report.gate;
     result.reportErrors = report.errors;
@@ -248,6 +312,7 @@ export function run(argv, { stdin = () => readFileSync(0, 'utf8') } = {}) {
     for (const error of result.reportErrors) lines.push('  - ' + error);
   }
   lines.push('DEBUG_TOOLING_MANDATORY_V1 = ' + result.verdict);
+  if (result.report === 'PASS') lines.push('貼入最終報告：', 'DEBUG_TOOL_CHECK = PASS sha256:' + result.digest);
   return { code: failed ? 1 : 0, output: lines.join('\n') };
 }
 
