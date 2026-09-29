@@ -6,7 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {KRM,krmDigest,krmAdditiveSqlRetention} from '../krm-release-identity.mjs';
 import {executeKrm} from '../krm-release-executor.mjs';
-import {inspectAbortState,precheckKrmAbort,abortNativeGate,verifyAbortSqlState} from '../krm-abort.mjs';
+import {inspectAbortState,precheckKrmAbort,abortNativeGate,verifyAbortSqlState,awaitAbortNativeReady,precheckKrmAbortReconcile} from '../krm-abort.mjs';
 import {createKrmAuthorityAdapterForTest,krmSqlSchemas} from '../krm-authority-adapter.mjs';
 import {inspectAbortedLineage,verifyAbortedLineage} from '../krm-abort-lineage.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
@@ -130,20 +130,26 @@ function fixture(t) {
     processes:Object.fromEntries(['login','char','map'].map((n,i)=>[n,{pid:generation+i+1,started_at:'2026-09-29T00:00:'+String(generation/100).padStart(2,'0')+'Z',in_any_job:false,executable_path:at(root,'.local/ro-stack/rathena/'+n+'-server.exe')}])),
     native_port_owners:{login:[generation+1],char:[generation+2],map:[generation+3]},database_pid:800,dashboard_pid:900,
     openkore_runtime_count:0,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'},lifecycle_lock_present:false,launcher_pids:[]});
-  let stopped=false,failAfter=false,sqlResult=()=>canonicalSql();
+  let stopped=false,failAfter=false,sqlResult=()=>canonicalSql(),notReady=0,mutate=null;const waits=[];
   const args={root,transactionId:txId,expectedRevision:8,leaseId:lease.lease_id,fence:6,testMode:true,
+    readiness:{sleep:async ms=>{waits.push(ms);}},
     adapterFactory:()=>({runtime:async action=>{
       if(action==='stop'||action==='start'){
         abortNativeGate({root,transactionId:txId,owner:KRM.owner,leaseId:lease.lease_id,nativeAction:action,testMode:true});
         calls.push(action);stopped=action==='stop';if(action==='start')generation+=100;
       }
       const s=snapshot();if(stopped){s.counts={login:0,char:0,map:0};s.pids={};s.processes={};}
-      if(failAfter&&generation>100)s.pass=false;return s;
+      if(failAfter&&generation>100)s.pass=false;
+      // Models ProcDump attaching after Native start: startup not yet converged.
+      if(generation>100&&!stopped&&notReady>0){notReady--;s.procdump_process_identity={PROCESS_IDENTITY_MATCH:'NO'};}
+      if(generation>100&&!stopped&&mutate)mutate(s);
+      return s;
     },sql:async()=>structuredClone(sqlResult()),health:async()=>true})};
   const lineage=()=>inspectAbortedLineage(root,{predecessor:spec,journal:pj,bundle:pb,lease:read(at(root,KRM_LEASE)),
     pending:read(at(root,KRM_PENDING)),state:read(at(root,STATE)),testMode:true});
   return {root,tx,oldTx,base,args,pj,pb,b,j,lease,pending,state,spec,rollback,calls,lineage,put,
-    failAfter:()=>{failAfter=true;},setSql:v=>{sqlResult=v;}};
+    failAfter:()=>{failAfter=true;},setSql:v=>{sqlResult=v;},delayReady:n=>{notReady=n;},
+    mutateRuntime:fn=>{mutate=fn;},waits};
 }
 
 test('READY fence6 abort restores exact product fence5, durable receipts and active lease; verified lineage passes',async t=>{
@@ -237,8 +243,20 @@ for(const kind of ['gap','lease','receipt hash','rollback receipt','history'])te
   assert.throws(f.lineage);
 });
 
-test('sealed verified abort lineage admits adopted receipts and real rollover handoff allocates fence7',async t=>{
-  const f=fixture(t);await executeKrm({...f.args,action:'abort'});
+// Reproduces the live G8L-72 failure: the original abort took one immediate
+// post-start snapshot while ProcDump was still attaching.
+async function failedAbort(f,notReady=5) {
+  f.delayReady(notReady);
+  await assert.rejects(executeKrm({...f.args,readiness:{attempts:1,sleep:async()=>{}},action:'abort'}),/KRM_SINGLE_RUNTIME_REQUIRED/);
+  assert.equal(read(at(f.tx,'journal.json')).status,'READY');assert.equal(fs.existsSync(at(f.tx,'abort/receipt.json')),false);
+  return hash(at(f.tx,'abort/failure.json'));
+}
+const reconcile=(f,failureSha256,extra={})=>executeKrm({...f.args,action:'abort-reconcile',failureSha256,...extra});
+
+for(const mode of ['abort','reconciled'])test('sealed verified '+mode+' lineage admits adopted receipts and real rollover handoff allocates fence7',async t=>{
+  const f=fixture(t);
+  if(mode==='abort')await executeKrm({...f.args,action:'abort'});
+  else assert.equal((await reconcile(f,await failedAbort(f))).terminalization,'POST_FAILURE_RECONCILE');
   const lineage=f.lineage(),dir=at(f.root,'next-candidate');fs.mkdirSync(dir);
   const original=read(at(f.root,STATE)),oldJournalHash=hash(at(f.oldTx,'journal.json'));
   const history=[reference(f.root,at(f.oldTx,'journal.json')),reference(f.root,at(f.oldTx,'bundle/bundle.json')),
@@ -285,4 +303,98 @@ test('sealed verified abort lineage admits adopted receipts and real rollover ha
   assert.equal(result.lease.fencing_generation,7);assert.equal(result.status,'READY');assert.equal(result.lease.lease_id,f.lease.lease_id);
   assert.equal(hash(at(f.oldTx,'journal.json')),oldJournalHash);assert.equal(read(at(f.tx,'journal.json')).status,'ABORTED');
   assert.equal(read(at(f.root,STATE)).drift_reason,'KRM_SUCCESSOR_PENDING');assert.equal(locks.length,3);
+});
+
+test('abort readiness waits for ProcDump attach delayed 6s and records bounded attempts',async t=>{
+  // The start call's own returned snapshot consumes one not-ready observation.
+  const f=fixture(t);f.delayReady(7);
+  const r=await executeKrm({...f.args,action:'abort'});assert.equal(r.result,'ABORTED');
+  const waited=f.waits.reduce((s,x)=>s+x,0);assert.equal(waited,6000);
+  assert.deepEqual(read(at(f.tx,'abort/receipt.json')).readiness,{attempts:7,max_attempts:30});
+  assert.deepEqual(f.calls,['stop','start']);
+});
+test('abort readiness times out after 30 x 1s and fails closed without terminal receipt',async t=>{
+  const f=fixture(t);f.delayReady(31);
+  await assert.rejects(executeKrm({...f.args,action:'abort'}),/KRM_SINGLE_RUNTIME_REQUIRED/);
+  assert.equal(f.waits.length,29);assert.ok(f.waits.every(x=>x===1000));
+  assert.equal(read(at(f.tx,'journal.json')).status,'READY');assert.equal(fs.existsSync(at(f.tx,'abort/receipt.json')),false);
+});
+for(const [name,fn,pattern] of [['second runtime',s=>{s.counts.map=2;},/SECOND_RUNTIME/],
+  ['OpenKore runtime',s=>{s.openkore_runtime_count=1;},/SECOND_RUNTIME_OR_OPENKORE/],
+  ['caller-Job member',s=>{s.processes.map.in_any_job=true;},/RUNTIME_IDENTITY/]])test('abort readiness fails immediately on '+name,async t=>{
+  const f=fixture(t);f.delayReady(3);f.mutateRuntime(fn);
+  await assert.rejects(executeKrm({...f.args,action:'abort'}),pattern);assert.equal(f.waits.length,0);
+});
+test('readiness overrides are rejected outside isolated test mode',async()=>{
+  await assert.rejects(awaitAbortNativeReady({testMode:false},{runtime:async()=>({})},{attempts:1}),/READINESS_TEST_ONLY/);
+  await assert.rejects(awaitAbortNativeReady({testMode:true},{runtime:async()=>({})},{attempts:31}),/READINESS_BOUND/);
+});
+
+test('post-failure reconcile precheck is read-only and eligible after immediate-snapshot failure',async t=>{
+  const f=fixture(t),failure=await failedAbort(f),list=()=>fs.readdirSync(at(f.tx,'abort'),{recursive:true}).sort();
+  const before=list(),journal=hash(at(f.tx,'journal.json'));
+  const r=await precheckKrmAbortReconcile({...f.args,failureSha256:failure});
+  assert.equal(r.eligible,true);assert.equal(r.production_touched,false);assert.equal(r.fencing_generation,6);
+  assert.deepEqual(list(),before);assert.equal(hash(at(f.tx,'journal.json')),journal);assert.deepEqual(f.calls,['stop','start']);
+});
+test('post-failure reconcile terminalizes without lifecycle or file mutation and preserves failure evidence',async t=>{
+  const f=fixture(t),failure=await failedAbort(f),oldHash=hash(at(f.oldTx,'journal.json')),leaseHash=hash(at(f.root,KRM_LEASE));
+  const failureBytes=fs.readFileSync(at(f.tx,'abort/failure.json')),nativeBefore=f.pb.native.map(r=>hash(at(f.root,r.path)));
+  const r=await reconcile(f,failure);
+  assert.equal(r.result,'ABORTED');assert.equal(r.fencing_generation,6);assert.deepEqual(f.calls,['stop','start']);
+  assert.deepEqual(fs.readFileSync(at(f.tx,'abort/failure.json')),failureBytes);
+  assert.equal(fs.existsSync(at(f.tx,'abort/stages/native.json')),false);
+  assert.deepEqual(f.pb.native.map(r=>hash(at(f.root,r.path))),nativeBefore);
+  const rec=read(at(f.tx,'abort/reconciliation.json')),receipt=read(at(f.tx,'abort/receipt.json'));
+  assert.equal(rec.first_abort_terminalized,false);assert.equal(rec.original_attempt.failure_error,'KRM_SINGLE_RUNTIME_REQUIRED');
+  assert.match(rec.statement,/FIRST ABORT DID NOT TERMINALIZE/);assert.equal(receipt.terminalization,'POST_FAILURE_RECONCILE');
+  assert.equal(read(at(f.tx,'journal.json')).status,'ABORTED');assert.equal(read(at(f.tx,'journal.json')).revision,9);
+  assert.equal(hash(at(f.oldTx,'journal.json')),oldHash);assert.equal(hash(at(f.root,KRM_LEASE)),leaseHash);
+  assert.equal(read(at(f.root,KRM_LEASE)).fencing_generation,6);
+  const lineage=f.lineage();assert.ok(lineage.history.some(x=>x.path.endsWith('abort/failure.json')));
+  assert.ok(lineage.history.some(x=>x.path.endsWith('abort/reconciliation.json')));
+  await assert.rejects(reconcile(f,failure),/READY_REVISION/);
+  await assert.rejects(executeKrm({...f.args,action:'abort'}),/READY_REVISION/);assert.deepEqual(f.calls,['stop','start']);
+});
+test('reconcile is unavailable without a prior failed abort',async t=>{
+  const f=fixture(t);await assert.rejects(reconcile(f,'0'.repeat(64)));
+  assert.equal(fs.existsSync(at(f.tx,'abort')),false);assert.equal(read(at(f.tx,'journal.json')).status,'READY');
+});
+for(const [name,setup,extra,pattern] of [
+  ['Native file mismatch',f=>fs.appendFileSync(at(f.root,f.pb.native[2].path),'x'),{},/./],
+  ['Web mismatch',f=>fs.appendFileSync(at(f.root,f.pb.files[0].path),'x'),{},/./],
+  ['asset mismatch',f=>fs.appendFileSync(at(f.root,f.pb.files[1].path),'x'),{},/./],
+  ['config mismatch',f=>fs.appendFileSync(at(f.root,f.pb.config[0].path),'x'),{},/./],
+  ['SQL mismatch',f=>{const bad=canonicalSql();bad[2].state='AMBIGUOUS';bad[2].evidence.reasons=['PARTIAL_MIGRATION'];f.setSql(()=>bad);},{},/KRM_ABORT_SQL_STATE/],
+  ['lease mismatch',()=>{},{leaseId:'wrong'},/LEASE_FENCE/],
+  ['fence mismatch',()=>{},{fence:5},/LEASE_FENCE/],
+  ['revision mismatch',()=>{},{expectedRevision:7},/READY_REVISION/],
+  ['failure receipt hash mismatch',()=>{},{failureSha256:'0'.repeat(64)},/RECONCILE_FAILURE/],
+  ['wrong failure type',f=>{const x=read(at(f.tx,'abort/failure.json'));atomic(at(f.tx,'abort/failure.json'),{...x,error:'KRM_ABORT_NATIVE_STOP_FAILED'});},
+    {rehash:true},/RECONCILE_FAILURE/],
+  ['missing restoration receipt',f=>fs.unlinkSync(at(f.tx,'abort/stages/config.json')),{},/./],
+  ['competing transaction',f=>writeNew(at(f.root,'.local/ro-stack/krm-transactions/competitor/journal.json'),{status:'READY'}),{},/COMPETING/],
+  ['executor lock',f=>writeNew(at(f.tx,'executor.lock.json'),{pid:process.pid}),{},/ACTOR_EXISTS/],
+  ['runtime health mismatch',f=>f.failAfter(),{},/KRM_SINGLE_RUNTIME_REQUIRED/],
+  ['OpenKore non-zero',f=>f.mutateRuntime(s=>{s.openkore_runtime_count=1;}),{},/OPENKORE/],
+  ['job ownership invalid',f=>f.mutateRuntime(s=>{s.processes.login.in_any_job=true;}),{},/RUNTIME_IDENTITY/]])
+  test('post-failure reconcile fails closed without journal mutation: '+name,async t=>{
+    const f=fixture(t),failure=await failedAbort(f),journal=hash(at(f.tx,'journal.json')),state=hash(at(f.root,STATE));
+    setup(f);const {rehash,...override}=extra;
+    await assert.rejects(reconcile(f,rehash?hash(at(f.tx,'abort/failure.json')):failure,override),pattern);
+    assert.equal(hash(at(f.tx,'journal.json')),journal);assert.equal(hash(at(f.root,STATE)),state);
+    assert.equal(fs.existsSync(at(f.tx,'abort/receipt.json')),false);assert.equal(fs.existsSync(at(f.tx,'abort/reconciliation.json')),false);
+    assert.deepEqual(f.calls,['stop','start']);assert.equal(read(at(f.root,KRM_LEASE)).fencing_generation,6);
+  });
+test('a failed live reconcile is durable and blocks a second reconcile',async t=>{
+  const f=fixture(t),failure=await failedAbort(f);f.failAfter();
+  await assert.rejects(reconcile(f,failure),/KRM_SINGLE_RUNTIME_REQUIRED/);
+  assert.equal(read(at(f.tx,'abort/reconcile-failure.json')).journal_mutation_started,false);
+  await assert.rejects(reconcile(f,failure),/RECONCILE_ATTEMPT_SHAPE/);
+});
+test('reconciled lineage rejects tampered reconciliation or failure evidence',async t=>{
+  for(const target of ['reconciliation.json','failure.json']) {
+    const f=fixture(t),failure=await failedAbort(f);await reconcile(f,failure);
+    fs.appendFileSync(at(f.tx,'abort/'+target),' ');assert.throws(f.lineage);
+  }
 });

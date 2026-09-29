@@ -7,6 +7,7 @@ export const ABORT_BUNDLE='843F15D1379856E216F8B035CB0B5C94B9ABCDA4CE3B7B85102C6
 export const PRODUCT_TX='CI824_KRM_SERVICE_SUCCESSOR_20260928_06';
 export const PRODUCT_BUNDLE='5BDE314B1BA3BE7FDB901A263C1F93F251646BA62452D4215254E7AE26594BCD';
 export const ABORT_LEASE='90a7785d-c967-40e0-963e-249b3ec2a6b9';
+export const ABORT_RECONCILE_FAILURE='KRM_SINGLE_RUNTIME_REQUIRED';
 export const abortRelative=id=>'.local/ro-stack/krm-transactions/'+id+'/abort/';
 
 // Deliberately one contiguous aborted child. More general lineage is not an
@@ -51,14 +52,44 @@ export function verifyAbortedLineage({predecessor,journal,bundle,lease,pending,s
   for(const ref of refs)resolve(ref);
   const expectedStages=[...bundle.sql.map((_,i)=>'sql-'+i),'config','native','assets','web'];
   check(equal(Object.keys(r.rollback_receipts).sort(),expectedStages.sort()),'KRM_ABORT_ROLLBACK_COVERAGE');
+  const reconciled=r.terminalization==='POST_FAILURE_RECONCILE';
+  check(reconciled ? true : r.terminalization===undefined && r.reconciliation===undefined && r.original_failure===undefined,
+    'KRM_ABORT_TERMINALIZATION_INVALID');
+  const identity=rows=>rows.map(({path,sha256})=>({path,sha256}));
+  const binds=x=>x.transaction_id===r.transaction_id && x.lease_id===r.lease_id && x.owner_task_id===KRM.owner &&
+    x.fencing_generation===r.fencing_generation && sameHash(x.bundle_sha256,r.bundle_sha256);
   for(const [stage,ref] of Object.entries(r.rollback_receipts)) {
+    if(reconciled && stage==='native') {
+      // The original abort failed before writing a Native stage receipt. Its
+      // failure stays immutable; a later independent verification stands in.
+      check(ref.path===prefix+'reconciliation.json' && equal(ref,r.reconciliation) &&
+        r.original_failure?.path===prefix+'failure.json','KRM_ABORT_RECONCILE_PATH');
+      const s=resolve(ref),failure=resolve(r.original_failure),o=s.original_attempt||{};refs.push(ref,r.original_failure);
+      check(s.schema_version==='krm-abort-reconciliation-v1' && s.stage==='native' && s.result==='VERIFIED' &&
+        s.terminalization==='POST_FAILURE_RECONCILE' && s.first_abort_terminalized===false && binds(s) &&
+        sameHash(s.product_bundle_sha256,predecessor.bundle_sha256) && equal(s.predecessor,predecessor) &&
+        equal(s.expected,identity(bundle.native)) && Array.isArray(s.actual) && s.actual.length===s.expected.length &&
+        s.expected.every((x,i)=>s.actual[i].path===x.path && sameHash(s.actual[i].sha256,x.sha256)) &&
+        equal(o.failure,r.original_failure) && equal(o.intent,r.intent) &&
+        equal(s.restoration_receipts,Object.fromEntries(Object.entries(r.rollback_receipts).filter(([k])=>k!=='native'))) &&
+        s.health?.runtime_pass===true && s.health?.dashboard==='PASS' && equal(s.lease,lease),
+        'KRM_ABORT_RECONCILE_IDENTITY');
+      check(binds(failure) && failure.error===ABORT_RECONCILE_FAILURE && failure.result==='STOP_RECOVER' &&
+        failure.second_attempt===false && o.failure_error===failure.error && o.failed_at===failure.at,
+        'KRM_ABORT_RECONCILE_FAILURE_LINK');
+      for(const k of ['journal_before','native_restored','stop_claim','start_claim']) {
+        check(o[k]?.path?.startsWith(prefix),'KRM_ABORT_RECONCILE_PATH');resolve(o[k]);refs.push(o[k]);
+      }
+      check(equal(o.journal_before,intent.journal_before) &&
+        equal(resolve(o.native_restored).files,identity(bundle.native)),'KRM_ABORT_RECONCILE_EVIDENCE');
+      continue;
+    }
     check(ref.path===prefix+'stages/'+stage+'.json','KRM_ABORT_ROLLBACK_PATH');
     const s=resolve(ref);refs.push(ref);
     check(s.schema_version==='krm-abort-stage-v1' && s.stage===stage && s.result==='RESTORED' &&
       s.transaction_id===r.transaction_id && s.lease_id===r.lease_id && s.fencing_generation===r.fencing_generation &&
       sameHash(s.bundle_sha256,r.bundle_sha256) && sameHash(s.product_bundle_sha256,predecessor.bundle_sha256) &&
       equal(s.expected,s.actual),'KRM_ABORT_ROLLBACK_IDENTITY');
-    const identity=rows=>rows.map(({path,sha256})=>({path,sha256}));
     const expected=stage.startsWith('sql-')?bundle.sql[Number(stage.slice(4))]:
       identity(stage==='native'?bundle.native:stage==='config'?bundle.config:
         bundle.files.filter(x=>(stage==='assets')===(x.source_class==='PRIVATE_ASSET_RELEASE')));
