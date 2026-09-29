@@ -1,5 +1,6 @@
 schema: CONTINUOUS_REFERENCE_MINING_BACKLOG_V1
 last_reviewed: '2026-09-28'
+# 2026-09-29: oss_autonomous_character_capabilities dossier section 10 adds the ronovelty.com commercial feature-list reference.
 owner: F
 continuousMiningEnabled: true
 sourcePriority:

@@ -153,6 +153,7 @@
 | [rAthena AutoTrade2 release](https://rathena.org/board/topic/149428-release-offline-vending-system-autotrade2/) | Unknown | 2026 | Community prototype / 【資料不足，無法確認】 | NPC clone 型離線露天商店 | 否 / reference | 中 / coverage【資料不足，無法確認】 | 授權不明，禁止抄碼 | MEDIUM | C / REFERENCE_ONLY |
 | [Population Engine vendored delta](https://github.com/Flux159/ragnarokoffline.app/tree/2677ba6a24c2112118b16a4f881fa28631cf8996/third-party/population-engine) | GPL-3.0 | 2026-09-25 | rAthena map-server / C++ + YAML | fd=0 shell lifecycle（已吸收）、party companion、town life、data-driven skill policy、demand-driven population cost | 否 / pattern | 中 / upstream 有 CI build 與手動驗收紀錄 | patch 針對 Flux159 fork；無 supply、quest、自主跨圖、persistence | MEDIUM | B / ADOPT_PATTERN |
 | [AzzyAI-RE](https://github.com/AoShinRO/AzzyAI-RE) | Unknown（只允許原樣散布） | 2026-05-17 | RO client Lua（homunculus/mercenary） | per-monster tactic vector、owner-relative bounds pattern | 否 / reference | 低 / coverage【資料不足，無法確認】 | client-side，禁止抄碼 | HIGH | C / REFERENCE_ONLY |
+| [ronovelty.com Shakto paid mods](https://ronovelty.com/) | Commercial closed source | 2026 | rAthena source mods（付費，未取得原始碼） | Autoattack V2、Autosupport、Fake Players 功能清單，作 M1 / Party Support / population 規格缺口比對 | 否 / reference | 無法評估 / 只有賣方宣稱 | 閉源付費，禁止購買、反編譯或抄碼 | PROHIBITIVE | C / REFERENCE_ONLY |
 
 2026-09-28 增量更新（`OSS_AUTONOMOUS_CHARACTER_CAPABILITIES`）：上述三筆的原始碼、鎖定 commit、授權與能力歸屬見
 `docs/reference-mining/topics/oss-autonomous-character-capabilities.md` 與
