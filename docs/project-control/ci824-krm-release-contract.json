@@ -11,7 +11,7 @@
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
-    "release_ref": "refs/heads/codex/refine-fixture-native-v1",
+    "release_ref": "refs/heads/codex/ci824-successor10-native",
     "accepted_source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
@@ -1743,7 +1743,7 @@
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
     "source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
-    "release_ref": "refs/heads/codex/refine-fixture-native-v1",
+    "release_ref": "refs/heads/codex/ci824-successor10-native",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
       "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25",
