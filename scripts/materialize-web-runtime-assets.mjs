@@ -53,7 +53,8 @@ export function validateManifest(manifest) {
         asset.extension !== extname(path).toLowerCase() ||
         !Object.hasOwn(classes, asset.source_class) ||
         !(SOURCE_KINDS.has(asset.source_provenance?.kind) ||
-          (krm && ['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE', 'APPROVED_HEIMDALL_PRIVATE_GIT'].includes(asset.source_provenance?.kind))))
+          (krm && ['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE', 'APPROVED_HEIMDALL_PRIVATE_GIT',
+            'APPROVED_SUCCESSOR10_PRIVATE_GIT'].includes(asset.source_provenance?.kind))))
       throw new Error('invalid_manifest_asset');
     classes[asset.source_class] += 1;
     seen.add(path.toLowerCase());
