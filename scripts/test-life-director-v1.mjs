@@ -5,6 +5,7 @@ import { DEFAULT_LIMITS, composeReply, planReply, sanitizeReply, wantsReply } fr
 import { commandInsertSql, decisionInsertSql, escapeSql, inboxReadSql, stateCasUpdateSql } from '../ops/life-director/store.mjs';
 import { runTick } from '../ops/life-director/worker.mjs';
 import { GENESIS_VERSION, TRAITS, generateGenesis, personaStyle, personalizeConfig } from '../ops/life-director/genesis.mjs';
+import { createDeepSeekProvider } from '../ops/life-director/providers/deepseek.mjs';
 
 let passes = 0;
 async function check(name, fn) {
@@ -350,6 +351,28 @@ await check('genesis is stored once, hidden from decision records, and survives 
   await step(w, 1000);
   assert.deepEqual(w.states.get(900001).state.genesis, stored);
   for (const entry of w.decisions) assert.ok(!JSON.stringify(entry).includes('sociability'));
+});
+
+
+await check('DeepSeek provider sends an OpenAI-compatible request and never leaks the key', async () => {
+  assert.equal(createDeepSeekProvider({ apiKey: '' }), null);
+  let seen;
+  const fake = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ choices: [{ message: { content: '嗨！' } }] }) }; };
+  const provider = createDeepSeekProvider({ apiKey: 'sk-test-secret', fetchImpl: fake });
+  const text = await provider({ system: 'S', facts: ['打了 3 隻'], user: 'Bob: hi' });
+  assert.equal(text, '嗨！');
+  assert.equal(seen.url, 'https://api.deepseek.com/chat/completions');
+  const body = JSON.parse(seen.init.body);
+  assert.equal(body.model, 'deepseek-flash');
+  assert.equal(body.messages[0].role, 'system');
+  assert.ok(body.messages[0].content.includes('打了 3 隻'));
+  assert.equal(seen.init.headers.authorization, 'Bearer sk-test-secret');
+  assert.ok(!seen.init.body.includes('sk-test-secret'));
+  const failing = createDeepSeekProvider({ apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 429 }) });
+  await assert.rejects(() => failing({ system: 'S', user: 'u' }), /DEEPSEEK_HTTP_429/);
+  const reply = await composeReply({ plan: { mode: 'LLM' }, provider: failing, persona: { name: 'R' }, facts: [], message: { text: '你好', senderName: 'B' } });
+  assert.equal(reply.source, 'TEMPLATE');
+  assert.throws(() => createDeepSeekProvider({ apiKey: 'k', baseUrl: 'http://x' }), /HTTPS/);
 });
 
 console.log(`LIFE_DIRECTOR_V1_PASS checks=${passes}`);
