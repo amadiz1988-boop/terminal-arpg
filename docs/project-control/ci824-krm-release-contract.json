@@ -7,7 +7,7 @@
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
     "release_ref": "refs/heads/codex/refine-fixture-web-v1",
-    "accepted_source_sha": "aa4f5247f461e471f9b52d5e8363d19b0a02364f"
+    "accepted_source_sha": "0e80fafcd8ac278f723ce9c52bae23d58cc8676d"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
@@ -641,18 +641,18 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_KRM_AUTHORITATIVE_PLAYER_CHAT_V1",
+    "authorization": "CI824_KRM_SUCCESSOR09_CHAT_UI_V1",
     "predecessor": {
-      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260928_06",
-      "bundle_sha256": "5BDE314B1BA3BE7FDB901A263C1F93F251646BA62452D4215254E7AE26594BCD",
+      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260929_08",
+      "bundle_sha256": "2AB1B7FBD2E7113DB1AB7F94B6376E655BB3CA344402CD83789C5D1D7680B5DB",
       "journal_revision": 10,
       "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
       "release": {
-        "web_sha": "da0fa6ae8e7d7eeb467c8b17bdc97c006c8bbf0d",
-        "native_sha": "6daacfedd3f3291ed3024d0d303d682ba2808551",
+        "web_sha": "aa4f5247f461e471f9b52d5e8363d19b0a02364f",
+        "native_sha": "414fbed2739416b64fbed36f295587daeadf6fab",
         "asset_sha": "2ce7a69f6b2c5b99886656683431b8faeb8b8963"
       },
-      "journal_sha256": "8262BFC07864DEEAE1343591611D150ED331BD3DDD962A41775B566F70714689"
+      "journal_sha256": "84C2281F0F714313569D350D18D475DC7E0E038FB1542B0618AD63290F2BCE14"
     },
     "config": {
       "path": "ops/ro-stack/stack.config.psd1",
