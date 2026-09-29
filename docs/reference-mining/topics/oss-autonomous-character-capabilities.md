@@ -310,3 +310,46 @@ The mined contracts are usable now, before any autonomy work, because the M1 req
 Rows outside this table (world travel, supply, loot, weight, state projection, factual events) keep their existing owners; the mined sources add nothing above the Project Last-Good there.
 
 Status of the autonomy line while stabilization runs: the WORLD_OWNED Life Director V0 and PA adapter V0 PoC remain on worktree terminal-arpg-life-director-v0 at f5a30f40eaa4451776f52a96ffc2677fb5263ff0 (branch feature/world-owned-life-director-v0), unmerged and parked. Their known design corrections (interrupt ownership belongs to the PA reflex layer, GOAL_BLOCKED escalation, persisted state with revision CAS) are recorded in docs/project-control/pl-world-owned-pa-adapter-v0-results.md on that branch and are not scheduled until Project Control reopens the line.
+
+## 10. Commercial closed-source reference: ronovelty.com (Shakto)
+
+```text
+SOURCE = https://ronovelty.com (WooCommerce public Store API /wp-json/wc/store/v1/products)
+SNAPSHOT_DATE = 2026-09-29
+CATALOG = 70 products (plus 1 test item), USD 3-800, all rAthena source modifications
+LICENSE = COMMERCIAL_CLOSED_SOURCE; no source was obtained or read
+CLASSIFICATION = REFERENCE_ONLY (feature list as specification input; no code, no purchase, no copy)
+EVIDENCE_STRENGTH = VENDOR_MARKETING_TEXT; every row below is an author claim, not verified behavior
+```
+
+The Project may use these feature lists to check M1, Party Support and population specifications for missing behavior. It may not treat them as proof that a behavior works, and no product is adopted.
+
+### 10.1 Products relevant to Project worklines
+
+| Product | Price | Claimed features worth comparing | Project owner and use |
+|---|---|---|---|
+| Enhanced Autoattack System V2 | USD 125 | server-side farm with the client closed (@afk); random-coordinate path calculator on worker threads; walk straight until obstacle; closest-first ring scan over map buckets; heal skill, HP/SP potion and sit/stand thresholds; auto-detected attack and buff skills; status-based rebuff without timers; buff items; pickup all/none/list and card-only mode; monster ignore list and "ignore aggressive monsters not on list"; teleport by Fly Wing or skill on low HP, on idle timeout, or when more than N monsters target the player; Token of Siegfried or save-point return on death; end action none, save point or logout; melee only when SP below a value; per-mode enable in town/PvP/GvG/BG; separate EXP and drop ratio while active; concurrent-use cap per IP or Gepard ID; auto quiver opening; element-aware ammo switch; Sage autospell; Taekwon and Monk combos; start/stop/configure through a rental item | M1 Local Hunting; see 10.2 |
+| Enhanced Autoattack System V1.0.5 | USD 40 | same family up to rAthena 2024; teleport away when an MVP appears; loot-first or fight-first priority; configurable minimum move distance; name prefix while active | M1 Local Hunting |
+| Autosupport / Autobuff System | USD 350 | heal and buff target selection (self, party leader, selected members, whole party) with skill level and HP threshold; buff items; follow a chosen player at a distance with same-map or cross-map teleport, also while AFK; auto resurrection of nearby party members; private-message commands (follow me, bless me, pneuma you, warp 1, safety me) with an allowlist of who may command; auto shutdown when the support character is the last party member online; party-chat alerts when too far from the leader or out of Blue Gemstones; death response by save point or Token of Siegfried; Priest, Bard/Dancer songs, Crusader devotion, Alchemist Potion Pitcher/FCP | M1 Stage 3C Party Support (HEAL_SUPPORT, FOLLOW_SUPPORT); PL2 player interaction |
+| Fake Players (bundles Autoattack V2) | USD 500 | weekday and weekend hourly population curves with smoothing and optional weekend boost; weighted town rectangles to avoid clumping; class profiles with stats, gear, skills, hats and preferred hunting maps; grind or AFK-in-town behaviors; intent-matched short chat replies (greet, price, WTB/WTS, LFG, help) with typing delay, per-player and global cooldowns and placeholders (name, map, level, direction, nearby mob); optional staging on empty maps before fanning out to avoid visible pop-in; YAML configuration | M3 / PL2 population and Life Director town life; compare with Population Engine sections 2.8 and 5 |
+| Rental Offline Vending System | USD 80 | vend or buy shop for any job while playing or offline; 3-5 items; rental period; 5% commission above 10,000,000 zeny; items and zeny returned through RoDEx; one shop per character | future economy or Life activity; not M1 |
+
+Smaller products that match player-visible farm feedback: @session (experience meter), @killcounter, @showrare (message when a drop or steal is below a chosen rate), @nolootid (exclude items from autoloot), @partybuff (party member buffs in the party window), @ltp (last position before teleport on the minimap). World and event systems in the catalog (MVP tracker, MVP tomb top damage and drops, MVP state restore after restart, Town Relations, Guild Contribution, Faction, ranked PvP, WoE statistics, GearScore, card and item collection, Noitem/NoSkill/skillconso mapflags, per-map and global drops) are outside current worklines and are listed for later product planning only.
+
+### 10.2 Gap check against current Project specifications
+
+| Claimed behavior | Project status | Suggested owner |
+|---|---|---|
+| Teleport when more than N monsters target the player | Not in the M1 closure table; H05 covers only no-target Fly search | M1 H05 / R16 extension, requires Project Control decision |
+| Leave the area when an MVP or boss appears | Not specified; Population Engine BossAvoidance only skips targeting | M1 target policy (C19) |
+| End action after farm stops: none, save point, logout | R19 safe terminal is unproven; this is a candidate terminal set | M1 R19 |
+| Status-based rebuff without timers | R05 recovery skill row is PARTIAL | M1 R05 |
+| Melee only below an SP value; skill-only jobs | C05 skill fallback is PARTIAL | M1 C05 |
+| Ignore aggressive monsters not on the list | Project AUTO_FARM is map-only with no monster picker by product decision | NOT_APPLICABLE to player UI; internal policy only |
+| Support follow with cross-map catch-up, command allowlist, last-member-online shutdown, low-catalyst alert | Party Support profiles accepted, PARTY_HEAL and PARTY_FOLLOW not implemented | M1 Stage 3C Party Support |
+| Separate EXP and drop ratio while automated; concurrent automation cap per IP or device | No Project policy | Product and operations decision, not an engineering default |
+| Population time curve, weighted town areas, staged spawning | No Project policy | M3 / PL2 population planning |
+
+### 10.3 Rules for use
+
+Cite a row here as "vendor claim, ronovelty.com, 2026-09-29" when it motivates a requirement. Before any implementation, the requirement still passes PRE_IMPLEMENTATION_REUSE_GATE against rAthena source, Project Last-Good and the open-source floors in sections 2 to 6. Do not purchase, decompile or copy any product without a separate Project Control decision and license review.

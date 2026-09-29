@@ -1073,6 +1073,37 @@
       ]
     },
     {
+      "id": "commercial-ronovelty-shakto",
+      "name": "ronovelty.com Shakto rAthena paid source mods (Autoattack V2, Autosupport, Fake Players)",
+      "url": "https://ronovelty.com/",
+      "sourceType": "Forum",
+      "category": "Combat / Party Support / Population (commercial)",
+      "license": "Commercial closed source",
+      "repository": "ronovelty.com WooCommerce catalog (no public source)",
+      "version": "catalog snapshot 2026-09-29 (70 products)",
+      "lastCheckedAt": "2026-09-29T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026",
+      "status": "REFERENCE_ONLY",
+      "rating": "C",
+      "applicableWorklines": [
+        "A",
+        "B",
+        "Future-Life-Social"
+      ],
+      "solves": "feature-list specification input: autoattack gap check (mob-count teleport, MVP avoidance, end action, status rebuff), party support behaviors (targeted heal/buff, cross-map follow, command allowlist, last-online shutdown), population time curves and staged spawning",
+      "integrationCost": "PROHIBITIVE",
+      "maintenanceRisk": "HIGH",
+      "licenseRisk": "BLOCKER",
+      "notes": "只取商品頁功能說明作規格參考；未取得、未閱讀、未購買原始碼，所有功能為賣方宣稱。不得購買、反編譯或抄碼，除非 Project Control 另行決策並完成授權審查。Dossier：docs/reference-mining/topics/oss-autonomous-character-capabilities.md 第 10 節。",
+      "evidenceLinks": [
+        "https://ronovelty.com/product/enhanced-autoattack-system-v2/",
+        "https://ronovelty.com/product/autobuff-system/",
+        "https://ronovelty.com/product/fake-players-automated/",
+        "https://ronovelty.com/product/rental-offline-vending-system-new-ui/",
+        "https://ronovelty.com/wp-json/wc/store/v1/products?per_page=100"
+      ]
+    },
+    {
       "id": "forum-rathena-autocombat",
       "name": "rAthena auto combat showcase",
       "url": "https://rathena.org/board/topic/148752-showcase-auto-combat-feature-%E2%80%94-rathena-automation/",
