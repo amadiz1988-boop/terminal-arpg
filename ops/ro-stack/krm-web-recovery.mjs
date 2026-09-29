@@ -149,11 +149,14 @@ export function verifyWebRecoveryTooling({ bundle, bundleHash, toolingRoot, exec
         'KRM_WEB_RECOVERY_UNCHANGED_EXECUTOR_CHANGED:' + p);
     }
   });
-  const files = [...new Set([...executorFiles,...changed])].map(p => {
+  // The caller helper is a required dependency even when this amendment reuses
+  // its unchanged source. Bind it explicitly instead of relying on diff rows.
+  const callerHelper='ops/ro-stack/dashboard-caller-job.ps1';
+  const files = [...new Set([...executorFiles,...changed,callerHelper])].map(p => {
     const current = fs.readFileSync(at(toolingRoot,p));
     const currentOid=run(toolingRoot,['hash-object','--no-filters',at(toolingRoot,p)]);
     const headOid=run(toolingRoot,['rev-parse',`${head}:${p}`]);
-    if(changed.includes(p))check(currentOid === headOid,
+    if(changed.includes(p) || p===callerHelper)check(currentOid === headOid,
       'KRM_WEB_RECOVERY_CHECKOUT_BLOB_CHANGED:' + p);
     return {path:p,sha256:sha(current)};
   });
