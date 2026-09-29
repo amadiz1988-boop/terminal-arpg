@@ -31,6 +31,12 @@
   background: transparent;
 }
 
+/* Chat lines run the full width, so a soft white halo keeps text legible where
+   it crosses the art on the right. */
+:root[data-ui-theme]:not([data-ui-theme='default']) #game > .social-window .chat-line {
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px rgb(255 255 255 / 85%);
+}
+
 /* Log surface: 戰鬥終端 stays dark; the art is dimmer and pushed right. */
 :root[data-ui-theme]:not([data-ui-theme='default']) .combat-window .console {
   background-color: #030603;

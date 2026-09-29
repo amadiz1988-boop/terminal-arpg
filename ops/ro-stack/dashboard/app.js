@@ -4285,6 +4285,9 @@ function socialNode(entry) {
   const channel = entry.channel || 'public';
   row.className = `chat-line ${entry.type} ${channel}`;
   row.dataset.chatChannel = channel;
+  // The player's own lines get a light tint so a conversation reads at a glance.
+  if (entry.own === true || (entry.sender && entry.sender === currentCharacterName))
+    row.classList.add('own');
   const time = document.createElement('time');
   time.dateTime = new Date(entry.at).toISOString();
   time.textContent = new Date(entry.at).toLocaleTimeString('zh-TW', {
