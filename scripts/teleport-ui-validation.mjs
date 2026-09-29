@@ -39,7 +39,7 @@ export function optionsFrom(argv) {
   return result;
 }
 
-async function openCdp(origin, cookie, viewport) {
+export async function openCdp(origin, cookie, viewport) {
   const profile = await mkdtemp(join(tmpdir(), 'g8l89-teleport-ui-'));
   const port = 20000 + Math.floor(Math.random() * 30000);
   const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--autoplay-policy=no-user-gesture-required',
@@ -110,7 +110,7 @@ async function openCdp(origin, cookie, viewport) {
     } };
 }
 
-async function until(fn, timeoutMs, intervalMs = 200) {
+export async function until(fn, timeoutMs, intervalMs = 200) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const result = await fn();
