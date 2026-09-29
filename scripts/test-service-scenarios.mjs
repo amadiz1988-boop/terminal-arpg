@@ -227,21 +227,13 @@ const kafraReceipt = { operation: 'DEPOSIT', accountId: 2000001, charId: 150094,
   inventoryBefore: [null, null, { amount: 5, itemIdentity: identity }], inventoryAfter: [null, null, { amount: 4, itemIdentity: identity }],
   storageBefore: [null], storageAfter: [{ amount: 1, itemIdentity: identity }] };
 
-await test('storage-deposit execute PASS uses kafra contract receipt plus readback', async () => {
+// Storage execution (exact slot, receipt, dual readback, Zeny/ticket, reject, requery,
+// entry) is covered with the real Kafra contract in scripts/test-storage-scenarios.mjs.
+await test('storage-deposit execute requires an exact item and slot before any POST', async () => {
   const api = fakeApi({ snapshot: kafraBefore, afterSnapshot: kafraAfter, receipt: kafraReceipt });
   const result = await executeServiceScenario({ api, options, traceId: 't8', scenario: 'storage-deposit', parityLoader: passParity });
-  assert.equal(result.result, 'PASS', result.failReason);
-  const post = api.calls.find((call) => call.method === 'POST').body;
-  assert.equal(post.action, 'service_storage_deposit');
-  assert.equal(post.storageGeneration, 5);
-  assert.equal(post.inventoryIndex, 2);
-});
-
-await test('storage-deposit without converged readback FAILS at state', async () => {
-  const api = fakeApi({ snapshot: kafraBefore, afterSnapshot: kafraBefore, receipt: kafraReceipt });
-  const result = await executeServiceScenario({ api, options, traceId: 't9', scenario: 'storage-deposit', parityLoader: passParity });
-  assert.equal(result.firstBrokenTransition, 'Native Result -> Authoritative State');
-  assert.equal(result.failReason, 'KAFRA_READBACK_NOT_CONVERGED');
+  assert.equal(result.failReason, 'EXACT_STORAGE_ITEM_AND_SLOT_REQUIRED');
+  assert.equal(api.calls.some((call) => call.method === 'POST'), false);
 });
 
 const risks = (mayBreak) => [
@@ -486,7 +478,7 @@ await test('missing contract module is BLOCKED, not a crash', async () => {
 });
 
 await test('every service scenario maps to a Native action', () => {
-  assert.deepEqual(Object.keys(SERVICE_SCENARIOS).sort(), ['merchant-buy', 'merchant-sell', 'refine-item', 'storage-deposit', 'storage-withdraw']);
+  assert.deepEqual(Object.keys(SERVICE_SCENARIOS).sort(), ['merchant-buy', 'merchant-sell', 'refine-item', 'storage-deposit', 'storage-entry', 'storage-withdraw']);
 });
 
 console.log('SERVICE_SCENARIO_TEST_PASS checks=' + checks);

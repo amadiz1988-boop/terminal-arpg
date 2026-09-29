@@ -209,22 +209,29 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
   const action = 'prepare_m1_acceptance_fixture';
   const healthProfile = 'M1_TEST_PLAYER_HEALTH_V1';
   // Refine profiles carry no recipe data; Native fixes item, level, cost type and material.
-  const profiles = new Set(['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1', healthProfile,
+  const legacyProfiles = new Set(['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1', healthProfile,
     'M1_REFINE_SETUP_V1', 'M1_REFINE_CLEANUP_V1']);
+  // G8L-92 storage profiles carry no item, Zeny or ticket data; Native fixes every value.
+  const storageProfiles = new Set(['M1_STORAGE_SETUP_V1', 'M1_STORAGE_CLEANUP_V1']);
+  const profiles = new Set([...legacyProfiles, ...storageProfiles]);
   const fixture = resolveCanonicalTestFixture(registry, 'TEST_PLAYER');
   const issuer = resolveCanonicalTestFixture(registry, 'TEST_SUPERUSER');
-  const dedicated = registry?.identities?.find(row => row?.logicalRole === 'CI824_REFINE_TEST');
+  const dedicatedRow = role => registry?.identities?.find(row => row?.logicalRole === role);
   const targets = [
-    { role: 'TEST_PLAYER', accountId: 2000163, charId: 150105, allowedProfiles: profiles },
+    { role: 'TEST_PLAYER', accountId: 2000163, charId: 150105, allowedProfiles: legacyProfiles },
     { role: 'CI824_REFINE_TEST', accountId: 2000165, charId: 150107,
       allowedProfiles: new Set(['M1_REFINE_SETUP_V1', 'M1_REFINE_CLEANUP_V1']) },
+    { role: 'CI824_STORAGE_TEST', accountId: 2000166, charId: 150108, allowedProfiles: storageProfiles },
   ];
   const targetFor = (charId, profile) => targets.find(target =>
     target.charId === charId && target.allowedProfiles.has(profile));
-  const registryMatches = target => target.role === 'TEST_PLAYER'
-    ? fixture.ok && fixture.charId === target.charId && fixture.accountId === target.accountId
-    : dedicated?.accountId === target.accountId && dedicated?.characterId === target.charId &&
+  const registryMatches = target => {
+    if (target.role === 'TEST_PLAYER')
+      return fixture.ok && fixture.charId === target.charId && fixture.accountId === target.accountId;
+    const dedicated = dedicatedRow(target.role);
+    return dedicated?.accountId === target.accountId && dedicated?.characterId === target.charId &&
       dedicated?.testFlag === true;
+  };
   const legacy = targets[0];
 
   async function healthIdentitiesEligible() {
@@ -281,7 +288,7 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
       return { status: 422, body: { state: 'DENIED', error: 'invalid_m1_fixture_profile' } };
     const profile = body.profile;
     const target = body.targetCharId === undefined ? legacy
-      : body.targetCharId === 150107 ? targets[1] : null;
+      : targets.find(row => row.role !== 'TEST_PLAYER' && row.charId === body.targetCharId) ?? null;
     if (!target)
       return { status: 422, body: { state: 'DENIED', error: 'invalid_fixture_target' } };
     if (!targetFor(target.charId, profile))
@@ -337,10 +344,11 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
       WHERE command_id='${escapeSql(requestId)}' AND event_type='M1_ACCEPTANCE_FIXTURE'
       ORDER BY event_id DESC LIMIT 1;`);
     const [nativeEvent = '', nativeResultAt = ''] = String(output ?? '').split('\t');
-    const expectedEvent = command.profile === 'M1_ECONOMY_CLEANUP_V1' ? 'CLEANED'
-      : command.profile === healthProfile ? 'HEALTH_READY'
-        : command.profile === 'M1_REFINE_SETUP_V1' ? 'REFINE_FIXTURE_READY'
-          : command.profile === 'M1_REFINE_CLEANUP_V1' ? 'REFINE_FIXTURE_CLEANED' : 'PREREQUISITES_READY';
+    const expectedEvent = {
+      M1_ECONOMY_CLEANUP_V1: 'CLEANED', [healthProfile]: 'HEALTH_READY',
+      M1_REFINE_SETUP_V1: 'REFINE_FIXTURE_READY', M1_REFINE_CLEANUP_V1: 'REFINE_FIXTURE_CLEANED',
+      M1_STORAGE_SETUP_V1: 'STORAGE_FIXTURE_READY', M1_STORAGE_CLEANUP_V1: 'STORAGE_FIXTURE_CLEANED',
+    }[command.profile] ?? 'PREREQUISITES_READY';
     let health = null;
     if (command.profile === healthProfile && command.status === 'CONFIRMED' && nativeEvent === expectedEvent) {
       const snapshots = await sql(`SELECT event_type,account_id,char_id,COALESCE(error_code,''),created_at

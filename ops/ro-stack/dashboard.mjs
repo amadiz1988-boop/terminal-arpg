@@ -10531,7 +10531,7 @@ async function grantNativeTestFixtureCommand(normalized) {
   const sessionHash = createHash('sha256').update(normalized.adminSessionId).digest('hex');
   const createdFrom = ['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1',
     'M1_ECONOMY_CLEANUP_V1', 'M1_TEST_PLAYER_HEALTH_V1', 'M1_REFINE_SETUP_V1',
-    'M1_REFINE_CLEANUP_V1'].includes(normalized.createdFrom)
+    'M1_REFINE_CLEANUP_V1', 'M1_STORAGE_SETUP_V1', 'M1_STORAGE_CLEANUP_V1'].includes(normalized.createdFrom)
     ? normalized.createdFrom : 'TEST_FIXTURE_COMMAND';
   await sql(`INSERT INTO web_admin_sessions
     (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)

@@ -5,6 +5,7 @@
 // BLOCKED instead of failing to load. Dry-run never dispatches; mutation needs --execute.
 import { randomUUID } from 'node:crypto';
 import { loadParity, PARITY } from './command-contract-parity.mjs';
+import { executeStorageEntry, executeStorageTransfer } from './storage-scenarios.mjs';
 import {
   RESULT,
   firstBrokenTransition,
@@ -20,6 +21,7 @@ export const SERVICE_SCENARIOS = Object.freeze({
   'merchant-sell': Object.freeze({ action: 'service_shop_sell', kind: 'MERCHANT', operation: 'SELL' }),
   'storage-deposit': Object.freeze({ action: 'service_storage_deposit', kind: 'KAFRA', operation: 'DEPOSIT' }),
   'storage-withdraw': Object.freeze({ action: 'service_storage_withdraw', kind: 'KAFRA', operation: 'WITHDRAW' }),
+  'storage-entry': Object.freeze({ action: 'service_enter', kind: 'KAFRA_ENTRY', operation: 'ENTER' }),
   'refine-item': Object.freeze({ action: 'service_refine_item', kind: 'REFINE', operation: 'REFINE' }),
 });
 
@@ -362,6 +364,12 @@ export async function executeServiceScenario({
   const spec = SERVICE_SCENARIOS[scenario];
   const base = { scenario, traceId, charId: options.charId ?? null, precondition: 'NOT_EXECUTED',
     action: 'POST /api/ro/agents/:charId/ownership/commands { action: ' + spec.action + ' }' };
+  if (spec.kind === 'KAFRA_ENTRY') {
+    let entryContract;
+    try { entryContract = await contractLoader('service-entry'); }
+    catch { return finish(base, {}, { blocked: true, failReason: 'SERVICE_ENTRY_CONTRACT_UNAVAILABLE' }); }
+    return executeStorageEntry({ api, options, base, entryContract });
+  }
   const parity = parityStep(spec.action, parityLoader);
   if (!parity.ok) {
     const steps = {
@@ -371,6 +379,12 @@ export async function executeServiceScenario({
     };
     return finish(base, steps, { blocked: parity.blocked, failReason: parity.reason,
       extra: { precondition: 'contract parity (local source)', contractParity: parity.parity, evidenceScope: 'LOCAL_SOURCE' } });
+  }
+  if (spec.kind === 'KAFRA') {
+    let contract;
+    try { contract = await contractLoader('kafra'); }
+    catch { return finish(base, {}, { blocked: true, failReason: 'KAFRA_CONTRACT_UNAVAILABLE' }); }
+    return executeStorageTransfer({ api, options, spec, base, parity: parity.parity, contract });
   }
   return executeWithContract({ api, options, spec, base, parity: parity.parity, contractLoader });
 }

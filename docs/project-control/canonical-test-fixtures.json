@@ -37,6 +37,18 @@
       "forbiddenUse": ["generic fixture command", "other M1 fixture profiles", "real-player mutation"],
       "credentialKey": "ci824-refine-credentials",
       "status": "PROVISIONED_PENDING_REFINE_ACCEPTANCE"
+    },
+    {
+      "logicalRole": "CI824_STORAGE_TEST",
+      "accountId": 2000166,
+      "characterId": 150108,
+      "permissionClass": "rathena-player-group-0",
+      "testFlag": true,
+      "purpose": "G8L-92 dedicated Kafra storage acceptance",
+      "allowedUse": ["normal player login", "Kafra storage player flow", "M1_STORAGE_SETUP_V1", "M1_STORAGE_CLEANUP_V1"],
+      "forbiddenUse": ["generic fixture command", "other M1 fixture profiles", "real-player mutation"],
+      "credentialKey": "ci824-storage-credentials",
+      "status": "PROVISIONED_PENDING_STORAGE_ACCEPTANCE"
     }
   ],
   "acceptance": {
