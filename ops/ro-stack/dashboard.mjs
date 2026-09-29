@@ -352,6 +352,7 @@ const mime = {
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
   '.json': 'application/json; charset=utf-8',
 };
 const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
@@ -10217,6 +10218,8 @@ async function serveFile(pathname, response, request) {
     target = safeTarget(base, requested);
   if (!target) return false;
   try {
+    // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
+    if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
     const content = await readFile(target);
     if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
     response.writeHead(200, {
@@ -10225,7 +10228,7 @@ async function serveFile(pathname, response, request) {
       'cache-control':
         isPublic && !pathname.includes('/maps/')
           ? 'public, max-age=3600'
-          : 'no-store',
+          : pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store',
       ...securityHeaders,
     });
     response.end(content);
@@ -10233,6 +10236,33 @@ async function serveFile(pathname, response, request) {
   } catch {
     return await serveRuntimeMapField(pathname, response);
   }
+}
+async function serveMediaRange(target, response, request) {
+  const content = await readFile(target);
+  const size = content.length;
+  const headers = {
+    'content-type': mime['.mp4'],
+    'accept-ranges': 'bytes',
+    'cache-control': 'public, max-age=86400',
+    ...securityHeaders,
+  };
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(request?.headers?.range ?? '').trim());
+  if (!match || (!match[1] && !match[2])) {
+    response.writeHead(200, { ...headers, 'content-length': size });
+    response.end(content);
+    return true;
+  }
+  let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  let end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  if (!(start <= end && start < size)) {
+    response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
+    response.end();
+    return true;
+  }
+  response.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`,
+    'content-length': end - start + 1 });
+  response.end(content.subarray(start, end + 1));
+  return true;
 }
 async function serveVoice(voiceId, response) {
   if (!/^[a-f0-9-]{36}$/i.test(voiceId)) return false;

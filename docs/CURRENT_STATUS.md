@@ -195,6 +195,18 @@ Native successor 准入受既有首次 promotion scope 限制，正式發布仍�
 ## 2026-09-26 F 五張原廠掛機地圖 Native 准入阻擋
 
 - 授權的 Native `15d5c35` 已通過來源權威、f7 祖先與精確三檔差異檢查；25 項新來源檢查 PASS，並已推至 Native GitHub main。Fresh Release x64 編譯成功，但既有 canonical 離線測試仍要求舊怪物來源白名單，以 `M1_DYNAMIC_NORMAL_SPAWN_SOURCE_FAILED` 中止。完整證據與下一授權需求見 [五圖 Native 建置阻擋](project-control/m1-v15-five-map-native-build-blocker-2026-09-26.md)。Production 保持 f7，五圖 live 驗收尚未執行。
+## 2026-09-27 A2 海姆達爾最終來源整合
+
+- 使用私有 a0937d6 的 content-hashed 立繪／影片映射；正常 UI 顯示後 2.5 秒預載，Save-Data／弱網延後；確認手勢僅靜音準備，server ACCEPT 後才呈現。舊彩虹橋獨立音效序列與音效 fallback 已移除，取代下方 2026-09-26 的舊 fallback 記錄。
+- READY 最多等 800ms；影片失敗、拒播、timeout 都進黑幕，權威抵達仍可返回。保留先抵達時播完當前影片的 A2 行為。桌機／手機 contain，手機鎖捲動。
+- 18 項呈現／媒體測試、世界地圖 40 cases、供給 cutover 72 tests 與投影測試通過；1440×900／390×844 隔離 Browser 已驗證成功與失敗路徑。公開海姆達爾 binary = 0，Production／Native／玩家狀態未改。
+- F 負責 immutable headers、私有 binary staging、controlled deploy 與最後真實 Browser smoke。精確清單與證據見 [A2 最終來源交接](project-control/a2-heimdall-final-source-integration-v1.md)。
+
+## 2026-09-26 彩虹橋海姆達爾主題與傳送影片來源候選
+
+- 彩虹橋介面套用海姆達爾專屬主題：深色夜空框架、金色標題與彩虹分隔線；世界地圖本身維持原比例且不被遮擋。下方地圖清單以海姆達爾立繪為背景，城鎮、野外、洞穴按鈕及分頁改為半透明玻璃按鈕，讓背景透出。傳送確認窗與地圖資訊彈窗同步換色。
+- 玩家在確認窗按下確定且伺服器接受傳送後，全螢幕播放 7.33 秒海姆達爾插劍傳送影片；影片內含原 `warp` 與 `fly_wing` 音效，因此取代這兩段音效播放。播完若伺服器尚未確認抵達，停在黑幕顯示「正在前往…」，確認後回到原介面並顯示抵達提示。影片無法載入時改播原本兩段音效。
+- 影片與立繪放在私有素材目錄 `ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/`，依既有規則不進 Git；正式部署前需納入私有素材套件。桌機 1440×900 與手機 390×844 的隔離 Dashboard 瀏覽器驗證通過；Production 未部署，沒有執行正式玩家傳送。
 
 ## 2026-09-26 彩虹橋地圖清單呈現來源候選
 
