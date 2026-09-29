@@ -197,3 +197,75 @@ G3 驗收條件（草案）：
 
 Memory-derived（本輪未重新量測，可能過時）：2026-09-23 fleet 隔離分布、容量維護審計結論、PA_REHYDRATION 斷點。
 
+
+## 10. 第二輪原始碼查核（2026-09-29）
+
+本節以原始碼核對第 4 節的 F1、F3、F6 與 pa-social-perception 開放問題 2，並修正嚴重度。Web 基準 b5cf63c5，Native 基準 6daacfe。
+
+### 10.1 指令寫入者盤點（F1）
+
+| 寫入者 | 位置 | 權限檢查 |
+|---|---|---|
+| Player Web 共用入口 | `ops/ro-stack/dashboard.mjs` `queueOwnershipCommand`，約 50 個呼叫點，Quest Runtime bridge 也經由它 | `account.characterId === charId`、ownershipActions 白名單、rollout gate、release_agent 在 Production 退役 |
+| Admin 隔離恢復 | `ops/ro-stack/dashboard/admin-quarantine-recovery.mjs` 直接 INSERT | Admin 邊界與隔離狀態檢查 |
+| 測試 fixture | `scripts/test-admin-fixture-navigation-producer.mjs`、Native `tools/pa-command-contract` PowerShell builders、隔離 harness | 測試環境 |
+
+修正判斷：
+
+- WORLD_OWNED 居民若使用專屬系統帳號，玩家 Web 在結構上已無法對它下指令，因為共用入口要求 session 帳號擁有該角色。玩家路徑的風險低於第 4 節原先描述。
+- 風險集中在兩處：玩家 opt-in AUTONOMOUS（同一帳號同時有 Web 與 Life Director 兩個發令者），以及 Admin 或 fixture 這類直接寫入者。
+- 施工點因此很明確：Web 端在 `queueOwnershipCommand` 一處加 control authority 檢查即可覆蓋全部玩家路徑；Native admission 的 issuer 與 epoch 檢查作為第二道防線，涵蓋 Admin 與未來新寫入者。
+- F1 嚴重度：WORLD_OWNED 從「嚴重」降為「中」；AUTONOMOUS 維持「嚴重」。
+
+### 10.2 PA 放棄與受阻的可見度（F3）
+
+Native 內有約 40 個受阻或放棄原因代碼，例如 SUPPLY_RETURN_FUNDS_BLOCKED、RECOVERY_BLOCKED_SUPPLY_UNREACHABLE、STUCK_RETRY_EXHAUSTED、PATH_RETRY_EXHAUSTED、INVENTORY_CAPACITY_BLOCKED、DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY、NPC_UNREACHABLE、QUEST_STEP_TIMEOUT、SERVICE_UNREACHABLE。
+
+| 領域 | 受阻原因是否 durable | 位置 |
+|---|---|---|
+| Quest | 是 | persistent_agent_quest_checkpoint.blocked_reason |
+| Farm、Supply、Death return、Navigation、Service | 否 | 只在 runtime 記憶體（例如 death_block_reason）與 ShowStatus／ShowWarning 日誌 |
+| Live status | 部分 | persistent_agent_live_status 有 runtime_phase、supply_required、supply_reason，沒有 block reason |
+| Event Ledger | 否 | FARM_SESSION_STOPPED 的 facts 只有 baseExp、jobExp，沒有停止原因 |
+
+目前寫入 Event Ledger 的事件型別：SESSION_STARTED、FARM_SESSION_STARTED、FARM_SESSION_STOPPED、MONSTER_TARGET、MONSTER_ATTACK、MONSTER_HIT、MONSTER_KILL、LOOT_ACQUIRED、PLAYER_DEATH、MAP_CHANGED、NPC_INTERACTION、SOCIAL_ACTION_SENT、FLY_WING_RELOCATED、FLY_WING_REJECTED。
+
+結論：F3 維持「嚴重」。最小做法是重用既有原因代碼，在 PA 放棄 intent 的少數出口寫一筆 GOAL_BLOCKED（reason_code、intent、map、attempts），並在 FARM_SESSION_STOPPED 加上 stop reason。不需要新增原因分類。
+
+### 10.3 每位居民的固定伺服器負擔（F6）
+
+| 項目 | 頻率 | 內容 |
+|---|---|---|
+| 指令 poll | 全域每 1000 ms | 1 次 SELECT，最多 32 筆 |
+| Farm tick | 全域每 200 ms | 逐角色處理 |
+| Navigation、NPC、Service、Quest tick | 全域每 250 ms | 逐角色處理 |
+| Live status | 每角色每 1000 ms | 1 次 upsert |
+| Read model | 每角色每 1000 ms（隨 live status） | character、inventory（批次）、skill、entity（DELETE 加每筆 INSERT，半徑 30、上限 48）、quest、shop catalog、refine、dialog，各自獨立交易 |
+
+估算：每位在線居民每秒約 20 到 70 條同步 SQL，全部在 map-server 主執行緒。100 位居民約每秒 2000 到 7000 條。這是估算值，實際數字 = NOT MEASURED。
+
+Native 沒有觀察興趣（interest）開關；Web 已有 ObservationInterest（NO_WEB、COMBAT_PAGE），但 Native 不論有沒有人觀看都完整輸出 read model。
+
+結論：F6 由「未量測」升為「嚴重」。建議在量測前先定設計方向：沒有 Web 觀察者的居民只輸出 live status，完整 read model 改成有觀察者或內容變更時才輸出；entity 改為批次寫入。這同時降低現有玩家角色的負擔，屬於可以先做、全專案共享的改善。
+
+### 10.4 死亡恢復與外部復活（pa-social-perception 開放問題 2）
+
+AUTO_FARM 路徑已查核：
+
+- `handle_death` 在第一次偵測死亡時設 runtime.dead，記錄 PLAYER_DEATH，等 respawn_delay_ms（預設 2000 ms）後呼叫 pc_respawn。
+- 等待期間若被其他玩家復活，下一個 farm tick 看到角色存活，清掉 dead 與 respawning，就地繼續掛機，不會重生回城。
+- 被復活這件事沒有任何事實紀錄，復活者身分也不會保留。
+- 被復活後不設 post_respawn_recovery，低血量交給一般 survival 邏輯處理。
+
+判定：AUTO_FARM 下的競態結果為 BENIGN_UNOBSERVED，復活優先、行為合理，缺的是事實紀錄。Navigation、NPC、Quest 路徑中的死亡處理（persistent_agent.cpp 11728、11752 附近）本輪未查核 = UNKNOWN。社交感知的 heal／resurrect hook 應同時補上 RESURRECTED_BY 事實。
+
+### 10.5 修正後的優先順序
+
+| 優先 | 項目 | 性質 | 為何先做 |
+|---|---|---|---|
+| 1 | Read model 觀察興趣開關與 entity 批次寫入 | 效能，全專案共享 | 現有玩家角色立即受益，也是居民容量前提 |
+| 2 | GOAL_BLOCKED 事實與 FARM_SESSION_STOPPED reason | 可觀察性，M1 容量維護的一部分 | 目前受阻角色只能靠日誌發現 |
+| 3 | 收訊 hook 與 inbox | 功能，先修 Player Web 聊天 | 玩家互動與自主社交共用 |
+| 4 | Control authority 欄位與 queueOwnershipCommand 檢查 | 權限 | 玩家 opt-in 自主前必要；WORLD_OWNED 可先用專屬帳號 |
+| 5 | 容量量測 | 驗證 | 在 1 完成後量測才有意義 |
+
