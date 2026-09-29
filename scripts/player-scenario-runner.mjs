@@ -531,11 +531,17 @@ async function executeWing(options, traceId, itemId) {
   if (!login.ok) return blockedResult(scenario, traceId, login.body?.error ?? 'AUTH_FAILED');
   const beforeResult = await api.state();
   const before = beforeResult.state;
+  // G8L-89: Butterfly Wing destination is the authoritative rAthena save point.
+  const availability = await api.request('/api/farm-map-availability');
+  const savePoint = availability.ok ? availability.body?.player?.savePoint ?? null : null;
   const charId = options.charId ?? before.charId;
   const item = findInventoryItem(before, itemId);
   if (!charId || (options.charId && before.charId && Number(options.charId) !== Number(before.charId)))
     return blockedResult(scenario, traceId, 'CHARACTER_OWNERSHIP_MISMATCH', `observed=${before.charId}`);
   if (!item) return blockedResult(scenario, traceId, `ITEM_${itemId}_UNAVAILABLE`, `map=${before.map ?? 'UNKNOWN'}`);
+  if (itemId === DEFAULT_ITEM_IDS.butterfly &&
+    (!savePoint?.map || !Number.isSafeInteger(savePoint.x) || !Number.isSafeInteger(savePoint.y)))
+    return blockedResult(scenario, traceId, 'AUTHORITATIVE_SAVEPOINT_UNAVAILABLE');
   const response = await api.request('/api/item-action', {
     method: 'POST',
     body: JSON.stringify({
@@ -574,10 +580,14 @@ async function executeWing(options, traceId, itemId) {
   const afterItem = findInventoryItem(after, itemId);
   const countUnchanged = afterItem ? itemAmount(afterItem) === itemAmount(item) : false;
   const savePointOk = itemId === DEFAULT_ITEM_IDS.fly ||
-    (Boolean(after.savePoint) && after.map === after.savePoint);
-  const stateStep = transition('Native Result -> Authoritative State', changed && countUnchanged && savePointOk,
-    changed && countUnchanged && savePointOk ? null :
-      `positionChanged=${changed} countUnchanged=${countUnchanged} savePoint=${after.savePoint ?? 'UNKNOWN'}`,
+    (after.map === savePoint.map && after.x === savePoint.x && after.y === savePoint.y);
+  const receipt = observation.command?.receipt ?? null;
+  const receiptOk = receipt?.commandId === command?.commandId && Number(receipt?.itemId) === itemId &&
+    receipt?.destinationMap === after.map && receipt?.destinationX === after.x && receipt?.destinationY === after.y;
+  const stateOk = changed && countUnchanged && savePointOk && receiptOk;
+  const stateStep = transition('Native Result -> Authoritative State', stateOk,
+    stateOk ? null : !receiptOk ? 'RECEIPT_MISSING_OR_MISMATCH' :
+      `positionChanged=${changed} countUnchanged=${countUnchanged} savePoint=${savePoint?.map ?? 'UNKNOWN'}`,
     { before, after, countBefore: itemAmount(item), countAfter: afterItem ? itemAmount(afterItem) : null });
   const eventsStep = transition('Authoritative State -> Event Ledger', !observation.lastError,
     observation.lastError);
@@ -717,7 +727,7 @@ async function run(options) {
   return result;
 }
 
-export { mapFeasibility, modeTransitionResult, normalizeState, observeAgentMode, positionChanged, run };
+export { ScenarioApi, mapFeasibility, modeTransitionResult, normalizeState, observeAgentMode, positionChanged, run };
 
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : null;
 const modulePath = fileURLToPath(import.meta.url);

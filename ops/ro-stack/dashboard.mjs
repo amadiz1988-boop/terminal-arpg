@@ -4074,6 +4074,8 @@ async function queueWorldMapAdmissionProbe(account, body) {
     ...playerWorldMapProjection.farmRows.values()].map((destination) => ({
     map: destination.map, kind: destination.kind,
     anchorX: destination.landing?.x ?? 0, anchorY: destination.landing?.y ?? 0 }));
+  // The Service Hub is not a World Map destination; this row only projects its map flags.
+  entries.push({ map: 'g8l_hub', kind: 'town', anchorX: 0, anchorY: 0 });
   const payload = JSON.stringify({ entries, includeNativeInventory: body?.includeNativeInventory === true });
   const commandId = randomUUID();
   const payloadHash = createHash('sha256')
