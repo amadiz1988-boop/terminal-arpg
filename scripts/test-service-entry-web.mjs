@@ -5,7 +5,10 @@ import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
-import {createServiceMedia, HEIMDALL_ASSETS} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {createServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+// G8L-86: service entry plays the Heim-Musk-dall films (random ending per transfer).
+const MUSK_FILMS = [...Object.values(HEIMDALL_ASSETS.videos), ...Object.values(HEIMDALL_ASSETS.wideVideos)].map(a => a.url);
+const SERVICE_FILM = HEIMDALL_ASSETS.videos.stern.url;
 import {serveServiceEntryMedia} from '../ops/ro-stack/dashboard/service-entry-media-http.mjs';
 const commandId='123e4567-e89b-42d3-a456-426614174000';
 const body={action:'service_enter',commandId,expectedRevision:20,serviceKind:'MERCHANT'};
@@ -157,7 +160,16 @@ class Video extends EventTarget {
 test('narrow A2 media uses one preload and waits for real ended; bounded stall fails',async()=>{
   const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:20}});
   const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
-  assert.equal(await m.play(),'failed');assert.equal(v.loads,1);assert.equal(v.src,HEIMDALL_ASSETS.video.url);
+  const firstFilm=v.src;assert.ok(MUSK_FILMS.includes(firstFilm));
+  // Each finished transfer loads the next random ending once; a stalled play still fails bounded.
+  assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.src));assert.notEqual(v.src,firstFilm);
+});
+test('service film follows layout and never repeats the previous ending',()=>{
+  for(const wide of [true,false])for(const previous of ['stern','wave','salute']){
+    const film=pickServiceFilm(wide,previous);assert.notEqual(film.ending,previous);
+    assert.equal(film.url,(wide?HEIMDALL_ASSETS.wideVideos:HEIMDALL_ASSETS.videos)[film.ending].url);
+  }
+  assert.ok(!MUSK_FILMS.includes(LEGACY_HEIMDALL_ASSETS.video.url));
 });
 test('media load/play rejection and detach settle without affecting server',async()=>{
   const v=new Video();v.play=()=>Promise.reject(Error('autoplay'));const m=createServiceMedia(v);
@@ -252,7 +264,7 @@ test('existing API admission handles service_enter before generic NPC payload pa
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false});
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
-function http(range,method='GET',pathname=HEIMDALL_ASSETS.video.url,extra={}){
+function http(range,method='GET',pathname=SERVICE_FILM,extra={}){
   const result={},content=Buffer.from('0123456789');
   result.handled=serveServiceEntryMedia(pathname,content,{writeHead:(status,headers)=>Object.assign(result,{status,headers}),end:body=>result.body=body},{method,headers:{...(range?{range}:{}),...extra}});return result;
 }
@@ -266,7 +278,8 @@ test('MP4 bounded, open and suffix ranges return exact 206 bytes and lengths',()
     const r=http(range);assert.equal(r.status,206);assert.equal(r.body.toString(),want);assert.equal(r.headers['content-length'],want.length);assert.equal(r.headers['content-range'],cr);
   }
   for(const range of ['bytes=99-','bytes=4-2','bytes=-0','bytes=-','bytes=1-2,4-5'])assert.equal(http(range).status,416);
-  assert.equal(http('bytes=1-2','GET',HEIMDALL_ASSETS.video.url,{'if-range':'other'}).status,200);
+  assert.equal(http('bytes=1-2','GET',SERVICE_FILM,{'if-range':'other'}).status,200);
+  for(const url of [...MUSK_FILMS,LEGACY_HEIMDALL_ASSETS.video.url])assert.equal(http('bytes=2-5','GET',url).status,206);
 });
 
 test('Kafra Jensen hashed films serve video/mp4 with exact ranges; renamed bytes are refused',async()=>{
