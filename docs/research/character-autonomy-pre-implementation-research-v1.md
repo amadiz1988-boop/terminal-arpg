@@ -509,6 +509,16 @@ DISCORD_REQUIRED_FOR_AUTONOMY = YES
 
 與目前實作的落差：控制權表（Native ed51cb1）只有 WORLD_OWNED，尚未區分「系統居民」與「玩家放棄的自由角色」；放棄流程、現役名額與因果欄位尚未實作。
 
+### 17.8 決策（使用者，2026-09-29）
+
+| # | 決策 | 結果 |
+|---|---|---|
+| P1 補充 | LLM 服務 | DeepSeek（OpenAI 相容 API，預設模型 deepseek-flash；金鑰只從環境變數 DEEPSEEK_API_KEY 讀取） |
+| P5 | 玩家放棄角色與系統居民 | 控制規則相同（WORLD_OWNED），另記原帳號供因果使用；放棄流程等第一位居民穩定後再做 |
+| P6 | 第一位居民 | 由開發者決定：劍士 Aldric，40 級，佩特（payon）一帶，帳號 gi_resident_001 |
+| P7 | 測試環境 | 新增與正式伺服器隔離的測試服；見 `ops/test-server/README.md` |
+
+
 ## 18. S1 到 S3 施工紀錄（Native 分支 `codex/m1-combat-engagement-v1`）
 
 | 階段 | Commit | 內容 | 測試 |
