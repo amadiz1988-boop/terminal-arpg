@@ -1,5 +1,18 @@
 # PA Social Inbox: Web Integration and Capacity Benchmark Spec
 
+
+## 6. 控制權切換（S6 Web 部分）
+
+Native ed51cb1 已在分派前檢查控制權。Web 需要：
+
+1. 單一 CAS helper `setControlAuthority(charId, next, expectedEpoch, changedBy)`：`UPDATE persistent_agent_control_authority SET control_authority=?, authority_epoch=authority_epoch+1, changed_by=?, updated_at=NOW(3) WHERE char_id=? AND authority_epoch=?`（第一次切換以 INSERT 建立 epoch 1）；影響 0 列即回 409 AUTHORITY_EPOCH_CONFLICT。這是唯一寫入點。
+2. 玩家只能在 PLAYER_DIRECTED 與 AUTONOMOUS 之間切換自己的角色；切換到 AUTONOMOUS 前，帳號必須在 `account_external_identity` 有 discord 綁定，否則回 403 DISCORD_IDENTITY_REQUIRED，UI 顯示「請先綁定 Discord」。
+3. WORLD_OWNED 與 ADMIN_OVERRIDE 只能由 Admin 路由設定；居民帳號系列（例如 `gi_resident_001`）不可 Web 登入。
+4. `queueOwnershipCommand` 寫入指令時帶 `issuer='WEB'` 與目前 `authority_epoch`；角色為 AUTONOMOUS 或 WORLD_OWNED 時在 Web 端先回 409 AUTHORITY_MISMATCH。
+5. Admin 隔離恢復的直接 INSERT 帶 `issuer='ADMIN'`。
+6. UI：角色頁顯示目前控制狀態；AUTONOMOUS 時停用手動控制按鈕，只保留「收回控制」。收回時 epoch 加一，Life Director 尚未執行的指令全部失效。
+
+驗收：Source 測試覆蓋 CAS 衝突、無 Discord 被拒、AUTONOMOUS 時 Web 指令被拒；Synthetic 驗證 STALE_AUTHORITY_EPOCH；Browser 以 TEST_PLAYER 驗證切換與收回。
 ```text
 STATUS                    = SPEC / NOT IMPLEMENTED IN WEB
 NATIVE_DEPENDENCY         = ghost-island-rathena codex/m1-combat-engagement-v1 @ 5f994ce
@@ -64,4 +77,3 @@ Browser 驗收前不得宣告 PLAYER_WEB_CHAT = PASS。
 | 產出 | 每規模一列數據、結論「建議居民上限」，寫回 character-autonomy 研究文件第 15 節 |
 
 執行需要建立大量測試帳號與角色（fixture，TEST_SUPERUSER），屬於隔離環境的 fixture 建置，不得觸碰 Production 資料。
-

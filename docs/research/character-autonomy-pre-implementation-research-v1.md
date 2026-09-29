@@ -491,6 +491,14 @@ Constitution 目前寫 `LLM = NARRATOR ONLY`。P1 已由使用者決定；條文
 
 見第 18 節。
 
+### 17.5 追加決策（使用者，2026-09-29）
+
+```text
+DISCORD_REQUIRED_FOR_AUTONOMY = YES
+```
+
+未綁定 Discord 的帳號不得啟用角色自主。雙重把關：Web 切換 AUTONOMOUS 前檢查 `account_external_identity`；Native 在 AUTONOMOUS 狀態下每條 Life Director 指令再檢查一次，解除綁定後以 DISCORD_IDENTITY_REQUIRED 拒絕。世界居民（WORLD_OWNED）不需要 Discord。
+
 ## 18. S1 到 S3 施工紀錄（Native 分支 `codex/m1-combat-engagement-v1`）
 
 | 階段 | Commit | 內容 | 測試 |
@@ -499,6 +507,7 @@ Constitution 目前寫 `LLM = NARRATOR ONLY`。P1 已由使用者決定；條文
 | S2 | 5f29bb9 | `note_goal_blocked`：15 個 safe-idle 出口、quest_recovery_blocked、fail_quest、兩個導航失敗出口寫 GOAL_BLOCKED（intent、原因代碼、目標地圖），同原因同 revision 去重；FARM_SESSION_STOPPED 加 reason STOP_COMMAND；原狀態轉移不變 | 9 source |
 | S3 | 0414a4c | Read model 寫入合併：技能、附近實體、任務改單一多列 INSERT；六種投影內容未變時略過，最長 30 秒強制重寫；失敗或清除時忘記快取；live status、商店、精煉、倉庫不變 | 11 policy、10 source |
 | S5（Native 部分） | 5f994ce | 收訊：clif_wis_message、clif_GlobalMessage（區域）、clif_party_message 三個觀察點，把送到 SERVER_AGENT 的密語、附近聊天、隊伍聊天寫入 persistent_agent_inbox；每角色 10 秒最多 30 則、保留最新 200 則；原本送訊行為不變；pa_social_inbox 預設 1；無資料表時自動停用 | 18 policy、11 source |
+| S6（Native 部分） | ed51cb1 | 控制權把關：persistent_agent_control_authority（預設 PLAYER_DIRECTED）加指令 issuer／authority_epoch；分派前檢查，Web 只能控制 PLAYER_DIRECTED，Life Director 控制 AUTONOMOUS（須綁 Discord）與 WORLD_OWNED，須帶目前 epoch；舊指令視為 Web；無資料表或 pa_control_authority_fence=0 時行為不變；讀取失敗一律拒絕 | 26 policy、8 source |
 
 共同驗證：完整 Release x64 編譯 0 錯誤；Kafra、Merchant、Refine、M1 七組、farm engagement、combat SQL 48 項、command contract 673 項全數通過。
 
