@@ -637,7 +637,7 @@ Linear 主卡 G8L-56 最上方的 CURRENT STATE 與本節一致；兩邊不一�
 
 | 項目 | 狀態 | 位置 |
 |---|---|---|
-| Life Director V1.1＋資料庫接線＋裝備權限 | 原始碼完成，v1 42/42、資料庫 7/7 PASS，未部署 | `feature/world-owned-life-director-v0` @ 53ecdb18 |
+| Life Director V1.1＋資料庫接線＋裝備權限＋角色內心話 | 原始碼完成，v1 47/47、資料庫 8/8 PASS，未部署 | `feature/world-owned-life-director-v0` @ 2072675a |
 | 決策、憲章修訂 | 完成 | 本分支 §17.9、憲章「修訂紀錄」 |
 | 資料表建表腳本補回（F11） | In Review | G8L-76，`codex/project-schema-restore` @ 9ac2273f |
 | 測試服與守護程式放行 | 等 F 釋放部署租約 | G8L-75，`codex/test-server-isolation` @ 33d9fcd7 |
@@ -647,6 +647,7 @@ Linear 主卡 G8L-56 最上方的 CURRENT STATE 與本節一致；兩邊不一�
 
 1. G8L-78 LD-1 資料庫轉接與常駐程式：完成，In Review
 2. G8L-80 LD-3 路程成本：完成，In Review
-2a. G8L-85 L 端：內心話句型與 life_director_thought（下一步，可立即開始）
+2a. G8L-85 L 端：內心話句型（含海姆·馬斯克·達爾傳送儀式）與 life_director_thought 完成；Web 端待 A／B
+2b. 可立即做的 L 工作已完成；下一個 L 工作等 G8L-75 測試服部署後做 G8L-81 live
 3. G8L-79 LD-2 共用掛機規則模組（動到 dashboard.mjs，需與 A／F 協調）
 4. G8L-81 LD-4 Aldric 測試服一日 live 驗收（等 LD-1 與 G8L-75）
