@@ -10,9 +10,11 @@ Native ed51cb1 已在分派前檢查控制權。Web 需要：
 3. WORLD_OWNED 與 ADMIN_OVERRIDE 只能由 Admin 路由設定；居民帳號系列（例如 `gi_resident_001`）不可 Web 登入。
 4. `queueOwnershipCommand` 寫入指令時帶 `issuer='WEB'` 與目前 `authority_epoch`；角色為 AUTONOMOUS 或 WORLD_OWNED 時在 Web 端先回 409 AUTHORITY_MISMATCH。
 5. Admin 隔離恢復的直接 INSERT 帶 `issuer='ADMIN'`。
-6. UI：角色頁顯示目前控制狀態；AUTONOMOUS 時停用手動控制按鈕，只保留「收回控制」。收回時 epoch 加一，Life Director 尚未執行的指令全部失效。
+6. UI 鎖定（使用者決策 2026-09-29）：角色為 AUTONOMOUS 時，Player Web 只顯示掛機頁，其他頁面與面板（背包、裝備、技能、任務、世界地圖傳送、商店、倉庫、精煉、聊天送出）全部隱藏，避免玩家與自主搶控制權。掛機頁為唯讀監控：顯示目前地圖、目前活動、今日動機的文字與理由（不顯示任何性格或情緒數值），掛機設定欄位停用。整個介面只保留一個操作「收回控制」。收回時 epoch 加一，Life Director 尚未執行的指令全部失效，介面恢復一般模式。
+7. 伺服器端同步把關：UI 鎖定只是呈現。AUTONOMOUS 時所有會改變角色的 Player API 一律回 409 AUTHORITY_MISMATCH（收回控制除外）；Native control authority fence 再拒絕任何 issuer=WEB 的指令。前端被繞過也不會搶到控制權。
+8. 傳送動畫：自主角色（AUTONOMOUS 與 WORLD_OWNED）的傳送一律不播放彩虹橋動畫，擁有者正在看也不播；掛機頁只更新地圖與時間軸一筆「前往某地」。
 
-驗收：Source 測試覆蓋 CAS 衝突、無 Discord 被拒、AUTONOMOUS 時 Web 指令被拒；Synthetic 驗證 STALE_AUTHORITY_EPOCH；Browser 以 TEST_PLAYER 驗證切換與收回。
+驗收：Source 測試覆蓋 CAS 衝突、無 Discord 被拒、AUTONOMOUS 時 Web 指令被拒；Synthetic 驗證 STALE_AUTHORITY_EPOCH；Browser 以 TEST_PLAYER 逐項驗證：開啟自主後只剩唯讀掛機頁、其他頁面網址直接開啟也被導回掛機頁、設定欄位無法修改、收回控制後介面恢復、自主傳送不播放動畫。
 ```text
 STATUS                    = SPEC / NOT IMPLEMENTED IN WEB
 NATIVE_DEPENDENCY         = ghost-island-rathena codex/m1-combat-engagement-v1 @ 5f994ce
