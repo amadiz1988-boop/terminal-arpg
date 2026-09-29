@@ -554,7 +554,7 @@ DISCORD_REQUIRED_FOR_AUTONOMY = YES
 | 控制權把關 | G8L-56 | ghost-island-rathena | `codex/pa-control-authority-v1` | ed51cb1 | 疊在 5f994ce 上 |
 | Life Director V1 | G8L-56 | terminal-arpg | `feature/world-owned-life-director-v0` | 717d5095 | 獨立 |
 | 研究與決策 | G8L-56／G8L-54 | terminal-arpg | `codex/l-autonomy-research` | 本分支 | dd1d433b |
-| 測試服與守護程式放行 | G8L-75 | terminal-arpg | `codex/test-server-isolation` | 33d9fcd7 | dd1d433b |
+| 測試服與守護程式放行 | G8L-75 | terminal-arpg | `codex/test-server-isolation-v2`（取代 `codex/test-server-isolation` 33d9fcd7） | f79ab72d | Production Web 0e80fafc |
 | 資料表建表腳本補回（F11） | G8L-76 | terminal-arpg | `codex/project-schema-restore` | 9ac2273f | origin/main 94604916 |
 
 同一份收件匣有兩條分支：自主線的疊加版本（5f994ce）與提供給 G8L-71 的版本（1a6ec10），內容相同（後者多一行註解）。收件匣的合併與部署由 G8L-71／F 負責；L 視窗不合併也不部署它。本機共用分支 `fix/post-exit-web-auto-v1` 上的同名存檔點保留不動，以本表的分支為準。
@@ -641,7 +641,7 @@ Linear 主卡 G8L-56 最上方的 CURRENT STATE 與本節一致；兩邊不一�
 | Life Director V1.1＋資料庫接線＋裝備權限＋角色內心話 | 原始碼完成，v1 47/47、資料庫 8/8 PASS，未部署 | `feature/world-owned-life-director-v0` @ 2072675a |
 | 決策、憲章修訂 | 完成 | 本分支 §17.9、憲章「修訂紀錄」 |
 | 資料表建表腳本補回（F11） | In Review | G8L-76，`codex/project-schema-restore` @ 9ac2273f |
-| 測試服與守護程式放行 | 等 F 釋放部署租約 | G8L-75，`codex/test-server-isolation` @ 33d9fcd7 |
+| 測試服與守護程式放行 | 已交給 F 併入下一次受控發布，等待接收（29/29、11/11、12/12 PASS） | G8L-75，`codex/test-server-isolation-v2` @ f79ab72d |
 | Native：M1 戰鬥、PA 穩定、收件匣、控制權 | 已推送，等合併與部署 | §19 |
 
 下一步依序：
