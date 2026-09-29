@@ -209,8 +209,9 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
   const action = 'prepare_m1_acceptance_fixture';
   const healthProfile = 'M1_TEST_PLAYER_HEALTH_V1';
   // Refine profiles carry no recipe data; Native fixes item, level, cost type and material.
+  // M1_MERCHANT_CLEANUP_V1 carries no item or quantity; Native fixes item712 x1 remove-only.
   const profiles = new Set(['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1', healthProfile,
-    'M1_REFINE_SETUP_V1', 'M1_REFINE_CLEANUP_V1']);
+    'M1_REFINE_SETUP_V1', 'M1_REFINE_CLEANUP_V1', 'M1_MERCHANT_CLEANUP_V1']);
   const targetCharId = 150105;
   const targetAccountId = 2000163;
   const fixture = resolveCanonicalTestFixture(registry, 'TEST_PLAYER');
@@ -315,7 +316,10 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
     const expectedEvent = command.profile === 'M1_ECONOMY_CLEANUP_V1' ? 'CLEANED'
       : command.profile === healthProfile ? 'HEALTH_READY'
         : command.profile === 'M1_REFINE_SETUP_V1' ? 'REFINE_FIXTURE_READY'
-          : command.profile === 'M1_REFINE_CLEANUP_V1' ? 'REFINE_FIXTURE_CLEANED' : 'PREREQUISITES_READY';
+          : command.profile === 'M1_REFINE_CLEANUP_V1' ? 'REFINE_FIXTURE_CLEANED'
+            : command.profile === 'M1_MERCHANT_CLEANUP_V1'
+              ? (nativeEvent === 'MERCHANT_FIXTURE_ALREADY_CLEAN' ? nativeEvent : 'MERCHANT_FIXTURE_CLEANED')
+              : 'PREREQUISITES_READY';
     let health = null;
     if (command.profile === healthProfile && command.status === 'CONFIRMED' && nativeEvent === expectedEvent) {
       const snapshots = await sql(`SELECT event_type,account_id,char_id,COALESCE(error_code,''),created_at

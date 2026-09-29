@@ -159,9 +159,33 @@ for (const [profile, event] of [['M1_REFINE_SETUP_V1', 'REFINE_FIXTURE_READY'],
   assert.equal(mismatch.state, 'FAILED');
   assert.equal(mismatch.reason, 'NATIVE_RESULT_MISSING');
 }
-for (const profile of ['M1_REFINE_SETUP_V2', 'M1_REFINE_V1', 'm1_refine_setup_v1', 'M1_ITEM_501_V1'])
+for (const [event, expected] of [['MERCHANT_FIXTURE_CLEANED', 'CONFIRMED'],
+  ['MERCHANT_FIXTURE_ALREADY_CLEAN', 'CONFIRMED'], ['REFINE_FIXTURE_CLEANED', 'FAILED']]) {
+  const profile = 'M1_MERCHANT_CLEANUP_V1';
+  const sample = fixture({ event });
+  const response = await sample.transport.submit({ profile }, local);
+  assert.equal(response.status, 202);
+  assert.deepEqual(sample.queued.payload, { adminSessionId: local.sessionId, targetCharId: 150105, profile });
+  assert.equal(sample.grants[0].createdFrom, profile);
+  sample.commandStatus = 'CONFIRMED';
+  assert.equal((await sample.transport.result(sample.queued.id, local)).body.state, expected, event);
+}
+for (const extra of [{ itemId: 712 }, { quantity: 1 }, { targetQuantity: 0 }, { zeny: 0 },
+  { charId: 150108 }, { targetCharId: 150108 }, { inventoryIndex: 3 }]) {
+  const denied = fixture({ event: 'MERCHANT_FIXTURE_CLEANED' });
+  assert.equal((await denied.transport.submit({ profile: 'M1_MERCHANT_CLEANUP_V1', ...extra }, local)).status, 422);
+  assert.equal(denied.queued, null);
+  assert.equal(denied.grants.length, 0);
+}
+for (const context of [cloud, { ...local, context: 'PLAYER_SESSION', authMethod: 'PLAYER_COOKIE' }]) {
+  const denied = fixture({ event: 'MERCHANT_FIXTURE_CLEANED' });
+  assert.equal((await denied.transport.submit({ profile: 'M1_MERCHANT_CLEANUP_V1' }, context)).status, 403);
+  assert.equal(denied.queued, null);
+}
+for (const profile of ['M1_REFINE_SETUP_V2', 'M1_REFINE_V1', 'm1_refine_setup_v1', 'M1_ITEM_501_V1',
+  'M1_MERCHANT_CLEANUP_V2', 'm1_merchant_cleanup_v1'])
   assert.equal((await fixture().transport.submit({ profile }, local)).status, 422);
-assert.match(dashboardSource, /'M1_REFINE_SETUP_V1',\s*'M1_REFINE_CLEANUP_V1'\]\.includes\(normalized\.createdFrom\)/);
+assert.match(dashboardSource, /'M1_REFINE_SETUP_V1',\s*'M1_REFINE_CLEANUP_V1',\s*'M1_MERCHANT_CLEANUP_V1'\]\.includes\(normalized\.createdFrom\)/);
 for (const file of ['app.js', 'refine-ui.mjs', 'refine-session.mjs', 'refine-contract.mjs', 'index.html']) {
   const playerSource = await readFile(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8');
   assert.equal(/M1_REFINE_|test-fixture/.test(playerSource), false, file);
