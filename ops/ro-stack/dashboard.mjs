@@ -577,8 +577,9 @@ async function playerWorldMapAvailability(account) {
   const currentMap = live?.fresh ? String(live.map ?? '') : null;
   const availableAt = Number(availableText) || 0;
   const nowSeconds = Math.floor(Date.now() / 1000);
-  const currentIsTown = worldMapTownFlagMaps.has(currentMap) ||
-    playerWorldMapProjection.townRows.has(currentMap);
+  // G8L-89: Native decides field-to-town cooldown from rAthena MF_TOWN only
+  // (process_world_map_teleport); Kafra save hubs without MF_TOWN are fields.
+  const currentIsTown = worldMapTownFlagMaps.has(currentMap);
   const savedTownRow = playerWorldMapProjection.townRows.get(savedMap);
   const savedTown = savedTownRow &&
       (worldMapTownFlagMaps.has(savedMap) ||
