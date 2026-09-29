@@ -1,0 +1,275 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "policyDoc": "docs/debugging/debug-tooling-policy.md",
+  "checker": "scripts/check-debug-tool-evidence.mjs",
+  "layers": [
+    "BROWSER",
+    "API",
+    "AUTH",
+    "OWNERSHIP",
+    "CONTROLLER",
+    "COMMAND_DISPATCH",
+    "NATIVE_RECEIVE",
+    "NATIVE_ACCEPT",
+    "PA_STATE",
+    "RATHENA_AUTHORITY",
+    "EVENT_LEDGER",
+    "RECONCILE",
+    "RUNTIME_HEALTH",
+    "ASSET_RENDER",
+    "DATA_INDEX"
+  ],
+  "tools": [
+    {
+      "id": "player-scenario-runner",
+      "status": "READY",
+      "path": "scripts/player-scenario-runner.mjs",
+      "layers": [
+        "API",
+        "AUTH",
+        "OWNERSHIP",
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "PA_STATE",
+        "RATHENA_AUTHORITY",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "start-farm",
+        "stop-farm",
+        "change-farm-map",
+        "use-fly-wing",
+        "use-butterfly-wing",
+        "supply-return",
+        "combat-cycle",
+        "farm-map-matrix"
+      ],
+      "command": "node scripts/player-scenario-runner.mjs --scenario <name> --char <id> --username <name> [--execute] --json",
+      "test": "node scripts/test-player-scenario-runner.mjs",
+      "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。只支援 covers 所列場景。"
+    },
+    {
+      "id": "player-action-trace",
+      "status": "PARTIAL",
+      "path": "scripts/lib/player-scenario/trace-adapter.mjs",
+      "layers": [
+        "BROWSER",
+        "API",
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "NATIVE_RECEIVE",
+        "NATIVE_ACCEPT",
+        "PA_STATE",
+        "RATHENA_AUTHORITY",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "scenario-trace",
+        "first-broken-transition"
+      ],
+      "command": "由 player-scenario-runner --json 輸出 trace；schema 見 scripts/lib/player-scenario/trace-schema.mjs",
+      "test": "node scripts/test-player-action-trace-foundation.mjs",
+      "limits": "TRACE_PROPAGATION_GAP = PRESENT，下游 layer 只由 scenario 觀察推得。",
+      "gapIds": [
+        "GAP-TRACE-PROPAGATION"
+      ]
+    },
+    {
+      "id": "web-latency-trace",
+      "status": "READY",
+      "path": "ops/ro-stack/web-latency-trace.mjs",
+      "layers": [
+        "BROWSER",
+        "API",
+        "RECONCILE"
+      ],
+      "covers": [
+        "request-timing",
+        "db-timing",
+        "projection-timing",
+        "bridge-timing",
+        "serialize-timing",
+        "server-timing-header"
+      ],
+      "command": "以 WEB_LATENCY_TRACE=1 啟動 Dashboard，讀 Server-Timing header 與 Browser Performance API",
+      "test": "node scripts/test-web-latency-tracing.mjs",
+      "limits": "預設關閉；Production 啟用須走 manifest deploy。"
+    },
+    {
+      "id": "web-experience-health",
+      "status": "READY",
+      "path": "ops/ro-stack/web-experience/experience-health.mjs",
+      "layers": [
+        "BROWSER",
+        "API",
+        "RECONCILE"
+      ],
+      "covers": [
+        "real-user-latency",
+        "action-health-windows",
+        "admin-web-experience-health"
+      ],
+      "command": "GET /api/admin/web-experience/health（Admin host）；資料來源 /api/web-experience/telemetry",
+      "test": "node ops/ro-stack/web-experience/test-experience-health.mjs",
+      "limits": "Web telemetry read model，不含 Native/PA transition timeline。"
+    },
+    {
+      "id": "ui-action-response-audit",
+      "status": "READY",
+      "path": "scripts/audit-ui-action-response.mjs",
+      "layers": [
+        "BROWSER",
+        "API",
+        "RECONCILE"
+      ],
+      "covers": [
+        "ui-click-to-visible-latency",
+        "stat-allocation"
+      ],
+      "command": "UI_ACTION_ORIGIN=<origin> UI_ACTION_RUNS=<n> node scripts/audit-ui-action-response.mjs",
+      "test": null,
+      "limits": "需要本機 Chrome 與 .local 測試帳號 fixture。"
+    },
+    {
+      "id": "native-gi-trace-probe",
+      "status": "PARTIAL",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/src/common/gi_trace.hpp",
+      "layers": [
+        "NATIVE_RECEIVE",
+        "NATIVE_ACCEPT",
+        "PA_STATE",
+        "RATHENA_AUTHORITY"
+      ],
+      "covers": [
+        "native-structured-probe"
+      ],
+      "command": "opt-in Native structured probe；契約見 docs/rathena-reference/debugging.md",
+      "test": "node scripts/test-rathena-debug-reference.mjs",
+      "limits": "已編譯；runtime trace integration 尚未部署。",
+      "gapIds": [
+        "GAP-TRACE-PROPAGATION"
+      ]
+    },
+    {
+      "id": "ro-stack-health",
+      "status": "READY",
+      "path": "ops/ro-stack/ro-stack.ps1",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "login-char-map-health",
+        "runtime-probe"
+      ],
+      "command": "powershell -NoProfile -File ops/ro-stack/ro-stack.ps1 health",
+      "test": null,
+      "limits": "唯讀 health；不得用 start/restart 取代診斷。"
+    },
+    {
+      "id": "server-reliability-health",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/config/health/single-runtime-precheck.ps1",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "single-runtime-precheck",
+        "mariadb-ping",
+        "runtime-identity"
+      ],
+      "command": "GI_RELIABILITY_APPLY=YES powershell -File ops/server-reliability/config/health/single-runtime-precheck.ps1 -Mode PostStart",
+      "test": null,
+      "limits": "Phase 2 template；未設 GI_RELIABILITY_APPLY=YES 時只輸出提示並 exit 2。"
+    },
+    {
+      "id": "paperdoll-sync-probe",
+      "status": "READY",
+      "path": "scripts/probe-ro-paperdoll-sync.mjs",
+      "layers": [
+        "ASSET_RENDER"
+      ],
+      "covers": [
+        "paperdoll-headgear-sync"
+      ],
+      "command": "node scripts/probe-ro-paperdoll-sync.mjs",
+      "test": null,
+      "limits": "需要本機 Chrome。"
+    },
+    {
+      "id": "monster-name-identity-audit",
+      "status": "READY",
+      "path": "scripts/audit-monster-name-identity.mjs",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "monster-display-name",
+        "mob-db-identity"
+      ],
+      "command": "node scripts/audit-monster-name-identity.mjs",
+      "test": null,
+      "limits": "需要 .local/ro-stack/rathena/db/re/mob_db.yml。"
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-TRACE-PROPAGATION",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "traceId 跨入 Dashboard command、Native 與 Event Ledger",
+      "layers": [
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "NATIVE_RECEIVE",
+        "EVENT_LEDGER"
+      ],
+      "requiredTool": "Dashboard 接收 x-scenario-trace-id 並寫入 command 與 ledger row",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-MERCHANT-SCENARIO",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "Merchant 買賣 synthetic scenario",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "RATHENA_AUTHORITY",
+        "RECONCILE"
+      ],
+      "requiredTool": "player-scenario-runner 新增 merchant-buy / merchant-sell，驗 receipt 與 authoritative readback",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-REFINE-SCENARIO",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "Refine synthetic scenario",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "RATHENA_AUTHORITY",
+        "RECONCILE"
+      ],
+      "requiredTool": "player-scenario-runner 新增 refine，驗 receipt、inventoryGeneration 與 readback",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-KAFRA-STORAGE-SCENARIO",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "Kafra 倉庫存取 synthetic scenario",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "RATHENA_AUTHORITY",
+        "RECONCILE"
+      ],
+      "requiredTool": "player-scenario-runner 新增 storage-deposit / storage-withdraw，驗 commandId 與 readback",
+      "closedBy": []
+    }
+  ]
+}
