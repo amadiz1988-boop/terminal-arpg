@@ -234,6 +234,33 @@ await test('merchant HTTP validation refusal cannot masquerade as Native rejecti
   assert.equal(api.calls.filter(call => call.method === 'POST').length, 1);
 });
 
+await test('merchant stops before a second transaction while SERVICE_FAILED', async () => {
+  for (const scenario of ['merchant-buy', 'merchant-sell']) {
+    const api = fakeApi({ snapshot: { ...snapshot, shops: [{ ...snapshot.shops[0],
+      sell: [{ inventoryIndex: 0, inventoryGeneration: 3, itemId: 501, amount: 1, unitPrice: 25 }] }],
+      inventory: [{ inventoryIndex: 0, inventoryGeneration: 3, itemId: 501, amount: 1 }] }, afterSnapshot, receipt });
+    const originalRequest = api.request.bind(api);
+    api.request = (path, init) => path.endsWith('/controller')
+      ? Promise.resolve({ ok: true, status: 200, body: { agentMode: 'SERVICE_FAILED' } }) : originalRequest(path, init);
+    const result = await executeServiceScenario({ api, options: { ...options, slotIndex: 0, inventoryGeneration: 3 },
+      traceId: 't2failed', scenario, parityLoader: passParity });
+    assert.equal(result.result, 'BLOCKED');
+    assert.equal(result.failReason, 'SERVICE_FAILED_RECOVERY_REQUIRED');
+    assert.equal(result.postCount, 0);
+    assert.equal(api.calls.some((call) => call.method === 'POST'), false);
+  }
+});
+
+await test('merchant proceeds after recovery returns PERSISTENT_IDLE', async () => {
+  const api = fakeApi({ snapshot, afterSnapshot, receipt });
+  const originalRequest = api.request.bind(api);
+  api.request = (path, init) => path.endsWith('/controller')
+    ? Promise.resolve({ ok: true, status: 200, body: { agentMode: 'PERSISTENT_IDLE' } }) : originalRequest(path, init);
+  const result = await executeServiceScenario({ api, options, traceId: 't2idle', scenario: 'merchant-buy', parityLoader: passParity });
+  assert.equal(result.result, 'PASS', result.failReason);
+  assert.equal(api.calls.filter((call) => call.method === 'POST').length, 1);
+});
+
 await test('merchant expected rejection fails if Zeny changed', async () => {
   const api = fakeApi({ snapshot, afterSnapshot: { ...snapshot, zeny: 999 }, commandStatus: 'REJECTED' });
   const result = await executeServiceScenario({ api,

@@ -204,6 +204,16 @@ async function executeMerchant({ api, options, traceId, scenario, spec, base, pa
     return finish(base, steps, { blocked: true, failReason: 'EXACT_SELL_SLOT_REQUIRED' });
   if (spec.operation === 'SELL' && options.inventoryGeneration == null)
     return finish(base, steps, { blocked: true, failReason: 'EXACT_SELL_GENERATION_REQUIRED' });
+  // Current Native lifecycle: an execution rejection leaves SERVICE_FAILED and
+  // refuses the next service command. Stop before a doomed second transaction.
+  let agentMode = null;
+  try {
+    const controller = await api.request('/api/ro/agents/' + charId + '/controller');
+    if (controller?.ok) agentMode = controller.body?.agentMode ?? null;
+  } catch { agentMode = null; }
+  if (agentMode === 'SERVICE_FAILED')
+    return finish(base, steps, { blocked: true, failReason: 'SERVICE_FAILED_RECOVERY_REQUIRED',
+      extra: { precondition: 'agentMode=SERVICE_FAILED map=' + before.map, postCount: 0 } });
   const commandId = randomUUID();
   let payload;
   try {
