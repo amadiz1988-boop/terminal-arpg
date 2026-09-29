@@ -17,6 +17,7 @@ import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecover
 import {executeKrmAbort,precheckKrmAbort,abortNativeGate,reconcileKrmAbort,precheckKrmAbortReconcile} from './krm-abort.mjs';
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,WEB_RECOVERY_DIR,inspectWebRecoveryHistory} from './krm-web-recovery.mjs';
 import {verifyStartOwnership,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
+import {isSuccessor10Recovery,nativeNotStarted} from './krm-successor10-recovery.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -613,6 +614,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         if(afterDurable)await afterDurable('stage:'+s,ctx);
         continue;
       }
+      let reissued=null;
       if(exists(intentPath(ctx,s))) {
         // A durable child completion is sufficient to reconcile a crashed
         // parent without calling the mutation entry again.
@@ -633,13 +635,20 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
           await verifyCompleted(ctx,a,s,r);writeNew(receiptFile,r);
           save(ctx,{...j,stages:{...j.stages,[s]:reference(ctx.root,receiptFile)}});continue;
         }
-        throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(!(s==='native' && isSuccessor10Recovery(ctx)))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        // G8L-86: reissue only when the durable intent proves nothing started.
+        const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
+        check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
+          nativeNotStarted(intent.expected,observed),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        writeNew(at(ctx.txRoot,'recovery/native-not-started-'+randomUUID()+'.json'),bind(ctx,{stage:s,result:'NOT_STARTED_VERIFIED',
+          intent:reference(ctx.root,intentPath(ctx,s)),observed,recovery_decision:'REISSUE_NATIVE_WITH_ORIGINAL_INTENT',at:now()}));
+        reissued=intent;
       }
       assertRuntime(await a.snapshot());verifyRollback(ctx);
-      const expected=await observe(ctx,a,s);
+      const expected=reissued?reissued.expected:await observe(ctx,a,s);
       if(s.startsWith('sql-'))check(expected.state==='BEFORE','KRM_SQL_EXPECTED_BEFORE');
       else assertFiles(ctx.root,phaseRows(ctx.bundle,s),'preimage_sha256');
-      writeNew(intentPath(ctx,s),bind(ctx,{stage:s,expected,started_at:now(),
+      if(!reissued)writeNew(intentPath(ctx,s),bind(ctx,{stage:s,expected,started_at:now(),
         recovery_decision:'STOP_IF_NO_AUTHORITATIVE_COMPLETION',rollback_contract:j.rollback}));
       if(afterDurable)await afterDurable('intent:'+s,ctx);
       ctx.assertOwned();let actual;

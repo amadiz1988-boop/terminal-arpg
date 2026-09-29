@@ -12,6 +12,7 @@ import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmComp
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,verifyWebRecoveryTooling} from './krm-web-recovery.mjs';
+import {S10_TRANSACTION,S10_BUNDLE,verifySuccessor10Amendment} from './krm-successor10-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 
@@ -305,8 +306,11 @@ export function verifyBundle(file,sha256,root,testMode=false) {
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',WEB_RECOVERY_TRANSACTION,'bundle/bundle.json').toLowerCase();
     const amended=sha256.toUpperCase()===RECOVERY_BUNDLE &&
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',RECOVERY_TRANSACTION,'bundle/bundle.json').toLowerCase();
+    const s10Amended=sha256.toUpperCase()===S10_BUNDLE && git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha &&
+      path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',S10_TRANSACTION,'bundle/bundle.json').toLowerCase();
     if(webAmended)webRecoveryTooling=verifyWebRecoveryTooling({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
     else if(amended)verifyRecoveryToolingAmendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
+    else if(s10Amended)verifySuccessor10Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else {
       check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
         !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');

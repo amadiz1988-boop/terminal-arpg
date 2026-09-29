@@ -193,7 +193,8 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       if (-not $process.Start()) { throw 'KRM_NATIVE_GATE_FAILED' }
       $stdoutTask = $process.StandardOutput.ReadToEndAsync()
       $stderrTask = $process.StandardError.ReadToEndAsync()
-      if (-not $process.WaitForExit(30000)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
+      # The gate re-verifies every sealed payload byte; 6,000+ files need more than 30 s on a cold cache.
+      if (-not $process.WaitForExit(300000)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
       if ($process.ExitCode -ne 0) { throw 'KRM_NATIVE_GATE_FAILED' }
       if (-not $stdoutTask.Wait(1000) -or -not $stderrTask.Wait(1000)) { throw 'KRM_NATIVE_GATE_OUTPUT_TIMEOUT' }
       try { $gate = $stdoutTask.Result | ConvertFrom-Json -ErrorAction Stop } catch { throw 'KRM_NATIVE_GATE_INVALID' }
