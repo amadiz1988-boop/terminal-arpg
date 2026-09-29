@@ -10,6 +10,15 @@ LIFE_DIRECTOR_POC         = b5a5378 / f5a30f4 (terminal-arpg-life-director-v0, p
 LAST_REVIEWED             = 2026-09-29
 ```
 
+## 白話總結（給決策者）
+
+- 角色自主的大方向沒問題，但地基還沒好，現在不適合開工。
+- 目前線上 20 個代管角色全部在發呆，沒有任何一個在長時間運作，所以「PA 能穩定跑很久」還沒被證明。
+- 最急的四件事，做了對現在的玩家也有幫助：角色在路上死掉會一直躺著、角色卡住不留原因、伺服器每秒替每個角色寫太多資料、角色聽不到別人說話。
+- 這四件事修好、量過伺服器能撐多少人之後，才建第一個自主居民。
+- 需要你決定的事列在第 16.3 節。
+
+
 本文件是角色自主開工前的研究總結。目的是把 PA 開發期間反覆付出的代價轉成自主層的設計規則，核對自主層能實際呼叫的能力，找出會讓第一個自主角色失敗的架構缺口，並列出開工前必須完成的決策與驗證。本文件不修改 canonical roadmap，不授權任何實作。Canonical 方向仍為 `docs/character-life-social-simulation-roadmap.md` 與 `docs/roadmap/character-autonomy-player-agency.md`。
 
 ## 1. 結論摘要
@@ -268,4 +277,167 @@ AUTO_FARM 路徑已查核：
 | 3 | 收訊 hook 與 inbox | 功能，先修 Player Web 聊天 | 玩家互動與自主社交共用 |
 | 4 | Control authority 欄位與 queueOwnershipCommand 檢查 | 權限 | 玩家 opt-in 自主前必要；WORLD_OWNED 可先用專屬帳號 |
 | 5 | 容量量測 | 驗證 | 在 1 完成後量測才有意義 |
+
+
+## 11. 線上實況（唯讀，2026-09-29 12:03 台北）
+
+來源：Developer Console `player fleet`、`player quarantine`、`player inspect`、`events recent`（Dashboard Admin read model 與 Event Ledger，唯讀）。
+
+| 指標 | 數值 |
+|---|---|
+| 角色總數 | 65 |
+| SERVER_AGENT 在線 resident | 19（另 1 位 150069 inspect 回傳過大，狀態同為 PERSISTENT_IDLE） |
+| 隔離 | 2（150103、150104，E2E 測試角色） |
+| 正在掛機、任務或移動 | 0 |
+| PERSISTENT_IDLE | 20 / 20 |
+| 停在城鎮且 HP = 1 | 7（150040、150056、150067、150070、150075、150099 等） |
+
+觀察：
+
+- 目前 Production 沒有任何長時間運作中的代管角色。M1「長時間掛機穩定」沒有即時證據可用，只能靠之後的 soak。
+- 多個角色的最後一筆 Event Ledger 位置與目前位置不同（例：150067 最後紀錄 pay_dun01，現在 pay_arche；150040 最後紀錄 gef_fild02 停止掛機，現在 izlude），期間沒有 MAP_CHANGED、PLAYER_DEATH 或 SESSION_STARTED。掛機停止的原因也無從得知，符合 10.2 的判斷。
+- 帳本空白的原因 = UNKNOWN。原始碼中的候選：`persistent_agent_life_start_session` 對 `web_account_flags.is_test = 1` 的帳號不開 life session，該角色從下一次 attach 起完全不寫帳本。本輪未讀取帳號旗標，無法逐一確認。
+
+對自主層的直接要求：世界居民帳號不得標記為 is_test，否則帳本、日記與 Life Director 的事件觸發全部失效。
+
+## 12. 新增缺口 F9：非掛機狀態死亡沒有 owner（嚴重）
+
+原始碼事實（Native 6daacfe）：
+
+- `pc_respawn` 只在 `handle_death` 內呼叫；`handle_death` 只有三個呼叫點：AUTO_FARM tick，以及 Quest sequence 的兩處（暫停後恢復）。
+- Farm tick 對 `farm_active = false` 的角色直接略過。
+- 單獨導航時死亡：`fail_navigation(NAVIGATION_DEAD)`，只記失敗，不重生。
+- NPC 對話中死亡：`fail_npc(NPC_CHARACTER_DEAD)`；城鎮服務中死亡：`fail_service(SERVICE_CHARACTER_DEAD)`；單一 Quest 中死亡：`fail_quest(QUEST_CHARACTER_DEAD)`。
+- 補給路線（relocation leg 4、5）導航死亡：`m1_switch_block(SUPPLY_SERVICE_ROUTE_FAILED)`，之後每 5 秒重試補給流程；死亡狀態下的重試行為 = UNKNOWN。
+- 其他 relocation 死亡：`relocate_fail_safe` 不在掛機地圖時進入 SAFE_IDLE。
+
+結論：角色若在「非掛機、非連續任務」的狀態死亡，Native 沒有任何路徑讓它重生，會維持死亡直到外力介入。自主角色會頻繁跨地圖移動，這個缺口必須在自主開工前補上。
+
+建議：把死亡恢復從 farm tick 抽成全域反射，所有 SERVER_AGENT resident 都適用；完成後依原 intent 決定 resume 或寫 GOAL_BLOCKED。Quest sequence 已有「暫停、恢復、續行」的正確模型（CP3），可作為範本。
+
+## 13. 新增缺口 F10：Event Ledger 連續性不足（中）
+
+- 帳本以 life session 為單位，session 只在 attach 時開啟，is_test 帳號不開。
+- 受阻、放棄、死亡外的恢復、被復活、停止原因都沒有紀錄（10.2、10.4、12）。
+- 第 11 節顯示 Production 已有位置跳躍而無紀錄的情況。
+
+建議：帳本新增 GOAL_BLOCKED、DEATH_RECOVERED、RESURRECTED_BY、FARM_SESSION_STOPPED.reason；Life Director 以「帳本加 live status」雙來源判斷狀態，帳本空白時以 live status 為準並記一筆 RECONCILED 決策紀錄。
+
+## 14. V1 藍圖
+
+### 14.1 元件與資料
+
+```text
+Player Web ──(PLAYER_DIRECTED / AUTONOMOUS 切換)──┐
+                                                  ▼
+Life Director worker (獨立 Node process, kill switch)
+   讀：life_director_state, persistent_agent_live_status, persistent_life_event(cursor), agent inbox(G4 之後)
+   寫：life_director_state (revision CAS), life_director_decision, persistent_agent_command(issuer=LIFE_DIRECTOR, epoch)
+                                                  ▼
+Persistent Agent (Native, 執行權威; HARD 中斷反射: 存活、補給、死亡、容量)
+                                                  ▼
+rAthena (世界權威)
+```
+
+新增資料（設計草案，未授權 schema）：
+
+| 表 | 欄位 | 用途 |
+|---|---|---|
+| life_director_state | char_id, control_authority, authority_epoch, current_macro_goal, goal_stack_json, dwell_started_at, cooldowns_json, ledger_cursor, revision, updated_at | 決策主體狀態，重啟可重建 |
+| life_director_decision | decision_id, char_id, authority_epoch, trigger, candidates_json, chosen, reason_codes, command_id, outcome, at | 決策紀錄，短期保存 |
+| persistent_agent_state 增欄 | control_authority, authority_epoch | Native admission |
+| persistent_agent_command 增欄 | issuer, authority_epoch | Native admission |
+| persistent_agent_inbox（G4） | char_id, seq, kind, from_char_id, from_name, channel, text(≤80), at, expires_at | 收訊，每角色環形上限 |
+
+### 14.2 決策循環
+
+```text
+觸發 = 自然邊界事件 (FARM_SESSION_STOPPED, GOAL_BLOCKED, QUEST 完成, 抵達, DEATH_RECOVERED)
+     | heartbeat 60 s
+1. 讀 state；epoch 與 persistent_agent_state 不符 → 停止並重新載入
+2. live status 不新鮮 (>15 s) 或 resident = 0 → WAIT
+3. PA 正在 HARD 反射 (supply / death / recovery / 服務途中) → OBSERVE
+4. 有 GOAL_BLOCKED → 該 goal 進冷卻，從候選表選下一個 goal
+5. 自然邊界 → 比較 CONTINUE_CURRENT_ACTIVITY 與其他候選
+     未達最短停留時間 → CONTINUE
+     新候選分數未超過目前 + hysteresis → CONTINUE
+6. 每角色每次決策最多 1 個指令；寫 decision record；state CAS 更新
+```
+
+V1 候選：HUNT、IDLE、SOCIAL_BREAK（城鎮定點移動加表情）、QUEST（M2 完成後）。SUPPLY 與 RECOVER 由 PA 反射負責，不在候選表。Native 目前沒有「坐下」動作，SOCIAL_BREAK V1 以移動加表情實作，坐下列為後續小型 Native 動作。
+
+### 14.3 控制權切換契約
+
+| 狀態 | 允許發令者 | 進入方式 |
+|---|---|---|
+| PLAYER_DIRECTED | WEB | 預設 |
+| AUTONOMOUS | LIFE_DIRECTOR | 玩家在 Web 開啟 |
+| WORLD_OWNED | LIFE_DIRECTOR | Admin 設定，限專屬系統帳號 |
+| ADMIN_OVERRIDE | ADMIN | Admin 暫時接管，結束後回原狀態 |
+
+規則：切換一律透過單一 Native action（set_control_authority），epoch 加一，舊 epoch 的 QUEUED 指令全部拒絕；進行中的 PA 任務不被取消，新 owner 在下一個自然邊界接手；WORLD_OWNED 在 Web 只有唯讀投影；Web 在 `queueOwnershipCommand` 先擋，Native admission 再擋一次。
+
+### 14.4 權限表初版（依 action catalog）
+
+| 類別 | Actions | PLAYER_DIRECTED | AUTONOMOUS（玩家角色） | WORLD_OWNED |
+|---|---|---|---|---|
+| 日常執行 | start_farm, stop_farm, start_navigation, stop, cancel_task, configure_supply_policy, start_quest, start_quest_sequence, talk_to_npc, dialog_* | Web | Life Director | Life Director |
+| 花費型移動與購買 | world_map_teleport, service_transport, service_enter, service_shop_buy（消耗品）, use_item（消耗品）, set_saved_town, service_save_point | Web | Life Director，需預算上限 | Life Director，需預算上限 |
+| 社交發話 | social_public, social_private, social_party, social_emotion, social_map | Web | Life Director，模板與頻率上限 | Life Director，模板與頻率上限 |
+| 玩家專屬 | equip_item, unequip_item, allocate_stat_point, allocate_skill_point, card_insert, service_shop_sell, service_storage_*, service_refine_item, social_trade, social_guild, social_clan, social_ally, social_global, social_battleground, social_support | Web | 拒絕（保留 Desire，寫決策紀錄） | 系統政策決定，V1 全部拒絕 |
+| 生命週期與管理 | claim_agent, release_agent, recover_quarantined_to_idle, reset_character_*, service_status_reset, run_server_command, test_fixture_atcommand | Admin／系統 | Admin／系統 | Admin／系統 |
+| PA 內部 | prepare_farm_switch, resume_paid_farm_switch, prepare_m1_* | PA | PA | PA |
+
+## 15. 驗證方法
+
+### 15.1 容量量測（隔離 harness，不用 canonical runtime）
+
+| 項目 | 設定 |
+|---|---|
+| 規模 | 10、50、100 位 resident，各跑 30 分鐘，一半掛機一半閒置 |
+| 對照 | read model 全開 vs 只輸出 live status |
+| 指標 | map-server timer 延遲（p50、p95、max）、MariaDB Com_insert／Com_delete／Com_update 每秒差值、map-server CPU 與記憶體、指令 requested→accepted 延遲、live status 年齡 |
+| 暫定門檻 | 指令接受 p95 < 2 s；live status 年齡 p95 < 3 s；map-server CPU < 單核 50%；timer 延遲 p95 < 50 ms |
+
+### 15.2 First Resident 驗收（G3）
+
+沿用第 6 節六項，另加：非掛機狀態死亡後 60 秒內重生並寫 DEATH_RECOVERED；帳本無空白區段（位置變化都有 MAP_CHANGED）；Kill switch 生效後 Life Director 不再寫入任何指令。
+
+## 16. 最終結論
+
+### 16.1 判定
+
+```text
+ARCHITECTURE_DIRECTION          = SOUND
+SERIOUS_GAPS                    = F2 中斷雙 owner, F3 受阻無紀錄, F6 每角色 SQL 負擔, F9 非掛機死亡無 owner, F1(AUTONOMOUS)
+MEDIUM_GAPS                     = F1(WORLD_OWNED), F4 收訊, F5 決策紀錄, F10 帳本連續性
+POLICY_CONFLICT                 = F7 對話來源 vs LLM = NARRATOR ONLY
+LIVE_EVIDENCE                   = 20/20 代管角色閒置，0 位長時間運作
+READY_FOR_AUTONOMY_IMPLEMENTATION = NO
+READY_FOR_SHARED_FOUNDATION_WORK  = YES（需 Project Control 授權）
+CHARACTER_LIFE_DIRECTION_COMPATIBILITY = PASS（所有建議重用 PA、command queue、Event Ledger，無第二 runtime）
+```
+
+### 16.2 施工順序（全專案共享優先）
+
+| 階段 | 內容 | 受益 |
+|---|---|---|
+| S1 | 全域死亡恢復反射（F9） | 所有代管角色，立即 |
+| S2 | GOAL_BLOCKED、DEATH_RECOVERED、停止原因寫入帳本（F3、F10） | 除錯、玩家網頁、日記 |
+| S3 | Read model 觀察興趣開關與批次寫入（F6） | 伺服器效能 |
+| S4 | 容量量測（15.1） | 人口規劃 |
+| S5 | 收訊 hook、inbox、Web 聊天送出接線（F4） | 玩家聊天，之後自主社交 |
+| S6 | 控制權欄位、切換契約、權限表（F1） | 玩家自主前提 |
+| S7 | Life Director V1 與 First Resident（第 14 節） | 第一個自主角色 |
+
+S1 到 S3 屬於 M1 穩定化範圍，可併入現有工作線；S5 與 F 線聊天問題同源；S7 需 M3 授權。
+
+### 16.3 需要產品決策的事項
+
+| # | 決策 | 建議 |
+|---|---|---|
+| P1 | 自主角色與真人對話是否使用 LLM（需修訂 Constitution） | V1 使用模板與意圖分類，LLM 維持只寫敘事 |
+| P2 | 世界居民是否使用專屬系統帳號，且不標記 is_test | 是 |
+| P3 | S1 到 S3 是否併入目前 M1 穩定化工作 | 是 |
+| P4 | 同一個人多帳號是否受「一人一角色」限制 | 待定，影響 D10 |
 
