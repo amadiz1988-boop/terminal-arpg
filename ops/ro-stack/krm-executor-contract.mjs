@@ -79,9 +79,11 @@ export function verifyReference(root,ref) {
   return read(at(root,ref.path));
 }
 // Sealed Hub package payloads (binary map cache, scripts, catalogs) are opaque
-// bytes: exact sealed path, hash and listed size only. The Hub manifest and all
+// bytes, including the same payloads inside predecessor-evidence copies of older
+// transactions; nested prefixes only contain fixed transaction bundle segments.
+// Verification uses the exact sealed path, hash and listed size only. The Hub manifest and all
 // other governance references stay parsed JSON evidence via verifyReference.
-const SEALED_HUB_PAYLOAD=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)?hub-package\/(?!manifest\.json$)[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
+const SEALED_HUB_PAYLOAD=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/(?:predecessor-evidence\/\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)*)?hub-package\/(?!manifest\.json$)[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
 export function isSealedHubPayload(p) {
   return typeof p==='string' && SEALED_HUB_PAYLOAD.test(p) && !p.split('/').some(x=>x==='.'||x==='..');
 }
