@@ -43,6 +43,7 @@ Native ed51cb1 已在分派前檢查控制權。Web 需要：
 - Life Director 寫入 `life_director_thought`（char_id、occurred_at、kind：PLAN／THOUGHT／MOOD、text、source_reason），每角色保留最近 200 筆；同一句話不連續重複寫入。
 - 讀取 API：GET `/api/autonomy/intent?after=<id>` 回傳 `{ active, plan, mood, thoughts[] }`，char_id 取自已驗證 session；非自主時 `active=false`，意圖區隱藏。
 - 文字不含任何性格或情緒數值、不含內部原因代碼；原因代碼只留在 `source_reason` 供除錯，不回傳給 Player Web。
+- 傳送的儀式感（使用者決策 2026-09-29）：所有遠距離移動都寫成請守門人「海姆·馬斯克·達爾」協助，包括世界地圖傳送、去世界樹使用商人、倉庫、精煉與去世界樹社交。送出時寫「請求海姆·馬斯克·達爾協助，傳送至／前往…」，伺服器確認跨地圖抵達後才寫「在海姆·馬斯克·達爾的協助下，抵達…」；已在世界樹內只寫「走去世界樹的…那裡」。冷卻、Zeny、補給不足各有一句世界觀內說法，其他失敗不寫。名字前、中、後以間隔號分開。
 
 驗收：Source 測試覆蓋 CAS 衝突、無 Discord 被拒、AUTONOMOUS 時每一個會改變角色的 Web API（含聊天）被拒、讀取 API 正常；Synthetic 驗證 STALE_AUTHORITY_EPOCH；Browser 以 TEST_PLAYER 逐頁驗證：開啟自主後各頁仍可查看、每個操作點擊後只出現「角色自主中，請先停止自主」且沒有送出請求、直接呼叫 API 也被拒、停止自主後操作恢復、自主傳送不播放動畫。
 ```text
