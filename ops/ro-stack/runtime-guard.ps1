@@ -39,6 +39,8 @@ $canonical = @{ db = 'ragnarok'; login = 6901; char = 6122; map = 5122; dashboar
 $retiredPorts = @(6902, 6123, 5123, 8792, 6904, 6124, 5124, 6905, 6125, 5125)
 $serverNames = @('login-server.exe', 'char-server.exe', 'map-server.exe')
 $unauthorizedToken = 'UNAUTHORIZED_RATHENA_RUNTIME'
+$registeredTestRuntimePath = Join-Path $scriptRoot 'registered-test-runtime.psd1'
+$registeredTestRuntime = Read-RegisteredTestRuntime -Path $registeredTestRuntimePath -CanonicalRoot $canonicalRoot -ForbiddenPorts @(6901, 6122, 5122, 8788, 3307, 6902, 6123, 5123, 8792, 6904, 6124, 5124, 6905, 6125, 5125)
 
 function Deny([string]$reason, [string]$token = 'RUNTIME_START_DENIED') { Write-Host "$token slot=$Slot reason=$reason"; exit 2 }
 function DenyUnauthorized([string]$reason) { Write-Host "$unauthorizedToken slot=$Slot reason=$reason"; exit 4 }
@@ -61,7 +63,7 @@ function Get-ServersWithPorts {
 # the only rAthena runtime alive.
 function Get-RuntimeViolations {
   $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
-  return Get-RAthenaRuntimeViolations -Servers @(Get-ServersWithPorts) -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames
+  return Get-RAthenaRuntimeViolations -Servers @(Get-ServersWithPorts) -Listeners $listeners -CanonicalRoot $canonicalRoot -RetiredPorts $retiredPorts -ServerNames $serverNames -RegisteredTestRuntime $registeredTestRuntime
 }
 
 function Assert-SingleRuntime {
