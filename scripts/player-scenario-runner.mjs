@@ -22,6 +22,8 @@ import {
 } from './lib/player-scenario/scenario-core.mjs';
 import { traceScenarioResult } from './lib/player-scenario/trace-adapter.mjs';
 import { executeServiceScenario, isServiceScenario } from './lib/player-scenario/service-scenarios.mjs';
+import { resolveRuntimeMode } from './lib/player-scenario/farm/normalize.mjs';
+import { classifyCommand } from './lib/player-scenario/farm/command.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DEFAULT_RATHENA_ROOT = 'C:\\Users\\Administrator\\source\\ghost-island-rathena';
@@ -46,9 +48,9 @@ function normalizeState(body) {
   const live = body?.liveStatus ?? body?.live ?? {};
   const derived = body?.derived ?? {};
   const automation = body?.automation ?? {};
-  const mode =
-    live.agentMode ?? live.mode ?? derived.agentMode ?? automation.mode ??
-    body?.persistentAgentRollout?.agentMode ?? null;
+  // G8L-93: runtime mode comes only from authoritative ownership fields.
+  // liveStatus.phase is a presentation sub-phase and never decides the mode.
+  const mode = resolveRuntimeMode(body).runtimeMode ?? automation.mode ?? null;
   const map = live.map ?? character.map ?? derived.map ?? null;
   const x = numberOrNull(live.x ?? live.playerX ?? character.x ?? derived.playerX);
   const y = numberOrNull(live.y ?? live.playerY ?? character.y ?? derived.playerY);
@@ -94,8 +96,9 @@ function commandFromBody(body) {
   return commandId ? { ...command, commandId: String(commandId) } : null;
 }
 
+// G8L-93: only CONFIRMED is success; QUEUED / ACCEPTED are still pending.
 function commandStatusAccepted(command) {
-  return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(String(command?.status ?? '').toUpperCase());
+  return classifyCommand(command).success;
 }
 
 function commandStatusRejected(command) {
@@ -155,7 +158,11 @@ class ScenarioApi {
     return {
       ...response,
       cursor: Number.isInteger(Number(body.cursor)) ? Number(body.cursor) : cursor,
-      names: extractEventNames({ lines: body.lines ?? [], combatDelta: body.combatDelta ?? null }),
+      // G8L-93: the first read only sets the baseline cursor; restored history
+      // (no cursor or reset) never counts as a current event.
+      names: cursor == null || body.reset === true
+        ? []
+        : extractEventNames({ lines: body.lines ?? [], combatDelta: body.combatDelta ?? null }),
       raw: body,
     };
   }
@@ -301,7 +308,7 @@ async function waitForCommandAndState(api, charId, commandId, options, predicate
       commandResult = await api.command(charId, commandId);
       command = commandResult.body?.command ?? commandResult.body ?? null;
       if (commandResult.status >= 400) lastError = commandResult.body?.error ?? `command_http_${commandResult.status}`;
-      if (commandStatusRejected(command)) break;
+      if (commandStatusRejected(command) || classifyCommand(command).outcome === 'UNCERTAIN') break;
     }
     stateResult = await api.state();
     if (!stateResult.ok) lastError = stateResult.body?.error ?? `state_http_${stateResult.status}`;
@@ -309,7 +316,8 @@ async function waitForCommandAndState(api, charId, commandId, options, predicate
     if (!eventResult.ok) lastError = eventResult.body?.error ?? `events_http_${eventResult.status}`;
     cursor = eventResult.cursor ?? cursor;
     for (const name of eventResult.names) names.add(name);
-    if (predicate(stateResult.state, names)) break;
+    // Stop only when the state converged and the command reached a terminal state.
+    if (predicate(stateResult.state, names) && (!commandId || classifyCommand(command).terminal)) break;
     await sleep(Math.min(500, Math.max(100, options.timeoutMs / 40)));
   }
   const events = eventCheckpoints([...names], requiredEvents);

@@ -258,6 +258,74 @@
       "command": "node scripts/diagnose-merchant-catalog.mjs --catalog <source-json> --merchant <snapshot-json> --assets <index-json> --asset-root <public-dir>",
       "test": "node scripts/test-diagnose-merchant-catalog.mjs",
       "limits": "唯讀離線快照；輸出逐項缺口及來源 SHA，不宣稱目前 Production 或 Browser PASS。"
+    },
+    {
+      "id": "auto-farm-validation-system-v1",
+      "status": "PARTIAL",
+      "path": "scripts/auto-farm-validation.mjs",
+      "layers": [
+        "API",
+        "AUTH",
+        "OWNERSHIP",
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT",
+        "PA_STATE",
+        "RATHENA_AUTHORITY",
+        "EVENT_LEDGER",
+        "RECONCILE",
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "AUTO_FARM_STATE_MODEL",
+        "AUTO_FARM_EVENT_WINDOW",
+        "AUTO_FARM_INVARIANTS",
+        "AUTO_FARM_STATEFUL",
+        "AUTO_FARM_SOAK",
+        "AUTO_FARM_MAP_SWEEP",
+        "AUTO_FARM_NATIVE_LOG_REPLAY",
+        "start-stop-matrix",
+        "target-lifecycle",
+        "no-progress-exclusion",
+        "kill-dedup",
+        "loot-readback",
+        "death-recovery",
+        "supply-cycle",
+        "reconnect"
+      ],
+      "command": "node scripts/auto-farm-validation.mjs --profile preflight|smoke|core|acceptance|full-map|soak|stateful [--execute] [--json] | --profile replay-log --log <map.out.log> --char <cid>",
+      "test": "node scripts/test-auto-farm-validation.mjs",
+      "limits": "Source and deterministic tests PASS (83 checks). Native log replay verified on three Production map logs. Live execution requires the dedicated CI824_AUTOFARM_TEST character, which cannot be created while GAP-G8L93-REGISTRATION-MULTISTATEMENT is open; no live PASS claimed. Refuses TEST_PLAYER 150105 and non-test accounts. Combat outlet rows are used when present; the Production table is empty (GAP-G8L93-COMBAT-OUTLET-EMPTY), so correlation uses Native map-server output windows.",
+      "gapIds": [
+        "GAP-G8L93-REGISTRATION-MULTISTATEMENT",
+        "GAP-G8L93-COMBAT-OUTLET-EMPTY"
+      ]
+    },
+    {
+      "id": "auto-farm-projection-diagnostic",
+      "status": "PARTIAL",
+      "path": "scripts/diagnose-auto-farm-projection.mjs",
+      "layers": [
+        "BROWSER",
+        "API",
+        "RECONCILE"
+      ],
+      "covers": [
+        "AUTO_FARM_BROWSER_AUTOMATION",
+        "map-title-projection",
+        "farm-target-projection",
+        "combat-log-time-source",
+        "stale-combat-history",
+        "control-button-state",
+        "console-errors",
+        "network-failures"
+      ],
+      "command": "node scripts/diagnose-auto-farm-projection.mjs [--viewport desktop|mobile] [--json]",
+      "test": "node scripts/test-auto-farm-validation.mjs",
+      "limits": "Read-only headless Chrome assertions; source-tested only. A live run needs the dedicated character login (blocked by GAP-G8L93-REGISTRATION-MULTISTATEMENT). /api/events lines carry no event time, so LOG_TIME_SOURCE can only prove render-time stamping.",
+      "gapIds": [
+        "GAP-G8L93-REGISTRATION-MULTISTATEMENT"
+      ]
     }
   ],
   "gaps": [
@@ -367,6 +435,31 @@
         "RECONCILE"
       ],
       "requiredTool": "Kafra storage / refine readback endpoint（依 Native 契約的 storageGeneration、itemIdentity）",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L93-REGISTRATION-MULTISTATEMENT",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "Player registration through the pooled Dashboard database",
+      "layers": [
+        "API",
+        "AUTH"
+      ],
+      "requiredTool": "Fix ops/ro-stack/dashboard-db.mjs resultSets(): a multi-statement result whose first element is a ResultSetHeader is treated as one result set, so formatMysqlResult returns \"1,3,2\" and assertRegistrationAllowed rejects with HTTP 429 after committing the gate row.",
+      "closedBy": [],
+      "note": "Repro: C:/Users/Administrator/.codex/artifacts/ci824-g8l93/repro-multistatement-format.mjs. Live: every registration since 2026-09-29T14:06:18Z returned 429 with no account created."
+    },
+    {
+      "id": "GAP-G8L93-COMBAT-OUTLET-EMPTY",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "persistent_agent_combat_event rows for AUTO_FARM hits, kills and loot",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "EVENT_LEDGER"
+      ],
+      "requiredTool": "Native combat outlet writes (COMBAT_HIT / MONSTER_KILL / LOOT_ACQUIRED) are absent in Production for every character while Native logs AUTO_FARM_HIT / AUTO_FARM_KILL / LOOT_PICKED.",
       "closedBy": []
     }
   ]
