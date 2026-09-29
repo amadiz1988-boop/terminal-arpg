@@ -29,19 +29,42 @@ export class ServiceEntrySession {
     };
     try {
       if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
-      let intent;
+      let intent, priorMissing = false;
       const raw = this.storage.getItem(key(charId));
       if (raw) {
         intent = JSON.parse(raw);
         const {charId: storedCharId, presentation: savedPresentation, ...body} = intent;
         serviceEntryPayload(body);
-        if (storedCharId !== charId || intent.serviceKind !== serviceKind) throw Error('SERVICE_PREVIOUS_ENTRY_PENDING');
-        if (savedPresentation !== undefined && !['FULL','LOCAL','DEFERRED'].includes(savedPresentation))
-          throw Error('SERVICE_PRESENTATION_INVALID');
-        // Legacy pending entries retain their full-playback obligation.
-        presentation = savedPresentation ?? 'FULL';
-        if (presentation === 'FULL') startMedia();
-      } else {
+        if (storedCharId !== charId) throw Error('SERVICE_PREVIOUS_ENTRY_PENDING');
+        // A CONFIRMED entry is stale once the authoritative character has since left its
+        // service map (e.g. reload during the film, then another warp). Only then start fresh;
+        // queued, ambiguous or still-arrived entries keep their single-operation protection.
+        let stale = false;
+        try {
+          const [prior, live] = await Promise.all([
+            this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`),
+            this.request(`/api/ro/agents/${charId}/controller`)]);
+          const c = prior?.command, targetMap = c?.receipt?.targetMap;
+          stale = c?.commandId === intent.commandId && c.status === 'CONFIRMED' && typeof targetMap === 'string' &&
+            Number.isSafeInteger(c.resultingRevision) && live?.charId === charId && live.liveStatus?.fresh === true &&
+            Number(live.revision) > c.resultingRevision && live.liveStatus.map !== targetMap;
+        } catch (error) {
+          if (error.status !== 404) throw error;
+          // The stored POST never reached admission; the poll replays it once without another GET.
+          priorMissing = true;
+        }
+        if (!current()) return false;
+        if (stale) { this.storage.removeItem(key(charId)); intent = undefined; }
+        else {
+          if (intent.serviceKind !== serviceKind) throw Error('SERVICE_PREVIOUS_ENTRY_PENDING');
+          if (savedPresentation !== undefined && !['FULL','LOCAL','DEFERRED'].includes(savedPresentation))
+            throw Error('SERVICE_PRESENTATION_INVALID');
+          // Legacy pending entries retain their full-playback obligation.
+          presentation = savedPresentation ?? 'FULL';
+          if (presentation === 'FULL') startMedia();
+        }
+      }
+      if (!intent) {
         let [{ownership}, controller] = await Promise.all([
           this.request(`/api/ro/agents/${charId}/ownership`),
           this.request(`/api/ro/agents/${charId}/controller`)]);
@@ -83,17 +106,21 @@ export class ServiceEntrySession {
         if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         let result;
         const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
-        try { result = await this.request(commandPath); }
-        catch (error) {
-          if (!current() || error.status !== 404 || attempt !== 0) throw error;
+        const replay = async () => {
           // Lost POST before admission: replay the SAME persisted intent once.
           // Native/Web dedupe keeps it one logical operation even if admission raced.
           const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
           await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
             method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
-          if (!current()) return false;
-          result = await this.request(commandPath);
+          return current() ? this.request(commandPath) : undefined;
+        };
+        if (attempt === 0 && priorMissing) result = await replay();
+        else try { result = await this.request(commandPath); }
+        catch (error) {
+          if (!current() || error.status !== 404 || attempt !== 0) throw error;
+          result = await replay();
         }
+        if (!current()) return false;
         const {command} = result;
         if (!current()) return false;
         if (command?.commandId !== intent.commandId || command.charId !== charId || command.action !== 'service_enter')
