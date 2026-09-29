@@ -6561,6 +6561,42 @@ function farmMapAvailabilityFor(mapId) {
     farmMapAvailabilityData?.maps?.find((row) => row.map === mapId) ?? null
   );
 }
+// G8L-89: live World Map cooldown. The server's availableAt is the authority;
+// the label only counts down to it and a fresh availability read re-enables.
+function worldMapCooldownUntil(row) {
+  const availableAt = Number(farmMapAvailabilityData?.player?.availableAt);
+  return row?.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN' && Number.isFinite(availableAt)
+    ? availableAt * 1000 : 0;
+}
+function startWorldMapCooldown(element, until, render, onExpire) {
+  clearInterval(Number(element.dataset.cooldownTimer));
+  const tick = () => {
+    if (!element.isConnected || element.dataset.cooldownUntil !== String(until) ||
+        element.closest('.hidden')) {
+      if (element.dataset.cooldownUntil === String(until)) delete element.dataset.cooldownUntil;
+      clearInterval(timer);
+      return;
+    }
+    const remaining = Math.ceil((until - Date.now()) / 1000);
+    element.dataset.cooldownRemaining = String(Math.max(0, remaining));
+    if (remaining > 0) {
+      render(remaining);
+      return;
+    }
+    clearInterval(timer);
+    delete element.dataset.cooldownUntil;
+    void onExpire();
+  };
+  element.dataset.cooldownUntil = String(until);
+  const timer = setInterval(tick, 250);
+  element.dataset.cooldownTimer = String(timer);
+  tick();
+}
+async function refreshWorldMapAvailabilityAfterCooldown() {
+  farmMapAvailabilityData = null;
+  farmMapAvailabilityPromise = null;
+  await loadFarmMapAvailability();
+}
 function farmMapSelectionAvailable(mapId,
   summary = farmMapAvailabilityData?.worldMap?.maps?.[mapId]) {
   return (
@@ -7075,6 +7111,13 @@ async function selectWorldMap(mapId) {
             ? `Zeny 不足：需 ${availability.cost}，現有 ${availability.currentZeny}`
             : '更換該地圖掛機';
     apply.disabled = buttonState !== 'AVAILABLE';
+    const until = worldMapCooldownUntil(availability);
+    if (until) startWorldMapCooldown(apply, until,
+      (remaining) => { apply.textContent = `${remaining} 秒後可再次傳送`; apply.disabled = true; },
+      async () => {
+        await refreshWorldMapAvailabilityAfterCooldown().catch(() => {});
+        if (selectedWorldMapId === mapId && apply.isConnected) void selectWorldMap(mapId);
+      });
   }
   apply.onclick = () => {
     if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
@@ -7329,6 +7372,7 @@ function showWorldMapTravelFilm(visible) {
 function showWorldMapNotice(message) {
   $('#worldMapStatus').textContent = message;
   const notice = $('#worldMapNotice');
+  delete notice.dataset.cooldownUntil;
   notice.textContent = message;
   notice.classList.remove('hidden');
 }
@@ -8653,6 +8697,18 @@ function selectTownWorldMap(mapId) {
       : town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN'
         ? `${town.cooldownRemaining} 秒後可再次傳送`
         : '目前無法傳送至此地');
+    const until = worldMapCooldownUntil(town);
+    const notice = $('#worldMapNotice');
+    if (until) startWorldMapCooldown(notice, until,
+      (remaining) => {
+        notice.textContent = `${remaining} 秒後可再次傳送`;
+        $('#worldMapStatus').textContent = notice.textContent;
+      },
+      async () => {
+        notice.classList.add('hidden');
+        $('#worldMapStatus').textContent = '';
+        await refreshWorldMapAvailabilityAfterCooldown().catch(() => {});
+      });
     return;
   }
   const trigger = document.activeElement;

@@ -102,6 +102,7 @@ function dashboard(db = database(), limits = {}) {
     Error, Number, Buffer, URL, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
     serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
+    TELEPORT_RECEIPT_PARSERS: {}, parseTravelWingReceipt: () => null,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
     farmOperations: { assertCurrent() {}, recordActivation() {} },
     ownershipActions: new Set(['service_enter', 'stop', 'claim_agent', 'release_agent']),

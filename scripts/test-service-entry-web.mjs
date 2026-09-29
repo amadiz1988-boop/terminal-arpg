@@ -286,6 +286,12 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
   current=current.replace("  g8l_hub: '伊格德拉希爾(世界樹)',\n",'');
   current=current.replace("const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);\nwindow.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;\nwindow.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});", "const $ = (s) => document.querySelector(s);")
     .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;','');
+  // G8L-89 adds the authority-driven World Map cooldown countdown to the existing
+  // farm button label and town notice only; no markup or style changes.
+  current=current.replace(/\/\/ G8L-89: live World Map cooldown\.[\s\S]*?async function refreshWorldMapAvailabilityAfterCooldown\(\) \{[\s\S]*?\n\}\n/,'')
+    .replace(/\n    const until = worldMapCooldownUntil\(availability\);[\s\S]*?\n      \}\);/,'')
+    .replace(/\n    const until = worldMapCooldownUntil\(town\);[\s\S]*?\n      \}\);/,'')
+    .replace('\n  delete notice.dataset.cooldownUntil;','');
   // G8L25 explicitly replaces the combat transport identity seam. Check its
   // frozen render tail separately, then compare every other app byte.
   const original=old(p),start='function renderNativeCombatDelta(',end='function renderGameplayLogDelta(';
@@ -303,7 +309,8 @@ test('existing API admission handles service_enter before generic NPC payload pa
   for(const name of ['ownershipActions','rolloutGatedActions'])assert.match(source.slice(source.indexOf(`const ${name}`),source.indexOf(']);',source.indexOf(`const ${name}`))),/'service_enter'/);
   const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nasync function queueOwnershipCommand',a);
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
-    sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false});
+    sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
+    TELEPORT_RECEIPT_PARSERS:{},parseTravelWingReceipt:()=>null});
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
 function http(range,method='GET',pathname=SERVICE_FILM,extra={}){

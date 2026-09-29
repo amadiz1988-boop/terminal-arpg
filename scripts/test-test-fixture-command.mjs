@@ -183,7 +183,7 @@ assert.ok(grantStart > 0 && grantEnd > grantStart);
 const grantSql = [];
 const grant = runInNewContext(`(${dashboard.slice(grantStart, grantEnd + 2)})`, {
   sql: async (statement) => { grantSql.push(statement); },
-  createHash, escapeSql: String, Date,
+  createHash, escapeSql: String, Date, TELEPORT_FIXTURE_PROFILES: {},
 });
 await grant(admitted);
 assert.equal(grantSql.length, 2);

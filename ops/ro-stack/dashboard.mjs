@@ -1,4 +1,5 @@
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
+import { TELEPORT_RECEIPT_PARSERS, parseTravelWingReceipt } from './teleport-receipt-contract.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {
@@ -19,6 +20,8 @@ import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contr
 import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
+import { createTeleportTestFixtureTransport, TELEPORT_FIXTURE_PROFILES } from './teleport-test-fixture.mjs';
+import { parseTeleportFixtureReceipt } from './teleport-receipt-contract.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore } from './account-external-identity.mjs';
 import {
@@ -610,7 +613,11 @@ async function playerWorldMapAvailability(account) {
     player: { baseLevel, zeny, currentMap, phase: live?.fresh ? live.phase : null,
       currentX: live?.fresh ? Number(live.x) : null,
       currentY: live?.fresh ? Number(live.y) : null,
-      availableAt, savedTown, savedTownSetupRequired: !savedTown },
+      availableAt, savedTown, savedTownSetupRequired: !savedTown,
+      // G8L-89: authoritative rAthena save point (Butterfly Wing destination).
+      savePoint: /^[a-z0-9_]{1,31}$/.test(savedMap ?? '') &&
+        Number.isSafeInteger(Number(savedX)) && Number.isSafeInteger(Number(savedY))
+        ? { map: savedMap, x: Number(savedX), y: Number(savedY) } : null },
     worldMap: playerWorldMapProjection.worldMap,
     destinationList: playerWorldMapProjection.destinationList,
     cooldownSeconds: 60 };
@@ -4052,6 +4059,28 @@ async function queueServiceEntryCommand(
   });
 }
 
+// G8L-89: read-only Native projection of the exact World Map admission for the
+// Web destination list. Native never reads or mutates the character; the result
+// arrives through the normal command lookup as a validated receipt.
+async function queueWorldMapAdmissionProbe(account, body) {
+  const charId = Number(account.characterId);
+  const row = await readAgentStateRow(charId);
+  const revision = Number(row?.revision);
+  if (!row || Number(row.accountId ?? account.accountId) !== Number(account.accountId) ||
+      !Number.isSafeInteger(revision) || revision < 0)
+    throw new HttpError(409, 'agent_state_unavailable');
+  const entries = [...playerWorldMapProjection.townRows.values(),
+    ...playerWorldMapProjection.farmRows.values()].map((destination) => ({
+    map: destination.map, kind: destination.kind,
+    anchorX: destination.landing?.x ?? 0, anchorY: destination.landing?.y ?? 0 }));
+  const payload = JSON.stringify({ entries, includeNativeInventory: body?.includeNativeInventory === true });
+  const commandId = randomUUID();
+  const payloadHash = createHash('sha256')
+    .update(`world_map_admission_probe\0${charId}\0${revision}\0${payload}`).digest('hex');
+  await sql(`INSERT INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${commandId}',${charId},'world_map_admission_probe','${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
+  return { command: await getOwnershipCommand(account, charId, commandId), entryCount: entries.length };
+}
+
 async function getOwnershipCommand(account, charId, commandId) {
   if (
     Number(account.characterId) !== charId ||
@@ -4080,6 +4109,18 @@ async function getOwnershipCommand(account, charId, commandId) {
     const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
     try { command.receipt = parseKafraReceipt(JSON.parse(decodeHexText(hex))); }
     catch { command.receipt = null; }
+  }
+  // G8L-89: World Map, travel wing, admission projection and teleport fixture receipts.
+  if (TELEPORT_RECEIPT_PARSERS[command.action] || command.action === 'use_item') {
+    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    const text = decodeHexText(hex);
+    if (text) {
+      try {
+        const raw = JSON.parse(text);
+        command.receipt = command.action === 'use_item'
+          ? parseTravelWingReceipt(raw) : TELEPORT_RECEIPT_PARSERS[command.action](raw);
+      } catch { command.receipt = null; }
+    } else if (command.action !== 'use_item') command.receipt = null;
   }
   return command;
 }
@@ -10531,7 +10572,7 @@ async function grantNativeTestFixtureCommand(normalized) {
   const sessionHash = createHash('sha256').update(normalized.adminSessionId).digest('hex');
   const createdFrom = ['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1',
     'M1_ECONOMY_CLEANUP_V1', 'M1_TEST_PLAYER_HEALTH_V1', 'M1_REFINE_SETUP_V1',
-    'M1_REFINE_CLEANUP_V1'].includes(normalized.createdFrom)
+    'M1_REFINE_CLEANUP_V1', ...Object.keys(TELEPORT_FIXTURE_PROFILES)].includes(normalized.createdFrom)
     ? normalized.createdFrom : 'TEST_FIXTURE_COMMAND';
   await sql(`INSERT INTO web_admin_sessions
     (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)
@@ -10541,6 +10582,7 @@ async function grantNativeTestFixtureCommand(normalized) {
 }
 
 async function handleAdminTestFixtureCommand(url, request, response) {
+  if (await handleAdminTeleportFixture(url, request, response)) return true;
   const isSubmit = url.pathname === '/api/admin/test-fixture/command';
   const resultMatch = url.pathname.match(/^\/api\/admin\/test-fixture\/command\/([0-9a-f-]{36})$/i);
   const isM1Submit = url.pathname === '/api/admin/test-fixture/m1-acceptance';
@@ -10578,6 +10620,39 @@ async function handleAdminTestFixtureCommand(url, request, response) {
     json(response, result.status, result.body);
   } catch {
     console.error('Admin test fixture command unavailable.');
+    json(response, 503, { error: 'fixture_command_unavailable' });
+  }
+  return true;
+}
+
+// G8L-89: exact-identity teleport precondition fixture (local Admin token only).
+async function handleAdminTeleportFixture(url, request, response) {
+  const isSubmit = url.pathname === '/api/admin/test-fixture/teleport';
+  const resultMatch = url.pathname.match(/^\/api\/admin\/test-fixture\/teleport\/([0-9a-f-]{36})$/i);
+  if (!isSubmit && !resultMatch) return false;
+  const adminContext = adminTestFixtureTransportContext(request);
+  if (adminContext?.authMethod !== 'LOCAL_ADMIN_TOKEN') {
+    json(response, 403, { error: 'admin_auth_required' });
+    return true;
+  }
+  if ((isSubmit && request.method !== 'POST') || (resultMatch && request.method !== 'GET')) {
+    json(response, 405, { error: 'method_not_allowed' });
+    return true;
+  }
+  if (!fixtureTransportEnabled('M1_ACCEPTANCE')) {
+    json(response, 503, { error: 'fixture_transport_disabled' });
+    return true;
+  }
+  try {
+    const transport = createTeleportTestFixtureTransport({ sql, escapeSql,
+      audit: (event) => recordRolloutEvent(sql, event),
+      nativeGrant: grantNativeTestFixtureCommand, parseReceipt: parseTeleportFixtureReceipt });
+    const result = isSubmit
+      ? await transport.submit(await requestBody(request), { ...adminContext, sessionId: randomUUID() })
+      : await transport.result(resultMatch[1], adminContext);
+    json(response, result.status, result.body);
+  } catch {
+    console.error('Admin teleport fixture unavailable.');
     json(response, 503, { error: 'fixture_command_unavailable' });
   }
   return true;
@@ -12547,6 +12622,12 @@ async function handleDashboardRequest(request, response) {
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
       return json(response, 202,
         await queuePlayerWorldMapTeleport(account, controller, body.mapId, 'town'));
+    }
+    if (url.pathname === '/api/world-map-admission' && request.method === 'POST') {
+      if (!account.characterId)
+        return json(response, 409, { error: '請先建立角色' });
+      const body = await requestBody(request);
+      return json(response, 202, await queueWorldMapAdmissionProbe(account, body));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
       if (!account.characterId)
