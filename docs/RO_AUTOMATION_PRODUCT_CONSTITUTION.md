@@ -765,3 +765,19 @@ If YES:
 WHY:
 MITIGATION:
 ```
+
+## 修訂紀錄
+
+### 2026-09-29：Bounded Daily Intent（使用者決策 C）
+
+本修訂補充「Authority 不變量」，原條文保留不變：
+
+```text
+LLM = NARRATOR + BOUNDED DAILY INTENT PROPOSER
+```
+
+- Life Director 每個角色每個遊戲日最多呼叫 LLM 一次，同時產出當日日記與隔日意圖（動機、最多三個偏好地圖、一句理由）。
+- 意圖只能從系統提供的合法清單選擇；執行前由 Life Director 再次檢查，並經 Persistent Agent 與 rAthena 裁定。LLM 不送出指令、座標、數值或任何遊戲狀態變更。
+- 意圖記錄為 Intent，不得寫成已發生的事實；日記必須引用 Event Ledger 事實並通過查核，否則改用事實日記。
+- 性格、情緒、關係等數值仍由程式計算，LLM 不得成為這些數值的 authority；LLM 只接收文字描述。
+- LLM 不可用、超出上限或輸出不合格時，角色以固定規則依性格與經驗自行決定。
