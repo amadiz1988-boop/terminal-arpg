@@ -89,6 +89,29 @@ export function expectedPayload(candidateRoot,sha,assetManifest,{audit=false}={}
   const wanted=new Set([...tracked].filter(p=>!/(?:^|\/)(?:tests?|poc)(?:[-./]|$)/i.test(p)).filter(p=>/^(ops\/ro-stack\/(dashboard\/)|public\/ro\/|docs\/ro-asset-index\/)/.test(p) ||
     ['ops/ro-stack/dashboard.mjs','ops/ro-stack/dashboard-service.ps1','ops/ro-stack/ro-stack.ps1','ops/ro-stack/developer-admin-action.mjs','docs/ro-floor-theme-asset-index.json','docs/project-control/canonical-test-fixtures.json'].includes(p)));
   for(const p of assets.keys())wanted.add(p);
+  // The immutable private package remains intact. A finalized composite
+  // predecessor may have already retired exact login backgrounds; including
+  // them here would resurrect bytes removed by the accepted live amendment.
+  const predecessor=KRM.rollover?.predecessor;
+  const overlays=predecessor?.web_overlays||[];
+  const overlay=overlays.at(-1),amendment=overlay?.live_amendment;
+  if(sha===KRM.web.accepted_source_sha && amendment?.removed?.length){
+    fail(predecessor.terminal==='FINALIZED' &&
+      amendment.schema_version==='krm-web-overlay-live-amendment-v1' &&
+      amendment.overlay_transaction_id===overlay.transaction_id &&
+      /^[a-f0-9]{40}$/i.test(amendment.live_canonical_sha||''),
+      'KRM_RETIRED_ASSET_AMENDMENT_INVALID');
+    const retired=new Set();
+    for(const row of amendment.removed){
+      const asset=assets.get(row.path);
+      fail(/^public\/ro\/client\/ui\/(?:original\/login\/t_login\.jpg|login-background-0[12]\.png)$/.test(row.path||'') &&
+        !retired.has(row.path) && asset && /^[a-f0-9]{64}$/i.test(row.predecessor_sha256||'') &&
+        asset.sha256.toUpperCase()===row.predecessor_sha256.toUpperCase() && !tracked.has(row.path),
+        'KRM_RETIRED_ASSET_PROVENANCE_INVALID');
+      fail(!fs.existsSync(boundedPath(candidateRoot,row.path)),`KRM_RETIRED_ASSET_REINTRODUCED:${row.path}`);
+      retired.add(row.path);wanted.delete(row.path);
+    }
+  }
   // Closure discovery reads only the canonical candidate, never Production.
   const closure=runtimeClosure({files:[...wanted].map(path=>({path}))},candidateRoot,candidateRoot,true);
   for(const item of closure.dependencies){

@@ -416,7 +416,7 @@ test('realPayload TestMode recover-web reaches canonical PowerShell gate and new
     if(point!=='intent:web')return;
     executorGate({root:f.root,transactionId:f.opts.transactionId,owner:f.opts.owner,
       phase:'web',testMode:true});
-    const r=spawnSync('powershell.exe',['-NoProfile','-File',deploy,'-Deploy','-TestMode',
+    const r=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',deploy,'-Deploy','-TestMode',
       '-ProductionRoot',f.root,'-OwnerTaskId',f.opts.owner,'-KrmTransaction',f.opts.transactionId,
       '-KrmPhase','web','-SimulateFailureAfter','1'],
       {encoding:'utf8',windowsHide:true,env,timeout:120000});

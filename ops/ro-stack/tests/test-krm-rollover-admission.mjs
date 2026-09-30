@@ -57,6 +57,9 @@ for(const name of ['preimage','source','launcher','derived config','duplicate ke
 
 test('predecessor admission requires bound COMPLETE history and refuses asset or SQL identity drift',()=>{
   const f=fixture();try {
+    // This case constructs an ACTIVE precursor; composite terminal overlays
+    // belong to separate cases and must not leak from the release contract.
+    delete KRM.rollover.predecessor.web_overlays;
     const s=KRM.rollover.predecessor,tx='.local/ro-stack/krm-transactions/'+s.transaction_id;
     const add=(p,v)=>{writeNew(at(f.root,p),v);return reference(f.root,at(f.root,p));};
     const byte=f.put(f.root,'public/ro/asset.png','private asset');

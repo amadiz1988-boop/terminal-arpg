@@ -372,6 +372,8 @@ test('PowerShell AST isolated KRM gate: positive, malformed, failure, mode/actio
   for(const action of ['stop','start']) {
     put(path.join(folder,'gate-mode'),'true');const r=run(action);assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/PASS/);
     const args=JSON.parse(fs.readFileSync(path.join(folder,'args.json')));
+    // PowerShell may materialize the same temp directory through its 8.3 alias.
+    args[3]=fs.realpathSync.native(args[3]);
     assert.deepEqual(args,['--action','native-gate','--production-root',fs.realpathSync.native(folder),'--transaction','tx-test','--owner',KRM.owner,
       '--lease-id','lease-test','--native-action',action]);
   }

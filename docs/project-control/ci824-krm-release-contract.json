@@ -3,16 +3,16 @@
   "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
   "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
   "owner": "F｜M1 KRM Service Release",
-  "tooling_ref": "refs/heads/codex/g8l92-successor-tooling-v2",
+  "tooling_ref": "refs/heads/codex/ci824-g8l89-92-tooling-review-v1",
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
-    "release_ref": "refs/heads/codex/g8l92-storage-integrated",
-    "accepted_source_sha": "be5756c2637771e426cb5ea56ba815321301c708"
+    "release_ref": "refs/heads/codex/ci824-g8l89-92-integration-review-v1",
+    "accepted_source_sha": "1a8d7ec590bf2509a0d2020e92679481f334e7bb"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
-    "release_ref": "refs/heads/codex/g8l92-storage-native",
-    "accepted_source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
+    "release_ref": "refs/heads/codex/g8l89-teleport-native",
+    "accepted_source_sha": "b8d2a10373df72c9d9f79fa47bfbb540f8ad94e4",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -1482,7 +1482,7 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1_G8L92_STORAGE",
+    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1_G8L89_TELEPORT_G8L92_STORAGE",
     "predecessor": {
       "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260929_12",
       "bundle_sha256": "ADC81F7926E77F88C60235AB48B388E648EAFA0E74CED17092F926F3634A6CD0",
@@ -1796,8 +1796,8 @@
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
-    "release_ref": "refs/heads/codex/g8l92-storage-native",
+    "source_sha": "b8d2a10373df72c9d9f79fa47bfbb540f8ad94e4",
+    "release_ref": "refs/heads/codex/g8l89-teleport-native",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
       "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25",
@@ -2014,6 +2014,40 @@
           "storage-fixture-extracted.cpp",
           "storage-fixture-test.exe",
           "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-teleport-fixture.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-teleport-fixture.py",
+          "tools/pa-command-contract/test-teleport-fixture.cpp",
+          "src/map/teleport_test_fixture.hpp",
+          "src/map/test_fixture_atcommand.hpp"
+        ],
+        "output": "teleport-fixture",
+        "pass_marker": "TELEPORT_FIXTURE_CHECKS 21 FAILURES 0",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "teleport-fixture-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-teleport-receipts.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-teleport-receipts.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent_state.cpp"
+        ],
+        "output": "teleport-receipts",
+        "pass_marker": "TELEPORT_RECEIPTS checks=26 failed=0",
+        "artifacts": [
+          "result.json"
         ]
       }
     ],
