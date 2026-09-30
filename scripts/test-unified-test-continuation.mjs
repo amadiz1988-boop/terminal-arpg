@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {executeSpec} from './lib/unified-test/core.mjs';
 import {createAdapters} from './lib/unified-test/adapters.mjs';
@@ -8,6 +8,7 @@ import {hash} from './lib/unified-test/contracts.mjs';
 import {verifyTestReceipt,verifyAcceptanceReceipt,receiptDigest} from './lib/unified-test/receipt.mjs';
 import {loadReplay,correlateChain,classifyAttempts} from './lib/unified-test/evidence.mjs';
 import {classifyLiveAdmission,LIVE_FEATURES} from './lib/unified-test/admission.mjs';
+import {replayCaptured} from './lib/unified-test/replay.mjs';
 
 const root=resolve('.');await mkdir('.local/unified-test-tests',{recursive:true});
 const runRoot=await mkdtemp(resolve('.local/unified-test-tests/continuation-'));let serial=0;
@@ -77,6 +78,19 @@ test('extended replay binds first transition and metadata as well as events',asy
 test('version 1.0.0 historical replay remains readable',async()=>{
   const p=join(runRoot,'legacy.json'),events=[];await write(p,{schema:'ghost-island.test-replay.v1',specSha:'old',executorVersion:'1.0.0',events,digest:hash(events)});
   assert.equal((await loadReplay(p,{specSha:'old',executorVersion:'1.1.0',supportedExecutorVersions:['1.0.0','1.1.0']})).executorVersion,'1.0.0');
+});
+test('relocated Browser capture replays verified historical screenshots and rejects tampering',async()=>{
+  let captured;
+  const r=await run({createAdapters:()=>({UNIT:{layers:['L2'],operations:['observe'],async run(op,input,ctx){
+    captured=join(ctx.outDir,'unit.png');const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/gvcAAAAASUVORK5CYII=','base64');await writeFile(captured,bytes);
+    return {value:{ok:true},evidence:{CONTRACT_ASSERTION:true,SCREENSHOT:{path:captured,sha256:hash(bytes)}}};
+  }}})});
+  const source=r.CASES[0].EVIDENCE_PATHS.find(p=>p.path.endsWith('replay.json')).path,relocated=join(runRoot,'relocated');await mkdir(relocated);
+  await copyFile(source,join(relocated,'replay.json'));await copyFile(captured,join(relocated,'unit.png'));await writeFile(captured,'original path is no longer authoritative');
+  const replay=await replayCaptured(spec,join(relocated,'replay.json'),{root,outDir:join(runRoot,'relocated-replay')});
+  assert.equal(replay.RESULT,'PASS');assert.equal(replay.CASES[0].ATTEMPTS[0].EVIDENCE.SCREENSHOT.provenance,'HISTORICAL_CAPTURE');await verifyTestReceipt(replay.TEST_RECEIPT.path,{root});
+  await writeFile(join(relocated,'unit.png'),'tampered');
+  const bad=await replayCaptured(spec,join(relocated,'replay.json'),{root,outDir:join(runRoot,'tampered-replay')});assert.equal(bad.RESULT,'BLOCKED');assert.equal(bad.CASES[0].FAILURE_CODE,'REPLAY_SCREENSHOT_TAMPERED');
 });
 const released={pendingTransaction:null,leaseStatus:'RELEASED',drift:'CLOSED',nativeBinaryMatches:true,identities:[{logicalRole:'CI824_REFINE_TEST',accountId:2000165,characterId:150107,testFlag:true}],fixtureAncestry:{refine:true},credentials:{refine:true},platformTransportAdmitted:false};
 test('deployed identity alone cannot admit a platform mutation transport',()=>{
