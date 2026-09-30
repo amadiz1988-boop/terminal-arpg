@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-10-01 G8L-96 Safe Deployment Tooling V2，SOURCE ONLY
+
+固定 executor 與 release-data contract 已分離，共用 canonical KRM lease／journal／apply／finalize，
+新增 hash-bound manifest、product／transaction 分離投影、composite predecessor、唯讀 preflight 與 17 組隔離案例。
+Production adoption 維持阻擋，未取得 Production lease、未部署、未重啟 Native、未接管 F。
+契約與證據見 [G8L-96](project-control/g8l96-safe-deployment-v2.md) 與其 validation report。
+
 ## 2026-09-28 KRM 受控部署 executor，限隔離驗證
 
 沿用既有 deployment state、全域 lease、Native lifecycle 與 manifest-driven

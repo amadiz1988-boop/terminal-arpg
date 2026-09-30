@@ -946,6 +946,13 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
+  if(args.action==='v2-preflight') {
+    const {preflightRelease,fixedExecutorIdentity}=await import('./krm-release-data.mjs');
+    const input=key=>{check(args[key]&&sameHash(hash(args[key]),args[key+'-sha256']),'V2_INPUT_HASH_CHANGED');return read(args[key]);};
+    return {...preflightRelease({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),
+      candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256}),
+      evidence_scope:'OFFLINE_HASH_BOUND_SNAPSHOT',production_adoption:false};
+  }
   if(args.action?.startsWith('g95-')) {
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const {executeG95}=await import('./krm-web-only-executor.mjs');

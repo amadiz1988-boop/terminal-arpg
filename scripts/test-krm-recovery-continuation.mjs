@@ -19,6 +19,11 @@ const crash=name=>async point=>{if(point===name)throw Error('CRASH:'+name);};
 
 async function fixture(t,{addSql=false}={}) {
   const saved=structuredClone(KRM);
+  // Historical three-SQL predecessor fixture. The cases below explicitly add
+  // the fourth SQL and verify its uncertain/completed recovery; current KRM
+  // four-SQL coverage remains in the canonical executor/authority suites.
+  assert.equal(saved.sql.length,4);KRM.sql=structuredClone(saved.sql.slice(0,3));
+  KRM.assets.additional_paths=KRM.assets.additional_paths.filter(r=>!additions.includes(r.relative_path));
   t.after(()=>{for(const k of Object.keys(KRM))delete KRM[k];Object.assign(KRM,saved);});
   const oldComposite={assets:[['public/ro/fixture.png','image-new'],['public/ro/created.png','new-image']].map(([relative_path,bytes])=>
     ({relative_path,size:Buffer.byteLength(bytes),sha256:krmDigest(bytes),source_provenance:{kind:'ISOLATED_FIXTURE'}}))};
@@ -241,7 +246,8 @@ test('descendant blocks tampered '+kind+' before lease handoff',async t=>{
 
 test('new Combat build requires tests bound to status, mob and PA source',async t=>{
   await fixture(t,{addSql:true});
-  assert.throws(()=>assertKrmCombatBuildCoverage(KRM.native_build),/BUILD_REQUIRED/);
+  assertKrmCombatBuildCoverage(KRM.native_build);
+  assert.throws(()=>assertKrmCombatBuildCoverage({...KRM.native_build,combat_tests:[]}),/BUILD_REQUIRED/);
   const profile={combat_tests:['tools/test-combat.mjs'],focused_tests:[{test:'tools/test-combat.mjs',inputs:['src/map/status.cpp','src/map/mob.cpp']}]};
   assert.throws(()=>assertKrmCombatBuildCoverage(profile),/SOURCE_COVERAGE/);
   profile.focused_tests[0].inputs.push('src/map/persistent_agent.cpp');assertKrmCombatBuildCoverage(profile);

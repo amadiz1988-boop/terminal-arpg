@@ -108,7 +108,7 @@ export async function rolloverFixture({realPayload=false,terminal=false}={}) {
     f=fixture({rolloverPrecursor:true});await executeKrm({...f.opts,action:'apply'});
     if(terminal)await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
   } finally {KRM.sql=originalSql;}
-  f.calls.sql.push(0);f.sqlState.push('BEFORE');
+  if(originalSql.length===4){f.calls.sql.push(0);f.sqlState.push('BEFORE');}
   const oldOpts={...f.opts},oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+oldOpts.transactionId),
     oldJournal=read(at(oldTx,'journal.json')),oldBundle=read(at(oldTx,'bundle/bundle.json'));
   const dir=at(f.base,'successor');fs.mkdirSync(dir);

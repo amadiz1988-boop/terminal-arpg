@@ -52,7 +52,7 @@ function callPS(f, phase, extra = []) {
   const f = make();
   const result = await executeKrm({ ...f.opts, action: 'apply' });
   assert.equal(result.result, 'APPLIED_AWAITING_ACCEPTANCE');
-  assert.deepEqual(f.calls.sql, [1, 1, 1]); assert.equal(f.calls.native, 1);
+  assert.deepEqual(f.calls.sql, f.bundle.sql.map(() => 1)); assert.equal(f.calls.native, 1);
   assert.equal(f.calls.assets, 0); assert.equal(f.calls.web, 0);
   const receipts = [];
   for (const phase of ['assets', 'web']) {
@@ -72,7 +72,7 @@ function callPS(f, phase, extra = []) {
   }
   assert.equal((await executeKrm({ ...f.opts, action: 'resume' })).result, 'APPLIED_AWAITING_ACCEPTANCE');
   for (const [file, before] of receipts) assert.equal(hash(file), before);
-  assert.deepEqual(f.calls.sql, [1, 1, 1]); assert.equal(f.calls.native, 1);
+  assert.deepEqual(f.calls.sql, f.bundle.sql.map(() => 1)); assert.equal(f.calls.native, 1);
   checks.push('real-engine-gate-PS-assets-web-resume-no-replay');
 }
 {
@@ -92,7 +92,7 @@ function callPS(f, phase, extra = []) {
     else assert.equal(hash(at(f.root, row.path)), row.preimage_sha256);
   }
   await assert.rejects(executeKrm({ ...f.opts, action: 'resume' }), /KRM_AMBIGUOUS_STAGE_STOP_RECOVER:assets/);
-  assert.deepEqual(f.calls.sql, [1, 1, 1]); assert.equal(f.calls.native, 1);
+  assert.deepEqual(f.calls.sql, f.bundle.sql.map(() => 1)); assert.equal(f.calls.native, 1);
   checks.push('real-gate-PS-rollback-parent-stop-recover-no-replay');
 }
 {
