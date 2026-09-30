@@ -3,7 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {manifestDigest,validateHeader,validateFiles,expectedPayload} from '../ops/ro-stack/web-complete-manifest.mjs';
 import {KRM} from '../ops/ro-stack/krm-release-identity.mjs';
-import {readKrmAssetManifest} from '../ops/ro-stack/krm-private-asset-gate.mjs';
+import {readKrmPayloadAssetManifest} from '../ops/ro-stack/krm-private-asset-gate.mjs';
 
 export function withNativeCommit(original,nativeSha) {
   if(original.manifest_digest!==manifestDigest(original))throw Error('INPUT_MANIFEST_DIGEST_MISMATCH');
@@ -26,7 +26,7 @@ export function prepareCandidate({input,output}) {
   fs.writeFileSync(destination,JSON.stringify(candidate,null,2)+'\n',{flag:'wx'});
   const saved=JSON.parse(fs.readFileSync(destination,'utf8'));
   validateHeader(saved);
-  const assets=readKrmAssetManifest(saved.private_asset_checkout_root);
+  const assets=readKrmPayloadAssetManifest(saved.private_asset_checkout_root);
   const expected=expectedPayload(saved.candidate_root,saved.web_git_sha,assets);
   const verified=validateFiles(saved,{candidateRoot:saved.candidate_root,productionRoot:saved.production_root,expected});
   if(!before.equals(fs.readFileSync(input)))throw Error('INPUT_MANIFEST_CHANGED');

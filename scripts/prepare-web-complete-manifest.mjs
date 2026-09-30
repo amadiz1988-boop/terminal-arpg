@@ -5,7 +5,7 @@ import {boundedPath,digest,readJson} from '../ops/ro-stack/legacy-production-bas
 import {schema,expectedPayload,manifestDigest,admission,git,fail,validateHeader,legacyLauncherPath,legacyLauncherPreimageSha} from '../ops/ro-stack/web-complete-manifest.mjs';
 import { POST_DEBT } from '../ops/ro-stack/post-debt-successor-gate.mjs';
 import { KRM } from '../ops/ro-stack/krm-release-identity.mjs';
-import { readKrmAssetManifest } from '../ops/ro-stack/krm-private-asset-gate.mjs';
+import { readKrmPayloadAssetManifest } from '../ops/ro-stack/krm-private-asset-gate.mjs';
 const args=process.argv.slice(2),a=Object.fromEntries(args.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),args[i+1]]]:[]));
 try{
   const root=fs.realpathSync(a['candidate-root']),prod=fs.realpathSync(a['production-root']),out=path.resolve(a.output);
@@ -23,7 +23,7 @@ try{
     fail(git(root,'merge-base','--is-ancestor',POST_DEBT.webBefore,sha)==='','POST_DEBT_WEB_ANCESTRY_INVALID');
     fail(!a['first-evidence'] && !a['native-manifest'],'POST_DEBT_FIRST_PROMOTION_INPUT_FORBIDDEN');
   }
-  const assets=krm?readKrmAssetManifest(a['private-checkout']):readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
+  const assets=krm?readKrmPayloadAssetManifest(a['private-checkout']):readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,sha,assets,{audit:a.audit==='true'});
   if(a.audit==='true'){
     const missing=expected.paths.filter(p=>!fs.existsSync(boundedPath(root,p)));

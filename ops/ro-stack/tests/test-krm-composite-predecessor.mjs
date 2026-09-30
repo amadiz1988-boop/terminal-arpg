@@ -8,7 +8,7 @@ import { at,read,hash,writeNew,atomic,reference,STATE,verifyKrmFinalReceipt,pred
   verifyWebOverlayChain,webOverlayReferences } from '../krm-executor-contract.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
-import { KRM } from '../krm-release-identity.mjs';
+import { KRM,krmRetiredAssetPaths } from '../krm-release-identity.mjs';
 
 // G8L-89 composite predecessor: FINALIZED KRM base + Web-only overlay(s).
 const WEB='ops/ro-stack/dashboard/app.js';
@@ -265,6 +265,16 @@ test('live amendment bound to another overlay, a bad schema, or a missing source
   assert.throws(()=>runAmend(amendment({overlay_transaction_id:'X'})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
   assert.throws(()=>runAmend(amendment({schema_version:'v0'})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
   assert.throws(()=>runAmend(amendment({live_canonical_sha:'short'})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
+});
+test('payload asset view retires only the last overlay amendment login backgrounds',()=>{
+  const spec=removed=>({rollover:{predecessor:{web_overlays:[{transaction_id:'A'},
+    {transaction_id:'O',live_amendment:amendment({removed})}]}}});
+  assert.deepEqual(krmRetiredAssetPaths(spec([{path:JPG,predecessor_sha256:'5'.repeat(64)}])),[JPG]);
+  assert.deepEqual(krmRetiredAssetPaths({rollover:{predecessor:{web_overlays:[{transaction_id:'O'}]}}}),[]);
+  assert.deepEqual(krmRetiredAssetPaths({}),[]);
+  assert.throws(()=>krmRetiredAssetPaths(spec([{path:'public/ro/client/ui/other.png'}])),/KRM_RETIRED_ASSET_INVALID/);
+  assert.throws(()=>krmRetiredAssetPaths(spec([{path:JPG},{path:JPG}])),/KRM_RETIRED_ASSET_INVALID/);
+  assert.deepEqual(krmRetiredAssetPaths(),KRM.rollover?.predecessor?.web_overlays?.at(-1)?.live_amendment?.removed?.map(x=>x.path)||[]);
 });
 
 test('rollover over a composite predecessor with a live amendment continues at the next fence',async t=>{

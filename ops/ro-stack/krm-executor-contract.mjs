@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
-import { KRM,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
+import { KRM,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
@@ -128,7 +128,6 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
   }
   return {files:files.filter(r=>!removed.has(r.path)),last,absent,removed:[...removed]};
 }
-const LOGIN_BACKGROUND=/^public\/ro\/client\/ui\/(?:original\/login\/t_login\.jpg|login-background-0[0-9]\.png)$/;
 export function verifyLiveAmendment(a,rows,isLast,tx) {
   const paths=[...(a?.files||[]),...(a?.removed||[])].map(x=>String(x?.path).toLowerCase()).concat(
     (a?.untracked_removed||[]).map(x=>String(x).toLowerCase()));

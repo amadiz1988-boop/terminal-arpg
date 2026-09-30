@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { KRM, krmDigest, isPinnedKrmManifest } from './krm-release-identity.mjs';
+import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
 
@@ -20,6 +20,13 @@ export function readKrmAssetManifest(privateRoot) {
   check(isPinnedKrmManifest(manifest) && validateManifest(manifest) === KRM.assets.asset_tree_sha256,
     'KRM_ASSET_MANIFEST_INVALID');
   return manifest;
+}
+// Payload view of the pinned manifest: rows retired by the pinned composite
+// predecessor's live amendment are no longer part of the Web payload.
+export function readKrmPayloadAssetManifest(privateRoot, krm = KRM) {
+  const manifest = readKrmAssetManifest(privateRoot), retired = krmRetiredAssetPaths(krm);
+  check(retired.every(p => manifest.assets.some(row => row.relative_path === p)), 'KRM_RETIRED_ASSET_UNKNOWN');
+  return {...manifest, assets: manifest.assets.filter(row => !retired.includes(row.relative_path)), retired_assets: retired};
 }
 export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true}) {
   const a = KRM.assets;

@@ -116,7 +116,8 @@ export async function rolloverFixture({realPayload=false,terminal=false}={}) {
   const fixtureSpec=structuredClone(originalSpec);delete fixtureSpec.hub_package;
   // Scenario fixtures choose their own predecessor mode and asset additions.
   delete fixtureSpec.asset_additions;
-  const {terminal:_mode,final_receipt_sha256:_receipt,...basePredecessor}=originalSpec?.predecessor||{};
+  // Fixtures start from a bare KRM predecessor; composite tests add their own overlays.
+  const {terminal:_mode,final_receipt_sha256:_receipt,web_overlays:_overlays,...basePredecessor}=originalSpec?.predecessor||{};
   const configPath='ops/ro-stack/stack.config.psd1',launcher='ops/ro-stack/ro-stack.ps1';
   f.put(f.root,configPath,'@{ FeatureOverride = $true; Service = "old" }');
   for(const row of [...b.native,...b.sql,...b.files]) {

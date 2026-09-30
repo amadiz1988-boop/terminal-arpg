@@ -9,7 +9,7 @@ import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple} from './krm-release-identity.mjs';
-import {readKrmAssetManifest} from './krm-private-asset-gate.mjs';
+import {readKrmPayloadAssetManifest} from './krm-private-asset-gate.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
@@ -144,7 +144,7 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   const pkg=inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
     {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root});
   fail(assetReleaseErrors(authority.assets,pkg).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
-  const assetManifest=isKrm(m)?readKrmAssetManifest(m.private_asset_checkout_root):
+  const assetManifest=isKrm(m)?readKrmPayloadAssetManifest(m.private_asset_checkout_root):
     readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
   return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages}),assetPackage:pkg,manifest:m,eolProof};

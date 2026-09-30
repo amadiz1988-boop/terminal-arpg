@@ -22,6 +22,19 @@ export function krmAdditiveSqlRetention() {
 }
 export const isKrm = manifest => manifest?.promotion_mode === KRM.mode;
 export const krmAsset = p => KRM.assets.additional_paths.find(row => row.relative_path === p);
+// Only named login backgrounds may be retired by a sealed Web overlay amendment.
+export const KRM_RETIRABLE_LOGIN_BACKGROUND =
+  /^public\/ro\/client\/ui\/(?:original\/login\/t_login\.jpg|login-background-0[0-9]\.png)$/;
+// Private asset rows retired by the last overlay's live amendment of the pinned
+// composite predecessor. The pinned asset manifest itself is never edited.
+export function krmRetiredAssetPaths(krm = KRM) {
+  const overlays = krm.rollover?.predecessor?.web_overlays || [];
+  const removed = overlays.at(-1)?.live_amendment?.removed || [];
+  const paths = removed.map(x => x?.path);
+  if (!paths.every(p => typeof p === 'string' && KRM_RETIRABLE_LOGIN_BACKGROUND.test(p)) ||
+    new Set(paths).size !== paths.length) throw Error('KRM_RETIRED_ASSET_INVALID');
+  return paths;
+}
 export function isPinnedKrmManifest(manifest) {
   // The private publisher emits this exact UTF-8/LF JSON representation.
   return krmDigest(JSON.stringify(manifest, null, 2) + '\n') === KRM.assets.manifest_sha256;
