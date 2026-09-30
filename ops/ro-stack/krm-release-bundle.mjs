@@ -7,7 +7,8 @@ import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention } from './krm-re
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
-  TERMINAL_KEYS,predecessorLease,predecessorJournalStatus } from './krm-executor-contract.mjs';
+  TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
+  assertCompositeState } from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
@@ -170,9 +171,17 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
       return {path:relative,sha256:ref.sha256,original_path:ref.path};
     };
     const p=proof.predecessor;
+    const history=p.history.map(sealRef);
+    // Overlay refs are the same sealed history entries, never a second copy.
+    const sealedOverlay=ref=>{
+      const match=history.find(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+      check(match,'KRM_WEB_OVERLAY_NOT_SEALED');return match;
+    };
     const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
-      ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,p[k]?sealRef(p[k]):null])),history:p.history.map(sealRef),
+      ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,p[k]?sealRef(p[k]):null])),history,
       ...(p.terminal?{terminal:Object.fromEntries(TERMINAL_KEYS.map(k=>[k,sealRef(p.terminal[k])]))}:{}),
+      ...(p.web_overlays?{web_overlays:p.web_overlays.map(o=>({transaction_id:o.transaction_id,
+        ...Object.fromEntries(WEB_OVERLAY_KEYS.map(k=>[k,sealedOverlay(o[k])]))}))}:{}),
       ...(p.aborted_lineage?{aborted_lineage:p.aborted_lineage}: {})};
     recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
       ...(hubPackage?{hub_package:hubPackage}:{}),
@@ -215,7 +224,7 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     sameHash(b.baseline.sha256,b.baseline_sha256) && equal(proof.rollback_plan,b.rollback) &&
     (b.predecessor ? (b.predecessor.terminal
       ? state.production_drift==='CLOSED' && state.pending_krm_transaction===null && state.deployment_lease==='RELEASED' &&
-        state.current_deploy_id===b.predecessor.transaction_id
+        state.current_deploy_id===(webOverlays(b.predecessor).at(-1)?.transaction_id||b.predecessor.transaction_id)
       : state.production_drift==='OPEN' && state.pending_krm_transaction===(b.predecessor.aborted_lineage?.at(-1)?.transaction_id||b.predecessor.transaction_id)) &&
       proof.entry==='GOVERNED_PREDECESSOR_ROLLOVER' :
       state.production_drift==='CLOSED' && state.current_web_git_sha===KRM.baseline.web_sha &&
@@ -259,6 +268,19 @@ export function verifyBundle(file,sha256,root,testMode=false) {
     const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
     check((b.sql_adoption_count??3)===old.sql.length && old.sql.every((r,i)=>equal(r,b.sql[i])) &&
       b.sql.length>=old.sql.length && b.sql.length<=4,'KRM_SQL_SUPERSET_INVALID');
+    const sealedOverlays=webOverlays(p),boundOverlays=proof.predecessor?.web_overlays||[];
+    check(equal(sealedOverlays.map(o=>o.transaction_id),(spec.web_overlays||[]).map(o=>o.transaction_id)) &&
+      equal(sealedOverlays.map(o=>o.transaction_id),boundOverlays.map(o=>o.transaction_id)),'KRM_WEB_OVERLAY_NOT_AUTHORIZED');
+    for(const [i,o] of sealedOverlays.entries())for(const k of WEB_OVERLAY_KEYS) {
+      const ref=o[k],bound=boundOverlays[i][k];
+      check(ref?.original_path && ref.original_path===bound?.path && sameHash(ref.sha256,bound.sha256) &&
+        p.history.some(h=>h.path===ref.path && h.original_path===ref.original_path && sameHash(h.sha256,ref.sha256)),
+        'KRM_WEB_OVERLAY_BINDING_INVALID');
+    }
+    if(sealedOverlays.length) {
+      const {chain}=effectivePredecessor(b,dir,old,l);
+      assertCompositeState(null,state,{chain,baseRelease:old.release,scan:false});
+    }
     check(equal(inspectRolloverAssetDelta(old.files,b.files),b.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
     if(b.asset_delta) {
       check(b.asset_component && equal(proof.asset_delta,b.asset_delta),'KRM_ASSET_COMPONENT_REQUIRED');

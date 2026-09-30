@@ -32,6 +32,114 @@ export function predecessorLease(p,dir) {
 }
 export const predecessorOriginalLease=(p,dir)=>p.terminal?(predecessorLease(p,dir),null):verifyReference(dir,p.lease);
 export const predecessorJournalStatus=p=>p.terminal?'FINALIZED':'APPLIED';
+
+// Composite predecessor (G8L-89): a FINALIZED KRM base followed by Web-only
+// overlays that promoted without a KRM journal. Each overlay is admitted only
+// from its own durable, hash-bound receipts; no journal is ever synthesized.
+// Every overlay consumed one fencing generation, so the next successor fence
+// continues after the last overlay rather than after the KRM base lease.
+export const WEB_OVERLAY_SCHEMAS=Object.freeze(['web-only-login-final-v1']);
+export const WEB_OVERLAY_KEYS=Object.freeze(['final_receipt','closed','lease_released','dashboard_receipt']);
+export const webOverlays=p=>p?.web_overlays||[];
+export const predecessorNextFence=(p,lease)=>(lease?.fencing_generation??0)+webOverlays(p).length+1;
+const OVERLAY_RECEIPT_FILES={final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'};
+const DASHBOARD_RECEIPT=/^\.local\/ro-stack\/dashboard\/deploy-receipts\/manifest-[a-f0-9]{32}\/deploy-receipt\.json$/;
+const TERMINAL_JOURNAL_STATUSES=['APPLIED','FINALIZED','ABORTED'];
+const origin=ref=>ref?.original_path??ref?.path;
+// Overlay evidence refs as the transaction directory lays them out on disk.
+export function webOverlayReferences(root,transactionId) {
+  const tx='.local/ro-stack/krm-transactions/'+transactionId+'/';
+  check(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(transactionId||''),'KRM_WEB_OVERLAY_INVALID');
+  const refs=Object.fromEntries(Object.entries(OVERLAY_RECEIPT_FILES).map(([k,f])=>{
+    check(fs.existsSync(at(root,tx+f)),'KRM_WEB_OVERLAY_RECEIPT_MISSING:'+k);return [k,reference(root,at(root,tx+f))];}));
+  const dashboard=read(at(root,refs.final_receipt.path)).dashboard_deploy_receipt;
+  check(typeof dashboard==='string' && DASHBOARD_RECEIPT.test(dashboard) && fs.existsSync(at(root,dashboard)),
+    'KRM_WEB_OVERLAY_RECEIPT_MISSING:dashboard_receipt');
+  return {transaction_id:transactionId,...refs,dashboard_receipt:reference(root,at(root,dashboard))};
+}
+// Validate the ordered overlay chain against the contract spec. load(ref) must
+// return hash-verified JSON. Returns the effective predecessor Web rows (base
+// bundle rows with each overlay's promoted bytes) and the last overlay identity.
+export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseFence,baseFiles}) {
+  const expected=spec?.web_overlays||[];
+  check(Array.isArray(expected) && Array.isArray(overlays) && overlays.length>0 && overlays.length===expected.length,
+    'KRM_WEB_OVERLAY_NOT_AUTHORIZED');
+  const files=baseFiles.map(r=>({...r})),byPath=new Map(files.map(r=>[r.path,r])),seen=new Set([base]);
+  let previous=base,fence=baseFence,last=null;
+  for(const [i,o] of overlays.entries()) {
+    const tx=o?.transaction_id,dir='.local/ro-stack/krm-transactions/'+tx+'/';
+    check(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(tx||'') && !seen.has(tx) && tx===expected[i].transaction_id &&
+      WEB_OVERLAY_KEYS.every(k=>o[k]?.path && /^[a-f0-9]{64}$/i.test(o[k].sha256||'')) &&
+      sameHash(o.final_receipt.sha256,expected[i].final_receipt_sha256) &&
+      Object.entries(OVERLAY_RECEIPT_FILES).every(([k,f])=>origin(o[k])===dir+f) &&
+      DASHBOARD_RECEIPT.test(origin(o.dashboard_receipt)||''),'KRM_WEB_OVERLAY_NOT_AUTHORIZED');
+    seen.add(tx);
+    const r=load(o.final_receipt),closed=load(o.closed),released=load(o.lease_released),d=load(o.dashboard_receipt);
+    check(WEB_OVERLAY_SCHEMAS.includes(r.schema_version),'KRM_WEB_OVERLAY_UNRECOGNIZED');
+    const rows=Array.isArray(r.files)?r.files:[];
+    check(r.transaction_id===tx && r.deploy_id===tx && r.result==='PROMOTED' && r.predecessor===previous &&
+      r.web_changed===true && r.native_changed===false && r.native_restart===false && r.assets_changed===false &&
+      r.sql_changed===false && r.config_changed===false && /^[a-f0-9]{40}$/.test(r.web_git_sha||'') &&
+      r.native_git_sha===baseRelease.native_sha && r.asset_git_sha===baseRelease.asset_sha &&
+      r.fencing_generation===fence+1 && r.health==='PASS' && r.openkore_runtime_count===0 &&
+      r.live_acceptance_results?.pass===true && typeof r.lease_id==='string' && r.lease_id.length>0 &&
+      origin(o.dashboard_receipt)===r.dashboard_deploy_receipt && rows.length>0 &&
+      new Set(rows.map(x=>String(x.path).toLowerCase())).size===rows.length,'KRM_WEB_OVERLAY_RECEIPT_INVALID');
+    check(closed.transaction_id===tx && closed.status==='CLOSED' && released.transaction_id===tx &&
+      released.lease_id===r.lease_id && sameHash(released.final_receipt_sha256,o.final_receipt.sha256),
+      'KRM_WEB_OVERLAY_TERMINAL_INVALID');
+    check(d.result==='CANDIDATE_ACTIVE' && d.final_state==='CANDIDATE_ACTIVE' && d.mode==='DEPLOY' && d.test_mode===false &&
+      d.candidate_commit===r.web_git_sha && d.web_git_sha===r.web_git_sha && d.native_git_sha===baseRelease.native_sha &&
+      d.rollback_performed===false && equal(d.native_pids_before,d.native_pids_after) && d.owner_task_id===r.owner_task_id &&
+      Array.isArray(d.files) && d.files.length===rows.length && equal([...(d.files_changed||[])].sort(),rows.map(x=>x.path).sort()),
+      'KRM_WEB_OVERLAY_DEPLOY_RECEIPT_INVALID');
+    for(const row of rows) {
+      const current=byPath.get(row.path),deployed=d.files.find(x=>x.path===row.path);
+      // An overlay may only replace existing player Web rows, and must have
+      // replaced exactly the bytes the predecessor chain left in Production.
+      check(current && current.source_class!=='PRIVATE_ASSET_RELEASE' && String(row.path).startsWith('ops/ro-stack/dashboard/') &&
+        /^[a-f0-9]{64}$/i.test(row.sha256||'') &&
+        deployed && sameHash(deployed.candidate_sha256,row.sha256) &&
+        sameHash(deployed.production_preimage_sha256,current.sha256),'KRM_WEB_OVERLAY_FILE_CHAIN_INVALID:'+row.path);
+      current.sha256=row.sha256.toUpperCase();
+    }
+    previous=tx;fence=r.fencing_generation;
+    last={transaction_id:tx,web_sha:r.web_git_sha,fence,final_receipt:{path:dir+'final-receipt.json',sha256:o.final_receipt.sha256}};
+  }
+  return {files,last};
+}
+// Current durable deployment state must be exactly the last overlay on top of
+// the KRM base identity, with no shared lease, pending successor or live journal.
+export function assertCompositeState(root,state,{chain,baseRelease,self=null,scan=true}) {
+  const l=chain.last;
+  check(state.production_drift==='CLOSED' && state.deployment_lease==='RELEASED' && state.pending_krm_transaction===null &&
+    state.deployment_disposition==='PROMOTED' && state.current_deploy_id===l.transaction_id &&
+    state.last_deploy_receipt===l.final_receipt.path && sameHash(state.last_deploy_receipt_sha256,l.final_receipt.sha256) &&
+    state.fencing_generation===l.fence && state.current_web_git_sha===l.web_sha &&
+    state.current_native_git_sha===baseRelease.native_sha && state.current_asset_git_sha===baseRelease.asset_sha,
+    'KRM_COMPOSITE_PREDECESSOR_STATE_CHANGED');
+  if(scan)assertNoLiveTransaction(root,self);
+}
+export function assertNoLiveTransaction(root,self=null) {
+  const skip=new Set([self].flat().filter(Boolean));
+  const dir=at(root,'.local/ro-stack/krm-transactions');
+  for(const name of fs.existsSync(dir)?fs.readdirSync(dir).sort():[]) {
+    if(skip.has(name) || !fs.lstatSync(path.join(dir,name)).isDirectory())continue;
+    const tx=path.join(dir,name),journal=path.join(tx,'journal.json');
+    check(!fs.existsSync(path.join(tx,'executor.lock.json')),'KRM_COMPOSITE_FOREIGN_EXECUTOR:'+name);
+    if(fs.existsSync(journal))check(TERMINAL_JOURNAL_STATUSES.includes(read(journal).status),'KRM_COMPOSITE_ACTIVE_JOURNAL:'+name);
+    else check(!fs.existsSync(path.join(tx,'handoff.intent.json')),'KRM_COMPOSITE_FOREIGN_HANDOFF_INTENT:'+name);
+  }
+}
+// Effective predecessor Web rows for any caller holding the sealed bundle.
+export function effectivePredecessor(bundle,dir,oldBundle,lease) {
+  const p=bundle.predecessor;
+  if(!webOverlays(p).length)return {files:oldBundle.files,chain:null};
+  check(p.terminal && !p.aborted_lineage,'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
+  const chain=verifyWebOverlayChain({spec:KRM.rollover?.predecessor,overlays:p.web_overlays,load:ref=>verifyReference(dir,ref),
+    base:p.transaction_id,baseRelease:oldBundle.release,baseFence:lease.fencing_generation??0,baseFiles:oldBundle.files});
+  return {files:chain.files,chain};
+}
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
 export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
   ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT':
@@ -245,7 +353,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
       lease.transaction_id===p.transaction_id && lease.owner_task_id===KRM.owner && sameHash(lease.bundle_sha256,p.bundle_sha256) &&
       (!chainLease || lease.lease_id===chainLease),'KRM_ADOPTED_JOURNAL_INVALID');
     chainLease=lease.lease_id;
-    if(youngerGeneration!==undefined)check(youngerGeneration===(controlLease.fencing_generation??0)+1,'KRM_ADOPTION_CHAIN_FENCE_INVALID');
+    if(youngerGeneration!==undefined)check(youngerGeneration===predecessorNextFence(p,controlLease),'KRM_ADOPTION_CHAIN_FENCE_INVALID');
     youngerGeneration=lease.fencing_generation??0;
     check(reuse?.reused_from?.transaction_id===p.transaction_id && sameHash(reuse.reused_from.bundle_sha256,p.bundle_sha256) &&
       equal(reuse.reused_from.receipt,j.stages[stage]),'KRM_ADOPTION_IDENTITY_INVALID');
@@ -348,7 +456,7 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
     const h=verifyReference(root,receipt.handoff),intent=verifyReference(root,h.intent),old=predecessorLease(bundle.predecessor,bundleRoot);
     check(h.transaction_id===receipt.transaction_id && h.lease_id===receipt.lease_id && h.lease_id===old.lease_id &&
       sameHash(h.bundle_sha256,receipt.bundle.sha256) && sameHash(h.config_identity_sha256,bundle.config_identity_sha256) &&
-      h.fencing_generation===receipt.fencing_generation && h.fencing_generation===(old.fencing_generation??0)+1 &&
+      h.fencing_generation===receipt.fencing_generation && h.fencing_generation===predecessorNextFence(bundle.predecessor,old) &&
       equal(intent.original.lease,predecessorOriginalLease(bundle.predecessor,bundleRoot)) &&
       intent.next.lease.transaction_id===receipt.transaction_id &&
       intent.next.lease.fencing_generation===h.fencing_generation,'KRM_TERMINAL_HANDOFF_INVALID');

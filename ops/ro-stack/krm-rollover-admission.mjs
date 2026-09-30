@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { KRM,krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
-  verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease } from './krm-executor-contract.mjs';
+  verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
+  webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS } from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
@@ -136,7 +137,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     check(equal(complete.intent,j.handoff) && equal(intent.next.lease,lease) &&
       equal(intent.original.lease,predecessorOriginalLease(b.predecessor,base)) &&
       complete.transaction_id===transactionId && complete.lease_id===lease.lease_id && sameHash(complete.bundle_sha256,bundleHash) &&
-      complete.fencing_generation===lease.fencing_generation && lease.fencing_generation===(priorLease.fencing_generation??0)+1 &&
+      complete.fencing_generation===lease.fencing_generation && lease.fencing_generation===predecessorNextFence(b.predecessor,priorLease) &&
       sameHash(complete.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_HANDOFF_INVALID');
   }
   const failures=at(root,tx+'/failures');
@@ -160,13 +161,15 @@ export function inspectRolloverPredecessor(root,manifest) {
   const b=read(bundleFile),base=path.dirname(bundleFile);
   const terminal=spec.terminal==='FINALIZED';
   check(['APPLIED','FINALIZED'].includes(spec.terminal??'APPLIED'),'KRM_ROLLOVER_AUTHORITY_REQUIRED');
+  const overlaySpec=spec.web_overlays||[];
+  check(Array.isArray(overlaySpec) && (!overlaySpec.length || terminal),'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
   check(j.status===(terminal?'FINALIZED':'APPLIED') && j.revision===spec.journal_revision && j.transaction_id===spec.transaction_id &&
     j.owner_task_id===KRM.owner && sameHash(j.bundle_sha256,spec.bundle_sha256) &&
     equal(b.release,spec.release),'KRM_PREDECESSOR_NOT_APPLIED');
   const terminalFiles={final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'};
   if(!terminal)for(const p of Object.values(terminalFiles))
     check(!fs.existsSync(at(root,tx+'/'+p)),'KRM_PREDECESSOR_ALREADY_TERMINAL');
-  let lease,pending,state,aborted=null,terminalRefs=null;
+  let lease,pending,state,aborted=null,terminalRefs=null,overlays=null,chain=null;
   if(terminal) {
     // Successor after a FINALIZED predecessor: no shared lease or pending may
     // exist, and the promoted state must still be exactly that predecessor.
@@ -177,7 +180,15 @@ export function inspectRolloverPredecessor(root,manifest) {
       journal:reference(root,journalFile),terminal:terminalRefs},root);
     state=read(at(root,STATE));
     const receipt=read(at(root,terminalRefs.final_receipt.path));
-    check(lease.lease_id===spec.lease_id && equal(receipt.release,spec.release) &&
+    check(lease.lease_id===spec.lease_id && equal(receipt.release,spec.release),'KRM_TERMINAL_PREDECESSOR_STATE_CHANGED');
+    if(overlaySpec.length) {
+      // Composite predecessor: the KRM base stays FINALIZED; Production now
+      // carries its Web-only overlays, each proven by its own durable receipts.
+      overlays=overlaySpec.map(o=>webOverlayReferences(root,o.transaction_id));
+      chain=verifyWebOverlayChain({spec,overlays,load:ref=>verifyReference(root,ref),base:spec.transaction_id,
+        baseRelease:spec.release,baseFence:lease.fencing_generation??0,baseFiles:b.files});
+      assertCompositeState(root,state,{chain,baseRelease:spec.release});
+    } else check(
       state.production_drift==='CLOSED' && state.deployment_lease==='RELEASED' && state.pending_krm_transaction===null &&
       state.deployment_disposition==='PROMOTED' && state.current_deploy_id===spec.transaction_id &&
       state.last_deploy_receipt===terminalRefs.final_receipt.path &&
@@ -203,14 +214,23 @@ export function inspectRolloverPredecessor(root,manifest) {
   check(previousManifest.files.length===b.files.length && b.files.every(r=>previousManifest.files.some(x=>x.path===r.path &&
     sameHash(x.sha256,r.sha256))),'KRM_PREDECESSOR_PAYLOAD_BINDING_INVALID');
   const byPath=new Map(manifest.files.map(r=>[r.path,r]));
-  check(byPath.size===manifest.files.length && b.files.every(r=>sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
+  const productionFiles=chain?chain.files:b.files;
+  check(byPath.size===manifest.files.length && productionFiles.every(r=>sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
-  assertFiles(root,[...b.native,...b.files,...(b.config||[])]);
+  assertFiles(root,[...b.native,...productionFiles,...(b.config||[])]);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
   history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id));
   if(terminal) {
     const acceptance=at(root,tx+'/acceptance.json');
     if(fs.existsSync(acceptance))history.push(reference(root,acceptance));
+  }
+  // Overlay receipts join the sealed history so every consumer re-verifies them.
+  if(overlays)for(const o of overlays) {
+    history.push(...WEB_OVERLAY_KEYS.map(k=>o[k]));
+    for(const name of ['acceptance.json','login-select-canonical.json']) {
+      const file=at(root,'.local/ro-stack/krm-transactions/'+o.transaction_id+'/'+name);
+      if(fs.existsSync(file))history.push(reference(root,file));
+    }
   }
   if(aborted)history.push(...aborted.history);
   if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
@@ -231,6 +251,7 @@ export function inspectRolloverPredecessor(root,manifest) {
     journal:reference(root,journalFile),
     lease:terminal?null:reference(root,at(root,KRM_LEASE)),pending:terminal?null:reference(root,at(root,KRM_PENDING)),
     state:reference(root,at(root,STATE)),history,...(terminal?{terminal:terminalRefs}:{}),
+    ...(overlays?{web_overlays:overlays}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true};
 }
