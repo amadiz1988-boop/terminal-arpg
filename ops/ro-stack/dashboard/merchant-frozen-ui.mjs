@@ -43,9 +43,15 @@ export function merchantSurface(controller) {
       return line;
     }));updateTotal();bagWindow.render();bagWindow.frame.querySelector('.town-service-foot').textContent=`道具 ${bag.length} 種`;
   };
-  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?'':'none';quantities.clear();paintRows();});
-  const categories=create('div','ro-subtabs');categories.setAttribute('aria-label','商品分類');
-  categories.style.flexShrink='0';categories.style.maxWidth='100%';
+  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});
+  // Reuse the shop's existing brown tab component. Desktop shows all nine in a 3x3 grid;
+  // the fixed-height mobile host keeps one swipeable row so the item list stays usable.
+  const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 520px)').matches;
+  const stripLayout=()=>narrow()?'flex':'grid';
+  const categories=create('div','ro-subtabs town-service-tabs');categories.setAttribute('role','tablist');categories.setAttribute('aria-label','商品分類');
+  // Long categories must shrink the item list, never the Buy/Sell tabs.
+  tabbar.style.flexShrink='0';
+  Object.assign(categories.style,{gridTemplateColumns:'repeat(3,minmax(0,1fr))',flexShrink:'0',maxWidth:'100%'});
   const retry=create('button','','重試分類');retry.type='button';retry.hidden=true;
   retry.addEventListener('click',()=>void (controller.scopeKey?controller.selectCategory(controller.category):controller.refresh()).catch(()=>{}));
   frame.append(tabbar,categories,list,foot,notice,retry);scene.append(frame,bagWindow.frame);
@@ -66,16 +72,30 @@ export function merchantSurface(controller) {
     else if(!shop)notice.textContent=snapshot.shops?.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
     confirm.disabled=pending()||loading()||Boolean(controller.categoryError)||!shop;
     for(const t of tabbar.children)t.disabled=pending();
-    categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?'':'none';
+    const compact=narrow();
+    categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';
+    Object.assign(categories.style,compact?{overflowX:'auto',overflowY:'hidden',contain:''}:{overflow:'visible',contain:'none'});
     categories.replaceChildren(...(snapshot?.categories??[]).map(category=>{
-      const button=create('button',controller.category===category.id?'active':'',`${category.label} (${category.count})`);button.type='button';
-      button.dataset.category=category.id;button.setAttribute('aria-pressed',String(controller.category===category.id));
+      const selected=controller.category===category.id;
+      const button=create('button',selected?'active':'',category.label);button.type='button';
+      const count=create('small','',` ${category.count}`);count.style.fontSize='10px';button.append(count);
+      Object.assign(button.style,compact?{flex:'0 0 auto',minHeight:'30px',padding:'3px 10px',fontSize:'12px',whiteSpace:'nowrap'}
+        :{minWidth:'0',minHeight:'28px',padding:'3px 2px',fontSize:'11px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});
+      button.dataset.category=category.id;button.setAttribute('role','tab');button.setAttribute('aria-selected',String(selected));
+      button.title=`${category.label}（${category.count} 項）`;
       button.disabled=pending()||controller.stateLoading;
       button.addEventListener('click',()=>{quantities.clear();updateTotal();void controller.selectCategory(category.id);});
       return button;
     }));
     if(state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;merchantCheer(film);}
     paintRows();
+    if(compact&&mode==='buy'){
+      // Keep the selected tab visible in the swipe row without moving the page.
+      const active=categories.querySelector('[aria-selected="true"]');
+      if(active){const left=active.offsetLeft-categories.offsetLeft,right=left+active.offsetWidth;
+        if(left<categories.scrollLeft)categories.scrollLeft=left;
+        else if(right>categories.scrollLeft+categories.clientWidth)categories.scrollLeft=right-categories.clientWidth;}
+    }
   };
   confirm.addEventListener('click',()=>{
     if(pending()||loading()||controller.categoryError||!shop)return;

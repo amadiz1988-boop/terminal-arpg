@@ -79,7 +79,7 @@ try {
     await config({ delay: { category: 'weapons', ms: 350 } });
     await category('weapons').click(); await category('consumables').click(); await settled();
     await page.waitForTimeout(450);
-    assert.equal(await rows.count(), 15); assert.equal(await category('consumables').getAttribute('aria-pressed'), 'true');
+    assert.equal(await rows.count(), 15); assert.equal(await category('consumables').getAttribute('aria-selected'), 'true');
     const weaponsCount = count('weapons'); await select('weapons'); assert.equal(count('weapons'), weaponsCount);
     cases.push('FAST_SWITCH_OUT_OF_ORDER_CACHE');
     // Use one real character identity with distinct synthetic auth sessions.
@@ -93,17 +93,26 @@ try {
     assert.equal(await page.evaluate(() => window.fixture.controller.cache.size), 0);
     await page.locator('#open').click(); await settled(); assert.equal(count('popular'), 4);
     cases.push('LOGOUT_CLEAR');
+    await select('misc'); assert.equal(await rows.count(), 55);
     const layout = await page.evaluate(() => {
       const frame = document.querySelector('.shop-scene > .town-service-window'), r = frame.getBoundingClientRect();
-      const category = document.querySelector('[aria-label="商品分類"]').getBoundingClientRect();
+      const strip = document.querySelector('[aria-label="商品分類"]'), category = strip.getBoundingClientRect();
+      const buttons = [...strip.querySelectorAll('[data-category]')].map(b => b.getBoundingClientRect());
       return { viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth,
         frameLeft: r.left, frameRight: r.right, categoryRight: category.right, categoryHeight: category.height,
+        clippedCategories: buttons.filter(b => b.left < category.left - 1 || b.right > category.right + 1).length,
+        truncatedLabels: [...strip.querySelectorAll('[data-category]')].filter(b => b.scrollWidth > b.clientWidth + 1).length,
+        selectedVisible: (() => { const a = strip.querySelector('[aria-selected="true"]').getBoundingClientRect();
+          return a.left >= category.left - 1 && a.right <= category.right + 1; })(),
+        categoryRows: new Set(buttons.map(b => Math.round(b.top))).size,
         listHeight: document.querySelector('.town-service-trade-list').getBoundingClientRect().height,
         rows: document.querySelectorAll('.town-service-trade-row').length };
     });
     assert.ok(layout.scrollWidth <= device.width + 1, JSON.stringify(layout));
     assert.ok(layout.frameLeft >= 0 && layout.frameRight <= device.width + 1, JSON.stringify(layout));
-    assert.ok(layout.categoryHeight <= 50 && layout.listHeight >= 100, JSON.stringify(layout));
+    if (device.name === 'desktop') assert.ok(layout.clippedCategories === 0 && layout.categoryRows === 3 && layout.truncatedLabels === 0, JSON.stringify(layout));
+    else assert.ok(layout.categoryRows === 1 && layout.categoryHeight <= 40, JSON.stringify(layout));
+    assert.ok(layout.selectedVisible && layout.listHeight >= 100, JSON.stringify(layout));
     assert.deepEqual(errors, []);
     assert.ok(metrics().every(r => r.buyRows <= 106));
     await page.screenshot({ path: join(output, `${device.name}.png`), fullPage: true });
