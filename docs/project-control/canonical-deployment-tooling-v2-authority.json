@@ -1,0 +1,65 @@
+{
+  "schema_version": "canonical-deployment-authority-v2",
+  "status": "ACTIVE",
+  "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+  "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
+  "tooling_sha": "1dd1df6fe7c5a2c2adccd141d886e288defa367f",
+  "executor_schema": "krm-fixed-executor-v2",
+  "release_manifest_schema": "krm-release-data-v2",
+  "release_admissions": {},
+  "workline": "G8L-96",
+  "decision": "ADOPT_AS_MANDATORY_DEPLOYMENT_ENTRY",
+  "authorization": "USER_CANONICAL_CUTOVER_INSTRUCTION",
+  "created_at": "2026-09-30T17:24:39.556756+00:00",
+  "lineage": {
+    "g95_accepted_base_sha": "4827769a1244580439ee8cba22adf0c3efe3766c",
+    "g8l96_original_remote_sha": "8cffdde31537c7c20817527e4edc7be1f582340e",
+    "integration": "SEMANTIC_MERGE_PRESERVING_BOTH_PARENTS"
+  },
+  "evolution_model": "VERSIONED / CONTROLLED",
+  "self_modifying_executor": "FORBIDDEN",
+  "evolution_requirements": [
+    "SCHEMA_VALIDATOR_POLICY_FIRST",
+    "DATA_ONLY_WHEN_SUPPORTED",
+    "BOUNDED_VERSIONED_EXTENSION_WHEN_REQUIRED",
+    "EXACT_SHA",
+    "COMPATIBILITY_AND_MIGRATION_PLAN",
+    "ISOLATED_AND_FULL_REGRESSION",
+    "PROJECT_CONTROL_ACCEPTANCE",
+    "CANONICAL_CUTOVER_RECEIPT",
+    "RETAIN_HISTORICAL_RECEIPT_READERS",
+    "NO_ACTIVE_V2_TRANSACTION_DEPENDING_ON_PREVIOUS_TOOL_SHA"
+  ],
+  "receipt_identity_fields": [
+    "EXECUTOR_SCHEMA",
+    "EXECUTOR_SHA",
+    "RELEASE_MANIFEST_SCHEMA",
+    "RELEASE_MANIFEST_DIGEST"
+  ],
+  "source_validation": {
+    "report": "docs/project-control/g8l96-canonical-cutover-validation.md",
+    "report_sha256": "23F7EE90CF4FC7B741B04045F80724AA22E725389AA498C5E151AD566B0A1BC1",
+    "node_tests": 797,
+    "node_failures": 0,
+    "node_skipped": 0,
+    "acceptance_17": 17,
+    "cutover_cases": 41,
+    "powershell_krm_checks": 45,
+    "python_builder_checks": 33,
+    "g95_guard": "PASS_UNCHANGED_4827769A_SEMANTICS",
+    "g95_suite": "PASS_IN_FULL_NODE",
+    "manifest_checks": 84,
+    "debug_tool_check": "PASS sha256:1a446a2c04a8548c",
+    "evidence_index_sha256": "1F633C6078577849149561671439BFE95D6B40D2F1214C4C1A64946B05229F7D"
+  },
+  "certification": {
+    "status": "NOT_RUN",
+    "release_id": null,
+    "reason": "ACTIVE_G95_RELEASE_OWNER_AND_NO_NEXT_ADMITTED_RELEASE",
+    "canonical_adoption_done": false,
+    "production_touched_by_g8l96": false,
+    "lease_acquired_by_g8l96": false,
+    "project_control_acceptance": "PENDING"
+  },
+  "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED"
+}
