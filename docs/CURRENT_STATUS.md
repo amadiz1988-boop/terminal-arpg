@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 observability adoption readiness
+
+指定 f94c9bc checkpoint 已原樣發布。14 種 trigger simulation、incident-bundle-v1、G8L-97 replay adapter、bounded backup inventory 與 [導入方案](project-control/g8l31-observability-adoption-plan.md) 已完成 source 驗證；受影響回歸 104/104 PASS。正式安裝未就緒：容量、異地備份目的端、隔離 restore 環境與 PC 准入待決。Production 僅唯讀，未安裝、未取得 lease、未重啟。
+
 ## 2026-10-01 G8L-31 Unified incident source prototype
 
 Research/inventory and source-only read-only incident bundle: [research](project-control/unified-observability-incident-research.md), [return and evidence limits](project-control/unified-observability-incident-status.md). Source review candidate; no installation, Production mutation, lease or restart.

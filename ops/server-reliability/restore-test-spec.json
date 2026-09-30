@@ -1,0 +1,74 @@
+{
+  "schema": "restore-test-spec-v1",
+  "TEST_ID": "G8L31-ISOLATED-RESTORE",
+  "STATUS": "NOT_RUN",
+  "EXECUTOR": "G8L-97 existing executor after explicit isolated-environment admission",
+  "PRODUCTION_MUTATION": false,
+  "PRECONDITIONS": [
+    "PC-approved isolated host/VM and storage, no canonical endpoints or copied live secrets",
+    "Exact backup/snapshot digest, database version and schema allowlist",
+    "Explicit temporary DB identity and port bound inside isolated environment",
+    "Encryption key retrieved from approved custodian, never logged",
+    "No Production or second gameplay runtime; no destructive restore",
+    "Space >= uncompressed backup plus DB working space plus temporary extraction and safety margin"
+  ],
+  "INPUTS": [
+    "BACKUP_ID",
+    "BACKUP_SHA256",
+    "SNAPSHOT_ID",
+    "ENGINE_VERSION",
+    "SCHEMA_MANIFEST",
+    "TABLE_ENGINE_INVENTORY",
+    "KNOWN_QUERY_BASELINE",
+    "EXPECTED_FILE_MANIFEST",
+    "APPROVED_ISOLATION_RECEIPT"
+  ],
+  "STEPS": [
+    {
+      "id": "verify",
+      "action": "verify repository read-data and exact artifact digest",
+      "assert": "mismatch blocks"
+    },
+    {
+      "id": "restore-files",
+      "action": "restic restore exact snapshot into approved empty isolated target",
+      "assert": "path fencing and file hashes match"
+    },
+    {
+      "id": "restore-db",
+      "action": "import logical dump into isolated matching-version MariaDB",
+      "assert": "import exits success and schema version matches"
+    },
+    {
+      "id": "integrity",
+      "action": "engine integrity checks and schema/table counts",
+      "assert": "no corrupt tables or omitted schemas"
+    },
+    {
+      "id": "queries",
+      "action": "read backup-time account/character/PA/command/ledger aggregate baselines",
+      "assert": "match recorded expected values"
+    },
+    {
+      "id": "boot-read",
+      "action": "prove isolated DB startup and read-only consumer queries",
+      "assert": "no gameplay world or canonical network connection"
+    },
+    {
+      "id": "receipt",
+      "action": "G8L-97 captures hashes, versions, timings, checks and residual",
+      "assert": "PASS requires all gates"
+    },
+    {
+      "id": "cleanup",
+      "action": "stop isolated DB; preserve receipt; remove approved ephemeral target only after verification",
+      "assert": "owner approves exact resolved paths"
+    }
+  ],
+  "FAIL_POLICY": "Preserve evidence; no ambiguous retries or deletion of valuable artifacts",
+  "RPO_PROPOSED_HOURS": 24,
+  "RTO_PROPOSED_HOURS": 4,
+  "RPO_RTO_VERIFIED": false,
+  "RESTORE_TEST": "NOT_RUN",
+  "BLOCKER": "No approved isolated restore environment; backup pipeline not established"
+}

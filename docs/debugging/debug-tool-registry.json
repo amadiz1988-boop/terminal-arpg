@@ -38,11 +38,31 @@
         "clock-correlation"
       ],
       "command": "node ops/server-reliability/incident-bundle.mjs --capture [--db-char <id>] [--input <evidence.json>] --name g8l31-<unique>",
-      "test": "node --test ops/server-reliability/test-incident-bundle.mjs",
-      "limits": "Default dry-run. Explicit one-shot local capture only; fixed read-only SQL and health, no mutation/restart/install. Imported evidence and replay do not establish live acceptance. Automatic trigger/notifications/backup restore and full causal trace coverage are not implemented.",
+      "test": "node --test ops/server-reliability/test-incident-bundle.mjs ops/server-reliability/test-incident-adoption.mjs",
+      "limits": "Default dry-run. Versioned incident-bundle-v1 index; pure trigger simulation only. Explicit one-shot local capture; fixed read-only SQL and health, no mutation/restart/install. Imported evidence does not establish live acceptance. Resident triggers, notifications, recovery, backup restore and full causal trace remain unactivated.",
       "gapIds": [
         "GAP-G8L31-INCIDENT-BUNDLE"
       ]
+    },
+    {
+      "id": "observability-incident-replay-adapter",
+      "status": "READY",
+      "path": "ops/server-reliability/incident-replay-adapter.mjs",
+      "layers": ["RECONCILE", "EVENT_LEDGER", "RUNTIME_HEALTH"],
+      "covers": ["incident-normalization", "incident-regression", "g8l97-historical-replay"],
+      "command": "node ops/server-reliability/incident-replay-adapter.mjs --bundle <path> --manifest-hash <sha256> --expect <signature> --name g8l31-<unique>",
+      "test": "node --test ops/server-reliability/test-incident-adoption.mjs",
+      "limits": "Default dry-run. Hash-verified local bundles only; delegates to G8L-97 executor/replay/receipts, L3 historical evidence only. Never live gameplay or deployment authority."
+    },
+    {
+      "id": "observability-backup-inventory",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/collect-backup-inventory.ps1",
+      "layers": ["RUNTIME_HEALTH"],
+      "covers": ["backup-visibility", "bounded-backup-inventory"],
+      "command": "powershell.exe -NoProfile -NonInteractive -File ops/server-reliability/collect-backup-inventory.ps1",
+      "test": "node --test ops/server-reliability/test-incident-adoption.mjs",
+      "limits": "Read-only exact declared backup pipeline, latest manifest up to100 preimages, up to10 map backups; metadata/hashes only. Does not discover all drives/accounts or verify restore. No backup/restore or scheduler changes."
     },
     {
       "id": "unified-test-platform-v1",

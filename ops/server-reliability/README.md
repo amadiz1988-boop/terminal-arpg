@@ -2,6 +2,8 @@
 
 狀態：隔離設計套件。本目錄的檔案尚未安裝。
 
+2026-10-01 續作：[正式導入準備方案](../../docs/project-control/g8l31-observability-adoption-plan.md)、[trigger/bundle/G8L-97/G8L-96 契約](incident-trigger-contract.md)、[隔離還原規格](restore-test-spec.json)。新版方案取代舊模板中過時的 ProcDump 與 prune 順序建議；Production activation 仍未授權。source/simulation 回歸 104/104 PASS，正式 restore NOT_RUN。
+
 ```text
 PACKAGE_ID = CI824-SERVER-RELIABILITY-V1
 SCOPE = PREVENTIVE_READINESS

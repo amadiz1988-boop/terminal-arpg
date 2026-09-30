@@ -9,13 +9,14 @@ import { randomUUID } from 'node:crypto';
 import { hash, validateSchema } from '../../scripts/lib/unified-test/contracts.mjs';
 import { sourceClosure } from '../../scripts/lib/unified-test/evidence.mjs';
 import { collectDb } from './collect-db.mjs';
+import { BUNDLE_SCHEMA, WINDOW, REQUIRED_ITEMS, utcTimeline, validateV1 } from './incident-v1.mjs';
 import { VERSION, DOMAINS, normalizeEvents, firstBroken, healthOf, backupVisibility, groupAlerts, protect } from './incident-model.mjs';
 
 const exec=promisify(execFile);
 export const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const MAX_BYTES=1048576;
 export const HEALTH_URL='http://127.0.0.1:8788/api/health';
-const KINDS=['pa-state','pa-events','event-ledger','commands','receipts','deployment','db-health','native-log','dashboard-log','browser-errors','dump-reference','screenshots','backup'];
+const KINDS=['pa-state','pa-events','event-ledger','commands','receipts','deployment','krm-receipts','db-health','native-log','dashboard-log','browser-errors','dump-reference','screenshots','backup'];
 
 // Explicit local evidence only; no directory traversal or symlink transport.
 export async function boundedFile(path,limit=MAX_BYTES) {
@@ -85,7 +86,7 @@ async function outputDir(name) {
 }
 export async function buildBundle({name,input={schema:'ghost-island.incident-input.v1',evidenceClass:'LOCAL_SYNTHETIC'},local=null,db=null,now=Date.now()}) {
   await validateInput(input);
-  const sourceEntries=['ops/server-reliability/incident-bundle.mjs','ops/server-reliability/collect-snapshot.ps1','ops/ro-stack/runtime-incident.lib.ps1','ops/server-reliability/incident-input.schema.json'];
+  const sourceEntries=['ops/server-reliability/incident-bundle.mjs','ops/server-reliability/collect-snapshot.ps1','ops/ro-stack/runtime-incident.lib.ps1','ops/server-reliability/incident-input.schema.json','ops/server-reliability/incident-bundle.schema.json'];
   const sourceBefore=await sourceClosure(ROOT,sourceEntries);
   const events=normalizeEvents(input.events??[]);
   const diagnosis=firstBroken(events,input.transitions??[]);
@@ -94,7 +95,7 @@ export async function buildBundle({name,input={schema:'ghost-island.incident-inp
   const out=await outputDir(name),manifest=[];
   async function save(name,value){const bytes=JSON.stringify(protect(value),null,2)+'\n';if(Buffer.byteLength(bytes)>2*MAX_BYTES)throw new Error('OUTPUT_SIZE_LIMIT');await writeFile(join(out,name),bytes,{flag:'wx'});manifest.push({name,sha256:hash(bytes),bytes:Buffer.byteLength(bytes)});}
   const imported={evidenceClass:input.evidenceClass??'LOCAL_SYNTHETIC',authority:'CALLER_SUPPLIED_NOT_INDEPENDENTLY_VERIFIED'};
-  await save('timeline.json',{...imported,ordering:'DISPLAY_ONLY_EVENT_TIME_THEN_OBSERVATION; SEE_DIAGNOSIS_CLOCK_GAPS',events:[...events].sort((a,b)=>(a.eventAt??a.observedAt).localeCompare(b.eventAt??b.observedAt)||a.id.localeCompare(b.id))});
+  await save('timeline.json',{...imported,ordering:'DISPLAY_ONLY; NO_CROSS_CLOCK_CAUSAL_ORDER',events:utcTimeline(events)});
   await save('health.json',{...imported,layers:DOMAINS.map(layer=>({layer,observations:observations.filter(o=>o.layer===layer).map(o=>({...o,health:healthOf(o,now)})),coverage:observations.some(o=>o.layer===layer)?'IMPORTED':'MISSING'}))});
   await save('host.json',local?{evidenceClass:local.evidenceClass,observedAt:local.observedAt,...local.host}:{status:'NOT_COLLECTED'});
   await save('processes-ports.json',local?{evidenceClass:local.evidenceClass,...local.snapshot}:{status:'NOT_COLLECTED'});
@@ -124,6 +125,29 @@ export async function buildBundle({name,input={schema:'ghost-island.incident-inp
     sourceOnly:true,productionMutation:false,recoveryExecuted:false,leaseAcquired:false,
     deployment:{lastSuccessfulProduct:input.deployment?.lastSuccessfulProduct??null,latestTransaction:input.deployment?.latestTransaction??null,correlationIsCausation:false}});
   await save('replay-input.json',{schema:'ghost-island.incident-input.v1',evidenceClass:'HISTORICAL_REPLAY',events,transitions:input.transitions??[],observations,backup:input.backup??null,deployment:input.deployment??null});
+  const metadata=new Map();
+  const capturedAt=new Date(now).toISOString();
+  for(const n of ['incident.json','timeline.json','health.json'])metadata.set(n,{SOURCE:'CALLER_SUPPLIED',TIMESTAMP:capturedAt,COLLECT_STATUS:'IMPORTED',HISTORY:'HISTORY_UNAVAILABLE'});
+  metadata.set('host.json',{SOURCE:'LOCAL_OS',TIMESTAMP:local?.observedAt??capturedAt,COLLECT_STATUS:local?'AVAILABLE':'NOT_COLLECTED',HISTORY:'HISTORY_UNAVAILABLE'});
+  for(const kind of ['processes','ports']) {
+    const available=local?.snapshot?.status==='AVAILABLE';
+    await save(kind+'.json',{status:available?'AVAILABLE':'NOT_COLLECTED',data:available?local.snapshot[kind]:null});
+    metadata.set(kind+'.json',{SOURCE:'WINDOWS_CIM_NETTCP',TIMESTAMP:local?.snapshot?.observedAt??capturedAt,COLLECT_STATUS:available?'AVAILABLE':'NOT_COLLECTED',HISTORY:'HISTORY_UNAVAILABLE'});
+  }
+  const mapping={'native-log-window':'native-log','dashboard-log-window':'dashboard-log','pa-state':'pa-state','pa-events':'pa-events','commands':'commands','receipts':'receipts','event-ledger':'event-ledger','db-health':'db-health','deployment-state':'deployment','krm-receipts':'krm-receipts','crash-dump-references':'dump-reference','browser-evidence':'browser-errors'};
+  for(const [label,kind] of Object.entries(mapping)) {
+    const a=artifacts.find(a=>a.kind===kind&&a.status==='AVAILABLE');
+    // Indirection points to a hash-bound payload. Partial query windows never
+    // establish receipt absence or full pre-incident history.
+    const status=a?'PARTIAL':'NOT_COLLECTED';
+    await save(label+'.json',{status,evidenceFile:a?.file??null,source:a?.source??null,completeWindow:false,history:'HISTORY_UNAVAILABLE'});
+    metadata.set(label+'.json',{SOURCE:a?.file??kind,TIMESTAMP:a?.source?db.observedAt:capturedAt,COLLECT_STATUS:status,HISTORY:'HISTORY_UNAVAILABLE'});
+  }
+  const contract={INCIDENT_BUNDLE_SCHEMA:BUNDLE_SCHEMA,INCIDENT_ID:incidentId,T0:capturedAt,...WINDOW,STORAGE_TIMEZONE:'UTC',DISPLAY_TIMEZONE:'Asia/Taipei',POST_WINDOW_STATUS:'NOT_SCHEDULED_ONE_SHOT',ROOT_CAUSE:'UNKNOWN',
+    ITEMS:REQUIRED_ITEMS.map(NAME=>({NAME,...metadata.get(NAME),TIMESTAMP:new Date(metadata.get(NAME).TIMESTAMP).toISOString(),HASH:manifest.find(f=>f.name===NAME).sha256}))};
+  const bundleSchema=JSON.parse(await readFile(new URL('./incident-bundle.schema.json',import.meta.url),'utf8'));
+  validateV1(contract,bundleSchema,{files:manifest});
+  await save('incident-bundle-v1.json',contract);
   if(hash(sourceBefore)!==hash(await sourceClosure(ROOT,sourceEntries)))throw new Error('COLLECTOR_SOURCE_CHANGED');
   const manifestBytes=JSON.stringify({schema:'ghost-island.incident-manifest.v1',incidentId,files:manifest},null,2)+'\n';
   await writeFile(join(out,'manifest.json'),manifestBytes,{flag:'wx'});
@@ -143,6 +167,7 @@ export async function verifyBundle(path,expectedManifestHash) {
     if(hash(content)!==f.sha256||content.length!==f.bytes)throw new Error('ARTIFACT_HASH_MISMATCH');
   }
   if((await readdir(path)).some(n=>n!=='manifest.json'&&!seen.has(n)))throw new Error('UNMANIFESTED_FILE');
+  if(seen.has('incident-bundle-v1.json'))validateV1(JSON.parse(await boundedFile(join(path,'incident-bundle-v1.json'))),JSON.parse(await readFile(new URL('./incident-bundle.schema.json',import.meta.url),'utf8')),m);
   return {result:'PASS',files:m.files.length,meaning:'INTEGRITY_ONLY_NOT_AUTHENTICITY_OR_GAMEPLAY'};
 }
 async function main(){
