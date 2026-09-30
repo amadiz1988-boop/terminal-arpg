@@ -1,0 +1,11 @@
+{
+  "SPEC_SCHEMA":"ghost-island.test-spec.v1","TEST_ID":"live-migration-admission","FEATURE":"current dedicated fixture and product deployment admission",
+  "PRECONDITIONS":[],"TEST_IDENTITY":{"role":"TOOL_FIXTURE"},"FIXTURE_PROFILE":null,
+  "START_STATE":{"authority":"read-only deployment metadata and exact Native source"},
+  "ACTIONS":[{"ID":"admission","ADAPTER":"ADMISSION","OP":"inspect","LAYER":"L4","INPUT":{"feature":{"$ref":"matrix.feature"}},"EVIDENCE":["LIVE_ADMISSION"]}],
+  "EXPECTED_TRANSITIONS":[],"AUTHORITATIVE_ASSERTIONS":[],"BROWSER_ASSERTIONS":[],"VISUAL_ASSERTIONS":[],
+  "TIMEOUTS":{"actionMs":10000,"caseMs":20000},"RETRY_POLICY":{"maxAttempts":1,"mutationRetry":false},
+  "CLEANUP":[],"RESIDUAL_POLICY":"NO_MUTATION","REQUIRED_LAYERS":["L4"],"EVIDENCE_REQUIRED":["LIVE_ADMISSION"],
+  "MATRIX":{"feature":["refine","storage","merchant","teleport","auto-farm"]},"PROFILE":"CLASS_COVERAGE",
+  "NOTES":"No login, fixture or gameplay operation. Actual blockers and source hashes are retained in formal test receipt. This probe never authorizes a missing transport."
+}

@@ -21,6 +21,7 @@
     {"ID":"dragged","ADAPTER":"BROWSER","OP":"wait","LAYER":"L6","INPUT":{"selector":"#dragged","property":"text","expected":"yes"}},
     {"ID":"after","ADAPTER":"API","OP":"get","LAYER":"L4","INPUT":{"path":"/api/fixture-state"},"ASSERT":[{"id":"stable-revision","op":"eq","actual":{"$ref":"values.after.body.revision"},"expected":{"$ref":"values.before.body.revision"}}]},
     {"ID":"layout","ADAPTER":"VISUAL","OP":"structural","LAYER":"L7","INPUT":{"rows":[{"$ref":"values.input"},{"$ref":"values.projection"}],"maxWidth":{"$ref":"matrix.viewport.width"}}},
+    {"ID":"target_capture","ADAPTER":"BROWSER","OP":"capture","LAYER":"L6","INPUT":{"selector":"#value"},"ASSERT":[{"id":"target-region","op":"exists","actual":{"$ref":"values.target_capture.screenshot.region"}}]},
     {"ID":"capture","ADAPTER":"BROWSER","OP":"capture","LAYER":"L6","INPUT":{},"ASSERT":[{"id":"console-clean","op":"eq","actual":{"$ref":"values.capture.consoleErrors.length"},"expected":0},{"id":"page-clean","op":"eq","actual":{"$ref":"values.capture.pageErrors.length"},"expected":0},{"id":"network-clean","op":"eq","actual":{"$ref":"values.capture.networkFailures.length"},"expected":0}]},
     {"ID":"timing","ADAPTER":"CLOCK","OP":"now","LAYER":"L4","INPUT":{}}
   ],

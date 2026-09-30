@@ -1,0 +1,20 @@
+{
+  "$id":"ghost-island.test-receipt.v1",
+  "type":"object",
+  "required":["RECEIPT_SCHEMA","TEST_EXECUTOR_VERSION","TEST_EXECUTOR_SHA","TEST_SPEC_SCHEMA","TEST_SPEC_SHA","TEST_SPEC_DIGEST","PRODUCT_WEB_SHA","NATIVE_SHA","ASSET_SHA","TEST_IDENTITY","ENVIRONMENT","RUN_ID","CASES","EVIDENCE","REPORT","RESULT","START_TIME","END_TIME","RECEIPT_DIGEST","AUTHORITY","DEPLOYMENT_AUTHORITY"],
+  "properties":{
+    "RECEIPT_SCHEMA":{"const":"ghost-island.test-receipt.v1"},
+    "TEST_EXECUTOR_VERSION":{"type":"string"},
+    "TEST_EXECUTOR_SHA":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "TEST_SPEC_SCHEMA":{"type":"string"},
+    "TEST_SPEC_SHA":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "TEST_SPEC_DIGEST":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "PRODUCT_WEB_SHA":{"type":["string","null"]},"NATIVE_SHA":{"type":["string","null"]},"ASSET_SHA":{"type":["string","null"]},
+    "TEST_IDENTITY":{"type":"object"},"ENVIRONMENT":{"type":"object"},"RUN_ID":{"type":"string"},
+    "CASES":{"type":"array","minItems":1},"EVIDENCE":{"type":"array","minItems":1},"REPORT":{"type":"object"},
+    "RESULT":{"enum":["PASS","FAIL","EXPECTED_REJECT","NOT_RUN","BLOCKED","BASELINE_FAIL","FLAKY"]},
+    "START_TIME":{"type":"string"},"END_TIME":{"type":"string"},
+    "RECEIPT_DIGEST":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "AUTHORITY":{"const":"TEST_EVIDENCE_ONLY"},"DEPLOYMENT_AUTHORITY":{"const":false}
+  }
+}

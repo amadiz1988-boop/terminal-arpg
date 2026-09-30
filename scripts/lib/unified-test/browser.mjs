@@ -114,7 +114,17 @@ export async function openBrowser({origin,cookie,viewport={width:1440,height:900
       async refresh(){await send('Page.reload',{ignoreCache:true});await wait(async()=>await evaluate('document.readyState')==='complete');},
       async history(direction){const h=await send('Page.getNavigationHistory'),index=h.currentIndex+(direction==='back'?-1:1);if(!h.entries[index])throw new Error('HISTORY_BOUNDARY');allowedUrl(h.entries[index].url);await send('Page.navigateToHistoryEntry',{entryId:h.entries[index].id});await wait(async()=>await evaluate('location.href')===h.entries[index].url);},
       async waitDom(selector,property,expected){await wait(async()=>{const d=await dom(selector);return d[property]===expected;});return dom(selector);},
-      async screenshot(path){const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(path,Buffer.from(shot.data,'base64'));return path;},
+      async screenshot(path,{selector=null,includeMetadata=false}={}){
+        let region=null;
+        if(selector){
+          const d=await dom(selector);if(!d.exists||!d.visible)throw new Blocked('SCREENSHOT_TARGET_NOT_VISIBLE');
+          const x=Math.floor(d.rect.x),y=Math.floor(d.rect.y),width=Math.ceil(d.rect.x+d.rect.width)-x,height=Math.ceil(d.rect.y+d.rect.height)-y;
+          if(x<0||y<0||x+width>viewport.width||y+height>viewport.height)throw new Blocked('SCREENSHOT_TARGET_OUTSIDE_VIEWPORT');
+          const scroll=await evaluate('({x:scrollX,y:scrollY})');region={x:x+scroll.x,y:y+scroll.y,width,height,scale:1};
+        }
+        const shot=await send('Page.captureScreenshot',{format:'png',...(region?{clip:region}:{})});
+        await writeFile(path,Buffer.from(shot.data,'base64'));return includeMetadata?{path,selector,region}:path;
+      },
       async drain(){await Promise.allSettled([...jobs]);return {consoleErrors,pageErrors,networkFailures,apiResponses,events,blockedRequests};},
       async accessibility(){return send('Accessibility.getFullAXTree');},
     };

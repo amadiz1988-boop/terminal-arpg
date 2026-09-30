@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, relative, isAbsolute } from 'node:path';
-import { hash, redact, Blocked } from './contracts.mjs';
+import { hash, redact, Blocked, validateSchema } from './contracts.mjs';
 
 export function inside(root,path) {
   const full=resolve(root,path), rel=relative(resolve(root),full);
@@ -39,9 +39,14 @@ export function correlateChain(chain,{charId,runId,caseId,startedAt,commandId,tr
   }
   return {ok:true,evidence};
 }
-export async function loadReplay(path,{specSha,executorVersion}) {
+export async function loadReplay(path,{specSha,executorVersion,supportedExecutorVersions=[executorVersion]}) {
   const record=JSON.parse(await readFile(path,'utf8'));
-  if(record.schema!=='ghost-island.test-replay.v1'||record.specSha!==specSha||record.executorVersion!==executorVersion||record.digest!==hash(record.events)) throw new Blocked('REPLAY_PROVENANCE_MISMATCH');
+  if(record.schema!=='ghost-island.test-replay.v1'||record.specSha!==specSha||!supportedExecutorVersions.includes(record.executorVersion)||record.digest!==hash(record.events)) throw new Blocked('REPLAY_PROVENANCE_MISMATCH');
+  if(record.executorVersion!=='1.0.0') {
+    const schema=JSON.parse(await readFile(new URL('../../../schemas/unified-test/replay.schema.json',import.meta.url),'utf8'));
+    const {envelopeDigest,...body}=record;
+    if(validateSchema(record,schema).length||envelopeDigest!==hash(body))throw new Blocked('REPLAY_ENVELOPE_MISMATCH');
+  }
   return record;
 }
 export function failureFingerprint(result) {
@@ -52,5 +57,6 @@ export function classifyAttempts(attempts,{baseline=null,context}) {
   if(statuses.has('PASS')&&[...statuses].some(s=>s!=='PASS')) return {result:'FLAKY',classification:'FLAKY'};
   const last=attempts.at(-1); if(!last) return {result:'NOT_RUN',classification:'ENVIRONMENTAL'};
   if(last.RESULT==='FAIL'&&baseline?.RESULT==='FAIL'&&baseline.SPEC_SHA===context.SPEC_SHA&&baseline.ENVIRONMENT_SHA===context.ENVIRONMENT_SHA&&baseline.IDENTITY_SHA===context.IDENTITY_SHA&&baseline.PRODUCT_SHA&&context.PRODUCT_SHA&&baseline.PRODUCT_SHA!==context.PRODUCT_SHA&&baseline.FINGERPRINT===failureFingerprint(last)) return {result:'BASELINE_FAIL',classification:'BASELINE_FAIL'};
+  if(last.RESULT==='FAIL'&&baseline?.RESULT==='PASS'&&baseline.SPEC_SHA===context.SPEC_SHA&&baseline.ENVIRONMENT_SHA===context.ENVIRONMENT_SHA&&baseline.IDENTITY_SHA===context.IDENTITY_SHA&&baseline.PRODUCT_SHA&&context.PRODUCT_SHA&&baseline.PRODUCT_SHA!==context.PRODUCT_SHA)return {result:'FAIL',classification:'NEW_REGRESSION'};
   return {result:last.RESULT,classification:last.RESULT==='FAIL'?'DETERMINISTIC_FAIL':['PASS','EXPECTED_REJECT'].includes(last.RESULT)?'DETERMINISTIC_PASS':'ENVIRONMENTAL'};
 }

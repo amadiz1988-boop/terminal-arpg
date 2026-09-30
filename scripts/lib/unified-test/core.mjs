@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { VERSION,SPEC_SCHEMA,REPORT_SCHEMA,LAYERS,hash,validateSchema,resolveRefs,assertRule,Blocked,percentiles,redact } from './contracts.mjs';
 import { saveJson,classifyAttempts,failureFingerprint,sourceClosure } from './evidence.mjs';
 import { matrixRows } from './model.mjs';
+import { writeTestReceipt } from './receipt.mjs';
 
 export async function executorIdentity(root) {
   const manifest=JSON.parse(await readFile(join(root,'schemas/unified-test/executor.json'),'utf8'));
@@ -57,12 +58,11 @@ async function attempt(spec,{adapters,base,caseId,attemptId,runMode,outDir}) {
       observations.set(action.SAVE_AS??action.ID,{adapter:action.ADAPTER,op:action.OP,at,environment:base.environment.kind});
       const assertions=(action.ASSERT??[]).map(rule=>assertRule(rule,ctx));
       Object.assign(step,{output:output.value,evidence:output.evidence??{},assertions,durationMs:Date.now()-at,result:'PASS'});
+      // Preserve observed failure facts without promoting the layer to PASS.
+      for(const [key,value] of Object.entries(output.evidence??{}))if(value!==undefined&&value!==null)evidence[key]=value;
       if(assertions.some(a=>!a.ok))throw new Error('ASSERTION:'+assertions.find(a=>!a.ok).id);
       if(output.result&& !['PASS','EXPECTED_REJECT'].includes(output.result))throw output.result==='BLOCKED'?new Blocked(output.reason??'ADAPTER_BLOCKED'):new Error(output.reason??'ADAPTER_FAILED');
       if(output.result==='EXPECTED_REJECT')steps.at(-1).result='EXPECTED_REJECT';
-      for(const [key,value] of Object.entries(output.evidence??{})) {
-        if(value!==undefined&&value!==null)evidence[key]=value;
-      }
       for(const key of action.EVIDENCE??[])if(!Object.hasOwn(output.evidence??{},key))throw new Blocked('ACTION_EVIDENCE_MISSING:'+key);
       layers[action.LAYER]='PASS';
     }
@@ -96,7 +96,10 @@ async function attempt(spec,{adapters,base,caseId,attemptId,runMode,outDir}) {
     for(const [name,adapter] of Object.entries(adapters))if(adapter.close)try{const value=await adapter.close();result.CLEANUP.push({id:'adapter:'+name,result:'PASS',value:value??null});}catch(error){result.CLEANUP.push({id:'adapter:'+name,result:'BLOCKED',error:error.message});if(result.RESULT==='PASS')Object.assign(result,failure(new Blocked('ADAPTER_CLEANUP:'+error.message),current));}
   }
   for(const action of spec.ACTIONS)if(!steps.some(s=>s.id===action.ID))steps.push({id:action.ID,layer:action.LAYER,result:action.ID===current?.ID?result.RESULT:'NOT_RUN'});
-  if(spec.RESIDUAL_POLICY==='ZERO_REQUIRED'&&!result.CLEANUP.some(c=>c.result==='PASS'&&c.value?.residual===0)) {
+  const residualProven=spec.FIXTURE_PROFILE
+    ?spec.CLEANUP.length>0&&spec.CLEANUP.every(action=>result.CLEANUP.some(c=>c.id===action.ID&&c.result==='PASS'&&c.value?.residual===0))
+    :result.CLEANUP.some(c=>c.result==='PASS'&&c.value?.residual===0);
+  if(spec.RESIDUAL_POLICY==='ZERO_REQUIRED'&&!residualProven) {
     if(result.RESULT==='PASS')Object.assign(result,failure(new Blocked('RESIDUAL_NOT_ZERO_OR_UNPROVEN'),{ID:'CLEANUP -> RESIDUAL_ZERO',LAYER:'L4'}));
   }
   if(result.RESULT==='PASS'&&steps.some(step=>step.result==='EXPECTED_REJECT'))result.RESULT='EXPECTED_REJECT';
@@ -115,6 +118,7 @@ export async function executeSpec(spec,{root,createAdapters,environment,provenan
   const report={REPORT_SCHEMA,RUN_ID:runId,EXECUTOR_VERSION:VERSION,EXECUTOR_SHA:identity.sha256,EXECUTOR_FILES:identity.files,SPEC_SCHEMA,SPEC_SHA:specSha,SOURCE_SHA:provenance.sourceSha??null,PRODUCT_SHA:provenance.productSha??null,NATIVE_SHA:provenance.nativeSha??null,ASSET_SHA:provenance.assetSha??null,TEST_IDENTITY:spec.TEST_IDENTITY,ENVIRONMENT:environment,ENVIRONMENT_SHA:environmentSha,IDENTITY_SHA:identitySha,START_TIME:start,END_TIME:null,RESULT:'NOT_RUN',CASES:[]};
   await mkdir(outDir,{recursive:true});
   const rows=matrixRows(spec.MATRIX,profile),iterations=profile==='SOAK'?(spec.SOAK?.iterations??1):1;
+  const evidenceSchema=JSON.parse(await readFile(join(root,'schemas/unified-test/evidence.schema.json'),'utf8'));
   if(rows.length*iterations>1000)throw new Error('CASE_COUNT_LIMIT');
   for(let iteration=0;iteration<iterations;iteration++)for(let index=0;index<rows.length;index++) {
     const caseId=spec.TEST_ID+'.'+iteration+'.'+index,attempts=[],paths=[];
@@ -123,8 +127,17 @@ export async function executeSpec(spec,{root,createAdapters,environment,provenan
       const base={runId,environment,provenance,identity:spec.TEST_IDENTITY,matrix:rows[index],iteration,startState:spec.START_STATE};
       const adapters=await createAdapters(base);
       const result=await attempt(spec,{adapters,base,caseId,attemptId:n,runMode:mode,outDir:caseDir});attempts.push(result);
+      Object.assign(result,{EVIDENCE_SCHEMA:'ghost-island.test-evidence.v1',RUN_ID:runId,CASE_ID:caseId,ATTEMPT_ID:n});
+      const evidenceErrors=validateSchema(result,evidenceSchema);if(evidenceErrors.length)throw new Error('EVIDENCE_INVALID:'+evidenceErrors.join(','));
       const artifact=await saveJson(caseDir,'attempt.json',result);paths.push(artifact);
-      const replay={schema:'ghost-island.test-replay.v1',specSha,executorVersion:VERSION,sourceEnvironment:environment,sourceProvenance:provenance,dimensions:rows[index],events:redact(result.STEPS)};replay.digest=hash(replay.events);
+      const replay=redact({schema:'ghost-island.test-replay.v1',specSha,executorVersion:VERSION,sourceEnvironment:environment,sourceProvenance:provenance,dimensions:rows[index],events:redact(result.STEPS),
+        RUN_ID:runId,CASE_ID:caseId,SEED:spec.SEED??null,ACTIONS:spec.ACTIONS.map(a=>a.ID),
+        COMMAND_IDS:[...new Set(result.STEPS.map(s=>s.evidence?.COMMAND_ID).filter(Boolean))],
+        RECEIPTS:result.STEPS.map(s=>s.evidence?.RECEIPT).filter(Boolean),
+        EVENTS:result.STEPS.map(s=>s.evidence?.NATIVE_EVENT??s.evidence?.EVENT_LEDGER).filter(Boolean),
+        BROWSER_ACTIONS:result.STEPS.filter(s=>s.adapter==='BROWSER').map(s=>({id:s.id,op:s.op,input:s.input,result:s.result})),
+        EXPECTED:spec.EXPECTED_TRANSITIONS,ACTUAL:result.RESULT,FIRST_BROKEN_TRANSITION:result.FIRST_BROKEN_TRANSITION,
+        MINIMAL_REPRO:{status:'CAPTURED_NOT_SHRUNK',actionIds:result.STEPS.filter(s=>s.result!=='NOT_RUN').map(s=>s.id)}});replay.digest=hash(replay.events);replay.envelopeDigest=hash(replay);
       paths.push(await saveJson(caseDir,'replay.json',replay));
       if(['PASS','EXPECTED_REJECT','BLOCKED'].includes(result.RESULT))break;
     }
@@ -135,5 +148,7 @@ export async function executeSpec(spec,{root,createAdapters,environment,provenan
   report.END_TIME=new Date().toISOString();report.TIMING=percentiles(report.CASES.flatMap(c=>c.ATTEMPTS.map(a=>a.durationMs)));
   const reportSchema=JSON.parse(await readFile(join(root,'schemas/unified-test/report.schema.json'),'utf8'));
   const reportErrors=validateSchema(report,reportSchema);if(reportErrors.length)throw new Error('REPORT_INVALID:'+reportErrors.join(','));
-  report.ARTIFACT=await saveJson(outDir,'report.json',report);return redact(report);
+  report.ARTIFACT=await saveJson(outDir,'report.json',report);
+  report.TEST_RECEIPT=await writeTestReceipt(report,spec,outDir);
+  return redact(report);
 }

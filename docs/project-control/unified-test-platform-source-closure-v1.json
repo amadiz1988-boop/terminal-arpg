@@ -1,0 +1,487 @@
+{
+  "schema": "ghost-island.test-source-closure.v1",
+  "sourceSha": "1485db137fe5a23d517cae4f8322548098a0b4e3",
+  "remoteRef": "refs/heads/codex/g8l97-unified-test-platform-v1-source",
+  "remoteSha": "1485db137fe5a23d517cae4f8322548098a0b4e3",
+  "remoteVerification": "EXACT_MATCH",
+  "executorVersion": "1.0.0",
+  "executorSha": "b0ef791d8e340c4948e8f85bd557c9aa25cc61d5b047447fe409d626ea6597c8",
+  "testSpecSchema": "ghost-island.test-spec.v1",
+  "reportSchema": "ghost-island.test-report.v1",
+  "receiptSchema": "NOT_AVAILABLE_IN_SOURCE_VERSION",
+  "replaySchema": "ghost-island.test-replay.v1",
+  "evidenceSchema": "INLINE_REPORT_ATTEMPTS_V1",
+  "files": [
+    {
+      "path": "ops/ro-stack/dashboard/merchant-contract.mjs",
+      "sha256": "7e3156e4deb789e03f6760c0e7c33af1b1d0f37e40d39230d26dca15b4b91954",
+      "gitBlob": "a61c9f9a37fc506df1f014f933ee97d775812226"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/kafra-content.mjs",
+      "sha256": "5bd15d024ee1587bc0d3c63cfdebe3052a28e72c22646262257245bca6e254d1",
+      "gitBlob": "ca61007e99a86951c9605d57fe2a8644683f4286"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/map-route.mjs",
+      "sha256": "2d0024450036bb695ba0f4142af197134071b121ec7dd7ad0a5558bdacf9fd57",
+      "gitBlob": "fdf0cd2c7b9ccb1ac8c6c78e43d3fac440a28a81"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/world-map-teleport-catalog.mjs",
+      "sha256": "7e7e02fd00c80b38ff3fd75b155a877b0b51a8a00123e99b8ce269e8c27f5045",
+      "gitBlob": "00b1bfa77ed78b15927b2ce06d3713b2452c074d"
+    },
+    {
+      "path": "ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs",
+      "sha256": "c3e075e2d455b063de158d3a18f0e2d3988d9c7b0245b6bdd93d4d77bb119858",
+      "gitBlob": "3601c2152fc1b64b7e8f2a0228460da0a8180130"
+    },
+    {
+      "path": "ops/ro-stack/web-experience/action-labels.mjs",
+      "sha256": "5cfdc312d17016978beb3fb139920a44117e67e7943551d8b49851bf67cf81f5",
+      "gitBlob": "d079955d48eafd667d4dcca571e486b4d6e66adc"
+    },
+    {
+      "path": "schemas/unified-test/executor.json",
+      "sha256": "e2c30b983d7852e7c7580cf0b3b1606dac6aca5508b984fce731165d824dbeca",
+      "gitBlob": "2e10e221e5199f3ab5bf859fae2828925b846361"
+    },
+    {
+      "path": "schemas/unified-test/report.schema.json",
+      "sha256": "489c0efc11825bb0a1b548116b7a20f75a754d3db020b9daecea37470cf5f584",
+      "gitBlob": "6f471afe7eb577ea4f6e29a86276953e9766376c"
+    },
+    {
+      "path": "schemas/unified-test/test-spec.schema.json",
+      "sha256": "24fc198935c66aca5cf92e8412324293b536c1e69c6c9b6cb441a390f4fd58d8",
+      "gitBlob": "42ea980aba4ad27937084e30ca98d151b05fdb4e"
+    },
+    {
+      "path": "scripts/auto-farm-validation.mjs",
+      "sha256": "5c66ee43fd9eff6b9dfeac8f64d72e22cbe1ecca0816af960476529ac2e7bc06",
+      "gitBlob": "c9b2bb1e69923f46b7025a53c9aff3b2fdfe7a37"
+    },
+    {
+      "path": "scripts/diagnose-merchant-catalog.mjs",
+      "sha256": "24805457b82cc321678016ed1d5b9ed272908c43a5cdc5cd88871d7c0d7ed6a3",
+      "gitBlob": "18950b508c702db87c07b8022de09777d1803e34"
+    },
+    {
+      "path": "scripts/lib/player-scenario/action-registry.mjs",
+      "sha256": "a57f9115de0ff6b6e48c8b73e8e88a4a27678d5617b80666a76132fa11380918",
+      "gitBlob": "2db06e3748ff3c4ded2845e6ae46894726e60256"
+    },
+    {
+      "path": "scripts/lib/player-scenario/command-contract-parity.mjs",
+      "sha256": "ab3e69c81e82d1617df4981741efc74ec38c548d4e42eb7a3b0a418a0b2abb86",
+      "gitBlob": "414bd12f7e3a69ee8f792f03b2cdfa029ed3f015"
+    },
+    {
+      "path": "scripts/lib/player-scenario/error-taxonomy.mjs",
+      "sha256": "21e838e3162346517e89fa469944afb3163624ddb1b6608af936e48c25ad077f",
+      "gitBlob": "6115af463124d0a42b94476cdd0f6419e90a1693"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/api.mjs",
+      "sha256": "137ab1022c14a86e3606847277aabd3e7e2eb113e557c4454babdaf01644e56f",
+      "gitBlob": "7dd62266c3377e04c70a59a3e4920f6c73f99525"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/authority.mjs",
+      "sha256": "0b1a8841dc8b7d35bfaef21aba4d1d139bce5a2f8832a3049324d663166eaa0f",
+      "gitBlob": "72a8d8ddd17b9650fc5e239c68000872e4215ced"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/command.mjs",
+      "sha256": "e87efebe75211a833afb2e96c58eeca32141942526df9c846e38a4eca527022e",
+      "gitBlob": "fd6d1aac191037392f1dc3bccd3d34ef00a1f462"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/events.mjs",
+      "sha256": "9a40303a096a39676aa66a6ea2f947000a68d9f728b6ada1eff57a56d53ca572",
+      "gitBlob": "12443ad1c11bb6e05ed660a0ce61c038b5d8b676"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/fixture.mjs",
+      "sha256": "93797b82bcb1895a623146ad19ddc96865942bc3e00f1b2751cc43d4e3d07489",
+      "gitBlob": "6adf23a856d7898b5d7b138fa59022fab5665edb"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/invariants.mjs",
+      "sha256": "d11eb4df3cbd1dcdaa54c8b00d703ffee1fdbb40ce47783c18e37093962231fa",
+      "gitBlob": "9e21f6c49213d8303e719d094660820cdfd859ab"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/normalize.mjs",
+      "sha256": "ce19bde62d2324ba3abdc922c193ef64e9129121a5fef7a48abfd348f50b7897",
+      "gitBlob": "f9843668558eb53325fc3a388a886eb5490141f4"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/observer.mjs",
+      "sha256": "b382888aef77a71854901304e14b32c7fff936f232c025922639728aa1202dc5",
+      "gitBlob": "b6dadefc9fd203cdc58ca2c2fd7ca22b4048fae2"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/policy.mjs",
+      "sha256": "8df40f50f5ed1e0f64e04ac565cd94edd717124e82469eaafa162cb880e4a6e0",
+      "gitBlob": "07bfc9a36e305eb8926d229843f003c3589c33ed"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/projection.mjs",
+      "sha256": "25cface5510bb5a735f59501475930515352835f62680e2561666d97614d7b97",
+      "gitBlob": "394f17e4cb177c9073969e330b5f6e1b5ad179f1"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/replay.mjs",
+      "sha256": "242104715e02493c3d247804d2d2c2a8b8140acc2abbcfb5d914e76fb16aa061",
+      "gitBlob": "ad75a05ce9ee2bf1e7ca4fd516a65199bb75bbd7"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/report.mjs",
+      "sha256": "d8efc9d18d151acfb665f192e9196302546d73b154e5451fa453a11a2e217ee8",
+      "gitBlob": "7d06e7242216fe33b83c5ebbb4ab0fde92960306"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/scenarios.mjs",
+      "sha256": "7597f2740ec828e6d25ba3cba1b876ce3481caa5c7d8f8fed56c12ce218f5232",
+      "gitBlob": "e7feaf9b8e7ad5b6a87be9926f5caf05a1e740e0"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/state-model.mjs",
+      "sha256": "2d5c32eb4df0f728051a9cb156676b13294d64d1d3dd232f57d00fff4ad5d1eb",
+      "gitBlob": "5eed17f648d8c7c99aa41ed2d9c53738fce0fa9c"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/stateful-live.mjs",
+      "sha256": "4489503b2e7bc81af9940344d93a9327aed88af870d74203a6a8ced63e651f55",
+      "gitBlob": "8cf78e080d72a3758485c1a41a5babf652f003c5"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/stateful.mjs",
+      "sha256": "2c5df67aaab392e6942bc77d4aaf00c9577a04cc364244dc094af7692c59c14e",
+      "gitBlob": "af62f2a3cdfe66ad601c3ef03bd7621b94d929f6"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/supply-trigger.mjs",
+      "sha256": "016e87fa111f58ef5680b0af227825e2eba879b3d74b245fdc390c6f64f9db20",
+      "gitBlob": "34075c8bd36a9ceceea9a6f36dbb7403e35566f1"
+    },
+    {
+      "path": "scripts/lib/player-scenario/scenario-core.mjs",
+      "sha256": "30d204edca2e6ac5a28a423b3e498add281c6ebddc7dfcebc8387954e7bd0f53",
+      "gitBlob": "4513b1f1158eae3273e988d56b486e5caab01931"
+    },
+    {
+      "path": "scripts/lib/player-scenario/service-scenarios.mjs",
+      "sha256": "49bebd2ef3323136992a6cc2b7df7ec0c3081e32b0719d7be1cb28b99fb8b90c",
+      "gitBlob": "6848c407f976a435dd3ca79d1a72466100966ef3"
+    },
+    {
+      "path": "scripts/lib/player-scenario/teleport-graph.mjs",
+      "sha256": "6e887c90b7de3bdb66f39ac138377907c7e5a8c9aa54ad7354975c8466aed82e",
+      "gitBlob": "4cd87b243d5b3f82862a4f3b2b909677d751c2ba"
+    },
+    {
+      "path": "scripts/lib/player-scenario/teleport-scenarios.mjs",
+      "sha256": "ce574876d613be28edb5c08490188a5b1d8d36f11e37f2657d204d46417c8b5c",
+      "gitBlob": "673d58737f3d3480808755704243236d320b2ded"
+    },
+    {
+      "path": "scripts/lib/player-scenario/teleport-smoke-profile.mjs",
+      "sha256": "9c122718d12115bfd030854d1b3143c7c315c59b2f7a894421d122f108137a40",
+      "gitBlob": "b0cfbfe6379783873f88ebfb815d9c5f1ab33684"
+    },
+    {
+      "path": "scripts/lib/player-scenario/trace-adapter.mjs",
+      "sha256": "d13bfb89863dcde1184004603b31af1c458bc966eefc50bf4a49160c43218145",
+      "gitBlob": "612fedc0db385d7a965cafae3776bd1ca9073d1a"
+    },
+    {
+      "path": "scripts/lib/player-scenario/trace-analyzer.mjs",
+      "sha256": "a01e14ccbaff16bb58b570cb707d6a9e3586556b274f6441dc54926db8c37f81",
+      "gitBlob": "28d2c3528a162c3249577b02db5917769be85210"
+    },
+    {
+      "path": "scripts/lib/player-scenario/trace-schema.mjs",
+      "sha256": "3dc4ed3db882c1b0079b9ad4850827edf342ffba15e0cca826b7ad0cf6d6446a",
+      "gitBlob": "e9cc7b3b9f01a14877a1d1f79fea9956f27428b9"
+    },
+    {
+      "path": "scripts/lib/unified-test/adapters.mjs",
+      "sha256": "93f580e681362b9000ee8fc7ddac00b8828fd3aa114eef6c4daa98e50d8a0020",
+      "gitBlob": "3116186089ee1defb6c2552f718ef5e868a36933"
+    },
+    {
+      "path": "scripts/lib/unified-test/browser.mjs",
+      "sha256": "baf11ccd7c0ac96a4e922849fe0ecd435edfd731cd79c4560bdc70a405a4cedb",
+      "gitBlob": "520f4b6a8f432af4b343f5d1bb0e30c8362ec250"
+    },
+    {
+      "path": "scripts/lib/unified-test/contracts.mjs",
+      "sha256": "3275926d4ddc8730b1f6841eb269d6e2f6fa555b07217365c92cede1465748d4",
+      "gitBlob": "3b9d83cde9efbc106ef321965eddbb0898ccc6c8"
+    },
+    {
+      "path": "scripts/lib/unified-test/core.mjs",
+      "sha256": "9b25067e6ed38041b494b56178511d87102a20759fb161dffed81e563addc542",
+      "gitBlob": "b156cdb60f35b111c48724d1d310ceb9ed036eaf"
+    },
+    {
+      "path": "scripts/lib/unified-test/evidence.mjs",
+      "sha256": "eae377c434e8d9719f30bfe3f8253101a7e6f060ecb3567cdf9f0257b59b4236",
+      "gitBlob": "55b5296bb285923ec6e65f6aa2d26a2d0afce107"
+    },
+    {
+      "path": "scripts/lib/unified-test/legacy.mjs",
+      "sha256": "83d0e000b49729381db6a4e9ba550eaddbcc0c98b19ff1f16f55b7a8cc89bbe6",
+      "gitBlob": "d9841fde0c12672fb0f249777f6b8dc5904cf1bf"
+    },
+    {
+      "path": "scripts/lib/unified-test/model.mjs",
+      "sha256": "df1dbd2868afa2ea3c6ec0cf13a898a756cc7444a5e3eb576d5fa2ef5d174473",
+      "gitBlob": "b8f3ea7e59372982e746814a6e7fef549d3b96d6"
+    },
+    {
+      "path": "scripts/lib/unified-test/replay.mjs",
+      "sha256": "98e82eaa9d266b5273ab30212dbd646147c4e164ede69ce7e76d28ad6976f8b7",
+      "gitBlob": "dfef749a93e479701ce79603c1e37e606520e4d6"
+    },
+    {
+      "path": "scripts/lib/unified-test/visual.mjs",
+      "sha256": "4201cdde610ccc638f8a9d9d428f47b8929dadc99f6cc4203c4c5ab25678cd8d",
+      "gitBlob": "43b0038c81c34baab12dc9e53b1856eb6e19893a"
+    },
+    {
+      "path": "scripts/lib/world-map-test-catalog.mjs",
+      "sha256": "c31a041c97fc13f47bc43fe3626240b1abb2f5a80b7771f774dda04ab2197553",
+      "gitBlob": "26a20b1e7d2f577bdd96c1471199c1173df7e071"
+    },
+    {
+      "path": "scripts/player-scenario-runner.mjs",
+      "sha256": "ba7748aac69fb71fcc9216f346d565b0d638dbe5c1b6ed3e5d4864558f0ac46d",
+      "gitBlob": "bc3411f79188ef08c25c03674c61a6d806fd4034"
+    },
+    {
+      "path": "scripts/teleport-ui-validation.mjs",
+      "sha256": "078a0f12d1e067d95135b26a9223d655fba0ae9c3cfe60effade7d4fa4c9ac29",
+      "gitBlob": "08dd195ee6710d07c66c7384ac4748d62e7c5f1b"
+    },
+    {
+      "path": "scripts/teleport-validation.mjs",
+      "sha256": "f72c0376aa41fd7efe73dddb4c644020759a48dba56ee63d54d0d3e918a0ae5e",
+      "gitBlob": "4d6859960f9d2da3dd586ac5618e96dce78a7c79"
+    },
+    {
+      "path": "scripts/test-auto-farm-validation.mjs",
+      "sha256": "d9d7380a3590a006ce22e75c117784c1b0d21794c99602c5731a6c2fe2094402",
+      "gitBlob": "f3a31b7c3dfe5bcb8bdb693022c6c715f0b1f59a"
+    },
+    {
+      "path": "scripts/test-diagnose-merchant-catalog.mjs",
+      "sha256": "3ad9cc71867ab5101dcd5c0968ea87b96e1de78baade209c99d0f5c19a2f8bb6",
+      "gitBlob": "1556d98b46f4c7765ae489a70ebf72b576c1df4e"
+    },
+    {
+      "path": "scripts/test-service-scenarios.mjs",
+      "sha256": "1f52f58ce7cdb577f3c1548a47e52f454cb461216d24029437b0f16972a491eb",
+      "gitBlob": "707d79995eda1e4044093ada85dc09a456e415f8"
+    },
+    {
+      "path": "scripts/test-teleport-validation.mjs",
+      "sha256": "b0469dc81ca98115991b2e5dcdb4e66e4fbace2d086366f73ca5dbb946da4674",
+      "gitBlob": "0f0317f1719c264ced08239debb1b1d0cbf6c302"
+    },
+    {
+      "path": "scripts/unified-test-executor.mjs",
+      "sha256": "09059fa259034bb906391ed19b45c721d2fceb4ebca6a416f65d4cfb6e8e2c72",
+      "gitBlob": "f902f68c79fc4082e75986d37be830b33bb1a1b7"
+    },
+    {
+      "path": "specs/unified-test/auto-farm.test-spec.json",
+      "sha256": "debd6e422854b6845489a32adef75776843d72b752beca0933f089b7e580089f",
+      "gitBlob": "8961c120d901147a4a728982f91cf2686645fb2b"
+    },
+    {
+      "path": "specs/unified-test/login.test-spec.json",
+      "sha256": "4c1e1540ed74f5b4964a8232bde6b9d25aa3ea582cdb441546823339feb8a205",
+      "gitBlob": "e05a05cf4688400c1ff525254d1ae39938a9c109"
+    },
+    {
+      "path": "specs/unified-test/merchant.test-spec.json",
+      "sha256": "75fe8ea56e05c2377428bf733c551267fdf879fa8d847691e48f66cf468a17aa",
+      "gitBlob": "cf158a7079ba2b40852a958e5dcda7279e9b0b6e"
+    },
+    {
+      "path": "specs/unified-test/navigation.test-spec.json",
+      "sha256": "f1f20810e6adbb1663d3add159797fd83420bb052a15e664590ab713dccdd9eb",
+      "gitBlob": "303567e0f0f8eb3a515dbf3c9c261be2f2e72a8a"
+    },
+    {
+      "path": "specs/unified-test/refine.test-spec.json",
+      "sha256": "fed7cf461e359e366630107e0f8d4d5ff1249deb95cc247c96666682bcd988d7",
+      "gitBlob": "300f89f21016ae7023023b901c1564cc54747bc0"
+    },
+    {
+      "path": "specs/unified-test/source-regression.test-spec.json",
+      "sha256": "c954e035b30c965221fd355a5ff07c3b3262fd1691cf426957f0a7ae4ed94d10",
+      "gitBlob": "44a9a2e6f9eac5b032418d57d4a90fd2146bb271"
+    },
+    {
+      "path": "specs/unified-test/storage.test-spec.json",
+      "sha256": "567fc872b01b1deb221afc5f05104347262d95661c48f872654533246d363090",
+      "gitBlob": "168388ff98443756572370f8599ff3a40b92a9f7"
+    },
+    {
+      "path": "specs/unified-test/teleport.test-spec.json",
+      "sha256": "bfbb715547f6d7910fccb9a295ada85fd1df26a8743bc26ebfe86e5e3ed32f7b",
+      "gitBlob": "393edf432868bcc5751f09fde4d7a821880a70e9"
+    },
+    {
+      "path": "specs/unified-test/tool-browser.test-spec.json",
+      "sha256": "6e94cc0fd3f477c9bf3693de4db494a23a29f9c56bfdf5dc8532fe4de66caf16",
+      "gitBlob": "214f1dc0c9556e61244996ddeaf6848d076994f5"
+    }
+  ],
+  "adapterSource": "scripts/lib/unified-test/adapters.mjs",
+  "adapters": [
+    "LEGACY",
+    "API",
+    "BROWSER",
+    "RECEIPT",
+    "NATIVE_COMMAND",
+    "DB_READBACK",
+    "EVENT_LEDGER",
+    "NATIVE_LOG",
+    "FIXTURE",
+    "TRACE",
+    "MODEL",
+    "CONTRACT",
+    "VISUAL",
+    "CLOCK",
+    "NETWORK",
+    "PROCESS_HEALTH",
+    "REPLAY"
+  ],
+  "legacyEntrypoints": [
+    "scripts/test-diagnose-merchant-catalog.mjs",
+    "scripts/test-teleport-validation.mjs",
+    "scripts/test-auto-farm-validation.mjs",
+    "scripts/test-service-scenarios.mjs"
+  ],
+  "executionFiles": [
+    {
+      "path": "schemas/unified-test/report.schema.json",
+      "sha256": "489c0efc11825bb0a1b548116b7a20f75a754d3db020b9daecea37470cf5f584"
+    },
+    {
+      "path": "schemas/unified-test/test-spec.schema.json",
+      "sha256": "24fc198935c66aca5cf92e8412324293b536c1e69c6c9b6cb441a390f4fd58d8"
+    },
+    {
+      "path": "scripts/diagnose-merchant-catalog.mjs",
+      "sha256": "24805457b82cc321678016ed1d5b9ed272908c43a5cdc5cd88871d7c0d7ed6a3"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/authority.mjs",
+      "sha256": "0b1a8841dc8b7d35bfaef21aba4d1d139bce5a2f8832a3049324d663166eaa0f"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/command.mjs",
+      "sha256": "e87efebe75211a833afb2e96c58eeca32141942526df9c846e38a4eca527022e"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/events.mjs",
+      "sha256": "9a40303a096a39676aa66a6ea2f947000a68d9f728b6ada1eff57a56d53ca572"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/invariants.mjs",
+      "sha256": "d11eb4df3cbd1dcdaa54c8b00d703ffee1fdbb40ce47783c18e37093962231fa"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/replay.mjs",
+      "sha256": "242104715e02493c3d247804d2d2c2a8b8140acc2abbcfb5d914e76fb16aa061"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/report.mjs",
+      "sha256": "d8efc9d18d151acfb665f192e9196302546d73b154e5451fa453a11a2e217ee8"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/state-model.mjs",
+      "sha256": "2d5c32eb4df0f728051a9cb156676b13294d64d1d3dd232f57d00fff4ad5d1eb"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/stateful.mjs",
+      "sha256": "2c5df67aaab392e6942bc77d4aaf00c9577a04cc364244dc094af7692c59c14e"
+    },
+    {
+      "path": "scripts/lib/player-scenario/farm/supply-trigger.mjs",
+      "sha256": "016e87fa111f58ef5680b0af227825e2eba879b3d74b245fdc390c6f64f9db20"
+    },
+    {
+      "path": "scripts/lib/unified-test/adapters.mjs",
+      "sha256": "93f580e681362b9000ee8fc7ddac00b8828fd3aa114eef6c4daa98e50d8a0020"
+    },
+    {
+      "path": "scripts/lib/unified-test/browser.mjs",
+      "sha256": "baf11ccd7c0ac96a4e922849fe0ecd435edfd731cd79c4560bdc70a405a4cedb"
+    },
+    {
+      "path": "scripts/lib/unified-test/contracts.mjs",
+      "sha256": "3275926d4ddc8730b1f6841eb269d6e2f6fa555b07217365c92cede1465748d4"
+    },
+    {
+      "path": "scripts/lib/unified-test/core.mjs",
+      "sha256": "9b25067e6ed38041b494b56178511d87102a20759fb161dffed81e563addc542"
+    },
+    {
+      "path": "scripts/lib/unified-test/evidence.mjs",
+      "sha256": "eae377c434e8d9719f30bfe3f8253101a7e6f060ecb3567cdf9f0257b59b4236"
+    },
+    {
+      "path": "scripts/lib/unified-test/legacy.mjs",
+      "sha256": "83d0e000b49729381db6a4e9ba550eaddbcc0c98b19ff1f16f55b7a8cc89bbe6"
+    },
+    {
+      "path": "scripts/lib/unified-test/model.mjs",
+      "sha256": "df1dbd2868afa2ea3c6ec0cf13a898a756cc7444a5e3eb576d5fa2ef5d174473"
+    },
+    {
+      "path": "scripts/lib/unified-test/replay.mjs",
+      "sha256": "98e82eaa9d266b5273ab30212dbd646147c4e164ede69ce7e76d28ad6976f8b7"
+    },
+    {
+      "path": "scripts/lib/unified-test/visual.mjs",
+      "sha256": "4201cdde610ccc638f8a9d9d428f47b8929dadc99f6cc4203c4c5ab25678cd8d"
+    },
+    {
+      "path": "scripts/unified-test-executor.mjs",
+      "sha256": "09059fa259034bb906391ed19b45c721d2fceb4ebca6a416f65d4cfb6e8e2c72"
+    }
+  ],
+  "reproduction": {
+    "sourceBytes": "exact Git object bytes, no checkout CRLF conversion",
+    "checkout": "git -c core.autocrlf=false worktree add --detach <new-empty-path> <sourceSha>",
+    "dependencies": "npm ci --no-audit --no-fund in the isolated checkout; use its existing lockfile only",
+    "sourceHashMode": "RAW_GIT_BLOB_BYTES",
+    "runtimeBoundary": "Node version and installed Browser version must be captured separately"
+  },
+  "dependencyBoundary": {
+    "runtime": "Node built-ins + installed Chrome/Edge",
+    "lockfileSha256": "d22cceb986d2b53f6995c998a91ff47535c98567e620b909f5c2cde086900b50",
+    "packageSha256": "f49322e3609b79eac0bafd45c6c3ed612daa62337bd92f0d225504758ad4449e"
+  },
+  "externalDataBoundary": {
+    "status": "LEGACY_MANAGED_NOT_FULLY_HASHED",
+    "items": [
+      "licensed private Merchant icons",
+      "Native map caches/warp definitions/map flags",
+      "Dashboard/Native contract source used by legacy parity",
+      "Production DB/API/log observations",
+      "Browser installed executable and environment"
+    ]
+  },
+  "authority": "SOURCE_PROVENANCE_ONLY",
+  "deploymentAuthority": false,
+  "digest": "38c3d715a93dc61d508f838b8e52f1a14a552c0049c6b93579403bfc5a9b79a9"
+}

@@ -10,9 +10,10 @@ import { createSqlReader,createAuthorityReader,parseNativeLines } from '../playe
 import { FARM_STATES,FARM_EDGES } from '../player-scenario/farm/state-model.mjs';
 import { replayNativeLog } from '../player-scenario/farm/replay.mjs';
 import { legacyAdapter } from './legacy.mjs';
+import { classifyLiveAdmission } from './admission.mjs';
 
 const answer=(value,evidence={},extra={})=>({value,evidence,...extra});
-export function createAdapters({root,origin,environment,identity,cookie=null,runtimeRoot=null,fixtureTransport=null}) {
+export function createAdapters({root,origin,environment,identity,cookie=null,runtimeRoot=null,fixtureTransport=null,admissionSnapshot=null}) {
   const sessions=new Map();let active='default';
   const canonical=environment.kind==='CANONICAL_READ_ONLY';
   const simulated=environment.kind==='LOCAL_HTTP_FIXTURE';
@@ -38,6 +39,11 @@ export function createAdapters({root,origin,environment,identity,cookie=null,run
   const safeFile=async(path,max=8*1024*1024)=>{const full=inside(root,path),s=await stat(full);if(!s.isFile()||s.size>max)throw new Error('INPUT_FILE_LIMIT');return readFile(full);};
   const liveMutation=()=>true;
   return {
+    ADMISSION:{layers:['L4'],operations:['inspect'],async run(op,input){
+      if(!admissionSnapshot)throw new Blocked('LIVE_ADMISSION_SNAPSHOT_REQUIRED');
+      const value=classifyLiveAdmission(input.feature,admissionSnapshot);
+      return answer(value,{LIVE_ADMISSION:{...value,sourceEvidence:admissionSnapshot.evidence}},value.result==='BLOCKED'?{result:'BLOCKED',reason:value.blockers.join('|')}:{ });
+    }},
     LEGACY:legacyAdapter(root),
     API:{layers:['L2','L4','L5'],operations:['get'],async run(op,input,ctx){if(ctx.action.LAYER==='L5'&&!isLive)throw new Blocked('L5_REQUIRES_CANONICAL_SERVER');const data=await get(input.path,ctx.signal);if(input.schema){const errors=validateSchema(data.body,input.schema);if(errors.length)throw new Error('CONTRACT:'+errors.join(','));}return answer(data,{API_RESPONSE:data});}},
     BROWSER:{layers:['L6'],operations:['navigate','click','type','scroll','drag','keyboard','refresh','back','forward','dom','wait','capture','session','accessibility','response'],
@@ -68,8 +74,8 @@ export function createAdapters({root,origin,environment,identity,cookie=null,run
           throw new Error('BROWSER_API_RESPONSE_MISSING:'+input.path);
         }
         else if(op==='capture') {
-          const file=inside(ctx.outDir,ctx.action.ID+'.png');await b.screenshot(file);const data=await b.drain();
-          const shot={path:file,sha256:hash(await readFile(file))};
+          const file=inside(ctx.outDir,ctx.action.ID+'.png'),capture=await b.screenshot(file,{selector:input.selector??null,includeMetadata:true});const data=await b.drain();
+          const shot={...capture,sha256:hash(await readFile(file))};
           return answer({...data,screenshot:shot},{SCREENSHOT:shot,VISUAL_SCREENSHOT:shot,CONSOLE_ERRORS:data.consoleErrors,PAGE_ERRORS:data.pageErrors,FAILED_NETWORK_REQUESTS:data.networkFailures,API_RESPONSE:data.apiResponses,BROWSER_TRACE:data.events});
         }
         return answer(value??{completed:true},value?{DOM_ASSERTION:value}:{BROWSER_ACTION:{op,...input,at:Date.now()}});

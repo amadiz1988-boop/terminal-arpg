@@ -6,7 +6,7 @@ import { VERSION,hash,Blocked } from './contracts.mjs';
 // Re-evaluate captured outputs/assertions through the same executor, with every
 // live layer explicitly demoted to L3. No Browser/API/game commands are sent.
 export async function replayCaptured(spec,path,{root,outDir}) {
-  const record=await loadReplay(path,{specSha:hash(spec),executorVersion:VERSION});
+  const record=await loadReplay(path,{specSha:hash(spec),executorVersion:VERSION,supportedExecutorVersions:['1.0.0',VERSION]});
   const replaySpec=structuredClone(spec);
   replaySpec.TEST_ID+='-replay';
   replaySpec.PRECONDITIONS=[];replaySpec.FIXTURE_PROFILE=null;replaySpec.CLEANUP=[];replaySpec.RESIDUAL_POLICY='NO_MUTATION';

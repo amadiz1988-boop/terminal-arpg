@@ -1,0 +1,13 @@
+{
+  "$id":"ghost-island.test-replay.v1","type":"object",
+  "description":"Extended envelope required for executor 1.1.0; legacy 1.0.0 loads as historical L3 with its original event digest.",
+  "required":["schema","specSha","executorVersion","sourceEnvironment","sourceProvenance","dimensions","events","RUN_ID","CASE_ID","SEED","ACTIONS","COMMAND_IDS","RECEIPTS","EVENTS","BROWSER_ACTIONS","EXPECTED","ACTUAL","FIRST_BROKEN_TRANSITION","MINIMAL_REPRO","digest","envelopeDigest"],
+  "properties":{
+    "schema":{"const":"ghost-island.test-replay.v1"},"specSha":{"type":"string","pattern":"^[a-f0-9]{64}$"},"executorVersion":{"const":"1.1.0"},
+    "sourceEnvironment":{"type":"object"},"sourceProvenance":{"type":"object"},"dimensions":{"type":"object"},"events":{"type":"array"},
+    "RUN_ID":{"type":"string"},"CASE_ID":{"type":"string"},"ACTIONS":{"type":"array"},"COMMAND_IDS":{"type":"array"},"RECEIPTS":{"type":"array"},"EVENTS":{"type":"array"},"BROWSER_ACTIONS":{"type":"array"},"EXPECTED":{"type":"array"},
+    "ACTUAL":{"enum":["PASS","FAIL","EXPECTED_REJECT","BLOCKED"]},"FIRST_BROKEN_TRANSITION":{"type":["string","null"]},
+    "MINIMAL_REPRO":{"type":"object","required":["status","actionIds"],"properties":{"status":{"const":"CAPTURED_NOT_SHRUNK"},"actionIds":{"type":"array"}}},
+    "digest":{"type":"string","pattern":"^[a-f0-9]{64}$"},"envelopeDigest":{"type":"string","pattern":"^[a-f0-9]{64}$"}
+  }
+}

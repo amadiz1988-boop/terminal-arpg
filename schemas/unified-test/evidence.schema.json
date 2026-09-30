@@ -1,0 +1,14 @@
+{
+  "$id":"ghost-island.test-evidence.v1","type":"object",
+  "required":["EVIDENCE_SCHEMA","RUN_ID","CASE_ID","ATTEMPT_ID","RESULT","FIRST_BROKEN_TRANSITION","FAILURE_CODE","FAIL_LAYER","STEPS","LAYERS","START_TIME","END_TIME","CLEANUP","EVIDENCE","FINGERPRINT","VALUES"],
+  "properties":{
+    "EVIDENCE_SCHEMA":{"const":"ghost-island.test-evidence.v1"},
+    "RUN_ID":{"type":"string","minLength":1},"CASE_ID":{"type":"string","minLength":1},"ATTEMPT_ID":{"type":"integer","minimum":0},
+    "RESULT":{"enum":["PASS","FAIL","EXPECTED_REJECT","BLOCKED"]},
+    "FIRST_BROKEN_TRANSITION":{"type":["string","null"]},"FAILURE_CODE":{"type":["string","null"]},"FAIL_LAYER":{"type":["string","null"]},
+    "STEPS":{"type":"array","items":{"type":"object","required":["id","layer","result"],"properties":{"id":{"type":"string"},"layer":{"enum":["L0","L1","L2","L3","L4","L5","L6","L7","L8"]},"result":{"enum":["PASS","FAIL","EXPECTED_REJECT","NOT_RUN","BLOCKED"]}}}},
+    "LAYERS":{"type":"object","required":["L0","L1","L2","L3","L4","L5","L6","L7","L8"],"additionalProperties":{"enum":["PASS","FAIL","NOT_RUN","BLOCKED"]}},
+    "START_TIME":{"type":"string"},"END_TIME":{"type":"string"},"durationMs":{"type":"number","minimum":0},
+    "CLEANUP":{"type":"array"},"EVIDENCE":{"type":"object"},"FINGERPRINT":{"type":"string","pattern":"^[a-f0-9]{64}$"},"VALUES":{"type":"object"}
+  }
+}
