@@ -1144,7 +1144,9 @@ function noteMinimapDeliveryGap(live, now) {
 
 function applyWebExperienceTelemetry(config = {}) {
   webExperienceTelemetry.enabled = config.enabled === true;
-  webExperienceTelemetry.eligible = config.eligible === true;
+  // Canary sampling is not authentication. Anonymous entry must never post
+  // to the authenticated telemetry endpoint, even when sampled by config.
+  webExperienceTelemetry.eligible = authenticated && config.eligible === true;
   webExperienceTelemetry.actions = new Set(
     Array.isArray(config.actions) ? config.actions : [],
   );
@@ -1204,6 +1206,11 @@ function flushWebExperienceTelemetry() {
   if (webExperienceTelemetryFlushTimer !== null) {
     clearTimeout(webExperienceTelemetryFlushTimer);
     webExperienceTelemetryFlushTimer = null;
+  }
+  if (!authenticated || !webExperienceTelemetry.enabled || !webExperienceTelemetry.eligible) {
+    webExperienceTelemetryQueue.length = 0;
+    webExperienceTelemetryQueuedBytes = 0;
+    return;
   }
   if (!webExperienceTelemetryQueue.length) {
     webExperienceTelemetryQueuedBytes = 0;
@@ -9076,11 +9083,11 @@ async function enter(latencyTrace = null) {
   $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
   $('#loginServerStatus').dataset.state = health.ok ? 'ok' : 'down';
   applyObservationPolicy(session.observationPolicy);
+  authenticated = Boolean(session.account);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
   const returnNotice = discordReturnNotice();
   syncDiscordUi(session.discord);
-  authenticated = Boolean(session.account);
   restartWebActivityHeartbeat();
   applyCombatStreamState(session.combatSse);
   if (!session.account) {
