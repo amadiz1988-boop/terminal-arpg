@@ -21,6 +21,7 @@ import {isSuccessor10Recovery,nativeNotStarted} from './krm-successor10-recovery
 import {isSuccessor16Recovery,verifyS16Continuity,assertS16NativeNotStarted,verifyS16Staging,
   claimS16NativeAttempt,claimS16NativeAction} from './krm-successor16-recovery.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
+import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -626,7 +627,9 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
 
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
-  failureSha256,readiness}={}) {
+  failureSha256,readiness,closurePins,closureAdapter}={}) {
+  if(action==='close-failed')return closeS16FailedTransaction({root,transactionId,owner,testMode,
+    proofFile,proofSha256,pins:closurePins,readonlyAdapter:closureAdapter,afterDurable},{lock});
   if(action==='abort')return executeKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,readiness},{lock});
   if(action==='abort-reconcile')return reconcileKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,
     fence:expectedFence,proofFile,proofSha256,failureSha256,readiness},{lock});
@@ -945,6 +948,8 @@ async function main() {
   if(args.action==='payload-gate'||args.action==='native-gate')return executorGate({...common,
     phase:args.phase,leaseId:args['lease-id'],nativeAction:args['native-action'],webRecovery:args['web-recovery']==='true'});
   check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+  if(args.action==='failed-closure-precheck')return precheckS16FailedClosure({...common,
+    proofFile:args.proof,proofSha256:args['proof-sha256']});
   if(args.action==='seal')return sealKrmBundle({manifestPath:args.manifest,nativeRoot:args['native-root'],
     buildReceipt:args['build-receipt'],productionRoot:common.root,owner:common.owner,output:args.output,rollover:args.rollover==='true'});
   if(args.action==='admit-web-recovery')return admitWebRecovery({...common,testsFile:args.tests,testsSha256:args['tests-sha256'],buildReceipt:args['build-receipt']});

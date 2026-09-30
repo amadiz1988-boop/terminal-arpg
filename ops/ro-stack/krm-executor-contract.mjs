@@ -7,6 +7,7 @@ import { KRM,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BAC
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
+import {verifyS16FailedClosureTerminal} from './krm-successor16-failed-closure.mjs';
 
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
@@ -166,7 +167,11 @@ export function assertNoLiveTransaction(root,self=null) {
       try{process.kill(pid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
       check(Number.isSafeInteger(pid) && pid>0 && !alive,'KRM_COMPOSITE_FOREIGN_EXECUTOR:'+name);
     }
-    if(fs.existsSync(journal))check(TERMINAL_JOURNAL_STATUSES.includes(read(journal).status),'KRM_COMPOSITE_ACTIVE_JOURNAL:'+name);
+    if(fs.existsSync(journal)) {
+      const j=read(journal);
+      if(j.status==='FAILED_CLOSED')verifyS16FailedClosureTerminal(root,tx,j);
+      else check(TERMINAL_JOURNAL_STATUSES.includes(j.status),'KRM_COMPOSITE_ACTIVE_JOURNAL:'+name);
+    }
     else check(!fs.existsSync(path.join(tx,'handoff.intent.json')),'KRM_COMPOSITE_FOREIGN_HANDOFF_INTENT:'+name);
   }
 }
