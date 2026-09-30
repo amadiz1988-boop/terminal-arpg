@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-10-01 G8L-96 工程收尾，等待首次正式 certification
+
+PC 已接受 canonical source exact SHA。SOURCE_CUTOVER=DONE、ENGINEERING_DONE=YES、
+ACTIVE_EXECUTION=0；PRODUCTION_CERTIFICATION=PENDING_NEXT_LEGAL_RELEASE，CANONICAL_ADOPTION_DONE=NO。
+兩個 canonical refs 與 executor 維持凍結；續接、receipt 身分與 next trigger 見
+[final source closure](project-control/g8l96-final-source-closure.md)。
+
 ## 2026-10-01 G8L-96 Canonical Tooling V2 cutover
 
 以 accepted G95 tooling `4827769a1244580439ee8cba22adf0c3efe3766c` 整合保留的
