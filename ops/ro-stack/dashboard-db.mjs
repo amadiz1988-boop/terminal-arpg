@@ -27,7 +27,11 @@ function rowText(row) {
 
 function resultSets(result) {
   if (!Array.isArray(result) || result.length === 0) return [];
-  if (Array.isArray(result[0]) && Array.isArray(result[0][0])) return result;
+  // mysql2 can put ResultSetHeader or an empty SELECT before data rows.
+  // Detect the outer result-set collection across all statements.
+  if (result.some(part =>
+    (Array.isArray(part) && Array.isArray(part[0])) ||
+    (part && !Array.isArray(part) && Object.hasOwn(part, 'fieldCount')))) return result;
   return [result];
 }
 
