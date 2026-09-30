@@ -1,0 +1,54 @@
+{
+  "SPEC_SCHEMA": "ghost-island.test-spec.v1",
+  "TEST_ID": "merchant-source-migration",
+  "FEATURE": "merchant",
+  "PRECONDITIONS": [],
+  "TEST_IDENTITY": {
+    "role": "TOOL_FIXTURE"
+  },
+  "FIXTURE_PROFILE": null,
+  "START_STATE": {},
+  "ACTIONS": [
+    {
+      "ID": "source",
+      "ADAPTER": "LEGACY",
+      "OP": "source-test",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "merchant"
+      },
+      "ASSERT": [
+        {
+          "id": "legacy-exit",
+          "op": "eq",
+          "actual": {
+            "$ref": "values.source.exitCode"
+          },
+          "expected": 0
+        }
+      ]
+    }
+  ],
+  "EXPECTED_TRANSITIONS": [],
+  "AUTHORITATIVE_ASSERTIONS": [],
+  "BROWSER_ASSERTIONS": [],
+  "VISUAL_ASSERTIONS": [],
+  "TIMEOUTS": {
+    "actionMs": 60000,
+    "caseMs": 120000
+  },
+  "RETRY_POLICY": {
+    "maxAttempts": 1,
+    "mutationRetry": false
+  },
+  "CLEANUP": [],
+  "RESIDUAL_POLICY": "NO_MUTATION",
+  "REQUIRED_LAYERS": [
+    "L1"
+  ],
+  "EVIDENCE_REQUIRED": [
+    "LEGACY_SOURCE_TEST"
+  ],
+  "PROFILE": "SMOKE",
+  "NOTES": "Source adapter migration only. Live Browser -> command -> Native receipt -> authority readback -> Browser acceptance remains NOT_RUN; see unified-test-platform-status.md."
+}

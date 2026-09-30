@@ -47,6 +47,29 @@
   },
   "entries": [
     {
+      "id": "g8l97-unified-testing-research",
+      "name": "Unified testing and Browser authority evidence",
+      "url": "https://playwright.dev/docs/intro",
+      "sourceType": "Generic OSS",
+      "category": "Test Platform",
+      "license": "REFERENCE_ONLY; candidate licenses recorded in report",
+      "lastCheckedAt": "2026-10-01T00:00:00+08:00",
+      "status": "ADOPT_PATTERN",
+      "rating": "A",
+      "applicableWorklines": [
+        "G8L-97"
+      ],
+      "solves": "Versioned declarative execution, Browser evidence, matrices, replay and baseline classification",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "notes": "docs/project-control/unified-test-platform-research.md; no dependency installed; existing Chrome and Node reused; optional Playwright/fast-check/pixelmatch/Ajv require approval",
+      "evidenceLinks": [
+        "https://playwright.dev/docs/intro",
+        "https://fast-check.dev/docs/advanced/model-based-testing/",
+        "https://github.com/rathena/rathena/tree/e985006171d2eb320ee512a653f4c83aea3d81b6"
+      ]
+    },
+    {
       "id": "ra-player-iterators",
       "name": "rAthena player iterators",
       "url": "https://github.com/rathena/rathena/blob/e985006171d2eb320ee512a653f4c83aea3d81b6/src/map/map.hpp",

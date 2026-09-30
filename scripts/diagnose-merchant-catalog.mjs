@@ -13,7 +13,7 @@ const counts = (rows) => {
   return result;
 };
 
-export function decodePng(buffer) {
+export function decodePng(buffer, { pixels = false } = {}) {
   if (!Buffer.isBuffer(buffer) || !buffer.subarray(0, 8).equals(pngSignature))
     throw new Error('NOT_PNG');
   let offset = 8;
@@ -45,6 +45,9 @@ export function decodePng(buffer) {
   const raw = inflateSync(Buffer.concat(idat), { maxOutputLength: (rowBytes + 1) * header.height });
   if (raw.length !== (rowBytes + 1) * header.height) throw new Error('PNG_SCANLINES_INVALID');
   let previous = Buffer.alloc(rowBytes);
+  if (pixels && (header.bitDepth !== 8 || ![2, 6].includes(header.colorType)))
+    throw new Error('PNG_PIXEL_FORMAT_UNSUPPORTED');
+  const rgba = pixels ? Buffer.alloc(header.width * header.height * 4) : null;
   for (let y = 0; y < header.height; y += 1) {
     const start = y * (rowBytes + 1);
     const filter = raw[start];
@@ -60,9 +63,14 @@ export function decodePng(buffer) {
       const add = filter === 0 ? 0 : filter === 1 ? left : filter === 2 ? up : filter === 3 ? Math.floor((left + up) / 2) : predictor;
       row[x] = (row[x] + add) & 255;
     }
+    if (rgba) for (let x = 0; x < header.width; x += 1) {
+      const src = x * channels, dst = (y * header.width + x) * 4;
+      rgba[dst] = row[src]; rgba[dst + 1] = row[src + 1]; rgba[dst + 2] = row[src + 2];
+      rgba[dst + 3] = channels === 4 ? row[src + 3] : 255;
+    }
     previous = row;
   }
-  return { width: header.width, height: header.height, bitDepth: header.bitDepth, colorType: header.colorType };
+  return { width: header.width, height: header.height, bitDepth: header.bitDepth, colorType: header.colorType, ...(rgba ? { rgba } : {}) };
 }
 
 async function inspectIcon(asset, assetRoot) {

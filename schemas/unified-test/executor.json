@@ -1,0 +1,13 @@
+{
+  "id":"UNIFIED_TEST_EXECUTOR",
+  "version":"1.0.0",
+  "specSchema":"ghost-island.test-spec.v1",
+  "reportSchema":"ghost-island.test-report.v1",
+  "evolution":"VERSIONED_CONTROLLED",
+  "selfModification":false,
+  "defaultMode":"DRY_RUN",
+  "canonicalCutover":"PENDING_PROJECT_CONTROL_ACK",
+  "supportedBrowsers":["installed Chromium via CDP"],
+  "layers":{"L0":"STATIC_SOURCE","L1":"UNIT","L2":"CONTRACT","L3":"MODEL","L4":"INTEGRATION","L5":"LIVE_SERVER","L6":"BROWSER_E2E","L7":"VISUAL","L8":"SOAK_RECOVERY"},
+  "executionFiles":["scripts/unified-test-executor.mjs","scripts/lib/unified-test/contracts.mjs","scripts/lib/unified-test/core.mjs","scripts/lib/unified-test/adapters.mjs","scripts/lib/unified-test/browser.mjs","scripts/lib/unified-test/evidence.mjs","scripts/lib/unified-test/model.mjs","scripts/lib/unified-test/visual.mjs","scripts/lib/unified-test/replay.mjs","scripts/lib/player-scenario/farm/stateful.mjs","scripts/lib/player-scenario/farm/state-model.mjs","scripts/lib/player-scenario/farm/command.mjs","scripts/lib/player-scenario/farm/authority.mjs","scripts/diagnose-merchant-catalog.mjs","schemas/unified-test/test-spec.schema.json","schemas/unified-test/report.schema.json"]
+}

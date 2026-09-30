@@ -1,0 +1,10 @@
+{
+  "SPEC_SCHEMA":"ghost-island.test-spec.v1","TEST_ID":"legacy-source-regression","FEATURE":"G8L-89 through G8L-93 source compatibility",
+  "PRECONDITIONS":[],"TEST_IDENTITY":{"role":"TOOL_FIXTURE"},"FIXTURE_PROFILE":null,"START_STATE":{},
+  "ACTIONS":[{"ID":"source","ADAPTER":"LEGACY","OP":"source-test","LAYER":"L1","INPUT":{"feature":{"$ref":"matrix.feature"}},"ASSERT":[{"id":"legacy-exit","op":"eq","actual":{"$ref":"values.source.exitCode"},"expected":0}]}],
+  "EXPECTED_TRANSITIONS":[],"AUTHORITATIVE_ASSERTIONS":[],"BROWSER_ASSERTIONS":[],"VISUAL_ASSERTIONS":[],
+  "TIMEOUTS":{"actionMs":60000,"caseMs":120000},"RETRY_POLICY":{"maxAttempts":1,"mutationRetry":false},"CLEANUP":[],"RESIDUAL_POLICY":"NO_MUTATION",
+  "REQUIRED_LAYERS":["L1"],"EVIDENCE_REQUIRED":["LEGACY_SOURCE_TEST"],
+  "MATRIX":{"feature":["merchant","teleport","auto-farm","storage","refine"]},"PROFILE":"CLASS_COVERAGE",
+  "NOTES":"Adapter migration/source regression only. Storage and Refine share the existing service-scenarios suite; duplicate invocations are visible and not counted as distinct product coverage."
+}

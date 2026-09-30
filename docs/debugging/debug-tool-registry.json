@@ -22,6 +22,33 @@
   ],
   "tools": [
     {
+      "id": "unified-test-platform-v1",
+      "status": "PARTIAL",
+      "path": "scripts/unified-test-executor.mjs",
+      "layers": [
+        "BROWSER",
+        "API",
+        "COMMAND_DISPATCH",
+        "RATHENA_AUTHORITY",
+        "EVENT_LEDGER",
+        "RECONCILE",
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "declarative-test-execution",
+        "browser-projection-evidence",
+        "layered-test-report",
+        "model-replay",
+        "legacy-source-migration"
+      ],
+      "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/login.test-spec.json [--observe] [--out <new-directory>]",
+      "test": "node --test scripts/test-unified-test-platform.mjs && node scripts/test-unified-test-browser.mjs",
+      "limits": "Default dry-run. Chrome guest live and local fixture Browser evidence are distinct. Full Merchant/Teleport/Auto Farm/Storage/Refine Browser-authority transaction chains remain blocked on canonical fixture/Native transport admission. No live mutation writer is admitted by the CLI.",
+      "gapIds": [
+        "GAP-G8L97-LIVE-CHAIN-ADMISSION"
+      ]
+    },
+    {
       "id": "player-scenario-runner",
       "status": "READY",
       "path": "scripts/player-scenario-runner.mjs",
@@ -351,6 +378,37 @@
       "requiredTool": "Read an authoritative bounded trace containing firstCycle, decision cycle, initialDelayMs, supplyRequired and ordered transitions; correlate identity, start command, merchant receipt and independent readback. Poll timestamps and oracle-generated events are insufficient.",
       "closedBy": [],
       "note": "The runner verifies this evidence contract and fails closed when it is missing. Typed trace rows used in offline tests are synthetic examples, not evidence of an implemented Native endpoint."
+    },
+    {
+      "id": "GAP-G8L97-UNIFIED-EVIDENCE",
+      "capability": "shared declarative executor and correlated Browser evidence",
+      "layers": [
+        "BROWSER",
+        "API",
+        "COMMAND_DISPATCH",
+        "RATHENA_AUTHORITY",
+        "RECONCILE"
+      ],
+      "owner": "G8L-97",
+      "requiredTool": "versioned unified executor with explicit layer and provenance gates",
+      "status": "CLOSED",
+      "closedBy": [
+        "unified-test-platform-v1"
+      ]
+    },
+    {
+      "id": "GAP-G8L97-LIVE-CHAIN-ADMISSION",
+      "capability": "same-case Browser-command-receipt-Native-readback-Browser live migration",
+      "layers": [
+        "BROWSER",
+        "COMMAND_DISPATCH",
+        "RATHENA_AUTHORITY",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "owner": "G8L-97 / Project Control / Native owner",
+      "requiredTool": "Bind accepted exact-identity fixture transports and Native event correlation to the existing adapters; reuse G8L-89/91/93 admission decisions and G8L-75 isolation gate",
+      "status": "OPEN"
     },
     {
       "id": "GAP-MERCHANT-CATALOG-DIAGNOSTIC",

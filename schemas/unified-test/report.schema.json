@@ -1,0 +1,24 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"ghost-island.test-report.v1",
+  "type":"object",
+  "required":["REPORT_SCHEMA","RUN_ID","EXECUTOR_VERSION","EXECUTOR_SHA","SPEC_SCHEMA","SPEC_SHA","PRODUCT_SHA","NATIVE_SHA","ASSET_SHA","TEST_IDENTITY","ENVIRONMENT","START_TIME","END_TIME","RESULT","CASES"],
+  "properties":{
+    "REPORT_SCHEMA":{"const":"ghost-island.test-report.v1"},
+    "RUN_ID":{"type":"string","minLength":1},
+    "EXECUTOR_VERSION":{"type":"string","minLength":1},
+    "EXECUTOR_SHA":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "SPEC_SCHEMA":{"const":"ghost-island.test-spec.v1"},
+    "SPEC_SHA":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "PRODUCT_SHA":{"type":["string","null"]},
+    "SOURCE_SHA":{"type":["string","null"]},
+    "NATIVE_SHA":{"type":["string","null"]},
+    "ASSET_SHA":{"type":["string","null"]},
+    "TEST_IDENTITY":{"type":"object"},
+    "ENVIRONMENT":{"type":"object"},
+    "START_TIME":{"type":"string"},
+    "END_TIME":{"type":"string"},
+    "RESULT":{"enum":["PASS","FAIL","EXPECTED_REJECT","NOT_RUN","BLOCKED","BASELINE_FAIL","FLAKY"]},
+    "CASES":{"type":"array","minItems":1,"items":{"type":"object","required":["CASE_ID","RESULT","FIRST_BROKEN_TRANSITION","LAYERS","EVIDENCE_PATHS","ATTEMPTS"],"properties":{"CASE_ID":{"type":"string"},"RESULT":{"enum":["PASS","FAIL","EXPECTED_REJECT","NOT_RUN","BLOCKED","BASELINE_FAIL","FLAKY"]},"LAYERS":{"type":"object"},"EVIDENCE_PATHS":{"type":"array"},"ATTEMPTS":{"type":"array"}}}}
+  }
+}

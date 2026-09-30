@@ -1,0 +1,28 @@
+{
+  "SPEC_SCHEMA":"ghost-island.test-spec.v1",
+  "TEST_ID":"guest-login-readonly",
+  "FEATURE":"unauthenticated Player Web login projection",
+  "PRECONDITIONS":[],
+  "TEST_IDENTITY":{"role":"GUEST"},
+  "FIXTURE_PROFILE":null,
+  "START_STATE":{"session":"isolated guest browser"},
+  "ACTIONS":[
+    {"ID":"navigate","ADAPTER":"BROWSER","OP":"navigate","LAYER":"L6","INPUT":{"path":"/"}},
+    {"ID":"session","ADAPTER":"API","OP":"get","LAYER":"L5","INPUT":{"path":"/api/session"},"ASSERT":[{"id":"session-http","op":"eq","actual":{"$ref":"values.session.status"},"expected":200},{"id":"guest-identity","op":"eq","actual":{"$ref":"values.session.body.account"},"expected":null}]},
+    {"ID":"browser_session","ADAPTER":"BROWSER","OP":"response","LAYER":"L6","INPUT":{"path":"/api/session"},"ASSERT":[{"id":"same-browser-authority","op":"eq","actual":{"$ref":"values.browser_session.body.account"},"expected":{"$ref":"values.session.body.account"}}]},
+    {"ID":"login","ADAPTER":"BROWSER","OP":"wait","LAYER":"L6","INPUT":{"selector":"#loginForm","property":"visible","expected":true}},
+    {"ID":"username","ADAPTER":"BROWSER","OP":"dom","LAYER":"L6","INPUT":{"selector":"#username"},"ASSERT":[{"id":"username-visible","op":"eq","actual":{"$ref":"values.username.visible"},"expected":true}]},
+    {"ID":"layout","ADAPTER":"VISUAL","OP":"structural","LAYER":"L7","INPUT":{"rows":[{"$ref":"values.username"}],"maxWidth":{"$ref":"matrix.viewport.width"}}},
+    {"ID":"capture","ADAPTER":"BROWSER","OP":"capture","LAYER":"L6","INPUT":{},"ASSERT":[{"id":"no-page-errors","op":"eq","actual":{"$ref":"values.capture.pageErrors.length"},"expected":0}]}
+  ],
+  "EXPECTED_TRANSITIONS":[{"from":"navigate","to":"login"}],
+  "AUTHORITATIVE_ASSERTIONS":[],"BROWSER_ASSERTIONS":[],"VISUAL_ASSERTIONS":[],
+  "TIMEOUTS":{"actionMs":15000,"caseMs":60000},
+  "RETRY_POLICY":{"maxAttempts":1,"mutationRetry":false},
+  "CLEANUP":[],"RESIDUAL_POLICY":"NO_MUTATION",
+  "REQUIRED_LAYERS":["L5","L6","L7"],
+  "EVIDENCE_REQUIRED":["API_RESPONSE","DOM_ASSERTION","SCREENSHOT","CONSOLE_ERRORS","PAGE_ERRORS","FAILED_NETWORK_REQUESTS","VISUAL_ASSERTION"],
+  "MATRIX":{"viewport":[{"width":1440,"height":900,"mobile":false},{"width":390,"height":844,"mobile":true},{"width":360,"height":800,"mobile":true}]},
+  "PROFILE":"CLASS_COVERAGE",
+  "NOTES":"Read-only guest observation. No login submission or gameplay mutation; product SHA unknown unless independently established. Automatic telemetry POSTs are intercepted and preserved as policy-blocked requests, not product network failures."
+}

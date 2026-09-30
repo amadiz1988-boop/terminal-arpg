@@ -1,0 +1,29 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "G8L-97",
+    "featureName": "Unified Test Platform V1",
+    "scope": "NEW_CAPABILITY",
+    "taskCategory": "NEW_CAPABILITY",
+    "categories": ["test_tooling"],
+    "openKoreRelevant": false,
+    "checks": {
+      "currentProject": {"status":"CHECKED","evidence":"scripts/lib/player-scenario/farm/{browser,stateful,state-model,authority,command}.mjs; scripts/diagnose-merchant-catalog.mjs; docs/project-control/unified-test-platform-research.md"},
+      "legacyProject": {"status":"CHECKED","evidence":"Existing per-feature CDP and scenario runners retained, no rewrite or legacy runtime activation"},
+      "reuseRegistry": {"status":"REGISTRY_HIT","reference":"oss-fast-check, oss-ajv, oss-artillery; g8l97-unified-testing-research"},
+      "rAthena": {"status":"CHECKED","evidence":"e9850061 .github/workflows/npc_db_validation.yml and npc/test/ci; research report"},
+      "openKore": {"status":"CHECKED","evidence":"51de1ddf src/test; reference only, runtime remains zero; research report"},
+      "externalEcosystem": {"status":"CHECKED","evidence":"Hercules 04a422ce CI and src/test; research report"},
+      "genericOSS": {"status":"CHECKED","evidence":"Playwright/Cypress/visual/Pact/Ajv/XState/fast-check/OpenTTD/OpenRA primary-source comparison in research report"}
+    },
+    "decision":"PORTABLE_LOGIC",
+    "whyNotReuse":"Reuse existing command, PNG, state generator and trace modules; add only shared declarative orchestration. New external packages are not installed without approval.",
+    "freshResearchPerformed":true,
+    "freshResearchJustification":"INSUFFICIENT_EVIDENCE",
+    "registryUpdateRequired":true,
+    "registryUpdate":{"status":"UPDATED","entryId":"g8l97-unified-testing-research","evidence":"ops/research/external-reuse-registry.json"},
+    "capabilityScope":"versioned test execution and evidence, no gameplay semantics changes",
+    "matureReferenceApplicable":false,
+    "referenceGate":"PASS",
+    "deltaReferenceAuditRequired":false
+  }
+}

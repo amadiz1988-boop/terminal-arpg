@@ -95,7 +95,7 @@ export function failureSignature(step) {
 // ddmin over legal subsequences. fails(candidate) must return the failure
 // signature (or null when the candidate passes). Only the original signature
 // counts as a reproduction.
-export async function shrinkSequence(sequence, fails, { initialMode = 'PERSISTENT_IDLE', maxRuns = 60 } = {}) {
+export async function shrinkSequence(sequence, fails, { initialMode = 'PERSISTENT_IDLE', maxRuns = 60, isLegal = (candidate) => sequenceIsLegal(candidate, initialMode) } = {}) {
   const target = await fails(sequence);
   let runs = 1;
   if (!target) return { reproduced: false, runs, original: sequence, minimized: sequence };
@@ -106,7 +106,7 @@ export async function shrinkSequence(sequence, fails, { initialMode = 'PERSISTEN
     let reduced = false;
     for (let start = 0; start < current.length && runs < maxRuns; start += size) {
       const candidate = [...current.slice(0, start), ...current.slice(start + size)];
-      if (!candidate.length || !sequenceIsLegal(candidate, initialMode)) continue;
+      if (!candidate.length || !isLegal(candidate)) continue;
       runs += 1;
       if (await fails(candidate) === target) {
         current = candidate;
