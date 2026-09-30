@@ -126,7 +126,14 @@ export function assertNoLiveTransaction(root,self=null) {
   for(const name of fs.existsSync(dir)?fs.readdirSync(dir).sort():[]) {
     if(skip.has(name) || !fs.lstatSync(path.join(dir,name)).isDirectory())continue;
     const tx=path.join(dir,name),journal=path.join(tx,'journal.json');
-    check(!fs.existsSync(path.join(tx,'executor.lock.json')),'KRM_COMPOSITE_FOREIGN_EXECUTOR:'+name);
+    // Same rule as the executor lock: only a live claim blocks; a dead claim is
+    // reclaimed by the canonical lock protocol, never deleted here.
+    const claim=path.join(tx,'executor.lock.json');
+    if(fs.existsSync(claim)) {
+      const pid=read(claim).pid;let alive=true;
+      try{process.kill(pid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
+      check(Number.isSafeInteger(pid) && pid>0 && !alive,'KRM_COMPOSITE_FOREIGN_EXECUTOR:'+name);
+    }
     if(fs.existsSync(journal))check(TERMINAL_JOURNAL_STATUSES.includes(read(journal).status),'KRM_COMPOSITE_ACTIVE_JOURNAL:'+name);
     else check(!fs.existsSync(path.join(tx,'handoff.intent.json')),'KRM_COMPOSITE_FOREIGN_HANDOFF_INTENT:'+name);
   }

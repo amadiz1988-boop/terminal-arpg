@@ -202,3 +202,14 @@ test('admission refs bind the live overlay receipts and the effective Web preima
   assert.throws(()=>verifyWebOverlayChain({spec:KRM.rollover.predecessor,overlays,load:ref=>read(at(f.root,ref.path)),
     base:f.baseTx,baseRelease:oldBundle.release,baseFence:f.baseFence,baseFiles:forged}),/KRM_WEB_OVERLAY_FILE_CHAIN_INVALID/);
 });
+
+test('a live foreign executor claim rejects; a dead claim is left for canonical reclaim',async t=>{
+  const f=await compositeFixture(t),other='.local/ro-stack/krm-transactions/OTHER_TX/';
+  writeNew(at(f.root,other+'journal.json'),{status:'FINALIZED'});
+  writeNew(at(f.root,other+'executor.lock.json'),{pid:process.pid,token:'live',transaction_id:'OTHER_TX'});
+  await rejects(f,/KRM_COMPOSITE_FOREIGN_EXECUTOR:OTHER_TX/);
+  fs.rmSync(at(f.root,other+'executor.lock.json'));
+  writeNew(at(f.root,other+'executor.lock.json'),{pid:2147483000,token:'dead',transaction_id:'OTHER_TX'});
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).fencing_generation,f.baseFence+2);
+  assert.ok(fs.existsSync(at(f.root,other+'executor.lock.json')));
+});
