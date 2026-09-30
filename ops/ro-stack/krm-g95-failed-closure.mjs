@@ -261,3 +261,11 @@ export function verifyFailedClosurePacket(packet,load,options={}){
   const previous=verifyS16FailedClosurePacket(packet.filter(r=>!(r.original_path??r.path).startsWith(prefix)),load,options);
   return chain(r,previous,get(prefix+'failed-closure/intent.json').value.originals.state.value);
 }
+// Count only the supported pinned chain, never arbitrary terminal filenames.
+// The caller's full history verifier must validate both journals and receipts.
+export function consumedFailureCount(packet){
+  if(!packet.length)return 0;
+  const paths=new Set(packet.map(r=>r.original_path??r.path));
+  const prefix='.local/ro-stack/krm-transactions/'+livePins.transaction+'/';
+  return paths.has(prefix+'journal.json')&&paths.has(prefix+'failed-closure/terminal.json')?2:1;
+}

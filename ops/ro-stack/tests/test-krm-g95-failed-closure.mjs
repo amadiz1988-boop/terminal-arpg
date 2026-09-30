@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {webFixture} from './krm-web-only-fixture.mjs';
-import {precheckG95FailedClosure,closeG95FailedTransaction,verifyG95FailedClosureTerminal,verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket} from '../krm-g95-failed-closure.mjs';
+import {precheckG95FailedClosure,closeG95FailedTransaction,verifyG95FailedClosureTerminal,verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount} from '../krm-g95-failed-closure.mjs';
 import {lockExecutor} from '../krm-release-executor.mjs';
 import {STATE,at,hash,read,verifyReference,assertNoLiveTransaction,assertCompositeState} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
@@ -65,4 +65,10 @@ test('two failed fences remain verifiable live and in sealed history without adv
   const s=read(at(f.root,STATE)),last={...f.b.product,web_sha:s.current_web_git_sha};
   assert.equal(assertCompositeState(f.root,s,{chain:{last},baseRelease:{native_sha:s.current_native_git_sha,asset_sha:s.current_asset_git_sha},closureOptions:options}).next_fence,15);
   const missing=packet.filter(r=>!r.path.endsWith('/lease-released.json'));assert.throws(()=>verifyFailedClosurePacket(missing,r=>verifyReference(f.root,r),options));
+});
+test('arbitrary or duplicate terminal filenames cannot inflate consumed fence count',()=>{
+  assert.equal(consumedFailureCount([]),0);
+  const fake=[{path:'foreign/failed-closure/terminal.json'},{path:'foreign/failed-closure/terminal.json'}];assert.equal(consumedFailureCount(fake),1);
+  const p='.local/ro-stack/krm-transactions/G95_GLASS_20260930T161414Z_39bb4b80/';
+  assert.equal(consumedFailureCount([...fake,{path:p+'journal.json'},{path:p+'failed-closure/terminal.json'}]),2);
 });

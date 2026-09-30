@@ -132,6 +132,14 @@ function nativeIdentity(root,s){
     return [n,{pid:p.pid,started_at:p.started_at,executable_path:exe,sha256:hash(exe)}];
   }));
 }
+// Each read-only probe closes its connection: synchronous history verification
+// can outlast server keep-alive while Node has not processed the socket close.
+export async function probeG95Health(baseUrl='http://127.0.0.1:8788'){
+  for(const url of ['/api/health','/api/internal/probe']){
+    const r=await fetch(baseUrl+url,{headers:{Connection:'close'},signal:AbortSignal.timeout(10000)});
+    check(r.ok&&(await r.json()).ok===true,'G95_WEB_HEALTH_FAILED');
+  }
+}
 async function health(c,b){
   let s,sql;
   if(c.testMode&&c.adapter){s=await c.adapter.snapshot();sql=await c.adapter.sql();check((await c.adapter.web()).ok===true,'G95_WEB_HEALTH_FAILED');}
@@ -139,7 +147,7 @@ async function health(c,b){
     const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
     const {inspectKrmAppliedSql}=await import('./krm-authority-adapter.mjs');
     s=await runtimeAdapter(c.root,c.owner,'READ_ONLY_G95')('snapshot');sql=await inspectKrmAppliedSql(c.root);
-    for(const url of ['/api/health','/api/internal/probe']){const r=await fetch('http://127.0.0.1:8788'+url,{signal:AbortSignal.timeout(10000)});check(r.ok&&(await r.json()).ok===true,'G95_WEB_HEALTH_FAILED');}
+    await probeG95Health();
   }
   const native=nativeIdentity(c.root,s);
   verifyAbortSqlState({product:{sql:b.sql},testMode:c.testMode},sql,'G95_SQL_CLASSIFICATION_FAILED');

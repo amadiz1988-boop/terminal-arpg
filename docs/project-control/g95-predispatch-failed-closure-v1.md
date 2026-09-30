@@ -73,3 +73,35 @@ After verified closure, narrowly repair the shared G95/V2 health GET transport,
 retain timeout and HTTP/JSON semantics, test real keep-alive expiry across a
 synchronous block, rerun full regression, publish exact SHA, then STOP for PC.
 No new payload admission/apply or original transaction resume in this work.
+
+## Verified closure and transport revision
+
+Closure executed from published `bc52aa2df620cb34b32900a7afb2d722b3ec3de8`.
+Fresh verification at 2026-09-30T18:10:00.611Z: FAILED_CLOSED/rev2,
+fence14, FAILED_NOT_APPLIED, lease RELEASED, pending null, drift CLOSED.
+Failed receipt SHA256:
+`0604e4b2172381338788cdc0acc6566ea184a1eee8436c8d1d8a869f031737c0`.
+Terminal SHA256:
+`a41b7b0f1efd5b6f856d59acc104fec02cb1005661b0c0b7827349a43175ddf5`.
+All6059 Web preimages and17 retained records passed; original Native,
+Dashboard and MariaDB identities remained unchanged, OpenKore0.
+Production changes were limited to canonical closure metadata.
+
+Transport revision V1 reuses the G95/V2 shared health path. Each of the two
+localhost GET requests explicitly sets `Connection: close`. Both retain
+AbortSignal.timeout(10000), HTTP success and JSON `ok === true` checks.
+No Dashboard keepAliveTimeout change, global fetch replacement, request retry,
+payload retry, new command or environment override is introduced.
+
+`test-krm-g95-health-transport.mjs` runs a real HTTP server in a worker thread,
+closes idle sockets after100ms, and blocks the caller synchronously for400ms.
+Its legacy control must fail on the stale socket; actual fixed probes must
+pass before/after the block. HTTP503, invalid JSON, ok:false and the original
+10s timeout remain negative tests. No Production endpoint is used by fixtures.
+
+Compatibility: original transaction and receipts retain their original schema
+and SHA. Existing V2 executor/release-data schema remains unchanged; exact new
+executor SHA and fingerprint identify this bounded implementation revision.
+Future admission must bind the new fingerprint only after PC exact-SHA ACK
+and canonical cutover. This source branch does not promote the canonical ref
+or admit any payload. PC acceptance and subsequent certification stay pending.

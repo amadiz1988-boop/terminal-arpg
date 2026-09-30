@@ -7,7 +7,7 @@ import { KRM,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BAC
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
-import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,verifyFailedClosurePacket as verifyS16FailedClosurePacket} from './krm-g95-failed-closure.mjs';
+import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,verifyFailedClosurePacket as verifyS16FailedClosurePacket,consumedFailureCount} from './krm-g95-failed-closure.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {assertReleaseScope,releaseProfile,validateReleaseData} from './krm-release-data.mjs';
 
@@ -45,7 +45,7 @@ export const WEB_OVERLAY_SCHEMAS=Object.freeze(['web-only-login-final-v1','web-o
 export const WEB_OVERLAY_KEYS=Object.freeze(['final_receipt','closed','lease_released','dashboard_receipt']);
 export const webOverlays=p=>p?.web_overlays||[];
 export const predecessorNextFence=(p,lease)=>(lease?.fencing_generation??0)+webOverlays(p).length+
-  webOverlays(p).reduce((n,o)=>n+(o.consumed_failed_evidence?.length ? new Set(o.consumed_failed_evidence.filter(r=>(r.original_path??r.path).endsWith('/failed-closure/terminal.json')).map(r=>r.original_path??r.path)).size : 0),0)+1;
+  webOverlays(p).reduce((n,o)=>n+consumedFailureCount(o.consumed_failed_evidence||[]),0)+1;
 const OVERLAY_RECEIPT_FILES={final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'};
 const DASHBOARD_RECEIPT=/^\.local\/ro-stack\/dashboard\/deploy-receipts\/manifest-[a-f0-9]{32}\/deploy-receipt\.json$/;
 const TERMINAL_JOURNAL_STATUSES=['APPLIED','FINALIZED','ABORTED'];
