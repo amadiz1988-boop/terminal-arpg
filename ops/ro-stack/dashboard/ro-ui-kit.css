@@ -1468,9 +1468,9 @@
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 10px;
-  width: 60px;
-  height: 14px;
+  bottom: 16px;
+  width: 76px;
+  height: 20px;
   border-radius: 50%;
   background: rgb(20 30 45 / 22%);
   transform: translateX(-50%);
@@ -1479,9 +1479,11 @@
 .ro-character-select-card .ro-character-single-slot .select-character-paperdoll {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: -25px;
   z-index: 1;
-  transform: translateX(-50%) scale(0.98);
+  transform: translateX(-50%) scale(1.42);
+  transform-origin: 50% 73.5%;
+  pointer-events: none;
 }
 
 /* Original-style stat rows: blue label cell + pale value cell. */
@@ -1625,7 +1627,9 @@
     padding: 10px;
   }
   .ro-character-select-card .ro-character-single-slot .select-character-paperdoll {
-    transform: translateX(-50%) scale(0.8);
+    bottom: -25px;
+    transform: translateX(-50%) scale(1.42);
+    transform-origin: 50% 73.5%;
   }
   .ro-character-select-card .ro-select-character-name,
   .ro-character-select-card .ro-select-character-meta,

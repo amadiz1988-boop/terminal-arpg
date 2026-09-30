@@ -8,6 +8,12 @@ export const SCENARIOS = Object.freeze([
   'use-butterfly-wing',
   'supply-return',
   'combat-cycle',
+  'merchant-buy',
+  'merchant-sell',
+  'storage-deposit',
+  'storage-withdraw',
+  'storage-entry',
+  'refine-item',
 ]);
 
 export const RESULT = Object.freeze({
@@ -25,6 +31,8 @@ export const EXIT_CODE = Object.freeze({
 
 const optionNames = new Set([
   '--scenario', '--char', '--source', '--target', '--item-id', '--timeout',
+  '--inventory-index', '--cost-type', '--use-blessing', '--confirm-risk',
+  '--slot-index', '--quantity', '--entry-mode', '--expect-reject', '--requery-command-id',
   '--origin', '--username', '--credentials', '--runtime-root', '--json',
   '--dry-run', '--execute', '--matrix', '--help', '--trace-id', '--support-session',
   '--support-reason', '--support-mode', '--support-ttl',
@@ -44,6 +52,15 @@ export function parseCli(argv = []) {
     sourceMap: null,
     targetMap: null,
     itemId: null,
+    refineInventoryIndex: null,
+    refineCostType: null,
+    useBlessing: false,
+    confirmRisk: false,
+    slotIndex: null,
+    quantity: 1,
+    entryMode: 'from-field',
+    expectReject: null,
+    requeryCommandId: null,
     timeoutMs: 30_000,
     origin: process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788',
     username: process.env.SYNTHETIC_PLAYER_USERNAME ?? null,
@@ -69,6 +86,11 @@ export function parseCli(argv = []) {
       options.help = true;
       continue;
     }
+    if (arg === '--use-blessing' || arg === '--confirm-risk') {
+      if (arg === '--use-blessing') options.useBlessing = true;
+      else options.confirmRisk = true;
+      continue;
+    }
     if (arg === '--json' || arg === '--matrix' || arg === '--support-session') {
       if (arg === '--support-session') options.supportSession = true;
       else options[arg.slice(2)] = true;
@@ -89,6 +111,13 @@ export function parseCli(argv = []) {
     if (arg === '--source') options.sourceMap = value;
     if (arg === '--target') options.targetMap = value;
     if (arg === '--item-id') options.itemId = Number(value);
+    if (arg === '--inventory-index') options.refineInventoryIndex = Number(value);
+    if (arg === '--cost-type') options.refineCostType = Number(value);
+    if (arg === '--slot-index') options.slotIndex = Number(value);
+    if (arg === '--quantity') options.quantity = Number(value);
+    if (arg === '--entry-mode') options.entryMode = value;
+    if (arg === '--expect-reject') options.expectReject = value;
+    if (arg === '--requery-command-id') options.requeryCommandId = value.toLowerCase();
     if (arg === '--timeout') options.timeoutMs = Number(value);
     if (arg === '--origin') options.origin = value.replace(/\/$/, '');
     if (arg === '--username') options.username = value;
@@ -115,6 +144,23 @@ export function parseCli(argv = []) {
     throw new Error('--timeout must be between 1 and 3600000 milliseconds');
   if (options.itemId != null && (!Number.isSafeInteger(options.itemId) || options.itemId <= 0))
     throw new Error('--item-id must be a positive integer');
+  if (options.refineInventoryIndex != null && (!Number.isSafeInteger(options.refineInventoryIndex) || options.refineInventoryIndex < 0))
+    throw new Error('--inventory-index must be a non-negative integer');
+  if (options.refineCostType != null && (!Number.isSafeInteger(options.refineCostType) || options.refineCostType < 0))
+    throw new Error('--cost-type must be a non-negative integer');
+  if (options.scenario !== 'refine-item' &&
+      (options.refineInventoryIndex != null || options.refineCostType != null || options.useBlessing || options.confirmRisk))
+    throw new Error('refine options require --scenario refine-item');
+  if (options.slotIndex != null && (!Number.isSafeInteger(options.slotIndex) || options.slotIndex < 0))
+    throw new Error('--slot-index must be a non-negative integer');
+  if (!Number.isSafeInteger(options.quantity) || options.quantity < 1 || options.quantity > 30000)
+    throw new Error('--quantity must be between 1 and 30000');
+  if (!['from-field', 'already-hub'].includes(options.entryMode))
+    throw new Error('--entry-mode must be from-field or already-hub');
+  if (options.expectReject != null && !/^[A-Za-z0-9_]{1,64}$/.test(options.expectReject))
+    throw new Error('--expect-reject must be a reason code');
+  if (options.requeryCommandId != null && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(options.requeryCommandId))
+    throw new Error('--requery-command-id must be a UUID');
   if (options.matrix && !options.sourceMap)
     throw new Error('--matrix requires --source');
   if (options.supportSession && (!options.charId || !['OBSERVE_ONLY', 'PLAYER_ACTIONS'].includes(options.supportMode)))
@@ -133,6 +179,9 @@ export function helpText() {
     `Scenarios: ${SCENARIOS.join(', ')}`,
     'Safe default is --dry-run. Mutating scenarios require --execute.',
     'Options: --char <id> --source <map> --target <map> --item-id <id>',
+    '         refine-item: --inventory-index <index> --cost-type <type> [--use-blessing] [--confirm-risk]',
+    '         storage-*: --item-id <id> --slot-index <n> [--quantity <n>] [--expect-reject <reason>]',
+    '                    [--requery-command-id <uuid>]; storage-entry: --entry-mode <from-field|already-hub>',
     '         --timeout <ms> --origin <url> --username <name>',
     '         --credentials <path> --runtime-root <path> --json --execute',
     '         --support-session --support-reason <text> --support-mode <mode> --support-ttl <minutes>',

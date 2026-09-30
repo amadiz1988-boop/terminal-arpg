@@ -178,6 +178,23 @@ test('SERVICE_FAILED that does not release stops with a service error and no ent
   assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
   assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
 });
+test('stored CONFIRMED entry is replaced once the character has left the service map (G8L-86)',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));
+  const away={...controller,revision:40,liveStatus:{...controller.liveStatus,revision:40,map:'prontera'}};
+  let moved=true;const f=fixture({storage,request:(path,options)=>{
+    if(path.endsWith('/controller')&&moved)return away;
+    if(options?.method==='POST'){moved=false;return undefined;}
+  }});
+  await f.session.enter('KAFRA',7,async()=>'ended');
+  const entries=f.posts().filter(p=>p.path.includes('/ownership/commands'));
+  assert.equal(entries.length,1);assert.equal(JSON.parse(entries[0].options.body).serviceKind,'KAFRA');
+});
+test('stored CONFIRMED entry at its service map is still reused, never re-sent',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));const f=fixture({storage});
+  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,0);
+  storage.setItem('service-entry-pending-7',JSON.stringify(intent));const g=fixture({storage});
+  await g.session.enter('KAFRA',7,async()=>'ended');assert.equal(g.posts().length,0);assert.equal(g.session.state,'ERROR');
+});
 class Video extends EventTarget {
   constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
   load(){this.loads++;}pause(){}play(){return Promise.resolve();}
