@@ -8834,7 +8834,7 @@ async function refreshOnce(full, latencyTrace = null) {
     sessionStartedAt = state.startedAt;
     sessionEndedAt = state.endedAt ?? null;
     currentRunning = state.running;
-    $('#accountName').textContent = `帳號：${state.account.username}`;
+
     mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId);
     syncAdminSurfaceLink(state.account?.adminSurface === true);
     const activeTask = taskInProgress(state.derived);
@@ -8929,7 +8929,7 @@ function applyGameEntryLeanState(incoming) {
   sessionStartedAt = state.startedAt;
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);
-  $('#accountName').textContent = `帳號：${state.account.username}`;
+
   $('#status').textContent = state.running ? '掛機中' : '已停止';
   if (!agentOwnsCharacter()) {
     $('#start').disabled = Boolean(state.running);
@@ -8977,7 +8977,7 @@ function normalizeGameEntryState(incoming) {
 
 function applyGameEntryBootstrap(bootstrap) {
   if (!bootstrap?.account || !bootstrap?.character) return;
-  $('#accountName').textContent = `帳號：${bootstrap.account.username}`;
+
   $('#status').textContent = '同步角色狀態';
   $('#start').disabled = true;
   $('#stop').disabled = true;

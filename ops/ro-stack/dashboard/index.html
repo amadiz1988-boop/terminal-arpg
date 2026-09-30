@@ -9,15 +9,17 @@
     <meta name="theme-color" content="#566d8b" />
     <title>鬼島傳說｜冒險掛機</title>
     <link rel="icon" href="/ro/client/paperdoll/novice-male.png" />
-    <script src="/ro-floor-theme.js?v=r108-m1-full-superset"></script>
     <script src="/ui-theme.js?v=ui-theme-v1"></script>
     <link rel="stylesheet" href="/styles.css?v=r112-lofi-only" />
     <link rel="stylesheet" href="/ro-ui-kit.css?v=r017-select-shadow" />
-    <link rel="stylesheet" href="/ro-floor-theme.css?v=r108-m1-full-superset" />
     <link rel="stylesheet" href="/ui-theme.css?v=ui-theme-v1-chat-readable" />
     <link rel="stylesheet" href="/krm-frozen.css?v=krm-frozen-v1" />
     <link rel="stylesheet" href="/kafra-ui.css?v=kafra-v2" />
     <link rel="stylesheet" href="/service-entry.css?v=service-entry-v2" />
+    <link rel="stylesheet" href="/game-glass.css?v=glass-v1" />
+    <link rel="stylesheet" href="/mobile-nav.css?v=glass-v1" />
+    <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
+    <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -288,8 +290,7 @@
     </section>
     <main id="game" class="desktop hidden">
       <header class="brand">
-        <div><b>鬼島傳說</b><small id="accountName">連線確認中</small></div>
-        <div>
+        <div class="game-status-cluster">
           <button
             id="quickAudio"
             class="quick-audio"
@@ -1267,16 +1268,7 @@
         </div>
         <div class="window" data-subtab-group="interface" hidden>
           <div class="titlebar"><span>背景設定</span><span>此裝置</span></div>
-          <div class="audio-settings floor-theme-settings">
-            <label>背景樣式
-              <select id="roFloorTheme">
-                <option value="prontera-stone">普隆德拉石磚</option>
-                <option value="field-grass">野外草地</option>
-                <option value="morocc-sand">夢羅克沙地</option>
-                <option value="legacy-green">綠色經典</option>
-              </select>
-            </label>
-          </div>
+          <div class="game-background-settings" aria-label="遊戲背景"></div>
         </div>
         <div class="window" data-subtab-group="server" hidden>
           <div class="titlebar">
@@ -1458,7 +1450,7 @@
     <script type="module" src="/config-editor.js?v=config-v1"></script>
     <script src="/panel-subtabs.js?v=ia-v1" defer></script>
     <script
-      src="/app.js?v=r112-lofi-only"
+      src="/app.js?v=glass-v1"
       defer
       fetchpriority="high"
     ></script>
@@ -1467,5 +1459,7 @@
     <script type="module" src="/merchant-ui.mjs?v=merchant-v1"></script>
     <script type="module" src="/refine-ui.mjs?v=refine-v1"></script>
     <script type="module" src="/kafra-ui.mjs?v=kafra-v2"></script>
+    <script src="/mobile-nav.js?v=glass-v1" defer></script>
+    <script src="/game-background.js?v=glass-v1" defer></script>
   </body>
 </html>

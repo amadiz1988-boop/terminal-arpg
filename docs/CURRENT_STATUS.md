@@ -1,5 +1,16 @@
 # 目前狀態
 
+## 2026-09-30 G8L-95 遊戲內玻璃 UI 來源候選，部署准入阻擋
+
+依正式站 live-canonical `86430f46` 精確整合已核准預覽，正式化六個前端檔案，
+保留登入、選角與 r017。55 項來源測試及 72 組隔離 Browser 畫面檢查通過。
+TEST_PLAYER 裝備穿脫取得 CONFIRMED 並恢復基準；倉庫存入遭現行後端以
+`STORAGE_SCRIPT_NOT_READY` 拒絕，存取驗收未通過。能力加點與商店買賣仍待驗。
+132 個 Lo-fi 與 32 張角色主題圖完成私人來源核對，未提交素材。
+S16 已 FAILED_CLOSED、租約釋放；現行 predecessor 檢查仍要求 fence12，與合法
+fence13 衝突，停止 apply。Production 前端、Native、治理記錄均未變更。
+完整範圍、證據與續作條件見 `docs/project-control/game-ui-glass-v1-source-report.md`。
+
 ## 2026-09-28 G8L-24 API 防濫用來源候選
 
 已認證的同帳號三種服務共用准入鎖與 8000ms 節流；不同 commandId 並行請求
