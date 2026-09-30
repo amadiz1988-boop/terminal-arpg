@@ -1,0 +1,25 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+  "tools": [{
+    "id": "krm-g95-web-only-governance",
+    "status": "READY",
+    "path": "C:/Users/Administrator/.codex/worktrees/g8l92-tooling-v2/ops/ro-stack/krm-release-executor.mjs",
+    "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+    "covers": ["g95-web-only-admission", "composite-failed-fence", "web-only-execution", "receipt-resume", "finalization"],
+    "gapIds": ["GAP-G95-WEB-ONLY-GOVERNANCE"],
+    "command": "node ops/ro-stack/krm-release-executor.mjs --action composite-precheck --production-root C:/Users/Administrator/ghost-island-production/ro-stack --transaction G95_SOURCE_READONLY --owner CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1 --overlays docs/project-control/ci824-login-select-web-overlays.json",
+    "test": "node --test ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-web-only-scope.mjs ops/ro-stack/tests/test-krm-g95-manifest-entry.mjs ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-dashboard-payload.mjs",
+    "limits": "Current workline permits source/tests/publish only; no live admission/execution, lease acquisition, S16 retry or UI deploy. Deployment requires exact published source, typed local and live Browser receipts, full manifest, owned lease and one-time canonical dispatch. Ambiguous attempts stop without replay. Rollback retains recovery HOLD."
+  }],
+  "gaps": [{
+    "id": "GAP-G95-WEB-ONLY-GOVERNANCE",
+    "status": "CLOSED",
+    "owner": "F",
+    "capability": "Separate S15 product from consumed S16 failed fence, then admit, execute and finalize one exact Web-only G95 overlay through canonical tools.",
+    "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+    "requiredTool": "Canonical KRM executor G95 extension",
+    "closedBy": ["krm-g95-web-only-governance"]
+  }]
+}

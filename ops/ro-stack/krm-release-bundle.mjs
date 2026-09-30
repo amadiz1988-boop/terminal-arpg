@@ -183,6 +183,8 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
       ...(p.terminal?{terminal:Object.fromEntries(TERMINAL_KEYS.map(k=>[k,sealRef(p.terminal[k])]))}:{}),
       ...(p.web_overlays?{web_overlays:p.web_overlays.map(o=>({transaction_id:o.transaction_id,
         ...Object.fromEntries(WEB_OVERLAY_KEYS.map(k=>[k,sealedOverlay(o[k])])),
+        ...(o.consumed_failed_evidence?{consumed_failed_evidence:o.consumed_failed_evidence.map(sealedOverlay)}:{}),
+        ...(o.complete_manifest?{complete_manifest:sealedOverlay(o.complete_manifest)}:{}),
         ...(o.live_amendment?{live_amendment:o.live_amendment}:{})}))}:{}),
       ...(p.aborted_lineage?{aborted_lineage:p.aborted_lineage}: {})};
     recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
@@ -278,6 +280,12 @@ export function verifyBundle(file,sha256,root,testMode=false) {
       check(ref?.original_path && ref.original_path===bound?.path && sameHash(ref.sha256,bound.sha256) &&
         p.history.some(h=>h.path===ref.path && h.original_path===ref.original_path && sameHash(h.sha256,ref.sha256)),
         'KRM_WEB_OVERLAY_BINDING_INVALID');
+    }
+    for(const [i,o] of sealedOverlays.entries()) {
+      const extra=[...(o.consumed_failed_evidence||[]),...(o.complete_manifest?[o.complete_manifest]:[])];
+      const bound=[...(boundOverlays[i].consumed_failed_evidence||[]),...(boundOverlays[i].complete_manifest?[boundOverlays[i].complete_manifest]:[])];
+      check(extra.length===bound.length&&extra.every((r,n)=>r.original_path===bound[n].path&&sameHash(r.sha256,bound[n].sha256)&&
+        p.history.some(h=>h.path===r.path&&h.original_path===r.original_path&&sameHash(h.sha256,r.sha256))),'KRM_G95_OVERLAY_EVIDENCE_NOT_SEALED');
     }
     check(sealedOverlays.every((o,i)=>equal(o.live_amendment??null,boundOverlays[i].live_amendment??null) &&
       (testMode || equal(o.live_amendment??null,spec.web_overlays[i].live_amendment??null))),'KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');

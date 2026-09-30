@@ -228,6 +228,8 @@ export function inspectRolloverPredecessor(root,manifest) {
   // Overlay receipts join the sealed history so every consumer re-verifies them.
   if(overlays)for(const o of overlays) {
     history.push(...WEB_OVERLAY_KEYS.map(k=>o[k]));
+    history.push(...(o.consumed_failed_evidence||[]));
+    if(o.complete_manifest)history.push(o.complete_manifest);
     for(const name of ['acceptance.json','login-select-canonical.json']) {
       const file=at(root,'.local/ro-stack/krm-transactions/'+o.transaction_id+'/'+name);
       if(fs.existsSync(file))history.push(reference(root,file));
@@ -260,7 +262,7 @@ export function inspectRolloverPredecessor(root,manifest) {
 // The predecessor's two-key patch remains available for historical receipts.
 // Read-only proof that Production equals the FINALIZED KRM base plus its
 // Web-only overlays (including any live amendment). Writes nothing.
-export function precheckCompositePredecessor(root,webOverlaysSpec) {
+export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false,closureOptions={},self=null}={}) {
   const spec={...KRM.rollover?.predecessor,web_overlays:webOverlaysSpec};
   check(spec.terminal==='FINALIZED' && Array.isArray(webOverlaysSpec) && webOverlaysSpec.length>0,
     'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
@@ -281,13 +283,15 @@ export function precheckCompositePredecessor(root,webOverlaysSpec) {
   const chain=verifyWebOverlayChain({spec,overlays,load:ref=>verifyReference(root,ref),base:spec.transaction_id,
     baseRelease:spec.release,baseFence:lease.fencing_generation??0,baseFiles:b.files});
   const state=read(at(root,STATE));
-  assertCompositeState(root,state,{chain,baseRelease:spec.release});
+  const fence=assertCompositeState(root,state,{chain,baseRelease:spec.release,closureOptions,self});
   assertFiles(root,[...b.native,...chain.files,...(b.config||[]),...chain.absent]);
   return {pass:true,krm_base:spec.transaction_id,krm_base_fence:lease.fencing_generation,
     web_overlays:overlays.map(o=>o.transaction_id),current_fence:state.fencing_generation,
-    next_fence:predecessorNextFence({web_overlays:overlays},lease),lease_id:lease.lease_id,
+    product_fence:fence.product_fence,next_fence:fence.next_fence,failed_closure:fence.failed_closure,lease_id:lease.lease_id,
     live_canonical_sha:chain.last.live_canonical_sha??null,verified_present:b.native.length+chain.files.length+(b.config||[]).length,
-    verified_absent:chain.absent.length,production_touched:false};
+    verified_absent:chain.absent.length,production_touched:false,
+    ...(details?{authority:{state,chain,base_bundle:b,base_spec:spec,
+      base_journal:reference(root,journalFile),base_bundle_ref:reference(root,bundleFile),overlays}}:{})};
 }
 
 // The Hub successor adds only its four pinned allowlist keys and sealed Native files.

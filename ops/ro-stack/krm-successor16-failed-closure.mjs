@@ -354,8 +354,31 @@ export async function closeS16FailedTransaction(args,{lock}={}) {
 export function verifyS16FailedClosureTerminal(root,txRoot,j,{testMode=false,pins=livePins}={}) {
   check(testMode||pins===livePins,'KRM_S16_CLOSURE_PINS_TEST_ONLY');
   const c={root,txRoot,pins,testMode};
-  const r=verifyReference(root,j.failed_closure),t=verifyReference(root,j.terminal_receipt),
-    rel=read(at(txRoot,'failed-closure/lease-released.json')),i=read(at(txRoot,'failed-closure/intent.json'));
+  return verifyS16TerminalData(c,j,p=>read(at(root,p)),p=>hash(at(root,p)));
+}
+// The same strict terminal verifier can consume hash-verified, sealed copies.
+// No supplied packet can replace the pinned S16 authority or invent a new fence.
+export function verifyS16FailedClosurePacket(packet,load,{testMode=false,pins=livePins}={}) {
+  check(testMode||pins===livePins,'KRM_S16_CLOSURE_PINS_TEST_ONLY');
+  check(Array.isArray(packet)&&packet.length>0&&new Set(packet.map(r=>r.original_path??r.path)).size===packet.length,'KRM_S16_PACKET_INVALID');
+  const byPath=new Map(packet.map(r=>[r.original_path??r.path,r]));
+  const get=p=>{const ref=byPath.get(p);check(ref,'KRM_S16_PACKET_MISSING:'+p);return {ref,value:load(ref)};};
+  // Only logical paths are used here. The load callback owns exact-byte verification.
+  const root=path.resolve('.'),txRoot=transactionPath(root,pins.transaction),prefix='.local/ro-stack/krm-transactions/'+pins.transaction+'/';
+  return verifyS16TerminalData({root,txRoot,pins,testMode},get(prefix+'journal.json').value,p=>get(p).value,p=>get(p).ref.sha256);
+}
+export function s16FailedClosurePacket(root,transactionId,options={}) {
+  const tx=transactionPath(root,transactionId),j=read(at(tx,'journal.json'));
+  const r=verifyS16FailedClosureTerminal(root,tx,j,options);
+  const files=['journal.json','bundle/bundle.json','failed-closure/intent.json','failed-closure/receipt.json',
+    'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>reference(root,at(tx,p)));
+  return [...new Map([...files,...r.original_failures,...Object.values(r.complete_adopted_stages)].map(r=>[r.path,r])).values()];
+}
+function verifyS16TerminalData(c,j,load,artifactHash) {
+  const {root,txRoot,pins}=c,prefix=path.relative(root,txRoot).replaceAll('\\','/')+'/';
+  const verified=ref=>{check(ref&&sameHash(artifactHash(ref.path),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');return load(ref.path);};
+  const r=verified(j.failed_closure),t=verified(j.terminal_receipt),
+    rel=load(prefix+'failed-closure/lease-released.json'),i=load(prefix+'failed-closure/intent.json');
   validatePlan(c,i);
   check(transactionPath(root,pins.transaction)===txRoot&&bound(c,j),'KRM_S16_FAILED_TERMINAL_IDENTITY');
   const match=v=>bound(c,v)&&v.owner_task_id===KRM.owner;
@@ -365,8 +388,8 @@ export function verifyS16FailedClosureTerminal(root,txRoot,j,{testMode=false,pin
     equal(rel.terminal_receipt,j.terminal_receipt)&&rel.result==='RELEASED'&&
     equal(j.stages,i.originals.journal.value.stages)&&equal(i.receipt,r)&&equal(i.terminal,t)&&
     equal(j,i.targets.journal)&&equal(rel,i.released)&&
-    sameHash(hash(at(txRoot,'bundle/bundle.json')),pins.bundle),'KRM_S16_FAILED_TERMINAL_INVALID');
-  check(equal(verifyReference(root,rel.release_intent),i.releaseIntent),'KRM_S16_FAILED_RELEASE_INVALID');
-  for(const ref of [...r.original_failures,...Object.values(r.complete_adopted_stages)])verifyReference(root,ref);
+    sameHash(artifactHash(prefix+'bundle/bundle.json'),pins.bundle),'KRM_S16_FAILED_TERMINAL_INVALID');
+  check(equal(verified(rel.release_intent),i.releaseIntent),'KRM_S16_FAILED_RELEASE_INVALID');
+  for(const ref of [...r.original_failures,...Object.values(r.complete_adopted_stages)])verified(ref);
   return r;
 }

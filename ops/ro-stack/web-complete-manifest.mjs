@@ -10,6 +10,7 @@ import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest} from './krm-private-asset-gate.mjs';
+import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
@@ -24,6 +25,18 @@ export function canonical(value){
   return JSON.stringify(value);
 }
 export function manifestDigest(m){const {manifest_digest,...body}=m;return hash(canonical(body));}
+// Coverage remains the full manifest. This is only the set of admitted writes;
+// real predecessor authority is independently verified by the executor.
+export function mutationRows(m){
+  validateHeader(m);
+  if(m.promotion_mode!==G95.mode)return m.files;
+  const g=m.web_only_governance;
+  const baseline=m.files.filter(r=>!G95.added.includes(r.path)).map(r=>({...r,sha256:r.production_preimage_sha256}));
+  const result=assertG95WebOnlyScope(m,{owner:g?.owner_task_id,
+    product:{transaction_id:g?.product_predecessor,fence:g?.product_fence},current_fence:g?.current_fence,
+    native_sha:g?.native_sha,asset_sha:g?.asset_sha,baseline});
+  return m.files.filter(r=>result.changed_files.includes(r.path));
+}
 export function safeRelative(p){
   fail(typeof p==='string' && p.length>0 && !/[\\:\x00-\x1f<>"|?*]/.test(p) && !path.isAbsolute(p),'INVALID_MANIFEST_PATH');
   fail(p.split('/').every(s=>s && s!=='.' && s!=='..' && !/[. ]$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)),'INVALID_MANIFEST_PATH');
@@ -54,7 +67,7 @@ export function validateHeader(m, limits=policy){
   fail(Array.isArray(m.files) && m.files.length>0 && m.files.length<=limits.max_files,'MANIFEST_FILE_COUNT_EXCEEDS_POLICY');
   fail(m.file_count===m.files.length && /^[a-f0-9]{40}$/i.test(m.web_git_sha || '') && m.web_git_sha===m.candidate_commit &&
     /^[A-Za-z0-9_-]+$/.test(m.candidate_id||'') && m.canonical_repository==='https://github.com/amadiz1988-boop/terminal-arpg.git' &&
-    m.canonical_branch===(isKrm(m) ? KRM.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
+    m.canonical_branch===(m.promotion_mode===G95.mode ? G95.ref.slice(11) : isKrm(m) ? KRM.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
     typeof m.asset_release==='string' && m.asset_release.length>0 && /^[a-f0-9]{64}$/i.test(m.asset_package_sha256||'') && /^[a-f0-9]{64}$/i.test(m.asset_manifest_sha256||''),'COMPLETE_MANIFEST_HEADER_INVALID');
   fail(m.manifest_digest===manifestDigest(m),'MANIFEST_DIGEST_MISMATCH');
   const seen=new Set(),folded=new Set();let total=0;
@@ -182,7 +195,7 @@ export function verifyWebReceipt(receipt,root,lease=null,{currentBytes=true}={})
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{
     const [mode,file,root]=process.argv.slice(2),m=readManifest(file);
-    if(mode==='schema')console.log(JSON.stringify({pass:true,...validateHeader(m)}));
+    if(mode==='schema')console.log(JSON.stringify({pass:true,...validateHeader(m),mutation_paths:mutationRows(m).map(r=>r.path)}));
     else if(mode==='postdeploy'){verifyDeployed(m,root);console.log(JSON.stringify({pass:true,PRODUCTION_FILESET_MATCHES_MANIFEST:true,...receiptIdentity(m)}));}
     else if(mode==='admission'){const r=admission(file,root);console.log(JSON.stringify({pass:true,...r,manifest:undefined,assetPackage:undefined}));}
     else throw Error('INVALID_FULL_MANIFEST_MODE');

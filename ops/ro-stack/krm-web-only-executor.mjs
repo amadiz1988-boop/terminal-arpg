@@ -1,0 +1,394 @@
+// G95 actions of the canonical KRM executor. Shared lease, transaction directory,
+// journal, lock, receipts and Dashboard deployment implementation remain canonical.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {KRM} from './krm-release-identity.mjs';
+import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
+import {STATE,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
+  verifyHistoryReference,isSealedHubPayload,verifySealedPayload,assertRoot,assertFiles,assertRuntime,transactionPath,assertNoLiveTransaction} from './krm-executor-contract.mjs';
+import {precheckCompositePredecessor,inspectAppliedRolloverHistory} from './krm-rollover-admission.mjs';
+import {verifyS16FailedClosureTerminal,s16FailedClosurePacket} from './krm-successor16-failed-closure.mjs';
+import {lockExecutor} from './krm-release-executor.mjs';
+import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
+import {validateHeader,manifestDigest,readManifest,git} from './web-complete-manifest.mjs';
+import {runtimeClosure} from './manifest-runtime-closure.mjs';
+import {verifyAbortSqlState} from './krm-abort.mjs';
+import {verifyDashboardCallerProof,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
+import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
+
+const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
+const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
+const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
+const exists=fs.existsSync;
+const serial=v=>JSON.stringify(v,null,2)+'\n';
+const external=(file,sha)=>{check(path.isAbsolute(file||'')&&sameHash(hash(file),sha),'G95_INPUT_HASH_CHANGED');return read(file);};
+const outside=(root,file)=>{
+  check(path.isAbsolute(file||''),'G95_ABSOLUTE_OUTPUT_REQUIRED');const resolved=path.resolve(file);
+  check(resolved.toLowerCase()!==root.toLowerCase()&&!resolved.toLowerCase().startsWith(root.toLowerCase()+path.sep),'G95_OUTPUT_MUST_BE_OUTSIDE_PRODUCTION');
+  for(let p=resolved;;p=path.dirname(p)){if(exists(p))check(!fs.lstatSync(p).isSymbolicLink(),'G95_OUTPUT_REPARSE_FORBIDDEN');if(path.dirname(p)===p)break;}
+  return resolved;
+};
+const refAbs=file=>({path:path.resolve(file),sha256:hash(file)});
+const verifyAbs=r=>external(r?.path,r?.sha256);
+function archiveExact(source,target,sha256){
+  check(sameHash(hash(source),sha256),'G95_ARCHIVE_INPUT_CHANGED');
+  if(exists(target)){check(sameHash(hash(target),sha256),'G95_ARCHIVE_CHANGED');return refAbs(target);}
+  fs.mkdirSync(path.dirname(target),{recursive:true});const partial=target+'.'+randomUUID()+'.partial',fd=fs.openSync(partial,'wx');
+  try{fs.writeFileSync(fd,fs.readFileSync(source));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+  check(sameHash(hash(partial),sha256),'G95_ARCHIVE_BYTES_CHANGED');fs.linkSync(partial,target);fs.unlinkSync(partial);return refAbs(target);
+}
+function context(args){
+  const root=assertRoot(args.root,args.testMode===true);
+  check(typeof args.owner==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(args.owner),'G95_OWNER_REQUIRED');
+  check(!args.adapter||args.testMode===true,'G95_ISOLATED_ADAPTER_ONLY');
+  return {...args,root,txRoot:transactionPath(root,args.transactionId)};
+}
+function published(root,ref,sha){
+  check(git(root,'rev-parse','HEAD')===sha&&!git(root,'status','--porcelain=v1','--untracked-files=all'),'G95_SOURCE_NOT_CLEAN_EXACT');
+  check(git(root,'remote','get-url','origin')==='https://github.com/amadiz1988-boop/terminal-arpg.git','G95_REMOTE_CHANGED');
+  const r=spawnSync('git',['ls-remote','--exit-code','origin',ref],{cwd:root,encoding:'utf8',windowsHide:true,timeout:30000});
+  check(!r.error&&r.status===0&&r.stdout.trim().split(/\s+/)[0]===sha,'G95_UNPUBLISHED_SOURCE');
+  return {sha,ref,root:path.resolve(root)};
+}
+function sources(c,m){
+  if(c.testMode&&c.adapter?.sources)return c.adapter.sources(m);
+  const sourceRoot=path.resolve(m.source_root),source=published(sourceRoot,G95.ref,G95.sha);
+  const tooling=published(toolingRoot,toolingRef,git(toolingRoot,'rev-parse','HEAD'));
+  for(const p of G95.paths){
+    const result=spawnSync('git',['cat-file','--filters',G95.sha+':'+p],{cwd:sourceRoot,windowsHide:true,maxBuffer:16*1024*1024});
+    check(result.status===0&&!result.error&&sameHash(digest(result.stdout),m.files.find(r=>r.path===p)?.sha256),'G95_GIT_MATERIALIZATION_CHANGED:'+p);
+  }
+  return {source,tooling};
+}
+function closure(c,m){
+  if(c.testMode&&c.adapter?.closure)return c.adapter.closure(m);
+  const r=runtimeClosure(m,m.candidate_root,c.root,true);
+  check(r.candidate_source_closure&&r.post_deploy_import_closure&&r.runtime_delivery_closure,'G95_RUNTIME_CLOSURE_FAILED');
+  return r;
+}
+function candidate(m){
+  check(path.isAbsolute(m.candidate_root||'')&&path.isAbsolute(m.source_root||''),'G95_SOURCE_ROOT_REQUIRED');
+  for(const r of m.files){const f=at(m.candidate_root,r.path);check(sameHash(hash(f),r.sha256)&&fs.statSync(f).size===r.size,'G95_CANDIDATE_BYTES_CHANGED:'+r.path);}
+}
+function testEvidence(c,m){
+  const r=external(c.testsFile,c.testsSha256);
+  check(r.schema_version==='g95-source-browser-tests-v1'&&r.web_sha===G95.sha&&r.owner_task_id===c.owner&&
+    r.pass===true&&Number.isSafeInteger(r.source_test_count)&&r.source_test_count>0&&r.protected_login_select==='PASS'&&
+    ['desktop','mobile'].every(k=>r[k]?.pass===true&&r[k].browser_observed===true&&r[k].control_count>0)&&
+    Array.isArray(r.evidence)&&r.evidence.length>0,'G95_SOURCE_BROWSER_TESTS_REQUIRED');
+  for(const e of r.evidence)check(path.isAbsolute(e.path||'')&&sameHash(hash(e.path),e.sha256),'G95_TEST_EVIDENCE_CHANGED');
+  return {reference:refAbs(c.testsFile),result:r};
+}
+async function baseline(c){
+  if(c.testMode&&c.adapter?.baseline)return c.adapter.baseline();
+  const overlays=c.overlaysFile?read(c.overlaysFile):read(at(toolingRoot,'docs/project-control/ci824-login-select-web-overlays.json'));
+  const p=precheckCompositePredecessor(c.root,overlays.web_overlays,{details:true,self:c.executing?c.transactionId:null});
+  const a=p.authority,b=a.base_bundle,j=verifyReference(c.root,a.base_journal);
+  const history=inspectAppliedRolloverHistory(c.root,b,j,j.lease,a.base_bundle_ref.sha256,a.base_spec.transaction_id);
+  const refs=[a.base_journal,a.base_bundle_ref,...history,...a.overlays.flatMap(o=>[o.final_receipt,o.closed,o.lease_released,o.dashboard_receipt,...(o.consumed_failed_evidence||[])])];
+  const oldManifest=verifyReference(at(c.root,'.local/ro-stack/krm-transactions/'+a.base_spec.transaction_id+'/bundle'),b.manifest);
+  return {state:a.state,state_sha256:hash(at(c.root,STATE)),product:a.chain.last,current_fence:p.current_fence,
+    failed_closure:p.failed_closure,baseline:a.chain.files,native:b.native,config:b.config||[],sql:b.sql,
+    absent:a.chain.absent,release:b.release,history:refs,asset_identity:Object.fromEntries(
+      ['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,oldManifest[k]]))};
+}
+function nativeIdentity(root,s){
+  assertRuntime(s);
+  check(s.launcher_pids?.length===0&&s.lifecycle_lock_present===false&&s.procdump_receipt?.procdumpAttachStatus==='ATTACHED','G95_RUNTIME_NOT_STABLE');
+  return Object.fromEntries(['login','char','map'].map(n=>{
+    const p=s.processes?.[n],exe=at(root,'.local/ro-stack/rathena/'+n+'-server.exe');
+    check(p?.pid===s.pids[n]&&p.in_any_job===false&&Number.isFinite(Date.parse(p.started_at))&&
+      path.resolve(p.executable_path||'').toLowerCase()===exe.toLowerCase(),'G95_NATIVE_PROCESS_IDENTITY_CHANGED');
+    return [n,{pid:p.pid,started_at:p.started_at,executable_path:exe,sha256:hash(exe)}];
+  }));
+}
+async function health(c,b){
+  let s,sql;
+  if(c.testMode&&c.adapter){s=await c.adapter.snapshot();sql=await c.adapter.sql();check((await c.adapter.web()).ok===true,'G95_WEB_HEALTH_FAILED');}
+  else {
+    const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
+    const {inspectKrmAppliedSql}=await import('./krm-authority-adapter.mjs');
+    s=await runtimeAdapter(c.root,c.owner,'READ_ONLY_G95')('snapshot');sql=await inspectKrmAppliedSql(c.root);
+    for(const url of ['/api/health','/api/internal/probe']){const r=await fetch('http://127.0.0.1:8788'+url,{signal:AbortSignal.timeout(10000)});check(r.ok&&(await r.json()).ok===true,'G95_WEB_HEALTH_FAILED');}
+  }
+  const native=nativeIdentity(c.root,s);
+  verifyAbortSqlState({product:{sql:b.sql},testMode:c.testMode},sql,'G95_SQL_CLASSIFICATION_FAILED');
+  assertFiles(c.root,[...b.native,...b.config,...b.absent]);
+  return {native,runtime:s,sql};
+}
+function historical(c,b){
+  for(const r of b.history)isSealedHubPayload(r.original_path??r.path)?verifySealedPayload(c.root,r,r.size):verifyHistoryReference(c.root,r);
+  if(b.failed_closure){
+    const tx=transactionPath(c.root,b.failed_closure.transaction_id),j=read(at(tx,'journal.json'));
+    verifyS16FailedClosureTerminal(c.root,tx,j,c.testMode?{testMode:true,pins:c.adapter?.closurePins}:{});
+    check(equal(j.failed_closure,b.failed_closure.receipt)&&equal(j.terminal_receipt,b.failed_closure.terminal_receipt),'G95_FAILED_CLOSURE_CHAIN_CHANGED');
+  }
+}
+function manifest(c){const m=external(c.manifestFile,c.manifestSha256);validateHeader(m);
+  check(m.promotion_mode===G95.mode&&m.web_only_governance?.transaction_id===c.transactionId&&path.resolve(m.production_root)===c.root,'G95_MANIFEST_TRANSACTION_CHANGED');return m;}
+export async function precheckG95(args){
+  const c=context(args),m=manifest(c),b=await baseline(c);
+  const scope=assertG95WebOnlyScope(m,{owner:c.owner,product:b.product,current_fence:b.current_fence,
+    native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
+  check(b.asset_identity&&Object.entries(b.asset_identity).every(([k,v])=>m[k]===v),'G95_ASSET_RELEASE_IDENTITY_CHANGED');
+  historical(c,b);candidate(m);const source=sources(c,m),tests=testEvidence(c,m),graph=closure(c,m);
+  assertFiles(c.root,m.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256})));
+  const h=await health(c,b);
+  check(!exists(at(c.root,KRM_LEASE))&&!exists(at(c.root,KRM_PENDING))&&sameHash(hash(at(c.root,STATE)),b.state_sha256),'G95_PRECHECK_STATE_OR_LEASE_CHANGED');
+  return {schema_version:'krm-g95-admission-v1',eligible:true,transaction_id:c.transactionId,owner_task_id:c.owner,
+    manifest:refAbs(c.manifestFile),manifest_digest:m.manifest_digest,source,tests,baseline:b,scope,
+    native_identity:h.native,runtime:h.runtime,sql:h.sql,runtime_closure:{pass:graph.post_deploy_import_closure},
+    admitted_at:now(),production_touched:false,test_mode:c.testMode===true};
+}
+function persisted(c){
+  const p=read(at(c.txRoot,'web-only-plan.json')),a=verifyAbs(p.admission),m=verifyAbs(p.manifest);
+  check(p.schema_version==='krm-g95-plan-v1'&&a.eligible===true&&a.schema_version==='krm-g95-admission-v1'&&
+    a.transaction_id===c.transactionId&&a.owner_task_id===c.owner&&a.test_mode===(c.testMode===true)&&
+    p.transaction_id===c.transactionId&&p.owner_task_id===c.owner&&equal(p.lease,leaseFor(c,a,p.lease.lease_id,p.created_at))&&
+    p.admission.path===at(c.txRoot,'admission.json')&&p.manifest.path===at(c.txRoot,'manifest.json')&&
+    sameHash(p.manifest.sha256,a.manifest.sha256),'G95_PLAN_IDENTITY_CHANGED');
+  validateHeader(m);historical(c,a.baseline);
+  assertG95WebOnlyScope(m,{owner:c.owner,product:a.baseline.product,current_fence:a.baseline.current_fence,
+    native_sha:a.baseline.release.native_sha,asset_sha:a.baseline.release.asset_sha,baseline:a.baseline.baseline});
+  return {p,a,m};
+}
+function leaseFor(c,a,id,time){return {lease_id:id,owner_task_id:c.owner,transaction_id:c.transactionId,status:'ACTIVE',
+  promotion_mode:G95.mode,fencing_generation:a.scope.next_fence,admission_manifest:a.manifest.path,
+  admission_manifest_sha256:a.manifest.sha256,manifest_digest:a.manifest_digest,
+  web_deploy_git_sha:G95.sha,native_deploy_git_sha:a.baseline.release.native_sha,created_at:time};}
+function openState(a,l){return {...a.baseline.state,production_drift:'OPEN',drift_reason:'KRM_WEB_ONLY_PENDING',
+  deployment_lease:'ACTIVE',pending_krm_transaction:l.transaction_id,fencing_generation:l.fencing_generation};}
+function pendingFor(l){return {...l,status:'READY'};}
+function owned(c,p,a,{allowTerminal=false}={}){
+  check(equal(read(at(c.root,KRM_LEASE)),p.lease)&&equal(read(at(c.root,KRM_PENDING)),pendingFor(p.lease)),'G95_LEASE_NOT_OWNED');
+  const s=read(at(c.root,STATE));check(equal(s,openState(a,p.lease))||(allowTerminal&&s.current_deploy_id===c.transactionId&&s.production_drift==='CLOSED'),'G95_FENCE_STATE_CHANGED');
+  for(const f of ['native-deploy.lock','native-amendment-deploy.lock','dashboard-deploy.lock'])check(!exists(at(c.root,'.local/ro-stack/'+f)),'G95_COMPETING_DEPLOYMENT');
+  assertNoLiveTransaction(c.root,c.transactionId,c.testMode?{testMode:true,pins:c.adapter?.closurePins}:{});
+}
+const cut=(c,s)=>{if(c.testMode)c.adapter?.cut?.(s);};
+function install(c,file,value){if(exists(file))check(equal(read(file),value),'G95_RECEIPT_CHANGED');else writeNew(file,value);cut(c,path.basename(file));}
+function journal(c,status,revision,extra={}){return {schema_version:G95.schema,transaction_id:c.transactionId,owner_task_id:c.owner,status,revision,...extra};}
+async function claim(c){
+  const f=at(c.txRoot,'web-only-plan.json');
+  if(!exists(f)){
+    const a=external(c.admissionFile,c.admissionSha256);
+    check(a.schema_version==='krm-g95-admission-v1'&&a.eligible&&a.transaction_id===c.transactionId&&a.owner_task_id===c.owner&&a.test_mode===(c.testMode===true),'G95_ADMISSION_REQUIRED');
+    const fresh=await precheckG95({...c,manifestFile:a.manifest.path,manifestSha256:a.manifest.sha256,
+      testsFile:a.tests.reference.path,testsSha256:a.tests.reference.sha256});
+    check(equal(fresh.baseline,a.baseline)&&equal(fresh.source,a.source)&&equal(fresh.native_identity,a.native_identity)&&equal(fresh.scope,a.scope),'G95_ADMISSION_STALE');
+    const admission=archiveExact(c.admissionFile,at(c.txRoot,'admission.json'),c.admissionSha256);
+    const manifest=archiveExact(a.manifest.path,at(c.txRoot,'manifest.json'),a.manifest.sha256);
+    const t=now();writeNew(f,{schema_version:'krm-g95-plan-v1',transaction_id:c.transactionId,owner_task_id:c.owner,
+      admission,manifest,lease:leaseFor(c,a,randomUUID(),t),created_at:t});cut(c,'plan');
+  }
+  const {p,a,m}=persisted(c);
+  if(!exists(at(c.root,KRM_LEASE))){
+    check(sameHash(hash(at(c.root,STATE)),a.baseline.state_sha256)&&!exists(at(c.root,KRM_PENDING)),'G95_CLAIM_BASE_CHANGED');
+    writeNew(at(c.root,KRM_LEASE),p.lease);cut(c,'lease');
+  }
+  check(equal(read(at(c.root,KRM_LEASE)),p.lease),'G95_CONCURRENT_LEASE');
+  install(c,at(c.root,KRM_PENDING),pendingFor(p.lease));
+  const s=read(at(c.root,STATE));
+  if(equal(s,a.baseline.state)){atomic(at(c.root,STATE),openState(a,p.lease));cut(c,'state');}
+  owned(c,p,a);install(c,at(c.txRoot,'journal.json'),journal(c,'READY',1,{lease:p.lease,stages:{}}));
+  return {p,a,m};
+}
+async function unchanged(c,a){historical(c,a.baseline);const h=await health(c,a.baseline);
+  check(equal(h.native,a.native_identity),'G95_NATIVE_RESTART_FORBIDDEN');return h;}
+function dashboardReceipt(c,p,a,m,ref){
+  const r=verifyReference(c.root,ref);
+  check(r.mode==='DEPLOY'&&r.result==='CANDIDATE_ACTIVE'&&r.final_state==='CANDIDATE_ACTIVE'&&
+    r.test_mode===(c.testMode===true)&&r.owner_task_id===c.owner&&r.transaction_id===c.transactionId&&
+    r.lease_id===p.lease.lease_id&&r.fencing_generation===p.lease.fencing_generation&&sameHash(r.manifest_sha256,a.manifest.sha256)&&
+    r.candidate_commit===G95.sha&&r.web_git_sha===G95.sha&&r.native_git_sha===a.baseline.release.native_sha&&
+    r.health_after===true&&r.rollback_performed===false&&equal(r.native_pids_before,r.native_pids_after)&&
+    equal([...r.native_pids_after].sort((x,y)=>x-y),Object.values(a.native_identity).map(x=>x.pid).sort((x,y)=>x-y))&&
+    equal([...(r.files_changed||[])].sort(),[...G95.paths].sort())&&r.files?.length===8,'G95_DEPLOY_RECEIPT_INVALID');
+  for(const row of r.files){const expected=m.files.find(x=>x.path===row.path);check(expected&&sameHash(expected.sha256,row.candidate_sha256)&&
+    (expected.production_preimage==='ABSENT'?row.production_preimage_sha256==='ABSENT':sameHash(row.production_preimage_sha256,expected.production_preimage_sha256)),'G95_DEPLOY_ROW_CHANGED');}
+  return r;
+}
+async function ownership(c,a,r,h){
+  if(c.testMode&&c.adapter?.ownership){check(await c.adapter.ownership(r,h),'G95_DASHBOARD_OWNERSHIP_FAILED');return;}
+  const raw=r.dashboard_caller_job_proof,p={caller_job_proof:raw,services:{dashboard:raw?.node},launcher:raw?.launcher};
+  const ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
+    dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},
+    files:a.baseline.baseline}};
+  verifyDashboardCallerProof(ctx,p,{DashboardPid:h.runtime.dashboard_pid});
+  // The durable stage stores the exact proof; live identity is checked again at finalize.
+  const f=at(c.txRoot,'dashboard-ownership.json');
+  if(!exists(f))writeNew(f,p);else check(equal(read(f),p),'G95_OWNERSHIP_PROOF_CHANGED');
+  verifyLiveDashboardOwnership(ctx,reference(c.root,f),h.runtime);
+}
+function invokeWeb(c,intent,rollback=false){
+  if(c.testMode&&c.adapter?.deploy)return c.adapter.deploy(intent,rollback);
+  const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',at(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),
+    rollback?'-Rollback':'-Deploy','-Manifest',intent.manifest.path,'-ProductionRoot',c.root,'-OwnerTaskId',c.owner,'-G95Transaction',c.transactionId];
+  if(rollback)args.push('-ReceiptPath',at(c.root,intent.receipt_path));
+  const result=spawnSync('powershell.exe',args,{windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),maxBuffer:8*1024*1024,timeout:900000});
+  check(result.status===0&&!result.error,'G95_WEB_EXECUTION_FAILED_RECONCILE_RECEIPT');
+}
+export function g95PayloadGate(args){
+  check(['web','rollback'].includes(args.phase),'G95_DISPATCH_PHASE_INVALID');
+  const c=context(args),{p,a,m}=persisted(c);owned(c,p,a);
+  check((c.testMode&&args.manifestSha256===undefined)||sameHash(args.manifestSha256,a.manifest.sha256),'G95_DISPATCH_MANIFEST_CHANGED');
+  const j=read(at(c.txRoot,'journal.json')),i=read(at(c.txRoot,'web.intent.json')),lock=read(at(c.txRoot,'executor.lock.json'));
+  const attempt=read(at(c.txRoot,args.phase==='rollback'?'rollback.attempt.json':'web.attempt.json'));
+  check(j.status===(args.phase==='rollback'?'APPLIED':'READY')&&equal(i.manifest,p.manifest)&&
+    attempt.executor_pid===lock.pid&&attempt.executor_token===lock.token&&attempt.transaction_id===c.transactionId,'G95_EXECUTOR_DISPATCH_REQUIRED');
+  process.kill(lock.pid,0);candidate(m);check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
+  const dispatch=at(c.txRoot,args.phase==='rollback'?'rollback.dispatch.json':'web.dispatch.json');
+  writeNew(dispatch,{transaction_id:c.transactionId,attempt:reference(c.root,at(c.txRoot,args.phase==='rollback'?'rollback.attempt.json':'web.attempt.json')),dispatched_at:now()});
+  return {eligible:true,admission_manifest_sha256:a.manifest.sha256,run_root:at(c.root,i.run_root),lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation};
+}
+async function apply(c){
+  const started=exists(at(c.txRoot,'journal.json'));
+  const {p,a,m}=started?persisted(c):await claim(c);owned(c,p,a);
+  const j=read(at(c.txRoot,'journal.json'));
+  check(['READY','APPLIED'].includes(j.status),'G95_JOURNAL_STATE_INVALID');
+  let h=await unchanged(c,a);
+  if(j.status==='APPLIED'){dashboardReceipt(c,p,a,m,j.stages.web);assertFiles(c.root,m.files);return {result:'APPLIED',replayed:false};}
+  const intentFile=at(c.txRoot,'web.intent.json');
+  if(!exists(intentFile)){
+    candidate(m);check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
+    assertFiles(c.root,m.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256})));
+    const dir='.local/ro-stack/dashboard/deploy-receipts/manifest-'+randomUUID().replaceAll('-','');
+    writeNew(intentFile,{transaction_id:c.transactionId,manifest:p.manifest,run_root:dir,receipt_path:dir+'/deploy-receipt.json',expected:'FULL_MANIFEST_EXACT',rollback:'EXACT_PREIMAGE_OR_REMOVE_PROVEN_ABSENT'});cut(c,'web-intent');
+  }
+  const intent=read(intentFile);check(intent.transaction_id===c.transactionId&&equal(intent.manifest,p.manifest),'G95_WEB_INTENT_CHANGED');
+  const receipt=at(c.root,intent.receipt_path),attempt=at(c.txRoot,'web.attempt.json');
+  if(!exists(receipt)){
+    check(!exists(attempt),'G95_AMBIGUOUS_WEB_ATTEMPT_STOP_RECOVER');
+    const l=read(at(c.txRoot,'executor.lock.json'));
+    writeNew(attempt,{transaction_id:c.transactionId,executor_pid:l.pid,executor_token:l.token,started_at:now()});
+    await invokeWeb(c,intent);cut(c,'web-receipt');
+  }
+  const ref=reference(c.root,receipt),r=dashboardReceipt(c,p,a,m,ref);
+  assertFiles(c.root,m.files);h=await unchanged(c,a);await ownership(c,a,r,h);owned(c,p,a);
+  atomic(at(c.txRoot,'journal.json'),journal(c,'APPLIED',2,{lease:p.lease,stages:{web:ref},manifest:a.manifest}));cut(c,'applied');
+  return {result:'APPLIED',transaction_id:c.transactionId,receipt:ref,lease:'ACTIVE',native_restart:false};
+}
+async function rollback(c){
+  const {p,a,m}=persisted(c);owned(c,p,a);await unchanged(c,a);
+  const j=read(at(c.txRoot,'journal.json'));check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status),'G95_ROLLBACK_APPLIED_REQUIRED');
+  const intent=read(at(c.txRoot,'web.intent.json')),file=at(c.root,intent.run_root+'/rollback-receipt.json');
+  if(!exists(file)){
+    check(j.status==='APPLIED'&&!exists(at(c.txRoot,'rollback.attempt.json')),'G95_AMBIGUOUS_ROLLBACK_STOP_RECOVER');
+    dashboardReceipt(c,p,a,m,j.stages.web);assertFiles(c.root,m.files);
+    const lock=read(at(c.txRoot,'executor.lock.json'));
+    writeNew(at(c.txRoot,'rollback.attempt.json'),{transaction_id:c.transactionId,executor_pid:lock.pid,executor_token:lock.token,started_at:now()});
+    await invokeWeb(c,intent,true);
+  }
+  const r=read(file);
+  check(r.mode==='ROLLBACK'&&r.result==='PREIMAGE_RESTORED'&&r.final_state==='ORIGINAL_PREIMAGE'&&r.rollback_performed===true&&
+    sameHash(r.manifest_sha256,a.manifest.sha256)&&r.candidate_commit===G95.sha&&r.health_after===true&&
+    equal(r.native_pids_before,r.native_pids_after)&&equal([...r.files_changed].sort(),[...G95.paths].sort()),'G95_ROLLBACK_RECEIPT_INVALID');
+  assertFiles(c.root,m.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256})));
+  await unchanged(c,a);owned(c,p,a);
+  if(j.status==='APPLIED')atomic(at(c.txRoot,'journal.json'),journal(c,'ROLLBACK_RESTORED',3,{lease:p.lease,stages:j.stages,rollback:reference(c.root,file)}));
+  // This is a recovery stop, never a fabricated promotion or silent lease clear.
+  return {result:'ROLLBACK_RESTORED',receipt:reference(c.root,file),lease:'ACTIVE',recovery_decision:'HOLD_FOR_CANONICAL_TERMINAL_RECONCILIATION'};
+}
+function acceptance(c,a,m){
+  const r=external(c.acceptanceFile,c.acceptanceSha256);
+  check(r.schema_version==='g95-live-acceptance-v1'&&r.transaction_id===c.transactionId&&r.owner_task_id===c.owner&&
+    r.web_sha===G95.sha&&sameHash(r.manifest_sha256,a.manifest.sha256)&&r.pass===true&&r.console_errors===0&&
+    r.protected_login_select==='PASS'&&['desktop','mobile'].every(k=>r[k]?.browser_observed===true&&r[k].pass===true&&r[k].control_count>0)&&
+    r.evidence?.length>0,'G95_LIVE_ACCEPTANCE_REQUIRED');
+  for(const e of r.evidence)check(path.isAbsolute(e.path||'')&&sameHash(hash(e.path),e.sha256),'G95_ACCEPTANCE_EVIDENCE_CHANGED');
+  return r;
+}
+function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
+    check(j.status==='APPLIED'&&j.revision===2&&j.transaction_id===c.transactionId&&j.owner_task_id===c.owner&&equal(j.lease,p.lease),'G95_APPLIED_REQUIRED');
+    const receipt={schema_version:'web-only-g95-final-v1',transaction_id:c.transactionId,deploy_id:c.transactionId,
+      owner_task_id:c.owner,result:'PROMOTED',predecessor:a.baseline.product.transaction_id,lease_id:p.lease.lease_id,
+      fencing_generation:p.lease.fencing_generation,consumed_failed_fence:a.baseline.failed_closure,
+      consumed_failed_evidence:s16FailedClosurePacket(c.root,a.baseline.failed_closure.transaction_id,c.testMode?{testMode:true,pins:c.adapter.closurePins}:{}),
+      product_fence:a.baseline.product.fence,previous_control_fence:a.baseline.current_fence,
+      web_changed:true,native_changed:false,native_restart:false,assets_changed:false,sql_changed:false,config_changed:false,
+      web_git_sha:G95.sha,native_git_sha:a.baseline.release.native_sha,asset_git_sha:a.baseline.release.asset_sha,
+      files:m.files.filter(r=>G95.paths.includes(r.path)),complete_manifest:reference(c.root,p.manifest.path),
+      dashboard_deploy_receipt:j.stages.web.path,dashboard_deploy_receipt_sha256:j.stages.web.sha256,health:'PASS',openkore_runtime_count:0,live_acceptance_results:accepted,
+      native_identity:a.native_identity,admission:reference(c.root,p.admission.path),finalized_at:t};
+    const rf={path:path.relative(c.root,at(c.txRoot,'final-receipt.json')).replaceAll('\\','/'),sha256:digest(serial(receipt))};
+    const state={...a.baseline.state,production_drift:'CLOSED',drift_reason:null,deployment_lease:'RELEASED',pending_krm_transaction:null,
+      deployment_disposition:'PROMOTED',fencing_generation:p.lease.fencing_generation,current_deploy_id:c.transactionId,current_web_git_sha:G95.sha,
+      last_deploy_receipt:rf.path,last_deploy_receipt_sha256:rf.sha256,web_only_consumed_failure:a.baseline.failed_closure};
+    delete state.last_failed_transaction_closure;
+    return {schema_version:'krm-g95-terminal-intent-v1',receipt,state,acceptance:acceptanceRef,
+      journal:journal(c,'FINALIZED',3,{lease:p.lease,stages:j.stages,final_receipt:rf}),
+      closed:{transaction_id:c.transactionId,status:'CLOSED',final_receipt_sha256:rf.sha256},
+      released:{transaction_id:c.transactionId,lease_id:p.lease.lease_id,final_receipt_sha256:rf.sha256,fencing_generation:p.lease.fencing_generation,result:'RELEASED'},
+      expected_state:openState(a,p.lease),expected_journal:j,expected_lease:p.lease,expected_pending:pendingFor(p.lease)};
+}
+async function finalize(c){
+  const {p,a,m}=persisted(c),terminalFile=at(c.txRoot,'terminal.intent.json');
+  if(!exists(terminalFile)){
+    owned(c,p,a);const j=read(at(c.txRoot,'journal.json'));check(j.status==='APPLIED'&&j.revision===2,'G95_APPLIED_REQUIRED');
+    const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,j.stages.web);assertFiles(c.root,m.files);await ownership(c,a,d,h);
+    const accepted=acceptance(c,a,m),ref=archiveExact(c.acceptanceFile,at(c.txRoot,'acceptance.json'),c.acceptanceSha256);
+    writeNew(terminalFile,terminalPlan(c,p,a,m,j,accepted,now(),ref));cut(c,'terminal-intent');
+  }
+  const t=read(terminalFile);
+  check(t.acceptance?.path===at(c.txRoot,'acceptance.json')&&Number.isFinite(Date.parse(t.receipt?.finalized_at)),'G95_TERMINAL_ACCEPTANCE_CHANGED');
+  const accepted=acceptance({...c,acceptanceFile:t.acceptance.path,acceptanceSha256:t.acceptance.sha256},a,m);
+  check(equal(t,terminalPlan(c,p,a,m,t.expected_journal,accepted,t.receipt.finalized_at,t.acceptance)),'G95_TERMINAL_INTENT_CHANGED');
+  const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,t.expected_journal.stages.web);
+  assertFiles(c.root,m.files);await ownership(c,a,d,h);
+  // Each prefix is durable. Resume accepts only the expected old value or the exact planned value.
+  const steps=[['final-receipt.json',undefined,t.receipt],['journal.json',t.expected_journal,t.journal],
+    [STATE,t.expected_state,t.state],['closed.json',undefined,t.closed],[KRM_PENDING,t.expected_pending,null],
+    [KRM_LEASE,t.expected_lease,null],['lease-released.json',undefined,t.released]];
+  const paths=steps.map(([name])=>at(name.startsWith('.local/')?c.root:c.txRoot,name));
+  const progress=()=>{
+    const actual=paths.map(f=>exists(f)?read(f):undefined);
+    for(let n=0;n<=steps.length;n++)if(steps.every(([,before,after],i)=>equal(actual[i],i<n?(after===null?undefined:after):before)))return n;
+    throw Error('G95_TERMINAL_CAS_CHANGED');
+  };
+  for(let n=progress();n<steps.length;n++){
+    check(progress()===n,'G95_TERMINAL_ORDER_CHANGED');
+    const [name,before,after]=steps[n],f=paths[n];
+    if(after===null)fs.unlinkSync(f);else if(before===undefined)writeNew(f,after);else atomic(f,after);cut(c,'final-'+name);
+  }
+  return {result:'FINALIZED',transaction_id:c.transactionId,final_receipt:reference(c.root,at(c.txRoot,'final-receipt.json')),lease:'RELEASED',pending:null,drift:'CLOSED'};
+}
+export async function executeG95(args){
+  const c=context(args);
+  if(c.action==='prepare'){
+    const b=await baseline(c),stage=outside(c.root,c.candidateRoot),output=outside(c.root,c.output);
+    check(!exists(stage)&&!exists(output)&&path.isAbsolute(c.sourceRoot||''),'G95_FRESH_STAGING_REQUIRED');
+    published(c.sourceRoot,G95.ref,G95.sha);historical(c,b);
+    const files=[];
+    for(const old of [...b.baseline,...G95.added.map(p=>({path:p,source_class:'GIT_SOURCE'}))]){
+      let bytes;
+      if(G95.paths.includes(old.path)){
+        const r=spawnSync('git',['cat-file','--filters',G95.sha+':'+old.path],{cwd:c.sourceRoot,windowsHide:true,maxBuffer:16*1024*1024});
+        check(!r.error&&r.status===0,'G95_SOURCE_MATERIALIZATION_FAILED');bytes=r.stdout;
+      }else{bytes=fs.readFileSync(at(c.root,old.path));check(sameHash(digest(bytes),old.sha256),'G95_PREIMAGE_CHANGED');}
+      const file=at(stage,old.path);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes,{flag:'wx'});
+      files.push({path:old.path,relative_path:old.path,source_class:old.source_class,size:bytes.length,sha256:digest(bytes),candidate_sha256:digest(bytes),
+        production_preimage:old.sha256?'PRESENT':'ABSENT',production_preimage_sha256:old.sha256??null});
+    }
+    const m={schema_version:'web-complete-v1',promotion_mode:G95.mode,candidate_id:c.transactionId,candidate_commit:G95.sha,web_git_sha:G95.sha,
+      candidate_native_commit:b.release.native_sha,candidate_root:path.resolve(stage),source_root:path.resolve(c.sourceRoot),production_root:c.root,
+      canonical_repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',canonical_branch:G95.ref.slice(11),generated_at:now(),...b.asset_identity,
+      files,file_count:files.length,total_payload_bytes:files.reduce((n,r)=>n+r.size,0),removed_files:[],
+      web_only_governance:{schema_version:G95.schema,owner_task_id:c.owner,transaction_id:c.transactionId,
+        product_predecessor:b.product.transaction_id,product_fence:b.product.fence,current_fence:b.current_fence,
+        native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,native_changed:false,native_restart:false,assets_changed:false,sql_changed:false,config_changed:false}};
+    m.manifest_digest=manifestDigest(m);validateHeader(m);
+    assertG95WebOnlyScope(m,{owner:c.owner,product:b.product,current_fence:b.current_fence,native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
+    check(sameHash(hash(at(c.root,STATE)),b.state_sha256),'G95_PREPARATION_BASE_CHANGED');writeNew(output,m);
+    return {result:'PREPARED_NOT_ADMITTED',manifest:refAbs(output),production_touched:false};
+  }
+  if(['precheck','admit'].includes(c.action)){
+    const r=await precheckG95(c);if(c.action==='admit'){writeNew(outside(c.root,c.output),r);return {eligible:true,admission:refAbs(c.output),production_touched:false};}return r;
+  }
+  check(c.execute===true&&['apply','resume','rollback','finalize'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
+  const release=lockExecutor(c);
+  c.executing=true;
+  try{return c.action==='finalize'?await finalize(c):c.action==='rollback'?await rollback(c):await apply(c);}finally{release();}
+}

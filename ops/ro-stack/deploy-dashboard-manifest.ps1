@@ -11,6 +11,7 @@ param(
   [ValidateSet('assets', 'web')][string]$KrmPhase,
   [switch]$KrmWebRecovery,
   [string]$KrmTransaction,
+  [string]$G95Transaction,
   [switch]$TestMode,
   [int]$SimulateFailureAfter = 0,
   [switch]$SimulateStartFailure,
@@ -114,8 +115,12 @@ function Read-Plan {
   if ((Get-Item -LiteralPath $manifestPath).Length -gt $manifestPolicy.max_manifest_bytes) { throw 'MANIFEST_BYTES_EXCEED_POLICY' }
   $data = Read-GovernanceJson $manifestPath
   $complete = $data.schema_version -eq 'web-complete-v1'
+  $g95 = [string]$data.promotion_mode -ceq 'KRM_WEB_ONLY_G95'
+  if ($g95 -and (-not $G95Transaction -or $G95Transaction -cne [string]$data.web_only_governance.transaction_id)) { throw 'G95_GOVERNED_EXECUTOR_REQUIRED' }
+  if ($G95Transaction -and -not $g95) { throw 'G95_MANIFEST_REQUIRED' }
+  $completeSchema = $null
   if ($complete) {
-    Invoke-CompleteCheck 'schema' $manifestPath $ProductionRoot | Out-Null
+    $completeSchema = Invoke-CompleteCheck 'schema' $manifestPath $ProductionRoot
     $script:completePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($f in $data.files) { $script:completePaths.Add([string]$f.path) | Out-Null }
   } elseif (-not $TestMode -and -not $Rollback) { throw 'COMPLETE_MANIFEST_REQUIRED' }
@@ -220,11 +225,12 @@ function Read-Plan {
     })
   }
   if (-not $TestMode -and -not $Rollback) {
-    $head = (& git -C $candidate rev-parse HEAD 2>&1 | Out-String).Trim()
+    $gitSource = if ($g95) { [string]$data.source_root } else { $candidate }
+    $head = (& git -C $gitSource rev-parse HEAD 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $head -ine [string]$data.candidate_commit) {
       throw 'CANDIDATE_COMMIT_MISMATCH'
     }
-    $dirty = @(& git -C $candidate status --porcelain --untracked-files=all 2>&1)
+    $dirty = @(& git -C $gitSource status --porcelain --untracked-files=all 2>&1)
     $materializedAdmission = $postDebtFixture -and $data.eol_materialization -and
       (($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -eq (Get-Sha256 $manifestPath))
     if ($LASTEXITCODE -ne 0 -or ($dirty.Count -gt 0 -and -not $materializedAdmission)) {
@@ -245,10 +251,17 @@ function Read-Plan {
       throw "DEPLOYMENT_RUNTIME_CLOSURE_FAILED:$($first -join ',')"
     }
   }
+  # Full coverage, hashes, sizes and dependency closure have already been checked.
+  # Only the independently admitted G95 delta may be copied or rolled back.
+  if ($g95) {
+    $mutations = @($completeSchema.mutation_paths)
+    $filtered = @($entries | Where-Object { $_.Path -cin $mutations })
+    if ($filtered.Count -ne 8 -or @($filtered | Where-Object { $_.PreimageAbsent }).Count -ne 6) { throw 'G95_MUTATION_COVERAGE_INVALID' }
+  } else { $filtered = $entries.ToArray() }
   return [pscustomobject]@{
     ManifestPath = $manifestPath; ManifestHash = Get-Sha256 $manifestPath
     Commit = ([string]$data.candidate_commit).ToLowerInvariant(); Closure = $closure
-    Candidate = $candidate; Production = $production; Entries = $entries.ToArray(); Complete = $complete; Data = $data
+    Candidate = $candidate; Production = $production; Entries = $filtered; Complete = $complete; Data = $data
   }
 }
 
@@ -328,7 +341,7 @@ function Place-NewFileAtomic([string]$Source, [string]$Target) {
 
 function Invoke-DashboardService([string]$Action) {
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
-  if (($KrmWebRecovery -or $KrmPhase -ceq 'web') -and $Action -ceq 'start') {
+  if (($KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction) -and $Action -ceq 'start') {
     . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
     $script:krmCallerJobProof=Start-DashboardWithCallerJob -ProductionRoot $plan.Production -OutputRoot $runRoot
     $script:krmDashboardLaunch=$script:krmCallerJobProof.launcher
@@ -447,6 +460,7 @@ function Test-Preimages($Entries) {
 
 # KRM owns admission and transaction state; this entrypoint retains sole ownership
 # of Dashboard lifecycle and payload copy/restore mechanics.
+if ($G95Transaction -and ($KrmPhase -or $KrmTransaction)) { throw 'G95_KRM_PHASE_CONFLICT' }
 if ($KrmPhase -or $KrmTransaction) {
   try {
     . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
@@ -470,21 +484,22 @@ $failurePhase = 'READ_PLAN'
 $script:changedPaths = @()
 $script:restoredPaths = @()
 try {
-  if (-not $TestMode -and -not $Rollback) {
+  if (-not $TestMode -and (-not $Rollback -or $G95Transaction)) {
     if (-not $OwnerTaskId) { throw 'DEPLOYMENT_OWNER_TASK_ID_REQUIRED' }
     $admissionHeader = Read-GovernanceJson $Manifest
     $postDebtFixture = [string]$admissionHeader.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
     $gate = if ($postDebtFixture) { Join-Path $PSScriptRoot 'post-debt-governed-successor.mjs' } else {
       Join-Path $PSScriptRoot 'production-promotion-gate.mjs' }
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) { throw 'PRODUCTION_PROMOTION_GATE_MISSING' }
-    $gateMode = if ($Deploy) { 'deploy' } else { 'precheck' }
+    $gateMode = if ($Deploy -or $Rollback) { 'deploy' } else { 'precheck' }
     $gateArgs = if ($postDebtFixture) { @('--action','web-gate') } else { @() }
+    if ($G95Transaction) { $gateArgs += @('--transaction', $G95Transaction, '--phase', $(if ($Rollback) { 'rollback' } else { 'web' })) }
     $gateOutput = & node $gate @gateArgs --mode $gateMode --manifest $Manifest --production-root $ProductionRoot --owner $OwnerTaskId 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { throw "PRODUCTION_PROMOTION_GATE_BLOCKED:$($gateOutput.Trim())" }
   }
   if ($SimulateDashboardDown) { $script:fixtureDashboardPid = 0 }
   $plan = Read-Plan
-  if (-not $TestMode -and -not $Rollback -and ($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -ne $plan.ManifestHash) { throw 'ADMISSION_MANIFEST_CHANGED' }
+  if (-not $TestMode -and (-not $Rollback -or $G95Transaction) -and ($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -ne $plan.ManifestHash) { throw 'ADMISSION_MANIFEST_CHANGED' }
   $predeployBaseline = if ($Rollback) { $null } elseif ($TestMode) { 'ISOLATED_FIXTURE' } else {
     (Read-GovernanceJson (Join-Path $plan.Production '.local\ro-stack\production-deployment-state.json')).current_deploy_id
   }
@@ -515,7 +530,9 @@ try {
     if (-not $TestMode -and $directory -ine (Join-Path $plan.Production '.local\ro-stack\dashboard\deploy-receipts')) {
       throw 'RECEIPT_DIRECTORY_NOT_CANONICAL'
     }
-    $runRoot = Join-Path $directory ("manifest-$([guid]::NewGuid().ToString('N'))")
+    $runRoot = if ($G95Transaction -and -not $TestMode) { [string]($gateOutput | ConvertFrom-Json).run_root } else {
+      Join-Path $directory ("manifest-$([guid]::NewGuid().ToString('N'))") }
+    if ($G95Transaction -and ((Split-Path -Parent $runRoot) -ine $directory -or (Test-Path -LiteralPath $runRoot))) { throw 'G95_DISPATCH_ALREADY_STARTED_OR_INVALID' }
     New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
     $productionTouched = $true
     Copy-Validated -Source $plan.ManifestPath -Target (Join-Path $runRoot 'manifest.json') -Expected $plan.ManifestHash
@@ -594,6 +611,11 @@ try {
       $receipt['deployment_result'] = 'COMPLETE_CANDIDATE_ACTIVE'
       $receipt['PRODUCTION_FILESET_MATCHES_MANIFEST'] = $true
       $receipt['lease_id'] = if ($TestMode) { 'ISOLATED_FIXTURE' } else { $lease.lease_id }
+    }
+    if ($G95Transaction) {
+      $receipt['transaction_id'] = $G95Transaction
+      $receipt['fencing_generation'] = if ($TestMode) { [int]$plan.Data.web_only_governance.current_fence + 1 } else { $lease.fencing_generation }
+      $receipt['dashboard_caller_job_proof'] = $script:krmCallerJobProof
     }
     $failurePhase = 'FINALIZATION'
     Resume-WebWatchdog

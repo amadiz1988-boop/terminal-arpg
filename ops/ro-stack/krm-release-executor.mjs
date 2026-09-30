@@ -50,7 +50,7 @@ function own(ctx,{allowClosed=false}={}) {
 
 // A dead executor can be reclaimed only under the same lease. Stage intents
 // survive reclaim and still prohibit replay of any ambiguous side effect.
-function lock(ctx) {
+export function lockExecutor(ctx) {
   const file=at(ctx.txRoot,'executor.lock.json');
   if(exists(file)) {
     const old=read(file);check(old.transaction_id===ctx.transactionId,'KRM_EXECUTOR_LOCK_INVALID');
@@ -61,6 +61,7 @@ function lock(ctx) {
   const token=randomUUID();writeNew(file,{pid:process.pid,token,transaction_id:ctx.transactionId,started_at:now()});
   return ()=>{if(exists(file) && read(file).token===token)fs.unlinkSync(file);};
 }
+const lock=lockExecutor;
 function journal(ctx){return read(at(ctx.txRoot,'journal.json'));}
 function save(ctx,j){atomic(at(ctx.txRoot,'journal.json'),{...j,revision:j.revision+1,updated_at:now()});}
 function stagePath(ctx,s){return at(ctx.txRoot,'stages/'+s+'.json');}
@@ -945,6 +946,16 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
+  if(args.action?.startsWith('g95-')) {
+    check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+    const {executeG95}=await import('./krm-web-only-executor.mjs');
+    return executeG95({...common,action:args.action.slice(4),execute:args.execute==='true',
+      manifestFile:args.manifest,manifestSha256:args['manifest-sha256'],sourceRoot:args['source-root'],
+      candidateRoot:args['candidate-root'],overlaysFile:args.overlays,output:args.output,
+      testsFile:args.tests,testsSha256:args['tests-sha256'],admissionFile:args.admission,
+      admissionSha256:args['admission-sha256'],acceptanceFile:args.acceptance,
+      acceptanceSha256:args['acceptance-sha256']});
+  }
   if(args.action==='payload-gate'||args.action==='native-gate')return executorGate({...common,
     phase:args.phase,leaseId:args['lease-id'],nativeAction:args['native-action'],webRecovery:args['web-recovery']==='true'});
   check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');

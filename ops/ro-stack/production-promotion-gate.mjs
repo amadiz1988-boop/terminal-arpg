@@ -180,6 +180,15 @@ async function main() {
   if (!['precheck', 'acquire', 'deploy'].includes(mode) || !args.manifest || !args['production-root'] || !args.owner) fail('GATE_ARGUMENTS_REQUIRED');
   const authority = readJson(authorityFile);
   const manifest = readManifest(args.manifest);
+  if(manifest.promotion_mode==='KRM_WEB_ONLY_G95') {
+    const {executeG95,g95PayloadGate}=await import('./krm-web-only-executor.mjs');
+    const common={root:args['production-root'],transactionId:args.transaction||manifest.web_only_governance?.transaction_id,owner:args.owner};
+    if(mode==='acquire')fail('G95_CANONICAL_EXECUTOR_REQUIRED');
+    const result=mode==='deploy'?g95PayloadGate({...common,phase:args.phase,manifestSha256:fileHash(args.manifest)}):await executeG95({...common,action:'precheck',
+      manifestFile:args.manifest,manifestSha256:fileHash(args.manifest),testsFile:args.tests,testsSha256:args['tests-sha256'],overlaysFile:args.overlays});
+    if(mode==='deploy'&&result.admission_manifest_sha256!==fileHash(args.manifest))fail('G95_MANIFEST_CHANGED');
+    process.stdout.write(JSON.stringify(result)+'\n');return;
+  }
   if(isKrm(manifest)){
     // The executor owns lease acquisition. A payload mutation is admitted only
     // for its exact in-progress phase, never through legacy acquire semantics.
