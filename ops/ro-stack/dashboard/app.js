@@ -1039,7 +1039,6 @@ function resetCompletedQuestSection() {
 }
 function setRandomLoginBackground() {
   const verifiedBackgrounds = [
-    'login-background-original',
     'login-background-lofi-01',
     'login-background-lofi-02',
     'login-background-lofi-03',

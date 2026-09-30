@@ -2622,9 +2622,6 @@ body.world-map-open {
   background-repeat: no-repeat;
   background-size: cover;
 }
-.auth.login-background-original::before {
-  background-image: url('/ro/client/ui/original/login/t_login.jpg');
-}
 .auth.login-background-lofi-01::before {
   background-image: url('/ro/client/ui/login-background-lofi-01-wide.webp');
 }
