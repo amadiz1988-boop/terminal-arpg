@@ -1,6 +1,6 @@
 {
   "id": "UNIFIED_TEST_EXECUTOR",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "specSchema": "ghost-island.test-spec.v1",
   "reportSchema": "ghost-island.test-report.v1",
   "evolution": "VERSIONED_CONTROLLED",

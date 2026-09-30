@@ -2,6 +2,8 @@
 
 Version: `1.1.0` source candidate. Owner: G8L-97. Canonical cutover requires Project Control ACK. G8L-93 adds the L3-only `PA_RUNTIME` adapter; spec/report schema V1 remains compatible. Research and evidence limits: [PA runtime research](pa-runtime-test-research.md).
 
+G8L93 live continuation proposes `1.1.1`: `PA_LIVE_READBACK` with exact dedicated identity checks and explicit normal-registration admission; PA raw trace ingest and same-executor soak capture plans. The case timeout ceiling is 660000ms for 10 minutes plus 60 seconds overhead. Registration is not fixture authority; trace replay is still L3. [Current boundary and real receipts](pa-runtime-live-status.md). Canonical cutover remains pending PC ACK.
+
 The fixed executor is `scripts/unified-test-executor.mjs`. Feature specifications live in `specs/unified-test/`. The executor manifest, test specification and report contracts are in `schemas/unified-test/`. Research and inventory: [research report](unified-test-platform-research.md). Actual acceptance: [status](unified-test-platform-status.md).
 
 ## Run modes

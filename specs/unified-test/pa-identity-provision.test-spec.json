@@ -1,0 +1,46 @@
+{
+  "SPEC_SCHEMA": "ghost-island.test-spec.v1",
+  "TEST_ID": "pa-dedicated-normal-provision",
+  "FEATURE": "Dedicated identity normal Player provisioning with authoritative readback",
+  "PRECONDITIONS": [],
+  "TEST_IDENTITY": {
+    "role": "TOOL_FIXTURE"
+  },
+  "FIXTURE_PROFILE": "PA_DEDICATED_NORMAL_REGISTRATION_V1",
+  "START_STATE": {},
+  "ACTIONS": [
+    {
+      "ID": "identity",
+      "ADAPTER": "PA_LIVE_READBACK",
+      "OP": "provision",
+      "LAYER": "L5",
+      "INPUT": {},
+      "EVIDENCE": [
+        "PA_DEDICATED_IDENTITY"
+      ]
+    }
+  ],
+  "EXPECTED_TRANSITIONS": [],
+  "AUTHORITATIVE_ASSERTIONS": [],
+  "BROWSER_ASSERTIONS": [],
+  "VISUAL_ASSERTIONS": [],
+  "TIMEOUTS": {
+    "actionMs": 50000,
+    "caseMs": 60000
+  },
+  "RETRY_POLICY": {
+    "maxAttempts": 1,
+    "mutationRetry": false
+  },
+  "CLEANUP": [],
+  "RESIDUAL_POLICY": "ZERO_REQUIRED",
+  "REQUIRED_LAYERS": [
+    "L5"
+  ],
+  "EVIDENCE_REQUIRED": [
+    "PA_DEDICATED_IDENTITY"
+  ],
+  "PROFILE": "SMOKE",
+  "SEED": 93,
+  "NOTES": "Explicit --execute only; normal Player registration of the requested durable dedicated identity. No fixture grant. No account deletion. Residual cleanup remains unproven and prevents formal case PASS."
+}

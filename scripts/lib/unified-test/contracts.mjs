@@ -3,7 +3,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 export const SPEC_SCHEMA = 'ghost-island.test-spec.v1';
 export const REPORT_SCHEMA = 'ghost-island.test-report.v1';
 export const LAYERS = ['L0','L1','L2','L3','L4','L5','L6','L7','L8'];

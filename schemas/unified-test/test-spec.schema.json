@@ -18,7 +18,7 @@
     "AUTHORITATIVE_ASSERTIONS":{"type":"array","maxItems":100},
     "BROWSER_ASSERTIONS":{"type":"array","maxItems":100},
     "VISUAL_ASSERTIONS":{"type":"array","maxItems":100},
-    "TIMEOUTS":{"type":"object","additionalProperties":false,"required":["actionMs","caseMs"],"properties":{"actionMs":{"type":"integer","minimum":50,"maximum":60000},"caseMs":{"type":"integer","minimum":100,"maximum":600000}}},
+    "TIMEOUTS":{"type":"object","additionalProperties":false,"required":["actionMs","caseMs"],"properties":{"actionMs":{"type":"integer","minimum":50,"maximum":60000},"caseMs":{"type":"integer","minimum":100,"maximum":660000}}},
     "RETRY_POLICY":{"type":"object","additionalProperties":false,"required":["maxAttempts","mutationRetry"],"properties":{"maxAttempts":{"type":"integer","minimum":1,"maximum":3},"mutationRetry":{"const":false}}},
     "CLEANUP":{"type":"array","maxItems":100},
     "RESIDUAL_POLICY":{"enum":["NO_MUTATION","ZERO_REQUIRED"]},

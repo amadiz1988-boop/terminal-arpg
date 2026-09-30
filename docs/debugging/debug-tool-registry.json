@@ -358,6 +358,17 @@
       ]
     },
     {
+      "id": "pa-live-readback-v1",
+      "status": "PARTIAL",
+      "path": "scripts/lib/player-scenario/pa-runtime/live-readback.mjs",
+      "layers": ["AUTH", "OWNERSHIP", "PA_STATE", "RATHENA_AUTHORITY"],
+      "covers": ["dedicated-pa-identity", "pa-readback-capture", "normal-player-provisioning"],
+      "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-identity-readback.test-spec.json --observe",
+      "test": "node --test scripts/test-pa-live-readback.mjs scripts/test-pa-registration-result.mjs",
+      "limits": "Default dry-run. Provision requires exact profile, loopback and --execute. No Native fixture authority. HTTP 429 and ambiguous writes never automatically resend. Registration formatter fix is source-only; deployed gate still blocks. Readback capture never implies PA gameplay soak or E2E PASS.",
+      "gapIds": ["GAP-G8L93-REGISTRATION-MULTISTATEMENT", "GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE", "GAP-G8L93-SUPPLY-FIRST-CYCLE-TRACE"]
+    },
+    {
       "id": "pa-runtime-verification-v1",
       "status": "PARTIAL",
       "path": "scripts/lib/player-scenario/pa-runtime/adapter.mjs",
@@ -566,7 +577,7 @@
       ],
       "requiredTool": "Fix ops/ro-stack/dashboard-db.mjs resultSets(): a multi-statement result whose first element is a ResultSetHeader is treated as one result set, so formatMysqlResult returns \"1,3,2\" and assertRegistrationAllowed rejects with HTTP 429 after committing the gate row.",
       "closedBy": [],
-      "note": "Repro: C:/Users/Administrator/.codex/artifacts/ci824-g8l93/repro-multistatement-format.mjs. Live: every registration since 2026-09-29T14:06:18Z returned 429 with no account created."
+      "note": "Source formatter fix and 4 bounded regressions now in G8L93 isolated candidate. Live continuation observed HTTP429; Production formatter body still matches old implementation. Keep OPEN until release owner deploys and normal registration/readback succeeds. See pa-runtime-live-status.md."
     },
     {
       "id": "GAP-G8L93-COMBAT-OUTLET-EMPTY",

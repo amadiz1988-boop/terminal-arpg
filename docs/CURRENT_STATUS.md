@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-01 G8L-93 live provisioning boundary
+
+- [Live continuation receipt](project-control/pa-runtime-live-status.md)：實際正常註冊回 HTTP429，DB 核對專用帳號／角色均不存在。已修復 isolated source 的 registration formatter，待唯一 release owner 部署。
+- G8L97 1.1.1 candidate 新增 dedicated identity/readback/provision、raw trace ingestion、60s/10min capture plan；102/102 affected tests PASS。Native fixture 權限與 first-cycle producer 尚缺，真實 Supply／Browser／soak 均 NOT_RUN。
+- 本輪有 Production 唯讀與正常註冊嘗試；沒有部署、lease、Native restart 或 gameplay mutation。原 owner 保留，PC authority/release boundary 待處理。
+
 ## 2026-10-01 G8L-93 PA runtime verification source candidate
 
 - [研究與三層權威契約](project-control/pa-runtime-test-research.md)及[交回狀態](project-control/pa-runtime-test-status.md)已建立。PA model、trace/replay/shrinking、Web projection oracle 透過 G8L-97 共用 executor 的 L3 adapter 執行。
