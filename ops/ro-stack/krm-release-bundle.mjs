@@ -181,7 +181,8 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
       ...Object.fromEntries(['journal','lease','pending','state'].map(k=>[k,p[k]?sealRef(p[k]):null])),history,
       ...(p.terminal?{terminal:Object.fromEntries(TERMINAL_KEYS.map(k=>[k,sealRef(p.terminal[k])]))}:{}),
       ...(p.web_overlays?{web_overlays:p.web_overlays.map(o=>({transaction_id:o.transaction_id,
-        ...Object.fromEntries(WEB_OVERLAY_KEYS.map(k=>[k,sealedOverlay(o[k])]))}))}:{}),
+        ...Object.fromEntries(WEB_OVERLAY_KEYS.map(k=>[k,sealedOverlay(o[k])])),
+        ...(o.live_amendment?{live_amendment:o.live_amendment}:{})}))}:{}),
       ...(p.aborted_lineage?{aborted_lineage:p.aborted_lineage}: {})};
     recovery={predecessor,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
       ...(hubPackage?{hub_package:hubPackage}:{}),
@@ -277,11 +278,15 @@ export function verifyBundle(file,sha256,root,testMode=false) {
         p.history.some(h=>h.path===ref.path && h.original_path===ref.original_path && sameHash(h.sha256,ref.sha256)),
         'KRM_WEB_OVERLAY_BINDING_INVALID');
     }
+    check(sealedOverlays.every((o,i)=>equal(o.live_amendment??null,boundOverlays[i].live_amendment??null) &&
+      (testMode || equal(o.live_amendment??null,spec.web_overlays[i].live_amendment??null))),'KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');
+    let effectiveOld=old.files;
     if(sealedOverlays.length) {
       const {chain}=effectivePredecessor(b,dir,old,l);
       assertCompositeState(null,state,{chain,baseRelease:old.release,scan:false});
+      effectiveOld=chain.files;
     }
-    check(equal(inspectRolloverAssetDelta(old.files,b.files),b.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
+    check(equal(inspectRolloverAssetDelta(effectiveOld,b.files),b.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
     if(b.asset_delta) {
       check(b.asset_component && equal(proof.asset_delta,b.asset_delta),'KRM_ASSET_COMPONENT_REQUIRED');
       const previous=verifyReference(dir,b.asset_component.previous),candidate=verifyReference(dir,b.asset_component.candidate);

@@ -65,6 +65,7 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
   check(Array.isArray(expected) && Array.isArray(overlays) && overlays.length>0 && overlays.length===expected.length,
     'KRM_WEB_OVERLAY_NOT_AUTHORIZED');
   const files=baseFiles.map(r=>({...r})),byPath=new Map(files.map(r=>[r.path,r])),seen=new Set([base]);
+  const removed=new Set(),absent=[];
   let previous=base,fence=baseFence,last=null;
   for(const [i,o] of overlays.entries()) {
     const tx=o?.transaction_id,dir='.local/ro-stack/krm-transactions/'+tx+'/';
@@ -103,10 +104,42 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
         sameHash(deployed.production_preimage_sha256,current.sha256),'KRM_WEB_OVERLAY_FILE_CHAIN_INVALID:'+row.path);
       current.sha256=row.sha256.toUpperCase();
     }
+    // Live amendment: the last overlay's own Web files changed again after its
+    // receipt, and named login backgrounds were removed. Only the contract may
+    // declare it, each change must start from the exact chain bytes, and the
+    // live canonical Git SHA identifies the source of the amended bytes.
+    const amend=expected[i].live_amendment;
+    if(amend!==undefined) {
+      verifyLiveAmendment(amend,rows,i===overlays.length-1,tx);
+      for(const x of amend.files) {
+        const current=byPath.get(x.path);
+        check(sameHash(current?.sha256,x.receipt_sha256),'KRM_WEB_OVERLAY_AMENDMENT_BASE_CHANGED:'+x.path);
+        current.sha256=x.sha256.toUpperCase();
+      }
+      for(const x of amend.removed) {
+        check(sameHash(byPath.get(x.path)?.sha256,x.predecessor_sha256),'KRM_WEB_OVERLAY_AMENDMENT_BASE_CHANGED:'+x.path);
+        removed.add(x.path);
+      }
+      for(const p of [...amend.removed.map(x=>x.path),...amend.untracked_removed])absent.push({path:p,sha256:null});
+    }
     previous=tx;fence=r.fencing_generation;
-    last={transaction_id:tx,web_sha:r.web_git_sha,fence,final_receipt:{path:dir+'final-receipt.json',sha256:o.final_receipt.sha256}};
+    last={transaction_id:tx,web_sha:r.web_git_sha,fence,final_receipt:{path:dir+'final-receipt.json',sha256:o.final_receipt.sha256},
+      ...(amend?{live_canonical_sha:amend.live_canonical_sha}:{})};
   }
-  return {files,last};
+  return {files:files.filter(r=>!removed.has(r.path)),last,absent,removed:[...removed]};
+}
+const LOGIN_BACKGROUND=/^public\/ro\/client\/ui\/(?:original\/login\/t_login\.jpg|login-background-0[0-9]\.png)$/;
+export function verifyLiveAmendment(a,rows,isLast,tx) {
+  const paths=[...(a?.files||[]),...(a?.removed||[])].map(x=>String(x?.path).toLowerCase()).concat(
+    (a?.untracked_removed||[]).map(x=>String(x).toLowerCase()));
+  check(isLast && a?.schema_version==='krm-web-overlay-live-amendment-v1' && a.overlay_transaction_id===tx &&
+    /^[a-f0-9]{40}$/.test(a.live_canonical_sha||'') &&
+    Array.isArray(a.files) && Array.isArray(a.removed) && Array.isArray(a.untracked_removed) &&
+    a.files.length+a.removed.length+a.untracked_removed.length>0 && new Set(paths).size===paths.length &&
+    a.files.every(x=>rows.some(r=>r.path===x.path) && /^[a-f0-9]{64}$/i.test(x.sha256||'') &&
+      /^[a-f0-9]{64}$/i.test(x.receipt_sha256||'') && /^[a-f0-9]{64}$/i.test(x.source_lf_sha256||'')) &&
+    a.removed.every(x=>LOGIN_BACKGROUND.test(x.path||'') && /^[a-f0-9]{64}$/i.test(x.predecessor_sha256||'')) &&
+    a.untracked_removed.every(x=>LOGIN_BACKGROUND.test(x)),'KRM_WEB_OVERLAY_AMENDMENT_INVALID');
 }
 // Current durable deployment state must be exactly the last overlay on top of
 // the KRM base identity, with no shared lease, pending successor or live journal.
@@ -394,7 +427,9 @@ export function verifyAdoption(bundle,base,stage,actual) {
         assertRuntime(r.actual.runtime_before);assertRuntime(r.actual.runtime_after);
       }
     } else {
-      const rows=adoptedAssetRows(current),oldRows=oldBundle.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE');
+      // A sealed overlay amendment may retire named login backgrounds from the base.
+      const retired=new Set(webOverlays(p).flatMap(o=>(o.live_amendment?.removed||[]).map(x=>x.path)));
+      const rows=adoptedAssetRows(current),oldRows=oldBundle.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE' && !retired.has(x.path));
       check(rows.length===oldRows.length && new Set(rows.map(x=>x.path.toLowerCase())).size===rows.length &&
         new Set(oldRows.map(x=>x.path.toLowerCase())).size===oldRows.length &&
         rows.every(x=>oldRows.some(y=>y.path===x.path && sameHash(x.sha256,y.sha256))),'KRM_ADOPTED_ASSET_SET_CHANGED');

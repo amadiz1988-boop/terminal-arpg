@@ -18,6 +18,7 @@ import {executeKrmAbort,precheckKrmAbort,abortNativeGate,reconcileKrmAbort,prech
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,WEB_RECOVERY_DIR,inspectWebRecoveryHistory} from './krm-web-recovery.mjs';
 import {verifyStartOwnership,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 import {isSuccessor10Recovery,nativeNotStarted} from './krm-successor10-recovery.mjs';
+import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -919,6 +920,8 @@ async function main() {
   if(args.action==='abort-reconcile-precheck')return precheckKrmAbortReconcile({...common,expectedRevision:Number(args.revision),
     leaseId:args['lease-id'],fence:Number(args.fence),failureSha256:args['failure-sha256']});
   if(args.action==='cancel-handoff-precheck')return cancelAbandonedHandoff({...common,execute:false});
+  if(args.action==='composite-precheck')return precheckCompositePredecessor(assertRoot(common.root,common.testMode),
+    JSON.parse(fs.readFileSync(args.overlays,'utf8')).web_overlays);
   check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
   return executeKrm({...common,action:args.action,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],
     acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],

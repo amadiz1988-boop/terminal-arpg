@@ -213,3 +213,79 @@ test('a live foreign executor claim rejects; a dead claim is left for canonical 
   assert.equal((await executeKrm({...f.opts,action:'rollover'})).fencing_generation,f.baseFence+2);
   assert.ok(fs.existsSync(at(f.root,other+'executor.lock.json')));
 });
+
+// Live amendment: the last overlay's own files changed again after its receipt
+// (user-approved Login/Select edits) and named login backgrounds were removed.
+const JPG='public/ro/client/ui/original/login/t_login.jpg';
+const amendDocs=()=>({r:{schema_version:'web-only-login-final-v1',transaction_id:'O',deploy_id:'O',result:'PROMOTED',predecessor:'B',
+  web_changed:true,native_changed:false,native_restart:false,assets_changed:false,sql_changed:false,config_changed:false,
+  web_git_sha:'f'.repeat(40),native_git_sha:'n',asset_git_sha:'s',fencing_generation:12,health:'PASS',openkore_runtime_count:0,
+  live_acceptance_results:{pass:true},lease_id:'L',owner_task_id:'o',
+  dashboard_deploy_receipt:'.local/ro-stack/dashboard/deploy-receipts/manifest-'+'0'.repeat(32)+'/deploy-receipt.json',
+  files:[{path:WEB,sha256:'e'.repeat(64)}]},c:{transaction_id:'O',status:'CLOSED'},
+  l:{transaction_id:'O',lease_id:'L',final_receipt_sha256:'a'.repeat(64)},
+  d:{mode:'DEPLOY',result:'CANDIDATE_ACTIVE',final_state:'CANDIDATE_ACTIVE',test_mode:false,candidate_commit:'f'.repeat(40),
+    web_git_sha:'f'.repeat(40),native_git_sha:'n',rollback_performed:false,native_pids_before:[1],native_pids_after:[1],owner_task_id:'o',
+    files_changed:[WEB],files:[{path:WEB,candidate_sha256:'e'.repeat(64),production_preimage_sha256:'9'.repeat(64)}]}});
+const amendRefs={final_receipt:{path:'r',sha256:'a'.repeat(64),original_path:'.local/ro-stack/krm-transactions/O/final-receipt.json'},
+  closed:{path:'c',sha256:'b'.repeat(64),original_path:'.local/ro-stack/krm-transactions/O/closed.json'},
+  lease_released:{path:'l',sha256:'c'.repeat(64),original_path:'.local/ro-stack/krm-transactions/O/lease-released.json'},
+  dashboard_receipt:{path:'d',sha256:'d'.repeat(64),original_path:'.local/ro-stack/dashboard/deploy-receipts/manifest-'+'0'.repeat(32)+'/deploy-receipt.json'}};
+const amendment=(over={})=>({schema_version:'krm-web-overlay-live-amendment-v1',overlay_transaction_id:'O',
+  live_canonical_sha:'1'.repeat(40),files:[{path:WEB,sha256:'7'.repeat(64),receipt_sha256:'e'.repeat(64),source_lf_sha256:'6'.repeat(64)}],
+  removed:[{path:JPG,predecessor_sha256:'5'.repeat(64)}],untracked_removed:['public/ro/client/ui/login-background-01.png'],...over});
+const runAmend=a=>{const d=amendDocs();
+  return verifyWebOverlayChain({spec:{web_overlays:[{transaction_id:'O',final_receipt_sha256:'a'.repeat(64),live_amendment:a}]},
+    overlays:[{transaction_id:'O',...amendRefs}],load:ref=>d[ref.path],base:'B',baseRelease:{native_sha:'n',asset_sha:'s'},baseFence:11,
+    baseFiles:[{path:WEB,sha256:'9'.repeat(64),source_class:'GIT_SOURCE'},
+      {path:JPG,sha256:'5'.repeat(64),source_class:'PRIVATE_ASSET_RELEASE'}]});};
+
+test('live amendment binds post-receipt bytes, drops the removed background, keeps fence 12',()=>{
+  const c=runAmend(amendment());
+  assert.equal(c.last.fence,12);assert.equal(c.last.live_canonical_sha,'1'.repeat(40));
+  assert.deepEqual(c.files.map(r=>[r.path,r.sha256]),[[WEB,'7'.repeat(64)]]);
+  assert.deepEqual(c.absent,[{path:JPG,sha256:null},{path:'public/ro/client/ui/login-background-01.png',sha256:null}]);
+  assert.equal(predecessorNextFence({web_overlays:[{transaction_id:'O'}]},{fencing_generation:11}),13);
+});
+test('live amendment that does not start from the overlay receipt bytes rejects',()=>{
+  assert.throws(()=>runAmend(amendment({files:[{path:WEB,sha256:'7'.repeat(64),receipt_sha256:'8'.repeat(64),
+    source_lf_sha256:'6'.repeat(64)}]})),/KRM_WEB_OVERLAY_AMENDMENT_BASE_CHANGED/);
+});
+test('live amendment may not touch a file its overlay did not deliver',()=>{
+  assert.throws(()=>runAmend(amendment({files:[{path:'ops/ro-stack/dashboard/styles.css',sha256:'7'.repeat(64),
+    receipt_sha256:'e'.repeat(64),source_lf_sha256:'6'.repeat(64)}]})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
+});
+test('live amendment may remove only named login backgrounds, from exact base bytes',()=>{
+  assert.throws(()=>runAmend(amendment({removed:[{path:'public/ro/client/ui/other.png',predecessor_sha256:'5'.repeat(64)}]})),
+    /KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
+  assert.throws(()=>runAmend(amendment({untracked_removed:['ops/ro-stack/dashboard/app.js']})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
+  assert.throws(()=>runAmend(amendment({removed:[{path:JPG,predecessor_sha256:'4'.repeat(64)}]})),/KRM_WEB_OVERLAY_AMENDMENT_BASE_CHANGED/);
+});
+test('live amendment bound to another overlay, a bad schema, or a missing source SHA rejects',()=>{
+  assert.throws(()=>runAmend(amendment({overlay_transaction_id:'X'})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
+  assert.throws(()=>runAmend(amendment({schema_version:'v0'})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
+  assert.throws(()=>runAmend(amendment({live_canonical_sha:'short'})),/KRM_WEB_OVERLAY_AMENDMENT_INVALID/);
+});
+
+test('rollover over a composite predecessor with a live amendment continues at the next fence',async t=>{
+  const f=await compositeFixture(t);
+  const receiptBytes=hash(at(f.root,WEB)),live=put(at(f.root,WEB),'post-receipt-approved-app.js');
+  const a=amendment({overlay_transaction_id:f.overlays[0].tx,
+    files:[{path:WEB,sha256:live,receipt_sha256:receiptBytes,source_lf_sha256:'6'.repeat(64)}],removed:[],untracked_removed:[]});
+  KRM.rollover.predecessor.web_overlays[0].live_amendment=a;
+  const b=f.successorBundle,dir=f.successorRoot;
+  for(const r of b.files)if(r.path===WEB)r.preimage_sha256=live;
+  b.rollback.web_preimages=b.rollback.web_preimages.map(r=>r.path===WEB?{...r,sha256:live}:r);
+  const m=read(at(dir,'manifest.json'));m.files=m.files.map(r=>r.path===WEB?{...r,production_preimage_sha256:live}:r);
+  m.manifest_digest=manifestDigest(m);atomic(at(dir,'manifest.json'),m);b.manifest=reference(dir,at(dir,'manifest.json'));
+  b.predecessor.web_overlays[0].live_amendment=a;
+  const proof=read(at(dir,'preflight.json'));proof.predecessor.web_overlays[0].live_amendment=a;
+  proof.admission_manifest_sha256=b.manifest.sha256;proof.rollback_plan=b.rollback;
+  atomic(at(dir,'preflight.json'),proof);b.preflight=reference(dir,at(dir,'preflight.json'));f.reseal();
+  const r=await executeKrm({...f.opts,action:'rollover'});
+  assert.equal(r.fencing_generation,f.baseFence+2);assert.equal(read(at(f.root,KRM_LEASE)).fencing_generation,f.baseFence+2);
+});
+test('the same post-receipt drift without a contract amendment still rejects',async t=>{
+  const f=await compositeFixture(t);put(at(f.root,WEB),'post-receipt-unapproved-app.js');
+  await rejects(f,/KRM_FILE_STATE_CHANGED:ops\/ro-stack\/dashboard\/app\.js/);
+});

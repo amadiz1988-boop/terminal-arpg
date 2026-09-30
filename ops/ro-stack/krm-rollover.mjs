@@ -104,14 +104,14 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
         }});
     } else check(equal(oldBundle.release,terminal?verifyReference(bundleRoot,p.terminal.final_receipt).release:original.pending.release),
       'KRM_PREDECESSOR_RELEASE_CHANGED');
-    assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[])]);
+    assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);
     assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
     const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode});
     for(const ref of history)check(p.history.some(x=>x.original_path===ref.path && sameHash(x.sha256,ref.sha256)),
       'KRM_PREDECESSOR_HISTORY_NOT_SEALED');
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
       'KRM_REUSED_SQL_IDENTITY_CHANGED');
-    check(equal(inspectRolloverAssetDelta(oldBundle.files,bundle.files),bundle.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
+    check(equal(inspectRolloverAssetDelta(effective.files,bundle.files),bundle.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
     if(bundle.config_mode==='ADOPT')check(equal(bundle.config,oldBundle.config) &&
       sameHash(bundle.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
     const nativeRecovery=bundle.native_mode==='ADOPT'?predecessorNativeRecovery(bundle,bundleRoot):null;
@@ -146,7 +146,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     await durable(afterDurable,'journal',ctx);
     // Recheck after lengthy staging. No old payload mutation has occurred.
     for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
-    assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
+    assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
     const staged=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(staged,nativeRecovery.value,root,bundle);
     for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
