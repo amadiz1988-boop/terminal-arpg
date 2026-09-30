@@ -216,8 +216,7 @@ try {
   const pass =
     backgrounds.size >= 2 &&
     [...backgrounds].every((background) =>
-      background === 'login-background-original' ||
-        /^login-background-lofi-(0[1-9]|10)$/.test(background),
+      /^login-background-lofi-(0[1-9]|10)$/.test(background),
     ) &&
     layout.documentWidth <= layout.width &&
     layout.cardLeft >= 0 &&
