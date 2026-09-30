@@ -1,0 +1,33 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"ghost-island.test-spec.v1",
+  "title":"Unified Test Spec V1 (strict supported JSON Schema subset)",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["SPEC_SCHEMA","TEST_ID","FEATURE","PRECONDITIONS","TEST_IDENTITY","FIXTURE_PROFILE","START_STATE","ACTIONS","EXPECTED_TRANSITIONS","AUTHORITATIVE_ASSERTIONS","BROWSER_ASSERTIONS","VISUAL_ASSERTIONS","TIMEOUTS","RETRY_POLICY","CLEANUP","RESIDUAL_POLICY","REQUIRED_LAYERS","EVIDENCE_REQUIRED"],
+  "properties":{
+    "SPEC_SCHEMA":{"const":"ghost-island.test-spec.v1"},
+    "TEST_ID":{"type":"string","pattern":"^[a-zA-Z0-9_.-]{1,100}$"},
+    "FEATURE":{"type":"string","minLength":1},
+    "PRECONDITIONS":{"type":"array","maxItems":100},
+    "TEST_IDENTITY":{"type":"object","required":["role"],"properties":{"role":{"enum":["GUEST","TEST_PLAYER","TOOL_FIXTURE"]},"charId":{"type":"integer","minimum":1},"accountId":{"type":"integer","minimum":1}},"additionalProperties":false},
+    "FIXTURE_PROFILE":{"type":["string","null"]},
+    "START_STATE":{"type":"object"},
+    "ACTIONS":{"type":"array","minItems":1,"maxItems":1000,"items":{"type":"object","additionalProperties":false,"required":["ID","ADAPTER","OP","LAYER","INPUT"],"properties":{"ID":{"type":"string","pattern":"^[a-zA-Z0-9_-]+$"},"ADAPTER":{"type":"string","minLength":1},"OP":{"type":"string","minLength":1},"LAYER":{"enum":["L0","L1","L2","L3","L4","L5","L6","L7","L8"]},"INPUT":{"type":"object"},"ASSERT":{"type":"array","maxItems":100},"SAVE_AS":{"type":"string","pattern":"^[a-zA-Z0-9_-]+$"},"EVIDENCE":{"type":"array","items":{"type":"string"}}}}},
+    "EXPECTED_TRANSITIONS":{"type":"array","maxItems":1000},
+    "AUTHORITATIVE_ASSERTIONS":{"type":"array","maxItems":100},
+    "BROWSER_ASSERTIONS":{"type":"array","maxItems":100},
+    "VISUAL_ASSERTIONS":{"type":"array","maxItems":100},
+    "TIMEOUTS":{"type":"object","additionalProperties":false,"required":["actionMs","caseMs"],"properties":{"actionMs":{"type":"integer","minimum":50,"maximum":60000},"caseMs":{"type":"integer","minimum":100,"maximum":600000}}},
+    "RETRY_POLICY":{"type":"object","additionalProperties":false,"required":["maxAttempts","mutationRetry"],"properties":{"maxAttempts":{"type":"integer","minimum":1,"maximum":3},"mutationRetry":{"const":false}}},
+    "CLEANUP":{"type":"array","maxItems":100},
+    "RESIDUAL_POLICY":{"enum":["NO_MUTATION","ZERO_REQUIRED"]},
+    "REQUIRED_LAYERS":{"type":"array","minItems":1,"maxItems":9,"items":{"enum":["L0","L1","L2","L3","L4","L5","L6","L7","L8"]}},
+    "EVIDENCE_REQUIRED":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"string"}},
+    "MATRIX":{"type":"object","additionalProperties":{"type":"array","minItems":1,"maxItems":100}},
+    "PROFILE":{"enum":["SMOKE","CLASS_COVERAGE","FULL_MATRIX","SOAK"]},
+    "SEED":{"type":"integer"},
+    "SOAK":{"type":"object","required":["iterations"],"additionalProperties":false,"properties":{"iterations":{"type":"integer","minimum":1,"maximum":1000}}},
+    "NOTES":{"type":"string"}
+  }
+}

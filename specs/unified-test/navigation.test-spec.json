@@ -1,0 +1,26 @@
+{
+  "SPEC_SCHEMA":"ghost-island.test-spec.v1",
+  "TEST_ID":"generic-browser-navigation",
+  "FEATURE":"history, refresh, keyboard and isolated browser sessions",
+  "PRECONDITIONS":[],"TEST_IDENTITY":{"role":"TOOL_FIXTURE"},"FIXTURE_PROFILE":null,"START_STATE":{},
+  "ACTIONS":[
+    {"ID":"home","ADAPTER":"BROWSER","OP":"navigate","LAYER":"L6","INPUT":{"path":"/"}},
+    {"ID":"second","ADAPTER":"BROWSER","OP":"click","LAYER":"L6","INPUT":{"selector":"#next"}},
+    {"ID":"location","ADAPTER":"BROWSER","OP":"wait","LAYER":"L6","INPUT":{"selector":"#location","property":"text","expected":"/second"}},
+    {"ID":"back","ADAPTER":"BROWSER","OP":"back","LAYER":"L6","INPUT":{}},
+    {"ID":"home_again","ADAPTER":"BROWSER","OP":"wait","LAYER":"L6","INPUT":{"selector":"#location","property":"text","expected":"/"}},
+    {"ID":"forward","ADAPTER":"BROWSER","OP":"forward","LAYER":"L6","INPUT":{}},
+    {"ID":"refresh","ADAPTER":"BROWSER","OP":"refresh","LAYER":"L6","INPUT":{}},
+    {"ID":"restored","ADAPTER":"BROWSER","OP":"wait","LAYER":"L6","INPUT":{"selector":"#location","property":"text","expected":"/second"}},
+    {"ID":"scroll","ADAPTER":"BROWSER","OP":"scroll","LAYER":"L6","INPUT":{"deltaY":300}},
+    {"ID":"new_session","ADAPTER":"BROWSER","OP":"session","LAYER":"L6","INPUT":{"name":"second-session"}},
+    {"ID":"new_home","ADAPTER":"BROWSER","OP":"navigate","LAYER":"L6","INPUT":{"path":"/"}},
+    {"ID":"new_input","ADAPTER":"BROWSER","OP":"dom","LAYER":"L6","INPUT":{"selector":"#input"},"ASSERT":[{"id":"isolated-empty-input","op":"eq","actual":{"$ref":"values.new_input.value"},"expected":""}]},
+    {"ID":"capture","ADAPTER":"BROWSER","OP":"capture","LAYER":"L6","INPUT":{}}
+  ],
+  "EXPECTED_TRANSITIONS":[{"from":"second","to":"back"},{"from":"forward","to":"restored"}],
+  "AUTHORITATIVE_ASSERTIONS":[],"BROWSER_ASSERTIONS":[],"VISUAL_ASSERTIONS":[],
+  "TIMEOUTS":{"actionMs":5000,"caseMs":60000},"RETRY_POLICY":{"maxAttempts":1,"mutationRetry":false},"CLEANUP":[],"RESIDUAL_POLICY":"NO_MUTATION",
+  "REQUIRED_LAYERS":["L6"],"EVIDENCE_REQUIRED":["SCREENSHOT","DOM_ASSERTION","BROWSER_TRACE"],
+  "PROFILE":"SMOKE","NOTES":"Data-only general-purpose proof using existing adapters on a local HTTP fixture; no gameplay proof."
+}
