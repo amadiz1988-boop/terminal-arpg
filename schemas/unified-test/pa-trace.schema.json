@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ghost-island.pa-trace.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "origin",
+    "binding",
+    "seed",
+    "complete",
+    "provenance",
+    "records",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ghost-island.pa-trace.v1"
+    },
+    "origin": {
+      "enum": [
+        "SYNTHETIC",
+        "HISTORICAL_REPLAY"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "required": [
+        "caseId",
+        "charId",
+        "paSessionId",
+        "traceId"
+      ],
+      "properties": {
+        "caseId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "charId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "paSessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "traceId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "seed": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "provenance": {
+      "type": "object"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "required": [
+          "caseId",
+          "charId",
+          "paSessionId",
+          "traceId",
+          "kind",
+          "recordId",
+          "stream",
+          "epoch",
+          "sequence",
+          "producer",
+          "data"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "charId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "paSessionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "SNAPSHOT",
+              "COMMAND",
+              "ACCEPT",
+              "RECEIPT",
+              "LOOKUP",
+              "EFFECT",
+              "DECISION",
+              "BUTTERFLY",
+              "SUPPLY_COMPLETE",
+              "RETURN",
+              "FARM_RESUME",
+              "TARGET",
+              "ATTACK",
+              "HIT",
+              "KILL",
+              "INTERRUPT",
+              "RESUME_AUTHORITY",
+              "STOP_FENCE",
+              "RESTART",
+              "PROJECTION",
+              "WEB_ACTION"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stream": {
+            "type": "string",
+            "minLength": 1
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "producer": {
+            "enum": [
+              "RATHENA",
+              "PA",
+              "DB",
+              "WEB"
+            ]
+          },
+          "sourceTimeMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "clockId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observedAt": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

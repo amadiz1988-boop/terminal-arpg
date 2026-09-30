@@ -1,0 +1,121 @@
+{
+  "SPEC_SCHEMA": "ghost-island.test-spec.v1",
+  "TEST_ID": "pa-runtime-source-prototype",
+  "FEATURE": "PA command/state/trace verification module",
+  "PRECONDITIONS": [],
+  "TEST_IDENTITY": {
+    "role": "TOOL_FIXTURE"
+  },
+  "FIXTURE_PROFILE": null,
+  "START_STATE": {},
+  "ACTIONS": [
+    {
+      "ID": "inventory",
+      "ADAPTER": "PA_RUNTIME",
+      "OP": "inventory",
+      "LAYER": "L3",
+      "INPUT": {},
+      "ASSERT": [
+        {
+          "id": "native-mode-count",
+          "op": "eq",
+          "actual": {
+            "$ref": "values.inventory.nativeModes.length"
+          },
+          "expected": 21
+        }
+      ]
+    },
+    {
+      "ID": "generate",
+      "ADAPTER": "PA_RUNTIME",
+      "OP": "generate",
+      "LAYER": "L3",
+      "INPUT": {
+        "seed": 93,
+        "steps": 100
+      }
+    },
+    {
+      "ID": "supply_plan",
+      "ADAPTER": "PA_RUNTIME",
+      "OP": "auto-farm-plan",
+      "LAYER": "L3",
+      "INPUT": {},
+      "ASSERT": [
+        {
+          "id": "af-cases",
+          "op": "eq",
+          "actual": {
+            "$ref": "values.supply_plan.length"
+          },
+          "expected": 6
+        }
+      ]
+    },
+    {
+      "ID": "replay",
+      "ADAPTER": "PA_RUNTIME",
+      "OP": "replay",
+      "LAYER": "L3",
+      "INPUT": {
+        "path": "specs/unified-test/fixtures/pa-supply-zero.trace.json",
+        "requiredInvariants": [
+          "SUPPLY_COMPLETE_TO_MAX",
+          "FARM_RESUME_AUTHORITY",
+          "REAL_POSITIVE_HIT",
+          "WEB_STATE_MATCHES_AUTHORITY"
+        ]
+      },
+      "ASSERT": [
+        {
+          "id": "offline-pass",
+          "op": "eq",
+          "actual": {
+            "$ref": "values.replay.result"
+          },
+          "expected": "PASS"
+        },
+        {
+          "id": "no-live-proof",
+          "op": "eq",
+          "actual": {
+            "$ref": "values.replay.liveAcceptance"
+          },
+          "expected": "NOT_RUN"
+        }
+      ],
+      "EVIDENCE": [
+        "PA_RUNTIME"
+      ]
+    }
+  ],
+  "EXPECTED_TRANSITIONS": [
+    {
+      "from": "inventory",
+      "to": "replay"
+    }
+  ],
+  "AUTHORITATIVE_ASSERTIONS": [],
+  "BROWSER_ASSERTIONS": [],
+  "VISUAL_ASSERTIONS": [],
+  "TIMEOUTS": {
+    "actionMs": 10000,
+    "caseMs": 30000
+  },
+  "RETRY_POLICY": {
+    "maxAttempts": 1,
+    "mutationRetry": false
+  },
+  "CLEANUP": [],
+  "RESIDUAL_POLICY": "NO_MUTATION",
+  "REQUIRED_LAYERS": [
+    "L3"
+  ],
+  "EVIDENCE_REQUIRED": [
+    "PA_RUNTIME"
+  ],
+  "PROFILE": "SMOKE",
+  "SEED": 93,
+  "NOTES": "SYNTHETIC offline oracle prototype; no credentials, Native, Browser or network calls. Real PA E2E NOT_RUN."
+}

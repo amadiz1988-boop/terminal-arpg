@@ -1,0 +1,29 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "G8L-93-PA-RUNTIME",
+    "featureName": "PA Runtime verification module for G8L-97",
+    "scope": "NEW_CAPABILITY",
+    "taskCategory": "NEW_CAPABILITY",
+    "categories": ["test_tooling"],
+    "openKoreRelevant": false,
+    "checks": {
+      "currentProject": {"status":"CHECKED","evidence":"49b43c0b supply matrix + 1485db13 unified executor/model/replay; docs/project-control/pa-runtime-test-research.md"},
+      "legacyProject": {"status":"CHECKED","evidence":"Retain farm stateful/replay/scenarios and source validation; no gameplay rewrite"},
+      "reuseRegistry": {"status":"REGISTRY_HIT","reference":"oss-fast-check, oss-xstate, oss-temporal, g8l97-unified-testing-research"},
+      "rAthena": {"status":"CHECKED","evidence":"d29ee97c persistent_agent.hpp/cpp and persistent_agent_state.hpp/cpp; authoritative mode, epoch, revision, combat outlet"},
+      "openKore": {"status":"CHECKED","evidence":"reference-index topics 24/25/39/40; lifecycle dossier; G8L97 pinned 51de1ddf tests inventory"},
+      "externalEcosystem": {"status":"CHECKED","evidence":"Reuse G8L97 Hercules 04a422ce and OpenRA research; no runtime replacement"},
+      "genericOSS": {"status":"CHECKED","evidence":"2026-10-01 primary FoundationDB simulation, Temporal determinism/testing, Akka delivery, fast-check model testing"}
+    },
+    "decision":"PORTABLE_LOGIC",
+    "whyNotReuse":"Reuse the single G8L97 executor and existing farm generator/shrinker/Supply oracle. Add only PA evidence contracts and offline analysis. No workflow cluster, game engine or new package.",
+    "freshResearchPerformed":true,
+    "freshResearchJustification":"INSUFFICIENT_EVIDENCE",
+    "registryUpdateRequired":true,
+    "registryUpdate":{"status":"UPDATED","entryId":"g8l93-pa-runtime-verification-research","evidence":"ops/research/external-reuse-registry.json"},
+    "capabilityScope":"test-only observation and replay; gameplay behavior, lifecycle and control authority unchanged",
+    "matureReferenceApplicable":false,
+    "referenceGate":"PASS",
+    "deltaReferenceAuditRequired":false
+  }
+}

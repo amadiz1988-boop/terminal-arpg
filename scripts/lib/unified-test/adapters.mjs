@@ -10,6 +10,7 @@ import { createSqlReader,createAuthorityReader,parseNativeLines } from '../playe
 import { FARM_STATES,FARM_EDGES } from '../player-scenario/farm/state-model.mjs';
 import { replayNativeLog } from '../player-scenario/farm/replay.mjs';
 import { legacyAdapter } from './legacy.mjs';
+import { paRuntimeAdapter } from '../player-scenario/pa-runtime/adapter.mjs';
 
 const answer=(value,evidence={},extra={})=>({value,evidence,...extra});
 export function createAdapters({root,origin,environment,identity,cookie=null,runtimeRoot=null,fixtureTransport=null}) {
@@ -38,6 +39,7 @@ export function createAdapters({root,origin,environment,identity,cookie=null,run
   const safeFile=async(path,max=8*1024*1024)=>{const full=inside(root,path),s=await stat(full);if(!s.isFile()||s.size>max)throw new Error('INPUT_FILE_LIMIT');return readFile(full);};
   const liveMutation=()=>true;
   return {
+    PA_RUNTIME:paRuntimeAdapter({readTrace:safeFile}),
     LEGACY:legacyAdapter(root),
     API:{layers:['L2','L4','L5'],operations:['get'],async run(op,input,ctx){if(ctx.action.LAYER==='L5'&&!isLive)throw new Blocked('L5_REQUIRES_CANONICAL_SERVER');const data=await get(input.path,ctx.signal);if(input.schema){const errors=validateSchema(data.body,input.schema);if(errors.length)throw new Error('CONTRACT:'+errors.join(','));}return answer(data,{API_RESPONSE:data});}},
     BROWSER:{layers:['L6'],operations:['navigate','click','type','scroll','drag','keyboard','refresh','back','forward','dom','wait','capture','session','accessibility','response'],

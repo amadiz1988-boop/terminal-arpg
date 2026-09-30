@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-01 G8L-93 PA runtime verification source candidate
+
+- [研究與三層權威契約](project-control/pa-runtime-test-research.md)及[交回狀態](project-control/pa-runtime-test-status.md)已建立。PA model、trace/replay/shrinking、Web projection oracle 透過 G8L-97 共用 executor 的 L3 adapter 執行。
+- 27 個 verification state、118 條 edge；PA module 48/48、共用 executor 37/37。既有 Auto Farm 83／Supply 57／matrix 40 保留歷史 PASS 與原始 blob，未重跑。
+- Native fixture/首 cycle producer、真實 PLAYER Browser、restart/soak 仍待准入驗收；Production 未操作。1.1.0 為來源候選，canonical cutover 待 PC ACK。
+
 ## 2026-09-24 M1 世界移動與掛機規格
 
 - 產品決策唯一權威：[M1 世界移動、補給與介面產品決策 V1](project-control/canonical-m1-world-travel-supply-ui-v1.md)，狀態 `CANONICAL / ACTIVE`。玩家換掛機地圖與 Supply 世界段採直接權威傳送；城內補給仍用既有 Navigation。可見根及其正常常駐樓層依新規格分類，舊 STANDARD、28/136 與泛用 `QUEST_ACCESS_REVIEW_REQUIRED` 限制只保留歷史證據。

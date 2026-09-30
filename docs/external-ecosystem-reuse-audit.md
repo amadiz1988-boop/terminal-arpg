@@ -1,5 +1,7 @@
 # External Ecosystem Reuse Audit
 
+2026-10-01 G8L-93 增量研究：PA 的 trace/replay、command effect 去重、actor ordering 與 fault 方法已記錄於 [PA runtime research](project-control/pa-runtime-test-research.md)，registry ID `g8l93-pa-runtime-verification-research`。沿用 G8L-97 executor 與 farm generator/shrinker，沒有新增依賴或變更 gameplay authority。
+
 > 狀態：FULL_SCAN 完成。後續 D 工作線固定為 `INCREMENTAL_RESEARCH_ONLY`。
 >
 > 查核日：2026-09-14。最早建議刷新日：2026-12-14。

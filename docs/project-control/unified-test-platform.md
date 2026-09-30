@@ -1,6 +1,6 @@
 # Unified Test Platform V1
 
-Version: `1.0.0`. Owner: G8L-97. Status: source candidate; canonical cutover requires Project Control ACK.
+Version: `1.1.0` source candidate. Owner: G8L-97. Canonical cutover requires Project Control ACK. G8L-93 adds the L3-only `PA_RUNTIME` adapter; spec/report schema V1 remains compatible. Research and evidence limits: [PA runtime research](pa-runtime-test-research.md).
 
 The fixed executor is `scripts/unified-test-executor.mjs`. Feature specifications live in `specs/unified-test/`. The executor manifest, test specification and report contracts are in `schemas/unified-test/`. Research and inventory: [research report](unified-test-platform-research.md). Actual acceptance: [status](unified-test-platform-status.md).
 

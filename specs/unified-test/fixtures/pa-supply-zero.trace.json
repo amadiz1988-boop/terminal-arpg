@@ -1,0 +1,217 @@
+{
+  "schema": "ghost-island.pa-trace.v1",
+  "origin": "SYNTHETIC",
+  "binding": {
+    "caseId": "pa-example",
+    "charId": 999999,
+    "paSessionId": "synthetic-session",
+    "traceId": "synthetic-trace"
+  },
+  "seed": 93,
+  "complete": true,
+  "provenance": {
+    "kind": "SYNTHETIC_ORACLE_EXAMPLE"
+  },
+  "records": [
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r0",
+      "kind": "SNAPSHOT",
+      "data": {
+        "mode": "AUTO_FARM",
+        "hp": 1,
+        "revision": 10,
+        "generation": 1,
+        "runtimeInstanceId": "synthetic-runtime",
+        "map": "prt_fild08",
+        "homeMap": "prontera",
+        "homeLegal": true,
+        "supplyRequired": false,
+        "potion": 0
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 1
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r1",
+      "kind": "DECISION",
+      "data": {
+        "cycle": 1,
+        "firstCycle": 1,
+        "initialDelayMs": 0,
+        "supplyRequired": true
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 2
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r2",
+      "kind": "BUTTERFLY",
+      "data": {
+        "cycle": 1,
+        "initialDelayMs": 0,
+        "consumption": 0,
+        "weightCheck": "N/A",
+        "inventoryRequirement": "N/A",
+        "availability": "ALWAYS",
+        "map": "prontera"
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 3
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r3",
+      "kind": "SUPPLY_COMPLETE",
+      "data": {
+        "receipt": {
+          "authority": "RATHENA",
+          "charId": 999999,
+          "commandId": "synthetic-purchase",
+          "receiptId": "purchase-1",
+          "itemId": 501,
+          "quantity": 100,
+          "potionBefore": 0,
+          "zenyBefore": 10000,
+          "zenyAfter": 5000
+        },
+        "readback": {
+          "authority": "RATHENA",
+          "charId": 999999,
+          "commandId": "synthetic-purchase",
+          "receiptId": "purchase-1",
+          "potion": 100,
+          "zeny": 5000
+        }
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 4
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r4",
+      "kind": "RETURN",
+      "data": {
+        "map": "prt_fild08"
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 5
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r5",
+      "kind": "SNAPSHOT",
+      "data": {
+        "mode": "AUTO_FARM",
+        "hp": 100,
+        "revision": 11,
+        "generation": 2,
+        "runtimeInstanceId": "synthetic-runtime",
+        "map": "prt_fild08",
+        "homeMap": "prontera",
+        "homeLegal": true,
+        "supplyRequired": false,
+        "potion": 100
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 6
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r6",
+      "kind": "FARM_RESUME",
+      "data": {},
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 7
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r7",
+      "kind": "TARGET",
+      "data": {
+        "entityId": "mob-1"
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 8
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r8",
+      "kind": "HIT",
+      "data": {
+        "entityId": "mob-1",
+        "damage": 4
+      },
+      "producer": "RATHENA",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 9
+    },
+    {
+      "caseId": "pa-example",
+      "charId": 999999,
+      "paSessionId": "synthetic-session",
+      "traceId": "synthetic-trace",
+      "recordId": "r9",
+      "kind": "PROJECTION",
+      "data": {
+        "webState": "RUNNING",
+        "runtimeInstanceId": "synthetic-runtime",
+        "revision": 11,
+        "generation": 2,
+        "map": "prt_fild08",
+        "combatActive": true
+      },
+      "producer": "WEB",
+      "stream": "synthetic-total-order",
+      "epoch": 1,
+      "sequence": 10
+    }
+  ],
+  "digest": "54d205c31932720ef7ef63d3d4e292f2e283e9252846eb0bec669b8830a8be0a"
+}

@@ -356,6 +356,34 @@
       "gapIds": [
         "GAP-G8L93-REGISTRATION-MULTISTATEMENT"
       ]
+    },
+    {
+      "id": "pa-runtime-verification-v1",
+      "status": "PARTIAL",
+      "path": "scripts/lib/player-scenario/pa-runtime/adapter.mjs",
+      "layers": [
+        "PA_STATE",
+        "RATHENA_AUTHORITY",
+        "COMMAND_DISPATCH",
+        "EVENT_LEDGER",
+        "RECONCILE",
+        "BROWSER"
+      ],
+      "covers": [
+        "pa-runtime-model",
+        "command-at-most-once-oracle",
+        "pa-replay-shrinking",
+        "pa-web-projection-contract",
+        "soak-summary"
+      ],
+      "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-runtime.test-spec.json [--observe] [--out <new-directory>]",
+      "test": "node --test scripts/test-pa-runtime-verification.mjs",
+      "limits": "L3 offline only. Default DRY_RUN. Reuses G8L97 executor. No admitted dedicated Native fixture, first-cycle producer or real Player Browser chain. Replay never grants L5/L6. Long soak profiles are plans; no process restarts or gameplay mutations.",
+      "gapIds": [
+        "GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE",
+        "GAP-G8L93-SUPPLY-FIRST-CYCLE-TRACE",
+        "GAP-G8L93-PA-RUNTIME-LIVE-EVIDENCE"
+      ]
     }
   ],
   "gaps": [
@@ -364,7 +392,11 @@
       "status": "OPEN",
       "owner": "D",
       "capability": "Dedicated CI824_AUTOFARM_TEST deterministic potion/HP preparation and durable cleanup",
-      "layers": ["NATIVE_ACCEPT", "PA_STATE", "RATHENA_AUTHORITY"],
+      "layers": [
+        "NATIVE_ACCEPT",
+        "PA_STATE",
+        "RATHENA_AUTHORITY"
+      ],
       "requiredTool": "An admitted dedicated Native fixture and authenticated Admin adapter for capture, prepare, independent readback and baseline restore. Existing TEST_PLAYER fixtures cannot grant this identity. Wire the CLI only after admission exists.",
       "closedBy": [],
       "note": "2026-09-30 G8L93: source lifecycle guard and offline component tests exist; no admitted transport exists at Web 2614fb15 / Native 19776b3c. supply-matrix --execute returns BLOCKED before authentication or mutation."
@@ -374,7 +406,12 @@
       "status": "OPEN",
       "owner": "D",
       "capability": "Case/start-command-scoped first authoritative decision, built-in Butterfly and purchase/return receipts",
-      "layers": ["NATIVE_ACCEPT", "PA_STATE", "EVENT_LEDGER", "RATHENA_AUTHORITY"],
+      "layers": [
+        "NATIVE_ACCEPT",
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RATHENA_AUTHORITY"
+      ],
       "requiredTool": "Read an authoritative bounded trace containing firstCycle, decision cycle, initialDelayMs, supplyRequired and ordered transitions; correlate identity, start command, merchant receipt and independent readback. Poll timestamps and oracle-generated events are insufficient.",
       "closedBy": [],
       "note": "The runner verifies this evidence contract and fails closed when it is missing. Typed trace rows used in offline tests are synthetic examples, not evidence of an implemented Native endpoint."
@@ -542,6 +579,21 @@
       ],
       "requiredTool": "Native combat outlet writes (COMBAT_HIT / MONSTER_KILL / LOOT_ACQUIRED) are absent in Production for every character while Native logs AUTO_FARM_HIT / AUTO_FARM_KILL / LOOT_PICKED.",
       "closedBy": []
+    },
+    {
+      "id": "GAP-G8L93-PA-RUNTIME-LIVE-EVIDENCE",
+      "status": "OPEN",
+      "owner": "G8L-93 / G8L-97 / Native owner",
+      "capability": "PA decision timestamps and causality, interrupt/restart recovery, Player Browser E2E and wall-clock soak",
+      "layers": [
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RECONCILE",
+        "BROWSER"
+      ],
+      "requiredTool": "Bind an admitted Native first-cycle producer and dedicated fixture to the existing G8L97 executor; collect same-command/session readback and Desktop1440/Mobile390/360 DOM evidence. Versioned long-soak checkpoint extension for >10min.",
+      "closedBy": [],
+      "note": "Offline PA replay/projection/fault oracle is implemented; current-live capabilities remain unproven. See pa-runtime-test-research.md GAP-3..7."
     }
   ]
 }

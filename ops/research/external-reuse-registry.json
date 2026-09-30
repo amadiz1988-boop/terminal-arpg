@@ -1864,6 +1864,37 @@
       "freshness": "CURRENT",
       "stale_reference": false,
       "version_conflict": "OpenKore runtime remains disabled; Ghost Island uses rAthena/PA coordinates and Canvas presentation."
+    },
+    {
+      "id": "g8l93-pa-runtime-verification-research",
+      "name": "PA runtime trace and recovery verification patterns",
+      "url": "https://apple.github.io/foundationdb/testing.html",
+      "sourceType": "Generic OSS",
+      "category": "Deterministic Test Fixture",
+      "license": "Unknown",
+      "repository": null,
+      "version": "primary docs reviewed 2026-10-01",
+      "lastCheckedAt": "2026-10-01T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-10-01",
+      "status": "ADOPT_PATTERN",
+      "rating": "B",
+      "applicableWorklines": [
+        "A",
+        "B",
+        "C",
+        "Future-Life-Social"
+      ],
+      "solves": "PA command/effect identity, replay, shrinking, fault schedule, projection freshness",
+      "integrationCost": "LOW",
+      "maintenanceRisk": "LOW",
+      "licenseRisk": "REFERENCE_ONLY",
+      "notes": "docs/project-control/pa-runtime-test-research.md. Pattern reference only, no code copied or dependency installed. Existing Temporal REJECT installation decision preserved; existing farm/G8L97 executor reused.",
+      "evidenceLinks": [
+        "https://apple.github.io/foundationdb/testing.html",
+        "https://docs.temporal.io/workflow-definition",
+        "https://doc.akka.io/libraries/akka-core/current/general/message-delivery-reliability.html",
+        "https://fast-check.dev/docs/advanced/model-based-testing/"
+      ]
     }
   ]
 }
