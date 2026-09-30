@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 Unified incident source prototype
+
+Research/inventory and source-only read-only incident bundle: [research](project-control/unified-observability-incident-research.md), [return and evidence limits](project-control/unified-observability-incident-status.md). Source review candidate; no installation, Production mutation, lease or restart.
+
 ## 2026-09-24 M1 世界移動與掛機規格
 
 - 產品決策唯一權威：[M1 世界移動、補給與介面產品決策 V1](project-control/canonical-m1-world-travel-supply-ui-v1.md)，狀態 `CANONICAL / ACTIVE`。玩家換掛機地圖與 Supply 世界段採直接權威傳送；城內補給仍用既有 Navigation。可見根及其正常常駐樓層依新規格分類，舊 STANDARD、28/136 與泛用 `QUEST_ACCESS_REVIEW_REQUIRED` 限制只保留歷史證據。

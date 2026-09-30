@@ -47,6 +47,35 @@
   },
   "entries": [
     {
+      "id": "g8l31-unified-observability-research",
+      "name": "Unified observability and incident evidence research",
+      "url": "https://opentelemetry.io/docs/specs/otel/logs/data-model/",
+      "sourceType": "Generic OSS",
+      "category": "Event Log / Rollout Telemetry",
+      "license": "REFERENCE_ONLY; Apache-2.0 / MIT / AGPL-3.0 / BSD-2-Clause candidates",
+      "repository": "open-telemetry/opentelemetry-collector",
+      "version": "research-2026-10-01; installation versions not pinned",
+      "lastCheckedAt": "2026-10-01T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-09-30",
+      "status": "ADOPT_PATTERN",
+      "rating": "A",
+      "applicableWorklines": [
+        "A",
+        "C"
+      ],
+      "solves": "Six-layer incident correlation, event/observation clock distinction and backup verification visibility",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "licenseRisk": "MEDIUM",
+      "notes": "G8L-31 source-only adapters reuse existing runtime incident and G8L-97 utilities. No install. Report includes current Windows MariaBackup support and superseding ProcDump map-sidecar contract.",
+      "evidenceLinks": [
+        "docs/project-control/unified-observability-incident-research.md",
+        "https://opentelemetry.io/docs/specs/otel/logs/data-model/",
+        "https://github.com/prometheus-community/windows_exporter",
+        "https://mariadb.com/docs/server/server-usage/backup-and-restore/mariadb-backup/mariadb-backup-overview"
+      ]
+    },
+    {
       "id": "g8l97-unified-testing-research",
       "name": "Unified testing and Browser authority evidence",
       "url": "https://playwright.dev/docs/intro",

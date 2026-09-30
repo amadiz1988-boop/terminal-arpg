@@ -22,6 +22,29 @@
   ],
   "tools": [
     {
+      "id": "unified-incident-bundle-v1",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/incident-bundle.mjs",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "incident-bundle",
+        "cross-layer-evidence",
+        "backup-visibility",
+        "clock-correlation"
+      ],
+      "command": "node ops/server-reliability/incident-bundle.mjs --capture [--db-char <id>] [--input <evidence.json>] --name g8l31-<unique>",
+      "test": "node --test ops/server-reliability/test-incident-bundle.mjs",
+      "limits": "Default dry-run. Explicit one-shot local capture only; fixed read-only SQL and health, no mutation/restart/install. Imported evidence and replay do not establish live acceptance. Automatic trigger/notifications/backup restore and full causal trace coverage are not implemented.",
+      "gapIds": [
+        "GAP-G8L31-INCIDENT-BUNDLE"
+      ]
+    },
+    {
       "id": "unified-test-platform-v1",
       "status": "PARTIAL",
       "path": "scripts/unified-test-executor.mjs",
@@ -356,6 +379,23 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L31-INCIDENT-BUNDLE",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "Source-only one-shot incident bundle with explicit evidence gaps and hash verification",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "requiredTool": "Extend existing runtime evidence through a versioned read-only bundle adapter",
+      "closedBy": [
+        "unified-incident-bundle-v1"
+      ],
+      "note": "Only the source prototype gap is closed. Production admission, automatic triggers, Native correlation gaps and restore verification remain pending."
+    },
     {
       "id": "GAP-G8L97-UNIFIED-EVIDENCE",
       "capability": "shared declarative executor and correlated Browser evidence",

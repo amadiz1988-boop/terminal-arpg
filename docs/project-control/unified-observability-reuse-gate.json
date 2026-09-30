@@ -1,0 +1,75 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "G8L-31",
+    "featureName": "Unified incident evidence prototype",
+    "taskCategory": "NEW_CAPABILITY",
+    "scope": "NEW_CAPABILITY",
+    "categories": [
+      "observability_tooling"
+    ],
+    "openKoreRelevant": false,
+    "checks": {
+      "currentProject": {
+        "status": "CHECKED",
+        "evidence": "docs/project-control/unified-observability-incident-research.md"
+      },
+      "legacyProject": {
+        "status": "CHECKED",
+        "evidence": "docs/project-control/unified-observability-incident-research.md"
+      },
+      "reuseRegistry": {
+        "status": "REGISTRY_HIT",
+        "reference": "oss-otel-js; g8l31-unified-observability-research"
+      },
+      "rAthena": {
+        "status": "CHECKED",
+        "evidence": "docs/project-control/unified-observability-incident-research.md"
+      },
+      "openKore": {
+        "status": "CHECKED",
+        "evidence": "docs/project-control/unified-observability-incident-research.md"
+      },
+      "externalEcosystem": {
+        "status": "CHECKED",
+        "evidence": "docs/project-control/unified-observability-incident-research.md"
+      },
+      "genericOSS": {
+        "status": "CHECKED",
+        "evidence": "docs/project-control/unified-observability-incident-research.md"
+      }
+    },
+    "decision": "PORTABLE_LOGIC",
+    "whyNotReuse": "Preserve existing collectors; add only cross-layer evidence adapter and bundle. No TSDB, supervisor or backup engine.",
+    "freshResearchPerformed": true,
+    "freshResearchJustification": "INSUFFICIENT_EVIDENCE",
+    "registryUpdateRequired": true,
+    "registryUpdate": {
+      "status": "UPDATED",
+      "entryId": "g8l31-unified-observability-research",
+      "evidence": "ops/research/external-reuse-registry.json"
+    },
+    "capabilityScope": "source-only unified incident bundle",
+    "matureReferenceApplicable": true,
+    "referenceGate": "PASS",
+    "deltaReferenceAuditRequired": true,
+    "capabilityDelta": {
+      "addsCapability": true
+    },
+    "matureReferenceMatrix": {
+      "currentGiCapability": "Runtime incident/sentinel, G8L97 evidence and Phase2A package retained",
+      "openKoreCapability": "Logging domains and bounded timeout observations; no runtime",
+      "rAthenaCapability": "ShowMsg, SQL diagnostics, PA factual events",
+      "otherMatureReference": "OTel/Prometheus/Alloy/restic; primary-source report",
+      "matureExceptionBehavior": "Missing or ambiguous evidence remains UNKNOWN",
+      "matureRecoveryBehavior": "Observe only; preserve recovery receipts; no execution",
+      "matureConfigSemantics": "Explicit bounded paths and local output; no production configuration",
+      "matureUiSemantics": "Existing Admin summary unchanged",
+      "directReuse": "G8L97 hash/schema/redaction and runtime-incident tail/port helpers",
+      "adapt": "Versioned incident envelope and evidence manifest",
+      "projectPolicy": "Single runtime, no lease, no install, no Production mutation",
+      "improvements": "Cross-layer missing-data and clock/identity evidence explicit",
+      "matureCapabilityLoss": "NONE",
+      "resultEquivalentOrBetter": "PASS"
+    }
+  }
+}
