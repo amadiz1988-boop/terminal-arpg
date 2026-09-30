@@ -5045,6 +5045,7 @@ function mergeCombatLive(live) {
     'combat-stream',
   );
   lastState = { ...lastState, derived: mergedLive };
+  odinEyeLive(mergedLive);
   setCharacterHeader(lastState.character, mergedLive);
   renderJobChange(lastState.character, mergedLive);
   renderTaskActionLog(mergedLive);
@@ -5357,6 +5358,7 @@ function applyLivePosition(position) {
   if (Number.isFinite(Number(position.statusIntervalMs)))
     merged.statusIntervalMs = Number(position.statusIntervalMs);
   if (lastState) lastState = { ...lastState, derived: merged };
+  if (odinEyeOpen()) odinEyeSource.pushPosition(merged.map, merged.playerX, merged.playerY);
   renderMinimap(merged, { combatObserved });
 }
 async function pollLivePosition() {
@@ -5436,6 +5438,7 @@ async function pollEvents() {
         'event-poll',
       );
       lastState = { ...lastState, derived: mergedLive };
+      odinEyeLive(mergedLive);
       setCharacterHeader(lastState.character, mergedLive);
       renderJobChange(lastState.character, mergedLive);
       renderTaskActionLog(mergedLive);
@@ -11400,3 +11403,81 @@ document.addEventListener('dblclick', async (event) => {
     item.classList.remove('pending');
   }
 });
+// ---- 奧丁之眼 (rift viewer) --------------------------------------------------
+// A small, draggable glimpse of the character's surroundings inside the LOG.
+// It draws only what this page already received (combat lines, the live
+// projection, appearance) and never plays sound. While the eye is open the LOG
+// itself (text and combat sound via presentCombatEvent) is released after the
+// same observation delay, so picture, line and sound describe one moment and no
+// cue plays twice. Closed, the LOG path is untouched and immediate.
+// renderEventDelta / renderNativeCombatDelta stay byte-identical (frozen combat
+// UI contract); the eye wraps them at mount time instead of editing them.
+let odinEye = null;
+let odinEyeSource = null;
+const odinEyeFedCombatIds = new Set();
+function odinEyeOpen() {
+  return Boolean(odinEye?.isOpen());
+}
+function odinEyeLiveSnapshot(live) {
+  if (!live) return null;
+  return { ...live, jobId: live.jobId ?? lastState?.character?.classId ?? null };
+}
+function odinEyeLive(live) {
+  if (odinEyeOpen()) odinEyeSource.pushLive(odinEyeLiveSnapshot(live));
+}
+function odinEyeWrapLogRenderers() {
+  const renderLines = renderEventDelta;
+  const renderNative = renderNativeCombatDelta;
+  renderEventDelta = function odinEyeRenderEventDelta(lines, reset = false) {
+    if (reset || !lines?.length || !odinEyeOpen()) return renderLines(lines, reset);
+    odinEyeSource.pushLines(lines);
+    setTimeout(() => renderLines(lines, false), odinEye.delay());
+  };
+  renderNativeCombatDelta = function odinEyeRenderNativeCombatDelta(events, reset = false) {
+    if (reset || !odinEyeOpen()) return renderNative(events, reset);
+    // The ledger ID still decides what renders; the eye receives each fact once.
+    const fresh = (events ?? []).filter(
+      (event) => event?.line && event.eventId &&
+        !nativeCombatEventIds.has(event.eventId) &&
+        !odinEyeFedCombatIds.has(event.eventId),
+    );
+    for (const event of fresh) odinEyeFedCombatIds.add(event.eventId);
+    while (odinEyeFedCombatIds.size > 5000)
+      odinEyeFedCombatIds.delete(odinEyeFedCombatIds.values().next().value);
+    odinEyeSource.pushLines(fresh.map((event) => event.line));
+    setTimeout(() => renderNative(events, false), odinEye.delay());
+  };
+}
+function ensureOdinEye() {
+  if (odinEye) return odinEye;
+  const viewerApi = globalThis.roRiftViewer;
+  const sourceApi = globalThis.roRiftSources;
+  const host = document.querySelector('#hunt .combat-window');
+  if (!viewerApi || !sourceApi || !host) return null;
+  host.classList.add('ro-rift-host');
+  odinEyeSource = sourceApi.createPushSource({
+    getLive: () => odinEyeLiveSnapshot(lastState?.derived),
+    getAppearance: () =>
+      lastState?.character
+        ? {
+            sex: lastState.character.sex,
+            hair: lastState.character.hair,
+            equipment: lastState.equipment ?? [],
+          }
+        : null,
+  });
+  odinEye = viewerApi.createRiftViewer({ container: host, source: odinEyeSource });
+  odinEyeWrapLogRenderers();
+  const themeSelect = $('#odinEyeTheme');
+  if (themeSelect) {
+    themeSelect.value = odinEye.getTheme();
+    themeSelect.onchange = () => {
+      themeSelect.value = odinEye.setTheme(themeSelect.value);
+    };
+  }
+  return odinEye;
+}
+// 奧丁之眼 mounts once the deferred rift scripts and the LOG window exist.
+if (document.readyState === 'loading')
+  document.addEventListener('DOMContentLoaded', ensureOdinEye, { once: true });
+else ensureOdinEye();

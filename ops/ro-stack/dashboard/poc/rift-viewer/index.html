@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>奧丁之眼 · 原型</title>
+  <link rel="stylesheet" href="../../rift-viewer/rift-viewer.css" />
+  <link rel="stylesheet" href="./page.css" />
+</head>
+<body>
+  <main class="shell">
+    <section class="poc-bar" aria-label="原型控制">
+      <strong>奧丁之眼原型</strong>
+      <label>資料來源
+        <select id="sourceSelect">
+          <option value="fixture" selected>示範戰鬥</option>
+          <option value="live">即時角色（需已登入）</option>
+        </select>
+      </label>
+      <label>觀測延遲
+        <select id="delaySelect">
+          <option value="600">0.6 秒</option>
+          <option value="900" selected>0.9 秒</option>
+          <option value="1200">1.2 秒</option>
+        </select>
+      </label>
+      <label>示範角色
+        <select id="presetSelect">
+          <option value="novice-sword" selected>初心者・劍</option>
+          <option value="swordsman-spear">劍士・長矛</option>
+          <option value="swordsman-sword">劍士・劍</option>
+          <option value="mage-rod">魔法師・杖（女）</option>
+          <option value="archer-bow">弓箭手・弓</option>
+          <option value="acolyte-mace">服事・鈍器（女）</option>
+          <option value="merchant-axe">商人・斧</option>
+          <option value="thief-dagger">盜賊・短劍</option>
+          <option value="novice-none">初心者・空手</option>
+        </select>
+      </label>
+      <label class="check"><input id="soundToggle" type="checkbox" /> LOG 音效</label>
+      <label title="正式版放在「系統」分頁">系統・奧丁之眼主題
+        <select id="themeSelect">
+          <option value="c" selected>星空符文</option>
+          <option value="a">金鴉枝眼</option>
+          <option value="b">符文石盤</option>
+        </select>
+      </label>
+      <span id="sourceNote" class="poc-note">示範資料，非遊戲即時狀態</span>
+    </section>
+
+    <section class="log-panel">
+      <header class="log-header">
+        <span>LOG</span>
+      </header>
+      <div id="logBody" class="log-body">
+        <ol id="logLines" class="log-lines" aria-live="polite"></ol>
+      </div>
+    </section>
+  </main>
+  <script src="../../ro-asset-resolver.js"></script>
+  <script src="../../rift-viewer/rift-core.js"></script>
+  <script src="../../rift-viewer/rift-sources.js"></script>
+  <script src="../../rift-viewer/rift-viewer.js"></script>
+  <script src="./page.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@
     <script src="/ui-theme.js?v=ui-theme-v1"></script>
     <link rel="stylesheet" href="/styles.css?v=r112-lofi-only" />
     <link rel="stylesheet" href="/ro-ui-kit.css?v=r017-select-shadow" />
+    <link rel="stylesheet" href="/rift-viewer/rift-viewer.css?v=odin-eye-v1" />
     <link rel="stylesheet" href="/ro-floor-theme.css?v=r108-m1-full-superset" />
     <link rel="stylesheet" href="/ui-theme.css?v=ui-theme-v1-chat-readable" />
     <link rel="stylesheet" href="/krm-frozen.css?v=krm-frozen-v1" />
@@ -1266,6 +1267,18 @@
           </div>
         </div>
         <div class="window" data-subtab-group="interface" hidden>
+          <div class="titlebar"><span>奧丁之眼</span><span>此裝置</span></div>
+          <div class="audio-settings odin-eye-settings">
+            <label>眼睛樣式
+              <select id="odinEyeTheme">
+                <option value="c">星空符文</option>
+                <option value="a">金鴉枝眼</option>
+                <option value="b">符文石盤</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="window" data-subtab-group="interface" hidden>
           <div class="titlebar"><span>背景設定</span><span>此裝置</span></div>
           <div class="audio-settings floor-theme-settings">
             <label>背景樣式
@@ -1457,8 +1470,11 @@
     <script src="/minimap-presence.js?v=ui5-1" defer></script>
     <script type="module" src="/config-editor.js?v=config-v1"></script>
     <script src="/panel-subtabs.js?v=ia-v1" defer></script>
+    <script src="/rift-viewer/rift-core.js?v=odin-eye-v1" defer></script>
+    <script src="/rift-viewer/rift-sources.js?v=odin-eye-v1" defer></script>
+    <script src="/rift-viewer/rift-viewer.js?v=odin-eye-v1" defer></script>
     <script
-      src="/app.js?v=r112-lofi-only"
+      src="/app.js?v=r113-odin-eye"
       defer
       fetchpriority="high"
     ></script>

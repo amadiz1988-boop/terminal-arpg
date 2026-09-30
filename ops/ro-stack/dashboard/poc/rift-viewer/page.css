@@ -1,0 +1,93 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #3b3a36;
+  font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+  color: #1e2530;
+}
+.shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 12px;
+}
+.poc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #e9ecef;
+  border: 1px solid #9aa4b0;
+  font-size: 13px;
+}
+.poc-bar label { display: inline-flex; gap: 6px; align-items: center; }
+.poc-note { color: #6a5a1c; font-size: 12px; }
+.log-panel {
+  border: 1px solid #6b7d96;
+  background: #030505;
+}
+.log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px;
+  background: linear-gradient(#8ea3c4, #5d7599);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.log-header__right { display: inline-flex; gap: 10px; align-items: center; font-weight: 400; font-size: 12px; }
+.rift-button {
+  border: 1px solid #d9b870;
+  border-radius: 3px;
+  padding: 2px 8px;
+  background: linear-gradient(#1d3550, #0c1a2c);
+  color: #f3e6c4;
+  font-size: 12px;
+  cursor: pointer;
+}
+.rift-button[aria-pressed="true"] { box-shadow: 0 0 8px #7cc8ff; }
+.log-body {
+  position: relative;
+  height: 560px;
+  overflow: hidden;
+}
+.log-lines {
+  list-style: none;
+  margin: 0;
+  padding: 8px 10px;
+  height: 100%;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #cfd8cf;
+}
+.log-lines time { color: #6e7d74; margin-right: 6px; font-family: Consolas, monospace; font-size: 12px; }
+.log-lines .is-hit { color: #f1d38a; }
+.log-lines .is-kill { color: #ff9c8a; }
+.log-lines .is-loot { color: #9fe0a0; }
+
+.log-lines .is-fresh {
+  animation: rift-line-arrive 1.4s ease-out;
+}
+@keyframes rift-line-arrive {
+  0% { opacity: 0; text-shadow: 0 0 10px #8fd3ff; color: #e8f6ff; }
+  35% { opacity: 1; text-shadow: 0 0 8px #8fd3ff; color: #e8f6ff; }
+  100% { text-shadow: none; }
+}
+.log-lines li[data-target-id] { cursor: default; }
+.log-lines li[data-target-id]:hover { background: rgba(255, 210, 120, 0.08); }
+.rift-ghost {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #eaf7ff;
+  text-shadow: 0 0 6px #6fc6ff, 0 0 2px #000;
+}
+@media (prefers-reduced-motion: reduce) {
+  .log-lines .is-fresh { animation: none; }
+}

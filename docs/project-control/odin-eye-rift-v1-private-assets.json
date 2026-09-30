@@ -1,0 +1,1738 @@
+{
+  "record": "ODIN_EYE_RIFT_V1_PRIVATE_ASSETS",
+  "file_count": 284,
+  "total_bytes": 41040662,
+  "asset_tree_sha256": "558f45bb9ee0f182d8782393870eba94e3baee48297155c5d8b093e9ad7e9ba6",
+  "public_git_tracked": false,
+  "source_archive": {
+    "name": "data0.grf",
+    "sha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a"
+  },
+  "groups": [
+    {
+      "root": "public/ro/client/monster-actions",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE",
+      "generator": "scripts/extract-ro-monster-actions.ps1 + scripts/build-ro-monster-actions.mjs",
+      "file_count": 128
+    },
+    {
+      "root": "public/ro/client/rift-actions",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE",
+      "generator": "scripts/extract-ro-character-actions.ps1 + scripts/build-ro-rift-character-actions.mjs",
+      "file_count": 153
+    },
+    {
+      "root": "ops/ro-stack/dashboard/assets/odin-eye",
+      "source_kind": "USER_PROVIDED_REFERENCE_DERIVATIVE",
+      "generator": "imagegen from owner-provided references; see ops/ro-stack/dashboard/assets/odin-eye/SOURCE.md",
+      "file_count": 3
+    }
+  ],
+  "runtime_degradation": "Without these files the eye still opens: monsters show as mist, the character uses the tracked showcase body, the closed eye icon is blank.",
+  "files": [
+    {
+      "path": "ops/ro-stack/dashboard/assets/odin-eye/a-closed.png",
+      "size": 38166,
+      "sha256": "C818104BEC19BD731D2564692DF6724D22A2898B131820C482152844D3E2ACBD",
+      "source_kind": "USER_PROVIDED_REFERENCE_DERIVATIVE"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/assets/odin-eye/b-closed.png",
+      "size": 56150,
+      "sha256": "5924027D735A125CF53C0CAD345ED6AF92F06B7286C31B4B9FFC4C1C11782DD6",
+      "source_kind": "USER_PROVIDED_REFERENCE_DERIVATIVE"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/assets/odin-eye/c-closed.png",
+      "size": 41627,
+      "sha256": "312E17E9D9FBAF9060D5E5CE62D6B058342D14FDC208EFDA33D91E59019C3F49",
+      "source_kind": "USER_PROVIDED_REFERENCE_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/am_mut.png",
+      "size": 224713,
+      "sha256": "F40B6D09286EF321C4AD34E8B57967B15DDDE84C223D8EADEA2F30B16A926483",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/ambernite.png",
+      "size": 171769,
+      "sha256": "34959692B4CE89F4488ED173AC8BF6B5BDB90B2187C66FBEB5CB160681E0C77F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/ancient_mummy.png",
+      "size": 153330,
+      "sha256": "CA70AAE9C4466B1D8C5A34A09589A327FC1030EAB9532089E4E93AFD08DFB65C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/angeling.png",
+      "size": 305800,
+      "sha256": "C9DAB2A5A10B48F0BB03A80C76526B6E0DB45A9D15D3E5208D7AA8478CCE7F7A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/archer_skeleton.png",
+      "size": 260061,
+      "sha256": "BC4C289544701AE05043D95F24C47CF3A67C65EBEC768157C2CC6EC344B3F161",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/arclouse.png",
+      "size": 59994,
+      "sha256": "99C4355DF3FD45B0B337CE4B058AC10633E0A22CC5BC4C9B8DA788D9A2BB532B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/black_mushroom.png",
+      "size": 3345,
+      "sha256": "45648CD76C63103D84FAA0C656D3DFFE81F427FE0DFAD3CFE0F29150803641AD",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/blue_plant.png",
+      "size": 35180,
+      "sha256": "90EC94DB712D0B1E1F54A88ACBC5CBCD99FEED16D8A8D3ABEE560294701F258E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/bon_gun.png",
+      "size": 274631,
+      "sha256": "32C6A06B21ADBA0CBB7ECCE08F54FC73D8E503070AD9F330D8EFDFE02F45F464",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c1_morocc_1.png",
+      "size": 544739,
+      "sha256": "1B0C7C3FB2E8F4F767947D0EB3264D2BC41E4574C8135EB111E25111A7CC2185",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c1_mummy.png",
+      "size": 120231,
+      "sha256": "FD196C45A63A2A32DE5035F8CD2EBE13FC6ED5BEF5AE8E586E59DB56F49BE7BC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c1_poring.png",
+      "size": 191589,
+      "sha256": "BCC60CBB08A0495ABC8F305BA033254A56A89DF81375BEED1F8DD120D193CB8E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c1_savage_babe.png",
+      "size": 18861,
+      "sha256": "7A875882B9DD9B1508913BFAB321F326CE5ECCECC5EEF820A21C09CB0E819858",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c1_sohee.png",
+      "size": 414371,
+      "sha256": "A6A67AC39175516B74056BBAD540D2E0B1219583815E4891F6939122A37F12EC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c2_cornutus.png",
+      "size": 170979,
+      "sha256": "D79471A2D6301518E4EBA1D69D48AA113B380AA8DB72C51C2AB112FC0A8E3131",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c2_isis.png",
+      "size": 243124,
+      "sha256": "53227B66D582499ECFC38AD79E673441AD9ACFCDEBB5F7C1A748218883D1CD95",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c2_lunatic.png",
+      "size": 50113,
+      "sha256": "7554B908DA26CD963A2F004C886F1303A8E006C70532F86B7B33B75294535416",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c2_mummy.png",
+      "size": 120231,
+      "sha256": "FD196C45A63A2A32DE5035F8CD2EBE13FC6ED5BEF5AE8E586E59DB56F49BE7BC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c2_poison_spore.png",
+      "size": 137203,
+      "sha256": "CA48231A2183BD6438900303B345ACA3A5F04C146E6D3A721D2C27873B6BDF64",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c2_vadon.png",
+      "size": 105447,
+      "sha256": "C9463E3E3E15C3AD4AC95A777657A628C777E05CB43AD92111A1C2CA754331C6",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c3_little_poring.png",
+      "size": 73001,
+      "sha256": "983A274565D308E7EEA001EEEAD451B985B4EA89F99A1CFAE2607064E3F34E64",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c3_muka.png",
+      "size": 171659,
+      "sha256": "E2B95FC070F9D070AC1C518B4CAAD76E2B0ECCAFBF72E773FE2944D5D25D2DEA",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c3_poring.png",
+      "size": 191589,
+      "sha256": "BCC60CBB08A0495ABC8F305BA033254A56A89DF81375BEED1F8DD120D193CB8E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c3_roda_frog.png",
+      "size": 108881,
+      "sha256": "365919FA1FBB79E2443C5777DA8D2F04B9B616DEB643D51B306455694EA5AC69",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c3_savage.png",
+      "size": 129367,
+      "sha256": "A831A0733E05C370F5117243905291317A45E7C8E9F42E7EA8529C86F49E7AD9",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c3_soldier_skeleton.png",
+      "size": 273732,
+      "sha256": "C57A59877D3CB36AB260EE9F7777E88EA3172FE978DED7CF13FF46CA531EA692",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_desert_wolf_b.png",
+      "size": 35282,
+      "sha256": "FD689172FB0C97481D0A8C73CE3D47650BA84129405C61EBE33406C7B6FF9AC0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_dokebi.png",
+      "size": 207593,
+      "sha256": "F175112AC34811FAC032AD09568BA8C9B1C9972568BBCD687769510C5CB95B10",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_merman.png",
+      "size": 414393,
+      "sha256": "6B86AB0B02F17C449392DC9B2796BD67B8B10934B4355EF88A87B19F2D06362E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_plankton.png",
+      "size": 55827,
+      "sha256": "804DBDFA6C267C225D10DE59D827217AEC20A7FDA258B7F10D49ACC315C4E065",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_poring.png",
+      "size": 191589,
+      "sha256": "BCC60CBB08A0495ABC8F305BA033254A56A89DF81375BEED1F8DD120D193CB8E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_sedora.png",
+      "size": 315060,
+      "sha256": "EBA08C68D2CE36F7C684D638AA6D9F917D2C8663A7481B4DB336A122BACEC22A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_soldier_skeleton.png",
+      "size": 273732,
+      "sha256": "C57A59877D3CB36AB260EE9F7777E88EA3172FE978DED7CF13FF46CA531EA692",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c4_zombie.png",
+      "size": 271604,
+      "sha256": "2844AEA03E6FABFECBE45546B0605C920C3E3C7236ED2BBB7E6FBDEBDD50009A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_chonchon.png",
+      "size": 45509,
+      "sha256": "7BB095C3D2F0CF23C828CEA5D6BE41616526E7B1F8872092502DDB9E20EDB5D4",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_hornet.png",
+      "size": 159266,
+      "sha256": "94362A049772E08BBA0B7B154A0F1511AE01AB1E4129D8AD975A76B466F9C34C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_mimic.png",
+      "size": 222317,
+      "sha256": "1A51F792907E430D85698E6AD04333673D3BEF999BC80097DB8CC32EF6F1A60E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_minorous.png",
+      "size": 1146542,
+      "sha256": "01581FA75E4D55564993E2755A78397266E9A8CC26171FCB71F7472AE2B1A2E8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_pecopeco.png",
+      "size": 160696,
+      "sha256": "147EAF7F03C0D6B1683C6CF2F1E9AD4387F06B7DAD2671FE774D2D783BFC3A77",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_phen.png",
+      "size": 117710,
+      "sha256": "071F735FFB3EFA8D07BE89DF048524B2E8D250FDDFAA33888634CA078689303A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_poporing.png",
+      "size": 191439,
+      "sha256": "3F8B967DF316F8D5BCE2698908F39E2E57F8D87846A90D300FBAE22E2F9B87CD",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/c5_poring.png",
+      "size": 191589,
+      "sha256": "BCC60CBB08A0495ABC8F305BA033254A56A89DF81375BEED1F8DD120D193CB8E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/cat_o_nine_tail.png",
+      "size": 264692,
+      "sha256": "CB8F245B33F5C07A5A262F3428988F4FFD5D1F83C6FE04DE1BE7987510EF251D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/chonchon.png",
+      "size": 45509,
+      "sha256": "7BB095C3D2F0CF23C828CEA5D6BE41616526E7B1F8872092502DDB9E20EDB5D4",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/condor.png",
+      "size": 99084,
+      "sha256": "01A4F295DFC4AD3AB3DD588E790F925A79A134D28D41702CEE3C0382088A3430",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/cornutus.png",
+      "size": 170979,
+      "sha256": "D79471A2D6301518E4EBA1D69D48AA113B380AA8DB72C51C2AB112FC0A8E3131",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/creamy.png",
+      "size": 145417,
+      "sha256": "F1A0D852B4817098204649BE45053A0D19F1C47FEB61F06AF3F2BB74E057A511",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/desert_wolf_b.png",
+      "size": 35282,
+      "sha256": "FD689172FB0C97481D0A8C73CE3D47650BA84129405C61EBE33406C7B6FF9AC0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/deviace.png",
+      "size": 268799,
+      "sha256": "98C6B37A1EFF2AE926B3A85CC90446F2399BDAB3E909B65071E5EE17D6166CA7",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/deviling.png",
+      "size": 143379,
+      "sha256": "353C8E0017A6415FC9D9F75B828841AB69AE7127C3E2215FB92EE0F5A1D28C3D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/dokebi.png",
+      "size": 207593,
+      "sha256": "F175112AC34811FAC032AD09568BA8C9B1C9972568BBCD687769510C5CB95B10",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/drainliar.png",
+      "size": 52735,
+      "sha256": "43E2B4DEB4AF3D8A3842D5E8F541E7E10FBFE84C6CFC9861AD38ED2C36EC94E2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/drops.png",
+      "size": 191531,
+      "sha256": "378AD15DCABCCF3B4D1A8A5D61E91CAF5E60DCC4EA31F026C17B415180A7EAD6",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/dummy_10.png",
+      "size": 11127,
+      "sha256": "BDA0B9D6AFCD1897A76BE41EEB2437E8148248FC3E6B32D863F1CB3299874102",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/dummy_10_fire.png",
+      "size": 62756,
+      "sha256": "D8C51F16B888EBAA3001DF075176FB66F1C3CBEDAA12B4D3FD140E806162ADED",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/eggyra.png",
+      "size": 140919,
+      "sha256": "ECD6C424C18B4D97A321D7A12C2D0B7A4F16FBA0BD442F01E6788FD865B33C4C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/fabre.png",
+      "size": 65690,
+      "sha256": "BC9CBAA080B6AD24F815D106478E98D699BC1F283ABC28AAB55CC10EF6D76BDA",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/farmiliar.png",
+      "size": 109805,
+      "sha256": "5868334B2458792826100878E69C67B4B97C9ACCC3FD313B4AB717274F36EEA6",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/flora.png",
+      "size": 317734,
+      "sha256": "1B2A0D3100B03ABF0C1813EC1291AD762CC07935D3D51E1CCE96700564228038",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/g_poring.png",
+      "size": 191589,
+      "sha256": "BCC60CBB08A0495ABC8F305BA033254A56A89DF81375BEED1F8DD120D193CB8E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/ghostring.png",
+      "size": 139809,
+      "sha256": "43B2F2033C37E2FEDB316CEF9B714E9B53C4C9B66A9859437C8EB907B1A5B9E3",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/greatest_general.png",
+      "size": 387608,
+      "sha256": "9FE09F5C595A248BAB880699C0E22793BD274DC5E9764F4A6C5CBC398C06E1F7",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/green_plant.png",
+      "size": 35187,
+      "sha256": "B02B799B0290FDBA98ABEB422375FB85AB486AD8812561C276A664C5AD4B1948",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/hornet.png",
+      "size": 159266,
+      "sha256": "94362A049772E08BBA0B7B154A0F1511AE01AB1E4129D8AD975A76B466F9C34C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/horong.png",
+      "size": 140447,
+      "sha256": "6D0A1C5C594F4C44AC055E509961D2C0BFEA7F18254649C97E45CF3A5DFFCCF8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/hydra.png",
+      "size": 275497,
+      "sha256": "AEA02D27C2FFBFCA4DE4078D6DE7F92D7537CF9224235A9B6A2BB8CB3CDE7514",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/isis.png",
+      "size": 243124,
+      "sha256": "53227B66D582499ECFC38AD79E673441AD9ACFCDEBB5F7C1A748218883D1CD95",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/kind_of_beetle.png",
+      "size": 157675,
+      "sha256": "B997BFC731F65430E1995B4C895A8BF19243F5AC717C212782079FF23C57DF65",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/king_dramoh.png",
+      "size": 636074,
+      "sha256": "E8818A788442809BA9F7AEFCCA1243B39BA91BCDE431BDF9705E646BDB6649A0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/kukre.png",
+      "size": 40005,
+      "sha256": "AD5A186B974A31C1C0FFC1D793F91968CBD12FE7EE045E3F5B441F0249CEA0E1",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/little_poring.png",
+      "size": 73001,
+      "sha256": "983A274565D308E7EEA001EEEAD451B985B4EA89F99A1CFAE2607064E3F34E64",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/lunatic.png",
+      "size": 50113,
+      "sha256": "7554B908DA26CD963A2F004C886F1303A8E006C70532F86B7B33B75294535416",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/mandragora.png",
+      "size": 196649,
+      "sha256": "D1C8979FEFBCA5092037579C3F1F2E9ECF7A19CED1114B8DB242EB76264BB72D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/manifest.json",
+      "size": 1503361,
+      "sha256": "CCEF29DAD77EA7CFFACED0A9F3554804AD2494424A79190CAD1DD11140951138",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/marc.png",
+      "size": 131883,
+      "sha256": "76A4634B73DD0B94F31C22EACF3C548DC42582CB03BD05CE0C8F73B24FEA6D89",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/marin.png",
+      "size": 190941,
+      "sha256": "254A664CD0D19CB1094D7C848B9F14E730A61838AA650CA520A3777189CCCE09",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/marina.png",
+      "size": 139988,
+      "sha256": "E56E8C98255B2BAEC3C25A0D026F8F81AE4220F8601761B619F028761CD62C4B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/marine_sphere.png",
+      "size": 182719,
+      "sha256": "F96E43F2CBDD92293C2BDF9031CB2781263EDFC161B2FC53C089189DE668C13F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/marse.png",
+      "size": 143994,
+      "sha256": "F122B97D4DE06B604246D98A9BF89A25576C72A21A419B090758573B9AA70293",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/mastering.png",
+      "size": 114234,
+      "sha256": "1581348318408C3F107B9BC069F8FD9B824EB75FC7C4444E3874E7B77DC815AE",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/matyr.png",
+      "size": 82678,
+      "sha256": "866274550F492D1366FE4795273F9A86E59E643A114D5AC0BF32555D6E4FB969",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/merman.png",
+      "size": 414393,
+      "sha256": "6B86AB0B02F17C449392DC9B2796BD67B8B10934B4355EF88A87B19F2D06362E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/mimic.png",
+      "size": 222317,
+      "sha256": "1A51F792907E430D85698E6AD04333673D3BEF999BC80097DB8CC32EF6F1A60E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/minorous.png",
+      "size": 1146542,
+      "sha256": "01581FA75E4D55564993E2755A78397266E9A8CC26171FCB71F7472AE2B1A2E8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/morocc_1.png",
+      "size": 544739,
+      "sha256": "1B0C7C3FB2E8F4F767947D0EB3264D2BC41E4574C8135EB111E25111A7CC2185",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/morocc_2.png",
+      "size": 319510,
+      "sha256": "4EAD5005AB1F8C4186238F2EFEB717395A0226996A7B48A2066E780FC88714DB",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/morocc_3.png",
+      "size": 329881,
+      "sha256": "633C1E436A7052D0D3823534F96FA622983C07FF5B5A5DB76B9F704E50845C63",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/morocc_4.png",
+      "size": 281167,
+      "sha256": "05B334CB10311C5096A726716A6503826621C4C0C0E0A018463C216F4C30E7DD",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/muka.png",
+      "size": 171659,
+      "sha256": "E2B95FC070F9D070AC1C518B4CAAD76E2B0ECCAFBF72E773FE2944D5D25D2DEA",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/mummy.png",
+      "size": 120231,
+      "sha256": "FD196C45A63A2A32DE5035F8CD2EBE13FC6ED5BEF5AE8E586E59DB56F49BE7BC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/munak.png",
+      "size": 121681,
+      "sha256": "E3024C141711842DB43D18DCFAD03B1E914BEFC21D2329EB5175B6BEB1EF1075",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/nine_tail.png",
+      "size": 234286,
+      "sha256": "4B689F879AC16007B1E7291923F079E941BCEC76EB04BFDE1B86A4DADA737442",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/obeaune.png",
+      "size": 134720,
+      "sha256": "7E5A066D1C1A43795FAA52F83D45115B24DF8544C05DEB85C6C954AE284AA9D8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/pecopeco.png",
+      "size": 160696,
+      "sha256": "147EAF7F03C0D6B1683C6CF2F1E9AD4387F06B7DAD2671FE774D2D783BFC3A77",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/pecopeco_egg.png",
+      "size": 11127,
+      "sha256": "BDA0B9D6AFCD1897A76BE41EEB2437E8148248FC3E6B32D863F1CB3299874102",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/phen.png",
+      "size": 117710,
+      "sha256": "071F735FFB3EFA8D07BE89DF048524B2E8D250FDDFAA33888634CA078689303A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/plankton.png",
+      "size": 55827,
+      "sha256": "804DBDFA6C267C225D10DE59D827217AEC20A7FDA258B7F10D49ACC315C4E065",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/poison_spore.png",
+      "size": 137203,
+      "sha256": "CA48231A2183BD6438900303B345ACA3A5F04C146E6D3A721D2C27873B6BDF64",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/poporing.png",
+      "size": 191439,
+      "sha256": "3F8B967DF316F8D5BCE2698908F39E2E57F8D87846A90D300FBAE22E2F9B87CD",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/poring.png",
+      "size": 191589,
+      "sha256": "BCC60CBB08A0495ABC8F305BA033254A56A89DF81375BEED1F8DD120D193CB8E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/pot_dofle.png",
+      "size": 282335,
+      "sha256": "55D44EFA77610B11B789357B6380EE8642594FD048DBA04D53FBD55B45CC5C01",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/pupa.png",
+      "size": 53062,
+      "sha256": "ED780B57DE49120C742D254C033ED4ECBA1F480FC0009BAC0A7014338065F201",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/red_mushroom.png",
+      "size": 3465,
+      "sha256": "1F3B8284C43D9BBAB2E8836C27EAE72D6CD705FED7BD1B57AB9E40F027388DCE",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/red_plant.png",
+      "size": 35180,
+      "sha256": "EAB5E6A543CD82454EC5483CB3FBE0A88BE9CD658B795206F09B8C13764594C8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/roda_frog.png",
+      "size": 108881,
+      "sha256": "365919FA1FBB79E2443C5777DA8D2F04B9B616DEB643D51B306455694EA5AC69",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/savage.png",
+      "size": 129367,
+      "sha256": "A831A0733E05C370F5117243905291317A45E7C8E9F42E7EA8529C86F49E7AD9",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/savage_babe.png",
+      "size": 18861,
+      "sha256": "7A875882B9DD9B1508913BFAB321F326CE5ECCECC5EEF820A21C09CB0E819858",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/scorpion.png",
+      "size": 156726,
+      "sha256": "F5682109D373C9EB689346E57107765B888539B539C2D56AE185F80298A7E1E7",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/sedora.png",
+      "size": 315060,
+      "sha256": "EBA08C68D2CE36F7C684D638AA6D9F917D2C8663A7481B4DB336A122BACEC22A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/shining_plant.png",
+      "size": 136660,
+      "sha256": "397FFC3D94A7414C7E94707A19732D48DB4FC4552897DB48220E996FA4892EF9",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/skeleton.png",
+      "size": 289132,
+      "sha256": "96DCBE2683A8B9192AAF2F1067C9058F0BF532279E9FFE63BC7447B93FF5976B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/skeleton_general.png",
+      "size": 306829,
+      "sha256": "811E15BBF83976BC67047A8C792F2AAB8AF533A5DCA0EB03DD788FD9A6E0B7C0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/smokie.png",
+      "size": 193674,
+      "sha256": "CAE71231AE61610A31B57A02E1121E2CA7468FC960AA01C27870C49A4DFCECA2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/sohee.png",
+      "size": 414371,
+      "sha256": "A6A67AC39175516B74056BBAD540D2E0B1219583815E4891F6939122A37F12EC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/soldier_skeleton.png",
+      "size": 273732,
+      "sha256": "C57A59877D3CB36AB260EE9F7777E88EA3172FE978DED7CF13FF46CA531EA692",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/sropho.png",
+      "size": 387136,
+      "sha256": "12DD5A16F8EED80621422C15DCFEF7082619865B63537C37FAB9FEA575A25DEE",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/strouf.png",
+      "size": 574893,
+      "sha256": "B6EA2340E574D8FA71072DDBBB6C85030038AC1831881271B8A20911BA43A20B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/sword_fish.png",
+      "size": 330115,
+      "sha256": "52569AE6A660BD9E6A602662078C902CF3D3E8CD4B1BCEA07B94940D119621FD",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/thief_bug.png",
+      "size": 32535,
+      "sha256": "1642BB54A6F5C14D8F9209AFC0B0B2B60068BDE25ED6AC5BFE8E6D1DA6964360",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/thief_bug_egg.png",
+      "size": 5205,
+      "sha256": "A07CDD4963B9C7377D3395C7E1D36589777AB3E0FE30DC6DE7D5C65B9196AD4C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/vadon.png",
+      "size": 105447,
+      "sha256": "C9463E3E3E15C3AD4AC95A777657A628C777E05CB43AD92111A1C2CA754331C6",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/verit.png",
+      "size": 143201,
+      "sha256": "2710B2C643EA517D20157699904B192B89232C618587C18B64208267740F2616",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/whisper_.png",
+      "size": 121136,
+      "sha256": "28FACF2C179B1367C68533925A9094E821E917AC578DAFB9DF6C0F03C76B9979",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/whisper_boss.png",
+      "size": 267155,
+      "sha256": "69FA93D76DF696085ED66B7F08195872982216802A66AAB180450F69E3A64010",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/white_plant.png",
+      "size": 35185,
+      "sha256": "F880FE71CB6E8BEA747DE9F2BB4046371520C42DD572BA2E71351AF954BAFF54",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/wilow.png",
+      "size": 1053099,
+      "sha256": "A8BAE29BDB794BDBA0E7BEA4EAD036576226447602F761DB86B9111B37F0A0D8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/yellow_plant.png",
+      "size": 35188,
+      "sha256": "FD60B36BA240304AF212A44336170EE6C5E8544E6BAFBCD8C85114F9733EE31A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/monster-actions/zombie.png",
+      "size": 271604,
+      "sha256": "2844AEA03E6FABFECBE45546B0605C920C3E3C7236ED2BBB7E6FBDEBDD50009A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/acolyte-female.png",
+      "size": 226717,
+      "sha256": "29C72C02D548B5C34A62AF9BC2CC5C45C69D1F6AED85E0E9F428EECD49420129",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/acolyte-male.png",
+      "size": 258168,
+      "sha256": "1C3082037780E63084AE70C7D0DFB4A32B5E5F0BF6AB39A2678B0D8A626D119F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/archer-female.png",
+      "size": 228518,
+      "sha256": "A4F114B78CA345588B5A3F5569FF399E5F60599DE8593121CA30110DBB437CFD",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/archer-male.png",
+      "size": 238417,
+      "sha256": "2705109B068185D48E066D5377175C5B12113FB151AFA133E0CD426A5850CAF1",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/mage-female.png",
+      "size": 247869,
+      "sha256": "367E6C37DE6E5D385AED670688A87D3A90F36891829E27CD4444B5AFBA2F06F0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/mage-male.png",
+      "size": 248623,
+      "sha256": "FB2904601362FD077AE0A6DD5734F116A316EEB1A760C0E7CBB798B942017727",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/merchant-female.png",
+      "size": 271242,
+      "sha256": "10E84FA506189EBC64A224799C14A02A139F45BBC591E5E7BAEDE9F96142CF45",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/merchant-male.png",
+      "size": 263241,
+      "sha256": "925323899033C8A58EB7A94C0F56B14786B680F7E64084908E5BCEAA54619001",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/novice-female.png",
+      "size": 233246,
+      "sha256": "3FE2EAE056926143FE57CEB198056AB43A2974F77657696021387D097F71CF1E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/novice-male.png",
+      "size": 257318,
+      "sha256": "3E689ADA2D9EF8F5F4ED0B2953DA0478B19C95B343DAF6FB2976E359481B8461",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/swordsman-female.png",
+      "size": 247769,
+      "sha256": "78348DA64D722CED58E4821DE351FA3965A2F1B0B4C9A4357DE5F859A05DB842",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/swordsman-male.png",
+      "size": 277100,
+      "sha256": "0E74B51FC0754C08B8908ADD33F23770233869AE4F9919CFDD76A56F1C6951BA",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/thief-female.png",
+      "size": 255390,
+      "sha256": "588694D45DEF46B450D9961D285906A481B447477CDF9F1DC0A95537BAD832FF",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/body/thief-male.png",
+      "size": 246387,
+      "sha256": "9EF5ECDE15D82475B4A7CE7FF8D0D1DBC7F6536E45AED2001105AE6CCFC3582F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-1-front.png",
+      "size": 80898,
+      "sha256": "52D47082BB156D854FE3817747EB49E2E4B97442F1E1E46F03BAB2A2B3FF9074",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-10-front.png",
+      "size": 76021,
+      "sha256": "8E35F4C6648EF2B6959127411D665464C47FB8CCABA6FE4E3CD525666C4C4BAC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-11-front.png",
+      "size": 75621,
+      "sha256": "E34CBFC45EE16AFEC796E1BB5ACAA1423A4FA624CFF0537C0AE8D2961F015F44",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-12-front.png",
+      "size": 79261,
+      "sha256": "20AE3983C515075746B97DACC013AA465EE8AF4FB1F5F2AE5E5229200EE802FE",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-13-front.png",
+      "size": 76343,
+      "sha256": "72D43A992963D93AC01F73CBEF935EFC4D73718030FACF6F923F648D26FE2EA3",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-14-front.png",
+      "size": 81068,
+      "sha256": "424A5B23715147B95BA000896ADEA3B11F57302D6DC494D0E7B372A066C1AB34",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-15-front.png",
+      "size": 79014,
+      "sha256": "B90399FA01EB166029FDF494835E1A2450424EC055C5F14EEE291F7BF25A0C31",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-16-front.png",
+      "size": 76867,
+      "sha256": "05CE6AB350404C2BE55316CB1096A79A6B511898897508D59CBDE6FFFA20F685",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-17-front.png",
+      "size": 80913,
+      "sha256": "8E2C428A09B864EE82CA96CE5B8DD4C1CA2FB0AA36ACD2516E39799F4A8D4206",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-18-front.png",
+      "size": 86787,
+      "sha256": "846265B63AA442BACE97ED3A8209D2F2DA855E87E34E90BDF370B05C6F1E0333",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-19-front.png",
+      "size": 85255,
+      "sha256": "9159FB40865BA9C94F9B8EE29B94E5951D52A11B8D84BFD0CD65E448976A1E37",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-2-front.png",
+      "size": 77103,
+      "sha256": "F606CE26E3712E3B569FCEAD6ADAC17DA59C84208283E540C936168DA4B1A21E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-20-front.png",
+      "size": 77004,
+      "sha256": "821B9C0C4E717782DC4CE5EB84AAF127C18B83BCF1DE25E52B4D2C7956BC00A5",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-21-front.png",
+      "size": 91526,
+      "sha256": "C08FC109C2A96BAF3040EA86C823EABE116E1E659E2DA3B4DA77E7C9B87A0540",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-22-front.png",
+      "size": 86205,
+      "sha256": "A34A4D8CAE83B0AFCFE7C7B7D6DAF88878240F5D293E4957D5DBF183271485CE",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-23-front.png",
+      "size": 78781,
+      "sha256": "BA691D4713CDA69D9EA0E0B146A9DCA5008015F96327020EE1F0317293ECB77E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-24-front.png",
+      "size": 86132,
+      "sha256": "EE18A6056D52A594F238BB556A9D999C6BC666665C85F964EF455C10397ED687",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-25-front.png",
+      "size": 83482,
+      "sha256": "BC408D98F9AABFD0D768C536A6862BE951506208F906BAFEDE6CF51E081EDF03",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-26-front.png",
+      "size": 85167,
+      "sha256": "DCFCD5585809F6592C3EA2FF30F50B24BF4ABD0FAD63508C4C202B782A55D25E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-27-front.png",
+      "size": 91865,
+      "sha256": "A51FD2DA37BE7036C230DB99137ED08C1326D3E205D6BAC3806C1F58FF174AA7",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-28-front.png",
+      "size": 72745,
+      "sha256": "A4933756130EE630D2C528D08BF9ED14184455020B28CB0C5CFAE96615BAB0ED",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-29-front.png",
+      "size": 72592,
+      "sha256": "350FBFEF17CB06341A922AEC0BF9B89517FC2F015ACCF6B83737436ACEC20447",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-3-front.png",
+      "size": 75364,
+      "sha256": "C14ED8651DB13F3AFBAC184B7ACCCBABE72D9D63518D315D75B7223BAF75E493",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-30-front.png",
+      "size": 94333,
+      "sha256": "88A1EC8305191806CEF2F73497DFA4FEE2E50C83E7ECC14CBAF0BB9E53B755D9",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-31-front.png",
+      "size": 71223,
+      "sha256": "C6503EB976D56CFD498E41A8B649E47B6CFE35ED28783B4412322C296BB9C954",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-32-front.png",
+      "size": 59085,
+      "sha256": "A653FCD565C541A1919FE69385C3411F9E1479F866A9098A77B20684BE667B76",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-33-front.png",
+      "size": 68189,
+      "sha256": "E2226196E56FA1FBEBD40C76DB666AEB81CB3F57B00111333F9F52B0AADE5499",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-34-front.png",
+      "size": 71798,
+      "sha256": "D379F9014D150232F6829F37F816A4CF1E91710AE881082F2E705D5EFF18DBAC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-35-front.png",
+      "size": 73791,
+      "sha256": "ABFD9BEB4049FE073CD34F6A2C27CBC13A6DBE3FF1455C81CF9C48A85732861E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-36-front.png",
+      "size": 76794,
+      "sha256": "CA168171A1D56C0149F68C21097E4CBE7BBED5182EB28A0218BD944B1B92C9FC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-37-front.png",
+      "size": 78748,
+      "sha256": "58B5EEE196497684597E0786CF196651BFD3129F1ED5C70D35C199B73463F7E2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-38-front.png",
+      "size": 69955,
+      "sha256": "C3C454BFD0779C983606CD3DAC6C0725D8332D8F524A66921BCE5E1DE0CB6E0E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-39-front.png",
+      "size": 66450,
+      "sha256": "E6283272B9A60A9A87EE2E7B5C728CE57556237EC74C84787FE4DBD34C7845E1",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-4-front.png",
+      "size": 82607,
+      "sha256": "B5E86BDA08A76F3A71410909EFC280D932EC55B3E3C11F40614A261451C98D15",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-40-front.png",
+      "size": 71418,
+      "sha256": "A91102E5FCDDC729D1DE8D8B349ECA54CF2E0A9A77F5485357B42E12D12544A4",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-41-front.png",
+      "size": 81180,
+      "sha256": "5D8BB194189D73E5AF1C059A4D6AB989EBC376BDA44DD154AA917614F0F311AD",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-42-front.png",
+      "size": 75329,
+      "sha256": "1045FCE6C933C833B3B7799C3063A48215D1D96833A6CDDDC53F9D4B2AC33439",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-5-front.png",
+      "size": 86748,
+      "sha256": "98EC327B1FE153FF0286CB641D8F7C45398B30476E3F7F44415CC30DC0B2E50E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-6-front.png",
+      "size": 82444,
+      "sha256": "41646D816679CB45B788BF177A7BDFA992C6E990F1E79AEEB6A6E9474289B92E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-7-front.png",
+      "size": 88229,
+      "sha256": "03B54C27D5B70B8BE6EF6D65C91D75639D204276B3A8897731B1EFE4BEA49755",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-8-front.png",
+      "size": 84376,
+      "sha256": "74BB6601EE512276D2F8791697F74DCBD9297CE5BAEABC088466FF282A36CDE3",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/female-9-front.png",
+      "size": 80399,
+      "sha256": "806A1F8F21ABFA236CA7816861443EBF593A7C709197CBF93B4F95F3A5E4D872",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-1-front.png",
+      "size": 74972,
+      "sha256": "19FDDE122F09258EA269327393B6611331BDD133E52CAE38BE59B9865D634E25",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-10-front.png",
+      "size": 78329,
+      "sha256": "EB91F9A5C3FE71A22B99B252648B151783E7775F5F430748C55113F4E4F334BF",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-11-front.png",
+      "size": 76936,
+      "sha256": "B9D2872826F6B545272530D7775C84FBF0D7BBF6715AAB32E9D725FFE6928EC8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-12-front.png",
+      "size": 75637,
+      "sha256": "C0DD16ACE123F3290C8A1D08955FB4479B8939BDFABBD38B813DB8918F2264E5",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-13-front.png",
+      "size": 79817,
+      "sha256": "8A20081F67820D1D2A05ED2D6116919962E7DCAE73635EF69E6F31DDACB20B5F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-14-front.png",
+      "size": 81688,
+      "sha256": "B8E187051F8C943A0DBC87A138659958E7D31F9D70B5F800FFC7E60537E4EEC2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-15-front.png",
+      "size": 75607,
+      "sha256": "C17B6C45735C6C4E4DEBE6478F633A2AF1D0627459312428ACDA6EA7C8EA972F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-16-front.png",
+      "size": 70270,
+      "sha256": "AC06123BB19B466D2F477B3387453B0DC325B85B4D99739B8A210260608BE2A5",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-17-front.png",
+      "size": 75383,
+      "sha256": "C6B3771748E29D8138182B0424382EA6BB4C9CF1980D9A85297941657167321E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-18-front.png",
+      "size": 74349,
+      "sha256": "B856DBD4A05DA5D8CF3A0C582E297B625EC5812405F2D37FB97F5F7050BF836D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-19-front.png",
+      "size": 75510,
+      "sha256": "6DD9732350C0541ACDBB6C586943B3A441BB844ED443CA60F5BEFE1AC0EE0E8C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-2-front.png",
+      "size": 79130,
+      "sha256": "7D7DCD34AE1C17EA1A1A52D12D71BF7088A3924497A81A57ADD731B53424DD58",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-20-front.png",
+      "size": 86148,
+      "sha256": "59BD87C632AD1EE58B8D1F299A38633DE77A599BE595320742C4BE21689C1379",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-21-front.png",
+      "size": 90059,
+      "sha256": "A7D3204FE7E05FBE132A3D66F49CC48D1619FC42143820FBC00E9C76668E9019",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-22-front.png",
+      "size": 78514,
+      "sha256": "469EC46016955A14E99618FF5F998B9C65C78E4647E64639E9C52291BA99D980",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-23-front.png",
+      "size": 78325,
+      "sha256": "4F75778AFCB218697056BE4507EA1B75535FB36FB807F1A136B6B4236AF81849",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-24-front.png",
+      "size": 79594,
+      "sha256": "2709F6BFBF100CCB12D9E4952E7701A4AD15C54C88B74B2EDF28FB0EF814F930",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-25-front.png",
+      "size": 79957,
+      "sha256": "AF4480B26D295BEDBE3DCF7B4986667BFA6E4CA19D035BE9C63C848325771838",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-26-front.png",
+      "size": 84042,
+      "sha256": "202450D5139ACAD09EBCC0CA0F9935076404A9E2E9384364BAF65A7ABFA9AB80",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-27-front.png",
+      "size": 82620,
+      "sha256": "6345BAF783D4B211482A7940D072D819C371474ACB30594222A387A47FA9256F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-28-front.png",
+      "size": 71701,
+      "sha256": "0D4951EB02E91D3600037B493BCFCE45130BE723E6D85722724CA10D082B61F9",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-29-front.png",
+      "size": 70747,
+      "sha256": "FB492D4DB9620F1E09A51FA1F5D048083D203FE02E506B5C87D123620961F5C3",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-3-front.png",
+      "size": 85243,
+      "sha256": "6D59514EF68CEBCED584F0382A6B4FC324FEA24DC3EC94EC4014092E40CD83BC",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-30-front.png",
+      "size": 68224,
+      "sha256": "8041A0F0516F881FB4AA45421CB9AB9A66A605FF2E8AFD144A5868CC76720E54",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-31-front.png",
+      "size": 80497,
+      "sha256": "0AFF26F850FFDE7A7C9CB76D8474568AE5AF9C36482FF1EA236D4D67E7BC31A9",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-32-front.png",
+      "size": 59097,
+      "sha256": "36FD66F50755CFAD9131DD2EB4C798BA70774656546435626E1185463B6BC5B8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-33-front.png",
+      "size": 67419,
+      "sha256": "83302C9E3F28B5CCEE4A424B9AC9BBE8071B97AF5D548CC1C52398A5B79E8617",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-34-front.png",
+      "size": 66105,
+      "sha256": "54B33B0DE4B476A571B03A6609C6501A4235BB7425B24F08F0125D8D24F1522B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-35-front.png",
+      "size": 67830,
+      "sha256": "6550FC5464EE1D7CB1283673387BFB644EE9D0100CC93E1D3FCEAAE176DC20F6",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-36-front.png",
+      "size": 72288,
+      "sha256": "D8CDF88DD8999304D55F923F1E3691EBCC1E88713E0222C077269C6C74C75402",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-37-front.png",
+      "size": 64114,
+      "sha256": "70EEE08DF88B10CFE71E85B0DFC64BCB3966642629E26BA6FD3BC36B41565684",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-38-front.png",
+      "size": 70943,
+      "sha256": "FDB247D9A14BAB5FBF2BB1E97E72BB1C729296AD38F61F3378E2CCDBC8E950F8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-39-front.png",
+      "size": 70167,
+      "sha256": "C9A4B8E0AC455888604828F6FE8F8F2AD51F5C9F882F515EF69A429276AB7035",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-4-front.png",
+      "size": 73253,
+      "sha256": "8C16FC3A693079643A5A6884C0EA9F6A4F4FFDD52AFFED4B2A7D838F5DE66425",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-40-front.png",
+      "size": 72843,
+      "sha256": "DC85997C99B141C3410CA772C51A53AFE9C1DE5079DA821098ABAA82B949845A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-41-front.png",
+      "size": 71697,
+      "sha256": "D7E205200B8B2502302428C40DC76458488E85DBED2A45C8C1BD30E0D25D95AA",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-42-front.png",
+      "size": 69066,
+      "sha256": "2E4875D9B9062A197A2410AFF9005CD8D6DE3CEAA9504E9EFF4CDCC269ADC0AE",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-5-front.png",
+      "size": 74628,
+      "sha256": "2B7D71293AFA46D3C7D7BD5D08580F809AFB28FA54DBFFFD794F28A3713C7E83",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-6-front.png",
+      "size": 78435,
+      "sha256": "64981CE35FFB0184C0B33A4F8E2E122D82958496167CEC623607FE2A86B0FC38",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-7-front.png",
+      "size": 77471,
+      "sha256": "541ACAB7E5A1E70229FD34CBA364F51400E6BF0925C48FCA85521FC59A1076A4",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-8-front.png",
+      "size": 76938,
+      "sha256": "8448C1C0F5EF01FAA1109EC6385C57992C6E61CECC87D519CFDD1E355AD4C609",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/hair/male-9-front.png",
+      "size": 77722,
+      "sha256": "B1929A47450518E2CC507883B42E00E744B020D909B37CEABCC24BEF2EE37768",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/manifest.json",
+      "size": 1560590,
+      "sha256": "5261C0F84B5BE0089B9C4B9270FDFED6539977F3284862509E424770D5FD784B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/acolyte-female-club-front.png",
+      "size": 49604,
+      "sha256": "C2A5980D2A897EE4542BACAEAE2279ECE12986A984C744E4920EA56E6E766918",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/acolyte-female-rod-front.png",
+      "size": 50675,
+      "sha256": "5CD6F7AC1D8BCF5641FCDD7D3C11ED89741B31C142CF44220D74FE867139C3B0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/acolyte-male-club-front.png",
+      "size": 49488,
+      "sha256": "2D675396E22F849085CA00703D4C3ADB558FD0E6B5C47A966B3AEFF3563DFA4E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/acolyte-male-rod-front.png",
+      "size": 50290,
+      "sha256": "CF01FDDA53E11E6D659CD9A05696A4663BF0C604870F37872FF8C68EBDA57BDF",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/archer-female-bow-front.png",
+      "size": 44115,
+      "sha256": "AB80E3827DB017C019B9B6BB87543DC3BB1B9A7A654519E2F5910727AFCC9F99",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/archer-female-dagger-front.png",
+      "size": 34674,
+      "sha256": "EAEAB3745902F8C88BF2A6A1F8ED468E90EF01D897674C667B1D402B246F0682",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/archer-male-bow-front.png",
+      "size": 47294,
+      "sha256": "27BBD6190BAC0D4824C17B78ED942C0C4E4A98E9FEC5E0D2BFD5C58226F21C4A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/archer-male-dagger-front.png",
+      "size": 33831,
+      "sha256": "ABBF3DB10F32AD410A96650E43A7A35E6C167F9FDCAB34D65ED78420376178E9",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/mage-female-dagger-front.png",
+      "size": 31627,
+      "sha256": "B5678AB66152B4D4D37C4E2012B841E8AE47E24D694CF4CC9100FE523FF0DC3F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/mage-female-rod-front.png",
+      "size": 44098,
+      "sha256": "202EE0DC7CCF8775B35EEF632C81BB976AEA21C77C27EA613F28B3CEBA9667F2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/mage-male-dagger-front.png",
+      "size": 30016,
+      "sha256": "EA490DFCE5CD7CF6B0E3098D741853072A3BC9AC08427A8D74130C6FC141C939",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/mage-male-rod-front.png",
+      "size": 43410,
+      "sha256": "18127BC8806664A398DCCD03B0391DDBB4FE96A6DCCD0F165E386A2E1481E19B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-female-axe-front.png",
+      "size": 54369,
+      "sha256": "95347212D5ECFE0132355A27219A6670FD9A121D6D6CDC6A16332264462A060C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-female-club-front.png",
+      "size": 50013,
+      "sha256": "0EED8CFDED863CF3D3B3A7B5795E0FEA117295AC436D7F66C89F48590F6350F5",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-female-dagger-front.png",
+      "size": 36739,
+      "sha256": "3ACD83EE85E797D5BC86DD023AE44F6BBE49466597F1D75C018E16B74FBE6ADA",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-female-sword-front.png",
+      "size": 40592,
+      "sha256": "ED64833556E914EEF698F1D93A33233B18AF0D12FC3EDAFB5C3EEB63468CEC82",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-female-twoHandAxe-front.png",
+      "size": 67113,
+      "sha256": "7CE525F2FDBE13BEDBA0E2B934AB91E9D804A4F145F22B7B28713D8B02CDEC19",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-male-axe-front.png",
+      "size": 45349,
+      "sha256": "592085185CB5B0EA09C6F62B3CC690B40B4A3EBC49E4D185383B6A43C7BB32DA",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-male-club-front.png",
+      "size": 43769,
+      "sha256": "BF277D0C8BC39F169734FFB94715E4813892E7BED72AD8B8D2AD6BE3594A84C1",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-male-dagger-front.png",
+      "size": 36374,
+      "sha256": "2CF10DBD72C6109FCB7D28177F26C7DE65013CEAFA6E2A86E742B6001C12E729",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-male-sword-front.png",
+      "size": 38916,
+      "sha256": "64FD70813E6BE96B4F99D889CBBB85A53717A6B5C5A865CA00C7A3EF90669C06",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/merchant-male-twoHandAxe-front.png",
+      "size": 54296,
+      "sha256": "CFA127D7812DE2765E0DD6AB169A071A57DA2D0E0FB0DF184CD9960FB76FE4A2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-female-axe-front.png",
+      "size": 41924,
+      "sha256": "908A17FA7E9921A6CD67B12FFB5CBC8F7FC223E0541353B33B05D16E388DC284",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-female-club-front.png",
+      "size": 42066,
+      "sha256": "E4AE25BA26ACF10A4A3564AEC00BD45E880D530BD6697540843CB9ED1D3E77C0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-female-dagger-front.png",
+      "size": 34073,
+      "sha256": "8DB6EBA62E66792B85F9D505E1CE49E10B60826A1258C1C7E8EC43F2EDC2E03A",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-female-rod-front.png",
+      "size": 41167,
+      "sha256": "4C32A961BA0F1189F66F311F31DC07BE2F9573E4F89D6CC98A266D9F04124C3E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-female-sword-front.png",
+      "size": 38859,
+      "sha256": "ABFED3C2A6BEA4961F5E38BF22DCB18DAFC8DD54F8A38449C478B5074B2A0CC5",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-female-twoHandAxe-front.png",
+      "size": 41924,
+      "sha256": "908A17FA7E9921A6CD67B12FFB5CBC8F7FC223E0541353B33B05D16E388DC284",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-male-axe-front.png",
+      "size": 41748,
+      "sha256": "96F85917438D0A4717FFBD8A178139144BFCCE647E5B4CD6CB8E3DBDA5E2B56D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-male-club-front.png",
+      "size": 42037,
+      "sha256": "9C5AC5A86B5CFC17C9214821F3F7F6A4DC24E48B5AA265FA605C261C3955AAE6",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-male-dagger-front.png",
+      "size": 36696,
+      "sha256": "C079FD8981D05C1D0373B7BCC2509E72498F5697B3F3EB0999F9E1863E93D2E2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-male-rod-front.png",
+      "size": 40820,
+      "sha256": "AD623A8BCA39CA0C2589EDED5D3C5296D7B743A630B29934C548B22EBCB2CB1D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-male-sword-front.png",
+      "size": 33377,
+      "sha256": "E989D9048458E83C769B6F452E4CE24BBF40CF8029CC08E2BBAB9AFAE8BF8131",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/novice-male-twoHandAxe-front.png",
+      "size": 41748,
+      "sha256": "96F85917438D0A4717FFBD8A178139144BFCCE647E5B4CD6CB8E3DBDA5E2B56D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-axe-front.png",
+      "size": 43094,
+      "sha256": "668E5CCB6F0FEB1A0FE8286CC07B689EF0F5B3C347A4CF278530BFE081317AA0",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-club-front.png",
+      "size": 43235,
+      "sha256": "C648735C42E0568175564441AF75309B5B0F4B3BDFEE89BAC6B453B59FDC1C49",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-dagger-front.png",
+      "size": 37380,
+      "sha256": "4E1B2F598B454E4324B75AD54022FCC0D57D4B072E5D5E27014FE173C838513E",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-spear-front.png",
+      "size": 43829,
+      "sha256": "FA5ABCCE68504CB4BAF927A67D0B72E7A829545D60057B30C4A5A821A4EA603B",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-sword-front.png",
+      "size": 39216,
+      "sha256": "30D3CFE7427B16A42221E0C7932BBD309638C3DE606738676AFE8187ACA1A09D",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-twoHandAxe-front.png",
+      "size": 49813,
+      "sha256": "D8435420885CD470D301D803B75718C1FC1A67E2209612D83C7BF5A25E71338C",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-twoHandSpear-front.png",
+      "size": 54692,
+      "sha256": "86E3E1CF4F8DE504D97A96B1C16DA5A868BFB3D3CE45EBF038AFB5970F538C81",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-female-twoHandSword-front.png",
+      "size": 6222,
+      "sha256": "0D74E79CB317622BBD9ACC7933A42A1607C4AFE84881D25386B2DD1257414C02",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-axe-front.png",
+      "size": 41483,
+      "sha256": "B15D412ED24109E4F43E5273D3925BB45F6FF877B6A4ABEC23098163F5536315",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-club-front.png",
+      "size": 42057,
+      "sha256": "99767224CA4E6081464F6E696FDA56D749A8F2CAB85AD80DD11AACCEF8B99561",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-dagger-front.png",
+      "size": 37263,
+      "sha256": "41E69922440AC13B29D83A2E886D6932B06A83D619DA48D441BF8D5B4AE7E8B3",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-spear-front.png",
+      "size": 44768,
+      "sha256": "E293696F046D9C79F836119B8A60B9B4FBAF3F364499EBC6042BBB38EA5A5D11",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-sword-front.png",
+      "size": 39400,
+      "sha256": "6523C3DA7A28BFD4D8828DBC20F15426A190D6C4582D83A90DC1B6F8696F8498",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-twoHandAxe-front.png",
+      "size": 45188,
+      "sha256": "43FAEA3F0A1AA850E5175E1DDC16BB1218A81F955F30AD43BA1C4AA116A3E8B8",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-twoHandSpear-front.png",
+      "size": 54154,
+      "sha256": "BA8200524A6D437BE7F8C4E40DB7BE0D83DBC47E25B49FDB340998B97159C6D3",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/swordsman-male-twoHandSword-front.png",
+      "size": 44603,
+      "sha256": "FB429C72352478EF186F7CD92C0859E0D331F5224940C3765BDD67F6D7D0DC0F",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/thief-female-dagger-front.png",
+      "size": 37300,
+      "sha256": "34A678FCEF19919C87200EB159AAF45C2D266FC153D9FC8299BBAD4C67827881",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/thief-female-sword-front.png",
+      "size": 39606,
+      "sha256": "B4710AC89633E373703B728CC3732B72A972592B2AF7659CD4B93BC17149E2A3",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/thief-male-dagger-front.png",
+      "size": 37491,
+      "sha256": "EBF0A9D7A577D5CB9EAAD45A5064B89CEB89E85A4AD187AD7F5C39E5360ED9CE",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    },
+    {
+      "path": "public/ro/client/rift-actions/weapon/thief-male-sword-front.png",
+      "size": 38902,
+      "sha256": "97653C75D41C333B29CCACA2C249FB6597CC8892DE207401FC0E400AFCABB7B2",
+      "source_kind": "AUTHORIZED_CLIENT_DERIVATIVE"
+    }
+  ]
+}
