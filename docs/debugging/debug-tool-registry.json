@@ -22,6 +22,17 @@
   ],
   "tools": [
     {
+      "id": "pa-native-source-contract-v1",
+      "status": "PARTIAL",
+      "path": "scripts/test-pa-native-source.mjs",
+      "layers": ["PA_STATE", "NATIVE_ACCEPT", "RATHENA_AUTHORITY", "RECONCILE"],
+      "covers": ["native-first-cycle-producer-contract", "unbound-fixture-admission", "preimage-cleanup-contract", "native-trace-ingestion"],
+      "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-native-source.test-spec.json --observe --out <new-directory>",
+      "test": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-native-ack-regression.test-spec.json --observe --out <new-directory>",
+      "limits": "Offline extracted Native compilation with synthetic identity only; canonical Native source root required. No full Release build, live fixture, durable Native restore or gameplay evidence. PA_RUNTIME ingest-native-decision preserves Native fields and never upgrades file replay above L3. Exact production binding remains absent.",
+      "gapIds": ["GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE", "GAP-G8L93-SUPPLY-FIRST-CYCLE-TRACE"]
+    },
+    {
       "id": "unified-test-platform-v1",
       "status": "PARTIAL",
       "path": "scripts/unified-test-executor.mjs",
@@ -389,7 +400,7 @@
       ],
       "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-runtime.test-spec.json [--observe] [--out <new-directory>]",
       "test": "node --test scripts/test-pa-runtime-verification.mjs",
-      "limits": "L3 offline only. Default DRY_RUN. Reuses G8L97 executor. No admitted dedicated Native fixture, first-cycle producer or real Player Browser chain. Replay never grants L5/L6. Long soak profiles are plans; no process restarts or gameplay mutations.",
+      "limits": "L3 offline only. Default DRY_RUN. Reuses G8L97 executor. Native first-cycle producer now source-tested; dedicated fixture and real Player Browser chain remain unadmitted. Replay never grants L5/L6. Long soak profiles are plans; no process restarts or gameplay mutations.",
       "gapIds": [
         "GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE",
         "GAP-G8L93-SUPPLY-FIRST-CYCLE-TRACE",
@@ -410,7 +421,7 @@
       ],
       "requiredTool": "An admitted dedicated Native fixture and authenticated Admin adapter for capture, prepare, independent readback and baseline restore. Existing TEST_PLAYER fixtures cannot grant this identity. Wire the CLI only after admission exists.",
       "closedBy": [],
-      "note": "2026-09-30 G8L93: source lifecycle guard and offline component tests exist; no admitted transport exists at Web 2614fb15 / Native 19776b3c. supply-matrix --execute returns BLOCKED before authentication or mutation."
+      "note": "2026-10-01 PC bounded authority ACK received. Native b5b619f source has exact admission/preimage coordinator tests but no real identity instantiation or rAthena journal/restore callbacks. Both PA profiles reject. Full fixture remains OPEN; see pa-runtime-fixture-ack-status.md."
     },
     {
       "id": "GAP-G8L93-SUPPLY-FIRST-CYCLE-TRACE",
@@ -425,7 +436,7 @@
       ],
       "requiredTool": "Read an authoritative bounded trace containing firstCycle, decision cycle, initialDelayMs, supplyRequired and ordered transitions; correlate identity, start command, merchant receipt and independent readback. Poll timestamps and oracle-generated events are insufficient.",
       "closedBy": [],
-      "note": "The runner verifies this evidence contract and fails closed when it is missing. Typed trace rows used in offline tests are synthetic examples, not evidence of an implemented Native endpoint."
+      "note": "2026-10-01 Native b5b619f implements an observation-only decision producer in the authoritative tick. Extracted C++ doubles and actual emitted JSON round-trip pass. No deployed producer or real first-cycle capture yet. Ingestion remains L3; Butterfly/purchase/return authority still requires live evidence."
     },
     {
       "id": "GAP-G8L97-UNIFIED-EVIDENCE",

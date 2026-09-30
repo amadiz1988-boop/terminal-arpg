@@ -6,14 +6,19 @@ import { supplyMatrixPlan } from '../farm/supply-matrix.mjs';
 import { replayNativeLog } from '../farm/replay.mjs';
 import { Blocked, validateSchema } from '../../unified-test/contracts.mjs';
 import { ingestCapture } from './ingest.mjs';
+import { ingestNativeDecision } from './native-decision.mjs';
 import { readbackSoakPlan } from './soak-plan.mjs';
 
 export function paRuntimeAdapter({readTrace}={}) {
-  return {layers:['L3'],operations:['inventory','generate','replay','shrink','ingest','soak-plan','latency','soak-summary','auto-farm-plan','historical-farm-replay'],
+  return {layers:['L3'],operations:['inventory','generate','replay','shrink','ingest','ingest-native-decision','soak-plan','latency','soak-summary','auto-farm-plan','historical-farm-replay'],
     async run(op,input) {
       let value;
       if(op==='inventory')value=inventory();
       else if(op==='soak-plan')value=readbackSoakPlan(input.identity,input);
+      else if(op==='ingest-native-decision') {
+        if(!readTrace)throw new Blocked('TRACE_READER_REQUIRED');
+        value=ingestNativeDecision(await readTrace(input.path),input);
+      }
       else if(op==='ingest') {
         if(!readTrace)throw new Blocked('TRACE_READER_REQUIRED');
         value=ingestCapture(await readTrace(input.path),input);

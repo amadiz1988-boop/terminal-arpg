@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-01 G8L-93 bounded fixture ACK source
+
+- [本輪 source checkpoint 與限制](project-control/pa-runtime-fixture-ack-status.md)：Native first-cycle observer、exact admission／preimage coordinator 及 G8L97 ingestion 串接已完成離線測試；Native source `b5b619f911b9d05602e923345df050c307f6e745` 已推送。
+- 38 Native、99 Refine、10 ingestion、102 既有 PA／platform 回歸通過。專用角色尚缺，完整 rAthena fixture restore 尚未接線，Release candidate、Supply A–F、Browser、soak 均未完成。
+- PC fixture authority 已核准，取代下方歷史記錄的 authority 待核准狀態。本輪無 Production mutation、lease 或 restart；formatter release 仍待唯一 owner。
+
 ## 2026-10-01 G8L-93 live provisioning boundary
 
 - [Live continuation receipt](project-control/pa-runtime-live-status.md)：實際正常註冊回 HTTP429，DB 核對專用帳號／角色均不存在。已修復 isolated source 的 registration formatter，待唯一 release owner 部署。
