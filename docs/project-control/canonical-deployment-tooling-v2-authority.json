@@ -6,7 +6,17 @@
   "tooling_sha": "313c6fecfb1a3b748727f0715db95e92118cc5bd",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
-  "release_admissions": {},
+  "release_admissions": {
+    "G95_V2_GLASS_20260930T184009_a461f447": {
+      "status": "ACTIVE",
+      "owner_task_id": "01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4",
+      "manifest_digest": "70F84F69F2188078242D6EA8D56DCC0A00FFFDBCF8CF4254FD14E2A4A2318CE8",
+      "product_version": "G95_V2_GLASS_20260930T184009_a461f447",
+      "authorization": "PC_G95_V2_PRODUCTION_DEPLOY_CONTINUE",
+      "release_raw_sha256": "F50972AA831BAAE781B20EE53A38B2DEF99F30350730FE3479623EFDEB995F52",
+      "created_at": "2026-09-30T18:59:14.7943582Z"
+    }
+  },
   "workline": "G8L-96",
   "decision": "ADOPT_AS_MANDATORY_DEPLOYMENT_ENTRY",
   "authorization": "USER_G95_V2_PRODUCTION_DEPLOY_CONTINUE_EXACT_SHA_ACK",
@@ -58,7 +68,7 @@
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "1dd1df6fe7c5a2c2adccd141d886e288defa367f",
   "executor_fingerprint": "76B6FF6D3E079BA3603DA70C63D0CF2A58379C519625292BE39F12E2EF2E3063",
-  "updated_at": "2026-09-30T18:39:32.698Z",
+  "updated_at": "2026-09-30T18:59:14.8037616Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
