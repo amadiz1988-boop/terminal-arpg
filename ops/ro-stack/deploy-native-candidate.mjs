@@ -21,6 +21,10 @@ function call(args) {
 }
 export const NATIVE_STAGE_PHASE='FIRST_PROMOTION_NATIVE_STAGE_COMPLETE';
 export const reconciledPrefix='native-deploy-reconciled-';
+// Includes the 300 s governed gate, 150 s lifecycle gate, stream drain and
+// bounded headroom. Snapshot is read-only and retains its existing limit.
+export const NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS=600000;
+export const nativeCallerTimeout=action=>action==='snapshot'?180000:NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS;
 // Lifecycle actions start long-lived services that inherit open handles. They
 // run with file-backed stdio so the caller waits only for the adapter process;
 // snapshot starts no service and keeps its JSON stdout pipe.
@@ -29,7 +33,7 @@ export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(h
   return async action => {
     const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',script,
       '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId];
-    const options={windowsHide:true,timeout:180000,env:windowsPowerShellEnv()};
+    const options={windowsHide:true,timeout:nativeCallerTimeout(action),env:windowsPowerShellEnv()};
     if(action==='snapshot'){
       const r=spawnSync('powershell.exe',args,{...options,encoding:'utf8',maxBuffer:8*1024*1024});
       check(r.status===0 && !r.error,'NATIVE_RUNTIME_SNAPSHOT_FAILED');

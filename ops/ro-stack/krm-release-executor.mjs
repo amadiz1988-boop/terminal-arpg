@@ -18,6 +18,8 @@ import {executeKrmAbort,precheckKrmAbort,abortNativeGate,reconcileKrmAbort,prech
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,WEB_RECOVERY_DIR,inspectWebRecoveryHistory} from './krm-web-recovery.mjs';
 import {verifyStartOwnership,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 import {isSuccessor10Recovery,nativeNotStarted} from './krm-successor10-recovery.mjs';
+import {isSuccessor16Recovery,verifyS16Continuity,assertS16NativeNotStarted,verifyS16Staging,
+  claimS16NativeAttempt,claimS16NativeAction} from './krm-successor16-recovery.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -495,6 +497,31 @@ export async function admitWebRecovery({root,transactionId,owner=KRM.owner,testM
     tooling:ctx.webRecoveryTooling||null,history,runtime,tests:evidence,
     original_build_receipt:ctx.bundle.native_build||null,build_verification:build,build_receipt_reused:true,admitted_at:now()});
 }
+export async function admitS16NativeNotStarted({root,transactionId,owner=KRM.owner,testsFile,testsSha256}={}) {
+  check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
+  const ctx=context(root,transactionId,false),intent=verifyS16Continuity(ctx);
+  check(testsFile && sameHash(hash(testsFile),testsSha256),'KRM_S16_TEST_EVIDENCE_REQUIRED');
+  const tests=read(testsFile),source=at(path.resolve(here,'../..'),'ops/ro-stack/tests/test-krm-successor16-recovery.mjs');
+  check(tests.schema_version==='krm-s16-native-not-started-tests-v1' && tests.pass===true &&
+    tests.tooling_sha===ctx.s16RecoveryTooling.git_sha && tests.tooling_ref===ctx.s16RecoveryTooling.ref &&
+    sameHash(tests.test_source_sha256,hash(source)) && tests.suites?.length>0 &&
+    tests.suites.every(r=>r.exit_code===0 && r.tests>0) && tests.builder_inputs_unchanged===true,
+    'KRM_S16_TEST_IDENTITY_CHANGED');
+  for(const suite of tests.suites)verifyReference(path.dirname(testsFile),suite.log);
+  const rollback=verifyRollback(ctx),a=await authority(ctx);
+  for(const s of ['sql-0','sql-1','sql-2','sql-3','config'])
+    await verifyCompleted(ctx,a,s,verifyReference(ctx.root,journal(ctx).stages[s]));
+  const observed=await observe(ctx,a,'native');assertRuntime(observed.runtime);
+  assertS16NativeNotStarted(ctx.root,intent.expected,observed);
+  const staging=verifyS16Staging(ctx,intent);
+  await a.recoveryProbe({fullHealth:true});verifyS16Continuity(ctx);
+  return bind(ctx,{schema_version:'krm-s16-native-not-started-admission-v1',pass:true,production_mutated:false,
+    journal_revision:6,tooling:ctx.s16RecoveryTooling,
+    original_intent:reference(ctx.root,intentPath(ctx,'native')),
+    original_failure:reference(ctx.root,at(ctx.txRoot,'failures/2026-09-30T02-26-23.156Z-7561f1b6-5765-4856-b683-bdc4787cb3ce.json')),
+    tests:{path:path.basename(testsFile),sha256:hash(testsFile)},observed,staging,
+    completed_stages:journal(ctx).stages,rollback,admitted_at:now()});
+}
 async function recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable}={}) {
   assertWebRecoveryAuthorized(ctx);ctx.assertOwned();
   const attemptFile=webAttemptFile(ctx),child=at(ctx.txRoot,WEB_RECOVERY_DIR+'/payload/web/deploy-receipt.json');
@@ -691,11 +718,15 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
           await verifyCompleted(ctx,a,s,r);writeNew(receiptFile,r);
           save(ctx,{...j,stages:{...j.stages,[s]:reference(ctx.root,receiptFile)}});continue;
         }
-        if(!(s==='native' && isSuccessor10Recovery(ctx)))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
         // G8L-86: reissue only when the durable intent proves nothing started.
         const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
         check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
           nativeNotStarted(intent.expected,observed),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(isSuccessor16Recovery(ctx)) {
+          check(action==='resume','KRM_S16_RESUME_ONLY');
+          claimS16NativeAttempt(ctx,{admissionFile,admissionSha256,observed});
+        }
         // The first attempt may have staged copies only. Keep them as evidence
         // after proving every backup still equals the untouched Production byte.
         const staging=at(ctx.txRoot,'native-authority');let superseded=null;
@@ -904,6 +935,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   check(ctx.bundle.native_mode!=='ADOPT','KRM_ADOPTED_NATIVE_MUTATION_FORBIDDEN');
   if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);
   assertFiles(ctx.root,ctx.bundle.native,nativeAction==='stop'?'preimage_sha256':'sha256');
+  if(isSuccessor16Recovery(ctx))claimS16NativeAction(ctx,claim,nativeAction);
   return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx)};
 }
 
@@ -916,6 +948,7 @@ async function main() {
   if(args.action==='seal')return sealKrmBundle({manifestPath:args.manifest,nativeRoot:args['native-root'],
     buildReceipt:args['build-receipt'],productionRoot:common.root,owner:common.owner,output:args.output,rollover:args.rollover==='true'});
   if(args.action==='admit-web-recovery')return admitWebRecovery({...common,testsFile:args.tests,testsSha256:args['tests-sha256'],buildReceipt:args['build-receipt']});
+  if(args.action==='admit-native-not-started')return admitS16NativeNotStarted({...common,testsFile:args.tests,testsSha256:args['tests-sha256']});
   if(args.action==='abort-precheck')return precheckKrmAbort({...common,expectedRevision:Number(args.revision),leaseId:args['lease-id'],fence:Number(args.fence)});
   if(args.action==='abort-reconcile-precheck')return precheckKrmAbortReconcile({...common,expectedRevision:Number(args.revision),
     leaseId:args['lease-id'],fence:Number(args.fence),failureSha256:args['failure-sha256']});
