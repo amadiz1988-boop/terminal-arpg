@@ -21,6 +21,8 @@ import { generateSequence, runSequence, shrinkSequence } from './lib/player-scen
 import { createLiveExecutor, LIVE_SUPPORTED } from './lib/player-scenario/farm/stateful-live.mjs';
 import { DEDICATED_CHARACTER, ensureDedicatedCharacter } from './lib/player-scenario/farm/fixture.mjs';
 import { replayNativeLog } from './lib/player-scenario/farm/replay.mjs';
+import { supplyMatrixPlan } from './lib/player-scenario/farm/supply-matrix.mjs';
+import { MATRIX_FIXTURE_GAP } from './lib/player-scenario/farm/supply-matrix-fixture.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 // TEST_PLAYER is reserved for the other CI-824 worklines.
@@ -61,6 +63,9 @@ export function parseArgs(argv) {
   if (options.profile === 'stateful' && options.seed === null) options.seed = Date.now() % 2147483647;
   if (!Number.isSafeInteger(options.steps) || options.steps < 1 || options.steps > 1000) throw new Error('INVALID_STEPS');
   if (options.provision && !options.execute) throw new Error('PROVISION_REQUIRES_EXECUTE');
+  if ((options.profile === 'supply-matrix' || options.scenario === 'supply-matrix') &&
+      (options.provision || options.allowChar || options.keepRunning || options.supplyFixture || options.supplyFailureFixture))
+    throw new Error('SUPPLY_MATRIX_REQUIRES_DEDICATED_BASELINE_CLEANUP');
   return options;
 }
 
@@ -75,6 +80,7 @@ export function helpText() {
     '         --death-map <map> --cross-map-target <map> --sweep-profile smoke|full --sweep-limit <n>',
     '         --out <dir> --json --markdown --origin <url>',
     'Offline: --profile replay-log --log <map.out.log> --char <cid> [--supply-policy <json>]  (read-only historical replay)',
+    'Supply A-F: --profile supply-matrix (offline plan, no login); --execute requires an admitted dedicated Native fixture.',
   ].join('\n');
 }
 
@@ -119,7 +125,7 @@ function scenarioList(options) {
 const ID_TO_KEY = { P_preflight: 'preflight', A_core_loop: 'core-loop', A2_start_stop_matrix: 'start-stop',
   B_target_lifecycle: 'target-lifecycle', C_cross_map_start: 'cross-map', D_supply_cycle: 'supply',
   E_supply_failure: 'supply-failure', F_death_recovery: 'death-recovery', G_reconnect: 'reconnect',
-  H_map_sweep: 'map-sweep', K_soak: 'soak' };
+  H_map_sweep: 'map-sweep', K_soak: 'soak', S_supply_matrix: 'supply-matrix' };
 function scenarioKey(id) { return ID_TO_KEY[id] ?? null; }
 
 async function buildContext(options, ledger) {
@@ -189,6 +195,15 @@ export async function main(argv = process.argv.slice(2)) {
   const run = { profile: options.scenario ?? options.profile, startedAt: Date.now(), execute: options.execute,
     sourceSha: sourceIdentity(), scenarios: [], seed: options.seed, replayOptions: { deathMap: options.deathMap,
       crossMapTarget: options.crossMapTarget, sweepProfile: options.sweepProfile, steps: options.steps } };
+  if (run.profile === 'supply-matrix') {
+    // Fail before registration/login or gameplay writes at this source tuple.
+    // Generic supplyFixture and reserved TEST_PLAYER cannot satisfy this gate.
+    const result = await SCENARIOS['supply-matrix']({ execute: false, options });
+    result.evidence.plan = supplyMatrixPlan();
+    if (options.execute) result.block(MATRIX_FIXTURE_GAP);
+    run.scenarios.push(result);
+    return writeRun(run, options, ledger);
+  }
   if (options.profile === 'replay-log') {
     const policy = await loadFarmPolicy(options.nativeRoot ?? undefined);
     run.policy = policy.available ? { engagement: policy.engagement, supply: policy.supply, sources: policy.sources } : policy;

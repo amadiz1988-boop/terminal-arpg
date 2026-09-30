@@ -11,6 +11,7 @@ import {
 } from './events.mjs';
 import { evaluateInvariants, reacquisitionDuringExclusion, noProgressTiming } from './invariants.mjs';
 import { ModelTrace } from './state-model.mjs';
+import { runSupplyMatrix, createSupplyMatrixDriver } from './supply-matrix.mjs';
 
 export const DEFAULT_TIMEOUTS = Object.freeze({
   commandMs: 30_000,
@@ -864,6 +865,9 @@ export const SCENARIOS = Object.freeze({
   'target-lifecycle': targetLifecycle,
   'cross-map': crossMapStart,
   supply: supplyCycle,
+  'supply-matrix': (ctx) => runSupplyMatrix(ctx, {
+    driver: createSupplyMatrixDriver(ctx, { openObserver, submit }),
+  }),
   'supply-failure': supplyFailure,
   'death-recovery': deathRecovery,
   reconnect,
@@ -873,6 +877,7 @@ export const SCENARIOS = Object.freeze({
 
 export const PROFILES = Object.freeze({
   preflight: ['preflight'],
+  'supply-matrix': ['supply-matrix'],
   smoke: ['preflight', 'core-loop', 'start-stop'],
   core: ['preflight', 'core-loop'],
   acceptance: ['preflight', 'core-loop', 'start-stop', 'target-lifecycle', 'cross-map', 'supply', 'supply-failure',
