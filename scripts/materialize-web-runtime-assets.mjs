@@ -16,12 +16,16 @@ const SOURCE_KINDS = new Set([
   'ACCEPTED_RUNTIME_MANIFEST_WITH_CLIENT_HASHES',
   'TRACKED_SHOWCASE_MANIFEST_REFERENCE',
   'USER_PROVIDED_LICENSED_UI_THEME_DERIVATIVE',
+  'AUTHORIZED_CLIENT_DERIVATIVE',
+  'USER_PROVIDED_REFERENCE_DERIVATIVE',
 ]);
 // UI theme runtime art is admitted only at its exact registry layout:
 // ops/ro-stack/dashboard/assets/ui-themes/<heroine-theme>/<variant>/{panel,thumb}.webp
 export const UI_THEME_ASSET_PATH =
   /^ops\/ro-stack\/dashboard\/assets\/ui-themes\/heroine-[a-z0-9-]+\/[a-z]+-\d{2}\/(?:panel|thumb)\.webp$/;
 const UI_THEME_ROOT = 'ops/ro-stack/dashboard/assets/ui-themes';
+export const ODIN_EYE_ASSET_PATH = /^ops\/ro-stack\/dashboard\/assets\/odin-eye\/[abc]-closed\.png$/;
+const ODIN_EYE_ROOT = 'ops/ro-stack/dashboard/assets/odin-eye';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export const canonicalManifestBytes = (bytes) =>
   Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n'));
@@ -41,7 +45,7 @@ export function validateManifest(manifest) {
     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
       path === 'ops/ro-stack/dashboard/skill-ui-assets.json' ||
-      UI_THEME_ASSET_PATH.test(path));
+      UI_THEME_ASSET_PATH.test(path) || ODIN_EYE_ASSET_PATH.test(path));
     if (!approvedRoot || path.includes(':') || path.includes('\\') ||
         path.split('/').some(part => !part || part === '.' || part === '..') || isAbsolute(path) ||
         path <= previous || seen.has(path.toLowerCase())) throw new Error('invalid_manifest_path');
@@ -52,6 +56,16 @@ export function validateManifest(manifest) {
         !Object.hasOwn(classes, asset.source_class) ||
         !SOURCE_KINDS.has(asset.source_provenance?.kind))
       throw new Error('invalid_manifest_asset');
+    const provenance = asset.source_provenance;
+    if (['AUTHORIZED_CLIENT_DERIVATIVE', 'USER_PROVIDED_REFERENCE_DERIVATIVE'].includes(provenance.kind)) {
+      const client = provenance.kind === 'AUTHORIZED_CLIENT_DERIVATIVE';
+      if (!(client ? /^public\/ro\/client\/(?:monster-actions|rift-actions)\/.+\.(?:png|json)$/.test(path) : ODIN_EYE_ASSET_PATH.test(path)) ||
+          asset.source_class !== 'PRIVATE_PACKAGE_REQUIRED' ||
+          !/^[0-9a-f]{64}$/.test(provenance.source_record_sha256 ?? '') ||
+          !/^[0-9a-f]{40}$/.test(provenance.source_web_sha ?? '') ||
+          (client && !/^[0-9a-f]{64}$/.test(provenance.source_archive_sha256 ?? '')))
+        throw new Error('invalid_odin_provenance');
+    }
     classes[asset.source_class] += 1;
     seen.add(path.toLowerCase());
     previous = path;
@@ -114,6 +128,7 @@ export function inspectAssets(root, manifest, { packageRoot = false, tracked = n
     ...filesBelow(join(root, 'public/ro/client')),
     ...filesBelow(join(root, 'ops/ro-stack/dashboard/assets/pets')),
     ...filesBelow(join(root, UI_THEME_ROOT)),
+    ...filesBelow(join(root, ODIN_EYE_ROOT)),
   ];
   for (const file of inspected) {
     const path = relative(base, file).replaceAll('\\', '/');
@@ -126,7 +141,7 @@ export function inspectAssets(root, manifest, { packageRoot = false, tracked = n
 }
 
 function trackedClientPaths(checkout) {
-  const output = execFileSync('git', ['ls-files', '-z', '--', 'public/ro/client', 'ops/ro-stack/dashboard/assets/pets', UI_THEME_ROOT],
+  const output = execFileSync('git', ['ls-files', '-z', '--', 'public/ro/client', 'ops/ro-stack/dashboard/assets/pets', UI_THEME_ROOT, ODIN_EYE_ROOT],
     { cwd: checkout });
   return new Set(output.toString('utf8').split('\0').filter(Boolean));
 }

@@ -10260,6 +10260,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           : null;
     const previousInterest = currentWebInterest();
     if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;
+    if (button.dataset.tab !== 'hunt') odinEye?.close();
     playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-tab],.panel')
@@ -11415,6 +11416,25 @@ document.addEventListener('dblclick', async (event) => {
 let odinEye = null;
 let odinEyeSource = null;
 const odinEyeFedCombatIds = new Set();
+const odinEyeLogQueue = new Map();
+function odinEyeDrainLog(discard = false) {
+  const pending = [...odinEyeLogQueue];
+  odinEyeLogQueue.clear();
+  for (const [timer] of pending) clearTimeout(timer);
+  if (!discard) for (const [, render] of pending) render();
+}
+function odinEyeResetLog() {
+  odinEyeDrainLog(true);
+  odinEyeFedCombatIds.clear();
+  odinEye?.reset();
+}
+function odinEyeDeferLog(render) {
+  const timer = setTimeout(() => {
+    if (!odinEyeLogQueue.delete(timer)) return;
+    render();
+  }, odinEye.delay());
+  odinEyeLogQueue.set(timer, render);
+}
 function odinEyeOpen() {
   return Boolean(odinEye?.isOpen());
 }
@@ -11429,23 +11449,32 @@ function odinEyeWrapLogRenderers() {
   const renderLines = renderEventDelta;
   const renderNative = renderNativeCombatDelta;
   renderEventDelta = function odinEyeRenderEventDelta(lines, reset = false) {
+    if (reset) odinEyeResetLog();
     if (reset || !lines?.length || !odinEyeOpen()) return renderLines(lines, reset);
     odinEyeSource.pushLines(lines);
-    setTimeout(() => renderLines(lines, false), odinEye.delay());
+    odinEyeDeferLog(() => renderLines(lines, false));
   };
   renderNativeCombatDelta = function odinEyeRenderNativeCombatDelta(events, reset = false) {
+    if (reset) odinEyeResetLog();
     if (reset || !odinEyeOpen()) return renderNative(events, reset);
     // The ledger ID still decides what renders; the eye receives each fact once.
-    const fresh = (events ?? []).filter(
-      (event) => event?.line && event.eventId &&
-        !nativeCombatEventIds.has(event.eventId) &&
-        !odinEyeFedCombatIds.has(event.eventId),
-    );
-    for (const event of fresh) odinEyeFedCombatIds.add(event.eventId);
+    const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
+    let cursor = BigInt(nativeCombatEventId);
+    const fresh = (events ?? []).filter(event => validCursor(event?.cursor))
+      .sort((a, b) => BigInt(a.cursor) < BigInt(b.cursor) ? -1 : BigInt(a.cursor) > BigInt(b.cursor) ? 1 : 0)
+      .filter(event => {
+        if (BigInt(event.cursor) <= cursor || !event.line || !event.at ||
+            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]{0,19}$/i.test(event.eventId ?? '') ||
+            event.id !== `combat:${event.eventId}`) return false;
+        cursor = BigInt(event.cursor);
+        if (nativeCombatEventIds.has(event.eventId) || odinEyeFedCombatIds.has(event.eventId)) return false;
+        odinEyeFedCombatIds.add(event.eventId);
+        return true;
+      });
     while (odinEyeFedCombatIds.size > 5000)
       odinEyeFedCombatIds.delete(odinEyeFedCombatIds.values().next().value);
     odinEyeSource.pushLines(fresh.map((event) => event.line));
-    setTimeout(() => renderNative(events, false), odinEye.delay());
+    odinEyeDeferLog(() => renderNative(events, false));
   };
 }
 function ensureOdinEye() {
@@ -11466,8 +11495,13 @@ function ensureOdinEye() {
           }
         : null,
   });
-  odinEye = viewerApi.createRiftViewer({ container: host, source: odinEyeSource });
+  odinEye = viewerApi.createRiftViewer({ container: host, source: odinEyeSource,
+    onClose: () => odinEyeDrainLog() });
   odinEyeWrapLogRenderers();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) odinEye.close();
+  });
+  window.addEventListener('pagehide', () => odinEye.close());
   const themeSelect = $('#odinEyeTheme');
   if (themeSelect) {
     themeSelect.value = odinEye.getTheme();

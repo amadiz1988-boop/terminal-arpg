@@ -268,6 +268,7 @@
     return {
       kind: 'dashboard',
       start(nextSink) {
+        if (timer !== null) clearInterval(timer);
         sink = nextSink;
         appearanceKey = '';
         sink.status('LIVE');

@@ -1261,6 +1261,7 @@
         state.open = false;
         state.closingAt = performance.now();
         source?.stop();
+        opts.onClose?.();
         if (state.frame === null) state.frame = requestAnimationFrame(render);
       },
       toggle() {
@@ -1268,6 +1269,18 @@
         else api.open();
       },
       isOpen: () => state.open,
+      reset() {
+        timeline.reset();
+        state.lastArrival = null;
+        state.targetId = null;
+        state.monsterFx.clear();
+        state.lastPositions.clear();
+        state.hits.length = 0;
+        state.damages.length = 0;
+        state.attackStart = -1e9;
+        state.swingStart = -1e9;
+        state.playerAction = 'stand';
+      },
       // Read-only diagnostics for previews and tests.
       diagnostics: () => ({ playerAction: state.playerAction, attack: state.paperDoll?.attack ?? null, weaponKey: state.paperDoll?.weaponKey ?? null }),
       setTheme(key) {
@@ -1306,6 +1319,7 @@
         onStatus = handler;
       },
       destroy() {
+        api.close();
         source?.stop();
         if (state.frame !== null) cancelAnimationFrame(state.frame);
         root.removeEventListener?.('resize', onResize);

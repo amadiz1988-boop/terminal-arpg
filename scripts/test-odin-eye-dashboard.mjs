@@ -18,9 +18,12 @@ function harness() {
     calls, pushed, timers,
     lastState: null,
     nativeCombatEventIds: new Set(['old']),
-    document: { querySelector: () => ({ classList: { add() {} } }) },
+    nativeCombatEventId: '0',
+    document: { querySelector: () => ({ classList: { add() {} } }), addEventListener() {} },
+    window: { addEventListener() {} },
     $: () => null,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout() {},
     globalThis: {},
   };
   context.globalThis.roRiftSources = {
@@ -28,7 +31,7 @@ function harness() {
   };
   let open = false;
   context.globalThis.roRiftViewer = {
-    createRiftViewer: () => ({ isOpen: () => open, delay: () => 900, getTheme: () => 'c', setTheme: (k) => k }),
+    createRiftViewer: () => ({ isOpen: () => open, delay: () => 900, getTheme: () => 'c', setTheme: (k) => k, reset() {} }),
   };
   vm.createContext(context);
   vm.runInContext('function renderEventDelta(lines, reset = false) { calls.push(["lines", lines.length, reset]); }\n' +
@@ -49,9 +52,11 @@ test('closed eye leaves the LOG immediate and untouched', () => {
 test('open eye feeds each fact once and releases the LOG after its delay', () => {
   const { context, setOpen } = harness();
   setOpen(true);
+  const event = { cursor: '1', eventId: '123e4567-e89b-42d3-a456-426614174000:1',
+    id: 'combat:123e4567-e89b-42d3-a456-426614174000:1', at: '2026-09-30T00:00:00Z', line: 'hit' };
   context.renderEventDelta(['l1', 'l2'], false);
-  context.renderNativeCombatDelta([{ eventId: 'old', line: 'seen' }, { eventId: 'n1', line: 'hit' }], false);
-  context.renderNativeCombatDelta([{ eventId: 'n1', line: 'hit' }], false);
+  context.renderNativeCombatDelta([{ eventId: 'old', line: 'seen' }, event], false);
+  context.renderNativeCombatDelta([event], false);
   assert.deepEqual([...context.pushed], ['l1', 'l2', 'hit']);
   assert.equal(context.calls.length, 0);
   assert.deepEqual(context.timers.map((timer) => timer.ms), [900, 900, 900]);

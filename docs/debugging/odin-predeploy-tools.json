@@ -1,0 +1,38 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "integration": "Candidate-only additive registration. Canonical shared dirty registry is unchanged; admission pending.",
+  "layers": ["BROWSER", "RECONCILE", "DATA_INDEX"],
+  "tools": [
+    {
+      "id": "odin-eye-lifecycle-v1", "status": "READY", "path": "scripts/test-odin-eye-lifecycle.mjs",
+      "layers": ["BROWSER", "RECONCILE"], "covers": ["odin-event-dedup", "odin-log-reset", "odin-close-flush", "odin-timer-cleanup", "odin-frozen-renderers"],
+      "command": "node --test scripts/test-odin-eye-lifecycle.mjs", "test": "node --test scripts/test-odin-eye-dashboard.mjs scripts/test-rift-viewer.mjs scripts/test-odin-eye-lifecycle.mjs",
+      "limits": "Offline VM with actual frozen LOG functions and fake clock. Does not prove Production event transport, native combat, rendered artwork or audible sound. No gameplay mutation.",
+      "gapIds": ["GAP-G8L94-DEFERRED-LOG-LIFECYCLE"]
+    },
+    {
+      "id": "odin-eye-lifecycle-browser-v1", "status": "READY", "path": "scripts/test-odin-eye-lifecycle-browser.mjs",
+      "layers": ["BROWSER", "RECONCILE"], "covers": ["odin-real-component-reset", "odin-close", "odin-pagehide", "odin-log-single-dispatch"],
+      "command": "node scripts/test-odin-eye-lifecycle-browser.mjs", "test": "node --test scripts/test-odin-eye-lifecycle.mjs",
+      "limits": "Actual Chrome at two fixed viewports with offline-only intercepted routes. Empty asset metadata, no artwork acceptance, no live character/API connection. Requires existing Playwright and Chrome. JSON report; bounded Browser timeout.",
+      "gapIds": ["GAP-G8L94-DEFERRED-LOG-LIFECYCLE"]
+    },
+    {
+      "id": "odin-predeploy-private-assets-v1", "status": "READY", "path": "scripts/prepare-odin-predeploy-assets.mjs",
+      "layers": ["DATA_INDEX"], "covers": ["odin-private-byte-audit", "odin-manifest-proposal", "odin-private-delta-staging"],
+      "command": "node scripts/prepare-odin-predeploy-assets.mjs --record <record> --base-manifest <manifest> --private-root <private-dir> --source-sha <sha> [--output-root <new-private-draft-dir>]",
+      "test": "node --test scripts/test-odin-predeploy-assets.mjs scripts/test-web-runtime-asset-materialization.mjs",
+      "limits": "Read-only by default. Explicit new output directory stages the verified delta and proposal. Never publishes, alters authority locks or targets Production. Full final release requires new UI baseline and canonical private asset admission; draft is not a release."
+    }
+  ],
+  "gaps": [{
+    "id": "GAP-G8L94-DEFERRED-LOG-LIFECYCLE",
+    "status": "CLOSED",
+    "owner": "G8L-94",
+    "capability": "Deferred LOG reset, close, deduplication and timer cleanup",
+    "layers": ["BROWSER", "RECONCILE"],
+    "requiredTool": "Bounded offline lifecycle regression using actual frozen LOG renderers",
+    "closedBy": ["odin-eye-lifecycle-v1", "odin-eye-lifecycle-browser-v1"]
+  }]
+}
