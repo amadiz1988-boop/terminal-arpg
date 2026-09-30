@@ -10,7 +10,7 @@ import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest} from './krm-private-asset-gate.mjs';
-import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
+import {G95,assertG95WebOnlyScope,assertG95InheritedMp4} from './krm-web-only-admission.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
@@ -45,6 +45,10 @@ export function safeRelative(p){
 export function webPath(p,m){
   safeRelative(p);
   if (isKrm(m) && krmAsset(p)) { assertKrmTuple(m); return p; }
+  if (m?.promotion_mode===G95.mode && krmAsset(p)?.relative_path.endsWith('.mp4')) {
+    assertG95InheritedMp4(m,m.files?.find(row=>row.path===p));
+    return p;
+  }
   fail(/^(?:ops\/ro-stack\/(?:[A-Za-z0-9_-]+\.mjs|dashboard-service\.ps1|ro-stack\.ps1|dashboard\/assets\/.+\.(?:png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|(?:dashboard|persistent-agent|web-experience|quest-runtime)\/.+\.(?:mjs|js|json|css|html))|public\/ro\/.+\.(?:json|png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|docs\/ro-asset-index\/.+\.json|docs\/ro-floor-theme-asset-index\.json|docs\/project-control\/canonical-test-fixtures\.json)$/.test(p),'UNAUTHORIZED_WEB_PATH');
   return p;
 }

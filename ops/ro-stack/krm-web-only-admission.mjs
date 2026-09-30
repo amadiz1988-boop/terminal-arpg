@@ -1,5 +1,7 @@
 // G95 extends the existing complete-manifest and composite-predecessor gates.
 // It does not authorize a reduced manifest or a Native deployment.
+import {KRM,krmAsset} from './krm-release-identity.mjs';
+
 export const G95=Object.freeze({
   sha:'10374a3ad4812ff4372c0df60bfe19fdb1c45c33',
   ref:'refs/heads/codex/g8l95-game-ui-glass-v1',
@@ -11,6 +13,20 @@ export const G95=Object.freeze({
 const requireFact=(ok,code)=>{if(!ok)throw Error(code);};
 const sameHash=(a,b)=>typeof a==='string' && typeof b==='string' && /^[a-f0-9]{64}$/i.test(a) && a.toUpperCase()===b.toUpperCase();
 const noMutation=['native_changed','native_restart','assets_changed','sql_changed','config_changed'];
+// These rows retain already accepted private bytes. This is not permission to
+// add video paths or include media in the eight-file G95 mutation plan.
+export function assertG95InheritedMp4(manifest,row){
+  const g=manifest?.web_only_governance,pin=krmAsset(row?.path);
+  requireFact(manifest?.promotion_mode===G95.mode && manifest.candidate_commit===G95.sha &&
+    manifest.web_git_sha===G95.sha && g?.assets_changed===false && g.asset_sha===KRM.assets.git_sha &&
+    manifest.asset_release===KRM.assets.release_tag && manifest.asset_package_sha256===KRM.assets.package_sha256 &&
+    manifest.asset_manifest_sha256===KRM.assets.manifest_sha256,'G95_INHERITED_MP4_AUTHORITY_INVALID');
+  requireFact(pin?.relative_path.endsWith('.mp4') && row.path===pin.relative_path && row.relative_path===pin.relative_path &&
+    row.source_class==='PRIVATE_ASSET_RELEASE' && row.size===pin.size &&
+    sameHash(row.sha256,pin.sha256) && sameHash(row.candidate_sha256,pin.sha256) &&
+    row.production_preimage==='PRESENT' && sameHash(row.production_preimage_sha256,pin.sha256),
+    'G95_INHERITED_MP4_CHANGED');
+}
 export function assertG95WebOnlyScope(manifest,authority){
   const g=manifest?.web_only_governance,a=authority,rows=manifest?.files;
   requireFact(g?.schema_version===G95.schema && manifest.candidate_commit===G95.sha &&
@@ -28,6 +44,7 @@ export function assertG95WebOnlyScope(manifest,authority){
     new Set(a.baseline.map(r=>String(r.path).toLowerCase())).size===a.baseline.length,'G95_COMPLETE_MANIFEST_REQUIRED');
   const baseline=new Map(a.baseline.map(r=>[r.path,r])),changed=[],added=[];
   for(const row of rows){
+    if(/\.mp4$/i.test(String(row.path)))assertG95InheritedMp4(manifest,row);
     requireFact(row.path===row.relative_path && sameHash(row.sha256,row.candidate_sha256) &&
       Number.isSafeInteger(row.size) && row.size>=0,'G95_PAYLOAD_IDENTITY_INVALID');
     const old=baseline.get(row.path);

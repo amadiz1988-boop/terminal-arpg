@@ -29,6 +29,28 @@ Current read-only baseline proof: product fence 12, consumed fence 13. The
 executor allocates `verified current fence + 1`; no deployment fence is a
 constant or a caller-supplied override. The original failure is not rewritten.
 
+## Inherited private MP4 guard
+
+The complete G95 baseline retains the 21 MP4 paths explicitly pinned by
+`krmAsset` in `ci824-krm-release-contract.json`. These are
+`INHERITED_BASELINE_ROWS`, never G95 mutations. The path guard verifies each
+exact path, `PRIVATE_ASSET_RELEASE` class, pinned size, candidate SHA256 and
+PRESENT preimage SHA256. It also binds the immutable KRM asset source, release,
+package and manifest identity, with `assets_changed: false`.
+
+Independent scope validation still requires the row in the verified predecessor
+with the same class and hash. Existing candidate/preimage file checks enforce
+the actual bytes. A renamed, unpinned, added, removed or modified MP4 fails
+closed. Generic Web modes retain their existing path policy. The eight-file
+mutation plan and all lease, fence, journal and lifecycle contracts are unchanged.
+
+This bounded correction is published for exact-SHA review on
+`refs/heads/codex/g8l95-inherited-mp4-guard-v1`. Publication alone does not change
+the canonical tooling ref above or authorize deployment. Project Control must
+accept the exact checkpoint and authorize its canonical ref promotion before
+deployment can resume. This correction runs source and isolated tooling tests
+only, with no Production operation or lease acquisition.
+
 ## Canonical entrypoint
 
 Use `node ops/ro-stack/krm-release-executor.mjs`. All actions require:
@@ -112,8 +134,16 @@ amendments remain explicit. Failed S16 never becomes a successful overlay.
 ## Verification commands
 
 ```powershell
-node --test ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-web-only-scope.mjs ops/ro-stack/tests/test-krm-g95-manifest-entry.mjs ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-dashboard-payload.mjs
+node --test ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-web-only-scope.mjs ops/ro-stack/tests/test-krm-g95-manifest-entry.mjs ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-dashboard-payload.mjs ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs
 ```
+
+The inherited MP4 suite covers all 21 pins, invalid path/hash/size/class/asset
+identity, predecessor drift, additions, removals and unchanged UI mutation scope.
+Set `G95_PRIVATE_MP4_FIXTURE_ROOT` to an existing authorized private staging root
+to additionally verify the real pinned media and candidate/preimage byte drift
+using isolated OS-temporary copies. No test fetches media from Production.
+Without that private input the byte-fixture test is explicitly SKIPPED; metadata
+tests do not substitute for private-byte proof. Never commit the media fixture.
 
 Tests use OS-temporary roots and schema-faithful external I/O adapters. They
 exercise actual canonical lease/journal/receipt logic and the real PowerShell
