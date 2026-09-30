@@ -1,0 +1,17 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+  "tools": [{
+    "id": "krm-g95-predispatch-failed-closure",
+    "status": "READY",
+    "path": "C:/Users/Administrator/.codex/worktrees/g95-failed-closure-health/terminal-arpg/ops/ro-stack/krm-release-executor.mjs",
+    "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+    "covers": ["g95-pre-dispatch-failed-closure", "lease-release", "consumed-fence-history", "retained-product-identity"],
+    "gapIds": ["GAP-G95-PREDISPATCH-CLOSURE"],
+    "command": "node ops/ro-stack/krm-release-executor.mjs --action g95-failed-closure-precheck --production-root C:/Users/Administrator/ghost-island-production/ro-stack --transaction G95_GLASS_20260930T161414Z_39bb4b80 --owner 01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4 --proof publication-proof.json --proof-sha256 recorded-raw-sha256",
+    "test": "node --test --test-reporter=tap ops/ro-stack/tests/test-krm-g95-failed-closure.mjs",
+    "limits": "One PC-authorized exact failed transaction. Precheck read-only. Close uses canonical lock and ordered metadata CAS. No payload, SQL or lifecycle mutation. No new deployment until exact-SHA ACK."
+  }],
+  "gaps": [{"id":"GAP-G95-PREDISPATCH-CLOSURE","status":"CLOSED","owner":"G95","capability":"Close exact READY/rev1 no-dispatch failure with preserved product and runtime","layers":["OWNERSHIP","RECONCILE","RUNTIME_HEALTH"],"requiredTool":"Canonical bounded failed closure","closedBy":["krm-g95-predispatch-failed-closure"]}]
+}

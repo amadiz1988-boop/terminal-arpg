@@ -10,7 +10,7 @@ import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {STATE,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   verifyHistoryReference,isSealedHubPayload,verifySealedPayload,assertRoot,assertFiles,assertRuntime,transactionPath,assertNoLiveTransaction} from './krm-executor-contract.mjs';
 import {precheckCompositePredecessor,inspectAppliedRolloverHistory} from './krm-rollover-admission.mjs';
-import {verifyS16FailedClosureTerminal,s16FailedClosurePacket} from './krm-successor16-failed-closure.mjs';
+import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,failedClosurePacket as s16FailedClosurePacket} from './krm-g95-failed-closure.mjs';
 import {lockExecutor} from './krm-release-executor.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash} from './krm-release-data.mjs';

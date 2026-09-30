@@ -982,6 +982,12 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
+  if(['g95-failed-closure-precheck','g95-close-failed'].includes(args.action)){
+    check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+    const {precheckG95FailedClosure,closeG95FailedTransaction}=await import('./krm-g95-failed-closure.mjs');
+    const input={...common,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};
+    return args.action==='g95-failed-closure-precheck'?precheckG95FailedClosure(input):closeG95FailedTransaction(input,{lock:lockExecutor});
+  }
   if(args.action==='v2-preflight') {
     const {preflightRelease,fixedExecutorIdentity}=await import('./krm-release-data.mjs');
     const input=key=>{check(args[key]&&sameHash(hash(args[key]),args[key+'-sha256']),'V2_INPUT_HASH_CHANGED');return read(args[key]);};
