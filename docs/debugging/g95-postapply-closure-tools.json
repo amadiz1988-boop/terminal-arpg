@@ -1,0 +1,17 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+  "tools": [{
+    "id": "krm-g95-postapply-closure",
+    "status": "READY",
+    "path": "C:/Users/Administrator/.codex/worktrees/g95-postapply-terminal/terminal-arpg/ops/ro-stack/krm-g95-postapply-closure.mjs",
+    "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+    "covers": ["g95-postapply-terminal", "verified-rollback", "lease-release", "failed-product-history"],
+    "gapIds": ["GAP-G95-POSTAPPLY-TERMINAL"],
+    "command": "node ops/ro-stack/krm-release-executor.mjs --action v2-g95-postapply-precheck --production-root <exact-root> --transaction <bound-transaction> --owner <bound-owner> --publication <PC-accepted-publication> --publication-sha256 <rawSHA256>",
+    "test": "node --test --test-reporter=tap ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs",
+    "limits": "Source-only until PC exact SHA ACK. Precheck read-only; close explicitly executes canonical metadata CAS only. Isolated tests include actual PowerShell rollback, ACL checks, process crash, history and fresh admission; no Production proof."
+  }],
+  "gaps": [{"id":"GAP-G95-POSTAPPLY-TERMINAL","status":"CLOSED","owner":"G95","capability":"Bounded terminal closure after verified canonical rollback of one APPLIED transaction","layers":["OWNERSHIP","RECONCILE","RUNTIME_HEALTH"],"requiredTool":"Canonical bounded post-apply closure","closedBy":["krm-g95-postapply-closure"]}]
+}

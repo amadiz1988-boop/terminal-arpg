@@ -982,6 +982,13 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
+  if(['v2-g95-postapply-precheck','v2-g95-postapply-close'].includes(args.action)){
+    check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+    const {precheckPostapplyClosure,closePostapply}=await import('./krm-g95-postapply-closure.mjs');
+    const input={...common,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256'],
+      publicationFile:args.publication,publicationSha256:args['publication-sha256']};
+    return args.action==='v2-g95-postapply-precheck'?precheckPostapplyClosure(input):closePostapply(input,{lock:lockExecutor});
+  }
   if(['g95-failed-closure-precheck','g95-close-failed'].includes(args.action)){
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const {precheckG95FailedClosure,closeG95FailedTransaction}=await import('./krm-g95-failed-closure.mjs');

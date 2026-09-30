@@ -14,6 +14,7 @@ import {inspectKrmAppliedSql} from './krm-authority-adapter.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
 import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
+import {POST_SCHEMA,POST_PINS,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
 
 export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
 export const G95_CLOSURE_REF='refs/heads/codex/g8l95-failed-closure-health-v1';
@@ -236,6 +237,14 @@ function chain(r,previous,originalState){
   return {...r,consumed_fence_count:2};
 }
 export function verifyFailedClosureTerminal(root,tx,j,options={}){
+  if(j.schema_version==='krm-release-data-v2'){
+    const r=verifyPostapplyTerminal(root,tx,j,options.testMode?{testMode:true,pins:options.postPins}:{});
+    const prev=transactionPath(root,r.proof.predecessor.transaction_id),pj=read(at(prev,'journal.json'));
+    const pr=verifyFailedClosureTerminal(root,prev,pj,options);
+    check(equal(pj.failed_closure,r.proof.predecessor.receipt)&&equal(pj.terminal_receipt,r.proof.predecessor.terminal_receipt),'POST_PREDECESSOR_CHANGED');
+    const chained=chain(r,pr,read(at(tx,'failed-closure/intent.json')).originals.state.value);
+    return {...chained,consumed_fence_count:(pr.consumed_fence_count??1)+1};
+  }
   if(j.schema_version!=='krm-web-only-g95-v1')return verifyS16FailedClosureTerminal(root,tx,j,options);
   const r=verifyG95FailedClosureTerminal(root,tx,j,options.testMode?{testMode:true,pins:options.g95Pins}:{}),prev=transactionPath(root,r.proof.predecessor.transaction_id);
   const pj=read(at(prev,'journal.json')),pr=verifyS16FailedClosureTerminal(root,prev,pj,options);
@@ -244,6 +253,13 @@ export function verifyFailedClosureTerminal(root,tx,j,options={}){
 }
 export function failedClosurePacket(root,id,options={}){
   const tx=transactionPath(root,id),j=read(at(tx,'journal.json'));
+  if(j.schema_version==='krm-release-data-v2'){
+    const r=verifyFailedClosureTerminal(root,tx,j,options);
+    const rows=['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
+      'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>reference(root,at(tx,p)));
+    for(const ref of [r.proof.apply_receipt,r.proof.rollback_receipt,r.proof.metadata,...r.proof.history])rows.push(ref);
+    return [...rows,...failedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
+  }
   if(j.schema_version!=='krm-web-only-g95-v1')return s16FailedClosurePacket(root,id,options);
   const r=verifyFailedClosureTerminal(root,tx,j,options);
   const rows=['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
@@ -251,6 +267,18 @@ export function failedClosurePacket(root,id,options={}){
   return [...rows,...s16FailedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
 }
 export function verifyFailedClosurePacket(packet,load,options={}){
+  const postPins=options.testMode?options.postPins:POST_PINS;
+  const postPrefix=postPins?'.local/ro-stack/krm-transactions/'+postPins.transaction+'/':null;
+  if(postPrefix&&packet.some(r=>(r.original_path??r.path)===postPrefix+'journal.json')){
+    check(new Set(packet.map(r=>r.original_path??r.path)).size===packet.length,'POST_PACKET_COLLISION');
+    const map=new Map(packet.map(r=>[r.original_path??r.path,r]));
+    const get=p=>{const ref=map.get(p);check(ref,'POST_PACKET_MISSING');return {ref,value:load(ref)}};
+    const root=path.resolve('.'),txRoot=transactionPath(root,postPins.transaction);
+    const r=verifyPostapplyData({root,txRoot,pins:postPins},get(postPrefix+'journal.json').value,p=>get(p).value,p=>get(p).ref.sha256);
+    const own=new Set(failedPostPaths(r,postPrefix));
+    const pr=verifyFailedClosurePacket(packet.filter(r=>!own.has(r.original_path??r.path)),load,options);
+    return {...chain(r,pr,get(postPrefix+'failed-closure/intent.json').value.originals.state.value),consumed_fence_count:(pr.consumed_fence_count??1)+1};
+  }
   const pins=options.testMode?options.g95Pins:livePins;
   const prefix='.local/ro-stack/krm-transactions/'+(pins?.transaction||livePins.transaction)+'/';
   if(!packet.some(r=>(r.original_path??r.path)===prefix+'journal.json'))return verifyS16FailedClosurePacket(packet,load,options);
@@ -267,5 +295,9 @@ export function consumedFailureCount(packet){
   if(!packet.length)return 0;
   const paths=new Set(packet.map(r=>r.original_path??r.path));
   const prefix='.local/ro-stack/krm-transactions/'+livePins.transaction+'/';
-  return paths.has(prefix+'journal.json')&&paths.has(prefix+'failed-closure/terminal.json')?2:1;
+  const post='.local/ro-stack/krm-transactions/'+POST_PINS.transaction+'/';
+  return paths.has(post+'journal.json')&&paths.has(post+'failed-closure/terminal.json')&&paths.has(prefix+'journal.json')?3:
+    paths.has(prefix+'journal.json')&&paths.has(prefix+'failed-closure/terminal.json')?2:1;
 }
+function failedPostPaths(r,prefix){return ['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
+  'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>prefix+p).concat([r.proof.apply_receipt.path,r.proof.rollback_receipt.path,r.proof.metadata.path,...r.proof.history.map(r=>r.path)]);}

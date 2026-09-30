@@ -18,9 +18,9 @@ const fp=()=>fixedExecutorIdentity(root).sha256;
 const put=(f,b)=>{fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,b);};
 const tree=r=>fs.readdirSync(r,{withFileTypes:true}).flatMap(e=>e.isDirectory()?tree(path.join(r,e.name)):[[path.join(r,e.name),hash(path.join(r,e.name))]]);
 const body=d=>{const {digest,...rest}=d;return rest;};
-export async function fixture(t){
+export async function fixture(t,baseFactory=webFixture){
   const profile={...G95,sha:'a'.repeat(40),ref:'refs/heads/v2-release-one',mode:V2_MODE,schema:RELEASE_SCHEMA,release_id:'V2_ONE'};
-  const f=await webFixture(t,profile);
+  const f=await baseFactory(t,profile);
   const configure=(releaseId,sha)=>{
     profile.sha=sha;profile.release_id=releaseId;profile.ref='refs/heads/'+releaseId;
     f.args.transactionId=releaseId;f.m.candidate_id=releaseId;f.m.candidate_commit=sha;f.m.web_git_sha=sha;f.m.canonical_branch=releaseId;
