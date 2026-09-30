@@ -1468,11 +1468,13 @@
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 10px;
-  width: 60px;
-  height: 14px;
+  /* Sprite feet sit 43px above the 160px frame bottom; the frame sits 12px
+   * above the slot and is scaled 0.98, so the feet land 54px above the slot. */
+  bottom: 46px;
+  width: 52px;
+  height: 13px;
   border-radius: 50%;
-  background: rgb(20 30 45 / 22%);
+  background: radial-gradient(closest-side, rgb(20 30 45 / 55%), rgb(20 30 45 / 30%) 55%, rgb(20 30 45 / 0%));
   transform: translateX(-50%);
 }
 
@@ -1626,6 +1628,11 @@
   }
   .ro-character-select-card .ro-character-single-slot .select-character-paperdoll {
     transform: translateX(-50%) scale(0.8);
+  }
+  .ro-character-select-card .ro-character-single-slot::after {
+    bottom: 40px;
+    width: 42px;
+    height: 11px;
   }
   .ro-character-select-card .ro-select-character-name,
   .ro-character-select-card .ro-select-character-meta,
