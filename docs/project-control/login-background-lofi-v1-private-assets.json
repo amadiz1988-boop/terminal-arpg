@@ -2,6 +2,16 @@
   "record": "LOGIN_BACKGROUND_LOFI_V1_PRIVATE_ASSETS",
   "file_count": 132,
   "total_bytes": 8521290,
+  "removed_untracked_backgrounds": {
+    "state": "REMOVED_FROM_PRODUCTION",
+    "git_tracked": false,
+    "loader_reference": "ops/ro-stack/dashboard/app.js setRandomLoginBackground",
+    "files": [
+      "public/ro/client/ui/original/login/t_login.jpg",
+      "public/ro/client/ui/login-background-01.png",
+      "public/ro/client/ui/login-background-02.png"
+    ]
+  },
   "files": [
     {
       "path": "public/ro/client/ui/login-background-lofi-01-tall-poring-1-patch.png",
