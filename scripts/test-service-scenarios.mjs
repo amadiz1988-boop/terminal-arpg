@@ -116,7 +116,7 @@ function fakeApi({ snapshot, refreshedSnapshot = snapshot, afterSnapshot, comman
     async login() { return { ok: true, status: 200, body: {} }; },
     async request(path, init = {}) {
       calls.push({ path, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null });
-      if (['/api/merchant', '/api/kafra', '/api/refine'].includes(path)) {
+      if (['/api/merchant', '/api/kafra', '/api/refine'].includes(path.split('?')[0])) {
         merchantReads += 1;
         const body = path === '/api/refine'
           ? merchantReads === 1 ? snapshot : merchantReads === 2 ? refreshedSnapshot : afterSnapshot
@@ -481,4 +481,21 @@ await test('every service scenario maps to a Native action', () => {
   assert.deepEqual(Object.keys(SERVICE_SCENARIOS).sort(), ['merchant-buy', 'merchant-sell', 'refine-item', 'storage-deposit', 'storage-entry', 'storage-withdraw']);
 });
 
+await test('Merchant BUY selects one server category and uses state-only readback',async()=>{
+  const api=fakeApi({snapshot,afterSnapshot,receipt});
+  const result=await executeServiceScenario({api,options:{...options,itemId:501},traceId:'bounded-buy',scenario:'merchant-buy',parityLoader:passParity});
+  assert.equal(result.result,'PASS',result.failReason);
+  const paths=api.calls.filter(c=>c.path.startsWith('/api/merchant')).map(c=>c.path);
+  assert.equal(paths[0],'/api/merchant?category=popular');
+  assert.ok(paths.slice(1).every(p=>p==='/api/merchant?view=state'));
+});
+await test('Merchant SELL dry-run uses state only; unknown BUY classification fails closed',async()=>{
+  const api=fakeApi({snapshot});
+  await executeServiceScenario({api,options:{...options,dryRun:true},traceId:'bounded-sell',scenario:'merchant-sell',parityLoader:passParity});
+  assert.ok(api.calls.some(c=>c.path==='/api/merchant?view=state'));
+  assert.ok(api.calls.filter(c=>c.path.startsWith('/api/merchant')).every(c=>c.path==='/api/merchant?view=state'));
+  const unknown=fakeApi({snapshot});
+  const result=await executeServiceScenario({api:unknown,options:{...options,itemId:999999},traceId:'unknown-buy',scenario:'merchant-buy',parityLoader:passParity});
+  assert.equal(result.result,'BLOCKED');assert.equal(unknown.calls.length,0);
+});
 console.log('SERVICE_SCENARIO_TEST_PASS checks=' + checks);

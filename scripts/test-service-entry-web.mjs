@@ -85,7 +85,7 @@ test('media first stays loading until authoritative arrival; 202 is never ready'
   gate.resolve();await run;assert.equal(f.session.state,'READY');
 });
 test('stale arrival after film does not mount',async()=>{
-  let reads=0;const f=fixture({request:path=>path==='/api/merchant'&&++reads>1?{...snapshot,map:'wrong'}:undefined});
+  let reads=0;const f=fixture({request:path=>path==='/api/merchant?view=state'&&++reads>1?{...snapshot,map:'wrong'}:undefined});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
   assert.equal(f.events.some(e=>e.state==='READY'),false);
 });
@@ -269,32 +269,27 @@ test('route integration isolates real Farm DOM and never selects hunt from servi
   assert.match(read('ops/ro-stack/dashboard/service-entry.css'),/service-entry-cinematic \{ position: fixed; z-index: 1250; inset: 0;/);
   for(const module of ['merchant-frozen-ui','refine-frozen-ui','kafra-surface'])assert.match(read(`ops/ro-stack/dashboard/${module}.mjs`),/registerServiceEntry/);
 });
-test('frozen CSS, media compositions, Task/Farm IA and combat presentation preserved from dispatch SHA',()=>{
-  const base='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
-  const old=p=>execFileSync('git',['show',`${base}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
-  // krm-frozen.css (refine glass stage), kafra-ui.css/kafraSurface (Jensen film) and styles.css (login lofi, Heimdall wide film):
-  // user-authorized restyles 2026-09-28/29, integrated in CI824 Successor10. Merchant/Refine surface markup stays frozen.
-  for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine']]){
-    const p=`ops/ro-stack/dashboard/${f}`,b=old(p);
-    // G8L42 binds the authoritative display name in the existing tag only.
-    // G8L-86 applies the Project Control Refine display name in the existing title slot only.
-    const a=read(p).replaceAll('\r\n','\n').replace("shop?.displayName??shop?.npcName??''", "shop?.npcName??''")
-      .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')");
-    assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
+test('accepted Login/Storage base, frozen styles, films, Refine and combat remain preserved',()=>{
+  const accepted='be5756c2637771e426cb5ea56ba815321301c708',historical='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
+  const old=(sha,p)=>execFileSync('git',['show',`${sha}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
+  for(const f of ['styles.css','krm-frozen.css','krm-frozen-shared.mjs','kafra-ui.css','index.html','refine-frozen-ui.mjs']) {
+    const p=`ops/ro-stack/dashboard/${f}`;
+    assert.equal(read(p).replaceAll('\r\n','\n'),old(accepted,p),f);
   }
-  const p='ops/ro-stack/dashboard/app.js';let current=read(p).replaceAll('\r\n','\n');
-  current=current.replace("  g8l_hub: '伊格德拉希爾(世界樹)',\n",'');
-  current=current.replace("const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);\nwindow.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;\nwindow.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});", "const $ = (s) => document.querySelector(s);")
-    .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;','');
-  // G8L25 explicitly replaces the combat transport identity seam. Check its
-  // frozen render tail separately, then compare every other app byte.
-  const original=old(p),start='function renderNativeCombatDelta(',end='function renderGameplayLogDelta(';
-  const currentRender=current.slice(current.indexOf(start),current.indexOf(end));
-  const oldRender=original.slice(original.indexOf(start),original.indexOf(end));
-  const frozenTail='    if (!shouldRenderPlayerLog(event.line)) continue;';
-  assert.equal(currentRender.slice(currentRender.indexOf(frozenTail)),oldRender.slice(oldRender.indexOf(frozenTail)));
-  current=current.replace(currentRender,oldRender).replace("  nativeCombatEventId = '0',\n  nativeCombatEventIds = new Set(),",'  nativeCombatEventId = 0,');
-  assert.equal(current,original);
+  const p='ops/ro-stack/dashboard/app.js';
+  const original=old(accepted,p),current=read(p).replaceAll('\r\n','\n');
+  const withoutHooks=current.replace(/  +if \(lastState\?\.character\?\.charId !== state.character\?\.charId\)\n  +window\.dispatchEvent\(new Event\('merchant-scope-reset'\)\);\n/g,'')
+    .replace("  window.dispatchEvent(new Event('merchant-scope-reset'));\n",'');
+  assert.equal(withoutHooks,original,'only the three Merchant scope reset hooks change app.js');
+  const combat=s=>s.slice(s.indexOf('function renderNativeCombatDelta('),s.indexOf('function renderGameplayLogDelta('));
+  const tail='    if (!shouldRenderPlayerLog(event.line)) continue;';
+  const before=combat(old(historical,p)),after=combat(current);
+  assert.equal(after.slice(after.indexOf(tail)),before.slice(before.indexOf(tail)));
+});
+test('Merchant arrival and post-film validation request state only',async()=>{
+  const f=fixture();await f.session.enter('MERCHANT',7,async()=> 'ended');
+  const paths=f.requests.map(r=>r.path).filter(p=>p.startsWith('/api/merchant'));
+  assert.ok(paths.length>=2);assert.ok(paths.every(p=>p==='/api/merchant?view=state'));
 });
 test('existing API admission handles service_enter before generic NPC payload path',()=>{
   const source=read('ops/ro-stack/dashboard.mjs');

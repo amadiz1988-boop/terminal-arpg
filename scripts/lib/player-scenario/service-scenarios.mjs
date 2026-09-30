@@ -4,6 +4,7 @@
 // builds its own payload. Contracts load dynamically so a branch without one reports
 // BLOCKED instead of failing to load. Dry-run never dispatches; mutation needs --execute.
 import { randomUUID } from 'node:crypto';
+import { merchantCategoryForItem } from '../../../ops/ro-stack/merchant-category-projection.mjs';
 import { loadParity, PARITY } from './command-contract-parity.mjs';
 import { executeStorageEntry, executeStorageTransfer } from './storage-scenarios.mjs';
 import {
@@ -112,7 +113,13 @@ const refineResourcesUnchanged = (before, after, plan, payload) => Boolean(
 export const SERVICE_ADAPTERS = Object.freeze({
   MERCHANT: {
     contract: 'merchant',
-    snapshotPath: '/api/merchant',
+    snapshotPath: '/api/merchant?view=state',
+    selectionPath(spec, options) {
+      if (spec.operation === 'SELL') return this.snapshotPath;
+      const category = options.itemId == null ? 'popular' : merchantCategoryForItem(options.itemId);
+      if (!category) throw Error('MERCHANT_CATEGORY_MAPPING_MISSING');
+      return `/api/merchant?category=${category}`;
+    },
     plan(contract, snapshot, spec, options, commandId) {
       for (const shop of snapshot.shops ?? []) {
         const rows = spec.operation === 'BUY' ? shop.buy : shop.sell;
@@ -231,7 +238,10 @@ async function executeWithContract({ api, options, spec, base, parity, contractL
   catch { return finish(base, steps, { blocked: true, failReason: spec.kind + '_CONTRACT_UNAVAILABLE' }); }
   const login = await api.login();
   if (!login.ok) return finish(base, steps, { blocked: true, failReason: login.body?.error ?? 'AUTH_FAILED' });
-  const beforeResponse = await api.request(adapter.snapshotPath);
+  let selectionPath;
+  try { selectionPath = adapter.selectionPath?.(spec, options) ?? adapter.snapshotPath; }
+  catch (error) { return finish(base, steps, { blocked: true, failReason: error.message }); }
+  const beforeResponse = await api.request(selectionPath);
   const before = beforeResponse.body ?? {};
   steps.api = transition(STEP_NAMES.api, beforeResponse.ok,
     beforeResponse.ok ? null : before.error ?? 'snapshot_http_' + beforeResponse.status, { httpStatus: beforeResponse.status });

@@ -2,7 +2,7 @@ import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
 import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,displayItem} from './krm-frozen-shared.mjs';
 
-// The frozen shopSurface composition. Only data, command and status binding differ.
+// Preserve the existing shop, film and bag composition; G8L90 adds category controls.
 export function merchantSurface(controller) {
   const scene=create('div','town-service-scene shop-scene');
   const film=merchantFilm();scene.append(film,film.voice,forgeSoundToggle(film,'商人聲'));
@@ -12,6 +12,7 @@ export function merchantSurface(controller) {
   const quantities=new Map(),bag=[];let mode='buy',shop=null,lastSnapshot=null,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const rows=()=>mode==='buy'?shop?.buy??[]:shop?.sell??[];
   const pending=()=>controller.busy||Boolean(controller.pending);
+  const loading=()=>controller.stateLoading||controller.categoryLoading;
   const sum=()=>rows().reduce((n,row)=>n+(quantities.get(row)||0)*row.unitPrice,0);
   const updateTotal=()=>{total.textContent=zeny(sum());};
   const foot=create('div','town-service-foot'),confirm=create('button','primary','確定');confirm.type='button';
@@ -28,9 +29,9 @@ export function merchantSurface(controller) {
   },()=>mode==='sell'?'雙擊選擇販賣數量':'道具');
   const paintRows=()=>{
     list.replaceChildren(...rows().map(row=>{
-      const item=displayItem(row),line=create('label','town-service-trade-row'),qty=create('input');
+      const item={...displayItem(row),...(row.name?{name:row.name}:{}),...(row.icon?{icon:row.icon}:{})},line=create('label','town-service-trade-row'),qty=create('input');
       qty.type='number';qty.dataset.itemId=String(row.itemId);qty.dataset.index=String(row.inventoryIndex??'');
-      qty.min='0';qty.max=String(mode==='buy'?row.maxQuantityPerCommand:row.amount);qty.value=String(quantities.get(row)||0);qty.inputMode='numeric';qty.disabled=pending();
+      qty.min='0';qty.max=String(mode==='buy'?row.maxQuantityPerCommand:row.amount);qty.value=String(quantities.get(row)||0);qty.inputMode='numeric';qty.disabled=pending()||loading();
       qty.setAttribute('aria-label',`${item.name} 數量`);
       qty.addEventListener('input',()=>{
         const n=Math.max(0,Math.min(Number(qty.max),Math.floor(Number(qty.value)||0)));
@@ -42,8 +43,12 @@ export function merchantSurface(controller) {
       return line;
     }));updateTotal();bagWindow.render();bagWindow.frame.querySelector('.town-service-foot').textContent=`道具 ${bag.length} 種`;
   };
-  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;quantities.clear();paintRows();});
-  frame.append(tabbar,list,foot,notice);scene.append(frame,bagWindow.frame);
+  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?'':'none';quantities.clear();paintRows();});
+  const categories=create('div','ro-subtabs');categories.setAttribute('aria-label','商品分類');
+  categories.style.flexShrink='0';categories.style.maxWidth='100%';
+  const retry=create('button','','重試分類');retry.type='button';retry.hidden=true;
+  retry.addEventListener('click',()=>void (controller.scopeKey?controller.selectCategory(controller.category):controller.refresh()).catch(()=>{}));
+  frame.append(tabbar,categories,list,foot,notice,retry);scene.append(frame,bagWindow.frame);
   const labels={SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'伺服器已確認，資料已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請關閉後重新開啟以核對原交易'};
   scene.render=(state,snapshot,detail)=>{
     scene.dataset.state=state;
@@ -54,15 +59,26 @@ export function merchantSurface(controller) {
     wallet.textContent=snapshot?.consistent?`持有 ${zeny(snapshot.zeny)}`:'讀取中';
     notice.textContent=labels[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${detail}`;
+    if(controller.categoryLoading)notice.textContent='讀取商品分類中';
+    if(controller.categoryError)notice.textContent=`商品分類讀取失敗：${controller.categoryError}`;
+    retry.hidden=!controller.categoryError;retry.disabled=pending()||loading();
     if(!snapshot?.consistent)notice.textContent=snapshot?.reason||'等待商店資料';
     else if(!shop)notice.textContent=snapshot.shops?.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
-    confirm.disabled=pending()||!shop;
+    confirm.disabled=pending()||loading()||Boolean(controller.categoryError)||!shop;
     for(const t of tabbar.children)t.disabled=pending();
+    categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?'':'none';
+    categories.replaceChildren(...(snapshot?.categories??[]).map(category=>{
+      const button=create('button',controller.category===category.id?'active':'',`${category.label} (${category.count})`);button.type='button';
+      button.dataset.category=category.id;button.setAttribute('aria-pressed',String(controller.category===category.id));
+      button.disabled=pending()||controller.stateLoading;
+      button.addEventListener('click',()=>{quantities.clear();updateTotal();void controller.selectCategory(category.id);});
+      return button;
+    }));
     if(state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;merchantCheer(film);}
     paintRows();
   };
   confirm.addEventListener('click',()=>{
-    if(pending()||!shop)return;
+    if(pending()||loading()||controller.categoryError||!shop)return;
     const selected=rows().filter(row=>(quantities.get(row)||0)>0);
     if(selected.length!==1){notice.textContent='每次請選擇一項商品；數量可調整。';return;}
     void controller.submit(shop,selected[0],mode==='buy'?'BUY':'SELL',quantities.get(selected[0])).catch(e=>notice.textContent=e.message);
@@ -73,9 +89,10 @@ export function merchantSurface(controller) {
 export function mountMerchant(){
   let scene=null;
   const controller=new MerchantController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
-  registerServiceEntry('MERCHANT', {close:closeSurface, mount:({host,snapshot,isCurrent})=>{
+  window.addEventListener('merchant-scope-reset',()=>controller.reset());
+  registerServiceEntry('MERCHANT', {close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent})=>{
     if(!isCurrent())return;
-    controller.snapshot=snapshot; scene=merchantSurface(controller);openSurface(scene,host);
+    controller.applyState(snapshot); scene=merchantSurface(controller);openSurface(scene,host);
     void controller.resume().catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});
   }});
 }

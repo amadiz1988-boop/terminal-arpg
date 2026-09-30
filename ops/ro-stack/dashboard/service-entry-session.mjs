@@ -130,7 +130,7 @@ export class ServiceEntrySession {
         }
         if (command.status === 'CONFIRMED') {
           terminalConfirmed = true;
-          const readback = () => Promise.all([this.request(`/api/${serviceKind.toLowerCase()}`),
+          const readback = () => Promise.all([this.request(`/api/${serviceKind.toLowerCase()}${serviceKind === 'MERCHANT' ? '?view=state' : ''}`),
             this.request(`/api/ro/agents/${charId}/controller`)]);
           const [snapshot, controller] = await readback();
           if (!current()) return false;

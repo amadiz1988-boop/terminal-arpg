@@ -1,16 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { MERCHANT_CATEGORIES, projectMerchantCategory, merchantSessionScope } from '../ops/ro-stack/merchant-category-projection.mjs';
 
-const mapping = JSON.parse(readFileSync(new URL('../ops/ro-stack/merchant-category-map.json', import.meta.url)));
-export function categoryFixture() {
-  return { charId: 150105, map: 'g8l_hub', revision: 20, inventoryGeneration: 10,
-    zeny: 1000, inventory: [], consistent: true, available: true,
-    shops: [{ npcName: 'G8L_HubMerchant', targetMap: 'g8l_hub', shopType: 'NORMAL_ZENY',
-      buy: Object.keys(mapping.items).map(Number).map(itemId => ({ itemId, unitPrice: itemId, maxQuantityPerCommand: 30000 })),
-      sell: [] }] };
-}
+import { mapping, categoryFixture } from './fixtures/merchant-category.mjs';
 const options = query => ({ accountId: 2000163, sessionScope: 'test-session', params: new URLSearchParams(query) });
 test('348 Native offers yield exactly popular8, nine counts and state-only zero BUY', () => {
   const native = categoryFixture(), before = structuredClone(native);
@@ -65,4 +57,17 @@ test('opaque session scope is stable per token and isolated across login session
   assert.notEqual(merchantSessionScope('a'), merchantSessionScope('b'));
   assert.match(merchantSessionScope('a'), /^[a-f0-9]{64}$/);
   assert.throws(() => merchantSessionScope(''), /login_required/);
+});
+
+test('visible names and icon content invalidate cache; unrelated index timestamps do not', () => {
+  let name='admitted item', iconHash='a'.repeat(64), indexVersion='first';
+  const opts={...options('category=popular'),resolveMetadata:id=>({name,version:indexVersion,
+    asset:{webPath:`/ro/items/${id}.png`,outputSha256:iconHash}})};
+  const source=categoryFixture(), first=projectMerchantCategory(source,opts);
+  assert.equal(first.shops[0].buy.length,8);assert.equal(first.shops[0].buy[0].name,name);
+  indexVersion='updated-mtime';assert.equal(projectMerchantCategory(source,opts).contentVersion,first.contentVersion);
+  name='changed admitted name';assert.notEqual(projectMerchantCategory(source,opts).contentVersion,first.contentVersion);
+  name='admitted item';iconHash='b'.repeat(64);assert.notEqual(projectMerchantCategory(source,opts).contentVersion,first.contentVersion);
+  const state=projectMerchantCategory(source,{...opts,params:new URLSearchParams('view=state')});
+  assert.equal(state.shops[0].buy.length,0);assert.equal(JSON.stringify(state).includes(name),false);
 });

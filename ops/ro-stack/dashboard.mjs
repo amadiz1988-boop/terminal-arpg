@@ -11172,7 +11172,7 @@ async function handleDashboardRequest(request, response) {
       try {
         return json(response, 200, projectMerchantCategory(await readMerchantSnapshot(account), {
           accountId: Number(account.accountId), sessionScope: merchantSessionScope(cookie(request, 'ro_session')),
-          params: url.searchParams,
+          params: url.searchParams, resolveMetadata: resolveItemAsset,
         }));
       } catch (error) {
         if (error.status) throw new HttpError(error.status, error.message);

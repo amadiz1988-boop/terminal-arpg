@@ -8820,6 +8820,8 @@ async function refreshOnce(full, latencyTrace = null) {
         { latencyTrace },
       ),
       state = mergeDashboardState(lastState, incoming, 'state-poll');
+    if (lastState?.character?.charId !== state.character?.charId)
+      window.dispatchEvent(new Event('merchant-scope-reset'));
     lastState = state;
     applyCombatStreamState(state.combatStream);
     if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
@@ -8924,6 +8926,8 @@ function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
     throw new Error('最小遊戲狀態尚未就緒');
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
+  if (lastState?.character?.charId !== state.character?.charId)
+    window.dispatchEvent(new Event('merchant-scope-reset'));
   lastState = state;
   applyCombatStreamState(state.combatStream);
   sessionStartedAt = state.startedAt;
@@ -10242,6 +10246,7 @@ $('#emotionPalette').onclick = async (event) => {
   }
 };
 $('#logout').onclick = async () => {
+  window.dispatchEvent(new Event('merchant-scope-reset'));
   closeCombatStream();
   await reportWebPresence(ObservationInterest.NO_WEB);
   await api('/api/account', { method: 'DELETE' });

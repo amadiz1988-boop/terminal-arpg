@@ -95,7 +95,7 @@ test('double click posts once and waits for final receipt and readback', async (
     wait: async () => {}, update: (state) => events.push(state),
     request: async (path, options) => {
       if (options?.method === 'POST') { posts += 1; await postPending; return { command: { status: 'QUEUED' } }; }
-      if (path === '/api/merchant') return after;
+      if (path === '/api/merchant?view=state') return after;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
@@ -147,7 +147,7 @@ test('confirmed receipt without matching readback remains uncertain with same ID
   const controller = new MerchantController({ storage: saved, newId: () => commandId,
     wait: async () => {}, request: async (path, options) => {
       if (options?.method === 'POST') return { command: { status: 'QUEUED' } };
-      if (path === '/api/merchant') return snapshot;
+      if (path === '/api/merchant?view=state') return snapshot;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
@@ -164,7 +164,7 @@ test('reload resumes pending identity by GET without replaying POST', async () =
   const controller = new MerchantController({ storage: saved, wait: async () => {},
     request: async (path, options) => {
       if (options?.method === 'POST') { posts += 1; throw new Error('unexpected POST'); }
-      if (path === '/api/merchant') return after;
+      if (path === '/api/merchant?view=state') return after;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   await controller.resume();
