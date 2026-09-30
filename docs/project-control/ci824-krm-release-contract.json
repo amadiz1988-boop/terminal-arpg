@@ -3,16 +3,16 @@
   "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
   "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
   "owner": "F｜M1 KRM Service Release",
-  "tooling_ref": "refs/heads/codex/refine-fixture-tooling-v1",
+  "tooling_ref": "refs/heads/codex/g8l92-successor-tooling-v2",
   "web": {
     "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
-    "release_ref": "refs/heads/codex/login-lofi-integrated",
-    "accepted_source_sha": "c8232daf7809d90a7147fd5ebaa2d4a8fd47f5c6"
+    "release_ref": "refs/heads/codex/g8l92-storage-integrated",
+    "accepted_source_sha": "be5756c2637771e426cb5ea56ba815321301c708"
   },
   "native": {
     "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
-    "release_ref": "refs/heads/codex/ci824-successor10-native",
-    "accepted_source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+    "release_ref": "refs/heads/codex/g8l92-storage-native",
+    "accepted_source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
     "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
   },
   "baseline": {
@@ -1482,7 +1482,7 @@
   },
   "rollover": {
     "schema_version": "krm-rollover-authority-v1",
-    "authorization": "CI824_LOGIN_BACKGROUND_LOFI_V1",
+    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1_G8L92_STORAGE",
     "predecessor": {
       "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260929_12",
       "bundle_sha256": "ADC81F7926E77F88C60235AB48B388E648EAFA0E74CED17092F926F3634A6CD0",
@@ -1495,7 +1495,59 @@
       },
       "journal_sha256": "441880B8E7B6655DB6F1836C3C62E0463F227DB563F8D909D9091EC9DC4892D3",
       "terminal": "FINALIZED",
-      "final_receipt_sha256": "A32FD443CD89FC21CC0583775D8EF79F07F43F06EF77299B9EEFE2E45C531060"
+      "final_receipt_sha256": "A32FD443CD89FC21CC0583775D8EF79F07F43F06EF77299B9EEFE2E45C531060",
+      "web_overlays": [
+        {
+          "transaction_id": "CI824_WEB_LOGIN_SELECT_20260930_15",
+          "final_receipt_sha256": "CE76E93E23F88E867746E5D12FAD766E25C4AA43B59F17FA262F5AD258AB8781",
+          "live_amendment": {
+            "schema_version": "krm-web-overlay-live-amendment-v1",
+            "record": "LOGIN_SELECT_LIVE_CANONICAL",
+            "overlay_transaction_id": "CI824_WEB_LOGIN_SELECT_20260930_15",
+            "live_canonical_sha": "86430f46d8ca3623af22688beeccb2277c2cf7f5",
+            "live_canonical_ref": "refs/heads/codex/login-select-live-canonical",
+            "materialization": "PRODUCTION_BYTES_CRLF; GIT_SOURCE_LF; LF_NORMALIZED_EQUAL",
+            "files": [
+              {
+                "path": "ops/ro-stack/dashboard/app.js",
+                "sha256": "CCD80AE70F8D20A54D1D6CA35096201ED0DCEB2D4FE63BCCD9D4A8F36BA1E476",
+                "receipt_sha256": "003583E8C27EA549D27684D28325E23F23830D12EAFC038B208CC1618A45830F",
+                "source_lf_sha256": "D80D11FB5FA56433E24B005B231F7730F27D19A32AFF778CD69CEDCA402DAC21"
+              },
+              {
+                "path": "ops/ro-stack/dashboard/index.html",
+                "sha256": "C443363E779AD6E936FE728D5BA042D5EF35C20B91BA345A7FDDE068BB1BB796",
+                "receipt_sha256": "77B117B613CF4C4079770020BCF0BE0D2119BA83BC171B08A2C643761AFB0A62",
+                "source_lf_sha256": "0989388C24F2F1E5E9DA3FCEC09AA207565D3A7019C40724FCEE1BE7F95F7794"
+              },
+              {
+                "path": "ops/ro-stack/dashboard/ro-ui-kit.css",
+                "sha256": "F17B18BC75B2AA4E0C8AAD60DF8AE447DA96C1DEE44A62FE3AEEE806393822CC",
+                "receipt_sha256": "25F1470DA4186E85B4D7CB8A8E45E4F3F9331B602ECBE3CDC538EC1DBFB745F3",
+                "source_lf_sha256": "3F13F4E0AAA3D52F71ED144FEC3F1C5CA7B1306F82099DC6B9150106BDFAEB80"
+              },
+              {
+                "path": "ops/ro-stack/dashboard/styles.css",
+                "sha256": "038C3118B443FC6561AEE94BCF9062B73DA340A50C7B1DE9A1E8A5785EFF3525",
+                "receipt_sha256": "AEA4EC1BC83EDE9CA7A771AAECAB0FF70ABABCCFCB63AC8B2582128D535874A7",
+                "source_lf_sha256": "CFBB8FB18E861AB1099CD2C9E9E6D39AC5607A32829EDFA928D5C5B662B547F8"
+              }
+            ],
+            "removed": [
+              {
+                "path": "public/ro/client/ui/original/login/t_login.jpg",
+                "predecessor_sha256": "68B999EEAF42555A4FE1E889F3DD779D0F32E63464FCDAAC6A93BCFCF971E3C8"
+              }
+            ],
+            "untracked_removed": [
+              "public/ro/client/ui/login-background-01.png",
+              "public/ro/client/ui/login-background-02.png"
+            ],
+            "login_select_ui_status": "PRODUCTION_CANONICAL",
+            "old_login_select_ui_overwrite": "FORBIDDEN"
+          }
+        }
+      ]
     },
     "config": {
       "path": "ops/ro-stack/stack.config.psd1",
@@ -1744,8 +1796,8 @@
   "native_build": {
     "schema_version": 1,
     "profile": "NATIVE_SOURCE_DIRECT_PASS",
-    "source_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
-    "release_ref": "refs/heads/codex/ci824-successor10-native",
+    "source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
+    "release_ref": "refs/heads/codex/g8l92-storage-native",
     "restart_contract": {
       "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
       "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25",
@@ -1908,7 +1960,7 @@
           "src/map/m1_acceptance_fixture.hpp"
         ],
         "output": "refine-fixture",
-        "pass_marker": "REFINE_FIXTURE_NATIVE checks=49 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "pass_marker": "REFINE_FIXTURE_NATIVE checks=69 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
         "artifacts": [
           "result.json",
           "tests.log",
@@ -1939,6 +1991,28 @@
           "compile.cmd",
           "public-chat-extracted.cpp",
           "public-chat-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-storage-fixture.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-storage-fixture.py",
+          "tools/pa-command-contract/test-storage-fixture.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/m1_acceptance_fixture.hpp"
+        ],
+        "output": "storage-fixture",
+        "pass_marker": "STORAGE_FIXTURE_NATIVE_TEST_PASS checks=42",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "storage-fixture-extracted.cpp",
+          "storage-fixture-test.exe",
           "test.obj"
         ]
       }
