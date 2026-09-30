@@ -543,15 +543,70 @@ async function recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable
     prior_stages_replayed:false,lease_released:false,production_drift:'OPEN',...fence(ctx)};
 }
 
+// Canonical cleanup for a rollover that wrote only its handoff intent and then
+// died: no journal, no committed shared cut, and a dead executor claim. The
+// intent and claim are preserved under cancelled/ with a durable receipt; the
+// transaction can never resume. Production state, lease and pending are read only.
+const CANCEL_PROGRESS=['journal.json','handoff.complete.json','initialization.json','rollback.json',
+  'final-receipt.json','closed.json','lease-released.json'];
+export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testMode=false,execute=false}) {
+  root=assertRoot(root,testMode);check(owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
+  const txRoot=transactionPath(root,transactionId),receiptFile=at(txRoot,'cancelled.json');
+  const moved={intent:['handoff.intent.json','cancelled/handoff.intent.json'],claim:['executor.lock.json','cancelled/executor.lock.json']};
+  if(exists(receiptFile)) {
+    // Resume an interrupted cancellation: only the recorded moves may finish.
+    const r=read(receiptFile);
+    check(r.schema_version==='krm-handoff-cancel-v1' && r.transaction_id===transactionId,'KRM_CANCEL_RECEIPT_INVALID');
+    if(!execute)return {result:'ALREADY_CANCELLED',receipt:reference(root,receiptFile)};
+    for(const [key,[from,to]] of Object.entries(moved)) {
+      const ref=r[key];if(!ref)continue;
+      if(exists(at(txRoot,from))){check(sameHash(hash(at(txRoot,from)),ref.sha256),'KRM_CANCEL_EVIDENCE_CHANGED');
+        fs.mkdirSync(at(txRoot,'cancelled'),{recursive:true});fs.renameSync(at(txRoot,from),at(txRoot,to));}
+      check(sameHash(hash(at(txRoot,to)),ref.sha256),'KRM_CANCEL_EVIDENCE_CHANGED');
+    }
+    return {result:'ALREADY_CANCELLED',receipt:reference(root,receiptFile),production_touched:false};
+  }
+  const intentFile=at(txRoot,moved.intent[0]),lockFile=at(txRoot,moved.claim[0]);
+  check(exists(intentFile),'KRM_CANCEL_NO_HANDOFF_INTENT');
+  for(const name of CANCEL_PROGRESS)check(!exists(at(txRoot,name)),'KRM_CANCEL_TRANSACTION_PROGRESSED:'+name);
+  const intent=read(intentFile);
+  check(intent.schema_version==='krm-rollover-handoff-v1' && intent.transaction_id===transactionId &&
+    intent.owner_task_id===KRM.owner && intent.next?.lease,'KRM_CANCEL_INTENT_INVALID');
+  let claim=null;
+  if(exists(lockFile)) {
+    claim=read(lockFile);check(claim.transaction_id===transactionId,'KRM_EXECUTOR_LOCK_INVALID');
+    let alive=true;try{process.kill(claim.pid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
+    check(!alive,'KRM_EXECUTOR_BUSY');
+  }
+  // Not one of the intent's durable cuts may be visible in shared records.
+  const lease=exists(at(root,KRM_LEASE))?read(at(root,KRM_LEASE)):null,pending=exists(at(root,KRM_PENDING))?read(at(root,KRM_PENDING)):null;
+  const state=read(at(root,STATE));
+  check(lease?.transaction_id!==transactionId && pending?.transaction_id!==transactionId && !equal(lease,intent.next.lease) &&
+    state.pending_krm_transaction!==transactionId && state.current_deploy_id!==transactionId &&
+    !String(state.last_deploy_receipt||'').includes('/'+transactionId+'/'),'KRM_CANCEL_HANDOFF_COMMITTED');
+  const receipt={schema_version:'krm-handoff-cancel-v1',transaction_id:transactionId,owner_task_id:KRM.owner,
+    disposition:'CANCELLED_ABANDONED_HANDOFF',intent:reference(root,intentFile),claim:claim?reference(root,lockFile):null,
+    claim_pid_alive:false,committed_cuts:0,shared_state:reference(root,at(root,STATE)),
+    shared_lease_transaction:lease?.transaction_id??null,shared_pending_transaction:pending?.transaction_id??null,
+    production_touched:false,evidence_moved_to:'cancelled/',cancelled_at:now()};
+  if(!execute)return {result:'CANCEL_ELIGIBLE',...receipt};
+  writeNew(receiptFile,receipt);
+  fs.mkdirSync(at(txRoot,'cancelled'),{recursive:true});
+  for(const [key,[from,to]] of Object.entries(moved))if(receipt[key])fs.renameSync(at(txRoot,from),at(txRoot,to));
+  return {result:'CANCELLED',receipt:reference(root,receiptFile),production_touched:false};
+}
+
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
   failureSha256,readiness}={}) {
   if(action==='abort')return executeKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,readiness},{lock});
   if(action==='abort-reconcile')return reconcileKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,
     fence:expectedFence,proofFile,proofSha256,failureSha256,readiness},{lock});
+  if(action==='cancel-handoff')return cancelAbandonedHandoff({root,transactionId,owner,testMode,execute:true});
   check(['apply','upgrade','rollover','resume','finalize','recover-runtime','recover-web'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
   check(!afterDurable || testMode,'KRM_FAULT_INJECTION_TEST_ONLY');
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
+  check(!exists(at(txRoot,'cancelled.json')),'KRM_TRANSACTION_CANCELLED');
   let ctx;
   if(action==='rollover' || exists(at(txRoot,'handoff.intent.json')) &&
     (!exists(at(txRoot,'journal.json')) || read(at(txRoot,'journal.json')).status==='HANDOFF')) {
@@ -863,6 +918,7 @@ async function main() {
   if(args.action==='abort-precheck')return precheckKrmAbort({...common,expectedRevision:Number(args.revision),leaseId:args['lease-id'],fence:Number(args.fence)});
   if(args.action==='abort-reconcile-precheck')return precheckKrmAbortReconcile({...common,expectedRevision:Number(args.revision),
     leaseId:args['lease-id'],fence:Number(args.fence),failureSha256:args['failure-sha256']});
+  if(args.action==='cancel-handoff-precheck')return cancelAbandonedHandoff({...common,execute:false});
   check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
   return executeKrm({...common,action:args.action,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],
     acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],

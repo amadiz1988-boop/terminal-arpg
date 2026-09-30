@@ -164,6 +164,11 @@ test('abandoned foreign handoff intent rejects until canonically cleaned',async 
   const f=await compositeFixture(t);
   writeNew(at(f.root,'.local/ro-stack/krm-transactions/ABANDONED_S14/handoff.intent.json'),{transaction_id:'ABANDONED_S14'});
   await rejects(f,/KRM_COMPOSITE_FOREIGN_HANDOFF_INTENT/);
+  // After canonical cancellation the evidence lives under cancelled/ and no longer blocks.
+  const s14='.local/ro-stack/krm-transactions/ABANDONED_S14/';
+  fs.mkdirSync(at(f.root,s14+'cancelled'));fs.renameSync(at(f.root,s14+'handoff.intent.json'),at(f.root,s14+'cancelled/handoff.intent.json'));
+  writeNew(at(f.root,s14+'cancelled.json'),{schema_version:'krm-handoff-cancel-v1',transaction_id:'ABANDONED_S14'});
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).fencing_generation,f.baseFence+2);
 });
 
 test('missing Web deploy receipt rejects at admission',async t=>{
