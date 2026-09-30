@@ -10,6 +10,7 @@ import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic
   predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease,
   webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence } from './krm-executor-contract.mjs';
 
+import {releaseReceiptIdentity} from './krm-v2-authority.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 
 const exists=fs.existsSync;
@@ -55,12 +56,15 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       fencing_generation:generation+1,predecessor_transaction_id:p.transaction_id,
       web_deploy_git_sha:bundle.release.web_sha,native_deploy_git_sha:bundle.release.native_sha,asset_git_sha:bundle.release.asset_sha,
       config_identity_sha256:bundle.config_identity_sha256,admission_manifest_sha256:bundle.manifest.sha256,
-      manifest_digest:opened.manifest.manifest_digest};
+      manifest_digest:opened.manifest.manifest_digest,...(args.v2ReleaseData?releaseReceiptIdentity(args.v2ReleaseData):{})};
     const binding={transaction_id:transactionId,lease_id:lease.lease_id,owner_task_id:KRM.owner,bundle_sha256:bundleHash,
       fencing_generation:lease.fencing_generation,config_identity_sha256:bundle.config_identity_sha256};
     const next={lease,pending:{schema_version:'krm-successor-pending-v1',...binding,release:identities()},
       state:{...original.state,drift_reason:'KRM_SUCCESSOR_PENDING',pending_krm_transaction:transactionId,deployment_lease:'ACTIVE',fencing_generation:lease.fencing_generation,
-        config_identity_sha256:bundle.config_identity_sha256,...(terminal?{production_drift:'OPEN'}:{})}};
+        config_identity_sha256:bundle.config_identity_sha256,...(terminal?{production_drift:'OPEN'}:{}),
+        ...(args.v2ReleaseData?{last_successful_product_version:original.state.last_successful_product_version||args.v2ReleaseData.predecessor.product,
+          latest_deployment_transaction_state:{transaction_id:transactionId,fence:lease.fencing_generation,
+            journal_path:path.relative(root,at(txRoot,'journal.json')).replaceAll('\\','/')}}:{})}};
     const ctx={root,txRoot,transactionId,testMode,preflightOnly:true,...opened,bundleHash,lease};
     const optional=file=>exists(at(root,file))?read(at(root,file)):null;
     const shared=()=>({lease:optional(KRM_LEASE),pending:optional(KRM_PENDING),state:read(at(root,STATE))});
@@ -119,6 +123,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     const before=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(before,nativeRecovery.value,root,bundle);
     for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
+    if(args.v2ReleaseData){const vf=at(txRoot,'release-data.json');if(exists(vf))check(equal(read(vf),args.v2ReleaseData),'V2_RELEASE_CHANGED');else writeNew(vf,args.v2ReleaseData);}
     if(!prior)writeNew(intentFile,{schema_version:'krm-rollover-handoff-v1',...binding,predecessor:p.transaction_id,
       bundle_file:path.resolve(bundleFile),original,next,created_at:now()});
     await durable(afterDurable,'intent',ctx);

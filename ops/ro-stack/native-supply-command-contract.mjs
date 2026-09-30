@@ -197,6 +197,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const argv = process.argv.slice(2);
     const args = Object.fromEntries(argv.flatMap((item, i) => item.startsWith('--') ? [[item.slice(2), argv[i + 1]]] : []));
+    need(args.action === 'dry-run', 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     need(['dry-run', 'deploy'].includes(args.action) && args.prod && args.native, 'ARGUMENTS_REQUIRED');
     const scope = args.scope ?? 'supply-command';
     need(['supply-command', 'start-farm-service'].includes(scope), 'CONTRACT_SCOPE_INVALID');

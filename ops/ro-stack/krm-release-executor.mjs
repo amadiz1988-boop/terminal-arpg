@@ -23,6 +23,7 @@ import {isSuccessor16Recovery,verifyS16Continuity,assertS16NativeNotStarted,veri
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 
+import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority} from './krm-v2-authority.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
 const otherLocks=['first-github-first-promotion.pending.json','post-debt-successor.pending.json',
@@ -127,6 +128,13 @@ function context(root,transactionId,testMode) {
       sameHash(complete.config_identity_sha256,opened.bundle.config_identity_sha256),'KRM_HANDOFF_BINDING_CHANGED');
   }
   const ctx={root,txRoot,transactionId,testMode,bundleHash:j.bundle_sha256,...opened,lease:j.lease};
+  if(!testMode||exists(at(txRoot,'release-data.json'))){
+    const d=validateCutover(read(at(txRoot,'release-data.json')));if(!testMode)canonicalLiveAuthority(d);
+    assertBundleRelease(d,opened.bundle,j.bundle_sha256,opened.manifest,opened.bundleRoot);
+    check(d.release_id===transactionId&&d.owner_task_id===j.owner_task_id&&
+      j.lease.release_manifest_digest===d.digest&&j.lease.executor_sha===d.cutover.executor_exact_sha,'V2_SEALED_IDENTITY_CHANGED');
+    ctx.v2ReleaseData=d;
+  }
   ctx.assertOwned=()=>own(ctx);
   ctx.assertReadOwned=()=>{
     const current=journal(ctx),state=read(at(root,STATE));
@@ -173,7 +181,7 @@ async function prepare(ctx,a) {
   save(ctx,{...j,status:'READY',rollback:reference(root,backupFile)});ctx.assertOwned();
 }
 
-async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable},adapterFactory) {
+async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable,v2ReleaseData},adapterFactory) {
   root=assertRoot(root,testMode);const txRoot=transactionPath(root,transactionId);
   const initFile=at(txRoot,'initialization.json'),existing=exists(initFile)?read(initFile):null;
   if(existing) {
@@ -192,7 +200,8 @@ async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterD
     owner_task_id:KRM.owner,owner_window:KRM.owner,status:'ACTIVE',promotion_mode:KRM.mode,
     generation:'KRM_SUCCESSOR',bundle_sha256:bundleSha256,web_deploy_git_sha:bundle.release.web_sha,
     native_deploy_git_sha:bundle.release.native_sha,asset_git_sha:bundle.release.asset_sha,
-    admission_manifest_sha256:bundle.manifest.sha256,manifest_digest:opened.manifest.manifest_digest,acquired_at:now()};
+    admission_manifest_sha256:bundle.manifest.sha256,manifest_digest:opened.manifest.manifest_digest,acquired_at:now(),
+    ...(v2ReleaseData?releaseReceiptIdentity(v2ReleaseData):{})};
   const temporary={root,txRoot,transactionId,testMode,preflightOnly:true,bundleHash:bundleSha256,...opened,lease};
   temporary.assertOwned=()=>{throw Error('KRM_PREFLIGHT_IS_READ_ONLY');};
   temporary.assertReadOwned=()=>check(sameHash(hash(at(root,STATE)),bundle.baseline_sha256) &&
@@ -203,7 +212,8 @@ async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterD
   if(!existing) {
     fs.mkdirSync(txRoot,{recursive:true});
     writeNew(initFile,{schema_version:'krm-initialization-v1',transaction_id:transactionId,owner_task_id:KRM.owner,
-      bundle_file:path.resolve(bundleFile),bundle_sha256:bundleSha256,lease,expected_baseline_sha256:bundle.baseline_sha256});
+      bundle_file:path.resolve(bundleFile),bundle_sha256:bundleSha256,lease,expected_baseline_sha256:bundle.baseline_sha256,
+      ...(v2ReleaseData?{release_data:v2ReleaseData}:{})});
   }
   const release=lock(temporary);
   try {
@@ -239,6 +249,7 @@ async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterD
       if(afterDurable)await afterDurable('bundle-file:'+index++,temporary);
     }
     copyVerified(bundleFile,at(txRoot,'bundle/bundle.json'),bundleSha256);
+    if(v2ReleaseData){const vf=at(txRoot,'release-data.json');if(exists(vf))check(equal(read(vf),v2ReleaseData),'V2_RELEASE_CHANGED');else writeNew(vf,v2ReleaseData);}
     if(afterDurable)await afterDurable('bundle-copied',temporary);
     writeNew(at(txRoot,'journal.json'),{schema_version:'krm-executor-journal-v1',transaction_id:transactionId,
       owner_task_id:KRM.owner,bundle_sha256:bundleSha256,lease,status:'PREPARING',revision:0,stages:{},created_at:now()});
@@ -580,6 +591,7 @@ async function recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable
 const CANCEL_PROGRESS=['journal.json','handoff.complete.json','initialization.json','rollback.json',
   'final-receipt.json','closed.json','lease-released.json'];
 export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testMode=false,execute=false}) {
+  if(execute)assertV2TransactionAuthority({root,transactionId,owner,testMode});
   root=assertRoot(root,testMode);check(owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
   const txRoot=transactionPath(root,transactionId),receiptFile=at(txRoot,'cancelled.json');
   const moved={intent:['handoff.intent.json','cancelled/handoff.intent.json'],claim:['executor.lock.json','cancelled/executor.lock.json']};
@@ -628,14 +640,30 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
 
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
-  failureSha256,readiness,closurePins,closureAdapter}={}) {
+  failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256}={}) {
+  check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory,'KRM_INJECTION_TEST_ONLY');
+  let v2ReleaseData=null;
+  if(!testMode||releaseFile){
+    root=assertRoot(root,testMode);
+    const tx=transactionPath(root,transactionId),vf=at(tx,'release-data.json');
+    check(releaseFile||exists(vf),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
+    v2ReleaseData=releaseFile?loadRelease(releaseFile,releaseSha256):validateCutover(read(vf));
+    if(!testMode)canonicalLiveAuthority(v2ReleaseData);
+    check(v2ReleaseData.release_id===transactionId&&v2ReleaseData.owner_task_id===owner,'V2_RELEASE_OWNER');
+    const bf=bundleFile||at(tx,'bundle/bundle.json'),bh=bundleSha256||hash(bf);
+    const b=read(bf);assertBundleRelease(v2ReleaseData,b,bh,verifyReference(path.dirname(bf),b.manifest),path.dirname(bf));
+    const st=read(at(root,STATE));
+    check(st.fencing_generation===v2ReleaseData.predecessor.transaction.fence||
+      st.pending_krm_transaction===transactionId&&st.fencing_generation===v2ReleaseData.predecessor.transaction.fence+1||
+      st.current_deploy_id===transactionId&&st.fencing_generation===v2ReleaseData.predecessor.transaction.fence+1,'V2_DURABLE_FENCE_CHANGED');
+  }
   if(action==='close-failed')return closeS16FailedTransaction({root,transactionId,owner,testMode,
     proofFile,proofSha256,pins:closurePins,readonlyAdapter:closureAdapter,afterDurable},{lock});
   if(action==='abort')return executeKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,readiness},{lock});
   if(action==='abort-reconcile')return reconcileKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,
     fence:expectedFence,proofFile,proofSha256,failureSha256,readiness},{lock});
   if(action==='cancel-handoff')return cancelAbandonedHandoff({root,transactionId,owner,testMode,execute:true});
-  check(['apply','upgrade','rollover','resume','finalize','recover-runtime','recover-web'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
+  check(['apply','upgrade','rollover','resume','finalize','health','acceptance','recover-runtime','recover-web'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
   check(!afterDurable || testMode,'KRM_FAULT_INJECTION_TEST_ONLY');
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
   check(!exists(at(txRoot,'cancelled.json')),'KRM_TRANSACTION_CANCELLED');
@@ -643,13 +671,13 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
   if(action==='rollover' || exists(at(txRoot,'handoff.intent.json')) &&
     (!exists(at(txRoot,'journal.json')) || read(at(txRoot,'journal.json')).status==='HANDOFF')) {
     if(exists(at(txRoot,'journal.json')) && read(at(txRoot,'journal.json')).status!=='HANDOFF')ctx=context(root,transactionId,testMode);
-    else ctx=await rolloverBegin({root:assertRoot(root,testMode),transactionId,bundleFile,bundleSha256,testMode,afterDurable,adapterFactory},
+    else ctx=await rolloverBegin({root:assertRoot(root,testMode),transactionId,bundleFile,bundleSha256,testMode,afterDurable,adapterFactory,v2ReleaseData},
       {lock,authority,context,otherLocks});
   }
   else if(exists(at(txRoot,'journal.json')))ctx=context(root,transactionId,testMode);
   else {check(['apply','upgrade'].includes(action)||exists(at(txRoot,'initialization.json')),'KRM_TRANSACTION_NOT_INITIALIZED');
     check((bundleFile && bundleSha256)||exists(at(txRoot,'initialization.json')),'KRM_ADMITTED_BUNDLE_REQUIRED');
-    ctx=await begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable},adapterFactory);}
+    ctx=await begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable,v2ReleaseData},adapterFactory);}
   if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');
   const release=lock(ctx);let stage='prepare';
   try {
@@ -673,6 +701,11 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         terminal_drift:'CLOSED',production_drift:read(at(ctx.root,STATE)).production_drift};
     }
     const a=await authority(ctx,adapterFactory);
+    if(action==='health'||action==='acceptance'){
+      ctx.assertOwned();const j=journal(ctx);check(j.status==='APPLIED','KRM_APPLY_INCOMPLETE');
+      assertRuntime(await a.snapshot());for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,j.stages[s]));
+      return action==='health'?{result:'HEALTH_PASS',product_promoted:false}:{result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(ctx,acceptanceFile,acceptanceSha256),product_promoted:false};
+    }
     if(action==='recover-runtime'){stage='operational-recovery';return await recoverOperationalRuntime(ctx,a,afterDurable);}
     if(action==='recover-web' || action==='resume' && exists(webAttemptFile(ctx)) && !exists(stagePath(ctx,'web'))) {
       stage='web-recovery';return await recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable});
@@ -826,7 +859,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       ...(ctx.bundle.predecessor?{handoff:reference(ctx.root,at(ctx.txRoot,'handoff.complete.json'))}:{}),
       live_acceptance_results:{pass:true},runtime:health,openkore_runtime_count:0,
       previous_receipt:ctx.bundle.rollback.previous_receipt,accepted_capabilities:ctx.baseline.accepted_capabilities,
-      history_preserved:true,deployed_at:now()});
+      history_preserved:true,deployed_at:now(),...(ctx.v2ReleaseData?releaseReceiptIdentity(ctx.v2ReleaseData):{})});
     writeNew(finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
   }
   const receipt=read(finalPath);verifyKrmFinalReceipt(receipt,ctx.root);
@@ -841,7 +874,9 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       current_native_binary_sha256:map.sha256,native_binaries:ctx.bundle.native.filter(r=>r.path.endsWith('.exe')).map(({path,sha256})=>({path,sha256})),
       last_deploy_receipt:ref.path,last_deploy_receipt_sha256:ref.sha256,deployment_disposition:'PROMOTED',
       production_drift:'CLOSED',drift_reason:null,pending_krm_transaction:null,deployment_lease:'RELEASE_PENDING',
-      live_acceptance_results:receipt.live_acceptance_results,runtime_snapshot:receipt.runtime});
+      live_acceptance_results:receipt.live_acceptance_results,runtime_snapshot:receipt.runtime,
+      ...(ctx.v2ReleaseData?{last_successful_product_version:{product_version:ctx.v2ReleaseData.cutover.product_version,deploy_id:ctx.transactionId,fence:ctx.lease.fencing_generation,receipt_sha256:ref.sha256,manifest_digest:ctx.v2ReleaseData.digest},
+        latest_deployment_transaction_state:{transaction_id:ctx.transactionId,status:'FINALIZED',fence:ctx.lease.fencing_generation,revision:j.revision+1,receipt_sha256:ref.sha256}}:{})});
     if(afterDurable)await afterDurable('final-state',ctx);
   } else check(state.last_deploy_receipt===ref.path && sameHash(state.last_deploy_receipt_sha256,ref.sha256) &&
     state.production_drift==='CLOSED','KRM_TERMINAL_STATE_CHANGED');
@@ -880,6 +915,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
 // Payload and original Native gates are read-only. The operational recovery
 // gate consumes one durable launch claim under the same executor and lease.
 export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,webRecovery=false,testMode=false}) {
+  assertV2TransactionAuthority({root,transactionId,owner,testMode});
   if(!phase && fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json')))
     return abortNativeGate({root,transactionId,owner,leaseId,nativeAction,testMode});
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');const ctx=context(root,transactionId,testMode);ctx.assertOwned();verifyRollback(ctx);
@@ -946,6 +982,41 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
+  if(args.action==='v2-preflight') {
+    const {preflightRelease,fixedExecutorIdentity}=await import('./krm-release-data.mjs');
+    const input=key=>{check(args[key]&&sameHash(hash(args[key]),args[key+'-sha256']),'V2_INPUT_HASH_CHANGED');return read(args[key]);};
+    return {...preflightRelease({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),
+      candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256}),
+      evidence_scope:'OFFLINE_HASH_BOUND_SNAPSHOT',production_adoption:false};
+  }
+  if(args.action?.startsWith('v2-')) {
+    check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+    const releaseData=loadRelease(args.release,args['release-sha256']);
+    canonicalLiveAuthority(releaseData);
+    check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
+    const action=args.action.slice(3);
+    if(releaseData.kind==='WEB_ONLY'){
+      const {executeG95}=await import('./krm-web-only-executor.mjs');
+      return executeG95({...common,releaseData,action,execute:args.execute==='true',manifestFile:args.manifest,
+        manifestSha256:args['manifest-sha256'],sourceRoot:args['source-root'],candidateRoot:args['candidate-root'],output:args.output,
+        testsFile:args.tests,testsSha256:args['tests-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],
+        acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256']});
+    }
+    if(['precheck','admit','seal'].includes(action)){
+      const bundle=verifyBundle(args.bundle,args['bundle-sha256'],assertRoot(common.root,false),false);
+      assertBundleRelease(releaseData,bundle.bundle,args['bundle-sha256'],bundle.manifest,bundle.bundleRoot);
+      check(sameHash(hash(at(common.root,STATE)),bundle.bundle.baseline_sha256)&&read(at(common.root,STATE)).fencing_generation===releaseData.predecessor.transaction.fence,'V2_PREFLIGHT_STATE_STALE');
+      return {eligible:true,result:action==='seal'?'SEALED_BUNDLE_VERIFIED':'V2_ADMITTED_BUNDLE_VERIFIED',
+        ...releaseReceiptIdentity(releaseData),production_touched:false,lease_acquired:false};
+    }
+    check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
+    const tx=transactionPath(assertRoot(common.root,false),common.transactionId);
+    const mapped=action==='apply'&&!exists(at(tx,'journal.json'))?'rollover':action;
+    return executeKrm({...common,action:mapped,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],
+      releaseFile:args.release,releaseSha256:args['release-sha256'],acceptanceFile:args.acceptance,
+      acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256']});
+  }
+  check(['payload-gate','native-gate','composite-precheck','failed-closure-precheck','abort-precheck','abort-reconcile-precheck','cancel-handoff-precheck'].includes(args.action),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   if(args.action?.startsWith('g95-')) {
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const {executeG95}=await import('./krm-web-only-executor.mjs');

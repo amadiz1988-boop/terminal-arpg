@@ -1,5 +1,11 @@
 ## Complete Web promotion payload
 
+G8L-96 將正式執行入口收斂至
+[Canonical Deployment Tooling V2](canonical-deployment-tooling-v2.md)。
+GitHub exact SHA、source provenance、private assets、完整 manifest 與 Browser acceptance
+要求持續有效；V2 另綁 canonical tooling exact SHA、immutable release digest、owner 與
+protected composite predecessor。下列歷史流程不授權繞過 V2 admission。
+
 WEB_DEPLOYMENT_MANIFEST = COMPLETE_PROMOTION_PAYLOAD
 MULTI_MANIFEST_SINGLE_PROMOTION = FORBIDDEN
 PRECOPY_OUTSIDE_LEASE = FORBIDDEN

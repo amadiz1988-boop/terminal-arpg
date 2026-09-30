@@ -148,8 +148,10 @@ function validateInput({ root, leaseId, owner, snapshot, apiHealth, governanceSh
     instruction: authorityFile };
 }
 
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 export function finalizeRecoveredRuntimeConfig(args) {
   const { root, leaseId, owner, governanceSha, snapshot, execute = false } = args;
+  if(execute)legacyIsolatedOnly(root);
   const x = validateInput(args), { f, lease, state, pending } = x;
   const receiptRelative = rel(`runtime-config-failed-operation-finalization-${leaseId}.json`);
   if (x.finalized) {

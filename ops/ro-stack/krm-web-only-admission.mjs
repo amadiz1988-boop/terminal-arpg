@@ -27,6 +27,19 @@ export function assertG95InheritedMp4(manifest,row){
     row.production_preimage==='PRESENT' && sameHash(row.production_preimage_sha256,pin.sha256),
     'G95_INHERITED_MP4_CHANGED');
 }
+// V2 inherits only the same frozen private pins. No generic media exception.
+export function assertV2InheritedMp4(manifest,row){
+  const d=manifest?.release_data,g=manifest?.web_only_governance,pin=krmAsset(row?.path);
+  requireFact(manifest?.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&
+    g?.assets_changed===false&&d.sources.assets.sha===KRM.assets.git_sha&&g.asset_sha===KRM.assets.git_sha&&
+    manifest.asset_release===KRM.assets.release_tag&&manifest.asset_package_sha256===KRM.assets.package_sha256&&
+    manifest.asset_manifest_sha256===KRM.assets.manifest_sha256&&d.private_assets.package_sha256===KRM.assets.package_sha256&&
+    d.private_assets.manifest_sha256===KRM.assets.manifest_sha256,'V2_INHERITED_MP4_AUTHORITY_INVALID');
+  requireFact(pin?.relative_path.endsWith('.mp4')&&row.path===pin.relative_path&&row.relative_path===pin.relative_path&&
+    row.source_class==='PRIVATE_ASSET_RELEASE'&&row.size===pin.size&&sameHash(row.sha256,pin.sha256)&&
+    sameHash(row.candidate_sha256,pin.sha256)&&row.production_preimage==='PRESENT'&&
+    sameHash(row.production_preimage_sha256,pin.sha256)&&!d.changes.some(x=>x.path===row.path),'V2_INHERITED_MP4_CHANGED');
+}
 export function assertG95WebOnlyScope(manifest,authority){
   const g=manifest?.web_only_governance,a=authority,rows=manifest?.files;
   requireFact(g?.schema_version===G95.schema && manifest.candidate_commit===G95.sha &&

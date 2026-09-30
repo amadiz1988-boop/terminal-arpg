@@ -378,6 +378,7 @@ async function finalize(plan,transaction,nativeResult,webResult,recovery=null){
 }
 
 export async function execute({manifestPath}){
+  throw Error('V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const plan=await precheck({manifestPath});
   const transaction=startTransaction(plan);
   const nativeResult=await deployNative(plan,transaction);
@@ -397,6 +398,7 @@ async function resumeWebPlan({manifestPath}){
 }
 
 export async function resumeWeb({manifestPath}){
+  throw Error('V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const {context,recovery}=await resumeWebPlan({manifestPath});
   const webResult=runWebDeploy(manifestPath);
   return finalize(context.plan,context.transaction,context.nativeResult,webResult,recovery);
@@ -449,6 +451,7 @@ async function appliedWebPlan({manifestPath,webReceiptPath}){
 }
 
 export async function reconcileAppliedWeb({manifestPath,webReceiptPath}){
+  throw Error('V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const result=await appliedWebPlan({manifestPath,webReceiptPath});
   return finalize(result.context.plan,result.context.transaction,result.context.nativeResult,
     {receipt:result.receiptPath},result.recovery);
@@ -457,6 +460,7 @@ export async function reconcileAppliedWeb({manifestPath,webReceiptPath}){
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const a=Object.fromEntries(process.argv.slice(2).flatMap((x,i,all)=>x.startsWith('--')?[[x.slice(2),all[i+1]]]:[]));
   try{
+    check(['precheck','resume-web-precheck','reconcile-applied-web-precheck'].includes(a.action),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     check(a.manifest && path.isAbsolute(a.manifest),'ARGUMENTS_REQUIRED');
     if(a.action==='web-gate'){
       check(a['production-root'] && path.resolve(a['production-root']).toLowerCase()===production.toLowerCase(),

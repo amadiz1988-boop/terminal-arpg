@@ -296,6 +296,7 @@ export async function precheckKrmAbortReconcile(args) {
     sql:live.sql,production_touched:false};
 }
 export async function reconcileKrmAbort(args,{lock}) {
+  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority(args);
   const c=inspectAbortState({...args,reconcile:true});
   check(!exists(at(c.txRoot,'executor.lock.json')),'KRM_ABORT_RECONCILE_ACTOR_EXISTS');
   const release=lock(c);let began=false;
@@ -347,6 +348,7 @@ export async function reconcileKrmAbort(args,{lock}) {
 }
 
 export async function executeKrmAbort(args,{lock}) {
+  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority(args);
   const c=inspectAbortState(args),release=lock(c);let began=false;
   try {
     assertOwned(c);check(!exists(at(c.txRoot,'abort/intent.json')),'KRM_ABORT_ATTEMPT_ALREADY_USED');

@@ -177,10 +177,11 @@ function productionHashes(productionRoot, state, promotionMode, lease, manifestH
 async function main() {
   const args = Object.fromEntries(process.argv.slice(2).map((value, index, all) => value.startsWith('--') ? [value.slice(2), all[index + 1]] : null).filter(Boolean));
   const mode = args.mode || 'precheck';
+  if(args.mode==='acquire')fail('V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   if (!['precheck', 'acquire', 'deploy'].includes(mode) || !args.manifest || !args['production-root'] || !args.owner) fail('GATE_ARGUMENTS_REQUIRED');
   const authority = readJson(authorityFile);
   const manifest = readManifest(args.manifest);
-  if(manifest.promotion_mode==='KRM_WEB_ONLY_G95') {
+  if(['KRM_WEB_ONLY_G95','KRM_DECLARATIVE_WEB_V2'].includes(manifest.promotion_mode)) {
     const {executeG95,g95PayloadGate}=await import('./krm-web-only-executor.mjs');
     const common={root:args['production-root'],transactionId:args.transaction||manifest.web_only_governance?.transaction_id,owner:args.owner};
     if(mode==='acquire')fail('G95_CANONICAL_EXECUTOR_REQUIRED');

@@ -12,6 +12,8 @@ param(
   [switch]$KrmWebRecovery,
   [string]$KrmTransaction,
   [string]$G95Transaction,
+  [string]$V2Transaction,
+  [string]$V2TestRunRoot,
   [switch]$TestMode,
   [int]$SimulateFailureAfter = 0,
   [switch]$SimulateStartFailure,
@@ -19,6 +21,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($V2TestRunRoot -and -not $TestMode) { throw 'V2_TEST_RUN_ROOT_TEST_ONLY' }
 . (Join-Path $PSScriptRoot 'governance-json.ps1')
 . (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
 # Node child output and this tool's JSON result use UTF-8 explicitly, independent
@@ -115,6 +118,10 @@ function Read-Plan {
   if ((Get-Item -LiteralPath $manifestPath).Length -gt $manifestPolicy.max_manifest_bytes) { throw 'MANIFEST_BYTES_EXCEED_POLICY' }
   $data = Read-GovernanceJson $manifestPath
   $complete = $data.schema_version -eq 'web-complete-v1'
+  $v2 = [string]$data.promotion_mode -ceq 'KRM_DECLARATIVE_WEB_V2'
+  if ($v2 -and -not $TestMode -and $V2Transaction -cne [string]$data.release_data.release_id) { throw 'V2_OWNED_ADMISSION_REQUIRED' }
+  $script:v2 = $v2
+  if ($V2TestRunRoot -and -not $v2) { throw 'V2_TEST_MANIFEST_REQUIRED' }
   $g95 = [string]$data.promotion_mode -ceq 'KRM_WEB_ONLY_G95'
   if ($g95 -and (-not $G95Transaction -or $G95Transaction -cne [string]$data.web_only_governance.transaction_id)) { throw 'G95_GOVERNED_EXECUTOR_REQUIRED' }
   if ($G95Transaction -and -not $g95) { throw 'G95_MANIFEST_REQUIRED' }
@@ -122,7 +129,7 @@ function Read-Plan {
   if ($complete) {
     $completeSchema = Invoke-CompleteCheck 'schema' $manifestPath $ProductionRoot
     $script:completePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($f in $data.files) { $script:completePaths.Add([string]$f.path) | Out-Null }
+    foreach ($f in (@($data.files) + @($data.removed_files))) { $script:completePaths.Add([string]$f.path) | Out-Null }
   } elseif (-not $TestMode -and -not $Rollback) { throw 'COMPLETE_MANIFEST_REQUIRED' }
   if ($data.candidate_commit -notmatch '^[0-9a-fA-F]{40}$' -or
       -not (Test-FullyQualifiedPath ([string]$data.candidate_root)) -or
@@ -224,8 +231,19 @@ function Read-Plan {
       CandidateHash = $candidateHash; PreimageHash = $preimageHash; PreimageAbsent = $preimageAbsent
     })
   }
+  if ($v2) {
+    foreach ($deleted in @($data.removed_files)) {
+      $relative = [string]$deleted.path
+      $target = Assert-WithinRoot -Root $production -RelativePath $relative
+      if (-not $seen.Add($relative)) { throw 'V2_DUPLICATE_TOMBSTONE' }
+      if ($Rollback) { if (Test-Path -LiteralPath $target) { throw 'V2_DELETED_PATH_DRIFT' } }
+      elseif ((Get-Sha256 $target) -ne [string]$deleted.before_sha256) { throw 'V2_DELETE_PREIMAGE_CHANGED' }
+      $entries.Add([pscustomobject]@{ Path=$relative; Source=$null; Target=$target; CandidateHash=$null;
+        PreimageHash=[string]$deleted.before_sha256; PreimageAbsent=$false; Deleted=$true })
+    }
+  }
   if (-not $TestMode -and -not $Rollback) {
-    $gitSource = if ($g95) { [string]$data.source_root } else { $candidate }
+    $gitSource = if ($g95 -or $v2) { [string]$data.source_root } else { $candidate }
     $head = (& git -C $gitSource rev-parse HEAD 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $head -ine [string]$data.candidate_commit) {
       throw 'CANDIDATE_COMMIT_MISMATCH'
@@ -253,10 +271,10 @@ function Read-Plan {
   }
   # Full coverage, hashes, sizes and dependency closure have already been checked.
   # Only the independently admitted G95 delta may be copied or rolled back.
-  if ($g95) {
+  if ($g95 -or $v2) {
     $mutations = @($completeSchema.mutation_paths)
     $filtered = @($entries | Where-Object { $_.Path -cin $mutations })
-    if ($filtered.Count -ne 8 -or @($filtered | Where-Object { $_.PreimageAbsent }).Count -ne 6) { throw 'G95_MUTATION_COVERAGE_INVALID' }
+    if ($g95 -and ($filtered.Count -ne 8 -or @($filtered | Where-Object { $_.PreimageAbsent }).Count -ne 6)) { throw 'G95_MUTATION_COVERAGE_INVALID' }
   } else { $filtered = $entries.ToArray() }
   return [pscustomobject]@{
     ManifestPath = $manifestPath; ManifestHash = Get-Sha256 $manifestPath
@@ -341,7 +359,7 @@ function Place-NewFileAtomic([string]$Source, [string]$Target) {
 
 function Invoke-DashboardService([string]$Action) {
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
-  if (($KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction) -and $Action -ceq 'start') {
+  if (($KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction -or $V2Transaction) -and $Action -ceq 'start') {
     . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
     $script:krmCallerJobProof=Start-DashboardWithCallerJob -ProductionRoot $plan.Production -OutputRoot $runRoot
     $script:krmDashboardLaunch=$script:krmCallerJobProof.launcher
@@ -365,6 +383,7 @@ function Invoke-DashboardService([string]$Action) {
 }
 
 function Invoke-DashboardStop([int]$OldPid) {
+  Assert-V2Ownership
   if ($TestMode) { $script:fixtureDashboardPid = 0; return }
   $ownedProcess=$null
   if($KrmWebRecovery -or $KrmPhase -ceq 'web'){
@@ -386,6 +405,7 @@ function Invoke-DashboardStop([int]$OldPid) {
 }
 
 function Invoke-DashboardStart {
+  Assert-V2Ownership
   if ($TestMode) {
     if ($SimulateStartFailure -and -not $script:simulatedStartFailureConsumed) {
       $script:simulatedStartFailureConsumed = $true
@@ -429,8 +449,27 @@ function Copy-Validated([string]$Source, [string]$Target, [string]$Expected) {
   if ((Get-Sha256 $Target) -ne $Expected) { throw "STAGED_HASH_MISMATCH:$Target" }
 }
 
+function Assert-V2Ownership {
+  if (-not ($V2TestRunRoot -or $V2Transaction)) { return }
+  if ((Get-Sha256 $script:v2LeaseFile) -ne $script:v2LeaseHash) { throw 'V2_TEST_FENCE_CHANGED' }
+  $current = Read-GovernanceJson (Join-Path $plan.Production '.local/ro-stack/production-deployment-state.json')
+  $pending = Read-GovernanceJson (Join-Path $plan.Production '.local/ro-stack/krm-successor.pending.json')
+  if ($current.fencing_generation -ne $lease.fencing_generation -or $current.pending_krm_transaction -cne $lease.transaction_id -or
+      $pending.transaction_id -cne $lease.transaction_id -or $pending.lease_id -cne $lease.lease_id) { throw 'V2_TEST_FENCE_CHANGED' }
+}
+
 function Restore-All($Entries, [string]$RunRoot) {
+  if ($script:v2) {
+    $metadataFile = Join-Path $RunRoot 'rollback-metadata.json'
+    if (-not $script:metadataIdentity -or (Get-Sha256 $metadataFile) -ne $script:metadataIdentity) { throw 'V2_METADATA_IDENTITY_CHANGED' }
+    $metadata = Read-GovernanceJson $metadataFile
+    foreach ($r in $metadata.files) {
+      $file = Join-Path $RunRoot ('backup\' + $r.path.Replace('/', '\') + '.metadata.json')
+      if ((Get-Sha256 $file) -ne $r.sha256) { throw 'V2_METADATA_BYTES_CHANGED' }
+    }
+  }
   foreach ($entry in $Entries) {
+    Assert-V2Ownership
     if ($entry.PreimageAbsent) {
       if (Test-Path -LiteralPath $entry.Target) {
         if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "NEW_FILE_DRIFT:$($entry.Path)" }
@@ -439,8 +478,22 @@ function Restore-All($Entries, [string]$RunRoot) {
       if (Test-Path -LiteralPath $entry.Target) { throw "NEW_FILE_ROLLBACK_FAILED:$($entry.Path)" }
     } else {
       $backup = Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\'))
+      if ($script:v2 -and (Test-Path -LiteralPath $entry.Target)) {
+        $currentHash = Get-Sha256 $entry.Target
+        if ($currentHash -ne $entry.CandidateHash -and $currentHash -ne $entry.PreimageHash) { throw 'V2_ROLLBACK_DRIFT' }
+      }
       if ((Get-Sha256 $backup) -ne $entry.PreimageHash) { throw "BACKUP_HASH_MISMATCH:$($entry.Path)" }
-      Replace-FileAtomic -Source $backup -Target $entry.Target
+      if ($script:v2 -and -not (Test-Path -LiteralPath $entry.Target)) { Place-NewFileAtomic -Source $backup -Target $entry.Target }
+      else { Replace-FileAtomic -Source $backup -Target $entry.Target }
+      if ($script:v2) {
+        $meta = Read-GovernanceJson ($backup + '.metadata.json')
+        $acl = Get-Acl -LiteralPath $entry.Target
+        $acl.SetSecurityDescriptorSddlForm([string]$meta.sddl)
+        Set-Acl -LiteralPath $entry.Target -AclObject $acl
+        [IO.File]::SetCreationTimeUtc($entry.Target, [datetime]::Parse($meta.created))
+        [IO.File]::SetLastWriteTimeUtc($entry.Target, [datetime]::Parse($meta.modified))
+        [IO.File]::SetAttributes($entry.Target, [IO.FileAttributes][int]$meta.attributes)
+      }
       if ((Get-Sha256 $entry.Target) -ne $entry.PreimageHash) { throw "ROLLBACK_HASH_MISMATCH:$($entry.Path)" }
     }
     $script:restoredPaths += $entry.Path
@@ -458,9 +511,11 @@ function Test-Preimages($Entries) {
   return [ordered]@{ matched = $matched; total = @($Entries).Count; pass = $matched -eq @($Entries).Count }
 }
 
+if (-not $TestMode -and ($G95Transaction -or (-not $V2Transaction -and -not $KrmTransaction))) { throw 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE' }
+if ($G95Transaction -and $V2Transaction) { throw 'V2_ENTRY_CONFLICT' }
 # KRM owns admission and transaction state; this entrypoint retains sole ownership
 # of Dashboard lifecycle and payload copy/restore mechanics.
-if ($G95Transaction -and ($KrmPhase -or $KrmTransaction)) { throw 'G95_KRM_PHASE_CONFLICT' }
+if (($G95Transaction -or $V2Transaction) -and ($KrmPhase -or $KrmTransaction)) { throw 'G95_KRM_PHASE_CONFLICT' }
 if ($KrmPhase -or $KrmTransaction) {
   try {
     . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
@@ -484,7 +539,7 @@ $failurePhase = 'READ_PLAN'
 $script:changedPaths = @()
 $script:restoredPaths = @()
 try {
-  if (-not $TestMode -and (-not $Rollback -or $G95Transaction)) {
+  if (-not $TestMode -and (-not $Rollback -or $G95Transaction -or $V2Transaction)) {
     if (-not $OwnerTaskId) { throw 'DEPLOYMENT_OWNER_TASK_ID_REQUIRED' }
     $admissionHeader = Read-GovernanceJson $Manifest
     $postDebtFixture = [string]$admissionHeader.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
@@ -493,13 +548,22 @@ try {
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) { throw 'PRODUCTION_PROMOTION_GATE_MISSING' }
     $gateMode = if ($Deploy -or $Rollback) { 'deploy' } else { 'precheck' }
     $gateArgs = if ($postDebtFixture) { @('--action','web-gate') } else { @() }
-    if ($G95Transaction) { $gateArgs += @('--transaction', $G95Transaction, '--phase', $(if ($Rollback) { 'rollback' } else { 'web' })) }
+    if ($G95Transaction -or $V2Transaction) { $gateArgs += @('--transaction', $(if ($V2Transaction) { $V2Transaction } else { $G95Transaction }), '--phase', $(if ($Rollback) { 'rollback' } else { 'web' })) }
     $gateOutput = & node $gate @gateArgs --mode $gateMode --manifest $Manifest --production-root $ProductionRoot --owner $OwnerTaskId 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { throw "PRODUCTION_PROMOTION_GATE_BLOCKED:$($gateOutput.Trim())" }
   }
   if ($SimulateDashboardDown) { $script:fixtureDashboardPid = 0 }
   $plan = Read-Plan
-  if (-not $TestMode -and (-not $Rollback -or $G95Transaction) -and ($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -ne $plan.ManifestHash) { throw 'ADMISSION_MANIFEST_CHANGED' }
+  if ($V2TestRunRoot -or $V2Transaction) {
+      $script:v2LeaseFile = Join-Path $plan.Production '.local/ro-stack/production-deployment-lease/lease.json'
+      $script:v2LeaseHash = Get-Sha256 $script:v2LeaseFile
+      $lease = Read-GovernanceJson $script:v2LeaseFile
+      if ($lease.status -cne 'ACTIVE' -or $lease.owner_task_id -cne $OwnerTaskId -or
+          $lease.transaction_id -cne $plan.Data.release_data.release_id -or $lease.admission_manifest_sha256 -cne $plan.ManifestHash -or
+          $lease.fencing_generation -ne ([int]$plan.Data.web_only_governance.current_fence + 1)) { throw 'V2_TEST_LEASE_CHANGED' }
+    Assert-V2Ownership
+  }
+  if (-not $TestMode -and (-not $Rollback -or $G95Transaction -or $V2Transaction) -and ($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -ne $plan.ManifestHash) { throw 'ADMISSION_MANIFEST_CHANGED' }
   $predeployBaseline = if ($Rollback) { $null } elseif ($TestMode) { 'ISOLATED_FIXTURE' } else {
     (Read-GovernanceJson (Join-Path $plan.Production '.local\ro-stack\production-deployment-state.json')).current_deploy_id
   }
@@ -530,17 +594,36 @@ try {
     if (-not $TestMode -and $directory -ine (Join-Path $plan.Production '.local\ro-stack\dashboard\deploy-receipts')) {
       throw 'RECEIPT_DIRECTORY_NOT_CANONICAL'
     }
-    $runRoot = if ($G95Transaction -and -not $TestMode) { [string]($gateOutput | ConvertFrom-Json).run_root } else {
+    $runRoot = if (($G95Transaction -or $V2Transaction) -and -not $TestMode) { [string]($gateOutput | ConvertFrom-Json).run_root } else {
       Join-Path $directory ("manifest-$([guid]::NewGuid().ToString('N'))") }
-    if ($G95Transaction -and ((Split-Path -Parent $runRoot) -ine $directory -or (Test-Path -LiteralPath $runRoot))) { throw 'G95_DISPATCH_ALREADY_STARTED_OR_INVALID' }
+    if (($G95Transaction -or $V2Transaction) -and ((Split-Path -Parent $runRoot) -ine $directory -or (Test-Path -LiteralPath $runRoot))) { throw 'G95_DISPATCH_ALREADY_STARTED_OR_INVALID' }
+    if ($V2TestRunRoot) {
+      $runRoot = [IO.Path]::GetFullPath($V2TestRunRoot)
+      if ((Split-Path -Parent $runRoot) -ine $directory -or (Split-Path -Leaf $runRoot) -notmatch '^manifest-[a-f0-9]{32}$' -or
+          (Test-Path -LiteralPath $runRoot)) { throw 'V2_TEST_RUN_ROOT_INVALID' }
+
+    }
     New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
     $productionTouched = $true
     Copy-Validated -Source $plan.ManifestPath -Target (Join-Path $runRoot 'manifest.json') -Expected $plan.ManifestHash
     foreach ($entry in $plan.Entries) {
-      Copy-Validated -Source $entry.Source -Target (Join-Path $runRoot ('staged\' + $entry.Path.Replace('/', '\'))) -Expected $entry.CandidateHash
+      if (-not $entry.Deleted) { Copy-Validated -Source $entry.Source -Target (Join-Path $runRoot ('staged\' + $entry.Path.Replace('/', '\'))) -Expected $entry.CandidateHash }
       if (-not $entry.PreimageAbsent) {
         Copy-Validated -Source $entry.Target -Target (Join-Path $runRoot ('backup\' + $entry.Path.Replace('/', '\'))) -Expected $entry.PreimageHash
+        if ($script:v2) {
+          $item = Get-Item -LiteralPath $entry.Target
+          $metaFile = Join-Path $runRoot ('backup\' + $entry.Path.Replace('/', '\') + '.metadata.json')
+          Write-Receipt -Path $metaFile -Value ([ordered]@{ sddl=(Get-Acl -LiteralPath $entry.Target).Sddl;
+            created=$item.CreationTimeUtc.ToString('o'); modified=$item.LastWriteTimeUtc.ToString('o'); attributes=[int]$item.Attributes })
+        }
       }
+    }
+    if ($script:v2) {
+      $metadataFile = Join-Path $runRoot 'rollback-metadata.json'
+      Write-Receipt -Path $metadataFile -Value ([ordered]@{ files=@($plan.Entries | Where-Object { -not $_.PreimageAbsent } | ForEach-Object {
+        [ordered]@{ path=$_.Path; sha256=(Get-Sha256 (Join-Path $runRoot ('backup\' + $_.Path.Replace('/', '\') + '.metadata.json'))) }
+      }) })
+      $script:metadataIdentity = Get-Sha256 $metadataFile
     }
     if (-not $TestMode) {
       $leaseFile = Join-Path $plan.Production '.local\ro-stack\production-deployment-lease\lease.json'
@@ -568,11 +651,14 @@ try {
     $index = 0
     $failurePhase = 'FILE_REPLACEMENT'
     foreach ($entry in $plan.Entries) {
+      Assert-V2Ownership
       Assert-WithinRoot -Root $plan.Production -RelativePath $entry.Path | Out-Null
       $staged = Join-Path $runRoot ('staged\' + $entry.Path.Replace('/', '\'))
-      if ($entry.PreimageAbsent) { Place-NewFileAtomic -Source $staged -Target $entry.Target }
+      if ($entry.Deleted) { Remove-Item -LiteralPath $entry.Target -Force }
+      elseif ($entry.PreimageAbsent) { Place-NewFileAtomic -Source $staged -Target $entry.Target }
       else { Replace-FileAtomic -Source $staged -Target $entry.Target }
-      if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "DEPLOYED_HASH_MISMATCH:$($entry.Path)" }
+      if ($entry.Deleted) { if (Test-Path -LiteralPath $entry.Target) { throw 'V2_DELETE_FAILED' } }
+      elseif ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "DEPLOYED_HASH_MISMATCH:$($entry.Path)" }
       $script:changedPaths += $entry.Path
       $index++
       if ($SimulateFailureAfter -eq $index) { throw 'SIMULATED_MID_DEPLOY_FAILURE' }
@@ -602,6 +688,12 @@ try {
       native_pids_before = $before.NativePids; native_pids_after = $after.NativePids;
       listener_counts_before = $before.Counts; listener_counts_after = $after.Counts;
       rollback_performed = $false; final_state = 'CANDIDATE_ACTIVE' }
+    if ($script:v2) { $receipt['rollback_metadata_sha256'] = $script:metadataIdentity }
+    if ($V2TestRunRoot -or $V2Transaction) {
+      $receipt['transaction_id'] = $lease.transaction_id
+      $receipt['fencing_generation'] = $lease.fencing_generation
+      $receipt['native_git_sha'] = $plan.Data.candidate_native_commit
+    }
     if ($plan.Complete) {
       foreach ($key in @('candidate_id','manifest_digest','manifest_file_count','manifest_total_payload_bytes','asset_release','asset_package_sha256','asset_manifest_sha256')) {
         $receipt[$key] = $completeProof.$key
@@ -610,10 +702,10 @@ try {
       $receipt['rollback_reference'] = ($runRoot.Substring($plan.Production.Length + 1).Replace('\','/'))
       $receipt['deployment_result'] = 'COMPLETE_CANDIDATE_ACTIVE'
       $receipt['PRODUCTION_FILESET_MATCHES_MANIFEST'] = $true
-      $receipt['lease_id'] = if ($TestMode) { 'ISOLATED_FIXTURE' } else { $lease.lease_id }
+      $receipt['lease_id'] = if ($V2TestRunRoot -or $V2Transaction) { $lease.lease_id } elseif ($TestMode) { 'ISOLATED_FIXTURE' } else { $lease.lease_id }
     }
-    if ($G95Transaction) {
-      $receipt['transaction_id'] = $G95Transaction
+    if ($G95Transaction -or $V2Transaction) {
+      $receipt['transaction_id'] = $(if ($V2Transaction) { $V2Transaction } else { $G95Transaction })
       $receipt['fencing_generation'] = if ($TestMode) { [int]$plan.Data.web_only_governance.current_fence + 1 } else { $lease.fencing_generation }
       $receipt['dashboard_caller_job_proof'] = $script:krmCallerJobProof
     }
@@ -643,6 +735,10 @@ try {
       $receipt.production_root -ine $plan.Production -or
       [bool]$receipt.test_mode -ne [bool]$TestMode -or
       @($receipt.files).Count -ne $plan.Entries.Count) { throw 'ROLLBACK_RECEIPT_MISMATCH' }
+  if ($script:v2) {
+    $script:metadataIdentity = [string]$receipt.rollback_metadata_sha256
+    if ((Get-Sha256 (Join-Path $runRoot 'rollback-metadata.json')) -ne $script:metadataIdentity) { throw 'V2_METADATA_IDENTITY_CHANGED' }
+  }
   $receiptRows = @{}
   foreach ($r in $receipt.files) {
     if ($receiptRows.ContainsKey($r.path)) { throw 'ROLLBACK_DUPLICATE_RECEIPT_PATH' }
@@ -652,7 +748,8 @@ try {
     $row = @($receiptRows[$entry.Path])
     if ($row.Count -ne 1 -or $row[0].candidate_sha256 -ne $entry.CandidateHash -or
         $row[0].production_preimage_sha256 -ne $entry.PreimageHash) { throw 'ROLLBACK_FILE_RECEIPT_MISMATCH' }
-    if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "ROLLBACK_CURRENT_HASH_MISMATCH:$($entry.Path)" }
+    if ($entry.Deleted) { if (Test-Path -LiteralPath $entry.Target) { throw 'V2_DELETED_PATH_DRIFT' } }
+    elseif ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "ROLLBACK_CURRENT_HASH_MISMATCH:$($entry.Path)" }
     if (-not $entry.PreimageAbsent) {
       $backup = Join-Path $runRoot ('backup\' + $entry.Path.Replace('/', '\'))
       if ((Get-Sha256 $backup) -ne $entry.PreimageHash) { throw "BACKUP_HASH_MISMATCH:$($entry.Path)" }
@@ -665,7 +762,8 @@ try {
   Invoke-DashboardStop $before.DashboardPid
   $failurePhase = 'ROLLBACK_CANDIDATE_RECHECK'
   foreach ($entry in $plan.Entries) {
-    if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "CANDIDATE_DRIFT_AFTER_STOP:$($entry.Path)" }
+    if ($entry.Deleted) { if (Test-Path -LiteralPath $entry.Target) { throw 'V2_DELETED_PATH_DRIFT' } }
+    elseif ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "CANDIDATE_DRIFT_AFTER_STOP:$($entry.Path)" }
   }
   $failurePhase = 'ROLLBACK_RESTORE'
   Restore-All -Entries $plan.Entries -RunRoot $runRoot

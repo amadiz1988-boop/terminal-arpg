@@ -151,6 +151,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const args = Object.fromEntries(process.argv.slice(2).flatMap((value, index, argv) =>
       value.startsWith('--') ? [[value.slice(2), argv[index + 1]]] : []));
+    need(args.action === 'dry-run', 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     need(['dry-run', 'deploy'].includes(args.action) && args.prod && args.native && args.github,
       'ARGUMENTS_REQUIRED');
     const input = { productionRoot: args.prod, nativeRoot: args.native, githubRoot: args.github };

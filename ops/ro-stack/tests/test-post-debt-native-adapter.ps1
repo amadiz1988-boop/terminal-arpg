@@ -23,13 +23,13 @@ function Read-GovernanceJson([string]$Path) {
   if ($Path -like '*production-deployment-state.json') { return $script:state }
   throw 'WRONG_PENDING_PATH'
 }
-Assert-NativeLeaseOwned $fixtureRoot $owner $leaseId
-Write-Output 'PASS exact post-debt lease admitted'
 function Expect-Denied([scriptblock]$Mutation) {
   & $Mutation
   try { Assert-NativeLeaseOwned $fixtureRoot $owner $leaseId; throw 'UNEXPECTED_ADMISSION' }
-  catch { if ($_.Exception.Message -ne 'NATIVE_LEASE_NOT_OWNED') { throw } }
+  catch { if ($_.Exception.Message -ne 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE') { throw } }
 }
+Expect-Denied {}
+Write-Output 'PASS retired post-debt lease requires canonical V2 admission'
 Expect-Denied { $script:lease.owner_task_id = 'OTHER' }
 Write-Output 'PASS wrong owner denied'
 $script:lease.owner_task_id = $owner
@@ -44,5 +44,5 @@ Write-Output 'PASS non-pending state denied'
 $script:state.production_drift = 'OPEN'
 $script:state.drift_reason = 'FIRST_PROMOTION_PENDING_FINAL_RECEIPT'
 $script:lease.promotion_mode = 'FIRST_GITHUB_FIRST_PROMOTION'
-Assert-NativeLeaseOwned $fixtureRoot $owner $leaseId
-Write-Output 'PASS existing first-promotion lease semantics unchanged'
+Expect-Denied {}
+Write-Output 'PASS retired first-promotion lease requires canonical V2 admission'

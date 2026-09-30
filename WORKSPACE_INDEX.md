@@ -114,6 +114,16 @@ SHARED_SUPPORT_ROOTS:
 
 ## Canonical Production Web Deployment
 
+G8L-96 cutover 的 Web／Native／Assets／SQL／Config 唯一入口與版本治理：
+`docs/project-control/canonical-deployment-tooling-v2.md`。
+正式使用 `krm-release-executor.mjs --action v2-*` 與 `krm-release-data-v2`；
+工具 ref 為 `refs/heads/codex/canonical-deployment-tooling-v2`，其 exact SHA 以
+`refs/heads/codex/canonical-deployment-authority-v2` 的
+`docs/project-control/canonical-deployment-tooling-v2-authority.json` 為 durable contract。
+未公布 exact SHA 或未核准 release digest 時 NOT_DEPLOYABLE。
+固定工具禁止自我修改；受控升版須相容性計畫、完整回歸、PC 驗收及 cutover receipt。
+下列欄位保留歷史底層 Web 工具驗收紀錄，不作 V2 live admission。
+
 ```text
 CANONICAL_WEB_DEPLOY_TOOL: ops/ro-stack/deploy-dashboard-manifest.ps1
 CANONICAL_DASHBOARD_LIFECYCLE: ops/ro-stack/dashboard-service.ps1

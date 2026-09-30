@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 import { admission, readManifest, validateHeader } from './web-complete-manifest.mjs';
 import { verifyNativeStage } from './native-promotion-contract.mjs';
 import { FIRST_PROMOTION, legacyIdentity, pendingPath, readJson } from './legacy-production-baseline.mjs';
@@ -109,7 +110,9 @@ export function planFailedWebAmendment({ root, owner, leaseId, oldFile, newFile,
 function main() {
   const argv = process.argv.slice(2);
   const args = Object.fromEntries(argv.flatMap((value, index) => value.startsWith('--') ? [[value.slice(2), argv[index + 1]]] : []));
+  if(args.execute==='true'&&args['test-mode']!=='true')fail('V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const root = path.resolve(args['production-root'] || '');
+  if(args.execute==='true')legacyIsolatedOnly(root);
   if (!args['production-root'] || (args['test-mode'] === 'true' ?
       !root.startsWith(os.tmpdir() + path.sep) : root.toLowerCase() !== canonicalProduction.toLowerCase())) fail('PRODUCTION_ROOT_INVALID');
   if (!args.owner || !args.lease || !args['old-manifest'] || !args['new-manifest'] || !args['failure-receipt'] ||

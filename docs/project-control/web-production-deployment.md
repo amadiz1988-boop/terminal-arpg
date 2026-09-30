@@ -1,5 +1,11 @@
 ## Complete Web promotion payload
 
+G8L-96 canonical cutover：正式發布使用
+[Canonical Deployment Tooling V2](canonical-deployment-tooling-v2.md) 的 `v2-*` 入口。
+本文件的完整 manifest、rollback、Dashboard lifecycle 與 receipts 要求繼續適用；
+底層 script 僅由 owned canonical executor 呼叫。以下版本與測試數字均保留原驗收日期，
+不構成新 V2 Production certification 證據。
+
 WEB_DEPLOYMENT_MANIFEST = COMPLETE_PROMOTION_PAYLOAD
 MULTI_MANIFEST_SINGLE_PROMOTION = FORBIDDEN
 PRECOPY_OUTSIDE_LEASE = FORBIDDEN

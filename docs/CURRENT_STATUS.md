@@ -1,5 +1,24 @@
 # 目前狀態
 
+## 2026-10-01 G8L-96 Canonical Tooling V2 cutover
+
+以 accepted G95 tooling `4827769a1244580439ee8cba22adf0c3efe3766c` 整合保留的
+`8cffdde31537c7c20817527e4edc7be1f582340e`。Web 與 Native bundle 共用既有 KRM engine，
+正式入口強制 V2 release data、canonical exact SHA、完整來源／素材／predecessor 驗證。
+G95 21 pinned MP4 與精確 UI mutation scope 保留；legacy direct Production 入口拒絕。
+版本演進採 VERSIONED / CONTROLLED，SELF_MODIFYING_EXECUTOR=FORBIDDEN。
+完整規則見 [canonical contract](project-control/canonical-deployment-tooling-v2.md)。
+Source cutover 與 Production certification 分開：本工作線尚未取得 Production lease、
+尚未執行正式 release 或 Browser certification，CANONICAL_ADOPTION_DONE=NO。
+下段 SOURCE ONLY 為原 8cffdde3 checkpoint 的歷史驗收。
+
+## 2026-10-01 G8L-96 Safe Deployment Tooling V2，SOURCE ONLY
+
+固定 executor 與 release-data contract 已分離，共用 canonical KRM lease／journal／apply／finalize，
+新增 hash-bound manifest、product／transaction 分離投影、composite predecessor、唯讀 preflight 與 17 組隔離案例。
+Production adoption 維持阻擋，未取得 Production lease、未部署、未重啟 Native、未接管 F。
+契約與證據見 [G8L-96](project-control/g8l96-safe-deployment-v2.md) 與其 validation report。
+
 ## 2026-09-28 KRM 受控部署 executor，限隔離驗證
 
 沿用既有 deployment state、全域 lease、Native lifecycle 與 manifest-driven

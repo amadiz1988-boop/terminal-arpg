@@ -203,6 +203,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
     $script:krmAbort = $gate.abort -eq $true
     return
   }
+  throw 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE'
   $state = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-state.json')
   $postDebt = [string]$lease.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
   $pendingPath = if ($postDebt) { 'post-debt-successor.pending.json' } else { 'first-github-first-promotion.pending.json' }

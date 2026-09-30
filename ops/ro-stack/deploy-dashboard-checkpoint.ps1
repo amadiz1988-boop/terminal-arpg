@@ -19,6 +19,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $TestMode -and $Deploy) { throw 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE' }
 $sourceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $canonicalProductionRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack'
 $allowedPaths = @(

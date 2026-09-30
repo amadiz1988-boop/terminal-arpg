@@ -10,7 +10,9 @@ import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest} from './krm-private-asset-gate.mjs';
-import {G95,assertG95WebOnlyScope,assertG95InheritedMp4} from './krm-web-only-admission.mjs';
+import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from './krm-web-only-admission.mjs';
+
+import {V2_MODE,validateReleaseData,releaseProfile,assertReleaseScope} from './krm-release-data.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
@@ -29,6 +31,14 @@ export function manifestDigest(m){const {manifest_digest,...body}=m;return hash(
 // real predecessor authority is independently verified by the executor.
 export function mutationRows(m){
   validateHeader(m);
+  if(m.promotion_mode===V2_MODE){
+    const p=releaseProfile(m.release_data),d=m.release_data,g=m.web_only_governance;
+    const baseline=[...m.files.filter(r=>r.production_preimage!=='ABSENT').map(r=>({...r,sha256:r.production_preimage_sha256})),
+      ...m.removed_files.map(r=>({path:r.path,sha256:r.before_sha256,source_class:'GIT_SOURCE'}))];
+    assertReleaseScope(m,{owner:g.owner_task_id,product:{transaction_id:g.product_predecessor,fence:g.product_fence},
+      current_fence:g.current_fence,native_sha:g.native_sha,asset_sha:g.asset_sha,baseline});
+    return [...m.files.filter(r=>p.paths.includes(r.path)),...m.removed_files];
+  }
   if(m.promotion_mode!==G95.mode)return m.files;
   const g=m.web_only_governance;
   const baseline=m.files.filter(r=>!G95.added.includes(r.path)).map(r=>({...r,sha256:r.production_preimage_sha256}));
@@ -45,6 +55,9 @@ export function safeRelative(p){
 export function webPath(p,m){
   safeRelative(p);
   if (isKrm(m) && krmAsset(p)) { assertKrmTuple(m); return p; }
+  if(m?.promotion_mode===V2_MODE&&krmAsset(p)?.relative_path.endsWith('.mp4')){
+    assertV2InheritedMp4(m,m.files?.find(row=>row.path===p));return p;
+  }
   if (m?.promotion_mode===G95.mode && krmAsset(p)?.relative_path.endsWith('.mp4')) {
     assertG95InheritedMp4(m,m.files?.find(row=>row.path===p));
     return p;
@@ -67,11 +80,12 @@ export function readManifest(file){fail(fs.statSync(file).size<=policy.max_manif
 export function validateHeader(m, limits=policy){
   fail(m?.schema_version===schema,'COMPLETE_MANIFEST_REQUIRED');
   if (isKrm(m)) assertKrmTuple(m);
+  if(m.promotion_mode===V2_MODE)validateReleaseData(m.release_data);
   fail(Buffer.byteLength(JSON.stringify(m))<=limits.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');
   fail(Array.isArray(m.files) && m.files.length>0 && m.files.length<=limits.max_files,'MANIFEST_FILE_COUNT_EXCEEDS_POLICY');
   fail(m.file_count===m.files.length && /^[a-f0-9]{40}$/i.test(m.web_git_sha || '') && m.web_git_sha===m.candidate_commit &&
     /^[A-Za-z0-9_-]+$/.test(m.candidate_id||'') && m.canonical_repository==='https://github.com/amadiz1988-boop/terminal-arpg.git' &&
-    m.canonical_branch===(m.promotion_mode===G95.mode ? G95.ref.slice(11) : isKrm(m) ? KRM.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
+    m.canonical_branch===(m.promotion_mode===V2_MODE ? m.release_data.sources.web.ref.slice(11) : m.promotion_mode===G95.mode ? G95.ref.slice(11) : isKrm(m) ? KRM.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
     typeof m.asset_release==='string' && m.asset_release.length>0 && /^[a-f0-9]{64}$/i.test(m.asset_package_sha256||'') && /^[a-f0-9]{64}$/i.test(m.asset_manifest_sha256||''),'COMPLETE_MANIFEST_HEADER_INVALID');
   fail(m.manifest_digest===manifestDigest(m),'MANIFEST_DIGEST_MISMATCH');
   const seen=new Set(),folded=new Set();let total=0;
@@ -94,7 +108,7 @@ export function validateHeader(m, limits=policy){
   }
   fail(m.required_assets===undefined || (Array.isArray(m.required_assets) && m.required_assets.every(p=>seen.has(p))),'UNMANIFESTED_REQUIRED_ASSET');
   fail(Number.isSafeInteger(m.total_payload_bytes) && m.total_payload_bytes===total,'PAYLOAD_SIZE_MISMATCH');
-  fail(Array.isArray(m.removed_files) && m.removed_files.length===0,'REMOVALS_REQUIRE_SEPARATE_REVIEW');
+  fail(Array.isArray(m.removed_files) && (m.promotion_mode===V2_MODE ? canonical(m.removed_files)===canonical(m.release_data.changes.filter(r=>r.operation==='DELETE')) : m.removed_files.length===0),'REMOVALS_REQUIRE_SEPARATE_REVIEW');
   return {file_count:m.files.length,total_payload_bytes:total,max_single_file_bytes:m.files.reduce((n,x)=>Math.max(n,x.size),0)};
 }
 
@@ -168,6 +182,7 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
 }
 export function verifyDeployed(m,root){
   validateHeader(m);
+  for(const r of m.removed_files||[])fail(!fs.existsSync(boundedPath(root,r.path)),'V2_DELETE_NOT_APPLIED');
   for(const f of m.files){const p=boundedPath(root,f.path);fail(fs.existsSync(p) && fs.statSync(p).size===f.size && digest(p)===f.sha256.toUpperCase(),`DEPLOYED_FILESET_MISMATCH:${f.path}`);}
   return true;
 }

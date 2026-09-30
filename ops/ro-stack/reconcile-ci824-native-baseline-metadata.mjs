@@ -118,6 +118,7 @@ export async function precheck(){
       native_source_ref:native.production_source_ref}};
 }
 export async function execute(){
+  throw Error('V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const plan=await precheck();
   const receipt={schema_version:'ci824-native-baseline-metadata-reconciliation-v1',
     decision_id:'CI-824-TW:M1_FINAL_UI_ACCEPTANCE_CLOSURE_V1:NATIVE_BASELINE_DRIFT',

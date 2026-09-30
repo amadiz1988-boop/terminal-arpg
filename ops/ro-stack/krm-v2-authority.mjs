@@ -1,0 +1,138 @@
+// Authority and dispatch admission only. Mutation remains in the existing KRM engines.
+import fs from 'node:fs';
+import path from 'node:path';
+import {stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor} from './krm-executor-contract.mjs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
+
+export const TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
+export const AUTHORITY_REF='refs/heads/codex/canonical-deployment-authority-v2';
+export const AUTHORITY_PATH='docs/project-control/canonical-deployment-tooling-v2-authority.json';
+export const REPOSITORY='https://github.com/amadiz1988-boop/terminal-arpg.git';
+export const TOOL_ROOT=fileURLToPath(new URL('../../',import.meta.url));
+const requireFact=(ok,code)=>{if(!ok)throw Error('V2_'+code);};
+const hex=(x,n)=>typeof x==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(x);
+const same=(a,b)=>canonical(a)===canonical(b);
+export function validateCutover(d){
+  validateReleaseData(d);
+  const c=d.cutover;
+  requireFact(d.sources.web.ref.startsWith('refs/heads/'),'WEB_BRANCH_REQUIRED');
+  requireFact(c&&c.schema_version==='krm-canonical-cutover-v2'&&
+    Object.keys(c).every(k=>['schema_version','product_version','executor_exact_sha','sql_identity','config_identity',
+      'web_overlay_chain','mutation_scope','rollback','bundle_sha256'].includes(k)),'CUTOVER_CONTRACT_REQUIRED');
+  requireFact(typeof c.product_version==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(c.product_version)&&
+    hex(c.executor_exact_sha,40)&&hex(c.sql_identity,64)&&hex(c.config_identity,64),'RELEASE_IDENTITIES_REQUIRED');
+  requireFact(Array.isArray(c.web_overlay_chain)&&
+    c.web_overlay_chain.every(o=>typeof o.transaction_id==='string'&&hex(o.final_receipt_sha256,64))&&
+    new Set(c.web_overlay_chain.map(o=>o.transaction_id)).size===c.web_overlay_chain.length,'OVERLAY_CONTRACT');
+  requireFact(Array.isArray(c.mutation_scope)&&c.mutation_scope.length>0&&
+    new Set(c.mutation_scope).size===c.mutation_scope.length&&
+    c.mutation_scope.every(x=>['WEB','NATIVE','ASSETS','SQL','CONFIG'].includes(x)),'MUTATION_SCOPE');
+  if(d.kind==='WEB_ONLY')requireFact(same(c.mutation_scope,['WEB'])&&c.bundle_sha256===null,'WEB_ONLY_SCOPE');
+  else requireFact(hex(c.bundle_sha256,64),'ADMITTED_BUNDLE_REQUIRED');
+  requireFact(c.rollback&&same(Object.keys(c.rollback).sort(),['automatic_destructive_sql','preimages_sha256','strategy'])&&
+    c.rollback.strategy==='EXACT_OWNED_PREIMAGES_RETAIN_SQL'&&c.rollback.automatic_destructive_sql===false&&
+    hex(c.rollback.preimages_sha256,64),'ROLLBACK_CONTRACT');
+  return d;
+}
+export function validateToolingAuthority(d,authority,facts){
+  validateCutover(d);
+  requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
+    authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&
+    authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
+  requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+    facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
+  requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');
+  const allowed=authority.release_admissions?.[d.release_id];
+  requireFact(allowed?.status==='ACTIVE'&&allowed.owner_task_id===d.owner_task_id&&
+    allowed.manifest_digest===d.digest&&allowed.product_version===d.cutover.product_version,'RELEASE_NOT_ADMITTED');
+  return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
+    release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest};
+}
+function git(...args){
+  const r=spawnSync('git',args,{cwd:TOOL_ROOT,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+  requireFact(r.status===0&&!r.error,'GIT_AUTHORITY_UNAVAILABLE');
+  return r.stdout.trim();
+}
+export function canonicalLiveAuthority(d){
+  const repository=git('remote','get-url','origin');
+  requireFact(repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
+  const remote=ref=>{
+    const lines=git('ls-remote','--exit-code','origin',ref).split(/\r?\n/);
+    requireFact(lines.length===1&&lines[0].split(/\s+/)[1]===ref,'CANONICAL_REF_AMBIGUOUS');
+    return lines[0].split(/\s+/)[0];
+  };
+  const authoritySha=remote(AUTHORITY_REF);
+  requireFact(hex(authoritySha,40),'AUTHORITY_COMMIT_INVALID');
+  // No implicit fetch. The exact advertised authority commit must be present locally.
+  const authority=JSON.parse(git('show',authoritySha+':'+AUTHORITY_PATH));
+  const identity=validateToolingAuthority(d,authority,{repository,head:git('rev-parse','HEAD'),
+    remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
+    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256});
+  return {...identity,authority_sha:authoritySha,authority_ref:AUTHORITY_REF};
+}
+export const releaseReceiptIdentity=d=>({executor_schema:EXECUTOR_SCHEMA,executor_sha:d.cutover.executor_exact_sha,
+  release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,product_version:d.cutover.product_version,
+  // PowerShell JSON rejects keys differing only in case. Governance names stay nested.
+  receipt_identity:{
+  EXECUTOR_SCHEMA,EXECUTOR_SHA:d.cutover.executor_exact_sha,MANIFEST_SCHEMA:RELEASE_SCHEMA,MANIFEST_DIGEST:d.digest,
+  RELEASE_MANIFEST_SCHEMA:RELEASE_SCHEMA,RELEASE_MANIFEST_DIGEST:d.digest}});
+// Mutation entry guard for retained recovery APIs. Historical readers do not call this.
+export function assertV2TransactionAuthority({root,transactionId,owner,testMode=false}){
+  root=assertRoot(root,testMode);
+  if(testMode)return;
+  const file=path.join(transactionPath(root,transactionId),'release-data.json');
+  requireFact(fs.existsSync(file),'LEGACY_ENTRY_NOT_DEPLOYABLE');
+  const d=validateCutover(JSON.parse(fs.readFileSync(file,'utf8')));
+  requireFact(d.release_id===transactionId&&d.owner_task_id===owner,'RELEASE_OWNER');
+  return canonicalLiveAuthority(d);
+}
+export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot){
+  validateCutover(d);
+  requireFact(d.kind==='NATIVE_SUCCESSOR'&&d.cutover.bundle_sha256===bundleHash,'BUNDLE_IDENTITY');
+  requireFact(b.release?.web_sha===d.sources.web.sha&&b.release?.native_sha===d.sources.native.sha&&
+    b.release?.asset_sha===d.sources.assets.sha,'BUNDLE_SOURCE_IDENTITIES');
+  requireFact(dataHash(b.sql)===d.cutover.sql_identity&&dataHash(b.config||[])===d.cutover.config_identity,'SQL_CONFIG_IDENTITY');
+  requireFact(b.owner_task_id===d.owner_task_id||b.owner===d.owner_task_id,'BUNDLE_OWNER');
+  requireFact(manifest&&d.private_assets.manifest_sha256===manifest.asset_manifest_sha256&&
+    d.private_assets.package_sha256===manifest.asset_package_sha256,'BUNDLE_ASSET_IDENTITY');
+  const rows=[...(b.native||[]),...(b.files||[])];
+  requireFact(new Set(rows.map(x=>x.path)).size===d.inventory.length&&d.inventory.every(x=>
+    rows.some(y=>y.path===x.path&&y.sha256===x.sha256)),'BUNDLE_COMPLETE_INVENTORY');
+  const scope=[...new Set(stagesFor(b).filter(s=>!adoptsStage(b,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort();
+  requireFact(same([...d.cutover.mutation_scope].sort(),scope),'BUNDLE_MUTATION_SCOPE');
+  requireFact(dataHash(b.rollback)===d.cutover.rollback.preimages_sha256,'BUNDLE_ROLLBACK_IDENTITY');
+
+  requireFact(b.predecessor?.transaction_id===d.predecessor.product.deploy_id||
+    b.predecessor?.web_overlays?.at(-1)?.transaction_id===d.predecessor.product.deploy_id,'PROTECTED_PREDECESSOR');
+  requireFact(same(b.predecessor?.web_overlays?.map(o=>({transaction_id:o.transaction_id,final_receipt_sha256:o.final_receipt.sha256}))||[],
+    d.cutover.web_overlay_chain.map(o=>({transaction_id:o.transaction_id,final_receipt_sha256:o.final_receipt_sha256}))),'BUNDLE_OVERLAY_CHAIN');
+  requireFact(typeof bundleRoot==='string'&&b.predecessor?.terminal,'FINALIZED_COMPOSITE_REQUIRED');
+  const p=b.predecessor,old=predecessorEvidence(b,bundleRoot,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+  const lease=predecessorLease(p,bundleRoot),effective=effectivePredecessor(b,bundleRoot,old,lease);
+  const last=p.web_overlays?.at(-1),receiptRef=last?.final_receipt||p.terminal.final_receipt,receipt=verifyReference(bundleRoot,receiptRef);
+  const state=verifyReference(bundleRoot,p.state),journal=verifyReference(bundleRoot,p.journal),product=d.predecessor.product,transaction=d.predecessor.transaction;
+  requireFact(product.receipt_sha256===receiptRef.sha256&&product.fence===(receipt.fencing_generation??0)&&
+    product.native_sha===old.release.native_sha&&product.asset_sha===old.release.asset_sha&&
+    product.inventory_sha256===dataHash(effective.files.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path))),
+    'BUNDLE_PRODUCT_PREDECESSOR_IDENTITY');
+  const failed=state.last_failed_transaction_closure;
+  requireFact(transaction.fence===state.fencing_generation&&
+    transaction.transaction_id===(failed?.transaction_id||product.deploy_id)&&
+    transaction.receipt_sha256===(failed?.terminal_receipt?.sha256||product.receipt_sha256)&&
+    transaction.status===(failed?'FAILED_CLOSED':'FINALIZED')&&
+    (last||failed||transaction.revision===journal.revision),'BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY');
+  return releaseReceiptIdentity(d);
+}
+export function loadRelease(file,expectedHash){
+  requireFact(path.isAbsolute(file||'')&&hex(expectedHash,64),'HASH_BOUND_RELEASE_REQUIRED');
+  const bytes=fs.readFileSync(file);
+  requireFact(bytesHash(bytes)===expectedHash.toUpperCase(),'RELEASE_BYTES_CHANGED');
+  return validateCutover(JSON.parse(bytes.toString('utf8')));
+}
+export function rejectLegacyProduction(testMode=false){
+  requireFact(testMode===true,'LEGACY_ENTRY_NOT_DEPLOYABLE');
+}
+
+export {legacyIsolatedOnly} from './krm-entry-boundary.mjs';

@@ -174,9 +174,11 @@ function verifySourceAuthority(sourceGitSha, sourceBytes, { verifyGit = true, po
   return true;
 }
 
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 export async function reconcileActiveRuntimeConfig({ root, leaseId, owner, sourceBytes, sourceGitSha,
   adapter, webAdapter, execute = false, verifyGit = true, nativeValid, policy = expected,
   beforeStop = () => {}, pollAttempts = 24, pollDelayMs = 2500 }) {
+  if(execute)legacyIsolatedOnly(root);
   const f = filesFor(root, policy);
   const rollback = path.join(f.dir, `runtime-config-rollback-${leaseId}${policy.operation_suffix || ''}.psd1`);
   const lease = readJson(f.lease), state = readJson(f.state), pending = readJson(f.pending), native = readJson(f.native);
@@ -343,6 +345,7 @@ export async function reconcileActiveRuntimeConfig({ root, leaseId, owner, sourc
 }
 
 export function dashboardServiceAdapter(root, policy = m1Policy) {
+  legacyIsolatedOnly(root);
   const launcher = boundedPath(root, 'ops/ro-stack/dashboard-service.ps1');
   return async action => {
     check(['stop', 'start'].includes(action) && equalHash(digest(launcher), policy.dashboard_launcher_sha256),

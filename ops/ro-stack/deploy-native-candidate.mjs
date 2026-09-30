@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -52,6 +53,7 @@ export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(h
 // The adapter boundary allows isolated lifecycle fixtures. CLI has no test-mode
 // or adapter injection and accepts only the canonical Production directory.
 export async function executeNative({root,file,sha256,owner,leaseId,authority,adapter,inspect=inspectNativeCandidate,webAdmission}) {
+  legacyIsolatedOnly(root);
   const dir=boundedPath(root,'.local/ro-stack'), stateFile=path.join(dir,'production-deployment-state.json');
   const leaseFile=path.join(dir,'production-deployment-lease/lease.json');
   const state=readJson(stateFile),lease=readJson(leaseFile);
@@ -171,6 +173,7 @@ export async function executeNative({root,file,sha256,owner,leaseId,authority,ad
 // and renames the journal. Staged candidate bytes are retained for audit.
 export const failedOperationPrefix='native-deploy-failed-';
 export function archiveFailedNativeOperation({root,owner,governanceSha,now=new Date()}) {
+  legacyIsolatedOnly(root);
   check(typeof owner==='string' && owner.length>0,'ARCHIVE_OWNER_REQUIRED');
   const dir=boundedPath(root,'.local/ro-stack'),lock=path.join(dir,'native-deploy.lock');
   check(fs.existsSync(lock),'NATIVE_OPERATION_RECORD_ABSENT');
@@ -224,6 +227,7 @@ export function evidenceRuntimePids(evidence) {
 // stage. The failed operation journal is renamed intact, never rewritten.
 export function finalizeRunningNativeStage({root,file,sha256,owner,leaseId,authority,failedOutput,oldPids,snapshot,apiHealth,
   governanceSha,inspect=inspectNativeCandidate,now=new Date(),dryRun=false}) {
+  if(!dryRun)legacyIsolatedOnly(root);
   const dir=boundedPath(root,'.local/ro-stack'),stateFile=path.join(dir,'production-deployment-state.json');
   const leaseFile=path.join(dir,'production-deployment-lease/lease.json'),pendingFile=boundedPath(root,pendingPath);
   const receiptFile=boundedPath(root,nativeReceiptPath),lock=path.join(dir,'native-deploy.lock');
@@ -331,6 +335,7 @@ export function finalizeRunningNativeStage({root,file,sha256,owner,leaseId,autho
 
 async function main(){
   const argv=process.argv.slice(2),a=Object.fromEntries(argv.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),argv[i+1]]]:[]));
+  if(a.action!=='krm-precheck')check(false,'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const root=path.resolve(a['production-root']||'');
   check(root.toLowerCase()==='c:\\users\\administrator\\ghost-island-production\\ro-stack','CANONICAL_ROOT_REQUIRED');
   if(['krm-apply','krm-upgrade','krm-resume','krm-finalize','krm-rollover'].includes(a.action)) {

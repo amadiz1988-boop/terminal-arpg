@@ -309,6 +309,7 @@ function progress(c,plan) {
 }
 export async function closeS16FailedTransaction(args,{lock}={}) {
   const c=context(args);check(typeof lock==='function','KRM_S16_CLOSURE_CANONICAL_LOCK_REQUIRED');
+  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority({...args,owner:args.owner||KRM.owner});
   const done=stored(c,'lease-released');
   if(fs.existsSync(done)) {
     const plan=read(stored(c,'intent'));validatePlan(c,plan);progress(c,plan);

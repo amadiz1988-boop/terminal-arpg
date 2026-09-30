@@ -307,6 +307,7 @@ const v2Policy = (oldSha, newSha) => ({ old_sha: oldSha, new_sha: newSha, reason
 async function main() {
   const argv = process.argv.slice(2);
   const args = Object.fromEntries(argv.flatMap((item, i) => item.startsWith('--') ? [[item.slice(2), argv[i + 1]]] : []));
+  need(['prepare','plan'].includes(args.action),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const root = fs.realpathSync(args['production-root'] || '');
   need(root.toLowerCase() === 'c:\\users\\administrator\\ghost-island-production\\ro-stack',
     'CANONICAL_PRODUCTION_ROOT_REQUIRED');

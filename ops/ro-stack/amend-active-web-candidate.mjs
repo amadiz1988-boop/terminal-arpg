@@ -270,7 +270,9 @@ export function planActiveWebAmendment({root,owner,leaseId,oldSha,newSha,newMani
     oldReceiptFile,oldReceiptHash:digest(oldReceiptFile), audit,auditFile,nextLease,nextPending,history,preflight,delta};
 }
 
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 export function applyAmendmentPlan(root,plan) {
+  legacyIsolatedOnly(root);
   if (fs.existsSync(plan.auditFile) || Object.entries(plan.files).some(([key,file])=>digest(file)!==plan.oldHashes[key]) ||
       digest(plan.oldManifestFile)!==plan.oldManifestHash || digest(plan.newManifestFile)!==plan.newManifestHash ||
       digest(plan.oldReceiptFile)!==plan.oldReceiptHash || fs.existsSync(inside(root,consumedPath))) fail('AMENDMENT_CONCURRENT_CHANGE');

@@ -355,7 +355,7 @@ test('parent engine plus real authority adapter: preflight, PREPARING, four-file
   assert.equal(lifecycle.filter(a=>a==='stop').length,1);assert.equal(lifecycle.filter(a=>a==='start').length,1);
 });
 
-test('PowerShell AST isolated KRM gate: positive, malformed, failure, mode/action and old-mode compatibility',t=>{
+test('PowerShell AST isolated KRM gate: positive, malformed, failure, mode/action and retired-mode rejection',t=>{
   const f=fixture(t),folder=f.injection.fixtureRoot;
   const source=fileURLToPath(new URL('../native-runtime-adapter.ps1',import.meta.url));
   const extractor=path.join(folder,'extract.ps1'),extracted=path.join(folder,'function.ps1');
@@ -378,11 +378,12 @@ test('PowerShell AST isolated KRM gate: positive, malformed, failure, mode/actio
   for(const mode of ['false','string','bad','fail']) {put(path.join(folder,'gate-mode'),mode);assert.notEqual(run().status,0);}
   put(path.join(folder,'gate-mode'),'true');assert.notEqual(run('stop-remaining').status,0);assert.notEqual(run('stop','other').status,0);
   writeLease({...f.ctx.lease,status:'RELEASED'});assert.notEqual(run().status,0);
-  // Old promotion branch is executed unchanged and does not use the KRM gate.
+  // Cutover explicitly retires this bypass. Keep the positive KRM stop/start
+  // cases above, and prove an otherwise valid old lease cannot skip admission.
   writeLease({...f.ctx.lease,promotion_mode:'FIRST_GITHUB_FIRST_PROMOTION'});
   put(path.join(runtime,'production-deployment-state.json'),JSON.stringify({production_drift:'OPEN',drift_reason:'FIRST_PROMOTION_PENDING_FINAL_RECEIPT'}));
   put(path.join(runtime,'first-github-first-promotion.pending.json'),JSON.stringify({owner_task_id:KRM.owner,lease_id:'lease-test'}));
-  put(path.join(folder,'gate-mode'),'fail');const old=run();assert.equal(old.status,0,old.stderr);
+  put(path.join(folder,'gate-mode'),'fail');const old=run();assert.notEqual(old.status,0);assert.match(old.stderr,/V2_LEGACY_ENTRY_NOT_DEPLOYABLE/);
 });
 
 function additiveFixture(t) {

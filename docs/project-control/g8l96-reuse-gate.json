@@ -1,0 +1,71 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "G8L-96",
+    "featureName": "Safe deployment tooling V2",
+    "scope": "NEW_CAPABILITY",
+    "taskCategory": "NEW_CAPABILITY",
+    "categories": [
+      "deployment"
+    ],
+    "openKoreRelevant": false,
+    "checks": {
+      "currentProject": {
+        "status": "CHECKED",
+        "evidence": "30963841: KRM Web executor, complete manifest, canonical PowerShell payload, lock/lease/journal/finalization reused"
+      },
+      "legacyProject": {
+        "status": "NOT_APPLICABLE",
+        "reason": "Deployment tooling only; no gameplay semantic or legacy runtime replacement"
+      },
+      "reuseRegistry": {
+        "status": "CHECKED",
+        "evidence": "registry query deployment release executor; no deployment implementation match; prior 2026-09-30 report reused"
+      },
+      "rAthena": {
+        "status": "NOT_APPLICABLE",
+        "reason": "Deployment tooling only; no gameplay semantic or legacy runtime replacement"
+      },
+      "openKore": {
+        "status": "NOT_APPLICABLE",
+        "reason": "Deployment tooling only; no gameplay semantic or legacy runtime replacement"
+      },
+      "externalEcosystem": {
+        "status": "CHECKED",
+        "evidence": "2026-09-30-safe-deployment-research.md; no new research/dependency, declarative immutable releases and DB forward compatibility patterns only"
+      },
+      "genericOSS": {
+        "status": "CHECKED",
+        "evidence": "2026-09-30-safe-deployment-research.md; no new research/dependency, declarative immutable releases and DB forward compatibility patterns only"
+      }
+    },
+    "decision": "PORTABLE_LOGIC",
+    "freshResearchPerformed": false,
+    "registryUpdateRequired": false,
+    "capabilityScope": "KRM declarative release profile, immutable manifest, deterministic preflight and recovery contracts",
+    "matureReferenceApplicable": true,
+    "referenceGate": "PASS",
+    "deltaReferenceAuditRequired": true,
+    "capabilityDelta": {
+      "addsCapability": true,
+      "changesConfigurationSemantics": true,
+      "changesExceptionRecovery": true,
+      "changesMatureCapabilityDataModel": true
+    },
+    "matureReferenceMatrix": {
+      "currentGiCapability": "KRM canonical 30963841",
+      "openKoreCapability": "NOT_APPLICABLE: runtime forbidden",
+      "rAthenaCapability": "NOT_APPLICABLE: no gameplay changes",
+      "otherMatureReference": "Prior deployment report 2026-09-30, patterns only",
+      "matureExceptionBehavior": "Keep fail-closed ambiguous attempts",
+      "matureRecoveryBehavior": "Reuse journal, prefix finalize and owned preimages",
+      "matureConfigSemantics": "Typed immutable descriptor; no arbitrary scripts",
+      "matureUiSemantics": "Browser acceptance distinct from API health",
+      "directReuse": "Existing KRM executor and PowerShell payload",
+      "adapt": "Release constants into per-invocation validated profile",
+      "projectPolicy": "Source only, no Production entry adoption",
+      "improvements": "Two independent release inputs and state projections; deterministic preflight",
+      "matureCapabilityLoss": "NONE",
+      "resultEquivalentOrBetter": "PASS"
+    }
+  }
+}

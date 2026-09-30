@@ -9,6 +9,7 @@ import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {verifyS16FailedClosureTerminal,verifyS16FailedClosurePacket} from './krm-successor16-failed-closure.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
+import {assertReleaseScope,releaseProfile,validateReleaseData} from './krm-release-data.mjs';
 
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
@@ -40,7 +41,7 @@ export const predecessorJournalStatus=p=>p.terminal?'FINALIZED':'APPLIED';
 // from its own durable, hash-bound receipts; no journal is ever synthesized.
 // Every overlay consumed one fencing generation, so the next successor fence
 // continues after the last overlay rather than after the KRM base lease.
-export const WEB_OVERLAY_SCHEMAS=Object.freeze(['web-only-login-final-v1','web-only-g95-final-v1']);
+export const WEB_OVERLAY_SCHEMAS=Object.freeze(['web-only-login-final-v1','web-only-g95-final-v1','web-only-v2-final-v1']);
 export const WEB_OVERLAY_KEYS=Object.freeze(['final_receipt','closed','lease_released','dashboard_receipt']);
 export const webOverlays=p=>p?.web_overlays||[];
 export const predecessorNextFence=(p,lease)=>(lease?.fencing_generation??0)+webOverlays(p).length+
@@ -59,7 +60,7 @@ export function webOverlayReferences(root,transactionId) {
   check(typeof dashboard==='string' && DASHBOARD_RECEIPT.test(dashboard) && fs.existsSync(at(root,dashboard)),
     'KRM_WEB_OVERLAY_RECEIPT_MISSING:dashboard_receipt');
   return {transaction_id:transactionId,...refs,dashboard_receipt:reference(root,at(root,dashboard)),
-    ...(final.schema_version==='web-only-g95-final-v1'?{consumed_failed_evidence:final.consumed_failed_evidence,complete_manifest:final.complete_manifest}: {})};
+    ...(['web-only-g95-final-v1','web-only-v2-final-v1'].includes(final.schema_version)?{consumed_failed_evidence:final.consumed_failed_evidence,complete_manifest:final.complete_manifest}: {})};
 }
 // Validate the ordered overlay chain against the contract spec. load(ref) must
 // return hash-verified JSON. Returns the effective predecessor Web rows (base
@@ -81,22 +82,36 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
     seen.add(tx);
     const r=load(o.final_receipt),closed=load(o.closed),released=load(o.lease_released),d=load(o.dashboard_receipt);
     check(WEB_OVERLAY_SCHEMAS.includes(r.schema_version),'KRM_WEB_OVERLAY_UNRECOGNIZED');
-    const g95=r.schema_version==='web-only-g95-final-v1';
-    if(g95) {
+    const g95=r.schema_version==='web-only-g95-final-v1',v2=r.schema_version==='web-only-v2-final-v1',governed=g95||v2;
+    let profile=G95,removedRows=[];
+    if(governed) {
       const packet=o.consumed_failed_evidence;
-      check(r.web_git_sha===G95.sha&&packet?.length>0&&equal(packet.map(x=>({path:origin(x),sha256:x.sha256})),r.consumed_failed_evidence),
+      check((v2||r.web_git_sha===G95.sha)&&Array.isArray(packet)&&(v2||packet.length>0)&&equal(packet.map(x=>({path:origin(x),sha256:x.sha256})),r.consumed_failed_evidence),
         'KRM_G95_FAILED_FENCE_PACKET_INVALID');
+      if(packet.length){
       const failed=verifyS16FailedClosurePacket(packet,load,closureOptions);
       check(failed.product_predecessor===previous&&sameHash(failed.proof.product_receipt_sha256,last?.final_receipt.sha256??spec.final_receipt_sha256)&&
         failed.fencing_generation===fence+1&&r.product_fence===fence&&r.previous_control_fence===failed.fencing_generation&&
         r.consumed_failed_fence?.transaction_id===failed.transaction_id,'KRM_G95_FAILED_FENCE_CHAIN_INVALID');
       fence=failed.fencing_generation;
+      }else check(v2&&r.consumed_failed_fence===null&&r.product_fence===fence&&r.previous_control_fence===fence,'V2_FAILED_FENCE_CHAIN_INVALID');
       check(o.complete_manifest&&origin(o.complete_manifest)===r.complete_manifest?.path&&sameHash(o.complete_manifest.sha256,r.complete_manifest.sha256)&&
         sameHash(o.dashboard_receipt.sha256,r.dashboard_deploy_receipt_sha256),'KRM_G95_FINAL_HASH_BINDING_INVALID');
       const manifest=load(o.complete_manifest);
-      assertG95WebOnlyScope(manifest,{owner:r.owner_task_id,product:{transaction_id:previous,fence:r.product_fence},current_fence:fence,
+      (v2?assertReleaseScope:assertG95WebOnlyScope)(manifest,{owner:r.owner_task_id,product:{transaction_id:previous,fence:r.product_fence},current_fence:fence,
         native_sha:baseRelease.native_sha,asset_sha:baseRelease.asset_sha,baseline:files.filter(x=>!removed.has(x.path))});
-      check(equal(manifest.files.filter(x=>G95.paths.includes(x.path)),r.files),'KRM_G95_COMPLETE_MANIFEST_CHANGED');
+      if(v2){
+        const d=validateReleaseData(manifest.release_data);profile=releaseProfile(d);
+        check(d.release_id===tx&&d.sources.web.sha===r.web_git_sha&&
+          r.executor_schema===d.executor.schema_version&&r.executor_sha===d.cutover?.executor_exact_sha&&
+          r.release_manifest_schema===d.schema_version&&r.release_manifest_digest===d.digest&&
+          r.receipt_identity?.EXECUTOR_SCHEMA===d.executor.schema_version&&r.receipt_identity.EXECUTOR_SHA===d.cutover.executor_exact_sha&&
+          r.receipt_identity.MANIFEST_SCHEMA===d.schema_version&&r.receipt_identity.MANIFEST_DIGEST===d.digest&&
+          r.product_version===d.cutover?.product_version&&d.predecessor.product.receipt_sha256===(last?.final_receipt.sha256??spec.final_receipt_sha256),
+          'V2_OVERLAY_RELEASE_IDENTITY');
+        removedRows=manifest.removed_files;check(equal(removedRows,r.removed_files),'V2_OVERLAY_TOMBSTONES');
+      }
+      check(equal(manifest.files.filter(x=>profile.paths.includes(x.path)),r.files),'KRM_G95_COMPLETE_MANIFEST_CHANGED');
     }
     const rows=Array.isArray(r.files)?r.files:[];
     check(r.transaction_id===tx && r.deploy_id===tx && r.result==='PROMOTED' && r.predecessor===previous &&
@@ -105,23 +120,27 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
       r.native_git_sha===baseRelease.native_sha && r.asset_git_sha===baseRelease.asset_sha &&
       r.fencing_generation===fence+1 && r.health==='PASS' && r.openkore_runtime_count===0 &&
       r.live_acceptance_results?.pass===true && typeof r.lease_id==='string' && r.lease_id.length>0 &&
-      origin(o.dashboard_receipt)===r.dashboard_deploy_receipt && rows.length>0 &&
+      origin(o.dashboard_receipt)===r.dashboard_deploy_receipt && rows.length+(removedRows.length)>0 &&
       new Set(rows.map(x=>String(x.path).toLowerCase())).size===rows.length,'KRM_WEB_OVERLAY_RECEIPT_INVALID');
     check(closed.transaction_id===tx && closed.status==='CLOSED' && released.transaction_id===tx &&
       released.lease_id===r.lease_id && sameHash(released.final_receipt_sha256,o.final_receipt.sha256),
       'KRM_WEB_OVERLAY_TERMINAL_INVALID');
-    check(d.result==='CANDIDATE_ACTIVE' && d.final_state==='CANDIDATE_ACTIVE' && d.mode==='DEPLOY' && d.test_mode===(g95&&closureOptions.testMode===true) &&
+    check(d.result==='CANDIDATE_ACTIVE' && d.final_state==='CANDIDATE_ACTIVE' && d.mode==='DEPLOY' && d.test_mode===(governed&&closureOptions.testMode===true) &&
       d.candidate_commit===r.web_git_sha && d.web_git_sha===r.web_git_sha && d.native_git_sha===baseRelease.native_sha &&
       d.rollback_performed===false && equal(d.native_pids_before,d.native_pids_after) && d.owner_task_id===r.owner_task_id &&
-      Array.isArray(d.files) && d.files.length===rows.length && equal([...(d.files_changed||[])].sort(),rows.map(x=>x.path).sort()),
+      Array.isArray(d.files) && d.files.length===rows.length+removedRows.length && equal([...(d.files_changed||[])].sort(),[...rows,...removedRows].map(x=>x.path).sort()),
       'KRM_WEB_OVERLAY_DEPLOY_RECEIPT_INVALID');
     for(const row of rows) {
       const current=byPath.get(row.path),deployed=d.files.find(x=>x.path===row.path);
-      if(g95&&!current) {
-        check(G95.added.includes(row.path)&&row.source_class==='GIT_SOURCE'&&row.production_preimage==='ABSENT'&&
+      if(governed&&!current) {
+        check(profile.added.includes(row.path)&&row.source_class==='GIT_SOURCE'&&row.production_preimage==='ABSENT'&&
           row.production_preimage_sha256===null&&deployed?.production_preimage_sha256==='ABSENT'&&
           sameHash(deployed.candidate_sha256,row.sha256)&&Number.isSafeInteger(row.size)&&row.size>=0,'KRM_G95_ADDITION_CHAIN_INVALID');
-        const added={...row};files.push(added);byPath.set(row.path,added);continue;
+        const added=removed.has(row.path)?files.find(x=>x.path===row.path):null;
+        if(added)Object.assign(added,row);else files.push({...row});
+        byPath.set(row.path,added||files.at(-1));removed.delete(row.path);
+        for(let j=absent.length-1;j>=0;j--)if(absent[j].path===row.path)absent.splice(j,1);
+        continue;
       }
       // An overlay may only replace existing player Web rows, and must have
       // replaced exactly the bytes the predecessor chain left in Production.
@@ -130,9 +149,16 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
         deployed && sameHash(deployed.candidate_sha256,row.sha256) &&
         sameHash(deployed.production_preimage_sha256,current.sha256),'KRM_WEB_OVERLAY_FILE_CHAIN_INVALID:'+row.path);
       current.sha256=row.sha256.toUpperCase();
-      if(g95){check(G95.replaced.includes(row.path)&&Number.isSafeInteger(row.size)&&row.size>=0,'KRM_G95_REPLACEMENT_INVALID');current.size=row.size;}
+      if(governed){check(profile.replaced.includes(row.path)&&Number.isSafeInteger(row.size)&&row.size>=0,'KRM_G95_REPLACEMENT_INVALID');current.size=row.size;}
     }
-    if(g95)check(equal(rows.map(x=>x.path).sort(),[...G95.paths].sort()),'KRM_G95_EXACT_DELTA_REQUIRED');
+    if(governed)check(equal([...rows,...removedRows].map(x=>x.path).sort(),[...profile.paths].sort()),'KRM_G95_EXACT_DELTA_REQUIRED');
+    for(const row of removedRows){
+      const current=byPath.get(row.path),deployed=d.files.find(x=>x.path===row.path);
+      check(current&&current.source_class==='GIT_SOURCE'&&sameHash(current.sha256,row.before_sha256)&&
+        row.operation==='DELETE'&&row.after_sha256===null&&deployed?.candidate_sha256===null&&
+        sameHash(deployed.production_preimage_sha256,row.before_sha256),'V2_DELETION_CHAIN_INVALID');
+      removed.add(row.path);byPath.delete(row.path);absent.push({path:row.path,sha256:null});
+    }
     // Live amendment: the last overlay's own Web files changed again after its
     // receipt, and named login backgrounds were removed. Only the contract may
     // declare it, each change must start from the exact chain bytes, and the
@@ -148,6 +174,7 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
       for(const x of amend.removed) {
         check(sameHash(byPath.get(x.path)?.sha256,x.predecessor_sha256),'KRM_WEB_OVERLAY_AMENDMENT_BASE_CHANGED:'+x.path);
         removed.add(x.path);
+        byPath.delete(x.path);
       }
       for(const p of [...amend.removed.map(x=>x.path),...amend.untracked_removed])absent.push({path:p,sha256:null});
     }
@@ -519,6 +546,15 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
     equal(receipt.release,identities()) && receipt.live_acceptance_results?.pass===true,'KRM_TERMINAL_IDENTITY_INVALID');
   const bundle=verifyReference(root,receipt.bundle);
   const bundleRoot=path.dirname(at(root,receipt.bundle.path));
+  const releaseFile=at(transactionPath(root,receipt.transaction_id),'release-data.json');
+  if(fs.existsSync(releaseFile)||receipt.executor_schema){
+    const d=validateReleaseData(read(releaseFile));
+    check(receipt.executor_schema===d.executor.schema_version&&receipt.executor_sha===d.cutover?.executor_exact_sha&&
+      receipt.release_manifest_schema===d.schema_version&&receipt.release_manifest_digest===d.digest&&
+      receipt.product_version===d.cutover?.product_version&&receipt.owner_task_id===d.owner_task_id&&d.release_id===receipt.transaction_id&&
+      receipt.receipt_identity?.EXECUTOR_SCHEMA===d.executor.schema_version&&receipt.receipt_identity.EXECUTOR_SHA===d.cutover?.executor_exact_sha&&
+      receipt.receipt_identity.MANIFEST_SCHEMA===d.schema_version&&receipt.receipt_identity.MANIFEST_DIGEST===d.digest,'V2_TERMINAL_RELEASE_IDENTITY');
+  }
   check(bundle.schema_version==='krm-admitted-bundle-v1' && equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');
   if(bundle.native_mode==='ADOPT')check(!!receipt.runtime_generation,'KRM_TERMINAL_NATIVE_GENERATION_REQUIRED');
   if(receipt.runtime_generation) {

@@ -7,7 +7,7 @@ import { manifestDigest } from '../web-complete-manifest.mjs';
 import { hash,writeNew,read,at,reference,identities,STATE,atomic,phaseRows,STAGES } from '../krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 
-export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
+export function fixture({realPayload=false,rolloverPrecursor=false,initialFence}={}) {
   const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-executor-'))),root=path.join(base,'runtime'),bundleRoot=path.join(base,'admitted');
   fs.mkdirSync(root);fs.mkdirSync(bundleRoot);
   const put=(r,p,bytes)=>{const f=at(r,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,bytes);return hash(f);};
@@ -31,7 +31,7 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
       source_class:r.source_class,size:fs.statSync(at(bundleRoot,r.source)).size,production_preimage:r.preimage_sha256===null?'ABSENT':'PRESENT',
       ...(r.preimage_sha256?{production_preimage_sha256:r.preimage_sha256}:{})}))};
   manifest.manifest_digest=manifestDigest(manifest);writeNew(at(bundleRoot,'manifest.json'),manifest);
-  const state={baseline_mode:'GITHUB_FIRST',deployment_disposition:'PROMOTED',production_drift:'CLOSED',current_deploy_id:'previous',
+  const state={...(Number.isSafeInteger(initialFence)?{fencing_generation:initialFence}:{}),baseline_mode:'GITHUB_FIRST',deployment_disposition:'PROMOTED',production_drift:'CLOSED',current_deploy_id:'previous',
     current_web_git_sha:KRM.baseline.web_sha,current_native_git_sha:KRM.baseline.native_sha,accepted_capabilities:['historical-capability'],
     last_deploy_receipt:KRM.baseline.receipt,failed_attempt_history:['preserved-failure'],first_promotion_phase:'HISTORICAL_KEEP'};
   writeNew(at(root,STATE),state);writeNew(at(bundleRoot,'baseline.json'),state);
@@ -99,16 +99,16 @@ export function fixture({realPayload=false,rolloverPrecursor=false}={}) {
 
 // Programmatic fixture only. The production contract is never relaxed: tests
 // substitute the exact precursor spec in memory and restore it with cleanup.
-export async function rolloverFixture({realPayload=false,terminal=false}={}) {
+export async function rolloverFixture({realPayload=false,terminal=false,initialFence}={}) {
   const {executeKrm}=await import('../krm-release-executor.mjs');
   const originalSql=KRM.sql;
   let f;
   try {
     KRM.sql=originalSql.slice(0,3);
-    f=fixture({rolloverPrecursor:true});await executeKrm({...f.opts,action:'apply'});
+    f=fixture({rolloverPrecursor:true,initialFence});await executeKrm({...f.opts,action:'apply'});
     if(terminal)await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
   } finally {KRM.sql=originalSql;}
-  f.calls.sql.push(0);f.sqlState.push('BEFORE');
+  if(originalSql.length===4){f.calls.sql.push(0);f.sqlState.push('BEFORE');}
   const oldOpts={...f.opts},oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+oldOpts.transactionId),
     oldJournal=read(at(oldTx,'journal.json')),oldBundle=read(at(oldTx,'bundle/bundle.json'));
   const dir=at(f.base,'successor');fs.mkdirSync(dir);

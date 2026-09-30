@@ -268,8 +268,10 @@ export function nativeAmendmentApplied(root, lease, pending) {
 }
 
 // PHASE 4/5: records the amendment. Native bytes and runtime are untouched.
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 export function applyNativeAmendment(plan, { governanceSha, now = new Date(), policy = AMENDMENT } = {}) {
   const { f, input } = plan, root = path.dirname(path.dirname(f.dir));
+  legacyIsolatedOnly(root);
   if (input.lease.active_native_candidate?.native_git_sha === input.newSha) {
     check(nativeAmendmentApplied(root, input.lease, input.pending) &&
       equalHash(input.lease.active_native_candidate.candidate_manifest_sha256, plan.manifestSha), 'NATIVE_AMENDMENT_CONFLICT');
@@ -366,6 +368,7 @@ function nativeGone(s) { return ['login', 'char', 'map'].every(n => !s?.counts?.
 // failure. The receipt and lease still name that predecessor at this point.
 export async function restoreIntermediateNative({ root, buildRoot, leaseId, reference,
   oldArtifacts, candidateArtifacts, config, adapter, before, timing = {} }) {
+  legacyIsolatedOnly(root);
   check(reference?.artifacts?.length === 3 && oldArtifacts?.length === 3 &&
     candidateArtifacts?.length === 3, 'INTERMEDIATE_ROLLBACK_INCOMPLETE');
   const rows = oldArtifacts.map(old => {
@@ -411,6 +414,7 @@ export async function restoreIntermediateNative({ root, buildRoot, leaseId, refe
 // tries the existing graceful stop and falls back only under retirementDecision.
 export async function deployAmendedNative({ root, owner, leaseId, adapter, now = () => Date.now(), timing = {},
   policy = AMENDMENT, incidentRecovery = false }) {
+  legacyIsolatedOnly(root);
   const f = productionFiles(root), lease = readJson(f.lease), pending = readJson(f.pending), state = readJson(f.state);
   check(lease.lease_id === leaseId && lease.owner_task_id === owner && lease.status === 'ACTIVE' && lease.promotion_mode === FIRST_PROMOTION &&
     pending.lease_id === leaseId && pending.owner_task_id === owner, 'ACTIVE_LEASE_IDENTITY_MISMATCH');
@@ -601,6 +605,7 @@ export async function deployAmendedNative({ root, owner, leaseId, adapter, now =
 // PHASE 8: real graceful stop and restart of the NEW binary. A forced stop can
 // never produce PASS: any stop failure is recorded as FAIL with no fallback.
 export async function gracefulShutdownCycle({ root, owner, leaseId, adapter, now = () => Date.now(), timing = {}, policy = AMENDMENT }) {
+  legacyIsolatedOnly(root);
   const f = productionFiles(root), lease = readJson(f.lease), pending = readJson(f.pending);
   check(lease.lease_id === leaseId && lease.owner_task_id === owner && lease.status === 'ACTIVE', 'ACTIVE_LEASE_IDENTITY_MISMATCH');
   check(lease.active_native_candidate?.deployed === true && lease.native_deploy_git_sha === policy.new_sha &&
@@ -661,6 +666,7 @@ export function gracefulShutdownLiveSatisfied(root, lease, pending) {
 }
 
 export function amendmentAdapter(root, owner, leaseId, script = path.join(here, 'native-runtime-adapter.ps1')) {
+  legacyIsolatedOnly(root);
   return async (action, extra = {}) => {
     const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Action', action, '-ProductionRoot', root, '-Owner', owner, '-LeaseId', leaseId,
       ...Object.entries(extra).flatMap(([k, v]) => ['-' + k, String(v)])];
@@ -681,6 +687,7 @@ export function amendmentAdapter(root, owner, leaseId, script = path.join(here, 
 
 async function main() {
   const argv = process.argv.slice(2), a = Object.fromEntries(argv.flatMap((x, i) => x.startsWith('--') ? [[x.slice(2), argv[i + 1]]] : []));
+  check(a.action==='plan','V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const root = path.resolve(a['production-root'] || '');
   check(root.toLowerCase() === 'c:\\users\\administrator\\ghost-island-production\\ro-stack', 'CANONICAL_ROOT_REQUIRED');
   check(a.owner && a.lease && ['plan', 'amend', 'deploy', 'graceful-cycle'].includes(a.action), 'ARGUMENTS_REQUIRED');

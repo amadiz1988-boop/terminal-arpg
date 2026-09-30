@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -119,6 +120,7 @@ export function webAmendmentHistoryValid(root, lease, pending, receipt) {
 }
 
 export function commitAcceptedBaseline(root, state, lease, receipt) {
+  legacyIsolatedOnly(root);
   const first = lease.promotion_mode === FIRST_PROMOTION;
   if (!lease.emergency && verifyWebReceipt(receipt,root,lease).deployed.predeploy_baseline!==state.current_deploy_id) fail('WEB_PREDEPLOY_BASELINE_MISMATCH');
   if (!receiptComplete(receipt, root) || receipt.owner_task_id !== lease.owner_task_id ||
@@ -160,6 +162,7 @@ export function commitAcceptedBaseline(root, state, lease, receipt) {
 async function main() {
   const argv = process.argv.slice(2);
   const args = Object.fromEntries(argv.flatMap((x, i) => x.startsWith('--') ? [[x.slice(2), argv[i + 1]]] : []));
+  if(args['test-mode']!=='true')fail('V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   if(['krm-apply','krm-upgrade','krm-resume','krm-finalize'].includes(args.action)) {
     if(args.execute!=='true' || args['test-mode'])fail('KRM_EXPLICIT_PRODUCTION_EXECUTOR_REQUIRED');
     const {executeKrm}=await import('./krm-release-executor.mjs');
@@ -169,6 +172,7 @@ async function main() {
     process.stdout.write(JSON.stringify(result)+'\n');return;
   }
   const root = path.resolve(args['production-root'] || '');
+  legacyIsolatedOnly(root);
   const canonical = 'C:\\Users\\Administrator\\ghost-island-production\\ro-stack';
   if (!args['production-root'] || (args['test-mode'] === 'true' ? !root.startsWith(os.tmpdir() + path.sep) : root.toLowerCase() !== canonical.toLowerCase())) fail('PRODUCTION_ROOT_INVALID');
   const directory = path.join(root, '.local/ro-stack');
