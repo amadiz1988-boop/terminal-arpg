@@ -21,6 +21,7 @@
     "DATA_INDEX"
   ],
   "tools": [
+    {"id": "storage-budget-guard-v1", "status": "READY", "path": "scripts/storage-budget-guard.mjs", "layers": ["DATA_INDEX"], "covers": ["storage-plan-budget", "recursive-predecessor-copy-prevention", "duplicate-content-budget", "build-fixture-retention-declarations"], "command": "node scripts/storage-budget-guard.mjs --plan <exact-plan.json>", "test": "node --test scripts/test-storage-budget-guard.mjs", "limits": "Read-only caller-plan preflight. No deletion authority, content hash verification, or automatic interception of pinned legacy producers.", "gapIds": ["GAP-STORAGE-RECURSIVE-EVIDENCE"]},
     {
       "id": "project-slimming-scanner-v1",
       "status": "PARTIAL",
@@ -440,6 +441,7 @@
     }
   ],
   "gaps": [
+    {"id": "GAP-STORAGE-RECURSIVE-EVIDENCE", "status": "OPEN", "owner": "KRM release tooling owner / Project Control", "capability": "Versioned evidence reference format and automatic producer capacity admission", "layers": ["DATA_INDEX"], "requiredTool": "Versioned canonical KRM producer integration with reference resolution, SHA256, offline restore and rollback compatibility tests. Pinned historical copies remain unchanged.", "closedBy": []},
     {
       "id": "GAP-G8L99-SEMANTIC-COVERAGE",
       "status": "CLOSED",
