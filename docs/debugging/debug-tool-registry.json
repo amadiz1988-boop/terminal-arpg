@@ -22,6 +22,29 @@
   ],
   "tools": [
     {
+      "id": "observability-phase1a-formal-contract",
+      "status": "READY",
+      "path": "ops/server-reliability/test-phase1a-formal.py",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "AUTH"
+      ],
+      "covers": [
+        "formal-pki-create-reuse-drift",
+        "single-manifest-rendering",
+        "formal-startup-failure-policy",
+        "service-token-private-key-role-separation",
+        "receipt-owned-file-rollback",
+        "read-only-serialization-successor-guard"
+      ],
+      "command": "C:\\Python311\\python.exe -B ops/server-reliability/test-phase1a-formal.py --execute; powershell.exe -NoProfile -File ops/server-reliability/test-phase1a-formal-policy.ps1 -Execute -Root <returned-isolated-root>",
+      "test": "C:\\Python311\\python.exe -B ops/server-reliability/test-phase1a-contract.py; powershell.exe -NoProfile -File ops/server-reliability/test-phase1a-group.ps1",
+      "limits": "Default dry-run. Creates only formal-UUID fixtures and GI_TEST_FORMAL_POLICY disposable services. Actual virtual service tokens, protected ACLs and one-generation exit23/no-restart readback. Own rollback validates all hashes/ACLs before exact unlink; data, evidence and reused PKI remain. Guard reads bounded canonical state and receipts without a lease/claim or KRM mutation. No formal installer execution, host reboot, formal PerfMon member, trust store, firewall, game or DB mutation. Existing full runtime admission is retained separately.",
+      "gapIds": [
+        "GAP-G8L31-PHASE1A-FORMAL-CONTRACT"
+      ]
+    },
+    {
       "id": "observability-phase1a-runtime",
       "status": "READY",
       "path": "ops/server-reliability/test-phase1a-runtime.py",
@@ -503,6 +526,21 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L31-PHASE1A-FORMAL-CONTRACT",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "Source-controlled formal PKI hierarchy, SCM startup/failure policy and exact install/reuse/owned rollback contract",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "AUTH"
+      ],
+      "requiredTool": "Single-manifest renderer/materializer plus disposable PKI and actual SCM/service-token policy matrix",
+      "closedBy": [
+        "observability-phase1a-formal-contract"
+      ],
+      "note": "Isolated contract/security tests close the source tooling gap. Formal Production installation remains unauthorized pending PC source ACK."
+    },
     {
       "id": "GAP-G8L31-PHASE1A-RUNTIME",
       "status": "CLOSED",

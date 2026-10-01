@@ -1,0 +1,341 @@
+{
+  "schema": "ghost-island.phase1a-formal-contract.v1",
+  "decision": "9f0584cb-da3c-4be6-865b-0234c6acf7c8",
+  "engineeringBase": "67045150e36df92299b98321c9ae253128a04d16",
+  "formalRoot": "C:\\ProgramData\\GhostIsland\\reliability\\phase1",
+  "python": {
+    "path": "C:\\Python311\\python.exe",
+    "version": "3.11.4",
+    "cryptography": "46.0.3",
+    "source": "EXISTING_ALREADY_PRESENT",
+    "runtimeDependency": false
+  },
+  "paths": {
+    "pki": "pki",
+    "operator": "operator",
+    "receipts": "receipts"
+  },
+  "policy": {
+    "startmode": "Automatic",
+    "onfailure": "none",
+    "dependencies": [],
+    "installOrder": [
+      "winexp",
+      "blackbox",
+      "prom"
+    ],
+    "stopOrder": [
+      "prom",
+      "blackbox",
+      "winexp"
+    ],
+    "stopTimeout": "10 sec",
+    "serviceSddl": "D:(A;;FA;;;SY)(A;;FA;;;BA)",
+    "logSizeKiB": 1024,
+    "logKeepFiles": 2,
+    "hostRebootBehavior": "CONFIG_CONTRACT_ONLY",
+    "firewallMutation": false,
+    "shadow": {
+      "metrics": true,
+      "probes": true,
+      "notifications": false,
+      "autoRecovery": false,
+      "nativeRestart": false,
+      "dbRestart": false,
+      "gameplayMutation": false
+    },
+    "executionFlag": "PC_ACKED_PHASE1A_INSTALL_V1",
+    "rollback": {
+      "ownedOnly": true,
+      "requireExactHashAndAcl": true,
+      "deleteReusedPki": false,
+      "preserveDataAndEvidence": true,
+      "purge": "EXPLICIT_FUTURE_DECISION"
+    },
+    "acceptance": {
+      "expectedTargets": 5,
+      "intervalSeconds": 5,
+      "requireProbeSuccess": true,
+      "requireAllUp": true,
+      "deadlineSeconds": 95
+    },
+    "sourceRef": "refs/heads/codex/g8l31-adoption-readiness-v1",
+    "sourceOrigin": "https://github.com/amadiz1988-boop/terminal-arpg.git"
+  },
+  "wrapper": {
+    "version": "2.11.0",
+    "source": ".local/observability/winsw-nuget-20261001/package/lib/net461-full/WinSW.NET461.exe",
+    "sha256": "31dca0d9bd3c5ab7e119172bdb927b90c9da935d0f4963335eaf60e7d8f7aabf"
+  },
+  "services": [
+    {
+      "role": "winexp",
+      "name": "GhostIslandObservabilityWindowsExporter",
+      "sid": "S-1-5-80-807234917-1193730022-3057179252-3113573051-2953410171",
+      "version": "0.31.8",
+      "executable": "windows_exporter.exe",
+      "source": ".local/observability/phase1-admission-20261001/windows_exporter-0.31.8-amd64.exe",
+      "sha256": "03bb0fe80b8ad0b4e39606b96c4c5cc56b1f766760011ea2b00111157c6ef077",
+      "port": 9182
+    },
+    {
+      "role": "blackbox",
+      "name": "GhostIslandObservabilityBlackbox",
+      "sid": "S-1-5-80-3499608176-1023108321-577734142-3792489258-683991990",
+      "version": "0.28.0",
+      "executable": "blackbox_exporter.exe",
+      "source": ".local/observability/phase1-admission-20261001/blackbox_exporter-expanded/blackbox_exporter-0.28.0.windows-amd64/blackbox_exporter.exe",
+      "sha256": "838310726e8c8ac8f26a3e501ae4ee490fa350c1696f2db5dd158bf745eb300f",
+      "port": 9115
+    },
+    {
+      "role": "prom",
+      "name": "GhostIslandObservabilityPrometheus",
+      "sid": "S-1-5-80-1319829793-1240046830-784444017-2492742256-3911893516",
+      "version": "3.15.0",
+      "executable": "prometheus.exe",
+      "source": ".local/observability/phase1-admission-20261001/Prometheus-expanded/prometheus-3.15.0.windows-amd64/prometheus.exe",
+      "sha256": "c19135130c94e17aa02520ba40c3c8a35727653cd2c667b6a12f9a18313df7ac",
+      "port": 9090
+    }
+  ],
+  "promtool": {
+    "source": ".local/observability/phase1-admission-20261001/Prometheus-expanded/prometheus-3.15.0.windows-amd64/promtool.exe",
+    "sha256": "b02a6d8726533fbf59d40fad83646105429b6ed2f1b928f9d44659c67a83659b"
+  },
+  "exporter": {
+    "collectors": [
+      "cpu",
+      "memory",
+      "logical_disk",
+      "net",
+      "process",
+      "service"
+    ],
+    "processInclude": "^(login-server|char-server|map-server|mysqld)(#[0-9]+)?$",
+    "serviceInclude": "^(GhostIslandROMariaDB|GhostIslandObservabilityWindowsExporter|GhostIslandObservabilityBlackbox|GhostIslandObservabilityPrometheus|GhostIslandObservabilityGrafana)$",
+    "cmdline": false
+  },
+  "perfmon": {
+    "groupSid": "S-1-5-32-558",
+    "role": "winexp",
+    "preimageRequired": true,
+    "rollback": "REMOVE_OWN_ONLY_PRESERVE_FOREIGN_STOP_ON_DRIFT"
+  },
+  "prometheus": {
+    "scrapeInterval": "30s",
+    "scrapeTimeout": "5s",
+    "retentionTime": "7d",
+    "retentionSize": "2GB",
+    "acceptedNormalization": "1w / 2GiB",
+    "cmdlineLabelDrop": "^cmdline$",
+    "sampleLimit": 10000,
+    "probeSampleLimit": 500,
+    "labelLimit": 20,
+    "bodyLimit": "5MB"
+  },
+  "targets": [
+    {
+      "job": "canonical-login",
+      "module": "canonical_tcp",
+      "target": "127.0.0.1:6901"
+    },
+    {
+      "job": "canonical-char",
+      "module": "canonical_tcp",
+      "target": "127.0.0.1:6122"
+    },
+    {
+      "job": "canonical-map",
+      "module": "canonical_tcp",
+      "target": "127.0.0.1:5122"
+    },
+    {
+      "job": "admin-boundary-health",
+      "module": "admin_boundary_health",
+      "target": "http://127.0.0.1:8788/api/admin/server/status"
+    }
+  ],
+  "blackboxModules": {
+    "canonical_tcp": {
+      "prober": "tcp",
+      "timeout": "2.5s",
+      "tcp": {
+        "preferred_ip_protocol": "ip4",
+        "ip_protocol_fallback": false
+      }
+    },
+    "admin_boundary_health": {
+      "prober": "http",
+      "timeout": "2.5s",
+      "http": {
+        "method": "GET",
+        "preferred_ip_protocol": "ip4",
+        "ip_protocol_fallback": false,
+        "follow_redirects": false,
+        "valid_status_codes": [
+          403
+        ]
+      }
+    }
+  },
+  "pki": {
+    "caValidityDays": 1825,
+    "leafValidityDays": 365,
+    "notBeforeSkewMinutes": 5,
+    "rsaBits": 2048,
+    "minTlsVersion": "TLS12",
+    "insecureSkipVerify": false,
+    "clientAuth": "RequireAndVerifyClientCert",
+    "trustStoreMutation": false,
+    "rotation": "EXPLICIT_FUTURE_OPERATION",
+    "serverSan": [
+      "127.0.0.1"
+    ],
+    "cas": [
+      "server",
+      "prom-client",
+      "operator"
+    ],
+    "leaves": [
+      {
+        "id": "winexp-server",
+        "issuer": "server",
+        "purpose": "serverAuth",
+        "owner": "winexp",
+        "path": "pki/servers/winexp/server"
+      },
+      {
+        "id": "blackbox-server",
+        "issuer": "server",
+        "purpose": "serverAuth",
+        "owner": "blackbox",
+        "path": "pki/servers/blackbox/server"
+      },
+      {
+        "id": "prom-server",
+        "issuer": "server",
+        "purpose": "serverAuth",
+        "owner": "prom",
+        "path": "pki/servers/prom/server"
+      },
+      {
+        "id": "prom-client",
+        "issuer": "prom-client",
+        "purpose": "clientAuth",
+        "owner": "prom",
+        "path": "pki/prom-client/client"
+      },
+      {
+        "id": "operator-client",
+        "issuer": "operator",
+        "purpose": "clientAuth",
+        "owner": null,
+        "path": "operator/client"
+      }
+    ],
+    "serverClientTrust": {
+      "winexp": "prom-client",
+      "blackbox": "prom-client",
+      "prom": "operator"
+    },
+    "receiptName": "phase1a-pki-receipt.json"
+  },
+  "acl": {
+    "maintenanceSids": [
+      "S-1-5-18",
+      "S-1-5-32-544"
+    ],
+    "owner": "S-1-5-32-544",
+    "maintenanceRights": "FullControl",
+    "appRights": "ReadAndExecute",
+    "dataRights": "Modify",
+    "privateRights": "Read",
+    "publicRights": "Read",
+    "protectedDacl": true
+  },
+  "guard": {
+    "productionRoot": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack",
+    "statePath": ".local/ro-stack/production-deployment-state.json",
+    "leasePath": ".local/ro-stack/production-deployment-lease/lease.json",
+    "transactionsPath": ".local/ro-stack/krm-transactions",
+    "executorClaimBasenames": [
+      "executor.lock.json"
+    ],
+    "terminal": [
+      "FINALIZED",
+      "FAILED_CLOSED"
+    ],
+    "formatterPath": "ops/ro-stack/dashboard-db.mjs",
+    "formatterSha256": "8f85743c85d8ed723963784581a892328039a9fc36635e5acd939ec0b95a53f7",
+    "successorPolicy": "GITHUB_FIRST_TERMINAL_PRODUCT_WITH_PRESERVED_FORMATTER_HASH_OR_PC_ACKED_PATH_HASH",
+    "unknownExecutorClaim": "HARD_STOP",
+    "acceptedHistoricalJournals": [
+      {
+        "sha256": "cd939a3e94b307cf7c9636f4ff158c90d8bc6813543d41d69ea1cbdf5b4fa8f4",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_RELEASE_20260928_01/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "b0542feb1dbbd9a6088cc085826d93832d52b568c648e7b6a4857da78dc11abe",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260928_03/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "5fec1062e87c876c599ed5df6b877ffa6c432fc11a3139ffef73ce80049c0998",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260928_04/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "f78adfa5e55af374f428ce122ba7eb0bca42e1de509bd99df9b35e6a3e037384",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260928_05/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "8262bfc07864deeae1343591611d150ed331bd3ddd962a41775b566f70714689",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260928_06/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "c3a5f8339afe85777ae78977cdddc6c5873aac7dba3f26d8bbda2161e7547d67",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260929_07/journal.json",
+        "status": "ABORTED"
+      },
+      {
+        "sha256": "84c2281f0f714313569d350d18d475dc7e0e038fb1542b0618ad63290f2bce14",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260929_08/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "1aa08c05aa58a4f2ec66a7428474e00a9ae1ca0ea935dba218041143a3a3c8e7",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260929_10/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "b08860daaa6035f15d50b291aca211a20b8401237f592a673239f8b78b19a051",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SERVICE_SUCCESSOR_20260929_11/journal.json",
+        "status": "APPLIED"
+      },
+      {
+        "sha256": "947f78286a65fc4ed8bab73d48176d324d8a57a2b5332778aa00fb3b2d0fd6ac",
+        "path": ".local/ro-stack/krm-transactions/CI824_KRM_SUCCESSOR_20260928_02/journal.json",
+        "status": "APPLIED"
+      }
+    ],
+    "pendingPath": ".local/ro-stack/krm-successor.pending.json",
+    "competingLocks": [
+      ".local/ro-stack/native-deploy.lock",
+      ".local/ro-stack/native-amendment-deploy.lock",
+      ".local/ro-stack/dashboard-deploy.lock"
+    ],
+    "authorityEvidence": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a:ops/ro-stack/krm-executor-contract.mjs:assertNoLiveTransaction"
+  },
+  "layout": {
+    "logs": "logs",
+    "wrapper": "wrapper.exe",
+    "data": "data",
+    "app": "app",
+    "wrapperConfig": "wrapper.xml",
+    "webConfig": "web.yml"
+  }
+}
