@@ -9831,6 +9831,8 @@ $('#characterSelectForm').onsubmit = async (event) => {
   }
 };
 $('#selectLogout').onclick = async () => {
+  applyWebExperienceTelemetry({});
+  flushWebExperienceTelemetry();
   await api('/api/account', { method: 'DELETE' });
   location.reload();
 };
@@ -10249,6 +10251,8 @@ $('#emotionPalette').onclick = async (event) => {
   }
 };
 $('#logout').onclick = async () => {
+  applyWebExperienceTelemetry({});
+  flushWebExperienceTelemetry();
   closeCombatStream();
   await reportWebPresence(ObservationInterest.NO_WEB);
   await api('/api/account', { method: 'DELETE' });

@@ -73,3 +73,15 @@ test('real isolated Browser: anonymous endpoint remains 401; UI sends only eligi
     await page.waitForTimeout(100);assert.equal(posts.length,1);assert.deepEqual(errors,[]);
   } finally {await browser.close();await new Promise(r=>server.close(r));}
 });
+
+test('both logout handlers disable eligibility and discard queue before asynchronous account deletion',()=>{
+ for(const id of ['logout','selectLogout']){
+  const start=source.indexOf("$('#"+id+"').onclick = async () => {");assert.ok(start>=0);
+  const handler=source.slice(start,source.indexOf('\n};',start));
+  assert.ok(handler.indexOf('applyWebExperienceTelemetry({})')>=0);
+  assert.ok(handler.indexOf('applyWebExperienceTelemetry({})')<handler.indexOf('await '));
+  assert.ok(handler.indexOf('flushWebExperienceTelemetry()')>=0);
+  assert.ok(handler.indexOf('flushWebExperienceTelemetry()')<handler.indexOf('await '));
+ }
+ const {context,posts}=fixture();context.configure(true,{enabled:true,eligible:true});context.queue();context.configure(true,{});context.flush();assert.equal(posts.length,0);
+});

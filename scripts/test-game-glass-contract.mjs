@@ -1,3 +1,4 @@
+import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -14,9 +15,15 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   for(const f of ['ro-ui-kit.css','styles.css','login-ambient.js'])assert.equal(read(web+f),baseline(web+f),f);
   assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
 });
-test('all gameplay handlers remain byte-equivalent after removing only account-name presentation',()=>{
-  const withoutAccount=s=>s.replace(/^\s*\$\('#accountName'\)\.textContent = `帳號：\$\{(?:state|bootstrap)\.account\.username\}`;\n/gm,'\n');
-  assert.equal(read(web+'app.js'),withoutAccount(baseline(web+'app.js')));
+test('reviewed G95 app identity preserves the complete approved product',()=>{
+  assertG95AppIdentity(read(web+'app.js'));
+});
+test('unapproved app edits fail the frozen identity contract',()=>{
+  const app=read(web+'app.js');
+  for(const changed of [app+'\n// unauthorized',app.replace('authenticated = Boolean(session.account)','authenticated = true'),app.replace('function render','function changedRender')]) {
+    assert.notEqual(changed,app);
+    assert.throws(()=>assertG95AppIdentity(changed),/UNAUTHORIZED_APP_IDENTITY/);
+  }
 });
 test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);

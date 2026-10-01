@@ -1,3 +1,4 @@
+import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -265,19 +266,8 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
       .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')");
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
-  const p='ops/ro-stack/dashboard/app.js';let current=read(p).replaceAll('\r\n','\n');
-  current=current.replace("  g8l_hub: '伊格德拉希爾(世界樹)',\n",'');
-  current=current.replace("const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);\nwindow.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;\nwindow.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});", "const $ = (s) => document.querySelector(s);")
-    .replace('\n  window.ServiceEntryContext?.restore(Number(c.charId));','').replace('\n    if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;','');
-  // G8L25 explicitly replaces the combat transport identity seam. Check its
-  // frozen render tail separately, then compare every other app byte.
-  const original=old(p),start='function renderNativeCombatDelta(',end='function renderGameplayLogDelta(';
-  const currentRender=current.slice(current.indexOf(start),current.indexOf(end));
-  const oldRender=original.slice(original.indexOf(start),original.indexOf(end));
-  const frozenTail='    if (!shouldRenderPlayerLog(event.line)) continue;';
-  assert.equal(currentRender.slice(currentRender.indexOf(frozenTail)),oldRender.slice(oldRender.indexOf(frozenTail)));
-  current=current.replace(currentRender,oldRender).replace("  nativeCombatEventId = '0',\n  nativeCombatEventIds = new Set(),",'  nativeCombatEventId = 0,');
-  assert.equal(current,original);
+  // Full reviewed app identity replaces the obsolete pre-G95 whole-app pin.
+  assertG95AppIdentity(read('ops/ro-stack/dashboard/app.js'));
 });
 test('existing API admission handles service_enter before generic NPC payload path',()=>{
   const source=read('ops/ro-stack/dashboard.mjs');
