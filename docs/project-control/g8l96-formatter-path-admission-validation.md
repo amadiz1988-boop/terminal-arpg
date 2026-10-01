@@ -6,27 +6,27 @@ BASE_TOOLING_SHA = 313c6fecfb1a3b748727f0715db95e92118cc5bd
 BASE_AUTHORITY_SHA = ed1e5ba2adb02a9793868f4992557d019fbd8553
 HISTORICAL_READER_SOURCE = e359f6cc0ad32abdd6658ca5d67b154f96e87e15
 FORMATTER_TEST_SOURCE = 3b51746a1201ceb56673d7e452c56527fc7815a1
-NEW_EXECUTOR_FINGERPRINT = 438F21EC2E2E4A5B06252BAC6F8C5A47B7C0DEB1DC873FEBF94EDF22ED4AC279
+NEW_EXECUTOR_FINGERPRINT = 208B1DDB6F11696722C8CDD9C5CEA4154FB14B2F6DAB00C4013252DD9FDFA98D
 FIXED_EXECUTOR_FILE_COUNT = 47
 
 ## Final regression
 
 | Suite | Result | Raw evidence |
 | --- | --- | --- |
-| Full KRM / V2 / G95 / historical / builder / continuation Node | 938/938 PASS, 0 fail, 0 skip | full-node-canonical313-final.log |
+| Full KRM / V2 / G95 / historical / builder / continuation Node | 938/938 PASS, 0 fail, 0 skip | full-node-materialized-final.log |
 | New exact-path / formatter cases, included above | 22/22 PASS | test-krm-runtime-support-path.mjs in full Node log |
 | Original research A01–A17, included above | 17/17 PASS | full Node log |
-| Complete manifest / amendment | 48 + 8 PASS | manifest-canonical313-final.log |
-| KRM PowerShell phase / executor | 42 + 3 PASS | ps-phase-final.log / ps-executor-final.log |
-| PowerShell manifest | 28/28 PASS | ps-manifest-final.log |
-| Python builder | 33/33 PASS | python-builder-final.log |
+| Complete manifest / amendment | 48 + 8 PASS | manifest-materialized-final.log |
+| KRM PowerShell phase / executor | 42 + 3 PASS | ps-phase-materialized-final.log / ps-executor-materialized-final.log |
+| PowerShell manifest | 28/28 PASS | ps-manifest-materialized-final.log |
+| Python builder | 33/33 PASS | python-builder-materialized-final.log |
 | Source-policy diagnostic | PASS, 7 checks | diagnostic.json |
 | Existing actual fence13/14/15 receipt chain | PASS, consumed=3, next=16, state hash unchanged | historical-readonly-final.log |
 
 原始 evidence root：
 `C:/Users/Administrator/Documents/Codex-Research/g8l96-formatter-path-20261001/`。
 完整 raw log hash index 為同目錄 `final-evidence-index.json`。
-EVIDENCE_INDEX_SHA256 = bbebbb08c748b19381e5a7ddcb3d7f756bdeb7ae2ad3b49479b2e27267766cc6
+EVIDENCE_INDEX_SHA256 = b43843c14015081bc2e4beeb9c414e468ca1180efd1256b583aac104e924139c
 Private fixture 檔案、raw receipts、Native binary、runtime logs、secret 均未入 Git。
 
 ## Required A–Q matrix
@@ -90,6 +90,12 @@ node scripts/check-debug-tool-evidence.mjs --report docs/project-control/g8l96-f
    composite probe 缺 final_receipt.path，補齊 probe 參數後通過，
    Production 和 reader contract 均未因此修改。
 
+5. Fresh Git materialization 發現12個繼承檔案的 LF/CRLF 與新 checkout 不同。
+   LF-normalized bytes 全部相同。以 Git filters 對齊後無 Git source diff，
+   fingerprint 更新為208B1DDB…FDFA98D；全套938 Node、manifest、PowerShell
+   與Python再次通過。早期證據另存 pre-fresh-materialization/；
+   eol-materialization-delta.json 與 fresh-materialization-proof.json 保留比對。
+
 ## Closure fields
 
 LAST_GOOD = canonical tooling313c / authorityed1；G93 source report33d03710
@@ -120,8 +126,8 @@ DEBUG_TOOL_IDS = g8l96-web-runtime-support-path
 DEBUG_TOOL_GAP_ID = GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH
 DEBUG_TOOL_COMMAND = node ops/ro-stack/diagnose-web-runtime-support-path.mjs
 DEBUG_TOOL_RESULT = PASS
-DEBUG_TOOL_EVIDENCE = diagnostic.json and full-node-canonical313-final.log in the evidence root above
-DEBUG_TOOL_CHECK = PASS sha256:d1833ea9a4062903
+DEBUG_TOOL_EVIDENCE = diagnostic.json and full-node-materialized-final.log in the evidence root above
+DEBUG_TOOL_CHECK = PASS sha256:236fb3a53e9ed719
 
 ## Context boundaries
 
