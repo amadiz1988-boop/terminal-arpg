@@ -70,5 +70,16 @@
   "RTO_PROPOSED_HOURS": 4,
   "RPO_RTO_VERIFIED": false,
   "RESTORE_TEST": "NOT_RUN",
-  "BLOCKER": "No approved isolated restore environment; backup pipeline not established"
+  "BLOCKER": "No approved isolated restore environment; backup pipeline not established",
+  "SOURCE_ADAPTER": {
+    "path": "ops/server-reliability/isolated-restore-adapter.mjs",
+    "factory": "ISOLATED_DB_RESTORE",
+    "executor": "existing G8L97 executeSpec",
+    "test": "node --test ops/server-reliability/test-isolated-restore.mjs",
+    "result": "18/18 FILE_FIXTURE_PASS",
+    "guestTransport": "NOT_ADMITTED",
+    "actualDatabaseRestore": "NOT_RUN",
+    "sizeLimit": "16MiB source fixture; full SQL streaming requires approved guest integration",
+    "approval": "Caller control-plane receipt; test fixture booleans are not PC authorization"
+  }
 }

@@ -100,9 +100,9 @@
     "input_media": "Accepted readonly backup media; none admitted",
     "output_datadir": "D:\\GI-Restore-Lab\\<RUN_ID>\\data",
     "cleanup": "Only authorized per-run guest paths after durable receipt; no cleanup now",
-    "g8l97_receipt": "executeSpec contract reusable; current scripts/lib/unified-test/adapters.mjs factory has no ISOLATED_DB_RESTORE adapter; implementation and guest testing required",
+    "g8l97_receipt": "Source-only ISOLATED_DB_RESTORE custom adapter delegates to executeSpec; 18 file fixture tests PASS; actual guest transport/DB restore NOT_ADMITTED/NOT_RUN",
     "vm_detection": "Get-VM unavailable; actual VM existence UNKNOWN; do not infer absent",
-    "remainingAdmissionReport": "docs/project-control/g8l31-winsw-remaining-admission-return.md",
+    "remainingAdmissionReport": "docs/project-control/g8l31-scm-security-admission-return.md",
     "dbConsistencyImpactPlan": "Global-lock full logical dump isolated plan; acquisition5s, lock30s proposal, abort starts25s, release-unproven35s FAIL; all NOT_RUN"
   }
 }

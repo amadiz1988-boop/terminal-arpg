@@ -1,0 +1,68 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "G8L31-ISOLATED-DB-RESTORE",
+    "featureName": "Source-only isolated restore adapter",
+    "scope": "NEW_CAPABILITY",
+    "taskCategory": "NEW_CAPABILITY",
+    "categories": [
+      "offline_database_restore"
+    ],
+    "openKoreRelevant": false,
+    "checks": {
+      "currentProject": {
+        "status": "CHECKED",
+        "evidence": "scripts/lib/unified-test/core.mjs executeSpec; ops/server-reliability/incident-replay-adapter.mjs custom adapter and receipts"
+      },
+      "legacyProject": {
+        "status": "CHECKED",
+        "evidence": "ops/server-reliability/restore-test-spec.json and existing isolated global-lock/host decision plans"
+      },
+      "reuseRegistry": {
+        "status": "REGISTRY_HIT",
+        "reference": "g8l31-unified-observability-research"
+      },
+      "rAthena": {
+        "status": "NOT_APPLICABLE",
+        "reason": "No gameplay or Native changes; offline backup transport contract only"
+      },
+      "openKore": {
+        "status": "NOT_APPLICABLE",
+        "reason": "No gameplay semantics or OpenKore runtime"
+      },
+      "externalEcosystem": {
+        "status": "NOT_APPLICABLE",
+        "reason": "No new external runtime integration before host decision"
+      },
+      "genericOSS": {
+        "status": "CHECKED",
+        "evidence": "Existing MariaDB logical-dump plan; original executor node:fs and crypto reuse; no new dependency"
+      }
+    },
+    "decision": "PORTABLE_LOGIC",
+    "freshResearchPerformed": false,
+    "registryUpdateRequired": false,
+    "capabilityScope": "Guest-fenced hash-bound restore contract and local file fixture only",
+    "matureReferenceApplicable": true,
+    "referenceGate": "PASS",
+    "deltaReferenceAuditRequired": true,
+    "capabilityDelta": {
+      "addsCapability": true
+    },
+    "matureReferenceMatrix": {
+      "currentGiCapability": "G8L97 executeSpec admission, one mutation attempt, abort signal, receipt and cleanup",
+      "openKoreCapability": "NOT_APPLICABLE: no gameplay",
+      "rAthenaCapability": "NOT_APPLICABLE: no runtime",
+      "otherMatureReference": "MariaDB backup restore verification and fail-closed host decision plan",
+      "matureExceptionBehavior": "No implicit retry; preserve ambiguous restore outcome",
+      "matureRecoveryBehavior": "Owner-specific close and residual proof, preserve evidence on failure",
+      "matureConfigSemantics": "Explicit approved root, guest identity, 13307 loopback, exact backup hash",
+      "matureUiSemantics": "NOT_APPLICABLE: headless source-only",
+      "directReuse": "G8L97 executeSpec and verifyTestReceipt",
+      "adapt": "Custom adapter hooks; injected guest transport with attestation, fixture transport for source validation",
+      "projectPolicy": "No Production access, no credentials, no VM; host and backup destination decisions remain open",
+      "improvements": "Path/identity/hash fences validated before transport invocation; no second executor",
+      "matureCapabilityLoss": "NONE",
+      "resultEquivalentOrBetter": "PASS"
+    }
+  }
+}

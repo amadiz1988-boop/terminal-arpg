@@ -1,5 +1,9 @@
 # External Ecosystem Reuse Audit
 
+## 2026-10-01 G8L-31 incremental security admission
+
+既有registry命中後，因integration imminent補查現有cloudflared/IIS及Caddy/NGINX官方契約；[准入報告](project-control/g8l31-scm-security-admission-return.md)保存比較與限制。Caddy固定URI重寫、角色分隔mTLS列BORROW_PATTERN，NGINX Windows列REJECT_FOR_CURRENT_SCOPE，均未下載安裝。既有Cloudflare Access Admin authority保留；Grafana origin隔離未成立。還原source adapter沿用G8L97 executeSpec與receipt，reuse gate PASS，18檔案fixture測試通過；guest DB transport仍未准入。原registry entry `g8l31-unified-observability-research`同步證據連結，未重做全量研究。
+
 > 狀態：FULL_SCAN 完成。後續 D 工作線固定為 `INCREMENTAL_RESEARCH_ONLY`。
 >
 > 查核日：2026-09-14。最早建議刷新日：2026-12-14。

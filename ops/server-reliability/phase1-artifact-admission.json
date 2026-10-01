@@ -1,7 +1,7 @@
 {
   "schema": "phase1-artifact-admission-v1",
   "reviewDate": "2026-10-01",
-  "mode": "PAYLOAD_VERIFIED_PREINSTALL_BLOCKED",
+  "mode": "SCM_VERIFIED_SECURITY_ADMISSION_BLOCKED",
   "INSTALL_AUTHORIZED": false,
   "sourceCheckpoint": "bc265d94c10567b3bef480b9558da0f8c0364c75",
   "artifacts": [
@@ -206,29 +206,25 @@
   "windowsExporterSignatureNote": "Pinned README says self-signed certificate; do not import trust roots. Inspect signer/key independently under PC approval. Default MSI adds firewall exception; standalone exe is selected.",
   "wrapper": {
     "TOOL": "WinSW",
-    "VERSION": "2.12.0",
-    "ARTIFACT": "WinSW-x64.exe",
-    "DOWNLOAD_BYTES": 18243033,
-    "EXPECTED_SHA256": "UNKNOWN_OFFICIAL_RELEASE_DIGEST_ABSENT",
-    "SIGNATURE_VERIFICATION": "NotSigned",
-    "ADMISSION": "INTEGRITY_GAP_HARD_STOP",
-    "ROLE": "Only new observability services; no login/char/map/MariaDB wrapping",
-    "OFFICIAL_SOURCE": "https://github.com/winsw/winsw/releases/tag/v2.12.0",
-    "PAYLOAD_DOWNLOADED": true,
-    "ACTUAL_SHA256": "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da",
-    "OFFICIAL_ASSET_DIGEST": null,
-    "OFFICIAL_CHECKSUM_ASSET": "ABSENT_FROM_EXACT_RELEASE_ASSET_LIST",
-    "EXECUTED": false,
-    "LOCAL_HASH_IS_TRUST_ANCHOR": false
+    "VERSION": "2.11.0",
+    "ARTIFACT": "lib/net461-full/WinSW.NET461.exe",
+    "EXPECTED_SHA256": "31dca0d9bd3c5ab7e119172bdb927b90c9da935d0f4963335eaf60e7d8f7aabf",
+    "PACKAGE_SHA256": "b73c6c10ee634a782cb74024a4d802a6214647e44c432a2cc34b360c64f84766",
+    "SIGNATURE_VERIFICATION": "PASS_NUGET_REPOSITORY_SIGNATURE_TIMESTAMP_INTEGRITY; not executable Authenticode claim",
+    "ADMISSION": "PASS_2_11_DISPOSABLE_SCM",
+    "ROLE": "New observability services only; formal install NOT_AUTHORIZED",
+    "OFFICIAL_SOURCE": "https://api.nuget.org/v3-flatcontainer/winsw/2.11.0/winsw.2.11.0.nupkg",
+    "EXECUTED": true,
+    "FORMAL_INSTALLED": false
   },
   "security": {
     "GRAFANA_ANONYMOUS": "OFF",
     "ADMIN_BOUNDARY": "Existing Cloudflare Access Admin edge only; no reopened identity/header/JWT/Gmail mapping investigation",
     "EXPOSURE": "No direct Player/public ingress; approved routing verification pending",
-    "CURRENT_CHECK": "Four desired ports have no listener on any local address; security boundary/ACL/auth/blackbox denial NOT_VERIFIED"
+    "CURRENT_CHECK": "Isolated dummy token/ACL/rollback PASS; exporter mTLS PASS but raw cmdline label gate FAIL; blackbox/Grafana origin blocked. See scmSecurityAdmission."
   },
   "rollbackPlan": "One manifest of exact new artifacts/service names/config hashes. Before activation snapshot service/firewall/ACL inventory read-only. Roll back only admitted additions, preserve data and receipts, no Native/DB restart.",
-  "overall": "FOUR_PRIMARY_ARTIFACTS_PASS; WinSW integrity hard stop; PHASE1_INSTALL_READY=NO; security/storage/backup/restore incomplete",
+  "overall": "WinSW2.11 SCM PASS; PHASE1_INSTALL_READY=NO; exporter label contract, gateway/Grafana, destination, host, guest restore and full storage incomplete",
   "evidence": {
     "payload-verification.json": "1563e75221488fe6a5b73b8498045df0581edad03929f6bbc1de535709f65d5a",
     "isolated-compatibility.json": "f66909956172f3391c6bbb0f65f27ac489db48fca82146bdf49d33ee4d088f48",
@@ -422,6 +418,471 @@
         "path": ".local/observability/winsw-nuget-20261001/cli-probes.json",
         "sha256": "53459b7f0f94b8776ce77c822e36f6873861072690197b1842a88e6ce42d288c"
       }
-    ]
+    ],
+    "historicalSnapshot": "Superseded by scmSecurityAdmission for current state; retained exact prior evidence"
+  },
+  "scmSecurityAdmission": {
+    "date": "2026-10-01",
+    "report": "docs/project-control/g8l31-scm-security-admission-return.md",
+    "basePcAck": "91e2397ecf2f6288292ffb17cf354f301f7b6bc7",
+    "winswFinalAdmission": "PASS_2_11",
+    "scope": "Disposable dummy only; official services NOT_INSTALLED",
+    "runs": [
+      {
+        "runId": "b393321f6819431b9c7a83ddd316bbd2",
+        "result": "FAIL",
+        "testServicesCreated": 1,
+        "scmResidual": 0,
+        "aclExact": true,
+        "checks": 2
+      },
+      {
+        "runId": "282af9a0c40b4625a3d353038a70cd96",
+        "result": "FAIL",
+        "testServicesCreated": 1,
+        "scmResidual": 0,
+        "aclExact": true,
+        "checks": 3
+      },
+      {
+        "runId": "97119255e3c84bcb92f48cec59467c18",
+        "result": "PASS",
+        "testServicesCreated": 1,
+        "scmResidual": 0,
+        "aclExact": true,
+        "checks": 15
+      },
+      {
+        "runId": "d979b1f150b149bfa2c88a1b7b0d8548",
+        "result": "FAIL",
+        "testServicesCreated": 1,
+        "scmResidual": 0,
+        "aclExact": true,
+        "checks": 5
+      },
+      {
+        "runId": "6caab81385364592bc85137f9ec8ca71",
+        "result": "PASS",
+        "testServicesCreated": 1,
+        "scmResidual": 0,
+        "aclExact": true,
+        "checks": 10
+      }
+    ],
+    "testServicesCreated": 5,
+    "testServicesRemaining": 0,
+    "actualRestartCycles": 1,
+    "serviceIdentity": "ACTUAL_NT_SERVICE_TOKEN_PASS",
+    "ordinaryAclEvidence": "ACTUAL_RESTRICTED_USERS_TOKEN; no separate account login",
+    "aclRollback": "EXACT_PREIMAGE_PASS",
+    "exporterSecurity": "FAIL_RAW_CMDLINE_LABEL_COUNT",
+    "exporterScrapes": [
+      {
+        "samples": 568,
+        "uniqueSeries": 568,
+        "cmdlineLabels": 4,
+        "collectors": [
+          "cpu",
+          "logical_disk",
+          "memory",
+          "net",
+          "process",
+          "service"
+        ],
+        "collectorFailures": [],
+        "processNames": [
+          "char-server",
+          "login-server",
+          "map-server",
+          "mysqld"
+        ],
+        "serviceNames": [
+          "GhostIslandROMariaDB"
+        ],
+        "sha256": "233ece620ada32f25fd18be51709e62707368f2ef674fef26f3e9589a59d070c"
+      },
+      {
+        "samples": 568,
+        "uniqueSeries": 568,
+        "cmdlineLabels": 4,
+        "collectors": [
+          "cpu",
+          "logical_disk",
+          "memory",
+          "net",
+          "process",
+          "service"
+        ],
+        "collectorFailures": [],
+        "processNames": [
+          "char-server",
+          "login-server",
+          "map-server",
+          "mysqld"
+        ],
+        "serviceNames": [
+          "GhostIslandROMariaDB"
+        ],
+        "sha256": "3e8cbb3d3f56c05bc85a350164e1262968c7bff59b43e6b7e5506ce5aab4d331"
+      },
+      {
+        "samples": 568,
+        "uniqueSeries": 568,
+        "cmdlineLabels": 4,
+        "collectors": [
+          "cpu",
+          "logical_disk",
+          "memory",
+          "net",
+          "process",
+          "service"
+        ],
+        "collectorFailures": [],
+        "processNames": [
+          "char-server",
+          "login-server",
+          "map-server",
+          "mysqld"
+        ],
+        "serviceNames": [
+          "GhostIslandROMariaDB"
+        ],
+        "sha256": "bf12c3d955fe68770633ca170ec3264d085959856f39f1cba932da2d395f8963"
+      },
+      {
+        "samples": 568,
+        "uniqueSeries": 568,
+        "cmdlineLabels": 4,
+        "collectors": [
+          "cpu",
+          "logical_disk",
+          "memory",
+          "net",
+          "process",
+          "service"
+        ],
+        "collectorFailures": [],
+        "processNames": [
+          "char-server",
+          "login-server",
+          "map-server",
+          "mysqld"
+        ],
+        "serviceNames": [
+          "GhostIslandROMariaDB"
+        ],
+        "sha256": "ce114674ee738d81cb72192136caeaec88b5f8e7d1b76bc31c3004e538aa4853"
+      },
+      {
+        "samples": 568,
+        "uniqueSeries": 568,
+        "cmdlineLabels": 4,
+        "collectors": [
+          "cpu",
+          "logical_disk",
+          "memory",
+          "net",
+          "process",
+          "service"
+        ],
+        "collectorFailures": [],
+        "processNames": [
+          "char-server",
+          "login-server",
+          "map-server",
+          "mysqld"
+        ],
+        "serviceNames": [
+          "GhostIslandROMariaDB"
+        ],
+        "sha256": "e66276e03eef441485506edb07abdb0e25fc0b318c8ec0a71560c82e5b3b039d"
+      }
+    ],
+    "cmdlineValueAudit": [
+      {
+        "scrape": 0,
+        "rawCmdlineLabels": 4,
+        "nonemptyValues": 0
+      },
+      {
+        "scrape": 1,
+        "rawCmdlineLabels": 4,
+        "nonemptyValues": 0
+      },
+      {
+        "scrape": 2,
+        "rawCmdlineLabels": 4,
+        "nonemptyValues": 0
+      },
+      {
+        "scrape": 3,
+        "rawCmdlineLabels": 4,
+        "nonemptyValues": 0
+      },
+      {
+        "scrape": 4,
+        "rawCmdlineLabels": 4,
+        "nonemptyValues": 0
+      }
+    ],
+    "prometheusFullConfig": "PASS_TEST_PKI",
+    "prometheusFlags": "PASS_OFFLINE_EXACT_RETENTION_AND_DISABLED_APIS",
+    "prometheusStorageReserve": {
+      "walHeadGiB": 2,
+      "compactionGiB": 1,
+      "measurement": "NOT_MEASURED"
+    },
+    "blackbox": "PREPARED_NOT_RUN_GATEWAY_NOT_ADMITTED",
+    "grafana": "BLOCKED_TRUSTED_ORIGIN",
+    "restoreAdapter": "SOURCE_FILE_FIXTURE_PASS; GUEST_TRANSPORT_NOT_ADMITTED",
+    "sourceTests": {
+      "passed": 65,
+      "failed": 0,
+      "restoreCases": 18
+    },
+    "closeout": {
+      "CFreeGiB": 227.57897567749023,
+      "ports": [],
+      "native": [
+        {
+          "Name": "mysqld.exe",
+          "ProcessId": 22792,
+          "CreationDate": "/Date(1789095603200)/",
+          "ExecutablePath": "C:\\Program Files\\MariaDB 12.3\\bin\\mysqld.exe"
+        },
+        {
+          "Name": "login-server.exe",
+          "ProcessId": 13824,
+          "CreationDate": "/Date(1790683356370)/",
+          "ExecutablePath": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\rathena\\login-server.exe"
+        },
+        {
+          "Name": "char-server.exe",
+          "ProcessId": 34348,
+          "CreationDate": "/Date(1790683358424)/",
+          "ExecutablePath": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\rathena\\char-server.exe"
+        },
+        {
+          "Name": "map-server.exe",
+          "ProcessId": 24776,
+          "CreationDate": "/Date(1790683361598)/",
+          "ExecutablePath": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\rathena\\map-server.exe"
+        }
+      ],
+      "openkore": [],
+      "CFreePercent": 23.878092672400637,
+      "at": "2026-10-01T02:31:12.5051527Z",
+      "iis": {
+        "modules": [
+          "UriCacheModule",
+          "FileCacheModule",
+          "TokenCacheModule",
+          "HttpCacheModule",
+          "ProtocolSupportModule",
+          "AnonymousAuthenticationModule",
+          "RequestFilteringModule",
+          "ManagedEngine64",
+          "ManagedEngine",
+          "ConfigurationValidationModule"
+        ],
+        "rewritePresent": false,
+        "proxyEnabled": null,
+        "sites": [
+          {
+            "name": "Default Web Site",
+            "bindings": [
+              {
+                "protocol": "http",
+                "bindingInformation": "*:80:"
+              },
+              {
+                "protocol": "net.tcp",
+                "bindingInformation": "808:*"
+              },
+              {
+                "protocol": "net.msmq",
+                "bindingInformation": "localhost"
+              },
+              {
+                "protocol": "msmq.formatname",
+                "bindingInformation": "localhost"
+              },
+              {
+                "protocol": "net.pipe",
+                "bindingInformation": "*"
+              }
+            ]
+          }
+        ]
+      },
+      "productionStateHash": "0BCD0A1E0C227BD1C9E532D79ABCA149259DE031A3923A107D1083D8CCBD788C",
+      "formalRootExists": false,
+      "testProcesses": [],
+      "gatewayProcesses": [
+        {
+          "Name": "cloudflared.exe",
+          "ProcessId": 47548,
+          "ExecutablePath": "C:\\Users\\Administrator\\AppData\\Local\\Microsoft\\WinGet\\Links\\cloudflared.exe"
+        },
+        {
+          "Name": "cloudflared.exe",
+          "ProcessId": 58016,
+          "ExecutablePath": "C:\\Users\\Administrator\\AppData\\Local\\Microsoft\\WinGet\\Links\\cloudflared.exe"
+        }
+      ],
+      "services": []
+    },
+    "evidence": [
+      {
+        "path": ".local/observability/scm-b393321f6819431b9c7a83ddd316bbd2/preimage.json",
+        "bytes": 19690,
+        "sha256": "ecd33ee1cb7bfb62b398e6a66ec01cd7e4d6e463a9697a02a2ca3b549091e740"
+      },
+      {
+        "path": ".local/observability/scm-b393321f6819431b9c7a83ddd316bbd2/manifest.json",
+        "bytes": 963,
+        "sha256": "55143288f92b6e4740a3d32e199b72e254a1152c45d92eda7dc16304b304223f"
+      },
+      {
+        "path": ".local/observability/scm-b393321f6819431b9c7a83ddd316bbd2/result.json",
+        "bytes": 10814,
+        "sha256": "0742307c239fc275e49a627f880ae2d2348d1ea9b1f0f7726e44700bf464ae42"
+      },
+      {
+        "path": ".local/observability/scm-282af9a0c40b4625a3d353038a70cd96/preimage.json",
+        "bytes": 19690,
+        "sha256": "e910d9daed5198adc6b808952a15f70daac5ca4b580a4f96e1b7cb1c2947d36d"
+      },
+      {
+        "path": ".local/observability/scm-282af9a0c40b4625a3d353038a70cd96/manifest.json",
+        "bytes": 963,
+        "sha256": "2e136aa93215e8e22677d837e116d186cd7ac89f9e1b59875278e95ad4292ef3"
+      },
+      {
+        "path": ".local/observability/scm-282af9a0c40b4625a3d353038a70cd96/result.json",
+        "bytes": 12274,
+        "sha256": "b51b8a3af61b134bc3b2ce39dcc972f0723944fb17c10dc78a62d82de4418fa7"
+      },
+      {
+        "path": ".local/observability/scm-97119255e3c84bcb92f48cec59467c18/preimage.json",
+        "bytes": 19690,
+        "sha256": "0aacb458d1b812b6c79dccb7417ca8c57beae92bb24575c1b83fda37b1047d81"
+      },
+      {
+        "path": ".local/observability/scm-97119255e3c84bcb92f48cec59467c18/manifest.json",
+        "bytes": 963,
+        "sha256": "91678fc07896d5b80f37ca11263a5ad5ada4a661004bb73c70dac2ffee28c53e"
+      },
+      {
+        "path": ".local/observability/scm-97119255e3c84bcb92f48cec59467c18/installed.json",
+        "bytes": 5843,
+        "sha256": "6c5123fc79df5ab922ef3a63e75583ead70d11fc337021d97a0033e71eea0f4e"
+      },
+      {
+        "path": ".local/observability/scm-97119255e3c84bcb92f48cec59467c18/result.json",
+        "bytes": 32639,
+        "sha256": "42868956d3b24ded232a1b5a9fa85185da687ee963be3b6cf18a4a092884d4b7"
+      },
+      {
+        "path": ".local/observability/scm-d979b1f150b149bfa2c88a1b7b0d8548/preimage.json",
+        "bytes": 19690,
+        "sha256": "9dc9ae1fe6e01716efcd890584f66457bcad5ba25d178dfcac9ab26321f91a28"
+      },
+      {
+        "path": ".local/observability/scm-d979b1f150b149bfa2c88a1b7b0d8548/manifest.json",
+        "bytes": 963,
+        "sha256": "9710822dcf81f347f3a49a1ca5228f36c4318fa2ee7049b72d3e85dce1f5566a"
+      },
+      {
+        "path": ".local/observability/scm-d979b1f150b149bfa2c88a1b7b0d8548/installed.json",
+        "bytes": 5843,
+        "sha256": "355cceee59cdbef3fe69f505590e3c9b28009c8f30b29c9f7a59412405f18a30"
+      },
+      {
+        "path": ".local/observability/scm-d979b1f150b149bfa2c88a1b7b0d8548/result.json",
+        "bytes": 17517,
+        "sha256": "c007882323c62d1b58eb8cb684ccd88dedb9928715daf86eadf0c534ca97b9c0"
+      },
+      {
+        "path": ".local/observability/scm-6caab81385364592bc85137f9ec8ca71/preimage.json",
+        "bytes": 19690,
+        "sha256": "56dd9839e345ac8b3c4427881a84de7b8488b98dcd164c4f287187450523381e"
+      },
+      {
+        "path": ".local/observability/scm-6caab81385364592bc85137f9ec8ca71/manifest.json",
+        "bytes": 963,
+        "sha256": "494d24cc6791fd0abc0322a8202cf55c21936c3105293e367fd311e825a76c85"
+      },
+      {
+        "path": ".local/observability/scm-6caab81385364592bc85137f9ec8ca71/installed.json",
+        "bytes": 5843,
+        "sha256": "48d9fee2e09445885c5c944611bfab340d00cce14651dfac8a84f8dc22b784c2"
+      },
+      {
+        "path": ".local/observability/scm-6caab81385364592bc85137f9ec8ca71/result.json",
+        "bytes": 21587,
+        "sha256": "5b9cac3cf936b0b0f9b03c0d674f4954999390037f9e532d7d0706666d05c2ef"
+      },
+      {
+        "path": ".local/observability/security-61d097630b204c5d8aa3f492f1f48117/result.json",
+        "bytes": 3755,
+        "sha256": "9dd6219729839bc9d185134ba2cd2aa62ddb70c3c0eac33e35bc791a88db3ace"
+      },
+      {
+        "path": ".local/observability/security-61d097630b204c5d8aa3f492f1f48117/promtool.log",
+        "bytes": 376,
+        "sha256": "9f3a9ce674fced610b9c19397fa2cc5638ef296be4c7a09c6dc2fdea0ce95e99"
+      },
+      {
+        "path": ".local/observability/security-61d097630b204c5d8aa3f492f1f48117/scrape-0.prom",
+        "bytes": 68537,
+        "sha256": "fdf1e1069de09c8e54d3900464d8ed3e398e071b8d857831b57f5a511429e315"
+      },
+      {
+        "path": ".local/observability/security-61d097630b204c5d8aa3f492f1f48117/scrape-1.prom",
+        "bytes": 68654,
+        "sha256": "2b9a531afcb5f346ad4b90cbc5993fedc54a1d9d4a5de17e46833d37bf0678bc"
+      },
+      {
+        "path": ".local/observability/security-61d097630b204c5d8aa3f492f1f48117/scrape-2.prom",
+        "bytes": 68658,
+        "sha256": "558dddf975340e2982de295a2db6a231f1b93e9c9d2f6f093a769fce82781bb7"
+      },
+      {
+        "path": ".local/observability/security-61d097630b204c5d8aa3f492f1f48117/scrape-3.prom",
+        "bytes": 68687,
+        "sha256": "cfc72c82ac5a179b25e4101ba46c86e618cdc09b3fd7a153a8772519573d3370"
+      },
+      {
+        "path": ".local/observability/security-61d097630b204c5d8aa3f492f1f48117/scrape-4.prom",
+        "bytes": 68679,
+        "sha256": "0a4fe6cbcfdb9a4cd85035868b0ed26af6607d67c2749d4604497e8f0cca223b"
+      },
+      {
+        "path": ".local/observability/scm-security-closeout.json",
+        "bytes": 4961,
+        "sha256": "ebcee67d6090d98c3fda2673a323902633b02071e862e1eac2cc45d72d619be8"
+      }
+    ],
+    "PHASE1_INSTALL_READY": false,
+    "INSTALL_AUTHORIZED": false,
+    "exporterScrapeHashScope": "exporterScrapes.sha256 hashes UTF-8 response text with LF; evidence[].sha256 hashes saved file bytes including Windows CRLF"
+  },
+  "rejectedWrapper212": {
+    "TOOL": "WinSW",
+    "VERSION": "2.12.0",
+    "ARTIFACT": "WinSW-x64.exe",
+    "DOWNLOAD_BYTES": 18243033,
+    "EXPECTED_SHA256": "UNKNOWN_OFFICIAL_RELEASE_DIGEST_ABSENT",
+    "SIGNATURE_VERIFICATION": "NotSigned",
+    "ADMISSION": "INTEGRITY_GAP_HARD_STOP",
+    "ROLE": "Only new observability services; no login/char/map/MariaDB wrapping",
+    "OFFICIAL_SOURCE": "https://github.com/winsw/winsw/releases/tag/v2.12.0",
+    "PAYLOAD_DOWNLOADED": true,
+    "ACTUAL_SHA256": "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da",
+    "OFFICIAL_ASSET_DIGEST": null,
+    "OFFICIAL_CHECKSUM_ASSET": "ABSENT_FROM_EXACT_RELEASE_ASSET_LIST",
+    "EXECUTED": false,
+    "LOCAL_HASH_IS_TRUST_ANCHOR": false
   }
 }

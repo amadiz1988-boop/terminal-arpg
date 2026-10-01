@@ -22,6 +22,58 @@
   ],
   "tools": [
     {
+      "id": "observability-winsw-scm",
+      "status": "READY",
+      "path": "ops/server-reliability/test-winsw-scm.ps1",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "winsw-disposable-scm",
+        "service-token-acl",
+        "scm-rollback"
+      ],
+      "command": "powershell -NoProfile -File ops/server-reliability/test-winsw-scm.ps1 -Execute",
+      "test": "powershell -NoProfile -File ops/server-reliability/test-winsw-scm.ps1 -Execute -ManifestOnly",
+      "limits": "Explicit disposable SCM authorization required. Default dry-run; exact verified2.11 bytes; unique preimage-absent dummy service; one bounded restart; own service/EventLog source cleanup and ACL rollback. ManifestOnly does not start payload. No formal service/game/DB/listener.",
+      "gapIds": [
+        "GAP-G8L31-ISOLATED-SCM"
+      ]
+    },
+    {
+      "id": "observability-phase1-security",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/test-phase1-security.py",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "AUTH"
+      ],
+      "covers": [
+        "exporter-mtls",
+        "metrics-cardinality",
+        "promtool-full-config"
+      ],
+      "command": "python -B ops/server-reliability/test-phase1-security.py --execute",
+      "test": "python -B ops/server-reliability/test-phase1-security.py --execute",
+      "limits": "Default dry-run; authorized ephemeral loopback exporter only, five authenticated scrapes, two rejected clients, test PKI only with restricted ACL, verified promtool offline config check. Does not prove service SID privileges or gateway/Grafana boundaries. Raw cmdline labels fail closed."
+    },
+    {
+      "id": "observability-isolated-restore",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/isolated-restore-adapter.mjs",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "restore-input-admission",
+        "restore-file-fixture",
+        "g8l97-restore-receipt"
+      ],
+      "command": "node --test ops/server-reliability/test-isolated-restore.mjs",
+      "test": "node --test ops/server-reliability/test-isolated-restore.mjs",
+      "limits": "Source-only custom adapter for existing G8L97 executor. Default dry-run;16MiB fixture limit; hash/path/guest fencing. Temporary file fixture only, no database/guest transport execution. Real guest is deliberately blocked pending host/transport admission."
+    },
+    {
       "id": "observability-winsw-candidate",
       "status": "PARTIAL",
       "path": "ops/server-reliability/test-winsw-candidate.ps1",
@@ -428,6 +480,17 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L31-ISOLATED-SCM",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "Disposable WinSW SCM, virtual service identity and effective ACL/rollback",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "requiredTool": "Bounded unique dummy SCM exercise with exact preimages and residual proof",
+      "closedBy": ["observability-winsw-scm"]
+    },
     {
       "id": "GAP-G8L31-WINSW-CANDIDATE",
       "status": "CLOSED",

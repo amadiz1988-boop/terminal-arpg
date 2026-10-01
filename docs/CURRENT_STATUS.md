@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 isolated SCM / security admission
+
+[SCM與安全准入報告](project-control/g8l31-scm-security-admission-return.md)：WinSW2.11真實SCM lifecycle、一次failure restart、NT SERVICE token、隔離ACL與rollback通過；5個順序建立的dummy服務全移除、residual0。Exporter五次各568series，4個空cmdline標籤使literal label gate FAIL；完整Prometheus test-PKI config PASS。Caddy/NGINX研究及blackbox/Grafana負向矩陣完成、實測NOT_RUN；Grafana origin仍未隔離。G8L97 source-only還原adapter的檔案fixture18項及相關回歸共65/65，真實guest transport/DB restore仍未准入。備份目的端、restore host、D/P預算待決；PHASE1_INSTALL_READY=NO、INSTALL_AUTHORIZED=NO、正式服務0、Production mutation及Native/DB restart0。
+
 ## 2026-10-01 G8L-31 WinSW verified NuGet candidate / remaining admission
 
 [WinSW與剩餘准入回報](project-control/g8l31-winsw-remaining-admission-return.md)：官方NuGet WinSW2.11.0 repository signature、timestamp及integrity PASS；NET461候選13/13元件檢查、version/status成功。2.12必要feature=NO，可交PC審降版，尚未採用；2.12 GitHub binary仍NOT_ADMITTED。SCM未授權，服務層compatibility未驗。blackbox固定route gateway及Grafana可信origin隔離待核定；目的端、restore host與G8L97隔離DB adapter尚缺。備份鎖定impact測試計畫已具體化，未lock/dump/restore。09:58 C free228.020GiB/23.9244%，完整預算D/P未測。PHASE1_INSTALL_READY=NO，INSTALL_AUTHORIZED=NO；Production僅唯讀，刪移、服務安裝及Native/DB restart均0。
