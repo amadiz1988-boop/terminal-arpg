@@ -11,7 +11,7 @@
     "gapIds": ["GAP-G95-POSTAPPLY-TERMINAL"],
     "command": "node ops/ro-stack/krm-release-executor.mjs --action v2-g95-postapply-precheck --production-root <exact-root> --transaction <bound-transaction> --owner <bound-owner> --publication <PC-accepted-publication> --publication-sha256 <rawSHA256>",
     "test": "node --test --test-reporter=tap ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs",
-    "limits": "Source-only until PC exact SHA ACK. Precheck read-only; close explicitly executes canonical metadata CAS only. Isolated tests include actual PowerShell rollback, ACL checks, process crash, history and fresh admission; no Production proof."
+    "limits": "Semantic comparison version postapply-proof-comparison-v1: only health.sql[*].evidence.measured_at may differ. Complete raw approved/fresh bytes and structured diff are retained externally and in the durable receipt. Source-only until NEW exact SHA and live continuation ACK. Existing live fresh close proof was not captured by8de; do not infer a complete live diff."
   }],
   "gaps": [{"id":"GAP-G95-POSTAPPLY-TERMINAL","status":"CLOSED","owner":"G95","capability":"Bounded terminal closure after verified canonical rollback of one APPLIED transaction","layers":["OWNERSHIP","RECONCILE","RUNTIME_HEALTH"],"requiredTool":"Canonical bounded post-apply closure","closedBy":["krm-g95-postapply-closure"]}]
 }

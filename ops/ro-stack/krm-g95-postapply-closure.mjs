@@ -1,7 +1,7 @@
 // Bounded recovery authority for one APPLIED V2 transaction. Never dispatches payload.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {STATE,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
@@ -15,8 +15,9 @@ import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import {probeG95Health} from './krm-web-only-executor.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 export const POST_SCHEMA='krm-g95-postapply-closure-v1';
-export const POST_REF='refs/heads/codex/g95-postapply-terminal-v1';
-export const POST_PC='b426928a-e812-49a7-be7f-8a5ecd157fb7';
+export const POST_REF='refs/heads/codex/g95-postapply-proof-semantic-v1';
+export const POST_PC='50f6d40e-c5cd-456e-80f1-2ac3fbc01f46';
+export const POST_COMPARISON_SCHEMA='postapply-proof-comparison-v1';
 export const POST_PINS=Object.freeze({transaction:'G95_V2_GLASS_20260930T184009_a461f447',owner:'01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4',
   leaseId:'36bce58b-e788-4341-bae4-ac9f4a465f38',fence:15,tooling:'313c6fecfb1a3b748727f0715db95e92118cc5bd',ui:'10374a3ad4812ff4372c0df60bfe19fdb1c45c33',
   admission:'86F3C48EB9CD6BE9884A9AE278FD3BB0E3F4A90CF64470356F7F5C378F26E958',manifest:'EF40B87836007FB716E29E6B3C04FFF438104D74BBF3B4019D73C95F036E3D4C',
@@ -26,6 +27,55 @@ export const POST_PINS=Object.freeze({transaction:'G95_V2_GLASS_20260930T184009_
 const here=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const bytes=v=>Buffer.from(JSON.stringify(v,null,2)+'\n');
 const sha=b=>createHash('sha256').update(b).digest('hex');
+const valueType=v=>v===undefined?'missing':v===null?'null':Array.isArray(v)?'array':typeof v;
+const jsonPath=parts=>parts.reduce((s,k)=>typeof k==='number'?s+'['+k+']':s+(/^[A-Za-z_$][\w$]*$/.test(k)?(s?'.':'')+k:'['+JSON.stringify(k)+']'),'');
+// Classification uses typed path segments, never a recursively stripped key name.
+export function diffPostapplyProof(approved,fresh){
+  const differences=[];
+  function visit(a,b,parts){
+    const oldType=valueType(a),newType=valueType(b);
+    if(oldType===newType&&(oldType==='object'||oldType==='array')){
+      if(oldType==='array'){
+        if(a.length!==b.length)visit(a.length,b.length,[...parts,'length']);
+        for(let i=0;i<Math.max(a.length,b.length);i++)visit(a[i],b[i],[...parts,i]);
+      }else for(const key of [...new Set([...Object.keys(a),...Object.keys(b)])].sort())visit(Object.hasOwn(a,key)?a[key]:undefined,Object.hasOwn(b,key)?b[key]:undefined,[...parts,key]);
+      return;
+    }
+    if(Object.is(a,b))return;
+    const volatile=parts.length===5&&parts[0]==='health'&&parts[1]==='sql'&&Number.isSafeInteger(parts[2])&&parts[2]>=0&&parts[3]==='evidence'&&parts[4]==='measured_at'&&oldType==='string'&&newType==='string'&&Number.isFinite(Date.parse(a))&&Number.isFinite(Date.parse(b));
+    differences.push({PATH:jsonPath(parts),OLD_VALUE:a===undefined?null:a,NEW_VALUE:b===undefined?null:b,
+      VALUE_TYPE:{old:oldType,new:newType},CLASSIFICATION:volatile?'VOLATILE_OBSERVATION':'EXACT_REQUIRED'});
+  }
+  visit(approved,fresh,[]);return differences;
+}
+export const postapplyProofSemanticEqual=(a,b)=>diffPostapplyProof(a,b).every(r=>r.CLASSIFICATION==='VOLATILE_OBSERVATION');
+const rawProof=raw=>({sha256:sha(raw),raw_base64:raw.toString('base64')});
+function decodeProof(record){
+  check(record&&typeof record.raw_base64==='string','POST_RAW_PROOF_REQUIRED');const raw=Buffer.from(record.raw_base64,'base64');
+  check(raw.toString('base64')===record.raw_base64&&sameHash(sha(raw),record.sha256),'POST_RAW_PROOF_HASH_CHANGED');
+  return JSON.parse(raw.toString('utf8'));
+}
+function validateComparison(record,fresh){
+  check(record?.schema_version===POST_COMPARISON_SCHEMA,'POST_COMPARISON_REQUIRED');
+  const approved=decodeProof(record.approved),observed=decodeProof(record.fresh);
+  check(equal(observed,fresh)&&equal(record.differences,diffPostapplyProof(approved,observed))&&postapplyProofSemanticEqual(approved,observed),'POST_COMPARISON_CHANGED');
+}
+// Preserve both unmodified byte strings before deciding PASS/REJECT. External artifacts
+// do not change the ordered Production CAS prefix and are also embedded in its receipt.
+function compareAndPreserve(c,approvedRaw,fresh){
+  const freshRaw=bytes(fresh),approved=JSON.parse(approvedRaw.toString('utf8'));
+  const record={schema_version:POST_COMPARISON_SCHEMA,approved:rawProof(approvedRaw),fresh:rawProof(freshRaw),differences:diffPostapplyProof(approved,fresh)};
+  const parent=fs.realpathSync(path.dirname(c.proofFile));
+  const within=(root,dir)=>{const rel=path.relative(fs.realpathSync(root),dir);return rel===''||(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel));};
+  check(!within(c.root,parent)&&!within(here,parent),'POST_EVIDENCE_MUST_BE_EXTERNAL');
+  const dir=path.join(parent,'postapply-comparison-'+randomUUID());fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir,'approved.json'),approvedRaw,{flag:'wx'});
+  fs.writeFileSync(path.join(dir,'fresh.json'),freshRaw,{flag:'wx'});
+  writeNew(path.join(dir,'comparison.json'),record);
+  const extra=record.differences.filter(r=>r.CLASSIFICATION!=='VOLATILE_OBSERVATION').map(r=>r.PATH);
+  check(extra.length===0,'POST_PROOF_SEMANTIC_CHANGED EXTRA_DIFF_PATHS='+JSON.stringify(extra)+' EVIDENCE='+dir);
+  return record;
+}
 const stored=(c,n)=>at(c.txRoot,'failed-closure/'+n+'.json');
 const meta={journal:'journal.json',get state(){return STATE},get lease(){return KRM_LEASE},get pending(){return KRM_PENDING}};
 const file=(c,k)=>at(k==='journal'?c.txRoot:c.root,meta[k]);
@@ -120,9 +170,9 @@ async function inspect(c,originals=null,token=null){
     failed_browser:{...c.pins.failure,raw_base64:fs.readFileSync(c.pins.failure.path).toString('base64')},health:{native,sql},tooling:publication(c)}};
 }
 const steps=['intent','receipt','terminal','journal','state','pending','release-intent','lease','lease-released'];
-function build(c,originals,proof,time){
+function build(c,originals,proof,time,comparison){
   const b=bind(c),ref=(n,v)=>({path:path.relative(c.root,stored(c,n)).replaceAll('\\','/'),sha256:sha(bytes(v))});
-  const receipt={schema_version:POST_SCHEMA,...b,result:'FAILED_ROLLED_BACK',proof,product_predecessor:proof.product_predecessor,
+  const receipt={schema_version:POST_SCHEMA,...b,result:'FAILED_ROLLED_BACK',proof,...(comparison?{proof_comparison:comparison}:{}),product_predecessor:proof.product_predecessor,
     receipt_identity:{EXECUTOR_SCHEMA:proof.executor_schema,EXECUTOR_SHA:proof.tooling.sha,MANIFEST_SCHEMA:proof.manifest_schema,MANIFEST_DIGEST:proof.manifest_digest},
     was_applied:true,rollback_verified:true,product_promoted:false,native_restarted:false,closed_at:time};
   const receiptRef=ref('receipt',receipt),terminal={schema_version:POST_SCHEMA,...b,result:'FAILED_CLOSED',receipt:receiptRef,closed_at:time},terminalRef=ref('terminal',terminal);
@@ -143,7 +193,8 @@ function validate(c,p){
     sameHash(proof.original_applied_journal_sha256,c.pins.appliedJournal)&&sameHash(p.originals.state.sha256,c.pins.state)&&
     sameHash(proof.failed_browser.sha256,c.pins.failure.sha256)&&sameHash(sha(Buffer.from(proof.failed_browser.raw_base64,'base64')),c.pins.failure.sha256),
     'POST_PROOF_PIN_CHANGED');
-  check(equal(p,build(c,p.originals,p.receipt.proof,p.created_at)),'POST_INTENT_CHANGED');
+  if(Object.hasOwn(p.receipt,'proof_comparison'))validateComparison(p.receipt.proof_comparison,proof);
+  check(equal(p,build(c,p.originals,p.receipt.proof,p.created_at,p.receipt.proof_comparison)),'POST_INTENT_CHANGED');
 }
 function transitions(c,p){return steps.map(k=>({k,file:Object.hasOwn(meta,k)?file(c,k):stored(c,k),before:p.originals[k]?.sha256??null,
   value:({intent:p,receipt:p.receipt,terminal:p.terminal,journal:p.targets.journal,state:p.targets.state,pending:null,'release-intent':p.releaseIntent,lease:null,'lease-released':p.released})[k]}));}
@@ -155,10 +206,15 @@ export async function closePostapply(args,{lock}={}){
   const c=context(args);check(c.execute===true&&typeof lock==='function','POST_EXPLICIT_EXECUTE_CANONICAL_LOCK');actors(c);publication(c);
   const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});
   try{const token=read(at(c.txRoot,'executor.lock.json')).token;let p;
-    if(fs.existsSync(stored(c,'intent'))){p=read(stored(c,'intent'));validate(c,p);progress(c,p);const current=await inspect(c,p.originals,token);check(equal(current.proof,p.receipt.proof),'POST_RESUME_EVIDENCE_CHANGED');}
-    else {const inspected=await inspect(c,null,token),approved=pinned(c.proofFile,c.proofSha256);check(equal(approved,inspected.proof),'POST_PRECHECK_CHANGED');
+    if(fs.existsSync(stored(c,'intent'))){p=read(stored(c,'intent'));validate(c,p);progress(c,p);
+      const comparison=p.receipt.proof_comparison;check(comparison,'POST_COMPARISON_REQUIRED');
+      const approvedRaw=fs.readFileSync(c.proofFile);check(sameHash(sha(approvedRaw),c.proofSha256)&&sameHash(c.proofSha256,comparison.approved.sha256),'POST_APPROVED_PROOF_CHANGED');
+      const current=await inspect(c,p.originals,token);compareAndPreserve(c,approvedRaw,current.proof);
+      check(postapplyProofSemanticEqual(current.proof,p.receipt.proof),'POST_RESUME_EVIDENCE_CHANGED');}
+    else {const inspected=await inspect(c,null,token),approvedRaw=fs.readFileSync(c.proofFile);check(sameHash(sha(approvedRaw),c.proofSha256),'POST_APPROVED_PROOF_CHANGED');
+      const comparison=compareAndPreserve(c,approvedRaw,inspected.proof);
       const originals=Object.fromEntries(Object.entries(inspected.docs).map(([k,value])=>[k,{value,sha256:hash(file(c,k))}]));
-      p=build(c,originals,inspected.proof,now());validate(c,p);check(progress(c,p)===0,'POST_CAS_RACE');writeNew(stored(c,'intent'),p);await c.afterDurable?.('intent');}
+      p=build(c,originals,inspected.proof,now(),comparison);validate(c,p);check(progress(c,p)===0,'POST_CAS_RACE');writeNew(stored(c,'intent'),p);await c.afterDurable?.('intent');}
     for(let n=progress(c,p);n<steps.length;n++){actors(c,token);check(progress(c,p)===n,'POST_CAS_RACE');const r=transitions(c,p)[n];
       if(r.value===null)fs.unlinkSync(r.file);else if(r.before===null)writeNew(r.file,r.value);else atomic(r.file,r.value);await c.afterDurable?.(r.k);}
     verifyPostapplyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});

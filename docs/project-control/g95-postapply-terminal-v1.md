@@ -1,5 +1,7 @@
 # G95 bounded post-apply terminal extension V1
 
+Historical8de contract. The live rollback later completed rev3 but close failed POST_PRECHECK_CHANGED. For the bounded source-only comparator correction and proposed version migration, see g95-postapply-proof-semantic-v1.md. Do not repeat rollback or use this historical plan as a new live authorization.
+
 SOURCE / ISOLATED TESTS ONLY. PC decision b426928a-e812-49a7-be7f-8a5ecd157fb7 (2026-09-30 22:22 UTC).
 No Production action or canonical ref promotion is performed by this source checkpoint.
 
