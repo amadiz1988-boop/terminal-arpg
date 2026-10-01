@@ -62,13 +62,14 @@
       "solves": "Read-only Git inventory, analyzer normalization, protected paths and UNKNOWN-first proposals",
       "integrationCost": "MEDIUM",
       "maintenanceRisk": "MEDIUM",
-      "notes": "docs/project-control/project-slimming-research.md; no custom JS/C++ parser; executor disabled; installation separately authorized",
+      "notes": "Semantic continuation: user-authorized isolated knip 6.39.0 / jscpd 5.4.0, fresh npm integrity and Windows smoke verified; no project package changes. Oxc and YAML are existing transitive parsers.",
       "evidenceLinks": [
         "https://github.com/webpro-nl/knip",
         "https://github.com/kucherenko/jscpd",
         "https://clang.llvm.org/extra/clang-tidy/",
         "https://github.com/github/git-sizer"
-      ]
+      ],
+      "version": "knip@6.39.0 + jscpd@5.4.0"
     },
     {
       "id": "g8l97-unified-testing-research",

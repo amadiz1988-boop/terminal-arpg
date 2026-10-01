@@ -38,7 +38,7 @@
       ],
       "command": "node scripts/project-slimming-scanner.mjs --scan --out .local/project-slimming/<new-run>",
       "test": "node --test scripts/test-project-slimming.mjs",
-      "limits": "No mutation executor. Fixed canonical source roots, Git nonignored inventory, 1 GiB hash budget, 128 MiB per file, 60000 files, 240s per phase, 100000 edges. Secrets content excluded. Lexical hints do not prove unreachability; dynamic proof, Knip/jscpd/Clang and removal baseline NOT_RUN. Output exit 3 means partial/unknown; safe removal stays zero.",
+      "limits": "No mutation executor. Structural inventory and lexical hints remain partial; use project-slimming-semantic-v1 for pinned Knip/jscpd and positive dynamic adapters. Neither proves complete dynamic closure or safe removal.",
       "gapIds": [
         "GAP-G8L99-STRUCTURAL-SCAN",
         "GAP-G8L99-SEMANTIC-COVERAGE"
@@ -376,6 +376,27 @@
       "gapIds": [
         "GAP-G8L93-REGISTRATION-MULTISTATEMENT"
       ]
+    },
+    {
+      "id": "project-slimming-semantic-v1",
+      "status": "PARTIAL",
+      "path": "scripts/project-slimming-semantic.mjs",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "knip-semantic-findings",
+        "jscpd-exact-near-clones",
+        "dynamic-reference-positive-adapters",
+        "dependency-evidence-classification",
+        "protected-candidate-ledger"
+      ],
+      "command": "node scripts/project-slimming-semantic.mjs --resume .local/project-slimming/semantic-v1 --sandbox .local/project-slimming/tool-sandbox --knip-run knip-corrected --report-name new-unique-report",
+      "test": "node --test scripts/test-project-slimming-semantic.mjs",
+      "limits": "Windows x64; isolated exact tool versions. Source scripts never executed. Snapshot 8MiB/file 256MiB total; 250000 positive edges; report 96MiB. Dynamic closure incomplete; Native compile/runtime, generated roots, affected removal build/test and rollback NOT_RUN. No HIGH or removal executor.",
+      "gapIds": [
+        "GAP-G8L99-SEMANTIC-COVERAGE"
+      ]
     }
   ],
   "gaps": [
@@ -388,7 +409,8 @@
         "DATA_INDEX"
       ],
       "requiredTool": "Approved pinned Knip/jscpd execution plus RO/fs/DB/private-manifest semantic adapters, independent proof and isolated build/test/rollback baseline. Never replace with lexical absence.",
-      "closedBy": []
+      "closedBy": [],
+      "note": "Pinned Knip 6.39.0 and jscpd 5.4.0 executed. Seven positive adapters, Oxc/PowerShell/Python/HTML parsing and policy ledger implemented. Full dynamic closure and removal baseline remain OPEN."
     },
     {
       "id": "GAP-G8L99-STRUCTURAL-SCAN",

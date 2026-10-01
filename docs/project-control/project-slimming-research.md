@@ -78,3 +78,10 @@ PROJECT_REACHABILITY_GRAPH_V1 保存 path nodes 與 edge evidence，不以 hash 
 PLANNER 只產生 slimming-manifest.json proposals；本輪不產生 SAFE_TO_REMOVE/QUARANTINE/DEDUP。Class E 必須有獨立證據、isolated removal/build/tests、rollback 與 PC approval，本輪未執行 removal，所以 Class E=0。Executor 不存在可執行 mutation 入口；未知旗標拒絕。
 
 Native clean Release、affected full Web tests、Browser acceptance 與 G96 historical verifier 是未來 removal 的 gate。本輪驗收限定 scanner 的安全性與唯讀報告，不能當 removal baseline。
+
+
+## 2026-10-01 已授權續作
+
+沿用前述工具比較，現已實際安裝並執行 Knip 6.39.0（ISC）與 jscpd 5.4.0（MIT），固定版本、npm integrity 與 sandbox lock SHA 見 `scripts/lib/project-slimming/toolchain-pins.json`。Windows x64 / Node 24.12.0 驗證通過。前文 NOT_RUN、待安裝授權屬首次交付紀錄，本段更新目前狀態。Oxc、YAML 沿用工具已安裝的相依 parser；PowerShell/Python/HTML 使用系統 parser。沒有改正式 dependency metadata。
+
+Knip corrected config 有效 JSON 475 findings；jscpd strict 1146 pairs、weak 13248 pairs。版本查核資料在 sandbox `upstream-package-metadata.json`，執行 argv、hash、限制與首次 config 失敗記錄見 `project-slimming-semantic-analysis.md`。全域 dynamic closure、Native compile/link、移除 baseline 仍未建立。

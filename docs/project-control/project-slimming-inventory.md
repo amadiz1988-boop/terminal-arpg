@@ -48,3 +48,10 @@ Evidence output hashes：
 ```
 
 SOURCE_ONLY=YES；LIVE_ACCEPTANCE=NOT_RUN；PRODUCTION_TOUCHED=NO。
+
+
+## 2026-10-01 語意續作
+
+沿用 12665 records，未重做 inventory；本次僅按准入路徑複製 6521 份文字輸入，bytes 124643300。完整資料集保留原有不完整與敏感排除狀態，三份自身文件 SHA 變更另記。新增 positive dynamic graph 28020 edges、44480 unresolved observations，完整閉合仍 UNKNOWN。
+
+容量沿用原 inventory：tracked 217147996、scanned 339587361 logical bytes；兩筆 size UNKNOWN。Protected 333880210 與 unknown-unprotected 5707151 為互斥分組。Exact/protected duplicate logical bytes 均14614665，屬交叉統計；estimated reclaimable=0、physical reclaim=null。新分類與原 baseline 分開保存，詳見語意報告及 bounded summary。

@@ -27,3 +27,10 @@ Exact duplicate groups=276；相對每組保留一份的邏輯重複 bytes=14614
 6. 首輪原型停在 semantic/dynamic 證據界線。後續先補成熟 analyzer 的鎖版輸出，再補 owner 核定 dynamic contracts；任何刪除另行核准。
 
 SCANNER=IMPLEMENTED_PROTOTYPE；PLANNER=CONSERVATIVE_KEEP_OR_REVIEW；EXECUTOR_ENABLED=NO。
+
+
+## 2026-10-01 候選逐項續作
+
+完整 `project-slimming-candidate-ledger.json` 保存於 `.local/project-slimming/semantic-v1/verified-final/`，覆蓋12665筆，包含各工具 findings、正向引用、歷史/保護條件、獨立移除證據數、confidence、proposal與rollback策略。原 baseline 保護12201筆，續作保護12221筆；工具或duplicate命中的protected records為3444。
+
+40依賴：23來源需求USED、2 PROTECTED_TOOLING、15 UNKNOWN_DYNAMIC、HIGH_UNUSED=0。276 exact duplicate groups 全部依保護/路徑線索保留，TRUE_DUPLICATE=0。資產5601有正向來源引用、294 UNKNOWN；不將 source reference 當作runtime觀察。沒有 HIGH、simulation、SAFE_REMOVE或實體回收估算，所有正式刪除/搬移/卸載為0。細節與proof bounds見 `project-slimming-semantic-analysis.md`。

@@ -1,0 +1,62 @@
+{
+  "schema": "PROJECT_SLIMMING_TOOLCHAIN_PINS_V1",
+  "platform": "win32-x64",
+  "node_tested": "24.12.0",
+  "lock_sha256": "d6c04e84452bae1088d23ff697a416a6a457226b6b7b01c194086a144d71ddfd",
+  "tools": [
+    {
+      "name": "knip",
+      "version": "6.39.0",
+      "license": "ISC",
+      "engines": {
+        "node": "^20.19.0 || >=22.12.0"
+      },
+      "dist": {
+        "shasum": "f8650b907519ebe3c12ce35c380b539cf592fa4b",
+        "tarball": "https://registry.npmjs.org/knip/-/knip-6.39.0.tgz",
+        "fileCount": 1051,
+        "integrity": "sha512-Y7g6Ve1ATMox1u1v+gx3z9LTlvzVLTJISm/LVn9TgBU4qc7OoC63AWGO8qCFPVDDdaqlYdXkDDvvO1METBfTRw==",
+        "signatures": [
+          {
+            "sig": "MEQCIDNdGugvwXME3BAX8y4Q4rUA2CV2kZYQoyu6gDtRz3yYAiAl2mOLQd0u8mtS361ia9gt4Gi0d9iQkU3lZFR9t8NHwA==",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "unpackedSize": 2025684
+      }
+    },
+    {
+      "name": "jscpd",
+      "version": "5.4.0",
+      "license": "MIT",
+      "engines": {
+        "node": ">=18"
+      },
+      "dist": {
+        "shasum": "dbdf244e7d8be62173dc236da2a998820be2f38d",
+        "tarball": "https://registry.npmjs.org/jscpd/-/jscpd-5.4.0.tgz",
+        "fileCount": 4,
+        "integrity": "sha512-6mU8OHff4rPJ3D5lIsQns82/aQhDas22gMsGurHx1wcrfXWOZDNaobi6rKhLevo+77ntWKUXOwtM6lcrkJeL7w==",
+        "signatures": [
+          {
+            "sig": "MEUCIQCJLCByyku/orG2YjQBpuTtkcwUowfvpvhMTJTuaKsKMwIgDPhPw/mhmWmIHSLUscGI7AXRM6DPCs5CiRhoxZ3PA9w=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          },
+          {
+            "sig": "MEUCIBepKOP8GPABwJa6VEpX+7Tp/WAv94vQDcu6rZx67VXeAiEA8SjE69Lq3IXjaNNKu6FZGIUkoQkQnZzPDDEKr0xSJYc=",
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/jscpd@5.4.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 13832
+      }
+    }
+  ],
+  "target_lifecycle_scripts": "NEVER_EXECUTE",
+  "project_dependency_mutation": false
+}
