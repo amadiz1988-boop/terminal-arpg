@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 WinSW verified NuGet candidate / remaining admission
+
+[WinSW與剩餘准入回報](project-control/g8l31-winsw-remaining-admission-return.md)：官方NuGet WinSW2.11.0 repository signature、timestamp及integrity PASS；NET461候選13/13元件檢查、version/status成功。2.12必要feature=NO，可交PC審降版，尚未採用；2.12 GitHub binary仍NOT_ADMITTED。SCM未授權，服務層compatibility未驗。blackbox固定route gateway及Grafana可信origin隔離待核定；目的端、restore host與G8L97隔離DB adapter尚缺。備份鎖定impact測試計畫已具體化，未lock/dump/restore。09:58 C free228.020GiB/23.9244%，完整預算D/P未測。PHASE1_INSTALL_READY=NO，INSTALL_AUTHORIZED=NO；Production僅唯讀，刪移、服務安裝及Native/DB restart均0。
+
 ## 2026-10-01 G8L-31 Phase1 artifact admission integrity stop
 
 [Phase1准入回報](project-control/g8l31-phase1-admission-return.md)：09:30 Taipei C free229.160GiB／24.0439%，10%底線PASS，完整storage budget仍D_NOT_MEASURED。四項鎖定artifact官方SHA及現檔相符，五次Windows版本查詢exit0。WinSW2.12.0官方release無digest／checksum asset且現檔NotSigned，INTEGRITY_GAP回PC；未執行wrapper或建立服務。實測artifact加展開2.155GiB，staging預留修正3GiB。G95維持RELEASED／pending=null／drift CLOSED；獨立備份目的端及restore host未准入，security／服務驗收未完成。PHASE1_INSTALL_READY=NO，INSTALL_AUTHORIZED=NO；刪移、服務安裝、Native／DB restart均0。

@@ -89,7 +89,7 @@
   },
   "FINAL_REVIEW": {
     "date": "2026-10-01",
-    "status": "PLAN_READY_EXECUTION_BLOCKED",
+    "status": "READY_FOR_HOST_DECISION",
     "pc_accepted": false,
     "actualHost": "NEEDS_USER_DECISION",
     "storage": "No separate data destination discovered in fresh disk/volume/SMB mapping inventory; offline remote locations not proven absent",
@@ -100,7 +100,9 @@
     "input_media": "Accepted readonly backup media; none admitted",
     "output_datadir": "D:\\GI-Restore-Lab\\<RUN_ID>\\data",
     "cleanup": "Only authorized per-run guest paths after durable receipt; no cleanup now",
-    "g8l97_receipt": "Existing executeSpec receipt contract; isolated DB adapter availability NOT_VERIFIED",
-    "vm_detection": "Get-VM unavailable; actual VM existence UNKNOWN; do not infer absent"
+    "g8l97_receipt": "executeSpec contract reusable; current scripts/lib/unified-test/adapters.mjs factory has no ISOLATED_DB_RESTORE adapter; implementation and guest testing required",
+    "vm_detection": "Get-VM unavailable; actual VM existence UNKNOWN; do not infer absent",
+    "remainingAdmissionReport": "docs/project-control/g8l31-winsw-remaining-admission-return.md",
+    "dbConsistencyImpactPlan": "Global-lock full logical dump isolated plan; acquisition5s, lock30s proposal, abort starts25s, release-unproven35s FAIL; all NOT_RUN"
   }
 }

@@ -236,5 +236,192 @@
     "environment.json": "51d5d72d0c0c0182440699c9aceecdb0b778b0efb6fd764d496a0c9de2b320c8",
     "closeout.json": "3a124439294f6454516985c08d2274ff07e515f69e39801de59daa3b0329c07b",
     "winsw-official-assets.json": "c4ecbe4203cc7a016534334ac424360e0ab44f0d5c3fff0bc77d1a52801cbd65"
+  },
+  "remainingAdmission": {
+    "base": "e50cec327949c36e1bfc74e0daf85d75204be126",
+    "reviewDate": "2026-10-01",
+    "INSTALL_AUTHORIZED": false,
+    "PHASE1_INSTALL_READY": false,
+    "report": "docs/project-control/g8l31-winsw-remaining-admission-return.md",
+    "winsw211": {
+      "status": "VERIFIABLE_CANDIDATE_READY_FOR_PC_REVIEW",
+      "adopted": false,
+      "packageSource": "https://api.nuget.org/v3-flatcontainer/winsw/2.11.0/winsw.2.11.0.nupkg",
+      "owner": "oleg-nenashev",
+      "packageId": "WinSW",
+      "packageVersion": "2.11.0",
+      "packageBytes": 910443,
+      "packageSHA256": "b73c6c10ee634a782cb74024a4d802a6214647e44c432a2cc34b360c64f84766",
+      "repositorySignature": "PASS_NUGET_OFFICIAL_VERIFY_ALL",
+      "authorSignature": "ABSENT",
+      "timestampChain": "PASS",
+      "entry": "lib/net461-full/WinSW.NET461.exe",
+      "exeSHA256": "31dca0d9bd3c5ab7e119172bdb927b90c9da935d0f4963335eaf60e7d8f7aabf",
+      "exeBytes": 655872,
+      "exeVersion": "2.11.0.0",
+      "license": "MIT",
+      "verifier": {
+        "url": "https://dist.nuget.org/win-x86-commandline/latest/nuget.exe",
+        "sha256": "992D70CAC5B06C38EFEC91806CABA64CDCC07E6D963A0959DBBBAF264D33B800",
+        "status": "Valid",
+        "statusMessage": "Signature verified.",
+        "subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+        "thumbprint": "AB172913A2960A224809EE8A0C371CD47A079B72",
+        "timestampSubject": "CN=Microsoft Time-Stamp Service, OU=nShield TSS ESN:E002-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+        "version": "7.9.0.83"
+      },
+      "required212Feature": false,
+      "deltaCommits": [
+        "20846238eaa6203ee0ff5b526323e778b0eae29f",
+        "9bfc034807a23e8de522efbad0a416b683557d4c",
+        "eef5bade59fca0254e387ac73ed7625ba6aa7147"
+      ],
+      "deltaFileCount": 11,
+      "componentChecks": "13/13 PASS",
+      "scmTest": "NOT_AUTHORIZED",
+      "completeServiceCompatibility": "NOT_RUN",
+      "sourceBuild212": "NOT_REQUIRED_BY_CURRENT_CONTRACT"
+    },
+    "winsw212": "NOT_ADMITTED_UNCHANGED",
+    "security": "PLAN_READY_ADMISSION_BLOCKED",
+    "serviceIdentity": "PLAN_READY_TOKEN_NOT_RUN",
+    "acl": "PLAN_READY_EFFECTIVE_ACCESS_NOT_RUN",
+    "blackbox": "FIXED_ROUTE_GATEWAY_NOT_ADMITTED",
+    "grafana": "TRUSTED_ORIGIN_ISOLATION_NOT_ADMITTED",
+    "configChecks": {
+      "checks": [
+        {
+          "name": "prometheus_syntax",
+          "result": "PASS",
+          "scope": "syntax only; referenced certificate files NOT_CREATED"
+        },
+        {
+          "name": "blackbox_config",
+          "result": "PASS",
+          "scope": "official config check; no listener"
+        },
+        {
+          "name": "grafana_keys_in_exact_defaults",
+          "result": "PASS",
+          "missing": [],
+          "scope": "static key existence only; startup/auth NOT_RUN"
+        }
+      ],
+      "configs": [
+        {
+          "path": "ops/server-reliability/config/phase1-proposed/blackbox.yml",
+          "sha256": "898f78fabe294875d99915465c5eda55c34e8ee3532eb05489baa4af3bee3b97"
+        },
+        {
+          "path": "ops/server-reliability/config/phase1-proposed/grafana.ini",
+          "sha256": "2d0e7bcc1189e79019c4aaf49267efc908835b1fef63ef0e768e70d0a83be418"
+        },
+        {
+          "path": "ops/server-reliability/config/phase1-proposed/prometheus-flags.txt",
+          "sha256": "9b3397eb13d1843e7be73d15453778078a34a21aa962b032f3df8a4db97833ff"
+        },
+        {
+          "path": "ops/server-reliability/config/phase1-proposed/prometheus.yml",
+          "sha256": "f2be13a5c9e1b07a1264ef61ad08045ec0c0ad436728a887a2b4bb1d97b90a38"
+        },
+        {
+          "path": "ops/server-reliability/config/phase1-proposed/windows-exporter-flags.txt",
+          "sha256": "2d973dcbfb7fe571a07464ec6f44cb0a262ed22518930934eda67785e56476e4"
+        }
+      ],
+      "hashScope": "Exact candidate source bytes at review, LF Git blobs; future materialized config hashes must be recaptured before install."
+    },
+    "restore": "READY_FOR_HOST_DECISION_ADAPTER_PENDING",
+    "dbStrategy": "GLOBAL_LOCK_FULL_LOGICAL_DUMP_ISOLATED_TEST_PLAN_READY_FOR_REVIEW",
+    "backupDestination": "NEEDS_USER_DECISION",
+    "D": "NOT_MEASURED",
+    "fullStorageBudgetGiB": "127.908691 + 2D + P; P=unadmitted proxy/PKI reserve; D/P NOT_MEASURED",
+    "capacitySnapshot": {
+      "time": "2026-10-01T01:58:24.5757050Z",
+      "freeGiB": 228.01988220214844,
+      "freePercent": 23.92435356633565
+    },
+    "evidence": [
+      {
+        "path": ".local/observability/winsw-nuget-20261001/verifier-provenance.json",
+        "sha256": "74f72967ccf8d6693110b7041eabb5b7fe8147e704a53fb5513d1866c8e657c2"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/verification-result.json",
+        "sha256": "f78fb390bae9cd06197f4eada47d5337b8e7242347a88fa780eceac73c801e0f"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/nuget-verify.log",
+        "sha256": "b0460fa923348c91c4d417e3134f2c25cc751ab899547be9772b70ec39a74fed"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/compare.json",
+        "sha256": "4ff929fbaac2fe1c9ce44c62c4bff9c97bc938188275be949f536636fc8e01c9"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/tree.json",
+        "sha256": "31ca074b0f57233497dafdb99a3f10b088530af4d44c76042b9414a088572ccc"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/Program.cs",
+        "sha256": "12bef82b09ba826ec7b041cf5406de8b764e121c51ccb51365bb1a3232e19299"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/WrapperService.cs",
+        "sha256": "1b9e1be1cb716debc125fed5bc22c293e56ec95e2571c98eae5e7ff6530ebcbf"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/XmlServiceConfig.cs",
+        "sha256": "ec2906e01ef01656483f49efbf6fcd1c153857955fb759f6064764979f68b9e8"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/ProcessHelper.cs",
+        "sha256": "5d8760401f99495d6f6a213f040cfaab4288317e6395ff335c72c36dbc4e2dcc"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/ServiceAccount.cs",
+        "sha256": "2163f219e16ed02f2312771ff622b9f10b095a6a23c4c3e935afd836d516f2ef"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/LICENSE.txt",
+        "sha256": "1cdf703c10a70e5973bf3acf2a5eeabe7746237155b92db2034aeae26fdf7802"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/package/WinSW.nuspec",
+        "sha256": "dcb2f9e4512e3ad14f801209f8e117aecaad2c66641877639f5e55a13f06bf5e"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/cli/version.log",
+        "sha256": "94659ba21fac67d53563de356eef1dd6eba49ae50be9d97f92fde79c095169c5"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/cli/status.log",
+        "sha256": "4bdebc48e4ea2bf3375b99f3ad77ad40693acf04baf5df841b363d28ec8bf547"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/security-config-validation.json",
+        "sha256": "af8806402bd8d5a677d379dbde860a4f1d5a73fa5c289ca91ba6fd94a40f9b3d"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/prometheus_syntax.log",
+        "sha256": "33f4243573688eaf5f9afc9a1147d70d26e769d07340f832897b9038abf59515"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/blackbox_config.log",
+        "sha256": "d123eb965eb029d9755075c89011d98ba921ff11f6ebdabd08e7181979b9cc0a"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/boundary-snapshot.json",
+        "sha256": "d2c9cc24ef0abaebcfde0511017557739634ac9233426408de32a15afc715ba5"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/component-6e1596ac348f4a4886d0202076eca6c0/result.json",
+        "sha256": "e1ec9128e5585c243d91384b4824df80644e7e1a80b10572737e0d5e2b98c827"
+      },
+      {
+        "path": ".local/observability/winsw-nuget-20261001/cli-probes.json",
+        "sha256": "53459b7f0f94b8776ce77c822e36f6873861072690197b1842a88e6ce42d288c"
+      }
+    ]
   }
 }

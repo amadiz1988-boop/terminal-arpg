@@ -1,0 +1,6 @@
+--web.listen-address=127.0.0.1:9182
+--web.config.file=C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityWindowsExporter\app\web.yml
+--collectors.enabled=cpu,memory,logical_disk,net,process,service
+--collector.process.include=^(login-server|char-server|map-server|mysqld)(#[0-9]+)?$
+--no-collector.process.cmdline
+--collector.service.include=^(GhostIslandROMariaDB|GhostIslandObservabilityWindowsExporter|GhostIslandObservabilityBlackbox|GhostIslandObservabilityPrometheus|GhostIslandObservabilityGrafana)$

@@ -1,0 +1,17 @@
+# PROPOSED ONLY: backend requires authenticated fixed-route gateway admission.
+modules:
+  canonical_tcp:
+    prober: tcp
+    timeout: 2.5s
+    tcp:
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+  admin_boundary_health:
+    prober: http
+    timeout: 2.5s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      follow_redirects: false
+      valid_status_codes: [403]

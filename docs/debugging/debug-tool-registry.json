@@ -22,6 +22,24 @@
   ],
   "tools": [
     {
+      "id": "observability-winsw-candidate",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/test-winsw-candidate.ps1",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "winsw-verified-config",
+        "winsw-isolated-process-admission"
+      ],
+      "command": "powershell.exe -NoProfile -NonInteractive -File ops/server-reliability/test-winsw-candidate.ps1 -Execute",
+      "test": "powershell.exe -NoProfile -NonInteractive -File ops/server-reliability/test-winsw-candidate.ps1 -Execute",
+      "limits": "Default dry-run; exact NuGet-verified 2.11.0 NET461 bytes and receipt required. Component tests create local dummy and logs, terminate only owned child. No SCM write, WrapperService, EventLog source, listener or Production operation. Graceful stop/SCM recovery/token/ACL untested. Output bounded fixed checks, child deadline 5s, dummy lifetime 30s.",
+      "gapIds": [
+        "GAP-G8L31-WINSW-CANDIDATE"
+      ]
+    },
+    {
       "id": "observability-capacity-audit",
       "status": "READY",
       "path": "ops/server-reliability/capacity-audit.py",
@@ -410,6 +428,20 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L31-WINSW-CANDIDATE",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "Verified WinSW candidate parser and bounded isolated process admission without SCM",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "requiredTool": "Verified assembly component checks; no SCM or EventLog writes",
+      "closedBy": [
+        "observability-winsw-candidate"
+      ],
+      "note": "Component evidence only; service-level admission remains blocked."
+    },
     {
       "id": "GAP-G8L31-PHYSICAL-RECLAIMABILITY",
       "status": "CLOSED",

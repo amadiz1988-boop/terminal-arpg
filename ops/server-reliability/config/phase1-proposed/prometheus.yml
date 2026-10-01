@@ -1,0 +1,52 @@
+# PROPOSED ONLY: gateway port 9116 and private certificate files are NOT admitted.
+# No raw /probe target parameters are supplied by this client.
+global:
+  scrape_interval: 30s
+  scrape_timeout: 5s
+  evaluation_interval: 30s
+rule_files: []
+alerting:
+  alertmanagers: []
+scrape_configs:
+  - job_name: windows
+    scheme: https
+    sample_limit: 10000
+    label_limit: 20
+    body_size_limit: 5MB
+    tls_config:
+      ca_file: 'C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\pki\ca.pem'
+      cert_file: 'C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\pki\client.pem'
+      key_file: 'C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\pki\client.key'
+    static_configs:
+      - targets: ['127.0.0.1:9182']
+  - job_name: canonical-login
+    scheme: https
+    metrics_path: /canonical/login
+    sample_limit: 500
+    tls_config: &gateway_tls
+      ca_file: 'C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\pki\gateway-ca.pem'
+      cert_file: 'C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\pki\gateway-client.pem'
+      key_file: 'C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\pki\gateway-client.key'
+    static_configs:
+      - targets: ['127.0.0.1:9116']
+  - job_name: canonical-char
+    scheme: https
+    metrics_path: /canonical/char
+    sample_limit: 500
+    tls_config: *gateway_tls
+    static_configs:
+      - targets: ['127.0.0.1:9116']
+  - job_name: canonical-map
+    scheme: https
+    metrics_path: /canonical/map
+    sample_limit: 500
+    tls_config: *gateway_tls
+    static_configs:
+      - targets: ['127.0.0.1:9116']
+  - job_name: admin-boundary-health
+    scheme: https
+    metrics_path: /canonical/admin-health
+    sample_limit: 500
+    tls_config: *gateway_tls
+    static_configs:
+      - targets: ['127.0.0.1:9116']

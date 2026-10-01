@@ -1,0 +1,9 @@
+--web.listen-address=127.0.0.1:9090
+--web.config.file=C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\web.yml
+--config.file=C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\app\prometheus.yml
+--storage.tsdb.path=C:\ProgramData\GhostIsland\reliability\phase1\GhostIslandObservabilityPrometheus\data
+--storage.tsdb.retention.time=7d
+--storage.tsdb.retention.size=2GB
+--no-web.enable-admin-api
+--no-web.enable-lifecycle
+--no-web.enable-remote-write-receiver
