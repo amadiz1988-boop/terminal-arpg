@@ -47,6 +47,30 @@
   },
   "entries": [
     {
+      "id": "g8l99-project-slimming-research",
+      "name": "Project structural slimming conservative orchestration",
+      "url": "https://knip.dev/",
+      "sourceType": "Generic OSS",
+      "category": "Structural Analysis",
+      "license": "REFERENCE_ONLY; ISC/MIT tool choices; unknown licenses not admitted",
+      "lastCheckedAt": "2026-10-01T00:00:00+08:00",
+      "status": "ADOPT_PATTERN",
+      "rating": "A",
+      "applicableWorklines": [
+        "G8L-99"
+      ],
+      "solves": "Read-only Git inventory, analyzer normalization, protected paths and UNKNOWN-first proposals",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "notes": "docs/project-control/project-slimming-research.md; no custom JS/C++ parser; executor disabled; installation separately authorized",
+      "evidenceLinks": [
+        "https://github.com/webpro-nl/knip",
+        "https://github.com/kucherenko/jscpd",
+        "https://clang.llvm.org/extra/clang-tidy/",
+        "https://github.com/github/git-sizer"
+      ]
+    },
+    {
       "id": "g8l97-unified-testing-research",
       "name": "Unified testing and Browser authority evidence",
       "url": "https://playwright.dev/docs/intro",

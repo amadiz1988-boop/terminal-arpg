@@ -1,0 +1,29 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "PROJECT_SLIMMING_TOOL_V1",
+    "featureName": "Read-only structural inventory and conservative policy orchestration",
+    "scope": "NEW_CAPABILITY",
+    "taskCategory": "NEW_CAPABILITY",
+    "categories": ["test_tooling"],
+    "openKoreRelevant": false,
+    "checks": {
+      "currentProject": {"status":"CHECKED","evidence":"G97 contracts hash; debug registry; G96 canonical source 1dd1df6; project-slimming-research.md"},
+      "legacyProject": {"status":"CHECKED","evidence":"G31 archive audit spec bc265d94 is design only; legacy verifier retained"},
+      "reuseRegistry": {"status":"REGISTRY_HIT","reference":"g8l31-unified-observability-research, g8l97-unified-testing-research; bounded delta for structural analysis"},
+      "rAthena": {"status":"NOT_APPLICABLE","reason":"Offline source inventory does not add or replace gameplay or Native execution primitives"},
+      "openKore": {"status":"NOT_APPLICABLE","reason":"No gameplay behavior delta; historical source remains protected reference"},
+      "externalEcosystem": {"status":"CHECKED","evidence":"Unity Addressables duplicate group analysis reviewed as pattern only; no game runtime change"},
+      "genericOSS": {"status":"CHECKED","evidence":"Knip, jscpd, unimported, ts-prune, deptry, Clang, IWYU, Git, rdfind, fdupes and asset tools compared in project-slimming-research.md"}
+    },
+    "decision":"PORTABLE_LOGIC",
+    "whyNotReuse":"Reuse Git, ripgrep, Node SHA and G97 hash; external analyzers own language parsing. Add only project policy and report normalization. No complete reviewed tool understands KRM/RO dynamic retention.",
+    "freshResearchPerformed":true,
+    "freshResearchJustification":"INSUFFICIENT_EVIDENCE",
+    "registryUpdateRequired":true,
+    "registryUpdate":{"status":"UPDATED","entryId":"g8l99-project-slimming-research","evidence":"ops/research/external-reuse-registry.json"},
+    "capabilityScope":"Read-only structural analysis; no removal, runtime or deployment authority",
+    "matureReferenceApplicable":false,
+    "referenceGate":"PASS",
+    "deltaReferenceAuditRequired":false
+  }
+}

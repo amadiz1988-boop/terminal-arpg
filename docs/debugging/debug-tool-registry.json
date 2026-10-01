@@ -22,6 +22,29 @@
   ],
   "tools": [
     {
+      "id": "project-slimming-scanner-v1",
+      "status": "PARTIAL",
+      "path": "scripts/project-slimming-scanner.mjs",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "structural-inventory",
+        "lexical-reference-graph",
+        "sha256-duplicate-groups",
+        "protected-path-classification",
+        "dependency-metadata",
+        "removal-proposal-safety"
+      ],
+      "command": "node scripts/project-slimming-scanner.mjs --scan --out .local/project-slimming/<new-run>",
+      "test": "node --test scripts/test-project-slimming.mjs",
+      "limits": "No mutation executor. Fixed canonical source roots, Git nonignored inventory, 1 GiB hash budget, 128 MiB per file, 60000 files, 240s per phase, 100000 edges. Secrets content excluded. Lexical hints do not prove unreachability; dynamic proof, Knip/jscpd/Clang and removal baseline NOT_RUN. Output exit 3 means partial/unknown; safe removal stays zero.",
+      "gapIds": [
+        "GAP-G8L99-STRUCTURAL-SCAN",
+        "GAP-G8L99-SEMANTIC-COVERAGE"
+      ]
+    },
+    {
       "id": "unified-test-platform-v1",
       "status": "PARTIAL",
       "path": "scripts/unified-test-executor.mjs",
@@ -356,6 +379,30 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L99-SEMANTIC-COVERAGE",
+      "status": "OPEN",
+      "owner": "G8L-99 / Project Control",
+      "capability": "Complete language and dynamic reference evidence before any slimming removal review",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "requiredTool": "Approved pinned Knip/jscpd execution plus RO/fs/DB/private-manifest semantic adapters, independent proof and isolated build/test/rollback baseline. Never replace with lexical absence.",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L99-STRUCTURAL-SCAN",
+      "status": "CLOSED",
+      "owner": "G8L-99",
+      "capability": "Bounded read-only structural inventory and conservative analysis reports",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "requiredTool": "project-slimming-scanner-v1; Git inventory, SHA duplicates, lexical graph, protected hits and UNKNOWN reasons",
+      "closedBy": [
+        "project-slimming-scanner-v1"
+      ]
+    },
     {
       "id": "GAP-G8L97-UNIFIED-EVIDENCE",
       "capability": "shared declarative executor and correlated Browser evidence",
