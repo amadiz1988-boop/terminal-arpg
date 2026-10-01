@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+  "tooling_sha": "5113e00d8370f29eaeda48b5fe487f88911232b7",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -208,7 +208,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "executor_fingerprint": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
+  "executor_fingerprint": "2A7AD6BD14AF3D25DE08430BECC9B1D06D52FB5E7AD24392F0E883CB299B0629",
   "updated_at": "2026-10-01T06:58:54.692283+00:00",
   "historical_verifiers_retained": true,
   "source_validation_history": [
@@ -262,5 +262,123 @@
   ],
   "historical_authority_sha": "ed1e5ba2adb02a9793868f4992557d019fbd8553",
   "historical_verifier_source_sha": "e359f6cc0ad32abdd6658ca5d67b154f96e87e15",
-  "candidate_scope": "SOURCE_ONLY_PENDING_PC_EXACT_SHA_ACK"
+  "candidate_scope": "SOURCE_ONLY_PENDING_PC_EXACT_SHA_ACK",
+  "runtime_continuations": {
+    "G95_V2_GLASS_20261001T080312Z_e1f91d02": {
+      "schema_version": "krm-post-reboot-continuation-authority-v1",
+      "status": "ACTIVE",
+      "transaction_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+      "owner_task_id": "01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4",
+      "release_manifest_digest": "DDDFE78ACD2C92489B0CD05956108D0BECEA3E497490789C63F6D154A6A68570",
+      "historical_executor_sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+      "historical_executor_fingerprint": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
+      "successor_executor_sha": "5113e00d8370f29eaeda48b5fe487f88911232b7",
+      "successor_executor_fingerprint": "2A7AD6BD14AF3D25DE08430BECC9B1D06D52FB5E7AD24392F0E883CB299B0629",
+      "admission_sha256": "8B4F71352CFF001A8D227B0123D354BF695EAC1706D5E8DC3E64A07BA91800FE",
+      "manifest_sha256": "DC6197C3E4CE586B9771679E067ACC7E6E9A6E80DD5EA92C60681B08BABA0D46",
+      "fence": 17,
+      "lease_id": "9993d00e-1805-4b84-809a-00bc77655ddc",
+      "host_id": "07006B9C-9C2E-0000-0000-000000000000",
+      "boot_utc": "2026-10-01T15:00:00.5000000Z",
+      "recovery_window_seconds": 86400,
+      "max_reconciliations": 1,
+      "allowed_actions": [
+        "post-reboot-preflight",
+        "post-reboot-reconcile",
+        "health",
+        "acceptance",
+        "finalize"
+      ],
+      "complete_file_count": 6059,
+      "mutation_file_count": 8,
+      "inherited_mp4_count": 21,
+      "service_baselines": {
+        "dashboard": {
+          "executable_path": "C:\\Program Files\\nodejs\\node.exe",
+          "sha256": "2FFE3ACC0458FDDE999F50D11809BBE7C9B7EF204DCF17094E325D26ACE101D8",
+          "account": "WIN-ROC1OKI84D9\\Administrator"
+        },
+        "database": {
+          "executable_path": "C:\\Program Files\\MariaDB 12.3\\bin\\mysqld.exe",
+          "sha256": "E0576748C566FDDE6A38F301E12AE9F3CAB4567A93A2713B0C364212C606AFB8",
+          "account": "NT SERVICE\\GhostIslandROMariaDB"
+        }
+      }
+    }
+  },
+  "post_reboot_source_candidate": {
+    "scope": "BOUNDED_SAME_G95_POST_REBOOT_CONTINUATION_ONLY",
+    "base_tooling_sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+    "base_authority_sha": "dd0cb9be1292652b2025681db6cc0d01066130bf",
+    "historical_executor": {
+      "sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+      "fingerprint": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
+      "role": "HISTORICAL_ADMITTED_EXECUTOR_RETAINED"
+    },
+    "continuation_limited_to": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+    "migration_contract": "docs/project-control/g8l96-post-reboot-reconciliation-v1.md",
+    "pc_exact_sha_ack": "PENDING",
+    "canonical_cutover_done": false,
+    "production_execution_authorized": false,
+    "read_only_observation_sha256": "3CC4059B2CFAA92C42A09D69A4E25FEC09B77FCB5F2D40B0B67A887C9B6DA4BF",
+    "service_baseline_provenance": "CURRENT_BOUNDED_READ_ONLY_OBSERVATION_FOR_PC_REVIEW_NOT_HISTORICAL_ADMISSION",
+    "supplemental_service_baseline_review": {
+      "status": "PENDING_PC_REVIEW",
+      "observed_window_utc": {
+        "started_at": "2026-10-01T16:47:29.149Z",
+        "finished_at": "2026-10-01T16:54:17.012Z"
+      },
+      "host_boot_utc": "2026-10-01T15:00:00.5000000Z",
+      "purpose": "Historical G95 admission omits runtime.services; the continuation needs explicit Dashboard and MariaDB executable path, sha256 and account pins.",
+      "proves": "Post-reboot Dashboard and MariaDB executable identity at the observation time only",
+      "pre_reboot_equality_claimed": false,
+      "missing_historical_evidence": [
+        "pre-reboot Dashboard node.exe sha256 and path",
+        "pre-reboot MariaDB mysqld.exe sha256 and path",
+        "pre-reboot Dashboard and MariaDB service account binding"
+      ]
+    },
+    "procdump_observation": {
+      "status": "ATTACHED",
+      "map_pid": 5836,
+      "map_start_utc": "2026-10-01T15:26:09.6336620Z",
+      "procdump_pid": 24704,
+      "attached_at_utc": "2026-10-01T15:27:35.7828818+00:00",
+      "account": "NT AUTHORITY\\SYSTEM",
+      "identity_match": "YES",
+      "attachment_state_sha256": "F94066CAE534C005E1CB2CAFA45A2E72A3638BF552FBA4581F457105FE631164",
+      "validity": "BOUND_TO_THIS_MAP_PID_AND_START_TIME_ONLY_REVALIDATED_AT_EVERY_CONTINUATION_ACTION"
+    },
+    "job_object_gate": {
+      "status": "FAIL_CLOSED",
+      "waived": false,
+      "in_any_job": {
+        "login": true,
+        "char": true,
+        "map": true,
+        "dashboard": true,
+        "database": false
+      },
+      "native_parent_pids": [
+        9908
+      ],
+      "native_parent_alive": false,
+      "owner": "UNRESOLVED",
+      "required_before_reconcile": "SEPARATELY_AUTHORIZED_DETACHED_LIFECYCLE_RESTORE_THEN_FRESH_READ_ONLY_PREFLIGHT"
+    },
+    "observed_continuation_eligibility": "FAIL_CLOSED",
+    "continuation_exception": "EXPLICIT_VERSIONED_SAME_APPLIED_REV2_TRANSACTION_ORIGINAL_OWNER_LEASE_FENCE_NO_PAYLOAD_REAPPLY",
+    "validation": {
+      "targeted": 40,
+      "full_node": 1008,
+      "acceptance_17": 17,
+      "powershell_krm": 45,
+      "python_builder": 33,
+      "manifest": 84,
+      "native_restart": false,
+      "procdump_changed": false,
+      "production_mutated": false,
+      "executor_file_count": 48
+    }
+  }
 }
