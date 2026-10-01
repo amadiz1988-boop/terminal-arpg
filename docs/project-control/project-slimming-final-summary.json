@@ -1,0 +1,1304 @@
+{
+  "schema": "project-slimming.final-bounded.v1",
+  "source": "1e37d6d7c06907f27cfa5ca381c2e5a4b43576dc",
+  "captured_at_utc": "2026-10-01T03:00:33.704720+00:00",
+  "accepted_summary_lf_sha256": "66e54a01e1574768b44178659836aab04aa5c9fb3dd7d21cdabc666c8f28e2c7",
+  "counts": {
+    "dependencies_reviewed": 5,
+    "files_reviewed": 17,
+    "dependencies_high": 0,
+    "dependencies_keep": 5,
+    "dependencies_unknown": 0,
+    "files_high": 0,
+    "files_keep": 17,
+    "files_unknown": 0
+  },
+  "dependencies": [
+    {
+      "name": "react-server-dom-webpack",
+      "version": "19.2.8",
+      "role": "framework",
+      "evidence_ids": [
+        "vinext_rsc_optimizer",
+        "rsc_external_or_vendor",
+        "rsc_export"
+      ],
+      "class": "USED_FRAMEWORK",
+      "reason": "Conditional archived App Router optimization explicitly includes static.edge. RSC plugin chooses external package or vendor fallback; actual runtime load NOT_RUN.",
+      "runtime_execution": "NOT_RUN",
+      "negative": {},
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "name": "@vitejs/plugin-rsc",
+      "version": "0.5.34",
+      "role": "build",
+      "evidence_ids": [
+        "vinext_rsc_import"
+      ],
+      "class": "USED_BUILD",
+      "reason": "vinext() with existing app/ and default autoRsc resolves and imports plugin; missing plugin throws. Archive opt-in gate retained; active Dashboard use not claimed.",
+      "runtime_execution": "NOT_RUN",
+      "negative": {},
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "name": "@types/react-dom",
+      "version": "19.2.3",
+      "role": "types",
+      "evidence_ids": [
+        "vinext_reactdom_declaration",
+        "compiler_execution"
+      ],
+      "class": "USED_TYPES",
+      "reason": "Exact Vinext declaration imports react-dom/client; isolated compiler resolves @types/react-dom/client.d.ts. Full app compile NOT_RUN.",
+      "runtime_execution": "NOT_RUN",
+      "negative": {},
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "name": "tw-animate-css",
+      "version": "1.4.0",
+      "role": "generator_style",
+      "evidence_ids": [
+        "generator_style"
+      ],
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "reason": "Configured base-nova style registry declares dependency and CSS import. Current globals.css imports tailwindcss only; active CSS load/output NOT_RUN.",
+      "runtime_execution": "NOT_RUN",
+      "negative": {},
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "name": "typescript",
+      "version": "5.9.3",
+      "role": "toolchain",
+      "evidence_ids": [
+        "compiler_execution",
+        "compiler_tsconfig.json"
+      ],
+      "class": "KEEP_TOOLCHAIN",
+      "reason": "Pinned compiler executed retained framework declaration with configured bundler type resolution. Scripts have no tsc; IDE use and framework-internal compiler loading not proven. Preserve local type-check capability.",
+      "runtime_execution": "NOT_RUN",
+      "negative": {},
+      "simulation": "NOT_RUN_NO_HIGH"
+    }
+  ],
+  "files": [
+    {
+      "path": "components/ui/sidebar.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "aa3322ca63f098aa1d2abf750f9d097da07362fce25939357f2cefc9b6a03988",
+      "working_bytes_sha256": "b4c1061287417b4665ca44c1b9b51d53025dd9f4b2a26b4c994dfd6d4865c7a0",
+      "lf_sha256": "aa3322ca63f098aa1d2abf750f9d097da07362fce25939357f2cefc9b6a03988",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "sidebar",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/sidebar.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/sidebar.json",
+        "sha256": "02b1ea430fb246da062048f0161a01d1b34a2c787f6974958c9b20a3142120a6",
+        "registryDependencies": [
+          "button",
+          "input",
+          "separator",
+          "sheet",
+          "skeleton",
+          "tooltip",
+          "use-mobile"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/drawer.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "b7ac53d0e5d1fed25fc3f2ac5f5a36e247ca684c677ac376829fa8a7c039b79e",
+      "working_bytes_sha256": "f5053cf5f354e184de33ecef4038498d15b279176c45c5a071c92d315520094b",
+      "lf_sha256": "b7ac53d0e5d1fed25fc3f2ac5f5a36e247ca684c677ac376829fa8a7c039b79e",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "drawer",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/drawer.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/drawer.json",
+        "sha256": "fc81c0adadef868df72172c9cf83237b8ab791a4f0f3e300540883be56c26982",
+        "registryDependencies": null
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/chart.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "56ab0e0b41f0cc7902414e046ea4f710bdbf0b756028672ea8c7e5137a278f2b",
+      "working_bytes_sha256": "972d198a105b3063a7226f79bbecc455ea44f31fb1e64be9f8bde1cbf1451371",
+      "lf_sha256": "56ab0e0b41f0cc7902414e046ea4f710bdbf0b756028672ea8c7e5137a278f2b",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "chart",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/chart.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/chart.json",
+        "sha256": "c867c2180d6250e8f2883491abd802e1caae65eca6b11af415d42048cec798c5",
+        "registryDependencies": [
+          "card"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/combobox.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "282041e2e8c52cc12e7bbc717bbd3f8c9c5ba18e7fa75b97053bc79687e1181e",
+      "working_bytes_sha256": "8cb5fd7d7ad0c39c8dbf9457ead815396bc6e907250ef8a56fb097b9a2fb05f0",
+      "lf_sha256": "282041e2e8c52cc12e7bbc717bbd3f8c9c5ba18e7fa75b97053bc79687e1181e",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "combobox",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/combobox.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/combobox.json",
+        "sha256": "d4b9231b00428269f6fa42bf3e26714f15c69245f35b62d1bbae6d1a4853d314",
+        "registryDependencies": [
+          "button",
+          "input-group"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/calendar.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "e7bc682eff8f2215e6b0aab40d1afb7ee927c5f5bef348ccff207631b9261658",
+      "working_bytes_sha256": "63d2ec465a37a791692d50448e9f2315fcf16ef686452f99bd2931604fdb4063",
+      "lf_sha256": "e7bc682eff8f2215e6b0aab40d1afb7ee927c5f5bef348ccff207631b9261658",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "calendar",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/calendar.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/calendar.json",
+        "sha256": "cc9ff16599d1664cec2d6a91ba82d0927953d8eedd51a7d56bba48a6522c28eb",
+        "registryDependencies": [
+          "button"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/menubar.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "a3715f8e8b78261f5784929c532e100759c58e831c91e842438730797bc9a124",
+      "working_bytes_sha256": "1cabede602d38da170766297b39da60d686caafee021ff5d37714d11b3b474d9",
+      "lf_sha256": "a3715f8e8b78261f5784929c532e100759c58e831c91e842438730797bc9a124",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "menubar",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/menubar.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/menubar.json",
+        "sha256": "265f030bd11d52072325f749bfd2c8070a9a1cc48098aa3fb245b2460801e6cd",
+        "registryDependencies": [
+          "dropdown-menu"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/context-menu.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "05c3646b452f5e3b9eb952eeba3d90657606d2b0875cb77652cdb5eadba0eb5c",
+      "working_bytes_sha256": "2d15c8755aebca4ec661c3a8b0437c7f9a1ba6c304337edd9f69a9aee38361de",
+      "lf_sha256": "05c3646b452f5e3b9eb952eeba3d90657606d2b0875cb77652cdb5eadba0eb5c",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "context-menu",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/context-menu.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/context-menu.json",
+        "sha256": "57bfdd236a7f4cb83625edf4c33265ce009738947666d00311034a88f6868756",
+        "registryDependencies": null
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/navigation-menu.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "c8e64bf5241145b512ae18f1062da8275691edf927736496a3860bec76ad6fa1",
+      "working_bytes_sha256": "042d5b109dac67727565aa465118cac76c80805856cc633aa6c312409168e346",
+      "lf_sha256": "c8e64bf5241145b512ae18f1062da8275691edf927736496a3860bec76ad6fa1",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "navigation-menu",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/navigation-menu.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/navigation-menu.json",
+        "sha256": "1fdd735ea7449af8ebbd932b3e89b34a1efa8a3b193ac979d0d723660526c017",
+        "registryDependencies": null
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/toast.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "9126b09f47f0b117bf748cf19aaa4987a1f72d0813d10bfc4b4b0128e6439e48",
+      "working_bytes_sha256": "078c918d7a63cfc2de51c7b5ad8510b2182bbb4b21f16d9cb6b7f11bfee9e8f8",
+      "lf_sha256": "9126b09f47f0b117bf748cf19aaa4987a1f72d0813d10bfc4b4b0128e6439e48",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "toast",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/toast.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/toast.json",
+        "sha256": "161ed77c409fe7345ee6308f7cf66f7bcf2717d8d5e1a8b36a7f8e8fa0df745e",
+        "registryDependencies": [
+          "button"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/select.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "45489c502a21fdd5271481d64ad8f762181c9653d8d26bdc6f75450b78c3c852",
+      "working_bytes_sha256": "73ee89922eb71a384a579df681c1d512d92038d156590377b2485369566284f9",
+      "lf_sha256": "45489c502a21fdd5271481d64ad8f762181c9653d8d26bdc6f75450b78c3c852",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "select",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/select.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/select.json",
+        "sha256": "425e9b0a28b72617f18fabd75384050113295b88e7ba01c35bede2c72bd5d476",
+        "registryDependencies": null
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/field.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "79023ca89aae39f9cffa83a9483c9c672099b4547cc821486283db61c6ae9327",
+      "working_bytes_sha256": "f5bd4e8d824d9c14bb6bbe2a4415e1c752506a9b672da86e7d47ebd664f1813e",
+      "lf_sha256": "79023ca89aae39f9cffa83a9483c9c672099b4547cc821486283db61c6ae9327",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "field",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/field.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/field.json",
+        "sha256": "586110f5563cbb5dc0929207ee34361f1349cf2f816465799c60b98821e4cedc",
+        "registryDependencies": [
+          "label",
+          "separator"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/attachment.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "dcb9e899f1322158f016d75c400fa8cce9b797ea49bec65528bac686cee2ec5c",
+      "working_bytes_sha256": "20f4518e6dde10e1ef09b681d8f60a07fb9af80c76b9153b644725b2553cbdb7",
+      "lf_sha256": "dcb9e899f1322158f016d75c400fa8cce9b797ea49bec65528bac686cee2ec5c",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "attachment",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/attachment.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/attachment.json",
+        "sha256": "f6c6d376067d2734375a607256d59ce6c3ea4e486deda510b31844102033d353",
+        "registryDependencies": [
+          "button"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/carousel.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "7444126492d4e0b85b1270f0d83a0955350fa95b3d3fb7b88edc2a5c2b4e5d14",
+      "working_bytes_sha256": "d00e374d1a5f514798a95c45d9cf5867169bd2662456d5a9855c0651a1bc93d2",
+      "lf_sha256": "7444126492d4e0b85b1270f0d83a0955350fa95b3d3fb7b88edc2a5c2b4e5d14",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "carousel",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/carousel.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/carousel.json",
+        "sha256": "14737a7cf92048df9de47f9d1a9527d6d3beafba12115f52a3c353134ee2b50b",
+        "registryDependencies": [
+          "button"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/alert-dialog.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "ed0f1fc432bca4c72f9dd8741ae2268a00d2d3429ff1149bf463c4271b13d8e9",
+      "working_bytes_sha256": "b78e7cf80ba49b90e9f69184eaa7090026d9783eaa7761060c693a945a502d4f",
+      "lf_sha256": "ed0f1fc432bca4c72f9dd8741ae2268a00d2d3429ff1149bf463c4271b13d8e9",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "alert-dialog",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/alert-dialog.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/alert-dialog.json",
+        "sha256": "974543244faee02eb4ea40264b7e0bbda2b01c3f2c369de965d2ac771c57a8af",
+        "registryDependencies": [
+          "button"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/command.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "9c1eae65aa105935a34c6b736f673b71a2ef939dde53dce29d986221edbf1f9f",
+      "working_bytes_sha256": "b421fa62b0013f4dc4baeb04bbddeb841406cbca8c9df4804aba83e55e11640c",
+      "lf_sha256": "9c1eae65aa105935a34c6b736f673b71a2ef939dde53dce29d986221edbf1f9f",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "command",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/command.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/command.json",
+        "sha256": "626b25da7b65ae2e800e5c7bc516f2223c2a144fb745ddaf0dcbf746d879f3d1",
+        "registryDependencies": [
+          "dialog",
+          "input-group"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/item.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "9c5e45e6c4aae5b9c4c1304e1f1208d32681ab616a6e0de9de6e0d6b22690592",
+      "working_bytes_sha256": "94ffd641acef671d225d5e345766ac34c684fc6042bb7b447af669ee82610423",
+      "lf_sha256": "9c5e45e6c4aae5b9c4c1304e1f1208d32681ab616a6e0de9de6e0d6b22690592",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "item",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/item.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/item.json",
+        "sha256": "eb7167bffffb69a5e808fec2a80923fbf80f594d2f942efa2da1a605fdfd87b7",
+        "registryDependencies": [
+          "separator"
+        ]
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "path": "components/ui/bubble.tsx",
+      "protected": false,
+      "knip": "UNUSED_FILE_ACCEPTED",
+      "accepted_static_refs": 0,
+      "accepted_dynamic_refs": 0,
+      "accepted_graph_scope": "Historical accepted graph only; no global rescan",
+      "snapshot_sha256": "dfb9f52ae3b89e4a419b336c3893ab6fb658fc324fb402759d878d54e3b2db5a",
+      "working_bytes_sha256": "32b8effc1af0751877bbed4653db9d9b056a08ed241aeb9d3ac662879bac6e2f",
+      "lf_sha256": "dfb9f52ae3b89e4a419b336c3893ab6fb658fc324fb402759d878d54e3b2db5a",
+      "identity": "LF_NORMALIZED_EQUAL_ONLY",
+      "compile_included": "YES_CONFIG_ONLY",
+      "runtime_referenced": "UNKNOWN",
+      "generator_referenced": "YES_PATH_CONTRACT",
+      "historical_required": "UNKNOWN_FILE_SPECIFIC",
+      "bounded_literal_hits": [],
+      "framework_discovery": "Vinext app/ route discovery; no candidate-specific runtime proof",
+      "registry": {
+        "name": "bubble",
+        "type": "registry:ui",
+        "files": [
+          {
+            "path": "registry/base-nova/ui/bubble.tsx",
+            "type": "registry:ui",
+            "target": null
+          }
+        ],
+        "url": "https://ui.shadcn.com/r/styles/base-nova/bubble.json",
+        "sha256": "be11ab3fa78ec7bd4736f4ab98c16a2d5a230536206d5a4fd06259422b55cb14",
+        "registryDependencies": null
+      },
+      "evidence_ids": [
+        "shadcn_target_resolver",
+        "shadcn_ui_alias"
+      ],
+      "negative": {
+        "knip_unused": true,
+        "static_zero": true,
+        "dynamic_zero": true,
+        "framework_none": null,
+        "generator_none": false,
+        "historical_not_required": null,
+        "unprotected": true
+      },
+      "class": "KEEP_GENERATOR_CONTRACT",
+      "simulation": "NOT_RUN_NO_HIGH"
+    }
+  ],
+  "evidence": {
+    "vinext_rsc_import": {
+      "package": "vinext",
+      "version": "1.0.0-beta.9",
+      "archive_url": "https://registry.npmjs.org/vinext/-/vinext-1.0.0-beta.9.tgz",
+      "archive_integrity": "sha512-pKsaR9mzbfwifb0hQjrq/RQJ/yq9YGwWGusIxEV+bQabdeatm7KOgprKhcrr6LIrqzOQjZBYyU1wXJlb/3Gkcw==",
+      "path": "dist/index.js",
+      "sha256": "828695d533861cdbd2d7e502ea24dd1f6e2f26fbfb4aa3fddcb35492ff9bf189",
+      "line": 883,
+      "excerpt": "const autoRsc = options.rsc !== false;\n\tconst earlyBaseDir = options.appDir ?? process.cwd();\n\tconst earlyAppDirExists = !options.disableAppRouter && (fs.existsSync(path.join(earlyBaseDir, \"app\")) || fs.existsSync(path.join(earlyBaseDir, \"src\", \"app\")));\n\tlet resolvedReactPath = null;\n\tlet resolvedRscPath = null;\n\tlet rscPluginModulePromise = null;\n\tresolvedReactPath = resolveOptionalDependency(earlyBaseDir, \"@vitejs/plugin-react\");\n\tresolvedRscPath = resolveOptionalDependency(earlyBaseDir, \"@vitejs/plugin-rsc\");\n\tlet rscPluginPromise = null;\n\tlet manualUseCachePluginPromise = null;\n\tif (earlyAppDirExists && autoRsc) {\n\t\tif (!resolvedRscPath) throw new Error(\"vinext: App Router detected but @vitejs/plugin-rsc is not installed.\\nRun: \" + detectPackageManager(process.cwd()) + \" @vitejs/plugin-rsc\");\n\t\tconst rscImport = import(pathToFileURL(resolvedRscPath).href);\n\t\trscPluginModulePromise = rscImport;\n\t\trscPluginPromise = rscImport.then(async (mod) => {\n\t\t\tconst rsc = mod.default;\n\t\t\tconst plugins = rsc({ entries: {\n\t\t\t\trsc: VIRTUAL_RSC_ENTRY,\n\t\t\t\tssr: VIRTUAL_APP_SSR_ENTRY,\n\t\t\t\tclient: VIRTUAL_APP_BROWSER_ENTRY\n\t\t\t} });\n\t\t\tconst useCachePlugin = await createUseCacheCallablePlugin({\n\t\t\t\tprojectRoot: earlyBaseDir,\n\t\t\t\tcacheRuntime: pathToFileURL(resolveShimModulePath(shimsDir, \"cache-callable-runtime\")).href,\n\t\t\t\tgetAppDir: () => appDir,\n\t\t\t\tmatchesPageExtension: (fileName) => fileMatcher.extensionRegex.test(fileName)\n\t\t\t});\n\t\t\tconst useServerIndex = plugins.findIndex((plugin) =>"
+    },
+    "vinext_rsc_optimizer": {
+      "package": "vinext",
+      "version": "1.0.0-beta.9",
+      "archive_url": "https://registry.npmjs.org/vinext/-/vinext-1.0.0-beta.9.tgz",
+      "archive_integrity": "sha512-pKsaR9mzbfwifb0hQjrq/RQJ/yq9YGwWGusIxEV+bQabdeatm7KOgprKhcrr6LIrqzOQjZBYyU1wXJlb/3Gkcw==",
+      "path": "dist/index.js",
+      "sha256": "828695d533861cdbd2d7e502ea24dd1f6e2f26fbfb4aa3fddcb35492ff9bf189",
+      "line": 1492,
+      "excerpt": "include: [.../* @__PURE__ */ new Set([...incomingInclude, \"react-server-dom-webpack/static.edge\"])],\n\t\t\t\t\t\t\t\t...depOptimizeNodeEnvOptions\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tbuild: {\n\t\t\t\t\t\t\t\toutDir: "
+    },
+    "rsc_external_or_vendor": {
+      "package": "@vitejs/plugin-rsc",
+      "version": "0.5.34",
+      "archive_url": "https://registry.npmjs.org/@vitejs/plugin-rsc/-/plugin-rsc-0.5.34.tgz",
+      "archive_integrity": "sha512-95V6fyGQklQMYIWTr5qwwNmpDYxsHkTunuzq8i/keIcgdckL9zb6nyEgTnb1CEl1IPJWVxGgORMkTFHrct7XJg==",
+      "path": "dist/plugin-Cbs9j6lP.js",
+      "sha256": "1394ea3929e1043185e4a400977cf7951d0ab1a0adf803e94d733eb03afb7b39",
+      "line": 780,
+      "excerpt": "hasReactServerDomWebpack = result.ssr.noExternal.includes(\"react-server-dom-webpack\");\n\t\t\t\tconst reactServerDomPackageName = hasReactServerDomWebpack ? \"react-server-dom-webpack\" : REACT_SERVER_DOM_NAME;\n\t\t\t\treturn {\n\t\t\t\t\tappType: config.appType ?? \"custom\",\n\t\t\t\t\tdefine: { \"import.meta.env.__vite_rsc_build__\": JSON.stringify(env.command === \"build\") },\n\t\t\t\t\tenvironments: {\n\t\t\t\t\t\tclient: {\n\t\t\t\t\t\t\tbuild: {\n\t\t\t\t\t\t\t\toutDir: config.environments?.client?.build?.outDir ?? \"dist/client\",\n\t\t\t\t\t\t\t\trollupO"
+    },
+    "vinext_reactdom_declaration": {
+      "package": "vinext",
+      "version": "1.0.0-beta.9",
+      "archive_url": "https://registry.npmjs.org/vinext/-/vinext-1.0.0-beta.9.tgz",
+      "archive_integrity": "sha512-pKsaR9mzbfwifb0hQjrq/RQJ/yq9YGwWGusIxEV+bQabdeatm7KOgprKhcrr6LIrqzOQjZBYyU1wXJlb/3Gkcw==",
+      "path": "dist/server/app-browser-hydration.d.ts",
+      "sha256": "8ca98ea8acc91b4d52adf7ce6fe7ae3f5f5ac485c981fd11ec4905cc29b3212c",
+      "line": 1,
+      "excerpt": "import { ReactFormState, hydrateRoot } from \"react-dom/client\";\n//#region src/server/app-browser-hydration.d.ts\ntype HydrateRootOptions = NonNullable<Parameters<typeof hydrateRoot>[2]>;\ntype HydrateRoot = typeof hydrateRoot;\ntype HydrateRootContainer = Parameters<HydrateRoot>[0];"
+    },
+    "vinext_client_runtime": {
+      "package": "vinext",
+      "version": "1.0.0-beta.9",
+      "archive_url": "https://registry.npmjs.org/vinext/-/vinext-1.0.0-beta.9.tgz",
+      "archive_integrity": "sha512-pKsaR9mzbfwifb0hQjrq/RQJ/yq9YGwWGusIxEV+bQabdeatm7KOgprKhcrr6LIrqzOQjZBYyU1wXJlb/3Gkcw==",
+      "path": "dist/server/app-browser-entry.js",
+      "sha256": "678c76015e8ba2e9e10cc50af4f4f80fa026de25de29115cc85636a262b3d5b8",
+      "line": 49,
+      "excerpt": "from \"react-dom/client\";\nimport { createFromFetch, createFro"
+    },
+    "vinext_route_discovery": {
+      "package": "vinext",
+      "version": "1.0.0-beta.9",
+      "archive_url": "https://registry.npmjs.org/vinext/-/vinext-1.0.0-beta.9.tgz",
+      "archive_integrity": "sha512-pKsaR9mzbfwifb0hQjrq/RQJ/yq9YGwWGusIxEV+bQabdeatm7KOgprKhcrr6LIrqzOQjZBYyU1wXJlb/3Gkcw==",
+      "path": "dist/routing/app-router.js",
+      "sha256": "b118507682a9ffa43fd6b434ce9eded03209f4b9faf015cdf25944889298f203",
+      "line": 43,
+      "excerpt": "buildAppRouteGraph(appDir, matcher);\n\t\tif (scanGeneration !== cacheGeneration) continue;\n\t\tcachedGraph = graph;\n\t\tcachedAppDir = appDir;\n\t\tcachedPageExtensionsKey = pageExtensionsK"
+    },
+    "shadcn_target_resolver": {
+      "package": "shadcn",
+      "version": "4.18.0",
+      "archive_url": "https://registry.npmjs.org/shadcn/-/shadcn-4.18.0.tgz",
+      "archive_integrity": "sha512-tUFZgkYmfVNQVm3xX7lhSzOvDsp+O14ac5dwgXIr5mIsr79ISueb/Mu+ZtWMz0DH6v77u4eYyvbQ9TTMpSn3aw==",
+      "path": "dist/chunk-2CD4IZV7.js",
+      "sha256": "9cc0b29cc666e29218ca80ef8e07faa0e4ec33ca2e52bc64e5fd615e6d6ffab1",
+      "line": 34,
+      "excerpt": "let s=Hc(e,t),n=Kc(e.path,s);return S__default.join(s,n)}function Uc(e,t){let r="
+    },
+    "shadcn_ui_alias": {
+      "package": "shadcn",
+      "version": "4.18.0",
+      "archive_url": "https://registry.npmjs.org/shadcn/-/shadcn-4.18.0.tgz",
+      "archive_integrity": "sha512-tUFZgkYmfVNQVm3xX7lhSzOvDsp+O14ac5dwgXIr5mIsr79ISueb/Mu+ZtWMz0DH6v77u4eYyvbQ9TTMpSn3aw==",
+      "path": "dist/chunk-2CD4IZV7.js",
+      "sha256": "9cc0b29cc666e29218ca80ef8e07faa0e4ec33ca2e52bc64e5fd615e6d6ffab1",
+      "line": 34,
+      "excerpt": "function Hc(e,t){return e.type===\"registry:ui\"?t.resolvedPaths.ui:e.type===\"registry:lib\"?t.resolvedPaths.lib:e.type===\"registry:block\"||e.type===\"registry:component\"?t.resolvedPaths.components:e.type===\"registry:hook\"?t.resolvedPaths.hooks:t.resolvedPaths.components}function er(e,t){let r=e.map(o=>o.replace(/^\\//"
+    },
+    "shadcn_directory_discovery": {
+      "package": "shadcn",
+      "version": "4.18.0",
+      "archive_url": "https://registry.npmjs.org/shadcn/-/shadcn-4.18.0.tgz",
+      "archive_integrity": "sha512-tUFZgkYmfVNQVm3xX7lhSzOvDsp+O14ac5dwgXIr5mIsr79ISueb/Mu+ZtWMz0DH6v77u4eYyvbQ9TTMpSn3aw==",
+      "path": "dist/chunk-2CD4IZV7.js",
+      "sha256": "9cc0b29cc666e29218ca80ef8e07faa0e4ec33ca2e52bc64e5fd615e6d6ffab1",
+      "line": 24,
+      "excerpt": "async function Em(e){let t=await ut(e);if(!t)return [];let s=(await Dt(e,t)).resolvedPaths.ui;if(!Q.existsSync(s))return [];let n=await Vt(),i=new Set(n?.map(c=>c.name)??[]);return (await promises.readdir(s)).filter(c=>/\\.(tsx|jsx)$/.test(c)).map(c=>S__default.basename(c,S__default.extname(c))).filter(c=>i.has(c))}function jn(e,t,r={}){let{ignoreImports:s=false}=r,n=e"
+    },
+    "rsc_export": {
+      "package": "react-server-dom-webpack",
+      "version": "19.2.8",
+      "path": "package.json",
+      "sha256": "01876fc4c79780370574579eff057d32d6cf909e5e342b87d63661ff19baf8ef",
+      "export_static_edge": "./static.edge.js"
+    },
+    "generator_style": {
+      "url": "https://ui.shadcn.com/r/styles/base-nova/style.json",
+      "sha256": "7f7256c6e1ddedc2b595b8f48e46f90cd163324cd49b13a34100bfcd2b390fb1",
+      "name": "style",
+      "type": "registry:style",
+      "devDependencies": [
+        "tw-animate-css",
+        "shadcn"
+      ],
+      "css": {
+        "@import \"tw-animate-css\"": {},
+        "@import \"shadcn/tailwind.css\"": {},
+        "@layer base": {
+          "*": {
+            "@apply border-border outline-ring/50": {}
+          },
+          "body": {
+            "@apply bg-background text-foreground": {}
+          }
+        }
+      },
+      "scope": "Current mutable official registry capture; no generation or CSS build executed"
+    },
+    "compiler_package.json": {
+      "path": ".local/project-slimming/final-v1/compiler/package.json",
+      "sha256": "7fa910b24794afd81bbe3075b3834e6877d93632e146347cfe949bdee378c944",
+      "content": "{\n  \"private\": true,\n  \"name\": \"g8l99-isolated-type-check\",\n  \"version\": \"0.0.0\",\n  \"dependencies\": {\n    \"typescript\": \"5.9.3\",\n    \"@types/react\": \"19.2.14\",\n    \"@types/react-dom\": \"19.2.3\"\n  }\n}\n"
+    },
+    "compiler_tsconfig.json": {
+      "path": ".local/project-slimming/final-v1/compiler/tsconfig.json",
+      "sha256": "9f501f178cce0598040e7fe27879e10758ed166c3885ff9d5a66a351f6ed2a52",
+      "content": "{\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"noEmit\": true,\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"target\": \"ES2020\",\n    \"lib\": [\n      \"ES2020\",\n      \"DOM\"\n    ],\n    \"skipLibCheck\": false,\n    \"types\": []\n  },\n  \"files\": [\n    \"check.ts\",\n    \"vinext-app-browser-hydration.d.ts\"\n  ]\n}\n"
+    },
+    "compiler_check.ts": {
+      "path": ".local/project-slimming/final-v1/compiler/check.ts",
+      "sha256": "3054746a4679d6b39ff4b685b70fa3079f986787c92c890febe1c78c2eb81029",
+      "content": "import type { hydrateRootInTransition } from \"./vinext-app-browser-hydration\";\nexport type HydrationContract = Parameters<typeof hydrateRootInTransition>[0];\n"
+    },
+    "compiler_vinext-app-browser-hydration.d.ts": {
+      "path": ".local/project-slimming/final-v1/compiler/vinext-app-browser-hydration.d.ts",
+      "sha256": "8ca98ea8acc91b4d52adf7ce6fe7ae3f5f5ac485c981fd11ec4905cc29b3212c",
+      "content": "import { ReactFormState, hydrateRoot } from \"react-dom/client\";\n//#region src/server/app-browser-hydration.d.ts\ntype HydrateRootOptions = NonNullable<Parameters<typeof hydrateRoot>[2]>;\ntype HydrateRoot = typeof hydrateRoot;\ntype HydrateRootContainer = Parameters<HydrateRoot>[0];\ntype HydrateRootChildren = Parameters<HydrateRoot>[1];\ntype HydrateRootReturn = ReturnType<HydrateRoot>;\ntype HydrateRootCaughtErrorHandler = NonNullable<HydrateRootOptions[\"onCaughtError\"]>;\ntype HydrateRootUncaughtErrorHandler = NonNullable<HydrateRootOptions[\"onUncaughtError\"]>;\ntype HydrateRootRecoverableErrorHandler = NonNullable<HydrateRootOptions[\"onRecoverableError\"]>;\ntype StartTransition = (action: () => void) => void;\ndeclare const RSC_FORM_STATE_GLOBAL = \"__VINEXT_RSC_FORM_STATE__\";\ntype FormStateGlobal = {\n  [RSC_FORM_STATE_GLOBAL]?: ReactFormState;\n};\ndeclare function consumeInitialFormState(global: FormStateGlobal): ReactFormState | null;\ndeclare function createVinextHydrateRootOptions(options: {\n  formState: ReactFormState | null;\n  onCaughtError?: HydrateRootCaughtErrorHandler;\n  onRecoverableError?: HydrateRootRecoverableErrorHandler;\n  onUncaughtError: HydrateRootUncaughtErrorHandler;\n}): HydrateRootOptions;\ndeclare function hydrateRootInTransition(options: {\n  children: HydrateRootChildren;\n  container: HydrateRootContainer;\n  hydrateRoot: HydrateRoot;\n  options: HydrateRootOptions;\n  startTransition: StartTransition;\n}): HydrateRootReturn;\n//#endregion\nexport { RSC_FORM_STATE_GLOBAL, consumeInitialFormState, createVinextHydrateRootOptions, hydrateRootInTransition };"
+    },
+    "compiler_execution": {
+      "version": "5.9.3",
+      "exit_code": 0,
+      "command": "node .local/project-slimming/final-v1/compiler/node_modules/typescript/bin/tsc --project .local/project-slimming/final-v1/compiler/tsconfig.json --noEmit --listFiles",
+      "output_sha256": "dfeed60b2d6bee765034aa854badbea0eb08fdb9bf4f8e4273d3df49535ac891",
+      "resolved": [
+        "@types/react-dom/client.d.ts",
+        "@types/react/index.d.ts",
+        "csstype/index.d.ts"
+      ],
+      "scope": "Exact copied Vinext hydration declaration contract. No full application compile; no 17-file TSX compile; no removal simulation.",
+      "types_option": [],
+      "skipLibCheck": false,
+      "tool_package_integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="
+    }
+  },
+  "bounded_sources": [
+    {
+      "path": "package.json",
+      "lf_sha256": "f49322e3609b79eac0bafd45c6c3ed612daa62337bd92f0d225504758ad4449e",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "package-lock.json",
+      "lf_sha256": "d22cceb986d2b53f6995c998a91ff47535c98567e620b909f5c2cde086900b50",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "components.json",
+      "lf_sha256": "9928283696d86836422959a2c520df83a718d31ffbcab533a14ca8dca2c8d475",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "tsconfig.json",
+      "lf_sha256": "81aca06cd76be09d9b65c7dff6a031c38664263b506ea792a28f36b17be25f2a",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "vite.config.ts",
+      "lf_sha256": "c50d1f256aa59c8e65d97a8b5d93ad19dae4d6877ee2c9fb34f980b649ab91b1",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "next.config.ts",
+      "lf_sha256": "d063bebef3a4878ae82f9f9547c2c9675b8b6945ab23702932dcb63a011a9fc9",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "vitest.config.ts",
+      "lf_sha256": "e81250ce9c30d834f85f87b91dc8cef5197e87230b21b362e9344344aec17df8",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "app/globals.css",
+      "lf_sha256": "fa32064bf85d39dbe7b55089348b7f048e819e0eac56c418daf8ba683c720fa3",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "app/layout.tsx",
+      "lf_sha256": "2ec21cd5a27bca3e26d88a9d29693ad6b6be6075b9866fcc6a4e3fde4ff40269",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "app/page.tsx",
+      "lf_sha256": "04d59bc105c144d32886d46e9fe0360d21fe20ae13c4152c348633c61a83d0fa",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "app/game-shell.tsx",
+      "lf_sha256": "7f05b699e5c1f4fb88f160be8afcce5ee3f75e583f61ce651dd845c6baf93e80",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "app/api/account/session/route.ts",
+      "lf_sha256": "7fe07fcdc3d351eee4ba670e3eac3b33ce93c78c45094b71dd11271c1013053a",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "app/api/characters/route.ts",
+      "lf_sha256": "dc9e147ea762e380eb7a6138d913ce3e37c580f4972b009833c19b8e00157e13",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "app/api/game/state/route.ts",
+      "lf_sha256": "fc951b126769a0d25e8cf112521e916c60be01480b7aff26c7f451eb1619c9a5",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "README.md",
+      "lf_sha256": "f95844963d3929c41ce3b7143e07239f478a361e77c31ee0f2594bde50c735af",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "AGENTS.md",
+      "lf_sha256": "33709f6f20ea64b94ed7226548a71af8cf501aa650f78e54f690cf292cbd5528",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "docs/CURRENT_STATUS.md",
+      "lf_sha256": "0bc7bb55eda9a613aed47184a95066da9caea7d48641e9d8d01d5df1f7ae9996",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "lf_sha256": "c9f7dd455fd19369da002e9d654805ae13ad56705bb04710f40b303264b19cb1",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "archive/legacy-vinext-demo/README.md",
+      "lf_sha256": "b2ebf81f37bf7059d054e2649755b528e0008b1ac90a9f0495063ab6bc839af3",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "archive/legacy-vinext-demo/hosting.json",
+      "lf_sha256": "74724ddbe75e3f634c4bccce64ca4fc4365b450bad2dccb08314c2ac0854bd73",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "tests/game/ro-client-image.test.ts",
+      "lf_sha256": "1392c5e629f566b84c1f7410e35e0e74d085caffa30d86a0920ff7cfa7b297e4",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "tests/game/ro-renewal.test.ts",
+      "lf_sha256": "1bc2913d1fd3827a5a06c0bc75ec4578b52adbf725dab906119d9e332c49850f",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "tests/game/ro-skill-automation-data.test.ts",
+      "lf_sha256": "c11a587c99014b68e6f6a0c5cf6b90fccc1a3f4b468593bfa864dd22add1f9ac",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "tests/game/ro-world.test.ts",
+      "lf_sha256": "749dc0fb1a2ea8a91c4688d870065e8b99aa1f1290207c4791b1698413ca9aaa",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "tests/governance/reuse-gate.test.ts",
+      "lf_sha256": "75c943b169940a966870ba18d3ad60814418da06934ebb2953abee13299448a4",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "tests/ops/native-combat-log.test.ts",
+      "lf_sha256": "850d89fc84c38a072b60d3d4be2c933f655ff27bea6103f9efe59e16c59425a0",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "scripts/test-active-web-entrypoint.mjs",
+      "lf_sha256": "2ca6b078f3458c9024b36c208739f8be28d36676453f589ec6bee194348bb32e",
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "components/ui/index.ts",
+      "lf_sha256": null,
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "components/ui/index.tsx",
+      "lf_sha256": null,
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "components/index.ts",
+      "lf_sha256": null,
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": ".vscode/settings.json",
+      "lf_sha256": null,
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "postcss.config.js",
+      "lf_sha256": null,
+      "scope": "Exact current Git source; absent means this exact path only"
+    },
+    {
+      "path": "postcss.config.mjs",
+      "lf_sha256": null,
+      "scope": "Exact current Git source; absent means this exact path only"
+    }
+  ],
+  "history_policy": "AGENTS and archived Vinext README retain archive references; individual file historical necessity UNKNOWN. README legacy OpenKore wording is not current runtime authority.",
+  "registry_capture_scope": "Mutable official current base-nova documents with hashes; not pinned historical registry content, not local file content equivalence. CLI source separately pinned 4.18.0.",
+  "prior_closed_scope": {
+    "assets": {
+      "count": 294,
+      "status": "CLOSED_CONSERVATIVE",
+      "decision": "KEEP_FOR_V1",
+      "reanalyzed": false
+    },
+    "refactor_pairs": {
+      "count": 8,
+      "status": "REPORT_ONLY",
+      "reanalyzed": false
+    }
+  },
+  "simulation_batches": 0,
+  "simulation_pass": 0,
+  "simulation_fail": 0,
+  "pc_safe_removal_review_candidates": [],
+  "safe_review_bytes": 0,
+  "physical_reclaim_bytes": null,
+  "status": "ANALYSIS_TOOL_READY",
+  "gap_disposition": "BOUNDED_V1_COMPLETE",
+  "global_dynamic_closure": "NOT_CLAIMED",
+  "removal_result": "NO_SAFE_REMOVAL_FOUND",
+  "removal_execution": "NONE",
+  "files_deleted": 0,
+  "files_moved": 0,
+  "dependencies_removed": 0,
+  "production_touched": false,
+  "browser": "NOT_REQUIRED_NO_PLAYER_PATH_CHANGE_OR_SIMULATION",
+  "ready": true,
+  "done": "YES_FOR_V1_ANALYSIS_TOOL",
+  "project_control_terminal_ack": "NOT_CLAIMED",
+  "tests": {
+    "final_classifier_and_guards": {
+      "passed": 13,
+      "failed": 0,
+      "command": "python -B scripts/test-project-slimming-final.py"
+    },
+    "prior_targeted": {
+      "passed": 8,
+      "failed": 0,
+      "command": "python -B scripts/test-project-slimming-targeted.py",
+      "output_sha256": "9f19866c8af7bd0425354480972b9749c259e92bd47393c4d7e76dcf44f46db3"
+    },
+    "g8l97": {
+      "passed": 56,
+      "failed": 0,
+      "command": "node --test scripts/test-unified-test-platform.mjs scripts/test-unified-test-continuation.mjs",
+      "output_sha256": "8d60b31a25a8cc0f807eabd428ccc48cc764f5c79dc19bdf3eda921fd93c0346"
+    },
+    "active_entrypoint": {
+      "result": "PASS",
+      "command": "node scripts/test-active-web-entrypoint.mjs",
+      "layer": "SOURCE_CONTRACT_ONLY",
+      "output_sha256": "15f90be3ffacd66b73a18c0db9353409915bc594dd543cefb54f8bfff38d19ca"
+    }
+  }
+}

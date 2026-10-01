@@ -417,20 +417,43 @@
       "gapIds": [
         "GAP-G8L99-SEMANTIC-COVERAGE"
       ]
+    },
+    {
+      "id": "project-slimming-final-v1",
+      "status": "READY",
+      "path": "scripts/project-slimming-final.py",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "exact-22-bounded-closure",
+        "framework-type-generator-retention",
+        "candidate-classification",
+        "simulation-proposal-guards"
+      ],
+      "command": "python -B scripts/project-slimming-final.py",
+      "test": "python -B scripts/test-project-slimming-final.py",
+      "limits": "Read-only validation of reviewed V1 evidence and current LF-normalized source hashes. Exactly five dependencies and accepted 17 unprotected UI files. External source excerpts are reviewed evidence, not a live framework execution or new analyzer. No network/install/removal executor. No global dynamic closure.",
+      "gapIds": [
+        "GAP-G8L99-SEMANTIC-COVERAGE"
+      ]
     }
   ],
   "gaps": [
     {
       "id": "GAP-G8L99-SEMANTIC-COVERAGE",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "G8L-99 / Project Control",
       "capability": "Complete language and dynamic reference evidence before any slimming removal review",
       "layers": [
         "DATA_INDEX"
       ],
       "requiredTool": "Approved pinned Knip/jscpd execution plus RO/fs/DB/private-manifest semantic adapters, independent proof and isolated build/test/rollback baseline. Never replace with lexical absence.",
-      "closedBy": [],
-      "note": "Pinned Knip 6.39.0 and jscpd 5.4.0 executed. Seven positive adapters, Oxc/PowerShell/Python/HTML parsing and policy ledger implemented. Full dynamic closure and removal baseline remain OPEN."
+      "closedBy": [
+        "project-slimming-final-v1"
+      ],
+      "note": "Final user-authorized V1 termination: five dependencies and 17 files classified KEEP using framework/type/toolchain/generator contracts; HIGH=0, no removal. CLOSED applies only to bounded V1 analysis. Full language/dynamic reachability and removal baseline remain unproven; no global closure claim. Assets294 already CLOSED_CONSERVATIVE; eight refactor pairs report-only. See docs/project-control/project-slimming-final-bounded-closure.md.",
+      "disposition": "BOUNDED_V1_COMPLETE"
     },
     {
       "id": "GAP-G8L99-STRUCTURAL-SCAN",
