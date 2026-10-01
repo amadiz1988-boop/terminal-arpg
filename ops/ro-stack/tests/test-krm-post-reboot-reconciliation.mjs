@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {fixture} from './krm-release-data-fixture.mjs';
 import {executeG95} from '../krm-web-only-executor.mjs';
-import {STATE,at,hash,read} from '../krm-executor-contract.mjs';
+import {STATE,at,hash,read,writeNew} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealReleaseData,dataHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
@@ -168,5 +168,111 @@ test('boot precedes admission, recovery outside window, and unauthorized SYSTEM 
 test('canonical lifecycle selection sends start/restart to existing detached helper and leaves stop bounded',()=>{
   const r=spawnSync('powershell.exe',['-NoProfile','-File',at(root,'ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1')],
     {encoding:'utf8',windowsHide:true,timeout:30000});
-  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/LIFECYCLE_REBOOT_SELECTION_PASS checks=3/);
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/LIFECYCLE_REBOOT_COMMAND_FIXTURE_PASS checks=56/);
+});
+// Lifecycle fixture: job-owned post-reboot runtime, the bounded adapter actions
+// and a sentinel that re-attaches ProcDump after a configurable number of polls.
+function jobOwned(f){
+  for(const n of ['login','char','map'])f.runtime.processes[n].in_any_job=true;
+  f.runtime.services.dashboard.in_any_job=true;
+  f.calls=[];f.attachAfter=null;f.dashboardJob=false;f.nativeThrows=0;
+  const base=f.adapter.snapshot.bind(f.adapter);
+  f.adapter.snapshot=async()=>{
+    if(f.attachAfter!==null&&--f.attachAfter<=0){f.attachAfter=null;attach(f);}
+    return base();
+  };
+  f.adapter.lifecycle=async(action,n,file)=>{
+    f.calls.push(action+':'+n);
+    if(action==='post-reboot-native'){
+      if(f.nativeThrows>0){f.nativeThrows--;throw Error('isolated native failure');}
+      const start=new Date(Date.parse(f.q.boot_utc)+90000).toISOString();
+      for(const [i,k] of ['login','char','map'].entries()){
+        f.runtime.pids[k]=4200+i;Object.assign(f.runtime.processes[k],{pid:4200+i,started_at:start,in_any_job:false});f.runtime.native_port_owners[k]=[4200+i];
+      }
+      f.attachAfter=f.sentinelPolls??2;
+    }else{
+      const start=new Date(Date.parse(f.q.boot_utc)+120000).toISOString();
+      Object.assign(f.runtime.services.dashboard,{pid:5200,started_at:start,in_any_job:f.dashboardJob});f.runtime.dashboard_pid=5200;
+    }
+    writeNew(file,{result:'DETACHED',action,attempt:n});
+  };
+  f.lifecycle=(extra={})=>executeG95({...f.args,action:'post-reboot-lifecycle',...extra});
+  f.durable=()=>[at(f.newTx,'journal.json'),at(f.root,KRM_LEASE),at(f.root,KRM_PENDING),at(f.root,STATE)].map(hash);
+  return f;
+}
+function attach(f){
+  const map=f.runtime.pids.map;
+  f.runtime.procdump_receipt={...f.runtime.procdump_receipt,mapPid:map,procdumpAttachedPid:map,procdumpProcessId:6200};
+  f.runtime.procdump_process_identity={...f.runtime.procdump_process_identity,target_pid:map,procdump_target_pid:map,procdump_pid:6200};
+}
+const lifeFile=(f,n,k)=>at(f.newTx,'post-reboot-lifecycle/attempt-'+n+'.'+k+'.json');
+test('lifecycle detaches job-owned Native and Dashboard, waits for sentinel ProcDump, then bridge and finalize proceed',async t=>{
+  const f=jobOwned((await applied(t)).reboot()),durable=f.durable();
+  // The existing exact Native job gate rejects before the bridge is considered.
+  await assert.rejects(f.preflight,/G95_NATIVE_PROCESS_IDENTITY_CHANGED/);
+  const r=await f.lifecycle();
+  assert.equal(r.result,'LIFECYCLE_DETACHED');assert.equal(r.product_promoted,false);assert.equal(r.payload_reapplied,false);
+  assert.deepEqual(f.calls,['post-reboot-native:1','post-reboot-dashboard:1']);
+  assert.deepEqual(f.durable(),durable);assert.equal(read(at(f.root,STATE)).current_deploy_id,f.oldProduct);assert.equal(f.counters.deploy,1);
+  for(const [p,h] of Object.entries(f.history))assert.equal(hash(at(f.newTx,p)),h);
+  const receipt=read(lifeFile(f,1,'receipt'));
+  assert.equal(receipt.result,'DETACHED');assert.equal(receipt.after.services.dashboard.in_any_job,false);
+  assert.equal(receipt.procdump.receipt.mapPid,4202);assert.ok(!fs.existsSync(lifeFile(f,1,'failed')));
+  assert.equal((await f.lifecycle()).result,'LIFECYCLE_NOT_REQUIRED');
+  assert.equal((await f.preflight()).result,'POST_REBOOT_PREFLIGHT_PASS');
+  assert.equal((await f.reconcile()).result,'POST_REBOOT_RECONCILED');
+  await assert.rejects(()=>f.lifecycle(),/REBOOT_LIFECYCLE_AFTER_BRIDGE_FORBIDDEN/);
+  await f.finish();assert.equal(read(at(f.root,STATE)).current_deploy_id,f.args.transactionId);assert.equal(f.counters.deploy,1);
+});
+test('lifecycle requires explicit continuation and execute; stale anchors reject before any command',async t=>{
+  const f=jobOwned((await applied(t)).reboot());
+  await assert.rejects(()=>f.lifecycle({execute:false}),/EXPLICIT_CANONICAL_EXECUTION/);
+  await assert.rejects(()=>f.lifecycle({postRebootContinuation:false}),/REBOOT_EXPLICIT_CONTINUATION_REQUIRED/);
+  const cases=[
+    ['stale fence',g=>{const s=read(at(g.root,STATE));s.fencing_generation++;g.write(g.root,STATE,s);}],
+    ['competing lease',g=>{const s=read(at(g.root,KRM_LEASE));s.lease_id='competitor';g.write(g.root,KRM_LEASE,s);}],
+    ['wrong owner',g=>g.args.owner='OTHER_OWNER'],
+    ['journal revision',g=>{const s=read(at(g.newTx,'journal.json'));s.revision=3;g.write(g.newTx,'journal.json',s);}],
+    ['another host boot',g=>g.runtime.host_boot.boot_utc=new Date(Date.parse(g.q.boot_utc)+5000).toISOString()],
+    ['binary drift',g=>fs.appendFileSync(g.runtime.processes.map.executable_path,'drift')],
+    ['private asset drift',g=>fs.appendFileSync(at(g.root,g.m.files.find(x=>x.source_class==='PRIVATE_ASSET_RELEASE').path),'drift')],
+    ['database job owned',g=>g.runtime.services.database.in_any_job=true],
+    ['OpenKore present',g=>g.runtime.openkore_runtime_count=1]];
+  for(const [name,change] of cases){
+    const g=jobOwned((await applied(t)).reboot());change(g);
+    await assert.rejects(()=>g.lifecycle(),Error,name);
+    assert.deepEqual(g.calls,[],name);assert.ok(!fs.existsSync(lifeFile(g,1,'intent')),name);
+  }
+});
+test('missing ProcDump reattachment fails closed; the next attempt resumes without a second Native restart',async t=>{
+  const f=jobOwned((await applied(t)).reboot());f.sentinelPolls=99;
+  await assert.rejects(()=>f.lifecycle(),/REBOOT_LIFECYCLE_PROCDUMP_NOT_ATTACHED/);
+  assert.equal(read(lifeFile(f,1,'failed')).stage,'procdump');assert.ok(!fs.existsSync(lifeFile(f,1,'receipt')));
+  f.attachAfter=null;attach(f);
+  assert.equal((await f.lifecycle()).result,'LIFECYCLE_DETACHED');
+  assert.deepEqual(f.calls,['post-reboot-native:1','post-reboot-dashboard:2']);
+  assert.equal(read(lifeFile(f,2,'intent')).plan.native,'KEEP');
+});
+test('interrupted and failed attempts are counted and bounded at three without replaying history',async t=>{
+  const f=jobOwned((await applied(t)).reboot()),durable=f.durable();
+  f.adapter.cut=s=>{if(s==='lifecycle-intent')throw Error('isolated interruption');};
+  await assert.rejects(()=>f.lifecycle(),/isolated interruption/);delete f.adapter.cut;
+  assert.ok(fs.existsSync(lifeFile(f,1,'intent'))&&!fs.existsSync(lifeFile(f,1,'failed')));
+  f.nativeThrows=2;
+  for(const n of [2,3]){await assert.rejects(()=>f.lifecycle(),/isolated native failure/);assert.equal(read(lifeFile(f,n,'failed')).stage,'native');}
+  await assert.rejects(()=>f.lifecycle(),/REBOOT_LIFECYCLE_ATTEMPTS_EXHAUSTED/);
+  assert.ok(!fs.existsSync(lifeFile(f,4,'intent')));assert.deepEqual(f.durable(),durable);
+  assert.equal(read(at(f.root,STATE)).current_deploy_id,f.oldProduct);assert.equal(f.counters.deploy,1);
+});
+test('Dashboard still in a job after start fails the final gate and never writes a receipt',async t=>{
+  const f=jobOwned((await applied(t)).reboot());f.dashboardJob=true;
+  await assert.rejects(()=>f.lifecycle(),/REBOOT_LIFECYCLE_JOB_GATE_FAILED/);
+  assert.equal(read(lifeFile(f,1,'failed')).stage,'health');assert.ok(!fs.existsSync(lifeFile(f,1,'receipt')));
+  await assert.rejects(f.preflight);
+});
+test('already detached runtime with current ProcDump needs no lifecycle attempt',async t=>{
+  const f=(await applied(t)).reboot();f.adapter.lifecycle=async()=>{throw Error('must not run');};
+  const r=await executeG95({...f.args,action:'post-reboot-lifecycle'});
+  assert.equal(r.result,'LIFECYCLE_NOT_REQUIRED');assert.equal(r.production_touched,false);
+  assert.ok(!fs.existsSync(at(f.newTx,'post-reboot-lifecycle/attempt-1.intent.json')));
 });

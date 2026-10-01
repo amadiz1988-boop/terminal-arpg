@@ -1,10 +1,12 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('snapshot','stop','start','recover','retire-known-buggy-map','stop-remaining')][string]$Action,
+  [Parameter(Mandatory=$true)][ValidateSet('snapshot','stop','start','recover','retire-known-buggy-map','stop-remaining','post-reboot-native','post-reboot-dashboard')][string]$Action,
   [Parameter(Mandatory=$true)][string]$ProductionRoot,
   [string]$Owner, [string]$LeaseId,
   # retire-known-buggy-map only: exact pinned identity of the hung pre-fix map.
-  [int]$TargetPid = 0, [string]$ExpectedSha256, [string]$ExpectedStartUtc
+  [int]$TargetPid = 0, [string]$ExpectedSha256, [string]$ExpectedStartUtc,
+  # post-reboot-* only: the executor's durable lifecycle attempt number.
+  [int]$Attempt = 0
 )
 $ErrorActionPreference = 'Stop'
 $expectedRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack'
@@ -227,6 +229,10 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
     $script:krmAbort = $gate.abort -eq $true
     return
   }
+  if ([string]$lease.promotion_mode -ceq 'KRM_DECLARATIVE_WEB_V2') {
+    Assert-V2RebootLifecycleOwned $RuntimeRoot $lease $Action $Owner $LeaseId $Attempt
+    return
+  }
   throw 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE'
   $state = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-state.json')
   $postDebt = [string]$lease.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
@@ -257,8 +263,164 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
   }
 }
 
+# G95 post-reboot continuation only. The KRM executor has already verified every
+# sealed byte under its lock and published the attempt intent. This guard
+# re-reads the same durable lease, pending, state, journal and intent so the
+# adapter cannot be driven by a stale fence, another owner or a finished bridge.
+function Assert-V2RebootLifecycleOwned([string]$RuntimeRoot, $Lease, [string]$RequestedAction, [string]$Owner, [string]$LeaseId, [int]$Attempt) {
+  $ordinal = [StringComparison]::Ordinal
+  if ($RequestedAction -cnotin @('post-reboot-native','post-reboot-dashboard')) { throw 'KRM_V2_LIFECYCLE_ACTION_FORBIDDEN' }
+  $tx = [string]$Lease.transaction_id
+  if ($Attempt -lt 1 -or $Attempt -gt 3 -or [string]::IsNullOrEmpty($Owner) -or [string]::IsNullOrEmpty($LeaseId) -or
+      $tx -cnotmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$' -or
+      -not [string]::Equals([string]$Lease.owner_task_id, $Owner, $ordinal) -or
+      -not [string]::Equals([string]$Lease.lease_id, $LeaseId, $ordinal) -or
+      -not [string]::Equals([string]$Lease.status, 'ACTIVE', $ordinal) -or
+      [int64]$Lease.fencing_generation -le 0) { throw 'KRM_V2_LIFECYCLE_LEASE_NOT_OWNED' }
+  $fence = [int64]$Lease.fencing_generation
+  $txRoot = Join-Path $RuntimeRoot ('krm-transactions\' + $tx)
+  $lifecycle = Join-Path $txRoot 'post-reboot-lifecycle'
+  $state = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-state.json')
+  $pending = Read-GovernanceJson (Join-Path $RuntimeRoot 'krm-successor.pending.json')
+  $journal = Read-GovernanceJson (Join-Path $txRoot 'journal.json')
+  $intentPath = Join-Path $lifecycle ('attempt-{0}.intent.json' -f $Attempt)
+  if (-not (Test-Path -LiteralPath $intentPath)) { throw 'KRM_V2_LIFECYCLE_INTENT_REQUIRED' }
+  $intent = Read-GovernanceJson $intentPath
+  if (-not [string]::Equals([string]$state.pending_krm_transaction, $tx, $ordinal) -or
+      -not [string]::Equals([string]$state.deployment_lease, 'ACTIVE', $ordinal) -or
+      -not [string]::Equals([string]$state.production_drift, 'OPEN', $ordinal) -or [int64]$state.fencing_generation -ne $fence -or
+      -not [string]::Equals([string]$pending.transaction_id, $tx, $ordinal) -or
+      -not [string]::Equals([string]$pending.lease_id, $LeaseId, $ordinal) -or
+      -not [string]::Equals([string]$pending.owner_task_id, $Owner, $ordinal) -or
+      -not [string]::Equals([string]$pending.status, 'READY', $ordinal) -or [int64]$pending.fencing_generation -ne $fence -or
+      -not [string]::Equals([string]$journal.status, 'APPLIED', $ordinal) -or [int64]$journal.revision -ne 2 -or
+      -not [string]::Equals([string]$journal.transaction_id, $tx, $ordinal) -or
+      -not [string]::Equals([string]$journal.lease.lease_id, $LeaseId, $ordinal) -or [int64]$journal.lease.fencing_generation -ne $fence -or
+      -not [string]::Equals([string]$intent.schema_version, 'krm-post-reboot-lifecycle-v1', $ordinal) -or
+      [int64]$intent.attempt -ne $Attempt -or [int64]$intent.fence -ne $fence -or
+      -not [string]::Equals([string]$intent.transaction_id, $tx, $ordinal) -or
+      -not [string]::Equals([string]$intent.owner_task_id, $Owner, $ordinal) -or
+      -not [string]::Equals([string]$intent.lease_id, $LeaseId, $ordinal)) { throw 'KRM_V2_LIFECYCLE_STATE_CHANGED' }
+  $result = if ($RequestedAction -ceq 'post-reboot-native') { 'native' } else { 'dashboard' }
+  foreach ($done in @((Join-Path $txRoot 'terminal.intent.json'),(Join-Path $txRoot 'post-reboot.intent.json'),
+      (Join-Path $txRoot 'post-reboot-reconciliation.json'),(Join-Path $lifecycle ('attempt-{0}.receipt.json' -f $Attempt)),
+      (Join-Path $lifecycle ('attempt-{0}.failed.json' -f $Attempt)),(Join-Path $lifecycle ('attempt-{0}.{1}.json' -f $Attempt,$result)))) {
+    if (Test-Path -LiteralPath $done) { throw 'KRM_V2_LIFECYCLE_ALREADY_PAST_STAGE' }
+  }
+}
+
+# Bounded Native continuation: graceful tracked stop, then the canonical
+# restart through the existing detached launcher. Only canonical binaries on
+# canonical ports are touched; any other shape fails closed before a command.
+function Invoke-PostRebootNative([string]$Launcher, [string]$RuntimeRoot, [string]$NativeRoot, [string]$ResultPath, [int]$Attempt) {
+  $before = Get-Snapshot
+  if ($before.openkore_runtime_count -ne 0 -or $before.database_pid -le 0 -or $before.dashboard_pid -le 0 -or
+      $before.lifecycle_lock_present -or @($before.launcher_pids).Count -ne 0) { throw 'KRM_V2_NATIVE_DEPENDENCY_OR_LAUNCHER_CHANGED' }
+  $running = @()
+  foreach ($name in @('login','char','map')) {
+    $owners = @($before.native_port_owners[$name])
+    if ($before.counts[$name] -gt 1 -or $owners.Count -gt 1) { throw ('KRM_V2_NATIVE_DUPLICATE_' + $name) }
+    if ($before.counts[$name] -eq 0) { if ($owners.Count -ne 0) { throw ('KRM_V2_NATIVE_PORT_COLLISION_' + $name) }; continue }
+    $p = $before.processes[$name]
+    if (-not $p -or $owners.Count -ne 1 -or [int]$owners[0] -ne [int]$p.pid -or
+        [string]$p.executable_path -ine (Join-Path $NativeRoot ($name + '-server.exe'))) { throw ('KRM_V2_NATIVE_IDENTITY_CHANGED_' + $name) }
+    $running += $name
+  }
+  $detached = $running.Count -eq 3 -and @($running | Where-Object { $before.processes[$_].in_any_job -ne $false }).Count -eq 0
+  $commands = @()
+  if (-not $detached) {
+    if ($running.Count -gt 0) {
+      # Graceful stop only through the tracked identities; never force-stop unknown PIDs.
+      $tracked = Read-GovernanceJson (Join-Path $RuntimeRoot 'state.json')
+      foreach ($name in $running) {
+        $entry = @($tracked.processes | Where-Object name -eq $name)
+        if ($entry.Count -ne 1 -or [int]$entry[0].id -ne [int]$before.pids[$name] -or
+            [string]$entry[0].path -ine (Join-Path $NativeRoot ($name + '-server.exe'))) { throw ('KRM_V2_TRACKED_IDENTITY_CHANGED_' + $name) }
+      }
+      $stop = Invoke-BoundedLauncher $Launcher 'stop' (Join-Path $RuntimeRoot 'logs')
+      $commands += 'stop'
+      if ($stop.exit_code -ne 0) { throw 'KRM_V2_NATIVE_STOP_FAILED' }
+      $stopped = Get-Snapshot
+      foreach ($name in @('login','char','map')) {
+        if ($stopped.counts[$name] -ne 0 -or @($stopped.native_port_owners[$name]).Count -ne 0) { throw ('KRM_V2_NATIVE_STOP_UNPROVEN_' + $name) }
+      }
+    }
+    # restart owns lifecycle.lock, stale tracked-state cleanup and the validated start order.
+    $launch = Invoke-BoundedLauncher $Launcher 'restart' (Join-Path $RuntimeRoot 'logs') 150 $true
+    $commands += 'restart'
+    if ($launch.exit_code -ne 0) { throw 'KRM_V2_NATIVE_RESTART_FAILED' }
+    $after = Get-Snapshot
+    foreach ($name in @('login','char','map')) {
+      $p = $after.processes[$name]
+      if ($after.counts[$name] -ne 1 -or -not $p -or $p.in_any_job -ne $false -or
+          @($after.native_port_owners[$name]).Count -ne 1 -or [int]$after.native_port_owners[$name][0] -ne [int]$p.pid -or
+          [string]$p.executable_path -ine (Join-Path $NativeRoot ($name + '-server.exe')) -or
+          @($before.pids.Values) -contains [int]$p.pid) { throw ('KRM_V2_NATIVE_RESTART_UNPROVEN_' + $name) }
+    }
+  } else { $after = $before; $launch = $null }
+  Write-LaunchEvidence $ResultPath @{ schema_version='krm-post-reboot-lifecycle-native-v1'; attempt=$Attempt;
+    result=$(if ($detached) { 'ALREADY_DETACHED' } else { 'DETACHED' }); commands=$commands;
+    before=$before.processes; after=$after.processes; launcher=$(if ($launch) { $launch.job_independence } else { $null });
+    observed_at=[DateTime]::UtcNow.ToString('o') }
+}
+
+# Bounded Dashboard continuation through the accepted caller-job helper. The
+# Production dashboard-service.ps1 bytes stay unchanged; only NO_JOB is accepted.
+function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$RuntimeRoot, [string]$ResultPath, [string]$OutputRoot, [int]$Attempt) {
+  $script = Join-Path $ProductionRootPath 'ops\ro-stack\dashboard.mjs'
+  $before = Get-Snapshot
+  if ($before.openkore_runtime_count -ne 0 -or $before.database_pid -le 0 -or $before.counts.dashboard -gt 1 -or
+      @('login','char','map' | Where-Object { $before.counts[$_] -ne 1 -or $before.processes[$_].in_any_job -ne $false }).Count) {
+    throw 'KRM_V2_DASHBOARD_DEPENDENCY_CHANGED'
+  }
+  $commands = @()
+  $old = $null
+  if ($before.counts.dashboard -eq 1) {
+    $old = $before.services.dashboard
+    if (-not $old -or [int]$old.pid -ne [int]$before.dashboard_pid) { throw 'KRM_V2_DASHBOARD_IDENTITY_UNPROVEN' }
+    if ($old.in_any_job -eq $false) {
+      Write-LaunchEvidence $ResultPath @{ schema_version='krm-post-reboot-lifecycle-dashboard-v1'; attempt=$Attempt; result='ALREADY_DETACHED';
+        commands=$commands; before=$old; after=$old; proof=$null; observed_at=[DateTime]::UtcNow.ToString('o') }
+      return
+    }
+    $tracked = Read-GovernanceJson (Join-Path $RuntimeRoot 'dashboard\state.json')
+    if ([int]$tracked.pid -ne [int]$old.pid) { throw 'KRM_V2_DASHBOARD_STATE_CHANGED' }
+    Stop-IdentityBoundDashboard @{ pid=[int]$old.pid; started_at=[string]$old.started_at; executable_path=[string]$old.executable_path } $script
+    $commands += 'stop-identity-bound'
+  } elseif ([int]$before.dashboard_pid -ne 0) { throw 'KRM_V2_DASHBOARD_PORT_COLLISION' }
+  $deadline = [DateTime]::UtcNow.AddSeconds(15)
+  while (@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count) {
+    if ([DateTime]::UtcNow -ge $deadline) { throw 'KRM_V2_DASHBOARD_PORT_OCCUPIED' }
+    Start-Sleep -Milliseconds 200
+  }
+  New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
+  $proof = Start-DashboardWithCallerJob -ProductionRoot $ProductionRootPath -OutputRoot $OutputRoot
+  $commands += 'start-caller-job-detached'
+  if ([string]$proof.ownership_state -cne 'NO_JOB' -or $proof.node.in_any_job -ne $false -or $proof.after_activity.in_any_job -ne $false) {
+    Stop-IdentityBoundDashboard $proof.node $script
+    throw 'KRM_V2_DASHBOARD_JOB_OWNED'
+  }
+  $after = Get-Snapshot
+  $node = $after.services.dashboard
+  if ($after.counts.dashboard -ne 1 -or -not $node -or [int]$node.pid -ne [int]$proof.node.pid -or $node.in_any_job -ne $false -or
+      [string]$node.started_at -cne [string]$proof.node.started_at) { throw 'KRM_V2_DASHBOARD_START_UNPROVEN' }
+  Write-LaunchEvidence $ResultPath @{ schema_version='krm-post-reboot-lifecycle-dashboard-v1'; attempt=$Attempt; result='DETACHED';
+    commands=$commands; before=$old; after=$node; proof=$proof; observed_at=[DateTime]::UtcNow.ToString('o') }
+}
+
 if ($Action -eq 'snapshot') { Write-GovernanceJsonStdout (Get-Snapshot); exit 0 }
 Assert-NativeLeaseOwned $runtime $Owner $LeaseId
+if ($Action -cin @('post-reboot-native','post-reboot-dashboard')) {
+  $lifecycleLease = Read-GovernanceJson (Join-Path $runtime 'production-deployment-lease\lease.json')
+  $lifecycleRoot = Join-Path $runtime ('krm-transactions\' + [string]$lifecycleLease.transaction_id + '\post-reboot-lifecycle')
+  if ($Action -ceq 'post-reboot-native') {
+    Invoke-PostRebootNative $launcher $runtime $native (Join-Path $lifecycleRoot ('attempt-{0}.native.json' -f $Attempt)) $Attempt
+  } else {
+    . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
+    Invoke-PostRebootDashboard $ProductionRoot $runtime (Join-Path $lifecycleRoot ('attempt-{0}.dashboard.json' -f $Attempt)) (Join-Path $lifecycleRoot ('attempt-{0}-dashboard' -f $Attempt)) $Attempt
+  }
+  exit 0
+}
 if ($Action -eq 'recover') {
   $before = Get-Snapshot
   if ($before.openkore_runtime_count -ne 0 -or $before.dashboard_pid -le 0 -or $before.database_pid -le 0 -or

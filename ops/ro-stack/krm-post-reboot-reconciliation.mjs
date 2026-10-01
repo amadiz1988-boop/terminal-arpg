@@ -5,7 +5,9 @@ import {dataHash} from './krm-release-data.mjs';
 
 export const REBOOT_SCHEMA='krm-post-reboot-runtime-reconciliation-v1';
 export const REBOOT_AUTH_SCHEMA='krm-post-reboot-continuation-authority-v1';
-export const REBOOT_ACTIONS=['post-reboot-preflight','post-reboot-reconcile','health','acceptance','finalize'];
+export const REBOOT_ACTIONS=['post-reboot-preflight','post-reboot-lifecycle','post-reboot-reconcile','health','acceptance','finalize'];
+export const LIFECYCLE_SCHEMA='krm-post-reboot-lifecycle-v1';
+export const LIFECYCLE_MAX_ATTEMPTS=3;
 const names=['login','char','map'];
 const time=x=>Date.parse(x);
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/i.test(x);
@@ -103,3 +105,37 @@ export function assertRebootReceipt(receipt,fresh){
     equal({...receipt,created_at:null},{...fresh,created_at:null}),'REBOOT_RECEIPT_STALE_OR_CHANGED');
   return receipt;
 }
+
+// Lifecycle view before or after the bounded restart. Job ownership may still be
+// wrong here; everything else that the bridge later pins must already be exact.
+export function lifecycleView(root,a,q,s){
+  const b=s.host_boot;
+  check(b?.source==='Win32_OperatingSystem.LastBootUpTime'&&b.host_id===q.host_id&&b.boot_utc===q.boot_utc,'REBOOT_LIFECYCLE_HOST_BOOT_CHANGED');
+  check(s.openkore_runtime_count===0&&s.counts?.database===1&&s.database_pid>0&&(s.counts?.dashboard??0)<=1,'REBOOT_LIFECYCLE_DEPENDENCY');
+  const native=Object.fromEntries(names.map(n=>{
+    check(s.counts?.[n]===0||s.counts?.[n]===1,'REBOOT_LIFECYCLE_DUPLICATE_'+n.toUpperCase());
+    if(s.counts[n]===0){check((s.native_port_owners?.[n]||[]).length===0,'REBOOT_LIFECYCLE_PORT_'+n.toUpperCase());return [n,null];}
+    const p=s.processes?.[n],old=a.native_identity[n];
+    check(p&&equal(s.native_port_owners?.[n],[p.pid])&&
+      path.resolve(p.executable_path||'').toLowerCase()===path.resolve(old.executable_path).toLowerCase()&&
+      sameHash(hash(p.executable_path),old.sha256),'REBOOT_LIFECYCLE_NATIVE_IDENTITY_'+n.toUpperCase());
+    return [n,{pid:p.pid,started_at:p.started_at,in_any_job:p.in_any_job}];
+  }));
+  const services=Object.fromEntries(['dashboard','database'].map(n=>{
+    const v=s.services?.[n];
+    if(n==='dashboard'&&(s.counts?.dashboard??0)===0)return [n,null];
+    const pin=a.runtime?.services?.[n]||q.service_baselines?.[n];
+    check(v&&pin&&path.resolve(v.executable_path).toLowerCase()===path.resolve(pin.executable_path).toLowerCase()&&
+      sameHash(hash(v.executable_path),pin.sha256)&&v.account===pin.account,'REBOOT_LIFECYCLE_SERVICE_'+n.toUpperCase());
+    return [n,{pid:v.pid,started_at:v.started_at,in_any_job:v.in_any_job}];
+  }));
+  check(services.database.in_any_job===false,'REBOOT_LIFECYCLE_DATABASE_JOB');
+  return {native,services};
+}
+export const lifecyclePlan=v=>({
+  native:names.every(n=>v.native[n]?.in_any_job===false)?'KEEP':'RESTART',
+  dashboard:v.services.dashboard?.in_any_job===false?'KEEP':'RESTART'});
+export const procdumpAttached=s=>s.procdump_receipt?.procdumpAttachStatus==='ATTACHED'&&
+  s.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES'&&s.procdump_account==='NT AUTHORITY\\SYSTEM'&&
+  s.pids?.map>0&&s.procdump_receipt.mapPid===s.pids.map&&s.procdump_receipt.procdumpAttachedPid===s.pids.map&&
+  s.procdump_process_identity.procdump_target_pid===s.pids.map;

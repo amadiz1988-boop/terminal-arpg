@@ -31,9 +31,11 @@ export const nativeCallerTimeout=action=>action==='snapshot'?180000:NATIVE_LIFEC
 // snapshot starts no service and keeps its JSON stdout pipe.
 // script is an isolated-fixture boundary; the CLI never passes it.
 export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(here,'native-runtime-adapter.ps1')}={}) {
-  return async action => {
+  return async (action,extra=[]) => {
+    // Only the post-reboot lifecycle passes an extra, exactly bounded attempt number.
+    check(extra.length===0||(action.startsWith('post-reboot-')&&extra.length===2&&extra[0]==='-Attempt'&&/^[1-3]$/.test(extra[1])),'NATIVE_ADAPTER_EXTRA_ARGUMENT');
     const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',script,
-      '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId];
+      '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId,...extra];
     const options={windowsHide:true,timeout:nativeCallerTimeout(action),env:windowsPowerShellEnv()};
     if(action==='snapshot'){
       const r=spawnSync('powershell.exe',args,{...options,encoding:'utf8',maxBuffer:8*1024*1024});

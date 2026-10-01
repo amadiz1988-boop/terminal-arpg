@@ -25,17 +25,46 @@ detached helper，並在 recovery 後檢查 Native `in_any_job=false`。helper �
 canonical launcher，不直接啟動長期 Native 或 ProcDump。正式主機的 Job Object owner
 需獨立證據，單憑 `in_any_job=true` 不宣稱特定 Codex parent。
 
-canonical `ro-stack.ps1` 的 Native 啟動沒有 ProcDump 重新附加步驟。主機 reboot 結束
-既有 sidecar，因此單靠該啟動路徑不會產生新 map attachment。accepted attach 能力在
-`canonical-procdump-map-crash-sidecar-v1.md`，使用已安裝 ProcDump 12.01、精確 hash、
-十項 exception filters、新 map PID 與獨立診斷目錄。這是既有人工 attach/reuse 能力；
-本次不安裝 observer、不宣稱已有自動 SYSTEM 重新附加服務。
+canonical `ro-stack.ps1` 的 Native 啟動沒有 ProcDump 附加步驟。既有重新附加路徑是
+`runtime-sentinel.ps1` Enforce 模式呼叫的 `Invoke-MapProcDumpTick`，依
+`canonical-procdump-map-crash-sidecar-v1.md` 使用 ProcDump 12.01、精確 hash、十項 filters、
+新 map PID 與獨立診斷目錄。2026-10-01T15:27:35Z 的 SYSTEM attachment（map 5836，
+ProcDump 24704）與這條路徑相符；執行 sentinel 的排程身分本次未查證。KRM 不自行附加，
+只等待並驗證 sentinel 的 receipt。
 
-正式恢復的 migration step 必須由 Production owner 在 PC 另行授權後，先以 canonical
-detached lifecycle 恢復穩定 Native，再經已核准的 SYSTEM 執行身分附加既有 ProcDump，
-取得既有 receipt 與 process-identity proof。若沒有可用且已核准的 SYSTEM 執行傳輸，
-維持 HOLD 並回 PC；不改用 Administrator、不寫假 receipt。實際 attach transport、
-Native 脫離 Job Object 的效果與 crash capture 在本次 SOURCE scope 中均未實測。
+## Lifecycle continuation（來源已備，Production 未執行）
+
+`post-reboot-lifecycle` 是同一 executor 的第六個 continuation action，需要
+`--post-reboot-continuation true` 與 `--execute true`，在 canonical executor lock 下執行。
+它使用原 owner、原 lease、fence 17 與 APPLIED rev2；journal、lease、pending、
+production state 的 bytes 在每一階段重新比對且不寫入；產品版本維持前一個成功版本。
+bridge、terminal intent 或 reconciliation receipt 已存在時拒絕。
+
+每次嘗試先寫不可變的 `post-reboot-lifecycle/attempt-N.intent.json`，最後只會有
+`attempt-N.receipt.json` 或 `attempt-N.failed.json` 其中之一，N 最多為 3。intent 已寫但
+沒有結果的中斷嘗試照樣計數，不重用。開始前完整驗證 manifest、Native/config bytes、
+host boot 與 authority 相同、MariaDB 不在 Job、OpenKore 為 0，以及 Native/Dashboard/MariaDB
+的 path、hash 與帳號。
+
+順序如下：
+
+1. Native：`native-runtime-adapter.ps1 -Action post-reboot-native`。adapter 自行重讀 v2 lease、
+   pending、state、journal 與該次 intent，舊 `CI824_KRM_GOVERNED_SUCCESSOR_V1` 路徑不變。
+   Native 正在執行時，先以 tracked identity 驗證，再走 launcher `stop`，確認三個都停止後，
+   以 detached `restart` 啟動。已全部停止時只做 `restart`；已全部脫離 Job 時不送指令。
+   新程序必須是新 PID、canonical path、唯一 port owner、`in_any_job=false`。
+2. ProcDump：最多輪詢 120 秒，等待 sentinel 對新 map PID 回報 ATTACHED、identity MATCH、
+   SYSTEM 帳號；否則以 `stage=procdump` 失敗結束。
+3. Dashboard：`-Action post-reboot-dashboard`。Production `dashboard-service.ps1` 的 bytes 不變；
+   先以 `dashboard/state.json` 與快照身分做 identity-bound stop，再沿用
+   `Start-DashboardWithCallerJob`，只接受 `ownership_state=NO_JOB`；其他結果會停止剛啟動的 node
+   並失敗結束。
+4. Health：重跑 owner、bytes、durable anchors 與既有 `health`，五個服務皆須不在 Job 且
+   ProcDump 已附加，之後才寫 receipt。
+
+失敗恢復時，下一次嘗試會依照實際狀態判斷：Native 全停時只做 start，部分執行時用 tracked
+stop 再 start，已脫離 Job 時跳過；Dashboard 已停止時只做 start。lifecycle 不 reconcile、不 apply、
+不 finalize。完成後仍須另跑唯讀 `post-reboot-preflight`。
 
 ## 同一 executor 的明確 continuation
 
@@ -70,8 +99,9 @@ refs。authority 保留 G93/G95 `release_admissions` 原始 JSON bytes，只新�
 `krm-post-reboot-continuation-authority-v1` 固定 old admission/manifest SHA、release digest、
 original executor SHA/fingerprint、successor SHA/fingerprint、owner、transaction、fence、
 lease、host UUID、boot timestamp、complete/mutation/MP4 counts 與精確 actions。
-host boot 需晚於 admission 與所有 old Native start，新 Native/Dashboard/DB start 需落在
-boot 後 86400 秒內。此時間窗只供本次 candidate 審核，不構成日後通用預設。
+host boot 需晚於 admission 與所有 old Native start。`recovery_window_seconds=86400`
+只檢查每個新 Native/Dashboard/DB 程序的 `started_at` 與該次 `boot_utc` 的距離，
+必須介於 0 到 86400 秒；它不是操作授權，也沒有授權到期時間。
 `max_reconciliations=1`；同一 bridge 可 idempotent resume，再次 boot 或 runtime identity
 改變會拒絕，不自行產生第二筆 bridge。
 
@@ -112,7 +142,10 @@ intent/bridge 使用既有 immutable install。intent 已寫、bridge 未寫時�
 
 新增隔離 suite 覆蓋合法 reboot 正向、A 至 V 拒絕、Dashboard/DB duplicate/job、舊 service
 欄位缺省、authority mismatch、一般 pre-reboot health/finalize、intent/receipt 中斷與全部
-terminal prefixes。PowerShell AST fixture 只驗證真實 launcher selection，沒有啟動 Native。
+terminal prefixes。lifecycle Node fixture 覆蓋正向、明確旗標、過期 fence、競爭 lease、owner、
+journal、另一次 boot、binary/asset drift、DB Job、OpenKore、ProcDump 未附加後續作、中斷與
+三次上限、Dashboard 留在 Job。PowerShell 離線 command fixture 由 AST 載入真實 guard 與兩個
+action，以替身記錄每個指令，不啟動或停止任何程序。
 完整既有 KRM、17 acceptance、PowerShell、Python、manifest suite 全部通過後，才容許一次
 Production 唯讀觀測。exact counts、觀測 hashes、fresh publication 與 final debug checker
 收據存放本輪 external validation report。

@@ -20,7 +20,8 @@ import {verifyAbortSqlState} from './krm-abort.mjs';
 import {verifyDashboardCallerProof,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 import {assertRuntimeSupportEvidence} from './web-runtime-source-policy.mjs';
-import {REBOOT_ACTIONS,rebootEvidence,assertRebootReceipt} from './krm-post-reboot-reconciliation.mjs';
+import {REBOOT_ACTIONS,rebootEvidence,assertRebootReceipt,lifecycleView,lifecyclePlan,procdumpAttached,
+  LIFECYCLE_SCHEMA,LIFECYCLE_MAX_ATTEMPTS} from './krm-post-reboot-reconciliation.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
@@ -323,6 +324,80 @@ async function reconcileReboot(c){
   return {result:'POST_REBOOT_RECONCILED',receipt:reference(c.root,file),production_touched:true,
     payload_reapplied:false,lease_acquired:false,native_restart:false};
 }
+// Bounded runtime continuation before the bridge. It reuses the original owner,
+// lease and fence, never changes journal/lease/state/pending bytes, and leaves the
+// product version untouched. Each attempt is an immutable intent plus exactly one
+// receipt or failure record; an interrupted attempt is counted, never reused.
+const LIFECYCLE_DIR='post-reboot-lifecycle';
+const lifecycleFile=(c,n,kind)=>at(at(c.txRoot,LIFECYCLE_DIR),'attempt-'+n+'.'+kind+'.json');
+async function runtimeSnapshot(c){
+  if(c.testMode&&c.adapter)return c.adapter.snapshot();
+  const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
+  return runtimeAdapter(c.root,c.owner,'READ_ONLY_G95')('snapshot');
+}
+async function lifecycleCall(c,lease,action,n){
+  if(c.testMode&&c.adapter)return c.adapter.lifecycle(action,n,lifecycleFile(c,n,action==='post-reboot-native'?'native':'dashboard'));
+  const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
+  return runtimeAdapter(c.root,c.owner,lease.lease_id)(action,['-Attempt',String(n)]);
+}
+async function lifecycleReboot(c){
+  const {p,a,m}=persisted(c);owned(c,p,a);
+  for(const n of ['terminal.intent.json','post-reboot.intent.json','post-reboot-reconciliation.json'])
+    check(!exists(at(c.txRoot,n)),'REBOOT_LIFECYCLE_AFTER_BRIDGE_FORBIDDEN');
+  const j=read(at(c.txRoot,'journal.json')),q=c.liveTooling.continuation;
+  check(j.status==='APPLIED'&&j.revision===2&&equal(j.lease,p.lease),'REBOOT_APPLIED_REV2_REQUIRED');
+  check(q.transaction_id===c.transactionId&&q.owner_task_id===c.owner&&q.fence===p.lease.fencing_generation&&
+    q.lease_id===p.lease.lease_id&&sameHash(q.admission_sha256,p.admission.sha256)&&sameHash(q.manifest_sha256,p.manifest.sha256),
+    'REBOOT_TRANSACTION_ANCHOR_CHANGED');
+  dashboardReceipt(c,p,a,m,j.stages.web);
+  const product=()=>assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null})),...a.baseline.native,...a.baseline.config]);
+  product();
+  const durable=()=>[at(c.txRoot,'journal.json'),at(c.root,KRM_LEASE),at(c.root,KRM_PENDING),at(c.root,STATE)].map(hash);
+  const anchors=durable();
+  const before=await runtimeSnapshot(c),view=lifecycleView(c.root,a,q,before),plan=lifecyclePlan(view);
+  fs.mkdirSync(at(c.txRoot,LIFECYCLE_DIR),{recursive:true});
+  let n=1;while(exists(lifecycleFile(c,n,'intent')))n++;
+  if(plan.native==='KEEP'&&plan.dashboard==='KEEP'&&procdumpAttached(before))
+    return {result:'LIFECYCLE_NOT_REQUIRED',attempts:n-1,plan,production_touched:false};
+  check(n<=LIFECYCLE_MAX_ATTEMPTS,'REBOOT_LIFECYCLE_ATTEMPTS_EXHAUSTED');
+  const intent={schema_version:LIFECYCLE_SCHEMA,attempt:n,transaction_id:c.transactionId,owner_task_id:c.owner,
+    lease_id:p.lease.lease_id,fence:p.lease.fencing_generation,host_boot:before.host_boot,plan,before:view,
+    durable_sha256:anchors,tooling_source_sha:c.liveTooling.executor_sha,authority_source_sha:c.liveTooling.authority_sha,
+    created_at:c.testMode&&c.adapter.clock?c.adapter.clock():now()};
+  writeNew(lifecycleFile(c,n,'intent'),intent);cut(c,'lifecycle-intent');
+  let stage='native';
+  try{
+    const results={};
+    if(plan.native==='RESTART'){await lifecycleCall(c,p.lease,'post-reboot-native',n);results.native=reference(c.root,lifecycleFile(c,n,'native'));}
+    stage='procdump';
+    let s=await runtimeSnapshot(c);
+    const polls=c.testMode?(c.adapter.procdumpPolls??3):120;
+    for(let i=0;i<polls&&!procdumpAttached(s);i++){if(!c.testMode)await new Promise(r=>setTimeout(r,1000));s=await runtimeSnapshot(c);}
+    check(procdumpAttached(s),'REBOOT_LIFECYCLE_PROCDUMP_NOT_ATTACHED');
+    stage='dashboard';
+    if(plan.dashboard==='RESTART'){await lifecycleCall(c,p.lease,'post-reboot-dashboard',n);results.dashboard=reference(c.root,lifecycleFile(c,n,'dashboard'));}
+    stage='health';
+    owned(c,p,a);product();
+    check(equal(durable(),anchors),'REBOOT_LIFECYCLE_DURABLE_STATE_CHANGED');
+    const h=await health(c,{...a.baseline,absent:a.baseline.absent.filter(r=>!c.profile.added.includes(r.path))});
+    const after=lifecycleView(c.root,a,q,h.runtime);
+    check(names3.every(x=>after.native[x]?.in_any_job===false)&&after.services.dashboard?.in_any_job===false&&
+      procdumpAttached(h.runtime),'REBOOT_LIFECYCLE_JOB_GATE_FAILED');
+    const receipt={schema_version:LIFECYCLE_SCHEMA,result:'DETACHED',attempt:n,intent:reference(c.root,lifecycleFile(c,n,'intent')),
+      results,before:view,after,native_identity:h.native,procdump:{receipt:h.runtime.procdump_receipt,identity:h.runtime.procdump_process_identity,
+        account:h.runtime.procdump_account},durable_sha256:anchors,product_promoted:false,payload_reapplied:false,
+      created_at:c.testMode&&c.adapter.clock?c.adapter.clock():now()};
+    writeNew(lifecycleFile(c,n,'receipt'),receipt);
+    return {result:'LIFECYCLE_DETACHED',attempt:n,receipt:reference(c.root,lifecycleFile(c,n,'receipt')),production_touched:true,
+      product_promoted:false,payload_reapplied:false};
+  }catch(e){
+    if(!exists(lifecycleFile(c,n,'receipt'))&&!exists(lifecycleFile(c,n,'failed')))
+      writeNew(lifecycleFile(c,n,'failed'),{schema_version:LIFECYCLE_SCHEMA,attempt:n,stage,error:e.message,
+        at:c.testMode&&c.adapter.clock?c.adapter.clock():now()});
+    throw e;
+  }
+}
+const names3=['login','char','map'];
 function dashboardReceipt(c,p,a,m,ref){
   const r=verifyReference(c.root,ref);
   check(r.mode==='DEPLOY'&&r.result==='CANDIDATE_ACTIVE'&&r.final_state==='CANDIDATE_ACTIVE'&&
@@ -536,10 +611,11 @@ export async function executeG95(args){
   if(c.action==='post-reboot-preflight'){check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');return reconcileReboot(c);}
   if(c.action==='health'){const {p,a}=persisted(c);owned(c,p,a);const h=await unchanged(c,a);return {result:'HEALTH_PASS',native_identity:h.native,production_touched:false};}
   if(c.action==='acceptance'){const {p,a,m}=persisted(c);owned(c,p,a);if(c.postRebootContinuation)await unchanged(c,a);return {result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(c,a,m),product_promoted:false};}
-  check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
-  if(c.action==='post-reboot-reconcile')check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
+  check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile','post-reboot-lifecycle'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
+  if(c.action.startsWith('post-reboot-'))check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
   const release=lockExecutor(c);
   c.executing=true;
   try{if(c.action==='seal'){const {p}=await claim(c);return {result:'SEALED',transaction_id:c.transactionId,lease_id:p.lease.lease_id,fence:p.lease.fencing_generation};}
-    return c.action==='post-reboot-reconcile'?await reconcileReboot(c):c.action==='finalize'?await finalize(c):c.action==='rollback'?await rollback(c):await apply(c);}finally{release();}
+    return c.action==='post-reboot-lifecycle'?await lifecycleReboot(c):c.action==='post-reboot-reconcile'?await reconcileReboot(c):
+      c.action==='finalize'?await finalize(c):c.action==='rollback'?await rollback(c):await apply(c);}finally{release();}
 }

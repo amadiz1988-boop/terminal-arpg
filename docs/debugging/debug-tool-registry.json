@@ -13,11 +13,12 @@
       "covers": [
         "Same-transaction post-reboot evidence using the existing KRM executor",
         "Immutable historical executor bridge, stale receipt rejection and read-only preflight",
-        "Existing detached Native lifecycle selection and fail-closed ProcDump/job proof"
+        "Existing detached Native lifecycle selection and fail-closed ProcDump/job proof",
+        "Bounded G95 v2 post-reboot lifecycle: v2 lease guard, tracked stop, detached restart, sentinel ProcDump wait, NO_JOB Dashboard caller-job start, counted attempts"
       ],
       "command": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
-      "limits": "Isolated fixtures only until PC paired exact SHA ACK; live v2-post-reboot-preflight is read-only; no restart or ProcDump attachment",
+      "test": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1",
+      "limits": "Isolated fixtures and offline command fixture only until PC paired exact SHA ACK and separate lifecycle authorization; live v2-post-reboot-preflight is read-only; KRM never attaches ProcDump itself",
       "gapIds": ["GAP-G8L96-POST-REBOOT-CONTINUATION"]
     },
     {
