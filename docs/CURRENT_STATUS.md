@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-10-01 G95 coherent snapshot，隔離 source-only
+
+已新增實際 C++ serializer 到 G95 lossless compare 的正向離線閉環，G97 core/schema 未變。
+Native semantic patch 為 520dabc3fb73fc878efbd8f12eb06e6459f20975；Glass accepted 2fb04f83 保持不變。
+角色 owner/auth 仍 UNKNOWN，live binding=null，Storage 仍 known baseline blocked，無部署或角色變更。
+契約與可重現步驟見 docs/project-control/g95-positive-snapshot-source-v1.md；compile/live 證據分開記錄。
+
 ## 2026-09-30 G8L-95 遊戲內玻璃 UI 來源候選，部署准入阻擋
 
 依正式站 live-canonical `86430f46` 精確整合已核准預覽，正式化六個前端檔案，
