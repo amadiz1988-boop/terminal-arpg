@@ -6,7 +6,59 @@
   "tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
-  "release_admissions": {},
+  "release_admissions": {
+    "G93_V2_FORMATTER_20261001T030840Z_371d7b58": {
+      "release_id": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+      "owner_task_id": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+      "manifest_digest": "0103C397C27EB9C1E65211856B17399919C8E48732B517FF877F9EB4B9BB5748",
+      "executor_fingerprint": "208B1DDB6F11696722C8CDD9C5CEA4154FB14B2F6DAB00C4013252DD9FDFA98D",
+      "executor_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
+      "product_version": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+      "predecessor": {
+        "product": {
+          "deploy_id": "CI824_WEB_LOGIN_SELECT_20260930_15",
+          "fence": 12,
+          "receipt_sha256": "CE76E93E23F88E867746E5D12FAD766E25C4AA43B59F17FA262F5AD258AB8781",
+          "inventory_sha256": "7F495B88CD41ECB160CFFFBE50623779D70972AA49C33417189048F2F73B5DEB",
+          "native_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+          "asset_sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+        },
+        "transaction": {
+          "transaction_id": "G95_V2_GLASS_20260930T184009_a461f447",
+          "fence": 15,
+          "revision": 4,
+          "status": "FAILED_CLOSED",
+          "receipt_sha256": "7de3f9ca73d32cf689269dc1cc0664469a189130ece08fcf2ea200c08fc7cdb6"
+        }
+      },
+      "changed_paths": [
+        "ops/ro-stack/dashboard-db.mjs"
+      ],
+      "mutation_scope": [
+        "WEB"
+      ],
+      "status": "ACTIVE",
+      "pc_probe_source_ack": "39dc08e7-c241-485b-8a4a-48f1f3a52739",
+      "sources": {
+        "web": {
+          "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+          "ref": "refs/heads/codex/g93-formatter-product-release-v1",
+          "sha": "3b51746a1201ceb56673d7e452c56527fc7815a1"
+        },
+        "native": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+          "ref": "refs/heads/codex/ci824-successor10-native",
+          "sha": "5b8c789e1192d24ccfa75b1fb390116493210735"
+        },
+        "assets": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-assets.git",
+          "ref": "refs/heads/codex/krm-service-assets-v3",
+          "sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+        }
+      },
+      "authorization": "USER_G8L93_REAL_FORMATTER_V2_RELEASE_RESUME"
+    }
+  },
   "workline": "G8L-96",
   "decision": "ADOPT_AS_MANDATORY_DEPLOYMENT_ENTRY",
   "authorization": "USER_G8L96_FORMATTER_EXACT_PATH_SOURCE_EVOLUTION_ONLY",
