@@ -10,6 +10,7 @@ import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,verifyFailedClosurePacket as verifyS16FailedClosurePacket,consumedFailureCount} from './krm-g95-failed-closure.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {assertReleaseScope,releaseProfile,validateReleaseData} from './krm-release-data.mjs';
+import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
 
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
@@ -142,9 +143,12 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
         for(let j=absent.length-1;j>=0;j--)if(absent[j].path===row.path)absent.splice(j,1);
         continue;
       }
-      // An overlay may only replace existing player Web rows, and must have
-      // replaced exactly the bytes the predecessor chain left in Production.
-      check(current && current.source_class!=='PRIVATE_ASSET_RELEASE' && String(row.path).startsWith('ops/ro-stack/dashboard/') &&
+      // Preserve the legacy dashboard subtree. The shared policy admits exact
+      // runtime support paths only with GIT_SOURCE on both sides of the chain.
+      const support=webRuntimeSourceClass(row.path)==='DASHBOARD_WEB_RUNTIME_SUPPORT';
+      check(current && current.source_class!=='PRIVATE_ASSET_RELEASE' &&
+        (String(row.path).startsWith('ops/ro-stack/dashboard/') ||
+          (support && current.source_class==='GIT_SOURCE' && row.source_class==='GIT_SOURCE')) &&
         /^[a-f0-9]{64}$/i.test(row.sha256||'') &&
         deployed && sameHash(deployed.candidate_sha256,row.sha256) &&
         sameHash(deployed.production_preimage_sha256,current.sha256),'KRM_WEB_OVERLAY_FILE_CHAIN_INVALID:'+row.path);

@@ -13,10 +13,11 @@
         "DEPLOYMENT"
       ],
       "covers": [
-        "WEB_ONLY exact support path admission and existing KRM payload engine"
+        "WEB_ONLY exact support path admission and existing KRM payload engine",
+        "Hash-bound post-G93 Web overlay replacement history using the shared runtime source policy"
       ],
-      "command": "node ops/ro-stack/diagnose-web-runtime-support-path.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-runtime-support-path.mjs",
+      "command": "node ops/ro-stack/diagnose-web-runtime-support-path.mjs --history",
+      "test": "node --test ops/ro-stack/tests/test-krm-runtime-support-path.mjs ops/ro-stack/tests/test-krm-history-runtime-support.mjs",
       "limits": "Isolated temp roots only; no Production access",
       "gapIds": [
         "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH"
