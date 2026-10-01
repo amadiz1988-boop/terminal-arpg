@@ -1,0 +1,49 @@
+{
+  "workline": "G8L-95",
+  "phase": "HARDSTOP_AUTHORITY_ORDERING",
+  "corrective_source_sha": "2fb04f833bbbca093a30ca75a38e8ce2d9bb35ab",
+  "harness_source_sha": "c950fd0eb89193b0db5ca9fe14739e289e2e971b",
+  "tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
+  "authority_sha": "44d87f907527d5bbf2d2a4b2106906689bd98995",
+  "remote_exact": true,
+  "current_product": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+  "current_product_fence": 16,
+  "current_control_fence": 16,
+  "terminal": "FINALIZED",
+  "revision": 3,
+  "final_receipt_sha256": "E2FAA79154B7D19A33E378394F105B2D8387249A3942E6874DA218E689851991",
+  "formatter_sha256": "8F85743C85D8ED723963784581A892328039A9FC36635E5ACD939EC0B95A53F7",
+  "deployment_lease": "RELEASED",
+  "pending": null,
+  "drift": "CLOSED",
+  "source_gate": {
+    "entry": "ops/ro-stack/krm-release-executor.mjs:1001",
+    "validator": "ops/ro-stack/krm-v2-authority.mjs:46",
+    "requires": "ACTIVE published release_admissions[release_id] exact owner/digest/product before v2-precheck",
+    "current_admitted_ids": [
+      "G93_V2_FORMATTER_20261001T030840Z_371d7b58"
+    ],
+    "observed_error": null,
+    "classification": "SOURCE_PROVEN_CONTRACT_CONFLICT_NOT_EXECUTED_FAILURE"
+  },
+  "release_id": null,
+  "derived_next_fence": null,
+  "manifest": null,
+  "materialization": "NOT_RUN",
+  "rollback": "NOT_RUN",
+  "preflight": "NOT_RUN",
+  "precheck": "BLOCKED_BEFORE_EXECUTION",
+  "identity": "NOT_RUN_AFTER_HARDSTOP",
+  "tests": {
+    "executed": [],
+    "referenced": "c950fd0e 49 PASS; affected.tap in g95-per-case-admission-20261001-01"
+  },
+  "lease_acquired": false,
+  "production_mutated": false,
+  "admission_written": false,
+  "package_ready": false,
+  "deploy_authorized": false,
+  "next": "PC decide to accept preflight-only package first; publish exact authority admission only in subsequent authorized phase, then run v2-precheck. If pre-admission live precheck mandatory, separate bounded canonical tooling decision required.",
+  "completed_utc": "2026-10-01T05:51:37.4979920+00:00",
+  "completed_taiwan": "2026-10-01T13:51:37.4979920+08:00"
+}
