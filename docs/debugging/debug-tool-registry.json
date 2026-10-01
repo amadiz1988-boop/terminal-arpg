@@ -22,6 +22,17 @@
   ],
   "tools": [
     {
+      "id": "g93-formatter-readonly-probe-v1",
+      "status": "PARTIAL",
+      "path": "scripts/g93-formatter-live-readonly-probe.mjs",
+      "layers": ["CONTROLLER", "API"],
+      "covers": ["formatter-readonly-live-protocol", "formatter-preimage-characterization", "formatter-candidate-characterization"],
+      "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/g93-formatter-probe-characterization.test-spec.json --observe --out <new-directory>",
+      "test": "node scripts/unified-test-executor.mjs --spec specs/unified-test/g93-formatter-probe-source.test-spec.json --observe --out <new-directory>",
+      "limits": "PC40715259 authorizes fixed READ ONLY transaction probe cases through exact module queryText and real MariaDB. No registration authority proof, account creation or Product endpoint. Default dry-run; --observe executes only hardcoded SQL. Candidate/preimage cannot bind as deployed acceptance.",
+      "gapIds": ["GAP-G8L93-FORMATTER-LIVE-READONLY-TRANSPORT"]
+    },
+    {
       "id": "canonical-v2-runtime-support-policy-v1",
       "status": "PARTIAL",
       "path": "C:/Users/Administrator/.codex/worktrees/g8l96-safe-deployment-v2/terminal-arpg/ops/ro-stack/web-runtime-source-policy.mjs",
@@ -442,12 +453,13 @@
     },
     {
       "id": "GAP-G8L93-FORMATTER-LIVE-READONLY-TRANSPORT",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "Project Control / Dashboard owner",
       "capability": "Authenticated read-only accepted/rejected formatter observations before dedicated registration",
       "layers": ["API", "CONTROLLER"],
       "requiredTool": "Existing authorized read-only endpoint/readback that exercises deployed formatter and yields actual accepted/rejected outcomes with request identity, without registration, DB writes or account creation. Current registration gate writes DB; evidence validator alone is insufficient. Establish controlled transport before creating any release transaction.",
-      "closedBy": []
+      "closedBy": ["g93-formatter-readonly-probe-v1"],
+      "note": "PC40715259 supersedes registration-authority semantics with FORMATTER_READONLY_PROBE cases. Existing deployed factory/queryText and MariaDB protocol used out of process; no Product endpoint needed. Preimage comma defect reproduced, pinned candidate TAB cases pass. Candidate is not deployed acceptance."
     },
     {
       "id": "GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE",

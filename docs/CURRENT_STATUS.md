@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-01 G8L-93 readonly formatter probe source
+
+- [Probe source 與真 DB protocol 證據](project-control/g93-formatter-readonly-probe-source.md)：舊 formatter 重現 `1,3,2`／`0,3,2`；指定 candidate 正確回傳 TAB。73 source/regression checks PASS，candidate 五項 protocol cases PASS。
+- PC40715259 明定 accepted/rejected 為 formatter probe cases，不代表註冊結果。沿用既有 credential injection；無 DB mutation、註冊重送、release、lease 或 restart。
+- Source 等待 PC ACK。Candidate evidence 不等於 deployed acceptance；future binder 拒絕 candidate/preimage 冒充部署後證據。
+
 ## 2026-10-01 G8L-93 durable fixture / clean Release validation
 
 - [Source、journal 與 Release 收據](project-control/pa-durable-release-status.md)：Native `2c111748fcfcc5739ecf1962f1417aa2ccb0ebc1` 已推送，完整 Rebuild Release x64 compile/link PASS；production binding 仍為空。

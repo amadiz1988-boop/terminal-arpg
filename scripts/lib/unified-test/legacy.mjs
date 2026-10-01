@@ -8,6 +8,8 @@ import { sourceClosure } from './evidence.mjs';
 
 const exec=promisify(execFile);
 export const LEGACY_SOURCE_TESTS=Object.freeze({
+  'g93-formatter-probe-source':'scripts/test-g93-formatter-readonly-probe.mjs',
+  'g93-formatter-characterization':'scripts/test-g93-formatter-probe-characterization.mjs',
   'pa-native-source':'scripts/test-pa-native-source.mjs',
   'pa-release-step':'scripts/test-pa-release-step.mjs',
   'pa-release-receipt':'scripts/test-pa-release-receipt.mjs',

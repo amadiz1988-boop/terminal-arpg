@@ -1,0 +1,72 @@
+{
+  "SPEC_SCHEMA": "ghost-island.test-spec.v1",
+  "TEST_ID": "g93-formatter-probe-source",
+  "FEATURE": "Formatter probe bounded source regression",
+  "PRECONDITIONS": [],
+  "TEST_IDENTITY": {
+    "role": "TOOL_FIXTURE"
+  },
+  "FIXTURE_PROFILE": null,
+  "START_STATE": {},
+  "ACTIONS": [
+    {
+      "INPUT": {
+        "feature": "g93-formatter-probe-source"
+      },
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "LAYER": "L1",
+      "ADAPTER": "LEGACY",
+      "ID": "g93-formatter-probe-source"
+    },
+    {
+      "INPUT": {
+        "feature": "pa-registration-source"
+      },
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "LAYER": "L1",
+      "ADAPTER": "LEGACY",
+      "ID": "pa-registration-source"
+    },
+    {
+      "INPUT": {
+        "feature": "unified-platform-source"
+      },
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "LAYER": "L1",
+      "ADAPTER": "LEGACY",
+      "ID": "unified-platform-source"
+    }
+  ],
+  "EXPECTED_TRANSITIONS": [],
+  "AUTHORITATIVE_ASSERTIONS": [],
+  "BROWSER_ASSERTIONS": [],
+  "VISUAL_ASSERTIONS": [],
+  "TIMEOUTS": {
+    "actionMs": 60000,
+    "caseMs": 90000
+  },
+  "RETRY_POLICY": {
+    "maxAttempts": 1,
+    "mutationRetry": false
+  },
+  "CLEANUP": [],
+  "RESIDUAL_POLICY": "NO_MUTATION",
+  "REQUIRED_LAYERS": [
+    "L1"
+  ],
+  "EVIDENCE_REQUIRED": [
+    "LEGACY_SOURCE_TEST"
+  ],
+  "PROFILE": "SMOKE",
+  "SEED": 93,
+  "NOTES": "Offline source doubles only. No provisioned identity, full Native release candidate, server runtime or gameplay."
+}
