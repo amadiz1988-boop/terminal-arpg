@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { qualifyIdentity, captureBaseline, compareRestoration } from './lib/g95-restoration-contract.mjs';
+const id = { accountId: 10, charId: 20, isTest: true, groupId: 0, graduated: true, authVerified: true, activeOtherWorkline: false, owner: 'G8L-95', concurrentSession: false };
+const approval = { accountId: 10, charId: 20, pcAck: 'OFFLINE_ONLY', fixtureAdmission: 'OFFLINE_ONLY', exactRestore: 'OFFLINE_ONLY' };
+const item = { instanceId: '90071992547409931', itemId: 1201, amount: 1, refine: 0, cards: [0,0,0,0], bound: 0, expiry: 0, options: [], metadata: { inventoryIndex: 3, uniqueId: '90071992547409931', equipMask: 2 } };
+const baseline = () => ({ authority: 'RATHENA', complete: true, accountId: 10, charId: 20, content: { equipment: [structuredClone(item)], inventory: [structuredClone(item)], zeny: 100, map: {name:'g8l_hub',x:100,y:100}, storage: [], paState: {mode:'PERSISTENT_IDLE',rules:{}} }, counters: {revision:20,inventoryGeneration:30,epoch:1} });
+test('offline fully approved identity qualifies without any transport', () => assert.equal(qualifyIdentity(id, approval).eligible, true));
+for (const [name,delta] of Object.entries({ordinary:{isTest:false},unfinished:{graduated:false},GM:{groupId:99},wrongChar:{charId:21},otherWorkline:{activeOtherWorkline:true},unknownOwner:{owner:'UNKNOWN'},concurrent:{concurrentSession:true},authUnknown:{authVerified:false}})) test(name+' rejected', () => assert.throws(() => qualifyIdentity({...id,...delta},approval)));
+test('equipment/economy capture preserves all metadata and copies baseline', () => {const b=baseline(),c=captureBaseline(b,id);assert.deepEqual(c,b);b.content.inventory[0].refine=2;assert.equal(c.content.inventory[0].refine,0);});
+test('exact cleanup content with increasing counters passes', () => {const b=baseline(),a=baseline();a.counters.revision++;a.counters.inventoryGeneration++;assert.deepEqual(compareRestoration(b,a),{contentResidual:0,counterMonotonic:'PASS'});});
+for(const key of ['equipment','inventory','zeny','map','storage','paState']) test(key+' residual rejected',()=>{const b=baseline(),a=baseline();a.content[key]=key==='zeny'?101:key==='map'?{name:'prontera',x:100,y:100}:key==='paState'?{mode:'AUTO_FARM'}:[];if(key==='storage')a.content.storage=[structuredClone(item)];assert.throws(()=>compareRestoration(b,a));});
+test('new item with identical appearance is not exact identity restore',()=>{const b=baseline(),a=baseline();a.content.inventory[0].instanceId='new';assert.throws(()=>compareRestoration(b,a),/RESIDUAL/);});
+for(const key of ['revision','inventoryGeneration','epoch']) test(key+' cannot decrease',()=>{const b=baseline(),a=baseline();a.counters[key]--;assert.throws(()=>compareRestoration(b,a),/COUNTER_ROLLBACK/);});
+test('incomplete item metadata and counter schema drift rejected',()=>{const b=baseline(),a=baseline();delete a.content.inventory[0].bound;assert.throws(()=>captureBaseline(a,id));const c=baseline();c.counters.extra=1;assert.throws(()=>compareRestoration(b,c),/SCHEMA/);});
