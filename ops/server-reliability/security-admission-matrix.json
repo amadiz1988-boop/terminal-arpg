@@ -1,6 +1,6 @@
 {
   "schema": "g8l31-security-negative-matrix-v2",
-  "status": "PHASE1A_PARTIAL_RUNTIME_PASS",
+  "status": "PHASE1A_RUNTIME_PASS_INSTALL_NOT_AUTHORIZED",
   "requires": "Direct role-separated mTLS with fixed read-only Prometheus configuration; no gateway",
   "grafana": {
     "authProxyEnabled": false,
@@ -188,25 +188,25 @@
     "routes": [
       {
         "job": "admin-boundary-health",
-        "url": "https://127.0.0.1:63657/probe?module=admin_boundary_health&target=http%3A%2F%2F127.0.0.1%3A8788%2Fapi%2Fadmin%2Fserver%2Fstatus",
+        "url": "https://127.0.0.1:57718/probe?module=admin_boundary_health&target=http%3A%2F%2F127.0.0.1%3A8788%2Fapi%2Fadmin%2Fserver%2Fstatus",
         "transport": "up",
         "probeSuccess": "1"
       },
       {
         "job": "canonical-char",
-        "url": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A6122",
+        "url": "https://127.0.0.1:57718/probe?module=canonical_tcp&target=127.0.0.1%3A6122",
         "transport": "up",
         "probeSuccess": "1"
       },
       {
         "job": "canonical-login",
-        "url": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A6901",
+        "url": "https://127.0.0.1:57718/probe?module=canonical_tcp&target=127.0.0.1%3A6901",
         "transport": "up",
         "probeSuccess": "1"
       },
       {
         "job": "canonical-map",
-        "url": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A5122",
+        "url": "https://127.0.0.1:57718/probe?module=canonical_tcp&target=127.0.0.1%3A5122",
         "transport": "up",
         "probeSuccess": "1"
       }
@@ -259,5 +259,79 @@
     ],
     "boundary": "Prometheus dedicated client CA; Prom SID key READ; other service/ordinary restricted tokens DENY; Admin/SYSTEM trusted maintenance exception; upstream /probe target API unchanged",
     "evidence": "phase1a-runtime-admission.json"
+  },
+  "exporter": {
+    "status": "PASS_ISOLATED_PERFMON_ONLY",
+    "collectors": [
+      "cpu",
+      "memory",
+      "logical_disk",
+      "net",
+      "process",
+      "service"
+    ],
+    "rawWindowsProcessInfoCount": 4,
+    "rawCmdlineLabelCount": 4,
+    "rawNonemptyCmdlineValues": 0,
+    "storedWindowsSeries": 4,
+    "storedCmdlineLabelCount": 0,
+    "checks": [
+      {
+        "name": "winexp_artifact",
+        "result": "PASS"
+      },
+      {
+        "name": "exporter_actual_token_perfmon",
+        "result": "PASS"
+      },
+      {
+        "name": "winexp_token_and_acl",
+        "result": "PASS"
+      },
+      {
+        "name": "winexp_reject_None",
+        "result": "PASS"
+      },
+      {
+        "name": "winexp_reject_wrong",
+        "result": "PASS"
+      },
+      {
+        "name": "winexp_reject_expired",
+        "result": "PASS"
+      },
+      {
+        "name": "winexp_reject_plain_http",
+        "result": "PASS"
+      },
+      {
+        "name": "raw_0",
+        "result": "PASS"
+      },
+      {
+        "name": "raw_1",
+        "result": "PASS"
+      },
+      {
+        "name": "raw_2",
+        "result": "PASS"
+      },
+      {
+        "name": "raw_3",
+        "result": "PASS"
+      },
+      {
+        "name": "raw_4",
+        "result": "PASS"
+      },
+      {
+        "name": "stored_labeldrop",
+        "result": "PASS"
+      },
+      {
+        "name": "perfmon_exact_cleanup",
+        "result": "PASS"
+      }
+    ]
   }
 }

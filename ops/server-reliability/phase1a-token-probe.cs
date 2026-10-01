@@ -14,6 +14,20 @@ public static class Phase1TokenProbe {
     if(!SetFileSecurity(path,4,bytes))throw new Win32Exception();
   }
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("advapi32.dll",SetLastError=true)] static extern bool OpenProcessToken(IntPtr process,uint access,out IntPtr token);
+  public static object ProcessIdentity(IntPtr process) {
+    IntPtr token=IntPtr.Zero;
+    try {
+      if(!OpenProcessToken(process,10,out token))throw new Win32Exception();
+      using(var identity=new WindowsIdentity(token)) {
+        var groups=new List<string>();foreach(var g in identity.Groups)groups.Add(g.Value);
+        var principal=new WindowsPrincipal(identity);
+        return new {identity=identity.Name,sid=identity.User.Value,groups=groups,
+          perfmonEnabled=principal.IsInRole(new SecurityIdentifier("S-1-5-32-558")),
+          administratorEnabled=principal.IsInRole(WindowsBuiltInRole.Administrator),isSystem=identity.IsSystem};
+      }
+    } finally {if(token!=IntPtr.Zero)CloseHandle(token);}
+  }
   [DllImport("advapi32.dll",SetLastError=true)] static extern bool CreateRestrictedToken(IntPtr token,uint flags,uint disabled,IntPtr disable,uint priv,IntPtr delete,uint count,IntPtr restrict,out IntPtr result);
   [StructLayout(LayoutKind.Sequential)] struct SidEntry {public IntPtr sid;public uint attributes;}
   static object Access(IntPtr token,string[] readPaths,string[] writePaths) {

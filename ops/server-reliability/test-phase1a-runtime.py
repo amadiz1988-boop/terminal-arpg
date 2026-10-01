@@ -11,7 +11,7 @@ def disabled_api_pass(path,code,body):
         except ValueError:return False
     return (path=='/-/reload' and code==403 and 'Lifecycle API is not enabled' in body) or (path=='/api/v1/write' and code==404 and 'remote write receiver needs to be enabled' in body)
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--execute',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--execute',action='store_true');parser.add_argument('--perfmon-authorization',choices=['909d6f34-6120-407f-b6e6-f70649b12a4e']);args=parser.parse_args()
     if not args.execute:print('{"result":"NOT_RUN","mode":"DRY_RUN"}');return
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes,serialization
@@ -19,7 +19,7 @@ def main():
     from cryptography.x509.oid import NameOID,ExtendedKeyUsageOID
     ident=uuid.uuid4().hex;run=BASE/('phase1a-'+ident);run.mkdir()
     subprocess.run(['icacls.exe',str(run),'/inheritance:r','/grant:r','*S-1-5-18:(OI)(CI)F','*S-1-5-32-544:(OI)(CI)F'],check=True,capture_output=True,timeout=10)
-    checks=[];report={'result':'NOT_RUN','root':str(run),'checks':checks,'base':'6442cdeea656f3248f364dd00f9c641ea7c623be','formalServicesInstalled':0,'testAcceleration':'NONE; real scrape interval30s','createdServices':[]}
+    checks=[];report={'result':'NOT_RUN','root':str(run),'checks':checks,'base':'0a9544436d00942a10083b225987f7b0176d5a14','authorization':args.perfmon_authorization,'formalServicesInstalled':0,'testAcceleration':'NONE; real scrape interval30s','createdServices':[]}
     def save(name,value):(run/name).write_text(json.dumps(value,indent=2)+'\n',encoding='utf-8')
     def check(name,ok,detail=None,hard=True):
         checks.append({'name':name,'result':'PASS' if ok else 'FAIL','detail':detail})
@@ -86,7 +86,7 @@ def main():
         for tag,value in [('id',r['name']),('name',r['name']),('description','G8L31 isolated real Phase1A test'),('executable',str(pathlib.Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe')),('arguments',subprocess.list2cmdline(['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',str(app/'phase1a-service-probe.ps1'),'-Spec',str(app/'probe-spec.json')])),('workingdirectory',r['root']),('startmode','Manual'),('stoptimeout','10 sec'),('logpath',str(pathlib.Path(r['root'])/'logs'))]:ET.SubElement(tree,tag).text=value
         envNode=ET.SubElement(tree,'env',{'name':'PSModulePath','value':str(pathlib.Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/Modules')})
         for file in ['phase1a-service-probe.ps1','phase1a-token-probe.cs']:shutil.copyfile(ROOT/'ops/server-reliability'/file,app/file)
-        spec={'binary':r['binary'],'flags':flags,'reads':[x['serverKey'] for x in roles]+[str(promApp/'prom-client.key')]+[str(x) for x in operator.glob('*.key')]+[r['config']], 'writes':[r['config']]+[str(pathlib.Path(r['root'])/part/'write-proof.txt') for part in ['app','data','logs']], 'output':str(pathlib.Path(r['root'])/'logs/service-token.json')}
+        spec={'binary':r['binary'],'flags':flags,'argumentString':subprocess.list2cmdline(flags),'payloadTokenOutput':str(pathlib.Path(r['root'])/'logs/payload-token.json'),'reads':[x['serverKey'] for x in roles]+[str(promApp/'prom-client.key')]+[str(x) for x in operator.glob('*.key')]+[r['config']], 'writes':[r['config']]+[str(pathlib.Path(r['root'])/part/'write-proof.txt') for part in ['app','data','logs']], 'output':str(pathlib.Path(r['root'])/'logs/service-token.json')}
         (app/'probe-spec.json').write_text(json.dumps(spec))
         account=ET.SubElement(tree,'serviceaccount')
         for tag,value in [('domain','NT SERVICE'),('user',r['name']),('allowservicelogon','false')]:ET.SubElement(account,tag).text=value
@@ -95,7 +95,7 @@ def main():
         ET.ElementTree(tree).write(app/'wrapper.xml',encoding='utf-8',xml_declaration=True)
         for folder in ['app','data','logs']:prepaths.extend(str(p) for p in (pathlib.Path(r['root'])/folder).iterdir() if p.is_file())
     prepaths.extend(str(p) for p in operator.iterdir())
-    manifest={'id':ident,'roles':roles,'ports':ports,'preimagePaths':prepaths,'promClientKey':str(promApp/'prom-client.key')};save('manifest.json',manifest)
+    manifest={'id':ident,'perfmonAuthorization':args.perfmon_authorization,'roles':roles,'ports':ports,'preimagePaths':prepaths,'promClientKey':str(promApp/'prom-client.key')};save('manifest.json',manifest)
     report['createdServices']=[r['name'] for r in roles];report['ports']=ports
     def context(kind):
         c=ssl.create_default_context(cafile=str(operator/'server-ca.pem'))
@@ -131,6 +131,9 @@ def main():
                 check(row['role']+'_payload',False,{'role':row['role'],'status':row['status']},hard=False)
                 if not row.get('probe'):continue
             p=row['probe'];allowed={r['serverKey'],r['config']}
+            if args.perfmon_authorization and row['role']=='winexp':
+                child=row.get('payloadToken',{});token=child.get('token',{})
+                check('exporter_actual_token_perfmon',child.get('pid')==row.get('pid') and token.get('sid')==row.get('payloadOwnerSid')==p['sid'] and token.get('perfmonEnabled') is True and token.get('isSystem') is False and token.get('administratorEnabled') is False and 'S-1-5-32-558' in token.get('groups',[]),child)
             if row['role']=='prom':allowed.add(manifest['promClientKey'])
             check(row['role']+'_token_and_acl',p['identity'].lower()==('NT SERVICE\\'+r['name']).lower() and (p['sid']==row.get('payloadOwnerSid') or row.get('status')=='PAYLOAD_ABSENT') and all(value==(path in allowed) for path,value in p['read'].items()) and all(value==('\\data\\' in path or '\\logs\\' in path) for path,value in p['write'].items()),p)
         check('ordinary_keys_and_configs_denied',not any(tokens['ordinary']['read'].values()) and not any(tokens['ordinary']['write'].values()))
@@ -149,9 +152,9 @@ def main():
             collectors=sorted(set(re.findall(r'^windows_exporter_collector_success\{collector="([^"]+)"\}',body,re.M)))
             failed=re.findall(r'^windows_exporter_collector_success\{collector="([^"]+)"\} 0(?:\.0)?$',body,re.M)
             processes=sorted(set(re.findall(r'process="([^"]+)"',body)));services=sorted(set(re.findall(r'^windows_service_info\{[^\n]*?name="([^"]+)"',body,re.M)))
-            row={'rawCmdlineLabels':len(vals),'nonemptyCmdlineValues':sum(bool(v) for v in vals),'collectors':collectors,'failed':failed,'processes':processes,'services':services,'samples':sum(bool(s) and not s.startswith('#') for s in body.splitlines())};scrapes.append(row)
-            save('raw-summary.json',scrapes)
-            check('raw_'+str(i),code==200 and not any(vals) and collectors==['cpu','logical_disk','memory','net','process','service'] and not failed and bool(processes) and all(re.fullmatch(r'(login-server|char-server|map-server|mysqld)(#[0-9]+)?',p) for p in processes) and all(re.fullmatch(r'GhostIsland(ROMariaDB|Observability(WindowsExporter|Blackbox|Prometheus|Grafana))',s) for s in services),row)
+            row={'rawCmdlineLabels':len(vals),'nonemptyCmdlineValues':sum(bool(v) for v in vals),'collectors':collectors,'failed':failed,'processes':processes,'processInstanceCount':len(re.findall(r'^windows_process_info\{',body,re.M)),'processSeriesCount':len(re.findall(r'^windows_process_[^ \n]+\{',body,re.M)),'services':services,'samples':sum(bool(s) and not s.startswith('#') for s in body.splitlines())};scrapes.append(row)
+            save('raw-summary.json',scrapes);report['rawScrapes']=scrapes
+            check('raw_'+str(i),code==200 and not any(vals) and collectors==['cpu','logical_disk','memory','net','process','service'] and not failed and row['processInstanceCount']>0 and bool(processes) and all(re.fullmatch(r'(login-server|char-server|map-server|mysqld)(#[0-9]+)?',p) for p in processes) and all(re.fullmatch(r'GhostIsland(ROMariaDB|Observability(WindowsExporter|Blackbox|Prometheus|Grafana))',s) for s in services),row)
         report['rawScrapes']=scrapes
         for name,target,module in [('login','127.0.0.1:6901','canonical_tcp'),('char','127.0.0.1:6122','canonical_tcp'),('map','127.0.0.1:5122','canonical_tcp'),('admin-health','http://127.0.0.1:8788/api/admin/server/status','admin_boundary_health')]:
             code,body=request('blackbox','/probe?'+urllib.parse.urlencode({'module':module,'target':target}),'prom');(run/('probe-'+name+'.prom')).write_text(body);check('blackbox_transport_'+name,code==200,{'probeSuccess':re.findall(r'^probe_success (.+)$',body,re.M)})
@@ -177,7 +180,12 @@ def main():
     except Exception as e:report['result']='FAIL';report['error']=str(e)
     finally:
         try:
-            if (run/'preimage.json').exists():ps('Cleanup');report['cleanup']=json.loads((run/'cleanup.json').read_text(encoding='utf-8-sig'))
+            if (run/'preimage.json').exists():
+                ps('Cleanup');report['cleanup']=json.loads((run/'cleanup.json').read_text(encoding='utf-8-sig'))
+                if args.perfmon_authorization:
+                    group=report['cleanup'].get('groupCleanup') or {}
+                    check('perfmon_exact_cleanup',group.get('exactRestored') is True and group.get('ownMembershipRemaining') is False and group.get('concurrentDrift') is False,group)
+                    report['groupEvidence']={part:json.loads((run/('group-'+part+'.json')).read_text(encoding='utf-8-sig')) for part in ['preimage','post-add','pre-remove','post-remove']}
         except Exception as e:report['result']='FAIL';report['cleanupError']=str(e)
         # Explicitly bounded new owned tree only; size metadata, no SQL or backup scan.
         report['tsdbBytes']=sum(p.stat().st_size for p in (pathlib.Path(by['prom']['root'])/'data').rglob('*') if p.is_file())

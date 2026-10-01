@@ -1,7 +1,7 @@
 {
   "schema": "phase1-artifact-admission-v1",
   "reviewDate": "2026-10-01",
-  "mode": "PHASE1A_CORE_RUNTIME_SECURITY_BLOCKED",
+  "mode": "PHASE1A_INSTALL_READY_REVIEW",
   "INSTALL_AUTHORIZED": false,
   "sourceCheckpoint": "bc265d94c10567b3bef480b9558da0f8c0364c75",
   "artifacts": [
@@ -221,10 +221,10 @@
     "GRAFANA_ANONYMOUS": "OFF",
     "ADMIN_BOUNDARY": "Existing Cloudflare Access Admin edge only; no reopened identity/header/JWT/Gmail mapping investigation",
     "EXPOSURE": "No direct Player/public ingress; approved routing verification pending",
-    "CURRENT_CHECK": "Isolated dummy token/ACL/rollback PASS; exporter mTLS PASS but raw cmdline label gate FAIL; blackbox/Grafana origin blocked. See scmSecurityAdmission."
+    "CURRENT_CHECK": "Phase1A exporter/Blackbox/Prometheus real service security PASS with exact six collectors, raw nonempty cmdline0 and four stored Windows series with cmdline label0; currentAdmission holds current proof. Grafana deferred Phase1B; formal installation NOT_AUTHORIZED."
   },
   "rollbackPlan": "One manifest of exact new artifacts/service names/config hashes. Before activation snapshot service/firewall/ACL inventory read-only. Roll back only admitted additions, preserve data and receipts, no Native/DB restart.",
-  "overall": "Phase1A blocked by exporter counter access; Blackbox direct mTLS and Prometheus isolated runtime pass; Grafana deferred Phase1B; backup HOLD does not block Phase1A",
+  "overall": "Phase1A isolated exporter/Blackbox/Prometheus gates PASS; Performance Monitor Users is the only additional exporter OS membership tested; install remains unauthorized; Grafana Phase1B and backup HOLD unchanged",
   "evidence": {
     "payload-verification.json": "1563e75221488fe6a5b73b8498045df0581edad03929f6bbc1de535709f65d5a",
     "isolated-compatibility.json": "f66909956172f3391c6bbb0f65f27ac489db48fca82146bdf49d33ee4d088f48",

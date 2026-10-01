@@ -1,15 +1,70 @@
 {
   "schema": "g8l31-phase1a-runtime-admission-v1",
-  "base": "6442cdeea656f3248f364dd00f9c641ea7c623be",
-  "at": "2026-10-01T03:17:31.056072+00:00",
-  "result": "BLOCKED_EXPORTER_PERF_COUNTER_ACCESS",
-  "phase1aInstallReady": false,
+  "base": "0a9544436d00942a10083b225987f7b0176d5a14",
+  "pcAuthorization": "909d6f34-6120-407f-b6e6-f70649b12a4e",
+  "at": "2026-10-01T03:37:29.301436+00:00",
+  "result": "PASS_PHASE1A_INSTALL_READY_REVIEW",
+  "phase1aInstallReady": true,
   "installAuthorized": false,
-  "grafana": "PHASE1B_DEFERRED",
-  "backup": "HOLD_USER_DECISION_PENDING",
-  "backupBlocksPhase1A": false,
-  "restore": "NOT_RUN",
-  "mainRun": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f",
+  "report": "docs/project-control/g8l31-perfmon-retest-return.md",
+  "historicalAdmission": {
+    "checkpoint": "0a9544436d00942a10083b225987f7b0176d5a14",
+    "priorTestServices": 24,
+    "result": "BLOCKED_EXPORTER_PERF_COUNTER_ACCESS",
+    "rawEvidencePreserved": true
+  },
+  "mainRun": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0",
+  "exporterMinimumPermission": "PERFORMANCE_MONITOR_USERS_ONLY_PASS",
+  "groupSid": "S-1-5-32-558",
+  "groupEvidence": {
+    "preimage": {
+      "memberCount": 0,
+      "sid": "S-1-5-32-558",
+      "name": "Performance Monitor Users",
+      "members": [],
+      "at": "2026-10-01T03:36:36.3783413Z"
+    },
+    "post-add": {
+      "memberCount": 1,
+      "sid": "S-1-5-32-558",
+      "name": "Performance Monitor Users",
+      "members": [
+        {
+          "sid": "S-1-5-80-373833912-3495100933-2501151834-1426357585-4013088958",
+          "name": "NT SERVICE\\GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0"
+        }
+      ],
+      "at": "2026-10-01T03:36:36.5073682Z"
+    },
+    "pre-remove": {
+      "memberCount": 1,
+      "sid": "S-1-5-32-558",
+      "name": "Performance Monitor Users",
+      "members": [
+        {
+          "sid": "S-1-5-80-373833912-3495100933-2501151834-1426357585-4013088958",
+          "name": "NT SERVICE\\GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0"
+        }
+      ],
+      "at": "2026-10-01T03:37:17.8603225Z"
+    },
+    "post-remove": {
+      "memberCount": 0,
+      "sid": "S-1-5-32-558",
+      "name": "Performance Monitor Users",
+      "members": [],
+      "at": "2026-10-01T03:37:17.8985331Z"
+    }
+  },
+  "groupCleanup": {
+    "ownMembershipRemaining": false,
+    "exactRestored": true,
+    "removedOnlyOwnSid": true,
+    "concurrentDrift": false,
+    "ownSid": "S-1-5-80-373833912-3495100933-2501151834-1426357585-4013088958"
+  },
+  "groupConcurrentDrift": false,
+  "groupExactRestored": true,
   "runtimeChecks": [
     {
       "name": "wrapper_identity",
@@ -36,8 +91,8 @@
       "result": "PASS"
     },
     {
-      "name": "winexp_payload",
-      "result": "FAIL"
+      "name": "exporter_actual_token_perfmon",
+      "result": "PASS"
     },
     {
       "name": "winexp_token_and_acl",
@@ -53,6 +108,22 @@
     },
     {
       "name": "ordinary_keys_and_configs_denied",
+      "result": "PASS"
+    },
+    {
+      "name": "winexp_reject_None",
+      "result": "PASS"
+    },
+    {
+      "name": "winexp_reject_wrong",
+      "result": "PASS"
+    },
+    {
+      "name": "winexp_reject_expired",
+      "result": "PASS"
+    },
+    {
+      "name": "winexp_reject_plain_http",
       "result": "PASS"
     },
     {
@@ -88,6 +159,26 @@
       "result": "PASS"
     },
     {
+      "name": "raw_0",
+      "result": "PASS"
+    },
+    {
+      "name": "raw_1",
+      "result": "PASS"
+    },
+    {
+      "name": "raw_2",
+      "result": "PASS"
+    },
+    {
+      "name": "raw_3",
+      "result": "PASS"
+    },
+    {
+      "name": "raw_4",
+      "result": "PASS"
+    },
+    {
       "name": "blackbox_transport_login",
       "result": "PASS"
     },
@@ -105,11 +196,11 @@
     },
     {
       "name": "stored_labeldrop",
-      "result": "FAIL"
+      "result": "PASS"
     },
     {
       "name": "five_transports_up",
-      "result": "FAIL"
+      "result": "PASS"
     },
     {
       "name": "runtime_flags",
@@ -134,17 +225,26 @@
     {
       "name": "loopback_listeners",
       "result": "PASS"
+    },
+    {
+      "name": "perfmon_exact_cleanup",
+      "result": "PASS"
     }
   ],
-  "sourceContractTests": 8,
-  "serviceTokenMethod": "Actual disposable SCM startup child primary token; real payload inherits primary token; running blackbox/Prom payload SID separately read through CIM; exporter exits before steady-state readback",
+  "sourceContractTests": {
+    "python": 8,
+    "powershellGroupSafety": 7
+  },
+  "serviceTokenMethod": "Service parent queries actual child primary token with QUERY|DUPLICATE; CIM payload SID corroborates; no privilege or token DACL edits",
   "serviceTokens": [
     {
       "role": "winexp",
-      "identity": "NT SERVICE\\GI_TEST_WINEXP_1d13392f8cbb47b58359401d62c9a82f",
-      "sid": "S-1-5-80-436580378-1971802758-2020951605-1096830270-2165609666",
+      "pid": 50992,
+      "identity": "NT SERVICE\\GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0",
+      "sid": "S-1-5-80-373833912-3495100933-2501151834-1426357585-4013088958",
       "groups": [
         "S-1-1-0",
+        "S-1-5-32-558",
         "S-1-5-32-545",
         "S-1-5-6",
         "S-1-2-1",
@@ -153,8 +253,28 @@
         "S-1-2-0",
         "S-1-5-80-0"
       ],
-      "payloadOwnerSid": null,
-      "status": "PAYLOAD_ABSENT",
+      "payloadOwnerSid": "S-1-5-80-373833912-3495100933-2501151834-1426357585-4013088958",
+      "payloadToken": {
+        "token": {
+          "identity": "NT SERVICE\\GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0",
+          "sid": "S-1-5-80-373833912-3495100933-2501151834-1426357585-4013088958",
+          "groups": [
+            "S-1-1-0",
+            "S-1-5-32-558",
+            "S-1-5-32-545",
+            "S-1-5-6",
+            "S-1-2-1",
+            "S-1-5-11",
+            "S-1-5-15",
+            "S-1-2-0",
+            "S-1-5-80-0"
+          ],
+          "perfmonEnabled": true,
+          "administratorEnabled": false,
+          "isSystem": false
+        },
+        "pid": 50992
+      },
       "reads": {
         "winexp\\app\\server.key": true,
         "blackbox\\app\\server.key": false,
@@ -174,8 +294,9 @@
     },
     {
       "role": "blackbox",
-      "identity": "NT SERVICE\\GI_TEST_BLACKBOX_1d13392f8cbb47b58359401d62c9a82f",
-      "sid": "S-1-5-80-382615266-3155930885-2938318403-1876912471-4221099248",
+      "pid": 19496,
+      "identity": "NT SERVICE\\GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0",
+      "sid": "S-1-5-80-2202889179-2488319200-1499648774-2868380885-865581669",
       "groups": [
         "S-1-1-0",
         "S-1-5-32-545",
@@ -186,8 +307,27 @@
         "S-1-2-0",
         "S-1-5-80-0"
       ],
-      "payloadOwnerSid": "S-1-5-80-382615266-3155930885-2938318403-1876912471-4221099248",
-      "status": "RUNNING",
+      "payloadOwnerSid": "S-1-5-80-2202889179-2488319200-1499648774-2868380885-865581669",
+      "payloadToken": {
+        "token": {
+          "identity": "NT SERVICE\\GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0",
+          "sid": "S-1-5-80-2202889179-2488319200-1499648774-2868380885-865581669",
+          "groups": [
+            "S-1-1-0",
+            "S-1-5-32-545",
+            "S-1-5-6",
+            "S-1-2-1",
+            "S-1-5-11",
+            "S-1-5-15",
+            "S-1-2-0",
+            "S-1-5-80-0"
+          ],
+          "perfmonEnabled": false,
+          "administratorEnabled": false,
+          "isSystem": false
+        },
+        "pid": 19496
+      },
       "reads": {
         "winexp\\app\\server.key": false,
         "blackbox\\app\\server.key": true,
@@ -207,8 +347,9 @@
     },
     {
       "role": "prom",
-      "identity": "NT SERVICE\\GI_TEST_PROM_1d13392f8cbb47b58359401d62c9a82f",
-      "sid": "S-1-5-80-3086566651-1484801268-3739512567-3978501301-4072626835",
+      "pid": 37012,
+      "identity": "NT SERVICE\\GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0",
+      "sid": "S-1-5-80-4288350302-377472406-3826846712-2389267362-2886248653",
       "groups": [
         "S-1-1-0",
         "S-1-5-32-545",
@@ -219,8 +360,27 @@
         "S-1-2-0",
         "S-1-5-80-0"
       ],
-      "payloadOwnerSid": "S-1-5-80-3086566651-1484801268-3739512567-3978501301-4072626835",
-      "status": "RUNNING",
+      "payloadOwnerSid": "S-1-5-80-4288350302-377472406-3826846712-2389267362-2886248653",
+      "payloadToken": {
+        "token": {
+          "identity": "NT SERVICE\\GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0",
+          "sid": "S-1-5-80-4288350302-377472406-3826846712-2389267362-2886248653",
+          "groups": [
+            "S-1-1-0",
+            "S-1-5-32-545",
+            "S-1-5-6",
+            "S-1-2-1",
+            "S-1-5-11",
+            "S-1-5-15",
+            "S-1-2-0",
+            "S-1-5-80-0"
+          ],
+          "perfmonEnabled": false,
+          "administratorEnabled": false,
+          "isSystem": false
+        },
+        "pid": 37012
+      },
       "reads": {
         "winexp\\app\\server.key": false,
         "blackbox\\app\\server.key": false,
@@ -239,399 +399,517 @@
       }
     }
   ],
-  "ordinaryRestrictedTokenAllKeyReadsAndConfigWritesDenied": true,
-  "rawCmdlineLabelCount": null,
-  "rawNonemptyCmdlineValues": null,
-  "storedWindowsSeries": 0,
-  "storedCmdlineLabelCount": null,
-  "windowsMetrics": "NOT_MEASURED_EXPORTER_FAILED_TO_START",
+  "rawScrapes": [
+    {
+      "rawCmdlineLabels": 4,
+      "nonemptyCmdlineValues": 0,
+      "collectors": [
+        "cpu",
+        "logical_disk",
+        "memory",
+        "net",
+        "process",
+        "service"
+      ],
+      "failed": [],
+      "processes": [
+        "char-server",
+        "login-server",
+        "map-server",
+        "mysqld"
+      ],
+      "processInstanceCount": 4,
+      "processSeriesCount": 88,
+      "services": [
+        "GhostIslandROMariaDB"
+      ],
+      "samples": 550
+    },
+    {
+      "rawCmdlineLabels": 4,
+      "nonemptyCmdlineValues": 0,
+      "collectors": [
+        "cpu",
+        "logical_disk",
+        "memory",
+        "net",
+        "process",
+        "service"
+      ],
+      "failed": [],
+      "processes": [
+        "char-server",
+        "login-server",
+        "map-server",
+        "mysqld"
+      ],
+      "processInstanceCount": 4,
+      "processSeriesCount": 88,
+      "services": [
+        "GhostIslandROMariaDB"
+      ],
+      "samples": 550
+    },
+    {
+      "rawCmdlineLabels": 4,
+      "nonemptyCmdlineValues": 0,
+      "collectors": [
+        "cpu",
+        "logical_disk",
+        "memory",
+        "net",
+        "process",
+        "service"
+      ],
+      "failed": [],
+      "processes": [
+        "char-server",
+        "login-server",
+        "map-server",
+        "mysqld"
+      ],
+      "processInstanceCount": 4,
+      "processSeriesCount": 88,
+      "services": [
+        "GhostIslandROMariaDB"
+      ],
+      "samples": 550
+    },
+    {
+      "rawCmdlineLabels": 4,
+      "nonemptyCmdlineValues": 0,
+      "collectors": [
+        "cpu",
+        "logical_disk",
+        "memory",
+        "net",
+        "process",
+        "service"
+      ],
+      "failed": [],
+      "processes": [
+        "char-server",
+        "login-server",
+        "map-server",
+        "mysqld"
+      ],
+      "processInstanceCount": 4,
+      "processSeriesCount": 88,
+      "services": [
+        "GhostIslandROMariaDB"
+      ],
+      "samples": 550
+    },
+    {
+      "rawCmdlineLabels": 4,
+      "nonemptyCmdlineValues": 0,
+      "collectors": [
+        "cpu",
+        "logical_disk",
+        "memory",
+        "net",
+        "process",
+        "service"
+      ],
+      "failed": [],
+      "processes": [
+        "char-server",
+        "login-server",
+        "map-server",
+        "mysqld"
+      ],
+      "processInstanceCount": 4,
+      "processSeriesCount": 88,
+      "services": [
+        "GhostIslandROMariaDB"
+      ],
+      "samples": 550
+    }
+  ],
+  "rawWindowsProcessInfoCount": 4,
+  "rawCmdlineLabelCount": 4,
+  "rawNonemptyCmdlineValues": 0,
+  "storedWindowsSeries": 4,
+  "storedCmdlineLabelCount": 0,
   "targets": [
     {
       "job": "admin-boundary-health",
       "health": "up",
       "lastError": "",
-      "scrapeUrl": "https://127.0.0.1:63657/probe?module=admin_boundary_health&target=http%3A%2F%2F127.0.0.1%3A8788%2Fapi%2Fadmin%2Fserver%2Fstatus"
+      "scrapeUrl": "https://127.0.0.1:57718/probe?module=admin_boundary_health&target=http%3A%2F%2F127.0.0.1%3A8788%2Fapi%2Fadmin%2Fserver%2Fstatus"
     },
     {
       "job": "canonical-char",
       "health": "up",
       "lastError": "",
-      "scrapeUrl": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A6122"
+      "scrapeUrl": "https://127.0.0.1:57718/probe?module=canonical_tcp&target=127.0.0.1%3A6122"
     },
     {
       "job": "canonical-login",
       "health": "up",
       "lastError": "",
-      "scrapeUrl": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A6901"
+      "scrapeUrl": "https://127.0.0.1:57718/probe?module=canonical_tcp&target=127.0.0.1%3A6901"
     },
     {
       "job": "canonical-map",
       "health": "up",
       "lastError": "",
-      "scrapeUrl": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A5122"
+      "scrapeUrl": "https://127.0.0.1:57718/probe?module=canonical_tcp&target=127.0.0.1%3A5122"
     },
     {
       "job": "windows",
-      "health": "down",
-      "lastError": "Get \"https://127.0.0.1:63656/metrics\": dial tcp 127.0.0.1:63656: connectex: No connection could be made because the target machine actively refused it.",
-      "scrapeUrl": "https://127.0.0.1:63656/metrics"
+      "health": "up",
+      "lastError": "",
+      "scrapeUrl": "https://127.0.0.1:57717/metrics"
     }
   ],
   "targetHealth": {
-    "canonical-char": "1",
     "canonical-login": "1",
     "canonical-map": "1",
-    "admin-boundary-health": "1"
+    "admin-boundary-health": "1",
+    "canonical-char": "1"
   },
+  "transportUpCount": 5,
+  "ordinaryRestrictedTokenAllKeyReadsAndConfigWritesDenied": true,
   "blackboxGatewayRequired": false,
   "caddy": "NOT_REQUIRED_PHASE1A",
   "resource": {
     "scope": "ISOLATED_BASELINE_WITH_TEST_LAUNCHER_OVERHEAD",
-    "seconds": 25.074185,
+    "seconds": 27.627938,
     "processes": [
       {
         "name": "wrapper.exe",
-        "pid": 33196,
+        "pid": 1040,
         "cpuSecondsDelta": 0.0,
         "oneCorePercent": 0.0,
-        "privateBytesFirst": 20168704,
+        "privateBytesFirst": 20176896,
+        "privateBytesLast": 20049920,
+        "writeTransferBytesDelta": 596
+      },
+      {
+        "name": "powershell.exe",
+        "pid": 42188,
+        "cpuSecondsDelta": 0.0,
+        "oneCorePercent": 0.0,
+        "privateBytesFirst": 81260544,
+        "privateBytesLast": 80744448,
+        "writeTransferBytesDelta": 8246
+      },
+      {
+        "name": "windows_exporter-0.31.8-amd64.exe",
+        "pid": 50992,
+        "cpuSecondsDelta": 0.453125,
+        "oneCorePercent": 1.6400970640660912,
+        "privateBytesFirst": 29622272,
+        "privateBytesLast": 36265984,
+        "writeTransferBytesDelta": 596
+      },
+      {
+        "name": "wrapper.exe",
+        "pid": 43888,
+        "cpuSecondsDelta": 0.0,
+        "oneCorePercent": 0.0,
+        "privateBytesFirst": 20172800,
         "privateBytesLast": 20070400,
         "writeTransferBytesDelta": 596
       },
       {
         "name": "powershell.exe",
-        "pid": 31772,
-        "cpuSecondsDelta": 0.0,
-        "oneCorePercent": 0.0,
-        "privateBytesFirst": 80523264,
-        "privateBytesLast": 80154624,
+        "pid": 19008,
+        "cpuSecondsDelta": 0.015625,
+        "oneCorePercent": 0.05655507117469281,
+        "privateBytesFirst": 81661952,
+        "privateBytesLast": 81121280,
         "writeTransferBytesDelta": 8246
       },
       {
         "name": "wrapper.exe",
-        "pid": 17068,
+        "pid": 54160,
         "cpuSecondsDelta": 0.0,
         "oneCorePercent": 0.0,
-        "privateBytesFirst": 20160512,
-        "privateBytesLast": 20078592,
+        "privateBytesFirst": 20197376,
+        "privateBytesLast": 20094976,
         "writeTransferBytesDelta": 872
       },
       {
         "name": "powershell.exe",
-        "pid": 11924,
+        "pid": 19536,
         "cpuSecondsDelta": 0.0,
         "oneCorePercent": 0.0,
-        "privateBytesFirst": 80658432,
-        "privateBytesLast": 80166912,
+        "privateBytesFirst": 81301504,
+        "privateBytesLast": 80826368,
         "writeTransferBytesDelta": 8246
       },
       {
         "name": "blackbox_exporter.exe",
-        "pid": 15204,
-        "cpuSecondsDelta": 0.0,
-        "oneCorePercent": 0.0,
-        "privateBytesFirst": 17424384,
-        "privateBytesLast": 24637440,
+        "pid": 19496,
+        "cpuSecondsDelta": 0.015625,
+        "oneCorePercent": 0.05655507117469281,
+        "privateBytesFirst": 17756160,
+        "privateBytesLast": 24150016,
         "writeTransferBytesDelta": 596
       },
       {
         "name": "prometheus.exe",
-        "pid": 17336,
-        "cpuSecondsDelta": 0.0625,
-        "oneCorePercent": 0.24926034485268414,
-        "privateBytesFirst": 94769152,
-        "privateBytesLast": 82550784,
-        "writeTransferBytesDelta": 3235
+        "pid": 37012,
+        "cpuSecondsDelta": 0.078125,
+        "oneCorePercent": 0.28277535587346403,
+        "privateBytesFirst": 84025344,
+        "privateBytesLast": 84271104,
+        "writeTransferBytesDelta": 16076
       }
     ],
-    "diskPhysicalWrites": "NOT_MEASURED; WriteTransferCount is process I/O, not physical-disk bytes",
-    "network": [
-      {
-        "name": "Wi-Fi",
-        "receivedDelta": 0,
-        "sentDelta": 0
-      },
-      {
-        "name": "Ethernet",
-        "receivedDelta": 884131,
-        "sentDelta": 1057603
-      }
-    ],
-    "networkScope": "HOST_SHARED_ADAPTER_COUNTERS; excludes loopback; no per-process byte attribution",
+    "writeTransferLimit": "Process I/O counter, not physical disk bytes",
     "tsdbLogicalFirstBytes": 20010,
     "tsdbLogicalAfterStopBytes": 52778,
     "tsdbLogicalDeltaBytes": 32768,
-    "exporterSteadyState": "NOT_MEASURED"
+    "perProcessNetworkBytes": "NOT_MEASURED; existing snapshots retained, no global tracing added"
   },
-  "runs": [
-    {
-      "root": "phase1a-1d13392f8cbb47b58359401d62c9a82f",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    },
-    {
-      "root": "phase1a-2cb22434016b450ea9314c8aae0935c2",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    },
-    {
-      "root": "phase1a-5290d9d2b563469b8b55def4fe440179",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    },
-    {
-      "root": "phase1a-cff05d3ffdda4b5c811db8e4c84b0209",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    },
-    {
-      "root": "phase1a-de310cdf48bf4eda8c8c474dd8318352",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    },
-    {
-      "root": "phase1a-e1925575fa59411a9e6eb75790c05298",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    },
-    {
-      "root": "phase1a-e1ef73a1d0224020be2675408209f6a9",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    },
-    {
-      "root": "phase1a-e6c4a26f07bf44e7ac7cb71c359b8197",
-      "services": 3,
-      "aclExact": true,
-      "queryAbsent": true,
-      "processes": 0,
-      "ports": 0
-    }
-  ],
-  "testServicesCreated": 24,
+  "testServicesCreated": 3,
   "testServicesRemaining": 0,
-  "formalServicesInstalled": 0,
-  "cleanup": "ALL_1060_NO_PID_NO_PORT_EXACT_ACL",
-  "closeout": {
-    "testProcesses": [],
-    "services": [],
-    "performanceMonitorGroup": {
-      "Name": "Performance Monitor Users",
-      "SID": {
-        "BinaryLength": 16,
-        "AccountDomainSid": null,
-        "Value": "S-1-5-32-558"
-      }
+  "testProcessesRemaining": 0,
+  "portResidual": 0,
+  "scmResidual": 0,
+  "groupOwnMembershipRemaining": 0,
+  "aclRollback": "PASS_EXACT_PREIMAGE",
+  "cleanup": {
+    "eventSources": [],
+    "ports": [],
+    "firewall": [],
+    "groupCleanup": {
+      "ownMembershipRemaining": false,
+      "exactRestored": true,
+      "removedOnlyOwnSid": true,
+      "concurrentDrift": false,
+      "ownSid": "S-1-5-80-373833912-3495100933-2501151834-1426357585-4013088958"
     },
+    "queries": [
+      {
+        "output": "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\n\nThe specified service does not exist as an installed service.\n",
+        "op": "query",
+        "name": "GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0",
+        "exit": 1060
+      },
+      {
+        "output": "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\n\nThe specified service does not exist as an installed service.\n",
+        "op": "query",
+        "name": "GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0",
+        "exit": 1060
+      },
+      {
+        "output": "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\n\nThe specified service does not exist as an installed service.\n",
+        "op": "query",
+        "name": "GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0",
+        "exit": 1060
+      }
+    ],
+    "at": "2026-10-01T03:37:25.9774589Z",
+    "commands": [
+      {
+        "output": "2026-10-01 11:37:17,240 INFO  - Stopping service 'GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0)'...\n2026-10-01 11:37:17,509 INFO  - Service 'GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0)' stopped successfully.",
+        "exit": 0,
+        "action": "stopwait",
+        "role": "winexp"
+      },
+      {
+        "output": "2026-10-01 11:37:18,015 INFO  - Uninstalling service 'GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0)'...\n2026-10-01 11:37:18,017 INFO  - Service 'GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_WINEXP_3e58fddfa0924d7bbbfeef4f785f11e0)' was uninstalled successfully.",
+        "exit": 0,
+        "action": "uninstall",
+        "role": "winexp"
+      },
+      {
+        "output": "2026-10-01 11:37:18,962 INFO  - Stopping service 'GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0)'...\n2026-10-01 11:37:23,936 INFO  - Service 'GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0)' stopped successfully.",
+        "exit": 0,
+        "action": "stopwait",
+        "role": "prom"
+      },
+      {
+        "output": "2026-10-01 11:37:24,056 INFO  - Uninstalling service 'GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0)'...\n2026-10-01 11:37:24,058 INFO  - Service 'GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_PROM_3e58fddfa0924d7bbbfeef4f785f11e0)' was uninstalled successfully.",
+        "exit": 0,
+        "action": "uninstall",
+        "role": "prom"
+      },
+      {
+        "output": "2026-10-01 11:37:24,887 INFO  - Stopping service 'GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0)'...\n2026-10-01 11:37:25,148 INFO  - Service 'GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0)' stopped successfully.",
+        "exit": 0,
+        "action": "stopwait",
+        "role": "blackbox"
+      },
+      {
+        "output": "2026-10-01 11:37:25,255 INFO  - Uninstalling service 'GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0)'...\n2026-10-01 11:37:25,257 INFO  - Service 'GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0 (GI_TEST_BLACKBOX_3e58fddfa0924d7bbbfeef4f785f11e0)' was uninstalled successfully.",
+        "exit": 0,
+        "action": "uninstall",
+        "role": "blackbox"
+      }
+    ],
+    "aclExact": true,
+    "usersUnchanged": true,
+    "tasks": [],
+    "processes": []
+  },
+  "closeout": {
     "formalRootExists": false,
-    "CFreeGiB": 222.99948120117188,
+    "ports": [],
     "productionStateHash": "0BCD0A1E0C227BD1C9E532D79ABCA149259DE031A3923A107D1083D8CCBD788C",
+    "services": [],
+    "at": "2026-10-01T03:38:21.2021960Z",
+    "CFreeGiB": 222.57133865356445,
     "native": [
       {
         "Name": "mysqld.exe",
         "ProcessId": 22792,
-        "CreationDate": "2026-09-11T11:00:03.200683+08:00",
-        "ExecutablePath": "C:\\Program Files\\MariaDB 12.3\\bin\\mysqld.exe"
+        "CreationDate": "2026-09-11T11:00:03.200683+08:00"
       },
       {
         "Name": "login-server.exe",
         "ProcessId": 13824,
-        "CreationDate": "2026-09-29T20:02:36.370048+08:00",
-        "ExecutablePath": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\rathena\\login-server.exe"
+        "CreationDate": "2026-09-29T20:02:36.370048+08:00"
       },
       {
         "Name": "char-server.exe",
         "ProcessId": 34348,
-        "CreationDate": "2026-09-29T20:02:38.424699+08:00",
-        "ExecutablePath": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\rathena\\char-server.exe"
+        "CreationDate": "2026-09-29T20:02:38.424699+08:00"
       },
       {
         "Name": "map-server.exe",
         "ProcessId": 24776,
-        "CreationDate": "2026-09-29T20:02:41.598384+08:00",
-        "ExecutablePath": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\rathena\\map-server.exe"
+        "CreationDate": "2026-09-29T20:02:41.598384+08:00"
       }
     ],
-    "CFreePercent": 23.397601918925943,
-    "openkore": [],
-    "at": "2026-10-01T03:18:22.5943439Z",
-    "performanceMonitorMembers": [],
-    "ports": []
+    "groupMembers": [],
+    "processes": [],
+    "openkore": []
   },
-  "evidence": [
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\result.json",
-      "sha256": "472bbfe20458e8321d76efa2daa73d9dca7c8d84bc255a6c45a08e63d924a2df"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\manifest.json",
-      "sha256": "ec35229c4f36262832278a0d26ef95d6cbc04095e9a3ea192e60779c06825d01"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\preimage.json",
-      "sha256": "98d92cf5e94748ca6c4e68b5a2ac9a4117a491d659e3a21aca3ef33846723502"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\installed.json",
-      "sha256": "24e1156ea4f97659f0e195a2018819b533e5f0b3fe675d433488b77d05e78f80"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\token-probes.json",
-      "sha256": "b0a69f7950260afc7d5a17fdcc2b404cdbdfa63559063410efd06f5dd282729c"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\resource-snapshots.json",
-      "sha256": "e83b4de7a491a8bbb4f2e663f6675dd677939ba0e462489f1a37e4f626b4d5ef"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\runtime-flags.json",
-      "sha256": "f4a05b45c6719dd60a984f456fa1f1754e9a48b778759bc9cdea83fdd0c8316c"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\runtime-config.yml",
-      "sha256": "b8d0999395d1740795630345f4f7f44f864314af83deac5d38e91c0cdf251dcd"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\targets.json",
-      "sha256": "3eec497dde8a78c372a8fd96d3422a1062eac104799ce6d3c850fce87976d3cd"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\target-health.json",
-      "sha256": "3fc91adefadcd1864c5ebc9c5c90d36793ad10a142f247ff97be24eb9fd9b710"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\stored-series.json",
-      "sha256": "4ab7031a341535ee01ea996e1d508dc95a98eaa3c782df12130038fdaad1d287"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\cleanup.json",
-      "sha256": "52f749bff2b80c8a93496e770e71751dbfc479d67af269c743a3ca3dcfa10e50"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\winexp\\logs\\wrapper.err.log",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\preimage.json",
-      "sha256": "98d92cf5e94748ca6c4e68b5a2ac9a4117a491d659e3a21aca3ef33846723502"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\installed.json",
-      "sha256": "24e1156ea4f97659f0e195a2018819b533e5f0b3fe675d433488b77d05e78f80"
-    },
-    {
-      "path": ".local\\observability\\phase1a-1d13392f8cbb47b58359401d62c9a82f\\cleanup.json",
-      "sha256": "52f749bff2b80c8a93496e770e71751dbfc479d67af269c743a3ca3dcfa10e50"
-    },
-    {
-      "path": ".local\\observability\\phase1a-2cb22434016b450ea9314c8aae0935c2\\preimage.json",
-      "sha256": "7fcc7863a92f7cedac8705e800c02eb43ac4ce40c1cd9067a55964f2cd0e5d03"
-    },
-    {
-      "path": ".local\\observability\\phase1a-2cb22434016b450ea9314c8aae0935c2\\installed.json",
-      "sha256": "71be2d6790e1845fe5064973d569aa84e4bd201b1ab25d1b06ea684717a1cd0d"
-    },
-    {
-      "path": ".local\\observability\\phase1a-2cb22434016b450ea9314c8aae0935c2\\cleanup.json",
-      "sha256": "5697ea7007e10184818b29948ead1099aa6e40bc910e34f8135fb8ef363cde87"
-    },
-    {
-      "path": ".local\\observability\\phase1a-5290d9d2b563469b8b55def4fe440179\\preimage.json",
-      "sha256": "fafcd6f7a7c252e306407dfb04a18652e552ebafbe225b1f6f984c897a2ec766"
-    },
-    {
-      "path": ".local\\observability\\phase1a-5290d9d2b563469b8b55def4fe440179\\installed.json",
-      "sha256": "c096ed5f69df5be698dde457998617199eb88f2a1242cfcdce83a96d2e731e9f"
-    },
-    {
-      "path": ".local\\observability\\phase1a-5290d9d2b563469b8b55def4fe440179\\cleanup.json",
-      "sha256": "d93a720883721193f8d096a9ac4a9e05e7232fd62d48cc2acd0c9c78bde1cbb8"
-    },
-    {
-      "path": ".local\\observability\\phase1a-cff05d3ffdda4b5c811db8e4c84b0209\\preimage.json",
-      "sha256": "248fb52e1922dcaa66aa0b256b556de2b32b20abf050a915c77f5fe0eb5abd28"
-    },
-    {
-      "path": ".local\\observability\\phase1a-cff05d3ffdda4b5c811db8e4c84b0209\\installed.json",
-      "sha256": "4e7a3affa44973baeb86c55e8945f77740625bbfd4289cbbedb5e81706e1d360"
-    },
-    {
-      "path": ".local\\observability\\phase1a-cff05d3ffdda4b5c811db8e4c84b0209\\cleanup.json",
-      "sha256": "4f97fc1d0c636e991765160bd90873bcb2cadecdd283db00501c91c9261407ce"
-    },
-    {
-      "path": ".local\\observability\\phase1a-de310cdf48bf4eda8c8c474dd8318352\\preimage.json",
-      "sha256": "6675981ecb9a39ef569bcb36be82ce512870376436e192e30e209835aacb7f78"
-    },
-    {
-      "path": ".local\\observability\\phase1a-de310cdf48bf4eda8c8c474dd8318352\\installed.json",
-      "sha256": "6d408ab7b64121604a1f378bd3c7e07505cbb606d9c7ccb5777dbf01d479bad6"
-    },
-    {
-      "path": ".local\\observability\\phase1a-de310cdf48bf4eda8c8c474dd8318352\\cleanup.json",
-      "sha256": "65ccc63d0502467a47ae4d9ed2be2d30f26871c23ebac9ad688233cac33fe0ca"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e1925575fa59411a9e6eb75790c05298\\preimage.json",
-      "sha256": "06d99a836381236d1c6281c936e63189c6b4ac424cf29ff5e9c1d76e3bba56b5"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e1925575fa59411a9e6eb75790c05298\\installed.json",
-      "sha256": "fa9c7334fdb947ed77d0f545bc35537092eb5201a12bee69df331be892e83dc7"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e1925575fa59411a9e6eb75790c05298\\cleanup.json",
-      "sha256": "49d511ea8557dbdac3d0281181949bf5b7f0fc3c022b58ea8a4c49925c00bf8b"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e1ef73a1d0224020be2675408209f6a9\\preimage.json",
-      "sha256": "8835e98827092044b0f33de77feb8d58d832bac05e3bd1bc91bf022bbfd2015d"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e1ef73a1d0224020be2675408209f6a9\\installed.json",
-      "sha256": "6ef163928cf80b25ffd20308d66f2091abe2b5db47a0d3eb5e65203196356a91"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e1ef73a1d0224020be2675408209f6a9\\cleanup.json",
-      "sha256": "0f1f6e2d35fd4b4aef962490252703dc68d9a7c36769bb84441967277b029d9c"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e6c4a26f07bf44e7ac7cb71c359b8197\\preimage.json",
-      "sha256": "5163729c69bedb4ee199c487ac34221406c8f864e7ee3dcdbdac281e5b03c038"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e6c4a26f07bf44e7ac7cb71c359b8197\\installed.json",
-      "sha256": "3db9262354040aa08a2509839056d53fda89becc54e46d1f782075ac1f5a7b14"
-    },
-    {
-      "path": ".local\\observability\\phase1a-e6c4a26f07bf44e7ac7cb71c359b8197\\cleanup.json",
-      "sha256": "fdd677e9e18e537ca5ab4d4ead6f3a7bc4108c8899f466584e8afabfb2f9afa2"
-    }
-  ],
+  "formalServicesInstalled": 0,
   "productionMutation": false,
   "nativeRestart": false,
   "dbRestart": false,
-  "ready": false,
-  "done": false
+  "grafana": "PHASE1B_DEFERRED",
+  "backup": "HOLD",
+  "restore": "NOT_RUN",
+  "backupBlocksPhase1A": false,
+  "phase1aReviewReady": true,
+  "done": false,
+  "evidence": [
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\result.json",
+      "sha256": "791eb911e8c7da5861502eeed9aea92e0fb976749a4e7971abb65134cd8b6d87"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\manifest.json",
+      "sha256": "79c2efa8236b3a5d4085bb0d810895e1d79da21c8fbd67f3aa48e3503489e01c"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\installed.json",
+      "sha256": "9c1ecbaeb34ab5192671a38c137947d3ed797a3074749d9c1fc6a5e3505d3092"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\preimage.json",
+      "sha256": "30dda7cf7084f1f8b4802a9bb92e0eff6f0aa87c16f7a610c7479c87e3e76d15"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\exporter-before-group.json",
+      "sha256": "8e077eb993473d90d606b82d52a388eac4c1148172abe2fdff894b021a529d9f"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\exporter-start.json",
+      "sha256": "5a28a3092487e563f7aaa425a9e2c9eb0d4b0112fd238a6bc0fc53457757e71d"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\group-preimage.json",
+      "sha256": "1b20270d9c9ce25ed3959a0530bafb406de4225b2e3f84d19086baedabd48a17"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\group-add-intent.json",
+      "sha256": "3bb11190a3cd33498c0db86e2124f1be4720fe61a75ee2df2692b279fa9d9576"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\group-post-add.json",
+      "sha256": "a0594efcdd370532691aff778a54e41bafbc3163fe5d7b112a6be0c323707389"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\group-pre-remove.json",
+      "sha256": "c1f41a9a397deac0f0d53994914ed9b0f25f932f88dcaaaef44590cf321de5ba"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\group-post-remove.json",
+      "sha256": "0e8d22904465edfe386d903ed76be3033851d2bce5875b070c23a45bb121d5a0"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\group-cleanup.json",
+      "sha256": "f383fcd4db201c29825446ed9e012741a40061f3ad8db76199b38abaa8101d71"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\token-probes.json",
+      "sha256": "e309aafc1132ce4cb83e40d3a2d949bae1ede3799473ca0331d4b7ec2a9f399e"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\raw-summary.json",
+      "sha256": "4577483fe66f4a0d2380112e06f59c5fc61e5e54659ad5e4c5dc40506b760f34"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\stored-series.json",
+      "sha256": "adcc98092193877ae54d0324dc3d2a8f2e3e5af29b23de3e8966cd5b528b8731"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\targets.json",
+      "sha256": "ca5d01d3283331b5a697d39fcc349ae4c6d2e035092f8b2ec2a77c8dce3dbfdc"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\target-health.json",
+      "sha256": "68bab89fe556e0af9adc8835e62ab21d9f856bcdd43a005ee3f92b2c48098118"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\runtime-flags.json",
+      "sha256": "85f02d3bb1850bc1b12022e3266b9e82a0cad10e8c7a1605d973dc48972efda2"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\runtime-config.yml",
+      "sha256": "011d3e6d47ed06333634e6b5aa2dc43f0c670f0765cb588869c188111e1e2b64"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\resource-snapshots.json",
+      "sha256": "65b35019e06fd7bc2e19e2c28ccc2e4bb022d9c4efe03f43578904764e922c36"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\cleanup.json",
+      "sha256": "07aea43d381146372801fc346baaba88265ea2180226a1d245437925a26096ee"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\closeout.json",
+      "sha256": "da3d7ee3049d2da0b93608845a711739b26e8fb56746c4ec6fd826f089b48ea7"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\winexp\\logs\\payload-token.json",
+      "sha256": "25030d847acd9b36305e1dc1c9550ee0c8ff7a2081782e8d1da4f0083c16ab5d"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\winexp\\logs\\service-token.json",
+      "sha256": "8a406b07d90f311a3be85a1e72c819deab6368bedbd0208e68b13f74f8644078"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\winexp\\logs\\wrapper.err.log",
+      "sha256": "22b085b0dc910a56a8e5db9f09d70edc0f56a3e57e92de82ecfb02deee21c09e"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\raw-0.prom",
+      "sha256": "f523d0046cc29875ffbe0ee78872fded0fcf50ae13c66174ab6f992e39a31d0d"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\raw-1.prom",
+      "sha256": "7423376c94530ad5a654b4bf22a738c05909be0c2b369396302ef6753f5e5a31"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\raw-2.prom",
+      "sha256": "9bce7f2ab20d035f147ef1116ab86a2fb2b593253411874a5d5ad53af4df6a69"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\raw-3.prom",
+      "sha256": "f32f71ae46fd211c106242a475e93780c19f0955214ba0e26be766a42034cd25"
+    },
+    {
+      "path": ".local\\observability\\phase1a-3e58fddfa0924d7bbbfeef4f785f11e0\\raw-4.prom",
+      "sha256": "54b5d3e868927e2bdb9a25a1f49fa666f9240ef957fbebcc8d2ac7e31583ce27"
+    }
+  ]
 }

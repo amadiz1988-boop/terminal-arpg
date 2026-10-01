@@ -23,7 +23,7 @@
   "tools": [
     {
       "id": "observability-phase1a-runtime",
-      "status": "PARTIAL",
+      "status": "READY",
       "path": "ops/server-reliability/test-phase1a-runtime.py",
       "layers": [
         "RUNTIME_HEALTH",
@@ -37,9 +37,9 @@
         "isolated-tsdb-resources",
         "scm-exact-cleanup"
       ],
-      "command": "python -B ops/server-reliability/test-phase1a-runtime.py --execute",
-      "test": "python -B ops/server-reliability/test-phase1a-contract.py",
-      "limits": "Default dry-run. Explicit unique disposable-service authorization required. Real binaries under NT SERVICE with temporary startup token probe. No group/registry/firewall/trust-store/global policy edits. Exporter counter access is blocked; empty stored series never pass. Isolated resource counters are not Production projections.",
+      "command": "python -B ops/server-reliability/test-phase1a-runtime.py --execute --perfmon-authorization 909d6f34-6120-407f-b6e6-f70649b12a4e",
+      "test": "python -B ops/server-reliability/test-phase1a-contract.py; powershell.exe -NoProfile -File ops/server-reliability/test-phase1a-group.ps1",
+      "limits": "Default dry-run. Requires current explicit disposable SCM authorization. Optional named authorization permits only this run exporter SID in Performance Monitor Users. Four fresh membership receipts; cleanup removes only own SID, flags foreign drift, then uninstalls. No other groups/LSA/registry/firewall/trust-store/global-policy changes. Actual child token and nonempty TSDB readback verified. Isolated resource counters are not Production forecasts.",
       "gapIds": [
         "GAP-G8L31-PHASE1A-RUNTIME"
       ]
