@@ -22,14 +22,25 @@
   ],
   "tools": [
     {
+      "id": "pa-source-release-validation-v1",
+      "status": "PARTIAL",
+      "path": "scripts/lib/player-scenario/pa-runtime/release-build.mjs",
+      "layers": ["NATIVE_ACCEPT", "RATHENA_AUTHORITY"],
+      "covers": ["native-clean-release-compile-link", "native-source-binary-receipt"],
+      "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-release-x64.test-spec.json --observe --out <new-directory>",
+      "test": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-durable-regression.test-spec.json --observe --out <new-directory>",
+      "limits": "Explicit source build validation only. G97 component launches one MSBuild for a clean canonical Native SHA; no game service or deployment. Polling deadlines never kill the compiler. Receipt is nondeployable while identity is unbound. Default executor invocation remains dry-run.",
+      "gapIds": ["GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE"]
+    },
+    {
       "id": "pa-native-source-contract-v1",
       "status": "PARTIAL",
       "path": "scripts/test-pa-native-source.mjs",
       "layers": ["PA_STATE", "NATIVE_ACCEPT", "RATHENA_AUTHORITY", "RECONCILE"],
-      "covers": ["native-first-cycle-producer-contract", "unbound-fixture-admission", "preimage-cleanup-contract", "native-trace-ingestion"],
+      "covers": ["native-first-cycle-producer-contract", "unbound-fixture-admission", "preimage-cleanup-contract", "native-trace-ingestion", "durable-journal-recovery", "monotonic-inventory-restore"],
       "command": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-native-source.test-spec.json --observe --out <new-directory>",
       "test": "node scripts/unified-test-executor.mjs --spec specs/unified-test/pa-native-ack-regression.test-spec.json --observe --out <new-directory>",
-      "limits": "Offline extracted Native compilation with synthetic identity only; canonical Native source root required. No full Release build, live fixture, durable Native restore or gameplay evidence. PA_RUNTIME ingest-native-decision preserves Native fields and never upgrades file replay above L3. Exact production binding remains absent.",
+      "limits": "Offline extracted Native compilation plus actual journal file I/O and interruption hooks, with world-state doubles. Canonical Native source required. Live restore, DB persistence and gameplay remain unverified. PA_RUNTIME ingest-native-decision preserves Native fields and never upgrades file replay above L3. Exact production binding remains absent.",
       "gapIds": ["GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE", "GAP-G8L93-SUPPLY-FIRST-CYCLE-TRACE"]
     },
     {
@@ -421,7 +432,7 @@
       ],
       "requiredTool": "An admitted dedicated Native fixture and authenticated Admin adapter for capture, prepare, independent readback and baseline restore. Existing TEST_PLAYER fixtures cannot grant this identity. Wire the CLI only after admission exists.",
       "closedBy": [],
-      "note": "2026-10-01 PC bounded authority ACK received. Native b5b619f source has exact admission/preimage coordinator tests but no real identity instantiation or rAthena journal/restore callbacks. Both PA profiles reject. Full fixture remains OPEN; see pa-runtime-fixture-ack-status.md."
+      "note": "2026-10-01 PC bounded authority ACK received. Native source now wires durable journal and existing rAthena restore callbacks; full live restoration remains unverified. Exact identity is unbound, so both PA profiles reject before journal I/O. See pa-durable-release-status.md."
     },
     {
       "id": "GAP-G8L93-SUPPLY-FIRST-CYCLE-TRACE",

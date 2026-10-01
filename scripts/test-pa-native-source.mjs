@@ -5,9 +5,12 @@ import { resolve,join } from 'node:path';
 import { createHash } from 'node:crypto';
 const root='C:/Users/Administrator/source/ghost-island-rathena';
 const out=resolve('.local/g8l93-native-source-tests/'+Date.now());await mkdir(out,{recursive:true});
-const files=['src/map/persistent_agent.cpp','src/map/m1_acceptance_fixture.hpp','tools/pa-command-contract/test-pa-autofarm-fixture.py','tools/pa-command-contract/test-pa-autofarm-fixture.cpp'];
+const files=['src/map/persistent_agent.cpp','src/map/m1_acceptance_fixture.hpp','src/map/pa_autofarm_journal.hpp','tools/pa-command-contract/test-pa-durable-fixture.cpp','tools/pa-command-contract/test-pa-autofarm-fixture.py','tools/pa-command-contract/test-pa-autofarm-fixture.cpp'];
 const hashes=async()=>Object.fromEntries(await Promise.all(files.map(async p=>[p,createHash('sha256').update(await readFile(join(root,p))).digest('hex')])));
 const before=await hashes();
+const contractOutput=execFileSync('powershell',['-NoProfile','-File',join(root,'tools/pa-command-contract/build-and-test-pa-contract.ps1')],{cwd:root,windowsHide:true,encoding:'utf8',timeout:25000,maxBuffer:1024*1024});
+await writeFile(join(out,'command-contract.stdout.txt'),contractOutput);
+console.log(contractOutput.trim().split(/\r?\n/).slice(-1).join('\n'));
 for(const [name,script] of [['autofarm','test-pa-autofarm-fixture.py'],['refine','test-refine-fixture.py']]) {
   const stdout=execFileSync('python',[join(root,'tools/pa-command-contract',script),'--output',join(out,name)],{cwd:root,windowsHide:true,encoding:'utf8',timeout:25000,maxBuffer:1024*1024});
   console.log(stdout);

@@ -9,6 +9,11 @@ import { sourceClosure } from './evidence.mjs';
 const exec=promisify(execFile);
 export const LEGACY_SOURCE_TESTS=Object.freeze({
   'pa-native-source':'scripts/test-pa-native-source.mjs',
+  'pa-release-step':'scripts/test-pa-release-step.mjs',
+  'pa-release-receipt':'scripts/test-pa-release-receipt.mjs',
+  'pa-supply-trigger':'scripts/test-auto-farm-supply-trigger.mjs',
+  'pa-supply-matrix':'scripts/test-auto-farm-supply-matrix.mjs',
+  'pa-farm-validation':'scripts/test-auto-farm-validation.mjs',
   'pa-runtime-source':'scripts/test-pa-runtime-verification.mjs',
   'pa-live-readback-source':'scripts/test-pa-live-readback.mjs',
   'pa-registration-source':'scripts/test-pa-registration-result.mjs',

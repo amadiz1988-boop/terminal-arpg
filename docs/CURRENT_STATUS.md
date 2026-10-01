@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-10-01 G8L-93 durable fixture / clean Release validation
+
+- [Source、journal 與 Release 收據](project-control/pa-durable-release-status.md)：Native `2c111748fcfcc5739ecf1962f1417aa2ccb0ebc1` 已推送，完整 Rebuild Release x64 compile/link PASS；production binding 仍為空。
+- Journal 使用真實檔案 I/O、中斷 hook 與 world doubles 驗證。Native restore 已接既有 primitive；真實還原、DB 持久化、Supply A–F、Browser、soak 均未驗收。
+- `DEPLOYABLE = NO`。等待 formatter 正式 deploy receipt / health PASS 才能續正常 provisioning。本輪無 Production mutation、lease、restart 或註冊重送。
+
+
 ## 2026-10-01 G8L-93 bounded fixture ACK source
 
 - [本輪 source checkpoint 與限制](project-control/pa-runtime-fixture-ack-status.md)：Native first-cycle observer、exact admission／preimage coordinator 及 G8L97 ingestion 串接已完成離線測試；Native source `b5b619f911b9d05602e923345df050c307f6e745` 已推送。

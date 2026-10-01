@@ -1,0 +1,528 @@
+{
+  "SPEC_SCHEMA": "ghost-island.test-spec.v1",
+  "TEST_ID": "pa-clean-release-x64",
+  "FEATURE": "Clean Native Release x64 source-only validation; no deployment",
+  "PRECONDITIONS": [],
+  "TEST_IDENTITY": {
+    "role": "TOOL_FIXTURE"
+  },
+  "FIXTURE_PROFILE": null,
+  "START_STATE": {},
+  "ACTIONS": [
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_0",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_1",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_2",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_3",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_4",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_5",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_6",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_7",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_8",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_9",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_10",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_11",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_12",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_13",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_14",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_15",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_16",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_17",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_18",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_19",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_20",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_21",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_22",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_23",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_24",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_25",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_26",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_27",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_28",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_29",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_30",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_31",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_32",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_33",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_34",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_35",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_36",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_37",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_38",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_poll_39",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-step"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "build_receipt",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-release-receipt"
+      }
+    }
+  ],
+  "EXPECTED_TRANSITIONS": [],
+  "AUTHORITATIVE_ASSERTIONS": [],
+  "BROWSER_ASSERTIONS": [],
+  "VISUAL_ASSERTIONS": [],
+  "TIMEOUTS": {
+    "actionMs": 60000,
+    "caseMs": 660000
+  },
+  "RETRY_POLICY": {
+    "maxAttempts": 1,
+    "mutationRetry": false
+  },
+  "CLEANUP": [],
+  "RESIDUAL_POLICY": "NO_MUTATION",
+  "REQUIRED_LAYERS": [
+    "L1"
+  ],
+  "EVIDENCE_REQUIRED": [
+    "LEGACY_SOURCE_TEST"
+  ],
+  "PROFILE": "SMOKE",
+  "SEED": 93,
+  "NOTES": "Offline source doubles only. No provisioned identity, full Native release candidate, server runtime or gameplay."
+}

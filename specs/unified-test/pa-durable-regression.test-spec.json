@@ -1,0 +1,120 @@
+{
+  "SPEC_SCHEMA": "ghost-island.test-spec.v1",
+  "TEST_ID": "pa-durable-full-regression",
+  "FEATURE": "Existing PA and G97 affected source regressions",
+  "PRECONDITIONS": [],
+  "TEST_IDENTITY": {
+    "role": "TOOL_FIXTURE"
+  },
+  "FIXTURE_PROFILE": null,
+  "START_STATE": {},
+  "ACTIONS": [
+    {
+      "ADAPTER": "LEGACY",
+      "INPUT": {
+        "feature": "pa-runtime-source"
+      },
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "LAYER": "L1",
+      "OP": "source-test",
+      "ID": "pa-runtime-source"
+    },
+    {
+      "ADAPTER": "LEGACY",
+      "INPUT": {
+        "feature": "pa-live-readback-source"
+      },
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "LAYER": "L1",
+      "OP": "source-test",
+      "ID": "pa-live-readback-source"
+    },
+    {
+      "ADAPTER": "LEGACY",
+      "INPUT": {
+        "feature": "pa-registration-source"
+      },
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "LAYER": "L1",
+      "OP": "source-test",
+      "ID": "pa-registration-source"
+    },
+    {
+      "ADAPTER": "LEGACY",
+      "INPUT": {
+        "feature": "unified-platform-source"
+      },
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "LAYER": "L1",
+      "OP": "source-test",
+      "ID": "unified-platform-source"
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "pa-supply-trigger",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-supply-trigger"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "pa-supply-matrix",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-supply-matrix"
+      }
+    },
+    {
+      "EVIDENCE": [
+        "LEGACY_SOURCE_TEST"
+      ],
+      "OP": "source-test",
+      "ADAPTER": "LEGACY",
+      "ID": "pa-farm-validation",
+      "LAYER": "L1",
+      "INPUT": {
+        "feature": "pa-farm-validation"
+      }
+    }
+  ],
+  "EXPECTED_TRANSITIONS": [],
+  "AUTHORITATIVE_ASSERTIONS": [],
+  "BROWSER_ASSERTIONS": [],
+  "VISUAL_ASSERTIONS": [],
+  "TIMEOUTS": {
+    "actionMs": 60000,
+    "caseMs": 90000
+  },
+  "RETRY_POLICY": {
+    "maxAttempts": 1,
+    "mutationRetry": false
+  },
+  "CLEANUP": [],
+  "RESIDUAL_POLICY": "NO_MUTATION",
+  "REQUIRED_LAYERS": [
+    "L1"
+  ],
+  "EVIDENCE_REQUIRED": [
+    "LEGACY_SOURCE_TEST"
+  ],
+  "PROFILE": "SMOKE",
+  "SEED": 93,
+  "NOTES": "Offline source doubles only. No provisioned identity, full Native release candidate, server runtime or gameplay."
+}
