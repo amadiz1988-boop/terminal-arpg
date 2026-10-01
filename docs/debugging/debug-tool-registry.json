@@ -26,11 +26,11 @@
       "status": "READY",
       "path": "ops/server-reliability/capacity-audit.py",
       "layers": ["RUNTIME_HEALTH"],
-      "covers": ["capacity-attribution", "read-only-storage-admission"],
+      "covers": ["capacity-attribution", "read-only-storage-admission", "ntfs-allocation", "hardlink-reclaimability"],
       "command": "python -B ops/server-reliability/capacity-audit.py --scan --root C:\\ --name g8l31-<unique> --seconds 900",
-      "test": "python -B ops/server-reliability/test-capacity-audit.py",
-      "limits": "Default dry-run. Metadata only; explicit scan defaults to900 seconds/10M entries. Skips reparse entries; permission errors and partial traversal explicit. Logical lengths only, not allocated bytes or deletion authority. New local evidence only; no cleanup, moves, file content reads, install or Production mutation.",
-      "gapIds": ["GAP-G8L31-CAPACITY-ATTRIBUTION"]
+      "test": "python -B ops/server-reliability/test-capacity-audit.py; python -B ops/server-reliability/test-ntfs-allocation.py",
+      "limits": "Default dry-run. Metadata only; logical scan defaults to900 seconds/10M entries. Optional --allocated delegates to ntfs-allocation.py, Windows handle allocation/identity query capped50K files with root/entry reparse rejection. Hardlinks outside selection excluded. Permission errors and partial traversal explicit. Allocation is a conditional ceiling, never uninstall/free-space proof. New local evidence only; no cleanup, moves, file content reads, install or Production mutation.",
+      "gapIds": ["GAP-G8L31-CAPACITY-ATTRIBUTION", "GAP-G8L31-PHYSICAL-RECLAIMABILITY"]
     },
     {
       "id": "unified-incident-bundle-v1",
@@ -410,6 +410,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L31-PHYSICAL-RECLAIMABILITY",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "NTFS physical allocation and external hardlink exclusion",
+      "layers": ["RUNTIME_HEALTH"],
+      "requiredTool": "Extend existing capacity audit with read-only file-handle metadata and bounded tests",
+      "closedBy": ["observability-capacity-audit"]
+    },
     {
       "id": "GAP-G8L31-CAPACITY-ATTRIBUTION",
       "capability": "Read-only C drive capacity attribution and storage admission",

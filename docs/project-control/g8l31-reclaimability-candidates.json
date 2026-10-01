@@ -1,0 +1,42 @@
+{
+  "schema": "reclaimability-candidates-v1",
+  "observed_time": "2026-10-01T00:49:36.2689760+00:00",
+  "delete_authorized": false,
+  "move_authorized": false,
+  "allocation_semantics": "read-only FILE_STANDARD_INFO; conditional data allocation ceiling, not net-free receipt",
+  "candidates": [
+    {
+      "candidate": "npm _cacache",
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\npm-cache\\_cacache",
+      "allocated_bytes": 3374478856,
+      "classification": "SAFE_DELETE_CANDIDATE_AFTER_APPROVAL",
+      "condition": "Recheck npm/npx activity and offline package needs; npm-supported cache-only operation; never npm cache verify in readonly phase"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg\\.local\\pc-native-build-b8d2a-20260930-01",
+      "allocated_bytes": 1662138592,
+      "files": 383,
+      "status": "REGENERABLE_INTERMEDIATES_OWNER_HOLD"
+    },
+    {
+      "path": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg\\.local\\persistent-agent-artifacts",
+      "allocated_bytes": 1552427200,
+      "files": 369,
+      "status": "REGENERABLE_INTERMEDIATES_OWNER_HOLD"
+    },
+    {
+      "candidate": "unified-test fixtures",
+      "path": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg\\.local\\unified-test-tests",
+      "allocated_bytes": 5900400,
+      "classification": "GENERATED_FIXTURES_OWNER_HOLD",
+      "condition": "G8L-97 retain accepted/failure evidence before retirement"
+    },
+    {
+      "candidate": "PoE2 residual",
+      "path": "C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2",
+      "allocated_bytes": 445460544,
+      "classification": "RESIDUAL_UNKNOWN_OWNER_RETENTION",
+      "condition": "Official uninstall already completed; no further cleanup authorization"
+    }
+  ]
+}

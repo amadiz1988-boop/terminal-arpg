@@ -95,13 +95,20 @@ def scan(root,seconds=900,max_entries=10000000):
         "largest_files":largest,"errors":errors,"skipped_reparse_paths":skipped,"mutation":False}
 def main():
     p=argparse.ArgumentParser();p.add_argument("--scan",action="store_true");p.add_argument("--root",default="C:\\");p.add_argument("--name");p.add_argument("--seconds",type=int,default=900)
+    p.add_argument("--allocated",action="store_true",help="Windows metadata allocation scan; bounded exact root")
     a=p.parse_args()
     if not a.scan:print(json.dumps({"result":"NOT_RUN","mode":"DRY_RUN"}));return
     import re
     if not re.fullmatch(r"g8l31-[a-zA-Z0-9_-]{1,100}",a.name or ""):raise ValueError("NAME_REQUIRED")
     base=ROOT/".local"/"observability";base.mkdir(parents=True,exist_ok=True)
     if base.resolve()!=base.absolute():raise ValueError("REPARSE_OUTPUT_REJECTED")
-    result=scan(a.root,a.seconds);out=base/(a.name+".json")
+    if a.allocated:
+        import importlib.util
+        spec=importlib.util.spec_from_file_location("ntfs",Path(__file__).with_name("ntfs-allocation.py"))
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        result=module.scan_allocated(a.root,seconds=a.seconds)
+    else:result=scan(a.root,a.seconds)
+    out=base/(a.name+".json")
     with out.open("x",encoding="utf-8") as f:json.dump(result,f,ensure_ascii=False,indent=2)
-    print(json.dumps({"result":"PASS","meaning":"AUDIT_CAPTURE_NOT_CAPACITY_GATE","output":str(out),"logical_bytes":result["logical_bytes"],"files":result["file_count"],"errors":len(result["errors"]),"traversal":result["traversal"],"free":result["volume_after"]["free"]}))
+    print(json.dumps({"result":"PASS","meaning":"AUDIT_CAPTURE_NOT_CAPACITY_GATE","output":str(out),"logical_bytes":result["logical_bytes"],"allocated_bytes":result.get("allocated_unique_bytes"),"files":result["file_count"],"errors":len(result["errors"]),"traversal":result["traversal"],"free":result["volume_after"]["free"]}))
 if __name__=="__main__":main()

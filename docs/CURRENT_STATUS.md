@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 reclaimability / project bloat audit
+
+[可回收性決策包](project-control/g8l31-reclaimability-return.md)與[專案膨脹診斷](project-control/g8l31-project-bloat-diagnosis.md)完成。08:49 Taipei C: free233.166GiB／24.4643%，PoE2由使用者確認移除，PoE1亦觀察到清空。四份KRM封存共有36,676個相同宣告hash的歷史項目，三份額外副本68.627GiB logical；抽查12個現檔hash一致且每路徑4個獨立NTFS ID。來源收集巢狀與原始歷史並按路徑去重，造成證據複製放大。全量physical可回收量及retirement未閉合。編譯中介檔2.994GiB、npm cache3.143GiB為條件候選。G95已FAILED_CLOSED／ROLLED_BACK，lease RELEASED／pending=null／drift CLOSED。Agent刪移0，INSTALL_AUTHORIZED=NO，完整storage／異地備份准入未通過；待PC審閱。
+
 ## 2026-10-01 G8L-31 capacity / backup admission preparation
 
 [容量與備份准入報告](project-control/g8l31-capacity-backup-admission-return.md)及逐路徑摘要已完成。08:20 Taipei C: free32.536GiB / 3.4138%，低於10%；existing off-host destination未找到，isolated restore僅plan，四項Phase1 artifact僅metadata驗證。G95 lease ACTIVE / pending非null / drift OPEN。未刪檔、移檔、安裝、restore、取得lease或重啟。PHASE1_INSTALL_READY=NO，容量／目的端／還原／完整artifact與security准入待核定。
