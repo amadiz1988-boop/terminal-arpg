@@ -39,3 +39,4 @@ next-env.d.ts
 /tmp/
 /.local/
 /ops/ro-stack/runtime-evidence-*/
+/ops/server-reliability/__pycache__/

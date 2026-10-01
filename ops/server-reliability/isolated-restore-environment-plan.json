@@ -1,0 +1,90 @@
+{
+  "schema": "isolated-restore-environment-plan-v1",
+  "STATUS": "PROPOSED_NOT_ACCEPTED",
+  "RESTORE_EXECUTION": "NOT_AUTHORIZED",
+  "RESTORE_TEST": "NOT_RUN",
+  "ENVIRONMENT": {
+    "name": "GI-Restore-Lab01",
+    "type": "Dedicated offline VM on separately approved host/storage",
+    "actualHost": "NEEDS_USER_DECISION",
+    "hostProductionPathsMounted": false,
+    "gameRuntime": false,
+    "network": "No NIC attached. Only local loopback within guest. No canonical host route or credentials.",
+    "os": "Windows x64 matching MariaDB 12.3.3 compatibility",
+    "cpu": "2 vCPU proposed, measured NOT_RUN",
+    "ram": "8 GiB proposed; 4 GiB InnoDB buffer pool comparable to observed 4284481536-byte setting; restore throughput NOT_MEASURED"
+  },
+  "PATHS": {
+    "guestRoot": "D:\\GI-Restore-Lab\\<RUN_ID>",
+    "guestData": "D:\\GI-Restore-Lab\\<RUN_ID>\\data",
+    "guestEvidence": "D:\\GI-Restore-Lab\\<RUN_ID>\\evidence",
+    "input": "X:\\approved-readonly-backup-media\\<BACKUP_ID>",
+    "pathMeaning": "D: and X: are proposed guest volumes, not claimed current host destinations; no directories created"
+  },
+  "DISK": {
+    "formula": "max(40 GiB, 1.3 * (expanded logical dump + restored datadir + largest table temporary/index rebuild allowance + 4 GiB evidence/scratch)) plus 40 GiB guest OS volume",
+    "minimumReservation": "80 GiB proposed combined guest volumes; NOT_PROVEN sufficient until actual backup sizes measured",
+    "hostStorage": "outside current C: and Production datadir; accepted destination required"
+  },
+  "MARIADB": {
+    "version": "12.3.3 or independently admitted compatible exact artifact",
+    "port": 13307,
+    "bind": "127.0.0.1 inside offline guest",
+    "event_scheduler": "OFF",
+    "binary_logging": "OFF for isolated test",
+    "serviceInstallation": "NO host service; guest DB-only child process owned by restore run",
+    "credentials": "isolated ephemeral test identity; never reuse Production secrets; creation only after explicit restore admission"
+  },
+  "SCHEMAS": {
+    "required": [
+      "ragnarok",
+      "ragnarok_log"
+    ],
+    "source": "exact production conf import/inter_conf.txt DB-name fields read-only + information_schema inventory",
+    "otherSchemas": "historical test schemas not automatically restored; owner classification needed",
+    "consistencyBlocker": "ragnarok has45 InnoDB and57 MyISAM tables. Single-transaction alone cannot prove MyISAM consistency. Production backup execution requires a separately admitted quiescence/locking or other MariaDB-supported consistent capture plan."
+  },
+  "WORKFLOW": [
+    "Verify approved environment receipt, exact nonproduction VM id, network isolation, path fencing, free disk/RAM, MariaDB artifact and original backup SHA256.",
+    "Attach accepted backup snapshot as readonly input to guest. restic verification occurs only after separate approval; preserve repository and no prune.",
+    "Initialize empty isolated guest datadir using matching MariaDB tooling; start DB on127.0.0.1:13307 with explicit per-run config and isolated credentials.",
+    "Load SQL dump via existing MariaDB client stdin using child process with explicit guest port/client config; never evaluate shell content from dump; do not execute on host3307.",
+    "Run mariadb-check --check on ragnarok and ragnarok_log; collect result, no --repair or --optimize.",
+    "Compare schema/table/engine counts, SHOW CREATE TABLE normalized schema digests, routine/event/trigger names and migration version with backup-time manifest.",
+    "Run read-only backup-time baseline counts and deterministic ordered result hashes for login, char, inventory, persistent_agent_live_status, persistent_agent_command, persistent_life_event; require schema-confirmed table/column allowlist. No current-production timestamps as baseline.",
+    "Use G8L-97 admitted isolated DB adapter and ordinary executeSpec to save reports/test receipts. Record artifact/environment/engine/backup digests, actual elapsed time, full assertions and residual. Adapter operation unavailable blocks execution; no new executor.",
+    "Stop only the guest DB process using captured PID+creation time. Preserve failure evidence and backup. Detach readonly media. Delete only the approved per-run guest sandbox after durable receipt and owner cleanup approval; never resolve or operate a production/host root."
+  ],
+  "G8L97": {
+    "executor": "existing executeSpec + verified test receipt",
+    "environment": "ISOLATED_DB_RESTORE (future admitted adapter)",
+    "evidence": [
+      "backupSha256",
+      "snapshotId",
+      "vmId",
+      "datadir",
+      "port",
+      "processIdentity",
+      "schemaDigest",
+      "integrityReport",
+      "knownQueryDigests",
+      "cleanupReceipt",
+      "elapsedSeconds"
+    ],
+    "assertion": "RESTORE_PASS requires actual DB startup/import/integrity/schema/query comparison and cleanup evidence; repository check alone insufficient"
+  },
+  "OPERATIONAL_TARGETS": {
+    "RPO": "24h",
+    "RTO": "4h",
+    "RETENTION": "7 daily,5 weekly,12 monthly",
+    "ACHIEVED": "NOT_VERIFIED"
+  },
+  "GATE": {
+    "environmentApproval": false,
+    "destinationApproval": false,
+    "backupConsistencyApproval": false,
+    "backupAvailable": false,
+    "artifactVerification": false,
+    "allRequiredBeforeExecution": true
+  }
+}

@@ -22,6 +22,17 @@
   ],
   "tools": [
     {
+      "id": "observability-capacity-audit",
+      "status": "READY",
+      "path": "ops/server-reliability/capacity-audit.py",
+      "layers": ["RUNTIME_HEALTH"],
+      "covers": ["capacity-attribution", "read-only-storage-admission"],
+      "command": "python -B ops/server-reliability/capacity-audit.py --scan --root C:\\ --name g8l31-<unique> --seconds 900",
+      "test": "python -B ops/server-reliability/test-capacity-audit.py",
+      "limits": "Default dry-run. Metadata only; explicit scan defaults to900 seconds/10M entries. Skips reparse entries; permission errors and partial traversal explicit. Logical lengths only, not allocated bytes or deletion authority. New local evidence only; no cleanup, moves, file content reads, install or Production mutation.",
+      "gapIds": ["GAP-G8L31-CAPACITY-ATTRIBUTION"]
+    },
+    {
       "id": "unified-incident-bundle-v1",
       "status": "PARTIAL",
       "path": "ops/server-reliability/incident-bundle.mjs",
@@ -399,6 +410,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L31-CAPACITY-ATTRIBUTION",
+      "capability": "Read-only C drive capacity attribution and storage admission",
+      "layers": ["RUNTIME_HEALTH"],
+      "owner": "G8L-31",
+      "requiredTool": "Bounded metadata-only disk walker; no reparse traversal, cleanup or install",
+      "status": "CLOSED",
+      "closedBy": ["observability-capacity-audit"]
+    },
     {
       "id": "GAP-G8L31-INCIDENT-BUNDLE",
       "status": "CLOSED",

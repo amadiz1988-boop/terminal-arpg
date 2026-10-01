@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 capacity / backup admission preparation
+
+[容量與備份准入報告](project-control/g8l31-capacity-backup-admission-return.md)及逐路徑摘要已完成。08:20 Taipei C: free32.536GiB / 3.4138%，低於10%；existing off-host destination未找到，isolated restore僅plan，四項Phase1 artifact僅metadata驗證。G95 lease ACTIVE / pending非null / drift OPEN。未刪檔、移檔、安裝、restore、取得lease或重啟。PHASE1_INSTALL_READY=NO，容量／目的端／還原／完整artifact與security准入待核定。
+
 ## 2026-10-01 G8L-31 observability adoption readiness
 
 指定 f94c9bc checkpoint 已原樣發布。14 種 trigger simulation、incident-bundle-v1、G8L-97 replay adapter、bounded backup inventory 與 [導入方案](project-control/g8l31-observability-adoption-plan.md) 已完成 source 驗證；受影響回歸 104/104 PASS。正式安裝未就緒：容量、異地備份目的端、隔離 restore 環境與 PC 准入待決。Production 僅唯讀，未安裝、未取得 lease、未重啟。
