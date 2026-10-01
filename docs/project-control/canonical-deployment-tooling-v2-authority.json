@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
+  "tooling_sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -61,7 +61,7 @@
   },
   "workline": "G8L-96",
   "decision": "ADOPT_AS_MANDATORY_DEPLOYMENT_ENTRY",
-  "authorization": "USER_G8L96_FORMATTER_EXACT_PATH_SOURCE_EVOLUTION_ONLY",
+  "authorization": "USER_G8L96_POST_G93_HISTORY_READER_SOURCE_EVOLUTION_ONLY",
   "created_at": "2026-09-30T17:24:39.556756+00:00",
   "lineage": {
     "g95_accepted_base_sha": "4827769a1244580439ee8cba22adf0c3efe3766c",
@@ -89,12 +89,15 @@
     "RELEASE_MANIFEST_DIGEST"
   ],
   "source_validation": {
-    "report": "docs/project-control/g8l96-formatter-path-admission-validation.md",
-    "report_git_blob_sha256": "22b0d98ab29e172b9e086cfc30ab9679bb78747ebf3937f94ee5ed8696c874e4",
-    "node_tests": 938,
+    "report": "docs/project-control/g8l96-post-g93-history-reader-fix.md",
+    "report_git_blob_sha256": "8D6A203AE0A9A6AC626991CD043233F359440E5C6C2BE28FC2B129FFA98237C3",
+    "node_tests": 968,
     "node_failures": 0,
+    "node_cancelled": 0,
     "node_skipped": 0,
-    "targeted_tests": 22,
+    "node_todo": 0,
+    "targeted_tests": 145,
+    "history_runtime_support_checks": 30,
     "acceptance_17": 17,
     "powershell_krm_checks": 45,
     "python_builder_checks": 33,
@@ -102,12 +105,33 @@
     "historical_fences": [
       13,
       14,
-      15
+      15,
+      16
     ],
-    "next_fence_read_only": 16,
-    "debug_tool_check": "PASS sha256:236fb3a53e9ed719",
-    "evidence_index_sha256": "b43843c14015081bc2e4beeb9c414e468ca1180efd1256b583aac104e924139c",
-    "fresh_git_materialization": "PASS"
+    "g95_guard": "PASS_UNCHANGED_4827769A_SEMANTICS",
+    "g95_suite": "PASS_IN_FULL_NODE",
+    "next_fence_read_only": 17,
+    "debug_tool_check": "PASS sha256:00eff16291b0d6fa",
+    "evidence_index_sha256": "60C90D42DD6B3295D204760A2E8973A99D9C8DEB97C4086A6A7C780ECF5DE69B",
+    "fresh_git_materialization": "PASS",
+    "executor_file_count": 47,
+    "real_history_read": {
+      "result": "PASS",
+      "observed_at": "2026-10-01T06:52:17.476Z",
+      "current_product": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+      "product_fence": 16,
+      "current_control_fence": 16,
+      "derived_next_fence": 17,
+      "formatter_sha256": "8F85743C85D8ED723963784581A892328039A9FC36635E5ACD939EC0B95A53F7",
+      "final_receipt_sha256": "E2FAA79154B7D19A33E378394F105B2D8387249A3942E6874DA218E689851991",
+      "state_hash_before": "58936A08E5343400D2C3D6BF001C4672EF8D9299BFD9759513CCA016C6715630",
+      "state_hash_after": "58936A08E5343400D2C3D6BF001C4672EF8D9299BFD9759513CCA016C6715630",
+      "snapshot_identical": true,
+      "production_mutated": false,
+      "proof_sha256": "B24A1634F4A9D824BCE89CA6F1DD4445E59D2FF91145965CF038A15B05D53D52"
+    },
+    "previous_production_certification": "PASS",
+    "scope": "POST_CERTIFICATION_TOOLING_EVOLUTION_ONLY_PENDING_PC_PAIRED_SHA_ACK"
   },
   "certification": {
     "status": "NOT_RUN",
@@ -119,9 +143,9 @@
     "project_control_acceptance": "PENDING_EXACT_SHA_ACK"
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
-  "previous_tooling_sha": "313c6fecfb1a3b748727f0715db95e92118cc5bd",
-  "executor_fingerprint": "208B1DDB6F11696722C8CDD9C5CEA4154FB14B2F6DAB00C4013252DD9FDFA98D",
-  "updated_at": "2026-10-01T02:01:07.533778+00:00",
+  "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
+  "executor_fingerprint": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
+  "updated_at": "2026-10-01T06:58:54.692283+00:00",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -149,6 +173,27 @@
       "python_builder_checks": 33,
       "manifest_checks": 84,
       "debug_tool_check": "PASS sha256:b348ed82f80aa165"
+    },
+    {
+      "report": "docs/project-control/g8l96-formatter-path-admission-validation.md",
+      "report_git_blob_sha256": "22b0d98ab29e172b9e086cfc30ab9679bb78747ebf3937f94ee5ed8696c874e4",
+      "node_tests": 938,
+      "node_failures": 0,
+      "node_skipped": 0,
+      "targeted_tests": 22,
+      "acceptance_17": 17,
+      "powershell_krm_checks": 45,
+      "python_builder_checks": 33,
+      "manifest_checks": 84,
+      "historical_fences": [
+        13,
+        14,
+        15
+      ],
+      "next_fence_read_only": 16,
+      "debug_tool_check": "PASS sha256:236fb3a53e9ed719",
+      "evidence_index_sha256": "b43843c14015081bc2e4beeb9c414e468ca1180efd1256b583aac104e924139c",
+      "fresh_git_materialization": "PASS"
     }
   ],
   "historical_authority_sha": "ed1e5ba2adb02a9793868f4992557d019fbd8553",
