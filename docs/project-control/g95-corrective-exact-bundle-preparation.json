@@ -1,54 +1,344 @@
 {
-  "WORKLINE": "G8L-95",
-  "CURRENT_PHASE": "OFFLINE_PACKAGE_HARDSTOP_CANONICAL_HISTORY",
-  "BASE_PC_ACK": "d92718a5bc55d02f85c77c13015a6bf0fbf89551",
-  "PC_ORDERING_ACK": "583e4720-e489-4a3e-be9f-70f09f313f58",
-  "CORRECTIVE_PRODUCT_SHA": "2fb04f833bbbca093a30ca75a38e8ce2d9bb35ab",
-  "HARNESS_SHA": "c950fd0eb89193b0db5ca9fe14739e289e2e971b",
-  "CANONICAL_TOOLING_SHA": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "CURRENT_AUTHORITY_SHA": "44d87f907527d5bbf2d2a4b2106906689bd98995",
-  "REMOTE_EXACT": "PASS; fresh fetch/ls-remote of all four refs",
-  "PRODUCT_CHECKOUT": "C:/Users/Administrator/.codex/worktrees/g95-offline-product-2fb/terminal-arpg; fresh exact detached2fb / CLEAN",
-  "FIRST_BROKEN_TRANSITION": "precheckCompositePredecessor -> verifyWebOverlayChain -> G93 formatter replacement",
-  "OBSERVED_ERROR": "KRM_WEB_OVERLAY_FILE_CHAIN_INVALID:ops/ro-stack/dashboard-db.mjs",
-  "ROOT_CAUSE": "krm-executor-contract.mjs:147 requires replacement row.path.startsWith('ops/ro-stack/dashboard/'); admitted formatter is outside this prefix.",
-  "SOURCE_POINTER": "exact3bf5b5d1 ops/ro-stack/krm-executor-contract.mjs:147-150; krm-rollover-admission.mjs:283",
-  "CURRENT_PRODUCT": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
-  "PRODUCT_FENCE / CONTROL_FENCE": "16 / 16",
-  "G93_FINAL_RECEIPT_SHA": "E2FAA79154B7D19A33E378394F105B2D8387249A3942E6874DA218E689851991",
-  "FORMATTER_LIVE_SHA": "8F85743C85D8ED723963784581A892328039A9FC36635E5ACD939EC0B95A53F7",
-  "STATE": "RELEASED / pending null / drift CLOSED; state-before bytes equal current state after diagnostics, see no-state-mutation.json.",
-  "NEXT": "PC route bounded canonical history-reader correction to tooling owner, preserving exact support path/source class/before-after hash/complete manifest/receipt/profile. No generic sibling allowance. Require versioned isolated post-G93 history and relevant regression/exact SHA ACK/canonical cutover before this window retries. No tooling code/schema/validator changes made here.",
-  "ORDERING": "offline package -> v2-preflight -> PC digest ACK -> formal authority admission -> live v2-precheck -> later deploy ACK; previous ordering blocker is resolved.",
-  "DERIVED_NEXT_FENCE / RELEASE_ID / RELEASE_DATA_DIGEST / MANIFEST_DIGEST": "NOT_DERIVED / NOT_CREATED / NOT_CREATED / NOT_CREATED",
-  "COMPLETE_MANIFEST / MATERIALIZATION / ROLLBACK / PRIVATE_ASSET_VALIDATION": "NOT_RUN_AFTER_HARDSTOP",
-  "LOGIN_SELECT / R017": "NOT_RUN; no product files changed",
-  "V2_PREFLIGHT": "NOT_RUN_HISTORY_HARDSTOP",
-  "V2_PRECHECK": "NOT_RUN_PENDING_FORMAL_AUTHORITY_ADMISSION",
-  "V2_PRECHECK_CLASSIFICATION": "DEFERRED_BY_CANONICAL_ORDERING",
-  "PROPOSED_AUTHORITY_ADMISSION": "NOT_CREATED",
-  "IDENTITY_RESERVATION_STATE / AUTH_AVAILABLE": "NOT_RECHECKED / UNKNOWN",
-  "M1_ECONOMY_READY / EQUIPMENT_READY_FOR_LIVE / BUY_READY_FOR_LIVE / SELL_READY_FOR_LIVE": "NO / NO / NO / NO",
-  "IDENTITY_ACTIONS": "NONE; no reservation, secret, login, session refresh or fixture operation",
-  "UI_SWEEP_ELIGIBILITY": "NOT_RECHECKED; prior incomplete-novice safeguard retained",
-  "STORAGE": "KNOWN_BASELINE_BLOCKED / STORAGE_SCRIPT_NOT_READY",
-  "STAT": "NOT_RUN",
-  "ORIGINAL_409": "UNKNOWN; original FAIL retained, no replay",
-  "SOURCE_TESTS": "HISTORICAL_ACCEPTED c950fd49/49; not rerun",
-  "FRESH_CHECKS": "exact refs/source materialization; canonical history FAIL; source-policy diagnostic7/7 PASS",
-  "AFFECTED_TESTS / LOGIN_REGRESSION / ISOLATED_BROWSER": "NOT_RUN_AFTER_HARDSTOP",
-  "NATIVE_CHANGED / SQL_CHANGED / CONFIG_CHANGED / ASSETS_CHANGED": "NO / NO / NO / NO",
-  "LEASE_ACQUIRED / PENDING_CREATED / JOURNAL_CREATED / PRODUCTION_MUTATED": "NO / NO / NO / NO",
-  "DEPLOYMENT_PACKAGE_READY / DEPLOY_AUTHORIZED": "NO / NO",
-  "READY / DONE": "NO / NO",
-  "EVIDENCE_ROOT": "C:/Users/Administrator/.codex/artifacts/g95-offline-exact-20261001-01/",
-  "EVIDENCE": "overlays.json; state-before.json; read-history.mjs (data/evidence caller, not executor); tool-output-transcript.json; g93-final-receipt.json; g93-dashboard-receipt.json; canonical-contract.mjs.txt; source-policy-diagnostic.json; no-state-mutation.json; evidence-hashes.json",
-  "DEBUG_TOOL_GATE": "USED",
-  "DEBUG_TOOL_IDS": "g8l96-web-runtime-support-path",
-  "DEBUG_TOOL_COMMAND": "node ops/ro-stack/diagnose-web-runtime-support-path.mjs",
-  "DEBUG_TOOL_RESULT": "PASS",
-  "DEBUG_TOOL_EVIDENCE": "source-policy-diagnostic.json; source-only7 checks; real canonical history FAIL separately retained",
-  "COMPLETED_UTC": "2026-10-01T06:02:49.5956715+00:00",
-  "COMPLETED_TAIWAN": "2026-10-01T14:02:49.5956715+08:00",
-  "DEBUG_TOOL_CHECK": "PASS sha256:25e2bd84d4f602fb"
+  "schema": "g95-offline-exact-package-return-v1",
+  "fields": {
+    "WORKLINE": "G8L-95",
+    "CURRENT_PHASE": "OFFLINE_PACKAGE_RETURN_PENDING_PC_EXACT_DIGEST_ACK",
+    "BASE_PC_ACK": "d92718a5bc55d02f85c77c13015a6bf0fbf89551",
+    "PC_CONTINUATION_ACK": "da8c6fc1-3264-4e05-a96c-5c1da7a7c48f / 2026-10-01T07:38:18.141Z",
+    "PC_PAIRED_SHA_ACK": "55407ee5-01ce-47b9-a061-b23faea6ad9e",
+    "CORRECTIVE_PRODUCT_SHA": "2fb04f833bbbca093a30ca75a38e8ce2d9bb35ab",
+    "HARNESS_SHA": "c950fd0eb89193b0db5ca9fe14739e289e2e971b",
+    "CANONICAL_TOOLING_SHA": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+    "CURRENT_AUTHORITY_SHA": "6c9dbd9ed69aed159ce4a0ddf8a82a14c0281757",
+    "EXECUTOR_FINGERPRINT": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
+    "CURRENT_PRODUCT": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+    "CURRENT_PRODUCT_FENCE": 16,
+    "CURRENT_CONTROL_FENCE": 16,
+    "CURRENT_PRODUCT_STATUS": "FINALIZED rev3 / PROMOTED",
+    "DERIVED_NEXT_FENCE": 17,
+    "FENCE_DERIVATION": "Actual canonical history result; not an acquired fence or manually assigned constant",
+    "G93_FINAL_RECEIPT_SHA": "E2FAA79154B7D19A33E378394F105B2D8387249A3942E6874DA218E689851991",
+    "CURRENT_NATIVE_SHA": "5b8c789e1192d24ccfa75b1fb390116493210735",
+    "PRIVATE_ASSET_SHA": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9",
+    "RELEASE_ID": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+    "OWNER_TASK_ID": "01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4",
+    "RELEASE_DATA_DIGEST": "DDDFE78ACD2C92489B0CD05956108D0BECEA3E497490789C63F6D154A6A68570",
+    "MANIFEST_DIGEST": "EC3B25F82FDECC7784AA84AAB4D936000850F1F8B991B14CFC3B3AD0AE5B2F1D",
+    "RELEASE_DATA_RAW_SHA256": "CDEEC8961EFA049F659BF4155AF43D282CEDF1FA435845231ACF34CCB6FF278F",
+    "COMPLETE_MANIFEST_RAW_SHA256": "DC6197C3E4CE586B9771679E067ACC7E6E9A6E80DD5EA92C60681B08BABA0D46",
+    "COMPLETE_MANIFEST_FILES": 6059,
+    "RETAINED_FILES": 6053,
+    "TOTAL_PAYLOAD_BYTES": 227428487,
+    "MUTATION_COUNT": 8,
+    "ADD": 6,
+    "REPLACE": 2,
+    "DELETE": 0,
+    "FORMATTER_PRESERVED": "PASS / 8F85743C85D8ED723963784581A892328039A9FC36635E5ACD939EC0B95A53F7",
+    "LOGIN_SELECT_PRESERVED": "PASS / protected CSS+assets and auth HTML section exact; approved frozen app identity",
+    "R017_PRESERVED": "PASS",
+    "PRIVATE_ASSETS_PRESERVED": "PASS / 5379 materialized; canonical source manifest5380 includes explicit retired row",
+    "PINNED_MP4_COUNT": 21,
+    "LOFI_ASSET_COUNT": 132,
+    "NATIVE_CHANGED": "NO",
+    "NATIVE_RESTART": "NO",
+    "SQL_CHANGED": "NO",
+    "CONFIG_CHANGED": "NO",
+    "ASSETS_CHANGED": "NO",
+    "DATABASE_POLICY": "RETAIN; schema_before=after; old_code_compatible=true; automatic_destructive_rollback=false",
+    "ROLLBACK_CONTRACT": "PASS / real isolated PowerShell8/8; 2 exact preimages+ACL/owner/attributes/timestamps, 6 expected-hash-owned ADD removals to ABSENT; finally cleanup PASS",
+    "V2_PREFLIGHT": "PASS / OFFLINE_HASH_BOUND_SNAPSHOT; production_adoption=false; production_admission=false",
+    "V2_PRECHECK": "NOT_RUN_PENDING_FORMAL_AUTHORITY_ADMISSION",
+    "V2_PRECHECK_CLASSIFICATION": "DEFERRED_BY_CANONICAL_ORDERING",
+    "PROPOSED_AUTHORITY_ADMISSION": "PROPOSED_FOR_PC_REVIEW / report only",
+    "FORMAL_G95_AUTHORITY_ADMISSION": "NOT_CREATED",
+    "IDENTITY_ACCOUNT": 2000163,
+    "IDENTITY_CHAR": 150105,
+    "IDENTITY_RESERVATION_STATE": "UNKNOWN",
+    "IDENTITY_CONFLICT_OWNER": "UNKNOWN",
+    "AUTH_AVAILABLE": "UNKNOWN",
+    "AUTH_EVIDENCE": "C:\\Users\\Administrator\\.codex\\artifacts\\g95-offline-exact-postcutover-20261001-01/read-only-evidence.json; existing accepted c950 matrix; no secret/login/session probe",
+    "M1_ECONOMY_READY": "NO / reservation+auth+fresh recipe preconditions unproven",
+    "EQUIPMENT_READY_FOR_LIVE": "NO / reservation+auth+current state unproven",
+    "BUY_READY_FOR_LIVE": "NO / reservation+auth+current service context unproven",
+    "SELL_READY_FOR_LIVE": "NO / reservation+auth+current item/service context unproven",
+    "STORAGE": "KNOWN_BASELINE_BLOCKED / STORAGE_SCRIPT_NOT_READY",
+    "STAT": "NOT_RUN / exact restoration and 8-hour cooldown contract not established",
+    "UI_SWEEP_ELIGIBILITY": "UNPROVEN_QUALIFIED_IDENTITY; current onboarding state NOT_MEASURED; no blanket graduation restriction for equipment/BUY/SELL",
+    "ORIGINAL_409": "UNKNOWN / original three failures retained; raw body unavailable; no replay",
+    "SOURCE_TESTS": "HISTORICAL_ACCEPTED c95049/49; NOT_RERUN",
+    "AFFECTED_TESTS": "FRESH_FOR_THIS_PACKAGE 13/13 PASS",
+    "LOGIN_REGRESSION": "FRESH_FOR_THIS_PACKAGE PASS; active Web entrypoint source assertion and session-entry6 checks PASS",
+    "RUNTIME_CLOSURE": "FRESH_FOR_THIS_PACKAGE PASS / errors0",
+    "MANIFEST_VALIDATION": "FRESH_FOR_THIS_PACKAGE PASS / 6059 files; final raw digest stability PASS",
+    "PRIVATE_ASSET_VALIDATION": "FRESH_FOR_THIS_PACKAGE PASS",
+    "ISOLATED_BROWSER": "FRESH_FOR_THIS_PACKAGE PASS / 72 cases,136 controls; 1440/390/360; NOT_LIVE",
+    "BROWSER_RAW_ERRORS": "page0 / console0; 45 media net::ERR_ABORTED retained separately; no assertion changes or error filtering",
+    "LIVE_PLAYER_ACCEPTANCE": "NOT_RUN",
+    "LIVE_HEALTH": "NOT_RUN / Native+SQL identity referenced from historical accepted G93 receipt; bounded state/receipt/hash readback only",
+    "LEASE_ACQUIRED": "NO",
+    "PENDING_CREATED": "NO",
+    "JOURNAL_CREATED": "NO",
+    "PRODUCTION_MUTATED": "NO",
+    "AUTHORITY_WRITTEN": "NO",
+    "PRODUCTION_STATE_UNCHANGED": "PASS / 58936A08E5343400D2C3D6BF001C4672EF8D9299BFD9759513CCA016C6715630",
+    "CURRENT_LEASE_PENDING_DRIFT": "RELEASED / null / CLOSED",
+    "ISOLATED_PREVIEW": "STOPPED / owned presentation mock only",
+    "OFFLINE_PACKAGE_SOURCE_SHA": "Recorded after commit in C:\\Users\\Administrator\\.codex\\artifacts\\g95-offline-exact-postcutover-20261001-01/publication.json; this report is not the product SHA",
+    "OFFLINE_PACKAGE_BRANCH": "codex/g95-offline-postcutover-package-v1",
+    "REMOTE_EXACT": "PASS / product, harness, tooling, authority, assets fresh exact; package publication checked post-commit",
+    "WORKTREE_CLEAN": "Source roots PASS; report publication checked post-commit",
+    "FIRST_BROKEN_TRANSITION": "Previous canonical history support-path rejection resolved by accepted G96 exact cutover; no open package source defect",
+    "ROOT_CAUSE": "Historical reader rejected admitted formatter sibling replacement; resolved by canonical06bb, never locally bypassed",
+    "MINIMAL_FIX": "Package-only data/input seams; preserve frozen product and current protected predecessor; no executor/schema/server/UI modification",
+    "FILES_CHANGED": "Only docs/project-control/g95-corrective-exact-bundle-preparation.md and .json in this checkpoint",
+    "DEBUG_TOOL_GATE": "USED",
+    "DEBUG_TOOL_IDS": "g8l96-web-runtime-support-path",
+    "DEBUG_TOOL_COMMAND": "node ops/ro-stack/diagnose-web-runtime-support-path.mjs",
+    "DEBUG_TOOL_RESULT": "PASS",
+    "DEBUG_TOOL_EVIDENCE": "C:\\Users\\Administrator\\.codex\\artifacts\\g95-offline-exact-postcutover-20261001-01/debug-runtime-path.json; source-policy7/7 only; canonical history/preflight separately evidenced",
+    "STORAGE_BUDGET": "Fresh candidate and isolated tests preflight PASS; flat payload; no nested predecessor copy; own rollback fixture cleaned",
+    "MODEL_REQUEST": "Sol6.1/xhigh requested; routing not verified; no model settings changed",
+    "DEPLOYMENT_PACKAGE_READY": "YES_FOR_PC_DIGEST_REVIEW",
+    "DEPLOY_AUTHORIZED": "NO",
+    "READY / DONE": "NO / NO",
+    "NEXT": "STOP_FOR_PC_EXACT_DIGEST_ACK; then only separately authorized formal authority admission -> live v2-precheck -> later PC deploy ACK -> seal/apply",
+    "EVIDENCE_ROOT": "C:\\Users\\Administrator\\.codex\\artifacts\\g95-offline-exact-postcutover-20261001-01",
+    "EVIDENCE_INDEX": "C:\\Users\\Administrator\\.codex\\artifacts\\g95-offline-exact-postcutover-20261001-01/evidence-index.json",
+    "EVIDENCE_INDEX_RAW_SHA256": "7407B7ED70DAA42D4B5ED85529CACFF00588F3B5F9C38DD9BE21A6076ABFB40C",
+    "PACKAGE_COMPLETED_UTC": "2026-10-01T08:31:44.032Z",
+    "PACKAGE_COMPLETED_TAIWAN": "2026-10-01T16:31:44.032+08:00",
+    "DEBUG_TOOL_CHECK": "PASS sha256:427745ab3393d00d"
+  },
+  "proposed_authority_admission": {
+    "status": "PROPOSED_FOR_PC_REVIEW",
+    "release_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+    "owner_task_id": "01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4",
+    "manifest_digest": "DDDFE78ACD2C92489B0CD05956108D0BECEA3E497490789C63F6D154A6A68570",
+    "complete_manifest_digest": "EC3B25F82FDECC7784AA84AAB4D936000850F1F8B991B14CFC3B3AD0AE5B2F1D",
+    "executor_fingerprint": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
+    "executor_sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+    "product_version": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+    "predecessor": {
+      "product": {
+        "deploy_id": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+        "fence": 16,
+        "receipt_sha256": "E2FAA79154B7D19A33E378394F105B2D8387249A3942E6874DA218E689851991",
+        "inventory_sha256": "046B3E67F9C71E55C8DD82619226AF14F95C8DA8BB8E12C43F4D2257FB628B16",
+        "native_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+        "asset_sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+      },
+      "transaction": {
+        "transaction_id": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
+        "fence": 16,
+        "revision": 3,
+        "status": "FINALIZED",
+        "receipt_sha256": "E2FAA79154B7D19A33E378394F105B2D8387249A3942E6874DA218E689851991"
+      }
+    },
+    "changed_paths": [
+      "ops/ro-stack/dashboard/app.js",
+      "ops/ro-stack/dashboard/index.html",
+      "ops/ro-stack/dashboard/compact-bar.css",
+      "ops/ro-stack/dashboard/game-background.css",
+      "ops/ro-stack/dashboard/game-background.js",
+      "ops/ro-stack/dashboard/game-glass.css",
+      "ops/ro-stack/dashboard/mobile-nav.css",
+      "ops/ro-stack/dashboard/mobile-nav.js"
+    ],
+    "mutation_scope": [
+      "WEB"
+    ],
+    "sources": {
+      "web": {
+        "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+        "ref": "refs/heads/codex/g95-corrective-glass-successor-v1",
+        "sha": "2fb04f833bbbca093a30ca75a38e8ce2d9bb35ab"
+      },
+      "native": {
+        "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+        "ref": "refs/heads/codex/g8l92-storage-native",
+        "sha": "5b8c789e1192d24ccfa75b1fb390116493210735"
+      },
+      "assets": {
+        "repository": "https://github.com/amadiz1988-boop/ghost-island-assets.git",
+        "ref": "refs/heads/codex/krm-service-assets-v3",
+        "sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+      }
+    },
+    "derived_next_fence": 17,
+    "production_admission": false
+  },
+  "mutations": [
+    {
+      "path": "ops/ro-stack/dashboard/app.js",
+      "operation": "REPLACE",
+      "before_sha256": "CCD80AE70F8D20A54D1D6CA35096201ED0DCEB2D4FE63BCCD9D4A8F36BA1E476",
+      "after_sha256": "2F2C1C573BBB67731741423B6A9ABBDE2528FA25349ECC9C2DD96B1740F38899"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/index.html",
+      "operation": "REPLACE",
+      "before_sha256": "C443363E779AD6E936FE728D5BA042D5EF35C20B91BA345A7FDDE068BB1BB796",
+      "after_sha256": "ADFDEFC3A0B96F3244979F4601CE87AA1A16C04A2CFB66F0C5F877B3D2F89309"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/compact-bar.css",
+      "operation": "ADD",
+      "before_sha256": null,
+      "after_sha256": "0985AB5D52C75EFBC4380D27C751E0CF3396CEBF72665223F20BD79D8505B037"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/game-background.css",
+      "operation": "ADD",
+      "before_sha256": null,
+      "after_sha256": "4F44060F9C3CBA29943951410F6BEFC0E8F24D6D13CE0CF3DD814D707E5F5A4B"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/game-background.js",
+      "operation": "ADD",
+      "before_sha256": null,
+      "after_sha256": "F426ED07CB83B20598D14589744583AF5E111B521CB08F09F1B71EE8013BDAD3"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/game-glass.css",
+      "operation": "ADD",
+      "before_sha256": null,
+      "after_sha256": "78678116B40B27A861958022D271B8D4DC1643669A0906DC63DBC9D9BE46BF64"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/mobile-nav.css",
+      "operation": "ADD",
+      "before_sha256": null,
+      "after_sha256": "6397BD9F30BAE219C90F655350EFC76C349C4FB37E8309E587EC4EF746AF4BD7"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/mobile-nav.js",
+      "operation": "ADD",
+      "before_sha256": null,
+      "after_sha256": "A1B65EE46C18125DB1B44A8D186F9B20826FDE19D29C4D24F0396DBB13890D1B"
+    }
+  ],
+  "identity_matrix": [
+    {
+      "test": "Equipment",
+      "ready": false,
+      "authority": "selected authenticated char, exact item index/generation, Native equip legality and owner/revision CAS",
+      "receipt": "final CONFIRMED/revision + exact authoritative equip readback; timeout reconciles same command, no retry",
+      "cleanup": "normal inverse equipment action restores original equip state; verify other inventory/Zeny unchanged"
+    },
+    {
+      "test": "BUY/SELL",
+      "ready": false,
+      "authority": "normal ownership/session, active legal NPC service, authoritative listing/price/quantity/capacity; exact SELL slot/generation",
+      "receipt": "final native CONFIRMED + exact inventory/Zeny delta; HTTP202 is queue only",
+      "cleanup": "existing fixed recipe502/503 and exact recorded Zeny/basic restoration only when formally admitted; historical501 trade is not an expanded recipe"
+    },
+    {
+      "test": "M1_ECONOMY",
+      "ready": false,
+      "authority": "exact2000163/150105; setup inactive; NV_BASIC0 permanent unlearned; loaded closed storage; inventory/storage502+503 zero; two free slots/weight/capacity",
+      "cleanup": "canonical cleanup active1; valid recorded Zeny/basic preimage; temporary Basic6 or restored0; at most1 each recipe item; no setup this phase"
+    },
+    {
+      "test": "Passive UI",
+      "ready": false,
+      "authority": "current exclusive reservation + lawful existing qualified session; incomplete novice auto-onboarding risk safeguard retained",
+      "cleanup": "no live sweep, fake graduation, intercepted POST or credential creation"
+    },
+    {
+      "test": "Storage",
+      "ready": false,
+      "authority": "KNOWN_BASELINE_BLOCKED / STORAGE_SCRIPT_NOT_READY"
+    },
+    {
+      "test": "Stat",
+      "ready": false,
+      "authority": "NOT_RUN / exact restoration and cooldown not established"
+    }
+  ],
+  "identity_source": {
+    "sha": "c950fd0eb89193b0db5ca9fe14739e289e2e971b",
+    "document": "docs/project-control/g95-per-case-admission-v1.md",
+    "scope": "HISTORICAL_ACCEPTED; current owner/auth UNKNOWN"
+  },
+  "sources": {
+    "observed_at": "2026-10-01T08:28:10.686Z",
+    "pass": true,
+    "refs": [
+      {
+        "kind": "PRODUCT",
+        "root": "C:/Users/Administrator/.codex/worktrees/g95-offline-product-2fb/terminal-arpg",
+        "ref": "refs/heads/codex/g95-corrective-glass-successor-v1",
+        "sha": "2fb04f833bbbca093a30ca75a38e8ce2d9bb35ab",
+        "head": "2fb04f833bbbca093a30ca75a38e8ce2d9bb35ab",
+        "clean": true,
+        "remote": "2fb04f833bbbca093a30ca75a38e8ce2d9bb35ab"
+      },
+      {
+        "kind": "HARNESS_ONLY",
+        "root": "C:/Users/Administrator/.codex/worktrees/g95-corrective-glass/terminal-arpg",
+        "ref": "refs/heads/codex/g95-per-case-admission-v1",
+        "sha": "c950fd0eb89193b0db5ca9fe14739e289e2e971b",
+        "head": "c950fd0eb89193b0db5ca9fe14739e289e2e971b",
+        "clean": true,
+        "remote": "c950fd0eb89193b0db5ca9fe14739e289e2e971b"
+      },
+      {
+        "kind": "TOOLING",
+        "root": "C:/Users/Administrator/.codex/worktrees/g8l96-safe-deployment-v2/terminal-arpg",
+        "ref": "refs/heads/codex/canonical-deployment-tooling-v2",
+        "sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+        "head": "06bb48e0f355f6aad6aff82442900c17749d95c3",
+        "clean": true,
+        "remote": "06bb48e0f355f6aad6aff82442900c17749d95c3"
+      },
+      {
+        "kind": "PRIVATE_ASSETS",
+        "root": "C:/Users/Administrator/.codex/worktrees/krm-assets-v3",
+        "ref": "refs/heads/codex/krm-service-assets-v3",
+        "sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9",
+        "head": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9",
+        "clean": true,
+        "remote": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+      }
+    ],
+    "authority": {
+      "kind": "AUTHORITY_SOURCE_ONLY",
+      "ref": "refs/heads/codex/canonical-deployment-authority-v2",
+      "sha": "6c9dbd9ed69aed159ce4a0ddf8a82a14c0281757",
+      "remote": "6c9dbd9ed69aed159ce4a0ddf8a82a14c0281757"
+    },
+    "authority_written": false
+  },
+  "tests": {
+    "fresh": {
+      "affected": 13,
+      "rollback": 8,
+      "browser_cases": 72,
+      "browser_controls": 136,
+      "console_errors": 0,
+      "raw_aborted_media_requests": 45
+    },
+    "historical": {
+      "per_case_admission": 49,
+      "g96_regression": "Referenced accepted cutover; not rerun"
+    },
+    "live": "NOT_RUN"
+  },
+  "evidence_index": {
+    "path": "C:\\Users\\Administrator\\.codex\\artifacts\\g95-offline-exact-postcutover-20261001-01/evidence-index.json",
+    "sha256": "7407B7ED70DAA42D4B5ED85529CACFF00588F3B5F9C38DD9BE21A6076ABFB40C"
+  },
+  "ordinary_diagnostics": [
+    "Initial primary asset checkout had older HEAD; resolved to existing clean exact591f worktree without edits.",
+    "Storage test plan first rejected missing finallyCleanup; rejection retained; corrected input and canonical guard PASS before execution.",
+    "One new shell lacked trusted NODE_PATH and failed acorn resolution before dispatch; next shell explicitly verified existing dependency and canonical preflight PASS.",
+    "Artifact-only assembly predecessor binding corrected to actual canonical current chain fence; no history or executor edits."
+  ],
+  "prior_failure_evidence": {
+    "report_sha": "b46b68f512e00a3254caf78326c9d0a418321718",
+    "root": "C:/Users/Administrator/.codex/artifacts/g95-offline-exact-20261001-01",
+    "original_onboarding_fail": "C:/Users/Administrator/.codex/artifacts/g95-v2-production-20261001-01/production-browser-v2/report.json",
+    "original_fail_retained": true
+  }
 }
