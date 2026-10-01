@@ -6,6 +6,21 @@
   ],
   "tools": [
     {
+      "id": "g8l96-post-reboot-reconciliation",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-release-executor.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": [
+        "Same-transaction post-reboot evidence using the existing KRM executor",
+        "Immutable historical executor bridge, stale receipt rejection and read-only preflight",
+        "Existing detached Native lifecycle selection and fail-closed ProcDump/job proof"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
+      "limits": "Isolated fixtures only until PC paired exact SHA ACK; live v2-post-reboot-preflight is read-only; no restart or ProcDump attachment",
+      "gapIds": ["GAP-G8L96-POST-REBOOT-CONTINUATION"]
+    },
+    {
       "id": "g8l96-web-runtime-support-path",
       "status": "READY",
       "path": "ops/ro-stack/diagnose-web-runtime-support-path.mjs",
@@ -25,6 +40,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L96-POST-REBOOT-CONTINUATION",
+      "status": "CLOSED",
+      "owner": "G8L-96",
+      "capability": "Explicit versioned post-reboot continuation of immutable APPLIED WEB_ONLY release",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "Extend canonical KRM executor and isolated fixtures; no second executor",
+      "closedBy": ["g8l96-post-reboot-reconciliation"]
+    },
     {
       "id": "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH",
       "status": "CLOSED",

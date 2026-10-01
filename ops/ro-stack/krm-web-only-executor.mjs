@@ -20,10 +20,11 @@ import {verifyAbortSqlState} from './krm-abort.mjs';
 import {verifyDashboardCallerProof,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 import {assertRuntimeSupportEvidence} from './web-runtime-source-policy.mjs';
+import {REBOOT_ACTIONS,rebootEvidence,assertRebootReceipt} from './krm-post-reboot-reconciliation.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
-import {validateCutover,canonicalLiveAuthority,releaseReceiptIdentity,TOOLING_REF} from './krm-v2-authority.mjs';
+import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF} from './krm-v2-authority.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const exists=fs.existsSync;
 const admitScope=(c,m,a)=>{
@@ -61,11 +62,19 @@ function context(args){
   const releaseData=data?.promotion_mode===V2_MODE?data.release_data:args.releaseData;
   const profile=releaseData?releaseProfile(releaseData):G95;
   let liveTooling=null;
+  if(args.postRebootContinuation){
+    check(profile.mode===V2_MODE&&REBOOT_ACTIONS.includes(args.action),'REBOOT_ACTION_FORBIDDEN');
+    if(args.testMode){
+      const r=args.continuationAuthority;
+      check(r?.authority&&r?.facts&&/^[a-f0-9]{40}$/i.test(r.authoritySha||''),'REBOOT_TEST_AUTHORITY_REQUIRED');
+      liveTooling={...validateContinuationAuthority(releaseData,r.authority,r.facts,args.action),authority_sha:r.authoritySha};
+    }
+  }
   if(!args.testMode){
     check(profile.mode===V2_MODE,'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     validateCutover(releaseData);
     check(releaseData.release_id===args.transactionId&&releaseData.owner_task_id===args.owner,'V2_RELEASE_OWNER');
-    liveTooling=canonicalLiveAuthority(releaseData);
+    liveTooling=canonicalLiveAuthority(releaseData,{continuationAction:args.postRebootContinuation?args.action:undefined});
   }
   return {...args,root,txRoot,profile,releaseData,liveTooling};
 }
@@ -206,6 +215,10 @@ export async function precheckG95(args){
 function assertV2Identity(c,m){
   if(c.profile.mode!==V2_MODE)return;
     const d=validateReleaseData(m.release_data);
+    if(c.postRebootContinuation){
+      check(d.digest===c.releaseData.digest&&c.liveTooling?.historical_executor_sha===d.cutover.executor_exact_sha,
+        'REBOOT_HISTORICAL_EXECUTOR_CHANGED');return;
+    }
     if(!c.testMode){canonicalLiveAuthority(d);return;}
     const auth=c.releaseAuthority;
     check(auth&&auth.manifest_digest===d.digest&&auth.owner_task_id===c.owner&&auth.release_id===c.transactionId&&
@@ -274,7 +287,42 @@ async function unchanged(c,a){historical(c,a.baseline);
   // A declared ADD may restore a formerly deleted Web path. Its own pre/postimage
   // is checked by the mutation contract; retained tombstones still stay absent.
   const h=await health(c,{...a.baseline,absent:a.baseline.absent.filter(r=>!c.profile.added.includes(r.path))});
-  check(equal(h.native,a.native_identity),'G95_NATIVE_RESTART_FORBIDDEN');return h;}
+  if(c.postRebootContinuation){const {p,m}=persisted(c);checkReboot(c,p,a,m,h);}
+  else check(equal(h.native,a.native_identity),'G95_NATIVE_RESTART_FORBIDDEN');return h;}
+function rebootAnchors(c,p,terminal){
+  return {admission_sha256:p.admission.sha256,manifest_sha256:p.manifest.sha256,
+    journal_sha256:terminal?digest(serial(terminal.expected_journal)):hash(at(c.txRoot,'journal.json')),
+    lease_sha256:terminal?digest(serial(terminal.expected_lease)):hash(at(c.root,KRM_LEASE)),
+    pending_sha256:terminal?digest(serial(terminal.expected_pending)):hash(at(c.root,KRM_PENDING)),
+    production_state_sha256:terminal?digest(serial(terminal.expected_state)):hash(at(c.root,STATE))};
+}
+function freshReboot(c,p,a,m,h,createdAt=null){
+  const terminal=exists(at(c.txRoot,'terminal.intent.json'))?read(at(c.txRoot,'terminal.intent.json')):null;
+  const j=terminal?.expected_journal||read(at(c.txRoot,'journal.json'));
+  dashboardReceipt(c,p,a,m,j.stages?.web);
+  return rebootEvidence({root:c.root,p,a,m,j,h,authorization:c.liveTooling.continuation,
+    anchors:rebootAnchors(c,p,terminal),tooling:c.liveTooling,createdAt});
+}
+function checkReboot(c,p,a,m,h){
+  const file=at(c.txRoot,'post-reboot-reconciliation.json');
+  check(exists(file),'REBOOT_RECEIPT_REQUIRED');
+  return assertRebootReceipt(read(file),freshReboot(c,p,a,m,h));
+}
+async function reconcileReboot(c){
+  const {p,a,m}=persisted(c);owned(c,p,a);
+  check(!exists(at(c.txRoot,'terminal.intent.json')),'REBOOT_TERMINAL_ALREADY_STARTED');
+  const h=await health(c,{...a.baseline,absent:a.baseline.absent.filter(r=>!c.profile.added.includes(r.path))});
+  const fresh=freshReboot(c,p,a,m,h),file=at(c.txRoot,'post-reboot-reconciliation.json'),intent=at(c.txRoot,'post-reboot.intent.json');
+  if(exists(file)){assertRebootReceipt(read(file),fresh);return {result:'POST_REBOOT_RECONCILED',receipt:reference(c.root,file),replayed:false,production_touched:false};}
+  if(c.action==='post-reboot-preflight')return {result:'POST_REBOOT_PREFLIGHT_PASS',eligible:true,evidence:fresh,production_touched:false,lease_acquired:false};
+  const receipt=exists(intent)?assertRebootReceipt(read(intent),fresh):{...fresh,created_at:c.testMode&&c.adapter.clock?c.adapter.clock():now()};
+  install(c,intent,receipt);
+  // Re-prove bytes, ownership and runtime immediately before immutable publication.
+  owned(c,p,a);assertRebootReceipt(receipt,freshReboot(c,p,a,m,await health(c,{...a.baseline,absent:a.baseline.absent.filter(r=>!c.profile.added.includes(r.path))})));
+  install(c,file,receipt);
+  return {result:'POST_REBOOT_RECONCILED',receipt:reference(c.root,file),production_touched:true,
+    payload_reapplied:false,lease_acquired:false,native_restart:false};
+}
 function dashboardReceipt(c,p,a,m,ref){
   const r=verifyReference(c.root,ref);
   check(r.mode==='DEPLOY'&&r.result==='CANDIDATE_ACTIVE'&&r.final_state==='CANDIDATE_ACTIVE'&&
@@ -289,6 +337,17 @@ function dashboardReceipt(c,p,a,m,ref){
   return r;
 }
 async function ownership(c,a,r,h){
+  if(c.postRebootContinuation){
+    // Preserve the historical caller proof. Current NO_JOB identity is bound by the bridge.
+    if(!c.testMode){
+      const raw=r.dashboard_caller_job_proof;
+      const ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
+        dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},files:a.baseline.baseline}};
+      verifyDashboardCallerProof(ctx,{caller_job_proof:raw,services:{dashboard:raw?.node},launcher:raw?.launcher},
+        {DashboardPid:a.runtime.dashboard_pid});
+    }
+    check(h.runtime.services?.dashboard?.in_any_job===false,'REBOOT_DASHBOARD_JOB_UNPROVEN');return;
+  }
   if(c.testMode&&c.adapter?.ownership){check(await c.adapter.ownership(r,h),'G95_DASHBOARD_OWNERSHIP_FAILED');return;}
   const raw=r.dashboard_caller_job_proof,p={caller_job_proof:raw,services:{dashboard:raw?.node},launcher:raw?.launcher};
   const ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
@@ -391,7 +450,9 @@ function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
       files:m.files.filter(r=>c.profile.paths.includes(r.path)),removed_files:m.removed_files,complete_manifest:reference(c.root,p.manifest.path),
       dashboard_deploy_receipt:j.stages.web.path,dashboard_deploy_receipt_sha256:j.stages.web.sha256,health:'PASS',openkore_runtime_count:0,live_acceptance_results:accepted,
       ...(m.release_data?.cutover?releaseReceiptIdentity(m.release_data):{}),
-      native_identity:a.native_identity,admission:reference(c.root,p.admission.path),finalized_at:t};
+      native_identity:a.native_identity,admission:reference(c.root,p.admission.path),finalized_at:t,
+      ...(c.postRebootContinuation?{runtime_reconciliation:reference(c.root,at(c.txRoot,'post-reboot-reconciliation.json')),
+        continuation_native_identity:read(at(c.txRoot,'post-reboot-reconciliation.json')).new_native_identity}:{} )};
     const rf={path:path.relative(c.root,at(c.txRoot,'final-receipt.json')).replaceAll('\\','/'),sha256:digest(serial(receipt))};
     const state={...a.baseline.state,production_drift:'CLOSED',drift_reason:null,deployment_lease:'RELEASED',pending_krm_transaction:null,
       deployment_disposition:'PROMOTED',fencing_generation:p.lease.fencing_generation,current_deploy_id:c.transactionId,current_web_git_sha:c.profile.sha,
@@ -419,8 +480,6 @@ async function finalize(c){
   check(t.acceptance?.path===at(c.txRoot,'acceptance.json')&&Number.isFinite(Date.parse(t.receipt?.finalized_at)),'G95_TERMINAL_ACCEPTANCE_CHANGED');
   const accepted=acceptance({...c,acceptanceFile:t.acceptance.path,acceptanceSha256:t.acceptance.sha256},a,m);
   check(equal(t,terminalPlan(c,p,a,m,t.expected_journal,accepted,t.receipt.finalized_at,t.acceptance)),'G95_TERMINAL_INTENT_CHANGED');
-  const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,t.expected_journal.stages.web);
-  assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);await ownership(c,a,d,h);
   // Each prefix is durable. Resume accepts only the expected old value or the exact planned value.
   const steps=[['final-receipt.json',undefined,t.receipt],['journal.json',t.expected_journal,t.journal],
     [STATE,t.expected_state,t.state],['closed.json',undefined,t.closed],[KRM_PENDING,t.expected_pending,null],
@@ -431,6 +490,9 @@ async function finalize(c){
     for(let n=0;n<=steps.length;n++)if(steps.every(([,before,after],i)=>equal(actual[i],i<n?(after===null?undefined:after):before)))return n;
     throw Error('G95_TERMINAL_CAS_CHANGED');
   };
+  progress();
+  const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,t.expected_journal.stages.web);
+  assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);await ownership(c,a,d,h);
   for(let n=progress();n<steps.length;n++){
     check(progress()===n,'G95_TERMINAL_ORDER_CHANGED');
     const [name,before,after]=steps[n],f=paths[n];
@@ -471,11 +533,13 @@ export async function executeG95(args){
   if(['precheck','admit'].includes(c.action)){
     const r=await precheckG95(c);if(c.action==='admit'){writeNew(outside(c.root,c.output),r);return {eligible:true,admission:refAbs(c.output),production_touched:false};}return r;
   }
+  if(c.action==='post-reboot-preflight'){check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');return reconcileReboot(c);}
   if(c.action==='health'){const {p,a}=persisted(c);owned(c,p,a);const h=await unchanged(c,a);return {result:'HEALTH_PASS',native_identity:h.native,production_touched:false};}
-  if(c.action==='acceptance'){const {p,a,m}=persisted(c);owned(c,p,a);return {result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(c,a,m),product_promoted:false};}
-  check(c.execute===true&&['seal','apply','resume','rollback','finalize'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
+  if(c.action==='acceptance'){const {p,a,m}=persisted(c);owned(c,p,a);if(c.postRebootContinuation)await unchanged(c,a);return {result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(c,a,m),product_promoted:false};}
+  check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
+  if(c.action==='post-reboot-reconcile')check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
   const release=lockExecutor(c);
   c.executing=true;
   try{if(c.action==='seal'){const {p}=await claim(c);return {result:'SEALED',transaction_id:c.transactionId,lease_id:p.lease.lease_id,fence:p.lease.fencing_generation};}
-    return c.action==='finalize'?await finalize(c):c.action==='rollback'?await rollback(c):await apply(c);}finally{release();}
+    return c.action==='post-reboot-reconcile'?await reconcileReboot(c):c.action==='finalize'?await finalize(c):c.action==='rollback'?await rollback(c):await apply(c);}finally{release();}
 }

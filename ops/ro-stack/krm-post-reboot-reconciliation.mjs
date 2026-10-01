@@ -1,0 +1,105 @@
+// Evidence contract only. The canonical KRM executor owns locking and publication.
+import path from 'node:path';
+import {check,equal,sameHash,hash,at,assertFiles} from './krm-executor-contract.mjs';
+import {dataHash} from './krm-release-data.mjs';
+
+export const REBOOT_SCHEMA='krm-post-reboot-runtime-reconciliation-v1';
+export const REBOOT_AUTH_SCHEMA='krm-post-reboot-continuation-authority-v1';
+export const REBOOT_ACTIONS=['post-reboot-preflight','post-reboot-reconcile','health','acceptance','finalize'];
+const names=['login','char','map'];
+const time=x=>Date.parse(x);
+const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/i.test(x);
+export function validateRebootAuthorization(d,auth,facts,action){
+  const q=auth?.runtime_continuations?.[d.release_id],old=auth?.release_admissions?.[d.release_id];
+  check(REBOOT_ACTIONS.includes(action)&&q?.schema_version===REBOOT_AUTH_SCHEMA&&q.status==='ACTIVE'&&
+    d.kind==='WEB_ONLY'&&old?.status==='ACTIVE'&&old.owner_task_id===d.owner_task_id&&
+    old.manifest_digest===d.digest&&old.product_version===d.cutover?.product_version,'REBOOT_CONTINUATION_NOT_AUTHORIZED');
+  check(q.transaction_id===d.release_id&&q.owner_task_id===d.owner_task_id&&q.release_manifest_digest===d.digest&&
+    q.historical_executor_sha===d.cutover.executor_exact_sha&&q.historical_executor_fingerprint===d.executor.sha256&&
+    old.executor_sha===q.historical_executor_sha&&old.executor_fingerprint===q.historical_executor_fingerprint&&
+    q.successor_executor_sha===auth.tooling_sha&&q.successor_executor_sha!==q.historical_executor_sha&&
+    facts.head===q.successor_executor_sha&&facts.remote_tooling_sha===q.successor_executor_sha&&facts.clean===true&&
+    facts.fingerprint===q.successor_executor_fingerprint&&auth.executor_fingerprint===q.successor_executor_fingerprint&&
+    sha(q.successor_executor_fingerprint),
+    'REBOOT_EXECUTOR_COMPATIBILITY_REQUIRED');
+  check(sha(q.admission_sha256)&&sha(q.manifest_sha256)&&Number.isSafeInteger(q.fence)&&q.fence>0&&
+    typeof q.lease_id==='string'&&q.lease_id.length>0&&typeof q.host_id==='string'&&q.host_id.length>0&&
+    Number.isFinite(time(q.boot_utc))&&Number.isSafeInteger(q.recovery_window_seconds)&&
+    q.recovery_window_seconds>0&&q.recovery_window_seconds<=86400&&q.max_reconciliations===1&&
+    equal(q.allowed_actions,REBOOT_ACTIONS)&&Number.isSafeInteger(q.complete_file_count)&&q.complete_file_count>0&&
+    Number.isSafeInteger(q.mutation_file_count)&&q.mutation_file_count===d.changes.length&&
+    Number.isSafeInteger(q.inherited_mp4_count)&&q.inherited_mp4_count>=0,'REBOOT_AUTHORITY_CONTRACT');
+  return q;
+}
+
+// Only stable process fields enter the receipt; observation clocks never affect preflight output.
+function serviceIdentity(root,s,n,old,boot,window,q){
+  const p=s.services?.[n];
+  check(s.counts?.[n]===1&&p?.pid===(n==='dashboard'?s.dashboard_pid:s.database_pid)&&p.pid>0&&
+    Number.isFinite(time(p.started_at))&&time(p.started_at)>=boot&&time(p.started_at)<=boot+window&&
+    typeof p.executable_path==='string'&&path.isAbsolute(p.executable_path)&&
+    typeof p.account==='string'&&p.account.length>0&&Number.isSafeInteger(p.parent_pid)&&p.parent_pid>=0&&
+    p.in_any_job===false&&sha(p.sha256)&&sameHash(hash(p.executable_path),p.sha256),
+    'REBOOT_SERVICE_IDENTITY_'+n.toUpperCase());
+  // Legacy omissions require explicit authority pins; caller overrides are forbidden.
+  const before=old.runtime.services?.[n]||q.service_baselines?.[n];
+  check(before&&path.resolve(before.executable_path).toLowerCase()===path.resolve(p.executable_path).toLowerCase()&&
+    sameHash(before.sha256,p.sha256)&&before.account===p.account,'REBOOT_SERVICE_BASELINE_'+n.toUpperCase());
+  return {pid:p.pid,started_at:p.started_at,executable_path:p.executable_path,sha256:p.sha256,
+    parent_pid:p.parent_pid,account:p.account,in_any_job:false};
+}
+export function rebootEvidence({root,p,a,m,j,h,authorization:q,anchors,tooling,createdAt=null}){
+  check(j.status==='APPLIED'&&j.revision===2&&j.transaction_id===a.transaction_id&&j.owner_task_id===a.owner_task_id&&
+    equal(j.lease,p.lease),'REBOOT_APPLIED_REV2_REQUIRED');
+  check(q.transaction_id===a.transaction_id&&q.owner_task_id===a.owner_task_id&&q.fence===p.lease.fencing_generation&&
+    q.lease_id===p.lease.lease_id&&sameHash(q.admission_sha256,p.admission.sha256)&&
+    sameHash(q.manifest_sha256,p.manifest.sha256)&&q.release_manifest_digest===m.release_data.digest,
+    'REBOOT_TRANSACTION_ANCHOR_CHANGED');
+  const s=h.runtime,b=s.host_boot,boot=time(b?.boot_utc),window=q.recovery_window_seconds*1000;
+  check(b?.source==='Win32_OperatingSystem.LastBootUpTime'&&b.host_id===q.host_id&&b.boot_utc===q.boot_utc&&
+    Number.isFinite(boot)&&boot>time(a.admitted_at)&&names.every(n=>boot>time(a.native_identity[n].started_at)),
+    'REBOOT_HOST_PROOF_REQUIRED');
+  check(s.pass===true&&s.openkore_runtime_count===0&&s.launcher_pids?.length===0&&s.lifecycle_lock_present===false&&
+    names.every(n=>s.counts?.[n]===1&&s.processes[n].in_any_job===false&&
+      time(h.native[n].started_at)>=boot&&time(h.native[n].started_at)<=boot+window&&
+      path.resolve(h.native[n].executable_path).toLowerCase()===path.resolve(a.native_identity[n].executable_path).toLowerCase()&&
+      sameHash(h.native[n].sha256,a.native_identity[n].sha256)&&
+      equal(s.native_port_owners?.[n],[h.native[n].pid])),'REBOOT_NATIVE_RUNTIME_PROOF');
+  check(!equal(h.native,a.native_identity),'REBOOT_NEW_IDENTITY_REQUIRED');
+  const dump=s.procdump_process_identity;
+  check(s.procdump_receipt?.procdumpAttachStatus==='ATTACHED'&&dump?.PROCESS_IDENTITY_MATCH==='YES'&&
+    dump.target_pid===h.native.map.pid&&dump.procdump_target_pid===h.native.map.pid&&dump.procdump_pid>0&&
+    s.procdump_account==='NT AUTHORITY\\SYSTEM'&&s.procdump_receipt.mapPid===h.native.map.pid&&
+    s.procdump_receipt.procdumpAttachedPid===h.native.map.pid,
+    'REBOOT_PROCDUMP_CURRENT_MAP_REQUIRED');
+  check(m.files.length===q.complete_file_count&&m.release_data.changes.length===q.mutation_file_count&&
+    m.files.filter(x=>x.path.toLowerCase().endsWith('.mp4')).length===q.inherited_mp4_count&&
+    equal(m.release_data.inventory,m.files.map(({path,sha256,size,source_class})=>({path,sha256,size,source_class}))),
+    'REBOOT_COMPLETE_INVENTORY_CHANGED');
+  assertFiles(root,[...m.files,...(m.removed_files||[]).map(x=>({path:x.path,sha256:null})),...a.baseline.native,...a.baseline.config]);
+  check(dataHash(a.baseline.config||[])===m.release_data.cutover.config_identity&&
+    dataHash(a.baseline.sql)===m.release_data.cutover.sql_identity&&
+    m.asset_manifest_sha256===m.release_data.private_assets.manifest_sha256&&
+    m.asset_package_sha256===m.release_data.private_assets.package_sha256&&
+    Object.entries(a.baseline.asset_identity).every(([k,v])=>m[k]===v),'REBOOT_PRODUCT_IDENTITY_CHANGED');
+  const services=Object.fromEntries(['dashboard','database'].map(n=>[n,serviceIdentity(root,s,n,a,boot,window,q)]));
+  return {schema_version:REBOOT_SCHEMA,transaction_id:a.transaction_id,owner_task_id:a.owner_task_id,
+    release_id:m.release_data.release_id,fence:p.lease.fencing_generation,lease_id:p.lease.lease_id,
+    old_native_identity:a.native_identity,new_native_identity:h.native,host_reboot_proof:b,
+    anchors,release_data_identity:{digest:m.release_data.digest,sha256:dataHash(m.release_data),
+      executor_sha:m.release_data.cutover.executor_exact_sha,executor_fingerprint:m.release_data.executor.sha256},
+    manifest_identity:{sha256:p.manifest.sha256,digest:m.manifest_digest,inventory_sha256:dataHash(m.release_data.inventory),
+      complete_file_count:m.files.length,mutation_file_count:m.release_data.changes.length,inherited_mp4_count:q.inherited_mp4_count},
+    config_identity:dataHash(a.baseline.config||[]),sql_identity:m.release_data.cutover.sql_identity,
+    private_assets_identity:m.release_data.private_assets,openkore_runtime_count:0,runtime_health:'PASS',
+    services,procdump_evidence:{receipt:s.procdump_receipt,identity:dump,account:s.procdump_account},
+    job_object_evidence:Object.fromEntries(names.map(n=>[n,{pid:h.native[n].pid,in_any_job:false}])),
+    tooling_source_sha:tooling.executor_sha,authority_source_sha:tooling.authority_sha,
+    continuation_authorization_sha256:dataHash(q),created_at:createdAt};
+}
+export function assertRebootReceipt(receipt,fresh){
+  check(typeof receipt.created_at==='string'&&Number.isFinite(time(receipt.created_at))&&
+    time(receipt.created_at)>=time(receipt.host_reboot_proof?.boot_utc)&&
+    equal({...receipt,created_at:null},{...fresh,created_at:null}),'REBOOT_RECEIPT_STALE_OR_CHANGED');
+  return receipt;
+}

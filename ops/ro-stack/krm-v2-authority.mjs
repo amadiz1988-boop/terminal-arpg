@@ -5,6 +5,7 @@ import {stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predece
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
+import {validateRebootAuthorization} from './krm-post-reboot-reconciliation.mjs';
 
 export const TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
 export const AUTHORITY_REF='refs/heads/codex/canonical-deployment-authority-v2';
@@ -55,7 +56,17 @@ function git(...args){
   requireFact(r.status===0&&!r.error,'GIT_AUTHORITY_UNAVAILABLE');
   return r.stdout.trim();
 }
-export function canonicalLiveAuthority(d){
+export function validateContinuationAuthority(d,authority,facts,action){
+  validateCutover(d);
+  requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
+    authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&facts.repository===REPOSITORY&&
+    authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
+  const continuation=validateRebootAuthorization(d,authority,facts,action);
+  return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
+    historical_executor_sha:d.cutover.executor_exact_sha,release_manifest_schema:RELEASE_SCHEMA,
+    release_manifest_digest:d.digest,continuation};
+}
+export function canonicalLiveAuthority(d,{continuationAction}={}){
   const repository=git('remote','get-url','origin');
   requireFact(repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
   const remote=ref=>{
@@ -67,9 +78,10 @@ export function canonicalLiveAuthority(d){
   requireFact(hex(authoritySha,40),'AUTHORITY_COMMIT_INVALID');
   // No implicit fetch. The exact advertised authority commit must be present locally.
   const authority=JSON.parse(git('show',authoritySha+':'+AUTHORITY_PATH));
-  const identity=validateToolingAuthority(d,authority,{repository,head:git('rev-parse','HEAD'),
+  const facts={repository,head:git('rev-parse','HEAD'),
     remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
-    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256});
+    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
+  const identity=continuationAction?validateContinuationAuthority(d,authority,facts,continuationAction):validateToolingAuthority(d,authority,facts);
   return {...identity,authority_sha:authoritySha,authority_ref:AUTHORITY_REF};
 }
 export const releaseReceiptIdentity=d=>({executor_schema:EXECUTOR_SCHEMA,executor_sha:d.cutover.executor_exact_sha,

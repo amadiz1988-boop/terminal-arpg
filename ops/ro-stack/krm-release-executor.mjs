@@ -998,12 +998,13 @@ async function main() {
   if(args.action?.startsWith('v2-')) {
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const releaseData=loadRelease(args.release,args['release-sha256']);
-    canonicalLiveAuthority(releaseData);
+    const postRebootContinuation=args['post-reboot-continuation']==='true';
+    canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined});
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
     if(releaseData.kind==='WEB_ONLY'){
       const {executeG95}=await import('./krm-web-only-executor.mjs');
-      return executeG95({...common,releaseData,action,execute:args.execute==='true',manifestFile:args.manifest,
+      return executeG95({...common,releaseData,action,postRebootContinuation,execute:args.execute==='true',manifestFile:args.manifest,
         manifestSha256:args['manifest-sha256'],sourceRoot:args['source-root'],candidateRoot:args['candidate-root'],output:args.output,
         testsFile:args.tests,testsSha256:args['tests-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],
         acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256']});

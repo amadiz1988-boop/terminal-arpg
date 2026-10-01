@@ -33,7 +33,7 @@ function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [str
   $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   # Only process ownership changes. The canonical launcher still owns all
   # server arguments/config/environment, startup order, locks and cleanup.
-  $independent = $LauncherAction -ceq 'start'
+  $independent = $LauncherAction -cin @('start','restart')
   if ($independent) {
     $process = Start-CimDetachedLauncher -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$Launcher,'-Action',$LauncherAction) -WorkingDirectory (Get-Location).Path -StandardOutput $out -StandardError $err
   } else {
@@ -117,6 +117,29 @@ function Get-Snapshot {
       (-not $_.CommandLine -or $_.CommandLine -match 'openkore|\bkore\.pl')) }).Count
   $dashboard = @($listeners | Where-Object LocalPort -eq 8788 | Select-Object -ExpandProperty OwningProcess -Unique)
   $db = @($listeners | Where-Object LocalPort -eq 3307 | Select-Object -ExpandProperty OwningProcess -Unique)
+  # Read-only host/service facts support a separately authorized reboot bridge.
+  $counts.dashboard = @($all | Where-Object { $_.Name -ieq 'node.exe' -and $_.CommandLine -match 'dashboard\.mjs' }).Count
+  $counts.database = @($all | Where-Object Name -match '^(mariadbd|mysqld)\.exe$').Count
+  $services = [ordered]@{}
+  foreach ($entry in @(@('dashboard',$dashboard),@('database',$db))) {
+    $ids = @($entry[1]); $name = [string]$entry[0]
+    if ($ids.Count -eq 1) {
+      try {
+        $identity = Get-LaunchProcessIdentity ([int]$ids[0])
+        $identity.sha256 = $identity.executable_sha256
+        $services[$name] = $identity
+      } catch { $services[$name] = $null }
+    }
+  }
+  $hostBoot = $null
+  try {
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+    $machine = Get-CimInstance Win32_ComputerSystemProduct -ErrorAction Stop
+    if ($machine.UUID -and $os.LastBootUpTime) {
+      $hostBoot = [ordered]@{ source='Win32_OperatingSystem.LastBootUpTime'; host_id=[string]$machine.UUID;
+        boot_utc=([DateTime]$os.LastBootUpTime).ToUniversalTime().ToString('o') }
+    }
+  } catch { $hostBoot = $null }
   $launchers = @($all | Where-Object { $_.Name -match '^(powershell|pwsh)\.exe$' -and
     $_.CommandLine -match 'ro-stack\.ps1' -and $_.CommandLine -match '(?i)(-Action\s+|"-Action"\s+")(start|restart|stop)' } |
     Select-Object -ExpandProperty ProcessId)
@@ -159,7 +182,8 @@ function Get-Snapshot {
     launcher_pids=@($launchers | ForEach-Object { [int]$_ }); lifecycle_lock_present=[bool](Test-Path -LiteralPath (Join-Path $runtime 'lifecycle.lock'));
     openkore_runtime_count=$openkore;
     dashboard_pid= $(if($dashboard.Count -eq 1){$dashboard[0]}else{0}); database_pid=$(if($db.Count -eq 1){$db[0]}else{0});
-    procdump_receipt=$capture; procdump_process_identity=$identity; procdump_account=$dumpAccount; measured_at=[DateTime]::UtcNow.ToString('o')}
+    procdump_receipt=$capture; procdump_process_identity=$identity; procdump_account=$dumpAccount;
+    host_boot=$hostBoot;services=$services;measured_at=[DateTime]::UtcNow.ToString('o')}
 }
 
 # Lease identity is exact: explicit UTF-8 JSON and ordinal comparison. Unicode
@@ -252,7 +276,8 @@ if ($Action -eq 'recover') {
   $after = Get-Snapshot
   foreach ($name in @('login','char','map')) {
     if ($after.counts[$name] -ne 1 -or @($after.native_port_owners[$name]).Count -ne 1 -or
-        $after.native_port_owners[$name][0] -ne $after.pids[$name]) { throw 'KRM_RECOVERY_PARTIAL_START' }
+        $after.native_port_owners[$name][0] -ne $after.pids[$name] -or
+        $after.processes[$name].in_any_job -ne $false) { throw 'KRM_RECOVERY_PARTIAL_OR_JOB_OWNED_START' }
   }
   Write-GovernanceJsonStdout $after
   exit 0
