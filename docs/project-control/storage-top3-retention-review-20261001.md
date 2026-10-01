@@ -95,6 +95,8 @@ Production 收據來源：
 Pinned source 根目錄：
 `C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/.local/pc-release-tooling-89-92/ops/ro-stack`
 
+本輪 final checker 在乾淨的 `codex/storage-growth-containment-v1` worktree 執行，registry 與報告均 PASS。報告同步至共用 checkout 後，額外檢查的 report 部分 PASS，registry 部分 FAIL：`scripts/storage-budget-guard.mjs` 與 `ops/server-reliability/incident-bundle.mjs` 在該 checkout 尚未 Git tracked。完整共用工作區驗收維持未完成，兩項跨工作線變更依各自 owner 保留。本輪容量與引用查核結果仍由上列原始證據支持。
+
 LAST_GOOD = G8L-100 policy checkpoint 1b3f96a4 and previous cleanup receipts
 CURRENT = Read-only top-three retention evidence review completed; full retention closure remains OPEN
 FIRST_BROKEN_TRANSITION = Referenced historical paths and recursively embedded history are retained without a completed retirement contract; exact sampled test sources create temporary roots without self-cleanup
@@ -106,11 +108,12 @@ LIVE_ACCEPTANCE = N/A; static retention/reference review
 PRODUCTION_TOUCHED = READ_ONLY_NO_MUTATION
 REMOVAL_EXECUTION = NONE
 ADDITIONAL_SAFE_REMOVAL_BYTES = 0
-REVIEW_READY = YES
+REVIEW_COMPLETED = YES
+READY / DONE = NO; overall storage retention closure and shared-workspace registry acceptance remain OPEN
 RETENTION_CLOSURE = OPEN
 PROJECT_CONTROL_ACK = NOT_RECEIVED
 DEBUG_TOOL_GATE = NOT_USED
 DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
 DEBUG_TOOL_NOT_USED_DETAIL = 本輪為 artifact 身分、靜態引用、檔案雜湊與 pinned source 的保留依據研究，只新增文件；未修改 runtime、control-flow 或 producer，也未執行測試副本與刪除。
 DEBUG_TOOL_EVIDENCE = Local top3-retention-review/summary.json, exact current receipt, static pinned sources and previous capacity/manifest evidence
-DEBUG_TOOL_CHECK = PASS sha256:a39db365f92bfb15
+DEBUG_TOOL_CHECK = PASS sha256:5902bb1727e31294
