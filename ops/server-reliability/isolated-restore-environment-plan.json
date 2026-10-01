@@ -86,5 +86,21 @@
     "backupAvailable": false,
     "artifactVerification": false,
     "allRequiredBeforeExecution": true
+  },
+  "FINAL_REVIEW": {
+    "date": "2026-10-01",
+    "status": "PLAN_READY_EXECUTION_BLOCKED",
+    "pc_accepted": false,
+    "actualHost": "NEEDS_USER_DECISION",
+    "storage": "No separate data destination discovered in fresh disk/volume/SMB mapping inventory; offline remote locations not proven absent",
+    "ram": "8GiB proposed guest; host snapshot free physical ~7.64GiB does not reserve guest RAM",
+    "port": 13307,
+    "network": "No NIC; loopback only within guest",
+    "credential_model": "New isolated guest identity after approval; no Production credentials",
+    "input_media": "Accepted readonly backup media; none admitted",
+    "output_datadir": "D:\\GI-Restore-Lab\\<RUN_ID>\\data",
+    "cleanup": "Only authorized per-run guest paths after durable receipt; no cleanup now",
+    "g8l97_receipt": "Existing executeSpec receipt contract; isolated DB adapter availability NOT_VERIFIED",
+    "vm_detection": "Get-VM unavailable; actual VM existence UNKNOWN; do not infer absent"
   }
 }

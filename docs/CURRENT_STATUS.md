@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 Phase1 artifact admission integrity stop
+
+[Phase1准入回報](project-control/g8l31-phase1-admission-return.md)：09:30 Taipei C free229.160GiB／24.0439%，10%底線PASS，完整storage budget仍D_NOT_MEASURED。四項鎖定artifact官方SHA及現檔相符，五次Windows版本查詢exit0。WinSW2.12.0官方release無digest／checksum asset且現檔NotSigned，INTEGRITY_GAP回PC；未執行wrapper或建立服務。實測artifact加展開2.155GiB，staging預留修正3GiB。G95維持RELEASED／pending=null／drift CLOSED；獨立備份目的端及restore host未准入，security／服務驗收未完成。PHASE1_INSTALL_READY=NO，INSTALL_AUTHORIZED=NO；刪移、服務安裝、Native／DB restart均0。
+
 ## 2026-10-01 G8L-31 reclaimability / project bloat audit
 
 [可回收性決策包](project-control/g8l31-reclaimability-return.md)與[專案膨脹診斷](project-control/g8l31-project-bloat-diagnosis.md)完成。08:49 Taipei C: free233.166GiB／24.4643%，PoE2由使用者確認移除，PoE1亦觀察到清空。四份KRM封存共有36,676個相同宣告hash的歷史項目，三份額外副本68.627GiB logical；抽查12個現檔hash一致且每路徑4個獨立NTFS ID。來源收集巢狀與原始歷史並按路徑去重，造成證據複製放大。全量physical可回收量及retirement未閉合。編譯中介檔2.994GiB、npm cache3.143GiB為條件候選。G95已FAILED_CLOSED／ROLLED_BACK，lease RELEASED／pending=null／drift CLOSED。Agent刪移0，INSTALL_AUTHORIZED=NO，完整storage／異地備份准入未通過；待PC審閱。

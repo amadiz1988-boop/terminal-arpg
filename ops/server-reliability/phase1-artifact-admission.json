@@ -1,9 +1,9 @@
 {
   "schema": "phase1-artifact-admission-v1",
   "reviewDate": "2026-10-01",
-  "mode": "METADATA_ONLY",
+  "mode": "PAYLOAD_VERIFIED_PREINSTALL_BLOCKED",
   "INSTALL_AUTHORIZED": false,
-  "sourceCheckpoint": "d22bd73860ad86cf0f5176d4d89e06b355199158",
+  "sourceCheckpoint": "bc265d94c10567b3bef480b9558da0f8c0364c75",
   "artifacts": [
     {
       "TOOL": "windows_exporter",
@@ -13,21 +13,42 @@
       "DOWNLOAD_BYTES": 22567344,
       "LICENSE": "MIT",
       "OFFICIAL_SOURCE": "https://github.com/prometheus-community/windows_exporter/releases/download/v0.31.8/windows_exporter-0.31.8-amd64.exe",
-      "WINDOWS_COMPATIBILITY": "Publisher Windows amd64 artifact present; host Windows 11 x64; execution not tested",
-      "SOURCE_VERIFICATION": "Official GitHub release asset digest equals release sha256sums.txt",
-      "PAYLOAD_DOWNLOADED": false,
-      "PAYLOAD_SHA256": "NOT_RUN",
-      "SIGNATURE_VERIFICATION": "NOT_RUN",
-      "ADMISSION": "METADATA_VERIFIED_PAYLOAD_PENDING",
+      "WINDOWS_COMPATIBILITY": "Windows 11 Pro 10.0.22621 amd64: --version exit0; service identity, collectors and resident workload NOT_RUN",
+      "SOURCE_VERIFICATION": "Fresh official checksum source matches prior expected SHA256 and downloaded bytes; https://github.com/prometheus-community/windows_exporter/releases/download/v0.31.8/sha256sums.txt",
+      "PAYLOAD_DOWNLOADED": true,
+      "PAYLOAD_SHA256": "03bb0fe80b8ad0b4e39606b96c4c5cc56b1f766760011ea2b00111157c6ef077",
+      "SIGNATURE_VERIFICATION": [
+        {
+          "status": "UnknownError",
+          "signer": "CN=windows_exporter Code Signing",
+          "thumbprint": "A5A9E97BFAEB629D755EA507FED51073BA605D78"
+        }
+      ],
+      "ADMISSION": "PASS",
       "PORT": "127.0.0.1:9182",
       "SERVICE_NAME": "GhostIslandObservabilityWindowsExporter",
       "SERVICE_IDENTITY": "NT SERVICE\\GhostIslandObservabilityWindowsExporter (PROPOSED, NOT_CREATED)",
-      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\windows_exporter (AFTER_CAPACITY_GATE_ONLY)",
+      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityWindowsExporter\\data",
       "ACL": "SYSTEM/Administrators full; dedicated service SID modify data only, read/execute binary and config; no Player/Support/User access; not applied",
       "FIREWALL": "NO_PUBLIC_INBOUND; no rule added; standalone binary chosen to avoid installer firewall side effects",
       "ROLLBACK": "After approval: stop/unregister only newly introduced observability service; preserve evidence/data/config; never touch game or DB services",
       "SHADOW_MODE": "COLLECT_ONLY; no notifications, auto recovery or gameplay mutation",
-      "LICENSE_SOURCE": "https://raw.githubusercontent.com/prometheus-community/windows_exporter/v0.31.8/LICENSE"
+      "LICENSE_SOURCE": "https://raw.githubusercontent.com/prometheus-community/windows_exporter/v0.31.8/LICENSE",
+      "ADMISSION_SCOPE": "Official payload digest, license-source capture, safe unpack and Windows amd64 --version only; service/security/resource/live admission remains separate",
+      "VERSION_PROBES": [
+        {
+          "path": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l31-adoption-readiness\\terminal-arpg\\.local\\observability\\phase1-admission-20261001\\windows_exporter-0.31.8-amd64.exe",
+          "sha256": "03bb0fe80b8ad0b4e39606b96c4c5cc56b1f766760011ea2b00111157c6ef077",
+          "exit_code": 0,
+          "version_output": "windows_exporter, version 0.31.8 (branch: HEAD, revision: c73b596c0ebb4088bb9b9422a26903f8a35cec86)\n  build user:       runneradmin@runnervmr7g38\n  build date:       20260722-20:01:06\n  go version:       go1.25.12\n  platform:         windows/amd64\n  tags:             trimpath\n"
+        }
+      ],
+      "EXPANDED_BYTES": 0,
+      "LICENSE_SHA256": "d1761ff7bf24c6af3bd4c260b9d5cf6a9ce26e217bac9b05236a8affae7dd2c7",
+      "LOG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityWindowsExporter\\logs",
+      "BINARY_CONFIG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityWindowsExporter\\app",
+      "SECURITY_STATUS": "PLAN_PARTIAL_NOT_ACCEPTED; no service ACL/bind/auth applied or tested",
+      "SERVICE_MODE": "native Windows service; standalone SCM registration plan only"
     },
     {
       "TOOL": "Prometheus",
@@ -37,21 +58,53 @@
       "DOWNLOAD_BYTES": 114650144,
       "LICENSE": "Apache-2.0",
       "OFFICIAL_SOURCE": "https://github.com/prometheus/prometheus/releases/download/v3.15.0/prometheus-3.15.0.windows-amd64.zip",
-      "WINDOWS_COMPATIBILITY": "Publisher Windows amd64 artifact present; host Windows 11 x64; execution not tested",
-      "SOURCE_VERIFICATION": "Official GitHub release asset digest equals release sha256sums.txt",
-      "PAYLOAD_DOWNLOADED": false,
-      "PAYLOAD_SHA256": "NOT_RUN",
-      "SIGNATURE_VERIFICATION": "NOT_RUN",
-      "ADMISSION": "METADATA_VERIFIED_PAYLOAD_PENDING",
+      "WINDOWS_COMPATIBILITY": "Windows 11 Pro 10.0.22621 amd64: --version exit0; service identity, collectors and resident workload NOT_RUN",
+      "SOURCE_VERIFICATION": "Fresh official checksum source matches prior expected SHA256 and downloaded bytes; https://github.com/prometheus/prometheus/releases/download/v3.15.0/sha256sums.txt",
+      "PAYLOAD_DOWNLOADED": true,
+      "PAYLOAD_SHA256": "5d333b385557d9adc2ff015d13da9809baccc52fb800a82d1e5c94b79258f87e",
+      "SIGNATURE_VERIFICATION": [
+        {
+          "status": "NotSigned",
+          "signer": null,
+          "thumbprint": null
+        },
+        {
+          "status": "NotSigned",
+          "signer": null,
+          "thumbprint": null
+        }
+      ],
+      "ADMISSION": "PASS",
       "PORT": "127.0.0.1:9090",
       "SERVICE_NAME": "GhostIslandObservabilityPrometheus",
       "SERVICE_IDENTITY": "NT SERVICE\\GhostIslandObservabilityPrometheus (PROPOSED, NOT_CREATED)",
-      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\prometheus (AFTER_CAPACITY_GATE_ONLY)",
+      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityPrometheus\\data",
       "ACL": "SYSTEM/Administrators full; dedicated service SID modify data only, read/execute binary and config; no Player/Support/User access; not applied",
       "FIREWALL": "NO_PUBLIC_INBOUND; no rule added; standalone binary chosen to avoid installer firewall side effects",
       "ROLLBACK": "After approval: stop/unregister only newly introduced observability service; preserve evidence/data/config; never touch game or DB services",
       "SHADOW_MODE": "COLLECT_ONLY; no notifications, auto recovery or gameplay mutation",
-      "LICENSE_SOURCE": "https://raw.githubusercontent.com/prometheus/prometheus/v3.15.0/LICENSE"
+      "LICENSE_SOURCE": "https://raw.githubusercontent.com/prometheus/prometheus/v3.15.0/LICENSE",
+      "ADMISSION_SCOPE": "Official payload digest, license-source capture, safe unpack and Windows amd64 --version only; service/security/resource/live admission remains separate",
+      "VERSION_PROBES": [
+        {
+          "path": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l31-adoption-readiness\\terminal-arpg\\.local\\observability\\phase1-admission-20261001\\Prometheus-expanded\\prometheus-3.15.0.windows-amd64\\prometheus.exe",
+          "sha256": "c19135130c94e17aa02520ba40c3c8a35727653cd2c667b6a12f9a18313df7ac",
+          "exit_code": 0,
+          "version_output": "prometheus, version 3.15.0 (branch: HEAD, revision: 5241a27fe3c6983549fccc32f6e65917408c63cd)\n  build user:       root@3970d9ed3540\n  build date:       20260925-07:33:49\n  go version:       go1.27.1\n  platform:         windows/amd64\n  tags:             builtinassets\n"
+        },
+        {
+          "path": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l31-adoption-readiness\\terminal-arpg\\.local\\observability\\phase1-admission-20261001\\Prometheus-expanded\\prometheus-3.15.0.windows-amd64\\promtool.exe",
+          "sha256": "b02a6d8726533fbf59d40fad83646105429b6ed2f1b928f9d44659c67a83659b",
+          "exit_code": 0,
+          "version_output": "promtool, version 3.15.0 (branch: HEAD, revision: 5241a27fe3c6983549fccc32f6e65917408c63cd)\n  build user:       root@3970d9ed3540\n  build date:       20260925-07:33:49\n  go version:       go1.27.1\n  platform:         windows/amd64\n  tags:             builtinassets\n"
+        }
+      ],
+      "EXPANDED_BYTES": 266216919,
+      "LICENSE_SHA256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "LOG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityPrometheus\\logs",
+      "BINARY_CONFIG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityPrometheus\\app",
+      "SECURITY_STATUS": "PLAN_PARTIAL_NOT_ACCEPTED; no service ACL/bind/auth applied or tested",
+      "SERVICE_MODE": "WinSW 2.12.0 wrapper blocked by INTEGRITY_GAP"
     },
     {
       "TOOL": "Grafana OSS",
@@ -61,21 +114,42 @@
       "DOWNLOAD_BYTES": 462244169,
       "LICENSE": "AGPL-3.0",
       "OFFICIAL_SOURCE": "https://dl.grafana.com/grafana/release/13.2.2/grafana_13.2.2_34846740809_windows_amd64.tar.gz",
-      "WINDOWS_COMPATIBILITY": "Publisher Windows amd64 artifact present; host Windows 11 x64; execution not tested",
-      "SOURCE_VERIFICATION": "OSS edition official download page SHA256 plus HEAD metadata",
-      "PAYLOAD_DOWNLOADED": false,
-      "PAYLOAD_SHA256": "NOT_RUN",
-      "SIGNATURE_VERIFICATION": "NOT_RUN",
-      "ADMISSION": "METADATA_VERIFIED_PAYLOAD_PENDING",
+      "WINDOWS_COMPATIBILITY": "Windows 11 Pro 10.0.22621 amd64: --version exit0; service identity, collectors and resident workload NOT_RUN",
+      "SOURCE_VERIFICATION": "Fresh official checksum source matches prior expected SHA256 and downloaded bytes; https://grafana.com/grafana/download/13.2.2?edition=oss&platform=windows",
+      "PAYLOAD_DOWNLOADED": true,
+      "PAYLOAD_SHA256": "3372d0577aa271b7d724fba7e402bc90f49653f86827900fea4a12ad67b46da5",
+      "SIGNATURE_VERIFICATION": [
+        {
+          "status": "NotSigned",
+          "signer": null,
+          "thumbprint": null
+        }
+      ],
+      "ADMISSION": "PASS",
       "PORT": "127.0.0.1:3000",
       "SERVICE_NAME": "GhostIslandObservabilityGrafana",
       "SERVICE_IDENTITY": "NT SERVICE\\GhostIslandObservabilityGrafana (PROPOSED, NOT_CREATED)",
-      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\grafana-oss (AFTER_CAPACITY_GATE_ONLY)",
+      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityGrafana\\data",
       "ACL": "SYSTEM/Administrators full; dedicated service SID modify data only, read/execute binary and config; no Player/Support/User access; not applied",
       "FIREWALL": "NO_PUBLIC_INBOUND; no rule added; standalone binary chosen to avoid installer firewall side effects",
       "ROLLBACK": "After approval: stop/unregister only newly introduced observability service; preserve evidence/data/config; never touch game or DB services",
       "SHADOW_MODE": "COLLECT_ONLY; no notifications, auto recovery or gameplay mutation",
-      "LICENSE_SOURCE": "https://raw.githubusercontent.com/grafana/grafana/v13.2.2/LICENSE"
+      "LICENSE_SOURCE": "https://raw.githubusercontent.com/grafana/grafana/v13.2.2/LICENSE",
+      "ADMISSION_SCOPE": "Official payload digest, license-source capture, safe unpack and Windows amd64 --version only; service/security/resource/live admission remains separate",
+      "VERSION_PROBES": [
+        {
+          "path": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l31-adoption-readiness\\terminal-arpg\\.local\\observability\\phase1-admission-20261001\\Grafana-OSS-expanded\\grafana-13.2.2\\bin\\grafana.exe",
+          "sha256": "bf53dd4cb9959b586d47ae7d72ce069f8f6f107718e45fdf16cfe99da2f731da",
+          "exit_code": 0,
+          "version_output": "grafana version 13.2.2\n"
+        }
+      ],
+      "EXPANDED_BYTES": 1380075533,
+      "LICENSE_SHA256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "LOG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityGrafana\\logs",
+      "BINARY_CONFIG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityGrafana\\app",
+      "SECURITY_STATUS": "PLAN_PARTIAL_NOT_ACCEPTED; no service ACL/bind/auth applied or tested",
+      "SERVICE_MODE": "WinSW 2.12.0 wrapper blocked by INTEGRITY_GAP"
     },
     {
       "TOOL": "blackbox_exporter",
@@ -85,21 +159,42 @@
       "DOWNLOAD_BYTES": 16377329,
       "LICENSE": "Apache-2.0",
       "OFFICIAL_SOURCE": "https://github.com/prometheus/blackbox_exporter/releases/download/v0.28.0/blackbox_exporter-0.28.0.windows-amd64.zip",
-      "WINDOWS_COMPATIBILITY": "Publisher Windows amd64 artifact present; host Windows 11 x64; execution not tested",
-      "SOURCE_VERIFICATION": "Official GitHub release asset digest equals release sha256sums.txt",
-      "PAYLOAD_DOWNLOADED": false,
-      "PAYLOAD_SHA256": "NOT_RUN",
-      "SIGNATURE_VERIFICATION": "NOT_RUN",
-      "ADMISSION": "METADATA_VERIFIED_PAYLOAD_PENDING",
+      "WINDOWS_COMPATIBILITY": "Windows 11 Pro 10.0.22621 amd64: --version exit0; service identity, collectors and resident workload NOT_RUN",
+      "SOURCE_VERIFICATION": "Fresh official checksum source matches prior expected SHA256 and downloaded bytes; https://github.com/prometheus/blackbox_exporter/releases/download/v0.28.0/sha256sums.txt",
+      "PAYLOAD_DOWNLOADED": true,
+      "PAYLOAD_SHA256": "f79af4599679d05a4976e78596c8bfed6a088eeef3baced100128921fdee3ac5",
+      "SIGNATURE_VERIFICATION": [
+        {
+          "status": "NotSigned",
+          "signer": null,
+          "thumbprint": null
+        }
+      ],
+      "ADMISSION": "PASS",
       "PORT": "127.0.0.1:9115",
       "SERVICE_NAME": "GhostIslandObservabilityBlackbox",
       "SERVICE_IDENTITY": "NT SERVICE\\GhostIslandObservabilityBlackbox (PROPOSED, NOT_CREATED)",
-      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\blackbox_exporter (AFTER_CAPACITY_GATE_ONLY)",
+      "DATA_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityBlackbox\\data",
       "ACL": "SYSTEM/Administrators full; dedicated service SID modify data only, read/execute binary and config; no Player/Support/User access; not applied",
       "FIREWALL": "NO_PUBLIC_INBOUND; no rule added; standalone binary chosen to avoid installer firewall side effects",
       "ROLLBACK": "After approval: stop/unregister only newly introduced observability service; preserve evidence/data/config; never touch game or DB services",
       "SHADOW_MODE": "COLLECT_ONLY; no notifications, auto recovery or gameplay mutation",
-      "LICENSE_SOURCE": "https://raw.githubusercontent.com/prometheus/blackbox_exporter/v0.28.0/LICENSE"
+      "LICENSE_SOURCE": "https://raw.githubusercontent.com/prometheus/blackbox_exporter/v0.28.0/LICENSE",
+      "ADMISSION_SCOPE": "Official payload digest, license-source capture, safe unpack and Windows amd64 --version only; service/security/resource/live admission remains separate",
+      "VERSION_PROBES": [
+        {
+          "path": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l31-adoption-readiness\\terminal-arpg\\.local\\observability\\phase1-admission-20261001\\blackbox_exporter-expanded\\blackbox_exporter-0.28.0.windows-amd64\\blackbox_exporter.exe",
+          "sha256": "838310726e8c8ac8f26a3e501ae4ee490fa350c1696f2db5dd158bf745eb300f",
+          "exit_code": 0,
+          "version_output": "blackbox_exporter, version 0.28.0 (branch: HEAD, revision: 5a059bee8d8ffa4e75947c5055fb0abeefc582e6)\n  build user:       root@a61cdca4a681\n  build date:       20251206-13:22:19\n  go version:       go1.25.5\n  platform:         windows/amd64\n  tags:             unknown\n"
+        }
+      ],
+      "EXPANDED_BYTES": 33762614,
+      "LICENSE_SHA256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "LOG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityBlackbox\\logs",
+      "BINARY_CONFIG_DIRECTORY": "C:\\ProgramData\\GhostIsland\\reliability\\phase1\\GhostIslandObservabilityBlackbox\\app",
+      "SECURITY_STATUS": "PLAN_PARTIAL_NOT_ACCEPTED; no service ACL/bind/auth applied or tested",
+      "SERVICE_MODE": "WinSW 2.12.0 wrapper blocked by INTEGRITY_GAP"
     }
   ],
   "metadataSources": [
@@ -115,18 +210,31 @@
     "ARTIFACT": "WinSW-x64.exe",
     "DOWNLOAD_BYTES": 18243033,
     "EXPECTED_SHA256": "UNKNOWN_OFFICIAL_RELEASE_DIGEST_ABSENT",
-    "SIGNATURE_VERIFICATION": "NOT_RUN",
-    "ADMISSION": "BLOCKED_PENDING_PINNED_INTEGRITY_ADMISSION",
+    "SIGNATURE_VERIFICATION": "NotSigned",
+    "ADMISSION": "INTEGRITY_GAP_HARD_STOP",
     "ROLE": "Only new observability services; no login/char/map/MariaDB wrapping",
     "OFFICIAL_SOURCE": "https://github.com/winsw/winsw/releases/tag/v2.12.0",
-    "PAYLOAD_DOWNLOADED": false
+    "PAYLOAD_DOWNLOADED": true,
+    "ACTUAL_SHA256": "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da",
+    "OFFICIAL_ASSET_DIGEST": null,
+    "OFFICIAL_CHECKSUM_ASSET": "ABSENT_FROM_EXACT_RELEASE_ASSET_LIST",
+    "EXECUTED": false,
+    "LOCAL_HASH_IS_TRUST_ANCHOR": false
   },
   "security": {
     "GRAFANA_ANONYMOUS": "OFF",
     "ADMIN_BOUNDARY": "Existing Cloudflare Access Admin edge only; no reopened identity/header/JWT/Gmail mapping investigation",
     "EXPOSURE": "No direct Player/public ingress; approved routing verification pending",
-    "CURRENT_CHECK": "NO_PORT_CONFLICT_AT_SNAPSHOT; installed service ACL/bind/auth validation NOT_RUN"
+    "CURRENT_CHECK": "Four desired ports have no listener on any local address; security boundary/ACL/auth/blackbox denial NOT_VERIFIED"
   },
   "rollbackPlan": "One manifest of exact new artifacts/service names/config hashes. Before activation snapshot service/firewall/ACL inventory read-only. Roll back only admitted additions, preserve data and receipts, no Native/DB restart.",
-  "overall": "PREPARATION_READY; ARTIFACT_ADMISSION != PASS until downloaded bytes, hash/signature/source approval and isolated compatibility proof"
+  "overall": "FOUR_PRIMARY_ARTIFACTS_PASS; WinSW integrity hard stop; PHASE1_INSTALL_READY=NO; security/storage/backup/restore incomplete",
+  "evidence": {
+    "payload-verification.json": "1563e75221488fe6a5b73b8498045df0581edad03929f6bbc1de535709f65d5a",
+    "isolated-compatibility.json": "f66909956172f3391c6bbb0f65f27ac489db48fca82146bdf49d33ee4d088f48",
+    "authenticode.json": "deb1aa88e40d077201f6289ae2e82cde4a9d3cbdd8fc4c315560d25f7236917a",
+    "environment.json": "51d5d72d0c0c0182440699c9aceecdb0b778b0efb6fd764d496a0c9de2b320c8",
+    "closeout.json": "3a124439294f6454516985c08d2274ff07e515f69e39801de59daa3b0329c07b",
+    "winsw-official-assets.json": "c4ecbe4203cc7a016534334ac424360e0ab44f0d5c3fff0bc77d1a52801cbd65"
+  }
 }
