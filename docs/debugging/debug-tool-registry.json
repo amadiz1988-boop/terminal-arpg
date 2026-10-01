@@ -22,6 +22,16 @@
   ],
   "tools": [
     {
+      "id": "canonical-v2-runtime-support-policy-v1",
+      "status": "PARTIAL",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l96-safe-deployment-v2/terminal-arpg/ops/ro-stack/web-runtime-source-policy.mjs",
+      "layers": ["CONTROLLER"],
+      "covers": ["formatter-exact-path-admission", "formatter-evidence-validation"],
+      "command": "Read canonical exact Git source; invoke fixedExecutorIdentity and webRuntimeSourceClass read-only from verified canonical checkout",
+      "limits": "Tooling 3bf5b5d1 is path/evidence policy only; it does not provide a live read-only accepted/rejected endpoint.",
+      "gapIds": ["GAP-G8L93-FORMATTER-V2-PATH-ADMISSION"]
+    },
+    {
       "id": "pa-source-release-validation-v1",
       "status": "PARTIAL",
       "path": "scripts/lib/player-scenario/pa-runtime/release-build.mjs",
@@ -422,11 +432,21 @@
   "gaps": [
     {
       "id": "GAP-G8L93-FORMATTER-V2-PATH-ADMISSION",
-      "status": "OPEN",
+      "status": "CLOSED",
       "owner": "G8L-96 / Project Control",
       "capability": "Governed Web-only release of ops/ro-stack/dashboard-db.mjs",
       "layers": ["CONTROLLER"],
       "requiredTool": "Controlled versioned canonical V2 admission for the exact backend formatter path, with compatibility tests and PC exact-SHA cutover. Current fixed executor allows only dashboard/ descendants. No executor self-modification or broad path admission.",
+      "closedBy": ["canonical-v2-runtime-support-policy-v1"],
+      "note": "Exact tooling3bf5b5d1 and authoritya1f74351 verified; runtime classification allows dashboard-db.mjs, rejects arbitrary sibling; fingerprint matches PC. Supersedes the previous static path blocker."
+    },
+    {
+      "id": "GAP-G8L93-FORMATTER-LIVE-READONLY-TRANSPORT",
+      "status": "OPEN",
+      "owner": "Project Control / Dashboard owner",
+      "capability": "Authenticated read-only accepted/rejected formatter observations before dedicated registration",
+      "layers": ["API", "CONTROLLER"],
+      "requiredTool": "Existing authorized read-only endpoint/readback that exercises deployed formatter and yields actual accepted/rejected outcomes with request identity, without registration, DB writes or account creation. Current registration gate writes DB; evidence validator alone is insufficient. Establish controlled transport before creating any release transaction.",
       "closedBy": []
     },
     {
