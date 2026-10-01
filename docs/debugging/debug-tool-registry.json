@@ -421,6 +421,15 @@
   ],
   "gaps": [
     {
+      "id": "GAP-G8L93-FORMATTER-V2-PATH-ADMISSION",
+      "status": "OPEN",
+      "owner": "G8L-96 / Project Control",
+      "capability": "Governed Web-only release of ops/ro-stack/dashboard-db.mjs",
+      "layers": ["CONTROLLER"],
+      "requiredTool": "Controlled versioned canonical V2 admission for the exact backend formatter path, with compatibility tests and PC exact-SHA cutover. Current fixed executor allows only dashboard/ descendants. No executor self-modification or broad path admission.",
+      "closedBy": []
+    },
+    {
       "id": "GAP-G8L93-DEDICATED-SUPPLY-MATRIX-FIXTURE",
       "status": "OPEN",
       "owner": "D",
