@@ -1,4 +1,4 @@
-# PROPOSED ONLY: backend requires authenticated fixed-route gateway admission.
+# PROPOSED Phase1A: backend trusts only the dedicated Prometheus mTLS client CA.
 modules:
   canonical_tcp:
     prober: tcp

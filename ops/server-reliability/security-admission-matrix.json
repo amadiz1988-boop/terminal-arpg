@@ -1,139 +1,10 @@
 {
-  "schema": "g8l31-security-negative-matrix-v1",
-  "status": "PREPARED_NOT_RUN",
-  "requires": "Separately admitted mature gateway + isolated backends; do not send attack probes to Production",
-  "blackbox": {
-    "authentication": "Dedicated per-role CA or leaf identity policy; Prometheus cert accepted only by gateway, gateway cert only by backend. CA-only authentication must not admit other service identities.",
-    "routes": [
-      {
-        "path": "/canonical/login",
-        "upstream": "/probe?module=canonical_tcp&target=127.0.0.1%3A6901",
-        "expected": "PASS_FIXED_UPSTREAM_ONLY",
-        "actual": "NOT_RUN"
-      },
-      {
-        "path": "/canonical/char",
-        "upstream": "/probe?module=canonical_tcp&target=127.0.0.1%3A6122",
-        "expected": "PASS_FIXED_UPSTREAM_ONLY",
-        "actual": "NOT_RUN"
-      },
-      {
-        "path": "/canonical/map",
-        "upstream": "/probe?module=canonical_tcp&target=127.0.0.1%3A5122",
-        "expected": "PASS_FIXED_UPSTREAM_ONLY",
-        "actual": "NOT_RUN"
-      },
-      {
-        "path": "/canonical/admin-health",
-        "upstream": "/probe?module=admin_boundary_health&target=http%3A%2F%2F127.0.0.1%3A8788%2Fapi%2Fadmin%2Fserver%2Fstatus",
-        "expected": "PASS_FIXED_UPSTREAM_ONLY",
-        "actual": "NOT_RUN"
-      }
-    ],
-    "negative": [
-      {
-        "id": "no-client-auth",
-        "request": "No gateway client certificate",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "wrong-auth",
-        "request": "Certificate signed by unrelated CA",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "ordinary-local",
-        "request": "Ordinary local token cannot read PKI; direct gateway request unauthenticated",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "direct-backend",
-        "request": "Ordinary caller and Prometheus identity cannot authenticate to backend9115",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "arbitrary-target",
-        "request": "target=127.0.0.1:1 and module override",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "metadata-ip",
-        "request": "target=http://169.254.169.254/",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "localhost-port",
-        "request": "target=http://127.0.0.1:3307/",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "external-url",
-        "request": "target=https://example.invalid/",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "ipv6-target",
-        "request": "target=http://[::1]:3307/",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "encoded-query",
-        "request": "%74arget=http%3A%2F%2F169.254.169.254%2F",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "duplicate-query",
-        "request": "target=fixed&target=external; mixed escaped query names",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "post",
-        "request": "POST body target/module overrides; also nonempty GET body rejected",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "unknown-route",
-        "request": "unknown path, encoded slash, dot segments and trailing slash",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "host-spoof",
-        "request": "Host/forwarded/identity/header override; only fixed TLS SNI/Host accepted",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      },
-      {
-        "id": "redirect",
-        "request": "admin fixture returns302 to arbitrary host; no follow-up connection",
-        "expected": "REJECT",
-        "actual": "NOT_RUN"
-      }
-    ],
-    "evidenceRequired": [
-      "Gateway response and correlated backend request/capture",
-      "Zero unintended outbound connection; status alone insufficient",
-      "Actual non-admin token; inaccessible private keys",
-      "Backend TLS rejects ordinary local and wrong-role valid client cert",
-      "Fixed route exact query/method/Host/headers, no request body forwarding",
-      "HTTP403 admin health considered probe success; no Admin data"
-    ]
-  },
+  "schema": "g8l31-security-negative-matrix-v2",
+  "status": "PHASE1A_PARTIAL_RUNTIME_PASS",
+  "requires": "Direct role-separated mTLS with fixed read-only Prometheus configuration; no gateway",
   "grafana": {
     "authProxyEnabled": false,
-    "status": "BLOCKED_BY_TRUSTED_ORIGIN_ADMISSION",
+    "status": "PHASE1B_DEFERRED",
     "cases": [
       {
         "id": "Player",
@@ -177,5 +48,216 @@
       "Prove exclusive trusted origin reachability with OS identity or proven protected IPC/network boundary",
       "No auth.proxy enablement before actual origin isolation and Browser acceptance"
     ]
+  },
+  "historicalGatewayMatrix": {
+    "status": "SUPERSEDED_NOT_PHASE1A_REQUIREMENT",
+    "matrix": {
+      "authentication": "Dedicated per-role CA or leaf identity policy; Prometheus cert accepted only by gateway, gateway cert only by backend. CA-only authentication must not admit other service identities.",
+      "routes": [
+        {
+          "path": "/canonical/login",
+          "upstream": "/probe?module=canonical_tcp&target=127.0.0.1%3A6901",
+          "expected": "PASS_FIXED_UPSTREAM_ONLY",
+          "actual": "NOT_RUN"
+        },
+        {
+          "path": "/canonical/char",
+          "upstream": "/probe?module=canonical_tcp&target=127.0.0.1%3A6122",
+          "expected": "PASS_FIXED_UPSTREAM_ONLY",
+          "actual": "NOT_RUN"
+        },
+        {
+          "path": "/canonical/map",
+          "upstream": "/probe?module=canonical_tcp&target=127.0.0.1%3A5122",
+          "expected": "PASS_FIXED_UPSTREAM_ONLY",
+          "actual": "NOT_RUN"
+        },
+        {
+          "path": "/canonical/admin-health",
+          "upstream": "/probe?module=admin_boundary_health&target=http%3A%2F%2F127.0.0.1%3A8788%2Fapi%2Fadmin%2Fserver%2Fstatus",
+          "expected": "PASS_FIXED_UPSTREAM_ONLY",
+          "actual": "NOT_RUN"
+        }
+      ],
+      "negative": [
+        {
+          "id": "no-client-auth",
+          "request": "No gateway client certificate",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "wrong-auth",
+          "request": "Certificate signed by unrelated CA",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "ordinary-local",
+          "request": "Ordinary local token cannot read PKI; direct gateway request unauthenticated",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "direct-backend",
+          "request": "Ordinary caller and Prometheus identity cannot authenticate to backend9115",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "arbitrary-target",
+          "request": "target=127.0.0.1:1 and module override",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "metadata-ip",
+          "request": "target=http://169.254.169.254/",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "localhost-port",
+          "request": "target=http://127.0.0.1:3307/",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "external-url",
+          "request": "target=https://example.invalid/",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "ipv6-target",
+          "request": "target=http://[::1]:3307/",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "encoded-query",
+          "request": "%74arget=http%3A%2F%2F169.254.169.254%2F",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "duplicate-query",
+          "request": "target=fixed&target=external; mixed escaped query names",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "post",
+          "request": "POST body target/module overrides; also nonempty GET body rejected",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "unknown-route",
+          "request": "unknown path, encoded slash, dot segments and trailing slash",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "host-spoof",
+          "request": "Host/forwarded/identity/header override; only fixed TLS SNI/Host accepted",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        },
+        {
+          "id": "redirect",
+          "request": "admin fixture returns302 to arbitrary host; no follow-up connection",
+          "expected": "REJECT",
+          "actual": "NOT_RUN"
+        }
+      ],
+      "evidenceRequired": [
+        "Gateway response and correlated backend request/capture",
+        "Zero unintended outbound connection; status alone insufficient",
+        "Actual non-admin token; inaccessible private keys",
+        "Backend TLS rejects ordinary local and wrong-role valid client cert",
+        "Fixed route exact query/method/Host/headers, no request body forwarding",
+        "HTTP403 admin health considered probe success; no Admin data"
+      ]
+    }
+  },
+  "blackbox": {
+    "architecture": "PROMETHEUS_DIRECT_MTLS_BLACKBOX",
+    "status": "PASS_ISOLATED",
+    "gatewayRequired": false,
+    "routes": [
+      {
+        "job": "admin-boundary-health",
+        "url": "https://127.0.0.1:63657/probe?module=admin_boundary_health&target=http%3A%2F%2F127.0.0.1%3A8788%2Fapi%2Fadmin%2Fserver%2Fstatus",
+        "transport": "up",
+        "probeSuccess": "1"
+      },
+      {
+        "job": "canonical-char",
+        "url": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A6122",
+        "transport": "up",
+        "probeSuccess": "1"
+      },
+      {
+        "job": "canonical-login",
+        "url": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A6901",
+        "transport": "up",
+        "probeSuccess": "1"
+      },
+      {
+        "job": "canonical-map",
+        "url": "https://127.0.0.1:63657/probe?module=canonical_tcp&target=127.0.0.1%3A5122",
+        "transport": "up",
+        "probeSuccess": "1"
+      }
+    ],
+    "checks": [
+      {
+        "name": "blackbox_artifact",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_token_and_acl",
+        "result": "PASS"
+      },
+      {
+        "name": "ordinary_keys_and_configs_denied",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_reject_None",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_reject_wrong",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_reject_expired",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_reject_plain_http",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_transport_login",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_transport_char",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_transport_map",
+        "result": "PASS"
+      },
+      {
+        "name": "blackbox_transport_admin-health",
+        "result": "PASS"
+      }
+    ],
+    "boundary": "Prometheus dedicated client CA; Prom SID key READ; other service/ordinary restricted tokens DENY; Admin/SYSTEM trusted maintenance exception; upstream /probe target API unchanged",
+    "evidence": "phase1a-runtime-admission.json"
   }
 }

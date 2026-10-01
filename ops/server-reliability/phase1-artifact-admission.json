@@ -1,7 +1,7 @@
 {
   "schema": "phase1-artifact-admission-v1",
   "reviewDate": "2026-10-01",
-  "mode": "SCM_VERIFIED_SECURITY_ADMISSION_BLOCKED",
+  "mode": "PHASE1A_CORE_RUNTIME_SECURITY_BLOCKED",
   "INSTALL_AUTHORIZED": false,
   "sourceCheckpoint": "bc265d94c10567b3bef480b9558da0f8c0364c75",
   "artifacts": [
@@ -224,7 +224,7 @@
     "CURRENT_CHECK": "Isolated dummy token/ACL/rollback PASS; exporter mTLS PASS but raw cmdline label gate FAIL; blackbox/Grafana origin blocked. See scmSecurityAdmission."
   },
   "rollbackPlan": "One manifest of exact new artifacts/service names/config hashes. Before activation snapshot service/firewall/ACL inventory read-only. Roll back only admitted additions, preserve data and receipts, no Native/DB restart.",
-  "overall": "WinSW2.11 SCM PASS; PHASE1_INSTALL_READY=NO; exporter label contract, gateway/Grafana, destination, host, guest restore and full storage incomplete",
+  "overall": "Phase1A blocked by exporter counter access; Blackbox direct mTLS and Prometheus isolated runtime pass; Grafana deferred Phase1B; backup HOLD does not block Phase1A",
   "evidence": {
     "payload-verification.json": "1563e75221488fe6a5b73b8498045df0581edad03929f6bbc1de535709f65d5a",
     "isolated-compatibility.json": "f66909956172f3391c6bbb0f65f27ac489db48fca82146bdf49d33ee4d088f48",
@@ -884,5 +884,18 @@
     "OFFICIAL_CHECKSUM_ASSET": "ABSENT_FROM_EXACT_RELEASE_ASSET_LIST",
     "EXECUTED": false,
     "LOCAL_HASH_IS_TRUST_ANCHOR": false
-  }
+  },
+  "currentAdmission": "ops/server-reliability/phase1a-runtime-admission.json",
+  "phaseSplit": {
+    "core": [
+      "windows_exporter",
+      "blackbox_exporter",
+      "Prometheus"
+    ],
+    "grafana": "PHASE1B_DEFERRED",
+    "backup": "HOLD",
+    "destinationAndRestoreHost": "USER_DECISION_PENDING",
+    "D": "NOT_MEASURED_NOT_A_PHASE1A_BLOCKER"
+  },
+  "historicalAdmissionNote": "remainingAdmission and scmSecurityAdmission are immutable prior-round snapshots; currentAdmission supersedes their contract, gateway and blocking-status conclusions."
 }

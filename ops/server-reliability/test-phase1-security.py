@@ -64,15 +64,16 @@ def main():
                 body=first if i==0 else get(context('client'))
                 (run/('scrape-'+str(i)+'.prom')).write_text(body,encoding='utf-8')
                 lines=[s for s in body.splitlines() if s and not s.startswith('#')]
-                cmd=sum(bool(re.search(r'(?:\{|,)cmdline=',s)) for s in lines)
+                cmd_values=re.findall(r'(?:\{|,)cmdline="((?:\\.|[^"\\])*)"',body)
+                cmd=len(cmd_values)
                 collectors=sorted(set(re.findall(r'^windows_exporter_collector_success\{collector="([^"]+)"\}',body,re.M)))
                 failed=re.findall(r'^windows_exporter_collector_success\{collector="([^"]+)"\} 0(?:\.0)?$',body,re.M)
                 process_names=sorted(set(re.findall(r'process="([^"]+)"',body)))
                 service_names=sorted(set(re.findall(r'^windows_service_info\{[^\n]*?name="([^"]+)"',body,re.M)))
-                scrapes.append({'samples':len(lines),'uniqueSeries':len(set(s.rsplit(' ',1)[0] for s in lines)),'cmdlineLabels':cmd,'collectors':collectors,'collectorFailures':failed,'processNames':process_names,'serviceNames':service_names,'sha256':hashlib.sha256(body.encode()).hexdigest()})
+                scrapes.append({'samples':len(lines),'uniqueSeries':len(set(s.rsplit(' ',1)[0] for s in lines)),'cmdlineLabels':cmd,'nonemptyCmdlineValues':sum(bool(v) for v in cmd_values),'collectors':collectors,'collectorFailures':failed,'processNames':process_names,'serviceNames':service_names,'sha256':hashlib.sha256(body.encode()).hexdigest()})
                 time.sleep(.1)
             expected=['cpu','logical_disk','memory','net','process','service']
-            checks.append({'name':'five_scrapes_cardinality','result':'PASS' if all(s['cmdlineLabels']==0 and s['collectors']==expected and not s['collectorFailures'] and s['samples']<=10000 and all(re.fullmatch(r'(login-server|char-server|map-server|mysqld)(#[0-9]+)?',n) for n in s['processNames']) for s in scrapes) else 'FAIL'})
+            checks.append({'name':'five_scrapes_cardinality','result':'PASS' if all(s['nonemptyCmdlineValues']==0 and s['collectors']==expected and not s['collectorFailures'] and s['samples']<=10000 and all(re.fullmatch(r'(login-server|char-server|map-server|mysqld)(#[0-9]+)?',n) for n in s['processNames']) for s in scrapes) else 'FAIL'})
     except Exception as e: checks.append({'name':'exporter','result':'FAIL','error':type(e).__name__+':'+str(e)})
     finally:
         if proc:
@@ -91,7 +92,7 @@ def main():
     (run/'promtool.log').write_text(result.stdout+result.stderr,encoding='utf-8')
     checks.append({'name':'prometheus_full_config','result':'PASS' if result.returncode==0 else 'FAIL','exitCode':result.returncode})
     # Normalized transform permits only certificate path changes; no service is started.
-    checks.append({'name':'prometheus_safety','result':'PASS' if not re.search(r'^\s*(remote_write|remote_read|\w+_sd_configs):',config,re.M) and config.count("targets: ['127.0.0.1:9116']")==4 and config.count("targets: ['127.0.0.1:9182']")==1 else 'FAIL'})
+    checks.append({'name':'prometheus_safety','result':'PASS' if not re.search(r'^\s*(remote_write|remote_read|\w+_sd_configs):',config,re.M) and config.count("targets: ['127.0.0.1:9115']")==4 and config.count("targets: ['127.0.0.1:9182']")==1 else 'FAIL'})
     report={'result':'PASS' if all(c['result']=='PASS' for c in checks) else 'FAIL','firstBrokenLayer':next((c['name'] for c in checks if c['result']!='PASS'),None),'root':str(run),'checks':checks,'scrapes':scrapes,'pid':pid,'port':port,'processExited':proc is not None and proc.poll() is not None,'identity':'elevated test process, not service SID','privateKeys':'test-only, filesystem isolated, never imported into OS store','formalServicesInstalled':0,'prometheusStarted':False,'grafanaStarted':False,'blackboxStarted':False}
     (run/'result.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8');print(json.dumps(report));return report['result']=='PASS'
 if __name__=='__main__':

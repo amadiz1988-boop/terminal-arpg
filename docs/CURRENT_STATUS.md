@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-01 G8L-31 Phase1A core security closure
+
+[Phase1A准入報告](project-control/g8l31-phase1a-core-security-return.md)：Blackbox direct role-separated mTLS、四個固定目標、Prometheus實際TSDB入庫/readback及服務token ACL通過。Exporter專屬SID缺少performance-monitor存取條件，CPU計數器初始化失敗；Windows raw/入庫labeldrop維持未驗證，PHASE1A_INSTALL_READY=NO。最後runtime28 PASS/3 FAIL，source8/8；8輪24個臨時服務全卸載、ACL exact rollback與residual0。需PC核定僅對下一輪disposable exporter SID暫加Performance Monitor Users的測試範圍。Grafana為PHASE1B_DEFERRED，backup/restore HOLD且不阻擋Phase1A；INSTALL_AUTHORIZED=NO、正式服務0、Production mutation與Native/DB restart0。舊literal空label及gateway必要性結論由本輪契約取代。
+
 ## 2026-10-01 G8L-31 isolated SCM / security admission
 
 [SCM與安全准入報告](project-control/g8l31-scm-security-admission-return.md)：WinSW2.11真實SCM lifecycle、一次failure restart、NT SERVICE token、隔離ACL與rollback通過；5個順序建立的dummy服務全移除、residual0。Exporter五次各568series，4個空cmdline標籤使literal label gate FAIL；完整Prometheus test-PKI config PASS。Caddy/NGINX研究及blackbox/Grafana負向矩陣完成、實測NOT_RUN；Grafana origin仍未隔離。G8L97 source-only還原adapter的檔案fixture18項及相關回歸共65/65，真實guest transport/DB restore仍未准入。備份目的端、restore host、D/P預算待決；PHASE1_INSTALL_READY=NO、INSTALL_AUTHORIZED=NO、正式服務0、Production mutation及Native/DB restart0。

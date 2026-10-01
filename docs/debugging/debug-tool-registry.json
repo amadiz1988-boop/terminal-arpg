@@ -22,6 +22,29 @@
   ],
   "tools": [
     {
+      "id": "observability-phase1a-runtime",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/test-phase1a-runtime.py",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "AUTH"
+      ],
+      "covers": [
+        "phase1a-real-scm",
+        "service-token-acl",
+        "role-separated-mtls",
+        "stored-cmdline-labeldrop",
+        "isolated-tsdb-resources",
+        "scm-exact-cleanup"
+      ],
+      "command": "python -B ops/server-reliability/test-phase1a-runtime.py --execute",
+      "test": "python -B ops/server-reliability/test-phase1a-contract.py",
+      "limits": "Default dry-run. Explicit unique disposable-service authorization required. Real binaries under NT SERVICE with temporary startup token probe. No group/registry/firewall/trust-store/global policy edits. Exporter counter access is blocked; empty stored series never pass. Isolated resource counters are not Production projections.",
+      "gapIds": [
+        "GAP-G8L31-PHASE1A-RUNTIME"
+      ]
+    },
+    {
       "id": "observability-winsw-scm",
       "status": "READY",
       "path": "ops/server-reliability/test-winsw-scm.ps1",
@@ -55,7 +78,7 @@
       ],
       "command": "python -B ops/server-reliability/test-phase1-security.py --execute",
       "test": "python -B ops/server-reliability/test-phase1-security.py --execute",
-      "limits": "Default dry-run; authorized ephemeral loopback exporter only, five authenticated scrapes, two rejected clients, test PKI only with restricted ACL, verified promtool offline config check. Does not prove service SID privileges or gateway/Grafana boundaries. Raw cmdline labels fail closed."
+      "limits": "Default dry-run; authorized ephemeral loopback exporter only, five authenticated scrapes, two rejected clients, test PKI only with restricted ACL, verified promtool offline config check. Does not prove service SID privileges or gateway/Grafana boundaries. Nonempty raw cmdline values fail closed; empty labels allowed by corrected Phase1A contract."
     },
     {
       "id": "observability-isolated-restore",
@@ -480,6 +503,21 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L31-PHASE1A-RUNTIME",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "Real exporter/blackbox/Prometheus disposable SCM identity, role-separated mTLS and stored label readback",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "AUTH"
+      ],
+      "requiredTool": "Extend isolated admission harness with actual service tokens, TSDB query and zero-residual cleanup",
+      "closedBy": [
+        "observability-phase1a-runtime"
+      ],
+      "note": "Tool built and exercised; exporter privilege admission remains blocked, not tool availability."
+    },
     {
       "id": "GAP-G8L31-ISOLATED-SCM",
       "status": "CLOSED",
