@@ -397,6 +397,26 @@
       "gapIds": [
         "GAP-G8L99-SEMANTIC-COVERAGE"
       ]
+    },
+    {
+      "id": "project-slimming-targeted-v1",
+      "status": "PARTIAL",
+      "path": "scripts/project-slimming-targeted.py",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "targeted-unknown-dependencies",
+        "protected-asset-input-paths",
+        "bounded-unused-shortlist",
+        "candidate-ledger-delta"
+      ],
+      "command": "python -B scripts/project-slimming-targeted.py --run .local/project-slimming/semantic-v1 --out .local/project-slimming/new-targeted-report",
+      "test": "python -B scripts/test-project-slimming-targeted.py",
+      "limits": "Read accepted hash-bound ledger and at most 90 admitted snapshot text files; no inventory/analyzer rerun, no install, no deletion. Review 15 deps, 294 assets, at most 20 files and 20 clone pairs. Unknown negative proof cannot grant HIGH.",
+      "gapIds": [
+        "GAP-G8L99-SEMANTIC-COVERAGE"
+      ]
     }
   ],
   "gaps": [

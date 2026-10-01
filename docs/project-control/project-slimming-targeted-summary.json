@@ -1,0 +1,3691 @@
+{
+  "summary": {
+    "workline": "G8L-99",
+    "source": "e92feedf77c6cdfb28b35f4805cfa4907ea03ebb",
+    "baseline_ledger_sha256": "00cf0dafcedc816d16c17db442f47096b63623a6e74c39fd8e3abb2f226ad5c2",
+    "dependencies_reviewed": 15,
+    "dependency_counts": {
+      "USED_RUNTIME": 2,
+      "UNKNOWN": 5,
+      "PROTECTED_TOOLING": 2,
+      "USED_TYPES": 3,
+      "USED_BUILD": 3
+    },
+    "unknown_assets_reviewed": 294,
+    "asset_counts": {
+      "PROTECTED": 146,
+      "USED": 1,
+      "PATH_REQUIRED": 147
+    },
+    "asset_categories": {
+      "IMAGE": 17,
+      "PET": 1,
+      "AUDIO": 3,
+      "THEME": 263,
+      "OTHER": 8,
+      "JSON_DATA": 2
+    },
+    "baseline_protected_assets": 294,
+    "knip_unused_files_total": 112,
+    "bounded_shortlist": 20,
+    "shortlist_counts": {
+      "UNKNOWN": 17,
+      "PROTECTED_TOOLING": 3
+    },
+    "jscpd_top_refactor_candidates": 8,
+    "simulation_batches": 0,
+    "simulation_pass": 0,
+    "simulation_fail": 0,
+    "pc_safe_removal_review_candidates": 0,
+    "safe_review_bytes": 0,
+    "dependency_candidate_estimated_bytes": 0,
+    "asset_candidate_bytes": 0,
+    "file_candidate_bytes": 169627,
+    "file_candidate_bytes_meaning": "SHORTLIST_LOGICAL_BYTES_NOT_RECLAIMABLE",
+    "unknown_asset_review_bytes": 8809606,
+    "unknown_asset_size_records": 2,
+    "logical_package_size": null,
+    "installed_node_module_size": null,
+    "physical_reclaim": "UNKNOWN",
+    "files_deleted": 0,
+    "files_moved": 0,
+    "dependencies_removed": 0,
+    "production_touched": false,
+    "history_rewritten": false,
+    "source_files_read": 68,
+    "missing_snapshot_configs": [
+      "vinext.config.ts",
+      "wrangler.toml",
+      "wrangler.json",
+      "wrangler.jsonc",
+      "postcss.config.js",
+      "postcss.config.mjs",
+      "next-env.d.ts"
+    ],
+    "compiler_execution": "NOT_RUN_NO_INSTALLED_COMPILER; NO_HIGH_CANDIDATE",
+    "source_hashes": {
+      "WEB:package.json": "b67d322901cb0fd2e4fe7aa7bebd4664478a8e1ae22ebfea462aedeaa34db18d",
+      "WEB:package-lock.json": "b7fc99f36307cca01e506a0c0cf783ed42269d8fac2eb1f20a192366881bd4d8",
+      "WEB:tsconfig.json": "81aca06cd76be09d9b65c7dff6a031c38664263b506ea792a28f36b17be25f2a",
+      "WEB:components.json": "9928283696d86836422959a2c520df83a718d31ffbcab533a14ca8dca2c8d475",
+      "WEB:.oxlintrc.json": "1a7aa1c7d83b05939e4e697eed9316224caea8958c4ad12837f8be740c13a47d",
+      "WEB:.oxfmtrc.json": "0962fdddb1840a06b5afb918ff3f2ff56bce346082651ec5c3567c01dd809f17",
+      "WEB:vite.config.ts": "c50d1f256aa59c8e65d97a8b5d93ad19dae4d6877ee2c9fb34f980b649ab91b1",
+      "WEB:next.config.ts": "d063bebef3a4878ae82f9f9547c2c9675b8b6945ab23702932dcb63a011a9fc9",
+      "WEB:drizzle.config.ts": "9a41cce699b66a99925d6cf0d0e8a50802a420138a71b41959bb823e0402ff86",
+      "WEB:vitest.config.ts": "e81250ce9c30d834f85f87b91dc8cef5197e87230b21b362e9344344aec17df8",
+      "WEB:app/globals.css": "fa32064bf85d39dbe7b55089348b7f048e819e0eac56c418daf8ba683c720fa3",
+      "WEB:app/layout.tsx": "2ec21cd5a27bca3e26d88a9d29693ad6b6be6075b9866fcc6a4e3fde4ff40269",
+      "WEB:components/ui/button.tsx": "081d2a1cb4f3aec636a6894d9eff4e90d476d5db85b82d0399c1f4d18517112e",
+      "WEB:components/ui/calendar.tsx": "e7bc682eff8f2215e6b0aab40d1afb7ee927c5f5bef348ccff207631b9261658",
+      "WEB:archive/legacy-vinext-demo/README.md": "b2ebf81f37bf7059d054e2649755b528e0008b1ac90a9f0495063ab6bc839af3",
+      "WEB:archive/legacy-vinext-demo/hosting.json": "74724ddbe75e3f634c4bccce64ca4fc4365b450bad2dccb08314c2ac0854bd73",
+      "WEB:scripts/test-active-web-entrypoint.mjs": "2ca6b078f3458c9024b36c208739f8be28d36676453f589ec6bee194348bb32e",
+      "WEB:public/ro/client/manifest.json": "dac70fbcd80c54a1b73189362564590a61666ed484968e9e8404bc702cb40cb1",
+      "WEB:docs/ro-ui-asset-index.json": "0510dd0be0e4d39a5110b49e0159a44341df8313c18c59ec9250befe73afc4e2",
+      "WEB:docs/ro-floor-theme-asset-index.json": "da7dec7d1ca506920d8fa357f3d12555cdc7c942cf471408b771cc3dadfe3c8a",
+      "WEB:ops/ro-stack/dashboard/ro-ui-kit.css": "3f13f4e0aaa3d52f71ed144fec3f1c5ca7b1306f82099dc6b9150106bdfaeb80",
+      "WEB:ops/ro-stack/dashboard/ro-ui-kit.js": "36e69db0448da3d363c96801f2fefcdf17a9d21f211e72be0dd873d77b69e31a",
+      "WEB:ops/ro-stack/dashboard/ro-floor-theme.js": "fd7a1ef4a282542c41b63b4951eb5a3fcc73ff102864b21e451016cadb59ea88",
+      "WEB:ops/ro-stack/dashboard/ro-floor-theme.css": "a9a32ab5b191bc7c0ffc901ed6eda8aa5341ef4dfd52c426ed9168fc72c4c812",
+      "WEB:ops/ro-stack/dashboard/styles.css": "d2581944b46203dd0a83d15e73cbaf2c93b9f3a031276203eae0dfaf189dbb21",
+      "WEB:ops/ro-stack/dashboard/app.js": "0f5e46351e7d7ea5995366ac6129c4d847a2513a50f8327ea0be0a0d719d62e5",
+      "WEB:ops/ro-stack/dashboard/pet-sprite-source.js": "814aa1d7c6d3a1071c957ac5044d0f0e922214d8203b5cdab7d81a3f64f4c52e",
+      "WEB:ops/ro-stack/dashboard.mjs": "9265911ec50798dbfc87bafd0433d1e0a1db5cb8c546e6702216d0f22e82bed2",
+      "WEB:scripts/import-ro-default-skin.mjs": "d3bad736b7b458c906a18c3422fde583319063869be77052f4c274d1061e4be2",
+      "WEB:scripts/convert-bmp-transparent.ps1": "c529ffd5d7cf53f686e06845141a518e3e4ddfac2f9e3e96f1002f73943748e6",
+      "WEB:.agents/skills/ro-original-ui/scripts/build-indexes.mjs": "7b7f15f9257b3fb76fdfd3debc5903b46f228bf17c4318bd93c76e6869f5e91d",
+      "WEB:.agents/skills/ro-original-ui/SKILL.md": "1166136d58484352f697b9f32af6bffb1b2f4aa457bf4915824e248267022174",
+      "WEB:.agents/skills/ro-asset-index/SKILL.md": "6d18bfbc987399bce583c4ff7f75ce3ac9dce264cc274753d4a0a7cf765ebd1e",
+      "WEB:.agents/skills/ro-original-ui/references/character-select-pilot-assets.json": "16dcc64a814dee0e9a9a5930a2fda4461a094fb8fb43b7db1889455bd91f18ff",
+      "WEB:.agents/skills/ro-original-ui/references/equipment-pilot-assets.json": "70e8206d50e441f58434d4043ed9ff77eebf9a85bbbd52399bb30a6e46cb3720",
+      "WEB:.agents/skills/ro-original-ui/references/login-background-assets.json": "7dd2c0d43efb7dd73f15dbf5876447e14759a7b8e846d0573ed26fe51b565c57",
+      "WEB:.agents/skills/ro-original-ui/references/login-pilot-assets.json": "c86d9bec6272a2679ebb29b843abe7e04b7808235fdb45e2aa5b16cd12a27537",
+      "WEB:.agents/skills/ro-original-ui/references/pilot-assets.json": "88834cee10da53af7d67453b093f9e14f8cf27900d87a8184c527f1292345454",
+      "WEB:.agents/skills/ro-original-ui/references/status-pilot-assets.json": "9cc6612442e2c30ddeff983b10e3928b4128f12055b302316f043d4577ecb6f7",
+      "ASSET:krm/v1/asset-package.json": "9432a0b70e7e7ec4e51229608062f81e8cee53a277ce85c17e6e510c243ded06",
+      "ASSET:krm/v1/manifest/census.json": "47b36fffb5443bf3620f9211b684568570a0628d0b8f5ae650614f93b1bfedf9",
+      "ASSET:krm/v1/manifest/manifest.json": "42317aafbe9e93e3196a15ae065d8950d21f37d2ef9e01c22c0c83c21fecd609",
+      "ASSET:krm/v1/provenance.json": "df110b071d9bfac02ed5294251f15bcb0c53b989e21f98090f689efb40512a62",
+      "ASSET:refine/v1/manifest/current-public-audit.json": "3edec48ac243323022dd576250b19ab891fadc3f3691b14dd17db122e71f77b0",
+      "ASSET:refine/v1/manifest/icon-extraction-request.json": "7c8148aba533bbdbf56111cfff090073fb28e2e11c18f75542a4fb65c84dfedc",
+      "ASSET:refine/v1/manifest/package.json": "b6d59682c2ba35db70e1a8120cdb30b2bb39468d4f82c87fd8939e4bcd79fabc",
+      "ASSET:refine/v1/manifest/public-audit.json": "fc29f7dabbe93c9904d8fe85b4cc756323f0eed114718078285cf4571e6c99d2",
+      "ASSET:refine/v1/manifest/public-deny.json": "f02275e6ec2077fbd4be9a0b8699a1f5f9a62aabd37bc43e54e4bd287319b675",
+      "ASSET:refine/v1/manifest/source-inventory.json": "4630b4f20ea8734fac20df4fb068faa19a215ce041526333145c42c4a146c3af",
+      "ASSET:refine/v1/provenance.json": "a5c3bced5b1fa98eb6310bde5c898f15c268d145133004596704fce05f3cbd3a",
+      "WEB:components/ui/sidebar.tsx": "aa3322ca63f098aa1d2abf750f9d097da07362fce25939357f2cefc9b6a03988",
+      "WEB:components/ui/drawer.tsx": "b7ac53d0e5d1fed25fc3f2ac5f5a36e247ca684c677ac376829fa8a7c039b79e",
+      "WEB:components/ui/chart.tsx": "56ab0e0b41f0cc7902414e046ea4f710bdbf0b756028672ea8c7e5137a278f2b",
+      "WEB:components/ui/combobox.tsx": "282041e2e8c52cc12e7bbc717bbd3f8c9c5ba18e7fa75b97053bc79687e1181e",
+      "WEB:components/ui/menubar.tsx": "a3715f8e8b78261f5784929c532e100759c58e831c91e842438730797bc9a124",
+      "WEB:components/ui/context-menu.tsx": "05c3646b452f5e3b9eb952eeba3d90657606d2b0875cb77652cdb5eadba0eb5c",
+      "WEB:components/ui/navigation-menu.tsx": "c8e64bf5241145b512ae18f1062da8275691edf927736496a3860bec76ad6fa1",
+      "WEB:components/ui/toast.tsx": "9126b09f47f0b117bf748cf19aaa4987a1f72d0813d10bfc4b4b0128e6439e48",
+      "WEB:components/ui/select.tsx": "45489c502a21fdd5271481d64ad8f762181c9653d8d26bdc6f75450b78c3c852",
+      "WEB:components/ui/field.tsx": "79023ca89aae39f9cffa83a9483c9c672099b4547cc821486283db61c6ae9327",
+      "WEB:.agents/skills/ro-asset-index/scripts/build-eden-npc-index.mjs": "db58f687ab0f1f3f6a8df2fbfaeee4068bd3244b1baa551e7f95504143d789f9",
+      "WEB:components/ui/attachment.tsx": "dcb9e899f1322158f016d75c400fa8cce9b797ea49bec65528bac686cee2ec5c",
+      "WEB:components/ui/carousel.tsx": "7444126492d4e0b85b1270f0d83a0955350fa95b3d3fb7b88edc2a5c2b4e5d14",
+      "WEB:components/ui/alert-dialog.tsx": "ed0f1fc432bca4c72f9dd8741ae2268a00d2d3429ff1149bf463c4271b13d8e9",
+      "WEB:components/ui/command.tsx": "9c1eae65aa105935a34c6b736f673b71a2ef939dde53dce29d986221edbf1f9f",
+      "WEB:components/ui/item.tsx": "9c5e45e6c4aae5b9c4c1304e1f1208d32681ab616a6e0de9de6e0d6b22690592",
+      "WEB:components/ui/bubble.tsx": "dfb9f52ae3b89e4a419b336c3893ab6fb658fc324fb402759d878d54e3b2db5a",
+      "WEB:.agents/skills/ro-asset-index/scripts/build-first-job-skill-index.mjs": "5b0109bc433169e9aeb1bfac3ae077e746601d66d71133d6bf42ef2b620b2b09"
+    },
+    "asset_unknown_reachability_remaining": 146,
+    "asset_protected_override": 294,
+    "shortlist_high": 0,
+    "dependencies_high_unused": 0,
+    "tests": {
+      "targeted": "8/8 PASS",
+      "g97": "56/56 PASS",
+      "active_web_entrypoint": "PASS",
+      "scanner": "23/23 ACCEPTED_BASELINE_NOT_RERUN",
+      "semantic": "17/17 ACCEPTED_BASELINE_NOT_RERUN",
+      "browser": "NOT_REQUIRED_NO_PLAYER_MUTATION_OR_SIMULATION"
+    },
+    "evidence_hashes": {
+      "targeted-tests.txt": "f2c53ce86fe0aefcf6ae8ae62f4dcef8a139f07b7f842d88dfeaf529d78b5683",
+      "g97.txt": "78314f6e802f76846634c58818864f31ceb34d93b9e45b95f10ae58482fdc133",
+      "active-entrypoint.txt": "15f90be3ffacd66b73a18c0db9353409915bc594dd543cefb54f8bfff38d19ca"
+    },
+    "builder_sha256": "8076b88b8d351b3bf298690bdab5a562a9021bf3f0ec76acd8dd0099087b1fbd",
+    "ledger_update": "Immutable base plus candidate-ledger.delta.json; updates only 15 dependencies, 294 assets and 20 shortlisted files; original accepted hash preserved.",
+    "shortlist_source_tracked_bytes": 137572,
+    "shortlist_not_tracked_in_source_checkpoint_bytes": 32055
+  },
+  "dependencies": [
+    {
+      "package": "date-fns",
+      "declared_as": "dependencies",
+      "version": "4.1.0",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "RETAINED_REACT_SOURCE",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/@base-ui/react",
+          "kind": "peerDependencies",
+          "version": "^4.0.0",
+          "optional": true
+        },
+        {
+          "package": "node_modules/react-day-picker",
+          "kind": "dependencies",
+          "version": "^4.1.0",
+          "optional": false
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_RUNTIME",
+      "new_evidence": "Retained calendar imports react-day-picker; its locked dependency requires date-fns. Archived React subsystem, not Dashboard live proof.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "react-dom",
+      "declared_as": "dependencies",
+      "version": "^19.2.8",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^19.2.6",
+          "optional": false
+        }
+      ],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "RETAINED_REACT_SOURCE",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/@base-ui/react",
+          "kind": "peerDependencies",
+          "version": "^17 || ^18 || ^19",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@base-ui/utils",
+          "kind": "peerDependencies",
+          "version": "^17 || ^18 || ^19",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@floating-ui/react-dom",
+          "kind": "peerDependencies",
+          "version": ">=16.8.0",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@radix-ui/react-dialog",
+          "kind": "peerDependencies",
+          "version": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@radix-ui/react-dismissable-layer",
+          "kind": "peerDependencies",
+          "version": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@radix-ui/react-focus-scope",
+          "kind": "peerDependencies",
+          "version": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@radix-ui/react-portal",
+          "kind": "peerDependencies",
+          "version": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@radix-ui/react-presence",
+          "kind": "peerDependencies",
+          "version": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@radix-ui/react-primitive",
+          "kind": "peerDependencies",
+          "version": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@unpic/react",
+          "kind": "peerDependencies",
+          "version": "^17.0.0 || ^18.0.0 || ^19.0.0",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@vitejs/plugin-rsc",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": false
+        },
+        {
+          "package": "node_modules/cmdk",
+          "kind": "peerDependencies",
+          "version": "^18 || ^19 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/input-otp",
+          "kind": "peerDependencies",
+          "version": "^16.8 || ^17.0 || ^18.0 || ^19.0.0 || ^19.0.0-rc",
+          "optional": false
+        },
+        {
+          "package": "node_modules/react-resizable-panels",
+          "kind": "peerDependencies",
+          "version": "^18.0.0 || ^19.0.0",
+          "optional": false
+        },
+        {
+          "package": "node_modules/react-server-dom-webpack",
+          "kind": "peerDependencies",
+          "version": "^19.2.8",
+          "optional": false
+        },
+        {
+          "package": "node_modules/recharts",
+          "kind": "peerDependencies",
+          "version": "^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
+          "optional": false
+        },
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^19.2.6",
+          "optional": false
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_RUNTIME",
+      "new_evidence": "Retained UI imports @base-ui/react; nonoptional react-dom peer requirement. Archived React subsystem.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "react-server-dom-webpack",
+      "declared_as": "dependencies",
+      "version": "^19.2.8",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^19.2.6",
+          "optional": true
+        }
+      ],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/@vitejs/plugin-rsc",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^19.2.6",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "UNKNOWN",
+      "new_evidence": "Optional peer, implicit framework loading or compiler/tool invocation remains unproven; zero imports is not negative closure.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "UNKNOWN",
+      "removal_authorized": false
+    },
+    {
+      "package": "shadcn",
+      "declared_as": "dependencies",
+      "version": "4.18.0",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "PROTECTED_TOOLING",
+      "new_evidence": "components.json retains shadcn generation configuration; invocation frequency unknown.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "tw-animate-css",
+      "declared_as": "dependencies",
+      "version": "1.4.0",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "UNKNOWN",
+      "new_evidence": "Optional peer, implicit framework loading or compiler/tool invocation remains unproven; zero imports is not negative closure.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "UNKNOWN",
+      "removal_authorized": false
+    },
+    {
+      "package": "@cloudflare/workers-types",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "^5.20260905.1",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [
+        {
+          "source": "WEB:tsconfig.json",
+          "line": 12
+        },
+        {
+          "source": "WEB:tsconfig.json",
+          "json_pointer": "/compilerOptions/types",
+          "value": "@cloudflare/workers-types"
+        }
+      ],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "SOURCE_CONFIG_REQUIREMENT",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/drizzle-orm",
+          "kind": "peerDependencies",
+          "version": ">=4",
+          "optional": true
+        },
+        {
+          "package": "node_modules/wrangler",
+          "kind": "peerDependencies",
+          "version": "^5.20260903.1",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_TYPES",
+      "new_evidence": "Explicit compilerOptions.types; compiler execution NOT_RUN.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "@types/node",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "22.19.19",
+      "knip_result": "NO_UNUSED_FINDING",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [
+        {
+          "source": "WEB:tsconfig.json",
+          "json_pointer": "/compilerOptions/types",
+          "value": "node"
+        }
+      ],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "SOURCE_CONFIG_REQUIREMENT",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/jest-worker",
+          "kind": "dependencies",
+          "version": "*",
+          "optional": false
+        },
+        {
+          "package": "node_modules/mysql2",
+          "kind": "peerDependencies",
+          "version": ">= 8",
+          "optional": false
+        },
+        {
+          "package": "node_modules/vite",
+          "kind": "peerDependencies",
+          "version": "^20.19.0 || >=22.12.0",
+          "optional": true
+        },
+        {
+          "package": "node_modules/vitest",
+          "kind": "peerDependencies",
+          "version": "^22.0.0 || >=24.0.0",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_TYPES",
+      "new_evidence": "Explicit compilerOptions.types; compiler execution NOT_RUN.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "@types/react",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "19.2.14",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [
+        {
+          "source": "WEB:app/layout.tsx",
+          "symbol": "React.ReactNode"
+        }
+      ],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "SOURCE_CONFIG_REQUIREMENT",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/@base-ui/react",
+          "kind": "peerDependencies",
+          "version": "^17 || ^18 || ^19",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@base-ui/utils",
+          "kind": "peerDependencies",
+          "version": "^17 || ^18 || ^19",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-compose-refs",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-context",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-dialog",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-dismissable-layer",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-focus-guards",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-focus-scope",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-id",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-portal",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-presence",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-primitive",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-slot",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-use-callback-ref",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-use-controllable-state",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-use-effect-event",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-use-layout-effect",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@shadcn/react",
+          "kind": "peerDependencies",
+          "version": ">=19",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@types/react-dom",
+          "kind": "peerDependencies",
+          "version": "^19.2.0",
+          "optional": false
+        },
+        {
+          "package": "node_modules/react-redux",
+          "kind": "peerDependencies",
+          "version": "^18.2.25 || ^19",
+          "optional": true
+        },
+        {
+          "package": "node_modules/react-remove-scroll",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/react-remove-scroll-bar",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/react-style-singleton",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/use-callback-ref",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/use-sidecar",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_TYPES",
+      "new_evidence": "app/layout.tsx uses React.ReactNode and TSX; retained React declarations need the React type contract. Compile NOT_RUN.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "@types/react-dom",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "19.2.3",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/@radix-ui/react-dialog",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-dismissable-layer",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-focus-scope",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-portal",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-presence",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        },
+        {
+          "package": "node_modules/@radix-ui/react-primitive",
+          "kind": "peerDependencies",
+          "version": "*",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "UNKNOWN",
+      "new_evidence": "Optional peer, implicit framework loading or compiler/tool invocation remains unproven; zero imports is not negative closure.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "UNKNOWN",
+      "removal_authorized": false
+    },
+    {
+      "package": "@vitejs/plugin-react",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "6.0.2",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^5.1.4 || ^6.0.0",
+          "optional": false
+        }
+      ],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "RETAINED_ARCHIVED_BUILD_CONTRACT",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^5.1.4 || ^6.0.0",
+          "optional": false
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_BUILD",
+      "new_evidence": "vite.config.ts activates vinext behind archive gate; its nonoptional plugin-react peer must be retained.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "@vitejs/plugin-rsc",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "^0.5.34",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^0.5.34",
+          "optional": true
+        }
+      ],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/vinext",
+          "kind": "peerDependencies",
+          "version": "^0.5.34",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "UNKNOWN",
+      "new_evidence": "Optional peer, implicit framework loading or compiler/tool invocation remains unproven; zero imports is not negative closure.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "UNKNOWN",
+      "removal_authorized": false
+    },
+    {
+      "package": "oxlint-tsgolint",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "7.0.2001",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/oxlint",
+          "kind": "peerDependencies",
+          "version": ">=7.0.2001",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "PROTECTED_TOOLING",
+      "new_evidence": "Configured type-aware lint plus optional engine peer; preserve tool capability, actual engine load unverified.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "tailwindcss",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "4.2.1",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 2
+        },
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 55
+        }
+      ],
+      "test_ref": 0,
+      "vite_ref": [
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 2
+        },
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 55
+        }
+      ],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [
+        {
+          "package": "node_modules/@tailwindcss/node",
+          "kind": "dependencies",
+          "version": "4.2.1",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@tailwindcss/postcss",
+          "kind": "dependencies",
+          "version": "4.2.1",
+          "optional": false
+        }
+      ],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "RETAINED_ARCHIVED_BUILD_CONTRACT",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/@tailwindcss/node",
+          "kind": "dependencies",
+          "version": "4.2.1",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@tailwindcss/postcss",
+          "kind": "dependencies",
+          "version": "4.2.1",
+          "optional": false
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_BUILD",
+      "new_evidence": "app/globals.css imports tailwindcss; Vite postcss configuration also requires it transitively.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    },
+    {
+      "package": "typescript",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "5.9.3",
+      "knip_result": "NO_UNUSED_FINDING",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [],
+      "test_ref": 0,
+      "vite_ref": [],
+      "vinext_ref": [],
+      "cloudflare_ref": [],
+      "postcss_ref": [],
+      "typescript_ref": [
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 5
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 47
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 48
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 49
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 50
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 51
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 52
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 53
+        },
+        {
+          "source": "WEB:.oxlintrc.json",
+          "line": 54
+        }
+      ],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "UNKNOWN",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/cosmiconfig",
+          "kind": "peerDependencies",
+          "version": ">=4.9.5",
+          "optional": true
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "UNKNOWN",
+      "new_evidence": "Optional peer, implicit framework loading or compiler/tool invocation remains unproven; zero imports is not negative closure.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "UNKNOWN",
+      "removal_authorized": false
+    },
+    {
+      "package": "wrangler",
+      "declared_as": "dev_or_optional_or_peer",
+      "version": "^4.129.0",
+      "knip_result": "APPARENT_UNUSED",
+      "static_imports": 0,
+      "dynamic_imports": 0,
+      "package_script_ref": [],
+      "cli_ref": [],
+      "build_config_ref": [
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 48
+        },
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 49
+        }
+      ],
+      "test_ref": 0,
+      "vite_ref": [
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 48
+        },
+        {
+          "source": "WEB:vite.config.ts",
+          "line": 49
+        }
+      ],
+      "vinext_ref": [],
+      "cloudflare_ref": [
+        {
+          "package": "node_modules/@cloudflare/vite-plugin",
+          "kind": "dependencies",
+          "version": "4.129.0",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@cloudflare/vite-plugin",
+          "kind": "peerDependencies",
+          "version": "^4.129.0",
+          "optional": false
+        }
+      ],
+      "postcss_ref": [],
+      "typescript_ref": [],
+      "runtime_requirement": "UNKNOWN",
+      "build_requirement": "RETAINED_ARCHIVED_BUILD_CONTRACT",
+      "type_only_requirement": "UNKNOWN",
+      "transitive_requirement": [
+        {
+          "package": "node_modules/@cloudflare/vite-plugin",
+          "kind": "dependencies",
+          "version": "4.129.0",
+          "optional": false
+        },
+        {
+          "package": "node_modules/@cloudflare/vite-plugin",
+          "kind": "peerDependencies",
+          "version": "^4.129.0",
+          "optional": false
+        }
+      ],
+      "before_class": "UNKNOWN_DYNAMIC",
+      "after_class": "USED_BUILD",
+      "new_evidence": "Vite loads Cloudflare plugin behind archive gate; locked plugin requires Wrangler.",
+      "confidence": "UNKNOWN_FOR_REMOVAL",
+      "dynamic_closure": "NOT_CLOSED",
+      "simulation_status": "NOT_RUN_NO_HIGH",
+      "logical_package_size": null,
+      "installed_node_module_size": null,
+      "proposed_action": "KEEP",
+      "removal_authorized": false
+    }
+  ],
+  "asset_groups": [
+    {
+      "category": "AUDIO",
+      "after_class": "PROTECTED",
+      "count": 3
+    },
+    {
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "count": 16
+    },
+    {
+      "category": "IMAGE",
+      "after_class": "USED",
+      "count": 1
+    },
+    {
+      "category": "JSON_DATA",
+      "after_class": "PROTECTED",
+      "count": 2
+    },
+    {
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "count": 8
+    },
+    {
+      "category": "PET",
+      "after_class": "PROTECTED",
+      "count": 1
+    },
+    {
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "count": 147
+    },
+    {
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "count": 116
+    }
+  ],
+  "assets": [
+    {
+      "id": "WEB:docs/pet-bulbasaur-v1-mobile.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:docs/ro-card-art-preview-desktop.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:docs/ro-status-after-desktop.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:docs/ro-status-after-wide.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:docs/ro-status-before-desktop.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:ops/ro-stack/dashboard/assets/odin-eye/a-closed.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:ops/ro-stack/dashboard/assets/odin-eye/b-closed.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:ops/ro-stack/dashboard/assets/odin-eye/c-closed.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:ops/ro-stack/dashboard/assets/pets-preview/cross-character-72px.preview.png",
+      "category": "PET",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/og.png",
+      "category": "IMAGE",
+      "after_class": "USED",
+      "new_evidence": "POSITIVE_SOURCE_OR_MANIFEST_REFERENCE"
+    },
+    {
+      "id": "WEB:public/ro/client/sfx/attack.wav",
+      "category": "AUDIO",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/sfx/defeat.wav",
+      "category": "AUDIO",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/sfx/hurt.wav",
+      "category": "AUDIO",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/showcase/equipment/thief-female-bow-front-attack.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "HISTORICAL_MANIFEST_EXCLUSION_NOT_RUNTIME_USE"
+    },
+    {
+      "id": "WEB:public/ro/client/showcase/equipment/thief-male-bow-front-attack.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "HISTORICAL_MANIFEST_EXCLUSION_NOT_RUNTIME_USE"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_BACK.BMP",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_BUY.BMP",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_NEXT.BMP",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_OK.BMP",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_OK_A.BMP",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_OK_B.BMP",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_SELL.BMP",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_use.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_use_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/BTN_use_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_back_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_back_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_buy_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_buy_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_cancel.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_cancel_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_cancel_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_close_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_close_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_edit.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_edit_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_edit_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_exchange.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_exchange_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_exchange_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_exchange_dis.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_next_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_next_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_ok_dis.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_resize.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_sell_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_sell_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_send.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_send_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_send_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_view.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_view_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/btn_view_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/chat_close.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/chat_open.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/colorchip.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_01a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_01b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_01c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_02a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_02b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_02c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_03a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_03b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_03c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_04a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_04b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_04c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_05a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_05b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_05c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_06a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_06b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_06c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_07a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_07b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_07c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_08a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_08b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_08c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_09a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_09b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_09c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_10a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_10b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/esc_10c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/radiobtn_off.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/radiobtn_on.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll0bar_down.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll0bar_mid.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll0bar_up.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll0down.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll0mid.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll0up.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll1bar_left.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll1bar_mid.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll1bar_right.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll1left.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll1mid.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/scroll1right.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/shop.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_arr_l.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_arr_r.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_bg.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_ld.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_lm.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_lu.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_md.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_mu.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_rd.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_rm.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/sysbox_ru.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/skin/default/win_msgbox.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "BMP_CONVERSION_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-01.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-02.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-tall-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-tall-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-wide-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-01-wide-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-tall-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-tall-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-4-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-02-wide-poring-4.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-tall-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-tall-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-wide-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-03-wide-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-04-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-05-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-06-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-06-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-06-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-06-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-06-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-06-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-07-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-tall-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-tall-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-wide-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-08-wide-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-4-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-4.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-5-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-tall-poring-5.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-wide-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-09-wide-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-4-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-tall-poring-4.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-1-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-1.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-2-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-2.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-3-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-3.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-4-patch.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-background-lofi-10-wide-poring-4.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/login-logo-reference.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/character-select/box_select.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/character-select/win_select2.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/chr_arrow_rotate_l_out.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/chr_arrow_rotate_l_over.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/chr_arrow_rotate_l_press.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/chr_arrow_rotate_r_out.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/chr_arrow_rotate_r_over.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/chr_arrow_rotate_r_press.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/equipwin_bg.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/equipwin_bg2.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/equipwin_bg3.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/equipwin_costume.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/equipment/equipwin_special.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/login/btn_connect_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/login/btn_connect_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/login/chk_saveoff.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/login/chk_saveon.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/login/win_login.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/arw_up.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_abil_dis.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_abil_off.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_abil_on.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_e_ability_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_e_ability_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_status_dis.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_status_off.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/btn_status_on.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/lv_up_off.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/lv_up_on.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/reset-a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/reset-b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/reset-c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/skill_up_a.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/skill_up_b.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/skill_up_c.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/status-sample.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/statwin0_bg.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/statwin1_bg.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/statwin2_bg.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/status/statwin_bg.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_a_l.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_a_m.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_a_r.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_l.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_m.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_que_01.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_que_02.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_que_03.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/original/tab/tab_r.bmp",
+      "category": "THEME",
+      "after_class": "PATH_REQUIRED",
+      "new_evidence": "INDEX_BUILDER_RAW_INPUT"
+    },
+    {
+      "id": "WEB:public/ro/client/ui/ragnarok-title-reference.png",
+      "category": "THEME",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "NATIVE:doc/logo.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "NATIVE:doc/model/Model_Relation.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:README.md",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:krm/v1/.gitattributes",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:krm/v1/build.py",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:krm/v1/handoff.md",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:krm/v1/verify.py",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/handoff-final.md",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/handoff.md",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/manifest/icon-extraction-request.json",
+      "category": "JSON_DATA",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/manifest/public-audit.json",
+      "category": "JSON_DATA",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/source/icons/Knife.bmp",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/source/icons/Knife.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/source/icons/Phracon.bmp",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/source/icons/Phracon.png",
+      "category": "IMAGE",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    },
+    {
+      "id": "ASSET:refine/v1/test-package.mjs",
+      "category": "OTHER",
+      "after_class": "PROTECTED",
+      "new_evidence": "POLICY_KEEP"
+    }
+  ],
+  "shortlist": [
+    {
+      "id": "WEB:components/ui/sidebar.tsx",
+      "path": "components/ui/sidebar.tsx",
+      "size": 21779,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:.agents/skills/ro-original-ui/scripts/build-indexes.mjs",
+      "path": ".agents/skills/ro-original-ui/scripts/build-indexes.mjs",
+      "size": 21161,
+      "category": "TOOL",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": true,
+      "before_class": "UNKNOWN",
+      "after_class": "PROTECTED_TOOLING",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/drawer.tsx",
+      "path": "components/ui/drawer.tsx",
+      "size": 11396,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/chart.tsx",
+      "path": "components/ui/chart.tsx",
+      "size": 10581,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/combobox.tsx",
+      "path": "components/ui/combobox.tsx",
+      "size": 9135,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/calendar.tsx",
+      "path": "components/ui/calendar.tsx",
+      "size": 8503,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/menubar.tsx",
+      "path": "components/ui/menubar.tsx",
+      "size": 8315,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/context-menu.tsx",
+      "path": "components/ui/context-menu.tsx",
+      "size": 8166,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/navigation-menu.tsx",
+      "path": "components/ui/navigation-menu.tsx",
+      "size": 7436,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/toast.tsx",
+      "path": "components/ui/toast.tsx",
+      "size": 7353,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/select.tsx",
+      "path": "components/ui/select.tsx",
+      "size": 6700,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/field.tsx",
+      "path": "components/ui/field.tsx",
+      "size": 6303,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:.agents/skills/ro-asset-index/scripts/build-eden-npc-index.mjs",
+      "path": ".agents/skills/ro-asset-index/scripts/build-eden-npc-index.mjs",
+      "size": 6209,
+      "category": "TOOL",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": true,
+      "before_class": "UNKNOWN",
+      "after_class": "PROTECTED_TOOLING",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/attachment.tsx",
+      "path": "components/ui/attachment.tsx",
+      "size": 6132,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/carousel.tsx",
+      "path": "components/ui/carousel.tsx",
+      "size": 5727,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/alert-dialog.tsx",
+      "path": "components/ui/alert-dialog.tsx",
+      "size": 5301,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/command.tsx",
+      "path": "components/ui/command.tsx",
+      "size": 5029,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/item.tsx",
+      "path": "components/ui/item.tsx",
+      "size": 4888,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:components/ui/bubble.tsx",
+      "path": "components/ui/bubble.tsx",
+      "size": 4828,
+      "category": "SOURCE",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": false,
+      "before_class": "UNKNOWN",
+      "after_class": "UNKNOWN",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    },
+    {
+      "id": "WEB:.agents/skills/ro-asset-index/scripts/build-first-job-skill-index.mjs",
+      "path": ".agents/skills/ro-asset-index/scripts/build-first-job-skill-index.mjs",
+      "size": 4685,
+      "category": "TOOL",
+      "knip": "UNUSED_FILE",
+      "static_ref": 0,
+      "dynamic_ref": 0,
+      "script_ref": "UNKNOWN",
+      "build_ref": "TSC_INCLUDE_OR_ASSET_BUILDER",
+      "test_ref": 0,
+      "historical_ref": "ARCHIVED_REACT_OR_ASSET_PROVENANCE",
+      "protected": true,
+      "before_class": "UNKNOWN",
+      "after_class": "PROTECTED_TOOLING",
+      "new_evidence": [],
+      "why_possibly_dead": "Knip unused and accepted graph zero positive refs",
+      "missing_negative_proof": [
+        "framework or CLI invocation",
+        "historical retention",
+        "affected compile/test",
+        "candidate runtime closure"
+      ],
+      "confidence": "UNKNOWN",
+      "simulation_status": "NOT_RUN_NO_HIGH"
+    }
+  ],
+  "refactor_candidates": [
+    {
+      "id": "strict:1012",
+      "first": {
+        "id": "WEB:scripts/build-ro-monster-actions.mjs",
+        "path": "WEB/scripts/build-ro-monster-actions.mjs",
+        "start": 19,
+        "end": 55,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/lib/ro-act-compose.mjs",
+        "path": "WEB/scripts/lib/ro-act-compose.mjs",
+        "start": 3,
+        "end": 38,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 1351,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    },
+    {
+      "id": "strict:1017",
+      "first": {
+        "id": "WEB:scripts/extract-ro-monster-actions.ps1",
+        "path": "WEB/scripts/extract-ro-monster-actions.ps1",
+        "start": 10,
+        "end": 30,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/extract-ro-pad-pets.ps1",
+        "path": "WEB/scripts/extract-ro-pad-pets.ps1",
+        "start": 7,
+        "end": 27,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 1124,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    },
+    {
+      "id": "strict:1016",
+      "first": {
+        "id": "WEB:scripts/build-ro-official-pets.mjs",
+        "path": "WEB/scripts/build-ro-official-pets.mjs",
+        "start": 44,
+        "end": 64,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/build-ro-pad-pets.mjs",
+        "path": "WEB/scripts/build-ro-pad-pets.mjs",
+        "start": 34,
+        "end": 52,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 980,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    },
+    {
+      "id": "strict:1014",
+      "first": {
+        "id": "WEB:scripts/build-ro-monster-actions.mjs",
+        "path": "WEB/scripts/build-ro-monster-actions.mjs",
+        "start": 72,
+        "end": 89,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/lib/ro-act-compose.mjs",
+        "path": "WEB/scripts/lib/ro-act-compose.mjs",
+        "start": 54,
+        "end": 70,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 856,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    },
+    {
+      "id": "strict:1013",
+      "first": {
+        "id": "WEB:scripts/build-ro-monster-actions.mjs",
+        "path": "WEB/scripts/build-ro-monster-actions.mjs",
+        "start": 59,
+        "end": 71,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/lib/ro-act-compose.mjs",
+        "path": "WEB/scripts/lib/ro-act-compose.mjs",
+        "start": 41,
+        "end": 53,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 734,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    },
+    {
+      "id": "strict:1019",
+      "first": {
+        "id": "WEB:scripts/extract-ro-monster-actions.ps1",
+        "path": "WEB/scripts/extract-ro-monster-actions.ps1",
+        "start": 23,
+        "end": 32,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/extract-ro-pad-pets.ps1",
+        "path": "WEB/scripts/extract-ro-pad-pets.ps1",
+        "start": 20,
+        "end": 29,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 534,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    },
+    {
+      "id": "strict:1018",
+      "first": {
+        "id": "WEB:scripts/extract-ro-monster-actions.ps1",
+        "path": "WEB/scripts/extract-ro-monster-actions.ps1",
+        "start": 21,
+        "end": 29,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/extract-ro-official-pets.ps1",
+        "path": "WEB/scripts/extract-ro-official-pets.ps1",
+        "start": 13,
+        "end": 21,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 494,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    },
+    {
+      "id": "strict:1015",
+      "first": {
+        "id": "WEB:scripts/build-ro-monster-actions.mjs",
+        "path": "WEB/scripts/build-ro-monster-actions.mjs",
+        "start": 112,
+        "end": 120,
+        "admitted": true
+      },
+      "second": {
+        "id": "WEB:scripts/lib/ro-act-compose.mjs",
+        "path": "WEB/scripts/lib/ro-act-compose.mjs",
+        "start": 92,
+        "end": 100,
+        "admitted": true
+      },
+      "subsystem": "RO_ASSET_BUILD",
+      "clone_fragment_bytes": 379,
+      "estimated_savings_bytes": null,
+      "action": "REFACTOR_CANDIDATE_ONLY",
+      "removal_evidence": false
+    }
+  ],
+  "delta_sha256": "2662028e6b6e1be41449148df3dad79f6d2cc1eb95033b409633dd22dac53e88"
+}
