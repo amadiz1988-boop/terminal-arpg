@@ -4,7 +4,7 @@ import {AcceptanceBarrier,assertAcceptanceIdentity,sanitize} from './g95-accepta
 // Transport-free contract. The next PC-approved runner must bind actual Browser
 // clicks and canonical same-ID reads. Supplying this contract does not authorize live actions.
 export async function verifyFunctionalRoundtrip({identity,kind,contract,io,barrier=new AcceptanceBarrier()}) {
- assertAcceptanceIdentity(identity);
+ assertAcceptanceIdentity(identity,{caseKind:kind});
  assert.ok(['EQUIPMENT','BUY','SELL'].includes(kind));
  assert.ok(contract?.pcAck && contract?.restorationId,'EXACT_RESTORATION_CONTRACT_REQUIRED');
  for(const key of ['readBaseline','browserAction','readCommand','readAuthority','assertDelta','browserReadback','restore','assertBaseline'])assert.equal(typeof io[key],'function',key);

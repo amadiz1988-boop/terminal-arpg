@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 
 // Acceptance-only. Never imported by the shipped Dashboard. No live dispatch here.
-export function assertAcceptanceIdentity(identity) {
+export function assertAcceptanceIdentity(identity, {caseKind='UI_SWEEP'}={}) {
+  assert.ok(['UI_SWEEP','EQUIPMENT','BUY','SELL','SERVICE_ENTRY'].includes(caseKind),'ACCEPTANCE_CASE_UNREVIEWED');
   assert.equal(identity?.isTest, true, 'ACCEPTANCE_PREREQUISITE_BLOCKED:not_test');
   assert.equal(identity?.canLogin, true, 'ACCEPTANCE_PREREQUISITE_BLOCKED:login');
   assert.equal(identity?.groupId, 0, 'ACCEPTANCE_PREREQUISITE_BLOCKED:not_player');
   assert.ok(Number.isSafeInteger(identity.accountId) && identity.accountId > 0, 'ACCOUNT_ID');
   assert.ok(Number.isSafeInteger(identity.charId) && identity.charId > 0, 'CHAR_ID');
-  assert.ok(identity.onboarding?.complete === true || identity.onboarding?.graduated === true,
-    'ACCEPTANCE_PREREQUISITE_BLOCKED:onboarding');
+  // Normal item/service authority has no blanket graduation prerequisite.
+  // UI sweep stays passive: current renderOnboarding auto-submits for unfinished
+  // novices. Stop before opening it; never fake state, suppress or replay errors.
+  if(caseKind==='UI_SWEEP')assert.ok(identity.onboarding?.complete === true || identity.onboarding?.graduated === true,
+    'UI_SWEEP_AUTO_ONBOARDING_RISK');
   assert.equal(identity.restorable, true, 'ACCEPTANCE_PREREQUISITE_BLOCKED:restoration');
   return identity;
 }

@@ -6,6 +6,12 @@ const approval = { accountId: 10, charId: 20, pcAck: 'OFFLINE_ONLY', fixtureAdmi
 const item = { instanceId: '90071992547409931', itemId: 1201, amount: 1, refine: 0, cards: [0,0,0,0], bound: 0, expiry: 0, options: [], metadata: { inventoryIndex: 3, uniqueId: '90071992547409931', equipMask: 2 } };
 const baseline = () => ({ authority: 'RATHENA', complete: true, accountId: 10, charId: 20, content: { equipment: [structuredClone(item)], inventory: [structuredClone(item)], zeny: 100, map: {name:'g8l_hub',x:100,y:100}, storage: [], paState: {mode:'PERSISTENT_IDLE',rules:{}} }, counters: {revision:20,inventoryGeneration:30,epoch:1} });
 test('offline fully approved identity qualifies without any transport', () => assert.equal(qualifyIdentity(id, approval).eligible, true));
+for(const caseKind of ['EQUIPMENT','BUY','SELL','SERVICE_ENTRY'])test(caseKind+' novice retains owner/auth/restoration contract',()=>{
+ const novice={...id,graduated:false};const grant={...approval,caseKind};assert.equal(qualifyIdentity(novice,grant).eligible,true);
+ for(const delta of [{owner:'UNKNOWN'},{authVerified:false},{activeOtherWorkline:true},{concurrentSession:true},{charId:21},{groupId:99}])assert.throws(()=>qualifyIdentity({...novice,...delta},grant));
+ assert.throws(()=>qualifyIdentity(novice,{...grant,exactRestore:''}));
+});
+test('qualification refuses unreviewed case',()=>assert.throws(()=>qualifyIdentity(id,{...approval,caseKind:'STAT'}),/CASE_UNREVIEWED/));
 for (const [name,delta] of Object.entries({ordinary:{isTest:false},unfinished:{graduated:false},GM:{groupId:99},wrongChar:{charId:21},otherWorkline:{activeOtherWorkline:true},unknownOwner:{owner:'UNKNOWN'},concurrent:{concurrentSession:true},authUnknown:{authVerified:false}})) test(name+' rejected', () => assert.throws(() => qualifyIdentity({...id,...delta},approval)));
 test('equipment/economy capture preserves all metadata and copies baseline', () => {const b=baseline(),c=captureBaseline(b,id);assert.deepEqual(c,b);b.content.inventory[0].refine=2;assert.equal(c.content.inventory[0].refine,0);});
 test('exact cleanup content with increasing counters passes', () => {const b=baseline(),a=baseline();a.counters.revision++;a.counters.inventoryGeneration++;assert.deepEqual(compareRestoration(b,a),{contentResidual:0,counterMonotonic:'PASS'});});

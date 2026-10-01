@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 export function qualifyIdentity(identity, approval) {
   assert.equal(identity.isTest, true, 'ORDINARY_PLAYER_REJECT');
   assert.equal(identity.groupId, 0, 'GM_REJECT');
-  assert.equal(identity.graduated, true, 'ONBOARDING_UNFINISHED');
+  const caseKind=approval.caseKind??'UI_SWEEP';
+  assert.ok(['UI_SWEEP','EQUIPMENT','BUY','SELL','SERVICE_ENTRY'].includes(caseKind),'ACCEPTANCE_CASE_UNREVIEWED');
+  if(caseKind==='UI_SWEEP')assert.equal(identity.graduated, true, 'ONBOARDING_UNFINISHED:UI_SWEEP_AUTO_ONBOARDING_RISK');
   assert.equal(identity.accountId, approval.accountId, 'WRONG_ACCOUNT');
   assert.equal(identity.charId, approval.charId, 'WRONG_CHAR');
   assert.equal(identity.authVerified, true, 'AUTH_NOT_VERIFIED');

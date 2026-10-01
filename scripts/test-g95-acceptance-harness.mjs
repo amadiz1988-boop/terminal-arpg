@@ -4,10 +4,16 @@ import {AcceptanceBarrier,assertAcceptanceIdentity,sanitize} from './lib/g95-acc
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 const id='123e4567-e89b-42d3-a456-426614174000';
 const identity={isTest:true,canLogin:true,groupId:0,accountId:1,charId:2,onboarding:{complete:true},restorable:true};
-test('onboarding prerequisite permits only existing eligible test players',()=>{
+test('passive UI sweep requires no automatic onboarding risk',()=>{
  assert.equal(assertAcceptanceIdentity(identity),identity);
  for(const delta of [{isTest:false},{canLogin:false},{groupId:99},{restorable:false},{onboarding:{}},{onboarding:{complete:false,graduated:false}},{charId:0}])assert.throws(()=>assertAcceptanceIdentity({...identity,...delta}));
 });
+for(const caseKind of ['EQUIPMENT','BUY','SELL','SERVICE_ENTRY'])test(caseKind+' does not invent graduation authority',()=>{
+ const novice={...identity,onboarding:{complete:false,graduated:false},classId:0};
+ assert.equal(assertAcceptanceIdentity(novice,{caseKind}),novice);
+ for(const delta of [{isTest:false},{canLogin:false},{groupId:99},{restorable:false},{charId:0},{accountId:0}])assert.throws(()=>assertAcceptanceIdentity({...novice,...delta},{caseKind}));
+});
+test('unreviewed cases fail closed',()=>assert.throws(()=>assertAcceptanceIdentity(identity,{caseKind:'STAT_ALLOCATION'}),/CASE_UNREVIEWED/));
 test('terminal receipt plus readback precede full8000ms barrier',async()=>{
  let time=4000;const waits=[];const b=new AcceptanceBarrier({now:()=>time,wait:async ms=>{waits.push(ms);time+=ms}});
  b.begin(id);await assert.rejects(()=>b.beforeAction(),/OPERATION_IN_FLIGHT/);
