@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
 export const EXECUTOR_SCHEMA='krm-fixed-executor-v2';
 export const RELEASE_SCHEMA='krm-release-data-v2';
 export const STATE_SCHEMA='krm-product-transaction-state-v2';
@@ -53,7 +54,7 @@ export function validateReleaseData(d){
     fail(r.operation==='DELETE'?r.after_sha256===null:hex(r.after_sha256,64),'POSTIMAGE_REQUIRED');
     const row=d.inventory.find(x=>x.path===r.path);
     fail(r.operation==='DELETE'?!row:row&&row.sha256===r.after_sha256,'INVENTORY_DELTA_MISMATCH');
-    if(d.kind==='WEB_ONLY')fail(/^ops\/ro-stack\/dashboard\/.+\.(js|mjs|json|css|html)$/.test(r.path)&&
+    if(d.kind==='WEB_ONLY')fail(webRuntimeSourceClass(r.path)&&
       (!row||row.source_class==='GIT_SOURCE'),'WEB_ONLY_BOUNDARY');
   }
   keys(d.private_assets,['manifest_sha256','package_sha256','required_paths']);
@@ -88,6 +89,7 @@ export function assertReleaseScope(m,a){
   const baseline=a.baseline.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path));
   fail(dataHash(baseline)===d.predecessor.product.inventory_sha256,'BASE_INVENTORY');
   fail(d.inventory.every(r=>!a.baseline.some(b=>b.path===r.path&&b.source_class!==r.source_class)),'SOURCE_CLASS_CHANGED');
+  fail(d.changes.every(r=>!a.baseline.some(b=>b.path===r.path&&b.source_class!=='GIT_SOURCE')),'WEB_ONLY_SOURCE_CLASS');
   const expected=new Map(a.baseline.map(r=>[r.path,r.sha256]));
   for(const r of d.changes){fail((expected.get(r.path)??null)===r.before_sha256,'PREIMAGE_CHANGED');if(r.operation==='DELETE')expected.delete(r.path);else expected.set(r.path,r.after_sha256);}
   fail(expected.size===d.inventory.length&&d.inventory.every(r=>expected.get(r.path)===r.sha256),'COMPLETE_MANIFEST_REQUIRED');

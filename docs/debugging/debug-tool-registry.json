@@ -1,0 +1,41 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "layers": [
+    "DEPLOYMENT"
+  ],
+  "tools": [
+    {
+      "id": "g8l96-web-runtime-support-path",
+      "status": "READY",
+      "path": "ops/ro-stack/diagnose-web-runtime-support-path.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "WEB_ONLY exact support path admission and existing KRM payload engine"
+      ],
+      "command": "node ops/ro-stack/diagnose-web-runtime-support-path.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-runtime-support-path.mjs",
+      "limits": "Isolated temp roots only; no Production access",
+      "gapIds": [
+        "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH",
+      "status": "CLOSED",
+      "owner": "G8L-96",
+      "capability": "Exact Dashboard runtime support source admission",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend existing KRM fixture and validators; no new executor",
+      "closedBy": [
+        "g8l96-web-runtime-support-path"
+      ]
+    }
+  ]
+}

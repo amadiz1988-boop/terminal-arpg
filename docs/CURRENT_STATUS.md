@@ -1,5 +1,15 @@
 # 目前狀態
 
+## 2026-10-01 G8L-96 Formatter exact path tooling candidate
+
+SOURCE ONLY：共用固定 Web runtime policy，增加 dashboard-db.mjs 的 exact
+GIT_SOURCE capability，沿用完整 manifest、runtime closure 與 PowerShell
+rollback。health / desktop / mobile 保留，加上 formatter source/live
+hash-bound evidence。基線 tooling 313c、authority ed1；canonical refs
+維持原值，候選等待 PC exact SHA ACK。沒有 Production mutation、lease、
+Native restart 或 formatter release。完整契約見
+[formatter admission evolution](project-control/g8l96-formatter-path-admission-v1.md)。
+
 ## 2026-10-01 G8L-96 Canonical Tooling V2 cutover
 
 以 accepted G95 tooling `4827769a1244580439ee8cba22adf0c3efe3766c` 整合保留的

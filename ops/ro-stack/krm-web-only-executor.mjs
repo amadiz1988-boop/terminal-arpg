@@ -19,6 +19,7 @@ import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
 import {verifyDashboardCallerProof,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
+import {assertRuntimeSupportEvidence} from './web-runtime-source-policy.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
@@ -106,7 +107,19 @@ function testEvidence(c,m){
     ['desktop','mobile'].every(k=>r[k]?.pass===true&&r[k].browser_observed===true&&r[k].control_count>0)&&
     Array.isArray(r.evidence)&&r.evidence.length>0,'G95_SOURCE_BROWSER_TESTS_REQUIRED');
   for(const e of r.evidence)check(path.isAbsolute(e.path||'')&&sameHash(hash(e.path),e.sha256),'G95_TEST_EVIDENCE_CHANGED');
+  supportEvidence(c,m,r,'source');
   return {reference:refAbs(c.testsFile),result:r};
+}
+function supportEvidence(c,m,r,phase){
+  if(c.profile.mode!==V2_MODE)return;
+  assertRuntimeSupportEvidence(m.release_data,r,phase,{
+    readEvidence:(ref,json=true)=>{
+      check(path.isAbsolute(ref?.path||'')&&fs.statSync(ref.path).size<=8*1024*1024&&
+        sameHash(hash(ref.path),ref.sha256),'V2_FORMATTER_EVIDENCE_CHANGED');
+      return json?read(ref.path):fs.readFileSync(ref.path,'utf8');
+    },
+    deployedHash:p=>hash(at(c.root,p)),
+  });
 }
 async function baseline(c){
   if(c.testMode&&c.adapter?.baseline)return c.adapter.baseline();
@@ -158,7 +171,7 @@ function historical(c,b){
   for(const r of b.history)isSealedHubPayload(r.original_path??r.path)?verifySealedPayload(c.root,r,r.size):verifyHistoryReference(c.root,r);
   if(b.failed_closure){
     const tx=transactionPath(c.root,b.failed_closure.transaction_id),j=read(at(tx,'journal.json'));
-    verifyS16FailedClosureTerminal(c.root,tx,j,c.testMode?{testMode:true,pins:c.adapter?.closurePins}:{});
+    verifyS16FailedClosureTerminal(c.root,tx,j,c.testMode?{testMode:true,pins:c.adapter?.closurePins,...c.adapter?.historyOptions}:{});
     check(equal(j.failed_closure,b.failed_closure.receipt)&&equal(j.terminal_receipt,b.failed_closure.terminal_receipt),'G95_FAILED_CLOSURE_CHAIN_CHANGED');
   }
 }
@@ -227,7 +240,7 @@ function owned(c,p,a,{allowTerminal=false}={}){
   check(equal(read(at(c.root,KRM_LEASE)),p.lease)&&equal(read(at(c.root,KRM_PENDING)),pendingFor(p.lease)),'G95_LEASE_NOT_OWNED');
   const s=read(at(c.root,STATE));check(equal(s,openState(a,p.lease))||(allowTerminal&&s.current_deploy_id===c.transactionId&&s.production_drift==='CLOSED'),'G95_FENCE_STATE_CHANGED');
   for(const f of ['native-deploy.lock','native-amendment-deploy.lock','dashboard-deploy.lock'])check(!exists(at(c.root,'.local/ro-stack/'+f)),'G95_COMPETING_DEPLOYMENT');
-  assertNoLiveTransaction(c.root,c.transactionId,c.testMode?{testMode:true,pins:c.adapter?.closurePins}:{});
+  assertNoLiveTransaction(c.root,c.transactionId,c.testMode?{testMode:true,pins:c.adapter?.closurePins,...c.adapter?.historyOptions}:{});
 }
 const cut=(c,s)=>{if(c.testMode)c.adapter?.cut?.(s);};
 function install(c,file,value){if(exists(file))check(equal(read(file),value),'G95_RECEIPT_CHANGED');else writeNew(file,value);cut(c,path.basename(file));}
@@ -363,6 +376,7 @@ function acceptance(c,a,m){
     r.protected_login_select==='PASS'&&['desktop','mobile'].every(k=>r[k]?.browser_observed===true&&r[k].pass===true&&r[k].control_count>0)&&
     r.evidence?.length>0,'G95_LIVE_ACCEPTANCE_REQUIRED');
   for(const e of r.evidence)check(path.isAbsolute(e.path||'')&&sameHash(hash(e.path),e.sha256),'G95_ACCEPTANCE_EVIDENCE_CHANGED');
+  supportEvidence(c,m,r,'live');
   return r;
 }
 function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
@@ -370,7 +384,7 @@ function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
     const receipt={schema_version:format(c,'web-only-g95-final-v1'),transaction_id:c.transactionId,deploy_id:c.transactionId,
       owner_task_id:c.owner,result:'PROMOTED',predecessor:a.baseline.product.transaction_id,lease_id:p.lease.lease_id,
       fencing_generation:p.lease.fencing_generation,consumed_failed_fence:a.baseline.failed_closure,
-      consumed_failed_evidence:a.baseline.failed_closure?s16FailedClosurePacket(c.root,a.baseline.failed_closure.transaction_id,c.testMode?{testMode:true,pins:c.adapter.closurePins}:{}):[],
+      consumed_failed_evidence:a.baseline.failed_closure?s16FailedClosurePacket(c.root,a.baseline.failed_closure.transaction_id,c.testMode?{testMode:true,pins:c.adapter.closurePins,...c.adapter?.historyOptions}:{}):[],
       product_fence:a.baseline.product.fence,previous_control_fence:a.baseline.current_fence,
       web_changed:true,native_changed:false,native_restart:false,assets_changed:false,sql_changed:false,config_changed:false,
       web_git_sha:c.profile.sha,native_git_sha:a.baseline.release.native_sha,asset_git_sha:a.baseline.release.asset_sha,

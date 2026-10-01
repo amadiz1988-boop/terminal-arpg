@@ -127,6 +127,9 @@ function Read-Plan {
   if ($G95Transaction -and -not $g95) { throw 'G95_MANIFEST_REQUIRED' }
   $completeSchema = $null
   if ($complete) {
+    # schema -> validateReleaseData uses the fixed source-controlled
+    # web-runtime-source-policy.mjs. completePaths is full inventory, not a
+    # separate WEB_ONLY write allowlist. The same gate runs on rollback.
     $completeSchema = Invoke-CompleteCheck 'schema' $manifestPath $ProductionRoot
     $script:completePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($f in (@($data.files) + @($data.removed_files))) { $script:completePaths.Add([string]$f.path) | Out-Null }
