@@ -168,7 +168,7 @@ test('boot precedes admission, recovery outside window, and unauthorized SYSTEM 
 test('canonical lifecycle selection sends start/restart to existing detached helper and leaves stop bounded',()=>{
   const r=spawnSync('powershell.exe',['-NoProfile','-File',at(root,'ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1')],
     {encoding:'utf8',windowsHide:true,timeout:30000});
-  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/LIFECYCLE_REBOOT_COMMAND_FIXTURE_PASS checks=56/);
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/LIFECYCLE_REBOOT_COMMAND_FIXTURE_PASS checks=59/);
 });
 // Lifecycle fixture: job-owned post-reboot runtime, the bounded adapter actions
 // and a sentinel that re-attaches ProcDump after a configurable number of polls.

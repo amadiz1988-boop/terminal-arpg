@@ -27,6 +27,7 @@ foreach($name in @('Assert-V2RebootLifecycleOwned','Invoke-PostRebootNative','In
 $rt='C:\fixture-g95\runtime';$nat=Join-Path $rt 'rathena';$tx='G95_FIXTURE_TX';$owner='owner-1';$leaseId='lease-1'
 $txRoot=Join-Path $rt ('krm-transactions\'+$tx);$life=Join-Path $txRoot 'post-reboot-lifecycle'
 function Read-GovernanceJson([string]$Path){ if(-not $script:docs.ContainsKey($Path)){throw ('FIXTURE_MISSING:'+$Path)}; return ($script:docs[$Path] | ConvertTo-Json -Depth 8 | ConvertFrom-Json) }
+function Read-LaunchEvidence([string]$Path){ Read-GovernanceJson $Path }
 function Test-Path { param([string]$LiteralPath,[string]$Path,[string]$PathType) return $script:present.ContainsKey($(if($LiteralPath){$LiteralPath}else{$Path})) }
 function Write-LaunchEvidence([string]$Path,$Value){ $script:written[$Path]=$Value }
 function Get-Snapshot { if($script:snaps.Count -eq 0){throw 'FIXTURE_SNAPSHOT_EXHAUSTED'}; $s=$script:snaps[0]; $script:snaps=@($script:snaps | Select-Object -Skip 1); return $s }
@@ -149,4 +150,23 @@ $dashFails=@(
 foreach($c in $dashFails){ Reset; & $c[1]; Expect-Throw ('DASHBOARD_'+$c[0]) $runDash $c[2]; if($script:written.ContainsKey($dres)){throw ('DASHBOARD_FAILURE_WROTE_RECEIPT_'+$c[0])} }
 Reset; $script:proof=Proof 'SELF_OWNED_JOB' $true; $script:snaps=@((Snap $fresh $true)); try{& $runDash}catch{}
 if(($script:commands -join ',') -cne 'dashboard-stop:1612,dashboard-start,dashboard-stop:2222'){throw 'DASHBOARD_SELF_OWNED_NOT_REMOVED'}; $checks++
+
+# The Dashboard-owned state file is read with the BOM-tolerant reader; governance JSON stays strict.
+$dashFn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Invoke-PostRebootDashboard'},$true).Extent.Text
+if(-not $dashFn.Contains('Read-LaunchEvidence (Join-Path $RuntimeRoot ''dashboard\state.json'')') -or $dashFn.Contains('Read-GovernanceJson')){throw 'DASHBOARD_STATE_READER_CHANGED'}; $checks++
+# Real bytes: Production dashboard-service.ps1 (Windows PowerShell 5.1 Set-Content -Encoding utf8) writes a UTF-8 BOM.
+$bomFile=Join-Path ([IO.Path]::GetTempPath()) ('krm-dashboard-state-bom-'+[guid]::NewGuid().ToString('N')+'.json')
+# Real file checks use the real cmdlet, not the in-memory stand-in.
+Remove-Item Function:\Test-Path
+try{
+  [IO.File]::WriteAllBytes($bomFile,[byte[]](@(0xEF,0xBB,0xBF)+[Text.Encoding]::UTF8.GetBytes('{"pid":1612}')))
+  $jbTokens=$null;$jbErrors=$null
+  $jb=[Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..\job-breakaway-launch.ps1'),[ref]$jbTokens,[ref]$jbErrors)
+  $realReader=$jb.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Read-LaunchEvidence'},$true)
+  Invoke-Expression $realReader.Extent.Text
+  if([int](Read-LaunchEvidence $bomFile).pid -ne 1612){throw 'DASHBOARD_STATE_BOM_UNREADABLE'}; $checks++
+  . (Join-Path $PSScriptRoot '..\governance-json.ps1')
+  $strict=$false;try{ $null=Read-GovernanceJson $bomFile }catch{ if($_.Exception.Message -match 'BOM_FORBIDDEN'){$strict=$true}else{throw} }
+  if(-not $strict){throw 'GOVERNANCE_BOM_ACCEPTED'}; $checks++
+} finally { [IO.File]::Delete($bomFile) }
 Write-Output ('LIFECYCLE_REBOOT_COMMAND_FIXTURE_PASS checks={0}' -f $checks)

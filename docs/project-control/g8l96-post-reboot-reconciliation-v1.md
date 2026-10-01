@@ -59,6 +59,10 @@ host boot 與 authority 相同、MariaDB 不在 Job、OpenKore 為 0，以及 Na
    先以 `dashboard/state.json` 與快照身分做 identity-bound stop，再沿用
    `Start-DashboardWithCallerJob`，只接受 `ownership_state=NO_JOB`；其他結果會停止剛啟動的 node
    並失敗結束。
+   `dashboard/state.json` 由 Windows PowerShell 5.1 的 `Set-Content -Encoding utf8` 寫入，帶 UTF-8 BOM；
+   讀取它使用與 caller-job helper 相同的 `Read-LaunchEvidence`。governance JSON 仍以
+   `Read-GovernanceJson` 嚴格拒絕 BOM。2026-10-01T23:49:59Z 第 1 次 live attempt 在此處以
+   `GOVERNANCE_JSON_BOM_FORBIDDEN` 失敗，發生在任何 Dashboard stop 之前。
 4. Health：重跑 owner、bytes、durable anchors 與既有 `health`，五個服務皆須不在 Job 且
    ProcDump 已附加，之後才寫 receipt。
 

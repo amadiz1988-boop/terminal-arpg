@@ -383,7 +383,10 @@ function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$Runtim
         commands=$commands; before=$old; after=$old; proof=$null; observed_at=[DateTime]::UtcNow.ToString('o') }
       return
     }
-    $tracked = Read-GovernanceJson (Join-Path $RuntimeRoot 'dashboard\state.json')
+    # dashboard-service.ps1 writes this Dashboard-owned file with a UTF-8 BOM under
+    # Windows PowerShell 5.1. Governance JSON stays strict; this file uses the same
+    # BOM-tolerant reader as the accepted caller-job helper.
+    $tracked = Read-LaunchEvidence (Join-Path $RuntimeRoot 'dashboard\state.json')
     if ([int]$tracked.pid -ne [int]$old.pid) { throw 'KRM_V2_DASHBOARD_STATE_CHANGED' }
     Stop-IdentityBoundDashboard @{ pid=[int]$old.pid; started_at=[string]$old.started_at; executable_path=[string]$old.executable_path } $script
     $commands += 'stop-identity-bound'
