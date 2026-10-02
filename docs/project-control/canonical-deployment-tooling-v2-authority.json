@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "5781ce583ba6a4ae3b0048c98df748aa1489db01",
+  "tooling_sha": "6f3253c0d8071b3468f9fbe21d9c1ca7ad38f933",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -208,7 +208,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "executor_fingerprint": "10253E120A73EC207FEFBAF608FC4F883BB0C5DAFCD242ECF454CCE26A673BDF",
+  "executor_fingerprint": "D684EF36193CDCBB0DA98DEC9B3F150AAABE36CE67ABD4E483D76AEF81252B93",
   "updated_at": "2026-10-01T06:58:54.692283+00:00",
   "historical_verifiers_retained": true,
   "source_validation_history": [
@@ -523,8 +523,8 @@
       "continuation_sha256": "7472E9A05B43D37F7E5393D9E8A99988C2A9FE88539A953282DAF0311F844186"
     },
     "verifier": {
-      "tooling_sha": "5781ce583ba6a4ae3b0048c98df748aa1489db01",
-      "fingerprint": "10253E120A73EC207FEFBAF608FC4F883BB0C5DAFCD242ECF454CCE26A673BDF"
+      "tooling_sha": "6f3253c0d8071b3468f9fbe21d9c1ca7ad38f933",
+      "fingerprint": "D684EF36193CDCBB0DA98DEC9B3F150AAABE36CE67ABD4E483D76AEF81252B93"
     },
     "allowed_actions": [
       "health",
@@ -548,5 +548,34 @@
     },
     "allowed_recovery_count": 1,
     "allowed_next_action": "finalize"
+  },
+  "g95_terminal_prefix_resume": {
+    "schema_version": "krm-g95-terminal-prefix-resume-v1",
+    "status": "ACTIVE",
+    "tuple": {
+      "transaction_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+      "owner_task_id": "01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4",
+      "lease_id": "9993d00e-1805-4b84-809a-00bc77655ddc",
+      "fence": 17
+    },
+    "terminal_intent_sha256": "A9D12CF8EFB4A96A88F89C0522F1F6206207AAAE1A3B611D4FD5B7AD281D9BA3",
+    "acceptance_sha256": "2E3D516F551E63788C662D35605C6D499F30C43109A790469BBA3C09CD70047B",
+    "historical": {
+      "tooling_sha": "5781ce583ba6a4ae3b0048c98df748aa1489db01",
+      "authority_sha": "1100693f2aaf8e8226abebade6dcf6f336a37564",
+      "fingerprint": "10253E120A73EC207FEFBAF608FC4F883BB0C5DAFCD242ECF454CCE26A673BDF"
+    },
+    "successor": {
+      "tooling_sha": "6f3253c0d8071b3468f9fbe21d9c1ca7ad38f933",
+      "fingerprint": "D684EF36193CDCBB0DA98DEC9B3F150AAABE36CE67ABD4E483D76AEF81252B93"
+    },
+    "stale_lock": {
+      "sha256": "89DB2C52606E07713C6BE8A76F36252CB3924A3404FF5F3CC2D083ECBFF3384F",
+      "pid": 18740,
+      "token": "e0bc1865-3384-4b6b-bdcd-c74f4984e789"
+    },
+    "allowed_action": "terminal-prefix-resume",
+    "allowed_recovery_count": 1,
+    "allowed_resume_count": 1
   }
 }
