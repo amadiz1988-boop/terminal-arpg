@@ -986,6 +986,15 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
+  if(args.action==='g95-stale-lock-recovery'){
+    check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+    const releaseData=loadRelease(args.release,args['release-sha256']);
+    check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
+    const tooling=canonicalLiveAuthority(releaseData,{continuationAction:'finalize'});
+    const {recoverG95StaleExecutorLock,liveStaleLockContract}=await import('./krm-g95-stale-lock-recovery.mjs');
+    return recoverG95StaleExecutorLock({...common,root:assertRoot(common.root,false),contract:liveStaleLockContract(tooling.authority_sha),
+      adoption:tooling.adoption,execute:args.execute==='true',otherLocks,tooling});
+  }
   if(['g95-failed-closure-precheck','g95-close-failed'].includes(args.action)){
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const {precheckG95FailedClosure,closeG95FailedTransaction}=await import('./krm-g95-failed-closure.mjs');
