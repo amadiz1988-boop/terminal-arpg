@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "c6d1ab4b9212b3b7fb1d07aa310f0a29afccce09",
+  "tooling_sha": "8f458a49c832350d01ae29ac3aeab26acec87381",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -208,7 +208,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "executor_fingerprint": "F98B5816ADCEAF43340E4411853C7EEE17213FE972BD7B7A413857673F0A6111",
+  "executor_fingerprint": "E63CDF0A32B9E07451F69FD5E948590A8AAA8264B6B7C9EBC2B1CE48F00765D6",
   "updated_at": "2026-10-01T06:58:54.692283+00:00",
   "historical_verifiers_retained": true,
   "source_validation_history": [
@@ -272,8 +272,8 @@
       "release_manifest_digest": "DDDFE78ACD2C92489B0CD05956108D0BECEA3E497490789C63F6D154A6A68570",
       "historical_executor_sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
       "historical_executor_fingerprint": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
-      "successor_executor_sha": "c6d1ab4b9212b3b7fb1d07aa310f0a29afccce09",
-      "successor_executor_fingerprint": "F98B5816ADCEAF43340E4411853C7EEE17213FE972BD7B7A413857673F0A6111",
+      "successor_executor_sha": "8f458a49c832350d01ae29ac3aeab26acec87381",
+      "successor_executor_fingerprint": "E63CDF0A32B9E07451F69FD5E948590A8AAA8264B6B7C9EBC2B1CE48F00765D6",
       "admission_sha256": "8B4F71352CFF001A8D227B0123D354BF695EAC1706D5E8DC3E64A07BA91800FE",
       "manifest_sha256": "DC6197C3E4CE586B9771679E067ACC7E6E9A6E80DD5EA92C60681B08BABA0D46",
       "fence": 17,
@@ -318,12 +318,37 @@
     },
     "continuation_limited_to": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
     "supersedes": {
-      "tooling_sha": "b85c19be510429bc6c276f4eb4735e3cbadee94d",
-      "authority_sha": "3c079551b5bf0973c25e3e032516ecba9ca3775d",
-      "reason": "LIVE_ATTEMPT_1_DASHBOARD_STATE_BOM_READ_FAILURE"
+      "tooling_sha": "c6d1ab4b9212b3b7fb1d07aa310f0a29afccce09",
+      "authority_sha": "24a3e37b4736fd68567739a69d9a201d4017abcd",
+      "reason": "LIVE_ATTEMPT_2_NO_JOB_GATE_CONFLICTS_WITH_ACCEPTED_CALLER_JOB_CONTRACT"
+    },
+    "dashboard_ownership_policy": {
+      "contract": "G8L-69_DASHBOARD_CALLER_JOB_V1",
+      "pc_decisions": [
+        "52cb383e-baa1-4d56-a488-bcccfd0213e4",
+        "41b584eb-aa10-4070-bc5b-d61b0d996f9a"
+      ],
+      "verifier": "verifyDashboardCallerProof",
+      "allowed_classes_only_with_exact_proof": [
+        "NO_JOB",
+        "SELF_OWNED_JOB"
+      ],
+      "rejected_classes": [
+        "CALLER_JOB_MEMBER",
+        "UNKNOWN"
+      ],
+      "requires": [
+        "caller_job_exclusion",
+        "caller_end_survival",
+        "current_process_binding"
+      ],
+      "generic_job_bit_authority": false,
+      "native_job_gate": "UNCHANGED_STRICT",
+      "database_job_gate": "UNCHANGED_STRICT",
+      "procdump_gate": "UNCHANGED"
     },
     "live_attempts": {
-      "used": 1,
+      "used": 2,
       "max": 3,
       "attempt_1": {
         "result": "FAILED",
@@ -339,6 +364,22 @@
         "dashboard": "UNCHANGED_PID_1612_IN_JOB",
         "g95_durable_bytes": "UNCHANGED",
         "failed_at": "2026-10-01T23:49:59.384Z"
+      },
+      "attempt_2": {
+        "result": "FAILED",
+        "stage": "dashboard",
+        "error": "KRM_V2_DASHBOARD_JOB_OWNED",
+        "root_cause": "POST_REBOOT_DASHBOARD_NO_JOB_GATE_CONFLICTS_WITH_ACCEPTED_CALLER_JOB_CONTRACT",
+        "executed_with": {
+          "tooling_sha": "c6d1ab4b9212b3b7fb1d07aa310f0a29afccce09",
+          "authority_sha": "24a3e37b4736fd68567739a69d9a201d4017abcd"
+        },
+        "native": "KEEP_PIDS_26052_21472_21168",
+        "procdump": "KEEP_MAP_21168",
+        "dashboard": "OLD_1612_STOPPED_NEW_12840_SELF_OWNED_JOB_STOPPED_BY_CONTRACT",
+        "web_outage": "ABOUT_39S_00:32:46Z_TO_00:33:25Z_RESTORED_BY_EXISTING_WATCHDOG_PID_812",
+        "g95_durable_bytes": "UNCHANGED",
+        "failed_at": "2026-10-02T00:32:47.037Z"
       }
     },
     "recovery_window_semantics": "STARTED_AT_MINUS_BOOT_UTC_BETWEEN_0_AND_86400_SECONDS_FOR_EACH_NEW_PROCESS_NOT_AN_AUTHORIZATION_OR_EXPIRY",
@@ -351,7 +392,7 @@
       "dashboard": "IDENTITY_BOUND_STOP_THEN_CALLER_JOB_DETACHED_START_NO_JOB_ONLY",
       "production_dashboard_service_bytes": "UNCHANGED",
       "journal_lease_pending_state_writes": false,
-      "executed": "ATTEMPT_1_FAILED_AT_DASHBOARD_STAGE"
+      "executed": "ATTEMPTS_1_AND_2_FAILED_AT_DASHBOARD_STAGE"
     },
     "migration_contract": "docs/project-control/g8l96-post-reboot-reconciliation-v1.md",
     "pc_exact_sha_ack": "PENDING",
@@ -406,16 +447,17 @@
     "observed_continuation_eligibility": "FAIL_CLOSED",
     "continuation_exception": "EXPLICIT_VERSIONED_SAME_APPLIED_REV2_TRANSACTION_ORIGINAL_OWNER_LEASE_FENCE_NO_PAYLOAD_REAPPLY",
     "validation": {
-      "targeted": 46,
-      "full_node": 1014,
+      "targeted": 67,
+      "full_node": 1035,
       "acceptance_17": 17,
-      "lifecycle_command_fixture": 59,
+      "lifecycle_command_fixture": 66,
       "adapter_snapshot": 6,
       "governed_start": {
         "dashboard_caller_job": 61,
         "ordinary_start": 15
       },
-      "post_debt_guard": "PASS",
+      "post_debt_guard": 6,
+      "dashboard_ownership_cases": "A_TO_Q_PLUS_LAUNCHER_PARENT",
       "powershell_krm": 45,
       "python_builder": 33,
       "manifest": 84,
