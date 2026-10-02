@@ -3,10 +3,76 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "ed87efc06d995c56845887ce52626b314448d042",
+  "tooling_sha": "5fba16f1082d4b5a7cc4168a67c1a6ecf77047ec",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
+    "G104_MONITOR_20261002T180855Z_f4659c26": {
+      "status": "ACTIVE",
+      "release_id": "G104_MONITOR_20261002T180855Z_f4659c26",
+      "owner_task_id": "01a0f2d0-b064-7d80-84af-652b5745893f",
+      "manifest_digest": "CDC59C7B73FF8A7B8F591CA91E211FB2CC856D9066C392A9E47A3FFC7C295BB3",
+      "executor_fingerprint": "F4C4A702F8A889660918C27351DDBCA2778DCBCA38C6EFE14CF6A3269224CD62",
+      "executor_sha": "5fba16f1082d4b5a7cc4168a67c1a6ecf77047ec",
+      "product_version": "G104_MONITOR_20261002T180855Z_f4659c26",
+      "workline_id": "G8L-104",
+      "product_scope": {
+        "schema_version": "krm-g104-monitor-product-scope-v1",
+        "workline_id": "G8L-104",
+        "capability": "DEPLOYMENT_ACCELERATOR_V1",
+        "purpose": "SELF_DOGFOOD_MONITOR",
+        "product_paths": [
+          "ops/ro-stack/dashboard.mjs",
+          "ops/ro-stack/dashboard/admin/server-ops.css",
+          "ops/ro-stack/dashboard/admin/server-ops.js",
+          "ops/ro-stack/dashboard/deployment-status-read-model.mjs"
+        ]
+      },
+      "predecessor": {
+        "product": {
+          "deploy_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+          "fence": 17,
+          "receipt_sha256": "A192061518CD7BEA169B356DCFA218AF12E0BB155F9A56D52D21488A173EC58A",
+          "inventory_sha256": "093757265753ECBA080160EF3F8316E9632F605FC6FC78A13BC643774979905F",
+          "native_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+          "asset_sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+        },
+        "transaction": {
+          "transaction_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+          "fence": 17,
+          "revision": 3,
+          "status": "FINALIZED",
+          "receipt_sha256": "A192061518CD7BEA169B356DCFA218AF12E0BB155F9A56D52D21488A173EC58A"
+        }
+      },
+      "changed_paths": [
+        "ops/ro-stack/dashboard.mjs",
+        "ops/ro-stack/dashboard/admin/server-ops.css",
+        "ops/ro-stack/dashboard/admin/server-ops.js",
+        "ops/ro-stack/dashboard/deployment-status-read-model.mjs"
+      ],
+      "mutation_scope": [
+        "WEB"
+      ],
+      "sources": {
+        "web": {
+          "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+          "ref": "refs/heads/codex/g104-monitor-runtime-boundary-v1",
+          "sha": "f4659c266266bb3d6055fc41446e8615510d8fac"
+        },
+        "native": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+          "ref": "refs/heads/codex/g8l92-storage-native",
+          "sha": "5b8c789e1192d24ccfa75b1fb390116493210735"
+        },
+        "assets": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-assets.git",
+          "ref": "refs/heads/codex/krm-service-assets-v3",
+          "sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+        }
+      },
+      "authorization": "SOURCE_ONLY_CANDIDATE_REQUIRES_PC_EXACT_PAIR_ACK"
+    },
     "G93_V2_FORMATTER_20261001T030840Z_371d7b58": {
       "release_id": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
       "owner_task_id": "G93_V2_FORMATTER_20261001T030840Z_371d7b58",
