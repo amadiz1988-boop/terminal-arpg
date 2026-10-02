@@ -1,7 +1,10 @@
 // Fixed, versioned executor policy. Never loaded from a Production policy file.
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
-  DASHBOARD_WEB_SOURCE: Object.freeze({pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$'}),
+  DASHBOARD_WEB_SOURCE: Object.freeze({
+    paths: Object.freeze(['ops/ro-stack/dashboard.mjs']),
+    pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
+  }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),
     source_class: 'GIT_SOURCE',
@@ -14,8 +17,13 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   }),
 });
 export function webRuntimeSourceClass(p) {
+  if (typeof p !== 'string' || /[\\:\x00-\x1f<>"|?*]/.test(p) || p.split('/').some(x =>
+    !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)))
+    return null;
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_SUPPORT.paths.includes(p))
     return 'DASHBOARD_WEB_RUNTIME_SUPPORT';
+  if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.paths.includes(p))
+    return 'DASHBOARD_WEB_SOURCE';
   if (new RegExp(WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.pattern).test(p))
     return 'DASHBOARD_WEB_SOURCE';
   return null;

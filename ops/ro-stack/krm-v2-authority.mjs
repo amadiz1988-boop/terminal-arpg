@@ -15,6 +15,12 @@ export const TOOL_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 const requireFact=(ok,code)=>{if(!ok)throw Error('V2_'+code);};
 const hex=(x,n)=>typeof x==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(x);
 const same=(a,b)=>canonical(a)===canonical(b);
+export const G104_MONITOR_SCOPE=Object.freeze({
+  schema_version:'krm-g104-monitor-product-scope-v1',workline_id:'G8L-104',
+  capability:'DEPLOYMENT_ACCELERATOR_V1',purpose:'SELF_DOGFOOD_MONITOR',
+  product_paths:Object.freeze(['ops/ro-stack/dashboard.mjs','ops/ro-stack/dashboard/admin/server-ops.css',
+    'ops/ro-stack/dashboard/admin/server-ops.js','ops/ro-stack/dashboard/deployment-status-read-model.mjs'])
+});
 export function validateCutover(d){
   validateReleaseData(d);
   const c=d.cutover;
@@ -48,6 +54,17 @@ export function validateToolingAuthority(d,authority,facts){
   const allowed=authority.release_admissions?.[d.release_id];
   requireFact(allowed?.status==='ACTIVE'&&allowed.owner_task_id===d.owner_task_id&&
     allowed.manifest_digest===d.digest&&allowed.product_version===d.cutover.product_version,'RELEASE_NOT_ADMITTED');
+  // Exact admission lookup above remains mandatory. Historical G93/G95 entries
+  // keep their original contract; this scope grants no wildcard release authority.
+  if(d.release_id.startsWith('G104_')||allowed.workline_id==='G8L-104'||allowed.product_scope!==undefined){
+    requireFact(d.release_id.startsWith('G104_MONITOR_')&&allowed.release_id===d.release_id&&
+      allowed.workline_id==='G8L-104'&&same(allowed.product_scope,G104_MONITOR_SCOPE)&&
+      same(allowed.sources,d.sources)&&d.kind==='WEB_ONLY','G104_MONITOR_ADMISSION');
+    const exact=[...G104_MONITOR_SCOPE.product_paths].sort();
+    requireFact(Array.isArray(allowed.changed_paths)&&same([...allowed.changed_paths].sort(),exact)&&
+      same(d.changes.map(r=>r.path).sort(),exact)&&d.changes.every(r=>r.operation!=='DELETE')&&
+      same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
+  }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest};
 }

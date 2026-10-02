@@ -886,6 +886,61 @@ async function planFixture(t){
   return {...f,planning,plan:()=>deployPlan({release:f.m.release_data,authority:f.args.releaseAuthority,snapshot:snap,
     candidateRoot:f.stage,executorSha256:fixedExecutorIdentity(root).sha256,planning}),planSnapshot:snap};
 }
+
+test('G104 H exact four-path monitor compiles under candidate admission to deterministic offline DEPLOY_PLAN',async t=>{
+  const {G104_MONITOR_SCOPE,validateToolingAuthority,TOOLING_REF,REPOSITORY}=await import('../krm-v2-authority.mjs');
+  const f=await planFixture(t),d=structuredClone(f.m.release_data),p=f.planning;
+  // Reuse the accepted planner fixture. Sentinel files are offline inputs only;
+  // no Product transaction, native process, live connection or Browser is created.
+  const inventory=f.b.baseline.map(r=>{
+    const source=at(f.root,r.path),target=at(f.stage,r.path);fs.copyFileSync(source,target);
+    return {path:r.path,sha256:r.sha256,size:fs.statSync(source).size,source_class:r.source_class};
+  });
+  const current=[...p.current.inventory],changes=[];
+  for(const [i,name] of G104_MONITOR_SCOPE.product_paths.entries()){
+    const target=at(f.stage,name),backup=at(f.root,name);
+    fs.mkdirSync(path.dirname(target),{recursive:true});fs.mkdirSync(path.dirname(backup),{recursive:true});
+    const before=i===3?null:'offline predecessor '+name;
+    if(before!==null){fs.writeFileSync(backup,before);const row={path:name,sha256:hash(backup),source_class:'GIT_SOURCE'};
+      const index=current.findIndex(r=>r.path===name);if(index===-1)current.push(row);else current[index]=row;}
+    fs.writeFileSync(target,'offline monitor '+name);
+    const row={path:name,sha256:hash(target),size:fs.statSync(target).size,source_class:'GIT_SOURCE'};
+    const index=inventory.findIndex(r=>r.path===name);if(index===-1)inventory.push(row);else inventory[index]=row;
+    changes.push({path:name,operation:before===null?'ADD':'REPLACE',before_sha256:before===null?null:hash(backup),after_sha256:row.sha256});
+  }
+  d.release_id='G104_MONITOR_FIXTURE';d.cutover.product_version=d.release_id;
+  d.sources.web.sha='f4659c266266bb3d6055fc41446e8615510d8fac';
+  d.inventory=inventory;d.changes=changes;d.predecessor.product.inventory_sha256=dataHash(current.sort((a,b)=>a.path.localeCompare(b.path)));
+  d.cutover.rollback.preimages_sha256=dataHash(changes.map(({path,before_sha256})=>({path,before_sha256})));
+  f.m.release_data=sealReleaseData(d);f.args.releaseAuthority={...f.args.releaseAuthority,sources:d.sources,
+    release_id:d.release_id,manifest_digest:f.m.release_data.digest};
+  f.planSnapshot.product=f.m.release_data.predecessor.product;
+  p.source_sha=d.sources.web.sha;p.base.inventory=current;p.current.inventory=current;
+  p.rollback=changes.map(c=>c.before_sha256===null?{path:c.path,before_absent:true}:
+    {path:c.path,before_sha256:c.before_sha256,backup_path:at(f.root,c.path)});
+  p.validation.current.source_sha=d.sources.web.sha;
+  p.validation.tests=[{test_id:'g104-monitor-contract',files:G104_MONITOR_SCOPE.product_paths.map(name=>
+    ({path:name,sha256:inventory.find(r=>r.path===name).sha256}))}];
+  p.validation.receipts=[];
+  const entry={status:'ACTIVE',release_id:d.release_id,owner_task_id:d.owner_task_id,manifest_digest:f.m.release_data.digest,
+    product_version:d.cutover.product_version,workline_id:'G8L-104',product_scope:structuredClone(G104_MONITOR_SCOPE),
+    sources:d.sources,changed_paths:[...G104_MONITOR_SCOPE.product_paths],mutation_scope:['WEB']};
+  const authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:REPOSITORY,
+    tooling_ref:TOOLING_REF,tooling_sha:d.cutover.executor_exact_sha,executor_schema:d.executor.schema_version,
+    release_manifest_schema:d.schema_version,release_admissions:{[d.release_id]:entry}};
+  const facts={head:authority.tooling_sha,remote_tooling_sha:authority.tooling_sha,repository:REPOSITORY,
+    clean:true,fingerprint:d.executor.sha256};
+  assert.equal(validateToolingAuthority(f.m.release_data,authority,facts).release_manifest_digest,f.m.release_data.digest);
+  const before=[...tree(f.root),...tree(f.stage)],one=f.plan(),two=f.plan();
+  assert.equal(one.result,'PASS',JSON.stringify(one.errors));assert.deepEqual(one,two);
+  assert.deepEqual([...tree(f.root),...tree(f.stage)],before);assert.equal(one.production_touched,false);
+  assert.equal(one.lease_acquired,false);assert.equal(one.production_admission,false);assert.equal(one.browser_acceptance,'NOT_RUN');
+  assert.equal(one.validation.FULL_REGRESSION_REQUIRED,false);assert.deepEqual(one.TESTS_REQUIRED,['g104-monitor-contract']);
+  if(process.env.G104_MONITOR_PLAN_OUTPUT)fs.writeFileSync(process.env.G104_MONITOR_PLAN_OUTPUT,JSON.stringify({
+    schema_version:'g104-monitor-candidate-contract-proof-v1',evidence_scope:'OFFLINE_SENTINEL_FIXTURE',
+    product_source_sha:d.sources.web.sha,exact_product_paths:[...G104_MONITOR_SCOPE.product_paths],
+    tooling_admission:'PASS',deterministic:true,read_only:true,DEPLOY_PLAN:one},null,2)+'\n');
+});
 test('G104 deterministic read-only full-chain plan emits dependency reuse and never attests live Browser/Production',async t=>{
   const f=await planFixture(t),before=[...tree(f.root),...tree(f.stage)],one=f.plan(),two=f.plan();
   assert.equal(one.result,'PASS',JSON.stringify(one.errors));assert.deepEqual(one,two);assert.deepEqual([...tree(f.root),...tree(f.stage)],before);
