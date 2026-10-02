@@ -10,9 +10,10 @@ const baseline=p=>execFileSync('git',['show',`86430f46d8ca3623af22688beeccb2277c
 const web='ops/ro-stack/dashboard/';
 const html=read(web+'index.html');
 test('protected login, character select, r017 shadow and shared styles are unchanged',()=>{
-  // Character creation was re-authorised by the user on 2026-10-02 (CI-824 glass
-  // create card); login, Discord gate and character select stay byte-frozen.
-  const auth=s=>{const a=s.slice(s.indexOf('    <section id="auth"'),s.indexOf('    <main id="game"'));const i=a.indexOf('<form id="characterForm"'),j=a.indexOf('</form>',i)+7;return a.slice(0,i)+a.slice(j);};
+  // Character creation, character select states and the voluntary release dialog
+  // were re-authorised by the user on 2026-10-02 (CI-824); the login card and the
+  // Discord gate before them stay byte-frozen.
+  const auth=s=>{const a=s.slice(s.indexOf('    <section id="auth"'),s.indexOf('    <main id="game"'));return a.slice(0,a.indexOf('<form id="characterForm"'));};
   assert.equal(auth(html),auth(baseline(web+'index.html')));
   for(const f of ['ro-ui-kit.css','styles.css','login-ambient.js'])assert.equal(read(web+f),baseline(web+f),f);
   assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
@@ -25,6 +26,14 @@ test('character creation uses the approved glass card with a required aspiration
   assert.doesNotMatch(form,/name="targetJob"[^>]*checked/);
   assert.match(form,/id="createBack"/);
   assert.match(form,/id="createSubmit"/);
+});
+test('character select offers the empty slot, creation and voluntary release',()=>{
+  const start=html.indexOf('id="characterSelectForm"');
+  const select=html.slice(start,html.indexOf('    <main id="game"'));
+  for(const id of ['emptyCharacterSlot','selectCreate','selectRelease','selectEnter','selectLogout','characterReleaseDialog','characterReleasePassword','characterReleaseConfirm','characterReleaseCancel'])assert.match(select,new RegExp('id="'+id+'"'));
+  assert.match(select,/成為自由居民/);
+  assert.match(select,/永遠無法重新取得控制權/);
+  assert.match(select,/type="password"/);
 });
 test('reviewed G95 app identity preserves the complete approved product',()=>{
   assertG95AppIdentity(read(web+'app.js'));

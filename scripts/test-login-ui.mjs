@@ -174,6 +174,12 @@ try {
       await enter();
       return {
         characterFormVisible: !document.querySelector('#characterForm').classList.contains('hidden'),
+        selectVisible: !document.querySelector('#characterSelectForm').classList.contains('hidden'),
+        selectState: document.querySelector('#characterSelectForm').dataset.state,
+        emptySlotVisible: !document.querySelector('#emptyCharacterSlot').hidden,
+        createVisible: !document.querySelector('#selectCreate').hidden,
+        enterHidden: document.querySelector('#selectEnter').hidden,
+        releaseHidden: document.querySelector('#selectRelease').hidden,
         selectedSex: document.querySelector('[name=createSex]:checked')?.value,
         message: document.querySelector('#characterError').textContent,
       };
@@ -257,9 +263,14 @@ try {
     appearanceControls.paperdoll.includes('novice-female-hair-2.png') &&
     appearanceControls.previousAsset === 'none' &&
     appearanceControls.nextAsset === 'none' &&
-    missingCharacterRecovery.characterFormVisible === true &&
+    missingCharacterRecovery.characterFormVisible === false &&
+    missingCharacterRecovery.selectVisible === true &&
+    missingCharacterRecovery.selectState === 'empty' &&
+    missingCharacterRecovery.emptySlotVisible === true &&
+    missingCharacterRecovery.createVisible === true &&
+    missingCharacterRecovery.enterHidden === true &&
+    missingCharacterRecovery.releaseHidden === true &&
     missingCharacterRecovery.selectedSex === 'F' &&
-    missingCharacterRecovery.message === '請先建立角色' &&
     characterSelectDeferredLoads.characterSelectVisible === true &&
     !characterSelectDeferredLoads.requestedPaths.includes('/api/characters') &&
     !characterSelectDeferredLoads.requestedPaths.includes('/api/state') &&

@@ -9126,17 +9126,8 @@ async function enter(latencyTrace = null) {
     document.querySelector(
       `[name=createSex][value=${currentCreateSex}]`,
     ).checked = true;
-    show($('#auth'));
-    show($('#loginForm'), false);
-    show($('#characterForm'));
-    show($('#characterSelectForm'), false);
-    restoreCharacterCreateDraft();
-    $('#createPaperdoll').src = paperdollAsset(
-      currentCreateSex,
-      $('#hair').value,
-    );
-    delete $('#characterError').dataset.state;
-    $('#characterError').textContent = returnNotice ?? '請先建立角色';
+    show($('#game'), false);
+    showEmptyCharacterSelect(returnNotice ?? '');
     void loadAccountAudio();
     return;
   }
@@ -9181,6 +9172,8 @@ async function enter(latencyTrace = null) {
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
   await prepareCharacterSelectionCore(character);
+  setCharacterSelectState('ready');
+  $('#characterSelectError').textContent = '';
   show($('#auth'));
   show($('#loginForm'), false);
   show($('#characterForm'), false);
@@ -9908,16 +9901,111 @@ $('#characterForm').onsubmit = async (event) => {
     $('#createBack').disabled = false;
   }
 };
-$('#createBack').onclick = async () => {
+// Character select states (CI-824 2026-10-02). An account without a character
+// sees an empty slot; double-clicking it or pressing 創造角色 opens creation, and
+// the creation page returns here. 刪除角色 is the roadmap VOLUNTARY_RELEASE: the
+// character stays in the world as a FREE_AGENT and the player loses control.
+function setCharacterSelectState(state) {
+  const form = $('#characterSelectForm');
+  const empty = state === 'empty';
+  form.dataset.state = empty ? 'empty' : 'ready';
+  $('#emptyCharacterSlot').hidden = !empty;
+  $('#selectCreate').hidden = !empty;
+  $('#selectRelease').hidden = empty;
+  $('#selectEnter').hidden = empty;
+  $('#selectEnter').disabled = empty;
+}
+function showEmptyCharacterSelect(notice = '') {
+  setAuthLoading(false);
+  setMusicContext('title');
+  gameEntryBootstrap = null;
+  setCharacterSelectState('empty');
+  $('#selectCharacterName').textContent = '尚無角色';
+  $('#selectCharacterMeta').textContent = '空白欄位';
+  $('#selectCharacterLevel').textContent = '尚未建立';
+  $('#characterSelectError').textContent = notice;
+  show($('#auth'));
+  show($('#loginForm'), false);
+  show($('#characterForm'), false);
+  show($('#characterSelectForm'));
+  $('#emptyCharacterSlot').focus({ preventScroll: true });
+}
+function showCharacterCreate() {
+  if ($('#characterSelectForm').dataset.state !== 'empty') return;
+  show($('#characterSelectForm'), false);
+  show($('#characterForm'));
+  restoreCharacterCreateDraft();
+  document.querySelector(`[name=createSex][value=${currentCreateSex}]`).checked = true;
+  $('#createPaperdoll').src = paperdollAsset(currentCreateSex, $('#hair').value);
+  delete $('#characterError').dataset.state;
+  $('#characterError').textContent = '';
+  $('#characterName').focus({ preventScroll: true });
+}
+$('#emptyCharacterSlot').ondblclick = showCharacterCreate;
+$('#emptyCharacterSlot').onkeydown = (event) => {
+  if (event.key === 'Enter') showCharacterCreate();
+};
+$('#selectCreate').onclick = showCharacterCreate;
+$('#createBack').onclick = () => {
   if (characterCreatePending) return;
-  $('#createBack').disabled = true;
-  clearCharacterCreateDraft();
+  showEmptyCharacterSelect('');
+};
+let characterReleasePending = false;
+function closeCharacterRelease() {
+  if (characterReleasePending) return;
+  $('#characterReleasePassword').value = '';
+  $('#characterReleaseError').textContent = '';
+  show($('#characterReleaseDialog'), false);
+  $('#selectRelease').focus({ preventScroll: true });
+}
+$('#selectRelease').onclick = () => {
+  if ($('#characterSelectForm').dataset.state !== 'ready') return;
+  $('#characterReleaseName').textContent = $('#selectCharacterName').textContent;
+  $('#characterReleasePassword').value = '';
+  $('#characterReleaseError').textContent = '';
+  show($('#characterReleaseDialog'));
+  $('#characterReleasePassword').focus();
+};
+$('#characterReleaseCancel').onclick = closeCharacterRelease;
+$('#characterReleaseDialog').onkeydown = (event) => {
+  if (event.key === 'Escape') closeCharacterRelease();
+};
+$('#characterReleaseForm').onsubmit = async (event) => {
+  event.preventDefault();
+  if (characterReleasePending) return;
+  const password = $('#characterReleasePassword').value;
+  if (!password) {
+    $('#characterReleaseError').textContent = '請輸入帳號密碼';
+    $('#characterReleasePassword').focus();
+    return;
+  }
+  characterReleasePending = true;
+  $('#characterReleaseConfirm').disabled = true;
+  $('#characterReleaseCancel').disabled = true;
+  $('#characterReleaseError').textContent = '處理中';
   try {
-    applyWebExperienceTelemetry({});
-    flushWebExperienceTelemetry();
-    await api('/api/account', { method: 'DELETE' });
-  } catch {}
-  location.reload();
+    const result = await api('/api/characters/release', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    characterReleasePending = false;
+    $('#characterReleasePassword').value = '';
+    show($('#characterReleaseDialog'), false);
+    clearCharacterCreateDraft();
+    await enter();
+    if ($('#characterSelectForm').dataset.state === 'empty')
+      $('#characterSelectError').textContent =
+        `${result?.characterName ?? '角色'} 已成為自由居民`;
+  } catch (error) {
+    $('#characterReleaseError').textContent =
+      error instanceof TypeError ? '連線中斷，請確認網路後再試' : error.message;
+    $('#characterReleasePassword').select();
+  } finally {
+    characterReleasePending = false;
+    $('#characterReleaseConfirm').disabled = false;
+    $('#characterReleaseCancel').disabled = false;
+  }
 };
 $('#characterSelectForm').onsubmit = async (event) => {
   event.preventDefault();

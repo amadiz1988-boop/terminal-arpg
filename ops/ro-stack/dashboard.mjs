@@ -4652,6 +4652,22 @@ await sql(`ALTER TABLE web_preferences
   ADD COLUMN IF NOT EXISTS show_pet_in_ranking TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 AFTER show_pet_in_profile;`);
 await sql(`ALTER TABLE web_preferences
   MODIFY COLUMN pet_companion_size SMALLINT UNSIGNED NOT NULL DEFAULT 72;`);
+// VOLUNTARY_RELEASE ledger (docs/roadmap/character-autonomy-player-agency.md).
+// One permanent row per released character; the character row itself is kept
+// and moved out of the account's playable slots, never deleted.
+await sql(`CREATE TABLE IF NOT EXISTS web_character_releases (
+  char_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  account_id INT UNSIGNED NOT NULL,
+  release_kind VARCHAR(32) NOT NULL,
+  ownership VARCHAR(32) NOT NULL,
+  char_name VARCHAR(30) NOT NULL,
+  class_id INT UNSIGNED NOT NULL,
+  base_level SMALLINT UNSIGNED NOT NULL,
+  previous_char_num TINYINT NOT NULL,
+  released_char_num TINYINT NOT NULL,
+  released_at BIGINT UNSIGNED NOT NULL,
+  INDEX account_idx (account_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_character_grants (
   char_id INT UNSIGNED NOT NULL,
   grant_key VARCHAR(64) NOT NULL,
@@ -5009,6 +5025,14 @@ function publicErrorMessage(error) {
     '一轉志願已鎖定',
     '無效的一轉職業',
     '角色已完成一轉',
+    '密碼錯誤',
+    '刪除嘗試過多',
+    '支援模式不可刪除角色',
+    '尚未建立角色',
+    '角色刪除處理中',
+    '角色目前無法停止',
+    '角色欄位已滿',
+    '角色刪除未完成',
     '無效的道具操作',
     '遊戲伺服器尚未同步此道具',
     '此道具無法使用',
@@ -5457,6 +5481,107 @@ async function serializedLoginOrRegister(
   }
 }
 
+// VOLUNTARY_RELEASE (CI-824 2026-10-02, user wording 刪除角色): the player
+// re-enters the account password and permanently gives up control. The
+// character is not deleted; it becomes a FREE_AGENT that keeps its level,
+// items and history. Its char_num moves to 64..127, outside every playable slot
+// (Web resolves char_num=0; rAthena lists char_num < MAX_CHARS), so the
+// account can create its next character and can never reclaim this one.
+// rAthena map saves update by account_id+char_id and never write char_num.
+const releasedCharNumBase = 64;
+const releasedCharNumMax = 127;
+const characterReleaseFailures = new Map();
+const pendingCharacterReleases = new Set();
+async function verifyAccountPassword(accountId, password) {
+  const output = await sql(
+    `SELECT l.user_pass,w.password_salt,w.password_hash FROM login l LEFT JOIN web_accounts w ON w.account_id=l.account_id WHERE l.account_id=${Number(accountId)} LIMIT 1;`,
+  );
+  if (!output || !password) return false;
+  const [legacy, salt, hash] = output.split('\t');
+  if (salt && salt !== 'NULL' && hash && hash !== 'NULL') {
+    const stored = Buffer.from(hash, 'hex'),
+      supplied = await webPasswordDigest(password, salt);
+    return stored.length === supplied.length && timingSafeEqual(stored, supplied);
+  }
+  const stored = Buffer.from(legacy ?? ''),
+    supplied = Buffer.from(password);
+  return stored.length === supplied.length && timingSafeEqual(stored, supplied);
+}
+async function stopCharacterActivityForRelease(account, charId) {
+  const controller = await readCharacterControllerStatus(account, charId, {
+    includeFarmTarget: false,
+  });
+  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER) return;
+  let state = await readAgentStateRow(charId);
+  if (!state || state.agentMode === 'PERSISTENT_IDLE') return;
+  const stop = await queueOwnershipCommand(account, charId, {
+    action: 'stop_farm',
+    expectedRevision: Number(state.revision),
+  });
+  const stopped = await waitForResetCommand(account, charId, stop.commandId);
+  if (stopped?.status !== 'CONFIRMED')
+    throw new HttpError(409, '角色目前無法停止，請稍後再試');
+  state = await readAgentStateRow(charId);
+  if (!state || state.agentMode !== 'PERSISTENT_IDLE')
+    throw new HttpError(409, '角色目前無法停止，請稍後再試');
+}
+async function releaseCharacter(account, password) {
+  const accountId = Number(account?.accountId),
+    charId = Number(account?.characterId);
+  if (account?.supportSessionId) throw new HttpError(403, '支援模式不可刪除角色');
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    throw new HttpError(409, '尚未建立角色');
+  const now = Date.now(),
+    failures = characterReleaseFailures.get(accountId);
+  if (failures && failures.lockedUntil > now)
+    throw new HttpError(429, '刪除嘗試過多，請 15 分鐘後再試');
+  if (pendingCharacterReleases.has(accountId))
+    throw new HttpError(409, '角色刪除處理中，請稍候');
+  pendingCharacterReleases.add(accountId);
+  try {
+    if (!(await verifyAccountPassword(accountId, String(password ?? '')))) {
+      const previous = failures && failures.lockedUntil === 0 ? failures.count : 0;
+      const count = previous + 1;
+      characterReleaseFailures.set(accountId, {
+        count: count >= 5 ? 0 : count,
+        lockedUntil: count >= 5 ? now + 15 * 60_000 : 0,
+      });
+      throw new HttpError(403, '密碼錯誤');
+    }
+    characterReleaseFailures.delete(accountId);
+    const row = await sql(
+      `SELECT char_id,name,class,base_level,char_num FROM \`char\` WHERE char_id=${charId} AND account_id=${accountId} LIMIT 1;`,
+    );
+    const [, name = '', classId = '0', baseLevel = '1', charNum = ''] = row ? row.split('\t') : [];
+    if (!row || Number(charNum) !== 0) throw new HttpError(409, '找不到角色');
+    await stopCharacterActivityForRelease(account, charId);
+    const slot = Number(
+      await sql(
+        `SELECT COALESCE(MAX(char_num),${releasedCharNumBase - 1})+1 FROM \`char\` WHERE account_id=${accountId} AND char_num>=${releasedCharNumBase};`,
+      ),
+    );
+    if (!Number.isInteger(slot) || slot < releasedCharNumBase || slot > releasedCharNumMax)
+      throw new HttpError(409, '角色欄位已滿，無法再放棄角色');
+    const releasedAt = Date.now();
+    await sql(`START TRANSACTION;
+INSERT INTO web_character_releases (char_id,account_id,release_kind,ownership,char_name,class_id,base_level,previous_char_num,released_char_num,released_at)
+VALUES (${charId},${accountId},'VOLUNTARY_RELEASE','FREE_AGENT','${escapeSql(name)}',${Number(classId) || 0},${Number(baseLevel) || 1},0,${slot},${releasedAt})
+ON DUPLICATE KEY UPDATE char_id=char_id;
+UPDATE \`char\` SET char_num=${slot} WHERE char_id=${charId} AND account_id=${accountId} AND char_num=0;
+UPDATE web_automation SET desired_running=0,updated_at=${releasedAt} WHERE account_id=${accountId};
+COMMIT;`);
+    const verify = await sql(
+      `SELECT c.char_num,COALESCE(r.char_id,0) FROM \`char\` c LEFT JOIN web_character_releases r ON r.char_id=c.char_id WHERE c.char_id=${charId} LIMIT 1;`,
+    );
+    const [releasedNum, ledgerId] = (verify ?? '').split('\t').map(Number);
+    if (releasedNum !== slot || ledgerId !== charId)
+      throw new HttpError(500, '角色刪除未完成，請聯絡管理員');
+    return { characterName: name, ownership: 'FREE_AGENT', releaseKind: 'VOLUNTARY_RELEASE' };
+  } finally {
+    pendingCharacterReleases.delete(accountId);
+  }
+}
+
 // rAthena Renewal creation semantics (PACKETVER >= 20120307): all six stats start
 // at 1 and the character receives conf start_status_points, which equals
 // db/re/statpoint.yml Level 1. Keeping the same 48 makes stat reset
@@ -5486,7 +5611,7 @@ async function createCharacterOnce(account, name, hair, hairColor, sex, targetJo
   if (reservedCharacterNames.has(name.toLowerCase()))
     throw new Error('角色名稱為系統保留字');
   const existing = await sql(
-    `SELECT char_id FROM \`char\` WHERE account_id=${Number(account.accountId)} LIMIT 1;`,
+    `SELECT char_id FROM \`char\` WHERE account_id=${Number(account.accountId)} AND char_num=0 LIMIT 1;`,
   );
   if (existing) throw new Error('此帳號已有角色');
   if (!allowedFirstJobs.has(targetJob)) throw new Error('請選擇一轉志願職業');
@@ -11499,6 +11624,13 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         preferences: await savePreferences(account.accountId, body),
       });
+    }
+    if (url.pathname === '/api/characters/release' && request.method === 'POST') {
+      const body = await requestBody(request);
+      const released = await releaseCharacter(account, body.password);
+      const token = cookie(request, 'ro_session');
+      if (token) sessionCache.delete(tokenHash(token));
+      return json(response, 200, { released: true, ...released });
     }
     if (url.pathname === '/api/characters' && request.method === 'POST') {
       const body = await requestBody(request);

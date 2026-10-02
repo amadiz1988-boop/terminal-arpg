@@ -409,3 +409,184 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   #characterForm.ro-create-card { background: rgb(255 255 255 / 82%); }
 }
+
+
+/* Character select states and voluntary release (CI-824 2026-10-02). */
+#characterSelectForm [hidden],
+#characterReleaseDialog [hidden] { display: none !important; }
+
+#characterSelectForm[data-state='empty'] .ro-character-single-slot,
+#characterSelectForm[data-state='empty'] .ro-select-character-summary > * {
+  display: none !important;
+}
+
+#characterSelectForm .ro-character-empty-slot {
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 172px;
+  padding: 10px;
+  border: 1.5px dashed rgb(255 255 255 / 85%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 22%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #25406b;
+  font-family: var(--login-font, 'Microsoft JhengHei', sans-serif);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: inset 0 0 18px rgb(255 255 255 / 25%);
+  touch-action: manipulation;
+}
+
+#characterSelectForm .ro-character-empty-slot b { font-size: 15px; }
+#characterSelectForm .ro-character-empty-slot small { color: #4b5b6e; font-size: 11px; }
+#characterSelectForm .ro-character-empty-slot:hover,
+#characterSelectForm .ro-character-empty-slot:focus-visible {
+  outline: none;
+  border-color: #6f9ad6;
+  background: rgb(255 255 255 / 34%);
+}
+
+#characterSelectForm .character-select-actions { flex-wrap: wrap; }
+
+#characterSelectForm .character-select-actions .ro-select-create {
+  background: linear-gradient(#6f9ad6, #3f69a8) !important;
+  color: #fff !important;
+}
+
+#characterSelectForm .character-select-actions .ro-select-release {
+  color: #a32424 !important;
+  border-color: rgb(255 220 220 / 85%) !important;
+}
+
+#characterSelectForm .character-select-actions .ro-select-release:hover {
+  background: rgb(255 235 235 / 65%) !important;
+}
+
+#characterSelectForm #characterSelectError { color: #25406b; }
+
+@media (max-width: 480px) {
+  #characterSelectForm .character-select-actions .official-skin-button {
+    flex: 1 1 calc(33% - 8px);
+    min-width: 0 !important;
+    min-height: 44px !important;
+    padding: 0 6px !important;
+  }
+}
+
+.ro-release-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(10 20 40 / 38%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.ro-release-backdrop.hidden { display: none; }
+
+.ro-release-card {
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: hidden auto;
+  border: 1px solid rgb(255 255 255 / 62%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 70%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 14px 36px rgb(10 20 40 / 35%), inset 0 1px 0 rgb(255 255 255 / 60%);
+  color: #1c2a3a;
+  font-family: var(--login-font, 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif);
+}
+
+.ro-release-card * { box-sizing: border-box; }
+
+.ro-release-head {
+  padding: 11px 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  background: linear-gradient(rgb(196 82 82 / 85%), rgb(150 50 50 / 85%));
+  color: #fff;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgb(40 10 10 / 45%);
+}
+
+.ro-release-body {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 6px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.ro-release-body p { margin: 0; }
+.ro-release-name { font-size: 17px; text-align: center; color: #25406b; }
+.ro-release-warning { color: #a32424; font-weight: 700; }
+
+.ro-release-field {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ro-release-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 75%);
+  color: #1c2a3a;
+  font-size: 16px;
+  outline: none;
+}
+
+.ro-release-field input:focus-visible {
+  border-color: #c45252;
+  box-shadow: 0 0 0 3px rgb(196 82 82 / 30%);
+}
+
+.ro-release-footer {
+  display: grid;
+  gap: 6px;
+  padding: 8px 16px 14px;
+}
+
+.ro-release-error {
+  min-height: 1.3em;
+  color: #a32424;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ro-release-error:empty { display: none; }
+
+.ro-release-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ro-release-actions button {
+  min-height: 46px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 12px;
+  font: 700 16px/1 var(--login-font, sans-serif);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(10 20 40 / 18%);
+}
+
+.ro-release-secondary { background: rgb(255 255 255 / 60%); color: #1c2a3a; }
+.ro-release-danger { background: linear-gradient(#d06262, #a83a3a); color: #fff; }
+.ro-release-actions button:active { transform: scale(0.97); }
+.ro-release-actions button:disabled { opacity: 0.55; cursor: progress; transform: none; }

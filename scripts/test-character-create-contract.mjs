@@ -28,7 +28,7 @@ function harness({ accountChars = '', nameTaken = '', delayMs = 0 } = {}) {
   const writes = [];
   const sql = async (statement) => {
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    if (/WHERE account_id=\d+ LIMIT 1/.test(statement)) return accountChars;
+    if (/WHERE account_id=\d+ AND char_num=0 LIMIT 1/.test(statement)) return accountChars;
     if (/WHERE name=/.test(statement)) return nameTaken;
     writes.push(statement);
     return '';
@@ -86,4 +86,130 @@ for (const prefix of ['一轉志願已鎖定', '無效的一轉職業', '角色�
   assert.ok(allowList.includes("'" + prefix), prefix + ' missing from allow-list');
   checks += 1;
 }
+
+
+// ---- VOLUNTARY_RELEASE (刪除角色) ----
+const releaseStart = source.indexOf('const releasedCharNumBase = 64;');
+const releaseEnd = source.indexOf('// rAthena Renewal creation semantics');
+assert.ok(releaseStart > 0 && releaseEnd > releaseStart, 'releaseCharacter source block not found');
+const releaseBlock = source.slice(releaseStart, releaseEnd);
+const { scryptSync, randomBytes, timingSafeEqual } = await import('node:crypto');
+const salt = randomBytes(16).toString('hex');
+const goodHash = scryptSync('Correct#1', Buffer.from(salt, 'hex'), 64).toString('hex');
+function releaseHarness({
+  passwordRow = 'internal\t' + salt + '\t' + goodHash,
+  charRow = '700\tFreeSoul\t6\t42\t0',
+  nextSlot = '64',
+  verifyRow = null,
+  controller = { available: true, controller: 'SERVER_AGENT' },
+  agentMode = 'PERSISTENT_IDLE',
+  stopStatus = 'CONFIRMED',
+  idleAfterStop = true,
+  delayMs = 0,
+} = {}) {
+  const writes = [], commands = [];
+  let mode = agentMode, lastSlot = null;
+  const sql = async (statement) => {
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (statement.includes('FROM login l LEFT JOIN web_accounts')) return passwordRow;
+    if (statement.startsWith('SELECT char_id,name,class,base_level,char_num')) return charRow;
+    if (statement.includes('COALESCE(MAX(char_num)')) return nextSlot;
+    if (statement.includes('LEFT JOIN web_character_releases')) return verifyRow ?? (lastSlot + '\t700');
+    writes.push(statement);
+    const moved = statement.match(/SET char_num=(\d+)/);
+    if (moved) lastSlot = moved[1];
+    return '';
+  };
+  const factory = new Function(
+    'sql', 'escapeSql', 'HttpError', 'Buffer', 'timingSafeEqual', 'webPasswordDigest',
+    'readCharacterControllerStatus', 'SERVER_AGENT_OWNER', 'readAgentStateRow',
+    'queueOwnershipCommand', 'waitForResetCommand',
+    releaseBlock + '\nreturn releaseCharacter;',
+  );
+  const release = factory(
+    sql, escapeSql, HttpError, Buffer, timingSafeEqual,
+    async (password, saltHex) => scryptSync(password, Buffer.from(saltHex, 'hex'), 64),
+    async () => controller, 'SERVER_AGENT',
+    async () => ({ agentMode: mode, revision: 9 }),
+    async (_account, _charId, command) => { commands.push(command); return { commandId: 'stop-1' }; },
+    async () => { if (stopStatus === 'CONFIRMED' && idleAfterStop) mode = 'PERSISTENT_IDLE'; return { status: stopStatus }; },
+  );
+  return { release, writes, commands };
+}
+const owner = { accountId: 501, characterId: 700 };
+const releaseRejects = async (promise, prefix, statusCode) => {
+  await assert.rejects(promise, (error) => {
+    assert.ok(error.message.startsWith(prefix), error.message + ' !startsWith ' + prefix);
+    if (statusCode) assert.equal(error.statusCode, statusCode);
+    assert.ok(allowList.includes("'" + prefix), prefix + ' is not in the public error allow-list');
+    return true;
+  });
+};
+{
+  const { release, writes, commands } = releaseHarness();
+  const result = await release(owner, 'Correct#1');
+  assert.deepEqual(result, { characterName: 'FreeSoul', ownership: 'FREE_AGENT', releaseKind: 'VOLUNTARY_RELEASE' });
+  const tx = writes.find((statement) => statement.startsWith('START TRANSACTION;'));
+  assert.ok(tx && tx.trim().endsWith('COMMIT;'), 'release must be one transaction');
+  assert.match(tx, /'VOLUNTARY_RELEASE','FREE_AGENT','FreeSoul',6,42,0,64,/);
+  assert.match(tx, /SET char_num=64 WHERE char_id=700 AND account_id=501 AND char_num=0/);
+  assert.match(tx, /UPDATE web_automation SET desired_running=0/);
+  assert.doesNotMatch(tx, /DELETE/i, 'release must never delete character data');
+  assert.equal(commands.length, 0, 'idle character needs no stop');
+  checks += 5;
+}
+await releaseRejects(releaseHarness().release({ ...owner, supportSessionId: 's1' }, 'Correct#1'), '支援模式不可刪除角色', 403); checks += 1;
+await releaseRejects(releaseHarness().release({ accountId: 501, characterId: null }, 'Correct#1'), '尚未建立角色', 409); checks += 1;
+{
+  const h = releaseHarness();
+  for (let i = 0; i < 5; i += 1) await releaseRejects(h.release(owner, 'wrong'), '密碼錯誤', 403);
+  await releaseRejects(h.release(owner, 'Correct#1'), '刪除嘗試過多', 429);
+  assert.equal(h.writes.length, 0, 'failed passwords must not write');
+  checks += 3;
+}
+{
+  const { release } = releaseHarness({ passwordRow: 'Legacy#2\tNULL\tNULL' });
+  assert.equal((await release(owner, 'Legacy#2')).ownership, 'FREE_AGENT');
+  checks += 1;
+}
+{
+  const { release, writes, commands } = releaseHarness({ agentMode: 'AUTO_FARM' });
+  await release(owner, 'Correct#1');
+  assert.deepEqual(commands, [{ action: 'stop_farm', expectedRevision: 9 }]);
+  assert.ok(writes.some((statement) => statement.startsWith('START TRANSACTION;')));
+  checks += 2;
+}
+{
+  const { release, writes } = releaseHarness({ agentMode: 'AUTO_FARM', stopStatus: 'REJECTED' });
+  await releaseRejects(release(owner, 'Correct#1'), '角色目前無法停止', 409);
+  assert.equal(writes.length, 0, 'failed stop must not release');
+  checks += 2;
+}
+{
+  const { release, writes, commands } = releaseHarness({ controller: { available: false } , agentMode: 'AUTO_FARM' });
+  await release(owner, 'Correct#1');
+  assert.equal(commands.length, 0, 'inactive agent is not stopped');
+  assert.equal(writes.length, 1);
+  checks += 2;
+}
+await releaseRejects(releaseHarness({ charRow: '700\tFreeSoul\t6\t42\t64' }).release(owner, 'Correct#1'), '找不到角色', 409); checks += 1;
+await releaseRejects(releaseHarness({ charRow: '' }).release(owner, 'Correct#1'), '找不到角色', 409); checks += 1;
+{
+  const { release, writes } = releaseHarness({ nextSlot: '128' });
+  await releaseRejects(release(owner, 'Correct#1'), '角色欄位已滿', 409);
+  assert.equal(writes.length, 0);
+  checks += 2;
+}
+await releaseRejects(releaseHarness({ verifyRow: '0\t0' }).release(owner, 'Correct#1'), '角色刪除未完成', 500); checks += 1;
+{
+  const { release, writes } = releaseHarness({ delayMs: 30 });
+  const results = await Promise.allSettled([release(owner, 'Correct#1'), release(owner, 'Correct#1')]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.ok(results.find((r) => r.status === 'rejected').reason.message.startsWith('角色刪除處理中'));
+  assert.equal(writes.filter((statement) => statement.startsWith('START TRANSACTION;')).length, 1);
+  checks += 3;
+}
+assert.ok(source.includes("url.pathname === '/api/characters/release' && request.method === 'POST'"), 'release route missing');
+assert.match(source, /CREATE TABLE IF NOT EXISTS web_character_releases/);
+checks += 2;
 console.log('CHARACTER_CREATE_CONTRACT_PASS checks=' + checks);
