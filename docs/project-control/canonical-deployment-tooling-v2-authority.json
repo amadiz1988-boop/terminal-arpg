@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "6f3253c0d8071b3468f9fbe21d9c1ca7ad38f933",
+  "tooling_sha": "ed87efc06d995c56845887ce52626b314448d042",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -207,9 +207,9 @@
     "project_control_acceptance": "PENDING_EXACT_SHA_ACK"
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
-  "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "executor_fingerprint": "D684EF36193CDCBB0DA98DEC9B3F150AAABE36CE67ABD4E483D76AEF81252B93",
-  "updated_at": "2026-10-01T06:58:54.692283+00:00",
+  "previous_tooling_sha": "6f3253c0d8071b3468f9fbe21d9c1ca7ad38f933",
+  "executor_fingerprint": "FE2EC7473B9629C765C338797D2806886F4795611A0516B6DD81AD96E48C1506",
+  "updated_at": "2026-10-02T14:58:40.658Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -577,5 +577,79 @@
     "allowed_action": "terminal-prefix-resume",
     "allowed_recovery_count": 1,
     "allowed_resume_count": 1
+  },
+  "g104_post_g95_source_candidate": {
+    "schema_version": "krm-g104-post-g95-source-candidate-v1",
+    "workline": "G8L-104",
+    "status": "SOURCE_CERTIFIED_PENDING_PC_EXACT_SHA_ACK",
+    "pc_resume_auth": "ef4710a1-53e9-472f-adac-9c6539fb64a4",
+    "g95_final_ack": "167e07da-7064-4110-8b68-adc045a13a9e",
+    "candidate_branch": "codex/g8l104-post-g95-integration-v1",
+    "authority_candidate_branch": "codex/g8l104-post-g95-authority-v1",
+    "tooling_sha": "ed87efc06d995c56845887ce52626b314448d042",
+    "executor_fingerprint": "FE2EC7473B9629C765C338797D2806886F4795611A0516B6DD81AD96E48C1506",
+    "base_tooling_sha": "6f3253c0d8071b3468f9fbe21d9c1ca7ad38f933",
+    "base_authority_sha": "c9d6a415538f00520aa18477202f310ce3f3a821",
+    "product": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+    "final_receipt_sha256": "A192061518CD7BEA169B356DCFA218AF12E0BB155F9A56D52D21488A173EC58A",
+    "control_fence": 17,
+    "executor_schema": "krm-fixed-executor-v2",
+    "release_manifest_schema": "krm-release-data-v2",
+    "failure_catalog": "krm-failure-signatures-v2",
+    "materialization_identity": "29C2534CF461B1E550121CAB0985BB7506A95E7163693313E4FBD2F04DAE33EE",
+    "source_validation": {
+      "node": {
+        "tests": 1297,
+        "pass": 1296,
+        "fail": 0,
+        "skipped": 1,
+        "duration_ms": 837350.4463
+      },
+      "powershell_checks": 135,
+      "targeted_tests_passed": 346,
+      "historical_replay_cases": 16,
+      "materialization_files": 57,
+      "checkout_filtered_equal": 57,
+      "raw_blob_equal": 0,
+      "clean_tree": true,
+      "private_mp4_fixture": "SKIP_EXISTING_CANDIDATE_PREDECESSOR_PAIR_UNAVAILABLE"
+    },
+    "evidence": {
+      "certification": {
+        "path": "C:/Users/Administrator/Documents/Codex-Research/g8l104-post-g95-integration-v1/certification-final.json",
+        "sha256": "B13974EB9D93936D458ED75B7219F8EF19B68160B1612AB6E38B1C680AB41662"
+      },
+      "materialization": {
+        "path": "C:/Users/Administrator/Documents/Codex-Research/g8l104-post-g95-integration-v1/materialization-identity-final.json",
+        "sha256": "44141D59935B2BAEE3878D277C0F67BF28478E0A0845D08FB7063360573513FB"
+      },
+      "collector": {
+        "path": "C:/Users/Administrator/Documents/Codex-Research/g8l104-post-g95-integration-v1/live-state-collector-final.json",
+        "sha256": "6B972C923644EFF19F673944D39DD99748649F3AA30A3299B29A613AB383D025"
+      },
+      "historical_replay": {
+        "path": "C:/Users/Administrator/Documents/Codex-Research/g8l104-post-g95-integration-v1/historical-replay-final.json",
+        "sha256": "AABC1CEE53CC0463FF186FC340013F8FEAE1F159ADD8B9C4A5D1751244BB59D9"
+      },
+      "deterministic_plans": [
+        {
+          "path": "C:/Users/Administrator/Documents/Codex-Research/g8l104-post-g95-integration-v1/certification-deploy-plan-1.json",
+          "sha256": "FEE061C31E06B615B683F0C5901068C6C6A55F05636BC00DB500A611B27131DA"
+        },
+        {
+          "path": "C:/Users/Administrator/Documents/Codex-Research/g8l104-post-g95-integration-v1/certification-deploy-plan-2.json",
+          "sha256": "FEE061C31E06B615B683F0C5901068C6C6A55F05636BC00DB500A611B27131DA"
+        }
+      ]
+    },
+    "certification_scope": "READ_ONLY_LIVE_SAFE_NO_PRODUCT_DEPLOYMENT",
+    "historical_contracts": "RETAINED_BYTE_EXACT_RELEASE_ADMISSIONS_AND_G95_CONTINUATIONS",
+    "supplemental_baseline_scope": "POST_REBOOT_DASHBOARD_DATABASE_OBSERVATION_ONLY_NO_PRE_REBOOT_EQUALITY_CLAIM",
+    "canonical_adoption": "NOT_RUN_REQUIRES_PAIRED_PC_EXACT_SHA_ACK",
+    "production_mutation_authorized": false,
+    "runtime_action_authorized": false,
+    "new_transaction_authorized": false,
+    "downstream_deployment_authorized": false,
+    "created_at": "2026-10-02T14:58:40.658Z"
   }
 }
