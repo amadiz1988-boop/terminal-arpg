@@ -18,6 +18,8 @@ import { kafraSnapshot, kafraServiceProjection, isKafraAction, normalizeKafraPay
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
+import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
+import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore } from './account-external-identity.mjs';
@@ -1379,6 +1381,7 @@ const ownershipActions = new Set([
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
+  'service_card_synthesis',
   'service_storage_deposit',
   'service_storage_withdraw',
   'service_save_point',
@@ -1406,6 +1409,7 @@ const rolloutGatedActions = new Set([
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
+  'service_card_synthesis',
   'service_storage_deposit',
   'service_storage_withdraw',
   'service_save_point',
@@ -2832,6 +2836,12 @@ async function readRefineSnapshot(account) {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
 
+async function readCardSynthesisSnapshot(account) {
+  return readCardSynthesisModel(account, { readState: readAgentStateRow,
+    readLive: readPersistentAgentLiveStatusRow, readModel: readServerAgentReadModel,
+    maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
+}
+
 async function readMerchantSnapshot(account) {
   const charId = Number(account?.characterId);
   const accountId = Number(account?.accountId);
@@ -4063,12 +4073,13 @@ async function getOwnershipCommand(account, charId, commandId) {
   );
   const command = parseOwnershipCommandRow(output);
   if (!command) throw new HttpError(404, 'command_not_found');
-  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item') {
+  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_card_synthesis') {
     const receiptHex = await sql(
       `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
     );
     try {
-      command.receipt = (command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(JSON.parse(decodeHexText(receiptHex)));
+      command.receipt = (command.action === 'service_card_synthesis' ? parseCardSynthesisReceipt :
+        command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(JSON.parse(decodeHexText(receiptHex)));
     } catch { command.receipt = null; }
   }
   if (command.action === 'service_enter') {
@@ -4332,6 +4343,13 @@ async function queueOwnershipCommand(
       const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
       payloadObject = payload;
     } catch { throw new HttpError(409, 'REFINE_SELECTION_STALE'); }
+  } else if (action === 'service_card_synthesis') {
+    const snapshot = await readCardSynthesisSnapshot(account);
+    try {
+      const intent = validateCardSynthesisIntent(snapshot, body);
+      const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
+      payloadObject = payload;
+    } catch { throw new HttpError(409, 'CARD_SYNTHESIS_SELECTION_STALE'); }
   } else if (action.startsWith('service_') && action !== 'service_status_reset') {
     // Generic service actions carry an explicit NPC identity from the browser.
     // service_status_reset is the exception: the Web must NOT name the Reset
@@ -11165,6 +11183,10 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/refine' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readRefineSnapshot(account));
+    }
+    if (url.pathname === '/api/card_synthesis' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readCardSynthesisSnapshot(account));
     }
     if (url.pathname === '/api/merchant' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');

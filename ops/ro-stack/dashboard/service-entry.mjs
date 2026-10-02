@@ -1,6 +1,6 @@
 import {ServiceEntrySession} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
-const titles = {MERCHANT:'商店', REFINE:'精煉', KAFRA:'倉庫'};
+const titles = {MERCHANT:'商店', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成'};
 const bindings = new Map();
 let active = null, farm = null, marker = null, restoredCharacter = null;
 const viewKey = id => `service-entry-view-${id}`;

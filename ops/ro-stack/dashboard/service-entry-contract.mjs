@@ -1,5 +1,5 @@
 // SERVICE_ENTER_V1: Native chooses the destination and owns travel/readiness.
-export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA']);
+export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS']);
 export const SERVICE_HUB_MAP = 'g8l_hub';
 // Presentation hint only. The submitted intent never contains a destination.
 export function serviceEntryPresentation(controller, charId) {
@@ -48,7 +48,7 @@ export function serviceEntryReady(command, snapshot, intent, controller) {
       controller.revision !== snapshot.revision || live?.revision !== snapshot.revision ||
       live.fresh !== true || live.resident !== true || live.map !== r.targetMap) return false;
   const services = r.serviceKind === 'MERCHANT' ? snapshot.shops :
-    r.serviceKind === 'REFINE' ? snapshot.services : [snapshot.service];
+    r.serviceKind === 'REFINE' || r.serviceKind === 'CARD_SYNTHESIS' ? snapshot.services : [snapshot.service];
   return Array.isArray(services) && services.some(s => r.serviceKind === 'KAFRA'
     ? s?.npc === r.npcName && s.map === r.targetMap
     : s?.npcName === r.npcName && s.targetMap === r.targetMap);

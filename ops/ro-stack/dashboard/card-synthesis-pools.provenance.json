@@ -1,0 +1,9 @@
+{
+ "schema": "card-synthesis-pools-provenance/1",
+ "nativeRepository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+ "nativeBranch": "codex/ci824-card-economy",
+ "nativeCommit": "604d56f4176bdfc8abfd3637d35562996f5e809b",
+ "nativePath": "conf/card_synthesis_pools.json",
+ "sha256": "84a13e90b1c773d83b19381079c6fb51b038388f608df4c4010bd229f9a6ebc1",
+ "generator": "tools/card-economy/card_economy.py export-pools"
+}
