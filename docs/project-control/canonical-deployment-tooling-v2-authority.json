@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "b85c19be510429bc6c276f4eb4735e3cbadee94d",
+  "tooling_sha": "c6d1ab4b9212b3b7fb1d07aa310f0a29afccce09",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -208,7 +208,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "executor_fingerprint": "8A3E9F2C36303AB570E17B41B2A20C172B844D8BD27A4CCBFC079AE4B2C69B3C",
+  "executor_fingerprint": "F98B5816ADCEAF43340E4411853C7EEE17213FE972BD7B7A413857673F0A6111",
   "updated_at": "2026-10-01T06:58:54.692283+00:00",
   "historical_verifiers_retained": true,
   "source_validation_history": [
@@ -272,8 +272,8 @@
       "release_manifest_digest": "DDDFE78ACD2C92489B0CD05956108D0BECEA3E497490789C63F6D154A6A68570",
       "historical_executor_sha": "06bb48e0f355f6aad6aff82442900c17749d95c3",
       "historical_executor_fingerprint": "8B71DC3698FEC98EA43CBAB00EE239D887C04485725E30FAE5B9E504349AC6C3",
-      "successor_executor_sha": "b85c19be510429bc6c276f4eb4735e3cbadee94d",
-      "successor_executor_fingerprint": "8A3E9F2C36303AB570E17B41B2A20C172B844D8BD27A4CCBFC079AE4B2C69B3C",
+      "successor_executor_sha": "c6d1ab4b9212b3b7fb1d07aa310f0a29afccce09",
+      "successor_executor_fingerprint": "F98B5816ADCEAF43340E4411853C7EEE17213FE972BD7B7A413857673F0A6111",
       "admission_sha256": "8B4F71352CFF001A8D227B0123D354BF695EAC1706D5E8DC3E64A07BA91800FE",
       "manifest_sha256": "DC6197C3E4CE586B9771679E067ACC7E6E9A6E80DD5EA92C60681B08BABA0D46",
       "fence": 17,
@@ -318,9 +318,28 @@
     },
     "continuation_limited_to": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
     "supersedes": {
-      "tooling_sha": "5113e00d8370f29eaeda48b5fe487f88911232b7",
-      "authority_sha": "60155b1488191cb42e518e2042c1bafffb7ce123",
-      "reason": "PC_REVIEW_DETACHED_DASHBOARD_AND_V2_LIFECYCLE_GAPS"
+      "tooling_sha": "b85c19be510429bc6c276f4eb4735e3cbadee94d",
+      "authority_sha": "3c079551b5bf0973c25e3e032516ecba9ca3775d",
+      "reason": "LIVE_ATTEMPT_1_DASHBOARD_STATE_BOM_READ_FAILURE"
+    },
+    "live_attempts": {
+      "used": 1,
+      "max": 3,
+      "attempt_1": {
+        "result": "FAILED",
+        "stage": "dashboard",
+        "error": "NATIVE_RUNTIME_POST-REBOOT-DASHBOARD_FAILED",
+        "root_cause": "GOVERNANCE_JSON_BOM_FORBIDDEN_ON_DASHBOARD_STATE_JSON_BEFORE_ANY_DASHBOARD_STOP",
+        "executed_with": {
+          "tooling_sha": "b85c19be510429bc6c276f4eb4735e3cbadee94d",
+          "authority_sha": "3c079551b5bf0973c25e3e032516ecba9ca3775d"
+        },
+        "native": "DETACHED_RESTART_PASS",
+        "procdump": "SENTINEL_SYSTEM_ATTACHED_MAP_21168",
+        "dashboard": "UNCHANGED_PID_1612_IN_JOB",
+        "g95_durable_bytes": "UNCHANGED",
+        "failed_at": "2026-10-01T23:49:59.384Z"
+      }
     },
     "recovery_window_semantics": "STARTED_AT_MINUS_BOOT_UTC_BETWEEN_0_AND_86400_SECONDS_FOR_EACH_NEW_PROCESS_NOT_AN_AUTHORIZATION_OR_EXPIRY",
     "lifecycle": {
@@ -332,7 +351,7 @@
       "dashboard": "IDENTITY_BOUND_STOP_THEN_CALLER_JOB_DETACHED_START_NO_JOB_ONLY",
       "production_dashboard_service_bytes": "UNCHANGED",
       "journal_lease_pending_state_writes": false,
-      "executed": false
+      "executed": "ATTEMPT_1_FAILED_AT_DASHBOARD_STAGE"
     },
     "migration_contract": "docs/project-control/g8l96-post-reboot-reconciliation-v1.md",
     "pc_exact_sha_ack": "PENDING",
@@ -390,18 +409,17 @@
       "targeted": 46,
       "full_node": 1014,
       "acceptance_17": 17,
-      "lifecycle_command_fixture": 56,
+      "lifecycle_command_fixture": 59,
       "adapter_snapshot": 6,
       "governed_start": {
         "dashboard_caller_job": 61,
         "ordinary_start": 15
       },
       "post_debt_guard": "PASS",
-      "unchanged_suites_from_previous_candidate": {
-        "powershell_krm": 45,
-        "python_builder": 33,
-        "manifest": 84
-      },
+      "powershell_krm": 45,
+      "python_builder": 33,
+      "manifest": 84,
+      "fresh_on_exact_candidate": true,
       "pre_existing_fail": "ops/ro-stack/tests/test-native-start-adapter.mjs probe lacks job-breakaway-launch.ps1 since start became detached; fails identically at 06bb48e0",
       "native_restart": false,
       "procdump_changed": false,
