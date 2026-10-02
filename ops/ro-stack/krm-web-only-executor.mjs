@@ -440,22 +440,27 @@ function dashboardReceipt(c,p,a,m,ref){
     (expected.production_preimage==='ABSENT'?row.production_preimage_sha256==='ABSENT':sameHash(row.production_preimage_sha256,expected.production_preimage_sha256||expected.before_sha256)),'G95_DEPLOY_ROW_CHANGED');}
   return r;
 }
-export async function ownership(c,a,r,h){
+// Read-only proof verifier, also exercised directly by isolated regression tests.
+// It cannot dispatch, observe a process, publish a receipt, or grant authority.
+export function verifyRebootDashboardOwnership(c,a,r,h){
+  check(c.postRebootContinuation===true,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
+  // r has passed dashboardReceipt: journal hash, manifest, transaction, owner,
+  // lease and fence. Its deployed identity is distinct from the pre-deploy
+  // admission and the current Dashboard's continuation caller-job proof.
+  const raw=r.dashboard_caller_job_proof,node=raw?.node;
+  check(Number.isSafeInteger(r.dashboard_pid_after)&&r.dashboard_pid_after>0&&
+    Number.isFinite(Date.parse(node?.started_at))&&typeof node?.account==='string'&&node.account.length>0&&
+    Number.isSafeInteger(node?.parent_pid)&&node.parent_pid>0&&typeof node?.in_any_job==='boolean'&&
+    node.in_any_job===raw?.after_activity?.in_any_job,'G95_HISTORICAL_DASHBOARD_IDENTITY_INVALID');
+  const ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
+    dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},files:a.baseline.baseline}};
+  verifyDashboardCallerProof(ctx,{caller_job_proof:raw,services:{dashboard:raw?.node},launcher:raw?.launcher},
+    {DashboardPid:r.dashboard_pid_after});
+  check(findDashboardOwnership(c,read(at(c.txRoot,'manifest.json')),h.runtime.services?.dashboard),'REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED');
+}
+async function ownership(c,a,r,h){
   if(c.postRebootContinuation){
-    // r has passed dashboardReceipt: journal hash, manifest, transaction, owner,
-    // lease and fence. Its deployed identity is distinct from the pre-deploy
-    // admission and the current Dashboard's continuation caller-job proof.
-    if(!c.testMode){
-      const raw=r.dashboard_caller_job_proof,node=raw?.node;
-      check(Number.isSafeInteger(r.dashboard_pid_after)&&r.dashboard_pid_after>0&&
-        Number.isFinite(Date.parse(node?.started_at))&&typeof node?.account==='string'&&node.account.length>0&&
-        Number.isSafeInteger(node?.parent_pid)&&node.parent_pid>0&&typeof node?.in_any_job==='boolean'&&
-        node.in_any_job===raw?.after_activity?.in_any_job,'G95_HISTORICAL_DASHBOARD_IDENTITY_INVALID');
-      const ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
-        dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},files:a.baseline.baseline}};
-      verifyDashboardCallerProof(ctx,{caller_job_proof:raw,services:{dashboard:raw?.node},launcher:raw?.launcher},
-        {DashboardPid:r.dashboard_pid_after});
-    }
+    if(!c.testMode)return verifyRebootDashboardOwnership(c,a,r,h);
     check(findDashboardOwnership(c,read(at(c.txRoot,'manifest.json')),h.runtime.services?.dashboard),'REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED');return;
   }
   if(c.testMode&&c.adapter?.ownership){check(await c.adapter.ownership(r,h),'G95_DASHBOARD_OWNERSHIP_FAILED');return;}

@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {fixture} from './krm-release-data-fixture.mjs';
-import {executeG95,ownership} from '../krm-web-only-executor.mjs';
+import {executeG95,verifyRebootDashboardOwnership} from '../krm-web-only-executor.mjs';
 import {STATE,at,hash,read,writeNew,reference} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealReleaseData,dataHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
@@ -377,11 +377,20 @@ function historicalOwnershipCase(t){
   writeNew(proofFile,{schema_version:'krm-post-reboot-lifecycle-dashboard-v1',result:'DETACHED',proof:callerProof(f.current)});
   writeNew(at(txRoot,'post-reboot-lifecycle/attempt-1.intent.json'),{attempt:1});
   writeNew(at(txRoot,'post-reboot-lifecycle/attempt-1.receipt.json'),{dashboard_ownership:{proof:reference(dir,proofFile)}});
-  return {c,a,r,h,proofFile,run:()=>ownership(c,a,r,h)};
+  return {c,a,r,h,proofFile,run:async()=>verifyRebootDashboardOwnership(c,a,r,h)};
 }
 test('historical deploy 11380 survives admission 12412 and accepted current bridge 9140',async t=>{
   const f=historicalOwnershipCase(t),before=tree(f.c.root);
   await f.run();assert.deepEqual(tree(f.c.root),before);
+});
+test('read-only verifier cannot enter ordinary ownership or bypass history using TestMode',async t=>{
+  const f=historicalOwnershipCase(t),before=tree(f.c.root);
+  f.c.postRebootContinuation=false;
+  await assert.rejects(f.run,/REBOOT_EXPLICIT_CONTINUATION_REQUIRED/);
+  f.c.postRebootContinuation=true;f.c.testMode=true;delete f.r.dashboard_caller_job_proof;
+  await assert.rejects(f.run,/G95_HISTORICAL_DASHBOARD_IDENTITY_INVALID/);
+  assert.deepEqual(tree(f.c.root),before);
+  assert.ok(!fs.existsSync(at(f.c.txRoot,'dashboard-ownership.json')));
 });
 for(const [name,mutate] of [
   ['receipt PID is admission PID',f=>f.r.dashboard_pid_after=12412],
