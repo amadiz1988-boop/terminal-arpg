@@ -1064,6 +1064,8 @@ DIFFERENT FUTURE LIFE
 ## 2026-10-02 使用者裁定：Voluntary Release 次數與角色自主資格
 
 - `VOLUNTARY_RELEASE` 每個帳號一生最多一次，用來防止重複洗角色。Web 以「刪除角色」為按鈕名稱，確認視窗必須說明角色會成為自由居民、永遠無法取回，且每個帳號只能刪除一次；操作需要再次輸入帳號密碼。實作：`web_character_releases` 的 `UNIQUE KEY account_once (account_id)`。
-- 角色自主（玩家主動讓自己的角色進入 `AUTONOMOUS` 自主模式）只開放給已綁定 Discord 的帳號。判斷依據為 Dashboard `discordAccountAuth.view(account).linked === true`。此功能尚未實作，未來實作時必須由伺服器端檢查此資格，前端隱藏只作提示。
+- 帳號建立：玩家只能以 Google 或 Discord 登入建立帳號，綁定其中一種即可開始遊戲；帳號密碼註冊已關閉，既有帳號密碼仍可登入，開發端保有註冊權。
+- 自主相關功能只開放給同時綁定 Google 與 Discord 的帳號，包括「刪除角色」（產生 `FREE_AGENT`）與未來的 `AUTONOMOUS` 自主模式。目的為防止濫創角色後遺棄在世界中、提高刪除角色成本、控制遺棄角色數量。伺服器端判斷：`characterAutonomyEligibility`（`ops/ro-stack/oauth-account-auth.mjs`）與刪除時的 `accountAutonomyLinked`；前端只作提示。
+- 刪除角色的確認：有密碼的帳號再次輸入密碼；只有 Google／Discord 的帳號以已綁定的服務重新驗證，10 分鐘內有效，用後即失效。
 - 已被放棄的 `FREE_AGENT` 角色屬於世界，不受原帳號的 Discord 綁定狀態影響。
 - 本裁定不授權開始 Life Director、Social Director 或 `AUTONOMOUS` 模式的實作，啟動時機仍由 Project Control 決定。

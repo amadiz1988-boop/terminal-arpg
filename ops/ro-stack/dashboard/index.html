@@ -66,15 +66,21 @@
               id="loginSubmit"
               class="ro-login-connect"
               type="submit"
-              aria-label="登入或建立帳號"
+              aria-label="舊帳號登入"
               disabled
-            >登入／建立帳號</button>
-            <small class="ro-login-registration">首次登入即建立帳號</small>
-            <button id="discordLoginButton" class="discord-login-button ro-login-discord" type="button" aria-label="使用 Discord 登入" disabled><svg class="ro-login-discord-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.211.375-.445.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.873-1.295 1.226-1.994a.076.076 0 0 0-.042-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.011c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.331c-1.182 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.175 1.095 2.157 2.42 0 1.332-.946 2.418-2.157 2.418z"/></svg><span>Discord</span></button>
+            >登入</button>
+            <small class="ro-login-registration">舊帳號登入</small>
             <label class="ro-login-save-account">
               <input id="rememberAccount" type="checkbox" />
               <span class="sr-only">儲存帳號</span>
             </label>
+          </div>
+        </div>
+        <div class="ro-login-oauth">
+          <small class="ro-login-oauth-hint">新玩家請用 Google 或 Discord 登入，首次登入自動建立帳號</small>
+          <div class="ro-login-oauth-buttons">
+            <button id="googleLoginButton" class="google-login-button ro-login-google" type="button" aria-label="使用 Google 登入" disabled><svg class="ro-login-google-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Google 登入</span></button>
+            <button id="discordLoginButton" class="discord-login-button ro-login-discord" type="button" aria-label="使用 Discord 登入" disabled><svg class="ro-login-discord-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.211.375-.445.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.873-1.295 1.226-1.994a.076.076 0 0 0-.042-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.011c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.331c-1.182 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.175 1.095 2.157 2.42 0 1.332-.946 2.418-2.157 2.418z"/></svg><span>Discord 登入</span></button>
           </div>
         </div>
         <input class="sr-only" type="radio" name="server" value="ghost-island" checked />
@@ -249,7 +255,15 @@
             <p class="ro-release-name"><b id="characterReleaseName"></b></p>
             <p>刪除後，角色不會從世界消失，而會成為自由居民，繼續自己的人生。你未來可能再次遇見他，但永遠無法重新取得控制權。</p>
             <p class="ro-release-warning">這個決定無法復原，每個帳號只能刪除角色一次。</p>
-            <label class="ro-release-field" for="characterReleasePassword"
+            <p id="characterReleaseRequirement" class="ro-release-requirement" hidden>刪除角色需要同時綁定 Google 與 Discord。請進入遊戲後到「設定」的「帳號設定」完成綁定。</p>
+            <div id="characterReleaseReauth" class="ro-release-reauth" hidden>
+              <span id="characterReleaseReauthText">此帳號以 Google 或 Discord 登入，請重新驗證身分。</span>
+              <div class="ro-release-reauth-buttons">
+                <button id="characterReleaseGoogle" class="ro-release-secondary" type="button" hidden>以 Google 驗證</button>
+                <button id="characterReleaseDiscord" class="ro-release-secondary" type="button" hidden>以 Discord 驗證</button>
+              </div>
+            </div>
+            <label id="characterReleasePasswordField" class="ro-release-field" for="characterReleasePassword"
               ><span>請再次輸入帳號密碼</span
               ><input id="characterReleasePassword" type="password" autocomplete="current-password" maxlength="32" enterkeyhint="done"
             /></label>
@@ -1009,6 +1023,16 @@
             </div>
             <small id="discordSettingsNotice">Discord 名稱與頭像只用於顯示。</small>
           </div>
+          <div class="discord-account-settings google-account-settings" aria-live="polite">
+            <strong>Google</strong>
+            <div id="googleIdentitySummary">未綁定</div>
+            <div class="login-actions">
+              <button id="googleLinkButton" class="official-skin-button official-ok" type="button">綁定 Google</button>
+              <button id="googleUnlinkButton" class="official-skin-button official-cancel hidden" type="button">解除綁定</button>
+            </div>
+            <small id="googleSettingsNotice">Google 名稱與頭像只用於顯示。</small>
+          </div>
+          <small id="characterAutonomyNotice" class="character-autonomy-notice">同時綁定 Google 與 Discord，才能使用未來開放的角色自主。</small>
         </div>
         <div class="window" data-subtab-group="sound">
           <div class="titlebar"><span>聲音設定</span><span>帳號共用</span></div>

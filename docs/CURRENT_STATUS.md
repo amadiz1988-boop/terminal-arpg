@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-10-02 Google／Discord 登入與帳號註冊政策（source candidate）
+
+- 新增 Google 登入（OpenID Connect，只取 `openid profile`），與既有 Discord 共用 `ops/ro-stack/oauth-account-auth.mjs`。首次以 Google 或 Discord 登入時自動建立帳號，綁定一種即可遊玩；帳號設定可再綁定另一種。
+- 帳號密碼註冊關閉；既有帳號密碼照常登入。開發端（Cloudflare Access Admin 網域、本機 admin token、未經 Cloudflare 的本機直連）保有註冊權，且不受註冊頻率限制。OAuth 建帳號沿用 `assertRegistrationAllowed` 頻率限制。
+- 刪除角色需同時綁定 Google 與 Discord，每帳號一次；無密碼帳號以 OAuth 重新驗證（`web_account_reauth`，10 分鐘）。未來角色自主同樣需兩者皆綁定。
+- 更正：rAthena `login`、`char` 為 MyISAM，不受交易保護。刪除角色的交易只涵蓋放棄紀錄、自動化旗標與重新驗證；`char_num` 移動以「紀錄存在才更新」條件與讀回驗證保護。OAuth 建帳號若後續失敗，可能留下無密碼也無綁定、無法登入的 `login` 列。
+- 部署前需設定 Google 與 Discord OAuth 憑證，見 `docs/oauth-login-registration-v1.md`；未設定時兩顆登入鈕停用，新玩家將無法建立帳號。
+- 測試：`test-google-oauth-account` 10、`test-discord-identity-store` 25、Discord 帳號綁定 11、創角與刪除角色 60、補發 14、login-ui、玻璃契約 9、服務入口 45。未部署。
+
 ## 2026-10-02 創角玻璃介面與原生初始能力點（source candidate）
 
 - 分支 `codex/ci824-character-create-glass-v1`，基線 `2fb04f83`（Dashboard 目錄與 `dashboard.mjs` 和現行 Production 相同）。尚未部署。

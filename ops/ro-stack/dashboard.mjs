@@ -20,11 +20,13 @@ import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatReque
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
-import { createExternalIdentityStore } from './account-external-identity.mjs';
+import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import {
   createDiscordAccountAuth,
   createDiscordRouteHandler,
 } from './discord-account-auth.mjs';
+import { createGoogleAccountAuth, createGoogleRouteHandler } from './google-account-auth.mjs';
+import { characterAutonomyEligibility } from './oauth-account-auth.mjs';
 import { createServer } from 'node:http';
 import { createFarmOperationLifecycle } from './dashboard/farm-operation-lifecycle.mjs';
 import { closeSync, openSync, readFileSync } from 'node:fs';
@@ -912,9 +914,49 @@ const databasePool = createDashboardDatabase({
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
 });
 
-const discordIdentityStore = createExternalIdentityStore(databasePool.pool);
+// Development side (user decision 2026-10-02) keeps absolute account
+// registration rights: the Cloudflare Access admin host, a local admin token, or
+// a direct local request that did not pass through the Cloudflare tunnel.
+function developerRegistrationAllowed(request) {
+  if (adminActorFromRequest(request)) return true;
+  return loopbackRequest(request) &&
+    !request.headers['cf-ray'] && !request.headers['cf-connecting-ip'];
+}
+// First Google or Discord sign-in creates the Ghost Island account (the only
+// player registration path since 2026-10-02). Runs inside the identity
+// transaction; rAthena login is MyISAM, so a later failure can leave an unused
+// login row without credentials or identity, which cannot sign in.
+const oauthAccountPrefix = Object.freeze({ google: 'g', discord: 'd' });
+async function provisionOAuthAccount(query, identity, { request, now, provider }) {
+  if (!developerRegistrationAllowed(request)) {
+    try {
+      await assertRegistrationAllowed(clientAddress(request));
+    } catch {
+      throw new IdentityError(provider + '_registration_unavailable', 429);
+    }
+  }
+  void identity;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const userid = (oauthAccountPrefix[provider] ?? 'o') + '_' +
+      randomBytes(12).toString('hex').slice(0, 14);
+    if (!accountPattern.test(userid)) continue;
+    const taken = await query('SELECT account_id FROM login WHERE userid=? LIMIT 1', [userid]);
+    if (taken[0]) continue;
+    const created = await query(
+      "INSERT INTO login (userid,user_pass,sex,email,character_slots) VALUES (?,?,'M',?,1)",
+      [userid, internalGamePassword(), userid + '@local.invalid'],
+    );
+    const accountId = Number(created.insertId);
+    if (!Number.isSafeInteger(accountId) || accountId <= 0) break;
+    await query('INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at) VALUES (?,0,?)', [accountId, now]);
+    return accountId;
+  }
+  throw new IdentityError(provider + '_registration_unavailable', 503);
+}
+const discordIdentityStore = createExternalIdentityStore(databasePool.pool, { provider: 'discord' });
 const discordAccountAuth = createDiscordAccountAuth({
   store: discordIdentityStore,
+  provisionAccount: provisionOAuthAccount,
   env: process.env,
   invalidateSession: (hash) => sessionCache.delete(hash),
 });
@@ -925,6 +967,22 @@ const discordRouteHandler = createDiscordRouteHandler({
   allowStart: (request) => {
     const key = clientAddress(request);
     return consumeRateLimit(loginClientAttempts, 'discord:' + key, 300_000, 20);
+  },
+});
+const googleIdentityStore = createExternalIdentityStore(databasePool.pool, { provider: 'google' });
+const googleAccountAuth = createGoogleAccountAuth({
+  store: googleIdentityStore,
+  env: process.env,
+  provisionAccount: provisionOAuthAccount,
+  invalidateSession: (hash) => sessionCache.delete(hash),
+});
+const googleRouteHandler = createGoogleRouteHandler({
+  auth: googleAccountAuth,
+  getAccount: (request) => sessionAccount(request),
+  originAllowed: (request) => mutationOriginAllowed(request),
+  allowStart: (request) => {
+    const key = clientAddress(request);
+    return consumeRateLimit(loginClientAttempts, 'google:' + key, 300_000, 20);
   },
 });
 
@@ -4580,6 +4638,13 @@ await sql(`CREATE TABLE IF NOT EXISTS web_oauth_state (
   consumed_at BIGINT UNSIGNED NULL,
   KEY ix_oauth_state_expiry (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+// REAUTH (2026-10-02): an OAuth-only account confirms 刪除角色 by signing in again.
+await sql("ALTER TABLE web_oauth_state MODIFY intent ENUM('LOGIN','LINK','REAUTH') NOT NULL;");
+await sql(`CREATE TABLE IF NOT EXISTS web_account_reauth (
+  account_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  provider VARCHAR(32) NOT NULL,
+  verified_at BIGINT UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_account_flags (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   is_test TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
@@ -5017,6 +5082,8 @@ function publicErrorMessage(error) {
     '帳號目前',
     '帳號或密碼錯誤',
     '此測試帳號',
+    '帳號密碼註冊已關閉',
+    '請重新驗證身分',
     '角色名稱需為',
     '角色名稱已被使用',
     '角色名稱過長',
@@ -5036,6 +5103,7 @@ function publicErrorMessage(error) {
     '角色欄位已滿',
     '角色刪除未完成',
     '每個帳號只能刪除角色一次',
+    '刪除角色需要同時綁定',
     '無效的道具操作',
     '遊戲伺服器尚未同步此道具',
     '此道具無法使用',
@@ -5406,7 +5474,7 @@ async function sessionAccount(request) {
 // `web_account_roles` (migration 010) is UNUSED / NON-AUTHORITATIVE at runtime;
 // schema cleanup, if any, is a separate migration.
 
-async function loginOrRegister(username, password, sex, registrationClient) {
+async function loginOrRegister(username, password, sex, registrationClient, developerRegistration = false) {
   if (!accountPattern.test(username))
     throw new Error('帳號需為 4 至 23 個英文字母、數字或底線');
   if (!passwordPattern.test(password))
@@ -5418,7 +5486,13 @@ async function loginOrRegister(username, password, sex, registrationClient) {
   );
   let registered = false;
   if (!output) {
-    await assertRegistrationAllowed(registrationClient);
+    // Self-registration with a username and password closed on 2026-10-02.
+    // Players create accounts by signing in with Google or Discord; existing
+    // password accounts keep logging in. The development side keeps absolute
+    // registration rights and is not rate limited.
+    if (!developerRegistration)
+      throw new Error('帳號密碼註冊已關閉，請使用 Google 或 Discord 登入建立帳號');
+    void registrationClient;
     const gamePassword = internalGamePassword();
     await sql(
       `INSERT INTO login (userid,user_pass,sex,email,character_slots) VALUES ('${safeUser}','${gamePassword}','${safeSex}','${safeUser}@local.invalid',1);`,
@@ -5469,12 +5543,13 @@ async function serializedLoginOrRegister(
   password,
   sex,
   registrationClient,
+  developerRegistration = false,
 ) {
   if (pendingAccountRequests >= 12)
     throw new HttpError(429, '帳號服務忙碌，請稍後再試', 10);
   pendingAccountRequests += 1;
   const task = accountQueue.then(() =>
-    loginOrRegister(username, password, sex, registrationClient),
+    loginOrRegister(username, password, sex, registrationClient, developerRegistration),
   );
   accountQueue = task.catch(() => {});
   try {
@@ -5533,6 +5608,31 @@ async function stopCharacterActivityForRelease(account, charId) {
   if (!state || state.agentMode !== 'PERSISTENT_IDLE')
     throw new HttpError(409, '角色目前無法停止，請稍後再試');
 }
+const characterReleaseReauthWindowMs = 10 * 60_000;
+async function freshAccountReauth(accountId) {
+  const output = await sql(
+    `SELECT provider FROM web_account_reauth WHERE account_id=${Number(accountId)} AND verified_at>=${Date.now() - characterReleaseReauthWindowMs} LIMIT 1;`,
+  );
+  return output || null;
+}
+// 刪除角色 creates a world-owned FREE_AGENT, so it belongs to the autonomy
+// feature set: it needs both Google and Discord linked (user decision
+// 2026-10-02) to raise the cost of creating and abandoning characters.
+async function accountAutonomyLinked(accountId) {
+  const output = await sql(
+    `SELECT COUNT(DISTINCT provider) FROM account_external_identity WHERE account_id=${Number(accountId)} AND provider IN ('google','discord');`,
+  );
+  return Number(output) === 2;
+}
+async function accountHasPassword(accountId) {
+  const output = await sql(
+    `SELECT password_salt,password_hash FROM web_accounts WHERE account_id=${Number(accountId)} LIMIT 1;`,
+  );
+  const [password_salt, password_hash] = (output ?? '').split('\t');
+  return hasPasswordCredential({ password_salt, password_hash });
+}
+// Confirmation: the account password, or for an account without one, a Google
+// or Discord re-authentication of the same account within the last 10 minutes.
 async function releaseCharacter(account, password) {
   const accountId = Number(account?.accountId),
     charId = Number(account?.characterId);
@@ -5549,7 +5649,13 @@ async function releaseCharacter(account, password) {
   try {
     if (await accountCharacterReleaseUsed(accountId))
       throw new HttpError(409, '每個帳號只能刪除角色一次');
-    if (!(await verifyAccountPassword(accountId, String(password ?? '')))) {
+    if (!(await accountAutonomyLinked(accountId)))
+      throw new HttpError(403, '刪除角色需要同時綁定 Google 與 Discord');
+    const suppliedPassword = String(password ?? '');
+    if (!suppliedPassword) {
+      if (!(await freshAccountReauth(accountId)))
+        throw new HttpError(403, '請重新驗證身分後再刪除角色');
+    } else if (!(await verifyAccountPassword(accountId, suppliedPassword))) {
       const previous = failures && failures.lockedUntil === 0 ? failures.count : 0;
       const count = previous + 1;
       characterReleaseFailures.set(accountId, {
@@ -5580,6 +5686,7 @@ WHERE NOT EXISTS (SELECT 1 FROM web_character_releases WHERE account_id=${accoun
 UPDATE \`char\` SET char_num=${slot} WHERE char_id=${charId} AND account_id=${accountId} AND char_num=0
   AND EXISTS (SELECT 1 FROM web_character_releases WHERE char_id=${charId} AND account_id=${accountId} AND released_char_num=${slot});
 UPDATE web_automation SET desired_running=0,updated_at=${releasedAt} WHERE account_id=${accountId};
+DELETE FROM web_account_reauth WHERE account_id=${accountId};
 COMMIT;`);
     const verify = await sql(
       `SELECT c.char_num,COALESCE(r.char_id,0) FROM \`char\` c LEFT JOIN web_character_releases r ON r.char_id=c.char_id WHERE c.char_id=${charId} LIMIT 1;`,
@@ -10956,6 +11063,7 @@ async function handleDashboardRequest(request, response) {
     );
     requestMetricUrl = url;
     if (await discordRouteHandler(url, request, response)) return;
+    if (await googleRouteHandler(url, request, response)) return;
     if (url.pathname.startsWith('/api/admin/') &&
         !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });
@@ -11046,6 +11154,7 @@ async function handleDashboardRequest(request, response) {
         String(body.password ?? ''),
         body.sex,
         clientAddress(request),
+        developerRegistrationAllowed(request),
       );
       return json(
         response,
@@ -11348,6 +11457,7 @@ async function handleDashboardRequest(request, response) {
     supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
       const discord = await discordAccountAuth.view(account);
+      const google = await googleAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
       const entryView = sessionView === 'entry';
       const character = entryView && account?.characterId
@@ -11377,7 +11487,15 @@ async function handleDashboardRequest(request, response) {
           : null,
         ...(entryView ? { character } : {}),
         ...(entryView && account
-          ? { characterRelease: { used: await accountCharacterReleaseUsed(account.accountId) } }
+          ? {
+              characterRelease: { used: await accountCharacterReleaseUsed(account.accountId) },
+              credentials: {
+                password: !account.supportSessionId && await accountHasPassword(account.accountId),
+                google: Boolean(google.linked),
+                discord: Boolean(discord.linked),
+              },
+              characterAutonomy: characterAutonomyEligibility({ google, discord }),
+            }
           : {}),
         ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
@@ -11385,6 +11503,7 @@ async function handleDashboardRequest(request, response) {
 
         webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),
         discord,
+        google,
       });
     }
     if (!account) return json(response, 401, { error: '請先登入' });

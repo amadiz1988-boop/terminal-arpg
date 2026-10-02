@@ -107,11 +107,15 @@ function releaseHarness({
   idleAfterStop = true,
   delayMs = 0,
   releaseUsed = false,
+  reauth = '',
+  linkedProviders = '2',
 } = {}) {
   const writes = [], commands = [];
   let mode = agentMode, lastSlot = null;
   const sql = async (statement) => {
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (statement.startsWith('SELECT provider FROM web_account_reauth')) return reauth;
+    if (statement.startsWith('SELECT COUNT(DISTINCT provider) FROM account_external_identity')) return linkedProviders;
     if (statement.startsWith('SELECT 1 FROM web_character_releases')) return (typeof releaseUsed === 'function' ? releaseUsed() : releaseUsed) ? '1' : '';
     if (statement.includes('FROM login l LEFT JOIN web_accounts')) return passwordRow;
     if (statement.startsWith('SELECT char_id,name,class,base_level,char_num')) return charRow;
@@ -125,7 +129,7 @@ function releaseHarness({
   const factory = new Function(
     'sql', 'escapeSql', 'HttpError', 'Buffer', 'timingSafeEqual', 'webPasswordDigest',
     'readCharacterControllerStatus', 'SERVER_AGENT_OWNER', 'readAgentStateRow',
-    'queueOwnershipCommand', 'waitForResetCommand',
+    'queueOwnershipCommand', 'waitForResetCommand', 'hasPasswordCredential',
     releaseBlock + '\nreturn releaseCharacter;',
   );
   const release = factory(
@@ -135,6 +139,7 @@ function releaseHarness({
     async () => ({ agentMode: mode, revision: 9 }),
     async (_account, _charId, command) => { commands.push(command); return { commandId: 'stop-1' }; },
     async () => { if (stopStatus === 'CONFIRMED' && idleAfterStop) mode = 'PERSISTENT_IDLE'; return { status: stopStatus }; },
+    () => false,
   );
   return { release, writes, commands };
 }
@@ -156,7 +161,8 @@ const releaseRejects = async (promise, prefix, statusCode) => {
   assert.match(tx, /'VOLUNTARY_RELEASE','FREE_AGENT','FreeSoul',6,42,0,64,/);
   assert.match(tx, /SET char_num=64 WHERE char_id=700 AND account_id=501 AND char_num=0/);
   assert.match(tx, /UPDATE web_automation SET desired_running=0/);
-  assert.doesNotMatch(tx, /DELETE/i, 'release must never delete character data');
+  const deletes = tx.split('\n').filter((line) => /DELETE/i.test(line));
+  assert.deepEqual(deletes, ['DELETE FROM web_account_reauth WHERE account_id=501;'], 'release may only consume the one-time reauth, never character data');
   assert.match(tx, /WHERE NOT EXISTS \(SELECT 1 FROM web_character_releases WHERE account_id=501 OR char_id=700\)/);
   assert.match(tx, /AND EXISTS \(SELECT 1 FROM web_character_releases WHERE char_id=700 AND account_id=501 AND released_char_num=64\)/);
   checks += 2;
@@ -228,6 +234,24 @@ await releaseRejects(releaseHarness({ verifyRow: '0\t0' }).release(owner, 'Corre
   const h = releaseHarness({ verifyRow: '0\t0', releaseUsed: () => (calls += 1) > 1 });
   await releaseRejects(h.release(owner, 'Correct#1'), '每個帳號只能刪除角色一次', 409);
   checks += 1;
+}
+{
+  const { release, writes } = releaseHarness({ reauth: 'google' });
+  assert.equal((await release(owner, '')).ownership, 'FREE_AGENT');
+  assert.ok(writes.some((statement) => statement.includes('DELETE FROM web_account_reauth WHERE account_id=501;')));
+  checks += 2;
+}
+{
+  const { release, writes } = releaseHarness({ reauth: '' });
+  await releaseRejects(release(owner, ''), '請重新驗證身分', 403);
+  assert.equal(writes.length, 0);
+  checks += 2;
+}
+for (const linkedProviders of ['0', '1']) {
+  const { release, writes } = releaseHarness({ linkedProviders });
+  await releaseRejects(release(owner, 'Correct#1'), '刪除角色需要同時綁定', 403);
+  assert.equal(writes.length, 0, 'unlinked accounts must not release');
+  checks += 2;
 }
 assert.match(source, /UNIQUE KEY account_once \(account_id\)/);
 assert.match(source, /characterRelease: \{ used: await accountCharacterReleaseUsed\(account\.accountId\) \}/);

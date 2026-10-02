@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 // CI-824 2026-10-02 (user-authorised): character creation glass card, required
 // first-job aspiration, submit lock, draft restore; character select empty slot,
 // create entry and password-confirmed voluntary release (刪除角色 -> FREE_AGENT),
-// limited to once per account.
-export const G95_APP_SHA256 = 'f4b99efdcb9356a46c6406a0b7f42fd4476d5076e803700db28d0874073d9abc';
+// limited to once per account; Google and Discord sign-in, OAuth re-authentication
+// for 刪除角色 (requires both Google and Discord linked) and account-settings
+// Google linking.
+export const G95_APP_SHA256 = '3436f36391cbb18bf67bde85a99e02938bf80ba113837a2abfdac6e22c7f67b4';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

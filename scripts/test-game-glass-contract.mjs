@@ -10,10 +10,10 @@ const baseline=p=>execFileSync('git',['show',`86430f46d8ca3623af22688beeccb2277c
 const web='ops/ro-stack/dashboard/';
 const html=read(web+'index.html');
 test('protected login, character select, r017 shadow and shared styles are unchanged',()=>{
-  // Character creation, character select states and the voluntary release dialog
-  // were re-authorised by the user on 2026-10-02 (CI-824); the login card and the
-  // Discord gate before them stay byte-frozen.
-  const auth=s=>{const a=s.slice(s.indexOf('    <section id="auth"'),s.indexOf('    <main id="game"'));return a.slice(0,a.indexOf('<form id="characterForm"'));};
+  // The login card (Google / Discord sign-in, closed password registration),
+  // character creation, select states and the release dialog were re-authorised
+  // by the user on 2026-10-02 (CI-824); the auth controls before them stay frozen.
+  const auth=s=>{const a=s.slice(s.indexOf('    <section id="auth"'),s.indexOf('    <main id="game"'));return a.slice(0,a.indexOf('<form id="loginForm"'));};
   assert.equal(auth(html),auth(baseline(web+'index.html')));
   for(const f of ['ro-ui-kit.css','styles.css','login-ambient.js'])assert.equal(read(web+f),baseline(web+f),f);
   assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
@@ -26,6 +26,15 @@ test('character creation uses the approved glass card with a required aspiration
   assert.doesNotMatch(form,/name="targetJob"[^>]*checked/);
   assert.match(form,/id="createBack"/);
   assert.match(form,/id="createSubmit"/);
+});
+test('login offers Google and Discord sign-in and no password registration',()=>{
+  const login=html.slice(html.indexOf('<form id="loginForm"'),html.indexOf('</form>',html.indexOf('<form id="loginForm"')));
+  assert.match(login,/id="googleLoginButton"/);
+  assert.match(login,/id="discordLoginButton"/);
+  assert.match(login,/首次登入自動建立帳號/);
+  assert.doesNotMatch(login,/登入／建立帳號|首次登入即建立帳號/);
+  assert.match(html,/id="googleLinkButton"/);
+  assert.match(html,/同時綁定 Google 與 Discord/);
 });
 test('character select offers the empty slot, creation and voluntary release',()=>{
   const start=html.indexOf('id="characterSelectForm"');

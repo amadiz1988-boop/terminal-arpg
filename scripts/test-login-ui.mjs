@@ -116,6 +116,9 @@ try {
       loginButtonDisabled: document.querySelector('#loginSubmit').disabled,
       legacyOptions: document.querySelectorAll('.ro-login-options').length,
       discordText: (document.querySelector('#discordLoginButton span')?.textContent || '').trim(),
+      googleText: (document.querySelector('#googleLoginButton span')?.textContent || '').trim(),
+      oauthButtonHeights: [...document.querySelectorAll('.ro-login-oauth-buttons button')].map((button) => button.getBoundingClientRect().height),
+      registrationWording: document.querySelector('#loginForm').textContent.includes('建立帳號') && !document.querySelector('.ro-login-oauth-hint')?.textContent.includes('首次登入自動建立帳號'),
       serverValue: document.querySelector('#loginForm input[name=server]')?.value,
       duplicateLogoCount: document.querySelectorAll('.classic-logo').length,
       loginSexCount: document.querySelectorAll('#loginForm [name=sex]').length,
@@ -233,11 +236,15 @@ try {
     !String(layout.stageBackground).includes('win_login.png') &&
     layout.server === '伺服器正常' &&
     layout.serverState === 'ok' &&
-    layout.confirmation === '登入／建立帳號' &&
+    layout.confirmation === '登入' &&
     layout.loginButtonWidth >= 48 &&
     layout.loginButtonHeight >= 18 &&
     layout.legacyOptions === 0 &&
-    layout.discordText === 'Discord' &&
+    layout.discordText === 'Discord 登入' &&
+    layout.googleText === 'Google 登入' &&
+    layout.oauthButtonHeights.length === 2 &&
+    layout.oauthButtonHeights.every((height) => height >= 44) &&
+    layout.registrationWording === false &&
     layout.serverValue === 'ghost-island' &&
     layout.loginButtonDisabled === false &&
     layout.duplicateLogoCount === 0 &&
