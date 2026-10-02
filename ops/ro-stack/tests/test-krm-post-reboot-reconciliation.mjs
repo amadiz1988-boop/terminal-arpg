@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {fixture} from './krm-release-data-fixture.mjs';
-import {executeG95} from '../krm-web-only-executor.mjs';
+import {executeG95,ownership} from '../krm-web-only-executor.mjs';
 import {STATE,at,hash,read,writeNew,reference} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealReleaseData,dataHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
@@ -358,4 +358,71 @@ test('A NO_JOB with exact caller proof and B SELF_OWNED_JOB with exclusion and s
 });
 for(const [name,mutate] of ownershipFailures)test('dashboard ownership negative '+name,t=>{
   const c=ownershipCase(t);mutate(c);assert.throws(()=>continuationDashboardOwnership(c.ctx,c.proof,c.current));
+});
+
+// Exercise the production ownership branch itself, without TestMode or a live
+// process. The receipt is the already-verified dashboardReceipt boundary;
+// executor-level tests below separately exercise its hash/owner/lease binding.
+function historicalOwnershipCase(t){
+  const f=ownershipCase(t,{job:true}),dir=path.dirname(f.current.executable_path),txRoot=at(dir,'transaction');
+  fs.mkdirSync(at(txRoot,'post-reboot-lifecycle'),{recursive:true});
+  Object.assign(f.current,{pid:9140});
+  const deployed={...f.current,pid:11380,started_at:'2026-10-01T12:00:00.0000000Z'};
+  const r={dashboard_pid_after:11380,dashboard_caller_job_proof:callerProof(deployed)};
+  const c={root:dir,txRoot,postRebootContinuation:true,testMode:false};
+  const a={runtime:{dashboard_pid:12412},baseline:{baseline:[DASHBOARD_SERVICE]}};
+  const h={runtime:{dashboard_pid:9140,services:{dashboard:f.current}}};
+  writeNew(at(txRoot,'manifest.json'),{files:[DASHBOARD_SERVICE]});
+  const proofFile=at(txRoot,'post-reboot-lifecycle/attempt-1.dashboard.json');
+  writeNew(proofFile,{schema_version:'krm-post-reboot-lifecycle-dashboard-v1',result:'DETACHED',proof:callerProof(f.current)});
+  writeNew(at(txRoot,'post-reboot-lifecycle/attempt-1.intent.json'),{attempt:1});
+  writeNew(at(txRoot,'post-reboot-lifecycle/attempt-1.receipt.json'),{dashboard_ownership:{proof:reference(dir,proofFile)}});
+  return {c,a,r,h,proofFile,run:()=>ownership(c,a,r,h)};
+}
+test('historical deploy 11380 survives admission 12412 and accepted current bridge 9140',async t=>{
+  const f=historicalOwnershipCase(t),before=tree(f.c.root);
+  await f.run();assert.deepEqual(tree(f.c.root),before);
+});
+for(const [name,mutate] of [
+  ['receipt PID is admission PID',f=>f.r.dashboard_pid_after=12412],
+  ['receipt PID is current PID',f=>f.r.dashboard_pid_after=9140],
+  ['receipt PID missing',f=>delete f.r.dashboard_pid_after],
+  ['invalid historical start',f=>{for(const k of ['node','before','after_activity'])f.r.dashboard_caller_job_proof[k].started_at='invalid';}],
+  ['historical job state inconsistent',f=>f.r.dashboard_caller_job_proof.node.in_any_job=false],
+  ['historical start changed',f=>f.r.dashboard_caller_job_proof.before.started_at='2026-10-01T12:00:01Z'],
+  ['historical account changed',f=>f.r.dashboard_caller_job_proof.before.account='OTHER'],
+  ['historical executable path changed',f=>f.r.dashboard_caller_job_proof.before.executable_path+='-other'],
+  ['historical executable hash changed',f=>f.r.dashboard_caller_job_proof.before.executable_sha256='0'.repeat(64)],
+  ['historical parent changed',f=>f.r.dashboard_caller_job_proof.before.parent_pid++],
+  ['historical helper hash changed',f=>f.r.dashboard_caller_job_proof.helper_sha256='0'.repeat(64)],
+  ['historical service hash changed',f=>f.r.dashboard_caller_job_proof.service_sha256='0'.repeat(64)],
+  ['historical caller not terminated',f=>f.r.dashboard_caller_job_proof.caller_job.owner_terminated=false],
+  ['current PID changed',f=>f.h.runtime.services.dashboard.pid++],
+  ['current start changed',f=>f.h.runtime.services.dashboard.started_at='2026-10-02T01:00:01Z'],
+  ['current proof hash changed',f=>fs.appendFileSync(f.proofFile,' ')],
+  ['current proof missing',f=>fs.unlinkSync(f.proofFile)]
+])test('historical/current separation rejects '+name,async t=>{
+  const f=historicalOwnershipCase(t);mutate(f);const before=tree(f.c.root);
+  const expected=name.startsWith('current ')?/REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED/:
+    ['receipt PID missing','invalid historical start','historical job state inconsistent'].includes(name)?
+      /G95_HISTORICAL_DASHBOARD_IDENTITY_INVALID/:/KRM_START_OWNERSHIP_/;
+  await assert.rejects(f.run,expected);assert.deepEqual(tree(f.c.root),before);
+});
+
+for(const [name,mutate,rehash] of [
+  ['owner',r=>r.owner_task_id='OTHER',true],
+  ['lease',r=>r.lease_id='OTHER',true],
+  ['fence',r=>r.fencing_generation++,true],
+  ['transaction',r=>r.transaction_id='OTHER',true],
+  ['manifest binding',r=>r.manifest_sha256='0'.repeat(64),true],
+  ['candidate binding',r=>r.candidate_commit='0'.repeat(40),true],
+  ['raw receipt hash',r=>r.dashboard_pid_after=999,false]
+])test('historical deploy receipt rejects '+name+' before continuation',async t=>{
+  const f=await applied(t),j=read(at(f.newTx,'journal.json')),ref=j.stages.web,receipt=read(at(f.root,ref.path));
+  mutate(receipt);f.write(f.root,ref.path,receipt);
+  // Rebinding this isolated fixture's journal tests semantic gates separately
+  // from the raw hash gate. No sealed/live evidence is used or rewritten.
+  if(rehash){ref.sha256=hash(at(f.root,ref.path));f.write(f.newTx,'journal.json',j);}
+  f.reboot();const before=tree(f.root);
+  await assert.rejects(f.preflight,rehash?/G95_DEPLOY_RECEIPT_INVALID/:/KRM_/);assert.deepEqual(tree(f.root),before);
 });
