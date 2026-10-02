@@ -2,70 +2,73 @@
   "record": "CUSTOM_BGM_V1_PRIVATE_ASSETS",
   "policy": "Private asset. Do not commit the audio bytes to Git; deploy only through the governed Production asset release with these hashes.",
   "file_count": 3,
-  "total_bytes": 11293658,
+  "total_bytes": 22341614,
   "files": [
     {
-      "path": "public/ro/custom/bgm/let-it-out-ro-style-v1.mp3",
-      "web_path": "/ro/custom/bgm/let-it-out-ro-style-v1.mp3",
-      "size": 3685593,
-      "sha256": "06D8EA2B3B12D6E67B5872932E8ADC00E4A2563428D2431AC6A154E9424D41AC",
-      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 152.727 s",
-      "loudness_lufs": -14.9,
+      "path": "public/ro/custom/bgm/let-it-out.mp3",
+      "web_path": "/ro/custom/bgm/let-it-out.mp3",
+      "size": 5955019,
+      "sha256": "3F77B6404B94FA0D7FEA63A836CAE15BC50F96AA81B1AE25DC42478B8166DEF5",
+      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 260.71 s",
+      "loudness_lufs": -14.5,
       "playlists": [
         "title",
         "g8l_hub"
       ],
-      "title": "Let It Out (RO Style V1)",
+      "title": "Let It Out",
       "derived_from": {
-        "path": "E:/G8L BGM/05-ro-arrangement/Let It Out__RO_STYLE_V1.wav",
-        "size": 43985498,
-        "sha256": "AA2FC5F92ABC7E6F8C6BAB6B38AC5A495D5FA248CCF0A856D44C3C82C5899107",
-        "arrangement_record": "E:/G8L BGM/05-ro-arrangement/Let It Out__RO_STYLE_V1.md"
+        "path": "C:/Users/Administrator/Pictures/ROIMG/Let It Out_320k.mp3",
+        "size": 10429485,
+        "sha256": "168C6C4BDDA6E8E5A1367E0FFAF12082F200178CF135AE08C485406C5B14580E",
+        "loudness_lufs": -6
       },
-      "provenance": "Re-arranged instrumental of the song Let It Out, rendered from new MIDI with the GeneralUser GS SoundFont. Contains no original recording audio. Composition rights for public distribution are not verified.",
-      "private_master_copy": "E:/G8L BGM/06-game-ready/let-it-out-ro-style-v1.mp3"
+      "processing": "Original recording, unedited length; only a -8.5 dB gain to match game BGM loudness, then MP3 re-encode.",
+      "provenance": "Original commercial recording supplied by the user. Contains vocals. Rights for public distribution are not verified.",
+      "private_master_copy": "E:/G8L BGM/06-game-ready/let-it-out.mp3"
     },
     {
-      "path": "public/ro/custom/bgm/hioriyitai-ro-style-v1.mp3",
-      "web_path": "/ro/custom/bgm/hioriyitai-ro-style-v1.mp3",
-      "size": 3720609,
-      "sha256": "06CAFA68B36AFDDFA15181D0E86744EF89B77F0DC635D6DB96E8B1B397C58E1E",
-      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 156.000 s",
-      "loudness_lufs": -14.9,
+      "path": "public/ro/custom/bgm/hioriyitai.mp3",
+      "web_path": "/ro/custom/bgm/hioriyitai.mp3",
+      "size": 7785835,
+      "sha256": "AA56D2489CDD88FDC50368FA7386F7B62A6A10B0E27CA9324D24CF77B6602EDC",
+      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 346.10 s",
+      "loudness_lufs": -14.5,
       "playlists": [
         "title",
         "g8l_hub"
       ],
-      "title": "HIORIYITAI (RO Style V1)",
+      "title": "HIORIYITAI",
       "derived_from": {
-        "path": "E:/G8L BGM/05-ro-arrangement/HIORIYITAI__RO_STYLE_V1.wav",
-        "size": 44928044,
-        "sha256": "9B5502D09B4B803E61300056E7D24F503555FD97F158CEEAC8A4DDD9A022CDED",
-        "arrangement_record": "E:/G8L BGM/05-ro-arrangement/HIORIYITAI__RO_STYLE_V1.md"
+        "path": "C:/Users/Administrator/Pictures/ROIMG/HIORIYITAI.mp3",
+        "size": 13845165,
+        "sha256": "5A69B0841D5A91FD767A24888C397526D17F21E13C88277125CAAFC485B14AA4",
+        "loudness_lufs": -9.9
       },
-      "provenance": "Re-arranged instrumental of the song HIORIYITAI, rendered from new MIDI with the GeneralUser GS SoundFont. Contains no original recording audio. Composition rights for public distribution are not verified.",
-      "private_master_copy": "E:/G8L BGM/06-game-ready/hioriyitai-ro-style-v1.mp3"
+      "processing": "Original recording, unedited length; only a -4.6 dB gain to match game BGM loudness, then MP3 re-encode.",
+      "provenance": "Original commercial recording supplied by the user. Contains vocals. Rights for public distribution are not verified.",
+      "private_master_copy": "E:/G8L BGM/06-game-ready/hioriyitai.mp3"
     },
     {
-      "path": "public/ro/custom/bgm/homura-ro-style-v1.mp3",
-      "web_path": "/ro/custom/bgm/homura-ro-style-v1.mp3",
-      "size": 3887456,
-      "sha256": "0463B5089D3E7876B027BAAEF488FA163215787A0EE5045642B6E5260AFB75C4",
-      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 166.400 s",
-      "loudness_lufs": -15.2,
+      "path": "public/ro/custom/bgm/homura-the-first-take.mp3",
+      "web_path": "/ro/custom/bgm/homura-the-first-take.mp3",
+      "size": 8600760,
+      "sha256": "99247B362DC933C7814527E6F9E31CF0E9FAA71434BC883446B68089BCCADD91",
+      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 443.52 s",
+      "loudness_lufs": -14.5,
       "playlists": [
         "title",
         "g8l_hub"
       ],
-      "title": "炎 Homura (RO Style V1)",
+      "title": "炎 (THE FIRST TAKE)",
       "derived_from": {
-        "path": "E:/G8L BGM/05-ro-arrangement/炎__RO_STYLE_V1.wav",
-        "size": 47923244,
-        "sha256": "BF65742E964ABD5DD6F4E25AB51ECB4C475E9C5929ED3B5C2460B69D87C223F6",
-        "arrangement_record": "E:/G8L BGM/05-ro-arrangement/炎__RO_STYLE_V1.md"
+        "path": "C:/Users/Administrator/Pictures/ROIMG/LiSA - 炎 _ THE FIRST TAKE_320k.mp3",
+        "size": 17741805,
+        "sha256": "3F7E1D896C9D382E3BFF2156AC8699BD54FC3945374C850F67FC948466B3F73E",
+        "loudness_lufs": -10.9
       },
-      "provenance": "Re-arranged instrumental of LiSA - 炎 (THE FIRST TAKE), rendered from new MIDI with the GeneralUser GS SoundFont. Contains no original recording audio. Composition rights for public distribution are not verified.",
-      "private_master_copy": "E:/G8L BGM/06-game-ready/homura-ro-style-v1.mp3"
+      "processing": "Original recording, unedited length; only a -3.6 dB gain to match game BGM loudness, then MP3 re-encode.",
+      "provenance": "Original commercial recording supplied by the user. Contains vocals. Rights for public distribution are not verified.",
+      "private_master_copy": "E:/G8L BGM/06-game-ready/homura-the-first-take.mp3"
     }
   ]
 }

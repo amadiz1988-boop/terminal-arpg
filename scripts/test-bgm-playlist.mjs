@@ -37,7 +37,7 @@ const source = [
   slice('const bgmTrack = '),
   slice('const musicSources = '),
   slice('const customBgm = '),
-  slice('const customRoStyleTracks = '),
+  slice('const customSongTracks = '),
   slice('const musicPlaylists = '),
   slice('function musicPlaylistFor('),
   slice('function setMusicContext('),
@@ -64,9 +64,9 @@ vm.createContext(context);
 vm.runInContext(source.replace(/^const /gm, 'var '), context);
 
 const title = '/ro/client/bgm/01-title.mp3';
-const letItOut = '/ro/custom/bgm/let-it-out-ro-style-v1.mp3';
-const hioriyitai = '/ro/custom/bgm/hioriyitai-ro-style-v1.mp3';
-const homura = '/ro/custom/bgm/homura-ro-style-v1.mp3';
+const letItOut = '/ro/custom/bgm/let-it-out.mp3';
+const hioriyitai = '/ro/custom/bgm/hioriyitai.mp3';
+const homura = '/ro/custom/bgm/homura-the-first-take.mp3';
 const custom = [letItOut, hioriyitai, homura];
 const set = (map) => vm.runInContext('setMusicContext(' + JSON.stringify(map) + ')', context);
 const ended = () => vm.runInContext('advanceMusicPlaylist()', context);
@@ -92,7 +92,7 @@ set('title');
 assert.equal(bgm.src, hioriyitai);
 assert.equal(bgm.loads, loads);
 
-// Entering the World Tree keeps an RO-style song playing, then rotates its list.
+// Entering the World Tree keeps a custom song playing, then rotates its list.
 set('g8l_hub');
 assert.equal(bgm.src, hioriyitai);
 assert.equal(bgm.loads, loads);
@@ -110,7 +110,7 @@ context.nextRandom = 0.7;
 set('g8l_hub');
 assert.equal(bgm.src, homura);
 
-// Login music, including RO-style songs, must not leak into a gameplay map
+// Login music, including custom songs, must not leak into a gameplay map
 // without its own track.
 context.nextRandom = 0.6;
 set('prontera');

@@ -323,23 +323,23 @@ const musicSources = Object.freeze({
   moc_pryd01: bgmTrack(22),
   moc_prydb1: bgmTrack(22),
 });
-// Custom arrangements are private assets; hashes are recorded in
+// Custom songs are private assets; hashes are recorded in
 // docs/project-control/custom-bgm-v1-private-assets.json.
 const customBgm = Object.freeze({
-  letItOutRoStyleV1: '/ro/custom/bgm/let-it-out-ro-style-v1.mp3',
-  hioriyitaiRoStyleV1: '/ro/custom/bgm/hioriyitai-ro-style-v1.mp3',
-  homuraRoStyleV1: '/ro/custom/bgm/homura-ro-style-v1.mp3',
+  letItOut: '/ro/custom/bgm/let-it-out.mp3',
+  hioriyitai: '/ro/custom/bgm/hioriyitai.mp3',
+  homuraTheFirstTake: '/ro/custom/bgm/homura-the-first-take.mp3',
 });
-const customRoStyleTracks = Object.freeze([
-  customBgm.letItOutRoStyleV1,
-  customBgm.hioriyitaiRoStyleV1,
-  customBgm.homuraRoStyleV1,
+const customSongTracks = Object.freeze([
+  customBgm.letItOut,
+  customBgm.hioriyitai,
+  customBgm.homuraTheFirstTake,
 ]);
 // A context with several tracks starts on a random one and advances when a
 // track ends. A single-track context loops. Other contexts use musicSources.
 const musicPlaylists = Object.freeze({
-  title: Object.freeze([bgmTrack(1), ...customRoStyleTracks]),
-  g8l_hub: customRoStyleTracks,
+  title: Object.freeze([bgmTrack(1), ...customSongTracks]),
+  g8l_hub: customSongTracks,
 });
 function musicPlaylistFor(context) {
   if (musicPlaylists[context]) return musicPlaylists[context];
