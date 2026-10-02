@@ -266,6 +266,14 @@ for(const name of ['terminal.intent.json','web-only-plan.json'])test('sealed G95
   await assert.rejects(f.finish,/G95_ADOPTION_ARTIFACT_CHANGED|G95_TERMINAL_INTENT_CHANGED/);
   assert.equal(changed,true);assert.equal(fs.existsSync(at(f.newTx,'final-receipt.json')),false);assert.equal(f.counters.deploy,1);
 });
+for(const change of ['runtime','authority'])test('sealed G95 adoption partial commit resume rejects changed '+change,async t=>{
+  const f=await adoptionFixture(t);
+  f.adapter.cut=p=>{if(p==='final-final-receipt.json')throw Error('partial commit');};
+  await assert.rejects(f.finish,/partial commit/);delete f.adapter.cut;
+  if(change==='runtime')f.runtime.services.dashboard.started_at=new Date(Date.parse(f.runtime.services.dashboard.started_at)+1).toISOString();
+  else f.args.continuationAuthority.authoritySha='4'.repeat(40);
+  const before=tree(f.root);await assert.rejects(f.finish);assert.deepEqual(tree(f.root),before);f.assertSealed();
+});
 test('valid reboot bridges immutable history and permits acceptance/finalize using the same KRM engine',async t=>{
   const f=(await applied(t)).reboot(),before=tree(f.root);
   const one=await f.preflight(),two=await f.preflight();assert.deepEqual(one,two);assert.deepEqual(tree(f.root),before);

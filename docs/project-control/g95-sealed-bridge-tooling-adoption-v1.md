@@ -49,8 +49,12 @@ fields are tooling_sha and fingerprint. Each file reference contains path/sha256
 acceptance archive, terminal intent, final receipt, journal, closed receipt,
 lease-released receipt, production state, pending, and lease. These use the
 existing executor lock and atomic partial-file/link/replace protocol; no new
-lease or payload operation is introduced. Coordinator lock creation, stale-lock
-archival and token-owned cleanup remain the existing shared serialization rules.
+lease or payload operation is introduced. Adoption rejects any existing executor
+lock, including a dead owner's lock; it never automatically reclaims or archives
+one. The boundary binds the immutable PID/token claim returned by its own lock
+creation, never a subsequent read of another contender's file. Token-owned cleanup
+remains unchanged. A hard crash leaving a lock requires separately authorized
+recovery; this source candidate does not delete that lock to resume.
 
 The exclusively created `terminal.intent.json` is also the single-use reservation.
 It contains the whole recovery plan, so reservation cannot be consumed without a

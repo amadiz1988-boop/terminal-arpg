@@ -686,8 +686,8 @@ export async function executeG95(args){
   if(c.action==='acceptance'){const {p,a,m}=persisted(c);owned(c,p,a);if(c.postRebootContinuation)await unchanged(c,a);return {result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(c,a,m),product_promoted:false};}
   check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile','post-reboot-lifecycle'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
   if(c.action.startsWith('post-reboot-'))check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
-  const release=lockExecutor(c);
-  if(c.liveTooling?.adoption)c.executorClaim=read(at(c.txRoot,'executor.lock.json'));
+  const release=lockExecutor(c,{reclaimStale:!c.liveTooling?.adoption});
+  if(c.liveTooling?.adoption)c.executorClaim=release.claim;
   c.executing=true;
   try{if(c.action==='seal'){const {p}=await claim(c);return {result:'SEALED',transaction_id:c.transactionId,lease_id:p.lease.lease_id,fence:p.lease.fencing_generation};}
     return c.action==='post-reboot-lifecycle'?await lifecycleReboot(c):c.action==='post-reboot-reconcile'?await reconcileReboot(c):

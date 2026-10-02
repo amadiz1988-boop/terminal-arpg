@@ -51,16 +51,20 @@ function own(ctx,{allowClosed=false}={}) {
 
 // A dead executor can be reclaimed only under the same lease. Stage intents
 // survive reclaim and still prohibit replay of any ambiguous side effect.
-export function lockExecutor(ctx) {
+export function lockExecutor(ctx,{reclaimStale=true}={}) {
   const file=at(ctx.txRoot,'executor.lock.json');
   if(exists(file)) {
+    check(reclaimStale,'KRM_EXECUTOR_BUSY');
     const old=read(file);check(old.transaction_id===ctx.transactionId,'KRM_EXECUTOR_LOCK_INVALID');
     let alive=true;try{process.kill(old.pid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
     check(!alive,'KRM_EXECUTOR_BUSY');
     fs.renameSync(file,at(ctx.txRoot,'abandoned-lock-'+randomUUID()+'.json'));
   }
-  const token=randomUUID();writeNew(file,{pid:process.pid,token,transaction_id:ctx.transactionId,started_at:now()});
-  return ()=>{if(exists(file) && read(file).token===token)fs.unlinkSync(file);};
+  const token=randomUUID(),claim=Object.freeze({pid:process.pid,token,transaction_id:ctx.transactionId,started_at:now()});
+  writeNew(file,claim);
+  const release=()=>{if(exists(file) && read(file).token===token)fs.unlinkSync(file);};
+  Object.defineProperty(release,'claim',{value:claim});
+  return release;
 }
 const lock=lockExecutor;
 function journal(ctx){return read(at(ctx.txRoot,'journal.json'));}
