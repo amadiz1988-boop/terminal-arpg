@@ -1,5 +1,10 @@
 /* CI-824-TW card synthesis; reuses town-service window chrome. */
-.card-synthesis-window { max-width: 520px; }
+/* Entry lives in the 道具 panel: the sealed 12-destination navigation is unchanged. */
+.card-synthesis-entry-row { display: flex; justify-content: flex-end; padding: 4px 8px 0; }
+.card-synthesis-entry { min-height: 36px; padding: 4px 12px; }
+/* The window scrolls as a whole so no section collapses inside the flex column. */
+.card-synthesis-window { overflow-y: auto; }
+.card-synthesis-window > * { flex-shrink: 0; }
 .card-synthesis-pools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; }
 .card-synthesis-pool { min-height: 36px; padding: 4px 10px; }
 .card-synthesis-pool[aria-selected="true"] { font-weight: 700; outline: 2px solid #c9a35a; }
@@ -15,5 +20,7 @@
 .card-synthesis-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; }
 .card-synthesis-result { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 24px; }
 .card-synthesis-consumed { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
+.card-synthesis-confirm-body { flex-direction: column; align-items: stretch; max-height: 360px; overflow-y: auto; }
+.card-synthesis-confirm-body p { margin: 4px 0; }
 .card-synthesis-consumed li { display: flex; align-items: center; gap: 6px; }
 

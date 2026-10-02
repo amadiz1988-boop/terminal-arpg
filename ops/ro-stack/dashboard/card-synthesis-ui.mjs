@@ -32,7 +32,7 @@ export function cardSynthesisSurface(controller) {
   const confirmDialog = () => {
     const p = pool(), snapshot = controller.snapshot; if (!p || locked()) return;
     scene.querySelector('.town-service-quantity')?.remove();
-    const overlay = create('div', 'town-service-quantity'), form = create('form', 'window town-service-quantity-window'), body = create('div', 'town-service-quantity-body');
+    const overlay = create('div', 'town-service-quantity'), form = create('form', 'window town-service-quantity-window'), body = create('div', 'town-service-quantity-body card-synthesis-confirm-body');
     form.setAttribute('role', 'dialog'); form.setAttribute('aria-modal', 'true'); form.setAttribute('aria-label', '確認合成');
     form.append(create('div', 'titlebar', '確認合成'));
     body.append(create('strong', '', `${p.label}：消耗 ${p.inputCount} 張，換 1 張`));

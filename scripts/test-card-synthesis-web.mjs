@@ -15,10 +15,11 @@ const prov = JSON.parse(readFileSync(file('ops/ro-stack/dashboard/card-synthesis
 const catalog = parsePools(JSON.parse(poolsText));
 
 t('pools copy matches recorded Native provenance hash', () => {
-  assert.equal(createHash('sha256').update(poolsText).digest('hex'), prov.sha256);
+  // LF-normalized so a CRLF checkout keeps the same Native byte identity.
+  assert.equal(createHash('sha256').update(poolsText.replace(/\r\n/g, '\n')).digest('hex'), prov.sha256);
   const native = process.env.CARD_SYNTHESIS_NATIVE_ROOT;
   if (native && existsSync(native + '/conf/card_synthesis_pools.json'))
-    assert.equal(readFileSync(native + '/conf/card_synthesis_pools.json', 'utf8'), poolsText);
+    assert.equal(readFileSync(native + '/conf/card_synthesis_pools.json', 'utf8').replace(/\r\n/g, '\n'), poolsText.replace(/\r\n/g, '\n'));
 });
 t('catalog: 592 / 60 / 57 distinct cards, 5/3/3, 10000/100000/500000 Zeny', () => {
   assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].poolSize), [592, 60, 57]);
@@ -145,6 +146,8 @@ t('server routes, actions and page wiring exist', () => {
   assert.match(server, /validateCardSynthesisIntent\(snapshot, body\)/);
   const html = readFileSync(file('ops/ro-stack/dashboard/index.html'), 'utf8');
   assert.match(html, /data-tab="card_synthesis"/); assert.match(html, /id="card_synthesis"/); assert.match(html, /card-synthesis-ui\.mjs/);
+  const nav = html.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
+  assert.doesNotMatch(nav, /card_synthesis/); assert.equal([...nav.matchAll(/data-tab=/g)].length, 12);
   for (const f of ['card-synthesis-ui.mjs', 'card-synthesis-session.mjs', 'card-synthesis-contract.mjs'])
     assert.doesNotMatch(readFileSync(file('ops/ro-stack/dashboard/' + f), 'utf8'), /Math\.random\s*\(/);
 });
