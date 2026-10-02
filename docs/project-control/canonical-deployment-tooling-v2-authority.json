@@ -389,7 +389,7 @@
       "max_attempts": 3,
       "native": "V2_LEASE_GUARD_TRACKED_STOP_THEN_DETACHED_RESTART",
       "procdump": "WAIT_120S_FOR_EXISTING_SENTINEL_SYSTEM_ATTACH_NO_KRM_ATTACH",
-      "dashboard": "IDENTITY_BOUND_STOP_THEN_CALLER_JOB_DETACHED_START_NO_JOB_ONLY",
+      "dashboard": "IDENTITY_BOUND_STOP_THEN_CALLER_JOB_DETACHED_START_G8L69_EXACT_CALLER_JOB_PROOF_NO_JOB_OR_SELF_OWNED_JOB",
       "production_dashboard_service_bytes": "UNCHANGED",
       "journal_lease_pending_state_writes": false,
       "executed": "ATTEMPTS_1_AND_2_FAILED_AT_DASHBOARD_STAGE"
@@ -417,6 +417,7 @@
       ]
     },
     "procdump_observation": {
+      "observation_scope": "HISTORICAL_PRE_ATTEMPT_CONTINUATION_EVIDENCE_NOT_CURRENT_RUNTIME",
       "status": "ATTACHED",
       "map_pid": 5836,
       "map_start_utc": "2026-10-01T15:26:09.6336620Z",
@@ -428,6 +429,7 @@
       "validity": "BOUND_TO_THIS_MAP_PID_AND_START_TIME_ONLY_REVALIDATED_AT_EVERY_CONTINUATION_ACTION"
     },
     "job_object_gate": {
+      "observation_scope": "HISTORICAL_PRE_ATTEMPT_CONTINUATION_EVIDENCE_NOT_CURRENT_RUNTIME",
       "status": "FAIL_CLOSED",
       "waived": false,
       "in_any_job": {
@@ -445,6 +447,8 @@
       "required_before_reconcile": "SEPARATELY_AUTHORIZED_DETACHED_LIFECYCLE_RESTORE_THEN_FRESH_READ_ONLY_PREFLIGHT"
     },
     "observed_continuation_eligibility": "FAIL_CLOSED",
+    "observed_continuation_eligibility_scope": "HISTORICAL_PRE_ATTEMPT_CONTINUATION_EVIDENCE_NOT_CURRENT_RUNTIME",
+    "current_runtime_identity": "FRESHLY_REVALIDATED_BY_POST_REBOOT_LIFECYCLE_AND_PREFLIGHT",
     "continuation_exception": "EXPLICIT_VERSIONED_SAME_APPLIED_REV2_TRANSACTION_ORIGINAL_OWNER_LEASE_FENCE_NO_PAYLOAD_REAPPLY",
     "validation": {
       "targeted": 67,
