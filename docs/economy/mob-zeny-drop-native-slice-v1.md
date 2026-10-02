@@ -54,6 +54,34 @@ rare_drop_announce、商店、任務、Web、PA 指令、Production。
 
 ## 需 Project Control 決定（實作前）
 
+### REFERENCE_CONFLICT（2026-10-03，實作前停止）
+
+    REFERENCE_CONFLICT = YES
+    FIRST_BROKEN_TRANSITION = 契約 7（歸屬／組隊）對不到單一原生語意
+    NATIVE_EDITS = NONE
+
+原生有兩條相關路徑，兩者都無法不改語意地套用到「一筆轉換掉落、一次抽獎、直接入帳」：
+
+1. 道具掉落：mob.cpp mob_item_drop 以 dlist first、second、third charid 找第一位在線收款人；
+   只有自動拾取時才呼叫 party.cpp party_share_loot，依組隊「道具分配」設定（party.item&2、
+   party_share_type 輪流或隨機）挑選成員，並以 pc_additem 判定成功。其他情況道具落地，
+   保護時間後任何人都能撿。Zeny 沒有落地物件，也沒有 party_share_loot 的金錢版本。
+2. 怪物給錢（battle_config zeny_from_mobs，mob.cpp mob_dead 經驗值迴圈）：每位造成傷害者依
+   傷害比例各得一份；組隊時累加到 pt[].zeny，再由 party_exp_share 依「經驗值分配」設定平分。
+   這是每位貢獻者各得一份，與每筆掉落各抽一次的語意不同。另外 pt[j].zeny += zeny 沒有上限保護。
+
+可選方案：
+
+| 方案 | 收款規則 | 重用的原生程式 | 新增邏輯 |
+| --- | --- | --- | --- |
+| A | 只給 mob_item_drop 會選到的收款人，不分攤 | dlist 收款人解析 | 無分攤；與組隊道具分配不同 |
+| B（建議） | 同 A 決定收款人；收款人所在隊伍若為經驗值平分，交給 party_exp_share 的 zeny 參數平分 | dlist 解析、party_exp_share | 只有呼叫端 |
+| C | 依組隊道具分配設定輪流或隨機挑成員 | party_share_loot 的挑選規則 | 需要另寫金錢版挑選邏輯，等同第二套分配規則 |
+| D | 依傷害比例分給所有貢獻者 | zeny_from_mobs | 改變抽獎語意，不建議 |
+
+三位歸屬者都不在線時，道具會落地，Zeny 沒有對應做法；建議不入帳並記錄。
+決定後即可依本文件實作 A 到 F，Rate 0、Zeny DB、機率、互斥與入帳安全不受此決定影響。
+
 - PARTY_SHARE：組隊「道具平分」設定是否套用於 Zeny；未決定前預設不分攤，只入帳 dlist 收款人。
 - NO_ONLINE_RECIPIENT：三個歸屬者都不在線時，金額不入帳也不落地，只記錄；或改為其他規則。
 - OVERFLOW_REMAINDER：超出上限的差額只記錄（預設）或另行補償。
