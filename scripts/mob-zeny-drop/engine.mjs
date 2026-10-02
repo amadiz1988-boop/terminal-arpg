@@ -12,6 +12,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_RULES = path.join(HERE, 'rules.v1.json');
 export const TOOL_FILES = ['rathena-yaml.mjs', 'effective-db.mjs', 'engine.mjs'];
 export const CANDIDATE_DIR = 'rathena';
+// Output formats. inline = Design B (G8L-105): converted rows become { Zeny, Rate, SourceItem } in mob_db.
+// sidecar = Design A fallback: source Rate set to 0 plus a separate MOB_ZENY_DROP_DB list.
+export const FORMATS = ['inline', 'sidecar'];
+export const DEFAULT_FORMAT = 'inline';
+const ITEM_LINE_RE = /^(\s*(?:-\s+)?)Item:(\s+)(\S+)\s*$/;
+const ITEM_ONLY_LINE_RE = /^\s+(StealProtected|RandomOptionGroup):[^#]*$/;
 const REASON_ORDER = ['UNRESOLVED_MOB', 'UNRESOLVED_ENTRY', 'NOT_LOADED_BY_NATIVE', 'UNRESOLVED_ITEM', 'DISABLED_RATE_ZERO', 'CARD', 'RARE_EQUIPMENT', 'NO_SELL', 'SELL_ZERO', 'PROTECTED_REFINE_MATERIAL'];
 
 export function loadRules(file = DEFAULT_RULES) {
@@ -66,7 +72,71 @@ export function decide(entry, mob, item, rules, protectedIds) {
 
 function rel2(p) { return p.replaceAll('\\', '/'); }
 
-export function buildPlan({ root, importDir = null, rulesFile = DEFAULT_RULES, sampleMobs = [1002, 1191] }) {
+// Design B row rewrite. Only the converted row's own lines change:
+//   "- Item: X"  -> "- Zeny: <sell> # CI824-ZENY <id>"
+//   "Rate: R"    -> unchanged, followed by "SourceItem: X" at the same indent
+//   StealProtected / RandomOptionGroup lines are item-only; they are removed and kept in provenance.
+function inlineEdit(f, e, z, rules, blockers, key) {
+  const kl = e.keyLines ?? {};
+  const fail = (code) => { blockers.push({ code, key, file: f.rel, line: e.line }); return null; };
+  if (!kl.Item || !kl.Rate || kl.Item === kl.Rate) return fail('INLINE_ROW_LAYOUT_UNSUPPORTED');
+  const removed = ['StealProtected', 'RandomOptionGroup'].filter((k) => kl[k]).map((k) => kl[k]);
+  if (removed.some((n) => n === kl.Item || n === kl.Rate)) return fail('INLINE_ROW_LAYOUT_UNSUPPORTED');
+  const touched = [kl.Item, kl.Rate, ...removed];
+  const start = Math.min(...touched), end = Math.max(...touched);
+  const srcLines = [], outLines = [];
+  for (let n = start; n <= end; n++) {
+    const line = f.lines[n - 1];
+    srcLines.push(line);
+    if (n === kl.Item) {
+      const m = line.match(ITEM_LINE_RE);
+      if (!m || m[3] !== e.itemAegis) return fail('INLINE_ITEM_LINE_UNSUPPORTED');
+      outLines.push(m[1] + 'Zeny:' + m[2] + z.amount + ' # ' + rules.zeny.markerComment + ' ' + z.id);
+    } else if (n === kl.Rate) {
+      const idx = line.indexOf('Rate:');
+      if (idx < 0 || /^\s*-/.test(line) || line.slice(idx + 5).trim().split(/\s+#/)[0] !== e.rateRaw) return fail('INLINE_RATE_LINE_UNSUPPORTED');
+      outLines.push(line, ' '.repeat(idx) + 'SourceItem: ' + e.itemAegis);
+    } else if (removed.includes(n)) {
+      if (!ITEM_ONLY_LINE_RE.test(line)) return fail('INLINE_ITEM_ONLY_LINE_UNSUPPORTED');
+    } else outLines.push(line);
+  }
+  return { format: 'inline', file: f.rel, key, zenyId: z.id, mobId: z.mobId, mobAegis: z.mobAegis, position: z.sourcePosition, slot: z.sourceSlot, index: z.sourceIndex,
+    itemAegis: e.itemAegis, itemId: z.sourceItemId, originalRate: e.rate, amount: z.amount, itemRateClass: z.itemRateClass, mobTier: z.mobTier,
+    sourceStealProtected: !!e.stealProtected, sourceRandomOptionGroup: e.randomOptionGroup ?? null, srcStart: start, srcLines, outLines };
+}
+
+// Applies inline block edits to raw text (CRLF preserved per line). Returns text and sets outStart on each edit.
+function applyInline(text, edits) {
+  const raw = text.split('\n');
+  const out = [];
+  let cur = 1;
+  for (const ed of [...edits].sort((a, b) => a.srcStart - b.srcStart)) {
+    if (ed.srcStart < cur) throw new ToolConflict('INLINE_EDITS_OVERLAP', { file: ed.file, line: ed.srcStart });
+    for (; cur < ed.srcStart; cur++) out.push(raw[cur - 1]);
+    const cr = raw[ed.srcStart - 1].endsWith('\r') ? '\r' : '';
+    for (let i = 0; i < ed.srcLines.length; i++) {
+      const got = raw[ed.srcStart - 1 + i];
+      if ((got.endsWith('\r') ? got.slice(0, -1) : got) !== ed.srcLines[i]) throw new ToolConflict('INLINE_SOURCE_LINE_MISMATCH', { file: ed.file, line: ed.srcStart + i });
+    }
+    ed.outStart = out.length + 1;
+    for (const l of ed.outLines) out.push(l + cr);
+    cur = ed.srcStart + ed.srcLines.length;
+  }
+  for (; cur <= raw.length; cur++) out.push(raw[cur - 1]);
+  return out.join('\n');
+}
+
+function revertInline(text, edits) {
+  const raw = text.split('\n');
+  for (const ed of [...edits].sort((a, b) => b.outStart - a.outStart)) {
+    const cr = raw[ed.outStart - 1].endsWith('\r') ? '\r' : '';
+    raw.splice(ed.outStart - 1, ed.outLines.length, ...ed.srcLines.map((l) => l + cr));
+  }
+  return raw.join('\n');
+}
+
+export function buildPlan({ root, importDir = null, rulesFile = DEFAULT_RULES, sampleMobs = [1002, 1191], format = DEFAULT_FORMAT }) {
+  if (!FORMATS.includes(format)) throw new DbBlocked('FORMAT_UNKNOWN', format);
   const { rules, sha256: rulesSha } = loadRules(rulesFile);
   const db = loadEffectiveDb({ root, importDir });
   const blockers = [];
@@ -108,6 +178,12 @@ export function buildPlan({ root, importDir = null, rulesFile = DEFAULT_RULES, s
       zeny.push(z);
       row.zenyId = id; row.amount = item.sell; row.itemRateClass = z.itemRateClass; row.mobTier = z.mobTier;
       const f = mobFiles.find((x) => x.rel === e.file);
+      if (format === 'inline') {
+        const ie = inlineEdit(f, e, z, rules, blockers, row.key);
+        if (ie) edits.push(ie);
+        decisions.push(row);
+        continue;
+      }
       const core = f.lines[e.rateLine - 1];
       if (core.slice(e.rateCol, e.rateEnd) !== e.rateRaw) blockers.push({ code: 'RATE_TOKEN_MISMATCH', key: row.key });
       const out = core.slice(0, e.rateCol) + '0' + core.slice(e.rateEnd) + ' # ' + rules.zeny.markerComment + ' ' + id;
@@ -120,6 +196,11 @@ export function buildPlan({ root, importDir = null, rulesFile = DEFAULT_RULES, s
   for (const f of mobFiles) {
     const fe = edits.filter((x) => x.file === f.rel);
     if (!fe.length) continue;
+    if (format === 'inline') {
+      const text = applyInline(f.text, fe);
+      candidates.push({ rel: CANDIDATE_DIR + '/' + f.rel, sourceRel: f.rel, text, sha256: sha256(Buffer.from(text, 'utf8')), bytes: Buffer.byteLength(text) });
+      continue;
+    }
     const raw = f.text.split('\n');
     const seen = new Set();
     for (const ed of fe) {
@@ -134,9 +215,10 @@ export function buildPlan({ root, importDir = null, rulesFile = DEFAULT_RULES, s
   const sources = db.files.map((f) => ({ rel: f.rel, role: f.role, abs: rel2(f.abs), overlay: f.overlay, sha256: f.sha256, bytes: f.bytes }));
   const zenyText = renderZenyYaml(zeny, { rules, rulesSha, sources });
   const stats = computeStats(db, decisions, zeny, blockers);
-  const planSha256 = sha256(JSON.stringify({ sources: sources.map((s) => [s.rel, s.sha256]), rulesSha, renewal: db.renewal.renewal, edits: edits.map((e) => [e.file, e.line, e.outputLine]), zeny: sha256(zenyText) }));
+  const editSig = format === 'inline' ? edits.map((e) => [e.file, e.srcStart, e.outLines]) : edits.map((e) => [e.file, e.line, e.outputLine]);
+  const planSha256 = sha256(JSON.stringify({ format: format === 'sidecar' ? undefined : format, sources: sources.map((s) => [s.rel, s.sha256]), rulesSha, renewal: db.renewal.renewal, edits: editSig, zeny: sha256(zenyText) }));
   const samples = Object.fromEntries(sampleMobs.map((id) => [id, decisions.filter((d) => d.mobId === id)]));
-  return { root: rel2(path.resolve(root)), importDir: importDir ? rel2(path.resolve(importDir)) : null, rules, rulesSha, rulesFile: rel2(path.resolve(rulesFile)), db, sources, decisions, zeny, edits, candidates, zenyText, blockers, stats, samples, planSha256 };
+  return { format, root: rel2(path.resolve(root)), importDir: importDir ? rel2(path.resolve(importDir)) : null, rules, rulesSha, rulesFile: rel2(path.resolve(rulesFile)), db, sources, decisions, zeny, edits, candidates, zenyText, blockers, stats, samples, planSha256 };
 }
 
 function computeStats(db, decisions, zeny, blockers) {
@@ -214,7 +296,13 @@ const inside = (child, parent) => { const r = path.relative(path.resolve(parent)
 
 export function outputFiles(plan) {
   const files = plan.candidates.map((c) => ({ rel: c.rel, text: c.text, kind: 'candidate-mob-db' }));
-  files.push({ rel: CANDIDATE_DIR + '/' + plan.rules.zeny.outputRel, text: plan.zenyText, kind: 'zeny-drop-list' });
+  if (plan.format === 'inline') {
+    // Provenance only; never read by the runtime.
+    const prov = plan.edits.map((e) => JSON.stringify({ zenyId: e.zenyId, mobId: e.mobId, mobAegis: e.mobAegis, file: e.file, position: e.position, slot: e.slot, index: e.index,
+      sourceItem: e.itemAegis, sourceItemId: e.itemId, sourceRate: e.originalRate, sellValue: e.amount, itemRateClass: e.itemRateClass, mobTier: e.mobTier,
+      sourceStealProtected: e.sourceStealProtected, sourceRandomOptionGroup: e.sourceRandomOptionGroup, sourceLine: e.srcStart, outputLine: e.outStart, outputLines: e.outLines })).join('\n') + '\n';
+    files.push({ rel: 'inline-zeny-provenance.jsonl', text: prov, kind: 'inline-zeny-provenance' });
+  } else files.push({ rel: CANDIDATE_DIR + '/' + plan.rules.zeny.outputRel, text: plan.zenyText, kind: 'zeny-drop-list' });
   const entries = plan.decisions.map((d) => JSON.stringify(d)).join('\n') + '\n';
   files.push({ rel: 'entries.jsonl', text: entries, kind: 'evidence-per-entry' });
   const report = JSON.stringify(reportOf(plan), null, 2) + '\n';
@@ -231,13 +319,19 @@ export const NATIVE_CONTRACT_GAPS = [
   'NO_ZENY_DROP_LOADER: db/re/mob_zeny_drop.yml (MOB_ZENY_DROP_DB v1) has no native reader.',
   'NO_ZENY_DROP_HANDLER: mob_dead has no money-drop branch; Zeny is not credited from drops today.',
 ];
+export const INLINE_NATIVE_CONTRACT = [
+  'REQUIRES_DESIGN_B_NATIVE: inline { Zeny, Rate, SourceItem } rows load only on the G8L-105 Design B map-server (MobDatabase::parseDropNode Zeny branch).',
+  'CANONICAL_NATIVE_2c111748_REJECTS: without Design B, a row lacking Item fails asString(Item) and the whole monster entry is rejected.',
+];
+const gapsOf = (plan) => (plan.format === 'inline' ? INLINE_NATIVE_CONTRACT : NATIVE_CONTRACT_GAPS);
+const statusOf = (plan) => (plan.blockers.length ? 'BLOCKED' : plan.format === 'inline' ? 'CANDIDATE_READY_DESIGN_B_NATIVE_REQUIRED' : 'CANDIDATE_READY_NATIVE_SUPPORT_REQUIRED');
 
 function reportOf(plan) {
   const unresolved = plan.decisions.filter((d) => d.decision === 'RETAIN' && /^(UNRESOLVED|NOT_LOADED)/.test(d.primaryReason)).map((d) => ({ key: d.key, mobAegis: d.mobAegis, itemAegis: d.itemAegis, reasons: d.reasons, file: d.file, line: d.line }));
   return {
-    schema: 'ci824-mob-zeny-drop-report', planSha256: plan.planSha256, rulesVersion: plan.rules.version,
-    status: plan.blockers.length ? 'BLOCKED' : 'CANDIDATE_READY_NATIVE_SUPPORT_REQUIRED',
-    applicableToCurrentNative: false, nativeContractGaps: NATIVE_CONTRACT_GAPS, stats: plan.stats, blockers: plan.blockers,
+    schema: 'ci824-mob-zeny-drop-report', format: plan.format, planSha256: plan.planSha256, rulesVersion: plan.rules.version,
+    status: statusOf(plan),
+    applicableToCurrentNative: false, nativeContractGaps: gapsOf(plan), stats: plan.stats, blockers: plan.blockers,
     unresolved, itemIssues: plan.db.itemIssues, mobIssues: plan.db.mobIssues,
     itemsWithProblems: [...plan.db.items.values()].filter((i) => i.problems.length).map((i) => ({ id: i.id, aegis: i.aegis, problems: i.problems })),
     mobsWithProblems: [...plan.db.mobs.values()].filter((m) => m.problems.length).map((m) => ({ id: m.id, aegis: m.aegis, problems: m.problems })),
@@ -249,10 +343,10 @@ function toolHashes() { return Object.fromEntries(TOOL_FILES.map((f) => [f, sha2
 
 function manifestOf(plan, files) {
   return {
-    schema: 'ci824-mob-zeny-drop-manifest', version: 1, planSha256: plan.planSha256,
+    schema: 'ci824-mob-zeny-drop-manifest', version: 1, format: plan.format, planSha256: plan.planSha256,
     rules: { version: plan.rules.version, sha256: plan.rulesSha, file: plan.rulesFile }, tool: toolHashes(),
     source: { root: plan.root, importDir: plan.importDir, renewal: plan.db.renewal.renewal, renewalConfigSha256: plan.db.renewal.sha256, native: nativeIdentity(plan.root), files: plan.sources },
-    applicableToCurrentNative: false, nativeContractGaps: NATIVE_CONTRACT_GAPS,
+    applicableToCurrentNative: false, nativeContractGaps: gapsOf(plan),
     outputs: files.map((f) => ({ rel: f.rel, kind: f.kind, sha256: f.sha256, bytes: f.bytes })),
     candidates: plan.candidates.map((c) => ({ rel: c.rel, sourceRel: c.sourceRel, sha256: c.sha256 })),
     zenyEntryCount: plan.zeny.length, edits: plan.edits, stats: plan.stats,
@@ -292,12 +386,21 @@ export function verifyOutput(outDir, { replan = true } = {}) {
   const out = path.resolve(outDir);
   const failures = [];
   const m = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'));
+  const format = m.format ?? 'sidecar';
   for (const f of m.outputs) {
     const p = path.join(out, f.rel);
     if (!fs.existsSync(p)) failures.push({ code: 'OUTPUT_MISSING', rel: f.rel });
     else if (sha256(fs.readFileSync(p)) !== f.sha256) failures.push({ code: 'OUTPUT_HASH_MISMATCH', rel: f.rel });
   }
   for (const s of m.source.files) if (!fs.existsSync(s.abs) || sha256(fs.readFileSync(s.abs)) !== s.sha256) failures.push({ code: 'SOURCE_CHANGED_SINCE_EMIT', rel: s.rel });
+  if (format === 'inline') {
+    const summary = verifyInline(out, m, failures);
+    if (replan && !failures.some((f) => f.code === 'SOURCE_CHANGED_SINCE_EMIT')) {
+      const again = buildPlan({ root: m.source.root, importDir: m.source.importDir, rulesFile: m.rules.file, format });
+      if (again.planSha256 !== m.planSha256) failures.push({ code: 'REPLAN_NOT_DETERMINISTIC', expected: m.planSha256, actual: again.planSha256 });
+    }
+    return { result: failures.length ? 'FAIL' : 'PASS', format, planSha256: m.planSha256, zenyEntries: summary.zenyRows, edits: m.edits.length, ...summary, failures };
+  }
   // Full before/after comparison: only manifest edit lines may differ.
   for (const c of m.candidates) {
     const src = m.source.files.find((s) => s.rel === c.sourceRel);
@@ -323,10 +426,69 @@ export function verifyOutput(outDir, { replan = true } = {}) {
     if (r && (r.amount !== e.amount || r.rate !== e.originalRate || r.sourceItemId !== e.itemId)) failures.push({ code: 'ZENY_VALUE_MISMATCH', zenyId: e.zenyId });
   }
   if (replan && !failures.some((f) => f.code === 'SOURCE_CHANGED_SINCE_EMIT')) {
-    const again = buildPlan({ root: m.source.root, importDir: m.source.importDir, rulesFile: m.rules.file });
+    const again = buildPlan({ root: m.source.root, importDir: m.source.importDir, rulesFile: m.rules.file, format });
     if (again.planSha256 !== m.planSha256) failures.push({ code: 'REPLAN_NOT_DETERMINISTIC', expected: m.planSha256, actual: again.planSha256 });
   }
   return { result: failures.length ? 'FAIL' : 'PASS', planSha256: m.planSha256, zenyEntries: rows.length, edits: m.edits.length, failures };
+}
+
+// Row map of every Drops row: "<mobId>:<position>" -> { keys -> scalar }.
+function dropRows(text, file) {
+  const { root } = parseYamlSubset(text, file);
+  const rows = new Map();
+  for (const mob of get(root, 'Body')?.items ?? []) {
+    const id = get(mob, 'Id')?.value;
+    (get(mob, 'Drops')?.items ?? []).forEach((d, pos) => rows.set(id + ':' + pos, Object.fromEntries([...d.entries].map(([k, v]) => [k, v.value ?? null]))));
+  }
+  return rows;
+}
+
+// Design B checks: exact reconstruction, then a row-level 1:1 comparison against the source.
+function verifyInline(out, m, failures) {
+  let zenyRows = 0, itemRows = 0, preservedRows = 0, sourceRows = 0;
+  const markers = new Map();
+  const marker = loadRules(m.rules.file).rules.zeny.markerComment;
+  const markerRe = new RegExp('# ' + marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\S+)', 'g');
+  for (const c of m.candidates) {
+    const src = m.source.files.find((s) => s.rel === c.sourceRel);
+    const srcText = fs.readFileSync(src.abs, 'utf8');
+    const candText = fs.readFileSync(path.join(out, c.rel), 'utf8');
+    const edits = m.edits.filter((e) => e.file === c.sourceRel).map((e) => ({ ...e }));
+    let expected;
+    try { expected = applyInline(srcText, edits); } catch (e) { failures.push({ code: e.code ?? 'INLINE_APPLY_FAILED', rel: c.rel }); continue; }
+    if (expected !== candText) failures.push({ code: 'CANDIDATE_RECONSTRUCTION_MISMATCH', rel: c.rel });
+    if (revertInline(candText, edits) !== srcText) failures.push({ code: 'CANDIDATE_REVERT_MISMATCH', rel: c.rel });
+    for (const mm of candText.matchAll(markerRe)) markers.set(mm[1], (markers.get(mm[1]) || 0) + 1);
+    const a = dropRows(srcText, c.sourceRel), b = dropRows(candText, c.rel);
+    const byKey = new Map(edits.map((e) => [e.mobId + ':' + e.position, e]));
+    if (a.size !== b.size) failures.push({ code: 'ROW_COUNT_CHANGED', rel: c.rel, source: a.size, candidate: b.size });
+    for (const [k, s] of a) {
+      sourceRows++;
+      const r = b.get(k);
+      if (!r) { failures.push({ code: 'ROW_LOST', key: k }); continue; }
+      const hasItem = 'Item' in r, hasZeny = 'Zeny' in r;
+      if (hasItem === hasZeny) failures.push({ code: 'ROW_NOT_EXACTLY_ONE_KIND', key: k });
+      const e = byKey.get(k);
+      if (e) {
+        const want = { Zeny: String(e.amount), Rate: String(e.originalRate), SourceItem: e.itemAegis, ...(s.Index !== undefined ? { Index: s.Index } : {}) };
+        if (JSON.stringify(Object.keys(r).sort()) !== JSON.stringify(Object.keys(want).sort()) || Object.entries(want).some(([kk, v]) => r[kk] !== v) || s.Item !== e.itemAegis || s.Rate !== String(e.originalRate))
+          failures.push({ code: 'CONVERTED_ROW_MISMATCH', key: k });
+        zenyRows++;
+      } else {
+        if (JSON.stringify(r) !== JSON.stringify(s)) failures.push({ code: 'PRESERVED_ROW_CHANGED', key: k });
+        if (hasZeny) failures.push({ code: 'EXTRA_ZENY_ROW', key: k });
+        if (hasItem) preservedRows++;
+      }
+      if (hasItem) itemRows++;
+    }
+  }
+  if (zenyRows !== m.edits.length) failures.push({ code: 'ZENY_COUNT_NOT_EQUAL_EDITS', zeny: zenyRows, edits: m.edits.length });
+  for (const e of m.edits) if (markers.get(e.zenyId) !== 1) failures.push({ code: 'ZENY_MARKER_NOT_ONE_TO_ONE', zenyId: e.zenyId, count: markers.get(e.zenyId) || 0 });
+  const prov = m.outputs.find((o) => o.kind === 'inline-zeny-provenance');
+  const provRows = prov ? fs.readFileSync(path.join(out, prov.rel), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  const provIds = new Set(provRows.map((r) => r.zenyId));
+  if (provRows.length !== m.edits.length || provIds.size !== provRows.length || m.edits.some((e) => !provIds.has(e.zenyId))) failures.push({ code: 'PROVENANCE_NOT_ONE_TO_ONE', rows: provRows.length, edits: m.edits.length });
+  return { zenyRows, itemRows, preservedRowsInEditedFiles: preservedRows, sourceRowsInEditedFiles: sourceRows };
 }
 
 export function restore({ manifestPath, target, execute = false }) {
@@ -345,6 +507,13 @@ export function restore({ manifestPath, target, execute = false }) {
       conflicts.push({ code: 'TARGET_MODIFIED_AFTER_EMIT', rel: relInTarget, editLinesChanged: changed.slice(0, 50), editLinesChangedCount: changed.length });
       continue;
     }
+    if ((m.format ?? 'sidecar') === 'inline') {
+      const restored = revertInline(text, m.edits.filter((x) => x.file === c.sourceRel));
+      const want = m.source.files.find((s) => s.rel === c.sourceRel).sha256;
+      if (sha256(Buffer.from(restored, 'utf8')) !== want) { conflicts.push({ code: 'RESTORED_HASH_MISMATCH', rel: relInTarget }); continue; }
+      actions.push({ op: 'rewrite', path: p, text: restored, sha256: want });
+      continue;
+    }
     const raw = text.split('\n');
     for (const e of m.edits.filter((x) => x.file === c.sourceRel)) {
       const cr = raw[e.line - 1].endsWith('\r') ? '\r' : '';
@@ -356,8 +525,8 @@ export function restore({ manifestPath, target, execute = false }) {
     actions.push({ op: 'rewrite', path: p, text: restored, sha256: want });
   }
   const z = m.outputs.find((o) => o.kind === 'zeny-drop-list');
-  const zp = path.join(tgt, z.rel.slice(CANDIDATE_DIR.length + 1));
-  if (fs.existsSync(zp)) {
+  const zp = z ? path.join(tgt, z.rel.slice(CANDIDATE_DIR.length + 1)) : null;
+  if (zp && fs.existsSync(zp)) {
     if (sha256(fs.readFileSync(zp)) !== z.sha256) conflicts.push({ code: 'TARGET_MODIFIED_AFTER_EMIT', rel: z.rel });
     else actions.push({ op: 'delete', path: zp });
   }

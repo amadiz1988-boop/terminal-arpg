@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildPlan, emit, verifyOutput, restore } from './mob-zeny-drop/engine.mjs';
+import { buildPlan, emit, verifyOutput, restore, DEFAULT_FORMAT } from './mob-zeny-drop/engine.mjs';
+import { parseYamlSubset, get } from './mob-zeny-drop/rathena-yaml.mjs';
 import { sha256 } from './mob-zeny-drop/effective-db.mjs';
 
 const ITEM_HEAD = 'Header:\n  Type: ITEM_DB\n  Version: 3\n';
@@ -46,7 +47,8 @@ const MOBS = MOB_HEAD + '\nBody:\n'
   + mob(1004, 'EXCEPTIONS', drop('NoSell_Box', 23) + drop('Sell_Zero', 500) + drop('Override_Target', 300) + drop('Import_Weight_Only', 300) + drop('Import_NoSell', 300) + drop('Oridecon_Stone', 135) + drop('Elunium', 10) + drop('Weird_Type', 300) + drop('Missing_Item', 300) + drop('Ghost_Card', 1))
   + mob(1005, 'RATE_ZERO', drop('Jellopy', 0) + drop('Jellopy', 50) + drop('Delay_Item', 40), '    Class: Boss\n')
   + mob(1006, 'TREASURE_BOX', drop('Jellopy', 9000) + drop('Import_Sell_Only', 300), '    RaceGroups:\n      Treasure: true\n')
-  + mob(1007, 'PET_SHADOW', drop('Pet_Armor', 99) + drop('Pet_Armor', 100) + drop('Shadow_Gear', 99) + drop('Shadow_Gear', 101));
+  + mob(1007, 'PET_SHADOW', drop('Pet_Armor', 99) + drop('Pet_Armor', 100) + drop('Shadow_Gear', 99) + drop('Shadow_Gear', 101))
+  + mob(1008, 'ITEM_ONLY_FIELDS', drop('Jellopy', 300, '        StealProtected: true\n') + drop('Guard', 200, '        RandomOptionGroup: Group_X\n') + drop('Poring_Card', 5, '        StealProtected: true\n'));
 
 const IMPORT_ITEMS = ITEM_HEAD + '\nBody:\n  - Id: 914\n    Buy: 100\n    Sell: 80\n  - Id: 915\n    Weight: 5\n  - Id: 916\n    Trade:\n      NoSell: true\n  - Id: 919\n    Sell: 30\n';
 
@@ -195,14 +197,14 @@ test('unparseable or inconsistent data blocks the run', () => {
   });
 });
 
-test('dry-run and emit leave the source untouched; rerun is idempotent; restore is exact', () => withTree({}, (root, scratch) => {
+test('sidecar (Design A fallback): dry-run and emit leave the source untouched; rerun is idempotent; restore is exact', () => withTree({}, (root, scratch) => {
   const before = hashTree(root);
-  const plan = buildPlan({ root, sampleMobs: [] });
+  const plan = buildPlan({ root, sampleMobs: [], format: 'sidecar' });
   assert.deepEqual(hashTree(root), before);
   const out = path.join(scratch, 'run');
   assert.equal(emit(plan, out).result, 'EMITTED');
   assert.deepEqual(hashTree(root), before);
-  const again = buildPlan({ root, sampleMobs: [] });
+  const again = buildPlan({ root, sampleMobs: [], format: 'sidecar' });
   assert.equal(again.planSha256, plan.planSha256);
   assert.equal(emit(again, out).result, 'UP_TO_DATE');
   const zenyFile = path.join(out, 'rathena/db/re/mob_zeny_drop.yml');
@@ -223,9 +225,9 @@ test('dry-run and emit leave the source untouched; rerun is idempotent; restore 
   assert.equal(fs.existsSync(zenyFile), false);
 }));
 
-test('later edits are detected and never overwritten', () => withTree({}, (root, scratch) => {
+test('sidecar: later edits are detected and never overwritten', () => withTree({}, (root, scratch) => {
   const out = path.join(scratch, 'run');
-  emit(buildPlan({ root, sampleMobs: [] }), out);
+  emit(buildPlan({ root, sampleMobs: [], format: 'sidecar' }), out);
   const candidate = path.join(out, 'rathena/db/re/mob_db.yml');
   const tampered = fs.readFileSync(candidate, 'utf8').replace('Rate: 0 # CI824-ZENY CI824-1002-0', 'Rate: 1 # CI824-ZENY CI824-1002-0');
   fs.writeFileSync(candidate, tampered);
@@ -233,13 +235,13 @@ test('later edits are detected and never overwritten', () => withTree({}, (root,
   assert.equal(r.result, 'CONFLICT');
   assert.equal(fs.readFileSync(candidate, 'utf8'), tampered);
   assert.equal(verifyOutput(out).result, 'FAIL');
-  assert.throws(() => emit(buildPlan({ root, sampleMobs: [] }), out), /OUTPUT_MODIFIED_AFTER_EMIT/);
+  assert.throws(() => emit(buildPlan({ root, sampleMobs: [], format: 'sidecar' }), out), /OUTPUT_MODIFIED_AFTER_EMIT/);
   fs.appendFileSync(path.join(root, 'db/re/item_db.yml'), '\n');
-  assert.throws(() => emit(buildPlan({ root, sampleMobs: [] }), out), /OUTPUT_EXISTS_FOR_DIFFERENT_PLAN/);
+  assert.throws(() => emit(buildPlan({ root, sampleMobs: [], format: 'sidecar' }), out), /OUTPUT_EXISTS_FOR_DIFFERENT_PLAN/);
 }));
 
-test('full before/after comparison: only converted Rate lines change, 1:1 with Zeny entries', () => withTree({}, (root, scratch) => {
-  const plan = buildPlan({ root, sampleMobs: [] });
+test('sidecar: full before/after comparison: only converted Rate lines change, 1:1 with Zeny entries', () => withTree({}, (root, scratch) => {
+  const plan = buildPlan({ root, sampleMobs: [], format: 'sidecar' });
   const out = path.join(scratch, 'run');
   emit(plan, out);
   const v = verifyOutput(out);
@@ -250,6 +252,92 @@ test('full before/after comparison: only converted Rate lines change, 1:1 with Z
   const changed = a.map((l, i) => (l !== b[i] ? i + 1 : 0)).filter(Boolean);
   assert.deepEqual(changed, plan.edits.map((e) => e.line).sort((x, y) => x - y));
   for (const d of plan.decisions) if (d.decision === 'RETAIN' && d.rate !== null) assert.ok(!plan.edits.some((e) => e.key === d.key));
+}));
+
+// ---- Design B (inline, default) ----
+const dropsOf = (text) => {
+  const rows = new Map();
+  for (const m of get(parseYamlSubset(text, 'x').root, 'Body').items) (get(m, 'Drops')?.items ?? []).forEach((d, i) => rows.set(get(m, 'Id').value + ':' + i, Object.fromEntries([...d.entries].map(([k, v]) => [k, v.value]))));
+  return rows;
+};
+
+test('inline is the default format and rules 1.1.0 decisions are unchanged by format', () => withTree({}, (root) => {
+  assert.equal(DEFAULT_FORMAT, 'inline');
+  const a = buildPlan({ root, sampleMobs: [] }), b = buildPlan({ root, sampleMobs: [], format: 'sidecar' });
+  assert.equal(a.format, 'inline');
+  assert.deepEqual(a.decisions.map((d) => [d.key, d.decision, d.reasons]), b.decisions.map((d) => [d.key, d.decision, d.reasons]));
+  assert.deepEqual(a.zeny, b.zeny);
+  assert.notEqual(a.planSha256, b.planSha256);
+  assert.throws(() => buildPlan({ root, format: 'other' }), /FORMAT_UNKNOWN/);
+}));
+
+test('inline: every converted row becomes { Zeny, Rate, SourceItem }; preserved rows are untouched; 1:1', () => withTree({}, (root, scratch) => {
+  const plan = buildPlan({ root, sampleMobs: [] });
+  const out = path.join(scratch, 'run');
+  assert.equal(emit(plan, out).result, 'EMITTED');
+  const v = verifyOutput(out);
+  assert.equal(v.result, 'PASS', JSON.stringify(v.failures));
+  assert.equal(v.zenyRows, plan.zeny.length);
+  assert.ok(!fs.existsSync(path.join(out, 'rathena/db/re/mob_zeny_drop.yml')));
+  const src = dropsOf(fs.readFileSync(path.join(root, 'db/re/mob_db.yml'), 'utf8'));
+  const cand = dropsOf(fs.readFileSync(path.join(out, 'rathena/db/re/mob_db.yml'), 'utf8'));
+  assert.equal(cand.size, src.size);
+  const conv = new Map(plan.edits.map((e) => [e.key, e]));
+  for (const [k, s] of src) {
+    const c = cand.get(k), e = conv.get(k);
+    if (e) assert.deepEqual(c, { Zeny: String(e.amount), Rate: s.Rate, SourceItem: s.Item, ...(s.Index !== undefined ? { Index: s.Index } : {}) });
+    else assert.deepEqual(c, s);
+  }
+  // Poring: duplicate Red_Potion rows stay two independent Zeny rows with their own rates.
+  assert.deepEqual([cand.get('1002:2'), cand.get('1002:3')], [{ Zeny: '5', Rate: '1000', SourceItem: 'Red_Potion' }, { Zeny: '5', Rate: '150', SourceItem: 'Red_Potion' }]);
+  assert.deepEqual(cand.get('1002:4'), src.get('1002:4')); // card row unchanged
+  const prov = fs.readFileSync(path.join(out, 'inline-zeny-provenance.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(prov.length, plan.zeny.length);
+  assert.equal(new Set(prov.map((p) => p.zenyId)).size, prov.length);
+}));
+
+test('inline: item-only fields are dropped from converted rows and kept in provenance; cards keep them', () => withTree({}, (root, scratch) => {
+  const out = path.join(scratch, 'run');
+  emit(buildPlan({ root, sampleMobs: [] }), out);
+  const cand = dropsOf(fs.readFileSync(path.join(out, 'rathena/db/re/mob_db.yml'), 'utf8'));
+  assert.deepEqual(cand.get('1008:0'), { Zeny: '3', Rate: '300', SourceItem: 'Jellopy' });
+  assert.deepEqual(cand.get('1008:1'), { Zeny: '50', Rate: '200', SourceItem: 'Guard' });
+  assert.deepEqual(cand.get('1008:2'), { Item: 'Poring_Card', StealProtected: 'true', Rate: '5' });
+  const prov = Object.fromEntries(fs.readFileSync(path.join(out, 'inline-zeny-provenance.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((p) => [p.mobId + ':' + p.position, p]));
+  assert.equal(prov['1008:0'].sourceStealProtected, true);
+  assert.equal(prov['1008:1'].sourceRandomOptionGroup, 'Group_X');
+}));
+
+test('inline: rerun is idempotent, restore is exact, tampering and re-feeding are refused', () => withTree({}, (root, scratch) => {
+  const before = hashTree(root);
+  const out = path.join(scratch, 'run');
+  emit(buildPlan({ root, sampleMobs: [] }), out);
+  assert.deepEqual(hashTree(root), before);
+  assert.equal(emit(buildPlan({ root, sampleMobs: [] }), out).result, 'UP_TO_DATE');
+  const candidate = path.join(out, 'rathena/db/re/mob_db.yml');
+  const conv = makeTree({ 'db/re/mob_db.yml': fs.readFileSync(candidate, 'utf8') });
+  try { assert.ok(buildPlan({ root: conv, sampleMobs: [] }).blockers.some((b) => b.code === 'INPUT_ALREADY_CONVERTED')); }
+  finally { fs.rmSync(conv, { recursive: true, force: true }); }
+  const manifest = path.join(out, 'manifest.json');
+  assert.equal(restore({ manifestPath: manifest }).result, 'DRY_RUN');
+  const good = fs.readFileSync(candidate, 'utf8');
+  fs.writeFileSync(candidate, good.replace('Zeny: 5 # CI824-ZENY CI824-1002-2', 'Zeny: 6 # CI824-ZENY CI824-1002-2'));
+  assert.equal(verifyOutput(out).result, 'FAIL');
+  assert.equal(restore({ manifestPath: manifest, execute: true }).result, 'CONFLICT');
+  fs.writeFileSync(candidate, good);
+  assert.equal(restore({ manifestPath: manifest, execute: true }).result, 'RESTORED');
+  assert.equal(sha256(fs.readFileSync(candidate)), before['db/re/mob_db.yml']);
+}));
+
+test('inline: CRLF source keeps CRLF on every rewritten line and restores byte-exact', () => withTree({ 'db/re/mob_db.yml': MOBS.replaceAll('\n', '\r\n') }, (root, scratch) => {
+  const before = hashTree(root);
+  const out = path.join(scratch, 'run');
+  emit(buildPlan({ root, sampleMobs: [] }), out);
+  const text = fs.readFileSync(path.join(out, 'rathena/db/re/mob_db.yml'), 'utf8');
+  assert.equal(text.split('\n').slice(0, -1).every((l) => l.endsWith('\r')), true);
+  assert.equal(verifyOutput(out).result, 'PASS');
+  assert.equal(restore({ manifestPath: path.join(out, 'manifest.json'), execute: true }).result, 'RESTORED');
+  assert.equal(sha256(fs.readFileSync(path.join(out, 'rathena/db/re/mob_db.yml'))), before['db/re/mob_db.yml']);
 }));
 
 const NATIVE = 'C:/Users/Administrator/source/ghost-island-rathena';
@@ -268,6 +356,16 @@ test('real dataset regression: Poring and Mimic', { skip: !fs.existsSync(NATIVE 
     assert.ok(m.Old_Blue_Box.reasons.includes('NO_SELL'));
     const out = path.join(scratch, 'run');
     emit(plan, out);
-    assert.equal(verifyOutput(out).result, 'PASS');
+    const v = verifyOutput(out);
+    assert.equal(v.result, 'PASS', JSON.stringify(v.failures));
+    assert.equal(v.zenyRows, plan.stats.converted);
+    assert.equal(v.zenyRows + v.preservedRowsInEditedFiles, plan.stats.dropEntriesScanned);
+    const cand = dropsOf(fs.readFileSync(path.join(out, 'rathena/db/re/mob_db.yml'), 'utf8'));
+    assert.deepEqual(cand.get('1002:3'), { Zeny: '7', Index: '3', Rate: '1000', SourceItem: 'Apple' });
+    assert.deepEqual(cand.get('1002:5'), { Zeny: '7', Index: '5', Rate: '150', SourceItem: 'Apple' });
+    assert.deepEqual(cand.get('1002:7'), { Item: 'Poring_Card', Index: '7', Rate: '20', StealProtected: 'true' });
+    const mimic = [...cand].filter(([k]) => k.startsWith('1191:')).map(([, r]) => r);
+    assert.deepEqual(mimic.filter((r) => 'Zeny' in r), [{ Zeny: '750', Rate: '500', SourceItem: 'Light_Granule' }]);
+    assert.deepEqual(mimic.filter((r) => 'Item' in r).map((r) => r.Item), ['Old_Violet_Box', 'Old_Blue_Box', 'Booby_Trap', 'Rosary_', 'Elunium_Stone', 'Mimic_Card']);
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 });

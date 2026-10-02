@@ -1,11 +1,35 @@
 # CI-824 怪物掉落轉 Zeny 批次工具
 
-狀態：工具、規則、測試與隔離輸出完成。遊戲尚未支援金錢掉落；工具產出的候選資料
-目前不能放進正在執行的 rAthena。
+狀態：工具、規則、測試與隔離輸出完成。預設輸出格式為 Design B（inline），只能由 G8L-105
+Design B 原生版本載入；canonical 2c111748 與目前 Production 都不能載入。
 
     APPLICABLE_TO_CURRENT_NATIVE = NO
-    NATIVE_RUNTIME_SUPPORT = NOT_IMPLEMENTED
+    DEFAULT_FORMAT = inline（Design B，Project Control 2026-10-03 選定）
+    FALLBACK_FORMAT = sidecar（Design A，--format sidecar）
+    NATIVE_RUNTIME_SUPPORT = DESIGN_B_SOURCE_CANDIDATE（未部署）
     PRODUCTION_TOUCHED = NO
+
+## Design B inline 格式（預設）
+
+規則 1.1.0 的轉換與保留判定不變，格式只影響輸出方式。每一筆轉換的普通掉落直接改寫成：
+
+    - Zeny: <有效售價> # CI824-ZENY CI824-<怪物ID>-<來源位置>
+      Index: <原 Index，有才保留>
+      Rate: <原 Rate>
+      SourceItem: <原道具 AegisName>
+
+- 一列掉落仍是一次抽獎、一個結果。保留的列（卡片、NoSell、售價 0、精煉材料、Rate < 100 的
+  Weapon／Armor／PetArmor／ShadowGear）原樣不動。
+- SourceItem 為必填，只在伺服器載入時解析，用來沿用來源道具的倍率分類與 mob_item_ratio；
+  擊殺時不查表、不查價。
+- StealProtected、RandomOptionGroup 只屬於道具列；轉換列移除這兩行，原值寫入 provenance。
+- 不產生 mob_zeny_drop.yml。輸出改為 inline-zeny-provenance.jsonl，逐列對應怪物、來源位置、
+  來源道具、原 Rate、售價與輸出行號，執行期不讀取。
+- verify 以 manifest 逐區塊重建候選檔並逐位元比對，再解析前後兩份 mob_db 逐列比對：
+  轉換列一對一、保留列完全相同、不得出現同時有 Item 與 Zeny 或兩者皆無的列。
+- restore 以 manifest 反向套用區塊，結果須等於來源雜湊；CRLF 依原檔保留。
+
+舊的 sidecar 輸出（manifest 沒有 format 欄位）仍以 sidecar 規則驗證。
 
 ## 檔案
 

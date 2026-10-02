@@ -182,6 +182,7 @@ function parseDropList(listNode, max, slots, mob, file, listName, entries, prob)
     const e = { mobId: mob.id, list: listName, position: p, file: file.rel, line: node.line, status: 'PENDING' };
     entries.push(e);
     if (node.kind !== 'map') { e.status = 'INVALID'; prob('DROP_ENTRY_NOT_MAP', listName + '#' + p); return false; }
+    e.keyLines = Object.fromEntries([...node.entries].map(([k, v]) => [k, v.line]));
     for (const d of node.duplicates) { e.status = 'INVALID'; prob('DUPLICATE_KEY', listName + '#' + p + '.' + d.key); }
     for (const k of node.entries.keys()) if (!['Item', 'Rate', 'StealProtected', 'RandomOptionGroup', 'Index'].includes(k)) { e.status = 'INVALID'; prob('DROP_UNKNOWN_FIELD', listName + '#' + p + '.' + k); }
     let slot;
