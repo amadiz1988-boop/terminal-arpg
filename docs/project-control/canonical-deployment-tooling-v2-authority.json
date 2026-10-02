@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "8f458a49c832350d01ae29ac3aeab26acec87381",
+  "tooling_sha": "a22708159982b36b9b79df6cff7b1bbfeab8e715",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -208,7 +208,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "executor_fingerprint": "E63CDF0A32B9E07451F69FD5E948590A8AAA8264B6B7C9EBC2B1CE48F00765D6",
+  "executor_fingerprint": "9FA04CFF50A9E63F583CBB477E7CDC71D6C8A91C8D43247C56B117F6D4288FA3",
   "updated_at": "2026-10-01T06:58:54.692283+00:00",
   "historical_verifiers_retained": true,
   "source_validation_history": [
@@ -472,5 +472,64 @@
       "production_mutated": false,
       "executor_file_count": 48
     }
+  },
+  "g95_tooling_adoption": {
+    "schema_version": "krm-g95-sealed-bridge-tooling-adoption-v1",
+    "status": "ACTIVE",
+    "tuple": {
+      "transaction_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+      "owner_task_id": "01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4",
+      "lease_id": "9993d00e-1805-4b84-809a-00bc77655ddc",
+      "fence": 17
+    },
+    "deployment_root": "C:/Users/Administrator/ghost-island-production/ro-stack",
+    "open_drift": {
+      "production_drift": "OPEN",
+      "drift_reason": "KRM_WEB_ONLY_PENDING"
+    },
+    "allowed_writes": [
+      "acceptance.json",
+      "terminal.intent.json",
+      "final-receipt.json",
+      "journal.json",
+      "closed.json",
+      "lease-released.json",
+      ".local/ro-stack/production-deployment-state.json",
+      ".local/ro-stack/krm-successor.pending.json",
+      ".local/ro-stack/production-deployment-lease/lease.json"
+    ],
+    "release_manifest_digest": "DDDFE78ACD2C92489B0CD05956108D0BECEA3E497490789C63F6D154A6A68570",
+    "bridge": {
+      "path": ".local/ro-stack/krm-transactions/G95_V2_GLASS_20261001T080312Z_e1f91d02/post-reboot-reconciliation.json",
+      "sha256": "AA5CEB4C1FD1D21ECBD2DD4D771838A557256EA3E595C66945D7BB0DA1BC9B31"
+    },
+    "deploy_receipt": {
+      "path": ".local/ro-stack/dashboard/deploy-receipts/manifest-dd09d6a542ab4ebbbdcfc4de42f58a6d/deploy-receipt.json",
+      "sha256": "480400CBBDCBB73FD97A0887C62D66589B86AF0764596DD4DA5164E48F6C64E3"
+    },
+    "anchors": {
+      "admission_sha256": "8B4F71352CFF001A8D227B0123D354BF695EAC1706D5E8DC3E64A07BA91800FE",
+      "manifest_sha256": "DC6197C3E4CE586B9771679E067ACC7E6E9A6E80DD5EA92C60681B08BABA0D46",
+      "journal_sha256": "2669231240D45A1C92C2A5F4829DFAB6613228E7D281C8CB50DA6A19E011B395",
+      "lease_sha256": "B5B1CB414BE8FC09E9C83D42F45143BA0A2FE77673999F4421E208D0C7BF0AFA",
+      "pending_sha256": "36185362FD88DD90433BE971E2BC3426E2F0D0D0F5EFDB255C26168ED2D35F75",
+      "production_state_sha256": "266109BC5647B44F9D670B1C08C1E6B529DD93E71D2898EC1C54DA0E4CB904C1"
+    },
+    "producer": {
+      "tooling_sha": "8f458a49c832350d01ae29ac3aeab26acec87381",
+      "fingerprint": "E63CDF0A32B9E07451F69FD5E948590A8AAA8264B6B7C9EBC2B1CE48F00765D6",
+      "authority_sha": "f6025b7ccc6a881c8bb51746ae06247e671343a9",
+      "authority_file_sha256": "D90886871296B51F101F033793CBE489FB56FF4CBC568361D0C9F3698FC42DAB",
+      "continuation_sha256": "7472E9A05B43D37F7E5393D9E8A99988C2A9FE88539A953282DAF0311F844186"
+    },
+    "verifier": {
+      "tooling_sha": "a22708159982b36b9b79df6cff7b1bbfeab8e715",
+      "fingerprint": "9FA04CFF50A9E63F583CBB477E7CDC71D6C8A91C8D43247C56B117F6D4288FA3"
+    },
+    "allowed_actions": [
+      "health",
+      "acceptance",
+      "finalize"
+    ]
   }
 }
