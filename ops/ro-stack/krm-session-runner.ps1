@@ -55,6 +55,12 @@ if($Action -eq 'launch'){
   if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $d.windows_sid){throw 'RUNNER_PRINCIPAL_CHANGED'}
   if([IO.Path]::GetFullPath($d.node_path) -ne [IO.Path]::GetFullPath((Get-Command node.exe -ErrorAction Stop).Source)){throw 'RUNNER_NODE_PATH_NOT_REGISTERED'}
   if([IO.Path]::GetFullPath($d.executor_path) -ne [IO.Path]::GetFullPath((Join-Path $d.source_root 'ops/ro-stack/krm-release-executor.mjs'))){throw 'RUNNER_EXECUTOR_PATH'}
+  $dep=$d.runtime_dependency
+  if($dep.module_name -ne 'acorn' -or -not [IO.Path]::IsPathRooted($dep.node_path) -or $dep.node_path -match '[;\r\n]'){throw 'RUNNER_DEPENDENCY_PATH'}
+  $packageRoot=[IO.Path]::GetFullPath((Join-Path $dep.node_path 'acorn'))
+  if([IO.Path]::GetFullPath($dep.package_path) -ne (Join-Path $packageRoot 'package.json') -or -not [IO.Path]::GetFullPath($dep.entry_path).StartsWith($packageRoot+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'RUNNER_DEPENDENCY_PATH'}
+  if((Get-FileHash -LiteralPath $dep.package_path -Algorithm SHA256).Hash -ne $dep.package_sha256 -or (Get-FileHash -LiteralPath $dep.entry_path -Algorithm SHA256).Hash -ne $dep.entry_sha256){throw 'RUNNER_DEPENDENCY_CHANGED'}
+  $env:NODE_PATH=$dep.node_path
   $arguments=(Quote-Argument $d.executor_path)+' --action accelerator-runner-worker --descriptor '+(Quote-Argument $Descriptor)+' --descriptor-sha256 '+$hash
   $worker=Start-Process -FilePath $d.node_path -ArgumentList $arguments -WorkingDirectory $d.source_root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $d.run_directory 'scheduler-worker.stdout.log') -RedirectStandardError (Join-Path $d.run_directory 'scheduler-worker.stderr.log')
   $worker.WaitForExit()

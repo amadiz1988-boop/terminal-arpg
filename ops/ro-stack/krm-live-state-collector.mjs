@@ -4,7 +4,7 @@ import path from 'node:path';
 import {bytesHash,dataHash,safePath,same} from './krm-release-data.mjs';
 import {STATE,transactionPath} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
-import {runnerStatus} from './krm-session-runner.mjs';
+import {runnerStatus,discoverSessionRuns,DEFAULT_RUNNER_ROOT} from './krm-session-runner.mjs';
 import {terminalPrefixIndex,profileValidation} from './krm-accelerator-evidence.mjs';
 import {currentDashboardOwnership} from './krm-web-only-executor.mjs';
 const PRODUCTION='C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -49,7 +49,8 @@ export function canonicalPhaseResume({root,transactionId,journal,finalReceiptVer
     LAST_GOOD:ids[first-1]??'NONE',CURRENT:ids[first]??'COMPLETE',FIRST_BROKEN_TRANSITION:ids[first]??'NONE',
     REUSE_PHASES:ids.slice(0,first),RERUN_PHASES:ids.slice(first),error,production_touched:false};
 }
-export function deploymentMonitor(root,{runDirectories=[],now=new Date().toISOString()}={}){
+export function deploymentMonitor(root,{runDirectories,runnerRoot=DEFAULT_RUNNER_ROOT,now=new Date().toISOString()}={}){
+  runDirectories??=discoverSessionRuns(runnerRoot);
   const state=file(root,STATE),lease=file(root,KRM_LEASE),pending=file(root,KRM_PENDING);
   const s=state.value,tx=pending.value?.transaction_id??lease.value?.transaction_id??s?.current_deploy_id;
   const td=typeof tx==='string'?transactionPath(root,tx):null,rel=n=>path.relative(root,path.join(td,n)).replaceAll('\\','/');
@@ -83,10 +84,10 @@ function payloadObservation(root,monitor){
   if(receipt.admission?.path){const admission=file(root,receipt.admission.path);check(admission.sha256===receipt.admission.sha256,'COLLECTOR_ADMISSION_CHANGED');
     rows.push(...(admission.value?.baseline?.native??[]),...(admission.value?.baseline?.config??[]),...(admission.value?.baseline?.absent??[]));}
   const seen=new Map();for(const r of rows){const p=safePath(r.path),absolute=guardedPath(root,p);
-    const actual=fs.existsSync(absolute)?bytesHash(fs.readFileSync(absolute)):null;check(actual===(r.sha256??null),'COLLECTOR_PAYLOAD_CHANGED:'+p);seen.set(p,actual);}
+    const actual=fs.existsSync(absolute)?bytesHash(fs.readFileSync(absolute)):null;check(actual===(r.sha256?.toUpperCase()??null),'COLLECTOR_PAYLOAD_CHANGED:'+p);seen.set(p,actual);}
   return {manifest:evidence(manifest),inventory:[...seen].sort(([a],[b])=>a.localeCompare(b)).map(([path,sha256])=>({path,sha256})),receipt};
 }
-export async function collectDeploymentState({root,fixtureRoot,runtimeReader,runDirectories=[]}){
+export async function collectDeploymentState({root,fixtureRoot,runtimeReader,runDirectories}){
   const fixture=fixtureRoot!==undefined;
   check(fixture?path.resolve(root)===path.resolve(fixtureRoot)&&path.resolve(root).toLowerCase()!==path.resolve(PRODUCTION).toLowerCase():path.resolve(root).toLowerCase()===path.resolve(PRODUCTION).toLowerCase(),'COLLECTOR_ROOT');
   check(!runtimeReader||fixture,'COLLECTOR_FIXTURE_INJECTION_ONLY');

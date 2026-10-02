@@ -2,12 +2,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
+import {createRequire} from 'node:module';
 import {bytesHash,dataHash,fixedExecutorIdentity,same} from './krm-release-data.mjs';
 import {AUTHORITY_PATH,AUTHORITY_REF,REPOSITORY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
 import {materializationIdentity} from './krm-accelerator-evidence.mjs';
 const check=(v,c)=>{if(!v)throw Error(c);};
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const hash=p=>bytesHash(fs.readFileSync(p));
+const require=createRequire(import.meta.url);
+export const DEFAULT_RUNNER_ROOT='C:/Users/Administrator/.local/ghost-island-deployment-runs';
+export function discoverSessionRuns(outputRoot=DEFAULT_RUNNER_ROOT){
+  safeOutput(outputRoot);if(!fs.existsSync(outputRoot))return [];
+  const claims=fs.readdirSync(outputRoot).filter(p=>/^execution-[A-F0-9]{64}\.json$/.test(p));check(claims.length<=256,'RUNNER_INDEX_BOUND');
+  return claims.map(p=>{const c=read(path.join(outputRoot,p));check(/^[a-f0-9-]{36}$/.test(c.run_id)&&path.resolve(c.run_directory)===path.resolve(outputRoot,c.run_id),'RUNNER_INDEX_PATH');
+    safeOutput(c.run_directory);check(hash(path.join(c.run_directory,'descriptor.json'))===c.descriptor_sha256,'RUNNER_INDEX_DESCRIPTOR_CHANGED');return c.run_directory;});
+}
+export function verifyRunnerDependency(d){
+  check(d?.module_name==='acorn'&&path.isAbsolute(d.node_path)&&!forbiddenRoot(d.node_path),'RUNNER_DEPENDENCY_PATH');
+  const packageRoot=path.join(d.node_path,'acorn'),packagePath=path.join(packageRoot,'package.json');
+  check(path.resolve(d.package_path)===packagePath&&hash(packagePath)===d.package_sha256,'RUNNER_DEPENDENCY_PACKAGE_CHANGED');
+  const p=read(packagePath);
+  check(p.name==='acorn'&&path.resolve(packageRoot,p.main)===path.resolve(d.entry_path)&&path.resolve(d.entry_path).startsWith(packageRoot+path.sep)&&hash(d.entry_path)===d.entry_sha256,'RUNNER_DEPENDENCY_CHANGED');
+  safeOutput(d.node_path);return d;
+}
+function runnerDependency(){
+  const entry=require.resolve('acorn');let p=path.dirname(entry);
+  while(!fs.existsSync(path.join(p,'package.json'))){const parent=path.dirname(p);check(parent!==p,'RUNNER_DEPENDENCY_PACKAGE');p=parent;}
+  return verifyRunnerDependency({module_name:'acorn',node_path:path.dirname(p),entry_path:entry,entry_sha256:hash(entry),package_path:path.join(p,'package.json'),package_sha256:hash(path.join(p,'package.json'))});
+}
 const write=(p,v,exclusive=false)=>{const b=JSON.stringify(v,null,2)+'\n';if(exclusive){const fd=fs.openSync(p,'wx');try{fs.writeFileSync(fd,b);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}else{const tmp=p+'.'+randomUUID()+'.tmp';write(tmp,v,true);fs.renameSync(tmp,p);}};
 const git=(root,args)=>execFileSync('git',args,{cwd:root,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']});
 const forbiddenRoot=root=>path.resolve(root).toLowerCase().startsWith(path.resolve('C:/Users/Administrator/ghost-island-production').toLowerCase());
@@ -56,7 +78,7 @@ function runnerObservation(runDirectory,{now=Date.now(),liveness=exactProcessSta
   return {status:state==='DEAD'?'INTERRUPTED':state==='LIVE'&&fresh?'RUNNING':'UNKNOWN',run_id:d.run_id,
     liveness:state,claim,heartbeat,recovery_required:state==='DEAD',product_success:false};
 }
-export function prepareSessionRun({sourceRoot,outputRoot,sourceSha,authoritySha,task={action:'certification',delay_ms:0},timeoutSeconds=120}){
+export function prepareSessionRun({sourceRoot,outputRoot=DEFAULT_RUNNER_ROOT,sourceSha,authoritySha,task={action:'certification',delay_ms:0},timeoutSeconds=120}){
   safeOutput(outputRoot);
   validateRunnerTask(task);
   check(Number.isInteger(timeoutSeconds)&&timeoutSeconds>=10&&timeoutSeconds<=3600,'RUNNER_TIMEOUT');
@@ -78,7 +100,7 @@ export function prepareSessionRun({sourceRoot,outputRoot,sourceSha,authoritySha,
     authority_sha:authoritySha,authority_blob_sha256:bytesHash(authorityBytes),executor_fingerprint:executor.sha256,executor_files:executor.files,materialization_identity:materialization.execution_identity,
     node_path:process.execPath,node_sha256:hash(process.execPath),executor_path:path.join(sourceRoot,'ops/ro-stack/krm-release-executor.mjs'),
     runner_script_sha256:hash(path.join(sourceRoot,'ops/ro-stack/krm-session-runner.ps1')),windows_sid:sid,
-    task,timeout_seconds:timeoutSeconds,run_directory:runDirectory,execution_claim:claim,identity_role:task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY',production_mutation_authorized:task.action==='canonical-operation'};
+    runtime_dependency:runnerDependency(),task,timeout_seconds:timeoutSeconds,run_directory:runDirectory,execution_claim:claim,identity_role:task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY',production_mutation_authorized:task.action==='canonical-operation'};
   const descriptor=path.join(runDirectory,'descriptor.json');write(descriptor,d,true);
   write(claim,{run_id:runId,descriptor_sha256:hash(descriptor),run_directory:runDirectory},true);
   return {descriptor,sha256:hash(descriptor),run_id:runId,run_directory:runDirectory};
@@ -92,6 +114,7 @@ export async function sessionRunnerWorker({descriptor,descriptorSha256}){
   check(hash(descriptor)===descriptorSha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');const d=read(descriptor);
   check(d.schema_version==='krm-session-runner-v1'&&d.production_mutation_authorized===(d.task.action==='canonical-operation')&&d.identity_role===(d.task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY'),'RUNNER_SCHEMA');
   validateRunnerTask(d.task);canonicalTask(d.task);
+  verifyRunnerDependency(d.runtime_dependency);check(path.resolve(require.resolve('acorn'))===path.resolve(d.runtime_dependency.entry_path),'RUNNER_DEPENDENCY_RESOLUTION_CHANGED');
   check(path.resolve(descriptor)===path.join(d.run_directory,'descriptor.json')&&!forbiddenRoot(d.run_directory),'RUNNER_PATH');
   safeOutput(d.run_directory);
   check(hash(process.execPath)===d.node_sha256&&path.resolve(process.execPath)===path.resolve(d.node_path),'RUNNER_NODE_IDENTITY');

@@ -16,6 +16,7 @@ Invoke-Expression $quote.Extent.Text
 $current=[Security.Principal.WindowsIdentity]::GetCurrent()
 $hash='A'*64;$name='GhostIsland-KRM-fixture';$Descriptor='C:\fixture-runner\descriptor.json'
 $script:checks=0
+$originalNodePath=$env:NODE_PATH
 function Check($value,$label){if(-not $value){throw $label};$script:checks++}
 function Reject($body,$pattern){try{& $body}catch{Check ($_.Exception.Message -match $pattern) ('WRONG_ERROR '+$_.Exception.Message);return};throw ('ACCEPTED '+$pattern)}
 function Get-ExactTask {return $script:existing}
@@ -31,6 +32,7 @@ function Set-Content {param($LiteralPath,$Encoding,[switch]$NoNewline,[Parameter
 function Reset {
   $script:existing=$null;$script:badHash='NONE';$script:started=$null;$script:written=@{};$script:deleted=@();$script:cleanupFail=$false;$script:receiptPresent=$true
   $script:d=[pscustomobject]@{run_id='fixture';windows_sid=$current.User.Value;source_root='C:\fixture-runner';run_directory='C:\fixture-runner\run';timeout_seconds=60;runner_script_sha256=$hash;node_path='C:\fixture-runner\node.exe';node_sha256=$hash;executor_path='C:\fixture-runner\ops\ro-stack\krm-release-executor.mjs'}
+  $d|Add-Member NoteProperty runtime_dependency ([pscustomobject]@{module_name='acorn';node_path='C:\fixture-runner\node_modules';entry_path='C:\fixture-runner\node_modules\acorn\dist\acorn.js';entry_sha256=$hash;package_path='C:\fixture-runner\node_modules\acorn\package.json';package_sha256=$hash})
   $script:result=@{run_id='fixture';descriptor_sha256=$hash}
   $script:exec=[pscustomobject]@{Path='';WorkingDirectory='';Arguments=''}
   $actions=[pscustomobject]@{};$actions|Add-Member ScriptMethod Create {param($kind) if($kind -ne 0){throw 'ACTION_KIND'};return $script:exec}
@@ -63,8 +65,13 @@ Check ($null -eq $started -and $deleted.Count -eq 1) 'FAILED_PREFLIGHT_CLEANUP'
 Reset;$script:badHash=$d.node_path;Reject $worker 'RUNNER_NODE_CHANGED'
 Reset;$d.node_path='C:\fixture-runner\different.exe';Reject $worker 'RUNNER_NODE_PATH_NOT_REGISTERED'
 Reset;$d.executor_path='C:\fixture-runner\foreign.mjs';Reject $worker 'RUNNER_EXECUTOR_PATH'
+Reset;$script:badHash=$d.runtime_dependency.entry_path;Reject $worker 'RUNNER_DEPENDENCY_CHANGED'
+Check ($null -eq $started) 'DEPENDENCY_HASH_BLOCKS_BEFORE_PROCESS'
+Reset;$d.runtime_dependency.entry_path='C:\foreign\acorn.js';Reject $worker 'RUNNER_DEPENDENCY_PATH'
+Reset;$d.runtime_dependency.node_path='C:\fixture;foreign';Reject $worker 'RUNNER_DEPENDENCY_PATH'
 Reset;$script:receiptPresent=$false;Reject $worker 'RUNNER_FINAL_RECEIPT_ABSENT_OR_CHANGED'
 Reset;$script:result.run_id='other';Reject $worker 'RUNNER_FINAL_RECEIPT_ABSENT_OR_CHANGED'
 Reset;$script:cleanupFail=$true;& $worker|Out-Null
 Check (($written[(Join-Path $d.run_directory 'cleanup.json')]|ConvertFrom-Json).result -eq 'CLEANUP_FAILED') 'CLEANUP_FAILURE_REPORTED'
+$env:NODE_PATH=$originalNodePath
 Write-Output ('KRM_SESSION_RUNNER_FIXTURE_PASS checks='+$checks+' OS_MUTATION=NO')

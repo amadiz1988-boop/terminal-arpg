@@ -105,6 +105,10 @@ SCM 需要 service program 與安裝；S4U 對 network／encrypted files 有限�
 authority、node／script hashes、SID、bounded task、run-id 與 single-use execution claim。
 Product operation 還需原 canonical admission。adoption 前候選只接受 harmless
 SOURCE_CERTIFICATION_ONLY。Task Hidden／IgnoreNew，PowerShell hidden，輸出寫 artifacts。
+沿用既有 Acorn，descriptor 綁 entry／package.json hashes 與套件位置；wrapper
+先驗 bytes 再提供 NODE_PATH，worker 再驗 resolution，無須安裝。預設證據目錄為
+`C:/Users/Administrator/.local/ghost-island-deployment-runs`。Admin 監督只讀該目錄
+最多 256 份 execution claim，逐一驗 run-id／path／descriptor hash；異常拒絕。
 claim 保存 PID／start／path／hash、heartbeat 保存 stage；reconnect 讀 durable evidence。
 final result 綁 stdout／stderr hashes／exit code，EXITED 不代表 product success。
 timeout 只終止 own child並記 INTERRUPTED；wrapper finally 清除 own task registration。

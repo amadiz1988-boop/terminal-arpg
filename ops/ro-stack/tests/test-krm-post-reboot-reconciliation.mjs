@@ -1004,6 +1004,13 @@ function collectorFixture(t){
   return {root:r,runtime,read:()=>collectDeploymentState({root:r,fixtureRoot:r,runtimeReader:async()=>runtime})};
 }
 test('G104 live collector isolated fixture verifies all payload and current ownership without writes',async t=>{const f=collectorFixture(t),before=tree(f.root),r=await f.read();assert.equal(r.result,'PASS',JSON.stringify(r.errors));assert.deepEqual(tree(f.root),before);assert.equal(r.payload_unchanged,true);assert.equal(r.identities.database.hash_scope,'POST_REBOOT_SUPPLEMENTAL_OBSERVATION');});
+test('G104 collector compares lowercase historical baseline hashes by digest and rejects changed config',async t=>{
+  const f=collectorFixture(t),td=at(f.root,'.local/ro-stack/krm-transactions/COLLECTOR'),config=at(f.root,'config.txt');fs.writeFileSync(config,'config');
+  const admission=at(td,'admission.json');writeNew(admission,{baseline:{native:[],config:[{path:'config.txt',sha256:hash(config).toLowerCase()}],absent:[]}});
+  const receipt=at(td,'final-receipt.json'),r=read(receipt);r.admission=reference(f.root,admission);fs.writeFileSync(receipt,JSON.stringify(r));
+  for(const [file,key] of [[at(f.root,STATE),'last_successful_product_version'],[at(td,'journal.json'),'final_receipt']]){const v=read(file);if(key==='final_receipt')v[key]=reference(f.root,receipt);else v[key].receipt_sha256=hash(receipt);fs.writeFileSync(file,JSON.stringify(v));}
+  assert.equal((await f.read()).result,'PASS');fs.appendFileSync(config,'changed');assert.ok((await f.read()).errors.some(e=>e==='COLLECTOR_PAYLOAD_CHANGED:config.txt'));
+});
 for(const [name,mutate] of [
  ['payload drift',f=>fs.appendFileSync(at(f.root,DASHBOARD_SERVICE.path),'drift')],
  ['Native job',f=>f.runtime.processes.map.in_any_job=true],

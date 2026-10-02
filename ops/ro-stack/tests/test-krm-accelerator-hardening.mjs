@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {bytesHash,dataHash} from '../krm-release-data.mjs';
 import {materializationIdentity,validationEvidence,incrementalValidation,writePhaseEvidence,phaseResumePlan,classifyExecutor,
   verifyRecoveryContract,completeDeadLockRecovery,verifyTerminalResume,profileValidation} from '../krm-accelerator-evidence.mjs';
-import {runnerStatus,validateRunnerTask,prepareSessionRun} from '../krm-session-runner.mjs';
+import {runnerStatus,validateRunnerTask,prepareSessionRun,verifyRunnerDependency,discoverSessionRuns} from '../krm-session-runner.mjs';
 import {deploymentMonitor,canonicalPhaseResume} from '../krm-live-state-collector.mjs';
 import {browserAcceptanceDoctor} from '../krm-browser-doctor.mjs';
 import {STATE,transactionPath} from '../krm-executor-contract.mjs';
@@ -72,6 +72,17 @@ test('monitor malformed journal exposes evidence error instead of green status',
 for(const fence of [0,-1])test('phase evidence rejects invalid fence '+fence,t=>{const d=temp(t);assert.throws(()=>writePhaseEvidence({file:path.join(d,'phase.json'),phase:'apply',tuple:{transaction_sha256:h('tx'),owner:'G104',lease_sha256:h('lease'),fence},test:testDefinition('apply','web.css'),current:current(),result:'COMPLETE'}),/PHASE_TUPLE/);});
 for(const [name,mutate] of [['empty owner',v=>v.contract.tuple.owner_task_id=''],['zero fence',v=>v.contract.tuple.fence=0],['invalid identity',v=>v.contract.producer.executor_sha='invalid']])test('terminal contract rejects '+name,()=>{const v=terminal();mutate(v);assert.throws(()=>verifyTerminalResume(v));});
 test('runner refuses Production outputs before reading Git or claiming execution',()=>assert.throws(()=>prepareSessionRun({outputRoot:'C:/Users/Administrator/ghost-island-production/ro-stack/forbidden'}),/OUTPUT_PRODUCTION_FORBIDDEN/));
+test('runner binds existing runtime package and rejects changed code before launch',t=>{
+  const d=temp(t),packageRoot=path.join(d,'acorn'),entry=path.join(packageRoot,'dist/acorn.js');fs.mkdirSync(path.dirname(entry),{recursive:true});fs.writeFileSync(entry,'module.exports={}');
+  const pkg=write(path.join(packageRoot,'package.json'),{name:'acorn',main:'dist/acorn.js'}),dep={module_name:'acorn',node_path:d,entry_path:entry,entry_sha256:hash(entry),package_path:pkg.path,package_sha256:pkg.sha256};
+  assert.equal(verifyRunnerDependency(dep),dep);fs.appendFileSync(entry,'changed');assert.throws(()=>verifyRunnerDependency(dep),/DEPENDENCY_CHANGED/);
+  fs.writeFileSync(entry,'module.exports={}');fs.appendFileSync(pkg.path,' ');assert.throws(()=>verifyRunnerDependency(dep),/PACKAGE_CHANGED/);
+});
+test('supervisor discovers exact runner claims and rejects changed descriptors',t=>{
+  const d=temp(t),id='00000000-0000-0000-0000-000000000001',run=path.join(d,id),desc=write(path.join(run,'descriptor.json'),{run_id:id});
+  write(path.join(d,'execution-'+h('run')+'.json'),{run_id:id,run_directory:run,descriptor_sha256:desc.sha256});
+  assert.deepEqual(discoverSessionRuns(d),[run]);fs.appendFileSync(desc.path,' ');assert.throws(()=>discoverSessionRuns(d),/DESCRIPTOR_CHANGED/);
+});
 test('phase resume reads original KRM journal and stops on changed admission bytes',t=>{
   const d=temp(t),tx='T',td=transactionPath(d,tx),manifest=write(path.join(td,'manifest.json'),{files:[]});
   const admission=write(path.join(td,'admission.json'),{transaction_id:tx,owner_task_id:'G104',eligible:true,manifest});
