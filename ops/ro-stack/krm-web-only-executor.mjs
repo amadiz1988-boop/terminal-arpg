@@ -604,7 +604,7 @@ async function adoptionBoundary(c,p,a,m,j,verifyState,point,write){
   // Write inside this frame: returning to an awaiting caller would yield a
   // microtask between the final comparison and the mutation.
   check(equal(context(c).liveTooling,c.liveTooling),'G95_ADOPTION_AUTHORITY_CHANGED');
-  persisted(c);lock();verifyState();
+  check(equal(persisted(c),{p,a,m}),'G95_ADOPTION_ARTIFACT_CHANGED');lock();verifyState();
   return write();
 }
 async function finalize(c){
@@ -638,7 +638,8 @@ async function finalize(c){
   assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);await ownership(c,a,d,h);
   for(let n=progress();n<steps.length;n++){
     await adoptionBoundary({...c,acceptanceFile:t.acceptance.path,acceptanceSha256:t.acceptance.sha256},p,a,m,t.expected_journal,
-      ()=>check(progress()===n,'G95_TERMINAL_ORDER_CHANGED'),steps[n][0],()=>{
+      ()=>{check(equal(read(terminalFile),t),'G95_TERMINAL_INTENT_CHANGED');
+        check(progress()===n,'G95_TERMINAL_ORDER_CHANGED');},steps[n][0],()=>{
         check(progress()===n,'G95_TERMINAL_ORDER_CHANGED');
         const [name,before,after]=steps[n],f=paths[n];
         if(after===null)fs.unlinkSync(f);else if(before===undefined)writeNew(f,after);else atomic(f,after);cut(c,'final-'+name);

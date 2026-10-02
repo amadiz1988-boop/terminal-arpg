@@ -258,6 +258,14 @@ test('sealed G95 adoption competing executor cannot reserve and changed successo
   f.adoption.verifier.tooling_sha='3'.repeat(40);r.authority.tooling_sha='3'.repeat(40);r.facts.head='3'.repeat(40);r.facts.remote_tooling_sha='3'.repeat(40);
   await assert.rejects(f.finish,/TERMINAL_INTENT_CHANGED/);assert.deepEqual(tree(f.root),before);
 });
+for(const name of ['terminal.intent.json','web-only-plan.json'])test('sealed G95 adoption rechecks reserved artifact '+name,async t=>{
+  const f=await adoptionFixture(t);let changed=false;
+  f.adapter.cut=p=>{if(p==='adoption-before-final-receipt.json'){
+    const v=read(at(f.newTx,name));v.unexpected='changed after initial validation';f.write(f.newTx,name,v);changed=true;
+  }};
+  await assert.rejects(f.finish,/G95_ADOPTION_ARTIFACT_CHANGED|G95_TERMINAL_INTENT_CHANGED/);
+  assert.equal(changed,true);assert.equal(fs.existsSync(at(f.newTx,'final-receipt.json')),false);assert.equal(f.counters.deploy,1);
+});
 test('valid reboot bridges immutable history and permits acceptance/finalize using the same KRM engine',async t=>{
   const f=(await applied(t)).reboot(),before=tree(f.root);
   const one=await f.preflight(),two=await f.preflight();assert.deepEqual(one,two);assert.deepEqual(tree(f.root),before);
