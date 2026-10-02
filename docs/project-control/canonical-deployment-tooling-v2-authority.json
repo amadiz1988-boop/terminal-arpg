@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "a22708159982b36b9b79df6cff7b1bbfeab8e715",
+  "tooling_sha": "5781ce583ba6a4ae3b0048c98df748aa1489db01",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -208,7 +208,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "3bf5b5d1a437ec70ae897d47d3ab85adaf951c6a",
-  "executor_fingerprint": "9FA04CFF50A9E63F583CBB477E7CDC71D6C8A91C8D43247C56B117F6D4288FA3",
+  "executor_fingerprint": "10253E120A73EC207FEFBAF608FC4F883BB0C5DAFCD242ECF454CCE26A673BDF",
   "updated_at": "2026-10-01T06:58:54.692283+00:00",
   "historical_verifiers_retained": true,
   "source_validation_history": [
@@ -523,13 +523,30 @@
       "continuation_sha256": "7472E9A05B43D37F7E5393D9E8A99988C2A9FE88539A953282DAF0311F844186"
     },
     "verifier": {
-      "tooling_sha": "a22708159982b36b9b79df6cff7b1bbfeab8e715",
-      "fingerprint": "9FA04CFF50A9E63F583CBB477E7CDC71D6C8A91C8D43247C56B117F6D4288FA3"
+      "tooling_sha": "5781ce583ba6a4ae3b0048c98df748aa1489db01",
+      "fingerprint": "10253E120A73EC207FEFBAF608FC4F883BB0C5DAFCD242ECF454CCE26A673BDF"
     },
     "allowed_actions": [
       "health",
       "acceptance",
       "finalize"
     ]
+  },
+  "g95_stale_lock_recovery": {
+    "schema_version": "krm-g95-stale-executor-lock-recovery-v1",
+    "status": "ACTIVE",
+    "tuple": {
+      "transaction_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+      "owner_task_id": "01a0e7c1-6ec0-7820-91af-7c04e2bd4aa4",
+      "lease_id": "9993d00e-1805-4b84-809a-00bc77655ddc",
+      "fence": 17
+    },
+    "stale_lock": {
+      "sha256": "FC3F145B6770F297C4796FB349D47BF82BA75D7E77E48588FF5ED2EA615C263E",
+      "pid": 16120,
+      "token": "7bcb844e-26e9-4823-b064-8bb32858e0b1"
+    },
+    "allowed_recovery_count": 1,
+    "allowed_next_action": "finalize"
   }
 }
