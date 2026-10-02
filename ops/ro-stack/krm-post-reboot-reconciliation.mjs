@@ -2,15 +2,37 @@
 import path from 'node:path';
 import {check,equal,sameHash,hash,at,assertFiles} from './krm-executor-contract.mjs';
 import {dataHash} from './krm-release-data.mjs';
+import {verifyDashboardCallerProof} from './krm-launch-ownership.mjs';
 
 export const REBOOT_SCHEMA='krm-post-reboot-runtime-reconciliation-v1';
 export const REBOOT_AUTH_SCHEMA='krm-post-reboot-continuation-authority-v1';
 export const REBOOT_ACTIONS=['post-reboot-preflight','post-reboot-lifecycle','post-reboot-reconcile','health','acceptance','finalize'];
 export const LIFECYCLE_SCHEMA='krm-post-reboot-lifecycle-v1';
 export const LIFECYCLE_MAX_ATTEMPTS=3;
+export const DASHBOARD_OWNERSHIP_SCHEMA='krm-post-reboot-dashboard-ownership-v1';
 const names=['login','char','map'];
 const time=x=>Date.parse(x);
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/i.test(x);
+const samePath=(x,y)=>typeof x==='string'&&typeof y==='string'&&path.resolve(x).toLowerCase()===path.resolve(y).toLowerCase();
+
+// G8L-69 contract: Dashboard authority is exact caller-job exclusion plus caller-end
+// survival (dashboard-caller-job-v1), verified by the canonical verifyDashboardCallerProof.
+// NO_JOB and SELF_OWNED_JOB are both valid only through that proof; this adds the binding
+// of the proven node to the current process and never rewrites the observed job bit.
+export function continuationDashboardOwnership(ctx,proof,current){
+  check(proof&&current,'REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED');
+  verifyDashboardCallerProof(ctx,{caller_job_proof:proof,services:{dashboard:proof.node},launcher:proof.launcher},{DashboardPid:current.pid});
+  const n=proof.node,digest=current.sha256??current.executable_sha256;
+  check(current.pid===n.pid&&current.started_at===n.started_at&&current.account===n.account&&
+    samePath(current.executable_path,n.executable_path)&&sameHash(digest,n.executable_sha256)&&
+    sameHash(hash(current.executable_path),digest)&&current.parent_pid===n.parent_pid&&
+    typeof current.in_any_job==='boolean'&&n.in_any_job===current.in_any_job&&
+    proof.ownership_state===(current.in_any_job?'SELF_OWNED_JOB':'NO_JOB'),'REBOOT_DASHBOARD_OWNERSHIP_BINDING');
+  return {schema_version:DASHBOARD_OWNERSHIP_SCHEMA,ownership_state:proof.ownership_state,
+    caller_job_exclusion:'PASS',caller_end_survival:'PASS',caller_job:proof.caller_job.name,
+    identity:{pid:current.pid,started_at:current.started_at,executable_path:current.executable_path,sha256:digest,
+      parent_pid:current.parent_pid,account:current.account,in_any_job:current.in_any_job}};
+}
 export function validateRebootAuthorization(d,auth,facts,action){
   const q=auth?.runtime_continuations?.[d.release_id],old=auth?.release_admissions?.[d.release_id];
   check(REBOOT_ACTIONS.includes(action)&&q?.schema_version===REBOOT_AUTH_SCHEMA&&q.status==='ACTIVE'&&
@@ -35,22 +57,28 @@ export function validateRebootAuthorization(d,auth,facts,action){
 }
 
 // Only stable process fields enter the receipt; observation clocks never affect preflight output.
-function serviceIdentity(root,s,n,old,boot,window,q){
+// MariaDB stays strictly outside any Job. Dashboard records its real job bit and must carry
+// the continuation caller-job ownership proof bound to the same process.
+function serviceIdentity(root,s,n,old,boot,window,q,dashboardOwnership){
   const p=s.services?.[n];
   check(s.counts?.[n]===1&&p?.pid===(n==='dashboard'?s.dashboard_pid:s.database_pid)&&p.pid>0&&
     Number.isFinite(time(p.started_at))&&time(p.started_at)>=boot&&time(p.started_at)<=boot+window&&
     typeof p.executable_path==='string'&&path.isAbsolute(p.executable_path)&&
     typeof p.account==='string'&&p.account.length>0&&Number.isSafeInteger(p.parent_pid)&&p.parent_pid>=0&&
-    p.in_any_job===false&&sha(p.sha256)&&sameHash(hash(p.executable_path),p.sha256),
+    (n==='database'?p.in_any_job===false:typeof p.in_any_job==='boolean')&&sha(p.sha256)&&sameHash(hash(p.executable_path),p.sha256),
     'REBOOT_SERVICE_IDENTITY_'+n.toUpperCase());
   // Legacy omissions require explicit authority pins; caller overrides are forbidden.
   const before=old.runtime.services?.[n]||q.service_baselines?.[n];
   check(before&&path.resolve(before.executable_path).toLowerCase()===path.resolve(p.executable_path).toLowerCase()&&
     sameHash(before.sha256,p.sha256)&&before.account===p.account,'REBOOT_SERVICE_BASELINE_'+n.toUpperCase());
-  return {pid:p.pid,started_at:p.started_at,executable_path:p.executable_path,sha256:p.sha256,
-    parent_pid:p.parent_pid,account:p.account,in_any_job:false};
+  const identity={pid:p.pid,started_at:p.started_at,executable_path:p.executable_path,sha256:p.sha256,
+    parent_pid:p.parent_pid,account:p.account,in_any_job:p.in_any_job};
+  if(n==='database')return identity;
+  check(dashboardOwnership&&equal(dashboardOwnership.identity,identity),'REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED');
+  return {...identity,ownership_state:dashboardOwnership.ownership_state,ownership_proof:dashboardOwnership.proof,
+    caller_job_exclusion:dashboardOwnership.caller_job_exclusion,caller_end_survival:dashboardOwnership.caller_end_survival};
 }
-export function rebootEvidence({root,p,a,m,j,h,authorization:q,anchors,tooling,createdAt=null}){
+export function rebootEvidence({root,p,a,m,j,h,authorization:q,anchors,tooling,dashboardOwnership=null,createdAt=null}){
   check(j.status==='APPLIED'&&j.revision===2&&j.transaction_id===a.transaction_id&&j.owner_task_id===a.owner_task_id&&
     equal(j.lease,p.lease),'REBOOT_APPLIED_REV2_REQUIRED');
   check(q.transaction_id===a.transaction_id&&q.owner_task_id===a.owner_task_id&&q.fence===p.lease.fencing_generation&&
@@ -84,7 +112,7 @@ export function rebootEvidence({root,p,a,m,j,h,authorization:q,anchors,tooling,c
     m.asset_manifest_sha256===m.release_data.private_assets.manifest_sha256&&
     m.asset_package_sha256===m.release_data.private_assets.package_sha256&&
     Object.entries(a.baseline.asset_identity).every(([k,v])=>m[k]===v),'REBOOT_PRODUCT_IDENTITY_CHANGED');
-  const services=Object.fromEntries(['dashboard','database'].map(n=>[n,serviceIdentity(root,s,n,a,boot,window,q)]));
+  const services=Object.fromEntries(['dashboard','database'].map(n=>[n,serviceIdentity(root,s,n,a,boot,window,q,dashboardOwnership)]));
   return {schema_version:REBOOT_SCHEMA,transaction_id:a.transaction_id,owner_task_id:a.owner_task_id,
     release_id:m.release_data.release_id,fence:p.lease.fencing_generation,lease_id:p.lease.lease_id,
     old_native_identity:a.native_identity,new_native_identity:h.native,host_reboot_proof:b,
@@ -127,14 +155,16 @@ export function lifecycleView(root,a,q,s){
     const pin=a.runtime?.services?.[n]||q.service_baselines?.[n];
     check(v&&pin&&path.resolve(v.executable_path).toLowerCase()===path.resolve(pin.executable_path).toLowerCase()&&
       sameHash(hash(v.executable_path),pin.sha256)&&v.account===pin.account,'REBOOT_LIFECYCLE_SERVICE_'+n.toUpperCase());
-    return [n,{pid:v.pid,started_at:v.started_at,in_any_job:v.in_any_job}];
+    return [n,{pid:v.pid,started_at:v.started_at,parent_pid:v.parent_pid,in_any_job:v.in_any_job}];
   }));
   check(services.database.in_any_job===false,'REBOOT_LIFECYCLE_DATABASE_JOB');
   return {native,services};
 }
-export const lifecyclePlan=v=>({
+// Dashboard is kept only when an exact continuation caller-job proof already binds the
+// current process; the job bit alone never decides KEEP.
+export const lifecyclePlan=(v,dashboardProven)=>({
   native:names.every(n=>v.native[n]?.in_any_job===false)?'KEEP':'RESTART',
-  dashboard:v.services.dashboard?.in_any_job===false?'KEEP':'RESTART'});
+  dashboard:v.services.dashboard&&dashboardProven?'KEEP':'RESTART'});
 export const procdumpAttached=s=>s.procdump_receipt?.procdumpAttachStatus==='ATTACHED'&&
   s.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES'&&s.procdump_account==='NT AUTHORITY\\SYSTEM'&&
   s.pids?.map>0&&s.procdump_receipt.mapPid===s.pids.map&&s.procdump_receipt.procdumpAttachedPid===s.pids.map&&

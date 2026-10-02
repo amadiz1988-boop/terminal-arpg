@@ -128,19 +128,33 @@ if($script:commands.Count -ne 0){throw 'NATIVE_COMMAND_BEFORE_IDENTITY_PROOF'}; 
 
 $dres=Join-Path $life 'attempt-1.dashboard.json'
 $runDash={ Invoke-PostRebootDashboard 'C:\fixture-g95' $rt $dres (Join-Path $life 'attempt-1-dashboard') 1 }
-function Proof([string]$class,$job){ [pscustomobject]@{ownership_state=$class;node=[pscustomobject]@{pid=2222;started_at='2026-10-02T01:00:00.0000000Z';executable_path='C:\Program Files\nodejs\node.exe';in_any_job=$job};after_activity=[pscustomobject]@{in_any_job=$job}} }
+# The real classifier from the accepted caller-job helper decides NO_JOB / SELF_OWNED_JOB.
+$cjTokens=$null;$cjErrors=$null
+$cj=[Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..\dashboard-caller-job.ps1'),[ref]$cjTokens,[ref]$cjErrors)
+Invoke-Expression ($cj.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Get-DashboardJobClass'},$true).Extent.Text)
+function Proof([string]$class,$job,$memberAfter=$false,[string]$survival='PASS',$memberBefore=$false){ [pscustomobject]@{ownership_state=$class;caller_job_member=$memberAfter;caller_job_member_before=$memberBefore;caller_job_member_after=$memberAfter;caller_end_survival=$survival;node=[pscustomobject]@{pid=2222;started_at='2026-10-02T01:00:00.0000000Z';executable_path='C:\Program Files\nodejs\node.exe';in_any_job=$job};after_activity=[pscustomobject]@{in_any_job=$job}} }
 function DashAfter([bool]$job=$false,[int]$id=2222){ $s=Snap $fresh $job $id; $s.services.dashboard.started_at='2026-10-02T01:00:00.0000000Z'; $s }
-# Dashboard: job-owned -> identity-bound stop, accepted caller-job detached start, NO_JOB only.
+# Dashboard: identity-bound stop, accepted caller-job start; NO_JOB with exact proof passes.
 Reset; $script:proof=Proof 'NO_JOB' $false; $script:snaps=@((Snap $fresh $true),(DashAfter)); & $runDash
 if(($script:commands -join ',') -cne 'dashboard-stop:1612,dashboard-start' -or $script:written[$dres].result -cne 'DETACHED'){throw 'DASHBOARD_SEQUENCE'}; $checks++
 # Resume with Dashboard already stopped -> start only.
 Reset; $script:proof=Proof 'NO_JOB' $false; $script:snaps=@((Snap $fresh $true 0 0),(DashAfter)); & $runDash
 if(($script:commands -join ',') -cne 'dashboard-start'){throw 'DASHBOARD_RESUME_SEQUENCE'}; $checks++
-# Already detached -> no command.
-Reset; $script:snaps=@((Snap $fresh $false)); & $runDash
-if($script:commands.Count -ne 0 -or $script:written[$dres].result -cne 'ALREADY_DETACHED'){throw 'DASHBOARD_IDEMPOTENT'}; $checks++
+# The job bit is not authority: a NO_JOB Dashboard without caller proof is still restarted.
+Reset; $script:proof=Proof 'NO_JOB' $false; $script:snaps=@((Snap $fresh $false),(DashAfter)); & $runDash
+if(($script:commands -join ',') -cne 'dashboard-stop:1612,dashboard-start' -or $script:written[$dres].result -cne 'DETACHED'){throw 'DASHBOARD_NO_PROOF_NOT_RESTARTED'}; $checks++
+# G8L-69: SELF_OWNED_JOB with exact caller exclusion and survival passes; the new node is kept.
+Reset; $script:proof=Proof 'SELF_OWNED_JOB' $true; $script:snaps=@((Snap $fresh $true),(DashAfter $true)); & $runDash
+if(($script:commands -join ',') -cne 'dashboard-stop:1612,dashboard-start' -or $script:written[$dres].result -cne 'DETACHED' -or
+  $script:written[$dres].proof.ownership_state -cne 'SELF_OWNED_JOB'){throw 'DASHBOARD_SELF_OWNED_REJECTED'}; $checks++
 $dashFails=@(
-  @('SELF_OWNED_JOB',{ $script:proof=Proof 'SELF_OWNED_JOB' $true; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_JOB_OWNED'),
+  @('CALLER_JOB_MEMBER',{ $script:proof=Proof 'CALLER_JOB_MEMBER' $true $true; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_OWNERSHIP_UNPROVEN'),
+  @('MEMBER_BEFORE',{ $script:proof=Proof 'SELF_OWNED_JOB' $true $false 'PASS' $true; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_OWNERSHIP_UNPROVEN'),
+  @('UNKNOWN',{ $script:proof=Proof 'UNKNOWN' $null; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_OWNERSHIP_UNPROVEN'),
+  @('SELF_OWNED_BUT_NO_JOB',{ $script:proof=Proof 'SELF_OWNED_JOB' $false; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_OWNERSHIP_UNPROVEN'),
+  @('NO_JOB_BUT_IN_JOB',{ $script:proof=Proof 'NO_JOB' $true; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_OWNERSHIP_UNPROVEN'),
+  @('SURVIVAL_NOT_PROVEN',{ $script:proof=Proof 'SELF_OWNED_JOB' $true $false 'FAIL'; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_OWNERSHIP_UNPROVEN'),
+  @('AFTER_JOB_BIT_CHANGED',{ $script:proof=Proof 'NO_JOB' $false; $script:snaps=@((Snap $fresh $true),(DashAfter $true)) },'DASHBOARD_START_UNPROVEN'),
   @('NATIVE_STILL_JOB',{ $script:snaps=@((Snap $jobOwned $true)) },'DASHBOARD_DEPENDENCY_CHANGED'),
   @('NATIVE_DOWN',{ $script:snaps=@((Snap @{} $true)) },'DASHBOARD_DEPENDENCY_CHANGED'),
   @('STATE_PID_CHANGED',{ $script:docs[(Join-Path $rt 'dashboard\state.json')].pid=3333; $script:snaps=@((Snap $fresh $true)) },'DASHBOARD_STATE_CHANGED'),
@@ -148,8 +162,8 @@ $dashFails=@(
   @('DUPLICATE',{ $script:snaps=@((Snap $fresh $true 1612 2)) },'DASHBOARD_DEPENDENCY_CHANGED'),
   @('AFTER_MISMATCH',{ $script:proof=Proof 'NO_JOB' $false; $script:snaps=@((Snap $fresh $true),(DashAfter $false 4444)) },'DASHBOARD_START_UNPROVEN'))
 foreach($c in $dashFails){ Reset; & $c[1]; Expect-Throw ('DASHBOARD_'+$c[0]) $runDash $c[2]; if($script:written.ContainsKey($dres)){throw ('DASHBOARD_FAILURE_WROTE_RECEIPT_'+$c[0])} }
-Reset; $script:proof=Proof 'SELF_OWNED_JOB' $true; $script:snaps=@((Snap $fresh $true)); try{& $runDash}catch{}
-if(($script:commands -join ',') -cne 'dashboard-stop:1612,dashboard-start,dashboard-stop:2222'){throw 'DASHBOARD_SELF_OWNED_NOT_REMOVED'}; $checks++
+Reset; $script:proof=Proof 'CALLER_JOB_MEMBER' $true $true; $script:snaps=@((Snap $fresh $true)); try{& $runDash}catch{}
+if(($script:commands -join ',') -cne 'dashboard-stop:1612,dashboard-start,dashboard-stop:2222'){throw 'DASHBOARD_UNPROVEN_NODE_NOT_REMOVED'}; $checks++
 
 # The Dashboard-owned state file is read with the BOM-tolerant reader; governance JSON stays strict.
 $dashFn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Invoke-PostRebootDashboard'},$true).Extent.Text

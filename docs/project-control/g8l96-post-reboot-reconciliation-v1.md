@@ -57,14 +57,24 @@ host boot 與 authority 相同、MariaDB 不在 Job、OpenKore 為 0，以及 Na
    SYSTEM 帳號；否則以 `stage=procdump` 失敗結束。
 3. Dashboard：`-Action post-reboot-dashboard`。Production `dashboard-service.ps1` 的 bytes 不變；
    先以 `dashboard/state.json` 與快照身分做 identity-bound stop，再沿用
-   `Start-DashboardWithCallerJob`，只接受 `ownership_state=NO_JOB`；其他結果會停止剛啟動的 node
-   並失敗結束。
+   `Start-DashboardWithCallerJob`。Dashboard 的判定沿用 G8L-69 已接受的合約
+   （PC 52cb383e；本輪 PC 41b584eb）：authority 是 exact caller-job exclusion 加 caller-end
+   survival，單看 `in_any_job` 不能判定。`ownership_state` 由既有 `Get-DashboardJobClass` 分類，
+   `NO_JOB` 與 `SELF_OWNED_JOB` 只有在 `dashboard-caller-job-v1` proof 完整通過時才接受；
+   `CALLER_JOB_MEMBER`、`UNKNOWN`、類別與實際 job 狀態不一致或 survival 不成立，都會停止剛啟動的
+   node 並失敗結束。KRM executor 以既有 `verifyDashboardCallerProof` 驗證完整 proof，service 雜湊取自
+   sealed complete manifest 的 `dashboard-service.ps1`，再把 proof 綁定到目前 Dashboard 的 PID、
+   start、path、hash、account、parent 與實際 job 狀態。沒有對應 proof 的 Dashboard，即使不在 Job，
+   也會重新啟動。2026-10-02T00:32:46Z 第 2 次 live attempt 取得 `SELF_OWNED_JOB`
+   （node 12840，caller 排除與 survival 成立），當時舊規則只接受 `NO_JOB` 而失敗結束；
+   Web 中斷約 39 秒，由既有 watchdog 恢復。
    `dashboard/state.json` 由 Windows PowerShell 5.1 的 `Set-Content -Encoding utf8` 寫入，帶 UTF-8 BOM；
    讀取它使用與 caller-job helper 相同的 `Read-LaunchEvidence`。governance JSON 仍以
    `Read-GovernanceJson` 嚴格拒絕 BOM。2026-10-01T23:49:59Z 第 1 次 live attempt 在此處以
    `GOVERNANCE_JSON_BOM_FORBIDDEN` 失敗，發生在任何 Dashboard stop 之前。
-4. Health：重跑 owner、bytes、durable anchors 與既有 `health`，五個服務皆須不在 Job 且
-   ProcDump 已附加，之後才寫 receipt。
+4. Health：重跑 owner、bytes、durable anchors 與既有 `health`。Native 與 MariaDB 必須
+   `in_any_job=false`，ProcDump 已附加，Dashboard 必須有綁定目前程序的 continuation ownership proof，
+   之後才寫 receipt；receipt 記錄 Dashboard 的 `ownership_state`、實際身分與 proof 參照。
 
 失敗恢復時，下一次嘗試會依照實際狀態判斷：Native 全停時只做 start，部分執行時用 tracked
 stop 再 start，已脫離 Job 時跳過；Dashboard 已停止時只做 start。lifecycle 不 reconcile、不 apply、
@@ -127,8 +137,10 @@ SQL 沿用 read-only applied-schema classification。formatter、Login/Select、
 透過完整 manifest 同樣驗證，不能以其他 API 或 health PASS 代替。
 
 receipt 要求 login/char/map/Dashboard/MariaDB 各1、OpenKore0、目前 port owner、canonical
-paths/hash、Native 與 service `in_any_job=false`、ProcDump ATTACHED/identity MATCH/current
-map/SYSTEM。缺少任何證據即拒絕，不能放寬 gate。
+paths/hash、Native 與 MariaDB `in_any_job=false`、ProcDump ATTACHED/identity MATCH/current
+map/SYSTEM。Dashboard 記錄實際 `in_any_job`、`ownership_state`、continuation proof 參照，以及
+`caller_job_exclusion=PASS`、`caller_end_survival=PASS`；歷史 G95 deploy ownership proof 保留原樣，
+與 continuation proof 分開引用。缺少任何證據即拒絕，不能放寬 gate。
 
 old admission、manifest、release data、Dashboard receipt 與 APPLIED rev2 在 reconciliation
 階段保持 bytes。產品版本維持 G93；新 runtime bridge 不代表 G95 成功。
@@ -148,8 +160,9 @@ intent/bridge 使用既有 immutable install。intent 已寫、bridge 未寫時�
 欄位缺省、authority mismatch、一般 pre-reboot health/finalize、intent/receipt 中斷與全部
 terminal prefixes。lifecycle Node fixture 覆蓋正向、明確旗標、過期 fence、競爭 lease、owner、
 journal、另一次 boot、binary/asset drift、DB Job、OpenKore、ProcDump 未附加後續作、中斷與
-三次上限、Dashboard 留在 Job。PowerShell 離線 command fixture 由 AST 載入真實 guard 與兩個
-action，以替身記錄每個指令，不啟動或停止任何程序。
+三次上限、SELF_OWNED_JOB 經 proof 通過、缺少 caller 排除時失敗、沒有 proof 的 Dashboard 阻擋 bridge，
+以及 Dashboard ownership 的 A 至 Q 純函式案例。PowerShell 離線 command fixture 由 AST 載入真實 guard、
+兩個 action 與 `Get-DashboardJobClass`，以替身記錄每個指令，不啟動或停止任何程序。
 完整既有 KRM、17 acceptance、PowerShell、Python、manifest suite 全部通過後，才容許一次
 Production 唯讀觀測。exact counts、觀測 hashes、fresh publication 與 final debug checker
 收據存放本輪 external validation report。

@@ -21,7 +21,7 @@ import {verifyDashboardCallerProof,verifyLiveDashboardOwnership} from './krm-lau
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 import {assertRuntimeSupportEvidence} from './web-runtime-source-policy.mjs';
 import {REBOOT_ACTIONS,rebootEvidence,assertRebootReceipt,lifecycleView,lifecyclePlan,procdumpAttached,
-  LIFECYCLE_SCHEMA,LIFECYCLE_MAX_ATTEMPTS} from './krm-post-reboot-reconciliation.mjs';
+  LIFECYCLE_SCHEMA,LIFECYCLE_MAX_ATTEMPTS,continuationDashboardOwnership} from './krm-post-reboot-reconciliation.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
@@ -302,7 +302,8 @@ function freshReboot(c,p,a,m,h,createdAt=null){
   const j=terminal?.expected_journal||read(at(c.txRoot,'journal.json'));
   dashboardReceipt(c,p,a,m,j.stages?.web);
   return rebootEvidence({root:c.root,p,a,m,j,h,authorization:c.liveTooling.continuation,
-    anchors:rebootAnchors(c,p,terminal),tooling:c.liveTooling,createdAt});
+    anchors:rebootAnchors(c,p,terminal),tooling:c.liveTooling,
+    dashboardOwnership:findDashboardOwnership(c,m,h.runtime.services?.dashboard),createdAt});
 }
 function checkReboot(c,p,a,m,h){
   const file=at(c.txRoot,'post-reboot-reconciliation.json');
@@ -330,6 +331,31 @@ async function reconcileReboot(c){
 // receipt or failure record; an interrupted attempt is counted, never reused.
 const LIFECYCLE_DIR='post-reboot-lifecycle';
 const lifecycleFile=(c,n,kind)=>at(at(c.txRoot,LIFECYCLE_DIR),'attempt-'+n+'.'+kind+'.json');
+// Same caller-job contract as the accepted Web deploy ownership path. The service hash is
+// the sealed complete-manifest row whose bytes every continuation action re-verifies.
+function dashboardContinuationCtx(c,m){
+  const service=m.files.find(r=>r.path==='ops/ro-stack/dashboard-service.ps1')||(c.testMode?c.adapter?.dashboardService:null);
+  check(service,'REBOOT_DASHBOARD_SERVICE_IDENTITY_REQUIRED');
+  return {root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
+    dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},
+    files:[service]}};
+}
+function verifyDashboardOwnershipRef(c,m,ref,current){
+  const result=verifyReference(c.root,ref);
+  check(result?.schema_version==='krm-post-reboot-lifecycle-dashboard-v1'&&result.result==='DETACHED','REBOOT_DASHBOARD_RESULT_INVALID');
+  return {...continuationDashboardOwnership(dashboardContinuationCtx(c,m),result.proof,current),proof:ref};
+}
+// Newest receipt whose exact proof binds the current Dashboard; null when none does.
+function findDashboardOwnership(c,m,current,extra=[]){
+  if(!current)return null;
+  const refs=[...extra];
+  for(let n=1;exists(lifecycleFile(c,n,'intent'));n++){
+    const f=lifecycleFile(c,n,'receipt');
+    if(exists(f)&&read(f).dashboard_ownership?.proof)refs.unshift(read(f).dashboard_ownership.proof);
+  }
+  for(const ref of refs){try{return verifyDashboardOwnershipRef(c,m,ref,current);}catch{}}
+  return null;
+}
 async function runtimeSnapshot(c){
   if(c.testMode&&c.adapter)return c.adapter.snapshot();
   const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
@@ -354,7 +380,8 @@ async function lifecycleReboot(c){
   product();
   const durable=()=>[at(c.txRoot,'journal.json'),at(c.root,KRM_LEASE),at(c.root,KRM_PENDING),at(c.root,STATE)].map(hash);
   const anchors=durable();
-  const before=await runtimeSnapshot(c),view=lifecycleView(c.root,a,q,before),plan=lifecyclePlan(view);
+  const before=await runtimeSnapshot(c),view=lifecycleView(c.root,a,q,before);
+  const plan=lifecyclePlan(view,!!findDashboardOwnership(c,m,before.services?.dashboard));
   fs.mkdirSync(at(c.txRoot,LIFECYCLE_DIR),{recursive:true});
   let n=1;while(exists(lifecycleFile(c,n,'intent')))n++;
   if(plan.native==='KEEP'&&plan.dashboard==='KEEP'&&procdumpAttached(before))
@@ -381,10 +408,12 @@ async function lifecycleReboot(c){
     check(equal(durable(),anchors),'REBOOT_LIFECYCLE_DURABLE_STATE_CHANGED');
     const h=await health(c,{...a.baseline,absent:a.baseline.absent.filter(r=>!c.profile.added.includes(r.path))});
     const after=lifecycleView(c.root,a,q,h.runtime);
-    check(names3.every(x=>after.native[x]?.in_any_job===false)&&after.services.dashboard?.in_any_job===false&&
-      procdumpAttached(h.runtime),'REBOOT_LIFECYCLE_JOB_GATE_FAILED');
+    check(names3.every(x=>after.native[x]?.in_any_job===false)&&procdumpAttached(h.runtime),'REBOOT_LIFECYCLE_JOB_GATE_FAILED');
+    const dashboard=results.dashboard?verifyDashboardOwnershipRef(c,m,results.dashboard,h.runtime.services?.dashboard):
+      findDashboardOwnership(c,m,h.runtime.services?.dashboard);
+    check(dashboard,'REBOOT_LIFECYCLE_DASHBOARD_OWNERSHIP_UNPROVEN');
     const receipt={schema_version:LIFECYCLE_SCHEMA,result:'DETACHED',attempt:n,intent:reference(c.root,lifecycleFile(c,n,'intent')),
-      results,before:view,after,native_identity:h.native,procdump:{receipt:h.runtime.procdump_receipt,identity:h.runtime.procdump_process_identity,
+      results,before:view,after,native_identity:h.native,dashboard_ownership:dashboard,procdump:{receipt:h.runtime.procdump_receipt,identity:h.runtime.procdump_process_identity,
         account:h.runtime.procdump_account},durable_sha256:anchors,product_promoted:false,payload_reapplied:false,
       created_at:c.testMode&&c.adapter.clock?c.adapter.clock():now()};
     writeNew(lifecycleFile(c,n,'receipt'),receipt);
@@ -413,7 +442,8 @@ function dashboardReceipt(c,p,a,m,ref){
 }
 async function ownership(c,a,r,h){
   if(c.postRebootContinuation){
-    // Preserve the historical caller proof. Current NO_JOB identity is bound by the bridge.
+    // Preserve the historical caller proof. The current Dashboard is bound by the exact
+    // continuation caller-job proof (G8L-69 contract), never by the job bit alone.
     if(!c.testMode){
       const raw=r.dashboard_caller_job_proof;
       const ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
@@ -421,7 +451,7 @@ async function ownership(c,a,r,h){
       verifyDashboardCallerProof(ctx,{caller_job_proof:raw,services:{dashboard:raw?.node},launcher:raw?.launcher},
         {DashboardPid:a.runtime.dashboard_pid});
     }
-    check(h.runtime.services?.dashboard?.in_any_job===false,'REBOOT_DASHBOARD_JOB_UNPROVEN');return;
+    check(findDashboardOwnership(c,read(at(c.txRoot,'manifest.json')),h.runtime.services?.dashboard),'REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED');return;
   }
   if(c.testMode&&c.adapter?.ownership){check(await c.adapter.ownership(r,h),'G95_DASHBOARD_OWNERSHIP_FAILED');return;}
   const raw=r.dashboard_caller_job_proof,p={caller_job_proof:raw,services:{dashboard:raw?.node},launcher:raw?.launcher};

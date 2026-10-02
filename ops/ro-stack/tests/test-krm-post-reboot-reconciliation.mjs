@@ -1,19 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {fixture} from './krm-release-data-fixture.mjs';
 import {executeG95} from '../krm-web-only-executor.mjs';
-import {STATE,at,hash,read,writeNew} from '../krm-executor-contract.mjs';
+import {STATE,at,hash,read,writeNew,reference} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealReleaseData,dataHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
 import {TOOLING_REF,REPOSITORY,validateContinuationAuthority,validateToolingAuthority} from '../krm-v2-authority.mjs';
-import {REBOOT_SCHEMA,REBOOT_AUTH_SCHEMA,REBOOT_ACTIONS} from '../krm-post-reboot-reconciliation.mjs';
+import {REBOOT_SCHEMA,REBOOT_AUTH_SCHEMA,REBOOT_ACTIONS,LIFECYCLE_SCHEMA,continuationDashboardOwnership} from '../krm-post-reboot-reconciliation.mjs';
 const root=fileURLToPath(new URL('../../..',import.meta.url)),oldSHA='e'.repeat(40),newSHA='f'.repeat(40);
 const tree=r=>fs.readdirSync(r,{withFileTypes:true}).flatMap(e=>e.isDirectory()?tree(at(r,e.name)):[[at(r,e.name),hash(at(r,e.name))]]);
+// Isolated stand-in for the sealed complete-manifest dashboard-service.ps1 row.
+const DASHBOARD_SERVICE={path:'ops/ro-stack/dashboard-service.ps1',sha256:'D'.repeat(64)};
+const dashboardCtx=()=>({root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
+  dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(root,'ops/ro-stack/dashboard-caller-job.ps1'))},files:[DASHBOARD_SERVICE]}});
+// dashboard-caller-job-v1 proof shape as emitted by Start-DashboardWithCallerJob.
+function callerProof(node,{token='c'.repeat(32),state}={}){
+  const v={pid:node.pid,started_at:node.started_at,executable_path:node.executable_path,executable_sha256:node.sha256,
+    parent_pid:node.parent_pid,account:node.account,in_any_job:node.in_any_job};
+  const owner={pid:7001,started_at:'2026-10-01T15:30:00.0000000Z',account:node.account,in_any_job:true};
+  return {schema_version:'dashboard-caller-job-v1',token,caller:{pid:7000,account:node.account},
+    caller_job:{name:'Local\\CI824_DashboardCaller_'+token,limit_flags:8192,kill_on_job_close:true,owner,known_member:true,closed:true,owner_terminated:true},
+    launcher:{caller:{pid:owner.pid,started_at:owner.started_at,account:node.account},worker:{pid:7002,account:node.account,in_any_job:false},
+      child:{pid:node.parent_pid,account:node.account,in_any_job:false}},
+    service_sha256:DASHBOARD_SERVICE.sha256,helper_sha256:dashboardCtx().bundle.dashboard_caller_helper.sha256,
+    node:{...v},before:{...v},after_activity:{...v},caller_job_member_before:false,caller_job_member_after:false,caller_job_member:false,
+    caller_end_survival:'PASS',ownership_state:state??(node.in_any_job?'SELF_OWNED_JOB':'NO_JOB'),
+    health_uri:'http://127.0.0.1:8788/api/health',request_sha256:'b'.repeat(64)};
+}
 async function applied(t){
   const f=await fixture(t),d=structuredClone(f.m.release_data);
   d.cutover={schema_version:'krm-canonical-cutover-v2',product_version:'test-'+d.release_id,executor_exact_sha:oldSHA,
@@ -34,7 +53,16 @@ async function applied(t){
   f.history=Object.fromEntries(['admission.json','manifest.json','journal.json','web-only-plan.json','web.intent.json'].map(n=>[n,hash(at(f.newTx,n))]));
   f.j=read(at(f.newTx,'journal.json'));f.oldNative=structuredClone(f.runtime.processes);
   f.oldProduct=read(at(f.root,STATE)).current_deploy_id;
-  f.reboot=()=>{
+  f.adapter.dashboardService=DASHBOARD_SERVICE;
+  // A completed prior lifecycle attempt whose exact caller-job proof binds the current Dashboard.
+  f.priorLifecycle=(n=1)=>{
+    const dir=at(f.newTx,'post-reboot-lifecycle');fs.mkdirSync(dir,{recursive:true});
+    const res=at(dir,'attempt-'+n+'.dashboard.json');
+    writeNew(at(dir,'attempt-'+n+'.intent.json'),{schema_version:LIFECYCLE_SCHEMA,attempt:n,fixture:'PRIOR_LIFECYCLE'});
+    writeNew(res,{schema_version:'krm-post-reboot-lifecycle-dashboard-v1',attempt:n,result:'DETACHED',proof:callerProof(f.runtime.services.dashboard)});
+    writeNew(at(dir,'attempt-'+n+'.receipt.json'),{schema_version:LIFECYCLE_SCHEMA,result:'DETACHED',attempt:n,dashboard_ownership:{proof:reference(f.root,res)}});
+  };
+  f.reboot=({priorLifecycle=true}={})=>{
     const boot=new Date(Date.parse(read(at(f.newTx,'admission.json')).admitted_at)+1000).toISOString();
     f.runtime.host_boot={source:'Win32_OperatingSystem.LastBootUpTime',host_id:'isolated-host',boot_utc:boot};
     const start=new Date(Date.parse(boot)+60000).toISOString();f.adapter.clock=()=>new Date(Date.parse(boot)+120000).toISOString();
@@ -67,7 +95,7 @@ async function applied(t){
         executor_fingerprint:q.historical_executor_fingerprint}},runtime_continuations:{[f.args.transactionId]:q}};
     f.args.postRebootContinuation=true;f.args.continuationAuthority={authority,authoritySha:'d'.repeat(40),
       facts:{head:newSHA,remote_tooling_sha:newSHA,clean:true,repository:REPOSITORY,fingerprint:fixedExecutorIdentity(root).sha256}};
-    f.q=q;return f;
+    f.q=q;if(priorLifecycle)f.priorLifecycle();return f;
   };
   f.preflight=()=>executeG95({...f.args,action:'post-reboot-preflight',execute:false});
   f.reconcile=()=>executeG95({...f.args,action:'post-reboot-reconcile'});
@@ -168,7 +196,7 @@ test('boot precedes admission, recovery outside window, and unauthorized SYSTEM 
 test('canonical lifecycle selection sends start/restart to existing detached helper and leaves stop bounded',()=>{
   const r=spawnSync('powershell.exe',['-NoProfile','-File',at(root,'ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1')],
     {encoding:'utf8',windowsHide:true,timeout:30000});
-  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/LIFECYCLE_REBOOT_COMMAND_FIXTURE_PASS checks=59/);
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/LIFECYCLE_REBOOT_COMMAND_FIXTURE_PASS checks=66/);
 });
 // Lifecycle fixture: job-owned post-reboot runtime, the bounded adapter actions
 // and a sentinel that re-attaches ProcDump after a configurable number of polls.
@@ -194,7 +222,9 @@ function jobOwned(f){
       const start=new Date(Date.parse(f.q.boot_utc)+120000).toISOString();
       Object.assign(f.runtime.services.dashboard,{pid:5200,started_at:start,in_any_job:f.dashboardJob});f.runtime.dashboard_pid=5200;
     }
-    writeNew(file,{result:'DETACHED',action,attempt:n});
+    if(action==='post-reboot-native')writeNew(file,{result:'DETACHED',action,attempt:n});
+    else{const proof=callerProof(f.runtime.services.dashboard);f.proofMutate?.(proof);
+      writeNew(file,{schema_version:'krm-post-reboot-lifecycle-dashboard-v1',attempt:n,result:'DETACHED',proof});}
   };
   f.lifecycle=(extra={})=>executeG95({...f.args,action:'post-reboot-lifecycle',...extra});
   f.durable=()=>[at(f.newTx,'journal.json'),at(f.root,KRM_LEASE),at(f.root,KRM_PENDING),at(f.root,STATE)].map(hash);
@@ -207,7 +237,7 @@ function attach(f){
 }
 const lifeFile=(f,n,k)=>at(f.newTx,'post-reboot-lifecycle/attempt-'+n+'.'+k+'.json');
 test('lifecycle detaches job-owned Native and Dashboard, waits for sentinel ProcDump, then bridge and finalize proceed',async t=>{
-  const f=jobOwned((await applied(t)).reboot()),durable=f.durable();
+  const f=jobOwned((await applied(t)).reboot({priorLifecycle:false})),durable=f.durable();
   // The existing exact Native job gate rejects before the bridge is considered.
   await assert.rejects(f.preflight,/G95_NATIVE_PROCESS_IDENTITY_CHANGED/);
   const r=await f.lifecycle();
@@ -225,7 +255,7 @@ test('lifecycle detaches job-owned Native and Dashboard, waits for sentinel Proc
   await f.finish();assert.equal(read(at(f.root,STATE)).current_deploy_id,f.args.transactionId);assert.equal(f.counters.deploy,1);
 });
 test('lifecycle requires explicit continuation and execute; stale anchors reject before any command',async t=>{
-  const f=jobOwned((await applied(t)).reboot());
+  const f=jobOwned((await applied(t)).reboot({priorLifecycle:false}));
   await assert.rejects(()=>f.lifecycle({execute:false}),/EXPLICIT_CANONICAL_EXECUTION/);
   await assert.rejects(()=>f.lifecycle({postRebootContinuation:false}),/REBOOT_EXPLICIT_CONTINUATION_REQUIRED/);
   const cases=[
@@ -239,13 +269,13 @@ test('lifecycle requires explicit continuation and execute; stale anchors reject
     ['database job owned',g=>g.runtime.services.database.in_any_job=true],
     ['OpenKore present',g=>g.runtime.openkore_runtime_count=1]];
   for(const [name,change] of cases){
-    const g=jobOwned((await applied(t)).reboot());change(g);
+    const g=jobOwned((await applied(t)).reboot({priorLifecycle:false}));change(g);
     await assert.rejects(()=>g.lifecycle(),Error,name);
     assert.deepEqual(g.calls,[],name);assert.ok(!fs.existsSync(lifeFile(g,1,'intent')),name);
   }
 });
 test('missing ProcDump reattachment fails closed; the next attempt resumes without a second Native restart',async t=>{
-  const f=jobOwned((await applied(t)).reboot());f.sentinelPolls=99;
+  const f=jobOwned((await applied(t)).reboot({priorLifecycle:false}));f.sentinelPolls=99;
   await assert.rejects(()=>f.lifecycle(),/REBOOT_LIFECYCLE_PROCDUMP_NOT_ATTACHED/);
   assert.equal(read(lifeFile(f,1,'failed')).stage,'procdump');assert.ok(!fs.existsSync(lifeFile(f,1,'receipt')));
   f.attachAfter=null;attach(f);
@@ -254,7 +284,7 @@ test('missing ProcDump reattachment fails closed; the next attempt resumes witho
   assert.equal(read(lifeFile(f,2,'intent')).plan.native,'KEEP');
 });
 test('interrupted and failed attempts are counted and bounded at three without replaying history',async t=>{
-  const f=jobOwned((await applied(t)).reboot()),durable=f.durable();
+  const f=jobOwned((await applied(t)).reboot({priorLifecycle:false})),durable=f.durable();
   f.adapter.cut=s=>{if(s==='lifecycle-intent')throw Error('isolated interruption');};
   await assert.rejects(()=>f.lifecycle(),/isolated interruption/);delete f.adapter.cut;
   assert.ok(fs.existsSync(lifeFile(f,1,'intent'))&&!fs.existsSync(lifeFile(f,1,'failed')));
@@ -264,15 +294,68 @@ test('interrupted and failed attempts are counted and bounded at three without r
   assert.ok(!fs.existsSync(lifeFile(f,4,'intent')));assert.deepEqual(f.durable(),durable);
   assert.equal(read(at(f.root,STATE)).current_deploy_id,f.oldProduct);assert.equal(f.counters.deploy,1);
 });
-test('Dashboard still in a job after start fails the final gate and never writes a receipt',async t=>{
-  const f=jobOwned((await applied(t)).reboot());f.dashboardJob=true;
-  await assert.rejects(()=>f.lifecycle(),/REBOOT_LIFECYCLE_JOB_GATE_FAILED/);
-  assert.equal(read(lifeFile(f,1,'failed')).stage,'health');assert.ok(!fs.existsSync(lifeFile(f,1,'receipt')));
-  await assert.rejects(f.preflight);
+test('SELF_OWNED_JOB Dashboard with exact caller proof passes lifecycle, preflight and bridge with its real job bit',async t=>{
+  const f=jobOwned((await applied(t)).reboot({priorLifecycle:false}));f.dashboardJob=true;
+  assert.equal((await f.lifecycle()).result,'LIFECYCLE_DETACHED');
+  const receipt=read(lifeFile(f,1,'receipt'));
+  assert.equal(receipt.dashboard_ownership.ownership_state,'SELF_OWNED_JOB');assert.equal(receipt.dashboard_ownership.identity.in_any_job,true);
+  const pre=await f.preflight();assert.equal(pre.result,'POST_REBOOT_PREFLIGHT_PASS');
+  assert.equal(pre.evidence.services.dashboard.in_any_job,true);assert.equal(pre.evidence.services.dashboard.ownership_state,'SELF_OWNED_JOB');
+  assert.equal(pre.evidence.services.dashboard.caller_job_exclusion,'PASS');assert.equal(pre.evidence.services.dashboard.caller_end_survival,'PASS');
+  assert.equal(pre.evidence.services.database.in_any_job,false);
+  for(const n of ['login','char','map'])assert.equal(pre.evidence.job_object_evidence[n].in_any_job,false);
 });
-test('already detached runtime with current ProcDump needs no lifecycle attempt',async t=>{
+test('Dashboard without exact caller exclusion fails the final gate and never writes a receipt',async t=>{
+  const f=jobOwned((await applied(t)).reboot({priorLifecycle:false}));f.dashboardJob=true;f.proofMutate=p=>{p.caller_job_member_after=true;};
+  // The canonical G8L-69 verifier reports the exact broken clause.
+  await assert.rejects(()=>f.lifecycle(),/KRM_START_OWNERSHIP_CALLER_EXCLUSION_AND_SURVIVAL/);
+  assert.equal(read(lifeFile(f,1,'failed')).stage,'health');assert.ok(!fs.existsSync(lifeFile(f,1,'receipt')));
+  await assert.rejects(f.preflight,/REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED/);
+});
+test('generic job bit is not authority: an unproven SELF_OWNED or NO_JOB Dashboard blocks the bridge',async t=>{
+  const f=(await applied(t)).reboot({priorLifecycle:false});
+  await assert.rejects(f.preflight,/REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED/);
+  f.runtime.services.dashboard.in_any_job=true;await assert.rejects(f.preflight,/REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED/);
+});
+test('already continued runtime with current ProcDump and proven Dashboard needs no lifecycle attempt',async t=>{
   const f=(await applied(t)).reboot();f.adapter.lifecycle=async()=>{throw Error('must not run');};
   const r=await executeG95({...f.args,action:'post-reboot-lifecycle'});
   assert.equal(r.result,'LIFECYCLE_NOT_REQUIRED');assert.equal(r.production_touched,false);
-  assert.ok(!fs.existsSync(at(f.newTx,'post-reboot-lifecycle/attempt-1.intent.json')));
+  assert.ok(!fs.existsSync(at(f.newTx,'post-reboot-lifecycle/attempt-2.intent.json')));
+});
+// PC 41b584eb: Dashboard continuation follows the accepted G8L-69 caller-job contract.
+function ownershipCase(t,{state,job=false}={}){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'krm-dash-own-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const exe=path.join(dir,'node.exe');fs.writeFileSync(exe,'node bytes');
+  const current={pid:5200,started_at:'2026-10-02T01:00:00.0000000Z',executable_path:exe,sha256:hash(exe),parent_pid:7003,account:'HOST\\Administrator',in_any_job:job};
+  return {ctx:dashboardCtx(),current,proof:callerProof(current,{state})};
+}
+const ownershipFailures=[
+  ['C SELF_OWNED_JOB without caller proof',c=>{c.proof=null;c.current.in_any_job=true;}],
+  ['D CALLER_JOB_MEMBER',c=>{c.proof.ownership_state='CALLER_JOB_MEMBER';c.proof.caller_job_member=c.proof.caller_job_member_after=true;}],
+  ['E caller_job_member_before=true',c=>c.proof.caller_job_member_before=true],
+  ['F caller_job_member_after=true',c=>c.proof.caller_job_member_after=true],
+  ['G caller owner not terminated',c=>c.proof.caller_job.owner_terminated=false],
+  ['H caller Job not closed',c=>c.proof.caller_job.closed=false],
+  ['I node did not survive caller close',c=>c.proof.caller_end_survival='FAIL'],
+  ['J PID changed during proof',c=>c.proof.after_activity.pid=5201],
+  ['K started_at changed',c=>c.current.started_at='2026-10-02T01:00:01.0000000Z'],
+  ['L node path/hash changed',c=>fs.appendFileSync(c.current.executable_path,'drift')],
+  ['M SELF_OWNED_JOB but in_any_job=false',c=>c.proof.ownership_state='SELF_OWNED_JOB'],
+  ['N NO_JOB but in_any_job=true',c=>{c.current.in_any_job=true;for(const k of ['node','before','after_activity'])c.proof[k].in_any_job=true;}],
+  ['O UNKNOWN ownership',c=>{c.proof.ownership_state='UNKNOWN';c.proof.after_activity.in_any_job=null;}],
+  ['P helper hash mismatch',c=>c.proof.helper_sha256='0'.repeat(64)],
+  ['P service hash mismatch',c=>c.proof.service_sha256='1'.repeat(64)],
+  ['Q foreign caller Job token',c=>c.proof.caller_job.name='Local\\CI824_DashboardCaller_'+'f'.repeat(32)],
+  ['Q non-hex token',c=>{c.proof.token='Z'.repeat(32);c.proof.caller_job.name='Local\\CI824_DashboardCaller_'+c.proof.token;}],
+  ['launcher child is not the node parent',c=>c.proof.launcher.child.pid=9999]];
+test('A NO_JOB with exact caller proof and B SELF_OWNED_JOB with exclusion and survival pass; the real job bit is kept',t=>{
+  const a=ownershipCase(t),b=ownershipCase(t,{job:true});
+  const ra=continuationDashboardOwnership(a.ctx,a.proof,a.current),rb=continuationDashboardOwnership(b.ctx,b.proof,b.current);
+  assert.equal(ra.ownership_state,'NO_JOB');assert.equal(ra.identity.in_any_job,false);
+  assert.equal(rb.ownership_state,'SELF_OWNED_JOB');assert.equal(rb.identity.in_any_job,true);
+  for(const r of [ra,rb]){assert.equal(r.caller_job_exclusion,'PASS');assert.equal(r.caller_end_survival,'PASS');}
+});
+for(const [name,mutate] of ownershipFailures)test('dashboard ownership negative '+name,t=>{
+  const c=ownershipCase(t);mutate(c);assert.throws(()=>continuationDashboardOwnership(c.ctx,c.proof,c.current));
 });

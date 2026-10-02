@@ -365,7 +365,10 @@ function Invoke-PostRebootNative([string]$Launcher, [string]$RuntimeRoot, [strin
 }
 
 # Bounded Dashboard continuation through the accepted caller-job helper. The
-# Production dashboard-service.ps1 bytes stay unchanged; only NO_JOB is accepted.
+# Production dashboard-service.ps1 bytes stay unchanged. Ownership follows the
+# accepted G8L-69 caller-job contract: exact caller exclusion plus caller-end
+# survival, classified by Get-DashboardJobClass as NO_JOB or SELF_OWNED_JOB. The
+# KRM executor re-verifies the full proof; any other class stops the new node.
 function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$RuntimeRoot, [string]$ResultPath, [string]$OutputRoot, [int]$Attempt) {
   $script = Join-Path $ProductionRootPath 'ops\ro-stack\dashboard.mjs'
   $before = Get-Snapshot
@@ -378,11 +381,6 @@ function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$Runtim
   if ($before.counts.dashboard -eq 1) {
     $old = $before.services.dashboard
     if (-not $old -or [int]$old.pid -ne [int]$before.dashboard_pid) { throw 'KRM_V2_DASHBOARD_IDENTITY_UNPROVEN' }
-    if ($old.in_any_job -eq $false) {
-      Write-LaunchEvidence $ResultPath @{ schema_version='krm-post-reboot-lifecycle-dashboard-v1'; attempt=$Attempt; result='ALREADY_DETACHED';
-        commands=$commands; before=$old; after=$old; proof=$null; observed_at=[DateTime]::UtcNow.ToString('o') }
-      return
-    }
     # dashboard-service.ps1 writes this Dashboard-owned file with a UTF-8 BOM under
     # Windows PowerShell 5.1. Governance JSON stays strict; this file uses the same
     # BOM-tolerant reader as the accepted caller-job helper.
@@ -399,13 +397,16 @@ function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$Runtim
   New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
   $proof = Start-DashboardWithCallerJob -ProductionRoot $ProductionRootPath -OutputRoot $OutputRoot
   $commands += 'start-caller-job-detached'
-  if ([string]$proof.ownership_state -cne 'NO_JOB' -or $proof.node.in_any_job -ne $false -or $proof.after_activity.in_any_job -ne $false) {
+  $class = Get-DashboardJobClass $proof.caller_job_member_after $proof.after_activity.in_any_job
+  if ($class -cnotin @('NO_JOB','SELF_OWNED_JOB') -or [string]$proof.ownership_state -cne $class -or
+      $proof.caller_job_member -ne $false -or $proof.caller_job_member_before -ne $false -or
+      [string]$proof.caller_end_survival -cne 'PASS' -or $proof.node.in_any_job -ne $proof.after_activity.in_any_job) {
     Stop-IdentityBoundDashboard $proof.node $script
-    throw 'KRM_V2_DASHBOARD_JOB_OWNED'
+    throw 'KRM_V2_DASHBOARD_OWNERSHIP_UNPROVEN'
   }
   $after = Get-Snapshot
   $node = $after.services.dashboard
-  if ($after.counts.dashboard -ne 1 -or -not $node -or [int]$node.pid -ne [int]$proof.node.pid -or $node.in_any_job -ne $false -or
+  if ($after.counts.dashboard -ne 1 -or -not $node -or [int]$node.pid -ne [int]$proof.node.pid -or $node.in_any_job -ne $proof.node.in_any_job -or
       [string]$node.started_at -cne [string]$proof.node.started_at) { throw 'KRM_V2_DASHBOARD_START_UNPROVEN' }
   Write-LaunchEvidence $ResultPath @{ schema_version='krm-post-reboot-lifecycle-dashboard-v1'; attempt=$Attempt; result='DETACHED';
     commands=$commands; before=$old; after=$node; proof=$proof; observed_at=[DateTime]::UtcNow.ToString('o') }
