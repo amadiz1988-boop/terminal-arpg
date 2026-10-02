@@ -323,6 +323,21 @@ const musicSources = Object.freeze({
   moc_pryd01: bgmTrack(22),
   moc_prydb1: bgmTrack(22),
 });
+// Custom arrangements are private assets; hashes are recorded in
+// docs/project-control/custom-bgm-v1-private-assets.json.
+const customBgm = Object.freeze({
+  letItOutRoStyleV1: '/ro/custom/bgm/let-it-out-ro-style-v1.mp3',
+});
+// A context with several tracks starts on a random one and advances when a
+// track ends. A single-track context loops. Other contexts use musicSources.
+const musicPlaylists = Object.freeze({
+  title: Object.freeze([bgmTrack(1), customBgm.letItOutRoStyleV1]),
+  g8l_hub: Object.freeze([customBgm.letItOutRoStyleV1]),
+});
+function musicPlaylistFor(context) {
+  if (musicPlaylists[context]) return musicPlaylists[context];
+  return musicSources[context] ? [musicSources[context]] : null;
+}
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
   daggerAttack: `${officialCombatSoundRoot}/_attack_dagger.wav`,
@@ -738,6 +753,7 @@ let authenticated = false,
   officialDamageAssetsReady = false,
   damageAccumulation = new Map(),
   currentMusic = null,
+  currentMusicContext = null,
   currentCreateSex = 'M';
 let audioPrefs = (() => {
   try {
@@ -3550,27 +3566,42 @@ function unlockAudio(fromUserGesture = false) {
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
   const bgm = $('#bgm');
-  const source = musicSources[context];
-  if (!source) {
+  const playlist = musicPlaylistFor(context);
+  if (!playlist) {
     // The original table has maps without an explicit track. Preserve a real
     // map track across a transition, while preventing the login theme from
     // leaking into a directly loaded gameplay map.
-    if (currentMusic !== musicSources.title) return;
+    if (currentMusicContext !== 'title') return;
     currentMusic = null;
+    currentMusicContext = null;
     bgm.pause();
     bgm.removeAttribute('src');
     bgm.load();
     return;
   }
-  if (source === currentMusic) {
+  currentMusicContext = context;
+  bgm.loop = playlist.length === 1;
+  if (playlist.includes(currentMusic)) {
     if (bgm.paused) unlockAudio();
     return;
   }
+  playMusicTrack(playlist[Math.floor(Math.random() * playlist.length)]);
+}
+function playMusicTrack(source) {
+  const bgm = $('#bgm');
   currentMusic = source;
   bgm.src = source;
   bgm.load();
   unlockAudio();
 }
+function advanceMusicPlaylist() {
+  if (worldMapTravelPresentation?.isTransitionActive()) return;
+  const playlist = musicPlaylistFor(currentMusicContext);
+  if (!playlist || playlist.length < 2) return;
+  const next = (playlist.indexOf(currentMusic) + 1) % playlist.length;
+  playMusicTrack(playlist[next]);
+}
+$('#bgm').addEventListener('ended', advanceMusicPlaylist);
 function reportCombatSound(detail) {
   if (detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel') {
     const counter = `${detail.key}${detail.started ? 'Started' : 'Failed'}`;

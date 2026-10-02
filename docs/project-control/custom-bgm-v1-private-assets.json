@@ -1,0 +1,29 @@
+{
+  "record": "CUSTOM_BGM_V1_PRIVATE_ASSETS",
+  "policy": "Private asset. Do not commit the audio bytes to Git; deploy only through the governed Production asset release with these hashes.",
+  "file_count": 1,
+  "total_bytes": 3685593,
+  "files": [
+    {
+      "path": "public/ro/custom/bgm/let-it-out-ro-style-v1.mp3",
+      "web_path": "/ro/custom/bgm/let-it-out-ro-style-v1.mp3",
+      "size": 3685593,
+      "sha256": "06D8EA2B3B12D6E67B5872932E8ADC00E4A2563428D2431AC6A154E9424D41AC",
+      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 152.727 s",
+      "loudness_lufs": -14.9,
+      "playlists": [
+        "title",
+        "g8l_hub"
+      ],
+      "title": "Let It Out (RO Style V1)",
+      "derived_from": {
+        "path": "E:/G8L BGM/05-ro-arrangement/Let It Out__RO_STYLE_V1.wav",
+        "size": 43985498,
+        "sha256": "AA2FC5F92ABC7E6F8C6BAB6B38AC5A495D5FA248CCF0A856D44C3C82C5899107",
+        "arrangement_record": "E:/G8L BGM/05-ro-arrangement/Let It Out__RO_STYLE_V1.md"
+      },
+      "provenance": "Re-arranged instrumental of the song Let It Out, rendered from new MIDI with the GeneralUser GS SoundFont. Contains no original recording audio. Composition rights for public distribution are not verified.",
+      "private_master_copy": "E:/G8L BGM/06-game-ready/let-it-out-ro-style-v1.mp3"
+    }
+  ]
+}
