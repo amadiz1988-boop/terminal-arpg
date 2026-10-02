@@ -34,29 +34,38 @@ t('malformed pools fail closed', () => {
 });
 
 const [n1, n2] = catalog.pools.NORMAL.cards, b1 = catalog.pools.BOSS.cards[0], m1 = catalog.pools.MVP.cards[0];
+const idn = (itemId, bound = 0, expireTime = 0) => ({itemId, bound, expireTime, equip: 0});
+const row = (inventoryIndex, gen, itemId, amount, equipMask = 0, identity = idn(itemId)) => ({inventoryIndex, inventoryGeneration: gen, itemId, amount, equipMask, itemIdentity: identity});
 const base = ({map = 'g8l_hub', zeny = 1000000, gen = 7, rev = 40, inv} = {}) => ({
   charId: 9, accountId: 3, maxAgeMs: 5000, catalog,
   state: {charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: rev},
   live: {resident: true, accountId: 3, ageMs: 100, zeny, revision: rev, map},
   model: {character: {revision: rev, inventoryGeneration: gen}, inventory: inv ?? [
-    {inventoryIndex: 0, inventoryGeneration: gen, itemId: n1, amount: 3, equipMask: 0},
-    {inventoryIndex: 1, inventoryGeneration: gen, itemId: n2, amount: 4, equipMask: 0},
-    {inventoryIndex: 2, inventoryGeneration: gen, itemId: b1, amount: 3, equipMask: 0},
-    {inventoryIndex: 3, inventoryGeneration: gen, itemId: m1, amount: 1, equipMask: 0},
-    {inventoryIndex: 4, inventoryGeneration: gen, itemId: n1, amount: 2, equipMask: 2},
-    {inventoryIndex: 5, inventoryGeneration: gen, itemId: 501, amount: 9, equipMask: 0}]}});
+    row(0, gen, n1, 3), row(1, gen, n2, 4), row(2, gen, b1, 3), row(3, gen, m1, 1), row(4, gen, n1, 2, 2), row(5, gen, 501, 9),
+    row(6, gen, n2, 5, 0, idn(n2, 2)), row(7, gen, n1, 5, 0, idn(n1, 0, 1767225600)), row(8, gen, n2, 5, 0, null)]}});
 const snap = cardSynthesisSnapshot(base());
 const svc = snap.services[0], id = '11111111-2222-4333-8444-555555555555';
 
 t('snapshot lists only unequipped pool cards and the hub service', () => {
   assert.equal(snap.consistent, true); assert.equal(snap.available, true);
-  assert.deepEqual(snap.holdings.map(h => [h.inventoryIndex, h.pool]), [[0, 'NORMAL'], [1, 'NORMAL'], [2, 'BOSS'], [3, 'MVP']]);
+  assert.deepEqual(snap.holdings.map(h => [h.inventoryIndex, h.pool]), [[0, 'NORMAL'], [1, 'NORMAL'], [2, 'BOSS'], [3, 'MVP'], [6, 'NORMAL'], [7, 'NORMAL'], [8, 'NORMAL']]);
   assert.deepEqual(svc, CARD_SYNTHESIS_SERVICE);
 });
 t('snapshot away from hub is not available; stale generation is inconsistent', () => {
   assert.equal(cardSynthesisSnapshot(base({map: 'prontera'})).available, false);
   const s = base(); s.model.inventory[0].inventoryGeneration = 6;
   assert.equal(cardSynthesisSnapshot(s).consistent, false);
+});
+t('bound, rental and identity-less copies are projected ineligible with Native reason codes', () => {
+  const by = Object.fromEntries(snap.holdings.map(h => [h.inventoryIndex, h]));
+  assert.deepEqual([0, 6, 7, 8].map(i => [by[i].synthesisEligible, by[i].ineligibilityReason]),
+    [[true, null], [false, 'CARD_SYNTHESIS_INPUT_BOUND'], [false, 'CARD_SYNTHESIS_INPUT_RENTAL'], [false, 'CARD_SYNTHESIS_IDENTITY_UNAVAILABLE']]);
+  assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 6, itemId: n2, quantity: 5}], svc, id), /INPUT_BOUND/);
+  assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 7, itemId: n1, quantity: 5}], svc, id), /INPUT_RENTAL/);
+  assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 8, itemId: n2, quantity: 5}], svc, id), /IDENTITY_UNAVAILABLE/);
+  const body = {action: 'service_card_synthesis', commandId: id, expectedRevision: 40, npcName: svc.npcName, targetMap: svc.targetMap,
+    pool: 'NORMAL', inventoryGeneration: 7, inputs: [{inventoryIndex: 6, itemId: n2, quantity: 5}]};
+  assert.throws(() => validateCardSynthesisIntent(snap, body), /INPUT_BOUND/);
 });
 t('normal 5 from mixed names and duplicates', () => {
   const p = cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 3}, {inventoryIndex: 1, itemId: n2, quantity: 2}], svc, id);
@@ -87,7 +96,7 @@ const intent = cardSynthesisPayload(snap, 'BOSS', [{inventoryIndex: 2, itemId: b
 const receipt = {commandId: id, npcName: svc.npcName, targetMap: svc.targetMap, operation: 'CARD_SYNTHESIS', pool: 'BOSS', inputCount: 3,
   inputs: intent.inputs, selection: 'EQUAL_CHANCE', poolSize: 60, resultItemId: catalog.pools.BOSS.cards[5], zenyCost: 100000,
   zenyBefore: 1000000, zenyAfter: 900000, inventoryGenerationBefore: 7, inventoryGenerationAfter: 8, resultingRevision: 41, status: 'CONFIRMED'};
-const after = cardSynthesisSnapshot(base({zeny: 900000, gen: 8, rev: 41, inv: [{inventoryIndex: 6, inventoryGeneration: 8, itemId: receipt.resultItemId, amount: 1, equipMask: 0}]}));
+const after = cardSynthesisSnapshot(base({zeny: 900000, gen: 8, rev: 41, inv: [row(9, 8, receipt.resultItemId, 1)]}));
 t('receipt parse, match and readback', () => {
   assert.ok(parseCardSynthesisReceipt(receipt));
   assert.equal(parseCardSynthesisReceipt({...receipt, zenyAfter: 1}), null);
@@ -115,6 +124,22 @@ await at('rapid double click sends one command', async () => {
   await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
   const [a, b] = await Promise.all([h.c.submit(), h.c.submit()]);
   assert.equal(h.posts.length, 1); assert.equal(b, false); assert.ok(a !== undefined);
+});
+await at('a selection older than one snapshot still submits after a fresh authoritative re-read', async () => {
+  let clock = 0;
+  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'})});
+  h.c.now = () => clock;
+  await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
+  clock = 60000;
+  await h.c.submit();
+  assert.equal(h.posts.length, 1); assert.equal(h.c.state, 'REJECTED');
+});
+await at('a changed inventory between selection and submit is stale and sends nothing', async () => {
+  const h = harness({command: () => ({})});
+  await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
+  h.setSnapshots([cardSynthesisSnapshot(base({gen: 8}))]);
+  await h.c.submit();
+  assert.equal(h.posts.length, 0); assert.equal(h.c.state, 'REJECTED'); assert.match(h.c.detail, /STALE/);
 });
 await at('network failure keeps the same command id; resume only re-reads it', async () => {
   let polls = 0;

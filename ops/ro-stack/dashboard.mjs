@@ -2838,7 +2838,8 @@ async function readRefineSnapshot(account) {
 
 async function readCardSynthesisSnapshot(account) {
   return readCardSynthesisModel(account, { readState: readAgentStateRow,
-    readLive: readPersistentAgentLiveStatusRow, readModel: readServerAgentReadModel,
+    // Item identity carries the Native bound/expireTime facts used for eligibility display.
+    readLive: readPersistentAgentLiveStatusRow, readModel: charId => readServerAgentReadModel(charId, true),
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
 

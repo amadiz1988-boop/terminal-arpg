@@ -18,7 +18,9 @@ const reset = () => {
     {inventoryIndex: 0, itemId: N[0], amount: 3, equipMask: 0}, {inventoryIndex: 1, itemId: N[1], amount: 4, equipMask: 0},
     {inventoryIndex: 2, itemId: N[2], amount: 1, equipMask: 0}, {inventoryIndex: 3, itemId: B[0], amount: 3, equipMask: 0},
     {inventoryIndex: 4, itemId: M[0], amount: 2, equipMask: 0}, {inventoryIndex: 5, itemId: N[0], amount: 1, equipMask: 4},
-    {inventoryIndex: 6, itemId: 501, amount: 20, equipMask: 0}]};
+    {inventoryIndex: 6, itemId: 501, amount: 20, equipMask: 0},
+    {inventoryIndex: 7, itemId: N[3], amount: 5, equipMask: 0, bound: 2}, {inventoryIndex: 8, itemId: N[4], amount: 5, equipMask: 0, expire: 1767225600}]};
+  if (mode === 'POOR') world.zeny = 5000;
   commands.clear(); postCount = 0; hold = false;
 };
 const commands = new Map(); reset();
@@ -26,7 +28,8 @@ const snapshot = () => cardSynthesisSnapshot({charId: 7, accountId: 2, maxAgeMs:
   state: {charId: 7, accountId: 2, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: world.revision},
   live: {resident: true, accountId: 2, ageMs: 200, zeny: world.zeny, revision: world.revision, map: world.map},
   model: {character: {revision: world.revision, inventoryGeneration: world.generation},
-    inventory: world.inventory.map(r => ({...r, inventoryGeneration: world.generation}))}});
+    inventory: world.inventory.map(({bound = 0, expire = 0, ...r}) => ({...r, inventoryGeneration: world.generation,
+      itemIdentity: {itemId: r.itemId, bound, expireTime: expire, equip: r.equipMask}}))}});
 const commit = (c) => {
   const p = c.intent, pool = catalog.pools[p.pool], result = pool.cards[randomInt(pool.cards.length)];
   for (const l of p.inputs) { const row = world.inventory.find(r => r.inventoryIndex === l.inventoryIndex); row.amount -= l.quantity; }
@@ -47,7 +50,7 @@ const page = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta na
 ${styles}
 <style>body{display:block;margin:0;padding:12px}main{max-width:900px;margin:auto}main>p,#metrics{color:#f4e8c9}.fixture-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}#host{position:relative;min-height:560px}</style>
 <main><p>隔離畫面驗收，無真實交易</p><div class="fixture-controls">
-<button data-mode="SUCCESS">SUCCESS</button><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button></div>
+<button data-mode="SUCCESS">SUCCESS</button><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="REJECT_ZENY">REJECT ZENY_INSUFFICIENT</button><button data-mode="POOR">LOW ZENY</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button></div>
 <output id="metrics">POST 0</output><div id="host" class="service-entry-host"></div>
 <script>window.__names=${JSON.stringify(names)};window.roAssetResolver={resolveItemAsset:r=>({name:window.__names[r.itemId]||('物品 #'+r.itemId)})};</script>
 <script type="module">
@@ -64,9 +67,11 @@ const server = createServer(async (req, res) => { try {
   const path = new URL(req.url, 'http://localhost').pathname;
   if (path === '/') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(page); return; }
   if (path === '/metrics') { json(res, 200, {postCount, commands: commands.size, mode}); return; }
+  // Static view of the real page markup (no session, no app data) for the navigation/entry check.
+  if (path === '/real-index') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(await readFile(resolve(root, 'index.html'))); return; }
   if (path.startsWith('/fixture/') && req.method === 'POST') {
     const flag = path.split('/').pop();
-    if (['SUCCESS', 'REJECT', 'UNKNOWN'].includes(flag)) { mode = flag; reset(); }
+    if (['SUCCESS', 'REJECT', 'REJECT_ZENY', 'POOR', 'UNKNOWN'].includes(flag)) { mode = flag; reset(); }
     if (flag === 'hold') hold = true; if (flag === 'release') hold = false;
     json(res, 200, {mode}); return;
   }
@@ -84,6 +89,7 @@ const server = createServer(async (req, res) => { try {
     if (!hold && ++c.polls >= 3 && c.status === 'ACCEPTED') {
       if (mode === 'SUCCESS') commit(c);
       else if (mode === 'REJECT') { c.status = 'REJECTED'; c.reasonCode = 'INVENTORY_FULL'; }
+      else if (mode === 'REJECT_ZENY') { c.status = 'REJECTED'; c.reasonCode = 'ZENY_INSUFFICIENT'; }
       else c.reasonCode = 'CARD_SYNTHESIS_RESULT_UNKNOWN';
     }
     const {intent, polls, ...view} = c; json(res, 200, {command: view}); return;

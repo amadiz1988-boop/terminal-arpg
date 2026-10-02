@@ -9,6 +9,17 @@ export const POOL_ORDER = Object.freeze(['NORMAL', 'BOSS', 'MVP']);
 export const POOL_LABELS = Object.freeze({NORMAL: '普通卡池', BOSS: '非 MVP Boss 卡池', MVP: 'MVP 卡池'});
 const SCHEMA = 'ghost-island-card-synthesis-pools/1';
 
+// Projection of the Native item identity (persistent_agent_live_inventory.identity_json, produced by
+// storage_item_identity()). Reason codes are the ones service_card_synthesis itself returns; Native
+// re-validates every input, so this only keeps ineligible copies from being offered as valid material.
+export function identityIneligibility(row) {
+  const id = row?.itemIdentity;
+  if (!id || typeof id !== 'object' || id.itemId !== row.itemId || !int(id.bound) || !int(id.expireTime)) return 'CARD_SYNTHESIS_IDENTITY_UNAVAILABLE';
+  if (id.bound !== 0) return 'CARD_SYNTHESIS_INPUT_BOUND';
+  if (id.expireTime !== 0) return 'CARD_SYNTHESIS_INPUT_RENTAL';
+  return null;
+}
+
 export function parsePools(doc) {
   if (!doc || doc.schema !== SCHEMA || !doc.pools || typeof doc.pools !== 'object') return null;
   const names = Object.keys(doc.pools);
@@ -41,7 +52,9 @@ export function cardSynthesisSnapshot({charId, accountId, state, live, model, ca
       model.inventory.some(i => version(i.inventoryGeneration) !== generation)) return no('CARD_SYNTHESIS_SNAPSHOT_STALE');
   // Equipped rows and slotted cards never appear: a slotted card lives inside its equipment row.
   const holdings = model.inventory.filter(r => catalog.poolOf.has(r.itemId) && int(r.amount, 1) && r.equipMask === 0)
-    .map(r => Object.freeze({inventoryIndex: r.inventoryIndex, itemId: r.itemId, amount: r.amount, pool: catalog.poolOf.get(r.itemId)}));
+    .map(r => { const reason = identityIneligibility(r);
+      return Object.freeze({inventoryIndex: r.inventoryIndex, itemId: r.itemId, amount: r.amount, pool: catalog.poolOf.get(r.itemId),
+        synthesisEligible: reason === null, ineligibilityReason: reason}); });
   const atHub = live.map === CARD_SYNTHESIS_SERVICE.targetMap;
   return {charId, accountId, revision, inventoryGeneration: generation, zeny: live.zeny, map: live.map,
     consistent: true, available: atHub, reason: atHub ? null : 'CARD_SYNTHESIS_NOT_AT_SERVICE',
@@ -58,6 +71,7 @@ export function cardSynthesisPayload(snapshot, poolName, lines, service, command
   const inputs = lines.map(line => {
     const h = snapshot.holdings.find(x => x.inventoryIndex === line?.inventoryIndex && x.itemId === line?.itemId);
     if (!h || h.pool !== poolName || seen.has(h.inventoryIndex) || !int(line.quantity, 1) || line.quantity > h.amount) stale();
+    if (!h.synthesisEligible) throw Error(h.ineligibilityReason || 'CARD_SYNTHESIS_INPUT_INELIGIBLE');
     seen.add(h.inventoryIndex); total += line.quantity;
     return {inventoryIndex: h.inventoryIndex, itemId: h.itemId, quantity: line.quantity};
   });

@@ -6,8 +6,11 @@ const REASONS = {
   CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',
   CARD_SYNTHESIS_CARD_NOT_OPEN: '含未開放合成的卡片', CARD_SYNTHESIS_INPUT_COUNT_INVALID: '卡片數量不符',
   STALE_INVENTORY_GENERATION: '背包已變動，請重新選擇', CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
+  CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，暫不可合成', CARD_SYNTHESIS_INPUT_INELIGIBLE: '此卡不可作為材料',
 };
 const reasonText = r => REASONS[r] || r || '';
+const ROW_REASONS = {CARD_SYNTHESIS_INPUT_BOUND: '已綁定，不可作為材料', CARD_SYNTHESIS_INPUT_RENTAL: '租賃道具，不可作為材料',
+  CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，暫不可作為材料'};
 const percent = n => `${(100 / n).toFixed(n > 100 ? 3 : 2)}%`;
 
 export function cardSynthesisSurface(controller) {
@@ -67,13 +70,16 @@ export function cardSynthesisSurface(controller) {
       const view = displayItem({itemId: h.itemId}), row = create('div', 'card-synthesis-row'), q = chosen.get(h.inventoryIndex) ?? 0;
       const minus = create('button', 'card-synthesis-step', '−'), plus = create('button', 'card-synthesis-step', '＋'), amount = create('span', 'card-synthesis-qty', `${q} / ${h.amount}`);
       minus.type = plus.type = 'button'; minus.setAttribute('aria-label', `減少 ${view.name}`); plus.setAttribute('aria-label', `增加 ${view.name}`);
-      minus.disabled = busy || q === 0; plus.disabled = busy || q >= h.amount || !p || total() >= p.inputCount;
+      minus.disabled = busy || q === 0; plus.disabled = busy || !h.synthesisEligible || q >= h.amount || !p || total() >= p.inputCount;
       minus.addEventListener('click', () => { chosen.set(h.inventoryIndex, q - 1); paint(); });
       plus.addEventListener('click', () => { chosen.set(h.inventoryIndex, q + 1); paint(); });
-      row.append(itemIcon(view), create('span', 'card-synthesis-name', view.name), minus, amount, plus); return row;
+      const name = create('span', 'card-synthesis-name', view.name);
+      if (!h.synthesisEligible) { row.classList.add('card-synthesis-ineligible'); name.append(create('small', 'card-synthesis-reason', ROW_REASONS[h.ineligibilityReason] || reasonText(h.ineligibilityReason))); }
+      row.append(itemIcon(view), name, minus, amount, plus); return row;
     }));
     if (!own.length) list.append(create('span', 'town-service-empty', snapshot?.consistent ? '背包中沒有此卡池可用的卡片' : '等待卡片資料'));
     counter.textContent = p ? `已選 ${total()} / ${p.inputCount}` : '';
+    if (p && snapshot && snapshot.zeny < p.zenyCost) counter.textContent += ` · Zeny 不足（需 ${zeny(p.zenyCost)}）`;
     submit.disabled = busy || !p || !snapshot?.available || total() !== p.inputCount || snapshot.zeny < p.zenyCost;
     submit.title = p && snapshot && snapshot.zeny < p.zenyCost ? 'Zeny 不足' : '';
   };
