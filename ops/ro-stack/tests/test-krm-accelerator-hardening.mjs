@@ -101,7 +101,7 @@ test('monitor finalized journal requires exact terminal receipt binding',t=>{
 });
 test('canonical Admin monitor handler preserves Player Support identity and origin boundaries',async()=>{
   const source=fs.readFileSync(path.join(root,'ops/ro-stack/dashboard.mjs'),'utf8'),start=source.indexOf('async function handleDashboardRequest('),end=source.indexOf('    let supportMutationDecision = null;',start);
-  assert.ok(start>=0&&end>start);const prefix=source.slice(start,end).replace("await import('./krm-live-state-collector.mjs')",'monitorModule')+'  } catch (error) { throw error; }\n}\nhandleDashboardRequest';
+  assert.ok(start>=0&&end>start);const prefix=source.slice(start,end).replace("await import('./dashboard/deployment-status-read-model.mjs')",'monitorModule')+'  } catch (error) { throw error; }\n}\nhandleDashboardRequest';
   let reads=0;
   const handler=vm.runInNewContext(prefix,{URL,performance,root,monitorModule:{deploymentMonitor:()=>{reads++;return {read_only:true};}},recordRequestMetric(){},metricDomain(){},
     discordRouteHandler:async()=>false,isAdminSurfaceHost:r=>r.adminHost===true,adminActorFromRequest:r=>r.admin===true,

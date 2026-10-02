@@ -10712,7 +10712,7 @@ async function handleDashboardRequest(request, response) {
       return json(response, 403, { error: 'support_admin_boundary' });
     if (url.pathname === '/api/admin/deployment/status') {
       if (request.method !== 'GET') return json(response, 405, { error: 'read_only_endpoint' });
-      const { deploymentMonitor } = await import('./krm-live-state-collector.mjs');
+      const { deploymentMonitor } = await import('./dashboard/deployment-status-read-model.mjs');
       return json(response, 200, deploymentMonitor(root));
     }
     let supportMutationDecision = null;
