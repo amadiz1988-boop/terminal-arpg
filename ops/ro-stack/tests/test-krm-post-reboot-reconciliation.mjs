@@ -426,3 +426,31 @@ for(const [name,mutate,rehash] of [
   f.reboot();const before=tree(f.root);
   await assert.rejects(f.preflight,rehash?/G95_DEPLOY_RECEIPT_INVALID/:/KRM_/);assert.deepEqual(tree(f.root),before);
 });
+
+// Adoption feasibility: run the actual executor from an APPLIED rev2 fixture
+// with an existing sealed bridge. These are rejection evidence, not a new
+// authority implementation or permission to replace historical receipts.
+test('adoption baseline reaches health and acceptance before finalize without changing sealed bridge',async t=>{
+  const f=(await applied(t)).reboot();await f.reconcile();
+  const before=tree(f.root);
+  assert.equal((await executeG95({...f.args,action:'health'})).result,'HEALTH_PASS');
+  assert.equal((await executeG95({...f.args,action:'acceptance'})).result,'ACCEPTANCE_VERIFIED');
+  assert.deepEqual(tree(f.root),before);
+  assert.ok(!fs.existsSync(at(f.newTx,'terminal.intent.json')));
+  assert.ok(!fs.existsSync(at(f.newTx,'final-receipt.json')));
+});
+for(const [name,change,expected] of [
+  ['new checkout with old authority',r=>{r.facts.head='1'.repeat(40);r.facts.remote_tooling_sha='1'.repeat(40);},/REBOOT_EXECUTOR_COMPATIBILITY_REQUIRED/],
+  ['new authority tooling without continuation update',r=>{r.authority.tooling_sha='1'.repeat(40);r.facts.head=r.facts.remote_tooling_sha='1'.repeat(40);},/REBOOT_EXECUTOR_COMPATIBILITY_REQUIRED/],
+  ['new SHA pair with preserved bridge',r=>{r.authority.tooling_sha=r.facts.head=r.facts.remote_tooling_sha='1'.repeat(40);Object.values(r.authority.runtime_continuations)[0].successor_executor_sha='1'.repeat(40);},/REBOOT_RECEIPT_STALE_OR_CHANGED/],
+  ['new fingerprint with preserved bridge',r=>{r.authority.executor_fingerprint=r.facts.fingerprint='1'.repeat(64);Object.values(r.authority.runtime_continuations)[0].successor_executor_fingerprint='1'.repeat(64);},/REBOOT_RECEIPT_STALE_OR_CHANGED/],
+  ['authority commit alone changes',r=>{r.authoritySha='1'.repeat(40);},/REBOOT_RECEIPT_STALE_OR_CHANGED/],
+  ['new full pair with preserved bridge',r=>{r.authority.tooling_sha=r.facts.head=r.facts.remote_tooling_sha='1'.repeat(40);r.authority.executor_fingerprint=r.facts.fingerprint='1'.repeat(64);r.authoritySha='2'.repeat(40);Object.assign(Object.values(r.authority.runtime_continuations)[0],{successor_executor_sha:'1'.repeat(40),successor_executor_fingerprint:'1'.repeat(64)});},/REBOOT_RECEIPT_STALE_OR_CHANGED/]
+])test('adoption conflict: '+name,async t=>{
+  const f=(await applied(t)).reboot();await f.reconcile();change(f.args.continuationAuthority);
+  const before=tree(f.root);
+  for(const action of ['health','acceptance'])await assert.rejects(()=>executeG95({...f.args,action}),expected);
+  assert.deepEqual(tree(f.root),before);
+  assert.ok(!fs.existsSync(at(f.newTx,'terminal.intent.json')));
+  assert.ok(!fs.existsSync(at(f.newTx,'final-receipt.json')));
+});
