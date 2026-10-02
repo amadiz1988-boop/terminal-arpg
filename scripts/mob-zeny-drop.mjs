@@ -73,4 +73,3 @@ catch (e) {
   console.error(JSON.stringify({ result: conflict ? 'CONFLICT' : 'BLOCKED', code: e.code ?? 'ERROR', message: e.message }, null, 2));
   process.exitCode = conflict ? 3 : 2;
 }
-
