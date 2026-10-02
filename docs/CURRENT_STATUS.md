@@ -1,5 +1,15 @@
 # 目前狀態
 
+## 2026-10-02 G8L-104 Post-G95 accelerator candidate
+
+G95 已 FINALIZED rev3／fence17，final ACK 167e07da-7064-4110-8b68-adc045a13a9e。
+工具基線 6f3253c0、authority 基線 c9d6a415；候選 codex/g8l104-post-g95-integration-v1
+以三方 capability matrix 整合已接受的 44e244b，保留 G95 immutable terminal／history／stale-lock。
+新增 deterministic plan、dependency-bound cross-SHA reuse、materialization、Browser Doctor、
+唯讀 Admin 發布監督與 hidden one-shot runner。source／fixture／live-safe certification 分開。
+本候選未發布新產品、未取 lease、未改 G95，canonical refs 等 PC paired exact ACK。
+監督 UI 尚未部署至正式 Dashboard。詳見 [G104 contract](project-control/g8l104-deployment-accelerator-v1.md)。
+
 ## 2026-10-01 G8L-96 Formatter exact path tooling candidate
 
 SOURCE ONLY：共用固定 Web runtime policy，增加 dashboard-db.mjs 的 exact

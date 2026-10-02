@@ -1,0 +1,132 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {spawn,execFileSync} from 'node:child_process';
+import {bytesHash,dataHash,fixedExecutorIdentity,same} from './krm-release-data.mjs';
+import {AUTHORITY_PATH,AUTHORITY_REF,REPOSITORY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
+import {materializationIdentity} from './krm-accelerator-evidence.mjs';
+const check=(v,c)=>{if(!v)throw Error(c);};
+const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+const hash=p=>bytesHash(fs.readFileSync(p));
+const write=(p,v,exclusive=false)=>{const b=JSON.stringify(v,null,2)+'\n';if(exclusive){const fd=fs.openSync(p,'wx');try{fs.writeFileSync(fd,b);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}else{const tmp=p+'.'+randomUUID()+'.tmp';write(tmp,v,true);fs.renameSync(tmp,p);}};
+const git=(root,args)=>execFileSync('git',args,{cwd:root,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']});
+const forbiddenRoot=root=>path.resolve(root).toLowerCase().startsWith(path.resolve('C:/Users/Administrator/ghost-island-production').toLowerCase());
+function safeOutput(root){
+  check(!forbiddenRoot(root),'RUNNER_OUTPUT_PRODUCTION_FORBIDDEN');
+  for(let p=path.resolve(root);;p=path.dirname(p)){if(fs.existsSync(p))check(!fs.lstatSync(p).isSymbolicLink(),'RUNNER_OUTPUT_REPARSE');if(p===path.dirname(p))break;}
+}
+export function processState(pid){try{process.kill(pid,0);return 'LIVE';}catch(e){return e.code==='ESRCH'?'DEAD':'UNKNOWN';}}
+export function exactProcessState(claim){
+  const state=processState(claim.pid);if(state!=='LIVE')return state;
+  try{const observed=processIdentity(claim.pid);return observed.started_at===claim.started_at&&
+    path.resolve(observed.path).toLowerCase()===path.resolve(claim.path).toLowerCase()&&hash(observed.path)===claim.sha256?'LIVE':'UNKNOWN';}catch{return 'UNKNOWN';}
+}
+function processIdentity(pid){
+  check(Number.isInteger(pid)&&pid>0,'RUNNER_PID');
+  const command=`$p=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}';if(-not $p){throw 'RUNNER_PID_ABSENT'};[pscustomobject]@{pid=$p.ProcessId;started_at=$p.CreationDate.ToUniversalTime().ToString('o');path=$p.ExecutablePath;parent_pid=$p.ParentProcessId}|ConvertTo-Json -Compress`;
+  return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{windowsHide:true,encoding:'utf8',timeout:15000}));
+}
+export function validateRunnerTask(task){
+  check(['certification','v2-deploy-plan','canonical-operation'].includes(task.action),'RUNNER_ACTION_NOT_AUTHORIZED');
+  if(task.action==='certification'){check(Number.isInteger(task.delay_ms)&&task.delay_ms>=0&&task.delay_ms<=30000,'RUNNER_CERTIFICATION_BOUND');return;}
+  check(Array.isArray(task.argv)&&task.argv.length%2===0&&task.argv.every(x=>typeof x==='string'&&!/[\r\n]/.test(x)),'RUNNER_ARGUMENTS');
+  const keys=task.argv.filter((_,i)=>i%2===0),a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
+  check(new Set(keys).size===keys.length,'RUNNER_DUPLICATE_ARGUMENT');
+  const readonly=['--action','--release','--release-sha256','--authority','--authority-sha256','--snapshot','--snapshot-sha256','--planning','--planning-sha256','--candidate-root'];
+  const controlled=[...readonly,'--production-root','--transaction','--owner','--execute','--manifest','--manifest-sha256','--source-root','--output','--tests','--tests-sha256','--admission','--admission-sha256','--acceptance','--acceptance-sha256','--bundle','--bundle-sha256'];
+  check(keys.every(k=>(task.action==='v2-deploy-plan'?readonly:controlled).includes(k)),'RUNNER_FLAG_NOT_AUTHORIZED');
+  check(task.action==='v2-deploy-plan'?a['--action']==='v2-deploy-plan':['v2-apply','v2-health','v2-acceptance','v2-finalize','v2-rollback'].includes(a['--action'])&&a['--execute']==='true','RUNNER_ACTION_NOT_AUTHORIZED');
+}
+function canonicalTask(task){if(task.action!=='canonical-operation')return;const a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
+  check(hash(a['--release'])===a['--release-sha256']?.toUpperCase(),'RUNNER_RELEASE_HASH');const r=read(a['--release']);
+  check(a['--transaction']===r.release_id&&a['--owner']===r.owner_task_id,'RUNNER_RELEASE_OWNER');return canonicalLiveAuthority(r);
+}
+export function runnerStatus(runDirectory,options={}){try{return runnerObservation(runDirectory,options);}catch(e){return {status:'UNKNOWN',reason:'RUNNER_EVIDENCE_INVALID',error_code:e.message,product_success:false};}}
+function runnerObservation(runDirectory,{now=Date.now(),liveness=exactProcessState}={}){
+  const descriptor=path.join(runDirectory,'descriptor.json');if(!fs.existsSync(descriptor))return {status:'UNKNOWN',reason:'DESCRIPTOR_ABSENT'};
+  const d=read(descriptor),claimFile=path.join(runDirectory,'claim.json'),finalFile=path.join(runDirectory,'result.json'),beat=path.join(runDirectory,'heartbeat.json');
+  const final=fs.existsSync(finalFile)?read(finalFile):null;
+  if(final){const valid=final.schema_version==='krm-session-runner-result-v1'&&['EXITED','INTERRUPTED'].includes(final.status)&&Number.isInteger(final.exit_code)&&final.run_id===d.run_id&&final.descriptor_sha256===hash(descriptor)&&
+    ['stdout','stderr'].every(n=>fs.existsSync(path.join(runDirectory,n+'.log'))&&hash(path.join(runDirectory,n+'.log'))===final[n+'_sha256']);
+    return valid?{status:final.status,run_id:d.run_id,exit_code:final.exit_code,product_success:false,final}:{status:'UNKNOWN',reason:'FINAL_EVIDENCE_CHANGED',product_success:false};}
+  const claim=fs.existsSync(claimFile)?read(claimFile):null,heartbeat=fs.existsSync(beat)?read(beat):null;
+  const bound=claim?.run_id===d.run_id&&claim?.descriptor_sha256===hash(descriptor)&&claim?.sha256===d.node_sha256&&claim?.path===d.node_path;
+  const state=bound?liveness(claim):'UNKNOWN';
+  const fresh=heartbeat?.run_id===d.run_id&&heartbeat?.pid===claim?.pid&&Number.isFinite(Date.parse(heartbeat.at))&&now-Date.parse(heartbeat.at)>=0&&now-Date.parse(heartbeat.at)<15000;
+  return {status:state==='DEAD'?'INTERRUPTED':state==='LIVE'&&fresh?'RUNNING':'UNKNOWN',run_id:d.run_id,
+    liveness:state,claim,heartbeat,recovery_required:state==='DEAD',product_success:false};
+}
+export function prepareSessionRun({sourceRoot,outputRoot,sourceSha,authoritySha,task={action:'certification',delay_ms:0},timeoutSeconds=120}){
+  safeOutput(outputRoot);
+  validateRunnerTask(task);
+  check(Number.isInteger(timeoutSeconds)&&timeoutSeconds>=10&&timeoutSeconds<=3600,'RUNNER_TIMEOUT');
+  check(git(sourceRoot,['rev-parse','HEAD']).toString().trim()===sourceSha&&git(sourceRoot,['status','--porcelain']).length===0,'RUNNER_EXACT_CLEAN_SOURCE');
+  check(/^[a-f0-9]{40}$/i.test(authoritySha),'RUNNER_AUTHORITY_SHA');
+  const authorityBytes=git(sourceRoot,['show',authoritySha+':'+AUTHORITY_PATH]);
+  const authority=JSON.parse(authorityBytes.toString());check(authority.status==='ACTIVE','RUNNER_CANONICAL_AUTHORITY_INACTIVE');
+  check(git(sourceRoot,['remote','get-url','origin']).toString().trim()===REPOSITORY,'RUNNER_REPOSITORY');
+  const sourceRef='refs/heads/'+git(sourceRoot,['branch','--show-current']).toString().trim();
+  check(git(sourceRoot,['ls-remote','--exit-code','origin',sourceRef]).toString().trim()===sourceSha+'\t'+sourceRef,'RUNNER_PUBLISHED_SOURCE');
+  check(git(sourceRoot,['ls-remote','--exit-code','origin',AUTHORITY_REF]).toString().trim()===authoritySha+'\t'+AUTHORITY_REF,'RUNNER_CANONICAL_AUTHORITY_EXACT');
+  canonicalTask(task);
+  const executor=fixedExecutorIdentity(sourceRoot),sid=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'],{windowsHide:true,encoding:'utf8'}).trim();
+  const materialization=materializationIdentity({root:sourceRoot,sourceSha,executor});check(materialization.result==='PASS','RUNNER_MATERIALIZATION');
+  const key=dataHash({sourceSha,authoritySha,task}),claim=path.join(outputRoot,'execution-'+key+'.json');
+  fs.mkdirSync(outputRoot,{recursive:true});check(!fs.existsSync(claim),'RUNNER_DUPLICATE_EXECUTION_CLAIM');
+  const runId=randomUUID(),runDirectory=path.join(outputRoot,runId);fs.mkdirSync(runDirectory);
+  const d={schema_version:'krm-session-runner-v1',run_id:runId,run_key:key,source_root:path.resolve(sourceRoot),source_sha:sourceSha,
+    authority_sha:authoritySha,authority_blob_sha256:bytesHash(authorityBytes),executor_fingerprint:executor.sha256,executor_files:executor.files,materialization_identity:materialization.execution_identity,
+    node_path:process.execPath,node_sha256:hash(process.execPath),executor_path:path.join(sourceRoot,'ops/ro-stack/krm-release-executor.mjs'),
+    runner_script_sha256:hash(path.join(sourceRoot,'ops/ro-stack/krm-session-runner.ps1')),windows_sid:sid,
+    task,timeout_seconds:timeoutSeconds,run_directory:runDirectory,execution_claim:claim,identity_role:task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY',production_mutation_authorized:task.action==='canonical-operation'};
+  const descriptor=path.join(runDirectory,'descriptor.json');write(descriptor,d,true);
+  write(claim,{run_id:runId,descriptor_sha256:hash(descriptor),run_directory:runDirectory},true);
+  return {descriptor,sha256:hash(descriptor),run_id:runId,run_directory:runDirectory};
+}
+export function launchSessionRun({descriptor,sha256}){
+  check(hash(descriptor)===sha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');const d=read(descriptor);
+  return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(d.source_root,'ops/ro-stack/krm-session-runner.ps1'),
+    '-Action','launch','-Descriptor',descriptor,'-DescriptorSha256',sha256],{windowsHide:true,encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']}));
+}
+export async function sessionRunnerWorker({descriptor,descriptorSha256}){
+  check(hash(descriptor)===descriptorSha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');const d=read(descriptor);
+  check(d.schema_version==='krm-session-runner-v1'&&d.production_mutation_authorized===(d.task.action==='canonical-operation')&&d.identity_role===(d.task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY'),'RUNNER_SCHEMA');
+  validateRunnerTask(d.task);canonicalTask(d.task);
+  check(path.resolve(descriptor)===path.join(d.run_directory,'descriptor.json')&&!forbiddenRoot(d.run_directory),'RUNNER_PATH');
+  safeOutput(d.run_directory);
+  check(hash(process.execPath)===d.node_sha256&&path.resolve(process.execPath)===path.resolve(d.node_path),'RUNNER_NODE_IDENTITY');
+  check(git(d.source_root,['rev-parse','HEAD']).toString().trim()===d.source_sha&&git(d.source_root,['status','--porcelain']).length===0,'RUNNER_EXACT_CLEAN_SOURCE');
+  check(same(fixedExecutorIdentity(d.source_root).files,d.executor_files)&&fixedExecutorIdentity(d.source_root).sha256===d.executor_fingerprint,'RUNNER_EXECUTOR_CHANGED');
+  check(bytesHash(git(d.source_root,['show',d.authority_sha+':'+AUTHORITY_PATH]))===d.authority_blob_sha256,'RUNNER_AUTHORITY_CHANGED');
+  check(hash(path.join(d.source_root,'ops/ro-stack/krm-session-runner.ps1'))===d.runner_script_sha256,'RUNNER_SCRIPT_CHANGED');
+  const materialization=materializationIdentity({root:d.source_root,sourceSha:d.source_sha});
+  check(materialization.result==='PASS'&&materialization.execution_identity===d.materialization_identity,'RUNNER_MATERIALIZATION_CHANGED');
+  const claim=read(d.execution_claim);check(claim.run_id===d.run_id&&claim.descriptor_sha256===descriptorSha256.toUpperCase(),'RUNNER_CLAIM');
+  const identity=processIdentity(process.pid),started=identity.started_at,claimPath=path.join(d.run_directory,'claim.json');
+  check(path.resolve(identity.path).toLowerCase()===path.resolve(d.node_path).toLowerCase(),'RUNNER_PROCESS_PATH');
+  write(claimPath,{...identity,path:d.node_path,sha256:d.node_sha256,run_id:d.run_id,descriptor_sha256:descriptorSha256.toUpperCase()},true);
+  const beat=stage=>write(path.join(d.run_directory,'heartbeat.json'),{run_id:d.run_id,pid:process.pid,at:new Date().toISOString(),stage});
+  beat('CLAIMED');const interval=setInterval(()=>beat('EXECUTING'),1000);
+  const out=fs.openSync(path.join(d.run_directory,'stdout.log'),'wx'),err=fs.openSync(path.join(d.run_directory,'stderr.log'),'wx');
+  let child,timer,exitCode=1,interrupted=false;
+  try{
+    const argv=d.task.action==='certification'?['--action','accelerator-certification','--delay-ms',String(d.task.delay_ms)]:d.task.argv;
+    child=spawn(d.node_path,[d.executor_path,...argv],{cwd:d.source_root,windowsHide:true,stdio:['ignore',out,err]});
+    const exited=new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>{if(signal)interrupted=true;resolve(code??1);});});
+    timer=setTimeout(()=>{interrupted=true;child.kill();},Math.max(1000,(d.timeout_seconds-5)*1000));
+    let childIdentity;try{childIdentity=processIdentity(child.pid);}catch{childIdentity={pid:child.pid,started_at:null,observation:'EXITED_BEFORE_IDENTITY_READ'};}
+    write(path.join(d.run_directory,'child.json'),{...childIdentity,path:d.node_path,sha256:d.node_sha256,executor_path:d.executor_path},true);
+    exitCode=await exited;clearTimeout(timer);
+  }catch(e){fs.writeSync(err,String(e.stack||e));exitCode=1;}finally{
+    clearTimeout(timer);clearInterval(interval);fs.fsyncSync(out);fs.fsyncSync(err);fs.closeSync(out);fs.closeSync(err);beat('EXITED');
+    write(path.join(d.run_directory,'result.json'),{schema_version:'krm-session-runner-result-v1',run_id:d.run_id,descriptor_sha256:descriptorSha256.toUpperCase(),
+      status:interrupted?'INTERRUPTED':'EXITED',exit_code:exitCode,started_at:started,ended_at:new Date().toISOString(),stdout_sha256:hash(path.join(d.run_directory,'stdout.log')),
+      stderr_sha256:hash(path.join(d.run_directory,'stderr.log')),product_success:false,production_touched:d.production_mutation_authorized},true);
+    // The scheduler wrapper removes only this run's registration after exit.
+  }
+  return runnerStatus(d.run_directory);
+}
+export function cleanupCompletedRun({descriptor,sha256}){
+  const d=read(descriptor);check(hash(descriptor)===sha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');check(['EXITED','INTERRUPTED'].includes(runnerStatus(d.run_directory).status),'RUNNER_CLEANUP_NOT_COMPLETE');
+  return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(d.source_root,'ops/ro-stack/krm-session-runner.ps1'),'-Action','remove-completed','-Descriptor',descriptor,'-DescriptorSha256',sha256],{windowsHide:true,encoding:'utf8',timeout:30000});
+}

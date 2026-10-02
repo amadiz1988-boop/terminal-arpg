@@ -1,0 +1,56 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "G8L-104",
+    "taskCategory": "NEW_CAPABILITY",
+    "categories": [
+      "deployment"
+    ],
+    "openKoreRelevant": false,
+    "checks": {
+      "currentProject": {
+        "status": "CHECKED",
+        "evidence": "6f3253c0: KRM executor, G95 immutable terminal/stale lock, job-breakaway and Dashboard caller-job reused"
+      },
+      "legacyProject": {
+        "status": "NOT_APPLICABLE",
+        "reason": "No gameplay/runtime replacement"
+      },
+      "reuseRegistry": {
+        "status": "CHECKED",
+        "evidence": "docs/external-ecosystem-reuse-audit.md and prior G96 gate; no session-independent deployment runner entry"
+      },
+      "rAthena": {
+        "status": "NOT_APPLICABLE",
+        "reason": "OS deployment orchestration only; preserve rAthena authority"
+      },
+      "openKore": {
+        "status": "NOT_APPLICABLE",
+        "reason": "OpenKore runtime forbidden; no gameplay control changes"
+      },
+      "externalEcosystem": {
+        "status": "CHECKED",
+        "evidence": "Microsoft Task Scheduler COM, process flags, SCM official documents checked 2026-10-02; windows-primary-sources.json"
+      },
+      "genericOSS": {
+        "status": "CHECKED",
+        "evidence": "Prior G96 deployment research retained; no external stack or dependency required"
+      }
+    },
+    "decision": "PORTABLE_LOGIC",
+    "capabilityScope": "KRM evidence-bound accelerator and same-user hidden session-independent runner",
+    "matureReferenceApplicable": false,
+    "referenceGate": "PASS",
+    "deltaReferenceAuditRequired": true,
+    "capabilityDelta": {
+      "addsCapability": true,
+      "changesExceptionRecovery": true
+    },
+    "freshResearchPerformed": true,
+    "freshResearchJustification": "REGISTRY_MISS",
+    "registryUpdateRequired": true,
+    "registryUpdate": {
+      "status": "UPDATED",
+      "evidence": "docs/project-control/g8l104-deployment-accelerator-v1.md Windows mechanism decision and primary-source URLs"
+    }
+  }
+}

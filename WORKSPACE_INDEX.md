@@ -1,3 +1,9 @@
+## G8L-104 Post-G95 accelerator candidate, 2026-10-02
+
+固定 KRM 的加速／恢復與發布監督來源候選。G95 FINALIZED；沒有產品部署或 canonical cutover。
+contract: [G104](docs/project-control/g8l104-deployment-accelerator-v1.md)。
+入口：ops/ro-stack/krm-release-executor.mjs；監督 read model：krm-live-state-collector.mjs。
+
 ## Native canonical source authority cutover, 2026-09-26
 
 ```text

@@ -126,3 +126,10 @@ table.matrix td:first-child, table.matrix th:first-child { text-align: left; }
 .drawer .kv { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 
 @media (max-width: 900px) { input[type="search"] { min-width: 140px; } }
+.deployment-monitor { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .topbar-row { flex-wrap: wrap; gap: 8px; }
+  .topbar-row .brand { white-space: normal; }
+  .topbar-row .spacer { display: none; }
+  .topbar-row input[type="search"] { flex: 1; min-width: 0; }
+}

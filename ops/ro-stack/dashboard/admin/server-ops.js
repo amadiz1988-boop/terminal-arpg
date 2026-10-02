@@ -4,7 +4,7 @@
 import { characterHealthRank, compareCharacterHealth } from './server-ops-sort.mjs';
 const TABS = [
   ['overview', '總覽'], ['servers', '伺服器'], ['characters', '角色'], ['connectivity', '連線'],
-  ['web', 'Web 體驗'], ['resources', '系統資源'], ['events', '事件'],
+  ['web', 'Web 體驗'], ['resources', '系統資源'], ['events', '事件'], ['deployment', '發布監督'],
 ];
 const ORIGINS = ['PLAYER', 'ADMIN', 'SYSTEM', 'UNKNOWN'];
 const ROLES = ['PRODUCTION', 'CANARY', 'TEST', 'UNKNOWN'];
@@ -36,7 +36,7 @@ const labelEvent = (value) => EVENT_LABELS[String(value ?? '').toUpperCase()] ??
 
 const state = {
   tab: (location.hash || '#overview').slice(1),
-  status: null, health: null, characters: null, events: [],
+  status: null, health: null, characters: null, events: [], deployment: null, deploymentError: null,
   loading: 'loading', error: null, lastLoadedAt: null,
   search: '', busy: false, expanded: null,
   charActions: {},
@@ -487,6 +487,24 @@ function renderEvents() {
 }
 
 /* ---------- render ---------- */
+function renderDeployment() {
+  const d=state.deployment;
+  if(!d)return `<h3>發布監督</h3><div class="panel">${esc(state.deploymentError??'等待發布證據')}</div>`;
+  const fresh=!state.deploymentError&&Date.now()-Date.parse(d.observed_at)<30_000;
+  const p=d.last_successful_product,t=d.transaction;
+  const phases={admission:'來源准入',seal:'封存',apply:'套用',health:'健康檢查',acceptance:'驗收',finalize:'結案'};
+  const status={RECEIPT_BOUND_COMPLETE:'收據已核實',JOURNAL_APPLIED:'日誌記錄已套用',NOT_PROVEN:'尚無完成證據'};
+  return `<div class="deployment-monitor"><h3>發布監督</h3><div class="panel"><p>資料：${fresh?'剛更新':'已過期或讀取失敗'}，觀察時間 ${esc(d.observed_at)}</p>
+    <p>最後成功產品：${esc(p.id??'未知')}，${p.verified?'成功收據已核實':'成功收據未核實'}</p>
+    <p>目前交易：${esc(t.id??'無')}，狀態 ${esc(t.status)}，修訂 ${esc(t.revision??'未知')}</p>
+    <p>負責人：${esc(t.owner??'未知')}，控制序號 ${esc(t.fence??'未知')}，租約 ${t.lease_present?'存在':'不存在'}</p>
+    <p>恢復：${t.recovery_required?'需檢查恢復證據':'未觀察到恢復要求'}，結案進度 ${esc(t.terminal_prefix??'未知')}</p>
+    <p>${esc(t.terminal_error??state.deploymentError??'')}</p>
+    <p>此頁只讀取證據。關閉此頁不會停止背景發布工作。</p></div>
+    <div class="table-wrap"><table class="grid"><thead><tr><th>階段</th><th>證據</th></tr></thead><tbody>${d.phases.map(x=>`<tr><td>${esc(phases[x.id]??x.id)}</td><td>${esc(status[x.status]??x.status)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="panel"><h4>背景工作</h4>${d.runners.length?d.runners.map(r=>`<p>${esc(r.run_id)}：${esc(r.status)}，結束碼 ${esc(r.exit_code??'尚未結束')}</p>`).join(''):'目前未登記背景工作'}
+    <h4>可追溯證據</h4>${Object.values(d.anchors).map(a=>`<p>${esc(a.path??'未知路徑')}：${esc(a.sha256??'不存在')}</p>`).join('')}</div></div>`;
+}
 function renderLoading() { el('view').innerHTML = `<div class="panel"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:75%"></div><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:85%"></div></div>`; }
 function renderError() {
   const e = state.error ?? {};
@@ -496,7 +514,7 @@ function renderError() {
 function render() {
   if (state.loading === 'loading' && !state.status) return renderLoading();
   if (state.loading === 'error' && !state.status) return renderError();
-  const views = { overview: renderOverview, servers: renderServers, characters: renderCharacters, connectivity: renderConnectivity, web: renderWeb, resources: renderResources, events: renderEvents };
+  const views = { overview: renderOverview, servers: renderServers, characters: renderCharacters, connectivity: renderConnectivity, web: renderWeb, resources: renderResources, events: renderEvents, deployment: renderDeployment };
   el('view').innerHTML = (views[state.tab] ?? renderOverview)();
   wireSortHandlers(); wireViewHandlers();
 }
@@ -687,13 +705,14 @@ async function runLifecycle(action) {
 
 /* ---------- data ---------- */
 async function loadStatus() { const r = await api('/api/admin/server/status'); if (!r.ok) throw Object.assign(new Error(r.body?.error ?? 'server status failed'), { status: r.status }); state.status = r.body; }
+async function loadDeployment() { try { const r=await api('/api/admin/deployment/status'); if(!r.ok)throw Error(`發布監督尚未可用 (${r.status})`); if(r.body?.schema_version!=='krm-deployment-monitor-v1')throw Error('發布證據格式未核實');state.deployment=r.body;state.deploymentError=null; }catch(e){state.deploymentError=e.message;} }
 async function loadInternalHealth() { try { const r = await api('/api/internal/health'); if (r.ok && r.body) state.onlinePlayers = r.body.onlinePlayers; } catch {} }
 async function loadCharacters() { const r = await api('/api/admin/characters'); if (!r.ok) throw Object.assign(new Error(r.body?.error ?? 'characters failed'), { status: r.status }); state.characters = r.body?.characters ?? []; }
 async function refresh(force = false) {
   if (state.busy && !force) return;
   if (!state.status) { state.loading = 'loading'; render(); }
   try {
-    await Promise.all([loadStatus(), loadInternalHealth(), state.characters === null ? loadCharacters() : Promise.resolve()]);
+    await Promise.all([loadStatus(), loadInternalHealth(), loadDeployment(), state.characters === null ? loadCharacters() : Promise.resolve()]);
     state.health = computeHealth(state.status, state.characters);
     if (Number.isFinite(state.onlinePlayers)) state.health.onlinePlayers = state.onlinePlayers;
     state.loading = 'ok'; state.error = null; state.lastLoadedAt = Date.now();

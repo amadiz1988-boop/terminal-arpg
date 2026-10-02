@@ -10710,6 +10710,11 @@ async function handleDashboardRequest(request, response) {
       supportRequestContext = supportContextFromAccount(await resolveRequestAccount());
     if (supportRequestContext && url.pathname.startsWith('/api/admin/'))
       return json(response, 403, { error: 'support_admin_boundary' });
+    if (url.pathname === '/api/admin/deployment/status') {
+      if (request.method !== 'GET') return json(response, 405, { error: 'read_only_endpoint' });
+      const { deploymentMonitor } = await import('./krm-live-state-collector.mjs');
+      return json(response, 200, deploymentMonitor(root));
+    }
     let supportMutationDecision = null;
     if (supportRequestContext && mutationMethods.has(request.method ?? 'GET')) {
       const needsBody = url.pathname === '/api/automation' || url.pathname === '/api/item-action' ||

@@ -9,6 +9,7 @@ import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {bytesHash} from './krm-release-data.mjs';
 import {G95_ADOPTION_TUPLE} from './krm-g95-tooling-adoption.mjs';
 import {AUTHORITY_PATH,TOOL_ROOT} from './krm-v2-authority.mjs';
+import {completeDeadLockRecovery,verifyRecoveryContract} from './krm-accelerator-evidence.mjs';
 export const G95_STALE_LOCK_SCHEMA='krm-g95-stale-executor-lock-recovery-v1';
 export const STALE_LOCK_RECEIPT='stale-executor-lock-recovery.json';
 const PREFIX=['terminal.intent.json','final-receipt.json','closed.json','lease-released.json','acceptance.json'];
@@ -64,21 +65,32 @@ export function recoverG95StaleExecutorLock({root,transactionId,owner,contract,a
     l.fencing_generation===t.fence&&p.lease_id===t.lease_id&&p.transaction_id===t.transaction_id&&p.fencing_generation===t.fence&&
     s.fencing_generation===t.fence&&s.production_drift==='OPEN'&&s.drift_reason==='KRM_WEB_ONLY_PENDING','G95_STALE_LOCK_TRANSACTION_STATE');
   check(isAlive(old.pid)===false,'G95_STALE_LOCK_OWNER_ALIVE');
+  // The existing authority adapter supplies the tuple and fresh durable anchors.
+  // The shared verifier grants no additional authority or recovery attempt.
+  const shared={tuple:t,anchors,lock:contract.stale_lock,prefix:Object.entries(exactPrefix)};
+  verifyRecoveryContract({contract:{schema_version:'krm-governed-recovery-v1',allowed_recovery_count:1,...shared,
+    next_action:Object.keys(exactPrefix).length?'RESUME_IMMUTABLE_TERMINAL_PLAN':'RESUME_EXISTING_PHASE'},
+    observed:{...shared,liveness:'DEAD',competing_executor:false,consumed:false,mutation_started:true},
+  });
   const proof={method:'process.kill(pid,0)',result:'ESRCH',pid:old.pid,checked_at:now()};
   const summary={transaction_id:t.transaction_id,old_lock_sha256:contract.stale_lock.sha256.toUpperCase(),old_pid:old.pid,old_token:old.token};
   if(!execute)return {eligible:true,result:'STALE_LOCK_RECOVERY_ELIGIBLE',...summary,pid_dead_proof:proof,production_touched:false};
-  const fd=fs.openSync(archive,'wx');
-  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-  check(sameHash(hash(archive),contract.stale_lock.sha256),'G95_STALE_LOCK_ARCHIVE_HASH');
-  check(sameHash(hash(lockFile),contract.stale_lock.sha256)&&isAlive(old.pid)===false,'G95_STALE_LOCK_CHANGED_DURING_RECOVERY');
-  writeNew(receiptFile,{schema_version:G95_STALE_LOCK_SCHEMA,transaction_id:t.transaction_id,owner_task_id:t.owner_task_id,
+  completeDeadLockRecovery({lockFile,archiveFile:archive,receiptFile,sha256:contract.stale_lock.sha256,pid:old.pid,isAlive,
+    verifyBoundary:()=>{
+      check(equal(anchors,{admission_sha256:hash(at(tx,'admission.json')),manifest_sha256:hash(at(tx,'manifest.json')),
+        journal_sha256:hash(at(tx,'journal.json')),lease_sha256:hash(at(root,KRM_LEASE)),pending_sha256:hash(at(root,KRM_PENDING)),
+        production_state_sha256:hash(at(root,STATE))}),'G95_STALE_LOCK_ANCHORS_CHANGED');
+      check(otherLocks.every(p=>!fs.existsSync(at(root,'.local/ro-stack/'+p))),'G95_STALE_LOCK_COMPETING_DEPLOYMENT');
+      check(PREFIX.filter(f=>!(f in exactPrefix)).every(f=>!fs.existsSync(at(tx,f)))&&
+        Object.entries(exactPrefix).every(([f,s])=>sameHash(hash(at(tx,f)),s)),'G95_STALE_LOCK_PREFIX_MISMATCH');
+      verifyReference(root,adoption.bridge);verifyReference(root,adoption.deploy_receipt);
+    },receipt:()=>({schema_version:G95_STALE_LOCK_SCHEMA,transaction_id:t.transaction_id,owner_task_id:t.owner_task_id,
     lease_id:t.lease_id,fence:t.fence,old_lock_path:rel(lockFile),old_lock_sha256:summary.old_lock_sha256,old_pid:old.pid,
     old_token:old.token,pid_dead_proof:proof,archive:{path:rel(archive),sha256:hash(archive)},
     journal_sha256:anchors.journal_sha256,lease_sha256:anchors.lease_sha256,pending_sha256:anchors.pending_sha256,
     state_sha256:anchors.production_state_sha256,bridge_sha256:adoption.bridge.sha256,deploy_receipt_sha256:adoption.deploy_receipt.sha256,
     authority_sha:tooling.authority_sha??null,tooling_sha:tooling.executor_sha??null,allowed_next_action:contract.allowed_next_action,
-    recovered_at:now(),result:'STALE_LOCK_RECOVERED'});
-  fs.unlinkSync(lockFile);
+    recovered_at:now(),result:'STALE_LOCK_RECOVERED'})});
   return {result:'STALE_LOCK_RECOVERED',...summary,receipt:{path:rel(receiptFile),sha256:hash(receiptFile)},
     archive:{path:rel(archive),sha256:hash(archive)},executor_lock_present:fs.existsSync(lockFile),production_touched:true};
 }

@@ -985,7 +985,23 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 
 async function main() {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
-  const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true'};
+  const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true',profileRequested:args['validation-profile']==='true'};
+  if(args.action==='accelerator-certification'){
+    const delay=Number(args['delay-ms']);check(Number.isInteger(delay)&&delay>=0&&delay<=30000,'RUNNER_CERTIFICATION_BOUND');
+    await new Promise(resolve=>setTimeout(resolve,delay));
+    return {result:'HARMLESS_CERTIFICATION_COMPLETE',production_touched:false,lease_acquired:false,product_success:false};
+  }
+  if(args.action==='accelerator-runner-worker'){
+    const {sessionRunnerWorker}=await import('./krm-session-runner.mjs');
+    return sessionRunnerWorker({descriptor:args.descriptor,descriptorSha256:args['descriptor-sha256']});
+  }
+  if(args.action==='accelerator-runner-status'){
+    const {runnerStatus}=await import('./krm-session-runner.mjs');return runnerStatus(args['run-directory']);
+  }
+  if(args.action==='accelerator-collect'){
+    check(args.execute!=='true'&&!common.testMode,'COLLECTOR_READ_ONLY');
+    const {collectDeploymentState}=await import('./krm-live-state-collector.mjs');return collectDeploymentState({root:common.root});
+  }
   if(args.action==='g95-stale-lock-recovery'){
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const releaseData=loadRelease(args.release,args['release-sha256']);
@@ -1014,9 +1030,14 @@ async function main() {
     const input={...common,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};
     return args.action==='g95-failed-closure-precheck'?precheckG95FailedClosure(input):closeG95FailedTransaction(input,{lock:lockExecutor});
   }
-  if(args.action==='v2-preflight') {
+  if(['v2-preflight','v2-deploy-plan'].includes(args.action)) {
     const {preflightRelease,fixedExecutorIdentity}=await import('./krm-release-data.mjs');
     const input=key=>{check(args[key]&&sameHash(hash(args[key]),args[key+'-sha256']),'V2_INPUT_HASH_CHANGED');return read(args[key]);};
+    if(args.action==='v2-deploy-plan'){
+      const {deployPlan}=await import('./krm-deploy-plan.mjs');
+      return deployPlan({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),planning:input('planning'),
+        candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256});
+    }
     return {...preflightRelease({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),
       candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256}),
       evidence_scope:'OFFLINE_HASH_BOUND_SNAPSHOT',production_adoption:false};
