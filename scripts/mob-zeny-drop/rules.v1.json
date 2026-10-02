@@ -1,0 +1,66 @@
+{
+  "schema": "ci824-mob-zeny-drop-rules",
+  "version": "1.1.0",
+  "decisions": {
+    "overrideAuthority": "ghost-island-rathena@2c111748 source db/import; Production untracked db/import is REFERENCE_ONLY",
+    "equipmentClass": "Project Control CI824 decision 2: PetArmor and ShadowGear are EQUIPMENT"
+  },
+  "scope": {
+    "dropLists": [
+      "Drops"
+    ],
+    "excluded": [
+      "MvpDrops",
+      "TF_STEAL",
+      "skill/equipment added drops (bAddMonsterDropItem etc.)",
+      "monster looted items",
+      "mob_drop global/specific map drops",
+      "script-granted drops"
+    ]
+  },
+  "rateUnit": "1/10000 of source mob_db Rate before any battle_config adjustment",
+  "retain": {
+    "cardTypes": [
+      "Card"
+    ],
+    "rareEquipment": {
+      "types": [
+        "Weapon",
+        "Armor",
+        "PetArmor",
+        "ShadowGear"
+      ],
+      "rateBelowExclusive": 100,
+      "note": "Accessories are rAthena Type Armor with accessory Locations; Rate 100 (exactly 1%) is not protected."
+    },
+    "noSell": true,
+    "sellZero": true,
+    "protectedItems": [
+      {
+        "id": 756,
+        "aegis": "Oridecon_Stone",
+        "zhHant": "神之金屬原石"
+      },
+      {
+        "id": 757,
+        "aegis": "Elunium_Stone",
+        "zhHant": "鋁原石"
+      },
+      {
+        "id": 984,
+        "aegis": "Oridecon",
+        "zhHant": "神之金屬"
+      },
+      {
+        "id": 985,
+        "aegis": "Elunium",
+        "zhHant": "鋁"
+      }
+    ]
+  },
+  "zeny": {
+    "idPrefix": "CI824",
+    "outputRel": "db/re/mob_zeny_drop.yml",
+    "markerComment": "CI824-ZENY"
+  }
+}
