@@ -6,10 +6,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {fixture} from './krm-release-data-fixture.mjs';
+import {webFixture} from './krm-web-only-fixture.mjs';
+import {G95_ADOPTION_SCHEMA,G95_ADOPTION_TUPLE,G95_BRIDGE_AUTHORITY,G95_BRIDGE_TOOLING,adoptionWrites} from '../krm-g95-tooling-adoption.mjs';
 import {executeG95,verifyRebootDashboardOwnership} from '../krm-web-only-executor.mjs';
 import {STATE,at,hash,read,writeNew,reference} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
-import {sealReleaseData,dataHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
+import {sealReleaseData,dataHash,bytesHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
 import {TOOLING_REF,REPOSITORY,validateContinuationAuthority,validateToolingAuthority} from '../krm-v2-authority.mjs';
 import {REBOOT_SCHEMA,REBOOT_AUTH_SCHEMA,REBOOT_ACTIONS,LIFECYCLE_SCHEMA,continuationDashboardOwnership} from '../krm-post-reboot-reconciliation.mjs';
@@ -20,7 +22,7 @@ const DASHBOARD_SERVICE={path:'ops/ro-stack/dashboard-service.ps1',sha256:'D'.re
 const dashboardCtx=()=>({root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
   dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(root,'ops/ro-stack/dashboard-caller-job.ps1'))},files:[DASHBOARD_SERVICE]}});
 // dashboard-caller-job-v1 proof shape as emitted by Start-DashboardWithCallerJob.
-function callerProof(node,{token='c'.repeat(32),state}={}){
+function callerProof(node,{token='c'.repeat(32),state,service=DASHBOARD_SERVICE}={}){
   const v={pid:node.pid,started_at:node.started_at,executable_path:node.executable_path,executable_sha256:node.sha256,
     parent_pid:node.parent_pid,account:node.account,in_any_job:node.in_any_job};
   const owner={pid:7001,started_at:'2026-10-01T15:30:00.0000000Z',account:node.account,in_any_job:true};
@@ -28,14 +30,25 @@ function callerProof(node,{token='c'.repeat(32),state}={}){
     caller_job:{name:'Local\\CI824_DashboardCaller_'+token,limit_flags:8192,kill_on_job_close:true,owner,known_member:true,closed:true,owner_terminated:true},
     launcher:{caller:{pid:owner.pid,started_at:owner.started_at,account:node.account},worker:{pid:7002,account:node.account,in_any_job:false},
       child:{pid:node.parent_pid,account:node.account,in_any_job:false}},
-    service_sha256:DASHBOARD_SERVICE.sha256,helper_sha256:dashboardCtx().bundle.dashboard_caller_helper.sha256,
+    service_sha256:service.sha256,helper_sha256:dashboardCtx().bundle.dashboard_caller_helper.sha256,
     node:{...v},before:{...v},after_activity:{...v},caller_job_member_before:false,caller_job_member_after:false,caller_job_member:false,
     caller_end_survival:'PASS',ownership_state:state??(node.in_any_job?'SELF_OWNED_JOB':'NO_JOB'),
     health_uri:'http://127.0.0.1:8788/api/health',request_sha256:'b'.repeat(64)};
 }
-async function applied(t){
-  const f=await fixture(t),d=structuredClone(f.m.release_data);
-  d.cutover={schema_version:'krm-canonical-cutover-v2',product_version:'test-'+d.release_id,executor_exact_sha:oldSHA,
+async function applied(t,{adoption=false}={}){
+  const f=await fixture(t,adoption?(t,profile)=>webFixture(t,{...profile,fixtureOwner:G95_ADOPTION_TUPLE.owner_task_id,
+    fixtureRetainedPaths:[DASHBOARD_SERVICE.path]}):webFixture);
+  if(adoption){
+    f.b.current_fence=16;f.b.transaction.fence=16;f.b.state.fencing_generation=16;
+    f.write(f.root,STATE,f.b.state);f.b.state_sha256=hash(at(f.root,STATE));
+    f.configure(G95_ADOPTION_TUPLE.transaction_id,f.profile.sha);
+    f.newTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.args.transactionId);
+    f.runtime.dashboard_pid=12412;
+  }
+  const historicalSHA=adoption?'06bb48e0f355f6aad6aff82442900c17749d95c3':oldSHA,producerSHA=adoption?G95_BRIDGE_TOOLING:newSHA;
+  const producerFP=adoption?'E63CDF0A32B9E07451F69FD5E948590A8AAA8264B6B7C9EBC2B1CE48F00765D6':fixedExecutorIdentity(root).sha256;
+  const d=structuredClone(f.m.release_data);
+  d.cutover={schema_version:'krm-canonical-cutover-v2',product_version:'test-'+d.release_id,executor_exact_sha:historicalSHA,
     sql_identity:dataHash(f.b.sql),config_identity:dataHash(f.b.config||[]),
     web_overlay_chain:[{transaction_id:d.predecessor.product.deploy_id,final_receipt_sha256:d.predecessor.product.receipt_sha256}],
     mutation_scope:['WEB'],bundle_sha256:null,rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,
@@ -49,17 +62,36 @@ async function applied(t){
       executable_path:exe,sha256:hash(exe),started_at:'2026-09-29T12:00:00Z',parent_pid:4,
       account:'NT AUTHORITY\\SYSTEM',in_any_job:false};
   }
-  await f.admit();await f.apply();f.accept();
+  const service=adoption?f.b.baseline.find(r=>r.path===DASHBOARD_SERVICE.path):DASHBOARD_SERVICE;
+  if(adoption){
+    const deploy=f.adapter.deploy;
+    f.adapter.deploy=async intent=>{
+      await deploy(intent);f.runtime.dashboard_pid=11380;f.runtime.services.dashboard.pid=11380;
+      const receipt=read(at(f.root,intent.receipt_path));
+      Object.assign(receipt,{dashboard_pid_before:12412,dashboard_pid_after:11380,
+        dashboard_caller_job_proof:callerProof(f.runtime.services.dashboard,{service})});
+      f.write(f.root,intent.receipt_path,receipt);
+    };
+  }
+  await f.admit();
+  if(adoption){
+    await executeG95({...f.args,action:'seal'});
+    // Synthetic setup only: bind the isolated lease to the exact authorized tuple.
+    for(const [dir,name] of [[f.newTx,'web-only-plan.json'],[f.newTx,'journal.json'],[f.root,KRM_LEASE],[f.root,KRM_PENDING]]){
+      const v=read(at(dir,name));(v.lease||v).lease_id=G95_ADOPTION_TUPLE.lease_id;f.write(dir,name,v);
+    }
+  }
+  await f.apply();f.accept();
   f.history=Object.fromEntries(['admission.json','manifest.json','journal.json','web-only-plan.json','web.intent.json'].map(n=>[n,hash(at(f.newTx,n))]));
   f.j=read(at(f.newTx,'journal.json'));f.oldNative=structuredClone(f.runtime.processes);
   f.oldProduct=read(at(f.root,STATE)).current_deploy_id;
-  f.adapter.dashboardService=DASHBOARD_SERVICE;
+  f.adapter.dashboardService=service;
   // A completed prior lifecycle attempt whose exact caller-job proof binds the current Dashboard.
   f.priorLifecycle=(n=1)=>{
     const dir=at(f.newTx,'post-reboot-lifecycle');fs.mkdirSync(dir,{recursive:true});
     const res=at(dir,'attempt-'+n+'.dashboard.json');
     writeNew(at(dir,'attempt-'+n+'.intent.json'),{schema_version:LIFECYCLE_SCHEMA,attempt:n,fixture:'PRIOR_LIFECYCLE'});
-    writeNew(res,{schema_version:'krm-post-reboot-lifecycle-dashboard-v1',attempt:n,result:'DETACHED',proof:callerProof(f.runtime.services.dashboard)});
+    writeNew(res,{schema_version:'krm-post-reboot-lifecycle-dashboard-v1',attempt:n,result:'DETACHED',proof:callerProof(f.runtime.services.dashboard,{service})});
     writeNew(at(dir,'attempt-'+n+'.receipt.json'),{schema_version:LIFECYCLE_SCHEMA,result:'DETACHED',attempt:n,dashboard_ownership:{proof:reference(f.root,res)}});
   };
   f.reboot=({priorLifecycle=true}={})=>{
@@ -71,8 +103,9 @@ async function applied(t){
       f.runtime.native_port_owners[n]=[4100+i];
     }
     for(const [i,n] of ['dashboard','database'].entries()){
-      f.runtime.services[n].pid=5100+i;f.runtime.services[n].started_at=start;
-      f.runtime[n==='dashboard'?'dashboard_pid':'database_pid']=5100+i;
+      const pid=adoption&&n==='dashboard'?9140:5100+i;
+      f.runtime.services[n].pid=pid;f.runtime.services[n].started_at=start;
+      f.runtime[n==='dashboard'?'dashboard_pid':'database_pid']=pid;
     }
     f.runtime.procdump_receipt={procdumpAttachStatus:'ATTACHED',mapPid:f.runtime.pids.map,procdumpAttachedPid:f.runtime.pids.map,
       procdumpProcessId:6100,mapStartTimeUtc:start};
@@ -80,27 +113,151 @@ async function applied(t){
       procdump_target_pid:f.runtime.pids.map,procdump_pid:6100,process_alive:true};
     f.runtime.procdump_account='NT AUTHORITY\\SYSTEM';
     const q={schema_version:REBOOT_AUTH_SCHEMA,status:'ACTIVE',transaction_id:f.args.transactionId,owner_task_id:f.args.owner,
-      release_manifest_digest:f.m.release_data.digest,historical_executor_sha:oldSHA,historical_executor_fingerprint:f.m.release_data.executor.sha256,
-      successor_executor_sha:newSHA,successor_executor_fingerprint:fixedExecutorIdentity(root).sha256,
+      release_manifest_digest:f.m.release_data.digest,historical_executor_sha:historicalSHA,historical_executor_fingerprint:f.m.release_data.executor.sha256,
+      successor_executor_sha:producerSHA,successor_executor_fingerprint:producerFP,
       admission_sha256:f.history['admission.json'],manifest_sha256:f.history['manifest.json'],
       fence:f.j.lease.fencing_generation,lease_id:f.j.lease.lease_id,host_id:'isolated-host',boot_utc:boot,
       recovery_window_seconds:86400,max_reconciliations:1,allowed_actions:REBOOT_ACTIONS,
       complete_file_count:f.m.files.length,mutation_file_count:f.m.release_data.changes.length,inherited_mp4_count:0,
       service_baselines:structuredClone(f.runtime.services)};
     const authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:REPOSITORY,tooling_ref:TOOLING_REF,
-      tooling_sha:newSHA,executor_fingerprint:q.successor_executor_fingerprint,
+      tooling_sha:producerSHA,executor_fingerprint:q.successor_executor_fingerprint,
       executor_schema:f.m.release_data.executor.schema_version,release_manifest_schema:f.m.release_data.schema_version,
       release_admissions:{[f.args.transactionId]:{status:'ACTIVE',owner_task_id:f.args.owner,manifest_digest:f.m.release_data.digest,
-        product_version:f.m.release_data.cutover.product_version,executor_sha:oldSHA,
+        product_version:f.m.release_data.cutover.product_version,executor_sha:historicalSHA,
         executor_fingerprint:q.historical_executor_fingerprint}},runtime_continuations:{[f.args.transactionId]:q}};
-    f.args.postRebootContinuation=true;f.args.continuationAuthority={authority,authoritySha:'d'.repeat(40),
-      facts:{head:newSHA,remote_tooling_sha:newSHA,clean:true,repository:REPOSITORY,fingerprint:fixedExecutorIdentity(root).sha256}};
+    f.args.postRebootContinuation=true;f.args.continuationAuthority={authority,authoritySha:adoption?G95_BRIDGE_AUTHORITY:'d'.repeat(40),
+      facts:{head:producerSHA,remote_tooling_sha:producerSHA,clean:true,repository:REPOSITORY,fingerprint:producerFP}};
     f.q=q;if(priorLifecycle)f.priorLifecycle();return f;
   };
   f.preflight=()=>executeG95({...f.args,action:'post-reboot-preflight',execute:false});
   f.reconcile=()=>executeG95({...f.args,action:'post-reboot-reconcile'});
   return f;
 }
+
+async function adoptionFixture(t){
+  const f=(await applied(t,{adoption:true})).reboot();await f.reconcile();
+  const prior=f.args.continuationAuthority,oldBytes=JSON.stringify(prior.authority,null,2)+'\n';
+  const x={schema_version:G95_ADOPTION_SCHEMA,status:'ACTIVE',tuple:{...G95_ADOPTION_TUPLE},deployment_root:f.root,
+    open_drift:{production_drift:'OPEN',drift_reason:'KRM_WEB_ONLY_PENDING'},allowed_writes:adoptionWrites(),
+    release_manifest_digest:f.m.release_data.digest,bridge:reference(f.root,at(f.newTx,'post-reboot-reconciliation.json')),
+    deploy_receipt:f.j.stages.web,
+    anchors:{admission_sha256:hash(at(f.newTx,'admission.json')),manifest_sha256:hash(at(f.newTx,'manifest.json')),
+      journal_sha256:hash(at(f.newTx,'journal.json')),lease_sha256:hash(at(f.root,KRM_LEASE)),pending_sha256:hash(at(f.root,KRM_PENDING)),
+      production_state_sha256:hash(at(f.root,STATE))},
+    producer:{tooling_sha:G95_BRIDGE_TOOLING,fingerprint:prior.facts.fingerprint,authority_sha:G95_BRIDGE_AUTHORITY,
+      authority_file_sha256:bytesHash(oldBytes),continuation_sha256:dataHash(f.q)},
+    verifier:{tooling_sha:'1'.repeat(40),fingerprint:fixedExecutorIdentity(root).sha256},allowed_actions:['health','acceptance','finalize']};
+  const authority={...structuredClone(prior.authority),tooling_sha:x.verifier.tooling_sha,executor_fingerprint:x.verifier.fingerprint,g95_tooling_adoption:x};
+  f.args.continuationAuthority={authority,authoritySha:'2'.repeat(40),facts:{...prior.facts,head:x.verifier.tooling_sha,
+    remote_tooling_sha:x.verifier.tooling_sha,fingerprint:x.verifier.fingerprint,historical_authority_bytes:oldBytes}};
+  f.adoption=x;f.sealed=Object.fromEntries(['admission.json','manifest.json','web-only-plan.json','web.intent.json',
+    'post-reboot-reconciliation.json','post-reboot.intent.json'].map(n=>[at(f.newTx,n),hash(at(f.newTx,n))]));
+  f.sealed[at(f.root,f.j.stages.web.path)]=hash(at(f.root,f.j.stages.web.path));
+  f.assertSealed=()=>{for(const [file,digest] of Object.entries(f.sealed))assert.equal(hash(file),digest);assert.equal(f.counters.deploy,1);};
+  return f;
+}
+test('sealed G95 adoption whole executor finalizes three independent identities and consumes once',async t=>{
+  const f=await adoptionFixture(t);
+  assert.equal(read(at(f.newTx,'admission.json')).runtime.dashboard_pid,12412);
+  assert.equal(read(at(f.root,f.j.stages.web.path)).dashboard_pid_after,11380);assert.equal(f.runtime.dashboard_pid,9140);
+  assert.equal((await executeG95({...f.args,action:'health'})).result,'HEALTH_PASS');
+  assert.equal((await executeG95({...f.args,action:'acceptance'})).product_promoted,false);
+  assert.equal((await f.finish()).result,'FINALIZED');f.assertSealed();
+  const receipt=read(at(f.newTx,'final-receipt.json'));
+  assert.equal(receipt.executor_sha,f.m.release_data.cutover.executor_exact_sha);
+  assert.equal(receipt.tooling_adoption.executing_tooling.tooling_sha,f.adoption.verifier.tooling_sha);
+  assert.equal(receipt.tooling_adoption.authorization_sha256,dataHash(f.adoption));
+  assert.equal(receipt.tooling_adoption.bridge_producer.tooling_sha,G95_BRIDGE_TOOLING);
+  assert.equal(read(at(f.root,STATE)).production_drift,'CLOSED');
+  await assert.rejects(f.finish,/G95_ADOPTION_ALREADY_CONSUMED/);f.assertSealed();
+});
+const adoptionAuthorityFailures=[
+  ['missing authorization',f=>delete f.args.continuationAuthority.authority.g95_tooling_adoption],
+  ['disabled authorization',f=>f.adoption.status='SOURCE_ONLY_REVIEW_NOT_AUTHORITY'],
+  ['wrong deployment root',f=>f.adoption.deployment_root=at(f.root,'other')],
+  ['wrong transaction',f=>f.adoption.tuple.transaction_id='OTHER'],
+  ['wrong owner',f=>f.adoption.tuple.owner_task_id='OTHER'],
+  ['wrong lease',f=>f.adoption.tuple.lease_id='OTHER'],
+  ['wrong fence',f=>f.adoption.tuple.fence++],
+  ['wrong release',f=>f.adoption.release_manifest_digest='0'.repeat(64)],
+  ['broader writes',f=>f.adoption.allowed_writes.push('payload')],
+  ['wrong drift reason',f=>f.adoption.open_drift.drift_reason='OTHER'],
+  ['wrong producer tooling',f=>f.adoption.producer.tooling_sha='3'.repeat(40)],
+  ['wrong producer fingerprint',f=>f.adoption.producer.fingerprint='0'.repeat(64)],
+  ['wrong producer authority',f=>f.adoption.producer.authority_sha='3'.repeat(40)],
+  ['wrong authority blob hash',f=>f.adoption.producer.authority_file_sha256='0'.repeat(64)],
+  ['wrong continuation hash',f=>f.adoption.producer.continuation_sha256='0'.repeat(64)],
+  ['wrong verifier head',f=>f.args.continuationAuthority.facts.head='3'.repeat(40)],
+  ['wrong canonical advertised head',f=>f.args.continuationAuthority.facts.remote_tooling_sha='3'.repeat(40)],
+  ['dirty verifier',f=>f.args.continuationAuthority.facts.clean=false],
+  ['wrong code closure',f=>f.args.continuationAuthority.facts.fingerprint='0'.repeat(64)],
+  ['wrong repository',f=>f.args.continuationAuthority.facts.repository='OTHER'],
+  ['untrusted root',f=>f.args.continuationAuthority.authority.status='DRAFT'],
+  ['unknown extension',f=>f.adoption.next_successor='3'.repeat(40)],
+  ['chained producer',f=>f.adoption.producer.tooling_sha=f.adoption.verifier.tooling_sha],
+  ['recursive historical authority',f=>{const r=f.args.continuationAuthority,o=JSON.parse(r.facts.historical_authority_bytes);
+    o.g95_tooling_adoption={};r.facts.historical_authority_bytes=JSON.stringify(o);f.adoption.producer.authority_file_sha256=bytesHash(r.facts.historical_authority_bytes);}],
+  ['wrong bridge hash',f=>f.adoption.bridge.sha256='0'.repeat(64)],
+  ['wrong deploy receipt hash',f=>f.adoption.deploy_receipt.sha256='0'.repeat(64)],
+  ['default invocation',f=>f.args.postRebootContinuation=false],
+  ...['admission','manifest','journal','lease','pending','production_state'].map(n=>['wrong '+n+' anchor',f=>f.adoption.anchors[n+'_sha256']='0'.repeat(64)])
+];
+for(const [name,change] of adoptionAuthorityFailures)test('sealed G95 adoption rejects '+name,async t=>{
+  const f=await adoptionFixture(t);change(f);const before=tree(f.root);
+  await assert.rejects(f.finish);assert.deepEqual(tree(f.root),before);f.assertSealed();
+});
+test('sealed G95 adoption permits only explicit health acceptance finalize',async t=>{
+  const f=await adoptionFixture(t),before=tree(f.root);
+  for(const action of ['prepare','admit','seal','apply','resume','rollback','post-reboot-preflight','post-reboot-reconcile','post-reboot-lifecycle'])
+    await assert.rejects(()=>executeG95({...f.args,action}));
+  assert.deepEqual(tree(f.root),before);f.assertSealed();
+});
+for(const point of ['terminal-intent','final-final-receipt.json','final-journal.json','final-'+STATE,
+  'final-closed.json','final-'+KRM_PENDING,'final-'+KRM_LEASE,'final-lease-released.json'])
+test('sealed G95 adoption interruption '+point+' preserves reservation and exact recovery',async t=>{
+  const f=await adoptionFixture(t);f.adapter.cut=p=>{if(p===point)throw Error('isolated crash');};
+  await assert.rejects(f.finish,/isolated crash/);const intent=hash(at(f.newTx,'terminal.intent.json'));
+  delete f.adapter.cut;
+  if(point==='final-lease-released.json')await assert.rejects(f.finish,/ALREADY_CONSUMED/);else assert.equal((await f.finish()).result,'FINALIZED');
+  assert.equal(hash(at(f.newTx,'terminal.intent.json')),intent);f.assertSealed();
+});
+for(const point of adoptionWrites())test('sealed G95 adoption rechecks state at write boundary '+point,async t=>{
+  const f=await adoptionFixture(t);let before;
+  f.adapter.cut=p=>{if(p==='adoption-before-'+point){const state=read(at(f.root,STATE));state.fencing_generation++;
+    f.write(f.root,STATE,state);before=tree(f.root).filter(([file])=>!file.endsWith('executor.lock.json'));}};
+  await assert.rejects(f.finish);assert.ok(before,'write boundary was reached');
+  assert.deepEqual(tree(f.root),before);f.assertSealed();
+});
+const adoptionBoundaryFailures=[
+  ['PID reuse start time',f=>f.runtime.services.dashboard.started_at=new Date(Date.parse(f.runtime.services.dashboard.started_at)+1).toISOString()],
+  ['host boot',f=>f.runtime.host_boot.boot_utc=new Date(Date.parse(f.q.boot_utc)+1).toISOString()],
+  ['executable bytes',f=>fs.appendFileSync(f.runtime.services.dashboard.executable_path,'drift')],
+  ['endpoint health',f=>f.runtime.counts.dashboard=0],
+  ['lease identity',f=>{const v=read(at(f.root,KRM_LEASE));v.lease_id='OTHER';f.write(f.root,KRM_LEASE,v);}],
+  ['pending identity',f=>{const v=read(at(f.root,KRM_PENDING));v.owner_task_id='OTHER';f.write(f.root,KRM_PENDING,v);}],
+  ['competing deployment',f=>writeNew(at(f.root,'.local/ro-stack/dashboard-deploy.lock'),{pid:process.pid})],
+  ['executor lock ownership',f=>{const v=read(at(f.newTx,'executor.lock.json'));v.token='OTHER';f.write(f.newTx,'executor.lock.json',v);}],
+  ['authority changes after validation',f=>f.args.continuationAuthority.authoritySha='4'.repeat(40)],
+  ['closure changes after validation',f=>f.args.continuationAuthority.facts.fingerprint='0'.repeat(64)],
+  ['sealed bridge changes',f=>fs.appendFileSync(at(f.newTx,'post-reboot-reconciliation.json'),' ')],
+  ['receipt changes',f=>fs.appendFileSync(at(f.root,f.j.stages.web.path),' ')],
+  ['acceptance changes',f=>fs.appendFileSync(f.args.acceptanceFile,' ')]
+];
+for(const [name,change] of adoptionBoundaryFailures)test('sealed G95 adoption rejects boundary '+name,async t=>{
+  const f=await adoptionFixture(t);let hit=false;
+  f.adapter.cut=p=>{if(p==='adoption-before-terminal.intent.json'){hit=true;change(f);}};
+  await assert.rejects(f.finish);assert.equal(hit,true);assert.equal(fs.existsSync(at(f.newTx,'terminal.intent.json')),false);
+  assert.equal(fs.existsSync(at(f.newTx,'final-receipt.json')),false);assert.equal(f.counters.deploy,1);
+});
+test('sealed G95 adoption competing executor cannot reserve and changed successor cannot resume',async t=>{
+  const f=await adoptionFixture(t);writeNew(at(f.newTx,'executor.lock.json'),{transaction_id:f.args.transactionId,pid:process.pid,token:'other'});
+  await assert.rejects(f.finish,/KRM_EXECUTOR_BUSY/);fs.unlinkSync(at(f.newTx,'executor.lock.json'));
+  f.adapter.cut=p=>{if(p==='terminal-intent')throw Error('isolated crash');};await assert.rejects(f.finish,/isolated crash/);delete f.adapter.cut;
+  const before=tree(f.root),r=f.args.continuationAuthority;
+  f.adoption.verifier.tooling_sha='3'.repeat(40);r.authority.tooling_sha='3'.repeat(40);r.facts.head='3'.repeat(40);r.facts.remote_tooling_sha='3'.repeat(40);
+  await assert.rejects(f.finish,/TERMINAL_INTENT_CHANGED/);assert.deepEqual(tree(f.root),before);
+});
 test('valid reboot bridges immutable history and permits acceptance/finalize using the same KRM engine',async t=>{
   const f=(await applied(t)).reboot(),before=tree(f.root);
   const one=await f.preflight(),two=await f.preflight();assert.deepEqual(one,two);assert.deepEqual(tree(f.root),before);

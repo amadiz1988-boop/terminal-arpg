@@ -51,20 +51,27 @@ export function validateToolingAuthority(d,authority,facts){
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest};
 }
-function git(...args){
+function gitBytes(...args){
   const r=spawnSync('git',args,{cwd:TOOL_ROOT,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
   requireFact(r.status===0&&!r.error,'GIT_AUTHORITY_UNAVAILABLE');
-  return r.stdout.trim();
+  return r.stdout;
 }
+const git=(...args)=>gitBytes(...args).trim();
+import {validateG95ToolingAdoption,G95_BRIDGE_AUTHORITY} from './krm-g95-tooling-adoption.mjs';
 export function validateContinuationAuthority(d,authority,facts,action){
   validateCutover(d);
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
     authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&facts.repository===REPOSITORY&&
     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
-  const continuation=validateRebootAuthorization(d,authority,facts,action);
+  const adoption=validateG95ToolingAdoption(d,authority,facts,action);
+  // Historical producer facts are validated separately, never substituted for
+  // the current executor identity checked by the independently pinned authority.
+  const continuation=adoption?validateRebootAuthorization(d,adoption.historicalAuthority,{
+    head:adoption.contract.producer.tooling_sha,remote_tooling_sha:adoption.contract.producer.tooling_sha,
+    fingerprint:adoption.contract.producer.fingerprint,clean:true},action):validateRebootAuthorization(d,authority,facts,action);
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     historical_executor_sha:d.cutover.executor_exact_sha,release_manifest_schema:RELEASE_SCHEMA,
-    release_manifest_digest:d.digest,continuation};
+    release_manifest_digest:d.digest,continuation,...(adoption?{adoption:adoption.contract}:{})};
 }
 export function canonicalLiveAuthority(d,{continuationAction}={}){
   const repository=git('remote','get-url','origin');
@@ -81,6 +88,8 @@ export function canonicalLiveAuthority(d,{continuationAction}={}){
   const facts={repository,head:git('rev-parse','HEAD'),
     remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
+  if(authority.g95_tooling_adoption!==undefined)
+    facts.historical_authority_bytes=gitBytes('show',G95_BRIDGE_AUTHORITY+':'+AUTHORITY_PATH);
   const identity=continuationAction?validateContinuationAuthority(d,authority,facts,continuationAction):validateToolingAuthority(d,authority,facts);
   return {...identity,authority_sha:authoritySha,authority_ref:AUTHORITY_REF};
 }

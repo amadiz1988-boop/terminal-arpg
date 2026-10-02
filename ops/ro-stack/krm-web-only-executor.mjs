@@ -26,6 +26,7 @@ import {REBOOT_ACTIONS,rebootEvidence,assertRebootReceipt,lifecycleView,lifecycl
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
 import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF} from './krm-v2-authority.mjs';
+import {adoptionBridgeTooling,adoptionReceiptIdentity} from './krm-g95-tooling-adoption.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const exists=fs.existsSync;
 const admitScope=(c,m,a)=>{
@@ -77,7 +78,7 @@ function context(args){
     check(releaseData.release_id===args.transactionId&&releaseData.owner_task_id===args.owner,'V2_RELEASE_OWNER');
     liveTooling=canonicalLiveAuthority(releaseData,{continuationAction:args.postRebootContinuation?args.action:undefined});
   }
-  return {...args,root,txRoot,profile,releaseData,liveTooling};
+  return {...args,root,txRoot,profile,releaseData,liveTooling:structuredClone(liveTooling)};
 }
 function published(root,ref,sha){
   check(git(root,'rev-parse','HEAD')===sha&&!git(root,'status','--porcelain=v1','--untracked-files=all'),'G95_SOURCE_NOT_CLEAN_EXACT');
@@ -301,8 +302,10 @@ function freshReboot(c,p,a,m,h,createdAt=null){
   const terminal=exists(at(c.txRoot,'terminal.intent.json'))?read(at(c.txRoot,'terminal.intent.json')):null;
   const j=terminal?.expected_journal||read(at(c.txRoot,'journal.json'));
   dashboardReceipt(c,p,a,m,j.stages?.web);
+  const anchors=rebootAnchors(c,p,terminal),tooling=c.liveTooling.adoption?
+    adoptionBridgeTooling(c.root,c.liveTooling.adoption,j,anchors,terminal?.expected_state||read(at(c.root,STATE))):c.liveTooling;
   return rebootEvidence({root:c.root,p,a,m,j,h,authorization:c.liveTooling.continuation,
-    anchors:rebootAnchors(c,p,terminal),tooling:c.liveTooling,
+    anchors,tooling,
     dashboardOwnership:findDashboardOwnership(c,m,h.runtime.services?.dashboard),createdAt});
 }
 function checkReboot(c,p,a,m,h){
@@ -460,7 +463,7 @@ export function verifyRebootDashboardOwnership(c,a,r,h){
 }
 async function ownership(c,a,r,h){
   if(c.postRebootContinuation){
-    if(!c.testMode)return verifyRebootDashboardOwnership(c,a,r,h);
+    if(!c.testMode||c.liveTooling?.adoption)return verifyRebootDashboardOwnership(c,a,r,h);
     check(findDashboardOwnership(c,read(at(c.txRoot,'manifest.json')),h.runtime.services?.dashboard),'REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED');return;
   }
   if(c.testMode&&c.adapter?.ownership){check(await c.adapter.ownership(r,h),'G95_DASHBOARD_OWNERSHIP_FAILED');return;}
@@ -565,6 +568,7 @@ function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
       files:m.files.filter(r=>c.profile.paths.includes(r.path)),removed_files:m.removed_files,complete_manifest:reference(c.root,p.manifest.path),
       dashboard_deploy_receipt:j.stages.web.path,dashboard_deploy_receipt_sha256:j.stages.web.sha256,health:'PASS',openkore_runtime_count:0,live_acceptance_results:accepted,
       ...(m.release_data?.cutover?releaseReceiptIdentity(m.release_data):{}),
+      ...adoptionReceiptIdentity(c.liveTooling),
       native_identity:a.native_identity,admission:reference(c.root,p.admission.path),finalized_at:t,
       ...(c.postRebootContinuation?{runtime_reconciliation:reference(c.root,at(c.txRoot,'post-reboot-reconciliation.json')),
         continuation_native_identity:read(at(c.txRoot,'post-reboot-reconciliation.json')).new_native_identity}:{} )};
@@ -583,13 +587,37 @@ function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
       released:{transaction_id:c.transactionId,lease_id:p.lease.lease_id,final_receipt_sha256:rf.sha256,fencing_generation:p.lease.fencing_generation,result:'RELEASED'},
       expected_state:openState(a,p.lease),expected_journal:j,expected_lease:p.lease,expected_pending:pendingFor(p.lease)};
 }
+// terminal.intent is also the single-use reservation: it is exclusively created,
+// contains the complete recoverable plan, and admits only its exact durable prefix.
+async function adoptionBoundary(c,p,a,m,j,verifyState,point,write){
+  if(!c.liveTooling?.adoption)return write();
+  cut(c,'adoption-before-'+point);
+  const lock=()=>check(equal(read(at(c.txRoot,'executor.lock.json')),c.executorClaim),'G95_ADOPTION_LOCK_CHANGED');
+  lock();verifyState();
+  check(equal(context(c).liveTooling,c.liveTooling),'G95_ADOPTION_AUTHORITY_CHANGED');
+  const h=await unchanged(c,a),r=dashboardReceipt(c,p,a,m,j.stages.web);
+  verifyRebootDashboardOwnership(c,a,r,h);
+  assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);
+  acceptance(c,a,m);
+  for(const f of ['native-deploy.lock','native-amendment-deploy.lock','dashboard-deploy.lock'])check(!exists(at(c.root,'.local/ro-stack/'+f)),'G95_COMPETING_DEPLOYMENT');
+  assertNoLiveTransaction(c.root,c.transactionId,c.testMode?{testMode:true,pins:c.adapter?.closurePins,...c.adapter?.historyOptions}:{});
+  // Write inside this frame: returning to an awaiting caller would yield a
+  // microtask between the final comparison and the mutation.
+  check(equal(context(c).liveTooling,c.liveTooling),'G95_ADOPTION_AUTHORITY_CHANGED');
+  persisted(c);lock();verifyState();
+  return write();
+}
 async function finalize(c){
   const {p,a,m}=persisted(c),terminalFile=at(c.txRoot,'terminal.intent.json');
   if(!exists(terminalFile)){
     owned(c,p,a);const j=read(at(c.txRoot,'journal.json'));check(j.status==='APPLIED'&&j.revision===2,'G95_APPLIED_REQUIRED');
     const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,j.stages.web);assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);await ownership(c,a,d,h);
-    const accepted=acceptance(c,a,m),ref=archiveExact(c.acceptanceFile,at(c.txRoot,'acceptance.json'),c.acceptanceSha256);
-    writeNew(terminalFile,terminalPlan(c,p,a,m,j,accepted,now(),ref));cut(c,'terminal-intent');
+    const accepted=acceptance(c,a,m);
+    const ref=await adoptionBoundary(c,p,a,m,j,()=>owned(c,p,a),'acceptance.json',
+      ()=>archiveExact(c.acceptanceFile,at(c.txRoot,'acceptance.json'),c.acceptanceSha256));
+    await adoptionBoundary(c,p,a,m,j,()=>owned(c,p,a),'terminal.intent.json',()=>{
+      writeNew(terminalFile,terminalPlan(c,p,a,m,j,accepted,now(),ref));cut(c,'terminal-intent');
+    });
   }
   const t=read(terminalFile);
   check(t.acceptance?.path===at(c.txRoot,'acceptance.json')&&Number.isFinite(Date.parse(t.receipt?.finalized_at)),'G95_TERMINAL_ACCEPTANCE_CHANGED');
@@ -609,14 +637,18 @@ async function finalize(c){
   const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,t.expected_journal.stages.web);
   assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);await ownership(c,a,d,h);
   for(let n=progress();n<steps.length;n++){
-    check(progress()===n,'G95_TERMINAL_ORDER_CHANGED');
-    const [name,before,after]=steps[n],f=paths[n];
-    if(after===null)fs.unlinkSync(f);else if(before===undefined)writeNew(f,after);else atomic(f,after);cut(c,'final-'+name);
+    await adoptionBoundary({...c,acceptanceFile:t.acceptance.path,acceptanceSha256:t.acceptance.sha256},p,a,m,t.expected_journal,
+      ()=>check(progress()===n,'G95_TERMINAL_ORDER_CHANGED'),steps[n][0],()=>{
+        check(progress()===n,'G95_TERMINAL_ORDER_CHANGED');
+        const [name,before,after]=steps[n],f=paths[n];
+        if(after===null)fs.unlinkSync(f);else if(before===undefined)writeNew(f,after);else atomic(f,after);cut(c,'final-'+name);
+      });
   }
   return {result:'FINALIZED',transaction_id:c.transactionId,final_receipt:reference(c.root,at(c.txRoot,'final-receipt.json')),lease:'RELEASED',pending:null,drift:'CLOSED'};
 }
 export async function executeG95(args){
   const c=context(args);
+  if(c.liveTooling?.adoption)check(!exists(at(c.txRoot,'lease-released.json')),'G95_ADOPTION_ALREADY_CONSUMED');
     if(c.action==='prepare'){
     const b=await baseline(c),stage=outside(c.root,c.candidateRoot),output=outside(c.root,c.output);
     check(!exists(stage)&&!exists(output)&&path.isAbsolute(c.sourceRoot||''),'G95_FRESH_STAGING_REQUIRED');
@@ -654,6 +686,7 @@ export async function executeG95(args){
   check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile','post-reboot-lifecycle'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
   if(c.action.startsWith('post-reboot-'))check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
   const release=lockExecutor(c);
+  if(c.liveTooling?.adoption)c.executorClaim=read(at(c.txRoot,'executor.lock.json'));
   c.executing=true;
   try{if(c.action==='seal'){const {p}=await claim(c);return {result:'SEALED',transaction_id:c.transactionId,lease_id:p.lease.lease_id,fence:p.lease.fencing_generation};}
     return c.action==='post-reboot-lifecycle'?await lifecycleReboot(c):c.action==='post-reboot-reconcile'?await reconcileReboot(c):

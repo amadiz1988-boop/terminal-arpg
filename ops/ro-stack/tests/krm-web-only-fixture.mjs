@@ -16,9 +16,10 @@ export async function webFixture(t,profile=G95){
   state.deployment_disposition='PROMOTED';state.current_asset_git_sha=f.b.release.asset_sha;state.last_deploy_receipt_sha256=f.pins.productReceipt;
   f.write(f.root,STATE,state);f.pins.state=hash(at(f.root,STATE));await f.close();
   const stage=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'g95-stage-')));t.after(()=>fs.rmSync(stage,{recursive:true,force:true}));
-  const owner='G95_ISOLATED_OWNER',transactionId=profile.release_id||'G95_ISOLATED_TX';
+  const owner=profile.fixtureOwner||'G95_ISOLATED_OWNER',transactionId=profile.release_id||'G95_ISOLATED_TX';
   for(const name of ['index.html','styles.css','ro-ui-kit.css'])put(at(f.root,'ops/ro-stack/dashboard/'+name),'accepted '+name);
-  const paths=[...profile.replaced,'ops/ro-stack/dashboard/styles.css','ops/ro-stack/dashboard/ro-ui-kit.css','ops/ro-stack/dashboard/assets/retained.bin'];
+  for(const p of profile.fixtureRetainedPaths||[])put(at(f.root,p),'accepted '+p);
+  const paths=[...profile.replaced,'ops/ro-stack/dashboard/styles.css','ops/ro-stack/dashboard/ro-ui-kit.css','ops/ro-stack/dashboard/assets/retained.bin',...(profile.fixtureRetainedPaths||[])];
   const baseRows=paths.map(p=>({path:p,sha256:hash(at(f.root,p)),source_class:p.endsWith('.bin')?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE'}));
   const b={state:read(at(f.root,STATE)),state_sha256:hash(at(f.root,STATE)),product:{transaction_id:f.pins.productId,fence:12,web_sha:'c8232daf',final_receipt:{path:state.last_deploy_receipt,sha256:f.pins.productReceipt}},
     current_fence:13,failed_closure:{transaction_id:f.pins.transaction,receipt:read(at(f.tx,'journal.json')).failed_closure,terminal_receipt:read(at(f.tx,'journal.json')).terminal_receipt},
