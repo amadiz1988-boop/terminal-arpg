@@ -34,15 +34,18 @@ export function liveStaleLockContract(authoritySha){
   check(r.status===0&&!r.error,'GIT_AUTHORITY_UNAVAILABLE');
   return validateG95StaleLockRecovery(JSON.parse(r.stdout));
 }
-export function recoverG95StaleExecutorLock({root,transactionId,owner,contract,adoption,execute=false,otherLocks,isAlive=processAlive,tooling={}}){
+export function recoverG95StaleExecutorLock({root,transactionId,owner,contract,adoption,execute=false,otherLocks,isAlive=processAlive,tooling={},
+  receiptName=STALE_LOCK_RECEIPT,exactPrefix={}}){
   const t=contract.tuple;
   check(adoption&&equal(adoption.tuple,t)&&transactionId===t.transaction_id&&owner===t.owner_task_id,'G95_STALE_LOCK_TUPLE');
   const tx=transactionPath(root,transactionId),rel=f=>path.relative(root,f).replaceAll('\\','/');
-  const lockFile=at(tx,'executor.lock.json'),receiptFile=at(tx,STALE_LOCK_RECEIPT);
+  const lockFile=at(tx,'executor.lock.json'),receiptFile=at(tx,receiptName);
   const archive=at(tx,'recovered-executor-lock-'+contract.stale_lock.sha256.toUpperCase()+'.json');
   check(!fs.existsSync(receiptFile),'G95_STALE_LOCK_RECOVERY_CONSUMED');
   check(!fs.existsSync(archive),'G95_STALE_LOCK_RECOVERY_PARTIAL');
-  check(PREFIX.every(f=>!fs.existsSync(at(tx,f))),'G95_STALE_LOCK_TERMINAL_PREFIX_PRESENT');
+  check(PREFIX.filter(f=>!(f in exactPrefix)).every(f=>!fs.existsSync(at(tx,f))),'G95_STALE_LOCK_TERMINAL_PREFIX_PRESENT');
+  check(Object.entries(exactPrefix).every(([f,s])=>PREFIX.includes(f)&&fs.existsSync(at(tx,f))&&sameHash(hash(at(tx,f)),s)),
+    'G95_STALE_LOCK_PREFIX_MISMATCH');
   check(fs.existsSync(lockFile),'G95_STALE_LOCK_ABSENT');
   const bytes=fs.readFileSync(lockFile);
   check(sameHash(bytesHash(bytes),contract.stale_lock.sha256),'G95_STALE_LOCK_HASH');

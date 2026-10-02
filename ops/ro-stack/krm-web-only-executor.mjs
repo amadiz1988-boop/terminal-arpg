@@ -27,6 +27,7 @@ const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
 import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF} from './krm-v2-authority.mjs';
 import {adoptionBridgeTooling,adoptionReceiptIdentity} from './krm-g95-tooling-adoption.mjs';
+import {verifyFrozenTerminalIntent,TERMINAL_RESUME_CLAIM,G95_TERMINAL_RESUME_SCHEMA} from './krm-g95-terminal-resume.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const exists=fs.existsSync;
 const admitScope=(c,m,a)=>{
@@ -608,7 +609,9 @@ async function adoptionBoundary(c,p,a,m,j,verifyState,point,write){
   return write();
 }
 async function finalize(c){
-  const {p,a,m}=persisted(c),terminalFile=at(c.txRoot,'terminal.intent.json');
+  const {p,a,m}=persisted(c),terminalFile=at(c.txRoot,'terminal.intent.json'),resume=c.liveTooling?.terminal_resume;
+  // A terminal resume never creates or regenerates a plan.
+  if(resume)check(exists(terminalFile),'G95_TERMINAL_RESUME_INTENT_REQUIRED');
   if(!exists(terminalFile)){
     owned(c,p,a);const j=read(at(c.txRoot,'journal.json'));check(j.status==='APPLIED'&&j.revision===2,'G95_APPLIED_REQUIRED');
     const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,j.stages.web);assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);await ownership(c,a,d,h);
@@ -622,7 +625,10 @@ async function finalize(c){
   const t=read(terminalFile);
   check(t.acceptance?.path===at(c.txRoot,'acceptance.json')&&Number.isFinite(Date.parse(t.receipt?.finalized_at)),'G95_TERMINAL_ACCEPTANCE_CHANGED');
   const accepted=acceptance({...c,acceptanceFile:t.acceptance.path,acceptanceSha256:t.acceptance.sha256},a,m);
-  check(equal(t,terminalPlan(c,p,a,m,t.expected_journal,accepted,t.receipt.finalized_at,t.acceptance)),'G95_TERMINAL_INTENT_CHANGED');
+  if(resume){
+    verifyFrozenTerminalIntent(t,hash(terminalFile),resume);
+    check(equal(t.receipt.live_acceptance_results,accepted),'G95_TERMINAL_RESUME_ACCEPTANCE');
+  }else check(equal(t,terminalPlan(c,p,a,m,t.expected_journal,accepted,t.receipt.finalized_at,t.acceptance)),'G95_TERMINAL_INTENT_CHANGED');
   // Each prefix is durable. Resume accepts only the expected old value or the exact planned value.
   const steps=[['final-receipt.json',undefined,t.receipt],['journal.json',t.expected_journal,t.journal],
     [STATE,t.expected_state,t.state],['closed.json',undefined,t.closed],[KRM_PENDING,t.expected_pending,null],
@@ -636,6 +642,13 @@ async function finalize(c){
   progress();
   const h=await unchanged(c,a),d=dashboardReceipt(c,p,a,m,t.expected_journal.stages.web);
   assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null}))]);await ownership(c,a,d,h);
+  if(resume){
+    const claim=at(c.txRoot,TERMINAL_RESUME_CLAIM);
+    check(!exists(claim),'G95_TERMINAL_RESUME_CONSUMED');
+    writeNew(claim,{schema_version:G95_TERMINAL_RESUME_SCHEMA,transaction_id:c.transactionId,terminal_intent_sha256:hash(terminalFile),
+      prefix_index_before:progress(),historical:resume.historical,successor:resume.successor,
+      successor_authority_sha:c.liveTooling.authority_sha,executor_claim:c.executorClaim,claimed_at:now()});
+  }
   for(let n=progress();n<steps.length;n++){
     await adoptionBoundary({...c,acceptanceFile:t.acceptance.path,acceptanceSha256:t.acceptance.sha256},p,a,m,t.expected_journal,
       ()=>{check(equal(read(terminalFile),t),'G95_TERMINAL_INTENT_CHANGED');

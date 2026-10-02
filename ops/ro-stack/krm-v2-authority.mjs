@@ -58,6 +58,7 @@ function gitBytes(...args){
 }
 const git=(...args)=>gitBytes(...args).trim();
 import {validateG95ToolingAdoption,G95_BRIDGE_AUTHORITY} from './krm-g95-tooling-adoption.mjs';
+import {validateG95TerminalResume} from './krm-g95-terminal-resume.mjs';
 export function validateContinuationAuthority(d,authority,facts,action){
   validateCutover(d);
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
@@ -69,9 +70,11 @@ export function validateContinuationAuthority(d,authority,facts,action){
   const continuation=adoption?validateRebootAuthorization(d,adoption.historicalAuthority,{
     head:adoption.contract.producer.tooling_sha,remote_tooling_sha:adoption.contract.producer.tooling_sha,
     fingerprint:adoption.contract.producer.fingerprint,clean:true},action):validateRebootAuthorization(d,authority,facts,action);
+  const resume=authority.g95_terminal_prefix_resume===undefined?null:
+    validateG95TerminalResume(authority,facts,action,adoption?.contract);
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     historical_executor_sha:d.cutover.executor_exact_sha,release_manifest_schema:RELEASE_SCHEMA,
-    release_manifest_digest:d.digest,continuation,...(adoption?{adoption:adoption.contract}:{})};
+    release_manifest_digest:d.digest,continuation,...(adoption?{adoption:adoption.contract}:{}),...(resume?{terminal_resume:resume}:{})};
 }
 export function canonicalLiveAuthority(d,{continuationAction}={}){
   const repository=git('remote','get-url','origin');

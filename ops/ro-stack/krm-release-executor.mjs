@@ -995,6 +995,19 @@ async function main() {
     return recoverG95StaleExecutorLock({...common,root:assertRoot(common.root,false),contract:liveStaleLockContract(tooling.authority_sha),
       adoption:tooling.adoption,execute:args.execute==='true',otherLocks,tooling});
   }
+  if(args.action==='g95-terminal-resume-lock-recovery'){
+    check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+    const releaseData=loadRelease(args.release,args['release-sha256']);
+    check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
+    const tooling=canonicalLiveAuthority(releaseData,{continuationAction:'finalize'}),x=tooling.terminal_resume;
+    check(x,'G95_TERMINAL_RESUME_NOT_AUTHORIZED');
+    const {recoverG95StaleExecutorLock}=await import('./krm-g95-stale-lock-recovery.mjs');
+    const {TERMINAL_RESUME_LOCK_RECEIPT}=await import('./krm-g95-terminal-resume.mjs');
+    return recoverG95StaleExecutorLock({...common,root:assertRoot(common.root,false),
+      contract:{tuple:x.tuple,stale_lock:x.stale_lock,allowed_next_action:x.allowed_action},adoption:tooling.adoption,
+      execute:args.execute==='true',otherLocks,tooling,receiptName:TERMINAL_RESUME_LOCK_RECEIPT,
+      exactPrefix:{'acceptance.json':x.acceptance_sha256,'terminal.intent.json':x.terminal_intent_sha256}});
+  }
   if(['g95-failed-closure-precheck','g95-close-failed'].includes(args.action)){
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const {precheckG95FailedClosure,closeG95FailedTransaction}=await import('./krm-g95-failed-closure.mjs');

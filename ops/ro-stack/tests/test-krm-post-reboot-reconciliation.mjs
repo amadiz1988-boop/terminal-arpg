@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {recoverG95StaleExecutorLock} from '../krm-g95-stale-lock-recovery.mjs';
+import {G95_TERMINAL_RESUME_SCHEMA,TERMINAL_RESUME_LOCK_RECEIPT,TERMINAL_RESUME_CLAIM} from '../krm-g95-terminal-resume.mjs';
 import {fixture} from './krm-release-data-fixture.mjs';
 import {webFixture} from './krm-web-only-fixture.mjs';
 import {G95_ADOPTION_SCHEMA,G95_ADOPTION_TUPLE,G95_BRIDGE_AUTHORITY,G95_BRIDGE_TOOLING,adoptionWrites} from '../krm-g95-tooling-adoption.mjs';
@@ -635,4 +638,86 @@ for(const [name,change,expected] of [
   assert.deepEqual(tree(f.root),before);
   assert.ok(!fs.existsSync(at(f.newTx,'terminal.intent.json')));
   assert.ok(!fs.existsSync(at(f.newTx,'final-receipt.json')));
+});
+
+// G95_TERMINAL_PREFIX_RESUME_V1: frozen intent produced by the historical
+// verifier, dead executor claim left after terminal.intent, successor resumes.
+async function frozenResume(t){
+  const f=await adoptionFixture(t);
+  f.adapter.cut=p=>{if(p==='terminal-intent')throw Error('isolated crash');};
+  await assert.rejects(f.finish,/isolated crash/);delete f.adapter.cut;
+  const intent=hash(at(f.newTx,'terminal.intent.json')),acc=hash(at(f.newTx,'acceptance.json'));
+  const lock={pid:2147483000,token:randomUUID(),transaction_id:f.args.transactionId,started_at:'2026-10-02T07:20:29.084Z'};
+  writeNew(at(f.newTx,'executor.lock.json'),lock);
+  const r=f.args.continuationAuthority;
+  const historical={tooling_sha:f.adoption.verifier.tooling_sha,authority_sha:r.authoritySha,fingerprint:f.adoption.verifier.fingerprint};
+  const successor={tooling_sha:'3'.repeat(40),fingerprint:r.facts.fingerprint};
+  f.adoption.verifier={...successor};r.authority.tooling_sha=successor.tooling_sha;r.authority.executor_fingerprint=successor.fingerprint;
+  r.facts.head=successor.tooling_sha;r.facts.remote_tooling_sha=successor.tooling_sha;r.authoritySha='4'.repeat(40);
+  f.resume=r.authority.g95_terminal_prefix_resume={schema_version:G95_TERMINAL_RESUME_SCHEMA,status:'ACTIVE',tuple:{...G95_ADOPTION_TUPLE},
+    terminal_intent_sha256:intent,acceptance_sha256:acc,historical,successor,
+    stale_lock:{sha256:hash(at(f.newTx,'executor.lock.json')),pid:lock.pid,token:lock.token},
+    allowed_action:'terminal-prefix-resume',allowed_recovery_count:1,allowed_resume_count:1};
+  f.intent=intent;
+  f.recover=(o={})=>recoverG95StaleExecutorLock({root:f.root,transactionId:f.args.transactionId,owner:f.args.owner,
+    contract:{tuple:f.resume.tuple,stale_lock:f.resume.stale_lock,allowed_next_action:f.resume.allowed_action},adoption:f.adoption,
+    otherLocks:['dashboard-deploy.lock'],isAlive:()=>false,execute:true,receiptName:TERMINAL_RESUME_LOCK_RECEIPT,
+    exactPrefix:{'acceptance.json':f.resume.acceptance_sha256,'terminal.intent.json':f.resume.terminal_intent_sha256},...o});
+  return f;
+}
+test('terminal resume A frozen intent with dead stale lock is eligible',async t=>{
+  const f=await frozenResume(t),before=tree(f.root);
+  assert.equal(f.recover({execute:false}).result,'STALE_LOCK_RECOVERY_ELIGIBLE');assert.deepEqual(tree(f.root),before);
+});
+test('terminal resume L exact successor recovers once and resumes the remaining CAS steps once',async t=>{
+  const f=await frozenResume(t);
+  assert.equal(f.recover().result,'STALE_LOCK_RECOVERED');
+  assert.throws(()=>f.recover(),/G95_STALE_LOCK_RECOVERY_CONSUMED/);
+  assert.equal((await f.finish()).result,'FINALIZED');f.assertSealed();
+  assert.equal(hash(at(f.newTx,'terminal.intent.json')),f.intent);
+  const receipt=read(at(f.newTx,'final-receipt.json')),claim=read(at(f.newTx,TERMINAL_RESUME_CLAIM));
+  assert.deepEqual(receipt.tooling_adoption.executing_tooling,{tooling_sha:f.resume.historical.tooling_sha,fingerprint:f.resume.historical.fingerprint});
+  assert.equal(claim.prefix_index_before,0);assert.deepEqual(claim.successor,f.resume.successor);
+  assert.equal(read(at(f.newTx,'journal.json')).status,'FINALIZED');assert.equal(read(at(f.root,STATE)).production_drift,'CLOSED');
+  assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+  assert.equal(fs.existsSync(at(f.newTx,'executor.lock.json')),false);
+  await assert.rejects(f.finish,/ALREADY_CONSUMED/);
+});
+const resumeFailures=[
+  ['B terminal intent hash mismatch',f=>f.resume.terminal_intent_sha256='0'.repeat(64),/INTENT_HASH/],
+  ['C historical tooling mismatch',f=>f.resume.historical.tooling_sha='5'.repeat(40),/HISTORICAL_PRODUCER/],
+  ['D historical authority mismatch',f=>f.resume.historical.authority_sha='5'.repeat(40),/HISTORICAL_PRODUCER/],
+  ['E historical fingerprint mismatch',f=>f.resume.historical.fingerprint='0'.repeat(64),/HISTORICAL_PRODUCER/],
+  ['H terminal prefix not exact',f=>writeNew(at(f.newTx,'final-receipt.json'),{forged:true}),/TERMINAL_CAS_CHANGED/],
+  ['I planned final receipt modified',f=>{const v=read(at(f.newTx,'terminal.intent.json'));v.receipt.result='FORGED';
+    f.write(f.newTx,'terminal.intent.json',v);},/INTENT_HASH|ADOPTION_ARTIFACT/],
+  ['K successor regenerates intent',f=>fs.unlinkSync(at(f.newTx,'terminal.intent.json')),/INTENT_REQUIRED/],
+  ['successor identity drift',f=>{f.args.continuationAuthority.facts.head='6'.repeat(40);},/./],
+  ['resume authorizes health only via finalize',null,/ACTION_ONLY/]
+];
+for(const [name,change,code] of resumeFailures)test('terminal resume '+name+' fails closed',async t=>{
+  const f=await frozenResume(t);f.recover();change?.(f);const before=tree(f.root);
+  await assert.rejects(change?f.finish:()=>executeG95({...f.args,action:'health'}),code);
+  assert.deepEqual(tree(f.root),before);assert.equal(fs.existsSync(at(f.newTx,TERMINAL_RESUME_CLAIM)),false);
+});
+const lockFailures=[
+  ['F stale lock PID alive',f=>({isAlive:()=>true}),/OWNER_ALIVE/],
+  ['F2 stale lock PID unknown',f=>({isAlive:()=>{throw Error('G95_STALE_LOCK_PID_UNKNOWN:EPERM');}}),/PID_UNKNOWN/],
+  ['G stale lock token mismatch',f=>({contract:{tuple:f.resume.tuple,stale_lock:{...f.resume.stale_lock,token:'other'},allowed_next_action:'terminal-prefix-resume'}}),/IDENTITY/],
+  ['G2 stale lock hash mismatch',f=>({contract:{tuple:f.resume.tuple,stale_lock:{...f.resume.stale_lock,sha256:'0'.repeat(64)},allowed_next_action:'terminal-prefix-resume'}}),/LOCK_HASH/],
+  ['H2 later terminal prefix present',f=>{writeNew(at(f.newTx,'closed.json'),{});return {};},/PREFIX_PRESENT/],
+  ['H3 intent differs from authorized prefix',f=>({exactPrefix:{'acceptance.json':f.resume.acceptance_sha256,'terminal.intent.json':'0'.repeat(64)}}),/PREFIX_MISMATCH/],
+  ['J lease anchor drift',f=>{const v=read(at(f.root,KRM_LEASE));v.drift=true;f.write(f.root,KRM_LEASE,v);return {};},/ANCHORS_CHANGED/],
+  ['J2 state anchor drift',f=>{const v=read(at(f.root,STATE));v.drift=true;f.write(f.root,STATE,v);return {};},/ANCHORS_CHANGED/]
+];
+for(const [name,opts,code] of lockFailures)test('terminal resume lock recovery '+name+' fails closed',async t=>{
+  const f=await frozenResume(t),o=opts(f),before=tree(f.root);
+  assert.throws(()=>f.recover(o),code);assert.deepEqual(tree(f.root),before);
+  await assert.rejects(f.finish,/KRM_EXECUTOR_BUSY/);
+});
+test('terminal resume is single use after an interrupted resume',async t=>{
+  const f=await frozenResume(t);f.recover();
+  f.adapter.cut=p=>{if(p==='final-journal.json')throw Error('isolated crash');};
+  await assert.rejects(f.finish,/isolated crash/);delete f.adapter.cut;
+  await assert.rejects(f.finish,/G95_TERMINAL_RESUME_CONSUMED/);
 });
