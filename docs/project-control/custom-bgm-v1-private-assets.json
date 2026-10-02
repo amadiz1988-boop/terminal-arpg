@@ -2,7 +2,7 @@
   "record": "CUSTOM_BGM_V1_PRIVATE_ASSETS",
   "policy": "Private asset. Do not commit the audio bytes to Git; deploy only through the governed Production asset release with these hashes.",
   "file_count": 3,
-  "total_bytes": 22341614,
+  "total_bytes": 19679126,
   "files": [
     {
       "path": "public/ro/custom/bgm/let-it-out.mp3",
@@ -51,9 +51,9 @@
     {
       "path": "public/ro/custom/bgm/homura-the-first-take.mp3",
       "web_path": "/ro/custom/bgm/homura-the-first-take.mp3",
-      "size": 8600760,
-      "sha256": "99247B362DC933C7814527E6F9E31CF0E9FAA71434BC883446B68089BCCADD91",
-      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 443.52 s",
+      "size": 5938272,
+      "sha256": "C2BFEED472C931F238320425CAB2D50D5B54E4B8207FB12FB16018A715B967A5",
+      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 289.03 s",
       "loudness_lufs": -14.5,
       "playlists": [
         "title",
@@ -66,7 +66,7 @@
         "sha256": "3F7E1D896C9D382E3BFF2156AC8699BD54FC3945374C850F67FC948466B3F73E",
         "loudness_lufs": -10.9
       },
-      "processing": "Original recording, unedited length; only a -3.6 dB gain to match game BGM loudness, then MP3 re-encode.",
+      "processing": "Trimmed to the performance only: source 61.5 s to 350.5 s (removes the quiet opening talk and the post-song talk), 0.3 s fade-in, 3.5 s fade-out, -3.7 dB gain to match game BGM loudness, then MP3 re-encode. No pause over 1.5 s remains.",
       "provenance": "Original commercial recording supplied by the user. Contains vocals. Rights for public distribution are not verified.",
       "private_master_copy": "E:/G8L BGM/06-game-ready/homura-the-first-take.mp3"
     }
