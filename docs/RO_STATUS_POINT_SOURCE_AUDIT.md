@@ -22,7 +22,7 @@
 
 本作 rAthena 為 Renewal、`PACKETVER 20211103`。這個版本的創角封包不帶六圍，char-server 以六圍皆 1 建立角色，並給予 `start_status_points` 48 點（`src/char/char_clif.cpp`、`src/char/char.cpp` `char_make_new_char`）。能力重置 `pc_resetstate` 以 `db/re/statpoint.yml` 的等級總點數回填，Lv.1 同為 48。
 
-使用者於 2026-10-02 裁定改採原生規則：Web 創角寫入 `status_point=48`，與 rAthena 創角及重置一致。2026-09-06 的「Lv.1 為 0 點」從零成長規則已停用；該規則下建立的既有角色未自動補發 48 點，補發屬 Production 資料變更，需另行授權。創角六角形配點屬 `PACKETVER < 20120307` 客戶端，不適用本作版本。
+使用者於 2026-10-02 裁定改採原生規則：Web 創角寫入 `status_point=48`，與 rAthena 創角及重置一致。2026-09-06 的「Lv.1 為 0 點」從零成長規則已停用；該規則下建立的既有角色未自動補發 48 點，補發屬 Production 資料變更。使用者已於 2026-10-02 核准補發，執行時機與部署同批：以 `scripts/backfill-start-status-points.mjs` 先唯讀預覽，再對離線角色執行；在線角色由 map-server 存檔覆寫，需 Native 提供遊戲內補點方式後另行處理。創角六角形配點屬 `PACKETVER < 20120307` 客戶端，不適用本作版本。
 
 ## 跨系統對照
 

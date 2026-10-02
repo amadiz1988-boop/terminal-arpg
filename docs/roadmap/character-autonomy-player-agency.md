@@ -1060,3 +1060,10 @@ DIFFERENT FUTURE LIFE
 - Admin parameter inspector
 - open-source implementation choice
 - exact LLM role in background prose
+
+## 2026-10-02 使用者裁定：Voluntary Release 次數與角色自主資格
+
+- `VOLUNTARY_RELEASE` 每個帳號一生最多一次，用來防止重複洗角色。Web 以「刪除角色」為按鈕名稱，確認視窗必須說明角色會成為自由居民、永遠無法取回，且每個帳號只能刪除一次；操作需要再次輸入帳號密碼。實作：`web_character_releases` 的 `UNIQUE KEY account_once (account_id)`。
+- 角色自主（玩家主動讓自己的角色進入 `AUTONOMOUS` 自主模式）只開放給已綁定 Discord 的帳號。判斷依據為 Dashboard `discordAccountAuth.view(account).linked === true`。此功能尚未實作，未來實作時必須由伺服器端檢查此資格，前端隱藏只作提示。
+- 已被放棄的 `FREE_AGENT` 角色屬於世界，不受原帳號的 Discord 綁定狀態影響。
+- 本裁定不授權開始 Life Director、Social Director 或 `AUTONOMOUS` 模式的實作，啟動時機仍由 Project Control 決定。

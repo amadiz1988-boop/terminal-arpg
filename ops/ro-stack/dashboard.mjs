@@ -4654,7 +4654,9 @@ await sql(`ALTER TABLE web_preferences
   MODIFY COLUMN pet_companion_size SMALLINT UNSIGNED NOT NULL DEFAULT 72;`);
 // VOLUNTARY_RELEASE ledger (docs/roadmap/character-autonomy-player-agency.md).
 // One permanent row per released character; the character row itself is kept
-// and moved out of the account's playable slots, never deleted.
+// and moved out of the account's playable slots, never deleted. Each account may
+// release at most once in its lifetime (user decision 2026-10-02, anti-reroll),
+// enforced by the unique account key.
 await sql(`CREATE TABLE IF NOT EXISTS web_character_releases (
   char_id INT UNSIGNED NOT NULL PRIMARY KEY,
   account_id INT UNSIGNED NOT NULL,
@@ -4666,7 +4668,7 @@ await sql(`CREATE TABLE IF NOT EXISTS web_character_releases (
   previous_char_num TINYINT NOT NULL,
   released_char_num TINYINT NOT NULL,
   released_at BIGINT UNSIGNED NOT NULL,
-  INDEX account_idx (account_id)
+  UNIQUE KEY account_once (account_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`CREATE TABLE IF NOT EXISTS web_character_grants (
   char_id INT UNSIGNED NOT NULL,
@@ -5033,6 +5035,7 @@ function publicErrorMessage(error) {
     '角色目前無法停止',
     '角色欄位已滿',
     '角色刪除未完成',
+    '每個帳號只能刪除角色一次',
     '無效的道具操作',
     '遊戲伺服器尚未同步此道具',
     '此道具無法使用',
@@ -5492,6 +5495,11 @@ const releasedCharNumBase = 64;
 const releasedCharNumMax = 127;
 const characterReleaseFailures = new Map();
 const pendingCharacterReleases = new Set();
+async function accountCharacterReleaseUsed(accountId) {
+  return Boolean(
+    await sql(`SELECT 1 FROM web_character_releases WHERE account_id=${Number(accountId)} LIMIT 1;`),
+  );
+}
 async function verifyAccountPassword(accountId, password) {
   const output = await sql(
     `SELECT l.user_pass,w.password_salt,w.password_hash FROM login l LEFT JOIN web_accounts w ON w.account_id=l.account_id WHERE l.account_id=${Number(accountId)} LIMIT 1;`,
@@ -5539,6 +5547,8 @@ async function releaseCharacter(account, password) {
     throw new HttpError(409, '角色刪除處理中，請稍候');
   pendingCharacterReleases.add(accountId);
   try {
+    if (await accountCharacterReleaseUsed(accountId))
+      throw new HttpError(409, '每個帳號只能刪除角色一次');
     if (!(await verifyAccountPassword(accountId, String(password ?? '')))) {
       const previous = failures && failures.lockedUntil === 0 ? failures.count : 0;
       const count = previous + 1;
@@ -5565,17 +5575,21 @@ async function releaseCharacter(account, password) {
     const releasedAt = Date.now();
     await sql(`START TRANSACTION;
 INSERT INTO web_character_releases (char_id,account_id,release_kind,ownership,char_name,class_id,base_level,previous_char_num,released_char_num,released_at)
-VALUES (${charId},${accountId},'VOLUNTARY_RELEASE','FREE_AGENT','${escapeSql(name)}',${Number(classId) || 0},${Number(baseLevel) || 1},0,${slot},${releasedAt})
-ON DUPLICATE KEY UPDATE char_id=char_id;
-UPDATE \`char\` SET char_num=${slot} WHERE char_id=${charId} AND account_id=${accountId} AND char_num=0;
+SELECT ${charId},${accountId},'VOLUNTARY_RELEASE','FREE_AGENT','${escapeSql(name)}',${Number(classId) || 0},${Number(baseLevel) || 1},0,${slot},${releasedAt} FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM web_character_releases WHERE account_id=${accountId} OR char_id=${charId});
+UPDATE \`char\` SET char_num=${slot} WHERE char_id=${charId} AND account_id=${accountId} AND char_num=0
+  AND EXISTS (SELECT 1 FROM web_character_releases WHERE char_id=${charId} AND account_id=${accountId} AND released_char_num=${slot});
 UPDATE web_automation SET desired_running=0,updated_at=${releasedAt} WHERE account_id=${accountId};
 COMMIT;`);
     const verify = await sql(
       `SELECT c.char_num,COALESCE(r.char_id,0) FROM \`char\` c LEFT JOIN web_character_releases r ON r.char_id=c.char_id WHERE c.char_id=${charId} LIMIT 1;`,
     );
     const [releasedNum, ledgerId] = (verify ?? '').split('\t').map(Number);
-    if (releasedNum !== slot || ledgerId !== charId)
+    if (releasedNum !== slot || ledgerId !== charId) {
+      if (await accountCharacterReleaseUsed(accountId) && ledgerId !== charId)
+        throw new HttpError(409, '每個帳號只能刪除角色一次');
       throw new HttpError(500, '角色刪除未完成，請聯絡管理員');
+    }
     return { characterName: name, ownership: 'FREE_AGENT', releaseKind: 'VOLUNTARY_RELEASE' };
   } finally {
     pendingCharacterReleases.delete(accountId);
@@ -11362,6 +11376,9 @@ async function handleDashboardRequest(request, response) {
           ? supportContextView(supportRequestContext)
           : null,
         ...(entryView ? { character } : {}),
+        ...(entryView && account
+          ? { characterRelease: { used: await accountCharacterReleaseUsed(account.accountId) } }
+          : {}),
         ...(entryView ? {} : { equipment }),
         observationPolicy: publicObservationPolicy(),
         combatSse: entryView ? null : await combatSseStateForAccount(account, null),

@@ -106,11 +106,13 @@ function releaseHarness({
   stopStatus = 'CONFIRMED',
   idleAfterStop = true,
   delayMs = 0,
+  releaseUsed = false,
 } = {}) {
   const writes = [], commands = [];
   let mode = agentMode, lastSlot = null;
   const sql = async (statement) => {
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (statement.startsWith('SELECT 1 FROM web_character_releases')) return (typeof releaseUsed === 'function' ? releaseUsed() : releaseUsed) ? '1' : '';
     if (statement.includes('FROM login l LEFT JOIN web_accounts')) return passwordRow;
     if (statement.startsWith('SELECT char_id,name,class,base_level,char_num')) return charRow;
     if (statement.includes('COALESCE(MAX(char_num)')) return nextSlot;
@@ -155,6 +157,9 @@ const releaseRejects = async (promise, prefix, statusCode) => {
   assert.match(tx, /SET char_num=64 WHERE char_id=700 AND account_id=501 AND char_num=0/);
   assert.match(tx, /UPDATE web_automation SET desired_running=0/);
   assert.doesNotMatch(tx, /DELETE/i, 'release must never delete character data');
+  assert.match(tx, /WHERE NOT EXISTS \(SELECT 1 FROM web_character_releases WHERE account_id=501 OR char_id=700\)/);
+  assert.match(tx, /AND EXISTS \(SELECT 1 FROM web_character_releases WHERE char_id=700 AND account_id=501 AND released_char_num=64\)/);
+  checks += 2;
   assert.equal(commands.length, 0, 'idle character needs no stop');
   checks += 5;
 }
@@ -209,6 +214,24 @@ await releaseRejects(releaseHarness({ verifyRow: '0\t0' }).release(owner, 'Corre
   assert.equal(writes.filter((statement) => statement.startsWith('START TRANSACTION;')).length, 1);
   checks += 3;
 }
+{
+  let passwordChecked = false;
+  const h = releaseHarness({ releaseUsed: true, passwordRow: 'x\tNULL\tNULL' });
+  await releaseRejects(h.release(owner, 'wrong'), '每個帳號只能刪除角色一次', 409);
+  assert.equal(h.writes.length, 0);
+  await releaseRejects(h.release(owner, 'wrong'), '每個帳號只能刪除角色一次', 409); // never reaches the password limiter
+  void passwordChecked;
+  checks += 2;
+}
+{
+  let calls = 0;
+  const h = releaseHarness({ verifyRow: '0\t0', releaseUsed: () => (calls += 1) > 1 });
+  await releaseRejects(h.release(owner, 'Correct#1'), '每個帳號只能刪除角色一次', 409);
+  checks += 1;
+}
+assert.match(source, /UNIQUE KEY account_once \(account_id\)/);
+assert.match(source, /characterRelease: \{ used: await accountCharacterReleaseUsed\(account\.accountId\) \}/);
+checks += 2;
 assert.ok(source.includes("url.pathname === '/api/characters/release' && request.method === 'POST'"), 'release route missing');
 assert.match(source, /CREATE TABLE IF NOT EXISTS web_character_releases/);
 checks += 2;

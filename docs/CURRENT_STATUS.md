@@ -7,8 +7,9 @@
 - 一轉志願取消預設盜賊，玩家必須自行選擇；志願建立後仍不可更改。名稱允許中文，新增 23 位元組上限與 `Server` 保留字檢查。
 - 創角頁改為與登入、角色選擇、遊戲內相同的玻璃樣式，新增「返回登入」、送出鎖定、同帳號建立鎖、中文斷線訊息與草稿保留；創角錯誤加入可顯示名單。
 - 沒有角色時進入角色選擇頁的空白欄位；雙擊空白欄位或按「創造角色」進入創角，創角頁「返回」回到角色選擇頁。
-- 角色選擇頁「刪除角色」依 `docs/roadmap/character-autonomy-player-agency.md` 的 `VOLUNTARY_RELEASE` 實作：再次輸入帳號密碼後，角色轉為 `FREE_AGENT`，資料完整保留，記錄於 `web_character_releases`，`char_num` 移至 64 至 127，玩家帳號永久無法取回並可建立下一名角色。掛機中先以 `stop_farm` 停到待機。Native 尚無 WORLD_OWNED 控制權狀態，角色在 rAthena 仍掛於原帳號，自主生活待 Life Director 與 Native owner 接續。
-- 48 點補發工具 `scripts/backfill-start-status-points.mjs` 預設唯讀；只寫離線角色，每名角色一次。2026-10-02 唯讀預覽：48 名缺 48 點，35 名離線可補、13 名在線略過。尚未執行。
+- 角色選擇頁「刪除角色」依 `docs/roadmap/character-autonomy-player-agency.md` 的 `VOLUNTARY_RELEASE` 實作：再次輸入帳號密碼後，角色轉為 `FREE_AGENT`，資料完整保留，記錄於 `web_character_releases`，每個帳號一生只能刪除一次（已使用時按鈕停用），`char_num` 移至 64 至 127，玩家帳號永久無法取回並可建立下一名角色。掛機中先以 `stop_farm` 停到待機。Native 尚無 WORLD_OWNED 控制權狀態，角色在 rAthena 仍掛於原帳號，自主生活待 Life Director 與 Native owner 接續。
+- 48 點補發已獲使用者核准，與部署同批執行。工具 `scripts/backfill-start-status-points.mjs` 預設唯讀；只寫離線角色，每名角色一次。2026-10-02 唯讀預覽：48 名缺 48 點，35 名離線可補、13 名在線略過。尚未執行。
+- 角色自主（未實作）限已綁定 Discord 的帳號使用，決策記錄於 `docs/roadmap/character-autonomy-player-agency.md`。
 - 貓族（Doram）維持不開放。
 - `npm run test:character-create`、`npm run test:start-points-backfill` 與 `npm run test:login-ui` 為本項驗證；Production 實際建立或放棄角色、補發、TEST_PLAYER Browser 驗收與部署均未執行。
 

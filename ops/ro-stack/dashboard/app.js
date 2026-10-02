@@ -9090,6 +9090,7 @@ async function enter(latencyTrace = null) {
   syncDiscordUi(session.discord);
   restartWebActivityHeartbeat();
   applyCombatStreamState(session.combatSse);
+  characterReleaseUsed = Boolean(session.characterRelease?.used);
   if (!session.account) {
     setAuthLoading(false);
     setMusicContext('title');
@@ -9905,6 +9906,7 @@ $('#characterForm').onsubmit = async (event) => {
 // sees an empty slot; double-clicking it or pressing 創造角色 opens creation, and
 // the creation page returns here. 刪除角色 is the roadmap VOLUNTARY_RELEASE: the
 // character stays in the world as a FREE_AGENT and the player loses control.
+let characterReleaseUsed = false;
 function setCharacterSelectState(state) {
   const form = $('#characterSelectForm');
   const empty = state === 'empty';
@@ -9914,6 +9916,10 @@ function setCharacterSelectState(state) {
   $('#selectRelease').hidden = empty;
   $('#selectEnter').hidden = empty;
   $('#selectEnter').disabled = empty;
+  // Each account may release a character once in its lifetime (anti-reroll).
+  $('#selectRelease').disabled = characterReleaseUsed;
+  $('#selectRelease').textContent = characterReleaseUsed ? '刪除已使用' : '刪除角色';
+  $('#selectRelease').title = characterReleaseUsed ? '每個帳號只能刪除角色一次' : '';
 }
 function showEmptyCharacterSelect(notice = '') {
   setAuthLoading(false);
@@ -9959,7 +9965,7 @@ function closeCharacterRelease() {
   $('#selectRelease').focus({ preventScroll: true });
 }
 $('#selectRelease').onclick = () => {
-  if ($('#characterSelectForm').dataset.state !== 'ready') return;
+  if ($('#characterSelectForm').dataset.state !== 'ready' || characterReleaseUsed) return;
   $('#characterReleaseName').textContent = $('#selectCharacterName').textContent;
   $('#characterReleasePassword').value = '';
   $('#characterReleaseError').textContent = '';

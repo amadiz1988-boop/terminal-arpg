@@ -590,3 +590,10 @@
 .ro-release-danger { background: linear-gradient(#d06262, #a83a3a); color: #fff; }
 .ro-release-actions button:active { transform: scale(0.97); }
 .ro-release-actions button:disabled { opacity: 0.55; cursor: progress; transform: none; }
+
+
+#characterSelectForm .character-select-actions .ro-select-release:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
