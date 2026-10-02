@@ -41,7 +41,10 @@ Google 用戶端需在「已授權的重新導向 URI」登記上述網址，同
 ## 2026-10-02 已申請的憑證
 
 - Google Cloud 專案 `ghost-island-login`，Google Auth Platform 品牌名稱「鬼島傳說」，使用者類型「外部」，發布狀態「實際運作中」。授權網域 `g8land.com`，首頁 `https://play.g8land.com/`，隱私權政策 `https://play.g8land.com/privacy.html`（本分支 `ops/ro-stack/dashboard/privacy.html`，需隨部署上線）。未上傳標誌、只要求非敏感範圍，因此不需送審。
-- OAuth 用戶端與 Discord 應用程式的建立狀態及秘密保存位置，依當次紀錄更新於此；秘密不進 Git。
+- Google OAuth 用戶端：網頁應用程式「Ghost Island Dashboard」，重新導向 `https://play.g8land.com/auth/google/callback`。2026-10-02 以無效授權碼測試，Google 回 `invalid_grant`，代表用戶端與密鑰有效。
+- Discord 應用程式「鬼島傳說」，Client ID `1555438533362327615`，重新導向 `https://play.g8land.com/auth/discord/callback`。2026-10-02 以 client credentials 取得應用程式 token（HTTP 200），密鑰有效。
+- 兩組密鑰保存在本機 `C:\Users\Administrator\.codex\secrets\ghost-island-oauth.json`，權限只限 Administrator 與 SYSTEM，不進 Git、未寫入 Production。部署時需讓 `dashboard-service.ps1` 以環境變數傳給 Dashboard；目前的啟動腳本尚未傳入這些變數。
+- Google 同意畫面的使用者支援信箱為專案擁有者的 Gmail，玩家可見；日後可在「品牌」頁改為 Google 群組信箱。
 
 ## 未驗證
 
