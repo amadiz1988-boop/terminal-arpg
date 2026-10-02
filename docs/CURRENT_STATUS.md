@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-10-02 G8L-104 Deployment Accelerator V1，SOURCE ONLY candidate
+
+第一個 checkpoint 增加 generic reboot policy、11 項 immutable failure catalog 與
+hash-bound 唯讀 DEPLOY_PLAN 原型。沿用 canonical KRM、原 lease／fence／journal／receipt，
+保留既有 fail-closed gates；測試為離線 fixture，沒有 G95、Production 或 canonical refs 操作。
+尚未 versioned adoption；Browser Doctor 留待後續。
+範圍、歷史 supplemental baseline 與驗證界線見
+[G8L-104 contract](project-control/g8l104-deployment-accelerator-v1.md)。
+
 ## 2026-10-01 G8L-96 Formatter exact path tooling candidate
 
 SOURCE ONLY：共用固定 Web runtime policy，增加 dashboard-db.mjs 的 exact

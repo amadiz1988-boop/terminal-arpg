@@ -122,6 +122,9 @@ G8L-96 cutover 的 Web／Native／Assets／SQL／Config 唯一入口與版本治
 `docs/project-control/canonical-deployment-tooling-v2-authority.json` 為 durable contract。
 未公布 exact SHA 或未核准 release digest 時 NOT_DEPLOYABLE。
 固定工具禁止自我修改；受控升版須相容性計畫、完整回歸、PC 驗收及 cutover receipt。
+G8L-104 SOURCE_ONLY 候選、generic reboot policy、11 項 failure catalog 與唯讀
+DEPLOY_PLAN prototype：`docs/project-control/g8l104-deployment-accelerator-v1.md`。
+此候選尚未 versioned adoption；G95 與上述 canonical refs 保持原契約。
 下列欄位保留歷史底層 Web 工具驗收紀錄，不作 V2 live admission。
 
 ```text

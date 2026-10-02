@@ -988,9 +988,14 @@ async function main() {
     const input={...common,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};
     return args.action==='g95-failed-closure-precheck'?precheckG95FailedClosure(input):closeG95FailedTransaction(input,{lock:lockExecutor});
   }
-  if(args.action==='v2-preflight') {
+  if(['v2-preflight','v2-deploy-plan'].includes(args.action)) {
     const {preflightRelease,fixedExecutorIdentity}=await import('./krm-release-data.mjs');
     const input=key=>{check(args[key]&&sameHash(hash(args[key]),args[key+'-sha256']),'V2_INPUT_HASH_CHANGED');return read(args[key]);};
+    if(args.action==='v2-deploy-plan'){
+      const {deployPlan}=await import('./krm-deploy-plan.mjs');
+      return deployPlan({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),planning:input('planning'),
+        candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256});
+    }
     return {...preflightRelease({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),
       candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256}),
       evidence_scope:'OFFLINE_HASH_BOUND_SNAPSHOT',production_adoption:false};

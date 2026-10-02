@@ -6,6 +6,21 @@
   ],
   "tools": [
     {
+      "id": "g8l104-deployment-accelerator",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-deploy-plan.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": [
+        "Read-only offline full-chain DEPLOY_PLAN, stale-base block and hash-bound validation reuse",
+        "Generic reboot policy using existing KRM same-transaction lease, fence, journal and immutable receipts",
+        "Source-controlled immutable eleven-rule failure signature catalog and bounded G95 scenario replay"
+      ],
+      "command": "node --test --test-name-pattern G104 ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
+      "limits": "SOURCE_ONLY isolated fixtures and offline hash-bound plan; no G95/Production operations, no lease/ref movement, no live Browser proof or automatic policy adoption",
+      "gapIds": ["GAP-G8L104-DEPLOYMENT-ACCELERATOR"]
+    },
+    {
       "id": "g8l96-post-reboot-reconciliation",
       "status": "READY",
       "path": "ops/ro-stack/krm-release-executor.mjs",
@@ -41,6 +56,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L104-DEPLOYMENT-ACCELERATOR",
+      "status": "CLOSED",
+      "owner": "G8L-104",
+      "capability": "First source checkpoint for generic reboot identity, failure catalog and read-only deployment planning",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "Extend canonical KRM and replay isolated fixtures without a second executor",
+      "closedBy": ["g8l104-deployment-accelerator"]
+    },
     {
       "id": "GAP-G8L96-POST-REBOOT-CONTINUATION",
       "status": "CLOSED",

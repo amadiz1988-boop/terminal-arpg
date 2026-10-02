@@ -20,8 +20,8 @@ import {verifyAbortSqlState} from './krm-abort.mjs';
 import {verifyDashboardCallerProof,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 import {assertRuntimeSupportEvidence} from './web-runtime-source-policy.mjs';
-import {REBOOT_ACTIONS,rebootEvidence,assertRebootReceipt,lifecycleView,lifecyclePlan,procdumpAttached,
-  LIFECYCLE_SCHEMA,LIFECYCLE_MAX_ATTEMPTS,continuationDashboardOwnership} from './krm-post-reboot-reconciliation.mjs';
+import {REBOOT_ACTIONS,rebootEvidence,rebootProductEvidence,assertRebootReceipt,lifecycleView,lifecyclePlan,procdumpAttached,
+  LIFECYCLE_SCHEMA,LIFECYCLE_MAX_ATTEMPTS,continuationDashboardOwnership,REBOOT_POLICY_SCHEMA,resolveRebootPolicy} from './krm-post-reboot-reconciliation.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
@@ -306,7 +306,7 @@ function freshReboot(c,p,a,m,h,createdAt=null){
     dashboardOwnership:findDashboardOwnership(c,m,h.runtime.services?.dashboard),createdAt});
 }
 function checkReboot(c,p,a,m,h){
-  const file=at(c.txRoot,'post-reboot-reconciliation.json');
+  const file=rebootFile(c,'post-reboot-reconciliation.json');
   check(exists(file),'REBOOT_RECEIPT_REQUIRED');
   return assertRebootReceipt(read(file),freshReboot(c,p,a,m,h));
 }
@@ -314,7 +314,7 @@ async function reconcileReboot(c){
   const {p,a,m}=persisted(c);owned(c,p,a);
   check(!exists(at(c.txRoot,'terminal.intent.json')),'REBOOT_TERMINAL_ALREADY_STARTED');
   const h=await health(c,{...a.baseline,absent:a.baseline.absent.filter(r=>!c.profile.added.includes(r.path))});
-  const fresh=freshReboot(c,p,a,m,h),file=at(c.txRoot,'post-reboot-reconciliation.json'),intent=at(c.txRoot,'post-reboot.intent.json');
+  const fresh=freshReboot(c,p,a,m,h),file=rebootFile(c,'post-reboot-reconciliation.json'),intent=rebootFile(c,'post-reboot.intent.json');
   if(exists(file)){assertRebootReceipt(read(file),fresh);return {result:'POST_REBOOT_RECONCILED',receipt:reference(c.root,file),replayed:false,production_touched:false};}
   if(c.action==='post-reboot-preflight')return {result:'POST_REBOOT_PREFLIGHT_PASS',eligible:true,evidence:fresh,production_touched:false,lease_acquired:false};
   const receipt=exists(intent)?assertRebootReceipt(read(intent),fresh):{...fresh,created_at:c.testMode&&c.adapter.clock?c.adapter.clock():now()};
@@ -330,6 +330,17 @@ async function reconcileReboot(c){
 // product version untouched. Each attempt is an immutable intent plus exactly one
 // receipt or failure record; an interrupted attempt is counted, never reused.
 const LIFECYCLE_DIR='post-reboot-lifecycle';
+// One immutable bridge per boot inside the SAME transaction. Legacy paths and
+// receipt bytes remain unchanged. No separate journal or mutable resume ledger.
+const rebootFile=(c,name)=>at(c.txRoot,c.liveTooling?.continuation?.policy_sha256?
+  'post-reboot-reconciliations/'+dataHash({host_id:c.liveTooling.continuation.host_id,boot_utc:c.liveTooling.continuation.boot_utc})+'/'+name:name);
+async function hydrateRebootPolicy(c){
+  if(c.liveTooling?.continuation?.schema_version!==REBOOT_POLICY_SCHEMA)return;
+  check(!exists(at(c.txRoot,'executor.lock.json')),'REBOOT_COMPETING_EXECUTOR_OR_STALE_LOCK');
+  const {p,a,m}=persisted(c),terminal=exists(at(c.txRoot,'terminal.intent.json'))?read(at(c.txRoot,'terminal.intent.json')):null;
+  c.liveTooling.continuation=resolveRebootPolicy({policy:c.liveTooling.continuation,p,a,m,
+    j:terminal?.expected_journal||read(at(c.txRoot,'journal.json')),runtime:await runtimeSnapshot(c),anchors:rebootAnchors(c,p,terminal)});
+}
 const lifecycleFile=(c,n,kind)=>at(at(c.txRoot,LIFECYCLE_DIR),'attempt-'+n+'.'+kind+'.json');
 // Same caller-job contract as the accepted Web deploy ownership path. The service hash is
 // the sealed complete-manifest row whose bytes every continuation action re-verifies.
@@ -368,8 +379,8 @@ async function lifecycleCall(c,lease,action,n){
 }
 async function lifecycleReboot(c){
   const {p,a,m}=persisted(c);owned(c,p,a);
-  for(const n of ['terminal.intent.json','post-reboot.intent.json','post-reboot-reconciliation.json'])
-    check(!exists(at(c.txRoot,n)),'REBOOT_LIFECYCLE_AFTER_BRIDGE_FORBIDDEN');
+  check(!exists(at(c.txRoot,'terminal.intent.json'))&&
+    !exists(rebootFile(c,'post-reboot.intent.json'))&&!exists(rebootFile(c,'post-reboot-reconciliation.json')),'REBOOT_LIFECYCLE_AFTER_BRIDGE_FORBIDDEN');
   const j=read(at(c.txRoot,'journal.json')),q=c.liveTooling.continuation;
   check(j.status==='APPLIED'&&j.revision===2&&equal(j.lease,p.lease),'REBOOT_APPLIED_REV2_REQUIRED');
   check(q.transaction_id===c.transactionId&&q.owner_task_id===c.owner&&q.fence===p.lease.fencing_generation&&
@@ -378,6 +389,11 @@ async function lifecycleReboot(c){
   dashboardReceipt(c,p,a,m,j.stages.web);
   const product=()=>assertFiles(c.root,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null})),...a.baseline.native,...a.baseline.config]);
   product();
+  if(q.policy_sha256){
+    rebootProductEvidence(c.root,a,m,q);
+    const sql=c.testMode&&c.adapter?await c.adapter.sql():await (await import('./krm-authority-adapter.mjs')).inspectKrmAppliedSql(c.root);
+    verifyAbortSqlState({product:{sql:a.baseline.sql},testMode:c.testMode},sql,'G95_SQL_CLASSIFICATION_FAILED');
+  }
   const durable=()=>[at(c.txRoot,'journal.json'),at(c.root,KRM_LEASE),at(c.root,KRM_PENDING),at(c.root,STATE)].map(hash);
   const anchors=durable();
   const before=await runtimeSnapshot(c),view=lifecycleView(c.root,a,q,before);
@@ -556,8 +572,8 @@ function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
       dashboard_deploy_receipt:j.stages.web.path,dashboard_deploy_receipt_sha256:j.stages.web.sha256,health:'PASS',openkore_runtime_count:0,live_acceptance_results:accepted,
       ...(m.release_data?.cutover?releaseReceiptIdentity(m.release_data):{}),
       native_identity:a.native_identity,admission:reference(c.root,p.admission.path),finalized_at:t,
-      ...(c.postRebootContinuation?{runtime_reconciliation:reference(c.root,at(c.txRoot,'post-reboot-reconciliation.json')),
-        continuation_native_identity:read(at(c.txRoot,'post-reboot-reconciliation.json')).new_native_identity}:{} )};
+      ...(c.postRebootContinuation?{runtime_reconciliation:reference(c.root,rebootFile(c,'post-reboot-reconciliation.json')),
+        continuation_native_identity:read(rebootFile(c,'post-reboot-reconciliation.json')).new_native_identity}:{} )};
     const rf={path:path.relative(c.root,at(c.txRoot,'final-receipt.json')).replaceAll('\\','/'),sha256:digest(serial(receipt))};
     const state={...a.baseline.state,production_drift:'CLOSED',drift_reason:null,deployment_lease:'RELEASED',pending_krm_transaction:null,
       deployment_disposition:'PROMOTED',fencing_generation:p.lease.fencing_generation,current_deploy_id:c.transactionId,current_web_git_sha:c.profile.sha,
@@ -607,6 +623,7 @@ async function finalize(c){
 }
 export async function executeG95(args){
   const c=context(args);
+  await hydrateRebootPolicy(c);
     if(c.action==='prepare'){
     const b=await baseline(c),stage=outside(c.root,c.candidateRoot),output=outside(c.root,c.output);
     check(!exists(stage)&&!exists(output)&&path.isAbsolute(c.sourceRoot||''),'G95_FRESH_STAGING_REQUIRED');
