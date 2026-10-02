@@ -20,6 +20,7 @@ import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatReque
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
+import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore } from './account-external-identity.mjs';
@@ -1418,6 +1419,16 @@ const rolloutGatedActions = new Set([
   'start_quest_sequence',
   'run_server_command',
 ]);
+// CI-824-TW World Tree generated services (ops/ro-stack/world-tree-services). Only OPEN
+// services with a READY handler become actions; closed or fee-pending ones stay invalid.
+const worldTree = createWorldTreeServer({
+  readState: (charId) => readAgentStateRow(charId),
+  readLive: (charId) => readPersistentAgentLiveStatusRow(charId),
+  readModel: (charId) => readServerAgentReadModel(charId),
+  maxAgeMs: () => LIVE_STATUS_MAX_AGE_MS,
+  HttpError,
+});
+for (const action of worldTree.actions) { ownershipActions.add(action); rolloutGatedActions.add(action); }
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const questSequenceStepTypes = new Set([
@@ -4073,13 +4084,15 @@ async function getOwnershipCommand(account, charId, commandId) {
   );
   const command = parseOwnershipCommandRow(output);
   if (!command) throw new HttpError(404, 'command_not_found');
-  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_card_synthesis') {
+  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_card_synthesis' || worldTree.ownsAction(command.action)) {
     const receiptHex = await sql(
       `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
     );
     try {
-      command.receipt = (command.action === 'service_card_synthesis' ? parseCardSynthesisReceipt :
-        command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(JSON.parse(decodeHexText(receiptHex)));
+      const value = JSON.parse(decodeHexText(receiptHex));
+      command.receipt = worldTree.ownsAction(command.action) ? worldTree.parseReceipt(command.action, value) :
+        (command.action === 'service_card_synthesis' ? parseCardSynthesisReceipt :
+        command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(value);
     } catch { command.receipt = null; }
   }
   if (command.action === 'service_enter') {
@@ -4350,6 +4363,8 @@ async function queueOwnershipCommand(
       const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
       payloadObject = payload;
     } catch { throw new HttpError(409, 'CARD_SYNTHESIS_SELECTION_STALE'); }
+  } else if (worldTree.ownsAction(action)) {
+    payloadObject = await worldTree.payloadFor(account, body);
   } else if (action.startsWith('service_') && action !== 'service_status_reset') {
     // Generic service actions carry an explicit NPC identity from the browser.
     // service_status_reset is the exception: the Web must NOT name the Reset
@@ -11187,6 +11202,11 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/card_synthesis' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
+    }
+    const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
+    if (worldTreeService) {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await worldTree.snapshotFor(account, worldTreeService));
     }
     if (url.pathname === '/api/merchant' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');

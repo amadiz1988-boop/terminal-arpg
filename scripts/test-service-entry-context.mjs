@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 class Element extends EventTarget {
   constructor(tag){super();this.tag=tag;this.children=[];this.className='';this.dataset={};this.style={};this.hidden=false;this.readyState=3;}
   get classList(){return {contains:c=>this.className.split(' ').includes(c),add:c=>{if(!this.classList.contains(c))this.className+=` ${c}`;},remove:c=>{this.className=this.className.split(' ').filter(x=>x!==c).join(' ');}};}
@@ -45,7 +46,7 @@ function setup(){
       return snapshot;
     }});}
   }
-  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,queueMicrotask,Number,Promise,Map,Error});
+  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,queueMicrotask,Number,Promise,Map,Error,Object,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,get mounts(){return mounts;},get closed(){return closed;}};

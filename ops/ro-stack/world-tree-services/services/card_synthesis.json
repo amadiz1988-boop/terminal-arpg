@@ -1,0 +1,14 @@
+{
+  "schema": "ghost-island-world-tree-service/1",
+  "serviceId": "card_synthesis",
+  "wiring": "LEGACY_MANUAL",
+  "environment": "PRODUCTION",
+  "npcId": "G8L_HubCardSynth",
+  "displayName": "Card Alchemist",
+  "title": "卡片合成",
+  "order": 40,
+  "sprite": "4_M_ALCHE_A",
+  "position": {"x": 24, "y": 24, "approachX": 24, "approachY": 23},
+  "open": "ENABLED",
+  "fee": {"status": "EXTERNAL", "ref": "native:conf/card_synthesis_pools.json"}
+}

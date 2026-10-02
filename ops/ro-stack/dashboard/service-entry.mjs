@@ -1,6 +1,8 @@
 import {ServiceEntrySession} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
-const titles = {MERCHANT:'商店', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成'};
+import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
+const titles = {MERCHANT:'商店', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成',
+  ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
 const bindings = new Map();
 let active = null, farm = null, marker = null, restoredCharacter = null;
 const viewKey = id => `service-entry-view-${id}`;

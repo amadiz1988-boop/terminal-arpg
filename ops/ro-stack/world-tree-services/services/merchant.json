@@ -1,0 +1,14 @@
+{
+  "schema": "ghost-island-world-tree-service/1",
+  "serviceId": "merchant",
+  "wiring": "LEGACY_MANUAL",
+  "environment": "PRODUCTION",
+  "npcId": "G8L_HubMerchant",
+  "displayName": "Donald J. Trump",
+  "title": "商店",
+  "order": 10,
+  "sprite": "83",
+  "position": {"x": 14, "y": 20, "approachX": 14, "approachY": 19},
+  "open": "ENABLED",
+  "fee": {"status": "EXTERNAL", "ref": "rathena:npc_buylist/pc_modifybuyvalue"}
+}

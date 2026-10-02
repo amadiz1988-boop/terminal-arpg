@@ -73,6 +73,13 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 
 執行 substantial Repository 工作前，先依 `.agents/skills/task-model-router/SKILL.md` 判斷建議模型、推理強度與速度，並在施工前提醒使用者。該 Skill 只負責建議，不得改變任務 scope，也不得自行宣稱已切換模型。
 
+## World Tree Service NPC
+
+新增或修改世界樹（g8l_hub）功能 NPC 前，先讀 `.agents/skills/world-tree-service-npc/SKILL.md`。
+服務以 `ops/ro-stack/world-tree-services/` 設定與 `scripts/world-tree-service-gen.mjs` 產生；同類 NPC 只加設定，
+不複製核心。每項服務都收 Zeny，費用未定時維持 `PENDING`／`DISABLED`。費用、物品、容量與結果只由 Native 決定，
+Web 不自動重送。`*.generated.*` 與 index.html 的 `world-tree:*` 區塊不得手改。產生流程不含 allowlist、reload、重啟或部署。
+
 ## Project Control Dispatch Standard
 
 版本：`PC-DISPATCH-STANDARD-v1.1`

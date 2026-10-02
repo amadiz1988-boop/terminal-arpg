@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { createServiceEntryAdmission, ENTRY_COOLDOWN_MS } from '../ops/ro-stack/service-entry-admission.mjs';
 import { serviceEntryPayload, parseServiceEntryReceipt } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -105,6 +106,7 @@ function dashboard(db = database(), limits = {}) {
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
     farmOperations: { assertCurrent() {}, recordActivation() {} },
     ownershipActions: new Set(['service_enter', 'stop', 'claim_agent', 'release_agent']),
+    worldTree: createWorldTreeServer({ HttpError: Error }),
     rolloutGatedActions: new Set(['service_enter', 'claim_agent']),
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', isKafraAction: () => false,
