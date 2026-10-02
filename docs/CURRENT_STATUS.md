@@ -1,5 +1,13 @@
 # 目前狀態
 
+## 2026-10-02 創角玻璃介面與原生初始能力點（source candidate）
+
+- 分支 `codex/ci824-character-create-glass-v1`，基線 `2fb04f83`（Dashboard 目錄與 `dashboard.mjs` 和現行 Production 相同）。尚未部署。
+- 新角色改寫入 rAthena 原生 `status_point=48`，與 `pc_resetstate` 重置結果一致；既有角色未補發。
+- 一轉志願取消預設盜賊，玩家必須自行選擇；志願建立後仍不可更改。名稱允許中文，新增 23 位元組上限與 `Server` 保留字檢查。
+- 創角頁改為與登入、角色選擇、遊戲內相同的玻璃樣式，新增「返回登入」、送出鎖定、同帳號建立鎖、中文斷線訊息與草稿保留；創角錯誤加入可顯示名單。
+- `npm run test:character-create` 與 `npm run test:login-ui` 為本項驗證；Production 實際建立角色、TEST_PLAYER Browser 驗收與部署均未執行。
+
 ## 2026-09-30 G8L-95 遊戲內玻璃 UI 來源候選，部署准入阻擋
 
 依正式站 live-canonical `86430f46` 精確整合已核准預覽，正式化六個前端檔案，

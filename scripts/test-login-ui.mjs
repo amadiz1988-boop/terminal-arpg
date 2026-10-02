@@ -127,7 +127,7 @@ try {
       defaultTargetJob: document.querySelector('#characterForm [name=targetJob]:checked')?.value,
       hairInputType: document.querySelector('#hair').type,
       hairColorInputType: document.querySelector('#hairColor').type,
-      appearanceButtonCount: document.querySelectorAll('.appearance-stepper .skin-step').length,
+      appearanceButtonCount: document.querySelectorAll('#characterForm .appearance-stepper button').length,
       musicControlType: document.querySelector('#authAudio')?.type,
       musicAudioState: document.querySelector('#authAudio')?.dataset.audioState,
       musicLegacyControls: document.querySelectorAll('#authMusicToggle, #authMusicVolume').length,
@@ -240,7 +240,7 @@ try {
     layout.createJobCount === 10 &&
     layout.createJobValues.join(',') ===
       'swordman,mage,archer,acolyte,merchant,thief,supernovice,taekwon,gunslinger,ninja' &&
-    layout.defaultTargetJob === 'thief' &&
+    layout.defaultTargetJob === undefined &&
     layout.hairInputType === 'hidden' &&
     layout.hairColorInputType === 'hidden' &&
     layout.appearanceButtonCount === 4 &&
@@ -255,8 +255,8 @@ try {
     appearanceControls.hairColor === '8' &&
     appearanceControls.hairColorLabel === '9 / 9' &&
     appearanceControls.paperdoll.includes('novice-female-hair-2.png') &&
-    appearanceControls.previousAsset.includes('btn_back_a.png') &&
-    appearanceControls.nextAsset.includes('btn_next_a.png') &&
+    appearanceControls.previousAsset === 'none' &&
+    appearanceControls.nextAsset === 'none' &&
     missingCharacterRecovery.characterFormVisible === true &&
     missingCharacterRecovery.selectedSex === 'F' &&
     missingCharacterRecovery.message === '請先建立角色' &&

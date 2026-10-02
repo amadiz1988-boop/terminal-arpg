@@ -56,6 +56,7 @@
     "test:player-security": "node scripts/test-player-security.mjs",
     "test:registration-abuse": "node scripts/test-registration-abuse.mjs",
     "test:login-ui": "node scripts/test-login-ui.mjs",
+    "test:character-create": "node scripts/test-character-create-contract.mjs",
     "test:social": "node scripts/test-social-chat.mjs",
     "test:chat-ui": "node scripts/test-chat-channels-ui.mjs",
     "test:social-ui": "node scripts/test-social-ui.mjs",

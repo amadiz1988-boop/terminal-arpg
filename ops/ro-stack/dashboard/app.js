@@ -9130,10 +9130,12 @@ async function enter(latencyTrace = null) {
     show($('#loginForm'), false);
     show($('#characterForm'));
     show($('#characterSelectForm'), false);
+    restoreCharacterCreateDraft();
     $('#createPaperdoll').src = paperdollAsset(
       currentCreateSex,
       $('#hair').value,
     );
+    delete $('#characterError').dataset.state;
     $('#characterError').textContent = returnNotice ?? '請先建立角色';
     void loadAccountAudio();
     return;
@@ -9791,25 +9793,131 @@ $('#loginForm').onsubmit = async (event) => {
     });
   }
 };
+// Character creation (CI-824 2026-10-02): the player must pick a first-job
+// aspiration explicitly; the button locks while the request is in flight and
+// an in-progress draft survives a reload. The server remains the authority.
+const characterCreateDraftKey = 'ghost-island.character-create-draft.v1';
+const characterNameLetters = /^[\p{L}\p{N}_]{2,24}$/u;
+const characterNameMaxBytes = 23; // rAthena NAME_LENGTH - 1
+let characterCreatePending = false;
+function characterCreateError(message) {
+  const output = $('#characterError');
+  output.dataset.state = 'error';
+  output.textContent = message;
+}
+function saveCharacterCreateDraft() {
+  try {
+    sessionStorage.setItem(characterCreateDraftKey, JSON.stringify({
+      name: $('#characterName').value,
+      sex: document.querySelector('[name=createSex]:checked')?.value ?? null,
+      hair: Number($('#hair').value),
+      hairColor: Number($('#hairColor').value),
+      targetJob: document.querySelector('[name=targetJob]:checked')?.value ?? null,
+    }));
+  } catch {}
+}
+function clearCharacterCreateDraft() {
+  try { sessionStorage.removeItem(characterCreateDraftKey); } catch {}
+}
+function restoreCharacterCreateDraft() {
+  let draft = null;
+  try { draft = JSON.parse(sessionStorage.getItem(characterCreateDraftKey) ?? 'null'); } catch {}
+  if (!draft || typeof draft !== 'object') return;
+  if (typeof draft.name === 'string') $('#characterName').value = draft.name.slice(0, 24);
+  const sex = draft.sex === 'F' || draft.sex === 'M' ? draft.sex : null;
+  if (sex) {
+    currentCreateSex = sex;
+    document.querySelector(`[name=createSex][value=${sex}]`).checked = true;
+  }
+  const hair = Number(draft.hair);
+  if (Number.isInteger(hair) && hair >= 1 && hair <= 42) {
+    $('#hair').value = String(hair);
+    $('#hairValue').textContent = `${hair} / 42`;
+  }
+  const hairColor = Number(draft.hairColor);
+  if (Number.isInteger(hairColor) && hairColor >= 0 && hairColor <= 8) {
+    $('#hairColor').value = String(hairColor);
+    $('#hairColorValue').textContent = `${hairColor + 1} / 9`;
+  }
+  const job = document.querySelector(
+    `#characterForm [name=targetJob][value="${CSS.escape(String(draft.targetJob ?? ''))}"]`,
+  );
+  if (job) job.checked = true;
+}
+function validateCharacterCreate(name, targetJob) {
+  if (!characterNameLetters.test(name))
+    return '角色名稱需為 2 至 24 個中英文、數字或底線';
+  if (new TextEncoder().encode(name).length > characterNameMaxBytes)
+    return '角色名稱過長：最多 23 位元組，中文每字算 3 位元組';
+  if (!targetJob) return '請選擇一轉志願職業';
+  return null;
+}
+$('#characterForm').addEventListener('input', saveCharacterCreateDraft);
+$('#characterForm').addEventListener('change', (event) => {
+  if (event.target?.name === 'targetJob')
+    delete $('#characterForm .ro-create-jobs').dataset.invalid;
+  saveCharacterCreateDraft();
+});
 $('#characterForm').onsubmit = async (event) => {
   event.preventDefault();
+  if (characterCreatePending) return;
+  const name = $('#characterName').value.trim(),
+    targetJob = document.querySelector('#characterForm [name=targetJob]:checked')?.value;
+  const invalid = validateCharacterCreate(name, targetJob);
+  if (invalid) {
+    characterCreateError(invalid);
+    if (!targetJob && characterNameLetters.test(name)) {
+      const jobs = $('#characterForm .ro-create-jobs');
+      jobs.dataset.invalid = 'true';
+      jobs.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } else $('#characterName').focus();
+    return;
+  }
+  characterCreatePending = true;
+  $('#createSubmit').disabled = true;
+  $('#createBack').disabled = true;
+  delete $('#characterError').dataset.state;
   $('#characterError').textContent = '建立中';
+  let created = false;
   try {
     await api('/api/characters', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        name: $('#characterName').value,
+        name,
         hair: Number($('#hair').value),
         hairColor: Number($('#hairColor').value),
         sex: document.querySelector('[name=createSex]:checked').value,
-        targetJob: document.querySelector('[name=targetJob]:checked')?.value,
+        targetJob,
       }),
     });
+    created = true;
+    clearCharacterCreateDraft();
     await enter();
   } catch (error) {
-    $('#characterError').textContent = error.message;
+    characterCreateError(
+      created
+        ? '角色已建立，載入角色時連線中斷，請重新整理'
+        : error instanceof TypeError
+          ? '連線中斷，請確認網路後再試'
+          : error.message,
+    );
+  } finally {
+    characterCreatePending = false;
+    $('#createSubmit').disabled = false;
+    $('#createBack').disabled = false;
   }
+};
+$('#createBack').onclick = async () => {
+  if (characterCreatePending) return;
+  $('#createBack').disabled = true;
+  clearCharacterCreateDraft();
+  try {
+    applyWebExperienceTelemetry({});
+    flushWebExperienceTelemetry();
+    await api('/api/account', { method: 'DELETE' });
+  } catch {}
+  location.reload();
 };
 $('#characterSelectForm').onsubmit = async (event) => {
   event.preventDefault();
@@ -9848,6 +9956,7 @@ function changeAppearance(inputId, outputId, minimum, maximum, delta) {
     currentCreateSex,
     $('#hair').value,
   );
+  saveCharacterCreateDraft();
 }
 $('#hairPrev').onclick = () => changeAppearance('hair', 'hairValue', 1, 42, -1);
 $('#hairNext').onclick = () => changeAppearance('hair', 'hairValue', 1, 42, 1);

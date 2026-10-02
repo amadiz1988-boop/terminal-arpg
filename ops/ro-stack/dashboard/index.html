@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="/mobile-nav.css?v=glass-v1" />
     <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
     <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
+    <link rel="stylesheet" href="/character-create-glass.css?v=create-glass-v1" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -84,130 +85,78 @@
         <p id="discordRequiredMessage">此帳號需要先完成 Discord 綁定。</p>
         <button id="discordRequiredLink" class="official-skin-button official-ok" type="button">綁定 Discord</button>
       </section>
-      <form id="characterForm" class="window auth-card hidden">
-        <div class="titlebar"><span>建立初心者</span><span>創角</span></div>
-        <div class="auth-body character-create">
-          <div class="create-preview">
+      <form id="characterForm" class="auth-card ro-create-card hidden" novalidate>
+        <header class="ro-create-head"><b>建立角色</b><span>以初心者出生</span></header>
+        <div class="ro-create-body">
+          <div class="ro-create-preview">
             <img
               id="createPaperdoll"
               data-entry-src="/ro/client/paperdoll/novice-male.png"
               alt="初心者紙娃娃"
             /><b>初心者</b>
           </div>
-          <div class="create-fields">
-            <fieldset class="create-sex">
-              <legend>角色性別</legend>
-              <label
-                ><input type="radio" name="createSex" value="M" checked />
-                男</label
-              ><label
-                ><input type="radio" name="createSex" value="F" /> 女</label
-              >
-            </fieldset>
-            <label
-              >角色名稱<input
+          <div class="ro-create-fields">
+            <label class="ro-create-field" for="characterName"
+              ><span>角色名稱</span
+              ><input
                 id="characterName"
                 required
                 minlength="2"
                 maxlength="24"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="done"
+                placeholder="中英文、數字或底線"
             /></label>
-            <div class="two appearance-controls">
+            <fieldset class="ro-create-segment">
+              <legend>性別</legend>
+              <label><input type="radio" name="createSex" value="M" checked /><span>男</span></label>
+              <label><input type="radio" name="createSex" value="F" /><span>女</span></label>
+            </fieldset>
+            <div class="ro-create-appearance">
               <div class="appearance-control">
                 <span>髮型</span>
                 <div class="appearance-stepper">
-                  <button
-                    id="hairPrev"
-                    class="skin-step skin-step-left"
-                    type="button"
-                    aria-label="上一個髮型"
-                  ></button>
+                  <button id="hairPrev" class="ro-create-step" type="button" aria-label="上一個髮型">‹</button>
                   <output id="hairValue" for="hair">1 / 42</output>
-                  <button
-                    id="hairNext"
-                    class="skin-step skin-step-right"
-                    type="button"
-                    aria-label="下一個髮型"
-                  ></button>
+                  <button id="hairNext" class="ro-create-step" type="button" aria-label="下一個髮型">›</button>
                   <input id="hair" type="hidden" value="1" />
                 </div>
               </div>
               <div class="appearance-control">
                 <span>髮色</span>
                 <div class="appearance-stepper">
-                  <button
-                    id="hairColorPrev"
-                    class="skin-step skin-step-left"
-                    type="button"
-                    aria-label="上一個髮色"
-                  ></button>
+                  <button id="hairColorPrev" class="ro-create-step" type="button" aria-label="上一個髮色">‹</button>
                   <output id="hairColorValue" for="hairColor">1 / 9</output>
-                  <button
-                    id="hairColorNext"
-                    class="skin-step skin-step-right"
-                    type="button"
-                    aria-label="下一個髮色"
-                  ></button>
+                  <button id="hairColorNext" class="ro-create-step" type="button" aria-label="下一個髮色">›</button>
                   <input id="hairColor" type="hidden" value="0" />
                 </div>
               </div>
             </div>
-            <fieldset class="create-job">
-              <legend>一轉志願職業</legend>
-              <div class="job-group-heading">標準一轉</div>
-              <label
-                ><input
-                  type="radio"
-                  name="targetJob"
-                  value="swordman"
-                  required
-                />
-                劍士</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="mage" />
-                魔法師</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="archer" />
-                弓箭手</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="acolyte" />
-                服事</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="merchant" />
-                商人</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="thief" checked />
-                盜賊</label
-              >
-              <div class="job-group-heading">擴充一轉</div>
-              <label
-                ><input type="radio" name="targetJob" value="supernovice" />
-                超級初心者</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="taekwon" />
-                跆拳</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="gunslinger" />
-                神槍手</label
-              >
-              <label
-                ><input type="radio" name="targetJob" value="ninja" />
-                忍者</label
-              >
-            </fieldset>
-            <button
-              class="primary official-skin-button official-ok"
-              type="submit"
-              aria-label="建立角色"
-            >
-              建立角色</button
-            ><strong id="characterError"></strong>
+          </div>
+        </div>
+        <fieldset class="ro-create-jobs" aria-describedby="createJobHint">
+          <legend>一轉志願</legend>
+          <p id="createJobHint" class="ro-create-hint">請選擇未來的一轉方向。角色先以初心者出生，志願建立後無法更改。</p>
+            <div class="job-group-heading">標準一轉</div>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="swordman" required /><b>劍士</b><small>近戰與高 HP</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="mage" /><b>魔法師</b><small>元素魔法</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="archer" /><b>弓箭手</b><small>遠距物理</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="acolyte" /><b>服事</b><small>治療與支援</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="merchant" /><b>商人</b><small>交易與製造</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="thief" /><b>盜賊</b><small>迴避與爆擊</small></label>
+            <div class="job-group-heading">擴充一轉</div>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="supernovice" /><b>超級初心者</b><small>多系技能 · Base Lv.45</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="taekwon" /><b>跆拳</b><small>踢技與姿勢</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="gunslinger" /><b>神槍手</b><small>槍械與遠距離</small></label>
+            <label class="ro-create-job"><input type="radio" name="targetJob" value="ninja" /><b>忍者</b><small>忍術與飛刀</small></label>
+        </fieldset>
+        <div class="ro-create-footer">
+          <strong id="characterError" class="ro-create-error" aria-live="polite"></strong>
+          <div class="ro-create-actions">
+            <button id="createBack" class="ro-create-secondary" type="button">返回登入</button>
+            <button id="createSubmit" class="ro-create-primary" type="submit" aria-label="建立角色">建立角色</button>
           </div>
         </div>
       </form>

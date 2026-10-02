@@ -10,10 +10,21 @@ const baseline=p=>execFileSync('git',['show',`86430f46d8ca3623af22688beeccb2277c
 const web='ops/ro-stack/dashboard/';
 const html=read(web+'index.html');
 test('protected login, character select, r017 shadow and shared styles are unchanged',()=>{
-  const auth=s=>s.slice(s.indexOf('    <section id="auth"'),s.indexOf('    <main id="game"'));
+  // Character creation was re-authorised by the user on 2026-10-02 (CI-824 glass
+  // create card); login, Discord gate and character select stay byte-frozen.
+  const auth=s=>{const a=s.slice(s.indexOf('    <section id="auth"'),s.indexOf('    <main id="game"'));const i=a.indexOf('<form id="characterForm"'),j=a.indexOf('</form>',i)+7;return a.slice(0,i)+a.slice(j);};
   assert.equal(auth(html),auth(baseline(web+'index.html')));
   for(const f of ['ro-ui-kit.css','styles.css','login-ambient.js'])assert.equal(read(web+f),baseline(web+f),f);
   assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
+});
+test('character creation uses the approved glass card with a required aspiration',()=>{
+  const form=html.slice(html.indexOf('<form id="characterForm"'),html.indexOf('</form>',html.indexOf('<form id="characterForm"')));
+  assert.match(form,/class="auth-card ro-create-card hidden"/);
+  assert.match(html,/character-create-glass\.css\?v=create-glass-v1/);
+  assert.equal((form.match(/name="targetJob"/g)??[]).length,10);
+  assert.doesNotMatch(form,/name="targetJob"[^>]*checked/);
+  assert.match(form,/id="createBack"/);
+  assert.match(form,/id="createSubmit"/);
 });
 test('reviewed G95 app identity preserves the complete approved product',()=>{
   assertG95AppIdentity(read(web+'app.js'));

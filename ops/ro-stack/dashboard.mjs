@@ -5001,6 +5001,14 @@ function publicErrorMessage(error) {
     '此測試帳號',
     '角色名稱需為',
     '角色名稱已被使用',
+    '角色名稱過長',
+    '角色名稱為系統保留字',
+    '角色建立中',
+    '此帳號已有角色',
+    '請選擇一轉志願職業',
+    '一轉志願已鎖定',
+    '無效的一轉職業',
+    '角色已完成一轉',
     '無效的道具操作',
     '遊戲伺服器尚未同步此道具',
     '此道具無法使用',
@@ -5449,10 +5457,38 @@ async function serializedLoginOrRegister(
   }
 }
 
+// rAthena Renewal creation semantics (PACKETVER >= 20120307): all six stats start
+// at 1 and the character receives conf start_status_points, which equals
+// db/re/statpoint.yml Level 1. Keeping the same 48 makes stat reset
+// (pc_resetstate -> statpoint table) consistent with creation. User decision
+// 2026-10-02 replaced the former Lv.1 = 0 project rule.
+const renewalStartStatusPoints = 48;
+const characterNameMaxBytes = 23; // rAthena NAME_LENGTH - 1
+const reservedCharacterNames = new Set(['server']); // conf wisp_server_name
+const pendingCharacterCreates = new Set();
 async function createCharacter(account, name, hair, hairColor, sex, targetJob) {
+  const accountId = Number(account.accountId);
+  if (pendingCharacterCreates.has(accountId))
+    throw new HttpError(409, '角色建立中，請稍候');
+  pendingCharacterCreates.add(accountId);
+  try {
+    return await createCharacterOnce(account, name, hair, hairColor, sex, targetJob);
+  } finally {
+    pendingCharacterCreates.delete(accountId);
+  }
+}
+async function createCharacterOnce(account, name, hair, hairColor, sex, targetJob) {
   if (account.characterId) throw new Error('此帳號已有角色');
   if (!characterPattern.test(name))
     throw new Error('角色名稱需為 2 至 24 個中英文、數字或底線');
+  if (Buffer.byteLength(name, 'utf8') > characterNameMaxBytes)
+    throw new Error('角色名稱過長：最多 23 位元組，中文每字算 3 位元組');
+  if (reservedCharacterNames.has(name.toLowerCase()))
+    throw new Error('角色名稱為系統保留字');
+  const existing = await sql(
+    `SELECT char_id FROM \`char\` WHERE account_id=${Number(account.accountId)} LIMIT 1;`,
+  );
+  if (existing) throw new Error('此帳號已有角色');
   if (!allowedFirstJobs.has(targetJob)) throw new Error('請選擇一轉志願職業');
   const exists = await sql(
     `SELECT char_id FROM \`char\` WHERE name='${escapeSql(name)}' LIMIT 1;`,
@@ -5462,7 +5498,7 @@ async function createCharacter(account, name, hair, hairColor, sex, targetJob) {
   const start = renewalStartPoints[randomInt(renewalStartPoints.length)];
   await sql(`UPDATE login SET sex='${safeSex}' WHERE account_id=${account.accountId};
     INSERT INTO \`char\` (account_id,char_num,name,class,base_level,job_level,str,agi,vit,\`int\`,dex,luk,max_hp,hp,max_sp,sp,status_point,skill_point,hair,hair_color,last_map,last_x,last_y,save_map,save_x,save_y,sex)
-    VALUES (${account.accountId},0,'${escapeSql(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,0,0,${Math.max(1, Math.min(42, Number(hair) || 1))},${Math.max(0, Math.min(8, Number(hairColor) || 0))},'${start.map}',${start.x},${start.y},'${start.map}',${start.x},${start.y},'${safeSex}');`);
+    VALUES (${account.accountId},0,'${escapeSql(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,${renewalStartStatusPoints},0,${Math.max(1, Math.min(42, Number(hair) || 1))},${Math.max(0, Math.min(8, Number(hairColor) || 0))},'${start.map}',${start.x},${start.y},'${start.map}',${start.x},${start.y},'${safeSex}');`);
   await sql(`INSERT INTO inventory (char_id,nameid,amount,equip,identify)
     SELECT char_id,1201,1,2,1 FROM \`char\` WHERE account_id=${account.accountId} AND char_num=0;
     INSERT INTO inventory (char_id,nameid,amount,equip,identify)
