@@ -1,8 +1,8 @@
 {
   "record": "CUSTOM_BGM_V1_PRIVATE_ASSETS",
   "policy": "Private asset. Do not commit the audio bytes to Git; deploy only through the governed Production asset release with these hashes.",
-  "file_count": 1,
-  "total_bytes": 3685593,
+  "file_count": 3,
+  "total_bytes": 11293658,
   "files": [
     {
       "path": "public/ro/custom/bgm/let-it-out-ro-style-v1.mp3",
@@ -24,6 +24,48 @@
       },
       "provenance": "Re-arranged instrumental of the song Let It Out, rendered from new MIDI with the GeneralUser GS SoundFont. Contains no original recording audio. Composition rights for public distribution are not verified.",
       "private_master_copy": "E:/G8L BGM/06-game-ready/let-it-out-ro-style-v1.mp3"
+    },
+    {
+      "path": "public/ro/custom/bgm/hioriyitai-ro-style-v1.mp3",
+      "web_path": "/ro/custom/bgm/hioriyitai-ro-style-v1.mp3",
+      "size": 3720609,
+      "sha256": "06CAFA68B36AFDDFA15181D0E86744EF89B77F0DC635D6DB96E8B1B397C58E1E",
+      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 156.000 s",
+      "loudness_lufs": -14.9,
+      "playlists": [
+        "title",
+        "g8l_hub"
+      ],
+      "title": "HIORIYITAI (RO Style V1)",
+      "derived_from": {
+        "path": "E:/G8L BGM/05-ro-arrangement/HIORIYITAI__RO_STYLE_V1.wav",
+        "size": 44928044,
+        "sha256": "9B5502D09B4B803E61300056E7D24F503555FD97F158CEEAC8A4DDD9A022CDED",
+        "arrangement_record": "E:/G8L BGM/05-ro-arrangement/HIORIYITAI__RO_STYLE_V1.md"
+      },
+      "provenance": "Re-arranged instrumental of the song HIORIYITAI, rendered from new MIDI with the GeneralUser GS SoundFont. Contains no original recording audio. Composition rights for public distribution are not verified.",
+      "private_master_copy": "E:/G8L BGM/06-game-ready/hioriyitai-ro-style-v1.mp3"
+    },
+    {
+      "path": "public/ro/custom/bgm/homura-ro-style-v1.mp3",
+      "web_path": "/ro/custom/bgm/homura-ro-style-v1.mp3",
+      "size": 3887456,
+      "sha256": "0463B5089D3E7876B027BAAEF488FA163215787A0EE5045642B6E5260AFB75C4",
+      "format": "MP3 / libmp3lame VBR q2 / 48000 Hz / stereo / 166.400 s",
+      "loudness_lufs": -15.2,
+      "playlists": [
+        "title",
+        "g8l_hub"
+      ],
+      "title": "炎 Homura (RO Style V1)",
+      "derived_from": {
+        "path": "E:/G8L BGM/05-ro-arrangement/炎__RO_STYLE_V1.wav",
+        "size": 47923244,
+        "sha256": "BF65742E964ABD5DD6F4E25AB51ECB4C475E9C5929ED3B5C2460B69D87C223F6",
+        "arrangement_record": "E:/G8L BGM/05-ro-arrangement/炎__RO_STYLE_V1.md"
+      },
+      "provenance": "Re-arranged instrumental of LiSA - 炎 (THE FIRST TAKE), rendered from new MIDI with the GeneralUser GS SoundFont. Contains no original recording audio. Composition rights for public distribution are not verified.",
+      "private_master_copy": "E:/G8L BGM/06-game-ready/homura-ro-style-v1.mp3"
     }
   ]
 }

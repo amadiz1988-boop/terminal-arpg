@@ -327,12 +327,19 @@ const musicSources = Object.freeze({
 // docs/project-control/custom-bgm-v1-private-assets.json.
 const customBgm = Object.freeze({
   letItOutRoStyleV1: '/ro/custom/bgm/let-it-out-ro-style-v1.mp3',
+  hioriyitaiRoStyleV1: '/ro/custom/bgm/hioriyitai-ro-style-v1.mp3',
+  homuraRoStyleV1: '/ro/custom/bgm/homura-ro-style-v1.mp3',
 });
+const customRoStyleTracks = Object.freeze([
+  customBgm.letItOutRoStyleV1,
+  customBgm.hioriyitaiRoStyleV1,
+  customBgm.homuraRoStyleV1,
+]);
 // A context with several tracks starts on a random one and advances when a
 // track ends. A single-track context loops. Other contexts use musicSources.
 const musicPlaylists = Object.freeze({
-  title: Object.freeze([bgmTrack(1), customBgm.letItOutRoStyleV1]),
-  g8l_hub: Object.freeze([customBgm.letItOutRoStyleV1]),
+  title: Object.freeze([bgmTrack(1), ...customRoStyleTracks]),
+  g8l_hub: customRoStyleTracks,
 });
 function musicPlaylistFor(context) {
   if (musicPlaylists[context]) return musicPlaylists[context];
