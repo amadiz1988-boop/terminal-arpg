@@ -8,8 +8,9 @@ import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 let checks = 0;
-const t = (name, fn) => { fn(); checks++; console.log('PASS', name); };
-const at = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
+const fixtureOnly = process.argv.includes('--diagnostic-fixture');
+const t = (name, fn) => { if (!fixtureOnly) { fn(); checks++; console.log('PASS', name); } };
+const at = async (name, fn) => { if (!fixtureOnly) { await fn(); checks++; console.log('PASS', name); } };
 const file = rel => new URL('../' + rel, import.meta.url);
 const poolsText = readFileSync(file('ops/ro-stack/dashboard/card-synthesis-pools.json'), 'utf8');
 const prov = JSON.parse(readFileSync(file('ops/ro-stack/dashboard/card-synthesis-pools.provenance.json'), 'utf8'));
@@ -275,4 +276,15 @@ await at('fresh read switching character or account sends no command', async () 
     assert.equal(h.posts.length, 0); assert.equal(h.c.state, 'REJECTED');
   }
 });
-console.log(`CARD_SYNTHESIS_WEB PASS checks=${checks}`);
+if (fixtureOnly) {
+  const cases = [];
+  for (const name of ['NORMAL', 'BOSS', 'MVP']) {
+    const p = catalog.pools[name], snapshot = cardSynthesisSnapshot(base({zeny: 50000000, inv: [row(0, 7, p.cards[0], p.inputCount * 50)]}));
+    for (const batch of [1, 50]) cases.push({name: `${name}-${batch}`, snapshot,
+      body: cardSynthesisPayload(snapshot, name, [{inventoryIndex: 0, itemId: p.cards[0], quantity: p.inputCount * batch}], snapshot.services[0], id, batch)});
+  }
+  const snapshot = cardSynthesisSnapshot(base({inv: Array.from({length: 50}, (_, i) => row(i, 7, n1, 5))}));
+  const selection = tier1BulkSelection(snapshot);
+  cases.push({name: 'NORMAL-50-lines', snapshot, body: cardSynthesisPayload(snapshot, 'NORMAL', selection.lines, snapshot.services[0], id, 50)});
+  console.log(JSON.stringify({layer: 'EXISTING_TEST_SNAPSHOT_FIXTURE', fullSuiteExecuted: false, cases}));
+} else console.log(`CARD_SYNTHESIS_WEB PASS checks=${checks}`);

@@ -1,0 +1,81 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "registrationScope": "G108_CARD_ONLY_CANDIDATE_FRAGMENT",
+  "candidateOnly": true,
+  "sharedAdoption": "PENDING_PC_SEMANTIC_APPEND; this fragment must not replace the shared registry",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "policyDoc": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/docs/debugging/debug-tooling-policy.md",
+  "checker": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/scripts/check-debug-tool-evidence.mjs",
+  "layers": [
+    "API",
+    "COMMAND_DISPATCH",
+    "NATIVE_ACCEPT",
+    "RECONCILE"
+  ],
+  "tools": [
+    {
+      "id": "card-synthesis-contract-source-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT"
+      ],
+      "covers": [
+        "card-synthesis-actual-server-helper-payload",
+        "card-synthesis-native-contract-shape",
+        "card-synthesis-required-batch-bounds"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "SOURCE_ONLY component execution with existing snapshot fixtures. Exact pinned Dashboard card branch, real imported validateCardSynthesisIntent and real browser constructor from existing tests. No Dashboard startup/auth/ownership/SQL/enqueue/CAS/native policy execution/RNG/receipt/live/Browser claim. Generic command-contract-parity remains INCONCLUSIVE. Candidate-only entries require semantic append/repointing at shared adoption.",
+      "gapIds": [
+        "GAP-G108-CARD-HELPER-CONTRACT"
+      ]
+    },
+    {
+      "id": "card-synthesis-native-source-guard-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "RECONCILE"
+      ],
+      "covers": [
+        "card-synthesis-unknown-result-routing",
+        "card-synthesis-no-clean-rejection-after-draw"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "Existing source guard at Native57a505e5df6ea8ad85b2fc92c14cb066fd3533e9, LF SHA2560087eb471ada42ff7180209c20c5a999dd3d192ea68ad472bf151569cafe4337. Wrapper verifies guard/config/PA source pins before invocation. Static source guard only; no Native build/execution or durable exactly-once proof. Shared admission remains pending.",
+      "gapIds": [
+        "GAP-G108-CARD-NATIVE-SOURCE-GUARD"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-G108-CARD-HELPER-CONTRACT",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Actual card server helper-built payload source diagnostic",
+      "requiredTool": "Thin source-only wrapper over pinned server branch and existing fixtures",
+      "closedBy": [
+        "card-synthesis-contract-source-v1"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-G108-CARD-NATIVE-SOURCE-GUARD",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Candidate registration of inherited Native card source guard",
+      "requiredTool": "Register existing pinned source guard; shared registry adoption pending",
+      "closedBy": [
+        "card-synthesis-native-source-guard-v1"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    }
+  ]
+}
