@@ -73,9 +73,10 @@
       ],
       "covers": [
         "Exact legacy three-service and G106 fourth G8L_HubCardSynth Hub identity",
-        "Hash-bound Hub package and exact NPC allowlist planning with existing KRM validator"
+        "Hash-bound Hub package and exact NPC allowlist planning with existing KRM validator",
+        "Exact ordered G108 fifth G8L_HubJobChange / JOB_CHANGE / display identity, retaining accepted legacy three/four"
       ],
-      "command": "node --test --test-name-pattern=G106 ops/ro-stack/tests/test-krm-hub-package.mjs",
+      "command": "node --test --test-name-pattern=\"G106|G108\" ops/ro-stack/tests/test-krm-hub-package.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-hub-package.mjs",
       "limits": "Source/isolated temporary Hub fixtures only; no Production release admission, prepare, lease, runtime mutation or second executor",
       "gapIds": [

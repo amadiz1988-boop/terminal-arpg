@@ -21,7 +21,7 @@ function cache(name) {
   b.writeUInt32LE(b.length,0);b.writeUInt16LE(1,4);b.write(name,8,'ascii');
   b.writeInt16LE(2,20);b.writeInt16LE(2,22);b.writeInt32LE(encoded.length,24);encoded.copy(b,28);return b;
 }
-function setup(t, {cardSynthesis=false}={}) {
+function setup(t, {cardSynthesis=false,jobChange=false}={}) {
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'krm-hub-tooling-')),
     root=path.join(base,'runtime'),sourceRoot=path.join(base,'candidate'),packageRoot=path.join(base,'package'),
     bundleRoot=path.join(base,'bundle'),txRoot=path.join(root,'transaction');
@@ -43,6 +43,10 @@ function setup(t, {cardSynthesis=false}={}) {
       {npc:'G8L_HubRefine',displayName:'Sindri and Brok'},
       {npc:'#G8L_HubStorage',displayName:null,namePending:true}]};
   if(cardSynthesis)hub.services.push({kind:'CARD_SYNTHESIS',npc:'G8L_HubCardSynth',displayName:'Card Alchemist'});
+  if(jobChange){
+    ['MERCHANT','REFINE','KAFRA'].forEach((kind,i)=>{hub.services[i].kind=kind;});
+    hub.services.push({kind:'JOB_CHANGE',npc:'G8L_HubJobChange',displayName:'\u8f49\u8077\u5c0e\u5e2b'});
+  }
   const sources=new Map([
     ['db/import/map_cache.dat',cache('g8l_hub')],
     ['db/import/map_index.txt',Buffer.from('g8l_hub\t1990\n')],
@@ -272,6 +276,51 @@ test('G106 Hub identity rejects unbound NPCs, wildcard, duplicates and malformed
     row.sha256=hash(hubFile);row.bytes=fs.statSync(hubFile).size;
     fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');
     f.packageSpec.manifest_sha256=hash(manifestFile);
+    assert.throws(()=>inspectHubPackageTargets(f.root,f.packageSpec,f.config),/KRM_HUB_IDENTITY_INVALID/);
+  });
+});
+
+
+test('G108 exact fifth JobChange service keeps ordered three/four profiles and bound NPC allowlist',t=>{
+  const f=setup(t,{cardSynthesis:true,jobChange:true}),before=hash(at(f.root,f.configPath)),
+    result=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{});
+  assert.match(result.bytes.toString(),/PersistentAgentServiceNpcAllowlist = @\('old_npc','G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage','G8L_HubCardSynth','G8L_HubJobChange'\)/);
+  assert.match(result.bytes.toString(),/PersistentAgentRefineNpcAllowlist = @\('Hollgrehenn','G8L_HubRefine'\)/);
+  assert.match(result.bytes.toString(),/PersistentAgentServiceMapAllowlist = @\('prontera','g8l_hub'\)/);
+  assert.match(result.bytes.toString(),/Unrelated = 'keep'/);
+  assert.equal(result.rows.length,10);assert.equal(result.payloads.length,9);
+  assert.equal(hash(at(f.root,f.configPath)),before);
+  assert.equal(fs.existsSync(at(f.root,f.prefix+'npc/g8l_service_hub.conf')),false);
+});
+
+test('G108 exact-five Hub rejects unknown, duplicate, extra, kind/name/order and malformed identity',async t=>{
+  const cases=[
+    ['unknown fifth NPC',h=>{h.services[4].npc='OtherJobChange';}],
+    ['wildcard fifth NPC',h=>{h.services[4].npc='G8L_*';}],
+    ['duplicate CardSynth',h=>{h.services[4].npc='G8L_HubCardSynth';}],
+    ['sixth service',h=>{h.services.push({...h.services[4]});}],
+    ['unknown JobChange kind',h=>{h.services[4].kind='OTHER';}],
+    ['JobChange display name changed',h=>{h.services[4].displayName='\u8f6c\u804c\u5bfc\u5e08';}],
+    ['CardSynth/JobChange order swapped',h=>{[h.services[3],h.services[4]]=[h.services[4],h.services[3]];}],
+    ['CardSynth omitted',h=>{h.services.splice(3,1);}],
+    ['CardSynth kind changed',h=>{h.services[3].kind='JOB_CHANGE';}],
+    ['Merchant kind changed',h=>{h.services[0].kind='OTHER';}],
+    ['Refine kind changed',h=>{h.services[1].kind='OTHER';}],
+    ['Kafra kind changed',h=>{h.services[2].kind='OTHER';}],
+    ['Storage NPC changed',h=>{h.services[2].npc='G8L_HubStorage';}],
+    ['null fifth service',h=>{h.services[4]=null;}],
+    ['prefix identity only',h=>{h.services[4].npc='G8L_HubJobChangeExtra';}],
+    ['malformed service collection',h=>{h.services={length:5};}],
+    ['legacy Merchant name changed',h=>{h.services[0].displayName='Other Merchant';}],
+  ];
+  for(const [name,change]of cases)await t.test(name,st=>{
+    const f=setup(st,{cardSynthesis:true,jobChange:true}),hubFile=at(f.packageRoot,'hub.json'),
+      hub=JSON.parse(fs.readFileSync(hubFile,'utf8'));
+    change(hub);fs.writeFileSync(hubFile,JSON.stringify(hub)+'\n');
+    const manifestFile=at(f.packageRoot,'manifest.json'),manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8')),
+      row=manifest.files.find(x=>x.path==='hub.json');
+    row.sha256=hash(hubFile);row.bytes=fs.statSync(hubFile).size;
+    fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');f.packageSpec.manifest_sha256=hash(manifestFile);
     assert.throws(()=>inspectHubPackageTargets(f.root,f.packageSpec,f.config),/KRM_HUB_IDENTITY_INVALID/);
   });
 });

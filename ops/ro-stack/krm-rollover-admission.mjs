@@ -335,12 +335,15 @@ function hubPackage(root,spec) {
   const hub=JSON.parse(files.get('hub.json')),
     catalog=JSON.parse(files.get('merchant-catalog.json'));
   const serviceNpcs=Array.isArray(hub.services)?hub.services.map(x=>x?.npc):null,
-    cardSynth=hub.services?.[3];
+    cardSynth=hub.services?.[3],jobChange=hub.services?.[4];
   check(hub.internalName===hubName && hub.mapIndex===1990 && hub.shared===true && hub.instance===false &&
     equal(hub.monsterSpawns,[]) &&
     (equal(serviceNpcs,hubServiceNpcs) ||
-      (equal(serviceNpcs,[...hubServiceNpcs,'G8L_HubCardSynth']) &&
-      cardSynth?.kind==='CARD_SYNTHESIS' && cardSynth.displayName==='Card Alchemist')) &&
+      (cardSynth?.kind==='CARD_SYNTHESIS' && cardSynth.displayName==='Card Alchemist' &&
+      (equal(serviceNpcs,[...hubServiceNpcs,'G8L_HubCardSynth']) ||
+        (equal(serviceNpcs,[...hubServiceNpcs,'G8L_HubCardSynth','G8L_HubJobChange']) &&
+        equal(hub.services.map(x=>x.kind),['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE']) &&
+        jobChange?.displayName==="轉職導師")))) &&
     hub.services[0].displayName==='Donald J. Trump' && hub.services[1].displayName==='Sindri and Brok' &&
     hub.services[2].namePending===true && hub.services[2].displayName===null &&
     catalog.counts?.items===348 && catalog.items?.length===348,'KRM_HUB_IDENTITY_INVALID');
