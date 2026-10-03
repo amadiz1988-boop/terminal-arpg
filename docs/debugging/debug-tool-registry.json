@@ -22,6 +22,27 @@
   ],
   "tools": [
     {
+      "id": "start-status-points-backfill-v1",
+      "status": "PARTIAL",
+      "path": "scripts/backfill-start-status-points.mjs",
+      "layers": [
+        "RATHENA_AUTHORITY",
+        "RECONCILE",
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "historical-start-status-points-classification",
+        "read-only-backfill-candidate-set",
+        "one-time-grant-cas-readback-contract"
+      ],
+      "command": "node scripts/backfill-start-status-points.mjs --root <authorized-ro-stack-root>",
+      "test": "node scripts/test-start-points-backfill.mjs",
+      "limits": "Exact accepted Web 39c04b6f07ad7859dba14dd1de2a15b808bec8b9 source; retained 28 fake-DB tests. Default CLI is dry-run with READ ONLY session, no migration/bootstrap. Standalone CLI has no built-in row/time bound and prints protected char identities; do not infer bounded or redacted execution from default alone. The retained 2026-10-03 snapshot used exported classifier through one-shot evidence invocation C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/backfill-read-only-preview/preview-invocation.mjs sha256:42c255ac98ced9fcc8d9792272dc6583ef85696298ed74dc90530a2172e2a7c6 (one SELECT, LIMIT10001 sentinel, 15s client query timeout, 25s overall deadline, protected evidence). Registration does not authorize --execute, DB writes, grant/CAS, new DB queries, release or Production acceptance. Later writes still require fresh exact-set, explicit authorized release, offline CAS, one-time grant and readback.",
+      "gapIds": [
+        "GAP-G108-START-POINTS-PREVIEW"
+      ]
+    },
+    {
       "id": "storage-budget-guard-v1",
       "status": "READY",
       "path": "scripts/storage-budget-guard.mjs",
@@ -422,6 +443,22 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G108-START-POINTS-PREVIEW",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Existing historical 48-start-status-point classifier and retained bounded read-only candidate snapshot source admission/registration",
+      "layers": [
+        "RATHENA_AUTHORITY",
+        "RECONCILE",
+        "DATA_INDEX"
+      ],
+      "requiredTool": "Adopt exact accepted classifier and its 28-test source; register retained one-shot bounded read-only invocation evidence without changing eligibility or write semantics.",
+      "closedBy": [
+        "start-status-points-backfill-v1"
+      ],
+      "note": "CLOSED only for source/diagnostic registration. Existing <= rule retains 35 candidates; 11 ABOVE_NATIVE rows remain UNKNOWN. Each eventual grant is exactly +48. Three deficits greater than48 are not proven to originate entirely from retired creation. No DB write or release authorization. Standalone CLI lacks row/time bounds; retained bounded invocation is explicitly referenced in tool limits."
+    },
     {
       "id": "GAP-STORAGE-RECURSIVE-EVIDENCE",
       "status": "OPEN",
