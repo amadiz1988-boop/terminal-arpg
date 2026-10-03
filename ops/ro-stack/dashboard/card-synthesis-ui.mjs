@@ -1,8 +1,8 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {CardSynthesisController} from './card-synthesis-session.mjs';
-import {CardSynthesisReveal, warmArt} from './card-synthesis-reveal.mjs';
+import {CardSynthesisReveal, warmArt, cardIcon as itemIcon} from './card-synthesis-reveal.mjs';
 import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-contract.mjs';
-import {create, openSurface, closeSurface, roWindow, itemIcon, displayItem, zeny} from './krm-frozen-shared.mjs';
+import {create, openSurface, closeSurface, roWindow, displayItem, zeny} from './krm-frozen-shared.mjs';
 const REASONS = {
   ZENY_INSUFFICIENT: 'Zeny 不足', INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
   CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',

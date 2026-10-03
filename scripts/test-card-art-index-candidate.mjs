@@ -8,6 +8,47 @@ import {fileURLToPath} from 'node:url';
 import {resolveItemAsset} from '../ops/ro-stack/ro-asset-resolver.mjs';
 import {parsePools, cardSynthesisPayload} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 
+// Target only the changed loader, without replaying retained index/pixel/transaction checks.
+if (process.env.CARD_ART_LOADING_ONLY === '1') {
+  const saved = {fetch: globalThis.fetch, Image: globalThis.Image, FileReader: globalThis.FileReader, document: globalThis.document, window: globalThis.window};
+  const starts = [], pending = [], sources = [];
+  let active = 0, peak = 0, checks = 0;
+  const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
+  const finish = async (ok = true) => { const p = pending.shift(); assert(p); active--; p.resolve({ok, blob: async () => new Blob(['original bytes'])}); await flush(); };
+  try {
+    globalThis.fetch = url => new Promise(resolve => { starts.push(url); pending.push({resolve, url}); peak = Math.max(peak, ++active); });
+    globalThis.Image = class { decode() { return Promise.resolve(); } set src(value) { sources.push(value); queueMicrotask(() => this.onload()); } };
+    globalThis.FileReader = class { readAsDataURL(blob) { void blob.arrayBuffer().then(b => { this.result = 'data:image/png;base64,' + Buffer.from(b).toString('base64'); this.onload(); }); } };
+    globalThis.document = {createElement: tag => ({tag, children: [], dataset: {}, append(n) { this.children.push(n); }, remove() { this.removed = true; }})};
+    globalThis.window = {roAssetResolver: {resolveItemAsset: ({itemId}) => ({name: 'Card ' + itemId,
+      asset: {assetRole: itemId === 99 ? 'item-icon' : 'card-art', verified: true,
+        webPath: itemId === 99 ? '/real-icon.png' : '/card-art/' + itemId}})}};
+    const {warmArt, cardIcon} = await import('../ops/ro-stack/dashboard/card-synthesis-reveal.mjs');
+    warmArt(Array.from({length: 12}, (_, i) => i + 1), {urgent: true});
+    assert.equal(starts.length, 4); assert.equal(peak, 4); checks++; console.log('PASS existing queue limits all illustration downloads to4');
+    const waiting = cardIcon({itemId: 1}); assert.equal(waiting.children[0].src, undefined);
+    const generic = cardIcon({itemId: 99}); assert.equal(generic.children[0].src, '/real-icon.png'); assert.equal(starts.length, 4);
+    checks++; console.log('PASS repeated illustrated fallback is queued; real item icon stays direct');
+    warmArt([20], {urgent: true}); warmArt([20]);
+    await finish(); assert.equal(starts[4], '/card-art/20');
+    checks++; console.log('PASS confirmed result takes next free slot ahead of warmup and is not demoted');
+    // Resolve the result with an HTTP failure, then drain only the finite warmup queue.
+    while (pending[0]?.url !== '/card-art/20') await finish();
+    await finish(false);
+    while (pending.length) await finish();
+    const failed = cardIcon({itemId: 20}); assert.equal(failed.children[0].removed, true);
+    assert.equal(starts.filter(x => x === '/card-art/20').length, 1); assert.equal(peak, 4);
+    checks++; console.log('PASS failed illustration does not retry or consume another slot');
+    const downloaded = starts.length;
+    for (let i = 0; i < 10; i++) assert.match(cardIcon({itemId: 1}).children[0].src, /^data:image\/png;base64,/);
+    assert.match(waiting.children[0].src, /^data:image\/png;base64,/); assert.equal(starts.length, downloaded);
+    assert(sources.every(x => x.startsWith('data:image/png;base64,')));
+    checks++; console.log('PASS delayed fallback swaps decoded bytes; repeated displays make no HTTP downloads');
+    console.log(JSON.stringify({scope: 'CARD_ART_LOADING_ONLY', checks, peak, starts, actualBrowserRequired: true}));
+  } finally { Object.assign(globalThis, saved); }
+  process.exit(0);
+}
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 const baselineSha = '78c84b3fdabe1bd0390b5a79ba3f6f86b1840f98';
 const read = path => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));

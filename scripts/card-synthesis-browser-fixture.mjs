@@ -2,7 +2,7 @@
 // The draw here is a fixture stand-in; real draws happen only in Native service_card_synthesis.
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {randomInt, createHash} from 'node:crypto';
 import {resolve, extname, normalize, sep} from 'node:path';
 import {parsePools, cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
@@ -36,6 +36,7 @@ if (privateManifestPath) {
   }
 }
 const assets = {};
+const imageRoles = new Map();
 if (privateManifestPath) {
   // Serialize the actual shared resolver's results, not a second ItemID-to-art mapping.
   for (const itemId of catalog.poolOf.keys()) {
@@ -50,12 +51,26 @@ if (privateManifestPath) {
     assets[e.itemId] = {name: e.zhHantName, asset: {assetRole: 'card-art', verified: true, webPath: e.icon.webPath}};
 }
 const fixedArtResults = JSON.parse(process.env.CARD_SYNTHESIS_FIXTURE_ART_RESULTS || '{}');
+for (const r of Object.values(assets)) for (const a of [r.asset, r.cardArt]) if (a?.webPath) {
+  const role = a.assetRole;
+  if (!['card-art', 'item-icon'].includes(role) || (imageRoles.has(a.webPath) && imageRoles.get(a.webPath) !== role))
+    throw Error('FIXTURE_IMAGE_ROLE_CONFLICT');
+  imageRoles.set(a.webPath, role);
+}
+for (const path of admittedArt.keys()) if (!imageRoles.has(path)) throw Error('FIXTURE_IMAGE_ROLE_UNKNOWN');
 for (const [pool, itemId] of Object.entries(fixedArtResults))
   if (catalog.poolOf.get(itemId) !== pool || !assets[itemId]?.cardArt?.verified) throw Error('FIXTURE_ART_RESULT_NOT_ADMITTED');
 let mode = 'SUCCESS', postCount = 0, hold = false, world, activeCharId = 7; let artRequests = 0;
 const artRequestPaths = new Set();
 let activeArtRequests = 0, maxActiveArtRequests = 0;
+const imageStats = {'card-art': {requests: 0, active: 0, peak: 0}, 'item-icon': {requests: 0, active: 0, peak: 0}};
+const imageTrace = [], activeImages = new Map();
+const concurrencyDelayMs = Number(process.env.CARD_ART_CONCURRENCY_DELAY_MS || 0);
+if (!Number.isInteger(concurrencyDelayMs) || concurrencyDelayMs < 0 || concurrencyDelayMs > 1000) throw Error('FIXTURE_IMAGE_DELAY_INVALID');
 let artDelayMs = 0, failArt = false;
+const imageMetrics = () => ({imageRoles: Object.fromEntries(['card-art', 'item-icon'].map(r => [r, [...imageRoles.values()].filter(x => x === r).length])),
+  imageStats, imageTrace, artRequests, maxActiveArtRequests, concurrencyDelayMs, postCount, mode});
+const metricsOutput = process.env.CARD_ART_METRICS_OUTPUT;
 const reset = () => {
   activeCharId = 7;
   world = {revision: 30, generation: 5, zeny: 600000, map: 'g8l_hub', inventory: [
@@ -126,10 +141,12 @@ setInterval(async()=>{const m=await(await fetch('/metrics')).json();document.que
 </script></div></html>`;
 const server = createServer(async (req, res) => { try {
   const path = new URL(req.url, 'http://localhost').pathname;
-  if (path === '/') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(page); return; }
+  if (path === '/') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "img-src 'self' data:"}); res.end(page); return; }
   if (path === '/metrics') { json(res, 200, {postCount, commands: commands.size, mode, artRequests,
     distinctArtRequests: artRequestPaths.size, activeArtRequests, maxActiveArtRequests, artDelayMs, failArt,
-    admittedImages: admittedArt.size, activeCharId, delayedArtScope: 'FIXED_ART_RESULTS'}); return; }
+    admittedImages: admittedArt.size, activeCharId, delayedArtScope: 'FIXED_ART_RESULTS', concurrencyDelayMs,
+    imageRoles: Object.fromEntries([...imageRoles.values()].map(r => [r, [...imageRoles.values()].filter(x => x === r).length])),
+    imageStats, imageTrace}); return; }
   // Static view of the real page markup (no session, no app data) for the navigation/entry check.
   if (path === '/real-index') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(await readFile(resolve(root, 'index.html'))); return; }
   if (path.startsWith('/fixture/') && req.method === 'POST') {
@@ -165,9 +182,15 @@ const server = createServer(async (req, res) => { try {
   const file = normalize(resolve(root, '.' + decodeURIComponent(path)));
   const admitted = admittedArt.get(path);
   if (admitted) {
+    const role = imageRoles.get(path), stats = imageStats[role];
+    stats.requests++; stats.active++; stats.peak = Math.max(stats.peak, stats.active);
+    activeImages.set(path, (activeImages.get(path) || 0) + 1);
+    if (imageTrace.length < 1000) imageTrace.push({event: 'start', at: Date.now(), path, itemId: admitted.itemId, role,
+      active: stats.active, activeIllustrations: [...activeImages].filter(([p]) => imageRoles.get(p) === 'card-art')});
     artRequests++; artRequestPaths.add(path); activeArtRequests++;
     maxActiveArtRequests = Math.max(maxActiveArtRequests, activeArtRequests);
     try {
+      if (role === 'card-art' && concurrencyDelayMs) await new Promise(resolve => setTimeout(resolve, concurrencyDelayMs));
       // Delay the selected result images only, so HTTP/1 fixture connection limits do not
       // turn the decode/fallback check into an unrelated command transport saturation test.
       if (artDelayMs && Object.values(fixedArtResults).includes(admitted.itemId))
@@ -177,7 +200,12 @@ const server = createServer(async (req, res) => { try {
       if (bytes.length !== admitted.bytes || createHash('sha256').update(bytes).digest('hex') !== admitted.sha256)
         throw Error('CARD_ART_PRIVATE_BYTES_DRIFT');
       res.writeHead(200, {'Content-Type': 'image/png', 'Cache-Control': 'no-store'}); res.end(bytes); return;
-    } finally { activeArtRequests--; }
+    } finally {
+      activeArtRequests--; stats.active--;
+      const left = activeImages.get(path) - 1; if (left) activeImages.set(path, left); else activeImages.delete(path);
+      if (imageTrace.length < 1000) imageTrace.push({event: 'end', at: Date.now(), path, itemId: admitted.itemId, role, active: stats.active});
+      if (metricsOutput) writeFileSync(metricsOutput, JSON.stringify(imageMetrics(), null, 2));
+    }
   }
   if (clientPublic && /^\/ro\/client\/(items|ui)\//.test(path) && ['.png', '.webp'].includes(extname(path))) {
     if (privateManifestPath && path.startsWith('/ro/client/items/')) { json(res, 404, {error: 'not_admitted'}); return; }

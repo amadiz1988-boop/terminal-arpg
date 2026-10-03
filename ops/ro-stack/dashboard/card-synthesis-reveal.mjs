@@ -38,13 +38,19 @@ function pump() {
     const done = ok => { active--; entry.state = ok ? 'ready' : 'failed'; for (const w of entry.waiters.splice(0)) w(ok); pump(); };
     img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => done(true));
     img.onerror = () => done(false);
-    img.src = url;
+    // Keep the bytes already downloaded by this slot for every display, including no-store responses.
+    // Assigning the original URL to fallback/result <img>s would start extra HTTP downloads.
+    fetch(url).then(r => { if (!r.ok) throw Error('CARD_ART_UNAVAILABLE'); return r.blob(); }).then(blob => {
+      // The existing Dashboard img-src explicitly admits data:, without expanding its policy.
+      const reader = new FileReader(); reader.onerror = () => done(false);
+      reader.onload = () => { entry.src = reader.result; img.src = entry.src; }; reader.readAsDataURL(blob);
+    }).catch(() => done(false));
   }
 }
 function request(url, urgent) {
   let entry = ART.get(url);
   if (!entry) { entry = {state: 'queued', waiters: []}; ART.set(url, entry); }
-  if (entry.state === 'queued') { const i = queue.indexOf(url); if (i >= 0) queue.splice(i, 1); urgent ? queue.unshift(url) : queue.push(url); }
+  if (entry.state === 'queued' && (urgent || !queue.includes(url))) { const i = queue.indexOf(url); if (i >= 0) queue.splice(i, 1); urgent ? queue.unshift(url) : queue.push(url); }
   pump(); return entry;
 }
 const artReady = url => ART.get(url)?.state === 'ready';
@@ -62,14 +68,31 @@ export function warmArt(ids, {limit = 24, urgent = false} = {}) {
 export function cardArt(itemId) {
   const r = window.roAssetResolver?.resolveItemAsset({itemId});
   const art = [r?.cardArt, r?.asset].find(a => a?.assetRole === 'card-art' && a.verified === true && a.webPath);
-  return {name: r?.displayName || r?.name || `物品 #${itemId}`, art: art?.webPath || null, icon: r?.asset?.webPath || null};
+  return {name: r?.displayName || r?.name || `物品 #${itemId}`, art: art?.webPath || null, icon: r?.asset?.webPath || null,
+    iconIsArt: r?.asset?.assetRole === 'card-art'};
+}
+
+function paintIcon(img, view, urgent = false) {
+  if (!view.icon) { img.hidden = true; return; }
+  if (!view.iconIsArt) { img.src = view.icon; return; }
+  const entry = request(view.icon, urgent), show = ok => { if (ok) img.src = entry.src; else img.remove(); };
+  if (entry.state === 'ready') show(true);
+  else if (entry.state === 'failed') show(false);
+  else entry.waiters.push(show);
+}
+// The shared displayItem can return a full illustration as its icon. Keep the same icon wrapper,
+// while routing that illustration through the existing queue; genuine item icons remain direct.
+export function cardIcon(item) {
+  const holder = el('span', 'town-service-item-icon'), img = el('img'); img.alt = '';
+  img.onerror = () => { holder.dataset.iconStatus = 'missing'; img.remove(); };
+  holder.append(img); paintIcon(img, cardArt(item.itemId)); return holder;
 }
 
 // Shows the illustration when decoded, otherwise the icon tile; an urgent card swaps in place.
 function paintArt(card, view, imgClass, urgent) {
   const showArt = () => {
     if (card.classList.contains('csr-has-art')) return;
-    const img = el('img', imgClass); img.src = view.art; img.alt = ''; img.draggable = false;
+    const img = el('img', imgClass); img.src = ART.get(view.art).src; img.alt = ''; img.draggable = false;
     card.replaceChildren(img, ...[...card.children].filter(c => c.classList.contains('csr-card-name')));
     card.classList.add('csr-has-art', 'csr-card-art'); card.classList.remove('csr-card-plain', 'csr-show-plain');
   };
@@ -83,7 +106,7 @@ function cardNode(itemId, pool, urgent = false) {
   const icon = el('span', 'csr-card-icon');
   if (view.icon) {
     const img = el('img'); img.alt = ''; img.onerror = () => img.remove();
-    img.src = view.icon; icon.append(img);
+    paintIcon(img, view, urgent); icon.append(img);
   }
   card.append(icon, el('span', 'csr-card-name', view.name));
   paintArt(card, view, '', urgent);
@@ -204,7 +227,7 @@ export class CardSynthesisReveal {
     const card = el('div', 'csr-show-card csr-show-plain');
     if (view.icon) {
       const img = el('img', 'csr-show-icon'); img.alt = ''; img.onerror = () => img.remove();
-      img.src = view.icon; card.append(img);
+      paintIcon(img, view, true); card.append(img);
     }
     card.append(el('span', 'csr-show-plain-name', view.name));
     paintArt(card, view, '', true); // the result art was requested at confirmation; swap in place if still decoding
