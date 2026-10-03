@@ -1,0 +1,52 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "layers": [
+    "PA",
+    "NATIVE",
+    "WEB_API",
+    "BROWSER"
+  ],
+  "tools": [
+    {
+      "id": "world-tree-service-switch",
+      "status": "READY",
+      "path": "scripts/diagnose-world-tree-service-switch.mjs",
+      "layers": [
+        "PA",
+        "NATIVE",
+        "WEB_API",
+        "BROWSER"
+      ],
+      "covers": [
+        "hub-service-switch",
+        "npc-approach",
+        "activation-cooldown",
+        "offline-probe-provenance"
+      ],
+      "command": "node scripts/diagnose-world-tree-service-switch.mjs [--entry-evidence <result.json>]",
+      "test": "node --test scripts/test-world-tree-service-switch.mjs",
+      "limits": "Exact source diagnosis and optional compiled Native probe with world/SQL doubles. No live authority, production latency or MariaDB locking proof.",
+      "gapIds": [
+        "GAP-WORLD-TREE-SERVICE-SWITCH"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-WORLD-TREE-SERVICE-SWITCH",
+      "status": "CLOSED",
+      "owner": "WORLD_TREE_HUB_SERVICE_SWITCH_V1",
+      "capability": "Hub service entry approach, durable activation cooldown and fixture timing",
+      "layers": [
+        "PA",
+        "NATIVE",
+        "WEB_API",
+        "BROWSER"
+      ],
+      "requiredTool": "Reuse extracted Native entry harness and read-only exact-source diagnostic with receipt validation",
+      "closedBy": [
+        "world-tree-service-switch"
+      ]
+    }
+  ]
+}

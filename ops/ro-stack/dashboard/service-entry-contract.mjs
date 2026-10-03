@@ -25,8 +25,11 @@ export function parseServiceEntryReceipt(r) {
   if (!r || r.operation !== 'SERVICE_ENTER' || r.status !== 'CONFIRMED' || !uuid(r.commandId) ||
       !SERVICE_KINDS.includes(r.serviceKind) || typeof r.npcName !== 'string' || !r.npcName ||
       !/^[a-z0-9_]{1,31}$/.test(r.targetMap) || !int(r.x) || !int(r.y) || r.x > 32767 || r.y > 32767 ||
-      !['TELEPORT','WALK_FALLBACK','ALREADY_NEAR'].includes(r.travelMode) || r.ready !== true ||
+      !['TELEPORT','WALK_FALLBACK','ALREADY_NEAR','HUB_DIRECT'].includes(r.travelMode) || r.ready !== true ||
       !int(r.resultingRevision, 1)) return null;
+  // A direct-entry receipt requires Native's exact Hub identity and origin.
+  if (r.travelMode === 'HUB_DIRECT' && (r.entryMode !== 'SAME_MAP' ||
+      r.originMap !== SERVICE_HUB_MAP || r.targetMap !== SERVICE_HUB_MAP)) return null;
   if (r.entryMode !== undefined &&
       (!['SAME_MAP','CROSS_MAP'].includes(r.entryMode) || r.targetMap !== SERVICE_HUB_MAP ||
        !/^[a-z0-9_]{1,31}$/.test(r.originMap) ||
@@ -37,7 +40,7 @@ export function parseServiceEntryReceipt(r) {
 export function serviceEntryReady(command, snapshot, intent, controller) {
   const r = parseServiceEntryReceipt(command?.receipt);
   const live = controller?.liveStatus;
-  // Native has already checked legal NPC proximity before committing ready=true.
+  // Native checks the exact admitted endpoint and either legal proximity or Hub direct entry.
   // Fresh matching service context survives a normalized adjacent live tile.
   if (!r || command.commandId !== intent.commandId || command.charId !== intent.charId ||
       command.action !== 'service_enter' || command.status !== 'CONFIRMED' ||

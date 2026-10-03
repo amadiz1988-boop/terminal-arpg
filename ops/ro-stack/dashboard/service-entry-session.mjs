@@ -79,7 +79,11 @@ export class ServiceEntrySession {
           throw error;
         }
       }
-      for (let attempt = 0; attempt < this.attempts && current(); attempt++) {
+      // A same-Hub command can complete on the next 250ms Native service tick.
+      // Four short polls replace one second each; three extra attempts retain
+      // the original total wait budget. The local hint never grants readiness.
+      const localPolling = presentation === 'LOCAL' && this.attempts > 0;
+      for (let attempt = 0; attempt < this.attempts + (localPolling ? 3 : 0) && current(); attempt++) {
         if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         let result;
         const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
@@ -127,7 +131,7 @@ export class ServiceEntrySession {
             }
           }
         } else if (!['QUEUED','ACCEPTED'].includes(command.status)) throw Error('SERVICE_STATUS_UNKNOWN');
-        this.emit('WAITING_ARRIVAL'); await this.wait(1000);
+        this.emit('WAITING_ARRIVAL'); await this.wait(localPolling && attempt < 4 ? 250 : 1000);
       }
       if (current()) {
         // A terminal operation is safe to replace on an explicit retry. Never
