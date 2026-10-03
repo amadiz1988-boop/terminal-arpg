@@ -15,6 +15,7 @@ import {deploymentMonitor,canonicalPhaseResume} from '../krm-live-state-collecto
 import {browserAcceptanceDoctor} from '../krm-browser-doctor.mjs';
 import {STATE,transactionPath} from '../krm-executor-contract.mjs';
 import {KRM_LEASE} from '../krm-successor-contract.mjs';
+import {runtimeClosure} from '../manifest-runtime-closure.mjs';
 const root=fileURLToPath(new URL('../../..',import.meta.url));
 const h=s=>bytesHash(Buffer.from(s)),hash=p=>bytesHash(fs.readFileSync(p));
 function temp(t){const parent=fs.realpathSync.native(os.tmpdir()),d=fs.mkdtempSync(path.join(parent,'g104-hardening-'));t.after(()=>{
@@ -28,6 +29,50 @@ function temp(t){const parent=fs.realpathSync.native(os.tmpdir()),d=fs.mkdtempSy
 function write(p,v){fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(v,null,2)+'\n');return {path:p,sha256:hash(p)};}
 const current=()=>({source_sha:'a'.repeat(40),executor_fingerprint:h('executor'),authority_semantic_identity:h('authority'),environment_identity:h('environment'),materialization_identity:h('materialization'),file_hashes:{'web.css':h('css'),'native.cpp':h('native'),'auth.json':h('auth')}});
 const testDefinition=(test_id,p,depends_on=[])=>({test_id,graph_complete:true,dependency_closure:[p],fixture_version:'g104-replay-v1',depends_on});
+
+test('P1 Acorn entry imports metadata monitor without parser and closure stays fail closed',t=>{
+  const d=temp(t),state=write(path.join(d,STATE),{current_deploy_id:'P1_FIXTURE',fencing_generation:18}),
+    journal=write(path.join(transactionPath(d,'P1_FIXTURE'),'journal.json'),{status:'FAILED',revision:2});
+  const before=[state,journal].map(r=>hash(r.path)),env={...process.env};
+  for(const k of Object.keys(env))if(k.toLowerCase()==='node_path')delete env[k];
+  const monitor=new URL('../krm-live-state-collector.mjs',import.meta.url).href,
+    closure=new URL('../manifest-runtime-closure.mjs',import.meta.url).href;
+  const code=`import assert from 'node:assert/strict';import {createRequire} from 'node:module';
+    const require=createRequire(${JSON.stringify(closure)});
+    assert.throws(()=>require.resolve('acorn'),e=>e.code==='MODULE_NOT_FOUND');
+    const {deploymentMonitor}=await import(${JSON.stringify(monitor)});
+    const m=deploymentMonitor(${JSON.stringify(d)},{runDirectories:[],now:'2026-10-04T00:00:00Z'});
+    assert.equal(m.read_only,true);assert.equal(m.transaction.id,'P1_FIXTURE');
+    assert.equal(m.transaction.status,'FAILED');assert.equal(m.transaction.success_claim,false);
+    assert.equal(m.product_success,false);assert.deepEqual(m.runners,[]);
+    const {runtimeClosure}=await import(${JSON.stringify(closure)});
+    assert.throws(()=>runtimeClosure({files:[]},${JSON.stringify(d)},${JSON.stringify(d)},true),
+      e=>e.code==='MODULE_NOT_FOUND'&&e.message.includes('acorn'));
+    console.log(JSON.stringify({metadata_projection:'PASS',missing_parser_closure:'FAIL_CLOSED',production_read:false}));`;
+  const child=spawnSync(process.execPath,['--input-type=module','-e',code],
+    {cwd:root,env,windowsHide:true,encoding:'utf8',timeout:10000,maxBuffer:32768});
+  assert.equal(child.status,0,child.stderr);assert.equal(child.error,undefined);
+  assert.equal(JSON.parse(child.stdout).metadata_projection,'PASS');
+  assert.deepEqual([state,journal].map(r=>hash(r.path)),before);
+});
+
+test('runtimeClosure parser retains AST syntax import export and path gates',async t=>{
+  for(const mode of ['valid','syntax','missing module','missing export','path escape'])await t.test(mode,st=>{
+    const d=temp(st),base='ops/ro-stack/dashboard/',entry=base+'fixture-entry.mjs',dependency=base+'fixture-dep.mjs';
+    fs.mkdirSync(path.join(d,base),{recursive:true});
+    fs.writeFileSync(path.join(d,entry),'import {value} from "./fixture-dep.mjs"; export const ready=value;');
+    fs.writeFileSync(path.join(d,dependency),'export const value=1;');
+    if(mode==='syntax')fs.writeFileSync(path.join(d,entry),'export const =');
+    if(mode==='missing module')fs.rmSync(path.join(d,dependency));
+    if(mode==='missing export')fs.writeFileSync(path.join(d,dependency),'export const other=1;');
+    if(mode==='path escape')fs.writeFileSync(path.join(d,entry),'import "../../../../outside.mjs";');
+    const result=runtimeClosure({files:[{path:entry},{path:dependency}]},d,d,true);
+    if(mode==='valid')assert.equal(result.runtime_delivery_closure,true);
+    else {assert.equal(result.runtime_delivery_closure,false);
+      const expected={syntax:'PARSE_FAILED','missing module':'FILE_MISSING','missing export':'EXPORT_MISSING','path escape':'CLOSURE_PATH_ESCAPE'}[mode];
+      assert.ok(result.errors.some(e=>e.includes(expected)),JSON.stringify(result.errors));}
+  });
+});
 function reuseFixture(t){const d=temp(t),c=current(),tests=[testDefinition('browser','web.css',['materialization_identity']),testDefinition('native','native.cpp',['executor_fingerprint']),testDefinition('governance','auth.json',['authority_semantic_identity'])];
   const receipts=tests.map(q=>({...write(path.join(d,q.test_id+'.json'),validationEvidence({test:q,current:c,result:'PASS'})),test_id:q.test_id}));return {d,c,tests,receipts};}
 test('cross-SHA reuse binds actual receipt bytes and complete dependency closure',t=>{const f=reuseFixture(t);f.c.source_sha='b'.repeat(40);assert.deepEqual(incrementalValidation({current:f.c,...f}).REUSE,['browser','native','governance']);});
@@ -216,8 +261,8 @@ test('runner reconnect validates durable claim and heartbeat',t=>{const d=runner
 test('stale heartbeat and malformed descriptor never produce success',t=>{const d=runnerFixture(t);assert.equal(runnerStatus(d,{now:Date.now()+60000,liveness:()=> 'LIVE'}).status,'UNKNOWN');fs.writeFileSync(path.join(d,'descriptor.json'),'broken');assert.equal(runnerStatus(d).status,'UNKNOWN');assert.equal(runnerStatus(d).product_success,false);});
 test('final runner result binds stdout/stderr but never claims product success',t=>{const d=runnerFixture(t);for(const n of ['stdout','stderr'])fs.writeFileSync(path.join(d,n+'.log'),'fixture');write(path.join(d,'result.json'),{schema_version:'krm-session-runner-result-v1',run_id:'R',descriptor_sha256:hash(path.join(d,'descriptor.json')),status:'EXITED',exit_code:0,stdout_sha256:hash(path.join(d,'stdout.log')),stderr_sha256:hash(path.join(d,'stderr.log'))});assert.equal(runnerStatus(d).exit_code,0);assert.equal(runnerStatus(d).product_success,false);fs.appendFileSync(path.join(d,'stdout.log'),'tamper');assert.equal(runnerStatus(d).status,'UNKNOWN');});
 for(const task of [{action:'arbitrary-command',argv:['stop']},{action:'certification',delay_ms:40000},{action:'canonical-operation',argv:['--action','v2-apply']}])test('runner rejects unbounded or unadmitted task '+JSON.stringify(task),()=>assert.throws(()=>validateRunnerTask(task)));
-test('monitor separates prior successful product from failed current transaction',t=>{const d=temp(t),old='GOOD',bad='FAILED';const receipt=write(path.join(transactionPath(d,old),'final-receipt.json'),{transaction_id:old,result:'PROMOTED',product_version:'V1'});write(path.join(d,STATE),{current_deploy_id:old,last_successful_product_version:{deploy_id:old,receipt_sha256:receipt.sha256},fencing_generation:18});write(path.join(d,KRM_LEASE),{transaction_id:bad,owner_task_id:'G104'});write(path.join(transactionPath(d,bad),'journal.json'),{status:'FAILED',revision:2});const m=deploymentMonitor(d);assert.equal(m.last_successful_product.verified,true);assert.equal(m.transaction.id,bad);assert.equal(m.transaction.success_claim,false);assert.equal(m.transaction.recovery_required,true);assert.ok(m.phases.every(p=>p.status==='NOT_PROVEN'));});
-test('monitor malformed journal exposes evidence error instead of green status',t=>{const d=temp(t);write(path.join(d,STATE),{current_deploy_id:'T'});fs.mkdirSync(transactionPath(d,'T'),{recursive:true});fs.writeFileSync(path.join(transactionPath(d,'T'),'journal.json'),'bad');const m=deploymentMonitor(d);assert.equal(m.transaction.status,'UNKNOWN');assert.ok(m.errors.length);assert.equal(m.product_success,false);});
+test('monitor separates prior successful product from failed current transaction',t=>{const d=temp(t),old='GOOD',bad='FAILED';const receipt=write(path.join(transactionPath(d,old),'final-receipt.json'),{transaction_id:old,result:'PROMOTED',product_version:'V1'});write(path.join(d,STATE),{current_deploy_id:old,last_successful_product_version:{deploy_id:old,receipt_sha256:receipt.sha256},fencing_generation:18});write(path.join(d,KRM_LEASE),{transaction_id:bad,owner_task_id:'G104'});write(path.join(transactionPath(d,bad),'journal.json'),{status:'FAILED',revision:2});const m=deploymentMonitor(d,{runDirectories:[]});assert.equal(m.last_successful_product.verified,true);assert.equal(m.transaction.id,bad);assert.equal(m.transaction.success_claim,false);assert.equal(m.transaction.recovery_required,true);assert.ok(m.phases.every(p=>p.status==='NOT_PROVEN'));});
+test('monitor malformed journal exposes evidence error instead of green status',t=>{const d=temp(t);write(path.join(d,STATE),{current_deploy_id:'T'});fs.mkdirSync(transactionPath(d,'T'),{recursive:true});fs.writeFileSync(path.join(transactionPath(d,'T'),'journal.json'),'bad');const m=deploymentMonitor(d,{runDirectories:[]});assert.equal(m.transaction.status,'UNKNOWN');assert.ok(m.errors.length);assert.equal(m.product_success,false);});
 for(const fence of [0,-1])test('phase evidence rejects invalid fence '+fence,t=>{const d=temp(t);assert.throws(()=>writePhaseEvidence({file:path.join(d,'phase.json'),phase:'apply',tuple:{transaction_sha256:h('tx'),owner:'G104',lease_sha256:h('lease'),fence},test:testDefinition('apply','web.css'),current:current(),result:'COMPLETE'}),/PHASE_TUPLE/);});
 for(const [name,mutate] of [['empty owner',v=>v.contract.tuple.owner_task_id=''],['zero fence',v=>v.contract.tuple.fence=0],['invalid identity',v=>v.contract.producer.executor_sha='invalid']])test('terminal contract rejects '+name,()=>{const v=terminal();mutate(v);assert.throws(()=>verifyTerminalResume(v));});
 test('runner refuses Production outputs before reading Git or claiming execution',()=>assert.throws(()=>prepareSessionRun({outputRoot:'C:/Users/Administrator/ghost-island-production/ro-stack/forbidden'}),/OUTPUT_PRODUCTION_FORBIDDEN/));
@@ -244,9 +289,9 @@ test('monitor finalized journal requires exact terminal receipt binding',t=>{
   const d=temp(t),tx='T',receipt=write(path.join(transactionPath(d,tx),'final-receipt.json'),{transaction_id:tx,result:'PROMOTED'});
   write(path.join(d,STATE),{current_deploy_id:tx,last_successful_product_version:{deploy_id:tx,receipt_sha256:receipt.sha256}});
   write(path.join(transactionPath(d,tx),'journal.json'),{transaction_id:tx,status:'FINALIZED',final_receipt:receipt});
-  assert.equal(deploymentMonitor(d).resume.CURRENT,'COMPLETE');
+  assert.equal(deploymentMonitor(d,{runDirectories:[]}).resume.CURRENT,'COMPLETE');
   write(path.join(transactionPath(d,tx),'journal.json'),{transaction_id:tx,status:'FINALIZED',final_receipt:{...receipt,sha256:h('wrong')}});
-  assert.ok(deploymentMonitor(d).errors.includes('PHASE_TERMINAL_REFERENCE'));
+  assert.ok(deploymentMonitor(d,{runDirectories:[]}).errors.includes('PHASE_TERMINAL_REFERENCE'));
 });
 test('canonical Admin monitor handler preserves Player Support identity and origin boundaries',async()=>{
   const source=fs.readFileSync(path.join(root,'ops/ro-stack/dashboard.mjs'),'utf8'),start=source.indexOf('async function handleDashboardRequest('),end=source.indexOf('    let supportMutationDecision = null;',start);

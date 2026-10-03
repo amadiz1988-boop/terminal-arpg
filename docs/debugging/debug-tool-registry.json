@@ -6,6 +6,24 @@
   ],
   "tools": [
     {
+      "id": "krm-file-metadata-monitor",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-live-state-collector.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact deploymentMonitor export; FILE_METADATA_ONLY state/lease/pending and guarded receipt projection",
+        "Import without Acorn; actual runtimeClosure still requires admitted Acorn parser"
+      ],
+      "command": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
+      "test": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
+      "limits": "SOURCE_AND_ISOLATED_METADATA_FIXTURE only; deploymentMonitor requires runDirectories=[]; NO_FULL_COLLECTOR/runtime/DB/secrets; actual parser tests use existing admitted Acorn8.18.0 context; no G108 P1 invocation until separate PC source/pair ACK and one-attempt admission",
+      "gapIds": [
+        "GAP-G108-P1-ACORN-ENTRY"
+      ]
+    },
+    {
       "id": "g8l96-post-reboot-reconciliation",
       "status": "READY",
       "path": "ops/ro-stack/krm-release-executor.mjs",
@@ -86,6 +104,20 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G108-P1-ACORN-ENTRY",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "P1 FILE_METADATA_ONLY monitor import without eagerly requiring runtimeClosure parser",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "krm-file-metadata-monitor; runDirectories=[] synthetic metadata entry and mandatory Acorn parser boundary",
+      "closedBy": [
+        "krm-file-metadata-monitor"
+      ],
+      "note": "SOURCE_ENTRY_AND_ISOLATED_FIXTURE_ONLY; bounded10 PASS; actual G108 P1 remains NOT_RUN by G104 and requires PC new admission; no Production health proof"
+    },
     {
       "id": "GAP-G8L96-POST-REBOOT-CONTINUATION",
       "status": "CLOSED",
