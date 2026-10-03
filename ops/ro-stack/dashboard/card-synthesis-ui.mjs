@@ -1,6 +1,6 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {CardSynthesisController} from './card-synthesis-session.mjs';
-import {CardSynthesisReveal} from './card-synthesis-reveal.mjs';
+import {CardSynthesisReveal, warmArt} from './card-synthesis-reveal.mjs';
 import {MAX_BATCH} from './card-synthesis-contract.mjs';
 import {create, openSurface, closeSurface, roWindow, itemIcon, displayItem, zeny} from './krm-frozen-shared.mjs';
 const REASONS = {
@@ -53,6 +53,18 @@ export function cardSynthesisSurface(controller) {
   const locked = () => controller.busy || controller.checking || Boolean(controller.pending);
   const total = () => [...chosen.values()].reduce((n, q) => n + q, 0);
   const need = () => (pool()?.inputCount ?? 0) * batch;
+  // Card art loads on demand: when a pool is first shown, a small random sample of its art (and of
+  // its upgrade pool) is fetched in idle time for the marquee; nothing loads the whole catalog.
+  const warmed = new Set();
+  const warmPool = p => {
+    if (!p || warmed.has(p.name)) return; warmed.add(p.name);
+    const idle = window.requestIdleCallback ?? (fn => setTimeout(fn, 300));
+    idle(() => {
+      warmArt(p.cards, {limit: 24});
+      const up = p.upgrade && controller.snapshot?.pools?.find(x => x.name === p.upgrade.targetPool);
+      if (up) warmArt(up.cards, {limit: 12});
+    });
+  };
   const lines = () => [...chosen].filter(([, q]) => q > 0).map(([index, quantity]) => {
     const h = controller.snapshot.holdings.find(x => x.inventoryIndex === index); return {inventoryIndex: index, itemId: h.itemId, quantity};
   });
@@ -116,6 +128,7 @@ export function cardSynthesisSurface(controller) {
   batchPlus.addEventListener('click', () => setBatch(batch + 1));
   const paint = () => {
     const snapshot = controller.snapshot, p = pool(), busy = locked();
+    warmPool(p);
     tabs.replaceChildren(...(snapshot?.pools ?? []).map(entry => {
       const b = create('button', 'card-synthesis-pool'); b.type = 'button'; b.setAttribute('role', 'tab');
       b.append(create('span', '', SHORT[entry.name] || entry.label), create('small', '', `${entry.inputCount} 換 1`));

@@ -3,13 +3,60 @@
 // Skipping or finishing the animation never changes or decides the transaction.
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const pick = list => list[Math.floor(Math.random() * list.length)];
+const jitter = (value, amount) => value + (Math.random() * 2 - 1) * amount;
 // The marquee is the requested synthesis presentation, so it plays even when the OS asks for reduced motion.
 const MIN_SPIN_MS = 1400; // the marquee always runs long enough to be seen before it slows down
 const MAX_LANES = 8;      // a large batch shows at most this many marquees; every result is still shown afterwards
-// Landing profile in "cards left before the target": fast, then slow, then a long teasing crawl
-// with a near stop, so the player cannot tell exactly when it will stop.
-const LANDING = [[0, 24], [0.3, 7], [0.5, 2.6], [0.66, 1.2], [0.8, 0.45], [0.88, 0.3], [0.95, 0.06], [1, 0]];
-const TEASE_FROM = 0.5;
+const TEASE_FROM = 0.46;
+
+// Landing in "cards left before the target" (negative = past it). Every lane shares the fast run
+// and slow-down, then picks a random ending so the stop card stays uncertain to the last moment.
+const RUN = [[0, 24], [0.28, 7], [0.46, 2.8]];
+const ENDINGS = [
+  () => [[0.62, jitter(1.4, 0.2)], [0.78, jitter(0.6, 0.1)], [0.9, jitter(0.22, 0.05)], [1, 0]],                 // long crawl
+  () => [[0.62, jitter(1.2, 0.2)], [0.75, jitter(0.15, 0.05)], [0.84, jitter(-0.45, 0.1)], [0.92, jitter(-0.3, 0.05)], [1, 0]], // overshoot, come back
+  () => [[0.64, jitter(1.1, 0.1)], [0.76, 0.5], [0.89, jitter(0.48, 0.02)], [1, 0]],                             // hold on half a card, slide on
+  () => [[0.64, jitter(1.3, 0.1)], [0.75, 1.0], [0.88, 0.98], [1, 0]],                                          // fake stop on the card before
+  () => [[0.62, jitter(0.8, 0.1)], [0.75, -1.0], [0.88, -0.98], [1, 0]],                                        // fake stop past it, roll back
+  () => [[0.6, jitter(0.9, 0.1)], [0.71, jitter(-0.35, 0.1)], [0.81, jitter(0.32, 0.08)], [0.91, jitter(-0.1, 0.04)], [1, 0]], // double rock
+];
+function landingProfile() { return [...RUN, ...pick(ENDINGS)()]; }
+
+// On-demand art cache. Nothing loads up front: the window warms a small random sample of its
+// pool in the background, confirmed results jump the queue, and a card shows its illustration
+// only once the image is decoded; until then it keeps the light icon tile and swaps in place.
+const ART = new Map(); // url -> {state: 'loading' | 'ready' | 'failed', waiters: []}
+const queue = [];
+let active = 0;
+const MAX_PARALLEL = 4;
+function pump() {
+  while (active < MAX_PARALLEL && queue.length) {
+    const url = queue.shift(), entry = ART.get(url);
+    if (!entry || entry.state !== 'queued') continue;
+    entry.state = 'loading'; active++;
+    const img = new Image(); img.decoding = 'async';
+    const done = ok => { active--; entry.state = ok ? 'ready' : 'failed'; for (const w of entry.waiters.splice(0)) w(ok); pump(); };
+    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => done(true));
+    img.onerror = () => done(false);
+    img.src = url;
+  }
+}
+function request(url, urgent) {
+  let entry = ART.get(url);
+  if (!entry) { entry = {state: 'queued', waiters: []}; ART.set(url, entry); }
+  if (entry.state === 'queued') { const i = queue.indexOf(url); if (i >= 0) queue.splice(i, 1); urgent ? queue.unshift(url) : queue.push(url); }
+  pump(); return entry;
+}
+const artReady = url => ART.get(url)?.state === 'ready';
+// Warm a bounded random sample of art for a pool; urgent ids (confirmed results) go first.
+export function warmArt(ids, {limit = 24, urgent = false} = {}) {
+  const urls = [];
+  for (const id of urgent ? ids : [...ids].sort(() => Math.random() - 0.5)) {
+    const url = cardArt(id).art; if (url && !artReady(url)) urls.push(url);
+    if (urls.length >= limit) break;
+  }
+  for (const url of urgent ? urls.reverse() : urls) request(url, urgent);
+}
 
 // Verified original card illustration (client cardbmp, 300x400) when the shared resolver has one.
 export function cardArt(itemId) {
@@ -18,28 +65,33 @@ export function cardArt(itemId) {
   return {name: r?.displayName || r?.name || `物品 #${itemId}`, art: art?.webPath || null, icon: r?.asset?.webPath || null};
 }
 
-function cardNode(itemId, pool) {
-  const view = cardArt(itemId), card = el('div', 'csr-card');
+// Shows the illustration when decoded, otherwise the icon tile; an urgent card swaps in place.
+function paintArt(card, view, imgClass, urgent) {
+  const showArt = () => {
+    if (card.classList.contains('csr-has-art')) return;
+    const img = el('img', imgClass); img.src = view.art; img.alt = ''; img.draggable = false;
+    card.replaceChildren(img, ...[...card.children].filter(c => c.classList.contains('csr-card-name')));
+    card.classList.add('csr-has-art', 'csr-card-art'); card.classList.remove('csr-card-plain', 'csr-show-plain');
+  };
+  if (view.art && artReady(view.art)) { showArt(); return; }
+  if (view.art && urgent) { const entry = request(view.art, true); if (entry.state === 'ready') showArt(); else entry.waiters.push(ok => { if (ok) showArt(); }); }
+}
+
+function cardNode(itemId, pool, urgent = false) {
+  const view = cardArt(itemId), card = el('div', 'csr-card csr-card-plain');
   card.dataset.pool = pool; card.dataset.itemId = String(itemId);
-  if (view.art) {
-    const img = el('img'); img.src = view.art; img.alt = ''; img.decoding = 'async'; img.draggable = false;
-    card.append(img); card.classList.add('csr-card-art');
-  } else {
-    card.classList.add('csr-card-plain');
-    const icon = el('span', 'csr-card-icon');
-    if (view.icon) { const img = el('img'); img.src = view.icon; img.alt = ''; icon.append(img); }
-    card.append(icon);
-  }
-  card.append(el('span', 'csr-card-name', view.name));
+  const icon = el('span', 'csr-card-icon');
+  if (view.icon) { const img = el('img'); img.src = view.icon; img.alt = ''; icon.append(img); }
+  card.append(icon, el('span', 'csr-card-name', view.name));
+  paintArt(card, view, '', urgent);
   return card;
 }
 
-// Marquee filler: cards with original art first, so the strip shows real RO illustrations.
+// Marquee filler: decoded illustrations first; plain tiles fill in while more art warms up.
 function fillerFrom(cards) {
-  const withArt = cards.filter(id => cardArt(id).art);
-  return withArt.length >= 6 ? withArt : [...withArt, ...cards.slice(0, 40)];
+  const ready = cards.filter(id => { const url = cardArt(id).art; return url && artReady(url); });
+  return ready.length >= 8 ? ready : [...ready, ...cards.slice(0, Math.max(0, 16 - ready.length))];
 }
-
 
 export class CardSynthesisReveal {
   constructor({host, catalog, sourcePool, lanes, onClose}) {
@@ -79,6 +131,7 @@ export class CardSynthesisReveal {
     const wait = MIN_SPIN_MS - (Date.now() - this.startedAt);
     if (wait > 0) { this.state = 'QUEUED'; setTimeout(() => { this.state = 'SPINNING'; this.land(results); }, wait); return; }
     this.state = 'LANDING'; this.results = results;
+    warmArt(results.map(r => r.itemId), {limit: results.length, urgent: true});
     this.status.textContent = this.total > this.lanes.length ? `共 ${this.total} 張，顯示其中 ${this.lanes.length} 條・點擊畫面可跳過` : '點擊畫面可跳過';
     this.stage.classList.remove('csr-stopped');
     this.lanes.forEach((_, i) => {
@@ -86,13 +139,13 @@ export class CardSynthesisReveal {
       const {lane, strip, spin} = this.lanes[i]; spin?.cancel();
       const before = Array.from({length: 26}, (_, k) => res.upgraded && k > 18 && this.upFiller.length && Math.random() < 0.5 ? pick(this.upFiller) : pick(this.filler));
       const after = Array.from({length: 4}, () => pick(this.filler));
-      strip.replaceChildren(...before.map(id => cardNode(id, this.sourcePool)), cardNode(res.itemId, res.pool), ...after.map(id => cardNode(id, this.sourcePool)));
+      strip.replaceChildren(...before.map(id => cardNode(id, this.sourcePool)), cardNode(res.itemId, res.pool, true), ...after.map(id => cardNode(id, this.sourcePool)));
       const target = strip.children[before.length]; target.classList.add('csr-target');
       const w = target.getBoundingClientRect().width || 84, gap = 8, laneW = lane.getBoundingClientRect().width || 320;
       const end = laneW / 2 - (before.length * (w + gap) + w / 2), step = w + gap;
-      const duration = 5600 + i * 240 + Math.random() * 500;
-      const anim = strip.animate(LANDING.map(([offset, left]) => ({offset, transform: `translateX(${end + left * step}px)`,
-        filter: left > 6 ? 'blur(2px)' : left > 1.5 ? 'blur(0.6px)' : 'blur(0)', easing: offset < 0.5 ? 'linear' : 'ease-in-out'})),
+      const duration = 5400 + i * 240 + Math.random() * 1600;
+      const anim = strip.animate(landingProfile().map(([offset, left]) => ({offset, transform: `translateX(${end + left * step}px)`,
+        filter: left > 6 ? 'blur(2px)' : left > 1.5 ? 'blur(0.6px)' : 'blur(0)', easing: offset < 0.46 ? 'linear' : 'ease-in-out'})),
       {duration, fill: 'forwards'});
       this.animations.push(anim); anim.finished.then(() => this.hit(i), () => {});
       this.timers.push(setTimeout(() => { if (!lane.classList.contains('csr-landed')) lane.classList.add('csr-teasing'); }, duration * TEASE_FROM));
@@ -143,13 +196,10 @@ export class CardSynthesisReveal {
       drift.style.setProperty('--y', `${(Math.sin(angle) * 90).toFixed(0)}px`);
       drift.style.animationDelay = `${1200 + k * 340}ms`; smoke.append(drift);
     }
-    const card = el('div', 'csr-show-card');
-    if (view.art) { const img = el('img'); img.src = view.art; img.alt = ''; img.draggable = false; card.append(img); }
-    else {
-      card.classList.add('csr-show-plain');
-      if (view.icon) { const img = el('img', 'csr-show-icon'); img.src = view.icon; img.alt = ''; card.append(img); }
-      card.append(el('span', 'csr-show-plain-name', view.name));
-    }
+    const card = el('div', 'csr-show-card csr-show-plain');
+    if (view.icon) { const img = el('img', 'csr-show-icon'); img.src = view.icon; img.alt = ''; card.append(img); }
+    card.append(el('span', 'csr-show-plain-name', view.name));
+    paintArt(card, view, '', true); // the result art was requested at confirmation; swap in place if still decoding
     const halo = el('div', 'csr-show-halo');
     // Halo sits above the smoke and below the card so the breathing glow reads first.
     const stageBox = el('div', 'csr-show-stage'); stageBox.append(smoke, halo, card);

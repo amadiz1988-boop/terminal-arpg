@@ -21,7 +21,7 @@ if (clientPublic && existsSync(clientPublic)) {
   for (const e of idx.entries) if (catalog.poolOf.has(e.itemId) && e.icon?.assetRole === 'card-art' && e.icon.verified && existsSync(resolve(clientPublic, '.' + e.icon.webPath)))
     assets[e.itemId] = {name: e.zhHantName, asset: {assetRole: 'card-art', verified: true, webPath: e.icon.webPath}};
 }
-let mode = 'SUCCESS', postCount = 0, hold = false, world;
+let mode = 'SUCCESS', postCount = 0, hold = false, world; let artRequests = 0;
 const reset = () => {
   world = {revision: 30, generation: 5, zeny: 600000, map: 'g8l_hub', inventory: [
     {inventoryIndex: 0, itemId: N[0], amount: 3, equipMask: 0}, {inventoryIndex: 1, itemId: N[1], amount: 4, equipMask: 0},
@@ -89,7 +89,7 @@ setInterval(async()=>{const m=await(await fetch('/metrics')).json();document.que
 const server = createServer(async (req, res) => { try {
   const path = new URL(req.url, 'http://localhost').pathname;
   if (path === '/') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(page); return; }
-  if (path === '/metrics') { json(res, 200, {postCount, commands: commands.size, mode}); return; }
+  if (path === '/metrics') { json(res, 200, {postCount, commands: commands.size, mode, artRequests}); return; }
   // Static view of the real page markup (no session, no app data) for the navigation/entry check.
   if (path === '/real-index') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(await readFile(resolve(root, 'index.html'))); return; }
   if (path.startsWith('/fixture/') && req.method === 'POST') {
@@ -120,7 +120,7 @@ const server = createServer(async (req, res) => { try {
   const file = normalize(resolve(root, '.' + decodeURIComponent(path)));
   if (clientPublic && /^\/ro\/client\/(items|ui)\//.test(path) && ['.png', '.webp'].includes(extname(path))) {
     const art = normalize(resolve(clientPublic, '.' + decodeURIComponent(path)));
-    if (art.startsWith(resolve(clientPublic) + sep) && existsSync(art)) { res.writeHead(200, {'Content-Type': extname(art) === '.webp' ? 'image/webp' : 'image/png'}); res.end(await readFile(art)); return; }
+    if (art.startsWith(resolve(clientPublic) + sep) && existsSync(art)) { if (path.startsWith('/ro/client/items/')) artRequests++; res.writeHead(200, {'Content-Type': extname(art) === '.webp' ? 'image/webp' : 'image/png'}); res.end(await readFile(art)); return; }
   }
   if (file.startsWith(root + sep) && ['.mjs', '.js', '.css'].includes(extname(file)) && existsSync(file)) {
     res.writeHead(200, {'Content-Type': extname(file) === '.css' ? 'text/css' : 'text/javascript'}); res.end(await readFile(file)); return;

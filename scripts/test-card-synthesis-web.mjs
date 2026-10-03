@@ -221,7 +221,9 @@ t('server routes, actions and page wiring exist', () => {
     assert.doesNotMatch(readFileSync(file('ops/ro-stack/dashboard/' + f), 'utf8'), /Math\.random\s*\(/);
   // The reveal may randomize marquee filler only; the landing card is the receipt result.
   const reveal = readFileSync(file('ops/ro-stack/dashboard/card-synthesis-reveal.mjs'), 'utf8');
-  assert.match(reveal, /cardNode\(res\.itemId, res\.pool\)/);
+  assert.match(reveal, /cardNode\(res\.itemId, res\.pool, true\)/);
+  // Art is requested on demand with bounded parallelism; nothing preloads the whole catalog.
+  assert.match(reveal, /MAX_PARALLEL = 4/); assert.doesNotMatch(reveal, /cards\.map\(id => cardArt\(id\)\.art\)/);
   assert.doesNotMatch(reveal, /fetch\(|\.submit\(|select\(/);
   assert.match(readFileSync(file('ops/ro-stack/dashboard/card-synthesis-ui.mjs'), 'utf8'), /reveal\?\.land\(detail\.results\)/);
 });
