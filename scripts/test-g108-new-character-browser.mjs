@@ -53,17 +53,34 @@ try {
       await page.locator('#characterForm:not(.hidden)').waitFor();
       assert.equal(await page.locator('#characterForm [name="targetJob"], #characterForm .create-job').count(), 0);
       assert.doesNotMatch(await page.locator('#characterForm').innerText(), /一轉|志願|劍士|盜賊|超級初心者/);
-      for (const sel of ['#characterName', '[name=createSex]', '.appearance-stepper', 'button[type="submit"]'])
+      for (const sel of ['#characterName', '[name=createSex]', '#hairStyleGrid', '#hairColorSwatches', 'button[type="submit"]'])
         assert.ok(await page.locator('#characterForm ' + sel).count() > 0, sel);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      // Hair picker: all 42 styles at once, original-palette colour swatches, click to apply.
+      await page.waitForFunction(() => document.querySelectorAll('#hairStyleGrid .ro-hair-cell').length === 42 &&
+        document.querySelector('#hairColorSwatches .ro-hair-swatch')?.style.background);
+      const swatchCount = await page.locator('#hairColorSwatches .ro-hair-swatch').count();
+      assert.ok(swatchCount === 8 || swatchCount === 9, 'swatches ' + swatchCount);
+      await page.locator('#hairStyleGrid [data-hair-style="7"]').click();
+      await page.locator('#hairColorSwatches [data-hair-color="4"]').click();
+      assert.equal(await page.locator('#hairStyleGrid [aria-checked="true"]').getAttribute('data-hair-style'), '7');
+      assert.equal(await page.locator('#hairColorSwatches [aria-checked="true"]').getAttribute('data-hair-color'), '4');
+      assert.match(await page.locator('#createPaperdoll').getAttribute('src'), /hair-color\/novice-male-hair-7-c4\.png$/);
+      // Only the selected style is recoloured; the rest keep their default colour.
+      assert.match(await page.locator('#hairStyleGrid [data-hair-style="7"]').getAttribute('style'), /novice-male-hair-7-c4\.png/);
+      assert.match(await page.locator('#hairStyleGrid [data-hair-style="12"]').getAttribute('style'), /novice-male-hair-12-c0\.png/);
+      assert.equal(await page.locator('#hairValue').textContent(), '7 / 42');
+      assert.ok(await page.locator('#createPaperdoll').evaluate(i => i.complete && i.naturalWidth === 64));
       await page.locator('#characterName').fill('G108South');
       await shot('create-form');
+      step('hair picker shows 42 styles and palette swatches; style 7 + colour 4 update preview and grid');
       step('create form has no first-job intent UI; name/sex/hair controls intact; no overflow');
       await page.locator('#characterForm button[type="submit"]').click();
       await enterGame();
       assert.equal(fixture.metrics.createPosts.length, 1);
       assert.equal(fixture.metrics.createPosts[0].name, 'G108South');
       assert.deepEqual(Object.keys(fixture.metrics.createPosts[0]).sort(), ['hair', 'hairColor', 'name', 'sex']);
+      assert.equal(fixture.metrics.createPosts[0].hair, 7); assert.equal(fixture.metrics.createPosts[0].hairColor, 4);
       step('real create form posts once and the character enters the game');
       await quiet();
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));

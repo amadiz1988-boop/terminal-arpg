@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="/mobile-nav.css?v=g108-v2" />
     <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
     <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
-    <link rel="stylesheet" href="/character-create-glass.css?v=create-glass-v1" />
+    <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -123,27 +123,17 @@
               <label><input type="radio" name="createSex" value="M" checked /><span>男</span></label>
               <label><input type="radio" name="createSex" value="F" /><span>女</span></label>
             </fieldset>
-            <div class="ro-create-appearance">
-              <div class="appearance-control">
-                <span>髮型</span>
-                <div class="appearance-stepper">
-                  <button id="hairPrev" class="ro-create-step" type="button" aria-label="上一個髮型">‹</button>
-                  <output id="hairValue" for="hair">1 / 42</output>
-                  <button id="hairNext" class="ro-create-step" type="button" aria-label="下一個髮型">›</button>
-                  <input id="hair" type="hidden" value="1" />
-                </div>
-              </div>
-              <div class="appearance-control">
-                <span>髮色</span>
-                <div class="appearance-stepper">
-                  <button id="hairColorPrev" class="ro-create-step" type="button" aria-label="上一個髮色">‹</button>
-                  <output id="hairColorValue" for="hairColor">1 / 9</output>
-                  <button id="hairColorNext" class="ro-create-step" type="button" aria-label="下一個髮色">›</button>
-                  <input id="hairColor" type="hidden" value="0" />
-                </div>
-              </div>
+            <div class="ro-create-colors">
+              <span>髮色</span>
+              <div id="hairColorSwatches" class="ro-hair-swatches" role="radiogroup" aria-label="髮色"></div>
+              <input id="hairColor" type="hidden" value="0" />
             </div>
           </div>
+        </div>
+        <div class="ro-create-hair">
+          <div class="ro-create-hair-head"><span>髮型</span><output id="hairValue" for="hair">1 / 42</output></div>
+          <div id="hairStyleGrid" class="ro-hair-grid" role="radiogroup" aria-label="髮型"></div>
+          <input id="hair" type="hidden" value="1" />
         </div>
         <div class="ro-create-footer">
           <strong id="characterError" class="ro-create-error" aria-live="polite"></strong>
@@ -1451,7 +1441,7 @@
     <script type="module" src="/config-editor.js?v=config-v1"></script>
     <script src="/panel-subtabs.js?v=ia-v1" defer></script>
     <script
-      src="/app.js?v=g108-v1"
+      src="/app.js?v=g108-v2"
       defer
       fetchpriority="high"
     ></script>

@@ -23,7 +23,7 @@ test('protected login, character select, r017 shadow and shared styles are uncha
 test('character creation uses the approved glass card without a first-job aspiration (G8L-108)',()=>{
   const form=html.slice(html.indexOf('<form id="characterForm"'),html.indexOf('</form>',html.indexOf('<form id="characterForm"')));
   assert.match(form,/class="auth-card ro-create-card hidden"/);
-  assert.match(html,/character-create-glass\.css\?v=create-glass-v1/);
+  assert.match(html,/character-create-glass\.css\?v=g108-hair-v1/);
   assert.equal((form.match(/name="targetJob"/g)??[]).length,0);
   assert.match(form,/id="createBack"/);
   assert.match(form,/id="createSubmit"/);

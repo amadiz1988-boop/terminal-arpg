@@ -6342,7 +6342,16 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
 function setEquipment(c, items = []) {
   if (!c) return;
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  $('#paperdollBody').src = paperdollAsset(c.sex, c.hair);
+  // G8L-108: anchored original-palette render (head attached, real hair colour); the older
+  // default-colour paperdoll is only a fallback when the private hair-color set is absent.
+  const paperdollBody = $('#paperdollBody'),
+    hairStyle = Math.max(1, Math.min(42, Number(c.hair) || 1)),
+    hairTone = Math.max(0, Math.min(8, Number(c.hairColor) || 0));
+  paperdollBody.onerror = () => {
+    paperdollBody.onerror = null;
+    paperdollBody.src = paperdollAsset(c.sex, c.hair);
+  };
+  paperdollBody.src = `/ro/client/paperdoll/hair-color/novice-${c.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
   characterShowcase.character = c;
   characterShowcase.equipment = items;
   void preloadCharacterShowcase();
@@ -9935,15 +9944,10 @@ function restoreCharacterCreateDraft() {
     document.querySelector(`[name=createSex][value=${sex}]`).checked = true;
   }
   const hair = Number(draft.hair);
-  if (Number.isInteger(hair) && hair >= 1 && hair <= 42) {
-    $('#hair').value = String(hair);
-    $('#hairValue').textContent = `${hair} / 42`;
-  }
+  if (Number.isInteger(hair) && hair >= 1 && hair <= 42) $('#hair').value = String(hair);
   const hairColor = Number(draft.hairColor);
-  if (Number.isInteger(hairColor) && hairColor >= 0 && hairColor <= 8) {
+  if (Number.isInteger(hairColor) && hairColor >= 0 && hairColor <= 8)
     $('#hairColor').value = String(hairColor);
-    $('#hairColorValue').textContent = `${hairColor + 1} / 9`;
-  }
 }
 function validateCharacterCreate(name) {
   if (!characterNameLetters.test(name))
@@ -10040,7 +10044,8 @@ function showCharacterCreate() {
   show($('#characterForm'));
   restoreCharacterCreateDraft();
   document.querySelector(`[name=createSex][value=${currentCreateSex}]`).checked = true;
-  $('#createPaperdoll').src = paperdollAsset(currentCreateSex, $('#hair').value);
+  renderCreateAppearance();
+  void loadHairColorIndex();
   delete $('#characterError').dataset.state;
   $('#characterError').textContent = '';
   $('#characterName').focus({ preventScroll: true });
@@ -10168,33 +10173,104 @@ $('#selectLogout').onclick = async () => {
   await api('/api/account', { method: 'DELETE' });
   location.reload();
 };
-function changeAppearance(inputId, outputId, minimum, maximum, delta) {
-  const input = $(`#${inputId}`);
-  let value = Number(input.value) + delta;
-  if (value < minimum) value = maximum;
-  if (value > maximum) value = minimum;
-  input.value = String(value);
-  $(`#${outputId}`).textContent =
-    `${value - minimum + 1} / ${maximum - minimum + 1}`;
-  $('#createPaperdoll').src = paperdollAsset(
-    currentCreateSex,
-    $('#hair').value,
-  );
-  saveCharacterCreateDraft();
+// G8L-108 hair picker. All 42 styles are shown at once in their default colour; the colour row
+// recolours only the preview and the selected style (one image per change, user decision). Assets come from the private
+// paperdoll/hair-color set (build-ro-hair-color-paperdolls.mjs). Without that set the grid
+// falls back to the default-colour paperdolls and the colour row to numbered chips.
+const hairColorRoot = '/ro/client/paperdoll/hair-color';
+let hairColorIndex = null,
+  hairColorIndexLoad = null;
+const createSexKey = () => (currentCreateSex === 'F' ? 'female' : 'male');
+const hairColorAsset = (style, color) =>
+  hairColorIndex
+    ? `${hairColorRoot}/novice-${createSexKey()}-hair-${style}-c${color}.png`
+    : paperdollAsset(currentCreateSex, style);
+function loadHairColorIndex() {
+  hairColorIndexLoad ??= fetch(`${hairColorRoot}/index.json`, { cache: 'force-cache' })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((index) => {
+      if (index?.swatch?.male?.length === 42 && index?.swatch?.female?.length === 42) {
+        hairColorIndex = index;
+        renderCreateAppearance();
+      }
+    })
+    .catch(() => {});
+  return hairColorIndexLoad;
 }
-$('#hairPrev').onclick = () => changeAppearance('hair', 'hairValue', 1, 42, -1);
-$('#hairNext').onclick = () => changeAppearance('hair', 'hairValue', 1, 42, 1);
-$('#hairColorPrev').onclick = () =>
-  changeAppearance('hairColor', 'hairColorValue', 0, 8, -1);
-$('#hairColorNext').onclick = () =>
-  changeAppearance('hairColor', 'hairColorValue', 0, 8, 1);
+const hairColorZeroAlias = (style) =>
+  hairColorIndex?.colorZeroAlias?.[createSexKey()]?.[style - 1] ?? 0;
+// Colour 0 is the style's own palette; when it equals one of colours 1..8 only that one is offered.
+function hairColorChoices(style) {
+  const alias = hairColorZeroAlias(style);
+  return Array.from({ length: 9 }, (_, color) => color).filter((color) => !(color === 0 && alias));
+}
+function renderCreateAppearance() {
+  const style = Math.max(1, Math.min(42, Number($('#hair').value) || 1));
+  let color = Math.max(0, Math.min(8, Number($('#hairColor').value) || 0));
+  const choices = hairColorChoices(style);
+  if (!choices.includes(color)) color = hairColorZeroAlias(style) || choices[0];
+  $('#hair').value = String(style);
+  $('#hairColor').value = String(color);
+  $('#hairValue').textContent = `${style} / 42`;
+  const preview = $('#createPaperdoll');
+  preview.onerror = () => {
+    preview.onerror = null;
+    preview.src = paperdollAsset(currentCreateSex, style);
+  };
+  preview.src = hairColorAsset(style, color);
+  const swatches = hairColorIndex?.swatch?.[createSexKey()]?.[style - 1];
+  $('#hairColorSwatches').replaceChildren(
+    ...choices.map((value, order) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ro-hair-swatch';
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(value === color));
+      button.setAttribute('aria-label', value === 0 ? '髮色 預設' : `髮色 ${value}`);
+      button.dataset.hairColor = String(value);
+      if (swatches) button.style.background = swatches[value];
+      else button.textContent = String(order + 1);
+      return button;
+    }),
+  );
+  const grid = $('#hairStyleGrid');
+  if (grid.children.length !== 42)
+    grid.replaceChildren(
+      ...Array.from({ length: 42 }, (_, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'ro-hair-cell';
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-label', `髮型 ${index + 1}`);
+        button.dataset.hairStyle = String(index + 1);
+        return button;
+      }),
+    );
+  for (const button of grid.children) {
+    const value = Number(button.dataset.hairStyle);
+    const shown = value === style ? color : 0;
+    button.setAttribute('aria-checked', String(value === style));
+    button.style.backgroundImage = `url("${hairColorAsset(value, shown)}")`;
+  }
+}
+$('#hairStyleGrid').onclick = (event) => {
+  const button = event.target.closest('[data-hair-style]');
+  if (!button) return;
+  $('#hair').value = button.dataset.hairStyle;
+  renderCreateAppearance();
+  saveCharacterCreateDraft();
+};
+$('#hairColorSwatches').onclick = (event) => {
+  const button = event.target.closest('[data-hair-color]');
+  if (!button) return;
+  $('#hairColor').value = button.dataset.hairColor;
+  renderCreateAppearance();
+  saveCharacterCreateDraft();
+};
 for (const input of document.querySelectorAll('[name=createSex]'))
   input.onchange = (event) => {
     currentCreateSex = event.target.value;
-    $('#createPaperdoll').src = paperdollAsset(
-      currentCreateSex,
-      $('#hair').value,
-    );
+    renderCreateAppearance();
   };
 if ($('#authMusicVolume'))
   $('#authMusicVolume').oninput = (event) =>

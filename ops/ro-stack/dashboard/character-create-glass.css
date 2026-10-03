@@ -241,6 +241,89 @@
 
 #characterForm .ro-create-step:active { transform: scale(0.94); }
 
+/* G8L-108 hair picker: the whole hair list at once, recoloured with the original palettes. */
+#characterForm .ro-create-colors {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#characterForm .ro-hair-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 7px 8px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 32%);
+}
+
+#characterForm .ro-hair-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #25406b;
+  font: 700 12px/1 var(--login-font, sans-serif);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgb(10 20 40 / 30%);
+}
+
+#characterForm .ro-hair-swatch[aria-checked='true'] {
+  outline: 3px solid #3f69a8;
+  outline-offset: 2px;
+}
+
+#characterForm .ro-create-hair {
+  display: grid;
+  gap: 6px;
+  margin: 0 14px;
+}
+
+#characterForm .ro-create-hair-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#characterForm .ro-create-hair-head output { color: var(--cg-soft); }
+
+#characterForm .ro-hair-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#characterForm .ro-hair-cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 10px;
+  background-color: rgb(255 255 255 / 45%);
+  background-repeat: no-repeat;
+  background-size: 200% auto;
+  /* Canvas rows ~20..52 hold the head (rows 19..25 are the hair top). */
+  background-position: 50% 25%;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+#characterForm .ro-hair-cell[aria-checked='true'] {
+  border: 2px solid #3f69a8;
+  background-color: rgb(255 255 255 / 80%);
+  box-shadow: 0 0 0 2px rgb(63 105 168 / 35%);
+}
+
+#characterForm .ro-hair-cell:active,
+#characterForm .ro-hair-swatch:active { transform: scale(0.94); }
+
+#characterForm .ro-create-preview img { width: 96px; max-width: 100%; }
+
 /* First-job aspiration cards */
 #characterForm .ro-create-jobs {
   display: grid;
@@ -389,7 +472,11 @@
     padding: 0 10px;
   }
   #characterForm .ro-create-preview { min-height: 0; }
-  #characterForm .ro-create-appearance { grid-template-columns: 1fr; gap: 6px; }
+  #characterForm .ro-create-hair { margin: 0 10px; }
+  #characterForm .ro-hair-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  #characterForm .ro-hair-swatches { gap: 5px; padding: 6px; }
+  #characterForm .ro-hair-swatch { width: 24px; height: 24px; }
+  #characterForm .ro-create-preview img { width: 80px; }
   #characterForm .ro-create-jobs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin: 0 10px;
