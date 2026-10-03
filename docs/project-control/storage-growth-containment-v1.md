@@ -48,11 +48,17 @@ G8L-99 = CLOSED_UNCHANGED
 
 `node scripts/storage-budget-guard.mjs --plan <exact-plan.json>`
 
-計畫 schema=storage-plan-v1；必填 operation(seal/build/test/worktree)、owner、scope=NON_PRODUCTION、absolute outputRoot、extraBytes（完整列入暫存及尚未產生的中間輸出）、files。每筆 files 必填相對 path、非負 bytes、SHA256。CLI 從 output volume 取得實際 freeBytes，忽略計畫中的 free-space 聲明。測試用 evaluator 可注入 freeBytes。
+計畫 schema=storage-plan-v1；必填 operation(seal/build/test/worktree/backup)、owner、scope=NON_PRODUCTION、absolute outputRoot、extraBytes（完整列入暫存及尚未產生的中間輸出）、files。每筆 files 必填相對 path、非負 bytes、SHA256。CLI 從 output volume 取得實際 freeBytes，忽略計畫中的 free-space 聲明。測試用 evaluator 可注入 freeBytes。
 
 Seal 另需 previousBytes、evidenceContract=REFERENCE_ONLY_V1、referenceVerification=PASS。Build 需 cleanupAfterVerifiedSuccess=true 與 preserve=[binary,symbols,receipt,sourceIdentity,testEvidence]。Test 需 finallyCleanup=true 與 maxAttempts。Worktree 需 existingReuseChecked=true。
 
-Guard 為唯讀容量與結構檢查，信任完整的 caller plan；不驗證所列 SHA256 是否符合磁碟內容，也不證明外部 reference resolver 已驗收。PASS 不授予 build、deploy、刪除或 Production 權限。自報 plan 欄位不能取代真實 evidence。
+Backup 使用明確的 operation=backup，沿用 storage-plan-v1 與全部既有門檻、路徑禁令，維持 NON_PRODUCTION 輸出範圍。
+每個 volume 提供該次備份的完整批次 plan；同槽所有 Server／DB 輸出、暫存與還原驗證的新增容量尖峰完整計入 files／extraBytes，不得拆計畫規避上限或剩餘空間保留量。
+跨獨立 volume 的加密 replicas 各自完整計費，共享 hash 不抵減任何目的地容量；每份 plan 內的同 hash 不同 path 重複仍受 256 MiB 門檻與 recursive history 禁令約束。
+備份及 DB bytes 未量測時維持 BLOCKED；files.bytes／extraBytes 的 null、NaN 或缺值沿用既有非負 safe integer 檢查，未知容量不得填零或漏列。
+上述每 volume 完整計費是 caller plan 的要求；guard 仍只檢查單份 plan，沒有跨計畫彙總引擎、例外或 bypass。
+
+Guard 為唯讀容量與結構檢查，信任完整的 caller plan；不驗證所列 SHA256 是否符合磁碟內容，也不證明外部 reference resolver 已驗收。PASS 不授予 backup、還原、build、deploy、刪除或 Production 權限。自報 plan 欄位不能取代真實 evidence。
 
 ## 接線狀態與限制
 
@@ -99,3 +105,7 @@ DEBUG_TOOL_COMMAND = node scripts/storage-budget-guard.mjs --plan C:/Users/Admin
 DEBUG_TOOL_RESULT = PASS (expected BLOCKED for actual historical paths; no output copied)
 DEBUG_TOOL_EVIDENCE = storage-cleanup-pass2/observed-history-plan.result.json; node --test scripts/test-storage-budget-guard.mjs PASS 18/18
 DEBUG_TOOL_CHECK = PASS sha256:85f9bd898f9b3c85
+
+### PC9 backup source 擴充驗證（2026-10-03）
+
+`node --test scripts/test-storage-budget-guard.mjs` 一次通過 24/24（原有 18 例加新增 6 例）。本輪僅加入 backup operation 與計費政策，未執行真實備份或還原；G8L-99 維持 CLOSED，Git checkpoint 由 PC 收取這三檔 patch 後建立。

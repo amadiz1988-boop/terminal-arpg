@@ -9,6 +9,29 @@ import {evaluate,LIMITS} from './storage-budget-guard.mjs';
 const plan=()=>({schema:'storage-plan-v1',operation:'test',owner:'storage-audit',scope:'NON_PRODUCTION',
   outputRoot:'C:/test-output',freeBytes:200*2**30,extraBytes:0,files:[],finallyCleanup:true,maxAttempts:1});
 const blocked=(p,code)=>assert.ok(evaluate(p).errors.includes(code),JSON.stringify(evaluate(p)));
+const backupPlan=()=>({schema:'storage-plan-v1',operation:'backup',owner:'storage-audit',scope:'NON_PRODUCTION',
+  outputRoot:'C:/backup-output',freeBytes:200*2**30,extraBytes:0,files:[]});
+test('explicit backup passes capacity only without test or build declarations',()=>{
+  const result=evaluate({...backupPlan(),files:[{path:'player-db.enc',bytes:1,sha256:'a'.repeat(64)}]});
+  assert.equal(result.result,'PASS');assert.equal(result.projectedBytes,1);
+  assert.equal(result.authority,'CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT');
+});
+test('unknown operation remains blocked',()=>blocked({...backupPlan(),operation:'unknown'},'OPERATION'));
+test('backup retains new output and free reserve limits',()=>{
+  blocked({...backupPlan(),extraBytes:LIMITS.newBytes+1},'NEW_BYTES_LIMIT');
+  blocked({...backupPlan(),freeBytes:LIMITS.freeReserve,extraBytes:1},'FREE_RESERVE');
+});
+test('backup rejects unknown file and temporary bytes',()=>{
+  for(const bytes of [null,NaN]) {
+    blocked({...backupPlan(),files:[{path:'player-db.enc',bytes,sha256:'a'.repeat(64)}]},'FILE_BYTES');
+    blocked({...backupPlan(),extraBytes:bytes},'EXTRA_BYTES_REQUIRED');
+  }
+});
+test('backup retains the same-plan duplicate budget',()=>blocked({...backupPlan(),files:[1,2].map(n=>({path:`copy${n}.enc`,bytes:300*2**20,sha256:'a'.repeat(64)}))},'REPEATED_BYTES_LIMIT'));
+test('backup retains both recursive history prohibitions',()=>{
+  blocked({...backupPlan(),files:[{path:'predecessor-evidence/old.json',bytes:1,sha256:'a'.repeat(64)}]},'EMBEDDED_PREDECESSOR_FORBIDDEN');
+  blocked({...backupPlan(),files:[{path:'.local/ro-stack/krm-transactions/old/bundle.json',bytes:1,sha256:'a'.repeat(64)}]},'TRANSACTION_TREE_COPY_FORBIDDEN');
+});
 test('small bounded test plan passes capacity only',()=>assert.equal(evaluate(plan()).result,'PASS'));
 test('unknown scope and missing owner fail closed',()=>{blocked({...plan(),owner:''},'OWNER_REQUIRED');blocked({...plan(),scope:'PRODUCTION'},'PRODUCTION_AUTHORITY_REQUIRED');});
 test('new output and free reserve limits',()=>{blocked({...plan(),extraBytes:LIMITS.newBytes+1},'NEW_BYTES_LIMIT');blocked({...plan(),freeBytes:LIMITS.freeReserve-1},'FREE_RESERVE');});

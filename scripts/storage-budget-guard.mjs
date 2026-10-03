@@ -10,7 +10,7 @@ export function evaluate(p) {
   const errors=[];
   const fail=(v,code)=>{if(!v)errors.push(code);};
   fail(p?.schema==='storage-plan-v1','SCHEMA');
-  fail(['seal','build','test','worktree'].includes(p?.operation),'OPERATION');
+  fail(['seal','build','test','worktree','backup'].includes(p?.operation),'OPERATION');
   fail(typeof p?.owner==='string' && p.owner.trim().length>0,'OWNER_REQUIRED');
   fail(typeof p?.outputRoot==='string' && /^(?:[A-Za-z]:[\\/]|\/)/.test(p.outputRoot),'ABSOLUTE_OUTPUT_ROOT');
   fail(p?.scope==='NON_PRODUCTION','PRODUCTION_AUTHORITY_REQUIRED');
