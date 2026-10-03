@@ -1,0 +1,100 @@
+{
+  "$id": "incident-bundle-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "INCIDENT_BUNDLE_SCHEMA",
+    "INCIDENT_ID",
+    "T0",
+    "PRE_WINDOW_MS",
+    "POST_WINDOW_MS",
+    "STORAGE_TIMEZONE",
+    "DISPLAY_TIMEZONE",
+    "POST_WINDOW_STATUS",
+    "ROOT_CAUSE",
+    "ITEMS"
+  ],
+  "properties": {
+    "INCIDENT_BUNDLE_SCHEMA": {
+      "const": "incident-bundle-v1"
+    },
+    "INCIDENT_ID": {
+      "type": "string",
+      "minLength": 1
+    },
+    "T0": {
+      "type": "string"
+    },
+    "PRE_WINDOW_MS": {
+      "const": 300000
+    },
+    "POST_WINDOW_MS": {
+      "const": 120000
+    },
+    "STORAGE_TIMEZONE": {
+      "const": "UTC"
+    },
+    "DISPLAY_TIMEZONE": {
+      "const": "Asia/Taipei"
+    },
+    "POST_WINDOW_STATUS": {
+      "enum": [
+        "NOT_SCHEDULED_ONE_SHOT",
+        "COMPLETE",
+        "PARTIAL"
+      ]
+    },
+    "ROOT_CAUSE": {
+      "const": "UNKNOWN"
+    },
+    "ITEMS": {
+      "type": "array",
+      "minItems": 18,
+      "maxItems": 18,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "NAME",
+          "SOURCE",
+          "TIMESTAMP",
+          "HASH",
+          "COLLECT_STATUS",
+          "HISTORY"
+        ],
+        "properties": {
+          "NAME": {
+            "type": "string"
+          },
+          "SOURCE": {
+            "type": "string",
+            "minLength": 1
+          },
+          "TIMESTAMP": {
+            "type": "string"
+          },
+          "HASH": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "COLLECT_STATUS": {
+            "enum": [
+              "IMPORTED",
+              "AVAILABLE",
+              "PARTIAL",
+              "NOT_COLLECTED",
+              "UNAVAILABLE"
+            ]
+          },
+          "HISTORY": {
+            "enum": [
+              "HISTORY_UNAVAILABLE",
+              "PARTIAL",
+              "COMPLETE"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

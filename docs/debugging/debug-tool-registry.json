@@ -22,6 +22,49 @@
   ],
   "tools": [
     {
+      "id": "storage-budget-guard-v1",
+      "status": "READY",
+      "path": "scripts/storage-budget-guard.mjs",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "storage-plan-budget",
+        "recursive-predecessor-copy-prevention",
+        "duplicate-content-budget",
+        "build-fixture-retention-declarations"
+      ],
+      "command": "node scripts/storage-budget-guard.mjs --plan <exact-plan.json>",
+      "test": "node --test scripts/test-storage-budget-guard.mjs",
+      "limits": "Read-only caller-plan preflight. No deletion authority, content hash verification, or automatic interception of pinned legacy producers.",
+      "gapIds": [
+        "GAP-STORAGE-RECURSIVE-EVIDENCE"
+      ]
+    },
+    {
+      "id": "unified-incident-bundle-v1",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/incident-bundle.mjs",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "incident-bundle",
+        "cross-layer-evidence",
+        "backup-visibility",
+        "clock-correlation"
+      ],
+      "command": "node ops/server-reliability/incident-bundle.mjs --capture [--db-char <id>] [--input <evidence.json>] --name g8l31-<unique>",
+      "test": "node --test ops/server-reliability/test-incident-bundle.mjs ops/server-reliability/test-incident-adoption.mjs",
+      "limits": "Default dry-run. Versioned incident-bundle-v1 index; pure trigger simulation only. Explicit one-shot local capture; fixed read-only SQL and health, no mutation/restart/install. Imported evidence does not establish live acceptance. Resident triggers, notifications, recovery, backup restore and full causal trace remain unactivated.",
+      "gapIds": [
+        "GAP-G8L31-INCIDENT-BUNDLE"
+      ]
+    },
+    {
       "id": "project-slimming-scanner-v1",
       "status": "PARTIAL",
       "path": "scripts/project-slimming-scanner.mjs",
@@ -379,6 +422,34 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-STORAGE-RECURSIVE-EVIDENCE",
+      "status": "OPEN",
+      "owner": "KRM release tooling owner / Project Control",
+      "capability": "Versioned evidence reference format and automatic producer capacity admission",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "requiredTool": "Versioned canonical KRM producer integration with reference resolution, SHA256, offline restore and rollback compatibility tests. Pinned historical copies remain unchanged.",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L31-INCIDENT-BUNDLE",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "Source-only one-shot incident bundle with explicit evidence gaps and hash verification",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "requiredTool": "Extend existing runtime evidence through a versioned read-only bundle adapter",
+      "closedBy": [
+        "unified-incident-bundle-v1"
+      ],
+      "note": "Only the source prototype gap is closed. Production admission, automatic triggers, Native correlation gaps and restore verification remain pending."
+    },
     {
       "id": "GAP-G8L99-SEMANTIC-COVERAGE",
       "status": "OPEN",

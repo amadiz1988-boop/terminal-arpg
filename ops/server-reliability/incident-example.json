@@ -1,0 +1,11 @@
+{
+  "schema": "ghost-island.incident-input.v1",
+  "evidenceClass": "LOCAL_SYNTHETIC",
+  "events": [
+    {"id":"command-1","source":"synthetic-native","layer":"PA","kind":"PA_COMMAND_SENT","eventAt":"2026-10-01T00:00:00Z","observedAt":"2026-10-01T00:00:01Z","clockDomain":"fixture-clock","charId":1,"commandId":"synthetic-command"},
+    {"id":"missing-1","source":"synthetic-receipt-query","layer":"PA","kind":"RECEIPT_MISSING","eventAt":"2026-10-01T00:01:00Z","observedAt":"2026-10-01T00:01:01Z","clockDomain":"fixture-clock","charId":1,"commandId":"synthetic-command"}
+  ],
+  "transitions": [
+    {"from":"command-1","to":"missing-1","outcome":"FAIL","identityKeys":["charId","commandId"],"deadline":"2026-10-01T00:00:30Z","queryWindow":{"start":"2026-10-01T00:00:00Z","end":"2026-10-01T00:01:00Z","complete":true,"charId":1,"commandId":"synthetic-command"}}
+  ]
+}
