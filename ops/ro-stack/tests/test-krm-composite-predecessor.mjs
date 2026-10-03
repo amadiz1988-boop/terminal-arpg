@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
+import {inspectAppliedRolloverHistory} from '../krm-rollover-admission.mjs';
+import {BUNDLE_V2} from '../krm-executor-contract.mjs';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
 import { at,read,hash,writeNew,atomic,reference,STATE,verifyKrmFinalReceipt,predecessorNextFence,
@@ -9,6 +13,31 @@ import { at,read,hash,writeNew,atomic,reference,STATE,verifyKrmFinalReceipt,pred
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmRetiredAssetPaths } from '../krm-release-identity.mjs';
+
+
+function ownFixture(t,f) {
+  t.after(()=>{try{f.restoreSpec?.();}finally{
+    assert.equal(path.dirname(f.base),fs.realpathSync.native(os.tmpdir()));
+    assert.match(path.basename(f.base),/^krm-executor-/);
+    try{fs.rmSync(f.base,{recursive:true});}catch(error){
+      console.error(JSON.stringify({fixture_cleanup:'FAIL',path:f.base,bytes:'UNKNOWN',owner:'G104'}));throw error;
+    }
+  }});return f;
+}
+
+function useFlatPredecessor(f) {
+  const b=f.successorBundle,dir=f.successorRoot,proof=read(at(dir,'preflight.json')),
+    old=read(at(f.oldTx,'bundle/bundle.json')),p=proof.predecessor,
+    complete=inspectAppliedRolloverHistory(f.root,old,f.oldJournal,f.oldJournal.lease,
+      f.oldOpts.bundleSha256,f.oldOpts.transactionId,{testMode:true,objectFormat:true});
+  for(const ref of complete)if(!p.history.some(r=>r.path===ref.path))p.history.push(ref);
+  Object.assign(b,{schema_version:BUNDLE_V2},sealPredecessorObjects({
+    productionRoot:f.root,output:dir,predecessor:p,testMode:true}));
+  atomic(at(dir,'preflight.json'),proof);b.preflight=reference(dir,at(dir,'preflight.json'));
+  const intermediate=at(dir,'predecessor-evidence');
+  assert.ok(intermediate.startsWith(f.base+path.sep));fs.rmSync(intermediate,{recursive:true});
+  f.reseal();verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+}
 
 // G8L-89 composite predecessor: FINALIZED KRM base + Web-only overlay(s).
 const WEB='ops/ro-stack/dashboard/app.js';
@@ -18,7 +47,7 @@ const put=(file,bytes)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.wr
 // Promote Web-only overlays directly on the isolated Production root, the way
 // the out-of-band login deploy did, then re-seal the successor bundle over them.
 async function compositeFixture(t,{schema='web-only-login-final-v1',count=1,spec=true}={}) {
-  const f=await rolloverFixture({terminal:true});t.after(f.restoreSpec);
+  const f=await rolloverFixture({terminal:true});ownFixture(t,f);
   const b=f.successorBundle,dir=f.successorRoot,oldBundle=read(at(f.oldTx,'bundle/bundle.json'));
   const baseFence=f.oldJournal.lease.fencing_generation??0,baseTx=f.oldOpts.transactionId;
   let state=read(at(f.root,STATE)),previous=baseTx,fence=baseFence;
@@ -78,7 +107,7 @@ const rejects=async(f,pattern=/KRM_/)=>{
 };
 
 test('KRM predecessor only: FINALIZED base still continues at base fence + 1',async t=>{
-  const f=await rolloverFixture({terminal:true});t.after(f.restoreSpec);
+  const f=await rolloverFixture({terminal:true});ownFixture(t,f);
   const r=await executeKrm({...f.opts,action:'rollover'});
   assert.equal(r.fencing_generation,(f.oldJournal.lease.fencing_generation??0)+1);
 });
@@ -298,4 +327,15 @@ test('rollover over a composite predecessor with a live amendment continues at t
 test('the same post-receipt drift without a contract amendment still rejects',async t=>{
   const f=await compositeFixture(t);put(at(f.root,WEB),'post-receipt-unapproved-app.js');
   await rejects(f,/KRM_FILE_STATE_CHANGED:ops\/ro-stack\/dashboard\/app\.js/);
+});
+
+
+test('v2 flat evidence keeps exact composite overlay order and next fence',async t=>{
+  const f=await compositeFixture(t,{count:2});useFlatPredecessor(f);
+  const before=f.successorBundle.predecessor.web_overlays.map(o=>o.transaction_id);
+  assert.deepEqual(before,f.overlays.map(o=>o.tx));
+  const result=await executeKrm({...f.opts,action:'rollover'});
+  assert.equal(result.fencing_generation,f.baseFence+3);
+  const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  assert.equal(done.result,'FINALIZED');
 });

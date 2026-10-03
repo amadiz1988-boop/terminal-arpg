@@ -7,6 +7,8 @@ import {KRM,krmDigest} from '../krm-release-identity.mjs';
 import {prepareRolloverConfig,inspectRolloverPredecessor} from '../krm-rollover-admission.mjs';
 import {writeNew,at,reference,STATE} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
+import {sealPredecessorObjects} from '../krm-release-bundle.mjs';
+import {BUNDLE_V2,verifyPredecessorObjects,verifyHistoryReference,hash} from '../krm-executor-contract.mjs';
 
 function fixture() {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-admission-')),source=path.join(root,'source');
@@ -94,4 +96,51 @@ test('predecessor admission requires bound COMPLETE history and refuses asset or
     f.put(f.root,row.path,'private asset');
     add(tx+'/closed.json',{});assert.throws(()=>inspectRolloverPredecessor(f.root,manifest),/ALREADY_TERMINAL/);
   }finally{f.close();}
+});
+
+test('v2 objects preserve ordered aliases and repeated history rows, reject tamper and unknown format',async t=>{
+  const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-v2-input-'))),
+    root=path.join(base,'runtime'),output=path.join(base,'sealed');fs.mkdirSync(root);fs.mkdirSync(output);
+  t.after(()=>{assert.equal(path.dirname(base),fs.realpathSync.native(os.tmpdir()));
+    assert.match(path.basename(base),/^krm-v2-input-/);fs.rmSync(base,{recursive:true});});
+  const put=(p,bytes)=>{const file=at(root,p);fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,bytes);return reference(root,file);};
+  const prefix='.local/ro-stack/krm-transactions/OLD/bundle/',json=Buffer.from('{"unchanged":true}\r\n'),
+    opaque=Buffer.from([0xc3,0x28,0xff,0]);
+  const rows=[put(prefix+'manifest.json',json),put(prefix+'preflight.json',json),
+    put(prefix+'hub-package/db/import/map_cache.dat',opaque),put(prefix+'hub-package/service-item-ids.txt',opaque)];
+  const p={transaction_id:'OLD',bundle_sha256:'A'.repeat(64),history:[...rows,rows[0]],
+    journal:put('.local/ro-stack/krm-transactions/OLD/journal.json','{"transaction_id":"OLD"}'),
+    lease:null,pending:null,state:put(STATE,'{"snapshot":"old"}')};
+  const before=[...rows,p.journal,p.state].map(r=>({path:r.path,sha256:hash(at(root,r.path))})),
+    b={schema_version:BUNDLE_V2,...sealPredecessorObjects({productionRoot:root,output,predecessor:p,testMode:true})};
+  assert.deepEqual(b.predecessor.history.map(r=>({path:r.original_path,sha256:r.sha256})),p.history);
+  assert.equal(b.predecessor_evidence.objects.length,4);assert.equal(b.predecessor_evidence.aliases.length,6);
+  for(const r of before)assert.equal(hash(at(root,r.path)),r.sha256);
+  const context=verifyPredecessorObjects(b,output);
+  for(const r of b.predecessor.history)verifyHistoryReference(context,r);
+  put('unadmitted-copy.json',json);
+  const outside=structuredClone(p);outside.history[0].source_path='unadmitted-copy.json';
+  assert.throws(()=>sealPredecessorObjects({productionRoot:root,output,predecessor:outside,testMode:true}),
+    /KRM_EVIDENCE_ALIAS_INVALID/);
+  const cases=[
+    ['unknown bundle version',x=>{x.schema_version='krm-admitted-bundle-v99';}],
+    ['unknown evidence version',x=>{x.predecessor_evidence.schema_version='krm-predecessor-objects-v99';}],
+    ['extra table field',x=>{x.predecessor_evidence.extra=true;}],
+    ['object size changed',x=>{x.predecessor_evidence.objects[0].bytes++;}],
+    ['object path escape',x=>{x.predecessor_evidence.objects[0].path='../outside.bin';}],
+    ['alias path escape',x=>{x.predecessor_evidence.aliases[0].path='.local/ro-stack/../escape';}],
+    ['duplicate alias',x=>{x.predecessor_evidence.aliases.push({...x.predecessor_evidence.aliases[0]});}],
+    ['alias hash changed',x=>{x.predecessor_evidence.aliases[0].sha256='B'.repeat(64);}],
+    ['alias order changed',x=>{x.predecessor_evidence.aliases.reverse();}],
+    ['object omitted',x=>{x.predecessor_evidence.objects.pop();}],
+    ['reference original identity changed',x=>{x.predecessor.history[0].original_path=STATE;}],
+    ['arbitrary reference field',x=>{x.predecessor.history[0].extra=true;}]
+  ];
+  for(const[name,change]of cases)await t.test(name,()=>{const altered=structuredClone(b);change(altered);
+    assert.throws(()=>verifyPredecessorObjects(altered,output),/KRM_/);});
+  const file=at(output,b.predecessor_evidence.objects[0].path),bytes=fs.readFileSync(file);
+  fs.appendFileSync(file,'!');assert.throws(()=>verifyPredecessorObjects(b,output),/KRM_EVIDENCE_HASH_CHANGED/);
+  fs.rmSync(file);assert.throws(()=>verifyPredecessorObjects(b,output),/ENOENT|KRM_EVIDENCE_HASH_CHANGED/);
+  fs.writeFileSync(file,bytes);assert.ok(verifyPredecessorObjects(b,output));
 });

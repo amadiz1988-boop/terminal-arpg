@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
+import {inspectAppliedRolloverHistory} from '../krm-rollover-admission.mjs';
+import {BUNDLE_V2} from '../krm-executor-contract.mjs';
 import { spawnSync } from 'node:child_process';
 import { executeKrm,executorGate } from '../krm-release-executor.mjs';
 import { rolloverFixture,fixture as regularFixture } from './krm-executor-fixture.mjs';
@@ -8,7 +13,32 @@ import { at,read,hash,writeNew,atomic,STATE,verifyKrmFinalReceipt,reference } fr
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM } from '../krm-release-identity.mjs';
 
-async function fixture(t) {const f=await rolloverFixture();t.after(f.restoreSpec);return f;}
+
+function ownFixture(t,f) {
+  t.after(()=>{try{f.restoreSpec?.();}finally{
+    assert.equal(path.dirname(f.base),fs.realpathSync.native(os.tmpdir()));
+    assert.match(path.basename(f.base),/^krm-executor-/);
+    try{fs.rmSync(f.base,{recursive:true});}catch(error){
+      console.error(JSON.stringify({fixture_cleanup:'FAIL',path:f.base,bytes:'UNKNOWN',owner:'G104'}));throw error;
+    }
+  }});return f;
+}
+
+function useFlatPredecessor(f) {
+  const b=f.successorBundle,dir=f.successorRoot,proof=read(at(dir,'preflight.json')),
+    old=read(at(f.oldTx,'bundle/bundle.json')),p=proof.predecessor,
+    complete=inspectAppliedRolloverHistory(f.root,old,f.oldJournal,f.oldJournal.lease,
+      f.oldOpts.bundleSha256,f.oldOpts.transactionId,{testMode:true,objectFormat:true});
+  for(const ref of complete)if(!p.history.some(r=>r.path===ref.path))p.history.push(ref);
+  Object.assign(b,{schema_version:BUNDLE_V2},sealPredecessorObjects({
+    productionRoot:f.root,output:dir,predecessor:p,testMode:true}));
+  atomic(at(dir,'preflight.json'),proof);b.preflight=reference(dir,at(dir,'preflight.json'));
+  const intermediate=at(dir,'predecessor-evidence');
+  assert.ok(intermediate.startsWith(f.base+path.sep));fs.rmSync(intermediate,{recursive:true});
+  f.reseal();verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+}
+
+async function fixture(t) {return ownFixture(t,await rolloverFixture());}
 const tx=f=>at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
 const crash=name=>async point=>{if(point===name)throw Error('CRASH:'+name);};
 const immutable=f=>[f.successorBundle.predecessor.journal,...f.successorBundle.predecessor.history]
@@ -120,8 +150,8 @@ test('numerical lease fence changes block every subsequent stage',async t=>{
   }}),/KRM_FENCE_NOT_OWNED/);assert.equal(f.calls.native,1);
 });
 
-test('canonical PowerShell payload children complete with transaction file output handles',async()=>{
-  const f=regularFixture({realPayload:true});
+test('canonical PowerShell payload children complete with transaction file output handles',async t=>{
+  const f=ownFixture(t,regularFixture({realPayload:true}));
   const r=await executeKrm({...f.opts,action:'apply'});assert.equal(r.result,'APPLIED_AWAITING_ACCEPTANCE');
   for(const phase of ['assets','web']) {
     const dir=at(tx(f),'payload/'+phase);
@@ -175,7 +205,7 @@ test('payload completion with a different numeric fence cannot be adopted as suc
 });
 
 test('successor rollover uses real PowerShell gate and payload with numeric fence and config identity',async t=>{
-  const f=await rolloverFixture({realPayload:true});t.after(f.restoreSpec);
+  const f=await rolloverFixture({realPayload:true});ownFixture(t,f);
   const launcher='ops/ro-stack/ro-stack.ps1',config='ops/ro-stack/stack.config.psd1';
   const oldAssets=f.successorBundle.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
   const assetStats=oldAssets.map(r=>({path:r.path,sha256:hash(at(f.root,r.path)),mtime:fs.statSync(at(f.root,r.path)).mtimeMs}));
@@ -216,7 +246,7 @@ test('successor rollover uses real PowerShell gate and payload with numeric fenc
 
 // A successor may start after its predecessor was FINALIZED: the released lease
 // identity continues with the next fence, and every terminal receipt stays sealed.
-async function terminalFixture(t) {const f=await rolloverFixture({terminal:true});t.after(f.restoreSpec);return f;}
+async function terminalFixture(t) {const f=await rolloverFixture({terminal:true});ownFixture(t,f);return f;}
 const terminalImmutable=f=>[f.successorBundle.predecessor.journal,...Object.values(f.successorBundle.predecessor.terminal),
   ...f.successorBundle.predecessor.history].forEach(r=>assert.equal(hash(at(f.root,r.original_path)),r.sha256));
 
@@ -260,4 +290,16 @@ test('a non-terminal contract cannot adopt a FINALIZED predecessor',async t=>{
   const f=await terminalFixture(t);delete KRM.rollover.predecessor.terminal;
   await assert.rejects(executeKrm({...f.opts,action:'rollover'}),/KRM_/);
   assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+});
+
+
+test('v2 flat predecessor preserves governed handoff and interruption recovery',async t=>{
+  for(const point of ['journal','lease','complete'])await t.test(point,async st=>{
+    const f=await fixture(st);useFlatPredecessor(f);
+    await assert.rejects(executeKrm({...f.opts,action:'rollover',afterDurable:crash('rollover:'+point)}),/CRASH:/);
+    const result=await executeKrm({...f.opts,action:'rollover'});
+    assert.equal(result.result,'APPLIED_AWAITING_ACCEPTANCE');immutable(f);
+    const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+    assert.equal(done.result,'FINALIZED');
+  });
 });

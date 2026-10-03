@@ -7,9 +7,12 @@ import { once } from 'node:events';
 import zlib from 'node:zlib';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
-import { at,read,hash,atomic,reference,verifyReference,verifyHistoryReference,isSealedHubPayload } from '../krm-executor-contract.mjs';
+import { at,read,hash,atomic,reference,verifyReference,verifyHistoryReference,isSealedHubPayload,
+  BUNDLE_V2,STATE,verifyPredecessorObjects,verifyAdoption,predecessorReferenceBase,predecessorEvidence,
+  resolveEvidenceFile } from '../krm-executor-contract.mjs';
+import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
 import { HUB_FILES,inspectAppliedRolloverHistory } from '../krm-rollover-admission.mjs';
-import { KRM_LEASE } from '../krm-successor-contract.mjs';
+import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 
 // A real map cache is binary: deflated tiles behind a little-endian header.
 function binaryCache() {
@@ -191,4 +194,94 @@ test('copied predecessor history verifies Hub payload bytes by hash and all othe
     nested.replace('/bundle/predecessor-evidence','/other/predecessor-evidence')+'hub-package/x.dat',
     '.local/ro-stack/krm-transactions/S6/bundle/predecessor-evidence/other/hub-package/x.dat'])
     assert.equal(isSealedHubPayload(p),false,p);
+});
+
+function measuredSeal(args) {
+  const copy=fs.copyFileSync,copies=new Map();
+  fs.copyFileSync=function(source,target,...rest){
+    if(path.resolve(target).startsWith(path.resolve(args.output)+path.sep))
+      copies.set(path.basename(target),(copies.get(path.basename(target))||0)+1);
+    return copy.call(this,source,target,...rest);
+  };
+  let result;try{result=sealPredecessorObjects(args);}finally{fs.copyFileSync=copy;}
+  assert.ok([...copies.values()].every(n=>n===1));
+  const table=result.predecessor_evidence,byHash=new Map(table.objects.map(o=>[o.sha256,o.bytes]));
+  assert.equal(copies.size,table.objects.length);
+  return {result,stats:{objects:table.objects.length,aliases:table.aliases.length,
+    history_rows:result.predecessor.history.length,copy_calls:copies.size,
+    object_bytes:table.objects.reduce((n,o)=>n+o.bytes,0),
+    alias_referenced_bytes:table.aliases.reduce((n,a)=>n+byHash.get(a.sha256),0)}};
+}
+async function flatFixture(t) {
+  const f=await rolloverFixture();t.after(()=>{try{f.restoreSpec();}finally{
+    assert.equal(path.dirname(f.base),fs.realpathSync.native(os.tmpdir()));
+    assert.match(path.basename(f.base),/^krm-executor-/);fs.rmSync(f.base,{recursive:true});}});
+  const b=f.successorBundle,proof=read(at(f.successorRoot,'preflight.json')),p=proof.predecessor,
+    original=read(at(f.oldTx,'bundle/bundle.json')),
+    extra=inspectAppliedRolloverHistory(f.root,original,f.oldJournal,f.oldJournal.lease,
+      f.oldOpts.bundleSha256,f.oldOpts.transactionId,{testMode:true,objectFormat:true});
+  for(const r of extra)if(!p.history.some(x=>x.path===r.path))p.history.push(r);
+  const opaque='.local/ro-stack/krm-transactions/'+f.oldOpts.transactionId+'/bundle/hub-package/db/import/map_cache.dat';
+  fs.mkdirSync(path.dirname(at(f.root,opaque)),{recursive:true});fs.writeFileSync(at(f.root,opaque),binaryCache());
+  p.history.push(reference(f.root,at(f.root,opaque)));
+  const legacy=[reference(f.root,at(f.oldTx,'bundle/bundle.json')),reference(f.root,at(f.oldTx,'journal.json'))],
+    sealed=measuredSeal({productionRoot:f.root,output:f.successorRoot,predecessor:p,testMode:true});
+  Object.assign(b,{schema_version:BUNDLE_V2},sealed.result);
+  atomic(at(f.successorRoot,'preflight.json'),proof);b.preflight=reference(f.successorRoot,at(f.successorRoot,'preflight.json'));
+  const intermediate=at(f.successorRoot,'predecessor-evidence');
+  assert.ok(intermediate.startsWith(f.base+path.sep));fs.rmSync(intermediate,{recursive:true});f.reseal();
+  verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+  for(const r of legacy)assert.equal(hash(at(f.root,r.path)),r.sha256);
+  return {...f,firstStats:sealed.stats,legacy};
+}
+
+test('v2 two successor generations copy distinct hashes once and recover fully offline',async t=>{
+  const f=await flatFixture(t);
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  const id=f.opts.transactionId,tx='.local/ro-stack/krm-transactions/'+id,
+    base=at(f.root,tx+'/bundle'),b=read(at(base,'bundle.json')),j=read(at(f.root,tx+'/journal.json')),
+    lease=read(at(f.root,KRM_LEASE)),history=[reference(f.root,at(base,'bundle.json')),
+      ...inspectAppliedRolloverHistory(f.root,b,j,lease,f.opts.bundleSha256,id,{testMode:true})];
+  const p={transaction_id:id,bundle_sha256:f.opts.bundleSha256,history,
+    journal:reference(f.root,at(f.root,tx+'/journal.json')),lease:reference(f.root,at(f.root,KRM_LEASE)),
+    pending:reference(f.root,at(f.root,KRM_PENDING)),state:reference(f.root,at(f.root,STATE))};
+  const output=at(f.base,'second-generation');fs.mkdirSync(output);
+  const second=measuredSeal({productionRoot:f.root,output,predecessor:p,testMode:true}),
+    next={...b,...second.result,config_mode:'ADOPT'};
+  assert.deepEqual(next.predecessor.history.map(r=>({path:r.original_path,sha256:r.sha256})),
+    history.map(r=>({path:r.path,sha256:r.sha256.toUpperCase()})));
+  assert.ok(second.stats.aliases>second.stats.objects);
+  assert.ok(second.stats.alias_referenced_bytes>second.stats.object_bytes);
+  for(const r of f.legacy)assert.equal(hash(at(f.root,r.path)),r.sha256);
+  const oldManifest=predecessorEvidence(next,output,{path:tx+'/bundle/bundle.json',sha256:p.bundle_sha256}),
+    context=verifyPredecessorObjects(next,output),relativeBase=predecessorReferenceBase(context,oldManifest.ref);
+  assert.deepEqual(verifyReference(relativeBase,oldManifest.value.manifest),read(at(base,b.manifest.path)));
+  assert.throws(()=>verifyReference(relativeBase,{path:'../outside.json',sha256:'A'.repeat(64)}),/KRM_/);
+  const rollback=verifyReference(context,next.predecessor.history.find(r=>r.original_path===j.rollback.path)),
+    backup=rollback.native_preimages[0],expectedBackup=fs.readFileSync(at(f.root,backup.backup_path));
+  // Remove the original temp runtime. The sealed output stays outside that root.
+  assert.ok(f.root.startsWith(f.base+path.sep));fs.rmSync(f.root,{recursive:true});
+  for(const r of next.predecessor.history)verifyHistoryReference(context,r);
+  for(const stage of ['sql-0','assets','config']) {
+    const actual={reused_from:{transaction_id:id,bundle_sha256:p.bundle_sha256,receipt:j.stages[stage]}};
+    assert.equal(verifyAdoption(next,output,stage,actual).result,'COMPLETE');
+  }
+  assert.deepEqual(fs.readFileSync(resolveEvidenceFile(context,{path:backup.backup_path,sha256:backup.sha256})),expectedBackup);
+  const binary=next.predecessor.history.find(r=>r.original_path.endsWith('/hub-package/db/import/map_cache.dat'));
+  assert.equal(verifyHistoryReference(context,binary),null);
+  assert.throws(()=>verifyReference(context,{path:tx+'/missing.json',sha256:'A'.repeat(64)}),/KRM_EVIDENCE_ALIAS_NOT_SEALED/);
+  console.log('G104_V2_FIXTURE_GROWTH='+JSON.stringify({first:f.firstStats,second:second.stats,
+    offline_recovery:'PASS',legacy_source_bytes:'UNCHANGED_BEFORE_OWNED_FIXTURE_CLEANUP',production_capacity:'NOT_MEASURED'}));
+});
+
+test('v2 interrupted object sealing cannot publish a success bundle or receipt',async t=>{
+  const f=await flatFixture(t),p=read(at(f.successorRoot,'preflight.json')).predecessor,
+    output=at(f.base,'interrupted-generation');fs.mkdirSync(output);
+  const copy=fs.copyFileSync;let calls=0;
+  fs.copyFileSync=function(...args){if(++calls===2)throw Error('ISOLATED_OBJECT_COPY_INTERRUPT');return copy.apply(this,args);};
+  try{assert.throws(()=>sealPredecessorObjects({productionRoot:f.root,output,predecessor:p,testMode:true}),
+    /ISOLATED_OBJECT_COPY_INTERRUPT/);}finally{fs.copyFileSync=copy;}
+  assert.equal(fs.existsSync(at(output,'bundle.json')),false);
+  assert.equal(fs.existsSync(at(output,'final-receipt.json')),false);
+  for(const r of f.legacy)assert.equal(hash(at(f.root,r.path)),r.sha256);
 });

@@ -326,9 +326,106 @@ export function reference(root,file) {
   check(at(root,relative)===path.resolve(file),'KRM_REFERENCE_ESCAPE');
   return {path:relative,sha256:hash(file)};
 }
+export const BUNDLE_V2='krm-admitted-bundle-v2';
+export const PREDECESSOR_OBJECTS_V2='krm-predecessor-objects-v2';
+const OBJECT_PREFIX='predecessor-objects/';
+const OBJECT_NAME=/^predecessor-objects\/[A-F0-9]{64}\.bin$/;
+const OBJECT_ALIAS=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/(?:predecessor-evidence\/\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)*)?predecessor-objects\/([A-F0-9]{64})\.bin$/;
+const BACKUP_ALIAS=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/predecessor-evidence\/)*\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/(?:rollback\/|payload\/(?:assets|web)\/(?:backup|backups)\/)[^\\:]+$/;
+const PAYLOAD_ALIAS=/^\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/(?:predecessor-evidence\/\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)*(?:native|payload|sql|config)\/[^\\:]+$/;
+const keys=(v,want)=>v && typeof v==='object' && !Array.isArray(v) &&
+  equal(Object.keys(v).sort(),[...want].sort());
+export const predecessorObjectPath=sha=>{
+  check(sameHash(sha,sha),'KRM_EVIDENCE_OBJECT_ID_INVALID');
+  return OBJECT_PREFIX+sha.toUpperCase()+'.bin';
+};
+export function evidenceAlias(root,p) {
+  check(typeof p==='string' && p.startsWith('.local/ro-stack/') && !p.includes('\\') &&
+    !p.includes(':') && !p.split('/').some(x=>!x || x==='.' || x==='..'),'KRM_EVIDENCE_ALIAS_INVALID');
+  at(root,p);return p;
+}
+const isEvidenceContext=r=>r && typeof r==='object' && r.schema===PREDECESSOR_OBJECTS_V2;
+export function resolveEvidenceFile(root,ref) {
+  if(!isEvidenceContext(root)) {
+    if(ref?.source_path){evidenceAlias(root,ref.path);evidenceAlias(root,ref.source_path);}
+    return at(root,ref.source_path||ref.path);
+  }
+  check(ref?.path && sameHash(ref.sha256,ref.sha256),'KRM_EVIDENCE_REFERENCE_INVALID');
+  at(root.root,ref.path);
+  let alias;
+  if(!root.logical_base && OBJECT_NAME.test(ref.path)) {
+    alias=root.aliases.get(ref.original_path);
+    check(alias && sameHash(alias.sha256,ref.sha256) && ref.path===predecessorObjectPath(ref.sha256),
+      'KRM_EVIDENCE_ALIAS_NOT_SEALED');
+  } else {
+    const logical=root.logical_base ? root.logical_base+'/'+ref.path : ref.path;
+    evidenceAlias(root.root,logical);alias=root.aliases.get(logical);
+    check(alias && sameHash(alias.sha256,ref.sha256),'KRM_EVIDENCE_ALIAS_NOT_SEALED');
+  }
+  const object=root.objects.get(alias.sha256.toUpperCase());
+  check(object,'KRM_EVIDENCE_OBJECT_MISSING');
+  const file=at(root.root,object.path);
+  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===object.bytes &&
+    sameHash(hash(file),object.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+  return file;
+}
+function predecessorObjectRefs(p) {
+  return [...p.history,...['journal','lease','pending','state'].map(k=>p[k]),
+    ...Object.values(p.terminal||{}),...webOverlays(p).flatMap(o=>[
+      ...WEB_OVERLAY_KEYS.map(k=>o[k]),...(o.consumed_failed_evidence||[]),o.complete_manifest])].filter(Boolean);
+}
+export function verifyPredecessorObjects(bundle,root) {
+  check(bundle.schema_version===BUNDLE_V2,'KRM_EVIDENCE_VERSION_INVALID');
+  const table=bundle.predecessor_evidence,p=bundle.predecessor;
+  if(!p){check(table===undefined,'KRM_EVIDENCE_TABLE_UNEXPECTED');return null;}
+  check(keys(table,['schema_version','objects','aliases']) && table.schema_version===PREDECESSOR_OBJECTS_V2 &&
+    Array.isArray(table.objects) && Array.isArray(table.aliases) && Array.isArray(p.history),
+    'KRM_EVIDENCE_TABLE_INVALID');
+  const objects=new Map(),aliases=new Map(),folded=new Set(),physicalRoot=isEvidenceContext(root)?root.root:root;
+  for(const row of table.objects) {
+    check(keys(row,['path','sha256','bytes']) && row.path===predecessorObjectPath(row.sha256) &&
+      row.sha256===row.sha256.toUpperCase() && Number.isSafeInteger(row.bytes) && row.bytes>=0 &&
+      !objects.has(row.sha256),'KRM_EVIDENCE_OBJECT_INVALID');
+    const file=resolveEvidenceFile(root,row);
+    check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===row.bytes &&
+      sameHash(hash(file),row.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    objects.set(row.sha256,row);
+  }
+  for(const row of table.aliases) {
+    check(keys(row,['path','sha256']) && sameHash(row.sha256,row.sha256) &&
+      row.sha256===row.sha256.toUpperCase(),'KRM_EVIDENCE_ALIAS_INVALID');
+    evidenceAlias(physicalRoot,row.path);
+    check(!folded.has(row.path.toLowerCase()) && objects.has(row.sha256),'KRM_EVIDENCE_ALIAS_CONFLICT');
+    folded.add(row.path.toLowerCase());aliases.set(row.path,row);
+    const object=OBJECT_ALIAS.exec(row.path);
+    check(!object || sameHash(object[1],row.sha256),'KRM_EVIDENCE_OBJECT_ID_INVALID');
+  }
+  const expected=new Map();
+  for(const ref of predecessorObjectRefs(p)) {
+    check(keys(ref,['path','sha256','original_path']) && sameHash(ref.sha256,ref.sha256) &&
+      ref.path===predecessorObjectPath(ref.sha256),'KRM_EVIDENCE_REFERENCE_INVALID');
+    const alias=aliases.get(ref.original_path);
+    check(alias && sameHash(alias.sha256,ref.sha256),'KRM_EVIDENCE_ALIAS_NOT_SEALED');
+    expected.set(ref.original_path,alias);
+  }
+  check(equal([...expected.values()],table.aliases) &&
+    equal([...new Set(table.aliases.map(r=>r.sha256))],table.objects.map(r=>r.sha256)),
+    'KRM_EVIDENCE_ALIAS_ORDER_OR_COVERAGE_INVALID');
+  return {schema:PREDECESSOR_OBJECTS_V2,root:physicalRoot,logical_base:'',objects,aliases};
+}
+export function predecessorReferenceBase(root,ref) {
+  if(!isEvidenceContext(root))return path.dirname(at(root,ref.path));
+  const logical=OBJECT_NAME.test(ref.path) ? ref.original_path :
+    (root.logical_base ? root.logical_base+'/'+ref.path : ref.path);
+  evidenceAlias(root.root,logical);
+  check(sameHash(root.aliases.get(logical)?.sha256,ref.sha256),'KRM_EVIDENCE_ALIAS_NOT_SEALED');
+  return {...root,logical_base:path.posix.dirname(logical)};
+}
 export function verifyReference(root,ref) {
-  check(ref && sameHash(hash(at(root,ref.path)),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
-  return read(at(root,ref.path));
+  check(ref,'KRM_EVIDENCE_HASH_CHANGED');
+  const file=resolveEvidenceFile(root,ref);
+  check(sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+  return read(file);
 }
 // Sealed Hub package payloads (binary map cache, scripts, catalogs) are opaque
 // bytes, including the same payloads inside predecessor-evidence copies of older
@@ -341,14 +438,21 @@ export function isSealedHubPayload(p) {
 }
 export function verifySealedPayload(root,ref,size) {
   check(ref && isSealedHubPayload(ref.original_path??ref.path),'KRM_SEALED_PAYLOAD_PATH_INVALID');
-  const file=at(root,ref.path);
+  const file=resolveEvidenceFile(root,ref);
   check(fs.existsSync(file) && fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256) &&
     (size===undefined || fs.statSync(file).size===size),'KRM_EVIDENCE_HASH_CHANGED');
   return null;
 }
 // Copied predecessor history: Hub payload bytes by hash, everything else as JSON.
 export function verifyHistoryReference(root,ref) {
-  return isSealedHubPayload(ref?.original_path) ? verifySealedPayload(root,ref) : verifyReference(root,ref);
+  const logical=ref?.original_path??ref?.path;
+  if(OBJECT_ALIAS.test(logical||'') || BACKUP_ALIAS.test(logical||'') || PAYLOAD_ALIAS.test(logical||'')) {
+    const file=resolveEvidenceFile(root,ref),object=OBJECT_ALIAS.exec(logical);
+    check((!object || sameHash(object[1],ref.sha256)) && fs.existsSync(file) &&
+      fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    return null;
+  }
+  return isSealedHubPayload(logical) ? verifySealedPayload(root,ref) : verifyReference(root,ref);
 }
 export function actualFiles(root,rows) {
   return rows.map(row=>({path:row.path,sha256:fs.existsSync(at(root,row.path))?hash(at(root,row.path)):null}));
@@ -369,11 +473,13 @@ export function assertRuntime(r) {
 // Resolve references made by the old journal only through hashbound copied
 // history. The old bundle is not validated against the new release tuple.
 export function predecessorEvidence(bundle,base,ref) {
+  if(bundle.schema_version===BUNDLE_V2 && !isEvidenceContext(base))base=verifyPredecessorObjects(bundle,base);
   const p=bundle.predecessor;
   check(p && ref?.path && ref.sha256,'KRM_PREDECESSOR_EVIDENCE_REQUIRED');
   const matches=[p.journal,...p.history].filter(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
   check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
-  return {value:verifyReference(base,matches[0]),ref:matches[0]};
+  return {value:verifyReference(base,matches[0]),ref:matches[0],
+    ...(isEvidenceContext(base)?{base:predecessorReferenceBase(base,matches[0])}:{})};
 }
 export function predecessorNativeRecovery(bundle,base) {
   const p=bundle.predecessor;
@@ -428,15 +534,16 @@ export function verifyAdoption(bundle,base,stage,actual) {
     bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
   // Every transitive byte must be covered by the outer admitted history.
   // A nested bundle's relative references alone cannot admit loose files.
+  if(bundle.schema_version===BUNDLE_V2)base=verifyPredecessorObjects(bundle,base);
   const sealed=new Map(),visited=new Set();
   for(const ref of [bundle.predecessor.journal,bundle.predecessor.lease,...Object.values(bundle.predecessor.terminal||{}),
     ...bundle.predecessor.history].filter(Boolean)) {
-    const file=at(base,ref.path),key=file.toLowerCase(),previous=sealed.get(key);
+    const file=resolveEvidenceFile(base,ref),key=file.toLowerCase(),previous=sealed.get(key);
     check(!previous || sameHash(previous,ref.sha256),'KRM_ADOPTION_SEAL_CONFLICT');
     sealed.set(key,ref.sha256);
   }
   const load=(dir,ref)=>{
-    check(ref?.path && sameHash(sealed.get(at(dir,ref.path).toLowerCase()),ref.sha256),
+    check(ref?.path && sameHash(sealed.get(resolveEvidenceFile(dir,ref).toLowerCase()),ref.sha256),
       'KRM_ADOPTION_CHAIN_NOT_SEALED');
     return verifyReference(dir,ref);
   };
@@ -445,7 +552,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
     check(ref?.path && ref.sha256,'KRM_PREDECESSOR_EVIDENCE_REQUIRED');
     const matches=[p.journal,...p.history].filter(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
     check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
-    return {value:load(dir,matches[0]),file:at(dir,matches[0].path)};
+    return {value:load(dir,matches[0]),file:resolveEvidenceFile(dir,matches[0]),base:predecessorReferenceBase(dir,matches[0])};
   };
   let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration;
   while(true) {
@@ -464,7 +571,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
         pending:verifyReference(dir,p.pending),state:verifyReference(dir,p.state),lineage:p.aborted_lineage,
         testMode:bundle.test_mode,resolve:ref=>{
           const captured=p.history.find(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
-          check(captured && sameHash(sealed.get(at(dir,captured.path).toLowerCase()),ref.sha256),'KRM_ABORT_LINEAGE_NOT_SEALED');
+          check(captured && sameHash(sealed.get(resolveEvidenceFile(dir,captured).toLowerCase()),ref.sha256),'KRM_ABORT_LINEAGE_NOT_SEALED');
           return verifyHistoryReference(dir,captured);
         }});
     } else check(equal(lease,controlLease),'KRM_ADOPTED_JOURNAL_INVALID');
@@ -482,7 +589,9 @@ export function verifyAdoption(bundle,base,stage,actual) {
       r.owner_task_id===KRM.owner && sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_ADOPTED_STAGE_INVALID');
     const prior=evidence(current,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});
     const oldBundle=prior.value;
-    check(oldBundle.schema_version==='krm-admitted-bundle-v1' && oldBundle.owner_task_id===KRM.owner,'KRM_ADOPTED_BUNDLE_INVALID');
+    check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(oldBundle.schema_version) &&
+      oldBundle.owner_task_id===KRM.owner,'KRM_ADOPTED_BUNDLE_INVALID');
+    if(oldBundle.schema_version===BUNDLE_V2)verifyPredecessorObjects(oldBundle,prior.base);
     verifyAssetPartition(oldBundle);
     check(!!r.actual?.reused_from===adoptsStage(oldBundle,stage),'KRM_ADOPTED_STAGE_MODE_INVALID');
     if(oldBundle.predecessor)check(Number.isSafeInteger(lease.fencing_generation) && lease.fencing_generation>0 &&
@@ -515,7 +624,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
         rows.every(x=>oldRows.some(y=>y.path===x.path && sameHash(x.sha256,y.sha256))),'KRM_ADOPTED_ASSET_SET_CHANGED');
     }
     first??=r;
-    if(r.actual?.reused_from) {current=oldBundle;dir=path.dirname(prior.file);reuse=r.actual;continue;}
+    if(r.actual?.reused_from) {current=oldBundle;dir=prior.base;reuse=r.actual;continue;}
     if(stage==='native')return first;
     if(stage==='config') {
       check(sameHash(r.actual?.config_identity_sha256,oldBundle.config_identity_sha256) &&
@@ -539,7 +648,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
         sameHash(payload.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_ADOPTED_PAYLOAD_FENCE_INVALID');
       if(oldBundle.asset_delta) {
         check(r.actual.adoption,'KRM_ASSET_DELTA_ADOPTION_REQUIRED');
-        current=oldBundle;dir=path.dirname(prior.file);reuse=r.actual.adoption;continue;
+        current=oldBundle;dir=prior.base;reuse=r.actual.adoption;continue;
       }
     }
     return first;
@@ -559,7 +668,9 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
       receipt.receipt_identity?.EXECUTOR_SCHEMA===d.executor.schema_version&&receipt.receipt_identity.EXECUTOR_SHA===d.cutover?.executor_exact_sha&&
       receipt.receipt_identity.MANIFEST_SCHEMA===d.schema_version&&receipt.receipt_identity.MANIFEST_DIGEST===d.digest,'V2_TERMINAL_RELEASE_IDENTITY');
   }
-  check(bundle.schema_version==='krm-admitted-bundle-v1' && equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');
+  check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(bundle.schema_version) &&
+    equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');
+  if(bundle.schema_version===BUNDLE_V2)verifyPredecessorObjects(bundle,bundleRoot);
   if(bundle.native_mode==='ADOPT')check(!!receipt.runtime_generation,'KRM_TERMINAL_NATIVE_GENERATION_REQUIRED');
   if(receipt.runtime_generation) {
     const g=verifyReference(root,receipt.runtime_generation);
