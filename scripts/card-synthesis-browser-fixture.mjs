@@ -29,9 +29,9 @@ const reset = () => {
     {inventoryIndex: 4, itemId: M[0], amount: 2, equipMask: 0}, {inventoryIndex: 5, itemId: N[0], amount: 1, equipMask: 4},
     {inventoryIndex: 6, itemId: 501, amount: 20, equipMask: 0},
     {inventoryIndex: 7, itemId: N[3], amount: 5, equipMask: 0, bound: 2}, {inventoryIndex: 8, itemId: N[4], amount: 5, equipMask: 0, expire: 1767225600},
-    {inventoryIndex: 9, itemId: N[5], amount: 40, equipMask: 0}, {inventoryIndex: 10, itemId: B[1], amount: 12, equipMask: 0}]};
+    {inventoryIndex: 9, itemId: N[5], amount: 300, equipMask: 0}, {inventoryIndex: 10, itemId: B[1], amount: 12, equipMask: 0}]};
   if (mode === 'POOR') world.zeny = 5000;
-  if (mode === 'UPGRADE' || mode === 'SUCCESS') world.zeny = 3000000;
+  if (mode === 'UPGRADE' || mode === 'SUCCESS') world.zeny = 30000000;
   commands.clear(); postCount = 0; hold = false;
 };
 const commands = new Map(); reset();

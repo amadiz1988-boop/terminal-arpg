@@ -33,8 +33,10 @@ export function cardSynthesisSurface(controller) {
   const batchBox = create('div', 'card-synthesis-batch'), batchMinus = create('button', 'card-synthesis-step', '−'), batchValue = create('span', 'card-synthesis-batch-value'), batchPlus = create('button', 'card-synthesis-step', '＋');
   const autofill = create('button', 'card-synthesis-autofill', '自動放入');
   batchMinus.type = batchPlus.type = autofill.type = 'button'; batchMinus.setAttribute('aria-label', '減少合成次數'); batchPlus.setAttribute('aria-label', '增加合成次數');
+  const most = create('button', 'card-synthesis-most', '最多'); most.type = 'button'; most.setAttribute('aria-label', '以可用卡片與 Zeny 設定最多次數並放入');
   batchBox.append(create('span', 'card-synthesis-label', '次數'), batchMinus, batchValue, batchPlus);
-  const rowA = create('div', 'card-synthesis-foot-row'); rowA.append(batchBox, autofill);
+  const fillBox = create('div', 'card-synthesis-fill'); fillBox.append(most, autofill);
+  const rowA = create('div', 'card-synthesis-foot-row'); rowA.append(batchBox, fillBox);
   const counter = create('div', 'card-synthesis-count');
   const upgradeRow = create('div', 'card-synthesis-upgrade'), upgradeLabel = create('span', 'card-synthesis-upgrade-text');
   // ro-ui-primitive keeps this small round badge out of the generic glass button skin.
@@ -102,6 +104,13 @@ export function cardSynthesisSurface(controller) {
     paint();
   };
   autofill.addEventListener('click', fill);
+  most.addEventListener('click', () => {
+    const p = pool(), snapshot = controller.snapshot; if (!p || locked()) return;
+    const cards = snapshot.holdings.filter(h => h.pool === poolName && h.synthesisEligible).reduce((n, h) => n + h.amount, 0);
+    const n = Math.min(MAX_BATCH, Math.floor(cards / p.inputCount), p.zenyCost ? Math.floor(snapshot.zeny / p.zenyCost) : MAX_BATCH);
+    if (n < 1) { notice.textContent = '可用卡片或 Zeny 不足一次合成'; paint(); return; }
+    batch = n; fill();
+  });
   const setBatch = n => { batch = Math.max(1, Math.min(MAX_BATCH, n)); if (total() > need()) chosen = new Map(); paint(); };
   batchMinus.addEventListener('click', () => setBatch(batch - 1));
   batchPlus.addEventListener('click', () => setBatch(batch + 1));
@@ -131,7 +140,7 @@ export function cardSynthesisSurface(controller) {
     if (!own.length) list.append(create('span', 'town-service-empty', snapshot?.consistent ? '背包中沒有此卡池可用的卡片' : '等待卡片資料'));
     const cost = p ? p.zenyCost * batch : 0, poor = p && snapshot && snapshot.zeny < cost;
     counter.replaceChildren(create('span', '', p ? `已選 ${total()} / ${need()}` : ''), create('span', poor ? 'card-synthesis-cost card-synthesis-poor' : 'card-synthesis-cost', p ? zeny(cost) : ''));
-    batchValue.textContent = String(batch); batchMinus.disabled = busy || batch <= 1; batchPlus.disabled = busy || batch >= MAX_BATCH; autofill.disabled = busy || !p;
+    batchValue.textContent = String(batch); batchMinus.disabled = busy || batch <= 1; batchPlus.disabled = busy || batch >= MAX_BATCH; autofill.disabled = most.disabled = busy || !p;
     const o = p && oddsOf(snapshot, p);
     upgradeLabel.textContent = p ? (o.target ? `升階 ${pct(o.upgrade)}` : '無升階') : '';
     submit.textContent = batch > 1 ? `合成 ×${batch}` : '合成';

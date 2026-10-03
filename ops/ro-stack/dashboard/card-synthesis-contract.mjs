@@ -8,7 +8,7 @@ export const CARD_SYNTHESIS_ACTION = 'service_card_synthesis';
 export const CARD_SYNTHESIS_SERVICE = Object.freeze({npcName: 'G8L_HubCardSynth', targetMap: 'g8l_hub', displayName: 'Card Alchemist'});
 export const POOL_ORDER = Object.freeze(['NORMAL', 'BOSS', 'MVP']);
 export const POOL_LABELS = Object.freeze({NORMAL: '普通卡池', BOSS: '非 MVP Boss 卡池', MVP: 'MVP 卡池'});
-export const MAX_BATCH = 10;
+export const MAX_BATCH = 50; // Native pa_card_synthesis::max_batch
 const MAX_LINES = 50;
 const SCHEMA = 'ghost-island-card-synthesis-pools/2';
 const tier = name => POOL_ORDER.indexOf(name);

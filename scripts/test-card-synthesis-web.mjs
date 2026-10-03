@@ -81,12 +81,12 @@ t('normal 5 from mixed names and duplicates', () => {
   assert.deepEqual(Object.keys(p).sort(), ['action', 'batchCount', 'commandId', 'expectedRevision', 'inputs', 'inventoryGeneration', 'npcName', 'pool', 'targetMap']);
   assert.equal(p.inputs.length, 2);
 });
-t('batch: 2 normal needs 10 cards and 2x Zeny; batch above 10 rejected', () => {
+t('batch: 2 normal needs 10 cards and 2x Zeny; batch above 50 rejected', () => {
   const rich = cardSynthesisSnapshot(base({inv: [row(0, 7, n1, 6), row(1, 7, n2, 4)]})), s = rich.services[0];
   const ten = [{inventoryIndex: 0, itemId: n1, quantity: 6}, {inventoryIndex: 1, itemId: n2, quantity: 4}];
   assert.equal(cardSynthesisPayload(rich, 'NORMAL', ten, s, id, 2).batchCount, 2);
   assert.throws(() => cardSynthesisPayload(rich, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 5}], s, id, 2), /INPUT_COUNT/);
-  assert.throws(() => cardSynthesisPayload(rich, 'NORMAL', ten, s, id, 11), /STALE/);
+  assert.throws(() => cardSynthesisPayload(rich, 'NORMAL', ten, s, id, 51), /STALE/);
   const poor = cardSynthesisSnapshot(base({zeny: 19999, inv: [row(0, 7, n1, 6), row(1, 7, n2, 4)]}));
   assert.throws(() => cardSynthesisPayload(poor, 'NORMAL', ten, poor.services[0], id, 2), /ZENY/);
 });
