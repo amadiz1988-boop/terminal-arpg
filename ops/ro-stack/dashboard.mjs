@@ -1,6 +1,8 @@
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
 import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
+import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_GRANT, DIRECT_FARM_DONE_GRANT}
+  from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {
@@ -5511,29 +5513,17 @@ async function createCharacter(account, name, hair, hairColor, sex, targetJob) {
   if (account.characterId) throw new Error('此帳號已有角色');
   if (!characterPattern.test(name))
     throw new Error('角色名稱需為 2 至 24 個中英文、數字或底線');
-  if (!allowedFirstJobs.has(targetJob)) throw new Error('請選擇一轉志願職業');
+  // G8L-108: job change is the World Tree NPC; a creation-time first-job target is ignored.
+  void targetJob;
   const exists = await sql(
     `SELECT char_id FROM \`char\` WHERE name='${escapeSql(name)}' LIMIT 1;`,
   );
   if (exists) throw new Error('角色名稱已被使用');
-  const safeSex = sex === 'F' ? 'F' : 'M';
-  const start = renewalStartPoints[randomInt(renewalStartPoints.length)];
-  await sql(`UPDATE login SET sex='${safeSex}' WHERE account_id=${account.accountId};
-    INSERT INTO \`char\` (account_id,char_num,name,class,base_level,job_level,str,agi,vit,\`int\`,dex,luk,max_hp,hp,max_sp,sp,status_point,skill_point,hair,hair_color,last_map,last_x,last_y,save_map,save_x,save_y,sex)
-    VALUES (${account.accountId},0,'${escapeSql(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,0,0,${Math.max(1, Math.min(42, Number(hair) || 1))},${Math.max(0, Math.min(8, Number(hairColor) || 0))},'${start.map}',${start.x},${start.y},'${start.map}',${start.x},${start.y},'${safeSex}');`);
-  await sql(`INSERT INTO inventory (char_id,nameid,amount,equip,identify)
-    SELECT char_id,1201,1,2,1 FROM \`char\` WHERE account_id=${account.accountId} AND char_num=0;
-    INSERT INTO inventory (char_id,nameid,amount,equip,identify)
-    SELECT char_id,2301,1,16,1 FROM \`char\` WHERE account_id=${account.accountId} AND char_num=0;
-    INSERT INTO inventory (char_id,nameid,amount,equip,identify)
-    SELECT char_id,23484,1,0,1 FROM \`char\` WHERE account_id=${account.accountId} AND char_num=0;
-    INSERT INTO inventory (char_id,nameid,amount,equip,identify)
-    SELECT char_id,7060,30,0,1 FROM \`char\` WHERE account_id=${account.accountId} AND char_num=0;
-    INSERT IGNORE INTO web_character_grants (char_id,grant_key,granted_at)
-    SELECT char_id,'renewal_novice_kafra_tickets',${Date.now()} FROM \`char\` WHERE account_id=${account.accountId} AND char_num=0;
-    INSERT INTO char_reg_str (char_id,\`key\`,\`index\`,value)
-    SELECT char_id,'terminal_target_job$',0,'${escapeSql(targetJob)}' FROM \`char\` WHERE account_id=${account.accountId} AND char_num=0
-    ON DUPLICATE KEY UPDATE value=VALUES(value);`);
+  // South Gate spawn, South Gate Kafra save point, and the one-shot direct Auto Farm marker.
+  const statements = newCharacterSql({accountId: account.accountId, name, hair, hairColor, sex,
+    now: Date.now(), escape: escapeSql});
+  await sql(statements.slice(0, 2).join('\n'));
+  await sql(statements.slice(2).join('\n'));
   return true;
 }
 
@@ -6530,7 +6520,7 @@ const renewalNoviceQuests = Object.freeze([
 ]);
 
 async function queryOnboardingProgress(charId) {
-  const [questOutput, graduationOutput, classOutput, stageOutput] =
+  const [questOutput, graduationOutput, classOutput, stageOutput, retired] =
     await Promise.all([
       sql(
         `SELECT quest_id,state,count1,count2,count3 FROM quest WHERE char_id=${Number(charId)} AND quest_id IN (${renewalNoviceQuests.map((quest) => quest.id).join(',')});`,
@@ -6544,6 +6534,7 @@ async function queryOnboardingProgress(charId) {
       sql(
         `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='terminal_onboarding_stage' AND \`index\`=0 LIMIT 1;`,
       ),
+      noviceOnboardingRetired(charId),
     ]);
   const alreadyFirstJob = Number(classOutput || 0) > 0;
   const rows = new Map(
@@ -6595,12 +6586,53 @@ async function queryOnboardingProgress(charId) {
     source: '遊戲伺服器任務資料',
     quests,
     currentIndex: activeIndex >= 0 ? activeIndex : nextIndex,
-    complete: quests.every((quest) => quest.status === 'complete'),
+    // A retired character has no onboarding to run: report complete so no client starts one.
+    complete: retired || quests.every((quest) => quest.status === 'complete'),
+    retired,
     graduated,
     stage: onboardingStage,
     checkpoint,
   };
 }
+
+// G8L-108: the novice quest flow is not a product path. Characters created without a
+// first-job target (every G8L-108 character) can never enter it; legacy targets are untouched.
+async function noviceOnboardingRetired(charId) {
+  const value = await sql(
+    `SELECT COALESCE(MAX(value),'') FROM char_reg_str WHERE char_id=${Number(charId)} AND \`key\`='terminal_target_job$' AND \`index\`=0;`,
+  );
+  return !String(value ?? '').trim();
+}
+
+// G8L-108 direct Auto Farm. Uses the canonical controller read and the existing world-map farm
+// activation (persisted commandId, canonical rules, start_farm), so exactly-once stays Native/ledger.
+const reconcileDirectAutoFarm = createDirectAutoFarm({
+  listPending: async () => {
+    const rows = await sql(
+      `SELECT g.char_id,c.account_id FROM web_character_grants g JOIN \`char\` c ON c.char_id=g.char_id LEFT JOIN web_character_grants d ON d.char_id=g.char_id AND d.grant_key='${DIRECT_FARM_DONE_GRANT}' WHERE g.grant_key='${DIRECT_FARM_GRANT}' AND d.char_id IS NULL LIMIT 64;`,
+    );
+    return String(rows ?? '').split(/\r?\n/).filter(Boolean).map((line) => {
+      const [charId, accountId] = line.split('\t').map(Number);
+      return { charId, accountId };
+    }).filter((row) => Number.isSafeInteger(row.charId) && row.charId > 0 &&
+      Number.isSafeInteger(row.accountId) && row.accountId > 0);
+  },
+  readController: (account) => readCharacterControllerStatus(account, Number(account.characterId),
+    { includeFarmTarget: false }),
+  startFarm: async (account, controller) => {
+    const prior = await readPersistedRelocation(account.accountId);
+    return queuePlayerWorldMapTeleport(account, controller, SOUTH_GATE_FARM_MAP, 'farm',
+      { recovering: prior?.targetMap === SOUTH_GATE_FARM_MAP && Boolean(prior.activation) });
+  },
+  markDone: async (account, decision) => {
+    await sql(
+      `INSERT IGNORE INTO web_character_grants (char_id,grant_key,granted_at) VALUES (${Number(account.characterId)},'${DIRECT_FARM_DONE_GRANT}',${Date.now()});`,
+    );
+    console.log(`G8L108_DIRECT_AUTOFARM char=${Number(account.characterId)} result=${decision}`);
+  },
+  log: (charId, reason, attempts) =>
+    console.warn(`G8L108_DIRECT_AUTOFARM_RETRY char=${charId} reason=${reason} attempt=${attempts}`),
+});
 
 // Native CP2/CP3 Quest Sequence projection (read-only). Web consumes it; it
 // never executes. The tables arrive with migration 011, so until then this
@@ -7923,6 +7955,7 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
 async function queueOnboardingAdvance(account) {
   if (!account.characterId) throw new Error('請先建立角色');
   const charId = Number(account.characterId);
+  if (await noviceOnboardingRetired(charId)) throw new HttpError(409, 'onboarding_retired');
   const [character, progress, payload, sequenceProjection] = await Promise.all([
     queryCharacter(account.accountId),
     queryOnboardingProgress(charId),
@@ -8130,6 +8163,7 @@ async function reconcileNoviceOnboarding() {
 async function queueOnboardingGraduate(account) {
   if (!account.characterId) throw new Error('請先建立角色');
   const charId = Number(account.characterId);
+  if (await noviceOnboardingRetired(charId)) throw new HttpError(409, 'onboarding_retired');
   const [character, progress] = await Promise.all([
     queryCharacter(account.accountId),
     queryOnboardingProgress(charId),
@@ -11556,20 +11590,14 @@ async function handleDashboardRequest(request, response) {
       // worker. Bootstrap the canonical SERVER_AGENT ownership (claim_agent
       // command) instead; a character is created authoritatively either way.
       let serverAgentBootstrap = 'SKIPPED';
-      let serverAgentOnboarding = 'SKIPPED';
+      // G8L-108: no novice onboarding. Direct Auto Farm starts server-side once claim_agent lands.
+      const serverAgentOnboarding = 'RETIRED';
+      let directAutoFarm = 'SKIPPED';
       if (refreshed?.characterId) {
         try {
           await bootstrapServerAgentOwnership(refreshed, refreshed.characterId);
           serverAgentBootstrap = 'QUEUED';
-          // Kick the authoritative onboarding forward transition. If the agent
-          // is not resident yet this stays PENDING and the Web retries the
-          // advance/graduate once the controller reports SERVER_AGENT.
-          try {
-            await queueOnboardingAdvance(refreshed);
-            serverAgentOnboarding = 'ADVANCE_QUEUED';
-          } catch {
-            serverAgentOnboarding = 'PENDING_SERVER_AGENT';
-          }
+          directAutoFarm = 'PENDING_SERVER_AGENT';
         } catch (error) {
           serverAgentBootstrap = 'UNAVAILABLE';
           console.error(
@@ -11581,6 +11609,7 @@ async function handleDashboardRequest(request, response) {
         characterName: refreshed?.characterName,
         serverAgentBootstrap,
         serverAgentOnboarding,
+        directAutoFarm,
       });
     }
     if (url.pathname === '/api/job-target' && request.method === 'POST') {
@@ -12914,6 +12943,14 @@ dashboardServer.listen(port, host, async () => {
     );
   }, 1000);
   noviceOnboardingTimer.unref();
+  // G8L-108 direct Auto Farm for South Gate characters (bounded, idempotent, server-side only).
+  const directAutoFarmTimer = setInterval(() => {
+    if (isolatedTestMode) return;
+    void reconcileDirectAutoFarm().catch((error) =>
+      console.warn(`G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED: ${error?.message ?? error}`),
+    );
+  }, 1000);
+  directAutoFarmTimer.unref();
   // R2: return + resume deferred AUTO_FARM restarts. Reuses the canonical
   // relocation coordinator; runs in every non-isolated mode.
   const deferredFarmTimer = setInterval(() => {

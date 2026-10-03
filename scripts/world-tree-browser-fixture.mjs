@@ -55,15 +55,17 @@ window.openService = async () => {
 window.closeService = () => { closeSurface(); scene = null; };
 await window.openService(); window.fixtureReady = true;`;
 
-export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{},
+export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{}, newAccount = false,
   publicRoot = process.env.WORLD_TREE_FIXTURE_PUBLIC_ROOT ?? path.resolve(dash, '../../../public')} = {}) {
   publicRoot = path.resolve(publicRoot);
   if (/ghost-island-production/i.test(publicRoot)) throw Error('FIXTURE_PRODUCTION_PATH_FORBIDDEN');
   const state = {zeny: 10000, gen: 7, rev: 40, map: 'g8l_hub', mode: 'CONFIRM', delayMs: 1200, pending: false,
+    created: !newAccount, x: 10, y: 13,
     job: {classId: 0, baseLevel: 1, jobLevel: 1}, jobEntry: null,
     inventory: [{inventoryIndex: 0, itemId: 909, amount: 2, equipMask: 0}, {inventoryIndex: 3, itemId: 909, amount: 5, equipMask: 0},
       {inventoryIndex: 5, itemId: 501, amount: 9, equipMask: 0}]};
-  const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: []};
+  const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
+    createPosts: [], onboardingRequests: [], questRequests: []};
   const catalog = loadCardSynthesisCatalog();
   const owner = () => ({charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: state.rev});
   const liveRow = () => ({resident: true, fresh: true, accountId: 3, ageMs: 10, zeny: state.zeny, revision: state.rev, map: state.map});
@@ -144,21 +146,34 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if (realPage && p === '/api/job_change/readback') return json(res, {charId: 9, accountId: 3, fresh: true, consistent: true,
       character: {revision: state.rev, classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel}});
     if (realPage && p === '/api/card_synthesis') return json(res, cardSnap());
+    // G8L-108 new-account path: the synthetic server mirrors the Dashboard creation contract
+    // (South Gate spawn, onboarding RETIRED, direct Auto Farm pending on the server side).
+    if (realPage && p === '/api/characters' && req.method === 'POST') {
+      const body = await read(req); metrics.createPosts.push(body);
+      Object.assign(state, {created: true, map: 'prt_fild08', x: 170, y: 375});
+      return json(res, {characterName: body.name, serverAgentBootstrap: 'QUEUED', serverAgentOnboarding: 'RETIRED', directAutoFarm: 'PENDING_SERVER_AGENT'});
+    }
+    if (realPage && /^\/api\/(onboarding|eden)\//.test(p)) metrics.onboardingRequests.push(req.method + ' ' + p);
+    if (realPage && /quest/i.test(p)) metrics.questRequests.push(req.method + ' ' + p);
+    if (realPage && p === '/api/session' && !state.created) return json(res, {
+      account: {accountId: 3, username: 'fixture', characterId: null, characterName: null, sex: 'M'}});
     if (realPage && p === '/api/session') return json(res, {
       account: {accountId: 3, username: 'fixture', characterId: 9, characterName: 'G107 Fixture', classId: 0, sex: 'M'},
       character: {charId: 9, name: 'G107 Fixture', classId: 0, sex: 'M', baseLevel: 1, jobLevel: 1,
         baseExp: 0, jobExp: 0, zeny: state.zeny, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1,
-        hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: 10, y: 13}, equipment: []});
+        hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: state.x, y: state.y}, equipment: []});
     if (realPage && p === '/api/state') {await beforeState();return json(res, {
       account: {username: 'fixture', characterId: 9}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
-        hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: 10, y: 13,
+        hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: state.x, y: state.y,
         str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
-      derived: {map: state.map, playerX: 10, playerY: 13, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
+      derived: {map: state.map, playerX: state.x, playerY: state.y, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
       partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
-      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null});}
+      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null,
+      // Dashboard projection for a G8L-108 character: onboarding retired and reported complete.
+      onboarding: {source: 'fixture', quests: [], currentIndex: -1, complete: true, retired: true, graduated: false, stage: 0}});}
     if (realPage && p === '/api/ro/agents/9/controller') return json(res, {charId: 9, available: true, controller: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: state.rev,
-      liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: 10, y: 13}});
+      liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: state.x, y: state.y}});
     if (realPage && p === '/api/ro/agents/9/ownership') return json(res, {ownership: {charId: 9, owner: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, agentMode: 'PERSISTENT_IDLE', revision: state.rev}});
     if (realPage && p === '/api/config') return json(res, {config: defaultCanonicalConfig(9), source: 'fixture'});

@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-10-03 G8L-108 南門出生與直接 Auto Farm 來源交接點
+
+新角色出生在普隆德拉南門外 prt_fild08 (170,375)，存檔點為南門卡普拉 prontera (150,33)，
+不再寫入一轉志願，也不再啟動新手任務或 AUTO_QUEST。claim_agent 生效且角色在線後，
+伺服器以既有世界地圖農場啟動路徑在原地開始 Auto Farm 一次，沿用 canonical 規則與指令帳本。
+來源證據 8 項、直接掛機元件 10 項與隔離 Browser 桌面＋390x844 檢查通過；Native 未修改，
+live 創角、TEST_PLAYER 與 Production 未執行。
+詳見 `docs/project-control/g8l108-south-gate-direct-farm-checkpoint.md`。
+
 ## 2026-10-03 G8L-108 世界樹 UI、轉職畫面與一階卡片批次來源交接點
 
 「任務」頁改為世界樹服務入口，沿用 G95 同一欄位；頂部導覽收斂為 9 個頁籤，
