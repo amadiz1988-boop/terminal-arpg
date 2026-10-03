@@ -481,6 +481,58 @@
       "gapIds": [
         "GAP-G8L93-REGISTRATION-MULTISTATEMENT"
       ]
+    },
+    {
+      "id": "card-synthesis-contract-source-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT"
+      ],
+      "covers": [
+        "card-synthesis-actual-server-helper-payload",
+        "card-synthesis-native-contract-shape",
+        "card-synthesis-required-batch-bounds"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "SOURCE_ONLY component execution with existing snapshot fixtures. Exact pinned Dashboard card branch, real imported validateCardSynthesisIntent and real browser constructor from existing tests. No Dashboard startup/auth/ownership/SQL/enqueue/CAS/native policy execution/RNG/receipt/live/Browser claim. Generic command-contract-parity remains INCONCLUSIVE. Shared registration points to accepted pinned G108 candidate source; this wrapper is absent from shared checkout. No source relocation or portability claim.",
+      "gapIds": [
+        "GAP-G108-CARD-HELPER-CONTRACT"
+      ],
+      "sourcePin": {
+        "commit": "9fcb0e323b058dec867d3c52a6528ea02684f182",
+        "path": "scripts/diagnose-card-synthesis-contract.mjs",
+        "lfSha256": "45bace333620a964db20f44c05a195e2b956b04ef7ae17313a94adbb468d0975"
+      },
+      "availability": "PINNED_G108_CANDIDATE_SOURCE_ONLY; SHARED_CHECKOUT_SOURCE_ABSENT"
+    },
+    {
+      "id": "card-synthesis-native-source-guard-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "RECONCILE"
+      ],
+      "covers": [
+        "card-synthesis-unknown-result-routing",
+        "card-synthesis-no-clean-rejection-after-draw"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "Existing source guard at Native57a505e5df6ea8ad85b2fc92c14cb066fd3533e9, LF SHA2560087eb471ada42ff7180209c20c5a999dd3d192ea68ad472bf151569cafe4337. Wrapper verifies guard/config/PA source pins before invocation. Static source guard only; no Native build/execution or durable exactly-once proof. Shared metadata references the tracked pinned candidate guard; no shared Native source relocation or runtime admission.",
+      "gapIds": [
+        "GAP-G108-CARD-NATIVE-SOURCE-GUARD"
+      ],
+      "sourcePin": {
+        "commit": "57a505e5df6ea8ad85b2fc92c14cb066fd3533e9",
+        "path": "tools/card-economy/card-synthesis-source-guard.mjs",
+        "lfSha256": "0087eb471ada42ff7180209c20c5a999dd3d192ea68ad472bf151569cafe4337"
+      },
+      "availability": "PINNED_G108_CANDIDATE_SOURCE_ONLY; SHARED_CHECKOUT_SOURCE_ABSENT"
     }
   ],
   "gaps": [
@@ -745,6 +797,30 @@
       ],
       "requiredTool": "Native combat outlet writes (COMBAT_HIT / MONSTER_KILL / LOOT_ACQUIRED) are absent in Production for every character while Native logs AUTO_FARM_HIT / AUTO_FARM_KILL / LOOT_PICKED.",
       "closedBy": []
+    },
+    {
+      "id": "GAP-G108-CARD-HELPER-CONTRACT",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Actual card server helper-built payload source diagnostic",
+      "requiredTool": "Thin source-only wrapper over pinned server branch and existing fixtures",
+      "closedBy": [
+        "card-synthesis-contract-source-v1"
+      ],
+      "resolutionScope": "SHARED_METADATA_SOURCE_DIAGNOSTIC_ONLY_WITH_PINNED_CANDIDATE",
+      "note": "CLOSED covers source diagnostic registration only. Existing accepted fixture33 evidence retained; no auth/DB/CAS/RNG/receipt execution/Player/Production proof."
+    },
+    {
+      "id": "GAP-G108-CARD-NATIVE-SOURCE-GUARD",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Shared metadata registration of accepted pinned Native card source guard",
+      "requiredTool": "Reference existing tracked pinned candidate guard; shared source relocation and Product authority remain separate",
+      "closedBy": [
+        "card-synthesis-native-source-guard-v1"
+      ],
+      "resolutionScope": "SHARED_METADATA_SOURCE_DIAGNOSTIC_ONLY_WITH_PINNED_CANDIDATE",
+      "note": "CLOSED covers source diagnostic registration only. Existing accepted fixture33 evidence retained; no auth/DB/CAS/RNG/receipt execution/Player/Production proof."
     }
   ]
 }
