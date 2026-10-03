@@ -1,4 +1,6 @@
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
+import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
+import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {
@@ -1383,6 +1385,7 @@ const ownershipActions = new Set([
   'service_shop_sell',
   'service_refine_item',
   'service_card_synthesis',
+  'service_job_change',
   'service_storage_deposit',
   'service_storage_withdraw',
   'service_save_point',
@@ -1411,6 +1414,7 @@ const rolloutGatedActions = new Set([
   'service_shop_sell',
   'service_refine_item',
   'service_card_synthesis',
+  'service_job_change',
   'service_storage_deposit',
   'service_storage_withdraw',
   'service_save_point',
@@ -2847,6 +2851,14 @@ async function readRefineSnapshot(account) {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
 
+const jobChangeReaders = {
+  sql: (...args) => sql(...args), readState: readAgentStateRow,
+  readLive: readPersistentAgentLiveStatusView, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
+};
+async function readJobChangeSnapshot(account) {
+  return readJobChangeModel(account, jobChangeReaders);
+}
+
 async function readCardSynthesisSnapshot(account) {
   return readCardSynthesisModel(account, { readState: readAgentStateRow,
     readLive: readPersistentAgentLiveStatusRow, readModel: readServerAgentReadModel,
@@ -4084,6 +4096,11 @@ async function getOwnershipCommand(account, charId, commandId) {
   );
   const command = parseOwnershipCommandRow(output);
   if (!command) throw new HttpError(404, 'command_not_found');
+  if (command.action === 'service_job_change') {
+    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    try { command.receipt = parseJobChangeReceipt(JSON.parse(decodeHexText(hex))); }
+    catch { command.receipt = null; }
+  }
   if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_card_synthesis' || worldTree.ownsAction(command.action)) {
     const receiptHex = await sql(
       `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
@@ -4349,6 +4366,9 @@ async function queueOwnershipCommand(
   } else if (isKafraAction(action)) {
     try { payloadObject = normalizeKafraPayload(body, Number(account.accountId), charId); }
     catch { throw new HttpError(422, 'KAFRA_INTENT_INVALID'); }
+  } else if (action === 'service_job_change') {
+    try { payloadObject = jobChangePayload(body); }
+    catch { throw new HttpError(422, 'JOB_CHANGE_INTENT_INVALID'); }
   } else if (action === 'service_refine_item') {
     const snapshot = await readRefineSnapshot(account);
     try {
@@ -11202,6 +11222,14 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/card_synthesis' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readCardSynthesisSnapshot(account));
+    }
+    if (url.pathname === '/api/job_change' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readJobChangeSnapshot(account));
+    }
+    if (url.pathname === '/api/job_change/readback' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {

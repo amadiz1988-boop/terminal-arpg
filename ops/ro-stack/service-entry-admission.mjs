@@ -1,4 +1,4 @@
-export const ENTRY_COOLDOWN_MS = 8000;
+export const ENTRY_COOLDOWN_MS = 750;
 
 // One Dashboard process owns admission. Durable command history is checked by
 // the caller on every new operation; this cache is never cooldown authority.

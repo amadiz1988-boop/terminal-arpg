@@ -213,7 +213,7 @@ await t('Dashboard hook: only OPEN services become actions; pending is refused; 
 });
 await t('canonical production registry adds nothing to existing service entry', () => {
   assert.equal(WORLD_TREE_SERVICES.length, 0); assert.equal(WORLD_TREE_ENTRY_KINDS.length, 0);
-  assert.deepEqual([...SERVICE_KINDS], ['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS']);
+  assert.deepEqual([...SERVICE_KINDS], ['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE']);
   const server = createWorldTreeServer({...reads(world())});
   assert.equal(server.actions.size, 0); assert.equal(server.ownsAction('service_card_synthesis'), false);
   assert.equal(server.serviceForRoute('/api/card_synthesis'), null);

@@ -1,9 +1,9 @@
-// @generated world-tree-service-gen@1 template=priced-command-service@1 inputs=d1324e5aa7c03458 body=abe90ea2b1cee1f9 DO NOT EDIT: change configs and rerun
+// @generated world-tree-service-gen@1 template=priced-command-service@1 inputs=4386707a4e2b20e5 body=71ecd41a1ec87fe2 DO NOT EDIT: change configs and rerun
 // Source: ops/ro-stack/world-tree-services/services/*.json. Edit configs, then run
 // node scripts/world-tree-service-gen.mjs (dry-run) and --execute.
 const deepFreeze = v => { if (v && typeof v === 'object') { Object.values(v).forEach(deepFreeze); Object.freeze(v); } return v; };
-export const WORLD_TREE_REGISTRY = Object.freeze({generator: 'world-tree-service-gen@1', template: 'priced-command-service@1', inputs: 'd1324e5aa7c03458', profile: 'production'});
-export const WORLD_TREE_LEGACY_KINDS = Object.freeze(["CARD_SYNTHESIS","KAFRA","MERCHANT","REFINE"]);
+export const WORLD_TREE_REGISTRY = Object.freeze({generator: 'world-tree-service-gen@1', template: 'priced-command-service@1', inputs: '4386707a4e2b20e5', profile: 'production'});
+export const WORLD_TREE_LEGACY_KINDS = Object.freeze(["CARD_SYNTHESIS","JOB_CHANGE","KAFRA","MERCHANT","REFINE"]);
 export const WORLD_TREE_SERVICES = deepFreeze([]);
 export const WORLD_TREE_HANDLERS = Object.freeze({});
 export const WORLD_TREE_ENTRY_KINDS = Object.freeze(WORLD_TREE_SERVICES.filter(s => s.availability === 'OPEN' &&

@@ -1,5 +1,21 @@
 # 目前狀態
 
+## 2026-10-03 G8L-108 轉職功能來源交接點，UI 待切模型
+
+以已接受的 G107 Web `999819fd` 與 Native `10572b3f` 為基線，精確移植
+Hub 同圖直接服務、750ms 持久化入口冷卻與保留總逾時的有界 250ms 輪詢。
+新增單一 `G8L_HubJobChange`、Native 規則表與 `pc_jobchange` adapter，
+Web 僅傳送選擇與讀取 Native 選項、收據和職業讀回。保留 G107 產生器、
+共用服務 core、Skill、舊 Quest source 及 G104 Card Synthesis 准入缺口。
+159 項 Web component 檢查、36 項 Native 轉職、85 項入口、58 項 C++ 准入
+與 56 項記憶體 SQL 條件檢查通過；兩個實際 Native translation unit 語法檢查通過。
+一轉與二轉的 Base／Job 正式數值尚未提供，表格保持未啟用。
+依使用者要求停在 UI 實作前；HTML／CSS／app.js 未變更，三個產生器 UI block 待處理。
+現行偵錯登記表因兩支工具未 tracked 而 FAIL，Card pool 原始 bytes/provenance
+雜湊差異保持 OPEN。未執行 live gameplay、Browser、完整 binary link 或 Production。
+完整交接與續作條件見 `docs/project-control/g8l108-direct-job-functional-checkpoint.md`。
+
+
 ## 2026-09-30 G8L-95 遊戲內玻璃 UI 來源候選，部署准入阻擋
 
 依正式站 live-canonical `86430f46` 精確整合已核准預覽，正式化六個前端檔案，

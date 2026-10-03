@@ -65,7 +65,7 @@ function database() {
     if (query.startsWith('SELECT GREATEST(1,CEIL')) {
       assert.match(query, /CURRENT_TIMESTAMP\(3\)/);
       assert.match(query, /GREATEST\(c.requested_at,COALESCE\(c.accepted_at,c.requested_at\)\)/);
-      assert.match(query, /INTERVAL 8000000 MICROSECOND/);
+      assert.match(query, /INTERVAL 750000 MICROSECOND/);
       assert.match(query, /ORDER BY .* DESC LIMIT 1;/);
       const latest = Math.max(-Infinity, ...relevant.map(r => Math.max(r.requestedAt, r.acceptedAt ?? r.requestedAt)));
       return latest + ENTRY_COOLDOWN_MS > db.time ? String(Math.ceil((latest + ENTRY_COOLDOWN_MS - db.time) / 1000)) : '';
@@ -180,10 +180,10 @@ test('restart + reconnect retains cooldown, pending guard, and original confirme
   assert.equal(db.inserts, 1);
 });
 
-test('trusted later accepted_at is conservative: 7999ms blocks and exact 8000ms permits new service', async () => {
+test('trusted later accepted_at is conservative: 749ms blocks and exact 750ms permits new service', async () => {
   const db = database(); await dashboard(db).post(intent());
   db.time += 2000; db.finish();
-  db.time += 7999;
+  db.time += 749;
   const f = dashboard(db);
   const denied = await f.post(intent(2, 'REFINE', 21));
   assert.equal(denied.statusCode, 429);
@@ -208,7 +208,7 @@ test('requested_at protects rejected/unaccepted commands across restart; client 
   const f = dashboard(db);
   assert.equal((await f.post(intent(2, 'KAFRA'))).body.error, 'SERVICE_ENTRY_COOLDOWN');
   assert.equal((await f.post({ ...intent(3), requested_at: 0 })).statusCode, 422);
-  db.time += 8000;
+  db.time += 750;
   assert.equal((await f.post(intent(4, 'REFINE'))).statusCode, 202);
 });
 
@@ -288,7 +288,7 @@ test('state capacity is bounded, expires safely, and never evicts an active oper
   f.db.owners.set(8, { ...f.db.owners.get(7), accountId: 4 });
   await f.post(intent());
   assert.equal((await f.post(intent(2), { accountId: 4, characterId: 8 })).body.error, 'SERVICE_ENTRY_CAPACITY');
-  f.db.time += 8000;
+  f.db.time += 750;
   assert.equal((await f.post(intent(2), { accountId: 4, characterId: 8 })).statusCode, 202);
   const g = dashboard(database(), { maxAccounts: 1 }); g.db.gate = deferred();
   const active = g.queueOwnershipCommand(account, 7, intent());
@@ -310,9 +310,9 @@ test('same-ID waiting callers stay bounded across multiple request windows', asy
   const f = dashboard(database(), { requestsPerWindow: 2 }); f.db.gate = deferred();
   const first = f.queueOwnershipCommand(account, 7, intent());
   const a = f.queueOwnershipCommand(account, 7, intent());
-  f.db.time += 8000;
+  f.db.time += 750;
   const b = f.queueOwnershipCommand(account, 7, intent());
-  f.db.time += 8000;
+  f.db.time += 750;
   await assert.rejects(f.queueOwnershipCommand(account, 7, intent()), { statusCode: 429, message: 'SERVICE_ENTRY_BUSY' });
   f.db.gate.resolve(); await Promise.all([first, a, b]); assert.equal(f.db.inserts, 1);
 });

@@ -1,7 +1,7 @@
 // SERVICE_ENTER_V1: Native chooses the destination and owns travel/readiness.
 import {WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 // Generated World Tree kinds are only the OPEN services with a READY handler.
-export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', ...WORLD_TREE_ENTRY_KINDS]);
+export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE', ...WORLD_TREE_ENTRY_KINDS]);
 export const SERVICE_HUB_MAP = 'g8l_hub';
 // Presentation hint only. The submitted intent never contains a destination.
 export function serviceEntryPresentation(controller, charId) {
@@ -25,8 +25,11 @@ export function parseServiceEntryReceipt(r) {
   if (!r || r.operation !== 'SERVICE_ENTER' || r.status !== 'CONFIRMED' || !uuid(r.commandId) ||
       !SERVICE_KINDS.includes(r.serviceKind) || typeof r.npcName !== 'string' || !r.npcName ||
       !/^[a-z0-9_]{1,31}$/.test(r.targetMap) || !int(r.x) || !int(r.y) || r.x > 32767 || r.y > 32767 ||
-      !['TELEPORT','WALK_FALLBACK','ALREADY_NEAR'].includes(r.travelMode) || r.ready !== true ||
+      !['TELEPORT','WALK_FALLBACK','ALREADY_NEAR','HUB_DIRECT'].includes(r.travelMode) || r.ready !== true ||
       !int(r.resultingRevision, 1)) return null;
+  if (r.travelMode === 'HUB_DIRECT' && (r.entryMode !== 'SAME_MAP' ||
+      r.originMap !== SERVICE_HUB_MAP || r.targetMap !== SERVICE_HUB_MAP)) return null;
+  if (r.serviceKind === 'JOB_CHANGE' && r.npcName !== 'G8L_HubJobChange') return null;
   if (r.entryMode !== undefined &&
       (!['SAME_MAP','CROSS_MAP'].includes(r.entryMode) || r.targetMap !== SERVICE_HUB_MAP ||
        !/^[a-z0-9_]{1,31}$/.test(r.originMap) ||
@@ -50,7 +53,7 @@ export function serviceEntryReady(command, snapshot, intent, controller) {
       controller.revision !== snapshot.revision || live?.revision !== snapshot.revision ||
       live.fresh !== true || live.resident !== true || live.map !== r.targetMap) return false;
   const services = r.serviceKind === 'MERCHANT' ? snapshot.shops :
-    r.serviceKind === 'REFINE' || r.serviceKind === 'CARD_SYNTHESIS' ||
+    r.serviceKind === 'REFINE' || r.serviceKind === 'CARD_SYNTHESIS' || r.serviceKind === 'JOB_CHANGE' ||
     WORLD_TREE_ENTRY_KINDS.includes(r.serviceKind) ? snapshot.services : [snapshot.service];
   return Array.isArray(services) && services.some(s => r.serviceKind === 'KAFRA'
     ? s?.npc === r.npcName && s.map === r.targetMap

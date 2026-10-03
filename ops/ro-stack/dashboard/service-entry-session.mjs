@@ -79,7 +79,8 @@ export class ServiceEntrySession {
           throw error;
         }
       }
-      for (let attempt = 0; attempt < this.attempts && current(); attempt++) {
+      const localPolling = presentation === 'LOCAL' && this.attempts > 0;
+      for (let attempt = 0; attempt < this.attempts + (localPolling ? 3 : 0) && current(); attempt++) {
         if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         let result;
         const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
@@ -127,7 +128,7 @@ export class ServiceEntrySession {
             }
           }
         } else if (!['QUEUED','ACCEPTED'].includes(command.status)) throw Error('SERVICE_STATUS_UNKNOWN');
-        this.emit('WAITING_ARRIVAL'); await this.wait(1000);
+        this.emit('WAITING_ARRIVAL'); await this.wait(localPolling && attempt < 4 ? 250 : 1000);
       }
       if (current()) {
         // A terminal operation is safe to replace on an explicit retry. Never
