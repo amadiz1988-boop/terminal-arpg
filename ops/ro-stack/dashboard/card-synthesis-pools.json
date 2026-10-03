@@ -1,11 +1,15 @@
 {
- "schema": "ghost-island-card-synthesis-pools/1",
+ "schema": "ghost-island-card-synthesis-pools/2",
  "tool": "card-economy/1",
- "selection": "Equal chance among the pool's open cards; inputs may mix any open cards of the same pool; outputs may repeat inputs.",
+ "selection": "Each result first rolls the pool's upgrade chance (NORMAL 10% to BOSS, BOSS 5% to MVP), then draws with equal chance among the output pool's open cards; inputs may mix any open cards of the same pool; outputs may repeat inputs.",
  "pools": {
   "NORMAL": {
    "inputCount": 5,
    "zenyCost": 10000,
+   "upgrade": {
+    "targetPool": "BOSS",
+    "chanceBasisPoints": 1000
+   },
    "cards": [
     4001,
     4002,
@@ -604,6 +608,10 @@
   "BOSS": {
    "inputCount": 3,
    "zenyCost": 100000,
+   "upgrade": {
+    "targetPool": "MVP",
+    "chanceBasisPoints": 500
+   },
    "cards": [
     4047,
     4054,

@@ -26,10 +26,10 @@ export class CardSynthesisController {
       await this.checkResult();
     } else { this.selection = null; this.emit('IDLE'); }
   }
-  select(pool, lines, service) {
+  select(pool, lines, service, batchCount = 1) {
     if (this.busy || this.pending) return false;
     this.selection = null;
-    this.selection = cardSynthesisPayload(this.snapshot, pool, lines, service, this.newId());
+    this.selection = cardSynthesisPayload(this.snapshot, pool, lines, service, this.newId(), batchCount);
     this.emit('READY'); return true;
   }
   async submit() {
@@ -41,7 +41,7 @@ export class CardSynthesisController {
       await this.read();
       if (!this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0)) throw Error('CARD_SYNTHESIS_SELECTION_STALE');
       // Fresh authority must still admit the exact same intent (same command id).
-      const fresh = cardSynthesisPayload(this.snapshot, intent.pool, intent.inputs, this.snapshot.services[0], intent.commandId);
+      const fresh = cardSynthesisPayload(this.snapshot, intent.pool, intent.inputs, this.snapshot.services[0], intent.commandId, intent.batchCount);
       if (JSON.stringify(fresh) !== JSON.stringify(intent)) throw Error('CARD_SYNTHESIS_SELECTION_STALE');
       this.pending = {...intent, charId: this.snapshot.charId, accountId: this.snapshot.accountId};
       this.storage.setItem(key(this.pending.charId), JSON.stringify(this.pending));

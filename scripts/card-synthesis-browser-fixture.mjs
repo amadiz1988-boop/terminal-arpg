@@ -12,6 +12,15 @@ const csv = process.env.CARD_CLASSIFICATION_CSV;
 const names = {};
 if (csv && existsSync(csv)) for (const line of readFileSync(csv, 'utf8').split(/\r?\n/).slice(1)) { const [id, , name] = line.split(','); if (id) names[id] = name; }
 const N = catalog.pools.NORMAL.cards, B = catalog.pools.BOSS.cards, M = catalog.pools.MVP.cards;
+// Optional local original-client art (private, never committed): RO_CLIENT_PUBLIC points at a public/ dir
+// holding /ro/client/items/*.png; the verified index decides which cards have card-art.
+const clientPublic = process.env.RO_CLIENT_PUBLIC;
+const assets = {};
+if (clientPublic && existsSync(clientPublic)) {
+  const idx = JSON.parse(readFileSync(resolve(import.meta.dirname, '../docs/ro-asset-index/items.json'), 'utf8'));
+  for (const e of idx.entries) if (catalog.poolOf.has(e.itemId) && e.icon?.assetRole === 'card-art' && e.icon.verified && existsSync(resolve(clientPublic, '.' + e.icon.webPath)))
+    assets[e.itemId] = {name: e.zhHantName, asset: {assetRole: 'card-art', verified: true, webPath: e.icon.webPath}};
+}
 let mode = 'SUCCESS', postCount = 0, hold = false, world;
 const reset = () => {
   world = {revision: 30, generation: 5, zeny: 600000, map: 'g8l_hub', inventory: [
@@ -19,8 +28,10 @@ const reset = () => {
     {inventoryIndex: 2, itemId: N[2], amount: 1, equipMask: 0}, {inventoryIndex: 3, itemId: B[0], amount: 3, equipMask: 0},
     {inventoryIndex: 4, itemId: M[0], amount: 2, equipMask: 0}, {inventoryIndex: 5, itemId: N[0], amount: 1, equipMask: 4},
     {inventoryIndex: 6, itemId: 501, amount: 20, equipMask: 0},
-    {inventoryIndex: 7, itemId: N[3], amount: 5, equipMask: 0, bound: 2}, {inventoryIndex: 8, itemId: N[4], amount: 5, equipMask: 0, expire: 1767225600}]};
+    {inventoryIndex: 7, itemId: N[3], amount: 5, equipMask: 0, bound: 2}, {inventoryIndex: 8, itemId: N[4], amount: 5, equipMask: 0, expire: 1767225600},
+    {inventoryIndex: 9, itemId: N[5], amount: 40, equipMask: 0}, {inventoryIndex: 10, itemId: B[1], amount: 12, equipMask: 0}]};
   if (mode === 'POOR') world.zeny = 5000;
+  if (mode === 'UPGRADE' || mode === 'SUCCESS') world.zeny = 3000000;
   commands.clear(); postCount = 0; hold = false;
 };
 const commands = new Map(); reset();
@@ -31,15 +42,23 @@ const snapshot = () => cardSynthesisSnapshot({charId: 7, accountId: 2, maxAgeMs:
     inventory: world.inventory.map(({bound = 0, expire = 0, ...r}) => ({...r, inventoryGeneration: world.generation,
       itemIdentity: {itemId: r.itemId, bound, expireTime: expire, equip: r.equipMask}}))}});
 const commit = (c) => {
-  const p = c.intent, pool = catalog.pools[p.pool], result = pool.cards[randomInt(pool.cards.length)];
+  // Fixture stand-in for Native: same upgrade-then-equal-chance shape; UPGRADE mode forces every roll.
+  const p = c.intent, pool = catalog.pools[p.pool], batch = p.batchCount;
+  const results = Array.from({length: batch}, () => {
+    const upgraded = !!pool.upgrade && (mode === 'UPGRADE' || randomInt(10000) < pool.upgrade.chanceBasisPoints);
+    const out = catalog.pools[upgraded ? pool.upgrade.targetPool : p.pool];
+    return {itemId: out.cards[randomInt(out.cards.length)], pool: out.name, upgraded};
+  });
   for (const l of p.inputs) { const row = world.inventory.find(r => r.inventoryIndex === l.inventoryIndex); row.amount -= l.quantity; }
   world.inventory = world.inventory.filter(r => r.amount > 0);
-  const stack = world.inventory.find(r => r.itemId === result && r.equipMask === 0);
-  if (stack) stack.amount += 1; else world.inventory.push({inventoryIndex: Math.max(...world.inventory.map(r => r.inventoryIndex)) + 1, itemId: result, amount: 1, equipMask: 0});
-  const before = world.zeny; world.zeny -= pool.zenyCost; const genBefore = world.generation; world.generation += 1; world.revision += 1;
+  for (const {itemId} of results) {
+    const stack = world.inventory.find(r => r.itemId === itemId && r.equipMask === 0);
+    if (stack) stack.amount += 1; else world.inventory.push({inventoryIndex: Math.max(...world.inventory.map(r => r.inventoryIndex)) + 1, itemId, amount: 1, equipMask: 0});
+  }
+  const before = world.zeny; world.zeny -= pool.zenyCost * batch; const genBefore = world.generation; world.generation += 1; world.revision += 1;
   c.receipt = {commandId: p.commandId, npcName: p.npcName, targetMap: p.targetMap, operation: 'CARD_SYNTHESIS', pool: p.pool,
-    inputCount: pool.inputCount, inputs: p.inputs, selection: 'EQUAL_CHANCE', poolSize: pool.poolSize, resultItemId: result,
-    zenyCost: pool.zenyCost, zenyBefore: before, zenyAfter: world.zeny, inventoryGenerationBefore: genBefore,
+    batchCount: batch, inputCount: pool.inputCount * batch, inputs: p.inputs, selection: 'EQUAL_CHANCE', poolSize: pool.poolSize,
+    upgrade: pool.upgrade, results, zenyCost: pool.zenyCost * batch, zenyBefore: before, zenyAfter: world.zeny, inventoryGenerationBefore: genBefore,
     inventoryGenerationAfter: world.generation, resultingRevision: world.revision, status: 'CONFIRMED'};
   c.status = 'CONFIRMED'; c.resultingRevision = world.revision;
 };
@@ -50,9 +69,9 @@ const page = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta na
 ${styles}
 <style>body{display:block;margin:0;padding:12px}main{max-width:900px;margin:auto}main>p,#metrics{color:#f4e8c9}.fixture-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}#host{position:relative;min-height:560px}</style>
 <main><p>隔離畫面驗收，無真實交易</p><div class="fixture-controls">
-<button data-mode="SUCCESS">SUCCESS</button><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="REJECT_ZENY">REJECT ZENY_INSUFFICIENT</button><button data-mode="POOR">LOW ZENY</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button></div>
+<button data-mode="SUCCESS">SUCCESS</button><button data-mode="UPGRADE">FORCE UPGRADE</button><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="REJECT_ZENY">REJECT ZENY_INSUFFICIENT</button><button data-mode="POOR">LOW ZENY</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button></div>
 <output id="metrics">POST 0</output><div id="host" class="service-entry-host"></div>
-<script>window.__names=${JSON.stringify(names)};window.roAssetResolver={resolveItemAsset:r=>({name:window.__names[r.itemId]||('物品 #'+r.itemId)})};</script>
+<script>window.__names=${JSON.stringify(names)};window.__assets=${JSON.stringify(assets)};window.roAssetResolver={resolveItemAsset:r=>({name:window.__assets[r.itemId]?.name||window.__names[r.itemId]||('物品 #'+r.itemId),asset:window.__assets[r.itemId]?.asset||null})};</script>
 <script type="module">
 import {cardSynthesisSurface} from '/card-synthesis-ui.mjs';
 import {CardSynthesisController} from '/card-synthesis-session.mjs';
@@ -71,7 +90,7 @@ const server = createServer(async (req, res) => { try {
   if (path === '/real-index') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(await readFile(resolve(root, 'index.html'))); return; }
   if (path.startsWith('/fixture/') && req.method === 'POST') {
     const flag = path.split('/').pop();
-    if (['SUCCESS', 'REJECT', 'REJECT_ZENY', 'POOR', 'UNKNOWN'].includes(flag)) { mode = flag; reset(); }
+    if (['SUCCESS', 'UPGRADE', 'REJECT', 'REJECT_ZENY', 'POOR', 'UNKNOWN'].includes(flag)) { mode = flag; reset(); }
     if (flag === 'hold') hold = true; if (flag === 'release') hold = false;
     json(res, 200, {mode}); return;
   }
@@ -87,7 +106,7 @@ const server = createServer(async (req, res) => { try {
   if (path.startsWith('/api/ro/agents/7/ownership/commands/')) {
     const c = commands.get(path.split('/').pop()); if (!c) { json(res, 404, {error: 'command_not_found'}); return; }
     if (!hold && ++c.polls >= 3 && c.status === 'ACCEPTED') {
-      if (mode === 'SUCCESS') commit(c);
+      if (mode === 'SUCCESS' || mode === 'UPGRADE') commit(c);
       else if (mode === 'REJECT') { c.status = 'REJECTED'; c.reasonCode = 'INVENTORY_FULL'; }
       else if (mode === 'REJECT_ZENY') { c.status = 'REJECTED'; c.reasonCode = 'ZENY_INSUFFICIENT'; }
       else c.reasonCode = 'CARD_SYNTHESIS_RESULT_UNKNOWN';
@@ -95,6 +114,10 @@ const server = createServer(async (req, res) => { try {
     const {intent, polls, ...view} = c; json(res, 200, {command: view}); return;
   }
   const file = normalize(resolve(root, '.' + decodeURIComponent(path)));
+  if (clientPublic && path.startsWith('/ro/client/items/') && extname(path) === '.png') {
+    const art = normalize(resolve(clientPublic, '.' + decodeURIComponent(path)));
+    if (art.startsWith(resolve(clientPublic) + sep) && existsSync(art)) { res.writeHead(200, {'Content-Type': 'image/png'}); res.end(await readFile(art)); return; }
+  }
   if (file.startsWith(root + sep) && ['.mjs', '.js', '.css'].includes(extname(file)) && existsSync(file)) {
     res.writeHead(200, {'Content-Type': extname(file) === '.css' ? 'text/css' : 'text/javascript'}); res.end(await readFile(file)); return;
   }
