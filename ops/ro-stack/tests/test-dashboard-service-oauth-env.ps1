@@ -1,11 +1,12 @@
 [CmdletBinding()]
-param()
+param([string]$LauncherPath=(Join-Path $PSScriptRoot '..\dashboard-service.ps1'))
 $ErrorActionPreference='Stop'
 $oauthKeys=@('GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI','DISCORD_CLIENT_ID','DISCORD_CLIENT_SECRET','DISCORD_REDIRECT_URI')
 foreach($key in $oauthKeys){if(Test-Path "Env:$key"){throw 'TEST_REQUIRES_OAUTH_FREE_PROCESS'}}
 $otherKeys=@('RO_DASHBOARD_HOST','PA_NATIVE_SUPPLY_POLICY_ENABLED','RO_M1_ACCEPTANCE_FIXTURE_ENABLED','OAUTH_UNKNOWN_KEY')
 $original=@{};$originalPresence=@{};foreach($key in $otherKeys){$original[$key]=[Environment]::GetEnvironmentVariable($key,'Process');$originalPresence[$key]=Microsoft.PowerShell.Management\Test-Path -LiteralPath ('Env:'+$key)}
-$source=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\dashboard-service.ps1'))
+if([string]::IsNullOrWhiteSpace($LauncherPath) -or -not [IO.File]::Exists($LauncherPath)){throw 'AUTHORIZED_LAUNCHER_PATH_MISSING'}
+$source=[IO.File]::ReadAllText($LauncherPath)
 $tokens=$null;$errors=$null;[void][Management.Automation.Language.Parser]::ParseInput($source,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'LAUNCHER_PARSE_FAILED'}
 $start=$source.IndexOf('$previousHost=');$end=$source.IndexOf('@{pid=$process.Id;')
