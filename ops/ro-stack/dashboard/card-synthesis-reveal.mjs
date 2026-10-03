@@ -81,7 +81,10 @@ function cardNode(itemId, pool, urgent = false) {
   const view = cardArt(itemId), card = el('div', 'csr-card csr-card-plain');
   card.dataset.pool = pool; card.dataset.itemId = String(itemId);
   const icon = el('span', 'csr-card-icon');
-  if (view.icon) { const img = el('img'); img.src = view.icon; img.alt = ''; icon.append(img); }
+  if (view.icon) {
+    const img = el('img'); img.alt = ''; img.onerror = () => img.remove();
+    img.src = view.icon; icon.append(img);
+  }
   card.append(icon, el('span', 'csr-card-name', view.name));
   paintArt(card, view, '', urgent);
   return card;
@@ -197,7 +200,10 @@ export class CardSynthesisReveal {
       drift.style.animationDelay = `${1200 + k * 340}ms`; smoke.append(drift);
     }
     const card = el('div', 'csr-show-card csr-show-plain');
-    if (view.icon) { const img = el('img', 'csr-show-icon'); img.src = view.icon; img.alt = ''; card.append(img); }
+    if (view.icon) {
+      const img = el('img', 'csr-show-icon'); img.alt = ''; img.onerror = () => img.remove();
+      img.src = view.icon; card.append(img);
+    }
     card.append(el('span', 'csr-show-plain-name', view.name));
     paintArt(card, view, '', true); // the result art was requested at confirmation; swap in place if still decoding
     const halo = el('div', 'csr-show-halo');
