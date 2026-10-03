@@ -37,17 +37,26 @@ try {
     const shot = name => page.screenshot({path: path.join(output, `${w}-${name}.png`), fullPage: true});
     const noOverflow = async label => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow ' + label);
     const film = () => page.evaluate(() => document.body.classList.contains('service-entry-film-active') || document.querySelector('.service-entry-cinematic')?.hidden === false);
-    // Auto-focus: the selected function panel settles at the top of the viewport without player scrolling.
+    // Auto-focus: the selected panel rests right above the nav bar (desktop: viewport bottom), keeping the
+    // content above it visible; a panel taller than the room keeps its title in view instead.
     const focused = async id => {
-      let top = NaN, atEnd = false, vh = 0;
-      for (let i = 0; i < 30; i++) {
-        ({top, atEnd, vh} = await page.locator('#' + id).evaluate(e => ({top: Math.round(e.getBoundingClientRect().top),
-          atEnd: scrollY >= document.documentElement.scrollHeight - innerHeight - 1, vh: innerHeight})));
-        // A short page cannot scroll further; the panel is then already fully in view.
-        if (top >= 0 && (top <= 24 || (atEnd && top < vh * 0.7))) return;
+      let m = null; const innerW = w;
+      for (let i = 0; i < 40; i++) {
+        m = await page.locator('#' + id).evaluate(e => {
+          const r = e.getBoundingClientRect(), bar = document.querySelector('#game .tabs');
+          const navTop = innerWidth <= 720 ? bar.getBoundingClientRect().top : innerHeight;
+          return {top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), navTop: Math.round(navTop),
+            atEnd: scrollY >= document.documentElement.scrollHeight - innerHeight - 1, atStart: scrollY <= 0};
+        });
+        const fits = m.h <= m.navTop - 16;
+        const resting = m.bottom <= m.navTop + 1 && m.bottom >= m.navTop - 32;
+        const titleKept = !fits && m.top >= 0 && m.top <= 24;
+        // A page shorter than the screen cannot scroll further; the panel then rests where it is, fully visible.
+        const shortPage = (m.atStart || m.atEnd) && m.top >= 0 && m.bottom <= m.navTop + 1;
+        if (resting || titleKept || shortPage) return m;
         await page.waitForTimeout(100);
       }
-      assert.fail(`${id} not focused, top=${top} atEnd=${atEnd}`);
+      assert.fail(id + ' not focused ' + JSON.stringify(m));
     };
     // Center targets first so the fixed mobile nav never covers them (a player scrolls the same way).
     const tap = async locator => { await locator.evaluate(e => e.scrollIntoView({block: 'center'})); await locator.click(); };
@@ -107,7 +116,8 @@ try {
       }
       step('any function tab, from the bar or 更多, scrolls its panel to the top');
       await worldTree();
-      await focused('quests');
+      const wt = await focused('quests');
+      if (w < 720) { assert.ok(wt.top > 120, 'chat stays visible above World Tree'); await shot('world-tree-focused'); }
       const labels = await page.locator('.world-tree-portal > button b').allTextContents();
       assert.deepEqual(labels, ['商人', '倉庫', '精煉', '卡片合成', '轉職']);
       assert.equal(await page.locator('#quests .legacy-retired').isVisible(), false);

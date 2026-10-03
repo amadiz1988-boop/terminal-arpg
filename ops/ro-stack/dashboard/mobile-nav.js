@@ -2,13 +2,32 @@
   const game = document.querySelector('#game');
   const tabs = game?.querySelector('.tabs');
   if (!tabs || tabs.querySelector('.nav-more-button')) return;
-  // G8L-108: a selected function page is brought to the top so the player never scrolls to find it.
-  const focusPanel = id => {
-    const panel = document.getElementById(id);
-    if (!panel || !panel.classList.contains('active')) return;
+  // G8L-108: a selected function page rests directly above the nav bar, so the player can tap it
+  // at once while the chat above stays visible. A page taller than the room keeps its title in view.
+  // Late-mounting service windows are re-aligned until the player scrolls on their own.
+  const GAP = 8;
+  let follow = null;
+  const stopFollow = () => { follow?.observer.disconnect(); clearTimeout(follow?.timer); follow = null; };
+  const align = (panel, smooth) => {
+    if (!panel.classList.contains('active')) return;
+    const navTop = mobile.matches ? tabs.getBoundingClientRect().top : innerHeight;
+    const r = panel.getBoundingClientRect();
+    const delta = r.height <= navTop - GAP * 2 ? r.bottom - (navTop - GAP) : r.top - GAP;
+    if (Math.abs(delta) < 2) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    panel.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    scrollBy({ top: delta, behavior: smooth && !reduce ? 'smooth' : 'auto' });
   };
+  const focusPanel = id => {
+    stopFollow();
+    const panel = document.getElementById(id);
+    if (!panel || id === 'hunt' || !panel.classList.contains('active')) return;
+    align(panel, true);
+    let initial = true; // observe() reports the current size once; only real size changes re-align
+    const observer = new ResizeObserver(() => { if (initial) { initial = false; return; } align(panel, false); });
+    observer.observe(panel);
+    follow = { observer, timer: setTimeout(stopFollow, 4000) };
+  };
+  for (const type of ['touchstart', 'wheel', 'keydown']) addEventListener(type, stopFollow, { passive: true });
   // World Tree services open their own panel; keep the World Tree slot selected.
   document.addEventListener('click', e => {
     const target = e.target.closest?.('[data-tab]');

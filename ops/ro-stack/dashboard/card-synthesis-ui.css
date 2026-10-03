@@ -13,9 +13,13 @@
 .card-synthesis-pool span { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
 .card-synthesis-window { overflow-y: auto !important; overscroll-behavior: contain; }
 .card-synthesis-holdings { flex: 0 0 auto; min-height: 88px; }
-/* Like Merchant/Refine on mobile: start at the top of the focused service area, full height. */
+/* Mobile: once mounted, the service area is exactly the window, so it can sit right above the nav bar. */
 @media (max-width: 720px) {
-  .card-synthesis-scene .town-service-window.card-synthesis-window { top: 8px; bottom: auto; max-height: calc(100% - 16px); }
+  #game #card_synthesis .service-entry-host:has(.card-synthesis-scene) { height: auto; overflow: visible; }
+  #game #card_synthesis .service-entry-host:has(.card-synthesis-scene) .town-service-surface,
+  #game #card_synthesis .card-synthesis-scene { position: relative; inset: auto; height: auto; overflow: visible; }
+  #game #card_synthesis .card-synthesis-scene .town-service-window.card-synthesis-window {
+    position: relative; top: auto; left: auto; bottom: auto; width: 100%; max-width: none; max-height: none; }
 }
 .card-synthesis-tier-badge { padding: 1px 6px; border-radius: 3px; background: var(--tier); color: #fff; font-size: 12px; }
 .card-synthesis-tier { margin: 8px 10px 0; padding: 4px 8px; border-left: 4px solid var(--tier); background: color-mix(in srgb, var(--tier) 12%, transparent); font-weight: 700; font-size: 13px; }

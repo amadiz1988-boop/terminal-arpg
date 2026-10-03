@@ -1,7 +1,5 @@
 /* Approved mobile floating glass navigation. */
 #game .nav-ico, #game .nav-more-button, .nav-backdrop { display: none; }
-/* G8L-108: auto-focused function pages keep a small gap above their title bar. */
-#game > .panel { scroll-margin-top: 8px; }
 @media (max-width: 720px) {
   body.nav-sheet-mode #game { padding-bottom: 96px !important; }
   body.nav-sheet-mode #game .tabs {
@@ -19,8 +17,6 @@
   body.nav-sheet-mode #game .tabs > button[data-nav-order="1"] { order: 1; }
   body.nav-sheet-mode #game .tabs > button[data-nav-order="2"] { order: 2; }
   body.nav-sheet-mode #game .tabs > button[data-nav-order="3"] { order: 3; }
-  /* The active function page is at least one screen tall, so auto-focus can bring its title to the top. */
-  body.nav-sheet-mode #game > .panel.active { min-height: calc(100dvh - 24px); align-content: start; }
   body.nav-sheet-mode #game .tabs > button {
     display: flex !important;
     flex-direction: column;

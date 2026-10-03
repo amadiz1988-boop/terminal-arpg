@@ -13,8 +13,8 @@ QUEST_TAB_REMOVED = YES; player-facing quest log retired, legacy DOM retained hi
 WORLD_TREE_TAB = G95 Quest slot renamed 世界樹; PC final IA: 9 top-level destinations, World Tree is the single service entry
 MOBILE_NAV_CACHE_VERSION = /mobile-nav.js?v=g108-v1 (only changed JS asset bumped)
 MOBILE_BAR_ORDER = 掛機 / 世界樹 / 道具 / 裝備 / 更多 (user decision 2026-10-03); desktop order unchanged
-AUTO_FOCUS = any nav or World Tree service tap scrolls the active panel title to the top (smooth; reduced-motion instant)
-ASSET_VERSIONS = mobile-nav.js g108-v2, mobile-nav.css g108-v1, world-tree-portal.css g108-v2, card-synthesis-ui.css card-synthesis-g108-v2, job-change-ui.css g108-v2
+AUTO_FOCUS = any nav or World Tree service tap docks the panel bottom just above the nav bar, chat stays visible above; taller panels keep their title in view; 掛機 is not moved; short pages stay in place without padding
+ASSET_VERSIONS = mobile-nav.js g108-v4, mobile-nav.css g108-v2, world-tree-portal.css g108-v2, card-synthesis-ui.css card-synthesis-g108-v3, job-change-ui.css g108-v3
 WORLD_TREE_SERVICES = 商人 / 倉庫 / 精煉 / 卡片合成 / 轉職 in portal; generated template block moved into portal
 JOB_CHANGE_UI = current job, Base Lv, Job Lv; legal Native branches only; one confirmation
 ELIGIBILITY_UI = Native thresholds; Browser computes no eligibility
