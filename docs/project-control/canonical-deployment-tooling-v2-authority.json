@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "b87bcb138b8c2530a17a191411299b4e4b466705",
+  "tooling_sha": "116d09c9af134d2eea957b5ab41a137b793d3806",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -11,9 +11,9 @@
       "status": "ACTIVE",
       "release_id": "G104_MONITOR_20261002T180855Z_f4659c26",
       "owner_task_id": "01a0f2d0-b064-7d80-84af-652b5745893f",
-      "manifest_digest": "220615FC3B6D68B7536B4BF62A44848A5714471C691FB92A5022F914C6D79A36",
-      "executor_fingerprint": "476BC6917D4296E08465BA020F2E287BBC30A13717DA7B4E90837DB4FB743010",
-      "executor_sha": "b87bcb138b8c2530a17a191411299b4e4b466705",
+      "manifest_digest": "8ADCB85AD3840E0DB738BFD65EF504BD5939FE49A89731D992B000D27A0DB3B1",
+      "executor_fingerprint": "054AF1C3521E869A9301C66AE17C2358845E3872DC8632E9F44A1683A54C8971",
+      "executor_sha": "116d09c9af134d2eea957b5ab41a137b793d3806",
       "product_version": "G104_MONITOR_20261002T180855Z_f4659c26",
       "workline_id": "G8L-104",
       "product_scope": {
