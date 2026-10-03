@@ -51,7 +51,7 @@ try {
   $taskGpgArgs = @('--no-options','--homedir',$taskKeyHome,'--batch','--no-auto-key-retrieve','--no-autostart')
   $taskKeyInfo = & $taskGpg @taskGpgArgs --with-colons --fixed-list-mode --fingerprint --fingerprint --show-keys (Join-Path $taskRoot 'key.asc') 2>&1
   if ($LASTEXITCODE -ne 0) { throw 'KEY_READ_FAILED' }
-  $taskPrimaries = @(); $taskKeyKind = $null; $taskKeyValidity = $null; $taskAllowedSigners = @()
+  $taskKeyKind = $null; $taskKeyValidity = $null; $taskAllowedSigners = @(); $taskParentPrimary = $null
   foreach ($taskLine in $taskKeyInfo) {
     $taskFields = ([string]$taskLine).Split(':')
     if ($taskFields[0] -in @('pub','sub')) {
@@ -61,16 +61,21 @@ try {
     } elseif ($taskFields[0] -eq 'fpr') {
       if ($taskFields[9] -notmatch '^[A-F0-9]{40}$') { throw 'KEY_FINGERPRINT_INVALID' }
       $taskReport.keyFingerprints += $taskFields[9]
-      $taskReport.keyCandidates += [ordered]@{ kind=$taskKeyKind; validity=$taskKeyValidity; fingerprint=$taskFields[9]; createdEpoch=$taskCreated; expiresEpoch=$taskExpires }
-      if ($taskKeyValidity -notin @('r','e')) { $taskAllowedSigners += $taskFields[9] }
-      if ($taskKeyKind -eq 'pub') { $taskPrimaries += $taskFields[9] }
+      if ($taskKeyKind -eq 'pub') { $taskParentPrimary = $taskFields[9] }
+      if (-not $taskKeyKind -or -not $taskParentPrimary) { throw 'KEY_SUBTREE_INVALID' }
+      $taskReport.keyCandidates += [ordered]@{ kind=$taskKeyKind; validity=$taskKeyValidity; fingerprint=$taskFields[9]; primaryFingerprint=$taskParentPrimary; createdEpoch=$taskCreated; expiresEpoch=$taskExpires }
       $taskKeyKind = $null
     }
   }
-  $taskCurrentPrimary = @($taskReport.keyCandidates | Where-Object { $_.kind -eq 'pub' -and $_.validity -notin @('r','e') })
-  # Official keyblock includes a revoked historical primary. Record every candidate;
-  # only the unique current pinned primary can authorize the final VALIDSIG.
-  if ($taskCurrentPrimary.Count -ne 1 -or $taskCurrentPrimary[0].fingerprint -ne $taskFingerprint) { throw 'CURRENT_PRIMARY_KEY_MISMATCH' }
+  $taskPinnedPrimary = @($taskReport.keyCandidates | Where-Object { $_.kind -eq 'pub' -and $_.fingerprint -eq $taskFingerprint })
+  if ($taskPinnedPrimary.Count -ne 1 -or $taskPinnedPrimary[0].validity -in @('r','e','d','i')) { throw 'PINNED_PRIMARY_KEY_INVALID' }
+  $taskEpochNow = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+  foreach ($taskCandidate in $taskReport.keyCandidates) {
+    if ($taskCandidate.primaryFingerprint -ne $taskFingerprint -or $taskCandidate.validity -in @('r','e','d','i')) { continue }
+    if ($taskCandidate.expiresEpoch -and $taskCandidate.expiresEpoch -ne '0' -and [long]$taskCandidate.expiresEpoch -le $taskEpochNow) { continue }
+    $taskAllowedSigners += $taskCandidate.fingerprint
+  }
+  if ($taskFingerprint -notin $taskAllowedSigners) { throw 'PINNED_PRIMARY_EXPIRED' }
   $taskImport = & $taskGpg @taskGpgArgs --import (Join-Path $taskRoot 'key.asc') 2>&1
   if ($LASTEXITCODE -ne 0) { throw 'KEY_IMPORT_FAILED' }
   $taskVerification = & $taskGpg @taskGpgArgs --status-fd 1 --verify (Join-Path $taskRoot 'SHA256SUMS.asc') (Join-Path $taskRoot 'SHA256SUMS') 2>&1
@@ -78,8 +83,9 @@ try {
   $taskValid = @($taskVerification | Where-Object { [string]$_ -match '^\[GNUPG:\] VALIDSIG ' })
   if ($taskValid.Count -ne 1 -or ($taskVerification -match '\[GNUPG:\] (BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|NO_PUBKEY)')) { throw 'SIGNATURE_STATUS_INVALID' }
   $taskValidFields = ([string]$taskValid[0]).Split(' ')
-  if ($taskValidFields[2] -notin $taskAllowedSigners -or
-      ($taskValidFields[2] -ne $taskFingerprint -and $taskValidFields[-1] -ne $taskFingerprint)) { throw 'SIGNER_MISMATCH' }
+  if ($taskValidFields.Count -notin @(11,12) -or $taskValidFields[2] -notin $taskAllowedSigners -or
+      ($taskValidFields.Count -eq 12 -and $taskValidFields[11] -ne $taskFingerprint) -or
+      ($taskValidFields.Count -eq 11 -and $taskValidFields[2] -ne $taskFingerprint)) { throw 'SIGNER_MISMATCH' }
   $taskMatches = @(Get-Content -LiteralPath (Join-Path $taskRoot 'SHA256SUMS') | Where-Object { $_ -match '^([a-f0-9]{64})\s+restic_0\.19\.1_windows_amd64\.zip$' })
   if ($taskMatches.Count -ne 1 -or $taskMatches[0].Substring(0,64) -ne $taskReport.archiveSha256) { throw 'ARCHIVE_CHECKSUM_MISMATCH' }
   $taskReport.validSig = [string]$taskValid[0]; $taskReport.result = 'PASS'

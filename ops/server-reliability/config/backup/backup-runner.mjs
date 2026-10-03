@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { controlBackupChild, requireLockAdmission } from './lock-controller.mjs';
 
 const sha = b => createHash('sha256').update(b).digest('hex');
 const digest = /^[a-f0-9]{64}$/;
@@ -35,7 +36,12 @@ export function validatePlan(p, { fixture = false } = {}) {
     need(!/ghost-island-production|ghost-island-rathena|krm-transactions/i.test(a), 'OUTPUT_PRODUCTION_DENIED');
     for (const b of outputs.slice(i + 1)) need(!equal(a, b) && !within(a, b) && !within(b, a), 'OUTPUT_OVERLAP');
   });
-  if (kinds.includes('database')) need(p.database?.schema === 'ragnarok' && p.database.host === '127.0.0.1' && p.database.port === 3307, 'DATABASE_SCOPE');
+  if (kinds.includes('database')) {
+    need(p.database?.host === '127.0.0.1' && p.database.port === 3307, 'DATABASE_SCOPE');
+    if (p.database.consistency === 'GLOBAL_LOCK_MAIN_LOG_V1')
+      need(JSON.stringify(p.database.schemas) === '["ragnarok","ragnarok_log"]' && !p.database.schema, 'DATABASE_SCOPE');
+    else need(!p.database.consistency && p.database.schema === 'ragnarok', 'DATABASE_SCOPE');
+  }
   if (kinds.includes('server')) {
     need(Array.isArray(p.serverFiles) && p.serverFiles.length > 0 && p.serverFiles.length <= 100000, 'SERVER_EXACT_FILES');
     const seen = new Set();
@@ -103,6 +109,22 @@ async function distribute(repo, manifest, root) {
   return { root, locality: 'LOCAL_ONLY', status: 'HASH_VERIFIED', sha256: actual.sha256,
     bytes: actual.bytes, startedAt, completedAt: new Date().toISOString() };
 }
+async function sampledBytes(sql, repo) {
+  let dumpBytes = 0, artifactBytes = 0, entries = 0; const dirs = [repo];
+  try { await noLinks(sql); const s = await fs.lstat(sql); need(s.isFile() && s.nlink === 1, 'SQL_SPECIAL_FILE'); dumpBytes = s.size; }
+  catch (e) { if (e.code !== 'ENOENT') throw e; }
+  while (dirs.length) {
+    const dir = dirs.pop(); let list;
+    try { await noLinks(dir); list = await fs.readdir(dir, { withFileTypes: true }); }
+    catch (e) { if (e.code === 'ENOENT') continue; throw e; }
+    for (const f of list) {
+      need(++entries <= 100000, 'REPOSITORY_FILE_LIMIT'); const full = path.join(dir, f.name); await noLinks(full);
+      if (f.isDirectory()) dirs.push(full);
+      else { const s = await fs.lstat(full); need(s.isFile() && s.nlink === 1, 'REPOSITORY_SPECIAL_FILE'); artifactBytes += s.size; }
+    }
+  }
+  return { dumpBytes, artifactBytes };
+}
 
 export async function runBackup(p, { execute = false, ack, tools = nativeTools(p) } = {}) {
   const fixture = tools.kind === 'FILE_FIXTURE_ONLY', kinds = validatePlan(p, { fixture });
@@ -117,23 +139,41 @@ export async function runBackup(p, { execute = false, ack, tools = nativeTools(p
   if (!execute) return report;
   need(ack === 'PC9_BACKUP_EXECUTE_V1', 'EXPLICIT_EXECUTION_ACK_REQUIRED');
   await tools.admit(); // Dependencies/capacity before writes and before DB connection.
+  const globalLock = kinds.includes('database') && p.database.consistency === 'GLOBAL_LOCK_MAIN_LOG_V1';
+  if (globalLock) requireLockAdmission(p, tools);
   await fresh(p.stageRoot);
   for (const kind of kinds) for (const d of p.destinations[kind]) await fresh(d.root);
   await fs.mkdir(p.stageRoot);
-  const sql = path.join(p.stageRoot, 'database.sql'); let successful = false;
+  const sql = path.join(p.stageRoot, 'database.sql'); let successful = false, safeCleanup = true;
+  const controlled = (phase, start, repo) => controlBackupChild({ phase, start,
+    sampleBytes: () => sampledBytes(sql, repo), readOwnedSession: tools.readOwnedSession,
+    principal: p.lockAdmission.principal, maxDumpBytes: p.maxDumpBytes, maxArtifactBytes: p.maxArtifactBytes,
+    now: tools.now, wait: tools.wait });
   try {
     await tools.protectStage(p.stageRoot);
     for (const kind of kinds) {
       const repo = path.join(p.stageRoot, kind + '-repository'); let metadata = null, payload = null;
       if (kind === 'database') {
         metadata = await tools.metadata();
-        need(metadata.tableCount > 0 && metadata.engines.length === 1 && metadata.engines[0] === 'InnoDB', 'NON_TRANSACTIONAL_OR_UNKNOWN_ENGINE');
-        await tools.dump(sql); const s = await fs.lstat(sql);
+        if (globalLock) {
+          need(JSON.stringify(metadata.schemas) === '["ragnarok","ragnarok_log"]' && metadata.tableCount > 0 &&
+            metadata.engines.length > 0 && metadata.engines.every(e => ['InnoDB', 'MyISAM'].includes(e)), 'MAIN_LOG_METADATA_REQUIRED');
+          await fresh(sql);
+          const result = await controlled('DUMP_GLOBAL_LOCK', () => tools.startDump(sql), repo);
+          report.lockControl = result.receipt;
+        } else {
+          need(metadata.tableCount > 0 && metadata.engines.length === 1 && metadata.engines[0] === 'InnoDB', 'NON_TRANSACTIONAL_OR_UNKNOWN_ENGINE');
+          await tools.dump(sql);
+        }
+        const s = await fs.lstat(sql);
         need(s.isFile() && s.size > 0 && s.size <= p.maxDumpBytes, 'DUMP_SIZE');
         payload = { bytes: s.size, sha256: await hashFile(sql) };
-        report.consistency = 'INNODB_SNAPSHOT_DDL_NOT_VERIFIED';
+        report.consistency = globalLock ? 'FILE_FIXTURE_GLOBAL_LOCK_CONTRACT_ONLY' : 'INNODB_SNAPSHOT_DDL_NOT_VERIFIED';
       } else await verifySources(p.serverFiles);
-      const snapshotId = await tools.seal(repo, kind === 'database' ? [sql] : p.serverFiles.map(f => f.path));
+      const files = kind === 'database' ? [sql] : p.serverFiles.map(f => f.path);
+      const sealed = globalLock && kind === 'database' ? await controlled('SEAL_REPOSITORY', () => tools.startSeal(repo, files), repo) : null;
+      if (sealed) report.repositoryControl = sealed.receipt;
+      const snapshotId = sealed ? sealed.value : await tools.seal(repo, files);
       need(digest.test(snapshotId), 'SNAPSHOT_ID');
       if (kind === 'server') await verifySources(p.serverFiles);
       await tools.check(repo);
@@ -152,9 +192,14 @@ export async function runBackup(p, { execute = false, ack, tools = nativeTools(p
     }
     report.backup = fixture ? 'FILE_FIXTURE_PASS' : 'INTEGRITY_VERIFIED_RESTORE_UNVERIFIED';
     report.status = 'COMPLETED'; report.completedAt = new Date().toISOString(); successful = true;
-  } catch (e) { report.status = 'FAILED'; report.error = /^[A-Z0-9_]+$/.test(e.message) ? e.message : 'BACKUP_IO_FAILED'; }
+  } catch (e) {
+    report.status = 'FAILED'; report.error = /^[A-Z0-9_]+$/.test(e.message) ? e.message : 'BACKUP_IO_FAILED';
+    if (e.controlReceipt) report.failedControl = e.controlReceipt;
+    if (e.safeCleanup === false) safeCleanup = false;
+  }
   finally {
     try {
+      if (!safeCleanup) throw Error('OWNED_PROCESS_OR_SESSION_HOLD');
       await noLinks(p.stageRoot); await fs.rm(sql, { force: true });
       if (successful) { await fs.rm(path.resolve(p.stageRoot), { recursive: true }); report.cleanup = 'OWN_STAGING_REMOVED'; }
       else report.cleanup = 'SQL_REMOVED_ENCRYPTED_PARTIAL_PRESERVED';
@@ -178,6 +223,12 @@ function command(exe, args, env = process.env) {
   });
 }
 export function dumpArguments(p, out, user) {
+  if (p.database.consistency === 'GLOBAL_LOCK_MAIN_LOG_V1') {
+    need(JSON.stringify(p.database.schemas) === '["ragnarok","ragnarok_log"]', 'DATABASE_SCOPE');
+    return ['--no-defaults', '--ssl=OFF', '--host=127.0.0.1', '--port=3307', '--protocol=tcp', '--user=' + user,
+      '--quick', '--routines', '--events', '--triggers', '--hex-blob', '--max-statement-time=5',
+      '--lock-all-tables', '--result-file=' + out, '--databases', ...p.database.schemas];
+  }
   return ['--no-defaults', '--host=127.0.0.1', '--port=3307', '--protocol=tcp', '--user=' + user,
     '--single-transaction', '--quick', '--routines', '--events', '--skip-lock-tables',
     '--result-file=' + out, p.database.schema]; // Positional schema; no --databases/CREATE DATABASE.

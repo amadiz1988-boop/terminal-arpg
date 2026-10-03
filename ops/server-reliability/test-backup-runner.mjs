@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { runBackup, validatePlan, repositoryManifest, hashFile, dumpArguments } from './config/backup/backup-runner.mjs';
+import { controlBackupChild } from './config/backup/lock-controller.mjs';
 
 // Caller must save a storage-budget-guard receipt for this exact small root before running.
 const base = path.resolve(process.env.GI_BACKUP_FIXTURE_ROOT ?? '');
@@ -155,4 +156,105 @@ test('copy failure preserves verified target and marks failed destination', () =
   assert.equal(r.artifacts[0].destinations.length, 1);
   const first = JSON.parse(await fs.readFile(path.join(p.destinations.database[0].root, 'manifest.json')));
   assert.equal(first.status, 'FAILED'); assert.equal(first.restore, 'NOT_VERIFIED');
+}));
+
+// Deterministic component contracts only; no DB, lock or real child process.
+function fakeControl({ phase = 'DUMP_GLOBAL_LOCK', exitAt = 200, exitCode = 0, stubborn = false,
+  sample = () => ({ dumpBytes: 10, artifactBytes: 10 }), session = s => s, identity = s => s } = {}) {
+  let time = 0, stoppedAt = null; const stops = [], createdAt = '2026-10-03T00:00:00.000Z';
+  const exited = () => time >= exitAt || (!stubborn && stoppedAt !== null && time >= stoppedAt + 100);
+  const child = { pid: 31, createdAt, value: 'b'.repeat(64),
+    identity: async () => identity({ pid: 31, createdAt }),
+    status: async () => ({ exited: exited(), exitCode: stoppedAt === null ? exitCode : 2 }),
+    terminate: async own => { stops.push(own); stoppedAt = time; } };
+  const opts = { phase, start: async () => child, sampleBytes: async () => sample(time), principal: 'fixture_backup',
+    maxDumpBytes: 100, maxArtifactBytes: 100, now: () => time, wait: async ms => { time += ms; },
+    readOwnedSession: async () => session({ binding: 'OWNED_PID_CREATION_SESSION_V1', pid: 31, createdAt,
+      principal: 'fixture_backup', sessionId: 77, observedAtMs: time, present: !exited(),
+      globalLockHeld: !exited(), lockReleased: exited() }, time) };
+  return { opts, child, stops, now: opts.now, wait: opts.wait };
+}
+function mainLogPlan(p) {
+  p.database = { host: '127.0.0.1', port: 3307, consistency: 'GLOBAL_LOCK_MAIN_LOG_V1', schemas: ['ragnarok', 'ragnarok_log'] };
+  p.lockAdmission = { principal: 'fixture_backup', reloadProven: true,
+    userLockReceipt: { id: 'FILE_FIXTURE_RECEIPT_ONLY', runId: p.id, sourceSha: p.sourceSha,
+      scope: 'GLOBAL_DATABASE_WRITE_PAUSE', abortAtMs: 25000, releaseDeadlineMs: 35000 } };
+}
+test('Main and Log are one exact global-lock dump with no password or other schemas', () => {
+  const p = { database: { consistency: 'GLOBAL_LOCK_MAIN_LOG_V1', schemas: ['ragnarok', 'ragnarok_log'] } };
+  const args = dumpArguments(p, 'fixture.sql', 'fixture_backup');
+  assert.equal(args[0], '--no-defaults'); assert.deepEqual(args.slice(-3), ['--databases', 'ragnarok', 'ragnarok_log']);
+  assert.ok(args.includes('--lock-all-tables') && !args.includes('--single-transaction'));
+  assert.ok(!args.some(a => /password|all-databases/.test(a)));
+});
+test('mixed-engine contract uses one fake dump and one fake seal; three exact copies', () => fixture(async (p, tools, calls) => {
+  mainLogPlan(p); const f = fakeControl(); tools.now = f.now; tools.wait = f.wait;
+  tools.metadata = async () => ({ schemas: ['ragnarok', 'ragnarok_log'], engines: ['InnoDB', 'MyISAM'], tableCount: 112 });
+  tools.startDump = async out => { await tools.dump(out); return f.child; }; tools.readOwnedSession = f.opts.readOwnedSession;
+  tools.startSeal = async repo => { await tools.seal(repo); return { ...f.child, pid: 32 }; };
+  const r = await execute(p, tools); assert.equal(r.status, 'COMPLETED');
+  assert.equal(r.consistency, 'FILE_FIXTURE_GLOBAL_LOCK_CONTRACT_ONLY'); assert.equal(r.capabilities.nativeBackup, false);
+  assert.equal(r.lockControl.releaseProven, true); assert.equal(r.lockControl.sessionId, 77);
+  assert.equal(calls.filter(x => x === 'dump').length, 1); assert.equal(calls.filter(x => x === 'seal').length, 1);
+  assert.ok(r.targets.every(t => t.status === 'HASH_VERIFIED')); assert.equal(await exists(p.stageRoot), false);
+}));
+test('global admission requires dedicated principal, RELOAD receipt and session transport before files', () => fixture(async (p, tools) => {
+  mainLogPlan(p); tools.startDump = tools.dump; tools.startSeal = tools.seal; tools.readOwnedSession = async () => null;
+  for (const [change, error] of [
+    [q => { q.lockAdmission.principal = 'rathena_local'; }, /DEDICATED_BACKUP_PRINCIPAL_REQUIRED/],
+    [q => { q.lockAdmission.reloadProven = false; }, /RELOAD_NOT_PROVEN/],
+    [q => { q.lockAdmission.userLockReceipt.sourceSha = 'c'.repeat(40); }, /USER_LOCK_RECEIPT_REQUIRED/] ]) {
+    const q = structuredClone(p); change(q); await assert.rejects(execute(q, tools), error);
+    assert.equal(await exists(p.stageRoot), false);
+  }
+  delete tools.readOwnedSession; await assert.rejects(execute(p, tools), /OWNED_SESSION_TRANSPORT_NOT_ADMITTED/);
+}));
+for (const [phase, key, error] of [['DUMP_GLOBAL_LOCK', 'dumpBytes', 'SQL_CAP_EXCEEDED'],
+  ['SEAL_REPOSITORY', 'artifactBytes', 'REPOSITORY_CAP_EXCEEDED']]) {
+  test('continuous sampled cap stops own child: ' + key, async () => {
+    const f = fakeControl({ phase, exitAt: 1000, sample: time => ({ dumpBytes: 10, artifactBytes: 10, [key]: time >= 100 ? 101 : 10 }) });
+    await assert.rejects(controlBackupChild(f.opts), e => e.message === error && e.safeCleanup === true && e.controlReceipt.sampleCount > 1);
+    assert.equal(f.stops.length, 1); assert.equal(f.stops[0].pid, 31); assert.equal(f.now(), 200);
+  });
+}
+test('25 second deadline stops exactly owned PID and creation, without automatic rerun', async () => {
+  const f = fakeControl({ exitAt: Infinity });
+  await assert.rejects(controlBackupChild(f.opts), e => e.message === 'BACKUP_ABORT_DEADLINE' && e.controlReceipt.abortAtMs === 25000);
+  assert.deepEqual(f.stops, [{ pid: 31, createdAt: f.child.createdAt, principal: 'fixture_backup' }]);
+});
+test('35 second deadline holds SQL when owned exit is unproven', async () => {
+  const f = fakeControl({ exitAt: Infinity, stubborn: true });
+  await assert.rejects(controlBackupChild(f.opts), e => e.message === 'OWNED_PROCESS_EXIT_UNPROVEN' && e.safeCleanup === false);
+  assert.equal(f.now(), 35000); assert.equal(f.stops.length, 1);
+});
+test('exit alone cannot prove global lock release', async () => {
+  const f = fakeControl({ session: s => ({ ...s, present: true, globalLockHeld: true, lockReleased: false }) });
+  await assert.rejects(controlBackupChild(f.opts), e => e.message === 'LOCK_RELEASE_UNPROVEN' && e.safeCleanup === false);
+  assert.equal(f.now(), 35000); assert.equal(f.stops.length, 0);
+});
+test('PID creation drift never terminates a foreign generation', async () => {
+  const f = fakeControl({ identity: s => ({ ...s, createdAt: '2026-10-03T00:01:00.000Z' }) });
+  await assert.rejects(controlBackupChild(f.opts), e => e.message === 'OWNED_PROCESS_IDENTITY_DRIFT' && e.safeCleanup === false);
+  assert.equal(f.stops.length, 0);
+});
+test('missing or changed owned session identity fails closed', async () => {
+  for (const session of [() => null, (s, time) => ({ ...s, sessionId: time ? 78 : 77 })]) {
+    const f = fakeControl({ session });
+    await assert.rejects(controlBackupChild(f.opts), e => e.safeCleanup === false && e.message === 'LOCK_RELEASE_UNPROVEN');
+    assert.equal(f.stops.length, 1);
+  }
+});
+test('five second acquisition target aborts without pretending a lock was acquired', async () => {
+  const f = fakeControl({ exitAt: Infinity, session: s => ({ ...s, globalLockHeld: false }) });
+  await assert.rejects(controlBackupChild(f.opts), e => e.safeCleanup === false && e.message === 'LOCK_RELEASE_UNPROVEN');
+  assert.equal(f.stops.length, 1); assert.equal(f.now(), 35000);
+});
+test('failed controller preserves private staging and never distributes', () => fixture(async (p, tools) => {
+  mainLogPlan(p); const f = fakeControl({ exitAt: Infinity, stubborn: true }); tools.now = f.now; tools.wait = f.wait;
+  tools.metadata = async () => ({ schemas: p.database.schemas, engines: ['MyISAM'], tableCount: 1 });
+  tools.startDump = async out => { await tools.dump(out); return f.child; };
+  tools.startSeal = tools.seal; tools.readOwnedSession = f.opts.readOwnedSession;
+  const r = await execute(p, tools); assert.equal(r.status, 'FAILED'); assert.equal(r.error, 'OWNED_PROCESS_EXIT_UNPROVEN');
+  assert.equal(r.cleanup, 'FAILED_PRIVATE_STAGING_HOLD'); assert.equal(r.backup, 'NOT_RUN');
+  assert.equal(await exists(path.join(p.stageRoot, 'database.sql')), true); assert.ok(r.targets.every(t => t.status === 'NOT_RUN'));
 }));

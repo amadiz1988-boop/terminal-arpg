@@ -2,7 +2,7 @@
 
 WORKLINE = PC9_BACKUP_RESTORE_MIGRATION_V1 / BACKUP_ENGINE
 OWNER = G31
-CURRENT_PHASE = SOURCE_AND_FILE_FIXTURE
+CURRENT_PHASE = SOURCE_ONLY_LOCK_CONTROLLER_RETURN
 MIGRATION = OUT_OF_SCOPE
 G31_OBSERVABILITY_INSTALL = HOLD
 ACTUAL_BACKUP = NOT_RUN
@@ -46,7 +46,7 @@ stdout與receipt schema `backup-run-v1`：
 
 ## 精確備份 plan
 
-`backup-plan-v1`必填id、sourceSha、scope(database/server/both)、stageRoot、maxDumpBytes、maxArtifactBytes、destinations。DB固定127.0.0.1:3307及ragnarok；本component V1只支援單schema/InnoDB，fresh metadata已確認MyISAM及正式LogDatabase，因此不得用作完整正式DB backup。Main+Log一致性執行包須另准入。每個destination必含absolute root與locality=LOCAL_ONLY。
+`backup-plan-v1`必填id、sourceSha、scope(database/server/both)、stageRoot、maxDumpBytes、maxArtifactBytes、destinations。DB固定127.0.0.1:3307。舊component模式仍是單ragnarok/InnoDB；新SOURCE_ONLY模式使用database.consistency=GLOBAL_LOCK_MAIN_LOG_V1及schemas=[ragnarok,ragnarok_log]，拒絕同時傳schema。這是fake契約，native仍停在執行包鎖。每個destination必含absolute root與locality=LOCAL_ONLY。
 
 目的地鎖定為以下base加唯一run id，均須不存在，不能重用/覆寫舊backup：
 
@@ -76,7 +76,7 @@ G99沿用terminal checkpoint `8398055dfeee1d9166c5ffe17be0a5bd5564d347`之final 
 
 擬工具root `C:/ProgramData/GhostIsland/reliability/bin/restic-0.19.1`，尚未建立；download/extract上限96MiB是提案預算，exe大小/hash未知。需先PC准入portable工具與信任證據。官方release published_at=2026-07-05T08:13:33Z。現有GPG小型驗證入口 `config/backup/verify-restic-checksums.ps1` 保留3次FAIL與exact cleanup receipts；只下載公開key/SUMS/asc，沒有exe。第三次完整候選證據：舊primary 7BC3013F8489FADC424A07B9141138DDA3E45D66與其sub被revoked；expected primary與sub 07C478580126F4E4006FABA1D5FC2ACF4043FDF1均validity='-'、expiry空，creationEpoch1414865343=2014-11-01T18:09:03Z。這不支持expected key失效。
 
-確切root cause是原候選判斷 `taskPrimaries.Count -ne 1` 把多key官方container拒絕，早期又對歷史revoked primary過早中止。完整key hash e4f09134173fdd60ece4454d30e38459d172f3ea9a97b32a37324b4f0515a289。source已有unique-current-primary初步最小修正，尚未重驗。PC要求下一版只選pinned primary及其subtree，最終VALIDSIG綁回expected primary，拒BADSIG/ERRSIG/REVKEYSIG/EXPKEYSIG。這個後續修正與驗證停在方案，沒有第4fixture。現有3輪都在verify前中止，因此VALIDSIG/status-fd/簽名creation timestamp NOT_MEASURED，不能虛構PGP PASS；沒有改時鐘或忽略revocation。
+確切root cause是原候選判斷 `taskPrimaries.Count -ne 1` 把多key官方container拒絕，早期又對歷史revoked primary過早中止。完整key hash e4f09134173fdd60ece4454d30e38459d172f3ea9a97b32a37324b4f0515a289。後續source修正已完成：逐pub建立primaryFingerprint，sub只承接該pub；只從pinned primary及其subtree選allowed signers，拒invalid/disabled/revoked/expired候選。VALIDSIG signer須在該subtree，若帶primary fingerprint則必須等於pin，未帶則signer本身必須是pin；拒BADSIG/ERRSIG/REVKEYSIG/EXPKEYSIG等bad status。PS source parser PASS，沒有第4fixture，實際簽章仍NOT_VERIFIED。現有3輪都在verify前中止，因此VALIDSIG/status-fd/簽名creation timestamp NOT_MEASURED；沒有改時鐘或忽略revocation。
 
 ## DB唯讀 inventory 與一致性
 
@@ -127,21 +127,61 @@ C:/Program Files/MariaDB 12.3/bin/mariadb-dump.exe
 
 重用既有impact plan時間提案：acquisition目標5秒，啟動後25秒開始中止，global-lock目標上限30秒，35秒釋鎖仍無proof則FAIL/PC處置。實際首次dump耗時、長running交易、連線中止至server釋鎖時間全部NOT_MEASURED，不能承諾30秒一定完成。最小控制是captured PID+creation time、outer deadline與SQL成品bytes監測；只中止本dump，禁自動重跑、禁止殺其他session。退出後必須證明owned dump connection已消失及write-block解除；未有session identity/lock readback契約前不能執行。另一session的UNLOCK TABLES不釋放本dump session locks，[官方session ownership](https://mariadb.com/docs/server/reference/sql-statements/transactions/lock-tables)、[global lock release](https://mariadb.com/docs/server/reference/sql-statements/transactions/transactions-unlock-tables)。
 
-byte提案硬cap：SQL S=1073741824，closed repo R=268435456，receipt/scratch=1048576；E peak S+2R+scratch=1611661312，D=269484032，C加portable96MiB=370147328。各槽完整批次一份backup plan，不把工具、server、DB拆小plan規避；本輪server未知，首份只允許DB-only，server另待有完整容量計畫的後續批次。這些是停止上限，不代表實測大小或壓縮率保證。R超256MiB必須停止，不能copy後才申請duplicate例外。需後續執行來源實作持續cap監測；目前V1只有成品後size檢查、native鎖，不能宣稱硬cap controller已上線。
+byte停止上限提案：SQL S=1073741824，closed repo R=268435456，receipt/scratch=1048576；E peak S+2R+scratch=1611661312，D=269484032，C加portable96MiB=370147328。各槽完整批次一份backup plan，不把工具、server、DB拆小plan規避；本輪server未知，首份只提DB-only，server另待有完整容量計畫的後續批次。這些不代表實測大小或壓縮率保證。R超256MiB停止，不能copy後才申請duplicate例外。新controller source每100ms取樣SQL/repository bytes並中止own child，實際transport NOT_ADMITTED；取樣間隔、I/O讀取及kill到退出存在延遲，沒有OS quota，不能宣稱絕不超過上限或Production硬cap PASS。
 
-權限未證下，後續source-only最小方案限現有backup-runner.mjs/test-backup-runner.mjs及必要一小lock-controller adapter，預估3檔220–320行，fakeclock/fakechild測Main+Log、ownPID/creation/session、25sabort/35s未釋鎖FAIL、連續caps、nooverwrite/partialFAIL；沒有Production測試或新DB。真實路線missing RELOAD/user lockreceipt/ownsession readback任一即BLOCKED，不從所有rathena_local sessions猜owner。方案交PC，原型不作整條工作線完成。
+PC已准入並完成source-only最小方案：backup-runner.mjs/test-backup-runner.mjs及小lock-controller.mjs adapter。fakeclock/fakechild測Main+Log、ownPID/creation/session、25sabort/35s未釋鎖FAIL、連續caps、nooverwrite/partialFAIL；沒有Production lock/dump或新DB。真實路線missing RELOAD/user lockreceipt/ownsession readback任一即BLOCKED，不從所有rathena_local sessions猜owner。來源交PC，整條備份/還原工作線仍NOT_DONE。
 
 staging ACL只SYSTEM/Administrators，SQL明文只留該新private staging；exit非0/超時/超cap/釋鎖未證時整job FAILED，不標成功、不分送、不prune。清自己的SQL需owned process已退出/檔案close，不能刪foreign檔。加密repo及E/D/C verified artifact/manifest在成功後保存；中止後有界保留已產生encrypted partial與receipt，待PC分類，不以age刪除。encryption password custodian與global RELOAD/backup權限NOT_VERIFIED，不新grant或造credentialstore。
 
 global dump使用--databases會產CREATE/USE，只能進既有隔離guest原名ragnarok/ragnarok_log。V1 positional single-schema路徑仍fail closed，不能混用本提案。真實restore前已有合法guest/transport、matching binaries、capacity、isolated schema permissions及事件排程OFF需全部准入；目前actualHost未定，這仍是實際還原阻擋。
 
-若PC需要確定MyISAM表角色，新增readonly提案只取metadata，不執行：
+已准入並完成MyISAM表角色metadata查核的固定SQL：
 `SELECT TABLE_SCHEMA,TABLE_NAME,ENGINE,TABLE_TYPE,COALESCE(DATA_LENGTH+INDEX_LENGTH,0) FROM information_schema.TABLES WHERE TABLE_SCHEMA IN ('ragnarok','ragnarok_log') AND ENGINE='MyISAM' ORDER BY TABLE_SCHEMA,TABLE_NAME;`
-另須PC准入existing backup principal global RELOAD等privilege與session/lock只讀readback。Main+Log表/engine/name/migration與backup-time固定aggregate baseline完整性要記入backup manifest，不能拿restore時現在Production的值當baseline。這些額外SQL尚未執行。
+結果保存db-permission-metadata.json。仍須准入dedicated backup principal global RELOAD等privilege與session/lock只讀readback。Main+Log表/engine/name與backup-time固定aggregate baseline完整性要記入backup manifest，不能拿restore時現在Production的值當baseline。
+
+## 已完成的 bounded controller source 契約
+
+lock-controller.mjs沒有native spawn/SQL；只接受startDump/startSeal與explicit readOwnedSession注入。global admission先驗專用principal、reloadProven、userLockReceipt的id/runId/sourceSha/GLOBAL_DATABASE_WRITE_PAUSE/25000/35000及transport函式，再建立staging。nativeTools.admit的無條件EXECUTION_PACKAGE_PC_REVIEW_REQUIRED保持有效；plan內布林或receipt字串無法解鎖native。
+
+child contract為pid/createdAt、identity()/status()/terminate(expected identity)，controller每次終止前重讀exact PID及creation。status須證明exited及exitCode。global readback須有binding=OWNED_PID_CREATION_SESSION_V1、相同PID/creation/principal、固定sessionId、present/globalLockHeld/lockReleased、500ms內observedAtMs。任何unknown/身份drift都fail closed。取得lock目標5s；25s開始中止；35s仍未證明own child退出及owned session消失/lockReleased時FAIL，不殺foreign PID、不掃帳號sessions、不自動rerun。
+
+runner持續取樣SQL與新repository，100000 entries上限、拒reparse/hardlink/special file。SQL或repo超plan bytes時controller只中止own child；closed manifest原hash/size檢查仍保留。退出/釋鎖未證時cleanup=FAILED_PRIVATE_STAGING_HOLD，不刪SQL或分送；已證退出與釋鎖的失敗只清自己的SQL，encrypted partial保留。GUI schema新增optional lockControl/repositoryControl/failedControl安全receipt，舊欄位不變，capabilities仍全false。monitor欄明列SOURCE_SAMPLED_100MS_NO_OS_HARD_QUOTA。
+
+所有transport call尚未有live延遲驗收，fake clock的25/35秒不能當host硬保證。start/identity/status/sample/readback/terminate/wait在真實准入前都須有bounded實作；SQL讀取與終止time budget不足即停止，不能把慢callback當保證。沒有job framework、production mock或resident controller。
+
+## 一次性最小權限包，僅供核准
+
+MariaDB12.3.3確認。candidate為專用gi_backup_pc9_once帳號、loopback host，custodian由PC核准；不擴權rathena_local。建立、授權、秘密保存、事後撤銷/停用全由持有合法DB authority的owner處理，本輪CREATE USER/GRANT/切root/adminsecret讀取均為0。EVENT/TRIGGER也授予相關DDL能力，專用短期帳號需納入此風險；不將它標成嚴格SELECT-only帳號。
+
+| 必要用途 | 最小候選權限／scope | 目前證據 |
+| --- | --- | --- |
+| table讀取 | SELECT ON ragnarok.*及ragnarok_log.* | schema grants及roles未查，NOT_PROVEN |
+| view定義 | SHOW VIEW ON上述兩schema | NOT_PROVEN；TABLES receipt未顯示可見VIEW，完整性未知 |
+| trigger定義 | TRIGGER ON上述兩schema | NOT_PROVEN；不讀trigger body |
+| event定義 | EVENT ON上述兩schema | NOT_PROVEN；2026-10-03固定count查詢VISIBLE_METADATA_EMPTY |
+| routine定義 | SHOW CREATE ROUTINE ON上述兩schema，12.3.3 narrow候選 | NOT_PROVEN；固定count查詢VISIBLE_METADATA_EMPTY |
+| FLUSH TABLES WITH READ LOCK | RELOAD ON *.* | 已查global USER_PRIVILEGES僅USAGE，RELOAD_NOT_PROVEN；roles未知 |
+
+[官方GRANT](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant)定義schema/table privilege及global RELOAD。[12.3.3 dump source](https://github.com/MariaDB/server/blob/mariadb-12.3.3/client/mysqldump.cc#L2765)以filtered SHOW FUNCTION/PROCEDURE STATUS後SHOW CREATE收routine。[官方SHOW CREATE PROCEDURE](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/show/show-create-procedure)自11.3支援SHOW CREATE ROUTINE；據此選兩schema範圍候選，真實dump尚未證明。通用[官方dump文件](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump)仍列mysql.proc SELECT需求，此version差異保留記錄。
+
+若narrow routine route驗收失敗，不自行擴權。legacy替代是SELECT ON mysql.proc這一system table，會暴露全server routine metadata/body，跨兩schema；它沒有要求SELECT ON *.*，但其table內容仍全server，須另一次明確核准。本候選不包含global SELECT、ALL PRIVILEGES、GRANT OPTION、SUPER、FILE、INSERT/UPDATE/DELETE、CREATE/DROP或PROCESS。lock-all-tables關閉lock-tables，所以不預加schema LOCK TABLES。現有僅USAGE證據不能當有效權限完整盤點，也不能斷言所有schema權限已缺失。
+
+routine-event-metadata.json保存以下兩個exact readonly count查核，沿原custodian/currentprincipal、10s/1MiB；routines/events皆VISIBLE_METADATA_EMPTY、complete=false，沒有body/SQL/player rows：
+`SELECT ROUTINE_SCHEMA,COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA IN ('ragnarok','ragnarok_log') GROUP BY ROUTINE_SCHEMA;`
+`SELECT EVENT_SCHEMA,COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA IN ('ragnarok','ragnarok_log') GROUP BY EVENT_SCHEMA;`
+空集合不支持移除--routines或--events；專用principal授權後須重新核對visible coverage。
+
+## owned session runtime probe 限定提案，未准入
+
+現有exact collect-db.mjs→scripts/lib/player-scenario/farm/authority.mjs:createSqlReader每次spawnSync新client，未提供dump session binding。bounded查ops/server-reliability的CONNECTION_ID/processlist/ownedSession無現成transport。adapter目前只fake驗readback contract，真實NOT_ADMITTED。
+
+後續最小binding提案只查captured dump PID/creation的單一3307 outbound TCP endpoint，映射唯一local ephemeral port；若OS endpoint或server HOST representation未有唯一證據則BLOCKED。專用principal只查自己的thread，不預加PROCESS；[官方PROCESSLIST](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/show/show-processlist)說明無PROCESS僅可見自己threads。固定proposal SELECT ID,USER,HOST,COMMAND,STATE FROM information_schema.PROCESSLIST WHERE USER='<approved dedicated user>' AND HOST='<exact observed loopback endpoint>' LIMIT 2，不得列全帳號後猜PID；後續release查再加ID=<captured session id>。兩條尚未執行，current schema-metadata准入不涵蓋PROCESSLIST。
+
+session消失、PID退出都須實測readback；globalLockHeld/lockReleased來源尚無已准入transport，不能以COMMAND/STATE字串或別人UNLOCK TABLES捏造。若需performance_schema針對owned thread的GLOBAL lock probe，須另列exact instrumentation/SELECT權限與可見性准入；本輪沒有新增該探針、安裝plugin或啟用instrumentation。binding未知時維持BLOCKED，不擴成全服監控。
 
 ## 驗證、review與停止線
 
-14/14原component cases PASS；新CLI型別/null測試與修改後no-defaults相關測試2/2 PASS，合計15 unique cases，不重跑其餘已有效測試。涵蓋dry-run/ack/capacity-before-write、單dump三份hash、本機分類、非InnoDB、dump/check失敗清理、既有target保留、exact server categories、source drift、repository active lock、partial copy/receipt。mock SQL與fake repository，證據FILE_FIXTURE_ONLY，沒有真實restic加密或DB import。PS7 parser與PS5.1 default dry-run入口PASS。GPG三輪FAIL保留，不列入PASS counts。
+前階段14/14原component cases與targeted2/2合計15 unique cases有效。controller改到runner既有分支後，本輪完整該module 27/27 PASS，含舊15與新12；fakeclock/fakechild新增Main+Log、admission、持續SQL/repo cap、25秒own terminate、35秒exit/release未證、PID generation drift、session drift、acquisition未證及private staging HOLD。mock SQL與fake repository，證據FILE_FIXTURE_ONLY，沒有真實restic加密或DB import。PS7 source parser PASS；前階段PS5.1 default入口PASS保持有效。GPG三輪FAIL保留，第4fixture NOT_RUN，不列入PASS counts。
 
 fixture先經canonical storage guard保存4MiB upper plan/receipt，測試樹finally清自己的case，最外層只移除empty directory。本輪曾有外層recursive shell cleanup被自動policy拒絕，未執行該命令；已改為test內精確case清理及empty-root rmdir，沒有繞過刪除邊界。
 
@@ -149,7 +189,9 @@ fixture先經canonical storage guard保存4MiB upper plan/receipt，測試樹fin
 | --- | --- | --- |
 | 非C即offsite、首次restore前prune、--databases | FIX_MINIMAL | 舊模板確定存在，已移除/修正 |
 | partial copy缺每target狀態 | FIX_MINIMAL | fixture重現，保留已驗target並整job FAILED |
-| 多primary keycontainer判斷與PGP驗證 | FIX_MINIMAL | source初步修正已保存；後續pinned subtree/VALIDSIG驗證依PC停在方案，未有PGP PASS |
+| 多primary keycontainer判斷與PGP驗證 | FIX_MINIMAL | source pinned subtree/VALIDSIG修正及parser PASS；3 fixture停止線有效，PGP NOT_VERIFIED |
+| 持續監測、exact own terminate、cleanup race | FIX_MINIMAL | 新12案fake契約重現並驗證，exit/session未證保留private staging |
+| RELOAD／專用principal／user lockreceipt／session probe | RETURN_TO_USER | 權限包已具體化，source准入不授DB permissions或global lock |
 | restic工具、MyISAM一致性、真實restore transport | RETURN_TO_USER | PC統一准入，需dependency/全域鎖/隔離權限 |
 | GUI job framework、migration、全面review | NO_FIX | 本輪不需要，原需求已縮減 |
 
