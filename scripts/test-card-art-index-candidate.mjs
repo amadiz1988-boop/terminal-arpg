@@ -1,0 +1,189 @@
+// Source/index and loopback fixture checks only. Private images stay in place.
+import assert from 'node:assert/strict';
+import {readFileSync, statSync} from 'node:fs';
+import {createHash, randomUUID} from 'node:crypto';
+import {execFileSync, spawn} from 'node:child_process';
+import {resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {resolveItemAsset} from '../ops/ro-stack/ro-asset-resolver.mjs';
+import {parsePools, cardSynthesisPayload} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const baselineSha = 'd655cbeae768ad943729367a9c444d777233a4f0';
+const read = path => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const baseline = JSON.parse(execFileSync('git', ['show', baselineSha + ':docs/ro-asset-index/items.json'],
+  {cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024}));
+const index = read(resolve(root, 'docs/ro-asset-index/items.json'));
+const provenance = read(resolve(root, 'docs/ro-asset-index/item-art-provenance.json'));
+const catalog = parsePools(read(resolve(root, 'ops/ro-stack/dashboard/card-synthesis-pools.json')));
+const manifestPath = process.env.CARD_ART_PRIVATE_MANIFEST;
+assert(manifestPath && process.env.CARD_ART_PRIVATE_MANIFEST_SHA256, 'Explicit private candidate manifest/hash required');
+const manifestBytes = readFileSync(manifestPath), manifest = JSON.parse(manifestBytes);
+const acceptedPath = process.env.CARD_ART_ACCEPTED_IMAGE_MANIFEST;
+assert(acceptedPath, 'Explicit accepted image manifest required; pixel tests are retained, not rerun');
+const acceptedBytes = readFileSync(acceptedPath), accepted = JSON.parse(acceptedBytes);
+const before = new Map(baseline.entries.map(e => [e.itemId, e]));
+const after = new Map(index.entries.map(e => [e.itemId, e]));
+const newRows = accepted.rows.filter(r => r.result.operation === 'new');
+const newIds = new Set(newRows.map(r => r.itemId));
+const hold = Array.from({length: 11}, (_, i) => 27170 + i);
+let checks = 0;
+const check = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
+
+await check('explicit hash-bound private candidate, no adoption or image copies', () => {
+  assert.equal(sha(manifestBytes), process.env.CARD_ART_PRIVATE_MANIFEST_SHA256);
+  assert.equal(sha(acceptedBytes), '170bfafddad9a046a6ea70f413b59c209e5a267317a1f3f5117cf95d777949ea');
+  assert.equal(manifest.acceptedImageManifestSha256, sha(acceptedBytes));
+  assert.equal(manifest.schema, 'g106-card-art-private-admission-candidate/1');
+  assert.equal(manifest.candidateOnly, true); assert.equal(manifest.productionAdmitted, false);
+  assert.equal(manifest.copiesRequired, false); assert.equal(manifest.archiveLoadPriority, 'UNKNOWN');
+});
+await check('632 unique illustrations = 621 new items plus 11 existing generic-icon items', () => {
+  assert.equal(newRows.length, 632); assert.equal(newIds.size, 632);
+  assert.equal(after.size, 927); assert.equal(index.entries.length, after.size);
+  assert.equal(index.entries.filter(e => !before.has(e.itemId)).length, 621);
+  assert.equal([...newIds].filter(id => before.has(id)).length, 11);
+});
+await check('original 66 and every unrelated item remain byte-equivalent JSON values', () => {
+  assert.equal(baseline.entries.filter(e => e.icon?.assetRole === 'card-art').length, 66);
+  for (const [id, entry] of before) if (!newIds.has(id)) assert.deepEqual(after.get(id), entry);
+});
+await check('11 generic icons and all original fields are preserved', () => {
+  for (const id of newIds) if (before.has(id)) {
+    const {cardArt, ...entry} = after.get(id);
+    assert.deepEqual(entry, before.get(id)); assert(cardArt);
+    assert.equal(entry.icon.assetRole, 'item-icon');
+  }
+});
+await check('all 11 conflict IDs stay unchanged, without candidate art or binding', () => {
+  assert.deepEqual(index.cardArtCandidate.heldConflictItemIds, hold);
+  assert.deepEqual(manifest.heldConflictItemIds, hold); assert.deepEqual(provenance.heldConflictItemIds, hold);
+  for (const id of hold) {
+    assert.deepEqual(after.get(id), before.get(id)); assert(!after.get(id)?.cardArt);
+    assert(!manifest.entries.some(e => e.itemId === id));
+  }
+});
+await check('698 distinct art IDs and accurate aggregate coverage', () => {
+  const illustrated = index.entries.filter(e => e.cardArt?.verified || e.icon?.assetRole === 'card-art');
+  assert.equal(illustrated.length, 698); assert.equal(new Set(illustrated.map(e => e.itemId)).size, 698);
+  assert.deepEqual(index.coverage, {entries: 927, originalIcons: 927, zhHantNames: 922,
+    collectionArt: 214, cardArt: 698, itemIcons: 239});
+  assert.equal(index.cardArtCandidate.archiveLoadPriority, 'UNKNOWN');
+  assert.equal(index.cardArtCandidate.eligible, 709);
+});
+await check('632 source hashes, table identity, dimensions and output hashes match accepted evidence', () => {
+  for (const row of newRows) {
+    const art = after.get(row.itemId).cardArt;
+    assert.equal(art.assetRole, 'card-art'); assert.equal(art.verified, true); assert.equal(art.candidateOnly, true);
+    assert.equal(art.container, 'data.grf'); assert.equal(art.archiveLoadPriority, 'UNKNOWN');
+    assert.equal(art.sourcePathHex, row.entryIdentity.rawPathHex);
+    assert.equal(art.sourceSha256, row.result.sourceSha256); assert.equal(art.webSha256, row.result.outputSha256);
+    assert.deepEqual([art.sourceWidth, art.sourceHeight, art.webWidth, art.webHeight], [300, 400, 300, 400]);
+    assert.equal(art.sourceTable.sha256, row.tableSha256.toLowerCase());
+    assert.deepEqual(art.sourceTable.rows.map(r => r.rowSha256), row.tableRecords.map(r => r.rawLineSha256));
+    assert.equal(row.result.pixelEquality, true); assert.equal(row.result.status, 'PASS');
+  }
+});
+await check('698 provenance records close over the actual shared index', () => {
+  assert.equal(provenance.schemaVersion, 1); assert.equal(provenance.items.length, 698);
+  assert.equal(new Set(provenance.items.map(e => e.itemId)).size, 698);
+  for (const e of provenance.items) {
+    const item = after.get(e.itemId);
+    assert.equal(e.aegisName, item.aegisName);
+    assert.deepEqual(e.cardArt, item.cardArt ?? item.icon);
+  }
+});
+await check('central resolver returns every new illustration with confirmed ID and name', () => {
+  for (const id of newIds) {
+    const entry = after.get(id), resolved = resolveItemAsset({itemId: id});
+    assert.equal(resolved.itemId, id); assert.equal(resolved.name, entry.zhHantName);
+    assert.deepEqual(resolved.cardArt, entry.cardArt); assert.deepEqual(resolved.asset, entry.icon);
+    assert.equal(catalog.poolOf.get(id), newRows.find(r => r.itemId === id).pool);
+  }
+});
+await check('709 finite private bindings, existing files reused and no path escape', () => {
+  assert.equal(manifest.entries.length, 709);
+  assert.equal(new Set(manifest.entries.map(e => e.webPath)).size, 709);
+  assert.equal(manifest.entries.filter(e => e.root === 'new632').length, 632);
+  for (const binding of manifest.entries) {
+    const base = resolve(manifest.roots[binding.root]), file = resolve(base, binding.relativePath);
+    assert(file.startsWith(base + sep)); assert.equal(statSync(file).size, binding.bytes);
+    const item = after.get(binding.itemId);
+    assert([item.icon, item.cardArt].some(a => a?.webPath === binding.webPath && a.webSha256 === binding.sha256));
+  }
+});
+
+// One owned ephemeral loopback child; no game services, and no art copies.
+const targets = {NORMAL: 4008, BOSS: 4163, MVP: 4121};
+const child = spawn(process.execPath, [resolve(root, 'scripts/card-synthesis-browser-fixture.mjs')], {
+  cwd: root, env: {...process.env, CARD_SYNTHESIS_FIXTURE_PORT: '0',
+    CARD_SYNTHESIS_FIXTURE_ART_RESULTS: JSON.stringify(targets)}, stdio: ['ignore', 'pipe', 'pipe']});
+let childOutput = '', childError = '';
+child.stderr.on('data', b => childError += b);
+try {
+  const baseUrl = await new Promise((resolveUrl, reject) => {
+    const timer = setTimeout(() => reject(Error('Fixture startup timeout: ' + childError)), 8000);
+    child.once('error', e => { clearTimeout(timer); reject(e); });
+    child.once('exit', code => { clearTimeout(timer); reject(Error('Fixture exited ' + code + ': ' + childError)); });
+    child.stdout.on('data', b => {
+      childOutput += b; const m = childOutput.match(/card_synthesis_fixture=(http:\/\/127\.0\.0\.1:\d+\/)/);
+      if (m) { clearTimeout(timer); resolveUrl(m[1]); }
+    });
+  });
+  const json = async (route, options) => {
+    const res = await fetch(baseUrl + route, {...options, signal: AbortSignal.timeout(8000)});
+    assert(res.ok, route + ' HTTP ' + res.status); return res.json();
+  };
+  await check('fixture startup reads metadata only, requests zero illustrations', async () => {
+    const m = await json('metrics'); assert.equal(m.admittedImages, 709); assert.equal(m.artRequests, 0);
+  });
+  for (const [pool, itemId] of Object.entries(targets)) {
+    await check(pool + ' new art served as original 300x400 PNG with exact admitted hash', async () => {
+      const art = resolveItemAsset({itemId}).cardArt;
+      assert(newIds.has(itemId));
+      const res = await fetch(baseUrl + art.webPath.slice(1)); assert.equal(res.status, 200);
+      const b = Buffer.from(await res.arrayBuffer()); assert.equal(sha(b), art.webSha256);
+      assert.equal(b.subarray(1, 4).toString(), 'PNG');
+      assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [300, 400]);
+    });
+    await check(pool + ' ART fixture reaches confirmed receipt/readback without reroll on retry', async () => {
+      await json('fixture/ART', {method: 'POST'});
+      const snap = await json('api/card_synthesis'), p = snap.pools.find(p => p.name === pool);
+      let left = p.inputCount;
+      const inputs = [];
+      for (const h of snap.holdings.filter(h => h.pool === pool && h.synthesisEligible)) {
+        const quantity = Math.min(h.amount, left);
+        if (quantity) inputs.push({inventoryIndex: h.inventoryIndex, itemId: h.itemId, quantity});
+        left -= quantity; if (!left) break;
+      }
+      assert.equal(left, 0);
+      const intent = cardSynthesisPayload(snap, pool, inputs, snap.services[0], randomUUID());
+      const options = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)};
+      await json('api/ro/agents/7/ownership/commands', options);
+      let command;
+      for (let i = 0; i < 3; i++) command = (await json('api/ro/agents/7/ownership/commands/' + intent.commandId)).command;
+      assert.equal(command.status, 'CONFIRMED');
+      assert.deepEqual(command.receipt.results, [{itemId, pool, upgraded: false}]);
+      const readback = await json('api/card_synthesis');
+      assert.equal(readback.zeny, snap.zeny - p.zenyCost);
+      await json('api/ro/agents/7/ownership/commands', options);
+      const retry = (await json('api/ro/agents/7/ownership/commands/' + intent.commandId)).command;
+      assert.deepEqual(retry.receipt, command.receipt); assert.equal((await json('metrics')).postCount, 1);
+    });
+  }
+  await check('unadmitted item art is rejected, without arbitrary filesystem serving', async () => {
+    const res = await fetch(baseUrl + 'ro/client/items/card-art/unknown.png'); assert.equal(res.status, 404);
+  });
+  await check('exactly three selected images requested, never the entire catalog', async () => {
+    const m = await json('metrics'); assert.equal(m.distinctArtRequests, 3); assert.equal(m.artRequests, 3);
+  });
+} finally {
+  if (child.exitCode === null) {
+    await new Promise((resolveExit, reject) => {
+      const timer = setTimeout(() => reject(Error('Owned fixture cleanup timed out')), 5000);
+      child.once('exit', () => {clearTimeout(timer); resolveExit();}); child.kill();
+    });
+  }
+}
+console.log('CARD_ART_INDEX_CANDIDATE_PASS checks=' + checks + ' evidence=SOURCE_AND_LOOPBACK_FIXTURE_ONLY');
