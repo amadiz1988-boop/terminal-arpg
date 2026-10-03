@@ -5,6 +5,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MIN_SPIN_MS = 1400; // the marquee always runs long enough to be seen before it slows down
 
 // Verified original card illustration (client cardbmp, 300x400) when the shared resolver has one.
 export function cardArt(itemId) {
@@ -52,7 +53,7 @@ function bolt(width, height) {
 
 export class CardSynthesisReveal {
   constructor({host, catalog, sourcePool, lanes, onClose}) {
-    Object.assign(this, {catalog, sourcePool, onClose, landed: 0, animations: [], state: 'SPINNING', results: null});
+    Object.assign(this, {catalog, sourcePool, onClose, landed: 0, animations: [], state: 'SPINNING', results: null, startedAt: Date.now()});
     const p = catalog.pools[sourcePool];
     this.filler = fillerFrom(p.cards);
     this.upFiller = p.upgrade ? fillerFrom(catalog.pools[p.upgrade.targetPool].cards) : [];
@@ -83,6 +84,8 @@ export class CardSynthesisReveal {
   // results: [{itemId, pool, upgraded}] taken from a confirmed receipt only.
   land(results) {
     if (this.state !== 'SPINNING' || results.length !== this.lanes.length) return;
+    const wait = MIN_SPIN_MS - (Date.now() - this.startedAt);
+    if (wait > 0 && !reduced()) { this.state = 'QUEUED'; setTimeout(() => { this.state = 'SPINNING'; this.land(results); }, wait); return; }
     this.state = 'LANDING'; this.results = results; this.status.textContent = '點擊畫面可跳過';
     this.stage.classList.remove('csr-stopped');
     results.forEach((res, i) => {

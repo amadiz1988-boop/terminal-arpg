@@ -67,21 +67,25 @@ const json = (res, status, v) => { res.writeHead(status, {'Content-Type': 'appli
 const styles = [...readFileSync(resolve(root, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => `<link rel="stylesheet" href="${m[1]}">`).join('');
 const page = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Card synthesis isolated acceptance</title>
 ${styles}
-<style>body{display:block;margin:0;padding:12px}main{max-width:900px;margin:auto}main>p,#metrics{color:#f4e8c9}.fixture-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}#host{position:relative;min-height:560px}</style>
-<main><p>隔離畫面驗收，無真實交易</p><div class="fixture-controls">
-<button data-mode="SUCCESS">SUCCESS</button><button data-mode="UPGRADE">FORCE UPGRADE</button><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="REJECT_ZENY">REJECT ZENY_INSUFFICIENT</button><button data-mode="POOR">LOW ZENY</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button></div>
-<output id="metrics">POST 0</output><div id="host" class="service-entry-host"></div>
+<style>body{margin:0;padding:12px}#game{max-width:900px;margin:auto}.fixture-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;padding:6px 10px;border:1px solid rgb(255 255 255/55%);border-radius:12px;background:rgb(255 255 255/35%);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font:600 13px 'Microsoft JhengHei',sans-serif;color:#1c2a3a}.fixture-bar button{min-height:32px;padding:0 12px;border:1px solid rgb(255 255 255/70%);border-radius:16px;background:rgb(255 255 255/55%);font:inherit;color:inherit;cursor:pointer}.fixture-bar button[aria-pressed=true]{background:linear-gradient(#6f9ad6,#3f69a8);color:#fff}.fixture-qa{display:none}body.qa .fixture-qa{display:contents}#metrics{margin-left:auto;font-weight:400}</style>
+<div id="game"><div class="fixture-bar"><span>預覽（模擬交易）</span>
+<button data-mode="SUCCESS">一般機率</button><button data-mode="UPGRADE">必定升階</button>
+<span class="fixture-qa"><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="REJECT_ZENY">REJECT ZENY_INSUFFICIENT</button><button data-mode="POOR">LOW ZENY</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button></span>
+<output id="metrics">送出 0 次</output></div>
+<section id="card_synthesis" class="panel active"><div id="host" class="service-entry-host" data-service-kind="CARD_SYNTHESIS"></div></section>
 <script>window.__names=${JSON.stringify(names)};window.__assets=${JSON.stringify(assets)};window.roAssetResolver={resolveItemAsset:r=>({name:window.__assets[r.itemId]?.name||window.__names[r.itemId]||('物品 #'+r.itemId),asset:window.__assets[r.itemId]?.asset||null})};</script>
 <script type="module">
 import {cardSynthesisSurface} from '/card-synthesis-ui.mjs';
 import {CardSynthesisController} from '/card-synthesis-session.mjs';
 import {openSurface} from '/krm-frozen-shared.mjs';
 let scene;const c=new CardSynthesisController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
+if(new URLSearchParams(location.search).has('qa'))document.body.classList.add('qa');
 window.__controller=c;await c.read();scene=cardSynthesisSurface(c);openSurface(scene,document.getElementById('host'));await c.resume();
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{await fetch('/fixture/'+b.dataset.mode,{method:'POST'});localStorage.removeItem('card-synthesis-pending-7');location.reload();};
+const current=(await(await fetch('/metrics')).json()).mode;
+for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===current));b.onclick=async()=>{await fetch('/fixture/'+b.dataset.mode,{method:'POST'});localStorage.removeItem('card-synthesis-pending-7');location.reload();};}
 for(const id of ['hold','release'])document.getElementById(id).onclick=()=>fetch('/fixture/'+id,{method:'POST'});
-setInterval(async()=>{const m=await(await fetch('/metrics')).json();document.querySelector('#metrics').textContent='POST '+m.postCount+' · commands '+m.commands;},300);
-</script></main></html>`;
+setInterval(async()=>{const m=await(await fetch('/metrics')).json();document.querySelector('#metrics').textContent='送出 '+m.postCount+' 次';},500);
+</script></div></html>`;
 const server = createServer(async (req, res) => { try {
   const path = new URL(req.url, 'http://localhost').pathname;
   if (path === '/') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(page); return; }
@@ -114,9 +118,9 @@ const server = createServer(async (req, res) => { try {
     const {intent, polls, ...view} = c; json(res, 200, {command: view}); return;
   }
   const file = normalize(resolve(root, '.' + decodeURIComponent(path)));
-  if (clientPublic && path.startsWith('/ro/client/items/') && extname(path) === '.png') {
+  if (clientPublic && /^\/ro\/client\/(items|ui)\//.test(path) && ['.png', '.webp'].includes(extname(path))) {
     const art = normalize(resolve(clientPublic, '.' + decodeURIComponent(path)));
-    if (art.startsWith(resolve(clientPublic) + sep) && existsSync(art)) { res.writeHead(200, {'Content-Type': 'image/png'}); res.end(await readFile(art)); return; }
+    if (art.startsWith(resolve(clientPublic) + sep) && existsSync(art)) { res.writeHead(200, {'Content-Type': extname(art) === '.webp' ? 'image/webp' : 'image/png'}); res.end(await readFile(art)); return; }
   }
   if (file.startsWith(root + sep) && ['.mjs', '.js', '.css'].includes(extname(file)) && existsSync(file)) {
     res.writeHead(200, {'Content-Type': extname(file) === '.css' ? 'text/css' : 'text/javascript'}); res.end(await readFile(file)); return;

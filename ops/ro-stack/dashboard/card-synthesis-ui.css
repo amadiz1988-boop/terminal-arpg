@@ -36,9 +36,16 @@
 .card-synthesis-info {
   width: 18px; height: 18px; min-width: 18px; min-height: 18px; padding: 0; border-radius: 50%;
   display: inline-grid; place-items: center; font: 700 12px/1 var(--glass-font, sans-serif);
-  color: #fff; background: linear-gradient(#e0b65c, #a87a26); border: 1px solid rgb(255 255 255 / 75%);
+  color: #fff; background: linear-gradient(#6f9ad6, #3f69a8); border: 1px solid rgb(255 255 255 / 75%);
   box-shadow: 0 1px 3px rgb(10 20 40 / 35%), inset 0 1px 0 rgb(255 255 255 / 55%); cursor: pointer;
 }
+/* Inside glass windows the generic button skin is !important; keep the icon a small round badge. */
+#game .window .card-synthesis-info.card-synthesis-info {
+  width: 18px !important; height: 18px !important; min-width: 18px !important; min-height: 18px !important; padding: 0 !important;
+  border-radius: 50% !important; border: 1px solid rgb(255 255 255 / 80%) !important;
+  background: var(--glass-blue, linear-gradient(#6f9ad6, #3f69a8)) !important; color: #fff !important; font: 700 12px/1 var(--glass-font, sans-serif) !important;
+}
+.card-synthesis-upgrade { color: var(--glass-ink, #1c2a3a); }
 /* Comfortable tap target without enlarging the visible icon. */
 .card-synthesis-info { position: relative; }
 .card-synthesis-info::after { content: ''; position: absolute; inset: -12px; }
@@ -60,34 +67,42 @@
 
 /* Reveal stage: frosted glass over the game, RO card frames inside. */
 .csr-stage {
-  --csr-w: 84px; --csr-h: 112px; --csr-glow: 143 182 232;
+  --csr-w: 84px; --csr-h: 112px; --csr-glow: 120 165 230;
   position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px;
-  background: radial-gradient(circle at 50% 45%, rgb(30 40 70 / 45%), rgb(6 10 20 / 78%));
-  -webkit-backdrop-filter: blur(8px) saturate(130%); backdrop-filter: blur(8px) saturate(130%);
+  background: radial-gradient(circle at 50% 45%, rgb(12 20 36 / 30%), rgb(12 20 36 / 62%));
+  -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%);
   cursor: pointer; user-select: none; -webkit-user-select: none; outline: none; overflow: hidden;
 }
 .csr-stage[data-pool="BOSS"] { --csr-glow: 232 178 74; }
 .csr-stage[data-pool="MVP"] { --csr-glow: 214 84 120; }
 .csr-panel {
   position: relative; z-index: 1; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px;
-  border: 1px solid rgb(255 255 255 / 45%); background: rgb(255 255 255 / 14%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
-  box-shadow: 0 20px 50px rgb(0 0 0 / 40%), inset 0 1px 0 rgb(255 255 255 / 45%), 0 0 40px rgb(var(--csr-glow) / 22%);
-  color: #fff; font-family: var(--glass-font, 'Microsoft JhengHei', sans-serif); cursor: default;
+  display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 62%); background: rgb(255 255 255 / 58%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 28px rgb(10 20 40 / 24%), inset 0 1px 0 rgb(255 255 255 / 55%), 0 0 40px rgb(var(--csr-glow) / 25%);
+  color: #1c2a3a; font-family: var(--glass-font, 'Microsoft JhengHei', 'PingFang TC', sans-serif); cursor: default;
 }
-.csr-title { text-align: center; font-size: 17px; font-weight: 700; letter-spacing: .08em; text-shadow: 0 1px 4px rgb(0 0 0 / 60%), 0 0 14px rgb(var(--csr-glow) / 70%); }
-.csr-status { margin: 0; text-align: center; font-size: 13px; text-shadow: 0 1px 3px rgb(0 0 0 / 70%); overflow-wrap: anywhere; }
+.csr-title {
+  position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 7px 12px; text-align: center; font-size: 15px; font-weight: 700; letter-spacing: .04em;
+  color: #fff; background: linear-gradient(rgb(90 130 190 / 88%), rgb(55 90 150 / 88%)); border-bottom: 1px solid rgb(255 255 255 / 40%);
+  text-shadow: 0 1px 2px rgb(10 20 40 / 45%);
+}
+.csr-status { margin: 0; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
 .csr-actions { display: flex; justify-content: center; gap: 8px; }
 .csr-actions:empty { display: none; }
-.csr-actions button { min-height: 40px; min-width: 120px; }
+.csr-actions button {
+  min-height: 36px; min-width: 120px; padding: 2px 16px; border-radius: 12px; cursor: pointer; font: 600 14px var(--glass-font, sans-serif);
+  border: 1px solid rgb(255 255 255 / 70%); background: rgb(255 255 255 / 50%); color: #1c2a3a; box-shadow: 0 2px 6px rgb(10 20 40 / 14%);
+}
+.csr-actions button.primary { border-color: transparent; background: linear-gradient(#6f9ad6, #3f69a8); color: #fff; }
 .csr-lanes { display: grid; gap: 10px; }
 .csr-lanes.csr-compact { --csr-w: 54px; --csr-h: 72px; gap: 6px; }
 .csr-stage .csr-lanes.csr-compact { --csr-w: 54px; --csr-h: 72px; }
 .csr-lane {
   position: relative; height: calc(var(--csr-h) + 18px); overflow: hidden; border-radius: 14px;
-  background: linear-gradient(rgb(10 16 30 / 55%), rgb(10 16 30 / 35%));
-  border: 1px solid rgb(255 255 255 / 25%); box-shadow: inset 0 0 18px rgb(0 0 0 / 45%);
+  background: rgb(12 18 30 / 62%);
+  border: 1px solid rgb(255 255 255 / 45%); box-shadow: inset 0 0 18px rgb(0 0 0 / 40%);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
 .csr-strip { position: absolute; top: 9px; left: 0; display: flex; gap: 8px; will-change: transform; }
