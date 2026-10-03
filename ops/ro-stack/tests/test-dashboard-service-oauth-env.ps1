@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $oauthKeys=@('GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI','DISCORD_CLIENT_ID','DISCORD_CLIENT_SECRET','DISCORD_REDIRECT_URI')
 foreach($key in $oauthKeys){if(Test-Path "Env:$key"){throw 'TEST_REQUIRES_OAUTH_FREE_PROCESS'}}
 $otherKeys=@('RO_DASHBOARD_HOST','PA_NATIVE_SUPPLY_POLICY_ENABLED','RO_M1_ACCEPTANCE_FIXTURE_ENABLED','OAUTH_UNKNOWN_KEY')
-$original=@{};foreach($key in $otherKeys){$original[$key]=[Environment]::GetEnvironmentVariable($key,'Process')}
+$original=@{};$originalPresence=@{};foreach($key in $otherKeys){$original[$key]=[Environment]::GetEnvironmentVariable($key,'Process');$originalPresence[$key]=Microsoft.PowerShell.Management\Test-Path -LiteralPath ('Env:'+$key)}
 $source=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\dashboard-service.ps1'))
 $tokens=$null;$errors=$null;[void][Management.Automation.Language.Parser]::ParseInput($source,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'LAUNCHER_PARSE_FAILED'}
@@ -73,7 +73,9 @@ try{
  }
 }finally{
  foreach($key in $oauthKeys){Remove-Item -LiteralPath ('Env:'+$key) -ErrorAction SilentlyContinue}
- foreach($key in $otherKeys){[Environment]::SetEnvironmentVariable($key,$original[$key],'Process')}
+ foreach($key in $otherKeys){if($null -eq $original[$key]){Remove-Item -LiteralPath ('Env:'+$key) -ErrorAction SilentlyContinue}else{[Environment]::SetEnvironmentVariable($key,$original[$key],'Process')}}
  foreach($name in @('Test-Path','Get-Content','Import-PowerShellDataFile','Join-Path','Write-Audit','Start-Process')){Remove-Item -LiteralPath "Function:$name" -ErrorAction SilentlyContinue}
 }
+foreach($key in $oauthKeys){Assert-Test (-not (Microsoft.PowerShell.Management\Test-Path -LiteralPath ('Env:'+$key))) ('cleanup-'+$key)}
+foreach($key in $otherKeys){Assert-Test ([Environment]::GetEnvironmentVariable($key,'Process') -ceq $original[$key]) ('cleanup-value-'+$key);Assert-Test ((Microsoft.PowerShell.Management\Test-Path -LiteralPath ('Env:'+$key)) -eq $originalPresence[$key]) ('cleanup-presence-'+$key)}
 Write-Output ("DASHBOARD_OAUTH_ENV_TESTS=PASS cases=$($cases.Count) assertions=$script:checks mocked_launch_only=YES real_config_reads=NO runtime_start=NO cleanup=PASS")
