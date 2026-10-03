@@ -49,14 +49,41 @@ try {
       await page.locator(`#${id} ${scene}`).first().waitFor();
       assert.equal(await film(), false, 'Hub entry must not play the transition');
     };
-    try {
-      await page.goto(origin);
+    const login = async () => {
       await page.locator('#selectEnter').waitFor({state: 'visible'}); await page.locator('#selectEnter').click();
       await page.locator('#game:not(.hidden)').waitFor();
       await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
+    };
+    // The fixture has no Merchant/Kafra/Refine read models: this proves the portal button reaches the
+    // shared service-entry command and panel, then resets the page. Their surfaces have their own suites.
+    const sharedEntry = async (id, kind) => {
+      const before = fixture.metrics.entryPosts.length;
+      await worldTree(); await page.locator(`.world-tree-portal [data-tab="${id}"]`).click();
+      await page.locator(`#${id}.active .service-entry-host`).waitFor();
+      for (let i = 0; i < 50 && fixture.metrics.entryPosts.length === before; i++) await page.waitForTimeout(100);
+      assert.equal(fixture.metrics.entryPosts.length, before + 1, kind + ' one entry command');
+      assert.equal(fixture.metrics.entryPosts.at(-1).serviceKind, kind);
+      assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').getAttribute('aria-selected'), 'true');
+      assert.equal(await film(), false); await noOverflow(kind);
+      await page.evaluate(() => sessionStorage.clear()); await page.reload(); await login();
+    };
+    try {
+      await page.goto(origin);
+      await login();
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
-      assert.equal(nav.length, 12); assert.ok(!nav.includes('card_synthesis'));
+      assert.deepEqual(nav, ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'system']);
+      for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'job_change'])
+        assert.equal(await page.locator(`#game .tabs > [data-tab="${id}"]`).count(), 0, id + ' not top-level');
       assert.match(await page.locator('#game .tabs > button[data-tab="quests"]').textContent(), /世界樹/);
+      if (w >= 720) assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 9);
+      else {
+        await page.locator('.nav-more-button').click();
+        assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 9);
+        await noOverflow('more sheet'); await shot('more-sheet');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'), 'false');
+      }
+      step('top navigation is exactly nine visible destinations; no service tabs');
       await worldTree();
       const labels = await page.locator('.world-tree-portal > button b').allTextContents();
       assert.deepEqual(labels, ['商人', '倉庫', '精煉', '卡片合成', '轉職']);
@@ -72,6 +99,7 @@ try {
       assert.doesNotMatch(blocked, /任務|材料|技能點|考試/);
       assert.equal(await page.locator('.job-change-choice').count(), 0);
       assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').getAttribute('aria-selected'), 'true');
+      if (w < 720) assert.match(await page.locator('.nav-more-button').textContent(), /世界樹/);
       await noOverflow('job blocked'); await shot('job-change-level-required');
       step('Hub job change opens without animation; shows only the Base Lv gap');
 
@@ -134,6 +162,9 @@ try {
       assert.equal(await page.locator('.card-synthesis-bulk').isVisible(), false);
       assert.equal(fixture.metrics.cardPosts.length, 1);
       step('Tier 2/3 have no bulk control; Tier 2 requires manual 3 cards and its own confirmation');
+
+      for (const [id, kind] of [['merchant', 'MERCHANT'], ['kafra', 'KAFRA'], ['refine', 'REFINE']]) await sharedEntry(id, kind);
+      step('World Tree 商人／倉庫／精煉 open their panels through the shared service-entry command');
     } catch (error) { await shot('failure'); errors.push({width: w, error: error.stack}); throw error; }
     finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
   }

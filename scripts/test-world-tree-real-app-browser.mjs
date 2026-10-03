@@ -76,13 +76,13 @@ try {
         await page.locator('#selectEnter').waitFor({state: 'visible'}); await page.locator('#selectEnter').click();
         await page.locator('#game:not(.hidden)').waitFor();
         await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
-        for (const id of ['merchant', 'refine', 'kafra'])
-          assert.equal(await page.locator(`#game .tabs > [data-tab="${id}"]`).count(), 1, id);
+        for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis'])
+          assert.equal(await page.locator(`#game .tabs > [data-tab="${id}"]`).count(), 0, id);
         for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'job_change', 'exchange_test_a'])
           assert.equal(await page.locator(`.world-tree-portal [data-tab="${id}"]`).count(), 1, id);
         assert.equal(await page.locator('[data-tab="exchange_test_b"]').count(), phase === 'A+B' ? 1 : 0);
         assert.equal(await page.locator('[data-tab="exchange_pending"]').count(), 0);
-        step('real app identity; G95 service tabs kept; World Tree portal lists enabled entries once; pending absent');
+        step('real app identity; services only in World Tree portal; enabled entries listed once; pending absent');
         if(restoreOnly){
           assert.equal(fixture.metrics.entryPosts.length,0);
           step('fresh real app shell without persisted view has no restore activation');

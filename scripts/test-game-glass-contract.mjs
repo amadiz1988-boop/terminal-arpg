@@ -29,14 +29,22 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);
   assert.match(html,/class="game-status-cluster"/);
   assert.match(html,/class="game-background-settings"/);
-  for(const f of ['game-glass.css','mobile-nav.css','game-background.css','compact-bar.css','mobile-nav.js','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
+  for(const f of ['game-glass.css','mobile-nav.css','game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
+  // G8L-108 changed mobile-nav.js bytes only; its cache identity moves with it.
+  assert.ok(html.includes('/mobile-nav.js?v=g108-v1')); assert.ok(!html.includes('/mobile-nav.js?v=glass-v1'));
   assert.ok(html.indexOf('/game-glass.css')>html.indexOf('/service-entry.css'));
 });
-test('game navigation preserves all twelve canonical destinations',()=>{
+// G8L-108 product IA supersedes the G95 twelve-destination nav: World Tree is the single
+// player-facing service entry, so Merchant/Refine/Kafra leave the top navigation.
+test('game navigation is the nine G8L-108 destinations with World Tree in the Quest slot',()=>{
   const nav=s=>s.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
-  // G8L-108: the Quest slot is renamed World Tree; every G95 destination keeps its slot.
-  assert.equal(nav(html),nav(baseline(web+'index.html')).replace('data-tab="quests">任務<','data-tab="quests">世界樹<'));
-  assert.equal([...nav(html).matchAll(/data-tab=/g)].length,12);
+  const tabs=[...nav(html).matchAll(/data-tab="([^"]+)">([^<]+)</g)].map(m=>[m[1],m[2]]);
+  assert.deepEqual(tabs,[['hunt','掛機'],['quests','世界樹'],['character','能力'],['skills','技能'],['equipment','裝備'],
+    ['inventory','道具'],['mapInfo','地圖情報'],['rankings','排行榜'],['system','系統']]);
+  for(const id of ['merchant','refine','kafra','card_synthesis','job_change']){
+    assert.match(html,new RegExp('class="world-tree-portal"[\\s\\S]*data-tab="'+id+'"'),id+' in World Tree');
+    assert.match(html,new RegExp('<section id="'+id+'" class="panel"'),id+' panel retained');
+  }
 });
 test('private Lo-fi record remains the same 132 files',()=>{
   const file='docs/project-control/login-background-lofi-v1-private-assets.json';

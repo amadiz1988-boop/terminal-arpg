@@ -12,7 +12,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 fs.mkdirSync(args.evidence,{recursive:true});
 const results=[], errors=[], requests=[];
 let completed=false;
-const ids=['hunt','quests','character','skills','equipment','inventory','refine','merchant','kafra','mapInfo','rankings','system'];
+// G8L-108: services moved into World Tree; nine top-level destinations remain.
+const ids=['hunt','quests','character','skills','equipment','inventory','mapInfo','rankings','system'];
 try {
   for (const width of [1440,390,360]) for (const theme of ['default','heroine-roxy']) {
     const context=await browser.newContext({viewport:{width,height:width===1440?1000:844},deviceScaleFactor:1});
@@ -52,7 +53,7 @@ try {
       },{width,theme,id});
       results.push(result);
       assert.equal(result.overflow,false,`overflow ${width} ${theme} ${id}`);
-      assert.equal(result.visibleTabs,width===1440?12:5);
+      assert.equal(result.visibleTabs,width===1440?9:5);
       assert.equal(result.theme,theme);
       if(id==='equipment'){
         const alignment=await page.evaluate(()=>{
@@ -66,7 +67,7 @@ try {
     }
     if(width<720){
       await page.locator('.nav-more-button').click();
-      assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(),12);
+      assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(),9);
       await page.screenshot({path:path.join(args.evidence,`${width}-${theme}-more.png`)});
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'),'false');

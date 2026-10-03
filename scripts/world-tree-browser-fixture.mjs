@@ -18,7 +18,8 @@ export const FIXTURE_SERVICE = Object.freeze({serviceId: 'exchange_test_a', kind
   environment: 'TEST_ONLY', params: {inputItemId: 909, inputQuantity: 3}});
 const REWARDS = [607, 608, 985]; // fixture-only, chosen by the "server" from the command id
 // G8L-108 fixture-only mirror of the Native rule table shape. Native owns the real table.
-const LEGACY_NPCS = {JOB_CHANGE: 'G8L_HubJobChange', CARD_SYNTHESIS: 'G8L_HubCardSynth'};
+const LEGACY_NPCS = {JOB_CHANGE: 'G8L_HubJobChange', CARD_SYNTHESIS: 'G8L_HubCardSynth',
+  MERCHANT: 'G8L_HubMerchant', KAFRA: '#G8L_HubStorage', REFINE: 'G8L_HubRefine'};
 const JOB_RULES = [[0, [[1, '劍士'], [2, '魔法師'], [3, '弓箭手'], [4, '服事'], [5, '商人'], [6, '盜賊']], 10],
   [1, [[7, '騎士'], [14, '十字軍']], 40], [6, [[12, '刺客'], [17, '流氓']], 40]];
 export function fixtureJobOptions({classId, baseLevel, jobLevel}) {

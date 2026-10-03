@@ -10,7 +10,8 @@ FIRST_JOB_THRESHOLD = Base Lv 10 / Job Lv 10 (six ordinary first jobs)
 SECOND_JOB_THRESHOLD = Base Lv 40 / Job Lv 40 (twelve ordinary second-job branches)
 THIRD_AND_LATER = DISABLED / UNCONFIGURED
 QUEST_TAB_REMOVED = YES; player-facing quest log retired, legacy DOM retained hidden for existing renderers
-WORLD_TREE_TAB = G95 Quest slot renamed 世界樹; 12 G95 nav slots preserved; card_synthesis 13th tab removed from nav
+WORLD_TREE_TAB = G95 Quest slot renamed 世界樹; PC final IA: 9 top-level destinations, World Tree is the single service entry
+MOBILE_NAV_CACHE_VERSION = /mobile-nav.js?v=g108-v1 (only changed JS asset bumped)
 WORLD_TREE_SERVICES = 商人 / 倉庫 / 精煉 / 卡片合成 / 轉職 in portal; generated template block moved into portal
 JOB_CHANGE_UI = current job, Base Lv, Job Lv; legal Native branches only; one confirmation
 ELIGIBILITY_UI = Native thresholds; Browser computes no eligibility
@@ -27,10 +28,11 @@ READY / DONE = UI_SOURCE_READY_FOR_PC_REVIEW / NO
 
 ## 產品行為
 
-世界樹頁取代原「任務」頁，位於同一導覽欄位。G95 原本 12 個頁籤維持原位，
-其中「任務」改名「世界樹」；G106 後加的第 13 個「卡片合成」頁籤移入世界樹頁。
-精煉、商店、倉庫保留 G95 頁籤，也可從世界樹開啟；兩處按鈕共用同一個服務入口、
-同一個 750ms 冷卻與同一條 HUB_DIRECT／跨圖傳送流程。開啟世界樹內的服務時，
+世界樹頁取代原「任務」頁，位於同一導覽欄位。依 PC 最終導覽決定，頂部只保留
+掛機、世界樹、能力、技能、裝備、道具、地圖情報、排行榜、系統 9 個頁籤；
+商店、精煉、倉庫與卡片合成的頂部頁籤移除，服務面板、API、綁定與 Native 權威不變，
+全部由世界樹開啟並共用同一個服務入口、750ms 冷卻與 HUB_DIRECT／跨圖傳送流程。
+G95「12 個標準頁籤」合約由 G108 產品 IA 取代。開啟世界樹內的服務時，
 世界樹頁籤以 `aria-selected` 保持高亮，頁面關注度判斷維持不變。
 
 轉職畫面只顯示目前職業、Base Lv、Job Lv。未達標時只列等級差距，
