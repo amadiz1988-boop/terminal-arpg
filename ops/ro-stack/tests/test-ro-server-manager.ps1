@@ -3,7 +3,7 @@
 # Never starts, stops or restarts any runtime and never touches the real
 # Production KRM files. Temporary fixture is removed in finally.
 [CmdletBinding()]
-param([switch]$BackupOnly)
+param([switch]$BackupOnly, [switch]$BackupReceiptOnly)
 $ErrorActionPreference = 'Stop'
 $managerDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'server-manager'
 Import-Module (Join-Path $managerDir 'RoServerManager.Core.psm1') -Force -DisableNameChecking
@@ -49,6 +49,97 @@ function Invoke-BackupPresentationTests {
   Check 'O14 per-target failure preserves other target evidence' ((Get-BackupRow $v).Verification -match '^PASS' -and (Get-BackupRow $v 'database-d').Error -eq 'TARGET_UNAVAILABLE' -and (Get-BackupRow $v 'database-c').State -eq '未設定')
   $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.ConsistencyReceiptVerified = $true; $r.ConsistencyResult = 'FAIL'; $r.RestoreReceiptVerified = $true; $r.RestoreResult = 'FAIL' }))
   Check 'O15 integrity consistency and actual restore failures stay distinct' ((Get-BackupRow $v).Verification -match '^PASS' -and (Get-BackupRow $v).Consistency -eq 'FAIL' -and ($v.RestoreRows | Where-Object Key -eq 'database-e').Result -match '^FAIL')
+}
+function Invoke-BackupReceiptTests {
+  $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+  $evidence = Join-Path $env:TEMP 'rsm-acceptance'
+  if (-not (Test-Path -LiteralPath $evidence)) { [void](New-Item -ItemType Directory -Path $evidence) }
+  $fixtureRoot = Join-Path $env:TEMP ('rsm-g109-receipt-' + [guid]::NewGuid().ToString('N'))
+  $caseId = Split-Path $fixtureRoot -Leaf
+  $planPath = Join-Path $evidence ($caseId + '-plan.json')
+  $resultPath = Join-Path $evidence ($caseId + '-result.json')
+  @{ schema='storage-plan-v1'; operation='test'; owner='G8L-109'; scope='NON_PRODUCTION'; sourceSha=(git -C $repoRoot rev-parse HEAD); outputRoot=$fixtureRoot; files=@(); extraBytes=33554432; finallyCleanup=$true; maxAttempts=1 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $planPath -Encoding UTF8
+  $guardResult = & node (Join-Path $repoRoot 'scripts/storage-budget-guard.mjs') --plan $planPath
+  $guardExit = $LASTEXITCODE
+  $guardResult | Set-Content -LiteralPath $resultPath -Encoding UTF8
+  if ($guardExit -ne 0) { throw 'Receipt fixture storage preflight blocked' }
+  Write-Host ('STORAGE_PREFLIGHT_PASS plan={0} result={1}' -f $planPath,$resultPath)
+  $roots = @((Join-Path $fixtureRoot 'e'), (Join-Path $fixtureRoot 'd'))
+  $files = @($roots | ForEach-Object { Join-Path $_ 'manifest.json' })
+  try {
+    foreach ($root in $roots) { [void](New-Item -ItemType Directory -Path $root) }
+    $data = [pscustomobject]@{ schema='backup-run-v1'; id='fixture-run'; sourceSha='dc939888e3c51a31654e4aeae1448995216b1852'; mode='EXECUTE'; evidenceClass='FILE_FIXTURE_ONLY'; status='COMPLETED'; error=$null; startedAt='2026-10-03T13:00:00Z'; completedAt='2026-10-03T13:00:01Z'; backup='FILE_FIXTURE_PASS'; restore='NOT_VERIFIED'; retention='OFF'; offsite=$false; consistency='NOT_MEASURED'; cleanup='OWN_STAGING_REMOVED'; capabilities=[pscustomobject]@{nativeBackup=$false;databaseRestore=$false;persistentJobStatus=$false}; targets=@([pscustomobject]@{kind='database';root=$roots[0];locality='LOCAL_ONLY';status='HASH_VERIFIED';bytes=8;sha256=('a'*64);startedAt='2026-10-03T13:00:00Z';completedAt='2026-10-03T13:00:01Z'}); artifacts=@() }
+    function Save-Receipt($Value) { $Value | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $files[0] -Encoding UTF8 }
+    function Clone-Receipt([scriptblock]$Change) { $copy=$data | ConvertTo-Json -Depth 12 | ConvertFrom-Json; & $Change $copy; return $copy }
+    Save-Receipt $data
+    $receipt = Read-RsmBackupReceipt $roots[0]
+    $record = ConvertTo-RsmBackupReceiptRecord $receipt 'database-e' $roots[0] 'fixture-run'
+    $view = ConvertTo-RsmBackupView -Records @($record)
+    $row = $view.Rows | Where-Object Key -eq 'database-e'
+    Check 'P1 pinned fixture receipt stays explicitly fixture and unprotected' ($receipt.State -eq 'READABLE' -and $row.State -match '檔案 fixture' -and $row.Verification -match '^HASH_VERIFIED' -and $row.LastSuccessAt -eq '未驗證' -and $row.Consistency -match '^未驗證' -and $view.RestoreText -notmatch 'PASS' -and -not $view.CanBackup)
+    Check 'P2 missing manifest is NOT_RUN' ((Read-RsmBackupReceipt $roots[1]).State -eq 'NOT_RUN')
+    Save-Receipt (Clone-Receipt {param($x) $x.schema='unknown'})
+    Check 'P3 unknown schema is UNKNOWN READ_ERROR' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN' -and (Read-RsmBackupReceipt $roots[0]).Error -eq 'READ_ERROR')
+    [IO.File]::WriteAllText($files[0],'{bad json')
+    Check 'P4 malformed JSON is UNKNOWN' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt (Clone-Receipt {param($x) $x.capabilities.nativeBackup='false'})
+    Check 'P5 string capabilities never authorize actions' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt (Clone-Receipt {param($x) $x.targets[0].bytes='8'})
+    Check 'P6 numeric strings are rejected' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt (Clone-Receipt {param($x) $x.targets[0].bytes=9007199254740992})
+    Check 'P7 unsafe integer bytes are rejected' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt (Clone-Receipt {param($x) $x.targets[0].sha256='not-a-hash'})
+    Check 'P8 invalid digest is rejected' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt (Clone-Receipt {param($x) $x.targets[0].completedAt='yesterday'})
+    Check 'P9 invalid ISO time is rejected' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt $data
+    $receipt=Read-RsmBackupReceipt $roots[0]
+    Check 'P10 receipt cannot claim another target or batch' ((ConvertTo-RsmBackupReceiptRecord $receipt 'database-e' $roots[1] 'fixture-run').ReceiptState -eq 'UNKNOWN' -and (ConvertTo-RsmBackupReceiptRecord $receipt 'database-e' $roots[0] 'other-run').ReceiptState -eq 'UNKNOWN')
+    $partial = Clone-Receipt {param($x) $x.status='FAILED'; $x.error='TARGET_UNAVAILABLE'; $x.completedAt=$null; $x.targets+= [pscustomobject]@{kind='database';root=$roots[1];locality='LOCAL_ONLY';status='FAILED';bytes=$null;sha256=$null;startedAt='2026-10-03T13:00:00Z';completedAt=$null} }
+    Save-Receipt $partial; $partial | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $files[1] -Encoding UTF8
+    $records=@((ConvertTo-RsmBackupReceiptRecord (Read-RsmBackupReceipt $roots[0]) 'database-e' $roots[0] 'fixture-run'),(ConvertTo-RsmBackupReceiptRecord (Read-RsmBackupReceipt $roots[1]) 'database-d' $roots[1] 'fixture-run'))
+    $view=ConvertTo-RsmBackupView -Records $records
+    Check 'P11 partial failure retains each target and overall FAILED' (($view.Rows | Where-Object Key -eq 'database-e').Verification -match '^HASH_VERIFIED' -and ($view.Rows | Where-Object Key -eq 'database-e').State -match '整體 FAILED' -and ($view.Rows | Where-Object Key -eq 'database-d').State -match '^FAILED' -and $view.RestoreText -notmatch 'PASS')
+    $blocked=Clone-Receipt {param($x) $x.id=$null; $x.sourceSha=$null; $x.status='BLOCKED'; $x.mode='DRY_RUN'; $x.backup='NOT_RUN'; $x.completedAt=$null; $x.targets=@(); $x.artifacts=@() }
+    Check 'P12 null fields and empty arrays are valid blocked metadata' (Test-RsmBackupReceiptData $blocked)
+    Save-Receipt (Clone-Receipt {param($x) $x.targets[0].sha256=$null})
+    Check 'P13 HASH_VERIFIED with incomplete metadata is rejected' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt (Clone-Receipt {param($x) $x.capabilities.databaseRestore=$true})
+    Check 'P14 unadmitted restore capability is rejected' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt $data
+    $stream=[IO.File]::Open($files[0],[IO.FileMode]::Open,[IO.FileAccess]::Write)
+    try { $stream.SetLength(16MB+1) } finally { $stream.Dispose() }
+    Check 'P15 receipt over 16 MiB is rejected before parsing' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    Save-Receipt (Clone-Receipt {param($x) $x.targets[0].root='C:\bad' + [char]0 })
+    Check 'P16 invalid root cannot escape as a renderer exception' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+    $nested=Clone-Receipt {param($x) $x.artifacts=@([pscustomobject]@{kind='database';snapshotId=('b'*64);sha256=('c'*64);bytes=8;files=@([pscustomobject]@{path='config';bytes=8;sha256=('d'*64)});payload=[pscustomobject]@{bytes=4;sha256=('e'*64)};metadata=[pscustomobject]@{engines=@('InnoDB');tableCount=1;estimatedBytes=4};integrity='FILE_FIXTURE_ONLY';consistency='INNODB_SNAPSHOT_DDL_NOT_VERIFIED';destinations=@([pscustomobject]@{root=$roots[0];locality='LOCAL_ONLY';status='HASH_VERIFIED';bytes=8;sha256=('a'*64);startedAt='2026-10-03T13:00:00Z';completedAt='2026-10-03T13:00:01Z'})}) }
+    Save-Receipt $nested
+    Check 'P17 nested G31 artifact payload metadata and destinations are readable' ((Read-RsmBackupReceipt $roots[0]).State -eq 'READABLE')
+    $nested.artifacts[0].payload.bytes='4'; Save-Receipt $nested
+    Check 'P18 invalid nested payload type is UNKNOWN' ((Read-RsmBackupReceipt $roots[0]).State -eq 'UNKNOWN')
+  } finally {
+    $expected=[IO.Path]::GetFullPath($fixtureRoot)
+    foreach ($file in $files) {
+      if (Test-Path -LiteralPath $file) {
+        $resolved=[IO.Path]::GetFullPath((Resolve-Path -LiteralPath $file).ProviderPath)
+        if (-not $resolved.StartsWith($expected + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -or (Get-Item -LiteralPath $resolved).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Receipt fixture cleanup containment failed' }
+        Remove-Item -LiteralPath $resolved -ErrorAction Stop
+      }
+    }
+    foreach ($root in @($roots) + @($fixtureRoot)) {
+      if (Test-Path -LiteralPath $root) {
+        if (@(Get-ChildItem -LiteralPath $root -Force).Count -ne 0) { throw ('Receipt fixture cleanup unexpected content: ' + $root) }
+        Remove-Item -LiteralPath $root -ErrorAction Stop
+      }
+    }
+    if (Test-Path -LiteralPath $fixtureRoot) { throw ('Receipt fixture remains: ' + $fixtureRoot) }
+    Write-Host ('FIXTURE_CLEANUP=PASS path={0}' -f $fixtureRoot)
+  }
+}
+if ($BackupReceiptOnly) {
+  Invoke-BackupReceiptTests
+  Write-Host ('BACKUP_RECEIPT_RESULT pass={0} fail={1}; FILE_FIXTURE_ONLY; no backup runner used' -f $script:pass, $script:fail)
+  if ($script:fail -gt 0) { exit 1 }; exit 0
 }
 if ($BackupOnly) {
   Invoke-BackupPresentationTests
@@ -286,6 +377,7 @@ try {
   Check 'N10 real G104 read model on incomplete fixture = UNKNOWN' ($res.Ok -and $res.Data.transaction.status -eq 'UNKNOWN' -and (@($res.Data.errors) -contains 'REQUIRED_DEPLOYMENT_EVIDENCE_ABSENT') -and (ConvertTo-RsmDeploymentView $res).Level -eq 'UNKNOWN')
   Check 'N11 read model writes nothing' ((Compare-Object $before $after).Count -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $fixture 'no-runs')))
   Invoke-BackupPresentationTests
+  Invoke-BackupReceiptTests
 } finally {
   Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
   if (Test-Path -LiteralPath $fixture) { Write-Host ('FIXTURE_CLEANUP_FAILED {0}' -f $fixture) }

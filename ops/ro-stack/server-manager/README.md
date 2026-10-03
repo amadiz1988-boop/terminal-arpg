@@ -66,10 +66,15 @@ G8L-31 / Prometheus 提供數據，控制按鈕不變。
 路徑仍待 PC 固化；沒有已驗證收據時顯示「未設定／未驗證」。複製或 hash 成功不代表還原成功。
 
 G31 已回覆 `nativeBackup`、`databaseRestore`、`persistentJobStatus` 能力均為 false；
-`ops/server-reliability/config/backup/backup-runner.mjs` 與 `backup-run-v1` 的 exact source checkpoint 尚待接受。
+`ops/server-reliability/config/backup/backup-runner.mjs` 與 `backup-run-v1` 的呈現契約釘在
+`dc939888e3c51a31654e4aeae1448995216b1852`，詳見同 SHA 的 `ops/server-reliability/backup-policy.md`。
 現有收據僅屬 `FILE_FIXTURE_ONLY`。短 dry-run 為單一前景程序，沒有 poll／cancel／resume／daemon；
-exit 0 只代表 dry-run 或 fixture 完整，關閉視窗不構成取消成功。完整 source 接受前，三個手動動作維持停用；
-「重新讀取備份狀態」目前只刷新待接線畫面。這個版本不執行備份或還原，也沒有排程、清理或資料搬遷。
+exit 0 只代表 dry-run 或 fixture 完整，關閉視窗不構成取消成功。實際執行准入前，三個手動動作維持停用。
+指定 `-BackupRunId <exact-id>` 時，「重新讀取備份狀態」只讀五個固定目的地的 `<base>/<id>/manifest.json`，
+每份上限 16 MiB，驗證 schema、型別、批次 ID 與目標 root；缺檔為 NOT_RUN，格式或讀取失敗為 UNKNOWN／READ_ERROR。
+未指定批次時顯示未設定，不掃描或自行挑選目錄。FILE_FIXTURE_ONLY 明示為檔案 fixture；HASH_VERIFIED 只呈現收據資料，
+最近成功備份、交易一致性與真實還原仍顯示未驗證。GUI 沒有呼叫 runner 或啟用 dry-run 按鈕。
+這個版本不執行備份或還原，也沒有排程、清理或資料搬遷。
 `ConvertTo-RsmBackupView` 的 Records 是內部呈現測試輸入，與 G31 receipt JSON 契約分開；
 其測試資料只能證明 renderer，不能作為 BACKUP_EXECUTED 或 RESTORE_VERIFIED 證據。
 
@@ -80,6 +85,6 @@ RoServerManager.ps1 -Headless -Action Status [-Json]
 RoServerManager.ps1 -Headless -Action Health
 RoServerManager.ps1 -Headless -Action Monitoring
 RoServerManager.ps1 -Headless -Action Deployment [-Json]
-RoServerManager.ps1 -Headless -Action BackupStatus [-Json]
+RoServerManager.ps1 -Headless -Action BackupStatus [-Json] [-BackupRunId <exact-id>]
 RoServerManager.ps1 -Headless -Action StartAll -DryRun
 ```

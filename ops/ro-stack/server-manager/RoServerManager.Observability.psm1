@@ -273,6 +273,108 @@ function Get-RsmBackupTargets {
   )
 }
 
+# Pinned G31 dc939888e3c51a31654e4aeae1448995216b1852: metadata only.
+function Test-RsmBackupReceiptData($Data) {
+  function Require($Condition) { if (-not $Condition) { throw 'INVALID_RECEIPT' } }
+  function Fields($Object, [string[]]$Names) {
+    Require ($Object -is [pscustomobject])
+    foreach ($name in $Names) { Require ($null -ne $Object.PSObject.Properties[$name]) }
+  }
+  function Bytes($Value) {
+    return ($null -eq $Value -or (($Value -is [int] -or $Value -is [long] -or $Value -is [double]) -and $Value -ge 0 -and $Value -le 9007199254740991 -and [math]::Truncate($Value) -eq $Value))
+  }
+  function Iso($Value, [bool]$Nullable = $true) {
+    if ($null -eq $Value) { return $Nullable }
+    $parsed = [datetimeoffset]::MinValue
+    return ($Value -is [string] -and $Value -match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$' -and [datetimeoffset]::TryParse($Value, [ref]$parsed))
+  }
+  function Hash($Value) { return ($null -eq $Value -or ($Value -is [string] -and $Value -match '^[a-fA-F0-9]{64}$')) }
+  function Target($Value) {
+    Fields $Value @('root','locality','status','bytes','sha256','startedAt','completedAt')
+    Require ($Value.root -is [string] -and [IO.Path]::IsPathRooted($Value.root))
+    try { [void][IO.Path]::GetFullPath($Value.root) } catch { throw 'INVALID_RECEIPT' }
+    Require ($Value.locality -ceq 'LOCAL_ONLY' -and $Value.status -cin @('NOT_RUN','COPYING','HASH_VERIFIED','FAILED'))
+    Require ((Bytes $Value.bytes) -and (Hash $Value.sha256) -and (Iso $Value.startedAt) -and (Iso $Value.completedAt))
+    if ($Value.status -ceq 'HASH_VERIFIED') { Require ($null -ne $Value.bytes -and $null -ne $Value.sha256 -and $null -ne $Value.completedAt) }
+  }
+  Fields $Data @('schema','id','sourceSha','mode','evidenceClass','status','error','startedAt','completedAt','backup','restore','retention','offsite','consistency','cleanup','capabilities','targets','artifacts')
+  Require ($Data.schema -ceq 'backup-run-v1')
+  Require ($null -eq $Data.id -or $Data.id -is [string])
+  Require ($null -eq $Data.sourceSha -or ($Data.sourceSha -is [string] -and $Data.sourceSha -match '^[a-fA-F0-9]{40}$'))
+  Require ($null -eq $Data.error -or ($Data.error -is [string] -and $Data.error -match '^[A-Z0-9_]+$'))
+  Require ($Data.mode -cin @('DRY_RUN','EXECUTE') -and $Data.evidenceClass -cin @('FILE_FIXTURE_ONLY','NATIVE_TOOLS') -and $Data.status -cin @('DRY_RUN','COMPLETED','FAILED','BLOCKED'))
+  Require ((Iso $Data.startedAt $false) -and (Iso $Data.completedAt))
+  Require ($Data.backup -cin @('NOT_RUN','FILE_FIXTURE_PASS','INTEGRITY_VERIFIED_RESTORE_UNVERIFIED') -and $Data.restore -ceq 'NOT_VERIFIED')
+  Require ($Data.retention -ceq 'OFF' -and $Data.offsite -is [bool] -and -not $Data.offsite)
+  Require ($Data.consistency -is [string] -and $Data.cleanup -is [string])
+  Fields $Data.capabilities @('nativeBackup','databaseRestore','persistentJobStatus')
+  foreach ($name in @('nativeBackup','databaseRestore','persistentJobStatus')) {
+    $value = $Data.capabilities.PSObject.Properties[$name].Value
+    Require ($value -is [bool] -and -not $value)
+  }
+  Require ($Data.targets -is [array] -and $Data.artifacts -is [array])
+  foreach ($target in $Data.targets) {
+    Fields $target @('kind'); Require ($target.kind -cin @('database','server')); Target $target
+  }
+  foreach ($artifact in $Data.artifacts) {
+    Fields $artifact @('kind','snapshotId','sha256','bytes','files','payload','metadata','integrity','consistency','destinations')
+    Require ($artifact.kind -cin @('database','server') -and $artifact.snapshotId -is [string] -and (Hash $artifact.snapshotId) -and $artifact.sha256 -is [string] -and (Hash $artifact.sha256))
+    Require ($null -ne $artifact.bytes -and (Bytes $artifact.bytes) -and $artifact.files -is [array] -and $artifact.destinations -is [array] -and $artifact.integrity -is [string] -and $artifact.consistency -is [string])
+    foreach ($file in $artifact.files) {
+      Fields $file @('path','bytes','sha256')
+      Require ($file.path -is [string] -and $null -ne $file.bytes -and (Bytes $file.bytes) -and $file.sha256 -is [string] -and (Hash $file.sha256))
+    }
+    if ($null -ne $artifact.payload) {
+      Fields $artifact.payload @('bytes','sha256')
+      Require ($null -ne $artifact.payload.bytes -and (Bytes $artifact.payload.bytes) -and $artifact.payload.sha256 -is [string] -and (Hash $artifact.payload.sha256))
+    }
+    if ($null -ne $artifact.metadata) {
+      Fields $artifact.metadata @('engines','tableCount','estimatedBytes')
+      Require ($artifact.metadata.engines -is [array] -and $null -ne $artifact.metadata.tableCount -and (Bytes $artifact.metadata.tableCount) -and $null -ne $artifact.metadata.estimatedBytes -and (Bytes $artifact.metadata.estimatedBytes))
+      foreach ($engine in $artifact.metadata.engines) { Require ($engine -is [string]) }
+    }
+    foreach ($destination in $artifact.destinations) { Target $destination }
+  }
+  return $true
+}
+
+function Read-RsmBackupReceipt([string]$TargetRoot) {
+  $file = Join-Path $TargetRoot 'manifest.json'
+  $stream = $null; $memory = $null
+  try {
+    if (-not (Test-Path -LiteralPath $file -ErrorAction Stop)) { return [pscustomobject]@{ State = 'NOT_RUN'; Data = $null; Error = '' } }
+    $stream = [IO.File]::Open($file, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    if ($stream.Length -gt 16MB) { throw 'RECEIPT_TOO_LARGE' }
+    $memory = New-Object IO.MemoryStream
+    $buffer = New-Object byte[] 65536
+    while (($count = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+      if ($memory.Length + $count -gt 16MB) { throw 'RECEIPT_TOO_LARGE' }
+      $memory.Write($buffer, 0, $count)
+    }
+    $text = [Text.UTF8Encoding]::new($false, $true).GetString($memory.ToArray()).TrimStart([char]0xFEFF)
+    $data = $text | ConvertFrom-Json -ErrorAction Stop
+    [void](Test-RsmBackupReceiptData $data)
+    return [pscustomobject]@{ State = 'READABLE'; Data = $data; Error = '' }
+  } catch {
+    return [pscustomobject]@{ State = 'UNKNOWN'; Data = $null; Error = 'READ_ERROR' }
+  } finally {
+    if ($stream) { $stream.Dispose() }; if ($memory) { $memory.Dispose() }
+  }
+}
+
+function ConvertTo-RsmBackupReceiptRecord($Receipt, [string]$Key, [string]$TargetRoot, [string]$RunId) {
+  $record = [pscustomobject]@{ Key = $Key; ReceiptState = $Receipt.State; EvidenceClass = ''; TargetStatus = $Receipt.State; TargetBytes = $null; ReceiptRoot = $TargetRoot; JobStatus = ''; ConsistencyText = '未驗證'; Error = $Receipt.Error }
+  if ($Receipt.State -ne 'READABLE') { return $record }
+  $data = $Receipt.Data
+  $kind = 'database'; if ($Key.StartsWith('server-')) { $kind = 'server' }
+  $matches = @($data.targets | Where-Object { $_.kind -ceq $kind -and [IO.Path]::GetFullPath($_.root) -eq [IO.Path]::GetFullPath($TargetRoot) })
+  if ($data.id -cne $RunId -or $matches.Count -ne 1) { $record.ReceiptState = 'UNKNOWN'; $record.TargetStatus = 'UNKNOWN'; $record.Error = 'RECEIPT_TARGET_OR_ID_MISMATCH'; return $record }
+  $record.EvidenceClass = $data.evidenceClass; $record.TargetStatus = $matches[0].status
+  $record.TargetBytes = $matches[0].bytes; $record.JobStatus = $data.status; $record.Error = $data.error
+  if ($data.evidenceClass -ceq 'FILE_FIXTURE_ONLY') { $record.ConsistencyText = '未驗證（檔案 fixture）' }
+  return $record
+}
+
 function ConvertTo-RsmBackupView {
   param([object[]]$Records = @())
   $rows = New-Object 'System.Collections.Generic.List[object]'
@@ -280,6 +382,7 @@ function ConvertTo-RsmBackupView {
   foreach ($target in @(Get-RsmBackupTargets)) {
     $matches = @($Records | Where-Object { (Get-RsmProperty $_ 'Key') -eq $target.Key })
     $record = $null; if ($matches.Count -eq 1) { $record = $matches[0] }
+    $displayPath = $target.Path; $pathState = '待確認'
     $last = '未驗證'; $size = '未驗證'; $verification = '未驗證'; $consistency = '未驗證'; $state = '未設定'; $errorText = ''
     if ($record) {
       $errorText = [string](Get-RsmProperty $record 'Error')
@@ -296,9 +399,25 @@ function ConvertTo-RsmBackupView {
       $consistencyReceipt = Get-RsmProperty $record 'ConsistencyReceiptVerified'
       if ($consistencyReceipt -is [bool] -and $consistencyReceipt -and (Get-RsmProperty $record 'ConsistencyResult') -in @('PASS', 'FAIL')) { $consistency = [string](Get-RsmProperty $record 'ConsistencyResult') }
       if ($errorText) { $state = '錯誤' }
+      $receiptState = [string](Get-RsmProperty $record 'ReceiptState')
+      if ($receiptState) {
+        $displayPath = [string](Get-RsmProperty $record 'ReceiptRoot'); $pathState = '批次收據位置'
+        # Current G31 evidence never proves a real backup, consistency or restore.
+        $last = '未驗證'; $verification = '未驗證'; $consistency = '未驗證'; $size = '未驗證'
+        $state = $receiptState
+        if ($receiptState -eq 'READABLE') {
+          $class = [string](Get-RsmProperty $record 'EvidenceClass')
+          $state = [string](Get-RsmProperty $record 'TargetStatus') + '；整體 ' + [string](Get-RsmProperty $record 'JobStatus')
+          if ($class -eq 'FILE_FIXTURE_ONLY') { $state += '（檔案 fixture）' } else { $state += '（收據資料，真實備份未驗證）' }
+          if ((Get-RsmProperty $record 'TargetStatus') -eq 'HASH_VERIFIED') { $verification = 'HASH_VERIFIED（收據；真實備份未驗證）' }
+          $targetBytes = Get-RsmProperty $record 'TargetBytes'
+          if ($null -ne $targetBytes) { $size = ('{0:N0} bytes（收據）' -f $targetBytes) }
+          $consistency = [string](Get-RsmProperty $record 'ConsistencyText')
+        }
+      }
     }
     if ($matches.Count -gt 1) { $state = '未知'; $errorText = '同一目的地有重複資料，待後端確認。' }
-    $rows.Add([pscustomobject]@{ Key = $target.Key; Kind = $target.Kind; Label = $target.Label; Path = $target.Path; PathState = '待確認'; State = $state; LastSuccessAt = $last; Size = $size; Verification = $verification; Consistency = $consistency; Error = $errorText })
+    $rows.Add([pscustomobject]@{ Key = $target.Key; Kind = $target.Kind; Label = $target.Label; Path = $displayPath; PathState = $pathState; State = $state; LastSuccessAt = $last; Size = $size; Verification = $verification; Consistency = $consistency; Error = $errorText })
     if ($target.Kind -eq 'DATABASE') {
       $result = '未驗證'; $restoreTarget = '待設定（獨立資料庫）'; $restoreAt = '未驗證'
       if ($record) {
@@ -335,10 +454,20 @@ function ConvertTo-RsmBackupView {
   return [pscustomobject]@{ BackendState = 'PENDING'; Headline = '備份後端待接線；目的地路徑待確認'; Location = 'LOCAL 本機多磁碟'; Rows = $rows.ToArray(); RestoreRows = $restores.ToArray(); ServerText = $serverText.ToString(); DatabaseText = $databaseText.ToString(); RestoreText = $restoreText.ToString(); CanBackup = $false; CanRestoreVerify = $false }
 }
 
-function Get-RsmBackupView {
-  # G31 capabilities are false and current evidence is FILE_FIXTURE_ONLY.
-  # Its exact source checkpoint has not been accepted. No runner or reader call.
-  return (ConvertTo-RsmBackupView)
+function Get-RsmBackupView([string]$RunId = '') {
+  if ($RunId -and $RunId -cnotmatch '^[a-zA-Z0-9_-]{1,80}$') { throw 'INVALID_BACKUP_RUN_ID' }
+  $records = @()
+  if ($RunId) {
+    foreach ($target in @(Get-RsmBackupTargets)) {
+      $root = Join-Path $target.Path $RunId
+      $receipt = Read-RsmBackupReceipt $root
+      $records += ConvertTo-RsmBackupReceiptRecord $receipt $target.Key $root $RunId
+    }
+  }
+  $view = ConvertTo-RsmBackupView -Records $records
+  $view.Headline = '備份執行未啟用；待指定備份批次'
+  if ($RunId) { $view.Headline = '批次 ' + $RunId + '：唯讀收據；真實備份與還原未驗證' }
+  return $view
 }
 
 Export-ModuleMember -Function *-Rsm*

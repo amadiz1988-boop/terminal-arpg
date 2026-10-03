@@ -27,7 +27,9 @@ param(
   [ValidateSet('Status', 'Health', 'Monitoring', 'Deployment', 'BackupStatus', 'StartAll', 'StopAll', 'RestartAll', 'RecentErrors')]
   [string]$Action = 'Status',
   [switch]$DryRun,
-  [switch]$Json
+  [switch]$Json,
+  [ValidatePattern('^$|^[a-zA-Z0-9_-]{1,80}$')]
+  [string]$BackupRunId = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,7 +80,7 @@ if ($Headless) {
       exit 0
     }
     'BackupStatus' {
-      $view = Get-RsmBackupView
+      $view = Get-RsmBackupView -RunId $BackupRunId
       if ($Json) { $view | ConvertTo-Json -Depth 6; exit 0 }
       Write-Host $view.Headline
       Write-Host $view.Location
@@ -600,7 +602,7 @@ $btnOpen.Add_Click({
   })
 $btnEventsReload.Add_Click({ Show-Events })
 $btnDeployRefresh.Add_Click({ Start-DeployRefresh })
-$backupButtons.Refresh.Add_Click({ Show-Backup (Get-RsmBackupView) })
+$backupButtons.Refresh.Add_Click({ Show-Backup (Get-RsmBackupView -RunId $BackupRunId) })
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDeploy) { $script:DeployTick = 0; Start-DeployRefresh } })
 $btnErrors.Add_Click({
     $text = Format-RsmRecentErrors (Get-RsmRecentErrors -Config $config -Lines 80)
@@ -644,7 +646,7 @@ $form.Add_Shown({
   })
 
 Update-Buttons
-Show-Backup (Get-RsmBackupView)
+Show-Backup (Get-RsmBackupView -RunId $BackupRunId)
 [void]$form.ShowDialog()
 $timer.Stop()
 if (-not (Get-Variable -Name MutexReleased -Scope Script -ErrorAction SilentlyContinue)) { try { $mutex.ReleaseMutex(); $mutex.Dispose() } catch {} }
