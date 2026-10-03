@@ -87,14 +87,14 @@
 
 /* Reveal stage: frosted glass over the game, RO card frames inside. */
 .csr-stage {
-  --csr-w: 84px; --csr-h: 112px; --csr-glow: 120 165 230;
+  --csr-w: 84px; --csr-h: 112px; --csr-glow: 80 150 255;
   position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px;
   background: radial-gradient(circle at 50% 45%, rgb(12 20 36 / 30%), rgb(12 20 36 / 62%));
   -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%);
   cursor: pointer; user-select: none; -webkit-user-select: none; outline: none; overflow: hidden;
 }
-.csr-stage[data-pool="BOSS"] { --csr-glow: 232 178 74; }
-.csr-stage[data-pool="MVP"] { --csr-glow: 214 84 120; }
+.csr-stage[data-pool="BOSS"] { --csr-glow: 240 66 56; }
+.csr-stage[data-pool="MVP"] { --csr-glow: 168 84 255; }
 .csr-panel {
   position: relative; z-index: 1; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; border-radius: 10px;
@@ -159,26 +159,18 @@
 .csr-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, #fff, rgb(var(--csr-glow) / 60%) 45%, transparent 75%); opacity: 0; z-index: 3; mix-blend-mode: screen; }
 .csr-flash-on { animation: csr-flash 520ms ease-out; }
 .csr-upgraded .csr-target { box-shadow: 0 0 0 2px #fff, 0 0 26px 8px rgb(160 200 255 / 95%), 0 0 50px 14px rgb(150 110 255 / 70%); }
-.csr-bolt { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
-.csr-bolt polyline {
-  fill: none; stroke: #f2f8ff; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round;
-  filter: drop-shadow(0 0 4px #9cc8ff) drop-shadow(0 0 10px #7a6cff); opacity: 0; animation: csr-bolt 1500ms steps(1, end) forwards;
-}
 .csr-upgrade-badge {
   position: absolute; left: 50%; top: 2px; z-index: 4; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap;
   background: linear-gradient(#8f7bff, #4f5fd8); border: 1px solid rgb(255 255 255 / 70%); box-shadow: 0 0 12px rgb(140 160 255 / 90%);
   transform: translateX(-50%); animation: csr-badge 600ms cubic-bezier(.2,1.4,.4,1) both;
 }
 .csr-upgraded { animation: csr-charge 1600ms ease-out; }
-.csr-quake { animation: csr-quake 420ms linear; }
 .csr-stopped .csr-strip { filter: grayscale(.4) brightness(.8); }
 @keyframes csr-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); filter: brightness(1.8); } 100% { transform: scale(1.06); filter: brightness(1.05); } }
 @keyframes csr-badge { 0% { transform: translateX(-50%) scale(.3); opacity: 0; } 60% { transform: translateX(-50%) scale(1.2); opacity: 1; } 100% { transform: translateX(-50%) scale(1); } }
 @keyframes csr-charge { 0%, 100% { background-color: transparent; } 8%, 30% { background-color: rgb(120 110 255 / 45%); } 18% { background-color: rgb(220 230 255 / 60%); } }
 @keyframes csr-burst { to { transform: translate(-50%, -50%) scale(1.15); opacity: 0; } }
 @keyframes csr-flash { 0% { opacity: 0; } 18% { opacity: .9; } 100% { opacity: 0; } }
-@keyframes csr-bolt { 0% { opacity: 1; } 8% { opacity: 0; } 14% { opacity: 1; } 26% { opacity: .2; } 34% { opacity: 1; } 52% { opacity: 0; } 60% { opacity: .9; } 74% { opacity: .3; } 82% { opacity: .8; } 100% { opacity: 0; } }
-@keyframes csr-quake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-3px, -1px); } 80% { transform: translate(3px, 1px); } }
 @media (max-width: 480px) {
   .csr-stage { --csr-w: 66px; --csr-h: 88px; padding: 10px; }
 }
@@ -194,11 +186,6 @@
 }
 .csr-show-stage {
   --csr-sw: min(240px, 58vw); position: relative; width: var(--csr-sw); aspect-ratio: 3 / 4; display: grid; place-items: center;
-}
-.csr-show-halo {
-  position: absolute; inset: -30%; border-radius: 50%; z-index: 0; pointer-events: none;
-  background: radial-gradient(circle, rgb(var(--csr-glow) / 55%), rgb(var(--csr-glow) / 18%) 45%, transparent 70%);
-  animation: csr-halo 2.6s ease-out both;
 }
 .csr-show-smoke { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 /* Jets start at the card centre, behind the card, and grow toward the viewer: the card hides
@@ -223,8 +210,7 @@
 .csr-show-plain { display: grid; place-items: center; align-content: center; gap: 12px; padding: 16px; }
 .csr-show-plain .csr-show-icon { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
 .csr-show-plain-name { font: 700 18px var(--glass-font, sans-serif); color: #3a2a10; text-align: center; }
-.csr-show .csr-bolt { position: absolute; inset: -18% -10% 30%; width: 120%; height: 70%; z-index: 3; }
-.csr-show-badge {
+.csr-show .csr-show-badge {
   position: absolute; z-index: 4; top: -12px; left: 50%; padding: 2px 12px; border-radius: 999px; font: 700 14px var(--glass-font, sans-serif); color: #fff; white-space: nowrap;
   background: linear-gradient(#8f7bff, #4f5fd8); border: 1px solid rgb(255 255 255 / 75%); box-shadow: 0 0 16px rgb(140 160 255 / 95%);
   transform: translateX(-50%); animation: csr-badge 600ms 250ms cubic-bezier(.2,1.4,.4,1) both;
@@ -240,7 +226,6 @@
 }
 @keyframes csr-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes csr-card-in { 0% { transform: scale(.55) rotateY(80deg); filter: brightness(2.2); opacity: 0; } 60% { transform: scale(1.06) rotateY(0); filter: brightness(1.4); opacity: 1; } 100% { transform: scale(1); filter: brightness(1); } }
-@keyframes csr-halo { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); opacity: .65; } }
 @keyframes csr-jet { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 15% { opacity: .8; } 45% { opacity: .55; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(calc(var(--s) * 1.9)); } }
 @keyframes csr-drift { 0% { opacity: 0; transform: translate(0, 0) scale(.8); } 40% { opacity: .3; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.7); } }
 
@@ -268,5 +253,36 @@
   background: radial-gradient(circle, rgb(226 230 242 / 55%), rgb(200 206 224 / 22%) 45%, rgb(190 198 220 / 0%) 70%);
   filter: blur(16px); animation: csr-fog 5000ms ease-out forwards;
 }
-@keyframes csr-jet-soft { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: .6; } 60% { opacity: .35; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(calc(var(--s) * 2.2)); } }
-@keyframes csr-fog { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 30% { opacity: .75; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(calc(var(--s) * 1.8)); } }
+@keyframes csr-jet-soft { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: .4; } 60% { opacity: .22; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(calc(var(--s) * 2.2)); } }
+@keyframes csr-fog { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 30% { opacity: .45; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(calc(var(--s) * 1.8)); } }
+
+/* Result glow by output pool: normal blue, boss red, MVP purple. A breathing halo sits
+   between the smoke and the card so it stays the strongest light on screen. */
+.csr-show { --csr-glow: 80 150 255; }
+.csr-show[data-pool="BOSS"] { --csr-glow: 240 66 56; }
+.csr-show[data-pool="MVP"] { --csr-glow: 168 84 255; }
+.csr-show-halo {
+  position: absolute; inset: -42% -55%; border-radius: 50%; z-index: 1; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, rgb(var(--csr-glow) / 100%), rgb(var(--csr-glow) / 70%) 32%, rgb(var(--csr-glow) / 28%) 58%, transparent 100%);
+  filter: blur(6px); animation: csr-halo-in 700ms ease-out both, csr-breathe 2200ms 700ms ease-in-out infinite;
+}
+.csr-show-card { animation: csr-card-in 700ms cubic-bezier(.2,1.3,.4,1) both, csr-card-breathe 2200ms 700ms ease-in-out infinite; }
+@keyframes csr-halo-in { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); opacity: .85; } }
+@keyframes csr-breathe { 0%, 100% { transform: scale(.92); opacity: .6; } 50% { transform: scale(1.14); opacity: 1; } }
+@keyframes csr-card-breathe {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(255 245 215 / 80%) inset, 0 14px 36px rgb(0 0 0 / 45%), 0 0 24px 4px rgb(var(--csr-glow) / 60%); }
+  50% { box-shadow: 0 0 0 1px rgb(255 245 215 / 80%) inset, 0 14px 36px rgb(0 0 0 / 45%), 0 0 60px 16px rgb(var(--csr-glow) / 100%); }
+}
+
+/* Halo above the smoke in normal blending; smoke takes a light tint of the same colour. */
+.csr-show .csr-show-halo {
+  mix-blend-mode: normal; inset: -38% -50%; filter: blur(4px);
+  background: radial-gradient(closest-side, rgb(var(--csr-glow) / 95%), rgb(var(--csr-glow) / 75%) 30%, rgb(var(--csr-glow) / 38%) 55%, rgb(var(--csr-glow) / 0%) 100%);
+}
+.csr-show .csr-jet, .csr-show .csr-drift {
+  background: radial-gradient(circle, color-mix(in srgb, rgb(var(--csr-glow)) 30%, rgb(244 246 252) 70%) 0%, color-mix(in srgb, rgb(var(--csr-glow)) 25%, rgb(205 212 230) 75%) 40%, rgb(190 198 220 / 0%) 70%);
+}
+.csr-show .csr-fog {
+  background: radial-gradient(circle, color-mix(in srgb, rgb(var(--csr-glow)) 18%, rgb(226 230 242 / 50%) 82%), rgb(200 206 224 / 18%) 45%, rgb(190 198 220 / 0%) 70%);
+}
+@keyframes csr-breathe { 0%, 100% { transform: scale(.88); opacity: .55; } 50% { transform: scale(1.16); opacity: 1; } }

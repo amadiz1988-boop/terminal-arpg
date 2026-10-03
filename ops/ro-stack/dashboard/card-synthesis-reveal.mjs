@@ -1,7 +1,6 @@
 // CI-824-TW card synthesis reveal. Presentation only: lanes spin while the command is
 // pending and only land on results taken from a confirmed, read-back Native receipt.
 // Skipping or finishing the animation never changes or decides the transaction.
-const SVG = 'http://www.w3.org/2000/svg';
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const pick = list => list[Math.floor(Math.random() * list.length)];
 // The marquee is the requested synthesis presentation, so it plays even when the OS asks for reduced motion.
@@ -41,20 +40,6 @@ function fillerFrom(cards) {
   return withArt.length >= 6 ? withArt : [...withArt, ...cards.slice(0, 40)];
 }
 
-function bolt(width, height) {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'csr-bolt'); svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.setAttribute('preserveAspectRatio', 'none');
-  for (let b = 0; b < 3; b++) {
-    let x = width / 2 + (Math.random() - 0.5) * width * 0.7, y = 0;
-    const pts = [[x, y]];
-    while (y < height * 0.5) { y += height * (0.06 + Math.random() * 0.08); x += (Math.random() - 0.5) * width * 0.16; pts.push([x, y]); }
-    pts.push([width / 2, height * 0.5]);
-    const line = document.createElementNS(SVG, 'polyline');
-    line.setAttribute('points', pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' '));
-    line.style.animationDelay = `${b * 70}ms`; svg.append(line);
-  }
-  return svg;
-}
 
 export class CardSynthesisReveal {
   constructor({host, catalog, sourcePool, lanes, onClose}) {
@@ -166,10 +151,10 @@ export class CardSynthesisReveal {
       card.append(el('span', 'csr-show-plain-name', view.name));
     }
     const halo = el('div', 'csr-show-halo');
-    const stageBox = el('div', 'csr-show-stage'); stageBox.append(halo, smoke, card);
+    // Halo sits above the smoke and below the card so the breathing glow reads first.
+    const stageBox = el('div', 'csr-show-stage'); stageBox.append(smoke, halo, card);
     if (res.upgraded) {
-      stageBox.append(bolt(320, 420), el('span', 'csr-show-badge', '升階！'));
-      this.stage.classList.remove('csr-quake'); void this.stage.offsetWidth; this.stage.classList.add('csr-quake');
+      stageBox.append(el('span', 'csr-show-badge', '升階！'));
     }
     const name = el('div', 'csr-show-name', view.name), pool = el('div', 'csr-show-pool', this.catalog.pools[res.pool]?.label || '');
     const foot = el('div', 'csr-show-foot');
