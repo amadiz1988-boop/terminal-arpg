@@ -11,7 +11,7 @@
       "status": "ACTIVE",
       "release_id": "G104_MONITOR_20261002T180855Z_f4659c26",
       "owner_task_id": "01a0f2d0-b064-7d80-84af-652b5745893f",
-      "manifest_digest": "6542E4E9CB0FD40BA5A5D4FB727D309F034B56CB96963F8EB463C7430EAC7775",
+      "manifest_digest": "69CC13A922F25250AAD9DC56A2177F424FA11E785F55BCE76BBB75035307CE42",
       "executor_fingerprint": "51D78B39723D83A01B5151BE30644C8099A2155EA31CC957E43A70DAD5F6E5ED",
       "executor_sha": "ccffd1cc6051bd7a183d35c6e4f02c04b906714b",
       "product_version": "G104_MONITOR_20261002T180855Z_f4659c26",
@@ -57,8 +57,8 @@
       "sources": {
         "web": {
           "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
-          "ref": "refs/heads/codex/g104-monitor-runtime-boundary-v1",
-          "sha": "f4659c266266bb3d6055fc41446e8615510d8fac"
+          "ref": "refs/heads/codex/g104-product-superset-preservation-v1",
+          "sha": "2ed51e7b753d0c162fab49bce5f00a11a10a4665"
         },
         "native": {
           "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
