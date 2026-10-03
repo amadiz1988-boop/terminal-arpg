@@ -174,7 +174,22 @@ export function terminalPrefixIndex(actual,steps){
   for(let n=0;n<=steps.length;n++)if(steps.every(([,before,after],i)=>same(actual[i],i<n?(after===null?undefined:after):before)))return n;
   throw Error('G95_TERMINAL_CAS_CHANGED');
 }
-export function profileValidation(){const rows=[],memo=new Map();return {
+const DIAGNOSTIC_STAGES=new Set(['entry','release_load','entry_authority','web_context','web_authority',
+  'reboot_policy','predecessor_baseline','source_published','predecessor_history']);
+export function profileValidation({phaseEvidence=false}={}){const rows=[],memo=new Map(),started=performance.now();let sequence=0;
+  // Diagnostic observations only: bounded, synchronous stderr, never receipts.
+  const emit=(stage,event)=>{
+    if(!phaseEvidence)return;check(DIAGNOSTIC_STAGES.has(stage),'PHASE_DIAGNOSTIC_STAGE_INVALID');
+    if(sequence>=64)return;
+    const line=JSON.stringify({schema_version:'krm-phase-diagnostic-v1',sequence:++sequence,stage,event,
+      elapsed_ms:Number((performance.now()-started).toFixed(3))})+'\n';
+    try {fs.writeSync(2,line);} catch {} // A diagnostic sink cannot change governance or the operation result.
+  };
+  return {
+  phaseSync(stage,fn){emit(stage,'ENTER');try {const value=fn();emit(stage,'COMPLETE');return value;}
+    catch(error){emit(stage,'ERROR');throw error;}},
+  async phase(stage,fn){emit(stage,'ENTER');try {const value=await fn();emit(stage,'COMPLETE');return value;}
+    catch(error){emit(stage,'ERROR');throw error;}},
   measureSync(operation,fn){const start=performance.now();try{return fn();}finally{rows.push({operation,elapsed_ms:performance.now()-start,reused:false});}},
   immutableSync(reference,operation,readBytes,fn){const start=performance.now(),bytes=readBytes();check(bytesHash(bytes)===reference.sha256.toUpperCase(),'PROFILE_IMMUTABLE_BYTES_CHANGED');
     const key=operation+':'+reference.sha256.toUpperCase(),reused=memo.has(key),value=reused?structuredClone(memo.get(key)):fn(bytes);

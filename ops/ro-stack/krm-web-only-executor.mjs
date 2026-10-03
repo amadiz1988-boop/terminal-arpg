@@ -32,6 +32,8 @@ import {terminalPrefixIndex,profileValidation,verifyTerminalResume} from './krm-
 const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const exists=fs.existsSync;
 const observedFiles=(c,rows)=>c.validationProfile.measureSync('complete_file_hashing',()=>assertFiles(c.root,rows));
+const phaseSync=(p,stage,fn)=>typeof p?.phaseSync==='function'?p.phaseSync(stage,fn):fn();
+const phase=(p,stage,fn)=>typeof p?.phase==='function'?p.phase(stage,fn):fn();
 const admitScope=(c,m,a)=>{
   if(c.profile.mode!==V2_MODE)return assertG95WebOnlyScope(m,a);
   const result=assertReleaseScope(m,a);
@@ -80,7 +82,7 @@ function context(args){
     check(profile.mode===V2_MODE,'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     validateCutover(releaseData);
     check(releaseData.release_id===args.transactionId&&releaseData.owner_task_id===args.owner,'V2_RELEASE_OWNER');
-    liveTooling=validationProfile.measureSync('authority_reload',()=>canonicalLiveAuthority(releaseData,{continuationAction:args.postRebootContinuation?args.action:undefined}));
+    liveTooling=validationProfile.measureSync('authority_reload',()=>phaseSync(validationProfile,'web_authority',()=>canonicalLiveAuthority(releaseData,{continuationAction:args.postRebootContinuation?args.action:undefined})));
   }
   return {...args,root,txRoot,profile,releaseData,validationProfile,liveTooling:structuredClone(liveTooling)};
 }
@@ -694,18 +696,18 @@ async function finalize(c){
   return {result:'FINALIZED',transaction_id:c.transactionId,final_receipt:reference(c.root,at(c.txRoot,'final-receipt.json')),lease:'RELEASED',pending:null,drift:'CLOSED'};
 }
 export async function executeG95(args){
-  if(args.profileRequested){const validationProfile=args.validationProfile??profileValidation();
-    const result=await executeG95Internal({...args,validationProfile});return {...result,validation_profile:validationProfile.report()};}
-  return executeG95Internal(args);
+  const validationProfile=args.validationProfile??profileValidation(),result=await executeG95Internal({...args,validationProfile});
+  return args.profileRequested?{...result,validation_profile:validationProfile.report()}:result;
 }
 async function executeG95Internal(args){
-  const c=context(args);
+  const c=phaseSync(args.validationProfile,'web_context',()=>context(args));
   if(c.liveTooling?.adoption)check(!exists(at(c.txRoot,'lease-released.json')),'G95_ADOPTION_ALREADY_CONSUMED');
-  await hydrateRebootPolicy(c);
+  await phase(c.validationProfile,'reboot_policy',()=>hydrateRebootPolicy(c));
     if(c.action==='prepare'){
-    const b=await baseline(c),stage=outside(c.root,c.candidateRoot),output=outside(c.root,c.output);
+    const b=await phase(c.validationProfile,'predecessor_baseline',()=>baseline(c)),stage=outside(c.root,c.candidateRoot),output=outside(c.root,c.output);
     check(!exists(stage)&&!exists(output)&&path.isAbsolute(c.sourceRoot||''),'G95_FRESH_STAGING_REQUIRED');
-    published(c.sourceRoot,c.profile.ref,c.profile.sha);historical(c,b);
+    phaseSync(c.validationProfile,'source_published',()=>published(c.sourceRoot,c.profile.ref,c.profile.sha));
+    phaseSync(c.validationProfile,'predecessor_history',()=>historical(c,b));
     const files=[];
     for(const old of [...b.baseline.filter(r=>!c.profile.deleted?.includes(r.path)),...c.profile.added.map(p=>({path:p,source_class:'GIT_SOURCE'}))]){
       let bytes;

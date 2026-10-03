@@ -24,6 +24,7 @@ import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority} from './krm-v2-authority.mjs';
+import {profileValidation} from './krm-accelerator-evidence.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
 const otherLocks=['first-github-first-promotion.pending.json','post-debt-successor.pending.json',
@@ -983,7 +984,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx)};
 }
 
-async function main() {
+async function main(validationProfile) {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true',profileRequested:args['validation-profile']==='true'};
   if(args.action==='accelerator-certification'){
@@ -1044,14 +1045,14 @@ async function main() {
   }
   if(args.action?.startsWith('v2-')) {
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
-    const releaseData=loadRelease(args.release,args['release-sha256']);
+    const releaseData=validationProfile.phaseSync('release_load',()=>loadRelease(args.release,args['release-sha256']));
     const postRebootContinuation=args['post-reboot-continuation']==='true';
-    canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined});
+    validationProfile.phaseSync('entry_authority',()=>canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined}));
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
     if(releaseData.kind==='WEB_ONLY'){
       const {executeG95}=await import('./krm-web-only-executor.mjs');
-      return executeG95({...common,releaseData,action,postRebootContinuation,execute:args.execute==='true',manifestFile:args.manifest,
+      return executeG95({...common,validationProfile,releaseData,action,postRebootContinuation,execute:args.execute==='true',manifestFile:args.manifest,
         manifestSha256:args['manifest-sha256'],sourceRoot:args['source-root'],candidateRoot:args['candidate-root'],output:args.output,
         testsFile:args.tests,testsSha256:args['tests-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],
         acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256']});
@@ -1103,5 +1104,6 @@ async function main() {
     failureSha256:args['failure-sha256']});
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
-  main().then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message}));process.exitCode=1;});
+  const profile=profileValidation({phaseEvidence:process.argv.some((v,i,a)=>v==='--phase-evidence'&&a[i+1]==='true')});
+  profile.phase('entry',()=>main(profile)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message}));process.exitCode=1;});
 }

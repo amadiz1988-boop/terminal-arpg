@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {bytesHash,dataHash} from '../krm-release-data.mjs';
@@ -17,7 +17,14 @@ import {STATE,transactionPath} from '../krm-executor-contract.mjs';
 import {KRM_LEASE} from '../krm-successor-contract.mjs';
 const root=fileURLToPath(new URL('../../..',import.meta.url));
 const h=s=>bytesHash(Buffer.from(s)),hash=p=>bytesHash(fs.readFileSync(p));
-function temp(t){const d=fs.mkdtempSync(path.join(os.tmpdir(),'g104-hardening-'));t.after(()=>fs.rmSync(d,{recursive:true,force:true}));return d;}
+function temp(t){const parent=fs.realpathSync.native(os.tmpdir()),d=fs.mkdtempSync(path.join(parent,'g104-hardening-'));t.after(()=>{
+  assert.equal(path.dirname(fs.realpathSync.native(d)),parent);assert.match(path.basename(d),/^g104-hardening-/);
+  try {fs.rmSync(d,{recursive:true});} catch(error) {
+    const size=p=>fs.lstatSync(p).isDirectory()?fs.readdirSync(p).reduce((n,s)=>n+size(path.join(p,s)),0):fs.lstatSync(p).size;
+    let bytes='UNKNOWN';try {bytes=size(d);} catch {}
+    console.error(JSON.stringify({fixture_cleanup:'FAIL',path:d,bytes,owner:'G8L-104'}));throw error;
+  }
+});return d;}
 function write(p,v){fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(v,null,2)+'\n');return {path:p,sha256:hash(p)};}
 const current=()=>({source_sha:'a'.repeat(40),executor_fingerprint:h('executor'),authority_semantic_identity:h('authority'),environment_identity:h('environment'),materialization_identity:h('materialization'),file_hashes:{'web.css':h('css'),'native.cpp':h('native'),'auth.json':h('auth')}});
 const testDefinition=(test_id,p,depends_on=[])=>({test_id,graph_complete:true,dependency_closure:[p],fixture_version:'g104-replay-v1',depends_on});
@@ -141,6 +148,61 @@ for(const [name,mutate] of [['plan bytes',v=>v.planBytes=Buffer.concat([v.planBy
 test('immutable cache equivalence rehashes each boundary and detects changed bytes',()=>{const p=profileValidation();let b=Buffer.from('immutable'),calls=0;const ref={sha256:bytesHash(b)},fn=x=>{calls++;return {value:x.toString()};};
   const one=p.immutableSync(ref,'manifest_validation',()=>b,fn),two=p.immutableSync(ref,'manifest_validation',()=>b,fn);assert.deepEqual(one,two);assert.equal(calls,1);two.value='caller mutation';assert.equal(p.immutableSync(ref,'manifest_validation',()=>b,fn).value,'immutable');b=Buffer.from('changed');assert.throws(()=>p.immutableSync(ref,'manifest_validation',()=>b,fn),/BYTES_CHANGED/);assert.equal(p.report().production_speedup,'NOT_MEASURED');});
 test('profile measures every requested operation without inventing Production speedup',async()=>{const p=profileValidation();for(const op of ['complete_file_hashing','history_reconstruction','ownership_verification','git_materialization_checks','acceptance_evidence_hashing','manifest_validation','runtime_observation','authority_reload'])await p.measure(op,()=>h(op));assert.equal(p.report().rows.length,8);assert.ok(p.report().rows.every(r=>r.elapsed_ms>=0));});
+
+function phaseChild(t,mode,enabled){
+  const d=temp(t),file=path.join(d,'stderr.jsonl'),fd=fs.openSync(file,'wx');let result;
+  const code=`import {profileValidation} from ${JSON.stringify(new URL('../krm-accelerator-evidence.mjs',import.meta.url).href)};
+    const p=profileValidation({phaseEvidence:${enabled}});
+    try {const result=await p.phase('entry',async()=>{p.phaseSync('release_load',()=>null);
+      return p.phase('predecessor_baseline',async()=>{if(${JSON.stringify(mode)}==='blocked')while(true){};
+        if(${JSON.stringify(mode)}==='error')throw Error('FIXTURE_SECRET');return p.measureSync('complete_file_hashing',()=>7);});});
+      console.log(JSON.stringify({result,rows:p.report().rows.length}));
+    } catch(e){console.log(JSON.stringify({error:e.message}));process.exitCode=7;}`;
+  try {result=spawnSync(process.execPath,['--input-type=module','-e',code],{windowsHide:true,timeout:1000,maxBuffer:16384,stdio:['ignore','pipe',fd]});fs.fsyncSync(fd);}
+  finally {fs.closeSync(fd);}
+  const raw=fs.readFileSync(file,'utf8'),events=raw.trim()?raw.trim().split('\n').map(JSON.parse):[];
+  console.log('PHASE_CHILD_EVIDENCE='+JSON.stringify({mode,enabled,status:result.status,signal:result.signal,error:result.error?.code??null,stderr:raw,stdout:result.stdout?.toString()}));
+  return {...result,raw,events};
+}
+for(const mode of ['success','error','blocked'])for(const enabled of [false,true])test('phase evidence real child '+mode+' enabled='+enabled,t=>{
+  const r=phaseChild(t,mode,enabled);assert.ok(Buffer.byteLength(r.raw)<=16384);assert.ok(!r.raw.includes('FIXTURE_SECRET'));
+  if(enabled){assert.deepEqual(r.events.map(x=>x.sequence),r.events.map((_,i)=>i+1));
+    assert.ok(r.events.every((x,i)=>Number.isFinite(x.elapsed_ms)&&x.elapsed_ms>=0&&(!i||x.elapsed_ms>=r.events[i-1].elapsed_ms)));
+    assert.equal(r.events[0].stage,'entry');assert.equal(r.events[0].event,'ENTER');}
+  else assert.equal(r.raw,'');
+  if(mode==='blocked'){assert.equal(r.error?.code,'ETIMEDOUT');assert.equal(r.status,null);
+    if(enabled){assert.deepEqual(r.events.at(-1).stage,'predecessor_baseline');assert.equal(r.events.at(-1).event,'ENTER');
+      assert.equal(r.events.filter(x=>x.event==='COMPLETE').at(-1).stage,'release_load');}}
+  else {assert.equal(r.error,undefined);assert.equal(r.status,mode==='error'?7:0);
+    assert.deepEqual(JSON.parse(r.stdout.toString()),mode==='error'?{error:'FIXTURE_SECRET'}:{result:7,rows:1});
+    if(enabled)assert.equal(r.events.at(-1).event,mode==='error'?'ERROR':'COMPLETE');}
+});
+for(const [label,args,expected] of [['success',['--action','accelerator-certification','--delay-ms','0'],0],
+  ['load failure',['--action','v2-precheck'],1]])test('phase evidence canonical CLI '+label+' preserves default stdout and exit',()=>{
+  const cli=fileURLToPath(new URL('../krm-release-executor.mjs',import.meta.url)),run=extra=>spawnSync(process.execPath,[cli,...args,...extra],{windowsHide:true,timeout:1000,encoding:'utf8'});
+  const off=run([]),on=run(['--phase-evidence','true']);assert.equal(off.error,undefined);assert.equal(on.error,undefined);
+  assert.equal(off.status,expected);assert.equal(on.status,expected);assert.equal(on.stdout,off.stdout);assert.equal(off.stderr,'');
+  const rows=on.stderr.trim().split('\n').map(JSON.parse);assert.equal(rows[0].stage,'entry');
+  if(expected){assert.ok(rows.some(x=>x.stage==='release_load'&&x.event==='ERROR'));assert.ok(!rows.some(x=>x.stage==='entry_authority'));}
+  console.log('PHASE_CLI_EVIDENCE='+JSON.stringify({label,status:on.status,default_stdout_identical:true,stderr:on.stderr}));
+});
+test('phase evidence Web context error and legacy profile shape preserve original guard',async t=>{
+  const {executeG95}=await import('../krm-web-only-executor.mjs'),d=temp(t),writes=[],write=fs.writeSync;
+  try {fs.writeSync=(fd,line)=>{assert.equal(fd,2);writes.push(JSON.parse(line));return Buffer.byteLength(line);};
+    await assert.rejects(executeG95({root:d,testMode:true,owner:'',transactionId:'fixture',validationProfile:profileValidation({phaseEvidence:true})}),/G95_OWNER_REQUIRED/);
+  } finally {fs.writeSync=write;}
+  assert.deepEqual(writes.map(x=>[x.stage,x.event]),[['web_context','ENTER'],['web_context','ERROR']]);
+  await assert.rejects(executeG95({root:d,testMode:true,owner:'',transactionId:'fixture',validationProfile:{measureSync:(_,fn)=>fn()}}),/G95_OWNER_REQUIRED/);
+});
+test('phase evidence fixed stages event cap and unavailable sink do not leak payload or change results',()=>{
+  const write=fs.writeSync,lines=[];try {fs.writeSync=(fd,line)=>{assert.equal(fd,2);lines.push(line);return Buffer.byteLength(line);};
+    const p=profileValidation({phaseEvidence:true});for(let i=0;i<40;i++)assert.equal(p.phaseSync('source_published',()=> 'SECRET_PAYLOAD'),'SECRET_PAYLOAD');
+    assert.equal(lines.length,64);assert.ok(lines.join('').length<=16384);assert.ok(!lines.join('').includes('SECRET_PAYLOAD'));
+    assert.throws(()=>p.phaseSync('SECRET_STAGE',()=>null),/PHASE_DIAGNOSTIC_STAGE_INVALID/);
+    fs.writeSync=()=>{throw Error('sink unavailable');};const q=profileValidation({phaseEvidence:true}),original=Error('original');
+    assert.equal(q.phaseSync('entry',()=>7),7);assert.throws(()=>q.phaseSync('release_load',()=>{throw original;}),e=>e===original);
+  } finally {fs.writeSync=write;}
+});
 function gitFixture(t){const d=temp(t),git=(...a)=>execFileSync('git',a,{cwd:d,windowsHide:true,stdio:['ignore','pipe','pipe']});git('init','-q');git('config','user.email','fixture@invalid');git('config','user.name','G104 fixture');git('config','core.autocrlf','true');for(const p of ['one.mjs','two.ps1'])fs.writeFileSync(path.join(d,p),'first\nsecond\n');git('add','--','one.mjs','two.ps1');git('commit','-qm','fixture');git('checkout-index','-f','--','one.mjs','two.ps1');const sourceSha=git('rev-parse','HEAD').toString().trim();
   for(const p of ['one.mjs','two.ps1'])fs.unlinkSync(path.join(d,p));git('checkout-index','-f','--','one.mjs','two.ps1');git('add','--','one.mjs','two.ps1');
   const executor=()=>{const files=['one.mjs','two.ps1'].map(p=>({path:p,sha256:hash(path.join(d,p))}));return {files,sha256:dataHash(files)};};return {d,git,sourceSha,executor,run:()=>materializationIdentity({root:d,sourceSha,executor:executor()})};}
