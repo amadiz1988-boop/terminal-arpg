@@ -237,10 +237,10 @@ try {
     layout.duplicateLogoCount === 0 &&
     layout.loginSexCount === 0 &&
     layout.createSexCount === 2 &&
-    layout.createJobCount === 10 &&
-    layout.createJobValues.join(',') ===
-      'swordman,mage,archer,acolyte,merchant,thief,supernovice,taekwon,gunslinger,ninja' &&
-    layout.defaultTargetJob === 'thief' &&
+    // G8L-108: first-job intent retired from character create.
+    layout.createJobCount === 0 &&
+    layout.createJobValues.length === 0 &&
+    layout.defaultTargetJob === undefined &&
     layout.hairInputType === 'hidden' &&
     layout.hairColorInputType === 'hidden' &&
     layout.appearanceButtonCount === 4 &&

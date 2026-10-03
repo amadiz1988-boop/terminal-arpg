@@ -26,11 +26,14 @@ await t('real createCharacter ignores the creation-time first-job target and wri
     characterPattern: /^[\w\u4e00-\u9fff]{2,24}$/u, escapeSql, newCharacterSql, Date,
     sql: async q => { writes.push(q); return q.startsWith('SELECT') ? '' : ''; },
   });
-  assert.equal(await create({ accountId: 9 }, 'Hero', 1, 0, 'M', ''), true);
+  assert.equal(create.length, 5, 'createCharacter takes no first-job target');
+  assert.equal(await create({ accountId: 9 }, 'Hero', 1, 0, 'M'), true);
   assert.equal(await create({ accountId: 9 }, 'Hero2', 1, 0, 'M', 'thief'), true);
   const all = writes.join('\n');
   assert.match(all, /'prt_fild08',170,375,'prontera',150,33/); assert.doesNotMatch(all, /terminal_target_job|iz_int/);
-  await assert.rejects(create({ accountId: 9, characterId: 1 }, 'Hero', 1, 0, 'M', ''), /已有角色/);
+  await assert.rejects(create({ accountId: 9, characterId: 1 }, 'Hero', 1, 0, 'M'), /已有角色/);
+  const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "if (url.pathname === '/api/job-target'");
+  assert.doesNotMatch(handler, /targetJob/);
 });
 
 await t('/api/characters no longer starts onboarding; it reports RETIRED and pending direct farm', () => {
@@ -40,7 +43,7 @@ await t('/api/characters no longer starts onboarding; it reports RETIRED and pen
   assert.match(handler, /bootstrapServerAgentOwnership\(/);
 });
 
-await t('onboarding advance/graduate refuse characters without a first-job target before any command', async () => {
+await t('onboarding advance/graduate refuse every character, including historical first-job targets', async () => {
   const retired = between('async function noviceOnboardingRetired(', '\n// G8L-108 direct Auto Farm');
   for (const fn of ['queueOnboardingAdvance', 'queueOnboardingGraduate']) {
     const body = between(`async function ${fn}(account) {`, 'const [character, progress');
@@ -51,10 +54,23 @@ await t('onboarding advance/graduate refuse characters without a first-job targe
       queueOwnershipCommand: async c => commands.push(c),
     });
     await assert.rejects(run('')({ accountId: 3, characterId: 7 }), /onboarding_retired/);
-    assert.equal(await run('thief')({ accountId: 3, characterId: 7 }), 'LEGACY_PATH');
+    await assert.rejects(run('thief')({ accountId: 3, characterId: 7 }), /onboarding_retired/);
     assert.equal(commands.length, 0);
   }
   assert.match(source, /complete: retired \|\| quests\.every/);
+});
+
+await t('historical first-job intent is ignored: job-target, onboarding resume/reconcile and academy route are retired', () => {
+  const target = between("if (url.pathname === '/api/job-target' && request.method === 'POST') {", 'const body = await requestBody(request);');
+  assert.match(target, /json\(response, 409, \{ error: 'first_job_intent_retired' \}\)/);
+  const resume = between("url.pathname === '/api/onboarding/resume' &&", 'const body = await requestBody(request);');
+  assert.match(resume, /noviceOnboardingRetired\(.*\)\) throw new HttpError\(409, 'onboarding_retired'\)/);
+  const reconcile = between('async function reconcileNoviceOnboarding() {', 'let rows;');
+  assert.match(reconcile, /if \(await noviceOnboardingRetired\(0\)\) return;/);
+  const jobAction = between('async function queueJobChangeAction(account, input) {', 'if (!allowedFirstJobs.has(job))');
+  assert.match(jobAction, /action === 'route' \|\| action === 'talk'\) throw new HttpError\(409, 'first_job_route_retired'\)/);
+  const fn = between('async function queueJobChangeAction(account, input) {', '\nasync function ');
+  assert.ok(fn.indexOf("throw new HttpError(409, 'first_job_route_retired')") < fn.indexOf('account.targetJob'));
 });
 
 const ctl = (mode, map = 'prt_fild08', o = {}) => ({ available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',

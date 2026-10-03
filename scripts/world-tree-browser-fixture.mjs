@@ -61,7 +61,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
   if (/ghost-island-production/i.test(publicRoot)) throw Error('FIXTURE_PRODUCTION_PATH_FORBIDDEN');
   const state = {zeny: 10000, gen: 7, rev: 40, map: 'g8l_hub', mode: 'CONFIRM', delayMs: 1200, pending: false,
     created: !newAccount, x: 10, y: 13,
-    job: {classId: 0, baseLevel: 1, jobLevel: 1}, jobEntry: null,
+    job: {classId: 0, baseLevel: 1, jobLevel: 1}, jobEntry: null, historicalTargetJob: null,
     inventory: [{inventoryIndex: 0, itemId: 909, amount: 2, equipMask: 0}, {inventoryIndex: 3, itemId: 909, amount: 5, equipMask: 0},
       {inventoryIndex: 5, itemId: 501, amount: 9, equipMask: 0}]};
   const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
@@ -163,7 +163,9 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
         baseExp: 0, jobExp: 0, zeny: state.zeny, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: state.x, y: state.y}, equipment: []});
     if (realPage && p === '/api/state') {await beforeState();return json(res, {
-      account: {username: 'fixture', characterId: 9}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
+      // historicalTargetJob mirrors a legacy terminal_target_job$ row still projected as targetJob.
+      account: {username: 'fixture', characterId: 9, targetJob: state.historicalTargetJob}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
+        targetJob: state.historicalTargetJob,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: state.x, y: state.y,
         str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
       derived: {map: state.map, playerX: state.x, playerY: state.y, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},

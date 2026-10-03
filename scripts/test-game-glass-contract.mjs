@@ -11,7 +11,12 @@ const web='ops/ro-stack/dashboard/';
 const html=read(web+'index.html');
 test('protected login, character select, r017 shadow and shared styles are unchanged',()=>{
   const auth=s=>s.slice(s.indexOf('    <section id="auth"'),s.indexOf('    <main id="game"'));
-  assert.equal(auth(html),auth(baseline(web+'index.html')));
+  // G8L-108 (PC: REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE) supersedes only the create-job fieldset;
+  // every other protected auth byte must still equal the G95 baseline.
+  const retired=s=>s.replace(/ *<fieldset class="create-job">[\s\S]*?<\/fieldset>\n/,'');
+  assert.ok(auth(baseline(web+'index.html')).includes('<fieldset class="create-job">'));
+  assert.doesNotMatch(auth(html),/create-job|name="targetJob"|一轉志願/);
+  assert.equal(auth(html),retired(auth(baseline(web+'index.html'))));
   for(const f of ['ro-ui-kit.css','styles.css','login-ambient.js'])assert.equal(read(web+f),baseline(web+f),f);
   assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
 });

@@ -46,12 +46,19 @@ try {
     try {
       await page.goto(origin);
       await page.locator('#characterForm:not(.hidden)').waitFor();
+      assert.equal(await page.locator('#characterForm [name="targetJob"], #characterForm .create-job').count(), 0);
+      assert.doesNotMatch(await page.locator('#characterForm').innerText(), /一轉|志願|劍士|盜賊|超級初心者/);
+      for (const sel of ['#characterName', '[name=createSex]', '.appearance-stepper', 'button[type="submit"]'])
+        assert.ok(await page.locator('#characterForm ' + sel).count() > 0, sel);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.locator('#characterName').fill('G108South');
       await shot('create-form');
+      step('create form has no first-job intent UI; name/sex/hair controls intact; no overflow');
       await page.locator('#characterForm button[type="submit"]').click();
       await enterGame();
       assert.equal(fixture.metrics.createPosts.length, 1);
       assert.equal(fixture.metrics.createPosts[0].name, 'G108South');
+      assert.deepEqual(Object.keys(fixture.metrics.createPosts[0]).sort(), ['hair', 'hairColor', 'name', 'sex']);
       step('real create form posts once and the character enters the game');
       await quiet();
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
@@ -76,6 +83,43 @@ try {
       assert.deepEqual(await page.locator('.world-tree-portal > button b').allTextContents(), ['商人', '倉庫', '精煉', '卡片合成', '轉職']);
       await shot('world-tree');
       step('World Tree portal intact for the new character');
+      const openJob = async scene => {
+        const tab = page.locator('#game .tabs > button[data-tab="quests"]');
+        if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
+        await tab.click(); await page.locator('#quests.active .world-tree-portal').waitFor();
+        await page.waitForTimeout(800); // service activation cooldown between the two entries
+        await page.locator('.world-tree-portal [data-tab="job_change"]').click();
+        await page.locator('#job_change ' + scene).first().waitFor({timeout: 15000});
+      };
+      // A legacy creation-time intent (thief) is still projected; it must not constrain anything.
+      fixture.state.historicalTargetJob = 'thief';
+      // Outside-hub travel (Heimdall film + teleport) is covered by the G107 real-app suite; here the
+      // character already stands in g8l_hub so 轉職 opens HUB_DIRECT.
+      fixture.state.map = 'g8l_hub'; await page.reload(); await enterGame();
+      fixture.state.job = {classId: 0, baseLevel: 8, jobLevel: 10};
+      await openJob('.job-change-scene');
+      const blocked = await page.locator('.job-change-scene').innerText();
+      assert.match(blocked, /Base Lv 還需要 2 級/); assert.doesNotMatch(blocked, /Job Lv 還需要|任務|材料|技能點|志願/);
+      assert.equal(await page.locator('.job-change-choice').count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await shot('first-job-level-required');
+      step('Novice below Base10/Job10: World Tree 轉職 shows only the exact level gap');
+      fixture.state.job = {classId: 0, baseLevel: 10, jobLevel: 10};
+      await openJob('.job-change-choice');
+      assert.deepEqual(await page.locator('.job-change-choice').allTextContents(), ['劍士', '魔法師', '弓箭手', '服事', '商人', '盜賊']);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await shot('first-job-choices');
+      await page.locator('.job-change-choice', {hasText: '劍士'}).click();
+      await page.locator('.job-change-confirm').click();
+      await page.locator('.town-service-quantity-window', {hasText: '初心者 → 劍士'}).waitFor();
+      await shot('first-job-confirm');
+      await page.locator('.town-service-quantity-window button.primary').dblclick();
+      await page.locator('.job-change-success', {hasText: '轉職成功：劍士'}).waitFor();
+      assert.equal(fixture.metrics.jobPosts.length, 1); assert.equal(fixture.metrics.jobPosts[0].nextJob, 1);
+      assert.equal(fixture.state.job.classId, 1);
+      assert.deepEqual(fixture.metrics.onboardingRequests, []); assert.deepEqual(fixture.metrics.questRequests, []);
+      await shot('first-job-success');
+      step('Base10/Job10 Novice sees all six first jobs despite historical thief intent; picks 劍士 with one confirmation');
     } catch (error) { await shot('failure'); errors.push({width: w, error: error.stack}); throw error; }
     finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
   }

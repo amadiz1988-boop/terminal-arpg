@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-10-03 G8L-108 創角移除一轉志願
+
+PC 決定 REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE。創角畫面不再顯示「一轉志願職業」，
+建角請求只送名稱、性別、髮型、髮色，伺服器不讀也不寫 targetJob。新角色一律為初心者，
+一轉只在世界樹 → 轉職選擇（Base Lv 10／Job Lv 10）。舊角色殘留的 terminal_target_job$ 保留但忽略：
+新手任務 advance／graduate／resume／協調器、/api/job-target 與學院 route/talk 全部回 409 或略過。
+元件 11 項、隔離 Browser 桌面＋390x844 新角色 16 步與既有世界樹回歸通過；Native 未修改，Production 未觸碰。
+詳見 `docs/project-control/g8l108-south-gate-direct-farm-checkpoint.md`。
+
 ## 2026-10-03 G8L-108 南門出生與直接 Auto Farm 來源交接點
 
 新角色出生在普隆德拉南門外 prt_fild08 (170,375)，存檔點為南門卡普拉 prontera (150,33)，

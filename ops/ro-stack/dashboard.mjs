@@ -5509,12 +5509,11 @@ async function serializedLoginOrRegister(
   }
 }
 
-async function createCharacter(account, name, hair, hairColor, sex, targetJob) {
+async function createCharacter(account, name, hair, hairColor, sex) {
   if (account.characterId) throw new Error('此帳號已有角色');
   if (!characterPattern.test(name))
     throw new Error('角色名稱需為 2 至 24 個中英文、數字或底線');
-  // G8L-108: job change is the World Tree NPC; a creation-time first-job target is ignored.
-  void targetJob;
+  // G8L-108: every new character is a Novice; the first job is chosen only at World Tree -> 轉職.
   const exists = await sql(
     `SELECT char_id FROM \`char\` WHERE name='${escapeSql(name)}' LIMIT 1;`,
   );
@@ -6595,13 +6594,12 @@ async function queryOnboardingProgress(charId) {
   };
 }
 
-// G8L-108: the novice quest flow is not a product path. Characters created without a
-// first-job target (every G8L-108 character) can never enter it; legacy targets are untouched.
-async function noviceOnboardingRetired(charId) {
-  const value = await sql(
-    `SELECT COALESCE(MAX(value),'') FROM char_reg_str WHERE char_id=${Number(charId)} AND \`key\`='terminal_target_job$' AND \`index\`=0;`,
-  );
-  return !String(value ?? '').trim();
+// G8L-108 (PC: REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE): the novice quest flow and the
+// creation-time first-job intent are retired for every character. Historical terminal_target_job$
+// rows stay in the database but are ignored: no onboarding, AUTO_QUEST or automatic job change, and
+// the first job is chosen only at World Tree -> 轉職 (Native rule table, Base/Job Lv 10).
+async function noviceOnboardingRetired(_charId) {
+  return true;
 }
 
 // G8L-108 direct Auto Farm. Uses the canonical controller read and the existing world-map farm
@@ -7780,6 +7778,8 @@ async function queueJobChangeAction(account, input) {
   // Content and eligibility rules are shared by both transports. They are
   // checked before controller routing so a SERVER_AGENT character can never
   // bypass the first-job policy or the creation-time job lock.
+  // G8L-108: the academy first-job route (route/talk) is retired; first job is World Tree only.
+  if (action === 'route' || action === 'talk') throw new HttpError(409, 'first_job_route_retired');
   if (action === 'route' || action === 'talk') {
     if (!allowedFirstJobs.has(job)) throw new Error('無效的一轉職業');
     if (!account.targetJob || account.targetJob !== job)
@@ -8123,6 +8123,8 @@ const noviceOnboardingReconcileRunning = new Set();
 
 async function reconcileNoviceOnboarding() {
   if (isolatedTestMode) return;
+  // G8L-108: retired. Historical first-job intent never resumes onboarding.
+  if (await noviceOnboardingRetired(0)) return;
   let rows;
   try {
     rows = await sql(
@@ -11581,7 +11583,6 @@ async function handleDashboardRequest(request, response) {
         body.hair,
         body.hairColor,
         body.sex,
-        String(body.targetJob ?? ''),
       );
       const token = cookie(request, 'ro_session');
       if (token) sessionCache.delete(tokenHash(token));
@@ -11613,6 +11614,8 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/job-target' && request.method === 'POST') {
+      // G8L-108: first-job intent retired; nothing is persisted.
+      return json(response, 409, { error: 'first_job_intent_retired' });
       const body = await requestBody(request);
       const targetJob = await saveFirstJobTarget(
         account,
@@ -12771,6 +12774,8 @@ async function handleDashboardRequest(request, response) {
       url.pathname === '/api/onboarding/resume' &&
       request.method === 'POST'
     ) {
+      // G8L-108: novice onboarding retired for every character.
+      if (await noviceOnboardingRetired(Number(account.characterId))) throw new HttpError(409, 'onboarding_retired');
       const body = await requestBody(request);
       return json(
         response,

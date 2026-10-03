@@ -9803,7 +9803,6 @@ $('#characterForm').onsubmit = async (event) => {
         hair: Number($('#hair').value),
         hairColor: Number($('#hairColor').value),
         sex: document.querySelector('[name=createSex]:checked').value,
-        targetJob: document.querySelector('[name=targetJob]:checked')?.value,
       }),
     });
     await enter();
