@@ -1,0 +1,715 @@
+/* Character creation, Glass V1 (user decision 2026-10-02): same frosted
+ * language as the glass login, character select and in-game windows. Scoped to
+ * #characterForm so the frozen login and select cards stay unchanged. */
+#characterForm.ro-create-card {
+  --cg-ink: #1c2a3a;
+  --cg-soft: #4b5b6e;
+  --cg-line: rgb(255 255 255 / 62%);
+  --cg-fill: rgb(255 255 255 / 45%);
+  --cg-blue: linear-gradient(#6f9ad6, #3f69a8);
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  width: min(500px, calc(100vw - 18px));
+  max-width: 500px;
+  max-height: calc(100dvh - 24px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--cg-line);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 24%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 28px rgb(10 20 40 / 26%), inset 0 1px 0 rgb(255 255 255 / 55%);
+  color: var(--cg-ink);
+  font-family: var(--login-font, 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif);
+}
+
+#characterForm.ro-create-card.hidden { display: none; }
+
+#characterForm.ro-create-card *,
+#characterForm.ro-create-card *::before,
+#characterForm.ro-create-card *::after { box-sizing: border-box; }
+
+#characterForm .ro-create-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  background: linear-gradient(rgb(90 130 190 / 78%), rgb(55 90 150 / 78%));
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(10 20 40 / 45%);
+  letter-spacing: 0.04em;
+}
+
+#characterForm .ro-create-head b { font-size: 17px; }
+#characterForm .ro-create-head span { font-size: 12px; opacity: 0.9; }
+
+#characterForm .ro-create-body {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 14px;
+}
+
+#characterForm .ro-create-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 196px;
+  padding: 8px 4px 10px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 30%);
+  box-shadow: inset 0 0 18px rgb(255 255 255 / 30%);
+}
+
+#characterForm .ro-create-preview img {
+  max-width: 100%;
+  margin: auto 0 4px;
+  image-rendering: pixelated;
+}
+
+#characterForm .ro-create-preview b {
+  color: #25406b;
+  font-size: 13px;
+}
+
+#characterForm .ro-create-fields {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+#characterForm .ro-create-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#characterForm .ro-create-field input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 62%);
+  color: var(--cg-ink);
+  font-size: 16px; /* 16px keeps iOS from zooming on focus */
+  font-weight: 400;
+  outline: none;
+}
+
+#characterForm .ro-create-field input:focus-visible {
+  border-color: #6f9ad6;
+  box-shadow: 0 0 0 3px rgb(111 154 214 / 35%);
+}
+
+#characterForm .ro-create-field input::placeholder { color: #7a8796; }
+
+#characterForm fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#characterForm legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* iOS style segmented control */
+#characterForm .ro-create-segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 32%);
+}
+
+#characterForm .ro-create-segment legend {
+  float: left;
+  width: 100%;
+  grid-column: 1 / -1;
+  margin: 0 0 2px 4px;
+}
+
+#characterForm .ro-create-segment label,
+#characterForm .ro-create-job {
+  position: relative;
+  cursor: pointer;
+}
+
+#characterForm .ro-create-segment input,
+#characterForm .ro-create-job input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+#characterForm .ro-create-segment span {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  transition: background 0.15s, color 0.15s;
+}
+
+#characterForm .ro-create-segment input:checked + span {
+  background: var(--cg-blue);
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(10 20 40 / 20%);
+}
+
+#characterForm .ro-create-segment input:focus-visible + span,
+#characterForm .ro-create-job input:focus-visible ~ b {
+  outline: 2px solid #3f69a8;
+  outline-offset: 2px;
+}
+
+#characterForm .ro-create-appearance {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+
+#characterForm .appearance-control {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#characterForm .appearance-stepper {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 32%);
+}
+
+#characterForm .appearance-stepper output {
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#characterForm .ro-create-step {
+  width: 40px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 55%);
+  color: #25406b;
+  font: 700 22px/1 var(--login-font, sans-serif);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgb(10 20 40 / 14%);
+}
+
+#characterForm .ro-create-step:active { transform: scale(0.94); }
+
+/* First-job aspiration cards */
+#characterForm .ro-create-jobs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 14px;
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 22%);
+}
+
+#characterForm .ro-create-jobs legend {
+  float: left;
+  width: 100%;
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+}
+
+#characterForm .ro-create-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--cg-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+#characterForm .ro-create-jobs .job-group-heading {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  padding: 0 0 2px;
+  border-bottom: 1px solid rgb(255 255 255 / 55%);
+  color: #25406b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#characterForm .ro-create-job {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 50%);
+  box-shadow: 0 2px 6px rgb(10 20 40 / 12%);
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+
+#characterForm .ro-create-job b,
+#characterForm .ro-create-job small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#characterForm .ro-create-job b { font-size: 14px; }
+#characterForm .ro-create-job small { color: var(--cg-soft); font-size: 11px; }
+#characterForm .ro-create-job:active { transform: scale(0.97); }
+
+#characterForm .ro-create-job:has(input:checked) {
+  border-color: rgb(255 255 255 / 85%);
+  background: var(--cg-blue);
+  color: #fff;
+}
+
+#characterForm .ro-create-job:has(input:checked) small { color: rgb(255 255 255 / 85%); }
+
+#characterForm .ro-create-jobs[data-invalid='true'] {
+  border-color: #d04242;
+  box-shadow: 0 0 0 2px rgb(208 66 66 / 30%);
+}
+
+/* The footer stays reachable at any viewport height, including with the
+ * on-screen keyboard open; the error sits directly above the buttons. */
+#characterForm .ro-create-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(240 245 252 / 62%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+#characterForm .ro-create-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px;
+}
+
+#characterForm .ro-create-actions button {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 12px;
+  font: 700 16px/1 var(--login-font, sans-serif);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(10 20 40 / 18%);
+}
+
+#characterForm .ro-create-secondary {
+  background: rgb(255 255 255 / 50%);
+  color: var(--cg-ink);
+}
+
+#characterForm .ro-create-primary {
+  background: var(--cg-blue);
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(10 20 40 / 35%);
+}
+
+#characterForm .ro-create-actions button:active { transform: scale(0.97); }
+
+#characterForm .ro-create-actions button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+  transform: none;
+}
+
+#characterForm .ro-create-error {
+  min-height: 1.3em;
+  padding: 0;
+  color: #25406b;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 0 3px rgb(255 255 255 / 95%);
+}
+
+#characterForm .ro-create-error:empty { display: none; }
+#characterForm .ro-create-error[data-state='error'] { color: #b01e1e; }
+
+@media (max-width: 480px) {
+  #characterForm.ro-create-card { gap: 10px; }
+  #characterForm .ro-create-body {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 10px;
+  }
+  #characterForm .ro-create-preview { min-height: 0; }
+  #characterForm .ro-create-appearance { grid-template-columns: 1fr; gap: 6px; }
+  #characterForm .ro-create-jobs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0 10px;
+    padding: 8px;
+  }
+  #characterForm .ro-create-footer { padding: 8px 10px 10px; }
+  /* Leave room for the fixed server status and audio controls (top right). */
+  #characterForm.ro-create-card {
+    align-self: start;
+    margin-top: 44px;
+    max-height: calc(100dvh - 76px);
+  }
+  #characterForm .ro-create-head span { display: none; }
+  #characterForm .ro-create-job { min-height: 48px; }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #characterForm.ro-create-card { background: rgb(255 255 255 / 82%); }
+}
+
+
+/* Character select states and voluntary release (CI-824 2026-10-02). */
+#characterSelectForm [hidden],
+#characterReleaseDialog [hidden] { display: none !important; }
+
+#characterSelectForm[data-state='empty'] .ro-character-single-slot,
+#characterSelectForm[data-state='empty'] .ro-select-character-summary > * {
+  display: none !important;
+}
+
+#characterSelectForm .ro-character-empty-slot {
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 172px;
+  padding: 10px;
+  border: 1.5px dashed rgb(255 255 255 / 85%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 22%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #25406b;
+  font-family: var(--login-font, 'Microsoft JhengHei', sans-serif);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: inset 0 0 18px rgb(255 255 255 / 25%);
+  touch-action: manipulation;
+}
+
+#characterSelectForm .ro-character-empty-slot b { font-size: 15px; }
+#characterSelectForm .ro-character-empty-slot small { color: #4b5b6e; font-size: 11px; }
+#characterSelectForm .ro-character-empty-slot:hover,
+#characterSelectForm .ro-character-empty-slot:focus-visible {
+  outline: none;
+  border-color: #6f9ad6;
+  background: rgb(255 255 255 / 34%);
+}
+
+#characterSelectForm .character-select-actions { flex-wrap: wrap; }
+
+#characterSelectForm .character-select-actions .ro-select-create {
+  background: linear-gradient(#6f9ad6, #3f69a8) !important;
+  color: #fff !important;
+}
+
+#characterSelectForm .character-select-actions .ro-select-release {
+  color: #a32424 !important;
+  border-color: rgb(255 220 220 / 85%) !important;
+}
+
+#characterSelectForm .character-select-actions .ro-select-release:hover {
+  background: rgb(255 235 235 / 65%) !important;
+}
+
+#characterSelectForm #characterSelectError { color: #25406b; }
+
+@media (max-width: 480px) {
+  #characterSelectForm .character-select-actions .official-skin-button {
+    flex: 1 1 calc(33% - 8px);
+    min-width: 0 !important;
+    min-height: 44px !important;
+    padding: 0 6px !important;
+  }
+}
+
+.ro-release-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(10 20 40 / 38%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.ro-release-backdrop.hidden { display: none; }
+
+.ro-release-card {
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: hidden auto;
+  border: 1px solid rgb(255 255 255 / 62%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 70%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 14px 36px rgb(10 20 40 / 35%), inset 0 1px 0 rgb(255 255 255 / 60%);
+  color: #1c2a3a;
+  font-family: var(--login-font, 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif);
+}
+
+.ro-release-card * { box-sizing: border-box; }
+
+.ro-release-head {
+  padding: 11px 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  background: linear-gradient(rgb(196 82 82 / 85%), rgb(150 50 50 / 85%));
+  color: #fff;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgb(40 10 10 / 45%);
+}
+
+.ro-release-body {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 6px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.ro-release-body p { margin: 0; }
+.ro-release-name { font-size: 17px; text-align: center; color: #25406b; }
+.ro-release-warning { color: #a32424; font-weight: 700; }
+
+.ro-release-field {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ro-release-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 75%);
+  color: #1c2a3a;
+  font-size: 16px;
+  outline: none;
+}
+
+.ro-release-field input:focus-visible {
+  border-color: #c45252;
+  box-shadow: 0 0 0 3px rgb(196 82 82 / 30%);
+}
+
+.ro-release-footer {
+  display: grid;
+  gap: 6px;
+  padding: 8px 16px 14px;
+}
+
+.ro-release-error {
+  min-height: 1.3em;
+  color: #a32424;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ro-release-error:empty { display: none; }
+
+.ro-release-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ro-release-actions button {
+  min-height: 46px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 12px;
+  font: 700 16px/1 var(--login-font, sans-serif);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(10 20 40 / 18%);
+}
+
+.ro-release-secondary { background: rgb(255 255 255 / 60%); color: #1c2a3a; }
+.ro-release-danger { background: linear-gradient(#d06262, #a83a3a); color: #fff; }
+.ro-release-actions button:active { transform: scale(0.97); }
+.ro-release-actions button:disabled { opacity: 0.55; cursor: progress; transform: none; }
+
+
+#characterSelectForm .character-select-actions .ro-select-release:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+
+/* Google / Discord sign-in row (CI-824 2026-10-02): the only player registration
+ * path. The password stage above stays for existing accounts. */
+#loginForm .ro-login-oauth {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px 10px;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 18%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  backdrop-filter: blur(8px) saturate(130%);
+  box-shadow: 0 6px 18px rgb(10 20 40 / 22%), inset 0 1px 0 rgb(255 255 255 / 45%);
+}
+
+#loginForm .ro-login-oauth-hint {
+  color: #1f2d3a;
+  font: 700 12px/1.35 var(--login-font, 'Microsoft JhengHei', sans-serif);
+  text-align: center;
+  text-shadow: 0 0 3px rgb(255 255 255 / 95%);
+}
+
+#loginForm .ro-login-oauth-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+#loginForm .ro-login-oauth-buttons button {
+  position: static !important;
+  inset: auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  font: 700 15px/1 var(--login-font, 'Microsoft JhengHei', sans-serif) !important;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(10 20 40 / 20%);
+}
+
+#loginForm .ro-login-oauth .ro-login-google {
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #1f1f1f;
+}
+
+#loginForm .ro-login-google-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+#loginForm .ro-login-oauth .ro-login-discord {
+  border: 1px solid rgb(88 101 242 / 60%);
+  background: rgb(88 101 242 / 90%);
+  color: #fff;
+}
+
+#loginForm .ro-login-oauth button:active { transform: scale(0.97); }
+#loginForm .ro-login-oauth button:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+.character-autonomy-notice {
+  display: block;
+  margin: 4px 10px 10px;
+  color: #4b5b6e;
+  font-size: 12px;
+}
+
+.ro-release-reauth {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 50%);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ro-release-reauth-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.ro-release-reauth-buttons button {
+  min-height: 44px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 70%);
+  color: #1c2a3a;
+  font: 700 14px/1 var(--login-font, sans-serif);
+  cursor: pointer;
+}
+
+.ro-release-requirement {
+  padding: 10px;
+  border: 1px solid rgb(255 220 180 / 90%);
+  border-radius: 10px;
+  background: rgb(255 244 228 / 80%);
+  color: #7a4a10;
+  font-weight: 700;
+}

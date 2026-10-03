@@ -116,6 +116,9 @@ try {
       loginButtonDisabled: document.querySelector('#loginSubmit').disabled,
       legacyOptions: document.querySelectorAll('.ro-login-options').length,
       discordText: (document.querySelector('#discordLoginButton span')?.textContent || '').trim(),
+      googleText: (document.querySelector('#googleLoginButton span')?.textContent || '').trim(),
+      oauthButtonHeights: [...document.querySelectorAll('.ro-login-oauth-buttons button')].map((button) => button.getBoundingClientRect().height),
+      registrationWording: document.querySelector('#loginForm').textContent.includes('建立帳號') && !document.querySelector('.ro-login-oauth-hint')?.textContent.includes('首次登入自動建立帳號'),
       serverValue: document.querySelector('#loginForm input[name=server]')?.value,
       duplicateLogoCount: document.querySelectorAll('.classic-logo').length,
       loginSexCount: document.querySelectorAll('#loginForm [name=sex]').length,
@@ -127,7 +130,7 @@ try {
       defaultTargetJob: document.querySelector('#characterForm [name=targetJob]:checked')?.value,
       hairInputType: document.querySelector('#hair').type,
       hairColorInputType: document.querySelector('#hairColor').type,
-      appearanceButtonCount: document.querySelectorAll('.appearance-stepper .skin-step').length,
+      appearanceButtonCount: document.querySelectorAll('#characterForm .appearance-stepper button').length,
       musicControlType: document.querySelector('#authAudio')?.type,
       musicAudioState: document.querySelector('#authAudio')?.dataset.audioState,
       musicLegacyControls: document.querySelectorAll('#authMusicToggle, #authMusicVolume').length,
@@ -174,6 +177,12 @@ try {
       await enter();
       return {
         characterFormVisible: !document.querySelector('#characterForm').classList.contains('hidden'),
+        selectVisible: !document.querySelector('#characterSelectForm').classList.contains('hidden'),
+        selectState: document.querySelector('#characterSelectForm').dataset.state,
+        emptySlotVisible: !document.querySelector('#emptyCharacterSlot').hidden,
+        createVisible: !document.querySelector('#selectCreate').hidden,
+        enterHidden: document.querySelector('#selectEnter').hidden,
+        releaseHidden: document.querySelector('#selectRelease').hidden,
         selectedSex: document.querySelector('[name=createSex]:checked')?.value,
         message: document.querySelector('#characterError').textContent,
       };
@@ -227,11 +236,15 @@ try {
     !String(layout.stageBackground).includes('win_login.png') &&
     layout.server === '伺服器正常' &&
     layout.serverState === 'ok' &&
-    layout.confirmation === '登入／建立帳號' &&
+    layout.confirmation === '登入' &&
     layout.loginButtonWidth >= 48 &&
     layout.loginButtonHeight >= 18 &&
     layout.legacyOptions === 0 &&
-    layout.discordText === 'Discord' &&
+    layout.discordText === 'Discord 登入' &&
+    layout.googleText === 'Google 登入' &&
+    layout.oauthButtonHeights.length === 2 &&
+    layout.oauthButtonHeights.every((height) => height >= 44) &&
+    layout.registrationWording === false &&
     layout.serverValue === 'ghost-island' &&
     layout.loginButtonDisabled === false &&
     layout.duplicateLogoCount === 0 &&
@@ -255,11 +268,16 @@ try {
     appearanceControls.hairColor === '8' &&
     appearanceControls.hairColorLabel === '9 / 9' &&
     appearanceControls.paperdoll.includes('novice-female-hair-2.png') &&
-    appearanceControls.previousAsset.includes('btn_back_a.png') &&
-    appearanceControls.nextAsset.includes('btn_next_a.png') &&
-    missingCharacterRecovery.characterFormVisible === true &&
+    appearanceControls.previousAsset === 'none' &&
+    appearanceControls.nextAsset === 'none' &&
+    missingCharacterRecovery.characterFormVisible === false &&
+    missingCharacterRecovery.selectVisible === true &&
+    missingCharacterRecovery.selectState === 'empty' &&
+    missingCharacterRecovery.emptySlotVisible === true &&
+    missingCharacterRecovery.createVisible === true &&
+    missingCharacterRecovery.enterHidden === true &&
+    missingCharacterRecovery.releaseHidden === true &&
     missingCharacterRecovery.selectedSex === 'F' &&
-    missingCharacterRecovery.message === '請先建立角色' &&
     characterSelectDeferredLoads.characterSelectVisible === true &&
     !characterSelectDeferredLoads.requestedPaths.includes('/api/characters') &&
     !characterSelectDeferredLoads.requestedPaths.includes('/api/state') &&

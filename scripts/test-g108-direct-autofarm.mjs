@@ -22,8 +22,9 @@ await t('new character SQL: South Gate spawn, Kafra save point, no first-job tar
 
 await t('real createCharacter ignores the creation-time first-job target and writes only the generated batch', async () => {
   const writes = [];
-  const create = runInNewContext(between('async function createCharacter(', '\n// Fresh-Web-character SERVER_AGENT bootstrap') + '\ncreateCharacter', {
-    characterPattern: /^[\w\u4e00-\u9fff]{2,24}$/u, escapeSql, newCharacterSql, Date,
+  const create = runInNewContext(between('const renewalStartStatusPoints = 48;', '\n// Fresh-Web-character SERVER_AGENT bootstrap') + '\ncreateCharacter', {
+    characterPattern: /^[\w\u4e00-\u9fff]{2,24}$/u, escapeSql, newCharacterSql, Date, Buffer,
+    HttpError: class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } },
     sql: async q => { writes.push(q); return q.startsWith('SELECT') ? '' : ''; },
   });
   assert.equal(create.length, 5, 'createCharacter takes no first-job target');
@@ -31,6 +32,7 @@ await t('real createCharacter ignores the creation-time first-job target and wri
   assert.equal(await create({ accountId: 9 }, 'Hero2', 1, 0, 'M', 'thief'), true);
   const all = writes.join('\n');
   assert.match(all, /'prt_fild08',170,375,'prontera',150,33/); assert.doesNotMatch(all, /terminal_target_job|iz_int/);
+  assert.match(all, /,40,40,11,11,48,0,/, 'Renewal start_status_points 48');
   await assert.rejects(create({ accountId: 9, characterId: 1 }, 'Hero', 1, 0, 'M'), /已有角色/);
   const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "if (url.pathname === '/api/job-target'");
   assert.doesNotMatch(handler, /targetJob/);

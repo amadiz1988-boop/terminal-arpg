@@ -18,16 +18,18 @@ export const STARTER_ITEMS = Object.freeze([[1201, 1, 2], [2301, 1, 16], [23484,
 const sqlText = value => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 // One SQL batch for a new character. No first-job target or onboarding state is written,
 // so no novice quest, AUTO_QUEST or auto first-job path can select this character.
-export function newCharacterSql({accountId, name, hair, hairColor, sex, now, escape = sqlText}) {
+// statusPoints: rAthena Renewal start_status_points (48, db/re/statpoint.yml Level 1).
+export function newCharacterSql({accountId, name, hair, hairColor, sex, now, statusPoints = 48, escape = sqlText}) {
   const aid = Number(accountId);
   if (!Number.isSafeInteger(aid) || aid <= 0) throw Error('ACCOUNT_INVALID');
   const safeSex = sex === 'F' ? 'F' : 'M', s = SOUTH_GATE_SPAWN, p = SOUTH_GATE_SAVE_POINT;
   const hairId = Math.max(1, Math.min(42, Number(hair) || 1)), color = Math.max(0, Math.min(8, Number(hairColor) || 0));
+  const points = Math.max(0, Math.trunc(Number(statusPoints) || 0));
   const own = `FROM \`char\` WHERE account_id=${aid} AND char_num=0`;
   return [
     `UPDATE login SET sex='${safeSex}' WHERE account_id=${aid};`,
     `INSERT INTO \`char\` (account_id,char_num,name,class,base_level,job_level,str,agi,vit,\`int\`,dex,luk,max_hp,hp,max_sp,sp,status_point,skill_point,hair,hair_color,last_map,last_x,last_y,save_map,save_x,save_y,sex)`
-      + ` VALUES (${aid},0,'${escape(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,0,0,${hairId},${color},'${s.map}',${s.x},${s.y},'${p.map}',${p.x},${p.y},'${safeSex}');`,
+      + ` VALUES (${aid},0,'${escape(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,${points},0,${hairId},${color},'${s.map}',${s.x},${s.y},'${p.map}',${p.x},${p.y},'${safeSex}');`,
     ...STARTER_ITEMS.map(([item, amount, equip]) =>
       `INSERT INTO inventory (char_id,nameid,amount,equip,identify) SELECT char_id,${item},${amount},${equip},1 ${own};`),
     `INSERT IGNORE INTO web_character_grants (char_id,grant_key,granted_at) SELECT char_id,'renewal_novice_kafra_tickets',${Number(now)} ${own};`,

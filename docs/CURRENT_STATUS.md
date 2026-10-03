@@ -1,5 +1,15 @@
 # 目前狀態
 
+## 2026-10-03 G8L-108 整合 CI-824 玻璃創角、角色欄位與 OAuth 登入
+
+使用者要求把本機分支 `codex/ci824-character-create-glass-v1`（6 個提交）全部整合進 G108。
+玻璃創角卡、角色選擇空白欄位、一次性自願刪除角色（FREE_AGENT）、Google／Discord 登入、
+關閉密碼註冊、隱私頁與 48 點初始能力點回填工具（預設 dry-run，未執行）都已併入。
+依 PC 決定，玻璃創角卡不含一轉志願，前端驗證與草稿也不再處理 targetJob；
+新角色仍出生在南門外並直接掛機，初始能力點改為 rAthena Renewal 的 48 點。
+建角合約 61、外觀合約 9、直接掛機 11、服務入口准入 19 等元件與隔離 Browser
+桌面＋390x844（新角色 16、世界樹 16、G107 18、G24 還原 16）通過。OAuth 憑證未設定，未部署。
+
 ## 2026-10-03 G8L-108 創角移除一轉志願
 
 PC 決定 REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE。創角畫面不再顯示「一轉志願職業」，
@@ -43,6 +53,27 @@ Web 僅傳送選擇與讀取 Native 選項、收據和職業讀回。保留 G107
 雜湊差異保持 OPEN。未執行 live gameplay、Browser、完整 binary link 或 Production。
 完整交接與續作條件見 `docs/project-control/g8l108-direct-job-functional-checkpoint.md`。
 
+## 2026-10-02 Google／Discord 登入與帳號註冊政策（source candidate）
+
+- 新增 Google 登入（OpenID Connect，只取 `openid profile`），與既有 Discord 共用 `ops/ro-stack/oauth-account-auth.mjs`。首次以 Google 或 Discord 登入時自動建立帳號，綁定一種即可遊玩；帳號設定可再綁定另一種。
+- 帳號密碼註冊關閉；既有帳號密碼照常登入。開發端（Cloudflare Access Admin 網域、本機 admin token、未經 Cloudflare 的本機直連）保有註冊權，且不受註冊頻率限制。OAuth 建帳號沿用 `assertRegistrationAllowed` 頻率限制。
+- 刪除角色需同時綁定 Google 與 Discord，每帳號一次；無密碼帳號以 OAuth 重新驗證（`web_account_reauth`，10 分鐘）。未來角色自主同樣需兩者皆綁定。
+- 更正：rAthena `login`、`char` 為 MyISAM，不受交易保護。刪除角色的交易只涵蓋放棄紀錄、自動化旗標與重新驗證；`char_num` 移動以「紀錄存在才更新」條件與讀回驗證保護。OAuth 建帳號若後續失敗，可能留下無密碼也無綁定、無法登入的 `login` 列。
+- 部署前需設定 Google 與 Discord OAuth 憑證，見 `docs/oauth-login-registration-v1.md`；未設定時兩顆登入鈕停用，新玩家將無法建立帳號。
+- 測試：`test-google-oauth-account` 10、`test-discord-identity-store` 25、Discord 帳號綁定 11、創角與刪除角色 60、補發 14、login-ui、玻璃契約 9、服務入口 45。未部署。
+
+## 2026-10-02 創角玻璃介面與原生初始能力點（source candidate）
+
+- 分支 `codex/ci824-character-create-glass-v1`，基線 `2fb04f83`（Dashboard 目錄與 `dashboard.mjs` 和現行 Production 相同）。尚未部署。
+- 新角色改寫入 rAthena 原生 `status_point=48`，與 `pc_resetstate` 重置結果一致；既有角色未補發。
+- 一轉志願取消預設盜賊，玩家必須自行選擇；志願建立後仍不可更改。名稱允許中文，新增 23 位元組上限與 `Server` 保留字檢查。
+- 創角頁改為與登入、角色選擇、遊戲內相同的玻璃樣式，新增「返回登入」、送出鎖定、同帳號建立鎖、中文斷線訊息與草稿保留；創角錯誤加入可顯示名單。
+- 沒有角色時進入角色選擇頁的空白欄位；雙擊空白欄位或按「創造角色」進入創角，創角頁「返回」回到角色選擇頁。
+- 角色選擇頁「刪除角色」依 `docs/roadmap/character-autonomy-player-agency.md` 的 `VOLUNTARY_RELEASE` 實作：再次輸入帳號密碼後，角色轉為 `FREE_AGENT`，資料完整保留，記錄於 `web_character_releases`，每個帳號一生只能刪除一次（已使用時按鈕停用），`char_num` 移至 64 至 127，玩家帳號永久無法取回並可建立下一名角色。掛機中先以 `stop_farm` 停到待機。Native 尚無 WORLD_OWNED 控制權狀態，角色在 rAthena 仍掛於原帳號，自主生活待 Life Director 與 Native owner 接續。
+- 48 點補發已獲使用者核准，與部署同批執行。工具 `scripts/backfill-start-status-points.mjs` 預設唯讀；只寫離線角色，每名角色一次。2026-10-02 唯讀預覽：48 名缺 48 點，35 名離線可補、13 名在線略過。尚未執行。
+- 角色自主（未實作）限已綁定 Discord 的帳號使用，決策記錄於 `docs/roadmap/character-autonomy-player-agency.md`。
+- 貓族（Doram）維持不開放。
+- `npm run test:character-create`、`npm run test:start-points-backfill` 與 `npm run test:login-ui` 為本項驗證；Production 實際建立或放棄角色、補發、TEST_PLAYER Browser 驗收與部署均未執行。
 
 ## 2026-09-30 G8L-95 遊戲內玻璃 UI 來源候選，部署准入阻擋
 

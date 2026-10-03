@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createExternalIdentityStore, hasPasswordCredential } from '../ops/ro-stack/account-external-identity.mjs';
+import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from '../ops/ro-stack/account-external-identity.mjs';
 import { createDiscordAccountAuth, createDiscordRouteHandler } from '../ops/ro-stack/discord-account-auth.mjs';
 
 // Scripted mysql2 connection: executes the real persistence adapter and verifies
@@ -56,14 +56,14 @@ test('state consumption commits before provider redemption', async () => {
 });
 test('login resolves stable identity and atomically replaces session', async () => {
   const f=fixture([
-    {sql:/SELECT .*account_external_identity.*FOR UPDATE/,rows:[{id:1,account_id:42}], check:v=>assert.deepEqual(v,['123456789'])},
+    {sql:/SELECT .*account_external_identity.*FOR UPDATE/,rows:[{id:1,account_id:42}], check:v=>assert.deepEqual(v,['discord','123456789'])},
     {sql:/SELECT account_id FROM login/,rows:[{account_id:42}]},
     {sql:/UPDATE account_external_identity SET display_name/},
     {sql:/DELETE FROM web_sessions/,check:v=>assert.deepEqual(v,['old-hash'])},
     {sql:/INSERT INTO web_sessions/,check:v=>assert.deepEqual(v,['new-hash',42,time,time+7*86400000])},
     {sql:/INSERT INTO web_account_activity/},
   ]);
-  assert.deepEqual(await f.store.finish({state:{intent:'LOGIN'},identity:{providerUserId:'123456789',displayName:'display only',avatarUrl:null},oldSessionHash:'old-hash',newSessionHash:'new-hash',now:time}),{accountId:42});
+  assert.deepEqual(await f.store.finish({state:{intent:'LOGIN'},identity:{providerUserId:'123456789',displayName:'display only',avatarUrl:null},oldSessionHash:'old-hash',newSessionHash:'new-hash',now:time}),{accountId:42,registered:false});
   f.finish(['begin','commit','release']);
 });
 test('unknown identity never creates account or session', async () => {
@@ -97,6 +97,7 @@ for (const alternative of [true,false]) {
     const f=fixture([
       {sql:/SELECT s\.\* FROM web_sessions/,rows:[{account_id:42}]},
       {sql:/SELECT password_salt,password_hash.*FOR UPDATE/,rows},
+      {sql:/SELECT COUNT\(\*\) AS linked FROM account_external_identity/,rows:[{linked:0}],check:v=>assert.deepEqual(v,[42,'discord'])},
       ...(alternative?[{sql:/DELETE FROM account_external_identity/}]:[]),
     ]);
     const action=f.store.unlink({accountId:42,sessionHash:'hash',now:time});
@@ -105,6 +106,70 @@ for (const alternative of [true,false]) {
     f.finish(['begin',alternative?'commit':'rollback','release']);
   });
 }
+test('unlink is allowed when another external login remains', async () => {
+  const f=fixture([
+    {sql:/SELECT s\.\* FROM web_sessions/,rows:[{account_id:42}]},
+    {sql:/SELECT password_salt,password_hash.*FOR UPDATE/,rows:[]},
+    {sql:/SELECT COUNT\(\*\) AS linked FROM account_external_identity/,rows:[{linked:1}]},
+    {sql:/DELETE FROM account_external_identity WHERE account_id=\? AND provider=\?/,check:v=>assert.deepEqual(v,[42,'discord'])},
+  ]);
+  assert.deepEqual(await f.store.unlink({accountId:42,sessionHash:'hash',now:time}),{unlinked:true});
+  f.finish(['begin','commit','release']);
+});
+test('first OAuth login provisions an account inside the same transaction', async () => {
+  const f=fixture([
+    {sql:/SELECT .*account_external_identity.*FOR UPDATE/,rows:[]},
+    {sql:/PROVISION/},
+    {sql:/SELECT account_id FROM login/,rows:[{account_id:77}]},
+    {sql:/INSERT INTO account_external_identity/,check:v=>assert.deepEqual(v.slice(0,3),[77,'discord','123456789'])},
+    {sql:/DELETE FROM web_sessions/},
+    {sql:/INSERT INTO web_sessions/,check:v=>assert.equal(v[1],77)},
+    {sql:/INSERT INTO web_account_activity/},
+  ]);
+  const result=await f.store.finish({state:{intent:'LOGIN'},identity:{providerUserId:'123456789',displayName:'new',avatarUrl:null},oldSessionHash:'old',newSessionHash:'new',now:time,
+    provisionAccount:async(query,identity)=>{await query('PROVISION',[identity.providerUserId]);return 77;}});
+  assert.deepEqual(result,{accountId:77,registered:true});
+  f.finish(['begin','commit','release']);
+});
+test('provisioning failure rolls back the whole login', async () => {
+  const f=fixture([{sql:/SELECT .*account_external_identity.*FOR UPDATE/,rows:[]}]);
+  await assert.rejects(f.store.finish({state:{intent:'LOGIN'},identity:{providerUserId:'1'},now:time,
+    provisionAccount:async()=>{throw new IdentityError('discord_registration_unavailable',429);}}),{message:'discord_registration_unavailable'});
+  f.finish(['begin','rollback','release']);
+});
+test('reauth requires the identity already linked to the same account', async () => {
+  for (const rows of [[], [{id:1,account_id:99}]]) {
+    const f=fixture([
+      {sql:/SELECT s\.\* FROM web_sessions/,rows:[{account_id:42}]},
+      {sql:/SELECT account_id FROM web_accounts.*FOR UPDATE/},
+      {sql:/SELECT .*account_external_identity.*FOR UPDATE/,rows},
+    ]);
+    await assert.rejects(f.store.finish({state:{intent:'REAUTH',accountId:42},identity:{providerUserId:'1'},oldSessionHash:'s',now:time}),{message:'discord_reauth_identity_mismatch'});
+    f.finish(['begin','rollback','release']);
+  }
+});
+test('reauth records a fresh verification for the release flow', async () => {
+  const f=fixture([
+    {sql:/SELECT s\.\* FROM web_sessions/,rows:[{account_id:42}]},
+    {sql:/SELECT account_id FROM web_accounts.*FOR UPDATE/},
+    {sql:/SELECT .*account_external_identity.*FOR UPDATE/,rows:[{id:5,account_id:42}]},
+    {sql:/SELECT account_id FROM login/,rows:[{account_id:42}]},
+    {sql:/UPDATE account_external_identity SET display_name/},
+    {sql:/INSERT INTO web_account_reauth/,check:v=>assert.deepEqual(v,[42,'discord',time])},
+    {sql:/DELETE FROM web_sessions/},
+    {sql:/INSERT INTO web_sessions/},
+    {sql:/INSERT INTO web_account_activity/},
+  ]);
+  assert.deepEqual(await f.store.finish({state:{intent:'REAUTH',accountId:42},identity:{providerUserId:'1',displayName:'d',avatarUrl:null},oldSessionHash:'s',newSessionHash:'n',now:time}),{accountId:42,registered:false});
+  f.finish(['begin','commit','release']);
+});
+test('google store is scoped to its own provider', async () => {
+  const connection={async beginTransaction(){},async commit(){},async rollback(){},release(){},
+    async query({sql,values}){assert.match(sql,/provider=\?/);assert.equal(values[1],'google');return [[]];}};
+  const store=createExternalIdentityStore({getConnection:async()=>connection},{provider:'google'});
+  assert.equal(await store.identity(42),null);
+  await assert.rejects(createExternalIdentityStore({getConnection:async()=>{throw Error('x');}},{provider:'google'}).identity(1),{message:'google_storage_unavailable'});
+});
 test('support sessions cannot manage identity', async () => {
   const f=fixture([{sql:/SELECT s\.\* FROM web_sessions/,rows:[{account_id:42,support_session_id:'support'}]}]);
   await assert.rejects(f.store.unlink({accountId:42,sessionHash:'hash',now:time}),{message:'discord_link_session_required'});

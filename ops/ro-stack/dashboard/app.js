@@ -8799,13 +8799,97 @@ const discordMessages = {
   discord_account_not_linked: '此 Discord 尚未綁定，請先用原帳號完成綁定。',
   discord_identity_already_linked: '此 Discord 已綁定其他 Ghost Island 帳號。',
   discord_link_session_required: '請以原帳號重新登入，再開始綁定。',
-  discord_unlink_requires_alternative_login: '請先建立另一種登入方式，再解除 Discord 綁定。',
+  discord_unlink_requires_alternative_login: '請先綁定另一種登入方式，再解除 Discord 綁定。',
+  registered: '帳號已建立，歡迎來到鬼島。',
+  reauthenticated: '身分驗證完成。',
+  discord_reauth_identity_mismatch: '請使用此帳號已綁定的 Discord 驗證身分。',
+  discord_registration_unavailable: '目前無法建立新帳號，請稍後再試。',
 };
 function discordReturnNotice() {
   const value = new URLSearchParams(location.search).get('discord');
   if (!value) return null;
   history.replaceState({}, document.title, location.pathname);
   return discordMessages[value] ?? 'Discord 驗證未完成。';
+}
+
+// Google sign-in (CI-824 2026-10-02). New players register only through Google
+// or Discord; password login stays for existing accounts.
+function syncGoogleUi(google) {
+  const state = google ?? {};
+  const login = $('#googleLoginButton');
+  const link = $('#googleLinkButton');
+  const unlink = $('#googleUnlinkButton');
+  const summary = $('#googleIdentitySummary');
+  if (login) {
+    login.disabled = !state.configured;
+    login.title = state.configured ? '' : 'Google 登入尚未設定';
+  }
+  if (link) {
+    link.disabled = !state.configured || !state.managementAllowed;
+    link.classList.toggle('hidden', Boolean(state.linked));
+  }
+  if (unlink) {
+    unlink.disabled = !state.managementAllowed;
+    unlink.classList.toggle('hidden', !state.linked);
+  }
+  if (summary) {
+    summary.replaceChildren();
+    if (state.identity) {
+      if (state.identity.avatarUrl) {
+        const image = document.createElement('img');
+        image.src = state.identity.avatarUrl;
+        image.alt = '';
+        image.width = 32;
+        image.height = 32;
+        image.referrerPolicy = 'no-referrer';
+        image.className = 'discord-avatar';
+        summary.append(image);
+      }
+      const label = document.createElement('span');
+      label.textContent = state.identity.displayName + ' · 已綁定';
+      summary.append(label);
+    } else {
+      summary.textContent = state.configured ? '未綁定' : 'Google 登入尚未設定';
+    }
+  }
+}
+const googleMessages = {
+  linked: 'Google 已綁定。',
+  logged_in: 'Google 登入成功。',
+  registered: '帳號已建立，歡迎來到鬼島。',
+  reauthenticated: '身分驗證完成。',
+  google_oauth_cancelled: '已取消 Google 授權。',
+  google_oauth_not_configured: 'Google 登入尚未設定。',
+  google_oauth_state_invalid: '驗證已失效或已使用，請重新開始。',
+  google_identity_already_linked: '此 Google 帳號已綁定其他 Ghost Island 帳號。',
+  google_link_session_required: '請重新登入，再開始綁定。',
+  google_reauth_identity_mismatch: '請使用此帳號已綁定的 Google 帳號驗證身分。',
+  google_registration_unavailable: '目前無法建立新帳號，請稍後再試。',
+  google_unlink_requires_alternative_login: '請先綁定另一種登入方式，再解除 Google 綁定。',
+};
+const releaseReauthPendingKey = 'ghost-island.release-reauth-pending.v1';
+let releaseReauthVerified = false;
+function oauthReturnNotice() {
+  const params = new URLSearchParams(location.search);
+  const google = params.get('google');
+  const discord = params.get('discord');
+  if (!google && !discord) return null;
+  if (google === 'reauthenticated' || discord === 'reauthenticated') releaseReauthVerified = true;
+  else sessionStorage.removeItem(releaseReauthPendingKey);
+  if (google) {
+    history.replaceState({}, document.title, location.pathname);
+    return googleMessages[google] ?? 'Google 驗證未完成。';
+  }
+  return discordReturnNotice();
+}
+async function beginOAuthAccountAction(provider, action) {
+  const result = await api(`/api/account/${provider}/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  });
+  if (!result.authorizationUrl) throw new Error('驗證尚未就緒');
+  location.assign(result.authorizationUrl);
 }
 async function beginDiscordLink() {
   const result = await api('/api/account/discord/link', {
@@ -9086,10 +9170,18 @@ async function enter(latencyTrace = null) {
   authenticated = Boolean(session.account);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
-  const returnNotice = discordReturnNotice();
+  const returnNotice = oauthReturnNotice();
   syncDiscordUi(session.discord);
+  syncGoogleUi(session.google);
+  accountCredentials = session.credentials ?? accountCredentials;
+  characterAutonomyEligible = Boolean(session.characterAutonomy?.eligible);
+  const autonomyNotice = $('#characterAutonomyNotice');
+  if (autonomyNotice) autonomyNotice.textContent = session.characterAutonomy?.eligible
+    ? '已同時綁定 Google 與 Discord，角色自主開放後即可使用。'
+    : '同時綁定 Google 與 Discord，才能使用未來開放的角色自主。';
   restartWebActivityHeartbeat();
   applyCombatStreamState(session.combatSse);
+  characterReleaseUsed = Boolean(session.characterRelease?.used);
   if (!session.account) {
     setAuthLoading(false);
     setMusicContext('title');
@@ -9126,15 +9218,8 @@ async function enter(latencyTrace = null) {
     document.querySelector(
       `[name=createSex][value=${currentCreateSex}]`,
     ).checked = true;
-    show($('#auth'));
-    show($('#loginForm'), false);
-    show($('#characterForm'));
-    show($('#characterSelectForm'), false);
-    $('#createPaperdoll').src = paperdollAsset(
-      currentCreateSex,
-      $('#hair').value,
-    );
-    $('#characterError').textContent = returnNotice ?? '請先建立角色';
+    show($('#game'), false);
+    showEmptyCharacterSelect(returnNotice ?? '');
     void loadAccountAudio();
     return;
   }
@@ -9179,6 +9264,8 @@ async function enter(latencyTrace = null) {
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
   await prepareCharacterSelectionCore(character);
+  setCharacterSelectState('ready');
+  $('#characterSelectError').textContent = returnNotice ?? '';
   show($('#auth'));
   show($('#loginForm'), false);
   show($('#characterForm'), false);
@@ -9186,6 +9273,7 @@ async function enter(latencyTrace = null) {
   show($('#game'), false);
   setAuthLoading(false);
   void hydrateCharacterSelectionEquipment(character.charId);
+  if (releaseReauthVerified && sessionStorage.getItem(releaseReauthPendingKey)) openCharacterRelease();
   void loadAccountAudio();
   scheduleGameplayModuleWarmup();
 }
@@ -9737,6 +9825,26 @@ async function runEdenTask(taskId) {
 $('#discordLoginButton')?.addEventListener('click', () => {
   location.assign('/auth/discord');
 });
+$('#googleLoginButton')?.addEventListener('click', () => {
+  location.assign('/auth/google');
+});
+$('#googleLinkButton')?.addEventListener('click', () => {
+  void beginOAuthAccountAction('google', 'link').catch((error) => {
+    $('#googleSettingsNotice').textContent = error.message;
+  });
+});
+$('#googleUnlinkButton')?.addEventListener('click', async () => {
+  const button = $('#googleUnlinkButton');
+  button.disabled = true;
+  try {
+    const result = await api('/api/account/google', { method: 'DELETE' });
+    syncGoogleUi(result.google);
+  } catch (error) {
+    $('#googleSettingsNotice').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 $('#discordRequiredLink')?.addEventListener('click', () => {
   void beginDiscordLink().catch((error) => {
     $('#discordRequiredMessage').textContent = error.message;
@@ -9791,23 +9899,248 @@ $('#loginForm').onsubmit = async (event) => {
     });
   }
 };
+// Character creation (CI-824 2026-10-02): the player must pick a first-job
+// aspiration explicitly; the button locks while the request is in flight and
+// an in-progress draft survives a reload. The server remains the authority.
+const characterCreateDraftKey = 'ghost-island.character-create-draft.v1';
+const characterNameLetters = /^[\p{L}\p{N}_]{2,24}$/u;
+const characterNameMaxBytes = 23; // rAthena NAME_LENGTH - 1
+let characterCreatePending = false;
+function characterCreateError(message) {
+  const output = $('#characterError');
+  output.dataset.state = 'error';
+  output.textContent = message;
+}
+function saveCharacterCreateDraft() {
+  try {
+    sessionStorage.setItem(characterCreateDraftKey, JSON.stringify({
+      name: $('#characterName').value,
+      sex: document.querySelector('[name=createSex]:checked')?.value ?? null,
+      hair: Number($('#hair').value),
+      hairColor: Number($('#hairColor').value),
+    }));
+  } catch {}
+}
+function clearCharacterCreateDraft() {
+  try { sessionStorage.removeItem(characterCreateDraftKey); } catch {}
+}
+function restoreCharacterCreateDraft() {
+  let draft = null;
+  try { draft = JSON.parse(sessionStorage.getItem(characterCreateDraftKey) ?? 'null'); } catch {}
+  if (!draft || typeof draft !== 'object') return;
+  if (typeof draft.name === 'string') $('#characterName').value = draft.name.slice(0, 24);
+  const sex = draft.sex === 'F' || draft.sex === 'M' ? draft.sex : null;
+  if (sex) {
+    currentCreateSex = sex;
+    document.querySelector(`[name=createSex][value=${sex}]`).checked = true;
+  }
+  const hair = Number(draft.hair);
+  if (Number.isInteger(hair) && hair >= 1 && hair <= 42) {
+    $('#hair').value = String(hair);
+    $('#hairValue').textContent = `${hair} / 42`;
+  }
+  const hairColor = Number(draft.hairColor);
+  if (Number.isInteger(hairColor) && hairColor >= 0 && hairColor <= 8) {
+    $('#hairColor').value = String(hairColor);
+    $('#hairColorValue').textContent = `${hairColor + 1} / 9`;
+  }
+}
+function validateCharacterCreate(name) {
+  if (!characterNameLetters.test(name))
+    return '角色名稱需為 2 至 24 個中英文、數字或底線';
+  if (new TextEncoder().encode(name).length > characterNameMaxBytes)
+    return '角色名稱過長：最多 23 位元組，中文每字算 3 位元組';
+  return null;
+}
+$('#characterForm').addEventListener('input', saveCharacterCreateDraft);
+$('#characterForm').addEventListener('change', saveCharacterCreateDraft);
 $('#characterForm').onsubmit = async (event) => {
   event.preventDefault();
+  if (characterCreatePending) return;
+  const name = $('#characterName').value.trim();
+  const invalid = validateCharacterCreate(name);
+  if (invalid) {
+    characterCreateError(invalid);
+    $('#characterName').focus();
+    return;
+  }
+  characterCreatePending = true;
+  $('#createSubmit').disabled = true;
+  $('#createBack').disabled = true;
+  delete $('#characterError').dataset.state;
   $('#characterError').textContent = '建立中';
+  let created = false;
   try {
     await api('/api/characters', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        name: $('#characterName').value,
+        name,
         hair: Number($('#hair').value),
         hairColor: Number($('#hairColor').value),
         sex: document.querySelector('[name=createSex]:checked').value,
       }),
     });
+    created = true;
+    clearCharacterCreateDraft();
     await enter();
   } catch (error) {
-    $('#characterError').textContent = error.message;
+    characterCreateError(
+      created
+        ? '角色已建立，載入角色時連線中斷，請重新整理'
+        : error instanceof TypeError
+          ? '連線中斷，請確認網路後再試'
+          : error.message,
+    );
+  } finally {
+    characterCreatePending = false;
+    $('#createSubmit').disabled = false;
+    $('#createBack').disabled = false;
+  }
+};
+// Character select states (CI-824 2026-10-02). An account without a character
+// sees an empty slot; double-clicking it or pressing 創造角色 opens creation, and
+// the creation page returns here. 刪除角色 is the roadmap VOLUNTARY_RELEASE: the
+// character stays in the world as a FREE_AGENT and the player loses control.
+let characterReleaseUsed = false;
+let accountCredentials = { password: true, google: false, discord: false };
+let characterAutonomyEligible = false;
+function setCharacterSelectState(state) {
+  const form = $('#characterSelectForm');
+  const empty = state === 'empty';
+  form.dataset.state = empty ? 'empty' : 'ready';
+  $('#emptyCharacterSlot').hidden = !empty;
+  $('#selectCreate').hidden = !empty;
+  $('#selectRelease').hidden = empty;
+  $('#selectEnter').hidden = empty;
+  $('#selectEnter').disabled = empty;
+  // Each account may release a character once in its lifetime (anti-reroll).
+  $('#selectRelease').disabled = characterReleaseUsed;
+  $('#selectRelease').textContent = characterReleaseUsed ? '刪除已使用' : '刪除角色';
+  $('#selectRelease').title = characterReleaseUsed ? '每個帳號只能刪除角色一次' : '';
+}
+function showEmptyCharacterSelect(notice = '') {
+  setAuthLoading(false);
+  setMusicContext('title');
+  gameEntryBootstrap = null;
+  setCharacterSelectState('empty');
+  $('#selectCharacterName').textContent = '尚無角色';
+  $('#selectCharacterMeta').textContent = '空白欄位';
+  $('#selectCharacterLevel').textContent = '尚未建立';
+  $('#characterSelectError').textContent = notice;
+  show($('#auth'));
+  show($('#loginForm'), false);
+  show($('#characterForm'), false);
+  show($('#characterSelectForm'));
+  $('#emptyCharacterSlot').focus({ preventScroll: true });
+}
+function showCharacterCreate() {
+  if ($('#characterSelectForm').dataset.state !== 'empty') return;
+  show($('#characterSelectForm'), false);
+  show($('#characterForm'));
+  restoreCharacterCreateDraft();
+  document.querySelector(`[name=createSex][value=${currentCreateSex}]`).checked = true;
+  $('#createPaperdoll').src = paperdollAsset(currentCreateSex, $('#hair').value);
+  delete $('#characterError').dataset.state;
+  $('#characterError').textContent = '';
+  $('#characterName').focus({ preventScroll: true });
+}
+$('#emptyCharacterSlot').ondblclick = showCharacterCreate;
+$('#emptyCharacterSlot').onkeydown = (event) => {
+  if (event.key === 'Enter') showCharacterCreate();
+};
+$('#selectCreate').onclick = showCharacterCreate;
+$('#createBack').onclick = () => {
+  if (characterCreatePending) return;
+  showEmptyCharacterSelect('');
+};
+let characterReleasePending = false;
+function closeCharacterRelease() {
+  if (characterReleasePending) return;
+  $('#characterReleasePassword').value = '';
+  $('#characterReleaseError').textContent = '';
+  show($('#characterReleaseDialog'), false);
+  $('#selectRelease').focus({ preventScroll: true });
+}
+function openCharacterRelease() {
+  if ($('#characterSelectForm').dataset.state !== 'ready' || characterReleaseUsed) return;
+  const usesPassword = Boolean(accountCredentials.password);
+  const eligible = characterAutonomyEligible;
+  $('#characterReleaseName').textContent = $('#selectCharacterName').textContent;
+  $('#characterReleasePassword').value = '';
+  $('#characterReleaseError').textContent = '';
+  // Releasing creates a FREE_AGENT, an autonomy feature: Google and Discord
+  // must both be linked first (user decision 2026-10-02).
+  $('#characterReleaseRequirement').hidden = eligible;
+  $('#characterReleaseConfirm').hidden = !eligible;
+  $('#characterReleasePasswordField').hidden = !eligible || !usesPassword;
+  $('#characterReleaseReauth').hidden = !eligible || usesPassword;
+  $('#characterReleaseGoogle').hidden = usesPassword || !accountCredentials.google || releaseReauthVerified;
+  $('#characterReleaseDiscord').hidden = usesPassword || !accountCredentials.discord || releaseReauthVerified;
+  $('#characterReleaseReauthText').textContent = releaseReauthVerified
+    ? '身分驗證完成，請在 10 分鐘內確認刪除。'
+    : '此帳號以 Google 或 Discord 登入，請重新驗證身分。';
+  $('#characterReleaseConfirm').disabled = !usesPassword && !releaseReauthVerified;
+  show($('#characterReleaseDialog'));
+  if (eligible && usesPassword) $('#characterReleasePassword').focus();
+  else $('#characterReleaseCancel').focus();
+}
+$('#selectRelease').onclick = openCharacterRelease;
+for (const [id, provider] of [['#characterReleaseGoogle', 'google'], ['#characterReleaseDiscord', 'discord']])
+  $(id).onclick = () => {
+    sessionStorage.setItem(releaseReauthPendingKey, '1');
+    void beginOAuthAccountAction(provider, 'reauth').catch((error) => {
+      sessionStorage.removeItem(releaseReauthPendingKey);
+      $('#characterReleaseError').textContent = error.message;
+    });
+  };
+$('#characterReleaseCancel').onclick = closeCharacterRelease;
+$('#characterReleaseDialog').onkeydown = (event) => {
+  if (event.key === 'Escape') closeCharacterRelease();
+};
+$('#characterReleaseForm').onsubmit = async (event) => {
+  event.preventDefault();
+  if (characterReleasePending) return;
+  if (!characterAutonomyEligible) return;
+  const usesPassword = Boolean(accountCredentials.password);
+  const password = usesPassword ? $('#characterReleasePassword').value : '';
+  if (!usesPassword && !releaseReauthVerified) {
+    $('#characterReleaseError').textContent = '請先以 Google 或 Discord 重新驗證身分';
+    return;
+  }
+  if (usesPassword && !password) {
+    $('#characterReleaseError').textContent = '請輸入帳號密碼';
+    $('#characterReleasePassword').focus();
+    return;
+  }
+  characterReleasePending = true;
+  $('#characterReleaseConfirm').disabled = true;
+  $('#characterReleaseCancel').disabled = true;
+  $('#characterReleaseError').textContent = '處理中';
+  try {
+    const result = await api('/api/characters/release', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    characterReleasePending = false;
+    releaseReauthVerified = false;
+    sessionStorage.removeItem(releaseReauthPendingKey);
+    $('#characterReleasePassword').value = '';
+    show($('#characterReleaseDialog'), false);
+    clearCharacterCreateDraft();
+    await enter();
+    if ($('#characterSelectForm').dataset.state === 'empty')
+      $('#characterSelectError').textContent =
+        `${result?.characterName ?? '角色'} 已成為自由居民`;
+  } catch (error) {
+    $('#characterReleaseError').textContent =
+      error instanceof TypeError ? '連線中斷，請確認網路後再試' : error.message;
+    $('#characterReleasePassword').select();
+  } finally {
+    characterReleasePending = false;
+    $('#characterReleaseConfirm').disabled = false;
+    $('#characterReleaseCancel').disabled = false;
   }
 };
 $('#characterSelectForm').onsubmit = async (event) => {
@@ -9847,6 +10180,7 @@ function changeAppearance(inputId, outputId, minimum, maximum, delta) {
     currentCreateSex,
     $('#hair').value,
   );
+  saveCharacterCreateDraft();
 }
 $('#hairPrev').onclick = () => changeAppearance('hair', 'hairValue', 1, 42, -1);
 $('#hairNext').onclick = () => changeAppearance('hair', 'hairValue', 1, 42, 1);

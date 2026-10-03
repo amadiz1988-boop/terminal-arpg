@@ -117,3 +117,17 @@ PC 只針對此退場功能覆寫 G95／G103 創角凍結合約；登入、選�
 | `test-login-ui.mjs` | 斷言已改為 0 個 targetJob；需 live 8788，G104 HOLD 下 NOT_RUN |
 
 既有限制：建角視窗的性別框、名稱欄與髮色按鈕在移除前就超出視窗右緣（凍結版面），本次依指示未改版面；頁面無水平捲動。
+
+## 整合 CI-824 玻璃創角分支
+
+使用者指示「直接將他的邏輯都追進來，在這邊整合」。以 merge 帶入 `codex/ci824-character-create-glass-v1` 全部 6 個提交
+（`50871c80`、`80b8de74`、`835c50e9`、`12e58c83`、`a4a6929a`、`e4bce466`），保留其原始歷史，衝突逐段處理：
+
+- `createCharacter`：採玻璃版的每帳號建立鎖、23 位元組名稱上限、保留名稱檢查；移除一轉志願必填與 `terminal_target_job$` 寫入。
+  SQL 仍用 G108 `newCharacterSql`（南門出生、直接掛機標記），`status_point` 改為 `renewalStartStatusPoints` = 48。
+- `index.html`：採玻璃創角卡，刪除 `fieldset.ro-create-jobs`。`app.js`：草稿、驗證、送出不含 targetJob。
+- 角色選擇空白欄位、自願刪除角色（每帳號一次，需 Google＋Discord 綁定）、Google／Discord 登入與關閉密碼註冊照原樣併入。
+- 測試：`test-character-create-contract` 改為驗證無志願與南門出生；外觀合約改為驗證無志願；
+  `test-service-entry-admission` 補 `googleRouteHandler` 模擬；新角色 Browser 先走角色欄位頁再按「創造角色」。
+
+未執行：48 點回填工具（預設 dry-run）、OAuth 憑證設定、live 登入／刪除角色、Production。

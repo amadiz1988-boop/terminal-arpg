@@ -114,7 +114,7 @@ function dashboard(db = database(), limits = {}) {
     recordRolloutEvent: async () => {},
     console: { error: (...args) => errors.push(args) },
     recordRequestMetric() {}, metricDomain: () => 'test',
-    discordRouteHandler: async () => false, mutationOriginAllowed: r => r.originAllowed !== false,
+    discordRouteHandler: async () => false, googleRouteHandler: async () => false, mutationOriginAllowed: r => r.originAllowed !== false,
     mutationMethods: new Set(['POST', 'PUT', 'DELETE']),
     sessionAccount: async r => r.account, supportContextFromAccount: () => null,
     handleAdminFixtureNavigationRequest: async () => false, handleAdminTestFixtureCommand: async () => false,

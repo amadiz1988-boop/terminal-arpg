@@ -45,6 +45,11 @@ try {
     };
     try {
       await page.goto(origin);
+      // Glass flow: an account without a character lands on the select page's empty slot first.
+      await page.locator('#characterSelectForm:not(.hidden)').waitFor();
+      await page.locator('#emptyCharacterSlot').waitFor({state: 'visible'});
+      await shot('select-empty');
+      await page.getByRole('button', {name: '創造角色'}).click();
       await page.locator('#characterForm:not(.hidden)').waitFor();
       assert.equal(await page.locator('#characterForm [name="targetJob"], #characterForm .create-job').count(), 0);
       assert.doesNotMatch(await page.locator('#characterForm').innerText(), /一轉|志願|劍士|盜賊|超級初心者/);
