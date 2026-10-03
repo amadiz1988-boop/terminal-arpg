@@ -21,7 +21,7 @@ function cache(name) {
   b.writeUInt32LE(b.length,0);b.writeUInt16LE(1,4);b.write(name,8,'ascii');
   b.writeInt16LE(2,20);b.writeInt16LE(2,22);b.writeInt32LE(encoded.length,24);encoded.copy(b,28);return b;
 }
-function setup(t) {
+function setup(t, {cardSynthesis=false}={}) {
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'krm-hub-tooling-')),
     root=path.join(base,'runtime'),sourceRoot=path.join(base,'candidate'),packageRoot=path.join(base,'package'),
     bundleRoot=path.join(base,'bundle'),txRoot=path.join(root,'transaction');
@@ -42,6 +42,7 @@ function setup(t) {
       {npc:'G8L_HubMerchant',displayName:'Donald J. Trump'},
       {npc:'G8L_HubRefine',displayName:'Sindri and Brok'},
       {npc:'#G8L_HubStorage',displayName:null,namePending:true}]};
+  if(cardSynthesis)hub.services.push({kind:'CARD_SYNTHESIS',npc:'G8L_HubCardSynth',displayName:'Card Alchemist'});
   const sources=new Map([
     ['db/import/map_cache.dat',cache('g8l_hub')],
     ['db/import/map_index.txt',Buffer.from('g8l_hub\t1990\n')],
@@ -232,4 +233,45 @@ test('Hub admission fails closed on package, map, target and preimage drift',t=>
     fs.writeFileSync(file,cache('g8l_hub'));return ()=>fs.writeFileSync(file,old);},/KRM_HUB_MAP_CACHE_COLLISION/);
   expectFailure(()=>{const file=at(f.root,f.configPath),old=fs.readFileSync(file);
     fs.appendFileSync(file,'unreviewed');return ()=>fs.writeFileSync(file,old);},/KRM_CONFIG_SOURCE_OR_PREIMAGE_CHANGED/);
+});
+
+
+test('G106 exact fourth CardSynth service extends only its bound Hub NPC allowlist',t=>{
+  const f=setup(t,{cardSynthesis:true}),before=hash(at(f.root,f.configPath));
+  const result=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{});
+  assert.match(result.bytes.toString(),/PersistentAgentServiceNpcAllowlist = @\('old_npc','G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage','G8L_HubCardSynth'\)/);
+  assert.match(result.bytes.toString(),/PersistentAgentServiceMapAllowlist = @\('prontera','g8l_hub'\)/);
+  assert.match(result.bytes.toString(),/PersistentAgentRefineNpcAllowlist = @\('Hollgrehenn','G8L_HubRefine'\)/);
+  assert.match(result.bytes.toString(),/Unrelated = 'keep'/);
+  assert.equal(result.rows.length,10);assert.equal(result.payloads.length,9);
+  assert.equal(hash(at(f.root,f.configPath)),before);
+  assert.equal(fs.existsSync(at(f.root,f.prefix+'npc/g8l_service_hub.conf')),false);
+});
+
+test('G106 Hub identity rejects unbound NPCs, wildcard, duplicates and malformed services',async t=>{
+  const cases=[
+    ['unknown fourth NPC',h=>{h.services[3].npc='ForeignCardSynth';}],
+    ['wildcard fourth NPC',h=>{h.services[3].npc='G8L_*';}],
+    ['duplicated Merchant',h=>{h.services[3].npc='G8L_HubMerchant';}],
+    ['fifth service',h=>{h.services.push({...h.services[3]});}],
+    ['service order changed',h=>{h.services.unshift(h.services.pop());}],
+    ['Merchant removed',h=>{h.services.shift();}],
+    ['Refine identity changed',h=>{h.services[1].npc='OtherRefine';}],
+    ['Storage identity changed',h=>{h.services[2].npc='G8L_HubStorage';}],
+    ['CardSynth kind changed',h=>{h.services[3].kind='MERCHANT';}],
+    ['CardSynth display identity changed',h=>{h.services[3].displayName='Other Alchemist';}],
+    ['malformed service collection',h=>{h.services={length:4};}],
+  ];
+  for(const [name,change]of cases)await t.test(name,st=>{
+    const f=setup(st,{cardSynthesis:true}),hubFile=at(f.packageRoot,'hub.json'),
+      hub=JSON.parse(fs.readFileSync(hubFile,'utf8'));
+    change(hub);fs.writeFileSync(hubFile,JSON.stringify(hub)+'\n');
+    // Rebind the exact fixture hashes so the rejection must reach Hub identity.
+    const manifestFile=at(f.packageRoot,'manifest.json'),manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8')),
+      row=manifest.files.find(x=>x.path==='hub.json');
+    row.sha256=hash(hubFile);row.bytes=fs.statSync(hubFile).size;
+    fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');
+    f.packageSpec.manifest_sha256=hash(manifestFile);
+    assert.throws(()=>inspectHubPackageTargets(f.root,f.packageSpec,f.config),/KRM_HUB_IDENTITY_INVALID/);
+  });
 });

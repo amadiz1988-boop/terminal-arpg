@@ -310,6 +310,7 @@ const HUB_TARGETS=['db/import/map_cache.dat','db/import/map_index.txt','conf/imp
   'npc/custom/g8l_service_hub_merchant.txt','npc/g8l_service_hub.conf']
   .map(p=>'.local/ro-stack/rathena/'+p);
 const hubName='g8l_hub';
+const hubServiceNpcs=['G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage'];
 function hubPackage(root,spec) {
   check(spec?.schema_version==='krm-hub-package-v1' && path.isAbsolute(spec.package_root||'') &&
     /^[a-f0-9]{40}$/i.test(spec.native_git_sha||'') &&
@@ -333,9 +334,13 @@ function hubPackage(root,spec) {
   }
   const hub=JSON.parse(files.get('hub.json')),
     catalog=JSON.parse(files.get('merchant-catalog.json'));
+  const serviceNpcs=Array.isArray(hub.services)?hub.services.map(x=>x?.npc):null,
+    cardSynth=hub.services?.[3];
   check(hub.internalName===hubName && hub.mapIndex===1990 && hub.shared===true && hub.instance===false &&
-    equal(hub.monsterSpawns,[]) && hub.services?.length===3 &&
-    equal(hub.services.map(x=>x.npc),['G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage']) &&
+    equal(hub.monsterSpawns,[]) &&
+    (equal(serviceNpcs,hubServiceNpcs) ||
+      (equal(serviceNpcs,[...hubServiceNpcs,'G8L_HubCardSynth']) &&
+      cardSynth?.kind==='CARD_SYNTHESIS' && cardSynth.displayName==='Card Alchemist')) &&
     hub.services[0].displayName==='Donald J. Trump' && hub.services[1].displayName==='Sindri and Brok' &&
     hub.services[2].namePending===true && hub.services[2].displayName===null &&
     catalog.counts?.items===348 && catalog.items?.length===348,'KRM_HUB_IDENTITY_INVALID');
@@ -345,7 +350,7 @@ function hubPackage(root,spec) {
   check(files.get('conf/import/g8l_hub_map.conf').equals(Buffer.from('map: g8l_hub\n')) &&
     files.get('npc/g8l_service_hub.conf').equals(Buffer.from('npc: npc/custom/g8l_service_hub.txt\nnpc: npc/custom/g8l_service_hub_merchant.txt\n')),
     'KRM_HUB_IMPORT_FRAGMENT_INVALID');
-  return {files,ids};
+  return {files,ids,serviceNpcs};
 }
 function addLine(before,line) {
   const s=before.toString('utf8'),newline=s.includes('\r\n')?'\r\n':'\n';
@@ -394,7 +399,7 @@ function mergeIndex(old,fragment,main) {
   return addLine(old||Buffer.alloc(0),'g8l_hub\t1990');
 }
 export function inspectHubPackageTargets(root,packageSpec,configBytes) {
-  const {files,ids}=hubPackage(root,packageSpec),prefix='.local/ro-stack/rathena/';
+  const {files,ids,serviceNpcs}=hubPackage(root,packageSpec),prefix='.local/ro-stack/rathena/';
   const output=new Map();
   const getOld=p=>fs.existsSync(at(root,p))?fs.readFileSync(at(root,p)):null;
   const cachePath=prefix+'db/import/map_cache.dat',indexPath=prefix+'db/import/map_index.txt';
@@ -422,7 +427,7 @@ export function inspectHubPackageTargets(root,packageSpec,configBytes) {
       .map(x=>integer?String(x):"'"+x+"'").join(',')+')'};
   };
   const changes=[extend('PersistentAgentServiceMapAllowlist',[hubName]),
-    extend('PersistentAgentServiceNpcAllowlist',['G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage']),
+    extend('PersistentAgentServiceNpcAllowlist',serviceNpcs),
     extend('PersistentAgentRefineNpcAllowlist',['G8L_HubRefine']),
     extend('PersistentAgentServiceItemAllowlist',ids,true)];
   let result=text;for(const c of changes)result=result.replace(c.match,c.replacement);
