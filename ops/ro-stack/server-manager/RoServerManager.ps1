@@ -24,7 +24,7 @@
 param(
   [string]$ProductionRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack',
   [switch]$Headless,
-  [ValidateSet('Status', 'Health', 'Monitoring', 'Deployment', 'StartAll', 'StopAll', 'RestartAll', 'RecentErrors')]
+  [ValidateSet('Status', 'Health', 'Monitoring', 'Deployment', 'BackupStatus', 'StartAll', 'StopAll', 'RestartAll', 'RecentErrors')]
   [string]$Action = 'Status',
   [switch]$DryRun,
   [switch]$Json
@@ -75,6 +75,16 @@ if ($Headless) {
       Write-Host ('DEPLOYMENT = {0}' -f $view.Level)
       Write-Host $view.Headline
       Write-Host $view.Text
+      exit 0
+    }
+    'BackupStatus' {
+      $view = Get-RsmBackupView
+      if ($Json) { $view | ConvertTo-Json -Depth 6; exit 0 }
+      Write-Host $view.Headline
+      Write-Host $view.Location
+      Write-Host $view.DatabaseText
+      Write-Host $view.ServerText
+      Write-Host $view.RestoreText
       exit 0
     }
     'Health' { $h = Invoke-RsmHealth -Config $config; if ($h.Overall -eq 'HEALTHY') { exit 0 } else { exit 1 } }
@@ -185,6 +195,7 @@ $tabControl = New-Tab 'B. 控制' 'TabControl'
 $tabMonitor = New-Tab 'C. 監控' 'TabMonitoring'
 $tabEvents = New-Tab 'D. 事件' 'TabEvents'
 $tabDeploy = New-Tab 'E. 部署監控' 'TabDeployment'
+$tabBackup = New-Tab 'F. 備份' 'TabBackup'
 
 # ---- A. Overview
 $componentKeys = @('mariadb', 'login', 'char', 'map', 'dashboard', 'openkore')
@@ -308,6 +319,35 @@ $deployLayout.Controls.Add($deployBar)
 $deployLayout.Controls.Add($deployBox)
 $tabDeploy.Controls.Add($deployLayout)
 
+# ---- F. Backup. Presentation only until the exact G31 contract is accepted.
+$backupLayout = New-Object System.Windows.Forms.TableLayoutPanel
+$backupLayout.Dock = 'Fill'; $backupLayout.ColumnCount = 1; $backupLayout.RowCount = 6
+foreach ($style in @('AutoSize', 'AutoSize', 'AutoSize')) { [void]$backupLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle($style))) }
+foreach ($percent in @(40, 27, 33)) { [void]$backupLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', $percent))) }
+$backupHeadline = New-Label '備份後端待接線；目的地路徑待確認' $fontBanner $C.Gray
+$backupHeadline.Name = 'BackupHeadline'; $backupHeadline.Dock = 'Fill'
+$backupBar = New-Object System.Windows.Forms.FlowLayoutPanel
+$backupBar.AutoSize = $true; $backupBar.Dock = 'Fill'; $backupBar.WrapContents = $true
+$backupButtons = @{}
+foreach ($spec in @(@('Database', '手動資料庫備份'), @('Server', '手動伺服器備份'), @('Restore', '還原驗證（獨立目標）'), @('Refresh', '重新讀取備份狀態'))) {
+  $b = New-Object System.Windows.Forms.Button
+  $b.Name = 'BtnBackup' + $spec[0]; $b.Text = $spec[1]; $b.Size = New-Object System.Drawing.Size(215, 46)
+  $b.Font = $fontBold; $b.FlatStyle = 'Flat'; $b.BackColor = $C.Button; $b.ForeColor = $C.Text
+  $b.Enabled = ($spec[0] -eq 'Refresh'); $b.Margin = New-Object System.Windows.Forms.Padding(0, 4, 8, 4)
+  $backupBar.Controls.Add($b); $backupButtons[$spec[0]] = $b
+}
+$backupNote = New-Label 'LOCAL 本機多磁碟。最近備份與上方服務健康分開；完整性、交易一致性與真實還原各自驗證。備份功能待啟用，手動動作暫停使用；關閉視窗不代表已取消工作。' $null $C.Muted
+$backupNote.Name = 'BackupNote'; $backupNote.MaximumSize = New-Object System.Drawing.Size(960, 0)
+$backupLayout.Controls.Add($backupHeadline); $backupLayout.Controls.Add($backupBar); $backupLayout.Controls.Add($backupNote)
+$backupBoxes = @{}
+foreach ($spec in @(@('Database', '資料庫備份：E / D / C'), @('Server', '伺服器備份：E / D'), @('Restore', '資料庫還原驗證：獨立目標'))) {
+  $group = New-Object System.Windows.Forms.GroupBox
+  $group.Text = $spec[1]; $group.Dock = 'Fill'; $group.ForeColor = $C.Text
+  $box = New-ConsoleBox ('Backup' + $spec[0] + 'Detail')
+  $group.Controls.Add($box); $backupLayout.Controls.Add($group); $backupBoxes[$spec[0]] = $box
+}
+$tabBackup.Controls.Add($backupLayout)
+
 $queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
 $script:Bundle = $null
 $script:Refresh = $null
@@ -384,6 +424,16 @@ function Show-Deployment($view) {
   $deployHeadline.ForeColor = [System.Drawing.Color]::Black
   $deployHeadline.BackColor = switch ($view.Level) { 'IDLE' { $C.Green } 'RUNNING' { $C.Yellow } 'ACTIVE' { $C.Yellow } 'ATTENTION' { $C.Red } default { $C.Gray } }
   $deployBox.Text = $view.Text
+}
+
+function Show-Backup($view) {
+  $backupHeadline.Text = $view.Headline
+  $backupBoxes.Database.Text = $view.DatabaseText
+  $backupBoxes.Server.Text = $view.ServerText
+  $backupBoxes.Restore.Text = $view.RestoreText
+  Set-ButtonEnabled $backupButtons.Database $false
+  Set-ButtonEnabled $backupButtons.Server $false
+  Set-ButtonEnabled $backupButtons.Restore $false
 }
 
 function Set-ButtonEnabled($b, [bool]$enabled) {
@@ -550,6 +600,7 @@ $btnOpen.Add_Click({
   })
 $btnEventsReload.Add_Click({ Show-Events })
 $btnDeployRefresh.Add_Click({ Start-DeployRefresh })
+$backupButtons.Refresh.Add_Click({ Show-Backup (Get-RsmBackupView) })
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDeploy) { $script:DeployTick = 0; Start-DeployRefresh } })
 $btnErrors.Add_Click({
     $text = Format-RsmRecentErrors (Get-RsmRecentErrors -Config $config -Lines 80)
@@ -593,6 +644,7 @@ $form.Add_Shown({
   })
 
 Update-Buttons
+Show-Backup (Get-RsmBackupView)
 [void]$form.ShowDialog()
 $timer.Stop()
 if (-not (Get-Variable -Name MutexReleased -Scope Script -ErrorAction SilentlyContinue)) { try { $mutex.ReleaseMutex(); $mutex.Dispose() } catch {} }

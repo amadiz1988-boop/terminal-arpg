@@ -2,6 +2,8 @@
 # Uses an isolated temporary Production fixture and injected process facts.
 # Never starts, stops or restarts any runtime and never touches the real
 # Production KRM files. Temporary fixture is removed in finally.
+[CmdletBinding()]
+param([switch]$BackupOnly)
 $ErrorActionPreference = 'Stop'
 $managerDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'server-manager'
 Import-Module (Join-Path $managerDir 'RoServerManager.Core.psm1') -Force -DisableNameChecking
@@ -11,6 +13,48 @@ $script:pass = 0; $script:fail = 0
 function Check([string]$name, [bool]$cond, [string]$detail = '') {
   if ($cond) { $script:pass++; Write-Host ('PASS {0}' -f $name) }
   else { $script:fail++; Write-Host ('FAIL {0} {1}' -f $name, $detail) }
+}
+
+function Invoke-BackupPresentationTests {
+  $v = Get-RsmBackupView
+  Check 'O1 pending backend disables all mutation' ($v.BackendState -eq 'PENDING' -and -not $v.CanBackup -and -not $v.CanRestoreVerify)
+  Check 'O2 five local destinations and three independent restore rows' ($v.Rows.Count -eq 5 -and $v.RestoreRows.Count -eq 3 -and $v.Location -eq 'LOCAL 本機多磁碟')
+  Check 'O3 missing receipts never render PASS' ($v.DatabaseText -notmatch 'PASS' -and $v.RestoreText -notmatch 'PASS' -and @($v.Rows | Where-Object { $_.LastSuccessAt -ne '未驗證' -or $_.PathState -ne '待確認' }).Count -eq 0)
+  $base = [pscustomobject]@{ Key = 'database-e'; BackupReceiptVerified = $true; BackupVerification = 'PASS'; LastSuccessAt = '2026-10-03T11:00:00Z'; LastSuccessBytes = 2048; Error = ''; ConsistencyReceiptVerified = $false; ConsistencyResult = 'PASS'; RestoreReceiptVerified = $false; RestoreTargetIsolated = $true; RestoreTarget = 'g109_fixture_restore'; RestoreResult = 'PASS'; RestoreVerifiedAt = '2026-10-03T11:01:00Z' }
+  function New-BackupRecord([scriptblock]$Change) { $r = $base | ConvertTo-Json | ConvertFrom-Json; if ($Change) { & $Change $r }; return $r }
+  function Get-BackupRow($View, [string]$Key = 'database-e') { return ($View.Rows | Where-Object Key -eq $Key | Select-Object -First 1) }
+  $v = ConvertTo-RsmBackupView -Records @($base)
+  $r = Get-BackupRow $v
+  Check 'O4 verified backup shows its own time and size' ($r.LastSuccessAt -eq $base.LastSuccessAt -and $r.Size -match '2.048 bytes' -and $r.Verification -match '^PASS')
+  Check 'O5 hash or backup success never proves consistency or restore' ($r.Consistency -eq '未驗證' -and ($v.RestoreRows | Where-Object Key -eq 'database-e').Result -eq '未驗證')
+  $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.BackupReceiptVerified = $false }))
+  Check 'O6 claimed success without trusted receipt is unverified' ((Get-BackupRow $v).LastSuccessAt -eq '未驗證' -and (Get-BackupRow $v).Verification -eq '未驗證')
+  $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.BackupReceiptVerified = 'true' }))
+  Check 'O7 string true is not a verified receipt' ((Get-BackupRow $v).Verification -eq '未驗證')
+  $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.LastSuccessAt = 'bad-date'; $r.LastSuccessBytes = -1 }))
+  Check 'O8 invalid receipt metadata never supplies last success' ((Get-BackupRow $v).LastSuccessAt -eq '未驗證' -and (Get-BackupRow $v).Size -eq '未驗證')
+  $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.BackupVerification = 'FAIL' }))
+  Check 'O9 integrity failure remains separate from successful backup' ((Get-BackupRow $v).Verification -match '^FAIL' -and (Get-BackupRow $v).LastSuccessAt -eq '未驗證')
+  $restored = New-BackupRecord { param($r) $r.RestoreReceiptVerified = $true }
+  $v = ConvertTo-RsmBackupView -Records @($restored)
+  Check 'O10 trusted independent restore receipt renders PASS' (($v.RestoreRows | Where-Object Key -eq 'database-e').Result -match '^PASS' -and ($v.RestoreRows | Where-Object Key -eq 'database-e').Target -eq 'g109_fixture_restore')
+  $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.RestoreReceiptVerified = $true; $r.RestoreTargetIsolated = $false }))
+  Check 'O11 non-isolated target never renders restore PASS' (($v.RestoreRows | Where-Object Key -eq 'database-e').Result -eq '未驗證')
+  $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.RestoreReceiptVerified = $true; $r.RestoreVerifiedAt = $null }))
+  Check 'O12 incomplete restore receipt remains unverified' (($v.RestoreRows | Where-Object Key -eq 'database-e').Result -eq '未驗證')
+  $v = ConvertTo-RsmBackupView -Records @($base, $base)
+  Check 'O13 duplicate destination data is unknown' ((Get-BackupRow $v).State -eq '未知' -and (Get-BackupRow $v).Verification -eq '未驗證' -and ($v.RestoreRows | Where-Object Key -eq 'database-e').Result -eq '未驗證')
+  $failedD = New-BackupRecord { param($r) $r.Key = 'database-d'; $r.BackupReceiptVerified = $false; $r.Error = 'TARGET_UNAVAILABLE' }
+  $v = ConvertTo-RsmBackupView -Records @($base, $failedD)
+  Check 'O14 per-target failure preserves other target evidence' ((Get-BackupRow $v).Verification -match '^PASS' -and (Get-BackupRow $v 'database-d').Error -eq 'TARGET_UNAVAILABLE' -and (Get-BackupRow $v 'database-c').State -eq '未設定')
+  $v = ConvertTo-RsmBackupView -Records @((New-BackupRecord { param($r) $r.ConsistencyReceiptVerified = $true; $r.ConsistencyResult = 'FAIL'; $r.RestoreReceiptVerified = $true; $r.RestoreResult = 'FAIL' }))
+  Check 'O15 integrity consistency and actual restore failures stay distinct' ((Get-BackupRow $v).Verification -match '^PASS' -and (Get-BackupRow $v).Consistency -eq 'FAIL' -and ($v.RestoreRows | Where-Object Key -eq 'database-e').Result -match '^FAIL')
+}
+if ($BackupOnly) {
+  Invoke-BackupPresentationTests
+  Write-Host ('BACKUP_RENDERER_RESULT pass={0} fail={1}; no filesystem fixture or backup runner used' -f $script:pass, $script:fail)
+  if ($script:fail -gt 0) { exit 1 }
+  exit 0
 }
 
 $fixture = Join-Path $env:TEMP ('rsm-test-' + [guid]::NewGuid().ToString('N'))
@@ -241,6 +285,7 @@ try {
   $after = @(Get-ChildItem -LiteralPath $runtime -Recurse -File | ForEach-Object { '{0}={1}' -f $_.FullName, (Get-FileHash -LiteralPath $_.FullName).Hash })
   Check 'N10 real G104 read model on incomplete fixture = UNKNOWN' ($res.Ok -and $res.Data.transaction.status -eq 'UNKNOWN' -and (@($res.Data.errors) -contains 'REQUIRED_DEPLOYMENT_EVIDENCE_ABSENT') -and (ConvertTo-RsmDeploymentView $res).Level -eq 'UNKNOWN')
   Check 'N11 read model writes nothing' ((Compare-Object $before $after).Count -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $fixture 'no-runs')))
+  Invoke-BackupPresentationTests
 } finally {
   Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
   if (Test-Path -LiteralPath $fixture) { Write-Host ('FIXTURE_CLEANUP_FAILED {0}' -f $fixture) }

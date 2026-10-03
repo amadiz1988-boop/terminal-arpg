@@ -260,4 +260,85 @@ function ConvertTo-RsmDeploymentView {
   return [pscustomobject]@{ Level = $level; Headline = $head; Running = $running; Text = $sb.ToString() }
 }
 
+# ---- Backup presentation seam. G31 runner/status contract is pending. ----
+# Records below are private normalized presentation inputs, not the planned
+# backup-run-v1 JSON or a runner interface. No backend is invoked here.
+function Get-RsmBackupTargets {
+  return @(
+    [pscustomobject]@{ Key = 'server-e'; Kind = 'SERVER'; Label = '伺服器 / E'; Path = 'E:\GhostIsland\Backups\Server' },
+    [pscustomobject]@{ Key = 'server-d'; Kind = 'SERVER'; Label = '伺服器 / D'; Path = 'D:\GhostIsland\Backups\Server' },
+    [pscustomobject]@{ Key = 'database-e'; Kind = 'DATABASE'; Label = '資料庫 / E'; Path = 'E:\GhostIsland\Backups\Database' },
+    [pscustomobject]@{ Key = 'database-d'; Kind = 'DATABASE'; Label = '資料庫 / D'; Path = 'D:\GhostIsland\Backups\Database' },
+    [pscustomobject]@{ Key = 'database-c'; Kind = 'DATABASE'; Label = '資料庫 / C'; Path = 'C:\GhostIslandBackups\Database' }
+  )
+}
+
+function ConvertTo-RsmBackupView {
+  param([object[]]$Records = @())
+  $rows = New-Object 'System.Collections.Generic.List[object]'
+  $restores = New-Object 'System.Collections.Generic.List[object]'
+  foreach ($target in @(Get-RsmBackupTargets)) {
+    $matches = @($Records | Where-Object { (Get-RsmProperty $_ 'Key') -eq $target.Key })
+    $record = $null; if ($matches.Count -eq 1) { $record = $matches[0] }
+    $last = '未驗證'; $size = '未驗證'; $verification = '未驗證'; $consistency = '未驗證'; $state = '未設定'; $errorText = ''
+    if ($record) {
+      $errorText = [string](Get-RsmProperty $record 'Error')
+      $verified = Get-RsmProperty $record 'BackupReceiptVerified'
+      $at = [string](Get-RsmProperty $record 'LastSuccessAt')
+      $bytes = Get-RsmProperty $record 'LastSuccessBytes'
+      $dateValue = [datetimeoffset]::MinValue; $byteValue = 0L
+      $metadataValid = [datetimeoffset]::TryParse($at, [ref]$dateValue) -and [long]::TryParse([string]$bytes, [ref]$byteValue) -and $byteValue -ge 0
+      if ($verified -is [bool] -and $verified -and $metadataValid -and (Get-RsmProperty $record 'BackupVerification') -eq 'PASS') {
+        $last = $at; $size = ('{0:N0} bytes' -f $byteValue); $verification = 'PASS（備份收據）'; $state = '已驗證備份'
+      } elseif ($verified -is [bool] -and $verified -and (Get-RsmProperty $record 'BackupVerification') -eq 'FAIL') {
+        $verification = 'FAIL（備份驗證）'; $state = '驗證失敗'
+      } else { $state = '未驗證' }
+      $consistencyReceipt = Get-RsmProperty $record 'ConsistencyReceiptVerified'
+      if ($consistencyReceipt -is [bool] -and $consistencyReceipt -and (Get-RsmProperty $record 'ConsistencyResult') -in @('PASS', 'FAIL')) { $consistency = [string](Get-RsmProperty $record 'ConsistencyResult') }
+      if ($errorText) { $state = '錯誤' }
+    }
+    if ($matches.Count -gt 1) { $state = '未知'; $errorText = '同一目的地有重複資料，待後端確認。' }
+    $rows.Add([pscustomobject]@{ Key = $target.Key; Kind = $target.Kind; Label = $target.Label; Path = $target.Path; PathState = '待確認'; State = $state; LastSuccessAt = $last; Size = $size; Verification = $verification; Consistency = $consistency; Error = $errorText })
+    if ($target.Kind -eq 'DATABASE') {
+      $result = '未驗證'; $restoreTarget = '待設定（獨立資料庫）'; $restoreAt = '未驗證'
+      if ($record) {
+        $restoreReceipt = Get-RsmProperty $record 'RestoreReceiptVerified'
+        $isolated = Get-RsmProperty $record 'RestoreTargetIsolated'
+        $restoreResult = Get-RsmProperty $record 'RestoreResult'
+        $restoreName = [string](Get-RsmProperty $record 'RestoreTarget')
+        $restoreTime = [string](Get-RsmProperty $record 'RestoreVerifiedAt')
+        $restoreDate = [datetimeoffset]::MinValue
+        if ($restoreReceipt -is [bool] -and $restoreReceipt -and $isolated -is [bool] -and $isolated -and $restoreName -and [datetimeoffset]::TryParse($restoreTime, [ref]$restoreDate)) {
+          if ($restoreResult -in @('PASS', 'FAIL')) { $restoreTarget = $restoreName; $restoreAt = $restoreTime; $result = [string]$restoreResult + '（獨立還原收據）' }
+        }
+      }
+      $restores.Add([pscustomobject]@{ Key = $target.Key; Label = $target.Label; Target = $restoreTarget; Result = $result; VerifiedAt = $restoreAt })
+    }
+  }
+  $serverText = New-Object System.Text.StringBuilder
+  $databaseText = New-Object System.Text.StringBuilder
+  $restoreText = New-Object System.Text.StringBuilder
+  foreach ($row in $rows) {
+    $sb = $serverText; if ($row.Kind -eq 'DATABASE') { $sb = $databaseText }
+    $errorDisplay = '未確認'; if ($row.Error) { $errorDisplay = $row.Error }
+    [void]$sb.AppendLine(('{0}｜{1}（路徑{2}）' -f $row.Label, $row.Path, $row.PathState))
+    [void]$sb.AppendLine(('最近成功：{0}    大小：{1}    完整性：{2}' -f $row.LastSuccessAt, $row.Size, $row.Verification))
+    $extra = ''; if ($row.Kind -eq 'DATABASE') { $extra = '    交易一致性：' + $row.Consistency }
+    [void]$sb.AppendLine(('狀態：{0}{1}    錯誤：{2}' -f $row.State, $extra, $errorDisplay))
+    [void]$sb.AppendLine('')
+  }
+  foreach ($row in $restores) {
+    [void]$restoreText.AppendLine(('{0}｜目標：{1}' -f $row.Label, $row.Target))
+    [void]$restoreText.AppendLine(('真實還原：{0}    驗證時間：{1}' -f $row.Result, $row.VerifiedAt))
+    [void]$restoreText.AppendLine('')
+  }
+  return [pscustomobject]@{ BackendState = 'PENDING'; Headline = '備份後端待接線；目的地路徑待確認'; Location = 'LOCAL 本機多磁碟'; Rows = $rows.ToArray(); RestoreRows = $restores.ToArray(); ServerText = $serverText.ToString(); DatabaseText = $databaseText.ToString(); RestoreText = $restoreText.ToString(); CanBackup = $false; CanRestoreVerify = $false }
+}
+
+function Get-RsmBackupView {
+  # G31 capabilities are false and current evidence is FILE_FIXTURE_ONLY.
+  # Its exact source checkpoint has not been accepted. No runner or reader call.
+  return (ConvertTo-RsmBackupView)
+}
+
 Export-ModuleMember -Function *-Rsm*
