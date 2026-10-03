@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {bytesHash,dataHash} from '../krm-release-data.mjs';
-import {materializationIdentity,validationEvidence,incrementalValidation,writePhaseEvidence,phaseResumePlan,classifyExecutor,
+import {materializationIdentity,validationEvidence,validationDependencyClosure,incrementalValidation,writePhaseEvidence,phaseResumePlan,classifyExecutor,
   verifyRecoveryContract,completeDeadLockRecovery,verifyTerminalResume,profileValidation} from '../krm-accelerator-evidence.mjs';
 import {runnerStatus,validateRunnerTask,prepareSessionRun,verifyRunnerDependency,discoverSessionRuns} from '../krm-session-runner.mjs';
 import {deploymentMonitor,canonicalPhaseResume} from '../krm-live-state-collector.mjs';
@@ -29,6 +29,55 @@ for(const key of ['fixture_version','graph_complete','dependency_closure'])test(
 test('authority semantic metadata only invalidates declaring tests',t=>{const f=reuseFixture(t);f.c.authority_semantic_identity=h('new');assert.deepEqual(incrementalValidation({current:f.c,...f}).RERUN,['governance']);});
 test('materialization byte change invalidates declaring Browser proof',t=>{const f=reuseFixture(t);f.c.materialization_identity=h('new materialized bytes');assert.deepEqual(incrementalValidation({current:f.c,...f}).RERUN,['browser']);});
 test('altered receipt cannot be reused',t=>{const f=reuseFixture(t);fs.appendFileSync(f.receipts[0].path,' ');assert.deepEqual(incrementalValidation({current:f.c,...f}).INVALIDATED_RECEIPTS,['browser']);});
+
+test('dependency roots normalize exact root path and hash into evidence',()=>{
+  const c=current(),q=testDefinition('roots','web.css');
+  q.dependency_closure=[{root:'CANONICAL_TOOLING',path:'web.css',sha256:h('tool').toLowerCase()},'web.css'];
+  const rows=validationEvidence({test:q,current:c,result:'PASS'}).dependencies.closure;
+  assert.deepEqual(rows,[{root:'CANONICAL_TOOLING',path:'web.css',sha256:h('tool')},
+    {root:'PRODUCT_CANDIDATE',path:'web.css',sha256:h('css')}]);
+});
+for(const [label,row,code] of [
+  ['unknown root',{root:'OTHER',path:'web.css',sha256:h('css')},/DEPENDENCY_ROOT/],
+  ['missing root',{path:'web.css',sha256:h('css')},/DEPENDENCY_SHAPE/],
+  ['undefined root',{root:undefined,path:'web.css',sha256:h('css')},/DEPENDENCY_ROOT/],
+  ['extra field',{root:'PRODUCT_CANDIDATE',path:'web.css',sha256:h('css'),fallback:true},/DEPENDENCY_SHAPE/],
+  ['bad hash',{root:'CANONICAL_TOOLING',path:'web.css',sha256:'bad'},/DEPENDENCY_HASH_UNKNOWN/],
+  ['traversal',{root:'CANONICAL_TOOLING',path:'../web.css',sha256:h('css')},/PATH_INVALID/],
+  ['absolute path',{root:'CANONICAL_TOOLING',path:'C:/web.css',sha256:h('css')},/PATH_INVALID/]
+])test('dependency roots reject '+label,()=>{
+  const q=testDefinition('roots','web.css');q.dependency_closure=[row];
+  assert.throws(()=>validationEvidence({test:q,current:current(),result:'PASS'}),code);
+});
+test('dependency roots changed tooling hash invalidates reuse',t=>{
+  const d=temp(t),c=current(),q=testDefinition('tooling','auth.json');
+  q.dependency_closure=[{root:'CANONICAL_TOOLING',path:'auth.json',sha256:h('auth')}];
+  const ref=write(path.join(d,'receipt.json'),validationEvidence({test:q,current:c,result:'PASS'}));
+  const input={current:c,tests:[q],receipts:[{test_id:q.test_id,...ref}]};
+  assert.deepEqual(incrementalValidation(input).REUSE,['tooling']);
+  q.dependency_closure[0].sha256=h('changed tooling');
+  const r=incrementalValidation(input);assert.deepEqual(r.RERUN,['tooling']);assert.deepEqual(r.INVALIDATED_RECEIPTS,['tooling']);
+  assert.equal(hash(ref.path),ref.sha256);
+});
+test('dependency roots changing only root invalidates same-path same-byte receipt',t=>{
+  const d=temp(t),c=current(),q=testDefinition('roots','web.css');
+  q.dependency_closure=[{root:'PRODUCT_CANDIDATE',path:'web.css',sha256:h('css')}];
+  const ref=write(path.join(d,'receipt.json'),validationEvidence({test:q,current:c,result:'PASS'}));
+  q.dependency_closure[0].root='CANONICAL_TOOLING';
+  assert.deepEqual(incrementalValidation({current:c,tests:[q],receipts:[{test_id:q.test_id,...ref}]}).RERUN,['roots']);
+});
+test('dependency roots legacy string equals explicit Product only',t=>{
+  const f=reuseFixture(t),q=f.tests[0];
+  assert.deepEqual(validationDependencyClosure(q,f.c),[{root:'PRODUCT_CANDIDATE',path:'web.css',sha256:h('css')}]);
+  q.dependency_closure=[{root:'PRODUCT_CANDIDATE',path:'web.css',sha256:h('css')}];
+  assert.deepEqual(incrementalValidation({current:f.c,...f}).REUSE,['browser','native','governance']);
+});
+test('dependency roots reject case-colliding rows within one root',()=>{
+  const q=testDefinition('roots','web.css');q.dependency_closure=[
+    {root:'CANONICAL_TOOLING',path:'same.js',sha256:h('one')},
+    {root:'CANONICAL_TOOLING',path:'SAME.js',sha256:h('two')}];
+  assert.throws(()=>validationDependencyClosure(q,current()),/DEPENDENCY_DUPLICATE/);
+});
 test('resume ledger reuses valid immutable prefix only and never grants journal authority',t=>{const d=temp(t),c=current(),tuple={transaction_sha256:h('tx'),owner:'G104',lease_sha256:h('lease'),fence:18};
   const phases=['admission','seal','apply'].map(id=>({id,test:testDefinition(id,id==='apply'?'native.cpp':'web.css')})),receipts=[];let previousSha256=null;
   for(const p of phases){const r=writePhaseEvidence({file:path.join(d,p.id+'.json'),phase:p.id,tuple,test:p.test,current:c,previousSha256,result:'COMPLETE'});receipts.push(r);previousSha256=r.sha256;}

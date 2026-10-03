@@ -37,10 +37,24 @@ export function materializationIdentity({root,sourceSha,executor=fixedExecutorId
     checkout_filtered_match_count:files.filter(f=>f.checkout_filtered_equal).length,raw_blob_match_count:files.filter(f=>f.raw_equal).length,
     fingerprint:executor.sha256,clean_tree:clean,files,errors,production_touched:false};
 }
-function dependencies(test,current){
+// Legacy strings name Product files only. Structured rows bind exactly one
+// root and its bytes; the root is part of the immutable evidence identity.
+export function validationDependencyClosure(test,current){
   check(test.graph_complete===true&&Array.isArray(test.dependency_closure)&&test.dependency_closure.length>0,'DEPENDENCY_CLOSURE_UNKNOWN');
-  const files=test.dependency_closure.map(p=>{safePath(p);const h=current.file_hashes?.[p];check(sha(h),'DEPENDENCY_HASH_UNKNOWN');return {path:p,sha256:h.toUpperCase()};}).sort((a,b)=>a.path.localeCompare(b.path));
-  check(new Set(files.map(f=>f.path.toLowerCase())).size===files.length,'DEPENDENCY_DUPLICATE');
+  const files=test.dependency_closure.map(row=>{
+    const legacy=typeof row==='string';
+    check(legacy||(row&&typeof row==='object'&&!Array.isArray(row)&&Object.keys(row).length===3&&
+      Object.keys(row).every(k=>['root','path','sha256'].includes(k))),'DEPENDENCY_SHAPE');
+    const root=legacy?'PRODUCT_CANDIDATE':row.root;
+    check(['PRODUCT_CANDIDATE','CANONICAL_TOOLING'].includes(root),'DEPENDENCY_ROOT');
+    const p=safePath(legacy?row:row.path),h=legacy?current.file_hashes?.[p]:row.sha256;
+    check(sha(h),'DEPENDENCY_HASH_UNKNOWN');return {root,path:p,sha256:h.toUpperCase()};
+  }).sort((a,b)=>a.root.localeCompare(b.root)||a.path.localeCompare(b.path));
+  check(new Set(files.map(f=>f.root+':'+f.path.toLowerCase())).size===files.length,'DEPENDENCY_DUPLICATE');
+  return files;
+}
+function dependencies(test,current){
+  const files=validationDependencyClosure(test,current);
   check(typeof test.fixture_version==='string'&&test.fixture_version.length>0,'FIXTURE_UNKNOWN');
   check(Array.isArray(test.depends_on)&&test.depends_on.every(k=>['executor_fingerprint','authority_semantic_identity','environment_identity','materialization_identity'].includes(k)),'DEPENDENCY_CONTRACT_UNKNOWN');
   const identities={};for(const k of [...test.depends_on].sort()){check(sha(current[k]),'IDENTITY_UNKNOWN:'+k);identities[k]=current[k].toUpperCase();}

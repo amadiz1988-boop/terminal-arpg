@@ -1199,6 +1199,52 @@ async function hardenedPlanFixture(t){
   return f;
 }
 test('G104 v2 full-chain plan binds materialization closure and resume proof',async t=>{const f=await hardenedPlanFixture(t),a=f.plan();assert.equal(a.result,'PASS',JSON.stringify(a.errors));assert.deepEqual(a,f.plan());assert.deepEqual(a.REUSE_TESTS,['web-controls']);});
+const toolingContractPath='docs/project-control/ci824-krm-release-contract.json';
+async function rootBindingFixture(t,certification=false){
+  const f=await (certification?certificationFixture(t):hardenedPlanFixture(t)),v=f.planning.validation;
+  const q=v.tests[0],json={root:'CANONICAL_TOOLING',path:toolingContractPath,sha256:hash(at(root,toolingContractPath))};
+  q.dependency_closure=q.dependency_closure.map(p=>({root:'PRODUCT_CANDIDATE',path:p,sha256:v.current.file_hashes[p]}));
+  q.dependency_closure.push(json);
+  const candidate=path.dirname(v.receipts[0].path);
+  const proof=at(candidate,'root-aware-validation.json');
+  fs.writeFileSync(proof,JSON.stringify(validationEvidence({test:q,current:v.current,result:'PASS'}))+'\n');
+  v.receipts=[{test_id:q.test_id,path:proof,sha256:hash(proof)}];
+  return {...f,candidate,json,productDependency:q.dependency_closure[0]};
+}
+for(const certification of [false,true])test('G104 dependency roots bind canonical JSON outside Product '+(certification?'certification':'Web')+' candidate',async t=>{
+  const f=await rootBindingFixture(t,certification),before=tree(f.candidate),p=f.plan();
+  assert.equal(fs.existsSync(at(f.candidate,toolingContractPath)),false);
+  assert.equal(p.result,'PASS',JSON.stringify(p.errors));assert.deepEqual(p.REUSE_TESTS,[f.planning.validation.tests[0].test_id]);
+  assert.deepEqual(tree(f.candidate),before);assert.equal(p.production_touched,false);assert.equal(p.lease_acquired,false);
+});
+for(const [label,mutate,code] of [
+  ['wrong Product root',f=>f.json.root='PRODUCT_CANDIDATE',/ENOENT/],
+  ['tooling hash mismatch',f=>f.json.sha256='0'.repeat(64),/PLAN_VALIDATION_FILE_BINDING/],
+  ['Product hash mismatch',f=>f.productDependency.sha256='0'.repeat(64),/PLAN_VALIDATION_FILE_BINDING/],
+  ['unknown root',f=>f.json.root='OTHER',/DEPENDENCY_ROOT/],
+  ['missing root',f=>delete f.json.root,/DEPENDENCY_SHAPE/],
+  ['traversal',f=>f.json.path='../'+toolingContractPath,/PATH_INVALID/],
+  ['legacy no tooling fallback',f=>{
+    const v=f.planning.validation;v.tests[0].dependency_closure[1]=toolingContractPath;
+    v.current.file_hashes[toolingContractPath]=f.json.sha256;
+  },/ENOENT/]
+])test('G104 dependency roots reject '+label,async t=>{
+  const f=await rootBindingFixture(t);mutate(f);const p=f.plan();
+  assert.equal(p.FIRST_BROKEN_TRANSITION,'VALIDATION_DEPENDENCIES');assert.match(p.errors[0].error_code,code);
+});
+test('G104 dependency roots never fall back from tooling to identical Product bytes',async t=>{
+  const f=await rootBindingFixture(t),p='root-binding-only-product.json',file=at(f.candidate,p);
+  fs.writeFileSync(file,fs.readFileSync(at(root,toolingContractPath)));
+  Object.assign(f.json,{path:p,sha256:hash(file)});
+  assert.equal(fs.existsSync(at(root,p)),false);
+  const plan=f.plan();assert.equal(plan.FIRST_BROKEN_TRANSITION,'VALIDATION_DEPENDENCIES');assert.match(plan.errors[0].error_code,/ENOENT/);
+});
+test('G104 dependency roots preserve distinct roots when same-path bytes exist in both',async t=>{
+  const f=await rootBindingFixture(t),file=at(f.candidate,toolingContractPath);
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,fs.readFileSync(at(root,toolingContractPath)));
+  assert.equal(f.plan().result,'PASS');f.json.root='PRODUCT_CANDIDATE';
+  const plan=f.plan();assert.deepEqual(plan.RERUN_TESTS,[f.planning.validation.tests[0].test_id]);assert.deepEqual(plan.REUSE_TESTS,[]);
+});
 for(const [name,mutate] of [
  ['materialized source',f=>f.planning.materialization_identity.source_sha='0'.repeat(40)],
  ['dirty source',f=>f.planning.materialization_identity.clean_tree=false],

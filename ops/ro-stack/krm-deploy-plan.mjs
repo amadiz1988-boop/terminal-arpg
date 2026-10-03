@@ -8,7 +8,7 @@ import {hash,read,sameHash,verifyLiveAmendment} from './krm-executor-contract.mj
 import {KRM} from './krm-release-identity.mjs';
 import {continuationDashboardOwnership} from './krm-post-reboot-reconciliation.mjs';
 import {FAILURE_CATALOG_VERSION,failureSignature} from './krm-deployment-failures.mjs';
-import {incrementalValidation} from './krm-accelerator-evidence.mjs';
+import {incrementalValidation,validationDependencyClosure} from './krm-accelerator-evidence.mjs';
 import {AUTHORITY_PATH,AUTHORITY_REF,TOOLING_REF,TOOL_ROOT,REPOSITORY,G104_MONITOR_SCOPE} from './krm-v2-authority.mjs';
 
 const sha=(s,n=64)=>typeof s==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(s);
@@ -18,6 +18,12 @@ const paths=rows=>{
   return new Map(rows.map(r=>[r.path,r]));
 };
 const inventoryHash=rows=>dataHash(rows.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path)));
+function verifyValidationFiles(v,candidateRoot){
+  for(const t of v.tests)for(const row of validationDependencyClosure(t,v.current)){
+    const root=row.root==='PRODUCT_CANDIDATE'?candidateRoot:TOOL_ROOT;
+    if(!sameHash(hash(path.resolve(root,row.path)),row.sha256))throw Error('PLAN_VALIDATION_FILE_BINDING');
+  }
+}
 const gitSource=(commit,file)=>{
   const r=spawnSync('git',['show',commit+':'+file],{cwd:TOOL_ROOT,windowsHide:true,encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024});
   if(r.error||r.status!==0)throw Error('PLAN_OAUTH_CAPABILITY_SOURCE');return r.stdout;
@@ -177,8 +183,7 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
       !sha(snapshot.authority_sha,40)||v.current?.authority_sha!==snapshot.authority_sha)throw Error('PLAN_VALIDATION_KEY_BINDING');
     if(hardened){
       if(v.current.materialization_identity!==planning.materialization_identity.execution_identity)throw Error('PLAN_MATERIALIZATION_DEPENDENCY');
-      for(const t of v.tests)for(const p of t.dependency_closure??[])
-        if(!sameHash(hash(path.resolve(candidateRoot,safePath(p))),v.current.file_hashes?.[p]))throw Error('PLAN_VALIDATION_FILE_BINDING');
+      verifyValidationFiles(v,candidateRoot);
     }else if(!v.tests.every(t=>Array.isArray(t.files)&&t.files.length>0&&t.files.every(r=>
       release.inventory.some(row=>row.path===safePath(r.path)&&sameHash(row.sha256,r.sha256))&&
       sameHash(hash(path.resolve(candidateRoot,r.path)),r.sha256))))throw Error('PLAN_VALIDATION_FILE_BINDING');
@@ -252,7 +257,7 @@ function certificationPlan({release,authority,snapshot,candidateRoot,executorSha
     const v=p.validation;
     if(v.current.schema_version!=='krm-validation-context-v2'||v.current.source_sha!==p.candidate_tooling.sha||v.current.executor_fingerprint!==executorSha256||
       v.current.materialization_identity!==p.materialization_identity.execution_identity||v.current.authority_sha!==p.canonical_authority.sha||v.current.authority_semantic_identity!==dataHash(authority.value)||!v.tests.length)throw Error('PLAN_VALIDATION_KEY_BINDING');
-    for(const t of v.tests)for(const rel of t.dependency_closure??[])if(!sameHash(hash(path.resolve(candidateRoot,safePath(rel))),v.current.file_hashes[rel]))throw Error('PLAN_VALIDATION_FILE_BINDING');
+    verifyValidationFiles(v,candidateRoot);
     reuse=validationReuse(v);if(reuse.RERUN.length)throw Error('PLAN_CERTIFICATION_TESTS_NOT_CURRENT');
   });
   run('RESUME_CAPABILITY',()=>{
