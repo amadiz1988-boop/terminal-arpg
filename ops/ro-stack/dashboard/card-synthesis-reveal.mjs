@@ -4,7 +4,7 @@
 const SVG = 'http://www.w3.org/2000/svg';
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const pick = list => list[Math.floor(Math.random() * list.length)];
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The marquee is the requested synthesis presentation, so it plays even when the OS asks for reduced motion.
 const MIN_SPIN_MS = 1400; // the marquee always runs long enough to be seen before it slows down
 
 // Verified original card illustration (client cardbmp, 300x400) when the shared resolver has one.
@@ -78,14 +78,14 @@ export class CardSynthesisReveal {
     for (const id of [...loop, ...loop]) strip.append(cardNode(id, this.sourcePool));
     lane.append(strip, marker); this.lanesBox.append(lane);
     const step = (strip.firstChild?.getBoundingClientRect().width || 84) + 8;
-    const spin = reduced() ? null : strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-14 * step}px)`}], {duration: 1100, iterations: Infinity});
+    const spin = strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-14 * step}px)`}], {duration: 1100, iterations: Infinity});
     return {lane, strip, spin};
   }
   // results: [{itemId, pool, upgraded}] taken from a confirmed receipt only.
   land(results) {
     if (this.state !== 'SPINNING' || results.length !== this.lanes.length) return;
     const wait = MIN_SPIN_MS - (Date.now() - this.startedAt);
-    if (wait > 0 && !reduced()) { this.state = 'QUEUED'; setTimeout(() => { this.state = 'SPINNING'; this.land(results); }, wait); return; }
+    if (wait > 0) { this.state = 'QUEUED'; setTimeout(() => { this.state = 'SPINNING'; this.land(results); }, wait); return; }
     this.state = 'LANDING'; this.results = results; this.status.textContent = '點擊畫面可跳過';
     this.stage.classList.remove('csr-stopped');
     results.forEach((res, i) => {
@@ -96,7 +96,6 @@ export class CardSynthesisReveal {
       const target = strip.children[before.length]; target.classList.add('csr-target');
       const w = target.getBoundingClientRect().width || 84, gap = 8, laneW = lane.getBoundingClientRect().width || 320;
       const end = laneW / 2 - (before.length * (w + gap) + w / 2), start = laneW / 2 - (2 * (w + gap) + w / 2);
-      if (reduced()) { strip.style.transform = `translateX(${end}px)`; this.hit(i); return; }
       const anim = strip.animate([
         {transform: `translateX(${start}px)`, filter: 'blur(2px)'},
         {transform: `translateX(${end + (w + gap) * 0.9}px)`, filter: 'blur(0.6px)', offset: 0.82},
