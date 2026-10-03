@@ -8,6 +8,7 @@ G31_OBSERVABILITY_INSTALL = HOLD
 ACTUAL_BACKUP = NOT_RUN
 ACTUAL_DATABASE_RESTORE = NOT_VERIFIED
 DB_METADATA = PASS_READ_ONLY_MIXED_ENGINES
+GLOBAL_LOCK_AUTHORITY = AUTHORIZATION_REQUIRED_RELOAD_NOT_PROVEN
 PGP_SIGNATURE = NOT_VERIFIED
 NATIVE_EXECUTION = LOCKED_PENDING_PC_EXECUTION_PACKAGE
 
@@ -87,7 +88,9 @@ G99沿用terminal checkpoint `8398055dfeee1d9166c5ffe17be0a5bd5564d347`之final 
 
 `SELECT TABLE_SCHEMA,COALESCE(ENGINE,'VIEW'),TABLE_TYPE,COUNT(*),COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA NOT IN ('mysql','information_schema','performance_schema','sys') GROUP BY TABLE_SCHEMA,ENGINE,TABLE_TYPE;`
 
-fresh server version=12.3.3-MariaDB；ragnarok InnoDB45/426622976估計bytes，MyISAM57/511385；ragnarok_log MyISAM10/33277928。兩正式schema共112 base tables、460412289估計bytes，不能等同SQL bytes。其他test_*全部排除backup提案且不刪除。Main/Log authority為 `ops/ro-stack/stack.config.psd1:9` 的MainDatabase=ragnarok與:10 LogDatabase=ragnarok_log，ro-stack.ps1:100–101/312消費兩者。現有單交易source會在MyISAM前STOP。routine/event/trigger、privilege與可見scope完整性尚未驗。
+fresh server version=12.3.3-MariaDB；ragnarok InnoDB45/426622976估計bytes，MyISAM57/511385；ragnarok_log MyISAM10/33277928。兩正式schema共112 base tables、460412289估計bytes，不能等同SQL bytes。其他test_*全部排除backup提案且不刪除。Main/Log authority為 `ops/ro-stack/stack.config.psd1:9` 的MainDatabase=ragnarok與:10 LogDatabase=ragnarok_log，ro-stack.ps1:100–101/312消費兩者。現有單交易source會在MyISAM前STOP。routine/event/trigger及可見scope完整性尚未驗。
+
+PC額外准入的exact SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE REPLACE(GRANTEE,CHAR(39),'')=CURRENT_USER()只回USAGE，global RELOAD未證，AUTHORIZATION_REQUIRED。沒有查其他principal、SHOW GRANTS、root或改GRANT。既有reader WRITE_KEYWORDS會將此scalar REPLACE誤判為write；本輪依exact SQL授權沿same custodian/client/env直接固定兩條statement，10s/1MiB上限、不修改共用helper。另已准入Main/Log MyISAM metadata query，57+10張含login/char/inventory/cart_inventory/storage/guild_storage，不能當static-only省略。只查table metadata，玩家rows=0。safe evidence `db-permission-metadata.json`，role/global權限完整性未驗，當前STOP global-lock runtime路線。
 
 dump使用positional schema，含single-transaction/quick/routines/events，移除--databases，避免自動CREATE DATABASE/USE目標。defaults不參與exact選項。InnoDB snapshot仍需DDL操作約束，現況DDL排他未驗，consistency回INNODB_SNAPSHOT_DDL_NOT_VERIFIED。[MariaDB官方dump契約](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump)。restic完整pack檢查採check --read-data；hash同份與真實還原分開。[官方repository檢查](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)。
 
@@ -125,6 +128,8 @@ C:/Program Files/MariaDB 12.3/bin/mariadb-dump.exe
 重用既有impact plan時間提案：acquisition目標5秒，啟動後25秒開始中止，global-lock目標上限30秒，35秒釋鎖仍無proof則FAIL/PC處置。實際首次dump耗時、長running交易、連線中止至server釋鎖時間全部NOT_MEASURED，不能承諾30秒一定完成。最小控制是captured PID+creation time、outer deadline與SQL成品bytes監測；只中止本dump，禁自動重跑、禁止殺其他session。退出後必須證明owned dump connection已消失及write-block解除；未有session identity/lock readback契約前不能執行。另一session的UNLOCK TABLES不釋放本dump session locks，[官方session ownership](https://mariadb.com/docs/server/reference/sql-statements/transactions/lock-tables)、[global lock release](https://mariadb.com/docs/server/reference/sql-statements/transactions/transactions-unlock-tables)。
 
 byte提案硬cap：SQL S=1073741824，closed repo R=268435456，receipt/scratch=1048576；E peak S+2R+scratch=1611661312，D=269484032，C加portable96MiB=370147328。各槽完整批次一份backup plan，不把工具、server、DB拆小plan規避；本輪server未知，首份只允許DB-only，server另待有完整容量計畫的後續批次。這些是停止上限，不代表實測大小或壓縮率保證。R超256MiB必須停止，不能copy後才申請duplicate例外。需後續執行來源實作持續cap監測；目前V1只有成品後size檢查、native鎖，不能宣稱硬cap controller已上線。
+
+權限未證下，後續source-only最小方案限現有backup-runner.mjs/test-backup-runner.mjs及必要一小lock-controller adapter，預估3檔220–320行，fakeclock/fakechild測Main+Log、ownPID/creation/session、25sabort/35s未釋鎖FAIL、連續caps、nooverwrite/partialFAIL；沒有Production測試或新DB。真實路線missing RELOAD/user lockreceipt/ownsession readback任一即BLOCKED，不從所有rathena_local sessions猜owner。方案交PC，原型不作整條工作線完成。
 
 staging ACL只SYSTEM/Administrators，SQL明文只留該新private staging；exit非0/超時/超cap/釋鎖未證時整job FAILED，不標成功、不分送、不prune。清自己的SQL需owned process已退出/檔案close，不能刪foreign檔。加密repo及E/D/C verified artifact/manifest在成功後保存；中止後有界保留已產生encrypted partial與receipt，待PC分類，不以age刪除。encryption password custodian與global RELOAD/backup權限NOT_VERIFIED，不新grant或造credentialstore。
 
