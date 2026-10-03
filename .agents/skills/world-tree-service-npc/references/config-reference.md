@@ -15,7 +15,7 @@ Schema：`ghost-island-world-tree-service/1`。檔名須以 serviceId 開頭。�
 | displayName | 英數與 ` .'&-`，≤23 字元 |
 | title | 玩家分頁標題，≤12 字，不含角括號、&、雙引號、反斜線 |
 | order | 0–9999，產生分頁排序 |
-| sprite | 數字或 `JT_<sprite>` 存在於 `script_constants.hpp` |
+| sprite | 數字或 NPC 常數名稱，例如 `4_M_ALCHE_A`；Native 檢查 `script_constants.hpp` 中對應的 `JT_` 常數匯出 |
 | position | x、y、approachX、approachY；接近格需與 NPC 相鄰，均在 Hub 內且不撞格 |
 | dialogue | 1–6 行，每行 ≤60 字，不含雙引號、反斜線、控制字元 |
 | open | `ENABLED` 或 `DISABLED` |
@@ -45,6 +45,7 @@ LEGACY_MANUAL 欄位：上表的共用欄位，fee 用 `{"status":"EXTERNAL","re
 衝突：SERVICE_ID_DUPLICATE、NPC_ID_DUPLICATE、NPC_ID_COLLISION、TILE_COLLISION、POSITION_OUT_OF_BOUNDS、TAB_ID_COLLISION、API_ROUTE_COLLISION、LEGACY_DRIFT、LEGACY_UNREGISTERED、LEGACY_NOT_IN_HUB、SPRITE_UNKNOWN。
 
 狀態：HANDLER_CONTRACT_INVALID、HANDLER_NOT_READY、NATIVE_HANDLER_MISSING（test profile 為警告）、TEST_ONLY_IN_PRODUCTION_PROFILE、INDEX_BLOCK_MARKERS_INVALID、CONFLICT_MANUAL_EDIT、CONFLICT_UNMANAGED_FILE、PRODUCTION_ROOT_FORBIDDEN。
+`TEST_ONLY_IN_FORMAL_CONFIG`：任何 profile 均拒絕把 TEST_ONLY 放入正式 `services/`；測試使用額外設定目錄。
 
 ## 新增一位同類 NPC（5 步）
 

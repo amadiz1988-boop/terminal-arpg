@@ -72,7 +72,7 @@ try {
 
       await config({mode: 'DROP_POST'});
       await submit.click(); await dialog.locator('button.primary').click();
-      await page.waitForFunction(() => document.querySelector('.world-tree-scene')?.dataset.state === 'UNCERTAIN');
+      await page.waitForFunction(() => document.querySelector('.world-tree-scene')?.dataset.state === 'PENDING_VERIFICATION');
       assert.match(await notice(), /結果待確認/);
       const postsBefore = (await (await fetch(base + '/fixture/metrics')).json()).posts;
       await page.reload(); await page.waitForFunction(() => window.fixtureReady === true);

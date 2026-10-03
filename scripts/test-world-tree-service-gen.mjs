@@ -92,6 +92,10 @@ try {
     assert.ok(changed.length > 0);
     assert.deepEqual([...new Set(changed.map(i => i.mode))].sort(), nativeRoot ? ['BLOCK', 'FULL'] : ['BLOCK', 'FULL']);
     assert.ok(changed.every(i => /registry\.generated|index\.html|hub_registry\.generated|hub_services\.generated/.test(i.path)));
+    if (args.keep) fs.writeFileSync(path.join(args.keep, 'same-type-second-npc.json'), JSON.stringify({
+      result: 'PASS', addedConfig: 'exchange_test_b.json', handler: 'item_exchange',
+      changedFiles: [...new Set(changed.map(i => `${i.root}:${i.path}`))],
+      newCoreFiles: changed.filter(i => i.mode === 'CREATE_ONCE').map(i => i.path)}, null, 2));
     apply(plusB);
   });
 
@@ -141,6 +145,46 @@ try {
     const r = await run(opts([exampleDir('exchange_test_a')], {profile: 'production'}));
     assert.ok(codes(r).includes('TEST_ONLY_IN_PRODUCTION_PROFILE'));
     assert.equal(r.plan.length, 0);
+  });
+
+  await t('TEST_ONLY cannot be placed in the formal config directory even with test profile', async () => {
+    const file = path.join(web, 'ops/ro-stack/world-tree-services/services/exchange_test_a.json');
+    fs.copyFileSync(path.join(examples, 'exchange_test_a.json'), file);
+    try {
+      const r = await run(opts([]));
+      assert.ok(codes(r).includes('TEST_ONLY_IN_FORMAL_CONFIG')); assert.equal(r.plan.length, 0);
+    } finally { fs.unlinkSync(file); }
+  });
+
+  await t('API route conflicts and unknown appearance constants are rejected', async () => {
+    const dir = exampleDir('exchange_test_a');
+    const file = path.join(web, WEB_PATHS.dashboard), original = fs.readFileSync(file, 'utf8');
+    try {
+      for (const quote of ["'", '"']) {
+        fs.writeFileSync(file, original + `\nconst conflict = ${quote}/api/exchange_test_a${quote};\n`);
+        assert.ok(codes(await run(opts([dir]))).includes('API_ROUTE_COLLISION'));
+      }
+    } finally { fs.writeFileSync(file, original); }
+    if (nativeRoot) {
+      const config = path.join(dir, 'exchange_test_a.json'), a = JSON.parse(fs.readFileSync(config, 'utf8'));
+      fs.writeFileSync(config, JSON.stringify({...a, sprite: '4_M_G107_UNKNOWN'}));
+      assert.ok(codes(await run(opts([dir]))).includes('SPRITE_UNKNOWN'));
+    }
+  });
+
+  await t('--check is read-only; stale state fails and --execute is required for CLI writes', async () => {
+    const argv = [path.join(repo, 'scripts/world-tree-service-gen.mjs'), '--web-root', web, '--profile', 'test', '--services', all,
+      ...(nativeRoot ? ['--native-root', nativeRoot, '--native-out', nativeOut] : [])];
+    const file = path.join(web, WEB_PATHS.registry), original = fs.readFileSync(file);
+    fs.unlinkSync(file);
+    const stale = spawnSync(process.execPath, [...argv, '--check'], {encoding: 'utf8'});
+    assert.equal(stale.status, 1, stale.stdout + stale.stderr); assert.equal(fs.existsSync(file), false);
+    const execute = spawnSync(process.execPath, [...argv, '--execute'], {encoding: 'utf8'});
+    assert.equal(execute.status, 0, execute.stdout + execute.stderr); assert.deepEqual(fs.readFileSync(file), original);
+    const before = fs.statSync(file).mtimeMs;
+    const current = spawnSync(process.execPath, [...argv, '--check'], {encoding: 'utf8'});
+    assert.equal(current.status, 0, current.stdout + current.stderr); assert.match(current.stdout, /CHECK CURRENT/);
+    assert.equal(fs.statSync(file).mtimeMs, before);
   });
 
   await t('canonical production configs generate no template service and no fixture data', async () => {

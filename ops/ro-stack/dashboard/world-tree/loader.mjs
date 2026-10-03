@@ -25,7 +25,7 @@ export async function mountWorldTreeServices({services = WORLD_TREE_SERVICES, ha
     register(service.kind, {close: closeSurface, mount: ({host, snapshot, isCurrent}) => {
       if (!isCurrent()) return;
       controller.snapshot = snapshot; scene = serviceSurface(controller, ui, service); openSurface(scene, host);
-      void controller.resume().catch(error => controller.emit('UNCERTAIN', error.message));
+      void controller.resume().catch(error => controller.pendingVerification(error.message));
     }});
     mounted.push(service.kind);
   }

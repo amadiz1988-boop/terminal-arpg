@@ -117,6 +117,14 @@ export class WorldTreeServiceController {
   get path() { return `/api/${this.service.kind.toLowerCase()}`; }
   key(kind, charId) { return `world-tree-${kind}-${this.service.serviceId}-${charId}`; }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
+  pendingVerification(detail, mutationUnknown = false) {
+    if (this.pending && !this.pending.invalid) {
+      this.pending.verificationPending = true;
+      if (mutationUnknown) this.pending.mutationUnknown = true;
+      this.storage.setItem(this.key('pending', this.pending.charId), JSON.stringify(this.pending));
+    }
+    this.emit('PENDING_VERIFICATION', detail);
+  }
   async read() { const s = await this.request(this.path); this.snapshot = s; this.loadedAt = this.now(); return s; }
   async resume() {
     if (this.busy || this.checking) return;
@@ -128,7 +136,7 @@ export class WorldTreeServiceController {
         if (!uuid(p.commandId) || p.charId !== charId || p.accountId !== this.snapshot.accountId ||
             p.action !== this.handler.HANDLER.action) throw Error('PENDING_INVALID');
         this.pending = p;
-      } catch { this.pending = {invalid: true}; this.emit('UNCERTAIN', 'PENDING_INVALID'); return; }
+      } catch { this.pending = {invalid: true}; this.pendingVerification('PENDING_INVALID'); return; }
       await this.checkResult(); return;
     }
     const kept = this.storage.getItem(this.key('result', charId));
@@ -163,10 +171,10 @@ export class WorldTreeServiceController {
       try {
         await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
           method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
-      } catch (error) { this.emit('UNCERTAIN', error.message); return true; }
+      } catch (error) { this.pendingVerification(error.message); return true; }
       await this.checkResult(); return true;
     } catch (error) {
-      if (this.pending) this.emit('UNCERTAIN', error.message);
+      if (this.pending) this.pendingVerification(error.message);
       else { this.selection = null; this.emit('REJECTED', error.message); }
       return false;
     } finally { this.busy = false; this.emit(this.state, this.detail); }
@@ -189,22 +197,28 @@ export class WorldTreeServiceController {
       const p = this.pending, action = this.handler.HANDLER.action;
       for (let n = 0; n < this.polls; n++) {
         const {command: c} = await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`);
-        if (c?.commandId !== p.commandId || c.action !== action) { this.emit('UNCERTAIN', 'RECEIPT_IDENTITY_MISMATCH'); return; }
-        if (c.status === 'REJECTED') { this.finish('REJECTED', c.reasonCode); return; }
-        if (c.reasonCode === 'SERVICE_RESULT_UNKNOWN' || /_RESULT_UNKNOWN$/.test(c.reasonCode ?? '')) { this.emit('UNCERTAIN', 'SERVICE_RESULT_UNKNOWN'); return; }
+        if (c?.commandId !== p.commandId || c.action !== action) { this.pendingVerification('RECEIPT_IDENTITY_MISMATCH'); return; }
+        if (c.reasonCode === 'SERVICE_RESULT_UNKNOWN' || /_RESULT_UNKNOWN$/.test(c.reasonCode ?? '')) { this.pendingVerification('SERVICE_RESULT_UNKNOWN', true); return; }
+        if (c.status === 'REJECTED') {
+          if (p.mutationUnknown) this.pendingVerification('SERVICE_RESULT_UNKNOWN');
+          else this.finish('REJECTED', c.reasonCode);
+          return;
+        }
         if (c.status === 'CONFIRMED') {
           if (!receiptMatches(this.handler, this.service, c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) {
-            this.emit('UNCERTAIN', 'RECEIPT_NOT_VERIFIABLE'); return;
+            this.pendingVerification('RECEIPT_NOT_VERIFIABLE', true); return;
           }
           await this.read();
           if (readbackReady(this.handler, this.service, this.snapshot, c.receipt, p)) { this.finish('CONFIRMED', c.receipt); return; }
-          this.emit('RECONCILING');
-        } else if (['QUEUED', 'ACCEPTED'].includes(c.status)) this.emit('WAITING_CONFIRMATION');
-        else { this.emit('UNCERTAIN', 'STATUS_UNKNOWN'); return; }
+          this.pendingVerification('READBACK_PENDING', true);
+        } else if (['QUEUED', 'ACCEPTED'].includes(c.status)) {
+          if (p.verificationPending) this.pendingVerification('CHECK_AGAIN');
+          else this.emit('WAITING_CONFIRMATION');
+        } else { this.pendingVerification('STATUS_UNKNOWN'); return; }
         await this.wait(this.pollMs);
       }
-      this.emit(this.state === 'RECONCILING' ? 'RECONCILING' : 'UNCERTAIN', 'CHECK_AGAIN');
-    } catch (error) { this.emit('UNCERTAIN', error.message); }
+      this.pendingVerification('CHECK_AGAIN');
+    } catch (error) { this.pendingVerification(error.message); }
     finally { this.checking = false; this.emit(this.state, this.detail); }
   }
 }

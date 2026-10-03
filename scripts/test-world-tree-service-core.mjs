@@ -7,7 +7,14 @@ import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 let checks = 0;
-const t = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
+const results = [];
+const t = async (name, fn) => {
+  try { await fn(); checks++; results.push({name, result: 'PASS'}); console.log('PASS', name); }
+  catch (error) {
+    if (process.argv.includes('--json')) console.log(JSON.stringify({result: 'FAIL', layer: 'CONTROLLER', firstBrokenTransition: name, error: error.message, results}));
+    throw error;
+  }
+};
 const svc = (id, npc, zeny, more = {}) => Object.freeze({serviceId: id, kind: id.toUpperCase(), npcName: npc, targetMap: 'g8l_hub',
   displayName: 'Exchange Clerk', title: '測試兌換', handlerId: 'item_exchange', action: 'service_item_exchange',
   operation: 'ITEM_EXCHANGE', open: 'ENABLED', fee: {status: 'SET', zeny}, environment: 'TEST_ONLY',
@@ -89,6 +96,7 @@ function harness(script, {store = new Map(), snapshots = [snap()]} = {}) {
   const request = async (path, options) => {
     if (path === '/api/exchange_test_a') { gets.push(path); return snapshots.length > 1 ? snapshots.shift() : snapshots[0]; }
     if (options?.method === 'POST') { posts.push(JSON.parse(options.body)); if (script.post) return script.post(); return {}; }
+    gets.push(path);
     return {command: script.command()};
   };
   const storage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
@@ -113,7 +121,7 @@ await t('native rejections (items, capacity, weight) unlock without changes and 
 await t('disconnect after send keeps the command id; reopening only re-reads it', async () => {
   const h = harness({post: () => { throw Error('socket hang up'); }, command: () => ({commandId: id, action: 'service_item_exchange', status: 'QUEUED'})});
   await h.c.read(); h.c.select({inputs: lines}); await h.c.submit();
-  assert.equal(h.c.state, 'UNCERTAIN'); assert.equal(h.posts.length, 1);
+  assert.equal(h.c.state, 'PENDING_VERIFICATION'); assert.equal(h.posts.length, 1);
   const reopened = harness({post: () => { throw Error('must not repost'); }, command: rejected('INVENTORY_FULL')}, {store: h.store});
   await reopened.c.resume();
   assert.equal(reopened.posts.length, 0); assert.deepEqual([reopened.c.state, reopened.c.detail], ['REJECTED', 'INVENTORY_FULL']);
@@ -134,7 +142,39 @@ await t('a second window cannot start a new request while one is pending', async
 await t('unknown result stays uncertain and never resends', async () => {
   const h = harness({command: () => ({commandId: id, action: 'service_item_exchange', status: 'ACCEPTED', reasonCode: 'ITEM_EXCHANGE_RESULT_UNKNOWN'})});
   await h.c.read(); h.c.select({inputs: lines}); await h.c.submit(); await h.c.checkResult();
-  assert.deepEqual([h.c.state, h.c.detail, h.posts.length], ['UNCERTAIN', 'SERVICE_RESULT_UNKNOWN', 1]);
+  assert.deepEqual([h.c.state, h.c.detail, h.posts.length], ['PENDING_VERIFICATION', 'SERVICE_RESULT_UNKNOWN', 1]);
+});
+await t('REJECTED with RESULT_UNKNOWN remains locked across refresh and later ordinary rejection', async () => {
+  const h = harness({command: rejected('ITEM_EXCHANGE_RESULT_UNKNOWN')});
+  await h.c.read(); h.c.select({inputs: lines}); await h.c.submit();
+  assert.equal(h.c.state, 'PENDING_VERIFICATION');
+  assert.ok(h.c.pending); assert.equal(h.c.select({inputs: lines}), false);
+  const reopened = harness({command: rejected('INVENTORY_FULL')}, {store: h.store});
+  await reopened.c.resume();
+  assert.equal(reopened.c.state, 'PENDING_VERIFICATION');
+  assert.ok(reopened.c.pending); assert.equal(reopened.posts.length, 0);
+});
+await t('request is persisted before POST and every poll uses the original ID', async () => {
+  let h;
+  h = harness({post: () => {
+    const saved = JSON.parse(h.store.get(h.c.key('pending', 9)));
+    assert.equal(saved.commandId, id); assert.equal(saved.npcName, A.npcName);
+  }, command: () => ({commandId: id, action: 'service_item_exchange', status: 'CONFIRMED', resultingRevision: 41, receipt})});
+  await h.c.read(); h.c.select({inputs: lines}); h.setSnapshots([snap(), snap(A, after)]);
+  await h.c.submit(); assert.equal(h.c.state, 'CONFIRMED');
+  assert.equal(h.posts[0].commandId, id);
+  assert.ok(h.gets.filter(p => p.includes('/commands/')).every(p => p.endsWith('/' + id)));
+});
+await t('confirmed receipt with stale readback stays pending through refresh without resend', async () => {
+  const script = {command: () => ({commandId: id, action: 'service_item_exchange', status: 'CONFIRMED', resultingRevision: 41, receipt})};
+  const h = harness(script); h.c.polls = 1;
+  await h.c.read(); h.c.select({inputs: lines}); await h.c.submit();
+  assert.equal(h.c.state, 'PENDING_VERIFICATION'); assert.ok(h.c.pending);
+  const reopened = harness(script, {store: h.store}); reopened.c.polls = 1;
+  await reopened.c.resume();
+  assert.equal(reopened.c.state, 'PENDING_VERIFICATION'); assert.equal(reopened.posts.length, 0);
+  reopened.setSnapshots([snap(A, after)]); await reopened.c.checkResult();
+  assert.equal(reopened.c.state, 'CONFIRMED');
 });
 await t('confirmed receipt + readback finishes; closing and reopening replays the same result without a request', async () => {
   const h = harness({command: () => ({commandId: id, action: 'service_item_exchange', status: 'CONFIRMED', resultingRevision: 41, receipt})});
@@ -151,7 +191,7 @@ await t('confirmed receipt + readback finishes; closing and reopening replays th
 await t('receipt that does not match the request is never shown as success', async () => {
   const h = harness({command: () => ({commandId: id, action: 'service_item_exchange', status: 'CONFIRMED', resultingRevision: 41, receipt: {...receipt, zenyCost: 1}})});
   await h.c.read(); h.c.select({inputs: lines}); await h.c.submit();
-  assert.deepEqual([h.c.state, h.c.detail], ['UNCERTAIN', 'RECEIPT_NOT_VERIFIABLE']);
+  assert.deepEqual([h.c.state, h.c.detail], ['PENDING_VERIFICATION', 'RECEIPT_NOT_VERIFIABLE']);
 });
 
 class HttpError extends Error { constructor(status, code) { super(code); this.status = status; } }
@@ -190,3 +230,4 @@ await t('loader registers only OPEN services with a READY handler through servic
   assert.deepEqual(loaded, ['item_exchange', 'item_exchange']);
 });
 console.log(`WORLD_TREE_CORE PASS checks=${checks}`);
+if (process.argv.includes('--json')) console.log(JSON.stringify({result: 'PASS', layer: 'CONTROLLER', checks, results}));

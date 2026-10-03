@@ -159,7 +159,7 @@ async function webChecks(ctx) {
   for (const s of templated) {
     const lower = s.kind.toLowerCase();
     if (new RegExp(`(?:data-tab|id)="${lower}"`).test(outside)) errors.push({code: 'TAB_ID_COLLISION', file: s.file, detail: lower});
-    if (dashboard.includes(`'/api/${lower}'`)) errors.push({code: 'API_ROUTE_COLLISION', file: s.file, detail: '/api/' + lower});
+    if (new RegExp(`["']/api/${lower}["']`).test(dashboard)) errors.push({code: 'API_ROUTE_COLLISION', file: s.file, detail: '/api/' + lower});
     if (!ctx.handlers.has(s.handler)) ctx.handlers.set(s.handler, await loadHandler(webRoot, s.handler));
     const {module} = ctx.handlers.get(s.handler);
     const status = module?.HANDLER?.status ?? 'SKELETON';
@@ -344,6 +344,9 @@ export async function run(options) {
   if (!['production', 'test'].includes(profile)) throw Error('PROFILE_INVALID');
   const dirs = [path.join(webRoot, CONFIG_DIR), ...extraDirs.map(d => path.resolve(d))];
   const services = loadConfigs(dirs, errors);
+  const formalDir = path.resolve(webRoot, CONFIG_DIR);
+  for (const s of services) if (s.environment === 'TEST_ONLY' && path.dirname(path.resolve(s.file)) === formalDir)
+    errors.push({code: 'TEST_ONLY_IN_FORMAL_CONFIG', file: s.file, detail: 'TEST_ONLY requires a separate --services directory'});
   const legacy = services.filter(s => s.wiring === 'LEGACY_MANUAL');
   const templated = services.filter(s => s.wiring === 'TEMPLATE');
   const ctx = {webRoot, nativeRoot, nativeOut, profile, services, legacy, templated, errors, warnings, hub: DEFAULT_HUB};

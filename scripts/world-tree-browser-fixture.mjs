@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import * as handler from '../ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs';
 import {serviceSnapshot, validateServiceIntent} from '../ops/ro-stack/dashboard/world-tree/core.mjs';
+import {defaultCanonicalConfig} from '../ops/ro-stack/dashboard/config-schema.mjs';
 const dash = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html'};
 export const FIXTURE_SERVICE = Object.freeze({serviceId: 'exchange_test_a', kind: 'EXCHANGE_TEST_A', npcName: 'G8L_WtExchangeA',
@@ -36,13 +37,16 @@ window.openService = async () => {
 window.closeService = () => { closeSurface(); scene = null; };
 await window.openService(); window.fixtureReady = true;`;
 
-export function createFixture() {
+export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
+  publicRoot = process.env.WORLD_TREE_FIXTURE_PUBLIC_ROOT ?? path.resolve(dash, '../../../public')} = {}) {
+  publicRoot = path.resolve(publicRoot);
+  if (/ghost-island-production/i.test(publicRoot)) throw Error('FIXTURE_PRODUCTION_PATH_FORBIDDEN');
   const state = {zeny: 10000, gen: 7, rev: 40, map: 'g8l_hub', mode: 'CONFIRM', delayMs: 1200, pending: false,
     inventory: [{inventoryIndex: 0, itemId: 909, amount: 2, equipMask: 0}, {inventoryIndex: 3, itemId: 909, amount: 5, equipMask: 0},
       {inventoryIndex: 5, itemId: 501, amount: 9, equipMask: 0}]};
-  const commands = new Map(), metrics = {posts: 0, executions: {}};
+  const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: []};
   const service = () => state.pending ? {...FIXTURE_SERVICE, open: 'DISABLED', fee: {status: 'PENDING'}} : FIXTURE_SERVICE;
-  const snapshot = () => serviceSnapshot({service: service(), handler, charId: 9, accountId: 3, maxAgeMs: 60000,
+  const snapshot = (selected = service()) => serviceSnapshot({service: selected, handler, charId: 9, accountId: 3, maxAgeMs: 60000,
     state: {charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: state.rev},
     live: {resident: true, accountId: 3, ageMs: 10, zeny: state.zeny, revision: state.rev, map: state.map},
     model: {character: {revision: state.rev, inventoryGeneration: state.gen}, inventory: state.inventory.map(r => ({...r, inventoryGeneration: state.gen}))}});
@@ -56,26 +60,62 @@ export function createFixture() {
     state.inventory = state.inventory.filter(r => r.amount > 0);
     const resultItemId = REWARDS[parseInt(c.commandId.slice(0, 8), 16) % REWARDS.length];
     state.inventory.push({inventoryIndex: 20 + Object.keys(metrics.executions).length, itemId: resultItemId, amount: 1, equipMask: 0});
-    state.zeny -= 500; state.gen += 1; state.rev += 1;
+    const selected = services.find(s => s.npcName === c.body.npcName);
+    state.zeny -= selected.fee.zeny; state.gen += 1; state.rev += 1;
     c.status = 'CONFIRMED'; c.resultingRevision = state.rev;
     c.receipt = {status: 'CONFIRMED', operation: 'ITEM_EXCHANGE', commandId: c.commandId, npcName: c.body.npcName, targetMap: c.body.targetMap,
-      inputs: c.body.inputs, resultItemId, resultAmount: 1, zenyCost: 500, zenyBefore: before.zeny, zenyAfter: state.zeny,
+      inputs: c.body.inputs, resultItemId, resultAmount: 1, zenyCost: selected.fee.zeny, zenyBefore: before.zeny, zenyAfter: state.zeny,
       inventoryGenerationBefore: before.gen, inventoryGenerationAfter: state.gen, resultingRevision: state.rev};
   };
   const json = (res, body, status = 200) => { res.writeHead(status, {'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(body)); };
   const read = req => new Promise(r => { let s = ''; req.on('data', d => s += d); req.on('end', () => r(s ? JSON.parse(s) : {})); });
   const server = createServer(async (req, res) => { try {
     const url = new URL(req.url, 'http://fixture'), p = url.pathname;
-    if (p === '/' || p === '/fixture/page') { res.writeHead(200, {'content-type': 'text/html; charset=utf-8'}); return res.end(page); }
+    if (p === '/' || p === '/fixture/page') { res.writeHead(200, {'content-type': 'text/html; charset=utf-8'}); return res.end(realPage?.index ?? page); }
+    if (realPage && p === '/world-tree/registry.generated.mjs') { res.writeHead(200, {'content-type': 'text/javascript'}); return res.end(realPage.registry); }
     if (p === '/fixture/app.mjs') { res.writeHead(200, {'content-type': 'text/javascript'}); return res.end(app); }
     if (p === '/fixture/service') return json(res, service());
     if (p === '/fixture/metrics') return json(res, {...metrics, zeny: state.zeny, inventory: state.inventory});
     if (p === '/fixture/config') { Object.assign(state, await read(req)); return json(res, {mode: state.mode}); }
-    if (p === '/api/exchange_test_a') return json(res, snapshot());
+    const selected = services.find(s => p === `/api/${s.serviceId}`);
+    if (selected) return json(res, snapshot(selected === FIXTURE_SERVICE ? service() : selected));
+    if (realPage && p === '/api/session') return json(res, {
+      account: {accountId: 3, username: 'fixture', characterId: 9, characterName: 'G107 Fixture', classId: 0, sex: 'M'},
+      character: {charId: 9, name: 'G107 Fixture', classId: 0, sex: 'M', baseLevel: 1, jobLevel: 1,
+        baseExp: 0, jobExp: 0, zeny: state.zeny, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1,
+        hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: 10, y: 13}, equipment: []});
+    if (realPage && p === '/api/state') return json(res, {
+      account: {username: 'fixture', characterId: 9}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
+        hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: 10, y: 13,
+        str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
+      derived: {map: state.map, playerX: 10, playerY: 13, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
+      partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
+      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null});
+    if (realPage && p === '/api/ro/agents/9/controller') return json(res, {charId: 9, available: true, controller: 'SERVER_AGENT',
+      ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: state.rev,
+      liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: 10, y: 13}});
+    if (realPage && p === '/api/ro/agents/9/ownership') return json(res, {ownership: {charId: 9, owner: 'SERVER_AGENT',
+      ownershipState: 'SERVER_AGENT', agentEnabled: true, agentMode: 'PERSISTENT_IDLE', revision: state.rev}});
+    if (realPage && p === '/api/config') return json(res, {config: defaultCanonicalConfig(9), source: 'fixture'});
+    if (realPage && p === '/api/rankings') return json(res, {ranking: {entries: [], generatedAt: 'fixture'}});
     if (p === '/api/ro/agents/9/ownership/commands' && req.method === 'POST') {
-      const body = await read(req); metrics.posts++;
+      const body = await read(req);
+      if (realPage && body.action === 'service_enter') {
+        metrics.entryPosts.push(body);
+        const s = services.find(s => s.kind === body.serviceKind && s.open === 'ENABLED');
+        if (!s) return json(res, {error: 'SERVICE_NOT_OPEN'}, 403);
+        if (!commands.has(body.commandId)) {
+          state.rev++;
+          commands.set(body.commandId, {commandId: body.commandId, charId: 9, action: 'service_enter', status: 'CONFIRMED',
+            resultingRevision: state.rev, receipt: {status: 'CONFIRMED', operation: 'SERVICE_ENTER', commandId: body.commandId,
+              serviceKind: s.kind, npcName: s.npcName, targetMap: 'g8l_hub', x: 10, y: 13, travelMode: 'ALREADY_NEAR', ready: true,
+              originMap: 'g8l_hub', entryMode: 'SAME_MAP', resultingRevision: state.rev}, done: true});
+        }
+        return json(res, {command: commands.get(body.commandId)}, 202);
+      }
+      metrics.posts++;
       if (!commands.has(body.commandId)) {
-        try { validateServiceIntent(snapshot(), handler, service(), body); }
+        try { const s = services.find(s => s.npcName === body.npcName) ?? service(); validateServiceIntent(snapshot(s), handler, s, body); }
         catch (error) { return json(res, {error: error.message}, 409); }
         commands.set(body.commandId, {commandId: body.commandId, action: body.action, body, status: 'QUEUED', mode: state.mode, at: Date.now()});
       }
@@ -84,13 +124,29 @@ export function createFixture() {
     }
     const m = p.match(/^\/api\/ro\/agents\/9\/ownership\/commands\/([0-9a-f-]{36})$/);
     if (m) {
+      metrics.pollIds.push(m[1]);
       const c = commands.get(m[1]); if (!c) return json(res, {error: 'command_not_found'}, 404);
       if (Date.now() - c.at >= state.delayMs) execute(c);
       const {body, done, mode, at, ...command} = c; return json(res, {command});
     }
+    if (realPage && p.startsWith('/api/')) return json(res, {ok: true, available: false, online: true, events: [], messages: [], items: [], rows: [], maps: [], preferences: {}, cursor: null});
+    const publicFile = p.startsWith('/ro/') ? path.resolve(publicRoot, '.' + decodeURIComponent(p)) : null;
+    if (realPage && publicFile) {
+      if (!publicFile.startsWith(publicRoot + path.sep)) throw Error('FIXTURE_PATH_ESCAPE');
+      try { const bytes = await readFile(publicFile); res.writeHead(200, {'content-type': mime[path.extname(publicFile)] ?? 'application/octet-stream'}); return res.end(bytes); }
+      catch { metrics.missingAssets.push(p); res.writeHead(204); return res.end(); }
+    }
     const file = path.join(dash, decodeURIComponent(p));
     if (!file.startsWith(dash)) { res.writeHead(403); return res.end(); }
-    const bytes = await readFile(file);
+    let bytes;
+    try { bytes = await readFile(file); }
+    catch (error) {
+      if (!realPage || !/\.(png|jpe?g|webp|bmp|mp[34]|wav|woff2?)$/i.test(p)) throw error;
+      const asset = path.resolve(publicRoot, '.' + decodeURIComponent(p));
+      if (!asset.startsWith(publicRoot + path.sep)) throw Error('FIXTURE_PATH_ESCAPE');
+      try { bytes = await readFile(asset); }
+      catch { metrics.missingAssets.push(p); res.writeHead(204); return res.end(); }
+    }
     res.writeHead(200, {'content-type': mime[path.extname(file)] ?? 'application/octet-stream'}); res.end(bytes);
   } catch { res.writeHead(404); res.end(); } });
   return {server, state, metrics};
