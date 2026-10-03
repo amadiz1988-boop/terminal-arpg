@@ -5,6 +5,8 @@ const titles = {MERCHANT:'商店', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHES
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
 const bindings = new Map();
 let active = null, farm = null, marker = null, restoredCharacter = null;
+let restoreRequest = null;
+function clearRestoreRequest() {clearTimeout(restoreRequest?.timer);restoreRequest=null;}
 const viewKey = id => `service-entry-view-${id}`;
 const rememberView = (id, kind) => {try {if(kind)sessionStorage.setItem(viewKey(id),kind);else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
 const el = (tag, cls, text) => {const n=document.createElement(tag); n.className=cls; if(text)n.textContent=text; return n;};
@@ -72,7 +74,7 @@ function leave({remember = false} = {}) {
   active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
   active = null; lockEntries(false); restoreFarm();
 }
-function enter(kind) {
+function enter(kind, {restore = false} = {}) {
   if (session.busy) return; // one shared transition across all service buttons
   if (active?.kind === kind) {
     if(active.panel.dataset.serviceState==='CLOSED')active.run();
@@ -90,10 +92,10 @@ function enter(kind) {
   transition.append(status,retry); panel.replaceChildren(host,transition);
   active={kind,charId,panel,host,transition,status,retry,...binding};
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
-  const run=()=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia);};
+  const run=(restoring=false)=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,{restore:restoring});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
-  retry.addEventListener('click',run); run();
+  retry.addEventListener('click',()=>run()); run(restore);
 }
 export function registerServiceEntry(kind, binding) {
   bindings.set(kind,binding);
@@ -101,7 +103,7 @@ export function registerServiceEntry(kind, binding) {
   const unlock=()=>{if(session.busy || active?.kind===kind)return;ensureMedia();media.unlock();};
   tab?.addEventListener('pointerdown',unlock);
   tab?.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))unlock();});
-  tab?.addEventListener('click',()=>{unlock();enter(kind);});
+  tab?.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true});});
   window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));
 }
 if (typeof document !== 'undefined') {
@@ -115,17 +117,43 @@ if (typeof document !== 'undefined') {
     },
     close() {if(active && !session.busy){session.leave(active.charId);active.close?.();paint('CLOSED');}},
     restore(charId) {
-      if (!Number.isSafeInteger(charId)||charId<=0||restoredCharacter===charId) return;
+      if (!Number.isSafeInteger(charId)||charId<=0) return;
+      if(restoreRequest && restoreRequest.charId!==charId)clearRestoreRequest();
+      if(restoredCharacter===charId)return;
       ensureMedia();media.scheduleLogin(globalThis.navigator?.connection,()=>!document.hidden);
       if(active && active.charId!==charId)leave({remember:true});
       let kind;try{kind=sessionStorage.getItem(viewKey(charId));}catch{return;}
       if(kind && !bindings.has(kind))return;
-      restoredCharacter=charId;
-      // One initial restoration only; subsequent PA updates never navigate.
-      if(kind)queueMicrotask(()=>document.querySelector(`[data-tab="${kind.toLowerCase()}"]`)?.click());
+      if(!kind){restoredCharacter=charId;clearRestoreRequest();return;}
+      // Bootstrap renders the selected character before lastState/controller identity exists.
+      // Reuse subsequent character renders as the readiness notification; never guess a delay.
+      if(!restoreRequest){
+        const request={charId,kind};restoreRequest=request;
+        const panel=document.querySelector(`#${kind.toLowerCase()}`);
+        if(panel)panel.dataset.serviceRestoreState='WAITING_IDENTITY';
+        request.timer=setTimeout(()=>{
+          if(restoreRequest!==request)return;
+          restoredCharacter=charId;clearRestoreRequest();
+          if(panel){panel.dataset.serviceRestoreState='ERROR';panel.dataset.serviceError='SERVICE_IDENTITY_WAIT_TIMEOUT';}
+        },12000); // Failure deadline only. It never starts a service command.
+      }
+      const request=restoreRequest;
+      if(Number(window.getServiceEntryIdentity?.())!==charId || request.scheduled)return;
+      request.scheduled=true;
+      queueMicrotask(()=>{
+        if(restoreRequest!==request)return;
+        request.scheduled=false;
+        if(Number(window.getServiceEntryIdentity?.())!==charId)return;
+        const tab=document.querySelector(`[data-tab="${kind.toLowerCase()}"]`);
+        if(!tab || session.busy)return;
+        // One initial restoration only; subsequent PA updates never navigate.
+        restoredCharacter=charId;request.dispatching=true;
+        try{tab.click();document.querySelector(`#${kind.toLowerCase()}`).dataset.serviceRestoreState='RESTORED';}
+        finally{clearRestoreRequest();}
+      });
     },
   };
-  window.addEventListener('pagehide',()=>leave({remember:true}));
+  window.addEventListener('pagehide',()=>{clearRestoreRequest();leave({remember:true});});
   window.addEventListener('pageshow',event=>{if(event.persisted){restoredCharacter=null; window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));}});
   // Visibility changes leave the selected route and receipt identity intact.
 }

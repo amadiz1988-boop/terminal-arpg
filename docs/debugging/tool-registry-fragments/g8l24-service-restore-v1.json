@@ -1,0 +1,41 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "REGISTRATION_DELTA_ONLY_NOT_CANONICAL_REGISTRY",
+  "tools": [
+    {
+      "id": "service-entry-restore-v1",
+      "status": "READY",
+      "path": "scripts/test-service-entry-context.mjs",
+      "layers": [
+        "BROWSER",
+        "CONTROLLER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "service-restore-identity-readiness",
+        "persisted-command-reconciliation",
+        "ready-refresh-without-activation",
+        "BFCache-restore-deduplication"
+      ],
+      "command": "node --test scripts/test-service-entry-context.mjs scripts/test-service-entry-web.mjs scripts/test-world-tree-entry.mjs",
+      "test": "node scripts/test-world-tree-real-app-browser.mjs --restore-only --output <non-production-evidence>",
+      "limits": "Isolated headless synthetic transport and actual Browser app shell only; no Native/Production claim. Fixed failure deadline never triggers entry.",
+      "gapIds": [
+        "GAP-G8L107-SERVICE-RESTORE-IDENTITY-TIMING"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-G8L107-SERVICE-RESTORE-IDENTITY-TIMING",
+      "status": "CLOSED",
+      "owner": "G8L-24 Service Entry V2",
+      "capability": "Persisted service-view restoration identity timing and receipt reconciliation",
+      "requiredTool": "Bounded existing Service Entry context/session and actual app shell restore fixture",
+      "closedBy": [
+        "service-entry-restore-v1"
+      ],
+      "note": "CLOSED means diagnostic tool coverage only; source PC ACK and Production acceptance remain separate."
+    }
+  ]
+}

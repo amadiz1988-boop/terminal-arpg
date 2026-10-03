@@ -37,7 +37,7 @@ window.openService = async () => {
 window.closeService = () => { closeSurface(); scene = null; };
 await window.openService(); window.fixtureReady = true;`;
 
-export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
+export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{},
   publicRoot = process.env.WORLD_TREE_FIXTURE_PUBLIC_ROOT ?? path.resolve(dash, '../../../public')} = {}) {
   publicRoot = path.resolve(publicRoot);
   if (/ghost-island-production/i.test(publicRoot)) throw Error('FIXTURE_PRODUCTION_PATH_FORBIDDEN');
@@ -77,6 +77,9 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
     if (p === '/fixture/service') return json(res, service());
     if (p === '/fixture/metrics') return json(res, {...metrics, zeny: state.zeny, inventory: state.inventory});
     if (p === '/fixture/config') { Object.assign(state, await read(req)); return json(res, {mode: state.mode}); }
+    // This fixture does not test skill artwork. Supply an explicitly empty index so
+    // a missing generated/private manifest does not become an unrelated console 404.
+    if(realPage && p==='/skill-ui-assets.json')return json(res,{skills:{},fixtureOnly:true});
     const selected = services.find(s => p === `/api/${s.serviceId}`);
     if (selected) return json(res, snapshot(selected === FIXTURE_SERVICE ? service() : selected));
     if (realPage && p === '/api/session') return json(res, {
@@ -84,13 +87,13 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
       character: {charId: 9, name: 'G107 Fixture', classId: 0, sex: 'M', baseLevel: 1, jobLevel: 1,
         baseExp: 0, jobExp: 0, zeny: state.zeny, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: 10, y: 13}, equipment: []});
-    if (realPage && p === '/api/state') return json(res, {
+    if (realPage && p === '/api/state') {await beforeState();return json(res, {
       account: {username: 'fixture', characterId: 9}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: 10, y: 13,
         str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
       derived: {map: state.map, playerX: 10, playerY: 13, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
       partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
-      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null});
+      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null});}
     if (realPage && p === '/api/ro/agents/9/controller') return json(res, {charId: 9, available: true, controller: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: state.rev,
       liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: 10, y: 13}});

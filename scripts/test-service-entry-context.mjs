@@ -20,37 +20,84 @@ class Element extends EventTarget {
   click(){this.dispatchEvent(new Event('click'));}pause(){}load(){}play(){return Promise.resolve();}
 }
 const tick=()=>new Promise(r=>setImmediate(r));
-const source=readFileSync(new URL('../ops/ro-stack/dashboard/service-entry.mjs',import.meta.url),'utf8')
+const source=readFileSync(process.env.SERVICE_ENTRY_CONTEXT_SOURCE??new URL('../ops/ro-stack/dashboard/service-entry.mjs',import.meta.url),'utf8')
   .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
-function setup(){
+function setup({identity=7,view=null,pending=null,timers={setTimeout,clearTimeout}}={}){
   const document=new Element('document'),window=new EventTarget(),data=new Map(),posts=[];
   document.body=document;
   const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
   document.createElement=tag=>new Element(tag);document.createComment=()=>new Element('comment');
   const farm=new Element('section');farm.id='hunt';farm.className='panel active';const log=new Element('div');log.id='log';farm.append(log);document.append(farm);
   const panels={},tabs={};
-  for(const kind of ['hunt','merchant','refine','kafra','quests']){
+  for(const kind of ['hunt','merchant','refine','kafra','card_synthesis','quests']){
     const tab=new Element('button');tab.dataset.tab=kind;document.append(tab);tabs[kind]=tab;
     let panel=kind==='hunt'?farm:new Element('section');panel.id=kind;panel.className='panel';if(kind!=='hunt')document.append(panel);panels[kind]=panel;
     tab.addEventListener('click',()=>{if(window.ServiceEntryContext.navigate(kind)===false)return;for(const p of Object.values(panels))p.classList.remove('active');for(const t of Object.values(tabs))t.classList.remove('active');tab.classList.add('active');panel.classList.add('active');});
   }
-  window.getServiceEntryIdentity=()=>7;
-  const snapshot={charId:7,revision:21,map:'prt_in',consistent:true,available:true,shops:[{npcName:'Tool Dealer',targetMap:'prt_in'}]};
+  window.getServiceEntryIdentity=()=>identity;
+  if(view)storage.setItem('service-entry-view-7',view);
+  if(pending)storage.setItem('service-entry-pending-7',JSON.stringify(pending));
+  const snapshot={charId:7,revision:21,map:'prt_in',consistent:true,available:true,shops:[{npcName:'Tool Dealer',targetMap:'prt_in'}],
+    services:[{npcName:'Tool Dealer',targetMap:'prt_in'}],service:{npc:'Tool Dealer',map:'prt_in'}};
   let entryBody;
   class Session extends ServiceEntrySession{
     constructor({update}){super({update,storage,newId:()=> '123e4567-e89b-42d3-a456-426614174000',request:async(p,o)=>{
       if(o){entryBody=JSON.parse(o.body);posts.push(entryBody);return {};}
       if(p.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
       if(p.endsWith('/controller'))return {charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,liveStatus:{fresh:true,resident:true,revision:21,map:'prt_in',x:126,y:76}};
-      if(p.includes('/commands/'))return {command:{charId:7,commandId:entryBody.commandId,action:'service_enter',status:'CONFIRMED',resultingRevision:21,receipt:{operation:'SERVICE_ENTER',status:'CONFIRMED',commandId:entryBody.commandId,serviceKind:entryBody.serviceKind,npcName:'Tool Dealer',targetMap:'prt_in',x:126,y:76,travelMode:'TELEPORT',ready:true,resultingRevision:21}}};
+      if(p.includes('/commands/')){const body=entryBody??JSON.parse(storage.getItem('service-entry-pending-7')??storage.getItem('service-entry-ready-7'));
+        return {command:{charId:7,commandId:body.commandId,action:'service_enter',status:'CONFIRMED',resultingRevision:21,receipt:{operation:'SERVICE_ENTER',status:'CONFIRMED',commandId:body.commandId,serviceKind:body.serviceKind,npcName:'Tool Dealer',targetMap:'prt_in',x:126,y:76,travelMode:'TELEPORT',ready:true,resultingRevision:21}}};}
       return snapshot;
     }});}
   }
-  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,queueMicrotask,Number,Promise,Map,Error,Object,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
+  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
-  return {document,window,farm,log,panels,tabs,storage,posts,get mounts(){return mounts;},get closed(){return closed;}};
+  return {document,window,farm,log,panels,tabs,storage,posts,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
 }
+test('bootstrap render waits until authoritative getter matches before restoring persisted Merchant once',async()=>{
+  const f=setup({identity:null,view:'MERCHANT'});
+  f.window.ServiceEntryContext.restore(7);await tick();
+  assert.equal(f.panels.merchant.dataset.serviceError,undefined);
+  assert.equal(f.posts.length,0);assert.equal(f.farm.isConnected,true);
+  f.setIdentity(7);f.window.ServiceEntryContext.restore(7);f.window.ServiceEntryContext.restore(7);await tick();
+  assert.equal(f.posts.length,1);assert.equal(f.panels.merchant.dataset.serviceError,undefined);
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
+});
+test('fresh bootstrap with no persisted service never restores or activates',async()=>{
+  const f=setup({identity:null});f.window.ServiceEntryContext.restore(7);await tick();
+  f.setIdentity(7);f.window.ServiceEntryContext.restore(7);await tick();
+  assert.equal(f.posts.length,0);assert.equal(f.farm.isConnected,true);assert.equal(f.mounts,0);
+});
+for(const kind of ['KAFRA','REFINE','CARD_SYNTHESIS'])test(`${kind} uses the same delayed-identity restore seam exactly once`,async()=>{
+  const f=setup({identity:null,view:kind});let mounts=0;
+  f.register(kind,{mount:()=>mounts++});f.window.ServiceEntryContext.restore(7);await tick();
+  assert.equal(f.posts.length,0);assert.equal(f.farm.isConnected,true);
+  f.setIdentity(7);for(let i=0;i<4;i++)f.window.ServiceEntryContext.restore(7);await tick();
+  assert.equal(f.posts.length,1);assert.equal(f.posts[0].serviceKind,kind);
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(mounts,1);
+});
+test('identity never ready reaches the failure deadline without an invalid command',async()=>{
+  let expire;const f=setup({identity:null,view:'MERCHANT',timers:{setTimeout:cb=>{expire=cb;return 1;},clearTimeout:()=>{}}});
+  f.window.ServiceEntryContext.restore(7);await tick();assert.equal(f.posts.length,0);
+  expire();await tick();assert.equal(f.panels.merchant.dataset.serviceError,'SERVICE_IDENTITY_WAIT_TIMEOUT');
+  f.setIdentity(7);f.window.ServiceEntryContext.restore(7);await tick();assert.equal(f.posts.length,0);
+});
+test('character switch and a getter change in the queued microtask cannot restore old service',async()=>{
+  const f=setup({identity:null,view:'MERCHANT'});f.window.ServiceEntryContext.restore(7);
+  f.setIdentity(7);f.window.ServiceEntryContext.restore(7);f.setIdentity(8);
+  f.window.ServiceEntryContext.restore(8);await tick();
+  assert.equal(f.posts.length,0);assert.equal(f.mounts,0);assert.equal(f.farm.isConnected,true);
+  assert.equal(f.storage.getItem('service-entry-view-7'),'MERCHANT');
+});
+test('READY pagehide and repeated BFCache pageshow reconcile once with no film or new POST',async()=>{
+  const f=setup();f.tabs.merchant.click();await tick();
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
+  f.window.dispatchEvent(new Event('pagehide'));const show=new Event('pageshow');show.persisted=true;
+  for(let i=0;i<4;i++)f.window.dispatchEvent(show);await tick();
+  assert.equal(f.mounts,2);assert.equal(f.posts.length,1);
+  assert.equal(f.document.classList.contains('service-entry-film-active'),false);
+});
 test('Farm is disconnected throughout service; visibility/PA updates cannot redirect; explicit navigation restores same DOM',async()=>{
   const f=setup();f.tabs.merchant.click();f.tabs.merchant.click();await tick();
   assert.equal(f.document.querySelector('#hunt'),null);assert.equal(f.farm.isConnected,false);
