@@ -20,9 +20,12 @@ NPC_DISTANCE_REQUIRED_IN_HUB = NO
 CHARACTER_MOVED = NO in extracted Hub switch checks; LIVE_NOT_MEASURED
 DESKTOP_BROWSER = NOT_RUN; user requested stop before UI
 MOBILE_BROWSER = NOT_RUN; user requested stop before UI
-WEB_SOURCE_SHA = PENDING_SOURCE_COMMIT
+WEB_SOURCE_SHA = 60502b2e0c815d7d2c731b5ab9d6117025c72358
 NATIVE_SOURCE_SHA = 745504b9f0c0981299fdd31339cb24a3f53b8cb5
-REMOTE_EXACT = PENDING_PUSH_VERIFICATION
+REMOTE_EXACT = PASS for both pushed source commits; report head is recorded by final remote receipt
+TESTS = Web 159 component PASS; Native 36 job / 85 entry / 58 CPP / 56 SQL PASS; two actual translation-unit syntax PASS
+FILES_CHANGED = Web 14 / Native 19 exact tracked source, test and documentation files
+GIT_CHECKPOINT = YES; isolated feature branches on accepted G107 bases
 G106_GAP_TOUCHED = NO
 G104_TOUCHED = NO
 PRODUCTION_TOUCHED = NO
@@ -112,7 +115,7 @@ LOCAL_EVIDENCE = C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fff
 | read-model 不可用仍能執行新交易 | dispatcher source review | FIX_MINIMAL | mutation 前沿用既有 read-model availability guard；36 checks PASS |
 | 草稿含未由附件明列的 expanded 初職 | rule table review | FIX_MINIMAL | 收斂到六個普通初職，expanded 留待正式資料決策 |
 | Card synthesis raw bytes hash 與 provenance 不符 | card-provenance-evidence.json | RETURN_TO_USER | G107 已存在的 checkout 差異，G104 准入與 bytes 保持 |
-| 現行 debug registry 兩支未 tracked 工具 | debug-registry-check.json | RETURN_TO_USER | 未納入本工作 patch，保持 current full registry |
+| 現行 debug registry 兩支未 tracked 工具及未登記的 G106 admission gap | debug-registry-check.json、debug-final-check.json | RETURN_TO_USER | 保持 current full registry 與 G104-owned admission；不將此錯誤當作 PASS |
 | 缺正式 level 數值與 UI model | 兩份附件與使用者停止線 | RETURN_TO_USER | rule table 未啟用，等待使用者決定 |
 | character save／restart durable reconciliation 未測量 | chrif_save 為既有非同步保存路徑 | NO_FIX | 保留既有 authority；本輪無 live 授權或部署，不宣稱 durability PASS |
 
@@ -129,7 +132,7 @@ DEBUG_TOOL_IDS = command-contract-parity
 DEBUG_TOOL_COMMAND = node scripts/diagnose-command-contract-parity.mjs --action service_job_change --native-contract C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/conf/persistent_agent_commands.json --dashboard C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/ops/ro-stack/dashboard.mjs --json
 DEBUG_TOOL_RESULT = BLOCKED; static analyzer INCONCLUSIVE on helper-built payload, no live scenario run
 DEBUG_TOOL_EVIDENCE = LOCAL_EVIDENCE/command-contract-parity.json; debug-registry-check.json; component receipts
-DEBUG_TOOL_CHECK = FAIL; current registry has two untracked tool paths; no final PASS digest claimed
+DEBUG_TOOL_CHECK = FAIL; two untracked tool paths and referenced G106 admission gap absent from current debug registry; no final PASS digest claimed
 PRE_IMPLEMENTATION_REUSE_GATE = NOT_RECORDED_BEFORE_PATCH; bounded source review recorded below without retroactive PASS claim
 REFERENCE_GATE = BLOCKED for full runtime/UI equivalence; existing primitive/source references reused
 ```
