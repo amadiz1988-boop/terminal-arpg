@@ -69,10 +69,12 @@ await t('historical first-job intent is ignored: job-target, onboarding resume/r
   assert.match(resume, /noviceOnboardingRetired\(.*\)\) throw new HttpError\(409, 'onboarding_retired'\)/);
   const reconcile = between('async function reconcileNoviceOnboarding() {', 'let rows;');
   assert.match(reconcile, /if \(await noviceOnboardingRetired\(0\)\) return;/);
-  const jobAction = between('async function queueJobChangeAction(account, input) {', 'if (!allowedFirstJobs.has(job))');
+  const jobAction = between('async function queueJobChangeAction(account, input) {', '\nasync function ');
   assert.match(jobAction, /action === 'route' \|\| action === 'talk'\) throw new HttpError\(409, 'first_job_route_retired'\)/);
-  const fn = between('async function queueJobChangeAction(account, input) {', '\nasync function ');
-  assert.ok(fn.indexOf("throw new HttpError(409, 'first_job_route_retired')") < fn.indexOf('account.targetJob'));
+  assert.doesNotMatch(jobAction, /account\.targetJob|只能進行創角時選定的職業訓練/);
+  // No current writer of the historical first-job intent remains anywhere in the Dashboard.
+  assert.doesNotMatch(source, /function saveFirstJobTarget|INSERT INTO char_reg_str[^;]*terminal_target_job/);
+  assert.doesNotMatch(target + between("if (url.pathname === '/api/job-target' && request.method === 'POST') {", "url.pathname === '/api/quest-runtime/career-target'"), /requestBody|saveFirstJobTarget/);
 });
 
 const ctl = (mode, map = 'prt_fild08', o = {}) => ({ available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',

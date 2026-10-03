@@ -6349,7 +6349,8 @@ function setEquipment(c, items = []) {
     hairTone = Math.max(0, Math.min(8, Number(c.hairColor) || 0));
   paperdollBody.onerror = () => {
     paperdollBody.onerror = null;
-    paperdollBody.src = paperdollAsset(c.sex, c.hair);
+    if (hairTone === 0) paperdollBody.src = paperdollAsset(c.sex, c.hair);
+    else paperdollBody.removeAttribute('src');
   };
   paperdollBody.src = `/ro/client/paperdoll/hair-color/novice-${c.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
   characterShowcase.character = c;
@@ -10175,8 +10176,9 @@ $('#selectLogout').onclick = async () => {
 };
 // G8L-108 hair picker. All 42 styles are shown at once in their default colour; the colour row
 // recolours only the preview and the selected style (one image per change, user decision). Assets come from the private
-// paperdoll/hair-color set (build-ro-hair-color-paperdolls.mjs). Without that set the grid
-// falls back to the default-colour paperdolls and the colour row to numbered chips.
+// paperdoll/hair-color set (build-ro-hair-color-paperdolls.mjs). Fallback policy: without that
+// set only the default colour (0) is offered and the legacy default-colour paperdoll is used;
+// a missing colour 1..8 image is never replaced by another colour or style.
 const hairColorRoot = '/ro/client/paperdoll/hair-color';
 let hairColorIndex = null,
   hairColorIndexLoad = null;
@@ -10201,6 +10203,7 @@ const hairColorZeroAlias = (style) =>
   hairColorIndex?.colorZeroAlias?.[createSexKey()]?.[style - 1] ?? 0;
 // Colour 0 is the style's own palette; when it equals one of colours 1..8 only that one is offered.
 function hairColorChoices(style) {
+  if (!hairColorIndex) return [0];
   const alias = hairColorZeroAlias(style);
   return Array.from({ length: 9 }, (_, color) => color).filter((color) => !(color === 0 && alias));
 }
@@ -10215,7 +10218,8 @@ function renderCreateAppearance() {
   const preview = $('#createPaperdoll');
   preview.onerror = () => {
     preview.onerror = null;
-    preview.src = paperdollAsset(currentCreateSex, style);
+    if (color === 0) preview.src = paperdollAsset(currentCreateSex, style);
+    else preview.removeAttribute('src');
   };
   preview.src = hairColorAsset(style, color);
   const swatches = hairColorIndex?.swatch?.[createSexKey()]?.[style - 1];
@@ -10226,10 +10230,11 @@ function renderCreateAppearance() {
       button.className = 'ro-hair-swatch';
       button.setAttribute('role', 'radio');
       button.setAttribute('aria-checked', String(value === color));
+      button.title = value === 0 ? '預設' : '';
       button.setAttribute('aria-label', value === 0 ? '髮色 預設' : `髮色 ${value}`);
       button.dataset.hairColor = String(value);
       if (swatches) button.style.background = swatches[value];
-      else button.textContent = String(order + 1);
+      else button.textContent = order === 0 ? '預' : String(order + 1);
       return button;
     }),
   );

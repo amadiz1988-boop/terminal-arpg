@@ -91,6 +91,8 @@ try {
       assert.match(await page.locator('#game').innerText(), /普隆德拉原野|prt_fild08/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await shot('first-entry');
+      // In-game paperdoll: anchored render with the chosen style and colour (no floating legacy head).
+      await page.waitForFunction(() => /hair-color\/novice-male-hair-7-c4\.png$/.test(document.querySelector('#paperdollBody')?.getAttribute('src') ?? ''));
       step('first entry at the South Gate field: no onboarding/quest request, 9-slot nav, quest UI hidden, no overflow');
       await page.reload(); await enterGame(); await quiet();
       assert.equal(fixture.metrics.createPosts.length, 1);
@@ -144,6 +146,27 @@ try {
       step('Base10/Job10 Novice sees all six first jobs despite historical thief intent; picks 劍士 with one confirmation');
     } catch (error) { await shot('failure'); errors.push({width: w, error: error.stack}); throw error; }
     finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
+  }
+  // Private hair set unavailable: only the default colour is offered, preview uses the same style's
+  // legacy default-colour paperdoll, never a different colour.
+  {
+    const fixture = createFixture({realPage, services: [], newAccount: true});
+    await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+    const context = await browser.newContext({viewport: {width: 390, height: 844}}); const page = await context.newPage();
+    await page.route('**/ro/client/paperdoll/hair-color/**', route => route.fulfill({status: 404, body: ''}));
+    try {
+      await page.goto(`http://127.0.0.1:${fixture.server.address().port}`);
+      await page.getByRole('button', {name: '創造角色'}).click();
+      await page.waitForFunction(() => document.querySelectorAll('#hairStyleGrid .ro-hair-cell').length === 42);
+      await page.waitForTimeout(500);
+      assert.equal(await page.locator('#hairColorSwatches .ro-hair-swatch').count(), 1);
+      assert.equal(await page.locator('#hairColorSwatches .ro-hair-swatch').getAttribute('data-hair-color'), '0');
+      await page.locator('#hairStyleGrid [data-hair-style="7"]').click();
+      assert.match(await page.locator('#createPaperdoll').getAttribute('src'), /paperdoll\/novice-male-hair-7\.png$/);
+      assert.equal(await page.locator('#hairColor').inputValue(), '0');
+      await page.screenshot({path: path.join(output, '390-hair-assets-unavailable.png')});
+      results.push({width: 390, step: 'private hair set missing: default colour only, same-style legacy preview', result: 'PASS'});
+    } finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
   }
   assert.deepEqual(errors, []); assert.deepEqual(consoleErrors, []);
   pass = true;

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 // Google linking.
 // G8L-108 integration: glass create without the first-job aspiration (PC: REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE),
 // plus the user-requested whole-list hair picker with original-palette hair colours.
-export const G95_APP_SHA256 = 'a14e7e02c5e7660b1b8a65b54d8ff94e7820565eca1de5dc72a44674f43759d4';
+export const G95_APP_SHA256 = 'd06c6d36622363d7f4ef756d4ff7076883ea4559263b0f36760a2a21c6f35ee4';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

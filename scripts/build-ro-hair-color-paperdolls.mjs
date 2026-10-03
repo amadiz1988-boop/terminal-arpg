@@ -3,7 +3,7 @@
 // original hair sprite (1..42, male/female) under each original hair palette (0..8)
 // from files extracted out of the authorised local client GRF. Licensed outputs stay in
 // the private public/ro tree; nothing here is committed except this generator.
-// Usage: node scripts/build-ro-hair-color-paperdolls.mjs --source <extracted dir> --output <dir> [--write]
+// Usage: node scripts/build-ro-hair-color-paperdolls.mjs --source <extracted dir> --output <dir> [--write] [--generation-manifest <file outside output>]
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -97,7 +97,9 @@ if (import.meta.url === 'file:///' + resolve(process.argv[1]).replace(/\\/g, '/'
     }
   }
   if (write) {
-    writeFileSync(join(output, 'hair-color-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+    // The generation record names extracted source files; keep it out of the served runtime tree.
+    const record = arg('--generation-manifest');
+    if (record) writeFileSync(record, JSON.stringify(manifest, null, 2) + '\n');
     writeFileSync(join(output, 'index.json'), JSON.stringify(index) + '\n');
   }
   console.log('HAIR_COLOR_PAPERDOLLS ' + (write ? 'WRITTEN' : 'DRY_RUN') + ' count=' + count);

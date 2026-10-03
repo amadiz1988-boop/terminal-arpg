@@ -7870,21 +7870,8 @@ const renewalStartPoints = Object.freeze([
   { map: 'iz_int03', x: 18, y: 26 },
   { map: 'iz_int04', x: 18, y: 26 },
 ]);
-async function saveFirstJobTarget(account, job) {
-  if (!account.characterId) throw new Error('請先建立角色');
-  if (!allowedFirstJobs.has(job)) throw new Error('無效的一轉職業');
-  const output = await sql(
-    `SELECT c.class,COALESCE(j.value,'') FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.char_id=${Number(account.characterId)} LIMIT 1;`,
-  );
-  if (!output) throw new Error('角色資料不存在');
-  const [classId, selected = ''] = output.split('\t');
-  if (Number(classId) !== 0) throw new Error('角色已完成一轉');
-  if (selected && selected !== job) throw new Error('一轉志願已鎖定');
-  await sql(
-    `INSERT INTO char_reg_str (char_id,\`key\`,\`index\`,value) VALUES (${Number(account.characterId)},'terminal_target_job$',0,'${escapeSql(job)}') ON DUPLICATE KEY UPDATE value=VALUES(value);`,
-  );
-  return job;
-}
+// G8L-108: saveFirstJobTarget (the only terminal_target_job$ writer) was removed with the
+// retired creation-time first-job intent. Historical rows are only read, never written.
 function enforceSocialRateLimit(accountId, action) {
   const key = `${accountId}:${action}`,
     now = Date.now(),
@@ -8063,19 +8050,6 @@ async function queueJobChangeAction(account, input) {
   // bypass the first-job policy or the creation-time job lock.
   // G8L-108: the academy first-job route (route/talk) is retired; first job is World Tree only.
   if (action === 'route' || action === 'talk') throw new HttpError(409, 'first_job_route_retired');
-  if (action === 'route' || action === 'talk') {
-    if (!allowedFirstJobs.has(job)) throw new Error('無效的一轉職業');
-    if (!account.targetJob || account.targetJob !== job)
-      throw new Error('只能進行創角時選定的職業訓練');
-    if (
-      Number(snapshot.jobId) !== 0 ||
-      Number(snapshot.jobLevel) < 10 ||
-      Number(snapshot.basicSkillLevel) < 9
-    )
-      throw new Error('角色尚未符合一轉資格');
-    if (job === 'supernovice' && Number(snapshot.baseLevel) < 45)
-      throw new Error('超級初心者需要 Base Lv.45');
-  }
   let choice = 0;
   if (action === 'select') {
     choice = Number(input.choice);
@@ -11921,14 +11895,6 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/job-target' && request.method === 'POST') {
       // G8L-108: first-job intent retired; nothing is persisted.
       return json(response, 409, { error: 'first_job_intent_retired' });
-      const body = await requestBody(request);
-      const targetJob = await saveFirstJobTarget(
-        account,
-        String(body.job ?? ''),
-      );
-      const token = cookie(request, 'ro_session');
-      if (token) sessionCache.delete(tokenHash(token));
-      return json(response, 200, { targetJob });
     }
     if (
       url.pathname === '/api/quest-runtime/career-target' &&

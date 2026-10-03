@@ -150,7 +150,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     // (South Gate spawn, onboarding RETIRED, direct Auto Farm pending on the server side).
     if (realPage && p === '/api/characters' && req.method === 'POST') {
       const body = await read(req); metrics.createPosts.push(body);
-      Object.assign(state, {created: true, map: 'prt_fild08', x: 170, y: 375});
+      Object.assign(state, {created: true, map: 'prt_fild08', x: 170, y: 375, hair: body.hair, hairColor: body.hairColor});
       return json(res, {characterName: body.name, serverAgentBootstrap: 'QUEUED', serverAgentOnboarding: 'RETIRED', directAutoFarm: 'PENDING_SERVER_AGENT'});
     }
     if (realPage && /^\/api\/(onboarding|eden)\//.test(p)) metrics.onboardingRequests.push(req.method + ' ' + p);
@@ -167,6 +167,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       account: {username: 'fixture', characterId: 9, targetJob: state.historicalTargetJob}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
         targetJob: state.historicalTargetJob,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: state.x, y: state.y,
+        hair: state.hair ?? 1, hairColor: state.hairColor ?? 0, sex: 'M',
         str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
       derived: {map: state.map, playerX: state.x, playerY: state.y, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
       partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
