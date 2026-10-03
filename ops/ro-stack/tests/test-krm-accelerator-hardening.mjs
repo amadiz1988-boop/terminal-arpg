@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {bytesHash,dataHash} from '../krm-release-data.mjs';
-import {materializationIdentity,validationEvidence,validationDependencyClosure,incrementalValidation,writePhaseEvidence,phaseResumePlan,classifyExecutor,
+import {materializationIdentity,validationEvidence,validationDependencyClosure,validationFixtureSource,incrementalValidation,writePhaseEvidence,phaseResumePlan,classifyExecutor,
   verifyRecoveryContract,completeDeadLockRecovery,verifyTerminalResume,profileValidation} from '../krm-accelerator-evidence.mjs';
 import {runnerStatus,validateRunnerTask,prepareSessionRun,verifyRunnerDependency,discoverSessionRuns} from '../krm-session-runner.mjs';
 import {deploymentMonitor,canonicalPhaseResume} from '../krm-live-state-collector.mjs';
@@ -77,6 +77,44 @@ test('dependency roots reject case-colliding rows within one root',()=>{
     {root:'CANONICAL_TOOLING',path:'same.js',sha256:h('one')},
     {root:'CANONICAL_TOOLING',path:'SAME.js',sha256:h('two')}];
   assert.throws(()=>validationDependencyClosure(q,current()),/DEPENDENCY_DUPLICATE/);
+});
+
+const fixtureSource=()=>({schema_version:'krm-fixture-source-v1',source_sha:'a'.repeat(40),
+  files:[{path:'ops/ro-stack/tests/test-product.mjs',sha256:h('executed fixture')}]});
+function fixtureSourceTest(){const q=testDefinition('fixture-source','web.css');q.fixture_source=fixtureSource();q.fixture_version=dataHash(q.fixture_source.files);return q;}
+test('fixture source binds exact test source separately from two-root runtime closure',()=>{
+  const q=fixtureSourceTest(),v=validationEvidence({test:q,current:current(),result:'PASS'});
+  assert.deepEqual(v.dependencies.fixture_source,q.fixture_source);
+  assert.deepEqual(v.dependencies.closure,[{root:'PRODUCT_CANDIDATE',path:'web.css',sha256:h('css')}]);
+});
+for(const [label,mutate,code] of [
+  ['bad SHA',q=>q.fixture_source.source_sha='bad',/FIXTURE_SOURCE_SHA/],
+  ['directory',q=>q.fixture_source.directory='C:/untrusted',/FIXTURE_SOURCE_SHAPE/],
+  ['third root',q=>q.fixture_source.root='TEST_SOURCE',/FIXTURE_SOURCE_SHAPE/],
+  ['runtime module',q=>q.fixture_source.files[0].path='ops/ro-stack/dashboard.mjs',/FIXTURE_SOURCE_PATH/],
+  ['traversal',q=>q.fixture_source.files[0].path='ops/ro-stack/tests/../test-product.mjs',/PATH_INVALID/],
+  ['bad hash',q=>q.fixture_source.files[0].sha256='bad',/FIXTURE_SOURCE_HASH/],
+  ['changed path',q=>q.fixture_source.files[0].path='ops/ro-stack/tests/test-other.mjs',/FIXTURE_SOURCE_VERSION/],
+  ['changed bytes',q=>q.fixture_source.files[0].sha256=h('different'),/FIXTURE_SOURCE_VERSION/],
+  ['extra file field',q=>q.fixture_source.files[0].root='PRODUCT_CANDIDATE',/FIXTURE_SOURCE_FILE_SHAPE/],
+  ['duplicate',q=>q.fixture_source.files.push({...q.fixture_source.files[0]}),/FIXTURE_SOURCE_DUPLICATE/],
+  ['payload overlap',q=>q.dependency_closure.push({root:'PRODUCT_CANDIDATE',...q.fixture_source.files[0]}),/FIXTURE_SOURCE_DEPENDENCY_OVERLAP/]
+])test('fixture source rejects '+label,()=>{const q=fixtureSourceTest();mutate(q);assert.throws(()=>validationEvidence({test:q,current:current(),result:'PASS'}),code);});
+for(const [label,mutate] of [
+  ['SHA',q=>q.fixture_source.source_sha='b'.repeat(40)],
+  ['path',q=>q.fixture_source.files[0].path='ops/ro-stack/tests/test-other.mjs'],
+  ['hash',q=>q.fixture_source.files[0].sha256=h('different')]
+])test('fixture source changed '+label+' invalidates immutable receipt reuse',t=>{
+  const d=temp(t),c=current(),q=fixtureSourceTest(),ref=write(path.join(d,'receipt.json'),validationEvidence({test:q,current:c,result:'PASS'}));
+  const input={current:c,tests:[q],receipts:[{test_id:q.test_id,...ref}]};
+  assert.deepEqual(incrementalValidation(input).REUSE,[q.test_id]);
+  mutate(q);q.fixture_version=dataHash(q.fixture_source.files);
+  assert.deepEqual(incrementalValidation(input).RERUN,[q.test_id]);assert.equal(hash(ref.path),ref.sha256);
+});
+test('fixture source absence retains legacy receipt shape and verification',t=>{
+  const f=reuseFixture(t),before=f.receipts.map(r=>hash(r.path));
+  for(const q of f.tests){assert.equal(validationFixtureSource(q),null);assert.deepEqual(Object.keys(validationEvidence({test:q,current:f.c,result:'PASS'}).dependencies),['closure','fixture_version','identities']);}
+  assert.deepEqual(incrementalValidation({current:f.c,...f}).REUSE,['browser','native','governance']);assert.deepEqual(f.receipts.map(r=>hash(r.path)),before);
 });
 test('resume ledger reuses valid immutable prefix only and never grants journal authority',t=>{const d=temp(t),c=current(),tuple={transaction_sha256:h('tx'),owner:'G104',lease_sha256:h('lease'),fence:18};
   const phases=['admission','seal','apply'].map(id=>({id,test:testDefinition(id,id==='apply'?'native.cpp':'web.css')})),receipts=[];let previousSha256=null;

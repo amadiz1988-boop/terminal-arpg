@@ -1200,8 +1200,8 @@ async function hardenedPlanFixture(t){
 }
 test('G104 v2 full-chain plan binds materialization closure and resume proof',async t=>{const f=await hardenedPlanFixture(t),a=f.plan();assert.equal(a.result,'PASS',JSON.stringify(a.errors));assert.deepEqual(a,f.plan());assert.deepEqual(a.REUSE_TESTS,['web-controls']);});
 const toolingContractPath='docs/project-control/ci824-krm-release-contract.json';
-async function rootBindingFixture(t,certification=false){
-  const f=await (certification?certificationFixture(t):hardenedPlanFixture(t)),v=f.planning.validation;
+async function rootBindingFixture(t,certification=false,productSha){
+  const f=await (certification?certificationFixture(t,productSha):hardenedPlanFixture(t)),v=f.planning.validation;
   const q=v.tests[0],json={root:'CANONICAL_TOOLING',path:toolingContractPath,sha256:hash(at(root,toolingContractPath))};
   q.dependency_closure=q.dependency_closure.map(p=>({root:'PRODUCT_CANDIDATE',path:p,sha256:v.current.file_hashes[p]}));
   q.dependency_closure.push(json);
@@ -1245,6 +1245,55 @@ test('G104 dependency roots preserve distinct roots when same-path bytes exist i
   assert.equal(f.plan().result,'PASS');f.json.root='PRODUCT_CANDIDATE';
   const plan=f.plan();assert.deepEqual(plan.RERUN_TESTS,[f.planning.validation.tests[0].test_id]);assert.deepEqual(plan.REUSE_TESTS,[]);
 });
+
+const acceptedFixtureProduct='f4659c266266bb3d6055fc41446e8615510d8fac';
+async function fixtureSourcePlan(t,certification,productSha=acceptedFixtureProduct){
+  const f=await rootBindingFixture(t,certification,productSha),v=f.planning.validation,q=v.tests[0];
+  if(!certification){
+    const d=structuredClone(f.m.release_data);d.sources.web.sha=acceptedFixtureProduct;rebindOverlayPlan(f,d);
+    f.args.releaseAuthority.sources=structuredClone(d.sources);f.planning.source_sha=v.current.source_sha=acceptedFixtureProduct;
+    v.current.authority_semantic_identity=dataHash(f.args.releaseAuthority);
+  }
+  const files=['test-deployment-status-read-model.mjs','test-krm-accelerator-hardening.mjs'].map(name=>{
+    const p='ops/ro-stack/tests/'+name,r=spawnSync('git',['cat-file','--filters',acceptedFixtureProduct+':'+p],{cwd:root,windowsHide:true,timeout:30000});
+    assert.equal(r.status,0);return {path:p,sha256:bytesHash(r.stdout)};
+  });
+  q.fixture_source={schema_version:'krm-fixture-source-v1',source_sha:acceptedFixtureProduct,files};q.fixture_version=dataHash(files);
+  const proof=at(f.candidate,'fixture-source-validation.json');writeNew(proof,validationEvidence({test:q,current:v.current,result:'PASS'}));
+  v.receipts=[{test_id:q.test_id,path:proof,sha256:hash(proof)}];
+  return {...f,q,files};
+}
+for(const certification of [false,true]){
+  const mode=certification?'certification':'Web';
+  test('G104 fixture source exact accepted Git materialization passes '+mode,async t=>{
+    const f=await fixtureSourcePlan(t,certification),before=tree(f.candidate),p=f.plan();
+    for(const row of f.files)assert.equal(fs.existsSync(at(f.candidate,row.path)),false);
+    assert.equal(p.result,'PASS',JSON.stringify(p.errors));assert.deepEqual(p.REUSE_TESTS,[f.q.test_id]);assert.deepEqual(tree(f.candidate),before);
+    assert.equal(p.production_touched,false);assert.equal(p.lease_acquired,false);
+    assert.notEqual(f.files[1].sha256,hash(at(root,f.files[1].path)),'same-named Tooling is not the executed Product suite');
+  });
+  for(const [label,mutate,code] of [
+    ['wrong SHA',f=>f.q.fixture_source.source_sha='e6591cd203bda6fb8eb97a5e958a48f706c34635',/PLAN_FIXTURE_SOURCE_SHA/],
+    ['wrong path',f=>f.files[0].path='ops/ro-stack/tests/test-absent-source.mjs',/PLAN_FIXTURE_SOURCE_GIT/],
+    ['wrong hash',f=>f.files[0].sha256='0'.repeat(64),/PLAN_FIXTURE_SOURCE_HASH/],
+    ['same-named Tooling bytes',f=>f.files[1].sha256=hash(at(root,f.files[1].path)),/PLAN_FIXTURE_SOURCE_HASH/],
+    ['traversal',f=>f.files[0].path='../ops/ro-stack/tests/test-product.mjs',/PATH_INVALID/],
+    ['payload drift',f=>f.productDependency.sha256='0'.repeat(64),/PLAN_VALIDATION_FILE_BINDING/],
+    ['Product no source fallback',f=>f.q.dependency_closure.push({root:'PRODUCT_CANDIDATE',...f.files[0]}),/ENOENT/],
+    ['Tooling no source fallback',f=>f.q.dependency_closure.push({root:'CANONICAL_TOOLING',...f.files[0]}),/ENOENT/]
+  ])test('G104 fixture source rejects '+label+' '+mode,async t=>{
+    const f=await fixtureSourcePlan(t,certification);mutate(f);f.q.fixture_version=dataHash(f.files);
+    const p=f.plan();assert.equal(p.FIRST_BROKEN_TRANSITION,'VALIDATION_DEPENDENCIES');assert.match(p.errors[0].error_code,code);
+  });
+}
+test('G104 fixture source certification rejects absent authoritative Product SHA',async t=>{
+  const f=await fixtureSourcePlan(t,true,null),p=f.plan();
+  assert.equal(p.FIRST_BROKEN_TRANSITION,'VALIDATION_DEPENDENCIES');assert.equal(p.errors[0].error_code,'PLAN_FIXTURE_SOURCE_SHA');
+});
+test('G104 fixture source cannot bypass verification through legacy planner mode',async t=>{
+  const f=await fixtureSourcePlan(t,false);f.planning.schema_version='krm-deploy-planning-input-v1';
+  const p=f.plan();assert.equal(p.FIRST_BROKEN_TRANSITION,'VALIDATION_DEPENDENCIES');assert.equal(p.errors[0].error_code,'PLAN_FIXTURE_SOURCE_REQUIRES_V2');
+});
 for(const [name,mutate] of [
  ['materialized source',f=>f.planning.materialization_identity.source_sha='0'.repeat(40)],
  ['dirty source',f=>f.planning.materialization_identity.clean_tree=false],
@@ -1254,7 +1303,7 @@ for(const [name,mutate] of [
  ['resume proof',f=>fs.appendFileSync(f.planning.resume_capability.test_evidence.path,' ')],
  ['resume source',f=>f.planning.resume_capability.executor_sources[0].sha256='0'.repeat(64)]
 ])test('G104 v2 hardened plan rejects '+name,async t=>{const f=await hardenedPlanFixture(t);mutate(f);assert.equal(f.plan().result,'BLOCK');});
-function collectorFixture(t){
+function collectorFixture(t,productSha){
   const f=historicalOwnershipCase(t),r=f.c.root,tx='COLLECTOR',td=at(r,'.local/ro-stack/krm-transactions/'+tx);
   fs.mkdirSync(path.dirname(td),{recursive:true});fs.renameSync(f.c.txRoot,td);f.c.txRoot=td;
   fs.mkdirSync(path.dirname(at(r,DASHBOARD_SERVICE.path)),{recursive:true});fs.copyFileSync(at(root,DASHBOARD_SERVICE.path),at(r,DASHBOARD_SERVICE.path));
@@ -1262,7 +1311,7 @@ function collectorFixture(t){
   const manifest=at(td,'manifest.json');fs.writeFileSync(manifest,JSON.stringify({files:[service],removed_files:[]}));
   const proofFile=at(td,'post-reboot-lifecycle/attempt-1.dashboard.json');fs.writeFileSync(proofFile,JSON.stringify({schema_version:'krm-post-reboot-lifecycle-dashboard-v1',result:'DETACHED',proof:callerProof(f.h.runtime.services.dashboard,{service})}));
   fs.writeFileSync(at(td,'post-reboot-lifecycle/attempt-1.receipt.json'),JSON.stringify({dashboard_ownership:{proof:reference(r,proofFile)}}));
-  const receipt=at(td,'final-receipt.json');writeNew(receipt,{transaction_id:tx,result:'PROMOTED',product_version:tx,complete_manifest:reference(r,manifest)});
+  const receipt=at(td,'final-receipt.json');writeNew(receipt,{transaction_id:tx,result:'PROMOTED',product_version:tx,complete_manifest:reference(r,manifest),...(productSha?{web_git_sha:productSha}:{})});
   writeNew(at(td,'journal.json'),{transaction_id:tx,status:'FINALIZED',revision:3,owner_task_id:'G104',final_receipt:reference(r,receipt)});
   writeNew(at(r,STATE),{current_deploy_id:tx,last_successful_product_version:{deploy_id:tx,receipt_sha256:hash(receipt)},fencing_generation:17,production_drift:'CLOSED'});
   const runtime={pass:true,host_boot:{boot_utc:'2026-10-02T00:00:00Z'},counts:{login:1,char:1,map:1,dashboard:1,database:1},processes:{},services:{dashboard:f.h.runtime.services.dashboard},native_port_owners:{},openkore_runtime_count:0,lifecycle_lock_present:false,launcher_pids:[],procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'},procdump_receipt:{current:true},procdump_account:'NT AUTHORITY\\SYSTEM'};
@@ -1288,8 +1337,8 @@ for(const [name,mutate] of [
  ['missing caller proof',f=>fs.unlinkSync(at(f.root,'.local/ro-stack/krm-transactions/COLLECTOR/post-reboot-lifecycle/attempt-1.dashboard.json'))]
 ])test('G104 live collector fixture rejects '+name,async t=>{const f=collectorFixture(t);mutate(f);assert.equal((await f.read()).result,'BLOCK');});
 
-async function certificationFixture(t){
-  const f=collectorFixture(t),snapshot=await f.read(),candidate=fs.mkdtempSync(path.join(os.tmpdir(),'g104-certification-'));
+async function certificationFixture(t,productSha){
+  const f=collectorFixture(t,productSha),snapshot=await f.read(),candidate=fs.mkdtempSync(path.join(os.tmpdir(),'g104-certification-'));
   t.after(()=>fs.rmSync(candidate,{recursive:true,force:true}));
   const save=(name,value)=>{const file=at(candidate,name);fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n');return {path:file,sha256:hash(file)};};
   const source='f'.repeat(40),tooling='e'.repeat(40),auth='d'.repeat(40),fp=fixedExecutorIdentity(root).sha256;

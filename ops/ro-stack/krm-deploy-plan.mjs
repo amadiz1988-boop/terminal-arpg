@@ -3,12 +3,12 @@
 import path from 'node:path';
 import {existsSync as exists} from 'node:fs';
 import {spawnSync} from 'node:child_process';
-import {preflightRelease,dataHash,safePath,same,compositePredecessor,validateReleaseData} from './krm-release-data.mjs';
+import {preflightRelease,dataHash,bytesHash,safePath,same,compositePredecessor,validateReleaseData} from './krm-release-data.mjs';
 import {hash,read,sameHash,verifyLiveAmendment} from './krm-executor-contract.mjs';
 import {KRM} from './krm-release-identity.mjs';
 import {continuationDashboardOwnership} from './krm-post-reboot-reconciliation.mjs';
 import {FAILURE_CATALOG_VERSION,failureSignature} from './krm-deployment-failures.mjs';
-import {incrementalValidation,validationDependencyClosure} from './krm-accelerator-evidence.mjs';
+import {incrementalValidation,validationDependencyClosure,validationFixtureSource} from './krm-accelerator-evidence.mjs';
 import {AUTHORITY_PATH,AUTHORITY_REF,TOOLING_REF,TOOL_ROOT,REPOSITORY,G104_MONITOR_SCOPE} from './krm-v2-authority.mjs';
 
 const sha=(s,n=64)=>typeof s==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(s);
@@ -18,10 +18,28 @@ const paths=rows=>{
   return new Map(rows.map(r=>[r.path,r]));
 };
 const inventoryHash=rows=>dataHash(rows.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path)));
-function verifyValidationFiles(v,candidateRoot){
-  for(const t of v.tests)for(const row of validationDependencyClosure(t,v.current)){
-    const root=row.root==='PRODUCT_CANDIDATE'?candidateRoot:TOOL_ROOT;
-    if(!sameHash(hash(path.resolve(root,row.path)),row.sha256))throw Error('PLAN_VALIDATION_FILE_BINDING');
+const fixtureGit=args=>{
+  const r=spawnSync('git',args,{cwd:TOOL_ROOT,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+  if(r.error||r.status!==0)throw Error('PLAN_FIXTURE_SOURCE_GIT');return r.stdout;
+};
+const withoutCRLF=b=>Buffer.from([...b].filter((v,i)=>!(v===13&&b[i+1]===10)));
+function verifyValidationFiles(v,candidateRoot,acceptedProductSha){
+  for(const t of v.tests){
+    for(const row of validationDependencyClosure(t,v.current)){
+      const root=row.root==='PRODUCT_CANDIDATE'?candidateRoot:TOOL_ROOT;
+      if(!sameHash(hash(path.resolve(root,row.path)),row.sha256))throw Error('PLAN_VALIDATION_FILE_BINDING');
+    }
+    const source=validationFixtureSource(t);if(!source)continue;
+    if(!sha(acceptedProductSha,40)||source.source_sha!==acceptedProductSha.toLowerCase())throw Error('PLAN_FIXTURE_SOURCE_SHA');
+    if(fixtureGit(['cat-file','-t',source.source_sha]).toString('utf8').trim()!=='commit')throw Error('PLAN_FIXTURE_SOURCE_COMMIT');
+    for(const row of source.files){
+      // Fixed canonical Git repository and checkout policy, never a caller directory.
+      const attrs=fixtureGit(['check-attr','-a','--',row.path]).toString('utf8');
+      if(attrs.split(/\r?\n/).some(s=>/: (filter|working-tree-encoding|ident): /.test(s)&&!/: (unset|unspecified)$/.test(s)))throw Error('PLAN_FIXTURE_SOURCE_TRANSFORM');
+      const spec=source.source_sha+':'+row.path,blob=fixtureGit(['show',spec]),materialized=fixtureGit(['cat-file','--filters',spec]);
+      if(!withoutCRLF(blob).equals(withoutCRLF(materialized)))throw Error('PLAN_FIXTURE_SOURCE_TRANSFORM');
+      if(!sameHash(bytesHash(materialized),row.sha256))throw Error('PLAN_FIXTURE_SOURCE_HASH');
+    }
   }
 }
 const gitSource=(commit,file)=>{
@@ -181,9 +199,10 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
       new Set(v.tests.map(t=>t.test_id)).size!==v.tests.length)throw Error('PLAN_VALIDATION_TESTS_REQUIRED');
     if(v.current?.source_sha!==release.sources.web.sha||v.current?.executor_fingerprint!==executorSha256||
       !sha(snapshot.authority_sha,40)||v.current?.authority_sha!==snapshot.authority_sha)throw Error('PLAN_VALIDATION_KEY_BINDING');
+    if(!hardened&&v.tests.some(t=>Object.hasOwn(t,'fixture_source')))throw Error('PLAN_FIXTURE_SOURCE_REQUIRES_V2');
     if(hardened){
       if(v.current.materialization_identity!==planning.materialization_identity.execution_identity)throw Error('PLAN_MATERIALIZATION_DEPENDENCY');
-      verifyValidationFiles(v,candidateRoot);
+      verifyValidationFiles(v,candidateRoot,release.sources.web.sha);
     }else if(!v.tests.every(t=>Array.isArray(t.files)&&t.files.length>0&&t.files.every(r=>
       release.inventory.some(row=>row.path===safePath(r.path)&&sameHash(row.sha256,r.sha256))&&
       sameHash(hash(path.resolve(candidateRoot,r.path)),r.sha256))))throw Error('PLAN_VALIDATION_FILE_BINDING');
@@ -219,7 +238,7 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
 // admission. The historical product executor and candidate tool stay separate.
 function certificationPlan({release,authority,snapshot,candidateRoot,executorSha256,planning:p}){
   const errors=[],run=(transition,fn)=>{try{fn();}catch(e){errors.push({transition,error_code:e.message});}};
-  let reuse={REUSE:[],RERUN:[],INVALIDATED_RECEIPTS:[]},nextFence=null;
+  let reuse={REUSE:[],RERUN:[],INVALIDATED_RECEIPTS:[]},nextFence=null,productSourceSha=null;
   run('CURRENT_FINALIZED_PRODUCT',()=>{
     if(p.schema_version!=='krm-deploy-planning-input-v2'||release?.schema_version!=='krm-tooling-certification-scope-v1')throw Error('PLAN_CERTIFICATION_SCOPE');
     const ref=p.collector_evidence;
@@ -234,7 +253,9 @@ function certificationPlan({release,authority,snapshot,candidateRoot,executorSha
       if(a.present?!sameHash(hash(absolute),a.sha256):exists(absolute))throw Error('PLAN_STATE_ANCHOR_CHANGED');}
     for(const row of snapshot.payload.inventory){const absolute=path.resolve(p.production_root,safePath(row.path));
       if(row.sha256===null?exists(absolute):!sameHash(hash(absolute),row.sha256))throw Error('PLAN_PRODUCT_BYTES_CHANGED');}
-    if(!sameHash(hash(path.resolve(p.production_root,safePath(m.last_successful_product.receipt.path))),release.product_receipt_sha256))throw Error('PLAN_FINAL_RECEIPT_HASH');
+    const receiptPath=path.resolve(p.production_root,safePath(m.last_successful_product.receipt.path));
+    if(!sameHash(hash(receiptPath),release.product_receipt_sha256))throw Error('PLAN_FINAL_RECEIPT_HASH');
+    productSourceSha=read(receiptPath).web_git_sha;
   });
   run('CANONICAL_MATERIALIZATION',()=>{
     const m=p.materialization_identity;
@@ -257,7 +278,7 @@ function certificationPlan({release,authority,snapshot,candidateRoot,executorSha
     const v=p.validation;
     if(v.current.schema_version!=='krm-validation-context-v2'||v.current.source_sha!==p.candidate_tooling.sha||v.current.executor_fingerprint!==executorSha256||
       v.current.materialization_identity!==p.materialization_identity.execution_identity||v.current.authority_sha!==p.canonical_authority.sha||v.current.authority_semantic_identity!==dataHash(authority.value)||!v.tests.length)throw Error('PLAN_VALIDATION_KEY_BINDING');
-    verifyValidationFiles(v,candidateRoot);
+    verifyValidationFiles(v,candidateRoot,productSourceSha);
     reuse=validationReuse(v);if(reuse.RERUN.length)throw Error('PLAN_CERTIFICATION_TESTS_NOT_CURRENT');
   });
   run('RESUME_CAPABILITY',()=>{

@@ -53,12 +53,33 @@ export function validationDependencyClosure(test,current){
   check(new Set(files.map(f=>f.root+':'+f.path.toLowerCase())).size===files.length,'DEPENDENCY_DUPLICATE');
   return files;
 }
+// Executed test sources are Git provenance, never a third payload root.
+// Their exact list is the fixture version; runtime dependencies stay in closure.
+export function validationFixtureSource(test){
+  if(!Object.hasOwn(test,'fixture_source'))return null;
+  const v=test.fixture_source,shape=(row,keys)=>row&&typeof row==='object'&&!Array.isArray(row)&&
+    Object.keys(row).length===keys.length&&Object.keys(row).every(k=>keys.includes(k));
+  check(shape(v,['schema_version','source_sha','files'])&&v.schema_version==='krm-fixture-source-v1','FIXTURE_SOURCE_SHAPE');
+  check(sha(v.source_sha,40),'FIXTURE_SOURCE_SHA');
+  check(Array.isArray(v.files)&&v.files.length>0,'FIXTURE_SOURCE_FILES');
+  const files=v.files.map(row=>{
+    check(shape(row,['path','sha256']),'FIXTURE_SOURCE_FILE_SHAPE');
+    const p=safePath(row.path);
+    check(/^ops\/ro-stack\/tests\/test-[A-Za-z0-9][A-Za-z0-9._-]*\.mjs$/.test(p),'FIXTURE_SOURCE_PATH');
+    check(sha(row.sha256),'FIXTURE_SOURCE_HASH');return {path:p,sha256:row.sha256.toUpperCase()};
+  }).sort((a,b)=>a.path.localeCompare(b.path));
+  check(new Set(files.map(f=>f.path.toLowerCase())).size===files.length,'FIXTURE_SOURCE_DUPLICATE');
+  check(test.fixture_version===dataHash(files),'FIXTURE_SOURCE_VERSION');
+  return {schema_version:v.schema_version,source_sha:v.source_sha.toLowerCase(),files};
+}
 function dependencies(test,current){
   const files=validationDependencyClosure(test,current);
   check(typeof test.fixture_version==='string'&&test.fixture_version.length>0,'FIXTURE_UNKNOWN');
   check(Array.isArray(test.depends_on)&&test.depends_on.every(k=>['executor_fingerprint','authority_semantic_identity','environment_identity','materialization_identity'].includes(k)),'DEPENDENCY_CONTRACT_UNKNOWN');
   const identities={};for(const k of [...test.depends_on].sort()){check(sha(current[k]),'IDENTITY_UNKNOWN:'+k);identities[k]=current[k].toUpperCase();}
-  return {closure:files,fixture_version:test.fixture_version,identities};
+  const fixture=validationFixtureSource(test);
+  check(!fixture||!files.some(row=>fixture.files.some(f=>f.path.toLowerCase()===row.path.toLowerCase())),'FIXTURE_SOURCE_DEPENDENCY_OVERLAP');
+  return {closure:files,fixture_version:test.fixture_version,identities,...(fixture?{fixture_source:fixture}:{})};
 }
 export function incrementalValidation({current,tests=[],receipts=[]}){
   const REUSE=[],RERUN=[],INVALIDATED_RECEIPTS=[],details=[];
