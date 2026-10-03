@@ -139,4 +139,125 @@ function Get-RsmRecentEvents {
   }
 }
 
+# ---- Deployment monitor (read-only presentation of the G104 read model) ----
+# Source: ops/ro-stack/dashboard/deployment-status-read-model.mjs, exact G104
+# blob from 2ed51e7b. The bridge only prints its krm-deployment-monitor-v1
+# projection. This module never writes lease, journal, fence or runner files
+# and never decides whether a deployment succeeded.
+$script:DeploymentRunnerRoot = 'C:\Users\Administrator\.local\ghost-island-deployment-runs'
+
+function Get-RsmDeploymentMonitorPaths {
+  return [pscustomobject]@{
+    Bridge     = (Join-Path $PSScriptRoot 'deployment-monitor.mjs')
+    ReadModel  = (Join-Path (Split-Path $PSScriptRoot -Parent) 'dashboard\deployment-status-read-model.mjs')
+    RunnerRoot = $script:DeploymentRunnerRoot
+  }
+}
+
+function Get-RsmDeploymentMonitor {
+  param([Parameter(Mandatory = $true)][object]$Config, [string]$BridgePath, [string]$RunnerRoot, [string]$NodePath, [int]$TimeoutSec = 20)
+  $paths = Get-RsmDeploymentMonitorPaths
+  if (-not $BridgePath) { $BridgePath = $paths.Bridge }
+  if (-not $RunnerRoot) { $RunnerRoot = $paths.RunnerRoot }
+  if (-not $NodePath) { $cmd = Get-Command node.exe -ErrorAction SilentlyContinue; if ($cmd) { $NodePath = $cmd.Source } }
+  $fail = { param($code) [pscustomobject]@{ Ok = $false; Data = $null; Error = $code; ObservedAt = (Get-Date) } }
+  if (-not $NodePath -or -not (Test-Path -LiteralPath $NodePath)) { return (& $fail 'NODE_NOT_FOUND') }
+  if (-not (Test-Path -LiteralPath $BridgePath)) { return (& $fail ('BRIDGE_MISSING ' + $BridgePath)) }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $NodePath
+  $psi.Arguments = ('"{0}" "{1}" "{2}"' -f $BridgePath, $Config.ProductionRoot, $RunnerRoot)
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+  $p = [System.Diagnostics.Process]::Start($psi)
+  try {
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $null = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($TimeoutSec * 1000)) { try { $p.Kill() } catch {}; return (& $fail ('TIMEOUT {0}s' -f $TimeoutSec)) }
+    $out = $outTask.Result
+  } finally { $p.Dispose() }
+  $data = $null
+  try { $data = $out | ConvertFrom-Json } catch { return (& $fail 'OUTPUT_NOT_JSON') }
+  if ($null -eq $data) { return (& $fail 'OUTPUT_EMPTY') }
+  if ($data.schema_version -ne 'krm-deployment-monitor-v1') {
+    $msg = 'SCHEMA_UNEXPECTED'
+    if (Get-RsmProperty $data 'error') { $msg = 'READ_MODEL_ERROR ' + $data.error }
+    return (& $fail $msg)
+  }
+  return [pscustomobject]@{ Ok = $true; Data = $data; Error = $null; ObservedAt = (Get-Date) }
+}
+
+function ConvertTo-RsmDeploymentView {
+  param([Parameter(Mandatory = $true)][object]$Result)
+  $nl = [Environment]::NewLine
+  if (-not $Result.Ok) {
+    return [pscustomobject]@{ Level = 'UNKNOWN'; Headline = 'UNKNOWN：無法讀取部署狀態'; Running = 0
+      Text = ('讀取失敗：{0}{1}畫面不推測部署狀態，也不影響部署 runner。' -f $Result.Error, $nl) }
+  }
+  $d = $Result.Data
+  $t = $d.transaction
+  $errors = @($d.errors | Where-Object { $_ })
+  $runners = @($d.runners | Where-Object { $_ })
+  $running = @($runners | Where-Object { $_.status -eq 'RUNNING' }).Count
+  $active = ($t.lease_present -or $t.pending_present -or ($t.status -ne 'FINALIZED'))
+  if ($errors.Count -gt 0 -or $t.status -eq 'UNKNOWN') { $level = 'UNKNOWN'; $head = 'UNKNOWN：部署證據不完整或無法驗證' }
+  elseif ($t.recovery_required) { $level = 'ATTENTION'; $head = 'RECOVERY REQUIRED：交易標示需要復原' }
+  elseif ($running -gt 0) { $level = 'RUNNING'; $head = ('部署 runner 心跳中（{0} 個）' -f $running) }
+  elseif ($active) { $level = 'ACTIVE'; $head = ('部署交易進行中：{0}' -f $t.status) }
+  elseif ($d.product_success) { $level = 'IDLE'; $head = '沒有進行中的部署；最後產品有收據證據' }
+  else { $level = 'UNKNOWN'; $head = 'UNKNOWN：最後產品未驗證' }
+  $yes = { param($v) if ($v) { '是' } else { '否' } }
+  $short = { param($h) if ($h) { ([string]$h).Substring(0, [Math]::Min(16, ([string]$h).Length)) } else { '—' } }
+  $phaseName = @{ admission = '准入'; seal = '封存'; apply = '套用'; health = '健康'; acceptance = '驗收'; finalize = '結案' }
+  $phaseText = @{ HASH_BOUND_COMPLETE = '已完成（hash 證據）'; RECEIPT_BOUND_COMPLETE = '已完成（收據證據）'; NOT_PROVEN = '未證實' }
+  $sb = New-Object System.Text.StringBuilder
+  [void]$sb.AppendLine(('觀察時間：{0}（唯讀呈現，不裁決部署結果）' -f $d.observed_at))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 目前交易 =====')
+  $txId = '—'; if ($t.id) { $txId = $t.id }
+  [void]$sb.AppendLine(('交易：{0}' -f $txId))
+  [void]$sb.AppendLine(('狀態：{0}    revision {1}    fence {2}' -f $t.status, $t.revision, $t.fence))
+  [void]$sb.AppendLine(('租約存在：{0}    pending 存在：{1}    需要復原：{2}' -f (& $yes $t.lease_present), (& $yes $t.pending_present), (& $yes $t.recovery_required)))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 階段 =====')
+  foreach ($p in @($d.phases)) {
+    $n = $phaseName[[string]$p.id]; if (-not $n) { $n = [string]$p.id }
+    $s = $phaseText[[string]$p.status]; if (-not $s) { $s = [string]$p.status }
+    [void]$sb.AppendLine(('  {0,-6} {1}' -f $n, $s))
+  }
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 最後成功產品 =====')
+  $last = $d.last_successful_product
+  $lastId = '—'; if ($last.id) { $lastId = $last.id }
+  $receiptSha = $null; if ($last.receipt) { $receiptSha = $last.receipt.sha256 }
+  [void]$sb.AppendLine(('{0}    收據驗證：{1}    receipt {2}' -f $lastId, (& $yes $last.verified), (& $short $receiptSha)))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 部署 runner =====')
+  if ($runners.Count -eq 0) { [void]$sb.AppendLine('（沒有 runner 紀錄）') }
+  foreach ($r in $runners) {
+    $line = '  {0}  run {1}' -f $r.status, $r.run_id
+    if ($null -ne (Get-RsmProperty $r 'exit_code')) { $line += ('  exit {0}' -f $r.exit_code) }
+    $hb = Get-RsmProperty $r 'heartbeat'; if ($hb) { $line += ('  heartbeat {0}' -f $hb.at) }
+    $ec = Get-RsmProperty $r 'error_code'; if ($ec) { $line += ('  error {0}' -f $ec) }
+    [void]$sb.AppendLine($line)
+  }
+  [void]$sb.AppendLine('RUNNING 只代表 15 秒內有 hash 綁定的心跳，沒有探測程序是否存活；runner 結束（exit 0）不等於產品成功。')
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 阻擋 / 錯誤 =====')
+  if ($errors.Count -eq 0) { [void]$sb.AppendLine('（無）') }
+  foreach ($e in $errors) { [void]$sb.AppendLine('  ' + $e) }
+  [void]$sb.AppendLine(('Product drift：{0}' -f $d.product_drift))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 證據 =====')
+  foreach ($prop in $d.anchors.PSObject.Properties) {
+    $a = $prop.Value
+    $present = '缺'; if ($a.present) { $present = '有' }
+    $pathText = '—'; if ($a.path) { $pathText = $a.path }
+    [void]$sb.AppendLine(('  {0,-16} {1}  {2}  {3}' -f $prop.Name, $present, (& $short $a.sha256), $pathText))
+  }
+  return [pscustomobject]@{ Level = $level; Headline = $head; Running = $running; Text = $sb.ToString() }
+}
+
 Export-ModuleMember -Function *-Rsm*

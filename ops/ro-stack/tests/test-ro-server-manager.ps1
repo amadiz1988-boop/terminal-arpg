@@ -208,6 +208,39 @@ try {
   $phText = ($view.Placeholders | ForEach-Object { '{0}={1}' -f $_.Label, $_.Text }) -join ';'
   Check 'M3 placeholders honest, no fake PASS' ($phText -match 'Prometheus=\[Not installed\]' -and $phText -match 'Crash Dumps=\[Unavailable until G8L-31\]' -and $phText -notmatch 'PASS')
   Check 'M4 AUTO_RECOVERY OFF' ($view.AutoRecovery -eq 'OFF')
+
+  # N. Deployment monitor tab (read-only presentation of the G104 read model)
+  $base = [pscustomobject]@{ schema_version = 'krm-deployment-monitor-v1'; observed_at = '2026-10-03T00:00:00Z'; product_drift = 'CLOSED'; product_success = $true; errors = @(); runners = @()
+    transaction = [pscustomobject]@{ id = 'TX1'; status = 'FINALIZED'; revision = 3; fence = 17; lease_present = $false; pending_present = $false; recovery_required = $false }
+    phases = @([pscustomobject]@{ id = 'admission'; status = 'RECEIPT_BOUND_COMPLETE' })
+    last_successful_product = [pscustomobject]@{ id = 'TX1'; verified = $true; receipt = [pscustomobject]@{ sha256 = ('A' * 64) } }
+    anchors = [pscustomobject]@{ state = [pscustomobject]@{ path = '.local/x.json'; present = $true; sha256 = ('B' * 64) } } }
+  function New-DeployResult($mutate) { $j = $base | ConvertTo-Json -Depth 8 | ConvertFrom-Json; if ($mutate) { & $mutate $j }; [pscustomobject]@{ Ok = $true; Data = $j; Error = $null } }
+  $v = ConvertTo-RsmDeploymentView (New-DeployResult $null)
+  Check 'N1 normal finalized product = IDLE' ($v.Level -eq 'IDLE' -and $v.Text -match '收據驗證：是')
+  $v = ConvertTo-RsmDeploymentView (New-DeployResult { param($j) $j.runners = @([pscustomobject]@{ status = 'RUNNING'; run_id = 'r1'; heartbeat = [pscustomobject]@{ at = 't' } }) })
+  Check 'N2 running runner shown without liveness claim' ($v.Level -eq 'RUNNING' -and $v.Text -match '沒有探測程序是否存活')
+  $v = ConvertTo-RsmDeploymentView (New-DeployResult { param($j) $j.errors = @('JOURNAL_UNVERIFIED'); $j.transaction.status = 'UNKNOWN'; $j.product_success = $false })
+  Check 'N3 read-model errors = UNKNOWN with blocker listed' ($v.Level -eq 'UNKNOWN' -and $v.Text -match 'JOURNAL_UNVERIFIED')
+  $v = ConvertTo-RsmDeploymentView (New-DeployResult { param($j) $j.transaction.recovery_required = $true })
+  Check 'N4 recovery_required = ATTENTION' ($v.Level -eq 'ATTENTION')
+  $v = ConvertTo-RsmDeploymentView (New-DeployResult { param($j) $j.transaction.status = 'APPLIED'; $j.transaction.lease_present = $true })
+  Check 'N5 open transaction = ACTIVE' ($v.Level -eq 'ACTIVE')
+  $v = ConvertTo-RsmDeploymentView (New-DeployResult { param($j) $j.runners = @([pscustomobject]@{ status = 'EXITED'; run_id = 'r1'; exit_code = 0 }); $j.product_success = $false; $j.last_successful_product.verified = $false })
+  Check 'N6 runner exit 0 without product success is not reported as success' ($v.Level -eq 'UNKNOWN')
+  $res = Get-RsmDeploymentMonitor -Config $cfg -BridgePath (Join-Path $fixture 'missing.mjs')
+  Check 'N7 missing bridge = UNKNOWN read failure' (-not $res.Ok -and (ConvertTo-RsmDeploymentView $res).Level -eq 'UNKNOWN')
+  $bad = Join-Path $fixture 'bad.mjs'; Set-Content -LiteralPath $bad -Value "process.stdout.write('not json')"
+  $res = Get-RsmDeploymentMonitor -Config $cfg -BridgePath $bad
+  Check 'N8 non-JSON bridge output = error' (-not $res.Ok -and $res.Error -eq 'OUTPUT_NOT_JSON')
+  $slow = Join-Path $fixture 'slow.mjs'; Set-Content -LiteralPath $slow -Value 'setTimeout(() => {}, 10000)'
+  $res = Get-RsmDeploymentMonitor -Config $cfg -BridgePath $slow -TimeoutSec 1
+  Check 'N9 hung reader times out as error' (-not $res.Ok -and $res.Error -match 'TIMEOUT')
+  $before = @(Get-ChildItem -LiteralPath $runtime -Recurse -File | ForEach-Object { '{0}={1}' -f $_.FullName, (Get-FileHash -LiteralPath $_.FullName).Hash })
+  $res = Get-RsmDeploymentMonitor -Config $cfg -RunnerRoot (Join-Path $fixture 'no-runs')
+  $after = @(Get-ChildItem -LiteralPath $runtime -Recurse -File | ForEach-Object { '{0}={1}' -f $_.FullName, (Get-FileHash -LiteralPath $_.FullName).Hash })
+  Check 'N10 real G104 read model on incomplete fixture = UNKNOWN' ($res.Ok -and $res.Data.transaction.status -eq 'UNKNOWN' -and (@($res.Data.errors) -contains 'REQUIRED_DEPLOYMENT_EVIDENCE_ABSENT') -and (ConvertTo-RsmDeploymentView $res).Level -eq 'UNKNOWN')
+  Check 'N11 read model writes nothing' ((Compare-Object $before $after).Count -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $fixture 'no-runs')))
 } finally {
   Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
   if (Test-Path -LiteralPath $fixture) { Write-Host ('FIXTURE_CLEANUP_FAILED {0}' -f $fixture) }

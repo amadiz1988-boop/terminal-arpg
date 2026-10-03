@@ -17,13 +17,14 @@
     RoServerManager.ps1 -Headless -Action Health
     RoServerManager.ps1 -Headless -Action Monitoring [-Json]
     RoServerManager.ps1 -Headless -Action RecentErrors
+    RoServerManager.ps1 -Headless -Action Deployment [-Json]   （唯讀部署監控，G104 read model）
     RoServerManager.ps1 -Headless -Action StartAll|StopAll|RestartAll [-DryRun]
 #>
 [CmdletBinding()]
 param(
   [string]$ProductionRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack',
   [switch]$Headless,
-  [ValidateSet('Status', 'Health', 'Monitoring', 'StartAll', 'StopAll', 'RestartAll', 'RecentErrors')]
+  [ValidateSet('Status', 'Health', 'Monitoring', 'Deployment', 'StartAll', 'StopAll', 'RestartAll', 'RecentErrors')]
   [string]$Action = 'Status',
   [switch]$DryRun,
   [switch]$Json
@@ -62,6 +63,18 @@ if ($Headless) {
       Write-Host ('HTTP {0} = {1} {2}' -f $view.Http.Url, $view.Http.State, $view.Http.Detail)
       foreach ($p in $view.Placeholders) { Write-Host ('{0} = {1}' -f $p.Label, $p.Text) }
       Write-Host ('AUTO_RECOVERY = {0}' -f $view.AutoRecovery)
+      exit 0
+    }
+    'Deployment' {
+      $res = Get-RsmDeploymentMonitor -Config $config
+      if ($Json) {
+        if ($res.Ok) { $res.Data | ConvertTo-Json -Depth 12 } else { [ordered]@{ ok = $false; error = $res.Error } | ConvertTo-Json }
+        exit 0
+      }
+      $view = ConvertTo-RsmDeploymentView $res
+      Write-Host ('DEPLOYMENT = {0}' -f $view.Level)
+      Write-Host $view.Headline
+      Write-Host $view.Text
       exit 0
     }
     'Health' { $h = Invoke-RsmHealth -Config $config; if ($h.Overall -eq 'HEALTHY') { exit 0 } else { exit 1 } }
@@ -171,6 +184,7 @@ $tabOverview = New-Tab 'A. 總覽' 'TabOverview'
 $tabControl = New-Tab 'B. 控制' 'TabControl'
 $tabMonitor = New-Tab 'C. 監控' 'TabMonitoring'
 $tabEvents = New-Tab 'D. 事件' 'TabEvents'
+$tabDeploy = New-Tab 'E. 部署監控' 'TabDeployment'
 
 # ---- A. Overview
 $componentKeys = @('mariadb', 'login', 'char', 'map', 'dashboard', 'openkore')
@@ -270,12 +284,38 @@ $eventsLayout.Controls.Add($eventButtons)
 $eventsLayout.Controls.Add($eventsBox)
 $tabEvents.Controls.Add($eventsLayout)
 
+# ---- E. Deployment monitor (read-only, G104 read model)
+$deployLayout = New-Object System.Windows.Forms.TableLayoutPanel
+$deployLayout.Dock = 'Fill'; $deployLayout.ColumnCount = 1; $deployLayout.RowCount = 3
+[void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('AutoSize')))
+[void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('AutoSize')))
+[void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
+$deployHeadline = New-Object System.Windows.Forms.Label
+$deployHeadline.Name = 'DeployHeadline'; $deployHeadline.Font = $fontBanner; $deployHeadline.AutoSize = $false; $deployHeadline.Dock = 'Fill'
+$deployHeadline.Height = 44; $deployHeadline.Padding = New-Object System.Windows.Forms.Padding(10, 8, 10, 6)
+$deployHeadline.BackColor = $C.Panel; $deployHeadline.Text = '切換到此分頁時讀取部署狀態…'
+$deployBar = New-Object System.Windows.Forms.FlowLayoutPanel
+$deployBar.AutoSize = $true; $deployBar.Dock = 'Fill'; $deployBar.Margin = New-Object System.Windows.Forms.Padding(0, 8, 0, 8)
+$btnDeployRefresh = New-Object System.Windows.Forms.Button
+$btnDeployRefresh.Text = '重新讀取部署狀態'; $btnDeployRefresh.Name = 'BtnDeployRefresh'; $btnDeployRefresh.Size = New-Object System.Drawing.Size(190, 46); $btnDeployRefresh.Font = $fontBold
+$btnDeployRefresh.FlatStyle = 'Flat'; $btnDeployRefresh.BackColor = $C.Button; $btnDeployRefresh.ForeColor = $C.Text
+$deployNote = New-Label '唯讀：資料來自 G104 部署 read model，每 15 秒更新一次（只在此分頁開啟時）。畫面只呈現證據，不啟停、不改租約或交易；關閉視窗不影響部署 runner。' $null $C.Muted
+$deployNote.MaximumSize = New-Object System.Drawing.Size(720, 0)
+$deployBar.Controls.Add($btnDeployRefresh); $deployBar.Controls.Add($deployNote)
+$deployBox = New-ConsoleBox 'DeployDetail'
+$deployLayout.Controls.Add($deployHeadline)
+$deployLayout.Controls.Add($deployBar)
+$deployLayout.Controls.Add($deployBox)
+$tabDeploy.Controls.Add($deployLayout)
+
 $queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
 $script:Bundle = $null
 $script:Refresh = $null
 $script:Job = $null
 $script:JobName = ''
 $script:Tick = 0
+$script:DeployRefresh = $null
+$script:DeployTick = 0
 $isAdmin = Test-RsmIsAdmin
 
 function Add-LogLine([string]$line) {
@@ -325,6 +365,25 @@ switch ($Name) {
 function Start-StatusRefresh {
   if ($script:Refresh) { return }
   $script:Refresh = New-Worker $refreshScript @{ Root = $config.ProductionRoot }
+}
+
+$deployScript = @'
+param($Root)
+$cfg = Get-RsmConfig -ProductionRoot $Root
+$res = Get-RsmDeploymentMonitor -Config $cfg
+[pscustomobject]@{ View = (ConvertTo-RsmDeploymentView $res) }
+'@
+
+function Start-DeployRefresh {
+  if ($script:DeployRefresh) { return }
+  $script:DeployRefresh = New-Worker $deployScript @{ Root = $config.ProductionRoot }
+}
+
+function Show-Deployment($view) {
+  $deployHeadline.Text = $view.Headline
+  $deployHeadline.ForeColor = [System.Drawing.Color]::Black
+  $deployHeadline.BackColor = switch ($view.Level) { 'IDLE' { $C.Green } 'RUNNING' { $C.Yellow } 'ACTIVE' { $C.Yellow } 'ATTENTION' { $C.Red } default { $C.Gray } }
+  $deployBox.Text = $view.Text
 }
 
 function Set-ButtonEnabled($b, [bool]$enabled) {
@@ -459,6 +518,16 @@ $timer.Add_Tick({
       Start-StatusRefresh
       Show-Events
     }
+    if ($script:DeployRefresh -and $script:DeployRefresh.Handle.IsCompleted) {
+      $res = Close-Worker $script:DeployRefresh
+      $script:DeployRefresh = $null
+      if ($res -and @($res).Count -gt 0) { Show-Deployment (@($res)[-1]).View }
+      else { Show-Deployment ([pscustomobject]@{ Level = 'UNKNOWN'; Headline = 'UNKNOWN：背景讀取沒有回傳資料'; Text = '背景讀取沒有回傳資料，畫面不推測部署狀態。' }) }
+    }
+    if ($tabs.SelectedTab -eq $tabDeploy) {
+      $script:DeployTick++
+      if ($script:DeployTick -ge 60) { $script:DeployTick = 0; Start-DeployRefresh }
+    }
     $script:Tick++
     if ($script:Tick -ge 12) { $script:Tick = 0; Start-StatusRefresh }
   })
@@ -480,6 +549,8 @@ $btnOpen.Add_Click({
     Start-Process $url
   })
 $btnEventsReload.Add_Click({ Show-Events })
+$btnDeployRefresh.Add_Click({ Start-DeployRefresh })
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDeploy) { $script:DeployTick = 0; Start-DeployRefresh } })
 $btnErrors.Add_Click({
     $text = Format-RsmRecentErrors (Get-RsmRecentErrors -Config $config -Lines 80)
     $f = New-Object System.Windows.Forms.Form

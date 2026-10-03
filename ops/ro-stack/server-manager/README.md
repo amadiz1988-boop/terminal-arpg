@@ -48,11 +48,23 @@ powershell -ExecutionPolicy Bypass -File ops\ro-stack\server-manager\Install-RoS
 目前監控來源是 Basic Windows（程序、port、本機 HTTP）。G8L-31 部署後，「C. 監控」改由
 G8L-31 / Prometheus 提供數據，控制按鈕不變。
 
+## 部署監控（E 分頁）
+
+「E. 部署監控」唯讀顯示目前部署交易、各階段、最後成功產品、部署 runner、阻擋與錯誤，以及證據檔的 hash。
+資料來自 G104 的 `ops/ro-stack/dashboard/deployment-status-read-model.mjs`（來源 commit `2ed51e7b`，內容未修改），
+由 `deployment-monitor.mjs` 在背景以隱藏的 node 讀取，只在此分頁開啟時每 15 秒更新一次。
+
+- 畫面只呈現證據，不啟停、不改租約、journal 或 fence，也不判定部署成功。
+- 讀不到或證據不一致時顯示 UNKNOWN。
+- runner 顯示 RUNNING 只代表 15 秒內有心跳；runner 結束（exit 0）不等於產品成功。
+- 關閉視窗不會停止部署 runner。
+
 ## 無介面指令
 
 ```powershell
 RoServerManager.ps1 -Headless -Action Status [-Json]
 RoServerManager.ps1 -Headless -Action Health
 RoServerManager.ps1 -Headless -Action Monitoring
+RoServerManager.ps1 -Headless -Action Deployment [-Json]
 RoServerManager.ps1 -Headless -Action StartAll -DryRun
 ```
