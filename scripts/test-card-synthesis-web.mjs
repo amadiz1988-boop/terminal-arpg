@@ -258,11 +258,35 @@ t('readback rejects altered catalog upgrade/cost and missing duplicate output co
   const post = cardSynthesisSnapshot(base({zeny: 800000, gen: 8, rev: 41, inv: [row(9, 8, doubled.results[0].itemId, 1)]}));
   assert.equal(cardSynthesisReadbackReady(post, doubled, {...pending, batchCount: 2, inputs: doubled.inputs}), false);
 });
-t('G108 UI keeps NORMAL-only bulk, one confirmation, per-result upgrade display', () => {
+t('G108 UI keeps NORMAL-only convenience and reveals confirmed receipt results', () => {
+  // Source integration checks; accepted G106 Browser evidence covers the actual presentation.
   const ui = readFileSync(file('ops/ro-stack/dashboard/card-synthesis-ui.mjs'), 'utf8');
-  assert.match(ui, /bulk.hidden = !p\?\.batch/); assert.match(ui, /一鍵放入全部一階卡/);
-  assert.match(ui, /detail.results.map/); assert.match(ui, /res.upgraded/);
-  assert.doesNotMatch(ui, /CardSynthesisReveal|warmArt|自動放入|create\('button', 'card-synthesis-most'/);
+  const reveal = readFileSync(file('ops/ro-stack/dashboard/card-synthesis-reveal.mjs'), 'utf8');
+  assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].batch), [true, false, false]);
+  assert.match(ui, /rowA\.hidden = !p\?\.batch/);
+  assert.match(ui, /autofill\.disabled = most\.disabled = busy \|\| !p\?\.batch/);
+  assert.match(ui, /const maxBatch = \(\) => pool\(\)\?\.batch \? MAX_BATCH_GROUPS : 1/);
+  const confirmation = ui.slice(ui.indexOf('  const confirmDialog ='), ui.indexOf('  const infoText ='));
+  assert.match(confirmation, /form\.addEventListener\('submit',/);
+  assert.match(confirmation, /controller\.select\(poolName, lines\(\), snapshot\.services\[0\], batch\)/);
+  assert.match(confirmation, /void controller\.submit\(\)/);
+  assert.doesNotMatch(confirmation, /new CardSynthesisReveal|reveal\.land/);
+  const render = ui.slice(ui.indexOf('  scene.render ='), ui.indexOf('  const check ='));
+  const confirmed = render.match(/if \(state === 'CONFIRMED' && detail\) \{([\s\S]*?)\} else if \(state === 'REJECTED'\)/)?.[1];
+  assert.ok(confirmed, 'success presentation requires the confirmed receipt branch');
+  assert.match(confirmed, /if \(revealed !== detail\.commandId\)/);
+  assert.match(confirmed, /revealed = detail\.commandId/);
+  assert.match(confirmed, /new CardSynthesisReveal\(\{host: scene, catalog: catalogOf\(snapshot\), sourcePool: detail\.pool/);
+  assert.match(confirmed, /lanes: detail\.batchCount/);
+  assert.match(confirmed, /reveal\.land\(detail\.results\)/);
+  assert.equal((ui.match(/new CardSynthesisReveal/g) ?? []).length, 1);
+  assert.equal((ui.match(/reveal\.land\(/g) ?? []).length, 1);
+  assert.doesNotMatch(render.replace(confirmed, ''), /new CardSynthesisReveal|reveal\.land/);
+  assert.match(render, /if \(!currentCharacter\(\)\) \{[\s\S]*?paint\(\); return;/);
+  assert.match(render, /state === 'REJECTED'.*reveal\?\.fail/);
+  assert.match(render, /state === 'UNCERTAIN'.*reveal\?\.uncertain/);
+  assert.match(render, /\['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'\]/);
+  assert.match(reveal, /if \(res\.upgraded\)/);
 });
 t('Native JSON key ordering does not block upgrade readback', () => {
   assert.ok(cardSynthesisReadbackReady(after, {...receipt, upgrade: {chanceBasisPoints: 500, targetPool: 'MVP'}}, {...intent, charId: 9, accountId: 3}));
