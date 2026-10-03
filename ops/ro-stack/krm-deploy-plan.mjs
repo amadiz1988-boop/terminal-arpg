@@ -2,12 +2,14 @@
 // remedies or mark a Browser/product PASS. Real KRM stages remain authoritative.
 import path from 'node:path';
 import {existsSync as exists} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {preflightRelease,dataHash,safePath,same,compositePredecessor,validateReleaseData} from './krm-release-data.mjs';
 import {hash,read,sameHash,verifyLiveAmendment} from './krm-executor-contract.mjs';
 import {KRM} from './krm-release-identity.mjs';
 import {continuationDashboardOwnership} from './krm-post-reboot-reconciliation.mjs';
 import {FAILURE_CATALOG_VERSION,failureSignature} from './krm-deployment-failures.mjs';
 import {incrementalValidation} from './krm-accelerator-evidence.mjs';
+import {AUTHORITY_PATH,AUTHORITY_REF,TOOLING_REF,TOOL_ROOT,REPOSITORY,G104_MONITOR_SCOPE} from './krm-v2-authority.mjs';
 
 const sha=(s,n=64)=>typeof s==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(s);
 const paths=rows=>{
@@ -16,6 +18,36 @@ const paths=rows=>{
   return new Map(rows.map(r=>[r.path,r]));
 };
 const inventoryHash=rows=>dataHash(rows.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path)));
+const gitSource=(commit,file)=>{
+  const r=spawnSync('git',['show',commit+':'+file],{cwd:TOOL_ROOT,windowsHide:true,encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024});
+  if(r.error||r.status!==0)throw Error('PLAN_OAUTH_CAPABILITY_SOURCE');return r.stdout;
+};
+// Unknown capabilities retain the historical REQUIRED gate. Only the closed,
+// admitted monitor scope can prove absence; process.env is never authority.
+export function oauthBinding({release,planning,snapshot,readGit=gitSource}){
+  let proof=null;
+  try{
+    const ref=planning.canonical_authority,source=release.sources.web,exact=[...G104_MONITOR_SCOPE.product_paths].sort();
+    if(ref?.ref!==AUTHORITY_REF||!sha(ref.sha,40)||ref.sha!==snapshot.authority_sha||
+      !sha(source?.sha,40)||source.repository!==REPOSITORY||release.kind!=='WEB_ONLY')throw Error('UNKNOWN_CAPABILITY');
+    const a=JSON.parse(readGit(ref.sha,AUTHORITY_PATH)),entry=a.release_admissions?.[release.release_id];
+    if(a.schema_version!=='canonical-deployment-authority-v2'||a.status!=='ACTIVE'||a.repository!==REPOSITORY||a.tooling_ref!==TOOLING_REF||
+      entry?.status!=='ACTIVE'||entry.release_id!==release.release_id||entry.owner_task_id!==release.owner_task_id||
+      entry.product_version!==release.cutover.product_version||entry.workline_id!==G104_MONITOR_SCOPE.workline_id||!same(entry.product_scope,G104_MONITOR_SCOPE)||
+      !same(entry.sources?.web,source)||!same(entry.changed_paths?.slice().sort(),exact)||
+      !same(release.changes.map(r=>r.path).sort(),exact)||release.changes.some(r=>!['ADD','REPLACE'].includes(r.operation))||
+      !same(entry.mutation_scope,['WEB'])||!same(release.cutover.mutation_scope,['WEB']))throw Error('UNKNOWN_CAPABILITY');
+    const markers=/DISCORD_REDIRECT_URI|createDiscordOAuth|discord-oauth|\/auth\/discord\/callback/i;
+    for(const file of exact){const text=readGit(source.sha,file);if(typeof text!=='string'||markers.test(text))throw Error('OAUTH_OR_UNKNOWN_SOURCE');}
+    proof={authority_sha:ref.sha,source_sha:source.sha,capability:G104_MONITOR_SCOPE.capability,product_paths:exact};
+  }catch{} // An unproved absence requires OAuth evidence; it never waives the gate.
+  if(proof)return {applicable:false,result:'NOT_APPLICABLE',proof};
+  const o=planning.oauth;
+  if(!o||typeof o.config_path!=='string'||!sha(o.config_sha256)||!sameHash(hash(o.config_path),o.config_sha256)||
+    !/^https:\/\//.test(o.accepted_callback||'')||o.callback!==o.accepted_callback)throw Error('PLAN_OAUTH_BINDING');
+  const c=read(o.config_path);if(c.oauth_callback!==o.callback)throw Error('PLAN_OAUTH_CONFIG_READBACK');
+  return {applicable:true,result:'PASS',proof:null};
+}
 export function validationReuse({current,receipts=[],tests=[],contract_change=false,authority_semantic_change=false,certification=false,graph_complete=false}){
   if(current?.schema_version==='krm-validation-context-v2')return incrementalValidation({current,receipts,tests});
   const full=contract_change||authority_semantic_change||certification||!graph_complete;
@@ -35,6 +67,7 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
   if(planning?.mode==='TOOLING_CERTIFICATION')return certificationPlan({release,authority,snapshot,candidateRoot,executorSha256,planning});
   const errors=[],run=(transition,fn)=>{try{fn();}catch(e){errors.push({transition,error_code:e.message});}};
   let protectedPaths=[],conflicts=[],delta=[],stale=null,nextFence=null,reuse={REUSE:[],RERUN:[],FULL_REGRESSION_REQUIRED:true};
+  let oauth={applicable:true,result:'BLOCK',proof:null};
   const hardened=planning?.schema_version==='krm-deploy-planning-input-v2';
   run('RELEASE_DATA',()=>validateReleaseData(release));
   run('SEMANTIC_DELTA',()=>{
@@ -102,12 +135,7 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
     if(!s||!same(Object.keys(s).sort(),['observed_keys','required_keys'])||!Array.isArray(s.required_keys)||s.required_keys.length===0||
       !s.required_keys.every(k=>typeof k==='string'&&s.observed_keys?.includes(k)))throw Error('PLAN_SECRET_KEYS_REQUIRED');
   });
-  run('OAUTH_BINDING',()=>{
-    const o=planning.oauth;
-    if(!o||!sha(o.config_sha256)||!sameHash(hash(o.config_path),o.config_sha256)||
-      !/^https:\/\//.test(o.accepted_callback||'')||o.callback!==o.accepted_callback)throw Error('PLAN_OAUTH_BINDING');
-    const c=read(o.config_path);if(c.oauth_callback!==o.callback)throw Error('PLAN_OAUTH_CONFIG_READBACK');
-  });
+  run('OAUTH_BINDING',()=>{oauth=oauthBinding({release,planning,snapshot});});
   run('SCHEMA_MIGRATION',()=>{
     if(!same(planning.database,release.database)||snapshot.database_schema!==release.database.schema_before)throw Error('PLAN_SCHEMA_MIGRATION_CONTRACT');
   });
@@ -171,6 +199,7 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
     TESTS_REQUIRED:[...new Set([...reuse.RERUN,...errors.flatMap(e=>failureSignature(e.error_code).required_tests)])],TESTS_REUSABLE:reuse.REUSE,
     REUSE_TESTS:reuse.REUSE,RERUN_TESTS:reuse.RERUN,INVALIDATED_RECEIPTS:reuse.INVALIDATED_RECEIPTS??[],
     ROLLBACK_COVERAGE:errors.some(e=>e.transition==='ROLLBACK_COVERAGE')?'BLOCK':'PASS',
+    OAUTH_BINDING:oauth.result,OAUTH_APPLICABILITY:oauth.applicable?'REQUIRED':'NOT_APPLICABLE',OAUTH_CAPABILITY_BINDING:oauth.proof,
     CURRENT_PRODUCTION_BASE:planning?.current?.web_sha??null,CANDIDATE_BASE:planning?.base?.web_sha??null,
     OVERLAY_CHAIN:release.cutover.web_overlay_chain,CURRENT_CANONICAL_TOOLING:planning?.canonical_tooling??null,
     MATERIALIZATION_IDENTITY:planning?.materialization_identity?.execution_identity??'NOT_DECLARED_V1',

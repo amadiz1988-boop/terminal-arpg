@@ -1,6 +1,6 @@
 import {collectDeploymentState} from '../krm-live-state-collector.mjs';
 import {validationEvidence,profileValidation} from '../krm-accelerator-evidence.mjs';
-import {deployPlan,validationReuse} from '../krm-deploy-plan.mjs';
+import {deployPlan,validationReuse,oauthBinding} from '../krm-deploy-plan.mjs';
 import {FAILURE_CATALOG,FAILURE_CATALOG_VERSION,failureSignature} from '../krm-deployment-failures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealReleaseData,dataHash,bytesHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
 import {KRM} from '../krm-release-identity.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
-import {TOOLING_REF,REPOSITORY,validateContinuationAuthority,validateToolingAuthority} from '../krm-v2-authority.mjs';
+import {TOOLING_REF,AUTHORITY_REF,AUTHORITY_PATH,G104_MONITOR_SCOPE,REPOSITORY,validateContinuationAuthority,validateToolingAuthority} from '../krm-v2-authority.mjs';
 import {REBOOT_SCHEMA,REBOOT_AUTH_SCHEMA,REBOOT_POLICY_SCHEMA,REBOOT_ACTIONS,LIFECYCLE_SCHEMA,continuationDashboardOwnership} from '../krm-post-reboot-reconciliation.mjs';
 const root=fileURLToPath(new URL('../../..',import.meta.url)),oldSHA='e'.repeat(40),newSHA='f'.repeat(40);
 const tree=r=>fs.readdirSync(r,{withFileTypes:true}).flatMap(e=>e.isDirectory()?tree(at(r,e.name)):[[at(r,e.name),hash(at(r,e.name))]]);
@@ -851,6 +851,86 @@ test('G104 generic bridge/terminal interruption '+cut+' resumes with immutable h
   await assert.rejects(bridgeCut?f.reconcile:f.finish,/G104 interruption/);delete f.adapter.cut;
   if(bridgeCut)await f.reconcile();else await f.finish();
   assert.equal(read(bridge).classification,'HOST_REBOOT_IDENTITY_ONLY');assert.equal(f.counters.deploy,1);
+});
+
+const oauthAcceptedAuthoritySHA='12c12dd21a75f9475c5f3b309d16d2dbb3006f84';
+function oauthCapabilityFixture(t){
+  const git=(commit,file)=>{const r=spawnSync('git',['show',commit+':'+file],{cwd:root,encoding:'utf8',windowsHide:true});
+    assert.equal(r.status,0,r.stderr);return r.stdout;};
+  const authority=JSON.parse(git(oauthAcceptedAuthoritySHA,AUTHORITY_PATH));
+  const entry=Object.values(authority.release_admissions).find(r=>r.sources?.web.sha==='f4659c266266bb3d6055fc41446e8615510d8fac');
+  assert.deepEqual(entry.product_scope,G104_MONITOR_SCOPE);
+  const release={release_id:entry.release_id,owner_task_id:entry.owner_task_id,kind:'WEB_ONLY',sources:structuredClone(entry.sources),
+    cutover:{product_version:entry.product_version,mutation_scope:['WEB']},changes:entry.changed_paths.map((path,i)=>({path,operation:i===3?'ADD':'REPLACE'}))};
+  const planning={canonical_authority:{sha:oauthAcceptedAuthoritySHA,ref:AUTHORITY_REF},oauth:null},snapshot={authority_sha:oauthAcceptedAuthoritySHA};
+  const sources=new Map(entry.changed_paths.map(file=>[file,git(entry.sources.web.sha,file)]));
+  const stage=fs.mkdtempSync(path.join(os.tmpdir(),'g104-oauth-gate-'));
+  assert.ok(path.resolve(stage).startsWith(path.resolve(os.tmpdir())+path.sep));
+  t.after(()=>fs.rmSync(stage,{recursive:true,force:true}));
+  const config=path.join(stage,'oauth-evidence.json');fs.writeFileSync(config,JSON.stringify({oauth_callback:'https://fixture.invalid/callback'}));
+  const evidence=()=>({config_path:config,config_sha256:hash(config),callback:'https://fixture.invalid/callback',accepted_callback:'https://fixture.invalid/callback'});
+  const readGit=(commit,file)=>{if(commit===planning.canonical_authority.sha&&file===AUTHORITY_PATH)return JSON.stringify(authority);
+    assert.equal(commit,release.sources.web.sha);assert.ok(sources.has(file));return sources.get(file);};
+  const enable=()=>{entry.product_scope={...entry.product_scope,capability:'DISCORD_OAUTH'};planning.oauth=evidence();};
+  return {authority,entry,release,planning,snapshot,sources,stage,config,evidence,enable,
+    verify:()=>oauthBinding({release,planning,snapshot,readGit})};
+}
+test('G104 OAuth A exact admitted current Product source has no OAuth and needs no invented evidence',t=>{
+  const f=oauthCapabilityFixture(t),before=tree(f.stage);
+  // Real immutable admission and Product Git blobs, not a runtime/environment assertion.
+  const result=oauthBinding({release:f.release,planning:f.planning,snapshot:f.snapshot});
+  assert.equal(result.result,'NOT_APPLICABLE');assert.equal(result.applicable,false);
+  assert.equal(result.proof.source_sha,'f4659c266266bb3d6055fc41446e8615510d8fac');
+  assert.deepEqual(result.proof.product_paths,[...G104_MONITOR_SCOPE.product_paths].sort());assert.equal(f.planning.oauth,null);
+  assert.deepEqual(tree(f.stage),before);
+});
+test('G104 OAuth B admitted OAuth capability requires exact evidence',t=>{
+  const f=oauthCapabilityFixture(t);f.enable();assert.deepEqual(f.verify(),{applicable:true,result:'PASS',proof:null});
+});
+test('G104 OAuth C admitted OAuth capability with missing evidence blocks',t=>{
+  const f=oauthCapabilityFixture(t);f.enable();f.planning.oauth=null;assert.throws(f.verify,/PLAN_OAUTH_BINDING/);
+});
+test('G104 OAuth D config SHA mismatch blocks',t=>{
+  const f=oauthCapabilityFixture(t);f.enable();f.planning.oauth.config_sha256='0'.repeat(64);assert.throws(f.verify,/PLAN_OAUTH_BINDING/);
+});
+test('G104 OAuth E callback mismatch blocks',t=>{
+  const f=oauthCapabilityFixture(t);f.enable();f.planning.oauth.callback='https://fixture.invalid/other';assert.throws(f.verify,/PLAN_OAUTH_BINDING/);
+});
+test('G104 OAuth F accepted callback non-HTTPS blocks',t=>{
+  const f=oauthCapabilityFixture(t);f.enable();f.planning.oauth.accepted_callback=f.planning.oauth.callback='http://fixture.invalid/callback';assert.throws(f.verify,/PLAN_OAUTH_BINDING/);
+});
+test('G104 OAuth G DB secrets never substitute for OAuth evidence',t=>{
+  const f=oauthCapabilityFixture(t);f.enable();const secrets=path.join(f.stage,'secrets.json');fs.writeFileSync(secrets,JSON.stringify({databasePassword:'OFFLINE_SENTINEL'}));
+  f.planning.secret_presence={required_keys:['databasePassword'],observed_keys:['databasePassword']};f.planning.oauth=null;
+  assert.throws(f.verify,/PLAN_OAUTH_BINDING/);
+  f.planning.oauth={...f.evidence(),config_path:secrets,config_sha256:hash(secrets)};assert.throws(f.verify,/PLAN_OAUTH_CONFIG_READBACK/);
+});
+test('G104 OAuth callback JSON readback tampering blocks despite a rebound file hash',t=>{
+  const f=oauthCapabilityFixture(t);f.enable();fs.writeFileSync(f.config,JSON.stringify({oauth_callback:'https://fixture.invalid/tampered'}));
+  f.planning.oauth.config_sha256=hash(f.config);assert.throws(f.verify,/PLAN_OAUTH_CONFIG_READBACK/);
+});
+for(const marker of ['DISCORD_REDIRECT_URI','createDiscordOAuth','discord-oauth','/auth/discord/callback'])
+test('G104 OAuth future accepted monitor source marker requires OAuth: '+marker,t=>{
+  const f=oauthCapabilityFixture(t);f.release.sources.web.sha=f.entry.sources.web.sha='9'.repeat(40);
+  f.sources.set(G104_MONITOR_SCOPE.product_paths[0],'future accepted OAuth Product '+marker);
+  assert.throws(f.verify,/PLAN_OAUTH_BINDING/);f.planning.oauth=f.evidence();assert.equal(f.verify().applicable,true);
+});
+for(const [label,change] of [
+  ['authority SHA',f=>f.snapshot.authority_sha='0'.repeat(40)],['foreign admission owner',f=>f.entry.owner_task_id='foreign'],
+  ['foreign workline',f=>f.entry.workline_id='G8L-105'],
+  ['unadmitted release',f=>f.release.release_id='UNADMITTED'],['source mismatch',f=>f.entry.sources.web.ref='refs/heads/foreign'],
+  ['wildcard scope',f=>f.entry.product_scope.product_paths=['ops/ro-stack/*']],
+  ['fifth Product path',f=>f.release.changes.push({path:'ops/ro-stack/dashboard/fifth.js',operation:'ADD'})],
+  ['missing source',f=>f.sources.delete(G104_MONITOR_SCOPE.product_paths[0])]
+])test('G104 OAuth unproved no-OAuth applicability stays fail-closed: '+label,t=>{
+  const f=oauthCapabilityFixture(t);change(f);assert.throws(f.verify,/PLAN_OAUTH_BINDING/);
+});
+test('G104 OAuth applicability does not depend on one release ID or process environment',t=>{
+  const f=oauthCapabilityFixture(t);delete f.authority.release_admissions[f.release.release_id];
+  f.release.release_id=f.entry.release_id=f.entry.product_version=f.release.cutover.product_version='G104_MONITOR_ANOTHER_RELEASE';
+  f.authority.release_admissions[f.release.release_id]=f.entry;
+  f.planning.oauth_evidence={environment_present:true,DISCORD_REDIRECT_URI:'https://unaccepted.invalid/callback'};
+  assert.equal(f.verify().result,'NOT_APPLICABLE');
 });
 
 async function planFixture(t){
