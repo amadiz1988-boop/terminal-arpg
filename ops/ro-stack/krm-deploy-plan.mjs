@@ -3,7 +3,8 @@
 import path from 'node:path';
 import {existsSync as exists} from 'node:fs';
 import {preflightRelease,dataHash,safePath,same,compositePredecessor,validateReleaseData} from './krm-release-data.mjs';
-import {hash,read,sameHash} from './krm-executor-contract.mjs';
+import {hash,read,sameHash,verifyLiveAmendment} from './krm-executor-contract.mjs';
+import {KRM} from './krm-release-identity.mjs';
 import {continuationDashboardOwnership} from './krm-post-reboot-reconciliation.mjs';
 import {FAILURE_CATALOG_VERSION,failureSignature} from './krm-deployment-failures.mjs';
 import {incrementalValidation} from './krm-accelerator-evidence.mjs';
@@ -66,9 +67,27 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
   run('CANONICAL_PREFLIGHT',()=>preflightRelease({release,authority,snapshot,candidateRoot,executorSha256}));
   run('PREDECESSOR_OVERLAY_FENCE',()=>{
     nextFence=compositePredecessor(release.predecessor).next_fence;
-    const refs=planning.overlay_receipts;
-    if(!Array.isArray(refs)||!same(refs.map(({transaction_id,sha256})=>({transaction_id,final_receipt_sha256:sha256})),release.cutover.web_overlay_chain)||
-      !refs.every(r=>sameHash(hash(r.path),r.sha256)&&read(r.path).transaction_id===r.transaction_id))throw Error('PLAN_OVERLAY_BINDING');
+    const refs=planning.overlay_receipts,rows=release.cutover.web_overlay_chain;
+    const shape=(r,keys)=>r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).every(k=>keys.includes(k));
+    if(!Array.isArray(refs)||!Array.isArray(rows)||
+      !refs.every(r=>shape(r,['transaction_id','path','sha256'])&&typeof r.transaction_id==='string'&&typeof r.path==='string'&&sha(r.sha256))||
+      !rows.every(r=>shape(r,['transaction_id','final_receipt_sha256','live_amendment'])&&typeof r.transaction_id==='string'&&sha(r.final_receipt_sha256))||
+      new Set(rows.map(r=>r.transaction_id)).size!==rows.length||
+      !same(refs.map(({transaction_id,sha256})=>({transaction_id,final_receipt_sha256:sha256})),
+        rows.map(({transaction_id,final_receipt_sha256})=>({transaction_id,final_receipt_sha256}))))throw Error('PLAN_OVERLAY_BINDING');
+    const receipts=refs.map(r=>{
+      if(!sameHash(hash(r.path),r.sha256))throw Error('PLAN_OVERLAY_BINDING');
+      const receipt=read(r.path);if(receipt.transaction_id!==r.transaction_id)throw Error('PLAN_OVERLAY_BINDING');
+      return receipt;
+    });
+    for(const [i,row] of rows.entries()){
+      const amendment=row.live_amendment,pinned=KRM.rollover?.predecessor?.web_overlays?.find(r=>r.transaction_id===row.transaction_id);
+      if(amendment!==undefined)verifyLiveAmendment(amendment,receipts[i].files||[],
+        i===rows.length-1||receipts[i+1]?.consumed_failed_evidence?.length>0,row.transaction_id);
+      // Use the existing authoritative amendment bytes. A symmetric identity
+      // projection must not authorize omitted, altered or caller-added metadata.
+      if(!same(amendment??null,pinned?.live_amendment??null))throw Error('KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');
+    }
   });
   run('ROLLBACK_COVERAGE',()=>{
     if(dataHash(release.changes.map(({path,before_sha256})=>({path,before_sha256})))!==release.cutover.rollback.preimages_sha256)

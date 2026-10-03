@@ -19,6 +19,7 @@ import {executeG95,verifyRebootDashboardOwnership} from '../krm-web-only-executo
 import {STATE,at,hash,read,writeNew,reference} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealReleaseData,dataHash,bytesHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
+import {KRM} from '../krm-release-identity.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
 import {TOOLING_REF,REPOSITORY,validateContinuationAuthority,validateToolingAuthority} from '../krm-v2-authority.mjs';
 import {REBOOT_SCHEMA,REBOOT_AUTH_SCHEMA,REBOOT_POLICY_SCHEMA,REBOOT_ACTIONS,LIFECYCLE_SCHEMA,continuationDashboardOwnership} from '../krm-post-reboot-reconciliation.mjs';
@@ -854,9 +855,12 @@ test('G104 generic bridge/terminal interruption '+cut+' resumes with immutable h
 
 async function planFixture(t){
   const f=await fixture(t),webSHA='b'.repeat(40),final=at(f.stage,'plan-finalized.json');
-  f.write(f.stage,'plan-finalized.json',{result:'PROMOTED',transaction_id:f.m.release_data.predecessor.product.deploy_id,web_git_sha:webSHA});
-  const d=structuredClone(f.m.release_data);d.predecessor.product.receipt_sha256=hash(final);f.m.release_data=sealReleaseData(d);cutoverFixture(f);
-  const snap=f.snapshot();snap.product=f.m.release_data.predecessor.product;
+  // This sentinel is a legacy no-amendment product, not the pinned live login
+  // overlay. Do not borrow its real transaction identity for unrelated bytes.
+  const d=structuredClone(f.m.release_data);d.predecessor.product.deploy_id='PLAN_LEGACY_FINALIZED';
+  f.write(f.stage,'plan-finalized.json',{result:'PROMOTED',transaction_id:d.predecessor.product.deploy_id,web_git_sha:webSHA});
+  d.predecessor.product.receipt_sha256=hash(final);f.m.release_data=sealReleaseData(d);cutoverFixture(f);
+  const snap=f.snapshot();snap.product=f.m.release_data.predecessor.product;snap.state={...snap.state,current_deploy_id:snap.product.deploy_id};
   const inventory=f.b.baseline.map(({path,sha256,source_class})=>({path,sha256,source_class}));
   const dash=ownershipCase(t,{job:true});
   const db=at(f.stage,'plan-db.exe');fs.writeFileSync(db,'offline accepted db');
@@ -886,6 +890,88 @@ async function planFixture(t){
   return {...f,planning,plan:()=>deployPlan({release:f.m.release_data,authority:f.args.releaseAuthority,snapshot:snap,
     candidateRoot:f.stage,executorSha256:fixedExecutorIdentity(root).sha256,planning}),planSnapshot:snap};
 }
+
+function rebindOverlayPlan(f,d){
+  f.m.release_data=sealReleaseData(d);f.args.releaseAuthority.manifest_digest=f.m.release_data.digest;
+  f.planSnapshot.product=f.m.release_data.predecessor.product;
+}
+async function amendmentPlanFixture(t){
+  const f=await planFixture(t),pinned=KRM.rollover.predecessor.web_overlays.find(r=>r.live_amendment);
+  const ref=f.planning.current.final_receipt,final=read(ref.path);
+  // The canonical amendment is followed by an overlay which consumed a failed
+  // fence, matching the existing composite verifier's amendment-position rule.
+  f.write(f.stage,path.basename(ref.path),{...final,consumed_failed_evidence:[{path:'fixture-failed-receipt.json',sha256:'e'.repeat(64)}]});
+  ref.sha256=hash(ref.path);f.planning.overlay_receipts[0].sha256=ref.sha256;
+  const first=at(f.stage,'plan-amendment-receipt.json');
+  f.write(f.stage,path.basename(first),{transaction_id:pinned.transaction_id,result:'PROMOTED',
+    files:pinned.live_amendment.files.map(r=>({path:r.path,sha256:r.receipt_sha256}))});
+  const d=structuredClone(f.m.release_data);d.predecessor.product.receipt_sha256=ref.sha256;
+  d.cutover.web_overlay_chain[0].final_receipt_sha256=ref.sha256;
+  d.cutover.web_overlay_chain.unshift({transaction_id:pinned.transaction_id,final_receipt_sha256:hash(first),
+    live_amendment:structuredClone(pinned.live_amendment)});
+  f.planning.overlay_receipts.unshift({transaction_id:pinned.transaction_id,path:first,sha256:hash(first)});
+  rebindOverlayPlan(f,d);return f;
+}
+test('G104 overlay binding legitimate inherited canonical amendment passes without mutation',async t=>{
+  const f=await amendmentPlanFixture(t),before=[...tree(f.root),...tree(f.stage)],predecessor=structuredClone(f.m.release_data.predecessor);
+  const plan=f.plan();assert.equal(plan.result,'PASS',JSON.stringify(plan.errors));
+  assert.deepEqual(f.plan(),plan);assert.deepEqual([...tree(f.root),...tree(f.stage)],before);
+  assert.deepEqual(f.m.release_data.predecessor,predecessor);assert.equal(plan.next_fence,predecessor.transaction.fence+1);
+  assert.deepEqual(plan.OVERLAY_CHAIN,f.m.release_data.cutover.web_overlay_chain);
+  assert.equal(plan.production_touched,false);assert.equal(plan.lease_acquired,false);
+});
+for(const [name,mutate] of [
+  ['transaction identity',f=>f.planning.overlay_receipts[0].transaction_id='WRONG_TRANSACTION'],
+  ['receipt hash projection',f=>f.planning.overlay_receipts[0].sha256='0'.repeat(64)],
+  ['receipt bytes',f=>fs.appendFileSync(f.planning.overlay_receipts[0].path,' ')],
+  ['row reorder',f=>f.planning.overlay_receipts.reverse()],
+  ['unexpected release field',f=>{const d=structuredClone(f.m.release_data);d.cutover.web_overlay_chain[0].arbitrary=true;rebindOverlayPlan(f,d);}],
+  ['unexpected planning field',f=>f.planning.overlay_receipts[0].arbitrary=true],
+  ['duplicate identity',f=>{const d=structuredClone(f.m.release_data);d.cutover.web_overlay_chain.push(d.cutover.web_overlay_chain[0]);f.planning.overlay_receipts.push(f.planning.overlay_receipts[0]);rebindOverlayPlan(f,d);}]
+])test('G104 overlay binding rejects '+name,async t=>{
+  const f=await amendmentPlanFixture(t);mutate(f);const plan=f.plan();
+  assert.equal(plan.result,'BLOCK');assert.equal(plan.FIRST_BROKEN_TRANSITION,'PREDECESSOR_OVERLAY_FENCE');
+  assert.equal(plan.errors[0].error_code,'PLAN_OVERLAY_BINDING');
+});
+for(const [name,mutate] of [
+  ['malformed amendment',d=>d.cutover.web_overlay_chain[0].live_amendment.schema_version='INVALID'],
+  ['wrong amendment owner',d=>d.cutover.web_overlay_chain[0].live_amendment.overlay_transaction_id='FOREIGN'],
+  ['null amendment',d=>d.cutover.web_overlay_chain[0].live_amendment=null]
+])test('G104 overlay binding rejects '+name+' at existing amendment validator',async t=>{
+  const f=await amendmentPlanFixture(t),d=structuredClone(f.m.release_data);mutate(d);rebindOverlayPlan(f,d);
+  const plan=f.plan();assert.equal(plan.result,'BLOCK');assert.equal(plan.errors[0].error_code,'KRM_WEB_OVERLAY_AMENDMENT_INVALID');
+});
+for(const [name,mutate] of [
+  ['tampered amendment',d=>d.cutover.web_overlay_chain[0].live_amendment.live_canonical_sha='0'.repeat(40)],
+  ['missing pinned amendment',d=>delete d.cutover.web_overlay_chain[0].live_amendment],
+  ['unexpected amendment field',d=>d.cutover.web_overlay_chain[0].live_amendment.arbitrary=true]
+])test('G104 overlay binding rejects '+name+' at authoritative binding',async t=>{
+  const f=await amendmentPlanFixture(t),d=structuredClone(f.m.release_data);mutate(d);rebindOverlayPlan(f,d);
+  const plan=f.plan();assert.equal(plan.result,'BLOCK');assert.equal(plan.errors[0].error_code,'KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');
+});
+test('G104 overlay binding rejects an amendment on an unauthorized chain position',async t=>{
+  const f=await amendmentPlanFixture(t),ref=f.planning.current.final_receipt,receipt=read(ref.path);
+  receipt.consumed_failed_evidence=[];f.write(f.stage,path.basename(ref.path),receipt);ref.sha256=hash(ref.path);
+  f.planning.overlay_receipts[1].sha256=ref.sha256;const d=structuredClone(f.m.release_data);
+  d.predecessor.product.receipt_sha256=ref.sha256;d.cutover.web_overlay_chain[1].final_receipt_sha256=ref.sha256;rebindOverlayPlan(f,d);
+  const plan=f.plan();assert.equal(plan.result,'BLOCK');assert.equal(plan.errors[0].error_code,'KRM_WEB_OVERLAY_AMENDMENT_INVALID');
+});
+test('G104 overlay binding preserves legacy no-amendment contract',async t=>{
+  const f=await planFixture(t),before=structuredClone(f.m.release_data),plan=f.plan();
+  assert.equal(plan.result,'PASS',JSON.stringify(plan.errors));assert.deepEqual(f.m.release_data,before);
+});
+test('G104 overlay binding preserves composite finalized fence17 to next18',async t=>{
+  const f=await amendmentPlanFixture(t),d=structuredClone(f.m.release_data);
+  d.predecessor.product.fence=17;d.predecessor.transaction={transaction_id:d.predecessor.product.deploy_id,
+    fence:17,revision:3,status:'FINALIZED',receipt_sha256:d.predecessor.product.receipt_sha256};
+  rebindOverlayPlan(f,d);f.planSnapshot.transaction=d.predecessor.transaction;f.planSnapshot.state.fencing_generation=17;
+  const plan=f.plan();assert.equal(plan.result,'PASS',JSON.stringify(plan.errors));assert.equal(plan.next_fence,18);
+  assert.equal(f.planSnapshot.lease,null);assert.equal(f.planSnapshot.pending,null);
+});
+test('G104 overlay binding cannot bypass a stale composite predecessor fence',async t=>{
+  const f=await amendmentPlanFixture(t);f.planSnapshot.transaction={...f.planSnapshot.transaction,fence:14};
+  const plan=f.plan();assert.equal(plan.result,'BLOCK');assert.equal(plan.errors[0].error_code,'V2_STALE_PREDECESSOR');
+});
 
 test('G104 H exact four-path monitor compiles under candidate admission to deterministic offline DEPLOY_PLAN',async t=>{
   const {G104_MONITOR_SCOPE,validateToolingAuthority,TOOLING_REF,REPOSITORY}=await import('../krm-v2-authority.mjs');
