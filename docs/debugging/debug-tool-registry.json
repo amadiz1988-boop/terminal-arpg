@@ -22,6 +22,24 @@
   ],
   "tools": [
     {
+      "id": "pc9-backup-engine-v1",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/config/backup/backup-runner.mjs",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "backup-plan-admission",
+        "backup-replica-file-fixture"
+      ],
+      "command": "node ops/server-reliability/config/backup/backup-runner.mjs --plan <protected-plan.json>",
+      "test": "GI_BACKUP_FIXTURE_ROOT=<exactcapacityapprovedroot> node --test ops/server-reliability/test-backup-runner.mjs",
+      "limits": "Source prototype only, pinned source dc939888e3c51a31654e4aeae1448995216b1852. Default dry-run; native admission retains unconditional EXECUTION_PACKAGE_PC_REVIEW_REQUIRED lock after dependency/capacity checks. FILE_FIXTURE_ONLY uses simulated SQL and repository bytes; retained 15 unique fixture cases PASS, not rerun for registration. Known GPG selection defect and three FAIL attempts remain NOT_VERIFIED. Actual dump, restic encryption/check and database restore NOT_RUN; restore receipt remains NOT_VERIFIED. No scheduler or prune. SOURCE_DIAGNOSTIC_REGISTRATION does not establish functional readiness or Production acceptance.",
+      "gapIds": [
+        "GAP-PC9-BACKUP-ENGINE-SOURCE"
+      ]
+    },
+    {
       "id": "dashboard-oauth-launch-env-v1",
       "status": "PARTIAL",
       "path": "ops/ro-stack/tests/test-dashboard-service-oauth-env.ps1",
@@ -466,6 +484,20 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-PC9-BACKUP-ENGINE-SOURCE",
+      "status": "CLOSED",
+      "owner": "PC9/G31",
+      "capability": "Pinned backup source prototype and diagnostic registration",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "requiredTool": "pc9-backup-engine-v1 source prototype with dry-run plan admission and FILE_FIXTURE_ONLY replica coverage",
+      "closedBy": [
+        "pc9-backup-engine-v1"
+      ],
+      "note": "CLOSED only for SOURCE_DIAGNOSTIC_REGISTRATION at dc939888e3c51a31654e4aeae1448995216b1852. Native execution remains PC-locked; GPG NOT_VERIFIED; actual backup/restore NOT_RUN. Functional readiness, G31 backend work, G102 GUI work and final PC acceptance remain separate."
+    },
     {
       "id": "GAP-G108-OAUTH-LAUNCH-ENV",
       "status": "CLOSED",
