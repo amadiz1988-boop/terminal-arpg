@@ -1,16 +1,22 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {CardSynthesisController} from './card-synthesis-session.mjs';
-import {tier1BulkSelection, receiptResults, MAX_BATCH_GROUPS} from './card-synthesis-contract.mjs';
+import {tier1BulkSelection, MAX_BATCH_GROUPS, MAX_LINES} from './card-synthesis-contract.mjs';
 import {create, openSurface, closeSurface, roWindow, itemIcon, displayItem, zeny} from './krm-frozen-shared.mjs';
 const REASONS = {
   ZENY_INSUFFICIENT: 'Zeny 不足', INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
   CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',
   CARD_SYNTHESIS_CARD_NOT_OPEN: '含未開放合成的卡片', CARD_SYNTHESIS_INPUT_COUNT_INVALID: '卡片數量不符',
   STALE_INVENTORY_GENERATION: '背包已變動，請重新選擇', CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
-  CARD_SYNTHESIS_BATCH_INVALID: '此卡池不能批次合成', CARD_SYNTHESIS_INPUT_EQUIPPED: '含已裝備的卡片',
+  CARD_SYNTHESIS_BATCH_INVALID: '合成次數不符', CARD_SYNTHESIS_INPUT_EQUIPPED: '含已裝備的卡片',
+  CARD_SYNTHESIS_INPUT_UNTRADEABLE: '含交易限制的卡片',
+  CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，請重新讀取',
+  CARD_SYNTHESIS_INPUT_INELIGIBLE: '此卡不可作為材料',
 };
 const reasonText = r => REASONS[r] || r || '';
-const percent = n => `${(100 / n).toFixed(n > 100 ? 3 : 2)}%`;
+const percent = (n, chance = 1) => `${(chance * 100 / n).toFixed(n > 100 ? 3 : 2)}%`;
+const upgradeText = (snapshot, p) => p.upgrade
+  ? `每張 ${p.upgrade.chanceBasisPoints / 100}% 機率升階為${snapshot.pools.find(x => x.name === p.upgrade.targetPool)?.tierLabel}卡；池內各卡等機率。`
+  : '本池無升階；池內各卡等機率。';
 
 export function cardSynthesisSurface(controller) {
   const scene = create('div', 'town-service-scene card-synthesis-scene');
@@ -51,7 +57,7 @@ export function cardSynthesisSurface(controller) {
     const consumed = create('ul', 'card-synthesis-consumed');
     for (const l of lines()) { const view = displayItem({itemId: l.itemId}); const li = create('li'); li.append(itemIcon(view), create('span', '', `${view.name} × ${l.quantity}`)); consumed.append(li); }
     body.append(consumed, create('p', '', `目前 ${zeny(snapshot.zeny)}`),
-      create('p', '', `每次從本池 ${p.poolSize} 種卡片中等機率取得 1 張，每種 ${percent(p.poolSize)}；可能抽到與投入相同的卡片。`));
+      create('p', '', upgradeText(snapshot, p)));
     const warn = create('p', 'refine-option-warning'); warn.setAttribute('role', 'status');
     const actions = create('div', 'town-service-quantity-actions'), cancel = create('button', '', '取消'), ok = create('button', 'primary', '確認合成'); cancel.type = 'button'; ok.type = 'submit';
     cancel.addEventListener('click', () => { overlay.remove(); submit.focus(); });
@@ -75,26 +81,34 @@ export function cardSynthesisSurface(controller) {
     frame.dataset.tier = p ? String(p.tier) : '';
     tier.textContent = p ? `目前：${p.tierLabel}卡池｜${p.label}` : '';
     rule.textContent = p ? (p.batch
-      ? `每 ${p.inputCount} 張${p.tierLabel}卡（可混合不同卡片）合成 1 次，費用 ${zeny(p.zenyCost)}；一次最多 ${MAX_BATCH_GROUPS} 次，從 ${p.poolSize} 種卡片中等機率取得。`
-      : `手動選擇 ${p.inputCount} 張${p.tierLabel}卡合成 1 次，費用 ${zeny(p.zenyCost)}，從 ${p.poolSize} 種卡片中等機率取得 1 張；每次合成都需確認。`)
+      ? `每 ${p.inputCount} 張${p.tierLabel}卡（可混合不同卡片）合成 1 次，費用 ${zeny(p.zenyCost)}；一次最多 ${MAX_BATCH_GROUPS} 次，依伺服器卡池及升階規則產出。`
+      : `手動選擇 ${p.inputCount} 張${p.tierLabel}卡合成 1 次，費用 ${zeny(p.zenyCost)}，依伺服器卡池及升階規則產出；每次合成都需確認。`)
       : (snapshot?.consistent === false ? '卡片合成資料尚未就緒。' : '');
+    if (p) rule.textContent += ` ${upgradeText(snapshot, p)}`;
     bulk.hidden = !p?.batch;
     if (p?.batch) {
       const plan = tier1BulkSelection(snapshot);
       bulkButton.disabled = busy || !snapshot?.available || plan.groups === 0;
       bulkNote.textContent = plan.groups ? `可放入 ${plan.cards} 張（${plan.groups} 次），保留 ${plan.remainder} 張` :
         plan.reason === 'ZENY_INSUFFICIENT' ? 'Zeny 不足一次合成' : `合法一階卡 ${plan.eligible} 張，未滿 ${p.inputCount} 張`;
-      if (snapshot?.lockedCount) bulkNote.textContent += `；綁定或限時卡 ${snapshot.lockedCount} 張不列入`;
+      if (snapshot?.lockedCount) bulkNote.textContent += `；不可投入卡片 ${snapshot.lockedCount} 張不列入`;
     }
-    oddsSummary.textContent = p ? `可能產出與機率（${p.poolSize} 種，每種 ${percent(p.poolSize)}）` : '可能產出與機率';
-    if (p && odds.open) oddsList.replaceChildren(...p.cards.map(id => { const view = displayItem({itemId: id}); const row = create('span', 'card-synthesis-odds-row'); row.append(itemIcon(view), create('span', '', view.name)); return row; }));
-    const own = (snapshot?.holdings ?? []).filter(h => h.pool === poolName);
+    oddsSummary.textContent = p ? `產出與升階機率（${p.tierLabel}）` : '產出與升階機率';
+    if (p && odds.open) {
+      const up = p.upgrade && snapshot.pools.find(x => x.name === p.upgrade.targetPool);
+      const chance = p.upgrade ? p.upgrade.chanceBasisPoints / 10000 : 0;
+      oddsList.replaceChildren(...[{pool: p, chance: 1 - chance}, ...(up ? [{pool: up, chance}] : [])].flatMap(output =>
+        output.pool.cards.map(id => { const view = displayItem({itemId: id}); const row = create('span', 'card-synthesis-odds-row');
+          row.append(itemIcon(view), create('span', '', `${view.name}（${percent(output.pool.poolSize, output.chance)}）`)); return row; })));
+    }
+    const own = (snapshot?.holdings ?? []).filter(h => h.pool === poolName && h.synthesisEligible);
     list.replaceChildren(...own.map(h => {
       const view = displayItem({itemId: h.itemId}), row = create('div', 'card-synthesis-row'), q = chosen.get(h.inventoryIndex) ?? 0;
       if (h.protected) row.dataset.protected = 'true';
       const minus = create('button', 'card-synthesis-step', '−'), plus = create('button', 'card-synthesis-step', '＋'), amount = create('span', 'card-synthesis-qty', `${q} / ${h.amount}`);
       minus.type = plus.type = 'button'; minus.setAttribute('aria-label', `減少 ${view.name}`); plus.setAttribute('aria-label', `增加 ${view.name}`);
-      minus.disabled = busy || q === 0; plus.disabled = busy || q >= h.amount || !p || total() >= capacity(p);
+      minus.disabled = busy || q === 0; plus.disabled = busy || q >= h.amount || !p || total() >= capacity(p) ||
+        (q === 0 && lines().length >= MAX_LINES);
       minus.addEventListener('click', () => { chosen.set(h.inventoryIndex, q - 1); paint(); });
       plus.addEventListener('click', () => { chosen.set(h.inventoryIndex, q + 1); paint(); });
       row.append(itemIcon(view), create('span', 'card-synthesis-name', h.protected ? `${view.name}（最愛）` : view.name), minus, amount, plus); return row;
@@ -117,9 +131,10 @@ export function cardSynthesisSurface(controller) {
   scene.render = (state, snapshot, detail) => {
     if (!active) return; scene.dataset.state = state;
     if (state === 'CONFIRMED' && detail) {
-      const ids = receiptResults(detail);
-      result.replaceChildren(create('strong', '', ids.length > 1 ? `取得 ${ids.length} 張：` : '取得：'),
-        ...ids.map(id => { const view = displayItem({itemId: id}); const chip = create('span', 'card-synthesis-result-card'); chip.append(itemIcon(view), create('span', '', view.name)); return chip; }));
+      result.replaceChildren(create('strong', '', detail.results.length > 1 ? `取得 ${detail.results.length} 張：` : '取得：'),
+        ...detail.results.map(res => { const view = displayItem({itemId: res.itemId}); const chip = create('span', 'card-synthesis-result-card');
+          chip.dataset.pool = res.pool; chip.dataset.upgraded = String(res.upgraded);
+          chip.append(itemIcon(view), create('span', '', `${view.name}${res.upgraded ? '（升階）' : ''}`)); return chip; }));
       chosen = new Map(); notice.textContent = '伺服器已確認合成結果，背包與 Zeny 已核對。';
     } else if (state === 'REJECTED') notice.textContent = `合成遭拒絕：${reasonText(detail)}；卡片與 Zeny 未變動。`;
     else if (state === 'UNCERTAIN') notice.textContent = '合成結果待確認，點此核對原合成；不會重新送出。';

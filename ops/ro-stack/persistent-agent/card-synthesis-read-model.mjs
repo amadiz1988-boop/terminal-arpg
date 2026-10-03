@@ -6,7 +6,7 @@ const POOLS_URL = new URL('../dashboard/card-synthesis-pools.json', import.meta.
 let cached;
 export function loadCardSynthesisCatalog(read = () => fs.readFileSync(fileURLToPath(POOLS_URL), 'utf8')) {
   if (cached !== undefined) return cached;
-  try { cached = parsePools(JSON.parse(read())); } catch { cached = null; }
+  try { cached = parsePools(JSON.parse(read().replace(/^\uFEFF/, ''))); } catch { cached = null; }
   return cached;
 }
 export async function readCardSynthesisSnapshot(account, {readState, readLive, readModel, maxAgeMs, catalog = loadCardSynthesisCatalog()}) {

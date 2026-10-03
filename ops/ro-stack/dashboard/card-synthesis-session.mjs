@@ -30,6 +30,7 @@ export class CardSynthesisController {
     if (this.busy || this.pending) return false;
     this.selection = null;
     this.selection = cardSynthesisPayload(this.snapshot, pool, lines, service, this.newId(), batchCount);
+    this.selectionIdentity = {charId: this.snapshot.charId, accountId: this.snapshot.accountId};
     this.emit('READY'); return true;
   }
   async submit() {
@@ -37,10 +38,13 @@ export class CardSynthesisController {
     this.busy = true;
     const intent = this.selection;
     try {
-      if (this.now() - this.loadedAt >= this.snapshot.expiresInMs) throw Error('CARD_SYNTHESIS_SELECTION_STALE');
+      // Choosing quantities can outlast one snapshot; the fresh read below is the freshness gate.
       await this.read();
+      if (!this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0) ||
+          this.snapshot.charId !== this.selectionIdentity?.charId || this.snapshot.accountId !== this.selectionIdentity?.accountId)
+        throw Error('CARD_SYNTHESIS_SELECTION_STALE');
       // Fresh authority must still admit the exact same intent (same command id).
-      const fresh = cardSynthesisPayload(this.snapshot, intent.pool, intent.inputs, this.snapshot.services[0], intent.commandId, intent.batchCount ?? 1);
+      const fresh = cardSynthesisPayload(this.snapshot, intent.pool, intent.inputs, this.snapshot.services[0], intent.commandId, intent.batchCount);
       if (JSON.stringify(fresh) !== JSON.stringify(intent)) throw Error('CARD_SYNTHESIS_SELECTION_STALE');
       this.pending = {...intent, charId: this.snapshot.charId, accountId: this.snapshot.accountId};
       this.storage.setItem(key(this.pending.charId), JSON.stringify(this.pending));
@@ -81,4 +85,3 @@ export class CardSynthesisController {
     finally { this.checking = false; this.emit(this.state, this.detail); }
   }
 }
-

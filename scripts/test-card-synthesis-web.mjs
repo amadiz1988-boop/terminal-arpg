@@ -6,6 +6,7 @@ import {parsePools, cardSynthesisSnapshot, cardSynthesisPayload, validateCardSyn
   receiptMatches, cardSynthesisReadbackReady, CARD_SYNTHESIS_SERVICE, tier1BulkSelection} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 let checks = 0;
 const t = (name, fn) => { fn(); checks++; console.log('PASS', name); };
 const at = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
@@ -13,18 +14,29 @@ const file = rel => new URL('../' + rel, import.meta.url);
 const poolsText = readFileSync(file('ops/ro-stack/dashboard/card-synthesis-pools.json'), 'utf8');
 const prov = JSON.parse(readFileSync(file('ops/ro-stack/dashboard/card-synthesis-pools.provenance.json'), 'utf8'));
 const catalog = parsePools(JSON.parse(poolsText));
+assert.ok(loadCardSynthesisCatalog(() => '\uFEFF' + poolsText), 'Native pool copy tolerates UTF-8 BOM');
 
 t('pools copy matches recorded Native provenance hash', () => {
-  assert.equal(createHash('sha256').update(poolsText).digest('hex'), prov.sha256);
+  // LF-normalized so a CRLF checkout keeps the same Native byte identity.
+  assert.equal(createHash('sha256').update(poolsText.replace(/\r\n/g, '\n')).digest('hex'), prov.sha256);
   const native = process.env.CARD_SYNTHESIS_NATIVE_ROOT;
   if (native && existsSync(native + '/conf/card_synthesis_pools.json'))
-    assert.equal(readFileSync(native + '/conf/card_synthesis_pools.json', 'utf8'), poolsText);
+    assert.equal(readFileSync(native + '/conf/card_synthesis_pools.json', 'utf8').replace(/\r\n/g, '\n'), poolsText.replace(/\r\n/g, '\n'));
 });
 t('catalog: 592 / 60 / 57 distinct cards, 5/3/3, 10000/100000/500000 Zeny', () => {
   assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].poolSize), [592, 60, 57]);
   assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].inputCount), [5, 3, 3]);
   assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].zenyCost), [10000, 100000, 500000]);
   assert.equal(catalog.poolOf.size, 709);
+});
+t('upgrade: normal 10% to boss, boss 5% to mvp, mvp none', () => {
+  assert.deepEqual(catalog.pools.NORMAL.upgrade, {targetPool: 'BOSS', chanceBasisPoints: 1000});
+  assert.deepEqual(catalog.pools.BOSS.upgrade, {targetPool: 'MVP', chanceBasisPoints: 500});
+  assert.equal(catalog.pools.MVP.upgrade, null);
+  const doc = JSON.parse(poolsText);
+  assert.equal(parsePools({...doc, schema: 'ghost-island-card-synthesis-pools/1'}), null);
+  const down = JSON.parse(poolsText); down.pools.BOSS.upgrade.targetPool = 'NORMAL'; assert.equal(parsePools(down), null);
+  const over = JSON.parse(poolsText); over.pools.NORMAL.upgrade.chanceBasisPoints = 10001; assert.equal(parsePools(over), null);
 });
 t('malformed pools fail closed', () => {
   const doc = JSON.parse(poolsText); doc.pools.BOSS.cards.push(doc.pools.NORMAL.cards[0]);
@@ -33,23 +45,21 @@ t('malformed pools fail closed', () => {
 });
 
 const [n1, n2] = catalog.pools.NORMAL.cards, b1 = catalog.pools.BOSS.cards[0], m1 = catalog.pools.MVP.cards[0];
+const idn = (itemId, bound = 0, expireTime = 0) => ({itemId, bound, expireTime, equip: 0});
+const row = (inventoryIndex, gen, itemId, amount, equipMask = 0, identity = idn(itemId)) => ({inventoryIndex, inventoryGeneration: gen, itemId, amount, equipMask, itemIdentity: identity});
 const base = ({map = 'g8l_hub', zeny = 1000000, gen = 7, rev = 40, inv} = {}) => ({
   charId: 9, accountId: 3, maxAgeMs: 5000, catalog,
   state: {charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: rev},
   live: {resident: true, accountId: 3, ageMs: 100, zeny, revision: rev, map},
   model: {character: {revision: rev, inventoryGeneration: gen}, inventory: inv ?? [
-    {inventoryIndex: 0, inventoryGeneration: gen, itemId: n1, amount: 3, equipMask: 0},
-    {inventoryIndex: 1, inventoryGeneration: gen, itemId: n2, amount: 4, equipMask: 0},
-    {inventoryIndex: 2, inventoryGeneration: gen, itemId: b1, amount: 3, equipMask: 0},
-    {inventoryIndex: 3, inventoryGeneration: gen, itemId: m1, amount: 1, equipMask: 0},
-    {inventoryIndex: 4, inventoryGeneration: gen, itemId: n1, amount: 2, equipMask: 2},
-    {inventoryIndex: 5, inventoryGeneration: gen, itemId: 501, amount: 9, equipMask: 0}]}});
+    row(0, gen, n1, 3), row(1, gen, n2, 4), row(2, gen, b1, 3), row(3, gen, m1, 1), row(4, gen, n1, 2, 2), row(5, gen, 501, 9),
+    row(6, gen, n2, 5, 0, idn(n2, 2)), row(7, gen, n1, 5, 0, idn(n1, 0, 1767225600)), row(8, gen, n2, 5, 0, null)]}});
 const snap = cardSynthesisSnapshot(base());
 const svc = snap.services[0], id = '11111111-2222-4333-8444-555555555555';
 
 t('snapshot lists only unequipped pool cards and the hub service', () => {
   assert.equal(snap.consistent, true); assert.equal(snap.available, true);
-  assert.deepEqual(snap.holdings.map(h => [h.inventoryIndex, h.pool]), [[0, 'NORMAL'], [1, 'NORMAL'], [2, 'BOSS'], [3, 'MVP']]);
+  assert.deepEqual(snap.holdings.map(h => [h.inventoryIndex, h.pool]), [[0, 'NORMAL'], [1, 'NORMAL'], [2, 'BOSS'], [3, 'MVP'], [6, 'NORMAL'], [7, 'NORMAL'], [8, 'NORMAL']]);
   assert.deepEqual(svc, CARD_SYNTHESIS_SERVICE);
 });
 t('snapshot away from hub is not available; stale generation is inconsistent', () => {
@@ -57,10 +67,30 @@ t('snapshot away from hub is not available; stale generation is inconsistent', (
   const s = base(); s.model.inventory[0].inventoryGeneration = 6;
   assert.equal(cardSynthesisSnapshot(s).consistent, false);
 });
+t('bound, rental and identity-less copies are projected ineligible with Native reason codes', () => {
+  const by = Object.fromEntries(snap.holdings.map(h => [h.inventoryIndex, h]));
+  assert.deepEqual([0, 6, 7, 8].map(i => [by[i].synthesisEligible, by[i].ineligibilityReason]),
+    [[true, null], [false, 'CARD_SYNTHESIS_INPUT_BOUND'], [false, 'CARD_SYNTHESIS_INPUT_RENTAL'], [false, 'CARD_SYNTHESIS_IDENTITY_UNAVAILABLE']]);
+  assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 6, itemId: n2, quantity: 5}], svc, id), /INPUT_BOUND/);
+  assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 7, itemId: n1, quantity: 5}], svc, id), /INPUT_RENTAL/);
+  assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 8, itemId: n2, quantity: 5}], svc, id), /IDENTITY_UNAVAILABLE/);
+  const body = {action: 'service_card_synthesis', commandId: id, expectedRevision: 40, npcName: svc.npcName, targetMap: svc.targetMap,
+    pool: 'NORMAL', batchCount: 1, inventoryGeneration: 7, inputs: [{inventoryIndex: 6, itemId: n2, quantity: 5}]};
+  assert.throws(() => validateCardSynthesisIntent(snap, body), /INPUT_BOUND/);
+});
 t('normal 5 from mixed names and duplicates', () => {
   const p = cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 3}, {inventoryIndex: 1, itemId: n2, quantity: 2}], svc, id);
-  assert.deepEqual(Object.keys(p).sort(), ['action', 'commandId', 'expectedRevision', 'inputs', 'inventoryGeneration', 'npcName', 'pool', 'targetMap']);
+  assert.deepEqual(Object.keys(p).sort(), ['action', 'batchCount', 'commandId', 'expectedRevision', 'inputs', 'inventoryGeneration', 'npcName', 'pool', 'targetMap']);
   assert.equal(p.inputs.length, 2);
+});
+t('batch: 2 normal needs 10 cards and 2x Zeny; batch above 50 rejected', () => {
+  const rich = cardSynthesisSnapshot(base({inv: [row(0, 7, n1, 6), row(1, 7, n2, 4)]})), s = rich.services[0];
+  const ten = [{inventoryIndex: 0, itemId: n1, quantity: 6}, {inventoryIndex: 1, itemId: n2, quantity: 4}];
+  assert.equal(cardSynthesisPayload(rich, 'NORMAL', ten, s, id, 2).batchCount, 2);
+  assert.throws(() => cardSynthesisPayload(rich, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 5}], s, id, 2), /INPUT_COUNT/);
+  assert.throws(() => cardSynthesisPayload(rich, 'NORMAL', ten, s, id, 51), /STALE/);
+  const poor = cardSynthesisSnapshot(base({zeny: 19999, inv: [row(0, 7, n1, 6), row(1, 7, n2, 4)]}));
+  assert.throws(() => cardSynthesisPayload(poor, 'NORMAL', ten, poor.services[0], id, 2), /ZENY/);
 });
 t('boss 3 accepted; count, cross-pool, over-quantity, equipped and Zeny rejected', () => {
   cardSynthesisPayload(snap, 'BOSS', [{inventoryIndex: 2, itemId: b1, quantity: 3}], svc, id);
@@ -73,9 +103,11 @@ t('boss 3 accepted; count, cross-pool, over-quantity, equipped and Zeny rejected
 });
 t('server intent check rejects client result, cost and unknown line fields', () => {
   const body = {action: 'service_card_synthesis', commandId: id, expectedRevision: 40, npcName: svc.npcName, targetMap: svc.targetMap,
-    pool: 'BOSS', inventoryGeneration: 7, inputs: [{inventoryIndex: 2, itemId: b1, quantity: 3}]};
+    pool: 'BOSS', batchCount: 1, inventoryGeneration: 7, inputs: [{inventoryIndex: 2, itemId: b1, quantity: 3}]};
   assert.equal(validateCardSynthesisIntent(snap, body).pool, 'BOSS');
   assert.throws(() => validateCardSynthesisIntent(snap, {...body, resultItemId: b1}), /STALE/);
+  assert.throws(() => validateCardSynthesisIntent(snap, {...body, upgraded: true}), /STALE/);
+  assert.throws(() => validateCardSynthesisIntent(snap, {...body, batchCount: 2}), /INPUT_COUNT/);
   assert.throws(() => validateCardSynthesisIntent(snap, {...body, zenyCost: 0}), /STALE/);
   assert.throws(() => validateCardSynthesisIntent(snap, {...body, inputs: [{...body.inputs[0], result: 1}]}), /STALE/);
   assert.throws(() => validateCardSynthesisIntent(snap, {...body, inventoryGeneration: 6}), /STALE/);
@@ -83,18 +115,42 @@ t('server intent check rejects client result, cost and unknown line fields', () 
 t('CARD_SYNTHESIS is a service-entry kind', () => assert.ok(SERVICE_KINDS.includes('CARD_SYNTHESIS')));
 
 const intent = cardSynthesisPayload(snap, 'BOSS', [{inventoryIndex: 2, itemId: b1, quantity: 3}], svc, id);
-const receipt = {commandId: id, npcName: svc.npcName, targetMap: svc.targetMap, operation: 'CARD_SYNTHESIS', pool: 'BOSS', inputCount: 3,
-  inputs: intent.inputs, selection: 'EQUAL_CHANCE', poolSize: 60, resultItemId: catalog.pools.BOSS.cards[5], zenyCost: 100000,
+const receipt = {commandId: id, npcName: svc.npcName, targetMap: svc.targetMap, operation: 'CARD_SYNTHESIS', pool: 'BOSS', batchCount: 1, inputCount: 3,
+  inputs: intent.inputs, selection: 'EQUAL_CHANCE', poolSize: 60, upgrade: {targetPool: 'MVP', chanceBasisPoints: 500},
+  results: [{itemId: catalog.pools.BOSS.cards[5], pool: 'BOSS', upgraded: false}], zenyCost: 100000,
   zenyBefore: 1000000, zenyAfter: 900000, inventoryGenerationBefore: 7, inventoryGenerationAfter: 8, resultingRevision: 41, status: 'CONFIRMED'};
-const after = cardSynthesisSnapshot(base({zeny: 900000, gen: 8, rev: 41, inv: [{inventoryIndex: 6, inventoryGeneration: 8, itemId: receipt.resultItemId, amount: 1, equipMask: 0}]}));
+const after = cardSynthesisSnapshot(base({zeny: 900000, gen: 8, rev: 41, inv: [row(9, 8, receipt.results[0].itemId, 1)]}));
 t('receipt parse, match and readback', () => {
   assert.ok(parseCardSynthesisReceipt(receipt));
   assert.equal(parseCardSynthesisReceipt({...receipt, zenyAfter: 1}), null);
+  assert.equal(parseCardSynthesisReceipt({...receipt, results: []}), null);
+  assert.equal(parseCardSynthesisReceipt({...receipt, resultItemId: 1, results: undefined}), null);
   const pending = {...intent, charId: 9, accountId: 3};
   assert.ok(receiptMatches(receipt, pending));
   assert.equal(receiptMatches({...receipt, pool: 'MVP'}, pending), false);
   assert.ok(cardSynthesisReadbackReady(after, receipt, pending));
   assert.equal(cardSynthesisReadbackReady(snap, receipt, pending), false);
+});
+t('upgraded results must come from the target pool; plain results from the source pool', () => {
+  const up = {...receipt, results: [{itemId: m1, pool: 'MVP', upgraded: true}]};
+  assert.ok(parseCardSynthesisReceipt(up));
+  assert.equal(parseCardSynthesisReceipt({...receipt, results: [{itemId: m1, pool: 'MVP', upgraded: false}]}), null);
+  assert.equal(parseCardSynthesisReceipt({...receipt, results: [{itemId: n1, pool: 'NORMAL', upgraded: true}]}), null);
+  assert.equal(parseCardSynthesisReceipt({...receipt, pool: 'MVP', upgrade: null, results: [{itemId: m1, pool: 'MVP', upgraded: true}]}), null);
+  assert.equal(parseCardSynthesisReceipt({...receipt, results: [{itemId: m1, pool: 'MVP', upgraded: 'yes'}]}), null);
+});
+t('batch receipt: one result per batch, readback needs every result', () => {
+  const two = {...receipt, batchCount: 2, inputCount: 6, inputs: [{inventoryIndex: 2, itemId: b1, quantity: 6}], zenyCost: 200000, zenyAfter: 800000,
+    results: [{itemId: b1, pool: 'BOSS', upgraded: false}, {itemId: m1, pool: 'MVP', upgraded: true}]};
+  assert.ok(parseCardSynthesisReceipt(two));
+  assert.equal(parseCardSynthesisReceipt({...two, results: two.results.slice(0, 1)}), null);
+  const pending = {pool: 'BOSS', batchCount: 2, commandId: id, npcName: svc.npcName, targetMap: svc.targetMap, inputs: two.inputs,
+    inventoryGeneration: 7, expectedRevision: 40, charId: 9, accountId: 3};
+  const partial = cardSynthesisSnapshot(base({zeny: 800000, gen: 8, rev: 41, inv: [row(9, 8, b1, 1)]}));
+  const full = cardSynthesisSnapshot(base({zeny: 800000, gen: 8, rev: 41, inv: [row(9, 8, b1, 1), row(10, 8, m1, 1)]}));
+  assert.equal(cardSynthesisReadbackReady(partial, two, pending), false);
+  assert.ok(cardSynthesisReadbackReady(full, two, pending));
+  assert.equal(receiptMatches(two, {...pending, batchCount: 1}), false);
 });
 
 function harness(script) {
@@ -114,6 +170,22 @@ await at('rapid double click sends one command', async () => {
   await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
   const [a, b] = await Promise.all([h.c.submit(), h.c.submit()]);
   assert.equal(h.posts.length, 1); assert.equal(b, false); assert.ok(a !== undefined);
+});
+await at('a selection older than one snapshot still submits after a fresh authoritative re-read', async () => {
+  let clock = 0;
+  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'})});
+  h.c.now = () => clock;
+  await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
+  clock = 60000;
+  await h.c.submit();
+  assert.equal(h.posts.length, 1); assert.equal(h.c.state, 'REJECTED');
+});
+await at('a changed inventory between selection and submit is stale and sends nothing', async () => {
+  const h = harness({command: () => ({})});
+  await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
+  h.setSnapshots([cardSynthesisSnapshot(base({gen: 8}))]);
+  await h.c.submit();
+  assert.equal(h.posts.length, 0); assert.equal(h.c.state, 'REJECTED'); assert.match(h.c.detail, /STALE/);
 });
 await at('network failure keeps the same command id; resume only re-reads it', async () => {
   let polls = 0;
@@ -137,80 +209,7 @@ await at('confirmed receipt with authoritative readback finishes', async () => {
   await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
   h.setSnapshots([snap, after]);
   await h.c.submit();
-  assert.equal(h.c.state, 'CONFIRMED'); assert.equal(h.c.detail.resultItemId, receipt.resultItemId); assert.equal(h.store.size, 0);
-});
-// G8L-108 Tier 1 bounded batch. The Browser only proposes complete groups; Native decides.
-const [, , n3, n4] = catalog.pools.NORMAL.cards;
-const bulkSnap = cardSynthesisSnapshot(base({inv: [
-  {inventoryIndex: 0, inventoryGeneration: 7, itemId: n1, amount: 10, equipMask: 0},
-  {inventoryIndex: 1, inventoryGeneration: 7, itemId: n2, amount: 13, equipMask: 0},
-  {inventoryIndex: 2, inventoryGeneration: 7, itemId: n3, amount: 5, equipMask: 0, itemIdentity: {favorite: 1, bound: 0, expireTime: 0}},
-  {inventoryIndex: 3, inventoryGeneration: 7, itemId: n4, amount: 5, equipMask: 0, itemIdentity: {favorite: 0, bound: 1, expireTime: 0}},
-  {inventoryIndex: 4, inventoryGeneration: 7, itemId: n4, amount: 4, equipMask: 0, itemIdentity: {favorite: 0, bound: 0, expireTime: 99}},
-  {inventoryIndex: 5, inventoryGeneration: 7, itemId: b1, amount: 3, equipMask: 0}]}));
-t('tier labels: NORMAL is Tier 1 batch pool; BOSS/MVP are Tier 2/3 single', () => {
-  assert.deepEqual(bulkSnap.pools.map(p => [p.name, p.tier, p.tierLabel, p.batch]), [['NORMAL', 1, '一階', true], ['BOSS', 2, '二階', false], ['MVP', 3, '三階', false]]);
-});
-t('bulk: 23 legal → 20 cards / 4 groups / 3 kept; favorite, bound and rental excluded', () => {
-  const plan = tier1BulkSelection(bulkSnap);
-  assert.equal(plan.eligible, 23); assert.equal(plan.groups, 4); assert.equal(plan.cards, 20); assert.equal(plan.remainder, 3); assert.equal(plan.zenyCost, 40000);
-  assert.deepEqual(plan.lines, [{inventoryIndex: 0, itemId: n1, quantity: 10}, {inventoryIndex: 1, itemId: n2, quantity: 10}]);
-  assert.equal(bulkSnap.lockedCount, 9); assert.ok(!bulkSnap.holdings.some(h => [3, 4].includes(h.inventoryIndex)));
-  assert.equal(bulkSnap.holdings.find(h => h.inventoryIndex === 2).protected, true);
-});
-t('bulk is bounded by affordable groups and the 20-group cap', () => {
-  const poor = cardSynthesisSnapshot({...base({zeny: 25000}), model: {...base().model, inventory: bulkSnap.inventory}});
-  assert.equal(tier1BulkSelection(poor).groups, 2);
-  const rich = cardSynthesisSnapshot(base({inv: [{inventoryIndex: 0, inventoryGeneration: 7, itemId: n1, amount: 30000, equipMask: 0}]}));
-  assert.equal(tier1BulkSelection(rich).groups, 20); assert.equal(tier1BulkSelection(rich).cards, 100);
-  const few = cardSynthesisSnapshot(base({inv: [{inventoryIndex: 0, inventoryGeneration: 7, itemId: n1, amount: 4, equipMask: 0}]}));
-  assert.equal(tier1BulkSelection(few).groups, 0); assert.equal(tier1BulkSelection(few).reason, 'CARD_SYNTHESIS_INPUT_COUNT_INVALID');
-});
-const bulkPlan = tier1BulkSelection(bulkSnap), bulkSvc = bulkSnap.services[0];
-t('batch payload carries batchCount; Tier 2/3, partial groups and >20 rejected', () => {
-  const p = cardSynthesisPayload(bulkSnap, 'NORMAL', bulkPlan.lines, bulkSvc, id, 4);
-  assert.equal(p.batchCount, 4); assert.equal(p.inputs.reduce((n, l) => n + l.quantity, 0), 20);
-  assert.equal('batchCount' in cardSynthesisPayload(bulkSnap, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 5}], bulkSvc, id), false);
-  assert.throws(() => cardSynthesisPayload(bulkSnap, 'BOSS', [{inventoryIndex: 5, itemId: b1, quantity: 3}], bulkSvc, id, 2), /BATCH_INVALID/);
-  assert.throws(() => cardSynthesisPayload(bulkSnap, 'NORMAL', bulkPlan.lines, bulkSvc, id, 3), /INPUT_COUNT/);
-  assert.throws(() => cardSynthesisPayload(bulkSnap, 'NORMAL', bulkPlan.lines, bulkSvc, id, 21), /BATCH_INVALID/);
-  const body = {action: 'service_card_synthesis', commandId: id, expectedRevision: 40, npcName: bulkSvc.npcName, targetMap: bulkSvc.targetMap,
-    pool: 'NORMAL', inventoryGeneration: 7, inputs: bulkPlan.lines, batchCount: 4};
-  assert.equal(validateCardSynthesisIntent(bulkSnap, body).batchCount, 4);
-  assert.throws(() => validateCardSynthesisIntent(bulkSnap, {...body, batchCount: 1}), /STALE/);
-  assert.throws(() => validateCardSynthesisIntent(bulkSnap, {...body, pool: 'BOSS', inputs: [{inventoryIndex: 5, itemId: b1, quantity: 3}], batchCount: 2}), /BATCH_INVALID/);
-});
-const batchIntent = cardSynthesisPayload(bulkSnap, 'NORMAL', bulkPlan.lines, bulkSvc, id, 4);
-const results4 = catalog.pools.NORMAL.cards.slice(100, 104);
-const batchReceipt = {commandId: id, npcName: bulkSvc.npcName, targetMap: bulkSvc.targetMap, operation: 'CARD_SYNTHESIS', pool: 'NORMAL',
-  inputCount: 20, inputs: batchIntent.inputs, batchCount: 4, groupInputCount: 5, unitZenyCost: 10000, selection: 'EQUAL_CHANCE', poolSize: 592,
-  resultItemId: results4[0], resultItemIds: results4, zenyCost: 40000, zenyBefore: 1000000, zenyAfter: 960000,
-  inventoryGenerationBefore: 7, inventoryGenerationAfter: 8, resultingRevision: 41, status: 'CONFIRMED'};
-t('batch receipt: one command, every result read back before success', () => {
-  const pending = {...batchIntent, charId: 9, accountId: 3};
-  assert.ok(parseCardSynthesisReceipt(batchReceipt)); assert.ok(receiptMatches(batchReceipt, pending));
-  assert.equal(parseCardSynthesisReceipt({...batchReceipt, resultItemIds: results4.slice(0, 3)}), null);
-  assert.equal(parseCardSynthesisReceipt({...batchReceipt, zenyCost: 10000, zenyAfter: 990000}), null);
-  assert.equal(parseCardSynthesisReceipt({...batchReceipt, pool: 'BOSS'}), null);
-  assert.equal(receiptMatches({...batchReceipt, batchCount: 1, resultItemIds: [results4[0]], inputCount: 5, zenyCost: 10000, zenyAfter: 990000, groupInputCount: 5}, pending), false);
-  const inv = r => results4.slice(0, r).map((itemId, i) => ({inventoryIndex: 40 + i, inventoryGeneration: 8, itemId, amount: 1, equipMask: 0}));
-  const partial = cardSynthesisSnapshot(base({zeny: 960000, gen: 8, rev: 41, inv: inv(3)}));
-  const full = cardSynthesisSnapshot(base({zeny: 960000, gen: 8, rev: 41, inv: inv(4)}));
-  assert.equal(cardSynthesisReadbackReady(partial, batchReceipt, pending), false);
-  assert.ok(cardSynthesisReadbackReady(full, batchReceipt, pending));
-});
-await at('batch confirm posts exactly one command even on rapid repeat', async () => {
-  const posts = []; const store = new Map();
-  const c = new CardSynthesisController({wait: async () => {}, newId: () => id,
-    storage: {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)},
-    request: async (path, options) => {
-      if (path === '/api/card_synthesis') return bulkSnap;
-      if (options?.method === 'POST') { posts.push(JSON.parse(options.body)); return {}; }
-      return {command: {commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'}};
-    }});
-  await c.read(); c.select('NORMAL', bulkPlan.lines, bulkSnap.services[0], 4);
-  await Promise.all([c.submit(), c.submit(), c.submit()]);
-  assert.equal(posts.length, 1); assert.equal(posts[0].batchCount, 4); assert.equal(c.state, 'REJECTED');
+  assert.equal(h.c.state, 'CONFIRMED'); assert.deepEqual(h.c.detail.results, receipt.results); assert.equal(h.store.size, 0);
 });
 t('server routes, actions and page wiring exist', () => {
   const server = readFileSync(file('ops/ro-stack/dashboard.mjs'), 'utf8');
@@ -218,8 +217,62 @@ t('server routes, actions and page wiring exist', () => {
   assert.match(server, /validateCardSynthesisIntent\(snapshot, body\)/);
   const html = readFileSync(file('ops/ro-stack/dashboard/index.html'), 'utf8');
   assert.match(html, /data-tab="card_synthesis"/); assert.match(html, /id="card_synthesis"/); assert.match(html, /card-synthesis-ui\.mjs/);
+  const nav = html.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
+  assert.doesNotMatch(nav, /card_synthesis/); assert.equal([...nav.matchAll(/data-tab=/g)].length, 9);
   for (const f of ['card-synthesis-ui.mjs', 'card-synthesis-session.mjs', 'card-synthesis-contract.mjs'])
     assert.doesNotMatch(readFileSync(file('ops/ro-stack/dashboard/' + f), 'utf8'), /Math\.random\s*\(/);
+
+});
+t('G108 bulk keeps remainder and favorites manual-only; upper tiers have no bulk projection', () => {
+  const inventory = [row(0, 7, n1, 10), row(1, 7, n2, 13), row(2, 7, n1, 5, 0, {...idn(n1), favorite: 1}),
+    row(3, 7, n1, 5, 0, idn(n1, 1)), row(4, 7, n1, 4, 0, idn(n1, 0, 99))];
+  const snapshot = cardSynthesisSnapshot(base({inv: inventory})), plan = tier1BulkSelection(snapshot);
+  assert.deepEqual([plan.eligible, plan.cards, plan.groups, plan.remainder, plan.zenyCost], [23, 20, 4, 3, 40000]);
+  assert.deepEqual(snapshot.pools.map(p => [p.tier, p.batch]), [[1, true], [2, false], [3, false]]);
+  assert.ok(!plan.lines.some(l => l.inventoryIndex >= 2));
+  assert.equal(cardSynthesisPayload(snapshot, 'NORMAL', [{inventoryIndex: 2, itemId: n1, quantity: 5}], snapshot.services[0], id, 1).batchCount, 1);
+});
+t('all transport pools admit 1 and 50; missing/0/51/fraction/string batches reject', () => {
+  for (const name of ['NORMAL', 'BOSS', 'MVP']) {
+    const p = catalog.pools[name], snapshot = cardSynthesisSnapshot(base({zeny: 50000000, inv: [row(0, 7, p.cards[0], p.inputCount * 50)]}));
+    for (const batchCount of [1, 50]) {
+      const payload = cardSynthesisPayload(snapshot, name, [{inventoryIndex: 0, itemId: p.cards[0], quantity: p.inputCount * batchCount}], snapshot.services[0], id, batchCount);
+      assert.equal(validateCardSynthesisIntent(snapshot, payload).batchCount, batchCount);
+      for (const bad of [undefined, 0, 51, 1.5, '1', null]) assert.throws(() => validateCardSynthesisIntent(snapshot, {...payload, batchCount: bad}), /STALE/);
+    }
+  }
+});
+t('max 50 distinct input lines; bulk limit preserves every unused row', () => {
+  const inventory = Array.from({length: 55}, (_, i) => row(i, 7, n1, 5));
+  const snapshot = cardSynthesisSnapshot(base({inv: inventory})), plan = tier1BulkSelection(snapshot);
+  assert.deepEqual([plan.lines.length, plan.groups, plan.cards, plan.remainder], [50, 50, 250, 25]);
+  assert.equal(cardSynthesisPayload(snapshot, 'NORMAL', plan.lines, snapshot.services[0], id, 50).inputs.length, 50);
+  assert.throws(() => cardSynthesisPayload(snapshot, 'NORMAL', inventory.slice(0, 51).map(r => ({inventoryIndex: r.inventoryIndex, itemId: n1, quantity: 1})), snapshot.services[0], id, 10), /STALE/);
+});
+t('readback rejects altered catalog upgrade/cost and missing duplicate output copies', () => {
+  const pending = {...intent, charId: 9, accountId: 3};
+  assert.equal(cardSynthesisReadbackReady(after, {...receipt, upgrade: null}, pending), false);
+  assert.equal(cardSynthesisReadbackReady(after, {...receipt, zenyCost: 1, zenyAfter: receipt.zenyBefore - 1}, pending), false);
+  const doubled = {...receipt, batchCount: 2, inputCount: 6, inputs: [{...receipt.inputs[0], quantity: 6}], results: [...receipt.results, ...receipt.results], zenyCost: 200000, zenyAfter: 800000};
+  const post = cardSynthesisSnapshot(base({zeny: 800000, gen: 8, rev: 41, inv: [row(9, 8, doubled.results[0].itemId, 1)]}));
+  assert.equal(cardSynthesisReadbackReady(post, doubled, {...pending, batchCount: 2, inputs: doubled.inputs}), false);
+});
+t('G108 UI keeps NORMAL-only bulk, one confirmation, per-result upgrade display', () => {
+  const ui = readFileSync(file('ops/ro-stack/dashboard/card-synthesis-ui.mjs'), 'utf8');
+  assert.match(ui, /bulk.hidden = !p\?\.batch/); assert.match(ui, /一鍵放入全部一階卡/);
+  assert.match(ui, /detail.results.map/); assert.match(ui, /res.upgraded/);
+  assert.doesNotMatch(ui, /CardSynthesisReveal|warmArt|自動放入|create\('button', 'card-synthesis-most'/);
+});
+t('Native JSON key ordering does not block upgrade readback', () => {
+  assert.ok(cardSynthesisReadbackReady(after, {...receipt, upgrade: {chanceBasisPoints: 500, targetPool: 'MVP'}}, {...intent, charId: 9, accountId: 3}));
+});
+await at('fresh read switching character or account sends no command', async () => {
+  for (const field of ['charId', 'accountId']) {
+    const h = harness();
+    await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
+    h.setSnapshots([{...snap, [field]: snap[field] + 1}]);
+    await h.c.submit();
+    assert.equal(h.posts.length, 0); assert.equal(h.c.state, 'REJECTED');
+  }
 });
 console.log(`CARD_SYNTHESIS_WEB PASS checks=${checks}`);
-
