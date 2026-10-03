@@ -59,14 +59,14 @@ export class CardSynthesisReveal {
     this.upFiller = p.upgrade ? fillerFrom(catalog.pools[p.upgrade.targetPool].cards) : [];
     this.stage = el('div', 'csr-stage'); this.stage.dataset.pool = sourcePool;
     this.stage.setAttribute('role', 'dialog'); this.stage.setAttribute('aria-modal', 'true'); this.stage.setAttribute('aria-label', '卡片合成');
-    this.smoke = el('div', 'csr-smoke'); this.flash = el('div', 'csr-flash');
+    this.flash = el('div', 'csr-flash');
     this.panel = el('div', 'csr-panel'); this.title = el('div', 'csr-title', `${p.label}　合成中`);
     this.lanesBox = el('div', 'csr-lanes');
     if (lanes > 3) this.lanesBox.classList.add('csr-compact');
     this.status = el('p', 'csr-status', '等待伺服器確認結果'); this.status.setAttribute('aria-live', 'polite');
     this.actions = el('div', 'csr-actions');
     this.panel.append(this.title, this.lanesBox, this.status, this.actions);
-    this.stage.append(this.smoke, this.panel, this.flash);
+    this.stage.append(this.panel, this.flash);
     this.lanes = Array.from({length: lanes}, () => this.lane());
     this.stage.addEventListener('click', event => { if (!event.target.closest('button')) this.skip(); });
     this.stage.addEventListener('keydown', event => { if (event.key === 'Escape' || event.key === ' ') { event.preventDefault(); this.skip(); } });
@@ -109,30 +109,70 @@ export class CardSynthesisReveal {
     if (!target || lane.classList.contains('csr-landed')) return;
     lane.classList.add('csr-landed'); target.classList.add('csr-hit');
     lane.append(el('div', 'csr-burst'));
-    for (let k = 0; k < 6; k++) {
-      const puff = el('span', 'csr-puff'); puff.style.setProperty('--dx', `${((Math.random() - 0.5) * 160).toFixed(0)}px`);
-      puff.style.animationDelay = `${k * 60}ms`; lane.append(puff);
-    }
-    for (let k = 0; k < 7; k++) {
-      const puff = el('span', 'csr-bg-puff'); puff.style.left = `${(8 + Math.random() * 84).toFixed(0)}%`;
-      puff.style.animationDelay = `${k * 140}ms`; this.smoke.append(puff);
-    }
-    this.flash.classList.remove('csr-flash-on'); void this.flash.offsetWidth; this.flash.classList.add('csr-flash-on');
     if (res.upgraded) {
       lane.classList.add('csr-upgraded');
-      const r = lane.getBoundingClientRect();
-      lane.append(bolt(Math.max(120, Math.round(r.width)), Math.max(100, Math.round(r.height))), el('span', 'csr-upgrade-badge', '升階！'));
-      this.stage.classList.remove('csr-quake'); void this.stage.offsetWidth; this.stage.classList.add('csr-quake');
+      lane.append(el('span', 'csr-upgrade-badge', '升階！'));
     }
     if (++this.landed === this.lanes.length) this.done();
   }
-  skip() { if (this.state === 'LANDING') for (const a of this.animations) a.finish(); }
+  skip() {
+    if (this.state === 'LANDING') for (const a of this.animations) a.finish();
+    else if (this.state === 'SETTLED') { clearTimeout(this.showTimer); this.show(0); }
+    else if (this.state === 'SHOW' && this.index < this.results.length - 1) this.show(this.index + 1);
+  }
   done() {
-    this.state = 'DONE';
-    const ups = this.results.filter(r => r.upgraded).length;
-    this.title.textContent = ups ? `合成完成　升階 ${ups} 張` : '合成完成';
-    this.status.textContent = `取得：${this.results.map(r => cardArt(r.itemId).name).join('、')}`;
-    this.buttons([['確定', () => this.close(), true]]);
+    // Brief pause on the stopped marquee, then each result is shown alone.
+    this.state = 'SETTLED'; this.status.textContent = '';
+    this.showTimer = setTimeout(() => this.show(0), 650);
+  }
+  // Single-card showcase: smoke jets start behind the card, so the card hides their core and
+  // only the plume that spills past its edges is visible.
+  show(index) {
+    this.state = 'SHOW'; this.index = index;
+    const res = this.results[index], view = cardArt(res.itemId), total = this.results.length;
+    this.panel.classList.add('csr-panel-out'); this.stage.classList.add('csr-showing'); this.showBox?.remove();
+    const box = el('div', 'csr-show'); box.dataset.pool = res.pool;
+    const smoke = el('div', 'csr-show-smoke');
+    for (let k = 0; k < 18; k++) {
+      const jet = el('span', 'csr-jet'), angle = (k / 9) * Math.PI * 2 + Math.random() * 0.5;
+      const dist = 120 + Math.random() * 80;
+      jet.style.setProperty('--x', `${(Math.cos(angle) * dist).toFixed(0)}px`);
+      jet.style.setProperty('--y', `${(Math.sin(angle) * dist * 0.8).toFixed(0)}px`);
+      jet.style.setProperty('--s', (0.8 + Math.random() * 0.7).toFixed(2));
+      jet.style.animationDelay = `${(k < 9 ? Math.random() * 160 : 380 + Math.random() * 220).toFixed(0)}ms`;
+      smoke.append(jet);
+    }
+    for (let k = 0; k < 10; k++) {
+      const drift = el('span', 'csr-drift'), angle = (k / 10) * Math.PI * 2;
+      drift.style.setProperty('--x', `${(Math.cos(angle) * 110).toFixed(0)}px`);
+      drift.style.setProperty('--y', `${(Math.sin(angle) * 90).toFixed(0)}px`);
+      drift.style.animationDelay = `${1200 + k * 340}ms`; smoke.append(drift);
+    }
+    const card = el('div', 'csr-show-card');
+    if (view.art) { const img = el('img'); img.src = view.art; img.alt = ''; img.draggable = false; card.append(img); }
+    else {
+      card.classList.add('csr-show-plain');
+      if (view.icon) { const img = el('img', 'csr-show-icon'); img.src = view.icon; img.alt = ''; card.append(img); }
+      card.append(el('span', 'csr-show-plain-name', view.name));
+    }
+    const halo = el('div', 'csr-show-halo');
+    const stageBox = el('div', 'csr-show-stage'); stageBox.append(halo, smoke, card);
+    if (res.upgraded) {
+      stageBox.append(bolt(320, 420), el('span', 'csr-show-badge', '升階！'));
+      this.stage.classList.remove('csr-quake'); void this.stage.offsetWidth; this.stage.classList.add('csr-quake');
+    }
+    const name = el('div', 'csr-show-name', view.name), pool = el('div', 'csr-show-pool', this.catalog.pools[res.pool]?.label || '');
+    const foot = el('div', 'csr-show-foot');
+    if (total > 1) foot.append(el('span', 'csr-show-count', `${index + 1} / ${total}`));
+    const last = index === total - 1;
+    if (!last) foot.append(el('span', 'csr-show-hint', '點擊畫面看下一張'));
+    box.append(stageBox, name, pool, foot);
+    if (last) {
+      const ok = el('button', 'primary csr-show-ok', '確定'); ok.type = 'button'; ok.addEventListener('click', () => this.close());
+      box.append(ok); setTimeout(() => ok.focus({preventScroll: true}), 0);
+    }
+    this.flash.classList.remove('csr-flash-on'); void this.flash.offsetWidth; this.flash.classList.add('csr-flash-on');
+    this.showBox = box; this.stage.append(box);
   }
   fail(message) {
     if (this.state === 'DONE') return;
@@ -152,6 +192,7 @@ export class CardSynthesisReveal {
     this.actions.firstChild?.focus({preventScroll: true});
   }
   close() {
+    clearTimeout(this.showTimer);
     for (const a of this.animations) a.cancel();
     for (const l of this.lanes) l.spin?.cancel();
     this.stage.remove(); this.onClose?.();
