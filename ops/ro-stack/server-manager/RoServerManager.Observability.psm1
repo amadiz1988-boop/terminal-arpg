@@ -1,0 +1,263 @@
+﻿# Ghost Island Server Control Center - OBSERVABILITY PLANE seam.
+# Control authority stays in RoServerManager.Core.psm1 (canonical entrypoints).
+# This module only reads and presents. Providers:
+#   BASIC_WINDOWS     ACTIVE now. Current-status fallback from Windows process,
+#                     port and a single local HTTP readback. No history, no
+#                     collection daemon, no probing framework.
+#   G8L31_PROMETHEUS  Reserved for G8L-31 Server Reliability & Observability.
+#                     Detected only by a local SCM lookup of its documented
+#                     service names. Never connects to Prometheus/exporters
+#                     until the bounded G8L-31 integration patch adds the adapter.
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'RoServerManager.Core.psm1') -DisableNameChecking
+
+# Service names and ports from ops/server-reliability/phase2b-install-manifest.md
+# (G8L-31 source ee9832a70eecbf3783701397f30b425194f3d79c).
+$script:G8L31Components = @(
+  [pscustomobject]@{ Key = 'prometheus'; Label = 'Prometheus'; Service = 'GhostIslandPrometheus'; Endpoint = '127.0.0.1:9090' },
+  [pscustomobject]@{ Key = 'blackbox'; Label = 'Blackbox'; Service = 'GhostIslandBlackbox'; Endpoint = '127.0.0.1:9115' },
+  [pscustomobject]@{ Key = 'windows_exporter'; Label = 'Windows Exporter'; Service = 'GhostIslandWindowsExporter'; Endpoint = '127.0.0.1:9182' }
+)
+$script:AutoRecovery = 'OFF'
+
+function Get-RsmG8L31Status {
+  param([scriptblock]$ServiceLookup)
+  if (-not $ServiceLookup) { $ServiceLookup = { param($name) Get-Service -Name $name -ErrorAction SilentlyContinue } }
+  $items = foreach ($c in $script:G8L31Components) {
+    $svc = & $ServiceLookup $c.Service
+    $state = 'NOT_INSTALLED'
+    if ($svc) { $state = ('INSTALLED_{0}' -f ([string]$svc.Status).ToUpperInvariant()) }
+    [pscustomobject]@{ Key = $c.Key; Label = $c.Label; Service = $c.Service; Endpoint = $c.Endpoint; State = $state }
+  }
+  $installed = @($items | Where-Object { $_.State -ne 'NOT_INSTALLED' }).Count
+  $running = @($items | Where-Object { $_.State -eq 'INSTALLED_RUNNING' }).Count
+  $status = 'NOT_DEPLOYED'
+  if ($installed -gt 0) { $status = 'PARTIAL' }
+  if ($running -eq @($items).Count) { $status = 'AVAILABLE_ADAPTER_PENDING' }
+  return [pscustomobject]@{ Status = $status; Components = @($items) }
+}
+
+function Get-RsmObservabilityProviders {
+  param([object]$G8L31)
+  if (-not $G8L31) { $G8L31 = Get-RsmG8L31Status }
+  return @(
+    [pscustomobject]@{ Id = 'BASIC_WINDOWS'; Label = 'Basic Windows'; State = 'ACTIVE'; Note = '目前狀態 fallback：Windows 程序、port 與本機 HTTP readback' },
+    [pscustomobject]@{ Id = 'G8L31_PROMETHEUS'; Label = 'G8L-31 / Prometheus'; State = $G8L31.Status; Note = '等 G8L-31 正式部署並完成整合 patch 後才會使用' }
+  )
+}
+
+# The provider used for monitoring data. BASIC_WINDOWS until the G8L-31
+# adapter exists; detecting G8L-31 services alone does not switch the source.
+function Get-RsmActiveObservabilityProvider {
+  param([object[]]$Providers)
+  return ($Providers | Where-Object { $_.Id -eq 'BASIC_WINDOWS' } | Select-Object -First 1)
+}
+
+function Get-RsmBasicProcessMetric {
+  param([int]$ProcessId)
+  $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+  if (-not $p) { return [pscustomobject]@{ Uptime = $null; CpuAvgPercent = $null; MemoryMB = $null } }
+  $uptime = $null; $cpu = $null
+  try {
+    $uptime = (Get-Date) - $p.StartTime
+    if ($uptime.TotalSeconds -gt 0) {
+      $cpu = [Math]::Round(($p.TotalProcessorTime.TotalSeconds / $uptime.TotalSeconds / [Environment]::ProcessorCount) * 100, 1)
+    }
+  } catch {}
+  return [pscustomobject]@{ Uptime = $uptime; CpuAvgPercent = $cpu; MemoryMB = [Math]::Round($p.WorkingSet64 / 1MB, 0) }
+}
+
+function Format-RsmUptime {
+  param([object]$Uptime)
+  if ($null -eq $Uptime) { return '—' }
+  if ($Uptime.TotalDays -ge 1) { return ('{0}天 {1}時 {2}分' -f [int][Math]::Floor($Uptime.TotalDays), $Uptime.Hours, $Uptime.Minutes) }
+  return ('{0}時 {1}分 {2}秒' -f $Uptime.Hours, $Uptime.Minutes, $Uptime.Seconds)
+}
+
+function Get-RsmMonitoringView {
+  [CmdletBinding()]
+  param([Parameter(Mandatory = $true)][object]$Config, [Parameter(Mandatory = $true)][object]$Snapshot, [object]$G8L31, [switch]$SkipHttp)
+  if (-not $G8L31) { $G8L31 = Get-RsmG8L31Status }
+  $providers = Get-RsmObservabilityProviders $G8L31
+  $active = Get-RsmActiveObservabilityProvider $providers
+  $rows = foreach ($k in @('mariadb', 'login', 'char', 'map', 'dashboard')) {
+    $comp = $Snapshot.Components.$k
+    $pidValue = $null; if (@($comp.Pids).Count -eq 1) { $pidValue = [int]@($comp.Pids)[0] }
+    $m = $null; if ($pidValue) { $m = Get-RsmBasicProcessMetric $pidValue }
+    $cpuText = '—'; $memText = '—'; $upText = '—'
+    if ($m) {
+      if ($null -ne $m.CpuAvgPercent) { $cpuText = ('{0}%' -f $m.CpuAvgPercent) }
+      if ($null -ne $m.MemoryMB) { $memText = ('{0} MB' -f $m.MemoryMB) }
+      $upText = Format-RsmUptime $m.Uptime
+    }
+    [pscustomobject]@{ Key = $k; Label = $comp.Label; State = $comp.State; Pid = $pidValue; Port = $comp.PortText; Uptime = $upText; CpuAvg = $cpuText; Memory = $memText }
+  }
+  $url = Get-RsmDashboardUrl $Config
+  $http = [pscustomobject]@{ Url = $url; State = 'NOT_MEASURED'; Detail = 'Dashboard port 未監聽' }
+  if (-not $SkipHttp -and $Snapshot.Components.dashboard.PortListening) {
+    $h = Test-RsmHttp $url 2
+    if ($h.Ok) { $http = [pscustomobject]@{ Url = $url; State = 'REACHABLE'; Detail = ('HTTP {0}' -f $h.Status) } }
+    else { $http = [pscustomobject]@{ Url = $url; State = 'UNREACHABLE'; Detail = $h.Error } }
+  }
+  $placeholders = @()
+  foreach ($c in $G8L31.Components) {
+    $text = '[Not installed]'
+    if ($c.State -ne 'NOT_INSTALLED') { $text = ('[{0}｜等待 G8L-31 整合 patch]' -f $c.State) }
+    $placeholders += [pscustomobject]@{ Label = $c.Label; Text = $text }
+  }
+  $placeholders += [pscustomobject]@{ Label = 'Crash Dumps'; Text = '[Unavailable until G8L-31]' }
+  $placeholders += [pscustomobject]@{ Label = 'Backup'; Text = '[Future]' }
+  $placeholders += [pscustomobject]@{ Label = 'Recovery'; Text = '[Future]' }
+  return [pscustomobject]@{
+    ActiveProvider = $active
+    Providers      = @($providers)
+    G8L31          = $G8L31
+    Rows           = @($rows)
+    Http           = $http
+    Placeholders   = @($placeholders)
+    AutoRecovery   = $script:AutoRecovery
+    CpuNote        = 'CPU 為程序啟動以來的平均值；即時與長期趨勢由 G8L-31 提供'
+  }
+}
+
+# Recent operator events. Reads the Manager's own log and the canonical
+# Dashboard lifecycle audit. Tail-bounded; no aggregation or database.
+function Get-RsmRecentEvents {
+  param([Parameter(Mandatory = $true)][object]$Config, [int]$Lines = 400, [int]$PerCategory = 8, [string]$ManagerLogPath)
+  if (-not $ManagerLogPath) { $ManagerLogPath = Get-RsmManagerLogPath }
+  $manager = @(); if (Test-Path -LiteralPath $ManagerLogPath) { $manager = @(Get-Content -LiteralPath $ManagerLogPath -Tail $Lines -Encoding UTF8 -ErrorAction SilentlyContinue) }
+  $auditPath = Join-Path $Config.DashboardRuntime 'lifecycle-audit.log'
+  $audit = @(); if (Test-Path -LiteralPath $auditPath) { $audit = @(Get-Content -LiteralPath $auditPath -Tail 100 -ErrorAction SilentlyContinue) }
+  $pick = { param($src, $pattern) @($src | Where-Object { $_ -match $pattern } | Select-Object -Last $PerCategory) }
+  return [pscustomobject]@{
+    Starts         = & $pick $manager '(started PID|全部啟動結果：(STARTED|FAILED)|全部重啟結果：(RESTARTED|FAILED))'
+    Stops          = & $pick $manager '(MariaDB stopped|全部停止結果：(STOPPED|FAILED)|全部服務已停止)'
+    HealthFailures = & $pick $manager '(健康檢查 FAIL|OVERALL = (DEGRADED|DOWN))'
+    Errors         = & $pick $manager '(失敗|startup failed|已阻擋|已中止|仍未停止)'
+    DashboardAudit = & $pick $audit 'event=(start|stop|start_failed)'
+  }
+}
+
+# ---- Deployment monitor (read-only presentation of the G104 read model) ----
+# Source: ops/ro-stack/dashboard/deployment-status-read-model.mjs, exact G104
+# blob from 2ed51e7b. The bridge only prints its krm-deployment-monitor-v1
+# projection. This module never writes lease, journal, fence or runner files
+# and never decides whether a deployment succeeded.
+$script:DeploymentRunnerRoot = 'C:\Users\Administrator\.local\ghost-island-deployment-runs'
+
+function Get-RsmDeploymentMonitorPaths {
+  return [pscustomobject]@{
+    Bridge     = (Join-Path $PSScriptRoot 'deployment-monitor.mjs')
+    ReadModel  = (Join-Path (Split-Path $PSScriptRoot -Parent) 'dashboard\deployment-status-read-model.mjs')
+    RunnerRoot = $script:DeploymentRunnerRoot
+  }
+}
+
+function Get-RsmDeploymentMonitor {
+  param([Parameter(Mandatory = $true)][object]$Config, [string]$BridgePath, [string]$RunnerRoot, [string]$NodePath, [int]$TimeoutSec = 20)
+  $paths = Get-RsmDeploymentMonitorPaths
+  if (-not $BridgePath) { $BridgePath = $paths.Bridge }
+  if (-not $RunnerRoot) { $RunnerRoot = $paths.RunnerRoot }
+  if (-not $NodePath) { $cmd = Get-Command node.exe -ErrorAction SilentlyContinue; if ($cmd) { $NodePath = $cmd.Source } }
+  $fail = { param($code) [pscustomobject]@{ Ok = $false; Data = $null; Error = $code; ObservedAt = (Get-Date) } }
+  if (-not $NodePath -or -not (Test-Path -LiteralPath $NodePath)) { return (& $fail 'NODE_NOT_FOUND') }
+  if (-not (Test-Path -LiteralPath $BridgePath)) { return (& $fail ('BRIDGE_MISSING ' + $BridgePath)) }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $NodePath
+  $psi.Arguments = ('"{0}" "{1}" "{2}"' -f $BridgePath, $Config.ProductionRoot, $RunnerRoot)
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+  $p = [System.Diagnostics.Process]::Start($psi)
+  try {
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $null = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($TimeoutSec * 1000)) { try { $p.Kill() } catch {}; return (& $fail ('TIMEOUT {0}s' -f $TimeoutSec)) }
+    $out = $outTask.Result
+  } finally { $p.Dispose() }
+  $data = $null
+  try { $data = $out | ConvertFrom-Json } catch { return (& $fail 'OUTPUT_NOT_JSON') }
+  if ($null -eq $data) { return (& $fail 'OUTPUT_EMPTY') }
+  if ($data.schema_version -ne 'krm-deployment-monitor-v1') {
+    $msg = 'SCHEMA_UNEXPECTED'
+    if (Get-RsmProperty $data 'error') { $msg = 'READ_MODEL_ERROR ' + $data.error }
+    return (& $fail $msg)
+  }
+  return [pscustomobject]@{ Ok = $true; Data = $data; Error = $null; ObservedAt = (Get-Date) }
+}
+
+function ConvertTo-RsmDeploymentView {
+  param([Parameter(Mandatory = $true)][object]$Result)
+  $nl = [Environment]::NewLine
+  if (-not $Result.Ok) {
+    return [pscustomobject]@{ Level = 'UNKNOWN'; Headline = 'UNKNOWN：無法讀取部署狀態'; Running = 0
+      Text = ('讀取失敗：{0}{1}畫面不推測部署狀態，也不影響部署 runner。' -f $Result.Error, $nl) }
+  }
+  $d = $Result.Data
+  $t = $d.transaction
+  $errors = @($d.errors | Where-Object { $_ })
+  $runners = @($d.runners | Where-Object { $_ })
+  $running = @($runners | Where-Object { $_.status -eq 'RUNNING' }).Count
+  $active = ($t.lease_present -or $t.pending_present -or ($t.status -ne 'FINALIZED'))
+  if ($errors.Count -gt 0 -or $t.status -eq 'UNKNOWN') { $level = 'UNKNOWN'; $head = 'UNKNOWN：部署證據不完整或無法驗證' }
+  elseif ($t.recovery_required) { $level = 'ATTENTION'; $head = 'RECOVERY REQUIRED：交易標示需要復原' }
+  elseif ($running -gt 0) { $level = 'RUNNING'; $head = ('部署 runner 心跳中（{0} 個）' -f $running) }
+  elseif ($active) { $level = 'ACTIVE'; $head = ('部署交易進行中：{0}' -f $t.status) }
+  elseif ($d.product_success) { $level = 'IDLE'; $head = '沒有進行中的部署；最後產品有收據證據' }
+  else { $level = 'UNKNOWN'; $head = 'UNKNOWN：最後產品未驗證' }
+  $yes = { param($v) if ($v) { '是' } else { '否' } }
+  $short = { param($h) if ($h) { ([string]$h).Substring(0, [Math]::Min(16, ([string]$h).Length)) } else { '—' } }
+  $phaseName = @{ admission = '准入'; seal = '封存'; apply = '套用'; health = '健康'; acceptance = '驗收'; finalize = '結案' }
+  $phaseText = @{ HASH_BOUND_COMPLETE = '已完成（hash 證據）'; RECEIPT_BOUND_COMPLETE = '已完成（收據證據）'; NOT_PROVEN = '未證實' }
+  $sb = New-Object System.Text.StringBuilder
+  [void]$sb.AppendLine(('觀察時間：{0}（唯讀呈現，不裁決部署結果）' -f $d.observed_at))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 目前交易 =====')
+  $txId = '—'; if ($t.id) { $txId = $t.id }
+  [void]$sb.AppendLine(('交易：{0}' -f $txId))
+  [void]$sb.AppendLine(('狀態：{0}    revision {1}    fence {2}' -f $t.status, $t.revision, $t.fence))
+  [void]$sb.AppendLine(('租約存在：{0}    pending 存在：{1}    需要復原：{2}' -f (& $yes $t.lease_present), (& $yes $t.pending_present), (& $yes $t.recovery_required)))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 階段 =====')
+  foreach ($p in @($d.phases)) {
+    $n = $phaseName[[string]$p.id]; if (-not $n) { $n = [string]$p.id }
+    $s = $phaseText[[string]$p.status]; if (-not $s) { $s = [string]$p.status }
+    [void]$sb.AppendLine(('  {0,-6} {1}' -f $n, $s))
+  }
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 最後成功產品 =====')
+  $last = $d.last_successful_product
+  $lastId = '—'; if ($last.id) { $lastId = $last.id }
+  $receiptSha = $null; if ($last.receipt) { $receiptSha = $last.receipt.sha256 }
+  [void]$sb.AppendLine(('{0}    收據驗證：{1}    receipt {2}' -f $lastId, (& $yes $last.verified), (& $short $receiptSha)))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 部署 runner =====')
+  if ($runners.Count -eq 0) { [void]$sb.AppendLine('（沒有 runner 紀錄）') }
+  foreach ($r in $runners) {
+    $line = '  {0}  run {1}' -f $r.status, $r.run_id
+    if ($null -ne (Get-RsmProperty $r 'exit_code')) { $line += ('  exit {0}' -f $r.exit_code) }
+    $hb = Get-RsmProperty $r 'heartbeat'; if ($hb) { $line += ('  heartbeat {0}' -f $hb.at) }
+    $ec = Get-RsmProperty $r 'error_code'; if ($ec) { $line += ('  error {0}' -f $ec) }
+    [void]$sb.AppendLine($line)
+  }
+  [void]$sb.AppendLine('RUNNING 只代表 15 秒內有 hash 綁定的心跳，沒有探測程序是否存活；runner 結束（exit 0）不等於產品成功。')
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 阻擋 / 錯誤 =====')
+  if ($errors.Count -eq 0) { [void]$sb.AppendLine('（無）') }
+  foreach ($e in $errors) { [void]$sb.AppendLine('  ' + $e) }
+  [void]$sb.AppendLine(('Product drift：{0}' -f $d.product_drift))
+  [void]$sb.AppendLine('')
+  [void]$sb.AppendLine('===== 證據 =====')
+  foreach ($prop in $d.anchors.PSObject.Properties) {
+    $a = $prop.Value
+    $present = '缺'; if ($a.present) { $present = '有' }
+    $pathText = '—'; if ($a.path) { $pathText = $a.path }
+    [void]$sb.AppendLine(('  {0,-16} {1}  {2}  {3}' -f $prop.Name, $present, (& $short $a.sha256), $pathText))
+  }
+  return [pscustomobject]@{ Level = $level; Headline = $head; Running = $running; Text = $sb.ToString() }
+}
+
+Export-ModuleMember -Function *-Rsm*
