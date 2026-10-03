@@ -29,9 +29,10 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);
   assert.match(html,/class="game-status-cluster"/);
   assert.match(html,/class="game-background-settings"/);
-  for(const f of ['game-glass.css','mobile-nav.css','game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
-  // G8L-108 changed mobile-nav.js bytes only; its cache identity moves with it.
-  assert.ok(html.includes('/mobile-nav.js?v=g108-v1')); assert.ok(!html.includes('/mobile-nav.js?v=glass-v1'));
+  for(const f of ['game-glass.css','game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
+  // G8L-108 changed only the mobile nav assets; their cache identities move with their bytes.
+  assert.ok(html.includes('/mobile-nav.js?v=g108-v2')); assert.ok(html.includes('/mobile-nav.css?v=g108-v1'));
+  assert.ok(!/mobile-nav\.(js|css)\?v=glass-v1/.test(html));
   assert.ok(html.indexOf('/game-glass.css')>html.indexOf('/service-entry.css'));
 });
 // G8L-108 product IA supersedes the G95 twelve-destination nav: World Tree is the single

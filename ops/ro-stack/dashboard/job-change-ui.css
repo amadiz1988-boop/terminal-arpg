@@ -1,5 +1,8 @@
 /* G8L-108 World Tree job change; reuses town-service window chrome. */
 .job-change-service-window { max-width: 480px; }
+@media (max-width: 720px) {
+  .job-change-scene .town-service-window.job-change-service-window { top: 8px; bottom: auto; max-height: calc(100% - 16px); }
+}
 .job-change-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 10px; }
 .job-change-stat { padding: 6px 8px; border: 1px solid rgba(201, 163, 90, .55); border-radius: 4px; text-align: center; min-width: 0; }
 .job-change-stat dt { font-size: 12px; opacity: .8; }

@@ -2,15 +2,24 @@
   const game = document.querySelector('#game');
   const tabs = game?.querySelector('.tabs');
   if (!tabs || tabs.querySelector('.nav-more-button')) return;
-  // G8L-108: World Tree services open their own panel; keep the World Tree slot selected.
+  // G8L-108: a selected function page is brought to the top so the player never scrolls to find it.
+  const focusPanel = id => {
+    const panel = document.getElementById(id);
+    if (!panel || !panel.classList.contains('active')) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  };
+  // World Tree services open their own panel; keep the World Tree slot selected.
   document.addEventListener('click', e => {
     const target = e.target.closest?.('[data-tab]');
     if (!target) return;
     const parent = tabs.querySelector('[data-tab="quests"]');
     if (target.closest('.world-tree-portal')) parent?.setAttribute('aria-selected', 'true');
     else if (target.closest('.tabs')) parent?.removeAttribute('aria-selected');
+    requestAnimationFrame(() => focusPanel(target.dataset.tab));
   });
-  const primary = ['hunt', 'skills', 'equipment', 'inventory'];
+  // Mobile bar order (G8L-108): 掛機, 世界樹, 道具, 裝備, 更多. Desktop keeps document order.
+  const primary = ['hunt', 'quests', 'inventory', 'equipment'];
   const mobile = matchMedia('(max-width: 720px)');
   document.body.classList.add('nav-float', 'nav-sheet-mode');
   const svg = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
@@ -38,7 +47,7 @@
   tabs.setAttribute('aria-label', '遊戲分頁');
   for (const b of buttons) {
     decorate(b, b.dataset.tab, labels.get(b));
-    if (primary.includes(b.dataset.tab)) b.classList.add('nav-primary');
+    if (primary.includes(b.dataset.tab)) { b.classList.add('nav-primary'); b.dataset.navOrder = String(primary.indexOf(b.dataset.tab)); }
   }
   const more = document.createElement('button');
   more.type = 'button';
@@ -65,7 +74,7 @@
   const close = (restoreFocus = false) => {
     document.body.classList.remove('nav-sheet-open');
     more.setAttribute('aria-expanded', 'false');
-    if (restoreFocus && mobile.matches) more.focus();
+    if (restoreFocus && mobile.matches) more.focus({ preventScroll: true });
     sync();
   };
   more.addEventListener('click', () => {
@@ -76,7 +85,7 @@
   backdrop.addEventListener('click', () => close(true));
   tabs.addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]');
-    if (b) { close(); if (mobile.matches && !primary.includes(b.dataset.tab)) more.focus(); }
+    if (b) { close(); if (mobile.matches && !primary.includes(b.dataset.tab)) more.focus({ preventScroll: true }); }
   });
   document.addEventListener('keydown', e => {
     if (!document.body.classList.contains('nav-sheet-open')) return;

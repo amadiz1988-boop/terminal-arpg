@@ -37,6 +37,18 @@ try {
     const shot = name => page.screenshot({path: path.join(output, `${w}-${name}.png`), fullPage: true});
     const noOverflow = async label => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow ' + label);
     const film = () => page.evaluate(() => document.body.classList.contains('service-entry-film-active') || document.querySelector('.service-entry-cinematic')?.hidden === false);
+    // Auto-focus: the selected function panel settles at the top of the viewport without player scrolling.
+    const focused = async id => {
+      let top = NaN, atEnd = false, vh = 0;
+      for (let i = 0; i < 30; i++) {
+        ({top, atEnd, vh} = await page.locator('#' + id).evaluate(e => ({top: Math.round(e.getBoundingClientRect().top),
+          atEnd: scrollY >= document.documentElement.scrollHeight - innerHeight - 1, vh: innerHeight})));
+        // A short page cannot scroll further; the panel is then already fully in view.
+        if (top >= 0 && (top <= 24 || (atEnd && top < vh * 0.7))) return;
+        await page.waitForTimeout(100);
+      }
+      assert.fail(`${id} not focused, top=${top} atEnd=${atEnd}`);
+    };
     // Center targets first so the fixed mobile nav never covers them (a player scrolls the same way).
     const tap = async locator => { await locator.evaluate(e => e.scrollIntoView({block: 'center'})); await locator.click(); };
     const worldTree = async () => {
@@ -47,6 +59,7 @@ try {
     const open = async (id, scene) => {
       await worldTree(); await page.locator(`.world-tree-portal [data-tab="${id}"]`).click();
       await page.locator(`#${id} ${scene}`).first().waitFor();
+      await focused(id);
       assert.equal(await film(), false, 'Hub entry must not play the transition');
     };
     const login = async () => {
@@ -77,20 +90,30 @@ try {
       assert.match(await page.locator('#game .tabs > button[data-tab="quests"]').textContent(), /世界樹/);
       if (w >= 720) assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 9);
       else {
+        const bar = await page.locator('#game .tabs > button:visible').evaluateAll(b =>
+          b.map(x => [Math.round(x.getBoundingClientRect().left), x.textContent.trim()]).sort((a, c) => a[0] - c[0]).map(x => x[1]));
+        assert.deepEqual(bar, ['掛機', '世界樹', '道具', '裝備', '更多']);
         await page.locator('.nav-more-button').click();
         assert.equal(await page.locator('#game .tabs > button[data-tab]:visible').count(), 9);
         await noOverflow('more sheet'); await shot('more-sheet');
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.nav-more-button').getAttribute('aria-expanded'), 'false');
       }
-      step('top navigation is exactly nine visible destinations; no service tabs');
+      step('top navigation is exactly nine destinations; mobile bar is 掛機/世界樹/道具/裝備/更多');
+      for (const id of ['inventory', 'character']) {
+        const tab = page.locator(`#game .tabs > button[data-tab="${id}"]`);
+        if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
+        await tab.click(); await focused(id);
+      }
+      step('any function tab, from the bar or 更多, scrolls its panel to the top');
       await worldTree();
+      await focused('quests');
       const labels = await page.locator('.world-tree-portal > button b').allTextContents();
       assert.deepEqual(labels, ['商人', '倉庫', '精煉', '卡片合成', '轉職']);
       assert.equal(await page.locator('#quests .legacy-retired').isVisible(), false);
       assert.doesNotMatch(await page.locator('#quests').innerText(), /任務日誌|新手任務/);
       await noOverflow('portal'); await shot('world-tree-portal');
-      step('12 G95 nav slots; Quest slot is 世界樹; portal lists five services; quest log hidden; no overflow');
+      step('World Tree in the Quest slot; portal lists five services; quest log hidden; no overflow');
 
       fixture.state.job = {classId: 0, baseLevel: 8, jobLevel: 10};
       await open('job_change', '.job-change-scene');
@@ -99,7 +122,10 @@ try {
       assert.doesNotMatch(blocked, /任務|材料|技能點|考試/);
       assert.equal(await page.locator('.job-change-choice').count(), 0);
       assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').getAttribute('aria-selected'), 'true');
-      if (w < 720) assert.match(await page.locator('.nav-more-button').textContent(), /世界樹/);
+      if (w < 720) {
+        assert.equal(await page.locator('#game .tabs > button[data-tab="quests"]').isVisible(), true);
+        assert.match(await page.locator('.nav-more-button').textContent(), /更多/);
+      }
       await noOverflow('job blocked'); await shot('job-change-level-required');
       step('Hub job change opens without animation; shows only the Base Lv gap');
 
