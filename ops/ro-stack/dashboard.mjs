@@ -1,3 +1,6 @@
+import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
+import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
+import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {
   createHmac,
   createHash,
@@ -11,8 +14,9 @@ import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
-import { kafraSnapshot, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
+import { kafraSnapshot, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
+import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
@@ -183,7 +187,6 @@ import {
   CharacterProjectionCache,
   CharacterViewerRegistry,
   DomainRevisionTracker,
-  NATIVE_COMBAT_EVENT_TYPES,
   OBSERVATION_POLICY,
   ObservationInterest,
   coalesceCombatEventLines,
@@ -204,6 +207,9 @@ import {
 } from './web-observation.mjs';
 import {
   playerGameplayLiveStatus,
+  readPlayerCombatEvents,
+  decodePlayerCombatCursor,
+  encodePlayerCombatCursor,
   readPlayerGameplayCommands,
 } from './player-gameplay-log.mjs';
 import {
@@ -346,6 +352,7 @@ const mime = {
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
   '.json': 'application/json; charset=utf-8',
 };
 const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
@@ -882,6 +889,8 @@ class HttpError extends Error {
   }
 }
 
+const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
+
 const secrets = JSON.parse(
   await readFile(join(runtime, 'secrets.json'), 'utf8'),
 );
@@ -1366,6 +1375,7 @@ const ownershipActions = new Set([
     'dialog_select',
     'dialog_input',
   'dialog_close',
+  'service_enter',
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
@@ -1379,6 +1389,8 @@ const ownershipActions = new Set([
   'cancel_task',
   'stop',
   'stop_farm',
+  // G8L-71: server-constructed only; see submitPublicChat.
+  PUBLIC_CHAT_ACTION,
 ]);
 const rolloutGatedActions = new Set([
   'claim_agent',
@@ -1390,6 +1402,7 @@ const rolloutGatedActions = new Set([
   'world_map_teleport',
   'set_saved_town',
   'talk_to_npc',
+  'service_enter',
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
@@ -1999,7 +2012,7 @@ async function characterIsServerAgentControlled(account) {
 // Native SERVER_AGENT combat terminal source. A SERVER_AGENT-owned character
 // has no OpenKore worker text log, so the last-good text-log projection is
 // always empty for it. The combat terminal is fed from the authoritative
-// rAthena Persistent Life event ledger instead. Read-only, bounded, and only
+// independent Native combat observation outlet. Read-only, bounded, and only
 // used when the character is owned by SERVER_AGENT.
 function persistentLifeEventSchemaUnavailable(error) {
   return /persistent_life_event.*(?:doesn't exist|does not exist)|Unknown table/i.test(
@@ -2023,61 +2036,21 @@ function nativeCombatEventLineForRow(event) {
 }
 
 async function readNativeCombatLog(
-  characterId,
-  requestedEventId,
+  account,
+  requestedCursor,
   limit = logProjectionInitialLines,
 ) {
-  const charId = Number(characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0)
-    return { available: false, lines: [], cursor: 0, reset: true };
-  const hasCursor =
-    Number.isSafeInteger(requestedEventId) && requestedEventId >= 0;
-  const types = NATIVE_COMBAT_EVENT_TYPES.map((type) => `'${type}'`).join(',');
-  let output;
+  const cursor = decodePlayerCombatCursor(requestedCursor);
   try {
-    output = await sql(
-      `SELECT event_id,event_type,map,facts FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type IN (${types}) ` +
-        `ORDER BY occurred_at DESC, event_id DESC LIMIT ${Number(limit)};`,
+    const result = await readPlayerCombatEvents(
+      sql, account, cursor, limit, nativeCombatEventLineForRow,
     );
+    return { ...result, cursor: encodePlayerCombatCursor(result.cursor) };
   } catch (error) {
-    if (persistentLifeEventSchemaUnavailable(error))
-      return { available: false, lines: [], cursor: 0, reset: true };
+    if (/persistent_agent_combat_event.*(?:doesn't exist|does not exist)|Unknown table.*persistent_agent_combat_event/i.test(String(error?.message ?? error)))
+      return { available: false, events: [], lines: [], cursor: encodePlayerCombatCursor(cursor ?? '0'), reset: cursor === null, reason: 'COMBAT_OUTLET_UNAVAILABLE' };
     throw error;
   }
-  const events = (output ? output.split(/\r?\n/) : [])
-    .filter(Boolean)
-    .map((line) => {
-      const row = line.split('\t');
-      return {
-        eventId: Number(row[0]),
-        eventType: row[1] || '',
-        map: row[2] && row[2] !== 'NULL' ? row[2] : '',
-        facts: parseLifeEventFacts(row[3]),
-      };
-    })
-    .filter((event) => Number.isSafeInteger(event.eventId))
-    .sort((left, right) => left.eventId - right.eventId);
-  const newest = events.reduce(
-    (maximum, event) => Math.max(maximum, event.eventId),
-    0,
-  );
-  if (!hasCursor)
-    return {
-      available: true,
-      lines: events.map(nativeCombatEventLineForRow).filter(Boolean),
-      cursor: newest,
-      reset: true,
-    };
-  return {
-    available: true,
-    lines: events
-      .filter((event) => event.eventId > requestedEventId)
-      .map(nativeCombatEventLineForRow)
-      .filter(Boolean),
-    cursor: Math.max(requestedEventId, newest),
-    reset: false,
-  };
 }
 
 // Farm Statistics PA projection source (Farm Stats PA Migration). A
@@ -2907,10 +2880,11 @@ async function readKafraSnapshot(account) {
     if (!out) return unavailable('KAFRA_READBACK_STALE');
     const [revision, generation, available, activeCommandId, updatedAt, hex] = out.split('\t');
     const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow?.accountId };
+    const storageSnapshot = JSON.parse(decodeHexText(hex));
     const snapshot = kafraSnapshot({ charId, accountId, state, live, model,
-      service: SUPPLY_TOWN_STORAGE[live.map] ?? null,
+      service: kafraServiceProjection(live.map, storageSnapshot, SUPPLY_TOWN_STORAGE[live.map] ?? null),
       storageRow: { revision: Number(revision), generation: Number(generation), available: available === '1',
-        activeCommandId, updatedAt: Number(updatedAt), snapshot: JSON.parse(decodeHexText(hex)) } });
+        activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot } });
     if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage])
       row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
     return snapshot;
@@ -4025,6 +3999,59 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
 // ---------------------------------------------------------------------------
 
 
+async function queueServiceEntryCommand(
+  account,
+  charId,
+  body,
+  serverResolvedPayload = null,
+) {
+  farmOperations.assertCurrent();
+  if (!account || !Number.isSafeInteger(Number(account.accountId)) || Number(account.accountId) <= 0)
+    throw new HttpError(401, 'login_required');
+  if (!Number.isSafeInteger(charId) || charId <= 0 || Number(account.characterId) !== charId)
+    throw new HttpError(403, 'ownership_conflict');
+  let payload;
+  try { payload = JSON.stringify(serviceEntryPayload(body)); }
+  catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID'); }
+  // Service entry has no caller-resolved route or other trusted payload escape.
+  if (serverResolvedPayload !== null)
+    throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID');
+  const accountId = Number(account.accountId);
+  const commandId = body.commandId.toLowerCase();
+  const payloadHash = createHash('sha256')
+    .update(`service_enter\0${charId}\0${body.expectedRevision}\0${payload}`).digest('hex');
+  return serviceEntryAdmission.run({ accountId, charId, commandId, payloadHash }, async () => {
+    // Check replay before current revision/cooldown: a receipt remains readable
+    // after the original command advances revision or consumes its cooldown.
+    const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${accountId} LIMIT 1;`);
+    if (existingHash) {
+      if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
+      return getOwnershipCommand(account, charId, commandId);
+    }
+    const ownership = await getOwnershipStatus(account, charId);
+    if (ownership.owner !== SERVER_AGENT_OWNER || ownership.ownershipState !== SERVER_AGENT_OWNER || !ownership.agentEnabled)
+      throw new HttpError(409, 'agent_not_owner');
+    if (ownership.revision !== body.expectedRevision)
+      throw new HttpError(409, 'stale_revision');
+    // Account-wide, across all service kinds/characters, including after a
+    // Dashboard restart. Unknown statuses fail closed; no age-out of pending.
+    const scope = `FROM persistent_agent_state s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id WHERE s.account_id=${accountId} AND c.action='service_enter'`;
+    const pending = await sql(`SELECT c.command_id ${scope} AND c.command_status NOT IN ('CONFIRMED','REJECTED','CANCELLED') LIMIT 1;`);
+    if (pending) throw new HttpError(429, 'SERVICE_ENTRY_BUSY', 1);
+    // Native acceptance can follow request time. The later trusted timestamp
+    // is conservative relative to Native's accepted_at cooldown authority.
+    const lastEntryAt = 'GREATEST(c.requested_at,COALESCE(c.accepted_at,c.requested_at))';
+    const retryAfter = await sql(`SELECT GREATEST(1,CEIL(TIMESTAMPDIFF(MICROSECOND,CURRENT_TIMESTAMP(3),DATE_ADD(${lastEntryAt},INTERVAL ${ENTRY_COOLDOWN_MS * 1000} MICROSECOND))/1000000)) ${scope} AND ${lastEntryAt} > DATE_SUB(CURRENT_TIMESTAMP(3),INTERVAL ${ENTRY_COOLDOWN_MS * 1000} MICROSECOND) ORDER BY ${lastEntryAt} DESC LIMIT 1;`);
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      if (!Number.isSafeInteger(seconds) || seconds < 1)
+        throw new HttpError(503, 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE');
+      throw new HttpError(429, 'SERVICE_ENTRY_COOLDOWN', seconds);
+    }
+    return queueOwnershipCommand(account, charId, body, null, null, serviceEntryAdmission);
+  });
+}
+
 async function getOwnershipCommand(account, charId, commandId) {
   if (
     Number(account.characterId) !== charId ||
@@ -4044,6 +4071,11 @@ async function getOwnershipCommand(account, charId, commandId) {
       command.receipt = (command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(JSON.parse(decodeHexText(receiptHex)));
     } catch { command.receipt = null; }
   }
+  if (command.action === 'service_enter') {
+    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    try { command.receipt = parseServiceEntryReceipt(JSON.parse(decodeHexText(hex))); }
+    catch { command.receipt = null; }
+  }
   if (isKafraAction(command.action)) {
     const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
     try { command.receipt = parseKafraReceipt(JSON.parse(decodeHexText(hex))); }
@@ -4058,7 +4090,12 @@ async function queueOwnershipCommand(
   body,
   serverResolvedPayload = null,
   resolvedFarmActivation = null,
+  serviceEntryPermit = null,
 ) {
+  // Only the private admission instance can re-enter after admission. Request
+  // JSON cannot supply this object; all canonical checks below still execute.
+  if (body?.action === 'service_enter' && serviceEntryPermit !== serviceEntryAdmission)
+    return queueServiceEntryCommand(account, charId, body, serverResolvedPayload);
   farmOperations.assertCurrent();
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict');
@@ -4124,8 +4161,9 @@ async function queueOwnershipCommand(
     if (!nativeSupplyPolicyCommandEnabled)
       throw new HttpError(501, 'CAPABILITY_NOT_NATIVE');
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
-  } else if (action === 'resume_paid_farm_switch') {
-    // Only the server-side paid-arrival recovery path may construct this.
+  } else if (action === 'resume_paid_farm_switch' || action === 'social_public') {
+    // Only trusted server paths may construct these payloads (paid-arrival
+    // recovery; session-bound public chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
   } else if (action === 'start_navigation') {
     if (!Array.isArray(body.route) || body.route.length < 1 || body.route.length > 16)
@@ -4281,6 +4319,9 @@ async function queueOwnershipCommand(
     if (!Number.isSafeInteger(taskId) || taskId < 0)
       throw new HttpError(422, 'invalid_transition');
     payloadObject = taskId > 0 ? { taskId } : {};
+  } else if (action === 'service_enter') {
+    try { payloadObject = serviceEntryPayload(body); }
+    catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID'); }
   } else if (isKafraAction(action)) {
     try { payloadObject = normalizeKafraPayload(body, Number(account.accountId), charId); }
     catch { throw new HttpError(422, 'KAFRA_INTENT_INVALID'); }
@@ -4297,7 +4338,14 @@ async function queueOwnershipCommand(
     // Girl, so its identity is resolved server-side and its payload stays empty.
     const npcName = String(body.npcName ?? '');
     const targetMap = String(body.targetMap ?? '');
-    if (!/^[A-Za-z0-9_]{1,31}$/.test(npcName) ||
+    const merchantAction = action === 'service_shop_buy' || action === 'service_shop_sell';
+    // Merchant names include spaces and # suffixes. Syntax is only a transport
+    // guard; the fresh Native catalog below admits the exact service and row.
+    const npcNameValid = merchantAction
+      ? npcName.length >= 1 && npcName.length <= 31 && !/[^A-Za-z0-9_ #.-]/.test(npcName)
+      : /^[A-Za-z0-9_]{1,31}$/.test(npcName);
+    if (!npcNameValid ||
+        (merchantAction && /[\u0000-\u001f\u007f]/.test(targetMap)) ||
         !/^[a-z0-9_]{1,31}$/.test(targetMap))
       throw new HttpError(422, 'invalid_transition');
     payloadObject = { npcName, targetMap };
@@ -4311,21 +4359,23 @@ async function queueOwnershipCommand(
       payloadObject.itemId = itemId;
       payloadObject.quantity = quantity;
     }
-    if (action === 'service_shop_buy' || action === 'service_shop_sell') {
+    if (merchantAction) {
       const snapshot = await readMerchantSnapshot(account);
       if (!snapshot.consistent || !snapshot.available)
         throw new HttpError(409, snapshot.reason || 'MERCHANT_CATALOG_UNAVAILABLE');
       if (snapshot.revision !== expectedRevision)
         throw new HttpError(409, 'stale_revision');
-      if (!snapshot.shops.some((shop) => shop.npcName === npcName &&
-          shop.targetMap === targetMap &&
+      if (snapshot.map !== targetMap || !snapshot.shops.some((shop) =>
+          shop.npcName === npcName && shop.targetMap === targetMap &&
+          shop.shopType === 'NORMAL_ZENY' &&
           (action === 'service_shop_buy'
             ? shop.buy.some((row) => row.itemId === payloadObject.itemId &&
-                quantity <= row.maxQuantityPerCommand)
+                payloadObject.quantity <= row.maxQuantityPerCommand)
             : shop.sell.some((row) => row.itemId === payloadObject.itemId &&
                 row.inventoryIndex === Number(body.inventoryIndex) &&
                 row.inventoryGeneration === Number(body.inventoryGeneration) &&
-                quantity <= row.amount))))
+                row.inventoryGeneration === snapshot.inventoryGeneration &&
+                payloadObject.quantity <= row.amount))))
         throw new HttpError(409, 'MERCHANT_SELECTION_STALE');
       if (action === 'service_shop_sell') {
         const inventoryIndex = Number(body.inventoryIndex);
@@ -4375,7 +4425,7 @@ async function queueOwnershipCommand(
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
+    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || action === 'social_public' ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -5018,12 +5068,22 @@ function publicErrorMessage(error) {
     'invalid_command_id',
     'ownership_not_found',
     'command_not_found',
+    'SERVICE_ENTRY_BUSY',
+    'SERVICE_ENTRY_COOLDOWN',
+    'SERVICE_ENTRY_RATE_LIMIT',
+    'SERVICE_ENTRY_CAPACITY',
+    'SERVICE_ENTRY_ADMISSION_UNAVAILABLE',
+    'SERVICE_ENTRY_INTENT_INVALID',
     'rollout_disabled',
     'rollout_not_allowlisted',
     'rollout_schema_unavailable',
     'rollout_identity_invalid',
     'eden_course_a_disabled',
     'emergency_disabled',
+    // G8L-71 public chat codes; the Browser maps them to player text.
+    'CHAT_',
+    'CAPABILITY_NOT_NATIVE',
+    'LEGACY_OPENKORE_MIGRATION_REQUIRED',
     '登入嘗試過多',
     '新帳號建立過於頻繁',
     '帳號服務忙碌',
@@ -7483,40 +7543,48 @@ async function productionLegacyOrCapabilityRefusal(account, capabilityCode) {
     },
   };
 }
-async function queueSocialAction(account, input) {
-  const id = instanceId(account.accountId),
-    snapshot = await currentStatusSnapshot(id),
-    session = await currentWorkerState(id);
-  if (!session.running || !snapshot) throw new Error('角色目前不在線上');
-  const action = String(input.action ?? '');
-  let argument = '';
-  if (action === 'chat') {
-    const channel = String(input.channel ?? 'public'),
-      message = String(input.message ?? '').trim();
-    if (!allowedSocialChannels.has(channel)) throw new Error('此頻道無法使用');
-    if (!message) throw new Error('訊息內容不得為空白');
-    if (Array.from(message).length > 80) throw new Error('訊息最多 80 個字');
-    if (/[\u0000-\u001f\u007f]/u.test(message))
-      throw new Error('訊息包含不允許的控制字元');
-    if (/^[@/]/u.test(message)) throw new Error('一般頻道不接受指令字首');
-    if (channel === 'private') {
-      const target = String(input.target ?? '').trim();
-      if (!socialTargetPattern.test(target))
-        throw new Error('密語對象格式不符');
-      argument = `${target}\t${message}`;
-    } else argument = message;
-    enforceSocialRateLimit(account.accountId, `chat_${channel}`);
-    return await queueCharacterCommand(account, `social_${channel}`, argument);
-  } else if (action === 'emotion') {
-    const emotionId = Number(input.emotionId);
-    if (!Number.isInteger(emotionId) || !allowedEmotionIds.has(emotionId))
-      throw new Error('無效的表情');
-    argument = String(emotionId);
-  } else {
-    throw new Error('無效的社交操作');
+// G8L-71 authoritative Player public chat. The session names the actor; the
+// server reads the current revision and queues one social_public PA command.
+// Native rAthena accepts or rejects it; no optimistic success is produced here.
+async function readPublicChatCapability(account) {
+  const charId = Number(account.characterId);
+  const [stateRow, liveStatus] = await Promise.all([
+    readAgentStateRow(charId),
+    readPersistentAgentLiveStatusView(charId),
+  ]);
+  return { stateRow, ...publicChatCapability({ accountId: account.accountId, charId, stateRow, liveStatus }) };
+}
+async function submitPublicChat(account, body) {
+  const charId = Number(account.characterId);
+  const request = normalizePublicChatRequest(body, randomUUID);
+  const capability = await readPublicChatCapability(account);
+  if (!capability.outbound) {
+    if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
+      throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
+    throw new HttpError(409, capability.reason);
   }
-  enforceSocialRateLimit(account.accountId, action);
-  return await queueCharacterCommand(account, `social_${action}`, argument);
+  enforceSocialRateLimit(account.accountId, 'chat_public');
+  const command = await queueOwnershipCommand(account, charId, {
+    action: PUBLIC_CHAT_ACTION,
+    commandId: request.commandId,
+    expectedRevision: capability.stateRow.revision,
+  }, { message: request.message });
+  return { commandId: command.commandId, status: command.status, transport: 'persistent_agent_command' };
+}
+// Inbound reads Native-confirmed receipts of resident senders (plus the viewer)
+// through the (char_id,command_status,requested_at) index, bounded by time.
+async function readPublicChatFeed(account, cursorText) {
+  const viewer = Number(account.characterId);
+  const output = await sql(
+    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json) FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (s.resident=1 OR s.char_id=${viewer}) AND c.action='${PUBLIC_CHAT_ACTION}' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
+  );
+  const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map((line) => {
+    const [commandId, charId, at, hex] = line.split('\t');
+    let text = '';
+    try { text = decodeHexText(hex); } catch { text = ''; }
+    return [commandId, charId, at, text];
+  });
+  return selectPublicChatFeed(rows, viewer, cursorText);
 }
 
 const voiceTypes = new Map([
@@ -10150,14 +10218,17 @@ async function serveFile(pathname, response, request) {
     target = safeTarget(base, requested);
   if (!target) return false;
   try {
+    // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
+    if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
     const content = await readFile(target);
+    if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
     response.writeHead(200, {
       'content-type':
         mime[extname(target).toLowerCase()] ?? 'application/octet-stream',
       'cache-control':
         isPublic && !pathname.includes('/maps/')
           ? 'public, max-age=3600'
-          : 'no-store',
+          : pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store',
       ...securityHeaders,
     });
     response.end(content);
@@ -10165,6 +10236,33 @@ async function serveFile(pathname, response, request) {
   } catch {
     return await serveRuntimeMapField(pathname, response);
   }
+}
+async function serveMediaRange(target, response, request) {
+  const content = await readFile(target);
+  const size = content.length;
+  const headers = {
+    'content-type': mime['.mp4'],
+    'accept-ranges': 'bytes',
+    'cache-control': 'public, max-age=86400',
+    ...securityHeaders,
+  };
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(request?.headers?.range ?? '').trim());
+  if (!match || (!match[1] && !match[2])) {
+    response.writeHead(200, { ...headers, 'content-length': size });
+    response.end(content);
+    return true;
+  }
+  let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  let end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  if (!(start <= end && start < size)) {
+    response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
+    response.end();
+    return true;
+  }
+  response.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`,
+    'content-length': end - start + 1 });
+  response.end(content.subarray(start, end + 1));
+  return true;
 }
 async function serveVoice(voiceId, response) {
   if (!/^[a-f0-9-]{36}$/i.test(voiceId)) return false;
@@ -10432,7 +10530,8 @@ async function grantNativeTestFixtureCommand(normalized) {
   const createdAt = Date.now();
   const sessionHash = createHash('sha256').update(normalized.adminSessionId).digest('hex');
   const createdFrom = ['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1',
-    'M1_ECONOMY_CLEANUP_V1', 'M1_TEST_PLAYER_HEALTH_V1'].includes(normalized.createdFrom)
+    'M1_ECONOMY_CLEANUP_V1', 'M1_TEST_PLAYER_HEALTH_V1', 'M1_REFINE_SETUP_V1',
+    'M1_REFINE_CLEANUP_V1'].includes(normalized.createdFrom)
     ? normalized.createdFrom : 'TEST_FIXTURE_COMMAND';
   await sql(`INSERT INTO web_admin_sessions
     (session_hash,session_id,actor_admin_id,auth_method,created_from,created_at,expires_at,revoked_at)
@@ -12126,8 +12225,8 @@ async function handleDashboardRequest(request, response) {
         if (serverAgentControlled) {
           const [combat, commands, liveRow] = await Promise.all([
             readNativeCombatLog(
-              account.characterId,
-              Number.isInteger(requested) && requested >= 0 ? requested : null,
+              account,
+              url.searchParams.get('cursor'),
             ),
             readPlayerGameplayCommands(
               sql, account, url.searchParams.get('gameplayCursor'),
@@ -12142,11 +12241,13 @@ async function handleDashboardRequest(request, response) {
         }
       }
       return json(response, 200, {
-        cursor: nativeLog?.available
+        cursor: nativeLog
           ? nativeLog.cursor
           : session.projection.cursor,
-        reset: nativeLog?.available ? nativeLog.reset : !valid,
-        lines: nativeLog?.available ? nativeLog.lines : rawLines,
+        reset: nativeLog ? nativeLog.reset : !valid,
+        lines: nativeLog ? nativeLog.lines : rawLines,
+        combatEvents: nativeLog ? nativeLog.events : undefined,
+        combatOutlet: nativeLog ? { available: nativeLog.available, reason: nativeLog.reason ?? null } : undefined,
         gameplayLog,
         combatDelta:
           interest === ObservationInterest.COMBAT_PAGE
@@ -12159,49 +12260,35 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/social' && request.method === 'GET') {
-      const id = instanceId(account.accountId),
-        fileRevision = await socialEventRevision(id),
-        events = await tracedCharacterProjection(
-          {
-            characterId: account.characterId,
-            domain: 'social',
-            revision: fileRevision,
-            variant: 'events',
-            ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-          },
-          async () => await readSocialEvents(id, account.characterName),
-        ),
-        socialRevision = domainRevisionTracker.observe(account.characterId, {
-          social: fileRevision,
-        }).social,
-        requested = url.searchParams.has('cursor')
-          ? Number(url.searchParams.get('cursor'))
-          : null,
-        valid =
-          Number.isInteger(requested) &&
-          requested >= 0 &&
-          requested <= events.length &&
-          events.length - requested <= 300,
-        start = valid ? requested : Math.max(0, events.length - 120);
+      // G8L-71: text chat comes only from Native-confirmed public chat
+      // receipts addressed to this viewer. The legacy social.jsonl file is no
+      // longer a text-chat source. Both directions must be ready for chat.
+      if (!account.characterId)
+        return json(response, 409, { error: '請先建立角色' });
+      const [feed, capability] = await Promise.all([
+        readPublicChatFeed(account, url.searchParams.get('cursor')),
+        readPublicChatCapability(account),
+      ]);
+      const socialRevision = domainRevisionTracker.observe(account.characterId, {
+        social: feed.cursor,
+      }).social;
       return json(response, 200, {
-        cursor: events.length,
-        reset: !valid,
-        events: events.slice(start),
+        cursor: feed.cursor,
+        reset: feed.reset,
+        events: feed.events,
         socialRevision,
+        capabilities: {
+          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
+          emotion: false,
+          voice: false,
+        },
       });
     }
     if (url.pathname === '/api/social' && request.method === 'POST') {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      if (runtimeMode !== 'isolated-test') {
-        const socialRefusal = await productionLegacyOrCapabilityRefusal(
-          account,
-          'CAPABILITY_NOT_NATIVE',
-        );
-        return json(response, socialRefusal.status, socialRefusal.body);
-      }
-      return json(response, 202, await queueSocialAction(account, body));
+      return json(response, 202, await submitPublicChat(account, body));
     }
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)
