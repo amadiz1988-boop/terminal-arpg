@@ -48,6 +48,13 @@ export function verifyKrmCompositeAssetExtension(previous,next) {
 
 // The sealed Hub manifest is governance JSON and is parsed and validated. The
 // listed payload files are opaque bytes and are bound by path, hash and size.
+// Only called immediately after this exact ref passed its byte/semantic guard.
+// Rebase the verified identity without a second same-boundary file hash.
+function rebasedVerifiedReference(root,base,ref) {
+  const file=at(base,ref.path),relative=path.relative(root,file).replaceAll('\\','/');
+  check(at(root,relative)===path.resolve(file),'KRM_REFERENCE_ESCAPE');
+  return {path:relative,sha256:ref.sha256.toUpperCase()};
+}
 function inspectSealedHubPackage(root,base,hub) {
   const manifest=verifyReference(base,hub?.manifest),listed=Array.isArray(manifest?.files)?manifest.files:[];
   check(hub.schema_version==='krm-hub-package-seal-v1' && hub.manifest.path==='hub-package/manifest.json' &&
@@ -56,10 +63,10 @@ function inspectSealedHubPackage(root,base,hub) {
     hub.files.length===listed.length && equal(listed.map(x=>x.path).sort(),[...HUB_FILES].sort()) &&
     listed.every((r,i)=>hub.files[i]?.path==='hub-package/'+r.path && sameHash(hub.files[i].sha256,r.sha256)),
     'KRM_PREDECESSOR_HUB_PACKAGE_INVALID');
-  const refs=[reference(root,at(base,hub.manifest.path))];
+  const refs=[rebasedVerifiedReference(root,base,hub.manifest)];
   hub.files.forEach((ref,i)=>{
     verifySealedPayload(base,ref,Number.isSafeInteger(listed[i].bytes)?listed[i].bytes:undefined);
-    refs.push(reference(root,at(base,ref.path)));
+    refs.push(rebasedVerifiedReference(root,base,ref));
   });
   return refs;
 }
@@ -68,12 +75,12 @@ function inspectSealedHubPackage(root,base,hub) {
 export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transactionId,{testMode=false}={}) {
   const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[];
   for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{})].filter(Boolean)) {
-    verifyReference(base,ref);history.push(reference(root,at(base,ref.path)));
+    verifyReference(base,ref);history.push(rebasedVerifiedReference(root,base,ref));
   }
   if(b.hub_package)history.push(...inspectSealedHubPackage(root,base,b.hub_package));
   if(b.predecessor)for(const ref of [b.predecessor.journal,b.predecessor.lease,b.predecessor.pending,b.predecessor.state,
     ...Object.values(b.predecessor.terminal||{}),...b.predecessor.history].filter(Boolean)) {
-    verifyHistoryReference(base,ref);history.push(reference(root,at(base,ref.path)));
+    verifyHistoryReference(base,ref);history.push(rebasedVerifiedReference(root,base,ref));
   }
   if(b.predecessor)for(const ref of [b.predecessor.journal,...b.predecessor.history]) {
     check(ref.original_path && sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');

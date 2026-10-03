@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { once } from 'node:events';
 import zlib from 'node:zlib';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
@@ -21,7 +23,16 @@ const payload=name=>name==='db/import/map_cache.dat'?binaryCache():
 
 // An applied governed transaction whose sealed bundle also carries a Hub package.
 async function appliedHub(t) {
-  const f=await rolloverFixture();t.after(f.restoreSpec);
+  const f=await rolloverFixture();t.after(()=>{
+    try {f.restoreSpec();} finally {
+      assert.equal(path.dirname(f.base),fs.realpathSync.native(os.tmpdir()));assert.match(path.basename(f.base),/^krm-executor-/);
+      try {fs.rmSync(f.base,{recursive:true});} catch(error) {
+        const size=p=>fs.lstatSync(p).isDirectory()?fs.readdirSync(p).reduce((n,s)=>n+size(path.join(p,s)),0):fs.lstatSync(p).size;
+        let bytes='UNKNOWN';try {bytes=size(f.base);} catch {}
+        console.error(JSON.stringify({fixture_cleanup:'FAIL',path:f.base,bytes,owner:'G8L-104'}));throw error;
+      }
+    }
+  });
   assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
   const id=f.opts.transactionId,tx=at(f.root,'.local/ro-stack/krm-transactions/'+id),base=at(tx,'bundle');
   const j=read(at(tx,'journal.json')),b=read(at(base,'bundle.json')),lease=read(at(f.root,KRM_LEASE));
@@ -42,6 +53,41 @@ async function appliedHub(t) {
   return x;
 }
 const cacheRef=x=>x.b.hub_package.files.find(r=>r.path.endsWith('map_cache.dat'));
+
+function collectorReads(x) {
+  const reader=fs.readFileSync,reads=[],start=performance.now();
+  fs.readFileSync=function(file,...args){const bytes=reader.call(this,file,...args);
+    if(typeof file==='string' && path.resolve(file).startsWith(x.f.base+path.sep))reads.push({path:path.resolve(file),bytes:Buffer.byteLength(bytes)});
+    return bytes;};
+  try {const refs=x.inspect();return {refs,reads,read_calls:reads.length,bytes:reads.reduce((n,r)=>n+r.bytes,0),elapsed_ms:performance.now()-start};}
+  finally {fs.readFileSync=reader;}
+}
+
+test('collector fixed-fixture read probe preserves references and independent byte gates',{timeout:120000},async t=>{
+  const x=await appliedHub(t),preflight=at(x.base,x.b.preflight.path),before=collectorReads(x);let after=before;
+  if(process.env.G104_COLLECTOR_PROBE==='paired') {
+    const emit=(phase,r)=>{fs.writeFileSync(process.env.G104_COLLECTOR_PROBE_EVIDENCE+'.'+phase+'.json',JSON.stringify(r,null,2)+'\n',{flag:'wx'});
+      console.log('G104_PROBE_'+phase.toUpperCase()+'='+JSON.stringify({read_calls:r.read_calls,bytes:r.bytes,elapsed_ms:r.elapsed_ms,reference_count:r.refs.length,fixture_root:x.f.base}));};
+    emit('before',before);assert.equal(before.reads.filter(r=>r.path===preflight).length,3,'two immediate hashes plus JSON read');process.stdin.resume();
+    try {await once(process.stdin,'data',{signal:t.signal});} finally {process.stdin.pause();}
+    const {inspectAppliedRolloverHistory:inspect}=await import(new URL('../krm-rollover-admission.mjs?g104-after='+Date.now(),import.meta.url));
+    x.inspect=(over={})=>inspect(x.f.root,over.b??x.b,over.j??x.j,over.lease??x.lease,over.bundleHash??x.bundleHash,over.id??x.id,{testMode:true});
+    after=collectorReads(x);assert.deepEqual(after.refs,before.refs);assert.ok(after.read_calls<before.read_calls && after.bytes<before.bytes);
+    emit('after',after);
+  }
+  assert.equal(after.reads.filter(r=>r.path===preflight).length,2,'one hash plus unchanged governance JSON read');
+  const copied=x.b.predecessor.history.find(r=>r.original_path.endsWith('/bundle/preflight.json')),
+    copyFile=at(x.base,copied.path),originalFile=at(x.f.root,copied.original_path),copyPath=path.relative(x.f.root,copyFile).replaceAll('\\','/');
+  assert.notEqual(copyFile,originalFile);
+  for(const p of [copyPath,copied.original_path])assert.ok(after.refs.some(r=>r.path===p && r.sha256.toUpperCase()===copied.sha256.toUpperCase()));
+  for(const file of [copyFile,originalFile]) {
+    assert.ok(after.reads.some(r=>r.path===file));const bytes=fs.readFileSync(file);
+    try {fs.appendFileSync(file,' ');assert.throws(()=>x.inspect(),/KRM_(EVIDENCE_HASH_CHANGED|PREDECESSOR_HISTORY_CHANGED)/);
+      const ref=after.refs.find(r=>at(x.f.root,r.path)===file);assert.throws(()=>verifyHistoryReference(x.f.root,ref),/KRM_EVIDENCE_HASH_CHANGED/);
+    } finally {fs.writeFileSync(file,bytes);}
+  }
+  const bad=structuredClone(x.b);bad.preflight.path='../bundle.json';assert.throws(()=>x.inspect({b:bad}),/KRM_PATH_ESCAPE/);
+});
 
 test('binary Hub payload with the exact hash is admitted by bytes and never JSON-parsed',async t=>{
   const x=await appliedHub(t),ref=cacheRef(x),file=at(x.base,ref.path);
