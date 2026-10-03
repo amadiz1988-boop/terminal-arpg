@@ -27,7 +27,7 @@ export class JobChangeSession {
         this.storage.setItem(key, JSON.stringify(intent));
         this.update('SUBMITTING', intent);
         try {
-          await this.request(`/api/ro/agents/${charId}/ownership`, {method: 'POST',
+          await this.request(`/api/ro/agents/${charId}/ownership/commands`, {method: 'POST',
             headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)});
         } catch {
           intent.ambiguous = true; this.storage.setItem(key, JSON.stringify(intent));

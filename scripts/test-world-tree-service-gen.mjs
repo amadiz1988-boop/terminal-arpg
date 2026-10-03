@@ -68,7 +68,7 @@ try {
     if (nativeRoot) {
       const header = read(nativeOut, NATIVE_PATHS.header), npc = read(nativeOut, NATIVE_PATHS.npc);
       assert.match(header, /std::array<Endpoint, 3> endpoints/);
-      assert.match(header, /"card_removal".*\n\t\t14, 24, 14, 23, -1, false/);
+      assert.match(header, /"card_removal".*\n\t\t29, 24, 29, 23, -1, false/);
       assert.match(header, /"exchange_test_a".*"service_item_exchange".*\n\t\t10, 12, 10, 13, 500, true/);
       assert.match(npc, /g8l_hub,10,12,4\tscript\tExchange Clerk A::G8L_WtExchangeA\t4_M_ALCHE_A,\{/);
       assert.match(npc, /Card Remover::G8L_HubCardRemoval[\s\S]*?此服務目前未開放/);

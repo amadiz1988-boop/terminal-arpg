@@ -2,13 +2,21 @@
   const game = document.querySelector('#game');
   const tabs = game?.querySelector('.tabs');
   if (!tabs || tabs.querySelector('.nav-more-button')) return;
+  // G8L-108: World Tree services open their own panel; keep the World Tree slot selected.
+  document.addEventListener('click', e => {
+    const target = e.target.closest?.('[data-tab]');
+    if (!target) return;
+    const parent = tabs.querySelector('[data-tab="quests"]');
+    if (target.closest('.world-tree-portal')) parent?.setAttribute('aria-selected', 'true');
+    else if (target.closest('.tabs')) parent?.removeAttribute('aria-selected');
+  });
   const primary = ['hunt', 'skills', 'equipment', 'inventory'];
   const mobile = matchMedia('(max-width: 720px)');
   document.body.classList.add('nav-float', 'nav-sheet-mode');
   const svg = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
   const icons = {
     hunt: svg('<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'),
-    quests: svg('<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M12 7v6M12 16.5v.5"/>'),
+    quests: svg('<path d="M12 21v-8"/><path d="M12 13c-4 0-7-2.5-7-6 2 .3 3.5-.5 4.5-2C10.5 6 11 6 12 3c1 3 1.5 3 2.5 2 1 1.5 2.5 2.3 4.5 2 0 3.5-3 6-7 6z"/><path d="M8 21h8"/>'),
     character: svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.8 4-5.5 7-5.5s5.8 1.7 7 5.5"/>'),
     skills: svg('<path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z"/>'),
     equipment: svg('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'),
@@ -44,7 +52,8 @@
   backdrop.setAttribute('aria-hidden', 'true');
   game.append(backdrop);
   const sync = () => {
-    const active = buttons.find(b => b.classList.contains('active'));
+    // A World Tree service keeps its parent slot selected while its own panel is open.
+    const active = buttons.find(b => b.classList.contains('active')) || buttons.find(b => b.getAttribute('aria-selected') === 'true');
     const secondary = active && !primary.includes(active.dataset.tab);
     decorate(more, secondary ? active.dataset.tab : 'more', secondary ? labels.get(active) : '更多');
     more.classList.toggle('active', Boolean(secondary));
@@ -79,7 +88,7 @@
     }
   });
   const observer = new MutationObserver(sync);
-  for (const b of buttons) observer.observe(b, { attributes: true, attributeFilter: ['class'] });
+  for (const b of buttons) observer.observe(b, { attributes: true, attributeFilter: ['class', 'aria-selected'] });
   new MutationObserver(() => { if (game.classList.contains('hidden')) close(); })
     .observe(game, { attributes: true, attributeFilter: ['class'] });
   mobile.addEventListener('change', () => close());

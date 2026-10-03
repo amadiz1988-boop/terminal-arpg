@@ -15,6 +15,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const index = process.argv.indexOf('--output');
 assert.ok(index > 0, 'An explicit non-production evidence --output is required');
 const output = path.resolve(process.argv[index + 1]);
+const restoreOnly=process.argv.includes('--restore-only');
 assert.ok(!/ghost-island-production/i.test(output));
 fs.mkdirSync(output, {recursive: true});
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'world-tree-real-app-'));
@@ -23,6 +24,7 @@ const results = [], errors = [], consoleErrors = [], missingAssets = new Set();
 let browser, pass = false;
 const hash = r => createHash('sha256').update(fs.readFileSync(path.join(repo, r))).digest('hex');
 const sourceHashes = Object.fromEntries(['ops/ro-stack/dashboard/app.js', WEB_PATHS.dashboard,
+  'ops/ro-stack/dashboard/service-entry.mjs','ops/ro-stack/dashboard/service-entry-session.mjs',
   'ops/ro-stack/dashboard/world-tree/core.mjs', 'ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs'].map(r => [r, hash(r)]));
 const copy = r => { const to = path.join(web, r); fs.mkdirSync(path.dirname(to), {recursive: true}); fs.cpSync(path.join(repo, r), to, {recursive: true}); };
 try {
@@ -31,12 +33,12 @@ try {
   fs.mkdirSync(path.join(web, 'scripts')); fs.mkdirSync(configs);
   const a = JSON.parse(fs.readFileSync(path.join(repo, 'ops/ro-stack/world-tree-services/examples/exchange_test_a.json')));
   fs.writeFileSync(path.join(configs, 'exchange_pending.json'), JSON.stringify({...a, serviceId: 'exchange_pending',
-    npcId: 'G8L_WtPending', title: '未開放測試', position: {x: 14, y: 24, approachX: 14, approachY: 23}, open: 'DISABLED', fee: {status: 'PENDING'}}));
+    npcId: 'G8L_WtPending', title: '未開放測試', position: {x: 29, y: 24, approachX: 29, approachY: 23}, open: 'DISABLED', fee: {status: 'PENDING'}}));
   fs.writeFileSync(path.join(configs, 'exchange_test_a.json'), JSON.stringify(a));
   const generate = async () => { const r = await run({webRoot: web, profile: 'test', extraDirs: [configs]}); assert.deepEqual(r.errors, []); apply(r); return r; };
   await generate();
   browser = await chromium.launch({headless: true, channel: process.env.WORLD_TREE_BROWSER_CHANNEL || 'msedge'});
-  for (const phase of ['A', 'A+B']) {
+  for (const phase of restoreOnly?['A']:['A', 'A+B']) {
     if (phase === 'A+B') {
       fs.copyFileSync(path.join(repo, 'ops/ro-stack/world-tree-services/examples/exchange_test_b.json'), path.join(configs, 'exchange_test_b.json'));
       const r = await generate();
@@ -49,7 +51,8 @@ try {
     const registry = await import(pathToFileURL(registryPath).href + '?phase=' + phase);
     const realPage = {index: fs.readFileSync(path.join(web, WEB_PATHS.index), 'utf8'), registry: fs.readFileSync(registryPath, 'utf8')};
     for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
-      const fixture = createFixture({realPage, services: registry.WORLD_TREE_SERVICES});
+      let stateGate=null,releaseState;
+      const fixture = createFixture({realPage, services: registry.WORLD_TREE_SERVICES,beforeState:()=>stateGate});
       await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
       const origin = `http://127.0.0.1:${fixture.server.address().port}`;
       const context = await browser.newContext({viewport}); const page = await context.newPage();
@@ -58,21 +61,57 @@ try {
       page.on('console', m => { if (m.type() === 'error') consoleErrors.push({phase, width: viewport.width, error: m.text()}); });
       const step = name => results.push({phase, width: viewport.width, step: name, result: 'PASS'});
       const shot = name => page.screenshot({path: path.join(output, `${phase.replace('+', '-')}-${viewport.width}-${name}.png`), fullPage: true});
-      const enter = async id => {
+      // G8L-108: template services are World Tree portal entries; G95 nav keeps its slots.
+      const navTab = async id => {
         const tab = page.locator(`#game .tabs > button[data-tab="${id}"]`);
         if (!await tab.isVisible()) await page.locator('.nav-more-button').click();
-        await tab.click(); await page.locator(`#${id} .world-tree-scene`).waitFor();
+        await tab.click();
+      };
+      const enter = async id => {
+        await navTab('quests'); await page.locator(`.world-tree-portal [data-tab="${id}"]`).click();
+        await page.locator(`#${id} .world-tree-scene`).waitFor();
       };
       try {
         await page.goto(origin);
         await page.locator('#selectEnter').waitFor({state: 'visible'}); await page.locator('#selectEnter').click();
         await page.locator('#game:not(.hidden)').waitFor();
         await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
-        for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'exchange_test_a'])
+        for (const id of ['merchant', 'refine', 'kafra'])
           assert.equal(await page.locator(`#game .tabs > [data-tab="${id}"]`).count(), 1, id);
+        for (const id of ['merchant', 'refine', 'kafra', 'card_synthesis', 'job_change', 'exchange_test_a'])
+          assert.equal(await page.locator(`.world-tree-portal [data-tab="${id}"]`).count(), 1, id);
         assert.equal(await page.locator('[data-tab="exchange_test_b"]').count(), phase === 'A+B' ? 1 : 0);
         assert.equal(await page.locator('[data-tab="exchange_pending"]').count(), 0);
-        step('real app identity; four legacy tabs unchanged; enabled entries unique; pending absent');
+        step('real app identity; G95 service tabs kept; World Tree portal lists enabled entries once; pending absent');
+        if(restoreOnly){
+          assert.equal(fixture.metrics.entryPosts.length,0);
+          step('fresh real app shell without persisted view has no restore activation');
+          await page.evaluate(()=>sessionStorage.setItem('service-entry-view-9','EXCHANGE_TEST_A'));
+          stateGate=new Promise(r=>{releaseState=r;});
+          await page.reload();await page.locator('#selectEnter').waitFor({state:'visible'});await page.locator('#selectEnter').click();
+          await page.waitForFunction(()=>document.querySelector('#exchange_test_a')?.dataset.serviceRestoreState==='WAITING_IDENTITY');
+          assert.equal(await page.evaluate(()=>Number.isSafeInteger(Number(window.getServiceEntryIdentity?.()))),false);
+          assert.equal(fixture.metrics.entryPosts.length,0);
+          assert.equal(await page.locator('#exchange_test_a').getAttribute('data-service-error'),null);
+          step('real bootstrap persisted view waits for held authoritative identity; no invalid command');
+          stateGate=null;releaseState();
+          await page.locator('#exchange_test_a .world-tree-scene').waitFor();
+          assert.equal(fixture.metrics.entryPosts.length,1);
+          const ready=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('service-entry-ready-9')));
+          assert.ok(ready.commandId);
+          assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('service-entry-film-active')),false);
+          step('identity readiness restores exactly once; validated same-map receipt opens without animation');
+          await shot('identity-ready');
+          await page.reload();await page.locator('#selectEnter').waitFor({state:'visible'});await page.locator('#selectEnter').click();
+          await page.locator('#exchange_test_a .world-tree-scene').waitFor();
+          assert.equal(fixture.metrics.entryPosts.length,1);
+          assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('service-entry-ready-9')).commandId),ready.commandId);
+          await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));for(let i=0;i<3;i++)window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+          await page.locator('#exchange_test_a .world-tree-scene').waitFor();
+          assert.equal(fixture.metrics.entryPosts.length,1);
+          assert.equal(await page.locator('#exchange_test_a .world-tree-scene').count(),1);
+          step('READY refresh and repeated BFCache event restore keep commandId; no new POST or duplicate surface');
+        }
         await enter('exchange_test_a');
         assert.match(await page.locator('.world-tree-fee').textContent(), /500 Zeny/);
         await page.locator('.world-tree-submit').click();
@@ -90,6 +129,8 @@ try {
         assert.equal(fixture.metrics.posts, 1); step('modal closes and reopens with the same kept receipt');
         await page.locator('.world-tree-acknowledge').click();
         if (phase === 'A+B') {
+          // Test-only prerequisite: example B consumes item 914 (examples/exchange_test_b.json).
+          fixture.state.inventory.push({inventoryIndex: 6, itemId: 914, amount: 5, equipMask: 0});
           await enter('exchange_test_b');
           assert.match(await page.locator('.world-tree-fee').textContent(), /1,200 Zeny/);
           await page.locator('.world-tree-submit').click(); await page.locator('.town-service-quantity-window button.primary').click();
@@ -120,7 +161,7 @@ try {
       } catch (error) { await shot('failure'); errors.push({phase, width: viewport.width, error: error.stack,
         dom: await page.evaluate(() => ({auth: document.querySelector('#authError')?.textContent,
           service: document.querySelector('.panel.active')?.dataset.serviceError}))}); throw error; }
-      finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
+      finally { releaseState?.();await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
     }
   }
   assert.deepEqual(errors, []); assert.deepEqual(consoleErrors, []);
@@ -132,6 +173,8 @@ try {
   fs.writeFileSync(path.join(output, 'evidence.json'), JSON.stringify({result: pass ? 'PASS' : 'FAIL',
     layer: 'ISOLATED_REAL_APP_BROWSER', sourceHashes, results, errors, consoleErrors,
     missingAssets: [...missingAssets], assetCoverage: 'NOT_MEASURED; unavailable private media receive empty 204 responses',
-    nativeAuthority: 'MOCK_ONLY', productionTouched: false, tempCleanup: !fs.existsSync(temp)}, null, 2));
+    nativeAuthority: 'MOCK_ONLY', productionTouched: false, restoreOnly,
+    skillArtwork:'NOT_MEASURED; explicit empty fixture skill index',BFCache:'actual app persisted-event replay; browser cache eligibility NOT_MEASURED',
+    tempCleanup: !fs.existsSync(temp)}, null, 2));
 }
 console.log(`WORLD_TREE_REAL_APP_BROWSER PASS steps=${results.length}`);

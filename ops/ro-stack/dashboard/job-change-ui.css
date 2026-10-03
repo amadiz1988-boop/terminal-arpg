@@ -1,0 +1,21 @@
+/* G8L-108 World Tree job change; reuses town-service window chrome. */
+.job-change-service-window { max-width: 480px; }
+.job-change-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 10px; }
+.job-change-stat { padding: 6px 8px; border: 1px solid rgba(201, 163, 90, .55); border-radius: 4px; text-align: center; min-width: 0; }
+.job-change-stat dt { font-size: 12px; opacity: .8; }
+.job-change-stat dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.job-change-body { padding: 0 10px; }
+.job-change-heading { margin: 6px 0; font-weight: 700; }
+.job-change-gaps { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.job-change-gaps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 6px 8px; border-left: 4px solid #b5653c; background: rgba(181, 101, 60, .1); }
+.job-change-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.job-change-choice { min-height: 44px; font-weight: 700; }
+.job-change-choice[aria-checked="true"] { outline: 2px solid #c9a35a; background: rgba(201, 163, 90, .2); }
+.job-change-footer { display: flex; justify-content: flex-end; padding: 8px 10px; }
+.job-change-footer[hidden] { display: none; }
+.job-change-confirm { min-height: 40px; min-width: 96px; }
+.job-change-empty, .job-change-success { margin: 8px 0; }
+.job-change-success { font-weight: 700; font-size: 16px; }
+.job-change-confirm-dialog.town-service-quantity-window { width: min(320px, calc(100% - 24px)); }
+.job-change-confirm-dialog .town-service-quantity-body { display: grid; align-items: start; gap: 6px; }
+.job-change-confirm-dialog .town-service-quantity-body p { margin: 0; }

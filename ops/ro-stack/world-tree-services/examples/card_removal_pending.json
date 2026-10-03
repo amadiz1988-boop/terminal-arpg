@@ -10,7 +10,7 @@
   "title": "拆卡",
   "order": 50,
   "sprite": "4_M_ALCHE_A",
-  "position": {"x": 14, "y": 24, "approachX": 14, "approachY": 23},
+  "position": {"x": 29, "y": 24, "approachX": 29, "approachY": 23},
   "dialogue": ["拆卡服務費用尚未定案。"],
   "open": "DISABLED",
   "fee": {"status": "PENDING"},

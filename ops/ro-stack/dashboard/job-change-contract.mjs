@@ -8,6 +8,7 @@ export function parseJobChangeOptions(value) {
       !int(value.currentJob) || !int(value.baseLevel, 1) || !int(value.jobLevel, 1) ||
       !Array.isArray(value.options) || !Array.isArray(value.missing) ||
       value.missing.some(s => typeof s !== 'string') ||
+      ['requiredBaseLv', 'requiredJobLv'].some(k => k in value && !int(value[k], 1)) ||
       value.options.some(row => !int(row?.nextJob) || row.nextJob === value.currentJob ||
         typeof row.displayNameZh !== 'string' || !row.displayNameZh) ||
       new Set(value.options.map(row => row.nextJob)).size !== value.options.length) return null;
@@ -41,7 +42,7 @@ export function jobChangeSnapshot({charId, accountId, state, live, model, entry}
       live.revision !== state.revision || state.revision !== entry.resultingRevision ||
       character.classId !== catalog.currentJob || character.baseLevel !== catalog.baseLevel ||
       character.jobLevel !== catalog.jobLevel) return fail('JOB_CHANGE_OPTIONS_STALE');
-  return {charId, accountId, revision: state.revision, consistent: true, available: catalog.available,
+  return {charId, accountId, revision: state.revision, map: live.map, consistent: true, available: catalog.available,
     npcName: JOB_CHANGE_NPC, targetMap: JOB_CHANGE_MAP, ...catalog};
 }
 export function jobChangeReadback(command, snapshot, intent) {

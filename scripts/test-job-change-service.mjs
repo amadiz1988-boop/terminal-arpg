@@ -61,4 +61,21 @@ await test('read model uses scoped account and native options',async()=>{
 await test('readback denies another account',async()=>{
   const s=await readJobChangeReadback({characterId:9,accountId:4},{readState:async()=>state,readLive:async()=>live,readModel:async()=>model});assert.equal(s.consistent,false);
 });
+await test('snapshot carries live map so shared service readiness can match it',()=>{
+  const s=jobChangeSnapshot({charId:9,accountId:3,state,live,model,entry});assert.equal(s.map,'g8l_hub');
+  const controller={charId:9,revision:4,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,liveStatus:live};
+  assert.equal(serviceEntryReady({commandId:id,charId:9,action:'service_enter',status:'CONFIRMED',resultingRevision:4,receipt:entry},
+    {...s,services:[{npcName:s.npcName,targetMap:s.targetMap}]},{commandId:id,charId:9,serviceKind:'JOB_CHANGE'},controller),true);
+});
+await test('transaction POST uses the command endpoint',async()=>{
+  const paths=[];const s=new JobChangeSession({storage:storage(),newId:()=>id,wait:async()=>{},attempts:1,request:async(path,opts)=>{
+    paths.push([path,opts?.method]);if(opts?.method==='POST')return {};return path.endsWith('/readback')?readback:{command};}});
+  assert.equal(await s.confirm(snapshot,12),true);assert.deepEqual(paths[0],['/api/ro/agents/9/ownership/commands','POST']);
+});
+await test('level gaps come from Native thresholds only',async()=>{
+  const {levelGaps}=await import('../ops/ro-stack/dashboard/job-change-ui.mjs');
+  assert.deepEqual(levelGaps({baseLevel:8,jobLevel:10,requiredBaseLv:10,requiredJobLv:10}).map(g=>g.text),['Base Lv 還需要 2 級']);
+  assert.deepEqual(levelGaps({baseLevel:40,jobLevel:33,requiredBaseLv:40,requiredJobLv:40}).map(g=>g.text),['Job Lv 還需要 7 級']);
+  assert.equal(parseJobChangeOptions({...entry.jobChange,options:[],requiredBaseLv:0}),null);
+});
 console.log(`PASS ${checks} functional component checks; no Browser or live runtime`);

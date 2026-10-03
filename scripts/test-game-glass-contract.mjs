@@ -34,7 +34,8 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
 });
 test('game navigation preserves all twelve canonical destinations',()=>{
   const nav=s=>s.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
-  assert.equal(nav(html),nav(baseline(web+'index.html')));
+  // G8L-108: the Quest slot is renamed World Tree; every G95 destination keeps its slot.
+  assert.equal(nav(html),nav(baseline(web+'index.html')).replace('data-tab="quests">任務<','data-tab="quests">世界樹<'));
   assert.equal([...nav(html).matchAll(/data-tab=/g)].length,12);
 });
 test('private Lo-fi record remains the same 132 files',()=>{

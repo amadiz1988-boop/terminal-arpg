@@ -161,6 +161,47 @@ test('READY clears the stored entry so a reload or another service starts fresh 
   const reloaded=fixture({storage:f.storage});await reloaded.session.enter('REFINE',7,async()=>'ended');
   assert.equal(reloaded.posts().length,1);assert.equal(JSON.parse(reloaded.posts()[0].options.body).serviceKind,'REFINE');
 });
+test('READY refresh revalidates original command and current readback with no POST or film',async()=>{
+  const f=fixture();await f.session.enter('MERCHANT',7,async()=>'ended');
+  assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId,commandId);
+  const restored=fixture({storage:f.storage});let films=0;
+  assert.equal(await restored.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
+  assert.equal(restored.posts().length,0);assert.equal(films,0);
+  assert.equal(restored.requests.filter(r=>r.path==='/api/merchant').length,2);
+  assert.equal(restored.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
+});
+test('settled restore cannot POST on missing receipt or bypass changed character/owner/revision/map',async()=>{
+  for(const failure of ['missing','character','owner','revision','map']){
+    const storage=store();storage.setItem('service-entry-ready-7',JSON.stringify(intent));
+    const f=fixture({storage,request:path=>{
+      if(path.includes('/commands/')&&failure==='missing')throw Object.assign(Error('missing'),{status:404});
+      if(path.includes('/commands/')&&failure==='character')return {command:{...command,charId:8}};
+      if(path.endsWith('/controller')&&failure==='owner')return {...controller,controller:'CLIENT'};
+      if(path==='/api/merchant'&&failure==='revision')return {...snapshot,revision:20};
+      if(path==='/api/merchant'&&failure==='map')return {...snapshot,map:'prontera'};
+    }});
+    await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
+    assert.equal(f.session.state,'ERROR',failure);assert.equal(f.posts().length,0,failure);
+    assert.equal(f.events.some(e=>e.state==='READY'),false,failure);
+  }
+});
+test('cross-map pending refresh keeps original commandId, full transition and authoritative arrival gates',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify({...intent,presentation:'FULL'}));let films=0;
+  const hubReceipt={...receipt,targetMap:'g8l_hub',originMap:'prontera',entryMode:'CROSS_MAP'};
+  const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName:receipt.npcName,targetMap:'g8l_hub'}]};
+  const f=fixture({storage,request:path=>path.includes('/commands/')?{command:{...command,receipt:hubReceipt}}:
+    path==='/api/merchant'?hubSnapshot:path.endsWith('/controller')?{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}:undefined});
+  assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
+  assert.equal(f.posts().length,0);assert.equal(films,1);
+  assert.equal(f.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
+});
+test('fresh restoration refuses unavailable or foreign controller before command admission',async()=>{
+  for(const change of [{available:false},{charId:8},{controller:'CLIENT'},{liveStatus:{...controller.liveStatus,fresh:false}}]){
+    const f=fixture({request:path=>path.endsWith('/controller')?{...controller,...change}:undefined});
+    await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
+    assert.equal(f.posts().length,0);assert.equal(f.events.at(-1).detail,'SERVICE_CONTROLLER_UNAVAILABLE');
+  }
+});
 test('SERVICE_FAILED is released by the player stop command before a fresh entry (G8L-86)',async()=>{
   let mode='SERVICE_FAILED',revision=30;
   const f=fixture({request:(path,options)=>{

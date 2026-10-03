@@ -7,6 +7,9 @@ import path from 'node:path';
 import * as handler from '../ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs';
 import {serviceSnapshot, validateServiceIntent} from '../ops/ro-stack/dashboard/world-tree/core.mjs';
 import {defaultCanonicalConfig} from '../ops/ro-stack/dashboard/config-schema.mjs';
+import {jobChangePayload, jobChangeSnapshot} from '../ops/ro-stack/dashboard/job-change-contract.mjs';
+import {cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
+import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 const dash = path.resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
 const mime = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html'};
 export const FIXTURE_SERVICE = Object.freeze({serviceId: 'exchange_test_a', kind: 'EXCHANGE_TEST_A', npcName: 'G8L_WtExchangeA',
@@ -14,6 +17,20 @@ export const FIXTURE_SERVICE = Object.freeze({serviceId: 'exchange_test_a', kind
   action: 'service_item_exchange', operation: 'ITEM_EXCHANGE', open: 'ENABLED', fee: {status: 'SET', zeny: 500},
   environment: 'TEST_ONLY', params: {inputItemId: 909, inputQuantity: 3}});
 const REWARDS = [607, 608, 985]; // fixture-only, chosen by the "server" from the command id
+// G8L-108 fixture-only mirror of the Native rule table shape. Native owns the real table.
+const LEGACY_NPCS = {JOB_CHANGE: 'G8L_HubJobChange', CARD_SYNTHESIS: 'G8L_HubCardSynth'};
+const JOB_RULES = [[0, [[1, '劍士'], [2, '魔法師'], [3, '弓箭手'], [4, '服事'], [5, '商人'], [6, '盜賊']], 10],
+  [1, [[7, '騎士'], [14, '十字軍']], 40], [6, [[12, '刺客'], [17, '流氓']], 40]];
+export function fixtureJobOptions({classId, baseLevel, jobLevel}) {
+  const rule = JOB_RULES.find(([current]) => current === classId);
+  const out = {policyVersion: 'FIXTURE_ONLY', available: true, currentJob: classId, baseLevel, jobLevel, options: [], missing: []};
+  if (!rule) return {...out, reason: 'NO_NEXT_JOB'};
+  const need = rule[2];
+  if (baseLevel >= need && jobLevel >= need) return {...out, reason: 'OK', options: rule[1].map(([nextJob, displayNameZh]) => ({nextJob, displayNameZh}))};
+  if (baseLevel < need) out.missing.push(`Base Lv 還需要 ${need - baseLevel} 級`);
+  if (jobLevel < need) out.missing.push(`Job Lv 還需要 ${need - jobLevel} 級`);
+  return {...out, reason: 'LEVEL_REQUIRED', requiredBaseLv: need, requiredJobLv: need};
+}
 const page = String.raw`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>World Tree fixture</title>
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css">
@@ -37,14 +54,26 @@ window.openService = async () => {
 window.closeService = () => { closeSurface(); scene = null; };
 await window.openService(); window.fixtureReady = true;`;
 
-export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
+export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{},
   publicRoot = process.env.WORLD_TREE_FIXTURE_PUBLIC_ROOT ?? path.resolve(dash, '../../../public')} = {}) {
   publicRoot = path.resolve(publicRoot);
   if (/ghost-island-production/i.test(publicRoot)) throw Error('FIXTURE_PRODUCTION_PATH_FORBIDDEN');
   const state = {zeny: 10000, gen: 7, rev: 40, map: 'g8l_hub', mode: 'CONFIRM', delayMs: 1200, pending: false,
+    job: {classId: 0, baseLevel: 1, jobLevel: 1}, jobEntry: null,
     inventory: [{inventoryIndex: 0, itemId: 909, amount: 2, equipMask: 0}, {inventoryIndex: 3, itemId: 909, amount: 5, equipMask: 0},
       {inventoryIndex: 5, itemId: 501, amount: 9, equipMask: 0}]};
-  const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: []};
+  const commands = new Map(), metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: []};
+  const catalog = loadCardSynthesisCatalog();
+  const owner = () => ({charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: state.rev});
+  const liveRow = () => ({resident: true, fresh: true, accountId: 3, ageMs: 10, zeny: state.zeny, revision: state.rev, map: state.map});
+  const modelRow = () => ({character: {revision: state.rev, inventoryGeneration: state.gen, classId: state.job.classId,
+    baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel}, inventory: state.inventory.map(r => ({...r, inventoryGeneration: state.gen}))});
+  const jobSnap = () => {
+    const s = jobChangeSnapshot({charId: 9, accountId: 3, state: owner(), live: liveRow(), model: modelRow(), entry: state.jobEntry});
+    if (s.consistent) s.services = [{npcName: s.npcName, targetMap: s.targetMap}];
+    return s;
+  };
+  const cardSnap = () => cardSynthesisSnapshot({charId: 9, accountId: 3, state: owner(), live: liveRow(), model: modelRow(), catalog, maxAgeMs: 60000});
   const service = () => state.pending ? {...FIXTURE_SERVICE, open: 'DISABLED', fee: {status: 'PENDING'}} : FIXTURE_SERVICE;
   const snapshot = (selected = service()) => serviceSnapshot({service: selected, handler, charId: 9, accountId: 3, maxAgeMs: 60000,
     state: {charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: state.rev},
@@ -53,6 +82,34 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
   const execute = c => {
     if (c.done) return;
     c.done = true; metrics.executions[c.commandId] = (metrics.executions[c.commandId] ?? 0) + 1;
+    if (c.action === 'service_job_change') {
+      const before = {...state.job};
+      state.job = {...state.job, classId: c.body.nextJob, jobLevel: 1}; state.rev += 1;
+      c.status = 'CONFIRMED'; c.resultingRevision = state.rev;
+      c.receipt = {operation: 'JOB_CHANGE', status: 'CONFIRMED', commandId: c.commandId, charId: 9, accountId: 3,
+        npcName: LEGACY_NPCS.JOB_CHANGE, targetMap: 'g8l_hub', policyVersion: 'FIXTURE_ONLY', currentJob: before.classId,
+        requestedNextJob: c.body.nextJob, resultingJobId: c.body.nextJob, baseLevelBefore: before.baseLevel, jobLevelBefore: before.jobLevel,
+        baseLevelAfter: state.job.baseLevel, jobLevelAfter: 1, readback: true, reason: 'OK', resultingRevision: state.rev};
+      return;
+    }
+    if (c.action === 'service_card_synthesis') {
+      const before = {zeny: state.zeny, gen: state.gen}, batch = c.body.batchCount ?? 1, pool = catalog.pools[c.body.pool];
+      for (const l of c.body.inputs) state.inventory.find(x => x.inventoryIndex === l.inventoryIndex).amount -= l.quantity;
+      state.inventory = state.inventory.filter(r => r.amount > 0);
+      const results = Array.from({length: batch}, (_, i) => pool.cards[(parseInt(c.commandId.slice(0, 6), 16) + i * 37) % pool.cards.length]);
+      for (const id of results) {
+        const row = state.inventory.find(r => r.itemId === id);
+        if (row) row.amount += 1; else state.inventory.push({inventoryIndex: 60 + state.inventory.length, itemId: id, amount: 1, equipMask: 0});
+      }
+      state.zeny -= pool.zenyCost * batch; state.gen += 1; state.rev += 1;
+      c.status = 'CONFIRMED'; c.resultingRevision = state.rev;
+      c.receipt = {status: 'CONFIRMED', operation: 'CARD_SYNTHESIS', commandId: c.commandId, npcName: c.body.npcName, targetMap: c.body.targetMap,
+        pool: c.body.pool, inputCount: pool.inputCount * batch, inputs: c.body.inputs, batchCount: batch, groupInputCount: pool.inputCount,
+        unitZenyCost: pool.zenyCost, selection: 'EQUAL_CHANCE', poolSize: pool.poolSize, resultItemId: results[0], resultItemIds: results,
+        zenyCost: pool.zenyCost * batch, zenyBefore: before.zeny, zenyAfter: state.zeny, inventoryGenerationBefore: before.gen,
+        inventoryGenerationAfter: state.gen, resultingRevision: state.rev};
+      return;
+    }
     if (c.mode === 'INVENTORY_FULL') { c.status = 'REJECTED'; c.reasonCode = 'INVENTORY_FULL'; return; }
     if (c.mode === 'UNKNOWN') { c.status = 'ACCEPTED'; c.reasonCode = 'ITEM_EXCHANGE_RESULT_UNKNOWN'; return; }
     const before = {zeny: state.zeny, gen: state.gen};
@@ -77,20 +134,27 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
     if (p === '/fixture/service') return json(res, service());
     if (p === '/fixture/metrics') return json(res, {...metrics, zeny: state.zeny, inventory: state.inventory});
     if (p === '/fixture/config') { Object.assign(state, await read(req)); return json(res, {mode: state.mode}); }
+    // This fixture does not test skill artwork. Supply an explicitly empty index so
+    // a missing generated/private manifest does not become an unrelated console 404.
+    if(realPage && p==='/skill-ui-assets.json')return json(res,{skills:{},fixtureOnly:true});
     const selected = services.find(s => p === `/api/${s.serviceId}`);
     if (selected) return json(res, snapshot(selected === FIXTURE_SERVICE ? service() : selected));
+    if (realPage && p === '/api/job_change') return json(res, jobSnap());
+    if (realPage && p === '/api/job_change/readback') return json(res, {charId: 9, accountId: 3, fresh: true, consistent: true,
+      character: {revision: state.rev, classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel}});
+    if (realPage && p === '/api/card_synthesis') return json(res, cardSnap());
     if (realPage && p === '/api/session') return json(res, {
       account: {accountId: 3, username: 'fixture', characterId: 9, characterName: 'G107 Fixture', classId: 0, sex: 'M'},
       character: {charId: 9, name: 'G107 Fixture', classId: 0, sex: 'M', baseLevel: 1, jobLevel: 1,
         baseExp: 0, jobExp: 0, zeny: state.zeny, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: 10, y: 13}, equipment: []});
-    if (realPage && p === '/api/state') return json(res, {
+    if (realPage && p === '/api/state') {await beforeState();return json(res, {
       account: {username: 'fixture', characterId: 9}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: 10, y: 13,
         str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
       derived: {map: state.map, playerX: 10, playerY: 13, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
       partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
-      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null});
+      inventory: [], equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null});}
     if (realPage && p === '/api/ro/agents/9/controller') return json(res, {charId: 9, available: true, controller: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: state.rev,
       liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: 10, y: 13}});
@@ -102,16 +166,32 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE],
       const body = await read(req);
       if (realPage && body.action === 'service_enter') {
         metrics.entryPosts.push(body);
-        const s = services.find(s => s.kind === body.serviceKind && s.open === 'ENABLED');
+        const s = services.find(s => s.kind === body.serviceKind && s.open === 'ENABLED') ??
+          (LEGACY_NPCS[body.serviceKind] ? {kind: body.serviceKind, npcName: LEGACY_NPCS[body.serviceKind]} : null);
         if (!s) return json(res, {error: 'SERVICE_NOT_OPEN'}, 403);
         if (!commands.has(body.commandId)) {
           state.rev++;
+          const jobChange = s.kind === 'JOB_CHANGE' ? fixtureJobOptions(state.job) : undefined;
           commands.set(body.commandId, {commandId: body.commandId, charId: 9, action: 'service_enter', status: 'CONFIRMED',
             resultingRevision: state.rev, receipt: {status: 'CONFIRMED', operation: 'SERVICE_ENTER', commandId: body.commandId,
-              serviceKind: s.kind, npcName: s.npcName, targetMap: 'g8l_hub', x: 10, y: 13, travelMode: 'ALREADY_NEAR', ready: true,
-              originMap: 'g8l_hub', entryMode: 'SAME_MAP', resultingRevision: state.rev}, done: true});
+              serviceKind: s.kind, npcName: s.npcName, targetMap: 'g8l_hub', x: 10, y: 13, travelMode: 'HUB_DIRECT', ready: true,
+              originMap: 'g8l_hub', entryMode: 'SAME_MAP', resultingRevision: state.rev, ...(jobChange ? {jobChange} : {})}, done: true});
+          if (jobChange) state.jobEntry = {...commands.get(body.commandId).receipt, ready: true};
         }
         return json(res, {command: commands.get(body.commandId)}, 202);
+      }
+      if (realPage && (body.action === 'service_job_change' || body.action === 'service_card_synthesis')) {
+        (body.action === 'service_job_change' ? metrics.jobPosts : metrics.cardPosts).push(body);
+        if (!commands.has(body.commandId)) {
+          try {
+            if (body.action === 'service_job_change') {
+              jobChangePayload(body);
+              if (!jobSnap().options?.some(o => o.nextJob === body.nextJob) || body.currentJob !== state.job.classId) throw Error('JOB_CHANGE_BRANCH_INVALID');
+            } else validateCardSynthesisIntent(cardSnap(), body);
+          } catch (error) { return json(res, {error: error.message}, 409); }
+          commands.set(body.commandId, {commandId: body.commandId, charId: 9, action: body.action, body, status: 'QUEUED', mode: 'CONFIRM', at: Date.now()});
+        }
+        return json(res, {command: {commandId: body.commandId, status: 'QUEUED'}}, 202);
       }
       metrics.posts++;
       if (!commands.has(body.commandId)) {

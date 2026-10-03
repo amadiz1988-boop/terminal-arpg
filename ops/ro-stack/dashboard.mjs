@@ -2861,7 +2861,12 @@ async function readJobChangeSnapshot(account) {
 
 async function readCardSynthesisSnapshot(account) {
   return readCardSynthesisModel(account, { readState: readAgentStateRow,
-    readLive: readPersistentAgentLiveStatusRow, readModel: readServerAgentReadModel,
+    readLive: readPersistentAgentLiveStatusRow,
+    // Identity adds bound/rental/favorite for presentation filtering; older schemas fall back.
+    readModel: async (charId) => {
+      try { return await readServerAgentReadModel(charId, true); }
+      catch { return readServerAgentReadModel(charId); }
+    },
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
 
