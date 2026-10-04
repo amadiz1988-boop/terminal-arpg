@@ -411,10 +411,11 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
   const job='tools/pa-command-contract/test-job-change.py';
   const entry='tools/pa-command-contract/test-service-entry.py',retained=p.retained_output_contract;
   const storage='tools/pa-command-contract/test-storage-fixture.py',excluded=p.storage_test_applicability;
-  if(excluded)check(retained && set(Object.keys(excluded),['schema_version','test','disposition','current_source_sha',
+  if(excluded)check(retained && set(Object.keys(excluded),['schema_version','test','disposition','reason','current_source_sha',
     'recorded_predecessor_source_sha','historical_source_sha','pc_decision','evidence']) &&
     excluded.schema_version==='g108-storage-applicability-v1' && excluded.test===storage &&
     excluded.disposition==='NOT_APPLICABLE_TO_CURRENT_RELEASE' && excluded.current_source_sha===sha &&
+    excluded.reason==='HISTORICAL_TEST_ADMIN_CAPABILITY_ABSENT_FROM_RECORDED_PREDECESSOR_AND_CANDIDATE' &&
     excluded.recorded_predecessor_source_sha==='5b8c789e1192d24ccfa75b1fb390116493210735' &&
     excluded.historical_source_sha===historicalKrm.native.accepted_source_sha &&
     excluded.pc_decision==='PC_G108_CURRENT_PROFILE_CORRECTION_20261005','KRM_EXISTING_STORAGE_APPLICABILITY');

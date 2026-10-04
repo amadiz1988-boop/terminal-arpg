@@ -97,6 +97,7 @@ function fixture() {
       current_inputs:['src/map/persistent_agent.cpp','src/map/m1_acceptance_fixture.hpp'].map(f=>sourceMap.get(f))});
     c.native_build.storage_test_applicability={schema_version:'g108-storage-applicability-v1',test:storage,
       disposition:'NOT_APPLICABLE_TO_CURRENT_RELEASE',current_source_sha:sha,
+      reason:'HISTORICAL_TEST_ADMIN_CAPABILITY_ABSENT_FROM_RECORDED_PREDECESSOR_AND_CANDIDATE',
       recorded_predecessor_source_sha:'5b8c789e1192d24ccfa75b1fb390116493210735',
       historical_source_sha:KRM.native.accepted_source_sha,pc_decision:'PC_G108_CURRENT_PROFILE_CORRECTION_20261005',
       evidence:ref('TEST_EVIDENCE','storage-applicability.json')};
@@ -262,6 +263,7 @@ test('negative group: exact identity/coverage/root errors reject before READY ou
     reject('retention-source',i=>i.contract.native_build.retained_output_contract.source_sha='0'.repeat(40),/KRM_EXISTING_RETENTION_BINDING/);
     reject('retention-harness',i=>i.contract.native_build.retained_output_contract.harnesses[0].sha256='0'.repeat(64),/KRM_EXISTING_RETENTION_HARNESS/);
     reject('storage-source',i=>i.contract.native_build.storage_test_applicability.current_source_sha='0'.repeat(40),/KRM_EXISTING_STORAGE_APPLICABILITY/);
+    reject('storage-reason',i=>i.contract.native_build.storage_test_applicability.reason='IGNORE_MISSING',/KRM_EXISTING_STORAGE_APPLICABILITY/);
     reject('storage-evidence',i=>i.contract.native_build.storage_test_applicability.evidence.sha256='0'.repeat(64),/KRM_EXISTING_REFERENCE_HASH/);
     reject('silent-storage-drop',i=>delete i.contract.native_build.storage_test_applicability,/KRM_EXISTING_FOCUSED_COVERAGE/);
     const entryRow=f.input.coverage.find(r=>r.test.endsWith('/test-service-entry.py'));
@@ -272,6 +274,6 @@ test('negative group: exact identity/coverage/root errors reject before READY ou
     reject('python-missing-suite',i=>i.coverage.pop(),/COMMAND_FAILED:node/,{python:true});
     const junction=path.join(f.base,'junction');fs.symlinkSync(f.roots.BUILD_EVIDENCE,junction,'junction');
     reject('reparse-root',i=>i.roots.BUILD_EVIDENCE=junction,/KRM_EXISTING_ROOT_REPARSE/);
-    assert.equal(cases,25);console.log('NEGATIVE_CASES = '+cases+' PASS; fixture only');
+    assert.equal(cases,26);console.log('NEGATIVE_CASES = '+cases+' PASS; fixture only');
   } finally {restore();f.cleanup();}
 });
