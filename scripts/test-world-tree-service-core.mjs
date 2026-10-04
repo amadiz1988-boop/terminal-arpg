@@ -9,6 +9,7 @@ import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mj
 let checks = 0;
 const results = [];
 const t = async (name, fn) => {
+  if (process.argv.includes('--finite-ui-only') && !/^(finite UI|canonical production registry|loader registers)/.test(name)) return;
   try { await fn(); checks++; results.push({name, result: 'PASS'}); console.log('PASS', name); }
   catch (error) {
     if (process.argv.includes('--json')) console.log(JSON.stringify({result: 'FAIL', layer: 'CONTROLLER', firstBrokenTransition: name, error: error.message, results}));
@@ -228,6 +229,15 @@ await t('loader registers only OPEN services with a READY handler through servic
   assert.deepEqual(kinds, ['EXCHANGE_TEST_A', 'EXCHANGE_TEST_B']);
   assert.deepEqual(registered, [['EXCHANGE_TEST_A', 'function'], ['EXCHANGE_TEST_B', 'function']]);
   assert.deepEqual(loaded, ['item_exchange', 'item_exchange']);
+});
+await t('finite UI loader uses the known entry, rejects unknown ids and leaves the empty registry closed', async () => {
+  const {loadWorldTreeUi, mountWorldTreeServices} = await import('../ops/ro-stack/dashboard/world-tree/loader.mjs');
+  const ui = await loadWorldTreeUi('item_exchange');
+  assert.equal(typeof ui.renderSelection, 'function');
+  assert.equal(typeof ui.renderResult, 'function');
+  for (const id of ['card_removal', '__proto__', 'constructor'])
+    await assert.rejects(loadWorldTreeUi(id), /UNKNOWN_WORLD_TREE_UI_HANDLER:/);
+  assert.deepEqual(await mountWorldTreeServices(), []);
 });
 console.log(`WORLD_TREE_CORE PASS checks=${checks}`);
 if (process.argv.includes('--json')) console.log(JSON.stringify({result: 'PASS', layer: 'CONTROLLER', checks, results}));

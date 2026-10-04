@@ -6,11 +6,19 @@ import {serviceSurface} from './ui.mjs';
 import {registerServiceEntry} from '../service-entry.mjs';
 import {closeSurface, openSurface} from '../krm-frozen-shared.mjs';
 
+const UI_LOADERS = Object.freeze({
+  item_exchange: () => import('./handlers/item_exchange-ui.mjs'),
+});
+export function loadWorldTreeUi(id) {
+  if (!Object.hasOwn(UI_LOADERS, id)) return Promise.reject(new Error(`UNKNOWN_WORLD_TREE_UI_HANDLER:${String(id)}`));
+  return UI_LOADERS[id]();
+}
+
 export function openServices(services = WORLD_TREE_SERVICES, handlers = WORLD_TREE_HANDLERS) {
   return services.filter(s => availability(s) === 'OPEN' && handlers[s.handlerId]?.HANDLER.status === 'READY');
 }
 export async function mountWorldTreeServices({services = WORLD_TREE_SERVICES, handlers = WORLD_TREE_HANDLERS,
-  loadUi = id => import(`./handlers/${id}-ui.mjs`), register = registerServiceEntry} = {}) {
+  loadUi = loadWorldTreeUi, register = registerServiceEntry} = {}) {
   if (typeof document !== 'undefined' && !document.querySelector('link[data-world-tree-css]')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet'; link.href = new URL('./ui.css', import.meta.url).href; link.dataset.worldTreeCss = '';
