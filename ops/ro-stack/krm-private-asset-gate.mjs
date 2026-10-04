@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths } from './krm-release-identity.mjs';
+import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths, KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
 
@@ -22,16 +22,34 @@ export function readKrmAssetManifest(privateRoot,krm=KRM) {
     'KRM_ASSET_MANIFEST_INVALID');
   return manifest;
 }
+export function verifyKrmRetirementSources(m,productionRoot,krm=KRM) {
+  const removed=m.removed_files||[];if(!removed.length)return [];
+  const ref=krm.rollover?.assets?.previous,p=krm.rollover?.predecessor;
+  check(m.release_data?.kind==='NATIVE_SUCCESSOR'&&m.release_data.owner_task_id===krm.owner&&m.release_data.digest===krm.binding?.release_manifest_digest&&
+    path.isAbsolute(ref?.path||'')&&p?.transaction_id,'KRM_REMOVAL_SOURCE_UNBOUND');
+  const file=boundedPath(productionRoot,'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json'),bytes=fs.readFileSync(file);
+  check(krmDigest(bytes)===p.bundle_sha256?.toLowerCase(),'KRM_REMOVAL_SOURCE_UNBOUND');
+  const bundle=JSON.parse(bytes),oldBytes=fs.readFileSync(boundedPath(path.dirname(file),bundle.manifest.path)),previousBytes=fs.readFileSync(ref.path);
+  check(krmDigest(oldBytes)===bundle.manifest.sha256?.toLowerCase()&&krmDigest(previousBytes)===ref.sha256?.toLowerCase()&&
+    JSON.parse(oldBytes).asset_manifest_sha256?.toLowerCase()===ref.sha256.toLowerCase(),'KRM_REMOVAL_SOURCE_UNBOUND');
+  const previous=JSON.parse(previousBytes),seen=new Set();
+  return removed.map(r=>{const rows=previous.assets.filter(x=>x.relative_path===r.path),old=bundle.files.filter(x=>x.path===r.path);
+    check(KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.path)&&!seen.has(r.path.toLowerCase())&&!m.files.some(x=>x.path.toLowerCase()===r.path.toLowerCase())&&
+      r.operation==='DELETE'&&r.after_sha256===null&&/^[a-f0-9]{64}$/i.test(r.before_sha256||'')&&rows.length===1&&old.length===1&&
+      rows[0].sha256.toLowerCase()===r.before_sha256.toLowerCase()&&old[0].source_class==='PRIVATE_ASSET_RELEASE'&&old[0].sha256.toLowerCase()===r.before_sha256.toLowerCase(),
+      'KRM_REMOVAL_SOURCE_UNBOUND');seen.add(r.path.toLowerCase());return rows[0];});
+}
 // Payload view of the pinned manifest: rows retired by the pinned composite
 // predecessor's live amendment are no longer part of the Web payload.
-export function readKrmPayloadAssetManifest(privateRoot, krm = KRM) {
+export function readKrmPayloadAssetManifest(privateRoot, krm = KRM, {releaseManifest,productionRoot} = {}) {
   const manifest = readKrmAssetManifest(privateRoot,krm), retired = krmRetiredAssetPaths(krm);
-  check(retired.every(p => manifest.assets.some(row => row.relative_path === p)), 'KRM_RETIRED_ASSET_UNKNOWN');
+  const declared=releaseManifest?verifyKrmRetirementSources(releaseManifest,productionRoot,krm):[];
+  check(retired.every(p => manifest.assets.some(row => row.relative_path === p)||declared.some(row=>row.relative_path===p)), 'KRM_RETIRED_ASSET_UNKNOWN');
   return {...manifest, assets: manifest.assets.filter(row => !retired.includes(row.relative_path)), retired_assets: retired};
 }
-export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM}) {
+export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM,releaseManifest,productionRoot}) {
   const KRM=contract;
-  const a = KRM.assets;
+  const a = KRM.assets, retired=releaseManifest?verifyKrmRetirementSources(releaseManifest,productionRoot,KRM):[];
   check(privateRoot && basePackageRoot && stageRoot, 'KRM_ASSET_ROOTS_REQUIRED');
   for(const root of [privateRoot,basePackageRoot,stageRoot])
     check(!path.resolve(root).split(path.sep).some(x=>x.toLowerCase()==='ghost-island-production'),
@@ -70,7 +88,8 @@ export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, 
   check(lock.package_sha256 === a.components.existing_runtime_release.package_sha256 &&
     validatePackage(basePackageRoot, base, validateManifest(base), lock).ok, 'KRM_BASE_PACKAGE_CHANGED');
   const rows = new Map(manifest.assets.map(row => [row.relative_path,row]));
-  for (const row of base.assets) check(JSON.stringify(rows.get(row.relative_path)) === JSON.stringify(row),
+  check(retired.every(row=>!rows.has(row.relative_path)), 'KRM_REMOVAL_REINTRODUCED');
+  for (const row of base.assets) check(retired.some(r=>r.relative_path===row.relative_path)||JSON.stringify(rows.get(row.relative_path)) === JSON.stringify(row),
     'KRM_BASE_ASSET_NOT_PRESERVED');
   for (const row of manifest.assets.filter(row => row.source_provenance.kind === 'REFINE_PRIVATE_GIT_PACKAGE' ||
     row.source_provenance.kind === 'APPROVED_KRM_EXACT_BYTES' || row.source_provenance.kind === 'APPROVED_HEIMDALL_PRIVATE_GIT')) {

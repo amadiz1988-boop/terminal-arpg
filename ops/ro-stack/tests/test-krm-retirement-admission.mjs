@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import vm from 'node:vm';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import * as identity from '../krm-release-identity.mjs';
+import * as baseline from '../legacy-production-baseline.mjs';
+import * as material from '../../../scripts/materialize-web-runtime-assets.mjs';
+import * as releaseData from '../krm-release-data.mjs';
+import * as web from '../web-complete-manifest.mjs';
+import {runtimeClosure} from '../manifest-runtime-closure.mjs';
+import {inspectPrivatePackage,assetReleaseErrors} from '../private-asset-release-gate.mjs';
+import {POST_DEBT} from '../post-debt-successor-gate.mjs';
+import {verifyPostDebtEolProof} from '../post-debt-eol-proof.mjs';
+import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from '../krm-web-only-admission.mjs';
+import {metadataOnlyIncrement} from '../../../scripts/build-web-runtime-asset-package-v1.2.0.mjs';
+
+const toolingRoot=fileURLToPath(new URL('../../../',import.meta.url));
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const json=x=>JSON.stringify(x,null,2)+'\n';
+function sourceModule(p,names,imports){
+  const source=fs.readFileSync(path.join(toolingRoot,p),'utf8');
+  const code=source.replace(/^import[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'').replaceAll('import.meta.url',JSON.stringify(pathToFileURL(path.join(toolingRoot,p)).href));
+  return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
+}
+
+test('actual successor retirement admission: accepted builder omission binds predecessor and rejects wrong or undeclared omissions',()=>{
+  const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-admission-')));
+  const put=(root,p,value)=>{const file=path.join(root,...p.split('/'));fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,Buffer.isBuffer(value)||typeof value==='string'?value:json(value));return file;};
+  const reference=file=>({path:file,sha256:sha(fs.readFileSync(file)),size:fs.statSync(file).size});
+  const git=(root,...args)=>{const r=spawnSync('git',args,{cwd:root,windowsHide:true,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
+  const retired='public/ro/client/ui/original/login/t_login.jpg',kept='public/ro/client/ui/original/login/retained.png',added='public/ro/client/bgm/fixture.mp3';
+  const bytes=new Map([[retired,'TINY_RETIRED_PREIMAGE'],[kept,'TINY_KEPT'],[added,'TINY_ADDED_AUDIO']]);
+  const row=p=>({relative_path:p,size:Buffer.byteLength(bytes.get(p)),sha256:sha(bytes.get(p)),required_for_web_runtime:true,extension:path.extname(p),source_class:'PRIVATE_PACKAGE_REQUIRED',source_provenance:{kind:p===added?'USER_PROVIDED_AUDIO':'AUTHORIZED_CLIENT_FILE_HASH_MATCH'}});
+  const manifest=paths=>{const assets=paths.map(row).sort((a,b)=>a.relative_path<b.relative_path?-1:1);return {schema_version:1,asset_count:assets.length,package_required_asset_count:assets.length,source_class_counts:{AUTHORIZED_CLIENT_SOURCE:0,PRIVATE_PACKAGE_REQUIRED:assets.length},assets,expected_package_tree_sha256:sha(assets.map(r=>`${r.relative_path}\0${r.size}\0${r.sha256}\n`).join(''))};};
+  try{
+    const candidate=path.join(base,'candidate'),production=path.join(base,'runtime'),privateRoot=path.join(base,'private'),basePackage=path.join(base,'base-package');for(const p of [candidate,production,privateRoot,basePackage])fs.mkdirSync(p);
+    put(candidate,'ops/ro-stack/dashboard.mjs','console.log("ISOLATED_SOURCE_ONLY");\n');
+    git(candidate,'init','-q');git(candidate,'config','user.name','Fixture');git(candidate,'config','user.email','fixture@invalid.local');git(candidate,'add','--','ops/ro-stack/dashboard.mjs');git(candidate,'commit','-qm','fixture');git(candidate,'remote','add','origin',identity.KRM.web.repository);const webSha=git(candidate,'rev-parse','HEAD');
+    const prior=manifest([retired,kept]),increment=manifest([added]),previousFile=put(base,'previous-manifest.json',prior),incrementFile=put(base,'increment-manifest.json',increment);
+    const input=put(base,'builder-input.json',{schema_version:1,web_head:webSha,base_manifest:reference(previousFile),increment_manifest:reference(incrementFile),retirements:[row(retired)]});
+    const output=path.join(base,'successor-draft'),built=metadataOnlyIncrement(input,output),draft=baseline.readJson(path.join(output,'metadata-draft.json'));
+    assert.equal(built.retired,1);assert.equal(draft.status,'NOT_ADMITTED');assert.equal(draft.manifest.assets.some(r=>r.relative_path===retired),false);material.validateManifest(draft.manifest);
+    put(privateRoot,'manifest.json',json(draft.manifest));put(basePackage,'manifest.json',json(prior));put(basePackage,'provenance.json',{evidence_domain:'TINY_ISOLATED_METADATA'});
+    const lock={schema_version:1,package_id:'ghost-island-web-runtime-assets-v1',package_version:'1.2.0',asset_count:prior.asset_count,manifest_sha256:reference(previousFile).sha256,created_from_web_head:webSha};
+    put(basePackage,'asset-package.json',{...lock,source_authority:'PRIVATE_CANONICAL_ASSET_PACKAGE',asset_tree_sha256:prior.expected_package_tree_sha256,approval_reference:'ISOLATED_FIXTURE_ONLY'});
+    for(const p of [retired,kept])put(basePackage,'assets/'+p,bytes.get(p));lock.package_sha256=material.packageDigest(basePackage,prior.expected_package_tree_sha256);assert.equal(material.validatePackage(basePackage,prior,prior.expected_package_tree_sha256,lock).ok,true);
+    const contract=structuredClone(identity.KRM);contract.owner='ISOLATED_RETIREMENT_OWNER';contract.web.accepted_source_sha=webSha;contract.web.release_ref='refs/heads/isolated-web';contract.native.accepted_source_sha='c'.repeat(40);contract.assets.manifest_path='manifest.json';contract.assets.package_metadata_path='asset-package.json';contract.assets.manifest_sha256=sha(json(draft.manifest));contract.assets.asset_tree_sha256=draft.manifest.expected_package_tree_sha256;contract.assets.asset_count=draft.manifest.asset_count;contract.assets.additional_paths=draft.manifest.assets.map(({relative_path,sha256,size})=>({relative_path,sha256,size}));
+    contract.assets.components.existing_runtime_release={...contract.assets.components.existing_runtime_release,manifest_sha256:lock.manifest_sha256,package_sha256:lock.package_sha256};
+    const packageMeta={manifest_sha256:contract.assets.manifest_sha256,asset_tree_sha256:contract.assets.asset_tree_sha256,asset_count:contract.assets.asset_count,package_version:contract.assets.package_version,components:contract.assets.components};put(privateRoot,'asset-package.json',packageMeta);contract.assets.package_sha256=sha(json(packageMeta));
+    git(privateRoot,'init','-q');git(privateRoot,'config','user.name','Fixture');git(privateRoot,'config','user.email','fixture@invalid.local');git(privateRoot,'add','--','manifest.json','asset-package.json');git(privateRoot,'commit','-qm','private-fixture');git(privateRoot,'remote','add','origin','https://github.com/'+contract.assets.repository+'.git');contract.assets.git_sha=git(privateRoot,'rev-parse','HEAD');
+    put(candidate,'.git/info/exclude',[kept,added].join('\n')+'\n');for(const p of [retired,kept])put(production,p,bytes.get(p));for(const p of [kept,added])put(candidate,p,bytes.get(p));
+    const priorTx='ISOLATED_PREDECESSOR',tx='.local/ro-stack/krm-transactions/'+priorTx,oldManifest={asset_manifest_sha256:lock.manifest_sha256},oldManifestPath=put(production,tx+'/bundle/manifest.json',oldManifest);
+    const oldBundlePath=put(production,tx+'/bundle/bundle.json',{manifest:{path:'manifest.json',sha256:sha(fs.readFileSync(oldManifestPath))},files:prior.assets.map(r=>({path:r.relative_path,sha256:r.sha256,source_class:'PRIVATE_ASSET_RELEASE'}))});
+    contract.rollover.predecessor={...contract.rollover.predecessor,transaction_id:priorTx,bundle_sha256:sha(fs.readFileSync(oldBundlePath)),web_overlays:[]};contract.rollover.assets={previous:reference(previousFile),candidate:reference(path.join(privateRoot,'manifest.json'))};
+    const nativeSha=contract.native.accepted_source_sha,paths=['ops/ro-stack/dashboard.mjs',...draft.manifest.assets.map(r=>r.relative_path)];
+    const files=paths.map(p=>({path:p,relative_path:p,sha256:baseline.digest(path.join(candidate,p)),candidate_sha256:baseline.digest(path.join(candidate,p)),size:fs.statSync(path.join(candidate,p)).size,source_class:p.startsWith('public/')?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE',production_preimage:p===kept?'PRESENT':'ABSENT',production_preimage_sha256:p===kept?baseline.digest(path.join(production,p)):null}));
+    const deleted={path:retired,operation:'DELETE',before_sha256:baseline.digest(path.join(production,retired)),after_sha256:null};
+    const release=releaseData.sealReleaseData({schema_version:releaseData.RELEASE_SCHEMA,release_id:'ISOLATED_ADMISSION',owner_task_id:contract.owner,kind:'NATIVE_SUCCESSOR',executor:{schema_version:releaseData.EXECUTOR_SCHEMA,sha256:'1'.repeat(64),adapter:'canonical-krm-native'},sources:{web:{repository:contract.web.repository,ref:contract.web.release_ref,sha:webSha},native:{repository:contract.native.repository,ref:contract.native.release_ref,sha:nativeSha},assets:{repository:'https://github.com/'+contract.assets.repository+'.git',ref:contract.assets.release_ref,sha:contract.assets.git_sha}},predecessor:{product:{deploy_id:priorTx,fence:17,receipt_sha256:'2'.repeat(64),inventory_sha256:'3'.repeat(64),native_sha:nativeSha,asset_sha:contract.assets.git_sha},transaction:{transaction_id:priorTx,fence:17,revision:3,status:'FINALIZED',receipt_sha256:'2'.repeat(64)}},inventory:files.map(({path,sha256,size,source_class})=>({path,sha256,size,source_class})),changes:[...files.map(r=>({path:r.path,operation:r.production_preimage==='ABSENT'?'ADD':'REPLACE',before_sha256:r.production_preimage_sha256,after_sha256:r.sha256})),deleted],private_assets:{manifest_sha256:contract.assets.manifest_sha256,package_sha256:contract.assets.package_sha256,required_paths:draft.manifest.assets.map(r=>r.relative_path)},database:{policy:'RETAIN',schema_before:'4'.repeat(64),schema_after:'4'.repeat(64),old_code_compatible:true,automatic_destructive_rollback:false},acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']}});
+    contract.binding={release_manifest_digest:release.digest};
+    const m={schema_version:'web-complete-v1',promotion_mode:contract.mode,candidate_id:'ISOLATED_ADMISSION',candidate_root:candidate,production_root:production,web_git_sha:webSha,candidate_commit:webSha,candidate_native_commit:nativeSha,asset_git_sha:contract.assets.git_sha,canonical_repository:contract.web.repository,canonical_branch:'isolated-web',asset_release:contract.assets.release_tag,asset_package_sha256:contract.assets.package_sha256,asset_manifest_sha256:contract.assets.manifest_sha256,generated_at:'ISOLATED_ONLY',file_count:files.length,total_payload_bytes:files.reduce((n,r)=>n+r.size,0),removed_files:[deleted],files,release_data:release,private_asset_package_root:candidate,private_asset_checkout_root:privateRoot,private_asset_base_package_root:basePackage};
+    const parserSource=process.binding('natives')['internal/deps/acorn/acorn/dist/acorn'];assert.equal(typeof parserSource,'string');const exports={},module={exports};vm.runInNewContext(parserSource,{exports,module},{filename:'EXISTING_NODE_VENDORED_ACORN'});
+    const actualClosure=sourceModule('ops/ro-stack/manifest-runtime-closure.mjs',['runtimeClosure'],{createHash,...fs,...path,fileURLToPath,createRequire:()=>name=>{assert.equal(name,'acorn');return module.exports;}});
+    const calls=[];
+    const externalSpawn=(command,args,options)=>{if(command==='python'){calls.push('REMOTE_RELEASE_FACT');return {status:0,stdout:json({private:true,immutable:true,release_id:contract.assets.components.existing_runtime_release.release_id,manifest_sha256:lock.manifest_sha256,archive_sha256:contract.assets.components.existing_runtime_release.archive_sha256})};}if(command==='git'&&args[0]==='ls-remote'){calls.push('REMOTE_REF_FACT');return {status:0,stdout:contract.assets.git_sha+'\t'+contract.assets.release_ref};}return spawnSync(command,args,options);};
+    const privateGate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['readKrmAssetManifest','readKrmPayloadAssetManifest','verifyKrmAssetSources',...(fs.readFileSync(path.join(toolingRoot,'ops/ro-stack/krm-private-asset-gate.mjs'),'utf8').includes('export function verifyKrmRetirementSources')?['verifyKrmRetirementSources']:[])],{fs,path,spawnSync:externalSpawn,fileURLToPath,...identity,...material,...baseline,readJson:p=>path.resolve(p)===path.resolve(toolingRoot,'docs/project-control/web-runtime-asset-package-lock-v1.2.0.json')?lock:baseline.readJson(p)});
+    const inspect=(root,stage,expected,options)=>{try{return privateGate.verifyKrmAssetSources({privateRoot:options.privateRoot,basePackageRoot:options.basePackageRoot,stageRoot:stage,contract:options.contract});}catch{return {available:false};}};
+    const actual=sourceModule('ops/ro-stack/web-complete-manifest.mjs',['admission'],{fs,path,createHash,spawnSync,fileURLToPath,...baseline,runtimeClosure:actualClosure.runtimeClosure,inspectPrivatePackage:inspect,assetReleaseErrors,POST_DEBT,verifyPostDebtEolProof,...identity,...privateGate,...releaseData,G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4});
+    const run=value=>{value.manifest_digest=web.manifestDigest(value);const file=put(base,'web-manifest.json',value);return actual.admission(file,production,{contract,verifyRemote:false});};
+    const result=run(m);assert.equal(result.PRESTAGE_COMPLETE,true);assert.equal(result.manifest.files.some(r=>r.path===retired),false);assert.ok(calls.includes('REMOTE_RELEASE_FACT'));assert.equal(fs.readFileSync(path.join(production,retired),'utf8'),bytes.get(retired));
+    contract.rollover.predecessor.web_overlays=[{live_amendment:{removed:[{path:retired}]}}];
+    assert.throws(()=>privateGate.readKrmPayloadAssetManifest(privateRoot,contract),/KRM_RETIRED_ASSET_UNKNOWN/);
+    assert.equal(privateGate.readKrmPayloadAssetManifest(privateRoot,contract,{releaseManifest:m,productionRoot:production}).assets.some(r=>r.relative_path===retired),false);
+    contract.rollover.predecessor.web_overlays=[{live_amendment:{removed:[{path:'public/ro/client/ui/login-background-09.png'}]}}];
+    assert.throws(()=>privateGate.readKrmPayloadAssetManifest(privateRoot,contract,{releaseManifest:m,productionRoot:production}),/KRM_RETIRED_ASSET_UNKNOWN/);contract.rollover.predecessor.web_overlays=[];
+    const wrong=structuredClone(m),changed=releaseData.sealReleaseData({...release,changes:release.changes.map(r=>r.operation==='DELETE'?{...r,before_sha256:'0'.repeat(64)}:r)});wrong.release_data=changed;wrong.removed_files=changed.changes.filter(r=>r.operation==='DELETE');contract.binding.release_manifest_digest=changed.digest;assert.throws(()=>run(wrong),/REMOVAL_SOURCE_UNBOUND/);contract.binding.release_manifest_digest=release.digest;
+    const omitted=structuredClone(m),withoutDelete=releaseData.sealReleaseData({...release,changes:release.changes.filter(r=>r.operation!=='DELETE')});omitted.release_data=withoutDelete;omitted.removed_files=[];contract.binding.release_manifest_digest=withoutDelete.digest;assert.throws(()=>run(omitted),/PRIVATE_ASSET_RELEASE_INVALID|BASE_ASSET_NOT_PRESERVED/);contract.binding.release_manifest_digest=release.digest;
+    const badRef=contract.rollover.assets.previous.sha256;contract.rollover.assets.previous.sha256='0'.repeat(64);assert.throws(()=>run(m),/REMOVAL_SOURCE_UNBOUND/);contract.rollover.assets.previous.sha256=badRef;
+    const oldBundle=fs.readFileSync(oldBundlePath);fs.appendFileSync(oldBundlePath,' ');assert.throws(()=>run(m),/REMOVAL_SOURCE_UNBOUND/);fs.writeFileSync(oldBundlePath,oldBundle);
+    assert.equal(fs.readFileSync(path.join(production,retired),'utf8'),bytes.get(retired));
+    console.log('RETIREMENT_ADMISSION_EVIDENCE '+json({evidence_domain:'ACTUAL_ADMISSION_BUILDER_LOCAL_GIT_PRIVATE_VALIDATORS; REMOTE_RELEASE_AND_LOCK_TRANSPORT_FACTS_ISOLATED',builder_status:built.status,successor_omits_retired:true,actual_admission:true,wrong_beforehash:'REJECTED',undeclared_omission:'REJECTED',wrong_previous_reference:'REJECTED',tampered_predecessor_bundle:'REJECTED',production_mutated:false,fixture_base:base,manifest_sha256:contract.assets.manifest_sha256,private_gate_sha256:sha(fs.readFileSync(path.join(toolingRoot,'ops/ro-stack/krm-private-asset-gate.mjs'))),admission_sha256:sha(fs.readFileSync(path.join(toolingRoot,'ops/ro-stack/web-complete-manifest.mjs'))),remote_fact_calls:calls.length,parser:{source:'EXISTING_NODE_RUNTIME_VENDORED_ACORN',version:module.exports.version,sha256:sha(parserSource)},runtime_closure_source_sha256:sha(fs.readFileSync(path.join(toolingRoot,'ops/ro-stack/manifest-runtime-closure.mjs')))}).trim());
+  }finally{assert.equal(path.dirname(base).toLowerCase(),fs.realpathSync.native(os.tmpdir()).toLowerCase());assert.ok(path.basename(base).startsWith('krm-admission-'));fs.rmSync(base,{recursive:true,force:true});assert.equal(fs.existsSync(base),false);}
+});

@@ -9,7 +9,7 @@ import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple,KRM_RETIRABLE_LOGIN_BACKGROUND} from './krm-release-identity.mjs';
-import {readKrmPayloadAssetManifest} from './krm-private-asset-gate.mjs';
+import {readKrmPayloadAssetManifest,verifyKrmAssetSources} from './krm-private-asset-gate.mjs';
 import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from './krm-web-only-admission.mjs';
 
 import {V2_MODE,validateReleaseData,releaseProfile,assertReleaseScope} from './krm-release-data.mjs';
@@ -179,14 +179,15 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
     else git(root,'merge-base','--is-ancestor',m.web_git_sha,tip);
   }
   validateAuthority(m,authority);
-  const pkg=inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
-    {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,contract});
+  const pkg=isKrm(m,contract)&&m.removed_files.length
+    ? verifyKrmAssetSources({privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,stageRoot:m.private_asset_package_root,contract,releaseManifest:m,productionRoot})
+    : inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
+      {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,contract});
   fail(assetReleaseErrors(authority.assets,pkg,contract).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
-  const assetManifest=isKrm(m,contract)?readKrmPayloadAssetManifest(m.private_asset_checkout_root,contract):
+  const assetManifest=isKrm(m,contract)?readKrmPayloadAssetManifest(m.private_asset_checkout_root,contract,{releaseManifest:m,productionRoot}):
     readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
   if(isKrm(m,contract)&&m.removed_files.length){const retired=new Set(m.removed_files.map(r=>r.path));
-    fail(m.removed_files.every(r=>expected.assets.has(r.path)&&expected.assets.get(r.path).sha256.toUpperCase()===r.before_sha256.toUpperCase()),'KRM_REMOVAL_SOURCE_UNBOUND');
     expected.paths=expected.paths.filter(p=>!retired.has(p));}
 
   return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages,contract}),assetPackage:pkg,manifest:m,eolProof};
