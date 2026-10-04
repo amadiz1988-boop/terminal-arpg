@@ -16,9 +16,11 @@ const mapInfo=JSON.parse(read('public/ro/data/map-info.json'));
 const canonicalPublic=process.env.RAINBOW_ASSET_ROOT;
 const art=process.env.RAINBOW_ART;
 const mediaOnly=process.argv.includes('--media-only');
+const layoutOnly=process.argv.includes('--layout-only');
+const observeLayout=process.argv.includes('--observe-layout');
 const projectionOnly=process.argv.includes('--projection-only');
 let projection=null, projectionEvidence=null;
-if(projectionOnly){
+if(projectionOnly||layoutOnly){
  const native=process.env.RO_RATHENA_ROOT||'C:/Users/Administrator/source/ghost-island-rathena';
  const git=(...args)=>execFileSync('git',['-C',native,...args],{encoding:'utf8'}).trim();
  assert.equal(git('status','--porcelain'),'','Native test inputs must be clean');
@@ -90,13 +92,48 @@ else {
  let browser;const results=[],errors=[];
  try {
   browser=await chromium.launch({headless:true,channel:'msedge'});
-  for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
+  for(const viewport of [{width:1440,height:1000},{width:390,height:844},...(layoutOnly?[{width:360,height:740}]:[])]){
    const context=await browser.newContext({viewport});const page=await context.newPage();
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto(origin);await page.locator('#selectEnter').click();await page.locator('#game:not(.hidden)').waitFor();
    await page.waitForFunction(()=>window.getServiceEntryIdentity?.()===9);
    const open=async()=>{await page.locator('#openWorldMap').click();await page.locator('#worldMapNodes[data-ready=true]').waitFor();};
    await open();
+   if(layoutOnly){
+    const geometry=await page.evaluate(()=>{
+     const box=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),c=getComputedStyle(e);return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,display:c.display,rows:c.gridTemplateRows,align:c.alignItems,container:c.containerType};};
+     const image=document.querySelector('#worldMapImage');
+     return {header:box('.world-map-header'),stage:box('.world-map-stage'),canvas:box('#worldMapCanvas'),image:box('#worldMapImage'),list:box('.world-map-destinations'),layout:box('.world-map-layout'),naturalRatio:image.naturalWidth/image.naturalHeight,overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    await page.screenshot({path:path.join(output,`layout-${viewport.width}.png`)});
+    const list=page.locator('#worldMapRegionIndex');
+    await page.locator('#worldMapCategoryTabs [data-category=wild]').click();
+    const scrolled=await list.evaluate(e=>{e.scrollTop=e.scrollHeight;return {top:e.scrollTop,max:e.scrollHeight-e.clientHeight};});
+    assert.ok(scrolled.top>0,'destination list scroll remains usable');
+    await list.evaluate(e=>{e.scrollTop=0;});
+    await page.locator('.rainbow-cell').filter({has:page.getByText('依斯魯得地區',{exact:true})}).click();
+    assert.equal(await page.locator('#worldMapDetail').isVisible(),true);
+    const detail=await page.locator('#worldMapDetail').boundingBox();
+    await page.screenshot({path:path.join(output,`detail-${viewport.width}.png`)});
+    await page.locator('#worldMapDetail .world-map-detail-heading button').filter({hasText:'關閉'}).click();
+    assert.equal(await page.locator('#worldMapDetail').isVisible(),false);
+    const metrics={headerGap:geometry.image.y-geometry.header.bottom,listGap:geometry.list.y-geometry.image.bottom,stageSlack:geometry.stage.height-geometry.image.height};
+    results.push({viewport,geometry,metrics,detail,scrolled,cellDetailClose:true,observeOnly:observeLayout});
+    if(!observeLayout){
+     assert.equal(geometry.overflow,false);
+     assert.ok(Math.abs(geometry.image.width/geometry.image.height-geometry.naturalRatio)<0.003,'preserve art ratio');
+     if(viewport.width<=600){
+      assert.ok(metrics.headerGap>=0&&metrics.headerGap<=8,'map directly below header');
+      assert.ok(metrics.listGap>=0&&metrics.listGap<=8,'list directly below map');
+      assert.ok(Math.abs(metrics.stageSlack)<=2,'no unused stage height');
+     }else{
+      assert.ok(detail.x>=geometry.stage.x+geometry.stage.width,'desktop detail stays right');
+      assert.ok(detail.width>0&&detail.height>0);
+     }
+    }
+    assert.equal(travel.posts.length,0,'layout check must not submit gameplay');
+    await context.close();continue;
+   }
    if(projectionOnly){
     const paths=await page.evaluate(view=>{
      const model=RainbowWorldMap.grid(view,RainbowWorldMapConfig);

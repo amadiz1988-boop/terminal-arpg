@@ -886,7 +886,10 @@ body:has(#game:not(.hidden)) {
 #worldMapConfirm .world-map-confirm-card{border:1px solid var(--glass-line);border-radius:10px;background:var(--glass-fill);color:var(--glass-ink);backdrop-filter:blur(16px) saturate(140%)}
 @media(max-width:600px){
  #worldMapOverlay{padding:5px;background-image:linear-gradient(rgb(12 20 36 / 18%),rgb(12 20 36 / 28%)),var(--game-bg-tall,url('/ro/client/ui/login-background-lofi-05-tall.webp'))}
- #worldMapOverlay .world-map-layout{grid-template-rows:minmax(0,1fr) minmax(180px,35%);padding:4px;gap:4px}
+ #worldMapOverlay .world-map-layout{grid-template-rows:auto minmax(0,1fr);padding:4px;gap:4px}
+ #worldMapOverlay .world-map-stage{display:block;container-type:normal;align-self:start}
+ #worldMapOverlay .world-map-canvas{width:100%;aspect-ratio:auto}
+ #worldMapOverlay .world-map-image{display:block;aspect-ratio:auto}
  #worldMapOverlay .world-map-region-index-list{grid-template-columns:repeat(2,minmax(0,1fr))}
  #worldMapOverlay .rainbow-cell{padding:1px;font-size:7px;gap:1px}
  #worldMapOverlay .rainbow-name{padding:1px}
