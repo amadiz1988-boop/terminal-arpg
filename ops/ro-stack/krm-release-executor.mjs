@@ -344,22 +344,26 @@ function verifyPayloadReceipt(ctx,s,p) {
   for(const r of p.files)if(r.preimage_sha256!==null)
     check(r.backup_path && sameHash(hash(at(ctx.root,r.backup_path)),r.preimage_sha256),'KRM_PAYLOAD_BACKUP_CHANGED');
 }
-function runPayload(ctx,s,webRecovery=false) {
+function runPayload(ctx,s,webRecovery=false,reverse=false) {
   const KRM=ctx.contract||historicalKrm;
   const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(here,'deploy-dashboard-manifest.ps1'),
     '-Deploy','-KrmPhase',s,'-KrmTransaction',ctx.transactionId,'-ProductionRoot',ctx.root,'-OwnerTaskId',KRM.owner];
   if(webRecovery)args.push('-KrmWebRecovery');
+  if(reverse){args.splice(args.indexOf('-Deploy'),1,'-Rollback');}
   if(ctx.testMode)args.push('-TestMode');
   // File handles avoid waiting for inherited pipe EOF from the service child.
   // Exit status plus the canonical durable receipt remain mandatory.
-  const relative=(webRecovery?WEB_RECOVERY_DIR+'/':'')+'payload/'+s;
+  const relative=reverse?'abort/payload':(webRecovery?WEB_RECOVERY_DIR+'/':'')+'payload/'+s;
   const logs=at(ctx.txRoot,relative);fs.mkdirSync(logs,{recursive:true});
   const out=fs.openSync(at(logs,'executor.stdout.log'),'wx'),err=fs.openSync(at(logs,'executor.stderr.log'),'wx');
   let r;try {r=spawnSync('powershell.exe',args,{stdio:['ignore',out,err],windowsHide:true,
     env:windowsPowerShellEnv(),timeout:1800000});} finally {fs.fsyncSync(out);fs.fsyncSync(err);fs.closeSync(out);fs.closeSync(err);}
   check(r.status===0 && !r.error,'KRM_PAYLOAD_EXECUTOR_FAILED');
   const receipt=at(ctx.txRoot,relative+'/deploy-receipt.json');
-  verifyPayloadReceipt(ctx,s,read(receipt));return {receipt:reference(ctx.root,receipt)};
+  if(reverse){const r=read(receipt);check(r.result==='RESTORED'&&r.transaction_id===ctx.transactionId&&r.owner_task_id===KRM.owner&&
+    r.lease_id===ctx.lease.lease_id&&r.fencing_generation===ctx.lease.fencing_generation&&sameHash(r.bundle_sha256,ctx.bundleHash)&&
+    equal(r.files,ctx.restorePayload),'KRM_ABORT_PAYLOAD_RECEIPT');assertFiles(ctx.root,ctx.restorePayload);}
+  else verifyPayloadReceipt(ctx,s,read(receipt));return {receipt:reference(ctx.root,receipt)};
 }
 
 async function recoverOperationalRuntime(ctx,a,afterDurable) {
@@ -671,7 +675,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
   }
   if(action==='close-failed')return closeS16FailedTransaction({root,transactionId,owner,testMode,
     proofFile,proofSha256,pins:closurePins,readonlyAdapter:closureAdapter,afterDurable},{lock});
-  if(action==='abort')return executeKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,readiness},{lock});
+  if(action==='abort')return executeKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,readiness},{lock,restorePayload:c=>runPayload(c,'web',false,true)});
   if(action==='abort-reconcile')return reconcileKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,
     fence:expectedFence,proofFile,proofSha256,failureSha256,readiness},{lock});
   if(action==='cancel-handoff')return cancelAbandonedHandoff({root,transactionId,owner,testMode,execute:true});
@@ -930,8 +934,8 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
 // gate consumes one durable launch claim under the same executor and lease.
 export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,webRecovery=false,testMode=false}) {
   assertV2TransactionAuthority({root,transactionId,owner,testMode});
-  if(!phase && fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json')))
-    return abortNativeGate({root,transactionId,owner,leaseId,nativeAction,testMode});
+  if(fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json')))
+    return abortNativeGate({root,transactionId,owner,leaseId,nativeAction,phase,testMode});
   const ctx=context(root,transactionId,testMode);check(owner===ctx.bundle.owner_task_id,'KRM_OWNER_MISMATCH');ctx.assertOwned();verifyRollback(ctx);
   const stages=stagesFor(ctx.bundle),s=phase||'native';check(stages.includes(s),'KRM_GATE_PHASE_INVALID');
   const j=journal(ctx),index=stages.indexOf(s);
@@ -1095,7 +1099,8 @@ async function main(validationProfile) {
     const mapped=action==='apply'&&!exists(at(tx,'journal.json'))?'rollover':action;
     return executeKrm({...common,action:mapped,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],
       releaseFile:args.release,releaseSha256:args['release-sha256'],acceptanceFile:args.acceptance,
-      acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256']});
+      acceptanceSha256:args['acceptance-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],
+      expectedRevision:Number(args.revision),leaseId:args['lease-id'],fence:Number(args.fence),proofFile:args.proof,proofSha256:args['proof-sha256']});
   }
   check(['payload-gate','native-gate','composite-precheck','failed-closure-precheck','abort-precheck','abort-reconcile-precheck','cancel-handoff-precheck'].includes(args.action),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   if(args.action?.startsWith('g95-')) {

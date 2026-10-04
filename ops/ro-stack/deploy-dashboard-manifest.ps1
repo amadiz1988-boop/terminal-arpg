@@ -473,6 +473,7 @@ function Restore-All($Entries, [string]$RunRoot) {
   }
   foreach ($entry in $Entries) {
     Assert-V2Ownership
+    if ($script:krmRestoreGate) { Assert-KrmPayloadOwnership $plan.Production $script:krmRestoreGate }
     if ($entry.PreimageAbsent) {
       if (Test-Path -LiteralPath $entry.Target) {
         if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw "NEW_FILE_DRIFT:$($entry.Path)" }
@@ -480,13 +481,13 @@ function Restore-All($Entries, [string]$RunRoot) {
       }
       if (Test-Path -LiteralPath $entry.Target) { throw "NEW_FILE_ROLLBACK_FAILED:$($entry.Path)" }
     } else {
-      $backup = Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\'))
-      if ($script:v2 -and (Test-Path -LiteralPath $entry.Target)) {
+      $backup = if ($script:krmRestoreGate) { $entry.Backup } else { Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\')) }
+      if (($script:v2 -or $script:krmRestoreGate) -and (Test-Path -LiteralPath $entry.Target)) {
         $currentHash = Get-Sha256 $entry.Target
         if ($currentHash -ne $entry.CandidateHash -and $currentHash -ne $entry.PreimageHash) { throw 'V2_ROLLBACK_DRIFT' }
       }
       if ((Get-Sha256 $backup) -ne $entry.PreimageHash) { throw "BACKUP_HASH_MISMATCH:$($entry.Path)" }
-      if ($script:v2 -and -not (Test-Path -LiteralPath $entry.Target)) { Place-NewFileAtomic -Source $backup -Target $entry.Target }
+      if (($script:v2 -or $script:krmRestoreGate) -and -not (Test-Path -LiteralPath $entry.Target)) { Place-NewFileAtomic -Source $backup -Target $entry.Target }
       else { Replace-FileAtomic -Source $backup -Target $entry.Target }
       if ($script:v2) {
         $meta = Read-GovernanceJson ($backup + '.metadata.json')
@@ -524,7 +525,7 @@ if ($KrmPhase -or $KrmTransaction) {
     . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
     $krmResult = Invoke-KrmDashboardPhase
     $krmResult | ConvertTo-Json -Depth 12
-    if ($krmResult.result -eq 'COMPLETE') { exit 0 }
+    if ($krmResult.result -in @('COMPLETE','RESTORED')) { exit 0 }
     exit 1
   } catch {
     [ordered]@{ result = 'FAIL_CLOSED'; error = $_.Exception.Message } | ConvertTo-Json

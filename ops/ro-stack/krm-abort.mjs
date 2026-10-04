@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {KRM} from './krm-release-identity.mjs';
+import {KRM,krmNativeConfigPaths} from './krm-release-identity.mjs';
+import {verifyBundle} from './krm-release-bundle.mjs';
+import {assertBundleRelease,assertV2TransactionAuthority,loadRelease} from './krm-v2-authority.mjs';
+import {verifyKrmRollbackBackups} from './krm-successor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {STATE,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,verifyReference,verifyHistoryReference,
-  transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,phaseRows,verifyAdoption,now} from './krm-executor-contract.mjs';
+  transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,phaseRows,adoptsStage,verifyAdoption,now} from './krm-executor-contract.mjs';
 import {ABORT_TX,ABORT_BUNDLE,ABORT_LEASE,PRODUCT_TX,PRODUCT_BUNDLE,assertNoCompetingTransaction} from './krm-abort-lineage.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
 import {git} from './web-complete-manifest.mjs';
@@ -15,11 +18,12 @@ const names=['login','char','map'];
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export const RECONCILE_FAILURE='KRM_SINGLE_RUNTIME_REQUIRED';
 const rowIdentity=rows=>rows.map(({path,sha256})=>({path,sha256}));
+const isRestored=r=>r.sha256===null?r.current_sha256===null:sameHash(r.sha256,r.current_sha256);
 const otherLocks=['first-github-first-promotion.pending.json','post-debt-successor.pending.json',
   'native-deploy.lock','native-amendment-deploy.lock','dashboard-deploy.lock'];
 const nativePaths=['login-server.exe','char-server.exe','map-server.exe','conf/persistent_agent_commands.json']
   .map(p=>'.local/ro-stack/rathena/'+p).sort();
-const bindings=c=>({transaction_id:c.transactionId,lease_id:c.lease.lease_id,owner_task_id:KRM.owner,
+const bindings=c=>({transaction_id:c.transactionId,lease_id:c.lease.lease_id,owner_task_id:(c.contract||KRM).owner,
   bundle_sha256:c.bundleHash,fencing_generation:c.lease.fencing_generation});
 function bound(c,r) {check(Object.entries(bindings(c)).every(([k,v])=>k==='bundle_sha256'?sameHash(r?.[k],v):r?.[k]===v),'KRM_ABORT_RECEIPT_BINDING');}
 // Consumes the canonical inspectKrmAppliedSql classification array unchanged.
@@ -32,15 +36,85 @@ export function verifyAbortSqlState(c,readback,code) {
     const e=r?.evidence;
     check(r!==null&&typeof r==='object'&&!Array.isArray(r)&&r.state==='AFTER'&&e!==null&&typeof e==='object'&&
       e.path===KRM.sql[i].path&&rows[i].path===KRM.sql[i].path&&sameHash(e.sha256,KRM.sql[i].git_blob_sha256)&&
-      (c.testMode||sameHash(rows[i].sha256,KRM.sql[i].git_blob_sha256))&&typeof e.table==='string'&&e.table.length>0&&
+      (c.testMode&&!c.currentV2||sameHash(rows[i].sha256,KRM.sql[i].git_blob_sha256))&&typeof e.table==='string'&&e.table.length>0&&
       Array.isArray(e.reasons)&&e.reasons.length===0&&Array.isArray(e.information_schema)&&
       Number.isFinite(Date.parse(e.measured_at)),code);
     return {path:e.path,sha256:e.sha256,table:e.table,state:r.state,measured_at:e.measured_at};
   });
 }
 
+// Current admitted successors use the same sealed identity and owned preimages.
+// Classification is complete before lock/intent/lifecycle or any file mutation.
+function inspectCurrentAbort(args) {
+  const {root,transactionId,owner,expectedRevision,leaseId,fence,testMode}=args;
+  assertV2TransactionAuthority(args);
+  const txRoot=transactionPath(root,transactionId),bundleRoot=at(txRoot,'bundle'),journalRef=reference(root,at(txRoot,'journal.json'));
+  const j=verifyReference(root,journalRef),opened=verifyBundle(at(bundleRoot,'bundle.json'),j.bundle_sha256,root,testMode);
+  const b=opened.bundle,contract=opened.contract;
+  check(contract&&contract.owner===owner,'KRM_ABORT_OWNER');
+  const releaseRef=reference(root,at(txRoot,'release-data.json')),d=loadRelease(at(root,releaseRef.path),releaseRef.sha256);
+  assertBundleRelease(d,b,j.bundle_sha256,opened.manifest,bundleRoot,opened.binding);
+  check(!d.changes.some(r=>r.operation==='DELETE')&&opened.manifest.removed_files.length===0,'KRM_ABORT_UNBOUND_DELETE');
+  const lease=read(at(root,KRM_LEASE)),pending=read(at(root,KRM_PENDING)),state=read(at(root,STATE));
+  check(['READY','APPLIED'].includes(j.status)&&j.revision===expectedRevision&&j.transaction_id===transactionId&&j.owner_task_id===owner,'KRM_ABORT_READY_REVISION');
+  check(equal(lease,j.lease)&&lease.status==='ACTIVE'&&lease.owner_task_id===owner&&lease.transaction_id===transactionId&&lease.lease_id===leaseId&&
+    lease.fencing_generation===fence&&fence===d.predecessor.transaction.fence+1&&sameHash(lease.bundle_sha256,j.bundle_sha256)&&
+    pending.transaction_id===transactionId&&pending.lease_id===leaseId&&pending.owner_task_id===owner&&pending.fencing_generation===fence&&
+    sameHash(pending.bundle_sha256,j.bundle_sha256)&&equal(pending.release,b.release)&&state.production_drift==='OPEN'&&
+    state.drift_reason==='KRM_SUCCESSOR_PENDING'&&state.pending_krm_transaction===transactionId&&state.fencing_generation===fence,
+    'KRM_ABORT_LEASE_FENCE_STATE');
+  for(const name of ['closed.json','final-receipt.json','lease-released.json','web-recovery/attempt-1/attempt.json','operational-recovery/attempt.json'])
+    check(!exists(at(txRoot,name)),'KRM_ABORT_TERMINAL_OR_RECOVERY_EXISTS');
+  check(otherLocks.every(p=>!exists(at(root,'.local/ro-stack/'+p))),'KRM_ABORT_COMPETING_TRANSACTION');assertNoCompetingTransaction(root,transactionId);
+  const p=b.predecessor,predecessor=contract.rollover.predecessor,preserved=[releaseRef,j.rollback,j.handoff,
+    reference(root,at(txRoot,'handoff.complete.json')),reference(root,at(bundleRoot,'bundle.json'))];
+  check(p.terminal&&predecessor.terminal==='FINALIZED','KRM_ABORT_PREDECESSOR_AUTHORITY');
+  for(const r of [p.journal,...p.history,...Object.values(p.terminal),...Object.values(b.producer_binding)]) {
+    verifyHistoryReference(bundleRoot,r);
+    if(r.original_path){check(sameHash(hash(at(root,r.original_path)),r.sha256),'KRM_ABORT_PREDECESSOR_HISTORY_CHANGED');preserved.push({path:r.original_path,sha256:r.sha256});}
+    preserved.push(reference(root,at(bundleRoot,r.path)));
+  }
+  const handoff=verifyReference(root,j.handoff),complete=read(at(txRoot,'handoff.complete.json'));
+  check(equal(handoff.next.lease,lease)&&equal(complete.intent,j.handoff)&&complete.transaction_id===transactionId&&
+    complete.lease_id===leaseId&&complete.fencing_generation===fence&&sameHash(complete.bundle_sha256,j.bundle_sha256),'KRM_ABORT_HANDOFF_CHANGED');
+  const rollback=verifyReference(root,j.rollback);verifyKrmRollbackBackups(root,rollback,opened.manifest,contract);
+  check(equal(b.native.map(r=>r.path).sort(),['char-server.exe','login-server.exe','map-server.exe',...krmNativeConfigPaths(contract)]
+    .map(p=>'.local/ro-stack/rathena/'+p).sort()),'KRM_ABORT_NATIVE_FILESET');
+  const classify=(rows,backs)=>rows.map(r=>{
+    const matches=backs.filter(x=>x.path===r.path),pre=r.preimage_sha256;
+    check(matches.length===1&&(pre===null?matches[0].sha256===null:sameHash(matches[0].sha256,pre)),'KRM_ABORT_ROLLBACK_AUTHORITY');
+    const back=matches[0],target=at(root,r.path),current=exists(target)?hash(target):null;
+    check(pre!==undefined&&(current===null?pre===null:sameHash(current,pre)||sameHash(current,r.sha256)),'KRM_ABORT_UNKNOWN_OR_FOREIGN:'+r.path);
+    if(pre!==null)check(back.backup_path===path.relative(root,at(txRoot,'rollback/'+r.path)).replaceAll('\\','/')&&
+      sameHash(hash(at(root,back.backup_path)),pre),'KRM_ABORT_ROLLBACK_BYTES');
+    return {path:r.path,sha256:pre,current_sha256:current,postimage_sha256:r.sha256,backup_path:back.backup_path??null};
+  });
+  const restoreNative=classify(b.native,rollback.native_preimages),restoreConfig=classify(b.config,rollback.config_preimages);
+  const restorePayload=classify(b.files.filter(r=>!b.config.some(c=>c.path===r.path)),rollback.web_preimages);
+  const c={root,txRoot,bundleRoot,transactionId,testMode,currentV2:true,contract,bundle:b,bundleHash:j.bundle_sha256,
+    lease,pending,state,journal:j,journalRef,product:{release:predecessor.release,sql:b.sql,native:restoreNative,config:restoreConfig,files:restorePayload},
+    predecessor,restoreNative,restoreConfig,restorePayload,preserved_history:preserved};
+  for(const [stage,ref]of Object.entries(j.stages)){check(ref.path===path.relative(root,at(txRoot,'stages/'+stage+'.json')).replaceAll('\\','/')&&
+    [...b.sql.map((_,i)=>'sql-'+i),'config','native','assets','web'].includes(stage),'KRM_ABORT_STAGE_SET');const row=verifyReference(root,ref);bound(c,row);
+    check(row.stage===stage&&row.result==='COMPLETE','KRM_ABORT_STAGE_INVALID');
+    if(adoptsStage(b,stage))verifyAdoption(b,bundleRoot,stage,row.actual);
+    else if(stage==='native')check(row.actual.result==='COMPLETE'&&equal(row.actual.artifacts,b.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),'KRM_ABORT_NATIVE_RECEIPT');
+    if(row.actual?.receipt){const child=verifyReference(root,row.actual.receipt);bound(c,child);preserved.push(row.actual.receipt);
+      if(child.job_independence){verifyReference(root,child.job_independence);preserved.push(child.job_independence);}}preserved.push(ref);}
+  for(const folder of ['stages','failures'])if(exists(at(txRoot,folder)))for(const name of fs.readdirSync(at(txRoot,folder))){
+    const ref=reference(root,at(txRoot,folder+'/'+name)),row=verifyReference(root,ref);
+    check(row.transaction_id===transactionId&&row.lease_id===leaseId&&sameHash(row.bundle_sha256,j.bundle_sha256),'KRM_ABORT_FAILURE_HISTORY_BINDING');preserved.push(ref);
+  }
+  for(const r of [...restoreNative,...restoreConfig,...restorePayload])if(r.backup_path)preserved.push(reference(root,at(root,r.backup_path)));
+  return {...c,preserved_history:[...new Map(preserved.map(r=>[r.path,r])).values()]};
+}
+
 export function inspectAbortState({root,transactionId,owner=KRM.owner,expectedRevision,leaseId,fence,testMode=false,reconcile=false}) {
-  root=assertRoot(root,testMode);check(owner===KRM.owner,'KRM_ABORT_OWNER');
+  root=assertRoot(root,testMode);
+  if(exists(at(transactionPath(root,transactionId),'bundle/producer-contract.json'))) {
+    check(!reconcile,'KRM_ABORT_CURRENT_RECONCILE_NOT_ADMITTED');return inspectCurrentAbort({root,transactionId,owner,expectedRevision,leaseId,fence,testMode});
+  }
+  check(owner===KRM.owner,'KRM_ABORT_OWNER');
   const txRoot=transactionPath(root,transactionId),bundleRoot=at(txRoot,'bundle');
   const journalRef=reference(root,at(txRoot,'journal.json')),j=verifyReference(root,journalRef);
   const b=verifyReference(root,{path:path.relative(root,at(bundleRoot,'bundle.json')).replaceAll('\\','/'),sha256:j.bundle_sha256});
@@ -196,7 +270,7 @@ async function adapters(c,injection) {
   check(!c.testMode,'KRM_ABORT_ISOLATED_ADAPTER_REQUIRED');
   const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
   const {inspectKrmAppliedSql}=await import('./krm-authority-adapter.mjs');
-  return {runtime:runtimeAdapter(c.root,KRM.owner,c.lease.lease_id,{logRoot:at(c.txRoot,'abort/lifecycle-logs')}),
+  return {runtime:runtimeAdapter(c.root,(c.contract||KRM).owner,c.lease.lease_id,{logRoot:at(c.txRoot,'abort/lifecycle-logs')}),
     sql:()=>inspectKrmAppliedSql(c.root),health:async()=>{
       const r=await fetch('http://127.0.0.1:8788/api/health',{signal:AbortSignal.timeout(10000)});
       check(r.status===200&&(await r.json()).ok===true,'KRM_ABORT_DASHBOARD_HEALTH');return true;
@@ -347,22 +421,25 @@ export async function reconcileKrmAbort(args,{lock}) {
   } finally {release();}
 }
 
-export async function executeKrmAbort(args,{lock}) {
+export async function executeKrmAbort(args,{lock,restorePayload}) {
   const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority(args);
   const c=inspectAbortState(args),release=lock(c);let began=false;
   try {
     assertOwned(c);check(!exists(at(c.txRoot,'abort/intent.json')),'KRM_ABORT_ATTEMPT_ALREADY_USED');
     const a=await adapters(c,args.adapterFactory),before=nativeHealth(c,await a.runtime('snapshot'));
     verifyAbortSqlState(c,await a.sql(),'KRM_ABORT_SQL_STATE');await a.health();
-    if(!c.testMode)verifyPublishedProof(args,'G8L-72');
+    if(!c.testMode)verifyPublishedProof(args,c.currentV2?c.contract.workline:'G8L-72');
     assertOwned(c);
-    const journalBefore=at(c.txRoot,'abort/journal-before.json');writeNew(journalBefore,c.journal);
+    const journalBefore=at(c.txRoot,'abort/journal-before.json');
+    if(c.currentV2){fs.mkdirSync(path.dirname(journalBefore),{recursive:true});fs.copyFileSync(at(c.txRoot,'journal.json'),journalBefore,fs.constants.COPYFILE_EXCL);
+      const fd=fs.openSync(journalBefore,'r+');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}else writeNew(journalBefore,c.journal);
     // The copied bytes must be byte-identical, not merely equivalent JSON.
     check(sameHash(hash(journalBefore),c.journalRef.sha256),'KRM_ABORT_JOURNAL_SNAPSHOT_BYTES');
     const intentFile=at(c.txRoot,'abort/intent.json');
     const intent={schema_version:'krm-abort-intent-v1',...bindings(c),lease:c.lease,pending:c.pending,state:c.state,
       predecessor:c.predecessor,journal_before:reference(c.root,journalBefore),stage_receipts:c.journal.stages,
       preserved_history:c.preserved_history,runtime_before:before,restore_native:c.restoreNative,
+      ...(c.currentV2?{current_v2:true,restore_config:c.restoreConfig,restore_payload:c.restorePayload}:{}),
       executor_claim:read(at(c.txRoot,'executor.lock.json')),max_attempts:1,created_at:now()};
     writeNew(intentFile,intent);began=true;
     const receipts={},record=(stage,expected,observed,decision)=>{
@@ -372,23 +449,33 @@ export async function executeKrmAbort(args,{lock}) {
         recovery_decision:decision,completed_at:now()});receipts[stage]=reference(c.root,f);
     };
     for(const [i,row] of c.product.sql.entries())record('sql-'+i,row,row,'EXACT_ADOPTION_SCHEMA_AND_DATA_RETAINED');
-    for(const s of ['config','assets','web']) {
+    let dependencyBefore=before;
+    if(c.currentV2){
+      check(typeof restorePayload==='function','KRM_ABORT_PAYLOAD_TRANSPORT_REQUIRED');
+      if(c.restorePayload.some(r=>!isRestored(r))){await restorePayload(c);dependencyBefore=nativeHealth(c,await a.runtime('snapshot'));}
+      assertFiles(c.root,c.restorePayload);
+      for(const s of ['assets','web']){const rows=c.restorePayload.filter(r=>(s==='assets')===(c.bundle.files.find(x=>x.path===r.path).source_class==='PRIVATE_ASSET_RELEASE'));record(s,rowIdentity(rows),rowIdentity(rows),'GOVERNED_PREDECESSOR_RESTORE');}
+    }
+    for(const s of c.currentV2?[]:['config','assets','web']) {
       const rows=s==='config'?c.product.config:c.product.files.filter(x=>(s==='assets')===(x.source_class==='PRIVATE_ASSET_RELEASE'));
       assertFiles(c.root,rows);record(s,rowIdentity(rows),rowIdentity(rows),'EXACT_IDENTITY_NO_REPLAY');
     }
-    const changed=c.restoreNative.some(r=>!sameHash(r.sha256,r.current_sha256));
+    const restoreRows=c.currentV2?[...c.restoreNative,...c.restoreConfig]:c.restoreNative;
+    const changed=restoreRows.some(r=>!isRestored(r));
     if(changed) {
       const latest=nativeHealth(c,await a.runtime('snapshot'));
       check(equal(latest.pids,before.pids)&&['login','char','map'].every(n=>latest.processes[n].started_at===before.processes[n].started_at),
         'KRM_ABORT_PRESTOP_GENERATION_CHANGED');
-      assertOwned(c);assertFiles(c.root,c.bundle.native);await a.runtime('stop');
+      assertOwned(c);assertFiles(c.root,c.currentV2?restoreRows:c.bundle.native,c.currentV2?'current_sha256':'sha256');await a.runtime('stop');
       const stopped=await a.runtime('snapshot');
       check(['login','char','map'].every(n=>stopped.counts[n]===0&&!stopped.pids[n])&&
-        stopped.database_pid===before.database_pid&&stopped.dashboard_pid===before.dashboard_pid&&stopped.openkore_runtime_count===0,
+        stopped.database_pid===dependencyBefore.database_pid&&stopped.dashboard_pid===dependencyBefore.dashboard_pid&&stopped.openkore_runtime_count===0,
         'KRM_ABORT_NATIVE_STOP_FAILED');
-      for(const r of c.restoreNative) {
-        assertOwned(c);check(sameHash(hash(at(c.root,r.path)),r.current_sha256)&&sameHash(hash(at(c.root,r.backup_path)),r.sha256),'KRM_ABORT_PRECOPY_CHANGED');
-        if(sameHash(r.current_sha256,r.sha256))continue;
+      for(const r of restoreRows) {
+        assertOwned(c);assertFiles(c.root,[r],'current_sha256');
+        if(isRestored(r))continue;
+        if(r.sha256===null){check(c.currentV2&&sameHash(r.current_sha256,r.postimage_sha256),'KRM_ABORT_UNOWNED_REMOVAL');fs.unlinkSync(at(c.root,r.path));continue;}
+        check(sameHash(hash(at(c.root,r.backup_path)),r.sha256),'KRM_ABORT_PRECOPY_CHANGED');
         const target=at(c.root,r.path),temp=target+'.g8l72-restore';check(!exists(temp),'KRM_ABORT_TEMP_EXISTS');
         fs.copyFileSync(at(c.root,r.backup_path),temp,fs.constants.COPYFILE_EXCL);
         const fd=fs.openSync(temp,'r+');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
@@ -398,12 +485,13 @@ export async function executeKrmAbort(args,{lock}) {
       await a.runtime('start');
     }
     const ready=await awaitAbortNativeReady(c,a,args.readiness),after=ready.snapshot;
-    check(after.database_pid===before.database_pid&&after.dashboard_pid===before.dashboard_pid,'KRM_ABORT_DEPENDENCY_CHANGED');
+    check(after.database_pid===dependencyBefore.database_pid&&after.dashboard_pid===dependencyBefore.dashboard_pid,'KRM_ABORT_DEPENDENCY_CHANGED');
     if(changed)check(['login','char','map'].every(n=>after.pids[n]!==before.pids[n]&&after.processes[n].started_at!==before.processes[n].started_at),
       'KRM_ABORT_RUNTIME_NOT_REPLACED');
     if(changed&&!c.testMode)verifyStartOwnership({...c,abortOperation:true},reference(c.root,at(c.txRoot,'abort/authority/native-start-ownership.json')),'native',after);
     assertFiles(c.root,[...c.product.native,...c.product.files,...c.product.config]);await a.health();
     verifyAbortSqlState(c,await a.sql(),'KRM_ABORT_SQL_POST_STATE');assertOwned(c);
+    if(c.currentV2)record('config',rowIdentity(c.restoreConfig),rowIdentity(c.restoreConfig),'GOVERNED_PREDECESSOR_RESTORE');
     record('native',rowIdentity(c.product.native),rowIdentity(c.product.native),changed?'GOVERNED_PREDECESSOR_RESTORE':'EXACT_IDENTITY_NO_REPLAY');
     const done=at(c.txRoot,'abort/receipt.json'),completed=now();
     writeNew(done,{schema_version:'krm-abort-receipt-v1',...bindings(c),lease:c.lease,
@@ -423,19 +511,30 @@ export async function executeKrmAbort(args,{lock}) {
 
 // Existing Native lifecycle asks this same executor gate at each stop/start.
 // The abort intent and live executor token replace no stage receipts.
-export function abortNativeGate({root,transactionId,owner,leaseId,nativeAction,testMode=false}) {
+export function abortNativeGate({root,transactionId,owner,leaseId,nativeAction,phase,testMode=false}) {
   root=assertRoot(root,testMode);const tx=transactionPath(root,transactionId),intent=read(at(tx,'abort/intent.json'));
-  check(owner===KRM.owner&&['stop','start'].includes(nativeAction)&&intent.lease_id===leaseId&&
+  const current=intent.current_v2===true,opened=current?verifyBundle(at(tx,'bundle/bundle.json'),intent.bundle_sha256,root,testMode):null;
+  const contract=opened?.contract||KRM;
+  check(owner===contract.owner&&(phase==='web'&&current||['stop','start'].includes(nativeAction))&&(phase?true:intent.lease_id===leaseId)&&
     intent.transaction_id===transactionId&&!exists(at(tx,'abort/failure.json'))&&!exists(at(tx,'abort/receipt.json')),
     'KRM_ABORT_NATIVE_GATE_ARGUMENTS');
   const c={root,txRoot:tx,transactionId,lease:intent.lease,pending:intent.pending,state:intent.state,
-    journalRef:intent.journal_before,preserved_history:intent.preserved_history};
+    journalRef:intent.journal_before,preserved_history:intent.preserved_history,contract};
   // journal_before is a byte-exact copy; assertOwned checks the live hash.
   assertOwned(c);const claim=read(at(tx,'executor.lock.json'));
   check(equal(claim,intent.executor_claim),'KRM_ABORT_EXECUTOR_TOKEN');
   try{process.kill(claim.pid,0);}catch{throw Error('KRM_ABORT_EXECUTOR_NOT_ALIVE');}
-  check(testMode||transactionId===ABORT_TX&&leaseId===ABORT_LEASE&&intent.fencing_generation===6&&sameHash(intent.bundle_sha256,ABORT_BUNDLE),
+  check(current||testMode||transactionId===ABORT_TX&&leaseId===ABORT_LEASE&&intent.fencing_generation===6&&sameHash(intent.bundle_sha256,ABORT_BUNDLE),
     'KRM_ABORT_NATIVE_NOT_AUTHORIZED');
+  if(phase){
+    assertFiles(root,intent.restore_payload,'current_sha256');
+    writeNew(at(tx,'abort/payload.claim.json'),{...bindings({...c,bundleHash:intent.bundle_sha256}),executor_claim:claim,at:now()});
+    return {eligible:true,abort:true,...bindings({...c,bundleHash:intent.bundle_sha256}),manifest_sha256:opened.bundle.manifest.sha256,
+      config_identity_sha256:opened.bundle.config_identity_sha256,predeploy_baseline:intent.state.current_deploy_id,phase,
+      files:intent.restore_payload,control_files:[reference(root,at(root,KRM_LEASE)),reference(root,at(root,KRM_PENDING)),reference(root,at(root,STATE)),
+        reference(root,at(tx,'journal.json')),reference(root,at(tx,'abort/intent.json')),reference(root,at(tx,'executor.lock.json')),...intent.preserved_history],
+      receipt_path:at(tx,'abort/payload/deploy-receipt.json')};
+  }
   assertFiles(root,intent.restore_native,nativeAction==='stop'?'current_sha256':'sha256');
   check(nativeAction!=='start'||exists(at(tx,'abort/native-restored.json')),'KRM_ABORT_NATIVE_RESTORE_NOT_RECEIPTED');
   const claimFile=at(tx,'abort/'+nativeAction+'.claim.json');

@@ -122,8 +122,15 @@ export const releaseReceiptIdentity=d=>({executor_schema:EXECUTOR_SCHEMA,executo
 // Mutation entry guard for retained recovery APIs. Historical readers do not call this.
 export function assertV2TransactionAuthority({root,transactionId,owner,testMode=false}){
   root=assertRoot(root,testMode);
-  if(testMode)return;
-  const file=path.join(transactionPath(root,transactionId),'release-data.json');
+  const tx=transactionPath(root,transactionId),file=path.join(tx,'release-data.json');
+  if(testMode&&!fs.existsSync(file))return; // Historical isolated fixtures have no V2 admission.
+  if(testMode){
+    const d=validateCutover(JSON.parse(fs.readFileSync(file,'utf8')));
+    requireFact(d.release_id===transactionId&&d.owner_task_id===owner,'RELEASE_OWNER');
+    const transport=JSON.parse(fs.readFileSync(path.join(tx,'isolated-authority-facts.json'),'utf8'));
+    requireFact(transport.facts.fingerprint===fixedExecutorIdentity(TOOL_ROOT).sha256,'EXECUTOR_CHANGED');
+    return validateToolingAuthority(d,transport.authority,transport.facts);
+  }
   requireFact(fs.existsSync(file),'LEGACY_ENTRY_NOT_DEPLOYABLE');
   const d=validateCutover(JSON.parse(fs.readFileSync(file,'utf8')));
   requireFact(d.release_id===transactionId&&d.owner_task_id===owner,'RELEASE_OWNER');

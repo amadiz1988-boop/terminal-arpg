@@ -60,6 +60,9 @@ function Get-KrmRealPath([string]$Path) {
 }
 
 function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
+  if ($Gate.control_files) {
+    foreach ($r in $Gate.control_files) { if ((Get-Sha256 (Get-KrmBoundedPath $Root $r.path)) -ine [string]$r.sha256) { throw 'KRM_ABORT_CONTROL_CHANGED' } }
+  }
   # Match the canonical executor's durable ownership boundary without repeating
   # bundle hashing for every file. A lost lease also fences automatic rollback.
   $lease = Read-GovernanceJson (Get-KrmBoundedPath $Root '.local/ro-stack/production-deployment-lease/lease.json')
@@ -94,7 +97,77 @@ function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
   }
 }
 
+function Invoke-KrmDashboardReverse {
+  if ($Deploy -or $Precheck -or $Manifest -or $ReceiptPath -or $ReceiptDirectory -or $KrmWebRecovery -or $KrmPhase -cne 'web' -or $SimulateDashboardDown) { throw 'KRM_INCOMPATIBLE_ARGUMENTS' }
+  if (($SimulateFailureAfter -ne 0 -or $SimulateStartFailure) -and -not $TestMode) { throw 'SIMULATED_FAILURE_TEST_MODE_ONLY' }
+  if (-not (Test-FullyQualifiedPath $ProductionRoot)) { throw 'KRM_ABSOLUTE_ROOT_REQUIRED' }
+  $production = [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\')
+  Assert-KrmNoReparse $production
+  if ($TestMode) {
+    $temp = (Get-KrmRealPath ([IO.Path]::GetTempPath())).TrimEnd('\') + '\'
+    if ($production -ieq $canonicalProduction -or -not (Get-KrmRealPath $production).StartsWith($temp, [StringComparison]::OrdinalIgnoreCase)) { throw 'KRM_TEST_ROOT_TEMP_REQUIRED' }
+  } elseif ($production -ine $canonicalProduction) { throw 'KRM_CANONICAL_ROOT_REQUIRED' }
+  $gateArgs = @((Join-Path $PSScriptRoot 'krm-release-executor.mjs'),'--action','payload-gate','--phase','web','--production-root',$production,'--transaction',$KrmTransaction,'--owner',$OwnerTaskId)
+  if ($TestMode) { $gateArgs += @('--test-mode','true') }
+  $raw = & node @gateArgs 2>&1 | Out-String
+  if ($LASTEXITCODE -ne 0) { throw "KRM_ABORT_GATE_FAILED:$raw" }
+  $gate = $raw | ConvertFrom-Json
+  if (-not $gate.eligible -or -not $gate.abort -or $gate.transaction_id -cne $KrmTransaction -or $gate.owner_task_id -cne $OwnerTaskId -or $gate.phase -cne 'web') { throw 'KRM_ABORT_GATE_IDENTITY' }
+  $runRelative = ".local/ro-stack/krm-transactions/$KrmTransaction/abort/payload"
+  $runRoot = Get-KrmBoundedPath $production $runRelative
+  $receiptFile = Get-KrmBoundedPath $production "$runRelative/deploy-receipt.json"
+  if ([IO.Path]::GetFullPath($gate.receipt_path) -ine $receiptFile -or (Test-Path -LiteralPath $receiptFile)) { throw 'KRM_ABORT_RECEIPT_PATH' }
+  $entries = @(); $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+  foreach ($r in $gate.files) {
+    $target = Get-KrmBoundedPath $production $r.path
+    if ($r.path -match '^(?i)\.local(?:/|$)' -or -not $seen.Add($r.path) -or [string]$r.postimage_sha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'KRM_ABORT_PAYLOAD_ROW' }
+    $backup = $null
+    if ($null -ne $r.sha256) { $backup = Get-KrmBoundedPath $production $r.backup_path; if ((Get-Sha256 $backup) -ine $r.sha256) { throw 'KRM_ABORT_BACKUP_CHANGED' } }
+    if ($null -eq $r.current_sha256) { if (Test-Path -LiteralPath $target) { throw 'KRM_ABORT_CURRENT_CHANGED' } }
+    elseif ((Get-Sha256 $target) -ine $r.current_sha256) { throw 'KRM_ABORT_CURRENT_CHANGED' }
+    $entries += [pscustomobject]@{ Path=$r.path; Target=$target; Backup=$backup; CandidateHash=$r.postimage_sha256; PreimageHash=$r.sha256; PreimageAbsent=$null -eq $r.sha256 }
+  }
+  if ($entries.Count -eq 0) { throw 'KRM_EMPTY_OR_INVALID_PAYLOAD' }
+  $plan = [pscustomobject]@{ Production=$production; Entries=$entries }
+  $script:krmRestoreGate = $gate; $script:restoredPaths = @()
+  Assert-KrmPayloadOwnership $production $gate
+  $before = Get-Topology; Assert-Topology $before
+  $record = [ordered]@{ schema_version='krm-payload-receipt-v1'; transaction_id=$gate.transaction_id; lease_id=$gate.lease_id; owner_task_id=$gate.owner_task_id;
+    bundle_sha256=$gate.bundle_sha256; manifest_sha256=$gate.manifest_sha256; fencing_generation=$gate.fencing_generation; config_identity_sha256=$gate.config_identity_sha256;
+    phase='web'; result='INTENT'; files=$gate.files; runtime_before=$before; max_attempts=1 }
+  Write-KrmDurableRecord (Join-Path $runRoot 'deploy-intent.json') $record
+  try {
+    Assert-KrmPayloadOwnership $production $gate; Suspend-WebWatchdog
+    Assert-KrmPayloadOwnership $production $gate; Invoke-DashboardStop $before.DashboardPid
+    Assert-Topology (Get-Topology) $before.NativePids -AllowDashboardDown
+    $index=0
+    foreach ($entry in $entries) {
+      Assert-KrmNoReparse $entry.Target
+      Restore-All -Entries @($entry) -RunRoot $runRoot
+      $index++
+      if ($SimulateFailureAfter -eq $index) { throw 'SIMULATED_MID_RESTORE_FAILURE' }
+    }
+    if (-not (Test-Preimages $entries).pass) { throw 'KRM_ROLLBACK_PREIMAGE_VALIDATION_FAILED' }
+    Assert-KrmPayloadOwnership $production $gate; Invoke-DashboardStart
+    $after=Get-Topology; Assert-Topology $after $before.NativePids
+    if ($after.DashboardPid -eq $before.DashboardPid) { throw 'DASHBOARD_PID_UNCHANGED' }
+    if (-not $TestMode) {
+      $identity=Get-LaunchProcessIdentity ([int]$after.DashboardPid)
+      if ($identity.in_any_job -ne $false -or $script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or $script:krmCallerJobProof.node.pid -ne $identity.pid -or $script:krmCallerJobProof.node.started_at -cne $identity.started_at) { throw 'KRM_DASHBOARD_CALLER_OWNERSHIP_UNPROVEN' }
+      $record['job_independence']=$script:krmCallerJobProof
+    }
+    Assert-KrmPayloadOwnership $production $gate; Resume-WebWatchdog
+    $record.result='RESTORED'; $record['runtime_after']=$after; Write-KrmDurableRecord $receiptFile $record
+    return @{ result='RESTORED'; receipt=$receiptFile; runtime=$after }
+  } catch {
+    $record.result='STOP_RECOVER'; $record['error']=$_.Exception.Message; $record['second_attempt']=$false; $record['files_restored']=$script:restoredPaths
+    Write-KrmDurableRecord (Join-Path $runRoot 'failure.json') $record
+    throw
+  } finally { if ($script:watchdogChanged) { Assert-KrmPayloadOwnership $production $gate; Resume-WebWatchdog } }
+}
+
 function Invoke-KrmDashboardPhase {
+  if ($Rollback) { return Invoke-KrmDashboardReverse }
   $plan = $null
   $runRoot = $null
   $before = $null
