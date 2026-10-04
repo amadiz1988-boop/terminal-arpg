@@ -472,8 +472,11 @@ export async function executeKrmAbort(args,{lock,restorePayload}) {
         stopped.database_pid===dependencyBefore.database_pid&&stopped.dashboard_pid===dependencyBefore.dashboard_pid&&stopped.openkore_runtime_count===0,
         'KRM_ABORT_NATIVE_STOP_FAILED');
       for(const r of restoreRows) {
-        assertOwned(c);assertFiles(c.root,[r],'current_sha256');
-        if(isRestored(r))continue;
+        assertOwned(c);
+        if(!c.currentV2){
+          check(sameHash(hash(at(c.root,r.path)),r.current_sha256)&&sameHash(hash(at(c.root,r.backup_path)),r.sha256),'KRM_ABORT_PRECOPY_CHANGED');
+          if(sameHash(r.current_sha256,r.sha256))continue;
+        }else{assertFiles(c.root,[r],'current_sha256');if(isRestored(r))continue;}
         if(r.sha256===null){check(c.currentV2&&sameHash(r.current_sha256,r.postimage_sha256),'KRM_ABORT_UNOWNED_REMOVAL');fs.unlinkSync(at(c.root,r.path));continue;}
         check(sameHash(hash(at(c.root,r.backup_path)),r.sha256),'KRM_ABORT_PRECOPY_CHANGED');
         const target=at(c.root,r.path),temp=target+'.g8l72-restore';check(!exists(temp),'KRM_ABORT_TEMP_EXISTS');
