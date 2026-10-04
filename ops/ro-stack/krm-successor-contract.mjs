@@ -455,7 +455,7 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
     const full=existingFile(roots.NATIVE_SOURCE,row.path);
     check(sameHash(digest(full),row.sha256) &&
       git(roots.NATIVE_SOURCE,'rev-parse',sha+':'+row.path)===row.source_blob_oid &&
-      git(roots.NATIVE_SOURCE,'hash-object','--no-filters',row.path)===row.source_blob_oid,
+      git(roots.NATIVE_SOURCE,'hash-object','--path='+row.path,row.path)===row.source_blob_oid,
       'KRM_EXISTING_SOURCE_INPUT_CHANGED');return full;};
   const sourceInputs=i.source_identity?.inputs;
   check(i.source_identity?.source_sha===sha && i.source_identity.release_ref===p.release_ref &&

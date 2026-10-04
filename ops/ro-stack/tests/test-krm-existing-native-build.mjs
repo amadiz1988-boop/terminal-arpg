@@ -73,9 +73,19 @@ function fixture() {
       'src/map/persistent_agent_service_hub_registry.generated.hpp','3rdparty/json/include/nlohmann/json.hpp'])].sort();
     for(const f of inputs)write(roots.NATIVE_SOURCE,f,f===restart?restartBytes:'// SYNTHETIC FIXTURE INPUT '+f+'\n');
     const ignore=write(roots.NATIVE_SOURCE,'.gitignore','/*.exe\n');assert.ok(fs.existsSync(ignore));
-    const oldSha=commit(roots.NATIVE_SOURCE,[...inputs,'.gitignore']);
+    const materialized='src/map/persistent_agent.cpp';
+    write(roots.NATIVE_SOURCE,'.gitattributes',materialized+' text eol=crlf\n');
+    const oldSha=commit(roots.NATIVE_SOURCE,[...inputs,'.gitignore','.gitattributes']);
     write(roots.NATIVE_SOURCE,'unrelated.txt','SYNTHETIC unrelated change\n');
     const sha=commit(roots.NATIVE_SOURCE,['unrelated.txt']);
+    const cpp=path.resolve(roots.NATIVE_SOURCE,materialized);
+    assert.ok(cpp.startsWith(roots.NATIVE_SOURCE+path.sep));assert.equal(fs.lstatSync(cpp).isSymbolicLink(),false);
+    fs.unlinkSync(cpp);git(roots.NATIVE_SOURCE,'checkout-index','--index','--',materialized);
+    const sourceBlob=git(roots.NATIVE_SOURCE,'rev-parse',sha+':'+materialized);
+    assert.notEqual(git(roots.NATIVE_SOURCE,'hash-object','--no-filters',materialized),sourceBlob);
+    assert.equal(git(roots.NATIVE_SOURCE,'hash-object','--path='+materialized,materialized),sourceBlob);
+    assert.match(fs.readFileSync(cpp,'utf8'),/\r\n/);
+    assert.equal(git(roots.NATIVE_SOURCE,'status','--porcelain=v1','--untracked-files=all'),'');
     c.native.accepted_source_sha=sha;c.native_build.source_sha=sha;
     const sourceInputs=inputs.map(f=>({path:f,sha256:hash(fs.readFileSync(path.join(roots.NATIVE_SOURCE,f))),
       source_blob_oid:git(roots.NATIVE_SOURCE,'rev-parse',sha+':'+f)}));
@@ -274,6 +284,12 @@ test('negative group: exact identity/coverage/root errors reject before READY ou
     reject('python-missing-suite',i=>i.coverage.pop(),/COMMAND_FAILED:node/,{python:true});
     const junction=path.join(f.base,'junction');fs.symlinkSync(f.roots.BUILD_EVIDENCE,junction,'junction');
     reject('reparse-root',i=>i.roots.BUILD_EVIDENCE=junction,/KRM_EXISTING_ROOT_REPARSE/);
-    assert.equal(cases,26);console.log('NEGATIVE_CASES = '+cases+' PASS; fixture only');
+    assert.equal(cases,26);console.log('RETAINED_NEGATIVE_CASES = 26 PASS; fixture only');
+    const cpp=path.join(f.roots.NATIVE_SOURCE,'src/map/persistent_agent.cpp'),raw=fs.readFileSync(cpp);
+    try {reject('raw-byte-tamper',()=>fs.writeFileSync(cpp,raw.toString('utf8').replaceAll('\r\n','\n')),
+      /KRM_EXISTING_SOURCE_(INPUT_CHANGED|CHANGED)/);} finally {fs.writeFileSync(cpp,raw);}
+    try {reject('code-tamper',()=>fs.appendFileSync(cpp,'// TAMPERED FIXTURE CODE\r\n'),
+      /KRM_EXISTING_SOURCE_CHANGED/);} finally {fs.writeFileSync(cpp,raw);}
+    assert.equal(cases,28);console.log('NEGATIVE_CASES = 28 PASS; CRLF_CHECKOUT = PASS; fixture only');
   } finally {restore();f.cleanup();}
 });
