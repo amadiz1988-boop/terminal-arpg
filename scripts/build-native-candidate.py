@@ -332,6 +332,14 @@ def remote_metadata():
 
 
 def execute(args):
+    if getattr(args, 'import_existing_build', None):
+        require(args.owner and args.import_existing_build_sha256,
+                'KRM_EXISTING_BUILD_EXPLICIT_BINDING_REQUIRED')
+        return json.loads(run(['node', str(ROOT / 'ops/ro-stack/krm-successor-contract.mjs'),
+                               '--import-existing-build', args.import_existing_build,
+                               '--input-sha256', args.import_existing_build_sha256,
+                               '--sha', args.sha, '--owner', args.owner,
+                               '--output', args.output or '', '--mode', 'import'], cwd=ROOT))
     authority = read(ROOT / 'docs/project-control/production-release-authority.json')['native']
     krm = read(ROOT / 'docs/project-control/ci824-krm-release-contract.json')
     is_krm = args.promotion_mode == krm['mode']
@@ -467,6 +475,9 @@ if __name__ == '__main__':
     p.add_argument('--output')
     p.add_argument('--verify-remote-only', action='store_true')
     p.add_argument('--promotion-mode')
+    p.add_argument('--import-existing-build')
+    p.add_argument('--import-existing-build-sha256')
+    p.add_argument('--owner')
     try:
         print(json.dumps(execute(p.parse_args())))
     except Exception as error:
