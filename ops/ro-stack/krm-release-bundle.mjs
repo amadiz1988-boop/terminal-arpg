@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention,assertKrmSealBinding,assertKrmSealExecutor } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
@@ -255,9 +255,10 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
 }
 
 export function verifyBundle(file,sha256,root,testMode=false,binding) {
-  const KRM=binding?assertKrmSealBinding(binding,{...binding.inputs,rollover:true}):historicalKrm;
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
   const b=read(file),dir=path.dirname(file);
+  binding=binding || (b.producer_binding?restoreKrmSealBinding(b,dir,verifyReference):undefined);
+  const KRM=binding?assertKrmSealBinding(binding,{...binding.inputs,rollover:true}):historicalKrm;
   check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(b.schema_version) && equal(b.release,binding?{web_sha:KRM.web.accepted_source_sha,native_sha:KRM.native.accepted_source_sha,asset_sha:KRM.assets.git_sha}:identities()) &&
     b.owner_task_id===KRM.owner && b.test_mode===testMode &&
     path.resolve(b.production_root).toLowerCase()===path.resolve(root).toLowerCase(),'KRM_BUNDLE_CONTRACT_INVALID');
@@ -420,7 +421,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     check(admitted.length===b.native.length && b.native.every(r=>admitted.some(x=>x.path===r.path && sameHash(x.sha256,r.sha256))),
       'KRM_NATIVE_BUILD_BINDING_INVALID');
   }
-  const expectedNative=['char-server.exe','login-server.exe','map-server.exe','conf/persistent_agent_commands.json']
+  const expectedNative=['char-server.exe','login-server.exe','map-server.exe',...krmNativeConfigPaths(KRM)]
     .map(x=>'.local/ro-stack/rathena/'+x).sort();
   check(equal(b.native.map(r=>r.path).sort(),expectedNative),'KRM_NATIVE_FILESET_INVALID');
   check(b.sql.length===KRM.sql.length && b.sql.every((r,i)=>r.path===KRM.sql[i].path &&
@@ -452,6 +453,6 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       'KRM_CONFIG_ROLLBACK_UNBOUND');
   }
   for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(hash(at(dir,r.source)),r.sha256),'KRM_STAGED_BYTES_CHANGED');
-  return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(webRecoveryTooling?{webRecoveryTooling}:{}),
+  return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(binding?{binding,contract:KRM}:{}),...(webRecoveryTooling?{webRecoveryTooling}:{}),
     ...(s16RecoveryTooling?{s16RecoveryTooling}:{})};
 }

@@ -3,11 +3,12 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { KRM, krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
+import { KRM, krmDigest,krmAdditiveSqlRetention,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
 
+const historicalKrm=KRM;
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
 const need = (ok, code) => { if (!ok) throw Error(code); };
 const samePath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
@@ -188,6 +189,7 @@ function inside(parent,child) {
   return !!rel && rel!=='..' && !rel.startsWith('..'+path.sep) && !path.isAbsolute(rel);
 }
 function validateContext(ctx,fixture) {
+  const KRM=ctx.contract||historicalKrm,nativePaths=[...names.map(n=>`.local/ro-stack/rathena/${n}-server.exe`),...krmNativeConfigPaths(KRM).map(p=>'.local/ro-stack/rathena/'+p)];
   need(ctx && typeof ctx.assertOwned==='function','KRM_OWNERSHIP_CALLBACK_REQUIRED');
   const root=realDirectory(ctx.root),txRoot=path.resolve(ctx.txRoot),bundleRoot=realDirectory(ctx.bundleRoot);
   if(!fixture) need(samePath(root,PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
@@ -207,8 +209,8 @@ function validateContext(ctx,fixture) {
     ctx.lease.transaction_id===ctx.transactionId && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(ctx.lease.lease_id || ''),
   'KRM_ADAPTER_LEASE_INVALID');
   const bundle=structuredClone(ctx.bundle);
-  need(bundle?.native?.length===4 && new Set(bundle.native.map(r=>r.path)).size===4 &&
-    bundle.native.every(r=>nativePaths.includes(r.path) && /^[a-f0-9]{64}$/i.test(r.preimage_sha256 || '')),
+  need(bundle?.native?.length===nativePaths.length && new Set(bundle.native.map(r=>r.path)).size===nativePaths.length &&
+    bundle.native.every(r=>nativePaths.includes(r.path) && (/^[a-f0-9]{64}$/i.test(r.preimage_sha256 || '') || r.preimage_sha256===null && KRM.rollover?.native_config_preimages?.some(x=>x.path===r.path&&x.sha256===null&&x.action==='REMOVE_CREATED_PATH'))),
   'KRM_NATIVE_FILESET_INVALID');
   need(bundle.sql?.length===krmSqlSchemas().length && bundle.sql.every((r,i)=>r.path===KRM.sql[i].path && equalHash(r.sha256,KRM.sql[i].git_blob_sha256)),
     'KRM_SQL_FILESET_INVALID');
@@ -240,7 +242,7 @@ function dependenciesUnchanged(a,b) {
 
 async function factory(input,injection) {
   const ctx=validateContext(input,!!injection);
-  const {root,txRoot,bundleRoot,bundle,lease,transactionId}=ctx;
+  const {root,txRoot,bundleRoot,bundle,lease,transactionId}=ctx,KRM=ctx.contract||historicalKrm;
   // Lazy import keeps the parent executor/precheck/deployer graph acyclic at
   // module initialization. Production always uses the existing sole lifecycle.
   const runtime=injection?.runtime || (await import('./deploy-native-candidate.mjs')).runtimeAdapter(
@@ -289,7 +291,7 @@ async function factory(input,injection) {
     return actual;
   };
   const checkNativeBytes=key=>{
-    for(const row of bundle.native) need(equalHash(hash(boundedPath(root,row.path)),row[key]),'KRM_NATIVE_'+key.toUpperCase()+'_CHANGED');
+    for(const row of bundle.native) need(row[key]===null?!fs.existsSync(boundedPath(root,row.path)):equalHash(hash(boundedPath(root,row.path)),row[key]),'KRM_NATIVE_'+key.toUpperCase()+'_CHANGED');
   };
   const publishNativeReceipt=actual=>{
     // Original minimal callers can omit bundleHash. The parent executor supplies
@@ -324,12 +326,12 @@ async function factory(input,injection) {
       owned();
       const source=boundedPath(bundleRoot,row.source),target=boundedPath(root,row.path);
       const old=path.join(rollback,'preimages',String(i)),next=path.join(rollback,'stage',String(i));
-      fs.copyFileSync(target,old,fs.constants.COPYFILE_EXCL);fs.copyFileSync(source,next,fs.constants.COPYFILE_EXCL);
-      flushFile(old);flushFile(next);
-      need(equalHash(hash(old),row.preimage_sha256) && equalHash(hash(next),row.sha256),'KRM_NATIVE_STAGE_CHANGED');
+      if(row.preimage_sha256!==null){fs.copyFileSync(target,old,fs.constants.COPYFILE_EXCL);flushFile(old);}fs.copyFileSync(source,next,fs.constants.COPYFILE_EXCL);
+      flushFile(next);
+      need((row.preimage_sha256===null?!fs.existsSync(target):equalHash(hash(old),row.preimage_sha256)) && equalHash(hash(next),row.sha256),'KRM_NATIVE_STAGE_CHANGED');
     }
     fs.writeFileSync(path.join(rollback,'preimages.json'),JSON.stringify({transaction_id:transactionId,artifacts:bundle.native.map((r,i)=>
-      ({path:r.path,sha256:r.preimage_sha256,backup:`preimages/${i}`}))},null,2)+'\n',{flag:'wx'});
+      ({path:r.path,sha256:r.preimage_sha256,backup:r.preimage_sha256===null?null:`preimages/${i}`}))},null,2)+'\n',{flag:'wx'});
     // Recheck identities immediately before stop, after staging has completed.
     const latest=await snapshot();nativeHealthy(latest,root);dependenciesUnchanged(before,latest);
     need(names.every(n=>latest.pids[n]===before.pids[n] && latest.processes[n].started_at===before.processes[n].started_at),
@@ -340,7 +342,7 @@ async function factory(input,injection) {
     dependenciesUnchanged(before,stopped);checkNativeBytes('preimage_sha256');
     for(const [i,row] of bundle.native.entries()) {
       owned();const target=boundedPath(root,row.path),staged=path.join(rollback,'stage',String(i));
-      need(equalHash(hash(target),row.preimage_sha256) && equalHash(hash(staged),row.sha256),'KRM_NATIVE_PRECOPY_CHANGED');
+      need((row.preimage_sha256===null?!fs.existsSync(target):equalHash(hash(target),row.preimage_sha256)) && equalHash(hash(staged),row.sha256),'KRM_NATIVE_PRECOPY_CHANGED');
       const temporary=target+'.krm-'+transactionId;
       need(!fs.existsSync(temporary),'KRM_NATIVE_TEMPORARY_EXISTS');
       fs.copyFileSync(staged,temporary,fs.constants.COPYFILE_EXCL);
@@ -379,8 +381,8 @@ async function factory(input,injection) {
   const verifyNative=async(receipt,generation=null)=>{
     need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     readOwned();need(receipt?.result==='COMPLETE' && receipt.transaction_id===transactionId && receipt.lease_id===lease.lease_id &&
-      receipt.artifacts?.length===4 && new Set(receipt.artifacts.map(r=>r.path)).size===4 && bundle.native.every(r=>
-        receipt.artifacts.some(a=>a.path===r.path && equalHash(a.sha256,r.sha256) && equalHash(a.preimage_sha256,r.preimage_sha256))),
+      receipt.artifacts?.length===bundle.native.length && new Set(receipt.artifacts.map(r=>r.path)).size===bundle.native.length && bundle.native.every(r=>
+        receipt.artifacts.some(a=>a.path===r.path && equalHash(a.sha256,r.sha256) && (r.preimage_sha256===null?a.preimage_sha256===null:equalHash(a.preimage_sha256,r.preimage_sha256)))),
     'KRM_NATIVE_RECEIPT_UNBOUND');
     nativeHealthy(receipt.runtime_before,root);nativeHealthy(receipt.runtime_after,root);
     checkNativeBytes('sha256');const current=await snapshot();nativeHealthy(current,root);

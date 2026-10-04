@@ -112,7 +112,8 @@
       "covers": [
         "Hash-bound explicit producer contract; current owner/source versus historical predecessor",
         "Existing precheck/constructor using isolated protected-reader adapters; dry CLI and verify-only seal",
-        "USER_PROVIDED_AUDIO only for existing public/ro/client/bgm flat MP3 paths"
+        "USER_PROVIDED_AUDIO only for existing public/ro/client/bgm flat MP3 paths",
+        "Verified sealed context through V2 admission/apply handoff; exact command/card/job config profile and owned preimage plan; Native rollback execution remains uncertified"
       ],
       "command": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",

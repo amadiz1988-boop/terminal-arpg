@@ -56,7 +56,7 @@ export function assertKrmTuple(m,KRM=historicalKrm) {
 
 // A producer input binding grants no lease/admission/apply authority. The final
 // release still needs its independent canonical admission after bundle creation.
-const sealBindings = new WeakSet();
+const sealBindings = new WeakMap();
 const ensure = (ok,code) => { if(!ok)throw Error('KRM_SEAL_BINDING_'+code); };
 const freeze = value => { if(value && typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value; };
 export function readKrmSealInput(file,sha256) {
@@ -66,8 +66,9 @@ export function readKrmSealInput(file,sha256) {
   const bytes=fs.readFileSync(file);ensure(krmDigest(bytes)===sha256.toLowerCase(),'HASH_CHANGED');
   return JSON.parse(bytes);
 }
-export function loadKrmSealBinding({contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner}) {
-  const contract=readKrmSealInput(contractFile,contractSha256),release=validateReleaseData(readKrmSealInput(releaseFile,releaseSha256));
+export function loadKrmSealBinding(inputs) {return bindKrmSealInputs(inputs,readKrmSealInput);}
+function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner},reader) {
+  const contract=reader(contractFile,contractSha256),release=validateReleaseData(reader(releaseFile,releaseSha256));
   ensure(Object.keys(contract).every(k=>Object.keys(KRM).includes(k)||['binding','native_build_reuse'].includes(k)),'CONTRACT_FIELDS');
   ensure(contract.schema_version===1 && contract.mode===KRM.mode && release.kind==='NATIVE_SUCCESSOR','CONTRACT_KIND');
   ensure(typeof owner==='string' && owner===contract.owner && owner===release.owner_task_id,'OWNER');
@@ -93,7 +94,7 @@ export function loadKrmSealBinding({contractFile,contractSha256,releaseFile,rele
   ensure(!p.owner_task_id || p.owner_task_id===KRM.owner,'HISTORICAL_OWNER');
   ensure(canonical(contract.sql)===canonical(KRM.sql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
   ensure(contract.native_build?.source_sha===contract.native.accepted_source_sha && contract.native_build?.release_ref===contract.native.release_ref,'BUILD_CONTRACT');
-  const manifest=readKrmSealInput(manifestPath,manifestSha256),build=readKrmSealInput(buildReceipt,buildSha256);
+  const manifest=reader(manifestPath,manifestSha256),build=reader(buildReceipt,buildSha256);
   assertKrmTuple(manifest,contract);
   ensure(build.native_git_sha===release.sources.native.sha && build.canonical_repository===release.sources.native.repository &&
     build.canonical_branch===release.sources.native.ref.slice(11) && canonical(build.native_build)===canonical(contract.native_build),'BUILD_TUPLE');
@@ -103,12 +104,12 @@ export function loadKrmSealBinding({contractFile,contractSha256,releaseFile,rele
     rows.every(r=>release.inventory.some(x=>x.path===r.path && x.sha256.toUpperCase()===r.sha256.toUpperCase() && x.source_class===r.source_class &&
       (r.size===undefined || r.size===x.size))),'INVENTORY');
   const inputs={contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner};
-  const context=freeze({contract,release,inputs});sealBindings.add(context);return context;
+  const context=freeze({contract,release,inputs});sealBindings.set(context,()=>bindKrmSealInputs(inputs,reader));return context;
 }
 export function assertKrmSealBinding(binding,{owner,manifestPath,buildReceipt,rollover}) {
   ensure(sealBindings.has(binding),'CONTEXT_REQUIRED');
   ensure(rollover===true && owner===binding.inputs.owner && manifestPath===binding.inputs.manifestPath && buildReceipt===binding.inputs.buildReceipt,'CONTEXT_CHANGED');
-  const fresh=loadKrmSealBinding(binding.inputs);ensure(canonical(fresh.contract)===canonical(binding.contract),'CONTRACT_CHANGED');
+  const fresh=sealBindings.get(binding)();ensure(canonical(fresh.contract)===canonical(binding.contract),'CONTRACT_CHANGED');
   return binding.contract;
 }
 export function assertKrmSealExecutor(binding,toolingRoot) {
@@ -119,4 +120,21 @@ export function assertKrmSealExecutor(binding,toolingRoot) {
     !git('status','--porcelain=v1','--untracked-files=all') && git('remote','get-url','origin')===binding.release.sources.web.repository &&
     fixedExecutorIdentity(toolingRoot).sha256===binding.release.executor.sha256,'EXECUTOR_IDENTITY');
   ensure(git('ls-remote','--exit-code','origin',ref).split(/\s/)[0]===sha,'EXECUTOR_REMOTE_CHANGED');
+}
+
+export function restoreKrmSealBinding(bundle,root,verify) {
+  const refs=freeze(structuredClone({contract:bundle.producer_binding?.contract,release:bundle.producer_binding?.release,manifest:bundle.manifest,build:bundle.native_build}));
+  ensure(bundle.producer_binding && Object.keys(bundle.producer_binding).sort().join(',')==='contract,release' &&
+    Object.entries(refs).every(([k,r])=>r?.path===({contract:'producer-contract.json',release:'producer-release.json',manifest:'manifest.json',build:'native-build.json'})[k]),'SEALED_REFERENCES');
+  const contract=verify(root,refs.contract),inputs={contractFile:path.join(root,refs.contract.path),contractSha256:refs.contract.sha256,
+    releaseFile:path.join(root,refs.release.path),releaseSha256:refs.release.sha256,manifestPath:path.join(root,refs.manifest.path),manifestSha256:contract.binding?.manifest_sha256,
+    buildReceipt:path.join(root,refs.build.path),buildSha256:contract.binding?.native_build_sha256,owner:bundle.owner_task_id};
+  return bindKrmSealInputs(inputs,(file,sha)=>{const ref=Object.values(refs).find(r=>path.resolve(file)===path.resolve(root,r.path));
+    ensure(ref && /^[a-f0-9]{64}$/i.test(sha||'') && ref.sha256.toUpperCase()===sha.toUpperCase(),'SEALED_HASH');return verify(root,ref);});
+}
+export function krmNativeConfigPaths(contract=KRM) {
+  const legacy=['conf/persistent_agent_commands.json'],selected=contract.native_build?.config_paths;
+  if(selected===undefined)return legacy;
+  const exact=[...legacy,'conf/card_synthesis_pools.json','conf/world_tree_job_change.json'];
+  ensure(canonical(selected)===canonical(exact),'NATIVE_CONFIG_PATHS');return [...exact];
 }

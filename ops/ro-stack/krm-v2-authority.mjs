@@ -129,8 +129,9 @@ export function assertV2TransactionAuthority({root,transactionId,owner,testMode=
   requireFact(d.release_id===transactionId&&d.owner_task_id===owner,'RELEASE_OWNER');
   return canonicalLiveAuthority(d);
 }
-export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot){
+export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
   validateCutover(d);
+  if(binding){const core=v=>Object.fromEntries(Object.entries(v).filter(([k])=>!['digest','cutover'].includes(k)));requireFact(same(core(binding.release),core(d)),'PRODUCER_RELEASE_CHANGED');}
   requireFact(d.kind==='NATIVE_SUCCESSOR'&&d.cutover.bundle_sha256===bundleHash,'BUNDLE_IDENTITY');
   requireFact(b.release?.web_sha===d.sources.web.sha&&b.release?.native_sha===d.sources.native.sha&&
     b.release?.asset_sha===d.sources.assets.sha,'BUNDLE_SOURCE_IDENTITIES');
@@ -151,7 +152,7 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot){
     d.cutover.web_overlay_chain.map(o=>({transaction_id:o.transaction_id,final_receipt_sha256:o.final_receipt_sha256}))),'BUNDLE_OVERLAY_CHAIN');
   requireFact(typeof bundleRoot==='string'&&b.predecessor?.terminal,'FINALIZED_COMPOSITE_REQUIRED');
   const p=b.predecessor,old=predecessorEvidence(b,bundleRoot,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
-  const lease=predecessorLease(p,bundleRoot),effective=effectivePredecessor(b,bundleRoot,old,lease);
+  const lease=predecessorLease(p,bundleRoot),effective=effectivePredecessor(b,bundleRoot,old,lease,binding?.contract);
   const last=p.web_overlays?.at(-1),receiptRef=last?.final_receipt||p.terminal.final_receipt,receipt=verifyReference(bundleRoot,receiptRef);
   const state=verifyReference(bundleRoot,p.state),journal=verifyReference(bundleRoot,p.journal),product=d.predecessor.product,transaction=d.predecessor.transaction;
   requireFact(product.receipt_sha256===receiptRef.sha256&&product.fence===(receipt.fencing_generation??0)&&

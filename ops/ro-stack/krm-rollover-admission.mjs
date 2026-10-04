@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { KRM,krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
+import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS } from './krm-executor-contract.mjs';
@@ -579,12 +579,15 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=hist
       source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
 }
 
-export function rolloverRollback(baseline,manifest,config,KRM=historicalKrm) {
-  const retained=krmAdditiveSqlRetention(KRM);
+export function rolloverRollback(baseline,manifest,config,KRM=historicalKrm,root) {
+  const retained=krmAdditiveSqlRetention(KRM),extraPaths=krmNativeConfigPaths(KRM).slice(1).map(p=>'.local/ro-stack/rathena/'+p),extra=KRM.rollover?.native_config_preimages||[];
+  check(extra.length===extraPaths.length && extraPaths.every(p=>extra.some(r=>r.path===p)) && new Set(extra.map(r=>r.path)).size===extra.length,'KRM_NATIVE_CONFIG_PREIMAGE_REQUIRED');
+  for(const r of extra)check(root && (r.action==='REMOVE_CREATED_PATH' && r.sha256===null?!fs.existsSync(at(root,r.path)):
+    r.action==='RESTORE_PREIMAGE' && sameHash(hash(at(root,r.path)),r.sha256)),'KRM_NATIVE_CONFIG_PREIMAGE_CHANGED');
   return {schema_version:'krm-rollback-contract-v1',previous_web_sha:baseline.bundle.release.web_sha,
     previous_native_sha:baseline.bundle.release.native_sha,previous_receipt:baseline.predecessor.journal,
     predecessor_bundle_sha256:baseline.predecessor.bundle_sha256,
-    native_preimages:baseline.bundle.native.map(({path,sha256})=>({path,sha256})),
+    native_preimages:[...baseline.bundle.native.map(({path,sha256})=>({path,sha256})),...extra.map(r=>({...r}))],
     web_preimages:manifest.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256,
       action:r.production_preimage==='ABSENT'?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
     config_preimages:config.rows.map(r=>({path:r.path,sha256:config.mode==='ADOPT'?r.sha256:r.preimage_sha256,

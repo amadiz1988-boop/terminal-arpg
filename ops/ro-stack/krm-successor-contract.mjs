@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
 
@@ -114,9 +114,9 @@ export function inspectKrmBaseline(productionRoot, manifest) {
 
 // A plan describes preimages. Only byte-verified staged backups make it ready
 // for mutation; a preflight plan must never be reported as a rollback receipt.
-export function verifyKrmRollbackBackups(root, rollback, manifest) {
-  assertKrmTuple(manifest);
-  check(JSON.stringify(rollback?.additive_sql_retention||null)===JSON.stringify(krmAdditiveSqlRetention()),
+export function verifyKrmRollbackBackups(root, rollback, manifest,KRM=historicalKrm) {
+  assertKrmTuple(manifest,KRM);
+  check(JSON.stringify(rollback?.additive_sql_retention||null)===JSON.stringify(krmAdditiveSqlRetention(KRM)),
     'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
   const recovery=!!rollback?.predecessor_bundle_sha256,predecessor=KRM.rollover?.predecessor;
   const expected=recovery?{
@@ -130,9 +130,9 @@ export function verifyKrmRollbackBackups(root, rollback, manifest) {
     rollback.previous_native_sha === expected.native_sha &&
     rollback.sql === KRM.rollback.sql && rollback.automatic_destructive_sql === false,
     'KRM_ROLLBACK_IDENTITY_INVALID');
-  const nativePaths=['char-server.exe','login-server.exe','map-server.exe','conf/persistent_agent_commands.json']
+  const nativePaths=['char-server.exe','login-server.exe','map-server.exe',...krmNativeConfigPaths(KRM)]
     .map(x=>'.local/ro-stack/rathena/'+x).sort();
-  check(rollback.native_preimages?.length===4 &&
+  check(rollback.native_preimages?.length===nativePaths.length &&
     JSON.stringify(rollback.native_preimages.map(x=>x.path).sort())===JSON.stringify(nativePaths) &&
     rollback.previous_receipt?.path===expected.receipt &&
     sameHash(rollback.previous_receipt.sha256,expected.receipt_sha256) &&
@@ -157,7 +157,7 @@ export function verifyKrmRollbackBackups(root, rollback, manifest) {
         : row.action==='RESTORE_PREIMAGE' && sameHash(row.sha256,expected.preimage_sha256));
     })),
     'KRM_CONFIG_ROLLBACK_COVERAGE_INVALID');
-  const rows = [...rollback.native_preimages,...rollback.web_preimages.filter(x=>x.action==='RESTORE_PREIMAGE'),
+  const rows = [...rollback.native_preimages.filter(x=>x.sha256!==null),...rollback.web_preimages.filter(x=>x.action==='RESTORE_PREIMAGE'),
     ...(rollback.config_preimages||[]).filter(x=>x.action==='RESTORE_PREIMAGE')];
   check(rows.every(row => row.backup_path && sameHash(digest(boundedPath(root,row.backup_path)),row.sha256)),
     'KRM_ROLLBACK_BACKUP_UNVERIFIED');
@@ -346,11 +346,12 @@ function inspectKrmDirectNativeBuild(buildFile, nativeRoot,KRM=historicalKrm) {
   check(setEqual(b.artifacts?.map(x=>x.path),names)&&b.artifacts.every(x=>
     sameHash(digest(boundedPath(nativeRoot,x.path)),x.sha256))&&
     sameHash(b.binary_sha256,b.artifacts.find(x=>x.path==='map-server.exe').sha256),'KRM_NATIVE_BUILD_ARTIFACT_CHANGED');
-  const config=b.config_artifacts?.[0],configPath='conf/persistent_agent_commands.json';
-  check(b.config_artifacts?.length===1&&config.source_path===configPath&&config.candidate_package_path==='source/'+configPath&&
+  const configPaths=krmNativeConfigPaths(KRM);
+  check(setEqual(b.config_artifacts?.map(r=>r.source_path),configPaths),'KRM_NATIVE_COMMAND_CONTRACT_CHANGED');
+  for(const config of b.config_artifacts){const configPath=config.source_path;check(config.candidate_package_path==='source/'+configPath&&
     config.source_git_sha===sha&&config.source_blob_oid===git(nativeRoot,'rev-parse',sha+':'+configPath)&&
     config.source_blob_oid===git(nativeRoot,'hash-object','--no-filters',configPath)&&
-    sameHash(config.sha256,digest(boundedPath(nativeRoot,configPath))), 'KRM_NATIVE_COMMAND_CONTRACT_CHANGED');
+    sameHash(config.sha256,digest(boundedPath(nativeRoot,configPath))), 'KRM_NATIVE_COMMAND_CONTRACT_CHANGED');}
   return b;
 }
 

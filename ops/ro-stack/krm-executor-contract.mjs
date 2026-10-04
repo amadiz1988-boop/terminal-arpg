@@ -12,6 +12,7 @@ import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {assertReleaseScope,releaseProfile,validateReleaseData} from './krm-release-data.mjs';
 import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
 
+const historicalKrm=KRM;
 export const STATE = '.local/ro-stack/production-deployment-state.json';
 export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
 // A FINALIZED predecessor has released its shared lease and pending files.
@@ -252,7 +253,7 @@ export function assertNoLiveTransaction(root,self=null,closureOptions={}) {
   }
 }
 // Effective predecessor Web rows for any caller holding the sealed bundle.
-export function effectivePredecessor(bundle,dir,oldBundle,lease) {
+export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKrm) {
   const p=bundle.predecessor;
   if(!webOverlays(p).length)return {files:oldBundle.files,chain:null};
   check(p.terminal && !p.aborted_lineage,'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
@@ -295,7 +296,7 @@ export function at(root,relative) {
   return boundedPath(parent,prefix+relative);
 }
 export const now = () => new Date().toISOString();
-export const identities = () => ({web_sha:KRM.web.accepted_source_sha,native_sha:KRM.native.accepted_source_sha,asset_sha:KRM.assets.git_sha});
+export const identities = (KRM=historicalKrm) => ({web_sha:KRM.web.accepted_source_sha,native_sha:KRM.native.accepted_source_sha,asset_sha:KRM.assets.git_sha});
 export function transactionPath(root,id) {
   check(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(id || ''),'KRM_TRANSACTION_ID_INVALID');
   return at(root,'.local/ro-stack/krm-transactions/'+id);
@@ -654,9 +655,10 @@ export function verifyAdoption(bundle,base,stage,actual) {
     return first;
   }
 }
-export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
+export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=historicalKrm}={}) {
+  const KRM=contract;
   check(receipt?.schema_version==='krm-deployment-receipt-v1' && receipt.result==='PROMOTED' &&
-    equal(receipt.release,identities()) && receipt.live_acceptance_results?.pass===true,'KRM_TERMINAL_IDENTITY_INVALID');
+    equal(receipt.release,identities(KRM)) && receipt.live_acceptance_results?.pass===true,'KRM_TERMINAL_IDENTITY_INVALID');
   const bundle=verifyReference(root,receipt.bundle);
   const bundleRoot=path.dirname(at(root,receipt.bundle.path));
   const releaseFile=at(transactionPath(root,receipt.transaction_id),'release-data.json');
@@ -738,16 +740,16 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true}={}) {
   const rollback=verifyReference(root,receipt.rollback_contract);
   check(equal(rollback.additive_sql_retention||null,krmAdditiveSqlRetention()),'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_TERMINAL_ROLLBACK_INVALID');
-  for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),
+  for(const r of [...rollback.native_preimages.filter(r=>r.sha256!==null),...rollback.web_preimages.filter(r=>r.sha256!==null),
     ...(rollback.config_preimages||[]).filter(r=>r.action==='RESTORE_PREIMAGE')])
     check(r.backup_path && sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_TERMINAL_BACKUP_CHANGED');
   const a=verifyReference(root,receipt.acceptance),base=path.dirname(at(root,receipt.acceptance.path));
   check(a.schema_version==='krm-acceptance-v1' && a.transaction_id===receipt.transaction_id && a.lease_id===receipt.lease_id &&
-    sameHash(a.bundle_sha256,receipt.bundle.sha256) && equal(a.release,identities()),'KRM_TERMINAL_ACCEPTANCE_INVALID');
+    sameHash(a.bundle_sha256,receipt.bundle.sha256) && equal(a.release,identities(KRM)),'KRM_TERMINAL_ACCEPTANCE_INVALID');
   for(const key of ['functional','browser','user_visual']) {
     check(a.gates?.[key]?.pass===true,'KRM_TERMINAL_ACCEPTANCE_GATE_MISSING');
     const proof=verifyReference(base,a.gates[key].evidence);
-    check(proof.pass===true && equal(proof.release,identities()) && (key==='user_visual'||proof.transaction_id===receipt.transaction_id),
+    check(proof.pass===true && equal(proof.release,identities(KRM)) && (key==='user_visual'||proof.transaction_id===receipt.transaction_id),
       'KRM_TERMINAL_ACCEPTANCE_EVIDENCE_CHANGED');
   }
   if(currentBytes) assertFiles(root,[...bundle.native,...bundle.files,...(bundle.config||[])]);

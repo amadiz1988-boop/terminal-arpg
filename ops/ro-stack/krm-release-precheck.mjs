@@ -81,7 +81,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
       'KRM_ASSET_COMPONENT_BINDING_INVALID');
     return refs;
   }):null;
-  if(rollover && baseline && config)baseline.rollback=rolloverRollback(baseline,manifest,config,KRM);
+  if(rollover && baseline && config)baseline.rollback=rolloverRollback(baseline,manifest,config,KRM,productionRoot);
   const nativeProvenance = await attempt('NATIVE_SOURCE',()=>run('nativeSource',()=>verifyKrmSource(nativeRoot,KRM.native)));
   const build = await attempt('NATIVE_BUILD',()=>run('build',()=>{
     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot,KRM);
