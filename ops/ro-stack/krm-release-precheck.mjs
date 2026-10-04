@@ -77,7 +77,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
       'bundle',baseline.bundle.manifest.path));
     check(refs.previous.sha256.toLowerCase()===oldManifest.asset_manifest_sha256.toLowerCase() &&
       refs.candidate.sha256.toLowerCase()===KRM.assets.manifest_sha256.toLowerCase() &&
-      JSON.stringify(verifyKrmCompositeAssetExtension(readJson(refs.previous.path),readJson(refs.candidate.path),KRM))===JSON.stringify(baseline.assetDelta),
+      JSON.stringify(verifyKrmCompositeAssetExtension(readJson(refs.previous.path),readJson(refs.candidate.path),KRM,manifest.removed_files))===JSON.stringify(baseline.assetDelta),
       'KRM_ASSET_COMPONENT_BINDING_INVALID');
     return refs;
   }):null;

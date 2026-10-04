@@ -337,7 +337,7 @@ function verifyPayloadReceipt(ctx,s,p) {
     p.transaction_id===ctx.transactionId && p.lease_id===ctx.lease.lease_id &&
     p.owner_task_id===KRM.owner && sameHash(p.bundle_sha256,ctx.bundleHash) && p.files?.length===rows.length &&
     new Set(p.files.map(x=>x.path)).size===rows.length && rows.every(r=>p.files.some(x=>x.path===r.path &&
-      sameHash(x.sha256,r.sha256) && (r.preimage_sha256===null?x.preimage_sha256===null:sameHash(x.preimage_sha256,r.preimage_sha256)))),
+      (r.sha256===null?x.sha256===null:sameHash(x.sha256,r.sha256)) && (r.preimage_sha256===null?x.preimage_sha256===null:sameHash(x.preimage_sha256,r.preimage_sha256)))),
     'KRM_PAYLOAD_RECEIPT_INVALID');
   if(ctx.bundle.predecessor)check(p.fencing_generation===ctx.lease.fencing_generation &&
     sameHash(p.config_identity_sha256,ctx.bundle.config_identity_sha256),'KRM_PAYLOAD_RECEIPT_FENCE_CHANGED');
@@ -987,7 +987,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
       bundle_sha256:ctx.bundleHash,manifest_sha256:ctx.bundle.manifest.sha256,phase,...fence(ctx),
       ...(webRecovery?{web_recovery:WEB_RECOVERY_DIR,admitted_tooling_sha:ctx.webRecoveryTooling?.git_sha||'isolated'}:{}),
       receipt_path:at(ctx.txRoot,(webRecovery?WEB_RECOVERY_DIR+'/':'')+'payload/'+phase+'/deploy-receipt.json'),predeploy_baseline:ctx.baseline.current_deploy_id,
-      files:rows.map(r=>({...r,source:at(ctx.bundleRoot,r.source)}))};
+      files:rows.map(r=>({...r,source:r.sha256===null?null:at(ctx.bundleRoot,r.source)}))};
   }
   check(leaseId===ctx.lease.lease_id && ['start','stop'].includes(nativeAction),'KRM_NATIVE_GATE_ARGUMENTS');
   check(ctx.bundle.native_mode!=='ADOPT','KRM_ADOPTED_NATIVE_MUTATION_FORBIDDEN');

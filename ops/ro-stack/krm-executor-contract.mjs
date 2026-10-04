@@ -268,7 +268,7 @@ export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
 export const phaseRows = (b,s) => s==='native'?b.native:s==='config'?b.config:
   b.files.filter(r=>(s==='assets')===(r.source_class==='PRIVATE_ASSET_RELEASE') &&
     (s!=='assets' || !b.asset_delta || b.asset_delta.added.some(x=>x.path===r.path)) &&
-    !(b.config||[]).some(c=>c.path.toLowerCase()===r.path.toLowerCase()));
+    !(b.config||[]).some(c=>c.path.toLowerCase()===r.path.toLowerCase())).concat(s==='web'?(b.removed_files||[]):[]);
 export const adoptedAssetRows = b => b.asset_delta?.adopted || b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
 export const configPreimages = b => (b.config||[]).map(r=>b.config_mode==='ADOPT'?{...r,preimage_sha256:r.sha256}:r);
 export function verifyAssetPartition(b) {
@@ -618,7 +618,9 @@ export function verifyAdoption(bundle,base,stage,actual) {
       }
     } else {
       // A sealed overlay amendment may retire named login backgrounds from the base.
-      const retired=new Set(webOverlays(p).flatMap(o=>(o.live_amendment?.removed||[]).map(x=>x.path)));
+      const declared=current.removed_files||[];
+      check(declared.every(d=>LOGIN_BACKGROUND.test(d.path)&&d.sha256===null&&oldBundle.files.some(x=>x.path===d.path&&x.source_class==='PRIVATE_ASSET_RELEASE'&&sameHash(x.sha256,d.preimage_sha256))),'KRM_ADOPTED_RETIREMENT_UNBOUND');
+      const retired=new Set([...webOverlays(p).flatMap(o=>(o.live_amendment?.removed||[]).map(x=>x.path)),...declared.map(x=>x.path)]);
       const rows=adoptedAssetRows(current),oldRows=oldBundle.files.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE' && !retired.has(x.path));
       check(rows.length===oldRows.length && new Set(rows.map(x=>x.path.toLowerCase())).size===rows.length &&
         new Set(oldRows.map(x=>x.path.toLowerCase())).size===oldRows.length &&
@@ -644,7 +646,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
       check(payload.result==='COMPLETE' && payload.phase===stage && payload.transaction_id===p.transaction_id &&
         payload.lease_id===lease.lease_id && payload.owner_task_id===KRM.owner && sameHash(payload.bundle_sha256,p.bundle_sha256) &&
         payload.files?.length===rows.length && new Set(payload.files.map(x=>x.path.toLowerCase())).size===rows.length &&
-        rows.every(x=>payload.files.some(y=>y.path===x.path && sameHash(x.sha256,y.sha256))),'KRM_ADOPTED_PAYLOAD_INVALID');
+        rows.every(x=>payload.files.some(y=>y.path===x.path && (x.sha256===null?y.sha256===null:sameHash(x.sha256,y.sha256)))),'KRM_ADOPTED_PAYLOAD_INVALID');
       if(oldBundle.predecessor)check(payload.fencing_generation===lease.fencing_generation &&
         sameHash(payload.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_ADOPTED_PAYLOAD_FENCE_INVALID');
       if(oldBundle.asset_delta) {
@@ -730,7 +732,7 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
         'KRM_TERMINAL_PAYLOAD_INVALID');
       const rows=phaseRows(bundle,stage);
       check(p.files?.length===rows.length && new Set(p.files.map(x=>x.path.toLowerCase())).size===rows.length &&
-        rows.every(x=>p.files.some(y=>y.path===x.path && sameHash(y.sha256,x.sha256) &&
+        rows.every(x=>p.files.some(y=>y.path===x.path && (x.sha256===null?y.sha256===null:sameHash(y.sha256,x.sha256)) &&
           (x.preimage_sha256===null?y.preimage_sha256===null:sameHash(x.preimage_sha256,y.preimage_sha256)))),
         'KRM_TERMINAL_PAYLOAD_COVERAGE_INVALID');
       if(bundle.predecessor)check(p.fencing_generation===receipt.fencing_generation &&
@@ -752,6 +754,6 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
     check(proof.pass===true && equal(proof.release,identities(KRM)) && (key==='user_visual'||proof.transaction_id===receipt.transaction_id),
       'KRM_TERMINAL_ACCEPTANCE_EVIDENCE_CHANGED');
   }
-  if(currentBytes) assertFiles(root,[...bundle.native,...bundle.files,...(bundle.config||[])]);
+  if(currentBytes) assertFiles(root,[...bundle.native,...bundle.files,...(bundle.removed_files||[]),...(bundle.config||[])]);
   return true;
 }

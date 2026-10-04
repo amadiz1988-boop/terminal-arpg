@@ -10,6 +10,14 @@ import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
 
 const historicalKrm=KRM;
+export function krmRetirementRows(manifest,previous) {
+  const removed=manifest.removed_files||[],next=new Set(manifest.files.map(r=>r.path.toLowerCase()));
+  check(new Set(removed.map(r=>r.path.toLowerCase())).size===removed.length,'KRM_REMOVAL_DUPLICATE');
+  return removed.map(r=>{const old=previous.filter(x=>x.path===r.path);
+    check(r.operation==='DELETE'&&r.after_sha256===null&&!next.has(r.path.toLowerCase())&&old.length===1&&
+      old[0].source_class==='PRIVATE_ASSET_RELEASE'&&sameHash(old[0].sha256,r.before_sha256),'KRM_REMOVAL_PREDECESSOR_UNBOUND');
+    return {path:r.path,sha256:null,preimage_sha256:r.before_sha256,source_class:old[0].source_class};});
+}
 const serviceAssets=[
   'ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp',
   'ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4'];
@@ -32,15 +40,18 @@ export function inspectRolloverAssetDelta(previous,next,KRM=historicalKrm) {
   return {schema_version:'krm-asset-delta-v1',adopted:identity(old),added:identity(added)};
 }
 
-export function verifyKrmCompositeAssetExtension(previous,next,KRM=historicalKrm) {
+export function verifyKrmCompositeAssetExtension(previous,next,KRM=historicalKrm,removed=[]) {
   check(Array.isArray(previous?.assets) && Array.isArray(next?.assets),'KRM_COMPOSITE_MANIFEST_REQUIRED');
-  const rows=next.assets,byPath=new Map(rows.map(x=>[x.relative_path,x]));
-  check(new Set(rows.map(x=>x.relative_path.toLowerCase())).size===rows.length &&
+  const retired=new Set(removed.map(x=>x.path)),prior=previous.assets.filter(x=>!retired.has(x.relative_path));
+  for(const r of removed){const old=previous.assets.find(x=>x.relative_path===r.path),nextRow=next.assets.find(x=>x.relative_path===r.path);
+    check(old&&sameHash(old.sha256,r.before_sha256)&&(!nextRow||equal(old,nextRow)),'KRM_COMPOSITE_RETIREMENT_CHANGED');}
+  const rows=next.assets.filter(x=>!retired.has(x.relative_path)),byPath=new Map(rows.map(x=>[x.relative_path,x]));
+  check(new Set(next.assets.map(x=>x.relative_path.toLowerCase())).size===next.assets.length &&
     new Set(previous.assets.map(x=>x.relative_path.toLowerCase())).size===previous.assets.length,'KRM_ASSET_DELTA_DUPLICATE');
-  check(previous.assets.every(x=>equal(x,byPath.get(x.relative_path))),'KRM_COMPOSITE_METADATA_CHANGED');
+  check(prior.every(x=>equal(x,byPath.get(x.relative_path))),'KRM_COMPOSITE_METADATA_CHANGED');
   const asFiles=assets=>assets.map(x=>({path:x.relative_path,sha256:x.sha256,source_class:'PRIVATE_ASSET_RELEASE',preimage_sha256:null}));
-  const delta=inspectRolloverAssetDelta(asFiles(previous.assets),asFiles(rows),KRM);
-  check(delta && rows.length===previous.assets.length+delta.added.length,'KRM_COMPOSITE_ADDITIONS_REQUIRED');
+  const delta=inspectRolloverAssetDelta(asFiles(prior),asFiles(rows),KRM);
+  check(delta && rows.length===prior.length+delta.added.length,'KRM_COMPOSITE_ADDITIONS_REQUIRED');
   for(const row of rows.filter(x=>delta.added.some(y=>y.path===x.relative_path))) {
     const pinned=KRM.assets.additional_paths.find(x=>x.relative_path===row.relative_path);
     check(Number.isSafeInteger(row.size) && row.size>0 && row.size===pinned.size,'KRM_COMPOSITE_ADDITION_SIZE_CHANGED');
@@ -275,8 +286,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   check(previousManifest.files.length===b.files.length && b.files.every(r=>previousManifest.files.some(x=>x.path===r.path &&
     sameHash(x.sha256,r.sha256))),'KRM_PREDECESSOR_PAYLOAD_BINDING_INVALID');
   const byPath=new Map(manifest.files.map(r=>[r.path,r]));
-  const productionFiles=chain?chain.files:b.files;
-  check(byPath.size===manifest.files.length && productionFiles.every(r=>sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
+  const productionFiles=chain?chain.files:b.files,retired=krmRetirementRows(manifest,productionFiles);
+  check(byPath.size===manifest.files.length && productionFiles.every(r=>retired.some(x=>x.path===r.path)||sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
   assertFiles(root,[...b.native,...productionFiles,...(b.config||[]),...(chain?.absent||[])]);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
@@ -299,7 +310,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/generation.json'),'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED');
-  const assetDelta=inspectRolloverAssetDelta(productionFiles,manifest.files,contract);
+  const assetDelta=inspectRolloverAssetDelta(productionFiles.filter(r=>!retired.some(x=>x.path===r.path)),manifest.files,contract);
   const rollback=verifyReference(root,j.rollback);history.push(j.rollback);
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_PREDECESSOR_ROLLBACK_INVALID');
   for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),
@@ -589,7 +600,7 @@ export function rolloverRollback(baseline,manifest,config,KRM=historicalKrm,root
     predecessor_bundle_sha256:baseline.predecessor.bundle_sha256,
     native_preimages:[...baseline.bundle.native.map(({path,sha256})=>({path,sha256})),...extra.map(r=>({...r}))],
     web_preimages:manifest.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256,
-      action:r.production_preimage==='ABSENT'?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
+      action:r.production_preimage==='ABSENT'?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})).concat((manifest.removed_files||[]).map(r=>({path:r.path,sha256:r.before_sha256,action:'RESTORE_PREIMAGE'}))),
     config_preimages:config.rows.map(r=>({path:r.path,sha256:config.mode==='ADOPT'?r.sha256:r.preimage_sha256,
       // Adopted rows are already the predecessor's applied state; rollback restores them.
       action:config.mode!=='ADOPT' && r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),

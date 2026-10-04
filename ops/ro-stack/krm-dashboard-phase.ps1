@@ -120,7 +120,7 @@ function Invoke-KrmDashboardReverse {
   $entries = @(); $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
   foreach ($r in $gate.files) {
     $target = Get-KrmBoundedPath $production $r.path
-    if ($r.path -match '^(?i)\.local(?:/|$)' -or -not $seen.Add($r.path) -or [string]$r.postimage_sha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'KRM_ABORT_PAYLOAD_ROW' }
+    if ($r.path -match '^(?i)\.local(?:/|$)' -or -not $seen.Add($r.path) -or ($null -eq $r.postimage_sha256 -and [string]$r.sha256 -notmatch '^[a-fA-F0-9]{64}$') -or ($null -ne $r.postimage_sha256 -and [string]$r.postimage_sha256 -notmatch '^[a-fA-F0-9]{64}$')) { throw 'KRM_ABORT_PAYLOAD_ROW' }
     $backup = $null
     if ($null -ne $r.sha256) { $backup = Get-KrmBoundedPath $production $r.backup_path; if ((Get-Sha256 $backup) -ine $r.sha256) { throw 'KRM_ABORT_BACKUP_CHANGED' } }
     if ($null -eq $r.current_sha256) { if (Test-Path -LiteralPath $target) { throw 'KRM_ABORT_CURRENT_CHANGED' } }
@@ -244,11 +244,15 @@ function Invoke-KrmDashboardPhase {
       $target = Get-KrmBoundedPath $production $relative
       if ($relative -match '^(?i)\.local(?:/|$)') { throw 'KRM_CONTROL_PATH_FORBIDDEN' }
       if (-not $seen.Add($relative)) { throw 'KRM_DUPLICATE_PATH' }
-      if ([string]$file.sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
+      $deleted=$null -eq $file.sha256
+      if (($deleted -and ([string]$file.preimage_sha256 -notmatch '^[a-fA-F0-9]{64}$' -or $null -ne $file.source)) -or
+          (-not $deleted -and [string]$file.sha256 -notmatch '^[a-fA-F0-9]{64}$') -or
           -not ($file.PSObject.Properties.Name -contains 'preimage_sha256') -or
           ($null -ne $file.preimage_sha256 -and [string]$file.preimage_sha256 -notmatch '^[a-fA-F0-9]{64}$')) {
         throw 'KRM_FILE_HASH_INVALID'
       }
+      $source = $null
+      if (-not $deleted) {
       $source = [string]$file.source
       if (-not (Test-FullyQualifiedPath $source)) { throw 'KRM_SOURCE_ABSOLUTE_REQUIRED' }
       $source = [IO.Path]::GetFullPath($source)
@@ -259,8 +263,9 @@ function Invoke-KrmDashboardPhase {
       Assert-KrmNoReparse $source
       if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or
           (Get-Sha256 $source) -ine [string]$file.sha256) { throw "KRM_SOURCE_HASH_MISMATCH:$relative" }
-      $entry = [pscustomobject]@{ Path = $relative; Source = $source; Target = $target;
-        CandidateHash = ([string]$file.sha256).ToUpperInvariant();
+      }
+      $entry = [pscustomobject]@{ Deleted=$deleted; Path = $relative; Source = $source; Target = $target;
+        CandidateHash = if ($deleted) { $null } else { ([string]$file.sha256).ToUpperInvariant() };
         PreimageAbsent = $null -eq $file.preimage_sha256;
         PreimageHash = if ($null -eq $file.preimage_sha256) { 'ABSENT' } else { ([string]$file.preimage_sha256).ToUpperInvariant() } }
       Assert-KrmEntryPreimage $entry
@@ -297,11 +302,11 @@ function Invoke-KrmDashboardPhase {
     $productionTouched = $true
     $failurePhase = 'STAGING'
     foreach ($entry in $entries) {
-      Assert-KrmNoReparse $entry.Source
+      if (-not $entry.Deleted) { Assert-KrmNoReparse $entry.Source }
       Assert-KrmEntryPreimage $entry
       Assert-KrmPayloadOwnership $production $gate
       $staged = Get-KrmBoundedPath $runRoot ("staged/" + $entry.Path)
-      Copy-Validated $entry.Source $staged $entry.CandidateHash
+      if (-not $entry.Deleted) { Copy-Validated $entry.Source $staged $entry.CandidateHash }
       if (-not $entry.PreimageAbsent) {
         $backup = Get-KrmBoundedPath $runRoot ("backup/" + $entry.Path)
         Assert-KrmPayloadOwnership $production $gate
@@ -322,15 +327,17 @@ function Invoke-KrmDashboardPhase {
     foreach ($entry in $entries) {
       Assert-KrmEntryPreimage $entry
       $staged = Get-KrmBoundedPath $runRoot ("staged/" + $entry.Path)
-      if ((Get-Sha256 $staged) -ne $entry.CandidateHash) { throw 'KRM_STAGED_HASH_MISMATCH' }
+      if (-not $entry.Deleted -and (Get-Sha256 $staged) -ne $entry.CandidateHash) { throw 'KRM_STAGED_HASH_MISMATCH' }
       if ($entry.PreimageHash -ne $entry.CandidateHash) {
         Assert-KrmPayloadOwnership $production $gate
         $attempted.Add($entry)
-        if ($entry.PreimageAbsent) { Place-NewFileAtomic $staged $entry.Target }
+        if ($entry.Deleted) { Remove-Item -LiteralPath $entry.Target -Force }
+        elseif ($entry.PreimageAbsent) { Place-NewFileAtomic $staged $entry.Target }
         else { Replace-FileAtomic $staged $entry.Target }
         $script:changedPaths += $entry.Path
       }
-      if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw 'KRM_DEPLOYED_HASH_MISMATCH' }
+      if ($entry.Deleted) { if (Test-Path -LiteralPath $entry.Target) { throw 'KRM_DELETED_PATH_DRIFT' } }
+      elseif ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw 'KRM_DEPLOYED_HASH_MISMATCH' }
       $index++
       if ($SimulateFailureAfter -eq $index) { throw 'SIMULATED_MID_DEPLOY_FAILURE' }
     }
@@ -361,6 +368,7 @@ function Invoke-KrmDashboardPhase {
     }
     foreach ($entry in $entries) {
       Assert-KrmNoReparse $entry.Target
+      if ($entry.Deleted) { if (Test-Path -LiteralPath $entry.Target) { throw 'KRM_FINAL_DELETED_PATH_DRIFT' }; continue }
       if ((Get-Sha256 $entry.Target) -ne $entry.CandidateHash) { throw 'KRM_FINAL_HASH_MISMATCH' }
       $stream = [IO.File]::Open($entry.Target, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read)
       try { $stream.Flush($true) } finally { $stream.Dispose() }

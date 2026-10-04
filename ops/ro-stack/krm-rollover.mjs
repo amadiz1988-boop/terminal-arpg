@@ -116,7 +116,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       'KRM_PREDECESSOR_HISTORY_NOT_SEALED');
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
       'KRM_REUSED_SQL_IDENTITY_CHANGED');
-    check(equal(inspectRolloverAssetDelta(effective.files,bundle.files,contract),bundle.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
+    check(equal(inspectRolloverAssetDelta(effective.files.filter(r=>!(bundle.removed_files||[]).some(x=>x.path===r.path)),bundle.files,contract),bundle.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
     if(bundle.config_mode==='ADOPT')check(equal(bundle.config,oldBundle.config) &&
       sameHash(bundle.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
     const nativeRecovery=bundle.native_mode==='ADOPT'?predecessorNativeRecovery(bundle,bundleRoot):null;

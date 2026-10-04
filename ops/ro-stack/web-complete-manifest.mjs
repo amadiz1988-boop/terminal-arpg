@@ -8,7 +8,7 @@ import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
-import {KRM,isKrm,krmAsset,assertKrmTuple} from './krm-release-identity.mjs';
+import {KRM,isKrm,krmAsset,assertKrmTuple,KRM_RETIRABLE_LOGIN_BACKGROUND} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest} from './krm-private-asset-gate.mjs';
 import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from './krm-web-only-admission.mjs';
 
@@ -108,7 +108,13 @@ export function validateHeader(m, limits=policy,contract=KRM){
   }
   fail(m.required_assets===undefined || (Array.isArray(m.required_assets) && m.required_assets.every(p=>seen.has(p))),'UNMANIFESTED_REQUIRED_ASSET');
   fail(Number.isSafeInteger(m.total_payload_bytes) && m.total_payload_bytes===total,'PAYLOAD_SIZE_MISMATCH');
-  fail(Array.isArray(m.removed_files) && (m.promotion_mode===V2_MODE ? canonical(m.removed_files)===canonical(m.release_data.changes.filter(r=>r.operation==='DELETE')) : m.removed_files.length===0),'REMOVALS_REQUIRE_SEPARATE_REVIEW');
+  const nativeRemoval=isKrm(m,contract)&&m.removed_files?.length>0;
+  if(nativeRemoval){const d=validateReleaseData(m.release_data);
+    fail(d.kind==='NATIVE_SUCCESSOR'&&d.owner_task_id===contract.owner&&d.digest===contract.binding?.release_manifest_digest,
+      'KRM_REMOVAL_RELEASE_UNBOUND');
+    for(const r of m.removed_files){safeRelative(r.path);fail(KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.path)&&!folded.has(r.path.toLowerCase()),'KRM_REMOVAL_PATH_INVALID');folded.add(r.path.toLowerCase());}
+  }
+  fail(Array.isArray(m.removed_files) && (m.promotion_mode===V2_MODE||nativeRemoval ? canonical(m.removed_files)===canonical(m.release_data.changes.filter(r=>r.operation==='DELETE')) : m.removed_files.length===0),'REMOVALS_REQUIRE_SEPARATE_REVIEW');
   return {file_count:m.files.length,total_payload_bytes:total,max_single_file_bytes:m.files.reduce((n,x)=>Math.max(n,x.size),0)};
 }
 
@@ -146,6 +152,7 @@ export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPrei
       fail(f.production_preimage==='ABSENT' ? !fs.existsSync(target) : fs.existsSync(target) && digest(target)===f.production_preimage_sha256.toUpperCase(),`ROLLBACK_PREIMAGE_MISMATCH:${f.path}`);
     }
   }
+  if(checkPreimages)for(const r of m.removed_files){const p=boundedPath(productionRoot,r.path);fail(fs.existsSync(p)&&digest(p)===r.before_sha256.toUpperCase(),'REMOVAL_PREIMAGE_CHANGED');}
   return {...counts,PRESTAGE_COMPLETE:true,PRESTAGE_FILE_COUNT:m.file_count,PRESTAGE_MISSING:0,PRESTAGE_HASH_MISMATCH:0,PRESTAGE_UNMANIFESTED_REQUIRED:0,ROLLBACK_COVERAGE_FILE_COUNT:m.file_count,ROLLBACK_UNCOVERED_PATH_COUNT:0};
 }
 
@@ -178,6 +185,10 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   const assetManifest=isKrm(m,contract)?readKrmPayloadAssetManifest(m.private_asset_checkout_root,contract):
     readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
+  if(isKrm(m,contract)&&m.removed_files.length){const retired=new Set(m.removed_files.map(r=>r.path));
+    fail(m.removed_files.every(r=>expected.assets.has(r.path)&&expected.assets.get(r.path).sha256.toUpperCase()===r.before_sha256.toUpperCase()),'KRM_REMOVAL_SOURCE_UNBOUND');
+    expected.paths=expected.paths.filter(p=>!retired.has(p));}
+
   return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages,contract}),assetPackage:pkg,manifest:m,eolProof};
 }
 export function verifyDeployed(m,root){

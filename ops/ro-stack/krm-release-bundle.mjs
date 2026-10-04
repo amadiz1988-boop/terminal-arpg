@@ -11,7 +11,7 @@ import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyRe
   assertCompositeState } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
   verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile} from './krm-executor-contract.mjs';
-import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
+import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,verifyWebRecoveryTooling} from './krm-web-recovery.mjs';
@@ -246,6 +246,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     preflight:reference(output,at(output,'preflight.json')),manifest:reference(output,at(output,'manifest.json')),
     native_build:reference(output,at(output,'native-build.json')),baseline:reference(output,at(output,'baseline.json')),
     baseline_sha256:beforeStateHash,rollback:proof.rollback_plan,native,sql,files,
+    ...(manifest.removed_files.length?{removed_files:manifest.removed_files.map(r=>({path:r.path,sha256:null,preimage_sha256:r.before_sha256,source_class:'PRIVATE_ASSET_RELEASE'}))}:{}),
     abort_tooling:['krm-abort.mjs','krm-abort-lineage.mjs'].map(p=>({path:'ops/ro-stack/'+p,sha256:hash(at(toolingRoot,'ops/ro-stack/'+p))})),
     ...(binding?{producer_binding:{contract:reference(output,at(output,'producer-contract.json')),
       release:reference(output,at(output,'producer-release.json'))}}:{}),
@@ -341,11 +342,13 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       assertCompositeState(null,state,{chain,baseRelease:old.release,scan:false});
       effectiveOld=chain.files;
     }
-    check(equal(inspectRolloverAssetDelta(effectiveOld,b.files,KRM),b.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
+    const retired=krmRetirementRows(m,effectiveOld);
+    check(equal(b.removed_files||[],retired)&&(!retired.length||binding&&equal(m.release_data,binding.release)),'KRM_REMOVAL_SEAL_UNBOUND');
+    check(equal(inspectRolloverAssetDelta(effectiveOld.filter(r=>!retired.some(x=>x.path===r.path)),b.files,KRM),b.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
     if(b.asset_delta) {
       check(b.asset_component && equal(proof.asset_delta,b.asset_delta),'KRM_ASSET_COMPONENT_REQUIRED');
       const previous=verifyReference(dir,b.asset_component.previous),candidate=verifyReference(dir,b.asset_component.candidate);
-      check(equal(verifyKrmCompositeAssetExtension(previous,candidate,KRM),b.asset_delta) &&
+      check(equal(verifyKrmCompositeAssetExtension(previous,candidate,KRM,m.removed_files),b.asset_delta) &&
         sameHash(b.asset_component.candidate.sha256,KRM.assets.manifest_sha256),'KRM_ASSET_COMPONENT_CHANGED');
       const prior=predecessorEvidence(b,dir,
         {path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});
@@ -434,7 +437,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       (expected.production_preimage==='ABSENT'?r.preimage_sha256===null:sameHash(r.preimage_sha256,expected.production_preimage_sha256)),
       'KRM_PAYLOAD_BINDING_INVALID');
   }
-  for(const r of [...b.native,...b.files]) {
+  for(const r of [...b.native,...b.files,...(b.removed_files||[])]) {
     at(root,r.path);check(!paths.has(r.path.toLowerCase()),'KRM_DUPLICATE_PAYLOAD');paths.add(r.path.toLowerCase());
     const rollback=[...b.rollback.native_preimages,...b.rollback.web_preimages].find(x=>x.path===r.path);
     check(rollback && (r.preimage_sha256===null?rollback.sha256===null:sameHash(rollback.sha256,r.preimage_sha256)),

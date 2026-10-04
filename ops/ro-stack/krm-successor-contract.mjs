@@ -125,6 +125,7 @@ export function verifyKrmRollbackBackups(root, rollback, manifest,KRM=historical
     receipt_sha256:predecessor?.journal_sha256
   }:KRM.baseline;
   if(recovery)check(sameHash(rollback.predecessor_bundle_sha256,predecessor?.bundle_sha256),'KRM_ROLLBACK_PREDECESSOR_INVALID');
+  const payload=[...manifest.files,...(manifest.removed_files||[]).map(r=>({path:r.path,production_preimage:'PRESENT',production_preimage_sha256:r.before_sha256}))];
   check(rollback?.schema_version === 'krm-rollback-contract-v1' &&
     rollback.previous_web_sha === expected.web_sha &&
     rollback.previous_native_sha === expected.native_sha &&
@@ -136,10 +137,10 @@ export function verifyKrmRollbackBackups(root, rollback, manifest,KRM=historical
     JSON.stringify(rollback.native_preimages.map(x=>x.path).sort())===JSON.stringify(nativePaths) &&
     rollback.previous_receipt?.path===expected.receipt &&
     sameHash(rollback.previous_receipt.sha256,expected.receipt_sha256) &&
-    rollback.web_preimages?.length===manifest.files.length && manifest.files.length>0,
+    rollback.web_preimages?.length===payload.length && manifest.files.length>0,
     'KRM_ROLLBACK_COVERAGE_INVALID');
   const byPath=new Map(rollback.web_preimages.map(x=>[x.path,x]));
-  check(byPath.size===manifest.files.length && manifest.files.every(row=>{
+  check(byPath.size===payload.length && payload.every(row=>{
     const back=byPath.get(row.path);
     return back && (row.production_preimage==='ABSENT'
       ? back.action==='REMOVE_CREATED_PATH' && back.sha256===null

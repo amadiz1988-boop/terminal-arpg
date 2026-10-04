@@ -54,7 +54,7 @@ function inspectCurrentAbort(args) {
   check(contract&&contract.owner===owner,'KRM_ABORT_OWNER');
   const releaseRef=reference(root,at(txRoot,'release-data.json')),d=loadRelease(at(root,releaseRef.path),releaseRef.sha256);
   assertBundleRelease(d,b,j.bundle_sha256,opened.manifest,bundleRoot,opened.binding);
-  check(!d.changes.some(r=>r.operation==='DELETE')&&opened.manifest.removed_files.length===0,'KRM_ABORT_UNBOUND_DELETE');
+  check(equal(d.changes.filter(r=>r.operation==='DELETE'),opened.manifest.removed_files),'KRM_ABORT_UNBOUND_DELETE');
   const lease=read(at(root,KRM_LEASE)),pending=read(at(root,KRM_PENDING)),state=read(at(root,STATE));
   check(['READY','APPLIED'].includes(j.status)&&j.revision===expectedRevision&&j.transaction_id===transactionId&&j.owner_task_id===owner,'KRM_ABORT_READY_REVISION');
   check(equal(lease,j.lease)&&lease.status==='ACTIVE'&&lease.owner_task_id===owner&&lease.transaction_id===transactionId&&lease.lease_id===leaseId&&
@@ -84,13 +84,13 @@ function inspectCurrentAbort(args) {
     const matches=backs.filter(x=>x.path===r.path),pre=r.preimage_sha256;
     check(matches.length===1&&(pre===null?matches[0].sha256===null:sameHash(matches[0].sha256,pre)),'KRM_ABORT_ROLLBACK_AUTHORITY');
     const back=matches[0],target=at(root,r.path),current=exists(target)?hash(target):null;
-    check(pre!==undefined&&(current===null?pre===null:sameHash(current,pre)||sameHash(current,r.sha256)),'KRM_ABORT_UNKNOWN_OR_FOREIGN:'+r.path);
+    check(pre!==undefined&&(current===null?pre===null||r.sha256===null:sameHash(current,pre)||sameHash(current,r.sha256)),'KRM_ABORT_UNKNOWN_OR_FOREIGN:'+r.path);
     if(pre!==null)check(back.backup_path===path.relative(root,at(txRoot,'rollback/'+r.path)).replaceAll('\\','/')&&
       sameHash(hash(at(root,back.backup_path)),pre),'KRM_ABORT_ROLLBACK_BYTES');
     return {path:r.path,sha256:pre,current_sha256:current,postimage_sha256:r.sha256,backup_path:back.backup_path??null};
   });
   const restoreNative=classify(b.native,rollback.native_preimages),restoreConfig=classify(b.config,rollback.config_preimages);
-  const restorePayload=classify(b.files.filter(r=>!b.config.some(c=>c.path===r.path)),rollback.web_preimages);
+  const restorePayload=classify([...b.files.filter(r=>!b.config.some(c=>c.path===r.path)),...(b.removed_files||[])],rollback.web_preimages);
   const c={root,txRoot,bundleRoot,transactionId,testMode,currentV2:true,contract,bundle:b,bundleHash:j.bundle_sha256,
     lease,pending,state,journal:j,journalRef,product:{release:predecessor.release,sql:b.sql,native:restoreNative,config:restoreConfig,files:restorePayload},
     predecessor,restoreNative,restoreConfig,restorePayload,preserved_history:preserved};
@@ -454,7 +454,7 @@ export async function executeKrmAbort(args,{lock,restorePayload}) {
       check(typeof restorePayload==='function','KRM_ABORT_PAYLOAD_TRANSPORT_REQUIRED');
       if(c.restorePayload.some(r=>!isRestored(r))){await restorePayload(c);dependencyBefore=nativeHealth(c,await a.runtime('snapshot'));}
       assertFiles(c.root,c.restorePayload);
-      for(const s of ['assets','web']){const rows=c.restorePayload.filter(r=>(s==='assets')===(c.bundle.files.find(x=>x.path===r.path).source_class==='PRIVATE_ASSET_RELEASE'));record(s,rowIdentity(rows),rowIdentity(rows),'GOVERNED_PREDECESSOR_RESTORE');}
+      for(const s of ['assets','web']){const rows=c.restorePayload.filter(r=>(s==='assets')===([...c.bundle.files,...(c.bundle.removed_files||[])].find(x=>x.path===r.path).source_class==='PRIVATE_ASSET_RELEASE'));record(s,rowIdentity(rows),rowIdentity(rows),'GOVERNED_PREDECESSOR_RESTORE');}
     }
     for(const s of c.currentV2?[]:['config','assets','web']) {
       const rows=s==='config'?c.product.config:c.product.files.filter(x=>(s==='assets')===(x.source_class==='PRIVATE_ASSET_RELEASE'));

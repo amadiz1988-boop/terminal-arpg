@@ -482,12 +482,12 @@ function Restore-All($Entries, [string]$RunRoot) {
       if (Test-Path -LiteralPath $entry.Target) { throw "NEW_FILE_ROLLBACK_FAILED:$($entry.Path)" }
     } else {
       $backup = if ($script:krmRestoreGate) { $entry.Backup } else { Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\')) }
-      if (($script:v2 -or $script:krmRestoreGate) -and (Test-Path -LiteralPath $entry.Target)) {
+      if (($script:v2 -or $script:krmRestoreGate -or $entry.Deleted) -and (Test-Path -LiteralPath $entry.Target)) {
         $currentHash = Get-Sha256 $entry.Target
         if ($currentHash -ne $entry.CandidateHash -and $currentHash -ne $entry.PreimageHash) { throw 'V2_ROLLBACK_DRIFT' }
       }
       if ((Get-Sha256 $backup) -ne $entry.PreimageHash) { throw "BACKUP_HASH_MISMATCH:$($entry.Path)" }
-      if (($script:v2 -or $script:krmRestoreGate) -and -not (Test-Path -LiteralPath $entry.Target)) { Place-NewFileAtomic -Source $backup -Target $entry.Target }
+      if (($script:v2 -or $script:krmRestoreGate -or $entry.Deleted) -and -not (Test-Path -LiteralPath $entry.Target)) { Place-NewFileAtomic -Source $backup -Target $entry.Target }
       else { Replace-FileAtomic -Source $backup -Target $entry.Target }
       if ($script:v2) {
         $meta = Read-GovernanceJson ($backup + '.metadata.json')
