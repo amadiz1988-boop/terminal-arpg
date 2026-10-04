@@ -157,7 +157,11 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
     for(const [index,key,file] of [[0,'lease',KRM_LEASE],[1,'pending',KRM_PENDING],[2,'state',STATE]]) {
       const cut=checkShared();
-      if(cut===index) {fs.mkdirSync(path.dirname(at(root,file)),{recursive:true});atomic(at(root,file),next[key]);}
+      if(cut===index) {
+        const target=at(root,file);
+        if(terminal && key==='lease')writeNew(target,next[key]);
+        else atomic(target,next[key]);
+      }
       await durable(afterDurable,key,ctx);
     }
     check(equal(shared(),next),'KRM_HANDOFF_COMMIT_CHANGED');

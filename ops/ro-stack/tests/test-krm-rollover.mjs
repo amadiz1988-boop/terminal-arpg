@@ -303,3 +303,24 @@ test('v2 flat predecessor preserves governed handoff and interruption recovery',
     assert.equal(done.result,'FINALIZED');
   });
 });
+
+test('terminal publication collision preserves the winning exclusive lease',async t=>{
+  const f=await terminalFixture(t),leasePath=at(f.root,KRM_LEASE),leaseDir=path.dirname(leasePath);
+  const winner={...f.oldJournal.lease,transaction_id:'isolated-winning-transaction',lease_id:'isolated-winning-lease'};
+  const originalMkdir=fs.mkdirSync,stateBefore=hash(at(f.root,STATE));let injected=false,winnerHash;
+  try{
+    await assert.rejects(executeKrm({...f.opts,action:'rollover',afterDurable:async point=>{
+      if(point==='rollover:journal')fs.mkdirSync=(dir,...args)=>{
+        if(path.resolve(dir)===path.resolve(leaseDir)){
+          fs.mkdirSync=originalMkdir;writeNew(leasePath,winner);injected=true;winnerHash=hash(leasePath);
+        }
+        return originalMkdir(dir,...args);
+      };
+    }}),error=>error.code==='EEXIST');
+  }finally{fs.mkdirSync=originalMkdir;}
+  assert.equal(injected,true);assert.equal(hash(leasePath),winnerHash);assert.deepEqual(read(leasePath),winner);
+  assert.equal(hash(at(f.root,STATE)),stateBefore);assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);
+  assert.equal(f.calls.native,1);terminalImmutable(f);
+  const failures=fs.readdirSync(at(tx(f),'failures')).map(p=>read(at(tx(f),'failures/'+p)));
+  assert.ok(failures.some(r=>r.stage==='HANDOFF'&&r.result==='STOP_RECOVER'&&r.recovery_decision.includes('RETAIN_ACTIVE_LEASE')));
+});
