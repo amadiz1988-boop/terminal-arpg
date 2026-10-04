@@ -28,7 +28,10 @@ export const canonicalManifestBytes = (bytes) =>
 const normalize = (path) => resolve(path).toLowerCase();
 const within = (path, root) => path === root || path.startsWith(root + sep);
 
-export function validateManifest(manifest) {
+export function validateManifest(manifest, candidate) {
+  const localCandidate = candidate?.status === 'NOT_ADMITTED' && candidate.production_authority === false &&
+    candidate.manifest_sha256 === sha256(JSON.stringify(manifest, null, 2) + '\n');
+  if (candidate && !localCandidate) throw new Error('candidate_manifest_binding_invalid');
   if (manifest?.schema_version !== 1 || !Array.isArray(manifest.assets))
     throw new Error('invalid_manifest_schema');
   if (manifest.asset_count !== manifest.assets.length)
@@ -41,8 +44,10 @@ export function validateManifest(manifest) {
     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
       path === 'ops/ro-stack/dashboard/skill-ui-assets.json' ||
-      UI_THEME_ASSET_PATH.test(path));
+      UI_THEME_ASSET_PATH.test(path) || (localCandidate && path.startsWith('ops/ro-stack/dashboard/assets/ui-themes/')));
     if (!approvedRoot || path.includes(':') || path.includes('\\') ||
+        (localCandidate && path.split('/').some(part => /[. ]$|[<>"|?*]/.test(part) ||
+          /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) ||
         path.split('/').some(part => !part || part === '.' || part === '..') || isAbsolute(path) ||
         path <= previous || seen.has(path.toLowerCase())) throw new Error('invalid_manifest_path');
     if (!Number.isSafeInteger(asset.size) || asset.size < 0 ||
@@ -50,7 +55,11 @@ export function validateManifest(manifest) {
         asset.required_for_web_runtime !== true ||
         asset.extension !== extname(path).toLowerCase() ||
         !Object.hasOwn(classes, asset.source_class) ||
-        !SOURCE_KINDS.has(asset.source_provenance?.kind))
+        !(SOURCE_KINDS.has(asset.source_provenance?.kind) || (localCandidate &&
+          (['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE', 'APPROVED_HEIMDALL_PRIVATE_GIT',
+            'APPROVED_SUCCESSOR10_PRIVATE_GIT'].includes(asset.source_provenance?.kind) ||
+           (asset.source_provenance?.kind === 'USER_PROVIDED_AUDIO' && asset.source_class === 'PRIVATE_PACKAGE_REQUIRED' &&
+            asset.size > 0 && /^public\/ro\/client\/bgm\/[A-Za-z0-9_-]+\.mp3$/.test(path))))))
       throw new Error('invalid_manifest_asset');
     classes[asset.source_class] += 1;
     seen.add(path.toLowerCase());
@@ -74,6 +83,33 @@ export function packageDigest(root, tree) {
     return `${name}\0${bytes.length}\0${sha256(bytes)}\n`;
   });
   return sha256(`${records.join('')}asset-tree\0${tree}\n`);
+}
+
+// Structural/local-byte verification only. This never grants KRM admission.
+export function validateSuccessorCandidate(root, expected) {
+  const manifestBytes = readFileSync(join(root, 'manifest.json'));
+  const metadataBytes = readFileSync(join(root, 'asset-package.json'));
+  const manifest = JSON.parse(manifestBytes), metadata = JSON.parse(metadataBytes);
+  if (expected?.status !== 'NOT_ADMITTED' || expected.production_authority !== false ||
+      expected.package_id !== 'ghost-island-web-runtime-assets-v1' ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(expected.package_version ?? '') ||
+      sha256(manifestBytes) !== expected.manifest_sha256 || sha256(metadataBytes) !== expected.package_sha256 ||
+      ['schema_version', 'package_id', 'package_version', 'manifest_sha256', 'asset_tree_sha256', 'asset_count',
+        'status', 'production_authority'].some(key => metadata[key] !== expected[key]) ||
+      metadata.schema_version !== 1 || metadata.source_authority !== 'PRIVATE_CANONICAL_ASSET_PACKAGE' ||
+      metadata.custody_status !== 'UNVERIFIED' || !metadata.components ||
+      JSON.stringify(metadata.components) !== JSON.stringify(expected.components) ||
+      metadata.asset_count !== manifest.asset_count ||
+      validateManifest(manifest, expected) !== expected.asset_tree_sha256 ||
+      packageDigest(root, expected.asset_tree_sha256) !== expected.package_content_sha256)
+    throw new Error('successor_candidate_contract_invalid');
+  const allowed = new Set(['asset-package.json', 'manifest.json', 'provenance.json', 'assets']);
+  for (const entry of readdirSync(root, { withFileTypes: true }))
+    if (!allowed.has(entry.name) || entry.isSymbolicLink() ||
+        (entry.name === 'assets' ? !entry.isDirectory() : !entry.isFile()))
+      throw new Error('unexpected_candidate_entry');
+  return { ...inspectAssets(root, manifest, { packageRoot: true }), status: 'NOT_ADMITTED',
+    production_authority: false, custody_status: 'UNVERIFIED' };
 }
 
 function filesBelow(root) {

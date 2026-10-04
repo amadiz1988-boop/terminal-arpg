@@ -3,11 +3,12 @@
 // pin (web-runtime-*-v1.json and production-release-authority.json) is not
 // touched; this writes versioned v1.2.0 files for the next promotion.
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statfsSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  UI_THEME_ASSET_PATH, canonicalManifestBytes, packageDigest, validateManifest, validatePackage,
+  UI_THEME_ASSET_PATH, canonicalManifestBytes, packageDigest, validateManifest, validatePackage, validateSuccessorCandidate,
 } from './materialize-web-runtime-assets.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -94,9 +95,152 @@ export function metadataOnlyIncrement(inputPath, outputPath) {
     retired: retired.size, metadata_sha256: sha256(bytes), payload_copy_count: 0 };
 }
 
+function successorInputs(inputPath) {
+  const ensure = (ok, code) => { if (!ok) throw new Error(`successor_package:${code}`); };
+  const safe = path => {
+    ensure(typeof path === 'string' && isAbsolute(path), 'absolute_path_required');
+    const full = resolve(path);
+    ensure(!full.split(sep).some(part => part.toLowerCase() === 'ghost-island-production'), 'production_path_forbidden');
+    if (existsSync(full)) ensure(!lstatSync(full).isSymbolicLink() &&
+      realpathSync.native(full).toLowerCase() === full.toLowerCase(), 'reparse_path_forbidden');
+    return full;
+  };
+  const readJson = (path, raw = false) => {
+    const full = safe(path), stat = lstatSync(full);
+    ensure(stat.isFile() && stat.size <= 16 * 1024 * 1024, 'invalid_metadata_file');
+    const bytes = readFileSync(full);
+    return { value: raw ? bytes : JSON.parse(bytes), reference: { path: full, size: bytes.length, sha256: sha256(bytes) } };
+  };
+  const readBound = (ref, raw = false) => {
+    ensure(ref && Number.isSafeInteger(ref.size) && /^[0-9a-f]{64}$/.test(ref.sha256), 'unbound_metadata');
+    const read = readJson(ref.path, raw);
+    ensure(read.reference.size === ref.size && read.reference.sha256 === ref.sha256, 'metadata_binding_changed');
+    return read.value;
+  };
+  const relativePath = name => ensure(typeof name === 'string' && !isAbsolute(name) &&
+    !name.includes(':') && !name.includes('\\') && name.split('/').every(p => p && p !== '.' && p !== '..' &&
+      !/[. ]$|[<>"|?*]/.test(p) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)), 'escaping_path');
+  const input = readJson(inputPath), spec = input.value;
+  ensure(spec.schema_version === 1 && spec.mode === 'successor-package', 'input_schema');
+  const draft = readBound(spec.draft), manifest = draft.manifest;
+  ensure(draft.status === 'NOT_ADMITTED' && draft.production_authority === false &&
+    draft.payload_copy_count === 0 && Array.isArray(draft.retirements), 'draft_authority_invalid');
+  const output = safe(spec.output), parent = safe(dirname(output));
+  ensure(lstatSync(parent).isDirectory() && !existsSync(output), 'existing_output_or_missing_parent');
+  const checkout = resolve('.').toLowerCase();
+  ensure(output.toLowerCase() !== checkout && !output.toLowerCase().startsWith(checkout + sep), 'checkout_output_forbidden');
+  const missing = [], identity = spec.package_identity ?? {}, roots = spec.source_roots ?? {}, rootStatus = {};
+  if (identity.package_id !== 'ghost-island-web-runtime-assets-v1') missing.push('identity:package_id');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(identity.package_version ?? '')) missing.push('identity:package_version');
+  if (!identity.components || Array.isArray(identity.components) || !Object.keys(identity.components).length)
+    missing.push('identity:components');
+  const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
+  const metadata = { schema_version: 1, source_authority: 'PRIVATE_CANONICAL_ASSET_PACKAGE',
+    package_id: identity.package_id, package_version: identity.package_version, components: identity.components,
+    asset_count: manifest.asset_count, manifest_sha256: sha256(manifestBytes),
+    asset_tree_sha256: manifest.expected_package_tree_sha256, created_from_web_head: manifest.input_web_head,
+    status: 'NOT_ADMITTED', production_authority: false, custody_status: 'UNVERIFIED' };
+  validateManifest(manifest, metadata);
+  ensure(draft.retirements.every(r => !manifest.assets.some(a => a.relative_path.toLowerCase() === r.relative_path.toLowerCase())),
+    'retired_asset_reintroduced');
+  const targets = new Set(manifest.assets.map(a => a.relative_path.toLowerCase()));
+  const mappings = manifest.assets.map(row => {
+    ensure(!row.source_binding || (typeof row.source_binding.root === 'string' &&
+      typeof row.source_binding.relative_path === 'string'), 'source_binding_incomplete');
+    const root = row.source_binding?.root ?? (row.source_provenance.private_path ? 'PRIVATE_COMPOSITE' : 'BASE_RUNTIME');
+    const name = row.source_binding?.relative_path ?? row.source_provenance.private_path ?? 'assets/' + row.relative_path;
+    relativePath(name);
+    ensure(/^[A-Z][A-Z0-9_]{0,63}$/.test(root), 'invalid_root_id');
+    const parts = row.relative_path.toLowerCase().split('/');
+    ensure(parts.slice(1).every((_, i) => !targets.has(parts.slice(0, i + 1).join('/'))), 'target_collision');
+    if (!Object.hasOwn(rootStatus, root)) {
+      const binding = roots[root];
+      const path = binding?.path ? safe(binding.path) : null;
+      const available = !!path && existsSync(path) && lstatSync(path).isDirectory();
+      const bound = typeof binding?.identity?.reference === 'string' && binding.identity.reference.trim() &&
+        /^[0-9a-f]{64}$/.test(binding.identity.sha256 ?? '');
+      rootStatus[root] = { path, available, identity: binding?.identity ?? null, custody_status: 'UNVERIFIED' };
+      if (!available) missing.push('root:' + root);
+      if (!bound) missing.push('custody:' + root);
+      ensure(!path || (output.toLowerCase() !== path.toLowerCase() &&
+        !output.toLowerCase().startsWith(path.toLowerCase() + sep)), 'source_output_overlap');
+    }
+    return { row, source: rootStatus[root].path ? join(rootStatus[root].path, ...name.split('/')) : null };
+  });
+  const provenance = { schema_version: 1, status: 'NOT_ADMITTED', production_authority: false,
+    input_reference: input.reference, draft_reference: spec.draft, source_roots: roots,
+    retirements: draft.retirements, custody_status: 'UNVERIFIED' };
+  const metadataBytes = Buffer.from(JSON.stringify(metadata, null, 2) + '\n');
+  const provenanceBytes = Buffer.from(JSON.stringify(provenance, null, 2) + '\n');
+  const payloadBytes = manifest.assets.reduce((n, a) => n + a.size, 0);
+  const overhead = manifestBytes.length + metadataBytes.length + provenanceBytes.length;
+  let capacity = null;
+  if (spec.capacity_plan) {
+    const p = readBound(spec.capacity_plan);
+    ensure(safe(p.outputRoot) === output && Array.isArray(p.files) && p.files.length === manifest.assets.length &&
+      p.files.every((f, i) => f.path === 'assets/' + manifest.assets[i].relative_path &&
+        f.bytes === manifest.assets[i].size && f.sha256 === manifest.assets[i].sha256) &&
+      p.extraBytes >= overhead, 'capacity_plan_unbound');
+    capacity = { status: 'EXECUTION_PREFLIGHT_REQUIRED', projected_bytes: payloadBytes + p.extraBytes };
+  } else missing.push('capacity:plan');
+  if (spec.capacity_guard) readBound(spec.capacity_guard, true);
+  else missing.push('capacity:guard-module');
+  const plan = { mode: 'successor-package', status: 'NOT_ADMITTED', production_authority: false,
+    complete: missing.length === 0, missing_inputs: missing, output, input_reference: input.reference,
+    draft_reference: spec.draft, asset_count: manifest.asset_count, payload_bytes: payloadBytes,
+    projected_bytes: payloadBytes + overhead, source_roots: rootStatus, capacity,
+    package_identity: identity, payload_reads: 0, payload_copy_count: 0, custody_status: 'UNVERIFIED' };
+  return { plan, mappings, manifest, manifestBytes, metadata, metadataBytes, provenanceBytes, safe, ensure, spec, readBound };
+}
+
+export function planSuccessorPackage(inputPath) { return successorInputs(inputPath).plan; }
+
+export function buildSuccessorPackage(inputPath, { execute = false } = {}) {
+  const ctx = successorInputs(inputPath), { plan, mappings, safe, ensure } = ctx;
+  if (!execute) return plan;
+  ensure(execute === true && plan.complete, 'execute_inputs_incomplete');
+  const guard = spawnSync(process.execPath, [ctx.spec.capacity_guard.path, '--plan', ctx.spec.capacity_plan.path],
+    { encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 65536 });
+  ensure(guard.status === 0, 'capacity_guard_failed');
+  const capacity = JSON.parse(guard.stdout), volume = statfsSync(dirname(plan.output));
+  ensure(capacity.result === 'PASS' && capacity.projectedBytes >= plan.projected_bytes &&
+    capacity.authority === 'CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT' &&
+    volume.bavail * volume.bsize - capacity.projectedBytes >= capacity.limits.freeReserve, 'capacity_guard_unbound');
+  ctx.readBound(ctx.spec.capacity_plan); ctx.readBound(ctx.spec.capacity_guard, true);
+  // Validate all named paths/collisions before making even the output directory.
+  for (const { row, source } of mappings) {
+    const stat = lstatSync(safe(source));
+    ensure(stat.isFile() && stat.size === row.size, 'source_file_or_size_changed');
+  }
+  mkdirSync(plan.output); // Exclusive: an existing destination is never overwritten.
+  mkdirSync(join(plan.output, 'assets'));
+  for (const { row, source } of mappings) {
+    const bytes = readFileSync(safe(source));
+    ensure(bytes.length === row.size && sha256(bytes) === row.sha256, 'source_bytes_changed');
+    const target = join(plan.output, 'assets', ...row.relative_path.split('/'));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, bytes, { flag: 'wx' });
+  }
+  // Metadata is written only after every exact asset row was copied successfully.
+  writeFileSync(join(plan.output, 'manifest.json'), ctx.manifestBytes, { flag: 'wx' });
+  writeFileSync(join(plan.output, 'provenance.json'), ctx.provenanceBytes, { flag: 'wx' });
+  writeFileSync(join(plan.output, 'asset-package.json'), ctx.metadataBytes, { flag: 'wx' });
+  const expected = { ...ctx.metadata, package_sha256: sha256(ctx.metadataBytes),
+    package_content_sha256: packageDigest(plan.output, ctx.metadata.asset_tree_sha256) };
+  const verification = validateSuccessorCandidate(plan.output, expected);
+  ensure(verification.ok, 'local_candidate_verification_failed');
+  return { ...plan, capacity, payload_copy_count: mappings.length, payload_reads: mappings.length * 2,
+    package_sha256: expected.package_sha256, package_content_sha256: expected.package_content_sha256,
+    manifest_sha256: ctx.metadata.manifest_sha256, asset_tree_sha256: ctx.metadata.asset_tree_sha256, verification };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
 const args = process.argv.slice(2);
-if (args[0] === '--mode' && args[1] === 'metadata-only-increment') {
+if (args[0] === '--mode' && args[1] === 'successor-package') {
+  if (args[2] !== '--input' || ![4, 5].includes(args.length) || (args.length === 5 && args[4] !== '--execute'))
+    throw new Error('usage: --mode successor-package --input ABS_JSON [--execute]');
+  console.log(JSON.stringify(buildSuccessorPackage(args[3], { execute: args[4] === '--execute' })));
+} else if (args[0] === '--mode' && args[1] === 'metadata-only-increment') {
   if (args.length !== 6 || args[2] !== '--input' || args[4] !== '--output')
     throw new Error('usage: --mode metadata-only-increment --input ABS_JSON --output ABS_NEW_DIR');
   console.log(JSON.stringify(metadataOnlyIncrement(args[3], args[5])));
