@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { windowsPowerShellEnv } from './legacy-production-baseline.mjs';
-import { KRM,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
+import { KRM,krmAdditiveSqlRetention,loadKrmSealBinding,readKrmSealInput } from './krm-release-identity.mjs';
 import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } from './krm-successor-contract.mjs';
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
@@ -987,6 +987,23 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main(validationProfile) {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true',profileRequested:args['validation-profile']==='true'};
+  if(args.action==='v2-materialize'){
+    check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+    const binding=loadKrmSealBinding({contractFile:args['seal-contract'],contractSha256:args['seal-contract-sha256'],
+      releaseFile:args.release,releaseSha256:args['release-sha256'],manifestPath:args.manifest,manifestSha256:args['manifest-sha256'],
+      buildReceipt:args['build-receipt'],buildSha256:args['build-receipt-sha256'],owner:common.owner});
+    check(common.transactionId===binding.release.release_id,'V2_RELEASE_OWNER');
+    if(args.execute!=='true')return {result:'KRM_SEAL_INPUTS_VALIDATED',release_manifest_digest:binding.release.digest,
+      producer_contract_sha256:binding.inputs.contractSha256,precheck_executed:false,bundle_created:false,production_touched:false,lease_acquired:false};
+    // Capacity is necessary and grants no operation/admission/lease authority.
+    const plan=readKrmSealInput(args['capacity-plan'],args['capacity-plan-sha256']),capacity=readKrmSealInput(args['capacity-result'],args['capacity-result-sha256']);
+    check(plan.schema==='storage-plan-v1' && plan.operation==='seal' && plan.scope==='NON_PRODUCTION' &&
+      plan.owner===binding.inputs.owner && path.resolve(plan.outputRoot)===path.resolve(args.output) &&
+      capacity.plan_sha256===args['capacity-plan-sha256'] && capacity.result==='PASS' && capacity.errors?.length===0 &&
+      capacity.authority==='CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT','KRM_SEAL_CAPACITY_REQUIRED');
+    return sealKrmBundle({manifestPath:args.manifest,nativeRoot:args['native-root'],buildReceipt:args['build-receipt'],
+      productionRoot:common.root,owner:common.owner,output:args.output,rollover:true,binding});
+  }
   if(args.action==='accelerator-certification'){
     const delay=Number(args['delay-ms']);check(Number.isInteger(delay)&&delay>=0&&delay<=30000,'RUNNER_CERTIFICATION_BOUND');
     await new Promise(resolve=>setTimeout(resolve,delay));

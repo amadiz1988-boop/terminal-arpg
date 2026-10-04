@@ -1,11 +1,15 @@
 import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {validateReleaseData,canonical,fixedExecutorIdentity} from './krm-release-data.mjs';
 import { createHash } from 'node:crypto';
 
 // Tooling authority is independent of the immutable player Web candidate.
 export const KRM = JSON.parse(fs.readFileSync(new URL(
   '../../docs/project-control/ci824-krm-release-contract.json', import.meta.url), 'utf8'));
+const historicalKrm = KRM;
 export const krmDigest = bytes => createHash('sha256').update(bytes).digest('hex');
-export function krmAdditiveSqlRetention() {
+export function krmAdditiveSqlRetention(KRM = historicalKrm) {
   if(KRM.sql.length===3)return null;
   const row=KRM.sql[3],spec=row?.schema_contract;
   if(KRM.sql.length!==4 || row.path!=='sql-files/upgrades/upgrade_20260928_combat_observation.sql' ||
@@ -20,8 +24,8 @@ export function krmAdditiveSqlRetention() {
     code_rollback_scope:['WEB','NATIVE','CONFIG'],retention:{seconds:7200,maxRowsPerCharacter:5000},
     retention_semantics:'NORMAL_RETENTION_ONLY; NEVER_DELETE_FACTS_AS_CODE_ROLLBACK'};
 }
-export const isKrm = manifest => manifest?.promotion_mode === KRM.mode;
-export const krmAsset = p => KRM.assets.additional_paths.find(row => row.relative_path === p);
+export const isKrm = (manifest,krm=KRM) => manifest?.promotion_mode === krm.mode;
+export const krmAsset = (p,krm=KRM) => krm.assets.additional_paths.find(row => row.relative_path === p);
 // Only named login backgrounds may be retired by a sealed Web overlay amendment.
 export const KRM_RETIRABLE_LOGIN_BACKGROUND =
   /^public\/ro\/client\/ui\/(?:original\/login\/t_login\.jpg|login-background-0[0-9]\.png)$/;
@@ -35,12 +39,12 @@ export function krmRetiredAssetPaths(krm = KRM) {
     new Set(paths).size !== paths.length) throw Error('KRM_RETIRED_ASSET_INVALID');
   return paths;
 }
-export function isPinnedKrmManifest(manifest) {
+export function isPinnedKrmManifest(manifest,KRM=historicalKrm) {
   // The private publisher emits this exact UTF-8/LF JSON representation.
   return krmDigest(JSON.stringify(manifest, null, 2) + '\n') === KRM.assets.manifest_sha256;
 }
-export function assertKrmTuple(m) {
-  if (!isKrm(m) || m.web_git_sha !== KRM.web.accepted_source_sha ||
+export function assertKrmTuple(m,KRM=historicalKrm) {
+  if (!isKrm(m,KRM) || m.web_git_sha !== KRM.web.accepted_source_sha ||
       m.candidate_commit !== KRM.web.accepted_source_sha ||
       m.candidate_native_commit !== KRM.native.accepted_source_sha ||
       m.asset_git_sha !== KRM.assets.git_sha ||
@@ -48,4 +52,71 @@ export function assertKrmTuple(m) {
       m.asset_package_sha256 !== KRM.assets.package_sha256 ||
       m.asset_manifest_sha256 !== KRM.assets.manifest_sha256)
     throw Error('KRM_RELEASE_TUPLE_CHANGED');
+}
+
+// A producer input binding grants no lease/admission/apply authority. The final
+// release still needs its independent canonical admission after bundle creation.
+const sealBindings = new WeakSet();
+const ensure = (ok,code) => { if(!ok)throw Error('KRM_SEAL_BINDING_'+code); };
+const freeze = value => { if(value && typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value; };
+export function readKrmSealInput(file,sha256) {
+  ensure(typeof file==='string' && path.isAbsolute(file) && !path.resolve(file).toLowerCase().split(path.sep).includes('ghost-island-production'), 'SOURCE_INPUT_REQUIRED');
+  ensure(/^[a-f0-9]{64}$/i.test(sha256||''),'HASH_REQUIRED');
+  ensure(fs.realpathSync.native(file).toLowerCase()===path.resolve(file).toLowerCase() && fs.lstatSync(file).isFile() && !fs.lstatSync(file).isSymbolicLink() && fs.statSync(file).size<=16*2**20,'INPUT_FILE');
+  const bytes=fs.readFileSync(file);ensure(krmDigest(bytes)===sha256.toLowerCase(),'HASH_CHANGED');
+  return JSON.parse(bytes);
+}
+export function loadKrmSealBinding({contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner}) {
+  const contract=readKrmSealInput(contractFile,contractSha256),release=validateReleaseData(readKrmSealInput(releaseFile,releaseSha256));
+  ensure(Object.keys(contract).every(k=>Object.keys(KRM).includes(k)||['binding','native_build_reuse'].includes(k)),'CONTRACT_FIELDS');
+  ensure(contract.schema_version===1 && contract.mode===KRM.mode && release.kind==='NATIVE_SUCCESSOR','CONTRACT_KIND');
+  ensure(typeof owner==='string' && owner===contract.owner && owner===release.owner_task_id,'OWNER');
+  const b=contract.binding;
+  ensure(b && Object.keys(b).sort().join(',')==='manifest_sha256,native_build_sha256,predecessor,release_manifest_digest','FIELDS');
+  ensure(b.release_manifest_digest===release.digest && b.manifest_sha256===manifestSha256 && b.native_build_sha256===buildSha256,'INPUT_IDENTITIES');
+  for(const k of ['web','native'])ensure(contract[k]?.repository===release.sources[k].repository &&
+    contract[k].release_ref===release.sources[k].ref && contract[k].accepted_source_sha===release.sources[k].sha,'SOURCE_TUPLE');
+  ensure('https://github.com/'+contract.assets?.repository+'.git'===release.sources.assets.repository &&
+    contract.assets.release_ref===release.sources.assets.ref && contract.assets.git_sha===release.sources.assets.sha &&
+    contract.assets.manifest_sha256.toUpperCase()===release.private_assets.manifest_sha256.toUpperCase() &&
+    contract.assets.package_sha256.toUpperCase()===release.private_assets.package_sha256.toUpperCase(),'PRIVATE_TUPLE');
+  ensure(canonical(b.predecessor)===canonical(release.predecessor),'PREDECESSOR_TUPLE');
+  const p=contract.rollover?.predecessor,overlays=p?.web_overlays||[],last=overlays.at(-1);
+  ensure(p?.terminal==='FINALIZED' && p.transaction_id && /^[a-f0-9]{64}$/i.test(p.bundle_sha256||'') &&
+    /^[a-f0-9]{64}$/i.test(p.journal_sha256||'') && Number.isSafeInteger(p.journal_revision) &&
+    release.predecessor.transaction.status==='FINALIZED' &&
+    release.predecessor.transaction.transaction_id===release.predecessor.product.deploy_id &&
+    release.predecessor.transaction.receipt_sha256===release.predecessor.product.receipt_sha256 &&
+    (last?.transaction_id||p.transaction_id)===release.predecessor.product.deploy_id &&
+    (last?.final_receipt_sha256||p.final_receipt_sha256).toUpperCase()===release.predecessor.product.receipt_sha256.toUpperCase(),'PREDECESSOR');
+  // Historical receipt readers retain their existing owner and SQL contract.
+  ensure(!p.owner_task_id || p.owner_task_id===KRM.owner,'HISTORICAL_OWNER');
+  ensure(canonical(contract.sql)===canonical(KRM.sql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
+  ensure(contract.native_build?.source_sha===contract.native.accepted_source_sha && contract.native_build?.release_ref===contract.native.release_ref,'BUILD_CONTRACT');
+  const manifest=readKrmSealInput(manifestPath,manifestSha256),build=readKrmSealInput(buildReceipt,buildSha256);
+  assertKrmTuple(manifest,contract);
+  ensure(build.native_git_sha===release.sources.native.sha && build.canonical_repository===release.sources.native.repository &&
+    build.canonical_branch===release.sources.native.ref.slice(11) && canonical(build.native_build)===canonical(contract.native_build),'BUILD_TUPLE');
+  const rows=[...manifest.files,...build.artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.path,sha256:r.sha256,source_class:'NATIVE_BINARY'})),
+    ...build.config_artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.source_path,sha256:r.sha256,source_class:'NATIVE_BINARY'}))];
+  ensure(rows.length===release.inventory.length && new Set(rows.map(r=>r.path.toLowerCase())).size===rows.length &&
+    rows.every(r=>release.inventory.some(x=>x.path===r.path && x.sha256.toUpperCase()===r.sha256.toUpperCase() && x.source_class===r.source_class &&
+      (r.size===undefined || r.size===x.size))),'INVENTORY');
+  const inputs={contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner};
+  const context=freeze({contract,release,inputs});sealBindings.add(context);return context;
+}
+export function assertKrmSealBinding(binding,{owner,manifestPath,buildReceipt,rollover}) {
+  ensure(sealBindings.has(binding),'CONTEXT_REQUIRED');
+  ensure(rollover===true && owner===binding.inputs.owner && manifestPath===binding.inputs.manifestPath && buildReceipt===binding.inputs.buildReceipt,'CONTEXT_CHANGED');
+  const fresh=loadKrmSealBinding(binding.inputs);ensure(canonical(fresh.contract)===canonical(binding.contract),'CONTRACT_CHANGED');
+  return binding.contract;
+}
+export function assertKrmSealExecutor(binding,toolingRoot) {
+  ensure(sealBindings.has(binding),'CONTEXT_REQUIRED');
+  const git=(...args)=>{const r=spawnSync('git',args,{cwd:toolingRoot,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:2**20});ensure(r.status===0,'EXECUTOR_SOURCE_UNAVAILABLE');return r.stdout.trim();};
+  const ref='refs/heads/codex/canonical-deployment-tooling-v2',sha=binding.release.cutover?.executor_exact_sha;
+  ensure(binding.contract.tooling_ref===ref && /^[a-f0-9]{40}$/i.test(sha||'') && git('rev-parse','HEAD')===sha &&
+    !git('status','--porcelain=v1','--untracked-files=all') && git('remote','get-url','origin')===binding.release.sources.web.repository &&
+    fixedExecutorIdentity(toolingRoot).sha256===binding.release.executor.sha256,'EXECUTOR_IDENTITY');
+  ensure(git('ls-remote','--exit-code','origin',ref).split(/\s/)[0]===sha,'EXECUTOR_REMOTE_CHANGED');
 }

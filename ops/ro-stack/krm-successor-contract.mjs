@@ -5,6 +5,7 @@ import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest } from './krm-rel
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
 
+const historicalKrm=KRM;
 const check = (ok, code) => { if (!ok) throw Error(code); };
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a || '') && a.toLowerCase() === String(b).toLowerCase();
 const reusableBuilderSources=new Set(['scripts/build-native-candidate.py',
@@ -179,7 +180,7 @@ export function verifyKrmSource(root, authority) {
 // Parent-owned integration proposal. Insert this helper before inspectKrmNativeBuild,
 // then add the dispatch shown in native-builder-integration.md to its first line.
 // Uses the existing module's fs/path/fileURLToPath/git/KRM/readJson/digest/boundedPath/check/sameHash.
-export function assertKrmCombatBuildCoverage(profile) {
+export function assertKrmCombatBuildCoverage(profile,KRM=historicalKrm) {
   if(KRM.sql.length<=3)return;
   check(KRM.sql.length===4 && KRM.sql[3].path==='sql-files/upgrades/upgrade_20260928_combat_observation.sql' &&
     Array.isArray(profile?.combat_tests) && profile.combat_tests.length>0,'KRM_COMBAT_OBSERVATION_BUILD_REQUIRED');
@@ -188,7 +189,7 @@ export function assertKrmCombatBuildCoverage(profile) {
     ['src/map/status.cpp','src/map/mob.cpp','src/map/persistent_agent.cpp'].every(p=>focused.some(x=>x.inputs?.includes(p))),
     'KRM_COMBAT_OBSERVATION_SOURCE_COVERAGE_REQUIRED');
 }
-function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
+function inspectKrmDirectNativeBuild(buildFile, nativeRoot,KRM=historicalKrm) {
   const legacy='8382039d762786ede1cbfef4a46297c2042aaf60';
   const approachSha='336b19bd0893eb16727f120d0058abc90e194d91';
   const restart='tools/pa-restart-restore/Test-PaRestartRestore.ps1';
@@ -214,7 +215,7 @@ function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
   const setEqual=(a,b)=>Array.isArray(a)&&a.length===b.length&&equal([...a].sort(),[...b].sort());
   const logName=test=>test==='C++ M1 supply policy'?'m1-policy.log':path.basename(test)+'.log';
   const p=KRM.native_build,sha=KRM.native.accepted_source_sha;
-  assertKrmCombatBuildCoverage(p);
+  assertKrmCombatBuildCoverage(p,KRM);
   check(sha!==legacy&&/^[a-f0-9]{40}$/.test(sha)&&p?.schema_version===1&&p.profile==='NATIVE_SOURCE_DIRECT_PASS'&&
     p.source_sha===sha&&p.release_ref===KRM.native.release_ref&&/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(p.release_ref),
     'KRM_NATIVE_BUILD_PROFILE_REQUIRED');
@@ -353,9 +354,9 @@ function inspectKrmDirectNativeBuild(buildFile, nativeRoot) {
   return b;
 }
 
-export function inspectKrmNativeBuild(buildFile, nativeRoot) {
+export function inspectKrmNativeBuild(buildFile, nativeRoot,KRM=historicalKrm) {
   if (KRM.native.accepted_source_sha !== '8382039d762786ede1cbfef4a46297c2042aaf60')
-    return inspectKrmDirectNativeBuild(buildFile, nativeRoot);
+    return inspectKrmDirectNativeBuild(buildFile, nativeRoot,KRM);
   check(!KRM.native_build || (KRM.native_build.profile === 'LEGACY_838_STALE_TEST' &&
     Object.keys(KRM.native_build).length === 1), 'KRM_LEGACY_PROFILE_CHANGED');
   check(buildFile && fs.existsSync(buildFile), 'KRM_NATIVE_BUILD_RECEIPT_REQUIRED');

@@ -52,13 +52,13 @@ export function safeRelative(p){
   fail(p.split('/').every(s=>s && s!=='.' && s!=='..' && !/[. ]$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)),'INVALID_MANIFEST_PATH');
   return p;
 }
-export function webPath(p,m){
+export function webPath(p,m,contract=KRM){
   safeRelative(p);
-  if (isKrm(m) && krmAsset(p)) { assertKrmTuple(m); return p; }
-  if(m?.promotion_mode===V2_MODE&&krmAsset(p)?.relative_path.endsWith('.mp4')){
+  if (isKrm(m,contract) && krmAsset(p,contract)) { assertKrmTuple(m,contract); return p; }
+  if(m?.promotion_mode===V2_MODE&&krmAsset(p,contract)?.relative_path.endsWith('.mp4')){
     assertV2InheritedMp4(m,m.files?.find(row=>row.path===p));return p;
   }
-  if (m?.promotion_mode===G95.mode && krmAsset(p)?.relative_path.endsWith('.mp4')) {
+  if (m?.promotion_mode===G95.mode && krmAsset(p,contract)?.relative_path.endsWith('.mp4')) {
     assertG95InheritedMp4(m,m.files?.find(row=>row.path===p));
     return p;
   }
@@ -77,21 +77,21 @@ export function assertLeaseManifest(lease,rawHash,m){
 }
 export function git(root,...args){const r=spawnSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true,maxBuffer:32*1024*1024});fail(r.status===0,`GIT_FAILED:${args[0]}`);return r.stdout.trim();}
 export function readManifest(file){fail(fs.statSync(file).size<=policy.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');return readJson(file);}
-export function validateHeader(m, limits=policy){
+export function validateHeader(m, limits=policy,contract=KRM){
   fail(m?.schema_version===schema,'COMPLETE_MANIFEST_REQUIRED');
-  if (isKrm(m)) assertKrmTuple(m);
+  if (isKrm(m,contract)) assertKrmTuple(m,contract);
   if(m.promotion_mode===V2_MODE)validateReleaseData(m.release_data);
   fail(Buffer.byteLength(JSON.stringify(m))<=limits.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');
   fail(Array.isArray(m.files) && m.files.length>0 && m.files.length<=limits.max_files,'MANIFEST_FILE_COUNT_EXCEEDS_POLICY');
   fail(m.file_count===m.files.length && /^[a-f0-9]{40}$/i.test(m.web_git_sha || '') && m.web_git_sha===m.candidate_commit &&
     /^[A-Za-z0-9_-]+$/.test(m.candidate_id||'') && m.canonical_repository==='https://github.com/amadiz1988-boop/terminal-arpg.git' &&
-    m.canonical_branch===(m.promotion_mode===V2_MODE ? m.release_data.sources.web.ref.slice(11) : m.promotion_mode===G95.mode ? G95.ref.slice(11) : isKrm(m) ? KRM.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
+    m.canonical_branch===(m.promotion_mode===V2_MODE ? m.release_data.sources.web.ref.slice(11) : m.promotion_mode===G95.mode ? G95.ref.slice(11) : isKrm(m,contract) ? contract.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
     typeof m.asset_release==='string' && m.asset_release.length>0 && /^[a-f0-9]{64}$/i.test(m.asset_package_sha256||'') && /^[a-f0-9]{64}$/i.test(m.asset_manifest_sha256||''),'COMPLETE_MANIFEST_HEADER_INVALID');
   fail(m.manifest_digest===manifestDigest(m),'MANIFEST_DIGEST_MISMATCH');
   const seen=new Set(),folded=new Set();let total=0;
   for(const f of m.files){
-    webPath(f.relative_path,m);
-    const pinnedAsset = isKrm(m) && krmAsset(f.relative_path);
+    webPath(f.relative_path,m,contract);
+    const pinnedAsset = isKrm(m,contract) && krmAsset(f.relative_path,contract);
     if (pinnedAsset) fail(f.source_class==='PRIVATE_ASSET_RELEASE' && f.size===pinnedAsset.size &&
       typeof f.sha256==='string' && f.sha256.toLowerCase()===pinnedAsset.sha256,'KRM_FROZEN_ASSET_CHANGED');
     fail(!seen.has(f.relative_path),'DUPLICATE_MANIFEST_PATH');seen.add(f.relative_path);
@@ -131,8 +131,8 @@ export function expectedPayload(candidateRoot,sha,assetManifest,{audit=false}={}
   return {paths:[...wanted].sort(),tracked,assets,closure};
 }
 
-export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPreimages=true}){
-  const counts=validateHeader(m),actual=new Set(m.files.map(x=>x.path));
+export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPreimages=true,contract=KRM}){
+  const counts=validateHeader(m,policy,contract),actual=new Set(m.files.map(x=>x.path));
   fail(actual.size===expected.paths.length && expected.paths.every(p=>actual.has(p)),'COMPLETE_PAYLOAD_SET_MISMATCH');
   for(const f of m.files){
     const source=boundedPath(candidateRoot,safeRelative(f.path));
@@ -149,9 +149,9 @@ export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPrei
   return {...counts,PRESTAGE_COMPLETE:true,PRESTAGE_FILE_COUNT:m.file_count,PRESTAGE_MISSING:0,PRESTAGE_HASH_MISMATCH:0,PRESTAGE_UNMANIFESTED_REQUIRED:0,ROLLBACK_COVERAGE_FILE_COUNT:m.file_count,ROLLBACK_UNCOVERED_PATH_COUNT:0};
 }
 
-export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true}={}){
-  const m=readManifest(file);validateHeader(m);
-  const root=path.resolve(m.candidate_root),authority=isKrm(m)?KRM:readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
+export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true,contract=KRM}={}){
+  const m=readManifest(file);validateHeader(m,policy,contract);
+  const root=path.resolve(m.candidate_root),authority=isKrm(m,contract)?contract:readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
   fail(path.resolve(m.production_root).toLowerCase()===path.resolve(productionRoot).toLowerCase(),'MANIFEST_PRODUCTION_ROOT_MISMATCH');
   fail(git(root,'rev-parse','HEAD')===m.web_git_sha,'CANDIDATE_NOT_EXACT_SHA');
   const eolProof=m.promotion_mode===POST_DEBT.mode && m.eol_materialization
@@ -168,17 +168,17 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
     const ref=postDebt ? POST_DEBT.webReleaseRef : authority.web.release_ref;
     const tip=git(root,'ls-remote','--exit-code','origin',ref).split(/\s/)[0];
     git(root,'fetch','--no-tags','--no-write-fetch-head','origin',ref);
-    if(postDebt || isKrm(m))fail(tip===m.web_git_sha,postDebt?'POST_DEBT_WEB_RELEASE_TIP_CHANGED':'KRM_WEB_RELEASE_TIP_CHANGED');
+    if(postDebt || isKrm(m,contract))fail(tip===m.web_git_sha,postDebt?'POST_DEBT_WEB_RELEASE_TIP_CHANGED':'KRM_WEB_RELEASE_TIP_CHANGED');
     else git(root,'merge-base','--is-ancestor',m.web_git_sha,tip);
   }
   validateAuthority(m,authority);
   const pkg=inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
-    {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root});
-  fail(assetReleaseErrors(authority.assets,pkg).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
-  const assetManifest=isKrm(m)?readKrmPayloadAssetManifest(m.private_asset_checkout_root):
+    {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,contract});
+  fail(assetReleaseErrors(authority.assets,pkg,contract).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
+  const assetManifest=isKrm(m,contract)?readKrmPayloadAssetManifest(m.private_asset_checkout_root,contract):
     readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
-  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages}),assetPackage:pkg,manifest:m,eolProof};
+  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages,contract}),assetPackage:pkg,manifest:m,eolProof};
 }
 export function verifyDeployed(m,root){
   validateHeader(m);

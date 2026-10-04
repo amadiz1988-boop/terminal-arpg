@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {KRM,krmDigest,loadKrmSealBinding,assertKrmTuple} from '../krm-release-identity.mjs';
+import {sealKrmBundle,verifyBundle} from '../krm-release-bundle.mjs';
+import {precheckKrmRelease} from '../krm-release-precheck.mjs';
+import {inspectKrmNativeBuild} from '../krm-successor-contract.mjs';
+import {RELEASE_SCHEMA,EXECUTOR_SCHEMA,sealReleaseData,dataHash} from '../krm-release-data.mjs';
+import {STATE,at,hash,read,reference} from '../krm-executor-contract.mjs';
+import {manifestDigest,validateHeader} from '../web-complete-manifest.mjs';
+import {assetReleaseErrors} from '../private-asset-release-gate.mjs';
+import {readKrmAssetManifest} from '../krm-private-asset-gate.mjs';
+import {validateManifest} from '../../../scripts/materialize-web-runtime-assets.mjs';
+import {fixture as legacyFixture} from './krm-executor-fixture.mjs';
+
+const toolingRoot=fileURLToPath(new URL('../../..',import.meta.url));
+assert.equal(path.resolve(process.cwd()).toLowerCase(),path.resolve(toolingRoot).toLowerCase(),'WRONG_WORKSPACE_NO_FIXTURE_WRITES');
+const nativeSource='C:/Users/Administrator/source/ghost-island-rathena';
+const git=(cwd,...args)=>{const r=spawnSync('git',args,{cwd,windowsHide:true,maxBuffer:4*2**20});assert.equal(r.status,0,r.stderr.toString());return r.stdout;};
+function clean(base){const p=path.resolve(base);assert.equal(path.dirname(p).toLowerCase(),fs.realpathSync.native(os.tmpdir()).toLowerCase());assert.match(path.basename(p),/^krm-(?:seal-binding|executor)-/);fs.rmSync(p,{recursive:true});}
+function fixture(t){
+  const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-seal-binding-')));t.after(()=>clean(base));
+  const root=path.join(base,'runtime'),candidate=path.join(base,'web'),native=path.join(base,'native'),output=path.join(base,'sealed');
+  for(const p of [root,candidate,native])fs.mkdirSync(p);
+  const put=(r,p,v)=>{const f=at(r,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof v==='object'&&!Buffer.isBuffer(v)?JSON.stringify(v,null,2)+'\n':v);return f;};
+  const contract=structuredClone(KRM),owner='G108 isolated producer',prior='ISOLATED_FINALIZED',sha='a'.repeat(40),asset='e'.repeat(40);
+  contract.owner=owner;contract.workline='G108_OFFLINE';delete contract.rollover.hub_package;
+  contract.web={...contract.web,accepted_source_sha:sha,release_ref:'refs/heads/isolated-web'};
+  contract.assets={...contract.assets,git_sha:asset,manifest_sha256:'d'.repeat(64),package_sha256:'f'.repeat(64)};
+  const launcher='ops/ro-stack/ro-stack.ps1',configPath='ops/ro-stack/stack.config.psd1';
+  const rows=[launcher,'ops/ro-stack/dashboard/app.js'].map(p=>{put(root,p,'old-'+p);put(candidate,p,'old-'+p);const h=hash(at(candidate,p));return {path:p,relative_path:p,sha256:h,candidate_sha256:h,source_class:'GIT_SOURCE',size:fs.statSync(at(candidate,p)).size,production_preimage:'PRESENT',production_preimage_sha256:h};});
+  for(const row of contract.sql){const bytes=git(nativeSource,'show',KRM.native.accepted_source_sha+':'+row.path);assert.equal(krmDigest(bytes),row.git_blob_sha256);put(native,row.path,bytes);}
+  const artifacts=['login-server.exe','char-server.exe','map-server.exe'].map(p=>{put(native,p,'ISOLATED-NOT-A-BINARY-'+p);return {path:p,sha256:hash(at(native,p))};});
+  put(native,'conf/persistent_agent_commands.json','{}\n');
+  git(native,'init','-q','--initial-branch=isolated-native');git(native,'config','user.name','Offline Fixture');git(native,'config','user.email','fixture@example.invalid');
+  git(native,'add','--',...contract.sql.map(r=>r.path),...artifacts.map(r=>r.path),'conf/persistent_agent_commands.json');git(native,'commit','-q','-m','tiny offline source fixture');
+  const ns=git(native,'rev-parse','HEAD').toString().trim();contract.native={...contract.native,accepted_source_sha:ns,release_ref:'refs/heads/isolated-native'};
+  contract.native_build={...contract.native_build,source_sha:ns,release_ref:contract.native.release_ref};
+  const build={schema_version:'native-build-v1',native_git_sha:ns,canonical_repository:contract.native.repository,canonical_branch:'isolated-native',native_build:contract.native_build,tests_result:'PASS',artifacts,config_artifacts:[{source_path:'conf/persistent_agent_commands.json',sha256:hash(at(native,'conf/persistent_agent_commands.json'))}]};
+  const oldNative=[...artifacts.map(r=>r.path),'conf/persistent_agent_commands.json'].map(p=>{const rel='.local/ro-stack/rathena/'+p;put(root,rel,'before-'+p);return {path:rel,sha256:hash(at(root,rel))};});
+  put(root,configPath,'@{ Fixture = $true }\n');put(candidate,configPath,'@{ Fixture = $true }\n');
+  const cfgHash=hash(at(root,configPath)),launcherHash=hash(at(root,launcher));
+  const config=[{path:configPath,source:'config/stack.config.psd1',sha256:cfgHash,preimage_sha256:cfgHash},{path:launcher,source:'payload/'+launcher,sha256:launcherHash,preimage_sha256:launcherHash}];
+  contract.rollover.config={...contract.rollover.config,mode:'ADOPT',path:configPath,preimage_sha256:cfgHash,sha256:cfgHash,source_sha256:cfgHash,launcher_path:launcher,launcher_sha256:launcherHash};contract.rollover.native_mode='APPLY';
+  const tx='.local/ro-stack/krm-transactions/'+prior,old={release:{web_sha:'b'.repeat(40),native_sha:'c'.repeat(40),asset_sha:asset},native:oldNative,sql:contract.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256})),files:rows,config,config_identity_sha256:krmDigest(JSON.stringify(config))};
+  put(root,tx+'/bundle/bundle.json',old);put(root,tx+'/journal.json',{status:'FINALIZED',owner_task_id:KRM.owner});
+  for(const n of ['final-receipt','closed','lease-released'])put(root,tx+'/'+n+'.json',{transaction_id:prior,evidence:'ISOLATED_ONLY',kind:n});
+  const receiptHash=hash(at(root,tx+'/final-receipt.json'));
+  const state={current_deploy_id:prior,fencing_generation:17,current_native_git_sha:old.release.native_sha,current_asset_git_sha:asset,last_deploy_receipt_sha256:receiptHash,production_drift:'CLOSED',accepted_capabilities:[]};put(root,STATE,state);
+  const predecessor={transaction_id:prior,bundle_sha256:hash(at(root,tx+'/bundle/bundle.json')),journal:reference(root,at(root,tx+'/journal.json')),lease:null,pending:null,state:reference(root,at(root,STATE)),history:[reference(root,at(root,tx+'/bundle/bundle.json'))],terminal:Object.fromEntries(['final_receipt','closed','lease_released'].map((k,i)=>[k,reference(root,at(root,tx+'/'+['final-receipt','closed','lease-released'][i]+'.json'))]))};
+  contract.rollover.predecessor={transaction_id:prior,bundle_sha256:predecessor.bundle_sha256,journal_sha256:predecessor.journal.sha256,journal_revision:3,release:old.release,terminal:'FINALIZED',final_receipt_sha256:receiptHash,web_overlays:[]};
+  const manifest={schema_version:'web-complete-v1',promotion_mode:KRM.mode,candidate_id:'ISOLATED_SOURCE',candidate_root:candidate,production_root:root,web_git_sha:sha,candidate_commit:sha,candidate_native_commit:ns,asset_git_sha:asset,canonical_repository:contract.web.repository,canonical_branch:'isolated-web',asset_release:contract.assets.release_tag,asset_package_sha256:contract.assets.package_sha256,asset_manifest_sha256:contract.assets.manifest_sha256,generated_at:'ISOLATED_ONLY',file_count:rows.length,total_payload_bytes:rows.reduce((n,r)=>n+r.size,0),removed_files:[],files:rows};manifest.manifest_digest=manifestDigest(manifest);
+  const manifestPath=put(base,'manifest.json',manifest),buildReceipt=put(base,'build.json',build);
+  const inventory=[...rows.map(({path,sha256,size,source_class})=>({path,sha256,size,source_class})),...oldNative.map(r=>({path:r.path,sha256:hash(at(native,r.path.slice('.local/ro-stack/rathena/'.length))),size:fs.statSync(at(native,r.path.slice('.local/ro-stack/rathena/'.length))).size,source_class:'NATIVE_BINARY'}))];
+  const pred={product:{deploy_id:prior,fence:17,receipt_sha256:receiptHash,inventory_sha256:dataHash(oldNative),native_sha:old.release.native_sha,asset_sha:asset},transaction:{transaction_id:prior,fence:17,revision:3,status:'FINALIZED',receipt_sha256:receiptHash}};
+  const release=sealReleaseData({schema_version:RELEASE_SCHEMA,release_id:'ISOLATED_SOURCE',owner_task_id:owner,kind:'NATIVE_SUCCESSOR',executor:{schema_version:EXECUTOR_SCHEMA,sha256:'1'.repeat(64),adapter:'canonical-krm-native'},sources:Object.fromEntries(['web','native','assets'].map(k=>[k,{repository:k==='assets'?'https://github.com/'+contract.assets.repository+'.git':contract[k].repository,ref:contract[k].release_ref,sha:k==='assets'?asset:contract[k].accepted_source_sha}])),predecessor:pred,inventory,changes:inventory.map(r=>({path:r.path,operation:'REPLACE',before_sha256:'2'.repeat(64),after_sha256:r.sha256})),private_assets:{manifest_sha256:contract.assets.manifest_sha256,package_sha256:contract.assets.package_sha256,required_paths:[]},database:{policy:'RETAIN',schema_before:'3'.repeat(64),schema_after:'3'.repeat(64),old_code_compatible:true,automatic_destructive_rollback:false},acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']}});
+  const releaseFile=put(base,'release.json',release);contract.binding={manifest_sha256:hash(manifestPath),native_build_sha256:hash(buildReceipt),predecessor:pred,release_manifest_digest:release.digest};
+  const contractFile=put(base,'contract.json',contract),inputs={contractFile,contractSha256:hash(contractFile),releaseFile,releaseSha256:hash(releaseFile),manifestPath,manifestSha256:hash(manifestPath),buildReceipt,buildSha256:hash(buildReceipt),owner};
+  const calls=[];const fake=(name,value)=>()=>{calls.push(name);return value;};
+  const testAdapters={web:fake('web',{PRESTAGE_COMPLETE:true}),baseline:fake('baseline',{state,stateHash:hash(at(root,STATE)),bundle:old,predecessor}),nativeSource:fake('nativeSource',{}),build:fake('build',build),tooling:fake('tooling',{git_sha:'4'.repeat(40),ref:contract.tooling_ref}),capabilities:fake('capabilities',{pass:true}),sql:fake('sql',{pass:true}),runtime:fake('runtime',{pass:true,counts:{login:1,char:1,map:1},dashboard_pid:1,database_pid:2,openkore_runtime_count:0,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}})};
+  const options={manifestPath,buildReceipt,nativeRoot:native,productionRoot:root,owner,output,rollover:true,testMode:true,testAdapters};
+  return {base,root,output,contract,manifest,release,build,inputs,options,calls,put,bind:()=>loadKrmSealBinding(inputs)};
+}
+
+test('explicit immutable binding reaches the existing precheck and constructor, keeps historical owner',async t=>{
+  const f=fixture(t),binding=f.bind(),old=JSON.stringify(KRM);assert.ok(Object.isFrozen(binding.contract.rollover));assert.throws(()=>{binding.contract.owner='changed';},TypeError);
+  validateHeader(f.manifest,undefined,binding.contract);assert.throws(()=>validateHeader(f.manifest),/TUPLE_CHANGED/);
+  const result=await sealKrmBundle({...f.options,binding}),bundle=read(result.bundle);
+  assert.equal(bundle.owner_task_id,f.inputs.owner);assert.equal(bundle.release.native_sha,f.release.sources.native.sha);assert.equal(bundle.test_mode,true);
+  assert.equal(bundle.producer_binding.contract.sha256,f.inputs.contractSha256.toUpperCase());assert.equal(hash(at(f.output,'producer-contract.json')),f.inputs.contractSha256);
+  assert.deepEqual(f.calls,['web','baseline','nativeSource','build','tooling','capabilities','sql','runtime']);assert.equal(JSON.stringify(KRM),old);
+  assert.equal(bundle.predecessor_evidence.objects.length,6);assert.equal(read(at(f.output,'preflight.json')).eligible,true);assert.equal(result.production_touched,false);
+});
+for(const [name,change] of [
+  ['missing owner',f=>{delete f.inputs.owner;}],['wrong owner',f=>{f.inputs.owner='someone else';}],
+  ['missing contract hash',f=>{delete f.inputs.contractSha256;}],['wrong contract hash',f=>{f.inputs.contractSha256='0'.repeat(64);}],
+  ['missing release hash',f=>{delete f.inputs.releaseSha256;}],['wrong manifest hash',f=>{f.inputs.manifestSha256='0'.repeat(64);}],
+  ['wrong build hash',f=>{f.inputs.buildSha256='0'.repeat(64);}],
+  ['wrong Web tuple',f=>{f.contract.web.accepted_source_sha='0'.repeat(40);}],['wrong Native tuple',f=>{f.contract.native.accepted_source_sha='0'.repeat(40);}],
+  ['wrong private tuple',f=>{f.contract.assets.manifest_sha256='0'.repeat(64);}],['wrong predecessor fence',f=>{f.contract.binding.predecessor.transaction.fence=16;}],
+  ['wrong predecessor receipt',f=>{f.contract.rollover.predecessor.final_receipt_sha256='0'.repeat(64);}],['borrow historical owner',f=>{f.contract.owner=KRM.owner;}],
+  ['unknown binding field',f=>{f.contract.binding.extra=true;}],['unknown contract field',f=>{f.contract.extra=true;}],
+])test('reject before protected readers/output: '+name,async t=>{
+  const f=fixture(t);change(f);f.put(f.base,'contract.json',f.contract);if(!name.includes('contract hash'))f.inputs.contractSha256=hash(f.inputs.contractFile);
+  await assert.rejects(async()=>sealKrmBundle({...f.options,binding:f.bind()}));assert.deepEqual(f.calls,[]);assert.equal(fs.existsSync(f.output),false);
+});
+test('forged context, changed input and test adapter outside test mode reject',async t=>{
+  const f=fixture(t),b=f.bind();await assert.rejects(precheckKrmRelease({...f.options,binding:{...b}}),/CONTEXT_REQUIRED/);
+  await assert.rejects(precheckKrmRelease({...f.options,binding:b,testMode:false}),/TEST_ADAPTER_FORBIDDEN/);
+  fs.appendFileSync(f.inputs.manifestPath,' ');await assert.rejects(sealKrmBundle({...f.options,binding:b}),/HASH_CHANGED/);assert.deepEqual(f.calls,[]);assert.equal(fs.existsSync(f.output),false);
+});
+test('changed observed predecessor stops before SQL or output',async t=>{
+  const f=fixture(t),b=f.bind(),baseline=f.options.testAdapters.baseline();baseline.state.fencing_generation=18;f.calls.length=0;
+  await assert.rejects(sealKrmBundle({...f.options,binding:b}),/PREDECESSOR_STATE_CHANGED/);assert.deepEqual(f.calls,['web','baseline']);assert.equal(fs.existsSync(f.output),false);
+});
+test('current executor identity is required before protected readers/output',async t=>{
+  const f=fixture(t),b=f.bind();await assert.rejects(sealKrmBundle({...f.options,binding:b,testMode:false,testAdapters:{}}),/EXECUTOR_IDENTITY/);
+  assert.deepEqual(f.calls,[]);assert.equal(fs.existsSync(f.output),false);
+});
+test('Web inventory size binding rejects before protected readers/output',async t=>{
+  const f=fixture(t);f.manifest.files[0].size++;f.manifest.total_payload_bytes++;f.manifest.manifest_digest=manifestDigest(f.manifest);f.put(f.base,'manifest.json',f.manifest);
+  f.inputs.manifestSha256=hash(f.inputs.manifestPath);f.contract.binding.manifest_sha256=f.inputs.manifestSha256;f.put(f.base,'contract.json',f.contract);f.inputs.contractSha256=hash(f.inputs.contractFile);
+  await assert.rejects(async()=>sealKrmBundle({...f.options,binding:f.bind()}),/INVENTORY/);assert.deepEqual(f.calls,[]);assert.equal(fs.existsSync(f.output),false);
+});
+test('existing Native build validator consumes explicit source/profile and retains subsequent identity gate',t=>{
+  const f=fixture(t),b=f.bind();assert.throws(()=>inspectKrmNativeBuild(f.inputs.buildReceipt,f.options.nativeRoot,b.contract),/KRM_NATIVE_BUILD_IDENTITY_INVALID/);
+  assert.throws(()=>inspectKrmNativeBuild(f.inputs.buildReceipt,f.options.nativeRoot),/KRM_NATIVE_BUILD_PROFILE_CHANGED/);
+});
+test('explicit materialization CLI defaults to binding-only dry plan and rejects fixture execute',t=>{
+  const f=fixture(t),cli=at(toolingRoot,'ops/ro-stack/krm-release-executor.mjs'),args=['--action','v2-materialize','--owner',f.inputs.owner,'--transaction',f.release.release_id,'--seal-contract',f.inputs.contractFile,'--seal-contract-sha256',f.inputs.contractSha256,'--release',f.inputs.releaseFile,'--release-sha256',f.inputs.releaseSha256,'--manifest',f.inputs.manifestPath,'--manifest-sha256',f.inputs.manifestSha256,'--build-receipt',f.inputs.buildReceipt,'--build-receipt-sha256',f.inputs.buildSha256,'--output',f.output];
+  const run=extra=>spawnSync(process.execPath,[cli,...args,...extra],{encoding:'utf8',windowsHide:true,timeout:15000});
+  const dry=run([]);assert.equal(dry.status,0,dry.stdout+dry.stderr);assert.equal(JSON.parse(dry.stdout).precheck_executed,false);assert.equal(fs.existsSync(f.output),false);
+  const denied=run(['--execute','true','--test-mode','true']);assert.equal(denied.status,1);assert.match(denied.stdout,/PROGRAMMATIC_ONLY/);assert.equal(fs.existsSync(f.output),false);
+  const noCapacity=run(['--execute','true']);assert.equal(noCapacity.status,1);assert.match(noCapacity.stdout,/SOURCE_INPUT_REQUIRED/);assert.equal(fs.existsSync(f.output),false);
+});
+test('legacy tuple/default verifier unchanged; v2-seal never invokes the producer',t=>{
+  const f=legacyFixture();t.after(()=>clean(f.base));verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);assertKrmTuple(read(at(f.bundleRoot,'manifest.json')));
+  const source=fs.readFileSync(at(toolingRoot,'ops/ro-stack/krm-release-executor.mjs'),'utf8'),branch=source.slice(source.indexOf("if(['precheck','admit','seal'].includes(action))"),source.indexOf("const tx=transactionPath(assertRoot(common.root,false)",source.indexOf("if(['precheck','admit','seal'].includes(action))")));
+  assert.match(branch,/verifyBundle\(/);assert.match(branch,/SEALED_BUNDLE_VERIFIED/);assert.doesNotMatch(branch,/sealKrmBundle|constructKrmBundle|mkdir|writeNew/);
+});
+function audioManifest(p='public/ro/client/bgm/fixture-audio.mp3',sourceClass='PRIVATE_PACKAGE_REQUIRED'){
+  const row={relative_path:p,size:5,sha256:krmDigest('audio'),required_for_web_runtime:true,extension:path.extname(p),source_class:sourceClass,source_provenance:{kind:'USER_PROVIDED_AUDIO'}};
+  return {schema_version:1,asset_count:1,package_required_asset_count:1,source_class_counts:{AUTHORIZED_CLIENT_SOURCE:sourceClass==='AUTHORIZED_CLIENT_SOURCE'?1:0,PRIVATE_PACKAGE_REQUIRED:sourceClass==='PRIVATE_PACKAGE_REQUIRED'?1:0},assets:[row],expected_package_tree_sha256:krmDigest(`${p}\0${row.size}\0${row.sha256}\n`)};
+}
+test('truthful supplied MP3 kind, explicit private manifest and authority identity preserve exact hashes',t=>{
+  const f=fixture(t),m=audioManifest(),bytes=JSON.stringify(m,null,2)+'\n',contract=structuredClone(f.contract);contract.assets.manifest_path='manifest.json';contract.assets.manifest_sha256=krmDigest(bytes);contract.assets.asset_tree_sha256=validateManifest(m);
+  const dir=path.join(f.base,'private');fs.mkdirSync(dir);f.put(dir,'manifest.json',bytes);f.put(dir,KRM.assets.manifest_path,bytes);assert.deepEqual(readKrmAssetManifest(dir,contract),m);assert.throws(()=>readKrmAssetManifest(dir),/MANIFEST_CHANGED/);
+  const proof={...contract.assets,available:true,valid:true,private:true,remote_verified:true};assert.deepEqual(assetReleaseErrors(contract.assets,proof,contract),[]);assert.deepEqual(assetReleaseErrors(contract.assets,proof),['PRIVATE_ASSET_AUTHORITY_UNDEFINED']);proof.private=false;assert.notDeepEqual(assetReleaseErrors(contract.assets,proof,contract),[]);
+});
+for(const [p,c] of [['public/ro/client/ui/a.mp3','PRIVATE_PACKAGE_REQUIRED'],['public/ro/client/bgm/a.png','PRIVATE_PACKAGE_REQUIRED'],['public/ro/client/bgm/nested/a.mp3','PRIVATE_PACKAGE_REQUIRED'],['public/ro/client/bgm/../a.mp3','PRIVATE_PACKAGE_REQUIRED'],['public/ro/client/bgm/a.mp3','AUTHORIZED_CLIENT_SOURCE']])test('audio kind remains bounded: '+p+'/'+c,()=>assert.throws(()=>validateManifest(audioManifest(p,c))));

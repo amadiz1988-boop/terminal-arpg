@@ -6,6 +6,7 @@ import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths } from './krm
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
 
+const historicalKrm=KRM;
 const toolingRoot = fileURLToPath(new URL('../../', import.meta.url));
 const check = (ok, code) => { if (!ok) throw Error(code); };
 function git(root, ...args) {
@@ -13,22 +14,23 @@ function git(root, ...args) {
     env:{...process.env, GIT_TERMINAL_PROMPT:'0', GCM_INTERACTIVE:'Never'}, maxBuffer:16*1024*1024});
   check(r.status === 0, 'KRM_ASSET_GIT_FAILED:' + args[0]); return r.stdout.trim();
 }
-export function readKrmAssetManifest(privateRoot) {
-  const bytes = fs.readFileSync(boundedPath(privateRoot, KRM.assets.manifest_path));
-  check(krmDigest(bytes) === KRM.assets.manifest_sha256, 'KRM_ASSET_MANIFEST_CHANGED');
+export function readKrmAssetManifest(privateRoot,krm=KRM) {
+  const bytes = fs.readFileSync(boundedPath(privateRoot, krm.assets.manifest_path));
+  check(krmDigest(bytes) === krm.assets.manifest_sha256, 'KRM_ASSET_MANIFEST_CHANGED');
   const manifest = JSON.parse(bytes);
-  check(isPinnedKrmManifest(manifest) && validateManifest(manifest) === KRM.assets.asset_tree_sha256,
+  check(isPinnedKrmManifest(manifest,krm) && validateManifest(manifest,krm) === krm.assets.asset_tree_sha256,
     'KRM_ASSET_MANIFEST_INVALID');
   return manifest;
 }
 // Payload view of the pinned manifest: rows retired by the pinned composite
 // predecessor's live amendment are no longer part of the Web payload.
 export function readKrmPayloadAssetManifest(privateRoot, krm = KRM) {
-  const manifest = readKrmAssetManifest(privateRoot), retired = krmRetiredAssetPaths(krm);
+  const manifest = readKrmAssetManifest(privateRoot,krm), retired = krmRetiredAssetPaths(krm);
   check(retired.every(p => manifest.assets.some(row => row.relative_path === p)), 'KRM_RETIRED_ASSET_UNKNOWN');
   return {...manifest, assets: manifest.assets.filter(row => !retired.includes(row.relative_path)), retired_assets: retired};
 }
-export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true}) {
+export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM}) {
+  const KRM=contract;
   const a = KRM.assets;
   check(privateRoot && basePackageRoot && stageRoot, 'KRM_ASSET_ROOTS_REQUIRED');
   for(const root of [privateRoot,basePackageRoot,stageRoot])
@@ -54,7 +56,7 @@ export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, 
       verified.archive_sha256 === a.components.existing_runtime_release.archive_sha256,
       'KRM_BASE_REMOTE_IDENTITY_CHANGED');
   }
-  const manifest = readKrmAssetManifest(privateRoot);
+  const manifest = readKrmAssetManifest(privateRoot,KRM);
   const metadataBytes = fs.readFileSync(boundedPath(privateRoot, a.package_metadata_path));
   check(krmDigest(metadataBytes) === a.package_sha256, 'KRM_PACKAGE_METADATA_CHANGED');
   const meta = JSON.parse(metadataBytes);

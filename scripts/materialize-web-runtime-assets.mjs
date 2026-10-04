@@ -29,13 +29,13 @@ export const canonicalManifestBytes = (bytes) =>
 const normalize = (path) => resolve(path).toLowerCase();
 const within = (path, root) => path === root || path.startsWith(root + sep);
 
-export function validateManifest(manifest) {
+export function validateManifest(manifest,contract) {
   if (manifest?.schema_version !== 1 || !Array.isArray(manifest.assets))
     throw new Error('invalid_manifest_schema');
   if (manifest.asset_count !== manifest.assets.length)
     throw new Error('invalid_manifest_asset_count');
   const seen = new Set();
-  const krm = isPinnedKrmManifest(manifest);
+  const krm = isPinnedKrmManifest(manifest,contract);
   const classes = { AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: 0 };
   let previous = '';
   for (const asset of manifest.assets) {
@@ -43,7 +43,7 @@ export function validateManifest(manifest) {
     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
       path === 'ops/ro-stack/dashboard/skill-ui-assets.json' ||
-      UI_THEME_ASSET_PATH.test(path) || (krm && !!krmAsset(path)));
+      UI_THEME_ASSET_PATH.test(path) || (krm && !!krmAsset(path,contract)));
     if (!approvedRoot || path.includes(':') || path.includes('\\') ||
         path.split('/').some(part => !part || part === '.' || part === '..') || isAbsolute(path) ||
         path <= previous || seen.has(path.toLowerCase())) throw new Error('invalid_manifest_path');
@@ -52,7 +52,9 @@ export function validateManifest(manifest) {
         asset.required_for_web_runtime !== true ||
         asset.extension !== extname(path).toLowerCase() ||
         !Object.hasOwn(classes, asset.source_class) ||
-        !(SOURCE_KINDS.has(asset.source_provenance?.kind) ||
+        !((asset.source_provenance?.kind==='USER_PROVIDED_AUDIO' &&
+          /^public\/ro\/client\/bgm\/[A-Za-z0-9_-]+\.mp3$/.test(path) &&
+          asset.source_class==='PRIVATE_PACKAGE_REQUIRED' && asset.size>0) || SOURCE_KINDS.has(asset.source_provenance?.kind) ||
           (krm && ['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE', 'APPROVED_HEIMDALL_PRIVATE_GIT',
             'APPROVED_SUCCESSOR10_PRIVATE_GIT'].includes(asset.source_provenance?.kind))))
       throw new Error('invalid_manifest_asset');

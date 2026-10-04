@@ -9,10 +9,11 @@ import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
 
+const historicalKrm=KRM;
 const serviceAssets=[
   'ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp',
   'ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4'];
-export function inspectRolloverAssetDelta(previous,next) {
+export function inspectRolloverAssetDelta(previous,next,KRM=historicalKrm) {
   const old=previous.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE'),current=next.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE');
   const byPath=new Map(current.map(x=>[x.path,x]));
   check(new Set(current.map(x=>x.path.toLowerCase())).size===current.length &&
@@ -31,14 +32,14 @@ export function inspectRolloverAssetDelta(previous,next) {
   return {schema_version:'krm-asset-delta-v1',adopted:identity(old),added:identity(added)};
 }
 
-export function verifyKrmCompositeAssetExtension(previous,next) {
+export function verifyKrmCompositeAssetExtension(previous,next,KRM=historicalKrm) {
   check(Array.isArray(previous?.assets) && Array.isArray(next?.assets),'KRM_COMPOSITE_MANIFEST_REQUIRED');
   const rows=next.assets,byPath=new Map(rows.map(x=>[x.relative_path,x]));
   check(new Set(rows.map(x=>x.relative_path.toLowerCase())).size===rows.length &&
     new Set(previous.assets.map(x=>x.relative_path.toLowerCase())).size===previous.assets.length,'KRM_ASSET_DELTA_DUPLICATE');
   check(previous.assets.every(x=>equal(x,byPath.get(x.relative_path))),'KRM_COMPOSITE_METADATA_CHANGED');
   const asFiles=assets=>assets.map(x=>({path:x.relative_path,sha256:x.sha256,source_class:'PRIVATE_ASSET_RELEASE',preimage_sha256:null}));
-  const delta=inspectRolloverAssetDelta(asFiles(previous.assets),asFiles(rows));
+  const delta=inspectRolloverAssetDelta(asFiles(previous.assets),asFiles(rows),KRM);
   check(delta && rows.length===previous.assets.length+delta.added.length,'KRM_COMPOSITE_ADDITIONS_REQUIRED');
   for(const row of rows.filter(x=>delta.added.some(y=>y.path===x.relative_path))) {
     const pinned=KRM.assets.additional_paths.find(x=>x.relative_path===row.relative_path);
@@ -208,7 +209,8 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
 
 // Admission reads the applied predecessor; it never closes, rewrites, or
 // retrospectively accepts that failed deployment.
-export function inspectRolloverPredecessor(root,manifest) {
+export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
+  const KRM={...contract,owner:historicalKrm.owner};
   const spec=KRM.rollover?.predecessor;
   check(spec && /^[A-Za-z0-9_-]+$/.test(spec.transaction_id),'KRM_ROLLOVER_AUTHORITY_REQUIRED');
   const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id;
@@ -297,7 +299,7 @@ export function inspectRolloverPredecessor(root,manifest) {
   if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/generation.json'),'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED');
-  const assetDelta=inspectRolloverAssetDelta(productionFiles,manifest.files);
+  const assetDelta=inspectRolloverAssetDelta(productionFiles,manifest.files,contract);
   const rollback=verifyReference(root,j.rollback);history.push(j.rollback);
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_PREDECESSOR_ROLLBACK_INVALID');
   for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),
@@ -499,7 +501,7 @@ function hubConfigRows(root,packageSpec,configBytes) {
       sameHash(packageSpec.targets[i].preimage_sha256,r.preimage_sha256))),'KRM_HUB_TARGET_HASH_CHANGED');
   return planned;
 }
-export function prepareRolloverConfig(root,sourceRoot,manifest,baseline) {
+export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=historicalKrm) {
   const c=KRM.rollover?.config;check(c,'KRM_ROLLOVER_CONFIG_REQUIRED');
   const input=fs.readFileSync(at(root,c.path)),source=fs.readFileSync(at(sourceRoot,c.path));
   check(sameHash(krmDigest(input),c.preimage_sha256) && sameHash(krmDigest(source),c.source_sha256),
@@ -577,8 +579,8 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline) {
       source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
 }
 
-export function rolloverRollback(baseline,manifest,config) {
-  const retained=krmAdditiveSqlRetention();
+export function rolloverRollback(baseline,manifest,config,KRM=historicalKrm) {
+  const retained=krmAdditiveSqlRetention(KRM);
   return {schema_version:'krm-rollback-contract-v1',previous_web_sha:baseline.bundle.release.web_sha,
     previous_native_sha:baseline.bundle.release.native_sha,previous_receipt:baseline.predecessor.journal,
     predecessor_bundle_sha256:baseline.predecessor.bundle_sha256,

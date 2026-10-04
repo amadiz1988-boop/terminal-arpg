@@ -101,6 +101,25 @@
       "gapIds": [
         "GAP-G8L106-KRM-HUB-CARD-SYNTH"
       ]
+    },
+    {
+      "id": "krm-bound-seal-producer",
+      "status": "PARTIAL",
+      "path": "ops/ro-stack/krm-release-executor.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Hash-bound explicit producer contract; current owner/source versus historical predecessor",
+        "Existing precheck/constructor using isolated protected-reader adapters; dry CLI and verify-only seal",
+        "USER_PROVIDED_AUDIO only for existing public/ro/client/bgm flat MP3 paths"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "limits": "SOURCE_AND_OFFLINE_FIXTURE_ONLY; NO actual seal/Production/SQL/secrets; current-source admission and operation authority remain independently required",
+      "gapIds": [
+        "GAP-G108-V2-REAL-SEAL-BINDING"
+      ]
     }
   ],
   "gaps": [
@@ -169,6 +188,16 @@
       "closedBy": [
         "krm-hub-package-admission"
       ]
+    },
+    {
+      "id": "GAP-G108-V2-REAL-SEAL-BINDING",
+      "status": "IN_PROGRESS",
+      "owner": "G8L-104",
+      "capability": "Explicit immutable binding through existing precheck/seal producer and truthful supplied BGM metadata",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend canonical KRM producer; no second executor or global KRM override"
     }
   ]
 }

@@ -7,9 +7,9 @@ import { readJson } from './legacy-production-baseline.mjs';
 import { KRM } from './krm-release-identity.mjs';
 import { verifyKrmAssetSources } from './krm-private-asset-gate.mjs';
 
-export function assetReleaseErrors(expected, actual) {
+export function assetReleaseErrors(expected, actual,contract=KRM) {
   if (expected?.remote_model === KRM.assets.remote_model) {
-    if (JSON.stringify(expected) !== JSON.stringify(KRM.assets)) return ['PRIVATE_ASSET_AUTHORITY_UNDEFINED'];
+    if (JSON.stringify(expected) !== JSON.stringify(contract.assets)) return ['PRIVATE_ASSET_AUTHORITY_UNDEFINED'];
     if (!actual?.available) return ['PRIVATE_ASSET_PACKAGE_UNAVAILABLE'];
     return actual.valid === true && actual.private === true && actual.remote_verified === true &&
       ['remote_model','repository','git_sha','release_ref','release_tag','package_id','package_version',
@@ -35,7 +35,7 @@ export function inspectPrivatePackage(root, packageRoot, expected, options = {})
   try {
     if (expected.remote_model === KRM.assets.remote_model)
       return verifyKrmAssetSources({privateRoot:options.privateRoot,
-        basePackageRoot:options.basePackageRoot,stageRoot:packageRoot});
+        basePackageRoot:options.basePackageRoot,stageRoot:packageRoot,contract:options.contract});
     const result = spawnSync('python', ['-B', path.join(root, 'scripts/fetch-web-runtime-private-release.py'),
       '--checkout', root, '--verify-release-only'], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
     if (result.status !== 0) return { available: false };
