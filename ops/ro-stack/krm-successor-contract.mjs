@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
+import { sourceBlob } from './post-debt-eol-proof.mjs';
 
 const historicalKrm=KRM;
 const check = (ok, code) => { if (!ok) throw Error(code); };
@@ -612,10 +613,13 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       'KRM_EXISTING_REUSE_BINDING');
     const lines=text(record.log,'TEST_EVIDENCE').trimEnd().split(/\r?\n/);
     check(!lines.some(s=>/^FAIL\b/.test(s)),'KRM_EXISTING_TEST_LOG');
-    if(row.test===restart)check(lines.at(-1)==='PA_RESTART_RESTORE_PASS checks=41' &&
-      lines.filter(s=>s.startsWith('PASS ')).length===41 &&
-      sourceMap.get(restart).source_blob_oid===restartOid && sameHash(sourceMap.get(restart).sha256,restartHash),
-      'KRM_EXISTING_RESTART_EVIDENCE');
+    if(row.test===restart){
+      const locked=sourceBlob(roots.NATIVE_SOURCE,sha,restart);
+      check(lines.at(-1)==='PA_RESTART_RESTORE_PASS checks=41' &&
+        lines.filter(s=>s.startsWith('PASS ')).length===41 &&
+        sourceMap.get(restart).source_blob_oid===restartOid && locked.oid===restartOid &&
+        sameHash(krmDigest(locked.bytes),restartHash),'KRM_EXISTING_RESTART_EVIDENCE');
+    }
     const focusedRow=p.focused_tests.find(x=>x.test===row.test);
     if(focusedRow)check(lines.filter(s=>s===focusedRow.pass_marker).length===1,
       'KRM_EXISTING_FOCUSED_MARKER');
