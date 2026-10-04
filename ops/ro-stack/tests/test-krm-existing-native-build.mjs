@@ -29,7 +29,7 @@ const commit=(root,files)=>{git(root,'add','--',...files);git(root,'-c','core.ho
 const init=(root,repo)=>{fs.mkdirSync(root);git(root,'init','--quiet');git(root,'config','core.autocrlf','false');
   git(root,'remote','add','origin',repo);};
 
-function fixture() {
+function fixture(finite=false) {
   assert.ok(EVIDENCE && PLAN && GUARD && PYTHON && NATIVE,'explicit fixture/preflight inputs required');
   const plan=JSON.parse(fs.readFileSync(PLAN,'utf8')),guard=JSON.parse(fs.readFileSync(GUARD,'utf8'));
   assert.equal(guard.result,'PASS');assert.equal(path.resolve(plan.outputRoot),path.resolve(ROOT));
@@ -59,6 +59,16 @@ function fixture() {
     const entryProfile=c.native_build.focused_tests.find(x=>x.test===entry);
     entryProfile.pass_marker='HUB_SERVICE_ENTRY checks=85 failed=0 layer=EXTRACTED_NATIVE_OFFLINE';
     entryProfile.artifacts=['result.json','tests.log','compile.log','entry-extracted.cpp'];
+    const admission='tools/pa-command-contract/test-service-entry-abuse.py',refine='tools/pa-command-contract/test-refine-fixture.py';
+    const testPaths=['tools/pa-command-contract/build-and-test-pa-contract.ps1',
+      'tools/pa-command-contract/refine-source-harness.mjs','tools/pa-command-contract/test-merchant-native.cpp',
+      'tools/shared-service-hub/run_cpp_contract_test.py','tools/shared-service-hub/test_hub_package.py'];
+    if(finite){
+      c.native_build.focused_tests.find(x=>x.test===admission).artifacts=
+        ['result.json','tests.log','compile.log','admission-extracted.cpp'];
+      c.native_build.focused_tests.find(x=>x.test===refine).pass_marker=
+        'REFINE_FIXTURE_NATIVE checks=99 failed=0 layer=EXTRACTED_NATIVE_OFFLINE';
+    }
     c.native_build.focused_tests=c.native_build.focused_tests.filter(x=>!x.test.endsWith('/test-storage-fixture.py'));
     c.native_build.focused_tests.push({test:'tools/pa-command-contract/test-job-change.py',runner:'python-output',
       inputs:['tools/pa-command-contract/test-job-change.py','tools/pa-command-contract/test-job-change.cpp',
@@ -72,12 +82,21 @@ function fixture() {
       ...c.native_build.focused_tests.flatMap(x=>x.inputs),...c.native_build.config_paths,
       'src/map/persistent_agent_service_hub_registry.generated.hpp','3rdparty/json/include/nlohmann/json.hpp'])].sort();
     for(const f of inputs)write(roots.NATIVE_SOURCE,f,f===restart?restartBytes:'// SYNTHETIC FIXTURE INPUT '+f+'\n');
+    if(finite)write(roots.NATIVE_SOURCE,admission,"# SYNTHETIC ONLY\nfinally:\n    for name in ['admission-test.exe', 'test.obj', 'compile.cmd']:\n        target.unlink(missing_ok=True)\n");
     const ignore=write(roots.NATIVE_SOURCE,'.gitignore','/*.exe\n');assert.ok(fs.existsSync(ignore));
     const materialized='src/map/persistent_agent.cpp';
     write(roots.NATIVE_SOURCE,'.gitattributes',materialized+' text eol=crlf\n');
     const oldSha=commit(roots.NATIVE_SOURCE,[...inputs,'.gitignore','.gitattributes']);
     write(roots.NATIVE_SOURCE,'unrelated.txt','SYNTHETIC unrelated change\n');
     const sha=commit(roots.NATIVE_SOURCE,['unrelated.txt']);
+    let testSha=sha,firstTestSha=sha;
+    if(finite){
+      testPaths.forEach(f=>fs.appendFileSync(path.join(roots.NATIVE_SOURCE,f),'// SYNTHETIC test-only change\n'));
+      firstTestSha=commit(roots.NATIVE_SOURCE,testPaths);
+      fs.appendFileSync(path.join(roots.NATIVE_SOURCE,testPaths[1]),'// SYNTHETIC later exact harness correction\n');
+      testSha=commit(roots.NATIVE_SOURCE,[testPaths[1]]);
+      git(roots.NATIVE_SOURCE,'branch','codex/g108-native-offline-harness-closure-20261005',testSha);
+    }
     const cpp=path.resolve(roots.NATIVE_SOURCE,materialized);
     assert.ok(cpp.startsWith(roots.NATIVE_SOURCE+path.sep));assert.equal(fs.lstatSync(cpp).isSymbolicLink(),false);
     fs.unlinkSync(cpp);git(roots.NATIVE_SOURCE,'checkout-index','--index','--',materialized);
@@ -88,11 +107,13 @@ function fixture() {
     assert.equal(git(roots.NATIVE_SOURCE,'status','--porcelain=v1','--untracked-files=all'),'');
     c.native.accepted_source_sha=sha;c.native_build.source_sha=sha;
     const sourceInputs=inputs.map(f=>({path:f,sha256:hash(fs.readFileSync(path.join(roots.NATIVE_SOURCE,f))),
-      source_blob_oid:git(roots.NATIVE_SOURCE,'rev-parse',sha+':'+f)}));
+      source_blob_oid:git(roots.NATIVE_SOURCE,'rev-parse',testSha+':'+f)}));
     const sourceMap=new Map(sourceInputs.map(x=>[x.path,x]));
     c.native_build.retained_output_contract={schema_version:'g108-native-retained-output-v1',source_sha:sha,
       harnesses:[entry,'tools/pa-command-contract/test-job-change.py'].map(f=>({test:f,
         sha256:sourceMap.get(f).sha256,source_blob_oid:sourceMap.get(f).source_blob_oid}))};
+    if(finite)c.native_build.current_evidence_contract={schema_version:'g108-current-evidence-v1',source_sha:sha,
+      harnesses:[admission,refine,refine.replace(/\.py$/,'.cpp')].map(f=>({...sourceMap.get(f)}))};
     const artifacts=['char-server.exe','login-server.exe','map-server.exe'].map(f=>{
       const bytes=Buffer.from('SYNTHETIC NOT EXECUTABLE '+f+'\n');write(roots.NATIVE_SOURCE,f,bytes);
       return {path:f,sha256:hash(bytes)};});
@@ -133,11 +154,13 @@ function fixture() {
     const original=Object.fromEntries(Object.entries({receipt:'normal-build-receipt.json',invocation:'normal-build-invocation.json',
       script:'run-normal-build.ps1',source_proof:'source-remote-proof.json',index:'evidence-index.json',log:'normal-build.log'})
       .map(([key,f])=>[key,ref('BUILD_EVIDENCE',f)]));
-    const environment={schema_version:1,runtime:{name:'fixture-runtime',version:'1.0'},
+    const baseEnvironment={schema_version:1,runtime:{name:'fixture-runtime',version:'1.0'},
       toolchain:{name:'fixture-toolchain',version:'1.0'},flags:['SYNTHETIC_OFFLINE_ONLY']};
     const coverage=[],coverage_contract=[];
     for(const [n,suite] of profile.all.entries()) {
       const f=c.native_build.focused_tests.find(x=>x.test===suite),folder='suite-'+n;
+      const environment={...baseEnvironment,flags:[...baseEnvironment.flags,
+        ...(finite&&suite===testPaths[3]?['/utf-8']:[])]};
       const harness=suite==='C++ M1 supply policy'?'tools/pa-command-contract/test-m1-supply-policy.cpp':suite;
       const deps=[...(f?.inputs||[harness]),...(suite===entry?
         ['3rdparty/json/include/nlohmann/json.hpp','src/map/persistent_agent_service_hub_registry.generated.hpp']:
@@ -151,8 +174,38 @@ function fixture() {
         /^tools\/pa-command-contract\/test-(merchant|refine|kafra)-native\.cpp$/.exec(suite)?.[1];
       const artifactNames=f?.artifacts||(compiled?[compiled+'.exe',compiled+'.obj']:
         profile.domains.includes(suite)&&suite.endsWith('.mjs')?[path.basename(suite)+'.log.stderr']:[]);
-      const testArtifacts=artifactNames.map(name=>{write(roots.TEST_EVIDENCE,folder+'/'+name,
-        name==='tests.log'?output+'\n':'SYNTHETIC evidence artifact\n');return ref('TEST_EVIDENCE',folder+'/'+name);});
+      const observed=finite&&deps.some(f=>testPaths.includes(f))?
+        deps.includes(testPaths[1])?testSha:firstTestSha:n===0?oldSha:sha;
+      const aliases=finite&&(suite==='C++ M1 supply policy'||compiled==='kafra')?
+        {[compiled+'.exe']:(compiled==='kafra'?'F20':'F13')+'.exe',[compiled+'.obj']:(compiled==='kafra'?'F20':'F13')+'.obj'}:
+        finite&&profile.domains.includes(suite)&&suite.endsWith('.mjs')?
+          {[path.basename(suite)+'.log.stderr']:'F'+(14+profile.domains.indexOf(suite))+'.stderr.log'}:{};
+      const testArtifacts=artifactNames.map(name=>{write(roots.TEST_EVIDENCE,folder+'/'+(aliases[name]||name),
+        name==='tests.log'?output+'\n':'SYNTHETIC evidence artifact\n');return ref('TEST_EVIDENCE',folder+'/'+(aliases[name]||name));});
+      const artifactRoles=Object.entries(aliases).map(([role,actual])=>({role,reference:ref('TEST_EVIDENCE',folder+'/'+actual)}));
+      if(artifactRoles.length){
+        const invocation={schema_version:1,test:suite,source_sha:observed,
+          harness_blob_oid:sourceMap.get(harness).source_blob_oid,environment,test_exit_code:0};
+        if(compiled){
+          const exe=path.join(roots.TEST_EVIDENCE,folder,aliases[compiled+'.exe']);
+          const obj=path.join(roots.TEST_EVIDENCE,folder,aliases[compiled+'.obj']);
+          const argv=['fixture-cl','/Fe"'+exe+'"','/Fo"'+obj+'"'];
+          write(roots.TEST_EVIDENCE,folder+'/actual-compile.cmd',argv.join(' ')+'\n');
+          invocation.compile={exit_code:0,argv,command_evidence:ref('TEST_EVIDENCE',folder+'/actual-compile.cmd')};
+          invocation.test_argv=[exe];
+        }else {invocation.argv=[process.execPath,path.join(roots.NATIVE_SOURCE,harness)];invocation.stderr=artifactRoles[0].reference;}
+        json(roots.TEST_EVIDENCE,folder+'/invocation.json',invocation);
+      }
+      if(finite&&suite===admission){
+        const state=fs.readFileSync(path.join(roots.NATIVE_SOURCE,'src/map/persistent_agent_state.cpp'),'utf8')
+          .replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
+        json(roots.TEST_EVIDENCE,folder+'/result.json',{result:'PASS',sql_checks:56,runtime_started:false,
+          production_touched:false,schema_changed:false,source_sha256:hash(state)});
+        testArtifacts.find(x=>x.path.endsWith('/result.json')).sha256=ref('TEST_EVIDENCE',folder+'/result.json').sha256;
+      }
+      if(finite&&suite===testPaths[3])json(roots.TEST_EVIDENCE,folder+'/invocation.json',{
+        schema_version:1,test:suite,source_sha:observed,harness_blob_oid:sourceMap.get(harness).source_blob_oid,
+        environment,compile:{exit_code:0,argv:['fixture-cl','/utf-8']},test_exit_codes:[0,0]});
       if(suite===profile.approach){json(roots.TEST_EVIDENCE,folder+'/result.json',{
         result:'PASS',baseline:false,runtime_started:false,source_sha256:sourceMap.get('src/map/persistent_agent.cpp').sha256,
         generated_sha256:ref('TEST_EVIDENCE',folder+'/service-approach-extracted.cpp').sha256});
@@ -169,21 +222,26 @@ function fixture() {
             generated_sha256:ref('TEST_EVIDENCE',folder+'/'+(suite===entry?'entry-extracted.cpp':'test.cpp')).sha256,
             argv:['fixture-cl','/std:c++17','/EHsc']}});
       }
-      const observed=n===0?oldSha:sha;
       json(roots.TEST_EVIDENCE,folder+'/environment.json',{test:suite,source_sha:observed,environment});
       json(roots.TEST_EVIDENCE,folder+'/receipt.json',{schema_version:'native-test-evidence-v1',test:suite,
         result:'PASS',exit_code:0,dependency_closure_status:'COMPLETE',source_sha:observed,harness:sourceMap.get(harness),
         input_dependencies:deps.map(f=>sourceMap.get(f)),environment,
         environment_evidence:ref('TEST_EVIDENCE',folder+'/environment.json'),
         log:ref('TEST_EVIDENCE',folder+'/suite.log'),artifacts:testArtifacts,
-        ...([entry,'tools/pa-command-contract/test-job-change.py'].includes(suite)?
+        ...(finite&&[testSha,firstTestSha].includes(observed)?{product_source_sha:sha}:{}),
+        ...(artifactRoles.length?{artifact_roles:artifactRoles}:{}),
+        ...([entry,'tools/pa-command-contract/test-job-change.py'].includes(suite)||artifactRoles.length||finite&&suite===testPaths[3]?
           {invocation_evidence:ref('TEST_EVIDENCE',folder+'/invocation.json')}:{ }),
-        ...(observed!==sha?{reuse:{current_source_sha:sha,original_source_sha:observed,complete_dependency_closure:true}}:{})});
+        ...(observed!==sha&&observed!==testSha?{reuse:{current_source_sha:finite&&observed===firstTestSha?testSha:sha,
+          original_source_sha:observed,complete_dependency_closure:true}}:{})});
       coverage.push({test:suite,receipt:ref('TEST_EVIDENCE',folder+'/receipt.json')});
     }
     const input={schema_version:'krm-existing-native-build-input-v1',owner_task_id:c.owner,contract:c,roots,
-      source_identity:{source_sha:sha,release_ref:c.native.release_ref,source_tree_oid:git(roots.NATIVE_SOURCE,'rev-parse','HEAD^{tree}'),
+      source_identity:{source_sha:sha,release_ref:c.native.release_ref,source_tree_oid:git(roots.NATIVE_SOURCE,'rev-parse',sha+'^{tree}'),
         inputs:sourceInputs},original,artifacts,
+      ...(finite?{test_source_identity:{schema_version:'g108-test-source-v1',product_source_sha:sha,source_sha:testSha,
+        source_tree_oid:git(roots.NATIVE_SOURCE,'rev-parse',testSha+'^{tree}'),
+        ref:'refs/heads/codex/g108-native-offline-harness-closure-20261005'}}:{}),
       config_artifacts:c.native_build.config_paths.map(f=>({source_path:f,source_blob_oid:sourceMap.get(f).source_blob_oid,
         sha256:sourceMap.get(f).sha256})),coverage,coverage_contract};
     const inputFile=json(base,'input.json',input),outputFile=path.join(base,'receipt.json');
@@ -238,6 +296,25 @@ test('complete fixture: original producer -> consumer; direct/legacy/ADOPT dispa
     adopt.rollover.native_mode='APPLY';
     assert.throws(()=>validateKrmNativeBuildReuse(adopt,build,buildHash,original),/KRM_NATIVE_BUILD_REUSE_IDENTITY_CHANGED/);
   } finally {f.cleanup();}
+  const g=fixture(true);try {
+    const immutable=fs.readFileSync(path.join(g.roots.BUILD_EVIDENCE,'normal-build-receipt.json'));
+    const run=g.cli(g.input,true);assert.equal(run.status,0,run.stdout+'\n'+run.stderr);
+    const receipt=JSON.parse(fs.readFileSync(g.outputFile,'utf8'));
+    const consumer=await import(pathToFileURL(path.join(g.roots.METADATA_SOURCE,'ops/ro-stack/krm-successor-contract.mjs')));
+    assert.deepEqual(consumer.inspectKrmNativeBuild(g.outputFile,g.roots.NATIVE_SOURCE,g.c),receipt);
+    assert.equal(receipt.native_git_sha,g.c.native.accepted_source_sha);
+    assert.notEqual(receipt.test_source_identity.source_sha,receipt.native_git_sha);
+    assert.equal(receipt.test_source_identity.source_sha,git(g.roots.NATIVE_SOURCE,'rev-parse','HEAD'));
+    assert.equal(receipt.original_build.source_sha,receipt.native_git_sha);
+    assert.ok(receipt.tests_run.some(r=>r.observed_source_sha!==receipt.native_git_sha &&
+      r.observed_source_sha!==receipt.test_source_identity.source_sha));
+    assert.equal(receipt.tests_run.length,30);
+    assert.deepEqual(fs.readFileSync(path.join(g.roots.BUILD_EVIDENCE,'normal-build-receipt.json')),immutable);
+    assert.equal(krmDirectBuildProfile(KRM).p.focused_tests.find(x=>x.test.endsWith('/test-refine-fixture.py')).pass_marker,
+      'REFINE_FIXTURE_NATIVE checks=69 failed=0 layer=EXTRACTED_NATIVE_OFFLINE');
+    assert.equal(krmDirectBuildProfile(KRM).p.focused_tests.find(x=>x.test.endsWith('/test-service-entry-abuse.py')).artifacts.length,7);
+    console.log('FINITE_POSITIVE = PASS; Product/test-only descendant distinct; P08=99; P05=retained4; actual artifact-role mapping; corrected canonical P07; fixture only');
+  } finally {g.cleanup();}
 });
 
 test('negative group: exact identity/coverage/root errors reject before READY output',()=>{
@@ -292,4 +369,55 @@ test('negative group: exact identity/coverage/root errors reject before READY ou
       /KRM_EXISTING_SOURCE_CHANGED/);} finally {fs.writeFileSync(cpp,raw);}
     assert.equal(cases,28);console.log('NEGATIVE_CASES = 28 PASS; CRLF_CHECKOUT = PASS; fixture only');
   } finally {restore();f.cleanup();}
+  const g=fixture(true);let finiteCases=0;const changedFiles=new Map();
+  const rewrite=(reference,change)=>{const file=path.join(g.roots[reference.root],reference.path);
+    if(!changedFiles.has(file))changedFiles.set(file,fs.readFileSync(file));
+    const record=JSON.parse(fs.readFileSync(file,'utf8'));change(record);json(g.roots[reference.root],reference.path,record);
+    return g.ref(reference.root,reference.path);};
+  const edit=(i,suite,change)=>{const row=i.coverage.find(r=>r.test===suite);row.receipt=rewrite(row.receipt,change);};
+  const rejectFinite=(name,change,code)=>{try {
+    const i=clone(g.input);change(i);const out=path.join(g.base,'finite-rejected-'+name+'.json');
+    const r=g.cli(i,false,g.c.owner,g.c.native.accepted_source_sha,out);
+    assert.equal(r.status,1,name+' unexpectedly passed');assert.match(r.stdout+'\n'+r.stderr,code,name);
+    assert.equal(fs.existsSync(out),false);finiteCases++;
+  } finally {changedFiles.forEach((bytes,file)=>fs.writeFileSync(file,bytes));changedFiles.clear();}};
+  const fixed='tools/pa-command-contract/build-and-test-pa-contract.ps1';
+  const admission='tools/pa-command-contract/test-service-entry-abuse.py';
+  const cpp='C++ M1 supply policy',domain='tools/pa-command-contract/merchant-source-harness.mjs';
+  const hub='tools/shared-service-hub/run_cpp_contract_test.py';
+  try {
+    rejectFinite('test-ref',i=>i.test_source_identity.ref='refs/heads/codex/not-admitted',/KRM_EXISTING_TEST_SOURCE_IDENTITY/);
+    rejectFinite('test-tree',i=>i.test_source_identity.source_tree_oid='0'.repeat(40),/KRM_EXISTING_TEST_SOURCE_IDENTITY/);
+    rejectFinite('product-tree',i=>i.source_identity.source_tree_oid=i.test_source_identity.source_tree_oid,/KRM_EXISTING_SOURCE_IDENTITY/);
+    rejectFinite('test-product',i=>i.test_source_identity.product_source_sha='0'.repeat(40),/KRM_EXISTING_TEST_SOURCE_IDENTITY/);
+    rejectFinite('harness-at-product',i=>edit(i,fixed,r=>r.source_sha=i.source_identity.source_sha),/KRM_EXISTING_REUSE_DEPENDENCY_CHANGED/);
+    rejectFinite('fresh-run-product',i=>edit(i,fixed,r=>r.product_source_sha='0'.repeat(40)),/KRM_EXISTING_TEST_PRODUCT_BINDING/);
+    rejectFinite('current-harness',i=>i.contract.native_build.current_evidence_contract.harnesses[0].sha256='0'.repeat(64),/KRM_EXISTING_CURRENT_HARNESS/);
+    rejectFinite('current-marker',i=>i.contract.native_build.focused_tests.find(r=>r.test.endsWith('/test-refine-fixture.py')).pass_marker='IGNORE_CHECKS',/KRM_EXISTING_FOCUSED_COVERAGE/);
+    rejectFinite('admission-result',i=>edit(i,admission,r=>{r.artifacts=r.artifacts.map(a=>a.path.endsWith('/result.json')?
+      rewrite(a,x=>x.sql_checks=0):a);}),/KRM_EXISTING_ADMISSION_RETENTION/);
+    rejectFinite('role-duplicate',i=>edit(i,cpp,r=>r.artifact_roles.push(clone(r.artifact_roles[0]))),/KRM_EXISTING_ARTIFACT_ROLE/);
+    rejectFinite('role-malformed',i=>edit(i,cpp,r=>r.artifact_roles=null),/KRM_EXISTING_ARTIFACT_ROLE/);
+    rejectFinite('role-without-current-contract',i=>{delete i.contract.native_build.current_evidence_contract;
+      for(const suffix of ['/test-service-entry-abuse.py','/test-refine-fixture.py']){
+        const t=KRM.native_build.focused_tests.find(r=>r.test.endsWith(suffix));
+        Object.assign(i.contract.native_build.focused_tests.find(r=>r.test===t.test),clone(t));
+      }
+    },/KRM_EXISTING_ARTIFACT_ROLE/);
+    rejectFinite('role-false-ref',i=>edit(i,cpp,r=>r.artifact_roles[0].reference.sha256='0'.repeat(64)),/KRM_EXISTING_ARTIFACT_ROLE/);
+    rejectFinite('role-argv',i=>edit(i,cpp,r=>{r.invocation_evidence=rewrite(r.invocation_evidence,x=>x.compile.argv[1]='/Fe"wrong.exe"');}),/KRM_EXISTING_ROLE_COMPILE/);
+    rejectFinite('stderr-runner',i=>edit(i,domain,r=>{r.invocation_evidence=rewrite(r.invocation_evidence,x=>x.argv=['wrong-runner']);}),/KRM_EXISTING_ROLE_STDERR/);
+    rejectFinite('canonical-utf8',i=>edit(i,hub,r=>{r.invocation_evidence=rewrite(r.invocation_evidence,x=>x.compile.argv=[]);}),/KRM_EXISTING_CORRECTED_CANONICAL_RUNNER/);
+    rejectFinite('original-build-reattribution',i=>{i.original.receipt=rewrite(i.original.receipt,r=>r.sourceSha=i.test_source_identity.source_sha);},/KRM_EXISTING_ORIGINAL_BUILD/);
+    const dirty=path.join(g.roots.NATIVE_SOURCE,fixed),raw=fs.readFileSync(dirty);
+    try {rejectFinite('dirty-test-tree',()=>fs.appendFileSync(dirty,'// dirty synthetic input\n'),/KRM_EXISTING_SOURCE_CHANGED/);}
+    finally {fs.writeFileSync(dirty,raw);}
+    rejectFinite('runtime-commit',i=>{const runtime='src/map/persistent_agent.cpp';
+      fs.appendFileSync(path.join(g.roots.NATIVE_SOURCE,runtime),'// forbidden synthetic runtime change\n');
+      const old=i.test_source_identity.source_sha,next=commit(g.roots.NATIVE_SOURCE,[runtime]);
+      git(g.roots.NATIVE_SOURCE,'update-ref',i.test_source_identity.ref,next,old);
+      i.test_source_identity.source_sha=next;i.test_source_identity.source_tree_oid=git(g.roots.NATIVE_SOURCE,'rev-parse','HEAD^{tree}');
+    },/KRM_EXISTING_TEST_ONLY_DIFF/);
+    assert.equal(finiteCases,19);console.log('FINITE_NEGATIVE_CASES = 19 PASS; no runtime/dirty/fake build identity or alias/argv weakening');
+  } finally {g.cleanup();}
 });

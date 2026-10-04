@@ -410,6 +410,17 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
     eq([...a].sort(),[...b].sort());
   const job='tools/pa-command-contract/test-job-change.py';
   const entry='tools/pa-command-contract/test-service-entry.py',retained=p.retained_output_contract;
+  const admission='tools/pa-command-contract/test-service-entry-abuse.py',refine='tools/pa-command-contract/test-refine-fixture.py';
+  const current=p.current_evidence_contract,testIdentity=i.test_source_identity;
+  const testPaths=['tools/pa-command-contract/build-and-test-pa-contract.ps1',
+    'tools/pa-command-contract/refine-source-harness.mjs','tools/pa-command-contract/test-merchant-native.cpp',
+    'tools/shared-service-hub/run_cpp_contract_test.py','tools/shared-service-hub/test_hub_package.py'];
+  const testSha=testIdentity?.source_sha||sha;
+  if(current)check(retained && set(Object.keys(current),['schema_version','source_sha','harnesses']) &&
+    current.schema_version==='g108-current-evidence-v1' && current.source_sha===sha &&
+    set(current.harnesses?.map(r=>r.path),[admission,refine,refine.replace(/\.py$/,'.cpp')]) &&
+    current.harnesses.every(r=>set(Object.keys(r),['path','sha256','source_blob_oid'])),
+    'KRM_EXISTING_CURRENT_EVIDENCE_CONTRACT');
   const storage='tools/pa-command-contract/test-storage-fixture.py',excluded=p.storage_test_applicability;
   if(excluded)check(retained && set(Object.keys(excluded),['schema_version','test','disposition','reason','current_source_sha',
     'recorded_predecessor_source_sha','historical_source_sha','pc_decision','evidence']) &&
@@ -427,7 +438,10 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       set(Object.keys(r),['test','sha256','source_blob_oid'])),'KRM_EXISTING_RETENTION_BINDING');
   const inherited=historicalKrm.native_build.focused_tests.filter(t=>!excluded||t.test!==storage);
   check(p.focused_tests.length===inherited.length+1 &&
-    inherited.every(t=>eq(retained&&t.test===entry?{...t,
+    inherited.every(t=>eq(current&&t.test===admission?{...t,
+      artifacts:['result.json','tests.log','compile.log','admission-extracted.cpp']}:
+      current&&t.test===refine?{...t,pass_marker:'REFINE_FIXTURE_NATIVE checks=99 failed=0 layer=EXTRACTED_NATIVE_OFFLINE'}:
+      retained&&t.test===entry?{...t,
       pass_marker:'HUB_SERVICE_ENTRY checks=85 failed=0 layer=EXTRACTED_NATIVE_OFFLINE',artifacts:entryArtifacts}:t,
       p.focused_tests.find(x=>x.test===t.test))),
     'KRM_EXISTING_FOCUSED_COVERAGE');
@@ -447,24 +461,39 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
   const text=(r,kind)=>new TextDecoder('utf-8',{fatal:true}).decode(bytes(r,kind)).replace(/^\uFEFF/,'');
   check(set(i.coverage?.map(x=>x.test),all) && set(i.coverage_contract?.map(x=>x.test),all),
     'KRM_EXISTING_REQUIRED_SUITE_MISSING');
-  check(git(roots.NATIVE_SOURCE,'rev-parse','HEAD')===sha &&
+  if(testIdentity){
+    check(set(Object.keys(testIdentity),['schema_version','product_source_sha','source_sha','source_tree_oid','ref']) &&
+      testIdentity.schema_version==='g108-test-source-v1' && testIdentity.product_source_sha===sha &&
+      /^[a-f0-9]{40}$/.test(testSha) && testSha!==sha &&
+      testIdentity.ref==='refs/heads/codex/g108-native-offline-harness-closure-20261005' &&
+      git(roots.NATIVE_SOURCE,'rev-parse',testIdentity.ref)===testSha &&
+      git(roots.NATIVE_SOURCE,'merge-base',sha,testSha)===sha &&
+      git(roots.NATIVE_SOURCE,'rev-parse',testSha+'^{tree}')===testIdentity.source_tree_oid,
+      'KRM_EXISTING_TEST_SOURCE_IDENTITY');
+    const diff=git(roots.NATIVE_SOURCE,'diff','--name-status','--no-renames',sha,testSha).split(/\r?\n/);
+    check(set(diff.map(s=>s.slice(2)),testPaths) && diff.every(s=>s.startsWith('M\t')),
+      'KRM_EXISTING_TEST_ONLY_DIFF');
+  }
+  check(git(roots.NATIVE_SOURCE,'rev-parse','HEAD')===testSha &&
     git(roots.NATIVE_SOURCE,'remote','get-url','origin')===c.native.repository &&
     !git(roots.NATIVE_SOURCE,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXISTING_SOURCE_CHANGED');
   const nativeInput=row=>{check(row && /^[a-f0-9]{40}$/i.test(row.source_blob_oid||''),
       'KRM_EXISTING_SOURCE_INPUT');
     const full=existingFile(roots.NATIVE_SOURCE,row.path);
     check(sameHash(digest(full),row.sha256) &&
-      git(roots.NATIVE_SOURCE,'rev-parse',sha+':'+row.path)===row.source_blob_oid &&
+      git(roots.NATIVE_SOURCE,'rev-parse',(testIdentity&&testPaths.includes(row.path)?testSha:sha)+':'+row.path)===row.source_blob_oid &&
       git(roots.NATIVE_SOURCE,'hash-object','--path='+row.path,row.path)===row.source_blob_oid,
       'KRM_EXISTING_SOURCE_INPUT_CHANGED');return full;};
   const sourceInputs=i.source_identity?.inputs;
   check(i.source_identity?.source_sha===sha && i.source_identity.release_ref===p.release_ref &&
-    i.source_identity.source_tree_oid===git(roots.NATIVE_SOURCE,'rev-parse','HEAD^{tree}') &&
+    i.source_identity.source_tree_oid===git(roots.NATIVE_SOURCE,'rev-parse',sha+'^{tree}') &&
     Array.isArray(sourceInputs) && new Set(sourceInputs.map(r=>r.path)).size===sourceInputs.length,
     'KRM_EXISTING_SOURCE_IDENTITY');sourceInputs.forEach(nativeInput);
   const sourceMap=new Map(sourceInputs.map(r=>[r.path,r]));
   if(retained)check(retained.harnesses.every(r=>sourceMap.get(r.test)?.source_blob_oid===r.source_blob_oid &&
     sameHash(sourceMap.get(r.test)?.sha256,r.sha256)),'KRM_EXISTING_RETENTION_HARNESS');
+  if(current)check(current.harnesses.every(r=>sourceMap.get(r.path)?.source_blob_oid===r.source_blob_oid &&
+    sameHash(sourceMap.get(r.path)?.sha256,r.sha256)),'KRM_EXISTING_CURRENT_HARNESS');
   if(excluded){
     const proof=json(excluded.evidence,'TEST_EVIDENCE'),files=['src/map/persistent_agent.cpp','src/map/m1_acceptance_fixture.hpp'];
     const testPaths=[storage,storage.replace(/\.py$/,'.cpp')];
@@ -550,7 +579,17 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       e.flags.every(known),'KRM_EXISTING_ENVIRONMENT_INCOMPLETE');
     check(policy.environment && eq(env.environment,policy.environment) && eq(record.environment,env.environment) &&
       env.source_sha===record.source_sha && env.test===row.test,'KRM_EXISTING_ENVIRONMENT');
-    if(record.source_sha!==sha)check(record.reuse?.current_source_sha===sha &&
+    const testObservation=!!testIdentity && record.source_sha!==sha &&
+      git(roots.NATIVE_SOURCE,'merge-base',sha,record.source_sha)===sha &&
+      git(roots.NATIVE_SOURCE,'merge-base',record.source_sha,testSha)===record.source_sha;
+    if(testObservation){
+      const diff=git(roots.NATIVE_SOURCE,'diff','--name-status','--no-renames',sha,record.source_sha).split(/\r?\n/);
+      check(set(diff.map(s=>s.slice(2)),testPaths) && diff.every(s=>s.startsWith('M\t')),
+        'KRM_EXISTING_OBSERVED_TEST_ONLY_DIFF');
+    }
+    if(testObservation)check(record.product_source_sha===sha,
+      'KRM_EXISTING_TEST_PRODUCT_BINDING');
+    if(record.source_sha!==sha && record.source_sha!==testSha)check(record.reuse?.current_source_sha===(testObservation?testSha:sha) &&
       record.reuse.original_source_sha===record.source_sha && record.reuse.complete_dependency_closure===true,
       'KRM_EXISTING_REUSE_BINDING');
     const lines=text(record.log,'TEST_EVIDENCE').trimEnd().split(/\r?\n/);
@@ -570,8 +609,55 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       /^tools\/pa-command-contract\/test-(merchant|refine|kafra)-native\.cpp$/.exec(row.test)?.[1];
     const requiredArtifacts=compiled?[compiled+'.exe',compiled+'.obj']:
       domains.includes(row.test)&&row.test.endsWith('.mjs')?[path.basename(row.test)+'.log.stderr']:[];
-    check(requiredArtifacts.every(n=>record.artifacts.some(r=>path.basename(r.path)===n)),
+    const aliases=!current?{}:row.test==='C++ M1 supply policy'?{'m1-policy.exe':'F13.exe','m1-policy.obj':'F13.obj'}:
+      row.test==='tools/pa-command-contract/test-kafra-native.cpp'?{'kafra.exe':'F20.exe','kafra.obj':'F20.obj'}:
+      domains.includes(row.test)&&row.test.endsWith('.mjs')?
+        {[path.basename(row.test)+'.log.stderr']:'F'+(14+domains.indexOf(row.test))+'.stderr.log'}:{};
+    const roles=record.artifact_roles===undefined?[]:record.artifact_roles;
+    check(Array.isArray(roles) && new Set(roles.map(r=>r.role)).size===roles.length && roles.every(r=>
+      set(Object.keys(r),['role','reference']) && aliases[r.role]===path.basename(r.reference?.path||'') &&
+      record.artifacts.some(a=>eq(a,r.reference))),'KRM_EXISTING_ARTIFACT_ROLE');
+    roles.forEach(r=>ref(r.reference,'TEST_EVIDENCE'));
+    check(requiredArtifacts.every(n=>record.artifacts.some(r=>path.basename(r.path)===n) || roles.some(r=>r.role===n)),
       'KRM_EXISTING_TEST_ARTIFACTS');
+    if(roles.length){
+      const invocation=json(record.invocation_evidence,'TEST_EVIDENCE');
+      check(invocation.schema_version===1 && invocation.test===row.test && invocation.source_sha===record.source_sha &&
+        invocation.harness_blob_oid===record.harness.source_blob_oid && eq(invocation.environment,e) &&
+        invocation.test_exit_code===0,'KRM_EXISTING_ROLE_INVOCATION');
+      if(compiled){
+        const argv=invocation.compile?.argv,command=text(invocation.compile?.command_evidence,'TEST_EVIDENCE');
+        const output=flag=>{const n=argv.findIndex(a=>a.startsWith(flag));
+          return n<0?'':(argv[n].slice(flag.length)||argv[n+1]||'').replaceAll('"','');};
+        check(invocation.compile.exit_code===0 && Array.isArray(argv) && argv.length>0 && argv.every(known) &&
+          command.includes(argv.join(' ')) && roles.length===2 &&
+          path.resolve(output('/Fe'))===ref(roles.find(r=>r.role.endsWith('.exe')).reference,'TEST_EVIDENCE') &&
+          path.resolve(output('/Fo'))===ref(roles.find(r=>r.role.endsWith('.obj')).reference,'TEST_EVIDENCE') &&
+          Array.isArray(invocation.test_argv) && path.resolve(invocation.test_argv[0])===path.resolve(output('/Fe')),
+          'KRM_EXISTING_ROLE_COMPILE');
+      }else check(Array.isArray(invocation.argv) && invocation.argv.includes(existingFile(roots.NATIVE_SOURCE,harness)) &&
+        eq(invocation.stderr,roles[0].reference),'KRM_EXISTING_ROLE_STDERR');
+    }
+    if(current&&row.test===admission){
+      const harnessText=fs.readFileSync(nativeInput(sourceMap.get(harness)),'utf8').replaceAll('\r\n','\n');
+      const result=json(record.artifacts.find(r=>path.basename(r.path)==='result.json'),'TEST_EVIDENCE');
+      const state=fs.readFileSync(nativeInput(sourceMap.get('src/map/persistent_agent_state.cpp')),'utf8')
+        .replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
+      check(harnessText.includes('finally:') &&
+        harnessText.includes("for name in ['admission-test.exe', 'test.obj', 'compile.cmd']:") &&
+        harnessText.includes('target.unlink(missing_ok=True)') && result.result==='PASS' && result.sql_checks===56 &&
+        result.runtime_started===false && result.production_touched===false && result.schema_changed===false &&
+        sameHash(result.source_sha256,krmDigest(Buffer.from(state))),'KRM_EXISTING_ADMISSION_RETENTION');
+    }
+    if(testIdentity&&row.test==='tools/shared-service-hub/run_cpp_contract_test.py'){
+      const invocation=json(record.invocation_evidence,'TEST_EVIDENCE');
+      check(testObservation && e.flags.includes('/utf-8') &&
+        invocation.schema_version===1 && invocation.test===row.test && invocation.source_sha===record.source_sha &&
+        invocation.harness_blob_oid===record.harness.source_blob_oid && eq(invocation.environment,e) &&
+        invocation.compile?.exit_code===0 && invocation.compile.argv?.includes('/utf-8') &&
+        Array.isArray(invocation.test_exit_codes) && eq(invocation.test_exit_codes,[0,0]),
+        'KRM_EXISTING_CORRECTED_CANONICAL_RUNNER');
+    }
     if(row.test==='tools/pa-command-contract/test-service-approach.py'){
       const result=json(record.artifacts.find(r=>path.basename(r.path)==='result.json'),'TEST_EVIDENCE');
       const generated=record.artifacts.find(r=>path.basename(r.path)==='service-approach-extracted.cpp');
@@ -610,6 +696,7 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
     build_configuration:'Release x64',built_at:normal.finishedUtc,binary_path:'NATIVE_SOURCE/map-server.exe',
     binary_sha256:artifacts.find(r=>r.path==='map-server.exe').sha256,artifacts,config_artifacts:configs,
     source_identity:i.source_identity,tests_run:suites,tests_result:'PASS',metadata_producer:producer,
+    ...(testIdentity?{test_source_identity:testIdentity}:{}),
     test_applicability:excluded?[excluded]:[],
     original_build:{references:i.original,source_sha:normal.sourceSha,started_at:normal.startedUtc,
       finished_at:normal.finishedUtc,toolchain:{executable_path:command,observed_version:observedVersion,
