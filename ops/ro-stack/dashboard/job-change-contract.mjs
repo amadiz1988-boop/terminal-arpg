@@ -6,6 +6,7 @@ const uuid = s => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-
 export function parseJobChangeOptions(value) {
   if (!value || typeof value.available !== 'boolean' || typeof value.policyVersion !== 'string' ||
       !int(value.currentJob) || !int(value.baseLevel, 1) || !int(value.jobLevel, 1) ||
+      ('skillPoint' in value && !int(value.skillPoint)) ||
       !Array.isArray(value.options) || !Array.isArray(value.missing) ||
       value.missing.some(s => typeof s !== 'string') ||
       ['requiredBaseLv', 'requiredJobLv'].some(k => k in value && !int(value[k], 1)) ||

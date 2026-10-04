@@ -2,7 +2,7 @@
 // eligibility and the job change itself come from Native receipts and readback.
 import {registerServiceEntry} from './service-entry.mjs';
 import {serviceRequest} from './service-entry-session.mjs';
-import {JobChangeSession} from './job-change-session.mjs';
+import {JobChangeSession} from './job-change-session.mjs?v=g108-v2';
 import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
 
 export const JOB_NAMES = Object.freeze({0: '初心者', 1: '劍士', 2: '魔法師', 3: '弓箭手', 4: '服事', 5: '商人', 6: '盜賊',
@@ -10,6 +10,7 @@ export const JOB_NAMES = Object.freeze({0: '初心者', 1: '劍士', 2: '魔法�
   17: '流氓', 18: '鍊金術師', 19: '吟遊詩人', 20: '舞孃'});
 export const jobName = id => JOB_NAMES[id] ?? `職業 ${id}`;
 const REASONS = {
+  JOB_CHANGE_SKILL_POINTS_UNSPENT: '請先使用剩餘技能點數，再進行轉職',
   JOB_CHANGE_BASE_LEVEL_REQUIRED: 'Base Lv 未達轉職等級', JOB_CHANGE_JOB_LEVEL_REQUIRED: 'Job Lv 未達轉職等級',
   JOB_CHANGE_CURRENT_JOB_CHANGED: '角色職業已變更，請重新開啟轉職服務', JOB_CHANGE_BRANCH_INVALID: '目前職業不能轉為此職業',
   JOB_CHANGE_SELECTION_STALE: '資料已更新，請重新開啟轉職服務', JOB_CHANGE_SERVICE_UNAVAILABLE: '轉職服務目前無法使用',
@@ -17,7 +18,7 @@ const REASONS = {
 };
 const reasonText = r => REASONS[r] || '轉職未完成，職業沒有變更';
 
-// Level gap rows only. Quest, material, exam and skill-point conditions do not exist.
+// Level gaps and the remaining point blocker come from Native.
 export function levelGaps(snapshot) {
   const rows = [];
   for (const [label, current, required] of [['Base Lv', snapshot?.baseLevel, snapshot?.requiredBaseLv], ['Job Lv', snapshot?.jobLevel, snapshot?.requiredJobLv]])
@@ -49,8 +50,8 @@ export function jobChangeSurface(snapshot, session) {
       for (const gap of gaps) {
         const li = create('li'); li.append(create('strong', '', gap.text), create('span', '', `目前 ${gap.current}／需要 ${gap.required}`)); list.append(li);
       }
-      if (!gaps.length) for (const text of snapshot.missing) list.append(create('li', '', text));
-      body.append(create('p', 'job-change-heading', '尚未達到轉職等級'), list); return;
+      for (const text of snapshot.missing) if (!gaps.some(gap => gap.text === text)) list.append(create('li', '', text));
+      body.append(create('p', 'job-change-heading', '尚未符合轉職條件'), list); return;
     }
     body.append(create('p', 'job-change-heading', '選擇下一個職業'));
     const choices = create('div', 'job-change-choices'); choices.setAttribute('role', 'radiogroup'); choices.setAttribute('aria-label', '可轉職的職業');
@@ -102,7 +103,11 @@ export function jobChangeSurface(snapshot, session) {
 
 export function mountJobChange({storage = globalThis.localStorage} = {}) {
   let scene = null;
-  const session = new JobChangeSession({request: serviceRequest, storage, update: (state, detail) => { if (scene?.isConnected) scene.render(state, detail); }});
+  const session = new JobChangeSession({request: serviceRequest, storage, update: (state, detail) => {
+    if (scene?.isConnected) scene.render(state, detail);
+    if (state === 'CONFIRMED' && detail.freshTransition)
+      document.dispatchEvent(new CustomEvent('ro-job-change-readback', {detail}));
+  }});
   registerServiceEntry('JOB_CHANGE', {close: () => { scene?.dispose(); closeSurface(); }, mount: ({host, snapshot, isCurrent}) => {
     if (!isCurrent()) return;
     scene = jobChangeSurface(snapshot, session); openSurface(scene, host);

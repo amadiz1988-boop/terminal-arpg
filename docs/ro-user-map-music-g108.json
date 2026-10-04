@@ -1,0 +1,26 @@
+{
+  "schema": "g108.user-map-music.v1",
+  "provenance": "USER_PROVIDED_AUDIO",
+  "originalClientVerified": false,
+  "publicBinaryCommit": false,
+  "delivery": "PRIVATE_ASSET_ADMISSION_REQUIRED",
+  "assets": [
+    {
+      "url": "/ro/client/bgm/g108-one-step-closer.mp3",
+      "source": "C:/Users/Administrator/Pictures/ROIMG/One Step Closer_320k.mp3",
+      "bytes": 11154285,
+      "sha256": "7bc85a1387b26237c4542fa2812cc9cd1938eb3381b606f4a60d7cf4a5f5c260"
+    },
+    {
+      "url": "/ro/client/bgm/g108-theme-of-prontera22.mp3",
+      "source": "C:/Users/Administrator/Pictures/ROIMG/Theme of Prontera22.mp3",
+      "bytes": 9146925,
+      "sha256": "035f757b60cfcac4a9c2b82fcf2504c2411d6381887cf4032f6b30eb4ce9a821"
+    }
+  ],
+  "playlists": {
+    "prt_fild08": ["g108-one-step-closer.mp3", "12-streamside.mp3"],
+    "g8l_hub": ["g108-theme-of-prontera22.mp3", "g108-one-step-closer.mp3", "12-streamside.mp3"]
+  },
+  "policySource": "PC9 user-provided South Gate and World Tree music supersession, 2026-10-04"
+}

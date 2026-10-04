@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {jobChangePayload, parseJobChangeOptions, parseJobChangeReceipt, jobChangeReadback, jobChangeSnapshot} from '../ops/ro-stack/dashboard/job-change-contract.mjs';
 import {JobChangeSession} from '../ops/ro-stack/dashboard/job-change-session.mjs';
 import {readJobChangeModel, readJobChangeReadback} from '../ops/ro-stack/dashboard/job-change-server.mjs';
@@ -77,5 +79,46 @@ await test('level gaps come from Native thresholds only',async()=>{
   assert.deepEqual(levelGaps({baseLevel:8,jobLevel:10,requiredBaseLv:10,requiredJobLv:10}).map(g=>g.text),['Base Lv 還需要 2 級']);
   assert.deepEqual(levelGaps({baseLevel:40,jobLevel:33,requiredBaseLv:40,requiredJobLv:40}).map(g=>g.text),['Job Lv 還需要 7 級']);
   assert.equal(parseJobChangeOptions({...entry.jobChange,options:[],requiredBaseLv:0}),null);
+});
+await test('Native point blocker is preserved and browser cannot submit zero', () => {
+  const blocked = {...entry.jobChange, skillPoint:3, options:[], reason:'JOB_CHANGE_SKILL_POINTS_UNSPENT', missing:['還有 3 點技能點數，請先配點再轉職']};
+  assert.equal(parseJobChangeOptions(blocked).skillPoint,3);
+  assert.equal(parseJobChangeOptions({...blocked,skillPoint:-1}),null);
+  assert.throws(()=>jobChangePayload({...intent,skillPoint:0}));
+});
+await test('fresh receipt transition is distinguished from reload reconciliation', async () => {
+  const events=[];const store=storage();
+  const request=async(path,opts)=>opts?.method==='POST'?{}:path.endsWith('/readback')?readback:{command};
+  const s=new JobChangeSession({storage:store,newId:()=>id,request,update:(state,d)=>{if(state==='CONFIRMED')events.push(d);}});
+  await s.confirm(snapshot,12);assert.equal(events[0].freshTransition,true);
+  store.setItem('job-change-pending-9',JSON.stringify({...intent,charId:9,accountId:3}));
+  await new JobChangeSession({storage:store,request,update:(state,d)=>{if(state==='CONFIRMED')events.push(d);}}).confirm(snapshot,null);
+  assert.equal(events[1].freshTransition,false);
+});
+await test('failed transaction produces no successful sound transition', async () => {
+  const events=[];const s=new JobChangeSession({storage:storage(),newId:()=>id,request:async(path,opts)=>opts?{}:{command:{...command,status:'REJECTED',reasonCode:'JOB_CHANGE_SKILL_POINTS_UNSPENT'}},update:(state)=>events.push(state)});
+  await s.confirm(snapshot,12);assert.equal(events.includes('CONFIRMED'),false);assert.equal(events.at(-1),'REJECTED');
+});
+const source=readFileSync(new URL('../ops/ro-stack/dashboard/app.js',import.meta.url),'utf8');
+const soundCode=source.slice(source.indexOf('let pendingJobChangeSound ='),source.indexOf('function preloadShowcaseSource('));
+const listeners={},sounds=[];
+const audio=vm.createContext({document:{addEventListener:(name,fn)=>listeners[name]=fn},playCombatSound:(...args)=>sounds.push(args)});
+vm.runInContext(soundCode,audio);
+await test('receipt waits for exact updated model and sounds once',()=>{
+  listeners['ro-job-change-readback']({detail:{receipt,freshTransition:true}});
+  vm.runInContext('playConfirmedJobChangeSound({charId:9,classId:6},true);playConfirmedJobChangeSound({charId:9,classId:12},false)',audio);
+  assert.equal(sounds.length,0);
+  vm.runInContext('playConfirmedJobChangeSound({charId:9,classId:12},true);playConfirmedJobChangeSound({charId:9,classId:12},true)',audio);
+  assert.deepEqual(sounds[0],['levelUp',0,id,0,0.65]);assert.equal(sounds.length,1);
+});
+await test('duplicate and restored receipt never replay',()=>{
+  for(const freshTransition of [true,false])listeners['ro-job-change-readback']({detail:{receipt,freshTransition}});
+  vm.runInContext('playConfirmedJobChangeSound({charId:9,classId:12},true)',audio);assert.equal(sounds.length,1);
+});
+await test('pending/failed receipts and character switch cannot sound',()=>{
+  for(const status of ['QUEUED','REJECTED'])listeners['ro-job-change-readback']({detail:{receipt:{...receipt,status,commandId:status},freshTransition:true}});
+  listeners['ro-job-change-readback']({detail:{receipt:{...receipt,commandId:'another'},freshTransition:true}});
+  vm.runInContext('playConfirmedJobChangeSound({charId:10,classId:12},true);playConfirmedJobChangeSound({charId:9,classId:12},true)',audio);
+  assert.equal(sounds.length,1);
 });
 console.log(`PASS ${checks} functional component checks; no Browser or live runtime`);

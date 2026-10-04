@@ -22,15 +22,16 @@ const LEGACY_NPCS = {JOB_CHANGE: 'G8L_HubJobChange', CARD_SYNTHESIS: 'G8L_HubCar
   MERCHANT: 'G8L_HubMerchant', KAFRA: '#G8L_HubStorage', REFINE: 'G8L_HubRefine'};
 const JOB_RULES = [[0, [[1, '劍士'], [2, '魔法師'], [3, '弓箭手'], [4, '服事'], [5, '商人'], [6, '盜賊']], 10],
   [1, [[7, '騎士'], [14, '十字軍']], 40], [6, [[12, '刺客'], [17, '流氓']], 40]];
-export function fixtureJobOptions({classId, baseLevel, jobLevel}) {
+export function fixtureJobOptions({classId, baseLevel, jobLevel, skillPoint = 0}) {
   const rule = JOB_RULES.find(([current]) => current === classId);
-  const out = {policyVersion: 'FIXTURE_ONLY', available: true, currentJob: classId, baseLevel, jobLevel, options: [], missing: []};
+  const out = {policyVersion: 'FIXTURE_ONLY', available: true, currentJob: classId, baseLevel, jobLevel, skillPoint, options: [], missing: []};
   if (!rule) return {...out, reason: 'NO_NEXT_JOB'};
   const need = rule[2];
-  if (baseLevel >= need && jobLevel >= need) return {...out, reason: 'OK', options: rule[1].map(([nextJob, displayNameZh]) => ({nextJob, displayNameZh}))};
+  if (baseLevel >= need && jobLevel >= need && skillPoint === 0) return {...out, reason: 'OK', options: rule[1].map(([nextJob, displayNameZh]) => ({nextJob, displayNameZh}))};
   if (baseLevel < need) out.missing.push(`Base Lv 還需要 ${need - baseLevel} 級`);
   if (jobLevel < need) out.missing.push(`Job Lv 還需要 ${need - jobLevel} 級`);
-  return {...out, reason: 'LEVEL_REQUIRED', requiredBaseLv: need, requiredJobLv: need};
+  if (skillPoint > 0) out.missing.push(`還有 ${skillPoint} 點技能點數，請先配點再轉職`);
+  return {...out, reason: skillPoint > 0 ? 'JOB_CHANGE_SKILL_POINTS_UNSPENT' : 'LEVEL_REQUIRED', requiredBaseLv: need, requiredJobLv: need};
 }
 const page = String.raw`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>World Tree fixture</title>
@@ -55,7 +56,7 @@ window.openService = async () => {
 window.closeService = () => { closeSurface(); scene = null; };
 await window.openService(); window.fixtureReady = true;`;
 
-export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{}, newAccount = false,
+export function createFixture({realPage = null, services = [FIXTURE_SERVICE], beforeState = async()=>{}, newAccount = false, userAudioSources = {},
   publicRoot = process.env.WORLD_TREE_FIXTURE_PUBLIC_ROOT ?? path.resolve(dash, '../../../public')} = {}) {
   publicRoot = path.resolve(publicRoot);
   if (/ghost-island-production/i.test(publicRoot)) throw Error('FIXTURE_PRODUCTION_PATH_FORBIDDEN');
@@ -86,6 +87,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     if (c.done) return;
     c.done = true; metrics.executions[c.commandId] = (metrics.executions[c.commandId] ?? 0) + 1;
     if (c.action === 'service_job_change') {
+      if ((state.job.skillPoint ?? 0) > 0) { c.status = 'REJECTED'; c.reasonCode = 'JOB_CHANGE_SKILL_POINTS_UNSPENT'; return; }
       const before = {...state.job};
       state.job = {...state.job, classId: c.body.nextJob, jobLevel: 1}; state.rev += 1;
       c.status = 'CONFIRMED'; c.resultingRevision = state.rev;
@@ -164,7 +166,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, map: state.map, x: state.x, y: state.y}, equipment: []});
     if (realPage && p === '/api/state') {await beforeState();return json(res, {
       // historicalTargetJob mirrors a legacy terminal_target_job$ row still projected as targetJob.
-      account: {username: 'fixture', characterId: 9, targetJob: state.historicalTargetJob}, character: {charId: 9, name: 'G107 Fixture', classId: 0, baseLevel: 1, jobLevel: 1,
+      account: {username: 'fixture', characterId: 9, targetJob: state.historicalTargetJob}, character: {charId: 9, name: 'G107 Fixture', classId: state.job.classId, baseLevel: state.job.baseLevel, jobLevel: state.job.jobLevel,
         targetJob: state.historicalTargetJob,
         hp: 100, maxHp: 100, sp: 50, maxSp: 50, zeny: state.zeny, map: state.map, x: state.x, y: state.y,
         hair: state.hair ?? 1, hairColor: state.hairColor ?? 0, sex: 'M',
@@ -229,6 +231,10 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       const {body, done, mode, at, ...command} = c; return json(res, {command});
     }
     if (realPage && p.startsWith('/api/')) return json(res, {ok: true, available: false, online: true, events: [], messages: [], items: [], rows: [], maps: [], preferences: {}, cursor: null});
+    if (Object.hasOwn(userAudioSources, p)) {
+      res.writeHead(200, {'content-type': 'audio/mpeg'});
+      return res.end(await readFile(userAudioSources[p]));
+    }
     const publicFile = p.startsWith('/ro/') ? path.resolve(publicRoot, '.' + decodeURIComponent(p)) : null;
     if (realPage && publicFile) {
       if (!publicFile.startsWith(publicRoot + path.sep)) throw Error('FIXTURE_PATH_ESCAPE');

@@ -1,5 +1,20 @@
 # 目前狀態
 
+## 2026-10-04 G8L-108 轉職剩餘技能點與音樂來源候選
+
+PC9 使用者追加規則：Native 在轉職 options 與 pc_jobchange 前即時檢查 skill_point == 0，
+保留一轉 10/10、二轉 40/40 與既有權威／回執。Web 顯示剩餘點數與配點提示。
+新確認的轉職回執與讀回完成、原角色模型更新後，沿中央 levelUp 音效播放一次；
+還原既有指令、重複回執與失敗不觸發。原靜音／音量流程維持。
+南門循環為使用者 One Step Closer、既有 Streamside；世界樹 g8l_hub 循環為使用者
+Theme of Prontera22、One Step Closer、Streamside。同圖資料刷新保留進度。
+兩個 MP3 的來源、bytes/hash 與私有准入需求記錄於 ro-user-map-music-g108.json，
+音檔未提交 Git；原 BGM30 首播追加已被此決策取代。
+Native accepted57 基線與 backup7f 分支各自保存，新來源待 PC ACK，
+既有發布 pin／完整建置 receipt 維持歷史來源；Production／DB／服務沒有操作。
+本輪證據為 Native world/SQL doubles、translation-unit syntax、Web component/VM、
+隔離實際 Dashboard Browser。真人聽覺與 Production 玩家驗收沒有執行。
+
 ## 2026-10-03 G8L-108 上線前原始碼強化（Native 建置待 PC 決定）
 
 舊一轉志願已無任何寫入者；唯一寫入函式與退休後殘留判斷已刪除，其餘只讀或在入口回 409。

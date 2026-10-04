@@ -2382,6 +2382,23 @@ function currentShowcaseLayers() {
   );
 }
 
+let pendingJobChangeSound = null;
+const observedJobChangeSounds = new Set();
+document.addEventListener('ro-job-change-readback', ({detail}) => {
+  const receipt = detail?.receipt;
+  if (!detail?.freshTransition || receipt?.status !== 'CONFIRMED' || receipt.readback !== true ||
+      receipt.currentJob === receipt.resultingJobId || observedJobChangeSounds.has(receipt.commandId)) return;
+  observedJobChangeSounds.add(receipt.commandId);
+  pendingJobChangeSound = receipt;
+});
+function playConfirmedJobChangeSound(character, modelReady) {
+  const receipt = pendingJobChangeSound;
+  if (!receipt || !character) return;
+  if (Number(character.charId) !== receipt.charId) { pendingJobChangeSound = null; return; }
+  if (!modelReady || Number(character.classId) !== receipt.resultingJobId) return;
+  pendingJobChangeSound = null;
+  playCombatSound('levelUp', 0, receipt.commandId, 0, 0.65);
+}
 function preloadShowcaseSource(source) {
   if (!source) return Promise.resolve();
   if (!showcasePreloads.has(source)) {
@@ -2604,6 +2621,7 @@ function renderCharacterShowcase(now = performance.now()) {
     shieldAsset?.frontSrc,
   );
   stage.classList.toggle('showcase-fallback', !(bodyReady && hairReady));
+  playConfirmedJobChangeSound(c, bodyReady && hairReady);
   const uiSignature = `${c.name}|${characterShowcase.action}|${characterShowcase.direction}`;
   if (characterShowcase.lastUiSignature !== uiSignature) {
     characterShowcase.lastUiSignature = uiSignature;
@@ -3547,10 +3565,30 @@ function unlockAudio(fromUserGesture = false) {
     for (const key of uiSoundKeys) void prepareCombatAudio(key);
   }
 }
+const userMapMusic = Object.freeze({
+  oneStepCloser: '/ro/client/bgm/g108-one-step-closer.mp3',
+  themeOfProntera: '/ro/client/bgm/g108-theme-of-prontera22.mp3',
+});
+const mapMusicPlaylists = Object.freeze({
+  prt_fild08: [userMapMusic.oneStepCloser, musicSources.prt_fild08],
+  g8l_hub: [userMapMusic.themeOfProntera, userMapMusic.oneStepCloser, musicSources.prt_fild08],
+});
+let musicPlaylistContext = null, musicPlaylistIndex = 0;
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
   const bgm = $('#bgm');
-  const source = musicSources[context];
+  const characterId = lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? null;
+  const identity = context === 'title' ? 'title' : `${characterId}:${context}`;
+  const changed = identity !== musicPlaylistContext;
+  if (changed) { musicPlaylistContext = identity; musicPlaylistIndex = 0; }
+  const playlist = mapMusicPlaylists[context] ?? [musicSources[context]];
+  const source = playlist[musicPlaylistIndex];
+  bgm.loop = playlist.length === 1;
+  bgm.onended = playlist.length > 1 ? () => {
+    if (musicPlaylistContext !== identity) return;
+    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;
+    setMusicContext(context);
+  } : null;
   if (!source) {
     // The original table has maps without an explicit track. Preserve a real
     // map track across a transition, while preventing the login theme from
@@ -3562,7 +3600,7 @@ function setMusicContext(context) {
     bgm.load();
     return;
   }
-  if (source === currentMusic) {
+  if (source === currentMusic && !changed) {
     if (bgm.paused) unlockAudio();
     return;
   }

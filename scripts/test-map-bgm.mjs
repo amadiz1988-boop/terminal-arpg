@@ -1,10 +1,30 @@
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 const root = process.cwd();
 const app = readFileSync(join(root, 'ops', 'ro-stack', 'dashboard', 'app.js'), 'utf8');
+if(process.argv.includes('--playlist-only')) {
+  const bgm={src:null,loop:true,paused:false,loads:0,load(){this.loads++;},pause(){},removeAttribute(){}};
+  const context=vm.createContext({$:()=>bgm, musicSources:{title:'title',prt_fild08:'streamside',prontera:'prontera'},
+    lastState:{character:{charId:9}},gameEntryBootstrap:null,currentMusic:null,worldMapTravelPresentation:null,unlockAudio(){}});
+  vm.runInContext(app.slice(app.indexOf('const userMapMusic ='),app.indexOf('function reportCombatSound(')),context);
+  const set=map=>vm.runInContext(`setMusicContext(${JSON.stringify(map)})`,context);
+  set('prt_fild08');assert.match(bgm.src,/g108-one-step-closer.mp3$/);
+  const firstLoads=bgm.loads;set('prt_fild08');assert.equal(bgm.loads,firstLoads);
+  bgm.onended();assert.equal(bgm.src,'streamside');set('prt_fild08');assert.equal(bgm.src,'streamside');
+  bgm.onended();assert.match(bgm.src,/g108-one-step-closer.mp3$/);
+  const oldEnded=bgm.onended;set('g8l_hub');assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
+  oldEnded();assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
+  bgm.onended();assert.match(bgm.src,/g108-one-step-closer.mp3$/);bgm.onended();assert.equal(bgm.src,'streamside');
+  bgm.onended();assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
+  context.lastState.character.charId=10;set('g8l_hub');assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
+  set('prontera');assert.equal(bgm.src,'prontera');assert.equal(bgm.loop,true);assert.equal(bgm.onended,null);
+  console.log('PASS 13 affected map playlist checks; source VM; no asset reimport or playback');
+  process.exit(0);
+}
 const importedMaps = [
   ...readFileSync(join(root, 'scripts', 'import-openkore-fields.mjs'), 'utf8').matchAll(
     /^  '([^']+)',$/gm,

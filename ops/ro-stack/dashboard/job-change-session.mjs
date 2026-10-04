@@ -1,5 +1,5 @@
 // Functional transaction controller; rendering is intentionally a later UI step.
-import {jobChangePayload, jobChangeReadback} from './job-change-contract.mjs';
+import {jobChangePayload, jobChangeReadback} from './job-change-contract.mjs?v=g108-v2';
 export class JobChangeSession {
   constructor({request, storage, newId = () => crypto.randomUUID(), wait = ms => new Promise(r => setTimeout(r, ms)),
     update = () => {}, attempts = 24}) {
@@ -11,7 +11,7 @@ export class JobChangeSession {
     if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0) return false;
     this.busy = true;
     const key = `job-change-pending-${charId}`;
-    let intent;
+    let intent, freshTransition = false;
     try {
       const saved = this.storage.getItem(key);
       if (saved) {
@@ -25,6 +25,7 @@ export class JobChangeSession {
         const {charId: ignoredId, accountId: ignoredAccount, ...body} = intent;
         jobChangePayload(body);
         this.storage.setItem(key, JSON.stringify(intent));
+        freshTransition = true;
         this.update('SUBMITTING', intent);
         try {
           await this.request(`/api/ro/agents/${charId}/ownership/commands`, {method: 'POST',
@@ -42,7 +43,7 @@ export class JobChangeSession {
         if (command.status === 'CONFIRMED') {
           const readback = await this.request('/api/job_change/readback');
           if (jobChangeReadback(command, readback, intent)) {
-            this.storage.removeItem(key); this.update('CONFIRMED', {receipt: command.receipt, readback}); return true;
+            this.storage.removeItem(key); this.update('CONFIRMED', {receipt: command.receipt, readback, freshTransition}); return true;
           }
         } else if (command.status === 'REJECTED' && !intent.ambiguous &&
           !String(command.reasonCode ?? '').includes('UNKNOWN')) {
