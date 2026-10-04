@@ -579,6 +579,24 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       e.flags.every(known),'KRM_EXISTING_ENVIRONMENT_INCOMPLETE');
     check(policy.environment && eq(env.environment,policy.environment) && eq(record.environment,env.environment) &&
       env.source_sha===record.source_sha && env.test===row.test,'KRM_EXISTING_ENVIRONMENT');
+    if(current&&row.test==='tools/shared-service-hub/test_hub_package.py'){
+      const localPaths=['db/import/map_index.txt','npc/custom/g8l_service_hub_merchant.txt'];
+      const local=e.optional_source_local_inputs;
+      check(set(local?.map(r=>r.path),localPaths) && local.every(r=>
+        set(Object.keys(r),['root','path','present','bytes','sha256']) && r.root==='NATIVE_SOURCE' &&
+        typeof r.present==='boolean'),'KRM_EXISTING_P06_LOCAL_BINDING');
+      for(const r of local){
+        let full=roots.NATIVE_SOURCE;
+        for(const part of r.path.split('/')){full=path.join(full,part);
+          const stat=fs.lstatSync(full,{throwIfNoEntry:false});
+          check(!stat || !stat.isSymbolicLink(),'KRM_EXISTING_P06_LOCAL_REPARSE');}
+        check(fs.existsSync(full)===r.present,'KRM_EXISTING_P06_LOCAL_PRESENCE');
+        if(r.present){
+          const file=ref({root:r.root,path:r.path,sha256:r.sha256},'NATIVE_SOURCE');
+          check(Number.isSafeInteger(r.bytes) && fs.statSync(file).size===r.bytes,'KRM_EXISTING_P06_LOCAL_SIZE');
+        }else check(r.bytes===0 && r.sha256===null,'KRM_EXISTING_P06_LOCAL_ABSENCE');
+      }
+    }
     const testObservation=!!testIdentity && record.source_sha!==sha &&
       git(roots.NATIVE_SOURCE,'merge-base',sha,record.source_sha)===sha &&
       git(roots.NATIVE_SOURCE,'merge-base',record.source_sha,testSha)===record.source_sha;

@@ -16,6 +16,7 @@ const PLAN=process.env.KRM_EXISTING_STORAGE_PLAN;
 const GUARD=process.env.KRM_EXISTING_STORAGE_RESULT;
 const PYTHON=process.env.KRM_EXISTING_PYTHON;
 const NATIVE=process.env.KRM_EXISTING_RESTART_SOURCE;
+const P06_ONLY=process.env.KRM_EXISTING_P06_ONLY==='1';
 let restartBytes;
 const clone=x=>structuredClone(x), hash=x=>createHash('sha256').update(x).digest('hex');
 const write=(root,name,bytes)=>{const f=path.join(root,name);fs.mkdirSync(path.dirname(f),{recursive:true});
@@ -83,7 +84,7 @@ function fixture(finite=false) {
       'src/map/persistent_agent_service_hub_registry.generated.hpp','3rdparty/json/include/nlohmann/json.hpp'])].sort();
     for(const f of inputs)write(roots.NATIVE_SOURCE,f,f===restart?restartBytes:'// SYNTHETIC FIXTURE INPUT '+f+'\n');
     if(finite)write(roots.NATIVE_SOURCE,admission,"# SYNTHETIC ONLY\nfinally:\n    for name in ['admission-test.exe', 'test.obj', 'compile.cmd']:\n        target.unlink(missing_ok=True)\n");
-    const ignore=write(roots.NATIVE_SOURCE,'.gitignore','/*.exe\n');assert.ok(fs.existsSync(ignore));
+    const ignore=write(roots.NATIVE_SOURCE,'.gitignore','/*.exe\n'+(finite?'/db/import/map_index.txt\n':''));assert.ok(fs.existsSync(ignore));
     const materialized='src/map/persistent_agent.cpp';
     write(roots.NATIVE_SOURCE,'.gitattributes',materialized+' text eol=crlf\n');
     const oldSha=commit(roots.NATIVE_SOURCE,[...inputs,'.gitignore','.gitattributes']);
@@ -106,6 +107,7 @@ function fixture(finite=false) {
     assert.match(fs.readFileSync(cpp,'utf8'),/\r\n/);
     assert.equal(git(roots.NATIVE_SOURCE,'status','--porcelain=v1','--untracked-files=all'),'');
     c.native.accepted_source_sha=sha;c.native_build.source_sha=sha;
+    if(finite)write(roots.NATIVE_SOURCE,'db/import/map_index.txt','SYNTHETIC OPTIONAL MAP INDEX\n');
     const sourceInputs=inputs.map(f=>({path:f,sha256:hash(fs.readFileSync(path.join(roots.NATIVE_SOURCE,f))),
       source_blob_oid:git(roots.NATIVE_SOURCE,'rev-parse',testSha+':'+f)}));
     const sourceMap=new Map(sourceInputs.map(x=>[x.path,x]));
@@ -161,6 +163,11 @@ function fixture(finite=false) {
       const f=c.native_build.focused_tests.find(x=>x.test===suite),folder='suite-'+n;
       const environment={...baseEnvironment,flags:[...baseEnvironment.flags,
         ...(finite&&suite===testPaths[3]?['/utf-8']:[])]};
+      if(finite&&suite==='tools/shared-service-hub/test_hub_package.py'){
+        const name='db/import/map_index.txt',bytes=fs.readFileSync(path.join(roots.NATIVE_SOURCE,name));
+        environment.optional_source_local_inputs=[{root:'NATIVE_SOURCE',path:name,present:true,bytes:bytes.length,sha256:hash(bytes)},
+          {root:'NATIVE_SOURCE',path:'npc/custom/g8l_service_hub_merchant.txt',present:false,bytes:0,sha256:null}];
+      }
       const harness=suite==='C++ M1 supply policy'?'tools/pa-command-contract/test-m1-supply-policy.cpp':suite;
       const deps=[...(f?.inputs||[harness]),...(suite===entry?
         ['3rdparty/json/include/nlohmann/json.hpp','src/map/persistent_agent_service_hub_registry.generated.hpp']:
@@ -258,6 +265,13 @@ function fixture(finite=false) {
 }
 
 test('complete fixture: original producer -> consumer; direct/legacy/ADOPT dispatch preserved',async()=>{
+  if(P06_ONLY){const g=fixture(true);try {
+    const run=g.cli(g.input,true);assert.equal(run.status,0,run.stdout+'\n'+run.stderr);
+    const consumer=await import(pathToFileURL(path.join(g.roots.METADATA_SOURCE,'ops/ro-stack/krm-successor-contract.mjs')));
+    const receipt=consumer.inspectKrmNativeBuild(g.outputFile,g.roots.NATIVE_SOURCE,g.c);
+    assert.equal(receipt.original_build.source_sha,g.c.native.accepted_source_sha);
+    console.log('P06_SOURCE_LOCAL_POSITIVE = PASS; exact PRESENT raw reference and ABSENT; no fabricated Git identity; fixture only');
+  } finally {g.cleanup();}return;}
   const f=fixture();try {
     const immutable=fs.readFileSync(path.join(f.roots.BUILD_EVIDENCE,'normal-build-receipt.json'));
     const run=f.cli(f.input,true);assert.equal(run.status,0,run.stdout+'\n'+run.stderr);
@@ -318,6 +332,31 @@ test('complete fixture: original producer -> consumer; direct/legacy/ADOPT dispa
 });
 
 test('negative group: exact identity/coverage/root errors reject before READY output',()=>{
+  if(P06_ONLY){const g=fixture(true);let cases=0;try {
+    const suite='tools/shared-service-hub/test_hub_package.py',row=g.input.coverage.find(r=>r.test===suite);
+    const recordFile=path.join(g.roots.TEST_EVIDENCE,row.receipt.path),recordBytes=fs.readFileSync(recordFile);
+    const original=JSON.parse(recordBytes),envFile=path.join(g.roots.TEST_EVIDENCE,original.environment_evidence.path);
+    const envBytes=fs.readFileSync(envFile);
+    const reject=(name,change,code)=>{try {
+      const i=clone(g.input),r=clone(original),env=JSON.parse(envBytes);change(env.environment);
+      r.environment=clone(env.environment);i.coverage_contract.find(x=>x.test===suite).environment=clone(env.environment);
+      json(g.roots.TEST_EVIDENCE,r.environment_evidence.path,env);r.environment_evidence=g.ref('TEST_EVIDENCE',r.environment_evidence.path);
+      json(g.roots.TEST_EVIDENCE,row.receipt.path,r);i.coverage.find(x=>x.test===suite).receipt=g.ref('TEST_EVIDENCE',row.receipt.path);
+      const out=path.join(g.base,'p06-rejected-'+name+'.json'),result=g.cli(i,false,g.c.owner,g.c.native.accepted_source_sha,out);
+      assert.equal(result.status,1,name+' unexpectedly passed');assert.match(result.stdout+'\n'+result.stderr,code);
+      assert.equal(fs.existsSync(out),false);cases++;
+    }finally {fs.writeFileSync(recordFile,recordBytes);fs.writeFileSync(envFile,envBytes);}};
+    reject('present-mismatch',e=>e.optional_source_local_inputs[0].present=false,/KRM_EXISTING_P06_LOCAL_PRESENCE/);
+    reject('wrong-hash',e=>e.optional_source_local_inputs[0].sha256='0'.repeat(64),/KRM_EXISTING_REFERENCE_HASH/);
+    reject('wrong-size',e=>e.optional_source_local_inputs[0].bytes++,/KRM_EXISTING_P06_LOCAL_SIZE/);
+    reject('wrong-root',e=>e.optional_source_local_inputs[0].root='TEST_EVIDENCE',/KRM_EXISTING_P06_LOCAL_BINDING/);
+    reject('path-escape',e=>e.optional_source_local_inputs[0].path='../map_index.txt',/KRM_EXISTING_P06_LOCAL_BINDING/);
+    reject('unbound',e=>delete e.optional_source_local_inputs,/KRM_EXISTING_P06_LOCAL_BINDING/);
+    reject('fake-absent-hash',e=>e.optional_source_local_inputs[1].sha256='0'.repeat(64),/KRM_EXISTING_P06_LOCAL_ABSENCE/);
+    reject('absent-mismatch',e=>e.optional_source_local_inputs[1].present=true,/KRM_EXISTING_P06_LOCAL_PRESENCE/);
+    reject('fake-git',e=>e.optional_source_local_inputs[0].source_blob_oid='0'.repeat(40),/KRM_EXISTING_P06_LOCAL_BINDING/);
+    assert.equal(cases,9);console.log('P06_SOURCE_LOCAL_NEGATIVE_CASES = 9 PASS; original47 cases not rerun');
+  }finally {g.cleanup();}return;}
   const f=fixture();let cases=0;
   const reject=(name,change,code,{owner=f.c.owner,source=f.c.native.accepted_source_sha,python=false}={})=>{
     const i=clone(f.input);change(i);const out=path.join(f.base,'rejected-'+name+'.json');
