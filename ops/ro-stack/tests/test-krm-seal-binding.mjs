@@ -220,6 +220,7 @@ async function reverseFixture(t){
   f.apply.adapterFactory=ctx=>{
     if(ctx.currentV2)return {runtime:async action=>{
       if(action==='snapshot'){const receipt=at(tx,'abort/payload/deploy-receipt.json');if(fs.existsSync(receipt))f.runtime.dashboard_pid=read(receipt).runtime_after.DashboardPid;return snapshot();}
+      for(const phase of ['assets','web'])assert.throws(()=>executorGate({root:f.root,transactionId:f.release.release_id,owner:f.release.owner_task_id,leaseId:ctx.lease.lease_id,phase,nativeAction:action,testMode:true}),/KRM_ABORT_NATIVE_GATE_ARGUMENTS/);
       executorGate({root:f.root,transactionId:f.release.release_id,owner:f.release.owner_task_id,leaseId:ctx.lease.lease_id,nativeAction:action,testMode:true});lifecycle.push(action);
       if(action==='stop'){f.runtime.counts={login:0,char:0,map:0};f.runtime.pids={login:0,char:0,map:0};}
       if(action==='start'){if(abortStartFail)throw Error('ISOLATED_ABORT_START_INTERRUPTION');generation.value++;f.runtime.counts={login:1,char:1,map:1};f.runtime.pids={login:31,char:32,map:33};}

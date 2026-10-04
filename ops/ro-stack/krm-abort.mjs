@@ -515,7 +515,7 @@ export function abortNativeGate({root,transactionId,owner,leaseId,nativeAction,p
   root=assertRoot(root,testMode);const tx=transactionPath(root,transactionId),intent=read(at(tx,'abort/intent.json'));
   const current=intent.current_v2===true,opened=current?verifyBundle(at(tx,'bundle/bundle.json'),intent.bundle_sha256,root,testMode):null;
   const contract=opened?.contract||KRM;
-  check(owner===contract.owner&&(phase==='web'&&current||['stop','start'].includes(nativeAction))&&(phase?true:intent.lease_id===leaseId)&&
+  check(owner===contract.owner&&(phase==='web'&&current&&!nativeAction||!phase&&['stop','start'].includes(nativeAction))&&(phase?leaseId===undefined:intent.lease_id===leaseId)&&
     intent.transaction_id===transactionId&&!exists(at(tx,'abort/failure.json'))&&!exists(at(tx,'abort/receipt.json')),
     'KRM_ABORT_NATIVE_GATE_ARGUMENTS');
   const c={root,txRoot:tx,transactionId,lease:intent.lease,pending:intent.pending,state:intent.state,
