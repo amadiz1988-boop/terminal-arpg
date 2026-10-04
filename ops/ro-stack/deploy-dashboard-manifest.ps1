@@ -15,6 +15,7 @@ param(
   [string]$V2Transaction,
   [string]$V2TestRunRoot,
   [switch]$TestMode,
+  [ValidateRange(1,1740000)][int]$PayloadBudgetMilliseconds = 1740000,
   [int]$SimulateFailureAfter = 0,
   [switch]$SimulateStartFailure,
   [switch]$SimulateDashboardDown
@@ -34,6 +35,13 @@ $script:watchdogWasEnabled = $false
 $script:watchdogChanged = $false
 $script:simulatedStartFailureConsumed = $false
 $script:completePaths = $null
+$script:payloadTimer = [Diagnostics.Stopwatch]::StartNew()
+$script:fixtureDrainMilliseconds = 0
+$script:drainClockOrigin = [DateTime]::UtcNow
+$script:oldStartHold = $false
+$script:oldStartRequired = $false
+$script:oldStartFault = $false
+$script:oldStartDrain = $null
 $manifestPolicy = Read-GovernanceJson ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../docs/project-control/web-manifest-safety-policy.json')))
 function Invoke-CompleteCheck([string]$Mode, [string]$File, [string]$Root) {
   $output = & node (Join-Path $PSScriptRoot 'web-complete-manifest.mjs') $Mode $File $Root 2>&1 | Out-String
@@ -360,7 +368,102 @@ function Place-NewFileAtomic([string]$Source, [string]$Target) {
   }
 }
 
+function Get-RecoveryClock {
+  $ms = $script:payloadTimer.ElapsedMilliseconds + $script:fixtureDrainMilliseconds
+  $utc = [DateTime]::UtcNow
+  if ($TestMode) {
+    # No injectable clock in live runs. TestMode is confined to an OS temp root.
+    if (-not $script:drainFixtureValidated) {
+      $real = & node -e 'process.stdout.write(require(''node:fs'').realpathSync.native(process.argv[1]))' $plan.Production
+      if ($LASTEXITCODE -ne 0) { throw 'REAUTH_TEST_ROOT_UNPROVEN' }
+      $temp = & node -e 'process.stdout.write(require(''node:fs'').realpathSync.native(require(''node:os'').tmpdir()))'
+      if ($LASTEXITCODE -ne 0 -or $real -ieq $canonicalProduction -or -not $real.StartsWith($temp.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) { throw 'REAUTH_TEST_CLOCK_TEMP_ONLY' }
+      $script:drainFixtureValidated = $true
+    }
+    $utc = $script:drainClockOrigin.AddMilliseconds($ms)
+  }
+  return @{ ms=[long]$ms; utc=$utc }
+}
+function Assert-PayloadBudget([long]$Reserve = 180000) {
+  if ($PayloadBudgetMilliseconds - (Get-RecoveryClock).ms -lt $Reserve) { throw 'REAUTH_RECOVERY_BUDGET_EXHAUSTED' }
+}
+function Assert-RecoveryOwnership {
+  Assert-V2Ownership
+  if ($KrmTransaction) {
+    if (-not $script:krmRestoreGate) { throw 'REAUTH_KRM_OWNER_UNPROVEN' }
+    Assert-KrmPayloadOwnership $plan.Production $script:krmRestoreGate
+  } elseif (-not $TestMode -and -not $V2Transaction) { throw 'REAUTH_GOVERNED_OWNER_REQUIRED' }
+}
+function Get-DashboardProducerSnapshot {
+  if ($TestMode) { return @{ pids=$(if ($script:fixtureDashboardPid -gt 0) { @($script:fixtureDashboardPid) } else { @() }); listeners=$(if ($script:fixtureDashboardPid -gt 0) { 1 } else { 0 }) } }
+  $scriptPath = (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs').Replace('/','\')
+  $nodes = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -OperationTimeoutSec 5)
+  $producers = @()
+  foreach ($node in $nodes) {
+    if (-not $node.CommandLine) { throw 'REAUTH_NODE_IDENTITY_UNKNOWN' }
+    if ($node.CommandLine -match '(?i)dashboard\.mjs(?:["\s]|$)') {
+      if (-not $node.ExecutablePath -or $node.CommandLine.Replace('/','\').IndexOf($scriptPath,[StringComparison]::OrdinalIgnoreCase) -lt 0) { throw 'REAUTH_FOREIGN_DASHBOARD_PRODUCER' }
+      $producers += [int]$node.ProcessId
+    }
+  }
+  return @{ pids=$producers; listeners=@(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq 8788).Count }
+}
+function Assert-ReauthQuiescence {
+  Assert-RecoveryOwnership
+  Assert-PayloadBudget
+  if (-not $TestMode) {
+    $task = @(Get-ScheduledTask -TaskName $watchdogName -ErrorAction Stop)
+    if ($task.Count -ne 1 -or $task[0].Settings.Enabled) { throw 'REAUTH_WATCHDOG_NOT_DISABLED' }
+    $scheduler = New-Object -ComObject 'Schedule.Service'
+    try {
+      $scheduler.Connect()
+      $taskPath = $task[0].TaskPath + $task[0].TaskName
+      if (@($scheduler.GetRunningTasks(0) | Where-Object Path -eq $taskPath).Count) { throw 'REAUTH_WATCHDOG_STILL_RUNNING' }
+    } finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($scheduler) }
+  }
+  $snapshot = Get-DashboardProducerSnapshot
+  if (@($snapshot.pids).Count -ne 0 -or $snapshot.listeners -ne 0) { throw 'REAUTH_PRODUCER_NOT_STOPPED' }
+}
+function Assert-ReauthDrainClock {
+  $clock = Get-RecoveryClock
+  $elapsed = $clock.ms - $script:oldStartDrain.stop_ms
+  $wall = ($clock.utc - ([DateTimeOffset]$script:oldStartDrain.stop_utc).UtcDateTime).TotalMilliseconds
+  if ($elapsed -lt 0 -or $clock.utc -lt ([DateTimeOffset]$script:oldStartDrain.last_utc).UtcDateTime -or [Math]::Abs($wall-$elapsed) -gt 2000) { throw 'REAUTH_RECOVERY_CLOCK_CHANGED' }
+  $script:oldStartDrain.last_utc = $clock.utc.ToString('o')
+  $script:oldStartDrain.elapsed_ms = $elapsed
+  return ($elapsed -ge 600000 -and $clock.utc -ge ([DateTimeOffset]$script:oldStartDrain.expiry_utc).UtcDateTime)
+}
+function Wait-ReauthOldStart {
+  $script:oldStartRequired = $true; $script:oldStartHold = $true
+  try {
+    if ($script:oldStartFault -or $script:oldStartDrain) { throw 'REAUTH_DRAIN_SECOND_ATTEMPT_DENIED' }
+    Assert-ReauthQuiescence
+    Assert-PayloadBudget 780000 # Full TTL plus restore/start/receipt reserve.
+    $clock = Get-RecoveryClock
+    $script:oldStartDrain = [ordered]@{ stop_utc=$clock.utc.ToString('o'); stop_ms=$clock.ms; last_utc=$clock.utc.ToString('o'); expiry_utc=$clock.utc.AddMilliseconds(600000).ToString('o'); elapsed_ms=0; passed=$false; start_attempted=$false; clock_assumption='TRUSTED_OS_CLOCK_NO_UNOBSERVED_HISTORICAL_REWIND' }
+    do {
+      Assert-ReauthQuiescence
+      if (Assert-ReauthDrainClock) { break }
+      if ($TestMode) { $script:fixtureDrainMilliseconds += 1000 } else { Start-Sleep -Milliseconds 1000 }
+    } while ($true)
+    $script:oldStartDrain.passed = $true
+  } catch { $script:oldStartFault=$true; throw }
+}
+function Assert-ReauthOldStart {
+  try {
+    if ($script:oldStartFault -or -not $script:oldStartDrain.passed -or $script:oldStartDrain.start_attempted) { throw 'REAUTH_OLD_START_NOT_AUTHORIZED' }
+    Assert-ReauthQuiescence
+    if (-not (Assert-ReauthDrainClock)) { throw 'REAUTH_OLD_START_BEFORE_EXPIRY' }
+    $script:oldStartDrain.start_attempted = $true
+  } catch { $script:oldStartFault=$true; throw }
+}
+function Confirm-ReauthRecovery {
+  Assert-RecoveryOwnership
+  if ($script:oldStartFault -or -not $script:oldStartDrain.start_attempted) { throw 'REAUTH_RECOVERY_NOT_CONFIRMED' }
+  $script:oldStartHold = $false
+}
 function Invoke-DashboardService([string]$Action) {
+  Assert-PayloadBudget
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
   if (($KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction -or $V2Transaction) -and $Action -ceq 'start') {
     . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
@@ -386,17 +489,23 @@ function Invoke-DashboardService([string]$Action) {
 }
 
 function Invoke-DashboardStop([int]$OldPid) {
-  Assert-V2Ownership
+  Assert-RecoveryOwnership
+  Assert-PayloadBudget
+  $snapshot = Get-DashboardProducerSnapshot
+  if (@($snapshot.pids).Count -gt 1 -or (@($snapshot.pids).Count -eq 1 -and $snapshot.pids[0] -ne $OldPid)) { throw 'REAUTH_STOP_PRODUCER_IDENTITY_CHANGED' }
   if ($TestMode) { $script:fixtureDashboardPid = 0; return }
+  if ($OldPid -eq 0) { if ($snapshot.listeners) { throw 'REAUTH_STOP_LISTENER_UNOWNED' }; return }
   $ownedProcess=$null
-  if($KrmWebRecovery -or $KrmPhase -ceq 'web'){
+  if($OldPid -gt 0){
     . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
     $state=Read-LaunchEvidence (Join-Path $plan.Production '.local/ro-stack/dashboard/state.json')
     if([int]$state.pid -ne $OldPid){throw 'DASHBOARD_STOP_STATE_IDENTITY_CHANGED'}
     $identity=Get-LaunchProcessIdentity $OldPid
+    if (-not $state.startedAt -or ([DateTime]$state.startedAt).ToUniversalTime() -ne ([DateTime]$identity.started_at).ToUniversalTime()) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
     $ownedProcess=Assert-DashboardProcessIdentity $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs')
   }
-  try { Invoke-DashboardService 'stop' } finally { if($ownedProcess){$ownedProcess.Dispose()} }
+  # Stop the held generation, not a second state-file PID read by the service.
+  try { Stop-IdentityBoundDashboard $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs') } finally { if($ownedProcess){$ownedProcess.Dispose()} }
   $deadline = (Get-Date).AddSeconds(10)
   do {
     $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)
@@ -409,6 +518,7 @@ function Invoke-DashboardStop([int]$OldPid) {
 
 function Invoke-DashboardStart {
   Assert-V2Ownership
+  if ($script:oldStartRequired) { Assert-ReauthOldStart }
   if ($TestMode) {
     if ($SimulateStartFailure -and -not $script:simulatedStartFailureConsumed) {
       $script:simulatedStartFailureConsumed = $true
@@ -440,6 +550,7 @@ function Suspend-WebWatchdog {
 }
 
 function Resume-WebWatchdog {
+  if ($script:oldStartHold) { return }
   if ($script:watchdogChanged) {
     Enable-ScheduledTask -TaskName $watchdogName -ErrorAction Stop | Out-Null
     $script:watchdogChanged = $false
@@ -472,6 +583,7 @@ function Restore-All($Entries, [string]$RunRoot) {
     }
   }
   foreach ($entry in $Entries) {
+    if ($script:oldStartRequired) { Assert-PayloadBudget }
     Assert-V2Ownership
     if ($script:krmRestoreGate) { Assert-KrmPayloadOwnership $plan.Production $script:krmRestoreGate }
     if ($entry.PreimageAbsent) {
@@ -759,11 +871,13 @@ try {
       if ((Get-Sha256 $backup) -ne $entry.PreimageHash) { throw "BACKUP_HASH_MISMATCH:$($entry.Path)" }
     }
   }
+  $script:oldStartRequired=$true; $script:oldStartHold=$true
   Suspend-WebWatchdog
   $productionTouched = $true
   $dashboardStopped = $true
   $failurePhase = 'ROLLBACK_DASHBOARD_STOP'
   Invoke-DashboardStop $before.DashboardPid
+  Wait-ReauthOldStart
   $failurePhase = 'ROLLBACK_CANDIDATE_RECHECK'
   foreach ($entry in $plan.Entries) {
     if ($entry.Deleted) { if (Test-Path -LiteralPath $entry.Target) { throw 'V2_DELETED_PATH_DRIFT' } }
@@ -776,7 +890,9 @@ try {
   $failurePhase = 'ROLLBACK_FINALIZATION'
   $after = Get-Topology
   Assert-Topology $after $before.NativePids
+  Confirm-ReauthRecovery
   $rollbackReceipt = [ordered]@{ timestamp = [DateTimeOffset]::UtcNow.ToString('o'); mode = 'ROLLBACK';
+    reauth_old_start_gate = $script:oldStartDrain;
     result = 'PREIMAGE_RESTORED'; manifest_sha256 = $plan.ManifestHash; candidate_commit = $plan.Commit;
     candidate_root = $plan.Candidate;
     production_root = $plan.Production; files_changed = @($plan.Entries | ForEach-Object { $_.Path });
@@ -794,19 +910,22 @@ try {
   exit 0
 } catch {
   $failure = $_.Exception.Message
-  $recovery = 'NOT_REQUIRED'
+  $recovery = if ($script:oldStartRequired) { 'STOP_RECOVER' } else { 'NOT_REQUIRED' }
   $rollbackAttempted = $false
-  if ($dashboardStopped -and $runRoot -and $plan) {
+  if ($dashboardStopped -and $runRoot -and $plan -and -not $script:oldStartRequired) {
     $rollbackAttempted = $true
     try {
+      $script:oldStartRequired=$true; $script:oldStartHold=$true
       Suspend-WebWatchdog
       $current = Get-Topology
-      if ($current.DashboardPid -ne 0) { Invoke-DashboardStop $current.DashboardPid }
+      Invoke-DashboardStop $current.DashboardPid
+      Wait-ReauthOldStart
       Restore-All -Entries $plan.Entries -RunRoot $runRoot
       Invoke-DashboardStart
       Assert-Topology (Get-Topology) $before.NativePids
       $validation = Test-Preimages $plan.Entries
       if (-not $validation.pass) { throw 'AUTOMATIC_ROLLBACK_PREIMAGE_VALIDATION_FAILED' }
+      Confirm-ReauthRecovery
       $recovery = 'PREIMAGE_RESTORED'
     } catch { $recovery = "ROLLBACK_FAILED:$($_.Exception.Message)" }
   }
@@ -819,6 +938,7 @@ try {
     try { Write-Receipt -Path $failureReceiptFile -Value ([ordered]@{
       timestamp = [DateTimeOffset]::UtcNow.ToString('o'); mode = if ($Deploy) { 'DEPLOY' } else { 'ROLLBACK' };
       status = 'FAILED'; result = 'FAIL_CLOSED'; failure_phase = $failurePhase; failure_reason = $failure;
+      reauth_old_start_gate = $script:oldStartDrain;
       manifest_hash = if ($plan) { $plan.ManifestHash } else { $null };
       manifest_sha256 = if ($plan) { $plan.ManifestHash } else { $null };
       candidate_commit = if ($plan) { $plan.Commit } else { $null };

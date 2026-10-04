@@ -348,6 +348,9 @@ function runPayload(ctx,s,webRecovery=false,reverse=false) {
   const KRM=ctx.contract||historicalKrm;
   const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(here,'deploy-dashboard-manifest.ps1'),
     '-Deploy','-KrmPhase',s,'-KrmTransaction',ctx.transactionId,'-ProductionRoot',ctx.root,'-OwnerTaskId',KRM.owner];
+  // Preserve the actual 30-minute outer timeout; reserve one minute for return
+  // and durable failure handling outside the bounded payload child.
+  args.push('-PayloadBudgetMilliseconds','1740000');
   if(webRecovery)args.push('-KrmWebRecovery');
   if(reverse){args.splice(args.indexOf('-Deploy'),1,'-Rollback');}
   if(ctx.testMode)args.push('-TestMode');

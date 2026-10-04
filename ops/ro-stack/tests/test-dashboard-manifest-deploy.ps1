@@ -1,5 +1,98 @@
 [CmdletBinding()]
-param()
+param([switch]$ReauthGateOnly)
+
+if ($ReauthGateOnly) {
+  $ErrorActionPreference='Stop'
+  $source=Join-Path $PSScriptRoot '../deploy-dashboard-manifest.ps1'
+  $tokens=$null; $errors=$null
+  $ast=[Management.Automation.Language.Parser]::ParseFile($source,[ref]$tokens,[ref]$errors)
+  if ($errors.Count) { throw 'SOURCE_PARSE_FAILED' }
+  $names=@('Get-RecoveryClock','Assert-PayloadBudget','Assert-RecoveryOwnership','Get-DashboardProducerSnapshot','Assert-ReauthQuiescence','Assert-ReauthDrainClock','Wait-ReauthOldStart','Assert-ReauthOldStart','Confirm-ReauthRecovery','Invoke-DashboardStop','Invoke-DashboardStart','Resume-WebWatchdog')
+  foreach ($name in $names) {
+    $definition=$ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$false)
+    if ($definition.Count -ne 1) { throw "FUNCTION_NOT_UNIQUE:$name" }
+    . ([scriptblock]::Create($definition[0].Extent.Text))
+  }
+  $realClock=(Get-Item Function:Get-RecoveryClock).ScriptBlock
+  # Only this isolated test process replaces OS clock/process seams. No shipping
+  # parameter, environment variable, authority bypass or Production clock injection.
+  function Get-RecoveryClock { @{ms=[long]$script:ms;utc=$script:epoch.AddMilliseconds($script:ms+$script:wallOffset)} }
+  function Assert-V2Ownership {
+    if ($script:ms -ge 1000) {
+      if ($script:case -eq 'fence-loss') { throw 'V2_TEST_FENCE_CHANGED' }
+      if ($script:case -eq 'budget-midwait') { $script:PayloadBudgetMilliseconds=1000 }
+      if ($script:case -eq 'clock-backward') { $script:wallOffset=-5000 }
+      if ($script:case -eq 'clock-forward') { $script:wallOffset=5000 }
+    }
+  }
+  function Assert-KrmPayloadOwnership($Root,$Gate) { if ($script:case -eq 'owner-loss' -and $script:ms -ge 1000) { throw 'KRM_LEASE_NOT_OWNED' } }
+  function Get-DashboardProducerSnapshot {
+    $pids=@(); if ($script:case -eq 'stop-multiple') { $pids=@(7,8) }
+    elseif ($script:case -eq 'producer-reborn' -and $script:ms -ge 1000) { $pids=@(7) }
+    return @{pids=$pids;listeners=$pids.Count}
+  }
+  # Wait-ReauthOldStart retains its real 600000 constant and loop. Advance the
+  # test-only fixture offset and expose it as monotonic time on the next read.
+  function Get-RecoveryClock { $script:ms=$script:fixtureDrainMilliseconds; @{ms=[long]$script:ms;utc=$script:epoch.AddMilliseconds($script:ms+$script:wallOffset)} }
+  function Enable-ScheduledTask { $script:enabled++ }
+  function Assert-Test([bool]$Value,[string]$Reason) { if (-not $Value) { throw $Reason } }
+  $cases=@(
+    @{name='full-ttl-old-start';error=$null},
+    @{name='expiry-599999';error='REAUTH_OLD_START_BEFORE_EXPIRY'},
+    @{name='owner-loss';error='KRM_LEASE_NOT_OWNED'},
+    @{name='fence-loss';error='V2_TEST_FENCE_CHANGED'},
+    @{name='producer-reborn';error='REAUTH_PRODUCER_NOT_STOPPED'},
+    @{name='budget-entry';error='REAUTH_RECOVERY_BUDGET_EXHAUSTED'},
+    @{name='budget-midwait';error='REAUTH_RECOVERY_BUDGET_EXHAUSTED'},
+    @{name='clock-backward';error='REAUTH_RECOVERY_CLOCK_CHANGED'},
+    @{name='clock-forward';error='REAUTH_RECOVERY_CLOCK_CHANGED'},
+    @{name='duplicate-start';error='REAUTH_OLD_START_NOT_AUTHORIZED'},
+    @{name='stop-multiple';error='REAUTH_STOP_PRODUCER_IDENTITY_CHANGED'},
+    @{name='test-clock-isolation';error='REAUTH_TEST_CLOCK_TEMP_ONLY'}
+  )
+  $results=@()
+  foreach ($row in $cases) {
+    $script:case=$row.name; $script:ms=0; $script:wallOffset=0; $script:fixtureDrainMilliseconds=0
+    $script:epoch=([DateTimeOffset]'2026-10-05T00:00:00Z').UtcDateTime; $script:oldStartDrain=$null
+    $script:oldStartFault=$false; $script:oldStartRequired=$false; $script:oldStartHold=$false
+    $script:watchdogChanged=$true; $script:enabled=0; $script:fixtureDashboardPid=0
+    $TestMode=$true; $KrmTransaction='unit-transaction'; $script:krmRestoreGate=@{transaction_id=$KrmTransaction}
+    $script:PayloadBudgetMilliseconds=1740000; $plan=@{Production='isolated-unit-root'}
+    $failure=$null
+    try {
+      switch ($row.name) {
+        'expiry-599999' {
+          $script:oldStartHold=$true
+          $script:oldStartDrain=@{passed=$true;start_attempted=$false;stop_ms=0;stop_utc=$script:epoch.ToString('o');last_utc=$script:epoch.ToString('o');expiry_utc=$script:epoch.AddMilliseconds(600000).ToString('o')}
+          $script:fixtureDrainMilliseconds=599999; Assert-ReauthOldStart
+        }
+        'stop-multiple' { Invoke-DashboardStop 7 }
+        'test-clock-isolation' {
+          Set-Item Function:Get-RecoveryClock $realClock
+          $script:payloadTimer=[Diagnostics.Stopwatch]::StartNew(); $script:drainClockOrigin=[DateTime]::UtcNow
+          $script:drainFixtureValidated=$false; $canonicalProduction='unit-canonical-root'
+          $plan=@{Production=$env:SystemRoot}; Get-RecoveryClock | Out-Null
+        }
+        default {
+          if ($row.name -eq 'budget-entry') { $script:PayloadBudgetMilliseconds=779999 }
+          Wait-ReauthOldStart
+          Assert-Test ($script:oldStartDrain.elapsed_ms -ge 600000) 'TTL_SHORTENED'
+          if ($row.name -eq 'duplicate-start') { Assert-ReauthOldStart; Assert-ReauthOldStart }
+          elseif ($row.name -eq 'full-ttl-old-start') { Invoke-DashboardStart; Confirm-ReauthRecovery; Resume-WebWatchdog; Assert-Test ($script:enabled -eq 1) 'SUCCESS_WATCHDOG_NOT_RELEASED' }
+        }
+      }
+    } catch { $failure=$_.Exception.Message }
+    if ($row.error) {
+      Assert-Test ($failure -match $row.error) "$($row.name):WRONG_ERROR:$failure"
+      if ($script:oldStartRequired -or $row.name -eq 'expiry-599999') {
+        Resume-WebWatchdog; Assert-Test ($script:enabled -eq 0) 'FAILED_GATE_RESUMED_WATCHDOG'
+      }
+    } else { Assert-Test (-not $failure) "UNEXPECTED_FAILURE:$failure" }
+    $results+=@{name=$row.name;result='PASS'}
+  }
+  @{result='PASS';passed=$results.Count;cases=$results;layer='SOURCE_UNIT';production_touched=$false;elapsed_clock='ISOLATED_FAKE_CLOCK';shipping_ttl_ms=600000} | ConvertTo-Json -Depth 6
+  exit 0
+}
 
 $ErrorActionPreference = 'Stop'
 $tool = (Resolve-Path (Join-Path $PSScriptRoot '..\deploy-dashboard-manifest.ps1')).Path

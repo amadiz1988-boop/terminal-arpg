@@ -33,6 +33,7 @@ function Get-KrmBoundedPath([string]$Root, [string]$Relative) {
 }
 
 function Write-KrmDurableRecord([string]$Path, $Value) {
+  if ($script:oldStartRequired) { $Value['reauth_old_start_gate']=$script:oldStartDrain }
   Assert-KrmNoReparse $Path
   Write-Receipt -Path $Path -Value $Value
   # CreateNew gives no-overwrite semantics; force the record to disk before any
@@ -137,8 +138,10 @@ function Invoke-KrmDashboardReverse {
     phase='web'; result='INTENT'; files=$gate.files; runtime_before=$before; max_attempts=1 }
   Write-KrmDurableRecord (Join-Path $runRoot 'deploy-intent.json') $record
   try {
+    $script:oldStartRequired=$true; $script:oldStartHold=$true
     Assert-KrmPayloadOwnership $production $gate; Suspend-WebWatchdog
     Assert-KrmPayloadOwnership $production $gate; Invoke-DashboardStop $before.DashboardPid
+    Wait-ReauthOldStart
     Assert-Topology (Get-Topology) $before.NativePids -AllowDashboardDown
     $index=0
     foreach ($entry in $entries) {
@@ -156,6 +159,7 @@ function Invoke-KrmDashboardReverse {
       if ($identity.in_any_job -ne $false -or $script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or $script:krmCallerJobProof.node.pid -ne $identity.pid -or $script:krmCallerJobProof.node.started_at -cne $identity.started_at) { throw 'KRM_DASHBOARD_CALLER_OWNERSHIP_UNPROVEN' }
       $record['job_independence']=$script:krmCallerJobProof
     }
+    Confirm-ReauthRecovery
     Assert-KrmPayloadOwnership $production $gate; Resume-WebWatchdog
     $record.result='RESTORED'; $record['runtime_after']=$after; Write-KrmDurableRecord $receiptFile $record
     return @{ result='RESTORED'; receipt=$receiptFile; runtime=$after }
@@ -280,6 +284,7 @@ function Invoke-KrmDashboardPhase {
       }
     }
     $plan = [pscustomobject]@{ Production = $production; Entries = $entries.ToArray() }
+    $script:krmRestoreGate = $gate
     Assert-KrmPayloadOwnership $production $gate
     $before = Get-Topology
     Assert-Topology $before
@@ -387,14 +392,13 @@ function Invoke-KrmDashboardPhase {
     if ($dashboardStopped) {
       $rollbackAttempted = $true
       try {
+        $script:oldStartRequired=$true; $script:oldStartHold=$true
         Assert-KrmPayloadOwnership $production $gate
         Suspend-WebWatchdog
         $current = Get-Topology
         Assert-Topology $current $before.NativePids -AllowDashboardDown
-        if ($current.DashboardPid -ne 0) {
-          Assert-KrmPayloadOwnership $production $gate
-          Invoke-DashboardStop $current.DashboardPid
-        }
+        Invoke-DashboardStop $current.DashboardPid
+        Wait-ReauthOldStart
         foreach ($entry in $attempted) {
           Assert-KrmNoReparse $entry.Target
           Get-KrmBoundedPath $runRoot ("backup/" + $entry.Path) | Out-Null
@@ -405,6 +409,7 @@ function Invoke-KrmDashboardPhase {
         Invoke-DashboardStart
         Assert-Topology (Get-Topology) $before.NativePids
         if (-not (Test-Preimages $plan.Entries).pass) { throw 'KRM_ROLLBACK_PREIMAGE_VALIDATION_FAILED' }
+        Confirm-ReauthRecovery
         $recovery = 'PREIMAGE_RESTORED'
       } catch { $recovery = "ROLLBACK_FAILED:$($_.Exception.Message)" }
     }

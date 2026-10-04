@@ -1,5 +1,112 @@
 [CmdletBinding()]
-param()
+param([switch]$ReauthGateOnly)
+if ($ReauthGateOnly) {
+  $ErrorActionPreference='Stop'
+  $manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../deploy-dashboard-manifest.ps1') -Raw
+  $phase=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../krm-dashboard-phase.ps1') -Raw
+  $tokens=$null; $errors=$null
+  $ast=[Management.Automation.Language.Parser]::ParseInput($manifest,[ref]$tokens,[ref]$errors)
+  if ($errors.Count) { throw 'MANIFEST_PARSE_FAILED' }
+  foreach ($name in @('Get-RecoveryClock','Assert-PayloadBudget','Assert-RecoveryOwnership','Get-DashboardProducerSnapshot','Assert-ReauthQuiescence','Assert-ReauthDrainClock','Wait-ReauthOldStart','Assert-ReauthOldStart','Invoke-DashboardStop','Invoke-DashboardStart','Resume-WebWatchdog')) {
+    $def=$ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$false)
+    if ($def.Count -ne 1) { throw "FUNCTION_NOT_UNIQUE:$name" }; . ([scriptblock]::Create($def[0].Extent.Text))
+  }
+  function Get-RecoveryClock { @{ms=[long]$script:fixtureDrainMilliseconds;utc=([DateTimeOffset]'2026-10-05T00:00:00Z').UtcDateTime.AddMilliseconds($script:fixtureDrainMilliseconds)} }
+  function Assert-V2Ownership {}
+  function Assert-KrmPayloadOwnership($Root,$Gate) {}
+  function Get-DashboardProducerSnapshot { @{pids=@();listeners=0} }
+  function Get-Topology { @{DashboardPid=0;NativePids=@(1,2,3)} }
+  function Assert-Topology {}
+  function Test-Preimages { @{pass=$true} }
+  function Restore-All { $script:restores++ }
+  function Enable-ScheduledTask { $script:enabled++ }
+  function Assert-Test([bool]$Value,[string]$Reason) { if (-not $Value) { throw $Reason } }
+  $latch='$script:oldStartRequired=$true; $script:oldStartHold=$true'
+  function Route([string]$Text,[int]$Start) {
+    $begin=$Text.IndexOf($latch,$Start,[StringComparison]::Ordinal)
+    $end=$Text.IndexOf('Invoke-DashboardStart',$begin,[StringComparison]::Ordinal)
+    if ($begin -lt 0 -or $end -lt 0) { throw 'OLD_START_ROUTE_MISSING' }
+    return $Text.Substring($begin,$end-$begin+'Invoke-DashboardStart'.Length)
+  }
+  $rollback=$manifest.IndexOf("`$failurePhase = 'ROLLBACK_DASHBOARD_STOP'")
+  $routes=@(
+    (Route $manifest ($manifest.LastIndexOf($latch,$rollback))),
+    (Route $manifest ($manifest.IndexOf('  $failure =',$rollback))),
+    (Route $phase ($phase.IndexOf('function Invoke-KrmDashboardReverse'))),
+    (Route $phase ($phase.IndexOf("    `$failure = `$_.Exception.Message")))
+  )
+  $TestMode=$true; $KrmTransaction='fixture'; $script:krmRestoreGate=@{}; $gate=@{}
+  $plan=@{Production='isolated';Entries=@()}; $production='isolated'; $runRoot='isolated'
+  $before=@{DashboardPid=0;NativePids=@(1,2,3)}; $entries=@(); $attempted=@(); $SimulateFailureAfter=0
+  foreach ($route in $routes) {
+    foreach ($fail in @($false,$true)) {
+      $script:oldStartRequired=$false; $script:oldStartHold=$false; $script:oldStartFault=$false; $script:oldStartDrain=$null
+      $script:fixtureDrainMilliseconds=0; $script:fixtureDashboardPid=0; $script:restores=0
+      $PayloadBudgetMilliseconds=$(if ($fail) {779999} else {1740000})
+      function Suspend-WebWatchdog {}
+      $errorText=$null; try { . ([scriptblock]::Create($route)) } catch { $errorText=$_.Exception.Message }
+      if ($fail) {
+        Assert-Test ($errorText -match 'REAUTH_RECOVERY_BUDGET_EXHAUSTED') "WRONG_ROUTE_FAILURE:$errorText"
+        Assert-Test ($script:fixtureDashboardPid -eq 0 -and $script:restores -eq 0) 'FAILED_GATE_RESTORED_OR_STARTED'
+      } else {
+        Assert-Test (-not $errorText -and $script:oldStartDrain.elapsed_ms -ge 600000 -and $script:fixtureDashboardPid -eq 9001) "ROUTE_BYPASSED_GATE:$errorText"
+      }
+    }
+  }
+  # Execute the actual normal catch's watchdog cleanup and both finalizers.
+  $script:oldStartHold=$true; $script:watchdogChanged=$true; $script:enabled=0
+  $pAst=[Management.Automation.Language.Parser]::ParseInput($phase,[ref]$tokens,[ref]$errors)
+  $watchdogStart=$phase.IndexOf('    $watchdogError = $null')
+  $watchdogEnd=$phase.IndexOf('    $failureReceipt = $null',$watchdogStart)
+  . ([scriptblock]::Create($phase.Substring($watchdogStart,$watchdogEnd-$watchdogStart)))
+  foreach ($tree in @($ast,$pAst)) {
+    $finalizers=$tree.FindAll({param($n) $n -is [Management.Automation.Language.TryStatementAst] -and $n.Finally -and $n.Finally.Extent.Text -match 'Resume-WebWatchdog'},$true)
+    foreach ($f in $finalizers) { $text=$f.Finally.Extent.Text; . ([scriptblock]::Create($text.Substring(1,$text.Length-2))) }
+  }
+  Assert-Test ($script:enabled -eq 0 -and $script:watchdogChanged) 'FAILURE_FINALIZER_RESUMED_WATCHDOG'
+  # Run the real executor runPayload body against inert child/fs adapters. This
+  # proves both directions carry an inner deadline while keeping outer 30min.
+  $executor=Join-Path $PSScriptRoot '../krm-release-executor.mjs'
+  $js=@'
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const source=fs.readFileSync(process.argv[2],'utf8');
+const a=source.indexOf('function runPayload('),z=source.indexOf('\nasync function recoverOperationalRuntime',a);
+assert(a>=0&&z>a);let captured;
+const context={path,here:'tool',historicalKrm:{owner:'fixture'},at:path.join,windowsPowerShellEnv:()=>({}),
+ fs:{mkdirSync(){},openSync(){return 1},fsyncSync(){},closeSync(){}},
+ spawnSync(cmd,args,options){captured={cmd,args,options};return {status:1};},check(v,c){if(!v)throw Error(c);}};
+vm.createContext(context);vm.runInContext(source.slice(a,z),context);
+for(const reverse of [false,true]){assert.throws(()=>context.runPayload({root:'fixture',txRoot:'fixture',transactionId:'fixture',testMode:true},'web',false,reverse),/KRM_PAYLOAD_EXECUTOR_FAILED/);
+ const i=captured.args.indexOf('-PayloadBudgetMilliseconds');assert.equal(Number(captured.args[i+1]),1740000);assert.equal(captured.options.timeout,1800000);
+ assert(captured.args.includes(reverse?'-Rollback':'-Deploy'));assert(captured.options.windowsHide);assert(Number(captured.args[i+1])>=600000+180000);}
+console.log('EXECUTOR_DEADLINE_PASS');
+'@
+  $budgetOutput=$js | & node - $executor
+  Assert-Test ($LASTEXITCODE -eq 0 -and $budgetOutput -eq 'EXECUTOR_DEADLINE_PASS') 'EXECUTOR_DEADLINE_FAILED'
+  # Actual immutable durable failure writer; one owned tiny temp file, finally cleanup.
+  $writer=$pAst.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Write-KrmDurableRecord'},$false)
+  . ([scriptblock]::Create($writer[0].Extent.Text))
+  function Assert-KrmNoReparse {}
+  function Write-Receipt([string]$Path,$Value) { $stream=[IO.File]::Open($Path,[IO.FileMode]::CreateNew); try {$b=[Text.Encoding]::UTF8.GetBytes(($Value|ConvertTo-Json -Depth 8));$stream.Write($b,0,$b.Length)} finally {$stream.Dispose()} }
+  $temp=Join-Path ([IO.Path]::GetTempPath()) ('g104-reauth-receipt-'+[guid]::NewGuid().ToString('N'))
+  $file=Join-Path $temp 'failure.json'
+  try {
+    New-Item -ItemType Directory -Path $temp | Out-Null
+    $record=[ordered]@{result='STOP_RECOVER';second_attempt=$false;error='REAUTH_RECOVERY_BUDGET_EXHAUSTED'}
+    Write-KrmDurableRecord $file $record
+    $bytes=[IO.File]::ReadAllBytes($file); $read=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json
+    Assert-Test ($read.result -eq 'STOP_RECOVER' -and -not $read.second_attempt -and -not $read.reauth_old_start_gate.passed) 'FAILURE_RECEIPT_FALSE_SUCCESS'
+    $rejected=$false;try {Write-KrmDurableRecord $file $record} catch {$rejected=$true}
+    Assert-Test ($rejected -and [Convert]::ToBase64String($bytes) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))) 'FAILURE_RECEIPT_OVERWRITTEN'
+  } finally {
+    $resolved=[IO.Path]::GetFullPath($temp);$prefix=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')+'\'
+    if (-not $resolved.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or (Split-Path -Leaf $resolved) -notlike 'g104-reauth-receipt-*') {throw 'UNSAFE_FIXTURE_CLEANUP'}
+    if (Test-Path -LiteralPath $file) {Remove-Item -LiteralPath $file -Force}
+    if (Test-Path -LiteralPath $resolved) {Remove-Item -LiteralPath $resolved -Force}
+  }
+  @{result='PASS';passed=4;groups=@('four-real-source-old-start-routes-and-empty-attempt','catch-and-finalizers-watchdog-hold','actual-runPayload-forward-and-reverse-deadline','immutable-STOP_RECOVER-receipt');layer='SOURCE_COMPONENT';production_touched=$false;fixture_cleanup='PASS'} | ConvertTo-Json -Depth 5
+  exit 0
+}
 $ErrorActionPreference = 'Stop'
 $tempRoot = (& node -e 'process.stdout.write(require(''node:fs'').realpathSync.native(require(''node:os'').tmpdir()))' | Out-String).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'TEST_TEMP_REALPATH_FAILED' }
