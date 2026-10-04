@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {execFileSync} from 'node:child_process';
+import {loadWorldMapTestCatalog} from './lib/world-map-test-catalog.mjs';
+import {buildPlayerWorldMapProjection} from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
+import {worldMapTeleportDecision} from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
 import {HEIMDALL_ASSETS} from '../ops/ro-stack/dashboard/heimdall-media.mjs';
 import {serveServiceEntryMedia} from '../ops/ro-stack/dashboard/service-entry-media-http.mjs';
 import {createFixture} from './world-tree-browser-fixture.mjs';
@@ -12,6 +16,20 @@ const mapInfo=JSON.parse(read('public/ro/data/map-info.json'));
 const canonicalPublic=process.env.RAINBOW_ASSET_ROOT;
 const art=process.env.RAINBOW_ART;
 const mediaOnly=process.argv.includes('--media-only');
+const projectionOnly=process.argv.includes('--projection-only');
+let projection=null, projectionEvidence=null;
+if(projectionOnly){
+ const native=process.env.RO_RATHENA_ROOT||'C:/Users/Administrator/source/ghost-island-rathena';
+ const git=(...args)=>execFileSync('git',['-C',native,...args],{encoding:'utf8'}).trim();
+ assert.equal(git('status','--porcelain'),'','Native test inputs must be clean');
+ const nativeSha=git('rev-parse','HEAD');
+ const complete=await loadWorldMapTestCatalog(root,native);
+ const savedPointSources=['npc/kafras/kafras.txt','npc/re/kafras/kafras.txt'].map(p=>({path:p,text:fs.readFileSync(path.join(native,p),'utf8')}));
+ projection=buildPlayerWorldMapProjection({...complete,savedPointSources});
+ assert.equal(git('rev-parse','HEAD'),nativeSha);
+ projectionEvidence={nativeSha,nativeClean:true,loader:'loadWorldMapTestCatalog',builder:'buildPlayerWorldMapProjection',farmRows:projection.farmRows.size,townRows:projection.townRows.size,
+  pruned:Object.keys(mapInfo.maps).filter(id=>!projection.worldMap.maps[id]),dualRole:[...projection.townRows.keys()].filter(id=>projection.farmRows.has(id))};
+}
 const mediaRoot=process.env.RAINBOW_MEDIA_ROOT;
 const mediaAssets=[HEIMDALL_ASSETS.art,...Object.values(HEIMDALL_ASSETS.videos),...Object.values(HEIMDALL_ASSETS.wideVideos),HEIMDALL_ASSETS.backdrop,HEIMDALL_ASSETS.closeupBackdrop];
 assert.ok(canonicalPublic&&art,'Explicit local private asset paths required');
@@ -25,7 +43,13 @@ const summaries=Object.fromEntries([...new Set(mapInfo.worldMap.regions.flatMap(
 const towns=[...townIds].filter(id=>summaries[id]).map(map=>({map,name:summaries[map].name,kind:'town',buttonState:'AVAILABLE',townTeleportAvailable:true}));
 const maps=Object.values(summaries).filter(m=>!townIds.has(m.id)&&m.normalMonsterCount>0).map(m=>({map:m.id,name:m.name,farmSelectionAvailable:true,buttonState:'AVAILABLE',minLevel:1,cost:0,cooldownSeconds:0}));
 const rowKind=id=>summaries[id]?.dungeon||/_dun|地下|洞穴|迷宮/.test(id+' '+summaries[id]?.name)?'caves':'wild';
-const available=()=>({maps,towns,player:{currentMap:fixture.state.map,phase:travel.phase,savedTown:{map:'prontera',name:'普隆德拉'},savedTownSetupRequired:false},
+const projectedRows=rows=>[...rows.values()].map(row=>{
+ const decision=worldMapTeleportDecision({kind:row.kind,currentMap:fixture.state.map,targetMap:row.map,baseLevel:200,minLevel:row.minLevel,zeny:1000000,currentIsTown:true,availableAt:0,nowSeconds:1});
+ return {...row,buttonState:decision.reason,cost:decision.cost,cooldownSeconds:decision.cooldownSeconds??0};
+});
+const available=()=>projection?{maps:projectedRows(projection.farmRows),towns:projectedRows(projection.townRows),
+ player:{currentMap:fixture.state.map,phase:travel.phase,savedTown:{map:'prontera',name:'普隆德拉'},savedTownSetupRequired:false},
+ worldMap:projection.worldMap,destinationList:projection.destinationList}:({maps,towns,player:{currentMap:fixture.state.map,phase:travel.phase,savedTown:{map:'prontera',name:'普隆德拉'},savedTownSetupRequired:false},
  worldMap:{...mapInfo.worldMap,maps:summaries},destinationList:{towns,wild:maps.filter(r=>rowKind(r.map)==='wild'),caves:maps.filter(r=>rowKind(r.map)==='caves')}});
 const json=(res,body,status=200)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(body));};
 fixture.server.on('request',async(req,res)=>{
@@ -73,6 +97,43 @@ else {
    await page.waitForFunction(()=>window.getServiceEntryIdentity?.()===9);
    const open=async()=>{await page.locator('#openWorldMap').click();await page.locator('#worldMapNodes[data-ready=true]').waitFor();};
    await open();
+   if(projectionOnly){
+    const paths=await page.evaluate(view=>{
+     const model=RainbowWorldMap.grid(view,RainbowWorldMapConfig);
+     function find(g,id){
+      if(g.mapIds.includes(id))return [...(g.extensions.length?['主區域 · '+g.name]:[]),...(g.mapIds.length>1?[view.maps[id].name]:[])];
+      for(const child of g.extensions){const p=find(child,id);if(p)return [child.name,...p];}
+      return null;
+     }
+     return ['izlude','iz_dun05'].map(id=>{
+      for(const c of model.cells)for(const g of c.groups){const p=find(g,id);if(p)return {id,cell:c.label,choices:[g.name,...p]};}
+      throw Error('Projected grid path missing: '+id);
+     });
+    },projection.worldMap);
+    for(const route of paths){
+     Object.assign(travel,{mode:'DIRECT',allowArrival:false,command:null,phase:'PERSISTENT_IDLE'});fixture.state.map='prontera';
+     const denied=await page.locator('.rainbow-cell').evaluateAll((cells,allowed)=>cells.flatMap(c=>c.dataset.mapIds.split(' ')).filter(id=>!allowed.includes(id)),Object.keys(projection.worldMap.maps));
+     assert.deepEqual(denied,[],'pruned destinations must not reappear');
+     await page.locator('.rainbow-cell').filter({has:page.getByText(route.cell,{exact:true})}).click();
+     for(const label of route.choices)await page.locator('#worldMapDetail .rainbow-choice').filter({has:page.getByText(label,{exact:true})}).click();
+     const town=projection.worldMap.maps[route.id].category==='TOWN';
+     if(!town)await page.locator('#worldMapDetail button.primary').click();
+     assert.match(await page.locator('#worldMapConfirmSubmit').innerText(),town?/前往城鎮/:/掛機/);
+     const before=travel.posts.length;await page.locator('#worldMapConfirmSubmit').click();
+     await page.waitForFunction(()=>document.querySelector('#worldMapConfirmSubmit').disabled);
+     for(let i=0;i<30&&travel.posts.length===before;i++)await page.waitForTimeout(100);
+     assert.deepEqual(travel.posts.at(-1),{url:town?'/api/world-map-teleport':'/api/grind-target',body:{mapId:route.id}});
+     assert.equal(travel.posts.length,before+1);assert.equal(travel.command.status,'QUEUED');
+     assert.equal(fixture.state.map,'prontera');assert.equal(await page.locator('#worldMapOverlay').isVisible(),true);
+     travel.allowArrival=true;
+     await page.waitForFunction(()=>document.querySelector('#worldMapOverlay').classList.contains('hidden'),{},{timeout:20000});
+     assert.equal(travel.command.status,'CONFIRMED');assert.equal(fixture.state.map,route.id);assert.equal(travel.phase,town?'PERSISTENT_IDLE':'AUTO_FARM');
+     results.push({viewport,route,endpoint:travel.posts.at(-1).url,queuedNotArrival:true,readback:{map:fixture.state.map,phase:travel.phase,status:travel.command.status},overlayClosed:true,prunedResurrected:denied});
+     await open();
+    }
+    await page.screenshot({path:path.join(output,`projected-${viewport.width}.png`)});
+    await context.close();continue;
+   }
    await page.screenshot({path:path.join(output,`desktop-mobile-${viewport.width}.png`)});
    const layout=await page.evaluate(()=>({cells:document.querySelectorAll('.rainbow-cell').length,overflow:document.documentElement.scrollWidth>innerWidth,
     labels:[...document.querySelectorAll('.rainbow-name')].filter(e=>e.scrollWidth>e.clientWidth+1).length}));
@@ -128,7 +189,7 @@ else {
   }
   assert.deepEqual(errors,[]);console.log('RAINBOW_APP_BROWSER_PASS');
  } finally {
-  fs.writeFileSync(path.join(output,'browser-results.json'),JSON.stringify({scope:'REAL_APP_SYNTHETIC_HTTP',results,errors,production:'NOT_RUN'},null,2));
+  fs.writeFileSync(path.join(output,'browser-results.json'),JSON.stringify({scope:'REAL_APP_SYNTHETIC_HTTP',projectionEvidence,results,errors,production:'NOT_RUN'},null,2));
   await browser?.close();await new Promise(r=>fixture.server.close(r));
  }
 }
