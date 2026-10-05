@@ -4,10 +4,11 @@ import {fileURLToPath} from 'node:url';
 import {KRM,krmNativeConfigPaths} from './krm-release-identity.mjs';
 import {verifyBundle} from './krm-release-bundle.mjs';
 import {assertBundleRelease,assertV2TransactionAuthority,loadRelease} from './krm-v2-authority.mjs';
+import {inspectAppliedRolloverHistory} from './krm-rollover-admission.mjs';
 import {verifyKrmRollbackBackups} from './krm-successor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {STATE,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,verifyReference,verifyHistoryReference,
-  transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,phaseRows,adoptsStage,verifyAdoption,now} from './krm-executor-contract.mjs';
+  transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,phaseRows,adoptsStage,verifyAdoption,now,BUNDLE_V2,resolveEvidenceFile} from './krm-executor-contract.mjs';
 import {ABORT_TX,ABORT_BUNDLE,ABORT_LEASE,PRODUCT_TX,PRODUCT_BUNDLE,assertNoCompetingTransaction} from './krm-abort-lineage.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
 import {git} from './web-complete-manifest.mjs';
@@ -69,9 +70,19 @@ function inspectCurrentAbort(args) {
   const p=b.predecessor,predecessor=contract.rollover.predecessor,preserved=[releaseRef,j.rollback,j.handoff,
     reference(root,at(txRoot,'handoff.complete.json')),reference(root,at(bundleRoot,'bundle.json'))];
   check(p.terminal&&predecessor.terminal==='FINALIZED','KRM_ABORT_PREDECESSOR_AUTHORITY');
+  const oldBundleRef={path:path.relative(root,at(transactionPath(root,p.transaction_id),'bundle/bundle.json')).replaceAll('\\','/'),sha256:p.bundle_sha256};
+  const oldBundle=verifyReference(root,oldBundleRef),oldJournal=verifyReference(root,{path:p.journal.original_path,sha256:p.journal.sha256});
+  const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode});
+  const currentHistory=new Map(history.map(r=>[r.path,r]));currentHistory.set(oldBundleRef.path,oldBundleRef);preserved.push(oldBundleRef);
+  for(const r of [p.journal,...Object.values(p.terminal)])currentHistory.set(r.original_path,{path:r.original_path,sha256:r.sha256});
+  // Preserve actual current object bytes, independently of the successor copy.
   for(const r of [p.journal,...p.history,...Object.values(p.terminal),...Object.values(b.producer_binding)]) {
     verifyHistoryReference(bundleRoot,r);
-    if(r.original_path){check(sameHash(hash(at(root,r.original_path)),r.sha256),'KRM_ABORT_PREDECESSOR_HISTORY_CHANGED');preserved.push({path:r.original_path,sha256:r.sha256});}
+    if(r.original_path){
+      const actual=oldBundle.schema_version===BUNDLE_V2?currentHistory.get(r.original_path):{path:r.original_path,sha256:r.sha256};
+      check(actual&&sameHash(actual.sha256,r.sha256),'KRM_ABORT_PREDECESSOR_HISTORY_CHANGED');
+      const file=resolveEvidenceFile(root,actual);check(sameHash(hash(file),r.sha256),'KRM_ABORT_PREDECESSOR_HISTORY_CHANGED');preserved.push(reference(root,file));
+    }
     preserved.push(reference(root,at(bundleRoot,r.path)));
   }
   const handoff=verifyReference(root,j.handoff),complete=read(at(txRoot,'handoff.complete.json'));

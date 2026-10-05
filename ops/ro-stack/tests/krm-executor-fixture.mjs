@@ -7,7 +7,7 @@ import { manifestDigest } from '../web-complete-manifest.mjs';
 import { hash,writeNew,read,at,reference,identities,STATE,atomic,phaseRows,STAGES } from '../krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 
-export function fixture({realPayload=false,rolloverPrecursor=false,initialFence}={}) {
+export function fixture({realPayload=false,rolloverPrecursor=false,initialFence,sqlSource}={}) {
   const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-executor-'))),root=path.join(base,'runtime'),bundleRoot=path.join(base,'admitted');
   fs.mkdirSync(root);fs.mkdirSync(bundleRoot);
   const put=(r,p,bytes)=>{const f=at(r,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,bytes);return hash(f);};
@@ -20,7 +20,8 @@ export function fixture({realPayload=false,rolloverPrecursor=false,initialFence}
   const native=['login-server.exe','char-server.exe','map-server.exe','conf/persistent_agent_commands.json'].map(p=>({
     path:'.local/ro-stack/rathena/'+p,source:'native/'+p,sha256:put(bundleRoot,'native/'+p,'new-'+p),
     preimage_sha256:put(root,'.local/ro-stack/rathena/'+p,'old-'+p)}));
-  const sql=KRM.sql.map((r,i)=>({path:r.path,source:'sql/'+i+'.sql',sha256:put(bundleRoot,'sql/'+i+'.sql','-- fixture '+i)}));
+  const sql=KRM.sql.map((r,i)=>{const bytes=sqlSource?sqlSource(r):'-- fixture '+i;
+    const sha256=put(bundleRoot,'sql/'+i+'.sql',bytes);return {path:r.path,source:'sql/'+i+'.sql',sha256:sqlSource?krmDigest(bytes):sha256};});
   const manifest={schema_version:'web-complete-v1',promotion_mode:KRM.mode,candidate_id:'isolated-krm',
     candidate_root:bundleRoot,production_root:root,web_git_sha:KRM.web.accepted_source_sha,candidate_commit:KRM.web.accepted_source_sha,
     candidate_native_commit:KRM.native.accepted_source_sha,asset_git_sha:KRM.assets.git_sha,
@@ -99,13 +100,13 @@ export function fixture({realPayload=false,rolloverPrecursor=false,initialFence}
 
 // Programmatic fixture only. The production contract is never relaxed: tests
 // substitute the exact precursor spec in memory and restore it with cleanup.
-export async function rolloverFixture({realPayload=false,terminal=false,initialFence}={}) {
+export async function rolloverFixture({realPayload=false,terminal=false,initialFence,sqlSource}={}) {
   const {executeKrm}=await import('../krm-release-executor.mjs');
   const originalSql=KRM.sql;
   let f;
   try {
     KRM.sql=originalSql.slice(0,3);
-    f=fixture({rolloverPrecursor:true,initialFence});await executeKrm({...f.opts,action:'apply'});
+    f=fixture({rolloverPrecursor:true,initialFence,sqlSource});await executeKrm({...f.opts,action:'apply'});
     if(terminal)await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
   } finally {KRM.sql=originalSql;}
   if(originalSql.length===4){f.calls.sql.push(0);f.sqlState.push('BEFORE');}
@@ -129,7 +130,8 @@ export async function rolloverFixture({realPayload=false,terminal=false,initialF
   }
   if(originalSql.length===4) {
     const source='sql/3.sql';
-    b.sql.push({path:originalSql[3].path,source,sha256:f.put(dir,source,'-- fixture 3')});
+    const bytes=sqlSource?sqlSource(originalSql[3]):'-- fixture 3',sha256=f.put(dir,source,bytes);
+    b.sql.push({path:originalSql[3].path,source,sha256:sqlSource?krmDigest(bytes):sha256});
     b.sql_adoption_count=3;
   }
   b.config=[{path:configPath,source:'config/stack.config.psd1',preimage_sha256:hash(at(f.root,configPath)),
