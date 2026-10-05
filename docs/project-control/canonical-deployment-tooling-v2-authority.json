@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "ee2ba5c45121c6c15c7ed21d9d9b50f8f4fb7395",
+  "tooling_sha": "71370a005df94ffc849294590984f7a639713422",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -326,8 +326,8 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
-  "executor_fingerprint": "3EA8A939E0F0071282E558AA207071F0BCDBACAB893F38D02670C0A58C0B82DA",
-  "updated_at": "2026-10-05T20:12:35.368Z",
+  "executor_fingerprint": "1C4138F0C5B56BBEBF3DF595528F953A74088C56BCA5FB7CC4BC38E88CE34A91",
+  "updated_at": "2026-10-05T23:12:07.030Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -2436,9 +2436,71 @@
       "ops/ro-stack/tests/test-krm-release-executor.mjs"
     ],
     "executor": {
-      "git_sha": "ee2ba5c45121c6c15c7ed21d9d9b50f8f4fb7395",
+      "git_sha": "71370a005df94ffc849294590984f7a639713422",
       "ref": "refs/heads/codex/g108-current-baseline-seal-repair-20261005",
-      "fingerprint": "3EA8A939E0F0071282E558AA207071F0BCDBACAB893F38D02670C0A58C0B82DA"
-    }
+      "fingerprint": "1C4138F0C5B56BBEBF3DF595528F953A74088C56BCA5FB7CC4BC38E88CE34A91"
+    },
+    "risk_acceptance": {
+      "status": "HUMAN_ACCEPTED_RESIDUAL_SAVE_RISK",
+      "date": "2026-10-06",
+      "thread_id": "01a0fffe-6fc4-7982-8764-b8cef9aaa061",
+      "message_id": "01a10e52-7458-7191-b7ac-63a23121552f",
+      "turn_id": "01a10e52-73e1-74f0-9ba3-922d649067f4",
+      "instruction": "直接重啟",
+      "risk": "UNPROVEN_LAST_CHARACTER_AND_INVENTORY_PROGRESS_PERSISTENCE",
+      "transaction_id": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
+      "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+      "fence": 18,
+      "bundle_sha256": "9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA",
+      "rows": [
+        {
+          "path": ".local/ro-stack/rathena/npc/custom/g8l_service_hub.txt",
+          "before": "4FD504F6FB36A62215D0407E6BE7ACE378B6DE5C3D2638EC2BC7BE33F9FDA729",
+          "after": "BB382F3BDF34AAF64EBF86973100A3E575945D21EA0DBE0013C2D75F7787D68F",
+          "size": 2201
+        },
+        {
+          "path": "ops/ro-stack/stack.config.psd1",
+          "before": "2C17D2E87DD71DA9F3CE51211EBFA9FB538CD175B62CD945493E998C9CEC84C0",
+          "after": "1994E8A7EFA5B20B8E7E4B3DDEF366B25438A2D4E5AC9AAA05424BF3D1DDAA79",
+          "size": 8274
+        }
+      ],
+      "character_ids": [
+        150021,
+        150022,
+        150031,
+        150035,
+        150039,
+        150040,
+        150056,
+        150067,
+        150069,
+        150070,
+        150075,
+        150094,
+        150095,
+        150097,
+        150098,
+        150099,
+        150101,
+        150102,
+        150105,
+        150106,
+        150107,
+        150108
+      ],
+      "lifecycle": "SAME_BINARY_GRACEFUL_NO_FORCE",
+      "persistence_status": "UNPROVEN"
+    },
+    "qualified_parent": "ee2ba5c45121c6c15c7ed21d9d9b50f8f4fb7395",
+    "qualified_paths": [
+      "ops/ro-stack/krm-executor-contract.mjs",
+      "ops/ro-stack/krm-authority-adapter.mjs",
+      "ops/ro-stack/krm-release-executor.mjs",
+      "ops/ro-stack/krm-successor16-recovery.mjs",
+      "ops/ro-stack/krm-session-runner.mjs",
+      "ops/ro-stack/tests/test-krm-release-executor.mjs"
+    ]
   }
 }
