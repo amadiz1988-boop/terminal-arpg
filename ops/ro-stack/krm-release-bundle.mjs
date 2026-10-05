@@ -352,7 +352,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     if(b.asset_delta) {
       check(b.asset_component && equal(proof.asset_delta,b.asset_delta),'KRM_ASSET_COMPONENT_REQUIRED');
       const previous=verifyReference(dir,b.asset_component.previous),candidate=verifyReference(dir,b.asset_component.candidate);
-      check(equal(verifyKrmCompositeAssetExtension(previous,candidate,KRM,m.removed_files),b.asset_delta) &&
+      check(equal(verifyKrmCompositeAssetExtension(previous,candidate,KRM,m.removed_files,effectiveOld),b.asset_delta) &&
         sameHash(b.asset_component.candidate.sha256,KRM.assets.manifest_sha256),'KRM_ASSET_COMPONENT_CHANGED');
       const prior=predecessorEvidence(b,dir,
         {path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});

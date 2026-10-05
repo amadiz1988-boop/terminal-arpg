@@ -58,6 +58,10 @@ test('G108 inherited retirement preserves prior metadata and requires exact evid
     const inherited=run();assert.equal(inherited.length,1);assert.ok(chainCalls>0);
     const delta=verifyKrmCompositeAssetExtension(previous,next,contract,inherited.map(r=>({path:r.relative_path,before_sha256:r.sha256})));
     assert.equal(delta.adopted.length,1);assert.equal(delta.added.length,1);
+    assert.deepEqual(verifyKrmCompositeAssetExtension(previous,next,contract,[],[{path:kept}]),delta);
+    assert.throws(()=>verifyKrmCompositeAssetExtension(previous,next,contract,[],[]),/RETIREMENT_UNAUTHORIZED/);
+    const changedRetired={assets:[...next.assets,{...row(retired),sha256:'0'.repeat(64)}]};
+    assert.throws(()=>verifyKrmCompositeAssetExtension(previous,changedRetired,contract,[],[{path:kept}]),/RETIREMENT_CHANGED/);
     assert.throws(()=>verifyKrmCompositeAssetExtension(previous,next,contract),/METADATA_CHANGED/);
     put(retired,'REINTRODUCED');assert.throws(run,/INHERITED_RETIREMENT_CHANGED/);fs.unlinkSync(path.join(root,retired));
     m.files.push({path:retired});assert.throws(run,/INHERITED_RETIREMENT_CHANGED/);m.files.pop();

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
+import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages } from './krm-executor-contract.mjs';
@@ -41,8 +41,17 @@ export function inspectRolloverAssetDelta(previous,next,KRM=historicalKrm) {
   return {schema_version:'krm-asset-delta-v1',adopted:identity(old),added:identity(added)};
 }
 
-export function verifyKrmCompositeAssetExtension(previous,next,KRM=historicalKrm,removed=[]) {
+export function verifyKrmCompositeAssetExtension(previous,next,KRM=historicalKrm,removed=[],effectivePrevious) {
   check(Array.isArray(previous?.assets) && Array.isArray(next?.assets),'KRM_COMPOSITE_MANIFEST_REQUIRED');
+  // Offline callers supply the effective rows only after verifying the sealed
+  // overlay chain. A historical retirement is not a new release DELETE.
+  if(effectivePrevious) {
+    const current=new Set(effectivePrevious.map(r=>r.path)),declared=new Set(removed.map(r=>r.path));
+    const inherited=previous.assets.filter(r=>!current.has(r.relative_path)&&!declared.has(r.relative_path));
+    check(inherited.every(r=>KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.relative_path)),
+      'KRM_COMPOSITE_RETIREMENT_UNAUTHORIZED');
+    removed=[...removed,...inherited.map(r=>({path:r.relative_path,before_sha256:r.sha256}))];
+  }
   const retired=new Set(removed.map(x=>x.path)),prior=previous.assets.filter(x=>!retired.has(x.relative_path));
   for(const r of removed){const old=previous.assets.find(x=>x.relative_path===r.path),nextRow=next.assets.find(x=>x.relative_path===r.path);
     check(old&&sameHash(old.sha256,r.before_sha256)&&(!nextRow||equal(old,nextRow)),'KRM_COMPOSITE_RETIREMENT_CHANGED');}
