@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths, KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
+import {verifyReference,webOverlayReferences,verifyWebOverlayChain} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -41,15 +42,47 @@ export function verifyKrmRetirementSources(m,productionRoot,krm=KRM) {
 }
 // Payload view of the pinned manifest: rows retired by the pinned composite
 // predecessor's live amendment are no longer part of the Web payload.
+export function verifyKrmInheritedRetirementSources(m,productionRoot,krm=KRM) {
+  const spec=krm.rollover?.predecessor,declared=new Set((m?.removed_files||[]).map(r=>r.path));
+  const removed=(spec?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]).filter(r=>!declared.has(r.path));
+  if(!removed.length)return [];
+  check(productionRoot && m && new Set(removed.map(r=>r.path)).size===removed.length &&
+    removed.every(r=>KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.path)&&/^[a-f0-9]{64}$/i.test(r.predecessor_sha256||'')),
+    'KRM_RETIRED_ASSET_UNKNOWN');
+  const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id,ref=krm.rollover.assets?.previous;
+  const bundle=verifyReference(productionRoot,{path:tx+'/bundle/bundle.json',sha256:spec.bundle_sha256});
+  const journal=verifyReference(productionRoot,{path:tx+'/journal.json',sha256:spec.journal_sha256});
+  check(spec.terminal==='FINALIZED' && journal.status==='FINALIZED' && journal.revision===spec.journal_revision &&
+    journal.lease?.lease_id===spec.lease_id,'KRM_INHERITED_RETIREMENT_PREDECESSOR');
+  const oldManifest=verifyReference(path.join(productionRoot,tx,'bundle'),bundle.manifest);
+  check(ref?.path && krmDigest(fs.readFileSync(ref.path))===ref.sha256.toLowerCase() &&
+    oldManifest.asset_manifest_sha256.toLowerCase()===ref.sha256.toLowerCase(),'KRM_INHERITED_RETIREMENT_MANIFEST');
+  const previous=readJson(ref.path),overlays=spec.web_overlays.map(o=>({...webOverlayReferences(productionRoot,o.transaction_id),
+    ...(o.live_amendment?{live_amendment:o.live_amendment}:{})}));
+  const chain=verifyWebOverlayChain({spec,overlays,load:r=>verifyReference(productionRoot,r),base:spec.transaction_id,
+    baseRelease:spec.release,baseFence:journal.lease.fencing_generation,baseFiles:bundle.files});
+  return removed.map(r=>{
+    const row=previous.assets.find(x=>x.relative_path===r.path),baseRow=bundle.files.find(x=>x.path===r.path);
+    check(row && baseRow?.source_class==='PRIVATE_ASSET_RELEASE' &&
+      row.sha256.toLowerCase()===r.predecessor_sha256?.toLowerCase() && baseRow.sha256.toLowerCase()===row.sha256.toLowerCase() &&
+      chain.removed.includes(r.path) && !chain.files.some(x=>x.path===r.path) &&
+      !m.files.some(x=>x.path===r.path) && !fs.existsSync(boundedPath(productionRoot,r.path)),
+      'KRM_INHERITED_RETIREMENT_CHANGED');
+    return row;
+  });
+}
 export function readKrmPayloadAssetManifest(privateRoot, krm = KRM, {releaseManifest,productionRoot} = {}) {
   const manifest = readKrmAssetManifest(privateRoot,krm), retired = krmRetiredAssetPaths(krm);
   const declared=releaseManifest?verifyKrmRetirementSources(releaseManifest,productionRoot,krm):[];
-  check(retired.every(p => manifest.assets.some(row => row.relative_path === p)||declared.some(row=>row.relative_path===p)), 'KRM_RETIRED_ASSET_UNKNOWN');
+  const inherited=retired.some(p=>!manifest.assets.some(r=>r.relative_path===p)&&!declared.some(r=>r.relative_path===p))
+    ?verifyKrmInheritedRetirementSources(releaseManifest,productionRoot,krm):[];
+  check(retired.every(p => manifest.assets.some(row => row.relative_path === p)||[...declared,...inherited].some(row=>row.relative_path===p)), 'KRM_RETIRED_ASSET_UNKNOWN');
   return {...manifest, assets: manifest.assets.filter(row => !retired.includes(row.relative_path)), retired_assets: retired};
 }
 export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM,releaseManifest,productionRoot}) {
   const KRM=contract;
-  const a = KRM.assets, retired=releaseManifest?verifyKrmRetirementSources(releaseManifest,productionRoot,KRM):[];
+  const a = KRM.assets, retired=releaseManifest?[...verifyKrmRetirementSources(releaseManifest,productionRoot,KRM),
+    ...verifyKrmInheritedRetirementSources(releaseManifest,productionRoot,KRM)]:[];
   check(privateRoot && basePackageRoot && stageRoot, 'KRM_ASSET_ROOTS_REQUIRED');
   for(const root of [privateRoot,basePackageRoot,stageRoot])
     check(!path.resolve(root).split(path.sep).some(x=>x.toLowerCase()==='ghost-island-production'),

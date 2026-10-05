@@ -140,6 +140,21 @@
       "gapIds": [
         "GAP-G108-CURRENT-BASELINE-CLOSURE"
       ]
+    },
+    {
+      "id": "g108-inherited-retirement-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "current-predecessor-inherited-asset-retirement",
+        "private-component-delta-binding"
+      ],
+      "command": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "test": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "limits": "Two bounded fixtures; inherited helper isolates overlay transport, real current overlay receipts also checked read-only. No Production mutation or Browser proof."
     }
   ],
   "gaps": [

@@ -12,6 +12,7 @@ import { groups, shutdownContract } from './native-promotion-contract.mjs';
 import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
 import { assertRoot,assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
+import {verifyKrmInheritedRetirementSources} from './krm-private-asset-gate.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot = fileURLToPath(new URL('../../',import.meta.url));
@@ -75,9 +76,12 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
       digest(ref.path).toLowerCase()===ref.sha256.toLowerCase(),'KRM_ASSET_COMPONENT_CHANGED');
     const oldManifest=readJson(path.join(productionRoot,'.local/ro-stack/krm-transactions',baseline.predecessor.transaction_id,
       'bundle',baseline.bundle.manifest.path));
+    const inheritedRetirements=verifyKrmInheritedRetirementSources(manifest,productionRoot,KRM)
+      .map(r=>({path:r.relative_path,before_sha256:r.sha256}));
     check(refs.previous.sha256.toLowerCase()===oldManifest.asset_manifest_sha256.toLowerCase() &&
       refs.candidate.sha256.toLowerCase()===KRM.assets.manifest_sha256.toLowerCase() &&
-      JSON.stringify(verifyKrmCompositeAssetExtension(readJson(refs.previous.path),readJson(refs.candidate.path),KRM,manifest.removed_files))===JSON.stringify(baseline.assetDelta),
+      JSON.stringify(verifyKrmCompositeAssetExtension(readJson(refs.previous.path),readJson(refs.candidate.path),KRM,
+        [...manifest.removed_files,...inheritedRetirements]))===JSON.stringify(baseline.assetDelta),
       'KRM_ASSET_COMPONENT_BINDING_INVALID');
     return refs;
   }):null;

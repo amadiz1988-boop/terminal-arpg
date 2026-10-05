@@ -179,7 +179,7 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
     else git(root,'merge-base','--is-ancestor',m.web_git_sha,tip);
   }
   validateAuthority(m,authority);
-  const pkg=isKrm(m,contract)&&m.removed_files.length
+  const pkg=isKrm(m,contract)
     ? verifyKrmAssetSources({privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,stageRoot:m.private_asset_package_root,contract,releaseManifest:m,productionRoot})
     : inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
       {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,contract});

@@ -18,6 +18,8 @@ import {POST_DEBT} from '../post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from '../post-debt-eol-proof.mjs';
 import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from '../krm-web-only-admission.mjs';
 import {metadataOnlyIncrement} from '../../../scripts/build-web-runtime-asset-package-v1.2.0.mjs';
+import {verifyReference} from '../krm-executor-contract.mjs';
+import {verifyKrmCompositeAssetExtension} from '../krm-rollover-admission.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../../',import.meta.url));
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -27,6 +29,46 @@ function sourceModule(p,names,imports){
   const code=source.replace(/^import[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'').replaceAll('import.meta.url',JSON.stringify(pathToFileURL(path.join(toolingRoot,p)).href));
   return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
 }
+
+test('G108 inherited retirement preserves prior metadata and requires exact evidence and current absence',()=>{
+  const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-inherited-')));
+  const put=(p,o)=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,json(o));return f;};
+  const ref=p=>({path:p,sha256:sha(fs.readFileSync(path.join(root,p)))});
+  const retired='public/ro/client/ui/original/login/t_login.jpg',kept='public/kept.png',added='public/new.png';
+  const row=p=>({relative_path:p,sha256:sha(p),size:p.length});
+  try {
+    const previous={assets:[row(retired),row(kept)]},next={assets:[row(kept),row(added)]};
+    const old=put('private/previous.json',previous),tx='.local/ro-stack/krm-transactions/BASE';
+    put(tx+'/bundle/manifest.json',{asset_manifest_sha256:sha(fs.readFileSync(old))});
+    const bundle={manifest:{path:'manifest.json',sha256:ref(tx+'/bundle/manifest.json').sha256},
+      files:previous.assets.map(r=>({path:r.relative_path,sha256:r.sha256,source_class:'PRIVATE_ASSET_RELEASE'}))};
+    put(tx+'/bundle/bundle.json',bundle);put(tx+'/journal.json',{status:'FINALIZED',revision:11,lease:{lease_id:'held',fencing_generation:12}});
+    const contract={rollover:{asset_additions:[added],assets:{previous:{path:old,sha256:sha(fs.readFileSync(old))}},predecessor:{
+      transaction_id:'BASE',bundle_sha256:ref(tx+'/bundle/bundle.json').sha256,journal_sha256:ref(tx+'/journal.json').sha256,
+      terminal:'FINALIZED',journal_revision:11,lease_id:'held',release:{},web_overlays:[{transaction_id:'FIRST',
+        live_amendment:{removed:[{path:retired,predecessor_sha256:sha(retired)}]}},{transaction_id:'LATER'}]}},
+      assets:{additional_paths:[row(added)]}};
+    const m={removed_files:[],files:next.assets.map(r=>({path:r.relative_path}))};let chainCalls=0;
+    const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmInheritedRetirementSources'],{
+      fs,path,spawnSync,fileURLToPath,...baseline,...material,...identity,verifyReference,
+      webOverlayReferences:(_root,id)=>({transaction_id:id}),
+      verifyWebOverlayChain:args=>{chainCalls++;assert.equal(args.baseFence,12);assert.equal(args.overlays.length,2);
+        return {removed:[retired],files:bundle.files.filter(r=>r.path!==retired)};}});
+    const run=()=>gate.verifyKrmInheritedRetirementSources(m,root,contract);
+    const inherited=run();assert.equal(inherited.length,1);assert.ok(chainCalls>0);
+    const delta=verifyKrmCompositeAssetExtension(previous,next,contract,inherited.map(r=>({path:r.relative_path,before_sha256:r.sha256})));
+    assert.equal(delta.adopted.length,1);assert.equal(delta.added.length,1);
+    assert.throws(()=>verifyKrmCompositeAssetExtension(previous,next,contract),/METADATA_CHANGED/);
+    put(retired,'REINTRODUCED');assert.throws(run,/INHERITED_RETIREMENT_CHANGED/);fs.unlinkSync(path.join(root,retired));
+    m.files.push({path:retired});assert.throws(run,/INHERITED_RETIREMENT_CHANGED/);m.files.pop();
+    const before=contract.rollover.assets.previous.sha256;contract.rollover.assets.previous.sha256='0'.repeat(64);
+    assert.throws(run,/INHERITED_RETIREMENT_MANIFEST/);contract.rollover.assets.previous.sha256=before;
+    fs.appendFileSync(path.join(root,tx,'bundle/bundle.json'),' ');assert.throws(run,/CHANGED|MISMATCH/);
+  } finally {
+    assert.equal(path.dirname(root),fs.realpathSync.native(os.tmpdir()));assert.ok(path.basename(root).startsWith('krm-inherited-'));
+    fs.rmSync(root,{recursive:true});
+  }
+});
 
 test('actual successor retirement admission: accepted builder omission binds predecessor and rejects wrong or undeclared omissions',()=>{
   const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-admission-')));
