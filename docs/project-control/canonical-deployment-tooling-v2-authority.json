@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "1d8c006262b15aeffdf189ebb89d8afe4f44e009",
+  "tooling_sha": "ee2ba5c45121c6c15c7ed21d9d9b50f8f4fb7395",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -326,8 +326,8 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
-  "executor_fingerprint": "0B12A95D0718E8BB79EA19459470216F5B40FDED7A15398941738496A35B76FB",
-  "updated_at": "2026-10-05T18:35:02.485Z",
+  "executor_fingerprint": "3EA8A939E0F0071282E558AA207071F0BCDBACAB893F38D02670C0A58C0B82DA",
+  "updated_at": "2026-10-05T20:12:35.368Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -2326,6 +2326,119 @@
       "admission_sha256": "74FA8434B477662090E57313EDA8EAFEC8DA965E86AD80AD71BE3B18C3747644",
       "prior_attempt_sha256": "A1F74D5EB8A8B4CCF278B5A6C17606C00BB49CF9A5780D375D4818FCA0A299D4",
       "human_visual_authorization": "PC_G108_OVERNIGHT_VISUAL_DEFERRAL_20261006"
+    }
+  },
+  "g108_hub_config_amendment": {
+    "schema_version": "g108-hub-config-amendment-v1",
+    "status": "ACTIVE",
+    "correction": {
+      "schema_version": "g108-hub-config-amendment-v1",
+      "directory": "recovery/g108-hub-config-v1",
+      "source_parent": "78cd2691047a269f0e4dcb36680d40cb8e9835d9",
+      "authority_parent": "ec73da942a193fa8cc9a19b49b6e52ef8cac9cb7",
+      "transaction_id": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
+      "owner": "G8L-108",
+      "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+      "fence": 18,
+      "bundle_sha256": "9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA",
+      "native_sha": "0695955e2f1f532ab45dbf4f153fdebea13e436f",
+      "journal_sha256": "AD2945FF0168310247874C5731840BDB7D25EE196F6562BE4634BD062AC23062",
+      "stages": {
+        "config": "3657E1318C6D238F7244A34840D4C8D38842526B002A479430E959AAB13B25C2",
+        "native": "03185436515E76FD9825791720EC13E5935A43AF2F26DB274288A0813BA20800",
+        "assets": "9E4DE900BE69718E56BA73074AAF1C89EBE5586C87822010FDE2AADBFF6D5437",
+        "web": "07C65AE1ABEEDB545E92B9011FDBBA691C4695F97D8429351A677380D910CD8B"
+      },
+      "rows": [
+        {
+          "path": ".local/ro-stack/rathena/npc/custom/g8l_service_hub.txt",
+          "before": "4FD504F6FB36A62215D0407E6BE7ACE378B6DE5C3D2638EC2BC7BE33F9FDA729",
+          "after": "BB382F3BDF34AAF64EBF86973100A3E575945D21EA0DBE0013C2D75F7787D68F",
+          "size": 2201
+        },
+        {
+          "path": "ops/ro-stack/stack.config.psd1",
+          "before": "2C17D2E87DD71DA9F3CE51211EBFA9FB538CD175B62CD945493E998C9CEC84C0",
+          "after": "1994E8A7EFA5B20B8E7E4B3DDEF366B25438A2D4E5AC9AAA05424BF3D1DDAA79",
+          "size": 8274
+        }
+      ]
+    },
+    "original": {
+      "transaction_id": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
+      "owner": "G8L-108",
+      "producer": "79978425efe27c0dbfead445f23eef9deb074f92",
+      "producer_fingerprint": "95F0365E5422A474A9CA80B6E2093EB334D034A02F31CB22C9006C691C8B2AD2",
+      "bundle_sha256": "9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA",
+      "release_digest": "12791BED61C9B52415BD113CB2E68A87AAC80A68AE6447F8826E0DEF2B8E6044",
+      "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+      "fence": 18,
+      "revision": 6,
+      "history": {
+        "journal.json": "6F43D12F2E4CA0739B88D28ED19E09A8C85420D8A39483F3A84C8539568EA223",
+        "stages/native.intent.json": "B237D0CF8343433EE325EB9923B37F234E97E9A64B509284D78D4CE9813C35CA",
+        "release-data.json": "92F8BBC56AB9F9C65C64805F0EB905EF8B740F9C466F094F2F0BBB4A0D334ED3",
+        "rollback.json": "911BA02A6AD9E162045B00B0280B1B2FB4BEE81F24AAAE4172BA30DB1968D328",
+        "handoff.intent.json": "5D7F098FEBB4A0484FD01D422C263B3D81DEE180E9877B9D437EF167A83B391C",
+        "handoff.complete.json": "D57C4820342374E90A9E60E0E0D76DA571D42A445D2534DFE2591C594F6A0AC0",
+        "failures/2026-10-05T11-09-48.852Z-0f859c9d-459d-4588-b2f8-08dc642f9388.json": "55316AB5CE1E98717BE3C63071DC0E7B19B8B893C1F53251EB5A2248606BE852",
+        "stages/sql-0.json": "A6833094B2D15E8F27CECB5289096FDB453C2E52F8C206F4FF7140939DCFB55C",
+        "stages/sql-1.json": "63F71FFAF499CC66F6BAC23E8AA08E054E59CC0EE952F8770BA0F80E6093DF02",
+        "stages/sql-2.json": "10C92AFD71EF6257730B47D0D86FE4CF2722D5908EDDAA2C70A655D1E911C9A1",
+        "stages/sql-3.json": "88CDF26C6E2FA11DE417AFA5B6B9E7B60C82810BBFCBF0F7C42906D4EE95DB55",
+        "stages/config.json": "3657E1318C6D238F7244A34840D4C8D38842526B002A479430E959AAB13B25C2"
+      }
+    },
+    "parent": "78cd2691047a269f0e4dcb36680d40cb8e9835d9",
+    "authority_parent": "ec73da942a193fa8cc9a19b49b6e52ef8cac9cb7",
+    "retained_representation": {
+      "schema_version": "g108-retained-representation-v1",
+      "source_sha": "0c121bc6531298425f85d1badd26d6c006a139fd",
+      "authority_sha": "18eb975dfbe5a6be2b0b946c42f40fd9d3fdde7e",
+      "executor_fingerprint": "FA0AE953E1E985379E04561195C2E74893D5580BFD3A9A8AE7FC9294E7DE1251",
+      "files": [
+        {
+          "path": "ops/ro-stack/krm-private-asset-gate.mjs",
+          "blob_oid": "f54676291453d49130eba5879a56a980f085e027",
+          "raw_sha256": "CB3D970DD337778388A8A9D41B870993F5EC095F9847022DE3CFFE8C33EF967B",
+          "provenance": "PC_ACCEPTED_CURRENT_EXECUTOR_GRAPH_MEMBER"
+        },
+        {
+          "path": "ops/ro-stack/krm-release-precheck.mjs",
+          "blob_oid": "752c94ce2a29f4d0461f5f966e290d9a552d3225",
+          "raw_sha256": "F203D99A0FD0DD1DD7ACED039CEE64707F237F9787D842FA186D87C75145C822",
+          "provenance": "ORIGINAL_SEALED_EXECUTOR_ROW_MATCH"
+        },
+        {
+          "path": "ops/ro-stack/krm-rollover.mjs",
+          "blob_oid": "4af6fc5646da10cf4f9ee26f6caca3c511a9037e",
+          "raw_sha256": "91A4BC7B06A9CFF3D922AADB24ABF04D5E84ED3EA6D8B7896D2019090D2DA2F6",
+          "provenance": "ORIGINAL_SEALED_EXECUTOR_ROW_MATCH"
+        },
+        {
+          "path": "ops/ro-stack/web-complete-manifest.mjs",
+          "blob_oid": "e6673a9e71e59a5a3089b16e0d0d4ac2d0aa2e69",
+          "raw_sha256": "3213CAA8942843A95045088CB93F825342F7215B6A055ED2D9F025B81750BF4D",
+          "provenance": "PC_ACCEPTED_CURRENT_EXECUTOR_GRAPH_MEMBER"
+        }
+      ]
+    },
+    "changed_paths": [
+      "ops/ro-stack/krm-release-executor.mjs",
+      "ops/ro-stack/krm-authority-adapter.mjs",
+      "ops/ro-stack/native-runtime-adapter.ps1",
+      "ops/ro-stack/krm-executor-contract.mjs",
+      "ops/ro-stack/krm-v2-authority.mjs",
+      "ops/ro-stack/krm-session-runner.mjs",
+      "ops/ro-stack/krm-successor16-recovery.mjs",
+      "ops/ro-stack/krm-launch-ownership.mjs",
+      "ops/ro-stack/krm-rollover-admission.mjs",
+      "ops/ro-stack/tests/test-krm-release-executor.mjs"
+    ],
+    "executor": {
+      "git_sha": "ee2ba5c45121c6c15c7ed21d9d9b50f8f4fb7395",
+      "ref": "refs/heads/codex/g108-current-baseline-seal-repair-20261005",
+      "fingerprint": "3EA8A939E0F0071282E558AA207071F0BCDBACAB893F38D02670C0A58C0B82DA"
     }
   }
 }
