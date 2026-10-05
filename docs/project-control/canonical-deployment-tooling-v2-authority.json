@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "a93e9761acc2f9b5fa979c3402d943f84128d346",
+  "tooling_sha": "8c2b5f3e938ac9a18e293cabfbffb763bcb15c36",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -187,6 +187,58 @@
         "scope": "FORMAL_AUTHORITY_ADMISSION_AND_READ_ONLY_LIVE_V2_PRECHECK_ONLY",
         "evidence_sha256": "30704F5A551B203BE5720962B3A33E1F424418B27B17B2F020F34A8171BCC1D9"
       }
+    },
+    "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2": {
+      "status": "ACTIVE",
+      "release_id": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
+      "owner_task_id": "G8L-108",
+      "manifest_digest": "BF9A89453FC9D1B1D433D9C93AE5B382049E3DABC0A4D1F8FC80EB555271F54D",
+      "executor_fingerprint": "0A93F33564BD6F86415002B5D15D786D5099837080213556E7C72B48039A30B0",
+      "executor_sha": "8c2b5f3e938ac9a18e293cabfbffb763bcb15c36",
+      "product_version": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
+      "workline_id": "G8L-108",
+      "sources": {
+        "web": {
+          "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+          "ref": "refs/heads/codex/g108-provenance-preserve-current-20261005",
+          "sha": "981ad8061d1fbc8e315c743652ebfc16a24ef4fb"
+        },
+        "native": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+          "ref": "refs/heads/codex/g108-job-points-and-sound-20261004",
+          "sha": "0695955e2f1f532ab45dbf4f153fdebea13e436f"
+        },
+        "assets": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-assets.git",
+          "ref": "refs/heads/codex/g108-private-successor-20261004",
+          "sha": "0014a0b2bccf72bfe2d66a2d1bd44d5dbc2907a6"
+        }
+      },
+      "predecessor": {
+        "product": {
+          "deploy_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+          "fence": 17,
+          "receipt_sha256": "A192061518CD7BEA169B356DCFA218AF12E0BB155F9A56D52D21488A173EC58A",
+          "inventory_sha256": "093757265753ECBA080160EF3F8316E9632F605FC6FC78A13BC643774979905F",
+          "native_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+          "asset_sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+        },
+        "transaction": {
+          "transaction_id": "G95_V2_GLASS_20261001T080312Z_e1f91d02",
+          "fence": 17,
+          "revision": 3,
+          "status": "FINALIZED",
+          "receipt_sha256": "A192061518CD7BEA169B356DCFA218AF12E0BB155F9A56D52D21488A173EC58A"
+        }
+      },
+      "mutation_scope": [
+        "ASSETS",
+        "CONFIG",
+        "NATIVE",
+        "WEB"
+      ],
+      "bundle_sha256": "0BD0E966DC669416FE8D9FC8306D0AF38C5ED07313D3EB081AA32810756C2015",
+      "authorization": "Human explicit G108 execute-to-completion; PC original owner scope 20261005; source tests and actual seal passed; final live acceptance remains required"
     }
   },
   "workline": "G8L-96",
