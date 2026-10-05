@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "71370a005df94ffc849294590984f7a639713422",
+  "tooling_sha": "45511d1f62e9b9055c853f5e21367d808053ee29",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -326,8 +326,8 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
-  "executor_fingerprint": "1C4138F0C5B56BBEBF3DF595528F953A74088C56BCA5FB7CC4BC38E88CE34A91",
-  "updated_at": "2026-10-05T23:12:07.030Z",
+  "executor_fingerprint": "0D7EE116BFB5321AA637D96B903572BC68A15AF4DE8E7141BD3D383044477850",
+  "updated_at": "2026-10-05T23:58:29.670Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -2436,9 +2436,9 @@
       "ops/ro-stack/tests/test-krm-release-executor.mjs"
     ],
     "executor": {
-      "git_sha": "71370a005df94ffc849294590984f7a639713422",
+      "git_sha": "45511d1f62e9b9055c853f5e21367d808053ee29",
       "ref": "refs/heads/codex/g108-current-baseline-seal-repair-20261005",
-      "fingerprint": "1C4138F0C5B56BBEBF3DF595528F953A74088C56BCA5FB7CC4BC38E88CE34A91"
+      "fingerprint": "0D7EE116BFB5321AA637D96B903572BC68A15AF4DE8E7141BD3D383044477850"
     },
     "risk_acceptance": {
       "status": "HUMAN_ACCEPTED_RESIDUAL_SAVE_RISK",
@@ -2501,6 +2501,41 @@
       "ops/ro-stack/krm-successor16-recovery.mjs",
       "ops/ro-stack/krm-session-runner.mjs",
       "ops/ro-stack/tests/test-krm-release-executor.mjs"
-    ]
+    ],
+    "reconciliation": {
+      "schema_version": "g108-hub-post-start-reconciliation-v1",
+      "source_parent": "71370a005df94ffc849294590984f7a639713422",
+      "authority_parent": "3e084a6e666029be994915c242aee47c2d129d4f",
+      "runner_result": "C:/Users/Administrator/.local/ghost-island-deployment-runs/27d48b35-70d8-43b1-a118-29e5de264227/result.json",
+      "runner_sha256": "FFB7D67708FCBF0B103B6711610DEC399B24AB598903ECD6275E865EE533ED67",
+      "evidence": {
+        "applied-journal.json": "AD2945FF0168310247874C5731840BDB7D25EE196F6562BE4634BD062AC23062",
+        "intent.json": "C698BF850F505948929DC27EDCD124568303BD0A05FC7D5ABD5DC6179F3CAC92",
+        "save-before.json": "C888F20127D56F84FFA894AE2495AFE492305E6D009779DC99C01EEF91B6A850",
+        "saved.json": "A2C14FC03C2094AF14B55A87F898611FEF79073DB7E07F97EF7344F8F1A8A1AD",
+        "stop-claim.json": "8803DD2363D52278352F536F9A593221D00537477D1241E81BB44E6A172F75C7",
+        "start-claim.json": "37D6002172F94A16316816848FD59E251173AF065644D8AA5BA0DA72925BF547",
+        "file-0.json": "1ACD5A98759A1002C9F0353CEA0095736EA878E3AEB3CCC663791C432AC1A9B3",
+        "file-1.json": "4DF15B9D9835C66649033E33B95A6B09041D650D3ABFD6E396A0239BA9F62CB1",
+        "native-start-ownership.json": "9535D3CE0A4E53775F6D7627DD7484845DB1E32214C4BFA99E227BA7D2325D53",
+        "failure.json": "E487868CC834329625DE195D6514DCD751825AEBDCED3A6F8B95EDAA51D50D0A"
+      },
+      "generation": {
+        "login": {
+          "pid": 25404,
+          "started_at": "2026-10-05T23:47:56.7661300Z"
+        },
+        "char": {
+          "pid": 24108,
+          "started_at": "2026-10-05T23:47:58.8259320Z"
+        },
+        "map": {
+          "pid": 34328,
+          "started_at": "2026-10-05T23:48:02.0379510Z"
+        }
+      },
+      "database_pid": 14928,
+      "dashboard_pid": 19140
+    }
   }
 }
