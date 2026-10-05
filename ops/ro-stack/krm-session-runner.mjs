@@ -55,13 +55,31 @@ export function validateRunnerTask(task){
   const keys=task.argv.filter((_,i)=>i%2===0),a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
   check(new Set(keys).size===keys.length,'RUNNER_DUPLICATE_ARGUMENT');
   const readonly=['--action','--release','--release-sha256','--authority','--authority-sha256','--snapshot','--snapshot-sha256','--planning','--planning-sha256','--candidate-root'];
-  const controlled=[...readonly,'--production-root','--transaction','--owner','--execute','--manifest','--manifest-sha256','--source-root','--output','--tests','--tests-sha256','--admission','--admission-sha256','--acceptance','--acceptance-sha256','--bundle','--bundle-sha256'];
+  const resume=task.action==='canonical-operation'&&a['--action']==='v2-resume';
+  const resumeFlags=['--lease-id','--fence','--revision'];
+  const controlled=[...readonly,...(resume?resumeFlags:[]),'--production-root','--transaction','--owner','--execute','--manifest','--manifest-sha256','--source-root','--output','--tests','--tests-sha256','--admission','--admission-sha256','--acceptance','--acceptance-sha256','--bundle','--bundle-sha256'];
   check(keys.every(k=>(task.action==='v2-deploy-plan'?readonly:controlled).includes(k)),'RUNNER_FLAG_NOT_AUTHORIZED');
-  check(task.action==='v2-deploy-plan'?a['--action']==='v2-deploy-plan':['v2-apply','v2-health','v2-acceptance','v2-finalize','v2-rollback'].includes(a['--action'])&&a['--execute']==='true','RUNNER_ACTION_NOT_AUTHORIZED');
+  check(task.action==='v2-deploy-plan'?a['--action']==='v2-deploy-plan':['v2-apply','v2-resume','v2-health','v2-acceptance','v2-finalize','v2-rollback'].includes(a['--action'])&&a['--execute']==='true','RUNNER_ACTION_NOT_AUTHORIZED');
+  if(resume){
+    check(/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(a['--lease-id']||'')&&
+      ['--fence','--revision'].every(k=>/^(0|[1-9][0-9]*)$/.test(a[k]||'')&&Number.isSafeInteger(Number(a[k])))&&Number(a['--fence'])>0,'RUNNER_RESUME_IDENTITY');
+    check(['--production-root','--release'].every(k=>path.isAbsolute(a[k]||''))&&
+      /^[a-f0-9]{64}$/i.test(a['--release-sha256']||'')&&a['--transaction']&&a['--owner'],'RUNNER_RESUME_BINDING_REQUIRED');
+  }
+}
+export function validateRunnerResumeBinding(task,journal,lease){
+  validateRunnerTask(task);const a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
+  check(a['--action']==='v2-resume'&&[journal,lease].every(x=>x?.transaction_id===a['--transaction']&&x.owner_task_id===a['--owner']&&
+    x.lease_id===a['--lease-id']&&x.fencing_generation===Number(a['--fence']))&&journal.revision===Number(a['--revision'])&&lease.status==='ACTIVE','RUNNER_RESUME_BINDING_CHANGED');
 }
 function canonicalTask(task){if(task.action!=='canonical-operation')return;const a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
   check(hash(a['--release'])===a['--release-sha256']?.toUpperCase(),'RUNNER_RELEASE_HASH');const r=read(a['--release']);
-  check(a['--transaction']===r.release_id&&a['--owner']===r.owner_task_id,'RUNNER_RELEASE_OWNER');return canonicalLiveAuthority(r);
+  check(a['--transaction']===r.release_id&&a['--owner']===r.owner_task_id,'RUNNER_RELEASE_OWNER');
+  const authority=canonicalLiveAuthority(r);
+  if(a['--action']==='v2-resume')validateRunnerResumeBinding(task,
+    read(path.join(a['--production-root'],'.local/ro-stack/krm-transactions',r.release_id,'journal.json')),
+    read(path.join(a['--production-root'],'.local/ro-stack/production-deployment-lease/lease.json')));
+  return authority;
 }
 export function runnerStatus(runDirectory,options={}){try{return runnerObservation(runDirectory,options);}catch(e){return {status:'UNKNOWN',reason:'RUNNER_EVIDENCE_INVALID',error_code:e.message,product_success:false};}}
 function runnerObservation(runDirectory,{now=Date.now(),liveness=exactProcessState}={}){

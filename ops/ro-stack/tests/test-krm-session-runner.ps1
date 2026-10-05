@@ -1,4 +1,6 @@
 $ErrorActionPreference='Stop'
+$runnerNode=(Get-Command node.exe).Source
+$runnerModule=([Uri]([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\krm-session-runner.mjs')))).AbsoluteUri
 # Execute the real launch/worker blocks with in-memory OS/file substitutes.
 # This fixture never registers a task, starts a process or writes a runtime file.
 $source=Join-Path $PSScriptRoot '..\krm-session-runner.ps1'
@@ -75,3 +77,22 @@ Reset;$script:cleanupFail=$true;& $worker|Out-Null
 Check (($written[(Join-Path $d.run_directory 'cleanup.json')]|ConvertFrom-Json).result -eq 'CLEANUP_FAILED') 'CLEANUP_FAILURE_REPORTED'
 $env:NODE_PATH=$originalNodePath
 Write-Output ('KRM_SESSION_RUNNER_FIXTURE_PASS checks='+$checks+' OS_MUTATION=NO')
+
+# Exercise the actual JS argument/current-binding validators without task registration.
+@'
+import assert from 'node:assert/strict';
+const {validateRunnerTask,validateRunnerResumeBinding}=await import(process.argv[2]);
+const pairs={'--action':'v2-resume','--production-root':'C:/fixture','--release':'C:/fixture/release.json','--release-sha256':'A'.repeat(64),'--transaction':'G108','--owner':'G8L-108','--execute':'true','--lease-id':'90a7785d-c967-40e0-963e-249b3ec2a6b9','--fence':'18','--revision':'7'};
+const task=p=>({action:'canonical-operation',argv:Object.entries(p).flat()});
+validateRunnerTask(task(pairs));let checks=1;
+for(const [key,values] of Object.entries({'--lease-id':[undefined,'','bad'],'--fence':[undefined,'-1','0','1.5','9007199254740992','NaN'],'--revision':[undefined,'-1','1.5','Infinity'],'--production-root':[undefined,'relative'],'--release':[undefined],'--release-sha256':['bad'],'--transaction':[undefined],'--owner':[undefined]}))for(const value of values){const p={...pairs};if(value===undefined)delete p[key];else p[key]=value;assert.throws(()=>validateRunnerTask(task(p)));checks++;}
+for(const action of ['v2-apply','v2-health','v2-finalize']){assert.throws(()=>validateRunnerTask(task({...pairs,'--action':action})),/RUNNER_FLAG_NOT_AUTHORIZED/);checks++;}
+for(const argv of [[...task(pairs).argv,'--fence','18'],[...task(pairs).argv,'--unknown'],[...task(pairs).argv,'--unknown','x'],[...task(pairs).argv,'--proof','bad\nvalue']]){assert.throws(()=>validateRunnerTask({action:'canonical-operation',argv}));checks++;}
+const journal={transaction_id:'G108',owner_task_id:'G8L-108',lease_id:pairs['--lease-id'],fencing_generation:18,revision:7},lease={...journal,status:'ACTIVE'};
+validateRunnerResumeBinding(task(pairs),journal,lease);checks++;
+for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','revision']){assert.throws(()=>validateRunnerResumeBinding(task(pairs),{...journal,[key]:'changed'},lease));checks++;}
+for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','status']){assert.throws(()=>validateRunnerResumeBinding(task(pairs),journal,{...lease,[key]:'changed'}));checks++;}
+const ordinary={...pairs,'--action':'v2-health'};for(const key of ['--lease-id','--fence','--revision'])delete ordinary[key];validateRunnerTask(task(ordinary));checks++;
+console.log('KRM_RUNNER_RESUME_VALIDATION_PASS checks='+checks+' OS_MUTATION=NO');
+'@ | & $runnerNode --input-type=module - $runnerModule
+if($LASTEXITCODE -ne 0){throw 'RUNNER_RESUME_VALIDATION_FAILED'}

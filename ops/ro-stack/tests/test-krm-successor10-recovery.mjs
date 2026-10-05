@@ -163,7 +163,7 @@ test('G108 finite timeout includes one inner gate and unchanged lifecycle with d
 });
 
 
-import {G108_ASSETS_PARENT,G108_ASSETS_PATHS,G108_ASSETS_PINS,G108_WIRE_PARENT,G108_WIRE_PATHS,claimG108AssetsAttempt,g108DashboardProof} from '../krm-successor16-recovery.mjs';
+import {G108_ASSETS_PARENT,G108_ASSETS_PATHS,G108_ASSETS_PINS,G108_WIRE_PARENT,G108_WIRE_PATHS,G108_RUNNER_PARENT,G108_RUNNER_PATHS,claimG108AssetsAttempt,g108DashboardProof} from '../krm-successor16-recovery.mjs';
 import {reference} from '../krm-executor-contract.mjs';
 function assetsFixture(t){
   const f=g108Fixture(t),c=f.ctx,p=structuredClone(G108_ASSETS_PINS),base=c.g108TestPins;
@@ -216,6 +216,13 @@ test('G108 assets next authority keeps old producer and separately pins the seco
   assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
   for(const edit of [x=>x.g108_assets_wire_amendment.parent='e'.repeat(40),x=>x.g108_assets_wire_amendment.assets.watchdog_desired_enabled=true,
     x=>x.g108_assets_wire_amendment.changed_paths.push('other'),x=>x.g108_assets_amendment.executor.git_sha='e'.repeat(40)]){
+    const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
+  }
+  authority.g108_runner_amendment={...structuredClone(authority.g108_assets_wire_amendment),schema_version:'krm-g108-runner-amendment-v1',parent:G108_RUNNER_PARENT,changed_paths:[...G108_RUNNER_PATHS]};
+  authority.g108_assets_wire_amendment.executor={...executor,git_sha:G108_RUNNER_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  for(const edit of [x=>x.g108_runner_amendment.parent='e'.repeat(40),x=>x.g108_runner_amendment.changed_paths.push('other'),
+    x=>x.g108_assets_wire_amendment.executor.git_sha='e'.repeat(40)]){
     const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
   }
 });
