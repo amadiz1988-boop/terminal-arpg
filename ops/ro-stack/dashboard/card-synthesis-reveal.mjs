@@ -2,25 +2,47 @@
 // after a confirmed, read-back Native receipt; every target comes from that receipt.
 // Skipping or finishing the animation never changes or decides the transaction.
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-const pick = list => list[Math.floor(Math.random() * list.length)];
-const jitter = (value, amount) => value + (Math.random() * 2 - 1) * amount;
+const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
+const jitter = (value, amount, random) => value + (random() * 2 - 1) * amount;
 // The marquee is the requested synthesis presentation, so it plays even when the OS asks for reduced motion.
 const MIN_SPIN_MS = 1400; // the marquee always runs long enough to be seen before it slows down
 const MAX_LANES = 8;      // a large batch shows at most this many marquees; every result is still shown afterwards
 const TEASE_FROM = 0.46;
 
 // Landing in "cards left before the target" (negative = past it). Every lane shares the fast run
-// and slow-down, then picks a random ending so the stop card stays uncertain to the last moment.
+// and slow-down. All five endings are available for either outcome and always finish on the receipt.
 const RUN = [[0, 24], [0.28, 7], [0.46, 2.8]];
 const ENDINGS = [
-  () => [[0.62, jitter(1.4, 0.2)], [0.78, jitter(0.6, 0.1)], [0.9, jitter(0.22, 0.05)], [1, 0]],                 // long crawl
-  () => [[0.62, jitter(1.2, 0.2)], [0.75, jitter(0.15, 0.05)], [0.84, jitter(-0.45, 0.1)], [0.92, jitter(-0.3, 0.05)], [1, 0]], // overshoot, come back
-  () => [[0.64, jitter(1.1, 0.1)], [0.76, 0.5], [0.89, jitter(0.48, 0.02)], [1, 0]],                             // hold on half a card, slide on
-  () => [[0.64, jitter(1.3, 0.1)], [0.75, 1.0], [0.88, 0.98], [1, 0]],                                          // fake stop on the card before
-  () => [[0.62, jitter(0.8, 0.1)], [0.75, -1.0], [0.88, -0.98], [1, 0]],                                        // fake stop past it, roll back
-  () => [[0.6, jitter(0.9, 0.1)], [0.71, jitter(-0.35, 0.1)], [0.81, jitter(0.32, 0.08)], [0.91, jitter(-0.1, 0.04)], [1, 0]], // double rock
+  r => [[0.62, jitter(1.2, 0.15, r)], [0.77, jitter(0.2, 0.05, r)], [0.88, jitter(-0.55, 0.12, r)], [0.95, -0.18], [1, 0]], // slow overshoot
+  r => [[0.62, jitter(0.9, 0.1, r)], [0.76, jitter(-1.15, 0.1, r)], [0.87, -0.85], [0.95, -0.22], [1, 0]],             // reverse from the next card
+  r => [[0.62, jitter(1.1, 0.1, r)], [0.74, 0.5], [0.84, 0.5], [0.92, jitter(-0.5, 0.1, r)], [0.97, -0.15], [1, 0]], // half-card pause, overshoot
+  r => [[0.62, jitter(0.8, 0.1, r)], [0.74, -0.5], [0.84, -0.5], [0.93, -0.2], [1, 0]],                              // half-card pause, reverse
+  r => [[0.62, jitter(1.4, 0.15, r)], [0.77, 0.6], [0.89, 0.22], [0.96, 0.04], [1, 0]],                            // clean, slow stop
 ];
-function landingProfile() { return [...RUN, ...pick(ENDINGS)()]; }
+export function landingProfile(random = Math.random) { return [...RUN, ...pick(ENDINGS, random)(random)]; }
+
+// Cosmetic decoys only. Every shuffled ten-card block has seven source-pool and three
+// upgrade-pool cards, regardless of the result. MVP has no upgrade pool and stays MVP-only.
+// Shuffle bags keep several different illustrations visible instead of repeating one winner.
+export function marqueeCards(primary, secondary, count, random = Math.random) {
+  const shuffle = cards => {
+    for (let i = cards.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]];
+    }
+    return cards;
+  };
+  const bags = new Map(), cards = [];
+  const next = source => {
+    let bag = bags.get(source);
+    if (!bag?.length) { bag = shuffle([...new Set(source.cards)]); bags.set(source, bag); }
+    return {itemId: bag.pop(), pool: source.pool};
+  };
+  while (cards.length < count) {
+    const deck = shuffle(Array.from({length: 10}, (_, i) => secondary && i >= 7 ? secondary : primary));
+    for (const source of deck) { cards.push(next(source)); if (cards.length === count) break; }
+  }
+  return cards;
+}
 
 // On-demand art cache. Nothing loads up front: the window warms a small random sample of its
 // pool in the background, confirmed results jump the queue, and a card shows its illustration
@@ -124,8 +146,8 @@ export class CardSynthesisReveal {
     Object.assign(this, {catalog, sourcePool, onClose, landed: 0, animations: [], timers: [], state: 'SPINNING', results: null, startedAt: Date.now(), total: lanes});
     lanes = Math.min(lanes, MAX_LANES);
     const p = catalog.pools[sourcePool];
-    this.filler = fillerFrom(p.cards);
-    this.upFiller = p.upgrade ? fillerFrom(catalog.pools[p.upgrade.targetPool].cards) : [];
+    this.primaryFiller = {pool: sourcePool, cards: fillerFrom(p.cards)};
+    this.secondaryFiller = p.upgrade ? {pool: p.upgrade.targetPool, cards: fillerFrom(catalog.pools[p.upgrade.targetPool].cards)} : null;
     this.stage = el('div', 'csr-stage'); this.stage.dataset.pool = sourcePool;
     this.stage.setAttribute('role', 'dialog'); this.stage.setAttribute('aria-modal', 'true'); this.stage.setAttribute('aria-label', '卡片合成');
     this.flash = el('div', 'csr-flash');
@@ -144,11 +166,11 @@ export class CardSynthesisReveal {
   }
   lane() {
     const lane = el('div', 'csr-lane'), strip = el('div', 'csr-strip'), marker = el('div', 'csr-marker');
-    const loop = Array.from({length: 14}, () => pick(this.filler));
-    for (const id of [...loop, ...loop]) strip.append(cardNode(id, this.sourcePool));
+    const loop = marqueeCards(this.primaryFiller, this.secondaryFiller, 20);
+    for (const card of [...loop, ...loop]) strip.append(cardNode(card.itemId, card.pool));
     lane.append(strip, marker); this.lanesBox.append(lane);
     const step = (strip.firstChild?.getBoundingClientRect().width || 84) + 8;
-    const spin = strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-14 * step}px)`}], {duration: 1100, iterations: Infinity});
+    const spin = strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-loop.length * step}px)`}], {duration: 1100, iterations: Infinity});
     return {lane, strip, spin};
   }
   // results: [{itemId, pool, upgraded}] taken from a confirmed receipt only.
@@ -164,9 +186,9 @@ export class CardSynthesisReveal {
     this.lanes.forEach((_, i) => {
       const res = results[i];
       const {lane, strip, spin} = this.lanes[i]; spin?.cancel();
-      const before = Array.from({length: 26}, (_, k) => res.upgraded && k > 18 && this.upFiller.length && Math.random() < 0.5 ? pick(this.upFiller) : pick(this.filler));
-      const after = Array.from({length: 4}, () => pick(this.filler));
-      strip.replaceChildren(...before.map(id => cardNode(id, this.sourcePool)), cardNode(res.itemId, res.pool, true), ...after.map(id => cardNode(id, this.sourcePool)));
+      const decoys = marqueeCards(this.primaryFiller, this.secondaryFiller, 40);
+      const before = decoys.slice(0, 30), after = decoys.slice(30);
+      strip.replaceChildren(...before.map(c => cardNode(c.itemId, c.pool)), cardNode(res.itemId, res.pool, true), ...after.map(c => cardNode(c.itemId, c.pool)));
       const target = strip.children[before.length]; target.classList.add('csr-target');
       const w = target.getBoundingClientRect().width || 84, gap = 8, laneW = lane.getBoundingClientRect().width || 320;
       const end = laneW / 2 - (before.length * (w + gap) + w / 2), step = w + gap;
