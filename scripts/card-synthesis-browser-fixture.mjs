@@ -144,10 +144,10 @@ const server = createServer(async (req, res) => { try {
   const bbPrefix = '/ro/client/effects/bbonline-card-synthesis/';
   if (path.startsWith(bbPrefix)) {
     const part = path.slice(bbPrefix.length), privateRoot = process.env.BB_CARD_SYNTHESIS_ROOT;
-    const allowed = ['assets.json', 'audio/EFF32.MP3', 'audio/EFF33.MP3', 'textures/BLACK_BLACK.png', 'textures/CHEETAH_CAST_COLOR.png', 'textures/BEAR_BALL_A_COLOR.png'];
+    const allowed = ['assets.json', 'audio/EFF32.MP3', 'audio/EFF32-high-kept-650Hz.wav', 'audio/EFF33.MP3', 'textures/BLACK_BLACK.png', 'textures/CHEETAH_CAST_COLOR.png', 'textures/BEAR_BALL_A_COLOR.png'];
     if (!privateRoot || !allowed.includes(part)) { json(res, 404, {error: 'not_admitted'}); return; }
     const bytes = await readFile(resolve(privateRoot, part));
-    res.writeHead(200, {'Content-Type': part.endsWith('.json') ? 'application/json' : part.endsWith('.MP3') ? 'audio/mpeg' : 'image/png'});
+    res.writeHead(200, {'Content-Type': part.endsWith('.json') ? 'application/json' : part.endsWith('.MP3') ? 'audio/mpeg' : part.endsWith('.wav') ? 'audio/wav' : 'image/png'});
     res.end(bytes); return;
   }
   if (path === '/') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "img-src 'self' data:"}); res.end(page); return; }

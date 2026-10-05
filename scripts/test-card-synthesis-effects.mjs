@@ -45,6 +45,7 @@ await test('reel uses original-speed one-shots; ending plays once and gates comp
   };
   try {
     primeCardSynthesisSound(); for (let i = 0; i < 8; i++) await Promise.resolve();
+    assert.ok(created[0].src.endsWith('EFF32-high-kept-650Hz.wav'));
     assert.equal(created[0].playbackRate, 1); assert.equal(created[0].loop, false); assert.equal(created[1].playbackRate, 1);
     const fx = Object.create(BBCardEffects.prototype); fx.host = {append() {}}; fx.onAudioBlocked = () => assert.fail('unexpected block');
     fx.lanes = [{timeline: {effect: {loop: true}}}];

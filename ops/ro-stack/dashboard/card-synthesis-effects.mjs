@@ -21,7 +21,7 @@ export function stretchEndRay(vertex) {
 
 function getSound() {
   if (!sound) {
-    sound = new Audio(BB_ASSET_ROOT + 'audio/EFF32.MP3');
+    sound = new Audio(BB_ASSET_ROOT + 'audio/EFF32-high-kept-650Hz.wav');
     sound.loop = false; sound.preload = 'auto'; sound.volume = 0.65;
     sound.dataset.effect = 'reel';
   }

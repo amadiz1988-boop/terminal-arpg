@@ -5,12 +5,12 @@ SOURCE_BASE = c66b763cc3bfcf9c7f200d0902ceb66eb114f812
 CANDIDATE_BRANCH = codex/ci824-bbonline-card-effects
 CURRENT_PHASE = LOCAL_SOURCE_AND_BROWSER_PREVIEW
 LAST_GOOD = accepted 7:3 filler, five landing motions, receipt-bound result and bounded image loader
-CURRENT = fifteen-second reel; full frame-exit EFF32 with pause-before-restart; single EFF33 and end rays; one-second hold before artwork
+CURRENT = fifteen-second reel; user-selected 650Hz-filtered EFF32 WAV with full duration and pause-before-restart; single EFF33 and end rays; one-second hold before artwork
 FIRST_BROKEN_TRANSITION = BROWSER_ONLY_PRESENTATION; existing reel had no extracted BBOnline effects or sound
 ROOT_CAUSE = presentation integration absent; original nearest-center audio trigger was later superseded by explicit frame-exit request
 MINIMAL_FIX = one effects module, existing reveal/UI hooks and private fixture routes
 FILES_CHANGED = effects/reveal/UI/CSS, browser fixture, two test scripts, CURRENT_STATUS and this report
-TESTS = CURRENT PASS reveal 14; PRIOR PASS effects 6 and card-art loader 5 (unchanged, not rerun)
+TESTS = CURRENT PASS effects 6 and fixture syntax check; PRIOR PASS reveal 14 and card-art loader 5 (unchanged, not rerun)
 LIVE_ACCEPTANCE = isolated Browser only; Native / Player Production NOT_RUN
 GIT_CHECKPOINT = commit containing this report; local candidate only
 PRODUCTION_TOUCHED = NO
@@ -20,7 +20,8 @@ READY / DONE = LOCAL_PREVIEW_READY / PARENT_DONE_NO
 驗收為離框即發聲、定格結束光芒及 EFF33 各一次、兩者完成後停留一秒再展示美術。
 最小解沿用現有拉霸及結果展示，原始資料放私有目錄；不改 Native、抽取、費用、分類、其他 owner tooling 或 Production。預估九檔，約五百行新增及修改。
 
-本輪最終規則：EFF32 使用原速單次播放，由卡片邊緣移出固定中央框觸發，前進與倒退皆適用。
+本輪最終規則：EFF32 使用使用者選定的 650 Hz 濾波 WAV，原速、完整長度單次播放，由卡片邊緣移出固定中央框觸發，前進與倒退皆適用。
+選定來源 C:/Users/Administrator/Downloads/EFF32-analysis-20261006/EFF32-high-kept-650Hz.wav，SHA256 6c0ffe1dc4612f98e2678162269eaaf8a6aadb7d273955aa4518cd6e24a4713d；已以相同檔名複製至私有素材根的 audio/，未加入 Git。原始 MP3 保留。本次僅重開本工作線 loopback fixture，Production 服務未動。
 取消固定循環與倍速選單。最新節奏修正：最快段只保留前兩秒，每 20 格 4400 ms；其餘十三秒在 normalized offset 0、0.12、0.28、0.46 的剩餘距離為 14、10、6.5、3 格，第 3 秒立即降至開場約 56% 速度，再銜接五種慢速停格動作。批量八條在 14.3 至 15 秒依序停止。
 參考影片 https://www.youtube.com/watch?v=99rMtbi66iE 的指定片段已查看畫面；採十五秒與漸慢節奏，未宣稱逐影格速度或音軌量測一致。
 使用者回報過卡後另一段尾音；曾試作 120 ms 截止，但使用者明確要求保留完整音檔，已撤回裁切與淡出。最終只增加重播前 pause，仍使用同一 Audio 實例。額外聽感的根因 UNKNOWN，不宣稱已證明重疊播放。
@@ -40,6 +41,7 @@ EFF33.MP3 SHA256 = 94f77e6cb15fa1c6f2615b699409bca4a877230abcc013fe7c405651596db
 正式私有素材准入與 release manifest 尚未接入，目標 URL 為 /ro/client/effects/bbonline-card-synthesis/；既有 Dashboard 靜態服務與 CSP 可承接。
 
 Browser 證據保存在 C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/：
+- bbonline-650Hz-audio-20261006.json：實際 currentSrc 為 EFF32-high-kept-650Hz.wav，播放時間遞增、無音訊錯誤；14998 ms 定格，EFF33 及大圖接續。聽感驗收待使用者回覆。
 - 最新 bbonline-two-second-fast-20261006.json / .png：相對開始 0.5–1.5 秒、2.2–3.2 秒、3.8–4.8 秒、6.2–7.2 秒各區間實測 4.52、2.55、1.69、1.49 cards/s；14990 ms 定格、17501 ms 展示。以下為前版證據。
 - bbonline-15seconds-final-20261006.json / .png：完整音效最終版，首次輪轉 1576 ms、定格 16566 ms，相差 14990 ms；展示於 19089 ms。EFF32 可完整播放至 0.9745 秒，輪轉播放器最多一個。
 - bbonline-15seconds-batch-audio-20261006.json：三條同時輪轉最多一個音效播放器；跳過後三條定格，2512 ms 後顯示美術。最新自然批量時長由元件測試覆蓋，Browser 此次採跳過。
@@ -65,5 +67,5 @@ Review 處置：倍速及固定循環音效改為離框觸發、整體放大改�
 DEBUG_TOOL_GATE = NOT_USED
 DEBUG_TOOL_NOT_USED_REASON = BROWSER_ONLY_PRESENTATION
 DEBUG_TOOL_NOT_USED_DETAIL = BBOnline sound and WebGL presentation only; source receipt, controller, Native and gameplay authority unchanged.
-DEBUG_TOOL_EVIDENCE = latest two-second-fast Browser trace and screenshot listed above, plus 14 current reveal checks; prior sound checks unchanged; Production not exercised.
-DEBUG_TOOL_CHECK = PASS sha256:a3a92fc7e49ec393
+DEBUG_TOOL_EVIDENCE = latest 650Hz-audio Browser trace, six effects checks and fixture syntax check; prior timing/reveal checks unchanged; Production not exercised.
+DEBUG_TOOL_CHECK = PASS sha256:5755f8cc979b5596
