@@ -25,21 +25,22 @@ function manifest(mark){
 }
 async function once(mark){
   const base=tempRoot(),production=path.join(base,'runtime'),deps=path.join(base,'deps'),manifestPath=path.join(base,'manifest-'+mark+'.json');
-  fs.mkdirSync(production);plant(deps);
-  fs.writeFileSync(manifestPath,JSON.stringify(manifest(mark)));
-  const stateRel='.local/ro-stack/production-deployment-state.json',statePath=path.join(production,...stateRel.split('/'));
-  fs.mkdirSync(path.dirname(statePath),{recursive:true});
-  const state={baseline_mode:'GITHUB_FIRST',deployment_disposition:'PROMOTED',production_drift:'CLOSED',current_web_git_sha:KRM.baseline.web_sha,current_native_git_sha:KRM.baseline.native_sha};
-  fs.writeFileSync(statePath,JSON.stringify(state));
-  const calls=[];
-  const fake=(name,value)=>()=>{calls.push(name);return value;};
-  const result=await precheckKrmRelease({manifestPath,productionRoot:production,nativeRoot:production,buildReceipt:manifestPath,owner:KRM.owner,rollover:false,testMode:true,
-    testAdapters:{dependencyRoot:deps,web:fake('web',{PRESTAGE_COMPLETE:true}),baseline:fake('baseline',{state,stateHash:digest(statePath),rollback:{ready:true}}),
-      nativeSource:fake('nativeSource',{}),build:fake('build',{tests_run:[]}),tooling:fake('tooling',{git_sha:'4'.repeat(40),ref:KRM.tooling_ref}),
-      capabilities:fake('capabilities',{pass:true}),sql:fake('sql',{pass:true}),
-      runtime:fake('runtime',{pass:true,counts:{login:1,char:1,map:1},dashboard_pid:1,database_pid:1,openkore_runtime_count:0,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}})}});
-  fs.rmSync(base,{recursive:true,force:true});
-  return {calls,result,lease:false};
+  try{
+    fs.mkdirSync(production);plant(deps);
+    fs.writeFileSync(manifestPath,JSON.stringify(manifest(mark)));
+    const stateRel='.local/ro-stack/production-deployment-state.json',statePath=path.join(production,...stateRel.split('/'));
+    fs.mkdirSync(path.dirname(statePath),{recursive:true});
+    const state={baseline_mode:'GITHUB_FIRST',deployment_disposition:'PROMOTED',production_drift:'CLOSED',current_web_git_sha:KRM.baseline.web_sha,current_native_git_sha:KRM.baseline.native_sha};
+    fs.writeFileSync(statePath,JSON.stringify(state));
+    const calls=[];
+    const fake=(name,value)=>()=>{calls.push(name);return value;};
+    const result=await precheckKrmRelease({manifestPath,productionRoot:production,nativeRoot:production,buildReceipt:manifestPath,owner:KRM.owner,rollover:false,testMode:true,
+      testAdapters:{dependencyRoot:deps,web:fake('web',{PRESTAGE_COMPLETE:true}),baseline:fake('baseline',{state,stateHash:digest(statePath),rollback:{ready:true}}),
+        nativeSource:fake('nativeSource',{}),build:fake('build',{tests_run:[]}),tooling:fake('tooling',{git_sha:'4'.repeat(40),ref:KRM.tooling_ref}),
+        capabilities:fake('capabilities',{pass:true}),sql:fake('sql',{pass:true}),
+        runtime:fake('runtime',{pass:true,counts:{login:1,char:1,map:1},dashboard_pid:1,database_pid:1,openkore_runtime_count:0,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}})}});
+    return {calls,result,lease:false};
+  }finally{fs.rmSync(base,{recursive:true,force:true});}
 }
 
 test('cheap readiness rejects a missing tracked dependency before admission',async()=>{
@@ -69,7 +70,11 @@ test('cheap readiness rejects a missing tracked dependency before admission',asy
   }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
 
-test('cheap readiness accepts two distinct releases and continues once each',async()=>{
+test('TWO_MANIFEST_VARIANTS: cheap readiness accepts two manifest variants once each',async()=>{
+  const alpha=manifest('alpha'),beta=manifest('beta');
+  assert.equal(alpha.web_git_sha,beta.web_git_sha);
+  assert.equal(alpha.asset_manifest_sha256,beta.asset_manifest_sha256);
+  assert.notEqual(alpha.files[0].path,beta.files[0].path);
   const first=await once('alpha');
   const second=await once('beta');
   assert.deepEqual(first.calls,['web','baseline','nativeSource','build','tooling','capabilities','sql','runtime']);
