@@ -11,7 +11,8 @@ import {G108_PINS,G108_RECOVERY_REF,G108_RECOVERY_PATHS,validateG108Authority,is
 import {hash,read,at} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout} from '../deploy-native-candidate.mjs';
 import {G108_DASHBOARD_PARENT,G108_DASHBOARD_PATHS,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_PARENT_PATH_PARENT,G108_DASHBOARD_PARENT_PATH_PATHS} from '../krm-successor16-recovery.mjs';
-import {inspectG108DashboardRecovery,recoverG108Dashboard,g108DashboardEnvironment} from '../krm-release-executor.mjs';
+import {inspectG108DashboardRecovery,inspectG108DashboardReconciliation,recoverG108Dashboard,g108DashboardEnvironment} from '../krm-release-executor.mjs';
+import {G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE_PATHS,G108_DASHBOARD_RECONCILE} from '../krm-successor16-recovery.mjs';
 import {validateRunnerTask,validateRunnerResumeBinding} from '../krm-session-runner.mjs';
 
 test('G108 actual PS functions preserve exact identity, prior watchdog state and partial-stop hold',()=>{
@@ -275,6 +276,14 @@ test('G108 assets next authority keeps old producer and separately pins the seco
   authority.g108_dashboard_continuation_amendment.executor={...executor,git_sha:G108_DASHBOARD_PARENT_PATH_PARENT};
   assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
   const wrong=structuredClone(authority);wrong.g108_dashboard_parent_path_amendment.changed_paths.push('other');assert.throws(()=>validateG108Authority(d,wrong,facts));
+  authority.g108_dashboard_reconcile_amendment={...structuredClone(authority.g108_dashboard_parent_path_amendment),
+    parent:G108_DASHBOARD_RECONCILE_PARENT,reconciliation:structuredClone(G108_DASHBOARD_RECONCILE),changed_paths:[...G108_DASHBOARD_RECONCILE_PATHS]};
+  authority.g108_dashboard_parent_path_amendment.executor={...executor,git_sha:G108_DASHBOARD_RECONCILE_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  for(const edit of [x=>x.g108_dashboard_reconcile_amendment.reconciliation.generation.pid++,x=>x.g108_dashboard_reconcile_amendment.parent='e'.repeat(40),
+    x=>x.g108_dashboard_reconcile_amendment.reconciliation.history={},x=>x.g108_dashboard_parent_path_amendment.executor.git_sha='e'.repeat(40)]){
+    const bad=structuredClone(authority);edit(bad);assert.throws(()=>validateG108Authority(d,bad,facts));
+  }
 });
 
 function dashboardFixture(t){
@@ -306,6 +315,43 @@ function dashboardFixture(t){
   c.g108TestDashboardContinuation=next;
   return {...f,current,r,next};
 }
+function reconcileFixture(t){
+  const f=dashboardFixture(t),c=f.ctx,previous=inspectG108DashboardRecovery(c,f.current),r=structuredClone(G108_DASHBOARD_RECONCILE);
+  c.g108RecoveryTooling.dashboard_reconcile_parent=G108_DASHBOARD_RECONCILE_PARENT;
+  r.history={};r.external=[];r.prior_pids=[];r.generation.executable_path=path.resolve(c.root,'node.exe');
+  const values={source_admission:previous,failure:{error:'CALLER_START_FAILED:DASHBOARD_START_NOT_NEW',reauth_old_start_gate:{passed:true,start_attempted:true}},
+    request:{token:r.caller_token,node:r.generation.executable_path,script:at(c.root,'ops/ro-stack/dashboard.mjs'),started_at:r.generation.started_at},
+    launcher:{token:'launch',child:{pid:r.generation.parent_pid,executable_sha256:G108_DASHBOARD_RECOVERY.shell.sha256}},done:{token:'launch',exit_code:0}};
+  for(const [key,value] of Object.entries(values)){r[key]='history/'+key+'.json';f.put(at(c.root,r[key]),value);r.history[r[key]]=hash(at(c.root,r[key]));}
+  r.state_sha256=hash(at(c.root,'.local/ro-stack/dashboard/state.json'));
+  c.g108TestReconcile=r;f.current.dashboard_pid=r.generation.pid;f.current.counts.dashboard=1;f.current.services.dashboard={...r.generation,sha256:r.generation.executable_sha256};
+  return {...f,reconcile:r};
+}
+test('G108 qualified reconciliation records current generation without lifecycle or payload replay',async t=>{
+  const f=reconcileFixture(t),c=f.ctx,calls=[];
+  const original=new Map(Object.entries(f.reconcile.history));
+  const a={snapshot:async()=>f.current,reconcileDashboard:async file=>{
+    calls.push('observe');const admission=read(file);
+    f.put(at(c.txRoot,f.reconcile.directory+'/result.json'),{...admission,result:'CURRENT_CALLER_JOB_ABSENT_AND_GENERATION_SURVIVES',
+      admission_sha256:hash(file),generation:f.reconcile.generation,formal_caller_proof:'UNPROVEN'});
+  }};
+  for(const key of ['applyNative','applySql','applyConfig','applyAssets','applyWeb','recoverRuntime','recoverDashboard'])a[key]=()=>{throw Error('FORBIDDEN '+key);};
+  const result=await recoverG108Dashboard(c,a);assert.deepEqual(calls,['observe']);assert.equal(result.assets_complete,false);assert.equal(result.lease_released,false);
+  assert.equal(read(at(c.txRoot,'journal.json')).revision,7);
+  for(const [file,sha] of original)assert.equal(hash(at(c.root,file)),sha);
+  await assert.rejects(recoverG108Dashboard(c,a),/RECONCILE_USED/);
+});
+test('G108 qualified reconciliation rejects identity history ownership and stale admission before writing',t=>{
+  for(const edit of [f=>{f.current.services.dashboard.started_at='changed';},f=>{f.current.services.dashboard.parent_pid++;},
+    f=>{f.ctx.lease.fencing_generation++;},f=>{f.ctx.assertOwned=()=>{throw Error('LOST_OWNER');};},
+    f=>{f.current.processes.map.started_at='changed';},f=>{f.current.services.database.pid++;},
+    f=>f.put(at(f.ctx.root,f.reconcile.request),{}),f=>{f.reconcile.caller_token='wrong';},
+    f=>{f.reconcile.generation.parent_pid++;},f=>{f.reconcile.state_sha256='0'.repeat(64);},
+    f=>{f.current.launcher_pids=[99];},f=>f.put(at(f.ctx.txRoot,'journal.json'),{status:'READY',revision:8})]){
+    const f=reconcileFixture(t);edit(f);assert.throws(()=>inspectG108DashboardReconciliation(f.ctx,f.current));
+    assert.equal(fs.existsSync(at(f.ctx.txRoot,f.reconcile.directory)),false);
+  }
+});
 test('G108 Dashboard recovery restores only Dashboard and preserves spent assets claim',async t=>{
   const f=dashboardFixture(t),c=f.ctx,claim=hash(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json'));
   const calls=[];const a={snapshot:async()=>f.current,recoverDashboard:async file=>{
@@ -336,8 +382,8 @@ test('G108 Dashboard child environment resolves pinned existing executables with
   assert.equal(env.PSModulePath,undefined);
   const r=spawnSync(G108_DASHBOARD_CONTINUATION.parent_shell.path,['-NoProfile','-Command',"(Get-Command pwsh.exe).Source; (Get-Command node.exe).Source; $v=('{\"started_at\":\"2026-10-05T12:04:35.0717667Z\"}' | ConvertFrom-Json).started_at; if ($v -isnot [string] -or $v -cne '2026-10-05T12:04:35.0717667Z') {throw 'WIRE_IDENTITY'}"],{env,encoding:'utf8',windowsHide:true,timeout:15000});
   assert.equal(r.status,0,r.stderr);const rows=r.stdout.trim().split(/\r?\n/);
-  assert.equal(path.resolve(rows[0]).toLowerCase(),path.resolve(G108_DASHBOARD_RECOVERY.shell.path).toLowerCase());
-  assert.equal(path.resolve(rows[1]).toLowerCase(),path.resolve(G108_DASHBOARD_RECOVERY.node.path).toLowerCase());
+  assert.equal(rows[0].toLowerCase(),path.resolve(G108_DASHBOARD_RECOVERY.shell.path).toLowerCase());
+  assert.equal(rows[1].toLowerCase(),path.resolve(G108_DASHBOARD_RECOVERY.node.path).toLowerCase());
 });
 test('G108 Dashboard runner requires explicit exact lease fence and revision',()=>{
   const p=G108_PINS,task={action:'canonical-operation',argv:['--action','v2-g108-dashboard-recover','--execute','true',
@@ -392,6 +438,69 @@ Write-Output 'ACTUAL_PS_RECOVERY_PASS'
 });
 
 
+test('G108 qualified named-job query distinguishes actual absence from an existing job',()=>{
+  const dir=fileURLToPath(new URL('../',import.meta.url));
+  const ps=String.raw`
+$ErrorActionPreference='Stop'
+$tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile('${dir.replaceAll("'","''")}krm-dashboard-phase.ps1',[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'SYNTAX'}
+$fn=$ast.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-G108CallerJobAbsence'},$true)
+Invoke-Expression $fn.Extent.Text
+. '${dir.replaceAll("'","''")}dashboard-caller-job.ps1'
+$name='Local\CI824_ISOLATED_QUERY_'+[Guid]::NewGuid().ToString('N')
+if((Get-G108CallerJobAbsence $name).win32_error -ne 2){throw 'ABSENCE'}
+$handle=[GhostIsland.CallerJob]::Create($name)
+try{$caught=$false;try{Get-G108CallerJobAbsence $name}catch{$caught=$_.Exception.Message -ceq 'G108_CALLER_JOB_STILL_EXISTS'};if(-not $caught){throw 'EXISTING_JOB_ACCEPTED'}}
+finally{[GhostIsland.CallerJob]::Close($handle)}
+Write-Output 'ACTUAL_JOB_QUERY_PASS'
+`;
+  const r=spawnSync(G108_DASHBOARD_CONTINUATION.parent_shell.path,['-NoProfile','-Command',ps],{encoding:'utf8',windowsHide:true,timeout:10000});
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/ACTUAL_JOB_QUERY_PASS/);
+});
+test('G108 qualified actual PS reconciliation preserves service on all observation failures',()=>{
+  const dir=fileURLToPath(new URL('../',import.meta.url));
+  const ps=String.raw`
+$ErrorActionPreference='Stop'
+$tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile('${dir.replaceAll("'","''")}krm-dashboard-phase.ps1',[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'SYNTAX'}
+$fn=$ast.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-G108DashboardReconciliation'},$true)
+# Load only this real function; its immutable identity library is replaced by the isolated fixture below.
+Invoke-Expression ($fn.Extent.Text.Replace('. (Join-Path $PSScriptRoot ''dashboard-caller-job.ps1'')',''))
+$canonicalProduction='C:\Users\Administrator\ghost-island-production\ro-stack';$ProductionRoot=$canonicalProduction
+$KrmTransaction='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2';$OwnerTaskId='G8L-108';$RecoveryAdmissionSha256='A'*64
+$sid=[Security.Principal.WindowsIdentity]::GetCurrent();$session=(Get-Process -Id $PID).SessionId
+$script:identity=@{pid=37920;started_at='2026-10-05T17:16:15.9636551Z';executable_path='node';executable_sha256='SHA';parent_pid=29684;account=$sid.Name;in_any_job=$true}
+$r=@{caller_token='4f544e9751454bc0b13a0f5374048bbd';generation=$script:identity;windows_sid=$sid.User.Value;session_id=$session;request='request.json';state_sha256='STATE'}
+$script:gate=@{schema_version='krm-g108-postlaunch-reconciliation-admission-v1';transaction_id=$KrmTransaction;lease_id='90a7785d-c967-40e0-963e-249b3ec2a6b9';fencing_generation=18;bundle_sha256='BUNDLE';reconciliation=$r}
+$script:bad='';$script:records=@{};$script:events=@();$script:reads=0
+function Get-KrmBoundedPath($root,$relative){return Join-Path $root $relative}
+function Get-Sha256($file){return 'A'*64}
+function Read-GovernanceJson($file){if($file.EndsWith('request.json')){return @{token=$r.caller_token}};return $script:gate}
+function Assert-G108RestoredDashboard($g,[switch]$Live){$script:events+='guard';if($script:bad -eq 'owner'){throw 'LOST_OWNER'}}
+function Assert-DashboardProcessIdentity($expected,$scriptPath){$h=[pscustomobject]@{Id=37920;SessionId=$session;HasExited=$false};$h|Add-Member ScriptMethod Dispose {$script:events+='dispose'};return $h}
+function Get-CimInstance {if($script:bad -eq 'opaque'){return @{CommandLine=$null}};if($script:bad -eq 'request'){return @{CommandLine=$r.caller_token}};return @{CommandLine='unrelated'}}
+function Get-G108CallerJobAbsence($name){if($script:bad -in @('jobunknown','jobexists')){throw $script:bad};return @{name=$name;status='NOT_FOUND';win32_error=2}}
+function Get-LaunchProcessIdentity($id){$script:reads++;$v=$script:identity.Clone();if($script:bad -eq 'generation' -or ($script:bad -eq 'survival' -and $script:reads -gt 1)){$v.started_at='different'};return $v}
+function Get-DashboardProducerSnapshot {return @{pids=@(37920);listeners=1}}
+function Get-NetTCPConnection {return @{OwningProcess=$(if($script:bad -eq 'listener'){1}else{37920});LocalAddress='127.0.0.1'}}
+function Invoke-RestMethod {return @{services=@{database=$true;login=$true;character=$true;map=($script:bad -ne 'health')}}}
+function Write-KrmDurableRecord($file,$value){$key=Split-Path -Leaf $file;$script:records[$key]=$value.Clone()}
+function Invoke-DashboardStart {throw 'FORBIDDEN_START'}
+function Invoke-DashboardStop {throw 'FORBIDDEN_STOP'}
+$value=Invoke-G108DashboardReconciliation
+if($value.result -cne 'CURRENT_CALLER_JOB_ABSENT_AND_GENERATION_SURVIVES' -or $value.formal_caller_proof -cne 'UNPROVEN' -or
+   $value.generation.in_any_job -ne $true -or $null -ne $value.historical_caller_membership_before -or $value.other_job_ownership -cne 'UNKNOWN' -or
+   $value.no_lifecycle_action -ne $true -or ($script:events -join ',') -ne 'guard,guard,dispose'){throw 'QUALIFIED_RESULT'}
+foreach($bad in @('owner','opaque','request','jobunknown','jobexists','generation','survival','listener','health')){
+ $script:bad=$bad;$script:reads=0;$script:records=@{};$caught=$false
+ try{Invoke-G108DashboardReconciliation}catch{$caught=$true}
+ if(-not $caught -or $script:records.ContainsKey('result.json') -or $script:records['failure.json'].result -cne 'RECONCILE_BLOCKED_SERVICE_PRESERVED'){throw ('FAIL_CLOSED '+$bad)}
+}
+Write-Output 'QUALIFIED_ACTUAL_PS_PASS'
+`;
+  const r=spawnSync(G108_DASHBOARD_CONTINUATION.parent_shell.path,['-NoProfile','-Command',ps],{encoding:'utf8',windowsHide:true,timeout:10000});
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/QUALIFIED_ACTUAL_PS_PASS/);
+});
 test('G108 Dashboard opaque producer remains blocked and records exact observed identity',()=>{
   const dir=fileURLToPath(new URL('../',import.meta.url));
   const ps=String.raw`

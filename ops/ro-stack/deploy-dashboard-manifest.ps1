@@ -11,6 +11,7 @@ param(
   [ValidateSet('assets', 'web')][string]$KrmPhase,
   [switch]$KrmWebRecovery,
   [switch]$G108DashboardRecovery,
+  [switch]$G108DashboardReconcile,
   [string]$RecoveryAdmissionSha256,
   [string]$KrmTransaction,
   [string]$G95Transaction,
@@ -678,9 +679,9 @@ if (($G95Transaction -or $V2Transaction) -and ($KrmPhase -or $KrmTransaction)) {
 if ($KrmPhase -or $KrmTransaction) {
   try {
     . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
-    $krmResult = if ($G108DashboardRecovery) { Invoke-G108DashboardRecovery } else { Invoke-KrmDashboardPhase }
+    $krmResult = if ($G108DashboardReconcile) { Invoke-G108DashboardReconciliation } elseif ($G108DashboardRecovery) { Invoke-G108DashboardRecovery } else { Invoke-KrmDashboardPhase }
     $krmResult | ConvertTo-Json -Depth 12
-    if ($krmResult.result -in @('COMPLETE','RESTORED','DASHBOARD_RESTORED')) { exit 0 }
+    if ($krmResult.result -in @('COMPLETE','RESTORED','DASHBOARD_RESTORED','CURRENT_CALLER_JOB_ABSENT_AND_GENERATION_SURVIVES')) { exit 0 }
     exit 1
   } catch {
     [ordered]@{ result = 'FAIL_CLOSED'; error = $_.Exception.Message } | ConvertTo-Json

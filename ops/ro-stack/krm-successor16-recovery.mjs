@@ -195,6 +195,57 @@ export const G108_DASHBOARD_RECOVERY=Object.freeze({
   node:{path:'C:/Program Files/nodejs/node.exe',sha256:'2FFE3ACC0458FDDE999F50D11809BBE7C9B7EF204DCF17094E325D26ACE101D8'},
   service:{path:'ops/ro-stack/dashboard-service.ps1',sha256:'DC63578870F8B3245AC1A3FC1DB9D38C2EF30FE7912FE212676EF80F5F7A34B3'},
 });
+export const G108_DASHBOARD_RECONCILE_PARENT='45fd2524249cca57adbe591380aff5a29ed5cf35';
+export const G108_DASHBOARD_RECONCILE_PATHS=Object.freeze(['ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-successor16-recovery.mjs',
+  'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/deploy-dashboard-manifest.ps1','ops/ro-stack/tests/test-krm-successor10-recovery.mjs']);
+export const G108_DASHBOARD_RECONCILE=Object.freeze({
+  "directory": "recovery/g108-dashboard-live-reconciliation",
+  "history": {
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/admission.json": "BAE3CB587C7A05ED69ABE694ABB510C68D5A16F12F647400656635AF424775AB",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/attempt.json": "0260FE73B1820D204D24F07BC6C788CF3D46F786E81DF935EB1EB3C1849BC6EA",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/launch-claim.json": "35C37F733F9CFB7C02E756E5607516ED9571262BABE5F80D0DBA18B1DCAF9BEC",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/failure.json": "483A3EE8BEFF6163399A82C509DE2542AEB068DA143A0E00604E751DDA1F25DA",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.request.json": "9834CD9EC507A0C7484305DE16B5DD6A95989F3B16BDAD51554B393B66DF3D8F",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.failed.json": "B0D512BB85E8C951D1DFF04576765753DCE387EECA70804EB5CFF136FACFAE9D",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.failure.json": "7315B945EE6C8697976D447A211D7582F01F8E940D7E0E43E562972042899549",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.started.json": "A22F01E2CDE18FBD80BE74FF07A2B8E8018B7800B9396CFA6DADD8352284F57C",
+    ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.done.json": "D1DD908BBA027C629161BFE413C8058C377F6B6AF4100775F3450C5448B0AB0D"
+  },
+  "external": [
+    {
+      "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1d1bd9ca-07f5-4a6c-88fd-359528d7585f/result.json",
+      "sha256": "2B6BE292DE1F9149B7131BE10D25848C1191885519ADF0D39524A8A671370886"
+    },
+    {
+      "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1d1bd9ca-07f5-4a6c-88fd-359528d7585f/descriptor.json",
+      "sha256": "9393A92FA02F379ED395303E2EA3ADB9321C1B80CBAF3FED86F8D34A70CCA6B9"
+    }
+  ],
+  "source_admission": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/admission.json",
+  "failure": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/failure.json",
+  "request": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.request.json",
+  "launcher": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.started.json",
+  "done": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.done.json",
+  "caller_token": "4f544e9751454bc0b13a0f5374048bbd",
+  "prior_pids": [
+    22144,
+    8716,
+    20352,
+    29684
+  ],
+  "state_sha256": "91862D75E45096543631ACD18320BA680E3F744482AA44A49B7D7AB7843F0B07",
+  "windows_sid": "S-1-5-21-220817471-3995599019-1496438077-500",
+  "session_id": 1,
+  "generation": {
+    "pid": 37920,
+    "started_at": "2026-10-05T17:16:15.9636551Z",
+    "executable_path": "C:\\Program Files\\nodejs\\node.exe",
+    "executable_sha256": "2FFE3ACC0458FDDE999F50D11809BBE7C9B7EF204DCF17094E325D26ACE101D8",
+    "parent_pid": 29684,
+    "account": "WIN-ROC1OKI84D9\\Administrator",
+    "in_any_job": true
+  }
+});
 export const G108_DASHBOARD_PARENT_PATH_PARENT='f485d3740610d1c7b94eb27bc811a072174fcfc6';
 export const G108_DASHBOARD_PARENT_PATH_PATHS=Object.freeze(['ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/krm-successor16-recovery.mjs',
   'ops/ro-stack/tests/test-krm-successor10-recovery.mjs']);
@@ -314,26 +365,30 @@ export function verifyG108Amendment({bundle,bundleHash,toolingRoot,executorFiles
   check(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&bundle.owner_task_id===p.owner,'KRM_G108_PRODUCER_CHANGED');
   check(git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')==='','KRM_G108_TOOLING_DIRTY');
   const head=git(toolingRoot,'rev-parse','HEAD');
-  const parent=git(toolingRoot,'rev-parse',head+'^'),parentPath=parent===G108_DASHBOARD_PARENT_PATH_PARENT,continuation=parent===G108_DASHBOARD_CONTINUATION_PARENT||parentPath,dashboard=parent===G108_DASHBOARD_PARENT||continuation,hashCase=parent===G108_HASH_CASE_PARENT||dashboard,representation=parent===G108_REPRESENTATION_PARENT||hashCase,runner=parent===G108_RUNNER_PARENT||representation,wire=parent===G108_WIRE_PARENT||runner,assets=parent===G108_ASSETS_PARENT||wire;
+  const parent=git(toolingRoot,'rev-parse',head+'^'),reconcile=parent===G108_DASHBOARD_RECONCILE_PARENT,parentPath=parent===G108_DASHBOARD_PARENT_PATH_PARENT||reconcile,continuation=parent===G108_DASHBOARD_CONTINUATION_PARENT||parentPath,dashboard=parent===G108_DASHBOARD_PARENT||continuation,hashCase=parent===G108_HASH_CASE_PARENT||dashboard,representation=parent===G108_REPRESENTATION_PARENT||hashCase,runner=parent===G108_RUNNER_PARENT||representation,wire=parent===G108_WIRE_PARENT||runner,assets=parent===G108_ASSETS_PARENT||wire;
   check(head!==p.producer&&(assets||parent===p.producer),'KRM_G108_PARENT_CHANGED');
   check(git(toolingRoot,'remote','get-url','origin')==='https://github.com/amadiz1988-boop/terminal-arpg.git','KRM_G108_REMOTE_CHANGED');
   check(git(toolingRoot,'ls-remote','--exit-code','origin',G108_RECOVERY_REF)===head+'\t'+G108_RECOVERY_REF,'KRM_G108_REF_NOT_PUBLISHED');
   const changed=git(toolingRoot,'diff','--name-only',p.producer,head).split(/\r?\n/).filter(Boolean);
   const allowed=assets?[...new Set([...G108_RECOVERY_PATHS,...G108_ASSETS_PATHS,...(runner?G108_RUNNER_PATHS:[])])]:[...G108_RECOVERY_PATHS];
   check(equal([...changed].sort(),allowed.sort()),'KRM_G108_SCOPE_CHANGED');
-  if(assets)check(equal(git(toolingRoot,'diff','--name-only',parent,head).split(/\r?\n/).filter(Boolean).sort(),[...(parentPath?G108_DASHBOARD_PARENT_PATH_PATHS:dashboard?G108_DASHBOARD_PATHS:runner?G108_RUNNER_PATHS:wire?G108_WIRE_PATHS:G108_ASSETS_PATHS)].sort()),'KRM_G108_ASSETS_SCOPE_CHANGED');
+  if(assets)check(equal(git(toolingRoot,'diff','--name-only',parent,head).split(/\r?\n/).filter(Boolean).sort(),[...(reconcile?G108_DASHBOARD_RECONCILE_PATHS:parentPath?G108_DASHBOARD_PARENT_PATH_PATHS:dashboard?G108_DASHBOARD_PATHS:runner?G108_RUNNER_PATHS:wire?G108_WIRE_PATHS:G108_ASSETS_PATHS)].sort()),'KRM_G108_ASSETS_SCOPE_CHANGED');
   check(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
     r.path===executorFiles[i]&&(allowed.includes(r.path)||sameHash(hashFile(r.path),r.sha256))),'KRM_G108_SEALED_TOOLING_CHANGED');
   check(bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
     bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),'KRM_G108_UNCHANGED_HELPER_CHANGED');
-  return {git_sha:head,ref:G108_RECOVERY_REF,changed,...(assets?{assets_parent:G108_ASSETS_PARENT}:{}),...(wire?{wire_parent:G108_WIRE_PARENT}:{}),...(runner?{runner_parent:G108_RUNNER_PARENT}:{}),...(representation?{representation_parent:G108_REPRESENTATION_PARENT}:{}),...(hashCase?{hash_case_parent:G108_HASH_CASE_PARENT}:{}),...(dashboard?{dashboard_parent:G108_DASHBOARD_PARENT}:{}),...(continuation?{dashboard_continuation_parent:G108_DASHBOARD_CONTINUATION_PARENT}:{})};
+  return {git_sha:head,ref:G108_RECOVERY_REF,changed,...(assets?{assets_parent:G108_ASSETS_PARENT}:{}),...(wire?{wire_parent:G108_WIRE_PARENT}:{}),...(runner?{runner_parent:G108_RUNNER_PARENT}:{}),...(representation?{representation_parent:G108_REPRESENTATION_PARENT}:{}),...(hashCase?{hash_case_parent:G108_HASH_CASE_PARENT}:{}),...(dashboard?{dashboard_parent:G108_DASHBOARD_PARENT}:{}),...(continuation?{dashboard_continuation_parent:G108_DASHBOARD_CONTINUATION_PARENT}:{}),...(reconcile?{dashboard_reconcile_parent:parent}:{})};
 }
 export function validateG108Authority(d,authority,facts) {
   const p=G108_PINS,hashCase=authority.g108_hash_case_amendment!==undefined,representation=authority.g108_representation_amendment!==undefined,runner=authority.g108_runner_amendment!==undefined,wire=authority.g108_assets_wire_amendment!==undefined,assets=authority.g108_assets_amendment!==undefined;
-  const parentPath=authority.g108_dashboard_parent_path_amendment!==undefined,continuation=authority.g108_dashboard_continuation_amendment!==undefined,dashboard=authority.g108_dashboard_amendment!==undefined;
-  const a=parentPath?authority.g108_dashboard_parent_path_amendment:continuation?authority.g108_dashboard_continuation_amendment:dashboard?authority.g108_dashboard_amendment:hashCase?authority.g108_hash_case_amendment:representation?authority.g108_representation_amendment:runner?authority.g108_runner_amendment:wire?authority.g108_assets_wire_amendment:assets?authority.g108_assets_amendment:authority.g108_not_started_amendment;
-  if(parentPath)check(continuation&&a.parent===G108_DASHBOARD_PARENT_PATH_PARENT&&equal(a.continuation,G108_DASHBOARD_CONTINUATION)&&
-    equal(a.recovery,G108_DASHBOARD_RECOVERY)&&equal(a.retained_representation,G108_REPRESENTATION)&&
+  const reconcile=authority.g108_dashboard_reconcile_amendment!==undefined,parentPath=authority.g108_dashboard_parent_path_amendment!==undefined,continuation=authority.g108_dashboard_continuation_amendment!==undefined,dashboard=authority.g108_dashboard_amendment!==undefined;
+  const a=reconcile?authority.g108_dashboard_reconcile_amendment:parentPath?authority.g108_dashboard_parent_path_amendment:continuation?authority.g108_dashboard_continuation_amendment:dashboard?authority.g108_dashboard_amendment:hashCase?authority.g108_hash_case_amendment:representation?authority.g108_representation_amendment:runner?authority.g108_runner_amendment:wire?authority.g108_assets_wire_amendment:assets?authority.g108_assets_amendment:authority.g108_not_started_amendment;
+  if(reconcile)check(parentPath&&a.parent===G108_DASHBOARD_RECONCILE_PARENT&&equal(a.reconciliation,G108_DASHBOARD_RECONCILE)&&
+    equal(a.continuation,G108_DASHBOARD_CONTINUATION)&&equal(a.recovery,G108_DASHBOARD_RECOVERY)&&equal(a.retained_representation,G108_REPRESENTATION)&&
+    authority.g108_dashboard_parent_path_amendment.executor.git_sha===G108_DASHBOARD_RECONCILE_PARENT,'KRM_G108_RECONCILE_AUTHORITY_CHANGED');
+  const pathRecord=authority.g108_dashboard_parent_path_amendment;
+  if(parentPath)check(continuation&&pathRecord.parent===G108_DASHBOARD_PARENT_PATH_PARENT&&equal(pathRecord.continuation,G108_DASHBOARD_CONTINUATION)&&
+    equal(pathRecord.recovery,G108_DASHBOARD_RECOVERY)&&equal(pathRecord.retained_representation,G108_REPRESENTATION)&&
     authority.g108_dashboard_continuation_amendment.executor.git_sha===G108_DASHBOARD_PARENT_PATH_PARENT,'KRM_G108_PARENT_PATH_AUTHORITY_CHANGED');
   const continuationRecord=authority.g108_dashboard_continuation_amendment;
   if(continuation)check(dashboard&&continuationRecord.parent===G108_DASHBOARD_CONTINUATION_PARENT&&equal(continuationRecord.continuation,G108_DASHBOARD_CONTINUATION)&&
@@ -355,7 +410,7 @@ export function validateG108Authority(d,authority,facts) {
   check(a.executor?.ref===G108_RECOVERY_REF&&a.executor.git_sha!==p.producer&&/^[a-f0-9]{40}$/.test(a.executor.git_sha||'')&&
     a.executor.git_sha===authority.tooling_sha&&facts.head===a.executor.git_sha&&facts.remote_tooling_sha===a.executor.git_sha&&
     facts.g108_ref_sha===a.executor.git_sha&&facts.fingerprint===a.executor.fingerprint&&/^[A-F0-9]{64}$/.test(a.executor.fingerprint||'')&&
-    facts.clean===true&&equal([...a.changed_paths].sort(),[...(parentPath?G108_DASHBOARD_PARENT_PATH_PATHS:dashboard?G108_DASHBOARD_PATHS:runner?G108_RUNNER_PATHS:wire?G108_WIRE_PATHS:assets?G108_ASSETS_PATHS:G108_RECOVERY_PATHS)].sort()),'KRM_G108_EXECUTOR_NOT_ADMITTED');
+    facts.clean===true&&equal([...a.changed_paths].sort(),[...(reconcile?G108_DASHBOARD_RECONCILE_PATHS:parentPath?G108_DASHBOARD_PARENT_PATH_PATHS:dashboard?G108_DASHBOARD_PATHS:runner?G108_RUNNER_PATHS:wire?G108_WIRE_PATHS:assets?G108_ASSETS_PATHS:G108_RECOVERY_PATHS)].sort()),'KRM_G108_EXECUTOR_NOT_ADMITTED');
   return {producer_sha:p.producer,executor_sha:a.executor.git_sha,amendment:a};
 }
 export function verifyG108Staging(ctx,intent) {

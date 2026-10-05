@@ -137,6 +137,83 @@ function Assert-G108RestoredDashboard($Gate, [switch]$Live) {
   }
 }
 
+function Get-G108CallerJobAbsence([string]$Name) {
+  if (-not ('GhostIsland.G108ReadOnlyJob' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;using System.Runtime.InteropServices;
+namespace GhostIsland { public static class G108ReadOnlyJob {
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] public static extern IntPtr OpenJobObjectW(uint access,bool inherit,string name);
+ [DllImport("kernel32.dll",SetLastError=true)] public static extern bool CloseHandle(IntPtr handle);
+}}
+'@
+  }
+  $job=[GhostIsland.G108ReadOnlyJob]::OpenJobObjectW(4,$false,$Name)
+  $errorCode=[Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  if($job -ne [IntPtr]::Zero){[void][GhostIsland.G108ReadOnlyJob]::CloseHandle($job);throw 'G108_CALLER_JOB_STILL_EXISTS'}
+  if($errorCode -ne 2){throw 'G108_CALLER_JOB_QUERY_UNKNOWN'}
+  return @{name=$Name;query_access=4;opened=$false;win32_error=$errorCode;status='NOT_FOUND'}
+}
+function Invoke-G108DashboardReconciliation {
+  if ($Deploy -or $Rollback -or $Precheck -or $Manifest -or $ReceiptPath -or $ReceiptDirectory -or $KrmPhase -or $KrmWebRecovery -or $G108DashboardRecovery -or $TestMode -or
+      $KrmTransaction -cne 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -or $OwnerTaskId -cne 'G8L-108' -or
+      [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction -or $RecoveryAdmissionSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'G108_RECONCILE_ARGUMENTS' }
+  $plan=@{Production=$canonicalProduction};$script:g108Tx=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$KrmTransaction)
+  $runRoot=Join-Path $script:g108Tx 'recovery/g108-dashboard-live-reconciliation';$file=Join-Path $runRoot 'admission.json'
+  if((Get-Sha256 $file) -ine $RecoveryAdmissionSha256){throw 'G108_RECONCILE_ADMISSION_CHANGED'}
+  $gate=Read-GovernanceJson $file;$r=$gate.reconciliation;$script:krmRestoreGate=$gate
+  if($gate.schema_version -cne 'krm-g108-postlaunch-reconciliation-admission-v1' -or $gate.transaction_id -cne $KrmTransaction -or
+     $gate.lease_id -cne '90a7785d-c967-40e0-963e-249b3ec2a6b9' -or $gate.fencing_generation -ne 18 -or
+     $r.caller_token -cne '4f544e9751454bc0b13a0f5374048bbd' -or $r.generation.pid -ne 37920){throw 'G108_RECONCILE_BINDING_CHANGED'}
+  $record=@{schema_version='krm-g108-qualified-live-reconciliation-v1';transaction_id=$gate.transaction_id;lease_id=$gate.lease_id;
+    fencing_generation=$gate.fencing_generation;bundle_sha256=$gate.bundle_sha256;admission_sha256=$RecoveryAdmissionSha256;
+    formal_caller_proof='UNPROVEN';historical_caller_pid='UNKNOWN';historical_caller_membership_before=$null;historical_caller_membership_after=$null;
+    other_job_ownership='UNKNOWN';assets_complete=$false;no_lifecycle_action=$true}
+  $held=$null
+  try {
+    Assert-G108RestoredDashboard $gate -Live
+    . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
+    $held=Assert-DashboardProcessIdentity $r.generation (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs')
+    $self=Get-Process -Id $PID -ErrorAction Stop;$account=[Security.Principal.WindowsIdentity]::GetCurrent()
+    if($PSVersionTable.PSVersion.Major -ne 5 -or $account.User.Value -cne $r.windows_sid -or
+       $account.Name -cne $r.generation.account -or $self.SessionId -ne $r.session_id -or $held.SessionId -ne $self.SessionId){throw 'G108_RECONCILE_NAMESPACE_CHANGED'}
+    $requestPath=Get-KrmBoundedPath $plan.Production $r.request;$request=Read-GovernanceJson $requestPath
+    if($request.token -cne $r.caller_token){throw 'G108_RECONCILE_TOKEN_CHANGED'}
+    $instances=@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction Stop)
+    foreach($instance in $instances){
+      if(-not $instance.CommandLine){throw 'G108_REQUEST_INSTANCE_IDENTITY_UNKNOWN'}
+      if($instance.CommandLine.Contains($r.caller_token)){throw 'G108_REQUEST_INSTANCE_STILL_ACTIVE'}
+    }
+    $job=Get-G108CallerJobAbsence ('Local\CI824_DashboardCaller_'+$request.token)
+    $before=Get-LaunchProcessIdentity ([int]$r.generation.pid)
+    foreach($key in @('pid','started_at','executable_path','executable_sha256','parent_pid','account','in_any_job')){
+      if([string]$before.$key -cne [string]$r.generation.$key){throw 'G108_RECONCILE_GENERATION_CHANGED'}
+    }
+    $producers=Get-DashboardProducerSnapshot
+    if(@($producers.pids).Count -ne 1 -or $producers.pids[0] -ne $held.Id -or $producers.listeners -ne 1){throw 'G108_RECONCILE_PRODUCER_CHANGED'}
+    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction Stop)
+    if($listeners.Count -ne 1 -or $listeners[0].OwningProcess -ne $held.Id -or $listeners[0].LocalAddress -notin @('127.0.0.1','::1')){throw 'G108_RECONCILE_LISTENER_CHANGED'}
+    $health=Invoke-RestMethod -Uri 'http://127.0.0.1:8788/api/internal/health' -TimeoutSec 5
+    foreach($service in @('database','login','character','map')){if($health.services.$service -ne $true){throw 'G108_RECONCILE_HEALTH_FAILED'}}
+    Assert-G108RestoredDashboard $gate -Live
+    $after=Get-LaunchProcessIdentity ([int]$r.generation.pid)
+    foreach($key in @('pid','started_at','executable_path','executable_sha256','parent_pid','account','in_any_job')){
+      if([string]$after.$key -cne [string]$before.$key){throw 'G108_RECONCILE_SURVIVAL_CHANGED'}
+    }
+    if($held.HasExited){throw 'G108_RECONCILE_PROCESS_EXITED'}
+    $record.result='CURRENT_CALLER_JOB_ABSENT_AND_GENERATION_SURVIVES';$record.generation=$after
+    $record.request_instance='CURRENT_REQUEST_INSTANCE_ABSENT';$record.caller_job_observation=$job
+    $record.windows_sid=$account.User.Value;$record.session_id=$self.SessionId;$record.health=$health.services
+    $record.dashboard_state=@{path='.local/ro-stack/dashboard/state.json';sha256=$r.state_sha256}
+    $record.observed_at=[DateTime]::UtcNow.ToString('o')
+    Write-KrmDurableRecord (Join-Path $runRoot 'result.json') $record
+    return $record
+  } catch {
+    $record.result='RECONCILE_BLOCKED_SERVICE_PRESERVED';$record.error=$_.Exception.Message
+    Write-KrmDurableRecord (Join-Path $runRoot 'failure.json') $record
+    throw
+  } finally {if($held){$held.Dispose()}}
+}
+
 function Invoke-G108DashboardRecovery {
   if ($Deploy -or $Rollback -or $Precheck -or $Manifest -or $ReceiptPath -or $ReceiptDirectory -or $KrmPhase -or $KrmWebRecovery -or $TestMode -or
       $SimulateFailureAfter -or $SimulateStartFailure -or $SimulateDashboardDown -or
