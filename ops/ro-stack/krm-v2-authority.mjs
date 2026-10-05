@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
 import {validateRebootAuthorization} from './krm-post-reboot-reconciliation.mjs';
+import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor16-recovery.mjs';
 
 export const TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
 export const AUTHORITY_REF='refs/heads/codex/canonical-deployment-authority-v2';
@@ -48,9 +49,12 @@ export function validateToolingAuthority(d,authority,facts){
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
     authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&
     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
-  requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+  const g108=d.release_id===G108_PINS.transaction_id&&authority.g108_not_started_amendment!==undefined?
+    validateG108Authority(d,authority,facts):null;
+  if(!g108){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
-  requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');
+  requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
+  requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
   const allowed=authority.release_admissions?.[d.release_id];
   requireFact(allowed?.status==='ACTIVE'&&allowed.owner_task_id===d.owner_task_id&&
     allowed.manifest_digest===d.digest&&allowed.product_version===d.cutover.product_version,'RELEASE_NOT_ADMITTED');
@@ -66,7 +70,7 @@ export function validateToolingAuthority(d,authority,facts){
       same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
-    release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest};
+    release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {})};
 }
 function gitBytes(...args){
   const r=spawnSync('git',args,{cwd:TOOL_ROOT,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
@@ -108,6 +112,8 @@ export function canonicalLiveAuthority(d,{continuationAction}={}){
   const facts={repository,head:git('rev-parse','HEAD'),
     remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
+  if(d.release_id===G108_PINS.transaction_id&&authority.g108_not_started_amendment!==undefined)
+    facts.g108_ref_sha=remote(G108_RECOVERY_REF);
   if(authority.g95_tooling_adoption!==undefined)
     facts.historical_authority_bytes=gitBytes('show',G95_BRIDGE_AUTHORITY+':'+AUTHORITY_PATH);
   const identity=continuationAction?validateContinuationAuthority(d,authority,facts,continuationAction):validateToolingAuthority(d,authority,facts);

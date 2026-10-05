@@ -25,7 +25,17 @@ export const reconciledPrefix='native-deploy-reconciled-';
 // Includes the 300 s governed gate, 150 s lifecycle gate, stream drain and
 // bounded headroom. Snapshot is read-only and retains its existing limit.
 export const NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS=600000;
-export const nativeCallerTimeout=action=>action==='snapshot'?180000:NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS;
+// Held G108 measured one full validation at ~7 min; its readonly gate has
+// 20 min headroom. One gate + unchanged 150 s lifecycle + 150 s drain/snapshot.
+// stop and start are separate adapter invocations, each with this finite bound.
+export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
+  if(action==='snapshot')return 180000;
+  if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
+    lease?.transaction_id==='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2'&&lease.owner_task_id===owner&&
+    lease.lease_id===leaseId&&lease.fencing_generation===18&&lease.status==='ACTIVE'&&
+    lease.bundle_sha256==='9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA')return 1500000;
+  return NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS;
+};
 // Lifecycle actions start long-lived services that inherit open handles. They
 // run with file-backed stdio so the caller waits only for the adapter process;
 // snapshot starts no service and keeps its JSON stdout pipe.
@@ -36,7 +46,9 @@ export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(h
     check(extra.length===0||(action.startsWith('post-reboot-')&&extra.length===2&&extra[0]==='-Attempt'&&/^[1-3]$/.test(extra[1])),'NATIVE_ADAPTER_EXTRA_ARGUMENT');
     const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',script,
       '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId,...extra];
-    const options={windowsHide:true,timeout:nativeCallerTimeout(action),env:windowsPowerShellEnv()};
+    const leaseFile=path.join(root,'.local/ro-stack/production-deployment-lease/lease.json');
+    const lease=['stop','start'].includes(action)&&fs.existsSync(leaseFile)?readJson(leaseFile):null;
+    const options={windowsHide:true,timeout:nativeCallerTimeout(action,lease,owner,leaseId),env:windowsPowerShellEnv()};
     if(action==='snapshot'){
       const r=spawnSync('powershell.exe',args,{...options,encoding:'utf8',maxBuffer:8*1024*1024});
       check(r.status===0 && !r.error,'NATIVE_RUNTIME_SNAPSHOT_FAILED');

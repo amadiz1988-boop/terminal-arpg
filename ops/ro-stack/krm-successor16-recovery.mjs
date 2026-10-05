@@ -170,3 +170,120 @@ export function claimS16NativeAction(ctx,executorClaim,action) {
   writeNew(file,{transaction_id:S16_TRANSACTION,lease_id:S16_LEASE,fencing_generation:13,action,
     attempt:reference(ctx.root,at(ctx.txRoot,attemptPath)),executor_claim:executorClaim,claimed_at:now()});
 }
+
+// PC G108 20261005 exact NOT_STARTED amendment. S16 remains unchanged above.
+export const G108_RECOVERY_REF='refs/heads/codex/g108-current-baseline-seal-repair-20261005';
+export const G108_RECOVERY_PATHS=Object.freeze([
+  'ops/ro-stack/native-runtime-adapter.ps1','ops/ro-stack/deploy-native-candidate.mjs',
+  'ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-release-bundle.mjs',
+  'ops/ro-stack/krm-v2-authority.mjs','ops/ro-stack/krm-successor16-recovery.mjs',
+  'ops/ro-stack/tests/test-krm-successor10-recovery.mjs','ops/ro-stack/tests/test-krm-seal-binding.mjs',
+]);
+export const G108_PINS=Object.freeze({
+  transaction_id:'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2',owner:'G8L-108',
+  producer:'79978425efe27c0dbfead445f23eef9deb074f92',
+  producer_fingerprint:'95F0365E5422A474A9CA80B6E2093EB334D034A02F31CB22C9006C691C8B2AD2',
+  bundle_sha256:'9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA',
+  release_digest:'12791BED61C9B52415BD113CB2E68A87AAC80A68AE6447F8826E0DEF2B8E6044',
+  lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fence:18,revision:6,
+  history:Object.freeze({
+    'journal.json':'6F43D12F2E4CA0739B88D28ED19E09A8C85420D8A39483F3A84C8539568EA223',
+    'stages/native.intent.json':'B237D0CF8343433EE325EB9923B37F234E97E9A64B509284D78D4CE9813C35CA',
+    'release-data.json':'92F8BBC56AB9F9C65C64805F0EB905EF8B740F9C466F094F2F0BBB4A0D334ED3',
+    'rollback.json':'911BA02A6AD9E162045B00B0280B1B2FB4BEE81F24AAAE4172BA30DB1968D328',
+    'handoff.intent.json':'5D7F098FEBB4A0484FD01D422C263B3D81DEE180E9877B9D437EF167A83B391C',
+    'handoff.complete.json':'D57C4820342374E90A9E60E0E0D76DA571D42A445D2534DFE2591C594F6A0AC0',
+    'failures/2026-10-05T11-09-48.852Z-0f859c9d-459d-4588-b2f8-08dc642f9388.json':'55316AB5CE1E98717BE3C63071DC0E7B19B8B893C1F53251EB5A2248606BE852',
+    'stages/sql-0.json':'A6833094B2D15E8F27CECB5289096FDB453C2E52F8C206F4FF7140939DCFB55C',
+    'stages/sql-1.json':'63F71FFAF499CC66F6BAC23E8AA08E054E59CC0EE952F8770BA0F80E6093DF02',
+    'stages/sql-2.json':'10C92AFD71EF6257730B47D0D86FE4CF2722D5908EDDAA2C70A655D1E911C9A1',
+    'stages/sql-3.json':'88CDF26C6E2FA11DE417AFA5B6B9E7B60C82810BBFCBF0F7C42906D4EE95DB55',
+    'stages/config.json':'3657E1318C6D238F7244A34840D4C8D38842526B002A479430E959AAB13B25C2',
+  }),
+});
+const g108Attempt='recovery/g108-native-reissue-attempt.json';
+// Synthetic identities enter only through the existing isolated test transport.
+const g108Pins=ctx=>ctx.testMode?ctx.g108TestPins:G108_PINS;
+export const isG108Recovery=ctx=>{
+  const p=g108Pins(ctx);return !!p && ctx.transactionId===p.transaction_id && sameHash(ctx.bundleHash,p.bundle_sha256);
+};
+export function verifyG108Amendment({bundle,bundleHash,toolingRoot,executorFiles,hashFile}) {
+  const p=G108_PINS;
+  check(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&bundle.owner_task_id===p.owner,'KRM_G108_PRODUCER_CHANGED');
+  check(git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')==='','KRM_G108_TOOLING_DIRTY');
+  const head=git(toolingRoot,'rev-parse','HEAD');
+  check(head!==p.producer&&git(toolingRoot,'rev-parse',head+'^')===p.producer,'KRM_G108_PARENT_CHANGED');
+  check(git(toolingRoot,'remote','get-url','origin')==='https://github.com/amadiz1988-boop/terminal-arpg.git','KRM_G108_REMOTE_CHANGED');
+  check(git(toolingRoot,'ls-remote','--exit-code','origin',G108_RECOVERY_REF)===head+'\t'+G108_RECOVERY_REF,'KRM_G108_REF_NOT_PUBLISHED');
+  const changed=git(toolingRoot,'diff','--name-only',p.producer,head).split(/\r?\n/).filter(Boolean);
+  check(equal([...changed].sort(),[...G108_RECOVERY_PATHS].sort()),'KRM_G108_SCOPE_CHANGED');
+  check(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
+    r.path===executorFiles[i]&&(G108_RECOVERY_PATHS.includes(r.path)||sameHash(hashFile(r.path),r.sha256))),'KRM_G108_SEALED_TOOLING_CHANGED');
+  check(bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
+    bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),'KRM_G108_UNCHANGED_HELPER_CHANGED');
+  return {git_sha:head,ref:G108_RECOVERY_REF,changed};
+}
+export function validateG108Authority(d,authority,facts) {
+  const p=G108_PINS,a=authority.g108_not_started_amendment;
+  check(a?.schema_version==='krm-g108-not-started-amendment-v1'&&a.status==='ACTIVE'&&
+    equal(a.original,p)&&d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
+    d.cutover?.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&d.executor.sha256===p.producer_fingerprint,'KRM_G108_AUTHORITY_BINDING_CHANGED');
+  check(a.executor?.ref===G108_RECOVERY_REF&&a.executor.git_sha!==p.producer&&/^[a-f0-9]{40}$/.test(a.executor.git_sha||'')&&
+    a.executor.git_sha===authority.tooling_sha&&facts.head===a.executor.git_sha&&facts.remote_tooling_sha===a.executor.git_sha&&
+    facts.g108_ref_sha===a.executor.git_sha&&facts.fingerprint===a.executor.fingerprint&&/^[A-F0-9]{64}$/.test(a.executor.fingerprint||'')&&
+    facts.clean===true&&equal([...a.changed_paths].sort(),[...G108_RECOVERY_PATHS].sort()),'KRM_G108_EXECUTOR_NOT_ADMITTED');
+  return {producer_sha:p.producer,executor_sha:a.executor.git_sha,amendment:a};
+}
+export function verifyG108Staging(ctx,intent) {
+  const staging=at(ctx.txRoot,'native-authority'),pre=read(at(staging,'preimages.json'));
+  check(pre.transaction_id===ctx.transactionId&&pre.artifacts?.length===6&&intent.expected.files?.length===6,'KRM_G108_PREIMAGE_COVERAGE_CHANGED');
+  const seen=new Set();
+  for(let i=0;i<pre.artifacts.length;i++){
+    const r=pre.artifacts[i],e=intent.expected.files[i];
+    check(!seen.has(r.path)&&r.path===e.path&&r.sha256===e.sha256,'KRM_G108_PREIMAGE_IDENTITY_CHANGED');seen.add(r.path);
+    if(r.sha256===null)check(r.backup===null&&!fs.existsSync(at(ctx.root,r.path)),'KRM_G108_ABSENT_PREIMAGE_CHANGED');
+    else check(r.backup==='preimages/'+i&&sameHash(hash(at(staging,r.backup)),r.sha256)&&
+      sameHash(hash(at(ctx.root,r.path)),r.sha256),'KRM_G108_PREIMAGE_BYTES_CHANGED');
+  }
+  return reference(ctx.root,at(staging,'preimages.json'));
+}
+export function claimG108NativeAttempt(ctx,observed) {
+  const p=g108Pins(ctx),tooling=ctx.g108RecoveryTooling;
+  check(isG108Recovery(ctx)&&ctx.bundle.tooling.git_sha===p.producer&&ctx.bundle.owner_task_id===p.owner&&
+    ctx.lease.owner_task_id===p.owner&&ctx.lease.lease_id===p.lease_id&&ctx.lease.fencing_generation===p.fence&&
+    ctx.lease.executor_sha===p.producer&&ctx.lease.release_manifest_digest===p.release_digest&&
+    tooling?.ref===G108_RECOVERY_REF&&tooling.git_sha!==p.producer,'KRM_G108_RECOVERY_NOT_AUTHORIZED');
+  ctx.assertOwned();
+  const j=read(at(ctx.txRoot,'journal.json')),claim=read(at(ctx.txRoot,'executor.lock.json'));
+  check(j.status==='READY'&&j.revision===p.revision&&claim.pid===process.pid&&claim.transaction_id===ctx.transactionId,'KRM_G108_CONTINUITY_CHANGED');
+  check(!fs.existsSync(at(ctx.txRoot,g108Attempt))&&!fs.existsSync(at(ctx.txRoot,'authority/native.json'))&&
+    !fs.existsSync(at(ctx.txRoot,'authority/native-start-ownership.json'))&&!fs.existsSync(at(ctx.txRoot,'stages/native.json'))&&
+    !fs.existsSync(at(ctx.txRoot,'abort/intent.json')),'KRM_G108_NATIVE_REPLAY_FORBIDDEN');
+  for(const [file,sha] of Object.entries(p.history))check(sameHash(hash(at(ctx.txRoot,file)),sha),'KRM_G108_HISTORY_CHANGED');
+  const intent=read(at(ctx.txRoot,'stages/native.intent.json'));
+  check(nativeNotStarted(intent.expected,observed),'KRM_G108_NATIVE_NOT_STARTED_UNPROVEN');
+  const staging=verifyG108Staging(ctx,intent);
+  writeNew(at(ctx.txRoot,g108Attempt),{schema_version:'krm-g108-native-reissue-attempt-v1',
+    transaction_id:ctx.transactionId,bundle_sha256:ctx.bundleHash,owner_task_id:p.owner,lease_id:p.lease_id,
+    fencing_generation:p.fence,journal_revision:p.revision,max_attempts:1,admitted_tooling:tooling,
+    original_intent:reference(ctx.root,at(ctx.txRoot,'stages/native.intent.json')),staging,
+    executor_claim:claim,observed,claimed_at:now()});
+  return reference(ctx.root,at(ctx.txRoot,g108Attempt));
+}
+export function claimG108NativeAction(ctx,claim,action) {
+  const p=g108Pins(ctx),attempt=read(at(ctx.txRoot,g108Attempt));ctx.assertOwned();
+  const file=at(ctx.txRoot,'recovery/g108-native-'+action+'-claim.json');
+  check(['stop','start'].includes(action)&&isG108Recovery(ctx)&&attempt.schema_version==='krm-g108-native-reissue-attempt-v1'&&
+    attempt.transaction_id===p.transaction_id&&attempt.owner_task_id===p.owner&&sameHash(attempt.bundle_sha256,p.bundle_sha256)&&
+    attempt.lease_id===p.lease_id&&ctx.lease.lease_id===p.lease_id&&ctx.lease.owner_task_id===p.owner&&
+    attempt.fencing_generation===p.fence&&ctx.lease.fencing_generation===p.fence&&attempt.max_attempts===1&&
+    equal(attempt.executor_claim,claim)&&equal(attempt.admitted_tooling,ctx.g108RecoveryTooling)&&
+    sameHash(hash(at(ctx.txRoot,'stages/native.intent.json')),p.history['stages/native.intent.json']),'KRM_G108_LAUNCH_CLAIM_CHANGED');
+  check(!fs.existsSync(file),'KRM_G108_NATIVE_ACTION_ALREADY_CLAIMED');
+  if(action==='start'){
+    const stop=read(at(ctx.txRoot,'recovery/g108-native-stop-claim.json'));
+    check(equal(stop.attempt,reference(ctx.root,at(ctx.txRoot,g108Attempt)))&&equal(stop.executor_claim,claim),'KRM_G108_STOP_CLAIM_REQUIRED');
+  }
+  writeNew(file,{transaction_id:ctx.transactionId,lease_id:p.lease_id,fencing_generation:p.fence,action,
+    attempt:reference(ctx.root,at(ctx.txRoot,g108Attempt)),executor_claim:claim,claimed_at:now()});
+}

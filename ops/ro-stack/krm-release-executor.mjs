@@ -20,6 +20,7 @@ import {verifyStartOwnership,verifyLiveDashboardOwnership} from './krm-launch-ow
 import {isSuccessor10Recovery,nativeNotStarted} from './krm-successor10-recovery.mjs';
 import {isSuccessor16Recovery,verifyS16Continuity,assertS16NativeNotStarted,verifyS16Staging,
   claimS16NativeAttempt,claimS16NativeAction} from './krm-successor16-recovery.mjs';
+import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108Staging} from './krm-successor16-recovery.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 
@@ -136,6 +137,10 @@ function context(root,transactionId,testMode) {
       sameHash(complete.config_identity_sha256,opened.bundle.config_identity_sha256),'KRM_HANDOFF_BINDING_CHANGED');
   }
   const ctx={root,txRoot,transactionId,testMode,bundleHash:j.bundle_sha256,...opened,lease:j.lease};
+  if(testMode&&exists(at(txRoot,'isolated-authority-facts.json'))){
+    const fixture=read(at(txRoot,'isolated-authority-facts.json')).g108;
+    if(fixture){ctx.g108TestPins=fixture.pins;ctx.g108RecoveryTooling=fixture.tooling;}
+  }
   if(!testMode||exists(at(txRoot,'release-data.json'))){
     const d=validateCutover(read(at(txRoot,'release-data.json')));if(!testMode)canonicalLiveAuthority(d);
     assertBundleRelease(d,opened.bundle,j.bundle_sha256,opened.manifest,opened.bundleRoot,opened.binding);
@@ -774,7 +779,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
           await verifyCompleted(ctx,a,s,r);writeNew(receiptFile,r);
           save(ctx,{...j,stages:{...j.stages,[s]:reference(ctx.root,receiptFile)}});continue;
         }
-        if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx)||isG108Recovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
         // G8L-86: reissue only when the durable intent proves nothing started.
         const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
         check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
@@ -783,12 +788,17 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
           check(action==='resume','KRM_S16_RESUME_ONLY');
           claimS16NativeAttempt(ctx,{admissionFile,admissionSha256,observed});
         }
+        if(isG108Recovery(ctx)){
+          check(action==='resume','KRM_G108_RESUME_ONLY');
+          claimG108NativeAttempt(ctx,observed);
+        }
         // The first attempt may have staged copies only. Keep them as evidence
         // after proving every backup still equals the untouched Production byte.
         const staging=at(ctx.txRoot,'native-authority');let superseded=null;
         if(exists(staging)) {
           const pre=read(at(staging,'preimages.json'));
-          check(pre.transaction_id===ctx.transactionId && Array.isArray(pre.artifacts) && pre.artifacts.length>0 &&
+          if(isG108Recovery(ctx))verifyG108Staging(ctx,intent);
+          else check(pre.transaction_id===ctx.transactionId && Array.isArray(pre.artifacts) && pre.artifacts.length>0 &&
             pre.artifacts.every(x=>intent.expected.files.some(f=>f.path===x.path && sameHash(f.sha256,x.sha256)) &&
               sameHash(hash(at(staging,x.backup)),x.sha256)),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
           superseded='native-authority.superseded-'+randomUUID();fs.renameSync(staging,at(ctx.txRoot,superseded));
@@ -997,7 +1007,9 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);
   assertFiles(ctx.root,ctx.bundle.native,nativeAction==='stop'?'preimage_sha256':'sha256');
   if(isSuccessor16Recovery(ctx))claimS16NativeAction(ctx,claim,nativeAction);
-  return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx)};
+  if(isG108Recovery(ctx))claimG108NativeAction(ctx,claim,nativeAction);
+  return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx),
+    ...(isG108Recovery(ctx)&&nativeAction==='stop'?{g108_original_runtime:intent.expected.runtime}:{})};
 }
 
 async function main(validationProfile) {

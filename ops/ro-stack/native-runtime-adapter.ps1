@@ -220,13 +220,22 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       $stdoutTask = $process.StandardOutput.ReadToEndAsync()
       $stderrTask = $process.StandardError.ReadToEndAsync()
       # The gate re-verifies every sealed payload byte; 6,000+ files need more than 30 s on a cold cache.
-      if (-not $process.WaitForExit(300000)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
+      $gateTimeoutMs = 300000
+      # One readonly gate precedes the unchanged 150 s lifecycle. The held G108
+      # validation exceeded 300 s; the outer caller reserves 1500 s in total.
+      if ($Action -cin @('stop','start') -and $Owner -ceq 'G8L-108' -and
+          $LeaseId -ceq '90a7785d-c967-40e0-963e-249b3ec2a6b9' -and
+          [string]$lease.transaction_id -ceq 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -and
+          [int]$lease.fencing_generation -eq 18 -and
+          [string]$lease.bundle_sha256 -ceq '9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA') { $gateTimeoutMs = 1200000 }
+      if (-not $process.WaitForExit($gateTimeoutMs)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
       if ($process.ExitCode -ne 0) { throw 'KRM_NATIVE_GATE_FAILED' }
       if (-not $stdoutTask.Wait(1000) -or -not $stderrTask.Wait(1000)) { throw 'KRM_NATIVE_GATE_OUTPUT_TIMEOUT' }
       try { $gate = $stdoutTask.Result | ConvertFrom-Json -ErrorAction Stop } catch { throw 'KRM_NATIVE_GATE_INVALID' }
     } finally { $process.Dispose() }
     if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
     $script:krmAbort = $gate.abort -eq $true
+    $script:g108OriginalRuntime = $gate.g108_original_runtime
     return
   }
   if ([string]$lease.promotion_mode -ceq 'KRM_DECLARATIVE_WEB_V2') {
@@ -486,6 +495,15 @@ if ($Action -eq 'stop-remaining') {
 } elseif ($Action -eq 'stop') {
   $before = Get-Snapshot
   if (-not $before.pass -or -not $before.procdump_receipt) { throw 'PRESTOP_RUNTIME_INVALID' }
+  if ($script:g108OriginalRuntime) {
+    foreach ($name in @('login','char','map')) {
+      $original = $script:g108OriginalRuntime.processes.$name
+      $current = $before.processes[$name]
+      if ($original.pid -ne $current.pid -or $original.started_at -cne $current.started_at -or
+          $original.executable_path -ine $current.executable_path -or $current.in_any_job -ne $false) { throw 'KRM_G108_PRESTOP_GENERATION_CHANGED' }
+    }
+    if ($before.launcher_pids.Count -ne 0 -or $before.lifecycle_lock_present) { throw 'KRM_G108_PRESTOP_LIFECYCLE_CHANGED' }
+  }
   # Require the tracked state path to prevent the launcher's force-stop fallback.
   $tracked = Read-GovernanceJson (Join-Path $runtime 'state.json')
   if (@($tracked.processes).Count -ne 3) { throw 'TRACKED_RUNTIME_REQUIRED' }
