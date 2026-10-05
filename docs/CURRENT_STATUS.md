@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 選定版來源發布與後續窗口
+
+原 G106 已依 PC 指派將既有 source/document checkpoint `6ce8c4d74fbb21aa7b6a643cf20d80042646fdd8` 一次 nonforce 發布至 `origin/codex/ci824-bbonline-card-effects`，remote exact 回讀一致。使用者選定 implementation `fb4b515d88cd4e8f476d6c21ebacd69ba3ecab25` 未變；私有素材未進 Git。最新具名累積差異、六素材引用、069 Native／031854 receipt 依據與未核定欄位見 `docs/project-control/g8l106-selected-release-handoff-20261006.md` 第 9 節。
+
+PC 暫定 G108 結案後新窗口依 G111 → G106 → G105 執行；新 owner／時間／final baseline 待定。原報告 checker FAIL 保留，文件準備檢查不代替 Hub admission。沒有 Production／Native／lease 操作，Parent READY／DONE 維持 NO。以下為先前交付與試聽歷程。
+
 ## 2026-10-06 G8L-106 使用者選定版與中控部署安排
 
 使用者已表示「先用這個版本」，選定 implementation `fb4b515d88cd4e8f476d6c21ebacd69ba3ecab25` 的十五秒拉霸與 650 Hz WAV。詳細交付、六檔私有素材 hash、測試分層、G104/Native/來源准入待核對項、分階段部署與回復安排見 `docs/project-control/g8l106-selected-release-handoff-20261006.md`。

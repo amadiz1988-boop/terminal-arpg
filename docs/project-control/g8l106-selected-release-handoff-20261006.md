@@ -1,5 +1,7 @@
 # CI-824-TW｜G8L-106 選定版交付與部署安排
 
+最新來源發布、中控窗口順序與 current Native 依據見第 9 節。第 1 至 8 節保留首次交付時的狀態與原始 FAIL。
+
 核對時間：2026-10-06 00:53，Asia/Taipei。
 本報告供 Project Control 安排整合及部署。使用者已表示「先用這個版本」，選定目前的十五秒拉霸與 650 Hz 音效版本。
 
@@ -237,3 +239,102 @@ DEBUG_TOOL_CHECK = FAIL; original PC admission GAP ID absent from current canoni
 ```
 
 本報告引用的 canonical 規則：專案 AGENTS.md；`docs/project-control/web-production-deployment.md`；`github-first-production-promotion-protocol-v1.md`；`storage-growth-containment-v1.md`；`workline-continuation-template.md`；`baton-governance-protocol-v1.md`。其中歷史 Production 段落不得替代本次 receipt 核對。
+
+## 9. 中控來源整合準備回報，2026-10-06
+
+本節為最新增補，優先於第 1 至 8 節的當時狀態。前八節與原始 checker FAIL 保留於已發布的 `6ce8c4d74fbb21aa7b6a643cf20d80042646fdd8`，不能以本節文件檢查通過宣稱 Hub、Native 或部署已放行。
+
+### 範圍與中控依據
+
+本輪只完成原 G106 來源分支發布、具名檔案差異核對及文件整理，問題等級為正確。驗收：GitHub exact readback、累積差異與直接依賴清楚、六素材及後續部署安排可追溯。修改兩份文件約一百行；不修改四個產品檔案、不重跑既有測試、不建立副本、不操作 Production、Native 或 lease。
+
+依據：`C:/Users/Administrator/Documents/Codex-Research/pc9-backup-migration-20261003/pc9-g31-next-admin-operation-package-20261004.md` 第 2224 行起「PC G106 selected fb4b source preparation dispatch and separate release queue 20261006」。該指派與 RECEIVER_ACK 保留原 G106 source ownership，沒有移轉 G108 Production ownership。
+
+### 已完成的來源發布
+
+- Remote：`https://github.com/amadiz1988-boop/terminal-arpg.git`。
+- Ref：`refs/heads/codex/ci824-bbonline-card-effects`。
+- 發布前：同名遠端 ref 不存在；本地 clean HEAD 為 `6ce8c4d74fbb21aa7b6a643cf20d80042646fdd8`。
+- 已依指派執行一次 nonforce push，成功建立同名分支。
+- 隨後 `git ls-remote --heads origin codex/ci824-bbonline-card-effects` 回讀 exact `6ce8c4d74fbb21aa7b6a643cf20d80042646fdd8`。
+- 使用者選定 implementation 仍為 `fb4b515d88cd4e8f476d6c21ebacd69ba3ecab25`。6ce8 只增加原交付文件；本節後續文件 checkpoint 另列，沒有再次推送。
+- 本批發布差異十檔皆為文字，沒有新增私有 JSON payload、音訊、貼圖或 binary。GitHub 來源可追溯性已成立；正式 release ref 與 final integrated SHA 仍待新部署窗口核定。
+
+### 累積語意差異，禁止只取最後一筆音檔提交
+
+比較參考為 PC 指定 held Web `981ad8061d1fbc8e315c743652ebfc16a24ef4fb`，僅核對四個產品檔案與其直接依賴。它是本輪 metadata reference，不是 G108 結案後已凍結的整合基線。
+
+| 範圍 | 實際差異與整合要求 |
+| --- | --- |
+| held 981 → c66b763cc3bfcf9c7f200d0902ceb66eb114f812 | 四檔中只有 reveal 有差異，40 行新增／18 行刪除：結果獨立的 7：3 過場、洗牌袋避免只重複得獎卡、MVP 全本池、五種隨機停格、confirmed 結果插入中央目標。其餘三檔該段無差異。 |
+| c66 → selected fb4 | effects 新增 220 行；reveal 新增 54／刪除 20；ui 新增 3／刪除 1；CSS 新增 1。接入 BBOnline 音效／WebGL、離框觸發、十五秒與前兩秒最快節奏、定格完成 gate。 |
+| held 981 → selected fb4 累計 | 四個產品路徑合計 317 行新增／38 行刪除，含前一列與前置過場規則；只 cherry-pick fb4 會遺失前置實作。 |
+
+四個路徑均位於 `ops/ro-stack/dashboard/`：
+
+| 檔案 | 最終語意 |
+| --- | --- |
+| card-synthesis-effects.mjs | 新增 BBOnline 原始影格／UV／材質播放；只選 100035／100036；框線原大小、光束 1.45 倍與結束亮度 1.8 倍；選定 650 Hz WAV 單音源、EFF33 一次、30 FPS 為拆包預覽設定。 |
+| card-synthesis-reveal.mjs | 保留回執結果權威與 7：3／五種動作；輪轉約十五秒、跨框觸發聲音、每條框光與結束光芒生命週期、全部結束光芒及 EFF33 完成後再等一秒展示；最多八條。 |
+| card-synthesis-ui.mjs | 引入 effects；打開服務時準備素材，既有確認點擊時解鎖音效；交易仍走現有 controller。 |
+| card-synthesis-ui.css | 只新增 .csr-bb-effects 覆蓋層定位與 pointer-events:none，保留原介面。 |
+
+直接依賴 `service-entry.mjs`、`card-synthesis-session.mjs`、`card-synthesis-contract.mjs`、`krm-frozen-shared.mjs`、`card-synthesis-pools.json`，以及 session 使用的 `refine-contract.mjs`，在 held 981 與 selected fb4 間皆無內容差異。本輪沒有將它們列為新的修改需求。held 981 的 `ops/ro-stack/dashboard.mjs:11522` 已有 GET `/api/card_synthesis`；入口使用 CARD_SYNTHESIS、controller 使用既有 receipt/readback。這些存在性與 diff 證據不證明目前 live admission 已通過。
+
+卡圖仍經 `window.roAssetResolver.resolveItemAsset`，只採 verified card-art webPath，沿用四槽按需載入及結果優先。新 BB 素材 URL 為 `/ro/client/effects/bbonline-card-synthesis/`。整合 owner 需在 G108 最終 accepted baseline 上保留這些直接依賴及既有服務能力，不能把舊分支整體覆蓋 canonical。
+
+### 私有素材與來源引用
+
+六個 payload 的 exact relative path／bytes／SHA256 完整表見本報告第 3 節，凍結來源為已發布 6ce8。此次逐項引用該表，沒有重新 hash 整份庫或複製素材。總範圍為 assets.json、選定 EFF32 WAV、EFF33.MP3 與三張指定 PNG；不新增試聽版本。
+
+來源證據：`D:/BBOnline-extracted/card-synthesis/README.txt`、同根 `index.html` 與 `animation-data/`；選定 WAV 的原始輸入、處理方式、analysis.json／analyze.py 與 hash 見第 3 節。這證明拆包與處理來源，未證明公開散布授權或正式私有素材准入。素材 owner 仍需填准入 receipt／manifest／MIME／candidate 與 preimage hashes／回復契約。原 card-art manifest 也沿第 3 節引用，沒有重新盤點卡圖。
+
+### 現行 Native／Hub 待核對欄位
+
+PC 最新接受的 Native source 為 `0695955e2f1f532ab45dbf4f153fdebea13e436f`，Native COMPLETE receipt 為 `031854`；現行工具組依 PC 指定 `45fd/d397`。本輪引用 PC durable record，未重新操作 Native 或驗證 live binary。第 2、5 節的 ce5、ed87、工作目錄 HEAD 與舊 null authority JSON 僅保留為歷史觀察，不再作本輪當前准入基線。
+
+需由 PC 指定的准入 owner 以已接受 exact receipt 或 provider 恢復後的 bounded check 回覆以下欄位，尚未核定者保持 UNVERIFIED，不預設需要再改 Native：
+
+| 精確欄位／符號 | 本次待補證據 |
+| --- | --- |
+| Hub identity 中的 G8L_HubCardSynth | current-schema identity 是否已准入該 NPC，附 schema／source SHA／receipt。 |
+| PersistentAgentServiceNpcAllowlist | 是否包含 G8L_HubCardSynth；保留 Merchant／Refine／Storage，無 wildcard 擴權。 |
+| Native pin 與 identity 配對 | 是否綁定 accepted 0695955e2f1f532ab45dbf4f153fdebea13e436f 與 COMPLETE 031854；核對原升階／批量／冪等回執契約所需相依。 |
+| 受影響驗證與工具身分 | exact affected-test receipt 及現行 45fd/d397 對應；不把舊 gap 自動等同尚待實作功能。 |
+
+原歷史 gap identifier、owner、checker FAIL 及建議欄位保留於第 5、8 節與已發布 6ce8。本輪沒有登記新 gap、修改共用 registry 或改判其 runtime 准入。PC 記錄 G104 provider HTTP402，依指派沒有再次訊息、重試或更換模型。
+
+### 已安排的後續窗口與驗收
+
+PC 暫定順序：**G108 terminal closure → 新窗口 G111 → G106 → G105**。新部署窗口 owner、時間及最終 Web baseline 尚未指派／凍結。G106 不插入執行中的 G108 packet，不取得該 lease。source preparation 完成不等於 Parent DONE 或 release READY。
+
+後續負責者依第 6、7 節執行：從 G108 結案後 final accepted baseline 移入上述累積語意差異，補四項 split decision 及必要相依核對，准入六個私有 payload，建立 exact manifest／preimage／rollback，完成唯讀 precheck，取得新窗口部署授權後才由單一 owner 執行。新副本前須完成 capacity guard。這次 provisionally 為 Web＋assets；Native、SQL、設定是否另有必要變更，交新 owner 依 final baseline 明列決定，本報告不自動授權。
+
+沿用第 4 節 effects 6、reveal 14、loader 5 與普通池 Browser 14998 ms 證據，沒有重跑或升格為正式服 PASS。舊完整 Web suite 斷言 FAIL 保留。新整合候選需完成受影響測試與 TEST_PLAYER 三池、升階、批量、跳過、重試冪等及桌面／手機聲光驗收；實機 iOS、弱網表現仍未驗證。Native 已接受且未變動證據可依原契約重用。
+
+Review 處置：remote ref 缺失已 FIX_MINIMAL，一次發布及 exact readback 完成；Hub identity／素材准入／新 release baseline 列 RETURN_TO_USER，接收者為 PC owner disposition；既有 runtime source 與無變動測試列 NO_FIX，保留使用者選定版及原證據。本輪到文件交付與 PC 收件為止。
+
+### 本次文件準備檢查範圍
+
+以下獨立區塊僅檢查本輪 source-preparation 文件工作。以原樣區塊經 stdin 執行 canonical checker；其結果不取代前八節原始報告 FAIL，不代表 Hub admission 或產品驗收通過。
+
+<!-- SOURCE_PREPARATION_CHECK_BEGIN -->
+WORKLINE_ID = G8L-106 / SELECTED_SOURCE_PREPARATION
+CURRENT_PHASE = SOURCE_PREPARATION_RETURN_PENDING_PC_ACK
+SELECTED_IMPLEMENTATION_SHA = fb4b515d88cd4e8f476d6c21ebacd69ba3ecab25
+GITHUB_REMOTE_EXACT = PASS 6ce8c4d74fbb21aa7b6a643cf20d80042646fdd8 refs/heads/codex/ci824-bbonline-card-effects
+SOURCE_PREPARATION = COMPLETE; original owner retained
+ORIGINAL_HANDOFF_CHECK = FAIL preserved at published 6ce8 report sections 5 and 8
+RUNTIME_ADMISSION = UNVERIFIED; requires owner receipt, not waived by document classification
+TESTS = prior 6 effects / 14 reveal / 5 loader reused; no rerun
+PRODUCTION_TOUCHED = NO
+LEASE_ACQUIRED = NO
+READY / DONE = NO / NO
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = This bounded continuation publishes the already accepted source checkpoint and records exact path diffs, asset references and later release ordering; no runtime or control-flow code changed.
+DEBUG_TOOL_EVIDENCE = Section 9 records one nonforce push with exact remote readback, held981/c66/fb4 named-path comparisons, six unchanged private payload references and PC durable dispatch at line2224. Prior runtime acceptance remains separate.
+DEBUG_TOOL_CHECK = PASS sha256:59b9803ca6eaa181
+<!-- SOURCE_PREPARATION_CHECK_END -->
+
+重現方法：讀取本檔 SOURCE_PREPARATION_CHECK_BEGIN／END 兩個註解之間的原樣文字，以 stdin 傳給 canonical `scripts/check-debug-tool-evidence.mjs --report - --final`。本節以外內容不在此區塊摘要範圍，完整舊報告的 FAIL 維持原判，不宣稱整份文件已改判 PASS。
