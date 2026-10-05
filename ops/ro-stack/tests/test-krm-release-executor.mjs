@@ -9,8 +9,127 @@ const tx=f=>at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
 const run=(f,action='apply',more={})=>executeKrm({...f.opts,action,...more});
 const once=f=>{assert.deepEqual(f.calls.sql,f.sqlState.map(()=>1));for(const s of ['native','assets','web'])assert.equal(f.calls[s],1,s);assert.equal(f.calls.start,1);};
 
-test('clean apply, one finalize, lease release, closed drift and historical evidence retained',async()=>{
-  const f=fixture();assert.equal((await run(f)).result,'APPLIED_AWAITING_ACCEPTANCE');once(f);
+import {G108_HUB_CORRECTION as HP,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,validateG108HubLifecycle} from '../krm-executor-contract.mjs';
+import {verifyG108ShutdownSave} from '../krm-authority-adapter.mjs';
+import {validateG108HubAuthority,G108_HUB_PATHS,G108_HUB_REPRESENTATION,G108_PINS,G108_RECOVERY_REF} from '../krm-successor16-recovery.mjs';
+import {validateRunnerTask,validateRunnerResumeBinding} from '../krm-session-runner.mjs';
+import {g108HubAmendment} from '../krm-executor-contract.mjs';
+import {verifyStartOwnership} from '../krm-launch-ownership.mjs';
+import {krmDigest} from '../krm-release-identity.mjs';
+const hubContext=()=>({transactionId:HP.transaction_id,bundleHash:HP.bundle_sha256,
+  lease:{lease_id:HP.lease_id,owner_task_id:HP.owner,fencing_generation:HP.fence},
+  bundle:{owner_task_id:HP.owner,release:{native_sha:HP.native_sha},native:[{path:'map-server.exe',sha256:'A'.repeat(64)}],
+    config:[...HP.rows.map(r=>({path:r.path,sha256:r.before})),...Array.from({length:8},(_,i)=>({path:'retained/'+i,sha256:String(i).repeat(64)}))]}});
+test('G108 Hub correction replaces exactly two config hashes without mutating original rows',()=>{
+  const c=hubContext(),before=structuredClone(c.bundle);assertG108HubCorrectionIdentity(c);
+  const effective=g108HubEffectiveConfig(c.bundle,HP.rows);
+  assert.deepEqual(c.bundle,before);assert.deepEqual(effective.slice(2),before.config.slice(2));
+  assert.equal(effective[0].sha256,HP.rows[0].after);assert.equal(effective[1].sha256,HP.rows[1].after);
+  for(const change of [c=>c.lease.lease_id='other',c=>c.lease.fencing_generation++,c=>c.transactionId='other',
+    c=>c.bundle.release.native_sha='f'.repeat(40),c=>c.bundle.config[0].sha256='0'.repeat(64),c=>c.bundle.config.push(c.bundle.config[0])]){
+    const bad=hubContext();change(bad);assert.throws(()=>assertG108HubCorrectionIdentity(bad),/KRM_G108_HUB/);
+  }
+  assert.throws(()=>g108HubEffectiveConfig(c.bundle,[...HP.rows].reverse()),/HUB_ROWS/);
+});
+test('G108 Hub correction lifecycle refuses changed identity, partial state and a duplicate start',()=>{
+  const ctx=hubContext(),claim={pid:process.pid,transaction_id:HP.transaction_id,token:'owned'};
+  const intent={schema_version:HP.schema_version,rows:HP.rows,native_sha:HP.native_sha,transaction_id:HP.transaction_id,
+    lease_id:HP.lease_id,fencing_generation:HP.fence,bundle_sha256:HP.bundle_sha256,
+    stages:Object.fromEntries(Object.entries(HP.stages).map(([s,sha256])=>[s,{sha256}])),native_files:ctx.bundle.native,
+    source_authority:{g108_amendment:{amendment:{schema_version:HP.schema_version}}},executor_claim:claim};
+  const input={ctx,journal:{status:'APPLIED',revision:10},journalHash:HP.journal_sha256,intent,claim,action:'stop',
+    claimed:false,saved:false,completed:false,failed:false};
+  assert.equal(validateG108HubLifecycle(input),true);
+  assert.equal(validateG108HubLifecycle({...input,action:'start',saved:true}),true);
+  for(const change of [v=>v.journal.revision++,v=>v.journalHash='0'.repeat(64),v=>v.claim.token='foreign',
+    v=>v.claimed=true,v=>v.failed=true,v=>v.completed=true,v=>v.action='start',v=>v.intent.native_files[0].sha256='B'.repeat(64),
+    v=>v.intent.rows[0].path='arbitrary',v=>v.intent.source_authority.g108_amendment.amendment.schema_version='other']){
+    const bad=structuredClone(input); // Keep the independent bundle as authority when a receipt row changes.
+    bad.ctx=structuredClone(ctx);bad.claim=structuredClone(claim);change(bad);assert.throws(()=>validateG108HubLifecycle(bad),/KRM_G108_HUB/);
+  }
+});
+test('G108 Hub correction requires Native-confirmed save revision and complete offline coverage',()=>{
+  const before=[{char_id:1,runtime_state:'ACTIVE',runtime_instance_id:'runtime-a',revision:20,online:1,clean_shutdown_at:null}];
+  const after=[{...before[0],runtime_state:'CLEAN_SHUTDOWN',revision:22,online:0,clean_shutdown_at:'2026-10-06'}];
+  assert.equal(verifyG108ShutdownSave(before,after).confirmed,true);
+  for(const patch of [{online:1},{revision:20},{runtime_state:'SHUTDOWN_PENDING'},{runtime_instance_id:'other'},{clean_shutdown_at:null}])
+    assert.throws(()=>verifyG108ShutdownSave(before,[{...after[0],...patch}]),/KRM_G108/);
+  assert.throws(()=>verifyG108ShutdownSave(before,[]),/KRM_G108/);
+  assert.throws(()=>verifyG108ShutdownSave(before,[after[0],after[0]]),/KRM_G108/);
+});
+test('G108 Hub correction binds exact new tooling and retains the preceding authority',()=>{
+  const sha='a'.repeat(40),fp='B'.repeat(64),previous={tooling_sha:'1d8c006262b15aeffdf189ebb89d8afe4f44e009',release_admissions:{original:true}};
+  const a={schema_version:HP.schema_version,status:'ACTIVE',correction:HP,original:G108_PINS,parent:HP.source_parent,
+    authority_parent:HP.authority_parent,retained_representation:G108_HUB_REPRESENTATION,changed_paths:G108_HUB_PATHS,
+    executor:{git_sha:sha,ref:G108_RECOVERY_REF,fingerprint:fp}};
+  const authority={...previous,tooling_sha:sha,g108_hub_config_amendment:a};
+  const facts={head:sha,remote_tooling_sha:sha,g108_ref_sha:sha,fingerprint:fp,clean:true,g108_previous_authority:previous};
+  const release={release_id:HP.transaction_id,owner_task_id:HP.owner,digest:G108_PINS.release_digest,
+    cutover:{bundle_sha256:HP.bundle_sha256,executor_exact_sha:G108_PINS.producer},executor:{sha256:G108_PINS.producer_fingerprint}};
+  assert.equal(validateG108HubAuthority(release,authority,facts).executor_sha,sha);
+  for(const change of [v=>v.tooling_sha='b'.repeat(40),v=>v.release_admissions.original=false,
+    v=>v.g108_hub_config_amendment.correction.rows[0].after='0'.repeat(64),v=>v.g108_hub_config_amendment.changed_paths.pop()]){
+    const bad=structuredClone(authority);change(bad);assert.throws(()=>validateG108HubAuthority(release,bad,facts),/KRM_G108_HUB/);
+  }
+});
+test('G108 Hub correction runner retains same lease and APPLIED revision arguments',()=>{
+  const args={'--action':'v2-g108-hub-correct','--execute':'true','--production-root':process.cwd(),'--release':process.cwd()+'/release.json',
+    '--release-sha256':'A'.repeat(64),'--transaction':HP.transaction_id,'--owner':HP.owner,'--lease-id':HP.lease_id,'--fence':'18','--revision':'10'};
+  const task={action:'canonical-operation',argv:Object.entries(args).flat()};validateRunnerTask(task);
+  const lease={transaction_id:HP.transaction_id,owner_task_id:HP.owner,lease_id:HP.lease_id,fencing_generation:18,status:'ACTIVE'};
+  validateRunnerResumeBinding(task,{...lease,revision:10},lease);
+  assert.throws(()=>validateRunnerResumeBinding(task,{...lease,revision:7},lease),/RUNNER_RESUME_BINDING_CHANGED/);
+});
+
+test('G108 Hub correction preserves original ownership proof and verifies a separate exact generation',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'g108-hub-proof-'));
+  t.after(()=>{assert.equal(path.dirname(path.resolve(root)),path.resolve(os.tmpdir()));fs.rmSync(root,{recursive:true});});
+  const ctx={...hubContext(),root};ctx.bundle.launch_ownership='krm-start-ownership-v1';
+  ctx.bundle.config_identity_sha256='C'.repeat(64);
+  ctx.bundle.executor_tooling=[{path:'ops/ro-stack/job-breakaway-launch.ps1',sha256:'D'.repeat(64)}];
+  const original='.local/ro-stack/krm-transactions/'+ctx.transactionId+'/authority/native-start-ownership.json';
+  fs.mkdirSync(path.dirname(at(root,original)),{recursive:true});fs.writeFileSync(at(root,original),'original proof stays unchanged');
+  const originalHash=hash(at(root,original)),runtime={pids:{},processes:{}},services={};
+  for(const [i,n]of ['login','char','map'].entries()){
+    runtime.pids[n]=101+i;runtime.processes[n]={started_at:'2026-10-06T01:02:03Z',in_any_job:false};
+    services[n]={...runtime.processes[n],pid:101+i,executable_path:at(root,'.local/ro-stack/rathena/'+n+'-server.exe')};
+  }
+  const identity=krmDigest(JSON.stringify(g108HubEffectiveConfig(ctx.bundle,HP.rows)));
+  const context={...ctx,g108HubCorrection:{intent:{rows:HP.rows},effective_config_identity:identity}};
+  const proof={schema_version:'krm-start-ownership-v1',role:'native',transaction_id:ctx.transactionId,
+    lease_id:HP.lease_id,fencing_generation:HP.fence,bundle_sha256:HP.bundle_sha256,
+    config_identity_sha256:ctx.bundle.config_identity_sha256,effective_config_identity:identity,services,
+    launcher:{mechanism:'LOCAL_CIM_WIN32_PROCESS_CREATE',helper_sha256:'D'.repeat(64),caller:{account:'test'},
+      worker:{pid:1,in_any_job:false,account:'test'},child:{pid:2,in_any_job:false,account:'test'}}};
+  const file=at(root,'.local/ro-stack/krm-transactions/'+ctx.transactionId+'/'+HP.directory+'/native-start-ownership.json');
+  fs.mkdirSync(path.dirname(file),{recursive:true});atomic(file,proof);
+  const ref=reference(root,file);assert.deepEqual(verifyStartOwnership(context,ref,'native',runtime),ref);
+  assert.throws(()=>verifyStartOwnership(ctx,ref,'native',runtime),/REFERENCE_PATH/);
+  assert.throws(()=>verifyStartOwnership(context,reference(root,at(root,original)),'native',runtime),/REFERENCE_PATH/);
+  assert.throws(()=>verifyStartOwnership(context,ref,'native',{...runtime,pids:{...runtime.pids,map:999}}),/PROCESS/);
+  atomic(file,{...proof,effective_config_identity:'0'.repeat(64)});
+  assert.throws(()=>verifyStartOwnership(context,reference(root,file),'native',runtime),/G108_EFFECTIVE_IDENTITY/);
+  assert.equal(hash(at(root,original)),originalHash);
+});
+
+test('G108 Hub correction partial evidence cannot become a healthy amendment',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'g108-hub-incomplete-'));
+  t.after(()=>{assert.equal(path.dirname(path.resolve(root)),path.resolve(os.tmpdir()));fs.rmSync(root,{recursive:true});});
+  const ctx={...hubContext(),root,txRoot:at(root,'.local/ro-stack/krm-transactions/'+HP.transaction_id)};
+  assert.equal(g108HubAmendment(ctx),null);
+  const dir=at(ctx.txRoot,HP.directory);fs.mkdirSync(dir,{recursive:true});
+  assert.throws(()=>g108HubAmendment(ctx),/HUB_INCOMPLETE/);
+  atomic(at(dir,'intent.json'),{schema_version:HP.schema_version});
+  assert.throws(()=>g108HubAmendment(ctx),/HUB_INCOMPLETE/);
+  atomic(at(dir,'result.json'),{result:'COMPLETE'});atomic(at(dir,'failure.json'),{result:'STOP_RECOVER'});
+  assert.throws(()=>g108HubAmendment(ctx),/HUB_INCOMPLETE/);
+});
+
+test('clean apply, one finalize, lease release, closed drift and historical evidence retained',async t=>{
+  const f=fixture();t.after(()=>{
+    assert.equal(fs.realpathSync.native(path.dirname(f.base)),fs.realpathSync.native(os.tmpdir()));
+    assert.ok(path.basename(f.base).startsWith('krm-executor-'));fs.rmSync(f.base,{recursive:true});
+  });assert.equal((await run(f)).result,'APPLIED_AWAITING_ACCEPTANCE');once(f);
   assert.equal(read(at(f.root,STATE)).production_drift,'OPEN');assert.ok(fs.existsSync(at(f.root,KRM_LEASE)));
   const result=await run(f,'finalize',f.acceptance());assert.equal(result.result,'FINALIZED');
   assert.equal(read(at(f.root,STATE)).production_drift,'CLOSED');assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);

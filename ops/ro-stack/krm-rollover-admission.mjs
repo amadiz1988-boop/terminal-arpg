@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
-  webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages } from './krm-executor-contract.mjs';
+  webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
@@ -107,6 +107,17 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   const context=b.schema_version===BUNDLE_V2?verifyPredecessorObjects(b,base):null;
   const remember=(ref,value,current=false)=>{history.push(ref);if(value)values.set(ref.path,value);if(current)currentValues.add(ref.path);};
   const completeClosure=currentOnly || objectFormat || b.schema_version===BUNDLE_V2;
+  const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId,bundle:b,bundleHash,lease});
+  if(hub){
+    for(const name of ['intent.json','applied-journal.json','save-before.json','saved.json','stop-claim.json','start-claim.json',
+      'file-0.json','file-1.json','native-start-ownership.json','generation.json','result.json']){
+      const ref=reference(root,at(root,tx+'/recovery/g108-hub-config-v1/'+name));remember(ref,verifyReference(root,ref),true);
+    }
+    for(const kind of ['before','after'])for(const i of [0,1]){
+      const ref=reference(root,at(root,tx+'/recovery/g108-hub-config-v1/'+kind+'/'+i));
+      verifyHistoryReference(root,ref);history.push(ref);
+    }
+  }
   if(completeClosure && j.rollback)remember(j.rollback,verifyReference(root,j.rollback),true);
   for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{})].filter(Boolean)) {
     const value=verifyReference(base,ref);remember(rebasedVerifiedReference(root,base,ref),value,true);
@@ -307,7 +318,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   const productionFiles=chain?chain.files:b.files,retired=krmRetirementRows(manifest,productionFiles);
   check(byPath.size===manifest.files.length && productionFiles.every(r=>retired.some(x=>x.path===r.path)||sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
-  assertFiles(root,[...b.native,...productionFiles,...(b.config||[]),...(chain?.absent||[])]);
+  const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
+  assertFiles(root,[...b.native,...productionFiles,...(hub?.config||b.config||[]),...(chain?.absent||[])]);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
   const evidenceClosure=KRM.rollover?.evidence_closure??null;
   history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id,
@@ -348,7 +360,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     ...(terminal?{terminal:terminalRefs}:{}),
     ...(overlays?{web_overlays:overlays}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
-  return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true};
+  return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true,
+    ...(hub?{config_amendment:hub.reference,effective_config:hub.config,effective_config_identity:hub.identity}: {})};
 }
 
 // The predecessor's two-key patch remains available for historical receipts.
@@ -376,12 +389,14 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
     baseRelease:spec.release,baseFence:lease.fencing_generation??0,baseFiles:b.files});
   const state=read(at(root,STATE));
   const fence=assertCompositeState(root,state,{chain,baseRelease:spec.release,closureOptions,self});
-  assertFiles(root,[...b.native,...chain.files,...(b.config||[]),...chain.absent]);
+  const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
+  assertFiles(root,[...b.native,...chain.files,...(hub?.config||b.config||[]),...chain.absent]);
   return {pass:true,krm_base:spec.transaction_id,krm_base_fence:lease.fencing_generation,
     web_overlays:overlays.map(o=>o.transaction_id),current_fence:state.fencing_generation,
     product_fence:fence.product_fence,next_fence:fence.next_fence,failed_closure:fence.failed_closure,lease_id:lease.lease_id,
     live_canonical_sha:chain.last.live_canonical_sha??null,verified_present:b.native.length+chain.files.length+(b.config||[]).length,
     verified_absent:chain.absent.length,production_touched:false,
+    ...(hub?{config_amendment:hub.reference,effective_config:hub.config,effective_config_identity:hub.identity}:{}),
     ...(details?{authority:{state,chain,base_bundle:b,base_spec:spec,
       base_journal:reference(root,journalFile),base_bundle_ref:reference(root,bundleFile),overlays}}:{})};
 }

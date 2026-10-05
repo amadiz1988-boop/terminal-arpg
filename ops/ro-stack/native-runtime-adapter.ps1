@@ -236,6 +236,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
     if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
     $script:krmAbort = $gate.abort -eq $true
     $script:g108OriginalRuntime = $gate.g108_original_runtime
+    $script:g108HubCorrection = $gate.g108_hub_correction
     return
   }
   if ([string]$lease.promotion_mode -ceq 'KRM_DECLARATIVE_WEB_V2') {
@@ -533,14 +534,22 @@ if ($Action -ceq 'start') {
   }
   $lease=Read-GovernanceJson (Join-Path $runtime 'production-deployment-lease/lease.json')
   $proofSuffix = if ($script:krmAbort) { '/abort/authority' } else { '/authority' }
+  if ($script:g108HubCorrection) {
+    if ($script:krmAbort -or [string]$lease.transaction_id -cne 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -or
+        [string]$script:g108HubCorrection.directory -cne 'recovery/g108-hub-config-v1' -or
+        [string]$script:g108HubCorrection.effective_config_identity -cnotmatch '^[A-Fa-f0-9]{64}$') { throw 'KRM_G108_HUB_OWNERSHIP_PATH' }
+    $proofSuffix = '/recovery/g108-hub-config-v1'
+  }
   $proofRoot=Join-Path $runtime ('krm-transactions/'+$lease.transaction_id+$proofSuffix)
   New-Item -ItemType Directory -Force -Path $proofRoot | Out-Null
-  Write-LaunchEvidence (Join-Path $proofRoot 'native-start-ownership.json') @{
+  $startProof = @{
     schema_version='krm-start-ownership-v1';role='native';transaction_id=$lease.transaction_id;
     lease_id=$lease.lease_id;fencing_generation=$lease.fencing_generation;bundle_sha256=$lease.bundle_sha256;
     config_identity_sha256=$lease.config_identity_sha256;launcher=$launch.job_independence;
     services=$after.processes;launcher_script=@{path=$launcher;sha256=(Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash};
     observed_at=[DateTime]::UtcNow.ToString('o')}
+  if ($script:g108HubCorrection) { $startProof.effective_config_identity=$script:g108HubCorrection.effective_config_identity }
+  Write-LaunchEvidence (Join-Path $proofRoot 'native-start-ownership.json') $startProof
 }
 if ($Action -eq 'stop') {
   $left = @(Get-CimInstance Win32_Process | Where-Object Name -in @('login-server.exe','char-server.exe','map-server.exe'))

@@ -5,12 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { windowsPowerShellEnv,boundedPath } from './legacy-production-baseline.mjs';
-import { KRM,krmAdditiveSqlRetention,loadKrmSealBinding,readKrmSealInput } from './krm-release-identity.mjs';
+import { KRM,krmDigest,krmAdditiveSqlRetention,loadKrmSealBinding,readKrmSealInput } from './krm-release-identity.mjs';
 import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } from './krm-successor-contract.mjs';
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates } from './krm-executor-contract.mjs';
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,
+  G108_HUB_CORRECTION,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
@@ -80,6 +81,8 @@ function intentPath(ctx,s){return at(ctx.txRoot,'stages/'+s+'.intent.json');}
 function recoveryAttemptPath(ctx){return at(ctx.txRoot,'operational-recovery/attempt.json');}
 function recoveryResultPath(ctx){return at(ctx.txRoot,'operational-recovery/result.json');}
 function recoveryGeneration(ctx) {
+  const hub=g108HubAmendment(ctx);
+  if(hub)return {generation:hub.generation,reference:hub.generationReference};
   if(!exists(recoveryAttemptPath(ctx)))return null;
   check(exists(recoveryResultPath(ctx)),'KRM_RECOVERY_ATTEMPT_UNRESOLVED_NO_RETRY');
   const result=read(recoveryResultPath(ctx)),attempt=verifyReference(ctx.root,result.attempt),g=verifyReference(ctx.root,result.generation);
@@ -308,7 +311,7 @@ async function verifyCompleted(ctx,a,s,r) {
     check((await a.inspectSql(Number(s.slice(4)))).state==='AFTER','KRM_COMPLETED_SQL_DRIFT');
   }
   else if(s==='config') {
-    assertFiles(ctx.root,ctx.bundle.config);
+    assertFiles(ctx.root,g108HubAmendment(ctx)?.config||ctx.bundle.config);
     if(!r.actual.reused_from)check(sameHash(r.actual.config_identity_sha256,ctx.bundle.config_identity_sha256) &&
       equal(r.actual.files,ctx.bundle.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
       'KRM_CONFIG_RECEIPT_INVALID');
@@ -386,6 +389,69 @@ function runPayload(ctx,s,webRecovery=false,reverse=false) {
   else verifyPayloadReceipt(ctx,s,read(receipt));return {receipt:reference(ctx.root,receipt)};
 }
 
+async function correctG108Hub(ctx,a,{admissionFile,admissionSha256}) {
+  const p=assertG108HubCorrectionIdentity(ctx),dir=at(ctx.txRoot,p.directory),j=journal(ctx);
+  ctx.assertOwned();check(j.status==='APPLIED'&&j.revision===10&&sameHash(hash(at(ctx.txRoot,'journal.json')),p.journal_sha256),
+    'KRM_G108_HUB_JOURNAL');
+  check(!exists(dir)&&!exists(at(ctx.txRoot,'final-receipt.json')),'KRM_G108_HUB_ATTEMPT_USED');
+  for(const [s,h] of Object.entries(p.stages))check(sameHash(j.stages[s]?.sha256,h),'KRM_G108_HUB_STAGE_CHANGED');
+  for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,j.stages[s]));
+  verifyRollback(ctx);assertFiles(ctx.root,[...ctx.bundle.native,...ctx.bundle.config]);
+  check(admissionFile&&sameHash(hash(admissionFile),admissionSha256),'KRM_G108_HUB_INPUT_HASH');
+  const plan=read(admissionFile);
+  check(plan.schema_version==='g108-hub-config-source-v1'&&plan.native_sha===p.native_sha&&
+    plan.transaction_id===p.transaction_id&&plan.lease_id===p.lease_id&&plan.fencing_generation===p.fence&&
+    plan.rows?.length===2&&plan.rows.every((r,i)=>r.path===p.rows[i].path&&sameHash(r.sha256,p.rows[i].after)&&
+      sameHash(r.preimage_sha256,p.rows[i].before)&&r.bytes_length===p.rows[i].size), 'KRM_G108_HUB_INPUT_ROWS');
+  const live=canonicalLiveAuthority(read(at(ctx.txRoot,'release-data.json')));
+  check(live.g108_amendment?.amendment?.schema_version===p.schema_version,'KRM_G108_HUB_EXECUTION_AUTHORITY');
+  const before=assertRuntime(await a.snapshot());await a.recoveryProbe({fullHealth:true});ctx.assertOwned();
+  fs.mkdirSync(dir);fs.mkdirSync(at(dir,'before'));fs.mkdirSync(at(dir,'after'));
+  copyVerified(at(ctx.txRoot,'journal.json'),at(dir,'applied-journal.json'),p.journal_sha256);
+  for(const [i,row] of p.rows.entries()){
+    copyVerified(at(ctx.root,row.path),at(dir,'before/'+i),row.before);
+    copyVerified(at(path.dirname(admissionFile),plan.rows[i].payload),at(dir,'after/'+i),row.after);
+    check(fs.statSync(at(dir,'after/'+i)).size===row.size,'KRM_G108_HUB_PAYLOAD_SIZE');
+  }
+  const intent=bind(ctx,{schema_version:p.schema_version,rows:p.rows,native_sha:p.native_sha,
+    journal:reference(ctx.root,at(dir,'applied-journal.json')),stages:j.stages,source_authority:live,
+    native_files:ctx.bundle.native.map(({path,sha256})=>({path,sha256})),runtime_before:before,
+    max_sequences:1,executor_claim:read(at(ctx.txRoot,'executor.lock.json')),created_at:now()});
+  writeNew(at(dir,'intent.json'),intent);
+  try {
+    const saved=await a.hubStopAndSave();ctx.assertOwned();
+    check(saved.confirmed===true,'KRM_G108_NATIVE_SAVE_UNCONFIRMED');
+    writeNew(at(dir,'saved.json'),saved);
+    assertFiles(ctx.root,[...ctx.bundle.native,...ctx.bundle.config]);
+    for(const [i,row] of p.rows.entries()){
+      ctx.assertOwned();const target=at(ctx.root,row.path),temp=target+'.g108-hub-v1.tmp';
+      check(!exists(temp)&&sameHash(hash(target),row.before),'KRM_G108_HUB_PREIMAGE_CHANGED');
+      copyVerified(at(dir,'after/'+i),temp,row.after);fs.renameSync(temp,target);
+      writeNew(at(dir,'file-'+i+'.json'),{path:row.path,sha256:hash(target),applied_at:now()});
+    }
+    const config=g108HubEffectiveConfig(ctx.bundle,p.rows),identity=krmDigest(JSON.stringify(config));
+    assertFiles(ctx.root,config);ctx.assertOwned();const after=assertRuntime(await a.hubStart());
+    check(after.database_pid===before.database_pid&&after.dashboard_pid===before.dashboard_pid&&
+      ['login','char','map'].every(n=>after.processes[n].started_at!==before.processes[n].started_at),
+      'KRM_G108_HUB_GENERATION_CHANGED');
+    await a.recoveryProbe({fullHealth:true});assertFiles(ctx.root,[...ctx.bundle.native,...config]);
+    const ownership=reference(ctx.root,at(dir,'native-start-ownership.json'));
+    verifyStartOwnership({...ctx,g108HubCorrection:{intent,effective_config_identity:identity}},ownership,'native',after);
+    const generation=bind(ctx,{schema_version:'krm-runtime-generation-v1',runtime_generation_id:randomUUID(),
+      original_native_stage:j.stages.native,effective_config_identity:identity,job_independence:ownership,runtime:after,
+      services:Object.fromEntries(['login','char','map'].map(n=>[n,{pid:after.pids[n],start_time:after.processes[n].started_at,
+        exe_path:after.processes[n].executable_path,exe_hash:ctx.bundle.native.find(r=>r.path.endsWith('/'+n+'-server.exe')).sha256,
+        config_identity:ctx.bundle.config_identity_sha256}]))});
+    writeNew(at(dir,'generation.json'),generation);
+    writeNew(at(dir,'result.json'),bind(ctx,{schema_version:p.schema_version,result:'COMPLETE',rows:p.rows,
+      intent:reference(ctx.root,at(dir,'intent.json')),generation:reference(ctx.root,at(dir,'generation.json')),
+      saved:reference(ctx.root,at(dir,'saved.json')),effective_config_identity:identity,completed_at:now()}));
+    g108HubAmendment(ctx);return {result:'G108_HUB_CONFIG_CORRECTED',receipt:reference(ctx.root,at(dir,'result.json')),product_promoted:false};
+  }catch(error){
+    writeNew(at(dir,'failure.json'),{result:'STOP_RECOVER',error:error.message,at:now(),
+      policy:'RETAIN_EXACT_TWO_BACKUPS_AND_PROGRESS; NO_BLIND_START_OR_REPLAY'});throw error;
+  }
+}
 async function recoverOperationalRuntime(ctx,a,afterDurable) {
   check(ctx.testMode || ctx.transactionId===RECOVERY_TRANSACTION && ctx.bundleHash.toUpperCase()===RECOVERY_BUNDLE,
     'KRM_RECOVERY_TRANSACTION_NOT_AUTHORIZED');
@@ -852,7 +918,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
   if(action==='abort-reconcile')return reconcileKrmAbort({root,transactionId,owner,testMode,adapterFactory,expectedRevision,leaseId,
     fence:expectedFence,proofFile,proofSha256,failureSha256,readiness},{lock});
   if(action==='cancel-handoff')return cancelAbandonedHandoff({root,transactionId,owner,testMode,execute:true});
-  check(['apply','upgrade','rollover','resume','finalize','health','acceptance','recover-runtime','recover-web','g108-dashboard-recover'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
+  check(['apply','upgrade','rollover','resume','finalize','health','acceptance','recover-runtime','recover-web','g108-dashboard-recover','g108-hub-correct'].includes(action) && owner===KRM.owner,'KRM_EXECUTOR_ARGUMENTS');
   check(!afterDurable || testMode,'KRM_FAULT_INJECTION_TEST_ONLY');
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
   check(!exists(at(txRoot,'cancelled.json')),'KRM_TRANSACTION_CANCELLED');
@@ -890,6 +956,11 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         terminal_drift:'CLOSED',production_drift:read(at(ctx.root,STATE)).production_drift};
     }
     const a=await authority(ctx,adapterFactory);
+    if(action==='g108-hub-correct'){
+      stage='g108-hub-correction';
+      check(leaseId===ctx.lease.lease_id&&expectedFence===18&&expectedRevision===10,'KRM_G108_HUB_ARGUMENTS');
+      return await correctG108Hub(ctx,a,{admissionFile,admissionSha256});
+    }
     if(action==='g108-dashboard-recover'){
       stage='g108-dashboard-recovery';
       check(leaseId===ctx.lease.lease_id&&expectedFence===ctx.lease.fencing_generation&&expectedRevision===7,'KRM_G108_DASHBOARD_ARGUMENTS');
@@ -1058,7 +1129,9 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       copied.gates[key].evidence=reference(ctx.txRoot,dest);
     }
     if(exists(sealed))check(equal(read(sealed),copied),'KRM_ACCEPTANCE_CHANGED');else writeNew(sealed,copied);
+    const hub=g108HubAmendment(ctx);
     const receipt=bind(ctx,{schema_version:'krm-deployment-receipt-v1',deploy_id:ctx.transactionId,result:'PROMOTED',
+      ...(hub?{config_amendment:hub.reference,effective_config_identity:hub.identity}:{}),
       release:identities(KRM),web_git_sha:KRM.web.accepted_source_sha,native_git_sha:KRM.native.accepted_source_sha,
       asset_git_sha:KRM.assets.git_sha,bundle:reference(ctx.root,at(ctx.txRoot,'bundle/bundle.json')),
       rollback_contract:j.rollback,stages:j.stages,acceptance:reference(ctx.root,sealed),
@@ -1081,6 +1154,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
     atomic(at(ctx.root,STATE),{...state,current_deploy_id:ctx.transactionId,current_web_git_sha:receipt.web_git_sha,
       current_native_git_sha:receipt.native_git_sha,current_asset_git_sha:receipt.asset_git_sha,
       current_native_binary_sha256:map.sha256,native_binaries:ctx.bundle.native.filter(r=>r.path.endsWith('.exe')).map(({path,sha256})=>({path,sha256})),
+      ...(receipt.config_amendment?{config_amendment:receipt.config_amendment,effective_config_identity:receipt.effective_config_identity}:{}),
       last_deploy_receipt:ref.path,last_deploy_receipt_sha256:ref.sha256,deployment_disposition:'PROMOTED',
       production_drift:'CLOSED',drift_reason:null,pending_krm_transaction:null,deployment_lease:'RELEASE_PENDING',
       live_acceptance_results:receipt.live_acceptance_results,runtime_snapshot:receipt.runtime,
@@ -1124,12 +1198,34 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
 // Payload and original Native gates are read-only. The operational recovery
 // gate consumes one durable launch claim under the same executor and lease.
 export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,webRecovery=false,testMode=false}) {
-  assertV2TransactionAuthority({root,transactionId,owner,testMode});
+  const liveAuthority=assertV2TransactionAuthority({root,transactionId,owner,testMode});
   if(fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json')))
     return abortNativeGate({root,transactionId,owner,leaseId,nativeAction,phase,testMode});
   const ctx=context(root,transactionId,testMode);check(owner===ctx.bundle.owner_task_id,'KRM_OWNER_MISMATCH');ctx.assertOwned();verifyRollback(ctx);
   const stages=stagesFor(ctx.bundle),s=phase||'native';check(stages.includes(s),'KRM_GATE_PHASE_INVALID');
   const j=journal(ctx),index=stages.indexOf(s);
+  const hubIntent=at(ctx.txRoot,G108_HUB_CORRECTION.directory+'/intent.json');
+  if(!phase&&exists(hubIntent)){
+    const p=assertG108HubCorrectionIdentity(ctx),dir=path.dirname(hubIntent),intent=read(hubIntent);
+    check(equal(liveAuthority,intent.source_authority),'KRM_G108_HUB_AUTHORITY_CHANGED');
+    check(leaseId===p.lease_id,'KRM_G108_HUB_GATE_OWNER');
+    const claim=read(at(ctx.txRoot,'executor.lock.json'));
+    validateG108HubLifecycle({ctx,journal:j,journalHash:hash(at(ctx.txRoot,'journal.json')),intent,claim,action:nativeAction,
+      claimed:exists(at(dir,nativeAction+'-claim.json')),completed:exists(at(dir,'result.json')),failed:exists(at(dir,'failure.json')),
+      saved:exists(at(dir,'saved.json'))&&read(at(dir,'saved.json')).confirmed===true});
+    try{process.kill(claim.pid,0);}catch{throw Error('KRM_G108_HUB_EXECUTOR_NOT_ACTIVE');}
+    assertFiles(ctx.root,ctx.bundle.native);
+    const config=nativeAction==='stop'?ctx.bundle.config:g108HubEffectiveConfig(ctx.bundle,p.rows);
+    assertFiles(ctx.root,config);
+    if(nativeAction==='start')check(verifyReference(ctx.root,reference(ctx.root,at(dir,'saved.json'))).confirmed===true&&
+      p.rows.every((r,i)=>sameHash(read(at(dir,'file-'+i+'.json')).sha256,r.after)),'KRM_G108_HUB_SAVE_REQUIRED');
+    const claimed=at(dir,nativeAction+'-claim.json');
+    check(!exists(claimed),'KRM_G108_HUB_LIFECYCLE_ALREADY_CLAIMED');
+    writeNew(claimed,{intent:reference(ctx.root,hubIntent),executor_claim:claim,action:nativeAction,claimed_at:now()});
+    return {eligible:true,transaction_id:ctx.transactionId,lease_id:leaseId,...fence(ctx),
+      g108_original_runtime:nativeAction==='stop'?intent.runtime_before:undefined,
+      g108_hub_correction:{directory:p.directory,effective_config_identity:krmDigest(JSON.stringify(g108HubEffectiveConfig(ctx.bundle,p.rows)))}};
+  }
   const recoveryNative=!phase && nativeAction==='recover';
   if(recoveryNative) {
     check(exists(at(ctx.txRoot,'executor.lock.json')),'KRM_RECOVERY_EXECUTOR_NOT_ACTIVE');

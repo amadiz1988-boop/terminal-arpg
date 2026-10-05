@@ -1,7 +1,7 @@
 // Authority and dispatch admission only. Mutation remains in the existing KRM engines.
 import fs from 'node:fs';
 import path from 'node:path';
-import {stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor} from './krm-executor-contract.mjs';
+import {stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION} from './krm-executor-contract.mjs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
@@ -114,6 +114,8 @@ export function canonicalLiveAuthority(d,{continuationAction}={}){
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
   if(d.release_id===G108_PINS.transaction_id&&authority.g108_not_started_amendment!==undefined)
     facts.g108_ref_sha=remote(G108_RECOVERY_REF);
+  if(authority.g108_hub_config_amendment!==undefined)
+    facts.g108_previous_authority=JSON.parse(gitBytes('show',G108_HUB_CORRECTION.authority_parent+':'+AUTHORITY_PATH));
   if(authority.g95_tooling_adoption!==undefined)
     facts.historical_authority_bytes=gitBytes('show',G95_BRIDGE_AUTHORITY+':'+AUTHORITY_PATH);
   const identity=continuationAction?validateContinuationAuthority(d,authority,facts,continuationAction):validateToolingAuthority(d,authority,facts);

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { git } from './web-complete-manifest.mjs';
 import { nativeNotStarted } from './krm-successor10-recovery.mjs';
-import { check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference } from './krm-executor-contract.mjs';
+import { check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,G108_HUB_CORRECTION } from './krm-executor-contract.mjs';
 
 // PC G8L-92 decision 697f1d02-e65f-480f-92bf-35a34aacc24f. This is an
 // independently published amendment to one sealed transaction, never a
@@ -461,6 +461,21 @@ export function verifyG108Amendment({bundle,bundleHash,toolingRoot,executorFiles
   check(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&bundle.owner_task_id===p.owner,'KRM_G108_PRODUCER_CHANGED');
   check(git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')==='','KRM_G108_TOOLING_DIRTY');
   const head=git(toolingRoot,'rev-parse','HEAD');
+  if(git(toolingRoot,'rev-parse',head+'^')===G108_HUB_CORRECTION.source_parent){
+    const direct=git(toolingRoot,'diff','--name-only',G108_HUB_CORRECTION.source_parent,head).split(/\r?\n/).filter(Boolean);
+    check(equal(direct.sort(),[...G108_HUB_PATHS].sort()),'KRM_G108_HUB_TOOLING_SCOPE');
+    check(git(toolingRoot,'remote','get-url','origin')==='https://github.com/amadiz1988-boop/terminal-arpg.git'&&
+      git(toolingRoot,'ls-remote','--exit-code','origin',G108_RECOVERY_REF)===head+'\t'+G108_RECOVERY_REF,'KRM_G108_HUB_PUBLISHED_REF');
+    const changed=git(toolingRoot,'diff','--name-only',p.producer,head).split(/\r?\n/).filter(Boolean);
+    const allowed=[...new Set([...G108_RECOVERY_PATHS,...G108_ASSETS_PATHS,...G108_RUNNER_PATHS,...G108_CLOSURE_PATHS,
+      ...G108_HUB_PATHS,'ops/ro-stack/krm-rollover-admission.mjs','ops/ro-stack/tests/test-krm-hub-package.mjs'])];
+    check(equal(changed.sort(),allowed.sort()),'KRM_G108_HUB_CUMULATIVE_SCOPE');
+    check(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>r.path===executorFiles[i]&&
+      (allowed.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
+      sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),'KRM_G108_HUB_RETAINED_TOOLING');
+    return {git_sha:head,ref:G108_RECOVERY_REF,changed,hub_correction:true,
+      assets_parent:G108_ASSETS_PARENT,closure_parent:G108_CLOSURE_PARENT};
+  }
   const parent=git(toolingRoot,'rev-parse',head+'^'),closure=parent===G108_CLOSURE_PARENT,retry=parent===G108_DASHBOARD_RECONCILE_RETRY_PARENT||closure,reconcile=parent===G108_DASHBOARD_RECONCILE_PARENT||retry,parentPath=parent===G108_DASHBOARD_PARENT_PATH_PARENT||reconcile,continuation=parent===G108_DASHBOARD_CONTINUATION_PARENT||parentPath,dashboard=parent===G108_DASHBOARD_PARENT||continuation,hashCase=parent===G108_HASH_CASE_PARENT||dashboard,representation=parent===G108_REPRESENTATION_PARENT||hashCase,runner=parent===G108_RUNNER_PARENT||representation,wire=parent===G108_WIRE_PARENT||runner,assets=parent===G108_ASSETS_PARENT||wire;
   check(head!==p.producer&&(assets||parent===p.producer),'KRM_G108_PARENT_CHANGED');
   check(git(toolingRoot,'remote','get-url','origin')==='https://github.com/amadiz1988-boop/terminal-arpg.git','KRM_G108_REMOTE_CHANGED');
@@ -475,7 +490,32 @@ export function verifyG108Amendment({bundle,bundleHash,toolingRoot,executorFiles
     bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),'KRM_G108_UNCHANGED_HELPER_CHANGED');
   return {git_sha:head,ref:G108_RECOVERY_REF,changed,...(assets?{assets_parent:G108_ASSETS_PARENT}:{}),...(wire?{wire_parent:G108_WIRE_PARENT}:{}),...(runner?{runner_parent:G108_RUNNER_PARENT}:{}),...(representation?{representation_parent:G108_REPRESENTATION_PARENT}:{}),...(hashCase?{hash_case_parent:G108_HASH_CASE_PARENT}:{}),...(dashboard?{dashboard_parent:G108_DASHBOARD_PARENT}:{}),...(continuation?{dashboard_continuation_parent:G108_DASHBOARD_CONTINUATION_PARENT}:{}),...(reconcile?{dashboard_reconcile_parent:G108_DASHBOARD_RECONCILE_PARENT}:{}),...(retry?{dashboard_reconcile_retry_parent:G108_DASHBOARD_RECONCILE_RETRY_PARENT}:{}),...(closure?{closure_parent:parent}:{})};
 }
+export const G108_HUB_PATHS=Object.freeze(['krm-release-executor.mjs','krm-authority-adapter.mjs','native-runtime-adapter.ps1',
+  'krm-executor-contract.mjs','krm-v2-authority.mjs','krm-session-runner.mjs','krm-successor16-recovery.mjs',
+  'krm-launch-ownership.mjs','krm-rollover-admission.mjs','tests/test-krm-release-executor.mjs'].map(p=>'ops/ro-stack/'+p));
+export const G108_HUB_REPRESENTATION=Object.freeze({...G108_CLOSURE_REPRESENTATION,
+  files:G108_CLOSURE_REPRESENTATION.files.filter(f=>f.path!=='ops/ro-stack/krm-rollover-admission.mjs')});
+export function validateG108HubAuthority(d,authority,facts) {
+  const a=authority.g108_hub_config_amendment,p=G108_PINS,h=G108_HUB_CORRECTION;
+  check(a?.schema_version===h.schema_version&&a.status==='ACTIVE'&&equal(a.correction,h)&&equal(a.original,p)&&
+    a.parent===h.source_parent&&a.authority_parent===h.authority_parent&&equal(a.retained_representation,G108_HUB_REPRESENTATION)&&
+    equal([...a.changed_paths].sort(),[...G108_HUB_PATHS].sort()),'KRM_G108_HUB_AUTHORITY_SCOPE');
+  check(d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
+    d.cutover.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&d.executor.sha256===p.producer_fingerprint,
+    'KRM_G108_HUB_ORIGINAL_RELEASE');
+  check(facts.clean===true&&a.executor?.ref===G108_RECOVERY_REF&&a.executor.git_sha===facts.head&&
+    facts.head===facts.remote_tooling_sha&&facts.head===facts.g108_ref_sha&&facts.head===authority.tooling_sha&&
+    /^[a-f0-9]{40}$/.test(facts.head)&&a.executor.fingerprint===facts.fingerprint&&/^[A-F0-9]{64}$/.test(facts.fingerprint),
+    'KRM_G108_HUB_EXECUTOR_BINDING');
+  const historical=facts.g108_previous_authority;
+  check(historical?.tooling_sha==='1d8c006262b15aeffdf189ebb89d8afe4f44e009'&&
+    Object.keys(historical).every(k=>['tooling_sha','executor_fingerprint','updated_at','source_checkpoint'].includes(k)||equal(authority[k],historical[k]))&&
+    Object.keys(authority).every(k=>k==='g108_hub_config_amendment'||Object.hasOwn(historical,k)),
+    'KRM_G108_HUB_PREVIOUS_AUTHORITY_CHANGED');
+  return {producer_sha:p.producer,executor_sha:facts.head,amendment:a};
+}
 export function validateG108Authority(d,authority,facts) {
+  if(authority.g108_hub_config_amendment!==undefined)return validateG108HubAuthority(d,authority,facts);
   const p=G108_PINS,hashCase=authority.g108_hash_case_amendment!==undefined,representation=authority.g108_representation_amendment!==undefined,runner=authority.g108_runner_amendment!==undefined,wire=authority.g108_assets_wire_amendment!==undefined,assets=authority.g108_assets_amendment!==undefined;
   const closure=authority.g108_closure_amendment!==undefined,retry=authority.g108_dashboard_reconcile_retry_amendment!==undefined,reconcile=authority.g108_dashboard_reconcile_amendment!==undefined,parentPath=authority.g108_dashboard_parent_path_amendment!==undefined,continuation=authority.g108_dashboard_continuation_amendment!==undefined,dashboard=authority.g108_dashboard_amendment!==undefined;
   const a=closure?authority.g108_closure_amendment:retry?authority.g108_dashboard_reconcile_retry_amendment:reconcile?authority.g108_dashboard_reconcile_amendment:parentPath?authority.g108_dashboard_parent_path_amendment:continuation?authority.g108_dashboard_continuation_amendment:dashboard?authority.g108_dashboard_amendment:hashCase?authority.g108_hash_case_amendment:representation?authority.g108_representation_amendment:runner?authority.g108_runner_amendment:wire?authority.g108_assets_wire_amendment:assets?authority.g108_assets_amendment:authority.g108_not_started_amendment;

@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {krmDigest} from './krm-release-identity.mjs';
 import {windowsPowerShellEnv,boundedPath} from './legacy-production-baseline.mjs';
 import {WEB_RECOVERY_DIR} from './krm-web-recovery.mjs';
+import {G108_HUB_CORRECTION,assertG108HubCorrectionIdentity,g108HubEffectiveConfig} from './krm-executor-contract.mjs';
 
 const check=(ok,code)=>{if(!ok)throw Error('KRM_START_OWNERSHIP_'+code);};
 const sameHash=(a,b)=>/^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
@@ -16,8 +17,14 @@ export function verifyStartOwnership(ctx,ref,role,runtime) {
   if(ctx.bundle.launch_ownership!=='krm-start-ownership-v1')return null;
   const recovery=role==='dashboard' && !!ctx.webRecoveryTooling;
   const callerOwnership=role==='dashboard' && (recovery || ctx.bundle.dashboard_ownership==='krm-dashboard-caller-ownership-v2');
+  const hub=role==='native'&&ctx.g108HubCorrection;
+  if(hub){
+    const p=assertG108HubCorrectionIdentity(ctx);
+    check(!ctx.abortOperation&&JSON.stringify(hub.intent.rows)===JSON.stringify(p.rows)&&
+      sameHash(hub.effective_config_identity,krmDigest(JSON.stringify(g108HubEffectiveConfig(ctx.bundle,p.rows)))),'G108_HUB_CONFIG');
+  }
   const expected='.local/ro-stack/krm-transactions/'+ctx.transactionId+'/'+
-    (role==='native'?(ctx.abortOperation?'abort/authority/native-start-ownership.json':'authority/native-start-ownership.json'):(recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
+    (role==='native'?(hub?G108_HUB_CORRECTION.directory+'/native-start-ownership.json':ctx.abortOperation?'abort/authority/native-start-ownership.json':'authority/native-start-ownership.json'):(recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
   check(ref?.path===expected,'REFERENCE_PATH');
   const bytes=fs.readFileSync(boundedPath(ctx.root,ref.path));
   check(sameHash(krmDigest(bytes),ref.sha256),'HASH');
@@ -26,6 +33,7 @@ export function verifyStartOwnership(ctx,ref,role,runtime) {
     p.transaction_id===ctx.transactionId && p.lease_id===ctx.lease.lease_id &&
     p.fencing_generation===ctx.lease.fencing_generation && sameHash(p.bundle_sha256,ctx.bundleHash) &&
     sameHash(p.config_identity_sha256,ctx.bundle.config_identity_sha256),'IDENTITY');
+  if(hub)check(sameHash(p.effective_config_identity,hub.effective_config_identity),'G108_EFFECTIVE_IDENTITY');
   const launch=p.launcher,helper=ctx.bundle.executor_tooling?.find(r=>r.path==='ops/ro-stack/job-breakaway-launch.ps1');
   check(launch?.mechanism==='LOCAL_CIM_WIN32_PROCESS_CREATE' && sameHash(launch.helper_sha256,helper?.sha256) &&
     launch.worker?.in_any_job===false && launch.child?.in_any_job===false &&

@@ -7,6 +7,7 @@ import { KRM, krmDigest,krmAdditiveSqlRetention,krmNativeConfigPaths } from './k
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
+import {G108_HUB_CORRECTION,assertG108HubCorrectionIdentity,g108HubAmendment} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -158,7 +159,34 @@ function sqlTransport(root) {
     const out=run(Buffer.from(schemaQuery()),true);
     try {return out.trim().split(/\r?\n/).filter(Boolean).map(row=>JSON.parse(row));}
     catch {throw Error('KRM_SQL_READBACK_INVALID');}
+  },hubSaveState:async()=>{
+    const query="SELECT JSON_OBJECT('char_id',s.char_id,'revision',s.revision,'runtime_state',s.runtime_state,"+
+      "'runtime_instance_id',s.runtime_instance_id,'clean_shutdown_at',s.clean_shutdown_at,'online',c.online) "+
+      "FROM persistent_agent_state s JOIN `char` c ON c.char_id=s.char_id "+
+      "WHERE s.agent_enabled=1 AND s.control_owner='SERVER_AGENT' AND s.ownership_state='SERVER_AGENT' LIMIT 1001;";
+    const rows=run(Buffer.from(query),true).trim().split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x));
+    need(rows.length<=1000,'KRM_G108_SAVE_COVERAGE_BOUND');
+    const uncovered=run(Buffer.from("SELECT COUNT(*) FROM `char` c WHERE c.online=1 AND NOT EXISTS "+
+      "(SELECT 1 FROM persistent_agent_state s WHERE s.char_id=c.char_id AND s.agent_enabled=1 "+
+      "AND s.control_owner='SERVER_AGENT' AND s.ownership_state='SERVER_AGENT');"),true).trim();
+    need(uncovered==='0','KRM_G108_SAVE_UNCOVERED_ONLINE_PLAYER');
+    return rows;
   },apply:async bytes=>{run(bytes,false);}};
+}
+
+export function verifyG108ShutdownSave(before,after) {
+  need(Array.isArray(before)&&Array.isArray(after)&&before.length<=1000&&after.length<=1000 &&
+    new Set(before.map(r=>r.char_id)).size===before.length&&new Set(after.map(r=>r.char_id)).size===after.length,
+    'KRM_G108_SAVE_ROWS');
+  const active=before.filter(r=>r.runtime_state==='ACTIVE');
+  need(before.every(r=>['ACTIVE','CLEAN_SHUTDOWN'].includes(r.runtime_state)) &&
+    after.every(r=>r.online===0&&r.runtime_state==='CLEAN_SHUTDOWN') && before.length===after.length &&
+    before.every(r=>after.some(x=>x.char_id===r.char_id)), 'KRM_G108_SAVE_NOT_QUIESCENT');
+  need(active.every(r=>{const a=after.find(x=>x.char_id===r.char_id);return r.runtime_instance_id&&
+    a.runtime_instance_id===r.runtime_instance_id&&Number(a.revision)>=Number(r.revision)+2&&
+    a.clean_shutdown_at!==null;}),'KRM_G108_NATIVE_SAVE_UNCONFIRMED');
+  return {schema_version:'g108-native-clean-shutdown-readback-v1',confirmed:true,
+    active_characters:active.map(r=>r.char_id),before,after};
 }
 
 // Verify every path component, including parents of the supplied root. The
@@ -394,7 +422,9 @@ async function factory(input,injection) {
     need(names.every(n=>current.pids[n]===expected.pids[n] &&
       current.processes[n].started_at===expected.processes[n].started_at &&
       !names.some(old=>receipt.runtime_before.pids[old]===current.pids[n])), 'KRM_NATIVE_RECEIPT_PROCESS_CHANGED');
-    verifyStartOwnership(ctx,receipt.job_independence,'native',current);
+    const hub=g108HubAmendment(ctx);
+    verifyStartOwnership(hub?{...ctx,g108HubCorrection:{intent:hub.intent,effective_config_identity:hub.identity}}:ctx,
+      hub?generation.job_independence:receipt.job_independence,'native',current);
     readOwned();return {result:'COMPLETE',verified:true,artifacts:receipt.artifacts,runtime:current};
   };
   const recoveryProbe=async({fullHealth=false}={})=>{
@@ -407,7 +437,35 @@ async function factory(input,injection) {
   const recoverRuntime=async()=>{
     owned();return runtime('recover');
   };
-  return {snapshot,inspectSql,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime};
+  const hubStopAndSave=async()=>{
+    assertG108HubCorrectionIdentity(ctx);owned();checkNativeBytes('sha256');
+    const before=await snapshot();nativeHealthy(before,root);
+    need(typeof sql.hubSaveState==='function','KRM_G108_SAVE_TRANSPORT_REQUIRED');
+    const players=await sql.hubSaveState();
+    need(players.every(r=>['ACTIVE','CLEAN_SHUTDOWN'].includes(r.runtime_state)), 'KRM_G108_SAVE_PRECONDITION');
+    const saveFile=boundedPath(txRoot,G108_HUB_CORRECTION.directory+'/save-before.json');
+    fs.writeFileSync(saveFile,JSON.stringify({runtime:before,players})+'\n',{flag:'wx'});flushFile(saveFile);
+    owned();await runtime('stop');
+    const after=await snapshot();dependenciesUnchanged(before,after);
+    need(names.every(n=>after.counts[n]===0&&!after.pids[n]&&!after.processes[n]&&after.native_port_owners[n].length===0),
+      'KRM_G108_HUB_NOT_QUIESCENT');
+    const save=verifyG108ShutdownSave(players,await sql.hubSaveState());
+    return {...save,runtime_before:before,runtime_stopped:after};
+  };
+  const hubStart=async()=>{
+    assertG108HubCorrectionIdentity(ctx);owned();checkNativeBytes('sha256');
+    await runtime('start');
+    let after;
+    for(let i=0;i<30;i++){
+      after=await snapshot();
+      need(names.every(n=>after.counts[n]<=1),'KRM_SECOND_RUNTIME_FORBIDDEN');
+      if(after.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES')break;
+      if(i<29)await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    nativeHealthy(after,root);owned();checkNativeBytes('sha256');
+    return after;
+  };
+  return {snapshot,inspectSql,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime,hubStopAndSave,hubStart};
 }
 
 // Admission uses the same complete schema classifier as execution. This
