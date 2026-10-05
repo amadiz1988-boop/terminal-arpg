@@ -163,3 +163,20 @@ failure replay、materialization及 cache invalidation 回歸保留。
 paired authority 與 debug final PASS。canonical refs 在 PC exact pair ACK 前保留原值。
 本工作不發布產品、不修改 G95、不取 Product lease、不 apply／restart／recover／
 reconcile／finalize／rollback。來源交件後等待 PC certification 與 adoption 接受。
+
+## 已知失敗提前攔截 2026-10-05
+
+這一段只記錄 G104 自己的 source branch。G108 v7 不需要等待，也尚未採用這裡的修改。
+
+POLICY_ACTIVE：docs/project-control/deployment-scope-stop-rules.md，checkpoint 0dad92a4b6222bea75f22cce5cb0ead2eac8a008。該 commit 目前不是本分支祖先。
+SOURCE_VERIFIED：本分支已改既有 precheck 與 binding validator。尚未移動 canonical refs。
+AFFECTED_TEST_PASS：cheap readiness 5 項，0 失敗。
+LIVE_VERIFIED：NO。
+
+缺檔。稀疏副本在耗時 admission 之後才發現 docs/project-control/production-capabilities.json 不存在。控制放在 precheckKrmRelease 進入 admission 之前，檢查該檔與既有 21 個直接 helper 的 exact path。缺少時錯誤帶 path、expected=present、actual=absent，web adapter 呼叫數為 0，不建立 lease。證據是 ops/ro-stack/tests/test-krm-cheap-readiness.mjs。正式 tooling root 的 live admission 尚未執行。
+
+SHA 文字與數量。contract 與 release 的 private manifest 與 package SHA 以前用大小寫折疊比較，後段 assertBundleRelease 與 inventory 使用逐字比較。控制改在既有 bindKrmSealInputs：兩組 private SHA 與 inventory SHA 必須逐字相同，inventory 數量不同時回報 field、expected、actual。不改舊 receipt，也不把新輸入的雜湊改成另一種大小寫。證據是 ops/ro-stack/tests/test-krm-seal-binding.mjs 的三則 cheap readiness。兩組不同且合法的 release 由同一個 precheckKrmRelease 各接續一次，production_touched=false。
+
+沿用 G108 既有修正、本批不重做：歷史 alias、product、test、metadata root、退休素材、D9、EOL。對應中央紀錄的 8C2B、1295、35DE 與 V6、V6B receipt。這些項目在 U 沒有第二套 release 入口。
+
+Session runner checkpoint 分開：689fd53ef0377309fe5f82776c362dcfe6fc801f。它只讓四個 PowerShell 子程序去掉繼承的 PSModulePath，不屬於這份提前攔截。

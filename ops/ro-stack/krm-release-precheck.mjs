@@ -17,6 +17,29 @@ const historicalKrm=KRM;
 const toolingRoot = fileURLToPath(new URL('../../',import.meta.url));
 export const KRM_PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
 const check = (ok,code) => { if (!ok) throw Error(code); };
+export const KRM_ENTRY_DEPENDENCIES = [
+  'docs/project-control/production-capabilities.json',
+  'ops/ro-stack/job-breakaway-launch.ps1','ops/ro-stack/krm-launch-ownership.mjs','ops/ro-stack/krm-release-executor.mjs',
+  'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-authority-adapter.mjs',
+  'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/deploy-dashboard-manifest.ps1','ops/ro-stack/native-runtime-adapter.ps1',
+  'ops/ro-stack/deploy-native-candidate.mjs','ops/ro-stack/krm-successor-contract.mjs','ops/ro-stack/krm-release-identity.mjs',
+  'ops/ro-stack/legacy-production-baseline.mjs','ops/ro-stack/governance-json.ps1','ops/ro-stack/procdump-process-identity.ps1',
+  'ops/ro-stack/krm-rollover-admission.mjs','ops/ro-stack/krm-release-precheck.mjs','ops/ro-stack/krm-rollover.mjs',
+  'ops/ro-stack/dashboard-caller-job.ps1','ops/ro-stack/krm-abort.mjs','ops/ro-stack/krm-abort-lineage.mjs'];
+export function assertKrmEntryDependencies(root) {
+  for (const rel of KRM_ENTRY_DEPENDENCIES) {
+    const file=path.join(root, ...rel.split('/'));
+    let actual='absent';
+    try {
+      const stat=fs.lstatSync(file);
+      if (stat.isSymbolicLink()) actual='reparse';
+      else if (stat.isFile()) continue;
+      else actual='not-file';
+    } catch { actual='absent'; }
+    const error=Error('KRM_TRACKED_DEPENDENCY_MISSING path='+rel+' expected=present actual='+actual);
+    error.path=rel; error.expected='present'; error.actual=actual; throw error;
+  }
+}
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
 const equalPath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
@@ -49,6 +72,8 @@ export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
 }
 
 export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}}) {
+  if (!testMode) assertKrmEntryDependencies(toolingRoot);
+  else if (typeof testAdapters.dependencyRoot==='string') assertKrmEntryDependencies(testAdapters.dependencyRoot);
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);

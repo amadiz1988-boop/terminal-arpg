@@ -78,9 +78,15 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
   for(const k of ['web','native'])ensure(contract[k]?.repository===release.sources[k].repository &&
     contract[k].release_ref===release.sources[k].ref && contract[k].accepted_source_sha===release.sources[k].sha,'SOURCE_TUPLE');
   ensure('https://github.com/'+contract.assets?.repository+'.git'===release.sources.assets.repository &&
-    contract.assets.release_ref===release.sources.assets.ref && contract.assets.git_sha===release.sources.assets.sha &&
-    contract.assets.manifest_sha256.toUpperCase()===release.private_assets.manifest_sha256.toUpperCase() &&
-    contract.assets.package_sha256.toUpperCase()===release.private_assets.package_sha256.toUpperCase(),'PRIVATE_TUPLE');
+    contract.assets.release_ref===release.sources.assets.ref && contract.assets.git_sha===release.sources.assets.sha,'PRIVATE_TUPLE');
+  for (const [field,expected,actual] of [
+    ['assets.manifest_sha256',contract.assets?.manifest_sha256,release.private_assets?.manifest_sha256],
+    ['assets.package_sha256',contract.assets?.package_sha256,release.private_assets?.package_sha256]]) {
+    if (expected!==actual) {
+      const error=Error('KRM_SEAL_BINDING_PRIVATE_TUPLE field='+field+' expected='+expected+' actual='+actual);
+      error.field=field; error.expected=expected; error.actual=actual; throw error;
+    }
+  }
   ensure(canonical(b.predecessor)===canonical(release.predecessor),'PREDECESSOR_TUPLE');
   const p=contract.rollover?.predecessor,overlays=p?.web_overlays||[],last=overlays.at(-1);
   ensure(p?.terminal==='FINALIZED' && p.transaction_id && /^[a-f0-9]{64}$/i.test(p.bundle_sha256||'') &&
@@ -100,9 +106,19 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
     build.canonical_branch===release.sources.native.ref.slice(11) && canonical(build.native_build)===canonical(contract.native_build),'BUILD_TUPLE');
   const rows=[...manifest.files,...build.artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.path,sha256:r.sha256,source_class:'NATIVE_BINARY'})),
     ...build.config_artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.source_path,sha256:r.sha256,source_class:'NATIVE_BINARY'}))];
-  ensure(rows.length===release.inventory.length && new Set(rows.map(r=>r.path.toLowerCase())).size===rows.length &&
-    rows.every(r=>release.inventory.some(x=>x.path===r.path && x.sha256.toUpperCase()===r.sha256.toUpperCase() && x.source_class===r.source_class &&
-      (r.size===undefined || r.size===x.size))),'INVENTORY');
+  if (rows.length!==release.inventory.length) {
+    const error=Error('KRM_SEAL_BINDING_INVENTORY field=inventory.length expected='+rows.length+' actual='+release.inventory.length);
+    error.field='inventory.length'; error.expected=rows.length; error.actual=release.inventory.length; throw error;
+  }
+  ensure(new Set(rows.map(r=>r.path.toLowerCase())).size===rows.length,'INVENTORY');
+  for (const r of rows) {
+    const hit=release.inventory.find(x=>x.path===r.path && x.source_class===r.source_class && (r.size===undefined || r.size===x.size));
+    ensure(hit,'INVENTORY');
+    if (hit.sha256!==r.sha256) {
+      const error=Error('KRM_SEAL_BINDING_INVENTORY field='+r.path+' expected='+r.sha256+' actual='+hit.sha256);
+      error.field=r.path; error.expected=r.sha256; error.actual=hit.sha256; throw error;
+    }
+  }
   const inputs={contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner};
   const context=freeze({contract,release,inputs});sealBindings.set(context,()=>bindKrmSealInputs(inputs,reader));return context;
 }

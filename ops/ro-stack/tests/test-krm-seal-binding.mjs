@@ -433,3 +433,32 @@ test('private delta reverse 2: actual normal forward bound private DELETE and re
   assert.equal(fs.existsSync(at(f.root,'public/ro/client/cards/private-delta-fixture.png')),false);assert.equal(read(at(f.tx,'abort/payload/deploy-receipt.json')).result,'RESTORED');
   assert.equal(read(at(f.tx,'abort/intent.json')).max_attempts,1);assert.equal(read(at(f.tx,'journal.json')).status,'ABORTED');assert.equal(fs.existsSync(at(f.tx,'final-receipt.json')),false);
 });
+
+function reseal(f,body){
+  const sealed=sealReleaseData(body);
+  f.put(f.base,'release.json',sealed);
+  f.inputs.releaseSha256=hash(f.inputs.releaseFile);
+  f.contract.binding.release_manifest_digest=sealed.digest;
+  f.put(f.base,'contract.json',f.contract);
+  f.inputs.contractSha256=hash(f.inputs.contractFile);
+  return sealed;
+}
+for(const [name,key] of [['manifest','assets.manifest_sha256'],['package','assets.package_sha256']])test('cheap readiness rejects private '+name+' SHA text before scan or copy',async t=>{
+  const f=fixture(t),field=name+'_sha256',expected=f.release.private_assets[field];
+  const actual=expected.toLowerCase()===expected?expected.toUpperCase():expected.toLowerCase();
+  const sealed=reseal(f,{...f.release,private_assets:{...f.release.private_assets,[field]:actual}});
+  assert.throws(()=>f.bind(),error=>{
+    assert.equal(error.field,key);assert.equal(error.expected,expected);assert.equal(error.actual,actual);
+    assert.match(error.message,/KRM_SEAL_BINDING_PRIVATE_TUPLE/);return true;
+  });
+  assert.equal(sealed.private_assets[field],actual);assert.deepEqual(f.calls,[]);assert.equal(fs.existsSync(f.output),false);
+});
+test('cheap readiness rejects inventory count before scan or copy',async t=>{
+  const f=fixture(t),body=structuredClone(f.release),removed=body.inventory.pop();
+  body.changes=body.changes.filter(row=>row.path!==removed.path);
+  const sealed=reseal(f,body);
+  assert.throws(()=>f.bind(),error=>{
+    assert.equal(error.field,'inventory.length');assert.equal(error.actual,sealed.inventory.length);assert.equal(error.expected,error.actual+1);return true;
+  });
+  assert.deepEqual(f.calls,[]);assert.equal(fs.existsSync(f.output),false);
+});
