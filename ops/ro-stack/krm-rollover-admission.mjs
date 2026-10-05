@@ -90,6 +90,9 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   {testMode=false,objectFormat=false,evidenceClosure=null}={}) {
   check(evidenceClosure===null || evidenceClosure===CURRENT_BASELINE_CLOSURE,'KRM_EVIDENCE_CLOSURE_INVALID');
   const currentOnly=evidenceClosure===CURRENT_BASELINE_CLOSURE;
+  // Current baseline aliases share parsed JSON by content hash. Every distinct
+  // file still passes its own path and byte-hash gate before this reuse.
+  const historyOptions=currentOnly?{jsonCache:new Map()}:undefined;
   const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[],values=new Map(),currentValues=new Set();
   const context=b.schema_version===BUNDLE_V2?verifyPredecessorObjects(b,base):null;
   const remember=(ref,value,current=false)=>{history.push(ref);if(value)values.set(ref.path,value);if(current)currentValues.add(ref.path);};
@@ -101,13 +104,13 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   if(b.hub_package)history.push(...inspectSealedHubPackage(root,base,b.hub_package));
   if(b.predecessor)for(const ref of [b.predecessor.journal,b.predecessor.lease,b.predecessor.pending,b.predecessor.state,
     ...Object.values(b.predecessor.terminal||{}),...b.predecessor.history].filter(Boolean)) {
-    const value=verifyHistoryReference(base,ref);remember(rebasedVerifiedReference(root,base,ref),value);
+    const value=verifyHistoryReference(base,ref,historyOptions);remember(rebasedVerifiedReference(root,base,ref),value);
   }
   if(context)for(const alias of b.predecessor_evidence.aliases) {
     const file=resolveEvidenceFile(context,{path:alias.path,sha256:alias.sha256}),
       source_path=path.relative(root,file).replaceAll('\\','/'),
       ref={path:tx+'/bundle/predecessor-evidence/'+alias.path,sha256:alias.sha256,source_path},
-      value=verifyHistoryReference(root,{...alias,source_path});
+      value=verifyHistoryReference(root,{...alias,source_path},historyOptions);
     remember(ref,value);
     // Shared state/lease/pending names are mutable. Their older snapshots keep
     // the owning bundle's logical base instead of colliding with this admission.

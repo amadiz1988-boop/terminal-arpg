@@ -87,6 +87,23 @@ test('G108 current-baseline retains current rollback and hashed history without 
   assert.deepEqual(fs.readFileSync(resolveEvidenceFile(context,{path:backup.backup_path,sha256:backup.sha256})),bytes);
 });
 
+test('G108 current-baseline duplicate metadata reuses parsing while each copied file retains its hash gate',async t=>{
+  const x=await appliedHub(t),source=x.b.predecessor.history.find(r=>r.original_path.endsWith('/bundle/bundle.json'));
+  const copies=[1,2].map(i=>{
+    const original='.local/ro-stack/krm-transactions/alias-'+i+'/bundle/predecessor-evidence/'+source.original_path,
+      name='predecessor-evidence/'+original,originalFile=at(x.f.root,original);
+    fs.mkdirSync(path.dirname(originalFile),{recursive:true});fs.copyFileSync(at(x.base,source.path),originalFile);
+    const file=at(x.base,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.copyFileSync(at(x.base,source.path),file);
+    x.b.predecessor.history.push({...source,path:name,original_path:original});return file;
+  });
+  const count=fn=>{const readBytes=fs.readFileSync;let reads=0;fs.readFileSync=function(file,...args){
+    if(typeof file==='string'&&copies.includes(path.resolve(file)))reads++;return readBytes.call(this,file,...args);};
+    try{fn();return reads;}finally{fs.readFileSync=readBytes;}};
+  const legacy=count(()=>inspectAppliedRolloverHistory(x.f.root,x.b,x.j,x.lease,x.bundleHash,x.id,{testMode:true,objectFormat:true}));
+  const scoped=count(()=>currentHistory(x));assert.ok(scoped<legacy,'same content is parsed once within one inspection');
+  fs.appendFileSync(copies[1],' ');assert.throws(()=>currentHistory(x),/KRM_EVIDENCE_HASH_CHANGED/);
+});
+
 test('G108 current-baseline rejects unknown scope, current payload drift and historical metadata drift',async t=>{
   const x=await appliedHub(t);
   assert.throws(()=>inspectAppliedRolloverHistory(x.f.root,x.b,x.j,x.lease,x.bundleHash,x.id,

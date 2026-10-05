@@ -445,11 +445,13 @@ export function predecessorReferenceBase(root,ref) {
   check(sameHash(root.aliases.get(logical)?.sha256,ref.sha256),'KRM_EVIDENCE_ALIAS_NOT_SEALED');
   return {...root,logical_base:path.posix.dirname(logical)};
 }
-export function verifyReference(root,ref) {
+export function verifyReference(root,ref,{jsonCache}={}) {
   check(ref,'KRM_EVIDENCE_HASH_CHANGED');
   const file=resolveEvidenceFile(root,ref);
   check(sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
-  return read(file);
+  const key=ref.sha256.toUpperCase();
+  if(jsonCache?.has(key))return jsonCache.get(key);
+  const value=read(file);if(jsonCache)jsonCache.set(key,value);return value;
 }
 // Sealed Hub package payloads (binary map cache, scripts, catalogs) are opaque
 // bytes, including the same payloads inside predecessor-evidence copies of older
@@ -468,7 +470,7 @@ export function verifySealedPayload(root,ref,size) {
   return null;
 }
 // Copied predecessor history: Hub payload bytes by hash, everything else as JSON.
-export function verifyHistoryReference(root,ref) {
+export function verifyHistoryReference(root,ref,options) {
   const logical=ref?.original_path??ref?.path;
   if(OBJECT_ALIAS.test(logical||'') || BACKUP_ALIAS.test(logical||'') || PAYLOAD_ALIAS.test(logical||'')) {
     const file=resolveEvidenceFile(root,ref),object=OBJECT_ALIAS.exec(logical);
@@ -476,7 +478,7 @@ export function verifyHistoryReference(root,ref) {
       fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
     return null;
   }
-  return isSealedHubPayload(logical) ? verifySealedPayload(root,ref) : verifyReference(root,ref);
+  return isSealedHubPayload(logical) ? verifySealedPayload(root,ref) : verifyReference(root,ref,options);
 }
 export function actualFiles(root,rows) {
   return rows.map(row=>({path:row.path,sha256:fs.existsSync(at(root,row.path))?hash(at(root,row.path)):null}));
