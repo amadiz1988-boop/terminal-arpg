@@ -111,7 +111,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       'KRM_PREDECESSOR_RELEASE_CHANGED');
     assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);
     assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
-    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode});
+    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode,evidenceClosure:p.evidence_closure??null});
     for(const ref of history)check(p.history.some(x=>x.original_path===ref.path && sameHash(x.sha256,ref.sha256)),
       'KRM_PREDECESSOR_HISTORY_NOT_SEALED');
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),

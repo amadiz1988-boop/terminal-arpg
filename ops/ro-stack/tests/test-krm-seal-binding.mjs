@@ -135,7 +135,7 @@ for(const [p,c] of [['public/ro/client/ui/a.mp3','PRIVATE_PACKAGE_REQUIRED'],['p
 
 // Current semantic cases use the true sealed reader and V2 authority/engine entry.
 // All protected producer readers and Native/SQL transports remain explicit temp fixtures.
-async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=false}={}){
+async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=false,evidenceClosure=null}={}){
   const {executeKrm}=await import('../krm-release-executor.mjs');
   const {inspectAppliedRolloverHistory,inspectRolloverAssetDelta}=await import('../krm-rollover-admission.mjs');
   const {fixedExecutorIdentity}=await import('../krm-release-data.mjs');
@@ -181,8 +181,9 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
     contract.rollover.assets={previous:reference(f.base,at(f.base,'private-previous.json')),candidate:reference(f.base,at(f.base,'private-candidate.json'))};
     for(const r of Object.values(contract.rollover.assets))r.path=at(f.base,r.path);
   }
-  const receipt=reference(f.root,at(oldTx,'final-receipt.json')),history=inspectAppliedRolloverHistory(f.root,oldBundle,oldJournal,oldJournal.lease,f.opts.bundleSha256,f.opts.transactionId,{testMode:true,objectFormat:true});
+  const receipt=reference(f.root,at(oldTx,'final-receipt.json')),history=inspectAppliedRolloverHistory(f.root,oldBundle,oldJournal,oldJournal.lease,f.opts.bundleSha256,f.opts.transactionId,{testMode:true,objectFormat:true,evidenceClosure});
   const predecessor={transaction_id:f.opts.transactionId,bundle_sha256:f.opts.bundleSha256,journal:reference(f.root,at(oldTx,'journal.json')),lease:null,pending:null,state:reference(f.root,at(f.root,STATE)),history:[reference(f.root,at(oldTx,'bundle/bundle.json')),...history],terminal:{final_receipt:receipt,closed:reference(f.root,at(oldTx,'closed.json')),lease_released:reference(f.root,at(oldTx,'lease-released.json'))}};
+  if(evidenceClosure){contract.rollover.evidence_closure=evidenceClosure;predecessor.evidence_closure=evidenceClosure;}
   contract.rollover.predecessor={transaction_id:predecessor.transaction_id,bundle_sha256:predecessor.bundle_sha256,journal_sha256:predecessor.journal.sha256,journal_revision:oldJournal.revision,release:oldBundle.release,terminal:'FINALIZED',final_receipt_sha256:receipt.sha256,web_overlays:[]};
   const pred={product:{deploy_id:f.opts.transactionId,fence:0,receipt_sha256:receipt.sha256,inventory_sha256:dataHash(oldBundle.files.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path))),native_sha:oldBundle.release.native_sha,asset_sha:oldBundle.release.asset_sha},transaction:{transaction_id:f.opts.transactionId,fence:0,revision:oldJournal.revision,status:'FINALIZED',receipt_sha256:receipt.sha256}};
   const artifacts=artifactPaths.map(p=>({path:p,sha256:hash(at(native,p))})),configs=configPaths.map(p=>({source_path:p,candidate_package_path:'source/'+p,source_git_sha:ns,source_blob_oid:git(native,'rev-parse',ns+':'+p).toString().trim(),sha256:hash(at(native,p))}));
@@ -201,17 +202,28 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
   const sealed=await sealKrmBundle(options),opened=verifyBundle(sealed.bundle,sealed.sha256,f.root,true);
   const {stagesFor,adoptsStage}=await import('../krm-executor-contract.mjs');const final=sealReleaseData({...release,cutover:{schema_version:'krm-canonical-cutover-v2',product_version:'fixture-current-v1',executor_exact_sha:git(toolingRoot,'rev-parse','HEAD').toString().trim(),sql_identity:dataHash(opened.bundle.sql),config_identity:dataHash(opened.bundle.config),web_overlay_chain:[],mutation_scope:[...new Set(stagesFor(opened.bundle).filter(s=>!adoptsStage(opened.bundle,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort(),rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,preimages_sha256:dataHash(opened.bundle.rollback)},bundle_sha256:sealed.sha256}});
   const finalFile=write(f.base,'final-release.json',final);
-  return {...f,write,contract,options,inputs,release:final,releaseFile:finalFile,opened,sealed,knownPreimages,apply:{root:f.root,transactionId:final.release_id,owner,releaseFile:finalFile,releaseSha256:hash(finalFile),bundleFile:sealed.bundle,bundleSha256:sealed.sha256,testMode:true,adapterFactory:f.opts.adapterFactory}};
+  return {...f,write,contract,options,inputs,release:final,releaseFile:finalFile,opened,sealed,knownPreimages,predecessorRollback:at(f.root,oldJournal.rollback.path),apply:{root:f.root,transactionId:final.release_id,owner,releaseFile:finalFile,releaseSha256:hash(finalFile),bundleFile:sealed.bundle,bundleSha256:sealed.sha256,testMode:true,adapterFactory:f.opts.adapterFactory}};
 }
 
 test('current sealed producer reaches true V2 verification admission and owned apply handoff',async t=>{
-  const {assertBundleRelease,validateToolingAuthority,TOOLING_REF}=await import('../krm-v2-authority.mjs');const {executeKrm}=await import('../krm-release-executor.mjs');const f=await consumerFixture(t);
+  const {assertBundleRelease,validateToolingAuthority,TOOLING_REF}=await import('../krm-v2-authority.mjs');const {executeKrm}=await import('../krm-release-executor.mjs');const f=await consumerFixture(t,{evidenceClosure:'CURRENT_BASELINE_V1'});
   assertBundleRelease(f.release,f.opened.bundle,f.sealed.sha256,f.opened.manifest,f.opened.bundleRoot,f.opened.binding);
   const authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:KRM.web.repository,tooling_ref:TOOLING_REF,executor_schema:EXECUTOR_SCHEMA,release_manifest_schema:RELEASE_SCHEMA,tooling_sha:f.release.cutover.executor_exact_sha,release_admissions:{[f.release.release_id]:{status:'ACTIVE',owner_task_id:f.release.owner_task_id,manifest_digest:f.release.digest,product_version:f.release.cutover.product_version}}};
   validateToolingAuthority(f.release,authority,{head:authority.tooling_sha,remote_tooling_sha:authority.tooling_sha,clean:true,repository:authority.repository,fingerprint:f.release.executor.sha256});
-  let owned;await assert.rejects(executeKrm({...f.apply,action:'rollover',afterDurable:async(point,ctx)=>{if(point==='rollover:bundle'){owned=ctx;throw Error('OFFLINE_HANDOFF_STOP');}}}),/OFFLINE_HANDOFF_STOP/);
+  let owned,currentRollbackReads=0;const readBytes=fs.readFileSync;
+  fs.readFileSync=function(file,...args){
+    if(typeof file==='string'&&path.resolve(file)===path.resolve(f.predecessorRollback)){
+      const stack=new Error().stack;
+      if(stack.includes('at inspectAppliedRolloverHistory')&&stack.includes('at rolloverBegin'))currentRollbackReads++;
+    }
+    return readBytes.call(this,file,...args);
+  };
+  try{await assert.rejects(executeKrm({...f.apply,action:'rollover',afterDurable:async(point,ctx)=>{if(point==='rollover:bundle'){owned=ctx;throw Error('OFFLINE_HANDOFF_STOP');}}}),/OFFLINE_HANDOFF_STOP/);}
+  finally{fs.readFileSync=readBytes;}
+  assert.ok(currentRollbackReads>0,'live rollover caller must verify current rollback closure, which legacy history omits');
   assert.equal(owned.lease.owner_task_id,f.release.owner_task_id);assert.equal(owned.lease.fencing_generation,1);assert.equal(owned.contract.native.accepted_source_sha,f.release.sources.native.sha);
   const staged=verifyBundle(at(owned.txRoot,'bundle/bundle.json'),f.sealed.sha256,f.root,true);assert.equal(staged.contract.owner,f.release.owner_task_id);assert.equal(staged.bundle.native.length,6);assert.deepEqual(staged.binding.release, f.options.binding.release);
+  assert.equal(staged.bundle.predecessor.evidence_closure,'CURRENT_BASELINE_V1');
 });
 test('current V2 consumer rejects altered sealed binding and final release identity',async t=>{
   const {assertBundleRelease}=await import('../krm-v2-authority.mjs');const f=await consumerFixture(t);
