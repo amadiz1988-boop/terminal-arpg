@@ -342,7 +342,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       (testMode || equal(o.live_amendment??null,spec.web_overlays[i].live_amendment??null))),'KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');
     let effectiveOld=old.files;
     if(sealedOverlays.length) {
-      const {chain}=effectivePredecessor(b,dir,old,l);
+      const {chain}=effectivePredecessor(b,dir,old,l,KRM);
       assertCompositeState(null,state,{chain,baseRelease:old.release,scan:false});
       effectiveOld=chain.files;
     }
