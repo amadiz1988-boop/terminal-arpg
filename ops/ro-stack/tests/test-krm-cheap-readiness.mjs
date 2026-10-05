@@ -23,8 +23,9 @@ function manifest(mark){
     asset_package_sha256:KRM.assets.package_sha256,asset_manifest_sha256:KRM.assets.manifest_sha256,
     files:[{path:'isolated/'+mark+'.txt',sha256:'ab'.repeat(32),size:1,source_class:'GIT_SOURCE'}]};
 }
-async function once(mark){
+async function once(mark,sink){
   const base=tempRoot(),production=path.join(base,'runtime'),deps=path.join(base,'deps'),manifestPath=path.join(base,'manifest-'+mark+'.json');
+  if(sink)sink.base=base;
   try{
     fs.mkdirSync(production);plant(deps);
     fs.writeFileSync(manifestPath,JSON.stringify(manifest(mark)));
@@ -34,11 +35,12 @@ async function once(mark){
     fs.writeFileSync(statePath,JSON.stringify(state));
     const calls=[];
     const fake=(name,value)=>()=>{calls.push(name);return value;};
-    const result=await precheckKrmRelease({manifestPath,productionRoot:production,nativeRoot:production,buildReceipt:manifestPath,owner:KRM.owner,rollover:false,testMode:true,
-      testAdapters:{dependencyRoot:deps,web:fake('web',{PRESTAGE_COMPLETE:true}),baseline:fake('baseline',{state,stateHash:digest(statePath),rollback:{ready:true}}),
-        nativeSource:fake('nativeSource',{}),build:fake('build',{tests_run:[]}),tooling:fake('tooling',{git_sha:'4'.repeat(40),ref:KRM.tooling_ref}),
-        capabilities:fake('capabilities',{pass:true}),sql:fake('sql',{pass:true}),
-        runtime:fake('runtime',{pass:true,counts:{login:1,char:1,map:1},dashboard_pid:1,database_pid:1,openkore_runtime_count:0,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}})}});
+    const testAdapters={web:fake('web',{PRESTAGE_COMPLETE:true}),baseline:fake('baseline',{state,stateHash:digest(statePath),rollback:{ready:true}}),
+      nativeSource:fake('nativeSource',{}),build:fake('build',{tests_run:[]}),tooling:fake('tooling',{git_sha:'4'.repeat(40),ref:KRM.tooling_ref}),
+      capabilities:fake('capabilities',{pass:true}),sql:fake('sql',{pass:true}),
+      runtime:fake('runtime',{pass:true,counts:{login:1,char:1,map:1},dashboard_pid:1,database_pid:1,openkore_runtime_count:0,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}})};
+    if(sink?.drop){fs.rmSync(path.join(deps,...sink.drop.split('/')));testAdapters.dependencyRoot=deps;}
+    const result=await precheckKrmRelease({manifestPath,productionRoot:production,nativeRoot:production,buildReceipt:manifestPath,owner:KRM.owner,rollover:false,testMode:true,testAdapters});
     return {calls,result,lease:false};
   }finally{fs.rmSync(base,{recursive:true,force:true});}
 }
@@ -83,4 +85,12 @@ test('TWO_MANIFEST_VARIANTS: cheap readiness accepts two manifest variants once 
   assert.equal(second.result.production_touched,false);
   assert.equal(first.result.eligible,true,JSON.stringify(first.result.errors));
   assert.equal(second.result.eligible,true,JSON.stringify(second.result.errors));
+});
+
+test('once removes its temp base when the dependency check throws',async()=>{
+  const sink={drop:'docs/project-control/production-capabilities.json'};
+  await assert.rejects(()=>once('cleanup-fail',sink),error=>{
+    assert.equal(error.path,sink.drop);assert.equal(error.expected,'present');assert.equal(error.actual,'absent');return true;});
+  assert.equal(typeof sink.base,'string');
+  assert.equal(fs.existsSync(sink.base),false);
 });
