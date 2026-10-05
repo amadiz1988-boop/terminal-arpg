@@ -12,7 +12,7 @@ const TEASE_FROM = 0.46;
 
 // Landing in "cards left before the target" (negative = past it). Every lane shares the fast run
 // and slow-down. All five endings are available for either outcome and always finish on the receipt.
-const RUN = [[0, 20], [0.28, 7], [0.46, 2.8]];
+const RUN = [[0, 11.4], [0.28, 4.9], [0.46, 2.8]]; // halve front-segment travel; keep the final tease unchanged
 const ENDINGS = [
   r => [[0.62, jitter(1.2, 0.15, r)], [0.77, jitter(0.2, 0.05, r)], [0.88, jitter(-0.55, 0.12, r)], [0.95, -0.18], [1, 0]], // slow overshoot
   r => [[0.62, jitter(0.9, 0.1, r)], [0.76, jitter(-1.15, 0.1, r)], [0.87, -0.85], [0.95, -0.22], [1, 0]],             // reverse from the next card
@@ -189,7 +189,7 @@ export class CardSynthesisReveal {
     for (const card of [...loop, ...loop]) strip.append(cardNode(card.itemId, card.pool));
     lane.append(strip, marker); this.lanesBox.append(lane);
     const step = (strip.firstChild?.getBoundingClientRect().width || 84) + 8;
-    const spin = strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-loop.length * step}px)`}], {duration: 2200, iterations: Infinity});
+    const spin = strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-loop.length * step}px)`}], {duration: 4400, iterations: Infinity});
     const frame = {readCardMotion: () => {
       const r = marker.getBoundingClientRect(), c = strip.firstChild.getBoundingClientRect();
       return {offset: r.left + r.width / 2 - strip.getBoundingClientRect().left - c.width / 2,

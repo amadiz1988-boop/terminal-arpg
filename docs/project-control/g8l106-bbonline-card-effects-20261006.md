@@ -21,7 +21,7 @@ READY / DONE = LOCAL_PREVIEW_READY / PARENT_DONE_NO
 最小解沿用現有拉霸及結果展示，原始資料放私有目錄；不改 Native、抽取、費用、分類、其他 owner tooling 或 Production。預估九檔，約五百行新增及修改。
 
 本輪最終規則：EFF32 使用原速單次播放，由卡片邊緣移出固定中央框觸發，前進與倒退皆適用。
-取消固定循環與倍速選單。依最後指示，開場輪轉由每 20 格 1100 ms 改為 2200 ms；減速前段由 24 格縮為 20 格，保留後段五種動作與實際結果。
+取消固定循環與倍速選單。依再次放慢一半的指示，開場輪轉由每 20 格 2200 ms 改為 4400 ms；前段距離節點 20、7、2.8 格改為 11.4、4.9、2.8 格，兩段速度皆減半，後段五種動作與實際結果保留。
 快速過卡會重啟同一音效，避免尾音累積；同一影格多條拉霸跨框時共用一次音效。
 119 影格的 100035 光點循環至該條拉霸停止；31 影格的 100036 結束光芒只播一次。
 最後一條可見拉霸停止時播放一次 EFF33，等所有光芒與 EFF33 完成後，再停一秒展示大圖。
@@ -38,7 +38,8 @@ EFF33.MP3 SHA256 = 94f77e6cb15fa1c6f2615b699409bca4a877230abcc013fe7c405651596db
 正式私有素材准入與 release manifest 尚未接入，目標 URL 為 /ro/client/effects/bbonline-card-synthesis/；既有 Dashboard 靜態服務與 CSP 可承接。
 
 Browser 證據保存在 C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/：
-- bbonline-slower-entry-20261006.json：最後節奏版本，開場跨卡約 100 至 125 ms，後段逐步拉長；大圖正確接續。
+- bbonline-half-again-20261006.json：再次減半後，開場實測跨卡間隔 205 至 219 ms，大圖正常接續；本輪 reveal 13 項重跑通過。
+- bbonline-slower-entry-20261006.json：前一版節奏，開場跨卡約 100 至 125 ms；再次減半後以本輪 Browser 檢查為準。
 - bbonline-frame-exit-20261006.json：自然播放，前進與倒退的離框事件、EFF33 完成及大圖先後順序；無 Browser error/warn。
 - bbonline-rays-only-20261006.png：框線原大小，光束獨立延伸。
 - bbonline-batch-20261005.json：50 張只顯示八條、跳過保留結束段；此證據早於離框音效調整。
@@ -59,4 +60,4 @@ DEBUG_TOOL_GATE = NOT_USED
 DEBUG_TOOL_NOT_USED_REASON = BROWSER_ONLY_PRESENTATION
 DEBUG_TOOL_NOT_USED_DETAIL = BBOnline sound and WebGL presentation only; source receipt, controller, Native and gameplay authority unchanged.
 DEBUG_TOOL_EVIDENCE = private Browser traces and screenshot listed above, plus 24 bounded checks; Production not exercised.
-DEBUG_TOOL_CHECK = PASS sha256:7a9fc935e831a5e4
+DEBUG_TOOL_CHECK = PASS sha256:fdce550a9e8d55d7
