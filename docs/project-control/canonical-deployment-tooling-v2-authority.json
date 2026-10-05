@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
+  "tooling_sha": "1d8c006262b15aeffdf189ebb89d8afe4f44e009",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -325,9 +325,9 @@
     "project_control_acceptance": "PENDING_EXACT_SHA_ACK"
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
-  "previous_tooling_sha": "11bee6dd5178547a40c8897585cb1fa3ceada0a9",
-  "executor_fingerprint": "969D3AC50000E51B77DEB43C6A841B69EED8D878740494E89AA656FBF02E6DD0",
-  "updated_at": "2026-10-05T18:06:30.705Z",
+  "previous_tooling_sha": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
+  "executor_fingerprint": "0B12A95D0718E8BB79EA19459470216F5B40FDED7A15398941738496A35B76FB",
+  "updated_at": "2026-10-05T18:35:02.485Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -2055,6 +2055,277 @@
         }
       ],
       "previous_reconciliation_failure": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-live-reconciliation/failure.json"
+    }
+  },
+  "g108_closure_amendment": {
+    "schema_version": "krm-g108-closure-amendment-v1",
+    "status": "ACTIVE",
+    "parent": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
+    "original": {
+      "transaction_id": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
+      "owner": "G8L-108",
+      "producer": "79978425efe27c0dbfead445f23eef9deb074f92",
+      "producer_fingerprint": "95F0365E5422A474A9CA80B6E2093EB334D034A02F31CB22C9006C691C8B2AD2",
+      "bundle_sha256": "9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA",
+      "release_digest": "12791BED61C9B52415BD113CB2E68A87AAC80A68AE6447F8826E0DEF2B8E6044",
+      "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+      "fence": 18,
+      "revision": 6,
+      "history": {
+        "journal.json": "6F43D12F2E4CA0739B88D28ED19E09A8C85420D8A39483F3A84C8539568EA223",
+        "stages/native.intent.json": "B237D0CF8343433EE325EB9923B37F234E97E9A64B509284D78D4CE9813C35CA",
+        "release-data.json": "92F8BBC56AB9F9C65C64805F0EB905EF8B740F9C466F094F2F0BBB4A0D334ED3",
+        "rollback.json": "911BA02A6AD9E162045B00B0280B1B2FB4BEE81F24AAAE4172BA30DB1968D328",
+        "handoff.intent.json": "5D7F098FEBB4A0484FD01D422C263B3D81DEE180E9877B9D437EF167A83B391C",
+        "handoff.complete.json": "D57C4820342374E90A9E60E0E0D76DA571D42A445D2534DFE2591C594F6A0AC0",
+        "failures/2026-10-05T11-09-48.852Z-0f859c9d-459d-4588-b2f8-08dc642f9388.json": "55316AB5CE1E98717BE3C63071DC0E7B19B8B893C1F53251EB5A2248606BE852",
+        "stages/sql-0.json": "A6833094B2D15E8F27CECB5289096FDB453C2E52F8C206F4FF7140939DCFB55C",
+        "stages/sql-1.json": "63F71FFAF499CC66F6BAC23E8AA08E054E59CC0EE952F8770BA0F80E6093DF02",
+        "stages/sql-2.json": "10C92AFD71EF6257730B47D0D86FE4CF2722D5908EDDAA2C70A655D1E911C9A1",
+        "stages/sql-3.json": "88CDF26C6E2FA11DE417AFA5B6B9E7B60C82810BBFCBF0F7C42906D4EE95DB55",
+        "stages/config.json": "3657E1318C6D238F7244A34840D4C8D38842526B002A479430E959AAB13B25C2"
+      }
+    },
+    "assets": {
+      "parent": "9a3fec53e022845ecd95da6fff5323200a268e77",
+      "revision": 7,
+      "watchdog_prior_intent": "UNKNOWN",
+      "watchdog_desired_enabled": false,
+      "state_sha256": "F313C7CD94B57BB2F5E40AE3BC7877C57700589DFCCFB04B37F452FF08EB9485",
+      "failure": "payload/assets/failure-f37dae1320384fd3a940e23494e50bcf.json",
+      "history": {
+        "journal.json": "74F942794DD97B832F915EAB1036D60EA1F4EC159664161C933E7070E6C4E3C2",
+        "stages/native.json": "03185436515E76FD9825791720EC13E5935A43AF2F26DB274288A0813BA20800",
+        "stages/assets.intent.json": "704351FEAFF6FE3CEA2481E336258C7735D56605EB8C739E114FA1E62AF86163",
+        "payload/assets/deploy-intent.json": "E851DD3051344B70AD491F744998B603E1B48EBC4AFEE39E9E1CB885632D9F99",
+        "payload/assets/failure-f37dae1320384fd3a940e23494e50bcf.json": "3AFAA394FF52A300CA374ED2809D4E1D02AFBB0CB8DE70EB3DA05E2E1D20E34E"
+      }
+    },
+    "executor": {
+      "git_sha": "1d8c006262b15aeffdf189ebb89d8afe4f44e009",
+      "ref": "refs/heads/codex/g108-current-baseline-seal-repair-20261005",
+      "fingerprint": "0B12A95D0718E8BB79EA19459470216F5B40FDED7A15398941738496A35B76FB"
+    },
+    "changed_paths": [
+      "ops/ro-stack/krm-successor16-recovery.mjs",
+      "ops/ro-stack/krm-release-executor.mjs",
+      "ops/ro-stack/krm-executor-contract.mjs",
+      "ops/ro-stack/krm-session-runner.mjs",
+      "ops/ro-stack/krm-dashboard-phase.ps1",
+      "ops/ro-stack/deploy-dashboard-manifest.ps1",
+      "ops/ro-stack/tests/test-krm-successor10-recovery.mjs",
+      "ops/ro-stack/tests/test-krm-session-runner.ps1",
+      "ops/ro-stack/tests/test-krm-release-executor.mjs"
+    ],
+    "retained_representation": {
+      "schema_version": "g108-retained-representation-v1",
+      "source_sha": "0c121bc6531298425f85d1badd26d6c006a139fd",
+      "authority_sha": "18eb975dfbe5a6be2b0b946c42f40fd9d3fdde7e",
+      "executor_fingerprint": "FA0AE953E1E985379E04561195C2E74893D5580BFD3A9A8AE7FC9294E7DE1251",
+      "files": [
+        {
+          "path": "ops/ro-stack/krm-private-asset-gate.mjs",
+          "blob_oid": "f54676291453d49130eba5879a56a980f085e027",
+          "raw_sha256": "CB3D970DD337778388A8A9D41B870993F5EC095F9847022DE3CFFE8C33EF967B",
+          "provenance": "PC_ACCEPTED_CURRENT_EXECUTOR_GRAPH_MEMBER"
+        },
+        {
+          "path": "ops/ro-stack/krm-release-precheck.mjs",
+          "blob_oid": "752c94ce2a29f4d0461f5f966e290d9a552d3225",
+          "raw_sha256": "F203D99A0FD0DD1DD7ACED039CEE64707F237F9787D842FA186D87C75145C822",
+          "provenance": "ORIGINAL_SEALED_EXECUTOR_ROW_MATCH"
+        },
+        {
+          "path": "ops/ro-stack/krm-rollover-admission.mjs",
+          "blob_oid": "66cb6ba6bbab9fda3a0682f5fe43766dc101c444",
+          "raw_sha256": "F13ED026E7F0F5C023577DE1E127085BF91EDE6FB0F980B3AD437C2B3EB31B64",
+          "provenance": "ORIGINAL_SEALED_EXECUTOR_ROW_MATCH"
+        },
+        {
+          "path": "ops/ro-stack/krm-rollover.mjs",
+          "blob_oid": "4af6fc5646da10cf4f9ee26f6caca3c511a9037e",
+          "raw_sha256": "91A4BC7B06A9CFF3D922AADB24ABF04D5E84ED3EA6D8B7896D2019090D2DA2F6",
+          "provenance": "ORIGINAL_SEALED_EXECUTOR_ROW_MATCH"
+        },
+        {
+          "path": "ops/ro-stack/web-complete-manifest.mjs",
+          "blob_oid": "e6673a9e71e59a5a3089b16e0d0d4ac2d0aa2e69",
+          "raw_sha256": "3213CAA8942843A95045088CB93F825342F7215B6A055ED2D9F025B81750BF4D",
+          "provenance": "PC_ACCEPTED_CURRENT_EXECUTOR_GRAPH_MEMBER"
+        }
+      ]
+    },
+    "recovery": {
+      "failure": "payload/assets/failure-b249a3ab1b7a4e5a9d747f97586139f8.json",
+      "failure_sha256": "EECB527C312D9DA388E7B132EC2AB28B780087B807C10310E47C69B128B3FB23",
+      "directory": "recovery/g108-dashboard-restored-start",
+      "file_count": 1391,
+      "prior_pids": [
+        33924,
+        15416,
+        32352,
+        36408
+      ],
+      "shell": {
+        "path": "C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe",
+        "sha256": "362A356CE7F0940EC74F73A8FC2C990A2CC24A38A11C90BBD8ECA947110AD139"
+      },
+      "node": {
+        "path": "C:/Program Files/nodejs/node.exe",
+        "sha256": "2FFE3ACC0458FDDE999F50D11809BBE7C9B7EF204DCF17094E325D26ACE101D8"
+      },
+      "service": {
+        "path": "ops/ro-stack/dashboard-service.ps1",
+        "sha256": "DC63578870F8B3245AC1A3FC1DB9D38C2EF30FE7912FE212676EF80F5F7A34B3"
+      }
+    },
+    "continuation": {
+      "directory": "recovery/g108-dashboard-restored-start-2",
+      "parent_shell": {
+        "path": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+        "sha256": "529EE9D30EEF7E331B24E66D68205AB4554B6EB3487193D53ED3A840CA7DDE5D"
+      },
+      "prior_pids": [
+        30288,
+        10580,
+        32844
+      ],
+      "history": {
+        "recovery/g108-dashboard-restored-start/admission.json": "02C328BB096DC9F18D17675A08710517D9CED326B05B30C7A9350D34073A1EFE",
+        "recovery/g108-dashboard-restored-start/attempt.json": "022A221F1403A1E762025E980FC20BD12145A1FC26B91B4C44C9EF7FF64F8802",
+        "recovery/g108-dashboard-restored-start/failure.json": "D7F3094350498B775536E6542C89BA3BA572E68DDD67E371C89437E5CC21885E"
+      },
+      "run_root": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/420cb324-0504-434f-a77a-1dd27c19b5f6",
+      "run_files": {
+        "descriptor.json": "50A1DDA404E739502CB3FC5962E18AC921BC59D1A565B6EFCB88CB294CBF1FC7",
+        "result.json": "8F2ABEB9D27E0DF0E850011B859B23F3ADFE9D2E7BBEE7C582F39C47FA2798A8"
+      }
+    },
+    "reconciliation": {
+      "directory": "recovery/g108-dashboard-live-reconciliation-2",
+      "history": {
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/admission.json": "BAE3CB587C7A05ED69ABE694ABB510C68D5A16F12F647400656635AF424775AB",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/attempt.json": "0260FE73B1820D204D24F07BC6C788CF3D46F786E81DF935EB1EB3C1849BC6EA",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/launch-claim.json": "35C37F733F9CFB7C02E756E5607516ED9571262BABE5F80D0DBA18B1DCAF9BEC",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/failure.json": "483A3EE8BEFF6163399A82C509DE2542AEB068DA143A0E00604E751DDA1F25DA",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.request.json": "9834CD9EC507A0C7484305DE16B5DD6A95989F3B16BDAD51554B393B66DF3D8F",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.failed.json": "B0D512BB85E8C951D1DFF04576765753DCE387EECA70804EB5CFF136FACFAE9D",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.failure.json": "7315B945EE6C8697976D447A211D7582F01F8E940D7E0E43E562972042899549",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.started.json": "A22F01E2CDE18FBD80BE74FF07A2B8E8018B7800B9396CFA6DADD8352284F57C",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.done.json": "D1DD908BBA027C629161BFE413C8058C377F6B6AF4100775F3450C5448B0AB0D",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-live-reconciliation/admission.json": "88D5FAB51ACA0DBA698B58A642F6A81E3FD8EE651EC83F30440FDB64D329A806",
+        ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-live-reconciliation/failure.json": "FA8FAC9D1B795474135A8066DF24A7F6C356C36BEDCE30090F86346C6EBB7DCD"
+      },
+      "external": [
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1d1bd9ca-07f5-4a6c-88fd-359528d7585f/result.json",
+          "sha256": "2B6BE292DE1F9149B7131BE10D25848C1191885519ADF0D39524A8A671370886"
+        },
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1d1bd9ca-07f5-4a6c-88fd-359528d7585f/descriptor.json",
+          "sha256": "9393A92FA02F379ED395303E2EA3ADB9321C1B80CBAF3FED86F8D34A70CCA6B9"
+        },
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1d1bd9ca-07f5-4a6c-88fd-359528d7585f/claim.json",
+          "sha256": "7FF082FBBEA14C5474BFF87C54BD976E1C45E3FD9F1F12A2E109C82AB6814A70"
+        },
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1d1bd9ca-07f5-4a6c-88fd-359528d7585f/child.json",
+          "sha256": "EC2CDEF171E620F36E81E37668032E4DF63697DF4A422DC33B15C3E924E39603"
+        },
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1daced09-83c5-4989-ac93-d4230457e5de/claim.json",
+          "sha256": "0D26C7C84ADF7B370CD5BBEEC7772AB70E6681D349795FAF564042AF7CF52441"
+        },
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1daced09-83c5-4989-ac93-d4230457e5de/child.json",
+          "sha256": "6249A4F6605E6BF348C7675BFC9DBBC0AD01FF240E4B7A68BD5BEBADE523A230"
+        },
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1daced09-83c5-4989-ac93-d4230457e5de/descriptor.json",
+          "sha256": "7539B6DF14CF607C9FC45BF12EC303EDCFB2608151DABE13EFAE4AEE1E39F8DC"
+        },
+        {
+          "path": "C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g108-job-change/hardening/g108-independent-resume-20261005/1daced09-83c5-4989-ac93-d4230457e5de/result.json",
+          "sha256": "A653790DE0FA8B86F5151FFF176F4E6BA38CC6CC86F9C46DFA7C518BA5401D9E"
+        }
+      ],
+      "source_admission": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/admission.json",
+      "failure": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/failure.json",
+      "request": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.request.json",
+      "launcher": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.started.json",
+      "done": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-restored-start-2/caller-job-4f544e9751454bc0b13a0f5374048bbd.service.out.log.0b3688e1afc24b139f5f8692e69a35ce.done.json",
+      "caller_token": "4f544e9751454bc0b13a0f5374048bbd",
+      "prior_pids": [
+        22144,
+        8716,
+        20352,
+        29684,
+        22524,
+        4224
+      ],
+      "state_sha256": "91862D75E45096543631ACD18320BA680E3F744482AA44A49B7D7AB7843F0B07",
+      "windows_sid": "S-1-5-21-220817471-3995599019-1496438077-500",
+      "session_id": 1,
+      "generation": {
+        "pid": 37920,
+        "started_at": "2026-10-05T17:16:15.9636551Z",
+        "executable_path": "C:\\Program Files\\nodejs\\node.exe",
+        "executable_sha256": "2FFE3ACC0458FDDE999F50D11809BBE7C9B7EF204DCF17094E325D26ACE101D8",
+        "parent_pid": 29684,
+        "account": "WIN-ROC1OKI84D9\\Administrator",
+        "in_any_job": true
+      },
+      "prior_generations": [
+        {
+          "pid": 22144,
+          "started_at": "2026-10-05T16:53:55.3495920Z",
+          "executable_path": "C:\\Program Files\\nodejs\\node.exe",
+          "role": "runner"
+        },
+        {
+          "pid": 8716,
+          "started_at": "2026-10-05T16:54:10.7105550Z",
+          "executable_path": "C:\\Program Files\\nodejs\\node.exe",
+          "role": "executor"
+        },
+        {
+          "pid": 22524,
+          "started_at": "2026-10-05T17:47:00.1047170Z",
+          "executable_path": "C:\\Program Files\\nodejs\\node.exe",
+          "role": "runner"
+        },
+        {
+          "pid": 4224,
+          "started_at": "2026-10-05T17:47:14.9163530Z",
+          "executable_path": "C:\\Program Files\\nodejs\\node.exe",
+          "role": "executor"
+        },
+        {
+          "pid": 20352,
+          "started_at": "2026-10-05T17:16:14.7096724Z",
+          "executable_path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "role": "launch-worker"
+        },
+        {
+          "pid": 29684,
+          "started_at": "2026-10-05T17:16:15.4334802Z",
+          "executable_path": "C:\\Users\\Administrator\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+          "role": "launch-child"
+        }
+      ],
+      "previous_reconciliation_failure": ".local/ro-stack/krm-transactions/G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2/recovery/g108-dashboard-live-reconciliation/failure.json"
+    },
+    "closure": {
+      "parent": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
+      "preserved": "payload/assets.superseded-g108-2",
+      "attempt": "recovery/g108-assets-restored-attempt.json",
+      "qualified": "recovery/g108-dashboard-live-reconciliation-2/result.json",
+      "qualified_sha256": "04E2FE7D409D7AA1F2A53EA8DBA61D4812477B5D3A67B1E5647C027BCCC801FF",
+      "admission": "recovery/g108-dashboard-live-reconciliation-2/admission.json",
+      "admission_sha256": "74FA8434B477662090E57313EDA8EAFEC8DA965E86AD80AD71BE3B18C3747644",
+      "prior_attempt_sha256": "A1F74D5EB8A8B4CCF278B5A6C17606C00BB49CF9A5780D375D4818FCA0A299D4",
+      "human_visual_authorization": "PC_G108_OVERNIGHT_VISUAL_DEFERRAL_20261006"
     }
   }
 }
