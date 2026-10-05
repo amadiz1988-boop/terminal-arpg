@@ -166,17 +166,32 @@ reconcile／finalize／rollback。來源交件後等待 PC certification 與 ado
 
 ## 已知失敗提前攔截 2026-10-05
 
-這一段只記錄 G104 自己的 source branch。G108 v7 不需要等待，也尚未採用這裡的修改。
+本節只記錄 G104 source branch 的既有結果。後續暫時不用這支工具部署，也不把本分支自動 promotion 或 adopt。G108 由原 owner 續作，不等這份文件。
 
-POLICY_ACTIVE：docs/project-control/deployment-scope-stop-rules.md，checkpoint 0dad92a4b6222bea75f22cce5cb0ead2eac8a008。該 commit 目前不是本分支祖先。
-SOURCE_VERIFIED：本分支已改既有 precheck 與 binding validator。尚未移動 canonical refs。
-AFFECTED_TEST_PASS：cheap readiness 5 項，0 失敗。
-LIVE_VERIFIED：NO。
+既有程式、checkpoints、failed logs、測試成果保留為 reference。本輪不刪、不重跑、不改 runtime。
 
-缺檔。稀疏副本在耗時 admission 之後才發現 docs/project-control/production-capabilities.json 不存在。控制放在 precheckKrmRelease 進入 admission 之前，檢查該檔與既有 21 個直接 helper 的 exact path。缺少時錯誤帶 path、expected=present、actual=absent，web adapter 呼叫數為 0，不建立 lease。證據是 ops/ro-stack/tests/test-krm-cheap-readiness.mjs。正式 tooling root 的 live admission 尚未執行。
+POLICY_POINTER = docs/project-control/deployment-scope-stop-rules.md @ 0dad92a4b6222bea75f22cce5cb0ead2eac8a008
+該 commit 不是本分支祖先，政策檔不在 HEAD。
+既有 cheap readiness 紀錄仍是 d4a4291c 的 5 項通過、0 失敗。本輪未重跑。
+LIVE_VERIFIED = NO
+CANONICAL_REFS_MOVED = NO
 
-SHA 文字與數量。contract 與 release 的 private manifest 與 package SHA 以前用大小寫折疊比較，後段 assertBundleRelease 與 inventory 使用逐字比較。控制改在既有 bindKrmSealInputs：兩組 private SHA 與 inventory SHA 必須逐字相同，inventory 數量不同時回報 field、expected、actual。不改舊 receipt，也不把新輸入的雜湊改成另一種大小寫。證據是 ops/ro-stack/tests/test-krm-seal-binding.mjs 的三則 cheap readiness。兩組不同且合法的 release 由同一個 precheckKrmRelease 各接續一次，production_touched=false。
+0dad92a4 已有的條款只留 pointer。給 PC 整合 canonical 的只有表內標明的兩列。
 
-沿用 G108 既有修正、本批不重做：歷史 alias、product、test、metadata root、退休素材、D9、EOL。對應中央紀錄的 8C2B、1295、35DE 與 V6、V6B receipt。這些項目在 U 沒有第二套 release 入口。
+| 原因 | 早期預防 | owner | evidence | 實作狀態 |
+| --- | --- | --- | --- | --- |
+| 稀疏副本缺追蹤檔 | 沿用 0dad92a4「稀疏工具副本缺少已追蹤依賴」。admission 前查 exact path。 | G104 precheck | d4a4291c。ops/ro-stack/krm-release-precheck.mjs。ops/ro-stack/tests/test-krm-cheap-readiness.mjs 缺檔案例，含 docs/project-control/production-capabilities.json 與 ops/ro-stack/dashboard-caller-job.ps1。錯誤含 path、expected=present、actual=absent。web 呼叫數 0。該案例有 finally。 | SOURCE_COMPONENT。正式 tooling root 的 live admission 未做。可重用既有 precheck。禁止為同一缺檔再掃全樹。 |
+| private SHA 大小寫與 inventory 數量 | 沿用 0dad92a4「相同 SHA 的大小寫造成跨檔 binding 失敗」。bindKrmSealInputs 在 scan 或 copy 前逐字比對。 | G104 binding | d4a4291c。ops/ro-stack/krm-release-identity.mjs。ops/ro-stack/tests/test-krm-seal-binding.mjs 三則 cheap readiness。adapter 呼叫為空，output 不存在。 | SOURCE_COMPONENT。舊 receipt 保留。可重用這三則。禁止把下欄 manifest 變體當成第二份 bound release。 |
+| 兩個 manifest 路徑被記成兩份 bound release | 給 PC 整合。共享 historical KRM、只改 manifest path 或 row、沒有獨立 contract binding 的紀錄，名稱用 TWO_MANIFEST_VARIANTS。 | G104 測試紀錄 | test-krm-cheap-readiness.mjs 的 once('alpha') 與 once('beta')。標題仍寫 two distinct releases。兩次都呼叫 precheckKrmRelease，production_touched 為 false。輸入是同一個 KRM，檔列是 isolated/alpha.txt 與 isolated/beta.txt，SHA 同為 ab 重複 32 次。 | 補測已收回，測試未改。兩份 bound release 未證明。禁止把這筆既有 PASS 重寫成兩份 release 證明。 |
+| product、test、metadata producer 混用 | 沿用 0dad92a4「產品版本、測試版本與 metadata producer 衝突」。 | 既有發布契約 | 中央 8C2B、1295、35DE、V6、V6B。本提前攔截未改這組 source。 | 本窗未重讀 receipt bytes。U 沒有第二套 release 入口。禁止本批重做。 |
+| 退休素材語意 | 沿用 0dad92a4「舊增量數字與退休素材語意不一致」。 | 既有 retirement owner | 04a94d77、9d253c71。中央代號同上。 | 本提前攔截未再改，測試未重跑。可作 reference。禁止另寫同義退休規則。 |
+| 歷史 alias 多路徑展開 | 沿用 0dad92a4「前代封存多路徑展開」與停止線 2。 | 既有 rollover 與 abort | 329b724b ops/ro-stack/krm-rollover.mjs。ed6585bd ops/ro-stack/krm-abort.mjs。 | 本提前攔截未再改。worktree 的 rollover 與 HEAD blob 57a55c726144843b4360fd144019195fbe7243c2 相同，不納入本次 checkpoint。禁止再展開祖先來補這條。 |
+| EOL 與實體 hash 混用 | 沿用 0dad92a4「EOL 與實體 hash 混用」。 | 既有 materialization 紀錄 | 本文件「Materialization 與增量證據」。中央代號同上。 | 本提前攔截未再改。禁止為 EOL 另做同義報告。 |
+| D9 保留 | 0dad92a4 沒有名為 D9 的條款。沒有核對過的操作正文，本文件不新寫。 | 中央紀錄 | 既有中央代號 8C2B、1295、35DE、V6、V6B。 | 本分支沒有 D9 專規。不交給 PC 當新條款。禁止為補 D9 正文重開查核。 |
+| 末端只剩籠統錯誤 | 沿用 0dad92a4「長流程末端才顯示籠統錯誤」。 | 各 gate owner | 缺檔 gate 的 path、expected、actual，見 cheap readiness 缺檔案例。 | 只證明缺檔這一 gate。其餘長流程的第一錯誤保存未證明。禁止把這一筆寫成全流程已實作。 |
+| once() 成功後才刪暫存 | 沿用本文件「量測、驗收及交件」既有句：新增 fixture 以 finally 清 own temp。0dad92a4 不另複製這句。 | 測試作者 | once() 在 await 之後才 rmSync。缺檔案例已有 finally。 | once() 失敗路徑的清理未落實。本輪不改測試。禁止為這條開新測試批次。 |
+| 真 entry 漏傳本批 contract，落到 historical empty overlay | 給 PC 整合。真 entry 明傳本批 contract。legacy default 只用於 legacy flow。 | G108 本批 owner | G108 worker 回報：bundle effectivePredecessor 漏傳 bound KRM，誤用 historical empty overlay。 | 本窗未查 G108 source，未重做修正。G108 不等這份文件。禁止把這條改成 G104 部署前置。 |
 
-Session runner checkpoint 分開：689fd53ef0377309fe5f82776c362dcfe6fc801f。它只讓四個 PowerShell 子程序去掉繼承的 PSModulePath，不屬於這份提前攔截。
+可重用：d4a4291c 的缺檔與 SHA 文字檢查；04a94d77、9d253c71、329b724b、ed6585bd 作 reference。
+禁重複：不重跑已記錄的 cheap readiness；不重做上表已有的歷史修正；不恢復已收回的 bound-release 補測；不部署、不 adopt 本分支。
+Session runner 689fd53ef0377309fe5f82776c362dcfe6fc801f 只拿掉四個 PowerShell 子程序繼承的 PSModulePath，不屬於這份提前攔截。
