@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 使用者選定版與中控部署安排
+
+使用者已表示「先用這個版本」，選定 implementation `fb4b515d88cd4e8f476d6c21ebacd69ba3ecab25` 的十五秒拉霸與 650 Hz WAV。詳細交付、六檔私有素材 hash、測試分層、G104/Native/來源准入待核對項、分階段部署與回復安排見 `docs/project-control/g8l106-selected-release-handoff-20261006.md`。
+候選分支 remote 未見；Production receipt、current G104 admission 與正式素材准入未在本輪核對。報告供 PC 排程，沒有發布、部署、租約或其他 owner 修改，Parent 仍未完成。以下保留前輪試聽歷程，最新選定狀態以上述報告為準。
+
 ## 2026-10-06 G8L-106 BBOnline 卡片合成聲光預覽
 
 最新試聽：使用者指定 EFF32-high-kept-650Hz.wav，已接入本機 Demo；原 MP3 保留，EFF33 與節奏維持。Browser 確認 WAV 播放、無音訊錯誤、14998 ms 定格並完成大圖展示；effects 6 項重跑通過。尚待使用者聽感確認，未部署。
