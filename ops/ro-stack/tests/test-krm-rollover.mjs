@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
-import {inspectAppliedRolloverHistory} from '../krm-rollover-admission.mjs';
+import {sealPredecessorObjects,verifyBundle,copyVerified,verifyKrmHubConfigMode} from '../krm-release-bundle.mjs';
+import {inspectAppliedRolloverHistory,prepareRolloverConfig,rolloverRollback} from '../krm-rollover-admission.mjs';
 import {BUNDLE_V2} from '../krm-executor-contract.mjs';
 import { spawnSync } from 'node:child_process';
 import { executeKrm,executorGate } from '../krm-release-executor.mjs';
 import { rolloverFixture,fixture as regularFixture } from './krm-executor-fixture.mjs';
-import { at,read,hash,writeNew,atomic,STATE,verifyKrmFinalReceipt,reference } from '../krm-executor-contract.mjs';
+import { at,read,hash,writeNew,atomic,STATE,verifyKrmFinalReceipt,reference,phaseRows,adoptsStage,configPreimages,verifyAdoption,assertFiles } from '../krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
-import { KRM } from '../krm-release-identity.mjs';
+import { KRM,krmDigest } from '../krm-release-identity.mjs';
+import { manifestDigest } from '../web-complete-manifest.mjs';
+import {setup as hubSetup} from './test-krm-hub-package.mjs';
 
 
 function ownFixture(t,f) {
@@ -47,6 +49,191 @@ async function withPredecessorSql(fn) {
   const current=KRM.sql;KRM.sql=current.slice(0,3);
   try{return await fn();}finally{KRM.sql=current;}
 }
+
+// Tiny synthetic Hub bytes and real KRM entries. No live services, SQL, Git
+// candidate copies or protected configuration participate in these fixtures.
+async function launcherFixture(t,{update=true}={}) {
+  const originalSpec=structuredClone(KRM.rollover);
+  const f=await fixture(t),h=hubSetup(t),b=f.successorBundle,dir=f.successorRoot;
+  t.after(()=>{KRM.rollover=originalSpec;
+    assert.equal(fs.existsSync(f.base),false);assert.equal(fs.existsSync(path.dirname(h.root)),false);
+    console.log(JSON.stringify({fixture_cleanup:'PASS',executor:f.base,hub:path.dirname(h.root)}));});
+  const launcher=b.files.find(r=>r.path===h.launcher);
+  f.put(h.root,h.launcher,fs.readFileSync(at(f.root,h.launcher)));
+  f.put(h.sourceRoot,h.launcher,fs.readFileSync(at(dir,launcher.source)));
+  h.manifest.files[0].sha256=launcher.sha256;h.manifest.files[0].production_preimage_sha256=launcher.preimage_sha256;
+  KRM.rollover.config.launcher_sha256=launcher.sha256;delete KRM.rollover.native_mode;
+  f.put(f.root,h.configPath,h.config);
+  for(const r of h.packageSpec.targets)if(r.preimage_sha256!==null)
+    f.put(f.root,r.path,fs.readFileSync(at(h.root,r.path)));
+  const applied=prepareRolloverConfig(h.root,h.sourceRoot,h.manifest,{});
+  b.config=applied.rows;b.config_mode='APPLY';b.config_identity_sha256=krmDigest(JSON.stringify(b.config));
+  for(const p of applied.payloads)f.put(dir,p.source,p.bytes);
+  b.hub_package={schema_version:'krm-hub-package-seal-v1',manifest:{path:'hub-package/manifest.json',
+    sha256:h.packageSpec.manifest_sha256},files:read(at(h.packageRoot,'manifest.json')).files.map(r=>{
+      const destination='hub-package/'+r.path;copyVerified(at(h.packageRoot,r.path),at(dir,destination),r.sha256);
+      return {path:destination,sha256:r.sha256};})};
+  copyVerified(at(h.packageRoot,'manifest.json'),at(dir,b.hub_package.manifest.path),b.hub_package.manifest.sha256);
+  b.rollback.config_preimages=b.config.map(r=>({path:r.path,sha256:r.preimage_sha256,
+    action:r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'}));
+  const proof=read(at(dir,'preflight.json'));proof.rollback_plan=b.rollback;
+  atomic(at(dir,'preflight.json'),proof);b.preflight=reference(dir,at(dir,'preflight.json'));f.reseal();
+  // Use the nearest legal legacy applied precursor, not an unrelated second
+  // generation of flat alias materialization. The new candidate is flat v2.
+  assert.equal(b.schema_version,'krm-admitted-bundle-v1');verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+  await executeKrm({...f.opts,action:'rollover'});
+  const previousOpts={...f.opts},previousTx=tx(f),previous=read(at(previousTx,'bundle/bundle.json')),
+    journal=read(at(previousTx,'journal.json')),nextRoot=at(f.base,'config-successor');fs.mkdirSync(nextRoot);
+  const source=at(f.base,'config-source');fs.mkdirSync(source);
+  f.put(source,h.configPath,fs.readFileSync(at(f.root,h.configPath)));
+  f.put(source,h.launcher,update?'declared-next-launcher':fs.readFileSync(at(f.root,h.launcher)));
+  KRM.rollover={...KRM.rollover,config:{...KRM.rollover.config,mode:'ADOPT',
+    source_sha256:hash(at(source,h.configPath)),preimage_sha256:previous.config[0].sha256,
+    sha256:previous.config[0].sha256,launcher_sha256:hash(at(source,h.launcher))},
+    hub_package:{...KRM.rollover.hub_package,targets:KRM.rollover.hub_package.targets.map(r=>({...r,preimage_sha256:r.sha256}))},
+    predecessor:{transaction_id:previousOpts.transactionId,bundle_sha256:previousOpts.bundleSha256,
+      journal_sha256:hash(at(previousTx,'journal.json')),lease_id:journal.lease.lease_id,release:previous.release}};
+  const next=structuredClone(previous),m=read(at(previousTx,'bundle/manifest.json'));
+  next.sql_adoption_count=previous.sql.length;
+  delete next.config_launcher_update;
+  for(const row of [...next.native,...next.sql,...next.files]) {
+    let bytes=fs.readFileSync(at(previousTx,'bundle/'+row.source));
+    if(!next.sql.includes(row))row.preimage_sha256=hash(at(f.root,row.path));
+    if(row.path===h.launcher){bytes=fs.readFileSync(at(source,h.launcher));row.sha256=hash(at(source,h.launcher));}
+    f.put(nextRoot,row.source,bytes);
+  }
+  m.candidate_root=source;m.files=next.files.map(r=>({path:r.path,relative_path:r.path,source_class:r.source_class,
+    sha256:r.sha256,candidate_sha256:r.sha256,size:fs.statSync(at(nextRoot,r.source)).size,
+    production_preimage:'PRESENT',production_preimage_sha256:r.preimage_sha256}));
+  m.total_payload_bytes=m.files.reduce((n,r)=>n+r.size,0);m.manifest_digest=manifestDigest(m);
+  const config=prepareRolloverConfig(f.root,source,m,{bundle:previous});
+  next.config=config.rows;next.config_mode='ADOPT';next.config_identity_sha256=krmDigest(JSON.stringify(config.rows));
+  if(config.launcher_update)next.config_launcher_update=config.launcher_update;
+  for(const p of config.payloads)f.put(nextRoot,p.source,p.bytes);
+  for(const r of [next.hub_package.manifest,...next.hub_package.files])
+    copyVerified(at(previousTx,'bundle/'+r.path),at(nextRoot,r.path),r.sha256);
+  const p={transaction_id:previousOpts.transactionId,bundle_sha256:previousOpts.bundleSha256,
+    journal:reference(f.root,at(previousTx,'journal.json')),lease:reference(f.root,at(f.root,KRM_LEASE)),
+    pending:reference(f.root,at(f.root,KRM_PENDING)),state:reference(f.root,at(f.root,STATE)),
+    history:[reference(f.root,at(previousTx,'bundle/bundle.json')),
+      ...inspectAppliedRolloverHistory(f.root,previous,journal,journal.lease,previousOpts.bundleSha256,
+        previousOpts.transactionId,{testMode:true})]};
+  Object.assign(next,{schema_version:BUNDLE_V2},sealPredecessorObjects({productionRoot:f.root,output:nextRoot,predecessor:p,testMode:true}));
+  next.rollback=rolloverRollback({bundle:previous,predecessor:p},m,config,KRM,f.root);
+  writeNew(at(nextRoot,'manifest.json'),m);next.manifest=reference(nextRoot,at(nextRoot,'manifest.json'));
+  writeNew(at(nextRoot,'baseline.json'),read(at(f.root,STATE)));next.baseline=reference(nextRoot,at(nextRoot,'baseline.json'));
+  next.baseline_sha256=next.baseline.sha256;
+  const admission={...proof,predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback};
+  writeNew(at(nextRoot,'preflight.json'),admission);next.preflight=reference(nextRoot,at(nextRoot,'preflight.json'));
+  Object.assign(f.opts,{transactionId:update?'isolated-launcher-update':'isolated-config-adopt',bundleFile:at(nextRoot,'bundle.json')});
+  const reseal=()=>{atomic(f.opts.bundleFile,next);f.opts.bundleSha256=hash(f.opts.bundleFile);};reseal();
+  verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+  const anchors=[p.journal,...p.history].map(r=>({path:r.path,sha256:r.sha256}));
+  return {f,h,next,nextRoot,previous,previousTx,config,m,source,reseal,anchors};
+}
+
+test('G104 launcher group 1: historical ADOPT real entry reuse and old schema',async t=>{
+    const x=await launcherFixture(t,{update:false}),{f,next,previous}=x;
+    assert.equal(previous.schema_version,'krm-admitted-bundle-v1');
+    await t.test('legacy bundle reader',()=>{
+      const legacy={...next,schema_version:'krm-admitted-bundle-v1'};delete legacy.predecessor_evidence;
+      const file=at(x.nextRoot,'legacy-reader-bundle.json');writeNew(file,legacy);
+      assert.equal(verifyBundle(file,hash(file),f.root,true).bundle.schema_version,'krm-admitted-bundle-v1');
+    });
+    assert.deepEqual(next.config,previous.config);assert.equal(next.config_launcher_update,undefined);
+    assert.equal(adoptsStage(next,'config'),true);
+    const writes=[];assert.equal((await executeKrm({...f.opts,action:'rollover',
+      afterDurable:async p=>{if(p.startsWith('config:file:'))writes.push(p);}})).result,'APPLIED_AWAITING_ACCEPTANCE');
+    assert.deepEqual(writes,[]);
+    const j=read(at(tx(f),'journal.json')),receipt=read(at(f.root,j.stages.config.path));
+    assert.equal(receipt.actual.reused_from.transaction_id,next.predecessor.transaction_id);
+    assert.ok(verifyAdoption(next,x.nextRoot,'config',receipt.actual));
+    const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+    assert.equal(verifyKrmFinalReceipt(read(at(f.root,done.receipt.path)),f.root),true);
+});
+
+test('G104 launcher group 2: owned launcher apply and exact reverse preserve nine rows',async t=>{
+  const x=await launcherFixture(t),{f,next,previous}=x,before=previous.config.map(r=>({path:r.path,sha256:hash(at(f.root,r.path)),
+    stat:fs.statSync(at(f.root,r.path))})),writes=[];
+  assert.equal(adoptsStage(next,'config'),false);assert.notEqual(next.config_identity_sha256,previous.config_identity_sha256);
+  assert.deepEqual(configPreimages(next).map(r=>r.preimage_sha256),previous.config.map(r=>r.sha256));
+  assert.equal(phaseRows(next,'web').some(r=>r.path===x.h.launcher),false);
+  assert.equal(phaseRows(next,'assets').some(r=>next.config.some(c=>c.path===r.path)),false);
+  assert.equal((await executeKrm({...f.opts,action:'rollover',afterDurable:async p=>{
+    if(p.startsWith('config:file:'))writes.push(p);}})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.deepEqual(writes,['config:file:1']);
+  const j=read(at(tx(f),'journal.json')),configReceipt=read(at(f.root,j.stages.config.path));
+  assert.equal(configReceipt.actual.reused_from,undefined);assert.equal(configReceipt.actual.files.length,10);
+  for(const [i,r]of before.entries())if(i!==1){
+    assert.equal(hash(at(f.root,r.path)),r.sha256);const stat=fs.statSync(at(f.root,r.path));
+    assert.equal(stat.ino,r.stat.ino);assert.equal(stat.mtimeMs,r.stat.mtimeMs);
+  }
+  const webReceipt=read(at(f.root,read(at(f.root,j.stages.web.path)).actual.receipt.path));
+  assert.deepEqual(webReceipt.files.map(r=>r.path),phaseRows(next,'web').map(r=>r.path));
+  const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  assert.equal(verifyKrmFinalReceipt(read(at(f.root,done.receipt.path)),f.root),true);
+  // Fixture-only reverse consumes the real ten-row rollback contract and exact
+  // owned backup bytes through copyVerified. This is not a live abort claim.
+  const rollback=read(at(f.root,j.rollback.path));
+  for(const [i,r]of rollback.config_preimages.entries()){
+    assert.equal(r.sha256,previous.config[i].sha256);assert.equal(r.action,'RESTORE_PREIMAGE');
+    assert.equal(hash(at(f.root,r.backup_path)).toUpperCase(),r.sha256.toUpperCase());
+    assert.equal(hash(at(f.root,r.path)).toUpperCase(),next.config[i].sha256.toUpperCase());
+    copyVerified(at(f.root,r.backup_path),at(f.root,r.path)+'.fixture-reverse',r.sha256);
+    fs.renameSync(at(f.root,r.path)+'.fixture-reverse',at(f.root,r.path));
+  }
+  assertFiles(f.root,previous.config);
+  for(const a of x.anchors)assert.equal(hash(at(f.root,a.path)),a.sha256);
+});
+
+test('G104 launcher group 3: exact entry negatives and Hub reapply collision',async t=>{
+  const x=await launcherFixture(t),{f,next,previous}=x,original=structuredClone(next),cases=[
+    ['wrong before',b=>{b.config[1].preimage_sha256='0'.repeat(64);}],
+    ['wrong next',b=>{b.config[1].sha256='0'.repeat(64);b.config_launcher_update.sha256=b.config[1].sha256;}],
+    ['stack change',b=>{b.config[0].sha256='0'.repeat(64);}],
+    ['Hub change',b=>{b.config[2].sha256='0'.repeat(64);}],
+    ['extra row field',b=>{b.config[2].unexpected=true;}],
+    ['extra declaration',b=>{b.config_launcher_update.unexpected=true;}],
+    ['reorder',b=>{[b.config[2],b.config[3]]=[b.config[3],b.config[2]];}],
+    ['missing row',b=>{b.config.pop();}],
+    ['duplicate row',b=>{b.config[3]={...b.config[2]};}],
+    ['case collision',b=>{b.config[3].path=b.config[2].path.toUpperCase();}],
+    ['undeclared update',b=>{delete b.config_launcher_update;}],
+    ['null declaration',b=>{b.config_launcher_update=null;}],
+    ['Native ADOPT update',b=>{b.native_mode='ADOPT';}],
+  ];
+  for(const [name,change]of cases)await t.test(name,()=>{
+    Object.assign(next,structuredClone(original));change(next);next.config_identity_sha256=krmDigest(JSON.stringify(next.config));x.reseal();
+    assert.throws(()=>verifyKrmHubConfigMode(next,previous),/KRM_HUB_CONFIG_APPLY_REQUIRED/);
+    assert.throws(()=>verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true),/KRM_CONFIG_ADOPTION_CHANGED/);
+    for(const k of Object.keys(next))delete next[k];Object.assign(next,structuredClone(original));x.reseal();
+  });
+  await t.test('manifest before, manifest next and genuine regular preimage',()=>{
+    for(const field of ['production_preimage_sha256','sha256']){
+      const manifest=structuredClone(x.m);manifest.files.find(r=>r.path===x.h.launcher)[field]='0'.repeat(64);
+      assert.throws(()=>prepareRolloverConfig(f.root,x.source,manifest,{bundle:previous}),/KRM_CONFIG_ADOPTION_CHANGED/);
+    }
+    const launcher=at(f.root,x.h.launcher),bytes=fs.readFileSync(launcher);fs.writeFileSync(launcher,'wrong-current');
+    assert.throws(()=>prepareRolloverConfig(f.root,x.source,x.m,{bundle:previous}));fs.writeFileSync(launcher,bytes);
+    fs.renameSync(launcher,launcher+'.saved');fs.mkdirSync(launcher);
+    assert.throws(()=>prepareRolloverConfig(f.root,x.source,x.m,{bundle:previous}));
+    fs.rmdirSync(launcher);fs.renameSync(launcher+'.saved',launcher);
+  });
+  await t.test('forged reused_from',()=>assert.throws(()=>verifyAdoption(next,x.nextRoot,'config',
+    {reused_from:{transaction_id:next.predecessor.transaction_id,bundle_sha256:next.predecessor.bundle_sha256}}),/KRM_ADOPTED_CONFIG_CHANGED/));
+  await t.test('Hub APPLY cannot replay already applied allowlists',()=>{
+    KRM.rollover.config.mode='APPLY';KRM.rollover.config.preimage_sha256=previous.config[0].sha256;
+    try{
+      assert.throws(()=>prepareRolloverConfig(f.root,x.source,x.m,{bundle:previous}),/KRM_HUB_MAP_CACHE_COLLISION/);
+      // Keep pre-Hub synthetic targets to reach the original allowlist seam.
+      const bytes=fs.readFileSync(at(f.root,x.h.configPath));
+      f.put(x.h.root,x.h.configPath,bytes);f.put(x.h.sourceRoot,x.h.configPath,bytes);
+      assert.throws(()=>prepareRolloverConfig(x.h.root,x.h.sourceRoot,x.m,{bundle:previous}),/KRM_HUB_ALLOWLIST_COLLISION/);
+    }finally{KRM.rollover.config.mode='ADOPT';}
+  });
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  for(const a of x.anchors)assert.equal(hash(at(f.root,a.path)),a.sha256);
+});
 
 test('rollover preserves predecessor and lease, adopts SQL/assets, config precedes native and finalizes',async t=>{
   const f=await fixture(t),base=f.opts.adapterFactory,seen=[];

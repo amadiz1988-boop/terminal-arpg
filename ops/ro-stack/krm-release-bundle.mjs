@@ -8,7 +8,7 @@ import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
-  assertCompositeState } from './krm-executor-contract.mjs';
+  assertCompositeState,adoptedConfigMatches,configPreimages } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
   verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile} from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows } from './krm-rollover-admission.mjs';
@@ -151,8 +151,7 @@ export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm) {
   const hub=KRM.rollover?.hub_package;
   check(!hub || bundle.config_mode==='APPLY' ||
     bundle.config_mode==='ADOPT' && KRM.rollover?.config?.mode==='ADOPT' &&
-    equal(bundle.config,previous.config) &&
-    sameHash(bundle.config_identity_sha256,previous.config_identity_sha256),
+    adoptedConfigMatches(bundle,previous,KRM),
   'KRM_HUB_CONFIG_APPLY_REQUIRED');
   return true;
 }
@@ -226,6 +225,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     const p=proof.predecessor;
     const sealed=sealPredecessorObjects({productionRoot,output,predecessor:p,testMode});
     recovery={...sealed,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
+      ...(config.launcher_update?{config_launcher_update:config.launcher_update}:{}),
       ...(hubPackage?{hub_package:hubPackage}:{}),
       sql_adoption_count:previous.sql.length,...(config.mode?{config_mode:config.mode}:{}),
       ...(KRM.rollover?.native_mode==='ADOPT'?{native_mode:'ADOPT'}:{})};
@@ -357,8 +357,8 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       check(sameHash(b.asset_component.previous.sha256,previousManifest.asset_manifest_sha256),'KRM_ASSET_PREDECESSOR_COMPONENT_CHANGED');
     } else check(!b.asset_component,'KRM_UNEXPECTED_ASSET_COMPONENT');
     check(!b.config_mode || ['ADOPT','APPLY'].includes(b.config_mode),'KRM_CONFIG_MODE_INVALID');
-    if(b.config_mode==='ADOPT')check(equal(b.config,old.config) &&
-      sameHash(b.config_identity_sha256,old.config_identity_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
+    check(b.config_launcher_update===undefined || b.config_mode==='ADOPT','KRM_CONFIG_ADOPTION_CHANGED');
+    if(b.config_mode==='ADOPT')check(adoptedConfigMatches(b,old,KRM),'KRM_CONFIG_ADOPTION_CHANGED');
     check((testMode || KRM.rollover?.native_mode!=='ADOPT' || b.native_mode==='ADOPT') &&
       (!b.native_mode || b.native_mode==='ADOPT' && (testMode || KRM.rollover?.native_mode==='ADOPT')),
       'KRM_NATIVE_MODE_INVALID');
@@ -386,7 +386,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
         'KRM_CONFIG_NOT_ADMITTED');
     }
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
-    b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode,'KRM_CONFIG_WITHOUT_ROLLOVER');
+    b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode && b.config_launcher_update===undefined,'KRM_CONFIG_WITHOUT_ROLLOVER');
   let webRecoveryTooling=null,s16RecoveryTooling=null;
   if(!testMode) {
     const webAmended=sha256.toUpperCase()===WEB_RECOVERY_BUNDLE &&
@@ -443,14 +443,14 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     check(rollback && (r.preimage_sha256===null?rollback.sha256===null:sameHash(rollback.sha256,r.preimage_sha256)),
       'KRM_PREIMAGE_BINDING_INVALID');
   }
-  for(const r of b.config||[]) {
+  for(const r of configPreimages(b)) {
     at(root,r.path);
     const duplicate=b.files.find(x=>x.path===r.path);
     check(!paths.has(r.path.toLowerCase()) || duplicate && r.path===KRM.rollover.config.launcher_path &&
-      sameHash(r.sha256,duplicate.sha256) && sameHash(b.config_mode==='ADOPT'?r.sha256:r.preimage_sha256,duplicate.preimage_sha256),'KRM_CONFIG_PAYLOAD_COLLISION');
+      sameHash(r.sha256,duplicate.sha256) && sameHash(r.preimage_sha256,duplicate.preimage_sha256),'KRM_CONFIG_PAYLOAD_COLLISION');
     paths.add(r.path.toLowerCase());
     const rollback=b.rollback.config_preimages?.find(x=>x.path===r.path);
-    const expected=b.config_mode==='ADOPT'?r.sha256:r.preimage_sha256;
+    const expected=r.preimage_sha256;
     check(rollback && (expected===null?rollback.sha256===null && rollback.action==='REMOVE_CREATED_PATH':
       sameHash(rollback.sha256,expected) && rollback.action==='RESTORE_PREIMAGE'),
       'KRM_CONFIG_ROLLBACK_UNBOUND');

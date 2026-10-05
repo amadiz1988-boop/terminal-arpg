@@ -3,7 +3,7 @@ import path from 'node:path';
 import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
-  webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS } from './krm-executor-contract.mjs';
+  webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
@@ -524,13 +524,21 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=hist
     const hub=KRM.rollover.hub_package,targets=hub?HUB_TARGETS:[];
     check(rows?.length===2+targets.length && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(rows))) &&
       rows[0].path===c.path && sameHash(rows[0].sha256,c.sha256) && sameHash(c.sha256,c.preimage_sha256) &&
-      rows[1].path===c.launcher_path && sameHash(rows[1].sha256,c.launcher_sha256) &&
+      rows[1].path===c.launcher_path && /^[A-Fa-f0-9]{64}$/.test(rows[1].sha256) &&
       launcher?.source_class==='GIT_SOURCE' && sameHash(launcher.sha256,c.launcher_sha256) &&
-      sameHash(launcher.production_preimage_sha256,c.launcher_sha256) &&
+      sameHash(launcher.production_preimage_sha256,rows[1].sha256) &&
       (!hub || equal(hub.targets?.map(x=>x.path),HUB_TARGETS) && rows.slice(2).every((r,i)=>
         r.path===HUB_TARGETS[i] && sameHash(r.sha256,hub.targets[i].sha256) &&
         sameHash(hub.targets[i].preimage_sha256,hub.targets[i].sha256))),'KRM_CONFIG_ADOPTION_CHANGED');
     assertFiles(root,rows);
+    check(fs.lstatSync(at(root,c.launcher_path)).isFile(),'KRM_CONFIG_ADOPTED_SOURCE_INVALID');
+    const update=!sameHash(rows[1].sha256,c.launcher_sha256),launcher_update=update?
+      {path:c.launcher_path,before_sha256:rows[1].sha256,sha256:c.launcher_sha256}:undefined;
+    check(!update || launcher.production_preimage==='PRESENT','KRM_CONFIG_ADOPTION_CHANGED');
+    const next=update?rows.map((r,i)=>({...r,...(i===1?{sha256:c.launcher_sha256}:{}),preimage_sha256:r.sha256})):
+      structuredClone(rows),identity=krmDigest(JSON.stringify(next));
+    check(adoptedConfigMatches({config:next,config_mode:'ADOPT',config_identity_sha256:identity,
+      ...(update?{config_launcher_update:launcher_update}:{})},b,KRM),'KRM_CONFIG_ADOPTION_CHANGED');
     const adopted=rows.filter((_,i)=>i!==1);
     check(new Set(adopted.map(r=>r.source.toLowerCase())).size===adopted.length &&
       adopted.every((r,i)=>r.source===(i===0?'config/stack.config.psd1':'config/'+r.path)),
@@ -543,8 +551,8 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=hist
         'KRM_CONFIG_ADOPTED_BYTES_CHANGED');
       return {source:r.source,bytes,size};
     });
-    return {bytes:input,payloads,rows:structuredClone(rows),mode:'ADOPT',evidence:{pass:true,mode:'ADOPT',
-      unchanged_bytes_preserved:true,config_identity_sha256:b.config_identity_sha256,
+    return {bytes:input,payloads,rows:next,mode:'ADOPT',...(update?{launcher_update}:{}),evidence:{pass:true,mode:'ADOPT',
+      unchanged_bytes_preserved:true,config_identity_sha256:identity,...(update?{launcher_update}:{}),
       source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
   }
   check(!c.mode || c.mode==='APPLY','KRM_CONFIG_MODE_INVALID');
@@ -601,9 +609,10 @@ export function rolloverRollback(baseline,manifest,config,KRM=historicalKrm,root
     native_preimages:[...baseline.bundle.native.map(({path,sha256})=>({path,sha256})),...extra.map(r=>({...r}))],
     web_preimages:manifest.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256,
       action:r.production_preimage==='ABSENT'?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})).concat((manifest.removed_files||[]).map(r=>({path:r.path,sha256:r.before_sha256,action:'RESTORE_PREIMAGE'}))),
-    config_preimages:config.rows.map(r=>({path:r.path,sha256:config.mode==='ADOPT'?r.sha256:r.preimage_sha256,
+    config_preimages:configPreimages({config:config.rows,config_mode:config.mode,
+      ...(config.launcher_update?{config_launcher_update:config.launcher_update}:{})}).map(r=>({path:r.path,sha256:r.preimage_sha256,
       // Adopted rows are already the predecessor's applied state; rollback restores them.
-      action:config.mode!=='ADOPT' && r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
+      action:r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})),
     sql:KRM.rollback.sql,sql_paths:KRM.sql.map(r=>r.path),automatic_destructive_sql:false,lease_release:KRM.rollback.lease_release,
     ...(retained?{additive_sql_retention:retained}:{})};
 }

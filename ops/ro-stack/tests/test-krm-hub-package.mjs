@@ -21,7 +21,7 @@ function cache(name) {
   b.writeUInt32LE(b.length,0);b.writeUInt16LE(1,4);b.write(name,8,'ascii');
   b.writeInt16LE(2,20);b.writeInt16LE(2,22);b.writeInt32LE(encoded.length,24);encoded.copy(b,28);return b;
 }
-function setup(t, {cardSynthesis=false,jobChange=false}={}) {
+export function setup(t, {cardSynthesis=false,jobChange=false}={}) {
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'krm-hub-tooling-')),
     root=path.join(base,'runtime'),sourceRoot=path.join(base,'candidate'),packageRoot=path.join(base,'package'),
     bundleRoot=path.join(base,'bundle'),txRoot=path.join(root,'transaction');

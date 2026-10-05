@@ -8,7 +8,7 @@ import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta } from './krm-r
 import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
   verifyReference,verifyHistoryReference,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease,
-  webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence } from './krm-executor-contract.mjs';
+  webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence,adoptedConfigMatches } from './krm-executor-contract.mjs';
 
 import {releaseReceiptIdentity} from './krm-v2-authority.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
@@ -117,8 +117,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
       'KRM_REUSED_SQL_IDENTITY_CHANGED');
     check(equal(inspectRolloverAssetDelta(effective.files.filter(r=>!(bundle.removed_files||[]).some(x=>x.path===r.path)),bundle.files,contract),bundle.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
-    if(bundle.config_mode==='ADOPT')check(equal(bundle.config,oldBundle.config) &&
-      sameHash(bundle.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_CONFIG_ADOPTION_CHANGED');
+    if(bundle.config_mode==='ADOPT')check(adoptedConfigMatches(bundle,oldBundle,contract),'KRM_CONFIG_ADOPTION_CHANGED');
     const nativeRecovery=bundle.native_mode==='ADOPT'?predecessorNativeRecovery(bundle,bundleRoot):null;
     const a=await authority(ctx,args.adapterFactory);
     const before=assertRuntime(await a.snapshot());
@@ -197,6 +196,10 @@ export async function applyRolloverConfig(ctx,afterDurable) {
       ? backup.action==='REMOVE_CREATED_PATH' && backup.sha256===null && !backup.backup_path
       : backup.action==='RESTORE_PREIMAGE' && sameHash(hash(at(ctx.root,backup.backup_path)),row.preimage_sha256)),
       'KRM_CONFIG_BACKUP_CHANGED');
+    if(ctx.bundle.config_launcher_update && sameHash(row.preimage_sha256,row.sha256)) {
+      check(sameHash(hash(at(ctx.bundleRoot,row.source)),row.sha256),'KRM_STAGED_BYTES_CHANGED');
+      ctx.assertOwned();assertFiles(ctx.root,[row]);continue;
+    }
     const target=at(ctx.root,row.path),temp=target+'.krm-'+ctx.transactionId+'-'+randomUUID()+'.partial';
     copyVerified(at(ctx.bundleRoot,row.source),temp,row.sha256);
     ctx.assertOwned();assertFiles(ctx.root,[row],'preimage_sha256');

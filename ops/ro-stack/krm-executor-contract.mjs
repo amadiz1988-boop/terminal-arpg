@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
-import { KRM,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
+import { KRM,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
@@ -263,14 +263,37 @@ export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKr
 }
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
 export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
-  ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT':
+  ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT' && b.config_launcher_update===undefined:
     s==='native'?b.native_mode==='ADOPT':s==='assets'&&!b.asset_delta);
 export const phaseRows = (b,s) => s==='native'?b.native:s==='config'?b.config:
   b.files.filter(r=>(s==='assets')===(r.source_class==='PRIVATE_ASSET_RELEASE') &&
     (s!=='assets' || !b.asset_delta || b.asset_delta.added.some(x=>x.path===r.path)) &&
     !(b.config||[]).some(c=>c.path.toLowerCase()===r.path.toLowerCase())).concat(s==='web'?(b.removed_files||[]):[]);
 export const adoptedAssetRows = b => b.asset_delta?.adopted || b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
-export const configPreimages = b => (b.config||[]).map(r=>b.config_mode==='ADOPT'?{...r,preimage_sha256:r.sha256}:r);
+export const configPreimages = b => (b.config||[]).map(r=>b.config_mode==='ADOPT' && b.config_launcher_update===undefined
+  ? {...r,preimage_sha256:r.sha256}:r);
+// Legacy ADOPT preserves its complete representation. A declared launcher update
+// preserves every other applied byte and binds all current preimages to that state.
+export function adoptedConfigMatches(b,previous,KRM=historicalKrm) {
+  const old=previous?.config,rows=b.config,c=KRM.rollover?.config,u=b.config_launcher_update;
+  if(u===undefined)return equal(rows,old) && sameHash(b.config_identity_sha256,previous?.config_identity_sha256);
+  const targets=KRM.rollover?.hub_package?.targets||[],paths=[c?.path,c?.launcher_path,...targets.map(r=>r.path)];
+  if(b.config_mode!=='ADOPT' || c?.mode!=='ADOPT' || b.native_mode==='ADOPT' || KRM.rollover?.native_mode==='ADOPT' ||
+    c.path!=='ops/ro-stack/stack.config.psd1' || c.launcher_path!=='ops/ro-stack/ro-stack.ps1' ||
+    !Array.isArray(old) || !Array.isArray(rows) || old.length!==paths.length || rows.length!==paths.length ||
+    ![0,8].includes(targets.length) || !equal(old.map(r=>r.path),paths) ||
+    new Set(paths.map(p=>p.toLowerCase())).size!==paths.length ||
+    !sameHash(previous.config_identity_sha256,krmDigest(JSON.stringify(old))) ||
+    !sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(rows))) ||
+    !old.every((r,i)=>equal(Object.keys(r).sort(),['path','preimage_sha256','sha256','source']) &&
+      /^[A-Fa-f0-9]{64}$/.test(r.sha256) && r.source===(i===0?'config/stack.config.psd1':
+        i===1?'payload/'+c.launcher_path:'config/'+r.path)) ||
+    !sameHash(old[0].sha256,c.sha256) || !sameHash(c.sha256,c.preimage_sha256) ||
+    !/^[A-Fa-f0-9]{64}$/.test(c.launcher_sha256) || sameHash(old[1].sha256,c.launcher_sha256) ||
+    !targets.every((r,i)=>sameHash(r.sha256,old[i+2].sha256) && sameHash(r.preimage_sha256,r.sha256)) ||
+    !equal(u,{path:c.launcher_path,before_sha256:old[1].sha256,sha256:c.launcher_sha256}))return false;
+  return equal(rows,old.map((r,i)=>({...r,...(i===1?{sha256:c.launcher_sha256}:{}),preimage_sha256:r.sha256})));
+}
 export function verifyAssetPartition(b) {
   if(!b.asset_delta)return;
   const d=b.asset_delta,all=b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE'),byPath=new Map(all.map(r=>[r.path,r]));
@@ -533,6 +556,7 @@ export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
 export function verifyAdoption(bundle,base,stage,actual) {
   check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native'].includes(stage)) &&
     bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
+  check(stage!=='config' || bundle.config_launcher_update===undefined,'KRM_ADOPTED_CONFIG_CHANGED');
   // Every transitive byte must be covered by the outer admitted history.
   // A nested bundle's relative references alone cannot admit loose files.
   if(bundle.schema_version===BUNDLE_V2)base=verifyPredecessorObjects(bundle,base);
