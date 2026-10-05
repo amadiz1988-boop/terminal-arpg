@@ -39,14 +39,24 @@ await test('sound fires as a card leaves the frame, before the half-card point; 
 await test('reel uses original-speed one-shots; ending plays once and gates completion', async () => {
   const original = globalThis.Audio, created = [];
   globalThis.Audio = class {
-    constructor(src) { this.src = src; this.dataset = {}; this.playbackRate = 1; this.paused = true; created.push(this); }
-    play() { this.paused = false; return Promise.resolve(); }
-    pause() { this.paused = true; }
+    constructor(src) { this.src = src; this.dataset = {}; this.playbackRate = 1; this.paused = true; this.calls = []; created.push(this); }
+    play() { this.calls.push('play'); this.paused = false; return Promise.resolve(); }
+    pause() { this.calls.push('pause'); this.paused = true; }
   };
   try {
     primeCardSynthesisSound(); for (let i = 0; i < 8; i++) await Promise.resolve();
     assert.equal(created[0].playbackRate, 1); assert.equal(created[0].loop, false); assert.equal(created[1].playbackRate, 1);
     const fx = Object.create(BBCardEffects.prototype); fx.host = {append() {}}; fx.onAudioBlocked = () => assert.fail('unexpected block');
+    fx.lanes = [{timeline: {effect: {loop: true}}}];
+    created[0].calls = [];
+    for (let i = 0; i < 8; i++) fx.playSound();
+    await Promise.resolve(); assert.equal(created[0].paused, false);
+    assert.equal(created.length, 2); // one reel player and one ending player, never one per lane
+    assert.deepEqual(created[0].calls, Array.from({length: 8}, () => ['pause', 'play']).flat());
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(created[0].paused, false); // no fixed tail cutoff
+    assert.equal(created[1].paused, true); // no other sample while the reel runs
+    fx.stopSound();
     const finished = fx.playEnding(); let done = false; finished.then(() => { done = true; });
     await Promise.resolve(); assert.equal(done, false); assert.equal(created[1].paused, false);
     assert.equal(created[1].src.endsWith('EFF33.MP3'), true); assert.equal(created[1].loop, undefined);

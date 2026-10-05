@@ -140,7 +140,7 @@ export class BBCardEffects {
       this.endingAudio.play().catch(() => { if (!this.disposed) this.onAudioBlocked(); }); return;
     }
     if (this.disposed || !this.lanes.some(l => l.timeline.effect.loop)) return;
-    this.audio = getSound(); this.audio.loop = false; this.audio.volume = 0.65; this.audio.currentTime = 0;
+    this.audio = getSound(); this.audio.pause(); this.audio.loop = false; this.audio.volume = 0.65; this.audio.currentTime = 0;
     this.audio.dataset.triggers = String(Number(this.audio.dataset.triggers || 0) + 1);
     this.audio.hidden = true; this.host.append(this.audio);
     this.audio.play().then(() => { if (this.disposed || !this.lanes.some(l => l.timeline.effect.loop)) this.stopSound(); })

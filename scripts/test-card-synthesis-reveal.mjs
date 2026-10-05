@@ -96,9 +96,27 @@ const withRandom = async (seed, fn) => {
 };
 const render = async (pool, results, fn, seed = 20) => withRandom(seed, async () => {
   const host = new Node('main'), reveal = new CardSynthesisReveal({host, catalog, sourcePool: pool, lanes: results.length, effectsFactory});
-  try { await reveal.ready; reveal.startedAt -= 1500; reveal.land(results); return await fn(reveal); } finally { reveal.close(); }
+  try { await reveal.ready; reveal.startedAt -= 3500; reveal.land(results); return await fn(reveal); } finally { reveal.close(); }
 });
 try {
+  await test('single and capped batch finish within the same fifteen-second reel window', async () => {
+    const clock = Date.now;
+    let now = 100000; Date.now = () => now;
+    try {
+      for (const count of [1, 50]) {
+        const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: count, effectsFactory});
+        try {
+          await reveal.ready; const start = now; now += 3000;
+          reveal.land(Array.from({length: count}, () => ({itemId: group('NORMAL').cards[0], pool: 'NORMAL'})));
+          assert.equal(reveal.state, 'LANDING');
+          const stops = reveal.animations.map(a => now - start + a.options.duration);
+          assert.equal(Math.max(...stops), 15000);
+          assert.ok(stops.every(t => t >= 14300 && t <= 15000));
+          for (const a of reveal.animations) assert.ok(a.keyframes.at(-1).transform);
+        } finally { reveal.close(); }
+      }
+    } finally { Date.now = clock; }
+  });
   await test('same random seed gives identical decoys for upgraded and plain results', async () => {
     for (const [pool, high] of [['NORMAL', 'BOSS'], ['BOSS', 'MVP']]) {
       const snapshots = [];

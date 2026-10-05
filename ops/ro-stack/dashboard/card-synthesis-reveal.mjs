@@ -6,13 +6,14 @@ const el = (tag, cls = '', text) => { const n = document.createElement(tag); if 
 const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
 const jitter = (value, amount, random) => value + (random() * 2 - 1) * amount;
 // The marquee is the requested synthesis presentation, so it plays even when the OS asks for reduced motion.
-const MIN_SPIN_MS = 1400; // the marquee always runs long enough to be seen before it slows down
+const MIN_SPIN_MS = 3000;
+const REEL_MS = 15000; // visible reel start to final stop; end rays/audio/hold follow separately
 const MAX_LANES = 8;      // a large batch shows at most this many marquees; every result is still shown afterwards
 const TEASE_FROM = 0.46;
 
 // Landing in "cards left before the target" (negative = past it). Every lane shares the fast run
 // and slow-down. All five endings are available for either outcome and always finish on the receipt.
-const RUN = [[0, 11.4], [0.28, 4.9], [0.46, 2.8]]; // halve front-segment travel; keep the final tease unchanged
+const RUN = [[0, 26], [0.28, 12], [0.46, 5]]; // continuous opening, progressive slowdown, then the five slow endings
 const ENDINGS = [
   r => [[0.62, jitter(1.2, 0.15, r)], [0.77, jitter(0.2, 0.05, r)], [0.88, jitter(-0.55, 0.12, r)], [0.95, -0.18], [1, 0]], // slow overshoot
   r => [[0.62, jitter(0.9, 0.1, r)], [0.76, jitter(-1.15, 0.1, r)], [0.87, -0.85], [0.95, -0.22], [1, 0]],             // reverse from the next card
@@ -220,7 +221,7 @@ export class CardSynthesisReveal {
       const target = strip.children[before.length]; target.classList.add('csr-target');
       const w = target.getBoundingClientRect().width || 84, gap = 8, laneW = lane.getBoundingClientRect().width || 320;
       const end = laneW / 2 - (before.length * (w + gap) + w / 2), step = w + gap;
-      const duration = 5400 + i * 240 + Math.random() * 1600;
+      const duration = Math.max(1000, REEL_MS - (Date.now() - this.startedAt) - (this.lanes.length - 1 - i) * 100);
       const anim = strip.animate(landingProfile().map(([offset, left]) => ({offset, transform: `translateX(${end + left * step}px)`,
         filter: left > 6 ? 'blur(2px)' : left > 1.5 ? 'blur(0.6px)' : 'blur(0)', easing: offset < 0.46 ? 'linear' : 'ease-in-out'})),
       {duration, fill: 'forwards'});
@@ -242,7 +243,7 @@ export class CardSynthesisReveal {
   }
   skip() {
     if (this.state === 'PREPARING') { this.skipRequested = true; return; }
-    if (this.state === 'QUEUED' && this.results) { this.startedAt = 0; this.state = 'SPINNING'; this.land(this.results); }
+    if (this.state === 'QUEUED' && this.results) { this.startedAt = Date.now() - MIN_SPIN_MS; this.state = 'SPINNING'; this.land(this.results); }
     if (this.state === 'LANDING') for (const a of this.animations) a.finish();
     else if (this.state === 'SHOW' && this.index < this.results.length - 1) this.show(this.index + 1);
   }
