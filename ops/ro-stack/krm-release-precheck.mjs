@@ -21,6 +21,29 @@ const check = (ok,code) => { if (!ok) throw Error(code); };
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
 const equalPath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
+// build is returned by the complete receipt inspector before this source gate.
+// A test-only descendant never replaces the product release identity.
+export function verifyKrmNativeSource(root,authority,build,payloadPaths=[]) {
+  const t=build?.test_source_identity;
+  if(!t)return verifyKrmSource(root,authority);
+  check(build.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1' &&
+    build.native_git_sha===authority.accepted_source_sha &&
+    t.product_source_sha===authority.accepted_source_sha &&
+    t.ref==='refs/heads/codex/g108-native-offline-harness-closure-20261005',
+    'KRM_NATIVE_TEST_PRODUCT_IDENTITY');
+  check(git(root,'merge-base',authority.accepted_source_sha,t.source_sha)===authority.accepted_source_sha,
+    'KRM_NATIVE_TEST_ANCESTRY');
+  const tests=['tools/pa-command-contract/build-and-test-pa-contract.ps1',
+    'tools/pa-command-contract/refine-source-harness.mjs','tools/pa-command-contract/test-merchant-native.cpp',
+    'tools/shared-service-hub/run_cpp_contract_test.py','tools/shared-service-hub/test_hub_package.py'];
+  const diff=git(root,'diff','--name-status','--no-renames',authority.accepted_source_sha,t.source_sha).split(/\r?\n/);
+  check(diff.length===tests.length && tests.every(p=>diff.includes('M\t'+p)) &&
+    !payloadPaths.some(p=>tests.includes(p)),'KRM_NATIVE_TEST_PAYLOAD_CHANGED');
+  check(git(root,'ls-remote','--exit-code','origin',authority.release_ref).split(/\s/)[0]===
+    authority.accepted_source_sha,'KRM_RELEASE_REF_CHANGED');
+  return verifyKrmSource(root,{...authority,accepted_source_sha:t.source_sha,release_ref:t.ref});
+}
+
 export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
   const migrations = KRM.sql.map(row => {
     const result = spawnSync('git',['show',KRM.native.accepted_source_sha+':'+row.path],
@@ -86,7 +109,6 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     return refs;
   }):null;
   if(rollover && baseline && config)baseline.rollback=rolloverRollback(baseline,manifest,config,KRM,productionRoot);
-  const nativeProvenance = await attempt('NATIVE_SOURCE',()=>run('nativeSource',()=>verifyKrmSource(nativeRoot,KRM.native)));
   const build = await attempt('NATIVE_BUILD',()=>run('build',()=>{
     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot,KRM);
     const ids=new Set(result.tests_run.map(x=>x.test_suite));
@@ -100,6 +122,8 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
       .every(x=>ids.has('tools/pa-command-contract/'+x)),'KRM_NATIVE_DOMAIN_REGRESSION_REQUIRED');
     return result;
   }));
+  const nativeProvenance = await attempt('NATIVE_SOURCE',()=>run('nativeSource',()=>verifyKrmNativeSource(nativeRoot,KRM.native,build,
+    [...manifest.files.map(r=>r.path),...(build?.config_artifacts||[]).map(r=>r.source_path),...KRM.sql.map(r=>r.path)])));
   const tooling = await attempt('TOOLING',()=>run('tooling',()=>{
     const sha=git(toolingRoot,'rev-parse','HEAD');
     verifyKrmSource(toolingRoot,{repository:KRM.web.repository,release_ref:KRM.tooling_ref,accepted_source_sha:sha});

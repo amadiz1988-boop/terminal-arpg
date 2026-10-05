@@ -30,6 +30,43 @@ function sourceModule(p,names,imports){
   return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
 }
 
+test('G108 source gate preserves product identity with inspected test-only descendant',()=>{
+  const product='1'.repeat(40),testSha='2'.repeat(40),productRef='refs/heads/product';
+  const testRef='refs/heads/codex/g108-native-offline-harness-closure-20261005';
+  const authority={repository:'fixture',accepted_source_sha:product,release_ref:productRef};
+  const build={evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',native_git_sha:product,
+    test_source_identity:{product_source_sha:product,source_sha:testSha,ref:testRef}};
+  const tests=['tools/pa-command-contract/build-and-test-pa-contract.ps1',
+    'tools/pa-command-contract/refine-source-harness.mjs','tools/pa-command-contract/test-merchant-native.cpp',
+    'tools/shared-service-hub/run_cpp_contract_test.py','tools/shared-service-hub/test_hub_package.py'];
+  let head=testSha,dirty=false,productRemote=product,testRemote=testSha,calls=[],ancestor=product;
+  let diff=tests.map(p=>'M\t'+p).join('\n');
+  const git=(_root,...args)=>{
+    if(args[0]==='remote')return 'fixture';
+    if(args[0]==='rev-parse')return head;
+    if(args[0]==='status')return dirty?' M src/map/pc.cpp':'';
+    if(args[0]==='merge-base')return ancestor;
+    if(args[0]==='diff')return diff;
+    if(args[0]==='ls-remote')return (args.at(-1)===productRef?productRemote:testRemote)+'\t'+args.at(-1);
+    throw Error('unexpected git operation');
+  };
+  const source=sourceModule('ops/ro-stack/krm-successor-contract.mjs',['verifyKrmSource'],
+    {fs,path,fileURLToPath,git,KRM:identity.KRM});
+  const gate=sourceModule('ops/ro-stack/krm-release-precheck.mjs',['verifyKrmNativeSource'],
+    {fs,path,fileURLToPath,git,KRM:identity.KRM,verifyKrmSource:(root,a)=>{calls.push(a);return source.verifyKrmSource(root,a);}});
+  assert.equal(gate.verifyKrmNativeSource('fixture',authority,build),true);
+  assert.equal(calls.at(-1).accepted_source_sha,testSha);assert.equal(authority.accepted_source_sha,product);
+  productRemote='3'.repeat(40);assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,build),/KRM_RELEASE_REF_CHANGED/);productRemote=product;
+  testRemote='3'.repeat(40);assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,build),/KRM_RELEASE_REF_CHANGED/);testRemote=testSha;
+  dirty=true;assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,build),/KRM_SOURCE_NOT_CLEAN_EXACT_SHA/);dirty=false;
+  assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,{...build,native_git_sha:testSha}),/KRM_NATIVE_TEST_PRODUCT_IDENTITY/);
+  ancestor=testSha;assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,build),/KRM_NATIVE_TEST_ANCESTRY/);ancestor=product;
+  diff+='\nM\tsrc/map/pc.cpp';assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,build),/KRM_NATIVE_TEST_PAYLOAD_CHANGED/);diff=tests.map(p=>'M\t'+p).join('\n');
+  assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,build,[tests[0]]),/KRM_NATIVE_TEST_PAYLOAD_CHANGED/);
+  assert.throws(()=>gate.verifyKrmNativeSource('fixture',authority,null),/KRM_SOURCE_NOT_CLEAN_EXACT_SHA/);
+  head=product;assert.equal(gate.verifyKrmNativeSource('fixture',authority,null),true);
+});
+
 test('G108 inherited retirement preserves prior metadata and requires exact evidence and current absence',()=>{
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-inherited-')));
   const put=(p,o)=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,json(o));return f;};

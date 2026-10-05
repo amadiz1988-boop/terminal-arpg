@@ -150,11 +150,12 @@
       ],
       "covers": [
         "current-predecessor-inherited-asset-retirement",
-        "private-component-delta-binding"
+        "private-component-delta-binding",
+        "native-product-test-only-checkout-binding"
       ],
       "command": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
       "test": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
-      "limits": "Two bounded fixtures; inherited helper isolates overlay transport, real current overlay receipts also checked read-only. No Production mutation or Browser proof."
+      "limits": "Bounded component fixtures; inherited helper isolates overlay transport and source gate mocks Git. Real current overlay and Native receipt checks remain required. No Production mutation or Browser proof."
     }
   ],
   "gaps": [
