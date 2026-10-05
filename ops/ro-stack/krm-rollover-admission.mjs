@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
@@ -395,6 +396,45 @@ const HUB_TARGETS=['db/import/map_cache.dat','db/import/map_index.txt','conf/imp
   .map(p=>'.local/ro-stack/rathena/'+p);
 const hubName='g8l_hub';
 const hubServiceNpcs=['G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage'];
+// G108 source selection is tied to the accepted Native tree, never an older
+// isolated package carrying only a relabelled native_git_sha. This produces
+// reviewable bytes only; it does not authorize changing an APPLIED transaction.
+export const G108_HUB_SOURCE=Object.freeze({
+  native_sha:'0695955e2f1f532ab45dbf4f153fdebea13e436f',
+  script_path:'npc/custom/g8l_service_hub.txt',
+  script_sha256:'bb382f3bdf34aaf64ebf86973100a3e575945d21ea0dbe0013c2d75f7787d68f',
+  hub_path:'tools/shared-service-hub/hub.json',
+  hub_sha256:'3020e2b190c4fe67dad43e566039f0177748b0230faa905a7b64d2573ca45c4d',
+  old_script_sha256:'4fd504f6fb36a62215d0407e6be7ace378b6de5c3d2638ec2bc7be33f9fda729'
+});
+export function selectG108HubConfigSource({nativeRoot,nativeSha,scriptBefore,configBefore}) {
+  const p=G108_HUB_SOURCE;
+  check(nativeSha===p.native_sha,'G108_HUB_ACCEPTED_NATIVE_REQUIRED');
+  const git=(...args)=>execFileSync('git',['-C',nativeRoot,...args],{windowsHide:true,maxBuffer:65536});
+  check(git('remote','get-url','origin').toString().trim()==='https://github.com/amadiz1988-boop/ghost-island-rathena.git',
+    'G108_HUB_NATIVE_REMOTE_CHANGED');
+  const script=git('show',nativeSha+':'+p.script_path),hubBytes=git('show',nativeSha+':'+p.hub_path);
+  check(sameHash(krmDigest(script),p.script_sha256)&&sameHash(krmDigest(hubBytes),p.hub_sha256),
+    'G108_HUB_ACCEPTED_BYTES_CHANGED');
+  check(Buffer.isBuffer(scriptBefore)&&sameHash(krmDigest(scriptBefore),p.old_script_sha256)&&
+    script.subarray(0,scriptBefore.length).equals(scriptBefore),'G108_HUB_PREVIOUS_SERVICES_CHANGED');
+  check(Buffer.isBuffer(configBefore),'G108_HUB_CONFIG_REQUIRED');
+  const text=configBefore.toString('utf8'),pattern=/^([ \t]*PersistentAgentServiceNpcAllowlist[ \t]*=[ \t]*)(@\([^\r\n]*\))/gm,
+    matches=[...text.matchAll(pattern)];
+  check(Buffer.from(text).equals(configBefore),'G108_HUB_CONFIG_ENCODING_CHANGED');
+  check(matches.length===1&&/^@\(\s*'[^']*'(?:\s*,\s*'[^']*')*\s*\)$/.test(matches[0][2]),'G108_HUB_ALLOWLIST_LITERAL_REQUIRED');
+  const match=matches[0],old=[...match[2].matchAll(/'([^']*)'/g)].map(x=>x[1]),
+    added=JSON.parse(hubBytes).services.map(x=>x.npc).filter(x=>!hubServiceNpcs.includes(x));
+  check(equal(added,['G8L_HubCardSynth','G8L_HubJobChange'])&&hubServiceNpcs.every(x=>old.includes(x))&&
+    added.every(x=>!old.includes(x))&&new Set(old).size===old.length,'G108_HUB_ALLOWLIST_PREIMAGE_CHANGED');
+  const replacement=match[1]+match[2].slice(0,-1)+","+added.map(x=>"'"+x+"'").join(',')+')',
+    config=Buffer.from(text.slice(0,match.index)+replacement+text.slice(match.index+match[0].length));
+  const rows=[{path:'.local/ro-stack/rathena/'+p.script_path,bytes:script,before:scriptBefore},
+    {path:'ops/ro-stack/stack.config.psd1',bytes:config,before:configBefore}]
+    .map(({path,bytes,before})=>({path,bytes,sha256:krmDigest(bytes),preimage_sha256:krmDigest(before)}));
+  return {schema_version:'g108-hub-config-source-v1',native_sha:nativeSha,hub_sha256:p.hub_sha256,
+    added_service_npcs:added,rows,execution_admitted:false};
+}
 function hubPackage(root,spec) {
   check(spec?.schema_version==='krm-hub-package-v1' && path.isAbsolute(spec.package_root||'') &&
     /^[a-f0-9]{40}$/i.test(spec.native_git_sha||'') &&
@@ -416,6 +456,9 @@ function hubPackage(root,spec) {
     check(bytes.length===row.bytes && sameHash(krmDigest(bytes),row.sha256),'KRM_HUB_SOURCE_CHANGED:'+row.path);
     files.set(row.path,bytes);
   }
+  if(spec.native_git_sha===G108_HUB_SOURCE.native_sha)
+    check(sameHash(krmDigest(files.get(G108_HUB_SOURCE.script_path)),G108_HUB_SOURCE.script_sha256)&&
+      sameHash(krmDigest(files.get('hub.json')),G108_HUB_SOURCE.hub_sha256),'G108_HUB_PACKAGE_ACCEPTED_SOURCE_MISMATCH');
   const hub=JSON.parse(files.get('hub.json')),
     catalog=JSON.parse(files.get('merchant-catalog.json'));
   const serviceNpcs=Array.isArray(hub.services)?hub.services.map(x=>x?.npc):null,

@@ -4,9 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import {execFileSync} from 'node:child_process';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { at,hash,reference,writeNew } from '../krm-executor-contract.mjs';
-import { HUB_FILES,inspectHubPackageTargets,prepareRolloverConfig,rolloverRollback } from '../krm-rollover-admission.mjs';
+import { HUB_FILES,inspectHubPackageTargets,prepareRolloverConfig,rolloverRollback,
+  G108_HUB_SOURCE,selectG108HubConfigSource } from '../krm-rollover-admission.mjs';
 import { copyVerified,sealRolloverConfigPayloads,verifyKrmConfigSourcePaths,verifyKrmHubConfigMode,
   verifyKrmHubTargetAdmission,
   verifyKrmHubSealedPackage } from '../krm-release-bundle.mjs';
@@ -21,6 +23,31 @@ function cache(name) {
   b.writeUInt32LE(b.length,0);b.writeUInt16LE(1,4);b.write(name,8,'ascii');
   b.writeInt16LE(2,20);b.writeInt16LE(2,22);b.writeInt32LE(encoded.length,24);encoded.copy(b,28);return b;
 }
+test('G108 accepted Git source selects missing NPCs and only their allowlist dependency',
+  {skip:!process.env.G108_ACCEPTED_NATIVE_SOURCE},()=>{
+  const p=G108_HUB_SOURCE,nativeRoot=process.env.G108_ACCEPTED_NATIVE_SOURCE,
+    script=execFileSync('git',['-C',nativeRoot,'show',p.native_sha+':'+p.script_path],{windowsHide:true}),
+    scriptBefore=script.subarray(0,script.indexOf(Buffer.from('\n// G8L-108'))),
+    configBefore=Buffer.from("@{\r\n  Keep = 'unchanged'\r\n  PersistentAgentServiceNpcAllowlist = @('old_npc','G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage') // keep\r\n  Other = @(1,2)\r\n}\r\n"),
+    input={nativeRoot,nativeSha:p.native_sha,scriptBefore,configBefore},result=selectG108HubConfigSource(input);
+  assert.equal(krmDigest(scriptBefore),p.old_script_sha256);
+  assert.equal(result.execution_admitted,false);
+  assert.equal(result.rows.length,2);
+  assert.ok(result.rows[0].bytes.equals(script));
+  assert.equal(result.rows[0].sha256,p.script_sha256);
+  assert.ok(result.rows[1].bytes.equals(Buffer.from(configBefore.toString().replace("'#G8L_HubStorage')", "'#G8L_HubStorage','G8L_HubCardSynth','G8L_HubJobChange')"))));
+  assert.equal(result.rows[1].preimage_sha256,krmDigest(configBefore));
+  assert.throws(()=>selectG108HubConfigSource({...input,nativeSha:'0'.repeat(40)}),/ACCEPTED_NATIVE_REQUIRED/);
+  assert.throws(()=>selectG108HubConfigSource({...input,scriptBefore:Buffer.concat([scriptBefore,Buffer.from('changed')])}),/PREVIOUS_SERVICES_CHANGED/);
+  assert.throws(()=>selectG108HubConfigSource({...input,configBefore:result.rows[1].bytes}),/ALLOWLIST_PREIMAGE_CHANGED/);
+  assert.throws(()=>selectG108HubConfigSource({...input,configBefore:Buffer.from(configBefore.toString().replace("'G8L_HubRefine',",''))}),/ALLOWLIST_PREIMAGE_CHANGED/);
+  assert.throws(()=>selectG108HubConfigSource({...input,configBefore:Buffer.from(configBefore.toString()+configBefore)}),/ALLOWLIST_LITERAL_REQUIRED/);
+});
+test('G108 admission rejects an older Hub package relabelled as the accepted Native SHA',t=>{
+  const oldNative=KRM.native.accepted_source_sha;KRM.native.accepted_source_sha=G108_HUB_SOURCE.native_sha;
+  t.after(()=>{KRM.native.accepted_source_sha=oldNative;});
+  assert.throws(()=>setup(t),/G108_HUB_PACKAGE_ACCEPTED_SOURCE_MISMATCH/);
+});
 export function setup(t, {cardSynthesis=false,jobChange=false}={}) {
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'krm-hub-tooling-')),
     root=path.join(base,'runtime'),sourceRoot=path.join(base,'candidate'),packageRoot=path.join(base,'package'),
