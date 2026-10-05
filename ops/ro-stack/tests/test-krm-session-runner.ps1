@@ -106,6 +106,9 @@ const m={source_sha:'b'.repeat(40),fingerprint:identity.sha256,result:'BLOCK',cl
 const a={authority_sha:'c'.repeat(40),g108_amendment:{amendment:{schema_version:'krm-g108-representation-amendment-v1',original:p,retained_representation:r,executor:{git_sha:m.source_sha,fingerprint:m.fingerprint}}}};
 const actual=task({...pairs,'--transaction':p.transaction_id}),sealed=r.files.filter(f=>f.provenance==='ORIGINAL_SEALED_EXECUTOR_ROW_MATCH').map(f=>({path:f.path,sha256:f.raw_sha256}));
 assert.equal(validateRetainedRepresentation(actual,m,a,sealed,bytes).filtered_result,'BLOCK');let retainedChecks=1;
+const caseAuthority=structuredClone(a);caseAuthority.g108_amendment.amendment.schema_version='krm-g108-hash-case-amendment-v1';
+assert.equal(validateRetainedRepresentation(actual,m,caseAuthority,sealed,bytes).filtered_result,'BLOCK');retainedChecks++;
+caseAuthority.g108_amendment.amendment.schema_version='unrecognized';assert.throws(()=>validateRetainedRepresentation(actual,m,caseAuthority,sealed,bytes));retainedChecks++;
 for(const edit of [x=>x.m.files.find(f=>f.path===r.files[0].path).blob_oid='e'.repeat(40),x=>x.m.files.find(f=>f.path===r.files[0].path).worktree_sha256='E'.repeat(64),
   x=>x.m.errors.push({path:'seventh',error:'MATERIALIZATION_BYTES_CHANGED'}),x=>x.m.files[0].attributes=['x: filter: custom'],
   x=>x.a.g108_amendment.amendment.retained_representation.files[1].provenance='MISSING',x=>x.a.g108_amendment.amendment.retained_representation.executor_fingerprint='E'.repeat(64),

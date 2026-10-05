@@ -163,7 +163,7 @@ test('G108 finite timeout includes one inner gate and unchanged lifecycle with d
 });
 
 
-import {G108_ASSETS_PARENT,G108_ASSETS_PATHS,G108_ASSETS_PINS,G108_WIRE_PARENT,G108_WIRE_PATHS,G108_RUNNER_PARENT,G108_RUNNER_PATHS,G108_REPRESENTATION_PARENT,G108_REPRESENTATION,claimG108AssetsAttempt,g108DashboardProof} from '../krm-successor16-recovery.mjs';
+import {G108_ASSETS_PARENT,G108_ASSETS_PATHS,G108_ASSETS_PINS,G108_WIRE_PARENT,G108_WIRE_PATHS,G108_RUNNER_PARENT,G108_RUNNER_PATHS,G108_REPRESENTATION_PARENT,G108_REPRESENTATION,G108_HASH_CASE_PARENT,G108_HASH_CASE_PATHS,claimG108AssetsAttempt,g108DashboardProof} from '../krm-successor16-recovery.mjs';
 import {reference} from '../krm-executor-contract.mjs';
 function assetsFixture(t){
   const f=g108Fixture(t),c=f.ctx,p=structuredClone(G108_ASSETS_PINS),base=c.g108TestPins;
@@ -202,6 +202,17 @@ test('G108 assets one attempt preserves old evidence and rejects each exact drif
     f=>f.put(at(f.ctx.txRoot,'stages/web.intent.json'),{}),
   ]){const f=assetsFixture(t);edit(f);assert.throws(()=>claimG108AssetsAttempt(f.ctx,f.observed,f.rows));assert.equal(fs.existsSync(at(f.ctx.txRoot,'recovery/g108-assets-reissue-attempt.json')),false);}
 });
+test('G108 assets digest casing accepts the same bytes and rejects different digests',t=>{
+  const good=assetsFixture(t);good.rows[0].sha256=good.rows[0].sha256.toLowerCase();
+  claimG108AssetsAttempt(good.ctx,good.observed,good.rows);
+  assert.ok(fs.existsSync(at(good.ctx.txRoot,'recovery/g108-assets-reissue-attempt.json')));
+  for(const edit of [f=>{f.rows[0].sha256='0'.repeat(64);},f=>{f.rows[0].preimage_sha256='0'.repeat(64);},
+    f=>{f.observed.files[0].sha256='0'.repeat(64);}]){
+    const bad=assetsFixture(t);edit(bad);
+    assert.throws(()=>claimG108AssetsAttempt(bad.ctx,bad.observed,bad.rows),/KRM_G108_ASSETS_(PREIMAGE|RUNTIME)_CHANGED/);
+    assert.equal(fs.existsSync(at(bad.ctx.txRoot,'recovery/g108-assets-reissue-attempt.json')),false);
+  }
+});
 test('G108 assets next authority keeps old producer and separately pins the second amendment',()=>{
   const p=G108_PINS,executor={git_sha:'c'.repeat(40),ref:G108_RECOVERY_REF,fingerprint:'D'.repeat(64)};
   const d={release_id:p.transaction_id,owner_task_id:p.owner,digest:p.release_digest,cutover:{bundle_sha256:p.bundle_sha256,executor_exact_sha:p.producer},executor:{sha256:p.producer_fingerprint}};
@@ -230,6 +241,13 @@ test('G108 assets next authority keeps old producer and separately pins the seco
   assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
   for(const edit of [x=>x.g108_representation_amendment.parent='e'.repeat(40),x=>x.g108_representation_amendment.retained_representation.files.pop(),
     x=>x.g108_representation_amendment.retained_representation.files[1].raw_sha256='E'.repeat(64)]){
+    const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
+  }
+  authority.g108_hash_case_amendment={...structuredClone(authority.g108_representation_amendment),schema_version:'krm-g108-hash-case-amendment-v1',parent:G108_HASH_CASE_PARENT,changed_paths:[...G108_HASH_CASE_PATHS]};
+  authority.g108_representation_amendment.executor={...executor,git_sha:G108_HASH_CASE_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  for(const edit of [x=>x.g108_hash_case_amendment.parent='e'.repeat(40),x=>x.g108_hash_case_amendment.retained_representation.files.pop(),
+    x=>x.g108_representation_amendment.executor.git_sha='e'.repeat(40),x=>x.g108_hash_case_amendment.changed_paths.push('other')]){
     const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
   }
 });
