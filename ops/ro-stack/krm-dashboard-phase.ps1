@@ -100,6 +100,8 @@ function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
 
 function Assert-G108RestoredDashboard($Gate, [switch]$Live) {
   Assert-RecoveryOwnership
+  foreach ($ref in $Gate.previous_run_files) { if ((Get-Sha256 $ref.path) -ine $ref.sha256) { throw 'G108_PREVIOUS_RUN_CHANGED' } }
+  foreach ($ref in $Gate.absent_files) { if (Test-Path -LiteralPath (Get-KrmBoundedPath $plan.Production $ref)) { throw 'G108_PREVIOUS_START_NOT_ABSENT' } }
   $claim=Read-GovernanceJson (Join-Path $script:g108Tx 'executor.lock.json')
   if ($claim.token -cne $Gate.executor_claim.token -or $claim.pid -ne $Gate.executor_claim.pid -or
       $claim.transaction_id -cne $Gate.transaction_id -or -not (Get-Process -Id $claim.pid -ErrorAction SilentlyContinue)) { throw 'G108_RECOVERY_EXECUTOR_CHANGED' }
@@ -142,7 +144,7 @@ function Invoke-G108DashboardRecovery {
       [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction -or $RecoveryAdmissionSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'G108_RECOVERY_ARGUMENTS' }
   $plan=@{Production=$canonicalProduction}
   $script:g108Tx=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$KrmTransaction)
-  $runRoot=Join-Path $script:g108Tx 'recovery/g108-dashboard-restored-start'
+  $runRoot=Join-Path $script:g108Tx 'recovery/g108-dashboard-restored-start-2'
   $admission=Join-Path $runRoot 'admission.json'
   if ((Get-Sha256 $admission) -ine $RecoveryAdmissionSha256) { throw 'G108_RECOVERY_ADMISSION_CHANGED' }
   $gate=Read-GovernanceJson $admission
@@ -151,6 +153,9 @@ function Invoke-G108DashboardRecovery {
       $gate.bundle_sha256 -cne '9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA' -or
       $gate.failure.sha256 -cne 'EECB527C312D9DA388E7B132EC2AB28B780087B807C10310E47C69B128B3FB23') { throw 'G108_RECOVERY_BINDING_CHANGED' }
   $script:krmRestoreGate=$gate
+  $parent=$gate.dependencies.parent_shell
+  $self=Get-Process -Id $PID -ErrorAction Stop
+  if ($PSVersionTable.PSVersion.Major -ne 5 -or $self.Path -ine $parent.path -or (Get-Sha256 $self.Path) -ine $parent.sha256) { throw 'G108_RECOVERY_PARENT_SHELL_CHANGED' }
   foreach ($name in @('shell','node')) {
     $dependency=$gate.dependencies.$name
     if ((Get-Sha256 $dependency.path) -ine $dependency.sha256) { throw 'G108_RECOVERY_EXECUTABLE_CHANGED' }
@@ -158,6 +163,7 @@ function Invoke-G108DashboardRecovery {
     if ([IO.Path]::GetFullPath((Get-Command $command -ErrorAction Stop).Source) -ine [IO.Path]::GetFullPath($dependency.path)) { throw 'G108_RECOVERY_EXECUTABLE_RESOLUTION' }
   }
   Assert-G108RestoredDashboard $gate
+  $script:reauthOpaqueNode=$null
   $record=@{schema_version='krm-g108-dashboard-recovery-v1';transaction_id=$gate.transaction_id;lease_id=$gate.lease_id;
     fencing_generation=$gate.fencing_generation;bundle_sha256=$gate.bundle_sha256;admission_sha256=$RecoveryAdmissionSha256;
     executor_claim=$gate.executor_claim;max_attempts=1;claimed_at=[DateTime]::UtcNow.ToString('o')}
@@ -179,6 +185,7 @@ function Invoke-G108DashboardRecovery {
     return $record
   } catch {
     $record.result='STOP_RECOVER';$record.error=$_.Exception.Message
+    $record.producer_identity_failure=$script:reauthOpaqueNode
     Write-KrmDurableRecord (Join-Path $runRoot 'failure.json') $record
     throw
   }

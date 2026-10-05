@@ -87,8 +87,8 @@ export function validateRetainedRepresentation(task,m,authority,sealedRows,byteR
   const argv=Object.fromEntries(task.argv?.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]])||[]);
   check(task.action==='canonical-operation'&&['v2-resume','v2-g108-dashboard-recover'].includes(argv['--action'])&&argv['--transaction']===p.transaction_id&&
     argv['--owner']===p.owner&&argv['--lease-id']===p.lease_id&&argv['--fence']===String(p.fence)&&argv['--revision']==='7'&&
-    ['krm-g108-representation-amendment-v1','krm-g108-hash-case-amendment-v1','krm-g108-dashboard-amendment-v1'].includes(a?.schema_version)&&
-    (argv['--action']!=='v2-g108-dashboard-recover'||a.schema_version==='krm-g108-dashboard-amendment-v1')&&same(a.original,p)&&same(a.retained_representation,r)&&
+    ['krm-g108-representation-amendment-v1','krm-g108-hash-case-amendment-v1','krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1'].includes(a?.schema_version)&&
+    (argv['--action']!=='v2-g108-dashboard-recover'||['krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1'].includes(a.schema_version))&&same(a.original,p)&&same(a.retained_representation,r)&&
     a.executor.git_sha===m.source_sha&&a.executor.fingerprint===m.fingerprint&&authority.authority_sha,'RUNNER_RETAINED_AUTHORITY');
   check(m.result==='BLOCK'&&m.clean_tree===true&&m.files.length===57&&new Set(m.files.map(f=>f.path)).size===57&&
     same(m.errors.map(e=>({path:e.path,error:e.error})).sort((x,y)=>x.path.localeCompare(y.path)),

@@ -403,7 +403,10 @@ function Get-DashboardProducerSnapshot {
   $nodes = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -OperationTimeoutSec 5)
   $producers = @()
   foreach ($node in $nodes) {
-    if (-not $node.CommandLine) { throw 'REAUTH_NODE_IDENTITY_UNKNOWN' }
+    if (-not $node.CommandLine) {
+      $script:reauthOpaqueNode=@{pid=$node.ProcessId;parent_pid=$node.ParentProcessId;creation_date=$node.CreationDate;executable_path=$node.ExecutablePath;observed_at=[DateTime]::UtcNow.ToString('o')}
+      throw 'REAUTH_NODE_IDENTITY_UNKNOWN'
+    }
     if ($node.CommandLine -match '(?i)dashboard\.mjs(?:["\s]|$)') {
       if (-not $node.ExecutablePath -or $node.CommandLine.Replace('/','\').IndexOf($scriptPath,[StringComparison]::OrdinalIgnoreCase) -lt 0) { throw 'REAUTH_FOREIGN_DASHBOARD_PRODUCER' }
       $producers += [int]$node.ProcessId
