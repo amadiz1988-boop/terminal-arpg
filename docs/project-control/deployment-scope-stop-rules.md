@@ -79,7 +79,11 @@ G108 已獲使用者明確授權在原工作窗處理本批必要發布入口修
 - 每次重試只在既有操作紀錄補上「原失敗、實際修正、直接驗證、需重跑的操作」。禁止同條件重跑、另做同義報告或重新驗收未變更成果；不新增人為工作截止。
 - 已開始的原子發布或封存不為這份規則被中斷。G108 只修本批真實阻礙；G104 的獨立完善依明定 scope 執行，完成與否不自動形成 G108 前置。
 - 每項落實狀態分列 POLICY_ACTIVE、SOURCE_VERIFIED、AFFECTED_TEST_PASS、LIVE_VERIFIED。未取得對應證據時保持未驗證，不把 worker 回報等同 PC 獨立核驗。
+- **驗收名稱對應真實輸入。** 共用 historical KRM、只改 manifest path 或 row、沒有獨立 contract binding 的案例標為 `TWO_MANIFEST_VARIANTS`，不得宣稱兩份 bound release 已通過。G104 d4a4291c 的 alpha／beta 屬此類；測試標題尚未修正、兩份 bound release 未證明，補測已收回。
+- **本批契約傳到實際執行入口。** 使用本批 binding 的發布，其入口及必要下游呼叫明確傳遞本批 contract；historical／legacy default 僅供明定 legacy flow 使用。已發生的漏傳由原 owner 最小修正，驗證直接受影響路徑；不以靜默套用舊契約繼續。G108 `effectivePredecessor` 漏傳案例的 08322750 一行修正已由 PC 核對 source，正式部署驗收仍另列。
 - 此表立即約束 PC 與 worker 作業；尚未宣稱所有項目已接入自動 precheck。既有修正沿用中央具名 checkpoint 與證據，未實作的自動化能力留在獨立工具工作，不新建第二套部署引擎。
 - 原始發布與適用 live 驗收完成即交付。上述改善不得自動擴成全套架構改造、全歷史查核或下一輪通用 review。
 
 證據索引：中央紀錄的 G108 c7f6／981、35DE、1295、8C2B 及 V6_MISSING_TRACKED_DEPENDENCY_RECEIPT；精確來源及核驗界線沿用各項原始紀錄。中央文件路徑見上節依據。
+
+兩條新增規則來源：G104 `d9f58deaf30cf5c23063b34ad350cfff719dd2f1` 的既有 `docs/project-control/g8l104-deployment-accelerator-v1.md`。其餘條款沿用本文件；G104 分支保留為 reference、部署採用暫停。`once()` 失敗路徑清理仍未落實，維持具名限制，不以文件整合宣稱已修復。
