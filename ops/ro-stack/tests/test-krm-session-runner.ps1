@@ -81,7 +81,7 @@ Write-Output ('KRM_SESSION_RUNNER_FIXTURE_PASS checks='+$checks+' OS_MUTATION=NO
 # Exercise the actual JS argument/current-binding validators without task registration.
 @'
 import assert from 'node:assert/strict';
-const {validateRunnerTask,validateRunnerResumeBinding}=await import(process.argv[2]);
+const {validateRunnerTask,validateRunnerResumeBinding,validateRetainedRepresentation}=await import(process.argv[2]);
 const pairs={'--action':'v2-resume','--production-root':'C:/fixture','--release':'C:/fixture/release.json','--release-sha256':'A'.repeat(64),'--transaction':'G108','--owner':'G8L-108','--execute':'true','--lease-id':'90a7785d-c967-40e0-963e-249b3ec2a6b9','--fence':'18','--revision':'7'};
 const task=p=>({action:'canonical-operation',argv:Object.entries(p).flat()});
 validateRunnerTask(task(pairs));let checks=1;
@@ -94,5 +94,28 @@ for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generatio
 for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','status']){assert.throws(()=>validateRunnerResumeBinding(task(pairs),journal,{...lease,[key]:'changed'}));checks++;}
 const ordinary={...pairs,'--action':'v2-health'};for(const key of ['--lease-id','--fence','--revision'])delete ordinary[key];validateRunnerTask(task(ordinary));checks++;
 console.log('KRM_RUNNER_RESUME_VALIDATION_PASS checks='+checks+' OS_MUTATION=NO');
+const fs=await import('node:fs'),path=await import('node:path'),{fileURLToPath}=await import('node:url'),{execFileSync}=await import('node:child_process');
+const {G108_PINS,G108_REPRESENTATION}=await import(new URL('./krm-successor16-recovery.mjs',process.argv[2]));
+const {fixedExecutorIdentity,bytesHash}=await import(new URL('./krm-release-data.mjs',process.argv[2]));
+const root=path.resolve(path.dirname(fileURLToPath(process.argv[2])),'../..'),r=G108_REPRESENTATION,p=G108_PINS,identity=fixedExecutorIdentity(root);
+const bytes=r.files.map(f=>({path:f.path,raw:fs.readFileSync(path.join(root,f.path)),blob:execFileSync('git',['show','HEAD:'+f.path],{cwd:root,windowsHide:true})}));
+const m={source_sha:'b'.repeat(40),fingerprint:identity.sha256,result:'BLOCK',clean_tree:true,
+  errors:r.files.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})),files:identity.files.map(f=>{
+    const pin=r.files.find(x=>x.path===f.path),b=bytes.find(x=>x.path===f.path);
+    return {path:f.path,worktree_sha256:f.sha256,attributes:[],checkout_filtered_equal:!pin,difference_class:pin?'EOL_ONLY':'EXACT',...(pin?{blob_oid:pin.blob_oid,blob_sha256:bytesHash(b.blob),git_blob_eol:'LF',worktree_eol:'MIXED'}:{})};})};
+const a={authority_sha:'c'.repeat(40),g108_amendment:{amendment:{schema_version:'krm-g108-representation-amendment-v1',original:p,retained_representation:r,executor:{git_sha:m.source_sha,fingerprint:m.fingerprint}}}};
+const actual=task({...pairs,'--transaction':p.transaction_id}),sealed=r.files.filter(f=>f.provenance==='ORIGINAL_SEALED_EXECUTOR_ROW_MATCH').map(f=>({path:f.path,sha256:f.raw_sha256}));
+assert.equal(validateRetainedRepresentation(actual,m,a,sealed,bytes).filtered_result,'BLOCK');let retainedChecks=1;
+for(const edit of [x=>x.m.files.find(f=>f.path===r.files[0].path).blob_oid='e'.repeat(40),x=>x.m.files.find(f=>f.path===r.files[0].path).worktree_sha256='E'.repeat(64),
+  x=>x.m.errors.push({path:'seventh',error:'MATERIALIZATION_BYTES_CHANGED'}),x=>x.m.files[0].attributes=['x: filter: custom'],
+  x=>x.a.g108_amendment.amendment.retained_representation.files[1].provenance='MISSING',x=>x.a.g108_amendment.amendment.retained_representation.executor_fingerprint='E'.repeat(64),
+  x=>x.a.g108_amendment.amendment.retained_representation=null,x=>x.a.g108_amendment.amendment.original.transaction_id='foreign',x=>x.sealed.pop(),x=>x.sealed[0].sha256='E'.repeat(64)]){
+  const x=JSON.parse(JSON.stringify({m,a,sealed}));edit(x);assert.throws(()=>validateRetainedRepresentation(actual,x.m,x.a,x.sealed,bytes));retainedChecks++;}
+for(const action of ['v2-apply','v2-health']){assert.throws(()=>validateRetainedRepresentation(task({...pairs,'--action':action,'--transaction':p.transaction_id}),m,a,sealed,bytes));retainedChecks++;}
+const changed=bytes.map(f=>({...f,raw:Buffer.from(f.raw)}));changed[0].raw[0]^=1;assert.throws(()=>validateRetainedRepresentation(actual,m,a,sealed,changed));retainedChecks++;
+const source=fs.readFileSync(fileURLToPath(process.argv[2]),'utf8');
+assert.match(source,/runnerMaterialization\(task,materialization,liveAuthority,sourceRoot\)/);
+assert.match(source,/runnerMaterialization\(d.task,materialization,liveAuthority,d.source_root\)/);retainedChecks+=2;
+console.log('KRM_RETAINED_REPRESENTATION_PASS checks='+retainedChecks+' GENERIC_FILTERED_RESULT=BLOCK OS_MUTATION=NO');
 '@ | & $runnerNode --input-type=module - $runnerModule
 if($LASTEXITCODE -ne 0){throw 'RUNNER_RESUME_VALIDATION_FAILED'}

@@ -5,6 +5,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {bytesHash,dataHash,fixedExecutorIdentity,same} from './krm-release-data.mjs';
 import {AUTHORITY_PATH,AUTHORITY_REF,REPOSITORY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
+import {G108_PINS,G108_REPRESENTATION} from './krm-successor16-recovery.mjs';
 import {materializationIdentity} from './krm-accelerator-evidence.mjs';
 const check=(v,c)=>{if(!v)throw Error(c);};
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -81,6 +82,43 @@ function canonicalTask(task){if(task.action!=='canonical-operation')return;const
     read(path.join(a['--production-root'],'.local/ro-stack/production-deployment-lease/lease.json')));
   return authority;
 }
+export function validateRetainedRepresentation(task,m,authority,sealedRows,byteRows){
+  const a=authority?.g108_amendment?.amendment,p=G108_PINS,r=G108_REPRESENTATION;
+  const argv=Object.fromEntries(task.argv?.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]])||[]);
+  check(task.action==='canonical-operation'&&argv['--action']==='v2-resume'&&argv['--transaction']===p.transaction_id&&
+    argv['--owner']===p.owner&&argv['--lease-id']===p.lease_id&&argv['--fence']===String(p.fence)&&argv['--revision']==='7'&&
+    a?.schema_version==='krm-g108-representation-amendment-v1'&&same(a.original,p)&&same(a.retained_representation,r)&&
+    a.executor.git_sha===m.source_sha&&a.executor.fingerprint===m.fingerprint&&authority.authority_sha,'RUNNER_RETAINED_AUTHORITY');
+  check(m.result==='BLOCK'&&m.clean_tree===true&&m.files.length===57&&new Set(m.files.map(f=>f.path)).size===57&&
+    same(m.errors.map(e=>({path:e.path,error:e.error})).sort((x,y)=>x.path.localeCompare(y.path)),
+      r.files.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})).sort((x,y)=>x.path.localeCompare(y.path))), 'RUNNER_RETAINED_SCOPE');
+  const rows=m.files.map(f=>({path:f.path,sha256:f.worktree_sha256})).sort((x,y)=>x.path.localeCompare(y.path));
+  check(dataHash(rows)===m.fingerprint&&byteRows.length===6&&new Set(byteRows.map(f=>f.path)).size===6,'RUNNER_RETAINED_RAW_GRAPH');
+  for(const f of m.files){
+    check(!f.attributes.some(x=>/: (filter|working-tree-encoding|ident): /.test(x)&&!/: (unset|unspecified)$/.test(x)),'RUNNER_RETAINED_TRANSFORM');
+    const pin=r.files.find(x=>x.path===f.path);
+    if(!pin){check(f.checkout_filtered_equal&&['EXACT','EOL_ONLY'].includes(f.difference_class),'RUNNER_RETAINED_OTHER_FILE');continue;}
+    const bytes=byteRows.find(x=>x.path===f.path),sealed=sealedRows.filter(x=>x.path===f.path);
+    check(bytes&&f.blob_oid===pin.blob_oid&&f.worktree_sha256===pin.raw_sha256&&bytesHash(bytes.raw)===pin.raw_sha256&&
+      bytesHash(bytes.blob)===f.blob_sha256&&f.git_blob_eol==='LF'&&f.worktree_eol==='MIXED'&&f.difference_class==='EOL_ONLY','RUNNER_RETAINED_BYTES');
+    check(pin.provenance==='ORIGINAL_SEALED_EXECUTOR_ROW_MATCH'?sealed.length===1&&sealed[0].sha256===pin.raw_sha256:
+      pin.provenance==='PC_ACCEPTED_CURRENT_EXECUTOR_GRAPH_MEMBER'&&sealed.length===0,'RUNNER_RETAINED_PROVENANCE');
+    check(!bytes.raw.subarray(0,3).equals(Buffer.from([239,187,191]))&&!bytes.blob.includes(13)&&
+      !bytes.raw.some((v,i)=>v===13&&bytes.raw[i+1]!==10),'RUNNER_RETAINED_ENCODING');
+    check(Buffer.from([...bytes.raw].filter((v,i)=>!(v===13&&bytes.raw[i+1]===10))).equals(bytes.blob),'RUNNER_RETAINED_NON_EOL');
+  }
+  return {schema_version:'g108-retained-representation-acceptance-v1',filtered_result:m.result,
+    authority_sha:authority.authority_sha,executor_sha:m.source_sha,actual_raw_execution_identity:dataHash(rows),retained:r};
+}
+function runnerMaterialization(task,m,authority,sourceRoot){
+  if(m.result==='PASS')return null;
+  check(task.action==='canonical-operation'&&authority?.g108_amendment?.amendment?.retained_representation,'RUNNER_MATERIALIZATION');
+  const argv=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
+  const bundle=path.join(argv['--production-root'],'.local/ro-stack/krm-transactions',G108_PINS.transaction_id,'bundle/bundle.json');
+  check(hash(bundle)===G108_PINS.bundle_sha256,'RUNNER_RETAINED_BUNDLE');
+  const bytes=G108_REPRESENTATION.files.map(f=>({path:f.path,raw:fs.readFileSync(path.join(sourceRoot,f.path)),blob:git(sourceRoot,['show',m.source_sha+':'+f.path])}));
+  return validateRetainedRepresentation(task,m,authority,read(bundle).executor_tooling,bytes);
+}
 export function runnerStatus(runDirectory,options={}){try{return runnerObservation(runDirectory,options);}catch(e){return {status:'UNKNOWN',reason:'RUNNER_EVIDENCE_INVALID',error_code:e.message,product_success:false};}}
 function runnerObservation(runDirectory,{now=Date.now(),liveness=exactProcessState}={}){
   const descriptor=path.join(runDirectory,'descriptor.json');if(!fs.existsSync(descriptor))return {status:'UNKNOWN',reason:'DESCRIPTOR_ABSENT'};
@@ -108,14 +146,14 @@ export function prepareSessionRun({sourceRoot,outputRoot=DEFAULT_RUNNER_ROOT,sou
   const sourceRef='refs/heads/'+git(sourceRoot,['branch','--show-current']).toString().trim();
   check(git(sourceRoot,['ls-remote','--exit-code','origin',sourceRef]).toString().trim()===sourceSha+'\t'+sourceRef,'RUNNER_PUBLISHED_SOURCE');
   check(git(sourceRoot,['ls-remote','--exit-code','origin',AUTHORITY_REF]).toString().trim()===authoritySha+'\t'+AUTHORITY_REF,'RUNNER_CANONICAL_AUTHORITY_EXACT');
-  canonicalTask(task);
+  const liveAuthority=canonicalTask(task);
   const executor=fixedExecutorIdentity(sourceRoot),sid=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'],{windowsHide:true,encoding:'utf8'}).trim();
-  const materialization=materializationIdentity({root:sourceRoot,sourceSha,executor});check(materialization.result==='PASS','RUNNER_MATERIALIZATION');
+  const materialization=materializationIdentity({root:sourceRoot,sourceSha,executor});const representation=runnerMaterialization(task,materialization,liveAuthority,sourceRoot);
   const key=dataHash({sourceSha,authoritySha,task}),claim=path.join(outputRoot,'execution-'+key+'.json');
   fs.mkdirSync(outputRoot,{recursive:true});check(!fs.existsSync(claim),'RUNNER_DUPLICATE_EXECUTION_CLAIM');
   const runId=randomUUID(),runDirectory=path.join(outputRoot,runId);fs.mkdirSync(runDirectory);
   const d={schema_version:'krm-session-runner-v1',run_id:runId,run_key:key,source_root:path.resolve(sourceRoot),source_sha:sourceSha,
-    authority_sha:authoritySha,authority_blob_sha256:bytesHash(authorityBytes),executor_fingerprint:executor.sha256,executor_files:executor.files,materialization_identity:materialization.execution_identity,
+    authority_sha:authoritySha,authority_blob_sha256:bytesHash(authorityBytes),executor_fingerprint:executor.sha256,executor_files:executor.files,materialization_identity:materialization.execution_identity,retained_representation:representation,
     node_path:process.execPath,node_sha256:hash(process.execPath),executor_path:path.join(sourceRoot,'ops/ro-stack/krm-release-executor.mjs'),
     runner_script_sha256:hash(path.join(sourceRoot,'ops/ro-stack/krm-session-runner.ps1')),windows_sid:sid,
     runtime_dependency:runnerDependency(),task,timeout_seconds:timeoutSeconds,run_directory:runDirectory,execution_claim:claim,identity_role:task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY',production_mutation_authorized:task.action==='canonical-operation'};
@@ -131,7 +169,7 @@ export function launchSessionRun({descriptor,sha256}){
 export async function sessionRunnerWorker({descriptor,descriptorSha256}){
   check(hash(descriptor)===descriptorSha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');const d=read(descriptor);
   check(d.schema_version==='krm-session-runner-v1'&&d.production_mutation_authorized===(d.task.action==='canonical-operation')&&d.identity_role===(d.task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY'),'RUNNER_SCHEMA');
-  validateRunnerTask(d.task);canonicalTask(d.task);
+  validateRunnerTask(d.task);const liveAuthority=canonicalTask(d.task);
   verifyRunnerDependency(d.runtime_dependency);check(path.resolve(require.resolve('acorn'))===path.resolve(d.runtime_dependency.entry_path),'RUNNER_DEPENDENCY_RESOLUTION_CHANGED');
   check(path.resolve(descriptor)===path.join(d.run_directory,'descriptor.json')&&!forbiddenRoot(d.run_directory),'RUNNER_PATH');
   safeOutput(d.run_directory);
@@ -141,7 +179,8 @@ export async function sessionRunnerWorker({descriptor,descriptorSha256}){
   check(bytesHash(git(d.source_root,['show',d.authority_sha+':'+AUTHORITY_PATH]))===d.authority_blob_sha256,'RUNNER_AUTHORITY_CHANGED');
   check(hash(path.join(d.source_root,'ops/ro-stack/krm-session-runner.ps1'))===d.runner_script_sha256,'RUNNER_SCRIPT_CHANGED');
   const materialization=materializationIdentity({root:d.source_root,sourceSha:d.source_sha});
-  check(materialization.result==='PASS'&&materialization.execution_identity===d.materialization_identity,'RUNNER_MATERIALIZATION_CHANGED');
+  const representation=runnerMaterialization(d.task,materialization,liveAuthority,d.source_root);
+  check(materialization.execution_identity===d.materialization_identity&&same(representation,d.retained_representation??null),'RUNNER_MATERIALIZATION_CHANGED');
   const claim=read(d.execution_claim);check(claim.run_id===d.run_id&&claim.descriptor_sha256===descriptorSha256.toUpperCase(),'RUNNER_CLAIM');
   const identity=processIdentity(process.pid),started=identity.started_at,claimPath=path.join(d.run_directory,'claim.json');
   check(path.resolve(identity.path).toLowerCase()===path.resolve(d.node_path).toLowerCase(),'RUNNER_PROCESS_PATH');
