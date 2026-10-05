@@ -53,3 +53,33 @@ G108 已獲使用者明確授權在原工作窗處理本批必要發布入口修
 - [原容量規則](storage-growth-containment-v1.md)：禁止新輸出遞迴包入前代、保留既有證據、先做容量檢查。
 - 固定工具 `a93e9761acc2f9b5fa979c3402d943f84128d346`：`ops/ro-stack/krm-rollover-admission.mjs` 的 `inspectAppliedRolloverHistory`；`ops/ro-stack/krm-release-bundle.mjs` 的 `sealPredecessorObjects`。
 - 本機證據 `current-source-selected-closure-20261005/evidence-index.json`，SHA256 `d4cad987681207224cbcd0830e0496ea260223e0328634d81ab6fe3c9b991376`，完整根目錄與 PC 核驗見中央 `pc9-g31-next-admin-operation-package-20261004.md` 的「PC G108 source-selected finite gap ACCEPT and non-expanding next phase 20261005」。
+
+## 已知部署問題的固定處置（2026-10-05）
+
+來源：使用者要求將 G108 已知問題固化為每次部署規則。範圍為既有發布操作單、直接依賴與受影響驗證；正確性驗收為每個已知失敗均有具體處置、驗收方式及實作狀態。本次只修改本文件，約 30 行；不新增 runtime、測試框架或 G108 發布前置。
+
+### 先完成便宜的輸入檢查，再執行耗時封存
+
+沿用既有 precheck 與結果，在讀取大量素材、封存複製或取得正式 mutation lease 前，先處理下表中本次適用的項目。清單只來自本次入口、已知直接依賴與實際失敗，不以「完整性」名義掃描整個 repository 或歷史。入口或輸入未變且結果仍適用時，引用已保存結果；正式操作所需的 fresh lease、drift 與 preimage 檢查仍照契約執行。
+
+| 已知問題 | 固定處置 | 驗收方式 |
+| --- | --- | --- |
+| UI 被整批系統發布綁住 | 操作單列 UI／素材、Web 行為、Native／DB 的實際差異；僅加入直接相依變更。純 UI 發布沿用未變更 Native 的已接受證據。共用 runtime 的必要重啟照實列出。 | 寫入、重啟與測試集合均能對應本批差異；跨批依賴有具體原因。既有工具未支援拆批時標為工具限制，禁止假稱已有獨立路徑。 |
+| 前代封存多路徑展開 | 以目前已接受基線及必要回復引用處理；既有歷史原樣保留，新輸出使用既有去重機制。 | 直接受影響案例確認相同物件不因祖先邏輯別名重複展開；計算量與本批必要物件、回復集合對應。禁止提高歷史上限追趕展開量。 |
+| 稀疏工具副本缺少已追蹤依賴 | 先確認本次入口已知 helper、政策 JSON 與能力清單存在且符合 pinned Git identity。缺檔只補 exact tracked path，列入既有容量計畫。 | 缺檔時在耗時封存前列出 exact path；補件後只重驗受影響檢查。不得以此啟動全樹依賴掃描。 |
+| 產品版本、測試版本與 metadata producer 衝突 | 操作單分列 product SHA、test SHA、metadata producer SHA/root、原始 build 歸屬；各 consumer 使用一致的已驗證契約。使用 own clean immutable producer root。 | 在封存前確認 importer 與 precheck 可接受同一組真實 identities。測試 descendant 例外僅限明定 test paths、ancestry、payload 不相交及 exact product ref，保留必要拒絕案例。 |
+| 舊增量數字與退休素材語意不一致 | 從本次已接受 manifest/component refs 派生增量；admission、seal 與 verifyBundle 沿用同一 retirement 語意。 | 本批加入數、前後 component refs 及既有 retirement 在三個入口一致。歷史 DELETE 不偽裝成本批新增刪除。 |
+| EOL 與實體 hash 混用 | 分列 Git blob／filtered identity、實體 bytes/hash、部署採用表示。checkout 造成 bytes 改變時依保留證據處理。 | 不以 filtered 相同宣稱 raw 相同；必要 representation 差異逐檔有來源及記錄，不全域 normalize，不改寫舊 receipt。 |
+| 相同 SHA 的大小寫造成跨檔 binding 失敗 | 新輸入沿用既有 schema 的雜湊文字表示，在封存前核對 manifest、release 與 contract 的交叉欄位；必要修正只派生新輸入與相應 digest。 | 同時確認 SHA 值及 consumer 要求的文字表示一致；舊 sealed bytes 與 receipt 保留，不透過修改歷史消除差異。 |
+| 部署 metadata 覆蓋既有內容 | 僅依具體 schema、來源及消費用途裁定；保留本批無意刪除的既有 rows，解決實際衝突並保留可還原 preimage。 | 檢查既有 IDs／未改 rows／必要欄位保留與本批新增正確；來源不明時不憑路徑或備份存在推定可覆寫。 |
+| 長流程末端才顯示籠統錯誤 | 保存第一個實際失敗的 gate、path、expected/actual 與操作階段，將衍生失敗另列；已完成結果即時保存到既有收據。 | 原因可直接導向一個最小修正；輸出失敗保留已完成結果與計數。不得由總結錯誤遮蔽 ENOENT 或來源衝突。 |
+
+### 修正、重試與落實責任
+
+- 每次重試只在既有操作紀錄補上「原失敗、實際修正、直接驗證、需重跑的操作」。禁止同條件重跑、另做同義報告或重新驗收未變更成果；不新增人為工作截止。
+- 已開始的原子發布或封存不為這份規則被中斷。G108 只修本批真實阻礙；G104 的獨立完善依明定 scope 執行，完成與否不自動形成 G108 前置。
+- 每項落實狀態分列 POLICY_ACTIVE、SOURCE_VERIFIED、AFFECTED_TEST_PASS、LIVE_VERIFIED。未取得對應證據時保持未驗證，不把 worker 回報等同 PC 獨立核驗。
+- 此表立即約束 PC 與 worker 作業；尚未宣稱所有項目已接入自動 precheck。既有修正沿用中央具名 checkpoint 與證據，未實作的自動化能力留在獨立工具工作，不新建第二套部署引擎。
+- 原始發布與適用 live 驗收完成即交付。上述改善不得自動擴成全套架構改造、全歷史查核或下一輪通用 review。
+
+證據索引：中央紀錄的 G108 c7f6／981、35DE、1295、8C2B 及 V6_MISSING_TRACKED_DEPENDENCY_RECEIPT；精確來源及核驗界線沿用各項原始紀錄。中央文件路徑見上節依據。
