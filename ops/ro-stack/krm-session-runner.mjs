@@ -56,11 +56,11 @@ export function validateRunnerTask(task){
   const keys=task.argv.filter((_,i)=>i%2===0),a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
   check(new Set(keys).size===keys.length,'RUNNER_DUPLICATE_ARGUMENT');
   const readonly=['--action','--release','--release-sha256','--authority','--authority-sha256','--snapshot','--snapshot-sha256','--planning','--planning-sha256','--candidate-root'];
-  const resume=task.action==='canonical-operation'&&a['--action']==='v2-resume';
+  const resume=task.action==='canonical-operation'&&['v2-resume','v2-g108-dashboard-recover'].includes(a['--action']);
   const resumeFlags=['--lease-id','--fence','--revision'];
   const controlled=[...readonly,...(resume?resumeFlags:[]),'--production-root','--transaction','--owner','--execute','--manifest','--manifest-sha256','--source-root','--output','--tests','--tests-sha256','--admission','--admission-sha256','--acceptance','--acceptance-sha256','--bundle','--bundle-sha256'];
   check(keys.every(k=>(task.action==='v2-deploy-plan'?readonly:controlled).includes(k)),'RUNNER_FLAG_NOT_AUTHORIZED');
-  check(task.action==='v2-deploy-plan'?a['--action']==='v2-deploy-plan':['v2-apply','v2-resume','v2-health','v2-acceptance','v2-finalize','v2-rollback'].includes(a['--action'])&&a['--execute']==='true','RUNNER_ACTION_NOT_AUTHORIZED');
+  check(task.action==='v2-deploy-plan'?a['--action']==='v2-deploy-plan':['v2-apply','v2-resume','v2-g108-dashboard-recover','v2-health','v2-acceptance','v2-finalize','v2-rollback'].includes(a['--action'])&&a['--execute']==='true','RUNNER_ACTION_NOT_AUTHORIZED');
   if(resume){
     check(/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(a['--lease-id']||'')&&
       ['--fence','--revision'].every(k=>/^(0|[1-9][0-9]*)$/.test(a[k]||'')&&Number.isSafeInteger(Number(a[k])))&&Number(a['--fence'])>0,'RUNNER_RESUME_IDENTITY');
@@ -70,14 +70,14 @@ export function validateRunnerTask(task){
 }
 export function validateRunnerResumeBinding(task,journal,lease){
   validateRunnerTask(task);const a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
-  check(a['--action']==='v2-resume'&&[journal,lease].every(x=>x?.transaction_id===a['--transaction']&&x.owner_task_id===a['--owner']&&
+  check(['v2-resume','v2-g108-dashboard-recover'].includes(a['--action'])&&[journal,lease].every(x=>x?.transaction_id===a['--transaction']&&x.owner_task_id===a['--owner']&&
     x.lease_id===a['--lease-id']&&x.fencing_generation===Number(a['--fence']))&&journal.revision===Number(a['--revision'])&&lease.status==='ACTIVE','RUNNER_RESUME_BINDING_CHANGED');
 }
 function canonicalTask(task){if(task.action!=='canonical-operation')return;const a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
   check(hash(a['--release'])===a['--release-sha256']?.toUpperCase(),'RUNNER_RELEASE_HASH');const r=read(a['--release']);
   check(a['--transaction']===r.release_id&&a['--owner']===r.owner_task_id,'RUNNER_RELEASE_OWNER');
   const authority=canonicalLiveAuthority(r);
-  if(a['--action']==='v2-resume')validateRunnerResumeBinding(task,
+  if(['v2-resume','v2-g108-dashboard-recover'].includes(a['--action']))validateRunnerResumeBinding(task,
     read(path.join(a['--production-root'],'.local/ro-stack/krm-transactions',r.release_id,'journal.json')),
     read(path.join(a['--production-root'],'.local/ro-stack/production-deployment-lease/lease.json')));
   return authority;
@@ -85,9 +85,10 @@ function canonicalTask(task){if(task.action!=='canonical-operation')return;const
 export function validateRetainedRepresentation(task,m,authority,sealedRows,byteRows){
   const a=authority?.g108_amendment?.amendment,p=G108_PINS,r=G108_REPRESENTATION;
   const argv=Object.fromEntries(task.argv?.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]])||[]);
-  check(task.action==='canonical-operation'&&argv['--action']==='v2-resume'&&argv['--transaction']===p.transaction_id&&
+  check(task.action==='canonical-operation'&&['v2-resume','v2-g108-dashboard-recover'].includes(argv['--action'])&&argv['--transaction']===p.transaction_id&&
     argv['--owner']===p.owner&&argv['--lease-id']===p.lease_id&&argv['--fence']===String(p.fence)&&argv['--revision']==='7'&&
-    ['krm-g108-representation-amendment-v1','krm-g108-hash-case-amendment-v1'].includes(a?.schema_version)&&same(a.original,p)&&same(a.retained_representation,r)&&
+    ['krm-g108-representation-amendment-v1','krm-g108-hash-case-amendment-v1','krm-g108-dashboard-amendment-v1'].includes(a?.schema_version)&&
+    (argv['--action']!=='v2-g108-dashboard-recover'||a.schema_version==='krm-g108-dashboard-amendment-v1')&&same(a.original,p)&&same(a.retained_representation,r)&&
     a.executor.git_sha===m.source_sha&&a.executor.fingerprint===m.fingerprint&&authority.authority_sha,'RUNNER_RETAINED_AUTHORITY');
   check(m.result==='BLOCK'&&m.clean_tree===true&&m.files.length===57&&new Set(m.files.map(f=>f.path)).size===57&&
     same(m.errors.map(e=>({path:e.path,error:e.error})).sort((x,y)=>x.path.localeCompare(y.path)),

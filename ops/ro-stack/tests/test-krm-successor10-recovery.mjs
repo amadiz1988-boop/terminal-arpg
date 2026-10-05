@@ -10,6 +10,9 @@ import {G108_PINS,G108_RECOVERY_REF,G108_RECOVERY_PATHS,validateG108Authority,is
   claimG108NativeAttempt,claimG108NativeAction} from '../krm-successor16-recovery.mjs';
 import {hash,read,at} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout} from '../deploy-native-candidate.mjs';
+import {G108_DASHBOARD_PARENT,G108_DASHBOARD_PATHS,G108_DASHBOARD_RECOVERY} from '../krm-successor16-recovery.mjs';
+import {inspectG108DashboardRecovery,recoverG108Dashboard,g108DashboardEnvironment} from '../krm-release-executor.mjs';
+import {validateRunnerTask,validateRunnerResumeBinding} from '../krm-session-runner.mjs';
 
 test('G108 actual PS functions preserve exact identity, prior watchdog state and partial-stop hold',()=>{
   const dir=fileURLToPath(new URL('../',import.meta.url));
@@ -250,4 +253,113 @@ test('G108 assets next authority keeps old producer and separately pins the seco
     x=>x.g108_representation_amendment.executor.git_sha='e'.repeat(40),x=>x.g108_hash_case_amendment.changed_paths.push('other')]){
     const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
   }
+  authority.g108_dashboard_amendment={...structuredClone(authority.g108_hash_case_amendment),schema_version:'krm-g108-dashboard-amendment-v1',
+    parent:G108_DASHBOARD_PARENT,recovery:structuredClone(G108_DASHBOARD_RECOVERY),changed_paths:[...G108_DASHBOARD_PATHS]};
+  authority.g108_hash_case_amendment.executor={...executor,git_sha:G108_DASHBOARD_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  for(const edit of [x=>x.g108_dashboard_amendment.parent='e'.repeat(40),x=>x.g108_dashboard_amendment.recovery.failure_sha256='E'.repeat(64),
+    x=>x.g108_dashboard_amendment.changed_paths.push('other'),x=>x.g108_hash_case_amendment.executor.git_sha='e'.repeat(40)]){
+    const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
+  }
+});
+
+function dashboardFixture(t){
+  const f=assetsFixture(t),c=f.ctx;
+  claimG108AssetsAttempt(c,f.observed,f.rows);
+  c.g108RecoveryTooling.dashboard_parent=G108_DASHBOARD_PARENT;c.contract={owner:G108_PINS.owner};
+  c.bundle.native=[];c.bundle.config=[];c.bundle.predecessor={};c.g108TestPins.history={};
+  const r=structuredClone(G108_DASHBOARD_RECOVERY);r.file_count=1;r.prior_pids=[];r.service={path:'service.ps1'};
+  f.put(at(c.root,r.service.path),'test service');r.service.sha256=hash(at(c.root,r.service.path));c.g108TestDashboard=r;
+  const old=structuredClone(f.observed.runtime);old.database_pid=4;old.services.database={pid:4,started_at:'old-db'};
+  old.counts.dashboard=1;old.dashboard_pid=9140;
+  const nr=read(at(c.txRoot,'stages/native.json'));nr.actual.runtime_after=old;f.put(at(c.txRoot,'stages/native.json'),nr);
+  c.g108TestAssets.history['stages/native.json']=hash(at(c.txRoot,'stages/native.json'));
+  const failed={transaction_id:c.transactionId,bundle_sha256:c.bundleHash,result:'FAILED',failure_phase:'DASHBOARD_START',phase:'assets',
+    recovery_required:true,automatic_rollback_attempted:true,files:[{...f.rows[0],backup_path:null}],files_mutated:['assets/one'],files_restored:['assets/one'],predeploy_baseline:'OLD'};
+  f.put(at(c.txRoot,r.failure),failed);r.failure_sha256=hash(at(c.txRoot,r.failure));
+  const used=read(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json'));used.admitted_tooling.git_sha=G108_DASHBOARD_PARENT;
+  f.put(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json'),used);
+  const current=structuredClone(old);current.dashboard_pid=0;current.counts.dashboard=0;delete current.services.dashboard;
+  return {...f,current,r};
+}
+test('G108 Dashboard recovery restores only Dashboard and preserves spent assets claim',async t=>{
+  const f=dashboardFixture(t),c=f.ctx,claim=hash(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json'));
+  const calls=[];const a={snapshot:async()=>f.current,recoverDashboard:async file=>{
+    calls.push('dashboard');const admission=read(file);
+    f.put(at(c.txRoot,f.r.directory+'/result.json'),{...admission,result:'DASHBOARD_RESTORED',admission_sha256:hash(file)});
+  }};
+  for(const key of ['applyNative','applySql','applyConfig','applyAssets','applyWeb','recoverRuntime'])a[key]=()=>{throw Error('FORBIDDEN '+key);};
+  const result=await recoverG108Dashboard(c,a);assert.equal(result.assets_complete,false);assert.equal(result.lease_released,false);
+  assert.deepEqual(calls,['dashboard']);assert.equal(read(at(c.txRoot,'journal.json')).revision,7);
+  assert.equal(hash(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json')),claim);
+  await assert.rejects(recoverG108Dashboard(c,a),/ATTEMPT_USED/);
+});
+test('G108 Dashboard recovery rejects wrong failure binding preimage producer and used attempt before start',t=>{
+  for(const edit of [f=>f.ctx.lease.fencing_generation++,f=>{f.r.failure_sha256='0'.repeat(64);},
+    f=>f.put(at(f.ctx.root,'assets/one'),'foreign'),f=>{f.current.dashboard_pid=9;},
+    f=>{f.current.launcher_pids=[99];},f=>{f.current.processes.map.started_at='changed';},
+    f=>{f.current.services.database.pid=8;},f=>f.put(at(f.ctx.txRoot,f.r.directory+'/attempt.json'),{}),
+    f=>f.put(at(f.ctx.txRoot,'stages/web.json'),{}),f=>f.put(at(f.ctx.root,'service.ps1'),'foreign'),
+    f=>{f.ctx.assertOwned=()=>{throw Error('LOST_OWNER');};}]){
+    const f=dashboardFixture(t);edit(f);assert.throws(()=>inspectG108DashboardRecovery(f.ctx,f.current));
+    assert.equal(fs.existsSync(at(f.ctx.txRoot,f.r.directory+'/launch-claim.json')),false);
+  }
+});
+test('G108 Dashboard child environment resolves pinned existing executables without inherited PATH',()=>{
+  const env=g108DashboardEnvironment({SystemRoot:process.env.SystemRoot,PATH:'',PSModulePath:'invalid'});
+  assert.equal(env.PSModulePath,undefined);
+  const r=spawnSync(G108_DASHBOARD_RECOVERY.shell.path,['-NoProfile','-Command',"(Get-Command pwsh.exe).Source; (Get-Command node.exe).Source"],{env,encoding:'utf8',windowsHide:true,timeout:15000});
+  assert.equal(r.status,0,r.stderr);const rows=r.stdout.trim().split(/\r?\n/);
+  assert.equal(path.resolve(rows[0]).toLowerCase(),path.resolve(G108_DASHBOARD_RECOVERY.shell.path).toLowerCase());
+  assert.equal(path.resolve(rows[1]).toLowerCase(),path.resolve(G108_DASHBOARD_RECOVERY.node.path).toLowerCase());
+});
+test('G108 Dashboard runner requires explicit exact lease fence and revision',()=>{
+  const p=G108_PINS,task={action:'canonical-operation',argv:['--action','v2-g108-dashboard-recover','--execute','true',
+    '--production-root','C:/isolated','--release','C:/isolated/release.json','--release-sha256','A'.repeat(64),
+    '--transaction',p.transaction_id,'--owner',p.owner,'--lease-id',p.lease_id,'--fence','18','--revision','7']};
+  const l={transaction_id:p.transaction_id,owner_task_id:p.owner,lease_id:p.lease_id,fencing_generation:18,status:'ACTIVE'};
+  validateRunnerTask(task);validateRunnerResumeBinding(task,{...l,revision:7},l);
+  assert.throws(()=>validateRunnerResumeBinding(task,{...l,revision:8},l));
+  const bad=structuredClone(task);bad.argv[1]='v2-generic-dashboard-recover';assert.throws(()=>validateRunnerTask(bad));
+});
+
+test('G108 Dashboard actual PS recovery orders durable fresh drain and rejects replay or preflight failure',()=>{
+  const dir=fileURLToPath(new URL('../',import.meta.url));
+  const ps=String.raw`
+$ErrorActionPreference='Stop'
+$source=Get-Content -LiteralPath '${dir.replaceAll("'","''")}krm-dashboard-phase.ps1' -Raw
+$tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseInput($source,[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'SYNTAX'}
+$fn=$ast.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-G108DashboardRecovery'},$true)
+Invoke-Expression $fn.Extent.Text
+$canonicalProduction='C:\Users\Administrator\ghost-island-production\ro-stack';$ProductionRoot=$canonicalProduction
+$KrmTransaction='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2';$OwnerTaskId='G8L-108';$RecoveryAdmissionSha256='A'*64
+$script:gate=@{schema_version='krm-g108-dashboard-recovery-admission-v1';transaction_id=$KrmTransaction;lease_id='90a7785d-c967-40e0-963e-249b3ec2a6b9';fencing_generation=18;bundle_sha256='9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA';failure=@{sha256='EECB527C312D9DA388E7B132EC2AB28B780087B807C10310E47C69B128B3FB23'};dependencies=@{shell=@{path='C:\fake\pwsh.exe';sha256='A'*64};node=@{path='C:\fake\node.exe';sha256='A'*64}}}
+$script:identity=@{pid=123;started_at='2026-10-05T12:04:35.0717667Z'}
+$script:records=@{};$script:events=@();$script:badPreflight=$false;$script:badResolution=$false
+function Get-KrmBoundedPath($root,$relative){return Join-Path $root $relative}
+function Get-Sha256($file){return 'A'*64}
+function Read-GovernanceJson($file){return $script:gate}
+function Get-Command {param($Name,$ErrorAction) return @{Source=$(if($script:badResolution){'C:\wrong.exe'}else{'C:\fake\'+$Name})}}
+function Assert-G108RestoredDashboard($g,[switch]$Live){$script:events+=$(if($Live){'live'}else{'vacant'});if($script:badPreflight){throw 'PREFLIGHT'} }
+function Write-KrmDurableRecord($file,$value){$key=Split-Path -Leaf $file;if($script:records.ContainsKey($key)){throw 'USED'};$script:records[$key]=$value.Clone();$script:events+=$key}
+function Wait-ReauthOldStart {$script:events+='fresh-drain'}
+function Invoke-DashboardStart {$script:events+='start';$script:krmCallerJobProof=@{caller_job_member=$false;caller_end_survival='PASS';node=$script:identity}}
+function Confirm-ReauthRecovery {$script:events+='confirmed'}
+function Get-LaunchProcessIdentity($id){return $script:identity}
+function Get-Topology {return @{DashboardPid=123}}
+$result=Invoke-G108DashboardRecovery
+if($result.result -ne 'DASHBOARD_RESTORED' -or $result.assets_complete -ne $false){throw 'RESULT'}
+if(($script:events -join ',') -ne 'vacant,attempt.json,fresh-drain,vacant,launch-claim.json,start,live,confirmed,result.json'){throw ('ORDER '+($script:events -join ','))}
+$script:events=@();$rejected=$false;try{Invoke-G108DashboardRecovery}catch{$rejected=$_.Exception.Message -eq 'USED'}
+if(-not $rejected -or $script:events -contains 'start'){throw 'REPLAY'}
+foreach($reason in @('preflight','resolution')){
+ $script:records=@{};$script:events=@();$script:badPreflight=$reason -eq 'preflight';$script:badResolution=$reason -eq 'resolution'
+ $rejected=$false;try{Invoke-G108DashboardRecovery}catch{$rejected=$true}
+ if(-not $rejected -or $script:records.Count -ne 0 -or $script:events -contains 'start'){throw 'CLAIM_BEFORE_PREFLIGHT'}
+}
+Write-Output 'ACTUAL_PS_RECOVERY_PASS'
+`;
+  const r=spawnSync('pwsh',['-NoProfile','-Command',ps],{encoding:'utf8',windowsHide:true,timeout:10000});
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/ACTUAL_PS_RECOVERY_PASS/);
 });

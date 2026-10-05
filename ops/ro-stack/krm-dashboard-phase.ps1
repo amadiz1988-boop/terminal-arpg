@@ -98,6 +98,92 @@ function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
   }
 }
 
+function Assert-G108RestoredDashboard($Gate, [switch]$Live) {
+  Assert-RecoveryOwnership
+  $claim=Read-GovernanceJson (Join-Path $script:g108Tx 'executor.lock.json')
+  if ($claim.token -cne $Gate.executor_claim.token -or $claim.pid -ne $Gate.executor_claim.pid -or
+      $claim.transaction_id -cne $Gate.transaction_id -or -not (Get-Process -Id $claim.pid -ErrorAction SilentlyContinue)) { throw 'G108_RECOVERY_EXECUTOR_CHANGED' }
+  $self=Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop
+  if ($self.ParentProcessId -ne $claim.pid) { throw 'G108_RECOVERY_PARENT_CHANGED' }
+  foreach ($oldId in $Gate.prior_pids) { if (Get-Process -Id $oldId -ErrorAction SilentlyContinue) { throw 'G108_PRIOR_PRODUCER_ACTIVE' } }
+  $topology=Get-Topology
+  Assert-Topology $topology @($Gate.runtime_before.pids.login,$Gate.runtime_before.pids.char,$Gate.runtime_before.pids.map) -AllowDashboardDown:(!$Live)
+  foreach ($role in @('login','char','map')) {
+    $expected=$Gate.runtime_before.processes.$role
+    $process=Get-CimInstance Win32_Process -Filter "ProcessId=$($expected.pid)" -ErrorAction Stop
+    # Native adapter records CIM's microsecond timestamp, not the managed-process timestamp.
+    if (-not $process -or $process.ExecutablePath -cne $expected.executable_path -or
+        $process.CreationDate.ToUniversalTime().Ticks -ne ([DateTimeOffset]$expected.started_at).UtcDateTime.Ticks) { throw 'G108_NATIVE_GENERATION_CHANGED' }
+  }
+  $db=Get-LaunchProcessIdentity ([int]$Gate.runtime_before.database_pid)
+  foreach ($key in @('pid','executable_path','executable_sha256','parent_pid','account')) {
+    if ([string]$db.$key -cne [string]$Gate.runtime_before.services.database.$key) { throw 'G108_DATABASE_GENERATION_CHANGED' }
+  }
+  if (([DateTimeOffset]$db.started_at).UtcTicks -ne ([DateTimeOffset]$Gate.runtime_before.services.database.started_at).UtcTicks) { throw 'G108_DATABASE_GENERATION_CHANGED' }
+  foreach ($row in $Gate.protected_files) {
+    if ((Get-Sha256 (Get-KrmBoundedPath $plan.Production $row.path)) -ine $row.sha256) { throw 'G108_PROTECTED_BYTES_CHANGED' }
+  }
+  $failed=Read-GovernanceJson (Get-KrmBoundedPath $plan.Production $Gate.failure.path)
+  foreach ($row in $failed.files) {
+    $target=Get-KrmBoundedPath $plan.Production $row.path
+    if ($null -eq $row.preimage_sha256) { if (Test-Path -LiteralPath $target) { throw 'G108_RESTORED_ABSENCE_CHANGED' } }
+    elseif ((Get-Sha256 $target) -ine $row.preimage_sha256) { throw 'G108_RESTORED_BYTES_CHANGED' }
+  }
+  if (-not $Live) {
+    if ((Get-Sha256 (Get-KrmBoundedPath $plan.Production $Gate.stale_dashboard_state.path)) -ine $Gate.stale_dashboard_state.sha256) { throw 'G108_STALE_STATE_CHANGED' }
+    Assert-ReauthQuiescence
+  }
+}
+
+function Invoke-G108DashboardRecovery {
+  if ($Deploy -or $Rollback -or $Precheck -or $Manifest -or $ReceiptPath -or $ReceiptDirectory -or $KrmPhase -or $KrmWebRecovery -or $TestMode -or
+      $SimulateFailureAfter -or $SimulateStartFailure -or $SimulateDashboardDown -or
+      $KrmTransaction -cne 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -or $OwnerTaskId -cne 'G8L-108' -or
+      [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction -or $RecoveryAdmissionSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'G108_RECOVERY_ARGUMENTS' }
+  $plan=@{Production=$canonicalProduction}
+  $script:g108Tx=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$KrmTransaction)
+  $runRoot=Join-Path $script:g108Tx 'recovery/g108-dashboard-restored-start'
+  $admission=Join-Path $runRoot 'admission.json'
+  if ((Get-Sha256 $admission) -ine $RecoveryAdmissionSha256) { throw 'G108_RECOVERY_ADMISSION_CHANGED' }
+  $gate=Read-GovernanceJson $admission
+  if ($gate.schema_version -cne 'krm-g108-dashboard-recovery-admission-v1' -or $gate.transaction_id -cne $KrmTransaction -or
+      $gate.lease_id -cne '90a7785d-c967-40e0-963e-249b3ec2a6b9' -or $gate.fencing_generation -ne 18 -or
+      $gate.bundle_sha256 -cne '9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA' -or
+      $gate.failure.sha256 -cne 'EECB527C312D9DA388E7B132EC2AB28B780087B807C10310E47C69B128B3FB23') { throw 'G108_RECOVERY_BINDING_CHANGED' }
+  $script:krmRestoreGate=$gate
+  foreach ($name in @('shell','node')) {
+    $dependency=$gate.dependencies.$name
+    if ((Get-Sha256 $dependency.path) -ine $dependency.sha256) { throw 'G108_RECOVERY_EXECUTABLE_CHANGED' }
+    $command=if($name -eq 'shell'){'pwsh.exe'}else{'node.exe'}
+    if ([IO.Path]::GetFullPath((Get-Command $command -ErrorAction Stop).Source) -ine [IO.Path]::GetFullPath($dependency.path)) { throw 'G108_RECOVERY_EXECUTABLE_RESOLUTION' }
+  }
+  Assert-G108RestoredDashboard $gate
+  $record=@{schema_version='krm-g108-dashboard-recovery-v1';transaction_id=$gate.transaction_id;lease_id=$gate.lease_id;
+    fencing_generation=$gate.fencing_generation;bundle_sha256=$gate.bundle_sha256;admission_sha256=$RecoveryAdmissionSha256;
+    executor_claim=$gate.executor_claim;max_attempts=1;claimed_at=[DateTime]::UtcNow.ToString('o')}
+  Write-KrmDurableRecord (Join-Path $runRoot 'attempt.json') $record
+  try {
+    Wait-ReauthOldStart
+    Assert-G108RestoredDashboard $gate
+    Write-KrmDurableRecord (Join-Path $runRoot 'launch-claim.json') $record
+    Invoke-DashboardStart
+    Assert-G108RestoredDashboard $gate -Live
+    Confirm-ReauthRecovery
+    $identity=Get-LaunchProcessIdentity ([int](Get-Topology).DashboardPid)
+    if ($script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or
+        $script:krmCallerJobProof.node.pid -ne $identity.pid -or $script:krmCallerJobProof.node.started_at -cne $identity.started_at) { throw 'G108_CALLER_SURVIVAL_UNPROVEN' }
+    $record.result='DASHBOARD_RESTORED';$record.generation=$identity;$record.caller_job_proof=$script:krmCallerJobProof
+    $record.dashboard_state=@{path='.local/ro-stack/dashboard/state.json';sha256=(Get-Sha256 (Join-Path $plan.Production '.local/ro-stack/dashboard/state.json'))}
+    $record.health=Get-Topology;$record.assets_complete=$false;$record.watchdog_disposition='DISABLED_BY_PC_DECISION'
+    Write-KrmDurableRecord (Join-Path $runRoot 'result.json') $record
+    return $record
+  } catch {
+    $record.result='STOP_RECOVER';$record.error=$_.Exception.Message
+    Write-KrmDurableRecord (Join-Path $runRoot 'failure.json') $record
+    throw
+  }
+}
+
 function Invoke-KrmDashboardReverse {
   if ($Deploy -or $Precheck -or $Manifest -or $ReceiptPath -or $ReceiptDirectory -or $KrmWebRecovery -or $KrmPhase -cne 'web' -or $SimulateDashboardDown) { throw 'KRM_INCOMPATIBLE_ARGUMENTS' }
   if (($SimulateFailureAfter -ne 0 -or $SimulateStartFailure) -and -not $TestMode) { throw 'SIMULATED_FAILURE_TEST_MODE_ONLY' }

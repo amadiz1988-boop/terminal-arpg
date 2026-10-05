@@ -10,6 +10,8 @@ param(
   [string]$OwnerTaskId,
   [ValidateSet('assets', 'web')][string]$KrmPhase,
   [switch]$KrmWebRecovery,
+  [switch]$G108DashboardRecovery,
+  [string]$RecoveryAdmissionSha256,
   [string]$KrmTransaction,
   [string]$G95Transaction,
   [string]$V2Transaction,
@@ -466,7 +468,7 @@ function Confirm-ReauthRecovery {
 function Invoke-DashboardService([string]$Action) {
   Assert-PayloadBudget
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
-  if (($KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction -or $V2Transaction) -and $Action -ceq 'start') {
+  if (($G108DashboardRecovery -or $KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction -or $V2Transaction) -and $Action -ceq 'start') {
     . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
     $script:krmCallerJobProof=Start-DashboardWithCallerJob -ProductionRoot $plan.Production -OutputRoot $runRoot
     $script:krmDashboardLaunch=$script:krmCallerJobProof.launcher
@@ -673,9 +675,9 @@ if (($G95Transaction -or $V2Transaction) -and ($KrmPhase -or $KrmTransaction)) {
 if ($KrmPhase -or $KrmTransaction) {
   try {
     . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
-    $krmResult = Invoke-KrmDashboardPhase
+    $krmResult = if ($G108DashboardRecovery) { Invoke-G108DashboardRecovery } else { Invoke-KrmDashboardPhase }
     $krmResult | ConvertTo-Json -Depth 12
-    if ($krmResult.result -in @('COMPLETE','RESTORED')) { exit 0 }
+    if ($krmResult.result -in @('COMPLETE','RESTORED','DASHBOARD_RESTORED')) { exit 0 }
     exit 1
   } catch {
     [ordered]@{ result = 'FAIL_CLOSED'; error = $_.Exception.Message } | ConvertTo-Json
