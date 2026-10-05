@@ -155,7 +155,7 @@ function Invoke-G108DashboardRecovery {
   $script:krmRestoreGate=$gate
   $parent=$gate.dependencies.parent_shell
   $self=Get-Process -Id $PID -ErrorAction Stop
-  if ($PSVersionTable.PSVersion.Major -ne 5 -or $self.Path -ine $parent.path -or (Get-Sha256 $self.Path) -ine $parent.sha256) { throw 'G108_RECOVERY_PARENT_SHELL_CHANGED' }
+  if ($PSVersionTable.PSVersion.Major -ne 5 -or [IO.Path]::GetFullPath($self.Path) -ine [IO.Path]::GetFullPath($parent.path) -or (Get-Sha256 $self.Path) -ine $parent.sha256) { throw 'G108_RECOVERY_PARENT_SHELL_CHANGED' }
   foreach ($name in @('shell','node')) {
     $dependency=$gate.dependencies.$name
     if ((Get-Sha256 $dependency.path) -ine $dependency.sha256) { throw 'G108_RECOVERY_EXECUTABLE_CHANGED' }

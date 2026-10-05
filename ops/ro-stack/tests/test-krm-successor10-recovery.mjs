@@ -10,7 +10,7 @@ import {G108_PINS,G108_RECOVERY_REF,G108_RECOVERY_PATHS,validateG108Authority,is
   claimG108NativeAttempt,claimG108NativeAction} from '../krm-successor16-recovery.mjs';
 import {hash,read,at} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout} from '../deploy-native-candidate.mjs';
-import {G108_DASHBOARD_PARENT,G108_DASHBOARD_PATHS,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION} from '../krm-successor16-recovery.mjs';
+import {G108_DASHBOARD_PARENT,G108_DASHBOARD_PATHS,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_PARENT_PATH_PARENT,G108_DASHBOARD_PARENT_PATH_PATHS} from '../krm-successor16-recovery.mjs';
 import {inspectG108DashboardRecovery,recoverG108Dashboard,g108DashboardEnvironment} from '../krm-release-executor.mjs';
 import {validateRunnerTask,validateRunnerResumeBinding} from '../krm-session-runner.mjs';
 
@@ -270,6 +270,11 @@ test('G108 assets next authority keeps old producer and separately pins the seco
     x=>x.g108_dashboard_amendment.executor.git_sha='e'.repeat(40)]){
     const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
   }
+  authority.g108_dashboard_parent_path_amendment={...structuredClone(authority.g108_dashboard_continuation_amendment),
+    schema_version:'krm-g108-dashboard-continuation-amendment-v1',parent:G108_DASHBOARD_PARENT_PATH_PARENT,changed_paths:[...G108_DASHBOARD_PARENT_PATH_PATHS]};
+  authority.g108_dashboard_continuation_amendment.executor={...executor,git_sha:G108_DASHBOARD_PARENT_PATH_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  const wrong=structuredClone(authority);wrong.g108_dashboard_parent_path_amendment.changed_paths.push('other');assert.throws(()=>validateG108Authority(d,wrong,facts));
 });
 
 function dashboardFixture(t){
@@ -355,7 +360,7 @@ $fn=$ast.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitio
 Invoke-Expression $fn.Extent.Text
 $canonicalProduction='C:\Users\Administrator\ghost-island-production\ro-stack';$ProductionRoot=$canonicalProduction
 $KrmTransaction='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2';$OwnerTaskId='G8L-108';$RecoveryAdmissionSha256='A'*64
-$script:gate=@{schema_version='krm-g108-dashboard-recovery-admission-v1';transaction_id=$KrmTransaction;lease_id='90a7785d-c967-40e0-963e-249b3ec2a6b9';fencing_generation=18;bundle_sha256='9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA';failure=@{sha256='EECB527C312D9DA388E7B132EC2AB28B780087B807C10310E47C69B128B3FB23'};dependencies=@{parent_shell=@{path='C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe';sha256='A'*64};shell=@{path='C:\fake\pwsh.exe';sha256='A'*64};node=@{path='C:\fake\node.exe';sha256='A'*64}}}
+$script:gate=@{schema_version='krm-g108-dashboard-recovery-admission-v1';transaction_id=$KrmTransaction;lease_id='90a7785d-c967-40e0-963e-249b3ec2a6b9';fencing_generation=18;bundle_sha256='9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA';failure=@{sha256='EECB527C312D9DA388E7B132EC2AB28B780087B807C10310E47C69B128B3FB23'};dependencies=@{parent_shell=@{path='C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';sha256='A'*64};shell=@{path='C:\fake\pwsh.exe';sha256='A'*64};node=@{path='C:\fake\node.exe';sha256='A'*64}}}
 $script:identity=@{pid=123;started_at='2026-10-05T12:04:35.0717667Z'}
 $script:records=@{};$script:events=@();$script:badPreflight=$false;$script:badResolution=$false
 function Get-KrmBoundedPath($root,$relative){return Join-Path $root $relative}
@@ -374,8 +379,9 @@ if($result.result -ne 'DASHBOARD_RESTORED' -or $result.assets_complete -ne $fals
 if(($script:events -join ',') -ne 'vacant,attempt.json,fresh-drain,vacant,launch-claim.json,start,live,confirmed,result.json'){throw ('ORDER '+($script:events -join ','))}
 $script:events=@();$rejected=$false;try{Invoke-G108DashboardRecovery}catch{$rejected=$_.Exception.Message -eq 'USED'}
 if(-not $rejected -or $script:events -contains 'start'){throw 'REPLAY'}
-foreach($reason in @('preflight','resolution')){
+foreach($reason in @('preflight','resolution','parentpath')){
  $script:records=@{};$script:events=@();$script:badPreflight=$reason -eq 'preflight';$script:badResolution=$reason -eq 'resolution'
+ $script:gate.dependencies.parent_shell.path=if($reason -eq 'parentpath'){'C:/wrong/powershell.exe'}else{'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'}
  $rejected=$false;try{Invoke-G108DashboardRecovery}catch{$rejected=$true}
  if(-not $rejected -or $script:records.Count -ne 0 -or $script:events -contains 'start'){throw 'CLAIM_BEFORE_PREFLIGHT'}
 }
