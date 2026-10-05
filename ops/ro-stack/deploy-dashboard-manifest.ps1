@@ -498,7 +498,11 @@ function Assert-G108DashboardIdentity($Proof, $Identity) {
     $file=Get-KrmBoundedPath $plan.Production $ref.path
     if ((Get-Sha256 $file) -ine $ref.sha256) { throw 'KRM_G108_DASHBOARD_EVIDENCE_CHANGED' }
   }
-  foreach ($key in @('pid','started_at','executable_path','executable_sha256','parent_pid','account')) {
+  if (-not $Identity.started_at -or -not $Proof.identity.started_at -or
+      ([DateTimeOffset]$Identity.started_at).UtcDateTime.Ticks -ne ([DateTimeOffset]$Proof.identity.started_at).UtcDateTime.Ticks) {
+    throw 'KRM_G108_DASHBOARD_GENERATION_CHANGED'
+  }
+  foreach ($key in @('pid','executable_path','executable_sha256','parent_pid','account')) {
     if ([string]$Identity.$key -cne [string]$Proof.identity.$key) { throw 'KRM_G108_DASHBOARD_GENERATION_CHANGED' }
   }
   $state=Read-LaunchEvidence (Get-KrmBoundedPath $plan.Production $Proof.state.path)

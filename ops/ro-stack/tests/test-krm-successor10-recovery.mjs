@@ -29,9 +29,13 @@ $KrmTransaction='ISOLATED';$KrmPhase='assets';$plan=@{Production='TEMP'}
 $identity=@{pid=9140;started_at='2026-10-02T02:41:39.8228265Z';executable_path='node';executable_sha256='EXE';parent_pid=42;account='TEST'}
 $proof=@{transaction_id=$KrmTransaction;phase=$KrmPhase;lease_id='LEASE';fencing_generation=18;bundle_sha256='BUNDLE';identity=$identity;state=@{path='state'};refs=@(@{path='native';sha256='SHA'})}
 $gate=@{lease_id='LEASE';fencing_generation=18;bundle_sha256='BUNDLE';g108_dashboard=$proof};$script:krmRestoreGate=$gate
+$proof=$proof | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+$gate.g108_dashboard=$proof
 Assert-G108DashboardIdentity $proof $identity
 $wrong=$identity.Clone();$wrong.started_at='changed';$rejected=$false
 try{Assert-G108DashboardIdentity $proof $wrong}catch{$rejected=$true};if(-not $rejected){throw 'IDENTITY_NOT_REJECTED'}
+$wrong=$identity.Clone();$wrong.started_at='2026-10-02T02:41:39.8228266Z';$rejected=$false
+try{Assert-G108DashboardIdentity $proof $wrong}catch{$rejected=$true};if(-not $rejected){throw 'ONE_TICK_DRIFT_NOT_REJECTED'}
 $script:drift=$true;$rejected=$false;try{Assert-G108DashboardIdentity $proof $identity}catch{$rejected=$true};if(-not $rejected){throw 'HASH_NOT_REJECTED'};$script:drift=$false
 function Assert-KrmPayloadOwnership($a,$b){}
 function Get-Topology{return @{DashboardPid=9140}}
@@ -54,7 +58,7 @@ Suspend-WebWatchdog;Suspend-WebWatchdog
 if(-not $script:watchdogWasEnabled){throw 'PRIOR_OVERWRITTEN'}
 $script:oldStartHold=$true;Resume-WebWatchdog;if($script:enabled){throw 'HOLD_BYPASSED'}
 $script:oldStartHold=$false;Resume-WebWatchdog;if(-not $script:enabled){throw 'PRIOR_NOT_RESTORED'}
-$script:enabled=$false;$script:watchdogChanged=$false;$script:watchdogStateCaptured=$false;$proof.watchdog_desired_enabled=$false;$script:krmRestoreGate=$gate
+$script:enabled=$false;$script:watchdogChanged=$false;$script:watchdogStateCaptured=$false;$proof | Add-Member -NotePropertyName watchdog_desired_enabled -NotePropertyValue $false;$script:krmRestoreGate=$gate
 Suspend-WebWatchdog;Resume-WebWatchdog;if($script:enabled){throw 'PC_DISABLED_CHANGED'}
 Write-Output 'ACTUAL_PS_FUNCTIONS_PASS'
 `;
@@ -159,7 +163,7 @@ test('G108 finite timeout includes one inner gate and unchanged lifecycle with d
 });
 
 
-import {G108_ASSETS_PARENT,G108_ASSETS_PATHS,G108_ASSETS_PINS,claimG108AssetsAttempt,g108DashboardProof} from '../krm-successor16-recovery.mjs';
+import {G108_ASSETS_PARENT,G108_ASSETS_PATHS,G108_ASSETS_PINS,G108_WIRE_PARENT,G108_WIRE_PATHS,claimG108AssetsAttempt,g108DashboardProof} from '../krm-successor16-recovery.mjs';
 import {reference} from '../krm-executor-contract.mjs';
 function assetsFixture(t){
   const f=g108Fixture(t),c=f.ctx,p=structuredClone(G108_ASSETS_PINS),base=c.g108TestPins;
@@ -206,5 +210,12 @@ test('G108 assets next authority keeps old producer and separately pins the seco
   assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
   for(const edit of [x=>x.authority.g108_assets_amendment.assets.revision++,x=>x.authority.g108_assets_amendment.assets.state_sha256='0'.repeat(64),x=>x.authority.g108_not_started_amendment.executor.git_sha='f'.repeat(40),x=>x.facts.g108_ref_sha='f'.repeat(40),x=>x.authority.g108_assets_amendment.changed_paths.push('other')]){
     const x=structuredClone({d,authority,facts});edit(x);assert.throws(()=>validateG108Authority(x.d,x.authority,x.facts));
+  }
+  authority.g108_assets_wire_amendment={...structuredClone(authority.g108_assets_amendment),schema_version:'krm-g108-assets-wire-amendment-v1',parent:G108_WIRE_PARENT,changed_paths:[...G108_WIRE_PATHS]};
+  authority.g108_assets_amendment.executor={...executor,git_sha:G108_WIRE_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  for(const edit of [x=>x.g108_assets_wire_amendment.parent='e'.repeat(40),x=>x.g108_assets_wire_amendment.assets.watchdog_desired_enabled=true,
+    x=>x.g108_assets_wire_amendment.changed_paths.push('other'),x=>x.g108_assets_amendment.executor.git_sha='e'.repeat(40)]){
+    const x=structuredClone(authority);edit(x);assert.throws(()=>validateG108Authority(d,x,facts));
   }
 });
