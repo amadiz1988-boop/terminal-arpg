@@ -13,7 +13,7 @@ import {G108_HUB_CORRECTION as HP,G108_HUB_RISK_ACCEPTANCE as RISK,validateG108Q
 import {verifyG108ShutdownSave} from '../krm-authority-adapter.mjs';
 import {validateG108HubAuthority,G108_HUB_PATHS,G108_HUB_QUALIFIED_PARENT,G108_HUB_QUALIFIED_PATHS,G108_HUB_REPRESENTATION,G108_PINS,G108_RECOVERY_REF} from '../krm-successor16-recovery.mjs';
 import {validateRunnerTask,validateRunnerResumeBinding,liveRepresentation} from '../krm-session-runner.mjs';
-import {g108HubAmendment} from '../krm-executor-contract.mjs';
+import {g108HubAmendment,G108_HUB_RECONCILIATION as RECON,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence} from '../krm-executor-contract.mjs';
 import {verifyStartOwnership} from '../krm-launch-ownership.mjs';
 import {krmDigest} from '../krm-release-identity.mjs';
 const hubContext=()=>({transactionId:HP.transaction_id,bundleHash:HP.bundle_sha256,
@@ -64,7 +64,7 @@ test('G108 Hub correction binds exact new tooling and retains the preceding auth
   const sha='a'.repeat(40),fp='B'.repeat(64),previous={tooling_sha:'1d8c006262b15aeffdf189ebb89d8afe4f44e009',release_admissions:{original:true}};
   const a={schema_version:HP.schema_version,status:'ACTIVE',correction:HP,original:G108_PINS,parent:HP.source_parent,
     authority_parent:HP.authority_parent,retained_representation:G108_HUB_REPRESENTATION,changed_paths:G108_HUB_PATHS,
-    risk_acceptance:RISK,qualified_parent:G108_HUB_QUALIFIED_PARENT,qualified_paths:G108_HUB_QUALIFIED_PATHS,
+    risk_acceptance:RISK,qualified_parent:G108_HUB_QUALIFIED_PARENT,qualified_paths:G108_HUB_QUALIFIED_PATHS,reconciliation:RECON,
     executor:{git_sha:sha,ref:G108_RECOVERY_REF,fingerprint:fp}};
   const authority={...previous,tooling_sha:sha,g108_hub_config_amendment:a};
   const facts={head:sha,remote_tooling_sha:sha,g108_ref_sha:sha,fingerprint:fp,clean:true,g108_previous_authority:previous};
@@ -74,11 +74,35 @@ test('G108 Hub correction binds exact new tooling and retains the preceding auth
   for(const change of [v=>v.tooling_sha='b'.repeat(40),v=>v.release_admissions.original=false,
     v=>v.g108_hub_config_amendment.correction.rows[0].after='0'.repeat(64),v=>v.g108_hub_config_amendment.changed_paths.pop(),
     v=>delete v.g108_hub_config_amendment.risk_acceptance,v=>v.g108_hub_config_amendment.risk_acceptance.message_id='other',
-    v=>v.g108_hub_config_amendment.qualified_parent='f'.repeat(40)]){
-    const bad=structuredClone(authority);change(bad);assert.throws(()=>validateG108HubAuthority(release,bad,facts),/KRM_G108_HUB/);
+    v=>v.g108_hub_config_amendment.qualified_parent='f'.repeat(40),
+    v=>delete v.g108_hub_config_amendment.reconciliation,v=>v.g108_hub_config_amendment.reconciliation.runner_sha256='0'.repeat(64)]){
+    const bad=structuredClone(authority);change(bad);assert.throws(()=>validateG108HubAuthority(release,bad,facts),/KRM_G108_(HUB|RECONCILIATION)/);
   }
 });
 
+test('G108 post-start reconciliation accepts only the retained healthy generation',()=>{
+  const runtime={pass:true,counts:{login:1,char:1,map:1,dashboard:1,database:1},
+    pids:Object.fromEntries(Object.entries(RECON.generation).map(([n,g])=>[n,g.pid])),
+    processes:Object.fromEntries(Object.entries(RECON.generation).map(([n,g])=>[n,{...g,in_any_job:false}])),
+    database_pid:RECON.database_pid,dashboard_pid:RECON.dashboard_pid,openkore_runtime_count:0,
+    procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}};
+  assert.equal(validateG108ReconciliationRuntime(runtime),runtime);
+  for(const change of [v=>v.pids.map++,v=>v.processes.map.started_at='new generation',v=>v.processes.map.in_any_job=true,
+    v=>v.database_pid++,v=>v.dashboard_pid++,v=>v.counts.login=2,v=>v.openkore_runtime_count=1,
+    v=>v.procdump_process_identity.PROCESS_IDENTITY_MATCH='NO']){
+    const bad=structuredClone(runtime);change(bad);assert.throws(()=>validateG108ReconciliationRuntime(bad));
+  }
+});
+test('G108 post-start reconciliation refuses partial or unrelated failure evidence',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'g108-reconcile-'));
+  t.after(()=>fs.rmSync(root,{recursive:true}));
+  const ctx={...hubContext(),root,txRoot:at(root,'transaction')};
+  const dir=at(ctx.txRoot,HP.directory);fs.mkdirSync(dir,{recursive:true});
+  assert.throws(()=>verifyG108ReconciliationEvidence(ctx));
+  atomic(at(dir,'applied-journal.json'),{status:'APPLIED',revision:10});
+  atomic(at(dir,'failure.json'),{result:'STOP_RECOVER',error:'fetch failed'});
+  assert.throws(()=>verifyG108ReconciliationEvidence(ctx),/RECONCILIATION_EVIDENCE/);
+});
 test('G108 qualified shutdown rejects false saved proof and wrong human authorization',()=>{
   assert.equal(validateG108QualifiedShutdown(qualifiedSaved(),RISK),true);
   for(const change of [v=>v.confirmed=true,v=>v.persistence_status='PASS',v=>v.lifecycle_confirmed=false,

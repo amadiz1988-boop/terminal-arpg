@@ -11,6 +11,7 @@ import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mj
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,
+  G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
@@ -389,10 +390,45 @@ function runPayload(ctx,s,webRecovery=false,reverse=false) {
   else verifyPayloadReceipt(ctx,s,read(receipt));return {receipt:reference(ctx.root,receipt)};
 }
 
+async function reconcileG108Hub(ctx,a,j) {
+  const p=G108_HUB_CORRECTION,dir=at(ctx.txRoot,p.directory);ctx.assertOwned();
+  check(['result.json','generation.json','reconciliation.json'].every(f=>!exists(at(dir,f)))&&
+    !exists(at(ctx.txRoot,'final-receipt.json')),'KRM_G108_HUB_ATTEMPT_USED');
+  const intent=verifyG108ReconciliationEvidence(ctx),live=canonicalLiveAuthority(read(at(ctx.txRoot,'release-data.json')));
+  check(equal(live.g108_amendment?.amendment?.reconciliation,G108_HUB_RECONCILIATION),'KRM_G108_RECONCILIATION_AUTHORITY');
+  for(const [s,h]of Object.entries(p.stages))check(sameHash(j.stages[s]?.sha256,h),'KRM_G108_HUB_STAGE_CHANGED');
+  check(equal(j.stages,intent.stages),'KRM_G108_HUB_HISTORY_CHANGED');
+  for(const s of stagesFor(ctx.bundle))verifyStageIdentity(ctx,s,verifyReference(ctx.root,j.stages[s]));
+  verifyRollback(ctx);
+  const config=g108HubEffectiveConfig(ctx.bundle,p.rows),identity=krmDigest(JSON.stringify(config));
+  assertFiles(ctx.root,[...ctx.bundle.native,...ctx.bundle.files,...config]);
+  const after=validateG108ReconciliationRuntime(await a.snapshot());
+  await a.recoveryProbe({fullHealth:true});ctx.assertOwned();
+  const fresh=validateG108ReconciliationRuntime(await a.snapshot());
+  const ownership=reference(ctx.root,at(dir,'native-start-ownership.json'));
+  verifyStartOwnership({...ctx,g108HubCorrection:{intent,effective_config_identity:identity}},ownership,'native',fresh);
+  verifyG108ReconciliationEvidence(ctx);assertFiles(ctx.root,[...ctx.bundle.native,...config]);
+  const generation=bind(ctx,{schema_version:'krm-runtime-generation-v1',runtime_generation_id:randomUUID(),
+    original_native_stage:j.stages.native,effective_config_identity:identity,job_independence:ownership,runtime:fresh,
+    services:Object.fromEntries(['login','char','map'].map(n=>[n,{pid:fresh.pids[n],start_time:fresh.processes[n].started_at,
+      exe_path:fresh.processes[n].executable_path,exe_hash:ctx.bundle.native.find(r=>r.path.endsWith('/'+n+'-server.exe')).sha256,
+      config_identity:ctx.bundle.config_identity_sha256}]))});
+  ctx.assertOwned();writeNew(at(dir,'reconciliation.json'),bind(ctx,{profile:G108_HUB_RECONCILIATION,
+    result:'RECONCILED_SAME_GENERATION',source_authority:live,runtime:fresh,health_confirmed:true,
+    lifecycle_actions:0,config_writes:0,observed_at:now()}));
+  writeNew(at(dir,'generation.json'),generation);
+  writeNew(at(dir,'result.json'),bind(ctx,{schema_version:p.schema_version,result:'COMPLETE',rows:p.rows,
+    risk_acceptance:intent.risk_acceptance,persistence_status:'UNPROVEN',
+    intent:reference(ctx.root,at(dir,'intent.json')),generation:reference(ctx.root,at(dir,'generation.json')),
+    saved:reference(ctx.root,at(dir,'saved.json')),reconciliation:reference(ctx.root,at(dir,'reconciliation.json')),
+    effective_config_identity:identity,completed_at:now()}));
+  g108HubAmendment(ctx);return {result:'G108_HUB_CONFIG_RECONCILED',receipt:reference(ctx.root,at(dir,'result.json')),product_promoted:false};
+}
 async function correctG108Hub(ctx,a,{admissionFile,admissionSha256}) {
   const p=assertG108HubCorrectionIdentity(ctx),dir=at(ctx.txRoot,p.directory),j=journal(ctx);
   ctx.assertOwned();check(j.status==='APPLIED'&&j.revision===10&&sameHash(hash(at(ctx.txRoot,'journal.json')),p.journal_sha256),
     'KRM_G108_HUB_JOURNAL');
+  if(exists(dir))return reconcileG108Hub(ctx,a,j);
   check(!exists(dir)&&!exists(at(ctx.txRoot,'final-receipt.json')),'KRM_G108_HUB_ATTEMPT_USED');
   for(const [s,h] of Object.entries(p.stages))check(sameHash(j.stages[s]?.sha256,h),'KRM_G108_HUB_STAGE_CHANGED');
   for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,j.stages[s]));

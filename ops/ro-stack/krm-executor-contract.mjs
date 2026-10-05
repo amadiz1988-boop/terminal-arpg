@@ -770,13 +770,63 @@ export function validateG108HubLifecycle({ctx,journal,journalHash,intent,claim,a
   if(action==='start')validateG108QualifiedShutdown(saved,intent.risk_acceptance);
   return true;
 }
+export const G108_HUB_RECONCILIATION=Object.freeze({
+  schema_version:'g108-hub-post-start-reconciliation-v1',
+  source_parent:'71370a005df94ffc849294590984f7a639713422',
+  authority_parent:'3e084a6e666029be994915c242aee47c2d129d4f',
+  runner_result:'C:/Users/Administrator/.local/ghost-island-deployment-runs/27d48b35-70d8-43b1-a118-29e5de264227/result.json',
+  runner_sha256:'FFB7D67708FCBF0B103B6711610DEC399B24AB598903ECD6275E865EE533ED67',
+  evidence:{
+    'applied-journal.json':'AD2945FF0168310247874C5731840BDB7D25EE196F6562BE4634BD062AC23062',
+    'intent.json':'C698BF850F505948929DC27EDCD124568303BD0A05FC7D5ABD5DC6179F3CAC92',
+    'save-before.json':'C888F20127D56F84FFA894AE2495AFE492305E6D009779DC99C01EEF91B6A850',
+    'saved.json':'A2C14FC03C2094AF14B55A87F898611FEF79073DB7E07F97EF7344F8F1A8A1AD',
+    'stop-claim.json':'8803DD2363D52278352F536F9A593221D00537477D1241E81BB44E6A172F75C7',
+    'start-claim.json':'37D6002172F94A16316816848FD59E251173AF065644D8AA5BA0DA72925BF547',
+    'file-0.json':'1ACD5A98759A1002C9F0353CEA0095736EA878E3AEB3CCC663791C432AC1A9B3',
+    'file-1.json':'4DF15B9D9835C66649033E33B95A6B09041D650D3ABFD6E396A0239BA9F62CB1',
+    'native-start-ownership.json':'9535D3CE0A4E53775F6D7627DD7484845DB1E32214C4BFA99E227BA7D2325D53',
+    'failure.json':'E487868CC834329625DE195D6514DCD751825AEBDCED3A6F8B95EDAA51D50D0A'
+  },
+  generation:{login:{pid:25404,started_at:'2026-10-05T23:47:56.7661300Z'},
+    char:{pid:24108,started_at:'2026-10-05T23:47:58.8259320Z'},
+    map:{pid:34328,started_at:'2026-10-05T23:48:02.0379510Z'}},
+  database_pid:14928,dashboard_pid:19140
+});
+export function validateG108ReconciliationRuntime(runtime) {
+  const p=G108_HUB_RECONCILIATION;assertRuntime(runtime);
+  check(runtime.database_pid===p.database_pid&&runtime.dashboard_pid===p.dashboard_pid&&
+    Object.entries(p.generation).every(([n,g])=>runtime.pids[n]===g.pid&&runtime.processes[n].pid===g.pid&&
+      runtime.processes[n].started_at===g.started_at&&runtime.processes[n].in_any_job===false),
+    'KRM_G108_RECONCILIATION_GENERATION');return runtime;
+}
+export function verifyG108ReconciliationEvidence(ctx) {
+  assertG108HubCorrectionIdentity(ctx);const p=G108_HUB_RECONCILIATION,dir=at(ctx.txRoot,G108_HUB_CORRECTION.directory);
+  for(const [file,expected]of Object.entries(p.evidence))check(sameHash(hash(at(dir,file)),expected),'KRM_G108_RECONCILIATION_EVIDENCE');
+  check(sameHash(hash(p.runner_result),p.runner_sha256),'KRM_G108_RECONCILIATION_RUNNER');
+  validateG108QualifiedShutdown(read(at(dir,'saved.json')),G108_HUB_RISK_ACCEPTANCE);
+  for(const [i,row]of G108_HUB_CORRECTION.rows.entries())check(sameHash(hash(at(dir,'before/'+i)),row.before)&&
+    sameHash(hash(at(dir,'after/'+i)),row.after),'KRM_G108_HUB_BACKUP_CHANGED');
+  return read(at(dir,'intent.json'));
+}
 export function g108HubAmendment(ctx) {
   const p=G108_HUB_CORRECTION,dir=at(ctx.txRoot,p.directory),intentFile=at(dir,'intent.json');
   if(!fs.existsSync(dir))return null;
   check(fs.existsSync(intentFile),'KRM_G108_HUB_INCOMPLETE');
   assertG108HubCorrectionIdentity(ctx);
-  check(fs.existsSync(at(dir,'result.json'))&&!fs.existsSync(at(dir,'failure.json')),'KRM_G108_HUB_INCOMPLETE');
+  check(fs.existsSync(at(dir,'result.json'))&&(!fs.existsSync(at(dir,'failure.json'))||
+    read(at(dir,'result.json')).reconciliation),'KRM_G108_HUB_INCOMPLETE');
   const result=read(at(dir,'result.json')),intent=verifyReference(ctx.root,result.intent),generation=verifyReference(ctx.root,result.generation);
+  if(result.reconciliation){
+    verifyG108ReconciliationEvidence(ctx);const r=verifyReference(ctx.root,result.reconciliation);
+    check(equal(result.reconciliation,reference(ctx.root,at(dir,'reconciliation.json')))&&
+      equal(r.profile,G108_HUB_RECONCILIATION)&&r.result==='RECONCILED_SAME_GENERATION'&&
+      r.transaction_id===ctx.transactionId&&r.lease_id===ctx.lease.lease_id&&r.fencing_generation===ctx.lease.fencing_generation&&
+      sameHash(r.bundle_sha256,ctx.bundleHash)&&r.lifecycle_actions===0&&r.config_writes===0&&
+      equal(r.runtime,generation.runtime)&&r.health_confirmed===true&&
+      equal(r.source_authority?.g108_amendment?.amendment?.reconciliation,G108_HUB_RECONCILIATION),
+      'KRM_G108_RECONCILIATION_RESULT');validateG108ReconciliationRuntime(generation.runtime);
+  }
   const applied=verifyReference(ctx.root,intent.journal);
   check(equal(result.intent,reference(ctx.root,intentFile)) && intent.schema_version===p.schema_version &&
     intent.transaction_id===p.transaction_id && intent.lease_id===p.lease_id && intent.fencing_generation===p.fence &&

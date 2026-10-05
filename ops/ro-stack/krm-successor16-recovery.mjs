@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { git } from './web-complete-manifest.mjs';
 import { nativeNotStarted } from './krm-successor10-recovery.mjs';
-import { check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE } from './krm-executor-contract.mjs';
+import { check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,G108_HUB_RECONCILIATION } from './krm-executor-contract.mjs';
 
 // PC G8L-92 decision 697f1d02-e65f-480f-92bf-35a34aacc24f. This is an
 // independently published amendment to one sealed transaction, never a
@@ -462,11 +462,12 @@ export function verifyG108Amendment({bundle,bundleHash,toolingRoot,executorFiles
   check(git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')==='','KRM_G108_TOOLING_DIRTY');
   const head=git(toolingRoot,'rev-parse','HEAD');
   const hubParent=git(toolingRoot,'rev-parse',head+'^');
-  if([G108_HUB_CORRECTION.source_parent,G108_HUB_QUALIFIED_PARENT].includes(hubParent)){
-    const qualified=hubParent===G108_HUB_QUALIFIED_PARENT;
+  if([G108_HUB_CORRECTION.source_parent,G108_HUB_QUALIFIED_PARENT,G108_HUB_RECONCILIATION.source_parent].includes(hubParent)){
+    const reconcile=hubParent===G108_HUB_RECONCILIATION.source_parent,qualified=reconcile||hubParent===G108_HUB_QUALIFIED_PARENT;
     const direct=git(toolingRoot,'diff','--name-only',hubParent,head).split(/\r?\n/).filter(Boolean);
-    check(equal(direct.sort(),[...(qualified?G108_HUB_QUALIFIED_PATHS:G108_HUB_PATHS)].sort()),'KRM_G108_HUB_TOOLING_SCOPE');
-    if(qualified)check(git(toolingRoot,'rev-parse',hubParent+'^')===G108_HUB_CORRECTION.source_parent&&
+    check(equal(direct.sort(),[...(reconcile?G108_HUB_RECONCILIATION_PATHS:qualified?G108_HUB_QUALIFIED_PATHS:G108_HUB_PATHS)].sort()),'KRM_G108_HUB_TOOLING_SCOPE');
+    if(reconcile)check(git(toolingRoot,'rev-parse',hubParent+'^')===G108_HUB_QUALIFIED_PARENT,'KRM_G108_HUB_RECONCILIATION_ANCESTRY');
+    if(qualified)check(git(toolingRoot,'rev-parse',hubParent+(reconcile?'^^':'^'))===G108_HUB_CORRECTION.source_parent&&
       equal(git(toolingRoot,'diff','--name-only',G108_HUB_CORRECTION.source_parent,head).split(/\r?\n/).filter(Boolean).sort(),[...G108_HUB_PATHS].sort()),
       'KRM_G108_HUB_QUALIFIED_ANCESTRY');
     check(git(toolingRoot,'remote','get-url','origin')==='https://github.com/amadiz1988-boop/terminal-arpg.git'&&
@@ -501,6 +502,8 @@ export const G108_HUB_PATHS=Object.freeze(['krm-release-executor.mjs','krm-autho
 export const G108_HUB_REPRESENTATION=Object.freeze({...G108_CLOSURE_REPRESENTATION,
   files:G108_CLOSURE_REPRESENTATION.files.filter(f=>f.path!=='ops/ro-stack/krm-rollover-admission.mjs')});
 export const G108_HUB_QUALIFIED_PARENT='ee2ba5c45121c6c15c7ed21d9d9b50f8f4fb7395';
+export const G108_HUB_RECONCILIATION_PATHS=Object.freeze(['krm-executor-contract.mjs','krm-release-executor.mjs',
+  'krm-successor16-recovery.mjs','tests/test-krm-release-executor.mjs'].map(p=>'ops/ro-stack/'+p));
 export const G108_HUB_QUALIFIED_PATHS=Object.freeze(['krm-executor-contract.mjs','krm-authority-adapter.mjs',
   'krm-release-executor.mjs','krm-successor16-recovery.mjs','krm-session-runner.mjs',
   'tests/test-krm-release-executor.mjs'].map(p=>'ops/ro-stack/'+p));
@@ -511,6 +514,7 @@ export function validateG108HubAuthority(d,authority,facts) {
     equal([...a.changed_paths].sort(),[...G108_HUB_PATHS].sort()),'KRM_G108_HUB_AUTHORITY_SCOPE');
   check(equal(a.risk_acceptance,G108_HUB_RISK_ACCEPTANCE)&&a.qualified_parent===G108_HUB_QUALIFIED_PARENT&&
     equal(a.qualified_paths,G108_HUB_QUALIFIED_PATHS),'KRM_G108_HUB_QUALIFIED_AUTHORITY');
+  check(equal(a.reconciliation,G108_HUB_RECONCILIATION),'KRM_G108_RECONCILIATION_AUTHORITY');
   check(d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
     d.cutover.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&d.executor.sha256===p.producer_fingerprint,
     'KRM_G108_HUB_ORIGINAL_RELEASE');
