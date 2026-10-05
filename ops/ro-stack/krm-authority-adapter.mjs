@@ -7,7 +7,7 @@ import { KRM, krmDigest,krmAdditiveSqlRetention,krmNativeConfigPaths } from './k
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
-import {G108_HUB_CORRECTION,assertG108HubCorrectionIdentity,g108HubAmendment} from './krm-executor-contract.mjs';
+import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -185,7 +185,8 @@ export function verifyG108ShutdownSave(before,after) {
   need(active.every(r=>{const a=after.find(x=>x.char_id===r.char_id);return r.runtime_instance_id&&
     a.runtime_instance_id===r.runtime_instance_id&&Number(a.revision)>=Number(r.revision)+2&&
     a.clean_shutdown_at!==null;}),'KRM_G108_NATIVE_SAVE_UNCONFIRMED');
-  return {schema_version:'g108-native-clean-shutdown-readback-v1',confirmed:true,
+  return {schema_version:'g108-native-qualified-shutdown-readback-v1',confirmed:false,
+    lifecycle_confirmed:true,persistence_status:'UNPROVEN',risk_acceptance:G108_HUB_RISK_ACCEPTANCE,
     active_characters:active.map(r=>r.char_id),before,after};
 }
 
@@ -442,6 +443,8 @@ async function factory(input,injection) {
     const before=await snapshot();nativeHealthy(before,root);
     need(typeof sql.hubSaveState==='function','KRM_G108_SAVE_TRANSPORT_REQUIRED');
     const players=await sql.hubSaveState();
+    need(JSON.stringify(players.map(r=>r.char_id).sort((a,b)=>a-b))===JSON.stringify(G108_HUB_RISK_ACCEPTANCE.character_ids),
+      'KRM_G108_RISK_CHARACTER_COVERAGE_CHANGED');
     need(players.every(r=>['ACTIVE','CLEAN_SHUTDOWN'].includes(r.runtime_state)), 'KRM_G108_SAVE_PRECONDITION');
     const saveFile=boundedPath(txRoot,G108_HUB_CORRECTION.directory+'/save-before.json');
     fs.writeFileSync(saveFile,JSON.stringify({runtime:before,players})+'\n',{flag:'wx'});flushFile(saveFile);

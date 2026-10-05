@@ -9,10 +9,10 @@ const tx=f=>at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
 const run=(f,action='apply',more={})=>executeKrm({...f.opts,action,...more});
 const once=f=>{assert.deepEqual(f.calls.sql,f.sqlState.map(()=>1));for(const s of ['native','assets','web'])assert.equal(f.calls[s],1,s);assert.equal(f.calls.start,1);};
 
-import {G108_HUB_CORRECTION as HP,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,validateG108HubLifecycle} from '../krm-executor-contract.mjs';
+import {G108_HUB_CORRECTION as HP,G108_HUB_RISK_ACCEPTANCE as RISK,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,validateG108HubLifecycle} from '../krm-executor-contract.mjs';
 import {verifyG108ShutdownSave} from '../krm-authority-adapter.mjs';
-import {validateG108HubAuthority,G108_HUB_PATHS,G108_HUB_REPRESENTATION,G108_PINS,G108_RECOVERY_REF} from '../krm-successor16-recovery.mjs';
-import {validateRunnerTask,validateRunnerResumeBinding} from '../krm-session-runner.mjs';
+import {validateG108HubAuthority,G108_HUB_PATHS,G108_HUB_QUALIFIED_PARENT,G108_HUB_QUALIFIED_PATHS,G108_HUB_REPRESENTATION,G108_PINS,G108_RECOVERY_REF} from '../krm-successor16-recovery.mjs';
+import {validateRunnerTask,validateRunnerResumeBinding,liveRepresentation} from '../krm-session-runner.mjs';
 import {g108HubAmendment} from '../krm-executor-contract.mjs';
 import {verifyStartOwnership} from '../krm-launch-ownership.mjs';
 import {krmDigest} from '../krm-release-identity.mjs';
@@ -20,6 +20,8 @@ const hubContext=()=>({transactionId:HP.transaction_id,bundleHash:HP.bundle_sha2
   lease:{lease_id:HP.lease_id,owner_task_id:HP.owner,fencing_generation:HP.fence},
   bundle:{owner_task_id:HP.owner,release:{native_sha:HP.native_sha},native:[{path:'map-server.exe',sha256:'A'.repeat(64)}],
     config:[...HP.rows.map(r=>({path:r.path,sha256:r.before})),...Array.from({length:8},(_,i)=>({path:'retained/'+i,sha256:String(i).repeat(64)}))]}});
+const qualifiedSaved=()=>({schema_version:'g108-native-qualified-shutdown-readback-v1',confirmed:false,
+  lifecycle_confirmed:true,persistence_status:'UNPROVEN',risk_acceptance:RISK,before:RISK.character_ids.map(char_id=>({char_id}))});
 test('G108 Hub correction replaces exactly two config hashes without mutating original rows',()=>{
   const c=hubContext(),before=structuredClone(c.bundle);assertG108HubCorrectionIdentity(c);
   const effective=g108HubEffectiveConfig(c.bundle,HP.rows);
@@ -36,11 +38,11 @@ test('G108 Hub correction lifecycle refuses changed identity, partial state and 
   const intent={schema_version:HP.schema_version,rows:HP.rows,native_sha:HP.native_sha,transaction_id:HP.transaction_id,
     lease_id:HP.lease_id,fencing_generation:HP.fence,bundle_sha256:HP.bundle_sha256,
     stages:Object.fromEntries(Object.entries(HP.stages).map(([s,sha256])=>[s,{sha256}])),native_files:ctx.bundle.native,
-    source_authority:{g108_amendment:{amendment:{schema_version:HP.schema_version}}},executor_claim:claim};
+    source_authority:{g108_amendment:{amendment:{schema_version:HP.schema_version,risk_acceptance:RISK}}},risk_acceptance:RISK,executor_claim:claim};
   const input={ctx,journal:{status:'APPLIED',revision:10},journalHash:HP.journal_sha256,intent,claim,action:'stop',
     claimed:false,saved:false,completed:false,failed:false};
   assert.equal(validateG108HubLifecycle(input),true);
-  assert.equal(validateG108HubLifecycle({...input,action:'start',saved:true}),true);
+  assert.equal(validateG108HubLifecycle({...input,action:'start',saved:qualifiedSaved()}),true);
   for(const change of [v=>v.journal.revision++,v=>v.journalHash='0'.repeat(64),v=>v.claim.token='foreign',
     v=>v.claimed=true,v=>v.failed=true,v=>v.completed=true,v=>v.action='start',v=>v.intent.native_files[0].sha256='B'.repeat(64),
     v=>v.intent.rows[0].path='arbitrary',v=>v.intent.source_authority.g108_amendment.amendment.schema_version='other']){
@@ -48,10 +50,11 @@ test('G108 Hub correction lifecycle refuses changed identity, partial state and 
     bad.ctx=structuredClone(ctx);bad.claim=structuredClone(claim);change(bad);assert.throws(()=>validateG108HubLifecycle(bad),/KRM_G108_HUB/);
   }
 });
-test('G108 Hub correction requires Native-confirmed save revision and complete offline coverage',()=>{
+test('G108 Hub correction records lifecycle coverage without claiming persistence confirmation',()=>{
   const before=[{char_id:1,runtime_state:'ACTIVE',runtime_instance_id:'runtime-a',revision:20,online:1,clean_shutdown_at:null}];
   const after=[{...before[0],runtime_state:'CLEAN_SHUTDOWN',revision:22,online:0,clean_shutdown_at:'2026-10-06'}];
-  assert.equal(verifyG108ShutdownSave(before,after).confirmed,true);
+  const actual=verifyG108ShutdownSave(before,after);
+  assert.equal(actual.confirmed,false);assert.equal(actual.lifecycle_confirmed,true);assert.equal(actual.persistence_status,'UNPROVEN');
   for(const patch of [{online:1},{revision:20},{runtime_state:'SHUTDOWN_PENDING'},{runtime_instance_id:'other'},{clean_shutdown_at:null}])
     assert.throws(()=>verifyG108ShutdownSave(before,[{...after[0],...patch}]),/KRM_G108/);
   assert.throws(()=>verifyG108ShutdownSave(before,[]),/KRM_G108/);
@@ -61,6 +64,7 @@ test('G108 Hub correction binds exact new tooling and retains the preceding auth
   const sha='a'.repeat(40),fp='B'.repeat(64),previous={tooling_sha:'1d8c006262b15aeffdf189ebb89d8afe4f44e009',release_admissions:{original:true}};
   const a={schema_version:HP.schema_version,status:'ACTIVE',correction:HP,original:G108_PINS,parent:HP.source_parent,
     authority_parent:HP.authority_parent,retained_representation:G108_HUB_REPRESENTATION,changed_paths:G108_HUB_PATHS,
+    risk_acceptance:RISK,qualified_parent:G108_HUB_QUALIFIED_PARENT,qualified_paths:G108_HUB_QUALIFIED_PATHS,
     executor:{git_sha:sha,ref:G108_RECOVERY_REF,fingerprint:fp}};
   const authority={...previous,tooling_sha:sha,g108_hub_config_amendment:a};
   const facts={head:sha,remote_tooling_sha:sha,g108_ref_sha:sha,fingerprint:fp,clean:true,g108_previous_authority:previous};
@@ -68,9 +72,27 @@ test('G108 Hub correction binds exact new tooling and retains the preceding auth
     cutover:{bundle_sha256:HP.bundle_sha256,executor_exact_sha:G108_PINS.producer},executor:{sha256:G108_PINS.producer_fingerprint}};
   assert.equal(validateG108HubAuthority(release,authority,facts).executor_sha,sha);
   for(const change of [v=>v.tooling_sha='b'.repeat(40),v=>v.release_admissions.original=false,
-    v=>v.g108_hub_config_amendment.correction.rows[0].after='0'.repeat(64),v=>v.g108_hub_config_amendment.changed_paths.pop()]){
+    v=>v.g108_hub_config_amendment.correction.rows[0].after='0'.repeat(64),v=>v.g108_hub_config_amendment.changed_paths.pop(),
+    v=>delete v.g108_hub_config_amendment.risk_acceptance,v=>v.g108_hub_config_amendment.risk_acceptance.message_id='other',
+    v=>v.g108_hub_config_amendment.qualified_parent='f'.repeat(40)]){
     const bad=structuredClone(authority);change(bad);assert.throws(()=>validateG108HubAuthority(release,bad,facts),/KRM_G108_HUB/);
   }
+});
+
+test('G108 qualified shutdown rejects false saved proof and wrong human authorization',()=>{
+  assert.equal(validateG108QualifiedShutdown(qualifiedSaved(),RISK),true);
+  for(const change of [v=>v.confirmed=true,v=>v.persistence_status='PASS',v=>v.lifecycle_confirmed=false,
+    v=>v.risk_acceptance.message_id='other',v=>v.risk_acceptance.lease_id='other',v=>v.risk_acceptance.rows.pop(),
+    v=>v.before.pop(),v=>v.before[0].char_id=999]){
+    const s=structuredClone(qualifiedSaved());change(s);assert.throws(()=>validateG108QualifiedShutdown(s,RISK),/KRM_G108_HUB/);
+  }
+  assert.throws(()=>validateG108QualifiedShutdown(qualifiedSaved(),null),/RISK_AUTHORIZATION/);
+  assert.throws(()=>validateG108QualifiedShutdown({confirmed:true},RISK),/QUALIFIED_SHUTDOWN/);
+});
+test('G108 Hub runner selects four retained exceptions for actual materialization path',()=>{
+  assert.deepEqual(liveRepresentation({g108_amendment:{amendment:{schema_version:HP.schema_version}}}),G108_HUB_REPRESENTATION);
+  assert.equal(liveRepresentation({}).files.length,6);
+  assert.equal(liveRepresentation({g108_amendment:{amendment:{schema_version:'krm-g108-closure-amendment-v1'}}}).files.length,5);
 });
 test('G108 Hub correction runner retains same lease and APPLIED revision arguments',()=>{
   const args={'--action':'v2-g108-hub-correct','--execute':'true','--production-root':process.cwd(),'--release':process.cwd()+'/release.json',

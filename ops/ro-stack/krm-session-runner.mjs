@@ -113,7 +113,7 @@ export function validateRetainedRepresentation(task,m,authority,sealedRows,byteR
   return {schema_version:'g108-retained-representation-acceptance-v1',filtered_result:m.result,
     authority_sha:authority.authority_sha,executor_sha:m.source_sha,actual_raw_execution_identity:dataHash(rows),retained:r};
 }
-const liveRepresentation=authority=>authority?.g108_amendment?.amendment?.schema_version==='krm-g108-closure-amendment-v1'?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
+export const liveRepresentation=authority=>authority?.g108_amendment?.amendment?.schema_version===G108_HUB_CORRECTION.schema_version?G108_HUB_REPRESENTATION:authority?.g108_amendment?.amendment?.schema_version==='krm-g108-closure-amendment-v1'?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
 function runnerMaterialization(task,m,authority,sourceRoot){
   if(m.result==='PASS')return null;
   check(task.action==='canonical-operation'&&authority?.g108_amendment?.amendment?.retained_representation,'RUNNER_MATERIALIZATION');

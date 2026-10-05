@@ -715,6 +715,26 @@ export const G108_HUB_CORRECTION=Object.freeze({
       after:'1994E8A7EFA5B20B8E7E4B3DDEF366B25438A2D4E5AC9AAA05424BF3D1DDAA79',size:8274}
   ])
 });
+export const G108_HUB_RISK_ACCEPTANCE=Object.freeze({
+  status:'HUMAN_ACCEPTED_RESIDUAL_SAVE_RISK',date:'2026-10-06',
+  thread_id:'01a0fffe-6fc4-7982-8764-b8cef9aaa061',
+  message_id:'01a10e52-7458-7191-b7ac-63a23121552f',turn_id:'01a10e52-73e1-74f0-9ba3-922d649067f4',
+  instruction:'直接重啟',risk:'UNPROVEN_LAST_CHARACTER_AND_INVENTORY_PROGRESS_PERSISTENCE',
+  transaction_id:G108_HUB_CORRECTION.transaction_id,lease_id:G108_HUB_CORRECTION.lease_id,fence:18,
+  bundle_sha256:G108_HUB_CORRECTION.bundle_sha256,rows:G108_HUB_CORRECTION.rows,
+  character_ids:[150021,150022,150031,150035,150039,150040,150056,150067,150069,150070,150075,
+    150094,150095,150097,150098,150099,150101,150102,150105,150106,150107,150108],
+  lifecycle:'SAME_BINARY_GRACEFUL_NO_FORCE',persistence_status:'UNPROVEN'
+});
+export function validateG108QualifiedShutdown(saved,authorization) {
+  check(equal(authorization,G108_HUB_RISK_ACCEPTANCE),'KRM_G108_HUB_RISK_AUTHORIZATION');
+  check(saved?.schema_version==='g108-native-qualified-shutdown-readback-v1'&&saved.confirmed===false&&
+    saved.lifecycle_confirmed===true&&saved.persistence_status==='UNPROVEN'&&
+    equal(saved.risk_acceptance,authorization)&&
+    equal(saved.before.map(r=>r.char_id).sort((a,b)=>a-b),authorization.character_ids),
+    'KRM_G108_HUB_QUALIFIED_SHUTDOWN_REQUIRED');
+  return true;
+}
 export function assertG108HubCorrectionIdentity(ctx) {
   const p=G108_HUB_CORRECTION,l=ctx.lease;
   check(ctx.transactionId===p.transaction_id && ctx.bundle.owner_task_id===p.owner &&
@@ -744,7 +764,10 @@ export function validateG108HubLifecycle({ctx,journal,journalHash,intent,claim,a
   check(equal(intent.executor_claim,claim)&&claim.transaction_id===p.transaction_id&&Number.isSafeInteger(claim.pid)&&claim.pid>0,
     'KRM_G108_HUB_GATE_OWNER');
   check(!claimed,'KRM_G108_HUB_LIFECYCLE_ALREADY_CLAIMED');
-  check(action!=='start'||saved===true,'KRM_G108_HUB_SAVE_REQUIRED');
+  check(equal(intent.risk_acceptance,G108_HUB_RISK_ACCEPTANCE)&&
+    equal(intent.source_authority.g108_amendment.amendment.risk_acceptance,intent.risk_acceptance),
+    'KRM_G108_HUB_RISK_AUTHORIZATION');
+  if(action==='start')validateG108QualifiedShutdown(saved,intent.risk_acceptance);
   return true;
 }
 export function g108HubAmendment(ctx) {
@@ -775,7 +798,11 @@ export function g108HubAmendment(ctx) {
   for(const [i,row] of p.rows.entries())check(sameHash(hash(at(dir,'before/'+i)),row.before)&&
     sameHash(hash(at(dir,'after/'+i)),row.after),'KRM_G108_HUB_BACKUP_CHANGED');
   const saved=verifyReference(ctx.root,result.saved);
-  check(saved.schema_version==='g108-native-clean-shutdown-readback-v1'&&saved.confirmed===true&&
+  validateG108QualifiedShutdown(saved,intent.risk_acceptance);
+  check(equal(result.risk_acceptance,intent.risk_acceptance)&&result.persistence_status==='UNPROVEN'&&
+    equal(intent.source_authority.g108_amendment.amendment.risk_acceptance,intent.risk_acceptance),
+    'KRM_G108_HUB_RISK_AUTHORIZATION');
+  check(
     equal(saved.runtime_before.pids,intent.runtime_before.pids)&&
     ['login','char','map'].every(n=>saved.runtime_before.processes[n].started_at===intent.runtime_before.processes[n].started_at)&&
     saved.runtime_stopped.database_pid===intent.runtime_before.database_pid&&
@@ -792,7 +819,7 @@ export function g108HubAmendment(ctx) {
     'KRM_G108_HUB_GENERATION_CHANGED');
   verifyStartOwnership({...ctx,g108HubCorrection:{intent,effective_config_identity:identity}},generation.job_independence,'native',generation.runtime);
   return {result,intent,generation,config,identity,reference:reference(ctx.root,at(dir,'result.json')),
-    generationReference:result.generation};
+    generationReference:result.generation,risk_acceptance:intent.risk_acceptance,persistence_status:'UNPROVEN'};
 }
 export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=historicalKrm}={}) {
   const KRM=contract;
@@ -803,7 +830,8 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
   const hub=g108HubAmendment({root,txRoot:transactionPath(root,receipt.transaction_id),transactionId:receipt.transaction_id,
     bundle,bundleHash:receipt.bundle.sha256,lease:{lease_id:receipt.lease_id,owner_task_id:receipt.owner_task_id,fencing_generation:receipt.fencing_generation}});
   check(hub?equal(receipt.config_amendment,hub.reference)&&sameHash(receipt.effective_config_identity,hub.identity)&&
-    equal(receipt.runtime_generation,hub.generationReference):!receipt.config_amendment,'KRM_TERMINAL_HUB_AMENDMENT');
+    equal(receipt.runtime_generation,hub.generationReference)&&equal(receipt.risk_acceptance,hub.risk_acceptance)&&
+    receipt.persistence_status==='UNPROVEN':!receipt.config_amendment,'KRM_TERMINAL_HUB_AMENDMENT');
   const releaseFile=at(transactionPath(root,receipt.transaction_id),'release-data.json');
   if(fs.existsSync(releaseFile)||receipt.executor_schema){
     const d=validateReleaseData(read(releaseFile));

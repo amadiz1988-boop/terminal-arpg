@@ -11,7 +11,7 @@ import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mj
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,
-  G108_HUB_CORRECTION,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle } from './krm-executor-contract.mjs';
+  G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
@@ -405,6 +405,7 @@ async function correctG108Hub(ctx,a,{admissionFile,admissionSha256}) {
       sameHash(r.preimage_sha256,p.rows[i].before)&&r.bytes_length===p.rows[i].size), 'KRM_G108_HUB_INPUT_ROWS');
   const live=canonicalLiveAuthority(read(at(ctx.txRoot,'release-data.json')));
   check(live.g108_amendment?.amendment?.schema_version===p.schema_version,'KRM_G108_HUB_EXECUTION_AUTHORITY');
+  check(equal(live.g108_amendment.amendment.risk_acceptance,G108_HUB_RISK_ACCEPTANCE),'KRM_G108_HUB_RISK_AUTHORIZATION');
   const before=assertRuntime(await a.snapshot());await a.recoveryProbe({fullHealth:true});ctx.assertOwned();
   fs.mkdirSync(dir);fs.mkdirSync(at(dir,'before'));fs.mkdirSync(at(dir,'after'));
   copyVerified(at(ctx.txRoot,'journal.json'),at(dir,'applied-journal.json'),p.journal_sha256);
@@ -414,13 +415,14 @@ async function correctG108Hub(ctx,a,{admissionFile,admissionSha256}) {
     check(fs.statSync(at(dir,'after/'+i)).size===row.size,'KRM_G108_HUB_PAYLOAD_SIZE');
   }
   const intent=bind(ctx,{schema_version:p.schema_version,rows:p.rows,native_sha:p.native_sha,
+    risk_acceptance:live.g108_amendment.amendment.risk_acceptance,
     journal:reference(ctx.root,at(dir,'applied-journal.json')),stages:j.stages,source_authority:live,
     native_files:ctx.bundle.native.map(({path,sha256})=>({path,sha256})),runtime_before:before,
     max_sequences:1,executor_claim:read(at(ctx.txRoot,'executor.lock.json')),created_at:now()});
   writeNew(at(dir,'intent.json'),intent);
   try {
     const saved=await a.hubStopAndSave();ctx.assertOwned();
-    check(saved.confirmed===true,'KRM_G108_NATIVE_SAVE_UNCONFIRMED');
+    validateG108QualifiedShutdown(saved,intent.risk_acceptance);
     writeNew(at(dir,'saved.json'),saved);
     assertFiles(ctx.root,[...ctx.bundle.native,...ctx.bundle.config]);
     for(const [i,row] of p.rows.entries()){
@@ -444,6 +446,7 @@ async function correctG108Hub(ctx,a,{admissionFile,admissionSha256}) {
         config_identity:ctx.bundle.config_identity_sha256}]))});
     writeNew(at(dir,'generation.json'),generation);
     writeNew(at(dir,'result.json'),bind(ctx,{schema_version:p.schema_version,result:'COMPLETE',rows:p.rows,
+      risk_acceptance:intent.risk_acceptance,persistence_status:'UNPROVEN',
       intent:reference(ctx.root,at(dir,'intent.json')),generation:reference(ctx.root,at(dir,'generation.json')),
       saved:reference(ctx.root,at(dir,'saved.json')),effective_config_identity:identity,completed_at:now()}));
     g108HubAmendment(ctx);return {result:'G108_HUB_CONFIG_CORRECTED',receipt:reference(ctx.root,at(dir,'result.json')),product_promoted:false};
@@ -1131,7 +1134,8 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
     if(exists(sealed))check(equal(read(sealed),copied),'KRM_ACCEPTANCE_CHANGED');else writeNew(sealed,copied);
     const hub=g108HubAmendment(ctx);
     const receipt=bind(ctx,{schema_version:'krm-deployment-receipt-v1',deploy_id:ctx.transactionId,result:'PROMOTED',
-      ...(hub?{config_amendment:hub.reference,effective_config_identity:hub.identity}:{}),
+      ...(hub?{config_amendment:hub.reference,effective_config_identity:hub.identity,
+        risk_acceptance:hub.risk_acceptance,persistence_status:hub.persistence_status}:{}),
       release:identities(KRM),web_git_sha:KRM.web.accepted_source_sha,native_git_sha:KRM.native.accepted_source_sha,
       asset_git_sha:KRM.assets.git_sha,bundle:reference(ctx.root,at(ctx.txRoot,'bundle/bundle.json')),
       rollback_contract:j.rollback,stages:j.stages,acceptance:reference(ctx.root,sealed),
@@ -1154,7 +1158,8 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
     atomic(at(ctx.root,STATE),{...state,current_deploy_id:ctx.transactionId,current_web_git_sha:receipt.web_git_sha,
       current_native_git_sha:receipt.native_git_sha,current_asset_git_sha:receipt.asset_git_sha,
       current_native_binary_sha256:map.sha256,native_binaries:ctx.bundle.native.filter(r=>r.path.endsWith('.exe')).map(({path,sha256})=>({path,sha256})),
-      ...(receipt.config_amendment?{config_amendment:receipt.config_amendment,effective_config_identity:receipt.effective_config_identity}:{}),
+      ...(receipt.config_amendment?{config_amendment:receipt.config_amendment,effective_config_identity:receipt.effective_config_identity,
+        risk_acceptance:receipt.risk_acceptance,persistence_status:receipt.persistence_status}:{}),
       last_deploy_receipt:ref.path,last_deploy_receipt_sha256:ref.sha256,deployment_disposition:'PROMOTED',
       production_drift:'CLOSED',drift_reason:null,pending_krm_transaction:null,deployment_lease:'RELEASE_PENDING',
       live_acceptance_results:receipt.live_acceptance_results,runtime_snapshot:receipt.runtime,
@@ -1212,12 +1217,12 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
     const claim=read(at(ctx.txRoot,'executor.lock.json'));
     validateG108HubLifecycle({ctx,journal:j,journalHash:hash(at(ctx.txRoot,'journal.json')),intent,claim,action:nativeAction,
       claimed:exists(at(dir,nativeAction+'-claim.json')),completed:exists(at(dir,'result.json')),failed:exists(at(dir,'failure.json')),
-      saved:exists(at(dir,'saved.json'))&&read(at(dir,'saved.json')).confirmed===true});
+      saved:exists(at(dir,'saved.json'))?read(at(dir,'saved.json')):null});
     try{process.kill(claim.pid,0);}catch{throw Error('KRM_G108_HUB_EXECUTOR_NOT_ACTIVE');}
     assertFiles(ctx.root,ctx.bundle.native);
     const config=nativeAction==='stop'?ctx.bundle.config:g108HubEffectiveConfig(ctx.bundle,p.rows);
     assertFiles(ctx.root,config);
-    if(nativeAction==='start')check(verifyReference(ctx.root,reference(ctx.root,at(dir,'saved.json'))).confirmed===true&&
+    if(nativeAction==='start')check(validateG108QualifiedShutdown(verifyReference(ctx.root,reference(ctx.root,at(dir,'saved.json'))),intent.risk_acceptance)&&
       p.rows.every((r,i)=>sameHash(read(at(dir,'file-'+i+'.json')).sha256,r.after)),'KRM_G108_HUB_SAVE_REQUIRED');
     const claimed=at(dir,nativeAction+'-claim.json');
     check(!exists(claimed),'KRM_G108_HUB_LIFECYCLE_ALREADY_CLAIMED');
