@@ -774,12 +774,45 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
   const a=verifyReference(root,receipt.acceptance),base=path.dirname(at(root,receipt.acceptance.path));
   check(a.schema_version==='krm-acceptance-v1' && a.transaction_id===receipt.transaction_id && a.lease_id===receipt.lease_id &&
     sameHash(a.bundle_sha256,receipt.bundle.sha256) && equal(a.release,identities(KRM)),'KRM_TERMINAL_ACCEPTANCE_INVALID');
-  for(const key of ['functional','browser','user_visual']) {
-    check(a.gates?.[key]?.pass===true,'KRM_TERMINAL_ACCEPTANCE_GATE_MISSING');
-    const proof=verifyReference(base,a.gates[key].evidence);
-    check(proof.pass===true && equal(proof.release,identities(KRM)) && (key==='user_visual'||proof.transaction_id===receipt.transaction_id),
-      'KRM_TERMINAL_ACCEPTANCE_EVIDENCE_CHANGED');
-  }
+  const accepted=verifyAcceptanceGates(a,base,KRM);
+  if(accepted.user_visual)check(equal(receipt.live_acceptance_results,accepted),'KRM_TERMINAL_ACCEPTANCE_RESULT_CHANGED');
   if(currentBytes) assertFiles(root,[...bundle.native,...bundle.files,...(bundle.removed_files||[]),...(bundle.config||[])]);
   return true;
+}
+
+// PC explicitly deferred human visual review for this release only. Technical
+// evidence stays mandatory and the receipt never represents human observation.
+export const G108_VISUAL_DEFERRAL=Object.freeze({
+  authorization_id:'PC_G108_OVERNIGHT_VISUAL_DEFERRAL_20261006',
+  transaction_id:'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2',
+  lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',
+  bundle_sha256:'9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA',
+  release:{web_sha:'981ad8061d1fbc8e315c743652ebfc16a24ef4fb',native_sha:'0695955e2f1f532ab45dbf4f153fdebea13e436f',asset_sha:'0014a0b2bccf72bfe2d66a2d1bd44d5dbc2907a6'},
+  status:'PENDING_MORNING_REVIEW',disposition:'NON_BLOCKING_BY_EXPLICIT_USER_DIRECTION'
+});
+export function verifyAcceptanceGates(a,base,KRM){
+  const proofs={};
+  for(const key of ['functional','browser','user_visual']){
+    const gate=a.gates?.[key];check(gate?.evidence?.path&&gate.evidence.sha256,'KRM_ACCEPTANCE_GATE_REQUIRED:'+key);
+    const proof=verifyReference(base,gate.evidence);proofs[key]=proof;
+    const deferred=key==='user_visual'&&gate.pass===false;
+    check((deferred?proof.pass===false:gate.pass===true&&proof.pass===true)&&equal(proof.release,identities(KRM))&&
+      (key==='user_visual'||proof.transaction_id===a.transaction_id),'KRM_ACCEPTANCE_EVIDENCE_INVALID:'+key);
+    if(deferred){
+      const d=G108_VISUAL_DEFERRAL;
+      check(a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
+        equal(proof.authorization,d)&&proof.transaction_id===d.transaction_id&&proof.observed===false&&proof.status===d.status&&proof.disposition===d.disposition,
+        'KRM_G108_VISUAL_DEFERRAL_NOT_AUTHORIZED');
+      const browser=proofs.browser;
+      check(browser.mode==='TEST_PLAYER_REAL_APP'&&browser.desktop?.pass===true&&browser.mobile?.pass===true&&
+        browser.desktop.width===1440&&browser.desktop.height===1000&&browser.mobile.width===390&&browser.mobile.height===844&&
+        browser.horizontal_overflow===false,'KRM_G108_REAL_BROWSER_REQUIRED');
+      for(const viewport of ['desktop','mobile']){
+        const ref=browser[viewport].screenshot;
+        check(ref?.path&&sameHash(hash(at(path.dirname(at(base,a.gates.browser.evidence.path)),ref.path)),ref.sha256),'KRM_G108_BROWSER_SCREENSHOT_REQUIRED');
+      }
+      return {pass:true,technical_pass:true,user_visual:{pass:false,observed:false,status:d.status,disposition:d.disposition,authorization_id:d.authorization_id}};
+    }
+  }
+  return {pass:true};
 }

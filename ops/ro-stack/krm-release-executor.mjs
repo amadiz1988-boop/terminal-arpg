@@ -10,18 +10,18 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
 import {executeKrmAbort,precheckKrmAbort,abortNativeGate,reconcileKrmAbort,precheckKrmAbortReconcile} from './krm-abort.mjs';
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,WEB_RECOVERY_DIR,inspectWebRecoveryHistory} from './krm-web-recovery.mjs';
-import {verifyStartOwnership,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
+import {verifyStartOwnership,verifyLiveDashboardOwnership,verifyDashboardCallerProof} from './krm-launch-ownership.mjs';
 import {isSuccessor10Recovery,nativeNotStarted} from './krm-successor10-recovery.mjs';
 import {isSuccessor16Recovery,verifyS16Continuity,assertS16NativeNotStarted,verifyS16Staging,
   claimS16NativeAttempt,claimS16NativeAction} from './krm-successor16-recovery.mjs';
 import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108Staging,
-  isG108AssetsRecovery,claimG108AssetsAttempt,g108DashboardProof,G108_PINS,G108_ASSETS_PINS,
+  isG108AssetsRecovery,isG108AssetsContinuation,g108RetainedStaging,claimG108AssetsAttempt,g108DashboardProof,G108_PINS,G108_ASSETS_PINS,
   G108_DASHBOARD_PARENT,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE,G108_DASHBOARD_RECONCILE_RETRY} from './krm-successor16-recovery.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
@@ -339,6 +339,16 @@ async function verifyCompleted(ctx,a,s,r) {
 function verifyPayloadReceipt(ctx,s,p) {
   const KRM=ctx.contract||historicalKrm;
   if(s==='web')verifyStartOwnership(ctx,p.job_independence,'dashboard',p.runtime_after);
+  if(s==='assets'&&isG108AssetsContinuation(ctx)){
+    check(p.job_independence?.path===path.relative(ctx.root,at(ctx.txRoot,'payload/assets/dashboard-start-ownership.json')).replaceAll('\\','/'),'KRM_G108_ASSETS_CALLER_PATH');
+    const owner=verifyReference(ctx.root,p.job_independence);
+    check(owner.schema_version==='krm-dashboard-caller-ownership-v2'&&owner.role==='dashboard'&&owner.transaction_id===ctx.transactionId&&
+      owner.lease_id===ctx.lease.lease_id&&owner.fencing_generation===ctx.lease.fencing_generation&&sameHash(owner.bundle_sha256,ctx.bundleHash),'KRM_G108_ASSETS_CALLER_BINDING');
+    // Assets precede Web: this caller ran the exact old service, not the candidate service.
+    const service=ctx.bundle.files.find(f=>f.path===G108_DASHBOARD_RECOVERY.service.path);
+    check(sameHash(service?.preimage_sha256,G108_DASHBOARD_RECOVERY.service.sha256),'KRM_G108_ASSETS_SERVICE_CHANGED');
+    verifyDashboardCallerProof({...ctx,bundle:{...ctx.bundle,files:ctx.bundle.files.map(f=>f===service?{...f,sha256:service.preimage_sha256}:f)}},owner,p.runtime_after);
+  }
   const rows=phaseRows(ctx.bundle,s);
   check(p.schema_version==='krm-payload-receipt-v1' && p.result==='COMPLETE' && p.phase===s &&
     p.transaction_id===ctx.transactionId && p.lease_id===ctx.lease.lease_id &&
@@ -367,7 +377,7 @@ function runPayload(ctx,s,webRecovery=false,reverse=false) {
   const logs=at(ctx.txRoot,relative);fs.mkdirSync(logs,{recursive:true});
   const out=fs.openSync(at(logs,'executor.stdout.log'),'wx'),err=fs.openSync(at(logs,'executor.stderr.log'),'wx');
   let r;try {r=spawnSync('powershell.exe',args,{stdio:['ignore',out,err],windowsHide:true,
-    env:windowsPowerShellEnv(),timeout:1800000});} finally {fs.fsyncSync(out);fs.fsyncSync(err);fs.closeSync(out);fs.closeSync(err);}
+    env:isG108AssetsContinuation(ctx)?g108DashboardEnvironment():windowsPowerShellEnv(),timeout:1800000});} finally {fs.fsyncSync(out);fs.fsyncSync(err);fs.closeSync(out);fs.closeSync(err);}
   check(r.status===0 && !r.error,'KRM_PAYLOAD_EXECUTOR_FAILED');
   const receipt=at(ctx.txRoot,relative+'/deploy-receipt.json');
   if(reverse){const r=read(receipt);check(r.result==='RESTORED'&&r.transaction_id===ctx.transactionId&&r.owner_task_id===KRM.owner&&
@@ -1019,12 +1029,7 @@ function acceptance(ctx,file,sha256) {
   const a=read(file);
   check(a.schema_version==='krm-acceptance-v1' && a.transaction_id===ctx.transactionId &&
     a.lease_id===ctx.lease.lease_id && sameHash(a.bundle_sha256,ctx.bundleHash) && equal(a.release,identities(KRM)),'KRM_ACCEPTANCE_IDENTITY_INVALID');
-  for(const key of ['functional','browser','user_visual']) {
-    const gate=a.gates?.[key];check(gate?.pass===true && gate.evidence?.path && gate.evidence?.sha256,'KRM_ACCEPTANCE_GATE_REQUIRED:'+key);
-    const proof=verifyReference(path.dirname(file),gate.evidence);
-    check(proof.pass===true && equal(proof.release,identities(KRM)) &&
-      (key==='user_visual'||proof.transaction_id===ctx.transactionId),'KRM_ACCEPTANCE_EVIDENCE_INVALID:'+key);
-  }
+  verifyAcceptanceGates(a,path.dirname(file),KRM);
   return a;
 }
 async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
@@ -1041,7 +1046,15 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
     const copied=structuredClone(accepted);
     for(const key of Object.keys(copied.gates)) {
       const ref=copied.gates[key].evidence,dest=at(ctx.txRoot,'acceptance/'+key+'.json');
-      copyVerified(at(path.dirname(acceptanceFile),ref.path),dest,ref.sha256);
+      if(key==='browser'&&copied.gates.user_visual.pass===false){
+        const browser=verifyReference(path.dirname(acceptanceFile),ref);
+        for(const viewport of ['desktop','mobile']){
+          const screenshot=browser[viewport].screenshot,target=at(ctx.txRoot,'acceptance/'+viewport+'.png');
+          copyVerified(at(path.dirname(at(path.dirname(acceptanceFile),ref.path)),screenshot.path),target,screenshot.sha256);
+          browser[viewport].screenshot=reference(path.dirname(dest),target);
+        }
+        if(exists(dest))check(equal(read(dest),browser),'KRM_ACCEPTANCE_CHANGED');else writeNew(dest,browser);
+      }else copyVerified(at(path.dirname(acceptanceFile),ref.path),dest,ref.sha256);
       copied.gates[key].evidence=reference(ctx.txRoot,dest);
     }
     if(exists(sealed))check(equal(read(sealed),copied),'KRM_ACCEPTANCE_CHANGED');else writeNew(sealed,copied);
@@ -1053,7 +1066,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
         predecessorNativeRecovery(ctx.bundle,ctx.bundleRoot).generation.path))}:
         recoveryGeneration(ctx)?{runtime_generation:recoveryGeneration(ctx).reference}:{}),
       ...(ctx.bundle.predecessor?{handoff:reference(ctx.root,at(ctx.txRoot,'handoff.complete.json'))}:{}),
-      live_acceptance_results:{pass:true},runtime:health,openkore_runtime_count:0,
+      live_acceptance_results:verifyAcceptanceGates(copied,ctx.txRoot,KRM),runtime:health,openkore_runtime_count:0,
       previous_receipt:ctx.bundle.rollback.previous_receipt,accepted_capabilities:ctx.baseline.accepted_capabilities,
       history_preserved:true,deployed_at:now(),...(ctx.v2ReleaseData?releaseReceiptIdentity(ctx.v2ReleaseData):{})});
     writeNew(finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
@@ -1164,6 +1177,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
     return {eligible:true,transaction_id:transactionId,lease_id:ctx.lease.lease_id,owner_task_id:owner,
       bundle_sha256:ctx.bundleHash,manifest_sha256:ctx.bundle.manifest.sha256,phase,...fence(ctx),
       ...(isG108AssetsRecovery(ctx)?{g108_dashboard:g108DashboardProof(ctx,phase,true)}:{}),
+      ...(phase==='assets'&&isG108AssetsContinuation(ctx)?{g108_staging_root:g108RetainedStaging(ctx)}:{}),
       ...(webRecovery?{web_recovery:WEB_RECOVERY_DIR,admitted_tooling_sha:ctx.webRecoveryTooling?.git_sha||'isolated'}:{}),
       receipt_path:at(ctx.txRoot,(webRecovery?WEB_RECOVERY_DIR+'/':'')+'payload/'+phase+'/deploy-receipt.json'),predeploy_baseline:ctx.baseline.current_deploy_id,
       files:rows.map(r=>({...r,source:r.sha256===null?null:at(ctx.bundleRoot,r.source)}))};

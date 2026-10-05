@@ -431,6 +431,13 @@ function Invoke-KrmDashboardPhase {
         @((Get-ChildItem -LiteralPath $runRoot -Filter 'failure-*.json' -ErrorAction SilentlyContinue)).Count) {
       throw 'KRM_PRIOR_ATTEMPT_REQUIRES_RECOVERY'
     }
+    $stagingRoot=$runRoot
+    if($gate.g108_staging_root){
+      $expectedStaging=Get-KrmBoundedPath $production ('.local/ro-stack/krm-transactions/'+$KrmTransaction+'/payload/assets.superseded-g108-2/staged')
+      if($KrmPhase -cne 'assets' -or $KrmTransaction -cne 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -or
+        [IO.Path]::GetFullPath($gate.g108_staging_root) -ine $expectedStaging -or -not $gate.g108_dashboard){throw 'G108_RETAINED_STAGING_BINDING'}
+      $stagingRoot=Split-Path -Parent $expectedStaging
+    }
     $entries = [Collections.Generic.List[object]]::new()
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     if ($gate.files -isnot [array] -or $gate.files.Count -eq 0) { throw 'KRM_EMPTY_OR_INVALID_PAYLOAD' }
@@ -501,8 +508,11 @@ function Invoke-KrmDashboardPhase {
       if (-not $entry.Deleted) { Assert-KrmNoReparse $entry.Source }
       Assert-KrmEntryPreimage $entry
       Assert-KrmPayloadOwnership $production $gate
-      $staged = Get-KrmBoundedPath $runRoot ("staged/" + $entry.Path)
-      if (-not $entry.Deleted) { Copy-Validated $entry.Source $staged $entry.CandidateHash }
+      $staged = Get-KrmBoundedPath $stagingRoot ("staged/" + $entry.Path)
+      if (-not $entry.Deleted) {
+        if($gate.g108_staging_root){if((Get-Sha256 $staged) -ine $entry.CandidateHash){throw 'G108_RETAINED_STAGING_CHANGED'}}
+        else {Copy-Validated $entry.Source $staged $entry.CandidateHash}
+      }
       if (-not $entry.PreimageAbsent) {
         $backup = Get-KrmBoundedPath $runRoot ("backup/" + $entry.Path)
         Assert-KrmPayloadOwnership $production $gate
@@ -522,7 +532,7 @@ function Invoke-KrmDashboardPhase {
     $index = 0
     foreach ($entry in $entries) {
       Assert-KrmEntryPreimage $entry
-      $staged = Get-KrmBoundedPath $runRoot ("staged/" + $entry.Path)
+      $staged = Get-KrmBoundedPath $stagingRoot ("staged/" + $entry.Path)
       if (-not $entry.Deleted -and (Get-Sha256 $staged) -ne $entry.CandidateHash) { throw 'KRM_STAGED_HASH_MISMATCH' }
       if ($entry.PreimageHash -ne $entry.CandidateHash) {
         Assert-KrmPayloadOwnership $production $gate
@@ -557,7 +567,7 @@ function Invoke-KrmDashboardPhase {
         $stateRelative='.local/ro-stack/dashboard/state.json'
         $ownership.dashboard_state=@{path=$stateRelative;sha256=(Get-Sha256 (Get-KrmBoundedPath $production $stateRelative))}
       }
-      if($KrmPhase -ceq 'web'){
+      if($KrmPhase -ceq 'web' -or $gate.g108_staging_root){
         if($script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or $script:krmCallerJobProof.node.pid -ne $dashboardIdentity.pid -or $script:krmCallerJobProof.node.started_at -cne $dashboardIdentity.started_at){throw 'KRM_DASHBOARD_CALLER_OWNERSHIP_UNPROVEN'}
         $ownership.schema_version='krm-dashboard-caller-ownership-v2'
         $ownership.caller_job_proof=$script:krmCallerJobProof

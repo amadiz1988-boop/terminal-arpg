@@ -472,7 +472,7 @@ function Confirm-ReauthRecovery {
 function Invoke-DashboardService([string]$Action) {
   Assert-PayloadBudget
   $service = Join-Path $plan.Production 'ops\ro-stack\dashboard-service.ps1'
-  if (($G108DashboardRecovery -or $KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction -or $V2Transaction) -and $Action -ceq 'start') {
+  if (($G108DashboardRecovery -or $script:krmRestoreGate.g108_staging_root -or $KrmWebRecovery -or $KrmPhase -ceq 'web' -or $G95Transaction -or $V2Transaction) -and $Action -ceq 'start') {
     . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
     $script:krmCallerJobProof=Start-DashboardWithCallerJob -ProductionRoot $plan.Production -OutputRoot $runRoot
     $script:krmDashboardLaunch=$script:krmCallerJobProof.launcher

@@ -293,6 +293,14 @@ test('G108 assets next authority keeps old producer and separately pins the seco
     x=>x.g108_dashboard_reconcile_retry_amendment.reconciliation.history={},x=>x.g108_dashboard_reconcile_amendment.executor.git_sha='e'.repeat(40)]){
     const bad=structuredClone(authority);edit(bad);assert.throws(()=>validateG108Authority(d,bad,facts));
   }
+  authority.g108_closure_amendment={...structuredClone(authority.g108_dashboard_reconcile_retry_amendment),schema_version:'krm-g108-closure-amendment-v1',
+    parent:G108_CLOSURE_PARENT,closure:structuredClone(G108_CLOSURE),retained_representation:structuredClone(G108_CLOSURE_REPRESENTATION),changed_paths:[...G108_CLOSURE_PATHS]};
+  authority.g108_dashboard_reconcile_retry_amendment.executor={...executor,git_sha:G108_CLOSURE_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  for(const edit of [x=>x.g108_closure_amendment.closure.qualified_sha256='0'.repeat(64),x=>x.g108_closure_amendment.retained_representation=G108_REPRESENTATION,
+    x=>x.g108_closure_amendment.changed_paths.pop(),x=>x.g108_dashboard_reconcile_retry_amendment.executor.git_sha='e'.repeat(40)]){
+    const bad=structuredClone(authority);edit(bad);assert.throws(()=>validateG108Authority(d,bad,facts));
+  }
 });
 
 function dashboardFixture(t){
@@ -562,4 +570,75 @@ Write-Output 'OPAQUE_FAIL_CLOSED_PASS'
 `;
   const r=spawnSync(G108_DASHBOARD_CONTINUATION.parent_shell.path,['-NoProfile','-Command',ps],{encoding:'utf8',windowsHide:true,timeout:10000});
   assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/OPAQUE_FAIL_CLOSED_PASS/);
+});
+
+import {G108_CLOSURE,G108_CLOSURE_PARENT,G108_CLOSURE_PATHS,G108_CLOSURE_REPRESENTATION,g108RetainedStaging} from '../krm-successor16-recovery.mjs';
+function restoredAssetsFixture(t){
+  const f=assetsFixture(t),c=f.ctx;
+  claimG108AssetsAttempt(c,f.observed,f.rows);
+  const k=structuredClone(G108_CLOSURE),r=structuredClone(G108_DASHBOARD_RECOVERY),q=structuredClone(G108_DASHBOARD_RECONCILE_RETRY);
+  const bound={transaction_id:c.transactionId,owner_task_id:c.lease.owner_task_id,lease_id:c.lease.lease_id,fencing_generation:c.lease.fencing_generation,bundle_sha256:c.bundleHash};
+  f.put(at(c.txRoot,'payload/assets/staged/assets/one'),'NEW ASSET');
+  const child=read(at(c.txRoot,'payload/assets.superseded-g108-1/deploy-intent.json'));
+  f.put(at(c.txRoot,'payload/assets/deploy-intent.json'),child);
+  f.put(at(c.txRoot,r.failure),{...bound,phase:'assets',result:'FAILED',failure_phase:'DASHBOARD_START',automatic_rollback_attempted:true,
+    files:child.files,files_mutated:['assets/one'],files_restored:['assets/one']});
+  r.failure_sha256=hash(at(c.txRoot,r.failure));r.file_count=1;c.g108TestDashboard=r;
+  k.prior_attempt_sha256=hash(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json'));
+  q.generation={...f.observed.runtime.services.dashboard,pid:37920,in_any_job:true};
+  f.observed.runtime.services.dashboard=q.generation;
+  f.put(at(c.root,'.local/ro-stack/dashboard/state.json'),{pid:37920});q.state_sha256=hash(at(c.root,'.local/ro-stack/dashboard/state.json'));
+  f.put(at(c.txRoot,k.admission),{...bound,qualified:true});k.admission_sha256=hash(at(c.txRoot,k.admission));
+  f.put(at(c.txRoot,k.qualified),{...bound,schema_version:'krm-g108-qualified-live-reconciliation-v1',
+    admission_sha256:k.admission_sha256,result:'CURRENT_CALLER_JOB_ABSENT_AND_GENERATION_SURVIVES',formal_caller_proof:'UNPROVEN',no_lifecycle_action:true,assets_complete:false,
+    request_instance:'CURRENT_REQUEST_INSTANCE_ABSENT',caller_job_observation:{status:'NOT_FOUND',win32_error:2},generation:q.generation,
+    dashboard_state:{path:'.local/ro-stack/dashboard/state.json',sha256:q.state_sha256}});
+  k.qualified_sha256=hash(at(c.txRoot,k.qualified));c.g108TestClosure=k;c.g108TestReconcile=q;c.g108RecoveryTooling.closure_parent=G108_CLOSURE_PARENT;
+  return {...f,k,r};
+}
+test('G108 restored assets reuse staged bytes once and preserve prior attempts',t=>{
+  const f=restoredAssetsFixture(t),c=f.ctx,old=hash(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json'));
+  claimG108AssetsAttempt(c,f.observed,f.rows);
+  const proof=g108DashboardProof(c,'assets',true);assert.equal(proof.identity.pid,37920);
+  assert.equal(read(at(c.txRoot,f.k.attempt)).result,'RESTORED_PREIMAGES_VERIFIED');
+  assert.equal(hash(at(c.txRoot,'recovery/g108-assets-reissue-attempt.json')),old);
+  assert.equal(hash(at(g108RetainedStaging(c),'assets/one')),f.rows[0].sha256);
+  assert.equal(fs.existsSync(at(c.txRoot,'payload/assets')),false);
+  assert.throws(()=>claimG108AssetsAttempt(c,f.observed,f.rows),/REPLAY_FORBIDDEN/);
+});
+test('G108 restored assets rejects changed evidence generation and incomplete restoration before claiming',t=>{
+  for(const edit of [f=>f.observed.runtime.services.dashboard.pid++,f=>f.ctx.lease.fencing_generation++,
+    f=>fs.appendFileSync(at(f.ctx.txRoot,f.k.qualified),' '),f=>fs.appendFileSync(at(f.ctx.txRoot,f.k.admission),' '),
+    f=>fs.appendFileSync(at(f.ctx.txRoot,'recovery/g108-assets-reissue-attempt.json'),' '),f=>f.put(at(f.ctx.txRoot,'payload/assets/staged/assets/one'),'wrong'),
+    f=>f.put(at(f.ctx.root,'assets/one'),'foreign'),f=>f.put(at(f.ctx.txRoot,'stages/web.intent.json'),{}),
+    f=>{const failed=read(at(f.ctx.txRoot,f.r.failure));failed.files_restored=[];f.put(at(f.ctx.txRoot,f.r.failure),failed);f.r.failure_sha256=hash(at(f.ctx.txRoot,f.r.failure));}]){
+    const f=restoredAssetsFixture(t);edit(f);assert.throws(()=>claimG108AssetsAttempt(f.ctx,f.observed,f.rows));assert.equal(fs.existsSync(at(f.ctx.txRoot,f.k.attempt)),false);
+  }
+});
+
+test('G108 actual PS staging consumes retained source without a third copy',()=>{
+  // Parse and execute only the exact staging loop; no process/runtime helper is invoked.
+  const text=fs.readFileSync(fileURLToPath(new URL('../krm-dashboard-phase.ps1',import.meta.url)),'utf8');
+  const start=text.indexOf('    foreach ($entry in $entries) {',text.indexOf("    $failurePhase = 'STAGING'"));
+  const block=text.slice(start,text.indexOf("    $failurePhase = 'DASHBOARD_STOP'",start));
+  const code=String.raw`
+$ErrorActionPreference='Stop';$copies=0;$gate=@{g108_staging_root='retained'};$stagingRoot='retained';$runRoot='new';$production='fixture'
+$entries=@(@{Deleted=$false;Path='one';Source='candidate';Target='live';CandidateHash='HASH';PreimageAbsent=$true})
+function Assert-KrmNoReparse($p){}
+function Assert-KrmEntryPreimage($p){}
+function Assert-KrmPayloadOwnership($p,$g){}
+function Get-KrmBoundedPath($p,$r){return "$p/$r"}
+function Get-Sha256($p){if($script:bad){return 'BAD'};if($p -ne 'retained/staged/one'){throw 'WRONG_SOURCE'};return 'HASH'}
+function Copy-Validated($a,$b,$c){$script:copies++}
+`+block+String.raw`
+if($copies -ne 0){throw 'THIRD_COPY'}
+$script:bad=$true;$rejected=$false
+try {`+block+String.raw`}catch{$rejected=$true};if(-not $rejected){throw 'DRIFT_ACCEPTED'}
+$gate=@{};$script:bad=$false
+`+block+String.raw`
+if($copies -ne 1){throw 'ORDINARY_COPY_CHANGED'}
+'G108_STAGING_PS_PASS'
+`;
+  const result=spawnSync('powershell.exe',['-NoProfile','-Command',code],{encoding:'utf8',windowsHide:true,timeout:10000});
+  assert.equal(result.status,0,result.stdout+result.stderr);assert.match(result.stdout,/G108_STAGING_PS_PASS/);
 });

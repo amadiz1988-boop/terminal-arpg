@@ -149,3 +149,32 @@ test('resume relies on pinned transaction, original bundle may be unavailable',a
   const f=fixture();await run(f);fs.renameSync(f.opts.bundleFile,f.opts.bundleFile+'.unavailable');
   await run(f,'resume',{bundleFile:undefined,bundleSha256:undefined});once(f);
 });
+
+import os from 'node:os';
+import path from 'node:path';
+import {verifyAcceptanceGates,G108_VISUAL_DEFERRAL,reference} from '../krm-executor-contract.mjs';
+test('G108 exact overnight deferral requires actual technical browser and screenshot evidence',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g108-visual-contract-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const d=G108_VISUAL_DEFERRAL,K={web:{accepted_source_sha:d.release.web_sha},native:{accepted_source_sha:d.release.native_sha},assets:{git_sha:d.release.asset_sha}};
+  const make=()=>{
+    fs.writeFileSync(at(dir,'desktop.png'),'isolated screenshot bytes');fs.writeFileSync(at(dir,'mobile.png'),'isolated screenshot bytes');
+    const technical={pass:true,transaction_id:d.transaction_id,release:d.release};
+    const values={functional:technical,browser:{...technical,mode:'TEST_PLAYER_REAL_APP',horizontal_overflow:false,
+      desktop:{pass:true,width:1440,height:1000,screenshot:reference(dir,at(dir,'desktop.png'))},mobile:{pass:true,width:390,height:844,screenshot:reference(dir,at(dir,'mobile.png'))}},
+      user_visual:{pass:false,observed:false,transaction_id:d.transaction_id,release:d.release,authorization:d,status:d.status,disposition:d.disposition}};
+    const a={transaction_id:d.transaction_id,lease_id:d.lease_id,bundle_sha256:d.bundle_sha256,release:d.release,gates:{}};
+    for(const [key,value] of Object.entries(values)){atomic(at(dir,key+'.json'),value);a.gates[key]={pass:value.pass,evidence:reference(dir,at(dir,key+'.json'))};}
+    return {a,values};
+  };
+  const good=make();assert.deepEqual(verifyAcceptanceGates(good.a,dir,K),{pass:true,technical_pass:true,user_visual:{pass:false,observed:false,status:d.status,disposition:d.disposition,authorization_id:d.authorization_id}});
+  for(const edit of [x=>x.a.transaction_id='other',x=>x.a.bundle_sha256='0'.repeat(64),x=>x.a.lease_id='other',
+    x=>delete x.values.user_visual.authorization,x=>x.values.user_visual.observed=true,x=>x.values.user_visual.pass=true,
+    x=>x.values.browser.pass=false,x=>x.values.browser.mobile.width=400,x=>x.values.browser.mode='ISOLATED',x=>x.values.browser.desktop.pass=false,
+    x=>x.values.browser.horizontal_overflow=true,x=>x.values.functional.pass=false]){
+    const x=make();edit(x);for(const [key,value] of Object.entries(x.values)){atomic(at(dir,key+'.json'),value);x.a.gates[key].evidence=reference(dir,at(dir,key+'.json'));}
+    assert.throws(()=>verifyAcceptanceGates(x.a,dir,K));
+  }
+  const missing=make();fs.unlinkSync(at(dir,'mobile.png'));assert.throws(()=>verifyAcceptanceGates(missing.a,dir,K));
+  const normal=make();normal.values.user_visual={pass:true,release:d.release};atomic(at(dir,'user_visual.json'),normal.values.user_visual);
+  normal.a.gates.user_visual={pass:true,evidence:reference(dir,at(dir,'user_visual.json'))};assert.deepEqual(verifyAcceptanceGates(normal.a,dir,K),{pass:true});
+});

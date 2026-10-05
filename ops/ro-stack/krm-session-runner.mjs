@@ -5,7 +5,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {bytesHash,dataHash,fixedExecutorIdentity,same} from './krm-release-data.mjs';
 import {AUTHORITY_PATH,AUTHORITY_REF,REPOSITORY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
-import {G108_PINS,G108_REPRESENTATION} from './krm-successor16-recovery.mjs';
+import {G108_PINS,G108_REPRESENTATION,G108_CLOSURE,G108_CLOSURE_REPRESENTATION} from './krm-successor16-recovery.mjs';
 import {materializationIdentity} from './krm-accelerator-evidence.mjs';
 const check=(v,c)=>{if(!v)throw Error(c);};
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -83,18 +83,18 @@ function canonicalTask(task){if(task.action!=='canonical-operation')return;const
   return authority;
 }
 export function validateRetainedRepresentation(task,m,authority,sealedRows,byteRows){
-  const a=authority?.g108_amendment?.amendment,p=G108_PINS,r=G108_REPRESENTATION;
+  const a=authority?.g108_amendment?.amendment,p=G108_PINS,closure=a?.schema_version==='krm-g108-closure-amendment-v1',r=closure?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
   const argv=Object.fromEntries(task.argv?.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]])||[]);
-  check(task.action==='canonical-operation'&&['v2-resume','v2-g108-dashboard-recover'].includes(argv['--action'])&&argv['--transaction']===p.transaction_id&&
-    argv['--owner']===p.owner&&argv['--lease-id']===p.lease_id&&argv['--fence']===String(p.fence)&&argv['--revision']==='7'&&
-    ['krm-g108-representation-amendment-v1','krm-g108-hash-case-amendment-v1','krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1'].includes(a?.schema_version)&&
+  check(task.action==='canonical-operation'&&(closure?['v2-resume','v2-health','v2-acceptance','v2-finalize']:['v2-resume','v2-g108-dashboard-recover']).includes(argv['--action'])&&argv['--transaction']===p.transaction_id&&
+    argv['--owner']===p.owner&&(closure&&argv['--action']!=='v2-resume'||argv['--lease-id']===p.lease_id&&argv['--fence']===String(p.fence)&&argv['--revision']==='7')&&
+    ['krm-g108-representation-amendment-v1','krm-g108-hash-case-amendment-v1','krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1','krm-g108-closure-amendment-v1'].includes(a?.schema_version)&&
     (argv['--action']!=='v2-g108-dashboard-recover'||['krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1'].includes(a.schema_version))&&same(a.original,p)&&same(a.retained_representation,r)&&
-    a.executor.git_sha===m.source_sha&&a.executor.fingerprint===m.fingerprint&&authority.authority_sha,'RUNNER_RETAINED_AUTHORITY');
+    a.executor.git_sha===m.source_sha&&a.executor.fingerprint===m.fingerprint&&authority.authority_sha&&(!closure||same(a.closure,G108_CLOSURE)),'RUNNER_RETAINED_AUTHORITY');
   check(m.result==='BLOCK'&&m.clean_tree===true&&m.files.length===57&&new Set(m.files.map(f=>f.path)).size===57&&
     same(m.errors.map(e=>({path:e.path,error:e.error})).sort((x,y)=>x.path.localeCompare(y.path)),
       r.files.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})).sort((x,y)=>x.path.localeCompare(y.path))), 'RUNNER_RETAINED_SCOPE');
   const rows=m.files.map(f=>({path:f.path,sha256:f.worktree_sha256})).sort((x,y)=>x.path.localeCompare(y.path));
-  check(dataHash(rows)===m.fingerprint&&byteRows.length===6&&new Set(byteRows.map(f=>f.path)).size===6,'RUNNER_RETAINED_RAW_GRAPH');
+  check(dataHash(rows)===m.fingerprint&&byteRows.length===r.files.length&&new Set(byteRows.map(f=>f.path)).size===r.files.length,'RUNNER_RETAINED_RAW_GRAPH');
   for(const f of m.files){
     check(!f.attributes.some(x=>/: (filter|working-tree-encoding|ident): /.test(x)&&!/: (unset|unspecified)$/.test(x)),'RUNNER_RETAINED_TRANSFORM');
     const pin=r.files.find(x=>x.path===f.path);
@@ -111,13 +111,15 @@ export function validateRetainedRepresentation(task,m,authority,sealedRows,byteR
   return {schema_version:'g108-retained-representation-acceptance-v1',filtered_result:m.result,
     authority_sha:authority.authority_sha,executor_sha:m.source_sha,actual_raw_execution_identity:dataHash(rows),retained:r};
 }
+const liveRepresentation=authority=>authority?.g108_amendment?.amendment?.schema_version==='krm-g108-closure-amendment-v1'?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
 function runnerMaterialization(task,m,authority,sourceRoot){
   if(m.result==='PASS')return null;
   check(task.action==='canonical-operation'&&authority?.g108_amendment?.amendment?.retained_representation,'RUNNER_MATERIALIZATION');
   const argv=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
   const bundle=path.join(argv['--production-root'],'.local/ro-stack/krm-transactions',G108_PINS.transaction_id,'bundle/bundle.json');
   check(hash(bundle)===G108_PINS.bundle_sha256,'RUNNER_RETAINED_BUNDLE');
-  const bytes=G108_REPRESENTATION.files.map(f=>({path:f.path,raw:fs.readFileSync(path.join(sourceRoot,f.path)),blob:git(sourceRoot,['show',m.source_sha+':'+f.path])}));
+  const retained=liveRepresentation(authority);
+  const bytes=retained.files.map(f=>({path:f.path,raw:fs.readFileSync(path.join(sourceRoot,f.path)),blob:git(sourceRoot,['show',m.source_sha+':'+f.path])}));
   return validateRetainedRepresentation(task,m,authority,read(bundle).executor_tooling,bytes);
 }
 export function runnerStatus(runDirectory,options={}){try{return runnerObservation(runDirectory,options);}catch(e){return {status:'UNKNOWN',reason:'RUNNER_EVIDENCE_INVALID',error_code:e.message,product_success:false};}}
