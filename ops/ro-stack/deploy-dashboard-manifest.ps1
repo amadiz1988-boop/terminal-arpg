@@ -33,6 +33,7 @@ $watchdogName = 'GhostIslandRO-WebInfraWatchdog'
 $script:fixtureDashboardPid = 9000
 $script:watchdogWasEnabled = $false
 $script:watchdogChanged = $false
+$script:watchdogStateCaptured = $false
 $script:simulatedStartFailureConsumed = $false
 $script:completePaths = $null
 $script:payloadTimer = [Diagnostics.Stopwatch]::StartNew()
@@ -488,7 +489,24 @@ function Invoke-DashboardService([string]$Action) {
   } finally { $process.Dispose() }
 }
 
+function Assert-G108DashboardIdentity($Proof, $Identity) {
+  if ($Proof.transaction_id -cne $KrmTransaction -or $Proof.phase -cne $KrmPhase -or
+      $Proof.lease_id -cne $script:krmRestoreGate.lease_id -or
+      $Proof.fencing_generation -ne $script:krmRestoreGate.fencing_generation -or
+      $Proof.bundle_sha256 -cne $script:krmRestoreGate.bundle_sha256) { throw 'KRM_G108_DASHBOARD_BINDING_CHANGED' }
+  foreach ($ref in $Proof.refs) {
+    $file=Get-KrmBoundedPath $plan.Production $ref.path
+    if ((Get-Sha256 $file) -ine $ref.sha256) { throw 'KRM_G108_DASHBOARD_EVIDENCE_CHANGED' }
+  }
+  foreach ($key in @('pid','started_at','executable_path','executable_sha256','parent_pid','account')) {
+    if ([string]$Identity.$key -cne [string]$Proof.identity.$key) { throw 'KRM_G108_DASHBOARD_GENERATION_CHANGED' }
+  }
+  $state=Read-LaunchEvidence (Get-KrmBoundedPath $plan.Production $Proof.state.path)
+  if ([int]$state.pid -ne [int]$Identity.pid) { throw 'KRM_G108_DASHBOARD_STATE_CHANGED' }
+}
+
 function Invoke-DashboardStop([int]$OldPid) {
+  $script:dashboardStopAttempted=$false
   Assert-RecoveryOwnership
   Assert-PayloadBudget
   $snapshot = Get-DashboardProducerSnapshot
@@ -501,10 +519,12 @@ function Invoke-DashboardStop([int]$OldPid) {
     $state=Read-LaunchEvidence (Join-Path $plan.Production '.local/ro-stack/dashboard/state.json')
     if([int]$state.pid -ne $OldPid){throw 'DASHBOARD_STOP_STATE_IDENTITY_CHANGED'}
     $identity=Get-LaunchProcessIdentity $OldPid
-    if (-not $state.startedAt -or ([DateTime]$state.startedAt).ToUniversalTime() -ne ([DateTime]$identity.started_at).ToUniversalTime()) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
+    if ($script:krmRestoreGate.g108_dashboard) { Assert-G108DashboardIdentity $script:krmRestoreGate.g108_dashboard $identity }
+    elseif (-not $state.startedAt -or ([DateTime]$state.startedAt).ToUniversalTime() -ne ([DateTime]$identity.started_at).ToUniversalTime()) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
     $ownedProcess=Assert-DashboardProcessIdentity $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs')
   }
   # Stop the held generation, not a second state-file PID read by the service.
+  $script:dashboardStopAttempted=$true
   try { Stop-IdentityBoundDashboard $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs') } finally { if($ownedProcess){$ownedProcess.Dispose()} }
   $deadline = (Get-Date).AddSeconds(10)
   do {
@@ -542,8 +562,22 @@ function Invoke-DashboardStart {
 function Suspend-WebWatchdog {
   if ($TestMode) { return }
   $task = Get-ScheduledTask -TaskName $watchdogName -ErrorAction Stop
-  $script:watchdogWasEnabled = [bool]$task.Settings.Enabled
-  if ($script:watchdogWasEnabled) {
+  if (-not $script:watchdogStateCaptured) {
+    $script:watchdogWasEnabled = [bool]$task.Settings.Enabled
+    if ($script:krmRestoreGate.g108_dashboard) {
+      if ($script:krmRestoreGate.g108_dashboard.watchdog_desired_enabled -ne $false -or $script:watchdogWasEnabled) { throw 'KRM_G108_WATCHDOG_STATE_CHANGED' }
+    }
+    if ($KrmPhase -and $runRoot) {
+      Write-KrmDurableRecord (Join-Path $runRoot 'watchdog-state.json') @{
+        transaction_id=$KrmTransaction;lease_id=$script:krmRestoreGate.lease_id;
+        fencing_generation=$script:krmRestoreGate.fencing_generation;bundle_sha256=$script:krmRestoreGate.bundle_sha256;
+        enabled_before=$script:watchdogWasEnabled;task_name=$watchdogName;
+        prior_intent=if($script:krmRestoreGate.g108_dashboard){'UNKNOWN'}else{'CAPTURED'};
+        disposition=if($script:krmRestoreGate.g108_dashboard){'DISABLED_BY_PC_DECISION'}else{'RESTORE_CAPTURED_STATE'} }
+    }
+    $script:watchdogStateCaptured=$true
+  }
+  if ([bool]$task.Settings.Enabled) {
     Disable-ScheduledTask -TaskName $watchdogName -ErrorAction Stop | Out-Null
     $script:watchdogChanged = $true
   }

@@ -179,6 +179,24 @@ export const G108_RECOVERY_PATHS=Object.freeze([
   'ops/ro-stack/krm-v2-authority.mjs','ops/ro-stack/krm-successor16-recovery.mjs',
   'ops/ro-stack/tests/test-krm-successor10-recovery.mjs','ops/ro-stack/tests/test-krm-seal-binding.mjs',
 ]);
+export const G108_ASSETS_PARENT='9a3fec53e022845ecd95da6fff5323200a268e77';
+export const G108_ASSETS_PATHS=Object.freeze([
+  'ops/ro-stack/krm-successor16-recovery.mjs','ops/ro-stack/krm-release-executor.mjs',
+  'ops/ro-stack/deploy-dashboard-manifest.ps1','ops/ro-stack/krm-dashboard-phase.ps1',
+  'ops/ro-stack/tests/test-krm-successor10-recovery.mjs','ops/ro-stack/tests/test-krm-seal-binding.mjs',
+]);
+export const G108_ASSETS_PINS=Object.freeze({
+  parent:G108_ASSETS_PARENT,revision:7,watchdog_prior_intent:'UNKNOWN',watchdog_desired_enabled:false,
+  state_sha256:'F313C7CD94B57BB2F5E40AE3BC7877C57700589DFCCFB04B37F452FF08EB9485',
+  failure:'payload/assets/failure-f37dae1320384fd3a940e23494e50bcf.json',
+  history:Object.freeze({
+    'journal.json':'74F942794DD97B832F915EAB1036D60EA1F4EC159664161C933E7070E6C4E3C2',
+    'stages/native.json':'03185436515E76FD9825791720EC13E5935A43AF2F26DB274288A0813BA20800',
+    'stages/assets.intent.json':'704351FEAFF6FE3CEA2481E336258C7735D56605EB8C739E114FA1E62AF86163',
+    'payload/assets/deploy-intent.json':'E851DD3051344B70AD491F744998B603E1B48EBC4AFEE39E9E1CB885632D9F99',
+    'payload/assets/failure-f37dae1320384fd3a940e23494e50bcf.json':'3AFAA394FF52A300CA374ED2809D4E1D02AFBB0CB8DE70EB3DA05E2E1D20E34E',
+  }),
+});
 export const G108_PINS=Object.freeze({
   transaction_id:'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2',owner:'G8L-108',
   producer:'79978425efe27c0dbfead445f23eef9deb074f92',
@@ -212,26 +230,30 @@ export function verifyG108Amendment({bundle,bundleHash,toolingRoot,executorFiles
   check(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&bundle.owner_task_id===p.owner,'KRM_G108_PRODUCER_CHANGED');
   check(git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')==='','KRM_G108_TOOLING_DIRTY');
   const head=git(toolingRoot,'rev-parse','HEAD');
-  check(head!==p.producer&&git(toolingRoot,'rev-parse',head+'^')===p.producer,'KRM_G108_PARENT_CHANGED');
+  const parent=git(toolingRoot,'rev-parse',head+'^'),assets=parent===G108_ASSETS_PARENT;
+  check(head!==p.producer&&(assets||parent===p.producer),'KRM_G108_PARENT_CHANGED');
   check(git(toolingRoot,'remote','get-url','origin')==='https://github.com/amadiz1988-boop/terminal-arpg.git','KRM_G108_REMOTE_CHANGED');
   check(git(toolingRoot,'ls-remote','--exit-code','origin',G108_RECOVERY_REF)===head+'\t'+G108_RECOVERY_REF,'KRM_G108_REF_NOT_PUBLISHED');
   const changed=git(toolingRoot,'diff','--name-only',p.producer,head).split(/\r?\n/).filter(Boolean);
-  check(equal([...changed].sort(),[...G108_RECOVERY_PATHS].sort()),'KRM_G108_SCOPE_CHANGED');
+  const allowed=assets?[...new Set([...G108_RECOVERY_PATHS,...G108_ASSETS_PATHS])]:[...G108_RECOVERY_PATHS];
+  check(equal([...changed].sort(),allowed.sort()),'KRM_G108_SCOPE_CHANGED');
+  if(assets)check(equal(git(toolingRoot,'diff','--name-only',parent,head).split(/\r?\n/).filter(Boolean).sort(),[...G108_ASSETS_PATHS].sort()),'KRM_G108_ASSETS_SCOPE_CHANGED');
   check(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
-    r.path===executorFiles[i]&&(G108_RECOVERY_PATHS.includes(r.path)||sameHash(hashFile(r.path),r.sha256))),'KRM_G108_SEALED_TOOLING_CHANGED');
+    r.path===executorFiles[i]&&(allowed.includes(r.path)||sameHash(hashFile(r.path),r.sha256))),'KRM_G108_SEALED_TOOLING_CHANGED');
   check(bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
     bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),'KRM_G108_UNCHANGED_HELPER_CHANGED');
-  return {git_sha:head,ref:G108_RECOVERY_REF,changed};
+  return {git_sha:head,ref:G108_RECOVERY_REF,changed,...(assets?{assets_parent:parent}:{})};
 }
 export function validateG108Authority(d,authority,facts) {
-  const p=G108_PINS,a=authority.g108_not_started_amendment;
-  check(a?.schema_version==='krm-g108-not-started-amendment-v1'&&a.status==='ACTIVE'&&
+  const p=G108_PINS,assets=authority.g108_assets_amendment!==undefined,a=assets?authority.g108_assets_amendment:authority.g108_not_started_amendment;
+  if(assets)check(equal(a.assets,G108_ASSETS_PINS)&&authority.g108_not_started_amendment?.executor.git_sha===G108_ASSETS_PARENT,'KRM_G108_ASSETS_AUTHORITY_CHANGED');
+  check(a?.schema_version===(assets?'krm-g108-assets-amendment-v1':'krm-g108-not-started-amendment-v1')&&a.status==='ACTIVE'&&
     equal(a.original,p)&&d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
     d.cutover?.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&d.executor.sha256===p.producer_fingerprint,'KRM_G108_AUTHORITY_BINDING_CHANGED');
   check(a.executor?.ref===G108_RECOVERY_REF&&a.executor.git_sha!==p.producer&&/^[a-f0-9]{40}$/.test(a.executor.git_sha||'')&&
     a.executor.git_sha===authority.tooling_sha&&facts.head===a.executor.git_sha&&facts.remote_tooling_sha===a.executor.git_sha&&
     facts.g108_ref_sha===a.executor.git_sha&&facts.fingerprint===a.executor.fingerprint&&/^[A-F0-9]{64}$/.test(a.executor.fingerprint||'')&&
-    facts.clean===true&&equal([...a.changed_paths].sort(),[...G108_RECOVERY_PATHS].sort()),'KRM_G108_EXECUTOR_NOT_ADMITTED');
+    facts.clean===true&&equal([...a.changed_paths].sort(),[...(assets?G108_ASSETS_PATHS:G108_RECOVERY_PATHS)].sort()),'KRM_G108_EXECUTOR_NOT_ADMITTED');
   return {producer_sha:p.producer,executor_sha:a.executor.git_sha,amendment:a};
 }
 export function verifyG108Staging(ctx,intent) {
@@ -286,4 +308,91 @@ export function claimG108NativeAction(ctx,claim,action) {
   }
   writeNew(file,{transaction_id:ctx.transactionId,lease_id:p.lease_id,fencing_generation:p.fence,action,
     attempt:reference(ctx.root,at(ctx.txRoot,g108Attempt)),executor_claim:claim,claimed_at:now()});
+}
+
+const assetsAttempt='recovery/g108-assets-reissue-attempt.json';
+const assetsPins=ctx=>ctx.testMode?ctx.g108TestAssets:G108_ASSETS_PINS;
+const dashboardState='.local/ro-stack/dashboard/state.json';
+export const isG108AssetsRecovery=ctx=>isG108Recovery(ctx)&&ctx.g108RecoveryTooling?.assets_parent===G108_ASSETS_PARENT;
+const boundG108=(ctx,r)=>r.transaction_id===ctx.transactionId&&r.owner_task_id===ctx.lease.owner_task_id&&
+  r.lease_id===ctx.lease.lease_id&&r.fencing_generation===ctx.lease.fencing_generation&&sameHash(r.bundle_sha256,ctx.bundleHash);
+export function g108DashboardProof(ctx,phase,requireAttempt=false){
+  const p=assetsPins(ctx),refs=[],j=read(at(ctx.txRoot,'journal.json'));
+  check(isG108AssetsRecovery(ctx)&&p,'KRM_G108_ASSETS_NOT_ADMITTED');ctx.assertOwned();
+  const nr=reference(ctx.root,at(ctx.txRoot,'stages/native.json'));
+  check(sameHash(nr.sha256,p.history['stages/native.json'])&&equal(j.stages.native,nr),'KRM_G108_NATIVE_COMPLETE_CHANGED');
+  const n=verifyReference(ctx.root,nr);refs.push(nr);
+  check(boundG108(ctx,n)&&n.result==='COMPLETE'&&n.stage==='native','KRM_G108_NATIVE_COMPLETE_REQUIRED');
+  let identity,state;
+  if(phase==='assets'){
+    if(requireAttempt){
+      const ar=reference(ctx.root,at(ctx.txRoot,assetsAttempt)),a=verifyReference(ctx.root,ar);refs.push(ar);
+      check(boundG108(ctx,a)&&a.max_attempts===1&&equal(a.executor_claim,read(at(ctx.txRoot,'executor.lock.json')))&&
+        equal(a.admitted_tooling,ctx.g108RecoveryTooling),'KRM_G108_ASSETS_ATTEMPT_CHANGED');
+      for(const [file,sha] of Object.entries(p.history)){
+        const f=file.startsWith('payload/assets/')?file.replace('payload/assets/',a.preserved+'/'):file;
+        const r=reference(ctx.root,at(ctx.txRoot,f));check(sameHash(r.sha256,sha),'KRM_G108_ASSETS_HISTORY_CHANGED');refs.push(r);
+      }
+    }
+    identity=n.actual.runtime_after.services.dashboard;
+    state={path:dashboardState,sha256:p.state_sha256};
+  }else{
+    check(phase==='web'&&j.stages.assets,'KRM_G108_ASSETS_COMPLETE_REQUIRED');
+    const a=verifyReference(ctx.root,j.stages.assets);refs.push(j.stages.assets);
+    check(boundG108(ctx,a)&&a.result==='COMPLETE'&&a.stage==='assets','KRM_G108_ASSETS_RECEIPT_CHANGED');
+    const child=verifyReference(ctx.root,a.actual.receipt);refs.push(a.actual.receipt);
+    check(boundG108(ctx,child)&&child.result==='COMPLETE'&&child.phase==='assets','KRM_G108_ASSETS_RECEIPT_CHANGED');
+    const expected=path.relative(ctx.root,at(ctx.txRoot,'payload/assets/dashboard-start-ownership.json')).replaceAll('\\','/');
+    check(child.job_independence?.path===expected,'KRM_G108_DASHBOARD_PROOF_PATH_CHANGED');
+    const owner=verifyReference(ctx.root,child.job_independence);refs.push(child.job_independence);
+    check(owner.transaction_id===ctx.transactionId&&owner.lease_id===ctx.lease.lease_id&&
+      owner.fencing_generation===ctx.lease.fencing_generation&&sameHash(owner.bundle_sha256,ctx.bundleHash)&&owner.role==='dashboard','KRM_G108_DASHBOARD_PROOF_CHANGED');
+    identity=owner.services.dashboard;state=owner.dashboard_state;
+    check(state?.path===dashboardState,'KRM_G108_DASHBOARD_STATE_PATH_CHANGED');
+  }
+  check(identity?.pid>0&&typeof identity.started_at==='string'&&identity.executable_path&&identity.account&&
+    identity.parent_pid>0&&/^[A-Fa-f0-9]{64}$/.test(identity.executable_sha256||''),'KRM_G108_DASHBOARD_IDENTITY_INCOMPLETE');
+  const s=verifyReference(ctx.root,state);refs.push(state);
+  check(s.pid===identity.pid,'KRM_G108_DASHBOARD_STATE_CHANGED');
+  return {transaction_id:ctx.transactionId,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,
+    bundle_sha256:ctx.bundleHash,phase,identity,state,refs,watchdog_prior_intent:p.watchdog_prior_intent,
+    watchdog_desired_enabled:p.watchdog_desired_enabled};
+}
+export function claimG108AssetsAttempt(ctx,observed,rows){
+  const p=assetsPins(ctx),base=g108Pins(ctx);ctx.assertOwned();
+  check(isG108AssetsRecovery(ctx)&&p&&ctx.lease.owner_task_id===base.owner&&ctx.lease.lease_id===base.lease_id&&
+    ctx.lease.fencing_generation===base.fence&&ctx.lease.executor_sha===base.producer&&
+    ctx.lease.release_manifest_digest===base.release_digest,'KRM_G108_ASSETS_NOT_ADMITTED');
+  const j=read(at(ctx.txRoot,'journal.json')),claim=read(at(ctx.txRoot,'executor.lock.json'));
+  check(j.status==='READY'&&j.revision===p.revision&&claim.pid===process.pid&&claim.transaction_id===ctx.transactionId,'KRM_G108_ASSETS_CONTINUITY_CHANGED');
+  const preserved='payload/assets.superseded-g108-1';
+  check(!fs.existsSync(at(ctx.txRoot,assetsAttempt))&&!fs.existsSync(at(ctx.txRoot,preserved))&&
+    ['stages/assets.json','stages/web.intent.json','stages/web.json','payload/assets/deploy-receipt.json','abort/intent.json'].every(f=>!fs.existsSync(at(ctx.txRoot,f))),
+    'KRM_G108_ASSETS_REPLAY_FORBIDDEN');
+  for(const [f,h] of Object.entries(p.history))check(sameHash(hash(at(ctx.txRoot,f)),h),'KRM_G108_ASSETS_HISTORY_CHANGED');
+  const intent=read(at(ctx.txRoot,'stages/assets.intent.json')),failed=read(at(ctx.txRoot,p.failure)),child=read(at(ctx.txRoot,'payload/assets/deploy-intent.json'));
+  check(boundG108(ctx,intent)&&intent.stage==='assets'&&boundG108(ctx,failed)&&failed.phase==='assets'&&failed.result==='FAILED'&&
+    failed.failure_phase==='DASHBOARD_STOP'&&failed.error==='DASHBOARD_STOP_GENERATION_CHANGED'&&
+    equal(failed.files_mutated,[])&&equal(failed.files_restored,[])&&equal(failed.runtime_before,failed.runtime_after)&&
+    sameHash(failed.manifest_sha256,ctx.bundle.manifest.sha256)&&child.result==='INTENT'&&child.transaction_id===ctx.transactionId&&
+    child.lease_id===ctx.lease.lease_id&&child.owner_task_id===base.owner&&sameHash(child.bundle_sha256,ctx.bundleHash)&&
+    sameHash(child.manifest_sha256,ctx.bundle.manifest.sha256)&&equal(child.files,failed.files),'KRM_G108_ASSETS_NOT_STARTED_UNPROVEN');
+  check(nativeNotStarted(intent.expected,observed),'KRM_G108_ASSETS_RUNTIME_CHANGED');
+  const proof=g108DashboardProof(ctx,'assets'),fields=['pid','started_at','executable_path','executable_sha256','parent_pid','account'];
+  check(fields.every(k=>observed.runtime.services?.dashboard?.[k]===proof.identity[k]),'KRM_G108_DASHBOARD_GENERATION_CHANGED');
+  check(rows.length===child.files.length&&rows.length===observed.files.length,'KRM_G108_ASSETS_COVERAGE_CHANGED');
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i],f=child.files[i];
+    check(r.path===f.path&&r.sha256===f.sha256&&r.preimage_sha256===f.preimage_sha256&&
+      observed.files[i].path===r.path&&observed.files[i].sha256===r.preimage_sha256,'KRM_G108_ASSETS_PREIMAGE_CHANGED');
+    check(r.sha256!==null&&sameHash(hash(at(ctx.txRoot,'payload/assets/staged/'+r.path)),r.sha256),'KRM_G108_ASSETS_STAGED_CHANGED');
+    if(r.preimage_sha256===null)check(f.backup_path===null&&!fs.existsSync(at(ctx.root,r.path)),'KRM_G108_ASSETS_PREIMAGE_CHANGED');
+    else check(sameHash(hash(at(ctx.root,r.path)),r.preimage_sha256)&&sameHash(hash(at(ctx.root,f.backup_path)),r.preimage_sha256),'KRM_G108_ASSETS_PREIMAGE_CHANGED');
+  }
+  writeNew(at(ctx.txRoot,assetsAttempt),{schema_version:'krm-g108-assets-reissue-attempt-v1',transaction_id:ctx.transactionId,
+    lease_id:base.lease_id,fencing_generation:base.fence,bundle_sha256:ctx.bundleHash,owner_task_id:base.owner,
+    executor_claim:claim,admitted_tooling:ctx.g108RecoveryTooling,original_intent:reference(ctx.root,at(ctx.txRoot,'stages/assets.intent.json')),
+    preserved,max_attempts:1,dashboard:proof,claimed_at:now()});
+  fs.renameSync(at(ctx.txRoot,'payload/assets'),at(ctx.txRoot,preserved));
+  return intent;
 }

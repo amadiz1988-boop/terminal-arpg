@@ -362,6 +362,10 @@ function Invoke-KrmDashboardPhase {
         lease_id=$gate.lease_id;fencing_generation=$gate.fencing_generation;bundle_sha256=$gate.bundle_sha256;
         config_identity_sha256=$gate.config_identity_sha256;launcher=$script:krmDashboardLaunch;
         services=@{dashboard=$dashboardIdentity};observed_at=[DateTime]::UtcNow.ToString('o')}
+      if ($gate.g108_dashboard) {
+        $stateRelative='.local/ro-stack/dashboard/state.json'
+        $ownership.dashboard_state=@{path=$stateRelative;sha256=(Get-Sha256 (Get-KrmBoundedPath $production $stateRelative))}
+      }
       if($KrmPhase -ceq 'web'){
         if($script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or $script:krmCallerJobProof.node.pid -ne $dashboardIdentity.pid -or $script:krmCallerJobProof.node.started_at -cne $dashboardIdentity.started_at){throw 'KRM_DASHBOARD_CALLER_OWNERSHIP_UNPROVEN'}
         $ownership.schema_version='krm-dashboard-caller-ownership-v2'
@@ -389,6 +393,19 @@ function Invoke-KrmDashboardPhase {
     $failure = $_.Exception.Message
     $recovery = 'NOT_REQUIRED'
     $rollbackAttempted = $false
+    # Only an exact, unchanged, healthy owned generation proves no stop occurred.
+    # A partial stop or any uncertainty retains the original hold/REAUTH path.
+    if ($dashboardStopped -and $gate.g108_dashboard -and $script:dashboardStopAttempted -eq $false -and
+        $failurePhase -ceq 'DASHBOARD_STOP' -and $attempted.Count -eq 0) {
+      try {
+        Assert-KrmPayloadOwnership $production $gate
+        $current=Get-Topology; Assert-Topology $current $before.NativePids
+        if ($current.DashboardPid -ne $before.DashboardPid) { throw 'KRM_G108_DASHBOARD_GENERATION_CHANGED' }
+        Assert-G108DashboardIdentity $gate.g108_dashboard (Get-LaunchProcessIdentity ([int]$current.DashboardPid))
+        $dashboardStopped=$false
+        $recovery='PROVEN_BEFORE_STOP_UNCHANGED'
+      } catch { }
+    }
     if ($dashboardStopped) {
       $rollbackAttempted = $true
       try {
@@ -431,6 +448,7 @@ function Invoke-KrmDashboardPhase {
         $record['files_restored'] = @($script:restoredPaths)
         $record['runtime_after'] = try { Get-Topology } catch { $null }
         $record['watchdog_recovery_error'] = $watchdogError
+        if ($gate.g108_dashboard) { $record['watchdog_disposition']='DISABLED_BY_PC_DECISION'; $record['watchdog_prior_intent']='UNKNOWN' }
         $record['recovery_required'] = $true
         Write-KrmDurableRecord $failureReceipt $record
       } catch { $receiptError = $_.Exception.Message; $failureReceipt = $null }

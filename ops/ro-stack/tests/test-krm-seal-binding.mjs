@@ -422,3 +422,44 @@ test('private delta reverse 2: actual normal forward bound private DELETE and re
   assert.equal(fs.existsSync(at(f.root,'public/ro/client/cards/private-delta-fixture.png')),false);assert.equal(read(at(f.tx,'abort/payload/deploy-receipt.json')).result,'RESTORED');
   assert.equal(read(at(f.tx,'abort/intent.json')).max_attempts,1);assert.equal(read(at(f.tx,'journal.json')).status,'ABORTED');assert.equal(fs.existsSync(at(f.tx,'final-receipt.json')),false);
 });
+
+
+test('G108 assets true V2 resume skips completed Native and uses new assets generation for Web',async t=>{
+  const {executeKrm,executorGate}=await import('../krm-release-executor.mjs');
+  const {G108_RECOVERY_REF,G108_ASSETS_PARENT,G108_ASSETS_PATHS,G108_ASSETS_PINS,g108DashboardProof}=await import('../krm-successor16-recovery.mjs');
+  const {TOOLING_REF}=await import('../krm-v2-authority.mjs');const {phaseRows}=await import('../krm-executor-contract.mjs');
+  const f=await consumerFixture(t,{evidenceClosure:'CURRENT_BASELINE_V1',g108Recovery:true,privateDelta:true});
+  const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.release.release_id),forward=f.apply.adapterFactory;
+  let first=true,assetCalls=0;
+  const identity={pid:9140,started_at:'2026-10-02T02:41:39.8228265Z',executable_path:'C:/isolated/node.exe',executable_sha256:'A'.repeat(64),parent_pid:42,account:'ISOLATED'};
+  f.write(f.root,'.local/ro-stack/dashboard/state.json',{pid:identity.pid,startedAt:1790908899832});
+  const snapshot=()=>{const s=structuredClone(f.runtime);s.launcher_pids=[];s.lifecycle_lock_present=false;s.processes={};s.services={dashboard:structuredClone(identity)};
+    for(const n of ['login','char','map'])s.processes[n]={pid:s.pids[n],started_at:'2026-10-05T00:00:00Z',executable_path:at(f.root,'.local/ro-stack/rathena/'+n+'-server.exe'),in_any_job:false};return s;};
+  f.apply.adapterFactory=ctx=>{const a=forward(ctx);return {...a,snapshot:async()=>snapshot(),applyNative:async()=>{const r=await a.applyNative();r.runtime_after=snapshot();return r;},applyPayload:async phase=>{
+    assert.equal(phase,'assets');assetCalls++;const rows=phaseRows(ctx.bundle,phase),bound={transaction_id:ctx.transactionId,owner_task_id:ctx.lease.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,config_identity_sha256:ctx.bundle.config_identity_sha256};
+    if(first){const files=rows.map(r=>{f.write(tx,'payload/assets/staged/'+r.path,fs.readFileSync(at(ctx.bundleRoot,r.source)));assert.equal(r.preimage_sha256,null);return {path:r.path,sha256:r.sha256,preimage_sha256:null,backup_path:null};});
+      const child={...bound,schema_version:'krm-payload-receipt-v1',phase,manifest_sha256:ctx.bundle.manifest.sha256,files,runtime_before:{DashboardPid:9140},runtime_after:{DashboardPid:9140}};
+      f.write(tx,'payload/assets/deploy-intent.json',{...child,result:'INTENT'});f.write(tx,G108_ASSETS_PINS.failure,{...child,result:'FAILED',failure_phase:'DASHBOARD_STOP',error:'DASHBOARD_STOP_GENERATION_CHANGED',files_mutated:[],files_restored:[]});throw Error('ISOLATED_LEGACY_GENERATION_FAILURE');}
+    const gate=executorGate({root:f.root,transactionId:ctx.transactionId,owner:ctx.lease.owner_task_id,phase,testMode:true});assert.equal(gate.g108_dashboard.identity.pid,9140);
+    const run=spawnSync('pwsh',['-NoProfile','-File',at(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),'-Deploy','-KrmPhase',phase,'-KrmTransaction',ctx.transactionId,'-ProductionRoot',f.root,'-OwnerTaskId',ctx.lease.owner_task_id,'-TestMode'],{cwd:toolingRoot,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:1048576});assert.equal(run.status,0,run.stdout+run.stderr);
+    const file=at(tx,'payload/assets/deploy-receipt.json'),r=read(file);identity.pid=r.runtime_after.DashboardPid;identity.started_at='2026-10-05T12:30:00.1234567Z';
+    f.runtime.dashboard_pid=identity.pid;f.write(f.root,'.local/ro-stack/dashboard/state.json',{pid:identity.pid,startedAt:1791203400132});
+    f.write(tx,'payload/assets/dashboard-start-ownership.json',{...bound,role:'dashboard',services:{dashboard:identity},dashboard_state:reference(f.root,at(f.root,'.local/ro-stack/dashboard/state.json'))});
+    r.job_independence=reference(f.root,at(tx,'payload/assets/dashboard-start-ownership.json'));f.write(tx,'payload/assets/deploy-receipt.json',r);return {receipt:reference(f.root,file)};
+  }};};
+  await assert.rejects(executeKrm({...f.apply,action:'rollover'}),/ISOLATED_LEGACY_GENERATION_FAILURE/);
+  const j=read(at(tx,'journal.json')),nativeHash=hash(at(tx,'stages/native.json')),intentHash=hash(at(tx,'stages/assets.intent.json')),oldCalls=structuredClone(f.calls);
+  const assets=structuredClone(G108_ASSETS_PINS);assets.revision=j.revision;assets.state_sha256=hash(at(f.root,'.local/ro-stack/dashboard/state.json'));
+  for(const p of Object.keys(assets.history))assets.history[p]=hash(at(tx,p));
+  const pins={transaction_id:f.release.release_id,owner:f.release.owner_task_id,producer:f.release.cutover.executor_exact_sha,bundle_sha256:f.sealed.sha256,release_digest:f.release.digest,lease_id:j.lease.lease_id,fence:j.lease.fencing_generation};
+  const authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:KRM.web.repository,tooling_ref:TOOLING_REF,executor_schema:EXECUTOR_SCHEMA,release_manifest_schema:RELEASE_SCHEMA,tooling_sha:f.release.cutover.executor_exact_sha,release_admissions:{[f.release.release_id]:{status:'ACTIVE',owner_task_id:f.release.owner_task_id,manifest_digest:f.release.digest,product_version:f.release.cutover.product_version}}};
+  const facts={head:authority.tooling_sha,remote_tooling_sha:authority.tooling_sha,clean:true,repository:authority.repository,fingerprint:f.release.executor.sha256};
+  f.write(tx,'isolated-authority-facts.json',{authority,facts,g108:{pins,assets,tooling:{git_sha:'b'.repeat(40),ref:G108_RECOVERY_REF,assets_parent:G108_ASSETS_PARENT,changed:[...G108_ASSETS_PATHS]}}});first=false;
+  await assert.rejects(executeKrm({...f.apply,action:'resume',afterDurable:async(point,ctx)=>{if(point==='stage:assets'){
+    const p=g108DashboardProof(ctx,'web');assert.equal(p.identity.pid,9001);assert.notEqual(p.identity.pid,9140);
+    const ownerFile=at(tx,'payload/assets/dashboard-start-ownership.json'),bytes=fs.readFileSync(ownerFile);fs.appendFileSync(ownerFile,' ');assert.throws(()=>g108DashboardProof(ctx,'web'));fs.writeFileSync(ownerFile,bytes);
+    throw Error('ISOLATED_ASSETS_COMPLETED');}}}),/ISOLATED_ASSETS_COMPLETED/);
+  assert.equal(assetCalls,2);assert.equal(f.calls.native,oldCalls.native);assert.deepEqual(f.calls.sql,oldCalls.sql);
+  assert.equal(hash(at(tx,'stages/native.json')),nativeHash);assert.equal(hash(at(tx,'stages/assets.intent.json')),intentHash);
+  assert.equal(read(at(tx,'recovery/g108-assets-reissue-attempt.json')).max_attempts,1);
+});
