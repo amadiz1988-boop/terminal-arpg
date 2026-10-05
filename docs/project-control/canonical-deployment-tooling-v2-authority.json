@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "8c2b5f3e938ac9a18e293cabfbffb763bcb15c36",
+  "tooling_sha": "08322750d9c7fcaa0cdf7703cf0ad0f3161e6b6d",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -192,9 +192,9 @@
       "status": "ACTIVE",
       "release_id": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
       "owner_task_id": "G8L-108",
-      "manifest_digest": "BF9A89453FC9D1B1D433D9C93AE5B382049E3DABC0A4D1F8FC80EB555271F54D",
-      "executor_fingerprint": "0A93F33564BD6F86415002B5D15D786D5099837080213556E7C72B48039A30B0",
-      "executor_sha": "8c2b5f3e938ac9a18e293cabfbffb763bcb15c36",
+      "manifest_digest": "FCE2D5E54DF450FA6947DF79F4A7296B4E7089D7A23A9B50B0F300E457EFD8F9",
+      "executor_fingerprint": "644D869B836D60222AF98D7A2F5D07996667892E9821AF5BDFA79379E838BEC4",
+      "executor_sha": "08322750d9c7fcaa0cdf7703cf0ad0f3161e6b6d",
       "product_version": "G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2",
       "workline_id": "G8L-108",
       "sources": {
@@ -237,7 +237,7 @@
         "NATIVE",
         "WEB"
       ],
-      "bundle_sha256": "0BD0E966DC669416FE8D9FC8306D0AF38C5ED07313D3EB081AA32810756C2015",
+      "bundle_sha256": "C977232A2BE8D0B099E5470028AE9D339ABA8764AC3B7D69C3670861AD325D21",
       "authorization": "Human explicit G108 execute-to-completion; PC original owner scope 20261005; source tests and actual seal passed; final live acceptance remains required"
     }
   },
