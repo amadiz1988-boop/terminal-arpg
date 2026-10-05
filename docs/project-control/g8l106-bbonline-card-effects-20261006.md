@@ -1,0 +1,62 @@
+# G8L-106 卡片合成聲光整合
+
+WORKLINE_ID = G8L-106 / BBONLINE_CARD_EFFECTS
+SOURCE_BASE = c66b763cc3bfcf9c7f200d0902ceb66eb114f812
+CANDIDATE_BRANCH = codex/ci824-bbonline-card-effects
+CURRENT_PHASE = LOCAL_SOURCE_AND_BROWSER_PREVIEW
+LAST_GOOD = accepted 7:3 filler, five landing motions, receipt-bound result and bounded image loader
+CURRENT = original BBOnline geometry/textures; frame-exit EFF32; single EFF33 and end rays; one-second hold before artwork
+FIRST_BROKEN_TRANSITION = BROWSER_ONLY_PRESENTATION; existing reel had no extracted BBOnline effects or sound
+ROOT_CAUSE = presentation integration absent; original nearest-center audio trigger was later superseded by explicit frame-exit request
+MINIMAL_FIX = one effects module, existing reveal/UI hooks and private fixture routes
+FILES_CHANGED = effects/reveal/UI/CSS, browser fixture, two test scripts, CURRENT_STATUS and this report
+TESTS = PASS 24: effects 6, reveal 13, existing card-art loader 5
+LIVE_ACCEPTANCE = isolated Browser only; Native / Player Production NOT_RUN
+GIT_CHECKPOINT = commit containing this report; local candidate only
+PRODUCTION_TOUCHED = NO
+READY / DONE = LOCAL_PREVIEW_READY / PARENT_DONE_NO
+
+範圍卡：接入指定 BBOnline 素材並依使用者後續指示調整聲光；問題等級為正確。
+驗收為離框即發聲、定格結束光芒及 EFF33 各一次、兩者完成後停留一秒再展示美術。
+最小解沿用現有拉霸及結果展示，原始資料放私有目錄；不改 Native、抽取、費用、分類、其他 owner tooling 或 Production。預估九檔，約五百行新增及修改。
+
+本輪最終規則：EFF32 使用原速單次播放，由卡片邊緣移出固定中央框觸發，前進與倒退皆適用。
+取消固定循環與倍速選單。依最後指示，開場輪轉由每 20 格 1100 ms 改為 2200 ms；減速前段由 24 格縮為 20 格，保留後段五種動作與實際結果。
+快速過卡會重啟同一音效，避免尾音累積；同一影格多條拉霸跨框時共用一次音效。
+119 影格的 100035 光點循環至該條拉霸停止；31 影格的 100036 結束光芒只播一次。
+最後一條可見拉霸停止時播放一次 EFF33，等所有光芒與 EFF33 完成後，再停一秒展示大圖。
+點擊跳過會直接定格，保留結束光芒、音效及一秒停留；素材失敗可明確查看已確認回執結果。
+100036 每影格的 288 個框線頂點保持原幾何；72 個光束頂點從卡片邊界向外延伸 1.45 倍，UV、色彩及影格保留。結束特效亮度為 1.8 倍。
+排除 100045 紅框。EFF33 已依後續明確要求加入，取代首次交接中的排除規則。
+
+素材來源：D:/BBOnline-extracted/card-synthesis；未複製素材進 Git。
+assets.json SHA256 = 2c40359157707fbfbba8599e534c77326f2e2fcc3915086406ed0448f16c8170
+EFF32.MP3 SHA256 = be0b763c4967f8071b91cb566159bea9a82f6f96d50a1dfa31771d4da646e6f4
+EFF33.MP3 SHA256 = 94f77e6cb15fa1c6f2615b699409bca4a877230abcc013fe7c405651596db1b5
+原遊戲 FPS 尚未核對，沿用拆包預覽 30 FPS。影片 wnZktTM2SKA 已查看過卡畫面；精確影音觸發點未量測，實作以使用者指定的離框規則為準。
+開啟合成服務才載入一次 assets.json（8,585,565 bytes），只解碼三張所需貼圖；既有卡片美術仍受四槽載入限制。
+正式私有素材准入與 release manifest 尚未接入，目標 URL 為 /ro/client/effects/bbonline-card-synthesis/；既有 Dashboard 靜態服務與 CSP 可承接。
+
+Browser 證據保存在 C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/：
+- bbonline-slower-entry-20261006.json：最後節奏版本，開場跨卡約 100 至 125 ms，後段逐步拉長；大圖正確接續。
+- bbonline-frame-exit-20261006.json：自然播放，前進與倒退的離框事件、EFF33 完成及大圖先後順序；無 Browser error/warn。
+- bbonline-rays-only-20261006.png：框線原大小，光束獨立延伸。
+- bbonline-batch-20261005.json：50 張只顯示八條、跳過保留結束段；此證據早於離框音效調整。
+- bbonline-sequence-20261005.json：EFF33 播完後 1005 ms 才展示大圖；此證據早於離框音效調整。
+
+最新普通池自然播放已實測；Boss 結束段在前一版已測；最新 MVP 單獨 Browser 流程未完成。
+完整 Web suite 的舊 G108 UI 斷言失敗沿用前份報告，本輪未重跑；不得將 24 個 bounded checks 寫成全套 Web 或 Native PASS。
+新版使用者目視與聽感驗收尚待回覆，前版「看過了 同意」不涵蓋本次 BBOnline 調整。
+DEMO_URL = http://127.0.0.1:65130/?qa
+REMOTE_PUBLICATION = NOT_RUN
+DEPLOYMENT = NOT_RUN; no lease acquired, no canonical refs moved, no production service restarted
+G104_ADMISSION_CURRENT = NOT_REVERIFIED; prior hold remains a release prerequisite for Project Control to reconcile
+
+Review 處置：倍速及固定循環音效改為離框觸發、整體放大改為僅延伸光束，均為 FIX_MINIMAL，來源是使用者本輪明文修正。
+舊 G108 斷言為 NO_FIX，維持其他 owner 範圍。原版 FPS、Production 私有准入與實際玩家驗收列為未完成項，未擴修。
+
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_NOT_USED_REASON = BROWSER_ONLY_PRESENTATION
+DEBUG_TOOL_NOT_USED_DETAIL = BBOnline sound and WebGL presentation only; source receipt, controller, Native and gameplay authority unchanged.
+DEBUG_TOOL_EVIDENCE = private Browser traces and screenshot listed above, plus 24 bounded checks; Production not exercised.
+DEBUG_TOOL_CHECK = PASS sha256:7a9fc935e831a5e4

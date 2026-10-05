@@ -73,6 +73,21 @@ class Node {
   }
 }
 const savedDocument = globalThis.document, savedWindow = globalThis.window;
+class FakeEffects {
+  constructor() { this.ready = Promise.resolve(); this.ends = []; }
+  start(markers) { this.markers = markers; }
+  resetLane() {}
+  land(i, target) { return new Promise(resolve => { this.ends.push({i, target, resolve}); }); }
+  finish() { for (const end of this.ends) end.resolve(); }
+  dispose() { this.disposed = true; this.finish(); }
+}
+const effectsFactory = () => new FakeEffects();
+const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+const finishShow = async reveal => {
+  reveal.effects.finish(); await flush(); assert.equal(reveal.state, 'SETTLED');
+  reveal.skip(); assert.equal(reveal.state, 'SETTLED');
+  await new Promise(resolve => setTimeout(resolve, 1050)); assert.equal(reveal.state, 'SHOW');
+};
 globalThis.document = {createElement: tag => new Node(tag)};
 globalThis.window = {roAssetResolver: {resolveItemAsset: ({itemId}) => ({name: `卡片 ${itemId}`})}};
 const withRandom = async (seed, fn) => {
@@ -80,8 +95,8 @@ const withRandom = async (seed, fn) => {
   try { return await fn(); } finally { Math.random = previous; }
 };
 const render = async (pool, results, fn, seed = 20) => withRandom(seed, async () => {
-  const host = new Node('main'), reveal = new CardSynthesisReveal({host, catalog, sourcePool: pool, lanes: results.length});
-  try { reveal.startedAt -= 1500; reveal.land(results); return await fn(reveal); } finally { reveal.close(); }
+  const host = new Node('main'), reveal = new CardSynthesisReveal({host, catalog, sourcePool: pool, lanes: results.length, effectsFactory});
+  try { await reveal.ready; reveal.startedAt -= 1500; reveal.land(results); return await fn(reveal); } finally { reveal.close(); }
 });
 try {
   await test('same random seed gives identical decoys for upgraded and plain results', async () => {
@@ -102,8 +117,9 @@ try {
     }
   });
   await test('initial fast loop mixes both pools, including when the eventual result stays ordinary', async () => {
-    const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: 1});
+    const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: 1, effectsFactory});
     try {
+      await reveal.ready;
       const nodes = reveal.lanes[0].strip.children;
       assert.equal(nodes.filter(n => n.dataset.pool === 'NORMAL').length, 28);
       assert.equal(nodes.filter(n => n.dataset.pool === 'BOSS').length, 12);
@@ -113,17 +129,21 @@ try {
     const results = [{itemId: group('BOSS').cards[4], pool: 'BOSS', upgraded: true}];
     await render('NORMAL', results, async reveal => {
       reveal.skip(); await Promise.all(reveal.animations.map(a => a.finished)); await Promise.resolve();
-      assert.equal(reveal.state, 'SETTLED'); reveal.skip(); assert.equal(reveal.state, 'SHOW');
+      assert.equal(reveal.state, 'SETTLED'); reveal.skip(); assert.equal(reveal.state, 'SETTLED');
+      assert.equal(reveal.effects.ends.length, 1); reveal.hit(0); assert.equal(reveal.effects.ends.length, 1);
+      await finishShow(reveal);
       assert.equal(reveal.showBox.dataset.pool, 'BOSS'); assert.equal(reveal.showBox.querySelector('.csr-show-name').textContent, `卡片 ${results[0].itemId}`);
       assert.deepEqual(reveal.results, results);
     });
   });
-  await test('early queued skip retains the same receipt and releases its timers on close', () => {
-    const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: 1});
+  await test('early queued skip retains the same receipt and still waits for end rays', async () => {
+    const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: 1, effectsFactory});
     try {
+      await reveal.ready;
       const results = [{itemId: group('NORMAL').cards[0], pool: 'NORMAL', upgraded: false}];
       reveal.land(results); assert.equal(reveal.state, 'QUEUED'); reveal.skip();
-      assert.equal(reveal.state, 'SHOW'); assert.equal(reveal.results, results);
+      await flush(); assert.equal(reveal.state, 'SETTLED'); assert.equal(reveal.results, results);
+      await finishShow(reveal);
     } finally { reveal.close(); }
     assert.equal(reveal.smokeTimers.length, 0);
   });
@@ -133,10 +153,40 @@ try {
       assert.equal(reveal.lanes.length, 8);
       assert.ok(reveal.lanes.every(l => l.strip.children.every(n => n.dataset.pool === 'MVP')));
       reveal.skip(); await Promise.all(reveal.animations.map(a => a.finished)); await Promise.resolve();
-      reveal.skip(); reveal.show(49);
+      reveal.skip(); assert.equal(reveal.state, 'SETTLED');
+      assert.equal(reveal.effects.ends.length, 8);
+      for (const end of reveal.effects.ends.slice(0, 7)) end.resolve();
+      await flush(); assert.equal(reveal.state, 'SETTLED');
+      await finishShow(reveal); reveal.show(49);
       assert.equal(reveal.showBox.querySelector('.csr-show-name').textContent, `卡片 ${results[49].itemId}`);
       assert.equal(reveal.results.length, 50);
     });
+  });
+  await test('closing during end rays cannot reopen the artwork', async () => {
+    await render('NORMAL', [{itemId: group('NORMAL').cards[0], pool: 'NORMAL'}], async reveal => {
+      reveal.skip(); await flush(); assert.equal(reveal.state, 'SETTLED');
+      reveal.close(); await flush(); assert.equal(reveal.state, 'CLOSED'); assert.equal(reveal.showBox, undefined);
+    });
+  });
+  await test('early skip waits for assets and closing while loading never starts a reel', async () => {
+    for (const closeEarly of [false, true]) {
+      let ready; const fx = new FakeEffects(); fx.ready = new Promise(resolve => { ready = resolve; });
+      const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: 1, effectsFactory: () => fx});
+      const results = [{itemId: group('NORMAL').cards[0], pool: 'NORMAL'}];
+      reveal.land(results); reveal.skip(); assert.equal(reveal.state, 'PREPARING');
+      if (closeEarly) reveal.close(); ready(); await reveal.ready; await flush();
+      assert.equal(reveal.state, closeEarly ? 'CLOSED' : 'SETTLED');
+      assert.equal(reveal.lanes.length, closeEarly ? 0 : 1); reveal.close();
+    }
+  });
+  await test('missing effects preserve the receipt and permit explicit result viewing', async () => {
+    const fx = new FakeEffects(); fx.ready = Promise.reject(Error('missing'));
+    const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: 1, effectsFactory: () => fx});
+    const results = [{itemId: group('NORMAL').cards[0], pool: 'NORMAL'}];
+    reveal.land(results); await reveal.ready;
+    assert.equal(reveal.state, 'ASSET_ERROR'); assert.equal(reveal.results, results);
+    assert.equal(fx.disposed, true); assert.equal(reveal.lanes.length, 0);
+    reveal.show(0); assert.equal(reveal.state, 'SHOW'); reveal.close();
   });
 } finally {
   globalThis.document = savedDocument; globalThis.window = savedWindow;

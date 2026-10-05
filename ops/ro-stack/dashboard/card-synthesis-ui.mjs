@@ -1,6 +1,7 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {CardSynthesisController} from './card-synthesis-session.mjs';
 import {CardSynthesisReveal, warmArt, cardIcon as itemIcon} from './card-synthesis-reveal.mjs';
+import {primeCardSynthesisSound, prepareCardSynthesisEffects} from './card-synthesis-effects.mjs';
 import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-contract.mjs';
 import {create, openSurface, closeSurface, roWindow, displayItem, zeny} from './krm-frozen-shared.mjs';
 const REASONS = {
@@ -23,6 +24,7 @@ function oddsOf(snapshot, p) {
 const SHORT = Object.freeze({NORMAL: '普通', BOSS: 'Boss', MVP: 'MVP'});
 
 export function cardSynthesisSurface(controller) {
+  void prepareCardSynthesisEffects().catch(() => {});
   const scene = create('div', 'town-service-scene card-synthesis-scene');
   const frame = roWindow('卡片合成', 'Card Alchemist'); frame.classList.add('card-synthesis-window');
   const tabs = create('div', 'card-synthesis-pools'); tabs.setAttribute('role', 'tablist');
@@ -89,7 +91,7 @@ export function cardSynthesisSurface(controller) {
     form.addEventListener('submit', event => {
       event.preventDefault(); if (locked()) return;
       if (controller.snapshot !== snapshot) { overlay.remove(); notice.textContent = '資料已更新，請重新選擇卡片。'; paint(); return; }
-      try { if (controller.select(poolName, lines(), snapshot.services[0], batch) === false) return; overlay.remove(); void controller.submit(); }
+      try { if (controller.select(poolName, lines(), snapshot.services[0], batch) === false) return; primeCardSynthesisSound(); overlay.remove(); void controller.submit(); }
       catch (error) { warn.textContent = reasonText(error.message); ok.disabled = true; }
     });
     form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); cancel.click(); } });
