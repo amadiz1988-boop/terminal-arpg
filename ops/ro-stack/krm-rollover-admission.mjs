@@ -10,6 +10,7 @@ import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
 
 const historicalKrm=KRM;
+export const CURRENT_BASELINE_CLOSURE='CURRENT_BASELINE_V1';
 export function krmRetirementRows(manifest,previous) {
   const removed=manifest.removed_files||[],next=new Set(manifest.files.map(r=>r.path.toLowerCase()));
   check(new Set(removed.map(r=>r.path.toLowerCase())).size===removed.length,'KRM_REMOVAL_DUPLICATE');
@@ -85,14 +86,17 @@ function inspectSealedHubPackage(root,base,hub) {
 }
 
 // Collect exact hash-bound references, including each nested copied history.
-export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transactionId,{testMode=false,objectFormat=false}={}) {
-  const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[],values=new Map();
+export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transactionId,
+  {testMode=false,objectFormat=false,evidenceClosure=null}={}) {
+  check(evidenceClosure===null || evidenceClosure===CURRENT_BASELINE_CLOSURE,'KRM_EVIDENCE_CLOSURE_INVALID');
+  const currentOnly=evidenceClosure===CURRENT_BASELINE_CLOSURE;
+  const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[],values=new Map(),currentValues=new Set();
   const context=b.schema_version===BUNDLE_V2?verifyPredecessorObjects(b,base):null;
-  const remember=(ref,value)=>{history.push(ref);if(value)values.set(ref.path,value);};
-  const completeClosure=objectFormat || b.schema_version===BUNDLE_V2;
-  if(completeClosure && j.rollback)remember(j.rollback,verifyReference(root,j.rollback));
+  const remember=(ref,value,current=false)=>{history.push(ref);if(value)values.set(ref.path,value);if(current)currentValues.add(ref.path);};
+  const completeClosure=currentOnly || objectFormat || b.schema_version===BUNDLE_V2;
+  if(completeClosure && j.rollback)remember(j.rollback,verifyReference(root,j.rollback),true);
   for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{})].filter(Boolean)) {
-    const value=verifyReference(base,ref);remember(rebasedVerifiedReference(root,base,ref),value);
+    const value=verifyReference(base,ref);remember(rebasedVerifiedReference(root,base,ref),value,true);
   }
   if(b.hub_package)history.push(...inspectSealedHubPackage(root,base,b.hub_package));
   if(b.predecessor)for(const ref of [b.predecessor.journal,b.predecessor.lease,b.predecessor.pending,b.predecessor.state,
@@ -134,7 +138,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
         'KRM_PREDECESSOR_CONFIG_INVALID');
     } else if((s==='assets'||s==='web') && !r.actual.reused_from) {
       if(s==='assets' && b.asset_delta)verifyAdoption(b,base,s,r.actual.adoption);
-      const payload=verifyReference(root,r.actual.receipt);remember(r.actual.receipt,payload);
+      const payload=verifyReference(root,r.actual.receipt);remember(r.actual.receipt,payload,true);
       const rows=phaseRows(b,s);
       check(payload.result==='COMPLETE' && payload.phase===s && payload.transaction_id===transactionId &&
         payload.lease_id===lease.lease_id && payload.owner_task_id===KRM.owner && sameHash(payload.bundle_sha256,bundleHash) &&
@@ -182,8 +186,9 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   }
   // Preserve the legacy v1 reference set and order for already sealed bundles.
   if(!completeClosure)return [...new Map(history.map(r=>[r.path,r])).values()];
-  // Preserve full payload/preimage closure. Only these known metadata fields
-  // produce references; inventory paths and arbitrary JSON fields do not.
+  // The explicit current-baseline mode preserves hashed historical metadata,
+  // current payloads and current rollback bytes. It does not fan out ancestral
+  // payloads for every historical alias. Legacy full closure stays unchanged.
   const addBytes=(logical,sha,canonical=logical)=>{
     evidenceAlias(root,logical);evidenceAlias(root,canonical);
     let source=canonical;
@@ -203,9 +208,9 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     const original=/(?:^|\/predecessor-evidence\/)(\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/bundle\.json)$/.exec(logical);
     if(original && ['krm-admitted-bundle-v1',BUNDLE_V2].includes(value.schema_version)) {
       check(value.owner_task_id===KRM.owner,'KRM_OFFLINE_CLOSURE_OWNER_INVALID');
-      payloads(value,path.posix.dirname(logical),path.posix.dirname(original[1]));
+      if(!currentOnly)payloads(value,path.posix.dirname(logical),path.posix.dirname(original[1]));
     }
-    for(const row of [...(value.native_preimages||[]),...(value.web_preimages||[]),
+    if(!currentOnly || currentValues.has(logical))for(const row of [...(value.native_preimages||[]),...(value.web_preimages||[]),
       ...(value.config_preimages||[]),...(value.files||[])])if(row.backup_path)
       addBytes(row.backup_path,row.preimage_sha256??row.sha256);
   }
@@ -291,7 +296,9 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
   assertFiles(root,[...b.native,...productionFiles,...(b.config||[]),...(chain?.absent||[])]);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
-  history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id,{objectFormat:true}));
+  const evidenceClosure=KRM.rollover?.evidence_closure??null;
+  history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id,
+    {objectFormat:true,evidenceClosure}));
   if(terminal) {
     const acceptance=at(root,tx+'/acceptance.json');
     if(fs.existsSync(acceptance))history.push(reference(root,acceptance));
@@ -324,7 +331,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   const predecessor={transaction_id:spec.transaction_id,bundle_sha256:spec.bundle_sha256,
     journal:reference(root,journalFile),
     lease:terminal?null:reference(root,at(root,KRM_LEASE)),pending:terminal?null:reference(root,at(root,KRM_PENDING)),
-    state:reference(root,at(root,STATE)),history,...(terminal?{terminal:terminalRefs}:{}),
+    state:reference(root,at(root,STATE)),history,...(evidenceClosure?{evidence_closure:evidenceClosure}:{}),
+    ...(terminal?{terminal:terminalRefs}:{}),
     ...(overlays?{web_overlays:overlays}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true};

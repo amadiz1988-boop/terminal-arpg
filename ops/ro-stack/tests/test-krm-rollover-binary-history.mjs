@@ -57,6 +57,51 @@ async function appliedHub(t) {
 }
 const cacheRef=x=>x.b.hub_package.files.find(r=>r.path.endsWith('map_cache.dat'));
 
+const CURRENT_BASELINE='CURRENT_BASELINE_V1';
+const currentHistory=x=>inspectAppliedRolloverHistory(x.f.root,x.b,x.j,x.lease,x.bundleHash,x.id,
+  {testMode:true,objectFormat:true,evidenceClosure:CURRENT_BASELINE});
+
+test('G108 current-baseline retains current rollback and hashed history without ancestral payload expansion',async t=>{
+  const x=await appliedHub(t),oldFile=at(x.f.oldTx,'bundle/bundle.json'),oldHash=hash(oldFile),old=read(oldFile);
+  const retiredPayload=at(x.f.oldTx,'bundle/'+old.files[0].source);
+  fs.rmSync(retiredPayload);
+  assert.throws(()=>inspectAppliedRolloverHistory(x.f.root,x.b,x.j,x.lease,x.bundleHash,x.id,
+    {testMode:true,objectFormat:true}),/ENOENT|KRM_OFFLINE_CLOSURE/);
+  const history=currentHistory(x),tx='.local/ro-stack/krm-transactions/'+x.id;
+  assert.equal(hash(oldFile),oldHash,'historical bundle metadata bytes stay unchanged');
+  assert.ok(history.some(r=>r.path.endsWith('/bundle/bundle.json') && r.sha256===oldHash));
+  for(const row of [...x.b.native,...x.b.sql,...x.b.files,...x.b.config])
+    if(row.source)assert.ok(history.some(r=>r.path===tx+'/bundle/'+row.source && r.sha256===row.sha256.toUpperCase()));
+  assert.ok(!history.some(r=>r.path.endsWith(old.files[0].source) && r.path.includes(x.f.oldOpts.transactionId)));
+  const rollback=verifyReference(x.f.root,x.j.rollback),backup=rollback.native_preimages[0],bytes=fs.readFileSync(at(x.f.root,backup.backup_path));
+  assert.ok(history.some(r=>r.path===backup.backup_path && r.sha256===backup.sha256.toUpperCase()));
+  const output=at(x.f.base,'current-baseline-seal');fs.mkdirSync(output);
+  const p={transaction_id:x.id,bundle_sha256:x.bundleHash,evidence_closure:CURRENT_BASELINE,history,
+    journal:reference(x.f.root,at(x.tx,'journal.json')),lease:reference(x.f.root,at(x.f.root,KRM_LEASE)),
+    pending:reference(x.f.root,at(x.f.root,KRM_PENDING)),state:reference(x.f.root,at(x.f.root,STATE))};
+  const sealed=sealPredecessorObjects({productionRoot:x.f.root,output,predecessor:p,testMode:true});
+  assert.equal(sealed.predecessor.evidence_closure,CURRENT_BASELINE);
+  const context=verifyPredecessorObjects({schema_version:BUNDLE_V2,...sealed},output);
+  assert.ok(x.f.root.startsWith(x.f.base+path.sep));fs.rmSync(x.f.root,{recursive:true});
+  for(const ref of sealed.predecessor.history)verifyHistoryReference(context,ref);
+  assert.deepEqual(fs.readFileSync(resolveEvidenceFile(context,{path:backup.backup_path,sha256:backup.sha256})),bytes);
+});
+
+test('G108 current-baseline rejects unknown scope, current payload drift and historical metadata drift',async t=>{
+  const x=await appliedHub(t);
+  assert.throws(()=>inspectAppliedRolloverHistory(x.f.root,x.b,x.j,x.lease,x.bundleHash,x.id,
+    {testMode:true,objectFormat:true,evidenceClosure:'UNKNOWN_SCOPE'}),/KRM_EVIDENCE_CLOSURE_INVALID/);
+  const bundleFile=x.f.opts.bundleFile,bundleBytes=fs.readFileSync(bundleFile),forged=read(bundleFile);
+  forged.predecessor.evidence_closure=CURRENT_BASELINE;atomic(bundleFile,forged);
+  assert.throws(()=>verifyBundle(bundleFile,hash(bundleFile),x.f.root,true),/KRM_EVIDENCE_CLOSURE_BINDING_INVALID/);
+  fs.writeFileSync(bundleFile,bundleBytes);
+  const file=at(x.base,x.b.native[0].source),bytes=fs.readFileSync(file);
+  fs.appendFileSync(file,'changed');assert.throws(()=>currentHistory(x),/KRM_OFFLINE_CLOSURE_HASH_CHANGED/);
+  fs.writeFileSync(file,bytes);
+  const copied=x.b.predecessor.history.find(r=>r.original_path.endsWith('/bundle/bundle.json'));
+  fs.appendFileSync(at(x.base,copied.path),' ');assert.throws(()=>currentHistory(x),/KRM_EVIDENCE_HASH_CHANGED/);
+});
+
 function collectorReads(x) {
   const reader=fs.readFileSync,reads=[],start=performance.now();
   fs.readFileSync=function(file,...args){const bytes=reader.call(this,file,...args);

@@ -11,7 +11,7 @@ import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyRe
   assertCompositeState,adoptedConfigMatches,configPreimages } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
   verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile} from './krm-executor-contract.mjs';
-import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows } from './krm-rollover-admission.mjs';
+import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,verifyWebRecoveryTooling} from './krm-web-recovery.mjs';
@@ -46,6 +46,7 @@ export function copyVerified(source,target,sha256) {
 // New output only. Historical JSON and every ordered history row remain exact.
 // The aliases are logical source names, never a search/fallback into live state.
 export function sealPredecessorObjects({productionRoot,output,predecessor:p,testMode=false}) {
+  check(p.evidence_closure===undefined || p.evidence_closure===CURRENT_BASELINE_CLOSURE,'KRM_EVIDENCE_CLOSURE_INVALID');
   assertRoot(productionRoot,testMode);
   check(fs.existsSync(output) && !path.resolve(output).toLowerCase().startsWith(
     path.resolve(productionRoot).toLowerCase()+path.sep),'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
@@ -75,6 +76,7 @@ export function sealPredecessorObjects({productionRoot,output,predecessor:p,test
     check(match,'KRM_WEB_OVERLAY_NOT_SEALED');return match;
   };
   const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,...controls,history,
+    ...(p.evidence_closure?{evidence_closure:p.evidence_closure}:{}),
     ...(p.terminal?{terminal:Object.fromEntries(TERMINAL_KEYS.map(k=>[k,sealRef(p.terminal[k])]))}:{}),
     ...(p.web_overlays?{web_overlays:p.web_overlays.map(o=>({transaction_id:o.transaction_id,
       ...Object.fromEntries(WEB_OVERLAY_KEYS.map(k=>[k,sealedOverlay(o[k])])),
@@ -282,6 +284,8 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       state.current_native_git_sha===KRM.baseline.native_sha),'KRM_ADMISSION_BINDING_INVALID');
   if(b.predecessor) {
     const p=b.predecessor,spec=KRM.rollover?.predecessor;
+    check((p.evidence_closure??null)===(KRM.rollover?.evidence_closure??null) &&
+      (p.evidence_closure??null)===(proof.predecessor?.evidence_closure??null),'KRM_EVIDENCE_CLOSURE_BINDING_INVALID');
     check(spec && (testMode || p.transaction_id===spec.transaction_id && sameHash(p.bundle_sha256,spec.bundle_sha256)),
       'KRM_ROLLOVER_PREDECESSOR_NOT_AUTHORIZED');
     check((spec.terminal==='FINALIZED')===!!p.terminal && !(p.terminal && p.aborted_lineage) &&

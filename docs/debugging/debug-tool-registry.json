@@ -121,6 +121,25 @@
       "gapIds": [
         "GAP-G108-V2-REAL-SEAL-BINDING"
       ]
+    },
+    {
+      "id": "g108-current-baseline-closure-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "current-baseline-release-admission",
+        "ancestral-payload-alias-fanout",
+        "current-rollback-offline-readback"
+      ],
+      "command": "node --test --test-concurrency=1 --test-name-pattern=\"G108 current-baseline\" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "test": "node --test --test-concurrency=1 --test-name-pattern=\"G108 current-baseline\" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "limits": "Isolated nearest existing fixture only, no real Native/SQL/runtime/lease, exact fixture cleanup. Does not prove Production or Browser acceptance.",
+      "gapIds": [
+        "GAP-G108-CURRENT-BASELINE-CLOSURE"
+      ]
     }
   ],
   "gaps": [
@@ -199,6 +218,19 @@
         "DEPLOYMENT"
       ],
       "requiredTool": "Extend canonical KRM producer; no second executor or global KRM override"
+    },
+    {
+      "id": "GAP-G108-CURRENT-BASELINE-CLOSURE",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Current accepted deployment baseline without ancestral payload alias fan-out",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing bounded rollover binary-history fixture with current payload, provenance hash and offline rollback checks",
+      "closedBy": [
+        "g108-current-baseline-closure-v1"
+      ]
     }
   ]
 }
