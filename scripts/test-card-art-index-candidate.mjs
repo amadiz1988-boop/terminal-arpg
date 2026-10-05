@@ -57,6 +57,45 @@ const baseline = JSON.parse(execFileSync('git', ['show', baselineSha + ':docs/ro
   {cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024}));
 const index = read(resolve(root, 'docs/ro-asset-index/items.json'));
 const provenance = read(resolve(root, 'docs/ro-asset-index/item-art-provenance.json'));
+// Current release metadata reconciliation only; retained image/transaction suites stay separate.
+if (process.env.CARD_ART_PROVENANCE_ONLY === '1') {
+  const beforeBytes = readFileSync(process.env.CARD_ART_PREVIOUS_PROVENANCE);
+  assert.equal(sha(beforeBytes), 'd9f2ca9319f2715684f6d622dc9275719178e17295771277b18ac3f7ca44797a');
+  const previous = JSON.parse(beforeBytes);
+  const accepted = JSON.parse(execFileSync('git', ['show', 'ed57c4afa095e65ab288b79a2b4782ffbbd18a65:docs/ro-asset-index/item-art-provenance.json'], {cwd: root, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024}));
+  const original = new Map(previous.items.map(e => [e.itemId, e]));
+  const acceptedById = new Map(accepted.items.map(e => [e.itemId, e]));
+  const current = new Map(provenance.items.map(e => [e.itemId, e]));
+  const indexById = new Map(index.entries.map(e => [e.itemId, e]));
+  assert.equal(current.size, 1077); assert.equal(provenance.items.length, current.size);
+  let preserved = 0, shared = 0;
+  for (const [id, before] of original) {
+    const actual = current.get(id); assert(actual);
+    const card = acceptedById.get(id);
+    if (!card) { assert.deepEqual(actual, before); preserved++; continue; }
+    shared++; assert.equal(actual.aegisName, before.aegisName);
+    for (const key of Object.keys(before)) {
+      if (key === 'iconSource' && card.iconSource) {
+        for (const k of Object.keys(before.iconSource)) assert.deepEqual(actual.iconSource[k], before.iconSource[k]);
+        for (const k of Object.keys(card.iconSource)) assert.deepEqual(actual.iconSource[k], card.iconSource[k]);
+        assert.deepEqual(card.iconSource, indexById.get(id).icon);
+      } else assert.deepEqual(actual[key], before[key]);
+    }
+    if (card.resourceName !== undefined && card.resourceName !== before.resourceName) assert.equal(actual.cardArtResourceName, card.resourceName);
+  }
+  assert.equal(preserved, 379); assert.equal(shared, 77);
+  for (const [id, card] of acceptedById) {
+    const actual = current.get(id); assert.deepEqual(actual.cardArt, card.cardArt);
+    assert.deepEqual(actual.cardArt, indexById.get(id).cardArt ?? indexById.get(id).icon);
+    if (!original.has(id)) assert.deepEqual(actual, card);
+  }
+  assert.equal(acceptedById.size, 698);
+  assert.equal(provenance.clientDir, previous.clientDir); assert.deepEqual(provenance.archives, previous.archives);
+  assert.deepEqual(provenance.cardArtSource, {clientDir: accepted.clientDir, archives: accepted.archives});
+  assert.deepEqual(provenance.heldConflictItemIds, accepted.heldConflictItemIds);
+  console.log('CARD_ART_PROVENANCE_PASS preserved=379 shared=77 added=621 cards=698 total=1077');
+  process.exit(0);
+}
 const catalog = parsePools(read(resolve(root, 'ops/ro-stack/dashboard/card-synthesis-pools.json')));
 const manifestPath = process.env.CARD_ART_PRIVATE_MANIFEST;
 assert(manifestPath && process.env.CARD_ART_PRIVATE_MANIFEST_SHA256, 'Explicit private candidate manifest/hash required');
@@ -127,9 +166,10 @@ await check('632 source hashes, table identity, dimensions and output hashes mat
   }
 });
 await check('698 provenance records close over the actual shared index', () => {
-  assert.equal(provenance.schemaVersion, 1); assert.equal(provenance.items.length, 698);
-  assert.equal(new Set(provenance.items.map(e => e.itemId)).size, 698);
-  for (const e of provenance.items) {
+  assert.equal(provenance.schemaVersion, 1); assert.equal(provenance.items.length, 1077);
+  assert.equal(provenance.items.filter(e => e.cardArt).length, 698);
+  assert.equal(new Set(provenance.items.map(e => e.itemId)).size, 1077);
+  for (const e of provenance.items.filter(e => e.cardArt)) {
     const item = after.get(e.itemId);
     assert.equal(e.aegisName, item.aegisName);
     assert.deepEqual(e.cardArt, item.cardArt ?? item.icon);
