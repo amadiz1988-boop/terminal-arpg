@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 import {bytesHash,dataHash,fixedExecutorIdentity,same} from './krm-release-data.mjs';
 import {AUTHORITY_PATH,AUTHORITY_REF,REPOSITORY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
 import {materializationIdentity} from './krm-accelerator-evidence.mjs';
+import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 const check=(v,c)=>{if(!v)throw Error(c);};
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const hash=p=>bytesHash(fs.readFileSync(p));
@@ -46,7 +47,7 @@ export function exactProcessState(claim){
 function processIdentity(pid){
   check(Number.isInteger(pid)&&pid>0,'RUNNER_PID');
   const command=`$p=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}';if(-not $p){throw 'RUNNER_PID_ABSENT'};[pscustomobject]@{pid=$p.ProcessId;started_at=$p.CreationDate.ToUniversalTime().ToString('o');path=$p.ExecutablePath;parent_pid=$p.ParentProcessId}|ConvertTo-Json -Compress`;
-  return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{windowsHide:true,encoding:'utf8',timeout:15000}));
+  return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),timeout:15000}));
 }
 export function validateRunnerTask(task){
   check(['certification','v2-deploy-plan','canonical-operation'].includes(task.action),'RUNNER_ACTION_NOT_AUTHORIZED');
@@ -91,7 +92,7 @@ export function prepareSessionRun({sourceRoot,outputRoot=DEFAULT_RUNNER_ROOT,sou
   check(git(sourceRoot,['ls-remote','--exit-code','origin',sourceRef]).toString().trim()===sourceSha+'\t'+sourceRef,'RUNNER_PUBLISHED_SOURCE');
   check(git(sourceRoot,['ls-remote','--exit-code','origin',AUTHORITY_REF]).toString().trim()===authoritySha+'\t'+AUTHORITY_REF,'RUNNER_CANONICAL_AUTHORITY_EXACT');
   canonicalTask(task);
-  const executor=fixedExecutorIdentity(sourceRoot),sid=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'],{windowsHide:true,encoding:'utf8'}).trim();
+  const executor=fixedExecutorIdentity(sourceRoot),sid=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'],{windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv()}).trim();
   const materialization=materializationIdentity({root:sourceRoot,sourceSha,executor});check(materialization.result==='PASS','RUNNER_MATERIALIZATION');
   const key=dataHash({sourceSha,authoritySha,task}),claim=path.join(outputRoot,'execution-'+key+'.json');
   fs.mkdirSync(outputRoot,{recursive:true});check(!fs.existsSync(claim),'RUNNER_DUPLICATE_EXECUTION_CLAIM');
@@ -108,7 +109,7 @@ export function prepareSessionRun({sourceRoot,outputRoot=DEFAULT_RUNNER_ROOT,sou
 export function launchSessionRun({descriptor,sha256}){
   check(hash(descriptor)===sha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');const d=read(descriptor);
   return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(d.source_root,'ops/ro-stack/krm-session-runner.ps1'),
-    '-Action','launch','-Descriptor',descriptor,'-DescriptorSha256',sha256],{windowsHide:true,encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']}));
+    '-Action','launch','-Descriptor',descriptor,'-DescriptorSha256',sha256],{windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),timeout:30000,stdio:['ignore','pipe','pipe']}));
 }
 export async function sessionRunnerWorker({descriptor,descriptorSha256}){
   check(hash(descriptor)===descriptorSha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');const d=read(descriptor);
@@ -151,5 +152,5 @@ export async function sessionRunnerWorker({descriptor,descriptorSha256}){
 }
 export function cleanupCompletedRun({descriptor,sha256}){
   const d=read(descriptor);check(hash(descriptor)===sha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');check(['EXITED','INTERRUPTED'].includes(runnerStatus(d.run_directory).status),'RUNNER_CLEANUP_NOT_COMPLETE');
-  return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(d.source_root,'ops/ro-stack/krm-session-runner.ps1'),'-Action','remove-completed','-Descriptor',descriptor,'-DescriptorSha256',sha256],{windowsHide:true,encoding:'utf8',timeout:30000});
+  return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(d.source_root,'ops/ro-stack/krm-session-runner.ps1'),'-Action','remove-completed','-Descriptor',descriptor,'-DescriptorSha256',sha256],{windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),timeout:30000});
 }
