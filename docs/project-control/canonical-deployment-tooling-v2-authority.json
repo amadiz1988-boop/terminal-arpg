@@ -326,8 +326,8 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "fcdaa24ab1f9b397178e248a22c0153d4ea81c27",
-  "executor_fingerprint": "CEE3DCEE5BA3FF0B5A4E97F6B00E162A265A70980054975835018348B5F030A0",
-  "updated_at": "2026-10-05T14:35:04.625Z",
+  "executor_fingerprint": "A5387D55F8CA14D83C60F22D42FF6860D3ECB49F2BA20392239AA6534D61B5E6",
+  "updated_at": "2026-10-05T14:46:46.166Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -1129,7 +1129,7 @@
     "executor": {
       "git_sha": "043f65f0083c294b31850c17f02f3d4b2e8e60f8",
       "ref": "refs/heads/codex/g108-current-baseline-seal-repair-20261005",
-      "fingerprint": "CEE3DCEE5BA3FF0B5A4E97F6B00E162A265A70980054975835018348B5F030A0"
+      "fingerprint": "A5387D55F8CA14D83C60F22D42FF6860D3ECB49F2BA20392239AA6534D61B5E6"
     },
     "changed_paths": [
       "ops/ro-stack/krm-session-runner.mjs",
