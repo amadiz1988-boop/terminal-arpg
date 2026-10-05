@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "kind": "EXACT_REGISTRY_DELTA",
+  "workline": "G8L-104",
+  "branch": "codex/g104-flat-predecessor-history-v1-20261005",
+  "base": "329b724bc6c44d63b826c7b65986c3f752309ba0",
+  "checkedAt": "2026-10-05",
+  "sharedRegistryWritten": false,
+  "keptImplementation": "ops/ro-stack/krm-rollover.mjs assertCurrentHistory hashes current predecessor bytes before handoff",
+  "experiment": {
+    "change": "skip the pre-handoff rehash and hash only after staging",
+    "result": "REVERTED",
+    "evidence": "G104 flat alias group 3 created handoff files before rejection. Restored code passes group 1, group 2, and group 3 with fixture cleanup PASS."
+  },
+  "entries": [
+    {
+      "id": "g104-git-content-address-20261005",
+      "name": "Git content address",
+      "url": "https://git-scm.com/docs/git-hash-object",
+      "sourceType": "generic OSS",
+      "category": "deployment",
+      "license": "GPL-2.0-only",
+      "repository": "git/git",
+      "version": "master COPYING checked 2026-10-05",
+      "lastCheckedAt": "2026-10-05",
+      "lastMeaningfulActivity": "2026-09-28",
+      "status": "ADOPT_PATTERN",
+      "rating": "A",
+      "applicableWorklines": ["A"],
+      "solves": "bind verified bytes to a digest and recheck current bytes at the next boundary",
+      "integrationCost": "LOW",
+      "maintenanceRisk": "LOW",
+      "licenseRisk": "HIGH_IF_LINKED",
+      "notes": "Pattern already present in 329b. Do not link libgit2. The pre-handoff hash stays because it reads current bytes, not the sealed snapshot.",
+      "evidenceLinks": [
+        "https://git-scm.com/docs/git-hash-object",
+        "https://raw.githubusercontent.com/git/git/master/COPYING"
+      ]
+    },
+    {
+      "id": "g104-hash-wasm-20261005",
+      "name": "hash-wasm",
+      "url": "https://github.com/Daninet/hash-wasm",
+      "sourceType": "generic OSS",
+      "category": "deployment",
+      "license": "MIT",
+      "repository": "Daninet/hash-wasm",
+      "version": "v4.12.0",
+      "lastCheckedAt": "2026-10-05",
+      "lastMeaningfulActivity": "v4.12.0",
+      "status": "REJECT",
+      "rating": "C",
+      "applicableWorklines": ["A"],
+      "solves": "faster SHA-256",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "licenseRisk": "LOW",
+      "notes": "New package is not authorized. A faster hash still has to read the current predecessor bytes before handoff.",
+      "evidenceLinks": [
+        "https://github.com/Daninet/hash-wasm/blob/master/LICENSE",
+        "https://github.com/Daninet/hash-wasm/releases"
+      ]
+    },
+    {
+      "id": "g104-winsw-20261005",
+      "name": "WinSW",
+      "url": "https://github.com/winsw/winsw",
+      "sourceType": "generic OSS",
+      "category": "deployment",
+      "license": "MIT",
+      "repository": "winsw/winsw",
+      "version": "v3",
+      "lastCheckedAt": "2026-10-05",
+      "lastMeaningfulActivity": "v3",
+      "status": "REJECT",
+      "rating": "C",
+      "applicableWorklines": ["A"],
+      "solves": "run a process as a Windows service",
+      "integrationCost": "PROHIBITIVE",
+      "maintenanceRisk": "HIGH",
+      "licenseRisk": "LOW",
+      "notes": "Installs a Windows service. The existing contract uses a one-shot Task Scheduler task and does not install a service.",
+      "evidenceLinks": [
+        "https://github.com/winsw/winsw/blob/v3/LICENSE.txt",
+        "https://github.com/winsw/winsw/tree/v3"
+      ]
+    }
+  ]
+}
