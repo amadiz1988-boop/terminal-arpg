@@ -8,7 +8,8 @@ import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta } from './krm-r
 import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
   verifyReference,verifyHistoryReference,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease,
-  webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence,adoptedConfigMatches } from './krm-executor-contract.mjs';
+  webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence,adoptedConfigMatches,
+  BUNDLE_V2,resolveEvidenceFile } from './krm-executor-contract.mjs';
 
 import {releaseReceiptIdentity} from './krm-v2-authority.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
@@ -96,11 +97,27 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       'KRM_PREDECESSOR_IDENTITY_CHANGED');
     // All immutable copied history must still match its original. Shared
     // lease/pending/state are intentionally handled separately above.
-    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
+    const oldBundleRef={path:path.relative(root,at(oldRoot,'bundle/bundle.json')).replaceAll('\\','/'),sha256:p.bundle_sha256};
+    const oldBundle=verifyReference(root,oldBundleRef);
+    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode});
+    // Bind flat aliases to the actual predecessor's verified object context,
+    // independently of the successor's sealed copy. Legacy paths stay physical.
+    const currentHistory=new Map(history.map(ref=>[ref.path,ref]));
+    currentHistory.set(oldBundleRef.path,oldBundleRef);
+    for(const ref of [p.journal,...terminalRefs])currentHistory.set(ref.original_path,
+      {path:ref.original_path,sha256:ref.sha256});
+    const assertCurrentHistory=()=>{
+      verifyReference(root,oldBundleRef);
+      for(const ref of [p.journal,...terminalRefs,...p.history]) {
+        const actual=oldBundle.schema_version===BUNDLE_V2?currentHistory.get(ref.original_path):
+          {path:ref.original_path,sha256:ref.sha256};
+        check(actual && sameHash(actual.sha256,ref.sha256) &&
+          sameHash(hash(resolveEvidenceFile(root,actual)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
+      }
+    };
+    assertCurrentHistory();
     if(!terminal)for(const name of ['closed.json','final-receipt.json','lease-released.json'])
       check(!exists(at(oldRoot,name)),'KRM_PREDECESSOR_ALREADY_TERMINAL');
-    const oldBundleRef={path:path.relative(root,at(oldRoot,'bundle/bundle.json')).replaceAll('\\','/'),sha256:p.bundle_sha256};
-    const oldBundle=predecessorEvidence(bundle,bundleRoot,oldBundleRef).value;
     if(p.aborted_lineage) {
       verifyAbortedLineage({predecessor:KRM.rollover.predecessor,journal:oldJournal,bundle:oldBundle,...original,
         lineage:p.aborted_lineage,testMode,resolve:ref=>{
@@ -111,7 +128,6 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       'KRM_PREDECESSOR_RELEASE_CHANGED');
     assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);
     assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
-    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode});
     for(const ref of history)check(p.history.some(x=>x.original_path===ref.path && sameHash(x.sha256,ref.sha256)),
       'KRM_PREDECESSOR_HISTORY_NOT_SEALED');
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
@@ -150,7 +166,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     if(exists(journalFile))check(equal(read(journalFile),j),'KRM_HANDOFF_JOURNAL_CHANGED');else writeNew(journalFile,j);
     await durable(afterDurable,'journal',ctx);
     // Recheck after lengthy staging. No old payload mutation has occurred.
-    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
+    assertCurrentHistory();
     assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
     const staged=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(staged,nativeRecovery.value,root,bundle);

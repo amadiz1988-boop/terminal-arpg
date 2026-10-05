@@ -52,7 +52,7 @@ async function withPredecessorSql(fn) {
 
 // Tiny synthetic Hub bytes and real KRM entries. No live services, SQL, Git
 // candidate copies or protected configuration participate in these fixtures.
-async function launcherFixture(t,{update=true}={}) {
+async function launcherFixture(t,{update=true,flatImmediate=false}={}) {
   const originalSpec=structuredClone(KRM.rollover);
   const f=await fixture(t),h=hubSetup(t),b=f.successorBundle,dir=f.successorRoot;
   t.after(()=>{KRM.rollover=originalSpec;
@@ -78,9 +78,10 @@ async function launcherFixture(t,{update=true}={}) {
     action:r.preimage_sha256===null?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'}));
   const proof=read(at(dir,'preflight.json'));proof.rollback_plan=b.rollback;
   atomic(at(dir,'preflight.json'),proof);b.preflight=reference(dir,at(dir,'preflight.json'));f.reseal();
-  // Use the nearest legal legacy applied precursor, not an unrelated second
-  // generation of flat alias materialization. The new candidate is flat v2.
-  assert.equal(b.schema_version,'krm-admitted-bundle-v1');verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+  // Existing launcher groups retain their accepted legacy precursor. The flat
+  // regression explicitly builds a genuine first-generation object bundle.
+  if(flatImmediate)useFlatPredecessor(f);
+  assert.equal(b.schema_version,flatImmediate?BUNDLE_V2:'krm-admitted-bundle-v1');verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
   await executeKrm({...f.opts,action:'rollover'});
   const previousOpts={...f.opts},previousTx=tx(f),previous=read(at(previousTx,'bundle/bundle.json')),
     journal=read(at(previousTx,'journal.json')),nextRoot=at(f.base,'config-successor');fs.mkdirSync(nextRoot);
@@ -131,6 +132,62 @@ async function launcherFixture(t,{update=true}={}) {
   const anchors=[p.journal,...p.history].map(r=>({path:r.path,sha256:r.sha256}));
   return {f,h,next,nextRoot,previous,previousTx,config,m,source,reseal,anchors};
 }
+
+test('G104 flat alias group 1: actual flat immediate predecessor enters rollover',async t=>{
+  const x=await launcherFixture(t,{flatImmediate:true}),{f,previous,next}=x;
+  assert.equal(previous.schema_version,BUNDLE_V2);
+  const prefix=path.relative(f.root,x.previousTx).replaceAll('\\','/')+'/bundle/predecessor-evidence/';
+  const logical=next.predecessor.history.find(r=>r.original_path.startsWith(prefix));
+  assert.ok(logical);assert.equal(fs.existsSync(at(f.root,logical.original_path)),false);
+  assert.equal(verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true).bundle.schema_version,BUNDLE_V2);
+  const lease=fs.readFileSync(at(f.root,KRM_LEASE)),journal=hash(at(x.previousTx,'journal.json'));
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  const j=read(at(tx(f),'journal.json'));
+  assert.equal(j.lease.predecessor_transaction_id,next.predecessor.transaction_id);
+  assert.equal(j.lease.fencing_generation,JSON.parse(lease).fencing_generation+1);
+  assert.equal(hash(at(x.previousTx,'journal.json')),journal);
+  assert.equal(fs.existsSync(at(f.root,logical.original_path)),false);
+});
+
+test('G104 flat alias group 2: legacy immediate predecessor real entry stays physical',async t=>{
+  const x=await launcherFixture(t,{update:false}),{f,previous,next}=x;
+  assert.equal(previous.schema_version,'krm-admitted-bundle-v1');
+  for(const r of next.predecessor.history)assert.equal(fs.existsSync(at(f.root,r.original_path)),true);
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.equal(read(at(tx(f),'journal.json')).lease.predecessor_transaction_id,next.predecessor.transaction_id);
+});
+
+test('G104 flat alias group 3: actual current objects and identity reject before handoff',async t=>{
+  const x=await launcherFixture(t,{flatImmediate:true}),{f,previous}=x;
+  const object=at(x.previousTx,'bundle/'+previous.predecessor_evidence.objects[0].path),
+    bundleFile=at(x.previousTx,'bundle/bundle.json'),journalFile=at(x.previousTx,'journal.json'),
+    shared=[KRM_LEASE,KRM_PENDING,STATE].map(p=>({path:p,bytes:fs.readFileSync(at(f.root,p))}));
+  const assertNoHandoff=()=>{
+    for(const name of ['handoff.intent.json','handoff.complete.json','journal.json','bundle/bundle.json'])
+      assert.equal(fs.existsSync(at(tx(f),name)),false);
+    for(const row of shared)assert.deepEqual(fs.readFileSync(at(f.root,row.path)),row.bytes);
+  };
+  for(const [name,file,change,expected]of [
+    ['actual object bytes',object,b=>Buffer.concat([b,Buffer.from('tampered')]),/KRM_EVIDENCE_HASH_CHANGED/],
+    ['actual object absent',object,()=>null,/ENOENT|KRM_EVIDENCE_HASH_CHANGED/],
+    ['actual journal hash',journalFile,b=>Buffer.from(b.toString().replace('"revision": 10','"revision": 11')),/KRM_PREDECESSOR_HISTORY_CHANGED/],
+    ['actual alias missing',bundleFile,b=>{const p=JSON.parse(b);p.predecessor_evidence.aliases.pop();return Buffer.from(JSON.stringify(p));},/KRM_EVIDENCE_HASH_CHANGED/],
+    ['actual alias wrong',bundleFile,b=>{const p=JSON.parse(b);p.predecessor_evidence.aliases[0].sha256='0'.repeat(64);return Buffer.from(JSON.stringify(p));},/KRM_EVIDENCE_HASH_CHANGED/],
+    ['current owner',at(f.root,KRM_LEASE),b=>{const p=JSON.parse(b);p.owner_task_id='other-owner';return Buffer.from(JSON.stringify(p));},/KRM_HANDOFF_AMBIGUOUS_STOP_RECOVER/],
+    ['current fence',at(f.root,KRM_LEASE),b=>{const p=JSON.parse(b);p.fencing_generation++;return Buffer.from(JSON.stringify(p));},/KRM_HANDOFF_AMBIGUOUS_STOP_RECOVER/],
+  ])await t.test(name,async()=>{
+    const before=fs.readFileSync(file),changed=change(before);assert.notDeepEqual(changed,before);
+    try{
+      if(changed===null)fs.renameSync(file,file+'.fixture-held');else fs.writeFileSync(file,changed);
+      // The candidate snapshot is still valid. Rejection must inspect current
+      // predecessor bytes/control, never merely rehash that candidate snapshot.
+      verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+      await assert.rejects(executeKrm({...f.opts,action:'rollover'}),expected);
+    }finally{if(changed===null)fs.renameSync(file+'.fixture-held',file);else fs.writeFileSync(file,before);}
+    assertNoHandoff();
+  });
+  assertNoHandoff();
+});
 
 test('G104 launcher group 1: historical ADOPT real entry reuse and old schema',async t=>{
     const x=await launcherFixture(t,{update:false}),{f,next,previous}=x;
