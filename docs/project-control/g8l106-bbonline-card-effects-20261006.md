@@ -10,7 +10,7 @@ FIRST_BROKEN_TRANSITION = BROWSER_ONLY_PRESENTATION; existing reel had no extrac
 ROOT_CAUSE = presentation integration absent; original nearest-center audio trigger was later superseded by explicit frame-exit request
 MINIMAL_FIX = one effects module, existing reveal/UI hooks and private fixture routes
 FILES_CHANGED = effects/reveal/UI/CSS, browser fixture, two test scripts, CURRENT_STATUS and this report
-TESTS = CURRENT PASS 20: effects 6, reveal 14; PRIOR PASS card-art loader 5 (not rerun)
+TESTS = CURRENT PASS reveal 14; PRIOR PASS effects 6 and card-art loader 5 (unchanged, not rerun)
 LIVE_ACCEPTANCE = isolated Browser only; Native / Player Production NOT_RUN
 GIT_CHECKPOINT = commit containing this report; local candidate only
 PRODUCTION_TOUCHED = NO
@@ -21,8 +21,8 @@ READY / DONE = LOCAL_PREVIEW_READY / PARENT_DONE_NO
 最小解沿用現有拉霸及結果展示，原始資料放私有目錄；不改 Native、抽取、費用、分類、其他 owner tooling 或 Production。預估九檔，約五百行新增及修改。
 
 本輪最終規則：EFF32 使用原速單次播放，由卡片邊緣移出固定中央框觸發，前進與倒退皆適用。
-取消固定循環與倍速選單。最新十五秒要求：開場三秒維持每 20 格 4400 ms，其餘十二秒逐步減速，剩餘距離節點為 26、12、5 格，再銜接五種慢速停格動作。批量八條在 14.3 至 15 秒依序停止，不把每條延遲加在十五秒後。
-参考影片 https://www.youtube.com/watch?v=99rMtbi66iE 的指定片段已查看畫面；採十五秒與漸慢節奏，未宣稱逐影格速度或音軌量測一致。
+取消固定循環與倍速選單。最新節奏修正：最快段只保留前兩秒，每 20 格 4400 ms；其餘十三秒在 normalized offset 0、0.12、0.28、0.46 的剩餘距離為 14、10、6.5、3 格，第 3 秒立即降至開場約 56% 速度，再銜接五種慢速停格動作。批量八條在 14.3 至 15 秒依序停止。
+參考影片 https://www.youtube.com/watch?v=99rMtbi66iE 的指定片段已查看畫面；採十五秒與漸慢節奏，未宣稱逐影格速度或音軌量測一致。
 使用者回報過卡後另一段尾音；曾試作 120 ms 截止，但使用者明確要求保留完整音檔，已撤回裁切與淡出。最終只增加重播前 pause，仍使用同一 Audio 實例。額外聽感的根因 UNKNOWN，不宣稱已證明重疊播放。
 快速過卡會重啟同一音效，避免尾音累積；同一影格多條拉霸跨框時共用一次音效。
 119 影格的 100035 光點循環至該條拉霸停止；31 影格的 100036 結束光芒只播一次。
@@ -40,6 +40,7 @@ EFF33.MP3 SHA256 = 94f77e6cb15fa1c6f2615b699409bca4a877230abcc013fe7c405651596db
 正式私有素材准入與 release manifest 尚未接入，目標 URL 為 /ro/client/effects/bbonline-card-synthesis/；既有 Dashboard 靜態服務與 CSP 可承接。
 
 Browser 證據保存在 C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/：
+- 最新 bbonline-two-second-fast-20261006.json / .png：相對開始 0.5–1.5 秒、2.2–3.2 秒、3.8–4.8 秒、6.2–7.2 秒各區間實測 4.52、2.55、1.69、1.49 cards/s；14990 ms 定格、17501 ms 展示。以下為前版證據。
 - bbonline-15seconds-final-20261006.json / .png：完整音效最終版，首次輪轉 1576 ms、定格 16566 ms，相差 14990 ms；展示於 19089 ms。EFF32 可完整播放至 0.9745 秒，輪轉播放器最多一個。
 - bbonline-15seconds-batch-audio-20261006.json：三條同時輪轉最多一個音效播放器；跳過後三條定格，2512 ms 後顯示美術。最新自然批量時長由元件測試覆蓋，Browser 此次採跳過。
 - bbonline-15seconds-short-sound-20261006.json 為已撤回的裁切試作，不代表最終音效；該輪提早定格原因未確認，不作自然時長證據。
@@ -64,5 +65,5 @@ Review 處置：倍速及固定循環音效改為離框觸發、整體放大改�
 DEBUG_TOOL_GATE = NOT_USED
 DEBUG_TOOL_NOT_USED_REASON = BROWSER_ONLY_PRESENTATION
 DEBUG_TOOL_NOT_USED_DETAIL = BBOnline sound and WebGL presentation only; source receipt, controller, Native and gameplay authority unchanged.
-DEBUG_TOOL_EVIDENCE = final fifteen-second and batch-audio Browser traces and screenshot listed above, plus 20 current bounded checks; Production not exercised.
-DEBUG_TOOL_CHECK = PASS sha256:32f31fde937649d2
+DEBUG_TOOL_EVIDENCE = latest two-second-fast Browser trace and screenshot listed above, plus 14 current reveal checks; prior sound checks unchanged; Production not exercised.
+DEBUG_TOOL_CHECK = PASS sha256:a3a92fc7e49ec393

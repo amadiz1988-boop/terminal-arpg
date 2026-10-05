@@ -6,14 +6,14 @@ const el = (tag, cls = '', text) => { const n = document.createElement(tag); if 
 const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
 const jitter = (value, amount, random) => value + (random() * 2 - 1) * amount;
 // The marquee is the requested synthesis presentation, so it plays even when the OS asks for reduced motion.
-const MIN_SPIN_MS = 3000;
+const MIN_SPIN_MS = 2000;
 const REEL_MS = 15000; // visible reel start to final stop; end rays/audio/hold follow separately
 const MAX_LANES = 8;      // a large batch shows at most this many marquees; every result is still shown afterwards
 const TEASE_FROM = 0.46;
 
 // Landing in "cards left before the target" (negative = past it). Every lane shares the fast run
 // and slow-down. All five endings are available for either outcome and always finish on the receipt.
-const RUN = [[0, 26], [0.28, 12], [0.46, 5]]; // continuous opening, progressive slowdown, then the five slow endings
+const RUN = [[0, 14], [0.12, 10], [0.28, 6.5], [0.46, 3]]; // after two seconds, immediately slow to about 56% of opening speed, then keep slowing
 const ENDINGS = [
   r => [[0.62, jitter(1.2, 0.15, r)], [0.77, jitter(0.2, 0.05, r)], [0.88, jitter(-0.55, 0.12, r)], [0.95, -0.18], [1, 0]], // slow overshoot
   r => [[0.62, jitter(0.9, 0.1, r)], [0.76, jitter(-1.15, 0.1, r)], [0.87, -0.85], [0.95, -0.22], [1, 0]],             // reverse from the next card

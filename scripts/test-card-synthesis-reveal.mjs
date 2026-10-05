@@ -106,12 +106,19 @@ try {
       for (const count of [1, 50]) {
         const reveal = new CardSynthesisReveal({host: new Node('main'), catalog, sourcePool: 'NORMAL', lanes: count, effectsFactory});
         try {
-          await reveal.ready; const start = now; now += 3000;
+          await reveal.ready; const start = now; now += 2000;
           reveal.land(Array.from({length: count}, () => ({itemId: group('NORMAL').cards[0], pool: 'NORMAL'})));
           assert.equal(reveal.state, 'LANDING');
           const stops = reveal.animations.map(a => now - start + a.options.duration);
           assert.equal(Math.max(...stops), 15000);
           assert.ok(stops.every(t => t >= 14300 && t <= 15000));
+          const profile = landingProfile(() => 0.9), duration = reveal.animations.at(-1).options.duration;
+          let previousSpeed = 20 / (reveal.lanes[0].spin.options.duration / 1000);
+          for (let i = 1; i <= 3; i++) {
+            const speed = (profile[i - 1][1] - profile[i][1]) / ((profile[i][0] - profile[i - 1][0]) * duration / 1000);
+            assert.ok(speed < previousSpeed * (i === 1 ? 0.6 : 1), 'third second slows clearly, subsequent run segments never accelerate');
+            previousSpeed = speed;
+          }
           for (const a of reveal.animations) assert.ok(a.keyframes.at(-1).transform);
         } finally { reveal.close(); }
       }
