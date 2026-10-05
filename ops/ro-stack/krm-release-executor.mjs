@@ -22,7 +22,7 @@ import {isSuccessor16Recovery,verifyS16Continuity,assertS16NativeNotStarted,veri
   claimS16NativeAttempt,claimS16NativeAction} from './krm-successor16-recovery.mjs';
 import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108Staging,
   isG108AssetsRecovery,claimG108AssetsAttempt,g108DashboardProof,G108_PINS,G108_ASSETS_PINS,
-  G108_DASHBOARD_PARENT,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE} from './krm-successor16-recovery.mjs';
+  G108_DASHBOARD_PARENT,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE,G108_DASHBOARD_RECONCILE_RETRY} from './krm-successor16-recovery.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 
@@ -631,7 +631,7 @@ export function inspectG108DashboardRecovery(ctx,runtime) {
 }
 const assetsAttemptFile='recovery/g108-assets-reissue-attempt.json';
 export function inspectG108DashboardReconciliation(ctx,runtime) {
-  ctx.assertOwned();const r=ctx.testMode?ctx.g108TestReconcile:G108_DASHBOARD_RECONCILE;
+  ctx.assertOwned();const r=ctx.testMode?ctx.g108TestReconcile:G108_DASHBOARD_RECONCILE_RETRY;
   check(isG108AssetsRecovery(ctx)&&ctx.g108RecoveryTooling.dashboard_reconcile_parent===G108_DASHBOARD_RECONCILE_PARENT,'KRM_G108_RECONCILE_NOT_ADMITTED');
   const j=journal(ctx),claim=read(at(ctx.txRoot,'executor.lock.json'));
   check(j.status==='READY'&&j.revision===7&&claim.pid===process.pid&&claim.transaction_id===ctx.transactionId,'KRM_G108_RECONCILE_OWNER');
@@ -639,6 +639,10 @@ export function inspectG108DashboardReconciliation(ctx,runtime) {
   const refs=Object.entries(r.history).map(([file,sha256])=>({path:file,sha256}));
   for(const ref of refs)check(sameHash(hash(boundedPath(ctx.root,ref.path)),ref.sha256),'KRM_G108_RECONCILE_HISTORY');
   for(const ref of r.external)check(sameHash(hash(ref.path),ref.sha256),'KRM_G108_RECONCILE_RUN');
+  if(r.previous_reconciliation_failure){
+    const prior=read(boundedPath(ctx.root,r.previous_reconciliation_failure));
+    check(prior.result==='RECONCILE_BLOCKED_SERVICE_PRESERVED'&&prior.error==='G108_PRIOR_PRODUCER_ACTIVE'&&prior.no_lifecycle_action===true,'KRM_G108_PRIOR_RECONCILE_CHANGED');
+  }
   const previous=read(boundedPath(ctx.root,r.source_admission)),failed=read(boundedPath(ctx.root,r.failure)),request=read(boundedPath(ctx.root,r.request)),
     launch=read(boundedPath(ctx.root,r.launcher)),done=read(boundedPath(ctx.root,r.done));
   check(previous.transaction_id===ctx.transactionId&&previous.lease_id===ctx.lease.lease_id&&previous.fencing_generation===ctx.lease.fencing_generation&&
@@ -664,7 +668,7 @@ export function inspectG108DashboardReconciliation(ctx,runtime) {
     executor_claim:claim,reconciliation:r,admitted_tooling:ctx.g108RecoveryTooling};
 }
 export async function reconcileG108Dashboard(ctx,a) {
-  const env=ctx.testMode?{}:g108DashboardEnvironment(),r=ctx.testMode?ctx.g108TestReconcile:G108_DASHBOARD_RECONCILE;
+  const env=ctx.testMode?{}:g108DashboardEnvironment(),r=ctx.testMode?ctx.g108TestReconcile:G108_DASHBOARD_RECONCILE_RETRY;
   const gate=inspectG108DashboardReconciliation(ctx,await a.snapshot());ctx.assertOwned();
   const dir=at(ctx.txRoot,r.directory),file=at(dir,'admission.json');writeNew(file,{...gate,admitted_at:now()});
   if(ctx.testMode){check(typeof a.reconcileDashboard==='function','KRM_G108_TEST_ADAPTER_REQUIRED');await a.reconcileDashboard(file);}

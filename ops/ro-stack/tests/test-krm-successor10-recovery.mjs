@@ -12,7 +12,7 @@ import {hash,read,at} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout} from '../deploy-native-candidate.mjs';
 import {G108_DASHBOARD_PARENT,G108_DASHBOARD_PATHS,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_PARENT_PATH_PARENT,G108_DASHBOARD_PARENT_PATH_PATHS} from '../krm-successor16-recovery.mjs';
 import {inspectG108DashboardRecovery,inspectG108DashboardReconciliation,recoverG108Dashboard,g108DashboardEnvironment} from '../krm-release-executor.mjs';
-import {G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE_PATHS,G108_DASHBOARD_RECONCILE} from '../krm-successor16-recovery.mjs';
+import {G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE_PATHS,G108_DASHBOARD_RECONCILE,G108_DASHBOARD_RECONCILE_RETRY_PARENT,G108_DASHBOARD_RECONCILE_RETRY_PATHS,G108_DASHBOARD_RECONCILE_RETRY} from '../krm-successor16-recovery.mjs';
 import {validateRunnerTask,validateRunnerResumeBinding} from '../krm-session-runner.mjs';
 
 test('G108 actual PS functions preserve exact identity, prior watchdog state and partial-stop hold',()=>{
@@ -284,6 +284,15 @@ test('G108 assets next authority keeps old producer and separately pins the seco
     x=>x.g108_dashboard_reconcile_amendment.reconciliation.history={},x=>x.g108_dashboard_parent_path_amendment.executor.git_sha='e'.repeat(40)]){
     const bad=structuredClone(authority);edit(bad);assert.throws(()=>validateG108Authority(d,bad,facts));
   }
+  authority.g108_dashboard_reconcile_retry_amendment={...structuredClone(authority.g108_dashboard_reconcile_amendment),
+    parent:G108_DASHBOARD_RECONCILE_RETRY_PARENT,reconciliation:structuredClone(G108_DASHBOARD_RECONCILE_RETRY),changed_paths:[...G108_DASHBOARD_RECONCILE_RETRY_PATHS]};
+  authority.g108_dashboard_reconcile_amendment.executor={...executor,git_sha:G108_DASHBOARD_RECONCILE_RETRY_PARENT};
+  assert.equal(validateG108Authority(d,authority,facts).executor_sha,executor.git_sha);
+  for(const edit of [x=>x.g108_dashboard_reconcile_retry_amendment.reconciliation.prior_generations[0].started_at='changed',
+    x=>x.g108_dashboard_reconcile_retry_amendment.reconciliation.directory='recovery/g108-dashboard-live-reconciliation',
+    x=>x.g108_dashboard_reconcile_retry_amendment.reconciliation.history={},x=>x.g108_dashboard_reconcile_amendment.executor.git_sha='e'.repeat(40)]){
+    const bad=structuredClone(authority);edit(bad);assert.throws(()=>validateG108Authority(d,bad,facts));
+  }
 });
 
 function dashboardFixture(t){
@@ -438,6 +447,34 @@ Write-Output 'ACTUAL_PS_RECOVERY_PASS'
 });
 
 
+test('G108 actual PS prior producer guard distinguishes same generation reused PID and opaque identity',()=>{
+  const dir=fileURLToPath(new URL('../',import.meta.url));
+  const ps=String.raw`
+$ErrorActionPreference='Stop'
+$tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile('${dir.replaceAll("'","''")}krm-dashboard-phase.ps1',[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'SYNTAX'}
+$fn=$ast.Find({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-G108PriorProducers'},$true)
+Invoke-Expression $fn.Extent.Text
+$old='2026-10-05T16:54:10.7105557Z';$same=([DateTimeOffset]'2026-10-05T16:54:10.7105550Z').UtcDateTime
+$new=([DateTimeOffset]'2026-10-05T17:47:22.1282240Z').UtcDateTime
+$g=@{prior_pids=@(8716);reconciliation=@{prior_generations=@(@{pid=8716;started_at=$old;executable_path='node.exe';role='executor'})}}
+$script:mode='absent';$script:disposed=0
+function Get-Process {if($script:mode -eq 'absent'){return $null};$start=if($script:mode -eq 'same'){$same.AddTicks(7)}elseif($script:mode -eq 'race'){$new.AddSeconds(1)}else{$new};$p=[pscustomobject]@{Handle=1;HasExited=$false;StartTime=$start};$p | Add-Member ScriptMethod Dispose {$script:disposed++};return $p}
+function Get-CimInstance {return @{CreationDate=$(if($script:mode -eq 'same'){$same}else{$new});ExecutablePath='ChatGPT.exe';CommandLine=$(if($script:mode -eq 'opaque'){$null}else{'known command'})}}
+Assert-G108PriorProducers $g
+$script:mode='reused';Assert-G108PriorProducers $g
+if($script:g108PriorGenerationObservations.Count -ne 1 -or $script:g108PriorGenerationObservations[0].result -cne 'DIFFERENT_GENERATION'){throw 'REUSE_NOT_RECORDED'}
+foreach($mode in @('same','opaque','race','missing-history')){
+ $script:mode=$mode;if($mode -eq 'missing-history'){$g.reconciliation.prior_generations=@()};$caught=$false
+ try{Assert-G108PriorProducers $g}catch{$caught=$_.Exception.Message -in @('G108_PRIOR_PRODUCER_ACTIVE','G108_PRIOR_GENERATION_UNKNOWN')}
+ if(-not $caught){throw ('UNSAFE_ACCEPT '+$mode)}
+}
+if($script:disposed -ne 5){throw 'HANDLE_LEAK'}
+Write-Output 'GENERATION_GUARD_PASS'
+`;
+  const r=spawnSync(G108_DASHBOARD_CONTINUATION.parent_shell.path,['-NoProfile','-Command',ps],{encoding:'utf8',windowsHide:true,timeout:10000});
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/GENERATION_GUARD_PASS/);
+});
 test('G108 qualified named-job query distinguishes actual absence from an existing job',()=>{
   const dir=fileURLToPath(new URL('../',import.meta.url));
   const ps=String.raw`

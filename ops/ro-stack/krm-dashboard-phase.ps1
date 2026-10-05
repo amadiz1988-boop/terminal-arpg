@@ -98,6 +98,26 @@ function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
   }
 }
 
+function Assert-G108PriorProducers($Gate) {
+  $script:g108PriorGenerationObservations=@()
+  foreach($oldId in $Gate.prior_pids){
+    $held=Get-Process -Id $oldId -ErrorAction SilentlyContinue
+    if(-not $held){continue}
+    try {
+      $null=$held.Handle
+      $expected=@($Gate.reconciliation.prior_generations | Where-Object pid -eq $oldId)
+      if($expected.Count -ne 1){throw 'G108_PRIOR_PRODUCER_ACTIVE'}
+      $current=Get-CimInstance Win32_Process -Filter "ProcessId=$oldId" -ErrorAction Stop
+      if(-not $current -or -not $current.ExecutablePath -or -not $current.CommandLine -or -not $current.CreationDate -or $held.HasExited){throw 'G108_PRIOR_GENERATION_UNKNOWN'}
+      [long]$ticks=$current.CreationDate.ToUniversalTime().Ticks
+      [long]$heldTicks=$held.StartTime.ToUniversalTime().Ticks
+      [long]$oldTicks=([DateTimeOffset]$expected[0].started_at).UtcDateTime.Ticks
+      if(($heldTicks-($heldTicks%10)) -ne $ticks){throw 'G108_PRIOR_GENERATION_UNKNOWN'}
+      if($ticks -eq ($oldTicks-($oldTicks%10))){throw 'G108_PRIOR_PRODUCER_ACTIVE'}
+      $script:g108PriorGenerationObservations+=@{pid=$oldId;historical=$expected[0];current_start=$current.CreationDate.ToUniversalTime().ToString('o');current_path=$current.ExecutablePath;result='DIFFERENT_GENERATION'}
+    } finally {$held.Dispose()}
+  }
+}
 function Assert-G108RestoredDashboard($Gate, [switch]$Live) {
   Assert-RecoveryOwnership
   foreach ($ref in $Gate.previous_run_files) { if ((Get-Sha256 $ref.path) -ine $ref.sha256) { throw 'G108_PREVIOUS_RUN_CHANGED' } }
@@ -107,7 +127,7 @@ function Assert-G108RestoredDashboard($Gate, [switch]$Live) {
       $claim.transaction_id -cne $Gate.transaction_id -or -not (Get-Process -Id $claim.pid -ErrorAction SilentlyContinue)) { throw 'G108_RECOVERY_EXECUTOR_CHANGED' }
   $self=Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop
   if ($self.ParentProcessId -ne $claim.pid) { throw 'G108_RECOVERY_PARENT_CHANGED' }
-  foreach ($oldId in $Gate.prior_pids) { if (Get-Process -Id $oldId -ErrorAction SilentlyContinue) { throw 'G108_PRIOR_PRODUCER_ACTIVE' } }
+  Assert-G108PriorProducers $Gate
   $topology=Get-Topology
   Assert-Topology $topology @($Gate.runtime_before.pids.login,$Gate.runtime_before.pids.char,$Gate.runtime_before.pids.map) -AllowDashboardDown:(!$Live)
   foreach ($role in @('login','char','map')) {
@@ -158,7 +178,7 @@ function Invoke-G108DashboardReconciliation {
       $KrmTransaction -cne 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -or $OwnerTaskId -cne 'G8L-108' -or
       [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction -or $RecoveryAdmissionSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'G108_RECONCILE_ARGUMENTS' }
   $plan=@{Production=$canonicalProduction};$script:g108Tx=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$KrmTransaction)
-  $runRoot=Join-Path $script:g108Tx 'recovery/g108-dashboard-live-reconciliation';$file=Join-Path $runRoot 'admission.json'
+  $runRoot=Join-Path $script:g108Tx 'recovery/g108-dashboard-live-reconciliation-2';$file=Join-Path $runRoot 'admission.json'
   if((Get-Sha256 $file) -ine $RecoveryAdmissionSha256){throw 'G108_RECONCILE_ADMISSION_CHANGED'}
   $gate=Read-GovernanceJson $file;$r=$gate.reconciliation;$script:krmRestoreGate=$gate
   if($gate.schema_version -cne 'krm-g108-postlaunch-reconciliation-admission-v1' -or $gate.transaction_id -cne $KrmTransaction -or
@@ -202,6 +222,7 @@ function Invoke-G108DashboardReconciliation {
     if($held.HasExited){throw 'G108_RECONCILE_PROCESS_EXITED'}
     $record.result='CURRENT_CALLER_JOB_ABSENT_AND_GENERATION_SURVIVES';$record.generation=$after
     $record.request_instance='CURRENT_REQUEST_INSTANCE_ABSENT';$record.caller_job_observation=$job
+    $record.prior_generation_observations=$script:g108PriorGenerationObservations
     $record.windows_sid=$account.User.Value;$record.session_id=$self.SessionId;$record.health=$health.services
     $record.dashboard_state=@{path='.local/ro-stack/dashboard/state.json';sha256=$r.state_sha256}
     $record.observed_at=[DateTime]::UtcNow.ToString('o')
