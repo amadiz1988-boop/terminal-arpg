@@ -6,7 +6,9 @@ param(
   # retire-known-buggy-map only: exact pinned identity of the hung pre-fix map.
   [int]$TargetPid = 0, [string]$ExpectedSha256, [string]$ExpectedStartUtc,
   # post-reboot-* only: the executor's durable lifecycle attempt number.
-  [int]$Attempt = 0
+  [int]$Attempt = 0,
+  # stop/start only: readonly gate bound derived from measured bundle verification.
+  [int]$NativeGateBudgetMs = 0
 )
 $ErrorActionPreference = 'Stop'
 $expectedRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack'
@@ -228,6 +230,12 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
           [string]$lease.transaction_id -ceq 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -and
           [int]$lease.fencing_generation -eq 18 -and
           [string]$lease.bundle_sha256 -ceq '9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA') { $gateTimeoutMs = 1200000 }
+      # Absent in isolated function harnesses; [int]$null keeps the 0 default.
+      $nativeGateBudget = [int]$script:NativeGateBudgetMs
+      if ($nativeGateBudget -ne 0) {
+        if ($nativeGateBudget -lt 300000 -or $nativeGateBudget -gt 3600000) { throw 'KRM_NATIVE_GATE_TIMEOUT_INVALID' }
+        $gateTimeoutMs = [Math]::Max($gateTimeoutMs, $nativeGateBudget)
+      }
       if (-not $process.WaitForExit($gateTimeoutMs)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
       if ($process.ExitCode -ne 0) { throw 'KRM_NATIVE_GATE_FAILED' }
       if (-not $stdoutTask.Wait(1000) -or -not $stderrTask.Wait(1000)) { throw 'KRM_NATIVE_GATE_OUTPUT_TIMEOUT' }

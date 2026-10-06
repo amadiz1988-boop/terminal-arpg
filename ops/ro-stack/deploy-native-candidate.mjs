@@ -28,6 +28,13 @@ export const NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS=600000;
 // Held G108 measured one full validation at ~7 min; its readonly gate has
 // 20 min headroom. One gate + unchanged 150 s lifecycle + 150 s drain/snapshot.
 // stop and start are separate adapter invocations, each with this finite bound.
+// The readonly gate repeats the executor's full bundle verification. Derive its
+// bound from this process's measured cost instead of per-transaction pins.
+export const NATIVE_GATE_MIN_MS=300000,NATIVE_GATE_MAX_MS=3600000,NATIVE_LIFECYCLE_RESERVE_MS=300000;
+export function nativeGateBudget(bundleVerifyMs){
+  if(!Number.isFinite(bundleVerifyMs)||bundleVerifyMs<0)return null;
+  return Math.min(NATIVE_GATE_MAX_MS,Math.max(NATIVE_GATE_MIN_MS,Math.ceil(bundleVerifyMs*2)+60000));
+}
 export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
   if(action==='snapshot')return 180000;
   if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
@@ -40,15 +47,19 @@ export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
 // run with file-backed stdio so the caller waits only for the adapter process;
 // snapshot starts no service and keeps its JSON stdout pipe.
 // script is an isolated-fixture boundary; the CLI never passes it.
-export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(here,'native-runtime-adapter.ps1')}={}) {
+export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(here,'native-runtime-adapter.ps1'),gateTimeoutMs=null}={}) {
+  check(gateTimeoutMs===null||Number.isInteger(gateTimeoutMs)&&gateTimeoutMs>=NATIVE_GATE_MIN_MS&&gateTimeoutMs<=NATIVE_GATE_MAX_MS,'NATIVE_GATE_BUDGET_INVALID');
   return async (action,extra=[]) => {
     // Only the post-reboot lifecycle passes an extra, exactly bounded attempt number.
     check(extra.length===0||(action.startsWith('post-reboot-')&&extra.length===2&&extra[0]==='-Attempt'&&/^[1-3]$/.test(extra[1])),'NATIVE_ADAPTER_EXTRA_ARGUMENT');
     const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',script,
       '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId,...extra];
+    const gated=gateTimeoutMs!==null&&['stop','start'].includes(action);
+    if(gated)args.push('-NativeGateBudgetMs',String(gateTimeoutMs));
     const leaseFile=path.join(root,'.local/ro-stack/production-deployment-lease/lease.json');
     const lease=['stop','start'].includes(action)&&fs.existsSync(leaseFile)?readJson(leaseFile):null;
-    const options={windowsHide:true,timeout:nativeCallerTimeout(action,lease,owner,leaseId),env:windowsPowerShellEnv()};
+    const callerTimeout=nativeCallerTimeout(action,lease,owner,leaseId);
+    const options={windowsHide:true,timeout:gated?Math.max(callerTimeout,gateTimeoutMs+NATIVE_LIFECYCLE_RESERVE_MS):callerTimeout,env:windowsPowerShellEnv()};
     if(action==='snapshot'){
       const r=spawnSync('powershell.exe',args,{...options,encoding:'utf8',maxBuffer:8*1024*1024});
       check(r.status===0 && !r.error,'NATIVE_RUNTIME_SNAPSHOT_FAILED');

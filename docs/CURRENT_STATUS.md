@@ -1,3 +1,9 @@
+## 2026-10-07 G104 Native gate上限依實測驗證耗時
+
+- 依G108_NATIVE_GATE_TIMEOUT事故，自身工具同型：唯讀native-gate固定300秒、外層600秒，只對單一G108交易寫死例外，而gate會重驗整份封存。改為量測同一程序的完整封存驗證耗時，gate上限取實測×2＋60秒（300秒至60分鐘）並只傳給stop／start，外層同步加300秒；只延長、不縮短既有pin。
+- 直接測試5 PASS（含PowerShell變數不分大小寫遮蔽與isolated harness預設），authority adapter 76 PASS，V2 Native定向3 PASS。test-native-start-adapter.mjs在修改前HEAD即失敗，屬既有問題。
+- 重用同一部署已完成驗證可省下最大成本，但會改變gate獨立重驗語意，已以具體receipt方案交PC決定，未實作。SQL4事故列標為RECOVERED，原始拒絕原因仍UNKNOWN。Production與108未觸碰。
+
 ## 2026-10-07 G104 SQL transport失敗證據保留
 
 - 依G108 SQL4事故的已確認觀測缺陷，自身adapter同樣把mariadb client的exit／error／stderr在sqlTransport及applySql兩層吞掉。兩檔與f2f6bc17前一版相同，原樣移植其紅遮transport failure receipt：只保存exit code、signal、transport error、server errno／SQLSTATE、固定安全訊息與stderr hash，綁TX／lease／bundle／SQL hash，不自動重試。

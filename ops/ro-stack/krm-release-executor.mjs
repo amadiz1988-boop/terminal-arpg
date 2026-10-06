@@ -132,7 +132,10 @@ async function authority(ctx,injected) {
 function context(root,transactionId,testMode,onVerified=null) {
   root=assertRoot(root,testMode);
   const txRoot=transactionPath(root,transactionId),j=read(at(txRoot,'journal.json'));
+  // Measured once per process; Native gate budget follows this real workload.
+  const verifyStarted=performance.now();
   const file=at(txRoot,'bundle/bundle.json'),opened=verifyBundle(file,j.bundle_sha256,root,testMode),KRM=opened.contract||historicalKrm;
+  const bundleVerifyMs=Math.ceil(performance.now()-verifyStarted);
   if(onVerified)onVerified(opened,j.bundle_sha256);
   check(j.transaction_id===transactionId && j.owner_task_id===KRM.owner,'KRM_JOURNAL_IDENTITY_INVALID');
   if(opened.bundle.predecessor)check(exists(at(txRoot,'handoff.complete.json')) && j.status!=='HANDOFF',
@@ -144,7 +147,7 @@ function context(root,transactionId,testMode,onVerified=null) {
       complete.fencing_generation===j.lease.fencing_generation && equal(intent.next.lease,j.lease) &&
       sameHash(complete.config_identity_sha256,opened.bundle.config_identity_sha256),'KRM_HANDOFF_BINDING_CHANGED');
   }
-  const ctx={root,txRoot,transactionId,testMode,bundleHash:j.bundle_sha256,...opened,lease:j.lease};
+  const ctx={root,txRoot,transactionId,testMode,bundleHash:j.bundle_sha256,...opened,lease:j.lease,bundleVerifyMs};
   if(testMode&&exists(at(txRoot,'isolated-authority-facts.json'))){
     const fixture=read(at(txRoot,'isolated-authority-facts.json')).g108;
     if(fixture){ctx.g108TestPins=fixture.pins;ctx.g108RecoveryTooling=fixture.tooling;ctx.g108TestAssets=fixture.assets;}

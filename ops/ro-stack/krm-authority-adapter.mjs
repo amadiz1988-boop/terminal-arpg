@@ -305,8 +305,10 @@ async function factory(input,injection) {
   const {root,txRoot,bundleRoot,bundle,lease,transactionId}=ctx,KRM=ctx.contract||historicalKrm;
   // Lazy import keeps the parent executor/precheck/deployer graph acyclic at
   // module initialization. Production always uses the existing sole lifecycle.
-  const runtime=injection?.runtime || (await import('./deploy-native-candidate.mjs')).runtimeAdapter(
-    root,lease.owner_task_id,lease.lease_id,{logRoot:path.join(txRoot,'native-lifecycle-logs')});
+  const native=injection?.runtime?null:await import('./deploy-native-candidate.mjs');
+  const runtime=injection?.runtime || native.runtimeAdapter(
+    root,lease.owner_task_id,lease.lease_id,{logRoot:path.join(txRoot,'native-lifecycle-logs'),
+      gateTimeoutMs:native.nativeGateBudget(ctx.bundleVerifyMs)});
   const sql=injection?.sql || sqlTransport(root,KRM);
   const dashboard=async route=>{
     if(injection?.dashboard)return injection.dashboard(route);
