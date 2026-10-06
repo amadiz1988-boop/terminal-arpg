@@ -386,7 +386,7 @@ async function verifyCompletedMeasured(ctx,a,s,r) {
   }
   else {
     if(s==='assets' && ctx.bundle.asset_delta) {
-      verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual.adoption);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);
+      verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual.adoption,ctx.contract||historicalKrm);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);
     }
     const job=s==='web'?g108JobWebAmendment(ctx):null;
     assertFiles(ctx.root,job?phaseRows({...ctx.bundle,files:job.files},s):phaseRows(ctx.bundle,s));
@@ -1273,7 +1273,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       } else if(s==='config')actual=await measure('apply:config',()=>applyRolloverConfig(ctx,afterDurable));
       else if(s==='native') {if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);actual=await measure('apply:native',()=>a.applyNative());}
       else {
-        if(s==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,s,adoption(ctx,s));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
+        if(s==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,s,adoption(ctx,s),ctx.contract||historicalKrm);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
         actual=a.applyPayload?await measure('apply:'+s,()=>a.applyPayload(s)):measureSync('apply:'+s,()=>runPayload(ctx,s));
         if(s==='assets' && ctx.bundle.asset_delta)actual.adoption=adoption(ctx,s);
       }
@@ -1478,7 +1478,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   try{process.kill(claim.pid,0);}catch{throw Error('KRM_EXECUTOR_NOT_ACTIVE');}
   if(phase) {
     check(['assets','web'].includes(phase),'KRM_PAYLOAD_PHASE_INVALID');
-    if(phase==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,phase,adoption(ctx,phase));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
+    if(phase==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,phase,adoption(ctx,phase),ctx.contract||historicalKrm);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
     if(webRecovery){
       check(phase==='web','KRM_WEB_RECOVERY_WEB_ONLY');
       const attempt=verifyWebAttempt(ctx);

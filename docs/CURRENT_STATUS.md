@@ -1,3 +1,8 @@
+## 2026-10-07 G104 基線assets增量ADOPT傳入封存合約
+
+- 依G111事故，自身executor在asset_delta路徑三處呼叫verifyAdoption也沒傳合約。修前新測試以producer封存合約與ACCEPTED_BASELINE_V1重現KRM_ACCEPTED_BASELINE_NOT_BOUND，補傳ctx.contract後通過；另加所有呼叫點一致傳合約的來源檢查。先前記錄的asset_delta覆蓋缺口已連結此事故並補齊。
+- 既有Acorn環境下10份相關測試367項，363 PASS、3 SKIP、1 FAIL；該失敗（recover-web PowerShell rollback的LiteralPath空字串）在HEAD同樣發生，屬新暴露的既有問題。G111未觸碰。
+
 ## 2026-10-07 G104 前代驗證改讀前代自身合約
 
 - 依G111紀錄，自身工具同樣有三個卡住下一批的根因：前代owner寫死G108 hub bundle、前代SQL用目前合約比對、退役紀錄只往回一層；另缺canonical 28fb9686的基線路徑退役帶入。語意移植857ed13c與28fb9686，前代一律以自己的sealed binding與合約驗證。

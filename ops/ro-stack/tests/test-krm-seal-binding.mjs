@@ -380,7 +380,13 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
     contract.rollover.assets={previous:reference(f.base,at(f.base,'private-previous.json')),candidate:reference(f.base,at(f.base,'private-candidate.json'))};
     for(const r of Object.values(contract.rollover.assets))r.path=at(f.base,r.path);
   }
-  const receipt=reference(f.root,at(oldTx,'final-receipt.json')),history=inspectAppliedRolloverHistory(f.root,oldBundle,oldJournal,oldJournal.lease,f.opts.bundleSha256,f.opts.transactionId,{testMode:true,objectFormat:true,evidenceClosure});
+  const receipt=reference(f.root,at(oldTx,'final-receipt.json'));
+  // An accepted baseline binds the predecessor in the sealed contract before its
+  // history is read, as the producer does; other closures keep the historical call.
+  const accepted=evidenceClosure==='ACCEPTED_BASELINE_V1';
+  if(accepted){contract.rollover.evidence_closure=evidenceClosure;contract.rollover.predecessor={transaction_id:f.opts.transactionId,bundle_sha256:f.opts.bundleSha256,
+    journal_sha256:reference(f.root,at(oldTx,'journal.json')).sha256,journal_revision:oldJournal.revision,release:oldBundle.release,terminal:'FINALIZED',final_receipt_sha256:receipt.sha256,web_overlays:[]};}
+  const history=inspectAppliedRolloverHistory(f.root,oldBundle,oldJournal,oldJournal.lease,f.opts.bundleSha256,f.opts.transactionId,{testMode:true,objectFormat:true,evidenceClosure,...(accepted?{contract}:{})});
   const predecessor={transaction_id:f.opts.transactionId,bundle_sha256:f.opts.bundleSha256,journal:reference(f.root,at(oldTx,'journal.json')),lease:null,pending:null,state:reference(f.root,at(f.root,STATE)),history:[reference(f.root,at(oldTx,'bundle/bundle.json')),...history],terminal:{final_receipt:receipt,closed:reference(f.root,at(oldTx,'closed.json')),lease_released:reference(f.root,at(oldTx,'lease-released.json'))}};
   if(evidenceClosure){contract.rollover.evidence_closure=evidenceClosure;predecessor.evidence_closure=evidenceClosure;}
   contract.rollover.predecessor={transaction_id:predecessor.transaction_id,bundle_sha256:predecessor.bundle_sha256,journal_sha256:predecessor.journal.sha256,journal_revision:oldJournal.revision,release:oldBundle.release,terminal:'FINALIZED',final_receipt_sha256:receipt.sha256,web_overlays:[]};
@@ -484,8 +490,8 @@ test('current config profile carries PRESENT ABSENT rollback evidence and reject
 
 // Three bounded groups: actual admitted Node entry, actual canonical PS1 Restore-All,
 // and only external Native/SQL/Git facts substituted inside a disposable temp root.
-async function reverseFixture(t,{privateDelta=false,retirement=false}={}){
-  let cleanup,f;try{f=await consumerFixture({after:fn=>{cleanup=fn;}},{reverse:true,privateDelta,retirement});}catch(e){cleanup?.();throw e;}
+async function reverseFixture(t,{privateDelta=false,retirement=false,evidenceClosure=null}={}){
+  let cleanup,f;try{f=await consumerFixture({after:fn=>{cleanup=fn;}},{reverse:true,privateDelta,retirement,evidenceClosure});}catch(e){cleanup?.();throw e;}
   const {executeKrm,executorGate}=await import('../krm-release-executor.mjs');
   const {TOOLING_REF}=await import('../krm-v2-authority.mjs');
   const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.release.release_id);
@@ -604,6 +610,25 @@ test('private delta reverse 1: actual pinned private ADD is removed by owned Res
   const intent=read(at(f.tx,'abort/intent.json')),reverse=read(at(f.tx,'abort/payload/deploy-receipt.json'));
   assert.equal(intent.max_attempts,1);assert.equal(reverse.result,'RESTORED');assert.equal(reverse.files.find(r=>r.path===p).sha256,null);
   assert.equal(read(at(f.tx,'journal.json')).status,'ABORTED');assert.equal(fs.existsSync(at(f.tx,'final-receipt.json')),false);
+});
+
+// G111_ASSETS_ADOPTION_CONTRACT_20261007: the sealed producer contract binds
+// ACCEPTED_BASELINE_V1 while the historical KRM does not. The forward assets
+// stage with an asset_delta must verify adoption against the sealed contract.
+test('accepted baseline asset_delta ADOPT verifies with the sealed producer contract',async t=>{
+  const f=await reverseFixture(t,{privateDelta:true,evidenceClosure:'ACCEPTED_BASELINE_V1'});
+  assert.equal(KRM.rollover?.evidence_closure??null,null,'historical contract must not carry the accepted baseline');
+  assert.equal(f.opened.bundle.predecessor.evidence_closure,'ACCEPTED_BASELINE_V1');
+  assert.ok(f.opened.bundle.asset_delta?.adopted?.length>0,'asset_delta adoption path must be exercised');
+  const forward=read(at(f.tx,'payload/assets/deploy-receipt.json'));assert.equal(forward.result,'COMPLETE');
+  assert.ok(fs.existsSync(at(f.tx,'stages/assets.json')),'assets stage completed after adoption verification');
+});
+
+test('every executor verifyAdoption call passes the sealed contract',()=>{
+  const source=fs.readFileSync(at(toolingRoot,'ops/ro-stack/krm-release-executor.mjs'),'utf8');
+  const calls=[...source.matchAll(/verifyAdoption\(([^;]*?)\)(?:;|:)/g)].map(m=>m[1]);
+  assert.ok(calls.length>=5);
+  for(const args of calls)assert.match(args,/ctx\.contract\|\|historicalKrm$/,'verifyAdoption('+args+') must pass ctx.contract||historicalKrm');
 });
 
 test('private delta reverse 2: actual normal forward bound private DELETE and reverse PRESENT restore refuse malformed bindings',async t=>{
