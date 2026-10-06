@@ -515,6 +515,24 @@ function Assert-G108DashboardIdentity($Proof, $Identity) {
   if ([int]$state.pid -ne [int]$Identity.pid) { throw 'KRM_G108_DASHBOARD_STATE_CHANGED' }
 }
 
+# dashboard-service.ps1 records startedAt as Unix milliseconds after it starts
+# the process; older states carried a date string. Accept only the same PID and
+# a recorded time 0..5000 ms after the actual process creation time.
+function Test-DashboardStateGeneration($State, $Identity) {
+  if (-not $State -or -not $Identity -or $null -eq $State.startedAt -or -not $Identity.started_at) { return $false }
+  if ([int]$State.pid -ne [int]$Identity.pid) { return $false }
+  $raw = $State.startedAt
+  if ($raw -is [string]) {
+    $recorded = ([DateTime]$raw).ToUniversalTime()
+    return $recorded -eq ([DateTime]$Identity.started_at).ToUniversalTime()
+  }
+  if (-not ($raw -is [int] -or $raw -is [long] -or $raw -is [double] -or $raw -is [decimal])) { return $false }
+  $recorded = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$raw).UtcDateTime
+  $created = ([DateTimeOffset]$Identity.started_at).UtcDateTime
+  $delta = ($recorded - $created).TotalMilliseconds
+  return ($delta -ge 0 -and $delta -le 5000)
+}
+
 function Invoke-DashboardStop([int]$OldPid) {
   $script:dashboardStopAttempted=$false
   Assert-RecoveryOwnership
@@ -532,7 +550,7 @@ function Invoke-DashboardStop([int]$OldPid) {
     if([int]$state.pid -ne $OldPid){throw 'DASHBOARD_STOP_STATE_IDENTITY_CHANGED'}
     $identity=Get-LaunchProcessIdentity $OldPid
     if ($script:krmRestoreGate.g108_dashboard) { Assert-G108DashboardIdentity $script:krmRestoreGate.g108_dashboard $identity }
-    elseif (-not $state.startedAt -or ([DateTime]$state.startedAt).ToUniversalTime() -ne ([DateTime]$identity.started_at).ToUniversalTime()) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
+    elseif (-not (Test-DashboardStateGeneration $state $identity)) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
     $ownedProcess=Assert-DashboardProcessIdentity $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs')
   }
   # Stop the held generation, not a second state-file PID read by the service.
@@ -639,7 +657,9 @@ function Restore-All($Entries, [string]$RunRoot) {
       }
       if (Test-Path -LiteralPath $entry.Target) { throw "NEW_FILE_ROLLBACK_FAILED:$($entry.Path)" }
     } else {
-      $backup = if ($script:krmRestoreGate) { $entry.Backup } else { Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\')) }
+      # Governed abort entries carry their bound Backup; forward KRM phase entries
+      # restore from this run's backup, as recorded by their payload receipt.
+      $backup = if ($script:krmRestoreGate -and $entry.PSObject.Properties.Name -contains 'Backup') { $entry.Backup } else { Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\')) }
       if (($script:v2 -or $script:krmRestoreGate -or $entry.Deleted) -and (Test-Path -LiteralPath $entry.Target)) {
         $currentHash = Get-Sha256 $entry.Target
         if ($currentHash -ne $entry.CandidateHash -and $currentHash -ne $entry.PreimageHash) { throw 'V2_ROLLBACK_DRIFT' }

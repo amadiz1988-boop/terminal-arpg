@@ -15,7 +15,7 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
   isG108Sql4Recovery,applyG108Sql4Recovery,isG108ServiceNativeRecovery,claimG108ServiceNativeRecovery,adoptedWebOwnershipReference,
-  isG111AssetsRecovery,claimG111AssetsRecovery } from './krm-executor-contract.mjs';
+  isG111AssetsRecovery,claimG111AssetsReissue } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
@@ -1148,7 +1148,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
           reissued=claimG108AssetsAttempt(ctx,await observe(ctx,a,s),phaseRows(ctx.bundle,s));
         }else if(s==='assets'&&isG111AssetsRecovery(ctx)){
           check(action==='resume','KRM_G111_RESUME_ONLY');
-          reissued=claimG111AssetsRecovery(ctx,{assets:await observe(ctx,a,s),web:actualFiles(ctx.root,phaseRows(ctx.bundle,'web'))});
+          reissued=claimG111AssetsReissue(ctx,{assets:await observe(ctx,a,s),web:actualFiles(ctx.root,phaseRows(ctx.bundle,'web'))});
         }else if(s==='sql-4'&&isG108Sql4Recovery(ctx)){
           check(action==='apply'||action==='resume','KRM_G108_SQL4_RECOVERY_ACTION');
           sql4Recovery=await applyG108Sql4Recovery(ctx,a,{intentFile:intentPath(ctx,s),

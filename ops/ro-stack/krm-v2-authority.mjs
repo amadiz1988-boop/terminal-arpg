@@ -72,8 +72,9 @@ export const G111_ASSETS_CONTINUATION=Object.freeze({
   handoff_sha256:'22EBA5FEF9921D9A607021B83A0A7F15D527AB08A960ACF425A48C88EB8CDBFE',
 });
 export const G111_ASSETS_CONTINUATION_PATHS=Object.freeze([
-  'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs',
+  'ops/ro-stack/deploy-dashboard-manifest.ps1','ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs',
   'ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-v2-authority.mjs',
+  'ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs',
   'ops/ro-stack/tests/test-krm-g111-assets-continuation.mjs','ops/ro-stack/tests/test-krm-rollover-binary-history.mjs',
 ]);
 export function validateG111AssetsContinuationAuthority(d,authority,facts) {

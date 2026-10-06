@@ -96,3 +96,50 @@ test('G111 executor continuation admits only the exact original release and curr
   bad((a)=>{const c=a.release_admissions[p.transaction_id].executor_continuation;c.executor_sha=p.producer;a.tooling_sha=p.producer;},/G111_CONTINUATION_EXECUTOR/);
   assert.deepEqual([...G111_ASSETS_CONTINUATION_PATHS].sort(),[...new Set(G111_ASSETS_CONTINUATION_PATHS)].sort());
 });
+
+import {G111_ASSETS_RECOVERY_2,claimG111AssetsSecondRecovery,claimG111AssetsReissue} from '../krm-executor-contract.mjs';
+function second(t,{mutated=[]}={}){
+  const f=fixture(t),p=G111_ASSETS_RECOVERY_2,q=G111_ASSETS_RECOVERY;
+  f.put(p.failures[1].path,{stage:'assets',result:'STOP_RECOVER',error:p.failures[1].error,transaction_id:p.transaction_id,lease_id:p.lease_id});
+  f.put(p.first_claim.path,{schema_version:'krm-g111-assets-one-shot-claim-v1'});
+  const rt={DashboardPid:9,NativePids:[1,2,3]};
+  f.put(p.payload_failure.path,{transaction_id:p.transaction_id,lease_id:p.lease_id,fencing_generation:20,phase:'assets',result:'FAILED',
+    failure_phase:'DASHBOARD_STOP',error:p.payload_failure.error,files_mutated:mutated,files_restored:[],runtime_before:rt,runtime_after:rt});
+  f.put(p.payload_intent.path,{result:'INTENT'});f.put(p.staged.path,'png-bytes');
+  const h=r=>hash(path.join(f.txRoot,r));
+  const pins={...p,journal_sha256:h('journal.json'),intent_sha256:h('stages/assets.intent.json'),
+    failures:[{...p.failures[0],path:q.failure.path,sha256:h(q.failure.path)},{...p.failures[1],sha256:h(p.failures[1].path)}],
+    first_claim:{...p.first_claim,sha256:h(p.first_claim.path)},payload_failure:{...p.payload_failure,sha256:h(p.payload_failure.path)},
+    payload_intent:{...p.payload_intent,sha256:h(p.payload_intent.path)},staged:{...p.staged,sha256:h(p.staged.path)}};
+  return {...f,pins2:pins,claim2:(o=f.observed())=>claimG111AssetsSecondRecovery(f.ctx,o,{pins:pins})};
+}
+test('G111 second reissue claims once and preserves the first attempt by rename',t=>{
+  const f=second(t),intent=f.claim2();assert.equal(intent.stage,'assets');
+  assert.equal(fs.existsSync(path.join(f.txRoot,'payload/assets')),false);
+  assert.equal(fs.existsSync(path.join(f.txRoot,f.pins2.preserved,'staged/public/ro/client/world-map/rainbow-world-map.png')),true);
+  const c=JSON.parse(fs.readFileSync(path.join(f.txRoot,f.pins2.claim_path),'utf8'));assert.equal(c.automatic_retry,false);
+  assert.throws(()=>f.claim2(),/KRM_G111_ASSETS_SECOND_RECOVERY_CONSUMED/);
+});
+test('G111 second reissue rejects any changed bound file, staged bytes or mutated first attempt',t=>{
+  const p=G111_ASSETS_RECOVERY_2;
+  for(const file of ['journal.json','stages/assets.intent.json',G111_ASSETS_RECOVERY.failure.path,p.failures[1].path,p.first_claim.path,
+    p.payload_failure.path,p.payload_intent.path,p.staged.path]){
+    const f=second(t);fs.appendFileSync(path.join(f.txRoot,file),' ');
+    assert.throws(()=>f.claim2(),/KRM_G111_ASSETS_SECOND_RECOVERY_BINDING/);
+    assert.equal(fs.existsSync(path.join(f.txRoot,f.pins2.claim_path)),false);assert.equal(fs.existsSync(path.join(f.txRoot,'payload/assets')),true);
+  }
+  const m=second(t,{mutated:['public/ro/client/world-map/rainbow-world-map.png']});
+  assert.throws(()=>m.claim2(),/KRM_G111_ASSETS_SECOND_RECOVERY_BINDING/);
+  const c=second(t);c.ctx.lease.fencing_generation=21;assert.throws(()=>c.claim2(),/KRM_G111_ASSETS_SECOND_RECOVERY_BINDING/);
+});
+test('G111 second reissue rejects completion evidence, existing preservation and changed bytes',t=>{
+  for(const file of ['stages/assets.json','stages/web.json','payload/web/x','abort/intent.json','payload/assets/deploy-receipt.json',G111_ASSETS_RECOVERY_2.preserved+'/x']){
+    const f=second(t);f.put(file,{});assert.throws(()=>f.claim2(),/KRM_G111_ASSETS_REPLAY_FORBIDDEN/);
+  }
+  const f=second(t),o=f.observed();o.web[0].sha256='B'.repeat(64);assert.throws(()=>f.claim2(o),/KRM_G111_ASSETS_PREIMAGE_CHANGED/);
+  const g=second(t),r=g.observed();r.assets.runtime.dashboard_pid=10;assert.throws(()=>g.claim2(r),/KRM_G111_ASSETS_RUNTIME_CHANGED/);
+});
+test('G111 reissue dispatch uses the second claim only after the first is consumed',t=>{
+  const f=fixture(t);assert.throws(()=>claimG111AssetsReissue(f.ctx,f.observed()),/KRM_G111_ASSETS_RECOVERY_BINDING/);
+  const s=second(t);assert.throws(()=>claimG111AssetsReissue(s.ctx,s.observed()),/KRM_G111_ASSETS_SECOND_RECOVERY_BINDING/);
+});

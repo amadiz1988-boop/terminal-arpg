@@ -1410,17 +1410,72 @@ export function claimG111AssetsRecovery(ctx,observed,{pins=G111_ASSETS_RECOVERY}
     failed.transaction_id===p.transaction_id&&failed.lease_id===p.lease_id,'KRM_G111_ASSETS_RECOVERY_BINDING');
   check(!['stages/assets.json','stages/web.intent.json','stages/web.json','payload/assets','payload/web','abort/intent.json']
     .some(f=>fs.existsSync(at(ctx.txRoot,f))),'KRM_G111_ASSETS_REPLAY_FORBIDDEN');
+  const now_=g111AssetsUnchanged(ctx,observed,intent);
+  ctx.assertOwned();
+  writeNew(claim,{schema_version:'krm-g111-assets-one-shot-claim-v1',authorization:p,observed:{assets:observed.assets.files,
+    web_rows:observed.web.length,runtime:{pids:now_.pids,dashboard_pid:now_.dashboard_pid}},
+    claimed_at:now(),pid:process.pid,automatic_retry:false});
+  return intent;
+}
+function g111AssetsUnchanged(ctx,observed,intent) {
   const unchanged=(seen,rows)=>Array.isArray(seen)&&seen.length===rows.length&&rows.every((r,i)=>seen[i]?.path===r.path&&
     (r.preimage_sha256===null?seen[i].sha256===null:sameHash(seen[i].sha256,r.preimage_sha256)));
   check(unchanged(observed?.assets?.files,phaseRows(ctx.bundle,'assets'))&&unchanged(observed?.web,phaseRows(ctx.bundle,'web'))&&
     equal(observed.assets.files,intent.expected?.files),'KRM_G111_ASSETS_PREIMAGE_CHANGED');
   const was=intent.expected?.runtime,now_=observed.assets.runtime;
   check(was&&now_&&now_.dashboard_pid===was.dashboard_pid&&equal(now_.pids,was.pids),'KRM_G111_ASSETS_RUNTIME_CHANGED');
+  return now_;
+}
+// PC_G111_ASSETS_SECOND_ONE_SHOT_REISSUE_20261007: the first reissue stopped at
+// DASHBOARD_STOP (generic generation gate misread Unix-ms startedAt) with no
+// file mutated. One more reissue only; the first attempt is preserved, renamed.
+export const G111_ASSETS_RECOVERY_2=Object.freeze({
+  authorization_id:'PC_G111_ASSETS_SECOND_ONE_SHOT_REISSUE_20261007',
+  transaction_id:G111_ASSETS_RECOVERY.transaction_id,owner_task_id:'G8L-111',
+  lease_id:G111_ASSETS_RECOVERY.lease_id,fencing_generation:20,bundle_sha256:G111_ASSETS_RECOVERY.bundle_sha256,
+  journal_sha256:'56DA638536CF3B69EFE6F3AF199B63FD3EBFA9AE114CECCB095863080E40AB0E',journal_revision:8,
+  completed:G111_ASSETS_RECOVERY.completed,intent_sha256:G111_ASSETS_RECOVERY.intent_sha256,
+  failures:Object.freeze([G111_ASSETS_RECOVERY.failure,Object.freeze({path:'failures/2026-10-06T23-40-53.148Z-4ddbca20-3687-495e-91aa-9c49b7027549.json',
+    sha256:'2046701473F1E92F082DAB63FF0D21CAFC0E56200C47D2CF5DD071BA40FA3237',error:'KRM_PAYLOAD_EXECUTOR_FAILED'})]),
+  first_claim:Object.freeze({path:G111_ASSETS_RECOVERY.claim_path,sha256:'63B6CA0E75B97A169146D1EDFD91303C9B9EC123D6DE59D33B977083DBA2A596'}),
+  payload_failure:Object.freeze({path:'payload/assets/failure-8de13751b445440686385545ea8826ed.json',
+    sha256:'6B35887C55849F28841FE6D6E5EEF9A231EA73C89065C71E4E783AAC6D44CEAB',error:'DASHBOARD_STOP_GENERATION_CHANGED'}),
+  payload_intent:Object.freeze({path:'payload/assets/deploy-intent.json',sha256:'91D66109D5B4F2DB6D05E7117E913B6BE909776953BFC28CB43BE8EBE2EB5BC1'}),
+  staged:Object.freeze({path:'payload/assets/staged/public/ro/client/world-map/rainbow-world-map.png',
+    sha256:'117E9F41A86F2F59B3626F7A27BA52334212BB2A8928F0CC6AA357EDE83A4F9F'}),
+  preserved:'payload/assets.superseded-g111-1',
+  claim_path:'recovery/g111-assets-second-one-shot-claim.json'
+});
+export function claimG111AssetsSecondRecovery(ctx,observed,{pins=G111_ASSETS_RECOVERY_2}={}) {
+  const p=pins,claim=at(ctx.txRoot,p.claim_path),journalFile=at(ctx.txRoot,'journal.json'),intentFile=at(ctx.txRoot,'stages/assets.intent.json');
+  check(!fs.existsSync(claim),'KRM_G111_ASSETS_SECOND_RECOVERY_CONSUMED');
+  const bound=[[journalFile,p.journal_sha256],[intentFile,p.intent_sha256],...p.failures.map(f=>[at(ctx.txRoot,f.path),f.sha256]),
+    [at(ctx.txRoot,p.first_claim.path),p.first_claim.sha256],[at(ctx.txRoot,p.payload_failure.path),p.payload_failure.sha256],
+    [at(ctx.txRoot,p.payload_intent.path),p.payload_intent.sha256],[at(ctx.txRoot,p.staged.path),p.staged.sha256]];
+  check(bound.every(([f,h])=>fs.existsSync(f)&&sameHash(hash(f),h)),'KRM_G111_ASSETS_SECOND_RECOVERY_BINDING');
+  const j=read(journalFile),intent=read(intentFile),failed=p.failures.map(f=>read(at(ctx.txRoot,f.path))),pf=read(at(ctx.txRoot,p.payload_failure.path));
+  check(ctx.transactionId===p.transaction_id&&ctx.lease?.lease_id===p.lease_id&&ctx.lease?.fencing_generation===p.fencing_generation&&
+    ctx.lease?.owner_task_id===p.owner_task_id&&sameHash(ctx.bundleHash,p.bundle_sha256)&&j.status==='READY'&&j.revision===p.journal_revision&&
+    JSON.stringify(Object.keys(j.stages||{}))===JSON.stringify(p.completed)&&intent.stage==='assets'&&
+    failed.every((f,i)=>f.stage==='assets'&&f.result==='STOP_RECOVER'&&f.error===p.failures[i].error&&
+      f.transaction_id===p.transaction_id&&f.lease_id===p.lease_id)&&
+    pf.transaction_id===p.transaction_id&&pf.lease_id===p.lease_id&&pf.fencing_generation===p.fencing_generation&&
+    pf.phase==='assets'&&pf.result==='FAILED'&&pf.failure_phase==='DASHBOARD_STOP'&&pf.error===p.payload_failure.error&&
+    equal(pf.files_mutated,[])&&equal(pf.files_restored,[])&&equal(pf.runtime_before,pf.runtime_after),
+    'KRM_G111_ASSETS_SECOND_RECOVERY_BINDING');
+  check(!['stages/assets.json','stages/web.intent.json','stages/web.json','payload/web','abort/intent.json',
+    'payload/assets/deploy-receipt.json',p.preserved].some(f=>fs.existsSync(at(ctx.txRoot,f))),'KRM_G111_ASSETS_REPLAY_FORBIDDEN');
+  const now_=g111AssetsUnchanged(ctx,observed,intent);
   ctx.assertOwned();
-  writeNew(claim,{schema_version:'krm-g111-assets-one-shot-claim-v1',authorization:p,observed:{assets:observed.assets.files,
-    web_rows:observed.web.length,runtime:{pids:now_.pids,dashboard_pid:now_.dashboard_pid}},
+  writeNew(claim,{schema_version:'krm-g111-assets-second-one-shot-claim-v1',authorization:p,observed:{assets:observed.assets.files,
+    web_rows:observed.web.length,runtime:{pids:now_.pids,dashboard_pid:now_.dashboard_pid}},preserved:p.preserved,
     claimed_at:now(),pid:process.pid,automatic_retry:false});
+  fs.renameSync(at(ctx.txRoot,'payload/assets'),at(ctx.txRoot,p.preserved));
   return intent;
+}
+// Dispatch: the first claim is single-use; once consumed only the bound second attempt remains.
+export function claimG111AssetsReissue(ctx,observed) {
+  return fs.existsSync(at(ctx.txRoot,G111_ASSETS_RECOVERY.claim_path))?claimG111AssetsSecondRecovery(ctx,observed):claimG111AssetsRecovery(ctx,observed);
 }
 export const G108_SERVICE_VISUAL_DEFERRAL=Object.freeze({
   authorization_id:'PC_G108_SERVICE_VISUAL_DEFERRED_SLEEP_20261007',
