@@ -161,7 +161,7 @@ function runnerObservation(runDirectory,{now=Date.now(),liveness=exactProcessSta
 export function prepareSessionRun({sourceRoot,outputRoot=DEFAULT_RUNNER_ROOT,sourceSha,authoritySha,task={action:'certification',delay_ms:0},timeoutSeconds=120}){
   safeOutput(outputRoot);
   validateRunnerTask(task);
-  check(Number.isInteger(timeoutSeconds)&&timeoutSeconds>=10&&timeoutSeconds<=3600,'RUNNER_TIMEOUT');
+  check(Number.isInteger(timeoutSeconds)&&timeoutSeconds>=10&&timeoutSeconds<=14400,'RUNNER_TIMEOUT');
   check(git(sourceRoot,['rev-parse','HEAD']).toString().trim()===sourceSha&&git(sourceRoot,['status','--porcelain']).length===0,'RUNNER_EXACT_CLEAN_SOURCE');
   check(/^[a-f0-9]{40}$/i.test(authoritySha),'RUNNER_AUTHORITY_SHA');
   const authorityBytes=git(sourceRoot,['show',authoritySha+':'+AUTHORITY_PATH]);
