@@ -225,6 +225,11 @@ test('V2 Native SQL Config bundle uses existing rollover apply and finalize with
       mutation_scope:[...new Set(stagesFor(b).filter(s=>!adoptsStage(b,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))],
       bundle_sha256:f.opts.bundleSha256,rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,preimages_sha256:dataHash(b.rollback)}}});
   assertBundleRelease(d,b,f.opts.bundleSha256,m,dir);
+  const mixed=structuredClone(d);
+  for(const row of mixed.inventory)row.sha256=row.sha256.toLowerCase();
+  assertBundleRelease(sealReleaseData(mixed),b,f.opts.bundleSha256,m,dir);
+  const wrong=structuredClone(mixed);wrong.inventory[0].sha256='0'.repeat(64);
+  assert.throws(()=>assertBundleRelease(sealReleaseData(wrong),b,f.opts.bundleSha256,m,dir),/BUNDLE_COMPLETE_INVENTORY/);
   for(const mutate of [x=>x.sources.native.sha='f'.repeat(40),x=>x.sources.assets.sha='f'.repeat(40),
     x=>x.cutover.sql_identity='f'.repeat(64),x=>x.cutover.config_identity='f'.repeat(64),
     x=>x.predecessor.product.deploy_id='OLD',x=>x.predecessor.product.receipt_sha256='f'.repeat(64),

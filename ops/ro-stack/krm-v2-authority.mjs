@@ -1,7 +1,7 @@
 // Authority and dispatch admission only. Mutation remains in the existing KRM engines.
 import fs from 'node:fs';
 import path from 'node:path';
-import {stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION} from './krm-executor-contract.mjs';
+import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION} from './krm-executor-contract.mjs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
@@ -156,7 +156,7 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
     d.private_assets.package_sha256===manifest.asset_package_sha256,'BUNDLE_ASSET_IDENTITY');
   const rows=[...(b.native||[]),...(b.files||[])];
   requireFact(new Set(rows.map(x=>x.path)).size===d.inventory.length&&d.inventory.every(x=>
-    rows.some(y=>y.path===x.path&&y.sha256===x.sha256)),'BUNDLE_COMPLETE_INVENTORY');
+    rows.some(y=>y.path===x.path&&sameHash(y.sha256,x.sha256))),'BUNDLE_COMPLETE_INVENTORY');
   const scope=[...new Set(stagesFor(b).filter(s=>!adoptsStage(b,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort();
   requireFact(same([...d.cutover.mutation_scope].sort(),scope),'BUNDLE_MUTATION_SCOPE');
   requireFact(dataHash(b.rollback)===d.cutover.rollback.preimages_sha256,'BUNDLE_ROLLBACK_IDENTITY');
