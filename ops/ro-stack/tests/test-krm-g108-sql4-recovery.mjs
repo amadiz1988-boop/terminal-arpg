@@ -3,7 +3,8 @@ import {test} from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {G108_SQL4_RECOVERY,applyG108Sql4Recovery,hash} from '../krm-executor-contract.mjs';
+import {G108_SQL4_RECOVERY,applyG108Sql4Recovery,hash,G108_SERVICE_NATIVE_RECOVERY,claimG108ServiceNativeRecovery} from '../krm-executor-contract.mjs';
+import {nativeCallerTimeout,NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS} from '../deploy-native-candidate.mjs';
 
 // Temporary transaction fixture with the same shape as the retained G108 one.
 function fixture(t,{state='BEFORE',activeDdl=0,applyError=null,afterState='AFTER'}={}) {
@@ -66,4 +67,43 @@ test('production pins match the retained transaction evidence',()=>{
   const p=G108_SQL4_RECOVERY;
   assert.equal(p.transaction_id,'G108_SERVICE_INDEX_20261006_bfd4c1a');assert.equal(p.journal_revision,5);
   assert.match(p.claim_path,/^recovery\//);
+});
+
+function nativeFixture(t) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'krm-g108-native-'));
+  t.after(()=>{assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true});});
+  const p=G108_SERVICE_NATIVE_RECOVERY,txRoot=path.join(dir,'tx'),put=(f,v)=>{
+    fs.mkdirSync(path.dirname(path.join(txRoot,f)),{recursive:true});fs.writeFileSync(path.join(txRoot,f),JSON.stringify(v));};
+  put('journal.json',{status:'READY',revision:7,stages:Object.fromEntries(p.completed.map(s=>[s,{}]))});
+  put('stages/native.intent.json',{stage:'native',transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256});
+  put(p.failure.path,{stage:'native',error:'NATIVE_RUNTIME_STOP_FAILED',transaction_id:p.transaction_id,lease_id:p.lease_id});
+  const pins={...p,journal_sha256:hash(path.join(txRoot,'journal.json')),intent_sha256:hash(path.join(txRoot,'stages/native.intent.json')),
+    failure:{...p.failure,sha256:hash(path.join(txRoot,p.failure.path))}};
+  const ctx={root:dir,txRoot,transactionId:p.transaction_id,bundleHash:p.bundle_sha256,lease:{lease_id:p.lease_id,fencing_generation:19},assertOwned:()=>{}};
+  return {ctx,pins,txRoot,put,claim:()=>claimG108ServiceNativeRecovery(ctx,{runtime:{pass:true}},{pins})};
+}
+test('Native gate-timeout recovery claims exactly once',async t=>{
+  const f=nativeFixture(t),r=f.claim();assert.match(r.path,/g108-service-native-one-shot-claim/);
+  const c=JSON.parse(fs.readFileSync(path.join(f.txRoot,f.pins.claim_path),'utf8'));assert.equal(c.automatic_retry,false);
+  assert.throws(()=>f.claim(),/KRM_G108_SERVICE_NATIVE_RECOVERY_CONSUMED/);
+});
+test('Native recovery rejects changed binding or any Native completion evidence',async t=>{
+  for(const file of ['journal.json','stages/native.intent.json',G108_SERVICE_NATIVE_RECOVERY.failure.path]){
+    const f=nativeFixture(t);fs.appendFileSync(path.join(f.txRoot,file),' ');
+    assert.throws(()=>f.claim(),/KRM_G108_SERVICE_NATIVE_RECOVERY_BINDING/);
+  }
+  for(const file of ['stages/native.json','authority/native.json','authority/native-start-ownership.json','abort/intent.json']){
+    const f=nativeFixture(t);f.put(file,{});
+    assert.throws(()=>f.claim(),/KRM_G108_SERVICE_NATIVE_REPLAY_FORBIDDEN/);
+    assert.equal(fs.existsSync(path.join(f.txRoot,f.pins.claim_path)),false);
+  }
+});
+test('only the exact service-index lease gets the longer Native caller bound',()=>{
+  const p=G108_SERVICE_NATIVE_RECOVERY,lease={transaction_id:p.transaction_id,owner_task_id:'G8L-108',lease_id:p.lease_id,
+    fencing_generation:19,status:'ACTIVE',bundle_sha256:p.bundle_sha256};
+  assert.equal(nativeCallerTimeout('stop',lease,'G8L-108',p.lease_id),2100000);
+  assert.equal(nativeCallerTimeout('start',lease,'G8L-108',p.lease_id),2100000);
+  assert.equal(nativeCallerTimeout('snapshot',lease,'G8L-108',p.lease_id),180000);
+  for(const changed of [{fencing_generation:18},{status:'RELEASED'},{bundle_sha256:'0'.repeat(64)},{transaction_id:'other'}])
+    assert.equal(nativeCallerTimeout('stop',{...lease,...changed},'G8L-108',p.lease_id),NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS);
 });

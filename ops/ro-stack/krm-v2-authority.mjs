@@ -25,6 +25,7 @@ export const G108_SERVICE_ROLLBACK_PATHS=Object.freeze([
   'ops/ro-stack/tests/test-krm-native-rollback-coverage.mjs',
   'ops/ro-stack/krm-authority-adapter.mjs','ops/ro-stack/tests/test-krm-authority-adapter.mjs',
   'ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/tests/test-krm-g108-sql4-recovery.mjs',
+  'ops/ro-stack/deploy-native-candidate.mjs','ops/ro-stack/native-runtime-adapter.ps1',
 ]);
 export function validateG108ServiceRollbackAuthority(d,authority,facts) {
   const p=G108_SERVICE_ROLLBACK,a=authority.release_admissions?.[p.transaction_id]?.rollback_continuation;

@@ -14,7 +14,7 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
-  isG108Sql4Recovery,applyG108Sql4Recovery } from './krm-executor-contract.mjs';
+  isG108Sql4Recovery,applyG108Sql4Recovery,isG108ServiceNativeRecovery,claimG108ServiceNativeRecovery } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
@@ -1151,7 +1151,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
             beforeApply:async()=>{assertRuntime(await a.snapshot());verifyRollback(ctx);}});
           reissued={expected:sql4Recovery.before};
         }else{
-        if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx)||isG108Recovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx)||isG108Recovery(ctx)||isG108ServiceNativeRecovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
         // G8L-86: reissue only when the durable intent proves nothing started.
         const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
         check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
@@ -1163,6 +1163,10 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         if(isG108Recovery(ctx)){
           check(action==='resume','KRM_G108_RESUME_ONLY');
           claimG108NativeAttempt(ctx,observed);
+        }
+        if(isG108ServiceNativeRecovery(ctx)){
+          check(action==='apply'||action==='resume','KRM_G108_SERVICE_NATIVE_RECOVERY_ACTION');
+          claimG108ServiceNativeRecovery(ctx,observed);
         }
         // The first attempt may have staged copies only. Keep them as evidence
         // after proving every backup still equals the untouched Production byte.

@@ -1326,6 +1326,40 @@ export async function applyG108Sql4Recovery(ctx,a,{intentFile,beforeApply=async(
   check(after.state==='AFTER','KRM_G108_SQL4_RECOVERY_READBACK');
   return {before,applied,after,claim:reference(ctx.root,claim)};
 }
+// The first G108 service-index Native stop died in its readonly gate
+// (KRM_NATIVE_GATE_TIMEOUT) before the lifecycle ran. One reissue only, after
+// the caller proves the runtime and Native files are unchanged since intent.
+export const G108_SERVICE_NATIVE_RECOVERY=Object.freeze({
+  authorization_id:'G108_SERVICE_NATIVE_GATE_TIMEOUT_ONE_SHOT_20261007',
+  transaction_id:G108_SQL4_RECOVERY.transaction_id,lease_id:G108_SQL4_RECOVERY.lease_id,
+  fencing_generation:19,bundle_sha256:G108_SQL4_RECOVERY.bundle_sha256,
+  journal_sha256:'320802DAE7555E6DFC4DCC6D87B81F40FD9BFF48AC6F8CD084D7D6D0359E0D28',journal_revision:7,
+  completed:Object.freeze(['sql-0','sql-1','sql-2','sql-3','sql-4','config']),
+  intent_sha256:'6F6E78B6EF7325B7103284A09D51B7F41AC1B5FCDE027E31E41BA222FCD6A954',
+  failure:Object.freeze({path:'failures/2026-10-06T18-39-25.837Z-318d3f05-b36b-4c99-9887-d7894bb8e856.json',
+    sha256:'9EDFFBDC23F3D4BA485EF1B7534986EE9B5A9F324C57C5299D1D84F6593F8C35'}),
+  claim_path:'recovery/g108-service-native-one-shot-claim.json'
+});
+export const isG108ServiceNativeRecovery=(ctx,p=G108_SERVICE_NATIVE_RECOVERY)=>ctx.transactionId===p.transaction_id;
+// Caller must already have proved nativeNotStarted(intent.expected, observed).
+export function claimG108ServiceNativeRecovery(ctx,observed,{pins=G108_SERVICE_NATIVE_RECOVERY}={}) {
+  const p=pins,claim=at(ctx.txRoot,p.claim_path),journalFile=at(ctx.txRoot,'journal.json'),intentFile=at(ctx.txRoot,'stages/native.intent.json');
+  check(!fs.existsSync(claim),'KRM_G108_SERVICE_NATIVE_RECOVERY_CONSUMED');
+  const j=read(journalFile),intent=read(intentFile),failed=read(at(ctx.txRoot,p.failure.path));
+  check(ctx.transactionId===p.transaction_id&&ctx.lease?.lease_id===p.lease_id&&ctx.lease?.fencing_generation===p.fencing_generation&&
+    sameHash(ctx.bundleHash,p.bundle_sha256)&&sameHash(hash(journalFile),p.journal_sha256)&&sameHash(hash(intentFile),p.intent_sha256)&&
+    sameHash(hash(at(ctx.txRoot,p.failure.path)),p.failure.sha256)&&j.status==='READY'&&j.revision===p.journal_revision&&
+    JSON.stringify(Object.keys(j.stages||{}))===JSON.stringify(p.completed)&&intent.stage==='native'&&
+    intent.transaction_id===p.transaction_id&&sameHash(intent.bundle_sha256,p.bundle_sha256)&&
+    failed.stage==='native'&&failed.error==='NATIVE_RUNTIME_STOP_FAILED'&&failed.transaction_id===p.transaction_id&&
+    failed.lease_id===p.lease_id,'KRM_G108_SERVICE_NATIVE_RECOVERY_BINDING');
+  check(!['stages/native.json','authority/native.json','authority/native-start-ownership.json','abort/intent.json']
+    .some(f=>fs.existsSync(at(ctx.txRoot,f))),'KRM_G108_SERVICE_NATIVE_REPLAY_FORBIDDEN');
+  ctx.assertOwned();
+  writeNew(claim,{schema_version:'krm-g108-service-native-one-shot-claim-v1',authorization:p,observed,
+    first_failure:'KRM_NATIVE_GATE_TIMEOUT before lifecycle',claimed_at:now(),pid:process.pid,automatic_retry:false});
+  return reference(ctx.root,claim);
+}
 export const G108_SERVICE_VISUAL_DEFERRAL=Object.freeze({
   authorization_id:'PC_G108_SERVICE_VISUAL_DEFERRED_SLEEP_20261007',
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',

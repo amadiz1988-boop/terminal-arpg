@@ -34,6 +34,12 @@ export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
     lease?.transaction_id==='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2'&&lease.owner_task_id===owner&&
     lease.lease_id===leaseId&&lease.fencing_generation===18&&lease.status==='ACTIVE'&&
     lease.bundle_sha256==='9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA')return 1500000;
+  // G108 service index: its readonly gate re-verifies the same sealed bundle the
+  // executor needed ~18 min to admit; 300 s killed the first stop gate.
+  if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
+    lease?.transaction_id==='G108_SERVICE_INDEX_20261006_bfd4c1a'&&lease.owner_task_id===owner&&
+    lease.lease_id===leaseId&&lease.fencing_generation===19&&lease.status==='ACTIVE'&&
+    lease.bundle_sha256==='5950449BE2C79E5DC3E03A04FFA5A375563EFC5BEA294F05F46B08CE7B670CC0')return 2100000;
   return NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS;
 };
 // Lifecycle actions start long-lived services that inherit open handles. They

@@ -228,6 +228,12 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
           [string]$lease.transaction_id -ceq 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -and
           [int]$lease.fencing_generation -eq 18 -and
           [string]$lease.bundle_sha256 -ceq '9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA') { $gateTimeoutMs = 1200000 }
+      # G108 service index gate re-verifies the same ~18 min bundle; 300 s timed out.
+      if ($Action -cin @('stop','start') -and $Owner -ceq 'G8L-108' -and
+          $LeaseId -ceq '90a7785d-c967-40e0-963e-249b3ec2a6b9' -and
+          [string]$lease.transaction_id -ceq 'G108_SERVICE_INDEX_20261006_bfd4c1a' -and
+          [int]$lease.fencing_generation -eq 19 -and
+          [string]$lease.bundle_sha256 -ceq '5950449BE2C79E5DC3E03A04FFA5A375563EFC5BEA294F05F46B08CE7B670CC0') { $gateTimeoutMs = 1800000 }
       if (-not $process.WaitForExit($gateTimeoutMs)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
       if ($process.ExitCode -ne 0) { throw 'KRM_NATIVE_GATE_FAILED' }
       if (-not $stdoutTask.Wait(1000) -or -not $stderrTask.Wait(1000)) { throw 'KRM_NATIVE_GATE_OUTPUT_TIMEOUT' }
