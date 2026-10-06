@@ -1,3 +1,8 @@
+## 2026-10-07 G108批次結案與G104問題表收斂
+
+- PC最終交接：G108_SERVICE_INDEX交易FINALIZED，lease released、drift CLOSED，final receipt 692731F2…D062D895經PC親核。本批六筆事故在G104問題表收斂為已恢復或已採用修補。
+- 最大時間成本為各gate重驗整份封存（每次15～20分鐘）；G104的c102f0f8與8b95e1dc為對應候選，待PC下一適用批次實測。G111為獨立部署窗，G104未觸碰。Acorn環境阻擋保留，無新授權範圍。
+
 ## 2026-10-07 G104 基線路徑Web ownership形狀與覆蓋
 
 - 依G108_BASELINE_WEB_OWNERSHIP_SHAPE事故查核：本分支兩條adoption路徑都帶file，沒有TypeError；但正式模式才執行的live Dashboard ownership檢查從未被隔離測試經過。移植G108的adoptedWebOwnershipReference統一解析，並在首次基線Web ADOPT（g3）直接驗證解析結果的hash與Dashboard PID。
