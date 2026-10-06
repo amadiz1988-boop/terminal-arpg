@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "d2a86678e95dd9b2d73b5f7ac2b50bbc592146e0",
+  "tooling_sha": "b725fe1324600d042c47eb24c02356dbe802346c",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -239,6 +239,41 @@
       ],
       "bundle_sha256": "9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA",
       "authorization": "Human explicit G108 execute-to-completion; PC original owner scope 20261005; source tests and actual seal passed; final live acceptance remains required"
+    },
+    "G108_SERVICE_INDEX_20261006_bfd4c1a": {
+      "status": "ACTIVE",
+      "owner_task_id": "G8L-108",
+      "manifest_digest": "87A9E21FC8417F66D1161C402A37A83CFD59E87F947B93868F70F6B7E53B4B9A",
+      "product_version": "G108_SERVICE_INDEX_20261006_bfd4c1a",
+      "executor_sha": "b725fe1324600d042c47eb24c02356dbe802346c",
+      "executor_fingerprint": "FC600E3721A085875765A7813E1E1869B3CEBEEAE130EC4AB7616582ED1898A7",
+      "service_index_representation": {
+        "schema_version": "g108-service-index-representation-v1",
+        "release_id": "G108_SERVICE_INDEX_20261006_bfd4c1a",
+        "owner_task_id": "G8L-108",
+        "manifest_digest": "87A9E21FC8417F66D1161C402A37A83CFD59E87F947B93868F70F6B7E53B4B9A",
+        "executor_sha": "b725fe1324600d042c47eb24c02356dbe802346c",
+        "fingerprint": "FC600E3721A085875765A7813E1E1869B3CEBEEAE130EC4AB7616582ED1898A7",
+        "task_hashes": [
+          "FF403C9F23A4FF685DE64FFCA084394A37910D42B17322DF4C4DF5D002998E4F",
+          "8494E8F9698FEDA0B2EF08AC8359F55F8C20107FBC1A0AB0FA2BA7EFDA2F162C",
+          "F26EFE8200515D49C39BCCAF66A5BE62B6D8A68E598DE3B65EB7A9A7DC491F95"
+        ],
+        "retained_representation": {
+          "schema_version": "g108-retained-representation-v1",
+          "source_sha": "0c121bc6531298425f85d1badd26d6c006a139fd",
+          "authority_sha": "18eb975dfbe5a6be2b0b946c42f40fd9d3fdde7e",
+          "executor_fingerprint": "FA0AE953E1E985379E04561195C2E74893D5580BFD3A9A8AE7FC9294E7DE1251",
+          "files": [
+            {
+              "path": "ops/ro-stack/web-complete-manifest.mjs",
+              "blob_oid": "e6673a9e71e59a5a3089b16e0d0d4ac2d0aa2e69",
+              "raw_sha256": "3213CAA8942843A95045088CB93F825342F7215B6A055ED2D9F025B81750BF4D",
+              "provenance": "PC_ACCEPTED_CURRENT_EXECUTOR_GRAPH_MEMBER"
+            }
+          ]
+        }
+      }
     }
   },
   "workline": "G8L-96",
