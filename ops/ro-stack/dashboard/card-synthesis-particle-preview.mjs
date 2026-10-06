@@ -74,7 +74,9 @@ export function mountParticlePreview(root = document) {
       const strip = lane.querySelector('.csr-strip'); if (!strip?.firstElementChild) continue;
       const lb = lane.getBoundingClientRect(), sb = strip.getBoundingClientRect(), fb = strip.firstElementChild.getBoundingClientRect();
       const cardW = fb.width, cardH = fb.height, zone = cardW / 3, gap = parseFloat(getComputedStyle(strip).gap) || 8, pitch = cardW + gap;
-      const left = lb.left, right = lb.right;
+      const left = lb.left, right = lb.right, cardMid = fb.top + cardH / 2;
+      // Funnel: a mote's height from the card's centre line widens from 1x at the edge to 2x at the far side.
+      const funnel = (y, u) => cardMid + (y - cardMid) * (1 + clamp(u) * clamp(u) * (3 - 2 * clamp(u)));
       const reachIn = 1 + 1.6 * pitch / zone, reachOut = 1 + 2.6 * pitch / zone, span = cardW * 3;
       const keepIn = .34 * thin, keepOut = .3 * thin;
       for (const [index, card] of [...strip.children].entries()) {
@@ -114,8 +116,8 @@ export function mountParticlePreview(root = document) {
             const wander = Math.sin(t * (.12 + n3 * .2) + seed * 2.1) * cardW * .55 * u * u;
             const strain = Math.pow(1 - u, 2) * Math.abs(Math.sin(t * (5 + n4 * 4) + seed * 5)) * cardW * .14;
             const px = lineX + Math.max(3, dist + wander + strain);
-            // Each mote keeps to its own row near the edge; farther out it scatters vertically.
-            const py = hy + (n2 - .5) * cardH * 1.5 * Math.pow(u, 1.2)
+            // Each mote keeps to its own row near the edge; farther out the band opens into a funnel.
+            const py = funnel(hy, u) + (n2 - .5) * cardH * .18 * u
               + Math.cos(t * (.14 + n4 * .22) + seed) * cardH * .2 * u
               + Math.sin(t * (7 + n3 * 5) + seed * 3) * 1.5 * (1 - u);
             const e = s * s * (3 - 2 * s), x = hx + (px - hx) * e, y = hy + (py - hy) * e;
@@ -133,12 +135,12 @@ export function mountParticlePreview(root = document) {
             const age = (now - st.rel[k]) / 1000;
             const speed = cardW * (.9 + n1 * 1.6), tau = .22 + n3 * .25;
             const burst = speed * (1 - Math.exp(-age / tau)), drift = age * cardW * (.05 + n2 * .12);
-            // Mostly horizontal sheet leaving the edge line, with a modest vertical fan.
-            const th = Math.PI + (n2 - .5) * 1.3;
+            // Horizontal sheet leaving the edge line; the funnel below supplies the vertical opening.
+            const th = Math.PI + (n2 - .5) * .6;
             const ox = Math.cos(th) * (burst + drift) + Math.sin(t * (.15 + n3 * .25) + seed) * cardW * .4 * clamp(age / 2.5);
             const oy = Math.sin(th) * (burst + drift) * .8 - age * cardH * (.02 + n3 * .05)
               + Math.cos(t * (.13 + n4 * .2) + seed * 1.7) * cardH * .25 * clamp(age / 2.5);
-            const x = hx + ox, y = hy + oy;
+            const x = hx + ox, y = funnel(hy, (left + zone * .8 - x) / span) + oy;
             const fast = Math.exp(-age / tau);
             const life = clamp(1 - age / (2.6 + n1 * 2.2)), alpha = Math.pow(life, 1.4) * (.45 + .55 * fast) * (.75 + .25 * Math.sin(t * 2.4 + seed * 3));
             if (alpha < .03) continue;

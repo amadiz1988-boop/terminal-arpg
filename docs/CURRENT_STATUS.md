@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 粒子版 v6：左右漏斗形，待使用者確認
+
+依回饋加入漏斗形：粒子距卡片中線的高度依離卡邊距離放大，卡邊為1倍、最外側（約三張卡寬）為2倍，以 smoothstep 漸變。右側吸入由寬口收窄到卡邊；左側噴出改為水平為主，離開直邊後依同一漏斗逐漸變寬。Browser 觀察普通池必定升階，單列約1160–1200顆、console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v6-funnel-20261006.png`。本機候選，未 push／部署。
+
 ## 2026-10-06 G8L-106 粒子版 v5：沿卡片直邊吸入／噴出，待使用者確認
 
 依回饋把右側單點黑洞改成整條卡片直邊吸入：吸入線在右側區塊內側，粒子回到自己那一列高度，靠邊密集、上下只微幅抖動，越外越鬆散並可往外漂。左側改為左三分之一直邊整排水平噴出，垂直扇形收窄、上飄減弱。Browser 觀察普通池必定升階（Boss 測試庫存已被先前預覽用完），單列約1150顆、console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v5-20261006.png`。本機候選，未 push／部署。
