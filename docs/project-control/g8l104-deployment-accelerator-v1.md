@@ -85,6 +85,23 @@ SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包�
 - 成本：兩次實際child執行815.2032／771.7164ms；10個預期失敗合計1804.5867ms；原fixture metadata-only reseal 1.7424ms，單次tooling graph＋policy準備35.1339ms。metadata rewrite只涵蓋小fixture JSON，不能當完整producer封存基準；保留原驗證，這裡證明免重封存的可執行路徑，Production加速仍NOT_MEASURED。
 - 證據：G104 evidence 的 runner-actual-execution-test-20261007.txt、runner-actual-execution-capacity-20261007.json；入口 `node --test ops/ro-stack/tests/test-krm-runner-reuse-candidate.mjs`。SHA f...是OFFLINE_AUTHORITY_TUPLE_NOT_PUBLISHED_GIT_PROOF，實際執行來源由materialized graph FP、runner及Node bytes核對。正式scheduler／canonical authority／Production執行未接此候選，沿用先前正式採用邊界。
 
+### G108 已確認問題的去重追蹤（2026-10-07）
+
+處理方式：由 PC 的集中回件接收 G108 新確認事實，在本表按根因更新同列，沿用既有證據。每列記本批目的、失敗機制／證據、影響或成本、根因、現有修正、避免再犯的最小共用改動／直接驗收及狀態／未知。沒有具體部署結果影響者記沿用或延後理由。優先修共用判定，避免追加每版本pin、重複證明或新框架；記錄不等於新scope授權。真權限／架構變更交PC；不主動輪詢108、不催中途報告、不碰其來源／封存／Production，不新增其部署前置。
+
+| 根因鍵與目的 | 已確認機制／證據及影響 | 現有修正與避免再犯的直接驗收 | 狀態／未知 |
+| --- | --- | --- | --- |
+| HISTORY_CLOSURE：本批必要功能盡快送達 | 祖先引用反覆成為發布前置；既有117959 refs、完整驗證1264057ms。CURRENT_BASELINE的SHA去重copy不等於消除每ref驗證 | 既有ACCEPTED_BASELINE_V1以已授目前基線／具名receipt與直接adoption／rollback閉包截止，保留離線解析、fresh drift／lease。29161322與先前closure fixture沿用 | 特定opt-in來源已驗；不把CURRENT_BASELINE舊路徑宣稱修復。正式總耗時未量測 |
+| DUPLICATE_OPEN：保留必要來源驗證並減少重工 | V2入口與context/begin重複完整開包；既有外部preflight讀取3次 | 314d2e67共用原完整開包後同步binding判定，必要staging後驗證保留；直接fixture讀取降2次及錯release mutation前拒絕 | SOURCE_VERIFIED；整體加速比例未知 |
+| CONTENT_ORDER：相同已授內容直接續作 | G108 raw LF與Git blob相同，假設filtered CRLF卻阻擋；證據g108-raw-git-runner-source-report.txt／runner-raw-git-binding-conflict.json | 0ecb3ce9先比blob／實體／bound hash，相同沿用，真差異才驗transform；8項直接正反案例。沒有新增EOL版本pin | SOURCE_VERIFIED；正式採用狀態另由PC/G108回件，不推測 |
+| RUNNER_PRODUCER_COUPLING：工具小幅變更不重做未變產品 | 新runner FP與原producer core不同，既有V2_EXECUTOR_EXACT_SHA_MISMATCH／V2_PRODUCER_RELEASE_CHANGED拒絕；舊報告seal+verify502.101s只是該次觀察 | 4658f4e4隔離明確binding重用原bundle；f50a413f實際child執行不同排序行為，38PASS、追加seal0、bundle／STATE不變。保留必要verifyBundle | ISOLATED_EXECUTION_PASS；正式authority／executor採用未完成，不能把fixture時間當Production收益 |
+| LATE_DEPENDENCY：已知缺件先拒絕 | 既有PowerShell fixture走到parser才MODULE_NOT_FOUND；Acorn缺件仍存在 | dd50ca1e在第一個precheck phase以實際helper anchor解析依賴，5項測試，1.464ms缺件拒絕；失敗phase成本保留 | SOURCE_VERIFIED；完整producer仍缺合法依賴環境。先前遭拒安裝命令不繞過 |
+| INHERITED_WEB_PROOF：未變Web保持服務 | 首次ADOPT後缺本代可直接引用的ownership，下一批退回APPLY | dd50ca1e保存原proof bytes＋本代observation，36refs隔離雙ADOPT零Web重播，保留fresh identity／drift拒絕 | SOURCE_VERIFIED；正式部署效果未驗證 |
+| COST_VISIBILITY：依真實耗時決定優化順序 | profiler漏掉失敗，SQL／停機等分段原先未知 | aeacf517／314d2e67／dd50ca1e記失敗與apply/verify成本；9b2efa2c補object seal分段，f50a413f補actual child成本。巢狀時間不重複相加 | SOURCE_VERIFIED；正式SQL／停機／啟動／玩家驗收總成本仍未知 |
+| G108_NATIVE_ROLLBACK_DUPLICATE_PREIMAGE_20261007：每個目標保留完整回復bytes | PC確認runner在820.922s於HANDOFF失敗；8列實際6個唯一路徑，同hash重複被raw列數判為缺失；來源為g108-rollback-coverage-incident.txt及b7dc577f032de881658bf9b0de465302e5f14bc5 | 重用108共用去重修補：producer唯一path，consumer僅合併同hash RESTORE_PREIMAGE覆蓋，仍驗每份backup，異hash／缺hash／remove／unknown拒絕。直接6 PASS及staged verifier紅轉綠為owner evidence；完整runner未重試 | SOURCE_FIX_READY；Production已staging／handoff／failure，未SQL4 apply或Native重啟；舊bundle與handoff保持immutable；新runner綁定待續作，正式成功未知。既有runner-reuse涵蓋更版重封存成本，不新增framework或108前置 |
+
+既有歷史raw pin fixture不符單列為 BASELINE_TEST_LIMIT，保留舊FAIL及原因，沒有重現本批正式產品失敗時不把修歷史測試變成發布前置。SQL寫入前再驗防止途中來源變動，屬有具體用途的保留檢查，NO_FIX；不以減少檢查數為目標。
+
 查閱日期：2026-10-02，Asia/Taipei。
 PC_RESUME_AUTH：ef4710a1-53e9-472f-adac-9c6539fb64a4。
 G95_FINAL_ACK：167e07da-7064-4110-8b68-adc045a13a9e。
