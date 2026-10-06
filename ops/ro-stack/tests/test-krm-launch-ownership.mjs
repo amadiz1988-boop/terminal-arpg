@@ -77,6 +77,19 @@ function callerFixture(t,{selfJob=true,ordinary=false}={}) {
 for(const ordinary of [false,true])for(const selfJob of [false,true])test((ordinary?'ordinary':'recovery')+' Dashboard exact caller exclusion and survival accepts '+(selfJob?'SELF_OWNED_JOB':'NO_JOB'),t=>{
   const f=callerFixture(t,{selfJob,ordinary});assert.deepEqual(f.run(),f.ref);
 });
+
+test('sealed adoption loader retains Dashboard reference identity fence and caller checks',t=>{
+  const f=callerFixture(t,{ordinary:true}),file=path.join(f.ctx.root,f.ref.path),bytes=fs.readFileSync(file);
+  const load=ref=>{assert.deepEqual(ref,f.ref);assert.equal(krmDigest(bytes),ref.sha256);return JSON.parse(bytes.toString('utf8'));};
+  fs.rmSync(file);
+  assert.deepEqual(verifyStartOwnership(f.ctx,f.ref,'dashboard',f.runtime,{load}),f.ref);
+  for(const mutate of [p=>p.fencing_generation++,p=>p.caller_job_proof.caller_job_member=true,
+    p=>p.services.dashboard.pid++]){
+    const proof=load(f.ref);mutate(proof);
+    assert.throws(()=>verifyStartOwnership(f.ctx,f.ref,'dashboard',f.runtime,{load:()=>proof}),/KRM_START_OWNERSHIP_/);
+  }
+  assert.throws(()=>verifyStartOwnership(f.ctx,{...f.ref,path:'../foreign'},'dashboard',f.runtime,{load}),/REFERENCE_PATH/);
+});
 for(const ordinary of [false,true])
 for(const [name,mutate] of [
   ['known caller member',p=>p.caller_job_member=true],

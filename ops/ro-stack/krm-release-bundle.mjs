@@ -1,3 +1,4 @@
+import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -5,13 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { KRM, assertKrmTuple,krmSqlSourceSha, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
-import { precheckKrmRelease } from './krm-release-precheck.mjs';
+import { precheckKrmRelease,measureKrmReleasePhase,attachKrmPhaseTimings } from './krm-release-precheck.mjs';
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
-  assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
+  assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner,unchangedWebMatches,verifyAdoption } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
-  verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile} from './krm-executor-contract.mjs';
+  verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile,indexPredecessorHistory} from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
@@ -54,7 +55,7 @@ export function copyVerified(source,target,sha256) {
 // New output only. Historical JSON and every ordered history row remain exact.
 // The aliases are logical source names, never a search/fallback into live state.
 export function sealPredecessorObjects({productionRoot,output,predecessor:p,testMode=false}) {
-  check(p.evidence_closure===undefined || p.evidence_closure===CURRENT_BASELINE_CLOSURE,'KRM_EVIDENCE_CLOSURE_INVALID');
+  check(p.evidence_closure===undefined || p.evidence_closure===CURRENT_BASELINE_CLOSURE || p.evidence_closure===ACCEPTED_BASELINE_CLOSURE,'KRM_EVIDENCE_CLOSURE_INVALID');
   assertRoot(productionRoot,testMode);
   check(fs.existsSync(output) && !path.resolve(output).toLowerCase().startsWith(
     path.resolve(productionRoot).toLowerCase()+path.sep),'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
@@ -79,8 +80,9 @@ export function sealPredecessorObjects({productionRoot,output,predecessor:p,test
   };
   const history=p.history.map(sealRef),controls=Object.fromEntries(
     ['journal','lease','pending','state'].map(k=>[k,p[k]?sealRef(p[k]):null]));
+  const historyIndex=indexPredecessorHistory(history);
   const sealedOverlay=ref=>{
-    const match=history.find(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+    const match=historyIndex.find(ref);
     check(match,'KRM_WEB_OVERLAY_NOT_SEALED');return match;
   };
   const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,...controls,history,
@@ -145,16 +147,28 @@ export function verifyKrmHubSealedPackage(dir,sealed,spec) {
 
 // Admission is the only source-discovery boundary. APPLY/RESUME consume the
 // content-addressed output and never fetch Git or recalculate a release list.
-export async function sealKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,binding,testMode=false,testAdapters={}}) {
+export async function sealKrmBundle(options) {
+  const timings=[];
+  try {
+    const result=await measureKrmReleasePhase(timings,'SEAL_TOTAL',()=>sealKrmBundleMeasured(options,timings));
+    return {...result,phase_timings:timings.map(r=>({...r}))};
+  } catch(error) { throw attachKrmPhaseTimings(error,'seal_phase_timings',timings); }
+}
+
+async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,binding,testMode=false,testAdapters={}},timings) {
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
   assertRoot(productionRoot,testMode);
   check(owner===KRM.owner && !fs.existsSync(output),'KRM_SEAL_ARGUMENTS_INVALID');
   check(!path.resolve(output).toLowerCase().startsWith(path.resolve(productionRoot).toLowerCase()+path.sep),'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
-  const proof=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover,binding,testMode,testAdapters});
-  check(proof.eligible,'KRM_ADMISSION_FAILED:'+proof.errors.join(','));
-  return constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof,binding,testMode});
+  const proof=await measureKrmReleasePhase(timings,'PRECHECK',async()=>{
+    const result=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover,binding,testMode,testAdapters});
+    check(result.eligible,'KRM_ADMISSION_FAILED:'+result.errors.join(','));
+    return result;
+  });
+  return measureKrmReleasePhase(timings,'CONSTRUCT',
+    ()=>constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof,binding,testMode}));
 }
 
 export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm) {
@@ -240,6 +254,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
       ...(hubPackage?{hub_package:hubPackage}:{}),
       sql_adoption_count:previous.sql.length,...(config.mode?{config_mode:config.mode}:{}),
       ...(KRM.rollover?.native_mode==='ADOPT'?{native_mode:'ADOPT'}:{})};
+    if(proof.web_adoption?.pass===true)recovery.web_mode='ADOPT';
     if(proof.asset_delta) {
       recovery.asset_delta=proof.asset_delta;recovery.asset_component={};
       for(const key of ['previous','candidate']) {
@@ -317,19 +332,21 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       r.original_path===proof.predecessor.history[i].path && sameHash(r.sha256,proof.predecessor.history[i].sha256)),
       'KRM_PREDECESSOR_HISTORY_BINDING_INVALID');
     for(const ref of p.history)verifyHistoryReference(dir,ref);
+    const historyIndex=indexPredecessorHistory(p.history);
     const j=verifyReference(dir,p.journal),l=predecessorLease(p,dir);
     check(equal(p.aborted_lineage||null,proof.predecessor.aborted_lineage||null),'KRM_ABORT_LINEAGE_SEAL_CHANGED');
     if(p.aborted_lineage) {
       const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
       verifyAbortedLineage({predecessor:spec,journal:j,bundle:old,lease:l,pending:verifyReference(dir,p.pending),state,
         lineage:p.aborted_lineage,testMode,resolve:ref=>{
-          const matches=p.history.filter(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+          const matches=historyIndex.matches(ref);
           check(matches.length>0,'KRM_ABORT_LINEAGE_NOT_SEALED');return verifyHistoryReference(dir,matches[0]);
         }});
     }
     check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
       (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===verifiedPredecessorOwner(p,context||dir),'KRM_PREDECESSOR_SEAL_INVALID');
     const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+    if(p.evidence_closure===ACCEPTED_BASELINE_CLOSURE)verifyAcceptedBaseline(p,context||dir,old,KRM);
     verifyKrmSqlSuperset(b,old,KRM);
     const sealedOverlays=webOverlays(p),boundOverlays=proof.predecessor?.web_overlays||[];
     check(equal(sealedOverlays.map(o=>o.transaction_id),(spec.web_overlays||[]).map(o=>o.transaction_id)) &&
@@ -337,14 +354,14 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     for(const [i,o] of sealedOverlays.entries())for(const k of WEB_OVERLAY_KEYS) {
       const ref=o[k],bound=boundOverlays[i][k];
       check(ref?.original_path && ref.original_path===bound?.path && sameHash(ref.sha256,bound.sha256) &&
-        p.history.some(h=>h.path===ref.path && h.original_path===ref.original_path && sameHash(h.sha256,ref.sha256)),
+        historyIndex.matches({path:ref.original_path,sha256:ref.sha256}).some(h=>h.path===ref.path),
         'KRM_WEB_OVERLAY_BINDING_INVALID');
     }
     for(const [i,o] of sealedOverlays.entries()) {
       const extra=[...(o.consumed_failed_evidence||[]),...(o.complete_manifest?[o.complete_manifest]:[])];
       const bound=[...(boundOverlays[i].consumed_failed_evidence||[]),...(boundOverlays[i].complete_manifest?[boundOverlays[i].complete_manifest]:[])];
       check(extra.length===bound.length&&extra.every((r,n)=>r.original_path===bound[n].path&&sameHash(r.sha256,bound[n].sha256)&&
-        p.history.some(h=>h.path===r.path&&h.original_path===r.original_path&&sameHash(h.sha256,r.sha256))),'KRM_G95_OVERLAY_EVIDENCE_NOT_SEALED');
+        historyIndex.matches({path:r.original_path,sha256:r.sha256}).some(h=>h.path===r.path)),'KRM_G95_OVERLAY_EVIDENCE_NOT_SEALED');
     }
     check(sealedOverlays.every((o,i)=>equal(o.live_amendment??null,boundOverlays[i].live_amendment??null) &&
       (testMode || equal(o.live_amendment??null,spec.web_overlays[i].live_amendment??null))),'KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');
@@ -372,6 +389,14 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     check(!b.config_mode || ['ADOPT','APPLY'].includes(b.config_mode),'KRM_CONFIG_MODE_INVALID');
     check(b.config_launcher_update===undefined || b.config_mode==='ADOPT','KRM_CONFIG_ADOPTION_CHANGED');
     if(b.config_mode==='ADOPT')check(adoptedConfigMatches(b,effectiveConfig,KRM),'KRM_CONFIG_ADOPTION_CHANGED');
+    check(b.web_mode===undefined || b.web_mode==='ADOPT','KRM_WEB_MODE_INVALID');
+    check((b.web_mode==='ADOPT')===(proof.web_adoption?.pass===true),'KRM_WEB_ADOPTION_PROOF_CHANGED');
+    if(b.web_mode==='ADOPT') {
+      check(equal(proof.web_adoption,{pass:true,mode:'ADOPT',replay:false}),'KRM_WEB_ADOPTION_PROOF_CHANGED');
+      check(unchangedWebMatches(b,effectivePredecessor(b,dir,old,l,KRM)),'KRM_WEB_ADOPTION_IDENTITY_CHANGED');
+      verifyAdoption(b,dir,'web',{reused_from:{transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
+        receipt:j.stages.web}},KRM);
+    }
     check((testMode || KRM.rollover?.native_mode!=='ADOPT' || b.native_mode==='ADOPT') &&
       (!b.native_mode || b.native_mode==='ADOPT' && (testMode || KRM.rollover?.native_mode==='ADOPT')),
       'KRM_NATIVE_MODE_INVALID');
@@ -399,7 +424,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
         'KRM_CONFIG_NOT_ADMITTED');
     }
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
-    b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode && b.config_launcher_update===undefined,'KRM_CONFIG_WITHOUT_ROLLOVER');
+    b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode && !b.web_mode && b.config_launcher_update===undefined,'KRM_CONFIG_WITHOUT_ROLLOVER');
   let webRecoveryTooling=null,s16RecoveryTooling=null,g108RecoveryTooling=null;
   if(!testMode) {
     const webAmended=sha256.toUpperCase()===WEB_RECOVERY_BUNDLE &&

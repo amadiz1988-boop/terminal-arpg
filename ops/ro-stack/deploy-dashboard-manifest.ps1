@@ -522,6 +522,8 @@ function Invoke-DashboardStop([int]$OldPid) {
   $snapshot = Get-DashboardProducerSnapshot
   if (@($snapshot.pids).Count -gt 1 -or (@($snapshot.pids).Count -eq 1 -and $snapshot.pids[0] -ne $OldPid)) { throw 'REAUTH_STOP_PRODUCER_IDENTITY_CHANGED' }
   if ($TestMode) { $script:fixtureDashboardPid = 0; return }
+  . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
+  Assert-DashboardStartDependencies -ProductionRoot $plan.Production | Out-Null
   if ($OldPid -eq 0) { if ($snapshot.listeners) { throw 'REAUTH_STOP_LISTENER_UNOWNED' }; return }
   $ownedProcess=$null
   if($OldPid -gt 0){

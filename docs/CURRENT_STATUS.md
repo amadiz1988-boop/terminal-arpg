@@ -1,4 +1,49 @@
+## 2026-10-06 G104 accepted-baseline closure source candidate
+
+- Priority corrected to the measured dominant cost: G108 117,959 historical refs; one successful full verify 1,264,057 ms. The separate 350,890 ms candidate ended in JSON parsing failure and is not a speedup measurement. G108's operation summary reports roughly 57–74 minutes before handoff; per-phase attribution remains incomplete.
+- Opt-in `ACCEPTED_BASELINE_V1` in the existing collector/sealer/adoption consumer stops at the contract-pinned FINALIZED predecessor. Exact bundle/source, journal, terminal receipt, stage table and rollback binding are checked. Current payload, amendments, direct proofs and required backups are sealed; ancestor aliases, ancestral stage re-verification and audit failure files are excluded. Legacy formats remain unchanged. Existing fresh state/lease/runtime checks remain in the executor.
+- Source tests: history suite 22 PASS, including 3 new accepted-baseline cases; prior compatibility/Web suites 70 PASS / 3 SKIP. The new fixture sealed 37 history refs, 39 objects, 82,621 bytes. These counts belong to the fixture, not Production. Audit objects were made unreadable and unrelated failure history added without changing the required closure; required payload/rollback/hash-binding/live drift were rejected. Web ADOPT avoided replay and preserved the fixture Dashboard PID.
+- Reused G108 e556ddac Job Web opaque backup classification with G104 single-read hashing, plus a0cf5b5 nested alias verification at both handoff checks. Bounded fixtures reproduced the missing behavior before repair.
+- Boundaries: G108 b005cb83 / 5bc8825f Native terminal ADOPT and SQL-source changes are not copied over. Integration with those exact seams, G108 amendments and a real release-data producer is still required. An already-inherited Web stage lacking a direct current ownership payload is not admitted for bounded Web ADOPT; precheck retains APPLY. No fallback to ancestor traversal. Old bundle/preflight JSON remains a pinned current object and can itself contain historical metadata; this milestone removes transitive expansion, not every metadata byte.
+- Policy already recorded by G108 in canonical commits 21a2b474 and ee48cbfa. This candidate requires explicit contract closure binding; it does not update canonical release authority, an existing seal, a lease or Production. Representative complete deployment timing, Native recovery and Browser acceptance remain NOT MEASURED / NOT RUN. Overall G104 remains OPEN.
+
 # 目前狀態
+
+## 2026-10-06 G104 stage B unchanged Web adoption candidate
+
+SOURCE_ONLY，基線 12723cca0f5ba8848e0fb830ead7b20c07521232。precheck 比對有效前代與完整新 Web representation 的 source SHA、path／source_class／hash／preimage 與 config 分界；僅限無 Web／asset delta 且 receipt lineage 受支援的批次產生 ADOPT proof，overlay／特殊 recovery caller 維持 APPLY。seal 綁定 web_mode，verifyBundle 在交接前驗完整 history／receipt／manifest／ownership；apply、resume、finalize 沿用既有 reused_from chain，正式 resume 另讀回存活 Dashboard 的精確程序身分。
+隔離案例驗未變 Web 的 payload transport 0 次、Native 必要階段照常執行、changed Web 1 次、Web bytes／receipt／proof／config／fence drift 拒絕、Native 失敗保留 Web 與 rollback backups。Web＋budget 12 PASS，ownership 65 PASS，Native adoption 11 PASS，producer 子集 5 PASS，admission／composite 48 PASS，history 17 PASS。沒有真實 Dashboard／Native restart 或 Browser 驗收。
+batchTimeBudget 僅驗累計 elapsed＋remaining normal＋recovery 的 1800000ms 算式；UNKNOWN 與超標分開，ESTIMATE_FITS 仍 production_admission=false。尚未接 live stage enforcement／GUI；16＋14 分鐘為未量測目標，30 分鐘 Production 准入維持 NOT_ADMITTED。
+108 的 a0cf5b5 alias 修正尚未納入此基線。需從當前 accepted exact 基線語意整合 d7f79f／a0cf5b5 與本窗 A／B，保留兩個 alias-aware fresh loops、Map／單次讀取及三代 fixture；禁止 whole-branch 覆蓋。現有昂貴 reseal／apply 維持停止，先補代表性驗證時間與 Native recovery 上界。W2／G110 未恢復。
+完整報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w30b-web-adoption-implementation.txt。
+
+## 2026-10-06 G104 thirty-minute stage A history verification candidate
+
+SOURCE_ONLY，基線 4a0bd79634802bfe37ae07f45837f5695044176a。歷史清單以單次建立的 exact path／SHA Map 取代 rollover、aborted lineage 與 overlay 的重複全表掃描，保留原有 duplicate／first-match 語意。
+JSON 與 opaque evidence 使用同一份新讀入 bytes 做 hash、長度檢查及嚴格解碼；V2 JSON 由 3 次讀檔降為 1 次。既有 JSON parse cache 命中仍重新驗證每個實體檔案，沒有跨呼叫 bytes cache，第二輪完整 verifyBundle 與 mutable-state gates 保留。
+binary-history 17 PASS、rollover／composite 129 PASS／3 SKIP、seal／V2 resume 子集 4 PASS。索引 100／1000／10000 筆 fixture 的來源走訪恰為 100／1000／10000 次；最新 10000 筆查找耗時 19.357ms。這是 isolated fixture 結果，正式 118k 歷史封存／部署與半小時目標 NOT MEASURED。
+未推送、未採用、未部署；W2 兩份既有 dirty tests 保留且不納入此候選。報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w30a-history-verification-implementation.txt。
+
+## 2026-10-06 G104 W1 dependency preflight candidate
+
+SOURCE_ONLY，基線 d147865b397a34287c27d52651200572f9418e27。precheck 在 WEB／BASELINE 前先確認 production-capabilities.json 存在（G108 曾於約 15 分鐘後才 ENOENT）；Invoke-DashboardStop 於非測試模式、任何停止前呼叫 Assert-DashboardStartDependencies，用與啟動相同的 Get-Command 解析 pwsh／node 並確認 dashboard-service.ps1（G108 曾停服務後啟動與回復皆找不到 pwsh）。
+acorn 已由 session runner 準備與子程序 require.resolve 雙重驗證；executor 工具檔已由 seal 入口 fixedExecutorIdentity 雜湊，兩者 NO_FIX。
+seal-binding 52 PASS（新增 5：helper 正反例、precheck 於 WEB 前拒絕、真 Windows PowerShell 子程序 PATH 正例與缺 pwsh/node/service 反例、停止前順序），整合子集 2 PASS。未推送、未採用；Production 未執行。報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w1-dependency-preflight-implementation.txt。
+
+## 2026-10-06 G104 W3 release phase timing candidate
+
+SOURCE_ONLY，基線 b405bfdbcc6f0eccd234512629cc7989f20aa4f8。precheck 每個既有 attempt 及 PRECHECK_TOTAL、seal 的 PRECHECK／CONSTRUCT／SEAL_TOTAL 以 monotonic clock 記錄 phase、status、started_at、duration_ms。
+成功結果與 preflight.json 帶 phase_timings；失敗時原 error 物件原樣拋出，另附不可列舉的 phase_timings／seal_phase_timings。計時列不含錯誤文字、路徑或 payload，不影響 eligible、gate、timeout 或 authority。
+seal-binding 47 PASS（含 5 個新計時案例與 2 個 G108 resume）、整合子集 2 PASS。5 個 PowerShell reverse／rollback 案例在 b405 原版同樣卡在 deploy-dashboard-manifest.ps1 -Rollback web，屬既有問題，本候選未處理。
+未推送、未採用、未接管理 GUI；真實封存的各段時間 NOT MEASURED。報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w3-phase-timing-implementation.txt。
+
+## 2026-10-06 G104 pre-seal predecessor identity candidate
+
+SOURCE_ONLY，基線 b725fe1324600d042c47eb24c02356dbe802346c，獨立 branch codex/g104-preseal-identity-20261006。
+前置檢查沿用已驗證的 effective predecessor rows 計算摘要，與最後 authority 共用投影；摘要缺失或不符時在 SQL/config 準備與 construct 前拒絕，列 expected/actual。
+保留原始 baseline 錯誤、b725 inventory 大小寫比較、最終 bytes/current-state 驗證；歷史讀取次數不增加。
+直接及受影響 isolated 測試合計 10 PASS；原缺陷 3 red 已保存。Production、108 active executor 與 shared root 未變更。
+本候選未推送、未部署；實際節省時間 NOT MEASURED。完整報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/preseal-identity-implementation.txt。
 
 ## 2026-10-02 G8L-104 Post-G95 accelerator candidate
 

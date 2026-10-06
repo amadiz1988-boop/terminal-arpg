@@ -12,6 +12,19 @@ import {incrementalValidation,validationDependencyClosure,validationFixtureSourc
 import {AUTHORITY_PATH,AUTHORITY_REF,TOOLING_REF,TOOL_ROOT,REPOSITORY,G104_MONITOR_SCOPE} from './krm-v2-authority.mjs';
 
 const sha=(s,n=64)=>typeof s==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(s);
+// Arithmetic for a complete batch, including cumulative retry time and recovery.
+// Inputs are upper-bound estimates; this result never certifies measurements or
+// grants Production authority. UNKNOWN cannot be replaced by a fixture duration.
+export function batchTimeBudget({elapsed_ms,remaining_normal_ms,recovery_ms}={}) {
+  const values={elapsed_ms,remaining_normal_ms,recovery_ms},limit_ms=1800000,
+    missing=Object.entries(values).filter(([,v])=>!Number.isSafeInteger(v)||v<0).map(([k])=>k);
+  if(missing.length)return {result:'BUDGET_UNKNOWN',limit_ms,missing,budget_fits:false,production_admission:false};
+  const required_ms=elapsed_ms+remaining_normal_ms+recovery_ms;
+  if(!Number.isSafeInteger(required_ms))return {result:'BUDGET_UNKNOWN',limit_ms,missing:['sum_overflow'],budget_fits:false,production_admission:false};
+  const deficit_ms=Math.max(0,required_ms-limit_ms);
+  return {result:deficit_ms?'BUDGET_EXCEEDED':'ESTIMATE_FITS',limit_ms,required_ms,deficit_ms,
+    remaining_ms:Math.max(0,limit_ms-required_ms),budget_fits:deficit_ms===0,production_admission:false};
+}
 const paths=rows=>{
   if(!Array.isArray(rows)||new Set(rows.map(r=>safePath(r.path).toLowerCase())).size!==rows.length)throw Error('PLAN_INVENTORY');
   for(const r of rows)if(!sha(r.sha256)||!['GIT_SOURCE','PRIVATE_ASSET_RELEASE','NATIVE_BINARY'].includes(r.source_class))throw Error('PLAN_SOURCE_CLASS');

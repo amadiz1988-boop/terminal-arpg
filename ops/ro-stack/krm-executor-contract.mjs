@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
+import { boundedPath, digest, readJson, decodeGovernanceJson } from './legacy-production-baseline.mjs';
 import { KRM,krmDigest,krmAdditiveSqlRetention,restoreKrmSealBinding,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
@@ -293,21 +293,32 @@ export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKr
   if(job)check(terminal.web_git_sha===G108_JOB_WEB.web_sha&&equal(terminal.effective_release,{...oldBundle.release,web_sha:G108_JOB_WEB.web_sha}),
     'KRM_G108_JOB_PREDECESSOR_IDENTITY');
   const files=job?.files||oldBundle.files,release=job?terminal.effective_release:oldBundle.release;
-  if(!webOverlays(p).length)return {files,config,config_identity_sha256,chain:null};
+  if(!webOverlays(p).length)return {files,config,config_identity_sha256,release,job,chain:null};
   check(p.terminal && !p.aborted_lineage,'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
   const chain=verifyWebOverlayChain({spec:KRM.rollover?.predecessor,overlays:p.web_overlays,load:ref=>verifyReference(dir,ref),
     base:p.transaction_id,baseRelease:release,baseFence:lease.fencing_generation??0,baseFiles:files});
-  return {files:chain.files,config,config_identity_sha256,chain};
+  return {files:chain.files,config,config_identity_sha256,release:{...release,web_sha:chain.last.live_canonical_sha||chain.last.web_sha},job,chain};
 }
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
 export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
   ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT' && b.config_launcher_update===undefined:
-    s==='native'?b.native_mode==='ADOPT':s==='assets'&&!b.asset_delta);
+    s==='native'?b.native_mode==='ADOPT':s==='web'?b.web_mode==='ADOPT':s==='assets'&&!b.asset_delta);
 export const phaseRows = (b,s) => s==='native'?b.native:s==='config'?b.config:
   b.files.filter(r=>(s==='assets')===(r.source_class==='PRIVATE_ASSET_RELEASE') &&
     (s!=='assets' || !b.asset_delta || b.asset_delta.added.some(x=>x.path===r.path)) &&
     !(b.config||[]).some(c=>c.path.toLowerCase()===r.path.toLowerCase())).concat(s==='web'?(b.removed_files||[]):[]);
 export const adoptedAssetRows = b => b.asset_delta?.adopted || b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
+// Adoption requires the entire effective Web representation and its existing
+// receipt lineage. Overlay caller ownership is a distinct, unsupported contract.
+export function unchangedWebMatches(b,effective) {
+  if(!b.predecessor || b.asset_delta || effective.chain || effective.receipt_supported===false || b.release.web_sha!==effective.release?.web_sha ||
+    !equal((b.config||[]).map(r=>r.path).sort(),(effective.config||[]).map(r=>r.path).sort()))return false;
+  const prior=phaseRows({...b,files:effective.files,removed_files:[]},'web'),next=phaseRows(b,'web');
+  const byPath=new Map(prior.map(r=>[r.path,r]));
+  return prior.length===next.length && byPath.size===prior.length && new Set(next.map(r=>r.path)).size===next.length &&
+    next.every(r=>{const p=byPath.get(r.path);return p && p.source_class===r.source_class &&
+      sameHash(r.sha256,p.sha256) && sameHash(r.preimage_sha256,p.sha256);});
+}
 export const configPreimages = b => (b.config||[]).map(r=>b.config_mode==='ADOPT' && b.config_launcher_update===undefined
   ? {...r,preimage_sha256:r.sha256}:r);
 // Legacy ADOPT preserves its complete representation. A declared launcher update
@@ -408,10 +419,23 @@ export function evidenceAlias(root,p) {
   at(root,p);return p;
 }
 const isEvidenceContext=r=>r && typeof r==='object' && r.schema===PREDECESSOR_OBJECTS_V2;
-export function resolveEvidenceFile(root,ref) {
+// An index of metadata only. Byte validation and mutable-state checks stay fresh.
+export function indexPredecessorHistory(rows) {
+  const paths=new Map();
+  for(const row of rows) {
+    const logical=row.original_path,sha=row.sha256;
+    if(!sameHash(sha,sha))continue;
+    let hashes=paths.get(logical);if(!hashes){hashes=new Map();paths.set(logical,hashes);}
+    const key=sha.toUpperCase(),matches=hashes.get(key);
+    if(matches)matches.push(row);else hashes.set(key,[row]);
+  }
+  const matches=ref=>sameHash(ref.sha256,ref.sha256)?paths.get(ref.path)?.get(ref.sha256.toUpperCase())||[]:[];
+  return {matches,find:ref=>matches(ref)[0]};
+}
+function resolveEvidenceLocation(root,ref) {
   if(!isEvidenceContext(root)) {
     if(ref?.source_path){evidenceAlias(root,ref.path);evidenceAlias(root,ref.source_path);}
-    return at(root,ref.source_path||ref.path);
+    return {file:at(root,ref.source_path||ref.path)};
   }
   check(ref?.path && sameHash(ref.sha256,ref.sha256),'KRM_EVIDENCE_REFERENCE_INVALID');
   at(root.root,ref.path);
@@ -428,9 +452,22 @@ export function resolveEvidenceFile(root,ref) {
   const object=root.objects.get(alias.sha256.toUpperCase());
   check(object,'KRM_EVIDENCE_OBJECT_MISSING');
   const file=at(root.root,object.path);
-  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===object.bytes &&
-    sameHash(hash(file),object.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===object.bytes,
+    'KRM_EVIDENCE_HASH_CHANGED');
+  return {file,object};
+}
+export function resolveEvidenceFile(root,ref) {
+  const {file,object}=resolveEvidenceLocation(root,ref);
+  if(object)check(sameHash(hash(file),object.sha256),'KRM_EVIDENCE_HASH_CHANGED');
   return file;
+}
+function readVerifiedEvidence(root,ref,code='KRM_EVIDENCE_HASH_CHANGED') {
+  check(ref,code);
+  const {file,object}=resolveEvidenceLocation(root,ref);
+  check(fs.existsSync(file) && fs.lstatSync(file).isFile(),code);
+  const bytes=fs.readFileSync(file),sha=krmDigest(bytes);
+  check(sameHash(sha,ref.sha256) && (!object || bytes.length===object.bytes && sameHash(sha,object.sha256)),code);
+  return bytes;
 }
 function predecessorObjectRefs(p) {
   return [...p.history,...['journal','lease','pending','state'].map(k=>p[k]),
@@ -449,9 +486,8 @@ export function verifyPredecessorObjects(bundle,root) {
     check(keys(row,['path','sha256','bytes']) && row.path===predecessorObjectPath(row.sha256) &&
       row.sha256===row.sha256.toUpperCase() && Number.isSafeInteger(row.bytes) && row.bytes>=0 &&
       !objects.has(row.sha256),'KRM_EVIDENCE_OBJECT_INVALID');
-    const file=resolveEvidenceFile(root,row);
-    check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===row.bytes &&
-      sameHash(hash(file),row.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    const bytes=readVerifiedEvidence(root,row);
+    check(bytes.length===row.bytes,'KRM_EVIDENCE_HASH_CHANGED');
     objects.set(row.sha256,row);
   }
   for(const row of table.aliases) {
@@ -485,12 +521,11 @@ export function predecessorReferenceBase(root,ref) {
   return {...root,logical_base:path.posix.dirname(logical)};
 }
 export function verifyReference(root,ref,{jsonCache}={}) {
-  check(ref,'KRM_EVIDENCE_HASH_CHANGED');
-  const file=resolveEvidenceFile(root,ref);
-  check(sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+  // Decode the exact bytes just hashed. No re-open or cross-call byte cache.
+  const bytes=readVerifiedEvidence(root,ref);
   const key=ref.sha256.toUpperCase();
   if(jsonCache?.has(key))return jsonCache.get(key);
-  const value=read(file);if(jsonCache)jsonCache.set(key,value);return value;
+  const value=decodeGovernanceJson(bytes);if(jsonCache)jsonCache.set(key,value);return value;
 }
 // Sealed Hub package payloads (binary map cache, scripts, catalogs) are opaque
 // bytes, including the same payloads inside predecessor-evidence copies of older
@@ -503,9 +538,8 @@ export function isSealedHubPayload(p) {
 }
 export function verifySealedPayload(root,ref,size) {
   check(ref && isSealedHubPayload(ref.original_path??ref.path),'KRM_SEALED_PAYLOAD_PATH_INVALID');
-  const file=resolveEvidenceFile(root,ref);
-  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256) &&
-    (size===undefined || fs.statSync(file).size===size),'KRM_EVIDENCE_HASH_CHANGED');
+  const bytes=readVerifiedEvidence(root,ref);
+  check(size===undefined || bytes.length===size,'KRM_EVIDENCE_HASH_CHANGED');
   return null;
 }
 // Copied predecessor history: Hub payload bytes by hash, everything else as JSON.
@@ -514,23 +548,22 @@ export function verifyHistoryReference(root,ref,options) {
   const hubPrefix='.local/ro-stack/krm-transactions/'+G108_HUB_CORRECTION.transaction_id+'/'+G108_HUB_CORRECTION.directory+'/';
   const hubSuffix=typeof logical==='string'&&logical.startsWith(hubPrefix)?logical.slice(hubPrefix.length):'';
   if(/^(before|after)\/[01]$/.test(hubSuffix)){
-    const [kind,index]=hubSuffix.split('/'),row=G108_HUB_CORRECTION.rows[Number(index)],file=resolveEvidenceFile(root,ref);
-    check(sameHash(ref.sha256,row[kind])&&sameHash(hash(file),row[kind]),'KRM_G108_HUB_BACKUP_CHANGED');
+    const [kind,index]=hubSuffix.split('/'),row=G108_HUB_CORRECTION.rows[Number(index)];
+    check(sameHash(ref.sha256,row[kind]),'KRM_G108_HUB_BACKUP_CHANGED');
+    readVerifiedEvidence(root,ref,'KRM_G108_HUB_BACKUP_CHANGED');
     return null;
   }
-  // The accepted one-file Job Web amendment keeps its preimage backup under its
-  // recovery directory. It is opaque source bytes, verified by the pinned hash.
+  // Accepted Job Web backup is opaque source bytes with an exact pinned preimage.
   const jobBackup='.local/ro-stack/krm-transactions/'+G108_HUB_CORRECTION.transaction_id+'/'+G108_JOB_WEB.directory+'/payload/web/backup/'+G108_JOB_WEB.row.path;
   if(typeof logical==='string'&&logical.replace(NESTED_EVIDENCE_PREFIX,'')===jobBackup){
-    const file=resolveEvidenceFile(root,ref);
-    check(sameHash(ref.sha256,G108_JOB_WEB.row.preimage_sha256)&&fs.existsSync(file)&&fs.lstatSync(file).isFile()&&
-      sameHash(hash(file),G108_JOB_WEB.row.preimage_sha256),'KRM_G108_JOB_BACKUP_CHANGED');
+    check(sameHash(ref.sha256,G108_JOB_WEB.row.preimage_sha256),'KRM_G108_JOB_BACKUP_CHANGED');
+    readVerifiedEvidence(root,ref,'KRM_G108_JOB_BACKUP_CHANGED');
     return null;
   }
   if(OBJECT_ALIAS.test(logical||'') || BACKUP_ALIAS.test(logical||'') || PAYLOAD_ALIAS.test(logical||'')) {
-    const file=resolveEvidenceFile(root,ref),object=OBJECT_ALIAS.exec(logical);
-    check((!object || sameHash(object[1],ref.sha256)) && fs.existsSync(file) &&
-      fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    const object=OBJECT_ALIAS.exec(logical);
+    check(!object || sameHash(object[1],ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    readVerifiedEvidence(root,ref);
     return null;
   }
   return isSealedHubPayload(logical) ? verifySealedPayload(root,ref) : verifyReference(root,ref,options);
@@ -637,10 +670,70 @@ export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
     }),'KRM_ADOPTED_NATIVE_GENERATION_CHANGED');
   return snapshot;
 }
+// Opt-in terminal baseline boundary. The admitted contract pins the terminal
+// receipt and source bundle; audit ancestors are not a new admission dependency.
+export const ACCEPTED_BASELINE_CLOSURE='ACCEPTED_BASELINE_V1';
+export function verifyAcceptedBaseline(p,base,old,KRM=historicalKrm) {
+  const spec=KRM.rollover?.predecessor;
+  check(KRM.rollover?.evidence_closure===ACCEPTED_BASELINE_CLOSURE &&
+    spec?.terminal==='FINALIZED' && p.terminal && !p.aborted_lineage &&
+    p.transaction_id===spec.transaction_id && sameHash(p.bundle_sha256,spec.bundle_sha256) &&
+    sameHash(p.journal.sha256,spec.journal_sha256) &&
+    sameHash(p.terminal.final_receipt.sha256,spec.final_receipt_sha256),
+    'KRM_ACCEPTED_BASELINE_NOT_BOUND');
+  const source={path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256};
+  const bound=p.history?predecessorEvidence({predecessor:p},base,source).value:verifyReference(base,source);
+  check(equal(old,bound),'KRM_ACCEPTED_BASELINE_SOURCE_CHANGED');
+  const lease=predecessorLease(p,base),j=verifyReference(base,p.journal),
+    receipt=verifyReference(base,p.terminal.final_receipt);
+  check(equal(old.release,spec.release) && equal(receipt.release,old.release) &&
+    sameHash(receipt.bundle?.sha256,p.bundle_sha256) && equal(receipt.stages,j.stages) &&
+    equal(receipt.rollback_contract,j.rollback),'KRM_ACCEPTED_BASELINE_CONTENT_CHANGED');
+  return {lease,j,receipt};
+}
+function verifyBaselineAdoption(bundle,base,stage,actual,KRM) {
+  const p=bundle.predecessor,prior=predecessorEvidence(bundle,base,
+    {path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}),old=prior.value;
+  const {lease,j}=verifyAcceptedBaseline(p,base,old,KRM),
+    r=predecessorEvidence(bundle,base,j.stages[stage]).value;
+  check(actual?.reused_from?.transaction_id===p.transaction_id &&
+    sameHash(actual.reused_from.bundle_sha256,p.bundle_sha256) && equal(actual.reused_from.receipt,j.stages[stage]) &&
+    r.result==='COMPLETE' && r.stage===stage && r.transaction_id===p.transaction_id &&
+    r.lease_id===lease.lease_id && r.owner_task_id===j.owner_task_id &&
+    sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_ADOPTION_IDENTITY_INVALID');
+  const effective=effectivePredecessor(bundle,base,old,lease,KRM);
+  if(stage.startsWith('sql-')) {
+    const i=Number(stage.slice(4));check(equal(bundle.sql[i],old.sql[i]),'KRM_ADOPTED_SQL_INVALID');
+  } else if(stage==='config')check(adoptedConfigMatches(bundle,{...old,...effective},KRM),'KRM_ADOPTED_CONFIG_CHANGED');
+  else if(stage==='assets') {
+    const previous=effective.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE'),next=adoptedAssetRows(bundle);
+    check(previous.length===next.length && new Set(next.map(r=>r.path)).size===next.length &&
+      previous.every(r=>next.some(n=>n.path===r.path&&sameHash(n.sha256,r.sha256))),'KRM_ADOPTED_ASSET_SET_CHANGED');
+  } else if(stage==='native') {
+    check(bundle.native.length===old.native.length && bundle.native.every(r=>old.native.some(n=>
+      n.path===r.path&&sameHash(n.sha256,r.sha256)&&sameHash(n.sha256,r.preimage_sha256))) &&
+      sameHash(bundle.config_identity_sha256,effective.config_identity_sha256),'KRM_ADOPTED_NATIVE_CHANGED');
+  } else if(stage==='web') {
+    check(unchangedWebMatches(bundle,effective),'KRM_ADOPTED_WEB_CHANGED');
+    // A direct current ownership proof is necessary for the existing fresh live
+    // Dashboard check. An inherited proof without a current binding is rejected.
+    const payload=effective.job?.payload || (!r.actual?.reused_from &&
+      predecessorEvidence(bundle,base,r.actual.receipt).value);
+    check(payload,'KRM_BASELINE_WEB_OWNERSHIP_NOT_MATERIALIZED');
+    const ref=payload.job_independence;
+    if(bundle.test_mode && !ref)return r;
+    verifyStartOwnership({root:bundle.production_root,bundle:old,transactionId:p.transaction_id,
+      bundleHash:p.bundle_sha256,lease,...(effective.job?{g108JobWebCorrection:true}:{})},ref,'dashboard',payload.runtime_after,
+      {load:ref=>predecessorEvidence(bundle,base,ref).value});
+    return {...r,web_ownership:predecessorEvidence(bundle,base,ref)};
+  }
+  return r;
+}
 export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
-  check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native'].includes(stage)) &&
+  check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native','web'].includes(stage)) &&
     bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
   check(stage!=='config' || bundle.config_launcher_update===undefined,'KRM_ADOPTED_CONFIG_CHANGED');
+  if(bundle.predecessor.evidence_closure===ACCEPTED_BASELINE_CLOSURE)return verifyBaselineAdoption(bundle,base,stage,actual,KRM);
   // Every transitive byte must be covered by the outer admitted history.
   // A nested bundle's relative references alone cannot admit loose files.
   if(bundle.schema_version===BUNDLE_V2)base=verifyPredecessorObjects(bundle,base);
@@ -663,7 +756,7 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
     check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
     return {value:load(dir,matches[0]),file:resolveEvidenceFile(dir,matches[0]),base:predecessorReferenceBase(dir,matches[0])};
   };
-  let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration;
+  let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration,webOwnership;
   while(true) {
     verifyAssetPartition(current);
     const p=current.predecessor;
@@ -726,6 +819,16 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
           r.actual?.result==='COMPLETE','KRM_ADOPTED_NATIVE_RECEIPT_INVALID');
         assertRuntime(r.actual.runtime_before);assertRuntime(r.actual.runtime_after);
       }
+    } else if(stage==='web') {
+      const effective=effectivePredecessor(current,dir,oldBundle,lease,KRM);
+      check(unchangedWebMatches(current,effective),'KRM_ADOPTED_WEB_CHANGED');
+      if(effective.job && !webOwnership) {
+        const job=effective.job,ref=job.payload.job_independence;
+        verifyStartOwnership({root:bundle.production_root,bundle:oldBundle,transactionId:p.transaction_id,
+          bundleHash:p.bundle_sha256,lease,g108JobWebCorrection:true},ref,'dashboard',job.payload.runtime_after,
+          {load:r=>evidence(current,dir,r).value});
+        webOwnership=evidence(current,dir,ref);
+      }
     } else {
       // A sealed overlay amendment may retire named login backgrounds from the base.
       const declared=current.removed_files||[];
@@ -759,12 +862,25 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
         rows.every(x=>payload.files.some(y=>y.path===x.path && (x.sha256===null?y.sha256===null:sameHash(x.sha256,y.sha256)))),'KRM_ADOPTED_PAYLOAD_INVALID');
       if(oldBundle.predecessor)check(payload.fencing_generation===lease.fencing_generation &&
         sameHash(payload.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_ADOPTED_PAYLOAD_FENCE_INVALID');
-      if(oldBundle.asset_delta) {
+      if(stage==='web') {
+        check((bundle.test_mode || sameHash(payload.manifest_sha256,oldBundle.manifest.sha256)) &&
+          rows.every(x=>payload.files.some(y=>y.path===x.path && (x.preimage_sha256===null
+            ? y.preimage_sha256===null:sameHash(x.preimage_sha256,y.preimage_sha256)))),
+          'KRM_ADOPTED_WEB_PAYLOAD_BINDING_INVALID');
+      }
+      if(stage==='web' && !webOwnership) {
+        check(bundle.test_mode || oldBundle.launch_ownership==='krm-start-ownership-v1','KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
+        verifyStartOwnership({root:bundle.production_root,bundle:oldBundle,transactionId:p.transaction_id,
+          bundleHash:p.bundle_sha256,lease},payload.job_independence,'dashboard',payload.runtime_after,
+          {load:r=>evidence(current,dir,r).value});
+        if(payload.job_independence)webOwnership=evidence(current,dir,payload.job_independence);
+      }
+      if(stage==='assets' && oldBundle.asset_delta) {
         check(r.actual.adoption,'KRM_ASSET_DELTA_ADOPTION_REQUIRED');
         current=oldBundle;dir=prior.base;reuse=r.actual.adoption;continue;
       }
     }
-    return first;
+    return stage==='web'?{...first,web_ownership:webOwnership}:first;
   }
 }
 // One PC-admitted correction of the accepted G108 NPC input. The original

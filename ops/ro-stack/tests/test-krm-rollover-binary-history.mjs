@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { once } from 'node:events';
 import zlib from 'node:zlib';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
@@ -15,6 +14,73 @@ import { HUB_FILES,inspectAppliedRolloverHistory,prepareRolloverConfig,rolloverR
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
+import * as executorContract from '../krm-executor-contract.mjs';
+
+test('history index keeps exact paths hash casing duplicates and linear reference visits',()=>{
+  assert.equal(typeof executorContract.indexPredecessorHistory,'function');
+  const sha='A'.repeat(64),other='B'.repeat(64),first={original_path:'Case/path',path:'one',sha256:sha};
+  const rows=[first,{...first,path:'two',sha256:sha.toLowerCase()},{...first,path:'three',sha256:other}];
+  const index=executorContract.indexPredecessorHistory(rows);
+  assert.deepEqual(index.matches({path:first.original_path,sha256:sha.toLowerCase()}),rows.slice(0,2));
+  assert.equal(index.find({path:first.original_path,sha256:sha}),first);
+  for(const ref of [{path:'case/path',sha256:sha},{path:first.original_path,sha256:'bad'},{path:'missing',sha256:sha}])assert.deepEqual(index.matches(ref),[]);
+  for(const count of [100,1000,10000]){
+    let visits=0;const refs=Array.from({length:count},(_,i)=>({get original_path(){visits++;return 'history/'+i;},sha256:sha}));
+    const start=performance.now(),lookup=executorContract.indexPredecessorHistory(refs);
+    for(let i=0;i<count;i++)assert.ok(lookup.find({path:'history/'+i,sha256:sha.toLowerCase()}));
+    assert.equal(visits,count,'one source-path visit per index row, no rescan per lookup');
+    console.log('G104_HISTORY_INDEX_TIMING '+JSON.stringify({refs:count,source_path_visits:visits,lookups:count,elapsed_ms:performance.now()-start}));
+  }
+});
+
+function tinyHistory(t,bytes=Buffer.from('{"value":1}\n')) {
+  const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-history-fast-')));
+  t.after(()=>{assert.equal(path.dirname(root),fs.realpathSync.native(os.tmpdir()));assert.match(path.basename(root),/^krm-history-fast-/);fs.rmSync(root,{recursive:true});});
+  const source=at(root,'.local/ro-stack/source.json');fs.mkdirSync(path.dirname(source),{recursive:true});fs.writeFileSync(source,bytes);
+  const digest=hash(source),objectPath=executorContract.predecessorObjectPath(digest),file=at(root,objectPath);
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.copyFileSync(source,file);
+  const logical='.local/ro-stack/krm-transactions/T/bundle/preflight.json',ref={path:objectPath,sha256:digest,original_path:logical};
+  const bundle={schema_version:BUNDLE_V2,predecessor:{history:[ref]},predecessor_evidence:{schema_version:'krm-predecessor-objects-v2',
+    objects:[{path:objectPath,sha256:digest,bytes:bytes.length}],aliases:[{path:logical,sha256:digest}]}};
+  return {root,file,source,ref,bundle,bytes};
+}
+
+function countReads(file,fn) {
+  const original=fs.readFileSync;let calls=0;
+  fs.readFileSync=function(p,...args){if(path.resolve(String(p))===file)calls++;return original.call(this,p,...args);};
+  try{return {value:fn(),calls};}finally{fs.readFileSync=original;}
+}
+
+test('history JSON hashes and decodes the same single read in v1 and v2',t=>{
+  const f=tinyHistory(t),context=verifyPredecessorObjects(f.bundle,f.root);
+  for(const [root,ref,file]of [[context,f.ref,f.file],[f.root,{path:path.relative(f.root,f.source).replaceAll('\\','/'),sha256:f.ref.sha256},f.source]]){
+    const result=countReads(file,()=>verifyReference(root,ref));
+    assert.deepEqual(result.value,{value:1});assert.equal(result.calls,1,'one fresh read for hash and JSON decode');
+  }
+});
+
+test('history verification rechecks bytes with cached JSON and keeps strict decoding and path guards',t=>{
+  const f=tinyHistory(t),context=verifyPredecessorObjects(f.bundle,f.root),options={jsonCache:new Map()};
+  assert.deepEqual(verifyReference(context,f.ref,options),{value:1});
+  const oldTime=fs.statSync(f.file).mtime;
+  fs.writeFileSync(f.file,Buffer.from('{"value":2}\n'));fs.utimesSync(f.file,oldTime,oldTime);
+  assert.throws(()=>verifyReference(context,f.ref,options),/KRM_EVIDENCE_HASH_CHANGED/);
+  assert.throws(()=>resolveEvidenceFile(context,f.ref),/KRM_EVIDENCE_HASH_CHANGED/);
+  fs.writeFileSync(f.file,f.bytes);assert.deepEqual(verifyReference(context,f.ref,options),{value:1});
+  for(const ref of [{...f.ref,original_path:'.local/ro-stack/missing'},{...f.ref,path:'../outside'}])assert.throws(()=>verifyReference(context,ref),/KRM_/);
+  for(const bytes of [Buffer.from([0xff]),Buffer.from('\ufeff{}'),Buffer.from('{')]){
+    fs.writeFileSync(f.source,bytes);assert.throws(()=>verifyReference(f.root,{path:'.local/ro-stack/source.json',sha256:hash(f.source)}),/utf-8|JSON/i);
+  }
+});
+
+test('opaque history payload uses one fresh read and rejects changed bytes',t=>{
+  const f=tinyHistory(t,binaryCache()),logical='.local/ro-stack/krm-transactions/T/bundle/native/map-server.exe';
+  f.ref.original_path=logical;f.bundle.predecessor_evidence.aliases[0].path=logical;
+  const context=verifyPredecessorObjects(f.bundle,f.root),result=countReads(f.file,()=>verifyHistoryReference(context,f.ref));
+  assert.equal(result.value,null);assert.equal(result.calls,1);
+  const changed=Buffer.from(f.bytes);changed[changed.length-1]^=1;fs.writeFileSync(f.file,changed);
+  assert.throws(()=>verifyHistoryReference(context,f.ref),/KRM_EVIDENCE_HASH_CHANGED/);
+});
 
 // A real map cache is binary: deflated tiles behind a little-endian header.
 function binaryCache() {
@@ -98,11 +164,15 @@ test('G108 current-baseline duplicate metadata reuses parsing while each copied 
     const file=at(x.base,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.copyFileSync(at(x.base,source.path),file);
     x.b.predecessor.history.push({...source,path:name,original_path:original});return file;
   });
-  const count=fn=>{const readBytes=fs.readFileSync;let reads=0;fs.readFileSync=function(file,...args){
+  const metadata=fs.readFileSync(copies[0],'utf8');
+  const count=fn=>{const readBytes=fs.readFileSync,parse=JSON.parse;let reads=0,parses=0;fs.readFileSync=function(file,...args){
     if(typeof file==='string'&&copies.includes(path.resolve(file)))reads++;return readBytes.call(this,file,...args);};
-    try{fn();return reads;}finally{fs.readFileSync=readBytes;}};
+    JSON.parse=function(text,...args){if(text===metadata)parses++;return parse.call(this,text,...args);};
+    try{fn();return {reads,parses};}finally{fs.readFileSync=readBytes;JSON.parse=parse;}};
   const legacy=count(()=>inspectAppliedRolloverHistory(x.f.root,x.b,x.j,x.lease,x.bundleHash,x.id,{testMode:true,objectFormat:true}));
-  const scoped=count(()=>currentHistory(x));assert.ok(scoped<legacy,'same content is parsed once within one inspection');
+  const scoped=count(()=>currentHistory(x));
+  assert.equal(scoped.reads,legacy.reads,'each physical copy retains a fresh hash read');
+  assert.ok(scoped.parses<legacy.parses,'same content is parsed once within one inspection');
   fs.appendFileSync(copies[1],' ');assert.throws(()=>currentHistory(x),/KRM_EVIDENCE_HASH_CHANGED/);
 });
 
@@ -131,18 +201,9 @@ function collectorReads(x) {
 }
 
 test('collector fixed-fixture read probe preserves references and independent byte gates',{timeout:120000},async t=>{
-  const x=await appliedHub(t),preflight=at(x.base,x.b.preflight.path),before=collectorReads(x);let after=before;
-  if(process.env.G104_COLLECTOR_PROBE==='paired') {
-    const emit=(phase,r)=>{fs.writeFileSync(process.env.G104_COLLECTOR_PROBE_EVIDENCE+'.'+phase+'.json',JSON.stringify(r,null,2)+'\n',{flag:'wx'});
-      console.log('G104_PROBE_'+phase.toUpperCase()+'='+JSON.stringify({read_calls:r.read_calls,bytes:r.bytes,elapsed_ms:r.elapsed_ms,reference_count:r.refs.length,fixture_root:x.f.base}));};
-    emit('before',before);assert.equal(before.reads.filter(r=>r.path===preflight).length,3,'two immediate hashes plus JSON read');process.stdin.resume();
-    try {await once(process.stdin,'data',{signal:t.signal});} finally {process.stdin.pause();}
-    const {inspectAppliedRolloverHistory:inspect}=await import(new URL('../krm-rollover-admission.mjs?g104-after='+Date.now(),import.meta.url));
-    x.inspect=(over={})=>inspect(x.f.root,over.b??x.b,over.j??x.j,over.lease??x.lease,over.bundleHash??x.bundleHash,over.id??x.id,{testMode:true});
-    after=collectorReads(x);assert.deepEqual(after.refs,before.refs);assert.ok(after.read_calls<before.read_calls && after.bytes<before.bytes);
-    emit('after',after);
-  }
-  assert.equal(after.reads.filter(r=>r.path===preflight).length,2,'one hash plus unchanged governance JSON read');
+  const x=await appliedHub(t),preflight=at(x.base,x.b.preflight.path),after=collectorReads(x);
+  console.log('G104_COLLECTOR_READ_TIMING '+JSON.stringify({read_calls:after.read_calls,bytes:after.bytes,elapsed_ms:after.elapsed_ms,reference_count:after.refs.length}));
+  assert.equal(after.reads.filter(r=>r.path===preflight).length,1,'one fresh read for hash and governance JSON decode');
   const copied=x.b.predecessor.history.find(r=>r.original_path.endsWith('/bundle/preflight.json')),
     copyFile=at(x.base,copied.path),originalFile=at(x.f.root,copied.original_path),copyPath=path.relative(x.f.root,copyFile).replaceAll('\\','/');
   assert.notEqual(copyFile,originalFile);
@@ -352,7 +413,7 @@ test('v2 interrupted object sealing cannot publish a success bundle or receipt',
 
 // Third generation over a finalized object-format predecessor whose own nested
 // predecessor evidence exists only as aliases behind predecessor-objects/.
-async function thirdGeneration(t) {
+async function thirdGeneration(t,{bounded=false,adoptWeb=false}={}) {
   const f=await flatFixture(t);
   assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
   await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
@@ -362,13 +423,14 @@ async function thirdGeneration(t) {
   const nextRoot=at(f.base,'third-generation'),source=at(f.base,'third-source');fs.mkdirSync(nextRoot);fs.mkdirSync(source);
   const configPath=previous.config[0].path,launcher=previous.config[1].path;
   for(const p of [configPath,launcher])f.put(source,p,fs.readFileSync(at(f.root,p)));
-  KRM.rollover={...KRM.rollover,config:{...KRM.rollover.config,mode:'ADOPT',source_sha256:hash(at(source,configPath)),
+  KRM.rollover={...KRM.rollover,...(bounded?{evidence_closure:'ACCEPTED_BASELINE_V1'}:{}),config:{...KRM.rollover.config,mode:'ADOPT',source_sha256:hash(at(source,configPath)),
     preimage_sha256:previous.config[0].sha256,sha256:previous.config[0].sha256,launcher_sha256:hash(at(source,launcher))},
     predecessor:{transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,
       journal_sha256:hash(at(prevTx,'journal.json')),lease_id:journal.lease.lease_id,release:previous.release,
       terminal:'FINALIZED',final_receipt_sha256:hash(at(prevTx,'final-receipt.json'))}};
   const next=structuredClone(previous),m=read(at(prevTx,'bundle/manifest.json'));
   next.sql_adoption_count=previous.sql.length;delete next.config_launcher_update;
+  if(adoptWeb)next.web_mode='ADOPT';
   for(const row of [...next.native,...next.sql,...next.files]) {
     if(!next.sql.includes(row))row.preimage_sha256=hash(at(f.root,row.path));
     f.put(nextRoot,row.source,fs.readFileSync(at(prevTx,'bundle/'+row.source)));
@@ -382,10 +444,10 @@ async function thirdGeneration(t) {
   for(const p of config.payloads)f.put(nextRoot,p.source,p.bytes);
   const terminal={final_receipt:reference(f.root,at(prevTx,'final-receipt.json')),
     closed:reference(f.root,at(prevTx,'closed.json')),lease_released:reference(f.root,at(prevTx,'lease-released.json'))};
-  const p={transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,
+  const p={transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,...(bounded?{evidence_closure:'ACCEPTED_BASELINE_V1'}:{}),
     journal:reference(f.root,at(prevTx,'journal.json')),lease:null,pending:null,state:reference(f.root,at(f.root,STATE)),
     history:[reference(f.root,at(prevTx,'bundle/bundle.json')),
-      ...inspectAppliedRolloverHistory(f.root,previous,journal,journal.lease,prevOpts.bundleSha256,prevOpts.transactionId,{testMode:true})],
+      ...inspectAppliedRolloverHistory(f.root,previous,journal,journal.lease,prevOpts.bundleSha256,prevOpts.transactionId,{testMode:true,...(bounded?{evidenceClosure:'ACCEPTED_BASELINE_V1'}:{})})],
     terminal};
   Object.assign(next,{schema_version:BUNDLE_V2},sealPredecessorObjects({productionRoot:f.root,output:nextRoot,predecessor:p,testMode:true}));
   next.rollback=rolloverRollback({bundle:previous,predecessor:p},m,config,KRM,f.root);
@@ -393,13 +455,14 @@ async function thirdGeneration(t) {
     atomic(at(nextRoot,name),value);next[key]=reference(nextRoot,at(nextRoot,name));}
   next.baseline_sha256=next.baseline.sha256;
   const proof=read(at(prevTx,'bundle/'+previous.preflight.path));
-  atomic(at(nextRoot,'preflight.json'),{...proof,predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback});
+  atomic(at(nextRoot,'preflight.json'),{...proof,...(adoptWeb?{web_adoption:{pass:true,mode:'ADOPT',replay:false}}:{}),predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback});
   next.preflight=reference(nextRoot,at(nextRoot,'preflight.json'));
   Object.assign(f.opts,{transactionId:'isolated-third-generation',bundleFile:at(nextRoot,'bundle.json')});
   atomic(f.opts.bundleFile,next);f.opts.bundleSha256=hash(f.opts.bundleFile);
   verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
   const nested=next.predecessor.history.filter(r=>r.original_path.startsWith('.local/ro-stack/krm-transactions/'+prevOpts.transactionId+'/bundle/predecessor-evidence/'));
-  assert.ok(nested.length>0,'third generation must carry nested alias history');
+  if(bounded)assert.equal(nested.length,0,'accepted baseline must not inherit audit aliases');
+  else assert.ok(nested.length>0,'third generation must carry nested alias history');
   for(const r of nested)assert.equal(fs.existsSync(at(f.root,r.original_path)),false,'nested alias must not exist physically');
   return {f,next,prevTx,previous,nested};
 }
@@ -423,4 +486,50 @@ test('v2 third generation rejects a changed nested predecessor object before lea
   assert.equal(read(at(f.root,STATE)).pending_krm_transaction,null);
   fs.writeFileSync(object,original);
   assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+});
+
+test('accepted baseline seals only current dependencies then rolls over and finalizes offline evidence',async t=>{
+  const {f,next}=await thirdGeneration(t,{bounded:true});
+  console.log('G104_ACCEPTED_BASELINE_COUNTS '+JSON.stringify({references:next.predecessor.history.length,
+    objects:next.predecessor_evidence.objects.length,bytes:next.predecessor_evidence.objects.reduce((n,r)=>n+r.bytes,0)}));
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
+  assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
+});
+
+test('accepted baseline ignores unavailable audit objects and unrelated history but rejects required drift',async t=>{
+  const {f,next,prevTx,previous}=await thirdGeneration(t,{bounded:true});
+  const j=read(at(prevTx,'journal.json')),id=j.transaction_id,bh=j.bundle_sha256;
+  const collect=(options={})=>inspectAppliedRolloverHistory(f.root,previous,j,j.lease,bh,id,
+    {testMode:true,objectFormat:true,evidenceClosure:'ACCEPTED_BASELINE_V1',...options});
+  assert.throws(()=>collect({contract:{...KRM,rollover:{...KRM.rollover,evidence_closure:null}}}),/KRM_ACCEPTED_BASELINE_NOT_BOUND/);
+  const expected=collect(),originalRead=fs.readFileSync;let auditReads=0;
+  const auditRoot=path.resolve(prevTx,'bundle/predecessor-objects')+path.sep;
+  fs.readFileSync=function(file,...args){if(typeof file==='string'&&path.resolve(file).startsWith(auditRoot)){
+    auditReads++;throw Error('AUDIT_ANCESTOR_MUST_NOT_BE_READ');}return originalRead.call(this,file,...args);};
+  try{
+    for(let i=0;i<25;i++)f.put(f.root,'.local/ro-stack/krm-transactions/'+id+'/failures/audit-'+i+'.json','{invalid audit');
+    assert.deepEqual(collect(),expected);assert.equal(auditReads,0);
+    verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+  }finally{fs.readFileSync=originalRead;}
+  const payload=at(prevTx,'bundle/'+previous.native[0].source),bytes=fs.readFileSync(payload);
+  try{fs.appendFileSync(payload,'!');assert.throws(collect,/KRM_OFFLINE_CLOSURE_HASH_CHANGED/);}finally{fs.writeFileSync(payload,bytes);}
+  const rb=read(at(f.root,j.rollback.path)),row=rb.native_preimages.find(r=>r.backup_path),backup=at(f.root,row.backup_path),saved=fs.readFileSync(backup);
+  try{fs.appendFileSync(backup,'!');assert.throws(collect,/KRM_OFFLINE_CLOSURE_HASH_CHANGED/);}finally{fs.writeFileSync(backup,saved);}
+  const spec=KRM.rollover.predecessor;
+  try{KRM.rollover.predecessor={...spec,final_receipt_sha256:'0'.repeat(64)};assert.throws(collect,/KRM_ACCEPTED_BASELINE_NOT_BOUND/);
+    assert.throws(()=>verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true),/KRM_ACCEPTED_BASELINE_NOT_BOUND|KRM_TERMINAL/);
+  }finally{KRM.rollover.predecessor=spec;}
+  const live=next.native[0],livePath=at(f.root,live.path),liveBytes=fs.readFileSync(livePath);
+  try{fs.appendFileSync(livePath,'!');await assert.rejects(executeKrm({...f.opts,action:'rollover'}),/CHANGED|DRIFT|MISMATCH/);
+    assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+  }finally{fs.writeFileSync(livePath,liveBytes);}
+});
+
+test('accepted baseline Web adoption retains Dashboard without replay',async t=>{
+  const {f}=await thirdGeneration(t,{bounded:true,adoptWeb:true}),calls=f.calls.web,pid=f.runtime.dashboard_pid;
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.equal(f.calls.web,calls);assert.equal(f.runtime.dashboard_pid,pid);
+  assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
+  assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
 });

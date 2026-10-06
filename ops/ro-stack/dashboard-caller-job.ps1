@@ -98,6 +98,23 @@ function Invoke-DashboardJobCaller([object]$Request) {
   } finally {if($launch){$launch.Close()}}
 }
 
+# Both Dashboard start paths resolve pwsh and node from this process PATH, and
+# dashboard-service.ps1 resolves node again in its inherited child PATH. Resolve
+# them before any stop so a missing executable cannot strand a stopped service.
+function Assert-DashboardStartDependencies {
+  param([Parameter(Mandatory=$true)][string]$ProductionRoot)
+  $resolved=[ordered]@{};$missing=@()
+  foreach($name in @('pwsh','node')){
+    $command=Get-Command $name -ErrorAction SilentlyContinue | Select-Object -First 1
+    if($command -and $command.Source){$resolved[$name]=$command.Source}else{$missing+=$name}
+  }
+  $service=Join-Path $ProductionRoot 'ops/ro-stack/dashboard-service.ps1'
+  if(-not (Test-Path -LiteralPath $service -PathType Leaf)){$missing+='dashboard-service.ps1'}
+  if($missing.Count){throw ('DASHBOARD_START_DEPENDENCY_MISSING:'+($missing -join ','))}
+  $resolved['service']=$service
+  return $resolved
+}
+
 function Start-DashboardWithCallerJob {
   param([Parameter(Mandatory=$true)][string]$ProductionRoot,[Parameter(Mandatory=$true)][string]$OutputRoot,
     [string[]]$ServiceArguments,[scriptblock]$AfterStart,[string]$HealthUri='http://127.0.0.1:8788/api/health')

@@ -13,7 +13,7 @@ const samePath=(a,b)=>!!a && !!b && path.resolve(a).toLowerCase()===path.resolve
 
 // Historical receipts stay historical. New sealed bundles opt into the stricter
 // ownership contract, including on resume; a missing proof never means PASS.
-export function verifyStartOwnership(ctx,ref,role,runtime) {
+export function verifyStartOwnership(ctx,ref,role,runtime,{load}={}) {
   if(ctx.bundle.launch_ownership!=='krm-start-ownership-v1')return null;
   const recovery=role==='dashboard' && !!ctx.webRecoveryTooling;
   const callerOwnership=role==='dashboard' && (recovery || ctx.bundle.dashboard_ownership==='krm-dashboard-caller-ownership-v2');
@@ -30,9 +30,12 @@ export function verifyStartOwnership(ctx,ref,role,runtime) {
   const expected='.local/ro-stack/krm-transactions/'+ctx.transactionId+'/'+
     (role==='native'?(hub?G108_HUB_CORRECTION.directory+'/native-start-ownership.json':ctx.abortOperation?'abort/authority/native-start-ownership.json':'authority/native-start-ownership.json'):(job?G108_JOB_WEB.directory+'/payload/web/dashboard-start-ownership.json':recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
   check(ref?.path===expected,'REFERENCE_PATH');
-  const bytes=fs.readFileSync(boundedPath(ctx.root,ref.path));
-  check(sameHash(krmDigest(bytes),ref.sha256),'HASH');
-  const p=JSON.parse(bytes.toString('utf8'));
+  let p;
+  if(load)p=load(ref); // Sealed adoption resolver verifies the exact reference bytes.
+  else {
+    const bytes=fs.readFileSync(boundedPath(ctx.root,ref.path));
+    check(sameHash(krmDigest(bytes),ref.sha256),'HASH');p=JSON.parse(bytes.toString('utf8'));
+  }
   check(p.schema_version===(callerOwnership?'krm-dashboard-caller-ownership-v2':'krm-start-ownership-v1') && p.role===role &&
     p.transaction_id===ctx.transactionId && p.lease_id===ctx.lease.lease_id &&
     p.fencing_generation===ctx.lease.fencing_generation && sameHash(p.bundle_sha256,ctx.bundleHash) &&

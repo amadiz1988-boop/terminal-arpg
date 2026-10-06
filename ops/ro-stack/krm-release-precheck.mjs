@@ -11,7 +11,7 @@ import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
 import { groups, shutdownContract } from './native-promotion-contract.mjs';
 import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
-import { assertRoot,assertAdoptedNativeCurrent,predecessorNativeRecovery } from './krm-executor-contract.mjs';
+import { assertRoot,assertAdoptedNativeCurrent,predecessorNativeRecovery,unchangedWebMatches } from './krm-executor-contract.mjs';
 import {verifyKrmInheritedRetirementSources} from './krm-private-asset-gate.mjs';
 
 const historicalKrm=KRM;
@@ -20,6 +20,29 @@ export const KRM_PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro
 const check = (ok,code) => { if (!ok) throw Error(code); };
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
 const equalPath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+
+// Diagnostic wall time only. Rows never carry error text or payload data, and
+// they never influence eligibility; the original value is returned or rethrown.
+export async function measureKrmReleasePhase(rows,phase,fn) {
+  const started_at=new Date().toISOString(),start=performance.now();let status='FAILED';
+  try { const value=await fn();status='COMPLETED';return value; }
+  finally { rows.push({phase,status,started_at,duration_ms:performance.now()-start}); }
+}
+
+export function attachKrmPhaseTimings(error,key,rows) {
+  if(error && typeof error==='object' && Object.isExtensible(error) && !Object.hasOwn(error,key))
+    Object.defineProperty(error,key,{value:rows.map(r=>({...r})),enumerable:false,configurable:true});
+  return error;
+}
+
+// Tracked tooling files read later by precheck. Sparse or partial checkouts can
+// omit them while git status stays clean, so existence is checked before WEB.
+export const KRM_PRECHECK_TOOLING_DEPENDENCIES=Object.freeze(['docs/project-control/production-capabilities.json']);
+export function assertKrmToolingDependencies(root,paths) {
+  const missing=paths.filter(p=>{ try { return !fs.statSync(path.join(root,p)).isFile(); } catch { return true; } });
+  check(missing.length===0,'KRM_TOOLING_DEPENDENCY_MISSING:'+missing.join(','));
+  return true;
+}
 
 // build is returned by the complete receipt inspector before this source gate.
 // A test-only descendant never replaces the product release identity.
@@ -72,7 +95,15 @@ export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
     rollback:KRM.rollback.sql,measured_at:new Date().toISOString()};
 }
 
-export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}}) {
+export async function precheckKrmRelease(options) {
+  const timings=[];
+  try {
+    const result=await measureKrmReleasePhase(timings,'PRECHECK_TOTAL',()=>precheckKrmReleaseMeasured(options,timings));
+    return {...result,phase_timings:timings.map(r=>({...r}))};
+  } catch(error) { throw attachKrmPhaseTimings(error,'phase_timings',timings); }
+}
+
+async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}},timings) {
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
@@ -80,17 +111,31 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
   const run=(name,fn)=>testAdapters[name]?testAdapters[name]():fn();
   check(testMode || equalPath(productionRoot,KRM_PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
+  await measureKrmReleasePhase(timings,'TOOLING_DEPENDENCIES',
+    ()=>run('toolingDependencies',()=>assertKrmToolingDependencies(toolingRoot,KRM_PRECHECK_TOOLING_DEPENDENCIES)));
   const errors = [],attempt = async (label,fn) => {
-    try { return await fn(); } catch(error) { errors.push(label+':'+error.message); return null; }
+    try { return await measureKrmReleasePhase(timings,label,fn); } catch(error) { errors.push(label+':'+error.message); return null; }
   };
   const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
   const web = await attempt('WEB',()=>run('web',()=>admission(manifestPath,productionRoot,{contract:KRM})));
   const baseline = await attempt('BASELINE',()=>run('baseline',()=>rollover?inspectRolloverPredecessor(productionRoot,manifest,KRM):inspectKrmBaseline(productionRoot,manifest)));
-  if(binding){const p=binding.release.predecessor,s=baseline?.state;
+  if(binding){
+    check(baseline,errors.find(e=>e.startsWith('BASELINE:'))||'KRM_SEAL_BINDING_PREDECESSOR_UNAVAILABLE');
+    const p=binding.release.predecessor,s=baseline.state;
     check(s && s.current_deploy_id===p.product.deploy_id && s.fencing_generation===p.transaction.fence &&
       s.current_native_git_sha===p.product.native_sha && s.current_asset_git_sha===p.product.asset_sha &&
-      sameHash(s.last_deploy_receipt_sha256,p.product.receipt_sha256),'KRM_SEAL_BINDING_PREDECESSOR_STATE_CHANGED');}
+      sameHash(s.last_deploy_receipt_sha256,p.product.receipt_sha256),'KRM_SEAL_BINDING_PREDECESSOR_STATE_CHANGED');
+    check(!rollover || baseline.effective_inventory_sha256===p.product.inventory_sha256,
+      'KRM_SEAL_BINDING_PREDECESSOR_INVENTORY_CHANGED:'+JSON.stringify({
+        expected:p.product.inventory_sha256,actual:baseline.effective_inventory_sha256??null}));
+  }
   const config=rollover?await attempt('CONFIG',()=>prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest,baseline,KRM)):null;
+  const webAdoption=rollover && baseline?.effective_web && config &&
+    (testMode || baseline.bundle.launch_ownership==='krm-start-ownership-v1') &&
+    unchangedWebMatches({predecessor:baseline.predecessor,release:{web_sha:KRM.web.accepted_source_sha},
+      files:manifest.files.map(r=>({...r,preimage_sha256:r.production_preimage_sha256})),
+      config:config.rows,asset_delta:baseline.assetDelta,removed_files:manifest.removed_files},baseline.effective_web)
+    ? {pass:true,mode:'ADOPT',replay:false}:null;
   const assetComponent=baseline?.assetDelta?await attempt('ASSET_COMPONENT',()=>{
     const refs=KRM.rollover.assets;
     check(refs?.previous && refs?.candidate,'KRM_ASSET_COMPONENT_REQUIRED');
@@ -220,6 +265,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     sql_admission:sql,capabilities,runtime,rollback_plan:baseline?.rollback,
     ...(rollover?{predecessor:baseline?.predecessor,config_admission:config?.evidence,
       ...(nativeAdoption?{native_adoption:nativeAdoption}:{}),
+      ...(webAdoption?{web_adoption:webAdoption}:{}),
       ...(baseline?.assetDelta?{asset_delta:baseline.assetDelta,asset_component:assetComponent}:{})}:{}),
     ...(binding?{producer_binding_sha256:binding.inputs.contractSha256,producer_release_digest:binding.release.digest}:{}),
     rollback_backups_created:false,admission_manifest_sha256:inputHash};
