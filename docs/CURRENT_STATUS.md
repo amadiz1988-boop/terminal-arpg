@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 定稿：粒子 v7 正式掛載與五疼遊戲液態玻璃視窗
+
+使用者定稿「先用這個版本」。粒子 v7 由 `card-synthesis-ui.mjs` 每個合成場景掛載與釋放，不再需要 `?particles`；fixture 的 query 開關移除。`card-alchemist-film.css` 為五疼遊戲場景加入液態玻璃視窗（22px 圓角、26px 模糊、膠囊標題列、玻璃列與按鈕、頁籤選中藍字），只作用於 `.card-alchemist-scene`，其他服務沿用 Game UI Glass V1。Browser：`/` 粒子單層約1190顆、console error 0；reveal 14/14、effects 6/6。完整結案見 `docs/project-control/g8l106-card-alchemist-closure-20261006.md`。
+
 ## 2026-10-06 G8L-106 五疼遊戲台詞改為飛向玩家
 
 依回饋（對話框擋臉）移除對話框，台詞改為白字紫描邊（末句金字），自影片中角色嘴部位置（依 cover 裁切換算）以 0.12 倍出現，放大並朝畫面中央各自不同落點衝向玩家，末段模糊淡出；六句間隔 0.34 秒，末句較大較慢。文字層在視窗之上但不可點擊。Demo 重錄 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/wuteng-demo/wuteng-card-alchemist-demo-v2.mp4`（44 秒），console error 0。未 push／部署。

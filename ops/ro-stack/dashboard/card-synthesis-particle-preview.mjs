@@ -1,4 +1,5 @@
-// Optional local-demo presentation. Reuses decoded card images; never fetches art or changes results.
+// Reel edge particles (user-selected v7), mounted by card-synthesis-ui for each scene.
+// Presentation only: reuses decoded card images; never fetches art or changes results.
 // Right edge (line pull): the whole vertical card edge absorbs motes. Loose motes wander far outside, even drifting
 // away; closer to the edge they crowd in, strain outward, and are finally swallowed back into their own row.
 // Left edge (line ejection): the whole vertical edge of the leaving card's left third bursts out, fast and dense near

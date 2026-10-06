@@ -5,6 +5,7 @@ import {primeCardSynthesisSound, prepareCardSynthesisEffects} from './card-synth
 import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-contract.mjs';
 import {create, openSurface, closeSurface, roWindow, displayItem, zeny} from './krm-frozen-shared.mjs';
 import {cardAlchemistStage} from './card-alchemist-film.mjs';
+import {mountParticlePreview as mountReelParticles} from './card-synthesis-particle-preview.mjs';
 const REASONS = {
   ZENY_INSUFFICIENT: 'Zeny 不足', INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
   CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',
@@ -51,6 +52,8 @@ export function cardSynthesisSurface(controller) {
   frame.append(tabs, list, footer); scene.append(frame);
   // Presentation only: the 五疼遊戲 film, banner and rant never touch synthesis state.
   const film = cardAlchemistStage(scene);
+  // User-selected reel edge particles (v7): presentation only, scoped to this scene.
+  const stopParticles = mountReelParticles(scene);
   let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null;
   const identity = {charId: controller.snapshot?.charId, accountId: controller.snapshot?.accountId};
   const currentCharacter = () => controller.snapshot?.charId === identity.charId && controller.snapshot?.accountId === identity.accountId;
@@ -191,7 +194,7 @@ export function cardSynthesisSurface(controller) {
   const check = () => { if (controller.pending) void controller.checkResult(); };
   notice.addEventListener('click', check); notice.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
   submit.addEventListener('click', () => { if (!submit.disabled) confirmDialog(); });
-  scene.dispose = () => { active = false; reveal?.close(); film.dispose(); };
+  scene.dispose = () => { active = false; reveal?.close(); film.dispose(); stopParticles(); };
   scene.render(controller.state, controller.snapshot, controller.detail); return scene;
 }
 export function mountCardSynthesis() {
