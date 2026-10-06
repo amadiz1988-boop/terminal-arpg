@@ -224,6 +224,23 @@ test('G108 service index runner binds unchanged EOL exceptions to the new exact 
     a=>a.service_index_representation.retained_representation=G108_HUB_REPRESENTATION,a=>a.native_sha='0'.repeat(40),a=>a.authority_sha='']){
     const bad=structuredClone(authority);change(bad);assert.throws(()=>verify(task,m,bad),/SERVICE_INDEX_AUTHORITY/);
   }
+  const exact=structuredClone(m),identity=exact.files.find(f=>f.path==='ops/ro-stack/krm-release-identity.mjs');
+  const raw=fs.readFileSync(identity.path),blob=execFileSync('git',['cat-file','blob','180416752621663a409bfc818a4ea799a5403ba5'],{windowsHide:true});
+  Object.assign(identity,{raw_equal:true,checkout_filtered_equal:false,difference_class:'EXACT',git_blob_eol:'LF',worktree_eol:'LF',
+    blob_oid:'180416752621663a409bfc818a4ea799a5403ba5',blob_sha256:bytesHash(blob)});
+  exact.errors.push({path:identity.path,error:'MATERIALIZATION_BYTES_CHANGED'});
+  const exactBytes=[...byteRows,{path:identity.path,raw,blob}];
+  assert.equal(verify(task,exact,authority,exactBytes).actual_raw_execution_identity,fingerprint);
+  for(const change of [f=>f.raw_equal=false,f=>f.blob_oid='0'.repeat(40),f=>f.blob_sha256='0'.repeat(64),
+    f=>f.worktree_sha256='0'.repeat(64),f=>f.worktree_eol='CRLF',f=>f.attributes=['x: filter: custom'],
+    f=>f.attributes=['x: working-tree-encoding: UTF-16'],f=>f.attributes=['x: ident: set']]){
+    const bad=structuredClone(exact);change(bad.files.find(f=>f.path===identity.path));assert.throws(()=>verify(task,bad,authority,exactBytes));
+  }
+  const foreign=structuredClone(exact);foreign.source_sha='0'.repeat(40);assert.throws(()=>verify(task,foreign,authority,exactBytes),/SERVICE_INDEX_AUTHORITY/);
+  const tampered=exactBytes.map(f=>({...f,raw:f.path===identity.path?Buffer.concat([f.raw,Buffer.from('x')]):f.raw}));
+  assert.throws(()=>verify(task,exact,authority,tampered),/RAW_GIT_IDENTITY/);
+  const mixedTamper=exactBytes.map(f=>({...f,raw:f.path===retained.files[0].path?Buffer.concat([f.raw,Buffer.from('x')]):f.raw}));
+  assert.throws(()=>verify(task,exact,authority,mixedTamper),/RETAINED_BYTES/);
   const taskChanged=structuredClone(task);taskChanged.argv[1]='v2-finalize';assert.throws(()=>verify(taskChanged),/SERVICE_INDEX_AUTHORITY/);
   const badM=structuredClone(m);badM.errors.push({path:'ops/ro-stack/krm-release-precheck.mjs',error:'MATERIALIZATION_BYTES_CHANGED'});assert.throws(()=>verify(task,badM),/RETAINED_SCOPE/);
   const badBytes=byteRows.map(b=>({...b,raw:Buffer.concat([b.raw,Buffer.from('x')])}));assert.throws(()=>verify(task,m,authority,badBytes),/RETAINED_BYTES/);

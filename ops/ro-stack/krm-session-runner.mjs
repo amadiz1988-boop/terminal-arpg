@@ -88,6 +88,9 @@ function canonicalTask(task,sourceRoot){if(task.action!=='canonical-operation')r
 }
 export const G108_SERVICE_INDEX_REPRESENTATION=Object.freeze({...G108_HUB_REPRESENTATION,
   files:Object.freeze(G108_HUB_REPRESENTATION.files.filter(f=>!['ops/ro-stack/krm-release-precheck.mjs','ops/ro-stack/krm-rollover.mjs','ops/ro-stack/krm-private-asset-gate.mjs'].includes(f.path)))});
+const G108_RAW_GIT_IDENTITY=Object.freeze({path:'ops/ro-stack/krm-release-identity.mjs',
+  blob_oid:'180416752621663a409bfc818a4ea799a5403ba5',
+  sha256:'12651B15808D15A9DEAE8E2095B01C34599B99299F4504C14971E3E72B4DEF4D'});
 export function validateRetainedRepresentation(task,m,authority,sealedRows,byteRows){
   const a=authority?.g108_amendment?.amendment,p=G108_PINS,hub=a?.schema_version===G108_HUB_CORRECTION.schema_version,
     closure=a?.schema_version==='krm-g108-closure-amendment-v1',service=authority?.service_index_representation,r=service?G108_SERVICE_INDEX_REPRESENTATION:hub?G108_HUB_REPRESENTATION:closure?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
@@ -111,13 +114,23 @@ export function validateRetainedRepresentation(task,m,authority,sealedRows,byteR
     (argv['--action']!=='v2-g108-dashboard-recover'||['krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1'].includes(a.schema_version))&&same(a.original,p)&&same(a.retained_representation,r)&&
     a.executor.git_sha===m.source_sha&&a.executor.fingerprint===m.fingerprint&&authority.authority_sha&&(!closure||same(a.closure,G108_CLOSURE))&&(!hub||same(a.correction,G108_HUB_CORRECTION)),'RUNNER_RETAINED_AUTHORITY');
   }
+  const rawGit=service&&m.errors.some(e=>e.path===G108_RAW_GIT_IDENTITY.path)?G108_RAW_GIT_IDENTITY:null;
+  const expectedPaths=[...r.files,...(rawGit?[rawGit]:[])];
   check(m.result==='BLOCK'&&m.clean_tree===true&&m.files.length===57&&new Set(m.files.map(f=>f.path)).size===57&&
     same(m.errors.map(e=>({path:e.path,error:e.error})).sort((x,y)=>x.path.localeCompare(y.path)),
-      r.files.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})).sort((x,y)=>x.path.localeCompare(y.path))), 'RUNNER_RETAINED_SCOPE');
+      expectedPaths.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})).sort((x,y)=>x.path.localeCompare(y.path))), 'RUNNER_RETAINED_SCOPE');
   const rows=m.files.map(f=>({path:f.path,sha256:f.worktree_sha256})).sort((x,y)=>x.path.localeCompare(y.path));
-  check(dataHash(rows)===m.fingerprint&&byteRows.length===r.files.length&&new Set(byteRows.map(f=>f.path)).size===r.files.length,'RUNNER_RETAINED_RAW_GRAPH');
+  check(dataHash(rows)===m.fingerprint&&byteRows.length===expectedPaths.length&&new Set(byteRows.map(f=>f.path)).size===expectedPaths.length,'RUNNER_RETAINED_RAW_GRAPH');
   for(const f of m.files){
     check(!f.attributes.some(x=>/: (filter|working-tree-encoding|ident): /.test(x)&&!/: (unset|unspecified)$/.test(x)),'RUNNER_RETAINED_TRANSFORM');
+    if(rawGit&&f.path===rawGit.path){
+      const bytes=byteRows.find(x=>x.path===f.path);
+      check(bytes&&f.raw_equal===true&&f.difference_class==='EXACT'&&f.git_blob_eol==='LF'&&f.worktree_eol==='LF'&&
+        f.blob_oid===rawGit.blob_oid&&f.blob_sha256===rawGit.sha256&&f.worktree_sha256===rawGit.sha256&&
+        bytesHash(bytes.raw)===rawGit.sha256&&bytesHash(bytes.blob)===rawGit.sha256&&bytes.raw.equals(bytes.blob)&&
+        !bytes.raw.includes(13)&&!bytes.raw.subarray(0,3).equals(Buffer.from([239,187,191])),'RUNNER_RAW_GIT_IDENTITY');
+      continue;
+    }
     const pin=r.files.find(x=>x.path===f.path);
     if(!pin){check(f.checkout_filtered_equal&&['EXACT','EOL_ONLY'].includes(f.difference_class),'RUNNER_RETAINED_OTHER_FILE');continue;}
     const bytes=byteRows.find(x=>x.path===f.path),sealed=sealedRows.filter(x=>x.path===f.path);
@@ -140,7 +153,8 @@ function runnerMaterialization(task,m,authority,sourceRoot){
   const bundle=path.join(argv['--production-root'],'.local/ro-stack/krm-transactions',G108_PINS.transaction_id,'bundle/bundle.json');
   check(hash(bundle)===G108_PINS.bundle_sha256,'RUNNER_RETAINED_BUNDLE');
   const retained=liveRepresentation(authority);
-  const bytes=retained.files.map(f=>({path:f.path,raw:fs.readFileSync(path.join(sourceRoot,f.path)),blob:git(sourceRoot,['show',m.source_sha+':'+f.path])}));
+  const rawGit=authority?.service_index_representation&&m.errors.some(e=>e.path===G108_RAW_GIT_IDENTITY.path)?[G108_RAW_GIT_IDENTITY]:[];
+  const bytes=[...retained.files,...rawGit].map(f=>({path:f.path,raw:fs.readFileSync(path.join(sourceRoot,f.path)),blob:git(sourceRoot,['show',m.source_sha+':'+f.path])}));
   return validateRetainedRepresentation(task,m,authority,read(bundle).executor_tooling,bytes);
 }
 export function runnerStatus(runDirectory,options={}){try{return runnerObservation(runDirectory,options);}catch(e){return {status:'UNKNOWN',reason:'RUNNER_EVIDENCE_INVALID',error_code:e.message,product_success:false};}}
