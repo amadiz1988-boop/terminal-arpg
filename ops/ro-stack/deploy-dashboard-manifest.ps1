@@ -639,7 +639,9 @@ function Restore-All($Entries, [string]$RunRoot) {
       }
       if (Test-Path -LiteralPath $entry.Target) { throw "NEW_FILE_ROLLBACK_FAILED:$($entry.Path)" }
     } else {
-      $backup = if ($script:krmRestoreGate) { $entry.Backup } else { Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\')) }
+      # Governed abort entries carry their bound Backup; forward KRM phase entries
+      # restore from this run's backup, as recorded by their payload receipt.
+      $backup = if ($script:krmRestoreGate -and $entry.PSObject.Properties.Name -contains 'Backup') { $entry.Backup } else { Join-Path $RunRoot ('backup\' + $entry.Path.Replace('/', '\')) }
       if (($script:v2 -or $script:krmRestoreGate -or $entry.Deleted) -and (Test-Path -LiteralPath $entry.Target)) {
         $currentHash = Get-Sha256 $entry.Target
         if ($currentHash -ne $entry.CandidateHash -and $currentHash -ne $entry.PreimageHash) { throw 'V2_ROLLBACK_DRIFT' }

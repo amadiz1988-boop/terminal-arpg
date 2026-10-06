@@ -1,3 +1,8 @@
+## 2026-10-07 G104 KRM正向phase自動回復空備份路徑
+
+- recover-web失敗判定為真實canonical缺陷：KRM正向phase設定krmRestoreGate，Restore-All因此讀取正向entry不存在的Backup，傳空路徑給雜湊。修正為只有entry帶Backup時使用，否則用本次RunRoot備份。原失敗測試轉綠，4份回歸與5個abort反向群組通過。
+- G111現行tooling同樣有此缺陷：若assets或Web中途失敗，自動回復會停在STOP_RECOVER；governed abort所需backup_path全有值，可回復。僅唯讀檢查G111，未執行rollback。
+
 ## 2026-10-07 G104 基線assets增量ADOPT傳入封存合約
 
 - 依G111事故，自身executor在asset_delta路徑三處呼叫verifyAdoption也沒傳合約。修前新測試以producer封存合約與ACCEPTED_BASELINE_V1重現KRM_ACCEPTED_BASELINE_NOT_BOUND，補傳ctx.contract後通過；另加所有呼叫點一致傳合約的來源檢查。先前記錄的asset_delta覆蓋缺口已連結此事故並補齊。
