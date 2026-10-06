@@ -6,7 +6,7 @@ import os from 'node:os';
 import { precheckKrmRelease } from '../krm-release-precheck.mjs';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
-import { KRM,krmDigest,krmServiceHistoryIndex,krmServiceHistorySpec,krmAdditiveSqlRetention } from '../krm-release-identity.mjs';
+import { KRM,krmDigest,krmSqlSourceSha,krmServiceHistoryIndex,krmServiceHistorySpec,krmAdditiveSqlRetention } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import { at,read,hash,atomic,reference,identities,STATE,verifyKrmFinalReceipt,predecessorNativeRecovery } from '../krm-executor-contract.mjs';
 import { inspectAppliedRolloverHistory } from '../krm-rollover-admission.mjs';
@@ -146,4 +146,17 @@ test('terminal native precheck consumes finalized refs without operational recov
   assert.equal(result.native_adoption?.pass,true,JSON.stringify(result.errors));
   assert.deepEqual(result.native_adoption.generation,proof.predecessor.terminal.final_receipt);
   assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+});
+
+test('SQL source uses the accepted repair only for the exact index on adopted Native',()=>{
+  const c=structuredClone(KRM);c.sql=c.sql.slice(0,4);c.sql.push(serviceRow());
+  c.native.accepted_source_sha=adoptedSha;c.rollover.native_mode='ADOPT';
+  assert.equal(krmSqlSourceSha(c.sql[4],c),'bfd4c1a161617e0f55f099e354928cd945bfd74a');
+  for(const row of c.sql.slice(0,4))assert.equal(krmSqlSourceSha(row,c),adoptedSha);
+  c.rollover.native_mode='APPLY';assert.throws(()=>krmSqlSourceSha(c.sql[4],c),/KRM_SERVICE_INDEX_CONTRACT_INVALID/);
+  c.native.accepted_source_sha='bfd4c1a161617e0f55f099e354928cd945bfd74a';
+  assert.equal(krmSqlSourceSha(c.sql[4],c),c.native.accepted_source_sha);
+  assert.throws(()=>krmSqlSourceSha({...c.sql[4],git_blob_sha256:'0'.repeat(64)},c),/KRM_SERVICE_INDEX_CONTRACT_INVALID/);
+  c.sql[4].schema_contract.added_index.columns.reverse();
+  assert.throws(()=>krmSqlSourceSha(c.sql[4],c),/KRM_SERVICE_INDEX_CONTRACT_INVALID/);
 });

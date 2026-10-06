@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple,krmSqlSourceSha, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
@@ -203,7 +203,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     const {original,...sealed}=r;return {...sealed,preimage_sha256:proof.rollback_plan.native_preimages.find(x=>x.path===r.path)?.sha256};
   });
   const sql=KRM.sql.map((r,i)=>{
-    const result=spawnSync('git',['show',KRM.native.accepted_source_sha+':'+r.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
+    const result=spawnSync('git',['show',krmSqlSourceSha(r,KRM)+':'+r.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
     check(result.status===0 && krmDigest(result.stdout)===r.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
     const source='sql/'+i+'.sql';fs.mkdirSync(at(output,'sql'),{recursive:true});
     fs.writeFileSync(at(output,source),result.stdout,{flag:'wx'});

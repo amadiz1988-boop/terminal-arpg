@@ -32,6 +32,16 @@ export function krmServiceHistoryIndex(KRM = historicalKrm) {
     canonical(row.schema_contract)!==canonical(krmServiceHistorySpec()))throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID');
   return row.schema_contract;
 }
+// The additive index is sourced from its exact accepted repair commit even when
+// B1 adopts the older Native binaries. No arbitrary per-row source override.
+export function krmSqlSourceSha(row,KRM=historicalKrm) {
+  if(row?.path==='sql-files/upgrades/2026-10-06-service-entry-history-index.sql') {
+    if(!krmServiceHistoryIndex(KRM) || canonical(row)!==canonical(KRM.sql[4]))
+      throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID');
+    return 'bfd4c1a161617e0f55f099e354928cd945bfd74a';
+  }
+  return KRM.native.accepted_source_sha;
+}
 export function krmAdditiveSqlRetention(KRM = historicalKrm,index) {
   if(KRM.sql.length===3)return null;
   const row=KRM.sql[3],spec=row?.schema_contract;

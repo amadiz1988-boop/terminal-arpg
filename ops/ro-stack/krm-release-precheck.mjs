@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { KRM, krmDigest,assertKrmSealBinding,assertKrmSealExecutor } from './krm-release-identity.mjs';
+import { KRM, krmDigest,krmSqlSourceSha,assertKrmSealBinding,assertKrmSealExecutor } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { admission, git } from './web-complete-manifest.mjs';
 import { runtimeAdapter } from './deploy-native-candidate.mjs';
@@ -46,7 +46,7 @@ export function verifyKrmNativeSource(root,authority,build,payloadPaths=[]) {
 
 export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
   const migrations = KRM.sql.map(row => {
-    const result = spawnSync('git',['show',KRM.native.accepted_source_sha+':'+row.path],
+    const result = spawnSync('git',['show',krmSqlSourceSha(row,KRM)+':'+row.path],
       {cwd:nativeRoot,windowsHide:true,timeout:30000});
     check(result.status===0 && krmDigest(result.stdout)===row.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
     return {path:row.path,sha256:row.git_blob_sha256};
@@ -146,7 +146,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     if(!rollover)return inspectKrmSqlAdmission(productionRoot,nativeRoot);
     check(baseline,'KRM_PREDECESSOR_REQUIRED');
     for(const row of KRM.sql) {
-      const r=spawnSync('git',['show',KRM.native.accepted_source_sha+':'+row.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
+      const r=spawnSync('git',['show',krmSqlSourceSha(row,KRM)+':'+row.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
       check(r.status===0 && krmDigest(r.stdout)===row.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
     }
     const readback=await inspectKrmAppliedSql(productionRoot,KRM);
