@@ -35,6 +35,15 @@ export function attachKrmPhaseTimings(error,key,rows) {
   return error;
 }
 
+// Tracked tooling files read later by precheck. Sparse or partial checkouts can
+// omit them while git status stays clean, so existence is checked before WEB.
+export const KRM_PRECHECK_TOOLING_DEPENDENCIES=Object.freeze(['docs/project-control/production-capabilities.json']);
+export function assertKrmToolingDependencies(root,paths) {
+  const missing=paths.filter(p=>{ try { return !fs.statSync(path.join(root,p)).isFile(); } catch { return true; } });
+  check(missing.length===0,'KRM_TOOLING_DEPENDENCY_MISSING:'+missing.join(','));
+  return true;
+}
+
 // build is returned by the complete receipt inspector before this source gate.
 // A test-only descendant never replaces the product release identity.
 export function verifyKrmNativeSource(root,authority,build,payloadPaths=[]) {
@@ -102,6 +111,8 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
   const run=(name,fn)=>testAdapters[name]?testAdapters[name]():fn();
   check(testMode || equalPath(productionRoot,KRM_PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
+  await measureKrmReleasePhase(timings,'TOOLING_DEPENDENCIES',
+    ()=>run('toolingDependencies',()=>assertKrmToolingDependencies(toolingRoot,KRM_PRECHECK_TOOLING_DEPENDENCIES)));
   const errors = [],attempt = async (label,fn) => {
     try { return await measureKrmReleasePhase(timings,label,fn); } catch(error) { errors.push(label+':'+error.message); return null; }
   };

@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {KRM,krmDigest,loadKrmSealBinding,assertKrmTuple,krmServiceHistorySpec} from '../krm-release-identity.mjs';
 import {sealKrmBundle,verifyBundle,verifyKrmSqlSuperset} from '../krm-release-bundle.mjs';
-import {precheckKrmRelease,measureKrmReleasePhase} from '../krm-release-precheck.mjs';
+import {precheckKrmRelease,measureKrmReleasePhase,assertKrmToolingDependencies,KRM_PRECHECK_TOOLING_DEPENDENCIES} from '../krm-release-precheck.mjs';
 import {inspectKrmNativeBuild} from '../krm-successor-contract.mjs';
 import {effectivePredecessorInventoryHash} from '../krm-rollover-admission.mjs';
 import {RELEASE_SCHEMA,EXECUTOR_SCHEMA,sealReleaseData,dataHash} from '../krm-release-data.mjs';
@@ -116,7 +116,7 @@ function assertPhaseTimings(rows,expected){
     assert.ok(Number.isFinite(Date.parse(row.started_at)));
   }
 }
-const precheckPhases=['WEB','BASELINE','CONFIG','NATIVE_BUILD','NATIVE_SOURCE','TOOLING','CAPABILITIES','SQL','RUNTIME','PRECHECK_TOTAL'];
+const precheckPhases=['TOOLING_DEPENDENCIES','WEB','BASELINE','CONFIG','NATIVE_BUILD','NATIVE_SOURCE','TOOLING','CAPABILITIES','SQL','RUNTIME','PRECHECK_TOTAL'];
 
 test('phase timing successful seal retains precheck timings and inclusive totals',async t=>{
   const f=fixture(t),result=await sealKrmBundle({...f.options,binding:f.bind()});
@@ -144,7 +144,7 @@ test('phase timing early baseline rejection retains both failed phase and seal t
   f.options.testAdapters.baseline=()=>{throw Error('ORIGINAL_BASELINE_FAILURE');};
   await assert.rejects(sealKrmBundle({...f.options,binding}),error=>{
     assert.equal(error.message,'BASELINE:ORIGINAL_BASELINE_FAILURE');
-    assertPhaseTimings(error.phase_timings,[['WEB','COMPLETED'],['BASELINE','FAILED'],['PRECHECK_TOTAL','FAILED']]);
+    assertPhaseTimings(error.phase_timings,[['TOOLING_DEPENDENCIES','COMPLETED'],['WEB','COMPLETED'],['BASELINE','FAILED'],['PRECHECK_TOTAL','FAILED']]);
     assertPhaseTimings(error.seal_phase_timings,[['PRECHECK','FAILED'],['SEAL_TOTAL','FAILED']]);
     return true;
   });
@@ -169,6 +169,61 @@ test('phase timing helper preserves rejected value and records no exception cont
     assert.equal(caught,true);assertPhaseTimings(rows,[['ISOLATED','FAILED']]);
     assert.doesNotMatch(JSON.stringify(rows),/secret-marker|frozen|primitive/);
   }
+});
+
+test('tooling dependency check names missing tracked files and rejects directories',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-seal-binding-dep-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const [rel]=KRM_PRECHECK_TOOLING_DEPENDENCIES;
+  assert.throws(()=>assertKrmToolingDependencies(root,KRM_PRECHECK_TOOLING_DEPENDENCIES),new RegExp('KRM_TOOLING_DEPENDENCY_MISSING:'+rel.replace(/[.]/g,'[.]')+'$'));
+  fs.mkdirSync(path.join(root,rel),{recursive:true});
+  assert.throws(()=>assertKrmToolingDependencies(root,KRM_PRECHECK_TOOLING_DEPENDENCIES),/KRM_TOOLING_DEPENDENCY_MISSING/);
+  fs.rmSync(path.join(root,rel),{recursive:true});fs.writeFileSync(path.join(root,rel),'{}');
+  assert.equal(assertKrmToolingDependencies(root,KRM_PRECHECK_TOOLING_DEPENDENCIES),true);
+  assert.equal(assertKrmToolingDependencies(toolingRoot,KRM_PRECHECK_TOOLING_DEPENDENCIES),true);
+});
+
+test('missing tooling dependency rejects before WEB, baseline or output',async t=>{
+  const f=fixture(t),binding=f.bind();
+  f.options.testAdapters.toolingDependencies=()=>{f.calls.push('toolingDependencies');throw Error('KRM_TOOLING_DEPENDENCY_MISSING:docs/project-control/production-capabilities.json');};
+  await assert.rejects(sealKrmBundle({...f.options,binding}),error=>{
+    assert.equal(error.message,'KRM_TOOLING_DEPENDENCY_MISSING:docs/project-control/production-capabilities.json');
+    assertPhaseTimings(error.phase_timings,[['TOOLING_DEPENDENCIES','FAILED'],['PRECHECK_TOTAL','FAILED']]);
+    return true;
+  });
+  assert.deepEqual(f.calls,['toolingDependencies']);assert.equal(fs.existsSync(f.output),false);
+});
+
+// Real Windows PowerShell 5.1 child, same resolution the Dashboard start uses.
+function dashboardDependencyProbe(t,{pathValue,withService=true}) {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-seal-binding-dash-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  if(withService){fs.mkdirSync(path.join(root,'ops/ro-stack'),{recursive:true});fs.writeFileSync(path.join(root,'ops/ro-stack/dashboard-service.ps1'),'# isolated probe target\n');}
+  const helper=path.join(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1').replace(/'/g,"''");
+  const command="$ErrorActionPreference='Stop'; . '"+helper+"'; Assert-DashboardStartDependencies -ProductionRoot '"+root.replace(/'/g,"''")+"' | ConvertTo-Json -Compress";
+  const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+  const env={...process.env};for(const k of Object.keys(env))if(k.toUpperCase()==='PATH')delete env[k];env.Path=pathValue;
+  return spawnSync(shell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],{env,encoding:'utf8',windowsHide:true,timeout:60000});
+}
+
+test('dashboard start dependencies resolve in a real child with the current PATH',t=>{
+  const r=dashboardDependencyProbe(t,{pathValue:process.env.Path??process.env.PATH});
+  assert.equal(r.status,0,r.stdout+r.stderr);
+  const resolved=JSON.parse(r.stdout.trim());
+  assert.match(resolved.pwsh,/pwsh\.exe$/i);assert.match(resolved.node,/node\.exe$/i);assert.match(resolved.service,/dashboard-service\.ps1$/);
+});
+
+test('dashboard start dependencies reject missing pwsh/node and service before any stop',t=>{
+  const system=path.join(process.env.SystemRoot,'System32'),limited=[system,path.join(system,'WindowsPowerShell/v1.0')].join(';');
+  const noShell=dashboardDependencyProbe(t,{pathValue:limited});
+  assert.notEqual(noShell.status,0);assert.match(noShell.stdout+noShell.stderr,/DASHBOARD_START_DEPENDENCY_MISSING:pwsh,node/);
+  const noService=dashboardDependencyProbe(t,{pathValue:process.env.Path??process.env.PATH,withService:false});
+  assert.notEqual(noService.status,0);assert.match(noService.stdout+noService.stderr,/DASHBOARD_START_DEPENDENCY_MISSING:dashboard-service\.ps1/);
+});
+
+test('dashboard stop resolves start dependencies before identity-bound stop in non-test runs',()=>{
+  const source=fs.readFileSync(path.join(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),'utf8');
+  const body=source.slice(source.indexOf('function Invoke-DashboardStop'),source.indexOf('function Invoke-DashboardStart'));
+  const check=body.indexOf('Assert-DashboardStartDependencies'),testReturn=body.indexOf('if ($TestMode)'),stop=body.indexOf('Stop-IdentityBoundDashboard'),noPid=body.indexOf('if ($OldPid -eq 0)');
+  assert.ok(testReturn>=0 && check>testReturn && check<noPid && check<stop,'dependency check must follow TestMode return and precede every stop path');
 });
 
 test('explicit immutable binding reaches the existing precheck and constructor, keeps historical owner',async t=>{

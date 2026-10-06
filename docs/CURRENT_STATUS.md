@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G104 W1 dependency preflight candidate
+
+SOURCE_ONLY，基線 d147865b397a34287c27d52651200572f9418e27。precheck 在 WEB／BASELINE 前先確認 production-capabilities.json 存在（G108 曾於約 15 分鐘後才 ENOENT）；Invoke-DashboardStop 於非測試模式、任何停止前呼叫 Assert-DashboardStartDependencies，用與啟動相同的 Get-Command 解析 pwsh／node 並確認 dashboard-service.ps1（G108 曾停服務後啟動與回復皆找不到 pwsh）。
+acorn 已由 session runner 準備與子程序 require.resolve 雙重驗證；executor 工具檔已由 seal 入口 fixedExecutorIdentity 雜湊，兩者 NO_FIX。
+seal-binding 52 PASS（新增 5：helper 正反例、precheck 於 WEB 前拒絕、真 Windows PowerShell 子程序 PATH 正例與缺 pwsh/node/service 反例、停止前順序），整合子集 2 PASS。未推送、未採用；Production 未執行。報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w1-dependency-preflight-implementation.txt。
+
 ## 2026-10-06 G104 W3 release phase timing candidate
 
 SOURCE_ONLY，基線 b405bfdbcc6f0eccd234512629cc7989f20aa4f8。precheck 每個既有 attempt 及 PRECHECK_TOTAL、seal 的 PRECHECK／CONSTRUCT／SEAL_TOTAL 以 monotonic clock 記錄 phase、status、started_at、duration_ms。
