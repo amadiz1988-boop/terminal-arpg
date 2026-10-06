@@ -87,7 +87,36 @@ test('finalized Native predecessor retains sealed retirement and rejects reintro
   row.sha256='e'.repeat(64);assert.throws(run,/RETIREMENT_CHANGED/);row.sha256='a'.repeat(64);
   journal.revision++;assert.throws(run,/RETIREMENT_PREDECESSOR/);journal.revision--;
   receipt.bundle_sha256='f'.repeat(64);assert.throws(run,/RETIREMENT_RECEIPT/);receipt.bundle_sha256=spec.bundle_sha256;
+  contract.rollover.evidence_closure='ACCEPTED_BASELINE_V1';assert.equal(run()[0],row,'accepted baseline keeps the sealed retirement');
+  contract.rollover.evidence_closure=null;assert.equal(run().length,0);contract.rollover.evidence_closure='CURRENT_BASELINE_V1';
   bundle.release.asset_sha='foreign';assert.throws(run,/RETIREMENT_COMPONENT/);
+});
+
+test('asset-adopting finalized successor carries its predecessor sealed retirement',()=>{
+  const retired='public/ro/client/ui/original/login/t_login.jpg',row={relative_path:retired,sha256:'a'.repeat(64)};
+  const mk=(id,bundle,overlays)=>({spec:{transaction_id:id,terminal:'FINALIZED',journal_revision:1,lease_id:'l-'+id,bundle_sha256:id[0].repeat(64),final_receipt_sha256:'c'.repeat(64),web_overlays:[]},
+    bundle,journal:{status:'FINALIZED',revision:1,lease:{lease_id:'l-'+id},final_receipt:{path:id+'/final.json',sha256:'c'.repeat(64)}},
+    receipt:{result:'PROMOTED',transaction_id:id,bundle_sha256:id[0].repeat(64)},overlays});
+  const older=mk('BASE',{producer_binding:{},release:{asset_sha:'asset'},asset_component:{candidate:{sha256:'d'.repeat(64)},previous:{path:'previous.json'}},predecessor:{transaction_id:'ROOT'},files:[]},
+    [{live_amendment:{removed:[{path:retired,predecessor_sha256:'a'.repeat(64)}]}}]);
+  const adopter=mk('ADOPT',{producer_binding:{},release:{asset_sha:'asset'},predecessor:{transaction_id:'BASE'},files:[]},[]);
+  const adopterContract={assets:{git_sha:'asset',manifest_sha256:'d'.repeat(64)},rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:older.spec}};
+  const current={assets:{git_sha:'next',manifest_sha256:'e'.repeat(64)},rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:adopter.spec}};
+  const byId={BASE:older,ADOPT:adopter},m={files:[]};let depthLimited=false;
+  const pick=p=>byId[p.split('/').find(x=>byId[x])||p.split('/')[0]];
+  const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources'],{
+    path,spawnSync,fileURLToPath,...baseline,...material,...identity,fs:{existsSync:()=>false},boundedPath:(root,p)=>root+'/'+p,
+    verifyReference:(_root,r)=>{const x=pick(r.path);return r.path.endsWith('bundle.json')?x.bundle:r.path.endsWith('journal.json')?x.journal:
+      r.path.endsWith('final.json')?x.receipt:{assets:[row]};},
+    restoreKrmSealBinding:b=>b===adopter.bundle?{contract:depthLimited?{...adopterContract,assets:{git_sha:'other'}}:adopterContract}:
+      {contract:{rollover:{predecessor:{web_overlays:older.overlays}}}},
+    predecessorEvidence:()=>({value:{}}),predecessorLease:()=>({}),effectivePredecessor:()=>({chain:{removed:[retired]},files:[]})});
+  assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current)[0],row,'retirement inherited through adopting successor');
+  m.files.push({path:retired});assert.throws(()=>gate.verifyKrmFinalizedRetirementSources(m,'fixture',current),/RETIREMENT_CHANGED/);m.files=[];
+  adopter.bundle.asset_component={candidate:{sha256:'d'.repeat(64)}};
+  assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current).length,0,'asset-changing successor does not inherit');
+  delete adopter.bundle.asset_component;depthLimited=true;
+  assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current).length,0,'adopted component must match its sealed contract');
 });
 
 test('G108 inherited retirement preserves prior metadata and requires exact evidence and current absence',()=>{

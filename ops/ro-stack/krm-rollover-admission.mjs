@@ -181,7 +181,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     }
     if(s.startsWith('sql-')) {
       const i=Number(s.slice(4)),sql=b.sql[i];
-      check(sql.path===KRM.sql[i]?.path && (testMode || sameHash(sql.sha256,KRM.sql[i].git_blob_sha256)),
+      check(sql.path===contract.sql[i]?.path && (testMode || sameHash(sql.sha256,contract.sql[i].git_blob_sha256)),
         'KRM_PREDECESSOR_SQL_IDENTITY_CHANGED');
       if(!r.actual.reused_from)check(r.actual.state==='AFTER' && (testMode || sameHash(r.actual.evidence.sha256,sql.sha256)),
         'KRM_PREDECESSOR_SQL_IDENTITY_CHANGED');

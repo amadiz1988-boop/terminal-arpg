@@ -73,9 +73,9 @@ export function verifyKrmInheritedRetirementSources(m,productionRoot,krm=KRM) {
 }
 // A finalized Native successor already incorporated its sealed Web retirement.
 // Reuse that exact sealed chain when adopting the same asset component.
-export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM) {
+export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,depth=0) {
   const spec=krm.rollover?.predecessor;
-  if(krm.rollover?.evidence_closure!=='CURRENT_BASELINE_V1'||spec?.web_overlays?.length)return [];
+  if(!['CURRENT_BASELINE_V1','ACCEPTED_BASELINE_V1'].includes(krm.rollover?.evidence_closure)||spec?.web_overlays?.length)return [];
   const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id,dir=boundedPath(productionRoot,tx+'/bundle');
   const bundle=verifyReference(productionRoot,{path:tx+'/bundle/bundle.json',sha256:spec.bundle_sha256});
   if(!bundle.producer_binding)return [];
@@ -88,7 +88,12 @@ export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM) {
     receipt.bundle_sha256===spec.bundle_sha256,'KRM_FINALIZED_RETIREMENT_RECEIPT');
   const binding=restoreKrmSealBinding(bundle,dir,verifyReference),prior=binding.contract.rollover?.predecessor;
   const removed=(prior?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]);
-  if(!removed.length)return [];
+  if(!removed.length){
+    // A finalized successor that adopted its asset component unchanged carries
+    // its own predecessor's sealed retirement; verify it with that sealed contract.
+    if(depth>=4||bundle.asset_delta||bundle.asset_component||bundle.release?.asset_sha!==binding.contract.assets?.git_sha)return [];
+    return verifyKrmFinalizedRetirementSources(m,productionRoot,binding.contract,depth+1);
+  }
   check(bundle.release.asset_sha===krm.assets.git_sha&&bundle.asset_component?.candidate?.sha256?.toLowerCase()===krm.assets.manifest_sha256.toLowerCase(),
     'KRM_FINALIZED_RETIREMENT_COMPONENT');
   const p=bundle.predecessor,old=predecessorEvidence(bundle,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;

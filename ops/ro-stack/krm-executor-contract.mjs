@@ -22,11 +22,6 @@ export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
 export const TERMINAL_KEYS = ['final_receipt','closed','lease_released'];
 export function verifiedPredecessorOwner(p,dir,bundle) {
   const exact=G108_HUB_CORRECTION;
-  if(p.transaction_id!==exact.transaction_id){
-    check(!bundle?.producer_binding&&(!bundle||bundle.owner_task_id===historicalKrm.owner),'KRM_PREDECESSOR_OWNER_UNBOUND');
-    return historicalKrm.owner;
-  }
-  check(sameHash(p.bundle_sha256,exact.bundle_sha256),'KRM_PREDECESSOR_OWNER_UNBOUND');
   const base='.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle';
   const load=ref=>{
     if(!p.history)return verifyReference(dir,ref);
@@ -34,13 +29,27 @@ export function verifiedPredecessorOwner(p,dir,bundle) {
     check(rows.length>0&&rows.every(r=>r.path===rows[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
     return verifyReference(dir,rows[0]);
   };
-  const original=load({path:base+'/bundle.json',sha256:p.bundle_sha256});
+  if(p.transaction_id!==exact.transaction_id){
+    // A producer-bound predecessor proves its owner through its own sealed
+    // binding, exactly like the G108 branch below. Legacy bundles keep the
+    // historical owner rule unchanged. Semantic port of canonical 857ed13c.
+    let sealed=bundle;
+    if(!sealed){try{sealed=load({path:base+'/bundle.json',sha256:p.bundle_sha256});}catch{sealed=null;}}
+    if(!sealed?.producer_binding){
+      check(!sealed||sealed.owner_task_id===historicalKrm.owner,'KRM_PREDECESSOR_OWNER_UNBOUND');
+      return historicalKrm.owner;
+    }
+  } else check(sameHash(p.bundle_sha256,exact.bundle_sha256),'KRM_PREDECESSOR_OWNER_UNBOUND');
+  let original;
+  try{original=load({path:base+'/bundle.json',sha256:p.bundle_sha256});}
+  catch(e){if(p.transaction_id===exact.transaction_id)throw e;check(false,'KRM_PREDECESSOR_OWNER_UNBOUND:'+e.message);}
   check(!bundle||equal(bundle,original),'KRM_PREDECESSOR_BUNDLE_CHANGED');
   const binding=restoreKrmSealBinding(original,base,(_root,ref)=>load({...ref,path:base+'/'+ref.path}));
-  check(binding.contract.owner===exact.owner&&binding.release.owner_task_id===exact.owner&&
+  const owner=p.transaction_id===exact.transaction_id?exact.owner:binding.contract.owner;
+  check(binding.contract.owner===owner&&binding.release.owner_task_id===owner&&original.owner_task_id===owner&&
     binding.release.release_id===p.transaction_id&&equal(original.release,{web_sha:binding.release.sources.web.sha,
       native_sha:binding.release.sources.native.sha,asset_sha:binding.release.sources.assets.sha}), 'KRM_PREDECESSOR_OWNER_UNBOUND');
-  return binding.contract.owner;
+  return owner;
 }
 export function predecessorLease(p,dir) {
   if(!p.terminal)return verifyReference(dir,p.lease);

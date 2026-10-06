@@ -1,3 +1,8 @@
+## 2026-10-07 G104 前代驗證改讀前代自身合約
+
+- 依G111紀錄，自身工具同樣有三個卡住下一批的根因：前代owner寫死G108 hub bundle、前代SQL用目前合約比對、退役紀錄只往回一層；另缺canonical 28fb9686的基線路徑退役帶入。語意移植857ed13c與28fb9686，前代一律以自己的sealed binding與合約驗證。
+- 退役測試5 PASS，producer-bound真實前代測試依設計略過；8份回歸與HEAD失敗清單逐項相同。G111未觸碰。
+
 ## 2026-10-07 G104 Acorn缺件以既有執行環境解除
 
 - 依PC指定的既有EXISTING_ACORN_EXECUTION_CONTEXT（%TEMP%\g8l96-existing-deps\node_modules，Acorn 8.18.0），只在單次命令設定NODE_PATH。原anchor解析成功，原本缺依賴的V2 overlay delete／re-add PowerShell案例1 PASS（5.07秒）。
