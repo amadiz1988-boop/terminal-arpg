@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 轉職背景音樂「轉職BGM」
+
+使用者提供 `C:/Users/Administrator/Pictures/ROIMG/轉職BGM.mp3`（1:13.75，320 kbps，SHA256 `56371968…3435`，原檔未改），轉 128 kbps／44.1 kHz 為私人素材 `VALKYRIE_FILM/films/valkyrie-bgm.mp3`（1180359 bytes，SHA256 `b35ca8c0a385d5f57daefd33b7bd7cd3159cf8d81e35a40fb286bcf69b41ed05`），Web 路徑 `/assets/ui-themes/valkyrie/valkyrie-bgm.mp3`。因曲長短會頻繁循環，淡入不寫入檔案，改由 `valkyrie-film.mjs` 在首次實際播放時以程式淡入 2 秒；循環、跟隨 Dashboard 音效設定（0.55 倍）、擋自動播放時首次點擊開始、切背景分頁暫停、離開服務停止釋放；banner 下方液態玻璃喇叭按鈕。Browser：0.6 秒音量 0.039、3.2 秒 0.134（淡入完成）、靜音切換正確、離開服務後移除，無錯誤；`test-job-change-service.mjs` 23 PASS。部署需加入私人素材 manifest。未 push／部署。
+
 ## 2026-10-06 G8L-106 卡片合成背景音樂「五疼遊戲」
 
 使用者提供 `C:/Users/Administrator/Pictures/ROIMG/五疼遊戲.mp3`（11:41，320 kbps，SHA256 `296f46c6…f438`，原檔未改）。以 ffmpeg `afade=t=in:d=4` 加 4 秒淡入並轉 128 kbps／44.1 kHz，產出私人素材 `WUTENG_FILM/films/wuteng-bgm.mp3`（11217649 bytes，SHA256 `de88b1122115df445bed91a5f7fbef8c3e9ff8ad4ccf34cc5c8c31e1aa41d172`），Web 路徑 `/assets/ui-themes/card-alchemist/wuteng-bgm.mp3`。實測首秒均量 −28.6 dB（原曲 −19.3 dB），4 秒後回到原音量。
