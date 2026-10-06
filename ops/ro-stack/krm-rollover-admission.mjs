@@ -5,7 +5,7 @@ import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABL
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment,
-  G108_JOB_WEB,G108_HUB_CORRECTION,g108JobWebAmendment,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
+  G108_JOB_WEB,G108_HUB_CORRECTION,g108JobWebAmendment,verifiedPredecessorOwner,verifyWebAdoptionObservation } from './krm-executor-contract.mjs';
 import {ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline,BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
@@ -174,6 +174,11 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     if(b.predecessor)check(r.fencing_generation===lease.fencing_generation &&
       sameHash(r.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_STAGE_FENCE_INVALID');
     if(!bounded && r.actual.reused_from)verifyAdoption(b,base,s,r.actual);
+    if(s==='web' && r.actual.current_ownership) {
+      const proof=verifyWebAdoptionObservation(b,transactionId,bundleHash,lease,r,
+        ref=>({value:verifyReference(root,ref),file:at(root,ref.path)}));
+      remember(r.actual.current_ownership.proof,proof.web_ownership.value,true);
+    }
     if(s.startsWith('sql-')) {
       const i=Number(s.slice(4)),sql=b.sql[i];
       check(sql.path===KRM.sql[i]?.path && (testMode || sameHash(sql.sha256,KRM.sql[i].git_blob_sha256)),
@@ -400,7 +405,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     ...(terminal?{terminal:terminalRefs}:{}),
     ...(overlays?{web_overlays:overlays}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
-  const webStage=verifyReference(root,j.stages.web),webReceiptSupported=!!(job || !bounded && webStage.actual?.reused_from ||
+  const webStage=verifyReference(root,j.stages.web),webReceiptSupported=!!(job || webStage.actual?.current_ownership || !bounded && webStage.actual?.reused_from ||
     !webStage.actual?.recovery_attempt && webStage.actual?.receipt?.path===tx+'/payload/web/deploy-receipt.json');
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true,
     effective_web:{files:productionFiles,config:hub?.config||b.config,release:{...effectiveRelease,

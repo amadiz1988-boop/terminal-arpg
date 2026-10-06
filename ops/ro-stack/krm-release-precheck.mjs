@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { KRM, krmDigest,assertKrmSealBinding,assertKrmSealExecutor } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { admission, git } from './web-complete-manifest.mjs';
@@ -42,6 +43,17 @@ export function assertKrmToolingDependencies(root,paths) {
   const missing=paths.filter(p=>{ try { return !fs.statSync(path.join(root,p)).isFile(); } catch { return true; } });
   check(missing.length===0,'KRM_TOOLING_DEPENDENCY_MISSING:'+missing.join(','));
   return true;
+}
+
+// Match the parser's own resolution anchor; a runner/caller dependency does not
+// prove that the closure helper used by WEB admission can resolve it.
+export function assertKrmRuntimeParserDependency(root) {
+  const require=createRequire(path.join(root,'ops/ro-stack/manifest-runtime-closure.mjs'));
+  try { return require.resolve('acorn'); }
+  catch(error) {
+    if(error.code!=='MODULE_NOT_FOUND')throw error;
+    throw Error('KRM_TOOLING_DEPENDENCY_MISSING:acorn:MODULE_NOT_FOUND',{cause:error});
+  }
 }
 
 // build is returned by the complete receipt inspector before this source gate.
@@ -112,7 +124,10 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
   check(testMode || equalPath(productionRoot,KRM_PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
   await measureKrmReleasePhase(timings,'TOOLING_DEPENDENCIES',
-    ()=>run('toolingDependencies',()=>assertKrmToolingDependencies(toolingRoot,KRM_PRECHECK_TOOLING_DEPENDENCIES)));
+    ()=>run('toolingDependencies',()=>{
+      assertKrmToolingDependencies(toolingRoot,KRM_PRECHECK_TOOLING_DEPENDENCIES);
+      return assertKrmRuntimeParserDependency(toolingRoot);
+    }));
   const errors = [],attempt = async (label,fn) => {
     try { return await measureKrmReleasePhase(timings,label,fn); } catch(error) { errors.push(label+':'+error.message); return null; }
   };

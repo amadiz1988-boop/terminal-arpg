@@ -15,6 +15,7 @@ import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import * as executorContract from '../krm-executor-contract.mjs';
+import {assertDashboardCurrentIdentity} from '../krm-launch-ownership.mjs';
 
 test('history index keeps exact paths hash casing duplicates and linear reference visits',()=>{
   assert.equal(typeof executorContract.indexPredecessorHistory,'function');
@@ -413,14 +414,31 @@ test('v2 interrupted object sealing cannot publish a success bundle or receipt',
 
 // Third generation over a finalized object-format predecessor whose own nested
 // predecessor evidence exists only as aliases behind predecessor-objects/.
-async function thirdGeneration(t,{bounded=false,adoptWeb=false}={}) {
-  const f=await flatFixture(t);
-  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
-  await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+async function thirdGeneration(t,{bounded=false,adoptWeb=false,withOwnership=false,existing=null,generation=3}={}) {
+  const f=existing||await flatFixture(t);
+  if(withOwnership) {
+    const helper='ops/ro-stack/job-breakaway-launch.ps1',exe=at(f.base,'isolated-node.exe');f.put(f.base,'isolated-node.exe','fixture-node');
+    Object.assign(f.successorBundle,{launch_ownership:'krm-start-ownership-v1',executor_tooling:[{path:helper,sha256:'A'.repeat(64)}]});f.reseal();
+    const factory=f.opts.adapterFactory;f.opts.adapterFactory=ctx=>{const a=factory(ctx),apply=a.applyPayload;
+      return {...a,applyPayload:async phase=>{const result=await apply(phase);if(phase==='web') {
+        const proofFile=at(ctx.txRoot,'payload/web/dashboard-start-ownership.json'),payload=read(at(ctx.root,result.receipt.path)),
+          service={pid:f.runtime.dashboard_pid,started_at:'2026-10-06T00:00:00Z',account:'fixture',executable_path:exe,
+            executable_sha256:hash(exe),parent_pid:8000,in_any_job:false};
+        atomic(proofFile,{schema_version:'krm-start-ownership-v1',role:'dashboard',transaction_id:ctx.transactionId,
+          lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,
+          config_identity_sha256:ctx.bundle.config_identity_sha256,services:{dashboard:service},launcher:{
+            mechanism:'LOCAL_CIM_WIN32_PROCESS_CREATE',helper_sha256:'A'.repeat(64),caller:{account:'fixture'},
+            worker:{pid:7000,account:'fixture',in_any_job:false},child:{pid:8000,account:'fixture',in_any_job:false}}});
+        atomic(at(ctx.root,result.receipt.path),{...payload,job_independence:reference(ctx.root,proofFile),runtime_after:{DashboardPid:service.pid}});
+        result.receipt=reference(ctx.root,at(ctx.root,result.receipt.path));
+      }return result;}};};
+  }
+  if(!existing){assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+    await executeKrm({...f.opts,action:'finalize',...f.acceptance()});}
   const prevOpts={...f.opts},prevTx=at(f.root,'.local/ro-stack/krm-transactions/'+prevOpts.transactionId),
     previous=read(at(prevTx,'bundle/bundle.json')),journal=read(at(prevTx,'journal.json'));
   assert.equal(previous.schema_version,BUNDLE_V2);
-  const nextRoot=at(f.base,'third-generation'),source=at(f.base,'third-source');fs.mkdirSync(nextRoot);fs.mkdirSync(source);
+  const nextRoot=at(f.base,'generation-'+generation),source=at(f.base,'source-'+generation);fs.mkdirSync(nextRoot);fs.mkdirSync(source);
   const configPath=previous.config[0].path,launcher=previous.config[1].path;
   for(const p of [configPath,launcher])f.put(source,p,fs.readFileSync(at(f.root,p)));
   KRM.rollover={...KRM.rollover,...(bounded?{evidence_closure:'ACCEPTED_BASELINE_V1'}:{}),config:{...KRM.rollover.config,mode:'ADOPT',source_sha256:hash(at(source,configPath)),
@@ -457,7 +475,7 @@ async function thirdGeneration(t,{bounded=false,adoptWeb=false}={}) {
   const proof=read(at(prevTx,'bundle/'+previous.preflight.path));
   atomic(at(nextRoot,'preflight.json'),{...proof,...(adoptWeb?{web_adoption:{pass:true,mode:'ADOPT',replay:false}}:{}),predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback});
   next.preflight=reference(nextRoot,at(nextRoot,'preflight.json'));
-  Object.assign(f.opts,{transactionId:'isolated-third-generation',bundleFile:at(nextRoot,'bundle.json')});
+  Object.assign(f.opts,{transactionId:'isolated-generation-'+generation,bundleFile:at(nextRoot,'bundle.json')});
   atomic(f.opts.bundleFile,next);f.opts.bundleSha256=hash(f.opts.bundleFile);
   verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
   const nested=next.predecessor.history.filter(r=>r.original_path.startsWith('.local/ro-stack/krm-transactions/'+prevOpts.transactionId+'/bundle/predecessor-evidence/'));
@@ -532,4 +550,37 @@ test('accepted baseline Web adoption retains Dashboard without replay',async t=>
   assert.equal(f.calls.web,calls);assert.equal(f.runtime.dashboard_pid,pid);
   assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
   assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
+});
+
+test('accepted baseline consecutive Web adoption preserves original start proof and current binding without ancestor reads',async t=>{
+  const started=performance.now();
+  const {f}=await thirdGeneration(t,{bounded:true,adoptWeb:true,withOwnership:true}),calls=f.calls.web,pid=f.runtime.dashboard_pid;
+  await executeKrm({...f.opts,action:'rollover'});
+  const stage=read(at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId+'/stages/web.json'));
+  assert.equal(stage.actual.current_ownership.mode,'ADOPT');
+  assert.notEqual(stage.actual.current_ownership.original_start.transactionId,f.opts.transactionId);
+  const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId),bundle=read(at(tx,'bundle/bundle.json')),
+    j=read(at(tx,'journal.json')),load=ref=>({value:verifyReference(f.root,ref),file:at(f.root,ref.path)}),
+    verify=r=>executorContract.verifyWebAdoptionObservation(bundle,f.opts.transactionId,f.opts.bundleSha256,j.lease,r,load);
+  const direct=verify(stage),expected=direct.web_ownership.value.services.dashboard;
+  assert.equal(assertDashboardCurrentIdentity(direct.web_ownership.value,expected,f.runtime),true);
+  for(const edit of [r=>{r.actual.current_ownership.fencing_generation++;},r=>{r.actual.current_ownership.transaction_id='foreign';},
+    r=>{r.actual.current_ownership.original_start.transactionId='foreign';},r=>{r.actual.current_ownership.original_start.bundle.launch_ownership=null;}]) {
+    const wrong=structuredClone(stage);edit(wrong);assert.throws(()=>verify(wrong),/KRM_(WEB_ADOPTION|START_OWNERSHIP)/);
+  }
+  assert.throws(()=>assertDashboardCurrentIdentity(direct.web_ownership.value,{...expected,started_at:'2026-10-06T00:00:01Z'},f.runtime),
+    /CURRENT_DASHBOARD_IDENTITY/);
+  await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  const fourth=await thirdGeneration(t,{bounded:true,adoptWeb:true,existing:f,generation:4});
+  const original=fs.readFileSync,ancestor=path.resolve(fourth.prevTx,'bundle/predecessor-objects')+path.sep;
+  fs.readFileSync=function(file,...args){if(typeof file==='string'&&path.resolve(file).startsWith(ancestor))throw Error('ANCESTOR_READ_FORBIDDEN');
+    return original.call(this,file,...args);};
+  try {
+    assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+    assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
+    assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
+  }finally{fs.readFileSync=original;}
+  assert.equal(f.calls.web,calls);assert.equal(f.runtime.dashboard_pid,pid);
+  console.log('G104_WEB_ADOPTION_FIXED_FIXTURE '+JSON.stringify({elapsed_ms:performance.now()-started,web_payload_replays:f.calls.web-calls,
+    references:fourth.next.predecessor.history.length,production_admission:false}));
 });

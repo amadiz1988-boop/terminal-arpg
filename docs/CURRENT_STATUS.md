@@ -1,3 +1,11 @@
+## 2026-10-07 G104 連續沿用、缺件早擋與執行成本
+
+- SOURCE CANDIDATE：連續兩次未變更 Web ADOPT 保存原 launch proof 與本代 observation，避免下次退回 APPLY；即時 identity 與 drift 驗證保留。Web／accepted-baseline 直接測試 16 PASS。
+- Acorn 缺件在既有第一個 precheck phase 拒絕，manifest／WEB／BASELINE 尚未開始；5 PASS。依賴仍缺，未重試被拒安裝命令。
+- 原 profiler 接入 executor 實際 apply／verify／prepare／finalize，成功與失敗均計時；執行回歸 2 PASS，既有成本／CLI 6 PASS。隔離流程與 Production 成本分列，詳見 G104 工具文件。
+- 前輪 127 PASS／2 FAIL 保留原結論；歷史 raw pin mismatch 與缺 Acorn 的 PowerShell 案例未宣稱修復。Web-only 缺少正式 accepted-baseline 輸入，維持既有契約。
+- Production 未觸碰，進度管理頁尚待正式採用與 live Browser 驗收。G108 主線獨立；整合採最小語意移植，保留其 SQL／Native 新策略與 W2 dirty。
+
 ## 2026-10-06 G104 自主續作：去除同次重驗、進度介面與失敗成本輸出
 
 - 依使用者授權將獨立工作交智慧體，原 worktree 整合。CLI 成功與失敗皆可透過 `--validation-profile true` 取得同一 profiler 的入口、已包覆階段與失敗成本；預設輸出與退出碼保留。CLI／profile 直接相容驗證 10 PASS / 0 FAIL。

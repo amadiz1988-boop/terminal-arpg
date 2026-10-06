@@ -592,7 +592,7 @@ export function predecessorEvidence(bundle,base,ref) {
   check(p && ref?.path && ref.sha256,'KRM_PREDECESSOR_EVIDENCE_REQUIRED');
   const matches=[p.journal,...p.history].filter(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
   check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
-  return {value:verifyReference(base,matches[0]),ref:matches[0],
+  return {value:verifyReference(base,matches[0]),ref:matches[0],file:resolveEvidenceFile(base,matches[0]),
     ...(isEvidenceContext(base)?{base:predecessorReferenceBase(base,matches[0])}:{})};
 }
 export function predecessorNativeRecovery(bundle,base) {
@@ -646,6 +646,30 @@ export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
 // Opt-in terminal baseline boundary. The admitted contract pins the terminal
 // receipt and source bundle; audit ancestors are not a new admission dependency.
 export const ACCEPTED_BASELINE_CLOSURE='ACCEPTED_BASELINE_V1';
+// Preserve the original launch identity. This is an adoption observation under
+// the current fence, never a claim that the adopting transaction launched it.
+export function webStartContext(bundle,transactionId,bundleHash,lease,runtime,ref,job=false) {
+  return {transactionId,bundleHash,lease:{lease_id:lease.lease_id,fencing_generation:lease.fencing_generation},runtime,reference:ref,
+    ...(job?{g108JobWebCorrection:true}:{}),bundle:{launch_ownership:bundle.launch_ownership,
+      dashboard_ownership:bundle.dashboard_ownership,config_identity_sha256:bundle.config_identity_sha256,release:bundle.release,
+      executor_tooling:bundle.executor_tooling?.filter(r=>r.path==='ops/ro-stack/job-breakaway-launch.ps1'),
+      dashboard_caller_helper:bundle.dashboard_caller_helper,
+      files:bundle.files.filter(r=>r.path==='ops/ro-stack/dashboard-service.ps1')}};
+}
+export function verifyWebAdoptionObservation(bundle,transactionId,bundleHash,lease,stage,load) {
+  const o=stage.actual?.current_ownership;
+  check(o?.schema_version==='krm-web-adoption-observation-v1' && o.mode==='ADOPT' && stage.actual.reused_from &&
+    o.transaction_id===transactionId && sameHash(o.bundle_sha256,bundleHash) && o.lease_id===lease.lease_id &&
+    o.fencing_generation===lease.fencing_generation && sameHash(o.config_identity_sha256,bundle.config_identity_sha256) &&
+    o.proof?.path==='.local/ro-stack/krm-transactions/'+transactionId+'/adoption/web-start-ownership.json' &&
+    Number.isFinite(Date.parse(o.observed_at)),'KRM_WEB_ADOPTION_OBSERVATION_INVALID');
+  const evidence=load(o.proof),start=o.original_start;
+  check(start?.bundle?.launch_ownership==='krm-start-ownership-v1' &&
+    sameHash(start.reference?.sha256,o.proof.sha256),'KRM_WEB_ADOPTION_START_REQUIRED');
+  verifyStartOwnership({root:bundle.production_root,...start},start.reference,'dashboard',start.runtime,
+    {load:()=>evidence.value});
+  return {web_ownership:evidence,web_start:start};
+}
 export function verifyAcceptedBaseline(p,base,old,KRM=historicalKrm) {
   const spec=KRM.rollover?.predecessor;
   check(KRM.rollover?.evidence_closure===ACCEPTED_BASELINE_CLOSURE &&
@@ -688,6 +712,8 @@ function verifyBaselineAdoption(bundle,base,stage,actual,KRM) {
       sameHash(bundle.config_identity_sha256,effective.config_identity_sha256),'KRM_ADOPTED_NATIVE_CHANGED');
   } else if(stage==='web') {
     check(unchangedWebMatches(bundle,effective),'KRM_ADOPTED_WEB_CHANGED');
+    if(!effective.job && r.actual?.current_ownership)return {...r,...verifyWebAdoptionObservation(old,p.transaction_id,
+      p.bundle_sha256,lease,r,ref=>predecessorEvidence(bundle,base,ref))};
     // A direct current ownership proof is necessary for the existing fresh live
     // Dashboard check. An inherited proof without a current binding is rejected.
     const payload=effective.job?.payload || (!r.actual?.reused_from &&
@@ -698,7 +724,8 @@ function verifyBaselineAdoption(bundle,base,stage,actual,KRM) {
     verifyStartOwnership({root:bundle.production_root,bundle:old,transactionId:p.transaction_id,
       bundleHash:p.bundle_sha256,lease,...(effective.job?{g108JobWebCorrection:true}:{})},ref,'dashboard',payload.runtime_after,
       {load:ref=>predecessorEvidence(bundle,base,ref).value});
-    return {...r,web_ownership:predecessorEvidence(bundle,base,ref)};
+    return {...r,web_ownership:predecessorEvidence(bundle,base,ref),
+      web_start:webStartContext(old,p.transaction_id,p.bundle_sha256,lease,payload.runtime_after,ref,!!effective.job)};
   }
   return r;
 }
@@ -729,7 +756,7 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
     check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
     return {value:load(dir,matches[0]),file:resolveEvidenceFile(dir,matches[0]),base:predecessorReferenceBase(dir,matches[0])};
   };
-  let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration,webOwnership;
+  let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration,webOwnership,webStart;
   while(true) {
     verifyAssetPartition(current);
     const p=current.predecessor;
@@ -801,6 +828,7 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
           bundleHash:p.bundle_sha256,lease,g108JobWebCorrection:true},ref,'dashboard',job.payload.runtime_after,
           {load:r=>evidence(current,dir,r).value});
         webOwnership=evidence(current,dir,ref);
+        webStart=webStartContext(oldBundle,p.transaction_id,p.bundle_sha256,lease,job.payload.runtime_after,ref,true);
       }
     } else {
       // A sealed overlay amendment may retire named login backgrounds from the base.
@@ -846,14 +874,15 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
         verifyStartOwnership({root:bundle.production_root,bundle:oldBundle,transactionId:p.transaction_id,
           bundleHash:p.bundle_sha256,lease},payload.job_independence,'dashboard',payload.runtime_after,
           {load:r=>evidence(current,dir,r).value});
-        if(payload.job_independence)webOwnership=evidence(current,dir,payload.job_independence);
+        if(payload.job_independence){webOwnership=evidence(current,dir,payload.job_independence);
+          webStart=webStartContext(oldBundle,p.transaction_id,p.bundle_sha256,lease,payload.runtime_after,payload.job_independence);}
       }
       if(stage==='assets' && oldBundle.asset_delta) {
         check(r.actual.adoption,'KRM_ASSET_DELTA_ADOPTION_REQUIRED');
         current=oldBundle;dir=prior.base;reuse=r.actual.adoption;continue;
       }
     }
-    return stage==='web'?{...first,web_ownership:webOwnership}:first;
+    return stage==='web'?{...first,web_ownership:webOwnership,web_start:webStart}:first;
   }
 }
 // One PC-admitted correction of the accepted G108 NPC input. The original
@@ -1209,6 +1238,9 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
     if(bundle.predecessor)check(r.fencing_generation===receipt.fencing_generation &&
       sameHash(r.config_identity_sha256,receipt.config_identity_sha256),'KRM_TERMINAL_STAGE_FENCE_INVALID');
     check(!!r.actual?.reused_from===adoptsStage(bundle,stage),'KRM_TERMINAL_ADOPTION_MODE_CHANGED');
+    if(stage==='web' && r.actual.current_ownership)verifyWebAdoptionObservation(bundle,receipt.transaction_id,
+      receipt.bundle.sha256,{lease_id:receipt.lease_id,fencing_generation:receipt.fencing_generation},r,
+      ref=>({value:verifyReference(root,ref),file:at(root,ref.path)}));
     if(r.actual.reused_from)verifyAdoption(bundle,bundleRoot,stage,r.actual,KRM);
     else if(stage.startsWith('sql-')) {
       check(r.actual.state==='AFTER' && (bundle.test_mode ||

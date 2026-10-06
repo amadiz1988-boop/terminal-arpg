@@ -2,6 +2,14 @@
 
 ## 通用部署工具的開發目的與取捨（2026-10-06 使用者明示）
 
+### 目前工作線的具體交付條件
+
+- 可由 published exact checkpoint 重建本輪 patch，逐項列出整合檔案與必要依賴；保留原 W2 dirty，不以本機修改代表已發布來源。
+- 直接驗證同次重驗去除、連續未變 Web 的合法沿用、失敗／來源不符拒絕、CLI 成本輸出與真實進度顯示。沒有既有授權契約的路徑明列限制，不靜默新增 release schema。
+- 以既有小型隔離 fixture 量測可執行的完整流程及失敗成本，清楚區分 setup、seal、apply、health、finalize；缺少的階段維持未量測。結果只證明隔離程式路徑，正式 SQL／停機時間與全程效益需 Production 證據。
+- Acorn 缺件與歷史 raw pin fixture 限制分列；先前遭拒命令不改包裝重試。G104 持續完成其餘合法獨立步驟，不以該環境缺口作為整條工作線待命理由。
+- 最終集中交付直接測試、已知限制、來源 checkpoint 與最小語意移植清單，G108 主線獨立推進。
+
 目標：以本批必要的最少工作，選擇可驗收、可回復且總成本最低的部署路徑。工具服務於發布；封存、證明、派工與報告皆須有本批用途。下列方向優先於本文件較舊的工作順序及階段待命敘述；正式來源、權限、資料保存與唯一部署 owner 規則沿用。
 
 - 必要工作集合＝已接受目前基線＋本批差異＋直接相依＋必要回復＋即時權限與狀態。祖先歷史供稽核，不自動遞迴納入發布。
@@ -23,6 +31,15 @@
 SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包前驗來源內容；construct 寫入前的再核對保留以偵測途中變動。此項 NO_FIX，避免重複新增檢查。本候選不覆蓋 G108 已整合的 `krmSqlSourceSha` 來源策略。
 
 同次驗證去重：正常 V2 的 release binding、動態 owner 與 state fence 檢查，由 `context`／`begin`／`rolloverBegin` 原有完整 `verifyBundle` 完成後立即同步執行，位於 lock、await 及寫入前；取消 executor 入口先完整開包一次的重工。特殊 abort／failed closure／cancel 入口及 staging 後 fresh 檢查保留。未加入快取、可外部注入的 opened bundle 或跨操作驗證重用。直接 V2 fixture 外部 preflight 讀取由 3 次降至 2 次（一回驗證＋一回複製來源 hash）；這個次數不代表完整部署速度提升比例。
+
+### 2026-10-07 直接路徑修正與整合界線
+
+- 連續 Web ADOPT：保存已驗證的原始 start proof bytes，另以本代 transaction／bundle／lease／fence／config 綁定 ADOPT observation。下一代只讀目前證據，沿用時仍驗即時 Dashboard identity。缺少合法 proof 的舊收據繼續 APPLY，不回填或改寫歷史。16 項直接回歸通過，含連續兩次 ADOPT、來源／fence／收據錯誤與 live drift 拒絕；隔離 fixture 36 refs、零 Web payload replay。完整 fixture 測試約 13.65 秒，包含建立、seal、apply、health、finalize；seal 單獨耗時未量測，不能當 Production 成效。
+- 缺件提前拒絕：既有 TOOLING_DEPENDENCIES 從 manifest-runtime-closure.mjs 的實際解析位置確認 Acorn 可解析。缺件時在 manifest、WEB／BASELINE 與輸出前回傳 KRM_TOOLING_DEPENDENCY_MISSING。5 項純記憶體測試通過；真實缺件 probe 在 PRECHECK_TOTAL 1.464ms 失敗。此檢查不取代 runner 既有依賴 hash 准入，也不安裝套件。
+- 執行成本：沿用 --validation-profile true，新增 prepare、apply:sql-*／config／native／assets／web、verify:*、finalize 的成功與失敗記錄。預設不增加 profiler 工作。CLI 錯誤保留既有 precheck／seal phase timings。2 項隔離執行回歸通過，6 項既有成本／CLI 回歸通過。已建 fixture 的 apply→health→finalize 實測 454.3573ms，模擬 Native 失敗流程 228.4897ms；不含真實 SQL／停機／服務啟動，不與其他 fixture 相加。
+- 整合最小集合：contract 的 Web proof context／validator、admission 的目前 proof 收集、executor 的 ADOPT materialization 與成本量測、precheck 的 dependency resolve、三份直接測試。保留 G108 的 krmSqlSourceSha、Native ADOPT 與現有 release pins，逐段語意移植，不整支覆蓋。
+- NO_FIX：Web-only 現有 releaseData／cutover 沒有 hash-bound accepted-baseline 輸入，--seal-contract 僅適用 NATIVE_SUCCESSOR；本輪保留舊路徑，不能靠 closure flag 跳過證據。歷史 raw pin mismatch 保留；缺 Acorn 的 PowerShell 路徑仍未通過，先前遭拒安裝命令未重試。此兩項不能宣稱全套綠燈。
+- 交付層級：source candidate 與隔離測試；正式部署、管理頁 live Browser、真實分段／總成本仍待 G108 原 owner 的合法流程驗證。本輪不取得其 lease、不變更 Production。
 
 查閱日期：2026-10-02，Asia/Taipei。
 PC_RESUME_AUTH：ef4710a1-53e9-472f-adac-9c6539fb64a4。

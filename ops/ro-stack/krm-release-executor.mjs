@@ -10,7 +10,7 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,verifyWebAdoptionObservation,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle } from './krm-executor-contract.mjs';
@@ -300,6 +300,10 @@ async function observe(ctx,a,s) {
   return {files:actualFiles(ctx.root,phaseRows(ctx.bundle,s)),runtime:await a.snapshot()};
 }
 async function verifyCompleted(ctx,a,s,r) {
+  const run=()=>verifyCompletedMeasured(ctx,a,s,r);
+  return ctx.validationProfile?ctx.validationProfile.measure('verify:'+s,run):run();
+}
+async function verifyCompletedMeasured(ctx,a,s,r) {
   verifyStageIdentity(ctx,s,r);
   if(s==='web' && r.actual?.recovery_attempt){
     check(equal(r.actual.recovery_attempt,reference(ctx.root,webAttemptFile(ctx))),'KRM_WEB_RECOVERY_REFERENCE_CHANGED');
@@ -343,7 +347,12 @@ async function verifyCompleted(ctx,a,s,r) {
     assertFiles(ctx.root,job?phaseRows({...ctx.bundle,files:job.files},s):phaseRows(ctx.bundle,s));
     if(!r.actual.reused_from)verifyPayloadReceipt(ctx,s,verifyReference(ctx.root,r.actual.receipt));
     const runtime=await a.snapshot();assertRuntime(runtime);
-    if(s==='web' && inherited && !ctx.testMode) {
+    if(s==='web' && r.actual.current_ownership) {
+      const direct=verifyWebAdoptionObservation(ctx.bundle,ctx.transactionId,ctx.bundleHash,ctx.lease,r,
+        ref=>({value:verifyReference(ctx.root,ref),file:at(ctx.root,ref.path)}));
+      if(!ctx.testMode)verifyLiveDashboardOwnership(ctx,reference(ctx.root,direct.web_ownership.file),runtime);
+    }
+    if(s==='web' && inherited && !r.actual.current_ownership && !ctx.testMode) {
       check(inherited.web_ownership,'KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
       verifyLiveDashboardOwnership(ctx,reference(ctx.root,inherited.web_ownership.file),runtime);
     }
@@ -1012,7 +1021,7 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
 
 export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
-  failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256}={}) {
+  failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256,validationProfile}={}) {
   check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory,'KRM_INJECTION_TEST_ONLY');
   let v2ReleaseData=null,KRM=historicalKrm;
   let onVerified=null;
@@ -1060,6 +1069,9 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     check((bundleFile && bundleSha256)||exists(at(txRoot,'initialization.json')),'KRM_ADMITTED_BUNDLE_REQUIRED');
     ctx=await begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable,v2ReleaseData,onVerified},adapterFactory);}
   if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');
+  ctx.validationProfile=validationProfile;
+  const measure=(operation,fn)=>validationProfile?validationProfile.measure(operation,fn):fn();
+  const measureSync=(operation,fn)=>validationProfile?validationProfile.measureSync(operation,fn):fn();
   const release=lock(ctx);let stage='prepare';
   try {
     const terminal=at(ctx.txRoot,'closed.json');
@@ -1106,9 +1118,9 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     if(action==='recover-web' || action==='resume' && exists(webAttemptFile(ctx)) && !exists(stagePath(ctx,'web'))) {
       stage='web-recovery';return await recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable});
     }
-    await prepare(ctx,a);
+    await measure('prepare',()=>prepare(ctx,a));
     if(action==='finalize' || exists(at(ctx.txRoot,'final-receipt.json')))
-      return await finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable});
+      return await measure('finalize',()=>finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}));
     ctx.assertOwned();verifyRollback(ctx);
     for(const s of stagesFor(ctx.bundle)) {
       stage=s;ctx.assertOwned();
@@ -1124,7 +1136,21 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         check(!exists(intentPath(ctx,s)),'KRM_ADOPTION_INTENT_CONFLICT');
         const r=bind(ctx,{stage:s,result:'COMPLETE',actual:adoption(ctx,s),
           recovery_decision:'ADOPT_VERIFIED_COMPLETE_NO_REPLAY',completed_at:now()});
-        await verifyCompleted(ctx,a,s,r);ctx.assertOwned();writeNew(receiptFile,r);
+        await verifyCompleted(ctx,a,s,r);ctx.assertOwned();
+        if(s==='web') {
+          const inherited=verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual,ctx.contract||historicalKrm);
+          if(inherited.web_start?.bundle.launch_ownership==='krm-start-ownership-v1' && inherited.web_ownership) {
+            const file=at(ctx.txRoot,'adoption/web-start-ownership.json');
+            copyVerified(inherited.web_ownership.file,file,hash(inherited.web_ownership.file));
+            r.actual.current_ownership={schema_version:'krm-web-adoption-observation-v1',mode:'ADOPT',
+              transaction_id:ctx.transactionId,bundle_sha256:ctx.bundleHash,lease_id:ctx.lease.lease_id,
+              fencing_generation:ctx.lease.fencing_generation,config_identity_sha256:ctx.bundle.config_identity_sha256,
+              observed_at:now(),original_start:inherited.web_start,proof:reference(ctx.root,file)};
+            verifyWebAdoptionObservation(ctx.bundle,ctx.transactionId,ctx.bundleHash,ctx.lease,r,
+              ref=>({value:verifyReference(ctx.root,ref),file:at(ctx.root,ref.path)}));
+          }
+        }
+        ctx.assertOwned();writeNew(receiptFile,r);
         if(afterDurable)await afterDurable('receipt:'+s,ctx);
         save(ctx,{...j,stages:{...j.stages,[s]:reference(ctx.root,receiptFile)}});
         if(afterDurable)await afterDurable('stage:'+s,ctx);
@@ -1194,16 +1220,16 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       if(afterDurable)await afterDurable('intent:'+s,ctx);
       ctx.assertOwned();let actual;
       if(s.startsWith('sql-')) {
-        const applied=await a.applySql(Number(s.slice(4)));actual=await a.inspectSql(Number(s.slice(4)));
+        const applied=await measure('apply:'+s,()=>a.applySql(Number(s.slice(4))));actual=await a.inspectSql(Number(s.slice(4)));
         actual={...actual,before:expected,rollback:KRM.rollback.sql,automatic_destructive_sql:false,
           ...(Number(s.slice(4))>=3?{additive_sql_retention:krmAdditiveSqlRetention(ctx.contract||historicalKrm,Number(s.slice(4)))}:{}),
           ...(applied?.sha256?{path:applied.path,sha256:applied.sha256}:{})};
         check(actual.state==='AFTER','KRM_SQL_POSTCONDITION_FAILED');
-      } else if(s==='config')actual=await applyRolloverConfig(ctx,afterDurable);
-      else if(s==='native') {if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);actual=await a.applyNative();}
+      } else if(s==='config')actual=await measure('apply:config',()=>applyRolloverConfig(ctx,afterDurable));
+      else if(s==='native') {if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);actual=await measure('apply:native',()=>a.applyNative());}
       else {
         if(s==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,s,adoption(ctx,s));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
-        actual=a.applyPayload?await a.applyPayload(s):runPayload(ctx,s);
+        actual=a.applyPayload?await measure('apply:'+s,()=>a.applyPayload(s)):measureSync('apply:'+s,()=>runPayload(ctx,s));
         if(s==='assets' && ctx.bundle.asset_delta)actual.adoption=adoption(ctx,s);
       }
       const r=bind(ctx,{stage:s,result:'COMPLETE',expected,actual,
@@ -1437,7 +1463,8 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 
 async function main(validationProfile) {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
-  const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true',profileRequested:args['validation-profile']==='true',validationProfile};
+  const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true',profileRequested:args['validation-profile']==='true',
+    validationProfile:args['validation-profile']==='true'?validationProfile:undefined};
   if(args.action==='v2-materialize'){
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const binding=loadKrmSealBinding({contractFile:args['seal-contract'],contractSha256:args['seal-contract-sha256'],
@@ -1579,5 +1606,7 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
   const attach=result=>requested?{...result,validation_profile:profile.report()}:result;
   (requested?profile.measure('executor_total',run):run())
     .then(r=>console.log(JSON.stringify(attach(r))))
-    .catch(e=>{console.log(JSON.stringify(attach({result:'STOP_RECOVER',error:e.message})));process.exitCode=1;});
+    .catch(e=>{console.log(JSON.stringify(attach({result:'STOP_RECOVER',error:e.message,
+      ...(requested&&e.phase_timings?{phase_timings:e.phase_timings}:{}),
+      ...(requested&&e.seal_phase_timings?{seal_phase_timings:e.seal_phase_timings}:{})})));process.exitCode=1;});
 }
