@@ -189,7 +189,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
       const payload=verifyReference(root,r.actual.receipt);remember(r.actual.receipt,payload,true);
       if(bounded && payload.job_independence){
         const ownership=verifyReference(root,payload.job_independence);remember(payload.job_independence,ownership,true);
-        if(ownership.dashboard_state)remember(ownership.dashboard_state,verifyReference(root,ownership.dashboard_state),true);
+        // dashboard_state is the live mutable Dashboard file; executors check it fresh.
       }
       const rows=phaseRows(b,s);
       check(payload.result==='COMPLETE' && payload.phase===s && payload.transaction_id===transactionId &&

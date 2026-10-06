@@ -380,7 +380,10 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
     contract.rollover.assets={previous:reference(f.base,at(f.base,'private-previous.json')),candidate:reference(f.base,at(f.base,'private-candidate.json'))};
     for(const r of Object.values(contract.rollover.assets))r.path=at(f.base,r.path);
   }
-  const receipt=reference(f.root,at(oldTx,'final-receipt.json')),history=inspectAppliedRolloverHistory(f.root,oldBundle,oldJournal,oldJournal.lease,f.opts.bundleSha256,f.opts.transactionId,{testMode:true,objectFormat:true,evidenceClosure});
+  const receipt=reference(f.root,at(oldTx,'final-receipt.json'));
+  contract.rollover.predecessor={transaction_id:f.opts.transactionId,bundle_sha256:f.opts.bundleSha256,journal_sha256:hash(at(oldTx,'journal.json')),journal_revision:oldJournal.revision,release:oldBundle.release,terminal:'FINALIZED',final_receipt_sha256:receipt.sha256,web_overlays:[]};
+  if(evidenceClosure)contract.rollover.evidence_closure=evidenceClosure;
+  const history=inspectAppliedRolloverHistory(f.root,oldBundle,oldJournal,oldJournal.lease,f.opts.bundleSha256,f.opts.transactionId,{testMode:true,objectFormat:true,evidenceClosure,contract});
   const predecessor={transaction_id:f.opts.transactionId,bundle_sha256:f.opts.bundleSha256,journal:reference(f.root,at(oldTx,'journal.json')),lease:null,pending:null,state:reference(f.root,at(f.root,STATE)),history:[reference(f.root,at(oldTx,'bundle/bundle.json')),...history],terminal:{final_receipt:receipt,closed:reference(f.root,at(oldTx,'closed.json')),lease_released:reference(f.root,at(oldTx,'lease-released.json'))}};
   if(evidenceClosure){contract.rollover.evidence_closure=evidenceClosure;predecessor.evidence_closure=evidenceClosure;}
   contract.rollover.predecessor={transaction_id:predecessor.transaction_id,bundle_sha256:predecessor.bundle_sha256,journal_sha256:predecessor.journal.sha256,journal_revision:oldJournal.revision,release:oldBundle.release,terminal:'FINALIZED',final_receipt_sha256:receipt.sha256,web_overlays:[]};
@@ -423,6 +426,16 @@ test('current sealed producer reaches true V2 verification admission and owned a
   assert.equal(owned.lease.owner_task_id,f.release.owner_task_id);assert.equal(owned.lease.fencing_generation,1);assert.equal(owned.contract.native.accepted_source_sha,f.release.sources.native.sha);
   const staged=verifyBundle(at(owned.txRoot,'bundle/bundle.json'),f.sealed.sha256,f.root,true);assert.equal(staged.contract.owner,f.release.owner_task_id);assert.equal(staged.bundle.native.length,6);assert.deepEqual(staged.binding.release, f.options.binding.release);
   assert.equal(staged.bundle.predecessor.evidence_closure,'CURRENT_BASELINE_V1');
+});
+test('accepted baseline producer seals the current closure and reaches owned rollover handoff',async t=>{
+  const {executeKrm}=await import('../krm-release-executor.mjs');
+  const f=await consumerFixture(t,{evidenceClosure:'ACCEPTED_BASELINE_V1'});
+  const p=f.opened.bundle.predecessor;assert.equal(p.evidence_closure,'ACCEPTED_BASELINE_V1');
+  assert.ok(!p.history.some(r=>r.original_path.includes('/bundle/predecessor-evidence/')),'no inherited audit aliases');
+  let owned;await assert.rejects(executeKrm({...f.apply,action:'rollover',afterDurable:async(point,ctx)=>{if(point==='rollover:bundle'){owned=ctx;throw Error('OFFLINE_HANDOFF_STOP');}}}),/OFFLINE_HANDOFF_STOP/);
+  assert.equal(owned.lease.owner_task_id,f.release.owner_task_id);
+  const staged=verifyBundle(at(owned.txRoot,'bundle/bundle.json'),f.sealed.sha256,f.root,true);
+  assert.equal(staged.bundle.predecessor.evidence_closure,'ACCEPTED_BASELINE_V1');
 });
 test('current V2 consumer rejects altered sealed binding and final release identity',async t=>{
   const {assertBundleRelease}=await import('../krm-v2-authority.mjs');const f=await consumerFixture(t);

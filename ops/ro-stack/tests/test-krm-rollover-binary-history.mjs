@@ -504,6 +504,7 @@ test('accepted baseline ignores unavailable audit objects and unrelated history 
     {testMode:true,objectFormat:true,evidenceClosure:'ACCEPTED_BASELINE_V1',...options});
   assert.throws(()=>collect({contract:{...KRM,rollover:{...KRM.rollover,evidence_closure:null}}}),/KRM_ACCEPTED_BASELINE_NOT_BOUND/);
   const expected=collect(),originalRead=fs.readFileSync;let auditReads=0;
+  assert.ok(!expected.some(r=>/(^|\/)\.local\/ro-stack\/dashboard\/state\.json$/.test(r.path)),'live Dashboard state is never sealed as baseline history');
   const auditRoot=path.resolve(prevTx,'bundle/predecessor-objects')+path.sep;
   fs.readFileSync=function(file,...args){if(typeof file==='string'&&path.resolve(file).startsWith(auditRoot)){
     auditReads++;throw Error('AUDIT_ANCESTOR_MUST_NOT_BE_READ');}return originalRead.call(this,file,...args);};
