@@ -1,5 +1,13 @@
 # 目前狀態
 
+## 2026-10-06 G104 pre-seal predecessor identity candidate
+
+SOURCE_ONLY，基線 b725fe1324600d042c47eb24c02356dbe802346c，獨立 branch codex/g104-preseal-identity-20261006。
+前置檢查沿用已驗證的 effective predecessor rows 計算摘要，與最後 authority 共用投影；摘要缺失或不符時在 SQL/config 準備與 construct 前拒絕，列 expected/actual。
+保留原始 baseline 錯誤、b725 inventory 大小寫比較、最終 bytes/current-state 驗證；歷史讀取次數不增加。
+直接及受影響 isolated 測試合計 10 PASS；原缺陷 3 red 已保存。Production、108 active executor 與 shared root 未變更。
+本候選未推送、未部署；實際節省時間 NOT MEASURED。完整報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/preseal-identity-implementation.txt。
+
 ## 2026-10-02 G8L-104 Post-G95 accelerator candidate
 
 G95 已 FINALIZED rev3／fence17，final ACK 167e07da-7064-4110-8b68-adc045a13a9e。

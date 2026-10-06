@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {KRM,krmDigest} from '../krm-release-identity.mjs';
-import {prepareRolloverConfig,inspectRolloverPredecessor,verifyPredecessorRollback} from '../krm-rollover-admission.mjs';
+import {prepareRolloverConfig,inspectRolloverPredecessor,verifyPredecessorRollback,effectivePredecessorInventoryHash} from '../krm-rollover-admission.mjs';
+import {dataHash} from '../krm-release-data.mjs';
 import {writeNew,at,reference,STATE} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealPredecessorObjects} from '../krm-release-bundle.mjs';
@@ -30,6 +31,18 @@ function fixture() {
   const manifest={files:[{path:c.launcher_path,source_class:'GIT_SOURCE',sha256:c.launcher_sha256,production_preimage_sha256:pre}]};
   return {root,source,before,after,manifest,put,close:()=>{KRM.rollover=old;fs.rmSync(root,{recursive:true,force:true});}};
 }
+test('effective predecessor inventory retains final projection and ignores metadata/order only',()=>{
+  const a={path:'a.js',sha256:'a'.repeat(64),source_class:'GIT_SOURCE'},
+    z={path:'z.png',sha256:'b'.repeat(64),source_class:'PRIVATE_ASSET_RELEASE'};
+  const expected=dataHash([a,z]);
+  assert.equal(effectivePredecessorInventoryHash([{...z,size:27,source:'sealed/z'},a]),expected);
+  assert.notEqual(effectivePredecessorInventoryHash([a]),expected);
+  assert.notEqual(effectivePredecessorInventoryHash([a,{...z,sha256:'c'.repeat(64)}]),expected);
+  assert.notEqual(effectivePredecessorInventoryHash([a,{...z,source_class:'GIT_SOURCE'}]),expected);
+  // Aggregate inventory digest preserves existing serialized hash case.
+  assert.notEqual(effectivePredecessorInventoryHash([{...a,sha256:a.sha256.toUpperCase()},z]),expected);
+});
+
 test('pre-Native config keeps BOM CRLF and unrelated Production overrides byte exact',()=>{
   const f=fixture();try {
     const x=prepareRolloverConfig(f.root,f.source,f.manifest);
@@ -104,6 +117,7 @@ test('predecessor admission requires bound COMPLETE history and refuses asset or
     const result=inspectRolloverPredecessor(f.root,manifest);
     assert.equal(result.predecessor.transaction_id,s.transaction_id);
     assert.equal(result.productionHashesMatch,true);
+    assert.equal(result.effective_inventory_sha256,dataHash([row]));
     manifest.files[0].sha256='a'.repeat(64);
     assert.throws(()=>inspectRolloverPredecessor(f.root,manifest),/ASSET_IDENTITY_CHANGED/);
     manifest.files[0].sha256=byte;

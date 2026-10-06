@@ -86,10 +86,16 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
   const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
   const web = await attempt('WEB',()=>run('web',()=>admission(manifestPath,productionRoot,{contract:KRM})));
   const baseline = await attempt('BASELINE',()=>run('baseline',()=>rollover?inspectRolloverPredecessor(productionRoot,manifest,KRM):inspectKrmBaseline(productionRoot,manifest)));
-  if(binding){const p=binding.release.predecessor,s=baseline?.state;
+  if(binding){
+    check(baseline,errors.find(e=>e.startsWith('BASELINE:'))||'KRM_SEAL_BINDING_PREDECESSOR_UNAVAILABLE');
+    const p=binding.release.predecessor,s=baseline.state;
     check(s && s.current_deploy_id===p.product.deploy_id && s.fencing_generation===p.transaction.fence &&
       s.current_native_git_sha===p.product.native_sha && s.current_asset_git_sha===p.product.asset_sha &&
-      sameHash(s.last_deploy_receipt_sha256,p.product.receipt_sha256),'KRM_SEAL_BINDING_PREDECESSOR_STATE_CHANGED');}
+      sameHash(s.last_deploy_receipt_sha256,p.product.receipt_sha256),'KRM_SEAL_BINDING_PREDECESSOR_STATE_CHANGED');
+    check(!rollover || baseline.effective_inventory_sha256===p.product.inventory_sha256,
+      'KRM_SEAL_BINDING_PREDECESSOR_INVENTORY_CHANGED:'+JSON.stringify({
+        expected:p.product.inventory_sha256,actual:baseline.effective_inventory_sha256??null}));
+  }
   const config=rollover?await attempt('CONFIG',()=>prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest,baseline,KRM)):null;
   const assetComponent=baseline?.assetDelta?await attempt('ASSET_COMPONENT',()=>{
     const refs=KRM.rollover.assets;

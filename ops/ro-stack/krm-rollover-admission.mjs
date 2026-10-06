@@ -10,9 +10,16 @@ import {BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} fr
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
+import {dataHash} from './krm-release-data.mjs';
 
 const historicalKrm=KRM;
 export const CURRENT_BASELINE_CLOSURE='CURRENT_BASELINE_V1';
+// Preserve the final authority's existing projection and byte representation.
+// Callers supply verified effective Web/asset rows, not the release's full inventory.
+export function effectivePredecessorInventoryHash(files) {
+  return dataHash(files.map(({path,sha256,source_class})=>({path,sha256,source_class}))
+    .sort((a,b)=>a.path.localeCompare(b.path)));
+}
 export function krmRetirementRows(manifest,previous) {
   const removed=manifest.removed_files||[],next=new Set(manifest.files.map(r=>r.path.toLowerCase()));
   check(new Set(removed.map(r=>r.path.toLowerCase())).size===removed.length,'KRM_REMOVAL_DUPLICATE');
@@ -383,6 +390,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     ...(overlays?{web_overlays:overlays}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true,
+    effective_inventory_sha256:effectivePredecessorInventoryHash(productionFiles),
     ...(hub?{config_amendment:hub.reference,effective_config:hub.config,effective_config_identity:hub.identity}: {})};
 }
 

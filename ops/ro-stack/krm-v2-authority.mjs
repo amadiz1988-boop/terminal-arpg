@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
 import {validateRebootAuthorization} from './krm-post-reboot-reconciliation.mjs';
 import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor16-recovery.mjs';
+import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
 
 export const TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
 export const AUTHORITY_REF='refs/heads/codex/canonical-deployment-authority-v2';
@@ -172,7 +173,7 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
   const state=verifyReference(bundleRoot,p.state),journal=verifyReference(bundleRoot,p.journal),product=d.predecessor.product,transaction=d.predecessor.transaction;
   requireFact(product.receipt_sha256===receiptRef.sha256&&product.fence===(receipt.fencing_generation??0)&&
     product.native_sha===old.release.native_sha&&product.asset_sha===old.release.asset_sha&&
-    product.inventory_sha256===dataHash(effective.files.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path))),
+    product.inventory_sha256===effectivePredecessorInventoryHash(effective.files),
     'BUNDLE_PRODUCT_PREDECESSOR_IDENTITY');
   const failed=state.last_failed_transaction_closure;
   requireFact(transaction.fence===state.fencing_generation&&
