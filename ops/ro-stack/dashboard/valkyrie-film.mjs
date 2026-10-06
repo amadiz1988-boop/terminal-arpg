@@ -6,8 +6,10 @@
 // Presentation only: never reads or changes job change state.
 import {create} from './krm-frozen-shared.mjs';
 const ROOT = '/assets/ui-themes/valkyrie/';
+// Four Symbols plus Qilin; each carries its own accent for the glass window and banner.
 export const VALKYRIE_FILMS = Object.freeze([
-  {id: 'v1', label: '聖白騎士'}, {id: 'v2', label: '白羽'}, {id: 'v3', label: '金冠'}, {id: 'v4', label: '蒼龍'}, {id: 'v5', label: '角盔劍姬'},
+  {id: 'v1', label: '青龍', accent: '46 160 130'}, {id: 'v2', label: '白虎', accent: '84 104 140'},
+  {id: 'v3', label: '朱雀', accent: '205 70 50'}, {id: 'v4', label: '玄武', accent: '40 95 85'}, {id: 'v5', label: '麒麟', accent: '200 150 40'},
 ].map(f => Object.freeze({...f, src: ROOT + 'valkyrie-' + f.id + '.mp4', poster: ROOT + 'valkyrie-' + f.id + '-poster.jpg'})));
 export const VALKYRIE_TIMING = Object.freeze({loopEnd: 4.92, shockAt: 5.0, hitAt: 5.18, shockEnd: 7.35});
 const LAST_KEY = 'valkyrie-film-last';
@@ -31,6 +33,7 @@ export function valkyrieStage(scene, {pick = pickValkyrie()} = {}) {
   banner.append(create('span', 'valkyrie-role', '轉職導師'), create('strong', 'valkyrie-name', '女武神'), create('span', 'valkyrie-style', pick.label));
   scene.prepend(video, banner); scene.classList.add('valkyrie-scene'); scene.dataset.valkyrie = pick.id;
   scene.style.setProperty('--valkyrie-poster', 'url("' + pick.poster + '")');
+  scene.style.setProperty('--valkyrie-accent', pick.accent);
   let mode = 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now();
   const quake = () => {
     if (reducedMotion()) return;
