@@ -1,3 +1,9 @@
+## 2026-10-07 G104 同一部署內Native gate驗證重用候選
+
+- PC核准後實作：executor完整驗證封存後，在Native stop／start前寫入綁定bundle、lease、fence、journal、工具身分的不可變receipt；gate吻合時略過整份封存與前代歷史重算，但仍重算staged Native payload，lease、rollback與Production Native bytes照驗。不符退回完整驗證，竄改拒絕。
+- 直接測試1項涵蓋重用、9種退回、竄改、payload與lease拒絕；9份回歸與HEAD失敗清單逐項相同（21項既有、多為Acorn）。fixture太小無法呈現效益，正式省時未量測。
+- launcher手寫檢查兩件事故合併同根因；工具自身索引判定逐欄比對，NO_FIX。Production與108未觸碰。
+
 ## 2026-10-07 G104 Native gate上限依實測驗證耗時
 
 - 依G108_NATIVE_GATE_TIMEOUT事故，自身工具同型：唯讀native-gate固定300秒、外層600秒，只對單一G108交易寫死例外，而gate會重驗整份封存。改為量測同一程序的完整封存驗證耗時，gate上限取實測×2＋60秒（300秒至60分鐘）並只傳給stop／start，外層同步加300秒；只延長、不縮短既有pin。

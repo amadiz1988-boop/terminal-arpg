@@ -297,6 +297,20 @@ export function verifySealedExecutorTooling(b,{head,clean,hashFile,adoption}={})
     sameHash(hashFile(b.dashboard_caller_helper.path),b.dashboard_caller_helper.sha256),
     'KRM_DASHBOARD_CALLER_HELPER_CHANGED');
 }
+// Readonly Native gate reuse only. The caller first matches an immutable receipt
+// written by the same lease right after a complete verifyBundle. This reopens the
+// bound metadata and re-hashes the staged Native payload that is promoted.
+export function openVerifiedBundle(file,sha256,root,testMode=false) {
+  check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
+  const b=read(file),dir=path.dirname(file);
+  const binding=b.producer_binding?restoreKrmSealBinding(b,dir,verifyReference):undefined;
+  const KRM=binding?assertKrmSealBinding(binding,{...binding.inputs,rollover:true}):historicalKrm;
+  check(b.owner_task_id===KRM.owner && b.test_mode===testMode &&
+    path.resolve(b.production_root).toLowerCase()===path.resolve(root).toLowerCase(),'KRM_BUNDLE_CONTRACT_INVALID');
+  const m=verifyReference(dir,b.manifest),state=verifyReference(dir,b.baseline);
+  for(const r of b.native)check(sameHash(hash(at(dir,r.source)),r.sha256),'KRM_STAGED_BYTES_CHANGED');
+  return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(binding?{binding,contract:KRM}:{})};
+}
 export function verifyBundle(file,sha256,root,testMode=false,binding,{precheckRelease}={}) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
   const b=read(file),dir=path.dirname(file);

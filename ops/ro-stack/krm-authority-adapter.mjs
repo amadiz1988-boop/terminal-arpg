@@ -407,7 +407,7 @@ async function factory(input,injection) {
     const latest=await snapshot();nativeHealthy(latest,root);dependenciesUnchanged(before,latest);
     need(names.every(n=>latest.pids[n]===before.pids[n] && latest.processes[n].started_at===before.processes[n].started_at),
       'KRM_NATIVE_PRESTOP_IDENTITY_CHANGED');
-    checkNativeBytes('preimage_sha256');owned();await runtime('stop');
+    checkNativeBytes('preimage_sha256');ctx.recordBundleVerification?.();owned();await runtime('stop');
     const stopped=await snapshot();
     need(names.every(n=>stopped.counts?.[n]===0 && !stopped.pids?.[n] && !stopped.processes?.[n]),'KRM_NATIVE_NOT_STOPPED');
     dependenciesUnchanged(before,stopped);checkNativeBytes('preimage_sha256');
@@ -421,7 +421,7 @@ async function factory(input,injection) {
       need(equalHash(hash(temporary),row.sha256),'KRM_NATIVE_COPY_CHANGED');
       owned();fs.renameSync(temporary,target);
     }
-    checkNativeBytes('sha256');await additiveReady();owned();await runtime('start');
+    checkNativeBytes('sha256');await additiveReady();ctx.recordBundleVerification?.();owned();await runtime('start');
     let after;
     for(let attempt=0;attempt<30;attempt++) {
       after=await snapshot();dependenciesUnchanged(before,after);

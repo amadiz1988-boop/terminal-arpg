@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { windowsPowerShellEnv,boundedPath } from './legacy-production-baseline.mjs';
 import { KRM,krmDigest,krmAdditiveSqlRetention,loadKrmSealBinding,readKrmSealInput } from './krm-release-identity.mjs';
 import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } from './krm-successor-contract.mjs';
-import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
+import { sealKrmBundle,verifyBundle,openVerifiedBundle,copyVerified } from './krm-release-bundle.mjs';
+import { fixedExecutorIdentity,dataHash } from './krm-release-data.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,verifyWebAdoptionObservation,
@@ -129,13 +130,52 @@ async function authority(ctx,injected) {
   check(!ctx.testMode,'KRM_ISOLATED_AUTHORITY_ADAPTER_REQUIRED');
   return (await import('./krm-authority-adapter.mjs')).createKrmAuthorityAdapter(ctx);
 }
-function context(root,transactionId,testMode,onVerified=null) {
+const VERIFY_RECEIPT='krm-bundle-verification-receipt-v1';
+const verificationReceiptFile=(txRoot,journalSha)=>at(txRoot,'bundle-verification/'+journalSha.toUpperCase()+'.json');
+const executorFingerprint=()=>fixedExecutorIdentity(path.resolve(here,'../..')).sha256;
+// A matching receipt lets the readonly gate skip repeating the full bundle
+// verification. Any binding mismatch or missing receipt keeps the full path.
+function reusableVerification(root,txRoot,transactionId,j,file) {
+  const journalSha=hash(at(txRoot,'journal.json')),rf=verificationReceiptFile(txRoot,journalSha);
+  if(!exists(rf))return null;
+  const {receipt_digest,...body}=read(rf);
+  check(body.schema_version===VERIFY_RECEIPT && typeof receipt_digest==='string' && sameHash(dataHash(body),receipt_digest),
+    'KRM_VERIFY_RECEIPT_TAMPERED');
+  const match=body.transaction_id===transactionId && sameHash(body.bundle_sha256,j.bundle_sha256) &&
+    sameHash(body.bundle_json_sha256,hash(file)) && body.lease_id===j.lease?.lease_id &&
+    body.fencing_generation===(j.lease?.fencing_generation??null) && sameHash(body.journal_sha256,journalSha) &&
+    body.executor_sha===(j.lease?.executor_sha??null) && body.executor_fingerprint===executorFingerprint() && body.reusable===true;
+  return match?reference(root,rf):null;
+}
+export function recordBundleVerification(ctx) {
+  const v=ctx.bundleVerification;
+  if(v?.mode!=='FULL'||v.reusable!==true)return null;
+  ctx.assertOwned();
+  const j=journal(ctx),journalSha=hash(at(ctx.txRoot,'journal.json')),file=verificationReceiptFile(ctx.txRoot,journalSha);
+  check(sameHash(j.bundle_sha256,ctx.bundleHash) && j.lease?.lease_id===ctx.lease.lease_id &&
+    (j.lease?.fencing_generation??null)===(ctx.lease.fencing_generation??null),'KRM_VERIFY_RECEIPT_CONTEXT_CHANGED');
+  const body={schema_version:VERIFY_RECEIPT,transaction_id:ctx.transactionId,bundle_sha256:ctx.bundleHash,
+    bundle_json_sha256:hash(at(ctx.txRoot,'bundle/bundle.json')),lease_id:ctx.lease.lease_id,
+    fencing_generation:ctx.lease.fencing_generation??null,journal_sha256:journalSha,executor_sha:ctx.lease.executor_sha??null,
+    executor_fingerprint:executorFingerprint(),verified_at:v.at,verify_ms:v.ms,reusable:true};
+  if(exists(file)){
+    const {receipt_digest,...old}=read(file);
+    check(sameHash(dataHash(old),receipt_digest) && old.transaction_id===body.transaction_id &&
+      sameHash(old.journal_sha256,journalSha) && sameHash(old.bundle_sha256,body.bundle_sha256),'KRM_VERIFY_RECEIPT_TAMPERED');
+    return reference(ctx.root,file);
+  }
+  writeNew(file,{...body,receipt_digest:dataHash(body)});return reference(ctx.root,file);
+}
+function context(root,transactionId,testMode,onVerified=null,{reuseVerification=false}={}) {
   root=assertRoot(root,testMode);
   const txRoot=transactionPath(root,transactionId),j=read(at(txRoot,'journal.json'));
   // Measured once per process; Native gate budget follows this real workload.
-  const verifyStarted=performance.now();
-  const file=at(txRoot,'bundle/bundle.json'),opened=verifyBundle(file,j.bundle_sha256,root,testMode),KRM=opened.contract||historicalKrm;
+  const verifyStarted=performance.now(),file=at(txRoot,'bundle/bundle.json');
+  const reused=reuseVerification?reusableVerification(root,txRoot,transactionId,j,file):null;
+  const opened=reused?openVerifiedBundle(file,j.bundle_sha256,root,testMode):verifyBundle(file,j.bundle_sha256,root,testMode),KRM=opened.contract||historicalKrm;
   const bundleVerifyMs=Math.ceil(performance.now()-verifyStarted);
+  const bundleVerification={mode:reused?'REUSED':'FULL',at:now(),ms:bundleVerifyMs,receipt:reused,
+    reusable:!reused&&!opened.webRecoveryTooling&&!opened.s16RecoveryTooling&&!opened.g108RecoveryTooling&&!opened.runnerPrecheckAdoption};
   if(onVerified)onVerified(opened,j.bundle_sha256);
   check(j.transaction_id===transactionId && j.owner_task_id===KRM.owner,'KRM_JOURNAL_IDENTITY_INVALID');
   if(opened.bundle.predecessor)check(exists(at(txRoot,'handoff.complete.json')) && j.status!=='HANDOFF',
@@ -147,7 +187,8 @@ function context(root,transactionId,testMode,onVerified=null) {
       complete.fencing_generation===j.lease.fencing_generation && equal(intent.next.lease,j.lease) &&
       sameHash(complete.config_identity_sha256,opened.bundle.config_identity_sha256),'KRM_HANDOFF_BINDING_CHANGED');
   }
-  const ctx={root,txRoot,transactionId,testMode,bundleHash:j.bundle_sha256,...opened,lease:j.lease,bundleVerifyMs};
+  const ctx={root,txRoot,transactionId,testMode,bundleHash:j.bundle_sha256,...opened,lease:j.lease,bundleVerifyMs,bundleVerification};
+  ctx.recordBundleVerification=()=>recordBundleVerification(ctx);
   if(testMode&&exists(at(txRoot,'isolated-authority-facts.json'))){
     const fixture=read(at(txRoot,'isolated-authority-facts.json')).g108;
     if(fixture){ctx.g108TestPins=fixture.pins;ctx.g108RecoveryTooling=fixture.tooling;ctx.g108TestAssets=fixture.assets;}
@@ -1365,7 +1406,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   const liveAuthority=assertV2TransactionAuthority({root,transactionId,owner,testMode});
   if(fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json')))
     return abortNativeGate({root,transactionId,owner,leaseId,nativeAction,phase,testMode});
-  const ctx=context(root,transactionId,testMode);check(owner===ctx.bundle.owner_task_id,'KRM_OWNER_MISMATCH');ctx.assertOwned();verifyRollback(ctx);
+  const ctx=context(root,transactionId,testMode,null,{reuseVerification:true});check(owner===ctx.bundle.owner_task_id,'KRM_OWNER_MISMATCH');ctx.assertOwned();verifyRollback(ctx);
   const stages=stagesFor(ctx.bundle),s=phase||'native';check(stages.includes(s),'KRM_GATE_PHASE_INVALID');
   const j=journal(ctx),index=stages.indexOf(s);
   if(phase==='web'&&webRecovery&&transactionId===G108_HUB_CORRECTION.transaction_id){
@@ -1461,6 +1502,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   if(isSuccessor16Recovery(ctx))claimS16NativeAction(ctx,claim,nativeAction);
   if(isG108Recovery(ctx))claimG108NativeAction(ctx,claim,nativeAction);
   return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx),
+    bundle_verification:{mode:ctx.bundleVerification.mode,ms:ctx.bundleVerification.ms},
     ...(isG108Recovery(ctx)&&nativeAction==='stop'?{g108_original_runtime:intent.expected.runtime}:{})};
 }
 
