@@ -1,3 +1,14 @@
+## 2026-10-06 G104 自主續作：去除同次重驗、進度介面與失敗成本輸出
+
+- 依使用者授權將獨立工作交智慧體，原 worktree 整合。CLI 成功與失敗皆可透過 `--validation-profile true` 取得同一 profiler 的入口、已包覆階段與失敗成本；預設輸出與退出碼保留。CLI／profile 直接相容驗證 10 PASS / 0 FAIL。
+- 原發布監督新增 Web-only 已核實階段完成率，以及 KRM 本批 bundle 任務清單／逐項收據的套用完成率。逐項核對 hash、transaction、owner、lease、bundle 與 rollover fence/config；未核實任務或未知總量不推算假百分比。套用 100% 與正式發布成功分列。
+- 正常 V2 原入口與 context／begin／rollover 的重複完整開包已合併，release binding、owner、fence 在原完整驗證後同步且 lock／await／mutation 前執行。特殊恢復入口及 staging 後驗證保留，沒有新增快取。V2 定向 3 PASS，外部 preflight 讀取 3→2，錯誤 release 在後繼交易或 STATE 改動前拒絕。
+- 進度 direct tests 7 PASS / 0 FAIL（智慧體執行）：包含 Chromium 1280×800／390×844、原 10 秒輪詢無 reload 由 50% 更新 75%、未知分母、錯誤證據、fence/config 拒絕與無水平溢出。這是隔離 API fixture Browser 證據，尚未部署到正式 Dashboard。
+- SQL 來源前置檢查 NO_FIX：既有 admission／rollover precheck 已驗內容，construct 寫入前再驗防止途中變動。本候選保留 G108 `krmSqlSourceSha` 整合責任，不覆蓋其來源策略。
+- 較廣三套受影響測試初次 127 PASS / 2 FAIL；Parent 對兩個失敗以修改前 aeacf517 程式重現相同錯誤，再完整還原本輪 patch bytes。retained-representation 案例讀目前 `web-complete-manifest.mjs` 的 raw SHA 為 01694D…B3E07D，歷史 pin 要求 3213CA…50BF4D；保留原 pin，不修改歷史 bytes 讓案例假綠。此項為既有特定 representation fixture 未滿足，不能稱全套通過。
+- 第二個既有失敗已定位為 `manifest-runtime-closure.mjs` 無法載入 package-lock 原有的 Acorn 8.18.0。npm 本機快取有該版本；補齊隔離依賴、單測與清理的命令遭自動核准審查拒絕（blocked by policy），未執行安裝。該 PowerShell fixture 仍 ENVIRONMENT_BLOCKED，不改 source gate 或測試預期掩蓋問題。
+- 仍需正式採用後的完整部署量測；本輪未取得 Production lease、未更換 sealed inputs、未重啟正式服務。跨程序驗證快取與缺少 accepted baseline 契約的舊 G95 歷史路徑均未啟用，保留 fresh 驗證。
+
 ## 2026-10-06 G104 通用部署方向與失敗成本量測
 
 - 使用者再次明示以專案通用部署、最快且穩定的必要路徑為目的。固定順序與驗收界線已寫入 `docs/project-control/g8l104-deployment-accelerator-v1.md` 頂部；沿用目前基線、直接相依及有效結果，先消除工作再談平行化。

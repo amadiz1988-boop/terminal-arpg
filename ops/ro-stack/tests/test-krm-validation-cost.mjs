@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {profileValidation} from '../krm-accelerator-evidence.mjs';
 import {bytesHash} from '../krm-release-data.mjs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 for(const asyncMode of [false,true])test(`validation cost records failed work and safe reuse (${asyncMode?'async':'sync'})`,async()=>{
   const p=profileValidation(),bytes=Buffer.from('{"value":7}'),ref={sha256:bytesHash(bytes)};
@@ -41,4 +43,25 @@ test('cost ranking includes ordinary failures and labels overlapping call totals
   assert.ok(r.observation_elapsed_ms>=0);
   r.rows[0].status='PASS';r.rows.length=0;
   assert.equal(p.report().rows.length,5);assert.equal(p.report().rows[0].status,'FAIL');
+});
+
+for(const [label,args,status] of [
+  ['success',['--action','accelerator-certification','--delay-ms','0'],0],
+  ['release failure',['--action','v2-precheck'],1],
+  ['legacy failure',['--action','g95-precheck'],1]
+])test(`canonical CLI exports requested cost after ${label}`,()=>{
+  const cli=fileURLToPath(new URL('../krm-release-executor.mjs',import.meta.url));
+  const run=extra=>spawnSync(process.execPath,[cli,...args,...extra],{windowsHide:true,timeout:5000,encoding:'utf8'});
+  const off=run([]),on=run(['--validation-profile','true']);
+  assert.equal(off.error,undefined);assert.equal(on.error,undefined);
+  assert.equal(off.status,status);assert.equal(on.status,status);
+  const plain=JSON.parse(off.stdout),profiled=JSON.parse(on.stdout);
+  const report=profiled.validation_profile;delete profiled.validation_profile;
+  assert.deepEqual(profiled,plain);assert.equal(plain.validation_profile,undefined);
+  const total=report.rows.find(x=>x.operation==='executor_total');
+  assert.equal(total.status,status?'FAIL':'PASS');assert.ok(total.elapsed_ms>=0);
+  assert.equal(report.rows.find(x=>x.operation==='phase:entry').status,status?'FAIL':'PASS');
+  if(label==='release failure')assert.equal(report.rows.find(x=>x.operation==='phase:release_load').status,'FAIL');
+  if(label==='legacy failure')assert.equal(plain.error,'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
+  assert.equal(report.production_speedup,'NOT_MEASURED');
 });

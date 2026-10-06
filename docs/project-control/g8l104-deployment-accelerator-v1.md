@@ -14,7 +14,15 @@
 - G104 獨立改善不自動成為 G108 的部署前置。每個交付分列規則已固化、程式已實作、直接測試通過、真實部署已驗證。source milestone 不等於工具整體完成。
 
 本輪實作：既有 `profileValidation` 補記同步／非同步驗證的讀取、雜湊及解析失敗耗時，保留原錯誤；`report()` 增加依耗時排序的操作摘要、失敗成本及重用次數。每次重用仍讀取並驗證 bytes，失敗不寫入成功快取。摘要只涵蓋本次 profiler 已包覆的呼叫，不代表完整部署、跨程序成本或安全准入。
-直接測試：`node --test ops/ro-stack/tests/test-krm-validation-cost.mjs`。實際部署效益與進度條 Browser 驗收仍待完成。此輪使用記憶體測試，不建立 runtime／封存副本、不新增依賴。
+直接測試：`node --test ops/ro-stack/tests/test-krm-validation-cost.mjs`。實際部署效益仍待量測。此輪成本測試使用記憶體資料，不建立 runtime／封存副本、不新增依賴。
+
+後續接線：原 CLI 使用 `--validation-profile true` 時，成功與 `STOP_RECOVER` 都輸出同一 profiler 的 `validation_profile`，包含原入口、已包覆階段及 `executor_total`。預設 stdout／退出碼維持；profile 不授權重試或跳過 gate。入口仍在執行的時間及未包覆的 Native／SQL 內部細節不偽造為已量測，強制終止不保證取得最終 JSON。使用既有 `--phase-evidence true` 可另觀察階段 ENTER／COMPLETE／ERROR。
+
+進度顯示：既有發布監督頁與 API 增加 `progress`。KRM 從本批 journal 綁定的 bundle 推導 `stagesFor`，只讀本批各階段收據確認 hash、transaction、owner、lease、bundle 與必要 fence/config；不展開歷史。Web-only 使用既有 plan 已核實的六個流程階段。總百分比表示等權階段完成數，逐階段完成顯示 100%，未完成／未知分母顯示未定進度。套用 100% 不代表發布成功，健康、玩家驗收與結案仍由正式契約裁定。Browser fixture 使用隔離 API 資料；正式管理介面部署與 live 驗收另列。
+
+SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包前驗來源內容；construct 寫入前的再核對保留以偵測途中變動。此項 NO_FIX，避免重複新增檢查。本候選不覆蓋 G108 已整合的 `krmSqlSourceSha` 來源策略。
+
+同次驗證去重：正常 V2 的 release binding、動態 owner 與 state fence 檢查，由 `context`／`begin`／`rolloverBegin` 原有完整 `verifyBundle` 完成後立即同步執行，位於 lock、await 及寫入前；取消 executor 入口先完整開包一次的重工。特殊 abort／failed closure／cancel 入口及 staging 後 fresh 檢查保留。未加入快取、可外部注入的 opened bundle 或跨操作驗證重用。直接 V2 fixture 外部 preflight 讀取由 3 次降至 2 次（一回驗證＋一回複製來源 hash）；這個次數不代表完整部署速度提升比例。
 
 查閱日期：2026-10-02，Asia/Taipei。
 PC_RESUME_AUTH：ef4710a1-53e9-472f-adac-9c6539fb64a4。

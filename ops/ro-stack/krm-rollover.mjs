@@ -28,6 +28,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
   const bundleHash=prior?.bundle_sha256||args.bundleSha256;
   check(bundleFile && bundleHash && (!args.bundleSha256||sameHash(bundleHash,args.bundleSha256)),'KRM_ROLLOVER_BUNDLE_REQUIRED');
   const opened=verifyBundle(bundleFile,bundleHash,root,testMode),{bundle,bundleRoot}=opened,p=bundle.predecessor,contract=opened.contract||KRM;
+  if(args.onVerified)args.onVerified(opened,bundleHash);
   check(p && p.transaction_id!==transactionId,'KRM_ROLLOVER_PREDECESSOR_REQUIRED');
   const historyIndex=indexPredecessorHistory(p.history);
   const oldRoot=transactionPath(root,p.transaction_id);

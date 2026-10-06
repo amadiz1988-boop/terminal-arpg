@@ -241,7 +241,26 @@ test('V2 Native SQL Config bundle uses existing rollover apply and finalize with
   const releaseFile=at(f.base,'v2-release.json');writeNew(releaseFile,d);
   const opts={...f.opts,releaseFile,releaseSha256:hash(releaseFile)};
   assert.equal(old.fencing_generation,0);
-  await executeKrm({...opts,action:'rollover'});
+  await t.test('wrong release is rejected before successor or lease mutation',async()=>{
+    const wrongFile=at(f.base,'v2-wrong-release.json');writeNew(wrongFile,sealReleaseData(wrong));
+    await assert.rejects(executeKrm({...opts,action:'rollover',releaseFile:wrongFile,releaseSha256:hash(wrongFile)}),
+      /BUNDLE_COMPLETE_INVENTORY/);
+    assert.equal(fs.existsSync(at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId)),false);
+    assert.deepEqual(read(at(f.root,STATE)),old);
+  });
+  await t.test('rollover opens its external bundle once before staging',async()=>{
+    const preflightPath=path.resolve(dir,'preflight.json');
+    const originalRead=fs.readFileSync;
+    let preflightReads=0;
+    fs.readFileSync=function(file,...rest){
+      if(path.resolve(file)===preflightPath)preflightReads++;
+      return originalRead.call(this,file,...rest);
+    };
+    try {await executeKrm({...opts,action:'rollover'});}
+    finally {fs.readFileSync=originalRead;}
+    // One bundle verification plus the source hash for the staged copy.
+    assert.equal(preflightReads,2);
+  });
   assert.equal(read(at(f.root,STATE)).last_successful_product_version.deploy_id,p.transaction_id);
   assert.equal(read(at(f.root,STATE)).latest_deployment_transaction_state.transaction_id,d.release_id);
   const accepted=f.acceptance();

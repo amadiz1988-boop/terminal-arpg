@@ -90,6 +90,7 @@ td.num, th.num { text-align: right; }
 .bar > i { display: block; height: 100%; background: var(--green); }
 .bar.warn > i { background: var(--yellow); }
 .bar.crit > i { background: var(--red); }
+.bar.indeterminate > i { width: 100%; background: repeating-linear-gradient(135deg, var(--gray) 0 6px, var(--border) 6px 12px); }
 
 /* ---- buttons ---- */
 button.action { background: var(--panel-3); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 5px 12px; cursor: pointer; font: inherit; }

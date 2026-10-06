@@ -176,7 +176,7 @@ export function terminalPrefixIndex(actual,steps){
 }
 const DIAGNOSTIC_STAGES=new Set(['entry','release_load','entry_authority','web_context','web_authority',
   'reboot_policy','predecessor_baseline','source_published','predecessor_history']);
-export function profileValidation({phaseEvidence=false}={}){const rows=[],memo=new Map(),started=performance.now();let sequence=0;
+export function profileValidation({phaseEvidence=false,phaseTimings=false}={}){const rows=[],memo=new Map(),started=performance.now();let sequence=0;
   // Diagnostic observations only: bounded, synchronous stderr, never receipts.
   const emit=(stage,event)=>{
     if(!phaseEvidence)return;check(DIAGNOSTIC_STAGES.has(stage),'PHASE_DIAGNOSTIC_STAGE_INVALID');
@@ -186,10 +186,14 @@ export function profileValidation({phaseEvidence=false}={}){const rows=[],memo=n
     try {fs.writeSync(2,line);} catch {} // A diagnostic sink cannot change governance or the operation result.
   };
   return {
-  phaseSync(stage,fn){emit(stage,'ENTER');try {const value=fn();emit(stage,'COMPLETE');return value;}
-    catch(error){emit(stage,'ERROR');throw error;}},
-  async phase(stage,fn){emit(stage,'ENTER');try {const value=await fn();emit(stage,'COMPLETE');return value;}
-    catch(error){emit(stage,'ERROR');throw error;}},
+  phaseSync(stage,fn){const start=performance.now();let status='FAIL';emit(stage,'ENTER');
+    try {const value=fn();status='PASS';emit(stage,'COMPLETE');return value;}
+    catch(error){emit(stage,'ERROR');throw error;}
+    finally{if(phaseTimings)rows.push({operation:'phase:'+stage,elapsed_ms:performance.now()-start,reused:false,status});}},
+  async phase(stage,fn){const start=performance.now();let status='FAIL';emit(stage,'ENTER');
+    try {const value=await fn();status='PASS';emit(stage,'COMPLETE');return value;}
+    catch(error){emit(stage,'ERROR');throw error;}
+    finally{if(phaseTimings)rows.push({operation:'phase:'+stage,elapsed_ms:performance.now()-start,reused:false,status});}},
   measureSync(operation,fn){const start=performance.now();let status='FAIL';
     try{const value=fn();status='PASS';return value;}
     finally{rows.push({operation,elapsed_ms:performance.now()-start,reused:false,status});}},

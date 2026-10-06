@@ -487,22 +487,33 @@ function renderEvents() {
 }
 
 /* ---------- render ---------- */
+function deploymentBar(percent,label) {
+  const known=Number.isInteger(percent)&&percent>=0&&percent<=100;
+  return `<span class="bar${known?'':' indeterminate'}" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100"${known?` aria-valuenow="${percent}"`:''}><i${known?` style="width:${percent}%"`:''}></i></span> <span class="muted">${known?`${percent}%`:'進度未知'}</span>`;
+}
 function renderDeployment() {
   const d=state.deployment;
   if(!d)return `<h3>發布監督</h3><div class="panel">${esc(state.deploymentError??'等待發布證據')}</div>`;
   const fresh=!state.deploymentError&&Date.now()-Date.parse(d.observed_at)<30_000;
   const p=d.last_successful_product,t=d.transaction;
   const phases={admission:'來源准入',seal:'封存',apply:'套用',health:'健康檢查',acceptance:'驗收',finalize:'結案'};
-  const status={RECEIPT_BOUND_COMPLETE:'收據已核實',JOURNAL_APPLIED:'日誌記錄已套用',NOT_PROVEN:'尚無完成證據'};
+  const status={RECEIPT_BOUND_COMPLETE:'收據已核實',HASH_BOUND_COMPLETE:'雜湊與身分已核實',INVALID_EVIDENCE:'證據無效',NOT_PROVEN:'尚無完成證據'};
+  const progress=d.progress??{},apply=progress.basis==='VERIFIED_APPLY_STAGES',webOnly=progress.basis==='VERIFIED_WEB_ONLY_PHASES';
+  const taskRows=apply?(progress.stages??[]):webOnly?d.phases:(t.stages??[]).map(id=>({id,status:'NOT_PROVEN'}));
+  const progressTitle=apply?'套用任務完成率':webOnly?'Web 專用流程已核實階段':'部署任務進度';
+  const taskLabel=apply?'套用階段':webOnly?'流程階段':'已觀察階段';
   return `<div class="deployment-monitor"><h3>發布監督</h3><div class="panel"><p>資料：${fresh?'剛更新':'已過期或讀取失敗'}，觀察時間 ${esc(d.observed_at)}</p>
     <p>最後成功產品：${esc(p.id??'未知')}，${p.verified?'成功收據已核實':'成功收據未核實'}</p>
     <p>目前交易：${esc(t.id??'無')}，狀態 ${esc(t.status)}，修訂 ${esc(t.revision??'未知')}</p>
     <p>負責人：${esc(t.owner??'未知')}，控制序號 ${esc(t.fence??'未知')}，租約 ${t.lease_present?'存在':'不存在'}</p>
     <p>恢復：${t.recovery_required?'需檢查恢復證據':'未觀察到恢復要求'}，結案進度 ${esc(t.terminal_prefix??'未知')}</p>
     <p>${esc(t.terminal_error??state.deploymentError??'')}</p>
+    <p>${esc(progressTitle)}：${deploymentBar(progress.percent,progressTitle)}${Number.isInteger(progress.completed)?`，已核實 ${progress.completed}/${progress.total} 階段`:''}</p>
+    <p class="muted">${apply?'此百分比只計本批套用收據；發布成功另以正式收據與驗收證明。':webOnly?'此百分比只計已有雜湊證據的 Web 流程階段。':'目前缺少可核實的任務總數。'}</p>
+    ${d.errors?.length?`<p>證據異常：${esc(d.errors.join('、'))}</p>`:''}
     <p>此頁只讀取證據。關閉此頁不會停止背景發布工作。</p></div>
-    <div class="table-wrap"><table class="grid"><thead><tr><th>階段</th><th>證據</th></tr></thead><tbody>${d.phases.map(x=>`<tr><td>${esc(phases[x.id]??x.id)}</td><td>${esc(status[x.status]??x.status)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="panel"><h4>背景工作</h4>${d.runners.length?d.runners.map(r=>`<p>${esc(r.run_id)}：${esc(r.status)}，結束碼 ${esc(r.exit_code??'尚未結束')}</p>`).join(''):'目前未登記背景工作'}
+    <div class="table-wrap"><table class="grid"><thead><tr><th>${taskLabel}</th><th>進度</th><th>證據</th></tr></thead><tbody>${taskRows.length?taskRows.map(x=>`<tr><td>${esc(phases[x.id]??x.id)}</td><td>${deploymentBar((apply||webOnly)&&['HASH_BOUND_COMPLETE','RECEIPT_BOUND_COMPLETE'].includes(x.status)?100:null,`${phases[x.id]??x.id}進度`)}</td><td>${esc(status[x.status]??x.status)}</td></tr>`).join(''):`<tr><td>尚無階段證據</td><td>${deploymentBar(null,'部署階段進度')}</td><td>任務總數未知</td></tr>`}</tbody></table></div>
+    <div class="panel"><h4>背景工作</h4>${d.runners.length?d.runners.map(r=>`<p>${esc(r.run_id)}：${deploymentBar(null,`${r.run_id}進度`)}，${esc(r.status)}，結束碼 ${esc(r.exit_code??'尚未結束')}</p>`).join(''):'目前未登記背景工作'}
     <h4>可追溯證據</h4>${Object.values(d.anchors).map(a=>`<p>${esc(a.path??'未知路徑')}：${esc(a.sha256??'不存在')}</p>`).join('')}</div></div>`;
 }
 function renderLoading() { el('view').innerHTML = `<div class="panel"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:75%"></div><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:85%"></div></div>`; }

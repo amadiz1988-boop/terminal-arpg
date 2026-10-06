@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {bytesHash,dataHash,safePath,same} from './krm-release-data.mjs';
-import {STATE,transactionPath} from './krm-executor-contract.mjs';
+import {STATE,transactionPath,stagesFor,BUNDLE_V2,sameHash} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {runnerStatus,discoverSessionRuns,DEFAULT_RUNNER_ROOT} from './krm-session-runner.mjs';
 import {terminalPrefixIndex,profileValidation} from './krm-accelerator-evidence.mjs';
@@ -24,7 +24,7 @@ const evidence=r=>({path:r.path,present:r.present,sha256:r.sha256,...(r.error?{e
 // Projection of the existing KRM receipts, never a second journal or writer.
 export function canonicalPhaseResume({root,transactionId,journal,finalReceiptVerified=false}){
   const ids=['admission','seal','apply','health','acceptance','finalize'],phases=ids.map(id=>({id,status:'NOT_PROVEN',evidence:[]}));
-  let first=0,error=null;
+  let first=0,error=null,planVerified=false;
   try{
     const tx=transactionPath(root,transactionId),rel=p=>path.relative(root,p).replaceAll('\\','/'),
       plan=file(root,rel(path.join(tx,'web-only-plan.json'))),p=plan.value;
@@ -32,6 +32,7 @@ export function canonicalPhaseResume({root,transactionId,journal,finalReceiptVer
       check(r.present&&r.sha256===ref.sha256&&!r.error,'PHASE_DEPENDENCY_CHANGED');return r;};
     if(p){const admission=bound(p.admission),manifest=bound(p.manifest),a=admission.value;
       check(p.transaction_id===transactionId&&a?.transaction_id===transactionId&&a.eligible===true&&p.owner_task_id===a.owner_task_id&&a.manifest?.sha256===manifest.sha256,'PHASE_PLAN_TUPLE');
+      planVerified=true;
       phases[0]={id:'admission',status:'HASH_BOUND_COMPLETE',evidence:[evidence(admission),evidence(manifest)]};
       phases[1]={id:'seal',status:'HASH_BOUND_COMPLETE',evidence:[evidence(plan),evidence(admission),evidence(manifest)]};first=2;
       if(['APPLIED','FINALIZED'].includes(journal?.status)){
@@ -45,9 +46,44 @@ export function canonicalPhaseResume({root,transactionId,journal,finalReceiptVer
       for(const phase of phases){phase.status='RECEIPT_BOUND_COMPLETE';phase.evidence.push(evidence(r));}first=ids.length;
     }
   }catch(e){error=e.message;}
-  return {schema_version:'krm-canonical-phase-resume-v1',authority:'EVIDENCE_ONLY_EXISTING_KRM_JOURNAL',phases,
+  return {schema_version:'krm-canonical-phase-resume-v1',authority:'EVIDENCE_ONLY_EXISTING_KRM_JOURNAL',workflow:planVerified?'WEB_ONLY':'UNKNOWN',phases,
     LAST_GOOD:ids[first-1]??'NONE',CURRENT:ids[first]??'COMPLETE',FIRST_BROKEN_TRANSITION:ids[first]??'NONE',
     REUSE_PHASES:ids.slice(0,first),RERUN_PHASES:ids.slice(first),error,production_touched:false};
+}
+// Web-only milestones and KRM apply stages have different denominators.
+// Neither percentage represents final product acceptance.
+export function deploymentProgress(resume,apply=null){
+  if(apply)return apply;
+  if(resume?.workflow!=='WEB_ONLY')return {basis:'UNKNOWN_TASK_TOTAL',percent:null,completed:null,total:null};
+  const total=6,completed=resume.phases.filter(p=>p.status==='HASH_BOUND_COMPLETE'||p.status==='RECEIPT_BOUND_COMPLETE').length;
+  return {basis:'VERIFIED_WEB_ONLY_PHASES',percent:Math.floor(completed*100/total),completed,total};
+}
+export function krmApplyProgress({transactionId,journal,bundle,readReference}){
+  const unknown=error=>({basis:'UNKNOWN_TASK_TOTAL',percent:null,completed:null,total:null,stages:[],...(error?{error}:{})});
+  if(!journal?.bundle_sha256)return null;
+  if(!bundle?.present||bundle.error||!sameHash(bundle.sha256,journal.bundle_sha256))return unknown('PROGRESS_BUNDLE_UNBOUND');
+  const b=bundle.value,j=journal;
+  if(!b||!['krm-admitted-bundle-v1',BUNDLE_V2].includes(b.schema_version)||!Array.isArray(b.sql)||!Array.isArray(b.native)||!Array.isArray(b.files)||
+    j.schema_version!=='krm-executor-journal-v1'||j.transaction_id!==transactionId||!j.lease?.lease_id||!j.owner_task_id||b.owner_task_id!==j.owner_task_id||
+    !j.stages||typeof j.stages!=='object'||Array.isArray(j.stages)||
+    (b.predecessor&&(!Number.isSafeInteger(j.lease.fencing_generation)||j.lease.fencing_generation<=0||
+      !/^[a-f0-9]{64}$/i.test(b.config_identity_sha256??''))))return unknown('PROGRESS_PLAN_IDENTITY_INVALID');
+  const ids=stagesFor(b);
+  if(Object.keys(j.stages).some(id=>!ids.includes(id)))return unknown('PROGRESS_STAGE_SET_CHANGED');
+  const stages=ids.map(id=>{
+    const ref=j.stages[id];if(!ref)return {id,status:'NOT_PROVEN'};
+    try{
+      const r=readReference(ref),v=r.value;
+      const valid=ref.path&&sameHash(ref.sha256,r.sha256)&&r.present&&!r.error&&v?.result==='COMPLETE'&&v.stage===id&&
+        v.transaction_id===transactionId&&v.lease_id===j.lease.lease_id&&v.owner_task_id===j.owner_task_id&&
+        sameHash(v.bundle_sha256,j.bundle_sha256)&&(!b.predecessor||(v.fencing_generation===j.lease.fencing_generation&&
+          sameHash(v.config_identity_sha256,b.config_identity_sha256)));
+      return {id,status:valid?'HASH_BOUND_COMPLETE':'INVALID_EVIDENCE'};
+    }catch{return {id,status:'INVALID_EVIDENCE'};}
+  });
+  const completed=stages.filter(s=>s.status==='HASH_BOUND_COMPLETE').length,total=stages.length;
+  return {basis:'VERIFIED_APPLY_STAGES',percent:Math.floor(completed*100/total),completed,total,stages,
+    ...(stages.some(s=>s.status==='INVALID_EVIDENCE')?{error:'PROGRESS_STAGE_EVIDENCE_INVALID'}:{})};
 }
 export function deploymentMonitor(root,{runDirectories,runnerRoot=DEFAULT_RUNNER_ROOT,now=new Date().toISOString()}={}){
   runDirectories??=discoverSessionRuns(runnerRoot);
@@ -71,9 +107,12 @@ export function deploymentMonitor(root,{runDirectories,runnerRoot=DEFAULT_RUNNER
   const errors=Object.values(anchors).filter(r=>r.error).map(r=>'INVALID_JSON:'+r.path);
   const resume=td?canonicalPhaseResume({root,transactionId:tx,journal:journal.value,finalReceiptVerified:receiptValid&&tx===lastId}):null;
   if(resume?.error)errors.push(resume.error);
+  const apply=td?krmApplyProgress({transactionId:tx,journal:journal.value,bundle:readTx('bundle/bundle.json'),
+    readReference:ref=>file(root,path.isAbsolute(ref.path)?path.relative(root,ref.path).replaceAll('\\','/'):ref.path)}):null;
+  if(apply?.error)errors.push(apply.error);
   return {schema_version:'krm-deployment-monitor-v1',observed_at:now,freshness:'OBSERVED_NOW',read_only:true,
     last_successful_product:{id:lastId??null,verified:receiptValid,receipt:lastFile?evidence(lastFile):null,version:lastFile?.value?.product_version??null},
-    transaction,phases:resume?.phases??[],resume,
+    transaction,phases:resume?.phases??[],progress:deploymentProgress(resume,apply),resume,
     runners:runDirectories.map(d=>runnerStatus(d)),anchors,anchor_digest:dataHash(anchors),errors,product_drift:s?.production_drift??'UNKNOWN',product_success:receiptValid};
 }
 function payloadObservation(root,monitor){
