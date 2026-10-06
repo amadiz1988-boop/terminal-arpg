@@ -14,7 +14,7 @@ body:has(#game:not(.hidden)) {
   }
 }
 
-#game {
+#game, #worldMapOverlay, #worldMapConfirm {
   --glass-fill: rgb(255 255 255 / 58%);
   --glass-line: rgb(255 255 255 / 62%);
   --glass-ink: #1c2a3a;
@@ -860,3 +860,46 @@ body:has(#game:not(.hidden)) {
       rgb(12 18 30 / 62%) !important;
   }
 }
+/* G8L-111: Rainbow map shares the homepage glass and theme background. */
+#worldMapOverlay{padding:10px;background:linear-gradient(rgb(12 20 36 / 18%),rgb(12 20 36 / 28%)),var(--game-bg-wide,url('/ro/client/ui/login-background-lofi-05-wide.webp')) center/cover fixed no-repeat}
+#worldMapOverlay .world-map-shell{width:100%;border:1px solid var(--glass-line);border-radius:10px;overflow:hidden;background:transparent;color:var(--glass-ink);font-family:var(--glass-font)}
+#worldMapOverlay .world-map-header,#worldMapOverlay .world-map-detail-heading{background:linear-gradient(rgb(90 130 190 / 62%),rgb(55 90 150 / 62%));color:white;backdrop-filter:blur(16px) saturate(140%)}
+#worldMapOverlay .world-map-layout{grid-template-rows:minmax(0,1fr) 220px;gap:8px;padding:8px;overflow:hidden}
+#worldMapOverlay .world-map-stage{display:grid;place-items:center;overflow:hidden;padding:0;container-type:size;background:rgb(255 255 255 / 12%);border-radius:10px}
+#worldMapOverlay .world-map-canvas{width:min(100cqw,125cqh);height:auto;max-width:none;aspect-ratio:5/4;margin:0;overflow:visible;background:transparent;box-shadow:none}
+#worldMapOverlay .world-map-image{height:auto;aspect-ratio:5/4;object-fit:contain;pointer-events:none}
+#worldMapOverlay .rainbow-cell{position:absolute;z-index:1!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;min-height:0;min-width:0;padding:3px;border:1px solid rgb(255 255 255 / 65%);border-radius:0;background:rgb(15 32 52 / 20%);color:white;font-size:clamp(7px,1.05vw,14px);line-height:1.2;overflow:visible;cursor:pointer;transform:none;box-shadow:none}
+#worldMapOverlay .rainbow-cell:hover,#worldMapOverlay .rainbow-cell:focus-visible,#worldMapOverlay .rainbow-cell.selected{z-index:2!important;border:2px solid white;background:rgb(71 115 167 / 45%);box-shadow:inset 0 0 12px #92bbef;outline:0}
+.rainbow-name{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;text-shadow:0 1px 2px #000;background:rgb(21 42 63 / 75%);border-radius:4px;padding:2px}
+.rainbow-level{font-size:.8em;background:var(--glass-blue);border-radius:4px;padding:1px 3px;white-space:normal}
+.rainbow-extension{position:absolute;bottom:0;right:0;font-size:.65em;line-height:1.1;background:#b92934;color:white;padding:1px 3px;pointer-events:none}
+#worldMapOverlay .world-map-destinations,#worldMapOverlay .world-map-detail{border:1px solid var(--glass-line);border-radius:10px;background:var(--glass-fill);color:var(--glass-ink);backdrop-filter:blur(16px) saturate(140%)}
+#worldMapOverlay .world-map-destinations{min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:10px;gap:5px}
+#worldMapOverlay .world-map-region-index-list{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:6px;align-content:start}
+#worldMapOverlay .world-map-destination{height:auto;min-height:42px;white-space:normal;text-overflow:clip;overflow:visible;padding:8px;background:rgb(255 255 255 / 50%);border:1px solid var(--glass-line);border-radius:6px;color:var(--glass-ink)}
+#worldMapOverlay .world-map-destination span{white-space:normal;text-overflow:clip;overflow:visible;overflow-wrap:anywhere;display:block}
+#worldMapOverlay .world-map-category-tabs button{border-radius:7px;background:rgb(255 255 255 / 50%);color:var(--glass-ink)}
+#worldMapOverlay .world-map-category-tabs button[aria-selected=true]{background:var(--glass-blue);color:white}
+#worldMapOverlay .world-map-detail{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 32px)}
+.rainbow-choice{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;width:100%;padding:12px;margin:6px 0;border:1px solid var(--glass-line);border-radius:6px;background:rgb(255 255 255 / 50%);color:var(--glass-ink);white-space:normal;text-align:left}
+.rainbow-choice small{color:#a12d39}.rainbow-choice:hover{background:rgb(255 255 255 / 80%)}
+#worldMapConfirm .world-map-confirm-card{border:1px solid var(--glass-line);border-radius:10px;background:var(--glass-fill);color:var(--glass-ink);backdrop-filter:blur(16px) saturate(140%)}
+@media(max-width:600px){
+ #worldMapOverlay{padding:5px;background-image:linear-gradient(rgb(12 20 36 / 18%),rgb(12 20 36 / 28%)),var(--game-bg-tall,url('/ro/client/ui/login-background-lofi-05-tall.webp'))}
+ #worldMapOverlay .world-map-layout{grid-template-rows:auto minmax(0,1fr);padding:4px;gap:4px}
+ #worldMapOverlay .world-map-stage{display:block;container-type:normal;align-self:start}
+ #worldMapOverlay .world-map-canvas{width:100%;aspect-ratio:auto}
+ #worldMapOverlay .world-map-image{display:block;aspect-ratio:auto}
+ #worldMapOverlay .world-map-region-index-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #worldMapOverlay .rainbow-cell{padding:1px;font-size:7px;gap:1px}
+ #worldMapOverlay .rainbow-name{padding:1px}
+ #worldMapOverlay .world-map-detail-heading{flex-wrap:wrap}
+}
+@media(min-width:901px){
+ #worldMapOverlay .world-map-layout{grid-template-columns:minmax(0,1fr) 320px}
+ #worldMapOverlay .world-map-stage{grid-column:1;grid-row:1}
+ #worldMapOverlay .world-map-destinations{grid-column:1 / -1;grid-row:2}
+ #worldMapOverlay .world-map-detail{position:relative;grid-column:2;grid-row:1;left:auto;top:auto;transform:none;width:auto;max-height:100%;min-height:0}
+ #worldMapOverlay .world-map-detail-backdrop{display:none}
+}
+#worldMapOverlay .world-map-destination,#worldMapOverlay .world-map-detail{text-shadow:none}

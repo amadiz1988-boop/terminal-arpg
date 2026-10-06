@@ -1,0 +1,30 @@
+{
+  "schema": "private-release-asset-manifest-v1",
+  "contract": {
+    "id": "G8L111_RAINBOW_WORLD_MAP",
+    "version": 1,
+    "runtimeRoot": "ro/client/world-map"
+  },
+  "expectedCount": 1,
+  "count": 1,
+  "totalBytes": 2763866,
+  "assets": [
+    {
+      "path": "ro/client/world-map/rainbow-world-map.png",
+      "bytes": 2763866,
+      "sha256": "117e9f41a86f2f59b3626f7a27ba52334212bb2a8928f0cc6aa357ede83a4f9f",
+      "width": 1402,
+      "height": 1122,
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "USER_SELECTED_LOCAL_ART",
+        "source": "C:/Users/Administrator/.codex/visualizations/2026/10/04/worldmap-candidates/candidate-A.png",
+        "source_sha256": "117e9f41a86f2f59b3626f7a27ba52334212bb2a8928f0cc6aa357ede83a4f9f",
+        "approval": "User selected cute candidate-A for Rainbow world map",
+        "license_review": "PENDING_PRIVATE_ASSET_ADMISSION"
+      }
+    }
+  ],
+  "admission": "PENDING_RELEASE_OWNER",
+  "production_authority": false
+}

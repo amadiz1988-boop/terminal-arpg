@@ -6906,120 +6906,19 @@ async function reconcileFarmTargetAfterNonJsonResponse(mapId, timeoutMs = 4000) 
   return null;
 }
 function renderWorldMapNodes() {
-  const view = farmMapAvailabilityData?.worldMap,
-    regions = view?.regions ?? [],
-    mapSummaries = view?.maps ?? {},
-    farmIds = new Set((farmMapAvailabilityData?.maps ?? [])
-      .filter((row) => row.farmSelectionAvailable === true && mapSummaries[row.map])
-      .map((row) => row.map));
-  const farmRegions = regions.map((region) => {
-    const mapIds = region.mapIds.filter((mapId) => farmIds.has(mapId));
-    return { ...region, mapIds,
-      mapId: mapIds.includes(region.mapId) ? region.mapId : mapIds[0] };
-  }).filter((region) => region.mapIds.length > 0);
-  renderWorldMapDestinationList();
-  $('#worldMapNodes').replaceChildren(
-    ...farmRegions.map((region) => {
-      const hitArea = document.createElement('button'),
-        position = region.position,
-        selectableMapIds = region.mapIds,
-        selectable = selectableMapIds.length > 0,
-        currentTarget = region.mapIds.includes(lastState?.grindTarget?.mapId),
-        currentLocation = region.mapIds.includes(lastState?.derived?.map);
-      hitArea.type = 'button';
-      hitArea.className = `world-map-region selectable ${selectable ? 'farmable' : 'inspection-only'}`;
-      hitArea.dataset.regionId = region.regionId;
-      hitArea.dataset.labelKind = region.labelKind ?? 'normal';
-      hitArea.dataset.mapId = region.mapId;
-      hitArea.dataset.mapIds = region.mapIds.join(' ');
-      hitArea.dataset.mapSelectable = 'true';
-      hitArea.dataset.farmAvailable = String(selectable);
-      hitArea.dataset.mapSelected = String(
-        region.mapIds.includes(selectedWorldMapId),
-      );
-      hitArea.setAttribute('aria-disabled', 'false');
-      hitArea.style.left = `${(position.x1 / view.width) * 100}%`;
-      hitArea.style.top = `${(position.y1 / view.height) * 100}%`;
-      hitArea.style.width = `${((position.x2 - position.x1) / view.width) * 100}%`;
-      hitArea.style.height = `${((position.y2 - position.y1) / view.height) * 100}%`;
-      const hitAreaSize = (position.x2 - position.x1) * (position.y2 - position.y1);
-      hitArea.style.zIndex = String(region.labelKind === 'red'
-        ? 1000 : Math.max(1, 900 - Math.ceil(hitAreaSize / 50)));
-      hitArea.classList.toggle('current-target', currentTarget);
-      hitArea.classList.toggle('current-location', currentLocation);
-      hitArea.classList.toggle(
-        'selected',
-        region.mapIds.includes(selectedWorldMapId),
-      );
-      const primarySummary = mapSummaries[selectableMapIds[0] ?? region.mapId];
-      hitArea.title = selectable
-        ? `${region.name}（${region.mapId}） ${levelRangeText(primarySummary?.levelRange ?? region.levelRange)}`
-        : `${region.name}（${region.mapId}）`;
-      hitArea.setAttribute('aria-label', hitArea.title);
-      const crop = document.createElement('span'),
-        preview = document.createElement('img'),
-        regionWidth = position.x2 - position.x1,
-        regionHeight = position.y2 - position.y1;
-      crop.className = 'world-map-region-crop';
-      preview.className = 'world-map-region-preview';
-      preview.src = view.image;
-      preview.alt = '';
-      preview.draggable = false;
-      preview.setAttribute('aria-hidden', 'true');
-      preview.style.left = `${(-position.x1 / regionWidth) * 100}%`;
-      preview.style.top = `${(-position.y1 / regionHeight) * 100}%`;
-      preview.style.width = `${(view.width / regionWidth) * 100}%`;
-      preview.style.height = `${(view.height / regionHeight) * 100}%`;
-      crop.append(preview);
-      hitArea.append(crop);
-      return hitArea;
-    }),
-  );
-  $('#worldMapCanvas').onclick = (event) => {
-    const keyboardRegion = event.detail === 0 &&
-      event.target.closest('.world-map-region');
-    if (keyboardRegion) void selectWorldMap(keyboardRegion.dataset.mapId);
-    else void selectWorldMapRegionAtPoint(event, farmRegions);
-  };
-}
-function worldMapRegionsAtPoint(event, regions) {
-  const bounds = $('#worldMapNodes').getBoundingClientRect();
   const view = farmMapAvailabilityData?.worldMap;
-  const x = bounds.width > 0
-    ? (event.clientX - bounds.left) / bounds.width * view.width : -1;
-  const y = bounds.height > 0
-    ? (event.clientY - bounds.top) / bounds.height * view.height : -1;
-  return regions.filter((candidate) => x >= candidate.position.x1 &&
-    x <= candidate.position.x2 && y >= candidate.position.y1 &&
-    y <= candidate.position.y2);
-}
-function renderWorldMapOverlapChoices(choices, selectedMapId) {
-    if (choices.length < 2) return;
-    const picker = document.createElement('section');
-    picker.className = 'world-map-overlap-picker';
-    const title = document.createElement('b');
-    title.textContent = '此位置的地圖';
-    picker.append(title);
-    for (const candidate of choices) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.mapId = candidate.mapId;
-      button.className = 'world-map-overlap-choice';
-      button.textContent = `${candidate.name}（${candidate.mapId}）`;
-      button.setAttribute('aria-pressed', String(candidate.mapId === selectedMapId));
-      button.onclick = async () => {
-        await selectWorldMap(candidate.mapId);
-        renderWorldMapOverlapChoices(choices, candidate.mapId);
-      };
-      picker.append(button);
-    }
-    $('#worldMapDetail').prepend(picker);
-}
-async function selectWorldMapRegionAtPoint(event, regions) {
-  const choices = worldMapRegionsAtPoint(event, regions);
-  if (!choices.length) return;
-  await selectWorldMap(choices[0].mapId);
-  renderWorldMapOverlapChoices(choices, choices[0].mapId);
+  renderWorldMapDestinationList();
+  if (!view) return;
+  const image = $('#worldMapImage');
+  const asset = '/ro/client/world-map/rainbow-world-map.png';
+  image.dataset.gameSrc = asset;
+  if (image.getAttribute('src') !== asset) image.src = asset;
+  $('#worldMapCanvas').onclick = null;
+  RainbowWorldMap.mount({view, config: RainbowWorldMapConfig,
+    nodes: $('#worldMapNodes'), image, detail: $('#worldMapDetail'),
+    select: id => view.maps[id]?.category === 'TOWN'
+      ? selectTownWorldMap(id) : selectWorldMap(id),
+    show: showWorldMapDetail, close: () => closeWorldMapDetail()});
 }
 function setSelectedWorldMap(mapId) {
   selectedWorldMapId = mapId;
@@ -7066,7 +6965,7 @@ async function selectWorldMap(mapId) {
   if (detail.classList.contains('hidden')) worldMapDetailTrigger = document.activeElement;
   const title = document.createElement('h3');
   title.id = 'worldMapDetailTitle';
-  title.textContent = map.name;
+  title.textContent = `${map.name}（${RainbowWorldMap.rangeText(map.fullLevelRange)}）`;
   const heading = document.createElement('div');
   heading.className = 'world-map-detail-heading';
   const close = document.createElement('button');
@@ -7138,17 +7037,17 @@ async function selectWorldMap(mapId) {
           ? `${availability.cooldownRemaining} 秒後可再次傳送`
           : buttonState === 'INSUFFICIENT_ZENY'
             ? `Zeny 不足：需 ${availability.cost}，現有 ${availability.currentZeny}`
-            : '更換該地圖掛機';
+            : '設定掛機地圖';
     apply.disabled = buttonState !== 'AVAILABLE';
   }
   apply.onclick = () => {
     if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
     const confirm = $('#worldMapConfirm');
-    $('#worldMapConfirmTitle').textContent = `是否更換至${map.name}掛機？`;
+    $('#worldMapConfirmTitle').textContent = `是否設定 ${map.name} 為掛機地圖？需要補給時，先前往世界樹，完成後自動前往此地掛機。`;
     $('#worldMapConfirmCost').textContent =
       `傳送費用：${availability?.cost === 0 ? '免費' : `${availability?.cost ?? '待確認'} Zeny`}`;
     const submit = $('#worldMapConfirmSubmit');
-    submit.textContent = '確定更換';
+    submit.textContent = '設定掛機地圖';
     submit.disabled = false;
     prepareWorldMapTravelFilm('high');
     confirm.classList.remove('hidden');
@@ -7286,8 +7185,7 @@ function renderWorldMapDestinationList() {
     list.dataset.category = selectedWorldMapCategory;
     const query = input.value.trim().toLocaleLowerCase();
     const rows = farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [];
-    list.replaceChildren(...rows.filter((row) =>
-      !query || `${row.name} ${row.map}`.toLocaleLowerCase().includes(query))
+    list.replaceChildren(...RainbowWorldMap.listRows(rows, farmMapAvailabilityData?.worldMap?.maps ?? {}, query)
       .map((row) => {
         const button = document.createElement('button');
         button.type = 'button';
@@ -7296,7 +7194,7 @@ function renderWorldMapDestinationList() {
         button.dataset.category = selectedWorldMapCategory;
         button.title = row.name;
         const name = document.createElement('span');
-        name.textContent = row.name;
+        name.textContent = `${row.name}（${RainbowWorldMap.rangeText(row.range)}）`;
         button.append(name);
         button.classList.toggle('long-name', [...row.name.replace(/\s/g, '')].length > 12);
         button.onclick = () => {
@@ -8722,10 +8620,10 @@ function selectTownWorldMap(mapId) {
   }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
-  $('#worldMapConfirmTitle').textContent = `是否傳送至${town.name ?? town.map}？`;
+  $('#worldMapConfirmTitle').textContent = `是否前往 ${town.name ?? town.map}？抵達後回城待機。`;
   $('#worldMapConfirmCost').textContent = '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
-  submit.textContent = '確定傳送';
+  submit.textContent = '前往城鎮';
   submit.disabled = false;
   prepareWorldMapTravelFilm('high');
   confirm.classList.remove('hidden');

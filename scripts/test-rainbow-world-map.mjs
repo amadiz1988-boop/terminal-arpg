@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import '../ops/ro-stack/dashboard/world-map-grid.js';
+import {runInNewContext} from 'node:vm';
+const core=globalThis.RainbowWorldMap;
+const context={};runInNewContext(fs.readFileSync('ops/ro-stack/dashboard/world-map-grid-config.js','utf8'),context);
+const config=context.RainbowWorldMapConfig;
+const data=JSON.parse(fs.readFileSync('public/ro/data/map-info.json','utf8'));
+const view={...data.worldMap,maps:data.maps};
+test('fixed square cells preserve source-supported grouping without overlap',()=>{
+ const model=core.grid(view,config),positions=new Set();
+ for(const c of model.cells){const key=`${c.col}:${c.row}`;assert.ok(!positions.has(key));positions.add(key);}
+ const cell=model.cells.find(c=>c.family==='izlude');
+ assert.ok(cell.mapIds.includes('iz_dun00'));assert.ok(cell.mapIds.includes('izlude'));
+ assert.equal(model.unmapped.length,0);
+ const maps=model.cells.flatMap(c=>c.mapIds);assert.equal(new Set(maps).size,349);
+ assert.ok(!maps.some(core.hidden));assert.equal(Object.keys(config.parents).length,58);
+});
+test('server projection may prune parent maps; denied maps are never restored',()=>{
+ const projected={regions:view.regions.filter(r=>r.mapIds.includes('iz_dun00')).map(r=>({...r,mapIds:['iz_dun00']})),maps:{iz_dun00:data.maps.iz_dun00}};
+ const model=core.grid(projected,config);assert.equal(model.cells.length,1);
+ assert.deepEqual(model.cells[0].mapIds,['iz_dun00']);assert.equal(model.cells[0].family,'izlude');
+});
+test('lists hide requested maps, sort ranges and keep unknown last',()=>{
+ const maps={a:{fullLevelRange:{min:10,max:40}},b:{fullLevelRange:{min:10,max:20}},c:{}};
+ const rows=core.listRows(['a','c','b','jor_twig'].map(map=>({map,name:map})),maps);
+ assert.deepEqual(rows.map(r=>r.map),['b','a','c']);
+ assert.equal(core.rangeText(rows[2].range),'等級資料未提供');
+});
+test('gray wolf current generator accepts pinned Native coordinate-free rows',()=>{
+ const source=fs.readFileSync('scripts/build-ro-map-info.mjs','utf8');
+ const literal=source.match(/const match = line\.match\(\s*(\/\^\(\[\^,\\s\][\s\S]*?\/)\s*,?\s*\);/);
+ assert.ok(literal,'actual generator expression is required');
+ const expression=runInNewContext(literal[1]);
+ const native=execFileSync('git',['-C','C:/Users/Administrator/source/ghost-island-rathena','show','0695955e2f1f532ab45dbf4f153fdebea13e436f:npc/re/mobs/fields/gw_fild.txt'],{encoding:'utf8'});
+ const rows=native.split(/\r?\n/).map(r=>r.match(expression)).filter(Boolean);
+ assert.equal(rows.length,8);
+ for(const id of ['gw_fild01','gw_fild02']){
+  const detail=JSON.parse(fs.readFileSync(`public/ro/data/map-info/${id}.json`,'utf8'));
+  assert.equal(rows.filter(r=>r[1]===id).reduce((sum,r)=>sum+Number(r[3]),0),detail.totalMonsters);
+  assert.deepEqual(data.maps[id].fullLevelRange,detail.fullLevelRange);
+ }
+ assert.ok('pay_fild01,0,0,0,0\tmonster\tPoring\t1002,15,1000,2000'.match(expression));
+ assert.equal('//gw_fild01\tmonster\tx\t1002,1'.match(expression)?.[1],'//gw_fild01');
+});
+test('gameplay and identity restore implementation remains at accepted base 78dc',()=>{
+ for(const file of ['ops/ro-stack/dashboard/world-map-teleport-presentation.mjs','ops/ro-stack/dashboard/service-entry-session.mjs','ops/ro-stack/dashboard/service-entry.mjs','ops/ro-stack/dashboard.mjs']){
+  const base=execFileSync('git',['show',`78dc7ccb278d23ebb27a51db92ff004067c2804f:${file}`],{encoding:'utf8'});
+  assert.equal(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n'),base.replace(/\r\n/g,'\n'),file);
+ }
+});
