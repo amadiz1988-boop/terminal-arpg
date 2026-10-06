@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "b725fe1324600d042c47eb24c02356dbe802346c",
+  "tooling_sha": "e556ddac30864cf807cd6c5dd4b33da01f51baf0",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -243,21 +243,21 @@
     "G108_SERVICE_INDEX_20261006_bfd4c1a": {
       "status": "ACTIVE",
       "owner_task_id": "G8L-108",
-      "manifest_digest": "87A9E21FC8417F66D1161C402A37A83CFD59E87F947B93868F70F6B7E53B4B9A",
+      "manifest_digest": "7621F2C33405D8D71ABB3FBFE9482A6B5CD5880366BC7E9FD19D731929DDA1E7",
       "product_version": "G108_SERVICE_INDEX_20261006_bfd4c1a",
-      "executor_sha": "b725fe1324600d042c47eb24c02356dbe802346c",
-      "executor_fingerprint": "FC600E3721A085875765A7813E1E1869B3CEBEEAE130EC4AB7616582ED1898A7",
+      "executor_sha": "e556ddac30864cf807cd6c5dd4b33da01f51baf0",
+      "executor_fingerprint": "2E6A8DE3B5DBE9F5B7BD2EEDD5BE52E309469662A41D165E6CB07ECBBBE39B3E",
       "service_index_representation": {
         "schema_version": "g108-service-index-representation-v1",
         "release_id": "G108_SERVICE_INDEX_20261006_bfd4c1a",
         "owner_task_id": "G8L-108",
-        "manifest_digest": "87A9E21FC8417F66D1161C402A37A83CFD59E87F947B93868F70F6B7E53B4B9A",
-        "executor_sha": "b725fe1324600d042c47eb24c02356dbe802346c",
-        "fingerprint": "FC600E3721A085875765A7813E1E1869B3CEBEEAE130EC4AB7616582ED1898A7",
+        "manifest_digest": "7621F2C33405D8D71ABB3FBFE9482A6B5CD5880366BC7E9FD19D731929DDA1E7",
+        "executor_sha": "e556ddac30864cf807cd6c5dd4b33da01f51baf0",
+        "fingerprint": "2E6A8DE3B5DBE9F5B7BD2EEDD5BE52E309469662A41D165E6CB07ECBBBE39B3E",
         "task_hashes": [
-          "FF403C9F23A4FF685DE64FFCA084394A37910D42B17322DF4C4DF5D002998E4F",
-          "8494E8F9698FEDA0B2EF08AC8359F55F8C20107FBC1A0AB0FA2BA7EFDA2F162C",
-          "F26EFE8200515D49C39BCCAF66A5BE62B6D8A68E598DE3B65EB7A9A7DC491F95"
+          "0274A4C75578DC99A24E1A4A11406B1D2150F666F378164F92DA96F31CB36E2C",
+          "A9B77893031207EDEFBD96264DECCAFCDE5F9926FA672D09FF78BAE306C19577",
+          "1DEE03C407733FC324DB1983CACE793913055B2F959B9C2CF2BA7B4FFA52682D"
         ],
         "retained_representation": {
           "schema_version": "g108-retained-representation-v1",
