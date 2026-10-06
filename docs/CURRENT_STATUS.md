@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 三張卡原色粒子對照 Demo，待使用者確認
+
+依後續要求另加 `/?particles` 本機預覽，`/` 維持三張簡潔版。fixture 按 query 啟用獨立 `card-synthesis-particle-preview.mjs`；不改 reveal／effects／交易程式。左右邊緣各以卡寬三分之一為區域，右側錯開生命週期聚合、左側漂散淡出，大小／起點／速度及少量拖尾不規則；顏色採已載入 verified 卡圖對應像素。中央不遮罩，沒有新增卡圖請求；最多8條、每側160粒、採樣快取64張，定格後移除遮罩與 canvas。
+
+Browser 觀察：粒子版單列296px，實際320粒／僅3張採樣，僅2張邊緣卡套遮罩；完成升階後 canvas0／遮罩0且大圖出現。簡潔版同寬且 canvas0。語法與 diff 檢查通過；未重驗原生交易。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-20261006.png`。兩版均為新候選，未取代原PC接受版，未push／部署。
+
 ## 2026-10-06 G8L-106 三張可視卡位 Demo，待使用者確認
 
 依使用者「顯示前中後三張」要求，只改 `card-synthesis-ui.css` 的拉霸 panel 寬度：單列按三張卡與兩個間距計算，compact 跟隨既有 54px 卡寬，批量雙欄容器同步縮短。卡片尺寸、十五秒節奏、五種動作、7:3 過場、音效、結果大圖及交易程式未改。先前選定 fb4b 與 PC 接受的 source preparation 保留，本版僅候選 Demo，未 push／部署。

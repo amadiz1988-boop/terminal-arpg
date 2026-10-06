@@ -131,6 +131,7 @@ import {CardSynthesisController} from '/card-synthesis-session.mjs';
 import {openSurface} from '/krm-frozen-shared.mjs';
 let scene;const c=new CardSynthesisController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
 if(new URLSearchParams(location.search).has('qa'))document.body.classList.add('qa');
+if(new URLSearchParams(location.search).has('particles')){const {mountParticlePreview}=await import('/card-synthesis-particle-preview.mjs');mountParticlePreview();}
 window.__controller=c;await c.read();scene=cardSynthesisSurface(c);openSurface(scene,document.getElementById('host'));await c.resume();
 const current=(await(await fetch('/metrics')).json()).mode;
 for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===current));b.onclick=async()=>{await fetch('/fixture/'+b.dataset.mode,{method:'POST'});localStorage.removeItem('card-synthesis-pending-7');location.reload();};}
