@@ -4433,10 +4433,13 @@ async function ensureMap(name) {
       { cache: 'default' },
     );
     if (!response.ok) throw new Error();
-    mapField = parseFld2(new Uint8Array(await response.arrayBuffer()));
+    const field = parseFld2(new Uint8Array(await response.arrayBuffer()));
+    if (mapFieldName !== name) return;
+    mapField = field;
     minimapTerrain = null;
     minimapTerrainKey = '';
   } catch {
+    if (mapFieldName !== name) return;
     mapFieldError = '地形檔讀取失敗';
     mapFieldName = '';
   }
@@ -4678,7 +4681,7 @@ function syncMinimapCanvas(canvas) {
     originalWidth = Number(original?.entry?.width),
     originalHeight = Number(original?.entry?.height),
     useOriginal =
-      original?.mode === 'RO_ORIGINAL' &&
+      ['RO_ORIGINAL', 'WORLD_TREE_DECORATIVE'].includes(original?.mode) &&
       Number.isFinite(originalWidth) &&
       Number.isFinite(originalHeight),
     naturalWidth = useOriginal ? originalWidth : mapField?.width,
@@ -4733,11 +4736,11 @@ function paintMinimap(now) {
       originalManager = ensureOriginalMinimapManager(),
       background = originalManager?.state(mapFieldName),
       sourceWidth =
-        background?.mode === 'RO_ORIGINAL'
+        ['RO_ORIGINAL', 'WORLD_TREE_DECORATIVE'].includes(background?.mode)
           ? Number(background.entry?.width)
           : mapField.width,
       sourceHeight =
-        background?.mode === 'RO_ORIGINAL'
+        ['RO_ORIGINAL', 'WORLD_TREE_DECORATIVE'].includes(background?.mode)
           ? Number(background.entry?.height)
           : mapField.height,
       baseRect = originalApi
@@ -4752,26 +4755,33 @@ function paintMinimap(now) {
             { width, height },
           )
         : baseRect;
-    if (background?.mode === 'RO_ORIGINAL' && background.image)
+    if (['RO_ORIGINAL', 'WORLD_TREE_DECORATIVE'].includes(background?.mode) && background.image)
       ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
     else
       ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
     canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
     canvas.dataset.fallbackReason = background?.reason ?? '';
     canvas.title =
-      background?.mode === 'RO_ORIGINAL'
+      background?.mode === 'WORLD_TREE_DECORATIVE'
+        ? '世界樹場景示意；人物位置沿用伺服器座標，地形尚未校準'
+        : background?.mode === 'RO_ORIGINAL'
         ? 'RO 原廠彩色小地圖'
         : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
     const projected = (x, y) =>
       originalApi
         ? originalApi.worldMapCoordinate({ x, y }, mapField, rect)
         : { x: rect.x + x, y: rect.y + mapField.height - y };
-    const point = (x, y, size, color) => {
+    const point = (x, y, size, color, outline = false) => {
       const pixel = projected(x, y);
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
       ctx.fill();
+      if (outline) {
+        ctx.strokeStyle = '#07151f';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
     };
     const route = Array.isArray(live.route) ? live.route : [];
     for (const step of route) point(step.x, step.y, 2, '#fff2a8');
@@ -4862,6 +4872,7 @@ function paintMinimap(now) {
       self.y,
       performance.now() < damageFlashUntil ? 9 : 6,
       performance.now() < damageFlashUntil ? '#ff354a' : '#50ffb1',
+      background?.mode === 'WORLD_TREE_DECORATIVE',
     );
   }
   const moving = [...minimapTracks.values()].some((track) => now < track.until);

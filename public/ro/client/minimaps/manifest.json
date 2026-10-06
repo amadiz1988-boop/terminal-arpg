@@ -2611,6 +2611,21 @@
       "outputHash": "2af18304ab5277ddbc9a68ba170e191bfadb974ad65f85fc39b61e8e7c625939",
       "availability": "AVAILABLE",
       "conversion": "BMP to PNG; exact RGB preserved; magenta key made transparent"
+    },
+    {
+      "map": "g8l_hub",
+      "availability": "AVAILABLE",
+      "presentation": "DECORATIVE",
+      "sourceFormat": "PNG",
+      "sourceType": "USER_SELECTED_GENERATED_IMAGE",
+      "sourceHash": "0300fdd17dccbe3929fb05a152711dcf5448fa6f82a231e3ce3a8609b955f641",
+      "outputHash": "0300fdd17dccbe3929fb05a152711dcf5448fa6f82a231e3ce3a8609b955f641",
+      "width": 1254,
+      "height": 1254,
+      "webAsset": "/ro/client/minimaps/g8l_hub.png?v=0300fdd17dccbe39",
+      "calibration": "UNVERIFIED",
+      "sourceReference": "G8L-110 selected image 2026-10-04",
+      "modified": false
     }
   ]
 }

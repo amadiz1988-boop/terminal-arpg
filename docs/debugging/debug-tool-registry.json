@@ -2,7 +2,8 @@
   "schema": "ghost-island.debug-tool-registry.v1",
   "policy": "DEBUG_TOOLING_MANDATORY_V1",
   "layers": [
-    "DEPLOYMENT"
+    "DEPLOYMENT",
+    "BROWSER"
   ],
   "tools": [
     {
@@ -121,6 +122,24 @@
       "gapIds": [
         "GAP-G108-V2-REAL-SEAL-BINDING"
       ]
+    },
+    {
+      "id": "world-tree-minimap-candidate",
+      "status": "PARTIAL",
+      "path": "scripts/test-world-tree-minimap.mjs",
+      "layers": [
+        "BROWSER"
+      ],
+      "covers": [
+        "Selected hub decoration versus unchanged original maps",
+        "Actual Canvas painter desktop/mobile geometry and field-load map-switch race"
+      ],
+      "command": "node --test scripts/test-world-tree-minimap.mjs",
+      "test": "node --test scripts/test-world-tree-minimap.mjs",
+      "limits": "SOURCE_AND_ISOLATED_COMPONENT_ONLY; no live authority, terrain calibration or Production Browser proof",
+      "gapIds": [
+        "GAP-G110-DECORATIVE-MINIMAP"
+      ]
     }
   ],
   "gaps": [
@@ -199,6 +218,16 @@
         "DEPLOYMENT"
       ],
       "requiredTool": "Extend canonical KRM producer; no second executor or global KRM override"
+    },
+    {
+      "id": "GAP-G110-DECORATIVE-MINIMAP",
+      "status": "IN_PROGRESS",
+      "owner": "G104/G110",
+      "capability": "Hub selected decoration and independent existing coordinate overlay",
+      "layers": [
+        "BROWSER"
+      ],
+      "requiredTool": "Existing minimap manager and painter direct fixture, isolated browser and governed Web manifest rehearsal; live calibration pending"
     }
   ]
 }

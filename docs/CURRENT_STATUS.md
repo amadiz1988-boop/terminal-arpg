@@ -1008,3 +1008,8 @@ Native successor 准入受既有首次 promotion scope 限制，正式發布仍�
 - 來源候選已移除一般怪出生檔案的 `fields/dungeons` 路徑白名單、`restricted 7` 的通用傳送否決及 Web 固定掛機落點要求。Web 對無著陸提示的掛機地圖，以既有 `world_map_teleport` 命令送 `anchorX=0, anchorY=0`，由 Native 挑選與核定安全格。
 - 五張目標 `ver_eju`、`ver_tunn`、`verus03`、`niflheim`、`tur_dun05` 均通過來源 catalog 與 Player 投影。可見掛機圖由 274 重算為 281；額外兩張 `lasa_fild01`、`lasa_fild02` 由相同常駐出生規則取得准入。`mag_dun03`、`lhz_dun03`、`ein_dun03` 仍因 `nowarpto` 關閉；`thor_v03` 仍無有效一般掛機怪。
 - 既有 `prepare_farm_switch` 補給前置命令要求正座標。無固定落點且權威補給預檢失敗時，Web 回覆 `WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE`，不送虛構座標。一般五圖 Player live、Settings、World Map、Kafra Browser、音效聆聽及 final receipt 均尚未取得新版 Production 證據。
+
+## 2026-10-06 G104 / G110 隔離候選
+世界樹裝飾小地圖已接入既有元件，4 項 component 及4項 manifest primitive檢查通過。
+IAB desktop/mobile 為 synthetic component；完整發布與 Production Browser 未執行。
+來源與回復、校準限制見 docs/project-control/g110-minimap-pilot.md。G108正式基線及產品決策待中控。

@@ -163,7 +163,8 @@
         };
       if (record?.status === 'READY' && record.image)
         return {
-          mode: 'RO_ORIGINAL',
+          mode: map === 'g8l_hub' && record.entry.presentation === 'DECORATIVE'
+            ? 'WORLD_TREE_DECORATIVE' : 'RO_ORIGINAL',
           reason: null,
           entry: record.entry,
           image: record.image,
