@@ -1341,6 +1341,15 @@ export const G108_SERVICE_NATIVE_RECOVERY=Object.freeze({
   claim_path:'recovery/g108-service-native-one-shot-claim.json'
 });
 export const isG108ServiceNativeRecovery=(ctx,p=G108_SERVICE_NATIVE_RECOVERY)=>ctx.transactionId===p.transaction_id;
+// Legacy adoption returns the resolved evidence file; ACCEPTED_BASELINE_V1
+// returns only the sealed reference. Both name the same live Production proof.
+export function adoptedWebOwnershipReference(root,ownership) {
+  if(ownership?.file)return reference(root,ownership.file);
+  const r=ownership?.ref;
+  check(typeof r?.original_path==='string'&&r.original_path.startsWith('.local/ro-stack/krm-transactions/')&&
+    !r.original_path.includes('..')&&/^[a-f0-9]{64}$/i.test(r.sha256||''),'KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
+  return {path:r.original_path,sha256:r.sha256};
+}
 // Caller must already have proved nativeNotStarted(intent.expected, observed).
 export function claimG108ServiceNativeRecovery(ctx,observed,{pins=G108_SERVICE_NATIVE_RECOVERY}={}) {
   const p=pins,claim=at(ctx.txRoot,p.claim_path),journalFile=at(ctx.txRoot,'journal.json'),intentFile=at(ctx.txRoot,'stages/native.intent.json');

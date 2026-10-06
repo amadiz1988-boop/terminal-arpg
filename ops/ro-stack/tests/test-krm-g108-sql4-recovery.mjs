@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {G108_SQL4_RECOVERY,applyG108Sql4Recovery,hash,G108_SERVICE_NATIVE_RECOVERY,claimG108ServiceNativeRecovery} from '../krm-executor-contract.mjs';
+import {G108_SQL4_RECOVERY,applyG108Sql4Recovery,hash,G108_SERVICE_NATIVE_RECOVERY,claimG108ServiceNativeRecovery,adoptedWebOwnershipReference} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout,NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS} from '../deploy-native-candidate.mjs';
 
 // Temporary transaction fixture with the same shape as the retained G108 one.
@@ -106,4 +106,15 @@ test('only the exact service-index lease gets the longer Native caller bound',()
   assert.equal(nativeCallerTimeout('snapshot',lease,'G8L-108',p.lease_id),180000);
   for(const changed of [{fencing_generation:18},{status:'RELEASED'},{bundle_sha256:'0'.repeat(64)},{transaction_id:'other'}])
     assert.equal(nativeCallerTimeout('stop',{...lease,...changed},'G8L-108',p.lease_id),NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS);
+});
+test('adopted web ownership resolves both legacy file and accepted-baseline sealed reference',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'krm-web-own-'));
+  t.after(()=>{assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true});});
+  const rel='.local/ro-stack/krm-transactions/prev/recovery/g108-job-web-v1/payload/web/dashboard-start-ownership.json';
+  fs.mkdirSync(path.dirname(path.join(dir,rel)),{recursive:true});fs.writeFileSync(path.join(dir,rel),'{"services":{}}');
+  const sha=hash(path.join(dir,rel));
+  assert.deepEqual(adoptedWebOwnershipReference(dir,{file:path.join(dir,rel)}),{path:rel,sha256:sha});
+  assert.deepEqual(adoptedWebOwnershipReference(dir,{value:{},ref:{path:'objects/x',original_path:rel,sha256:sha}}),{path:rel,sha256:sha});
+  for(const bad of [undefined,{value:{}},{ref:{original_path:'../x',sha256:sha}},{ref:{original_path:'docs/x.json',sha256:sha}},{ref:{original_path:rel}}])
+    assert.throws(()=>adoptedWebOwnershipReference(dir,bad),/KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED/);
 });
