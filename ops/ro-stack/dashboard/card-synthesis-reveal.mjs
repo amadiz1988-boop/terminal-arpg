@@ -223,7 +223,7 @@ export class CardSynthesisReveal {
       const end = laneW / 2 - (before.length * (w + gap) + w / 2), step = w + gap;
       const duration = Math.max(1000, REEL_MS - (Date.now() - this.startedAt) - (this.lanes.length - 1 - i) * 100);
       const anim = strip.animate(landingProfile().map(([offset, left]) => ({offset, transform: `translateX(${end + left * step}px)`,
-        filter: left > 6 ? 'blur(2px)' : left > 1.5 ? 'blur(0.6px)' : 'blur(0)', easing: offset < 0.46 ? 'linear' : 'ease-in-out'})),
+        easing: offset < 0.46 ? 'linear' : 'ease-in-out'})),
       {duration, fill: 'forwards'});
       this.animations.push(anim); anim.finished.then(() => this.hit(i), () => {});
       this.effects.resetLane(i);

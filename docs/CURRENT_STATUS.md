@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 粒子版 v2 與拉霸去模糊，待使用者確認
+
+依使用者要求重做：`card-synthesis-reveal.mjs` 移除高速段 `blur` 濾鏡，三張版與粒子版都不再模糊。`/?particles` 改用全畫面 canvas，粒子可飛出拉霸框：右側從框外四散漂浮的卡色光點螺旋聚攏成卡，左側卡片碎散成光點往外上飄淡出；散布半徑上限約一張卡高，採卡圖原色。Browser 觀察 Boss 必定升階一次：粒子約1450、strip filter none、邊緣卡遮罩生效、定格後畫布移除。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v2-20261006.png`。仍為本機候選，未 push／部署。
+
 ## 2026-10-06 G8L-106 三張卡原色粒子對照 Demo，待使用者確認
 
 依後續要求另加 `/?particles` 本機預覽，`/` 維持三張簡潔版。fixture 按 query 啟用獨立 `card-synthesis-particle-preview.mjs`；不改 reveal／effects／交易程式。左右邊緣各以卡寬三分之一為區域，右側錯開生命週期聚合、左側漂散淡出，大小／起點／速度及少量拖尾不規則；顏色採已載入 verified 卡圖對應像素。中央不遮罩，沒有新增卡圖請求；最多8條、每側160粒、採樣快取64張，定格後移除遮罩與 canvas。
