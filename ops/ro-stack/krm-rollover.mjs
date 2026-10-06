@@ -109,7 +109,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
         }});
     } else check(equal(oldBundle.release,terminal?verifyReference(bundleRoot,p.terminal.final_receipt).release:original.pending.release),
       'KRM_PREDECESSOR_RELEASE_CHANGED');
-    assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);
+    assertFiles(root,[...oldBundle.native,...effective.files,...(effective.config||[]),...(effective.chain?.absent||[])]);
     assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
     const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode,evidenceClosure:p.evidence_closure??null});
     for(const ref of history)check(p.history.some(x=>x.original_path===ref.path && sameHash(x.sha256,ref.sha256)),
@@ -117,7 +117,8 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
       'KRM_REUSED_SQL_IDENTITY_CHANGED');
     check(equal(inspectRolloverAssetDelta(effective.files.filter(r=>!(bundle.removed_files||[]).some(x=>x.path===r.path)),bundle.files,contract),bundle.asset_delta||null),'KRM_ASSET_DELTA_CHANGED');
-    if(bundle.config_mode==='ADOPT')check(adoptedConfigMatches(bundle,oldBundle,contract),'KRM_CONFIG_ADOPTION_CHANGED');
+    if(bundle.config_mode==='ADOPT')check(adoptedConfigMatches(bundle,{...oldBundle,config:effective.config,
+      config_identity_sha256:effective.config_identity_sha256},contract),'KRM_CONFIG_ADOPTION_CHANGED');
     const nativeRecovery=bundle.native_mode==='ADOPT'?predecessorNativeRecovery(bundle,bundleRoot):null;
     const a=await authority(ctx,args.adapterFactory);
     const before=assertRuntime(await a.snapshot());

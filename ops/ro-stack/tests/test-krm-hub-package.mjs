@@ -6,7 +6,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
-import { at,hash,reference,writeNew } from '../krm-executor-contract.mjs';
+import { at,hash,reference,writeNew,read,verifyHistoryReference,verifyG108HubConfigRecord,
+  verifyG108JobWebRecord,effectivePredecessor,G108_HUB_CORRECTION } from '../krm-executor-contract.mjs';
 import { HUB_FILES,inspectHubPackageTargets,prepareRolloverConfig,rolloverRollback,
   G108_HUB_SOURCE,selectG108HubConfigSource } from '../krm-rollover-admission.mjs';
 import { copyVerified,sealRolloverConfigPayloads,verifyKrmConfigSourcePaths,verifyKrmHubConfigMode,
@@ -23,6 +24,45 @@ function cache(name) {
   b.writeUInt32LE(b.length,0);b.writeUInt16LE(1,4);b.write(name,8,'ascii');
   b.writeInt16LE(2,20);b.writeInt16LE(2,22);b.writeInt32LE(encoded.length,24);encoded.copy(b,28);return b;
 }
+
+test('accepted G108 corrected config and Job Web survive no-overlay sealed adoption',
+  {skip:!process.env.G108_HUB_PREDECESSOR_ROOT},t=>{
+  const root=process.env.G108_HUB_PREDECESSOR_ROOT,p=G108_HUB_CORRECTION,
+    tx='.local/ro-stack/krm-transactions/'+p.transaction_id,old=read(at(root,tx+'/bundle/bundle.json')),
+    journal=read(at(root,tx+'/journal.json')),terminal=read(at(root,tx+'/final-receipt.json')),records=new Map();
+  const load=ref=>{records.set(ref.path,ref);return verifyHistoryReference(root,ref);};
+  load(reference(root,at(root,tx+'/journal.json')));
+  const corrected=verifyG108HubConfigRecord(load,terminal.config_amendment,old,journal.lease,p.bundle_sha256);
+  const job=verifyG108JobWebRecord(load,terminal.web_amendment,old,journal.lease);
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'g108-config-sealed-'));
+  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  let bytes=0;const history=[...records.values()].map((r,i)=>{
+    const content=fs.readFileSync(at(root,r.path));bytes+=content.length;
+    assert.ok(bytes<16*1024*1024,'bounded receipt fixture');
+    const name='history/'+i;put(temp,name,content);return {...r,path:name,original_path:r.path};
+  });
+  put(temp,'final.json',fs.readFileSync(at(root,tx+'/final-receipt.json')));
+  const next={predecessor:{transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,history,
+    journal:history.find(r=>r.original_path===tx+'/journal.json'),
+    terminal:{final_receipt:reference(temp,at(temp,'final.json'))}}};
+  const effective=effectivePredecessor(next,temp,old,journal.lease);
+  assert.equal(effective.chain,null);assert.deepEqual(effective.files,job.files);
+  assert.deepEqual(effective.config,corrected.config);assert.equal(effective.config_identity_sha256,corrected.identity);
+  const inputs=process.env.G108_SERVICE_INDEX_INPUTS;
+  assert.ok(inputs,'actual prepared inputs required');
+  const contract=read(at(inputs,'producer-contract.json')),manifest=read(at(inputs,'manifest.json'));
+  const adopted=prepareRolloverConfig(root,manifest.candidate_root,manifest,{bundle:old},contract);
+  assert.deepEqual(adopted.rows,effective.config);
+  assert.equal(verifyKrmHubConfigMode({config_mode:'ADOPT',config:adopted.rows,
+    config_identity_sha256:corrected.identity},{...old,config:effective.config,config_identity_sha256:corrected.identity},contract),true);
+  assert.throws(()=>effectivePredecessor(next,temp,old,{...journal.lease,lease_id:'foreign'}),/KRM_G108_HUB_IDENTITY/);
+  const missing=structuredClone(next);missing.predecessor.history=history.filter(r=>!r.original_path.endsWith('/reconciliation.json'));
+  assert.throws(()=>effectivePredecessor(missing,temp,old,journal.lease),/KRM_PREDECESSOR_EVIDENCE_NOT_SEALED/);
+  const wrong=structuredClone(next);wrong.predecessor.history.find(r=>r.original_path===terminal.config_amendment.path).sha256='0'.repeat(64);
+  assert.throws(()=>effectivePredecessor(wrong,temp,old,journal.lease),/KRM_PREDECESSOR_EVIDENCE_NOT_SEALED/);
+  assert.throws(()=>prepareRolloverConfig(root,manifest.candidate_root,manifest,{bundle:old},
+    {...contract,rollover:{...contract.rollover,predecessor:{...contract.rollover.predecessor,bundle_sha256:'0'.repeat(64)}}}),/KRM_PREDECESSOR_BUNDLE_CHANGED/);
+});
 test('G108 accepted Git source selects missing NPCs and only their allowlist dependency',
   {skip:!process.env.G108_ACCEPTED_NATIVE_SOURCE},()=>{
   const p=G108_HUB_SOURCE,nativeRoot=process.env.G108_ACCEPTED_NATIVE_SOURCE,

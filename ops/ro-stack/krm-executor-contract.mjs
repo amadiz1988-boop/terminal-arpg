@@ -257,16 +257,24 @@ export function assertNoLiveTransaction(root,self=null,closureOptions={}) {
 export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKrm) {
   const p=bundle.predecessor;
   const terminal=p.terminal?verifyReference(dir,p.terminal.final_receipt):null;
+  const corrected=terminal?.config_amendment?verifyG108HubConfigRecord(ref=>{
+    const matches=p.history.filter(r=>r.original_path===ref.path&&sameHash(r.sha256,ref.sha256));
+    check(matches.length>0&&matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
+    return verifyHistoryReference(dir,matches[0]);
+  },terminal.config_amendment,oldBundle,lease,p.bundle_sha256):null;
+  check(!terminal?.effective_config_identity||corrected&&sameHash(terminal.effective_config_identity,corrected.identity),
+    'KRM_G108_HUB_EFFECTIVE_CONFIG');
+  const config=corrected?.config??oldBundle.config,config_identity_sha256=corrected?.identity??oldBundle.config_identity_sha256;
   const job=terminal?.web_amendment?verifyG108JobWebRecord(r=>predecessorEvidence(bundle,dir,r).value,
     terminal.web_amendment,oldBundle,lease):null;
   if(job)check(terminal.web_git_sha===G108_JOB_WEB.web_sha&&equal(terminal.effective_release,{...oldBundle.release,web_sha:G108_JOB_WEB.web_sha}),
     'KRM_G108_JOB_PREDECESSOR_IDENTITY');
   const files=job?.files||oldBundle.files,release=job?terminal.effective_release:oldBundle.release;
-  if(!webOverlays(p).length)return {files,chain:null};
+  if(!webOverlays(p).length)return {files,config,config_identity_sha256,chain:null};
   check(p.terminal && !p.aborted_lineage,'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
   const chain=verifyWebOverlayChain({spec:KRM.rollover?.predecessor,overlays:p.web_overlays,load:ref=>verifyReference(dir,ref),
     base:p.transaction_id,baseRelease:release,baseFence:lease.fencing_generation??0,baseFiles:files});
-  return {files:chain.files,chain};
+  return {files:chain.files,config,config_identity_sha256,chain};
 }
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
 export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
@@ -641,7 +649,8 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
     if(stage.startsWith('sql-')) {
       const i=Number(stage.slice(4));check(equal(oldBundle.sql[i],current.sql[i]),'KRM_ADOPTED_SQL_INVALID');
     } else if(stage==='config') {
-      check(equal(current.config,oldBundle.config) && sameHash(current.config_identity_sha256,oldBundle.config_identity_sha256),
+      const effective=effectivePredecessor(current,dir,oldBundle,lease,KRM);
+      check(equal(current.config,effective.config) && sameHash(current.config_identity_sha256,effective.config_identity_sha256),
         'KRM_ADOPTED_CONFIG_CHANGED');
     } else if(stage==='native') {
       check(current.native.length===oldBundle.native.length && current.native.every(x=>
@@ -757,6 +766,40 @@ export function g108HubEffectiveConfig(bundle,rows) {
     p.rows.every(r=>bundle.config.filter(x=>x.path===r.path&&sameHash(x.sha256,r.before)).length===1),
     'KRM_G108_HUB_ROWS');
   return bundle.config.map(r=>({...r,sha256:p.rows.find(x=>x.path===r.path)?.after||r.sha256}));
+}
+// The accepted result pins a finite receipt graph. Sealed verification resolves
+// every member through copied hash-bound evidence, never through current files.
+export function verifyG108HubConfigRecord(load,ref,bundle,lease,bundleHash) {
+  const p=G108_HUB_CORRECTION,q=G108_HUB_RECONCILIATION,base='.local/ro-stack/krm-transactions/'+p.transaction_id+'/'+p.directory+'/';
+  assertG108HubCorrectionIdentity({transactionId:lease.transaction_id,bundle,lease,bundleHash});
+  check(ref?.path===base+'result.json'&&sameHash(ref.sha256,G108_JOB_WEB.hub_result_sha256),'KRM_G108_HUB_RESULT_CHANGED');
+  const result=load(ref),intent=load(result.intent),generation=load(result.generation),saved=load(result.saved),reconciled=load(result.reconciliation);
+  const bound=v=>v.transaction_id===p.transaction_id&&v.lease_id===p.lease_id&&v.fencing_generation===p.fence&&sameHash(v.bundle_sha256,p.bundle_sha256);
+  check([result,intent,generation,reconciled].every(bound)&&result.result==='COMPLETE'&&equal(result.rows,p.rows)&&
+    equal(intent.rows,p.rows)&&result.intent.path===base+'intent.json'&&result.generation.path===base+'generation.json'&&
+    result.saved.path===base+'saved.json'&&result.reconciliation.path===base+'reconciliation.json', 'KRM_G108_HUB_RESULT_CHANGED');
+  check(equal(reconciled.profile,q)&&reconciled.result==='RECONCILED_SAME_GENERATION'&&reconciled.lifecycle_actions===0&&
+    reconciled.config_writes===0&&reconciled.health_confirmed===true&&equal(reconciled.runtime,generation.runtime)&&
+    equal(reconciled.source_authority?.g108_amendment?.amendment?.reconciliation,q),'KRM_G108_RECONCILIATION_RESULT');
+  validateG108ReconciliationRuntime(generation.runtime);
+  for(const [name,sha256]of Object.entries(q.evidence))load({path:base+name,sha256});
+  const applied=load(intent.journal);
+  check(sameHash(intent.journal.sha256,p.journal_sha256)&&applied.status==='APPLIED'&&applied.revision===10&&
+    equal(applied.stages,intent.stages)&&equal(generation.original_native_stage,intent.stages.native),'KRM_G108_HUB_HISTORY_CHANGED');
+  for(const [stage,sha256]of Object.entries(p.stages)){
+    check(sameHash(intent.stages[stage]?.sha256,sha256),'KRM_G108_HUB_HISTORY_CHANGED');load(intent.stages[stage]);
+  }
+  validateG108QualifiedShutdown(saved,intent.risk_acceptance);
+  check(equal(result.risk_acceptance,intent.risk_acceptance)&&result.persistence_status==='UNPROVEN'&&
+    equal(intent.source_authority?.g108_amendment?.amendment?.risk_acceptance,intent.risk_acceptance),'KRM_G108_HUB_RISK_AUTHORIZATION');
+  check(generation.job_independence?.path===base+'native-start-ownership.json'&&
+    sameHash(generation.job_independence.sha256,q.evidence['native-start-ownership.json']), 'KRM_G108_HUB_GENERATION_CHANGED');
+  load(generation.job_independence);
+  for(const kind of ['before','after'])for(const [i,row]of p.rows.entries())load({path:base+kind+'/'+i,sha256:row[kind]});
+  const config=g108HubEffectiveConfig(bundle,result.rows),identity=krmDigest(JSON.stringify(config));
+  check(sameHash(result.effective_config_identity,identity)&&sameHash(generation.effective_config_identity,identity),
+    'KRM_G108_HUB_EFFECTIVE_CONFIG');
+  return {config,identity};
 }
 export function validateG108HubLifecycle({ctx,journal,journalHash,intent,claim,action,claimed,saved,completed,failed}) {
   const p=assertG108HubCorrectionIdentity(ctx);

@@ -6,7 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {KRM,krmDigest,loadKrmSealBinding,assertKrmTuple,krmServiceHistorySpec} from '../krm-release-identity.mjs';
-import {sealKrmBundle,verifyBundle} from '../krm-release-bundle.mjs';
+import {sealKrmBundle,verifyBundle,verifyKrmSqlSuperset} from '../krm-release-bundle.mjs';
 import {precheckKrmRelease} from '../krm-release-precheck.mjs';
 import {inspectKrmNativeBuild} from '../krm-successor-contract.mjs';
 import {RELEASE_SCHEMA,EXECUTOR_SCHEMA,sealReleaseData,dataHash} from '../krm-release-data.mjs';
@@ -85,6 +85,18 @@ test('service index seal binding accepts exact fifth migration with original fou
   const f=serviceIndexBinding(fixture(t)),binding=f.bind();
   assert.equal(binding.contract.sql.length,5);assert.deepEqual(binding.contract.sql.slice(0,4),KRM.sql);
   assert.deepEqual(binding.contract.rollback,KRM.rollback);assert.deepEqual(f.calls,[]);
+});
+test('service index sealed SQL superset preserves prefix and rejects unbound fifth rows',t=>{
+  const f=serviceIndexBinding(fixture(t)),contract=f.bind().contract,
+    sql=contract.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256})),old={sql:sql.slice(0,4)},next={sql,sql_adoption_count:4};
+  assert.equal(verifyKrmSqlSuperset(next,old,contract),true);
+  for(const change of [b=>b.sql[4].sha256='0'.repeat(64),b=>b.sql[4].path='wrong.sql',
+    b=>b.sql[0].sha256='0'.repeat(64),b=>b.sql_adoption_count=3,b=>b.sql.push(b.sql[4])]){
+    const bad=structuredClone(next);change(bad);assert.throws(()=>verifyKrmSqlSuperset(bad,old,contract),/KRM_SQL_SUPERSET_INVALID/);
+  }
+  assert.throws(()=>verifyKrmSqlSuperset(next,old,{...contract,native:{...contract.native,accepted_source_sha:'0'.repeat(40)}}),
+    /KRM_SERVICE_INDEX_CONTRACT_INVALID/);
+  assert.equal(verifyKrmSqlSuperset({sql:old.sql,sql_adoption_count:3},{sql:old.sql.slice(0,3)},KRM),true);
 });
 for(const [name,change,error] of [
   ['changed historical prefix',c=>c.sql[0].git_blob_sha256='0'.repeat(64),/SQL_ROLLBACK/],

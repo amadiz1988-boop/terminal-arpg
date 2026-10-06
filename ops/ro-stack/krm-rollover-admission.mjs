@@ -5,7 +5,7 @@ import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABL
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment,
-  G108_JOB_WEB,g108JobWebAmendment } from './krm-executor-contract.mjs';
+  G108_JOB_WEB,G108_HUB_CORRECTION,g108JobWebAmendment } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
@@ -118,7 +118,8 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   }
   if(hub){
     for(const name of ['intent.json','applied-journal.json','save-before.json','saved.json','stop-claim.json','start-claim.json',
-      'file-0.json','file-1.json','native-start-ownership.json','generation.json','result.json']){
+      'file-0.json','file-1.json','native-start-ownership.json','generation.json','result.json',
+      ...(hub.result.reconciliation?['reconciliation.json','failure.json']:[])]){
       const ref=reference(root,at(root,tx+'/recovery/g108-hub-config-v1/'+name));remember(ref,verifyReference(root,ref),true);
     }
     for(const kind of ['before','after'])for(const i of [0,1]){
@@ -608,7 +609,18 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=hist
   check(sameHash(krmDigest(input),c.preimage_sha256) && sameHash(krmDigest(source),c.source_sha256),
     'KRM_CONFIG_SOURCE_OR_PREIMAGE_CHANGED');
   if(c.mode==='ADOPT') {
-    const b=baseline?.bundle,rows=b?.config,launcher=manifest.files.find(r=>r.path===c.launcher_path);
+    let b=baseline?.bundle;
+    const spec=KRM.rollover.predecessor;
+    if(spec?.transaction_id===G108_HUB_CORRECTION.transaction_id){
+      const txRoot=at(root,'.local/ro-stack/krm-transactions/'+spec.transaction_id),journal=read(at(txRoot,'journal.json'));
+      check(sameHash(hash(at(txRoot,'journal.json')),spec.journal_sha256)&&
+        sameHash(hash(at(txRoot,'bundle/bundle.json')),spec.bundle_sha256)&&equal(b,read(at(txRoot,'bundle/bundle.json'))),
+        'KRM_PREDECESSOR_BUNDLE_CHANGED');
+      const hub=g108HubAmendment({root,txRoot,transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:journal.lease});
+      check(hub,'KRM_G108_HUB_INCOMPLETE');
+      b={...b,config:hub.config,config_identity_sha256:hub.identity};
+    }else check(!baseline?.config_amendment&&!baseline?.effective_config,'KRM_G108_HUB_IDENTITY');
+    const rows=b?.config,launcher=manifest.files.find(r=>r.path===c.launcher_path);
     // A Hub-applied predecessor carries its eight Hub targets. Adoption keeps
     // those exact applied bytes; the contract must pin each as its own preimage.
     const hub=KRM.rollover.hub_package,targets=hub?HUB_TARGETS:[];

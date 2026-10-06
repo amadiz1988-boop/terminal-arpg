@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
@@ -24,6 +24,12 @@ import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
+export function verifyKrmSqlSuperset(bundle,previous,contract=historicalKrm) {
+  check((bundle.sql_adoption_count??3)===previous.sql.length&&previous.sql.every((r,i)=>equal(r,bundle.sql[i]))&&
+    bundle.sql.length>=previous.sql.length&&(bundle.sql.length<=4||krmServiceHistoryIndex(contract)&&bundle.sql.length===5&&
+      bundle.sql[4].path===contract.sql[4].path&&sameHash(bundle.sql[4].sha256,contract.sql[4].git_blob_sha256)),
+    'KRM_SQL_SUPERSET_INVALID');return true;
+}
 const executorFiles=['job-breakaway-launch.ps1','krm-launch-ownership.mjs','krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
   'krm-authority-adapter.mjs','krm-dashboard-phase.ps1','deploy-dashboard-manifest.ps1','native-runtime-adapter.ps1',
   'deploy-native-candidate.mjs','krm-successor-contract.mjs','krm-release-identity.mjs',
@@ -324,8 +330,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
       (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===(binding?historicalKrm.owner:KRM.owner),'KRM_PREDECESSOR_SEAL_INVALID');
     const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
-    check((b.sql_adoption_count??3)===old.sql.length && old.sql.every((r,i)=>equal(r,b.sql[i])) &&
-      b.sql.length>=old.sql.length && b.sql.length<=4,'KRM_SQL_SUPERSET_INVALID');
+    verifyKrmSqlSuperset(b,old,KRM);
     const sealedOverlays=webOverlays(p),boundOverlays=proof.predecessor?.web_overlays||[];
     check(equal(sealedOverlays.map(o=>o.transaction_id),(spec.web_overlays||[]).map(o=>o.transaction_id)) &&
       equal(sealedOverlays.map(o=>o.transaction_id),boundOverlays.map(o=>o.transaction_id)),'KRM_WEB_OVERLAY_NOT_AUTHORIZED');
@@ -343,11 +348,12 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     }
     check(sealedOverlays.every((o,i)=>equal(o.live_amendment??null,boundOverlays[i].live_amendment??null) &&
       (testMode || equal(o.live_amendment??null,spec.web_overlays[i].live_amendment??null))),'KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');
-    let effectiveOld=old.files;
+    const effective=effectivePredecessor(b,dir,old,l,KRM),effectiveConfig={...old,
+      config:effective.config,config_identity_sha256:effective.config_identity_sha256};
+    const effectiveOld=effective.files;
     if(sealedOverlays.length) {
-      const {chain}=effectivePredecessor(b,dir,old,l,KRM);
+      const {chain}=effective;
       assertCompositeState(null,state,{chain,baseRelease:old.release,scan:false});
-      effectiveOld=chain.files;
     }
     const retired=krmRetirementRows(m,effectiveOld);
     check(equal(b.removed_files||[],retired)&&(!retired.length||binding&&equal(m.release_data,binding.release)),'KRM_REMOVAL_SEAL_UNBOUND');
@@ -365,7 +371,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     } else check(!b.asset_component,'KRM_UNEXPECTED_ASSET_COMPONENT');
     check(!b.config_mode || ['ADOPT','APPLY'].includes(b.config_mode),'KRM_CONFIG_MODE_INVALID');
     check(b.config_launcher_update===undefined || b.config_mode==='ADOPT','KRM_CONFIG_ADOPTION_CHANGED');
-    if(b.config_mode==='ADOPT')check(adoptedConfigMatches(b,old,KRM),'KRM_CONFIG_ADOPTION_CHANGED');
+    if(b.config_mode==='ADOPT')check(adoptedConfigMatches(b,effectiveConfig,KRM),'KRM_CONFIG_ADOPTION_CHANGED');
     check((testMode || KRM.rollover?.native_mode!=='ADOPT' || b.native_mode==='ADOPT') &&
       (!b.native_mode || b.native_mode==='ADOPT' && (testMode || KRM.rollover?.native_mode==='ADOPT')),
       'KRM_NATIVE_MODE_INVALID');
@@ -381,7 +387,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     else check(!b.hub_package,'KRM_UNEXPECTED_HUB_PACKAGE');
     check(b.config?.length===(hub?10:2) && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(b.config))),
       'KRM_CONFIG_IDENTITY_INVALID');
-    verifyKrmHubConfigMode(b,old,KRM);
+    verifyKrmHubConfigMode(b,effectiveConfig,KRM);
     verifyKrmConfigSourcePaths(b.config,hub,KRM);
     if(!testMode) {
       const c=KRM.rollover.config;
