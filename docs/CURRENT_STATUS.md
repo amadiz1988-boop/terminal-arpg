@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 三張可視卡位 Demo，待使用者確認
+
+依使用者「顯示前中後三張」要求，只改 `card-synthesis-ui.css` 的拉霸 panel 寬度：單列按三張卡與兩個間距計算，compact 跟隨既有 54px 卡寬，批量雙欄容器同步縮短。卡片尺寸、十五秒節奏、五種動作、7:3 過場、音效、結果大圖及交易程式未改。先前選定 fb4b 與 PC 接受的 source preparation 保留，本版僅候選 Demo，未 push／部署。
+
+本機 Browser：桌面 Boss 單列 panel296px／lane270px／card84px，完整升階至 MVP 大圖成功；390×844 普通50次合成顯示8條、無水平溢出，跳過後8條均定格。手機批量維持既有卡尺寸，窄螢幕自動裁切邊緣。只驗證本次樣式，沒有重跑無變動 Native／經濟測試。Demo 為 `http://127.0.0.1:65130/`，屬本機模擬交易，Production 未操作。截圖保存於 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-mobile-batch-20261006.png` 與 `three-card-desktop-20261006.png`。
+
 ## 2026-10-06 G8L-106 選定版來源發布與後續窗口
 
 原 G106 已依 PC 指派將既有 source/document checkpoint `6ce8c4d74fbb21aa7b6a643cf20d80042646fdd8` 一次 nonforce 發布至 `origin/codex/ci824-bbonline-card-effects`，remote exact 回讀一致。使用者選定 implementation `fb4b515d88cd4e8f476d6c21ebacd69ba3ecab25` 未變；私有素材未進 Git。最新具名累積差異、六素材引用、069 Native／031854 receipt 依據與未核定欄位見 `docs/project-control/g8l106-selected-release-handoff-20261006.md` 第 9 節。
