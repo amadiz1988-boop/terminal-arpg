@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {krmDigest} from './krm-release-identity.mjs';
 import {windowsPowerShellEnv,boundedPath} from './legacy-production-baseline.mjs';
 import {WEB_RECOVERY_DIR} from './krm-web-recovery.mjs';
-import {G108_HUB_CORRECTION,assertG108HubCorrectionIdentity,g108HubEffectiveConfig} from './krm-executor-contract.mjs';
+import {G108_HUB_CORRECTION,G108_JOB_WEB,assertG108HubCorrectionIdentity,g108HubEffectiveConfig} from './krm-executor-contract.mjs';
 
 const check=(ok,code)=>{if(!ok)throw Error('KRM_START_OWNERSHIP_'+code);};
 const sameHash=(a,b)=>/^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
@@ -18,13 +18,17 @@ export function verifyStartOwnership(ctx,ref,role,runtime) {
   const recovery=role==='dashboard' && !!ctx.webRecoveryTooling;
   const callerOwnership=role==='dashboard' && (recovery || ctx.bundle.dashboard_ownership==='krm-dashboard-caller-ownership-v2');
   const hub=role==='native'&&ctx.g108HubCorrection;
+  const job=role==='dashboard'&&ctx.g108JobWebCorrection===true;
+  if(job)check(ctx.transactionId===G108_HUB_CORRECTION.transaction_id&&ctx.lease.lease_id===G108_HUB_CORRECTION.lease_id&&
+    ctx.lease.fencing_generation===G108_HUB_CORRECTION.fence&&sameHash(ctx.bundleHash,G108_HUB_CORRECTION.bundle_sha256)&&
+    ctx.bundle.release.web_sha===G108_JOB_WEB.web_parent,'G108_JOB_IDENTITY');
   if(hub){
     const p=assertG108HubCorrectionIdentity(ctx);
     check(!ctx.abortOperation&&JSON.stringify(hub.intent.rows)===JSON.stringify(p.rows)&&
       sameHash(hub.effective_config_identity,krmDigest(JSON.stringify(g108HubEffectiveConfig(ctx.bundle,p.rows)))),'G108_HUB_CONFIG');
   }
   const expected='.local/ro-stack/krm-transactions/'+ctx.transactionId+'/'+
-    (role==='native'?(hub?G108_HUB_CORRECTION.directory+'/native-start-ownership.json':ctx.abortOperation?'abort/authority/native-start-ownership.json':'authority/native-start-ownership.json'):(recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
+    (role==='native'?(hub?G108_HUB_CORRECTION.directory+'/native-start-ownership.json':ctx.abortOperation?'abort/authority/native-start-ownership.json':'authority/native-start-ownership.json'):(job?G108_JOB_WEB.directory+'/payload/web/dashboard-start-ownership.json':recovery?WEB_RECOVERY_DIR+'/payload/web/dashboard-start-ownership.json':'payload/web/dashboard-start-ownership.json'));
   check(ref?.path===expected,'REFERENCE_PATH');
   const bytes=fs.readFileSync(boundedPath(ctx.root,ref.path));
   check(sameHash(krmDigest(bytes),ref.sha256),'HASH');

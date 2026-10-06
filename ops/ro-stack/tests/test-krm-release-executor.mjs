@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { executeKrm,executorGate } from '../krm-release-executor.mjs';
+import { executeKrm,executorGate,correctG108JobWeb } from '../krm-release-executor.mjs';
 import { STAGES,STATE,hash,read,at,atomic,assertFiles,writeNew } from '../krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { fixture } from './krm-executor-fixture.mjs';
@@ -16,6 +16,84 @@ import {validateRunnerTask,validateRunnerResumeBinding,liveRepresentation} from 
 import {g108HubAmendment,G108_HUB_RECONCILIATION as RECON,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence} from '../krm-executor-contract.mjs';
 import {verifyStartOwnership} from '../krm-launch-ownership.mjs';
 import {krmDigest} from '../krm-release-identity.mjs';
+import {G108_JOB_WEB as JP,g108JobWebManifest,g108JobEffectiveFiles,verifyG108JobWebRecord,g108JobWebAmendment,
+  validateG108JobWebRuntime,g108JobEffectiveContract} from '../krm-executor-contract.mjs';
+import {G108_JOB_WEB_PATHS} from '../krm-successor16-recovery.mjs';
+
+const jobRecordFixture=()=>{
+  const base='.local/ro-stack/krm-transactions/'+HP.transaction_id+'/',dir=base+JP.directory+'/';
+  const records=new Map(),put=(name,value)=>{const ref={path:name,sha256:krmDigest(JSON.stringify(value))};records.set(name,value);return ref;};
+  const load=ref=>{const v=records.get(ref.path);assert.equal(krmDigest(JSON.stringify(v)),ref.sha256);return v;};
+  const bound={transaction_id:HP.transaction_id,lease_id:HP.lease_id,owner_task_id:HP.owner,fencing_generation:HP.fence,bundle_sha256:HP.bundle_sha256};
+  const runtime={pass:true,counts:{login:1,char:1,map:1,dashboard:1,database:1},
+    pids:Object.fromEntries(Object.entries(RECON.generation).map(([n,g])=>[n,g.pid])),
+    processes:Object.fromEntries(Object.entries(RECON.generation).map(([n,g])=>[n,{...g,in_any_job:false}])),
+    database_pid:RECON.database_pid,dashboard_pid:RECON.dashboard_pid,openkore_runtime_count:0,
+    procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}};
+  // These two authoritative historical pins are independent of fixture hashes.
+  const hub={path:base+HP.directory+'/result.json',sha256:JP.hub_result_sha256},stage={path:base+'stages/web.json',sha256:HP.stages.web};
+  const manifest=put(dir+'manifest.json',g108JobWebManifest());
+  const intent=put(dir+'intent.json',{...bound,schema_version:JP.schema_version,manifest,hub_result:hub,original_web_stage:stage,
+    source_authority:{g108_amendment:{amendment:{job_web:JP}}},runtime_before:runtime});
+  const bundle={release:{web_sha:JP.web_parent,native_sha:HP.native_sha},manifest:{sha256:'A'.repeat(64)},
+    files:[{path:JP.row.path,sha256:JP.row.preimage_sha256},{path:'retained-file',sha256:'B'.repeat(64)}]};
+  const payload=put(dir+'payload/web/deploy-receipt.json',{...bound,schema_version:'krm-payload-receipt-v1',result:'COMPLETE',phase:'web',
+    manifest_sha256:bundle.manifest.sha256,amendment_manifest:manifest,
+    files:[{...JP.row,backup_path:dir+'payload/web/backup/'+JP.row.path}],
+    runtime_before:{DashboardPid:runtime.dashboard_pid},runtime_after:{DashboardPid:999}});
+  const ref=put(dir+'result.json',{...bound,schema_version:JP.schema_version,result:'COMPLETE',web_sha:JP.web_sha,manifest,intent,
+    receipt:payload,runtime_after:{...runtime,dashboard_pid:999},health_confirmed:true,native_lifecycle_actions:0,sql_mutations:0});
+  const loader=r=>r.path===hub.path?(assert.deepEqual(r,hub),{result:'COMPLETE'}):r.path===stage.path?(assert.deepEqual(r,stage),{result:'COMPLETE'}):load(r);
+  return {records,put,load:loader,ref,bundle,lease:{lease_id:HP.lease_id,fencing_generation:HP.fence},runtime};
+};
+test('G108 Job Web appended receipt preserves original stage and exposes exactly one effective file',()=>{
+  const f=jobRecordFixture(),before=structuredClone(f.bundle),r=verifyG108JobWebRecord(f.load,f.ref,f.bundle,f.lease);
+  assert.equal(r.files[0].sha256,JP.row.sha256);assert.deepEqual(r.files[1],before.files[1]);assert.deepEqual(f.bundle,before);
+  assert.equal(r.intent.original_web_stage.sha256,HP.stages.web);
+  assert.throws(()=>g108JobEffectiveFiles([{...JP.row,sha256:'0'.repeat(64)}]),/ORIGINAL_ROW/);
+  const K={web:{accepted_source_sha:JP.web_parent},native:{accepted_source_sha:HP.native_sha}};
+  assert.equal(g108JobEffectiveContract(K,r).web.accepted_source_sha,JP.web_sha);assert.equal(K.web.accepted_source_sha,JP.web_parent);
+});
+test('G108 Job Web refuses wrong lease, source, manifest, receipt or changed Native generation',()=>{
+  for(const change of [f=>f.lease.fencing_generation++,f=>f.bundle.release.web_sha='f'.repeat(40),
+    f=>f.records.get(f.ref.path).web_sha=JP.web_parent,f=>f.records.get(f.ref.path).native_lifecycle_actions=1,
+    f=>f.records.get(f.ref.path).health_confirmed=false,f=>f.records.get(f.ref.path).runtime_after.pids.map++,
+    f=>f.records.get(f.ref.path).runtime_after.database_pid++,f=>f.records.get(f.ref.path).runtime_after.dashboard_pid=RECON.dashboard_pid]){
+    const f=jobRecordFixture();change(f);f.ref=f.put(f.ref.path,f.records.get(f.ref.path));
+    assert.throws(()=>verifyG108JobWebRecord(f.load,f.ref,f.bundle,f.lease));
+  }
+  const f=jobRecordFixture();assert.throws(()=>verifyG108JobWebRecord(ref=>{
+    const value=structuredClone(f.load(ref));if(ref.path.endsWith('/manifest.json'))value.files.push(value.files[0]);return value;
+  },f.ref,f.bundle,f.lease),/MANIFEST/);
+  const changed=structuredClone(f.runtime);changed.processes.map.started_at='different';assert.throws(()=>validateG108JobWebRuntime(changed),/CONTINUITY/);
+  assert.equal(validateG108JobWebRuntime({...f.runtime,dashboard_pid:999}).dashboard_pid,999);
+  assert.throws(()=>validateG108JobWebRuntime({...f.runtime,dashboard_pid:999},{before:true}),/CONTINUITY/);
+});
+test('G108 Job Web partial and completed attempts refuse mutation replay and ordinary transaction remains unchanged',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'g108-job-web-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const ctx={root,txRoot:root,transactionId:HP.transaction_id};assert.equal(g108JobWebAmendment(ctx),null);
+  fs.mkdirSync(at(root,JP.directory),{recursive:true});assert.throws(()=>g108JobWebAmendment(ctx),/INCOMPLETE/);
+  assert.equal(g108JobWebAmendment({...ctx,transactionId:'ordinary'}),null);
+  atomic(at(root,'journal.json'),{status:'APPLIED',revision:10});
+  const applyCtx={...hubContext(),...ctx,assertOwned:()=>{}};
+  const adapter={snapshot:()=>{throw Error('MUTATION_PATH_ENTERED');}};
+  await assert.rejects(()=>correctG108JobWeb(applyCtx,adapter,{}),/ATTEMPT_USED/);
+  atomic(at(root,JP.directory+'/result.json'),{result:'COMPLETE'});
+  await assert.rejects(()=>correctG108JobWeb(applyCtx,adapter,{}),/ATTEMPT_USED/);
+});
+test('G108 Job Web authority and runner require exact amendment and four unchanged representation exceptions',()=>{
+  assert.equal(G108_HUB_REPRESENTATION.files.length,4);
+  assert.equal(G108_HUB_REPRESENTATION.files.some(f=>f.path.endsWith('krm-dashboard-phase.ps1')),false);
+  assert.equal(G108_JOB_WEB_PATHS.length,8);
+  assert.deepEqual(liveRepresentation({g108_amendment:{amendment:{schema_version:HP.schema_version,job_web:JP}}}),G108_HUB_REPRESENTATION);
+  const args={'--action':'v2-g108-job-web-correct','--execute':'true','--production-root':process.cwd(),'--release':process.cwd()+'/release.json',
+    '--release-sha256':'A'.repeat(64),'--transaction':HP.transaction_id,'--owner':HP.owner,'--lease-id':HP.lease_id,'--fence':'18','--revision':'10'};
+  const task={action:'canonical-operation',argv:Object.entries(args).flat()};validateRunnerTask(task);
+  const lease={transaction_id:HP.transaction_id,owner_task_id:HP.owner,lease_id:HP.lease_id,fencing_generation:18,status:'ACTIVE'};
+  validateRunnerResumeBinding(task,{...lease,revision:10},lease);
+  assert.throws(()=>validateRunnerResumeBinding(task,{...lease,revision:11},lease),/BINDING/);
+});
+
 const hubContext=()=>({transactionId:HP.transaction_id,bundleHash:HP.bundle_sha256,
   lease:{lease_id:HP.lease_id,owner_task_id:HP.owner,fencing_generation:HP.fence},
   bundle:{owner_task_id:HP.owner,release:{native_sha:HP.native_sha},native:[{path:'map-server.exe',sha256:'A'.repeat(64)}],
@@ -71,6 +149,11 @@ test('G108 Hub correction binds exact new tooling and retains the preceding auth
   const release={release_id:HP.transaction_id,owner_task_id:HP.owner,digest:G108_PINS.release_digest,
     cutover:{bundle_sha256:HP.bundle_sha256,executor_exact_sha:G108_PINS.producer},executor:{sha256:G108_PINS.producer_fingerprint}};
   assert.equal(validateG108HubAuthority(release,authority,facts).executor_sha,sha);
+  const jobAuthority=structuredClone(authority);jobAuthority.g108_hub_config_amendment.job_web=JP;
+  jobAuthority.g108_hub_config_amendment.job_web_paths=G108_JOB_WEB_PATHS;
+  assert.equal(validateG108HubAuthority(release,jobAuthority,facts).executor_sha,sha);
+  const badJob=structuredClone(jobAuthority);badJob.g108_hub_config_amendment.job_web.web_sha='f'.repeat(40);
+  assert.throws(()=>validateG108HubAuthority(release,badJob,facts),/JOB_AUTHORITY/);
   for(const change of [v=>v.tooling_sha='b'.repeat(40),v=>v.release_admissions.original=false,
     v=>v.g108_hub_config_amendment.correction.rows[0].after='0'.repeat(64),v=>v.g108_hub_config_amendment.changed_paths.pop(),
     v=>delete v.g108_hub_config_amendment.risk_acceptance,v=>v.g108_hub_config_amendment.risk_acceptance.message_id='other',
@@ -342,4 +425,12 @@ test('G108 exact overnight deferral requires actual technical browser and screen
   const missing=make();fs.unlinkSync(at(dir,'mobile.png'));assert.throws(()=>verifyAcceptanceGates(missing.a,dir,K));
   const normal=make();normal.values.user_visual={pass:true,release:d.release};atomic(at(dir,'user_visual.json'),normal.values.user_visual);
   normal.a.gates.user_visual={pass:true,evidence:reference(dir,at(dir,'user_visual.json'))};assert.deepEqual(verifyAcceptanceGates(normal.a,dir,K),{pass:true});
+  const amended=make(),effective={...d.release,web_sha:JP.web_sha},newK=g108JobEffectiveContract(K,{});
+  amended.a.release=effective;
+  assert.throws(()=>verifyAcceptanceGates(amended.a,dir,newK),/EVIDENCE_INVALID/);
+  for(const [key,value]of Object.entries(amended.values)){
+    value.release=effective;if(key==='user_visual')value.authorization={...d,release:effective};
+    atomic(at(dir,key+'.json'),value);amended.a.gates[key].evidence=reference(dir,at(dir,key+'.json'));
+  }
+  assert.equal(verifyAcceptanceGates(amended.a,dir,newK).technical_pass,true);
 });

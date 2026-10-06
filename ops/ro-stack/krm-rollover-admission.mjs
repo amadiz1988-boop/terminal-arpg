@@ -4,7 +4,8 @@ import {execFileSync} from 'node:child_process';
 import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
-  webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment } from './krm-executor-contract.mjs';
+  webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment,
+  G108_JOB_WEB,g108JobWebAmendment } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
@@ -108,6 +109,13 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   const remember=(ref,value,current=false)=>{history.push(ref);if(value)values.set(ref.path,value);if(current)currentValues.add(ref.path);};
   const completeClosure=currentOnly || objectFormat || b.schema_version===BUNDLE_V2;
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId,bundle:b,bundleHash,lease});
+  const job=g108JobWebAmendment({root,txRoot:at(root,tx),transactionId,bundle:b,bundleHash,lease});
+  if(job){
+    for(const name of ['manifest.json','intent.json','payload-claim.json','result.json','payload/web/deploy-intent.json',
+      'payload/web/deploy-receipt.json','payload/web/dashboard-start-ownership.json']){
+      const ref=reference(root,at(root,tx+'/'+G108_JOB_WEB.directory+'/'+name));remember(ref,verifyReference(root,ref),true);
+    }
+  }
   if(hub){
     for(const name of ['intent.json','applied-journal.json','save-before.json','saved.json','stop-claim.json','start-claim.json',
       'file-0.json','file-1.json','native-start-ownership.json','generation.json','result.json']){
@@ -259,6 +267,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   const bundleFile=at(root,tx+'/bundle/bundle.json');
   check(sameHash(hash(bundleFile),spec.bundle_sha256),'KRM_PREDECESSOR_BUNDLE_CHANGED');
   const b=read(bundleFile),base=path.dirname(bundleFile);
+  const job=g108JobWebAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
+  const effectiveFiles=job?.files||b.files,effectiveRelease=job?{...b.release,web_sha:G108_JOB_WEB.web_sha}:b.release;
   const terminal=spec.terminal==='FINALIZED';
   check(['APPLIED','FINALIZED'].includes(spec.terminal??'APPLIED'),'KRM_ROLLOVER_AUTHORITY_REQUIRED');
   const overlaySpec=spec.web_overlays||[];
@@ -287,15 +297,15 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
       overlays=overlaySpec.map(o=>({...webOverlayReferences(root,o.transaction_id),
         ...(o.live_amendment?{live_amendment:o.live_amendment}:{})}));
       chain=verifyWebOverlayChain({spec,overlays,load:ref=>verifyReference(root,ref),base:spec.transaction_id,
-        baseRelease:spec.release,baseFence:lease.fencing_generation??0,baseFiles:b.files});
-      assertCompositeState(root,state,{chain,baseRelease:spec.release});
+        baseRelease:effectiveRelease,baseFence:lease.fencing_generation??0,baseFiles:effectiveFiles});
+      assertCompositeState(root,state,{chain,baseRelease:effectiveRelease});
     } else check(
       state.production_drift==='CLOSED' && state.deployment_lease==='RELEASED' && state.pending_krm_transaction===null &&
       state.deployment_disposition==='PROMOTED' && state.current_deploy_id===spec.transaction_id &&
       state.last_deploy_receipt===terminalRefs.final_receipt.path &&
       sameHash(state.last_deploy_receipt_sha256,terminalRefs.final_receipt.sha256) &&
       state.fencing_generation===lease.fencing_generation &&
-      state.current_web_git_sha===spec.release.web_sha && state.current_native_git_sha===spec.release.native_sha &&
+      state.current_web_git_sha===effectiveRelease.web_sha && state.current_native_git_sha===spec.release.native_sha &&
       state.current_asset_git_sha===spec.release.asset_sha,'KRM_TERMINAL_PREDECESSOR_STATE_CHANGED');
   } else {
     lease=read(at(root,KRM_LEASE));pending=read(at(root,KRM_PENDING));state=read(at(root,STATE));
@@ -315,7 +325,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   check(previousManifest.files.length===b.files.length && b.files.every(r=>previousManifest.files.some(x=>x.path===r.path &&
     sameHash(x.sha256,r.sha256))),'KRM_PREDECESSOR_PAYLOAD_BINDING_INVALID');
   const byPath=new Map(manifest.files.map(r=>[r.path,r]));
-  const productionFiles=chain?chain.files:b.files,retired=krmRetirementRows(manifest,productionFiles);
+  const productionFiles=chain?chain.files:effectiveFiles,retired=krmRetirementRows(manifest,productionFiles);
   check(byPath.size===manifest.files.length && productionFiles.every(r=>retired.some(x=>x.path===r.path)||sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
@@ -376,6 +386,8 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
   check(sameHash(hash(journalFile),spec.journal_sha256),'KRM_PREDECESSOR_JOURNAL_CHANGED');
   check(sameHash(hash(bundleFile),spec.bundle_sha256),'KRM_PREDECESSOR_BUNDLE_CHANGED');
   const j=read(journalFile),b=read(bundleFile);
+  const job=g108JobWebAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
+  const effectiveRelease=job?{...b.release,web_sha:G108_JOB_WEB.web_sha}:b.release;
   check(j.status==='FINALIZED' && j.transaction_id===spec.transaction_id && equal(b.release,spec.release),'KRM_PREDECESSOR_NOT_APPLIED');
   check(!fs.existsSync(at(root,KRM_LEASE)) && !fs.existsSync(at(root,KRM_PENDING)),'KRM_TERMINAL_SHARED_LEASE_PRESENT');
   const terminal=Object.fromEntries(Object.entries({final_receipt:'final-receipt.json',closed:'closed.json',
@@ -386,9 +398,9 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
   check(lease.lease_id===spec.lease_id,'KRM_TERMINAL_PREDECESSOR_INVALID');
   const overlays=webOverlaysSpec.map(o=>webOverlayReferences(root,o.transaction_id));
   const chain=verifyWebOverlayChain({spec,overlays,load:ref=>verifyReference(root,ref),base:spec.transaction_id,
-    baseRelease:spec.release,baseFence:lease.fencing_generation??0,baseFiles:b.files});
+    baseRelease:effectiveRelease,baseFence:lease.fencing_generation??0,baseFiles:job?.files||b.files});
   const state=read(at(root,STATE));
-  const fence=assertCompositeState(root,state,{chain,baseRelease:spec.release,closureOptions,self});
+  const fence=assertCompositeState(root,state,{chain,baseRelease:effectiveRelease,closureOptions,self});
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
   assertFiles(root,[...b.native,...chain.files,...(hub?.config||b.config||[]),...chain.absent]);
   return {pass:true,krm_base:spec.transaction_id,krm_base_fence:lease.fencing_generation,

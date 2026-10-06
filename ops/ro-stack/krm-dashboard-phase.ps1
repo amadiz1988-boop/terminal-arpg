@@ -415,8 +415,17 @@ function Invoke-KrmDashboardPhase {
         $null -eq $gate.predeploy_baseline) { throw 'KRM_PAYLOAD_GATE_IDENTITY_INVALID' }
     $runRelative = ".local/ro-stack/krm-transactions/$KrmTransaction/payload/$KrmPhase"
     if($KrmWebRecovery){
-      if($KrmPhase -cne 'web' -or $gate.web_recovery -cne 'web-recovery/attempt-1' -or -not $gate.admitted_tooling_sha){throw 'KRM_WEB_RECOVERY_GATE_INVALID'}
-      $runRelative=".local/ro-stack/krm-transactions/$KrmTransaction/web-recovery/attempt-1/payload/web"
+      $recoveryDirectory='web-recovery/attempt-1'
+      if($gate.g108_job_web){
+        if($KrmTransaction -cne 'G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2' -or
+          $gate.g108_job_web.schema_version -cne 'g108-job-web-amendment-v1' -or
+          $gate.g108_job_web.web_sha -cne '78dc7ccb278d23ebb27a51db92ff004067c2804f' -or
+          $gate.files.Count -ne 1 -or $gate.files[0].path -cne 'ops/ro-stack/dashboard.mjs' -or
+          -not $gate.amendment_manifest -or $gate.control_files.Count -ne 3){throw 'KRM_G108_JOB_GATE_INVALID'}
+        $recoveryDirectory='recovery/g108-job-web-v1'
+      }
+      if($KrmPhase -cne 'web' -or $gate.web_recovery -cne $recoveryDirectory -or -not $gate.admitted_tooling_sha){throw 'KRM_WEB_RECOVERY_GATE_INVALID'}
+      $runRelative=".local/ro-stack/krm-transactions/$KrmTransaction/$recoveryDirectory/payload/web"
     }
     $runRoot = Get-KrmBoundedPath $production $runRelative
     $receiptFile = Join-Path $runRoot 'deploy-receipt.json'
@@ -498,6 +507,7 @@ function Invoke-KrmDashboardPhase {
       $record['fencing_generation'] = $gate.fencing_generation
       $record['config_identity_sha256'] = $gate.config_identity_sha256
     }
+    if($gate.g108_job_web){$record['amendment_manifest']=$gate.amendment_manifest}
     New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
     $record['result'] = 'INTENT'
     Write-KrmDurableRecord $intentFile $record

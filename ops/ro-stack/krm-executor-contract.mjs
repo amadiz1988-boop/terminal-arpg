@@ -256,10 +256,16 @@ export function assertNoLiveTransaction(root,self=null,closureOptions={}) {
 // Effective predecessor Web rows for any caller holding the sealed bundle.
 export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKrm) {
   const p=bundle.predecessor;
-  if(!webOverlays(p).length)return {files:oldBundle.files,chain:null};
+  const terminal=p.terminal?verifyReference(dir,p.terminal.final_receipt):null;
+  const job=terminal?.web_amendment?verifyG108JobWebRecord(r=>predecessorEvidence(bundle,dir,r).value,
+    terminal.web_amendment,oldBundle,lease):null;
+  if(job)check(terminal.web_git_sha===G108_JOB_WEB.web_sha&&equal(terminal.effective_release,{...oldBundle.release,web_sha:G108_JOB_WEB.web_sha}),
+    'KRM_G108_JOB_PREDECESSOR_IDENTITY');
+  const files=job?.files||oldBundle.files,release=job?terminal.effective_release:oldBundle.release;
+  if(!webOverlays(p).length)return {files,chain:null};
   check(p.terminal && !p.aborted_lineage,'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
   const chain=verifyWebOverlayChain({spec:KRM.rollover?.predecessor,overlays:p.web_overlays,load:ref=>verifyReference(dir,ref),
-    base:p.transaction_id,baseRelease:oldBundle.release,baseFence:lease.fencing_generation??0,baseFiles:oldBundle.files});
+    base:p.transaction_id,baseRelease:release,baseFence:lease.fencing_generation??0,baseFiles:files});
   return {files:chain.files,chain};
 }
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
@@ -871,12 +877,89 @@ export function g108HubAmendment(ctx) {
   return {result,intent,generation,config,identity,reference:reference(ctx.root,at(dir,'result.json')),
     generationReference:result.generation,risk_acceptance:intent.risk_acceptance,persistence_status:'UNPROVEN'};
 }
+export const G108_JOB_WEB=Object.freeze({
+  schema_version:'g108-job-web-amendment-v1',directory:'recovery/g108-job-web-v1',
+  source_parent:'45511d1f62e9b9055c853f5e21367d808053ee29',authority_parent:'4b4fe91f7257e3a294e80783d8fb98a8df5985a8',
+  web_parent:'981ad8061d1fbc8e315c743652ebfc16a24ef4fb',web_sha:'78dc7ccb278d23ebb27a51db92ff004067c2804f',
+  web_ref:'refs/heads/codex/g108-provenance-preserve-current-20261005',
+  source_root:'C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web',
+  hub_result_sha256:'7DC0DE3FCCB4F12972EB49B93379B50B56506C7F8EF987CDAC10E9BBAB13D4CA',
+  row:{path:'ops/ro-stack/dashboard.mjs',preimage_sha256:'5333AAC0E1C4A6DBE394ADF2E71663A2BF88B987A39636D83EC588B531D426B5',
+    sha256:'3DBC6B706DC4AAF59B33791F15B2929830A9B919EC004AAA1420C98869B3FE40',size:563292}
+});
+export function validateG108JobWebRuntime(runtime,{before=false}={}) {
+  assertRuntime(runtime);const p=G108_HUB_RECONCILIATION;
+  check(runtime.database_pid===p.database_pid&&(!before||runtime.dashboard_pid===p.dashboard_pid)&&
+    Object.entries(p.generation).every(([n,g])=>runtime.pids[n]===g.pid&&runtime.processes[n].pid===g.pid&&
+      runtime.processes[n].started_at===g.started_at&&runtime.processes[n].in_any_job===false),'KRM_G108_JOB_NATIVE_CONTINUITY');
+  return runtime;
+}
+export function g108JobWebManifest() {
+  return {schema_version:G108_JOB_WEB.schema_version,profile:G108_JOB_WEB,transaction_id:G108_HUB_CORRECTION.transaction_id,
+    owner_task_id:G108_HUB_CORRECTION.owner,lease_id:G108_HUB_CORRECTION.lease_id,fencing_generation:G108_HUB_CORRECTION.fence,
+    bundle_sha256:G108_HUB_CORRECTION.bundle_sha256,files:[G108_JOB_WEB.row]};
+}
+export function g108JobEffectiveFiles(files) {
+  const p=G108_JOB_WEB.row;
+  check(files.filter(r=>r.path===p.path&&sameHash(r.sha256,p.preimage_sha256)).length===1,'KRM_G108_JOB_ORIGINAL_ROW');
+  return files.map(r=>r.path===p.path?{...r,sha256:p.sha256,size:p.size}:r);
+}
+// load() also supports the existing sealed predecessor evidence reader. No
+// historical bundle, completed stage or original release identity is rewritten.
+export function verifyG108JobWebRecord(load,ref,bundle,lease) {
+  const p=G108_JOB_WEB,h=G108_HUB_CORRECTION,base='.local/ro-stack/krm-transactions/'+h.transaction_id+'/'+p.directory+'/';
+  check(ref?.path===base+'result.json','KRM_G108_JOB_RESULT_PATH');
+  const result=load(ref),intent=load(result.intent),manifest=load(intent.manifest),payload=load(result.receipt);
+  const bound=v=>v.transaction_id===h.transaction_id&&v.owner_task_id===h.owner&&v.lease_id===h.lease_id&&
+    v.fencing_generation===h.fence&&sameHash(v.bundle_sha256,h.bundle_sha256);
+  check(lease.lease_id===h.lease_id&&lease.fencing_generation===h.fence&&bundle.release.web_sha===p.web_parent&&
+    bundle.release.native_sha===h.native_sha&&[result,intent,payload].every(bound),'KRM_G108_JOB_IDENTITY');
+  check(result.schema_version===p.schema_version&&result.result==='COMPLETE'&&result.web_sha===p.web_sha&&
+    intent.schema_version===p.schema_version&&equal(manifest,g108JobWebManifest())&&
+    result.intent.path===base+'intent.json'&&intent.manifest.path===base+'manifest.json'&&
+    result.receipt.path===base+'payload/web/deploy-receipt.json'&&equal(result.manifest,intent.manifest)&&
+    sameHash(intent.hub_result?.sha256,p.hub_result_sha256)&&
+    intent.hub_result.path==='.local/ro-stack/krm-transactions/'+h.transaction_id+'/'+h.directory+'/result.json'&&
+    equal(intent.source_authority?.g108_amendment?.amendment?.job_web,p),'KRM_G108_JOB_MANIFEST');
+  check(load(intent.hub_result).result==='COMPLETE'&&sameHash(intent.original_web_stage?.sha256,h.stages.web)&&
+    load(intent.original_web_stage).result==='COMPLETE'&&intent.original_web_stage.path==='.local/ro-stack/krm-transactions/'+h.transaction_id+'/stages/web.json',
+    'KRM_G108_JOB_HISTORY');
+  check(payload.schema_version==='krm-payload-receipt-v1'&&payload.result==='COMPLETE'&&payload.phase==='web'&&
+    sameHash(payload.manifest_sha256,bundle.manifest.sha256)&&equal(payload.amendment_manifest,intent.manifest)&&
+    payload.files?.length===1&&payload.files[0].path===p.row.path&&sameHash(payload.files[0].sha256,p.row.sha256)&&
+    sameHash(payload.files[0].preimage_sha256,p.row.preimage_sha256)&&
+    payload.files[0].backup_path===base+'payload/web/backup/'+p.row.path,'KRM_G108_JOB_PAYLOAD');
+  validateG108JobWebRuntime(intent.runtime_before,{before:true});validateG108JobWebRuntime(result.runtime_after);
+  check(result.health_confirmed===true&&result.native_lifecycle_actions===0&&result.sql_mutations===0&&
+    payload.runtime_before.DashboardPid===intent.runtime_before.dashboard_pid&&
+    payload.runtime_after.DashboardPid===result.runtime_after.dashboard_pid&&
+    result.runtime_after.dashboard_pid!==intent.runtime_before.dashboard_pid,'KRM_G108_JOB_RESULT');
+  g108JobEffectiveFiles(bundle.files);
+  return {result,intent,payload,reference:ref,files:g108JobEffectiveFiles(bundle.files)};
+}
+export function g108JobWebAmendment(ctx) {
+  if(ctx.transactionId!==G108_HUB_CORRECTION.transaction_id)return null;
+  const dir=at(ctx.txRoot,G108_JOB_WEB.directory);if(!fs.existsSync(dir))return null;
+  check(fs.existsSync(at(dir,'result.json'))&&!fs.existsSync(at(dir,'failure.json')),'KRM_G108_JOB_INCOMPLETE');
+  const value=verifyG108JobWebRecord(r=>verifyReference(ctx.root,r),reference(ctx.root,at(dir,'result.json')),ctx.bundle,ctx.lease);
+  const row=value.payload.files[0];check(sameHash(hash(at(ctx.root,row.backup_path)),row.preimage_sha256),'KRM_G108_JOB_BACKUP');
+  verifyStartOwnership({...ctx,g108JobWebCorrection:true},value.payload.job_independence,'dashboard',value.payload.runtime_after);
+  return value;
+}
+export const g108JobEffectiveContract=(contract,amendment)=>amendment?
+  {...contract,web:{...contract.web,accepted_source_sha:G108_JOB_WEB.web_sha}}:contract;
+
 export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=historicalKrm}={}) {
   const KRM=contract;
   check(receipt?.schema_version==='krm-deployment-receipt-v1' && receipt.result==='PROMOTED' &&
     equal(receipt.release,identities(KRM)) && receipt.live_acceptance_results?.pass===true,'KRM_TERMINAL_IDENTITY_INVALID');
   const bundle=verifyReference(root,receipt.bundle);
   const bundleRoot=path.dirname(at(root,receipt.bundle.path));
+  const job=g108JobWebAmendment({root,txRoot:transactionPath(root,receipt.transaction_id),transactionId:receipt.transaction_id,
+    bundle,bundleHash:receipt.bundle.sha256,lease:{lease_id:receipt.lease_id,fencing_generation:receipt.fencing_generation}});
+  const effective=g108JobEffectiveContract(KRM,job);
+  check(job?equal(receipt.web_amendment,job.reference)&&equal(receipt.effective_release,identities(effective))&&receipt.web_git_sha===G108_JOB_WEB.web_sha:
+    !receipt.web_amendment,'KRM_TERMINAL_JOB_AMENDMENT');
   const hub=g108HubAmendment({root,txRoot:transactionPath(root,receipt.transaction_id),transactionId:receipt.transaction_id,
     bundle,bundleHash:receipt.bundle.sha256,lease:{lease_id:receipt.lease_id,owner_task_id:receipt.owner_task_id,fencing_generation:receipt.fencing_generation}});
   check(hub?equal(receipt.config_amendment,hub.reference)&&sameHash(receipt.effective_config_identity,hub.identity)&&
@@ -966,10 +1049,10 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
     check(r.backup_path && sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_TERMINAL_BACKUP_CHANGED');
   const a=verifyReference(root,receipt.acceptance),base=path.dirname(at(root,receipt.acceptance.path));
   check(a.schema_version==='krm-acceptance-v1' && a.transaction_id===receipt.transaction_id && a.lease_id===receipt.lease_id &&
-    sameHash(a.bundle_sha256,receipt.bundle.sha256) && equal(a.release,identities(KRM)),'KRM_TERMINAL_ACCEPTANCE_INVALID');
-  const accepted=verifyAcceptanceGates(a,base,KRM);
+    sameHash(a.bundle_sha256,receipt.bundle.sha256) && equal(a.release,identities(effective)),'KRM_TERMINAL_ACCEPTANCE_INVALID');
+  const accepted=verifyAcceptanceGates(a,base,effective);
   if(accepted.user_visual)check(equal(receipt.live_acceptance_results,accepted),'KRM_TERMINAL_ACCEPTANCE_RESULT_CHANGED');
-  if(currentBytes) assertFiles(root,[...bundle.native,...bundle.files,...(bundle.removed_files||[]),...(hub?.config||bundle.config||[])]);
+  if(currentBytes) assertFiles(root,[...bundle.native,...(job?.files||bundle.files),...(bundle.removed_files||[]),...(hub?.config||bundle.config||[])]);
   return true;
 }
 
@@ -992,7 +1075,8 @@ export function verifyAcceptanceGates(a,base,KRM){
     check((deferred?proof.pass===false:gate.pass===true&&proof.pass===true)&&equal(proof.release,identities(KRM))&&
       (key==='user_visual'||proof.transaction_id===a.transaction_id),'KRM_ACCEPTANCE_EVIDENCE_INVALID:'+key);
     if(deferred){
-      const d=G108_VISUAL_DEFERRAL;
+      const d=a.release?.web_sha===G108_JOB_WEB.web_sha?{...G108_VISUAL_DEFERRAL,
+        release:{...G108_VISUAL_DEFERRAL.release,web_sha:G108_JOB_WEB.web_sha}}:G108_VISUAL_DEFERRAL;
       check(a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
         equal(proof.authorization,d)&&proof.transaction_id===d.transaction_id&&proof.observed===false&&proof.status===d.status&&proof.disposition===d.disposition,
         'KRM_G108_VISUAL_DEFERRAL_NOT_AUTHORIZED');
