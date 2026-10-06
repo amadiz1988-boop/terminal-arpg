@@ -395,6 +395,7 @@ const OBJECT_NAME=/^predecessor-objects\/[A-F0-9]{64}\.bin$/;
 const OBJECT_ALIAS=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/(?:predecessor-evidence\/\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)*)?predecessor-objects\/([A-F0-9]{64})\.bin$/;
 const BACKUP_ALIAS=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/predecessor-evidence\/)*\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/(?:rollback\/|payload\/(?:assets|web)\/(?:backup|backups)\/)[^\\:]+$/;
 const PAYLOAD_ALIAS=/^\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/(?:predecessor-evidence\/\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)*(?:native|payload|sql|config)\/[^\\:]+$/;
+const NESTED_EVIDENCE_PREFIX=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/predecessor-evidence\/)+/;
 const keys=(v,want)=>v && typeof v==='object' && !Array.isArray(v) &&
   equal(Object.keys(v).sort(),[...want].sort());
 export const predecessorObjectPath=sha=>{
@@ -515,6 +516,15 @@ export function verifyHistoryReference(root,ref,options) {
   if(/^(before|after)\/[01]$/.test(hubSuffix)){
     const [kind,index]=hubSuffix.split('/'),row=G108_HUB_CORRECTION.rows[Number(index)],file=resolveEvidenceFile(root,ref);
     check(sameHash(ref.sha256,row[kind])&&sameHash(hash(file),row[kind]),'KRM_G108_HUB_BACKUP_CHANGED');
+    return null;
+  }
+  // The accepted one-file Job Web amendment keeps its preimage backup under its
+  // recovery directory. It is opaque source bytes, verified by the pinned hash.
+  const jobBackup='.local/ro-stack/krm-transactions/'+G108_HUB_CORRECTION.transaction_id+'/'+G108_JOB_WEB.directory+'/payload/web/backup/'+G108_JOB_WEB.row.path;
+  if(typeof logical==='string'&&logical.replace(NESTED_EVIDENCE_PREFIX,'')===jobBackup){
+    const file=resolveEvidenceFile(root,ref);
+    check(sameHash(ref.sha256,G108_JOB_WEB.row.preimage_sha256)&&fs.existsSync(file)&&fs.lstatSync(file).isFile()&&
+      sameHash(hash(file),G108_JOB_WEB.row.preimage_sha256),'KRM_G108_JOB_BACKUP_CHANGED');
     return null;
   }
   if(OBJECT_ALIAS.test(logical||'') || BACKUP_ALIAS.test(logical||'') || PAYLOAD_ALIAS.test(logical||'')) {
