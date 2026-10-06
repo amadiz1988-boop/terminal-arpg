@@ -28,7 +28,7 @@ const SHORT = Object.freeze({NORMAL: '普通', BOSS: 'Boss', MVP: 'MVP'});
 export function cardSynthesisSurface(controller) {
   void prepareCardSynthesisEffects().catch(() => {});
   const scene = create('div', 'town-service-scene card-synthesis-scene');
-  const frame = roWindow('卡片合成', 'Card Alchemist'); frame.classList.add('card-synthesis-window');
+  const frame = roWindow('卡片合成', '五疼遊戲'); frame.classList.add('card-synthesis-window');
   const tabs = create('div', 'card-synthesis-pools'); tabs.setAttribute('role', 'tablist');
   const list = create('div', 'card-synthesis-holdings');
   const footer = create('div', 'card-synthesis-footer');
@@ -207,3 +207,4 @@ export function mountCardSynthesis() {
   }});
 }
 if (typeof document !== 'undefined') mountCardSynthesis();
+

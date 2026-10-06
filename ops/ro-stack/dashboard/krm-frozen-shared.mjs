@@ -1,4 +1,5 @@
 // Visual helpers extracted from the frozen Merchant/Refine handoff.
+import {audioControl, minimizeButton} from './service-audio.mjs';
 // Provenance and exact source hashes: docs/project-control/ci824-krm-ui-restoration-v1.md.
 import {refineAssets} from './refine-assets.mjs';
 export const create=(tag,className='',text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -91,23 +92,9 @@ function forgeFilm(shakeTarget) {
   return video;
 }
 
+// Shared World Tree audio control (on/off for this film or voice plus the global volume sliders).
 function forgeSoundToggle(video, label = '鍛造聲') {
-  const sound = create('button', 'forge-sound');
-  sound.type = 'button';
-  const paint = () => {
-    sound.textContent = video.muted ? '🔇' : '🔊';
-    sound.title = video.muted ? `開啟${label}` : `關閉${label}`;
-    sound.setAttribute('aria-label', sound.title);
-  };
-  sound.addEventListener('click', () => {
-    video.muted = !video.muted;
-    video.volume = forgeVolume();
-    const phase = video.closest('.forge-stage')?.dataset.phase ?? '';
-    if (video.paused && !phase.startsWith('result')) void video.play().catch(() => {});
-  });
-  video.addEventListener('volumechange', paint);
-  paint();
-  return sound;
+  return audioControl({mode: 'media', media: video, label, className: 'forge-sound'}).node;
 }
 
 function forgeSparks(count) {
@@ -226,7 +213,7 @@ function roWindowFrame(title, subtitle) {
   close.title = '關閉';
   close.setAttribute('aria-label', '關閉');
   close.addEventListener('click', () => { closeSurface(); window.ServiceEntryContext?.close(); });
-  bar.append(close);
+  bar.append(minimizeButton(frame), close);
   frame.append(bar);
   return frame;
 }
@@ -348,3 +335,4 @@ function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫') 
 
 
 export {FORGE_REACTION,REFINE_UI,REFINE_SOUND,forgeFilm,forgeSoundAllowed,forgeVolume,forgeQuake,forgeSparks,forgeSoundToggle,merchantFilm,merchantCheer,roWindow,itemIcon,tabs,quantityDialog,previewBagWindow};
+

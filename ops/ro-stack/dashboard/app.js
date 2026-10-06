@@ -750,6 +750,7 @@ let audioPrefs = (() => {
   }
 })();
 let worldMapTravelPresentation = null;
+let serviceMusicActive = false;
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
 let worldMapDetailTrigger = null;
@@ -3243,6 +3244,8 @@ const statCost = (value) =>
     : 16 + 4 * Math.floor((value - 100) / 5);
 
 function syncAudioControls() {
+  // Service music and sound (service-audio.mjs) listen for this and re-read window.roAudio.
+  window.dispatchEvent(new CustomEvent('ro-audio-change'));
   for (const id of ['authMusicVolume', 'musicVolume'])
     if ($(`#${id}`)) $(`#${id}`).value = audioPrefs.musicVolume;
   for (const id of ['authMusicValue', 'musicValue'])
@@ -3293,7 +3296,8 @@ function syncAudioControls() {
   const bgm = $('#bgm');
   // Preserve the displayed percentage while halving physical BGM output.
   bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200));
-  bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted);
+  // A service with its own music (card synthesis, job change) silences the map BGM while open.
+  bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
   for (const session of travelCueSessions.values()) session.updateVolume?.();
   const audioToggle = $('#quickAudio');
   if (audioToggle) {
@@ -3758,6 +3762,9 @@ function setAudio(patch) {
   audioPrefs = { ...audioPrefs, ...patch };
   persistAudio();
 }
+// Shared global audio settings for service modules (one preference set for the whole game).
+window.roAudio = { get: () => ({ ...audioPrefs }), set: (patch) => setAudio(patch) };
+window.setServiceMusicActive = (active) => { serviceMusicActive = Boolean(active); syncAudioControls(); };
 async function loadAccountAudio() {
   try {
     const data = await api('/api/preferences');

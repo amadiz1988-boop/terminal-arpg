@@ -1,4 +1,5 @@
 // BBOnline extracted geometry/UV/material playback. Private payloads stay outside source Git.
+import {applySoundVolume} from './audio-prefs.mjs';
 export const BB_ASSET_ROOT = '/ro/client/effects/bbonline-card-synthesis/';
 export const BB_LOOP = '100035_Sta_UI_Gamble';
 export const BB_END = '100036_Sta_UI_Gamble_End';
@@ -22,13 +23,14 @@ export function stretchEndRay(vertex) {
 function getSound() {
   if (!sound) {
     sound = new Audio(BB_ASSET_ROOT + 'audio/EFF32-high-kept-650Hz.wav');
-    sound.loop = false; sound.preload = 'auto'; sound.volume = 0.65;
+    sound.loop = false; sound.preload = 'auto'; applySoundVolume(sound, 0.65);
     sound.dataset.effect = 'reel';
   }
   return sound;
 }
 function getEndSound() {
-  if (!endSound) { endSound = new Audio(BB_ASSET_ROOT + 'audio/EFF33.MP3'); endSound.preload = 'auto'; endSound.volume = 0.8; endSound.dataset.effect = 'ending'; }
+  if (!endSound) { endSound = new Audio(BB_ASSET_ROOT + 'audio/EFF33.MP3'); endSound.preload = 'auto'; endSound.dataset.effect = 'ending'; }
+  applySoundVolume(endSound, 0.8);
   return endSound;
 }
 // Called during the existing confirmation click so subsequent playback can use the same element.
@@ -140,7 +142,7 @@ export class BBCardEffects {
       this.endingAudio.play().catch(() => { if (!this.disposed) this.onAudioBlocked(); }); return;
     }
     if (this.disposed || !this.lanes.some(l => l.timeline.effect.loop)) return;
-    this.audio = getSound(); this.audio.pause(); this.audio.loop = false; this.audio.volume = 0.65; this.audio.currentTime = 0;
+    this.audio = getSound(); this.audio.pause(); this.audio.loop = false; applySoundVolume(this.audio, 0.65); this.audio.currentTime = 0;
     this.audio.dataset.triggers = String(Number(this.audio.dataset.triggers || 0) + 1);
     this.audio.hidden = true; this.host.append(this.audio);
     this.audio.play().then(() => { if (this.disposed || !this.lanes.some(l => l.timeline.effect.loop)) this.stopSound(); })

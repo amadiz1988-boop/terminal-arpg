@@ -4,7 +4,8 @@
 // Each open picks a random Valkyrie, never the same one twice in a row (stored per browser),
 // matching the Kafra rotation. Shock plays on open and after a confirmed job change.
 // Presentation only: never reads or changes job change state.
-import {create, forgeSoundAllowed, forgeVolume, forgeSoundToggle} from './krm-frozen-shared.mjs';
+import {create} from './krm-frozen-shared.mjs';
+import {serviceMusic} from './service-audio.mjs';
 const ROOT = '/assets/ui-themes/valkyrie/';
 // Four Symbols plus Qilin; each carries its own accent for the glass window and banner.
 export const VALKYRIE_FILMS = Object.freeze([
@@ -14,7 +15,7 @@ export const VALKYRIE_FILMS = Object.freeze([
 export const VALKYRIE_TIMING = Object.freeze({loopEnd: 4.92, shockAt: 5.0, hitAt: 5.18, shockEnd: 7.35});
 // Background music: user-supplied 轉職BGM, looped while the service is open. A 2 s fade-in runs
 // once in script (not baked into the file) so later loops restart at full level.
-export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.mp3', level: 0.55, fadeMs: 2000});
+export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.mp3', fadeMs: 2000});
 const LAST_KEY = 'valkyrie-film-last';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -38,20 +39,7 @@ export function valkyrieStage(scene, {pick = pickValkyrie()} = {}) {
   scene.style.setProperty('--valkyrie-poster', 'url("' + pick.poster + '")');
   scene.style.setProperty('--valkyrie-accent', pick.accent);
   let mode = 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now();
-  const bgm = new Audio(VALKYRIE_BGM.src);
-  Object.assign(bgm, {loop: true, preload: 'auto', muted: !forgeSoundAllowed(), volume: 0});
-  bgm.className = 'valkyrie-bgm'; bgm.hidden = true;
-  scene.append(bgm, forgeSoundToggle(bgm, '背景音樂'));
-  let fadeFrom = 0;
-  const mixBgm = () => {
-    const fade = fadeFrom ? Math.min(1, (performance.now() - fadeFrom) / VALKYRIE_BGM.fadeMs) : 0;
-    const target = forgeVolume() * VALKYRIE_BGM.level * fade;
-    if (Math.abs(target - bgm.volume) > .003) bgm.volume = Math.max(0, Math.min(1, target));
-  };
-  // Autoplay may wait for the first tap; the fade starts when playback actually starts.
-  bgm.addEventListener('playing', () => { if (!fadeFrom) fadeFrom = performance.now(); });
-  const startBgm = () => { if (!disposed && bgm.paused) void bgm.play().catch(() => {}); };
-  scene.addEventListener('pointerdown', startBgm);
+  const music = serviceMusic(scene, {src: VALKYRIE_BGM.src, fadeMs: VALKYRIE_BGM.fadeMs, className: 'valkyrie-bgm'});
   const quake = () => {
     if (reducedMotion()) return;
     scene.classList.remove('valkyrie-quake'); void scene.offsetWidth; scene.classList.add('valkyrie-quake');
@@ -66,21 +54,21 @@ export function valkyrieStage(scene, {pick = pickValkyrie()} = {}) {
   };
   video.addEventListener('loadedmetadata', () => { if (mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
   video.addEventListener('ended', () => { mode = 'ambient'; video.currentTime = 0; play(); });
-  const onVisibility = () => { if (document.hidden) { video.pause(); bgm.pause(); } else { play(); startBgm(); } };
+  const onVisibility = () => { if (document.hidden) video.pause(); else play(); };
   document.addEventListener('visibilitychange', onVisibility);
   const tick = () => {
     if (disposed) return;
     const now = video.currentTime;
     if (mode === 'ambient' && now >= T.loopEnd) video.currentTime = 0;
     if (mode === 'shock' && !hitDone && (now >= T.hitAt && now < T.shockEnd || performance.now() - shockStarted > 1500)) { hitDone = true; quake(); }
-    mixBgm();
     frameId = requestAnimationFrame(tick);
   };
   frameId = requestAnimationFrame(tick);
-  play(); startBgm();
+  play();
   return {video, pick, shock, dispose: () => {
     disposed = true; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
     video.pause(); video.removeAttribute('src'); video.load();
-    bgm.pause(); bgm.removeAttribute('src'); bgm.load();
+    music.dispose();
   }};
 }
+

@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 世界樹服務共用音量面板與縮小鈕
+
+新增 `audio-prefs.mjs`（讀寫 Dashboard 單一 ro-audio 設定，app.js 提供 `window.roAudio` 並在變更時發 `ro-audio-change`）與 `service-audio.mjs/.css`：深色線條喇叭按鈕開啟液態玻璃面板，含一個開關與「背景音樂／遊戲音效」兩條全域音量滑桿，與系統設定頁同步並保存帳號偏好。服務音樂改用全域音樂音量（預設 20% 對應原 0.14），服務開啟時地圖 BGM 暫停避免疊音；卡片合成過卡／結束音效依遊戲音效滑桿縮放（35% 維持原響度）。縮小鈕（關閉鈕左側）由共用 `roWindow` 提供，所有世界樹服務視窗可縮成標題列以看背景；精煉縮小保留鍛造畫面。商人、倉庫、精煉原 `forgeSoundToggle` 改為同一面板（開關該服務影片或人聲）；轉職、卡片合成為背景音樂開關；一般世界樹服務為遊戲音效開關。卡片合成右上副標改為「五疼遊戲」。
+
+Browser（1440、390）：卡片合成與轉職面板、滑桿、縮小與還原、無錯誤；滑桿 60% 時音樂 0.42、遊戲音效 10% 時過卡音效 0.186。商人／倉庫／精煉因 fixture 無 read model 未做 Browser 截圖，屬 NOT_RUN。reveal 14、effects 6、job change 23、world tree core 19 全 PASS。未 push／部署。
+
 ## 2026-10-06 G8L-106 轉職背景音樂「轉職BGM」
 
 使用者提供 `C:/Users/Administrator/Pictures/ROIMG/轉職BGM.mp3`（1:13.75，320 kbps，SHA256 `56371968…3435`，原檔未改），轉 128 kbps／44.1 kHz 為私人素材 `VALKYRIE_FILM/films/valkyrie-bgm.mp3`（1180359 bytes，SHA256 `b35ca8c0a385d5f57daefd33b7bd7cd3159cf8d81e35a40fb286bcf69b41ed05`），Web 路徑 `/assets/ui-themes/valkyrie/valkyrie-bgm.mp3`。因曲長短會頻繁循環，淡入不寫入檔案，改由 `valkyrie-film.mjs` 在首次實際播放時以程式淡入 2 秒；循環、跟隨 Dashboard 音效設定（0.55 倍）、擋自動播放時首次點擊開始、切背景分頁暫停、離開服務停止釋放；banner 下方液態玻璃喇叭按鈕。Browser：0.6 秒音量 0.039、3.2 秒 0.134（淡入完成）、靜音切換正確、離開服務後移除，無錯誤；`test-job-change-service.mjs` 23 PASS。部署需加入私人素材 manifest。未 push／部署。

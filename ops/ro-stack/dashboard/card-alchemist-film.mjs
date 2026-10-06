@@ -3,15 +3,16 @@
 //   5.0 to 8.0 s  shock segment (flash, card thrust, violet burst), then back to idle.
 // The shock plays when the service opens and after each confirmed result is dismissed.
 // Presentation only: it never reads or changes synthesis state.
-import {create, forgeSoundAllowed, forgeVolume, forgeSoundToggle} from './krm-frozen-shared.mjs';
+import {create} from './krm-frozen-shared.mjs';
+import {serviceMusic} from './service-audio.mjs';
 export const CARD_ALCHEMIST_FILM = Object.freeze({
   src: '/assets/ui-themes/card-alchemist/wuteng-loop.mp4',
   poster: '/assets/ui-themes/card-alchemist/wuteng-poster.jpg',
   loopEnd: 4.92, greetAt: 1.7, shockAt: 5.0, hitAt: 5.18, shockEnd: 7.35,
 });
 // Background music: user-supplied 五疼遊戲 track, 4 s fade-in baked into the file. Loops while the
-// service is open, follows the Dashboard sound setting, and ducks while a synthesis reel plays.
-export const CARD_ALCHEMIST_BGM = Object.freeze({src: '/assets/ui-themes/card-alchemist/wuteng-bgm.mp3', level: 0.55, duck: 0.2});
+// service is open, follows the global music volume, and ducks while a synthesis reel plays.
+export const CARD_ALCHEMIST_BGM = Object.freeze({src: '/assets/ui-themes/card-alchemist/wuteng-bgm.mp3', duck: 0.36});
 export const CARD_ALCHEMIST_NAME = '五疼遊戲';
 export const CARD_ALCHEMIST_LINES = Object.freeze([
   '卡片打到就是要合成', '不要跟我說難合', '我不可能合不到', '非洲人才用買的', '機率是三小', '林北歐洲人合一次就中',
@@ -31,18 +32,8 @@ export function cardAlchemistStage(scene) {
   const lines = create('div', 'card-alchemist-lines'); lines.setAttribute('aria-live', 'polite');
   scene.prepend(video, banner, lines); scene.classList.add('card-alchemist-scene');
   let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0;
-  const bgm = new Audio(CARD_ALCHEMIST_BGM.src);
-  Object.assign(bgm, {loop: true, preload: 'auto', muted: !forgeSoundAllowed()});
-  bgm.className = 'card-alchemist-bgm'; bgm.hidden = true; bgm.dataset.track = 'wuteng';
-  scene.append(bgm, forgeSoundToggle(bgm, '背景音樂'));
-  const mixBgm = () => {
-    const target = forgeVolume() * (scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : CARD_ALCHEMIST_BGM.level);
-    if (Math.abs(target - bgm.volume) > .005) bgm.volume = Math.max(0, Math.min(1, target));
-  };
-  // Autoplay with sound may wait for the first tap; the track then starts from its fade-in.
-  const startBgm = () => { if (!disposed && bgm.paused) void bgm.play().catch(() => {}); };
-  scene.addEventListener('pointerdown', startBgm);
-  mixBgm(); startBgm();
+  const music = serviceMusic(scene, {src: CARD_ALCHEMIST_BGM.src, className: 'card-alchemist-bgm'});
+  const mixBgm = () => music.setLevel(scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
   // Map a point of the cover-fitted film to scene pixels.
   const filmPoint = ([fx, fy]) => {
@@ -96,7 +87,7 @@ export function cardAlchemistStage(scene) {
   };
   video.addEventListener('loadedmetadata', () => { if (mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
   video.addEventListener('ended', () => { mode = 'ambient'; video.currentTime = 0; play(); });
-  const onVisibility = () => { if (document.hidden) { video.pause(); bgm.pause(); } else { play(); startBgm(); } };
+  const onVisibility = () => { if (document.hidden) video.pause(); else play(); };
   document.addEventListener('visibilitychange', onVisibility);
   const tick = () => {
     if (disposed) return;
@@ -114,6 +105,7 @@ export function cardAlchemistStage(scene) {
   return {video, shock, dispose: () => {
     disposed = true; cancelAnimationFrame(frameId); clearTimers(); document.removeEventListener('visibilitychange', onVisibility);
     video.pause(); video.removeAttribute('src'); video.load();
-    bgm.pause(); bgm.removeAttribute('src'); bgm.load();
+    music.dispose();
   }};
 }
+
