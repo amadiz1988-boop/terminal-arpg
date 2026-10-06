@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "45511d1f62e9b9055c853f5e21367d808053ee29",
+  "tooling_sha": "d2a86678e95dd9b2d73b5f7ac2b50bbc592146e0",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -326,8 +326,8 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "be25c46c3df43b823df5ce7386057b1e0e4f26e2",
-  "executor_fingerprint": "0D7EE116BFB5321AA637D96B903572BC68A15AF4DE8E7141BD3D383044477850",
-  "updated_at": "2026-10-05T23:58:29.670Z",
+  "executor_fingerprint": "55913132543A2AD98439CE1372153CD9747A235684F6CB11D4DF78AC8E523823",
+  "updated_at": "2026-10-06T00:33:22.583Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
@@ -2436,9 +2436,9 @@
       "ops/ro-stack/tests/test-krm-release-executor.mjs"
     ],
     "executor": {
-      "git_sha": "45511d1f62e9b9055c853f5e21367d808053ee29",
+      "git_sha": "d2a86678e95dd9b2d73b5f7ac2b50bbc592146e0",
       "ref": "refs/heads/codex/g108-current-baseline-seal-repair-20261005",
-      "fingerprint": "0D7EE116BFB5321AA637D96B903572BC68A15AF4DE8E7141BD3D383044477850"
+      "fingerprint": "55913132543A2AD98439CE1372153CD9747A235684F6CB11D4DF78AC8E523823"
     },
     "risk_acceptance": {
       "status": "HUMAN_ACCEPTED_RESIDUAL_SAVE_RISK",
@@ -2536,6 +2536,33 @@
       },
       "database_pid": 14928,
       "dashboard_pid": 19140
-    }
+    },
+    "job_web": {
+      "schema_version": "g108-job-web-amendment-v1",
+      "directory": "recovery/g108-job-web-v1",
+      "source_parent": "45511d1f62e9b9055c853f5e21367d808053ee29",
+      "authority_parent": "4b4fe91f7257e3a294e80783d8fb98a8df5985a8",
+      "web_parent": "981ad8061d1fbc8e315c743652ebfc16a24ef4fb",
+      "web_sha": "78dc7ccb278d23ebb27a51db92ff004067c2804f",
+      "web_ref": "refs/heads/codex/g108-provenance-preserve-current-20261005",
+      "source_root": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web",
+      "hub_result_sha256": "7DC0DE3FCCB4F12972EB49B93379B50B56506C7F8EF987CDAC10E9BBAB13D4CA",
+      "row": {
+        "path": "ops/ro-stack/dashboard.mjs",
+        "preimage_sha256": "5333AAC0E1C4A6DBE394ADF2E71663A2BF88B987A39636D83EC588B531D426B5",
+        "sha256": "3DBC6B706DC4AAF59B33791F15B2929830A9B919EC004AAA1420C98869B3FE40",
+        "size": 563292
+      }
+    },
+    "job_web_paths": [
+      "ops/ro-stack/krm-executor-contract.mjs",
+      "ops/ro-stack/krm-release-executor.mjs",
+      "ops/ro-stack/krm-launch-ownership.mjs",
+      "ops/ro-stack/krm-rollover-admission.mjs",
+      "ops/ro-stack/krm-successor16-recovery.mjs",
+      "ops/ro-stack/krm-session-runner.mjs",
+      "ops/ro-stack/krm-dashboard-phase.ps1",
+      "ops/ro-stack/tests/test-krm-release-executor.mjs"
+    ]
   }
 }
