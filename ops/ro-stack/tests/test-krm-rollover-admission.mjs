@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {KRM,krmDigest} from '../krm-release-identity.mjs';
-import {prepareRolloverConfig,inspectRolloverPredecessor} from '../krm-rollover-admission.mjs';
+import {prepareRolloverConfig,inspectRolloverPredecessor,verifyPredecessorRollback} from '../krm-rollover-admission.mjs';
 import {writeNew,at,reference,STATE} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealPredecessorObjects} from '../krm-release-bundle.mjs';
@@ -58,6 +58,21 @@ for(const name of ['preimage','source','launcher','derived config','duplicate ke
   }finally{f.close();}
 });
 
+test('predecessor rollback preserves absent Native config semantics and existing backups',()=>{
+  const f=fixture();try{
+    const native={path:'.local/ro-stack/rathena/conf/card_synthesis_pools.json',preimage_sha256:null},
+      restored={path:'old.exe',sha256:f.put(f.root,'backup.exe','old'),backup_path:'backup.exe'},
+      added={path:native.path,sha256:null,action:'REMOVE_CREATED_PATH'},
+      b={native:[native]},r={automatic_destructive_sql:false,sql:KRM.rollback.sql,native_preimages:[restored,added],web_preimages:[]};
+    assert.equal(verifyPredecessorRollback(f.root,r,b),true);
+    for(const change of [r=>r.native_preimages[1].action='RESTORE_PREIMAGE',r=>r.native_preimages[1].path='unbound',
+      r=>r.native_preimages[1].backup_path='unexpected',r=>r.native_preimages[0].sha256='0'.repeat(64)]){
+      const bad=structuredClone(r);change(bad);assert.throws(()=>verifyPredecessorRollback(f.root,bad,b),/KRM_PREDECESSOR_ROLLBACK/);
+    }
+    assert.throws(()=>verifyPredecessorRollback(f.root,r,{native:[{...native,preimage_sha256:'0'.repeat(64)}]}),/KRM_PREDECESSOR_ROLLBACK_INVALID/);
+  }finally{f.close();}
+});
+
 test('predecessor admission requires bound COMPLETE history and refuses asset or SQL identity drift',()=>{
   const f=fixture();try {
     const s=KRM.rollover.predecessor,tx='.local/ro-stack/krm-transactions/'+s.transaction_id;
@@ -69,7 +84,7 @@ test('predecessor admission requires bound COMPLETE history and refuses asset or
     const rb=add(tx+'/rollback.json',rollback);
     const priorManifest=add(tx+'/bundle/manifest.json',manifest);
     const proof=add(tx+'/bundle/preflight.json',{eligible:true,admission_manifest_sha256:priorManifest.sha256});
-    const b={release:s.release,files:[row],native:[],sql:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256})),
+    const b={owner_task_id:KRM.owner,release:s.release,files:[row],native:[],sql:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256})),
       manifest:{...priorManifest,path:'manifest.json'},preflight:{...proof,path:'preflight.json'}};
     const br=add(tx+'/bundle/bundle.json',b);s.bundle_sha256=br.sha256;
     const lease={status:'ACTIVE',lease_id:s.lease_id,transaction_id:s.transaction_id,owner_task_id:KRM.owner,bundle_sha256:br.sha256};

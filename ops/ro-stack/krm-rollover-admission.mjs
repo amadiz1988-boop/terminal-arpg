@@ -261,6 +261,16 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
 
 // Admission reads the applied predecessor; it never closes, rewrites, or
 // retrospectively accepts that failed deployment.
+export function verifyPredecessorRollback(root,rollback,bundle) {
+  check(rollback.automatic_destructive_sql===false&&rollback.sql===KRM.rollback.sql,'KRM_PREDECESSOR_ROLLBACK_INVALID');
+  for(const r of rollback.native_preimages.filter(r=>r.sha256===null))check(
+    r.action==='REMOVE_CREATED_PATH'&&!r.backup_path&&bundle.native.some(x=>x.path===r.path&&x.preimage_sha256===null),
+    'KRM_PREDECESSOR_ROLLBACK_INVALID');
+  for(const r of [...rollback.native_preimages.filter(r=>r.sha256!==null),...rollback.web_preimages.filter(r=>r.sha256!==null),
+    ...(rollback.config_preimages||[]).filter(r=>r.action==='RESTORE_PREIMAGE')])
+    check(r.backup_path&&sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_PREDECESSOR_ROLLBACK_CHANGED');
+  return true;
+}
 export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   const KRM={...contract,owner:historicalKrm.owner};
   const spec=KRM.rollover?.predecessor;
@@ -335,6 +345,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
   assertFiles(root,[...b.native,...productionFiles,...(hub?.config||b.config||[]),...(chain?.absent||[])]);
+  const rollback=verifyReference(root,j.rollback);verifyPredecessorRollback(root,rollback,b);
+  const assetDelta=inspectRolloverAssetDelta(productionFiles.filter(r=>!retired.some(x=>x.path===r.path)),manifest.files,contract);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
   const evidenceClosure=KRM.rollover?.evidence_closure??null;
   history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id,
@@ -357,12 +369,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/generation.json'),'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED');
-  const assetDelta=inspectRolloverAssetDelta(productionFiles.filter(r=>!retired.some(x=>x.path===r.path)),manifest.files,contract);
-  const rollback=verifyReference(root,j.rollback);history.push(j.rollback);
-  check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_PREDECESSOR_ROLLBACK_INVALID');
-  for(const r of [...rollback.native_preimages,...rollback.web_preimages.filter(r=>r.sha256!==null),
-    ...(rollback.config_preimages||[]).filter(r=>r.action==='RESTORE_PREIMAGE')])
-    check(r.backup_path && sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_PREDECESSOR_ROLLBACK_CHANGED');
+  history.push(j.rollback);
   // Failure records stay in place, with their exact bytes covered by admission.
   const failures=at(root,tx+'/failures');
   if(fs.existsSync(failures))for(const name of fs.readdirSync(failures).sort()) {
