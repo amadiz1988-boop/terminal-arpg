@@ -21,6 +21,7 @@ export const G108_SERVICE_ROLLBACK=Object.freeze({
 export const G108_SERVICE_ROLLBACK_PATHS=Object.freeze([
   'ops/ro-stack/krm-successor-contract.mjs','ops/ro-stack/krm-rollover-admission.mjs',
   'ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-v2-authority.mjs',
+  'ops/ro-stack/krm-rollover.mjs','ops/ro-stack/krm-executor-contract.mjs',
   'ops/ro-stack/tests/test-krm-native-rollback-coverage.mjs',
 ]);
 export function validateG108ServiceRollbackAuthority(d,authority,facts) {

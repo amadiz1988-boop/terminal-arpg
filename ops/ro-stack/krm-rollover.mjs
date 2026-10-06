@@ -165,7 +165,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     await durable(afterDurable,'journal',ctx);
     // Recheck after lengthy staging. No old payload mutation has occurred.
     for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(productionFile(ref)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
-    assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
+    assertFiles(root,[...oldBundle.native,...effective.files,...(effective.config||[]),...(effective.chain?.absent||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
     const staged=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(staged,nativeRecovery.value,root,bundle);
     for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');

@@ -1287,6 +1287,14 @@ export const G108_VISUAL_DEFERRAL=Object.freeze({
   release:{web_sha:'981ad8061d1fbc8e315c743652ebfc16a24ef4fb',native_sha:'0695955e2f1f532ab45dbf4f153fdebea13e436f',asset_sha:'0014a0b2bccf72bfe2d66a2d1bd44d5dbc2907a6'},
   status:'PENDING_MORNING_REVIEW',disposition:'NON_BLOCKING_BY_EXPLICIT_USER_DIRECTION'
 });
+export const G108_SERVICE_VISUAL_DEFERRAL=Object.freeze({
+  authorization_id:'PC_G108_SERVICE_VISUAL_DEFERRED_SLEEP_20261007',
+  transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',
+  lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',
+  bundle_sha256:'5950449BE2C79E5DC3E03A04FFA5A375563EFC5BEA294F05F46B08CE7B670CC0',
+  release:{web_sha:'78dc7ccb278d23ebb27a51db92ff004067c2804f',native_sha:'bfd4c1a161617e0f55f099e354928cd945bfd74a',asset_sha:'0014a0b2bccf72bfe2d66a2d1bd44d5dbc2907a6'},
+  status:'HUMAN_VISUAL_PENDING',disposition:'DEFERRED_DURING_AUTHORIZED_SLEEP'
+});
 export function verifyAcceptanceGates(a,base,KRM){
   const proofs={};
   for(const key of ['functional','browser','user_visual']){
@@ -1296,7 +1304,8 @@ export function verifyAcceptanceGates(a,base,KRM){
     check((deferred?proof.pass===false:gate.pass===true&&proof.pass===true)&&equal(proof.release,identities(KRM))&&
       (key==='user_visual'||proof.transaction_id===a.transaction_id),'KRM_ACCEPTANCE_EVIDENCE_INVALID:'+key);
     if(deferred){
-      const d=a.release?.web_sha===G108_JOB_WEB.web_sha?{...G108_VISUAL_DEFERRAL,
+      const d=a.transaction_id===G108_SERVICE_VISUAL_DEFERRAL.transaction_id?G108_SERVICE_VISUAL_DEFERRAL:
+        a.release?.web_sha===G108_JOB_WEB.web_sha?{...G108_VISUAL_DEFERRAL,
         release:{...G108_VISUAL_DEFERRAL.release,web_sha:G108_JOB_WEB.web_sha}}:G108_VISUAL_DEFERRAL;
       check(a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
         equal(proof.authorization,d)&&proof.transaction_id===d.transaction_id&&proof.observed===false&&proof.status===d.status&&proof.disposition===d.disposition,
