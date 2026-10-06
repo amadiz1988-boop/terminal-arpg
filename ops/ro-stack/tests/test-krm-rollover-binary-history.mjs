@@ -11,8 +11,10 @@ import { at,read,hash,atomic,reference,verifyReference,verifyHistoryReference,is
   BUNDLE_V2,STATE,verifyPredecessorObjects,verifyAdoption,predecessorReferenceBase,predecessorEvidence,
   resolveEvidenceFile } from '../krm-executor-contract.mjs';
 import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
-import { HUB_FILES,inspectAppliedRolloverHistory } from '../krm-rollover-admission.mjs';
+import { HUB_FILES,inspectAppliedRolloverHistory,prepareRolloverConfig,rolloverRollback } from '../krm-rollover-admission.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
+import { KRM,krmDigest } from '../krm-release-identity.mjs';
+import { manifestDigest } from '../web-complete-manifest.mjs';
 
 // A real map cache is binary: deflated tiles behind a little-endian header.
 function binaryCache() {
@@ -346,4 +348,79 @@ test('v2 interrupted object sealing cannot publish a success bundle or receipt',
   assert.equal(fs.existsSync(at(output,'bundle.json')),false);
   assert.equal(fs.existsSync(at(output,'final-receipt.json')),false);
   for(const r of f.legacy)assert.equal(hash(at(f.root,r.path)),r.sha256);
+});
+
+// Third generation over a finalized object-format predecessor whose own nested
+// predecessor evidence exists only as aliases behind predecessor-objects/.
+async function thirdGeneration(t) {
+  const f=await flatFixture(t);
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  const prevOpts={...f.opts},prevTx=at(f.root,'.local/ro-stack/krm-transactions/'+prevOpts.transactionId),
+    previous=read(at(prevTx,'bundle/bundle.json')),journal=read(at(prevTx,'journal.json'));
+  assert.equal(previous.schema_version,BUNDLE_V2);
+  const nextRoot=at(f.base,'third-generation'),source=at(f.base,'third-source');fs.mkdirSync(nextRoot);fs.mkdirSync(source);
+  const configPath=previous.config[0].path,launcher=previous.config[1].path;
+  for(const p of [configPath,launcher])f.put(source,p,fs.readFileSync(at(f.root,p)));
+  KRM.rollover={...KRM.rollover,config:{...KRM.rollover.config,mode:'ADOPT',source_sha256:hash(at(source,configPath)),
+    preimage_sha256:previous.config[0].sha256,sha256:previous.config[0].sha256,launcher_sha256:hash(at(source,launcher))},
+    predecessor:{transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,
+      journal_sha256:hash(at(prevTx,'journal.json')),lease_id:journal.lease.lease_id,release:previous.release,
+      terminal:'FINALIZED',final_receipt_sha256:hash(at(prevTx,'final-receipt.json'))}};
+  const next=structuredClone(previous),m=read(at(prevTx,'bundle/manifest.json'));
+  next.sql_adoption_count=previous.sql.length;delete next.config_launcher_update;
+  for(const row of [...next.native,...next.sql,...next.files]) {
+    if(!next.sql.includes(row))row.preimage_sha256=hash(at(f.root,row.path));
+    f.put(nextRoot,row.source,fs.readFileSync(at(prevTx,'bundle/'+row.source)));
+  }
+  m.candidate_root=source;m.files=next.files.map(r=>({path:r.path,relative_path:r.path,source_class:r.source_class,
+    sha256:r.sha256,candidate_sha256:r.sha256,size:fs.statSync(at(nextRoot,r.source)).size,
+    production_preimage:'PRESENT',production_preimage_sha256:r.preimage_sha256}));
+  m.total_payload_bytes=m.files.reduce((n,r)=>n+r.size,0);m.manifest_digest=manifestDigest(m);
+  const config=prepareRolloverConfig(f.root,source,m,{bundle:previous});
+  next.config=config.rows;next.config_mode='ADOPT';next.config_identity_sha256=krmDigest(JSON.stringify(config.rows));
+  for(const p of config.payloads)f.put(nextRoot,p.source,p.bytes);
+  const terminal={final_receipt:reference(f.root,at(prevTx,'final-receipt.json')),
+    closed:reference(f.root,at(prevTx,'closed.json')),lease_released:reference(f.root,at(prevTx,'lease-released.json'))};
+  const p={transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,
+    journal:reference(f.root,at(prevTx,'journal.json')),lease:null,pending:null,state:reference(f.root,at(f.root,STATE)),
+    history:[reference(f.root,at(prevTx,'bundle/bundle.json')),
+      ...inspectAppliedRolloverHistory(f.root,previous,journal,journal.lease,prevOpts.bundleSha256,prevOpts.transactionId,{testMode:true})],
+    terminal};
+  Object.assign(next,{schema_version:BUNDLE_V2},sealPredecessorObjects({productionRoot:f.root,output:nextRoot,predecessor:p,testMode:true}));
+  next.rollback=rolloverRollback({bundle:previous,predecessor:p},m,config,KRM,f.root);
+  for(const [name,value,key] of [['manifest.json',m,'manifest'],['baseline.json',read(at(f.root,STATE)),'baseline']]){
+    atomic(at(nextRoot,name),value);next[key]=reference(nextRoot,at(nextRoot,name));}
+  next.baseline_sha256=next.baseline.sha256;
+  const proof=read(at(prevTx,'bundle/'+previous.preflight.path));
+  atomic(at(nextRoot,'preflight.json'),{...proof,predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback});
+  next.preflight=reference(nextRoot,at(nextRoot,'preflight.json'));
+  Object.assign(f.opts,{transactionId:'isolated-third-generation',bundleFile:at(nextRoot,'bundle.json')});
+  atomic(f.opts.bundleFile,next);f.opts.bundleSha256=hash(f.opts.bundleFile);
+  verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
+  const nested=next.predecessor.history.filter(r=>r.original_path.startsWith('.local/ro-stack/krm-transactions/'+prevOpts.transactionId+'/bundle/predecessor-evidence/'));
+  assert.ok(nested.length>0,'third generation must carry nested alias history');
+  for(const r of nested)assert.equal(fs.existsSync(at(f.root,r.original_path)),false,'nested alias must not exist physically');
+  return {f,next,prevTx,previous,nested};
+}
+
+test('v2 third generation rolls over a finalized object-format predecessor through health and finalize',async t=>{
+  const {f,next}=await thirdGeneration(t);
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
+  const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  assert.equal(done.result,'FINALIZED');
+  for(const r of next.predecessor.history.filter(r=>!r.original_path.includes('/bundle/predecessor-evidence/')))
+    assert.equal(hash(at(f.root,r.original_path)),r.sha256);
+});
+
+test('v2 third generation rejects a changed nested predecessor object before lease and recovers after restore',async t=>{
+  const {f,prevTx,nested}=await thirdGeneration(t);
+  const object=at(prevTx,'bundle/predecessor-objects/'+nested[0].sha256.toUpperCase()+'.bin'),original=fs.readFileSync(object);
+  fs.appendFileSync(object,'!');
+  await assert.rejects(executeKrm({...f.opts,action:'rollover'}),/KRM_EVIDENCE_HASH_CHANGED|KRM_PREDECESSOR_HISTORY_CHANGED/);
+  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+  assert.equal(read(at(f.root,STATE)).pending_krm_transaction,null);
+  fs.writeFileSync(object,original);
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
 });
