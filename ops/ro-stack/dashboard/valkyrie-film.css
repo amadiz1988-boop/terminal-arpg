@@ -1,0 +1,70 @@
+/* Job change film stage (女武神). Liquid glass window on the left, the Valkyrie on the right;
+   phone: film strip on top, window below. Scoped to .valkyrie-scene. */
+.valkyrie-scene { overflow: hidden; background: #dfe7f2; }
+.valkyrie-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 30%; pointer-events: none; }
+.valkyrie-banner {
+  position: absolute; top: 12px; right: 12px; z-index: 4; display: grid; justify-items: end; padding: 6px 14px 7px;
+  border-radius: 14px; border: 1px solid rgb(255 255 255 / 70%);
+  background: linear-gradient(135deg, rgb(255 255 255 / 55%), rgb(220 232 255 / 34%));
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: 0 6px 20px rgb(30 50 90 / 26%), inset 0 1px 0 rgb(255 255 255 / 85%);
+  font-family: var(--glass-font, 'Microsoft JhengHei', sans-serif); pointer-events: none;
+}
+.valkyrie-role { font-size: 11px; letter-spacing: .12em; color: #3c4c6e; }
+.valkyrie-name {
+  font-size: 20px; line-height: 1.15; letter-spacing: .08em;
+  background: linear-gradient(#fff6d6, #e2b85a 55%, #a8741c); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 #2c3e66) drop-shadow(0 0 6px rgb(255 230 160 / 80%));
+}
+.valkyrie-style { font-size: 11px; color: #3c4c6e; }
+.valkyrie-scene.valkyrie-quake { animation: forge-quake-strong .6s cubic-bezier(.36, .07, .19, .97); }
+/* Liquid glass, same treatment as the card alchemist window. */
+#game .valkyrie-scene .window.job-change-service-window {
+  border: 1px solid rgb(255 255 255 / 72%) !important; border-radius: 22px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 56%), rgb(250 252 255 / 36%) 45%, rgb(235 242 255 / 42%)) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(135%) brightness(1.08); backdrop-filter: blur(26px) saturate(135%) brightness(1.08);
+  box-shadow: 0 18px 44px rgb(20 30 70 / 26%), inset 0 1px 0 rgb(255 255 255 / 95%), inset 0 0 0 1px rgb(255 255 255 / 22%) !important;
+}
+#game .valkyrie-scene .window.job-change-service-window > .titlebar {
+  margin: 8px 8px 0; min-height: 34px; padding: 0 6px 0 14px; border: 0; border-radius: 14px;
+  background: linear-gradient(rgb(120 160 225 / 72%), rgb(70 110 185 / 68%)) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%), 0 3px 10px rgb(30 60 120 / 22%);
+}
+#game .valkyrie-scene .town-service-close {
+  width: 26px; height: 26px; border-radius: 50% !important; border: 1px solid rgb(255 255 255 / 70%) !important;
+  background: rgb(255 255 255 / 28%) !important; color: #fff !important;
+}
+#game .valkyrie-scene .job-change-stat {
+  border: 1px solid rgb(255 255 255 / 55%); border-radius: 14px;
+  background: linear-gradient(rgb(255 255 255 / 55%), rgb(255 255 255 / 34%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 85%);
+}
+#game .valkyrie-scene .job-change-heading { color: #1c2a3a; }
+#game .valkyrie-scene .job-change-choice {
+  border: 1px solid rgb(255 255 255 / 75%) !important; border-radius: 14px !important; color: #1c2a3a !important;
+  background: linear-gradient(rgb(255 255 255 / 78%), rgb(255 255 255 / 52%)) !important; box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgb(20 30 60 / 12%) !important;
+}
+#game .valkyrie-scene .job-change-choice[aria-checked="true"] {
+  outline: 0; border-color: rgb(111 154 214 / 90%) !important; color: #1f4f9a !important;
+  background: linear-gradient(rgb(255 255 255 / 95%), rgb(225 236 255 / 80%)) !important; box-shadow: 0 0 0 2px rgb(111 154 214 / 45%), inset 0 1px 0 #fff !important;
+}
+#game .valkyrie-scene .job-change-confirm {
+  border: 0 !important; border-radius: 20px !important; color: #fff !important; padding: 0 22px !important;
+  background: linear-gradient(#7ea8e4, #3f69a8) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 6px 16px rgb(40 80 150 / 30%) !important;
+}
+#game .valkyrie-scene .job-change-confirm:disabled { background: linear-gradient(rgb(150 175 215 / 75%), rgb(110 140 190 / 70%)) !important; opacity: .7; }
+#game .valkyrie-scene .job-change-success { color: #1f4f9a; }
+#game .valkyrie-scene .job-change-gaps li { border-radius: 12px; border-left-width: 0; background: rgb(255 255 255 / 45%); }
+@media (min-width: 721px) {
+  #game #job_change .service-entry-host:has(.valkyrie-scene) { height: 560px; }
+  #game .valkyrie-scene .town-service-window.job-change-service-window { top: 12px; left: 12px; width: min(420px, 46%); max-width: none; }
+}
+@media (max-width: 720px) {
+  /* The Valkyrie's own poster, softened, behind the glass window below the film strip. */
+  #game #job_change .town-service-scene.valkyrie-scene {
+    background: linear-gradient(rgb(240 245 255 / 35%), rgb(240 245 255 / 35%)), var(--valkyrie-poster) 70% 40% / cover no-repeat !important;
+  }
+  #game #job_change .valkyrie-scene .valkyrie-film { position: relative; inset: auto; display: block; height: auto; aspect-ratio: 16 / 9; object-position: 76% 30%; }
+  #game #job_change .valkyrie-scene .town-service-window.job-change-service-window { margin-top: -28px; }
+  .valkyrie-banner { top: 8px; right: 8px; padding: 4px 10px 5px; }
+  .valkyrie-name { font-size: 17px; }
+}

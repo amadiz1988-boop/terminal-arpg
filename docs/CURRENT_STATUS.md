@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 世界樹轉職「女武神」動畫 UI，待使用者確認
+
+依使用者提供的五張授權圖，以圖像生成二創 RO 風格女武神五款（聖白騎士、白羽、金冠、蒼龍、角盔劍姬），每款 idle／greet／shock 三畫格，共用女武神神殿背景，本機合成各 8 秒影片（0–5 秒待機與迎接手勢、5–8 秒光翼聖光、羽毛噴散與畫面震動）。新增 `valkyrie-film.mjs/.css`：轉職場景每次開啟隨機選一款且不與上次相同（localStorage），右上 banner「轉職導師／女武神／款式名」，開啟與轉職成功時各觸發震撼；液態玻璃視窗與卡片合成師一致，只作用於 `.valkyrie-scene`。純呈現層，轉職交易未改。
+
+私人素材 `C:/Users/Administrator/Pictures/ROIMG/valkyrie/VALKYRIE_FILM`（10 檔影片與 poster，Web 路徑 `/assets/ui-themes/valkyrie/valkyrie-v{1..5}.mp4` 與 `-poster.jpg`），未進 Git，部署前需 manifest／materializer 與 Range 媒體路由。驗證：`test-job-change-service.mjs` 23 項 PASS；本機世界樹 fixture Browser 1440 連開五次出現五款不重複相鄰、390 手機版、確認與成功震撼，console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/world-tree-preview/valkyrie2`。未 push／部署。
+
 ## 2026-10-06 G8L-106 定稿：粒子 v7 正式掛載與五疼遊戲液態玻璃視窗
 
 使用者定稿「先用這個版本」。粒子 v7 由 `card-synthesis-ui.mjs` 每個合成場景掛載與釋放，不再需要 `?particles`；fixture 的 query 開關移除。`card-alchemist-film.css` 為五疼遊戲場景加入液態玻璃視窗（22px 圓角、26px 模糊、膠囊標題列、玻璃列與按鈕、頁籤選中藍字），只作用於 `.card-alchemist-scene`，其他服務沿用 Game UI Glass V1。Browser：`/` 粒子單層約1190顆、console error 0；reveal 14/14、effects 6/6。完整結案見 `docs/project-control/g8l106-card-alchemist-closure-20261006.md`。

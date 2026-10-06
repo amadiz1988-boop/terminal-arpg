@@ -4,6 +4,7 @@ import {registerServiceEntry} from './service-entry.mjs';
 import {serviceRequest} from './service-entry-session.mjs';
 import {JobChangeSession} from './job-change-session.mjs';
 import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
+import {valkyrieStage} from './valkyrie-film.mjs';
 
 export const JOB_NAMES = Object.freeze({0: '初心者', 1: '劍士', 2: '魔法師', 3: '弓箭手', 4: '服事', 5: '商人', 6: '盜賊',
   7: '騎士', 8: '祭司', 9: '巫師', 10: '鐵匠', 11: '獵人', 12: '刺客', 14: '十字軍', 15: '武道家', 16: '賢者',
@@ -35,6 +36,8 @@ export function jobChangeSurface(snapshot, session) {
   confirm.type = 'button'; confirm.disabled = true; footer.append(confirm);
   const notice = create('p', 'town-service-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite');
   frame.append(stats, body, footer, notice); scene.append(frame);
+  // Presentation only: a random Valkyrie film and banner; never touches job change state.
+  const film = valkyrieStage(scene);
   let chosen = null, done = false, alive = true;
   const stat = (term, value) => { const row = create('div', 'job-change-stat'); row.append(create('dt', '', term), create('dd', '', value)); return row; };
   const showStats = (job, base, level) => stats.replaceChildren(stat('目前職業', jobName(job)), stat('Base Lv', String(base)), stat('Job Lv', String(level)));
@@ -84,6 +87,7 @@ export function jobChangeSurface(snapshot, session) {
   scene.render = (state, detail) => {
     if (!alive) return; scene.dataset.state = state;
     if (state === 'CONFIRMED') {
+      if (!done) film.shock();
       done = true; const character = detail?.readback?.character;
       showStats(detail.receipt.resultingJobId, character?.baseLevel ?? detail.receipt.baseLevelAfter, character?.jobLevel ?? detail.receipt.jobLevelAfter);
       body.replaceChildren(create('p', 'job-change-success', `轉職成功：${jobName(detail.receipt.resultingJobId)}`)); footer.hidden = true;
@@ -96,7 +100,7 @@ export function jobChangeSurface(snapshot, session) {
     if (state === 'REJECTED') { notice.textContent = `轉職未完成：${reasonText(detail?.reasonCode ?? detail?.reason)}`; chosen = null; paintChoices(); return; }
     paintChoices();
   };
-  scene.dispose = () => { alive = false; };
+  scene.dispose = () => { alive = false; film.dispose(); };
   paintChoices(); return scene;
 }
 
