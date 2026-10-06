@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { KRM, krmDigest,krmServiceHistorySpec,krmAdditiveSqlRetention } from '../krm-release-identity.mjs';
 import { windowsPowerShellEnv } from '../legacy-production-baseline.mjs';
-import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest,krmSqlSchemas } from '../krm-authority-adapter.mjs';
+import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest,krmSqlSchemas,krmSqlTransportError } from '../krm-authority-adapter.mjs';
 
 // Keep the historical three-migration fixture isolated from the current combat SQL.
 const currentSql=KRM.sql,historicalSql=currentSql.slice(0,3);
@@ -74,7 +74,7 @@ function fixture(t,options={}) {
     options.afterRuntime?.(action,{get current(){return current;},set current(v){current=v;},ctx});
   },sql:{read:async()=>structuredClone(rows),apply:async bytes=>{
     const index=sqlBytes.findIndex(b=>b.equals(bytes));assert.ok(index>=0);applied.push(Buffer.from(bytes));
-    if(options.sqlFailure)throw Error('secret-password-must-not-appear');
+    if(options.sqlFailure)throw options.sqlFailure instanceof Error?options.sqlFailure:Error('secret-password-must-not-appear');
     rows.push(...structuredClone(additions[index]));options.afterSql?.(rows);
   }}};
   return {ctx,injection,calls,applied,healthy,get rows(){return rows;},set rows(v){rows=v;},
@@ -128,6 +128,36 @@ test('no SQL retry after uncertain execution and client errors are redacted',asy
   const f=fixture(t,{sqlFailure:true}),a=await f.create();
   await assert.rejects(a.applySql(0),e=>e.message==='KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');
   await assert.rejects(a.applySql(0),/REAPPLY/);assert.equal(f.applied.length,1);
+});
+
+for(const [name,result,expected] of [
+  ['metadata lock',{status:1,stderr:'ERROR 1205 (HY000) at line 6: Lock wait timeout exceeded; try restarting transaction\n'},
+    {exit_code:1,server_errno:1205,sqlstate:'HY000',server_message:'Lock wait timeout exceeded; try restarting transaction',server_message_redacted:false,transport_error:null}],
+  ['timeout',{status:null,signal:'SIGTERM',error:{code:'ETIMEDOUT'},stderr:''},
+    {exit_code:null,signal:'SIGTERM',transport_error:'ETIMEDOUT',server_errno:null}],
+  ['sensitive server text',{status:1,stderr:'SQL secret-password-must-not-appear\nERROR 1846 (0A000): secret-password-must-not-appear\n'},
+    {exit_code:1,server_errno:1846,sqlstate:'0A000',server_message:null,server_message_redacted:true}],
+  ['spawn failure',{status:null,error:{code:'ENOENT',message:'secret-password-must-not-appear'},stderr:''},
+    {exit_code:null,transport_error:'ENOENT',server_errno:null}]
+])test('SQL transport evidence persists safe facts without retry: '+name,async t=>{
+  const f=fixture(t,{sqlFailure:krmSqlTransportError(result)}),a=await f.create();
+  await assert.rejects(a.applySql(0),e=>e.message==='KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');
+  const dir=path.join(f.ctx.txRoot,'failures'),files=fs.readdirSync(dir);assert.equal(files.length,1);
+  const text=fs.readFileSync(path.join(dir,files[0]),'utf8'),proof=JSON.parse(text);
+  assert(!text.includes('secret-password-must-not-appear'));
+  for(const [k,v] of Object.entries(expected))assert.equal(proof.diagnostic[k],v);
+  assert.equal(proof.diagnostic.stderr_sha256,krmDigest(Buffer.from(result.stderr)));
+  assert.equal(proof.sql_sha256,f.ctx.bundle.sql[0].sha256);
+  assert.equal(proof.transaction_id,'tx-test');assert.equal(proof.lease_id,'lease-test');
+  assert.equal(proof.recovery_decision,'NO_AUTOMATIC_RETRY');
+  await assert.rejects(a.applySql(0),/REAPPLY/);assert.equal(f.applied.length,1);
+});
+
+test('untrusted SQL exceptions cannot inject diagnostic receipts',async t=>{
+  const forged=Object.assign(Error('secret-password-must-not-appear'),{diagnostic:{server_message:'secret-password-must-not-appear'}});
+  const f=fixture(t,{sqlFailure:forged}),a=await f.create();
+  await assert.rejects(a.applySql(0),/KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED/);
+  assert.equal(fs.existsSync(path.join(f.ctx.txRoot,'failures')),false);
 });
 test('SQL partial success cannot produce AFTER',async t=>{
   const f=fixture(t,{afterSql:r=>r.splice(r.findIndex(x=>x.name==='catalog_json'),1)}),a=await f.create();

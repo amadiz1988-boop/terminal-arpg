@@ -23,6 +23,7 @@ export const G108_SERVICE_ROLLBACK_PATHS=Object.freeze([
   'ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-v2-authority.mjs',
   'ops/ro-stack/krm-rollover.mjs','ops/ro-stack/krm-executor-contract.mjs',
   'ops/ro-stack/tests/test-krm-native-rollback-coverage.mjs',
+  'ops/ro-stack/krm-authority-adapter.mjs','ops/ro-stack/tests/test-krm-authority-adapter.mjs',
 ]);
 export function validateG108ServiceRollbackAuthority(d,authority,facts) {
   const p=G108_SERVICE_ROLLBACK,a=authority.release_admissions?.[p.transaction_id]?.rollback_continuation;
