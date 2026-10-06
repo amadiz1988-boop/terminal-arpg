@@ -1,5 +1,33 @@
 # 部署範圍與停損規則
 
+## G108 第一性原理檢討與最小必要驗證（2026-10-06）
+
+來源：使用者要求檢討 G108 久未完成部署的原因，固化規則，採用不引用無關驗證、成本最低的合法部署方法。本節約束後續新操作；既有封存、收據、租約與歷史證據維持原狀。
+
+### 已確認問題與責任
+
+G108 發布 owner 將必要工具修正逐項接上長流程，曾以延長 runner 時限處理執行時間，卻未先證明整條路徑的工作量已收斂。PC 已有禁止歷史展開與重工的政策，但工具仍展開祖先引用，政策與執行不一致。拆批會重複支付同一驗證成本，不能單靠拆批、加智慧體或延長 timeout 解決。
+
+- `service-index-split-plan-20261006.json` 記錄 117,959 筆引用與約 57 至 74 分鐘的 pre-lease 階段；這是既有操作證據，非新方法耗時。
+- `CURRENT_BASELINE_V1` 的 collector 仍讀取 `predecessor.history` 與全部 V2 aliases，只省去祖先 payload 展開；名稱不構成已完成基線收斂的證據。
+- `childB-budget-report.json`：2026-10-06 21:40:53 至 21:46:44（臺灣時間），G104 候選在約 350.890 秒後 JSON parse 失敗，未到 executor checkpoint gate。源碼比對證明它缺少 G108 已修的 Job Web backup 分類分支；報告未捕捉失敗 ref，實際錯誤檔案仍未知。不能以提前失敗時間宣稱加速成功。
+
+上述證據位於 G108 既有 `g108-live-browser-20261005` evidence 目錄，中央操作單保留 exact 路徑。此處不複製證據，也不新增完整歷史盤點。
+
+### 後續執行規則
+
+1. 每次驗證須對應五項之一：目前基線、本批差異、直接相依、必要回復、即時執行權限與狀態。操作單對新增檢查寫明其防止的具體失敗；沒有本批用途的歷史稽核留存供查閱，不列為發布前置。
+2. 已接受基線必須綁定 exact source、有效部署內容、terminal receipt、必要 amendments、closed／lease-released 證據與回復契約。基線可涵蓋的項目須由正式 consumer 驗證；僅有 hash、FINALIZED 字樣或文件 PASS 不足以取代驗證。
+3. 新封存只包含本批必要的基線／直接相依／回復閉包。舊資料維持不可變引用；展開範圍以實際 consumer 需要為準，不因祖先層數增加。相同不可變物件可在同一驗證邊界內重用已驗內容；live state、preimage、ownership、lease 及 mutation 前後必要重查維持新鮮，跨程序重用須有正式綁定。
+4. 優先沿用已存在且適用的 baseline、adoption、receipt 與 rollback 能力。現有 consumer 仍依賴全歷史時，先完成本批最小 source 修正與直接 fixture；禁止直接刪掉 refs、停用檢查或修改舊封存來製造通過。不另建部署引擎或通用信任框架。
+5. 昂貴 I/O 前先檢查 exact 工具版本、來源／contract 相容、必要 tracked dependencies 及已知分類錯誤。不同分支先語意整合必要修正，用小型代表 fixture 驗證，再做一次實際代表量測。未修且未改輸入的失敗不重跑。
+6. 未變更的 product build、測試、素材與已接受收據按適用條件引用；只補變更或失效部分。禁止為名稱一致重做建置、全套測試或新增封存。每個里程碑保存可續接結果，後續從失敗的最小步驟接續；涉及可變狀態者依正式契約重驗。
+7. Parent 整合子代理結果，共用來源、fixture、Browser 與 Production 操作序列化。子代理解除具名阻礙即收尾。減少重複 prompt、完整工具輸出與例行查詢；無新事件時沿用現有程序結果，不重啟工作。
+8. 每批 30 分鐘的既有准入與安全時限維持；必要封存、驗證、套用、驗收、收尾的總成本照實列出。準備工作獨立保存不等於可從部署預算扣除，不以拆名稱宣稱達標。
+9. 真正來源、drift、權限、唯一 owner、lease、資料保存、online DDL 條件、回復與玩家驗收仍為必要門檻。全部適用驗收成立即交付，後續通用改善另列。
+
+落實狀態：`POLICY_ACTIVE`。`CURRENT_BASELINE_V1` 全祖先引用問題為 `SOURCE_GAP`；新的 bounded baseline consumer、完整耗時與 Production 部署仍未驗證。原 owner G108 負責最小整合與結果，PC 依真實 source／operation binding 辦理正式採用，不能用政策更新宣稱 runtime 已完成。
+
 生效：2026-10-05。來源：使用者要求先檢討、停止重複多餘工作，建立每次部署都必須遵守的規則。
 適用：Project Control、部署 owner、支援 worker、heartbeat，以及後續所有發布。
 本文件優先於舊派工中的無界接續、補證與工具完善要求；原服務、資料、來源及權限邊界繼續有效。
