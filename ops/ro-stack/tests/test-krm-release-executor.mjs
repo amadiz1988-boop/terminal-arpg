@@ -202,10 +202,19 @@ test('G108 service index runner binds unchanged EOL exceptions to the new exact 
   // Pure validator fixture, using real retained raw/blob bytes; no operational admission.
   const retained=G108_SERVICE_INDEX_REPRESENTATION,sha='a'.repeat(40),digest='D'.repeat(64);
   assert.deepEqual(retained.files.map(f=>f.path),['ops/ro-stack/web-complete-manifest.mjs']);
-  const byteRows=retained.files.map(f=>({path:f.path,raw:fs.readFileSync(f.path),blob:execFileSync('git',['cat-file','blob',f.blob_oid],{windowsHide:true})}));
+  // An accepted historical materialization is an explicit read-only fixture input.
+  // Do not substitute today's checkout bytes for the historical mixed-EOL pin.
+  const fixtureFile=process.env.G104_RETAINED_MANIFEST_FIXTURE;
+  if(fixtureFile)assert.ok(path.isAbsolute(fixtureFile),'historical fixture must be an absolute file path');
+  const byteRows=retained.files.map(f=>{
+    const raw=fs.readFileSync(fixtureFile||f.path);
+    assert.equal(bytesHash(raw),f.raw_sha256,
+      'HISTORICAL_FIXTURE_REQUIRED: set G104_RETAINED_MANIFEST_FIXTURE to the accepted hash-bound materialization');
+    return {path:f.path,raw,blob:execFileSync('git',['cat-file','blob',f.blob_oid],{windowsHide:true})};
+  });
   const files=fixedExecutorIdentity(process.cwd()).files.map(row=>{
     const pin=retained.files.find(f=>f.path===row.path),bytes=byteRows.find(f=>f.path===row.path);
-    return {path:row.path,worktree_sha256:row.sha256,attributes:[],checkout_filtered_equal:!pin,difference_class:pin?'EOL_ONLY':'EXACT',
+    return {path:row.path,worktree_sha256:pin?bytesHash(bytes.raw):row.sha256,attributes:[],checkout_filtered_equal:!pin,difference_class:pin?'EOL_ONLY':'EXACT',
       ...(pin?{blob_oid:pin.blob_oid,blob_sha256:bytesHash(bytes.blob),git_blob_eol:'LF',worktree_eol:'MIXED'}:{})};
   });
   const fingerprint=dataHash(files.map(f=>({path:f.path,sha256:f.worktree_sha256})).sort((a,b)=>a.path.localeCompare(b.path)));
@@ -227,6 +236,7 @@ test('G108 service index runner binds unchanged EOL exceptions to the new exact 
   const taskChanged=structuredClone(task);taskChanged.argv[1]='v2-finalize';assert.throws(()=>verify(taskChanged),/SERVICE_INDEX_AUTHORITY/);
   const badM=structuredClone(m);badM.errors.push({path:'ops/ro-stack/krm-release-precheck.mjs',error:'MATERIALIZATION_BYTES_CHANGED'});assert.throws(()=>verify(task,badM),/RETAINED_SCOPE/);
   const badBytes=byteRows.map(b=>({...b,raw:Buffer.concat([b.raw,Buffer.from('x')])}));assert.throws(()=>verify(task,m,authority,badBytes),/RETAINED_BYTES/);
+  const normalized=byteRows.map(b=>({...b,raw:b.blob}));assert.throws(()=>verify(task,m,authority,normalized),/RETAINED_BYTES/);
   const badFile=structuredClone(m);badFile.files.find(f=>!retained.files.some(p=>p.path===f.path)).checkout_filtered_equal=false;assert.throws(()=>verify(task,badFile),/RETAINED_OTHER_FILE/);
 });
 

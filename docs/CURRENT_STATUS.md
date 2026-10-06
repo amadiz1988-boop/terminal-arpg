@@ -1,3 +1,9 @@
+## 2026-10-07 G104 歷史raw fixture來源錯置已修正
+
+- PC提供並授權唯讀的G108 materialization完整SHA256為3213CAA…50BF4D，測試前後相同。測試改用明確G104_RETAINED_MANIFEST_FIXTURE輸入並先核對原pin，該列graph hash取真正fixture bytes。
+- service-index直接案例1PASS；原authority／bytes反例保留，新增normalized blob拒絕；指定錯誤current checkout時明確HISTORICAL_FIXTURE_REQUIRED。無fixture副本、無108寫入，未改runtime或歷史pin。
+- 原rawpin未解項更新為FIXTURE_SOURCE_FIXED／DIRECT_PASS；此測試仍需合法歷史fixture輸入。Acorn依賴環境BLOCKED及公開CLI正例PENDING_PC_BATCH_SELECTION保持，未重做其他已收修補。
+
 ## 2026-10-07 G104 未解baseline核對與effective config修補
 
 - 沿用G108 38dfd3aa已確認的一行修補：staging後fresh drift改用effective.config，與staging前已接受基線一致。直接component修前1PASS／1FAIL，修後2PASS，真byte drift仍拒絕；完整rollover／Production未驗。

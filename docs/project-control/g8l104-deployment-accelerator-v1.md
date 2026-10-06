@@ -128,12 +128,19 @@ Review處置：FIX_MINIMAL，同次precheck原先兩次fresh graph讀取合併�
 
 | 項目 | 當前直接證據 | 處置與合法下一步 |
 | --- | --- | --- |
-| 歷史raw pin fixture | 從c7d8c736單跑service-index runner案例，1 FAIL `RUNNER_RETAINED_BYTES`；測試讀目前worktree，raw與Git blob同為01694DF…B3E07D，歷史mixed-EOL pin為3213CAA…50BF4D | `LEGACY_FIXTURE_INPUT_UNAVAILABLE`，未關閉FAIL。validator正確拒絕不符pin，不能改pin或宣稱歷史例外通過。若需重驗該歷史例外，由持有者提供符合原pin的原始bytes；當前相同內容主路徑已有0ecb3ce9的8項直接證據，不受此歷史raw前置影響 |
+| 歷史raw pin fixture | 原1FAIL根因是test把current checkout當歷史mixed-EOL資料。PC提供已接受G108 materialization，唯讀完整SHA256在測試前後均為3213CAA…50BF4D | `FIXTURE_SOURCE_FIXED / DIRECT_PASS`：使用明確G104_RETAINED_MANIFEST_FIXTURE檔案輸入，先驗原完整pin，graph列依該實際bytes計算；直接1PASS，錯檔案輸入預期拒絕，normalized blob與原有反例保留。未改pin／runtime，未寫入108或複製fixture；無此合法外部資料時明確HISTORICAL_FIXTURE_REQUIRED，不能宣稱任意checkout自足 |
 | Acorn PowerShell fixture／完整producer | 原log斷在manifest-runtime-closure.mjs的require(acorn)，當前own與canonical同一helper解析anchor都MODULE_NOT_FOUND；lockfile要求8.18.0 | `ENVIRONMENT_BLOCKED`，未關閉FAIL。沿用已實作缺件早擋；受阻安裝／restore／test／cleanup未重試，未以換殼或另找cache搬移繞過。合法下一步為環境owner提供已核准可用的依賴環境，再跑原直接案例，不能聲稱source已補齊依賴 |
 | 正式工具schema | 指定範圍的precheck、authority-adapter連線與schema查詢均為ragnarok，符合stack.config.psd1；rathena目錄及rathena_local帳號未混作schema | `NO_FIX`，沒有已重現的共用錯schema缺陷。G108臨時launcher事件保留原紀錄，不重做其修補或另建框架 |
 | 公開CLI正例 | 沒有已准入共同基線bundle；PC已明確承擔下一批選擇 | `PENDING_PC_BATCH_SELECTION`，沿用前節交接包，不重試不合法隔離入口 |
 
 已修正本分支共用缺陷：`rolloverBegin`在staging前用effective config，但staging後誤回historical config；最小語意沿用38dfd3aa的一行修正。新增兩項測試執行實際post-staging source statement、正式assertFiles及既有tinyHistory fixture；修前接受corrected bytes案例FAIL，修後2PASS，188.7034ms。這是component證據，未宣稱完整correction admission／rollover integration或Production PASS；容量guard及fixture清理沿用，無新框架。
+
+歷史fixture新證據修復：PC明確授權唯讀單檔`C:/Users/Administrator/.codex/worktrees/g108-current-baseline-seal-repair-20261005/ops/ro-stack/web-complete-manifest.mjs`；完整hash `3213CAA8942843A95045088CB93F825342F7215B6A055ED2D9F025B81750BF4D`前後一致。只讀入記憶體，不產生fixture／source副本。直接入口如下，1PASS（256.8782ms）；指定G104目前檔案的負例明確拒絕，沿用所有authority／byte反例並新增normalized blob拒絕。證據`historical-raw-fixture-repair-evidence.json`。這次更新取代先前raw資料不可用結論；Acorn與PC batch selection仍未解除。
+
+```powershell
+$env:G104_RETAINED_MANIFEST_FIXTURE = 'C:/Users/Administrator/.codex/worktrees/g108-current-baseline-seal-repair-20261005/ops/ro-stack/web-complete-manifest.mjs'
+node --test --test-name-pattern="G108 service index runner" ops/ro-stack/tests/test-krm-release-executor.mjs
+```
 
 證據集中於外部G104 evidence的`remaining-baseline-current-facts.json`、`remaining-baseline-audit.json`及原`v2-node-loader-trace.log`。這次schema查核只读指定tracked來源，未連DB；原兩W2dirty保留。
 
