@@ -5,8 +5,21 @@ import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {KRM} from '../krm-release-identity.mjs';
-import {krmDirectBuildProfile,inspectKrmNativeBuild,validateKrmNativeBuildReuse,serviceIndexBuildObservation,serviceIndexStateRegions} from '../krm-successor-contract.mjs';
+import {KRM,krmServiceHistorySpec} from '../krm-release-identity.mjs';
+import {krmDirectBuildProfile,inspectKrmNativeBuild,validateKrmNativeBuildReuse,serviceIndexBuildObservation,serviceIndexStateRegions,assertKrmCombatBuildCoverage} from '../krm-successor-contract.mjs';
+
+test('service index retains mandatory combat build source coverage',()=>{
+  const c=structuredClone(KRM);c.native.accepted_source_sha='bfd4c1a161617e0f55f099e354928cd945bfd74a';
+  c.sql=c.sql.slice(0,4);c.sql.push({path:'sql-files/upgrades/2026-10-06-service-entry-history-index.sql',git_blob_sha256:'ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31',schema_contract:krmServiceHistorySpec()});
+  const profile={combat_tests:['combat'],focused_tests:[{test:'combat',inputs:['src/map/status.cpp','src/map/mob.cpp','src/map/persistent_agent.cpp']}]};
+  assert.doesNotThrow(()=>assertKrmCombatBuildCoverage(profile,c));
+  const legacy=structuredClone(c);legacy.sql.pop();assert.doesNotThrow(()=>assertKrmCombatBuildCoverage(profile,legacy));
+  assert.throws(()=>assertKrmCombatBuildCoverage({...profile,combat_tests:[]},c),/COMBAT_OBSERVATION_BUILD_REQUIRED/);
+  assert.throws(()=>assertKrmCombatBuildCoverage({...profile,focused_tests:[]},c),/COMBAT_OBSERVATION_SOURCE_COVERAGE_REQUIRED/);
+  const unknown=structuredClone(c);unknown.sql[4].git_blob_sha256='0'.repeat(64);
+  assert.throws(()=>assertKrmCombatBuildCoverage(profile,unknown),/SERVICE_INDEX_CONTRACT_INVALID/);
+  const extra=structuredClone(c);extra.sql.push(extra.sql[4]);assert.throws(()=>assertKrmCombatBuildCoverage(profile,extra),/SERVICE_INDEX_CONTRACT_INVALID/);
+});
 
 // These synthetic prior receipts test reference validation. No Native suite,
 // compiler, service, Production connection or real binary is executed/copied.

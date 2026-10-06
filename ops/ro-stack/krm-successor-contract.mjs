@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths,krmServiceHistoryIndex } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
 import { sourceBlob } from './post-debt-eol-proof.mjs';
@@ -184,7 +184,7 @@ export function verifyKrmSource(root, authority) {
 // Uses the existing module's fs/path/fileURLToPath/git/KRM/readJson/digest/boundedPath/check/sameHash.
 export function assertKrmCombatBuildCoverage(profile,KRM=historicalKrm) {
   if(KRM.sql.length<=3)return;
-  check(KRM.sql.length===4 && KRM.sql[3].path==='sql-files/upgrades/upgrade_20260928_combat_observation.sql' &&
+  check((KRM.sql.length===4 || krmServiceHistoryIndex(KRM)) && KRM.sql[3].path==='sql-files/upgrades/upgrade_20260928_combat_observation.sql' &&
     Array.isArray(profile?.combat_tests) && profile.combat_tests.length>0,'KRM_COMBAT_OBSERVATION_BUILD_REQUIRED');
   const focused=profile.focused_tests?.filter(x=>profile.combat_tests.includes(x.test))||[];
   check(focused.length===profile.combat_tests.length &&
