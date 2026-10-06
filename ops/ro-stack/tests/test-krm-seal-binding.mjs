@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {KRM,krmDigest,loadKrmSealBinding,assertKrmTuple} from '../krm-release-identity.mjs';
+import {KRM,krmDigest,loadKrmSealBinding,assertKrmTuple,krmServiceHistorySpec} from '../krm-release-identity.mjs';
 import {sealKrmBundle,verifyBundle} from '../krm-release-bundle.mjs';
 import {precheckKrmRelease} from '../krm-release-precheck.mjs';
 import {inspectKrmNativeBuild} from '../krm-successor-contract.mjs';
@@ -66,13 +66,42 @@ function fixture(t){
   return {base,root,output,contract,manifest,release,build,inputs,options,calls,put,bind:()=>loadKrmSealBinding(inputs)};
 }
 
+// Metadata-only producer binding; no server or migration executes in this fixture.
+function serviceIndexBinding(f,change=()=>{}){
+  const sha='bfd4c1a161617e0f55f099e354928cd945bfd74a';
+  f.contract.native.accepted_source_sha=sha;f.contract.native_build.source_sha=sha;
+  f.build.native_git_sha=sha;f.manifest.candidate_native_commit=sha;f.release.sources.native.sha=sha;
+  f.contract.sql.push({path:'sql-files/upgrades/2026-10-06-service-entry-history-index.sql',
+    git_blob_sha256:'ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31',schema_contract:krmServiceHistorySpec()});
+  change(f.contract);
+  f.manifest.manifest_digest=manifestDigest(f.manifest);
+  f.put(f.base,'manifest.json',f.manifest);f.put(f.base,'build.json',f.build);
+  f.inputs.manifestSha256=hash(f.inputs.manifestPath);f.inputs.buildSha256=hash(f.inputs.buildReceipt);
+  const release=sealReleaseData(f.release);f.put(f.base,'release.json',release);f.inputs.releaseSha256=hash(f.inputs.releaseFile);
+  Object.assign(f.contract.binding,{manifest_sha256:f.inputs.manifestSha256,native_build_sha256:f.inputs.buildSha256,release_manifest_digest:release.digest});
+  f.put(f.base,'contract.json',f.contract);f.inputs.contractSha256=hash(f.inputs.contractFile);return f;
+}
+test('service index seal binding accepts exact fifth migration with original four unchanged',t=>{
+  const f=serviceIndexBinding(fixture(t)),binding=f.bind();
+  assert.equal(binding.contract.sql.length,5);assert.deepEqual(binding.contract.sql.slice(0,4),KRM.sql);
+  assert.deepEqual(binding.contract.rollback,KRM.rollback);assert.deepEqual(f.calls,[]);
+});
+for(const [name,change,error] of [
+  ['changed historical prefix',c=>c.sql[0].git_blob_sha256='0'.repeat(64),/SQL_ROLLBACK/],
+  ['changed rollback',c=>c.rollback.automatic_destructive_sql=true,/SQL_ROLLBACK/],
+  ['wrong fifth hash',c=>c.sql[4].git_blob_sha256='0'.repeat(64),/SERVICE_INDEX_CONTRACT_INVALID/],
+  ['six migrations',c=>c.sql.push(c.sql[4]),/SQL_ROLLBACK/],
+])test('service index seal binding rejects '+name,t=>{
+  const f=serviceIndexBinding(fixture(t),change);assert.throws(()=>f.bind(),error);assert.deepEqual(f.calls,[]);
+});
+
 test('explicit immutable binding reaches the existing precheck and constructor, keeps historical owner',async t=>{
   const f=fixture(t),binding=f.bind(),old=JSON.stringify(KRM);assert.ok(Object.isFrozen(binding.contract.rollover));assert.throws(()=>{binding.contract.owner='changed';},TypeError);
   validateHeader(f.manifest,undefined,binding.contract);assert.throws(()=>validateHeader(f.manifest),/TUPLE_CHANGED/);
   const result=await sealKrmBundle({...f.options,binding}),bundle=read(result.bundle);
   assert.equal(bundle.owner_task_id,f.inputs.owner);assert.equal(bundle.release.native_sha,f.release.sources.native.sha);assert.equal(bundle.test_mode,true);
   assert.equal(bundle.producer_binding.contract.sha256,f.inputs.contractSha256.toUpperCase());assert.equal(hash(at(f.output,'producer-contract.json')),f.inputs.contractSha256);
-  assert.deepEqual(f.calls,['web','baseline','nativeSource','build','tooling','capabilities','sql','runtime']);assert.equal(JSON.stringify(KRM),old);
+  assert.deepEqual(f.calls,['web','baseline','build','nativeSource','tooling','capabilities','sql','runtime']);assert.equal(JSON.stringify(KRM),old);
   assert.equal(bundle.predecessor_evidence.objects.length,6);assert.equal(read(at(f.output,'preflight.json')).eligible,true);assert.equal(result.production_touched,false);
 });
 for(const [name,change] of [

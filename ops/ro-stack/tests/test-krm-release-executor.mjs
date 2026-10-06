@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {dataHash,bytesHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { executeKrm,executorGate,correctG108JobWeb } from '../krm-release-executor.mjs';
@@ -12,7 +14,7 @@ const once=f=>{assert.deepEqual(f.calls.sql,f.sqlState.map(()=>1));for(const s o
 import {G108_HUB_CORRECTION as HP,G108_HUB_RISK_ACCEPTANCE as RISK,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,validateG108HubLifecycle} from '../krm-executor-contract.mjs';
 import {verifyG108ShutdownSave} from '../krm-authority-adapter.mjs';
 import {validateG108HubAuthority,G108_HUB_PATHS,G108_HUB_QUALIFIED_PARENT,G108_HUB_QUALIFIED_PATHS,G108_HUB_REPRESENTATION,G108_PINS,G108_RECOVERY_REF} from '../krm-successor16-recovery.mjs';
-import {validateRunnerTask,validateRunnerResumeBinding,liveRepresentation} from '../krm-session-runner.mjs';
+import {validateRunnerTask,validateRunnerResumeBinding,liveRepresentation,validateRetainedRepresentation,G108_SERVICE_INDEX_REPRESENTATION} from '../krm-session-runner.mjs';
 import {g108HubAmendment,G108_HUB_RECONCILIATION as RECON,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence} from '../krm-executor-contract.mjs';
 import {verifyStartOwnership} from '../krm-launch-ownership.mjs';
 import {krmDigest} from '../krm-release-identity.mjs';
@@ -196,6 +198,38 @@ test('G108 qualified shutdown rejects false saved proof and wrong human authoriz
   assert.throws(()=>validateG108QualifiedShutdown(qualifiedSaved(),null),/RISK_AUTHORIZATION/);
   assert.throws(()=>validateG108QualifiedShutdown({confirmed:true},RISK),/QUALIFIED_SHUTDOWN/);
 });
+test('G108 service index runner binds three unchanged EOL exceptions to the new exact operation',()=>{
+  // Pure validator fixture, using real retained raw/blob bytes; no operational admission.
+  const retained=G108_SERVICE_INDEX_REPRESENTATION,sha='a'.repeat(40),digest='D'.repeat(64);
+  assert.deepEqual(retained.files.map(f=>f.path),['ops/ro-stack/krm-private-asset-gate.mjs','ops/ro-stack/krm-rollover.mjs','ops/ro-stack/web-complete-manifest.mjs']);
+  const byteRows=retained.files.map(f=>({path:f.path,raw:fs.readFileSync(f.path),blob:execFileSync('git',['cat-file','blob',f.blob_oid],{windowsHide:true})}));
+  const files=fixedExecutorIdentity(process.cwd()).files.map(row=>{
+    const pin=retained.files.find(f=>f.path===row.path),bytes=byteRows.find(f=>f.path===row.path);
+    return {path:row.path,worktree_sha256:row.sha256,attributes:[],checkout_filtered_equal:!pin,difference_class:pin?'EOL_ONLY':'EXACT',
+      ...(pin?{blob_oid:pin.blob_oid,blob_sha256:bytesHash(bytes.blob),git_blob_eol:'LF',worktree_eol:'MIXED'}:{})};
+  });
+  const fingerprint=dataHash(files.map(f=>({path:f.path,sha256:f.worktree_sha256})).sort((a,b)=>a.path.localeCompare(b.path)));
+  const task={action:'canonical-operation',argv:['--action','v2-apply','--execute','true','--transaction','G108_SERVICE_INDEX_20261006_bfd4c1a','--owner','G108-index-fixture']};
+  const authority={authority_sha:'b'.repeat(40),executor_sha:sha,release_manifest_digest:digest,
+    release_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner_task_id:'G108-index-fixture',native_sha:'bfd4c1a161617e0f55f099e354928cd945bfd74a',
+    service_index_representation:{schema_version:'g108-service-index-representation-v1',release_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner_task_id:'G108-index-fixture',
+      manifest_digest:digest,executor_sha:sha,fingerprint,task_hashes:[dataHash(task)],retained_representation:retained}};
+  const m={source_sha:sha,fingerprint,result:'BLOCK',clean_tree:true,files,errors:retained.files.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'}))};
+  const sealedRows=retained.files.filter(f=>f.provenance==='ORIGINAL_SEALED_EXECUTOR_ROW_MATCH').map(f=>({path:f.path,sha256:f.raw_sha256}));
+  const verify=(t=task,v=m,a=authority,b=byteRows)=>validateRetainedRepresentation(t,v,a,sealedRows,b);
+  assert.deepEqual(liveRepresentation(authority),retained);assert.equal(verify().actual_raw_execution_identity,fingerprint);
+  for(const change of [a=>a.service_index_representation.release_id='foreign',a=>a.service_index_representation.owner_task_id='foreign',
+    a=>a.service_index_representation.executor_sha='0'.repeat(40),a=>a.service_index_representation.manifest_digest='0'.repeat(64),
+    a=>a.service_index_representation.fingerprint='0'.repeat(64),a=>a.service_index_representation.task_hashes=[],
+    a=>a.service_index_representation.retained_representation=G108_HUB_REPRESENTATION,a=>a.native_sha='0'.repeat(40),a=>a.authority_sha='']){
+    const bad=structuredClone(authority);change(bad);assert.throws(()=>verify(task,m,bad),/SERVICE_INDEX_AUTHORITY/);
+  }
+  const taskChanged=structuredClone(task);taskChanged.argv[1]='v2-finalize';assert.throws(()=>verify(taskChanged),/SERVICE_INDEX_AUTHORITY/);
+  const badM=structuredClone(m);badM.errors.push({path:'ops/ro-stack/krm-release-precheck.mjs',error:'MATERIALIZATION_BYTES_CHANGED'});assert.throws(()=>verify(task,badM),/RETAINED_SCOPE/);
+  const badBytes=byteRows.map(b=>({...b,raw:Buffer.concat([b.raw,Buffer.from('x')])}));assert.throws(()=>verify(task,m,authority,badBytes),/RETAINED_BYTES/);
+  const badFile=structuredClone(m);badFile.files.find(f=>!retained.files.some(p=>p.path===f.path)).checkout_filtered_equal=false;assert.throws(()=>verify(task,badFile),/RETAINED_OTHER_FILE/);
+});
+
 test('G108 Hub runner selects four retained exceptions for actual materialization path',()=>{
   assert.deepEqual(liveRepresentation({g108_amendment:{amendment:{schema_version:HP.schema_version}}}),G108_HUB_REPRESENTATION);
   assert.equal(liveRepresentation({}).files.length,6);

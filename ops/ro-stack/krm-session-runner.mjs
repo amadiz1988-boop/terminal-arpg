@@ -74,25 +74,43 @@ export function validateRunnerResumeBinding(task,journal,lease){
   check(['v2-resume','v2-g108-dashboard-recover','v2-g108-hub-correct','v2-g108-job-web-correct'].includes(a['--action'])&&[journal,lease].every(x=>x?.transaction_id===a['--transaction']&&x.owner_task_id===a['--owner']&&
     x.lease_id===a['--lease-id']&&x.fencing_generation===Number(a['--fence']))&&journal.revision===Number(a['--revision'])&&lease.status==='ACTIVE','RUNNER_RESUME_BINDING_CHANGED');
 }
-function canonicalTask(task){if(task.action!=='canonical-operation')return;const a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
+function canonicalTask(task,sourceRoot){if(task.action!=='canonical-operation')return;const a=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
   check(hash(a['--release'])===a['--release-sha256']?.toUpperCase(),'RUNNER_RELEASE_HASH');const r=read(a['--release']);
   check(a['--transaction']===r.release_id&&a['--owner']===r.owner_task_id,'RUNNER_RELEASE_OWNER');
   const authority=canonicalLiveAuthority(r);
   if(['v2-resume','v2-g108-dashboard-recover','v2-g108-hub-correct','v2-g108-job-web-correct'].includes(a['--action']))validateRunnerResumeBinding(task,
     read(path.join(a['--production-root'],'.local/ro-stack/krm-transactions',r.release_id,'journal.json')),
     read(path.join(a['--production-root'],'.local/ro-stack/production-deployment-lease/lease.json')));
-  return authority;
+  const raw=JSON.parse(git(sourceRoot,['show',authority.authority_sha+':'+AUTHORITY_PATH]).toString());
+  const profile=raw.release_admissions?.[r.release_id]?.service_index_representation;
+  return profile===undefined?authority:{...authority,service_index_representation:profile,
+    release_id:r.release_id,owner_task_id:r.owner_task_id,native_sha:r.sources.native.sha};
 }
+export const G108_SERVICE_INDEX_REPRESENTATION=Object.freeze({...G108_HUB_REPRESENTATION,
+  files:Object.freeze(G108_HUB_REPRESENTATION.files.filter(f=>f.path!=='ops/ro-stack/krm-release-precheck.mjs'))});
 export function validateRetainedRepresentation(task,m,authority,sealedRows,byteRows){
   const a=authority?.g108_amendment?.amendment,p=G108_PINS,hub=a?.schema_version===G108_HUB_CORRECTION.schema_version,
-    closure=a?.schema_version==='krm-g108-closure-amendment-v1',r=hub?G108_HUB_REPRESENTATION:closure?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
+    closure=a?.schema_version==='krm-g108-closure-amendment-v1',service=authority?.service_index_representation,r=service?G108_SERVICE_INDEX_REPRESENTATION:hub?G108_HUB_REPRESENTATION:closure?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
   const argv=Object.fromEntries(task.argv?.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]])||[]);
+  if(service){
+    check(service.schema_version==='g108-service-index-representation-v1' &&
+      authority.release_id==='G108_SERVICE_INDEX_20261006_bfd4c1a' && service.release_id===authority.release_id &&
+      service.owner_task_id===authority.owner_task_id && argv['--transaction']===service.release_id && argv['--owner']===service.owner_task_id &&
+      authority.native_sha==='bfd4c1a161617e0f55f099e354928cd945bfd74a' &&
+      service.manifest_digest===authority.release_manifest_digest && service.executor_sha===authority.executor_sha &&
+      service.executor_sha===m.source_sha && service.fingerprint===m.fingerprint && /^[a-f0-9]{40}$/i.test(authority.authority_sha||'') &&
+      task.action==='canonical-operation' && ['v2-apply','v2-resume','v2-health','v2-acceptance','v2-finalize','v2-rollback'].includes(argv['--action']) &&
+      Array.isArray(service.task_hashes) && service.task_hashes.length>0 && service.task_hashes.length<=8 &&
+      service.task_hashes.every(h=>/^[A-F0-9]{64}$/.test(h)) && service.task_hashes.includes(dataHash(task)) &&
+      same(service.retained_representation,G108_SERVICE_INDEX_REPRESENTATION),'RUNNER_SERVICE_INDEX_AUTHORITY');
+  }else{
   if(argv['--action']==='v2-g108-job-web-correct')check(same(a?.job_web,G108_JOB_WEB),'RUNNER_JOB_WEB_AUTHORITY');
   check(task.action==='canonical-operation'&&(hub?['v2-g108-hub-correct','v2-g108-job-web-correct','v2-health','v2-acceptance','v2-finalize']:closure?['v2-resume','v2-health','v2-acceptance','v2-finalize']:['v2-resume','v2-g108-dashboard-recover']).includes(argv['--action'])&&argv['--transaction']===p.transaction_id&&
     argv['--owner']===p.owner&&((hub||closure)&&['v2-health','v2-acceptance','v2-finalize'].includes(argv['--action'])||argv['--lease-id']===p.lease_id&&argv['--fence']===String(p.fence)&&argv['--revision']===(hub?'10':'7'))&&
     ['krm-g108-representation-amendment-v1','krm-g108-hash-case-amendment-v1','krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1','krm-g108-closure-amendment-v1',G108_HUB_CORRECTION.schema_version].includes(a?.schema_version)&&
     (argv['--action']!=='v2-g108-dashboard-recover'||['krm-g108-dashboard-amendment-v1','krm-g108-dashboard-continuation-amendment-v1'].includes(a.schema_version))&&same(a.original,p)&&same(a.retained_representation,r)&&
     a.executor.git_sha===m.source_sha&&a.executor.fingerprint===m.fingerprint&&authority.authority_sha&&(!closure||same(a.closure,G108_CLOSURE))&&(!hub||same(a.correction,G108_HUB_CORRECTION)),'RUNNER_RETAINED_AUTHORITY');
+  }
   check(m.result==='BLOCK'&&m.clean_tree===true&&m.files.length===57&&new Set(m.files.map(f=>f.path)).size===57&&
     same(m.errors.map(e=>({path:e.path,error:e.error})).sort((x,y)=>x.path.localeCompare(y.path)),
       r.files.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})).sort((x,y)=>x.path.localeCompare(y.path))), 'RUNNER_RETAINED_SCOPE');
@@ -114,10 +132,10 @@ export function validateRetainedRepresentation(task,m,authority,sealedRows,byteR
   return {schema_version:'g108-retained-representation-acceptance-v1',filtered_result:m.result,
     authority_sha:authority.authority_sha,executor_sha:m.source_sha,actual_raw_execution_identity:dataHash(rows),retained:r};
 }
-export const liveRepresentation=authority=>authority?.g108_amendment?.amendment?.schema_version===G108_HUB_CORRECTION.schema_version?G108_HUB_REPRESENTATION:authority?.g108_amendment?.amendment?.schema_version==='krm-g108-closure-amendment-v1'?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
+export const liveRepresentation=authority=>authority?.service_index_representation?G108_SERVICE_INDEX_REPRESENTATION:authority?.g108_amendment?.amendment?.schema_version===G108_HUB_CORRECTION.schema_version?G108_HUB_REPRESENTATION:authority?.g108_amendment?.amendment?.schema_version==='krm-g108-closure-amendment-v1'?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;
 function runnerMaterialization(task,m,authority,sourceRoot){
   if(m.result==='PASS')return null;
-  check(task.action==='canonical-operation'&&authority?.g108_amendment?.amendment?.retained_representation,'RUNNER_MATERIALIZATION');
+  check(task.action==='canonical-operation'&&(authority?.service_index_representation||authority?.g108_amendment?.amendment?.retained_representation),'RUNNER_MATERIALIZATION');
   const argv=Object.fromEntries(task.argv.filter((_,i)=>i%2===0).map((k,i)=>[k,task.argv[i*2+1]]));
   const bundle=path.join(argv['--production-root'],'.local/ro-stack/krm-transactions',G108_PINS.transaction_id,'bundle/bundle.json');
   check(hash(bundle)===G108_PINS.bundle_sha256,'RUNNER_RETAINED_BUNDLE');
@@ -152,7 +170,7 @@ export function prepareSessionRun({sourceRoot,outputRoot=DEFAULT_RUNNER_ROOT,sou
   const sourceRef='refs/heads/'+git(sourceRoot,['branch','--show-current']).toString().trim();
   check(git(sourceRoot,['ls-remote','--exit-code','origin',sourceRef]).toString().trim()===sourceSha+'\t'+sourceRef,'RUNNER_PUBLISHED_SOURCE');
   check(git(sourceRoot,['ls-remote','--exit-code','origin',AUTHORITY_REF]).toString().trim()===authoritySha+'\t'+AUTHORITY_REF,'RUNNER_CANONICAL_AUTHORITY_EXACT');
-  const liveAuthority=canonicalTask(task);
+  const liveAuthority=canonicalTask(task,sourceRoot);
   const executor=fixedExecutorIdentity(sourceRoot),sid=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','[Security.Principal.WindowsIdentity]::GetCurrent().User.Value'],{windowsHide:true,encoding:'utf8'}).trim();
   const materialization=materializationIdentity({root:sourceRoot,sourceSha,executor});const representation=runnerMaterialization(task,materialization,liveAuthority,sourceRoot);
   const key=dataHash({sourceSha,authoritySha,task}),claim=path.join(outputRoot,'execution-'+key+'.json');
@@ -175,7 +193,7 @@ export function launchSessionRun({descriptor,sha256}){
 export async function sessionRunnerWorker({descriptor,descriptorSha256}){
   check(hash(descriptor)===descriptorSha256.toUpperCase(),'RUNNER_DESCRIPTOR_HASH');const d=read(descriptor);
   check(d.schema_version==='krm-session-runner-v1'&&d.production_mutation_authorized===(d.task.action==='canonical-operation')&&d.identity_role===(d.task.action==='canonical-operation'?'CANONICAL_ADMITTED_OPERATION':'SOURCE_CERTIFICATION_ONLY'),'RUNNER_SCHEMA');
-  validateRunnerTask(d.task);const liveAuthority=canonicalTask(d.task);
+  validateRunnerTask(d.task);const liveAuthority=canonicalTask(d.task,d.source_root);
   verifyRunnerDependency(d.runtime_dependency);check(path.resolve(require.resolve('acorn'))===path.resolve(d.runtime_dependency.entry_path),'RUNNER_DEPENDENCY_RESOLUTION_CHANGED');
   check(path.resolve(descriptor)===path.join(d.run_directory,'descriptor.json')&&!forbiddenRoot(d.run_directory),'RUNNER_PATH');
   safeOutput(d.run_directory);

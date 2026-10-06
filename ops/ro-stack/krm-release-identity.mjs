@@ -122,7 +122,10 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
     (last?.final_receipt_sha256||p.final_receipt_sha256).toUpperCase()===release.predecessor.product.receipt_sha256.toUpperCase(),'PREDECESSOR');
   // Historical receipt readers retain their existing owner and SQL contract.
   ensure(!p.owner_task_id || p.owner_task_id===KRM.owner,'HISTORICAL_OWNER');
-  ensure(canonical(contract.sql)===canonical(KRM.sql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
+  const historicalSql=canonical(contract.sql)===canonical(KRM.sql);
+  const serviceSql=KRM.sql.length===4 && contract.sql?.length===5 &&
+    canonical(contract.sql.slice(0,4))===canonical(KRM.sql) && krmServiceHistoryIndex(contract);
+  ensure((historicalSql || serviceSql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
   ensure(contract.native_build?.source_sha===contract.native.accepted_source_sha && contract.native_build?.release_ref===contract.native.release_ref,'BUILD_CONTRACT');
   const manifest=reader(manifestPath,manifestSha256),build=reader(buildReceipt,buildSha256);
   assertKrmTuple(manifest,contract);
