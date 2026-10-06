@@ -143,6 +143,22 @@ setInterval(async()=>{const m=await(await fetch('/metrics')).json();document.que
 const server = createServer(async (req, res) => { try {
   const path = new URL(req.url, 'http://localhost').pathname;
   const bbPrefix = '/ro/client/effects/bbonline-card-synthesis/';
+  // 五疼遊戲 film: private local asset directory, two admitted files only.
+  const filmPrefix = '/assets/ui-themes/card-alchemist/';
+  if (path.startsWith(filmPrefix)) {
+    const part = path.slice(filmPrefix.length), filmRoot = process.env.CARD_ALCHEMIST_FILM_ROOT;
+    if (!filmRoot || !['wuteng-loop.mp4', 'wuteng-poster.jpg'].includes(part)) { json(res, 404, {error: 'not_admitted'}); return; }
+    const bytes = await readFile(resolve(filmRoot, part));
+    const type = part.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg', range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    // Byte ranges let the browser seek straight to the shock segment, as the Dashboard media route does.
+    if (range) {
+      const start = range[1] ? Number(range[1]) : bytes.length - Number(range[2]), end = range[1] && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
+      res.writeHead(206, {'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${bytes.length}`, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes'});
+      res.end(bytes.subarray(start, end + 1)); return;
+    }
+    res.writeHead(200, {'Content-Type': type, 'Content-Length': bytes.length, 'Accept-Ranges': 'bytes'});
+    res.end(bytes); return;
+  }
   if (path.startsWith(bbPrefix)) {
     const part = path.slice(bbPrefix.length), privateRoot = process.env.BB_CARD_SYNTHESIS_ROOT;
     const allowed = ['assets.json', 'audio/EFF32.MP3', 'audio/EFF32-high-kept-650Hz.wav', 'audio/EFF33.MP3', 'textures/BLACK_BLACK.png', 'textures/CHEETAH_CAST_COLOR.png', 'textures/BEAR_BALL_A_COLOR.png'];

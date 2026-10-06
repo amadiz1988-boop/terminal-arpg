@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 卡片合成師「五疼遊戲」動畫 UI，待使用者確認
+
+使用者暫定粒子 v7（`505c8322`）為最新版。新增 `card-alchemist-film.mjs/.css`：卡片合成場景底層播放 8 秒私人影片（0–5 秒待機與開罵招呼、5–8 秒甩 MVP 卡震撼），右上 banner 顯示「五疼遊戲」，使用者指定六句台詞於震撼時依序彈出（最後一句金框抖動），待機開罵時輪播一句；開啟服務與關閉合成結果後各觸發一次。視窗靠左、角色在右，台詞只在視窗右側欄位，手機版角色與台詞在上方。純呈現層，不讀寫交易狀態。
+
+畫格由圖像生成（圖1臉與白內衣、圖2/3髮型與千年積木等、圖4眼睛卡背、12張 RO MVP 卡圖參考），本機 `film.py` 合成，私人來源 `C:/Users/Administrator/Pictures/ROIMG/card-alchemist/WUTENG_FILM`，不進 Git；Web 路徑 `/assets/ui-themes/card-alchemist/wuteng-loop.mp4`、`wuteng-poster.jpg` 尚需 manifest／materializer 收錄才能部署。fixture 以 `CARD_ALCHEMIST_FILM_ROOT` 提供兩檔並支援 Range。Demo 錄影 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/wuteng-demo/wuteng-card-alchemist-demo.mp4`（44 秒，Boss 必定升階）。`test-card-synthesis-web.mjs` 既有失敗（期待 `bulk.hidden`，a9bdbafc 起已改為 `rowA.hidden`），非本次造成。未 push／部署。
+
 ## 2026-10-06 G8L-106 粒子版 v7：漏斗開口加寬一倍，待使用者確認
 
 依回饋把漏斗上限由卡高2倍提高為4倍，並以 u^0.75 讓中段提早張開；外圍維持稀疏（使用者確認）。新增 canvas `data-funnel-height` 量測可見粒子（alpha>0.2）最寬帶高：調整前 2.12–2.61 倍卡高，調整後 3.83–4.81 倍，約為原本兩倍。Browser 普通池必定升階，console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v7-wide-funnel-20261006.png`。本機候選，未 push／部署。
