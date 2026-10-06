@@ -67,6 +67,27 @@ test('G108 source gate preserves product identity with inspected test-only desce
   head=product;assert.equal(gate.verifyKrmNativeSource('fixture',authority,null),true);
 });
 
+test('finalized Native predecessor retains sealed retirement and rejects reintroduction',()=>{
+  const retired='public/ro/client/ui/original/login/t_login.jpg',row={relative_path:retired,sha256:'a'.repeat(64)};
+  const spec={transaction_id:'CURRENT',terminal:'FINALIZED',journal_revision:11,lease_id:'lease',bundle_sha256:'b'.repeat(64),final_receipt_sha256:'c'.repeat(64),web_overlays:[]};
+  const contract={assets:{git_sha:'asset',manifest_sha256:'d'.repeat(64)},rollover:{evidence_closure:'CURRENT_BASELINE_V1',predecessor:spec}};
+  const bundle={producer_binding:{},release:{asset_sha:'asset'},asset_component:{candidate:{sha256:'d'.repeat(64)},previous:{path:'previous.json'}},predecessor:{transaction_id:'BASE'},files:[]};
+  const journal={status:'FINALIZED',revision:11,lease:{lease_id:'lease'},final_receipt:{path:'final.json',sha256:spec.final_receipt_sha256}};
+  const receipt={result:'PROMOTED',transaction_id:'CURRENT',bundle_sha256:spec.bundle_sha256},m={files:[]};let present=false;
+  const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources'],{
+    path,spawnSync,fileURLToPath,...baseline,...material,...identity,fs:{existsSync:()=>present},boundedPath:(root,p)=>root+'/'+p,
+    verifyReference:(_root,r)=>r.path.endsWith('bundle.json')?bundle:r.path.endsWith('journal.json')?journal:r.path==='final.json'?receipt:{assets:[row]},
+    restoreKrmSealBinding:()=>({contract:{rollover:{predecessor:{web_overlays:[{live_amendment:{removed:[{path:retired,predecessor_sha256:'a'.repeat(64)}]}}]}}}}),
+    predecessorEvidence:()=>({value:{}}),predecessorLease:()=>({}),effectivePredecessor:()=>({chain:{removed:[retired]},files:[]})});
+  const run=()=>gate.verifyKrmFinalizedRetirementSources(m,'fixture',contract);
+  assert.equal(run()[0],row);m.files.push({path:retired});assert.throws(run,/RETIREMENT_CHANGED/);m.files=[];
+  present=true;assert.throws(run,/RETIREMENT_CHANGED/);present=false;
+  row.sha256='e'.repeat(64);assert.throws(run,/RETIREMENT_CHANGED/);row.sha256='a'.repeat(64);
+  journal.revision++;assert.throws(run,/RETIREMENT_PREDECESSOR/);journal.revision--;
+  receipt.bundle_sha256='f'.repeat(64);assert.throws(run,/RETIREMENT_RECEIPT/);receipt.bundle_sha256=spec.bundle_sha256;
+  bundle.release.asset_sha='foreign';assert.throws(run,/RETIREMENT_COMPONENT/);
+});
+
 test('G108 inherited retirement preserves prior metadata and requires exact evidence and current absence',()=>{
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-inherited-')));
   const put=(p,o)=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,json(o));return f;};

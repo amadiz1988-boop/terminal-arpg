@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths, KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
+import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths, KRM_RETIRABLE_LOGIN_BACKGROUND,restoreKrmSealBinding } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
-import {verifyReference,webOverlayReferences,verifyWebOverlayChain} from './krm-executor-contract.mjs';
+import {verifyReference,webOverlayReferences,verifyWebOverlayChain,predecessorEvidence,predecessorLease,effectivePredecessor} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -45,7 +45,7 @@ export function verifyKrmRetirementSources(m,productionRoot,krm=KRM) {
 export function verifyKrmInheritedRetirementSources(m,productionRoot,krm=KRM) {
   const spec=krm.rollover?.predecessor,declared=new Set((m?.removed_files||[]).map(r=>r.path));
   const removed=(spec?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]).filter(r=>!declared.has(r.path));
-  if(!removed.length)return [];
+  if(!removed.length)return verifyKrmFinalizedRetirementSources(m,productionRoot,krm);
   check(productionRoot && m && new Set(removed.map(r=>r.path)).size===removed.length &&
     removed.every(r=>KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.path)&&/^[a-f0-9]{64}$/i.test(r.predecessor_sha256||'')),
     'KRM_RETIRED_ASSET_UNKNOWN');
@@ -68,6 +68,38 @@ export function verifyKrmInheritedRetirementSources(m,productionRoot,krm=KRM) {
       chain.removed.includes(r.path) && !chain.files.some(x=>x.path===r.path) &&
       !m.files.some(x=>x.path===r.path) && !fs.existsSync(boundedPath(productionRoot,r.path)),
       'KRM_INHERITED_RETIREMENT_CHANGED');
+    return row;
+  });
+}
+// A finalized Native successor already incorporated its sealed Web retirement.
+// Reuse that exact sealed chain when adopting the same asset component.
+export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM) {
+  const spec=krm.rollover?.predecessor;
+  if(krm.rollover?.evidence_closure!=='CURRENT_BASELINE_V1'||spec?.web_overlays?.length)return [];
+  const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id,dir=boundedPath(productionRoot,tx+'/bundle');
+  const bundle=verifyReference(productionRoot,{path:tx+'/bundle/bundle.json',sha256:spec.bundle_sha256});
+  if(!bundle.producer_binding)return [];
+  const journal=verifyReference(productionRoot,{path:tx+'/journal.json',sha256:spec.journal_sha256});
+  check(spec.terminal==='FINALIZED'&&journal.status==='FINALIZED'&&journal.revision===spec.journal_revision&&
+    journal.lease?.lease_id===spec.lease_id&&journal.final_receipt?.sha256===spec.final_receipt_sha256,
+    'KRM_FINALIZED_RETIREMENT_PREDECESSOR');
+  const receipt=verifyReference(productionRoot,journal.final_receipt);
+  check(receipt.result==='PROMOTED'&&receipt.transaction_id===spec.transaction_id&&
+    receipt.bundle_sha256===spec.bundle_sha256,'KRM_FINALIZED_RETIREMENT_RECEIPT');
+  const binding=restoreKrmSealBinding(bundle,dir,verifyReference),prior=binding.contract.rollover?.predecessor;
+  const removed=(prior?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]);
+  if(!removed.length)return [];
+  check(bundle.release.asset_sha===krm.assets.git_sha&&bundle.asset_component?.candidate?.sha256?.toLowerCase()===krm.assets.manifest_sha256.toLowerCase(),
+    'KRM_FINALIZED_RETIREMENT_COMPONENT');
+  const p=bundle.predecessor,old=predecessorEvidence(bundle,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+  const effective=effectivePredecessor(bundle,dir,old,predecessorLease(p,dir),binding.contract),previous=verifyReference(dir,bundle.asset_component.previous);
+  check(new Set(removed.map(r=>r.path)).size===removed.length,'KRM_FINALIZED_RETIREMENT_DUPLICATE');
+  return removed.map(r=>{
+    const row=previous.assets.find(x=>x.relative_path===r.path);
+    check(KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.path)&&row&&row.sha256.toLowerCase()===r.predecessor_sha256?.toLowerCase()&&
+      effective.chain?.removed.includes(r.path)&&!effective.files.some(x=>x.path===r.path)&&
+      !bundle.files.some(x=>x.path===r.path)&&!m.files.some(x=>x.path===r.path)&&!fs.existsSync(boundedPath(productionRoot,r.path)),
+      'KRM_FINALIZED_RETIREMENT_CHANGED');
     return row;
   });
 }

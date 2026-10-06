@@ -87,7 +87,7 @@ function canonicalTask(task,sourceRoot){if(task.action!=='canonical-operation')r
     release_id:r.release_id,owner_task_id:r.owner_task_id,native_sha:r.sources.native.sha};
 }
 export const G108_SERVICE_INDEX_REPRESENTATION=Object.freeze({...G108_HUB_REPRESENTATION,
-  files:Object.freeze(G108_HUB_REPRESENTATION.files.filter(f=>!['ops/ro-stack/krm-release-precheck.mjs','ops/ro-stack/krm-rollover.mjs'].includes(f.path)))});
+  files:Object.freeze(G108_HUB_REPRESENTATION.files.filter(f=>!['ops/ro-stack/krm-release-precheck.mjs','ops/ro-stack/krm-rollover.mjs','ops/ro-stack/krm-private-asset-gate.mjs'].includes(f.path)))});
 export function validateRetainedRepresentation(task,m,authority,sealedRows,byteRows){
   const a=authority?.g108_amendment?.amendment,p=G108_PINS,hub=a?.schema_version===G108_HUB_CORRECTION.schema_version,
     closure=a?.schema_version==='krm-g108-closure-amendment-v1',service=authority?.service_index_representation,r=service?G108_SERVICE_INDEX_REPRESENTATION:hub?G108_HUB_REPRESENTATION:closure?G108_CLOSURE_REPRESENTATION:G108_REPRESENTATION;

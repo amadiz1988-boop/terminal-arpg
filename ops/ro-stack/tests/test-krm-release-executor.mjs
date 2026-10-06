@@ -198,10 +198,10 @@ test('G108 qualified shutdown rejects false saved proof and wrong human authoriz
   assert.throws(()=>validateG108QualifiedShutdown(qualifiedSaved(),null),/RISK_AUTHORIZATION/);
   assert.throws(()=>validateG108QualifiedShutdown({confirmed:true},RISK),/QUALIFIED_SHUTDOWN/);
 });
-test('G108 service index runner binds two unchanged EOL exceptions to the new exact operation',()=>{
+test('G108 service index runner binds unchanged EOL exceptions to the new exact operation',()=>{
   // Pure validator fixture, using real retained raw/blob bytes; no operational admission.
   const retained=G108_SERVICE_INDEX_REPRESENTATION,sha='a'.repeat(40),digest='D'.repeat(64);
-  assert.deepEqual(retained.files.map(f=>f.path),['ops/ro-stack/krm-private-asset-gate.mjs','ops/ro-stack/web-complete-manifest.mjs']);
+  assert.deepEqual(retained.files.map(f=>f.path),['ops/ro-stack/web-complete-manifest.mjs']);
   const byteRows=retained.files.map(f=>({path:f.path,raw:fs.readFileSync(f.path),blob:execFileSync('git',['cat-file','blob',f.blob_oid],{windowsHide:true})}));
   const files=fixedExecutorIdentity(process.cwd()).files.map(row=>{
     const pin=retained.files.find(f=>f.path===row.path),bytes=byteRows.find(f=>f.path===row.path);
