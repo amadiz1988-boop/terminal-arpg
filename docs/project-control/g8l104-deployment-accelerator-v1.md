@@ -115,6 +115,15 @@ node ops/ro-stack/krm-release-executor.mjs --action v2-precheck --release $relea
 
 Review處置：FIX_MINIMAL，同次precheck原先兩次fresh graph讀取合併到bundle consumer早期；FIX_MINIMAL，producer發布驗證接受合法祖先，避免分支前進後誤拒；NO_FIX，完整mutation／bootstrap超過PC選A範圍。兩份既有W2 dirty保留；無新增fixture、runtime或封存，未重跑fullsuite／歷史。
 
+### 公開CLI實際驗證與下一批輸入（2026-10-07）
+
+- 從08fbf908續作，實際執行`node ops/ro-stack/krm-release-executor.mjs --action v2-precheck --test-mode true`，exit1／`STOP_RECOVER`／`KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY`；這是公開CLI負例，公開CLI相容正例仍未執行。直接呼叫正式`assertRoot`對本隔離source root亦回`CANONICAL_PRODUCTION_REQUIRED`。
+- 既有契約：CLI拒絕test-mode；formal root僅canonical Production；bundle precheck強制`canonicalLiveAuthority`。因此clean published來源本身不能讓隔離root取得正式唯讀准入。此輪沒有新增fixture、複製checkout、更動authority或Production；不為通過測試加入live authority注入。
+- 後續可填交接包：外部G104 evidence的`next-batch-precheck-inputs.json`集中列固定source／canonical refs／root及待PC提供的exact release、bundle、owner、transaction、producer ref、executing SHA／FP、authority commit與相容證據。未取得的值逐欄標`PENDING_PC_BATCH_SELECTION`，整包標`PENDING_PC_NEXT_BATCH_SELECTION_NOT_EXECUTABLE`，不能當有效admission。authority欄位契約及既有CLI命令見上節。
+- PC已決定由PC選定共享已採wiring基線的下一批producer／consumer，審核exact runner-only差異及相容證據後，授權原owner的canonical唯讀precheck。相容結果需同時有`eligible:true`、預期producer receipt identity、獨立executing／authority identity，且原bundle／STATE不變；錯bundle hash／未授action／來源變更應拒絕。當前G108交易不納入此包。PC不核准新增隔離authority/root契約；正式正例是PC下一批採用待辦，非104來源實作缺陷。
+- 輸入取得位置：operation release由PC下一批派工提供，bundle及hash取該producer seal receipt；owner／transaction取release JSON並對canonical admission；producer SHA／FP取原release與Git graph，executing SHA／FP取clean已採tooling；compatibility取同一PC authority commit。完整欄位對照及一次正例exit0／eligible／身分／STATE不變驗收條件亦在輸入包。
+- 證據：`public-precheck-boundary-evidence.json`；原48＋7直接測試及真published pair沿用。REVIEW處置為RETURN_TO_USER／PC：缺少下一批合法authority/root與exact batch輸入，屬正式採用決策；沒有同scope程式缺陷待修，不重試相同隔離正例。
+
 ### G108 已確認問題的去重追蹤（2026-10-07）
 
 處理方式：由 PC 的集中回件接收 G108 新確認事實，在本表按根因更新同列，沿用既有證據。每列記本批目的、失敗機制／證據、影響或成本、根因、現有修正、避免再犯的最小共用改動／直接驗收及狀態／未知。沒有具體部署結果影響者記沿用或延後理由。優先修共用判定，避免追加每版本pin、重複證明或新框架；記錄不等於新scope授權。真權限／架構變更交PC；不主動輪詢108、不催中途報告、不碰其來源／封存／Production，不新增其部署前置。

@@ -1,3 +1,9 @@
+## 2026-10-07 G104 公開CLI拒絕實證與待選批輸入包
+
+- 已實際執行公開v2-precheck的test-mode負例，exit1／KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY；正式root gate對隔離root拒絕CANONICAL_PRODUCTION_REQUIRED。相容正例仍未跑，不宣稱公開CLI E2E。
+- 現有入口要求canonical Production root與live authority。保持此契約，未新增隔離權限注入、fixture／副本，也未碰108。PC需指定共享已採wiring基線的下一批及exact release/bundle/authority輸入，才可執行受控唯讀正例。
+- 操作入口、逐項待填欄位及拒絕證據見G104工具文件與外部next-batch-precheck-inputs.json；缺項明列PENDING_PC_BATCH_SELECTION，採用包尚非可執行admission。PC已承擔下一批選擇，正式正例屬PC採用待辦。08fbf908 source與48＋7既有驗證沿用。
+
 ## 2026-10-07 G104 正式唯讀consumer採用候選
 
 - PC選A：既有Native v2-precheck接上明確runner-only准入；原producer release與sealed bytes保持不變，actual executing identity另列。沒有啟用canonical authority或mutation路徑。
