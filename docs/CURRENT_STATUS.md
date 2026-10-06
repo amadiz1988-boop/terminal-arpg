@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 粒子版 v7：漏斗開口加寬一倍，待使用者確認
+
+依回饋把漏斗上限由卡高2倍提高為4倍，並以 u^0.75 讓中段提早張開；外圍維持稀疏（使用者確認）。新增 canvas `data-funnel-height` 量測可見粒子（alpha>0.2）最寬帶高：調整前 2.12–2.61 倍卡高，調整後 3.83–4.81 倍，約為原本兩倍。Browser 普通池必定升階，console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v7-wide-funnel-20261006.png`。本機候選，未 push／部署。
+
 ## 2026-10-06 G8L-106 粒子版 v6：左右漏斗形，待使用者確認
 
 依回饋加入漏斗形：粒子距卡片中線的高度依離卡邊距離放大，卡邊為1倍、最外側（約三張卡寬）為2倍，以 smoothstep 漸變。右側吸入由寬口收窄到卡邊；左側噴出改為水平為主，離開直邊後依同一漏斗逐漸變寬。Browser 觀察普通池必定升階，單列約1160–1200顆、console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v6-funnel-20261006.png`。本機候選，未 push／部署。

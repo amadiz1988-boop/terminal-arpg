@@ -65,7 +65,7 @@ export function mountParticlePreview(root = document) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); ctx.globalCompositeOperation = 'source-over';
     const t = now / 1000, thin = 1 / Math.sqrt(lanes.length);
     for (const lane of [...laneSaved.keys()]) if (!lanes.includes(lane)) releaseLane(lane);
-    const touched = new Set(); let total = 0;
+    const touched = new Set(); let total = 0, funnelReach = 0;
     for (const lane of lanes) {
       if (!laneSaved.has(lane)) {
         laneSaved.set(lane, {mask: lane.style.maskImage, webkit: lane.style.webkitMaskImage});
@@ -75,8 +75,9 @@ export function mountParticlePreview(root = document) {
       const lb = lane.getBoundingClientRect(), sb = strip.getBoundingClientRect(), fb = strip.firstElementChild.getBoundingClientRect();
       const cardW = fb.width, cardH = fb.height, zone = cardW / 3, gap = parseFloat(getComputedStyle(strip).gap) || 8, pitch = cardW + gap;
       const left = lb.left, right = lb.right, cardMid = fb.top + cardH / 2;
-      // Funnel: a mote's height from the card's centre line widens from 1x at the edge to 2x at the far side.
-      const funnel = (y, u) => cardMid + (y - cardMid) * (1 + clamp(u) * clamp(u) * (3 - 2 * clamp(u)));
+      // Funnel: a mote's height from the card's centre line widens from 1x at the edge to 4x at the far side,
+      // opening early so the visible mouth is about twice the earlier 2x funnel.
+      const funnel = (y, u) => { const v = Math.pow(clamp(u), .75); return cardMid + (y - cardMid) * (1 + 3 * v * v * (3 - 2 * v)); };
       const reachIn = 1 + 1.6 * pitch / zone, reachOut = 1 + 2.6 * pitch / zone, span = cardW * 3;
       const keepIn = .34 * thin, keepOut = .3 * thin;
       for (const [index, card] of [...strip.children].entries()) {
@@ -128,6 +129,7 @@ export function mountParticlePreview(root = document) {
             const flight = Math.sin(Math.PI * s), pull = flight > .2 ? Math.min(14, Math.hypot(px - hx, py - hy) * .2) * flight : 0;
             const len = Math.hypot(px - hx, py - hy) || 1;
             mote(x, y, r, tint(.1 + .1 * u), alpha, (px - hx) / len * pull, (py - hy) / len * pull);
+            if (alpha > .2) funnelReach = Math.max(funnelReach, Math.abs(y - cardMid) * 2 / cardH);
           } else {
             // Ejection: record the moment the pixel is torn off; fast burst, then a slow loose drift.
             if (a < .2) { st.rel[k] = -1; continue; }
@@ -147,6 +149,7 @@ export function mountParticlePreview(root = document) {
             const r = (.75 + n4 * 1.3) * (1.1 + .3 * fast - .35 * clamp(age / 3));
             const tail = fast > .35 ? Math.min(9, speed * fast * .14) : 0;
             mote(x, y, r, tint(.08 + .1 * fast), alpha, -Math.cos(th) * tail, -Math.sin(th) * tail * .8);
+            if (alpha > .2) funnelReach = Math.max(funnelReach, Math.abs(y - cardMid) * 2 / cardH);
           }
           total++;
         }
@@ -154,6 +157,7 @@ export function mountParticlePreview(root = document) {
     }
     for (const card of [...masked.keys()]) if (!touched.has(card) || !card.isConnected) restore(card);
     canvas.dataset.particleCount = String(total); canvas.dataset.sampledCards = String(samples.size);
+    canvas.dataset.funnelHeight = funnelReach.toFixed(2); // widest visible band, in card heights
   };
   const observer = new MutationObserver(() => {
     if (!frame && root.querySelector('.csr-stage:not(.csr-showing) .csr-lane')) frame = requestAnimationFrame(paint);
