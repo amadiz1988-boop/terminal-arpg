@@ -85,6 +85,36 @@ SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包�
 - 成本：兩次實際child執行815.2032／771.7164ms；10個預期失敗合計1804.5867ms；原fixture metadata-only reseal 1.7424ms，單次tooling graph＋policy準備35.1339ms。metadata rewrite只涵蓋小fixture JSON，不能當完整producer封存基準；保留原驗證，這裡證明免重封存的可執行路徑，Production加速仍NOT_MEASURED。
 - 證據：G104 evidence 的 runner-actual-execution-test-20261007.txt、runner-actual-execution-capacity-20261007.json；入口 `node --test ops/ro-stack/tests/test-krm-runner-reuse-candidate.mjs`。SHA f...是OFFLINE_AUTHORITY_TUPLE_NOT_PUBLISHED_GIT_PROOF，實際執行來源由materialized graph FP、runner及Node bytes核對。正式scheduler／canonical authority／Production執行未接此候選，沿用先前正式採用邊界。
 
+### 正式唯讀 consumer 採用準備（2026-10-07）
+
+範圍卡：接續實際runner里程碑，完成既有`v2-precheck`的明確准入候選、直接正反測試與真實published-source證據。問題等級為正確性；最小解沿用immutable producer release、原bundle verifier與state freshness，另記實際executing identity。PC選A，full mutation／bootstrap契約不在本輪。預估核心與測試4至6檔、約250行；不操作canonical authority、不碰G108交易、不新建執行框架。
+
+已發布來源證據：GitHub `refs/heads/codex/g104-preseal-identity-20261006`在查核時指向`8ad3cb030feaed8f0cb4928cb1ca85b87e547d08`。`4658f4e45402e39758d92924be7268f68d2acda1`與`f50a413fbf169db521024530d10cbf92835b91b8`皆為其祖先；從兩個commit的Git blob各自重建57檔static graph，只有`ops/ro-stack/krm-session-runner.mjs`改變。前後FP為`A14B9BD2917711E7DB4B520E30C9A438B997D785BAED543043A7C3961EE32623`及`5716AB0D4436EEFE208FF3F783A830E45208CEF497CB6E1E84C7D31681E9F191`。證據及可重跑腳本位於G104外部evidence的`published-runner-source-20261007.json`、`verify-published-runner-source.mjs`。這證明真實published graph關係，不把前輪offline SHA tuple或修改中的worktree宣稱為正式來源驗收。
+
+採用基線限制：本輪正式接線會改authority／bundle／executor等graph成員，因此既有封存producer到接線後consumer的差異超過runner-only。舊bundle不能靠此候選直接放行。最小後續路徑是由PC正式採用接線後工具作producer基線，後續只改runner時沿用同一基線下封存；如要直接續用較舊封存，必須另有明確bootstrap契約，不能把runner-only規則放寬為任意工具差異。G108現行修復續作獨立。
+
+已實作的consumer差異：`krm-v2-authority.mjs`從canonical authority、published producer ref祖先、當前tooling ref與兩端Git blob驗runner-only差異；`krm-release-bundle.mjs`在歷史展開前取得一次fresh authority，僅替代checkpoint HEAD相等條件，18份sealed executor、2份abort及Dashboard helper hash照常驗；`krm-release-executor.mjs`只把此路徑接至Native `v2-precheck`。無准入時維持原exact producer條件；未接入apply／resume／health／finalize。原release、lease與producer receipt identity不變，回傳`runner_precheck_adoption`另列producer、executing、authority SHA、差異及compatibility hash。
+
+PC採用包的authority差異僅為既有`release_admissions[release_id].runner_precheck_adoption`，保留原status、owner、manifest digest、product version准入。該欄位需以下實際值，不能用展示值正式採用：
+
+- `schema_version: krm-runner-precheck-adoption-v1`、`status: ACTIVE`、`actions: [precheck]`。
+- `producer: {release_digest, source_sha, fingerprint, bundle_sha256}`全數等於原immutable release；`executing: {source_sha, fingerprint}`等於新canonical tooling及實體graph。
+- `producer_ref`為同repository已發布heads／tags ref；producer source可為其祖先，無需每版本新建ref。所需Git objects預先fetch，consumer不隱式fetch。
+- `producer_graph`為原完整排序`{path,sha256}`列；`changed_runner_rows`為精確`{path,before_sha256,after_sha256}`，限runner.mjs／ps1。
+- `compatibility: {path,sha256}`指向**同一authority commit**中的JSON：`{schema_version: krm-runner-precheck-compatibility-v1, result: PASS, producer, executing, changed_runner_rows, actions: [precheck]}`。這是PC綁定直接驗收結果的准入資料，沒有取代實測。
+
+可用操作入口為既有CLI。以下變數由原release owner提供核准實值，在已採用且clean的tooling checkout執行；本輪未執行此Production唯讀命令，沒有active adoption可宣稱通過：
+
+```powershell
+node ops/ro-stack/krm-release-executor.mjs --action v2-precheck --release $releaseFile --release-sha256 $releaseSha256 --bundle $bundleFile --bundle-sha256 $bundleSha256 --production-root $productionRoot --transaction $transactionId --owner $ownerTaskId --validation-profile true
+```
+
+最小後續採用順序：PC接受本source → 以相同接線工具形成後續producer基線 → 下次runner-only差異完成直接相容驗收 → PC在原canonical authority准入上述tuple → 原owner執行唯讀precheck。現有session runner只收mutation操作，本輪直接用CLI，不增加scheduler模式。完整mutation與legacy bootstrap仍未授權，唯讀結果不提供部署權限。
+
+直接驗收：`node --test ops/ro-stack/tests/test-krm-runner-precheck-adoption.mjs` 48 PASS；既有authority定向7 PASS，source syntax及diff check PASS。直接案例呼叫真正authority／sealed-tooling判定，輸入為component facts；public CLI、Production完整bundle與正式adoption均未執行。原sealed executor／abort／helper逐一變造拒絕，錯owner、source、graph、action、dirty、缺准入及非runner差異拒絕。發布來源證據另由上述真實Git pair確認，兩者不混稱正式E2E。
+
+Review處置：FIX_MINIMAL，同次precheck原先兩次fresh graph讀取合併到bundle consumer早期；FIX_MINIMAL，producer發布驗證接受合法祖先，避免分支前進後誤拒；NO_FIX，完整mutation／bootstrap超過PC選A範圍。兩份既有W2 dirty保留；無新增fixture、runtime或封存，未重跑fullsuite／歷史。
+
 ### G108 已確認問題的去重追蹤（2026-10-07）
 
 處理方式：由 PC 的集中回件接收 G108 新確認事實，在本表按根因更新同列，沿用既有證據。每列記本批目的、失敗機制／證據、影響或成本、根因、現有修正、避免再犯的最小共用改動／直接驗收及狀態／未知。沒有具體部署結果影響者記沿用或延後理由。優先修共用判定，避免追加每版本pin、重複證明或新框架；記錄不等於新scope授權。真權限／架構變更交PC；不主動輪詢108、不催中途報告、不碰其來源／封存／Production，不新增其部署前置。
@@ -98,7 +128,8 @@ SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包�
 | LATE_DEPENDENCY：已知缺件先拒絕 | 既有PowerShell fixture走到parser才MODULE_NOT_FOUND；Acorn缺件仍存在 | dd50ca1e在第一個precheck phase以實際helper anchor解析依賴，5項測試，1.464ms缺件拒絕；失敗phase成本保留 | SOURCE_VERIFIED；完整producer仍缺合法依賴環境。先前遭拒安裝命令不繞過 |
 | INHERITED_WEB_PROOF：未變Web保持服務 | 首次ADOPT後缺本代可直接引用的ownership，下一批退回APPLY | dd50ca1e保存原proof bytes＋本代observation，36refs隔離雙ADOPT零Web重播，保留fresh identity／drift拒絕 | SOURCE_VERIFIED；正式部署效果未驗證 |
 | COST_VISIBILITY：依真實耗時決定優化順序 | profiler漏掉失敗，SQL／停機等分段原先未知 | aeacf517／314d2e67／dd50ca1e記失敗與apply/verify成本；9b2efa2c補object seal分段，f50a413f補actual child成本。巢狀時間不重複相加 | SOURCE_VERIFIED；正式SQL／停機／啟動／玩家驗收總成本仍未知 |
-| G108_NATIVE_ROLLBACK_DUPLICATE_PREIMAGE_20261007：每個目標保留完整回復bytes | PC確認runner在820.922s於HANDOFF失敗；8列實際6個唯一路徑，同hash重複被raw列數判為缺失；來源為g108-rollback-coverage-incident.txt及b7dc577f032de881658bf9b0de465302e5f14bc5 | 重用108共用去重修補：producer唯一path，consumer僅合併同hash RESTORE_PREIMAGE覆蓋，仍驗每份backup，異hash／缺hash／remove／unknown拒絕。直接6 PASS及staged verifier紅轉綠為owner evidence；完整runner未重試 | SOURCE_FIX_READY；Production已staging／handoff／failure，未SQL4 apply或Native重啟；舊bundle與handoff保持immutable；新runner綁定待續作，正式成功未知。既有runner-reuse涵蓋更版重封存成本，不新增framework或108前置 |
+| G108_NATIVE_ROLLBACK_DUPLICATE_PREIMAGE_20261007：每個目標保留完整回復bytes | PC確認runner在820.922s於HANDOFF失敗；8列實際6個唯一路徑，同hash重複被raw列數判為缺失；來源為g108-rollback-coverage-incident.txt及b7dc577f032de881658bf9b0de465302e5f14bc5 | 重用108共用去重修補：producer唯一path，consumer僅合併同hash RESTORE_PREIMAGE覆蓋，仍驗每份backup，異hash／缺hash／remove／unknown拒絕。直接6 PASS及staged verifier紅轉綠為owner evidence；完整runner未重試 | SOURCE_FIX_READY；Production已staging／handoff／failure，owner回報未SQL4 apply或Native重啟；該次錯schema index0證據已撤回，DB證據狀態見下列schema根因；舊bundle與handoff保持immutable；PC後續回件：108已完成exact retained-handoff續作，tool8dd0bcb4／authorityd6df314b正式採用；此為PC確認摘要，G104未重驗現場，玩家驗收結果未提供。既有runner-reuse涵蓋更版重封存成本，不新增framework或108前置 |
+| G108_LAUNCHER_DB_SCHEMA_20261007：從canonical配置驗證實際DB | PC轉送owner回報：臨時launcher兩處唯讀SELECT硬編碼rathena，canonical stack.config.psd1及原2efb證據為ragnarok；ERROR1142在prepare前停止，此次失敗無runner／Production writes | 108已改兩處SELECT，launcher hash 3D5D59CCFEA022A7593B13710D9EC34A7A20CDBD0AF90A9846E0FA241621394C；owner回報fresh DB預檢通過，prepare／launch在途。後續最小預防為沿用canonical配置及直接配置一致性測試，尚未實作；不改108現場 | OWNER_REPORTED，PC未重跑；前一事故錯schema的index0證據撤回，fresh證據B/service-index-preapply-db-8dd0bcb4.json，原有效2efb ragnarok證據保留；不以錯schema結果推論SQL實際狀態 |
 
 既有歷史raw pin fixture不符單列為 BASELINE_TEST_LIMIT，保留舊FAIL及原因，沒有重現本批正式產品失敗時不把修歷史測試變成發布前置。SQL寫入前再驗防止途中來源變動，屬有具體用途的保留檢查，NO_FIX；不以減少檢查數為目標。
 

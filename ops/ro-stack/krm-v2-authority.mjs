@@ -47,14 +47,62 @@ export function validateCutover(d){
     hex(c.rollback.preimages_sha256,64),'ROLLBACK_CONTRACT');
   return d;
 }
-export function validateToolingAuthority(d,authority,facts){
+// Read-only adoption of an immutable producer. All facts below are collected
+// from Git by canonicalLiveAuthority at the public entry, never from CLI files.
+export function validateRunnerPrecheckAdoption(d,authority,facts,action){
+  const c=authority.release_admissions?.[d.release_id]?.runner_precheck_adoption;
+  if(c===undefined)return null;
+  requireFact(action==='precheck'&&d.kind==='NATIVE_SUCCESSOR'&&
+    c.schema_version==='krm-runner-precheck-adoption-v1'&&c.status==='ACTIVE'&&
+    same(c.actions,['precheck']),'RUNNER_PRECHECK_ACTION');
+  requireFact(same(c.producer,{release_digest:d.digest,source_sha:d.cutover.executor_exact_sha,
+    fingerprint:d.executor.sha256,bundle_sha256:d.cutover.bundle_sha256})&&
+    c.executing?.source_sha===authority.tooling_sha&&c.executing.source_sha===facts.head&&
+    facts.remote_tooling_sha===facts.head&&facts.clean===true&&facts.repository===REPOSITORY&&
+    c.executing.fingerprint===facts.fingerprint&&hex(c.executing.source_sha,40)&&
+    c.executing.source_sha!==c.producer.source_sha,'RUNNER_PRECHECK_IDENTITIES');
+  requireFact(/^refs\/(heads|tags)\//.test(c.producer_ref||'')&&
+    hex(facts.producer_ref_sha,40)&&facts.producer_published===true,'RUNNER_PRECHECK_PUBLISHED_PRODUCER');
+  const graph=(bytes,fingerprint)=>{
+    requireFact(Array.isArray(bytes)&&bytes.length>0&&bytes.every(r=>Buffer.isBuffer(r.bytes)),
+      'RUNNER_PRECHECK_GRAPH_BYTES');
+    const rows=bytes.map(r=>({path:safePath(r.path),sha256:bytesHash(r.bytes)})).sort((a,b)=>a.path.localeCompare(b.path));
+    requireFact(new Set(rows.map(r=>r.path.toLowerCase())).size===rows.length&&dataHash(rows)===fingerprint,
+      'RUNNER_PRECHECK_GRAPH_IDENTITY');return rows;
+  };
+  const before=graph(facts.producer_graph_bytes,c.producer.fingerprint),
+    after=graph(facts.executing_graph_bytes,c.executing.fingerprint);
+  requireFact(same(before,c.producer_graph)&&same(after,facts.executor_files)&&
+    same(before.map(r=>r.path),after.map(r=>r.path)),'RUNNER_PRECHECK_GRAPH_SOURCE');
+  const changed=before.flatMap((r,i)=>r.sha256===after[i].sha256?[]:
+    [{path:r.path,before_sha256:r.sha256,after_sha256:after[i].sha256}]);
+  requireFact(changed.length>0&&changed.every(r=>['ops/ro-stack/krm-session-runner.mjs',
+    'ops/ro-stack/krm-session-runner.ps1'].includes(r.path))&&same(changed,c.changed_runner_rows),
+    'RUNNER_PRECHECK_DIFF');
+  requireFact(Buffer.isBuffer(facts.compatibility_bytes)&&
+    bytesHash(facts.compatibility_bytes)===c.compatibility?.sha256,'RUNNER_PRECHECK_EVIDENCE');
+  requireFact(same(JSON.parse(facts.compatibility_bytes.toString('utf8')),
+    {schema_version:'krm-runner-precheck-compatibility-v1',result:'PASS',producer:c.producer,
+      executing:c.executing,changed_runner_rows:changed,actions:['precheck']}),'RUNNER_PRECHECK_COMPATIBILITY');
+  return {schema_version:c.schema_version,producer:c.producer,executing:c.executing,
+    changed_runner_rows:changed,compatibility_sha256:c.compatibility.sha256,actions:['precheck']};
+}
+export function assertRunnerPrecheckBundle(adoption,b,bundleHash){
+  requireFact(adoption?.schema_version==='krm-runner-precheck-adoption-v1'&&
+    same(adoption.actions,['precheck'])&&sameHash(adoption.producer.bundle_sha256,bundleHash)&&
+    b.tooling?.git_sha===adoption.producer.source_sha,'RUNNER_PRECHECK_BUNDLE');
+  return adoption;
+}
+export function validateToolingAuthority(d,authority,facts,{action}={}){
   validateCutover(d);
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
     authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&
     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
   const g108=d.release_id===G108_PINS.transaction_id&&authority.g108_not_started_amendment!==undefined?
     validateG108Authority(d,authority,facts):null;
-  if(!g108){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+  const runnerPrecheck=validateRunnerPrecheckAdoption(d,authority,facts,action);
+  requireFact(!runnerPrecheck||!g108,'RUNNER_PRECHECK_AUTHORITY_OVERLAP');
+  if(!g108&&!runnerPrecheck){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
   requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
   requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
@@ -73,7 +121,8 @@ export function validateToolingAuthority(d,authority,facts){
       same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
-    release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {})};
+    release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
+    ...(runnerPrecheck?{runner_precheck_adoption:runnerPrecheck}:{})};
 }
 function gitBytes(...args){
   const r=spawnSync('git',args,{cwd:TOOL_ROOT,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
@@ -100,7 +149,7 @@ export function validateContinuationAuthority(d,authority,facts,action){
     historical_executor_sha:d.cutover.executor_exact_sha,release_manifest_schema:RELEASE_SCHEMA,
     release_manifest_digest:d.digest,continuation,...(adoption?{adoption:adoption.contract}:{}),...(resume?{terminal_resume:resume}:{})};
 }
-export function canonicalLiveAuthority(d,{continuationAction}={}){
+export function canonicalLiveAuthority(d,{continuationAction,action}={}){
   const repository=git('remote','get-url','origin');
   requireFact(repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
   const remote=ref=>{
@@ -112,16 +161,36 @@ export function canonicalLiveAuthority(d,{continuationAction}={}){
   requireFact(hex(authoritySha,40),'AUTHORITY_COMMIT_INVALID');
   // No implicit fetch. The exact advertised authority commit must be present locally.
   const authority=JSON.parse(git('show',authoritySha+':'+AUTHORITY_PATH));
+  const executor=fixedExecutorIdentity(TOOL_ROOT);
   const facts={repository,head:git('rev-parse','HEAD'),
     remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
-    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
+    fingerprint:executor.sha256,executor_files:executor.files};
+  const reuse=authority.release_admissions?.[d.release_id]?.runner_precheck_adoption;
+  if(reuse!==undefined){
+    requireFact(action==='precheck'&&!continuationAction,'RUNNER_PRECHECK_ACTION');
+    requireFact(hex(reuse.producer?.source_sha,40)&&Array.isArray(reuse.producer_graph)&&
+      reuse.producer_graph.length>0&&reuse.producer_graph.length<=256,'RUNNER_PRECHECK_GRAPH_SOURCE');
+    facts.producer_ref_sha=remote(reuse.producer_ref);
+    requireFact(hex(facts.producer_ref_sha,40),'RUNNER_PRECHECK_PUBLISHED_PRODUCER');
+    const ancestor=spawnSync('git',['merge-base','--is-ancestor',reuse.producer.source_sha,facts.producer_ref_sha],
+      {cwd:TOOL_ROOT,windowsHide:true,timeout:30000,maxBuffer:1024*1024});
+    facts.producer_published=ancestor.status===0&&!ancestor.error;
+    requireFact(facts.producer_published,'RUNNER_PRECHECK_PUBLISHED_PRODUCER');
+    const blob=(sha,p)=>{
+      const r=spawnSync('git',['show',sha+':'+safePath(p)],{cwd:TOOL_ROOT,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+      requireFact(r.status===0&&!r.error,'GIT_AUTHORITY_UNAVAILABLE');return r.stdout;
+    };
+    facts.producer_graph_bytes=reuse.producer_graph.map(r=>({path:r.path,bytes:blob(reuse.producer.source_sha,r.path)}));
+    facts.executing_graph_bytes=executor.files.map(r=>({path:r.path,bytes:blob(facts.head,r.path)}));
+    facts.compatibility_bytes=blob(authoritySha,reuse.compatibility.path);
+  }
   if(d.release_id===G108_PINS.transaction_id&&authority.g108_not_started_amendment!==undefined)
     facts.g108_ref_sha=remote(G108_RECOVERY_REF);
   if(authority.g108_hub_config_amendment!==undefined)
     facts.g108_previous_authority=JSON.parse(gitBytes('show',G108_HUB_CORRECTION.authority_parent+':'+AUTHORITY_PATH));
   if(authority.g95_tooling_adoption!==undefined)
     facts.historical_authority_bytes=gitBytes('show',G95_BRIDGE_AUTHORITY+':'+AUTHORITY_PATH);
-  const identity=continuationAction?validateContinuationAuthority(d,authority,facts,continuationAction):validateToolingAuthority(d,authority,facts);
+  const identity=continuationAction?validateContinuationAuthority(d,authority,facts,continuationAction):validateToolingAuthority(d,authority,facts,{action});
   return {...identity,authority_sha:authoritySha,authority_ref:AUTHORITY_REF};
 }
 export const releaseReceiptIdentity=d=>({executor_schema:EXECUTOR_SCHEMA,executor_sha:d.cutover.executor_exact_sha,

@@ -1542,9 +1542,12 @@ async function main(validationProfile) {
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const releaseData=validationProfile.phaseSync('release_load',()=>loadRelease(args.release,args['release-sha256']));
     const postRebootContinuation=args['post-reboot-continuation']==='true';
-    validationProfile.phaseSync('entry_authority',()=>canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined}));
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
+    // Native precheck obtains fresh authority once, inside the bundle consumer.
+    if(releaseData.kind!=='NATIVE_SUCCESSOR'||action!=='precheck'||postRebootContinuation)
+      validationProfile.phaseSync('entry_authority',()=>canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?action:undefined,
+        action}));
     if(releaseData.kind==='WEB_ONLY'){
       const {executeG95}=await import('./krm-web-only-executor.mjs');
       return executeG95({...common,validationProfile,releaseData,action,postRebootContinuation,execute:args.execute==='true',manifestFile:args.manifest,
@@ -1553,11 +1556,13 @@ async function main(validationProfile) {
         acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256']});
     }
     if(['precheck','admit','seal'].includes(action)){
-      const bundle=verifyBundle(args.bundle,args['bundle-sha256'],assertRoot(common.root,false),false);
+      const bundle=verifyBundle(args.bundle,args['bundle-sha256'],assertRoot(common.root,false),false,undefined,
+        action==='precheck'?{precheckRelease:releaseData}:undefined);
       assertBundleRelease(releaseData,bundle.bundle,args['bundle-sha256'],bundle.manifest,bundle.bundleRoot,bundle.binding);
       check(sameHash(hash(at(common.root,STATE)),bundle.bundle.baseline_sha256)&&read(at(common.root,STATE)).fencing_generation===releaseData.predecessor.transaction.fence,'V2_PREFLIGHT_STATE_STALE');
       return {eligible:true,result:action==='seal'?'SEALED_BUNDLE_VERIFIED':'V2_ADMITTED_BUNDLE_VERIFIED',
-        ...releaseReceiptIdentity(releaseData),production_touched:false,lease_acquired:false};
+        ...releaseReceiptIdentity(releaseData),production_touched:false,lease_acquired:false,
+        ...(bundle.runnerPrecheckAdoption?{runner_precheck_adoption:bundle.runnerPrecheckAdoption}:{})};
     }
     check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
     const tx=transactionPath(assertRoot(common.root,false),common.transactionId);

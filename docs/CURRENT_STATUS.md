@@ -1,3 +1,10 @@
+## 2026-10-07 G104 正式唯讀consumer採用候選
+
+- PC選A：既有Native v2-precheck接上明確runner-only准入；原producer release與sealed bytes保持不變，actual executing identity另列。沒有啟用canonical authority或mutation路徑。
+- 3份source＋1份direct test；48直接案例與7既有authority回歸PASS。GitHub真實4658f4e4→f50a413f graph證據：57檔中僅runner改動。component facts、published source及正式CLI驗收分列；正式CLI／Production未執行。
+- 現有舊bundle不能直接沿用本候選：wiring本身改3個非runner檔且sealed executor hashes不同。後續以已採wiring形成共同producer基線，runner-only更新才適用；legacy bootstrap及完整mutation另待PC決策。
+- 採用欄位、操作CLI、最小基線步驟、直接驗收與限制集中於G104工具文件。G108的rollback重複列與launcher schema事件按PC回件更新，錯schema index0證據已撤回；未操作108現場。
+
 ## 2026-10-07 G104 新runner真實隔離執行
 
 - 接續4658f4e4，既有runner透過Node child實際執行不同的inventory排序行為，再呼叫原candidate consumer／verifyBundle。57檔工具source graph＋必要policy只準備一次，無runtime複製。

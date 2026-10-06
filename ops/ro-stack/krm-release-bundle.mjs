@@ -22,6 +22,7 @@ import {S16_TRANSACTION,S16_BUNDLE,verifySuccessor16Amendment} from './krm-succe
 import {G108_PINS,verifyG108Amendment} from './krm-successor16-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
+import {canonicalLiveAuthority,assertRunnerPrecheckBundle} from './krm-v2-authority.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
@@ -281,10 +282,32 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   return {bundle:at(output,'bundle.json'),sha256:hash(at(output,'bundle.json')),file_count:files.length,production_touched:false};
 }
 
-export function verifyBundle(file,sha256,root,testMode=false,binding) {
+// Shared by the real bundle consumer and direct component tests. The public
+// consumer obtains adoption itself from canonicalLiveAuthority, not this API.
+export function verifySealedExecutorTooling(b,{head,clean,hashFile,adoption}={}){
+  check((adoption?head===adoption.executing.source_sha:head===b.tooling?.git_sha)&&clean===true,
+    'KRM_EXECUTOR_CHECKPOINT_CHANGED');
+  check(b.executor_tooling?.length===executorFiles.length&&b.executor_tooling.every((r,i)=>
+    r.path===executorFiles[i]&&sameHash(hashFile(r.path),r.sha256)),'KRM_EXECUTOR_TOOLING_CHANGED');
+  check(b.abort_tooling?.length===2&&['krm-abort.mjs','krm-abort-lineage.mjs'].every((p,i)=>
+    b.abort_tooling[i].path==='ops/ro-stack/'+p&&sameHash(hashFile(b.abort_tooling[i].path),b.abort_tooling[i].sha256)),
+    'KRM_ABORT_TOOLING_CHANGED');
+  check(b.dashboard_ownership==='krm-dashboard-caller-ownership-v2'&&
+    b.dashboard_caller_helper?.path==='ops/ro-stack/dashboard-caller-job.ps1'&&
+    sameHash(hashFile(b.dashboard_caller_helper.path),b.dashboard_caller_helper.sha256),
+    'KRM_DASHBOARD_CALLER_HELPER_CHANGED');
+}
+export function verifyBundle(file,sha256,root,testMode=false,binding,{precheckRelease}={}) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
   const b=read(file),dir=path.dirname(file);
   binding=binding || (b.producer_binding?restoreKrmSealBinding(b,dir,verifyReference):undefined);
+  let runnerPrecheck=null;
+  if(precheckRelease!==undefined){
+    check(!testMode,'KRM_RUNNER_PRECHECK_FORMAL_ONLY');
+    const live=canonicalLiveAuthority(precheckRelease,{action:'precheck'});
+    if(live.runner_precheck_adoption)runnerPrecheck={...assertRunnerPrecheckBundle(live.runner_precheck_adoption,b,sha256),
+      authority_sha:live.authority_sha,authority_ref:live.authority_ref};
+  }
   const KRM=binding?assertKrmSealBinding(binding,{...binding.inputs,rollover:true}):historicalKrm;
   check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(b.schema_version) && equal(b.release,binding?{web_sha:KRM.web.accepted_source_sha,native_sha:KRM.native.accepted_source_sha,asset_sha:KRM.assets.git_sha}:identities()) &&
     b.owner_task_id===KRM.owner && b.test_mode===testMode &&
@@ -437,23 +460,16 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',S16_TRANSACTION,'bundle/bundle.json').toLowerCase();
     const g108Amended=sameHash(sha256,G108_PINS.bundle_sha256)&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha&&
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',G108_PINS.transaction_id,'bundle/bundle.json').toLowerCase();
-    if(g108Amended)g108RecoveryTooling=verifyG108Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
+    if(runnerPrecheck)verifySealedExecutorTooling(b,{head:git(toolingRoot,'rev-parse','HEAD'),
+      clean:!git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),hashFile:p=>hash(at(toolingRoot,p)),adoption:runnerPrecheck});
+    else if(g108Amended)g108RecoveryTooling=verifyG108Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(webAmended)webRecoveryTooling=verifyWebRecoveryTooling({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
     else if(amended)verifyRecoveryToolingAmendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
     else if(s10Amended)verifySuccessor10Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(s16Amended)s16RecoveryTooling=verifySuccessor16Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else {
-      check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
-        !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
-      check(b.executor_tooling?.length===executorFiles.length && b.executor_tooling.every((r,i)=>r.path===executorFiles[i] &&
-        sameHash(hash(at(toolingRoot,r.path)),r.sha256)),'KRM_EXECUTOR_TOOLING_CHANGED');
-      check(b.abort_tooling?.length===2 && ['krm-abort.mjs','krm-abort-lineage.mjs'].every((p,i)=>
-        b.abort_tooling[i].path==='ops/ro-stack/'+p && sameHash(hash(at(toolingRoot,b.abort_tooling[i].path)),b.abort_tooling[i].sha256)),
-        'KRM_ABORT_TOOLING_CHANGED');
-      check(b.dashboard_ownership==='krm-dashboard-caller-ownership-v2' &&
-        b.dashboard_caller_helper?.path==='ops/ro-stack/dashboard-caller-job.ps1' &&
-        sameHash(hash(at(toolingRoot,b.dashboard_caller_helper.path)),b.dashboard_caller_helper.sha256),
-        'KRM_DASHBOARD_CALLER_HELPER_CHANGED');
+      verifySealedExecutorTooling(b,{head:git(toolingRoot,'rev-parse','HEAD'),
+        clean:!git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),hashFile:p=>hash(at(toolingRoot,p))});
     }
     check(proof.native_build_verified===true && proof.baseline_verified===true && proof.web_admission===true &&
       proof.native_source_verified===true && proof.sql_admission?.pass===true && proof.capabilities?.pass===true &&
@@ -498,5 +514,6 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
   }
   for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(hash(at(dir,r.source)),r.sha256),'KRM_STAGED_BYTES_CHANGED');
   return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(binding?{binding,contract:KRM}:{}),...(webRecoveryTooling?{webRecoveryTooling}:{}),
-    ...(s16RecoveryTooling?{s16RecoveryTooling}:{}),...(g108RecoveryTooling?{g108RecoveryTooling}:{})};
+    ...(s16RecoveryTooling?{s16RecoveryTooling}:{}),...(g108RecoveryTooling?{g108RecoveryTooling}:{}),
+    ...(runnerPrecheck?{runnerPrecheckAdoption:runnerPrecheck}:{})};
 }
