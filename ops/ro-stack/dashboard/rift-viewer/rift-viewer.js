@@ -216,6 +216,15 @@
       ringShownAt: 0,
     };
     let timeline = core.createTimeline();
+    // Server time axis: position, monsters and combat hits are placed by their
+    // server timestamps, so the three stay in step and keep the server's rhythm.
+    const serverClock = core.createServerClock();
+    const stampFor = (serverMs) => {
+      const perfNow = performance.now(), epochNow = Date.now();
+      if (!Number.isFinite(serverMs)) return perfNow;
+      serverClock.observe(serverMs, epochNow);
+      return Math.min(perfNow, serverClock.toLocal(serverMs, perfNow, epochNow));
+    };
     let source = options.source ?? null;
     let delayMs = opts.delayMs;
     let onEvent = options.onEvent ?? null;
@@ -352,21 +361,32 @@
 
     // ---- data intake -----------------------------------------------------------
     const sink = {
-      snapshot(live) {
+      snapshot(live, serverMs) {
         const snapshot = core.normalizeSnapshot(live);
         if (!snapshot) return;
         const now = performance.now();
         state.lastArrival = now;
-        timeline.pushSnapshot(snapshot, now);
+        timeline.pushSnapshot(snapshot, stampFor(Number(serverMs)));
       },
-      position(map, x, y) {
+      position(map, x, y, serverMs) {
         if (!map || !Number.isFinite(x) || !Number.isFinite(y)) return;
         const now = performance.now();
         state.lastArrival = now;
-        timeline.pushPosition(map, x, y, now);
+        timeline.pushPosition(map, x, y, stampFor(Number(serverMs)));
       },
       lines(lines) {
         timeline.pushLines(lines, performance.now());
+      },
+      // Native combat events carry the server's millisecond timestamp.
+      events(list) {
+        // Observe the whole batch first: its newest fact bounds the clock offset,
+        // so earlier facts of a late batch keep their spacing instead of piling up.
+        const parsed = (Array.isArray(list) ? list : []).map((raw) => core.parseNativeCombatEvent(raw)).filter(Boolean);
+        const epochNow = Date.now();
+        for (const event of parsed) serverClock.observe(event.serverMs, epochNow);
+        const perfNow = performance.now();
+        for (const event of parsed)
+          timeline.pushEvent(event, Math.min(perfNow, serverClock.toLocal(event.serverMs, perfNow, epochNow)));
       },
       appearance(value) {
         const hair = Number(value?.hair);
@@ -1312,6 +1332,12 @@
         delayMs = Math.max(0, Number(ms) || 0);
       },
       delay: () => delayMs,
+      // Milliseconds until a server timestamp is played (the LOG line waits the same time).
+      delayFor(serverMs) {
+        const perfNow = performance.now();
+        const local = Number.isFinite(serverMs) ? Math.min(perfNow, serverClock.toLocal(serverMs, perfNow, Date.now())) : perfNow;
+        return Math.max(0, local + delayMs - perfNow);
+      },
       set onEvent(handler) {
         onEvent = handler;
       },

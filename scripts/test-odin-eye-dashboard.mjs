@@ -19,6 +19,7 @@ function harness() {
     lastState: null,
     nativeCombatEventIds: new Set(['old']),
     nativeCombatEventId: '0',
+    performance: { now: () => 0 },
     document: { querySelector: () => ({ classList: { add() {} } }), addEventListener() {} },
     window: { addEventListener() {} },
     $: () => null,
@@ -27,11 +28,11 @@ function harness() {
     globalThis: {},
   };
   context.globalThis.roRiftSources = {
-    createPushSource: () => ({ pushLines: (lines) => pushed.push(...lines), pushLive() {}, pushPosition() {} }),
+    createPushSource: () => ({ pushLines: (lines) => pushed.push(...lines), pushEvents: (events) => pushed.push(...events.map((e) => e.line)), pushLive() {}, pushPosition() {} }),
   };
   let open = false;
   context.globalThis.roRiftViewer = {
-    createRiftViewer: () => ({ isOpen: () => open, delay: () => 900, getTheme: () => 'c', setTheme: (k) => k, reset() {} }),
+    createRiftViewer: () => ({ isOpen: () => open, delay: () => 900, delayFor: () => 900, getTheme: () => 'c', setTheme: (k) => k, reset() {} }),
   };
   vm.createContext(context);
   vm.runInContext('function renderEventDelta(lines, reset = false) { calls.push(["lines", lines.length, reset]); }\n' +
@@ -49,7 +50,7 @@ test('closed eye leaves the LOG immediate and untouched', () => {
   assert.equal(context.pushed.length, 0);
 });
 
-test('open eye feeds each fact once and releases the LOG after its delay', () => {
+test('open eye feeds each fact once and releases each LOG fact at its own server-timed delay', () => {
   const { context, setOpen } = harness();
   setOpen(true);
   const event = { cursor: '1', eventId: '123e4567-e89b-42d3-a456-426614174000:1',
@@ -59,9 +60,9 @@ test('open eye feeds each fact once and releases the LOG after its delay', () =>
   context.renderNativeCombatDelta([event], false);
   assert.deepEqual([...context.pushed], ['l1', 'l2', 'hit']);
   assert.equal(context.calls.length, 0);
-  assert.deepEqual(context.timers.map((timer) => timer.ms), [900, 900, 900]);
+  assert.deepEqual(context.timers.map((timer) => timer.ms), [900, 900]);
   for (const timer of context.timers) timer.fn();
-  assert.deepEqual(JSON.parse(JSON.stringify(context.calls)), [['lines', 2, false], ['native', 2, false], ['native', 1, false]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.calls)), [['lines', 2, false], ['native', 1, false]]);
 });
 
 test('resets bypass the eye so the LOG clears at once', () => {

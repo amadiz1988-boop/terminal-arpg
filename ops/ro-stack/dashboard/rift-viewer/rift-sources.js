@@ -286,11 +286,14 @@
       pushLines(lines) {
         if (sink && Array.isArray(lines) && lines.length) sink.lines(lines);
       },
-      pushLive(live) {
-        if (sink && live) sink.snapshot(live);
+      pushEvents(events) {
+        if (sink && Array.isArray(events) && events.length) sink.events?.(events);
       },
-      pushPosition(map, x, y) {
-        if (sink) sink.position(map, Number(x), Number(y));
+      pushLive(live, serverMs) {
+        if (sink && live) sink.snapshot(live, serverMs);
+      },
+      pushPosition(map, x, y, serverMs) {
+        if (sink) sink.position(map, Number(x), Number(y), serverMs);
       },
     };
   }

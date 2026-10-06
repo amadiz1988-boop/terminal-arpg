@@ -28,6 +28,27 @@ test('combat lines keep the authoritative monster entity id', () => {
   assert.equal(core.parseCombatLine('Moving to prontera'), null);
 });
 
+test('native combat facts play on the server time axis with their original spacing', () => {
+  const clock = core.createServerClock();
+  const hit = (n, ms) => ({ eventId: 'r:' + n, eventType: 'COMBAT_HIT', occurredAt: new Date(ms).toISOString(),
+    line: 'You attack Monster 波利 (7) (Dmg: 5)', facts: { entityId: 7, mobId: 1002, damage: 5, skillId: 0 } });
+  // Three hits 500ms apart on the server arrive together in one late batch.
+  const server = [10_000, 10_500, 11_000].map((ms, i) => core.parseNativeCombatEvent(hit(i + 1, ms)));
+  assert.equal(server[0].type, 'HIT'); assert.equal(server[0].targetId, '7'); assert.equal(server[0].damage, 5);
+  const arrivalEpoch = 11_300, perfNow = 50_000;
+  for (const event of server) clock.observe(event.serverMs, arrivalEpoch);
+  const local = server.map((event) => clock.toLocal(event.serverMs, perfNow, arrivalEpoch));
+  assert.deepEqual(local.map((t) => t - local[0]), [0, 500, 1000]);
+  const timeline = core.createTimeline();
+  server.forEach((event, i) => timeline.pushEvent(event, local[i]));
+  assert.equal(timeline.due(local[0]).length, 1);
+  assert.equal(timeline.due(local[0] + 499).length, 0);
+  assert.equal(timeline.due(local[0] + 500).length, 1);
+  assert.equal(timeline.due(local[2]).length, 1);
+  assert.equal(core.parseNativeCombatEvent({ eventType: 'MONSTER_KILL', occurredAt: new Date(1).toISOString(), facts: { entityId: 7, mobId: 1002 } }).type, 'KILL');
+  assert.equal(core.parseNativeCombatEvent({ eventType: 'COMBAT_HIT', occurredAt: 'bad', facts: {} }), null);
+});
+
 test('RO direction index follows S, SW, W, NW, N, NE, E, SE', () => {
   const cases = [[0, -1, 0], [-1, -1, 1], [-1, 0, 2], [-1, 1, 3], [0, 1, 4], [1, 1, 5], [1, 0, 6], [1, -1, 7]];
   for (const [dx, dy, expected] of cases) assert.equal(core.roDirection(dx, dy), expected, dx + ',' + dy);

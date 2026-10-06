@@ -106,6 +106,47 @@
     return value === null || value === undefined || !Number.isFinite(number) ? null : number;
   }
 
+  // Native combat outlet event (Dashboard player-gameplay-log projection) to a
+  // rift event. occurredAt is the server's millisecond timestamp of the hit.
+  function parseNativeCombatEvent(event) {
+    if (!event || typeof event !== 'object') return null;
+    const serverMs = Date.parse(event.occurredAt ?? '');
+    if (!Number.isFinite(serverMs)) return null;
+    const facts = event.facts ?? {};
+    const named = parseCombatLine(event.line);
+    const targetId = Number.isSafeInteger(facts.entityId) && facts.entityId > 0 ? String(facts.entityId) : null;
+    const base = { raw: String(event.line ?? ''), serverMs, eventId: String(event.eventId ?? ''), targetName: named?.targetName ?? '' };
+    if (event.eventType === 'COMBAT_HIT' && targetId && Number.isSafeInteger(facts.damage))
+      return { ...base, type: 'HIT', targetId, damage: facts.damage, skillId: facts.skillId ?? 0 };
+    if (event.eventType === 'MONSTER_KILL' && targetId) return { ...base, type: 'KILL', targetId };
+    if (event.eventType === 'LOOT_ACQUIRED' && Number.isSafeInteger(facts.itemId))
+      return { ...base, type: 'LOOT', itemId: facts.itemId, amount: facts.amount ?? 1, itemName: named?.itemName ?? '' };
+    return null;
+  }
+
+  // Maps server timestamps onto this page's performance clock. The offset is the
+  // smallest (local arrival - server time) seen recently: the fastest delivery
+  // bounds clock skew plus transport delay, so ordering and spacing on the
+  // server are kept exactly and only one constant shift is applied.
+  function createServerClock(options = {}) {
+    const windowMs = options.windowMs ?? 30_000;
+    const samples = [];
+    let offset = null;
+    function observe(serverMs, localEpochMs) {
+      if (!Number.isFinite(serverMs) || !Number.isFinite(localEpochMs)) return;
+      samples.push({ at: localEpochMs, lag: localEpochMs - serverMs });
+      while (samples.length > 1 && samples[0].at < localEpochMs - windowMs) samples.shift();
+      while (samples.length > 400) samples.shift();
+      offset = Math.min(...samples.map((sample) => sample.lag));
+    }
+    // Local performance time of a server timestamp.
+    function toLocal(serverMs, perfNow, epochNow) {
+      if (offset === null || !Number.isFinite(serverMs)) return perfNow;
+      return perfNow - (epochNow - (serverMs + offset));
+    }
+    return { observe, toLocal, offset: () => offset, reset() { samples.length = 0; offset = null; } };
+  }
+
   function normalizeSnapshot(live) {
     const source = live?.live ?? live;
     if (!source || typeof source !== 'object') return null;
@@ -225,6 +266,15 @@
       while (events.length > 200) events.shift();
     }
 
+    // A parsed event already placed on the playback clock (server time axis).
+    function pushEvent(event, t) {
+      if (!event) return;
+      sequence += 1;
+      events.push({ ...event, t, seq: sequence, fired: false });
+      events.sort((a, b) => a.t - b.t || a.seq - b.seq);
+      while (events.length > 200) events.shift();
+    }
+
     // Returns events whose arrival time has been reached by the playback clock.
     function due(renderTime) {
       const ready = [];
@@ -259,6 +309,7 @@
       pushSnapshot,
       pushPosition,
       pushLines,
+      pushEvent,
       due,
       view,
       lastSnapshotAt: () => lastSnapshotAt,
@@ -278,6 +329,8 @@
     roDirection,
     bodyForJob,
     normalizeSnapshot,
+    parseNativeCombatEvent,
+    createServerClock,
     sampleAt,
     createTimeline,
   };

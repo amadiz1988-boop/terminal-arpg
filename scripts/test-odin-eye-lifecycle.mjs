@@ -8,7 +8,7 @@ const app = fs.readFileSync('ops/ro-stack/dashboard/app.js', 'utf8').replaceAll(
 const renderers = source => source.slice(source.indexOf('function renderEventDelta('), source.indexOf('function renderGameplayLogDelta('));
 const block = app.slice(app.indexOf('// ---- 奧丁之眼 (rift viewer)'), app.indexOf('// 奧丁之眼 mounts once'));
 const fact = (n, line = 'You attack Monster 波利 (1) (Dmg: 5)') => ({ cursor: String(n), eventId: `123e4567-e89b-42d3-a456-426614174000:${n}`, id: `combat:123e4567-e89b-42d3-a456-426614174000:${n}`, at: '2026-09-30T00:00:00Z', line });
-function harness() {
+function harness(delayFor = () => 900) {
   const rows = [], sounds = [], pictures = [], timers = new Map(), listeners = new Map();
   let clock = 0, seq = 0, opened = false, resets = 0;
   const log = { append: row => rows.push(row), replaceChildren: () => rows.splice(0), get childElementCount() { return rows.length; }, scrollHeight: 1 };
@@ -20,8 +20,8 @@ function harness() {
     shouldRenderPlayerLog: () => true, eventNode: line => ({ line }), playInterfaceEventSound: line => sounds.push(line),
     presentCombatEvent() {}, requestAnimationFrame: fn => fn(),
     setTimeout: (fn, ms) => { timers.set(++seq, { fn, at: clock + ms }); return seq; }, clearTimeout: id => timers.delete(id),
-    roRiftSources: { createPushSource: () => ({ pushLines: lines => pictures.push(...lines), pushLive() {}, pushPosition() {} }) },
-    roRiftViewer: { createRiftViewer: options => ({ isOpen: () => opened, delay: () => 900, getTheme: () => 'c', setTheme: k => k,
+    roRiftSources: { createPushSource: () => ({ pushLines: lines => pictures.push(...lines), pushEvents: events => pictures.push(...events.map(e => e.line)), pushLive() {}, pushPosition() {} }) },
+    roRiftViewer: { createRiftViewer: options => ({ isOpen: () => opened, delay: () => 900, delayFor: serverMs => delayFor(serverMs), getTheme: () => 'c', setTheme: k => k,
       close() { opened = false; options.onClose?.(); }, reset() { resets++; }, setSource() { resets++; } }) },
   };
   vm.createContext(context); vm.runInContext(renderers(app) + '\n' + block + '\nensureOdinEye();', context);
@@ -91,4 +91,18 @@ test('push source repeated start/stop owns at most one timer and no network', ()
   const source = context.roRiftSources.createPushSource(), sink = { status() {} };
   source.start(sink); source.start(sink); assert.equal(active.size, 1);
   source.stop(); source.stop(); assert.equal(active.size, 0); assert.equal(source.isRunning(), false);
+});
+
+test('server-timed facts keep their spacing and never release out of cursor order', () => {
+  // delayFor models the rift's server clock: later facts may map to shorter waits after a
+  // faster delivery is observed; LOG release times must still never go backwards.
+  const waits = [900, 1400, 1100];
+  let call = 0;
+  const h = harness(() => waits[call++]);
+  h.open();
+  h.context.renderNativeCombatDelta([fact(1), fact(2), fact(3)]);
+  h.tick(900); assert.equal(h.rows.length, 1);
+  h.tick(499); assert.equal(h.rows.length, 1);
+  h.tick(1); assert.deepEqual(h.rows.map(row => row.line).length, 3);
+  assert.equal(h.timers.size, 0);
 });

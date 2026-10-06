@@ -5358,7 +5358,7 @@ function applyLivePosition(position) {
   if (Number.isFinite(Number(position.statusIntervalMs)))
     merged.statusIntervalMs = Number(position.statusIntervalMs);
   if (lastState) lastState = { ...lastState, derived: merged };
-  if (odinEyeOpen()) odinEyeSource.pushPosition(merged.map, merged.playerX, merged.playerY);
+  if (odinEyeOpen()) odinEyeSource.pushPosition(merged.map, merged.playerX, merged.playerY, odinEyeServerTime(merged));
   renderMinimap(merged, { combatObserved });
 }
 async function pollLivePosition() {
@@ -11417,9 +11417,11 @@ let odinEye = null;
 let odinEyeSource = null;
 const odinEyeFedCombatIds = new Set();
 const odinEyeLogQueue = new Map();
+let odinEyeLastLogDue = 0;
 function odinEyeDrainLog(discard = false) {
   const pending = [...odinEyeLogQueue];
   odinEyeLogQueue.clear();
+  odinEyeLastLogDue = 0;
   for (const [timer] of pending) clearTimeout(timer);
   if (!discard) for (const [, render] of pending) render();
 }
@@ -11428,11 +11430,11 @@ function odinEyeResetLog() {
   odinEyeFedCombatIds.clear();
   odinEye?.reset();
 }
-function odinEyeDeferLog(render) {
+function odinEyeDeferLog(render, delayMs = odinEye.delay()) {
   const timer = setTimeout(() => {
     if (!odinEyeLogQueue.delete(timer)) return;
     render();
-  }, odinEye.delay());
+  }, delayMs);
   odinEyeLogQueue.set(timer, render);
 }
 function odinEyeOpen() {
@@ -11442,8 +11444,13 @@ function odinEyeLiveSnapshot(live) {
   if (!live) return null;
   return { ...live, jobId: live.jobId ?? lastState?.character?.classId ?? null };
 }
+// Server time of a live projection (authoritative export time), when known.
+function odinEyeServerTime(live) {
+  const at = Number(live?.freshness?.authoritativeAt ?? live?.updatedAt);
+  return Number.isFinite(at) && at > 0 ? at : undefined;
+}
 function odinEyeLive(live) {
-  if (odinEyeOpen()) odinEyeSource.pushLive(odinEyeLiveSnapshot(live));
+  if (odinEyeOpen()) odinEyeSource.pushLive(odinEyeLiveSnapshot(live), odinEyeServerTime(live));
 }
 function odinEyeWrapLogRenderers() {
   const renderLines = renderEventDelta;
@@ -11473,8 +11480,15 @@ function odinEyeWrapLogRenderers() {
       });
     while (odinEyeFedCombatIds.size > 5000)
       odinEyeFedCombatIds.delete(odinEyeFedCombatIds.values().next().value);
-    odinEyeSource.pushLines(fresh.map((event) => event.line));
-    odinEyeDeferLog(() => renderNative(events, false));
+    // Each fact plays at its server time; its LOG line (text and sound) is released
+    // at that same moment, so picture, line and sound stay one event apart from the next.
+    // Release times never go backwards, so the ledger cursor keeps advancing in order.
+    odinEyeSource.pushEvents(fresh);
+    for (const event of fresh) {
+      const now = performance.now();
+      odinEyeLastLogDue = Math.max(odinEyeLastLogDue, now + odinEye.delayFor(Date.parse(event.occurredAt)));
+      odinEyeDeferLog(() => renderNative([event], false), odinEyeLastLogDue - now);
+    }
   };
 }
 function ensureOdinEye() {
