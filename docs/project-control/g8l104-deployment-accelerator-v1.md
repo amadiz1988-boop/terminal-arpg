@@ -39,6 +39,8 @@ SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包�
 - 執行成本：沿用 --validation-profile true，新增 prepare、apply:sql-*／config／native／assets／web、verify:*、finalize 的成功與失敗記錄。預設不增加 profiler 工作。CLI 錯誤保留既有 precheck／seal phase timings。2 項隔離執行回歸通過，6 項既有成本／CLI 回歸通過。已建 fixture 的 apply→health→finalize 實測 454.3573ms，模擬 Native 失敗流程 228.4897ms；不含真實 SQL／停機／服務啟動，不與其他 fixture 相加。
 - 整合最小集合：contract 的 Web proof context／validator、admission 的目前 proof 收集、executor 的 ADOPT materialization 與成本量測、precheck 的 dependency resolve、三份直接測試。保留 G108 的 krmSqlSourceSha、Native ADOPT 與現有 release pins，逐段語意移植，不整支覆蓋。
 - NO_FIX：Web-only 現有 releaseData／cutover 沒有 hash-bound accepted-baseline 輸入，--seal-contract 僅適用 NATIVE_SUCCESSOR；本輪保留舊路徑，不能靠 closure flag 跳過證據。歷史 raw pin mismatch 保留；缺 Acorn 的 PowerShell 路徑仍未通過，先前遭拒安裝命令未重試。此兩項不能宣稱全套綠燈。
+- 2026-10-07 封存成本補證：既有兩個 fixture 定向 2 PASS。雙次 ADOPT 隔離流程 10862.8996ms；前代物件 seal 分別 163.7126／133.5910ms（已含於 prepare，不能重複相加）。第二次 prepare 391.7700ms、apply 1336.6773ms、health 593.5263ms、finalize 1520.2354ms。模擬 copy interrupt 的 seal FAIL 6.2097ms，未發布 bundle／final receipt。此量測為 sealPredecessorObjects 與既有隔離 executor，完整 release producer 仍受 Acorn 缺件阻擋，不能改稱完整正式封存驗收。
+- 最小驗收入口：`node --test --test-name-pattern="interrupted object sealing|consecutive Web adoption" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs`；先執行既有 storage-budget-guard 合法 fixture 計畫。沿用上一輪 progress／CLI／adoption 回歸，不重跑全套。原始數據：外部 G104 evidence 的 seal-cost.tap。
 - 交付層級：source candidate 與隔離測試；正式部署、管理頁 live Browser、真實分段／總成本仍待 G108 原 owner 的合法流程驗證。本輪不取得其 lease、不變更 Production。
 
 查閱日期：2026-10-02，Asia/Taipei。

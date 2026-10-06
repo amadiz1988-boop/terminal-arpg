@@ -15,6 +15,7 @@ import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import * as executorContract from '../krm-executor-contract.mjs';
+import {profileValidation} from '../krm-accelerator-evidence.mjs';
 import {assertDashboardCurrentIdentity} from '../krm-launch-ownership.mjs';
 
 test('history index keeps exact paths hash casing duplicates and linear reference visits',()=>{
@@ -403,18 +404,20 @@ test('v2 two successor generations copy distinct hashes once and recover fully o
 test('v2 interrupted object sealing cannot publish a success bundle or receipt',async t=>{
   const f=await flatFixture(t),p=read(at(f.successorRoot,'preflight.json')).predecessor,
     output=at(f.base,'interrupted-generation');fs.mkdirSync(output);
-  const copy=fs.copyFileSync;let calls=0;
+  const cost=profileValidation(),copy=fs.copyFileSync;let calls=0;
   fs.copyFileSync=function(...args){if(++calls===2)throw Error('ISOLATED_OBJECT_COPY_INTERRUPT');return copy.apply(this,args);};
-  try{assert.throws(()=>sealPredecessorObjects({productionRoot:f.root,output,predecessor:p,testMode:true}),
+  try{assert.throws(()=>cost.measureSync('seal:predecessor-objects',()=>sealPredecessorObjects({productionRoot:f.root,output,predecessor:p,testMode:true})),
     /ISOLATED_OBJECT_COPY_INTERRUPT/);}finally{fs.copyFileSync=copy;}
   assert.equal(fs.existsSync(at(output,'bundle.json')),false);
   assert.equal(fs.existsSync(at(output,'final-receipt.json')),false);
   for(const r of f.legacy)assert.equal(hash(at(f.root,r.path)),r.sha256);
+  assert.equal(cost.report().rows[0].status,'FAIL');
+  console.log('G104_SEAL_FAILURE_COST='+JSON.stringify(cost.report()));
 });
 
 // Third generation over a finalized object-format predecessor whose own nested
 // predecessor evidence exists only as aliases behind predecessor-objects/.
-async function thirdGeneration(t,{bounded=false,adoptWeb=false,withOwnership=false,existing=null,generation=3}={}) {
+async function thirdGeneration(t,{bounded=false,adoptWeb=false,withOwnership=false,existing=null,generation=3,cost=null}={}) {
   const f=existing||await flatFixture(t);
   if(withOwnership) {
     const helper='ops/ro-stack/job-breakaway-launch.ps1',exe=at(f.base,'isolated-node.exe');f.put(f.base,'isolated-node.exe','fixture-node');
@@ -467,7 +470,8 @@ async function thirdGeneration(t,{bounded=false,adoptWeb=false,withOwnership=fal
     history:[reference(f.root,at(prevTx,'bundle/bundle.json')),
       ...inspectAppliedRolloverHistory(f.root,previous,journal,journal.lease,prevOpts.bundleSha256,prevOpts.transactionId,{testMode:true,...(bounded?{evidenceClosure:'ACCEPTED_BASELINE_V1'}:{})})],
     terminal};
-  Object.assign(next,{schema_version:BUNDLE_V2},sealPredecessorObjects({productionRoot:f.root,output:nextRoot,predecessor:p,testMode:true}));
+  const seal=()=>sealPredecessorObjects({productionRoot:f.root,output:nextRoot,predecessor:p,testMode:true});
+  Object.assign(next,{schema_version:BUNDLE_V2},cost?cost.measureSync('seal:predecessor-objects:g'+generation,seal):seal());
   next.rollback=rolloverRollback({bundle:previous,predecessor:p},m,config,KRM,f.root);
   for(const [name,value,key] of [['manifest.json',m,'manifest'],['baseline.json',read(at(f.root,STATE)),'baseline']]){
     atomic(at(nextRoot,name),value);next[key]=reference(nextRoot,at(nextRoot,name));}
@@ -553,9 +557,9 @@ test('accepted baseline Web adoption retains Dashboard without replay',async t=>
 });
 
 test('accepted baseline consecutive Web adoption preserves original start proof and current binding without ancestor reads',async t=>{
-  const started=performance.now();
-  const {f}=await thirdGeneration(t,{bounded:true,adoptWeb:true,withOwnership:true}),calls=f.calls.web,pid=f.runtime.dashboard_pid;
-  await executeKrm({...f.opts,action:'rollover'});
+  const started=performance.now(),cost=profileValidation();
+  const {f}=await cost.measure('prepare:g3',()=>thirdGeneration(t,{bounded:true,adoptWeb:true,withOwnership:true,cost})),calls=f.calls.web,pid=f.runtime.dashboard_pid;
+  await cost.measure('apply:g3',()=>executeKrm({...f.opts,action:'rollover',validationProfile:cost}));
   const stage=read(at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId+'/stages/web.json'));
   assert.equal(stage.actual.current_ownership.mode,'ADOPT');
   assert.notEqual(stage.actual.current_ownership.original_start.transactionId,f.opts.transactionId);
@@ -570,17 +574,20 @@ test('accepted baseline consecutive Web adoption preserves original start proof 
   }
   assert.throws(()=>assertDashboardCurrentIdentity(direct.web_ownership.value,{...expected,started_at:'2026-10-06T00:00:01Z'},f.runtime),
     /CURRENT_DASHBOARD_IDENTITY/);
-  await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
-  const fourth=await thirdGeneration(t,{bounded:true,adoptWeb:true,existing:f,generation:4});
+  await cost.measure('finalize:g3',()=>executeKrm({...f.opts,action:'finalize',...f.acceptance(),validationProfile:cost}));
+  const fourth=await cost.measure('prepare:g4',()=>thirdGeneration(t,{bounded:true,adoptWeb:true,existing:f,generation:4,cost}));
   const original=fs.readFileSync,ancestor=path.resolve(fourth.prevTx,'bundle/predecessor-objects')+path.sep;
   fs.readFileSync=function(file,...args){if(typeof file==='string'&&path.resolve(file).startsWith(ancestor))throw Error('ANCESTOR_READ_FORBIDDEN');
     return original.call(this,file,...args);};
   try {
-    assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
-    assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
-    assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
+    assert.equal((await cost.measure('apply:g4',()=>executeKrm({...f.opts,action:'rollover',validationProfile:cost}))).result,'APPLIED_AWAITING_ACCEPTANCE');
+    assert.equal((await cost.measure('health:g4',()=>executeKrm({...f.opts,action:'health',validationProfile:cost}))).result,'HEALTH_PASS');
+    assert.equal((await cost.measure('finalize:g4',()=>executeKrm({...f.opts,action:'finalize',...f.acceptance(),validationProfile:cost}))).result,'FINALIZED');
   }finally{fs.readFileSync=original;}
   assert.equal(f.calls.web,calls);assert.equal(f.runtime.dashboard_pid,pid);
+  for(const operation of ['seal:predecessor-objects:g3','seal:predecessor-objects:g4','apply:g4','health:g4','finalize:g4'])
+    assert.ok(cost.report().rows.some(r=>r.operation===operation&&r.status==='PASS'));
+  console.log('G104_COMPLETE_FIXTURE_COST='+JSON.stringify({...cost.report(),scope:'ISOLATED_PREDECESSOR_OBJECT_SEAL_AND_EXECUTOR_NOT_FULL_RELEASE_PRODUCER'}));
   console.log('G104_WEB_ADOPTION_FIXED_FIXTURE '+JSON.stringify({elapsed_ms:performance.now()-started,web_payload_replays:f.calls.web-calls,
     references:fourth.next.predecessor.history.length,production_admission:false}));
 });
