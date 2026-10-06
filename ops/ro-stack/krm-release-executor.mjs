@@ -14,7 +14,8 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
-  isG108Sql4Recovery,applyG108Sql4Recovery,isG108ServiceNativeRecovery,claimG108ServiceNativeRecovery,adoptedWebOwnershipReference } from './krm-executor-contract.mjs';
+  isG108Sql4Recovery,applyG108Sql4Recovery,isG108ServiceNativeRecovery,claimG108ServiceNativeRecovery,adoptedWebOwnershipReference,
+  isG111AssetsRecovery,claimG111AssetsRecovery } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
@@ -336,7 +337,7 @@ async function verifyCompleted(ctx,a,s,r) {
   }
   else {
     if(s==='assets' && ctx.bundle.asset_delta) {
-      verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual.adoption);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);
+      verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual.adoption,ctx.contract||historicalKrm);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);
     }
     const job=s==='web'?g108JobWebAmendment(ctx):null;
     assertFiles(ctx.root,job?phaseRows({...ctx.bundle,files:job.files},s):phaseRows(ctx.bundle,s));
@@ -1145,6 +1146,9 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         if(s==='assets'&&isG108AssetsRecovery(ctx)){
           check(action==='resume','KRM_G108_RESUME_ONLY');
           reissued=claimG108AssetsAttempt(ctx,await observe(ctx,a,s),phaseRows(ctx.bundle,s));
+        }else if(s==='assets'&&isG111AssetsRecovery(ctx)){
+          check(action==='resume','KRM_G111_RESUME_ONLY');
+          reissued=claimG111AssetsRecovery(ctx,{assets:await observe(ctx,a,s),web:actualFiles(ctx.root,phaseRows(ctx.bundle,'web'))});
         }else if(s==='sql-4'&&isG108Sql4Recovery(ctx)){
           check(action==='apply'||action==='resume','KRM_G108_SQL4_RECOVERY_ACTION');
           sql4Recovery=await applyG108Sql4Recovery(ctx,a,{intentFile:intentPath(ctx,s),
@@ -1203,7 +1207,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       } else if(s==='config')actual=await applyRolloverConfig(ctx,afterDurable);
       else if(s==='native') {if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);actual=await a.applyNative();}
       else {
-        if(s==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,s,adoption(ctx,s));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
+        if(s==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,s,adoption(ctx,s),ctx.contract||historicalKrm);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
         actual=a.applyPayload?await a.applyPayload(s):runPayload(ctx,s);
         if(s==='assets' && ctx.bundle.asset_delta)actual.adoption=adoption(ctx,s);
       }
@@ -1408,7 +1412,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   try{process.kill(claim.pid,0);}catch{throw Error('KRM_EXECUTOR_NOT_ACTIVE');}
   if(phase) {
     check(['assets','web'].includes(phase),'KRM_PAYLOAD_PHASE_INVALID');
-    if(phase==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,phase,adoption(ctx,phase));assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
+    if(phase==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,phase,adoption(ctx,phase),ctx.contract||historicalKrm);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
     if(webRecovery){
       check(phase==='web','KRM_WEB_RECOVERY_WEB_ONLY');
       const attempt=verifyWebAttempt(ctx);

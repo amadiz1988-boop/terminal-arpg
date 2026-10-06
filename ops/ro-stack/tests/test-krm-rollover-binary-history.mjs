@@ -10,7 +10,7 @@ import { at,read,hash,atomic,reference,verifyReference,verifyHistoryReference,is
   BUNDLE_V2,STATE,verifyPredecessorObjects,verifyAdoption,predecessorReferenceBase,predecessorEvidence,
   resolveEvidenceFile } from '../krm-executor-contract.mjs';
 import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
-import { HUB_FILES,inspectAppliedRolloverHistory,prepareRolloverConfig,rolloverRollback } from '../krm-rollover-admission.mjs';
+import { HUB_FILES,inspectAppliedRolloverHistory,prepareRolloverConfig,rolloverRollback,inspectRolloverAssetDelta } from '../krm-rollover-admission.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
@@ -413,7 +413,14 @@ test('v2 interrupted object sealing cannot publish a success bundle or receipt',
 
 // Third generation over a finalized object-format predecessor whose own nested
 // predecessor evidence exists only as aliases behind predecessor-objects/.
-async function thirdGeneration(t,{bounded=false,adoptWeb=false}={}) {
+// Baseline asset manifest for the fixture's two private rows (contents fixed by krm-executor-fixture).
+const assetRow=(relative_path,text)=>({relative_path,size:Buffer.byteLength(text),sha256:krmDigest(Buffer.from(text))});
+const priorAssets=()=>({assets:[assetRow('public/ro/created.png','new-image'),assetRow('public/ro/fixture.png','image-new')]});
+async function thirdGeneration(t,{bounded=false,adoptWeb=false,assetDelta=false}={}) {
+  if(assetDelta){
+    const saved=structuredClone(KRM.assets);t.after(()=>{KRM.assets=saved;});
+    KRM.assets={...KRM.assets,manifest_sha256:krmDigest(JSON.stringify(priorAssets(),null,2)+'\n')};
+  }
   const f=await flatFixture(t);
   assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
   await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
@@ -435,10 +442,28 @@ async function thirdGeneration(t,{bounded=false,adoptWeb=false}={}) {
     if(!next.sql.includes(row))row.preimage_sha256=hash(at(f.root,row.path));
     f.put(nextRoot,row.source,fs.readFileSync(at(prevTx,'bundle/'+row.source)));
   }
+  let added=null;
+  if(assetDelta){
+    added={path:'public/ro/added.png',source:'payload/public/ro/added.png',source_class:'PRIVATE_ASSET_RELEASE',
+      sha256:f.put(nextRoot,'payload/public/ro/added.png','added-image'),preimage_sha256:null};
+    next.files.push(added);
+    KRM.assets.additional_paths=[...KRM.assets.additional_paths,assetRow(added.path,'added-image')];
+  }
   m.candidate_root=source;m.files=next.files.map(r=>({path:r.path,relative_path:r.path,source_class:r.source_class,
     sha256:r.sha256,candidate_sha256:r.sha256,size:fs.statSync(at(nextRoot,r.source)).size,
-    production_preimage:'PRESENT',production_preimage_sha256:r.preimage_sha256}));
-  m.total_payload_bytes=m.files.reduce((n,r)=>n+r.size,0);m.manifest_digest=manifestDigest(m);
+    ...(r.preimage_sha256===null?{production_preimage:'ABSENT'}:{production_preimage:'PRESENT',production_preimage_sha256:r.preimage_sha256})}));
+  if(assetDelta){
+    const prior=priorAssets(),candidate={assets:[...prior.assets,assetRow(added.path,'added-image')]
+      .sort((a,b)=>a.relative_path<b.relative_path?-1:1)};
+    f.put(nextRoot,'assets/previous-manifest.json',JSON.stringify(prior,null,2)+'\n');
+    f.put(nextRoot,'assets/candidate-manifest.json',JSON.stringify(candidate,null,2)+'\n');
+    next.asset_component={previous:reference(nextRoot,at(nextRoot,'assets/previous-manifest.json')),
+      candidate:reference(nextRoot,at(nextRoot,'assets/candidate-manifest.json'))};
+    KRM.assets.manifest_sha256=next.asset_component.candidate.sha256.toLowerCase();m.asset_manifest_sha256=KRM.assets.manifest_sha256;
+    KRM.rollover={...KRM.rollover,asset_additions:[added.path]};
+    next.asset_delta=inspectRolloverAssetDelta(previous.files,next.files,KRM);
+  }
+  m.file_count=m.files.length;m.total_payload_bytes=m.files.reduce((n,r)=>n+r.size,0);m.manifest_digest=manifestDigest(m);
   const config=prepareRolloverConfig(f.root,source,m,{bundle:previous});
   next.config=config.rows;next.config_mode='ADOPT';next.config_identity_sha256=krmDigest(JSON.stringify(config.rows));
   for(const p of config.payloads)f.put(nextRoot,p.source,p.bytes);
@@ -455,7 +480,9 @@ async function thirdGeneration(t,{bounded=false,adoptWeb=false}={}) {
     atomic(at(nextRoot,name),value);next[key]=reference(nextRoot,at(nextRoot,name));}
   next.baseline_sha256=next.baseline.sha256;
   const proof=read(at(prevTx,'bundle/'+previous.preflight.path));
-  atomic(at(nextRoot,'preflight.json'),{...proof,...(adoptWeb?{web_adoption:{pass:true,mode:'ADOPT',replay:false}}:{}),predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback});
+  atomic(at(nextRoot,'preflight.json'),{...proof,...(adoptWeb?{web_adoption:{pass:true,mode:'ADOPT',replay:false}}:{}),
+    ...(assetDelta?{asset_delta:next.asset_delta,asset_component:next.asset_component}:{}),
+    predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback});
   next.preflight=reference(nextRoot,at(nextRoot,'preflight.json'));
   Object.assign(f.opts,{transactionId:'isolated-third-generation',bundleFile:at(nextRoot,'bundle.json')});
   atomic(f.opts.bundleFile,next);f.opts.bundleSha256=hash(f.opts.bundleFile);
@@ -525,6 +552,23 @@ test('accepted baseline ignores unavailable audit objects and unrelated history 
   try{fs.appendFileSync(livePath,'!');await assert.rejects(executeKrm({...f.opts,action:'rollover'}),/CHANGED|DRIFT|MISMATCH/);
     assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
   }finally{fs.writeFileSync(livePath,liveBytes);}
+});
+
+test('accepted baseline with asset_delta adopts prior assets, adds only the new row and finalizes',async t=>{
+  const {f,next,prevTx}=await thirdGeneration(t,{bounded:true,assetDelta:true});
+  assert.deepEqual(next.asset_delta.added.map(r=>r.path),['public/ro/added.png']);
+  assert.equal(next.asset_delta.adopted.length,2);
+  // The adoption proof binds the accepted baseline; a contract without that
+  // closure (the historical executor default) must reject it.
+  const j=read(at(prevTx,'journal.json')),actual={reused_from:{transaction_id:j.transaction_id,bundle_sha256:j.bundle_sha256,receipt:j.stages.assets}};
+  const base=path.dirname(f.opts.bundleFile);
+  verifyAdoption(next,base,'assets',actual,KRM);
+  assert.throws(()=>verifyAdoption(next,base,'assets',actual,{...KRM,rollover:{...KRM.rollover,evidence_closure:null}}),/KRM_ACCEPTED_BASELINE_NOT_BOUND/);
+  assert.equal(fs.existsSync(at(f.root,'public/ro/added.png')),false);
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  assert.equal(hash(at(f.root,'public/ro/added.png')),hash(at(base,'payload/public/ro/added.png')));
+  assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
+  assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
 });
 
 test('accepted baseline Web adoption retains Dashboard without replay',async t=>{

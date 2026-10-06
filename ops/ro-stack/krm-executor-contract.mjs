@@ -1378,6 +1378,50 @@ export function claimG108ServiceNativeRecovery(ctx,observed,{pins=G108_SERVICE_N
     first_failure:'KRM_NATIVE_GATE_TIMEOUT before lifecycle',claimed_at:now(),pid:process.pid,automatic_retry:false});
   return reference(ctx.root,claim);
 }
+// PC_G111_ASSETS_ONE_SHOT_REISSUE_20261007: the first G111 assets attempt wrote
+// its intent, then stopped in the pre-payload adoption check
+// (KRM_ACCEPTED_BASELINE_NOT_BOUND, executor omitted the release contract).
+// One reissue only, after proving no assets/web byte or completion evidence
+// moved since the intent; a durable claim forbids any further attempt.
+export const G111_ASSETS_RECOVERY=Object.freeze({
+  authorization_id:'PC_G111_ASSETS_ONE_SHOT_REISSUE_20261007',
+  transaction_id:'G111_RAINBOW_WORLD_MAP_20261007_b0a7938',owner_task_id:'G8L-111',
+  lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:20,
+  bundle_sha256:'5C6909780CCDD242E1A3EBAE15B5B14A719B2517A9208E737E322768F092D2E2',
+  journal_sha256:'56DA638536CF3B69EFE6F3AF199B63FD3EBFA9AE114CECCB095863080E40AB0E',journal_revision:8,
+  completed:Object.freeze(['sql-0','sql-1','sql-2','sql-3','sql-4','config','native']),
+  intent_sha256:'6399072A0983F4AB2B9B5EECD1CCA07C0F3679D1FF0C040E3056872C55877C14',
+  failure:Object.freeze({path:'failures/2026-10-06T22-41-10.858Z-a141b24e-44ed-43ce-b0cb-a3ba569439cb.json',
+    sha256:'FD2341E67DFA033FD43EEA098D32499DAF4001167C3A2286BF4F9B530159E46D',error:'KRM_ACCEPTED_BASELINE_NOT_BOUND'}),
+  claim_path:'recovery/g111-assets-one-shot-claim.json'
+});
+export const isG111AssetsRecovery=(ctx,p=G111_ASSETS_RECOVERY)=>ctx.transactionId===p.transaction_id;
+export function claimG111AssetsRecovery(ctx,observed,{pins=G111_ASSETS_RECOVERY}={}) {
+  const p=pins,claim=at(ctx.txRoot,p.claim_path),journalFile=at(ctx.txRoot,'journal.json'),intentFile=at(ctx.txRoot,'stages/assets.intent.json');
+  check(!fs.existsSync(claim),'KRM_G111_ASSETS_RECOVERY_CONSUMED');
+  const j=read(journalFile),intent=read(intentFile),failed=read(at(ctx.txRoot,p.failure.path));
+  check(ctx.transactionId===p.transaction_id&&ctx.lease?.lease_id===p.lease_id&&ctx.lease?.fencing_generation===p.fencing_generation&&
+    ctx.lease?.owner_task_id===p.owner_task_id&&sameHash(ctx.bundleHash,p.bundle_sha256)&&
+    sameHash(hash(journalFile),p.journal_sha256)&&sameHash(hash(intentFile),p.intent_sha256)&&
+    sameHash(hash(at(ctx.txRoot,p.failure.path)),p.failure.sha256)&&j.status==='READY'&&j.revision===p.journal_revision&&
+    JSON.stringify(Object.keys(j.stages||{}))===JSON.stringify(p.completed)&&intent.stage==='assets'&&
+    intent.transaction_id===p.transaction_id&&sameHash(intent.bundle_sha256,p.bundle_sha256)&&
+    failed.stage==='assets'&&failed.result==='STOP_RECOVER'&&failed.error===p.failure.error&&
+    failed.transaction_id===p.transaction_id&&failed.lease_id===p.lease_id,'KRM_G111_ASSETS_RECOVERY_BINDING');
+  check(!['stages/assets.json','stages/web.intent.json','stages/web.json','payload/assets','payload/web','abort/intent.json']
+    .some(f=>fs.existsSync(at(ctx.txRoot,f))),'KRM_G111_ASSETS_REPLAY_FORBIDDEN');
+  const unchanged=(seen,rows)=>Array.isArray(seen)&&seen.length===rows.length&&rows.every((r,i)=>seen[i]?.path===r.path&&
+    (r.preimage_sha256===null?seen[i].sha256===null:sameHash(seen[i].sha256,r.preimage_sha256)));
+  check(unchanged(observed?.assets?.files,phaseRows(ctx.bundle,'assets'))&&unchanged(observed?.web,phaseRows(ctx.bundle,'web'))&&
+    equal(observed.assets.files,intent.expected?.files),'KRM_G111_ASSETS_PREIMAGE_CHANGED');
+  const was=intent.expected?.runtime,now_=observed.assets.runtime;
+  check(was&&now_&&now_.dashboard_pid===was.dashboard_pid&&equal(now_.pids,was.pids),'KRM_G111_ASSETS_RUNTIME_CHANGED');
+  ctx.assertOwned();
+  writeNew(claim,{schema_version:'krm-g111-assets-one-shot-claim-v1',authorization:p,observed:{assets:observed.assets.files,
+    web_rows:observed.web.length,runtime:{pids:now_.pids,dashboard_pid:now_.dashboard_pid}},
+    claimed_at:now(),pid:process.pid,automatic_retry:false});
+  return intent;
+}
 export const G108_SERVICE_VISUAL_DEFERRAL=Object.freeze({
   authorization_id:'PC_G108_SERVICE_VISUAL_DEFERRED_SLEEP_20261007',
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',
