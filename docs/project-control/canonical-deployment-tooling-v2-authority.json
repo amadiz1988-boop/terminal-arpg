@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "857ed13c25d577f563d95be183fab73cf567f048",
+  "tooling_sha": "cf67ee7f38650b7ad225319af54ad7699be45355",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -323,7 +323,22 @@
         }
       },
       "predecessor": "G108_SERVICE_INDEX_20261006_bfd4c1a",
-      "workline_id": "G8L-111"
+      "workline_id": "G8L-111",
+      "executor_continuation": {
+        "schema_version": "g111-assets-executor-continuation-v1",
+        "original": {
+          "transaction_id": "G111_RAINBOW_WORLD_MAP_20261007_b0a7938",
+          "owner": "G8L-111",
+          "producer": "857ed13c25d577f563d95be183fab73cf567f048",
+          "producer_fingerprint": "D1344471E36D9C8428DA9D6EB0CB293E120CD6E575ABCC1C7D46466E97EB8A75",
+          "bundle_sha256": "5C6909780CCDD242E1A3EBAE15B5B14A719B2517A9208E737E322768F092D2E2",
+          "release_digest": "90F1B52BC88B129562C90B960AE3CBA8A2B5B7909855BC0905CF1F37CF1B015F",
+          "release_sha256": "98038201A515289F99BA89AE7B5EBF4D57B62B6760D123A219937BA44ACBFE86",
+          "handoff_sha256": "22EBA5FEF9921D9A607021B83A0A7F15D527AB08A960ACF425A48C88EB8CDBFE"
+        },
+        "executor_sha": "cf67ee7f38650b7ad225319af54ad7699be45355",
+        "fingerprint": "CDDC65BE8C70F2FDCA62A8E59EF0851F1EDA4CF50AB61ED3FA718A5F0D3660F4"
+      }
     }
   },
   "workline": "G8L-96",
