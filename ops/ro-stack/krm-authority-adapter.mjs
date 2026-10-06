@@ -202,6 +202,12 @@ function sqlTransport(root,KRM=historicalKrm) {
       "AND s.control_owner='SERVER_AGENT' AND s.ownership_state='SERVER_AGENT');"),true).trim();
     need(uncovered==='0','KRM_G108_SAVE_UNCOVERED_ONLINE_PLAYER');
     return rows;
+  },activeDdl:async()=>{
+    // Visible threads of the deployment DB account only (no PROCESS grant).
+    const out=run(Buffer.from("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID<>CONNECTION_ID() AND "+
+      "(COALESCE(STATE,'') LIKE '%metadata lock%' OR COALESCE(STATE,'') LIKE '%table lock%' OR "+
+      "UPPER(TRIM(COALESCE(INFO,''))) REGEXP '^(ALTER|CREATE|DROP|RENAME|TRUNCATE|OPTIMIZE|LOCK)[[:space:]]');"),true).trim();
+    need(/^[0-9]+$/.test(out),'KRM_SQL_READBACK_INVALID');return Number(out);
   },apply:async bytes=>{run(bytes,false);}};
 }
 
@@ -320,6 +326,10 @@ async function factory(input,injection) {
     need(inside(txRoot,bundleRoot),'KRM_TRANSACTION_PATH_INVALID');
   };
   const snapshot=async()=>{readOwned();const s=await runtime('snapshot');readOwned();return s;};
+  const activeDdl=async()=>{
+    readOwned();need(typeof sql.activeDdl==='function','KRM_SQL_ACTIVE_DDL_PROBE_UNAVAILABLE');
+    const n=await sql.activeDdl();readOwned();need(Number.isSafeInteger(n)&&n>=0,'KRM_SQL_READBACK_INVALID');return n;
+  };
   const inspectSql=async index=>{
     need(Number.isInteger(index) && index>=0 && index<bundle.sql.length,'KRM_SQL_INDEX_INVALID');
     readOwned();const rows=await sql.read();readOwned();
@@ -508,7 +518,7 @@ async function factory(input,injection) {
     nativeHealthy(after,root);owned();checkNativeBytes('sha256');
     return after;
   };
-  return {snapshot,inspectSql,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime,hubStopAndSave,hubStart};
+  return {snapshot,inspectSql,activeDdl,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime,hubStopAndSave,hubStart};
 }
 
 // Admission uses the same complete schema classifier as execution. This

@@ -1287,6 +1287,45 @@ export const G108_VISUAL_DEFERRAL=Object.freeze({
   release:{web_sha:'981ad8061d1fbc8e315c743652ebfc16a24ef4fb',native_sha:'0695955e2f1f532ab45dbf4f153fdebea13e436f',asset_sha:'0014a0b2bccf72bfe2d66a2d1bd44d5dbc2907a6'},
   status:'PENDING_MORNING_REVIEW',disposition:'NON_BLOCKING_BY_EXPLICIT_USER_DIRECTION'
 });
+// PC_G108_SQL4_ONE_SHOT_DIAGNOSTIC_RECOVERY_20261007: the original SQL4 failure
+// lost its client diagnostic. Allow exactly one bounded reissue of the same
+// sealed SQL under the same transaction; a durable claim forbids any retry.
+export const G108_SQL4_RECOVERY=Object.freeze({
+  authorization_id:'PC_G108_SQL4_ONE_SHOT_DIAGNOSTIC_RECOVERY_20261007',
+  transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:19,
+  bundle_sha256:'5950449BE2C79E5DC3E03A04FFA5A375563EFC5BEA294F05F46B08CE7B670CC0',
+  stage:'sql-4',sql_index:4,sql_sha256:'AC6A748125246F70CD88AE985021A66C93D59B3DA4E4FE0C9AE9364431FECE31',
+  intent_sha256:'FF1ED895E31863AE81A1EF773B19BA6D01E0B3D2BC4F2BD8E9CE7C73989852EE',
+  journal_sha256:'E965AFB6900BE95C89AD5FB16D3908E21C85BB706E8AC104B4E8C2769272CE52',journal_revision:5,
+  failure:Object.freeze({path:'failures/2026-10-06T17-52-57.013Z-885faf28-db81-44a8-91da-d3786930aff0.json',
+    sha256:'2435F5762CA2BFBF48C09FE18E7B4AFA67B03991ACB42CB1FF737D7116C61497'}),
+  claim_path:'recovery/g108-sql4-one-shot-claim.json'
+});
+export const isG108Sql4Recovery=(ctx,p=G108_SQL4_RECOVERY)=>ctx.transactionId===p.transaction_id;
+export async function applyG108Sql4Recovery(ctx,a,{intentFile,beforeApply=async()=>{},pins=G108_SQL4_RECOVERY}={}) {
+  const p=pins,claim=at(ctx.txRoot,p.claim_path),journalFile=at(ctx.txRoot,'journal.json');
+  check(!fs.existsSync(claim),'KRM_G108_SQL4_RECOVERY_CONSUMED');
+  const row=ctx.bundle?.sql?.[p.sql_index],j=read(journalFile),intent=read(intentFile),failed=read(at(ctx.txRoot,p.failure.path));
+  check(ctx.transactionId===p.transaction_id&&ctx.lease?.lease_id===p.lease_id&&ctx.lease?.fencing_generation===p.fencing_generation&&
+    sameHash(ctx.bundleHash,p.bundle_sha256)&&sameHash(row?.sha256,p.sql_sha256)&&sameHash(hash(at(ctx.bundleRoot,row.source)),p.sql_sha256)&&
+    sameHash(hash(intentFile),p.intent_sha256)&&sameHash(hash(journalFile),p.journal_sha256)&&
+    sameHash(hash(at(ctx.txRoot,p.failure.path)),p.failure.sha256)&&
+    j.status==='READY'&&j.revision===p.journal_revision&&!j.stages?.[p.stage]&&
+    intent.stage===p.stage&&intent.transaction_id===p.transaction_id&&sameHash(intent.bundle_sha256,p.bundle_sha256)&&
+    intent.expected?.state==='BEFORE'&&failed.stage===p.stage&&failed.transaction_id===p.transaction_id&&
+    failed.lease_id===p.lease_id&&failed.error==='KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED',
+    'KRM_G108_SQL4_RECOVERY_BINDING');
+  check(!fs.existsSync(at(ctx.txRoot,'authority/'+p.stage+'.json'))&&!fs.existsSync(at(ctx.txRoot,'stages/'+p.stage+'.json')),
+    'KRM_G108_SQL4_RECOVERY_COMPLETION_EXISTS');
+  const before=await a.inspectSql(p.sql_index);check(before.state==='BEFORE','KRM_G108_SQL4_RECOVERY_NOT_BEFORE');
+  const activeDdl=await a.activeDdl();check(activeDdl===0,'KRM_G108_SQL4_RECOVERY_ACTIVE_DDL');
+  await beforeApply();ctx.assertOwned();
+  writeNew(claim,{schema_version:'krm-g108-sql4-one-shot-claim-v1',authorization:p,before,active_ddl:activeDdl,
+    active_ddl_visibility:'DEPLOYMENT_DB_ACCOUNT_THREADS',claimed_at:now(),pid:process.pid,automatic_retry:false});
+  const applied=await a.applySql(p.sql_index),after=await a.inspectSql(p.sql_index);
+  check(after.state==='AFTER','KRM_G108_SQL4_RECOVERY_READBACK');
+  return {before,applied,after,claim:reference(ctx.root,claim)};
+}
 export const G108_SERVICE_VISUAL_DEFERRAL=Object.freeze({
   authorization_id:'PC_G108_SERVICE_VISUAL_DEFERRED_SLEEP_20261007',
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',

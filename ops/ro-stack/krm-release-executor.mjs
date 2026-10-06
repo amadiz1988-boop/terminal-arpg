@@ -13,7 +13,8 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
   predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
-  G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle } from './krm-executor-contract.mjs';
+  G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
+  isG108Sql4Recovery,applyG108Sql4Recovery } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
@@ -1120,7 +1121,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         if(afterDurable)await afterDurable('stage:'+s,ctx);
         continue;
       }
-      let reissued=null;
+      let reissued=null,sql4Recovery=null;
       if(exists(intentPath(ctx,s))) {
         // A durable child completion is sufficient to reconcile a crashed
         // parent without calling the mutation entry again.
@@ -1144,6 +1145,11 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         if(s==='assets'&&isG108AssetsRecovery(ctx)){
           check(action==='resume','KRM_G108_RESUME_ONLY');
           reissued=claimG108AssetsAttempt(ctx,await observe(ctx,a,s),phaseRows(ctx.bundle,s));
+        }else if(s==='sql-4'&&isG108Sql4Recovery(ctx)){
+          check(action==='apply'||action==='resume','KRM_G108_SQL4_RECOVERY_ACTION');
+          sql4Recovery=await applyG108Sql4Recovery(ctx,a,{intentFile:intentPath(ctx,s),
+            beforeApply:async()=>{assertRuntime(await a.snapshot());verifyRollback(ctx);}});
+          reissued={expected:sql4Recovery.before};
         }else{
         if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx)||isG108Recovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
         // G8L-86: reissue only when the durable intent proves nothing started.
@@ -1184,8 +1190,9 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       if(afterDurable)await afterDurable('intent:'+s,ctx);
       ctx.assertOwned();let actual;
       if(s.startsWith('sql-')) {
-        const applied=await a.applySql(Number(s.slice(4)));actual=await a.inspectSql(Number(s.slice(4)));
+        const applied=sql4Recovery?sql4Recovery.applied:await a.applySql(Number(s.slice(4)));actual=await a.inspectSql(Number(s.slice(4)));
         actual={...actual,before:expected,rollback:KRM.rollback.sql,automatic_destructive_sql:false,
+          ...(sql4Recovery?{one_shot_recovery:sql4Recovery.claim}:{}),
           ...(Number(s.slice(4))>=3?{additive_sql_retention:krmAdditiveSqlRetention(ctx.contract||historicalKrm,Number(s.slice(4)))}:{}),
           ...(applied?.sha256?{path:applied.path,sha256:applied.sha256}:{})};
         check(actual.state==='AFTER','KRM_SQL_POSTCONDITION_FAILED');
