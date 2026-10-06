@@ -36,10 +36,12 @@ export function cardAlchemistStage(scene) {
   const mixBgm = () => music.setLevel(scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
   // Map a point of the cover-fitted film to scene pixels.
+  // Uses the video's own box, so the phone film strip and the desktop full-scene film both map correctly.
   const filmPoint = ([fx, fy]) => {
-    const sw = scene.clientWidth, sh = scene.clientHeight, s = Math.max(sw / 1280, sh / 720);
+    const vb = video.getBoundingClientRect(), sb = scene.getBoundingClientRect();
+    const sw = vb.width || scene.clientWidth, sh = vb.height || scene.clientHeight, s = Math.max(sw / 1280, sh / 720);
     const dw = 1280 * s, dh = 720 * s, [px, py] = (getComputedStyle(video).objectPosition || '50% 50%').split(' ').map(v => parseFloat(v) / 100);
-    return [(sw - dw) * (isNaN(px) ? .5 : px) + fx * dw, (sh - dh) * (isNaN(py) ? .5 : py) + fy * dh];
+    return [vb.left - sb.left + (sw - dw) * (isNaN(px) ? .5 : px) + fx * dw, vb.top - sb.top + (sh - dh) * (isNaN(py) ? .5 : py) + fy * dh];
   };
   // A line bursts from his mouth, swells toward the player's face and blows past the camera.
   const fly = (text, index, total, from) => {
@@ -108,4 +110,3 @@ export function cardAlchemistStage(scene) {
     music.dispose();
   }};
 }
-

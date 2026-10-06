@@ -88,14 +88,29 @@
 }
 #game .card-alchemist-scene .card-synthesis-name { color: #17222f; font-weight: 600; }
 #game .card-alchemist-scene .card-synthesis-qty { color: #2a3a4c; font-weight: 600; }
-/* Window on the left, the duelist framed on the right. */
+/* Desktop (Kafra layout): window on the left sized to its content, the duelist framed on the right. */
 @media (min-width: 521px) {
-  .card-alchemist-scene .town-service-window.card-synthesis-window { left: 12px; transform: none; width: var(--alchemist-window-w); }
+  .card-alchemist-scene .town-service-window.card-synthesis-window {
+    left: 12px; transform: none; width: var(--alchemist-window-w); height: auto; max-height: calc(100% - 24px);
+  }
   .card-alchemist-film { object-position: 80% 20%; }
 }
-/* Phone: the duelist and his rant across the top, the window below. */
+/* Phone (Kafra layout): film strip on top, the window directly below at its natural height, and a
+   blurred still of the same film behind the glass; the service area grows to fit, so nothing is left blank. */
 @media (max-width: 520px) {
-  .card-alchemist-film { object-position: 74% 0; }
-  .card-alchemist-scene .town-service-window.card-synthesis-window { top: 200px; height: calc(100% - 212px); }
+  .service-entry-host:has(.card-alchemist-scene) { height: auto; min-height: 0; overflow: visible; }
+  .service-entry-host:has(.card-alchemist-scene) .town-service-surface { position: relative; inset: auto; height: auto; overflow: hidden; }
+  .card-alchemist-scene.town-service-scene {
+    position: relative; height: auto; padding-bottom: 8px;
+    background: linear-gradient(rgb(27 12 45 / 35%), rgb(27 12 45 / 55%)),
+      url('/assets/ui-themes/card-alchemist/wuteng-poster.jpg') 70% 30% / cover no-repeat !important;
+  }
+  .card-alchemist-film { position: relative; inset: auto; display: block; height: 240px; object-position: 74% 18%; }
+  .card-alchemist-scene .town-service-window.card-synthesis-window {
+    position: relative; top: auto; left: auto; bottom: auto; transform: none; width: calc(100% - 16px); margin: -20px 8px 0;
+    height: auto; max-height: none;
+  }
+  .card-alchemist-scene .card-synthesis-holdings { max-height: 46vh; }
+  .card-alchemist-scene > .service-audio { top: 72px; right: 8px; }
+  .card-alchemist-banner { top: 8px; right: 8px; }
 }
-
