@@ -3,8 +3,11 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
-import {bytesHash,dataHash,fixedExecutorIdentity,same} from './krm-release-data.mjs';
-import {AUTHORITY_PATH,AUTHORITY_REF,REPOSITORY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
+import {bytesHash,dataHash,fixedExecutorIdentity,same,safePath} from './krm-release-data.mjs';
+import {AUTHORITY_PATH,AUTHORITY_REF,REPOSITORY,canonicalLiveAuthority,evaluateRunnerReuseCandidate,consumeIsolatedRunnerReuseCandidate} from './krm-v2-authority.mjs';
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
+import {KRM} from './krm-release-identity.mjs';
+import {pathToFileURL} from 'node:url';
 import {G108_PINS,G108_REPRESENTATION,G108_CLOSURE,G108_CLOSURE_REPRESENTATION,G108_HUB_REPRESENTATION} from './krm-successor16-recovery.mjs';
 import {G108_HUB_CORRECTION,G108_JOB_WEB} from './krm-executor-contract.mjs';
 import {materializationIdentity} from './krm-accelerator-evidence.mjs';
@@ -13,6 +16,69 @@ const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const hash=p=>bytesHash(fs.readFileSync(p));
 const require=createRequire(import.meta.url);
 export const DEFAULT_RUNNER_ROOT='C:/Users/Administrator/.local/ghost-island-deployment-runs';
+// Offline fixture execution only. This path never calls canonicalLiveAuthority,
+// prepares a session claim, or dispatches a Production operation.
+function isolatedReuseBinding(input,sourceRoot){
+  check(input.mode==='ISOLATED_CANDIDATE','RUNNER_REUSE_ISOLATED_ONLY');
+  legacyIsolatedOnly(sourceRoot);legacyIsolatedOnly(input.root);legacyIsolatedOnly(path.dirname(input.bundleFile));
+  const b=input.authority?.release_admissions?.[input.release?.release_id]?.runner_reuse_candidate?.execution_binding;
+  check(b?.schema_version==='krm-runner-offline-execution-v1'&&b.authority_kind==='OFFLINE_FIXTURE_ONLY'&&
+    b.action==='inspect'&&input.action==='inspect','RUNNER_REUSE_EXECUTION_BINDING');
+  check(path.isAbsolute(b.node_path||'')&&hash(b.node_path)===b.node_sha256,'RUNNER_REUSE_RUNTIME_CHANGED');
+  check(dataHash(input.fixtureContract)===b.fixture_contract_sha256,'RUNNER_REUSE_FIXTURE_CONTRACT_CHANGED');
+  check(b.policy_input?.path==='docs/project-control/ci824-krm-release-contract.json','RUNNER_REUSE_POLICY_BINDING');
+  const policy=path.resolve(sourceRoot,safePath(b.policy_input.path));safeOutput(policy);
+  check(hash(policy)===b.policy_input.sha256,'RUNNER_REUSE_POLICY_CHANGED');
+  check(Array.isArray(input.afterGraphBytes)&&input.afterGraphBytes.length>0,'RUNNER_REUSE_SOURCE_GRAPH');
+  for(const row of input.afterGraphBytes){
+    const file=path.resolve(sourceRoot,safePath(row.path));safeOutput(file);
+    check(hash(file)===bytesHash(row.bytes),'RUNNER_REUSE_SOURCE_CHANGED');
+  }
+  const rows=input.afterGraphBytes.map(r=>({path:r.path,sha256:bytesHash(r.bytes)})).sort((a,b)=>a.path.localeCompare(b.path));
+  check(dataHash(rows)===input.release.executor.sha256,'RUNNER_REUSE_SOURCE_FINGERPRINT');
+  return b;
+}
+export function inspectIsolatedRunnerReuseCandidate({input,sourceRoot}){
+  const binding=isolatedReuseBinding(input,sourceRoot);
+  check(path.resolve(process.execPath)===path.resolve(binding.node_path),'RUNNER_REUSE_RUNTIME_PATH');
+  // rolloverFixture legally supplies its in-memory contract to this independent
+  // test process. It cannot alter any live authority or sealed bundle bytes.
+  const saved=KRM.rollover;
+  try{KRM.rollover=structuredClone(input.fixtureContract.rollover);
+    const verified=consumeIsolatedRunnerReuseCandidate(input);
+    return {schema_version:'krm-runner-isolated-inspection-v1',bundle_sha256:input.bundleHash,
+    release_digest:input.release.digest,bundle_verified:verified.bundle_verified,
+    payload_count:input.release.inventory.length,
+    inventory_paths:input.release.inventory.map(r=>r.path).sort(),
+    mutation_performed:false,production_admission:false,production_touched:false};
+  }finally{KRM.rollover=saved;}
+}
+export function executeIsolatedRunnerReuseCandidate({input,sourceRoot}){
+  const binding=isolatedReuseBinding(input,sourceRoot),runner='ops/ro-stack/krm-session-runner.mjs';
+  evaluateRunnerReuseCandidate(input); // Reject an unadmitted source before importing it in the child.
+  const driver=`import fs from 'node:fs';
+    const request=JSON.parse(fs.readFileSync(0,'utf8'));
+    for(const key of ['producerReleaseBytes','evidenceBytes'])request.input[key]=Buffer.from(request.input[key].data);
+    for(const key of ['beforeGraphBytes','afterGraphBytes'])for(const row of request.input[key])row.bytes=Buffer.from(row.bytes.data);
+    try{const m=await import(${JSON.stringify(pathToFileURL(path.join(sourceRoot,runner)).href)});
+      const inspection=m.inspectIsolatedRunnerReuseCandidate(request);
+      const {bytesHash}=await import(${JSON.stringify(pathToFileURL(path.join(sourceRoot,'ops/ro-stack/krm-release-data.mjs')).href)});
+      console.log(JSON.stringify({inspection,child_pid:process.pid,node_sha256:bytesHash(fs.readFileSync(process.execPath)),
+        runner_sha256:bytesHash(fs.readFileSync(${JSON.stringify(path.join(sourceRoot,runner))})),
+        source_sha:request.input.release.cutover.executor_exact_sha,fingerprint:request.input.release.executor.sha256}));
+    }catch(e){console.error(e.message);process.exitCode=1;}`;
+  const child=execFileSync(binding.node_path,['--input-type=module','-e',driver],{
+    cwd:sourceRoot,input:JSON.stringify({input,sourceRoot}),encoding:'utf8',windowsHide:true,
+    env:{...process.env,NODE_OPTIONS:'',NODE_PATH:''},
+    timeout:15000,maxBuffer:8*1024*1024,stdio:['pipe','pipe','pipe']});
+  const observed=JSON.parse(child);
+  check(Number.isInteger(observed.child_pid)&&observed.child_pid>0&&observed.child_pid!==process.pid&&
+    observed.node_sha256===binding.node_sha256&&observed.source_sha===input.release.cutover.executor_exact_sha&&
+    observed.fingerprint===input.release.executor.sha256&&observed.runner_sha256===hash(path.join(sourceRoot,runner)),
+    'RUNNER_REUSE_EXECUTION_IDENTITY');
+  check(same(observed.inspection,binding.expected_inspection),'RUNNER_REUSE_ACTUAL_RESULT_CHANGED');
+  return {...observed,authority_kind:'OFFLINE_FIXTURE_ONLY',production_admission:false,production_touched:false};
+}
 export function discoverSessionRuns(outputRoot=DEFAULT_RUNNER_ROOT){
   safeOutput(outputRoot);if(!fs.existsSync(outputRoot))return [];
   const claims=fs.readdirSync(outputRoot).filter(p=>/^execution-[A-F0-9]{64}\.json$/.test(p));check(claims.length<=256,'RUNNER_INDEX_BOUND');

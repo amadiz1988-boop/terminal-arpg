@@ -73,6 +73,18 @@ SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包�
 - 負例涵蓋：無明確候選binding、舊／新來源錯誤、FP不符、release bytes／graph bytes／相容資料竄改、缺列／重複列、額外非runner變更、產品inventory／cutover變更、未授action、未指定隔離模式、fixture外路徑及payload竄改。正式預設assertBundleRelease與任意外來Symbol仍拒絕舊producer／新FP差異。沒有改canonical authority或讓108重跑。
 - 已知正式接縫：verifyBundle 非 testMode 另驗 sealed tooling.git_sha 與 executor_tooling bytes；executeKrm 正式入口尚未使用候選授權。隔離 producer-consumer PASS 不代表上述正式入口已准入，也不取得 lease 或執行新 runner。正式採用由 PC 依實際操作處理，當前 G108 不等待。
 
+### Changed-runner 真實隔離執行驗收範圍（2026-10-07）
+
+- 延續既有候選，補「實際新 runner 執行」缺口：在合法 temporary source closure 執行 Node child，透過既有 test_mode inspect consumer 讀取同一舊 bundle。明確的小幅輸出行為差異須由實際 runner 程式產生，不能只填相容 PASS 聲明。
+- 驗收界線：核對 child 執行身分、來源／runtime／輸入／結果綁定與預期輸出，原 bundle／STATE 不變，沒有重封存；錯來源、缺 binding 或錯結果不得標成功。只複製必要 tooling closure，不搬 runtime、不啟動另一套遊戲服務。
+- 正式 Production 准入、canonical authority 與G108不變；既有時效性lease／前像／玩家驗收不可用此fixture替代。完成實際隔離結果後集中交付，不因仍缺正式採用而自行擴張安全契約。
+
+- 已實作：既有 runner module 新增隔離 child inspect 接縫，父程序先驗明確candidate/source，再啟動綁定Node；child實際載入該runner、呼叫原consume／verifyBundle，父程序核對child PID、Node／runner hash與結果。fixture contract只暫時套用KRM.rollover並finally恢復；補齊原模組必要的ci824-krm-release-contract.json動態輸入並綁hash。
+- 真實行為：同一份runner函式的inventory摘要由升序改為降序，兩個child PID 25368／29688均回傳原bundle的8個payload與預期降序paths；這是實際執行結果，非靜態PASS聲明。57檔工具graph與一份policy僅materialize一次；未複製runtime。
+- 最新驗收：原intake 26 PASS＋actual execution 12 PASS，共38 PASS。涵蓋缺執行binding、Node bytes pin、錯source tuple、錯預期結果、fixture contract變動、未授action、Production/default模式、runner實體竄改及原payload竄改拒絕。原bundle／STATE hash保持相同，追加seal=0。
+- 成本：兩次實際child執行815.2032／771.7164ms；10個預期失敗合計1804.5867ms；原fixture metadata-only reseal 1.7424ms，單次tooling graph＋policy準備35.1339ms。metadata rewrite只涵蓋小fixture JSON，不能當完整producer封存基準；保留原驗證，這裡證明免重封存的可執行路徑，Production加速仍NOT_MEASURED。
+- 證據：G104 evidence 的 runner-actual-execution-test-20261007.txt、runner-actual-execution-capacity-20261007.json；入口 `node --test ops/ro-stack/tests/test-krm-runner-reuse-candidate.mjs`。SHA f...是OFFLINE_AUTHORITY_TUPLE_NOT_PUBLISHED_GIT_PROOF，實際執行來源由materialized graph FP、runner及Node bytes核對。正式scheduler／canonical authority／Production執行未接此候選，沿用先前正式採用邊界。
+
 查閱日期：2026-10-02，Asia/Taipei。
 PC_RESUME_AUTH：ef4710a1-53e9-472f-adac-9c6539fb64a4。
 G95_FINAL_ACK：167e07da-7064-4110-8b68-adc045a13a9e。

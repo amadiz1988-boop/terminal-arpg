@@ -1,3 +1,10 @@
+## 2026-10-07 G104 新runner真實隔離執行
+
+- 接續4658f4e4，既有runner透過Node child實際執行不同的inventory排序行為，再呼叫原candidate consumer／verifyBundle。57檔工具source graph＋必要policy只準備一次，無runtime複製。
+- intake 26 PASS＋actual execution12 PASS。兩個child實際回傳8個payload降序摘要；原bundle／STATE不變，追加seal0。直接拒絕錯來源、錯runtime hash、錯結果、缺binding、source/payload竄改與Production模式。
+- 兩次child耗時815.2032／771.7164ms；成本、原始log與驗收入口見G104工具文件。這證明隔離路徑可執行，正式部署加速未量測。
+- source SHA屬offline fixture tuple，實際執行bytes已綁定。canonical runner／authority／Production未採用此候選，G108獨立。既有兩baselineFAIL與缺Acorn限制不變。
+
 ## 2026-10-07 G104 changed-runner reuse 隔離候選
 
 - 原 authority 模組新增隔離唯讀候選；綁原 producer release／bundle、新 runner source／FP、實際graph差異及相容證據。正式預設入口與Production准入未改。

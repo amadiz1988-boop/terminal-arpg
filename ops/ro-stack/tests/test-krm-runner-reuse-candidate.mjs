@@ -10,6 +10,8 @@ import {sealReleaseData,dataHash,bytesHash,fixedExecutorIdentity,RELEASE_SCHEMA,
 import {assertBundleRelease,evaluateRunnerReuseCandidate,consumeIsolatedRunnerReuseCandidate,TOOLING_REF,REPOSITORY}
   from '../krm-v2-authority.mjs';
 import {profileValidation} from '../krm-accelerator-evidence.mjs';
+import {executeIsolatedRunnerReuseCandidate} from '../krm-session-runner.mjs';
+import {KRM} from '../krm-release-identity.mjs';
 const sourceRoot=fileURLToPath(new URL('../../..',import.meta.url));
 const oldSource='e'.repeat(40),newSource='f'.repeat(40);
 const encode=v=>Buffer.from(JSON.stringify(v,null,2)+'\n');
@@ -36,10 +38,14 @@ function nativeRelease(f,fingerprint){
       bundle_sha256:f.opts.bundleSha256,rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,
         preimages_sha256:dataHash(b.rollback)}}});
 }
-function candidate(f){
+function candidate(f,{actualRunner=false}={}){
   // Complete real module graph bytes; only runner fixture comments differ.
   const beforeGraphBytes=fixedExecutorIdentity(sourceRoot).files.map(r=>({path:r.path,bytes:fs.readFileSync(at(sourceRoot,r.path))}));
-  const afterGraphBytes=beforeGraphBytes.map(r=>({...r,bytes:r.path.endsWith('/krm-session-runner.ps1')||r.path.endsWith('/krm-session-runner.mjs')?
+  const afterGraphBytes=beforeGraphBytes.map(r=>({...r,bytes:actualRunner?
+    (r.path.endsWith('/krm-session-runner.mjs')?Buffer.from(r.bytes.toString().replace(
+      'inventory_paths:input.release.inventory.map(r=>r.path).sort(),',
+      'inventory_paths:input.release.inventory.map(r=>r.path).sort().reverse(),')):r.bytes):
+    r.path.endsWith('/krm-session-runner.ps1')||r.path.endsWith('/krm-session-runner.mjs')?
     Buffer.concat([r.bytes,Buffer.from(r.path.endsWith('.ps1')?'\n# isolated runner candidate\n':'\n// isolated runner candidate\n')]):r.bytes}));
   const draft=nativeRelease(f,dataHash(graphRows(beforeGraphBytes)));
   draft.cutover.bundle_sha256='0'.repeat(64); // Embedded producer cannot self-reference the final seal hash.
@@ -162,6 +168,86 @@ test('isolated runner candidate consumes unchanged verified bundle without resea
       evidence_scope:'ISOLATED_FIXTURE_INTAKE_ONLY',producer_binding:'AUTHORITY_BOUND_FIXTURE_BYTES',
       repeated_consumers:2,new_seal_calls:seals-initialSeals,candidate_output_writes:0,sealed_bytes_preserved:true,
       production_admission:false,operational_executor_integration:'NOT_IMPLEMENTED',profile:report}));
+  }finally{
+    if(f){f.restoreSpec();assert.equal(path.dirname(f.base),fs.realpathSync.native(os.tmpdir()));fs.rmSync(f.base,{recursive:true,force:true});}
+  }
+});
+test('actual changed runner executes isolated inspection of the same unchanged bundle',async t=>{
+  let f;
+  try{
+    f=await rolloverFixture({terminal:true,initialFence:0});
+    let reseals=0;const originalReseal=f.reseal;f.reseal=()=>{reseals++;originalReseal();};
+    const originalBundleHash=f.opts.bundleSha256;
+    const setupProfile=profileValidation();setupProfile.measureSync('fixture-metadata-reseal',()=>f.reseal());
+    assert.equal(f.opts.bundleSha256,originalBundleHash);
+    const initialReseals=reseals;
+    const input=candidate(f,{actualRunner:true}),executionRoot=path.join(f.base,'tooling-source');
+    const policyPath='docs/project-control/ci824-krm-release-contract.json',policyBytes=fs.readFileSync(at(sourceRoot,policyPath));
+    const snapshot=sealedSnapshot(f.successorRoot),state=hash(at(f.root,STATE));
+    setupProfile.measureSync('one-tooling-source-materialization',()=>{
+      for(const row of input.afterGraphBytes){const file=at(executionRoot,row.path);
+        fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,row.bytes,{flag:'wx'});}
+      fs.mkdirSync(path.dirname(at(executionRoot,policyPath)),{recursive:true});
+      fs.writeFileSync(at(executionRoot,policyPath),policyBytes,{flag:'wx'});
+    });
+    input.fixtureContract={rollover:structuredClone(KRM.rollover)};
+    const expected={schema_version:'krm-runner-isolated-inspection-v1',bundle_sha256:input.bundleHash,
+      release_digest:input.release.digest,bundle_verified:true,payload_count:f.successorBundle.native.length+f.successorBundle.files.length,
+      inventory_paths:[...f.successorBundle.native,...f.successorBundle.files].map(r=>r.path).sort().reverse(),
+      mutation_performed:false,production_admission:false,production_touched:false};
+    const binding={schema_version:'krm-runner-offline-execution-v1',authority_kind:'OFFLINE_FIXTURE_ONLY',action:'inspect',
+      node_path:process.execPath,node_sha256:hash(process.execPath),fixture_contract_sha256:dataHash(input.fixtureContract),
+      policy_input:{path:policyPath,sha256:bytesHash(policyBytes)},
+      expected_inspection:expected};
+    admission(input).runner_reuse_candidate.execution_binding=binding;
+    const profile=profileValidation(),execute=i=>profile.measureSync('actual-isolated-runner',()=>
+      executeIsolatedRunnerReuseCandidate({input:i,sourceRoot:executionRoot}));
+    const children=[],childIdentities=[];
+    await t.test('two actual child processes inspect one bundle with changed sort behavior',()=>{
+      for(let n=0;n<2;n++){const actual=execute(input);assert.deepEqual(actual.inspection,expected);
+        assert.notEqual(actual.child_pid,process.pid);children.push(actual.child_pid);
+        childIdentities.push({child_pid:actual.child_pid,node_sha256:actual.node_sha256,runner_sha256:actual.runner_sha256,
+          source_sha:actual.source_sha,fingerprint:actual.fingerprint});
+        assert.equal(actual.runner_sha256,bytesHash(input.afterGraphBytes.find(r=>r.path.endsWith('/krm-session-runner.mjs')).bytes));}
+      assert.notEqual(children[0],children[1]);
+      assert.notDeepEqual(expected.inventory_paths,input.release.inventory.map(r=>r.path).sort());
+    });
+    const negatives=[
+      ['missing execution binding',i=>delete admission(i).runner_reuse_candidate.execution_binding,/EXECUTION_BINDING/],
+      ['runtime bytes pin changed',i=>admission(i).runner_reuse_candidate.execution_binding.node_sha256='0'.repeat(64),/RUNTIME_CHANGED/],
+      ['source SHA changed',i=>i.facts.head=oldSource,/EXECUTOR_EXACT_SHA_MISMATCH/],
+      ['expected result changed',i=>admission(i).runner_reuse_candidate.execution_binding.expected_inspection.payload_count++,/ACTUAL_RESULT_CHANGED/],
+      ['fixture contract changed',i=>i.fixtureContract.rollover={},/FIXTURE_CONTRACT_CHANGED/],
+      ['unadmitted action',i=>i.action='apply',/EXECUTION_BINDING/],
+      ['Production default',i=>delete i.mode,/ISOLATED_ONLY/],
+      ['Production mode',i=>i.mode='PRODUCTION',/ISOLATED_ONLY/]
+    ];
+    for(const [name,mutate,error] of negatives)await t.test('reject '+name,()=>{
+      const i=fork(input);i.fixtureContract=structuredClone(input.fixtureContract);mutate(i);
+      assert.throws(()=>execute(i),error);
+    });
+    await t.test('reject modified executable source before dispatch',()=>{
+      const file=at(executionRoot,'ops/ro-stack/krm-session-runner.mjs'),bytes=fs.readFileSync(file);
+      try{fs.appendFileSync(file,'\nthrow Error("UNADMITTED_SOURCE_EXECUTED");\n');
+        assert.throws(()=>execute(input),/SOURCE_CHANGED/);}finally{fs.writeFileSync(file,bytes);}
+    });
+    await t.test('existing child verifier rejects tampered original payload',()=>{
+      const file=at(f.successorRoot,f.successorBundle.native[0].source),bytes=fs.readFileSync(file);
+      try{fs.writeFileSync(file,'tampered');assert.throws(()=>execute(input),/KRM_.*CHANGED/);}
+      finally{fs.writeFileSync(file,bytes);}
+    });
+    assert.deepEqual(sealedSnapshot(f.successorRoot),snapshot);assert.equal(hash(at(f.root,STATE)),state);assert.equal(reseals-initialReseals,0);
+    const report=profile.report();assert.equal(report.summary[0].calls,negatives.length+4);
+    assert.equal(report.summary[0].failed_calls,negatives.length+2);
+    console.log(JSON.stringify({schema_version:'krm-runner-actual-isolated-execution-test-v1',result:'PASS',
+      evidence_scope:'ACTUAL_CHILD_NODE_OFFLINE_FIXTURE_INSPECT',authority_kind:'OFFLINE_FIXTURE_ONLY',
+      child_pids:children,behavior_change:'VERIFIED_INVENTORY_DESCENDING_ORDER',payload_count:expected.payload_count,
+      source_sha_scope:'OFFLINE_AUTHORITY_TUPLE_NOT_PUBLISHED_GIT_PROOF',
+      child_execution_identities:childIdentities,bundle_sha256:input.bundleHash,state_sha256:state,
+      source_graph_files:input.afterGraphBytes.length,repeated_consumers:2,new_seal_calls:reseals-initialReseals,
+      setup_cost_scope:'FIXTURE_BUNDLE_JSON_METADATA_REWRITE_AND_ONE_TOOLING_GRAPH_COPY_ONLY',setup_profile:setupProfile.report(),
+      sealed_bytes_preserved:true,state_bytes_preserved:true,production_admission:false,production_touched:false,
+      canonical_runner_integration:'NOT_IMPLEMENTED',profile:report}));
   }finally{
     if(f){f.restoreSpec();assert.equal(path.dirname(f.base),fs.realpathSync.native(os.tmpdir()));fs.rmSync(f.base,{recursive:true,force:true});}
   }
