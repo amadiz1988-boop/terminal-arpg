@@ -31,6 +31,12 @@
   text-shadow: 0 3px 0 #5a1010, 0 0 12px rgb(255 200 80 / 95%), 0 0 28px rgb(255 120 40 / 70%);
 }
 .card-alchemist-scene.card-alchemist-quake { animation: forge-quake-strong .6s cubic-bezier(.36, .07, .19, .97); }
+/* Music toggle under the banner, liquid glass circle. */
+#game .card-alchemist-scene .forge-sound {
+  position: absolute; top: 72px; right: 12px; z-index: 4; width: 34px; height: 34px; padding: 0 !important; border-radius: 50% !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important; background: rgb(255 255 255 / 40%) !important;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 4px 12px rgb(30 10 60 / 25%) !important; font-size: 16px;
+}
 
 /* Liquid glass over the film (scoped to the card alchemist scene; other services keep Game UI Glass V1).
    Clearer, brighter glass than the default 58% fill so the film reads through without a muddy tint. */

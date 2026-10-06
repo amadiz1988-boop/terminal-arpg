@@ -146,9 +146,9 @@ const server = createServer(async (req, res) => { try {
   const filmPrefix = '/assets/ui-themes/card-alchemist/';
   if (path.startsWith(filmPrefix)) {
     const part = path.slice(filmPrefix.length), filmRoot = process.env.CARD_ALCHEMIST_FILM_ROOT;
-    if (!filmRoot || !['wuteng-loop.mp4', 'wuteng-poster.jpg'].includes(part)) { json(res, 404, {error: 'not_admitted'}); return; }
+    if (!filmRoot || !['wuteng-loop.mp4', 'wuteng-poster.jpg', 'wuteng-bgm.mp3'].includes(part)) { json(res, 404, {error: 'not_admitted'}); return; }
     const bytes = await readFile(resolve(filmRoot, part));
-    const type = part.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg', range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    const type = part.endsWith('.mp4') ? 'video/mp4' : part.endsWith('.mp3') ? 'audio/mpeg' : 'image/jpeg', range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     // Byte ranges let the browser seek straight to the shock segment, as the Dashboard media route does.
     if (range) {
       const start = range[1] ? Number(range[1]) : bytes.length - Number(range[2]), end = range[1] && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;

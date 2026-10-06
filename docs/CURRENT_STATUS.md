@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 卡片合成背景音樂「五疼遊戲」
+
+使用者提供 `C:/Users/Administrator/Pictures/ROIMG/五疼遊戲.mp3`（11:41，320 kbps，SHA256 `296f46c6…f438`，原檔未改）。以 ffmpeg `afade=t=in:d=4` 加 4 秒淡入並轉 128 kbps／44.1 kHz，產出私人素材 `WUTENG_FILM/films/wuteng-bgm.mp3`（11217649 bytes，SHA256 `de88b1122115df445bed91a5f7fbef8c3e9ff8ad4ccf34cc5c8c31e1aa41d172`），Web 路徑 `/assets/ui-themes/card-alchemist/wuteng-bgm.mp3`。實測首秒均量 −28.6 dB（原曲 −19.3 dB），4 秒後回到原音量。
+
+`card-alchemist-film.mjs` 在合成場景循環播放，跟隨 Dashboard 音效設定（forgeSoundAllowed／forgeVolume），平時為音效音量 0.55 倍，拉霸期間降至 0.2 倍避免蓋過過卡音效；被瀏覽器擋自動播放時於第一次點擊開始；切背景分頁暫停；離開服務停止釋放。banner 下方新增液態玻璃喇叭按鈕單獨開關。Browser：播放中、無錯誤、靜音／取消靜音正確、拉霸降音 0.275→0.1；reveal 14/14、effects 6/6。部署需把此檔加入私人素材 manifest（Range 支援）。未 push／部署。
+
 ## 2026-10-06 G8L-106 女武神改為四神＋麒麟主題
 
 依使用者要求拉開與授權原圖的距離：五款改為原創設定，待機畫格不再參考原圖重新生成，青龍（青碧）、白虎（銀白）、朱雀（赤金）、玄武（墨綠玄黑）、麒麟（金黃），各帶守護獸與對應主題色神殿；影片光束、粒子、羽片顏色依主題參數化（`VALK_THEME`）。介面視窗標題列、選中職業、轉職按鈕、確認對話框、banner 款式名改用每款主題色；確認對話框改為液態玻璃。舊五款畫格移至 `VALKYRIE_FILM/frames-v1-original` 保留。Browser 五款逐一截圖與確認、成功震撼，console error 0；`test-job-change-service.mjs` 23 PASS。截圖 `.../world-tree-preview/valkyrie3`。未 push／部署。
