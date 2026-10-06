@@ -1,3 +1,8 @@
+## 2026-10-07 G104 Acorn缺件以既有執行環境解除
+
+- 依PC指定的既有EXISTING_ACORN_EXECUTION_CONTEXT（%TEMP%\g8l96-existing-deps\node_modules，Acorn 8.18.0），只在單次命令設定NODE_PATH。原anchor解析成功，原本缺依賴的V2 overlay delete／re-add PowerShell案例1 PASS（5.07秒）。
+- 問題表該列改為RESOLVED_WITH_EXISTING_CONTEXT；預設環境仍沒有Acorn，執行此類案例需沿用同一環境。未安裝、restore或複製cache，G111與108未觸碰。
+
 ## 2026-10-07 G108批次結案與G104問題表收斂
 
 - PC最終交接：G108_SERVICE_INDEX交易FINALIZED，lease released、drift CLOSED，final receipt 692731F2…D062D895經PC親核。本批六筆事故在G104問題表收斂為已恢復或已採用修補。

@@ -139,7 +139,7 @@ Review處置：FIX_MINIMAL，同次precheck原先兩次fresh graph讀取合併�
 | 項目 | 當前直接證據 | 處置與合法下一步 |
 | --- | --- | --- |
 | 歷史raw pin fixture | 原1FAIL根因是test把current checkout當歷史mixed-EOL資料。PC提供已接受G108 materialization，唯讀完整SHA256在測試前後均為3213CAA…50BF4D | `FIXTURE_SOURCE_FIXED / DIRECT_PASS`：使用明確G104_RETAINED_MANIFEST_FIXTURE檔案輸入，先驗原完整pin，graph列依該實際bytes計算；直接1PASS，錯檔案輸入預期拒絕，normalized blob與原有反例保留。未改pin／runtime，未寫入108或複製fixture；無此合法外部資料時明確HISTORICAL_FIXTURE_REQUIRED，不能宣稱任意checkout自足 |
-| Acorn PowerShell fixture／完整producer | 原log斷在manifest-runtime-closure.mjs的require(acorn)，當前own與canonical同一helper解析anchor都MODULE_NOT_FOUND；lockfile要求8.18.0 | `ENVIRONMENT_BLOCKED`，未關閉FAIL。沿用已實作缺件早擋；受阻安裝／restore／test／cleanup未重試，未以換殼或另找cache搬移繞過。合法下一步為環境owner提供已核准可用的依賴環境，再跑原直接案例，不能聲稱source已補齊依賴 |
+| Acorn PowerShell fixture／完整producer | 原log斷在manifest-runtime-closure.mjs的require(acorn)；預設環境下own與canonical同一anchor都MODULE_NOT_FOUND，lockfile要求8.18.0 | `RESOLVED_WITH_EXISTING_CONTEXT`：PC確認並指定先前已核准的EXISTING_ACORN_EXECUTION_CONTEXT（%TEMP%\g8l96-existing-deps\node_modules，8.18.0，G108與G111同樣經NODE_PATH沿用）。只在單次命令設process-scoped NODE_PATH：原anchor解析成功，版本8.18.0；「two V2 overlays delete then re-add a path through canonical PowerShell and preserve the newer composite」1 PASS，5069.8453ms。輸出：外部G104 evidence的acorn-existing-context-anchor.txt、acorn-existing-context-overlay-test.txt。未安裝、restore、複製cache，也未改wrapper或全域設定 |
 | 正式工具schema | 指定範圍的precheck、authority-adapter連線與schema查詢均為ragnarok，符合stack.config.psd1；rathena目錄及rathena_local帳號未混作schema | `NO_FIX`，沒有已重現的共用錯schema缺陷。G108臨時launcher事件保留原紀錄，不重做其修補或另建框架 |
 | 公開CLI正例 | 沒有已准入共同基線bundle；PC已明確承擔下一批選擇 | `PENDING_PC_BATCH_SELECTION`，沿用前節交接包，不重試不合法隔離入口 |
 
