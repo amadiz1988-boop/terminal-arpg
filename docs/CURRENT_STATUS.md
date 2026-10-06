@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 粒子版 v3：框外漂浮、快速吸入／快速崩散，待使用者確認
+
+依回饋改 `card-synthesis-particle-preview.mjs` 運動模型：每顆粒子記錄在卡上或雲中的狀態。框外粒子停在拉霸兩側的雲團慢速漂移，不再跟著卡帶移動或覆蓋右側卡面；右側像素進入內側區塊時約0.26秒快速吸回卡上，左側像素進入區塊時快速脫離並約0.7秒後緩慢漂遠，飛行中附短光痕。Browser 觀察 Boss 必定升階：粒子約1500、console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v3-20261006.png`。本機候選，未 push／部署。
+
 ## 2026-10-06 G8L-106 粒子版 v2 與拉霸去模糊，待使用者確認
 
 依使用者要求重做：`card-synthesis-reveal.mjs` 移除高速段 `blur` 濾鏡，三張版與粒子版都不再模糊。`/?particles` 改用全畫面 canvas，粒子可飛出拉霸框：右側從框外四散漂浮的卡色光點螺旋聚攏成卡，左側卡片碎散成光點往外上飄淡出；散布半徑上限約一張卡高，採卡圖原色。Browser 觀察 Boss 必定升階一次：粒子約1450、strip filter none、邊緣卡遮罩生效、定格後畫布移除。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v2-20261006.png`。仍為本機候選，未 push／部署。

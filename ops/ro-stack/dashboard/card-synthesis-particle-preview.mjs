@@ -1,8 +1,9 @@
 // Optional local-demo presentation. Reuses decoded card images; never fetches art or changes results.
-// Right edge: card-colored motes drift in from far outside the reel and spiral into the card.
-// Left edge: the card breaks apart into the same motes, which rise and scatter beyond the frame.
+// Right edge: card-colored motes wander slowly beside the reel, then are pulled fast into the card as it passes.
+// Left edge: the card breaks apart quickly and its motes drift slowly away beside the reel.
 export function mountParticlePreview(root = document) {
   const SW = 24, SH = 32, samples = new Map(), masked = new Map(), laneSaved = new Map();
+  let states = new WeakMap();
   const sampler = document.createElement('canvas'); sampler.width = SW; sampler.height = SH;
   const sampleContext = sampler.getContext('2d', {willReadFrequently: true});
   let canvas = null, ctx = null, frame = 0, lastPaint = 0, stopped = false;
@@ -46,7 +47,8 @@ export function mountParticlePreview(root = document) {
   const paint = now => {
     if (stopped) return;
     frame = requestAnimationFrame(paint);
-    if (now - lastPaint < 28) return; lastPaint = now;
+    if (now - lastPaint < 28) return;
+    const dt = Math.min(80, now - (lastPaint || now)); lastPaint = now;
     const lanes = [...root.querySelectorAll('.csr-stage:not(.csr-showing) .csr-lane')].slice(0, 8);
     if (!lanes.length) { cancelAnimationFrame(frame); frame = 0; dispose(); return; }
     ensureCanvas();
@@ -79,38 +81,49 @@ export function mountParticlePreview(root = document) {
         const mask = 'linear-gradient(90deg,transparent ' + (-lx) + 'px,#000 ' + (zone - lx) + 'px,#000 ' + (lw - zone - lx) + 'px,transparent ' + (lw - lx) + 'px)';
         card.style.maskImage = mask; card.style.webkitMaskImage = mask;
         const id = Number(card.dataset.itemId) || index;
+        let state = states.get(card);
+        if (!state) { state = new Float32Array(SW * SH).fill(-1); states.set(card, state); }
         for (let row = 0; row < SH; row++) for (let col = 0; col < SW; col++) {
-          const seed = id * .013 + row * SW + col;
+          const k = row * SW + col, seed = id * .013 + k;
           if (noise(seed + 9) > keep) continue;
-          const i = (row * SW + col) * 4; if (data[i + 3] < 40) continue;
+          const i = k * 4; if (data[i + 3] < 40) continue;
           const hx = cx + 2 + (col + .5) * (cardW - 4) / SW, hy = fb.top + 2 + (row + .5) * (cardH - 4) / SH;
           const incoming = hx > right - zone, a = incoming ? (hx - (right - zone)) / zone : (left + zone - hx) / zone;
-          if (a <= 0 || a > reach) continue;
+          if (a <= 0 || a > reach) { state[k] = -1; continue; }
           const side = incoming ? 1 : 0; if (counts[side] >= budget) continue;
+          // s = 0 on the card, 1 free in the cloud beside the reel.
+          // Incoming: free until the pixel passes the inner part of the right band, then snaps home fast.
+          // Outgoing: released as soon as the pixel enters the left band, then drifts away slowly.
+          const target = incoming ? (a > .55 ? 1 : 0) : (a > .2 ? 1 : 0);
+          let s = state[k];
+          if (s < 0) s = target;
+          else if (target > s) s = Math.min(1, s + dt / (incoming ? 1400 : 700));
+          else if (target < s) s = Math.max(0, s - dt / (incoming ? 260 : 320));
+          state[k] = s;
           const n1 = noise(seed), n2 = noise(seed + 1), n3 = noise(seed + 2), n4 = noise(seed + 3);
-          // Distance grows quickly inside the edge band, then only slowly beyond the frame.
-          const spread = Math.min(1.75, Math.pow(Math.min(a, 1), 1.4) + Math.max(0, a - 1) * .3);
-          const dist = spread * R * (.45 + n1 * .9);
-          let ox, oy;
-          if (incoming) {
-            // Wide ethereal cloud far outside; tightens and spirals into place as the card arrives.
-            const ang = (n2 - .5) * 3.4 + Math.sin(t * (.5 + n3) + seed) * .5 * spread, swirl = spread * 1.3 * (n4 > .5 ? 1 : -1);
-            ox = Math.cos(ang + swirl) * dist * 1.15; oy = Math.sin(ang + swirl) * dist * .9;
-          } else {
-            // Break-up: drift backwards, rise like ash, curl outward as it fades.
-            const ang = Math.PI + (n2 - .5) * 2.6;
-            ox = Math.cos(ang) * dist; oy = Math.sin(ang) * dist * .8 - spread * cardH * (.18 + n3 * .32);
-          }
-          const wob = cardW * .22 * spread;
-          ox += Math.sin(t * (.7 + n3 * 1.6) + seed * 1.7) * wob; oy += Math.cos(t * (.6 + n4 * 1.4) + seed) * wob;
-          const twinkle = .55 + .45 * Math.sin(t * (2 + n1 * 5) + seed * 3);
-          const near = clamp(a * 2.6), far = clamp((reach - a) / (incoming ? 1.4 : 1.8));
-          const alpha = near * far * (a > .9 ? twinkle : .7 + .3 * twinkle);
+          // Cloud anchors stay beside the reel instead of racing along with the strip.
+          const dir = incoming ? 1 : -1, edge = incoming ? right : left;
+          const depth = 8 + Math.pow(n1, .8) * cardW * 1.25;
+          const cxCloud = edge + dir * depth + Math.sin(t * (.18 + n3 * .3) + seed * 1.3) * cardW * .32;
+          const cyCloud = lb.top + lb.height / 2 + (n2 - .5) * cardH * 1.7 + Math.cos(t * (.15 + n4 * .28) + seed) * cardH * .22
+            - (incoming ? 0 : n3 * cardH * .25);
+          const e = incoming ? s * s * (3 - 2 * s) : 1 - Math.pow(1 - s, 3);
+          const x = hx + (cxCloud - hx) * e, y = hy + (cyCloud - hy) * e;
+          const twinkle = .55 + .45 * Math.sin(t * (1.6 + n1 * 3.5) + seed * 3);
+          const far = clamp((reach - a) / 1.2), onCard = clamp(a * 3);
+          const alpha = far * (s > .9 ? .45 + .5 * twinkle : onCard * (.75 + .25 * twinkle));
           if (alpha < .03) continue;
-          const lift = .08 + .1 * Math.min(spread, 1), tint = c => Math.round(c + (255 - c) * lift);
+          const lift = .1 + .12 * s, tint = c => Math.round(c + (255 - c) * lift);
           const rgb = tint(data[i]) + ',' + tint(data[i + 1]) + ',' + tint(data[i + 2]);
-          const r = (.9 + n4 * 1.7) * (incoming ? 1 + .35 * Math.min(spread, 1.5) : 1.15 - .3 * Math.min(spread, 1.5));
-          dot(hx + ox, hy + oy, r, rgb, alpha);
+          const r = (.8 + n4 * 1.5) * (.85 + .45 * s);
+          // A short streak while a mote is in flight shows the pull toward (or away from) the card.
+          const flight = Math.sin(Math.PI * s);
+          if (flight > .25) {
+            const dx = cxCloud - hx, dy = cyCloud - hy, len = Math.hypot(dx, dy) || 1, tail = Math.min(16, len * .18) * flight;
+            ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha * .55 + ')'; ctx.lineWidth = r * .9;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx / len * tail, y + dy / len * tail); ctx.stroke();
+          }
+          dot(x, y, r, rgb, alpha);
           counts[side]++;
         }
       }
@@ -126,3 +139,4 @@ export function mountParticlePreview(root = document) {
   if (root.querySelector('.csr-stage')) frame = requestAnimationFrame(paint);
   return () => { stopped = true; observer.disconnect(); cancelAnimationFrame(frame); dispose(); samples.clear(); };
 }
+
