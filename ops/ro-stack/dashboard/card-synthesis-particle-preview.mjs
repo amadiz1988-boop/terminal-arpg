@@ -1,6 +1,8 @@
 // Optional local-demo presentation. Reuses decoded card images; never fetches art or changes results.
-// Right edge: card-colored motes wander slowly beside the reel, then are pulled fast into the card as it passes.
-// Left edge: the card breaks apart quickly and its motes drift slowly away beside the reel.
+// Right edge (black hole): loose motes wander far outside, even drifting away; closer to the frame they orbit
+// faster, struggle outward, and are finally swallowed into the arriving card.
+// Left edge (ejection): the leaving card is actively broken apart; motes burst out fast and dense near the frame,
+// then slow down, thin out and drift away.
 export function mountParticlePreview(root = document) {
   const SW = 24, SH = 32, samples = new Map(), masked = new Map(), laneSaved = new Map();
   let states = new WeakMap();
@@ -38,9 +40,13 @@ export function mountParticlePreview(root = document) {
   const dispose = () => {
     for (const card of [...masked.keys()]) restore(card);
     for (const lane of [...laneSaved.keys()]) releaseLane(lane);
-    canvas?.remove(); canvas = null; ctx = null;
+    canvas?.remove(); canvas = null; ctx = null; states = new WeakMap();
   };
-  const dot = (x, y, r, rgb, alpha) => {
+  const mote = (x, y, r, rgb, alpha, tx = 0, ty = 0) => {
+    if (tx || ty) {
+      ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha * .5 + ')'; ctx.lineWidth = r * .9;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + tx, y + ty); ctx.stroke();
+    }
     ctx.fillStyle = 'rgba(' + rgb + ',' + alpha * .16 + ')'; ctx.beginPath(); ctx.arc(x, y, r * 2.3, 0, 6.2832); ctx.fill();
     ctx.fillStyle = 'rgba(' + rgb + ',' + alpha + ')'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
   };
@@ -57,7 +63,7 @@ export function mountParticlePreview(root = document) {
       canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); ctx.globalCompositeOperation = 'source-over';
-    const t = now / 1000, budget = Math.round(1100 / Math.sqrt(lanes.length));
+    const t = now / 1000, thin = 1 / Math.sqrt(lanes.length);
     for (const lane of [...laneSaved.keys()]) if (!lanes.includes(lane)) releaseLane(lane);
     const touched = new Set(); let total = 0;
     for (const lane of lanes) {
@@ -67,67 +73,78 @@ export function mountParticlePreview(root = document) {
       }
       const strip = lane.querySelector('.csr-strip'); if (!strip?.firstElementChild) continue;
       const lb = lane.getBoundingClientRect(), sb = strip.getBoundingClientRect(), fb = strip.firstElementChild.getBoundingClientRect();
-      const cardW = fb.width, cardH = fb.height, zone = cardW / 3, gap = parseFloat(getComputedStyle(strip).gap) || 8;
-      const left = lb.left, right = lb.right, reach = 1 + (cardW + gap) / zone, R = cardH * .85, keep = clamp(budget / 1500, .2, 1);
-      const counts = [0, 0];
+      const cardW = fb.width, cardH = fb.height, zone = cardW / 3, gap = parseFloat(getComputedStyle(strip).gap) || 8, pitch = cardW + gap;
+      const left = lb.left, right = lb.right, midY = lb.top + lb.height / 2;
+      const reachIn = 1 + 1.6 * pitch / zone, reachOut = 1 + 2.6 * pitch / zone, span = cardW * 3;
+      const keepIn = .34 * thin, keepOut = .3 * thin;
       for (const [index, card] of [...strip.children].entries()) {
-        const cx = sb.left + index * (cardW + gap);
-        if (cx + cardW < left - cardW - gap || cx > right + cardW + gap) continue;
+        const cx = sb.left + index * pitch;
+        if (cx + cardW < left - 2.7 * pitch || cx > right + 1.7 * pitch) continue;
         if (cx >= left + zone && cx + cardW <= right - zone) continue;
         const data = pixels(card); if (!data) continue;
-        // Hide the card where particles stand in for it; the card stays solid in the centre band.
         const lx = cx - left, lw = lb.width; touched.add(card);
         if (!masked.has(card)) masked.set(card, {mask: card.style.maskImage, webkit: card.style.webkitMaskImage});
         const mask = 'linear-gradient(90deg,transparent ' + (-lx) + 'px,#000 ' + (zone - lx) + 'px,#000 ' + (lw - zone - lx) + 'px,transparent ' + (lw - lx) + 'px)';
         card.style.maskImage = mask; card.style.webkitMaskImage = mask;
         const id = Number(card.dataset.itemId) || index;
-        let state = states.get(card);
-        if (!state) { state = new Float32Array(SW * SH).fill(-1); states.set(card, state); }
+        let st = states.get(card);
+        if (!st) { st = {s: new Float32Array(SW * SH).fill(-1), rel: new Float64Array(SW * SH).fill(-1)}; states.set(card, st); }
         for (let row = 0; row < SH; row++) for (let col = 0; col < SW; col++) {
           const k = row * SW + col, seed = id * .013 + k;
-          if (noise(seed + 9) > keep) continue;
-          const i = k * 4; if (data[i + 3] < 40) continue;
           const hx = cx + 2 + (col + .5) * (cardW - 4) / SW, hy = fb.top + 2 + (row + .5) * (cardH - 4) / SH;
           const incoming = hx > right - zone, a = incoming ? (hx - (right - zone)) / zone : (left + zone - hx) / zone;
-          if (a <= 0 || a > reach) { state[k] = -1; continue; }
-          const side = incoming ? 1 : 0; if (counts[side] >= budget) continue;
-          // s = 0 on the card, 1 free in the cloud beside the reel.
-          // Incoming: free until the pixel passes the inner part of the right band, then snaps home fast.
-          // Outgoing: released as soon as the pixel enters the left band, then drifts away slowly.
-          const target = incoming ? (a > .55 ? 1 : 0) : (a > .2 ? 1 : 0);
-          let s = state[k];
-          if (s < 0) s = target;
-          else if (target > s) s = Math.min(1, s + dt / (incoming ? 1400 : 700));
-          else if (target < s) s = Math.max(0, s - dt / (incoming ? 260 : 320));
-          state[k] = s;
+          if (a <= 0 || a > (incoming ? reachIn : reachOut)) { st.s[k] = -1; st.rel[k] = -1; continue; }
+          if (noise(seed + 9) > (incoming ? keepIn : keepOut)) continue;
+          const i = k * 4; if (data[i + 3] < 40) continue;
           const n1 = noise(seed), n2 = noise(seed + 1), n3 = noise(seed + 2), n4 = noise(seed + 3);
-          // Cloud anchors stay beside the reel instead of racing along with the strip.
-          const dir = incoming ? 1 : -1, edge = incoming ? right : left;
-          const depth = 8 + Math.pow(n1, .8) * cardW * 1.25;
-          const cxCloud = edge + dir * depth + Math.sin(t * (.18 + n3 * .3) + seed * 1.3) * cardW * .32;
-          const cyCloud = lb.top + lb.height / 2 + (n2 - .5) * cardH * 1.7 + Math.cos(t * (.15 + n4 * .28) + seed) * cardH * .22
-            - (incoming ? 0 : n3 * cardH * .25);
-          const e = incoming ? s * s * (3 - 2 * s) : 1 - Math.pow(1 - s, 3);
-          const x = hx + (cxCloud - hx) * e, y = hy + (cyCloud - hy) * e;
-          const twinkle = .55 + .45 * Math.sin(t * (1.6 + n1 * 3.5) + seed * 3);
-          const far = clamp((reach - a) / 1.2), onCard = clamp(a * 3);
-          const alpha = far * (s > .9 ? .45 + .5 * twinkle : onCard * (.75 + .25 * twinkle));
-          if (alpha < .03) continue;
-          const lift = .1 + .12 * s, tint = c => Math.round(c + (255 - c) * lift);
-          const rgb = tint(data[i]) + ',' + tint(data[i + 1]) + ',' + tint(data[i + 2]);
-          const r = (.8 + n4 * 1.5) * (.85 + .45 * s);
-          // A short streak while a mote is in flight shows the pull toward (or away from) the card.
-          const flight = Math.sin(Math.PI * s);
-          if (flight > .25) {
-            const dx = cxCloud - hx, dy = cyCloud - hy, len = Math.hypot(dx, dy) || 1, tail = Math.min(16, len * .18) * flight;
-            ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha * .55 + ')'; ctx.lineWidth = r * .9;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx / len * tail, y + dy / len * tail); ctx.stroke();
+          const tint = lift => { const c = j => Math.round(data[i + j] + (255 - data[i + j]) * lift); return c(0) + ',' + c(1) + ',' + c(2); };
+          if (incoming) {
+            // u: 0 at the swallow point, 1 at the far edge of the cloud. u^1.8 packs motes near the frame.
+            const u = clamp((a - .55) / (reachIn - .55));
+            const target = a > .55 ? 1 : 0;
+            let s = st.s[k];
+            if (s < 0) s = target;
+            else if (target > s) s = Math.min(1, s + dt / 900);
+            else if (target < s) s = Math.max(0, s - dt / 220);
+            st.s[k] = s;
+            const rr0 = 6 + span * Math.pow(u, 1.35) * (.55 + n1 * .7);
+            // Far motes wander and may slowly drift away; near motes strain outward but cannot escape.
+            const wander = Math.sin(t * (.12 + n3 * .2) + seed * 2.1) * cardW * .55 * u * u;
+            const strain = Math.pow(1 - u, 2) * Math.abs(Math.sin(t * (5 + n4 * 4) + seed * 5)) * cardW * .16;
+            const rr = Math.max(4, rr0 + wander + strain);
+            const omega = (.25 + 1.8 * Math.pow(1 - u, 2.5)) * (n2 > .5 ? 1 : -1);
+            const th = (n2 - .5) * 2.9 + t * omega * .6 + n3 * 6.283 * .08;
+            const px = right + Math.cos(th) * rr * 1.1, py = midY + Math.sin(th) * rr * .85;
+            const e = s * s * (3 - 2 * s), x = hx + (px - hx) * e, y = hy + (py - hy) * e;
+            const twinkle = .55 + .45 * Math.sin(t * (1.4 + n1 * 3) + seed * 3);
+            const alpha = clamp(a * 3) * (s > .95 ? (.95 - .45 * u) * twinkle + .08 : .85) * clamp((reachIn - a) / .6 + .25);
+            if (alpha < .03) continue;
+            const r = (.75 + n4 * 1.3) * (1.15 - .4 * u);
+            const flight = Math.sin(Math.PI * s), pull = flight > .2 ? Math.min(14, Math.hypot(px - hx, py - hy) * .2) * flight : 0;
+            const len = Math.hypot(px - hx, py - hy) || 1;
+            mote(x, y, r, tint(.1 + .1 * u), alpha, (px - hx) / len * pull, (py - hy) / len * pull);
+          } else {
+            // Ejection: record the moment the pixel is torn off; fast burst, then a slow loose drift.
+            if (a < .2) { st.rel[k] = -1; continue; }
+            if (st.rel[k] < 0) st.rel[k] = now - (n4 * 60);
+            const age = (now - st.rel[k]) / 1000;
+            const speed = cardW * (.9 + n1 * 1.6), tau = .22 + n3 * .25;
+            const burst = speed * (1 - Math.exp(-age / tau)), drift = age * cardW * (.05 + n2 * .12);
+            const th = Math.PI + (n2 - .5) * 2.4;
+            const ox = Math.cos(th) * (burst + drift) + Math.sin(t * (.15 + n3 * .25) + seed) * cardW * .4 * clamp(age / 2.5);
+            const oy = Math.sin(th) * (burst + drift) * .8 - age * cardH * (.04 + n3 * .08)
+              + Math.cos(t * (.13 + n4 * .2) + seed * 1.7) * cardH * .25 * clamp(age / 2.5);
+            const x = hx + ox, y = hy + oy;
+            const fast = Math.exp(-age / tau);
+            const life = clamp(1 - age / (2.6 + n1 * 2.2)), alpha = Math.pow(life, 1.4) * (.45 + .55 * fast) * (.75 + .25 * Math.sin(t * 2.4 + seed * 3));
+            if (alpha < .03) continue;
+            const r = (.75 + n4 * 1.3) * (1.1 + .3 * fast - .35 * clamp(age / 3));
+            const tail = fast > .35 ? Math.min(9, speed * fast * .14) : 0;
+            mote(x, y, r, tint(.08 + .1 * fast), alpha, -Math.cos(th) * tail, -Math.sin(th) * tail * .8);
           }
-          dot(x, y, r, rgb, alpha);
-          counts[side]++;
+          total++;
         }
       }
-      total += counts[0] + counts[1];
     }
     for (const card of [...masked.keys()]) if (!touched.has(card) || !card.isConnected) restore(card);
     canvas.dataset.particleCount = String(total); canvas.dataset.sampledCards = String(samples.size);
@@ -139,4 +156,3 @@ export function mountParticlePreview(root = document) {
   if (root.querySelector('.csr-stage')) frame = requestAnimationFrame(paint);
   return () => { stopped = true; observer.disconnect(); cancelAnimationFrame(frame); dispose(); samples.clear(); };
 }
-
