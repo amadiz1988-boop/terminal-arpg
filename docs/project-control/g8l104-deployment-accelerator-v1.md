@@ -60,6 +60,19 @@ SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包�
 - 直接 materialization 測試 8 PASS：raw LF 在 autocrlf=true 下可沿用、改本機 EOL 設定 identity 不變、未執行會失敗的 hypothetical smudge、綁定hash不符拒絕、內容drift拒絕、真差異下未知filter拒絕、缺檔拒絕、原CRLF合法路徑與policy-only行為。fixture起初未刷新Git index造成clean_tree=false，已在fixture精確git add原兩檔刷新，無放寬clean gate；smudge fixture另設合法clean filter供既有status使用。既有歷史raw pin案例仍保留原FAIL，未改其預期或偽造Production證據。
 - Git 原生表示與轉換定義參照 [Git gitattributes](https://git-scm.com/docs/gitattributes)。本輪只調整現有比對順序，不新增依賴、checkout normalization 或 trust framework。
 
+### Changed-runner reuse 隔離候選範圍（2026-10-07）
+
+- 授權範圍：既有 operation authority 與 producer-consumer 的候選驗證；不修改 canonical authority、安全權限、G108 source／在途封存或 Production。預設 production_admission=false，正式入口維持原准入。
+- 必要輸入：舊 producer release digest／bundle hash／source／FP、新 runner exact SHA／FP、前後實際 graph bytes、精確變更清單、允許 actions 與直接相容驗收的 hash binding。只有被明確授權且直接驗證的 runner 差異可供候選消費；產品 core 與原 sealed bytes 保持相同。
+- 驗收：同一小型合法 fixture 的舊 bundle 原地只讀、新 runner 候選可完成既有 payload／predecessor／rollback 消費檢查；缺 binding、錯 source、內容竄改、額外 graph 差異與未授 action 拒絕；記錄省掉的實際寫入／重封存步驟與失敗成本，正式速度維持未量測。
+- 候選介面：evaluateRunnerReuseCandidate 作純資料檢查；consumeIsolatedRunnerReuseCandidate 限 mode=ISOLATED_CANDIDATE、OS temporary root 與 test_mode bundle，先呼叫原 verifyBundle，再經私有內部 token 呼叫 assertBundleRelease。既有正式 caller 取得不到該 token，預設 producer mismatch 仍拒絕。
+- Producer→operation 接縫：producer release 在封存前存在，最後 bundle hash 由封存後決定；候選容許這個既有派生欄位及 executor_exact_sha 更新，其餘 cutover 身分逐欄相同。原 producer digest／bytes hash 不變，授權另綁最終實體 bundle hash，operation release 也必須指向該 hash；不能要求封存內producer自我預知包含自己的bundle hash。
+- 動作最小化：candidate actions 僅 inspect，結果為 ISOLATED_CANDIDATE_PASS／production_admission=false。相容 evidence 的內容與 hash 均由該 release admission 明確綁定；候選驗證接受資料及實際 graph 差異，不自行宣稱執行過新 runner 的 runtime 行為。沒有 sealed producer_binding 的歷史 fixture 明標 AUTHORITY_BOUND_FIXTURE_BYTES，與真正 sealed binding 分列。
+- 隔離驗收：候選 direct 26/26 PASS，原 V2 Native 定向 3/3 PASS；兩次 candidate consume 耗時 47.5648ms／43.3173ms，zero new seal calls／zero output writes，前後 sealed tree 與 STATE hash 相同。每次仍執行 verifyBundle，未宣稱省掉必要 bytes 驗證。23 個負例失敗 inclusive 成本 700.9515ms；25 次呼叫 inclusive 791.8336ms，不能相加，也不能拿此前完整封存時間直接相減計算 Production 效益。
+- 驗收入口：`node --test ops/ro-stack/tests/test-krm-runner-reuse-candidate.mjs`；既有回歸 `node --test --test-name-pattern="V2 Native SQL Config" ops/ro-stack/tests/test-krm-v2-cutover.mjs`。先容量 guard，沿用合法 rolloverFixture、finally 清理自己的 temp；未複製完整 runtime。原始輸出位於 G104 evidence 的 runner-reuse-candidate-placeholder-direct-test.log 與 runner-reuse-candidate-native-regression.log。
+- 負例涵蓋：無明確候選binding、舊／新來源錯誤、FP不符、release bytes／graph bytes／相容資料竄改、缺列／重複列、額外非runner變更、產品inventory／cutover變更、未授action、未指定隔離模式、fixture外路徑及payload竄改。正式預設assertBundleRelease與任意外來Symbol仍拒絕舊producer／新FP差異。沒有改canonical authority或讓108重跑。
+- 已知正式接縫：verifyBundle 非 testMode 另驗 sealed tooling.git_sha 與 executor_tooling bytes；executeKrm 正式入口尚未使用候選授權。隔離 producer-consumer PASS 不代表上述正式入口已准入，也不取得 lease 或執行新 runner。正式採用由 PC 依實際操作處理，當前 G108 不等待。
+
 查閱日期：2026-10-02，Asia/Taipei。
 PC_RESUME_AUTH：ef4710a1-53e9-472f-adac-9c6539fb64a4。
 G95_FINAL_ACK：167e07da-7064-4110-8b68-adc045a13a9e。

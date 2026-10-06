@@ -4,7 +4,9 @@ import path from 'node:path';
 import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION} from './krm-executor-contract.mjs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
+import {validateReleaseData,canonical,dataHash,bytesHash,safePath,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
+import {verifyBundle} from './krm-release-bundle.mjs';
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 import {validateRebootAuthorization} from './krm-post-reboot-reconciliation.mjs';
 import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor16-recovery.mjs';
 import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
@@ -145,9 +147,13 @@ export function assertV2TransactionAuthority({root,transactionId,owner,testMode=
   requireFact(d.release_id===transactionId&&d.owner_task_id===owner,'RELEASE_OWNER');
   return canonicalLiveAuthority(d);
 }
-export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
+const runnerReuseToken=Symbol('isolated-runner-reuse');
+export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding,internalToken){
   validateCutover(d);
-  if(binding){const core=v=>Object.fromEntries(Object.entries(v).filter(([k])=>!['digest','cutover'].includes(k)));requireFact(same(core(binding.release),core(d)),'PRODUCER_RELEASE_CHANGED');}
+  if(binding){const core=v=>Object.fromEntries(Object.entries(v).filter(([k])=>!['digest','cutover'].includes(k)));
+    const producer=core(binding.release),operation=core(d);
+    if(internalToken===runnerReuseToken)producer.executor={...producer.executor,sha256:operation.executor.sha256};
+    requireFact(same(producer,operation),'PRODUCER_RELEASE_CHANGED');}
   requireFact(d.kind==='NATIVE_SUCCESSOR'&&d.cutover.bundle_sha256===bundleHash,'BUNDLE_IDENTITY');
   requireFact(b.release?.web_sha===d.sources.web.sha&&b.release?.native_sha===d.sources.native.sha&&
     b.release?.asset_sha===d.sources.assets.sha,'BUNDLE_SOURCE_IDENTITIES');
@@ -182,6 +188,63 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
     transaction.status===(failed?'FAILED_CLOSED':'FINALIZED')&&
     (last||failed||transaction.revision===journal.revision),'BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY');
   return releaseReceiptIdentity(d);
+}
+// Diagnostic candidate only. No public Production entry passes the private token.
+export function evaluateRunnerReuseCandidate({mode,release:d,producerReleaseBytes,authority,facts,bundleHash,
+  beforeGraphBytes,afterGraphBytes,evidenceBytes,action}){
+  requireFact(mode==='ISOLATED_CANDIDATE','RUNNER_REUSE_ISOLATED_ONLY');
+  const identity=validateToolingAuthority(d,authority,facts);
+  const c=authority.release_admissions[d.release_id].runner_reuse_candidate;
+  requireFact(c?.schema_version==='krm-runner-reuse-candidate-v1','RUNNER_REUSE_BINDING_REQUIRED');
+  requireFact(Buffer.isBuffer(producerReleaseBytes)&&Buffer.isBuffer(evidenceBytes),'RUNNER_REUSE_BYTES_REQUIRED');
+  const p=validateCutover(JSON.parse(producerReleaseBytes.toString('utf8')));
+  const producer={release_digest:p.digest,release_sha256:bytesHash(producerReleaseBytes),bundle_sha256:bundleHash,
+    source_sha:p.cutover.executor_exact_sha,fingerprint:p.executor.sha256};
+  const operation={source_sha:d.cutover.executor_exact_sha,fingerprint:d.executor.sha256};
+  requireFact(same(c.producer,producer)&&same(c.operation,operation)&&
+    producer.source_sha!==operation.source_sha&&producer.fingerprint!==operation.fingerprint,'RUNNER_REUSE_IDENTITIES');
+  const omit=(v,keys)=>Object.fromEntries(Object.entries(v).filter(([k])=>!keys.includes(k)));
+  requireFact(same(omit(p,['digest','cutover','executor']),omit(d,['digest','cutover','executor']))&&
+    same(omit(p.executor,['sha256']),omit(d.executor,['sha256']))&&
+    same(omit(p.cutover,['executor_exact_sha','bundle_sha256']),omit(d.cutover,['executor_exact_sha','bundle_sha256']))&&
+    d.cutover.bundle_sha256===bundleHash,'RUNNER_REUSE_PRODUCT_CHANGED');
+  const graph=(bytes,fingerprint)=>{
+    requireFact(Array.isArray(bytes)&&bytes.length>0&&bytes.every(r=>Buffer.isBuffer(r.bytes)),'RUNNER_REUSE_GRAPH_BYTES');
+    const rows=bytes.map(r=>({path:safePath(r.path),sha256:bytesHash(r.bytes)})).sort((a,b)=>a.path.localeCompare(b.path));
+    requireFact(new Set(rows.map(r=>r.path.toLowerCase())).size===rows.length&&dataHash(rows)===fingerprint,
+      'RUNNER_REUSE_GRAPH_FINGERPRINT');return rows;
+  };
+  const before=graph(beforeGraphBytes,producer.fingerprint),after=graph(afterGraphBytes,operation.fingerprint);
+  requireFact(same(before.map(r=>r.path),after.map(r=>r.path)),'RUNNER_REUSE_GRAPH_PATHS');
+  const changed=before.flatMap((r,i)=>r.sha256===after[i].sha256?[]:
+    [{path:r.path,before_sha256:r.sha256,after_sha256:after[i].sha256}]);
+  const runnerPaths=['ops/ro-stack/krm-session-runner.mjs','ops/ro-stack/krm-session-runner.ps1'];
+  requireFact(changed.length>0&&changed.every(r=>runnerPaths.includes(r.path))&&same(c.changed_runner_rows,changed),
+    'RUNNER_REUSE_DIFF');
+  requireFact(Array.isArray(c.actions)&&c.actions.length===1&&c.actions[0]==='inspect'&&c.actions.includes(action),
+    'RUNNER_REUSE_ACTION');
+  requireFact(bytesHash(evidenceBytes)===c.compatibility_sha256,'RUNNER_REUSE_EVIDENCE_BYTES');
+  const evidence=JSON.parse(evidenceBytes.toString('utf8'));
+  requireFact(same(evidence,{schema_version:'krm-runner-direct-compatibility-v1',result:'PASS',
+    producer_release_digest:p.digest,operation_release_digest:d.digest,bundle_sha256:bundleHash,
+    before_fingerprint:producer.fingerprint,after_fingerprint:operation.fingerprint,
+    changed_runner_rows:changed,actions:c.actions}),'RUNNER_REUSE_COMPATIBILITY');
+  return {result:'ISOLATED_CANDIDATE_PASS',production_admission:false,production_touched:false,
+    evidence_scope:'ISOLATED_PRODUCER_CONSUMER_INTAKE',identity,producer,operation,changed_runner_rows:changed};
+}
+export function consumeIsolatedRunnerReuseCandidate(input){
+  requireFact(input.mode==='ISOLATED_CANDIDATE','RUNNER_REUSE_ISOLATED_ONLY');
+  legacyIsolatedOnly(input.root);legacyIsolatedOnly(path.dirname(input.bundleFile));
+  // Keep all existing bundle and payload verification before consumption.
+  const verified=verifyBundle(input.bundleFile,input.bundleHash,input.root,true);
+  requireFact(verified.bundle.test_mode===true,'RUNNER_REUSE_FIXTURE_ONLY');
+  const result=evaluateRunnerReuseCandidate(input);
+  const producer=JSON.parse(input.producerReleaseBytes.toString('utf8'));
+  if(verified.binding)requireFact(same(verified.binding.release,producer),'RUNNER_REUSE_SEALED_PRODUCER');
+  assertBundleRelease(input.release,verified.bundle,input.bundleHash,verified.manifest,verified.bundleRoot,
+    {...verified.binding,release:producer},runnerReuseToken);
+  return {...result,producer_binding:verified.binding?'SEALED':'AUTHORITY_BOUND_FIXTURE_BYTES',
+    bundle_verified:true,mutation_performed:false};
 }
 export function loadRelease(file,expectedHash){
   requireFact(path.isAbsolute(file||'')&&hex(expectedHash,64),'HASH_BOUND_RELEASE_REQUIRED');

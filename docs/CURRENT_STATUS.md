@@ -1,3 +1,10 @@
+## 2026-10-07 G104 changed-runner reuse 隔離候選
+
+- 原 authority 模組新增隔離唯讀候選；綁原 producer release／bundle、新 runner source／FP、實際graph差異及相容證據。正式預設入口與Production准入未改。
+- 候選direct 26 PASS、既有V2 Native定向3 PASS。兩次消費仍驗原bundle；新seal與輸出寫入均0，sealed tree／STATE hash不變。失敗成本及直接入口已記於G104工具文件。
+- 範圍僅ISOLATED_PRODUCER_CONSUMER_INTAKE，既有fixture的producer bytes由authority明確綁定，尚無完整sealed producer／新runner runtime／Production證據。正式verifyBundle tooling gate與executeKrm未採候選；由PC依實際操作決定正式整合，108不新增前置。
+- 前輪content-first 0ecb3ce9及已通過進度／成本證據沿用；兩baselineFAIL與缺件限制保留。未重全套／全歷史／完整producer。
+
 ## 2026-10-07 G104 連續沿用、缺件早擋與執行成本
 
 - SOURCE CANDIDATE：連續兩次未變更 Web ADOPT 保存原 launch proof 與本代 observation，避免下次退回 APPLY；即時 identity 與 drift 驗證保留。Web／accepted-baseline 直接測試 16 PASS。
