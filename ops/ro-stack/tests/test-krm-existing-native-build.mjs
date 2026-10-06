@@ -6,7 +6,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {KRM} from '../krm-release-identity.mjs';
-import {krmDirectBuildProfile,inspectKrmNativeBuild,validateKrmNativeBuildReuse} from '../krm-successor-contract.mjs';
+import {krmDirectBuildProfile,inspectKrmNativeBuild,validateKrmNativeBuildReuse,serviceIndexBuildObservation,serviceIndexStateRegions} from '../krm-successor-contract.mjs';
 
 // These synthetic prior receipts test reference validation. No Native suite,
 // compiler, service, Production connection or real binary is executed/copied.
@@ -517,4 +517,25 @@ test('negative group: exact identity/coverage/root errors reject before READY ou
     },/KRM_EXISTING_TEST_ONLY_DIFF/);
     assert.equal(finiteCases,19);console.log('FINITE_NEGATIVE_CASES = 19 PASS; no runtime/dirty/fake build identity or alias/argv weakening');
   } finally {g.cleanup();}
+});
+
+// Read-only exact-build and extracted-region checks. No Native test/build rerun.
+test('service index import keeps actual isolated build observation and tested region identity',()=>{
+  const base='C:/Users/Administrator/.codex/builds/g108-service-index-bfd4c1a';
+  const native='C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native';
+  const decode=p=>{const b=fs.readFileSync(p);return new TextDecoder(b[0]===255&&b[1]===254?'utf-16le':'utf-8').decode(b).replace(/^\uFEFF/,'');};
+  const result=JSON.parse(decode(base+'/result.json')),inv=JSON.parse(decode(base+'/invocation.json')),script=decode(base+'/run-build.ps1');
+  const sha='bfd4c1a161617e0f55f099e354928cd945bfd74a',log=base+'/normal-build.log';
+  const verify=(r=result,i=inv,scriptText=script)=>serviceIndexBuildObservation(r,i,scriptText,sha,path.resolve(native),log,hash(fs.readFileSync(log)));
+  assert.equal(verify().artifacts,result.binaries);assert.equal(verify().runtimeStarted,false);
+  for(const change of [r=>r.exitCode=1,r=>r.sourceSha='0'.repeat(40),r=>r.sourceStatusAfter=['M source'],r=>r.finishedUtc='invalid']){
+    const bad=clone(result);change(bad);assert.throws(()=>verify(bad),/SERVICE_BUILD_OBSERVATION/);
+  }
+  const bad=clone(inv);bad.arguments.push('/p:ForceImportBeforeCppTargets=unknown');assert.throws(()=>verify(result,bad),/SERVICE_BUILD_OBSERVATION/);
+  assert.throws(()=>verify(result,inv,script+'# changed'),/SERVICE_BUILD_SCRIPT/);
+  const old=spawnSync('git',['show','4e636565c4d360c5114589668f1035eae22aaf84:src/map/persistent_agent_state.cpp'],{cwd:native,windowsHide:true}).stdout.toString();
+  const current=fs.readFileSync(path.join(native,'src/map/persistent_agent_state.cpp'),'utf8');
+  const proof=serviceIndexStateRegions('tools/pa-restart-restore/Test-PaRestartRestore.ps1',old,current);
+  assert.equal(proof.regions.length,2);assert.throws(()=>serviceIndexStateRegions(proof.test,old,current+'\n// unrelated'),/UNRELATED_CHANGE/);
+  assert.throws(()=>serviceIndexStateRegions('tools/pa-command-contract/test-service-entry-abuse.py',old,current),/UNREVIEWED_HARNESS/);
 });

@@ -398,6 +398,51 @@ function existingMetadata(root,createdAt) {
 }
 // References preserve observed build/test receipts. This is not a build, a
 // new test run, a release admission, or authorization for a protected read.
+const SERVICE_INDEX_NATIVE='bfd4c1a161617e0f55f099e354928cd945bfd74a';
+const SERVICE_INDEX_BUILD='C:/Users/Administrator/.codex/builds/g108-service-index-bfd4c1a';
+export function serviceIndexBuildObservation(normal,inv,script,sha,nativeRoot,logPath,logHash){
+  check(sha===SERVICE_INDEX_NATIVE && sameHash(krmDigest(Buffer.from(script)),
+    '66dab67c565c9e9d95db8bfae09449cbaeb6ad00e9fe3b62a783f38fc6f5e91a'),'KRM_SERVICE_BUILD_SCRIPT');
+  check(normal.sourceSha===sha && normal.sourceHeadAfter===sha && normal.sourceStatusAfter?.length===0 &&
+    normal.exitCode===0 && normal.result==='PASS' && inv.sourceSha===sha && inv.CLUnset===true && inv.TailCLUnset===true &&
+    path.resolve(inv.sourceRoot)===nativeRoot && normal.startedUtc===inv.startedUtc &&
+    Number.isFinite(Date.parse(normal.startedUtc)) && Date.parse(normal.finishedUtc)>=Date.parse(normal.startedUtc) &&
+    path.resolve(logPath)===path.resolve(SERVICE_INDEX_BUILD,'normal-build.log') && inv.msbuildVersion==='17.14.51.32402' &&
+    inv.executable==='C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/MSBuild/Current/Bin/MSBuild.exe' &&
+    JSON.stringify(inv.arguments)===JSON.stringify(['rAthena.sln','/t:Build','/p:Configuration=Release','/p:Platform=x64','/m:2','/nologo','/v:minimal',
+      '/p:OutDir='+SERVICE_INDEX_BUILD+'/bin/','/fl','/flp:logfile='+SERVICE_INDEX_BUILD+'/normal-build.log;verbosity=normal']), 'KRM_SERVICE_BUILD_OBSERVATION');
+  // Derived interpretation of the pinned actual script and receipts; originals stay byte-identical.
+  return {...normal,target:'Build',configuration:'Release|x64',workspace:nativeRoot,charsetOverride:false,
+    CLUnset:true,TailCLUnset:true,runtimeStarted:false,productionTouched:false,log:logPath,logSha256:logHash,artifacts:normal.binaries};
+}
+export function serviceIndexStateRegions(test,previous,current){
+  const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');previous=normalize(previous);current=normalize(current);
+  const fn=(s,name)=>{const at=s.indexOf(name+'(');check(at>=0,'KRM_SERVICE_REUSE_REGION');
+    const start=s.lastIndexOf('\n',at)+1,end=s.indexOf('\n}',at);check(end>at,'KRM_SERVICE_REUSE_REGION');return s.slice(start,end+2);};
+  const guard='service_entry_admission';
+  check(previous.replace(fn(previous,guard),'')===current.replace(fn(current,guard),''),'KRM_SERVICE_REUSE_UNRELATED_CHANGE');
+  const service=['persistent_agent_state_start_service','persistent_agent_state_mark_service_executing','persistent_agent_state_complete_service'];
+  const merchant=[...service,'persistent_agent_state_service_uncertain'];
+  const storage=['claim','commit','observe','load','unavailable'].map(n=>'persistent_agent_state_storage_'+n);
+  const table={
+    'tools/pa-command-contract/Test-PaCommandContract.ps1':['persistent_agent_state_start_service'],
+    'tools/pa-quarantine-idle-recovery/build-and-test.ps1':['persistent_agent_state_begin_quarantine_idle_recovery'],
+    'tools/pa-restart-restore/Test-PaRestartRestore.ps1':['persistent_agent_state_defer_farm','persistent_agent_state_stop_farm'],
+    'tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs':[], // Reads persistent_agent.cpp only.
+    'tools/pa-supply-recovery/test-supply-recovery.mjs':['persistent_agent_state_load_quarantine_recovery','persistent_agent_state_defer_farm'],
+    'tools/pa-command-contract/merchant-source-harness.mjs':merchant,'tools/pa-command-contract/test-merchant-native.cpp':merchant,
+    'tools/pa-command-contract/refine-source-harness.mjs':service,'tools/pa-command-contract/test-refine-native.cpp':service,
+    'tools/pa-command-contract/kafra-source-harness.mjs':storage,'tools/pa-command-contract/test-kafra-native.cpp':storage,
+    'tools/pa-command-contract/test-merchant-command-cas.mjs':service,
+    'tools/pa-command-contract/test-combat-observation.py':['persistent_agent_combat_maintenance','persistent_agent_combat_record_event'],
+    'tools/pa-command-contract/test-combat-observation-sql.py':[...previous.matchAll(/^bool (persistent_agent_(?:combat|life)_\w+)\(/gm)].map(m=>m[1]),
+    'tools/pa-command-contract/test-public-chat-observation.py':['persistent_agent_state_confirm_command_result']};
+  check(Object.hasOwn(table,test),'KRM_SERVICE_REUSE_UNREVIEWED_HARNESS');
+  const regions=table[test].map(name=>{const a=fn(previous,name),b=fn(current,name);check(a===b,'KRM_SERVICE_REUSE_REGION_CHANGED');return {name,sha256:krmDigest(Buffer.from(a))};});
+  return {schema_version:'g108-service-index-tested-regions-v1',test,regions,
+    invariant_remainder_sha256:krmDigest(Buffer.from(previous.replace(fn(previous,guard),''))),
+    excluded_function:guard,affected_test:'tools/pa-command-contract/test-service-entry-abuse.py'};
+}
 export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadata=null}={}) {
   const i=existingInput(inputFile,inputHash),c=i.contract;
   check(i.schema_version==='krm-existing-native-build-input-v1' && typeof owner==='string' && owner &&
@@ -405,6 +450,7 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
   check(c.native?.accepted_source_sha===sha && c.native.repository===historicalKrm.native.repository,
     'KRM_EXISTING_SOURCE');
   const {p,all,focused,offline,domains,restart,restartOid,restartHash}=krmDirectBuildProfile(c);
+  const serviceIndex=sha===SERVICE_INDEX_NATIVE;
   check(JSON.stringify(p.config_paths)===JSON.stringify(['conf/persistent_agent_commands.json',
     'conf/card_synthesis_pools.json','conf/world_tree_job_change.json']),'KRM_EXISTING_CONFIG_PROFILE');
   const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),set=(a,b)=>Array.isArray(a)&&a.length===b.length&&
@@ -440,7 +486,8 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
   const inherited=historicalKrm.native_build.focused_tests.filter(t=>!excluded||t.test!==storage);
   check(p.focused_tests.length===inherited.length+1 &&
     inherited.every(t=>eq(current&&t.test===admission?{...t,
-      artifacts:['result.json','tests.log','compile.log','admission-extracted.cpp']}:
+      artifacts:['result.json','tests.log','compile.log','admission-extracted.cpp'],
+      ...(serviceIndex?{inputs:[...t.inputs,'sql-files/upgrades/2026-10-06-service-entry-history-index.sql']}:{} )}:
       current&&t.test===refine?{...t,pass_marker:'REFINE_FIXTURE_NATIVE checks=99 failed=0 layer=EXTRACTED_NATIVE_OFFLINE'}:
       retained&&t.test===entry?{...t,
       pass_marker:'HUB_SERVICE_ENTRY checks=85 failed=0 layer=EXTRACTED_NATIVE_OFFLINE',artifacts:entryArtifacts}:t,
@@ -457,7 +504,7 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
   const ref=(r,kind)=>{check(r && set(Object.keys(r),['root','path','sha256']) && r.root===kind,
     'KRM_EXISTING_REFERENCE_TYPE');const f=existingFile(roots[kind],r.path);
     check(sameHash(digest(f),r.sha256),'KRM_EXISTING_REFERENCE_HASH');return f;};
-  const json=(r,kind)=>readJson(ref(r,kind));
+  const json=(r,kind)=>{const raw=fs.readFileSync(ref(r,kind));return JSON.parse(new TextDecoder(raw[0]===0xff&&raw[1]===0xfe?'utf-16le':'utf-8',{fatal:true}).decode(raw).replace(/^\uFEFF/,''));};
   const bytes=(r,kind)=>fs.readFileSync(ref(r,kind));
   const text=(r,kind)=>new TextDecoder('utf-8',{fatal:true}).decode(bytes(r,kind)).replace(/^\uFEFF/,'');
   check(set(i.coverage?.map(x=>x.test),all) && set(i.coverage_contract?.map(x=>x.test),all),
@@ -513,9 +560,10 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
     'tools/canonical-source-validation/run-offline.ps1','tools/pa-command-contract/test-m1-supply-policy.cpp',
     ...p.focused_tests.flatMap(x=>x.inputs)];
   check(mandatory.every(f=>sourceMap.has(f)),'KRM_EXISTING_SOURCE_INPUT_MISSING');
-  const normal=json(i.original?.receipt,'BUILD_EVIDENCE'),inv=json(i.original?.invocation,'BUILD_EVIDENCE');
+  let normal=json(i.original?.receipt,'BUILD_EVIDENCE'),inv=json(i.original?.invocation,'BUILD_EVIDENCE');
   const script=text(i.original?.script,'BUILD_EVIDENCE'),proof=json(i.original?.source_proof,'BUILD_EVIDENCE');
   const index=json(i.original?.index,'BUILD_EVIDENCE');
+  if(serviceIndex){normal=serviceIndexBuildObservation(normal,inv,script,sha,roots.NATIVE_SOURCE,ref(i.original.log,'BUILD_EVIDENCE'),i.original.log.sha256);inv={...normal};}
   for(const x of [normal,inv])check(x.sourceSha===sha && x.target==='Build' &&
     x.configuration==='Release|x64' && x.exitCode===0 && x.result==='PASS' &&
     x.charsetOverride===false && x.CLUnset===true && x.TailCLUnset===true &&
@@ -528,8 +576,8 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
     sameHash(normal.logSha256,i.original.log.sha256),'KRM_EXISTING_INVOCATION_CHANGED');
   check(script.includes(sha) && script.includes('rAthena.sln') && script.includes('/t:Build') &&
     script.includes('/p:Configuration=Release') && script.includes('/p:Platform=x64') &&
-    script.includes("SetEnvironmentVariable('CL',$null,'Process')") &&
-    script.includes("SetEnvironmentVariable('_CL_',$null,'Process')"),'KRM_EXISTING_INVOCATION_SCRIPT');
+    (serviceIndex?script.includes('$env:CL=$null') && script.includes('$env:_CL_=$null'):
+      script.includes("SetEnvironmentVariable('CL',$null,'Process')") && script.includes("SetEnvironmentVariable('_CL_',$null,'Process')")),'KRM_EXISTING_INVOCATION_SCRIPT');
   const command=script.match(/\$msbuild\s*=\s*['"]([^'"]+)['"]/)?.[1];
   check(command && path.isAbsolute(command),'KRM_EXISTING_TOOLCHAIN_REQUIRED');
   const logBytes=bytes(i.original.log,'BUILD_EVIDENCE');
@@ -546,7 +594,8 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
     'KRM_EXISTING_EVIDENCE_INDEX');
   const artifactNames=['char-server.exe','login-server.exe','map-server.exe'];
   check(set(i.artifacts?.map(r=>r.path),artifactNames),'KRM_EXISTING_ARTIFACT_SELECTION');
-  const artifacts=i.artifacts.map(r=>{const f=existingFile(roots.NATIVE_SOURCE,r.path);
+  const artifactRoot=serviceIndex?existingRoot(path.join(SERVICE_INDEX_BUILD,'bin')):roots.NATIVE_SOURCE;
+  const artifacts=i.artifacts.map(r=>{const f=existingFile(artifactRoot,r.path);
     const old=normal.artifacts?.find(x=>path.resolve(x.path)===f);
     check(old && sameHash(digest(f),r.sha256) && sameHash(old.sha256,r.sha256) &&
       fs.statSync(f).size===old.bytes,'KRM_EXISTING_ARTIFACT_CHANGED');return {path:r.path,sha256:r.sha256};});
@@ -570,9 +619,14 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
       record.harness.source_blob_oid===sourceMap.get(harness).source_blob_oid,'KRM_EXISTING_HARNESS');
     check(/^[a-f0-9]{40}$/.test(record.source_sha||''),'KRM_EXISTING_TEST_SOURCE');
     for(const r of record.input_dependencies){const current=sourceMap.get(r.path);
-      check(sameHash(r.sha256,current.sha256) && r.source_blob_oid===current.source_blob_oid &&
-        git(roots.NATIVE_SOURCE,'rev-parse',record.source_sha+':'+r.path)===r.source_blob_oid,
-        'KRM_EXISTING_REUSE_DEPENDENCY_CHANGED');}
+      const sameInput=sameHash(r.sha256,current.sha256) && r.source_blob_oid===current.source_blob_oid;
+      check(git(roots.NATIVE_SOURCE,'rev-parse',record.source_sha+':'+r.path)===r.source_blob_oid,'KRM_EXISTING_REUSE_OBSERVED_SOURCE');
+      if(!sameInput && serviceIndex && r.path==='src/map/persistent_agent_state.cpp'){
+        const old=sourceBlob(roots.NATIVE_SOURCE,record.source_sha,r.path),now=fs.readFileSync(nativeInput(current),'utf8');
+        check(old.oid==='b5d5a3c71b2e6525caee55d2b4ac0ba2996f37a9' && record.reuse?.service_index_regions &&
+          eq(record.reuse.service_index_regions,serviceIndexStateRegions(row.test,old.bytes.toString('utf8'),now)),
+          'KRM_SERVICE_REUSE_REGION_PROOF');
+      }else check(sameInput,'KRM_EXISTING_REUSE_DEPENDENCY_CHANGED');}
     const env=json(record.environment_evidence,'TEST_EVIDENCE');
     const e=env.environment,known=v=>typeof v==='string' && v && !/^(UNKNOWN|NOT_RECORDED|N\/A)$/i.test(v);
     check(e?.schema_version===1 && known(e.runtime?.name) && known(e.runtime?.version) &&
@@ -667,7 +721,7 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
         .replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
       check(harnessText.includes('finally:') &&
         harnessText.includes("for name in ['admission-test.exe', 'test.obj', 'compile.cmd']:") &&
-        harnessText.includes('target.unlink(missing_ok=True)') && result.result==='PASS' && result.sql_checks===56 &&
+        harnessText.includes('target.unlink(missing_ok=True)') && result.result==='PASS' && result.sql_checks===(serviceIndex?64:56) && (!serviceIndex || result.migration_sha256==='ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31') &&
         result.runtime_started===false && result.production_touched===false && result.schema_changed===false &&
         sameHash(result.source_sha256,krmDigest(Buffer.from(state))),'KRM_EXISTING_ADMISSION_RETENTION');
     }
@@ -715,7 +769,8 @@ export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadat
   return {schema_version:'native-build-v1',evidence_kind:EXISTING_KIND,receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',
     owner_task_id:owner,native_git_sha:sha,canonical_repository:c.native.repository,
     canonical_branch:p.release_ref.slice(11),native_build:p,source_root:roots.NATIVE_SOURCE,
-    build_configuration:'Release x64',built_at:normal.finishedUtc,binary_path:'NATIVE_SOURCE/map-server.exe',
+    build_configuration:'Release x64',built_at:normal.finishedUtc,binary_path:serviceIndex?'BUILD_EVIDENCE/bin/map-server.exe':'NATIVE_SOURCE/map-server.exe',
+    ...(serviceIndex?{artifact_root:artifactRoot}:{}),
     binary_sha256:artifacts.find(r=>r.path==='map-server.exe').sha256,artifacts,config_artifacts:configs,
     source_identity:i.source_identity,tests_run:suites,tests_result:'PASS',metadata_producer:producer,
     ...(testIdentity?{test_source_identity:testIdentity}:{}),

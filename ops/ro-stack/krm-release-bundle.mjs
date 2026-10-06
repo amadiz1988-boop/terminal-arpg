@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease } from './krm-release-precheck.mjs';
+import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
   assertCompositeState,adoptedConfigMatches,configPreimages } from './krm-executor-contract.mjs';
@@ -178,6 +179,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   check(!path.resolve(output).toLowerCase().startsWith(path.resolve(productionRoot).toLowerCase()+path.sep),
     'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
   const manifest=read(manifestPath),build=read(buildReceipt),baseline=read(at(productionRoot,STATE));
+  const artifactRoot=build.artifact_root===undefined?nativeRoot:inspectExistingNativeBuild(build,nativeRoot,KRM).artifact_root;
   const beforeStateHash=hash(at(productionRoot,STATE));
   fs.mkdirSync(output,{recursive:false});
   if(binding){
@@ -188,7 +190,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   copyVerified(buildReceipt,at(output,'native-build.json'),hash(buildReceipt));
   writeNew(at(output,'preflight.json'),proof);copyVerified(at(productionRoot,STATE),at(output,'baseline.json'),beforeStateHash);
   const native=[...build.artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.path,
-    source:'native/'+r.path,sha256:r.sha256,original:at(nativeRoot,r.path)})),
+    source:'native/'+r.path,sha256:r.sha256,original:at(artifactRoot,r.path)})),
     ...build.config_artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.source_path,
       source:'native/'+r.source_path,sha256:r.sha256,original:at(nativeRoot,r.source_path)}))].map(r=>{
     copyVerified(r.original,at(output,r.source),r.sha256);
