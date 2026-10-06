@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {createLiveStatusView} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import {jobChangePayload, parseJobChangeOptions, parseJobChangeReceipt, jobChangeReadback, jobChangeSnapshot} from '../ops/ro-stack/dashboard/job-change-contract.mjs';
 import {JobChangeSession} from '../ops/ro-stack/dashboard/job-change-session.mjs';
 import {readJobChangeModel, readJobChangeReadback} from '../ops/ro-stack/dashboard/job-change-server.mjs';
@@ -59,6 +60,21 @@ await test('Knight outside Thief branches is never submitted',async()=>{let call
 await test('read model uses scoped account and native options',async()=>{
   const s=await readJobChangeModel({characterId:9,accountId:3},{readState:async()=>state,readLive:async()=>live,readModel:async()=>model,decodeHex:s=>s,sql:async(query)=>{assert.match(query,/s.account_id=3/);return JSON.stringify(entry);}});
   assert.equal(s.available,true);assert.equal(s.services[0].npcName,entry.npcName);
+});
+await test('actual Dashboard Job readers preserve Native account identity through shared readiness',async()=>{
+  const dashboard=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+  const wiring=dashboard.slice(dashboard.indexOf('const jobChangeReaders = {'),dashboard.indexOf('async function readJobChangeSnapshot('));
+  let accountId=3;
+  const row=()=>({accountId,charId:9,revision:4,resident:true,map:'g8l_hub',ageMs:0});
+  const context=vm.createContext({sql:async()=>JSON.stringify(entry),readAgentStateRow:async()=>state,
+    readPersistentAgentLiveStatusRow:async()=>row(),readPersistentAgentLiveStatusView:async()=>createLiveStatusView(row()),
+    createLiveStatusView,LIVE_STATUS_MAX_AGE_MS:15000,readServerAgentReadModel:async()=>model,decodeHexText:s=>s});
+  const readers=vm.runInContext(wiring+';jobChangeReaders',context);
+  const snapshot=await readJobChangeModel({characterId:9,accountId:3},readers);
+  const controller={charId:9,revision:4,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,liveStatus:live};
+  assert.equal(serviceEntryReady({commandId:id,charId:9,action:'service_enter',status:'CONFIRMED',resultingRevision:4,receipt:entry},
+    snapshot,{commandId:id,charId:9,serviceKind:'JOB_CHANGE'},controller),true);
+  accountId=4;assert.equal((await readJobChangeModel({characterId:9,accountId:3},readers)).consistent,false);
 });
 await test('readback denies another account',async()=>{
   const s=await readJobChangeReadback({characterId:9,accountId:4},{readState:async()=>state,readLive:async()=>live,readModel:async()=>model});assert.equal(s.consistent,false);

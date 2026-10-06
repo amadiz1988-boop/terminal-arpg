@@ -2913,7 +2913,10 @@ async function readRefineSnapshot(account) {
 
 const jobChangeReaders = {
   sql: (...args) => sql(...args), readState: readAgentStateRow,
-  readLive: readPersistentAgentLiveStatusView, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
+  readLive: async (charId) => {
+    const row = await readPersistentAgentLiveStatusRow(charId);
+    return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId};
+  }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
 async function readJobChangeSnapshot(account) {
   return readJobChangeModel(account, jobChangeReaders);
