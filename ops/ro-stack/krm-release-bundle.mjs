@@ -11,7 +11,7 @@ import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyRe
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
   assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
-  verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile} from './krm-executor-contract.mjs';
+  verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile,indexPredecessorHistory} from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
@@ -79,8 +79,9 @@ export function sealPredecessorObjects({productionRoot,output,predecessor:p,test
   };
   const history=p.history.map(sealRef),controls=Object.fromEntries(
     ['journal','lease','pending','state'].map(k=>[k,p[k]?sealRef(p[k]):null]));
+  const historyIndex=indexPredecessorHistory(history);
   const sealedOverlay=ref=>{
-    const match=history.find(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+    const match=historyIndex.find(ref);
     check(match,'KRM_WEB_OVERLAY_NOT_SEALED');return match;
   };
   const predecessor={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,...controls,history,
@@ -329,13 +330,14 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       r.original_path===proof.predecessor.history[i].path && sameHash(r.sha256,proof.predecessor.history[i].sha256)),
       'KRM_PREDECESSOR_HISTORY_BINDING_INVALID');
     for(const ref of p.history)verifyHistoryReference(dir,ref);
+    const historyIndex=indexPredecessorHistory(p.history);
     const j=verifyReference(dir,p.journal),l=predecessorLease(p,dir);
     check(equal(p.aborted_lineage||null,proof.predecessor.aborted_lineage||null),'KRM_ABORT_LINEAGE_SEAL_CHANGED');
     if(p.aborted_lineage) {
       const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
       verifyAbortedLineage({predecessor:spec,journal:j,bundle:old,lease:l,pending:verifyReference(dir,p.pending),state,
         lineage:p.aborted_lineage,testMode,resolve:ref=>{
-          const matches=p.history.filter(r=>r.original_path===ref.path && sameHash(r.sha256,ref.sha256));
+          const matches=historyIndex.matches(ref);
           check(matches.length>0,'KRM_ABORT_LINEAGE_NOT_SEALED');return verifyHistoryReference(dir,matches[0]);
         }});
     }
@@ -349,14 +351,14 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     for(const [i,o] of sealedOverlays.entries())for(const k of WEB_OVERLAY_KEYS) {
       const ref=o[k],bound=boundOverlays[i][k];
       check(ref?.original_path && ref.original_path===bound?.path && sameHash(ref.sha256,bound.sha256) &&
-        p.history.some(h=>h.path===ref.path && h.original_path===ref.original_path && sameHash(h.sha256,ref.sha256)),
+        historyIndex.matches({path:ref.original_path,sha256:ref.sha256}).some(h=>h.path===ref.path),
         'KRM_WEB_OVERLAY_BINDING_INVALID');
     }
     for(const [i,o] of sealedOverlays.entries()) {
       const extra=[...(o.consumed_failed_evidence||[]),...(o.complete_manifest?[o.complete_manifest]:[])];
       const bound=[...(boundOverlays[i].consumed_failed_evidence||[]),...(boundOverlays[i].complete_manifest?[boundOverlays[i].complete_manifest]:[])];
       check(extra.length===bound.length&&extra.every((r,n)=>r.original_path===bound[n].path&&sameHash(r.sha256,bound[n].sha256)&&
-        p.history.some(h=>h.path===r.path&&h.original_path===r.original_path&&sameHash(h.sha256,r.sha256))),'KRM_G95_OVERLAY_EVIDENCE_NOT_SEALED');
+        historyIndex.matches({path:r.original_path,sha256:r.sha256}).some(h=>h.path===r.path)),'KRM_G95_OVERLAY_EVIDENCE_NOT_SEALED');
     }
     check(sealedOverlays.every((o,i)=>equal(o.live_amendment??null,boundOverlays[i].live_amendment??null) &&
       (testMode || equal(o.live_amendment??null,spec.web_overlays[i].live_amendment??null))),'KRM_WEB_OVERLAY_AMENDMENT_BINDING_INVALID');

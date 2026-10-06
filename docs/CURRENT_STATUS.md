@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-10-06 G104 thirty-minute stage A history verification candidate
+
+SOURCE_ONLY，基線 4a0bd79634802bfe37ae07f45837f5695044176a。歷史清單以單次建立的 exact path／SHA Map 取代 rollover、aborted lineage 與 overlay 的重複全表掃描，保留原有 duplicate／first-match 語意。
+JSON 與 opaque evidence 使用同一份新讀入 bytes 做 hash、長度檢查及嚴格解碼；V2 JSON 由 3 次讀檔降為 1 次。既有 JSON parse cache 命中仍重新驗證每個實體檔案，沒有跨呼叫 bytes cache，第二輪完整 verifyBundle 與 mutable-state gates 保留。
+binary-history 17 PASS、rollover／composite 129 PASS／3 SKIP、seal／V2 resume 子集 4 PASS。索引 100／1000／10000 筆 fixture 的來源走訪恰為 100／1000／10000 次；最新 10000 筆查找耗時 19.357ms。這是 isolated fixture 結果，正式 118k 歷史封存／部署與半小時目標 NOT MEASURED。
+未推送、未採用、未部署；W2 兩份既有 dirty tests 保留且不納入此候選。報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w30a-history-verification-implementation.txt。
+
 ## 2026-10-06 G104 W1 dependency preflight candidate
 
 SOURCE_ONLY，基線 d147865b397a34287c27d52651200572f9418e27。precheck 在 WEB／BASELINE 前先確認 production-capabilities.json 存在（G108 曾於約 15 分鐘後才 ENOENT）；Invoke-DashboardStop 於非測試模式、任何停止前呼叫 Assert-DashboardStartDependencies，用與啟動相同的 Get-Command 解析 pwsh／node 並確認 dashboard-service.ps1（G108 曾停服務後啟動與回復皆找不到 pwsh）。

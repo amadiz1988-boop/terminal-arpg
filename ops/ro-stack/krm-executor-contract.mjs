@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
+import { boundedPath, digest, readJson, decodeGovernanceJson } from './legacy-production-baseline.mjs';
 import { KRM,krmDigest,krmAdditiveSqlRetention,restoreKrmSealBinding,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
@@ -407,10 +407,23 @@ export function evidenceAlias(root,p) {
   at(root,p);return p;
 }
 const isEvidenceContext=r=>r && typeof r==='object' && r.schema===PREDECESSOR_OBJECTS_V2;
-export function resolveEvidenceFile(root,ref) {
+// An index of metadata only. Byte validation and mutable-state checks stay fresh.
+export function indexPredecessorHistory(rows) {
+  const paths=new Map();
+  for(const row of rows) {
+    const logical=row.original_path,sha=row.sha256;
+    if(!sameHash(sha,sha))continue;
+    let hashes=paths.get(logical);if(!hashes){hashes=new Map();paths.set(logical,hashes);}
+    const key=sha.toUpperCase(),matches=hashes.get(key);
+    if(matches)matches.push(row);else hashes.set(key,[row]);
+  }
+  const matches=ref=>sameHash(ref.sha256,ref.sha256)?paths.get(ref.path)?.get(ref.sha256.toUpperCase())||[]:[];
+  return {matches,find:ref=>matches(ref)[0]};
+}
+function resolveEvidenceLocation(root,ref) {
   if(!isEvidenceContext(root)) {
     if(ref?.source_path){evidenceAlias(root,ref.path);evidenceAlias(root,ref.source_path);}
-    return at(root,ref.source_path||ref.path);
+    return {file:at(root,ref.source_path||ref.path)};
   }
   check(ref?.path && sameHash(ref.sha256,ref.sha256),'KRM_EVIDENCE_REFERENCE_INVALID');
   at(root.root,ref.path);
@@ -427,9 +440,22 @@ export function resolveEvidenceFile(root,ref) {
   const object=root.objects.get(alias.sha256.toUpperCase());
   check(object,'KRM_EVIDENCE_OBJECT_MISSING');
   const file=at(root.root,object.path);
-  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===object.bytes &&
-    sameHash(hash(file),object.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===object.bytes,
+    'KRM_EVIDENCE_HASH_CHANGED');
+  return {file,object};
+}
+export function resolveEvidenceFile(root,ref) {
+  const {file,object}=resolveEvidenceLocation(root,ref);
+  if(object)check(sameHash(hash(file),object.sha256),'KRM_EVIDENCE_HASH_CHANGED');
   return file;
+}
+function readVerifiedEvidence(root,ref,code='KRM_EVIDENCE_HASH_CHANGED') {
+  check(ref,code);
+  const {file,object}=resolveEvidenceLocation(root,ref);
+  check(fs.existsSync(file) && fs.lstatSync(file).isFile(),code);
+  const bytes=fs.readFileSync(file),sha=krmDigest(bytes);
+  check(sameHash(sha,ref.sha256) && (!object || bytes.length===object.bytes && sameHash(sha,object.sha256)),code);
+  return bytes;
 }
 function predecessorObjectRefs(p) {
   return [...p.history,...['journal','lease','pending','state'].map(k=>p[k]),
@@ -448,9 +474,8 @@ export function verifyPredecessorObjects(bundle,root) {
     check(keys(row,['path','sha256','bytes']) && row.path===predecessorObjectPath(row.sha256) &&
       row.sha256===row.sha256.toUpperCase() && Number.isSafeInteger(row.bytes) && row.bytes>=0 &&
       !objects.has(row.sha256),'KRM_EVIDENCE_OBJECT_INVALID');
-    const file=resolveEvidenceFile(root,row);
-    check(fs.existsSync(file) && fs.lstatSync(file).isFile() && fs.statSync(file).size===row.bytes &&
-      sameHash(hash(file),row.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    const bytes=readVerifiedEvidence(root,row);
+    check(bytes.length===row.bytes,'KRM_EVIDENCE_HASH_CHANGED');
     objects.set(row.sha256,row);
   }
   for(const row of table.aliases) {
@@ -484,12 +509,11 @@ export function predecessorReferenceBase(root,ref) {
   return {...root,logical_base:path.posix.dirname(logical)};
 }
 export function verifyReference(root,ref,{jsonCache}={}) {
-  check(ref,'KRM_EVIDENCE_HASH_CHANGED');
-  const file=resolveEvidenceFile(root,ref);
-  check(sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+  // Decode the exact bytes just hashed. No re-open or cross-call byte cache.
+  const bytes=readVerifiedEvidence(root,ref);
   const key=ref.sha256.toUpperCase();
   if(jsonCache?.has(key))return jsonCache.get(key);
-  const value=read(file);if(jsonCache)jsonCache.set(key,value);return value;
+  const value=decodeGovernanceJson(bytes);if(jsonCache)jsonCache.set(key,value);return value;
 }
 // Sealed Hub package payloads (binary map cache, scripts, catalogs) are opaque
 // bytes, including the same payloads inside predecessor-evidence copies of older
@@ -502,9 +526,8 @@ export function isSealedHubPayload(p) {
 }
 export function verifySealedPayload(root,ref,size) {
   check(ref && isSealedHubPayload(ref.original_path??ref.path),'KRM_SEALED_PAYLOAD_PATH_INVALID');
-  const file=resolveEvidenceFile(root,ref);
-  check(fs.existsSync(file) && fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256) &&
-    (size===undefined || fs.statSync(file).size===size),'KRM_EVIDENCE_HASH_CHANGED');
+  const bytes=readVerifiedEvidence(root,ref);
+  check(size===undefined || bytes.length===size,'KRM_EVIDENCE_HASH_CHANGED');
   return null;
 }
 // Copied predecessor history: Hub payload bytes by hash, everything else as JSON.
@@ -513,14 +536,15 @@ export function verifyHistoryReference(root,ref,options) {
   const hubPrefix='.local/ro-stack/krm-transactions/'+G108_HUB_CORRECTION.transaction_id+'/'+G108_HUB_CORRECTION.directory+'/';
   const hubSuffix=typeof logical==='string'&&logical.startsWith(hubPrefix)?logical.slice(hubPrefix.length):'';
   if(/^(before|after)\/[01]$/.test(hubSuffix)){
-    const [kind,index]=hubSuffix.split('/'),row=G108_HUB_CORRECTION.rows[Number(index)],file=resolveEvidenceFile(root,ref);
-    check(sameHash(ref.sha256,row[kind])&&sameHash(hash(file),row[kind]),'KRM_G108_HUB_BACKUP_CHANGED');
+    const [kind,index]=hubSuffix.split('/'),row=G108_HUB_CORRECTION.rows[Number(index)];
+    check(sameHash(ref.sha256,row[kind]),'KRM_G108_HUB_BACKUP_CHANGED');
+    readVerifiedEvidence(root,ref,'KRM_G108_HUB_BACKUP_CHANGED');
     return null;
   }
   if(OBJECT_ALIAS.test(logical||'') || BACKUP_ALIAS.test(logical||'') || PAYLOAD_ALIAS.test(logical||'')) {
-    const file=resolveEvidenceFile(root,ref),object=OBJECT_ALIAS.exec(logical);
-    check((!object || sameHash(object[1],ref.sha256)) && fs.existsSync(file) &&
-      fs.lstatSync(file).isFile() && sameHash(hash(file),ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    const object=OBJECT_ALIAS.exec(logical);
+    check(!object || sameHash(object[1],ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
+    readVerifiedEvidence(root,ref);
     return null;
   }
   return isSealedHubPayload(logical) ? verifySealedPayload(root,ref) : verifyReference(root,ref,options);

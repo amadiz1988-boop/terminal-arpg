@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { once } from 'node:events';
 import zlib from 'node:zlib';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
@@ -13,6 +12,73 @@ import { at,read,hash,atomic,reference,verifyReference,verifyHistoryReference,is
 import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
 import { HUB_FILES,inspectAppliedRolloverHistory } from '../krm-rollover-admission.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
+import * as executorContract from '../krm-executor-contract.mjs';
+
+test('history index keeps exact paths hash casing duplicates and linear reference visits',()=>{
+  assert.equal(typeof executorContract.indexPredecessorHistory,'function');
+  const sha='A'.repeat(64),other='B'.repeat(64),first={original_path:'Case/path',path:'one',sha256:sha};
+  const rows=[first,{...first,path:'two',sha256:sha.toLowerCase()},{...first,path:'three',sha256:other}];
+  const index=executorContract.indexPredecessorHistory(rows);
+  assert.deepEqual(index.matches({path:first.original_path,sha256:sha.toLowerCase()}),rows.slice(0,2));
+  assert.equal(index.find({path:first.original_path,sha256:sha}),first);
+  for(const ref of [{path:'case/path',sha256:sha},{path:first.original_path,sha256:'bad'},{path:'missing',sha256:sha}])assert.deepEqual(index.matches(ref),[]);
+  for(const count of [100,1000,10000]){
+    let visits=0;const refs=Array.from({length:count},(_,i)=>({get original_path(){visits++;return 'history/'+i;},sha256:sha}));
+    const start=performance.now(),lookup=executorContract.indexPredecessorHistory(refs);
+    for(let i=0;i<count;i++)assert.ok(lookup.find({path:'history/'+i,sha256:sha.toLowerCase()}));
+    assert.equal(visits,count,'one source-path visit per index row, no rescan per lookup');
+    console.log('G104_HISTORY_INDEX_TIMING '+JSON.stringify({refs:count,source_path_visits:visits,lookups:count,elapsed_ms:performance.now()-start}));
+  }
+});
+
+function tinyHistory(t,bytes=Buffer.from('{"value":1}\n')) {
+  const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-history-fast-')));
+  t.after(()=>{assert.equal(path.dirname(root),fs.realpathSync.native(os.tmpdir()));assert.match(path.basename(root),/^krm-history-fast-/);fs.rmSync(root,{recursive:true});});
+  const source=at(root,'.local/ro-stack/source.json');fs.mkdirSync(path.dirname(source),{recursive:true});fs.writeFileSync(source,bytes);
+  const digest=hash(source),objectPath=executorContract.predecessorObjectPath(digest),file=at(root,objectPath);
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.copyFileSync(source,file);
+  const logical='.local/ro-stack/krm-transactions/T/bundle/preflight.json',ref={path:objectPath,sha256:digest,original_path:logical};
+  const bundle={schema_version:BUNDLE_V2,predecessor:{history:[ref]},predecessor_evidence:{schema_version:'krm-predecessor-objects-v2',
+    objects:[{path:objectPath,sha256:digest,bytes:bytes.length}],aliases:[{path:logical,sha256:digest}]}};
+  return {root,file,source,ref,bundle,bytes};
+}
+
+function countReads(file,fn) {
+  const original=fs.readFileSync;let calls=0;
+  fs.readFileSync=function(p,...args){if(path.resolve(String(p))===file)calls++;return original.call(this,p,...args);};
+  try{return {value:fn(),calls};}finally{fs.readFileSync=original;}
+}
+
+test('history JSON hashes and decodes the same single read in v1 and v2',t=>{
+  const f=tinyHistory(t),context=verifyPredecessorObjects(f.bundle,f.root);
+  for(const [root,ref,file]of [[context,f.ref,f.file],[f.root,{path:path.relative(f.root,f.source).replaceAll('\\','/'),sha256:f.ref.sha256},f.source]]){
+    const result=countReads(file,()=>verifyReference(root,ref));
+    assert.deepEqual(result.value,{value:1});assert.equal(result.calls,1,'one fresh read for hash and JSON decode');
+  }
+});
+
+test('history verification rechecks bytes with cached JSON and keeps strict decoding and path guards',t=>{
+  const f=tinyHistory(t),context=verifyPredecessorObjects(f.bundle,f.root),options={jsonCache:new Map()};
+  assert.deepEqual(verifyReference(context,f.ref,options),{value:1});
+  const oldTime=fs.statSync(f.file).mtime;
+  fs.writeFileSync(f.file,Buffer.from('{"value":2}\n'));fs.utimesSync(f.file,oldTime,oldTime);
+  assert.throws(()=>verifyReference(context,f.ref,options),/KRM_EVIDENCE_HASH_CHANGED/);
+  assert.throws(()=>resolveEvidenceFile(context,f.ref),/KRM_EVIDENCE_HASH_CHANGED/);
+  fs.writeFileSync(f.file,f.bytes);assert.deepEqual(verifyReference(context,f.ref,options),{value:1});
+  for(const ref of [{...f.ref,original_path:'.local/ro-stack/missing'},{...f.ref,path:'../outside'}])assert.throws(()=>verifyReference(context,ref),/KRM_/);
+  for(const bytes of [Buffer.from([0xff]),Buffer.from('\ufeff{}'),Buffer.from('{')]){
+    fs.writeFileSync(f.source,bytes);assert.throws(()=>verifyReference(f.root,{path:'.local/ro-stack/source.json',sha256:hash(f.source)}),/utf-8|JSON/i);
+  }
+});
+
+test('opaque history payload uses one fresh read and rejects changed bytes',t=>{
+  const f=tinyHistory(t,binaryCache()),logical='.local/ro-stack/krm-transactions/T/bundle/native/map-server.exe';
+  f.ref.original_path=logical;f.bundle.predecessor_evidence.aliases[0].path=logical;
+  const context=verifyPredecessorObjects(f.bundle,f.root),result=countReads(f.file,()=>verifyHistoryReference(context,f.ref));
+  assert.equal(result.value,null);assert.equal(result.calls,1);
+  const changed=Buffer.from(f.bytes);changed[changed.length-1]^=1;fs.writeFileSync(f.file,changed);
+  assert.throws(()=>verifyHistoryReference(context,f.ref),/KRM_EVIDENCE_HASH_CHANGED/);
+});
 
 // A real map cache is binary: deflated tiles behind a little-endian header.
 function binaryCache() {
@@ -96,11 +162,15 @@ test('G108 current-baseline duplicate metadata reuses parsing while each copied 
     const file=at(x.base,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.copyFileSync(at(x.base,source.path),file);
     x.b.predecessor.history.push({...source,path:name,original_path:original});return file;
   });
-  const count=fn=>{const readBytes=fs.readFileSync;let reads=0;fs.readFileSync=function(file,...args){
+  const metadata=fs.readFileSync(copies[0],'utf8');
+  const count=fn=>{const readBytes=fs.readFileSync,parse=JSON.parse;let reads=0,parses=0;fs.readFileSync=function(file,...args){
     if(typeof file==='string'&&copies.includes(path.resolve(file)))reads++;return readBytes.call(this,file,...args);};
-    try{fn();return reads;}finally{fs.readFileSync=readBytes;}};
+    JSON.parse=function(text,...args){if(text===metadata)parses++;return parse.call(this,text,...args);};
+    try{fn();return {reads,parses};}finally{fs.readFileSync=readBytes;JSON.parse=parse;}};
   const legacy=count(()=>inspectAppliedRolloverHistory(x.f.root,x.b,x.j,x.lease,x.bundleHash,x.id,{testMode:true,objectFormat:true}));
-  const scoped=count(()=>currentHistory(x));assert.ok(scoped<legacy,'same content is parsed once within one inspection');
+  const scoped=count(()=>currentHistory(x));
+  assert.equal(scoped.reads,legacy.reads,'each physical copy retains a fresh hash read');
+  assert.ok(scoped.parses<legacy.parses,'same content is parsed once within one inspection');
   fs.appendFileSync(copies[1],' ');assert.throws(()=>currentHistory(x),/KRM_EVIDENCE_HASH_CHANGED/);
 });
 
@@ -129,18 +199,9 @@ function collectorReads(x) {
 }
 
 test('collector fixed-fixture read probe preserves references and independent byte gates',{timeout:120000},async t=>{
-  const x=await appliedHub(t),preflight=at(x.base,x.b.preflight.path),before=collectorReads(x);let after=before;
-  if(process.env.G104_COLLECTOR_PROBE==='paired') {
-    const emit=(phase,r)=>{fs.writeFileSync(process.env.G104_COLLECTOR_PROBE_EVIDENCE+'.'+phase+'.json',JSON.stringify(r,null,2)+'\n',{flag:'wx'});
-      console.log('G104_PROBE_'+phase.toUpperCase()+'='+JSON.stringify({read_calls:r.read_calls,bytes:r.bytes,elapsed_ms:r.elapsed_ms,reference_count:r.refs.length,fixture_root:x.f.base}));};
-    emit('before',before);assert.equal(before.reads.filter(r=>r.path===preflight).length,3,'two immediate hashes plus JSON read');process.stdin.resume();
-    try {await once(process.stdin,'data',{signal:t.signal});} finally {process.stdin.pause();}
-    const {inspectAppliedRolloverHistory:inspect}=await import(new URL('../krm-rollover-admission.mjs?g104-after='+Date.now(),import.meta.url));
-    x.inspect=(over={})=>inspect(x.f.root,over.b??x.b,over.j??x.j,over.lease??x.lease,over.bundleHash??x.bundleHash,over.id??x.id,{testMode:true});
-    after=collectorReads(x);assert.deepEqual(after.refs,before.refs);assert.ok(after.read_calls<before.read_calls && after.bytes<before.bytes);
-    emit('after',after);
-  }
-  assert.equal(after.reads.filter(r=>r.path===preflight).length,2,'one hash plus unchanged governance JSON read');
+  const x=await appliedHub(t),preflight=at(x.base,x.b.preflight.path),after=collectorReads(x);
+  console.log('G104_COLLECTOR_READ_TIMING '+JSON.stringify({read_calls:after.read_calls,bytes:after.bytes,elapsed_ms:after.elapsed_ms,reference_count:after.refs.length}));
+  assert.equal(after.reads.filter(r=>r.path===preflight).length,1,'one fresh read for hash and governance JSON decode');
   const copied=x.b.predecessor.history.find(r=>r.original_path.endsWith('/bundle/preflight.json')),
     copyFile=at(x.base,copied.path),originalFile=at(x.f.root,copied.original_path),copyPath=path.relative(x.f.root,copyFile).replaceAll('\\','/');
   assert.notEqual(copyFile,originalFile);
