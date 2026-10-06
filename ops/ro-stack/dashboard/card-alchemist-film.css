@@ -18,29 +18,18 @@
   filter: drop-shadow(0 1px 0 #5b2a8a) drop-shadow(0 0 6px rgb(170 90 255 / 70%));
 }
 .card-alchemist-scene { --alchemist-window-w: min(400px, 56%); }
-.card-alchemist-lines {
-  position: absolute; top: 0; bottom: 0; right: 0; left: calc(var(--alchemist-window-w) + 20px); z-index: 3; pointer-events: none;
+/* Rant text flies from his mouth toward the player; above the window, never interactive. */
+.card-alchemist-lines { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+.card-alchemist-fly {
+  position: absolute; white-space: nowrap; will-change: transform, opacity, filter;
+  font: 900 clamp(20px, 2.6vw, 30px)/1 var(--glass-font, 'Microsoft JhengHei', sans-serif); letter-spacing: .02em;
+  color: #fff; -webkit-text-stroke: 1.5px #2a1040; paint-order: stroke fill;
+  text-shadow: 0 2px 0 #2a1040, 0 0 10px rgb(190 110 255 / 90%), 0 0 22px rgb(150 70 255 / 60%);
 }
-.card-alchemist-lines-out .card-alchemist-bubble { animation: card-alchemist-out 380ms ease-in forwards; }
-.card-alchemist-bubble {
-  position: absolute; transform: translate(-50%, 0) rotate(var(--tilt, 0deg)); max-width: 96%; padding: 6px 12px;
-  border-radius: 16px; border: 2px solid #2a1840; background: #fff; color: #1a1026;
-  font: 900 clamp(13px, 1.8vw, 19px)/1.25 var(--glass-font, 'Microsoft JhengHei', sans-serif); white-space: nowrap;
-  box-shadow: 3px 4px 0 rgb(42 24 64 / 85%), 0 0 18px rgb(170 90 255 / 45%);
-  animation: card-alchemist-pop 300ms cubic-bezier(.2, 1.6, .4, 1) both;
+.card-alchemist-fly-final {
+  color: #ffd85a; -webkit-text-stroke: 2px #5a1010; font-size: clamp(24px, 3.2vw, 36px);
+  text-shadow: 0 3px 0 #5a1010, 0 0 12px rgb(255 200 80 / 95%), 0 0 28px rgb(255 120 40 / 70%);
 }
-.card-alchemist-bubble::after {
-  content: ''; position: absolute; left: 62%; bottom: -10px; width: 14px; height: 14px; background: #fff;
-  border-right: 2px solid #2a1840; border-bottom: 2px solid #2a1840; transform: rotate(45deg);
-}
-.card-alchemist-bubble-final {
-  background: linear-gradient(#fff6c8, #ffd25a); color: #5a1010; font-size: clamp(15px, 2.3vw, 23px);
-  animation: card-alchemist-pop 300ms cubic-bezier(.2, 1.6, .4, 1) both, card-alchemist-jitter 140ms 300ms 4 linear;
-}
-.card-alchemist-bubble-final::after { background: #ffd25a; }
-@keyframes card-alchemist-pop { 0% { opacity: 0; transform: translate(-50%, 10px) rotate(var(--tilt, 0deg)) scale(.3); } 100% { opacity: 1; transform: translate(-50%, 0) rotate(var(--tilt, 0deg)) scale(1); } }
-@keyframes card-alchemist-jitter { 50% { transform: translate(calc(-50% + 3px), -2px) rotate(calc(var(--tilt, 0deg) * -1)); } }
-@keyframes card-alchemist-out { to { opacity: 0; transform: translate(-50%, -12px) rotate(var(--tilt, 0deg)) scale(.85); } }
 .card-alchemist-scene.card-alchemist-quake { animation: forge-quake-strong .6s cubic-bezier(.36, .07, .19, .97); }
 /* Window on the left, the duelist framed on the right. */
 @media (min-width: 521px) {
@@ -50,7 +39,6 @@
 /* Phone: the duelist and his rant across the top, the window below. */
 @media (max-width: 520px) {
   .card-alchemist-film { object-position: 74% 0; }
-  .card-alchemist-lines { left: 0; bottom: auto; height: 190px; }
   .card-alchemist-scene .town-service-window.card-synthesis-window { top: 200px; height: calc(100% - 212px); }
 }
-@media (prefers-reduced-motion: reduce) { .card-alchemist-bubble, .card-alchemist-bubble-final { animation: none; } }
+
