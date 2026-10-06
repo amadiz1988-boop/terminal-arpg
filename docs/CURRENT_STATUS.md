@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-06 G8L-106 粒子版 v5：沿卡片直邊吸入／噴出，待使用者確認
+
+依回饋把右側單點黑洞改成整條卡片直邊吸入：吸入線在右側區塊內側，粒子回到自己那一列高度，靠邊密集、上下只微幅抖動，越外越鬆散並可往外漂。左側改為左三分之一直邊整排水平噴出，垂直扇形收窄、上飄減弱。Browser 觀察普通池必定升階（Boss 測試庫存已被先前預覽用完），單列約1150顆、console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v5-20261006.png`。本機候選，未 push／部署。
+
 ## 2026-10-06 G8L-106 粒子版 v4：黑洞吸入與主動噴出，待使用者確認
 
 依回饋重寫 `card-synthesis-particle-preview.mjs`：粒子量降回約 v2 左側密度（單列約1150–1250），疏密依距離遞減。右側以入口為中心的吸積模型，外圍粒子鬆散慢速漂移、可往外飄，越近框旋轉越快並向外掙扎，越過內側區塊後約0.22秒被吞回卡上。左側記錄每顆像素被撕離的時間，靠框處快速密集噴出、附短光痕，之後減速變稀、緩慢飄散淡出。Browser 觀察 Boss 必定升階，console error 0。截圖 `C:/Users/Administrator/Documents/Codex-Research/g8l106-card-economy-v1/three-card-particles-v4-20261006.png`。本機候選，未 push／部署。
