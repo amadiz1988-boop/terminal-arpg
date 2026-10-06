@@ -16,16 +16,20 @@ export function materializationIdentity({root,sourceSha,executor=fixedExecutorId
   const config=Object.fromEntries(['core.autocrlf','core.eol'].map(k=>[k,git(root,['config','--show-origin','--get',k],true).toString('utf8').trim()||null]));
   const files=[],errors=[];
   for(const f of executor.files){
-    const p=safePath(f.path),blob=git(root,['show',sourceSha+':'+p]),filtered=git(root,['cat-file','--filters',sourceSha+':'+p]);
+    const p=safePath(f.path),blob=git(root,['show',sourceSha+':'+p]),work=fs.readFileSync(path.resolve(root,p));
+    // The caller binds sourceSha and executor bytes. Compare that actual source
+    // first; a hypothetical checkout transform cannot change identical bytes.
+    const rawEqual=blob.equals(work),workHash=bytesHash(work),exact=rawEqual&&workHash===f.sha256;
+    const filtered=exact?work:git(root,['cat-file','--filters',sourceSha+':'+p]);
     const attrs=git(root,['check-attr','-a','--',p]).toString('utf8').trim().split(/\r?\n/).filter(Boolean);
     const transforms=attrs.filter(x=>/: (filter|working-tree-encoding|ident): /.test(x)&&!/: (unset|unspecified)$/.test(x));
-    const work=fs.readFileSync(path.resolve(root,p)),rawEqual=blob.equals(work),filteredEqual=filtered.equals(work);
+    const filteredEqual=exact?null:filtered.equals(work);
     const eolOnly=blob.equals(work)||withoutCRLF(blob).equals(withoutCRLF(work));
     const row={path:p,blob_oid:git(root,['rev-parse',sourceSha+':'+p]).toString('utf8').trim(),blob_sha256:bytesHash(blob),
-      materialized_sha256:bytesHash(filtered),worktree_sha256:bytesHash(work),git_blob_eol:eol(blob),worktree_eol:eol(work),attributes:attrs,
-      raw_equal:rawEqual,checkout_filtered_equal:filteredEqual,difference_class:rawEqual?'EXACT':eolOnly?'EOL_ONLY':'CONTENT_TRANSFORM'};
+      materialized_sha256:bytesHash(filtered),worktree_sha256:workHash,git_blob_eol:eol(blob),worktree_eol:eol(work),attributes:attrs,
+      raw_equal:rawEqual,checkout_filtered_equal:filteredEqual,comparison:exact?'BOUND_SOURCE_BYTES_EXACT':'CHECKOUT_TRANSFORM_CHECK',difference_class:rawEqual?'EXACT':eolOnly?'EOL_ONLY':'CONTENT_TRANSFORM'};
     files.push(row);
-    if(transforms.length||!filteredEqual||!eolOnly||row.worktree_sha256!==f.sha256)errors.push({path:p,error:transforms.length?'UNEXPECTED_TRANSFORM':!eolOnly?'NON_EOL_DIFFERENCE':'MATERIALIZATION_BYTES_CHANGED'});
+    if(!exact&&(transforms.length||!filteredEqual||!eolOnly||row.worktree_sha256!==f.sha256))errors.push({path:p,error:transforms.length?'UNEXPECTED_TRANSFORM':!eolOnly?'NON_EOL_DIFFERENCE':'MATERIALIZATION_BYTES_CHANGED'});
   }
   const clean=git(root,['status','--porcelain']).length===0;
   const policy={config_origin:config,attributes:files.map(({path,attributes})=>({path,attributes}))};

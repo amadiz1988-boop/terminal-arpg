@@ -113,10 +113,12 @@ export function validateRetainedRepresentation(task,m,authority,sealedRows,byteR
   }
   check(m.result==='BLOCK'&&m.clean_tree===true&&m.files.length===57&&new Set(m.files.map(f=>f.path)).size===57&&
     same(m.errors.map(e=>({path:e.path,error:e.error})).sort((x,y)=>x.path.localeCompare(y.path)),
-      r.files.map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})).sort((x,y)=>x.path.localeCompare(y.path))), 'RUNNER_RETAINED_SCOPE');
+      r.files.filter(pin=>!m.files.some(f=>f.path===pin.path&&f.raw_equal&&f.worktree_sha256===f.blob_sha256)).map(f=>({path:f.path,error:'MATERIALIZATION_BYTES_CHANGED'})).sort((x,y)=>x.path.localeCompare(y.path))), 'RUNNER_RETAINED_SCOPE');
   const rows=m.files.map(f=>({path:f.path,sha256:f.worktree_sha256})).sort((x,y)=>x.path.localeCompare(y.path));
   check(dataHash(rows)===m.fingerprint&&byteRows.length===r.files.length&&new Set(byteRows.map(f=>f.path)).size===r.files.length,'RUNNER_RETAINED_RAW_GRAPH');
   for(const f of m.files){
+    // Same authorized graph bytes already passed the primary comparison.
+    if(f.raw_equal&&f.worktree_sha256===f.blob_sha256)continue;
     check(!f.attributes.some(x=>/: (filter|working-tree-encoding|ident): /.test(x)&&!/: (unset|unspecified)$/.test(x)),'RUNNER_RETAINED_TRANSFORM');
     const pin=r.files.find(x=>x.path===f.path);
     if(!pin){check(f.checkout_filtered_equal&&['EXACT','EOL_ONLY'].includes(f.difference_class),'RUNNER_RETAINED_OTHER_FILE');continue;}

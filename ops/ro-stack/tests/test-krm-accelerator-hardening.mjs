@@ -252,6 +252,31 @@ function gitFixture(t){const d=temp(t),git=(...a)=>execFileSync('git',a,{cwd:d,w
   for(const p of ['one.mjs','two.ps1'])fs.unlinkSync(path.join(d,p));git('checkout-index','-f','--','one.mjs','two.ps1');git('add','--','one.mjs','two.ps1');
   const executor=()=>{const files=['one.mjs','two.ps1'].map(p=>({path:p,sha256:hash(path.join(d,p))}));return {files,sha256:dataHash(files)};};return {d,git,sourceSha,executor,run:()=>materializationIdentity({root:d,sourceSha,executor:executor()})};}
 test('LF blobs and checkout-filtered CRLF bytes define separate exact identities',t=>{const f=gitFixture(t),m=f.run();assert.equal(m.result,'PASS',JSON.stringify(m));assert.equal(m.checkout_filtered_match_count,2);assert.equal(m.raw_blob_match_count,0);assert.deepEqual(m.git_blob_eol,['LF']);assert.deepEqual(m.worktree_eol,['CRLF']);assert.ok(m.checkout_policy.config_origin['core.autocrlf'].includes('file:'));});
+test('bound source exact bytes pass before hypothetical checkout conversion',t=>{
+  const f=gitFixture(t);
+  for(const p of ['one.mjs','two.ps1'])fs.writeFileSync(path.join(f.d,p),f.git('show',f.sourceSha+':'+p));
+  f.git('add','--','one.mjs','two.ps1');
+  const m=f.run();assert.equal(m.result,'PASS',JSON.stringify(m));
+  assert.equal(m.raw_blob_match_count,2);assert.equal(m.checkout_filtered_match_count,0);
+  assert.ok(m.files.every(r=>r.comparison==='BOUND_SOURCE_BYTES_EXACT'&&r.checkout_filtered_equal===null&&r.materialized_sha256===r.worktree_sha256));
+  f.git('config','core.autocrlf','false');assert.equal(f.run().execution_identity,m.execution_identity);
+});
+test('identical bound bytes do not execute a hypothetical smudge filter',t=>{
+  const f=gitFixture(t);
+  for(const p of ['one.mjs','two.ps1'])fs.writeFileSync(path.join(f.d,p),f.git('show',f.sourceSha+':'+p));
+  f.git('add','--','one.mjs','two.ps1');
+  fs.writeFileSync(path.join(f.d,'.git','info','attributes'),'one.mjs filter=forbidden-smudge\n');
+  f.git('config','filter.forbidden-smudge.smudge','exit 91');f.git('config','filter.forbidden-smudge.clean','cat');f.git('config','filter.forbidden-smudge.required','true');
+  assert.equal(f.run().result,'PASS');
+});
+test('raw blob equality cannot replace the bound expected graph hash',t=>{
+  const f=gitFixture(t);
+  for(const p of ['one.mjs','two.ps1'])fs.writeFileSync(path.join(f.d,p),f.git('show',f.sourceSha+':'+p));
+  f.git('add','--','one.mjs','two.ps1');
+  const executor=f.executor();executor.files[0].sha256=h('different admitted bytes');
+  const m=materializationIdentity({root:f.d,sourceSha:f.sourceSha,executor});
+  assert.equal(m.result,'BLOCK');assert.ok(m.errors.some(r=>r.error==='MATERIALIZATION_BYTES_CHANGED'));
+});
 test('materialization content drift blocks despite recomputed fingerprint',t=>{const f=gitFixture(t);fs.appendFileSync(path.join(f.d,'one.mjs'),'new');assert.equal(f.run().result,'BLOCK');});
 test('unexpected filter is fail-closed even identity filter yields same bytes',t=>{const f=gitFixture(t);fs.mkdirSync(path.join(f.d,'.git','info'),{recursive:true});fs.writeFileSync(path.join(f.d,'.git','info','attributes'),'one.mjs filter=unreviewed\n');assert.equal(f.run().result,'BLOCK');});
 test('missing executor file is rejected',t=>{const f=gitFixture(t);fs.unlinkSync(path.join(f.d,'one.mjs'));assert.throws(f.run);});

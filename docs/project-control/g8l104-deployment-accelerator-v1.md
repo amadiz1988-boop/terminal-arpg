@@ -43,6 +43,23 @@ SQL 檢查處置：`inspectKrmSqlAdmission` 與 rollover precheck 已在建包�
 - 最小驗收入口：`node --test --test-name-pattern="interrupted object sealing|consecutive Web adoption" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs`；先執行既有 storage-budget-guard 合法 fixture 計畫。沿用上一輪 progress／CLI／adoption 回歸，不重跑全套。原始數據：外部 G104 evidence 的 seal-cost.tap。
 - 交付層級：source candidate 與隔離測試；正式部署、管理頁 live Browser、真實分段／總成本仍待 G108 原 owner 的合法流程驗證。本輪不取得其 lease、不變更 Production。
 
+### 2026-10-07 Content-first 與 runner 耦合界線
+
+| 必須保護的事實 | 比對順序與重用條件 | 拒絕條件 |
+| --- | --- | --- |
+| 產品 payload／來源 | 已授 exact source 與已綁定實體 bytes 相同，沿用既有 provenance | 真實內容、來源或 required capability 改變 |
+| 工具語意／可用性 | 相同 graph bytes 沿用；真正內容改動才驗差異與直接相依 | 用檔名或任意兩份相同檔案冒充 authority |
+| 實體表示 | 先比 Git exact source blob、worktree、expected graph hash；全同直接沿用 | 不同時限定追查 EOL、filter、encoding、ident；未知轉換仍拒絕 |
+| 可變 preimage／lease | 每次仍驗當前 operation authority、lease、fence、Production 前像 | 舊 lease／fence／drift 結果取代當前事實 |
+
+- 使用者最新校正：實際內容完全相同，不能因假設 checkout-filtered 的表示不同而拒絕。materializationIdentity 的 sourceSha 與 executor 由既有 caller authority 綁定；本 helper 仍不授權部署。先讀該 source blob 與實際 bytes，並確認 expected graph hash；完全相同不執行 hypothetical cat-file --filters，保留 clean tree 與 caller exact source／remote／operation gates。有真差異才走原 transform／EOL 驗證。不增加版本 pin、不變更舊封存、不改 checkout policy。
+- checkout_filtered_equal 在未執行假設轉換時為 null，comparison 為 BOUND_SOURCE_BYTES_EXACT；執行 identity 使用本次真正比對的 bytes。這不宣稱同一 source 的所有可能 checkout 表示相同。
+- runner 真正 bytes 變更另行處理：validateToolingAuthority 綁 exact source/head/remote/FP；assertBundleRelease core 僅排除 digest/cutover，仍含 executor。只改 Git commit／cutover 且 core、FP 相同，producer core 比對可沿用；其餘正式准入仍保留。改 runner 內容會變 FP，既有 service-index 契約不允許直接改原 sealed producer。
+- 可沿用產品 artifact 與仍有效的直接測試；重用原 sealed bundle 且更換真實 runner 內容需要 PC 裁定新 authority 差異。最小提案是現有 operation authority 明確綁原 producer digest／bundle hash、新 runner source／FP、exact changed graph paths、直接驗收與允許 actions；僅這個精確分支容許 producer／executor 分離，payload／preimage／lease仍原規則。本輪不實作新准入契約。G108 原 reseal 流程獨立。
+- retained consumer 同步採用本次已驗相同 bytes：只對仍有實際差異的 pinned rows 驗例外，不把已相同的 row 再當成 EOL 例外失敗。整合時一併移植 materializationIdentity 與 validateRetainedRepresentation 的此小段；保留108其他task/source/FP/pins與所有差異分支。
+- 直接 materialization 測試 8 PASS：raw LF 在 autocrlf=true 下可沿用、改本機 EOL 設定 identity 不變、未執行會失敗的 hypothetical smudge、綁定hash不符拒絕、內容drift拒絕、真差異下未知filter拒絕、缺檔拒絕、原CRLF合法路徑與policy-only行為。fixture起初未刷新Git index造成clean_tree=false，已在fixture精確git add原兩檔刷新，無放寬clean gate；smudge fixture另設合法clean filter供既有status使用。既有歷史raw pin案例仍保留原FAIL，未改其預期或偽造Production證據。
+- Git 原生表示與轉換定義參照 [Git gitattributes](https://git-scm.com/docs/gitattributes)。本輪只調整現有比對順序，不新增依賴、checkout normalization 或 trust framework。
+
 查閱日期：2026-10-02，Asia/Taipei。
 PC_RESUME_AUTH：ef4710a1-53e9-472f-adac-9c6539fb64a4。
 G95_FINAL_ACK：167e07da-7064-4110-8b68-adc045a13a9e。
