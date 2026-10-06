@@ -9,7 +9,7 @@ import { precheckKrmRelease,measureKrmReleasePhase,attachKrmPhaseTimings } from 
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
-  assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
+  assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner,unchangedWebMatches,verifyAdoption } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
   verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile,indexPredecessorHistory} from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
@@ -253,6 +253,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
       ...(hubPackage?{hub_package:hubPackage}:{}),
       sql_adoption_count:previous.sql.length,...(config.mode?{config_mode:config.mode}:{}),
       ...(KRM.rollover?.native_mode==='ADOPT'?{native_mode:'ADOPT'}:{})};
+    if(proof.web_adoption?.pass===true)recovery.web_mode='ADOPT';
     if(proof.asset_delta) {
       recovery.asset_delta=proof.asset_delta;recovery.asset_component={};
       for(const key of ['previous','candidate']) {
@@ -386,6 +387,14 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     check(!b.config_mode || ['ADOPT','APPLY'].includes(b.config_mode),'KRM_CONFIG_MODE_INVALID');
     check(b.config_launcher_update===undefined || b.config_mode==='ADOPT','KRM_CONFIG_ADOPTION_CHANGED');
     if(b.config_mode==='ADOPT')check(adoptedConfigMatches(b,effectiveConfig,KRM),'KRM_CONFIG_ADOPTION_CHANGED');
+    check(b.web_mode===undefined || b.web_mode==='ADOPT','KRM_WEB_MODE_INVALID');
+    check((b.web_mode==='ADOPT')===(proof.web_adoption?.pass===true),'KRM_WEB_ADOPTION_PROOF_CHANGED');
+    if(b.web_mode==='ADOPT') {
+      check(equal(proof.web_adoption,{pass:true,mode:'ADOPT',replay:false}),'KRM_WEB_ADOPTION_PROOF_CHANGED');
+      check(unchangedWebMatches(b,effectivePredecessor(b,dir,old,l,KRM)),'KRM_WEB_ADOPTION_IDENTITY_CHANGED');
+      verifyAdoption(b,dir,'web',{reused_from:{transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
+        receipt:j.stages.web}},KRM);
+    }
     check((testMode || KRM.rollover?.native_mode!=='ADOPT' || b.native_mode==='ADOPT') &&
       (!b.native_mode || b.native_mode==='ADOPT' && (testMode || KRM.rollover?.native_mode==='ADOPT')),
       'KRM_NATIVE_MODE_INVALID');
@@ -413,7 +422,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
         'KRM_CONFIG_NOT_ADMITTED');
     }
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
-    b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode && b.config_launcher_update===undefined,'KRM_CONFIG_WITHOUT_ROLLOVER');
+    b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode && !b.web_mode && b.config_launcher_update===undefined,'KRM_CONFIG_WITHOUT_ROLLOVER');
   let webRecoveryTooling=null,s16RecoveryTooling=null,g108RecoveryTooling=null;
   if(!testMode) {
     const webAmended=sha256.toUpperCase()===WEB_RECOVERY_BUNDLE &&

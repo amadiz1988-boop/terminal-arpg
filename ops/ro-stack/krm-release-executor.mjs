@@ -304,7 +304,7 @@ async function verifyCompleted(ctx,a,s,r) {
     verifyWebAttempt(ctx);
   }
   check(!!r.actual?.reused_from===adoptsStage(ctx.bundle,s),'KRM_STAGE_ADOPTION_MODE_CHANGED');
-  if(r.actual?.reused_from)verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual,ctx.contract||historicalKrm);
+  const inherited=r.actual?.reused_from?verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual,ctx.contract||historicalKrm):null;
   if(s.startsWith('sql-')) {
     if(!r.actual.reused_from)check(r.actual.state==='AFTER' && (ctx.testMode ||
       sameHash(r.actual.evidence?.sha256,ctx.bundle.sql[Number(s.slice(4))].sha256)),'KRM_SQL_RECEIPT_INVALID');
@@ -341,6 +341,10 @@ async function verifyCompleted(ctx,a,s,r) {
     assertFiles(ctx.root,job?phaseRows({...ctx.bundle,files:job.files},s):phaseRows(ctx.bundle,s));
     if(!r.actual.reused_from)verifyPayloadReceipt(ctx,s,verifyReference(ctx.root,r.actual.receipt));
     const runtime=await a.snapshot();assertRuntime(runtime);
+    if(s==='web' && inherited && !ctx.testMode) {
+      check(inherited.web_ownership,'KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
+      verifyLiveDashboardOwnership(ctx,reference(ctx.root,inherited.web_ownership.file),runtime);
+    }
     if(job&&!ctx.testMode)verifyLiveDashboardOwnership(ctx,job.payload.job_independence,runtime);
     if(s==='web' && ctx.webRecoveryTooling && !ctx.testMode){
       const payload=verifyReference(ctx.root,r.actual.receipt);verifyLiveDashboardOwnership(ctx,payload.job_independence,runtime);

@@ -11,7 +11,7 @@ import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
 import { groups, shutdownContract } from './native-promotion-contract.mjs';
 import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
-import { assertRoot,assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
+import { assertRoot,assertAdoptedNativeCurrent,unchangedWebMatches } from './krm-executor-contract.mjs';
 import {verifyKrmInheritedRetirementSources} from './krm-private-asset-gate.mjs';
 
 const historicalKrm=KRM;
@@ -130,6 +130,12 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
         expected:p.product.inventory_sha256,actual:baseline.effective_inventory_sha256??null}));
   }
   const config=rollover?await attempt('CONFIG',()=>prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest,baseline,KRM)):null;
+  const webAdoption=rollover && baseline?.effective_web && config &&
+    (testMode || baseline.bundle.launch_ownership==='krm-start-ownership-v1') &&
+    unchangedWebMatches({predecessor:baseline.predecessor,release:{web_sha:KRM.web.accepted_source_sha},
+      files:manifest.files.map(r=>({...r,preimage_sha256:r.production_preimage_sha256})),
+      config:config.rows,asset_delta:baseline.assetDelta,removed_files:manifest.removed_files},baseline.effective_web)
+    ? {pass:true,mode:'ADOPT',replay:false}:null;
   const assetComponent=baseline?.assetDelta?await attempt('ASSET_COMPONENT',()=>{
     const refs=KRM.rollover.assets;
     check(refs?.previous && refs?.candidate,'KRM_ASSET_COMPONENT_REQUIRED');
@@ -251,6 +257,7 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
     sql_admission:sql,capabilities,runtime,rollback_plan:baseline?.rollback,
     ...(rollover?{predecessor:baseline?.predecessor,config_admission:config?.evidence,
       ...(nativeAdoption?{native_adoption:nativeAdoption}:{}),
+      ...(webAdoption?{web_adoption:webAdoption}:{}),
       ...(baseline?.assetDelta?{asset_delta:baseline.assetDelta,asset_component:assetComponent}:{})}:{}),
     ...(binding?{producer_binding_sha256:binding.inputs.contractSha256,producer_release_digest:binding.release.digest}:{}),
     rollback_backups_created:false,admission_manifest_sha256:inputHash};

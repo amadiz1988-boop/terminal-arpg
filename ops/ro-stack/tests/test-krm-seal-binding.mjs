@@ -68,6 +68,20 @@ function fixture(t){
 }
 
 // Metadata-only producer binding; no server or migration executes in this fixture.
+test('precheck selects unchanged complete Web adoption and changed bytes retain APPLY',async t=>{
+  const f=fixture(t),baseline=f.options.testAdapters.baseline();
+  baseline.effective_web={files:f.manifest.files,config:baseline.bundle.config,
+    release:{web_sha:f.contract.web.accepted_source_sha},chain:null};
+  const check=()=>precheckKrmRelease({...f.options,binding:f.bind()});
+  const same=await check();assert.equal(same.eligible,true);assert.deepEqual(same.web_adoption,{pass:true,mode:'ADOPT',replay:false});
+  const row=f.manifest.files.find(r=>r.path!==f.contract.rollover.config.launcher_path),saved=row.sha256;
+  baseline.effective_web={...baseline.effective_web,files:baseline.effective_web.files.map(r=>({...r}))};
+  baseline.effective_web.files.find(r=>r.path===row.path).sha256='F'.repeat(64);
+  const changed=await check();assert.equal(changed.eligible,true);assert.equal(changed.web_adoption,undefined);
+  baseline.effective_web.files.find(r=>r.path===row.path).sha256=saved;
+  baseline.effective_web.chain={};assert.equal((await check()).web_adoption,undefined);
+});
+
 function serviceIndexBinding(f,change=()=>{}){
   const sha='bfd4c1a161617e0f55f099e354928cd945bfd74a';
   f.contract.native.accepted_source_sha=sha;f.contract.native_build.source_sha=sha;

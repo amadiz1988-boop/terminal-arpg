@@ -389,7 +389,11 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     ...(terminal?{terminal:terminalRefs}:{}),
     ...(overlays?{web_overlays:overlays}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
+  const webStage=verifyReference(root,j.stages.web),webReceiptSupported=!!(job || webStage.actual?.reused_from ||
+    !webStage.actual?.recovery_attempt && webStage.actual?.receipt?.path===tx+'/payload/web/deploy-receipt.json');
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true,
+    effective_web:{files:productionFiles,config:hub?.config||b.config,release:{...effectiveRelease,
+      web_sha:chain?.last.live_canonical_sha||chain?.last.web_sha||effectiveRelease.web_sha},chain,receipt_supported:webReceiptSupported},
     effective_inventory_sha256:effectivePredecessorInventoryHash(productionFiles),
     ...(hub?{config_amendment:hub.reference,effective_config:hub.config,effective_config_identity:hub.identity}: {})};
 }

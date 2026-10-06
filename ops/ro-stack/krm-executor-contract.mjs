@@ -293,21 +293,32 @@ export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKr
   if(job)check(terminal.web_git_sha===G108_JOB_WEB.web_sha&&equal(terminal.effective_release,{...oldBundle.release,web_sha:G108_JOB_WEB.web_sha}),
     'KRM_G108_JOB_PREDECESSOR_IDENTITY');
   const files=job?.files||oldBundle.files,release=job?terminal.effective_release:oldBundle.release;
-  if(!webOverlays(p).length)return {files,config,config_identity_sha256,chain:null};
+  if(!webOverlays(p).length)return {files,config,config_identity_sha256,release,job,chain:null};
   check(p.terminal && !p.aborted_lineage,'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
   const chain=verifyWebOverlayChain({spec:KRM.rollover?.predecessor,overlays:p.web_overlays,load:ref=>verifyReference(dir,ref),
     base:p.transaction_id,baseRelease:release,baseFence:lease.fencing_generation??0,baseFiles:files});
-  return {files:chain.files,config,config_identity_sha256,chain};
+  return {files:chain.files,config,config_identity_sha256,release:{...release,web_sha:chain.last.live_canonical_sha||chain.last.web_sha},job,chain};
 }
 export const stagesFor = b => [...b.sql.map((_,i)=>'sql-'+i),...(b.predecessor?['config']:[]),'native','assets','web'];
 export const adoptsStage = (b,s) => !!b.predecessor && (s.startsWith('sql-')
   ? Number(s.slice(4))<(b.sql_adoption_count??3) : s==='config'?b.config_mode==='ADOPT' && b.config_launcher_update===undefined:
-    s==='native'?b.native_mode==='ADOPT':s==='assets'&&!b.asset_delta);
+    s==='native'?b.native_mode==='ADOPT':s==='web'?b.web_mode==='ADOPT':s==='assets'&&!b.asset_delta);
 export const phaseRows = (b,s) => s==='native'?b.native:s==='config'?b.config:
   b.files.filter(r=>(s==='assets')===(r.source_class==='PRIVATE_ASSET_RELEASE') &&
     (s!=='assets' || !b.asset_delta || b.asset_delta.added.some(x=>x.path===r.path)) &&
     !(b.config||[]).some(c=>c.path.toLowerCase()===r.path.toLowerCase())).concat(s==='web'?(b.removed_files||[]):[]);
 export const adoptedAssetRows = b => b.asset_delta?.adopted || b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
+// Adoption requires the entire effective Web representation and its existing
+// receipt lineage. Overlay caller ownership is a distinct, unsupported contract.
+export function unchangedWebMatches(b,effective) {
+  if(!b.predecessor || b.asset_delta || effective.chain || effective.receipt_supported===false || b.release.web_sha!==effective.release?.web_sha ||
+    !equal((b.config||[]).map(r=>r.path).sort(),(effective.config||[]).map(r=>r.path).sort()))return false;
+  const prior=phaseRows({...b,files:effective.files,removed_files:[]},'web'),next=phaseRows(b,'web');
+  const byPath=new Map(prior.map(r=>[r.path,r]));
+  return prior.length===next.length && byPath.size===prior.length && new Set(next.map(r=>r.path)).size===next.length &&
+    next.every(r=>{const p=byPath.get(r.path);return p && p.source_class===r.source_class &&
+      sameHash(r.sha256,p.sha256) && sameHash(r.preimage_sha256,p.sha256);});
+}
 export const configPreimages = b => (b.config||[]).map(r=>b.config_mode==='ADOPT' && b.config_launcher_update===undefined
   ? {...r,preimage_sha256:r.sha256}:r);
 // Legacy ADOPT preserves its complete representation. A declared launcher update
@@ -625,7 +636,7 @@ export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
   return snapshot;
 }
 export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
-  check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native'].includes(stage)) &&
+  check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native','web'].includes(stage)) &&
     bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
   check(stage!=='config' || bundle.config_launcher_update===undefined,'KRM_ADOPTED_CONFIG_CHANGED');
   // Every transitive byte must be covered by the outer admitted history.
@@ -650,7 +661,7 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
     check(matches.length>0 && matches.every(r=>r.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
     return {value:load(dir,matches[0]),file:resolveEvidenceFile(dir,matches[0]),base:predecessorReferenceBase(dir,matches[0])};
   };
-  let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration;
+  let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration,webOwnership;
   while(true) {
     verifyAssetPartition(current);
     const p=current.predecessor;
@@ -713,6 +724,16 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
           r.actual?.result==='COMPLETE','KRM_ADOPTED_NATIVE_RECEIPT_INVALID');
         assertRuntime(r.actual.runtime_before);assertRuntime(r.actual.runtime_after);
       }
+    } else if(stage==='web') {
+      const effective=effectivePredecessor(current,dir,oldBundle,lease,KRM);
+      check(unchangedWebMatches(current,effective),'KRM_ADOPTED_WEB_CHANGED');
+      if(effective.job && !webOwnership) {
+        const job=effective.job,ref=job.payload.job_independence;
+        verifyStartOwnership({root:bundle.production_root,bundle:oldBundle,transactionId:p.transaction_id,
+          bundleHash:p.bundle_sha256,lease,g108JobWebCorrection:true},ref,'dashboard',job.payload.runtime_after,
+          {load:r=>evidence(current,dir,r).value});
+        webOwnership=evidence(current,dir,ref);
+      }
     } else {
       // A sealed overlay amendment may retire named login backgrounds from the base.
       const declared=current.removed_files||[];
@@ -746,12 +767,25 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
         rows.every(x=>payload.files.some(y=>y.path===x.path && (x.sha256===null?y.sha256===null:sameHash(x.sha256,y.sha256)))),'KRM_ADOPTED_PAYLOAD_INVALID');
       if(oldBundle.predecessor)check(payload.fencing_generation===lease.fencing_generation &&
         sameHash(payload.config_identity_sha256,oldBundle.config_identity_sha256),'KRM_ADOPTED_PAYLOAD_FENCE_INVALID');
-      if(oldBundle.asset_delta) {
+      if(stage==='web') {
+        check((bundle.test_mode || sameHash(payload.manifest_sha256,oldBundle.manifest.sha256)) &&
+          rows.every(x=>payload.files.some(y=>y.path===x.path && (x.preimage_sha256===null
+            ? y.preimage_sha256===null:sameHash(x.preimage_sha256,y.preimage_sha256)))),
+          'KRM_ADOPTED_WEB_PAYLOAD_BINDING_INVALID');
+      }
+      if(stage==='web' && !webOwnership) {
+        check(bundle.test_mode || oldBundle.launch_ownership==='krm-start-ownership-v1','KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
+        verifyStartOwnership({root:bundle.production_root,bundle:oldBundle,transactionId:p.transaction_id,
+          bundleHash:p.bundle_sha256,lease},payload.job_independence,'dashboard',payload.runtime_after,
+          {load:r=>evidence(current,dir,r).value});
+        if(payload.job_independence)webOwnership=evidence(current,dir,payload.job_independence);
+      }
+      if(stage==='assets' && oldBundle.asset_delta) {
         check(r.actual.adoption,'KRM_ASSET_DELTA_ADOPTION_REQUIRED');
         current=oldBundle;dir=prior.base;reuse=r.actual.adoption;continue;
       }
     }
-    return first;
+    return stage==='web'?{...first,web_ownership:webOwnership}:first;
   }
 }
 // One PC-admitted correction of the accepted G108 NPC input. The original

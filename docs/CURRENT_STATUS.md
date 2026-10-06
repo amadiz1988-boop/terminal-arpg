@@ -1,5 +1,13 @@
 # 目前狀態
 
+## 2026-10-06 G104 stage B unchanged Web adoption candidate
+
+SOURCE_ONLY，基線 12723cca0f5ba8848e0fb830ead7b20c07521232。precheck 比對有效前代與完整新 Web representation 的 source SHA、path／source_class／hash／preimage 與 config 分界；僅限無 Web／asset delta 且 receipt lineage 受支援的批次產生 ADOPT proof，overlay／特殊 recovery caller 維持 APPLY。seal 綁定 web_mode，verifyBundle 在交接前驗完整 history／receipt／manifest／ownership；apply、resume、finalize 沿用既有 reused_from chain，正式 resume 另讀回存活 Dashboard 的精確程序身分。
+隔離案例驗未變 Web 的 payload transport 0 次、Native 必要階段照常執行、changed Web 1 次、Web bytes／receipt／proof／config／fence drift 拒絕、Native 失敗保留 Web 與 rollback backups。Web＋budget 12 PASS，ownership 65 PASS，Native adoption 11 PASS，producer 子集 5 PASS，admission／composite 48 PASS，history 17 PASS。沒有真實 Dashboard／Native restart 或 Browser 驗收。
+batchTimeBudget 僅驗累計 elapsed＋remaining normal＋recovery 的 1800000ms 算式；UNKNOWN 與超標分開，ESTIMATE_FITS 仍 production_admission=false。尚未接 live stage enforcement／GUI；16＋14 分鐘為未量測目標，30 分鐘 Production 准入維持 NOT_ADMITTED。
+108 的 a0cf5b5 alias 修正尚未納入此基線。需從當前 accepted exact 基線語意整合 d7f79f／a0cf5b5 與本窗 A／B，保留兩個 alias-aware fresh loops、Map／單次讀取及三代 fixture；禁止 whole-branch 覆蓋。現有昂貴 reseal／apply 維持停止，先補代表性驗證時間與 Native recovery 上界。W2／G110 未恢復。
+完整報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w30b-web-adoption-implementation.txt。
+
 ## 2026-10-06 G104 thirty-minute stage A history verification candidate
 
 SOURCE_ONLY，基線 4a0bd79634802bfe37ae07f45837f5695044176a。歷史清單以單次建立的 exact path／SHA Map 取代 rollover、aborted lineage 與 overlay 的重複全表掃描，保留原有 duplicate／first-match 語意。
