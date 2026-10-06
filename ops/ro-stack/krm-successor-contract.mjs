@@ -115,6 +115,17 @@ export function inspectKrmBaseline(productionRoot, manifest) {
 
 // A plan describes preimages. Only byte-verified staged backups make it ready
 // for mutation; a preflight plan must never be reported as a rollback receipt.
+export function krmNativeRollbackRows(rows) {
+  const unique=new Map();
+  for(const row of rows||[]) {
+    const previous=unique.get(row.path);
+    if(previous)check(sameHash(previous.sha256,row.sha256) &&
+      (previous.action??'RESTORE_PREIMAGE')==='RESTORE_PREIMAGE' &&
+      (row.action??'RESTORE_PREIMAGE')==='RESTORE_PREIMAGE','KRM_ROLLBACK_COVERAGE_INVALID');
+    else unique.set(row.path,row);
+  }
+  return [...unique.values()];
+}
 export function verifyKrmRollbackBackups(root, rollback, manifest,KRM=historicalKrm) {
   assertKrmTuple(manifest,KRM);
   check(JSON.stringify(rollback?.additive_sql_retention||null)===JSON.stringify(krmAdditiveSqlRetention(KRM)),
@@ -134,8 +145,9 @@ export function verifyKrmRollbackBackups(root, rollback, manifest,KRM=historical
     'KRM_ROLLBACK_IDENTITY_INVALID');
   const nativePaths=['char-server.exe','login-server.exe','map-server.exe',...krmNativeConfigPaths(KRM)]
     .map(x=>'.local/ro-stack/rathena/'+x).sort();
-  check(rollback.native_preimages?.length===nativePaths.length &&
-    JSON.stringify(rollback.native_preimages.map(x=>x.path).sort())===JSON.stringify(nativePaths) &&
+  const nativeRows=krmNativeRollbackRows(rollback.native_preimages);
+  check(nativeRows.length===nativePaths.length &&
+    JSON.stringify(nativeRows.map(x=>x.path).sort())===JSON.stringify(nativePaths) &&
     rollback.previous_receipt?.path===expected.receipt &&
     sameHash(rollback.previous_receipt.sha256,expected.receipt_sha256) &&
     rollback.web_preimages?.length===payload.length && manifest.files.length>0,

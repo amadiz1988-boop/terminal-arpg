@@ -7,7 +7,7 @@ import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,v
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment,
   G108_JOB_WEB,G108_HUB_CORRECTION,g108JobWebAmendment,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 import {ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline,BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
-import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
+import { KRM_LEASE,KRM_PENDING,krmNativeRollbackRows } from './krm-successor-contract.mjs';
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
 import {dataHash} from './krm-release-data.mjs';
@@ -742,7 +742,7 @@ export function rolloverRollback(baseline,manifest,config,KRM=historicalKrm,root
   return {schema_version:'krm-rollback-contract-v1',previous_web_sha:baseline.bundle.release.web_sha,
     previous_native_sha:baseline.bundle.release.native_sha,previous_receipt:baseline.predecessor.journal,
     predecessor_bundle_sha256:baseline.predecessor.bundle_sha256,
-    native_preimages:[...baseline.bundle.native.map(({path,sha256})=>({path,sha256})),...extra.map(r=>({...r}))],
+    native_preimages:krmNativeRollbackRows([...baseline.bundle.native.map(({path,sha256})=>({path,sha256})),...extra.map(r=>({...r}))]),
     web_preimages:manifest.files.map(r=>({path:r.path,sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256,
       action:r.production_preimage==='ABSENT'?'REMOVE_CREATED_PATH':'RESTORE_PREIMAGE'})).concat((manifest.removed_files||[]).map(r=>({path:r.path,sha256:r.before_sha256,action:'RESTORE_PREIMAGE'}))),
     config_preimages:configPreimages({config:config.rows,config_mode:config.mode,
