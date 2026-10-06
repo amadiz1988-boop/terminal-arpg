@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
-import { KRM,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
+import { KRM,krmDigest,krmAdditiveSqlRetention,restoreKrmSealBinding,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
@@ -20,16 +20,39 @@ export const STAGES = ['sql-0','sql-1','sql-2','native','assets','web'];
 // Its lease identity is the journal's lease, bound to the three sealed
 // terminal receipts. Any other terminal shape fails closed.
 export const TERMINAL_KEYS = ['final_receipt','closed','lease_released'];
+export function verifiedPredecessorOwner(p,dir,bundle) {
+  const exact=G108_HUB_CORRECTION;
+  if(p.transaction_id!==exact.transaction_id){
+    check(!bundle?.producer_binding&&(!bundle||bundle.owner_task_id===historicalKrm.owner),'KRM_PREDECESSOR_OWNER_UNBOUND');
+    return historicalKrm.owner;
+  }
+  check(sameHash(p.bundle_sha256,exact.bundle_sha256),'KRM_PREDECESSOR_OWNER_UNBOUND');
+  const base='.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle';
+  const load=ref=>{
+    if(!p.history)return verifyReference(dir,ref);
+    const rows=p.history.filter(r=>r.original_path===ref.path&&sameHash(r.sha256,ref.sha256));
+    check(rows.length>0&&rows.every(r=>r.path===rows[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
+    return verifyReference(dir,rows[0]);
+  };
+  const original=load({path:base+'/bundle.json',sha256:p.bundle_sha256});
+  check(!bundle||equal(bundle,original),'KRM_PREDECESSOR_BUNDLE_CHANGED');
+  const binding=restoreKrmSealBinding(original,base,(_root,ref)=>load({...ref,path:base+'/'+ref.path}));
+  check(binding.contract.owner===exact.owner&&binding.release.owner_task_id===exact.owner&&
+    binding.release.release_id===p.transaction_id&&equal(original.release,{web_sha:binding.release.sources.web.sha,
+      native_sha:binding.release.sources.native.sha,asset_sha:binding.release.sources.assets.sha}), 'KRM_PREDECESSOR_OWNER_UNBOUND');
+  return binding.contract.owner;
+}
 export function predecessorLease(p,dir) {
   if(!p.terminal)return verifyReference(dir,p.lease);
   check(p.lease===null && p.pending===null && TERMINAL_KEYS.every(k=>p.terminal[k]?.path && p.terminal[k]?.sha256),
     'KRM_TERMINAL_PREDECESSOR_INVALID');
   const j=verifyReference(dir,p.journal),[fr,cl,rel]=TERMINAL_KEYS.map(k=>verifyReference(dir,p.terminal[k])),l=j.lease;
+  const owner=verifiedPredecessorOwner(p,dir);
   const same=x=>x.transaction_id===p.transaction_id && x.lease_id===l?.lease_id &&
     x.fencing_generation===l?.fencing_generation && sameHash(x.bundle_sha256,p.bundle_sha256);
-  check(j.status==='FINALIZED' && j.transaction_id===p.transaction_id && j.owner_task_id===KRM.owner &&
+  check(j.status==='FINALIZED' && j.transaction_id===p.transaction_id && j.owner_task_id===owner &&
     sameHash(j.bundle_sha256,p.bundle_sha256) && l?.status==='ACTIVE' && l.transaction_id===p.transaction_id &&
-    l.owner_task_id===KRM.owner && sameHash(l.bundle_sha256,p.bundle_sha256) &&
+    l.owner_task_id===owner && sameHash(l.bundle_sha256,p.bundle_sha256) &&
     fr.result==='PROMOTED' && same(fr) && same(cl) && same(rel) &&
     sameHash(j.final_receipt?.sha256,p.terminal.final_receipt.sha256) &&
     sameHash(cl.receipt?.sha256,p.terminal.final_receipt.sha256) &&
@@ -608,6 +631,7 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
     verifyAssetPartition(current);
     const p=current.predecessor;
     check(p && /^[A-Za-z0-9_-]+$/.test(p.transaction_id) && !visited.has(p.transaction_id),'KRM_ADOPTION_CHAIN_CYCLE_OR_INVALID');
+    const owner=verifiedPredecessorOwner(p,dir);
     visited.add(p.transaction_id);
     if(p.terminal)for(const k of TERMINAL_KEYS)load(dir,p.terminal[k]);
     const j=load(dir,p.journal),controlLease=p.terminal?predecessorLease(p,dir):load(dir,p.lease),lease=j.lease;
@@ -624,9 +648,9 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
           return verifyHistoryReference(dir,captured);
         }});
     } else check(equal(lease,controlLease),'KRM_ADOPTED_JOURNAL_INVALID');
-    check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && j.owner_task_id===KRM.owner &&
+    check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && j.owner_task_id===owner &&
       sameHash(j.bundle_sha256,p.bundle_sha256) && equal(j.lease,lease) && lease.status==='ACTIVE' &&
-      lease.transaction_id===p.transaction_id && lease.owner_task_id===KRM.owner && sameHash(lease.bundle_sha256,p.bundle_sha256) &&
+      lease.transaction_id===p.transaction_id && lease.owner_task_id===owner && sameHash(lease.bundle_sha256,p.bundle_sha256) &&
       (!chainLease || lease.lease_id===chainLease),'KRM_ADOPTED_JOURNAL_INVALID');
     chainLease=lease.lease_id;
     if(youngerGeneration!==undefined)check(youngerGeneration===predecessorNextFence(p,controlLease),'KRM_ADOPTION_CHAIN_FENCE_INVALID');
@@ -635,11 +659,11 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
       equal(reuse.reused_from.receipt,j.stages[stage]),'KRM_ADOPTION_IDENTITY_INVALID');
     const r=evidence(current,dir,j.stages[stage]).value;
     check(r.result==='COMPLETE' && r.stage===stage && r.transaction_id===p.transaction_id && r.lease_id===lease.lease_id &&
-      r.owner_task_id===KRM.owner && sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_ADOPTED_STAGE_INVALID');
+      r.owner_task_id===owner && sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_ADOPTED_STAGE_INVALID');
     const prior=evidence(current,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});
     const oldBundle=prior.value;
     check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(oldBundle.schema_version) &&
-      oldBundle.owner_task_id===KRM.owner,'KRM_ADOPTED_BUNDLE_INVALID');
+      oldBundle.owner_task_id===owner,'KRM_ADOPTED_BUNDLE_INVALID');
     if(oldBundle.schema_version===BUNDLE_V2)verifyPredecessorObjects(oldBundle,prior.base);
     verifyAssetPartition(oldBundle);
     check(!!r.actual?.reused_from===adoptsStage(oldBundle,stage),'KRM_ADOPTED_STAGE_MODE_INVALID');
@@ -693,7 +717,7 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
     else {
       const payload=evidence(current,dir,r.actual?.receipt).value,rows=phaseRows(oldBundle,stage);
       check(payload.result==='COMPLETE' && payload.phase===stage && payload.transaction_id===p.transaction_id &&
-        payload.lease_id===lease.lease_id && payload.owner_task_id===KRM.owner && sameHash(payload.bundle_sha256,p.bundle_sha256) &&
+        payload.lease_id===lease.lease_id && payload.owner_task_id===owner && sameHash(payload.bundle_sha256,p.bundle_sha256) &&
         payload.files?.length===rows.length && new Set(payload.files.map(x=>x.path.toLowerCase())).size===rows.length &&
         rows.every(x=>payload.files.some(y=>y.path===x.path && (x.sha256===null?y.sha256===null:sameHash(x.sha256,y.sha256)))),'KRM_ADOPTED_PAYLOAD_INVALID');
       if(oldBundle.predecessor)check(payload.fencing_generation===lease.fencing_generation &&

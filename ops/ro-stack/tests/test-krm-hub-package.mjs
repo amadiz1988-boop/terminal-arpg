@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { at,hash,reference,writeNew,read,verifyHistoryReference,verifyG108HubConfigRecord,
-  verifyG108JobWebRecord,effectivePredecessor,G108_HUB_CORRECTION } from '../krm-executor-contract.mjs';
+  verifyG108JobWebRecord,effectivePredecessor,G108_HUB_CORRECTION,verifiedPredecessorOwner } from '../krm-executor-contract.mjs';
 import { HUB_FILES,inspectHubPackageTargets,prepareRolloverConfig,rolloverRollback,
   G108_HUB_SOURCE,selectG108HubConfigSource } from '../krm-rollover-admission.mjs';
 import { copyVerified,sealRolloverConfigPayloads,verifyKrmConfigSourcePaths,verifyKrmHubConfigMode,
@@ -62,6 +62,28 @@ test('accepted G108 corrected config and Job Web survive no-overlay sealed adopt
   assert.throws(()=>effectivePredecessor(wrong,temp,old,journal.lease),/KRM_PREDECESSOR_EVIDENCE_NOT_SEALED/);
   assert.throws(()=>prepareRolloverConfig(root,manifest.candidate_root,manifest,{bundle:old},
     {...contract,rollover:{...contract.rollover,predecessor:{...contract.rollover.predecessor,bundle_sha256:'0'.repeat(64)}}}),/KRM_PREDECESSOR_BUNDLE_CHANGED/);
+});
+test('bound G108 predecessor owner is verified per generation without changing legacy owner',
+  {skip:!process.env.G108_HUB_PREDECESSOR_ROOT},()=>{
+  const root=process.env.G108_HUB_PREDECESSOR_ROOT,p=G108_HUB_CORRECTION,
+    spec={transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256},base='.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle',
+    b=read(at(root,base+'/bundle.json'));
+  assert.equal(verifiedPredecessorOwner(spec,root,b),'G8L-108');
+  assert.equal(verifiedPredecessorOwner({transaction_id:'legacy'},root,{owner_task_id:KRM.owner}),KRM.owner);
+  assert.throws(()=>verifiedPredecessorOwner({...spec,bundle_sha256:'0'.repeat(64)},root,b),/OWNER_UNBOUND/);
+  assert.throws(()=>verifiedPredecessorOwner({...spec,transaction_id:'foreign'},root,b),/OWNER_UNBOUND/);
+  assert.throws(()=>verifiedPredecessorOwner(spec,root,{...b,producer_binding:undefined}),/BUNDLE_CHANGED/);
+  // The same exact producer graph can only be resolved through the supplied
+  // captured history; missing/tampered producer evidence never falls back live.
+  const refs=[{path:base+'/bundle.json',sha256:p.bundle_sha256},...[b.producer_binding.contract,b.producer_binding.release,b.manifest,b.native_build]
+    .map(r=>({...r,path:base+'/'+r.path}))].map(r=>({...r,original_path:r.path}));
+  assert.equal(verifiedPredecessorOwner({...spec,history:refs},root,b),'G8L-108');
+  for(const name of ['producer-contract.json','producer-release.json']){
+    const missing=refs.filter(r=>r.path!==base+'/'+name);
+    assert.throws(()=>verifiedPredecessorOwner({...spec,history:missing},root,b),/EVIDENCE_NOT_SEALED/);
+    const wrong=refs.map(r=>r.path===base+'/'+name?{...r,sha256:'0'.repeat(64)}:r);
+    assert.throws(()=>verifiedPredecessorOwner({...spec,history:wrong},root,b),/EVIDENCE_NOT_SEALED/);
+  }
 });
 test('G108 accepted Git source selects missing NPCs and only their allowlist dependency',
   {skip:!process.env.G108_ACCEPTED_NATIVE_SOURCE},()=>{

@@ -5,7 +5,7 @@ import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABL
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment,
-  G108_JOB_WEB,G108_HUB_CORRECTION,g108JobWebAmendment } from './krm-executor-contract.mjs';
+  G108_JOB_WEB,G108_HUB_CORRECTION,g108JobWebAmendment,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
 import { KRM_LEASE,KRM_PENDING } from './krm-successor-contract.mjs';
 
@@ -105,6 +105,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   // file still passes its own path and byte-hash gate before this reuse.
   const historyOptions=currentOnly?{jsonCache:new Map()}:undefined;
   const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[],values=new Map(),currentValues=new Set();
+  const owner=verifiedPredecessorOwner({transaction_id:transactionId,bundle_sha256:bundleHash},root,b);
   const context=b.schema_version===BUNDLE_V2?verifyPredecessorObjects(b,base):null;
   const remember=(ref,value,current=false)=>{history.push(ref);if(value)values.set(ref.path,value);if(current)currentValues.add(ref.path);};
   const completeClosure=currentOnly || objectFormat || b.schema_version===BUNDLE_V2;
@@ -128,7 +129,8 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     }
   }
   if(completeClosure && j.rollback)remember(j.rollback,verifyReference(root,j.rollback),true);
-  for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{})].filter(Boolean)) {
+  for(const ref of [b.preflight,b.manifest,b.baseline,b.native_build,...Object.values(b.asset_component||{}),
+    ...Object.values(b.producer_binding||{})].filter(Boolean)) {
     const value=verifyReference(base,ref);remember(rebasedVerifiedReference(root,base,ref),value,true);
   }
   if(b.hub_package)history.push(...inspectSealedHubPackage(root,base,b.hub_package));
@@ -154,7 +156,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   for(const s of stagesFor(b)) {
     const ref=j.stages[s],r=verifyReference(root,ref);history.push(ref);
     check(r.stage===s && r.result==='COMPLETE' && r.transaction_id===transactionId &&
-      r.lease_id===lease.lease_id && r.owner_task_id===KRM.owner && sameHash(r.bundle_sha256,bundleHash),
+      r.lease_id===lease.lease_id && r.owner_task_id===owner && sameHash(r.bundle_sha256,bundleHash),
       'KRM_PREDECESSOR_STAGE_INVALID:'+s);
     if(b.predecessor)check(r.fencing_generation===lease.fencing_generation &&
       sameHash(r.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_STAGE_FENCE_INVALID');
@@ -174,7 +176,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
       const payload=verifyReference(root,r.actual.receipt);remember(r.actual.receipt,payload,true);
       const rows=phaseRows(b,s);
       check(payload.result==='COMPLETE' && payload.phase===s && payload.transaction_id===transactionId &&
-        payload.lease_id===lease.lease_id && payload.owner_task_id===KRM.owner && sameHash(payload.bundle_sha256,bundleHash) &&
+        payload.lease_id===lease.lease_id && payload.owner_task_id===owner && sameHash(payload.bundle_sha256,bundleHash) &&
         payload.files.length===rows.length && new Set(payload.files.map(x=>x.path.toLowerCase())).size===rows.length &&
         rows.every(x=>payload.files.some(y=>y.path===x.path && sameHash(y.sha256,x.sha256))),
         'KRM_PREDECESSOR_PAYLOAD_RECEIPT_INVALID');
@@ -240,7 +242,8 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   for(const [logical,value]of values) {
     const original=/(?:^|\/predecessor-evidence\/)(\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/bundle\.json)$/.exec(logical);
     if(original && ['krm-admitted-bundle-v1',BUNDLE_V2].includes(value.schema_version)) {
-      check(value.owner_task_id===KRM.owner,'KRM_OFFLINE_CLOSURE_OWNER_INVALID');
+      verifiedPredecessorOwner({transaction_id:original[1].split('/')[3],bundle_sha256:
+        history.find(r=>r.path===logical)?.sha256},root,value);
       if(!currentOnly)payloads(value,path.posix.dirname(logical),path.posix.dirname(original[1]));
     }
     if(!currentOnly || currentValues.has(logical))for(const row of [...(value.native_preimages||[]),...(value.web_preimages||[]),
@@ -268,6 +271,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   const bundleFile=at(root,tx+'/bundle/bundle.json');
   check(sameHash(hash(bundleFile),spec.bundle_sha256),'KRM_PREDECESSOR_BUNDLE_CHANGED');
   const b=read(bundleFile),base=path.dirname(bundleFile);
+  KRM.owner=verifiedPredecessorOwner(spec,root,b);
   const job=g108JobWebAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
   const effectiveFiles=job?.files||b.files,effectiveRelease=job?{...b.release,web_sha:G108_JOB_WEB.web_sha}:b.release;
   const terminal=spec.terminal==='FINALIZED';

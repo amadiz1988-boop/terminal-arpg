@@ -8,7 +8,7 @@ import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta } from './krm-r
 import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
   verifyReference,verifyHistoryReference,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease,
-  webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence,adoptedConfigMatches } from './krm-executor-contract.mjs';
+  webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence,adoptedConfigMatches,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 
 import {releaseReceiptIdentity} from './krm-v2-authority.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
@@ -50,6 +50,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     check(!composite || terminal,'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
     const priorBundle=predecessorEvidence(bundle,bundleRoot,{path:path.relative(root,at(oldRoot,'bundle/bundle.json')).replaceAll('\\','/'),
       sha256:p.bundle_sha256}).value;
+    const predecessorOwner=verifiedPredecessorOwner(p,bundleRoot,priorBundle);
     const effective=effectivePredecessor(bundle,bundleRoot,priorBundle,baseLease,contract);
     const generation=predecessorNextFence(p,baseLease)-1;
     check(Number.isSafeInteger(generation) && generation>=0 && generation<Number.MAX_SAFE_INTEGER,'KRM_FENCE_GENERATION_INVALID');
@@ -83,14 +84,14 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     if(prior)check(prior.transaction_id===transactionId && equal(prior.original,original) && equal(prior.next,next) &&
       sameHash(prior.bundle_sha256,bundleHash),'KRM_HANDOFF_INTENT_CHANGED');
     if(terminal)check(oldJournal.status==='FINALIZED' && equal(oldJournal.lease,baseLease) && baseLease.status==='ACTIVE' &&
-      baseLease.transaction_id===p.transaction_id && baseLease.owner_task_id===KRM.owner &&
+      baseLease.transaction_id===p.transaction_id && baseLease.owner_task_id===predecessorOwner &&
       sameHash(baseLease.bundle_sha256,p.bundle_sha256) && original.state.production_drift==='CLOSED' &&
       original.state.deployment_lease==='RELEASED' && original.state.pending_krm_transaction===null &&
       (composite ? (assertCompositeState(root,original.state,{chain:effective.chain,baseRelease:priorBundle.release,
         self:[transactionId,p.transaction_id]}),original.state.fencing_generation===generation)
         : original.state.current_deploy_id===p.transaction_id),'KRM_PREDECESSOR_IDENTITY_CHANGED');
     else if(!p.aborted_lineage)check(equal(oldJournal.lease,original.lease) && oldJournal.status==='APPLIED' && original.lease.status==='ACTIVE' &&
-      original.lease.transaction_id===p.transaction_id && original.lease.owner_task_id===KRM.owner &&
+      original.lease.transaction_id===p.transaction_id && original.lease.owner_task_id===predecessorOwner &&
       sameHash(original.lease.bundle_sha256,p.bundle_sha256) && original.pending.transaction_id===p.transaction_id &&
       original.pending.lease_id===original.lease.lease_id && original.state.pending_krm_transaction===p.transaction_id,
       'KRM_PREDECESSOR_IDENTITY_CHANGED');

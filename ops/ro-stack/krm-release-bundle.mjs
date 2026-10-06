@@ -9,7 +9,7 @@ import { precheckKrmRelease } from './krm-release-precheck.mjs';
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
-  assertCompositeState,adoptedConfigMatches,configPreimages } from './krm-executor-contract.mjs';
+  assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
   verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile} from './krm-executor-contract.mjs';
 import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
@@ -328,7 +328,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
         }});
     }
     check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
-      (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===(binding?historicalKrm.owner:KRM.owner),'KRM_PREDECESSOR_SEAL_INVALID');
+      (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===verifiedPredecessorOwner(p,context||dir),'KRM_PREDECESSOR_SEAL_INVALID');
     const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
     verifyKrmSqlSuperset(b,old,KRM);
     const sealedOverlays=webOverlays(p),boundOverlays=proof.predecessor?.web_overlays||[];
