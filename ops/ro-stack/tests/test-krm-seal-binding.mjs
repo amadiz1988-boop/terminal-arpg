@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {KRM,krmDigest,loadKrmSealBinding,assertKrmTuple,krmServiceHistorySpec} from '../krm-release-identity.mjs';
 import {sealKrmBundle,verifyBundle,verifyKrmSqlSuperset} from '../krm-release-bundle.mjs';
-import {precheckKrmRelease} from '../krm-release-precheck.mjs';
+import {precheckKrmRelease,measureKrmReleasePhase} from '../krm-release-precheck.mjs';
 import {inspectKrmNativeBuild} from '../krm-successor-contract.mjs';
 import {effectivePredecessorInventoryHash} from '../krm-rollover-admission.mjs';
 import {RELEASE_SCHEMA,EXECUTOR_SCHEMA,sealReleaseData,dataHash} from '../krm-release-data.mjs';
@@ -106,6 +106,69 @@ for(const [name,change,error] of [
   ['six migrations',c=>c.sql.push(c.sql[4]),/SQL_ROLLBACK/],
 ])test('service index seal binding rejects '+name,t=>{
   const f=serviceIndexBinding(fixture(t),change);assert.throws(()=>f.bind(),error);assert.deepEqual(f.calls,[]);
+});
+
+function assertPhaseTimings(rows,expected){
+  assert.deepEqual(rows.map(r=>[r.phase,r.status]),expected);
+  for(const row of rows){
+    assert.deepEqual(Object.keys(row).sort(),['duration_ms','phase','started_at','status']);
+    assert.ok(Number.isFinite(row.duration_ms) && row.duration_ms>=0);
+    assert.ok(Number.isFinite(Date.parse(row.started_at)));
+  }
+}
+const precheckPhases=['WEB','BASELINE','CONFIG','NATIVE_BUILD','NATIVE_SOURCE','TOOLING','CAPABILITIES','SQL','RUNTIME','PRECHECK_TOTAL'];
+
+test('phase timing successful seal retains precheck timings and inclusive totals',async t=>{
+  const f=fixture(t),result=await sealKrmBundle({...f.options,binding:f.bind()});
+  const proof=read(at(f.output,'preflight.json'));
+  assertPhaseTimings(proof.phase_timings,precheckPhases.map(p=>[p,'COMPLETED']));
+  assertPhaseTimings(result.phase_timings,[['PRECHECK','COMPLETED'],['CONSTRUCT','COMPLETED'],['SEAL_TOTAL','COMPLETED']]);
+  assert.ok(proof.phase_timings.at(-1).duration_ms>=Math.max(...proof.phase_timings.slice(0,-1).map(r=>r.duration_ms)));
+  assert.ok(result.phase_timings.at(-1).duration_ms>=result.phase_timings[0].duration_ms+result.phase_timings[1].duration_ms);
+  assert.equal(proof.eligible,true);assert.equal(result.production_touched,false);
+  assert.deepEqual(f.calls,['web','baseline','build','nativeSource','tooling','capabilities','sql','runtime']);
+});
+
+test('phase timing failed adapter keeps decision and excludes error payload',async t=>{
+  const f=fixture(t),binding=f.bind();
+  f.options.testAdapters.web=()=>{throw Error('ORIGINAL_WEB_FAILURE secret-marker');};
+  const proof=await precheckKrmRelease({...f.options,binding});
+  assert.equal(proof.eligible,false);assert.ok(proof.errors.includes('WEB:ORIGINAL_WEB_FAILURE secret-marker'));
+  assertPhaseTimings(proof.phase_timings,precheckPhases.map(p=>[p,p==='WEB'?'FAILED':'COMPLETED']));
+  assert.doesNotMatch(JSON.stringify(proof.phase_timings),/secret-marker|ORIGINAL_WEB_FAILURE|production_root/);
+  assert.equal(fs.existsSync(f.output),false);
+});
+
+test('phase timing early baseline rejection retains both failed phase and seal timing',async t=>{
+  const f=fixture(t),binding=f.bind();
+  f.options.testAdapters.baseline=()=>{throw Error('ORIGINAL_BASELINE_FAILURE');};
+  await assert.rejects(sealKrmBundle({...f.options,binding}),error=>{
+    assert.equal(error.message,'BASELINE:ORIGINAL_BASELINE_FAILURE');
+    assertPhaseTimings(error.phase_timings,[['WEB','COMPLETED'],['BASELINE','FAILED'],['PRECHECK_TOTAL','FAILED']]);
+    assertPhaseTimings(error.seal_phase_timings,[['PRECHECK','FAILED'],['SEAL_TOTAL','FAILED']]);
+    return true;
+  });
+  assert.equal(fs.existsSync(f.output),false);
+});
+
+test('phase timing construction failure preserves completed precheck diagnostics',async t=>{
+  const f=fixture(t),binding=f.bind(),snapshot=f.options.testAdapters.runtime;
+  f.options.testAdapters.runtime=()=>{const result=snapshot();fs.unlinkSync(at(f.manifest.candidate_root,f.manifest.files[0].path));return result;};
+  await assert.rejects(sealKrmBundle({...f.options,binding}),error=>{
+    assertPhaseTimings(error.seal_phase_timings,[['PRECHECK','COMPLETED'],['CONSTRUCT','FAILED'],['SEAL_TOTAL','FAILED']]);
+    assert.match(error.message,/ENOENT|CHANGED/);return true;
+  });
+  assertPhaseTimings(read(at(f.output,'preflight.json')).phase_timings,precheckPhases.map(p=>[p,'COMPLETED']));
+});
+
+test('phase timing helper preserves rejected value and records no exception contents',async()=>{
+  for(const original of [Error('secret-marker'),Object.freeze(Error('frozen')),null,'primitive']){
+    const rows=[];let caught=false;
+    try{await measureKrmReleasePhase(rows,'ISOLATED',async()=>{throw original;});}
+    catch(error){caught=true;assert.equal(error,original);}
+    assert.equal(caught,true);assertPhaseTimings(rows,[['ISOLATED','FAILED']]);
+    assert.doesNotMatch(JSON.stringify(rows),/secret-marker|frozen|primitive/);
+  }
 });
 
 test('explicit immutable binding reaches the existing precheck and constructor, keeps historical owner',async t=>{

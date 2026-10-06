@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { KRM, assertKrmTuple, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
-import { precheckKrmRelease } from './krm-release-precheck.mjs';
+import { precheckKrmRelease,measureKrmReleasePhase,attachKrmPhaseTimings } from './krm-release-precheck.mjs';
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
@@ -145,16 +145,28 @@ export function verifyKrmHubSealedPackage(dir,sealed,spec) {
 
 // Admission is the only source-discovery boundary. APPLY/RESUME consume the
 // content-addressed output and never fetch Git or recalculate a release list.
-export async function sealKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,binding,testMode=false,testAdapters={}}) {
+export async function sealKrmBundle(options) {
+  const timings=[];
+  try {
+    const result=await measureKrmReleasePhase(timings,'SEAL_TOTAL',()=>sealKrmBundleMeasured(options,timings));
+    return {...result,phase_timings:timings.map(r=>({...r}))};
+  } catch(error) { throw attachKrmPhaseTimings(error,'seal_phase_timings',timings); }
+}
+
+async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,binding,testMode=false,testAdapters={}},timings) {
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
   assertRoot(productionRoot,testMode);
   check(owner===KRM.owner && !fs.existsSync(output),'KRM_SEAL_ARGUMENTS_INVALID');
   check(!path.resolve(output).toLowerCase().startsWith(path.resolve(productionRoot).toLowerCase()+path.sep),'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
-  const proof=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover,binding,testMode,testAdapters});
-  check(proof.eligible,'KRM_ADMISSION_FAILED:'+proof.errors.join(','));
-  return constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof,binding,testMode});
+  const proof=await measureKrmReleasePhase(timings,'PRECHECK',async()=>{
+    const result=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover,binding,testMode,testAdapters});
+    check(result.eligible,'KRM_ADMISSION_FAILED:'+result.errors.join(','));
+    return result;
+  });
+  return measureKrmReleasePhase(timings,'CONSTRUCT',
+    ()=>constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof,binding,testMode}));
 }
 
 export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm) {

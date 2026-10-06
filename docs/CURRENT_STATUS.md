@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-10-06 G104 W3 release phase timing candidate
+
+SOURCE_ONLY，基線 b405bfdbcc6f0eccd234512629cc7989f20aa4f8。precheck 每個既有 attempt 及 PRECHECK_TOTAL、seal 的 PRECHECK／CONSTRUCT／SEAL_TOTAL 以 monotonic clock 記錄 phase、status、started_at、duration_ms。
+成功結果與 preflight.json 帶 phase_timings；失敗時原 error 物件原樣拋出，另附不可列舉的 phase_timings／seal_phase_timings。計時列不含錯誤文字、路徑或 payload，不影響 eligible、gate、timeout 或 authority。
+seal-binding 47 PASS（含 5 個新計時案例與 2 個 G108 resume）、整合子集 2 PASS。5 個 PowerShell reverse／rollback 案例在 b405 原版同樣卡在 deploy-dashboard-manifest.ps1 -Rollback web，屬既有問題，本候選未處理。
+未推送、未採用、未接管理 GUI；真實封存的各段時間 NOT MEASURED。報告：C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/w3-phase-timing-implementation.txt。
+
 ## 2026-10-06 G104 pre-seal predecessor identity candidate
 
 SOURCE_ONLY，基線 b725fe1324600d042c47eb24c02356dbe802346c，獨立 branch codex/g104-preseal-identity-20261006。

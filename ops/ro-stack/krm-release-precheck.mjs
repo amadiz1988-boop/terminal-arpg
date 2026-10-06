@@ -21,6 +21,20 @@ const check = (ok,code) => { if (!ok) throw Error(code); };
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
 const equalPath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
+// Diagnostic wall time only. Rows never carry error text or payload data, and
+// they never influence eligibility; the original value is returned or rethrown.
+export async function measureKrmReleasePhase(rows,phase,fn) {
+  const started_at=new Date().toISOString(),start=performance.now();let status='FAILED';
+  try { const value=await fn();status='COMPLETED';return value; }
+  finally { rows.push({phase,status,started_at,duration_ms:performance.now()-start}); }
+}
+
+export function attachKrmPhaseTimings(error,key,rows) {
+  if(error && typeof error==='object' && Object.isExtensible(error) && !Object.hasOwn(error,key))
+    Object.defineProperty(error,key,{value:rows.map(r=>({...r})),enumerable:false,configurable:true});
+  return error;
+}
+
 // build is returned by the complete receipt inspector before this source gate.
 // A test-only descendant never replaces the product release identity.
 export function verifyKrmNativeSource(root,authority,build,payloadPaths=[]) {
@@ -72,7 +86,15 @@ export function inspectKrmSqlAdmission(productionRoot,nativeRoot) {
     rollback:KRM.rollback.sql,measured_at:new Date().toISOString()};
 }
 
-export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}}) {
+export async function precheckKrmRelease(options) {
+  const timings=[];
+  try {
+    const result=await measureKrmReleasePhase(timings,'PRECHECK_TOTAL',()=>precheckKrmReleaseMeasured(options,timings));
+    return {...result,phase_timings:timings.map(r=>({...r}))};
+  } catch(error) { throw attachKrmPhaseTimings(error,'phase_timings',timings); }
+}
+
+async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}},timings) {
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
@@ -81,7 +103,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
   check(testMode || equalPath(productionRoot,KRM_PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
   check(owner===KRM.owner,'KRM_OWNER_MISMATCH');
   const errors = [],attempt = async (label,fn) => {
-    try { return await fn(); } catch(error) { errors.push(label+':'+error.message); return null; }
+    try { return await measureKrmReleasePhase(timings,label,fn); } catch(error) { errors.push(label+':'+error.message); return null; }
   };
   const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
   const web = await attempt('WEB',()=>run('web',()=>admission(manifestPath,productionRoot,{contract:KRM})));
