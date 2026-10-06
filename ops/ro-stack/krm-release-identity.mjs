@@ -25,7 +25,8 @@ export function krmServiceHistorySpec() {
 export function krmServiceHistoryIndex(KRM = historicalKrm) {
   if(KRM.sql.length<=4)return null;
   const row=KRM.sql[4];
-  if(KRM.sql.length!==5 || KRM.native.accepted_source_sha!=='bfd4c1a161617e0f55f099e354928cd945bfd74a' ||
+  if(KRM.sql.length!==5 || !(KRM.native.accepted_source_sha==='bfd4c1a161617e0f55f099e354928cd945bfd74a' ||
+    KRM.rollover?.native_mode==='ADOPT' && KRM.native.accepted_source_sha==='0695955e2f1f532ab45dbf4f153fdebea13e436f') ||
     row?.path!=='sql-files/upgrades/2026-10-06-service-entry-history-index.sql' ||
     row.git_blob_sha256?.toLowerCase()!=='ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31' ||
     canonical(row.schema_contract)!==canonical(krmServiceHistorySpec()))throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID');

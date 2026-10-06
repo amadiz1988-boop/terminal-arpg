@@ -565,6 +565,33 @@ export function predecessorEvidence(bundle,base,ref) {
 export function predecessorNativeRecovery(bundle,base) {
   const p=bundle.predecessor;
   check(p && bundle.native_mode==='ADOPT','KRM_NATIVE_ADOPTION_NOT_AUTHORIZED');
+  if(p.terminal) {
+    if(bundle.schema_version===BUNDLE_V2 && !isEvidenceContext(base))base=verifyPredecessorObjects(bundle,base);
+    predecessorLease(p,base);
+    const receipt=verifyReference(base,p.terminal.final_receipt),state=verifyReference(base,p.state);
+    const old=predecessorEvidence(bundle,base,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+    const binaries=old.native.filter(r=>r.path.endsWith('.exe')).map(({path,sha256})=>({path,sha256}));
+    check(state.current_deploy_id===p.transaction_id && state.production_drift==='CLOSED' &&
+      state.deployment_lease==='RELEASED' && state.pending_krm_transaction===null &&
+      equal(state.native_binaries,binaries) && state.current_native_git_sha===old.release.native_sha &&
+      receipt.native_git_sha===old.release.native_sha && bundle.release.native_sha===old.release.native_sha &&
+      bundle.native.length===old.native.length && bundle.native.every(r=>old.native.some(x=>
+        x.path===r.path && sameHash(x.sha256,r.sha256) && sameHash(r.preimage_sha256,x.sha256))),
+      'KRM_TERMINAL_NATIVE_ADOPTION_CHANGED');
+    const runtime=assertRuntime(receipt.runtime),services=Object.fromEntries(['login','char','map'].map(n=>{
+      const process=runtime.processes?.[n],row=old.native.find(r=>r.path.endsWith('/'+n+'-server.exe'));
+      check(process?.pid===runtime.pids[n] && Number.isFinite(Date.parse(process.started_at)) &&
+        typeof process.executable_path==='string' && row && runtime.native_port_owners?.[n]?.length===1 &&
+        runtime.native_port_owners[n][0]===process.pid,'KRM_TERMINAL_NATIVE_RUNTIME_INVALID');
+      return [n,{pid:process.pid,start_time:process.started_at,exe_path:process.executable_path,
+        exe_hash:row.sha256,config_identity:bundle.config_identity_sha256}];
+    }));
+    // Project the sealed final snapshot into the existing in-memory adoption interface.
+    // The durable reference remains the original final receipt, never a fabricated recovery file.
+    return {attempt:null,result:p.terminal.final_receipt,generation:p.terminal.final_receipt,
+      value:{schema_version:'krm-runtime-generation-v1',transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
+        original_native_stage:verifyReference(base,p.journal).stages.native,runtime,services}};
+  }
   const prefix='.local/ro-stack/krm-transactions/'+p.transaction_id+'/operational-recovery/';
   const get=name=>{
     const matches=p.history.filter(r=>r.original_path===prefix+name);
@@ -1056,8 +1083,9 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
   if(bundle.schema_version===BUNDLE_V2)verifyPredecessorObjects(bundle,bundleRoot);
   if(bundle.native_mode==='ADOPT')check(!!receipt.runtime_generation,'KRM_TERMINAL_NATIVE_GENERATION_REQUIRED');
   if(receipt.runtime_generation) {
-    const g=verifyReference(root,receipt.runtime_generation);
+    const recorded=verifyReference(root,receipt.runtime_generation);
     const adopted=bundle.native_mode==='ADOPT',recovery=adopted?predecessorNativeRecovery(bundle,bundleRoot):null;
+    const g=adopted && bundle.predecessor.terminal?recovery.value:recorded;
     check(g.schema_version==='krm-runtime-generation-v1' &&
       (adopted ? equal(receipt.runtime_generation,reference(root,at(bundleRoot,recovery.generation.path))) &&
         g.transaction_id===bundle.predecessor.transaction_id &&

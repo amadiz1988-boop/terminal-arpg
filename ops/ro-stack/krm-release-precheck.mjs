@@ -11,7 +11,7 @@ import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
 import { groups, shutdownContract } from './native-promotion-contract.mjs';
 import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
-import { assertRoot,assertAdoptedNativeCurrent } from './krm-executor-contract.mjs';
+import { assertRoot,assertAdoptedNativeCurrent,predecessorNativeRecovery } from './krm-executor-contract.mjs';
 import {verifyKrmInheritedRetirementSources} from './krm-private-asset-gate.mjs';
 
 const historicalKrm=KRM;
@@ -162,6 +162,14 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
     check(old.release.native_sha===KRM.native.accepted_source_sha &&
       baseline.bundle.native.every(r=>sameHash(digest(path.join(productionRoot,r.path)),r.sha256)) &&
       config?.mode==='ADOPT','KRM_NATIVE_ADOPTION_IDENTITY_CHANGED');
+    if(baseline.predecessor.terminal) {
+      const p=baseline.predecessor,original=r=>r?{...r,original_path:r.path}:null;
+      const predecessor={...p,journal:original(p.journal),state:original(p.state),history:p.history.map(original)};
+      const adopted={release:old.release,config_identity_sha256:old.config_identity_sha256,native_mode:'ADOPT',predecessor,native:old.native.map(r=>({...r,preimage_sha256:r.sha256}))};
+      const recovery=predecessorNativeRecovery(adopted,productionRoot);
+      assertAdoptedNativeCurrent(runtime,recovery.value,productionRoot,adopted);
+      return {pass:true,result:p.terminal.final_receipt,generation:p.terminal.final_receipt};
+    }
     const result=baseline.predecessor.history.find(r=>r.path===`.local/ro-stack/krm-transactions/${tx}/operational-recovery/result.json`);
     check(result && sameHash(digest(path.join(productionRoot,result.path)),result.sha256),
       'KRM_NATIVE_RECOVERY_RESULT_REQUIRED');

@@ -366,7 +366,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     }
   }
   if(aborted)history.push(...aborted.history);
-  if(KRM.rollover?.native_mode==='ADOPT')check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
+  if(KRM.rollover?.native_mode==='ADOPT' && !terminal)check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
     history.some(r=>r.path===tx+'/operational-recovery/generation.json'),'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED');
   history.push(j.rollback);
