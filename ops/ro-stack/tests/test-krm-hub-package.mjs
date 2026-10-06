@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { at,hash,reference,writeNew,read,verifyHistoryReference,verifyG108HubConfigRecord,
-  verifyG108JobWebRecord,effectivePredecessor,G108_HUB_CORRECTION,verifiedPredecessorOwner } from '../krm-executor-contract.mjs';
+  verifyG108JobWebRecord,effectivePredecessor,G108_HUB_CORRECTION,G108_JOB_WEB,verifiedPredecessorOwner } from '../krm-executor-contract.mjs';
 import { HUB_FILES,inspectHubPackageTargets,prepareRolloverConfig,rolloverRollback,
   G108_HUB_SOURCE,selectG108HubConfigSource } from '../krm-rollover-admission.mjs';
 import { copyVerified,sealRolloverConfigPayloads,verifyKrmConfigSourcePaths,verifyKrmHubConfigMode,
@@ -24,6 +24,26 @@ function cache(name) {
   b.writeUInt32LE(b.length,0);b.writeUInt16LE(1,4);b.write(name,8,'ascii');
   b.writeInt16LE(2,20);b.writeInt16LE(2,22);b.writeInt32LE(encoded.length,24);encoded.copy(b,28);return b;
 }
+
+test('G108 Job Web preimage backup history is opaque bytes bound to the pinned hash',t=>{
+  const tx='.local/ro-stack/krm-transactions/'+G108_HUB_CORRECTION.transaction_id,
+    logical=tx+'/'+G108_JOB_WEB.directory+'/payload/web/backup/'+G108_JOB_WEB.row.path,
+    nested='.local/ro-stack/krm-transactions/NEXT_TX/bundle/predecessor-evidence/'+logical;
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'g108-job-backup-'));
+  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  put(temp,'h/0',"import {x} from './y.mjs';\n");
+  const forged={path:'h/0',original_path:logical,sha256:hash(at(temp,'h/0'))};
+  assert.throws(()=>verifyHistoryReference(temp,forged),/KRM_G108_JOB_BACKUP_CHANGED/);
+  assert.throws(()=>verifyHistoryReference(temp,{...forged,original_path:nested}),/KRM_G108_JOB_BACKUP_CHANGED/);
+  assert.throws(()=>verifyHistoryReference(temp,{...forged,sha256:G108_JOB_WEB.row.preimage_sha256}),/KRM_G108_JOB_BACKUP_CHANGED/);
+  assert.throws(()=>verifyHistoryReference(temp,{...forged,original_path:tx+'/recovery/other/payload/web/backup/x.mjs'}),/JSON/);
+  const root=process.env.G108_HUB_PREDECESSOR_ROOT;
+  if(!root)return;
+  const actual={path:logical,sha256:G108_JOB_WEB.row.preimage_sha256};
+  assert.equal(verifyHistoryReference(root,actual),null);
+  put(temp,'h/1',fs.readFileSync(at(root,logical)));
+  assert.equal(verifyHistoryReference(temp,{path:'h/1',original_path:nested,sha256:G108_JOB_WEB.row.preimage_sha256}),null);
+});
 
 test('accepted G108 corrected config and Job Web survive no-overlay sealed adoption',
   {skip:!process.env.G108_HUB_PREDECESSOR_ROOT},t=>{

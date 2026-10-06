@@ -406,6 +406,7 @@ const OBJECT_NAME=/^predecessor-objects\/[A-F0-9]{64}\.bin$/;
 const OBJECT_ALIAS=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/(?:predecessor-evidence\/\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)*)?predecessor-objects\/([A-F0-9]{64})\.bin$/;
 const BACKUP_ALIAS=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/predecessor-evidence\/)*\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/(?:rollback\/|payload\/(?:assets|web)\/(?:backup|backups)\/)[^\\:]+$/;
 const PAYLOAD_ALIAS=/^\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/(?:predecessor-evidence\/\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/)*(?:native|payload|sql|config)\/[^\\:]+$/;
+const NESTED_EVIDENCE_PREFIX=/^(?:\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/predecessor-evidence\/)+/;
 const keys=(v,want)=>v && typeof v==='object' && !Array.isArray(v) &&
   equal(Object.keys(v).sort(),[...want].sort());
 export const predecessorObjectPath=sha=>{
@@ -552,6 +553,13 @@ export function verifyHistoryReference(root,ref,options) {
     readVerifiedEvidence(root,ref,'KRM_G108_HUB_BACKUP_CHANGED');
     return null;
   }
+  // Accepted Job Web backup is opaque source bytes with an exact pinned preimage.
+  const jobBackup='.local/ro-stack/krm-transactions/'+G108_HUB_CORRECTION.transaction_id+'/'+G108_JOB_WEB.directory+'/payload/web/backup/'+G108_JOB_WEB.row.path;
+  if(typeof logical==='string'&&logical.replace(NESTED_EVIDENCE_PREFIX,'')===jobBackup){
+    check(sameHash(ref.sha256,G108_JOB_WEB.row.preimage_sha256),'KRM_G108_JOB_BACKUP_CHANGED');
+    readVerifiedEvidence(root,ref,'KRM_G108_JOB_BACKUP_CHANGED');
+    return null;
+  }
   if(OBJECT_ALIAS.test(logical||'') || BACKUP_ALIAS.test(logical||'') || PAYLOAD_ALIAS.test(logical||'')) {
     const object=OBJECT_ALIAS.exec(logical);
     check(!object || sameHash(object[1],ref.sha256),'KRM_EVIDENCE_HASH_CHANGED');
@@ -635,10 +643,70 @@ export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
     }),'KRM_ADOPTED_NATIVE_GENERATION_CHANGED');
   return snapshot;
 }
+// Opt-in terminal baseline boundary. The admitted contract pins the terminal
+// receipt and source bundle; audit ancestors are not a new admission dependency.
+export const ACCEPTED_BASELINE_CLOSURE='ACCEPTED_BASELINE_V1';
+export function verifyAcceptedBaseline(p,base,old,KRM=historicalKrm) {
+  const spec=KRM.rollover?.predecessor;
+  check(KRM.rollover?.evidence_closure===ACCEPTED_BASELINE_CLOSURE &&
+    spec?.terminal==='FINALIZED' && p.terminal && !p.aborted_lineage &&
+    p.transaction_id===spec.transaction_id && sameHash(p.bundle_sha256,spec.bundle_sha256) &&
+    sameHash(p.journal.sha256,spec.journal_sha256) &&
+    sameHash(p.terminal.final_receipt.sha256,spec.final_receipt_sha256),
+    'KRM_ACCEPTED_BASELINE_NOT_BOUND');
+  const source={path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256};
+  const bound=p.history?predecessorEvidence({predecessor:p},base,source).value:verifyReference(base,source);
+  check(equal(old,bound),'KRM_ACCEPTED_BASELINE_SOURCE_CHANGED');
+  const lease=predecessorLease(p,base),j=verifyReference(base,p.journal),
+    receipt=verifyReference(base,p.terminal.final_receipt);
+  check(equal(old.release,spec.release) && equal(receipt.release,old.release) &&
+    sameHash(receipt.bundle?.sha256,p.bundle_sha256) && equal(receipt.stages,j.stages) &&
+    equal(receipt.rollback_contract,j.rollback),'KRM_ACCEPTED_BASELINE_CONTENT_CHANGED');
+  return {lease,j,receipt};
+}
+function verifyBaselineAdoption(bundle,base,stage,actual,KRM) {
+  const p=bundle.predecessor,prior=predecessorEvidence(bundle,base,
+    {path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}),old=prior.value;
+  const {lease,j}=verifyAcceptedBaseline(p,base,old,KRM),
+    r=predecessorEvidence(bundle,base,j.stages[stage]).value;
+  check(actual?.reused_from?.transaction_id===p.transaction_id &&
+    sameHash(actual.reused_from.bundle_sha256,p.bundle_sha256) && equal(actual.reused_from.receipt,j.stages[stage]) &&
+    r.result==='COMPLETE' && r.stage===stage && r.transaction_id===p.transaction_id &&
+    r.lease_id===lease.lease_id && r.owner_task_id===j.owner_task_id &&
+    sameHash(r.bundle_sha256,p.bundle_sha256),'KRM_ADOPTION_IDENTITY_INVALID');
+  const effective=effectivePredecessor(bundle,base,old,lease,KRM);
+  if(stage.startsWith('sql-')) {
+    const i=Number(stage.slice(4));check(equal(bundle.sql[i],old.sql[i]),'KRM_ADOPTED_SQL_INVALID');
+  } else if(stage==='config')check(adoptedConfigMatches(bundle,{...old,...effective},KRM),'KRM_ADOPTED_CONFIG_CHANGED');
+  else if(stage==='assets') {
+    const previous=effective.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE'),next=adoptedAssetRows(bundle);
+    check(previous.length===next.length && new Set(next.map(r=>r.path)).size===next.length &&
+      previous.every(r=>next.some(n=>n.path===r.path&&sameHash(n.sha256,r.sha256))),'KRM_ADOPTED_ASSET_SET_CHANGED');
+  } else if(stage==='native') {
+    check(bundle.native.length===old.native.length && bundle.native.every(r=>old.native.some(n=>
+      n.path===r.path&&sameHash(n.sha256,r.sha256)&&sameHash(n.sha256,r.preimage_sha256))) &&
+      sameHash(bundle.config_identity_sha256,effective.config_identity_sha256),'KRM_ADOPTED_NATIVE_CHANGED');
+  } else if(stage==='web') {
+    check(unchangedWebMatches(bundle,effective),'KRM_ADOPTED_WEB_CHANGED');
+    // A direct current ownership proof is necessary for the existing fresh live
+    // Dashboard check. An inherited proof without a current binding is rejected.
+    const payload=effective.job?.payload || (!r.actual?.reused_from &&
+      predecessorEvidence(bundle,base,r.actual.receipt).value);
+    check(payload,'KRM_BASELINE_WEB_OWNERSHIP_NOT_MATERIALIZED');
+    const ref=payload.job_independence;
+    if(bundle.test_mode && !ref)return r;
+    verifyStartOwnership({root:bundle.production_root,bundle:old,transactionId:p.transaction_id,
+      bundleHash:p.bundle_sha256,lease,...(effective.job?{g108JobWebCorrection:true}:{})},ref,'dashboard',payload.runtime_after,
+      {load:ref=>predecessorEvidence(bundle,base,ref).value});
+    return {...r,web_ownership:predecessorEvidence(bundle,base,ref)};
+  }
+  return r;
+}
 export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
   check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native','web'].includes(stage)) &&
     bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
   check(stage!=='config' || bundle.config_launcher_update===undefined,'KRM_ADOPTED_CONFIG_CHANGED');
+  if(bundle.predecessor.evidence_closure===ACCEPTED_BASELINE_CLOSURE)return verifyBaselineAdoption(bundle,base,stage,actual,KRM);
   // Every transitive byte must be covered by the outer admitted history.
   // A nested bundle's relative references alone cannot admit loose files.
   if(bundle.schema_version===BUNDLE_V2)base=verifyPredecessorObjects(bundle,base);

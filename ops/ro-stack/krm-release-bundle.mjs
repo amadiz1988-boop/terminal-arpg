@@ -1,3 +1,4 @@
+import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -54,7 +55,7 @@ export function copyVerified(source,target,sha256) {
 // New output only. Historical JSON and every ordered history row remain exact.
 // The aliases are logical source names, never a search/fallback into live state.
 export function sealPredecessorObjects({productionRoot,output,predecessor:p,testMode=false}) {
-  check(p.evidence_closure===undefined || p.evidence_closure===CURRENT_BASELINE_CLOSURE,'KRM_EVIDENCE_CLOSURE_INVALID');
+  check(p.evidence_closure===undefined || p.evidence_closure===CURRENT_BASELINE_CLOSURE || p.evidence_closure===ACCEPTED_BASELINE_CLOSURE,'KRM_EVIDENCE_CLOSURE_INVALID');
   assertRoot(productionRoot,testMode);
   check(fs.existsSync(output) && !path.resolve(output).toLowerCase().startsWith(
     path.resolve(productionRoot).toLowerCase()+path.sep),'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
@@ -345,6 +346,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
       (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===verifiedPredecessorOwner(p,context||dir),'KRM_PREDECESSOR_SEAL_INVALID');
     const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+    if(p.evidence_closure===ACCEPTED_BASELINE_CLOSURE)verifyAcceptedBaseline(p,context||dir,old,KRM);
     verifyKrmSqlSuperset(b,old,KRM);
     const sealedOverlays=webOverlays(p),boundOverlays=proof.predecessor?.web_overlays||[];
     check(equal(sealedOverlays.map(o=>o.transaction_id),(spec.web_overlays||[]).map(o=>o.transaction_id)) &&

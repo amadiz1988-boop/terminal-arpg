@@ -10,6 +10,8 @@ import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic
   predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease,
   webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence,adoptedConfigMatches,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 
+import { BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile } from './krm-executor-contract.mjs';
+
 import {releaseReceiptIdentity} from './krm-v2-authority.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 
@@ -98,7 +100,17 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       'KRM_PREDECESSOR_IDENTITY_CHANGED');
     // All immutable copied history must still match its original. Shared
     // lease/pending/state are intentionally handled separately above.
-    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
+    // An object-format predecessor keeps its own nested predecessor evidence
+    // only as sealed aliases behind predecessor-objects/. Those refs are
+    // verified through its alias/object table; everything else stays physical.
+    const nestedPrefix=path.relative(root,at(oldRoot,'bundle/predecessor-evidence')).replaceAll('\\','/')+'/';
+    let oldEvidence=null;
+    const productionFile=ref=>{
+      if(priorBundle.schema_version!==BUNDLE_V2 || !ref.original_path.startsWith(nestedPrefix))return at(root,ref.original_path);
+      oldEvidence??=verifyPredecessorObjects(priorBundle,at(oldRoot,'bundle'));
+      return resolveEvidenceFile(oldEvidence,{path:ref.original_path.slice(nestedPrefix.length),sha256:ref.sha256});
+    };
+    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(productionFile(ref)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
     if(!terminal)for(const name of ['closed.json','final-receipt.json','lease-released.json'])
       check(!exists(at(oldRoot,name)),'KRM_PREDECESSOR_ALREADY_TERMINAL');
     const oldBundleRef={path:path.relative(root,at(oldRoot,'bundle/bundle.json')).replaceAll('\\','/'),sha256:p.bundle_sha256};
@@ -113,7 +125,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       'KRM_PREDECESSOR_RELEASE_CHANGED');
     assertFiles(root,[...oldBundle.native,...effective.files,...(effective.config||[]),...(effective.chain?.absent||[])]);
     assertFiles(root,[...bundle.native,...bundle.files,...configPreimages(bundle)],'preimage_sha256');
-    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode,evidenceClosure:p.evidence_closure??null});
+    const history=inspectAppliedRolloverHistory(root,oldBundle,oldJournal,oldJournal.lease,p.bundle_sha256,p.transaction_id,{testMode,evidenceClosure:p.evidence_closure??null,contract});
     for(const ref of history)check(!!historyIndex.find(ref),
       'KRM_PREDECESSOR_HISTORY_NOT_SEALED');
     check(oldBundle.sql.length===(bundle.sql_adoption_count??3) && oldBundle.sql.every((row,i)=>equal(row,bundle.sql[i])),
@@ -153,7 +165,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     if(exists(journalFile))check(equal(read(journalFile),j),'KRM_HANDOFF_JOURNAL_CHANGED');else writeNew(journalFile,j);
     await durable(afterDurable,'journal',ctx);
     // Recheck after lengthy staging. No old payload mutation has occurred.
-    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(at(root,ref.original_path)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
+    for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(productionFile(ref)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
     assertFiles(root,[...oldBundle.native,...effective.files,...(oldBundle.config||[]),...(effective.chain?.absent||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
     const staged=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(staged,nativeRecovery.value,root,bundle);
