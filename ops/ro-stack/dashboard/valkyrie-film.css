@@ -83,9 +83,14 @@
   #game #job_change .town-service-scene.valkyrie-scene {
     background: linear-gradient(rgb(240 245 255 / 35%), rgb(240 245 255 / 35%)), var(--valkyrie-poster) 70% 40% / cover no-repeat !important;
   }
-  #game #job_change .valkyrie-scene .valkyrie-film { position: relative; inset: auto; display: block; height: auto; aspect-ratio: 16 / 9; object-position: 76% 30%; }
-  #game #job_change .valkyrie-scene .town-service-window.job-change-service-window { margin-top: -28px; }
+  /* Tall portrait crop on the Valkyrie (right third of the 16:9 film) so she fills the phone width;
+     the glass window overlaps the lower part of the film instead of sitting below a thin strip. */
+  #game #job_change .valkyrie-scene .valkyrie-film {
+    position: relative; inset: auto; display: block; width: 100%; height: min(62vh, 460px); aspect-ratio: auto;
+    object-fit: cover; object-position: 80% 22%;
+  }
+  #game #job_change .valkyrie-scene .town-service-window.job-change-service-window { margin-top: -96px; }
+  #game #job_change .valkyrie-scene .town-service-window.job-change-service-window.town-service-minimized { margin-top: -60px; }
   .valkyrie-banner { top: 8px; right: 8px; padding: 4px 10px 5px; }
   .valkyrie-name { font-size: 17px; }
 }
-
