@@ -304,11 +304,11 @@ async function verifyCompleted(ctx,a,s,r) {
     verifyWebAttempt(ctx);
   }
   check(!!r.actual?.reused_from===adoptsStage(ctx.bundle,s),'KRM_STAGE_ADOPTION_MODE_CHANGED');
-  if(r.actual?.reused_from)verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual);
+  if(r.actual?.reused_from)verifyAdoption(ctx.bundle,ctx.bundleRoot,s,r.actual,ctx.contract||historicalKrm);
   if(s.startsWith('sql-')) {
     if(!r.actual.reused_from)check(r.actual.state==='AFTER' && (ctx.testMode ||
       sameHash(r.actual.evidence?.sha256,ctx.bundle.sql[Number(s.slice(4))].sha256)),'KRM_SQL_RECEIPT_INVALID');
-    if(s==='sql-3' && !r.actual.reused_from)check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention()) &&
+    if(Number(s.slice(4))>=3 && !r.actual.reused_from)check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention(ctx.contract||historicalKrm,Number(s.slice(4)))) &&
       r.actual.before?.state==='BEFORE' && r.actual.automatic_destructive_sql===false,'KRM_SCHEMA_RETAINED_RECEIPT_REQUIRED');
     check((await a.inspectSql(Number(s.slice(4)))).state==='AFTER','KRM_COMPLETED_SQL_DRIFT');
   }
@@ -1182,7 +1182,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       if(s.startsWith('sql-')) {
         const applied=await a.applySql(Number(s.slice(4)));actual=await a.inspectSql(Number(s.slice(4)));
         actual={...actual,before:expected,rollback:KRM.rollback.sql,automatic_destructive_sql:false,
-          ...(Number(s.slice(4))===3?{additive_sql_retention:krmAdditiveSqlRetention()}:{}),
+          ...(Number(s.slice(4))>=3?{additive_sql_retention:krmAdditiveSqlRetention(ctx.contract||historicalKrm,Number(s.slice(4)))}:{}),
           ...(applied?.sha256?{path:applied.path,sha256:applied.sha256}:{})};
         check(actual.state==='AFTER','KRM_SQL_POSTCONDITION_FAILED');
       } else if(s==='config')actual=await applyRolloverConfig(ctx,afterDurable);

@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { KRM, krmDigest } from '../krm-release-identity.mjs';
+import { KRM, krmDigest,krmServiceHistorySpec,krmAdditiveSqlRetention } from '../krm-release-identity.mjs';
 import { windowsPowerShellEnv } from '../legacy-production-baseline.mjs';
 import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest,krmSqlSchemas } from '../krm-authority-adapter.mjs';
 
@@ -466,4 +466,79 @@ test('missing or duplicate charset-default evidence blocks additive apply before
   const a=await f.create();await assert.rejects(a.applySql(3),/AMBIGUOUS/);
   f.rows.push(...Array.from({length:2},()=>({kind:'charset',charset:'utf8mb4',default_collation:'utf8mb4_bin'})));
   await assert.rejects(a.applySql(3),/AMBIGUOUS/);assert.equal(writes.length,0);
+});
+
+// The five-SQL repair is passed explicitly while the module default stays legacy.
+function serviceIndexFixture(t) {
+  const {f,newRows}=additiveFixture(t),contract=structuredClone(KRM),spec=krmServiceHistorySpec();
+  contract.native.accepted_source_sha='bfd4c1a161617e0f55f099e354928cd945bfd74a';
+  const file='sql-files/upgrades/2026-10-06-service-entry-history-index.sql';
+  const got=spawnSync('git',['show',contract.native.accepted_source_sha+':'+file],{cwd:contract.native.source_root,windowsHide:true});
+  assert.equal(got.status,0);const bytes=got.stdout;
+  const row={path:file,git_blob_sha256:krmDigest(bytes),schema_contract:spec};contract.sql.push(row);
+  f.ctx.contract=contract;KRM.sql=historicalSql.slice(0,3);
+  put(path.join(f.ctx.bundleRoot,'sql/4'),bytes);
+  f.ctx.bundle.sql.push({path:file,source:'sql/4',sha256:row.git_blob_sha256});
+  put(path.join(f.ctx.bundleRoot,'bundle.json'),JSON.stringify(f.ctx.bundle));
+  f.ctx.bundleHash=krmDigest(fs.readFileSync(path.join(f.ctx.bundleRoot,'bundle.json')));f.ctx.lease.bundle_sha256=f.ctx.bundleHash;
+  const table=spec.table,indexRows=x=>x.columns.map((column,i)=>({kind:'index',table,name:x.name,non_unique:x.non_unique,column,seq:i+1,sub_part:null,index_type:'BTREE'}));
+  f.rows=[...f.rows.filter(x=>x.table!==table),...newRows,{kind:'table',table,engine:'InnoDB',table_type:'BASE TABLE',collation:spec.collation},
+    ...spec.columns.map((c,i)=>({kind:'column',table,...c,ordinal:i+1})),
+    ...[{name:'PRIMARY',non_unique:0,columns:spec.primary},...spec.indexes].flatMap(indexRows)];
+  const added=indexRows(spec.added_index),writes=[];
+  f.injection.sql.apply=async input=>{assert.deepEqual(input,bytes);writes.push(input);f.rows=[...f.rows,...structuredClone(added)];};
+  return {f,contract,added,writes};
+}
+test('bound fifth index applies exact bytes once, keeps old schema and retains rollback evidence',async t=>{
+  const {f,contract,writes}=serviceIndexFixture(t),a=await f.create();
+  assert.equal(KRM.sql.length,3);assert.equal(krmSqlSchemas(contract).length,5);
+  for(let i=0;i<4;i++)assert.equal((await a.inspectSql(i)).state,'AFTER');
+  assert.equal((await a.inspectSql(4)).state,'BEFORE');
+  await assert.rejects(a.applyNative(),/NATIVE_SQL_NOT_READY/);assert.deepEqual(f.calls,[]);
+  const before=structuredClone(f.rows),r=await a.applySql(4);
+  assert.equal(r.state,'AFTER');assert.deepEqual(f.rows.slice(0,before.length),before);
+  assert.equal(r.additive_sql_retention.receipt_stage,'sql-4');
+  const rollback=krmAdditiveSqlRetention(contract);
+  assert.equal(rollback.schema_version,'krm-schema-retained-rollback-v2');assert.equal(rollback.migrations.length,2);
+  assert.deepEqual(rollback.migrations[1],r.additive_sql_retention);
+  assert.equal(rollback.migrations[1].automatic_drop,false);
+  assert.deepEqual(krmAdditiveSqlRetention(contract,3),krmAdditiveSqlRetention({...contract,sql:contract.sql.slice(0,4)}));
+  const receipt=JSON.parse(fs.readFileSync(path.join(f.ctx.txRoot,'authority/sql-4.json')));
+  assert.deepEqual(receipt.actual.additive_sql_retention,r.additive_sql_retention);
+  await assert.rejects(a.applySql(4),/REAPPLY/);assert.equal(writes.length,1);
+  const reopened=await f.create();await assert.rejects(reopened.applySql(4),/REAPPLY/);assert.equal(writes.length,1);
+});
+for(const fault of ['wrong-order','unique','prefix','hash-index','partial','wrong-name','base-column','old-index','table-engine'])
+test('fifth index rejects '+fault+' before mutation',async t=>{
+  const {f,added,writes}=serviceIndexFixture(t);
+  f.rows.push(...structuredClone(added));
+  const target=f.rows.filter(x=>x.kind==='index'&&x.name==='ix_agent_command_service_history');
+  if(fault==='wrong-order')target[0].column='action';
+  if(fault==='unique')target[0].non_unique=0;
+  if(fault==='prefix')target[0].sub_part=1;
+  if(fault==='hash-index')target[0].index_type='HASH';
+  if(fault==='partial')f.rows=f.rows.filter(x=>x!==target[0]);
+  if(fault==='wrong-name')target.forEach(x=>x.name='wrong_index');
+  if(fault==='base-column')f.rows.find(x=>x.table==='persistent_agent_command'&&x.kind==='column'&&x.name==='action').type='varchar(49)';
+  if(fault==='old-index')f.rows=f.rows.filter(x=>x.name!=='ix_agent_command_pending');
+  if(fault==='table-engine')f.rows.find(x=>x.table==='persistent_agent_command'&&x.kind==='table').engine='MyISAM';
+  const a=await f.create();assert.equal((await a.inspectSql(4)).state,'AMBIGUOUS');
+  await assert.rejects(a.applySql(4),/AMBIGUOUS/);assert.equal(writes.length,0);
+});
+for(const fault of ['source','sql-hash','table','shape','sixth','historical-default'])
+test('fifth index rejects unbound '+fault,async t=>{
+  const {f,contract,writes}=serviceIndexFixture(t);
+  if(fault==='source')contract.native.accepted_source_sha='0'.repeat(40);
+  if(fault==='sql-hash')contract.sql[4].git_blob_sha256='0'.repeat(64);
+  if(fault==='table')contract.sql[4].schema_contract.table='other';
+  if(fault==='shape')contract.sql[4].schema_contract.added_index.columns.reverse();
+  if(fault==='sixth')contract.sql.push(contract.sql[4]);
+  if(fault==='historical-default')delete f.ctx.contract;
+  await assert.rejects(f.create(),/(INDEX_CONTRACT|FILESET|SCHEMA_RETAINED)/);assert.equal(writes.length,0);
+});
+test('fifth index uncertain SQL error does not retry or fallback',async t=>{
+  const {f,writes}=serviceIndexFixture(t);let attempts=0;
+  f.injection.sql.apply=async()=>{attempts++;throw Error('metadata lock or unsupported operation');};
+  const a=await f.create();await assert.rejects(a.applySql(4),/UNCERTAIN/);
+  await assert.rejects(a.applySql(4),/REAPPLY/);assert.equal(attempts,1);assert.equal(writes.length,0);
 });

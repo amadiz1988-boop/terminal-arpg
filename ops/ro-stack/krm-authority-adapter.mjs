@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { KRM, krmDigest,krmAdditiveSqlRetention,krmNativeConfigPaths } from './krm-release-identity.mjs';
+import { KRM, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
@@ -41,9 +41,9 @@ const schemas = [
 ];
 // The fourth migration is supplied by Native as exact pinned SQL plus a
 // declarative information_schema contract. This module generates no DDL.
-export function krmSqlSchemas() {
-  krmAdditiveSqlRetention();
-  need(KRM.sql.length===3 || KRM.sql.length===4,'KRM_SQL_SUPERSET_INVALID');
+export function krmSqlSchemas(KRM=historicalKrm) {
+  krmAdditiveSqlRetention(KRM);
+  need([3,4,5].includes(KRM.sql.length),'KRM_SQL_SUPERSET_INVALID');
   if(KRM.sql.length===3)return schemas;
   const spec=KRM.sql[3].schema_contract;
   need(spec?.kind==='ADDITIVE_CREATE_TABLE' && spec.life_schema_unchanged===true &&
@@ -63,9 +63,10 @@ export function krmSqlSchemas() {
     /^[a-z][a-z0-9_]{0,63}$/i.test(x.name) && x.name!=='PRIMARY' && [0,1].includes(x.non_unique) &&
     Array.isArray(x.columns) && x.columns.length>0 && x.columns.every(n=>spec.columns.some(c=>c.name===n))) &&
     new Set(spec.indexes.map(x=>x.name)).size===spec.indexes.length,'KRM_SQL_INDEX_CONTRACT_INVALID');
-  return [...schemas,spec];
+  const service=krmServiceHistoryIndex(KRM);
+  return [...schemas,spec,...(service?[service]:[])];
 }
-const sqlTables=()=>[...tables,...krmSqlSchemas().slice(3).map(x=>x.table)];
+const sqlTables=(KRM=historicalKrm)=>[...new Set([...tables,...krmSqlSchemas(KRM).slice(3).map(x=>x.table)])];
 const type = x => String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase())
   .join('').replace(/\b(tinyint|smallint|mediumint|int|bigint)\(\d+\)/g,'$1');
 const defaultValue = x => x === 'NULL' || x === null ? null : String(x);
@@ -76,8 +77,8 @@ function columnMatches(actual,expected,resolveCollation=x=>x) {
     (!Object.hasOwn(expected,'collation') || actual.collation===resolveCollation(expected.collation));
 }
 const checkClause=x=>String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase().replace(/\s+/g,'')).join('');
-function classify(index,rows) {
-  const spec=krmSqlSchemas()[index], reasons=[];
+function classify(index,rows,KRM=historicalKrm) {
+  const spec=krmSqlSchemas(KRM)[index], reasons=[];
   const resolveCollation=x=>{
     if(typeof x==='string' || x===null)return x;
     const matches=rows.filter(r=>r.kind==='charset' && r.charset===x?.character_set_default);
@@ -89,7 +90,10 @@ function classify(index,rows) {
     (t!==spec.table || !spec.collation || !!resolveCollation(spec.collation) && a[0].collation===resolveCollation(spec.collation));};
   if (!tables.slice(0,2).every(engine)) reasons.push('BASE_TABLE_ENGINE_OR_IDENTITY');
   const columns=rows.filter(r=>r.kind==='column' && r.table===spec.table).sort((a,b)=>Number(a.ordinal)-Number(b.ordinal));
-  const indexes=rows.filter(r=>r.kind==='index' && r.table===spec.table).sort((a,b)=>Number(a.seq)-Number(b.seq));
+  const allIndexes=rows.filter(r=>r.kind==='index' && r.table===spec.table).sort((a,b)=>Number(a.seq)-Number(b.seq));
+  const added=spec.kind==='ADDITIVE_INDEX'?spec.added_index:null;
+  const addedRows=added?allIndexes.filter(r=>r.name===added.name):[];
+  const indexes=added?allIndexes.filter(r=>r.name!==added.name):allIndexes;
   const checks=rows.filter(r=>r.kind==='check' && r.table===spec.table);
   const absent=tableRows(spec.table).length===0 && columns.length===0 && indexes.length===0 && checks.length===0;
   const expectedIndexes=[{name:'PRIMARY',non_unique:0,columns:spec.primary},...(spec.indexes||[])]
@@ -102,6 +106,15 @@ function classify(index,rows) {
     new Set(indexes.map(x=>x.name+':'+x.seq)).size===indexes.length &&
     indexes.every(r=>expectedIndexes.some(x=>x.name===r.name && Number(r.non_unique)===x.non_unique &&
       Number(r.seq)===x.seq && r.column===x.column && r.sub_part===null && r.index_type==='BTREE'));
+  if(added) {
+    const addedFull=addedRows.length===added.columns.length && addedRows.every((r,i)=>
+      Number(r.seq)===i+1 && r.column===added.columns[i] && Number(r.non_unique)===1 && r.sub_part===null && r.index_type==='BTREE');
+    if(!full)reasons.push('SERVICE_INDEX_BASE_SCHEMA_CHANGED');
+    if(addedRows.length && !addedFull)reasons.push('SERVICE_INDEX_SHAPE_CHANGED');
+    const state=reasons.length?'AMBIGUOUS':addedFull?'AFTER':'BEFORE';
+    return {state,evidence:{path:KRM.sql[index].path,sha256:KRM.sql[index].git_blob_sha256,
+      table:spec.table,reasons,information_schema:rows,measured_at:new Date().toISOString()}};
+  }
   let alterAbsent=true,alterFull=true;
   if (spec.alter) {
     const a=rows.filter(r=>r.kind==='column' && r.table===spec.alter.table && r.name===spec.alter.column.name);
@@ -122,8 +135,8 @@ function narrowProgramFiles() {
   return fs.readdirSync('C:/Program Files').filter(x=>/^MariaDB [0-9]/.test(x)).sort().reverse()
     .map(x=>path.join('C:/Program Files',x,'bin/mariadb.exe')).find(fs.existsSync);
 }
-function schemaQuery() {
-const tableList=sqlTables().map(t=>`'${t}'`).join(',');
+function schemaQuery(KRM=historicalKrm) {
+const tableList=sqlTables(KRM).map(t=>`'${t}'`).join(',');
 return `SELECT JSON_OBJECT('kind','table','table',TABLE_NAME,'engine',ENGINE,'table_type',TABLE_TYPE,'collation',TABLE_COLLATION)
  FROM information_schema.TABLES WHERE TABLE_SCHEMA='ragnarok' AND TABLE_NAME IN (${tableList})
  UNION ALL SELECT JSON_OBJECT('kind','column','table',TABLE_NAME,'name',COLUMN_NAME,'type',COLUMN_TYPE,
@@ -139,7 +152,7 @@ return `SELECT JSON_OBJECT('kind','table','table',TABLE_NAME,'engine',ENGINE,'ta
  UNION ALL SELECT JSON_OBJECT('kind','charset','charset',CHARACTER_SET_NAME,'default_collation',DEFAULT_COLLATE_NAME)
  FROM information_schema.CHARACTER_SETS WHERE CHARACTER_SET_NAME='utf8mb4';`;
 }
-function sqlTransport(root) {
+function sqlTransport(root,KRM=historicalKrm) {
   const run=(bytes,readOnly)=>{
     let client,password;
     try {
@@ -156,7 +169,7 @@ function sqlTransport(root) {
     return r.stdout;
   };
   return {ping:async()=>need(run(Buffer.from('SELECT 1;'),true).trim()==='1','KRM_DATABASE_PING_FAILED'),read:async()=>{
-    const out=run(Buffer.from(schemaQuery()),true);
+    const out=run(Buffer.from(schemaQuery(KRM)),true);
     try {return out.trim().split(/\r?\n/).filter(Boolean).map(row=>JSON.parse(row));}
     catch {throw Error('KRM_SQL_READBACK_INVALID');}
   },hubSaveState:async()=>{
@@ -241,7 +254,7 @@ function validateContext(ctx,fixture) {
   need(bundle?.native?.length===nativePaths.length && new Set(bundle.native.map(r=>r.path)).size===nativePaths.length &&
     bundle.native.every(r=>nativePaths.includes(r.path) && (/^[a-f0-9]{64}$/i.test(r.preimage_sha256 || '') || r.preimage_sha256===null && KRM.rollover?.native_config_preimages?.some(x=>x.path===r.path&&x.sha256===null&&x.action==='REMOVE_CREATED_PATH'))),
   'KRM_NATIVE_FILESET_INVALID');
-  need(bundle.sql?.length===krmSqlSchemas().length && bundle.sql.every((r,i)=>r.path===KRM.sql[i].path && equalHash(r.sha256,KRM.sql[i].git_blob_sha256)),
+  need(bundle.sql?.length===krmSqlSchemas(KRM).length && bundle.sql.every((r,i)=>r.path===KRM.sql[i].path && equalHash(r.sha256,KRM.sql[i].git_blob_sha256)),
     'KRM_SQL_FILESET_INVALID');
   for(const row of [...bundle.native,...bundle.sql]) {
     need(equalHash(hash(boundedPath(bundleRoot,row.source)),row.sha256),'KRM_BUNDLE_BYTES_CHANGED');
@@ -276,7 +289,7 @@ async function factory(input,injection) {
   // module initialization. Production always uses the existing sole lifecycle.
   const runtime=injection?.runtime || (await import('./deploy-native-candidate.mjs')).runtimeAdapter(
     root,lease.owner_task_id,lease.lease_id,{logRoot:path.join(txRoot,'native-lifecycle-logs')});
-  const sql=injection?.sql || sqlTransport(root);
+  const sql=injection?.sql || sqlTransport(root,KRM);
   const dashboard=async route=>{
     if(injection?.dashboard)return injection.dashboard(route);
     const response=await fetch('http://127.0.0.1:8788'+route,{signal:AbortSignal.timeout(5000)});
@@ -293,9 +306,9 @@ async function factory(input,injection) {
     need(Number.isInteger(index) && index>=0 && index<bundle.sql.length,'KRM_SQL_INDEX_INVALID');
     readOwned();const rows=await sql.read();readOwned();
     need(Array.isArray(rows) && rows.every(r=>r && (r.kind==='charset'?r.charset==='utf8mb4':
-      ['table','column','index','check'].includes(r.kind) && sqlTables().includes(r.table))),
+      ['table','column','index','check'].includes(r.kind) && sqlTables(KRM).includes(r.table))),
       'KRM_SQL_READBACK_INVALID');
-    return classify(index,rows);
+    return classify(index,rows,KRM);
   };
   const attempted=new Set();
   const applySql=async index=>{
@@ -310,7 +323,7 @@ async function factory(input,injection) {
     owned();const after=await inspectSql(index);
     need(after.state==='AFTER','KRM_SQL_POSTCONDITIONS_FAILED_RECOVER_REQUIRED');
     const actual={...after,path:row.path,sha256:row.sha256,before,rollback:KRM.rollback.sql,automatic_destructive_sql:false,
-      ...(index===3?{additive_sql_retention:krmAdditiveSqlRetention()}:{})};
+      ...(index>=3?{additive_sql_retention:krmAdditiveSqlRetention(KRM,index)}:{})};
     if(ctx.bundleHash!==undefined && index>=3) {
       const {writeNew}=await import('./krm-executor-contract.mjs');owned();
       writeNew(boundedPath(txRoot,'authority/sql-'+index+'.json'),{stage:'sql-'+index,result:'COMPLETE',actual,
@@ -473,10 +486,10 @@ async function factory(input,injection) {
 
 // Admission uses the same complete schema classifier as execution. This
 // read-only entry exposes no mutation transport and accepts no SQL text.
-export async function inspectKrmAppliedSql(root) {
+export async function inspectKrmAppliedSql(root,KRM=historicalKrm) {
   need(samePath(realDirectory(root),PRODUCTION),'CANONICAL_PRODUCTION_REQUIRED');
-  const rows=await sqlTransport(root).read();
-  return krmSqlSchemas().map((_,index)=>classify(index,rows));
+  const rows=await sqlTransport(root,KRM).read();
+  return krmSqlSchemas(KRM).map((_,index)=>classify(index,rows,KRM));
 }
 
 export async function createKrmAuthorityAdapter(ctx) {return factory(ctx);}

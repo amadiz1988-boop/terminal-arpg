@@ -569,7 +569,7 @@ export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
     }),'KRM_ADOPTED_NATIVE_GENERATION_CHANGED');
   return snapshot;
 }
-export function verifyAdoption(bundle,base,stage,actual) {
+export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
   check((/^sql-[0-9]+$/.test(stage) && Number(stage.slice(4))<bundle.sql.length || ['assets','config','native'].includes(stage)) &&
     bundle.predecessor,'KRM_ADOPTION_IDENTITY_INVALID');
   check(stage!=='config' || bundle.config_launcher_update===undefined,'KRM_ADOPTED_CONFIG_CHANGED');
@@ -678,7 +678,7 @@ export function verifyAdoption(bundle,base,stage,actual) {
     if(stage.startsWith('sql-')) {
       check(r.actual?.state==='AFTER' && (bundle.test_mode ||
         sameHash(r.actual.evidence?.sha256,oldBundle.sql[Number(stage.slice(4))].sha256)),'KRM_ADOPTED_SQL_INVALID');
-      if(stage==='sql-3')check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention()) &&
+      if(Number(stage.slice(4))>=3)check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention(KRM,Number(stage.slice(4)))) &&
         r.actual.before?.state==='BEFORE' && r.actual.automatic_destructive_sql===false,'KRM_SCHEMA_RETAINED_RECEIPT_REQUIRED');
     }
     else {
@@ -1016,18 +1016,18 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
     if(bundle.predecessor)check(r.fencing_generation===receipt.fencing_generation &&
       sameHash(r.config_identity_sha256,receipt.config_identity_sha256),'KRM_TERMINAL_STAGE_FENCE_INVALID');
     check(!!r.actual?.reused_from===adoptsStage(bundle,stage),'KRM_TERMINAL_ADOPTION_MODE_CHANGED');
-    if(r.actual.reused_from)verifyAdoption(bundle,bundleRoot,stage,r.actual);
+    if(r.actual.reused_from)verifyAdoption(bundle,bundleRoot,stage,r.actual,KRM);
     else if(stage.startsWith('sql-')) {
       check(r.actual.state==='AFTER' && (bundle.test_mode ||
         sameHash(r.actual.evidence?.sha256,bundle.sql[Number(stage.slice(4))].sha256)),'KRM_TERMINAL_SQL_INVALID');
-      if(stage==='sql-3')check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention()) &&
+      if(Number(stage.slice(4))>=3)check(equal(r.actual.additive_sql_retention,krmAdditiveSqlRetention(KRM,Number(stage.slice(4)))) &&
         r.actual.before?.state==='BEFORE' && r.actual.automatic_destructive_sql===false,'KRM_SCHEMA_RETAINED_RECEIPT_REQUIRED');
     }
     else if(stage==='config')check(sameHash(r.actual.config_identity_sha256,bundle.config_identity_sha256) &&
       equal(r.actual.files,bundle.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
       'KRM_TERMINAL_CONFIG_INVALID');
     else if(stage==='assets'||stage==='web') {
-      if(stage==='assets' && bundle.asset_delta)verifyAdoption(bundle,bundleRoot,stage,r.actual.adoption);
+      if(stage==='assets' && bundle.asset_delta)verifyAdoption(bundle,bundleRoot,stage,r.actual.adoption,KRM);
       const p=verifyReference(root,r.actual.receipt);
       check(p.result==='COMPLETE' && p.phase===stage && p.transaction_id===receipt.transaction_id &&
         p.lease_id===receipt.lease_id && p.owner_task_id===KRM.owner && sameHash(p.bundle_sha256,receipt.bundle.sha256),
@@ -1042,7 +1042,7 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
     }
   }
   const rollback=verifyReference(root,receipt.rollback_contract);
-  check(equal(rollback.additive_sql_retention||null,krmAdditiveSqlRetention()),'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
+  check(equal(rollback.additive_sql_retention||null,krmAdditiveSqlRetention(KRM)),'KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
   check(rollback.automatic_destructive_sql===false && rollback.sql===KRM.rollback.sql,'KRM_TERMINAL_ROLLBACK_INVALID');
   for(const r of [...rollback.native_preimages.filter(r=>r.sha256!==null),...rollback.web_preimages.filter(r=>r.sha256!==null),
     ...(rollback.config_preimages||[]).filter(r=>r.action==='RESTORE_PREIMAGE')])

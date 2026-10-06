@@ -9,20 +9,50 @@ export const KRM = JSON.parse(fs.readFileSync(new URL(
   '../../docs/project-control/ci824-krm-release-contract.json', import.meta.url), 'utf8'));
 const historicalKrm = KRM;
 export const krmDigest = bytes => createHash('sha256').update(bytes).digest('hex');
-export function krmAdditiveSqlRetention(KRM = historicalKrm) {
+// Exact G108 repair only; this is not an arbitrary migration registry.
+export function krmServiceHistorySpec() {
+  const text=(name,type,nullable='NO')=>({name,type,nullable,default:null,extra:'',charset:'utf8mb4',collation:'utf8mb4_unicode_ci'});
+  const scalar=(name,type,nullable='NO')=>({name,type,nullable,default:null,extra:'',charset:null,collation:null});
+  return {kind:'ADDITIVE_INDEX',table:'persistent_agent_command',collation:'utf8mb4_unicode_ci',
+    columns:[text('command_id','char(36)'),scalar('char_id','int unsigned'),text('action','varchar(48)'),
+      text('payload','longtext'),text('payload_hash','char(64)'),scalar('expected_revision','bigint unsigned'),
+      text('command_status','varchar(16)'),text('reason_code','varchar(64)','YES'),scalar('resulting_revision','bigint unsigned','YES'),
+      scalar('requested_at','datetime(3)'),scalar('accepted_at','datetime(3)','YES'),scalar('confirmed_at','datetime(3)','YES'),text('result_json','longtext','YES')],
+    primary:['command_id'],indexes:[{name:'ix_agent_command_pending',non_unique:1,columns:['char_id','command_status','requested_at']}],checks:[],
+    added_index:{name:'ix_agent_command_service_history',non_unique:1,columns:['char_id','action','command_status','accepted_at','requested_at']},
+    rollback:'RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'};
+}
+export function krmServiceHistoryIndex(KRM = historicalKrm) {
+  if(KRM.sql.length<=4)return null;
+  const row=KRM.sql[4];
+  if(KRM.sql.length!==5 || KRM.native.accepted_source_sha!=='bfd4c1a161617e0f55f099e354928cd945bfd74a' ||
+    row?.path!=='sql-files/upgrades/2026-10-06-service-entry-history-index.sql' ||
+    row.git_blob_sha256?.toLowerCase()!=='ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31' ||
+    canonical(row.schema_contract)!==canonical(krmServiceHistorySpec()))throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID');
+  return row.schema_contract;
+}
+export function krmAdditiveSqlRetention(KRM = historicalKrm,index) {
   if(KRM.sql.length===3)return null;
   const row=KRM.sql[3],spec=row?.schema_contract;
-  if(KRM.sql.length!==4 || row.path!=='sql-files/upgrades/upgrade_20260928_combat_observation.sql' ||
+  if(![4,5].includes(KRM.sql.length) || row.path!=='sql-files/upgrades/upgrade_20260928_combat_observation.sql' ||
     !/^[a-f0-9]{64}$/i.test(row.git_blob_sha256||'') || spec?.table!=='persistent_agent_combat_event' ||
     spec.kind!=='ADDITIVE_CREATE_TABLE' || spec.life_schema_unchanged!==true ||
     spec.retention?.seconds!==7200 || spec.retention?.maxRowsPerCharacter!==5000 ||
     KRM.rollback.sql!=='RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA' || KRM.rollback.automatic_destructive_sql!==false ||
     spec.rollback!==KRM.rollback.sql)throw Error('KRM_SCHEMA_RETAINED_ROLLBACK_REQUIRED');
-  return {schema_version:'krm-schema-retained-rollback-v1',migration:row.path,sha256:row.git_blob_sha256,
+  const combat={schema_version:'krm-schema-retained-rollback-v1',migration:row.path,sha256:row.git_blob_sha256,
     table:spec.table,receipt_stage:'sql-3',disposition:'RETAIN_SCHEMA_DATA_AND_MIGRATION_RECEIPT',
     automatic_drop:false,automatic_fact_deletion:false,automatic_receipt_deletion:false,
     code_rollback_scope:['WEB','NATIVE','CONFIG'],retention:{seconds:7200,maxRowsPerCharacter:5000},
     retention_semantics:'NORMAL_RETENTION_ONLY; NEVER_DELETE_FACTS_AS_CODE_ROLLBACK'};
+  const service=krmServiceHistoryIndex(KRM);
+  if(!service || index===3)return combat;
+  const added={schema_version:'krm-index-retained-rollback-v1',migration:KRM.sql[4].path,sha256:KRM.sql[4].git_blob_sha256,
+    table:service.table,index:service.added_index,receipt_stage:'sql-4',disposition:'RETAIN_INDEX_DATA_AND_MIGRATION_RECEIPT',
+    automatic_drop:false,automatic_fact_deletion:false,automatic_receipt_deletion:false};
+  if(index===4)return added;
+  if(index!==undefined)throw Error('KRM_SQL_RETENTION_INDEX_INVALID');
+  return {schema_version:'krm-schema-retained-rollback-v2',migrations:[combat,added]};
 }
 export const isKrm = (manifest,krm=KRM) => manifest?.promotion_mode === krm.mode;
 export const krmAsset = (p,krm=KRM) => krm.assets.additional_paths.find(row => row.relative_path === p);

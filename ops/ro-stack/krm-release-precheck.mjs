@@ -149,7 +149,7 @@ export async function precheckKrmRelease({manifestPath,productionRoot,nativeRoot
       const r=spawnSync('git',['show',KRM.native.accepted_source_sha+':'+row.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
       check(r.status===0 && krmDigest(r.stdout)===row.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
     }
-    const readback=await inspectKrmAppliedSql(productionRoot);
+    const readback=await inspectKrmAppliedSql(productionRoot,KRM);
     const adopted=baseline.bundle.sql.length;
     check(readback.length===KRM.sql.length && readback.every((r,i)=>r.state===(i<adopted?'AFTER':'BEFORE')),'KRM_COMPLETED_SQL_DRIFT');
     return {pass:true,scope:'READ_ONLY_PREDECESSOR_RECEIPT_REUSE_WITH_ADDITIVE_SUPERSET',adopted_count:adopted,replay:false,readback,
