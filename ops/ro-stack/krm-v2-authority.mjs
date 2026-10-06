@@ -9,6 +9,53 @@ import {validateRebootAuthorization} from './krm-post-reboot-reconciliation.mjs'
 import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor16-recovery.mjs';
 import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
 
+export const G108_SERVICE_ROLLBACK=Object.freeze({
+  transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
+  producer:'2efbcd34d8361931cb573265c7bf8b62de53cc2e',
+  producer_fingerprint:'24E998A6402581709BB16BA6B70A14FC56E10382C8E2D55DDDAD337347C22A6D',
+  bundle_sha256:'5950449BE2C79E5DC3E03A04FFA5A375563EFC5BEA294F05F46B08CE7B670CC0',
+  release_digest:'C3F98B89EE73907F1E945FD9DC21CE8773AA818BFF52AF0D17BADB1C6D07D868',
+  release_sha256:'A22D58559BD8FBC191FAD4A64E172986A5EA48C052A9DAD0B96B798D44B5997E',
+  handoff_sha256:'2B2553A58986173578F902FFDD181DF02D250813A06ABB6E8AA80CDEBA77D1EF',
+});
+export const G108_SERVICE_ROLLBACK_PATHS=Object.freeze([
+  'ops/ro-stack/krm-successor-contract.mjs','ops/ro-stack/krm-rollover-admission.mjs',
+  'ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-v2-authority.mjs',
+  'ops/ro-stack/tests/test-krm-native-rollback-coverage.mjs',
+]);
+export function validateG108ServiceRollbackAuthority(d,authority,facts) {
+  const p=G108_SERVICE_ROLLBACK,a=authority.release_admissions?.[p.transaction_id]?.rollback_continuation;
+  requireFact(a?.schema_version==='g108-service-rollback-continuation-v1'&&same(a.original,p)&&
+    d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
+    d.cutover.executor_exact_sha===p.producer&&d.cutover.bundle_sha256===p.bundle_sha256&&
+    d.executor.sha256===p.producer_fingerprint,'SERVICE_ROLLBACK_ORIGINAL');
+  requireFact(hex(a.executor_sha,40)&&a.executor_sha!==p.producer&&a.executor_sha===authority.tooling_sha&&
+    facts.head===a.executor_sha&&facts.remote_tooling_sha===a.executor_sha&&facts.clean===true&&
+    facts.repository===REPOSITORY&&hex(a.fingerprint,64)&&facts.fingerprint===a.fingerprint,
+    'SERVICE_ROLLBACK_EXECUTOR');
+  return a;
+}
+// One retained handoff only. The original release and sealed bundle stay immutable.
+export function verifyG108ServiceRollbackTooling({bundle,bundleHash,root,toolingRoot,executorFiles,hashFile}) {
+  const p=G108_SERVICE_ROLLBACK,dir=path.join(root,'.local/ro-stack/krm-transactions',p.transaction_id);
+  requireFact(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&
+    bundle.owner_task_id===p.owner,'SERVICE_ROLLBACK_BUNDLE');
+  const bytes=fs.readFileSync(path.join(dir,'release-data.json'));
+  requireFact(bytesHash(bytes)===p.release_sha256&&
+    bytesHash(fs.readFileSync(path.join(dir,'handoff.intent.json')))===p.handoff_sha256,'SERVICE_ROLLBACK_HANDOFF');
+  const identity=canonicalLiveAuthority(JSON.parse(bytes));
+  requireFact(identity.service_rollback_continuation,'SERVICE_ROLLBACK_AUTHORITY_REQUIRED');
+  const changed=git('diff','--name-only',p.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
+  requireFact(path.resolve(toolingRoot)===path.resolve(TOOL_ROOT)&&
+    same(changed,[...G108_SERVICE_ROLLBACK_PATHS].sort()),'SERVICE_ROLLBACK_SOURCE_SCOPE');
+  requireFact(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
+    r.path===executorFiles[i]&&(G108_SERVICE_ROLLBACK_PATHS.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
+    bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
+    bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),
+    'SERVICE_ROLLBACK_RETAINED_TOOLING');
+  return identity;
+}
+
 export const TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
 export const AUTHORITY_REF='refs/heads/codex/canonical-deployment-authority-v2';
 export const AUTHORITY_PATH='docs/project-control/canonical-deployment-tooling-v2-authority.json';
@@ -52,7 +99,10 @@ export function validateToolingAuthority(d,authority,facts){
     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
   const g108=d.release_id===G108_PINS.transaction_id&&authority.g108_not_started_amendment!==undefined?
     validateG108Authority(d,authority,facts):null;
-  if(!g108){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+  const service=d.release_id===G108_SERVICE_ROLLBACK.transaction_id&&
+    authority.release_admissions?.[d.release_id]?.rollback_continuation!==undefined?
+    validateG108ServiceRollbackAuthority(d,authority,facts):null;
+  if(!g108&&!service){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
   requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
   requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
@@ -71,7 +121,8 @@ export function validateToolingAuthority(d,authority,facts){
       same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
-    release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {})};
+    release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
+    ...(service?{service_rollback_continuation:service}: {})};
 }
 function gitBytes(...args){
   const r=spawnSync('git',args,{cwd:TOOL_ROOT,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
