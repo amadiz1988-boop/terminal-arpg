@@ -45,7 +45,7 @@ export function verifyKrmRetirementSources(m,productionRoot,krm=KRM) {
 export function verifyKrmInheritedRetirementSources(m,productionRoot,krm=KRM) {
   const spec=krm.rollover?.predecessor,declared=new Set((m?.removed_files||[]).map(r=>r.path));
   const removed=(spec?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]).filter(r=>!declared.has(r.path));
-  if(!removed.length)return verifyKrmFinalizedRetirementSources(m,productionRoot,krm);
+  if(!removed.length)return [];
   check(productionRoot && m && new Set(removed.map(r=>r.path)).size===removed.length &&
     removed.every(r=>KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.path)&&/^[a-f0-9]{64}$/i.test(r.predecessor_sha256||'')),
     'KRM_RETIRED_ASSET_UNKNOWN');
@@ -114,7 +114,8 @@ export function readKrmPayloadAssetManifest(privateRoot, krm = KRM, {releaseMani
 export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM,releaseManifest,productionRoot}) {
   const KRM=contract;
   const a = KRM.assets, retired=releaseManifest?[...verifyKrmRetirementSources(releaseManifest,productionRoot,KRM),
-    ...verifyKrmInheritedRetirementSources(releaseManifest,productionRoot,KRM)]:[];
+    ...verifyKrmInheritedRetirementSources(releaseManifest,productionRoot,KRM),
+    ...verifyKrmFinalizedRetirementSources(releaseManifest,productionRoot,KRM)]:[];
   check(privateRoot && basePackageRoot && stageRoot, 'KRM_ASSET_ROOTS_REQUIRED');
   for(const root of [privateRoot,basePackageRoot,stageRoot])
     check(!path.resolve(root).split(path.sep).some(x=>x.toLowerCase()==='ghost-island-production'),
