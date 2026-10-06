@@ -75,7 +75,7 @@ export function verifyKrmInheritedRetirementSources(m,productionRoot,krm=KRM) {
 // Reuse that exact sealed chain when adopting the same asset component.
 export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM) {
   const spec=krm.rollover?.predecessor;
-  if(krm.rollover?.evidence_closure!=='CURRENT_BASELINE_V1'||spec?.web_overlays?.length)return [];
+  if(!['CURRENT_BASELINE_V1','ACCEPTED_BASELINE_V1'].includes(krm.rollover?.evidence_closure)||spec?.web_overlays?.length)return [];
   const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id,dir=boundedPath(productionRoot,tx+'/bundle');
   const bundle=verifyReference(productionRoot,{path:tx+'/bundle/bundle.json',sha256:spec.bundle_sha256});
   if(!bundle.producer_binding)return [];

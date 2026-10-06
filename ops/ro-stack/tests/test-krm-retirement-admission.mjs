@@ -87,6 +87,8 @@ test('finalized Native predecessor retains sealed retirement and rejects reintro
   row.sha256='e'.repeat(64);assert.throws(run,/RETIREMENT_CHANGED/);row.sha256='a'.repeat(64);
   journal.revision++;assert.throws(run,/RETIREMENT_PREDECESSOR/);journal.revision--;
   receipt.bundle_sha256='f'.repeat(64);assert.throws(run,/RETIREMENT_RECEIPT/);receipt.bundle_sha256=spec.bundle_sha256;
+  contract.rollover.evidence_closure='ACCEPTED_BASELINE_V1';assert.equal(run()[0],row,'accepted baseline keeps the sealed retirement');
+  contract.rollover.evidence_closure=null;assert.equal(run().length,0);contract.rollover.evidence_closure='CURRENT_BASELINE_V1';
   bundle.release.asset_sha='foreign';assert.throws(run,/RETIREMENT_COMPONENT/);
 });
 
