@@ -7,7 +7,7 @@ import { KRM, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmNative
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
-import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment} from './krm-executor-contract.mjs';
+import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment,writeNew} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -152,6 +152,24 @@ return `SELECT JSON_OBJECT('kind','table','table',TABLE_NAME,'engine',ENGINE,'ta
  UNION ALL SELECT JSON_OBJECT('kind','charset','charset',CHARACTER_SET_NAME,'default_collation',DEFAULT_COLLATE_NAME)
  FROM information_schema.CHARACTER_SETS WHERE CHARACTER_SET_NAME='utf8mb4';`;
 }
+const sqlTransportFailures=new WeakMap();
+export function krmSqlTransportError(result,readOnly=false) {
+  const stderr=String(result.stderr||''),m=/^ERROR (\d{1,5}) \(([A-Z0-9]{5})\)(?: at line \d+)?: (.*)$/m.exec(stderr);
+  const safeMessages=new Set(['Lock wait timeout exceeded; try restarting transaction',
+    'Deadlock found when trying to get lock; try restarting transaction',
+    'Lost connection to server during query','Server has gone away']);
+  const error=new Error(readOnly?'KRM_SQL_READ_FAILED':'KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');
+  sqlTransportFailures.set(error,{
+    exit_code:Number.isInteger(result.status)?result.status:null,
+    signal:['SIGTERM','SIGKILL','SIGABRT'].includes(result.signal)?result.signal:null,
+    transport_error:['ETIMEDOUT','ENOENT','EACCES','ENOBUFS','EPIPE'].includes(result.error?.code)?result.error.code:null,
+    server_errno:m?Number(m[1]):null,sqlstate:m?.[2]||null,
+    server_message:m&&safeMessages.has(m[3])?m[3]:null,
+    server_message_redacted:!!m&&!safeMessages.has(m[3]),
+    stderr_sha256:krmDigest(Buffer.from(stderr)),stderr_bytes:Buffer.byteLength(stderr)
+  });
+  return error;
+}
 function sqlTransport(root,KRM=historicalKrm) {
   const run=(bytes,readOnly)=>{
     let client,password;
@@ -164,8 +182,8 @@ function sqlTransport(root,KRM=historicalKrm) {
       '-u','rathena_local','-D','ragnarok','--batch','--raw','--skip-column-names','--binary-mode',
       '--connect-timeout=5'],{input:bytes,env:{...process.env,MYSQL_PWD:password},encoding:'utf8',
       windowsHide:true,timeout:readOnly?10000:60000,maxBuffer:4*1024*1024});
-    // Never surface client stderr, command data, credentials or environment.
-    need(!r.error && r.status===0,readOnly?'KRM_SQL_READ_FAILED':'KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');
+    // Keep codes and only fixed safe messages; never publish raw stderr or SQL.
+    if(r.error || r.status!==0)throw krmSqlTransportError(r,readOnly);
     return r.stdout;
   };
   return {ping:async()=>need(run(Buffer.from('SELECT 1;'),true).trim()==='1','KRM_DATABASE_PING_FAILED'),read:async()=>{
@@ -319,7 +337,16 @@ async function factory(input,injection) {
     const row=bundle.sql[index],bytes=fs.readFileSync(boundedPath(bundleRoot,row.source));
     need(equalHash(krmDigest(bytes),row.sha256),'KRM_SQL_BUNDLE_BYTES_CHANGED');
     owned();attempted.add(index);
-    try {await sql.apply(bytes);} catch {throw Error('KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');}
+    try {await sql.apply(bytes);} catch(error) {
+      const diagnostic=sqlTransportFailures.get(error);
+      if(diagnostic){
+        owned();writeNew(boundedPath(txRoot,'failures/sql-'+index+'-transport-'+randomUUID()+'.json'),{
+          schema_version:'krm-sql-transport-failure-v1',transaction_id:transactionId,lease_id:lease.lease_id,
+          bundle_sha256:ctx.bundleHash||null,stage:'sql-'+index,sql_sha256:row.sha256,
+          diagnostic,at:new Date().toISOString(),recovery_decision:'NO_AUTOMATIC_RETRY'});
+      }
+      throw Error('KRM_SQL_MUTATION_UNCERTAIN_RECOVER_REQUIRED');
+    }
     owned();const after=await inspectSql(index);
     need(after.state==='AFTER','KRM_SQL_POSTCONDITIONS_FAILED_RECOVER_REQUIRED');
     const actual={...after,path:row.path,sha256:row.sha256,before,rollback:KRM.rollback.sql,automatic_destructive_sql:false,

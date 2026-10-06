@@ -1,3 +1,8 @@
+## 2026-10-07 G104 SQL transport失敗證據保留
+
+- 依G108 SQL4事故的已確認觀測缺陷，自身adapter同樣把mariadb client的exit／error／stderr在sqlTransport及applySql兩層吞掉。兩檔與f2f6bc17前一版相同，原樣移植其紅遮transport failure receipt：只保存exit code、signal、transport error、server errno／SQLSTATE、固定安全訊息與stderr hash，綁TX／lease／bundle／SQL hash，不自動重試。
+- 修前新測試載入失敗；修後直接6 PASS、adapter整份76 PASS。precheck唯讀SELECT維持NO_FIX。MariaDB原始拒絕原因仍UNKNOWN，Production未觸碰。
+
 ## 2026-10-07 G104 歷史raw fixture來源錯置已修正
 
 - PC提供並授權唯讀的G108 materialization完整SHA256為3213CAA…50BF4D，測試前後相同。測試改用明確G104_RETAINED_MANIFEST_FIXTURE輸入並先核對原pin，該列graph hash取真正fixture bytes。
