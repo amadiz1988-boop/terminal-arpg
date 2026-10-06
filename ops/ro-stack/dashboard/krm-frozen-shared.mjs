@@ -55,7 +55,7 @@ function forgeSoundAllowed() {
 }
 function forgeVolume() {
   // eslint-disable-next-line no-undef
-  try { return Math.max(0, Math.min(1, audioPrefs.soundVolume / 100)) * 0.7; } catch { return 0.5; }
+  try { return Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * (audioPrefs.masterVolume ?? 100) / 100)) * 0.7; } catch { return 0.5; }
 }
 
 function forgeQuake(target, strong = false) {
@@ -92,9 +92,9 @@ function forgeFilm(shakeTarget) {
   return video;
 }
 
-// Shared World Tree audio control (on/off for this film or voice plus the global volume sliders).
-function forgeSoundToggle(video, label = '鍛造聲') {
-  return audioControl({mode: 'media', media: video, label, className: 'forge-sound'}).node;
+// Shared World Tree speaker: global volume bar and mute; this film or voice follows them.
+function forgeSoundToggle(video) {
+  return audioControl({media: video, className: 'forge-sound'}).node;
 }
 
 function forgeSparks(count) {
@@ -335,4 +335,3 @@ function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫') 
 
 
 export {FORGE_REACTION,REFINE_UI,REFINE_SOUND,forgeFilm,forgeSoundAllowed,forgeVolume,forgeQuake,forgeSparks,forgeSoundToggle,merchantFilm,merchantCheer,roWindow,itemIcon,tabs,quantityDialog,previewBagWindow};
-

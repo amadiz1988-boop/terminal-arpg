@@ -1,6 +1,8 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
 window.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;
-window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});
+window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
+// Global master volume (0 to 100, the speaker slider in World Tree services) scales every sound and music level.
+function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
@@ -221,6 +223,7 @@ const jobNames = {
     muted: false,
     musicVolume: 20,
     soundVolume: 35,
+    masterVolume: 100,
     damageFloatsEnabled: true,
     damageFloatSize: 14,
     damageFloatScale: 500,
@@ -3295,7 +3298,7 @@ function syncAudioControls() {
   requestAnimationFrame(layoutDamageFloatPreview);
   const bgm = $('#bgm');
   // Preserve the displayed percentage while halving physical BGM output.
-  bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200));
+  bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200 * masterGain()));
   // A service with its own music (card synthesis, job change) silences the map BGM while open.
   bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
   for (const session of travelCueSessions.values()) session.updateVolume?.();
@@ -3599,7 +3602,7 @@ function playTravelCue(key, { loop = false } = {}) {
   stopTravelCue(key);
   return new Promise((resolve, reject) => {
     const session = { source: null, gain: null, audio: null, settled: false };
-    const volume = () => Math.max(0, Math.min(1, audioPrefs.soundVolume / 100));
+    const volume = () => Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain()));
     const audible = () => audioPrefs.soundEnabled && !audioPrefs.muted;
     const settle = (result, error = null) => {
       if (session.settled) return;
@@ -3678,7 +3681,7 @@ function playCombatSound(
   const start = () => {
     const volume = Math.max(
         0,
-        Math.min(1, (audioPrefs.soundVolume / 100) * gainScale),
+        Math.min(1, (audioPrefs.soundVolume / 100) * gainScale * masterGain()),
       ),
       buffer = combatAudioBuffers.get(key);
     if (combatAudioContext?.state === 'running' && !buffer)
@@ -7348,7 +7351,7 @@ function ensureHeimdallMedia() {
       video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'),
       status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'),
       getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
-        volume: audioPrefs.soundVolume / 100 }),
+        volume: audioPrefs.soundVolume / 100 * masterGain() }),
     });
     return heimdallMedia;
   });

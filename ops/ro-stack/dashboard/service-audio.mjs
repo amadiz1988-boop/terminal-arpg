@@ -1,7 +1,6 @@
-// Service music and the shared liquid-glass audio control used by every World Tree service:
-// a speaker button opening a panel with one on/off switch and the two global volume sliders
-// (背景音樂, 遊戲音效). All values live in the Dashboard's single ro-audio preference set.
-import {audioPrefs, setAudioPrefs, onAudioPrefs, SERVICE_MUSIC_GAIN as MUSIC_GAIN} from './audio-prefs.mjs';
+// Service music and the shared speaker control used by every World Tree service (tap: volume bar;
+// tap again: mute). All values live in the Dashboard's single ro-audio preference set.
+import {audioPrefs, setAudioPrefs, onAudioPrefs, masterGain, SERVICE_MUSIC_GAIN as MUSIC_GAIN} from './audio-prefs.mjs';
 export {audioPrefs, setAudioPrefs, onAudioPrefs, applySoundVolume} from './audio-prefs.mjs';
 const make = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
 // Line speaker icon (readable on light glass); the muted state adds a slash instead of sound waves.
@@ -17,7 +16,7 @@ export function serviceMusic(scene, {src, fadeMs = 0, className = 'service-bgm'}
   const target = () => {
     const p = audioPrefs(), fade = fadeMs ? (fadeFrom ? Math.min(1, (performance.now() - fadeFrom) / fadeMs) : 0) : 1;
     audio.muted = p.muted || !p.musicEnabled;
-    return Math.max(0, Math.min(1, p.musicVolume / 100 * MUSIC_GAIN * level * fade));
+    return Math.max(0, Math.min(1, p.musicVolume / 100 * MUSIC_GAIN * masterGain(p) * level * fade));
   };
   const mix = () => { const v = target(); if (Math.abs(v - audio.volume) > .002) audio.volume = v; };
   const tick = () => { if (disposed) return; mix(); frame = requestAnimationFrame(tick); };
@@ -27,7 +26,7 @@ export function serviceMusic(scene, {src, fadeMs = 0, className = 'service-bgm'}
   scene.addEventListener('pointerdown', start);
   document.addEventListener('visibilitychange', onVisibility);
   window.setServiceMusicActive?.(true);
-  const control = audioControl({mode: 'music'});
+  const control = audioControl();
   scene.append(audio, control.node);
   frame = requestAnimationFrame(tick); start();
   return {audio, control: control.node, setLevel: value => { level = value; }, start, dispose() {
@@ -38,69 +37,55 @@ export function serviceMusic(scene, {src, fadeMs = 0, className = 'service-bgm'}
   }};
 }
 
-// mode 'music': the switch turns service music on/off. mode 'media': the switch mutes one film or
-// voice element (label names it) and the sound slider drives its loudness. mode 'sound': the switch
-// turns game sound effects on/off (services without their own audio).
-export function audioControl({mode = 'sound', media = null, label = '遊戲音效', className = ''} = {}) {
+// One speaker button for the whole game's volume. First tap slides out the master volume bar; with the
+// bar open, tapping the speaker toggles the global mute; tapping elsewhere closes it. A film or voice
+// element passed as media follows the same master volume and mute.
+export function audioControl({media = null, className = ''} = {}) {
   const node = make('div', 'service-audio' + (className ? ' ' + className : ''));
   const button = make('button', 'service-audio-button ro-ui-primitive'); button.type = 'button';
-  button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-expanded', 'false');
-  const panel = make('div', 'service-audio-panel'); panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '音量設定');
-  const toggle = make('button', 'service-audio-toggle ro-ui-primitive'); toggle.type = 'button';
-  const switchName = mode === 'music' ? '背景音樂' : mode === 'media' ? label : '遊戲音效';
-  const slider = (name, key) => {
-    const row = make('label', 'service-audio-row'), input = make('input', 'service-audio-range'), value = make('output', 'service-audio-value');
-    Object.assign(input, {type: 'range', min: '0', max: '100', step: '1'}); input.setAttribute('aria-label', name + '音量');
-    input.addEventListener('input', () => {
-      const v = Number(input.value), patch = {[key]: v};
-      if (v > 0) Object.assign(patch, key === 'musicVolume' ? {musicEnabled: true, muted: false} : {soundEnabled: true, muted: false});
-      setAudioPrefs(patch);
-    });
-    row.append(make('span', 'service-audio-name', name), input, value); return {input, value, row, key};
-  };
-  const sliders = [slider('背景音樂', 'musicVolume'), slider('遊戲音效', 'soundVolume')];
-  panel.append(toggle, ...sliders.map(s => s.row)); node.append(button, panel);
-  const isOn = () => {
-    const p = audioPrefs();
-    if (mode === 'music') return p.musicEnabled && !p.muted;
-    if (mode === 'media') return !media.muted && !p.muted;
-    return p.soundEnabled && !p.muted;
-  };
-  // Media volume follows the global sound slider (same 0.7 scale as forgeVolume).
+  const bar = make('div', 'service-audio-bar'); bar.hidden = true;
+  const input = make('input', 'service-audio-range'); Object.assign(input, {type: 'range', min: '0', max: '100', step: '1'});
+  const value = make('output', 'service-audio-value');
+  input.setAttribute('aria-label', '遊戲音量');
+  bar.append(input, value); node.append(bar, button);
+  const muted = () => Boolean(audioPrefs().muted);
+  // Media keeps its designed level (forgeVolume scale) under the global settings.
   const syncMedia = () => {
-    if (mode !== 'media' || !media) return;
-    const p = audioPrefs(), v = Math.max(0, Math.min(1, p.soundVolume / 100)) * 0.7;
-    if (typeof HTMLMediaElement !== 'undefined' && media instanceof HTMLMediaElement) { if (Math.abs(media.volume - v) > .002) media.volume = v; }
-    else media.dispatchEvent?.(new Event('volumechange'));
+    if (!media || typeof HTMLMediaElement === 'undefined' || !(media instanceof HTMLMediaElement)) {
+      if (media && 'muted' in media) media.muted = muted();
+      return;
+    }
+    const p = audioPrefs(), v = Math.max(0, Math.min(1, p.soundVolume / 100 * masterGain(p))) * 0.7;
+    if (Math.abs(media.volume - v) > .002) media.volume = v;
+    if (media.muted !== muted()) media.muted = muted();
+    if (!media.muted && media.paused && media.dataset?.pausedByUser !== '1' && media.loop) void media.play().catch(() => {});
   };
   const paint = () => {
-    const on = isOn();
-    button.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF; button.dataset.audioState = on ? 'on' : 'off';
-    button.title = on ? '音量設定' : switchName + '已關閉，點擊調整'; button.setAttribute('aria-label', button.title);
-    toggle.textContent = switchName + (on ? '：開' : '：關'); toggle.setAttribute('aria-pressed', String(on));
-    const p = audioPrefs();
-    for (const s of sliders) {
-      if (document.activeElement !== s.input) s.input.value = String(p[s.key]);
-      s.value.textContent = p[s.key] + '%'; s.input.style.setProperty('--fill', p[s.key] + '%');
-    }
+    const off = muted(), v = audioPrefs().masterVolume ?? 100;
+    button.innerHTML = off || v <= 0 ? SPEAKER_OFF : SPEAKER_ON; button.dataset.audioState = off || v <= 0 ? 'off' : 'on';
+    const hint = bar.hidden ? '調整遊戲音量' : (off ? '取消靜音' : '靜音');
+    button.title = hint; button.setAttribute('aria-label', hint); button.setAttribute('aria-pressed', String(off));
+    if (document.activeElement !== input) input.value = String(v);
+    value.textContent = off ? '靜音' : v + '%'; input.style.setProperty('--fill', (off ? 0 : v) + '%');
+    node.classList.toggle('service-audio-muted', off);
   };
-  toggle.addEventListener('click', () => {
-    const p = audioPrefs(), on = isOn();
-    if (mode === 'music') setAudioPrefs(on ? {musicEnabled: false} : {musicEnabled: true, muted: false});
-    else if (mode === 'media') { media.muted = on; if (!on && p.muted) setAudioPrefs({muted: false}); if (!on && media.paused && media.play) void media.play().catch(() => {}); }
-    else setAudioPrefs(on ? {soundEnabled: false} : {soundEnabled: true, muted: false});
-    paint();
+  input.addEventListener('input', () => {
+    const v = Number(input.value);
+    setAudioPrefs(v > 0 && muted() ? {masterVolume: v, muted: false} : {masterVolume: v});
+    syncMedia(); paint();
   });
-  const open = value => { panel.hidden = !value; button.setAttribute('aria-expanded', String(value)); node.classList.toggle('service-audio-open', value); };
-  button.addEventListener('click', event => { event.stopPropagation(); open(panel.hidden); });
-  const outside = event => { if (!node.isConnected) return dispose(); if (!node.contains(event.target)) open(false); };
-  const onKey = event => { if (event.key === 'Escape' && !panel.hidden) { open(false); button.focus(); } };
+  const open = on => { bar.hidden = !on; node.classList.toggle('service-audio-open', on); button.setAttribute('aria-expanded', String(on)); paint(); };
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    if (bar.hidden) open(true); else { setAudioPrefs({muted: !muted()}); syncMedia(); paint(); }
+  });
+  const outside = event => { if (!node.isConnected) return dispose(); if (!bar.hidden && !node.contains(event.target)) open(false); };
+  const onKey = event => { if (event.key === 'Escape' && !bar.hidden) { open(false); button.focus(); } };
   document.addEventListener('pointerdown', outside); document.addEventListener('keydown', onKey);
   const off = onAudioPrefs(() => { if (!node.isConnected && node.dataset.mounted) return dispose(); syncMedia(); paint(); });
-  media?.addEventListener?.('volumechange', paint);
   requestAnimationFrame(() => { node.dataset.mounted = '1'; });
   function dispose() { off(); document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', onKey); }
-  syncMedia(); paint();
+  button.setAttribute('aria-expanded', 'false'); syncMedia(); paint();
   return {node, dispose};
 }
 
@@ -115,3 +100,5 @@ export function minimizeButton(frame) {
   fold.addEventListener('click', () => { frame.classList.toggle('town-service-minimized'); paint(); });
   paint(); return fold;
 }
+
+

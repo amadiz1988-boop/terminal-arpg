@@ -38,7 +38,7 @@ export function serviceSurface(controller, ui, service) {
   const result = create('div', 'world-tree-result'); result.setAttribute('aria-live', 'polite');
   const notice = create('p', 'town-service-notice world-tree-notice');
   notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite'); notice.tabIndex = 0;
-  frame.append(content, footer, result, notice); scene.append(frame, audioControl({mode: 'sound'}).node);
+  frame.append(content, footer, result, notice); scene.append(frame, audioControl().node);
   let view = null, active = true, shown = null;
   const locked = () => controller.busy || controller.checking || Boolean(controller.pending);
   const confirmDialog = () => {
