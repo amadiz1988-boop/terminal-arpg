@@ -1,3 +1,10 @@
+## 2026-10-07 G104 未解baseline核對與effective config修補
+
+- 沿用G108 38dfd3aa已確認的一行修補：staging後fresh drift改用effective.config，與staging前已接受基線一致。直接component修前1PASS／1FAIL，修後2PASS，真byte drift仍拒絕；完整rollover／Production未驗。
+- 歷史raw pin單測仍1FAIL：目前raw等於Gitblob01694DF…，與歷史pin3213CAA…不同，原mixed-EOL bytes在該fixture來源不可用；保留FAIL及pin，未宣稱歷史例外已通過。
+- Acorn在own與canonical原helper解析位置均MODULE_NOT_FOUND，PowerShell delete/re-add與完整producer仍ENVIRONMENT_BLOCKED；被拒的安裝／restore／test／cleanup未重試。合法下一步由環境owner提供已核准可用依賴後跑原案例。
+- 正式schema工具查核一致ragnarok，NO_FIX；08fb公開CLI正例仍PENDING_PC_BATCH_SELECTION。細項證據及處置集中G104工具文件，兩份W2dirty及108現場未動。
+
 ## 2026-10-07 G104 公開CLI拒絕實證與待選批輸入包
 
 - 已實際執行公開v2-precheck的test-mode負例，exit1／KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY；正式root gate對隔離root拒絕CANONICAL_PRODUCTION_REQUIRED。相容正例仍未跑，不宣稱公開CLI E2E。

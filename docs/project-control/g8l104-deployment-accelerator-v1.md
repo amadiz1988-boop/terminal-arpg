@@ -124,6 +124,19 @@ Review處置：FIX_MINIMAL，同次precheck原先兩次fresh graph讀取合併�
 - 輸入取得位置：operation release由PC下一批派工提供，bundle及hash取該producer seal receipt；owner／transaction取release JSON並對canonical admission；producer SHA／FP取原release與Git graph，executing SHA／FP取clean已採tooling；compatibility取同一PC authority commit。完整欄位對照及一次正例exit0／eligible／身分／STATE不變驗收條件亦在輸入包。
 - 證據：`public-precheck-boundary-evidence.json`；原48＋7直接測試及真published pair沿用。REVIEW處置為RETURN_TO_USER／PC：缺少下一批合法authority/root與exact batch輸入，屬正式採用決策；沒有同scope程式缺陷待修，不重試相同隔離正例。
 
+### 已知未解項逐項重核（2026-10-07）
+
+| 項目 | 當前直接證據 | 處置與合法下一步 |
+| --- | --- | --- |
+| 歷史raw pin fixture | 從c7d8c736單跑service-index runner案例，1 FAIL `RUNNER_RETAINED_BYTES`；測試讀目前worktree，raw與Git blob同為01694DF…B3E07D，歷史mixed-EOL pin為3213CAA…50BF4D | `LEGACY_FIXTURE_INPUT_UNAVAILABLE`，未關閉FAIL。validator正確拒絕不符pin，不能改pin或宣稱歷史例外通過。若需重驗該歷史例外，由持有者提供符合原pin的原始bytes；當前相同內容主路徑已有0ecb3ce9的8項直接證據，不受此歷史raw前置影響 |
+| Acorn PowerShell fixture／完整producer | 原log斷在manifest-runtime-closure.mjs的require(acorn)，當前own與canonical同一helper解析anchor都MODULE_NOT_FOUND；lockfile要求8.18.0 | `ENVIRONMENT_BLOCKED`，未關閉FAIL。沿用已實作缺件早擋；受阻安裝／restore／test／cleanup未重試，未以換殼或另找cache搬移繞過。合法下一步為環境owner提供已核准可用的依賴環境，再跑原直接案例，不能聲稱source已補齊依賴 |
+| 正式工具schema | 指定範圍的precheck、authority-adapter連線與schema查詢均為ragnarok，符合stack.config.psd1；rathena目錄及rathena_local帳號未混作schema | `NO_FIX`，沒有已重現的共用錯schema缺陷。G108臨時launcher事件保留原紀錄，不重做其修補或另建框架 |
+| 公開CLI正例 | 沒有已准入共同基線bundle；PC已明確承擔下一批選擇 | `PENDING_PC_BATCH_SELECTION`，沿用前節交接包，不重試不合法隔離入口 |
+
+已修正本分支共用缺陷：`rolloverBegin`在staging前用effective config，但staging後誤回historical config；最小語意沿用38dfd3aa的一行修正。新增兩項測試執行實際post-staging source statement、正式assertFiles及既有tinyHistory fixture；修前接受corrected bytes案例FAIL，修後2PASS，188.7034ms。這是component證據，未宣稱完整correction admission／rollover integration或Production PASS；容量guard及fixture清理沿用，無新框架。
+
+證據集中於外部G104 evidence的`remaining-baseline-current-facts.json`、`remaining-baseline-audit.json`及原`v2-node-loader-trace.log`。這次schema查核只读指定tracked來源，未連DB；原兩W2dirty保留。
+
 ### G108 已確認問題的去重追蹤（2026-10-07）
 
 處理方式：由 PC 的集中回件接收 G108 新確認事實，在本表按根因更新同列，沿用既有證據。每列記本批目的、失敗機制／證據、影響或成本、根因、現有修正、避免再犯的最小共用改動／直接驗收及狀態／未知。沒有具體部署結果影響者記沿用或延後理由。優先修共用判定，避免追加每版本pin、重複證明或新框架；記錄不等於新scope授權。真權限／架構變更交PC；不主動輪詢108、不催中途報告、不碰其來源／封存／Production，不新增其部署前置。
@@ -139,6 +152,7 @@ Review處置：FIX_MINIMAL，同次precheck原先兩次fresh graph讀取合併�
 | COST_VISIBILITY：依真實耗時決定優化順序 | profiler漏掉失敗，SQL／停機等分段原先未知 | aeacf517／314d2e67／dd50ca1e記失敗與apply/verify成本；9b2efa2c補object seal分段，f50a413f補actual child成本。巢狀時間不重複相加 | SOURCE_VERIFIED；正式SQL／停機／啟動／玩家驗收總成本仍未知 |
 | G108_NATIVE_ROLLBACK_DUPLICATE_PREIMAGE_20261007：每個目標保留完整回復bytes | PC確認runner在820.922s於HANDOFF失敗；8列實際6個唯一路徑，同hash重複被raw列數判為缺失；來源為g108-rollback-coverage-incident.txt及b7dc577f032de881658bf9b0de465302e5f14bc5 | 重用108共用去重修補：producer唯一path，consumer僅合併同hash RESTORE_PREIMAGE覆蓋，仍驗每份backup，異hash／缺hash／remove／unknown拒絕。直接6 PASS及staged verifier紅轉綠為owner evidence；完整runner未重試 | SOURCE_FIX_READY；Production已staging／handoff／failure，owner回報未SQL4 apply或Native重啟；該次錯schema index0證據已撤回，DB證據狀態見下列schema根因；舊bundle與handoff保持immutable；PC後續回件：108已完成exact retained-handoff續作，tool8dd0bcb4／authorityd6df314b正式採用；此為PC確認摘要，G104未重驗現場，玩家驗收結果未提供。既有runner-reuse涵蓋更版重封存成本，不新增framework或108前置 |
 | G108_LAUNCHER_DB_SCHEMA_20261007：從canonical配置驗證實際DB | PC轉送owner回報：臨時launcher兩處唯讀SELECT硬編碼rathena，canonical stack.config.psd1及原2efb證據為ragnarok；ERROR1142在prepare前停止，此次失敗無runner／Production writes | 108已改兩處SELECT，launcher hash 3D5D59CCFEA022A7593B13710D9EC34A7A20CDBD0AF90A9846E0FA241621394C；owner回報fresh DB預檢通過，prepare／launch在途。後續最小預防為沿用canonical配置及直接配置一致性測試，尚未實作；不改108現場 | OWNER_REPORTED，PC未重跑；前一事故錯schema的index0證據撤回，fresh證據B/service-index-preapply-db-8dd0bcb4.json，原有效2efb ragnarok證據保留；不以錯schema結果推論SQL實際狀態 |
+| G108_EFFECTIVE_CONFIG_FALSE_DRIFT_20261007：fresh drift依已接受有效基線 | PC確認runner139c472e約814秒EXIT1；staging後用oldBundle.config比現行stack.config誤報KRM_FILE_STATE_CHANGED，相同actualbytes對effective.config通過；HANDOFF revision0 stages空，owner回報未SQL4／Native替換／重啟 | 38dfd3aa一行改effective.config，PC已讀diff，owner直接驗收24PASS；G104已重用該一行修補；component紅測1PASS／1FAIL，修後2PASS：已接受effective bytes通過，真正byte drift仍拒絕 | PC回報正式tool38df／authority8a471已供108採用續作；舊bundle5950449B不改。G104不重做108現場修補，不追加其前置 |
 
 既有歷史raw pin fixture不符單列為 BASELINE_TEST_LIMIT，保留舊FAIL及原因，沒有重現本批正式產品失敗時不把修歷史測試變成發布前置。SQL寫入前再驗防止途中來源變動，屬有具體用途的保留檢查，NO_FIX；不以減少檢查數為目標。
 

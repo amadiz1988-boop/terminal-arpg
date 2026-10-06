@@ -53,6 +53,34 @@ function countReads(file,fn) {
   try{return {value:fn(),calls};}finally{fs.readFileSync=original;}
 }
 
+// Execute the actual post-staging file recheck with the existing isolated byte
+// fixture. This component test does not claim correction admission or rollover E2E.
+function postStagingFiles(root,oldBundle,effective,bundle) {
+  const source=fs.readFileSync(new URL('../krm-rollover.mjs',import.meta.url),'utf8');
+  const section=source.slice(source.indexOf('// Recheck after lengthy staging.'));
+  const match=section.match(/\n\s*(assertFiles[^\n]+)\r?\n\s*const staged=/);
+  assert.ok(match,'actual post-staging file recheck must remain testable');
+  return Function('assertFiles','configPreimages','root','oldBundle','effective','bundle',match[1])(
+    executorContract.assertFiles,executorContract.configPreimages,root,oldBundle,effective,bundle);
+}
+
+for(const drift of [false,true])test('effective config post-staging '+(drift?'rejects genuine byte drift':'accepts corrected bytes over historical config'),t=>{
+  const f=tinyHistory(t),relative=path.relative(f.root,f.source).replaceAll('\\','/');
+  const historical={path:relative,sha256:f.ref.sha256};
+  fs.writeFileSync(f.source,'{"value":2}\n');
+  const corrected={path:relative,sha256:hash(f.source)};
+  const oldBundle={native:[],config:[historical]},effective={files:[],config:[corrected],chain:null};
+  const bundle={config_mode:'ADOPT',config:[corrected]};
+  assert.notEqual(historical.sha256,corrected.sha256);
+  assert.throws(()=>executorContract.assertFiles(f.root,oldBundle.config),/KRM_FILE_STATE_CHANGED/);
+  assert.doesNotThrow(()=>executorContract.assertFiles(f.root,effective.config),
+    'the pre-staging effective config gate already accepts these bytes');
+  if(drift){
+    fs.appendFileSync(f.source,'!');
+    assert.throws(()=>postStagingFiles(f.root,oldBundle,effective,bundle),/KRM_FILE_STATE_CHANGED/);
+  }else assert.doesNotThrow(()=>postStagingFiles(f.root,oldBundle,effective,bundle));
+});
+
 test('history JSON hashes and decodes the same single read in v1 and v2',t=>{
   const f=tinyHistory(t),context=verifyPredecessorObjects(f.bundle,f.root);
   for(const [root,ref,file]of [[context,f.ref,f.file],[f.root,{path:path.relative(f.root,f.source).replaceAll('\\','/'),sha256:f.ref.sha256},f.source]]){
