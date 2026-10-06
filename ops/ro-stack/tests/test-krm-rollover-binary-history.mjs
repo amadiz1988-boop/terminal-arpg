@@ -589,6 +589,22 @@ test('accepted baseline consecutive Web adoption preserves original start proof 
   const {f}=await cost.measure('prepare:g3',()=>thirdGeneration(t,{bounded:true,adoptWeb:true,withOwnership:true,cost})),calls=f.calls.web,pid=f.runtime.dashboard_pid;
   await cost.measure('apply:g3',()=>executeKrm({...f.opts,action:'rollover',validationProfile:cost}));
   const stage=read(at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId+'/stages/web.json'));
+  {
+    // g3 is the first accepted-baseline Web ADOPT: verifyCompleted has no current
+    // binding and Production runs the live check on the inherited proof. Testing
+    // skips that live call, so resolve the exact proof it would read here.
+    const tx3=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId),b3=read(at(tx3,'bundle/bundle.json'));
+    const first=structuredClone(stage.actual);delete first.current_ownership;
+    const inherited=verifyAdoption(b3,at(tx3,'bundle'),'web',first,KRM);
+    for(const ownership of [inherited.web_ownership,{ref:inherited.web_ownership.ref}]){
+      const ref=executorContract.adoptedWebOwnershipReference(f.root,ownership),file=at(f.root,ref.path);
+      if(!ownership.file&&!fs.existsSync(file))continue; // original live path is optional in the fixture
+      assert.equal(hash(file).toUpperCase(),ref.sha256.toUpperCase());
+      assert.ok(Number.isSafeInteger(JSON.parse(fs.readFileSync(file,'utf8')).services?.dashboard?.pid));
+    }
+    for(const bad of [undefined,{},{ref:{original_path:'../escape',sha256:'0'.repeat(64)}}])
+      assert.throws(()=>executorContract.adoptedWebOwnershipReference(f.root,bad),/KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED/);
+  }
   assert.equal(stage.actual.current_ownership.mode,'ADOPT');
   assert.notEqual(stage.actual.current_ownership.original_start.transactionId,f.opts.transactionId);
   const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId),bundle=read(at(tx,'bundle/bundle.json')),

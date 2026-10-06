@@ -15,6 +15,7 @@ import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle } from './krm-executor-contract.mjs';
+import { adoptedWebOwnershipReference } from './krm-executor-contract.mjs';
 import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
@@ -398,7 +399,7 @@ async function verifyCompletedMeasured(ctx,a,s,r) {
     }
     if(s==='web' && inherited && !r.actual.current_ownership && !ctx.testMode) {
       check(inherited.web_ownership,'KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
-      verifyLiveDashboardOwnership(ctx,reference(ctx.root,inherited.web_ownership.file),runtime);
+      verifyLiveDashboardOwnership(ctx,adoptedWebOwnershipReference(ctx.root,inherited.web_ownership),runtime);
     }
     if(job&&!ctx.testMode)verifyLiveDashboardOwnership(ctx,job.payload.job_independence,runtime);
     if(s==='web' && ctx.webRecoveryTooling && !ctx.testMode){

@@ -1,3 +1,8 @@
+## 2026-10-07 G104 基線路徑Web ownership形狀與覆蓋
+
+- 依G108_BASELINE_WEB_OWNERSHIP_SHAPE事故查核：本分支兩條adoption路徑都帶file，沒有TypeError；但正式模式才執行的live Dashboard ownership檢查從未被隔離測試經過。移植G108的adoptedWebOwnershipReference統一解析，並在首次基線Web ADOPT（g3）直接驗證解析結果的hash與Dashboard PID。
+- 直接測試PASS，binary-history＋executor 89 PASS。基線路徑assets增量ADOPT沒有fixture覆蓋，記為缺口。Native gate逾時事故標為RECOVERED。Production與108未觸碰。
+
 ## 2026-10-07 G104 同一部署內Native gate驗證重用候選
 
 - PC核准後實作：executor完整驗證封存後，在Native stop／start前寫入綁定bundle、lease、fence、journal、工具身分的不可變receipt；gate吻合時略過整份封存與前代歷史重算，但仍重算staged Native payload，lease、rollback與Production Native bytes照驗。不符退回完整驗證，竄改拒絕。

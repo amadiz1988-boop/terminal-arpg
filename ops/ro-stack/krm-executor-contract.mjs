@@ -648,6 +648,16 @@ export function assertAdoptedNativeCurrent(snapshot,g,root,bundle) {
 export const ACCEPTED_BASELINE_CLOSURE='ACCEPTED_BASELINE_V1';
 // Preserve the original launch identity. This is an adoption observation under
 // the current fence, never a claim that the adopting transaction launched it.
+// One resolver for the live Dashboard ownership proof. Legacy adoption and
+// ACCEPTED_BASELINE_V1 carry the resolved file; a reference-only result names
+// the original Production proof. Same semantics as G108 7316e323.
+export function adoptedWebOwnershipReference(root,ownership) {
+  if(ownership?.file)return reference(root,ownership.file);
+  const r=ownership?.ref;
+  check(typeof r?.original_path==='string'&&r.original_path.startsWith('.local/ro-stack/krm-transactions/')&&
+    !r.original_path.includes('..')&&/^[a-f0-9]{64}$/i.test(r.sha256||''),'KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
+  return {path:r.original_path,sha256:r.sha256};
+}
 export function webStartContext(bundle,transactionId,bundleHash,lease,runtime,ref,job=false) {
   return {transactionId,bundleHash,lease:{lease_id:lease.lease_id,fencing_generation:lease.fencing_generation},runtime,reference:ref,
     ...(job?{g108JobWebCorrection:true}:{}),bundle:{launch_ownership:bundle.launch_ownership,
