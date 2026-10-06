@@ -299,10 +299,11 @@ $tabEvents.Controls.Add($eventsLayout)
 
 # ---- E. Deployment monitor (read-only, G104 read model)
 $deployLayout = New-Object System.Windows.Forms.TableLayoutPanel
-$deployLayout.Dock = 'Fill'; $deployLayout.ColumnCount = 1; $deployLayout.RowCount = 3
+$deployLayout.Dock = 'Fill'; $deployLayout.ColumnCount = 1; $deployLayout.RowCount = 4
 [void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('AutoSize')))
 [void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('AutoSize')))
-[void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
+[void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 55)))
+[void]$deployLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 45)))
 $deployHeadline = New-Object System.Windows.Forms.Label
 $deployHeadline.Name = 'DeployHeadline'; $deployHeadline.Font = $fontBanner; $deployHeadline.AutoSize = $false; $deployHeadline.Dock = 'Fill'
 $deployHeadline.Height = 44; $deployHeadline.Padding = New-Object System.Windows.Forms.Padding(10, 8, 10, 6)
@@ -312,12 +313,15 @@ $deployBar.AutoSize = $true; $deployBar.Dock = 'Fill'; $deployBar.Margin = New-O
 $btnDeployRefresh = New-Object System.Windows.Forms.Button
 $btnDeployRefresh.Text = '重新讀取部署狀態'; $btnDeployRefresh.Name = 'BtnDeployRefresh'; $btnDeployRefresh.Size = New-Object System.Drawing.Size(190, 46); $btnDeployRefresh.Font = $fontBold
 $btnDeployRefresh.FlatStyle = 'Flat'; $btnDeployRefresh.BackColor = $C.Button; $btnDeployRefresh.ForeColor = $C.Text
-$deployNote = New-Label '唯讀：資料來自 G104 部署 read model，每 15 秒更新一次（只在此分頁開啟時）。畫面只呈現證據，不啟停、不改租約或交易；關閉視窗不影響部署 runner。' $null $C.Muted
+$deployNote = New-Label '每 15 秒更新。百分比按已核實階段等權計算，非耗時估計；0% 表示尚無完成證據。唯讀顯示，關閉視窗不影響背景部署。' $null $C.Muted
 $deployNote.MaximumSize = New-Object System.Drawing.Size(720, 0)
 $deployBar.Controls.Add($btnDeployRefresh); $deployBar.Controls.Add($deployNote)
+$deployProgressHost = New-Object System.Windows.Forms.Panel
+$deployProgressHost.Name = 'DeployProgress'; $deployProgressHost.Dock = 'Fill'; $deployProgressHost.AutoScroll = $true
 $deployBox = New-ConsoleBox 'DeployDetail'
 $deployLayout.Controls.Add($deployHeadline)
 $deployLayout.Controls.Add($deployBar)
+$deployLayout.Controls.Add($deployProgressHost)
 $deployLayout.Controls.Add($deployBox)
 $tabDeploy.Controls.Add($deployLayout)
 
@@ -358,6 +362,7 @@ $script:JobName = ''
 $script:Tick = 0
 $script:DeployRefresh = $null
 $script:DeployTick = 0
+$script:DeploymentView = $null
 $isAdmin = Test-RsmIsAdmin
 
 function Add-LogLine([string]$line) {
@@ -422,10 +427,54 @@ function Start-DeployRefresh {
 }
 
 function Show-Deployment($view) {
+  $script:DeploymentView = $view
   $deployHeadline.Text = $view.Headline
   $deployHeadline.ForeColor = [System.Drawing.Color]::Black
   $deployHeadline.BackColor = switch ($view.Level) { 'IDLE' { $C.Green } 'RUNNING' { $C.Yellow } 'ACTIVE' { $C.Yellow } 'ATTENTION' { $C.Red } default { $C.Gray } }
   $deployBox.Text = $view.Text
+  $scrollY = -$deployProgressHost.AutoScrollPosition.Y
+  $deployProgressHost.SuspendLayout()
+  try {
+    while ($deployProgressHost.Controls.Count) { $deployProgressHost.Controls[0].Dispose() }
+    $grid = New-Grid @(210)
+    $grid.Name = 'DeploymentProgressRows'
+    $grid.ColumnCount = 4; $grid.ColumnStyles.Clear()
+    foreach ($width in @(210, 0, 82, 280)) {
+      $style = 'Absolute'; if ($width -eq 0) { $style = 'Percent'; $width = 100 }
+      [void]$grid.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle($style, $width)))
+    }
+    $rowIndex = 0
+    foreach ($row in @((Get-RsmProperty $view 'ProgressRows') | Where-Object { $_ })) {
+      $name = New-Label $row.Label $fontUi $C.Text
+      $name.AutoSize = $false; $name.Dock = 'Fill'; $name.AutoEllipsis = $true
+      $bar = New-Object System.Windows.Forms.ProgressBar
+      $bar.Name = 'Progress-' + $row.Id; $bar.AccessibleName = $row.Label
+      $bar.Dock = 'Fill'; $bar.Margin = New-Object System.Windows.Forms.Padding(4, 12, 4, 12)
+      $bar.Minimum = 0; $bar.Maximum = 100; $bar.Style = 'Continuous'
+      $number = '無法估算'; $bar.Enabled = $false
+      if ($null -ne $row.Percent) { $bar.Value = [int]$row.Percent; $number = '{0}%' -f $row.Percent; $bar.Enabled = $true }
+      $bar.AccessibleDescription = $number + '；' + $row.Detail
+      $valueLabel = New-Label $number $fontBold $C.Text
+      $detailLabel = New-Label $row.Detail $fontUi $C.Muted
+      $detailLabel.AutoSize = $false; $detailLabel.Dock = 'Fill'
+      [void]$grid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 52)))
+      $grid.Controls.Add($name, 0, $rowIndex); $grid.Controls.Add($bar, 1, $rowIndex)
+      $grid.Controls.Add($valueLabel, 2, $rowIndex); $grid.Controls.Add($detailLabel, 3, $rowIndex)
+      $rowIndex++
+    }
+    $grid.RowCount = $rowIndex
+    $deployProgressHost.Controls.Add($grid)
+  } finally { $deployProgressHost.ResumeLayout() }
+  $deployProgressHost.AutoScrollPosition = New-Object System.Drawing.Point(0, $scrollY)
+}
+
+function Update-DeploymentProgressFreshness {
+  $observed = Get-RsmProperty $script:DeploymentView 'ProgressObservedAt'
+  if (-not $observed) { return }
+  $at = [datetimeoffset]::MinValue
+  if (-not [datetimeoffset]::TryParse([string]$observed, [ref]$at) -or ([datetimeoffset]::UtcNow - $at).TotalSeconds -ge 30 -or $at -gt [datetimeoffset]::UtcNow) {
+    Show-Deployment ([pscustomobject]@{ Level = 'UNKNOWN'; Headline = '資料已過期，等待更新'; Text = $deployBox.Text; ProgressRows = @(Get-RsmDeploymentProgress $null) })
+  }
 }
 
 function Show-Backup($view) {
@@ -577,6 +626,7 @@ $timer.Add_Tick({
       else { Show-Deployment ([pscustomobject]@{ Level = 'UNKNOWN'; Headline = 'UNKNOWN：背景讀取沒有回傳資料'; Text = '背景讀取沒有回傳資料，畫面不推測部署狀態。' }) }
     }
     if ($tabs.SelectedTab -eq $tabDeploy) {
+      Update-DeploymentProgressFreshness
       $script:DeployTick++
       if ($script:DeployTick -ge 60) { $script:DeployTick = 0; Start-DeployRefresh }
     }

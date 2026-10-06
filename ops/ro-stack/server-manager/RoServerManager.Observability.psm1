@@ -189,11 +189,60 @@ function Get-RsmDeploymentMonitor {
   return [pscustomobject]@{ Ok = $true; Data = $data; Error = $null; ObservedAt = (Get-Date) }
 }
 
+function Get-RsmDeploymentProgress {
+  param([object]$Data, [datetimeoffset]$Now = [datetimeoffset]::UtcNow)
+  $rows = New-Object 'System.Collections.Generic.List[object]'
+  $names = [ordered]@{ admission = '來源准入'; seal = '封存'; apply = '套用'; health = '健康檢查'; acceptance = '驗收'; finalize = '結案' }
+  $at = [datetimeoffset]::MinValue
+  $fresh = [datetimeoffset]::TryParse([string](Get-RsmProperty $Data 'observed_at'), [ref]$at) -and ($Now - $at).TotalSeconds -ge 0 -and ($Now - $at).TotalSeconds -lt 30
+  $t = Get-RsmProperty $Data 'transaction'
+  $phases = @((Get-RsmProperty $Data 'phases') | Where-Object { $_ })
+  $errors = @((Get-RsmProperty $Data 'errors') | Where-Object { $_ })
+  $valid = $fresh -and $errors.Count -eq 0 -and (Get-RsmProperty $t 'id') -and (Get-RsmProperty $t 'status') -notin @('', 'UNKNOWN') -and $phases.Count -eq $names.Count
+  $completed = 0
+  foreach ($id in $names.Keys) {
+    $matches = @($phases | Where-Object { (Get-RsmProperty $_ 'id') -ceq $id })
+    if ($matches.Count -ne 1 -or (Get-RsmProperty $matches[0] 'status') -notin @('HASH_BOUND_COMPLETE', 'RECEIPT_BOUND_COMPLETE', 'NOT_PROVEN')) { $valid = $false; continue }
+    if ($matches[0].status -in @('HASH_BOUND_COMPLETE', 'RECEIPT_BOUND_COMPLETE')) { $completed++ }
+  }
+  $last = Get-RsmProperty $Data 'last_successful_product'
+  $closed = (Get-RsmProperty $t 'status') -ceq 'FINALIZED' -and (Get-RsmProperty $last 'id') -ceq (Get-RsmProperty $t 'id') -and (Get-RsmProperty $last 'verified') -ceq $true -and (Get-RsmProperty $Data 'product_success') -ceq $true -and (Get-RsmProperty $t 'terminal_prefix') -eq 7 -and -not (Get-RsmProperty $t 'lease_present') -and -not (Get-RsmProperty $t 'pending_present')
+  if ($completed -eq $names.Count -and -not $closed) { $valid = $false }
+  $percent = $null; $detail = '資料不足，無法確認'
+  if (-not $fresh) { $detail = '資料過期或觀察時間無效' }
+  if ($valid) {
+    $percent = [int][Math]::Floor(100 * $completed / $names.Count)
+    $detail = '{0}/{1} 個階段有完成證據；{2}' -f $completed, $names.Count, (Get-RsmProperty $t 'status')
+    if (Get-RsmProperty $t 'recovery_required') { $detail += '；需處理復原' }
+  }
+  $rows.Add([pscustomobject]@{ Id = 'transaction'; Label = ('部署交易 {0}' -f (Get-RsmProperty $t 'id')); Percent = $percent; Detail = $detail })
+  foreach ($id in $names.Keys) {
+    $value = $null; $text = $detail
+    if ($valid) {
+      $p = $phases | Where-Object { $_.id -ceq $id } | Select-Object -First 1
+      $value = 0; $text = '尚無完成證據'
+      if ($p.status -in @('HASH_BOUND_COMPLETE', 'RECEIPT_BOUND_COMPLETE')) { $value = 100; $text = '完成證據已核實' }
+    }
+    $rows.Add([pscustomobject]@{ Id = $id; Label = $names[$id]; Percent = $value; Detail = $text })
+  }
+  foreach ($r in @((Get-RsmProperty $Data 'runners') | Where-Object { $_ })) {
+    $value = $null; $text = [string](Get-RsmProperty $r 'status')
+    if (-not $fresh) { $text = '資料過期，待重新讀取' }
+    elseif ($text -ceq 'EXITED' -and (Get-RsmProperty $r 'exit_code') -ceq 0) { $value = 100; $text = '工作已結束；產品部署結果另見交易' }
+    elseif ($text -ceq 'RUNNING') { $text = '執行中；未提供步驟總數' }
+    elseif ($text -ceq 'EXITED') { $text = '失敗；結束碼 ' + (Get-RsmProperty $r 'exit_code') }
+    elseif ($text -ceq 'INTERRUPTED') { $text = '已中斷' }
+    else { $text = '狀態未知；' + (Get-RsmProperty $r 'error_code') }
+    $rows.Add([pscustomobject]@{ Id = ('runner-' + (Get-RsmProperty $r 'run_id')); Label = ('背景工作 ' + (Get-RsmProperty $r 'run_id')); Percent = $value; Detail = $text })
+  }
+  return $rows.ToArray()
+}
+
 function ConvertTo-RsmDeploymentView {
   param([Parameter(Mandatory = $true)][object]$Result)
   $nl = [Environment]::NewLine
   if (-not $Result.Ok) {
-    return [pscustomobject]@{ Level = 'UNKNOWN'; Headline = 'UNKNOWN：無法讀取部署狀態'; Running = 0
+    return [pscustomobject]@{ Level = 'UNKNOWN'; Headline = 'UNKNOWN：無法讀取部署狀態'; Running = 0; ProgressRows = @(Get-RsmDeploymentProgress $null)
       Text = ('讀取失敗：{0}{1}畫面不推測部署狀態，也不影響部署 runner。' -f $Result.Error, $nl) }
   }
   $d = $Result.Data
@@ -257,7 +306,7 @@ function ConvertTo-RsmDeploymentView {
     $pathText = '—'; if ($a.path) { $pathText = $a.path }
     [void]$sb.AppendLine(('  {0,-16} {1}  {2}  {3}' -f $prop.Name, $present, (& $short $a.sha256), $pathText))
   }
-  return [pscustomobject]@{ Level = $level; Headline = $head; Running = $running; Text = $sb.ToString() }
+  return [pscustomobject]@{ Level = $level; Headline = $head; Running = $running; Text = $sb.ToString(); ProgressRows = @(Get-RsmDeploymentProgress $d); ProgressObservedAt = $d.observed_at }
 }
 
 # ---- Backup presentation seam. G31 runner/status contract is pending. ----
