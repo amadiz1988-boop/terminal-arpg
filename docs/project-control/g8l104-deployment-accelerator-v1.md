@@ -195,3 +195,50 @@ CANONICAL_REFS_MOVED = NO
 可重用：d4a4291c 的缺檔與 SHA 文字檢查；04a94d77、9d253c71、329b724b、ed6585bd 作 reference。
 禁重複：不把 TWO_MANIFEST_VARIANTS 當成兩份 bound release；不重做已有歷史修正；不部署、不 adopt 本分支。
 Session runner 689fd53ef0377309fe5f82776c362dcfe6fc801f 只拿掉四個 PowerShell 子程序繼承的 PSModulePath，不屬於這份提前攔截。
+
+## 2026-10-06 目前工作窗接手：兩份發布封存與讀回
+
+使用者直接指示「在這個工作窗接手實作」。SOURCE_OWNER_WINDOW =
+01a10f2b-a120-7dc1-93a6-24b535fe3ec6。原104工作窗
+01a0f2d0-b064-7d80-84af-652b5745893f 最後回合因 HTTP 402 停止。
+這次接手限於104來源工作；沒有接手 G108 Production owner、lease 或執行權。
+正式 Baton runtime 未啟用，本紀錄不宣稱產生 CAS、epoch 或 PC ACK。
+
+CURRENT_PHASE = BOUND_MATERIALIZATION_READBACK_SOURCE_RETURN。
+LAST_CONFIRMED_GOOD = f067e2600392e44cfbd12ece7e5703f9d808224f 的兩份獨立發布預檢。
+沿用原分支 codex/g104-flat-predecessor-history-v1-20261005 與未完成測試，
+保留原 WIP patch/hash。未複製 runtime、未把 G108 後續修正整支移入。
+
+範圍卡：以同一既有 sealKrmBundle / verifyBundle 封存並讀回兩份不同發布，
+核對各自契約、拒絕錯綁、清理失敗 fixture。問題等級為正確；最小解為既有測試
+及本文件，沒有新增框架或部署權限。原預估2至4檔、150至250行內。
+
+首次執行繼承的 WIP 得到1 PASS / 1 FAIL：KRM_SQL_SUPERSET_INVALID。
+前代 fixture 的 SQL row 缺少 constructor 會保存的 source 欄位。
+處置 FIX_MINIMAL：僅在 terminalReadback fixture 補足 sql/<index>.sql，
+保留正式 verifier 與歷史 fixture。未證明 runtime 缺陷，runtime 沒有修改。
+
+已完成的直接驗證：
+
+- A/B 各自封存一次；owner、Web/Native/assets identity 與 producer hashes 對應自己的 binding。
+- 使用原 binding 讀回，另不提供 binding 直接由 sealed producer files 還原契約並讀回。
+- A/B 交叉 binding 在封存前拒絕，reader calls 為空且 output 不存在；封存後錯綁同樣拒絕。
+- isolated baseline bytes 不變、lease 不存在；這些只證明隔離 fixture 行為。
+- 在 constructor 已建立部分輸出後注入缺檔，bundle.json 未產生；finally 清除自己的整個 temp base。
+  fixture 建立時即註冊 after cleanup，涵蓋 setup 失敗。沒有新增失敗交易自動刪除行為。
+
+測試層為 SOURCE / OFFLINE COMPONENT；protected readers 是既有 testAdapters，
+沒有啟動 Native、SQL、服務或 Browser，也沒有執行正式 admission/apply/rollback。
+兩份發布的封存讀回通過不等於兩次實際部署通過。無 Test Acceleration。
+容量 guard PASS，64 MiB 為保守預估峰值，實際峰值與部署加速幅度未量測。
+
+EVIDENCE_ROOT = C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/
+保留 storage-plan.json / storage-result.json、inherited-wip.patch / inherited-hashes.json、
+baseline-tests.log、affected-tests.log、regression-tests.log、final-report.md 及 checkpoint.json。
+本批只補直接受影響測試，先前 readiness、完整KRM suite與歷史發布證據沿用。
+DEPLOYMENT_USE = NOT_RESTORED；CANONICAL_ADOPTION = NOT_RUN；PRODUCTION_TOUCHED = NO。
+SOURCE_MILESTONE = COMPLETE；PROJECT_CONTROL_ACK = PENDING；OVERALL_TOOL_DONE = NO。
+
+後續來源工作依本次人類方向收斂：引用 G108 已接受修正，區分已可沿用與仍綁單批的
+實際缺口；以 UI/assets、Web、Native、DB 相依決定發布路徑；沿用有效證據，最後
+再處理獨立準備工作分窗與整合。每批只解決具名缺口，不自動擴成全套review。
