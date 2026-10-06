@@ -18,7 +18,8 @@
     "RECONCILE",
     "RUNTIME_HEALTH",
     "ASSET_RENDER",
-    "DATA_INDEX"
+    "DATA_INDEX",
+    "DEPLOYMENT"
   ],
   "tools": [
     {
@@ -481,6 +482,47 @@
       "gapIds": [
         "GAP-G8L93-REGISTRATION-MULTISTATEMENT"
       ]
+    },
+    {
+      "id": "g8l104-deployment-accelerator",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g108-current-baseline-seal-repair-20261005/ops/ro-stack/krm-release-executor.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Deterministic hash-bound deploy plan and stale-base guard",
+        "Materialization and dependency-bound validation reuse",
+        "Shared stale-lock recovery and immutable terminal resume",
+        "Read-only live collector and Admin deployment monitor",
+        "Browser Doctor and hidden session-independent one-shot runner",
+        "Versioned flat hash predecessor objects with complete ordered logical aliases and offline recovery; retained v1 reader"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs ops/ro-stack/tests/test-krm-rollover.mjs ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1",
+      "limits": "Source/isolated fixtures; live collector is read-only; only harmless source certification before paired canonical ACK; no product mutation or second journal; tooling root C:/Users/Administrator/.codex/worktrees/g108-current-baseline-seal-repair-20261005 at branch codex/g108-terminal-native-adopt-20261006 (KRM tooling is absent from this checkout)",
+      "gapIds": [
+        "GAP-G8L104-ACCELERATOR-CERTIFICATION"
+      ]
+    },
+    {
+      "id": "krm-hub-package-admission",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g108-current-baseline-seal-repair-20261005/ops/ro-stack/krm-rollover-admission.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact legacy three-service and G106 fourth G8L_HubCardSynth Hub identity",
+        "Hash-bound Hub package and exact NPC allowlist planning with existing KRM validator",
+        "Exact ordered G108 fifth G8L_HubJobChange / JOB_CHANGE / display identity, retaining accepted legacy three/four"
+      ],
+      "command": "node --test --test-name-pattern=\"G106|G108\" ops/ro-stack/tests/test-krm-hub-package.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-hub-package.mjs",
+      "limits": "Source/isolated temporary Hub fixtures only; no Production release admission, prepare, lease, runtime mutation or second executor; tooling root C:/Users/Administrator/.codex/worktrees/g108-current-baseline-seal-repair-20261005 at branch codex/g108-terminal-native-adopt-20261006 (KRM tooling is absent from this checkout)",
+      "gapIds": [
+        "GAP-G8L106-KRM-HUB-CARD-SYNTH"
+      ]
     }
   ],
   "gaps": [
@@ -745,6 +787,32 @@
       ],
       "requiredTool": "Native combat outlet writes (COMBAT_HIT / MONSTER_KILL / LOOT_ACQUIRED) are absent in Production for every character while Native logs AUTO_FARM_HIT / AUTO_FARM_KILL / LOOT_PICKED.",
       "closedBy": []
+    },
+    {
+      "id": "GAP-G8L104-ACCELERATOR-CERTIFICATION",
+      "status": "CLOSED",
+      "owner": "G8L-104",
+      "capability": "Evidence-bound planning, failure replay, detached runner and read-only supervisor",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend existing canonical KRM executor and reuse established Windows primitives",
+      "closedBy": [
+        "g8l104-deployment-accelerator"
+      ]
+    },
+    {
+      "id": "GAP-G8L106-KRM-HUB-CARD-SYNTH",
+      "status": "CLOSED",
+      "owner": "G8L-104",
+      "capability": "Bounded G106 Hub CardSynth identity and NPC allowlist compatibility",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend existing hubPackage/inspectHubPackageTargets and direct fixture; preserve Merchant/Refine/Storage, no generic NPC admission",
+      "closedBy": [
+        "krm-hub-package-admission"
+      ]
     }
   ]
 }
