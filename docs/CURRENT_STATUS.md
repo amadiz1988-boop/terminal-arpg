@@ -1,3 +1,11 @@
+## 2026-10-06 G104 通用部署方向與失敗成本量測
+
+- 使用者再次明示以專案通用部署、最快且穩定的必要路徑為目的。固定順序與驗收界線已寫入 `docs/project-control/g8l104-deployment-accelerator-v1.md` 頂部；沿用目前基線、直接相依及有效結果，先消除工作再談平行化。
+- FIRST_BROKEN_TRANSITION：既有 profiler 的 immutable read/hash/parse 失敗在寫入 row 前離開，五次嘗試只記錄兩次成功。同步／非同步最小重現均成立。FIX_MINIMAL：finally 記錄每次嘗試及 PASS/FAIL，保留錯誤 identity、不快取失敗，每次重用仍驗 bytes。
+- 既有 report 新增操作耗時排名、呼叫／失敗／重用次數、失敗耗時及已驗 bytes；observation elapsed 與 inclusive 呼叫成本分列，不能當完整部署總時間。直接測試驗錯誤不被吞掉、失敗重試、bytes drift 拒絕、回傳 clone 與巢狀計時標示。
+- NO_FIX：跨程序驗證快取、第二套排程／部署引擎、額外封存與全量歷史重跑；此輪不需要這些機制。完整真實耗時、部署加速幅度、管理介面進度條驗收仍未取得。
+- 直接及既有相容回歸共 6 PASS / 0 FAIL；`git diff --check` PASS。SOURCE_ONLY；Production 未變更。本輪純記憶體測試，不啟動 runtime，不建立大量 fixture 副本。現有 W2 兩份 dirty tests 保留。
+
 ## 2026-10-06 G104 accepted-baseline closure source candidate
 
 - Priority corrected to the measured dominant cost: G108 117,959 historical refs; one successful full verify 1,264,057 ms. The separate 350,890 ms candidate ended in JSON parsing failure and is not a speedup measurement. G108's operation summary reports roughly 57–74 minutes before handoff; per-phase attribution remains incomplete.

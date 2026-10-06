@@ -190,14 +190,33 @@ export function profileValidation({phaseEvidence=false}={}){const rows=[],memo=n
     catch(error){emit(stage,'ERROR');throw error;}},
   async phase(stage,fn){emit(stage,'ENTER');try {const value=await fn();emit(stage,'COMPLETE');return value;}
     catch(error){emit(stage,'ERROR');throw error;}},
-  measureSync(operation,fn){const start=performance.now();try{return fn();}finally{rows.push({operation,elapsed_ms:performance.now()-start,reused:false});}},
-  immutableSync(reference,operation,readBytes,fn){const start=performance.now(),bytes=readBytes();check(bytesHash(bytes)===reference.sha256.toUpperCase(),'PROFILE_IMMUTABLE_BYTES_CHANGED');
-    const key=operation+':'+reference.sha256.toUpperCase(),reused=memo.has(key),value=reused?structuredClone(memo.get(key)):fn(bytes);
-    if(!reused)memo.set(key,structuredClone(value));rows.push({operation,elapsed_ms:performance.now()-start,reused,bytes_verified:bytes.length});return value;},
-  async measure(operation,fn){const start=performance.now();try{return await fn();}finally{rows.push({operation,elapsed_ms:performance.now()-start,reused:false});}},
-  async immutable(reference,operation,readBytes,fn){const start=performance.now(),bytes=await readBytes();check(bytesHash(bytes)===reference.sha256.toUpperCase(),'PROFILE_IMMUTABLE_BYTES_CHANGED');
-    const key=operation+':'+reference.sha256.toUpperCase(),reused=memo.has(key);let value;
-    if(reused)value=structuredClone(memo.get(key));else{value=await fn(bytes);memo.set(key,structuredClone(value));}
-    rows.push({operation,elapsed_ms:performance.now()-start,reused,bytes_verified:bytes.length});return value;},
-  report(){return {schema_version:'krm-validation-profile-v1',scope:'MEASURED_CALLS_ONLY',rows,production_speedup:'NOT_MEASURED'};}
+  measureSync(operation,fn){const start=performance.now();let status='FAIL';
+    try{const value=fn();status='PASS';return value;}
+    finally{rows.push({operation,elapsed_ms:performance.now()-start,reused:false,status});}},
+  immutableSync(reference,operation,readBytes,fn){const start=performance.now();let status='FAIL',reused=false,bytesVerified=0;
+    try{const bytes=readBytes();check(bytesHash(bytes)===reference.sha256.toUpperCase(),'PROFILE_IMMUTABLE_BYTES_CHANGED');
+      bytesVerified=bytes.length;const key=operation+':'+reference.sha256.toUpperCase();reused=memo.has(key);
+      const value=reused?structuredClone(memo.get(key)):fn(bytes);
+      if(!reused)memo.set(key,structuredClone(value));status='PASS';return value;
+    }finally{rows.push({operation,elapsed_ms:performance.now()-start,reused,status,bytes_verified:bytesVerified});}},
+  async measure(operation,fn){const start=performance.now();let status='FAIL';
+    try{const value=await fn();status='PASS';return value;}
+    finally{rows.push({operation,elapsed_ms:performance.now()-start,reused:false,status});}},
+  async immutable(reference,operation,readBytes,fn){const start=performance.now();let status='FAIL',reused=false,bytesVerified=0;
+    try{const bytes=await readBytes();check(bytesHash(bytes)===reference.sha256.toUpperCase(),'PROFILE_IMMUTABLE_BYTES_CHANGED');
+      bytesVerified=bytes.length;const key=operation+':'+reference.sha256.toUpperCase();reused=memo.has(key);let value;
+      if(reused)value=structuredClone(memo.get(key));else{value=await fn(bytes);memo.set(key,structuredClone(value));}
+      status='PASS';return value;
+    }finally{rows.push({operation,elapsed_ms:performance.now()-start,reused,status,bytes_verified:bytesVerified});}},
+  report(){const groups=new Map();
+    for(const row of rows){let group=groups.get(row.operation);
+      if(!group){group={operation:row.operation,calls:0,failed_calls:0,reused_calls:0,elapsed_ms:0,failed_elapsed_ms:0,bytes_verified:0};groups.set(row.operation,group);}
+      group.calls++;group.elapsed_ms+=row.elapsed_ms;group.bytes_verified+=row.bytes_verified||0;
+      if(row.status==='FAIL'){group.failed_calls++;group.failed_elapsed_ms+=row.elapsed_ms;}
+      if(row.reused)group.reused_calls++;
+    }
+    return {schema_version:'krm-validation-profile-v1',scope:'MEASURED_CALLS_ONLY',rows:structuredClone(rows),
+      observation_elapsed_ms:performance.now()-started,
+      summary_scope:'INCLUSIVE_CALL_TIME_NOT_DEPLOYMENT_TOTAL',
+      summary:[...groups.values()].sort((a,b)=>b.elapsed_ms-a.elapsed_ms),production_speedup:'NOT_MEASURED'};}
 };}
