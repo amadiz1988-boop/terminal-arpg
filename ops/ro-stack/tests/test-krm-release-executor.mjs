@@ -487,6 +487,87 @@ test('G108 exact overnight deferral requires actual technical browser and screen
 });
 
 import {G111_VISUAL_FOLLOWUP} from '../krm-executor-contract.mjs';
+import {G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding} from '../krm-executor-contract.mjs';
+import {G111B_CLOSURE_CONTINUATION,validateG111AssetsContinuationAuthority,assertG111BClosureAction,REPOSITORY} from '../krm-v2-authority.mjs';
+test('G111B executor continuation preserves sealed producer and only permits closure actions',()=>{
+  const p=G111B_CLOSURE_CONTINUATION;
+  const d={release_id:p.transaction_id,owner_task_id:p.owner,digest:p.release_digest,
+    cutover:{executor_exact_sha:p.producer,bundle_sha256:p.bundle_sha256},executor:{sha256:p.producer_fingerprint}};
+  const continuation={schema_version:'g111b-technical-closure-continuation-v1',original:p,executor_sha:'a'.repeat(40),fingerprint:'B'.repeat(64)};
+  const authority={tooling_sha:continuation.executor_sha,release_admissions:{[p.transaction_id]:{executor_continuation:continuation}}};
+  const facts={head:continuation.executor_sha,remote_tooling_sha:continuation.executor_sha,clean:true,repository:REPOSITORY,fingerprint:continuation.fingerprint};
+  assert.deepEqual(validateG111AssetsContinuationAuthority(d,authority,facts),continuation);
+  for(const change of [x=>x.d.release_id='other',x=>x.d.owner_task_id='other',x=>x.d.digest='0'.repeat(64),
+    x=>x.d.cutover.bundle_sha256='0'.repeat(64),x=>x.d.cutover.executor_exact_sha='f'.repeat(40),
+    x=>x.d.executor.sha256='0'.repeat(64),x=>x.facts.clean=false,x=>x.facts.fingerprint='0'.repeat(64),
+    x=>x.facts.remote_tooling_sha='f'.repeat(40),x=>x.authority.tooling_sha='f'.repeat(40)]){
+    const x=structuredClone({d,authority,facts});change(x);assert.throws(()=>validateG111AssetsContinuationAuthority(x.d,x.authority,x.facts));
+  }
+  const identity={g111b_technical_closure:continuation};
+  for(const action of ['health','acceptance','finalize'])assertG111BClosureAction(identity,action);
+  for(const action of ['apply','resume','rollover','abort','recover-runtime','recover-web','mutation-entry'])
+    assert.throws(()=>assertG111BClosureAction(identity,action),/CLOSURE_ONLY/);
+});
+test('G111B exact technical closure preserves partial gameplay and human truth',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g111b-closure-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const d=G111B_TECHNICAL_CLOSURE,K={web:{accepted_source_sha:d.release.web_sha},native:{accepted_source_sha:d.release.native_sha},assets:{git_sha:d.release.asset_sha}};
+  const make=()=>{
+    const fact=data=>({data,sha256:krmDigest(JSON.stringify(data))});
+    const bound={transaction_id:d.transaction_id,release:d.release};
+    fs.writeFileSync(at(dir,'desktop.jpg'),'isolated desktop fixture');fs.writeFileSync(at(dir,'mobile.jpg'),'isolated mobile fixture');
+    const values={functional:{...bound,pass:false,status:'GAMEPLAY_OPEN',
+      unresolved:[[150069,'FAIL','SUPPLY_REQUIRED'],[150075,'BLOCKED','HP1'],[150105,'OPEN','SUSTAINED_COMBAT_RECOVERY_UNVERIFIED']].map(([character_id,status,reason])=>
+        ({character_id,status,reason,evidence:fact({character_id,status,reason,isolated:true})})),
+      followup:{owner:'G8L-108',workline:'G112',evidence:fact({scope:'supply policy and recovery',isolated:true})}},
+      browser:{...bound,pass:true,scope:'MAP_LIST_TELEPORT_COOLDOWN_UI',mode:'TEST_PLAYER_REAL_APP',horizontal_overflow:false,
+        desktop:{pass:true,width:1440,height:1000,screenshot:reference(dir,at(dir,'desktop.jpg'))},
+        mobile:{pass:true,width:390,height:844,screenshot:reference(dir,at(dir,'mobile.jpg'))}},
+      user_visual:{...bound,pass:false,observed:false,status:'FRESH_HUMAN_NOT_OBSERVED',
+        history:{observed:true,pass:false,transaction_id:G111_VISUAL_FOLLOWUP.transaction_id,user_words:G111_VISUAL_FOLLOWUP.user_report}},
+      health:{...bound,pass:true,record:{exit:0,phase:'health',result:{result:'HEALTH_PASS'}}}};
+    const a={schema_version:'krm-acceptance-v1',...structuredClone(d),authorization:structuredClone(d),gates:{}};
+    return {a,values};
+  };
+  const save=x=>{for(const [key,value]of Object.entries(x.values)){
+    atomic(at(dir,key+'.json'),value);x.a.gates[key]={pass:value.pass,evidence:reference(dir,at(dir,key+'.json'))};
+  }return x;};
+  const good=save(make()),result=verifyAcceptanceGates(good.a,dir,K);
+  assert.equal(result.technical_pass,true);assert.equal(result.pass,false);assert.equal(result.product_pass,false);
+  assert.equal(result.disposition,'PARTIAL_UI_PASS_GAMEPLAY_OPEN');assert.equal(result.functional.pass,false);
+  assert.equal(result.user_visual.observed,false);assert.equal(result.user_visual.pass,false);assert.equal(result.user_visual.history.pass,false);
+  assert.equal(result.functional.unresolved.length,3);assert.equal(result.functional.followup.owner,'G8L-108');
+  assertG111BClosureBinding(good.a,d);
+  const edits=[x=>x.a.transaction_id='other',x=>x.a.fencing_generation=20,x=>x.a.owner_task_id='other',x=>x.a.lease_id='other',
+    x=>x.a.release.web_sha='f'.repeat(40),x=>x.a.release_digest='F'.repeat(64),x=>x.a.bundle_sha256='0'.repeat(64),
+    x=>delete x.a.authorization,x=>x.a.disposition='PRODUCT_PASS',x=>x.values.functional.pass=true,
+    x=>x.values.functional.status='PASS',x=>x.values.functional.unresolved.pop(),x=>x.values.functional.followup.owner='other',
+    x=>x.values.functional.unresolved[0].evidence.data.status='PASS',x=>delete x.values.functional.followup.evidence,
+    x=>x.values.user_visual.pass=true,x=>x.values.user_visual.observed=true,x=>x.values.user_visual.history.pass=true,
+    x=>delete x.values.user_visual.history,x=>x.values.browser.scope='FULL_PLAYER_E2E',x=>x.values.browser.pass=false,
+    x=>x.values.browser.mobile.width=400,x=>x.values.browser.horizontal_overflow=true,x=>x.values.browser.mode='ISOLATED',
+    x=>delete x.values.health,x=>x.values.health.pass=false,x=>x.values.health.record.exit=1,
+    x=>x.values.health.record.result.result='FAIL',x=>x.values.health.transaction_id='other'];
+  for(const edit of edits){const x=make();edit(x);save(x);assert.throws(()=>verifyAcceptanceGates(x.a,dir,K));}
+  for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest']){
+    const live={...d,[key]:key==='fencing_generation'?20:'wrong'};
+    assert.throws(()=>assertG111BClosureBinding(good.a,live),/LIVE_BINDING/);
+  }
+  const missing=save(make());fs.unlinkSync(at(dir,'mobile.jpg'));assert.throws(()=>verifyAcceptanceGates(missing.a,dir,K));
+  const tampered=save(make());fs.appendFileSync(at(dir,'desktop.jpg'),'changed');assert.throws(()=>verifyAcceptanceGates(tampered.a,dir,K));
+});
+test('G111B shared finalize guards still reject live health, stage and content drift',async t=>{
+  for(const failure of ['health','stage','bytes']){
+    const f=fixture();t.after(()=>fs.rmSync(f.base,{recursive:true,force:true}));
+    await run(f);const acceptance=f.acceptance();
+    if(failure==='health')f.runtime.counts.map=0;
+    if(failure==='stage'){const file=at(tx(f),'journal.json'),j=read(file);delete j.stages.web;atomic(file,j);}
+    if(failure==='bytes')fs.appendFileSync(at(f.root,'ops/ro-stack/dashboard/app.js'),'drift');
+    await assert.rejects(run(f,'finalize',acceptance));
+    assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),true);
+    assert.equal(fs.existsSync(at(tx(f),'final-receipt.json')),false);
+  }
+});
 test('G111 visual follow-up records the human FAIL and only closes with technical PASS',t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g111-visual-followup-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const d=G111_VISUAL_FOLLOWUP,K={web:{accepted_source_sha:d.release.web_sha},native:{accepted_source_sha:d.release.native_sha},assets:{git_sha:d.release.asset_sha}};

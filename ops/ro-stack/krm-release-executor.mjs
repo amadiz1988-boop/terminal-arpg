@@ -10,7 +10,7 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
@@ -31,7 +31,7 @@ import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108St
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 
-import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority} from './krm-v2-authority.mjs';
+import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
 const historicalKrm=KRM;
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -1020,7 +1020,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     const tx=transactionPath(root,transactionId),vf=at(tx,'release-data.json');
     check(releaseFile||exists(vf),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     v2ReleaseData=releaseFile?loadRelease(releaseFile,releaseSha256):validateCutover(read(vf));
-    if(!testMode)canonicalLiveAuthority(v2ReleaseData);
+    if(!testMode)assertG111BClosureAction(canonicalLiveAuthority(v2ReleaseData),action);
     check(v2ReleaseData.release_id===transactionId&&v2ReleaseData.owner_task_id===owner,'V2_RELEASE_OWNER');
     const bf=bundleFile||at(tx,'bundle/bundle.json'),bh=bundleSha256||hash(bf);
     const opened=verifyBundle(bf,bh,root,testMode);KRM=opened.contract||historicalKrm;
@@ -1239,6 +1239,10 @@ function acceptance(ctx,file,sha256) {
   // The G111 follow-up disposition is valid only under the live fence it was granted for.
   if(a.gates?.user_visual?.pass===false&&a.transaction_id===G111_VISUAL_FOLLOWUP.transaction_id)
     check(ctx.lease.fencing_generation===G111_VISUAL_FOLLOWUP.fencing_generation,'KRM_G111_VISUAL_FOLLOWUP_FENCE');
+  if(a.transaction_id===G111B_TECHNICAL_CLOSURE.transaction_id)
+    assertG111BClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,
+      lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,
+      release_digest:ctx.v2ReleaseData?.digest});
   verifyAcceptanceGates(a,path.dirname(file),KRM);
   return a;
 }
@@ -1259,7 +1263,8 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       if(key==='browser'&&copied.gates.user_visual.pass===false){
         const browser=verifyReference(path.dirname(acceptanceFile),ref);
         for(const viewport of ['desktop','mobile']){
-          const screenshot=browser[viewport].screenshot,target=at(ctx.txRoot,'acceptance/'+viewport+'.png');
+          const screenshot=browser[viewport].screenshot,target=at(ctx.txRoot,'acceptance/'+viewport+
+            (accepted.transaction_id===G111B_TECHNICAL_CLOSURE.transaction_id?'.jpg':'.png'));
           copyVerified(at(path.dirname(at(path.dirname(acceptanceFile),ref.path)),screenshot.path),target,screenshot.sha256);
           browser[viewport].screenshot=reference(path.dirname(dest),target);
         }
@@ -1335,6 +1340,8 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
   save(ctx,{...journal(ctx),status:'FINALIZED',final_receipt:ref});
   writeNew(at(ctx.txRoot,'closed.json'),bind(ctx,{receipt:ref,closed_at:now()}));
   return {result:'FINALIZED',transaction_id:ctx.transactionId,receipt:ref,lease_released:true,
+    ...(receipt.live_acceptance_results?.product_pass===false?{technical_only:true,product_pass:false,
+      disposition:receipt.live_acceptance_results.disposition}:{}),
     terminal_drift:'CLOSED',production_drift:read(at(ctx.root,STATE)).production_drift};
 }
 

@@ -78,9 +78,27 @@ export const G111_ASSETS_CONTINUATION_PATHS=Object.freeze([
   'ops/ro-stack/tests/test-krm-release-executor.mjs',
   'ops/ro-stack/tests/test-krm-g111-assets-continuation.mjs','ops/ro-stack/tests/test-krm-rollover-binary-history.mjs',
 ]);
+export const G111B_CLOSURE_CONTINUATION=Object.freeze({
+  transaction_id:'G111B_WORLD_MAP_FOLLOWUP_20261007_3316c7e3',owner:'G8L-111',
+  producer:'cc7f6f66b9e95b1e9ed1e8505b650e50c0bd5888',
+  producer_fingerprint:'9FE479A007283BBC5454FC6446FB8762898F47C2A8FF17CE33987C6C71D25618',
+  bundle_sha256:'A6A9CA06833050AE69AED8FD916657409E4908BED3AAF47ABDAD3728437488D9',
+  release_digest:'2BA74EED5D46E64D6177EDA82649FF291C62A8B97E7A669D3B7D9C66A305A699',
+  release_sha256:'8227AF5F527883A341BFA8774E5631FCFA9E284B6D7F1BDCC4FA49C2B6B1B2C6',
+  handoff_sha256:'839ADF63D3F7F7CD1D6D01542BAC7DEA51577125684E7D3E6D905D97E790FD01',
+});
+export const G111B_CLOSURE_PATHS=Object.freeze([
+  'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-executor.mjs',
+  'ops/ro-stack/krm-v2-authority.mjs','ops/ro-stack/krm-release-bundle.mjs',
+  'ops/ro-stack/tests/test-krm-release-executor.mjs'
+]);
+export function assertG111BClosureAction(identity,action){
+  requireFact(!identity?.g111b_technical_closure||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
+}
 export function validateG111AssetsContinuationAuthority(d,authority,facts) {
-  const p=G111_ASSETS_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
-  requireFact(a?.schema_version==='g111-assets-executor-continuation-v1'&&same(a.original,p)&&
+  const closure=d.release_id===G111B_CLOSURE_CONTINUATION.transaction_id;
+  const p=closure?G111B_CLOSURE_CONTINUATION:G111_ASSETS_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
+  requireFact(a?.schema_version===(closure?'g111b-technical-closure-continuation-v1':'g111-assets-executor-continuation-v1')&&same(a.original,p)&&
     d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
     d.cutover.executor_exact_sha===p.producer&&d.cutover.bundle_sha256===p.bundle_sha256&&
     d.executor.sha256===p.producer_fingerprint,'G111_CONTINUATION_ORIGINAL');
@@ -92,19 +110,22 @@ export function validateG111AssetsContinuationAuthority(d,authority,facts) {
 }
 // Bundle-open counterpart: only the declared paths may differ from the producer.
 export function verifyG111AssetsContinuationTooling({bundle,bundleHash,root,toolingRoot,executorFiles,hashFile}) {
-  const p=G111_ASSETS_CONTINUATION,dir=path.join(root,'.local/ro-stack/krm-transactions',p.transaction_id);
+  const closure=sameHash(bundleHash,G111B_CLOSURE_CONTINUATION.bundle_sha256);
+  const p=closure?G111B_CLOSURE_CONTINUATION:G111_ASSETS_CONTINUATION,
+    paths=closure?G111B_CLOSURE_PATHS:G111_ASSETS_CONTINUATION_PATHS,
+    dir=path.join(root,'.local/ro-stack/krm-transactions',p.transaction_id);
   requireFact(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&
     bundle.owner_task_id===p.owner,'G111_CONTINUATION_BUNDLE');
   const bytes=fs.readFileSync(path.join(dir,'release-data.json'));
   requireFact(bytesHash(bytes)===p.release_sha256&&
     bytesHash(fs.readFileSync(path.join(dir,'handoff.intent.json')))===p.handoff_sha256,'G111_CONTINUATION_HANDOFF');
   const identity=canonicalLiveAuthority(JSON.parse(bytes));
-  requireFact(identity.g111_assets_continuation,'G111_CONTINUATION_AUTHORITY_REQUIRED');
+  requireFact(closure?identity.g111b_technical_closure:identity.g111_assets_continuation,'G111_CONTINUATION_AUTHORITY_REQUIRED');
   const changed=git('diff','--name-only',p.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
   requireFact(path.resolve(toolingRoot)===path.resolve(TOOL_ROOT)&&
-    same(changed,[...G111_ASSETS_CONTINUATION_PATHS].sort()),'G111_CONTINUATION_SOURCE_SCOPE');
+    same(changed,[...paths].sort()),'G111_CONTINUATION_SOURCE_SCOPE');
   requireFact(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
-    r.path===executorFiles[i]&&(G111_ASSETS_CONTINUATION_PATHS.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
+    r.path===executorFiles[i]&&(paths.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
     bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
     bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),
     'G111_CONTINUATION_RETAINED_TOOLING');
@@ -157,7 +178,7 @@ export function validateToolingAuthority(d,authority,facts){
   const service=d.release_id===G108_SERVICE_ROLLBACK.transaction_id&&
     authority.release_admissions?.[d.release_id]?.rollback_continuation!==undefined?
     validateG108ServiceRollbackAuthority(d,authority,facts):null;
-  const g111=d.release_id===G111_ASSETS_CONTINUATION.transaction_id&&
+  const g111=[G111_ASSETS_CONTINUATION.transaction_id,G111B_CLOSURE_CONTINUATION.transaction_id].includes(d.release_id)&&
     authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
     validateG111AssetsContinuationAuthority(d,authority,facts):null;
   if(!g108&&!service&&!g111){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
@@ -180,7 +201,8 @@ export function validateToolingAuthority(d,authority,facts){
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
-    ...(service?{service_rollback_continuation:service}: {}),...(g111?{g111_assets_continuation:g111}: {})};
+    ...(service?{service_rollback_continuation:service}: {}),...(g111?{
+      [d.release_id===G111B_CLOSURE_CONTINUATION.transaction_id?'g111b_technical_closure':'g111_assets_continuation']:g111}: {})};
 }
 function gitBytes(...args){
   const r=spawnSync('git',args,{cwd:TOOL_ROOT,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
@@ -252,7 +274,10 @@ export function assertV2TransactionAuthority({root,transactionId,owner,testMode=
   requireFact(fs.existsSync(file),'LEGACY_ENTRY_NOT_DEPLOYABLE');
   const d=validateCutover(JSON.parse(fs.readFileSync(file,'utf8')));
   requireFact(d.release_id===transactionId&&d.owner_task_id===owner,'RELEASE_OWNER');
-  return canonicalLiveAuthority(d);
+  const identity=canonicalLiveAuthority(d);
+  // Recovery and payload entry points cannot borrow a closure-only adoption.
+  assertG111BClosureAction(identity,'mutation-entry');
+  return identity;
 }
 export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
   validateCutover(d);
