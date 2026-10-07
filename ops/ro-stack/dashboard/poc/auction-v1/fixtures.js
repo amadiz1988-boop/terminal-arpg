@@ -18,6 +18,8 @@ window.AUCTION_FIXTURES = (() => {
     Elunium: { id: 985, zh: '鋁', kind: 'ore', stack: true },
     Oridecon_Stone: { id: 756, zh: '神之金屬原石', kind: 'ore', stack: true },
     Elunium_Stone: { id: 757, zh: '鋁原石', kind: 'ore', stack: true },
+    Carnium: { id: 6223, zh: '鈣礦石', kind: 'ore', stack: true },
+    Bradium: { id: 6224, zh: '鈽鐳礦石', kind: 'ore', stack: true },
     Red_Potion: { id: 501, zh: '紅色藥水', kind: 'use', stack: true },
     White_Potion: { id: 504, zh: '白色藥水', kind: 'use', stack: true },
     Wing_Of_Fly: { id: 601, zh: '蒼蠅翅膀', kind: 'use', stack: true, restricted: true },
@@ -27,9 +29,14 @@ window.AUCTION_FIXTURES = (() => {
   const sub = { Knife: 'dagger', Main_Gauche: 'dagger', Stiletto: 'dagger', Wand: 'staff', Guard: 'shield', Boots: 'shoes',
     Poring_Card: 'armor', Lunatic_Card: 'weapon', Hydra_Card: 'weapon', Mummy_Card: 'weapon',
     Old_Violet_Box: 'random', Old_Blue_Box: 'random', Old_Card_Album: 'album',
-    Oridecon: 'refined', Elunium: 'refined', Oridecon_Stone: 'rough', Elunium_Stone: 'rough',
+    Oridecon: 'refined', Elunium: 'refined', Oridecon_Stone: 'rough', Elunium_Stone: 'rough', Carnium: 'advanced', Bradium: 'advanced',
     Red_Potion: 'heal', White_Potion: 'heal', Wing_Of_Fly: 'teleport', Wing_Of_Butterfly: 'teleport' };
   for (const k in sub) items[k].sub = sub[k];
+  // rAthena item_db Weight (x10 of the displayed weight).
+  const weight = { Knife: 400, Main_Gauche: 600, Stiletto: 700, Wand: 400, Guard: 300, Boots: 600, Poring_Card: 10, Lunatic_Card: 10, Hydra_Card: 10, Mummy_Card: 10,
+    Old_Violet_Box: 200, Old_Blue_Box: 200, Old_Card_Album: 50, Oridecon: 200, Elunium: 200, Oridecon_Stone: 200, Elunium_Stone: 200, Carnium: 150, Bradium: 150,
+    Red_Potion: 70, White_Potion: 150, Wing_Of_Fly: 0, Wing_Of_Butterfly: 0 };
+  for (const k in weight) items[k].weight = weight[k];
   const H = 3600;
   const listings = [
     ['Knife', 1, 7, ['Hydra_Card', 'Hydra_Card'], 1, 1800000, 50 * H, '風之旅人'],
@@ -60,6 +67,7 @@ window.AUCTION_FIXTURES = (() => {
     ['Old_Blue_Box', 'RANDOM_BOX', 9500, 50, 12, '開箱王'],
     ['Oridecon', 'REFINE_ORE', 3500, 100, 40, '精煉師'],
     ['Elunium', 'REFINE_ORE', 2600, 60, 10, '精煉師'],
+    ['Carnium', 'REFINE_ORE', 45000, 10, 0, '高階鐵匠'],
     ['Knife', 'CLEAN_EQUIPMENT', 2200, 5, 1, '新手村長'],
     ['Guard', 'CLEAN_EQUIPMENT', 15000, 3, 0, '守門人'],
   ].map(([item, category, unit, total, filled, buyer], i) => ({
@@ -91,6 +99,8 @@ window.AUCTION_FIXTURES = (() => {
   mails.push({ id: n++, kind: 'SYSTEM', from: '拍賣場', title: '購買成功：神之金屬 ×20', body: '單價 3,800 Z × 20\n支付 76,000 Z', read: false, star: false, at: 1700403600, attach: { item: 'Oridecon', amount: 20, state: 'UNCLAIMED' } });
   mails.push({ id: n++, kind: 'SYSTEM', from: '拍賣場', title: '寄售到期退回：雙刃短劍 +3', body: '寄售期限三天已到，物品已退回。上架費不退還。', read: true, star: false, at: 1700407200, attach: { item: 'Stiletto', amount: 1, refine: 3, state: 'UNCLAIMED' } });
   mails.push({ id: n++, kind: 'ADMIN', from: '鬼島傳說營運團隊', title: '維護補償', body: '感謝耐心等候，補償已附上。', read: false, star: true, at: 1700410800, attach: { item: 'White_Potion', amount: 20, state: 'UNCLAIMED' } });
-  return { items, listings, orders, inventory, myListings, myOrders, mails, zeny: 1250000, guildLeader: true };
+  // Bag: other inventory rows not shown in the auction picker, current and max weight (rAthena units).
+  const bag = { maxSlots: 100, otherSlots: 80, weight: 15000, maxWeight: 24000 };
+  return { items, listings, orders, inventory, myListings, myOrders, mails, zeny: 1250000, guildLeader: true, bag };
 })();
 

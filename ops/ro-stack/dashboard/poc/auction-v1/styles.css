@@ -154,8 +154,10 @@ body.shock .stage-shade{opacity:0}
 .grid-pick button i{position:absolute;right:4px;top:2px;font-style:normal;font-weight:700;font-size:11px}
 .grid-pick button[aria-pressed=true]{outline:2px solid #3f69a8}
 .grid-pick button.locked{opacity:.45}
-.mail-row .star{font-size:18px;border:0;background:none;cursor:pointer;color:var(--glass-gold);padding:4px}
+.row .star,.mail-row .star{font-size:18px;border:0;background:none;cursor:pointer;color:var(--glass-gold);padding:4px}
 .mail-row.unread .name::before{content:'';display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--glass-red);margin-right:6px;vertical-align:1px}
+.claim-all{display:grid;gap:8px;padding:10px 12px}
+.claim-all .err,.sheet-body .err{margin:0;color:var(--glass-red);font-size:13px;font-weight:700}
 .mail-body{white-space:pre-wrap;padding:10px 12px;font-size:14px}
 
 .restore-capsule{position:fixed;z-index:6;left:50%;bottom:max(14px, env(safe-area-inset-bottom));transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:22px;
@@ -170,3 +172,9 @@ body.shock .stage-shade{opacity:0}
 @keyframes travel{0%{opacity:0}25%{opacity:1}80%{opacity:1}100%{opacity:0}}
 .toast{position:fixed;z-index:40;left:50%;top:max(12px, env(safe-area-inset-top));transform:translateX(-50%);padding:10px 16px;font-weight:700;background:rgb(255 255 255 / 86%);max-width:calc(100vw - 24px)}
 [hidden]{display:none !important}
+
+.row{grid-template-columns:40px 1fr auto auto}
+.row .star{font-size:18px;border:0;background:none;cursor:pointer;color:var(--glass-gold);padding:4px 2px;min-width:28px}
+.icon-btn.refresh{flex:0 0 40px;width:40px;height:40px;border-radius:20px}
+.icon-btn.refresh svg{width:18px;height:18px}
+.refreshed{margin:-2px 2px 0}
