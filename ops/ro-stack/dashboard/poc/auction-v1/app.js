@@ -125,7 +125,8 @@ async function loadFilm() {
   try { manifest = await (await fetch('/sin-assets/manifest.json')).json(); } catch { manifest = null; }
   const day = Number(params.get('day')) || taipeiWeekday();
   sin = manifest?.sins.find((s) => s.weekday === day) ?? null;
-  $('#sinBadge').innerHTML = sin ? esc(sin.name) + '・拍賣場管理員' : '拍賣場管理員';
+  $('#sinBadge').textContent = sin ? sin.name : '';
+  $('#sinBadge').hidden = !sin;
   if (!sin) return;
   setFocus(sin.idleFocus);
   video.poster = '/sin-assets/' + sin.poster;
