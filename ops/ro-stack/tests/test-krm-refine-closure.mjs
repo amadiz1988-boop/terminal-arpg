@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {test} from 'node:test';import {createHash} from 'node:crypto';
-import {REFINE_TECHNICAL_CLOSURE as d,REFINE_OPEN_ITEMS,HUNT_OPEN_ITEMS,assertRefineClosureBinding,verifyAcceptanceGates} from '../krm-executor-contract.mjs';
+import {REFINE_TECHNICAL_CLOSURE as d,REFINE_OPEN_ITEMS,HUNT_OPEN_ITEMS,assertRefineClosureBinding,verifyAcceptanceGates,reference} from '../krm-executor-contract.mjs';
 import {REFINE_CLOSURE_CONTINUATION as p,REFINE_CLOSURE_PATHS,REFINE_CLOSURE_AUTHORIZATION,validateRefineClosureAuthority,assertRefineRetainedTooling,refineReleaseFromSealed,assertG111BClosureAction,REPOSITORY} from '../krm-v2-authority.mjs';
 import {sealAcceptanceEvidence} from '../krm-release-executor.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex').toUpperCase();
@@ -79,9 +79,18 @@ test('retained tooling rejects unrelated byte changes and preserves abort/dashbo
  for(const target of ['unchanged.mjs','abort','lineage','helper'])assert.throws(()=>assertRefineRetainedTooling(b,files,p=>hash(p===target?'changed':p)));
  assert.throws(()=>assertRefineRetainedTooling(b,[...files,'extra'],hash));
 });
+test('terminal live bundle binding accepts case-equivalent digest only; other identities remain exact',()=>{
+ const a=fixture().a;
+ for(const value of [d.bundle_sha256.toLowerCase(),d.bundle_sha256.toUpperCase()])assertRefineClosureBinding(a,{...d,bundle_sha256:value});
+ for(const value of ['0'.repeat(64),'invalid',null])assert.throws(()=>assertRefineClosureBinding(a,{...d,bundle_sha256:value}));
+ for(const key of ['transaction_id','owner_task_id','lease_id','release_digest'])assert.throws(()=>assertRefineClosureBinding(a,{...d,[key]:d[key].toLowerCase()===d[key]?d[key].toUpperCase():d[key].toLowerCase()}));
+});
 test('actual immutable refine producer reconstructs exact rebound release without reseal',{skip:!process.env.REFINE_SEALED_ROOT},()=>{
  const root=process.env.REFINE_SEALED_ROOT,bytes=fs.readFileSync(path.join(root,'bundle.json')),b=JSON.parse(bytes);
  const r=JSON.parse(fs.readFileSync(path.join(root,b.producer_binding.release.path)));
+ const terminalReference=reference(root,path.join(root,'bundle.json'));
+ assert.equal(terminalReference.sha256,d.bundle_sha256.toUpperCase());
+ assertRefineClosureBinding(fixture().a,{...d,bundle_sha256:terminalReference.sha256});
  assert.equal(refineReleaseFromSealed(b,hash(bytes).toLowerCase(),r).digest,d.release_digest);
  assert.throws(()=>refineReleaseFromSealed(b,'0'.repeat(64),r));
  const wrong=structuredClone(b);wrong.producer_binding.release.sha256='0'.repeat(64);assert.throws(()=>refineReleaseFromSealed(wrong,p.bundle_sha256,r));

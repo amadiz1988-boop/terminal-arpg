@@ -1869,7 +1869,7 @@ export function assertRefineClosureBinding(a,live){
   check(equal(a[key],d[key]),'KRM_REFINE_CLOSURE_BINDING:'+key);
  check(equal(a.authorization,d),'KRM_REFINE_CLOSURE_AUTHORIZATION');
  if(live)for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest'])
-  check(equal(live[key],d[key]),'KRM_REFINE_CLOSURE_LIVE_BINDING:'+key);
+  check(key==='bundle_sha256'?sameHash(live[key],d[key]):equal(live[key],d[key]),'KRM_REFINE_CLOSURE_LIVE_BINDING:'+key);
 }
 function verifyRefineTechnicalClosure(a,base,KRM){
  const d=REFINE_TECHNICAL_CLOSURE;assertRefineClosureBinding(a);
