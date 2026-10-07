@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {WEB_COLUMN_PATH,WEB_COLUMN_SQL,WEB_COLUMN_HASH,webColumnSpec,webColumn,sqlSourceRoot,sqlStateAllowed} from '../krm-web-column.mjs';
+import {stagesFor,adoptsStage} from '../krm-executor-contract.mjs';
 import { test,before,after } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -730,4 +732,37 @@ test('fifth index uncertain SQL error does not retry or fallback',async t=>{
   f.injection.sql.apply=async()=>{attempts++;throw Error('metadata lock or unsupported operation');};
   const a=await f.create();await assert.rejects(a.applySql(4),/UNCERTAIN/);
   await assert.rejects(a.applySql(4),/REAPPLY/);assert.equal(attempts,1);assert.equal(writes.length,0);
+});
+
+function webColumnFixture(t){
+ const {f,contract,added}=serviceIndexFixture(t);f.rows.push(...added);
+ contract.native.accepted_source_sha='244e22974690e55cdc531dd5cecb79b56abe8461';contract.rollover={native_mode:'ADOPT'};
+ contract.web.accepted_source_sha='950a33d82db33016d8a7dfdcbd9f17223f67f589';
+ const spec=webColumnSpec();contract.sql.push({path:WEB_COLUMN_PATH,source_authority:'WEB',source_sha:contract.web.accepted_source_sha,git_blob_sha256:WEB_COLUMN_HASH,schema_contract:spec});
+ const table=spec.table;f.rows.push({kind:'table',table,engine:'InnoDB',table_type:'BASE TABLE',collation:spec.collation},...spec.columns.map((c,i)=>({kind:'column',table,...c,ordinal:i+1})),{kind:'index',table,name:'PRIMARY',non_unique:0,column:'account_id',seq:1,sub_part:null,index_type:'BTREE'});
+ const column={kind:'column',table,...spec.added_column,ordinal:24};
+ put(path.join(f.ctx.bundleRoot,'sql/5'),WEB_COLUMN_SQL);f.ctx.bundle.sql.push({path:WEB_COLUMN_PATH,source:'sql/5',sha256:WEB_COLUMN_HASH});f.ctx.bundle.native_mode='ADOPT';
+ put(path.join(f.ctx.bundleRoot,'bundle.json'),JSON.stringify(f.ctx.bundle));f.ctx.bundleHash=krmDigest(fs.readFileSync(path.join(f.ctx.bundleRoot,'bundle.json')));f.ctx.lease.bundle_sha256=f.ctx.bundleHash;
+ const writes=[];f.injection.sql.apply=async bytes=>{assert.equal(bytes.toString(),WEB_COLUMN_SQL);writes.push(bytes);f.rows.push({...column});};
+ return {f,contract,column,writes};
+}
+test('G106 exact Web SQL uses Web source; rejects arbitrary source, path, bytes and schema',t=>{
+ const {contract}=webColumnFixture(t);assert.equal(sqlSourceRoot(contract.sql[5],contract,'native','web'),'web');assert.equal(sqlSourceRoot(contract.sql[0],contract,'native','web'),'native');
+ for(const mutate of [x=>x.sql[5].source_sha='a'.repeat(40),x=>x.sql[5].source_authority='NATIVE',x=>x.sql[5].path='arbitrary.sql',x=>x.sql[5].git_blob_sha256='a'.repeat(64),x=>x.sql[5].schema_contract.added_column.default='0',x=>x.rollover.native_mode='APPLY']){const c=structuredClone(contract);mutate(c);assert.throws(()=>webColumn(c),/WEB_COLUMN_CONTRACT/);}
+ assert.equal(sqlStateAllowed(contract,5,'AFTER',5),true);assert.equal(sqlStateAllowed(contract,4,'BEFORE',5),false);assert.equal(sqlStateAllowed(contract,5,'AMBIGUOUS',5),false);
+});
+test('G106 exact additive column applies once, preserves prior schema, and retains on Web rollback',async t=>{
+ const {f,writes}=webColumnFixture(t),a=await f.create(),before=structuredClone(f.rows);
+ assert.equal((await a.inspectSql(5)).state,'BEFORE');const result=await a.applySql(5);assert.equal(result.state,'AFTER');assert.deepEqual(f.rows.slice(0,before.length),before);assert.equal(result.additive_sql_retention.automatic_drop,false);
+ assert.equal((await a.applySql(5)).reused,true);assert.equal(writes.length,1);assert.deepEqual(f.calls,[]);await assert.rejects(a.applyNative(),/ADOPTED_NATIVE_MUTATION_FORBIDDEN/);
+});
+test('G106 existing exact schema reuses with zero SQL and wrong column shape refuses',async t=>{
+ const {f,column,writes}=webColumnFixture(t);f.rows.push(column);const a=await f.create();assert.equal((await a.applySql(5)).reused,true);assert.equal(writes.length,0);
+ column.default='0';assert.equal((await a.inspectSql(5)).state,'AMBIGUOUS');await assert.rejects(a.applySql(5),/AMBIGUOUS/);assert.equal(writes.length,0);
+});
+test('G106 DDL failure refuses retry; executor schedules SQL5 before assets/Web and adopts Native',async t=>{
+ const {f,writes}=webColumnFixture(t);let attempts=0;f.injection.sql.apply=async()=>{attempts++;throw Error('lock timeout');};const a=await f.create();
+ await assert.rejects(a.applySql(5),/UNCERTAIN/);await assert.rejects(a.applySql(5),/REAPPLY/);assert.equal(attempts,1);assert.equal(writes.length,0);assert.deepEqual(f.calls,[]);
+ const bundle={...f.ctx.bundle,predecessor:{},sql_adoption_count:5,native_mode:'ADOPT',config_mode:'ADOPT'};
+ const stages=stagesFor(bundle);assert.ok(stages.indexOf('sql-5')<stages.indexOf('assets'));assert.ok(stages.indexOf('sql-5')<stages.indexOf('web'));assert.equal(adoptsStage(bundle,'native'),true);assert.equal(adoptsStage(bundle,'sql-4'),true);assert.equal(adoptsStage(bundle,'sql-5'),false);
 });

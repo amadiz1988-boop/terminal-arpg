@@ -1,5 +1,6 @@
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
 import fs from 'node:fs';
+import {webColumn,sqlSourceRoot} from './krm-web-column.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +29,8 @@ const historicalKrm=KRM;
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 export function verifyKrmSqlSuperset(bundle,previous,contract=historicalKrm) {
   check((bundle.sql_adoption_count??3)===previous.sql.length&&previous.sql.every((r,i)=>equal(r,bundle.sql[i]))&&
-    bundle.sql.length>=previous.sql.length&&(bundle.sql.length<=4||krmServiceHistoryIndex(contract)&&bundle.sql.length===5&&
+    bundle.sql.length>=previous.sql.length&&(bundle.sql.length<=4||krmServiceHistoryIndex(contract)&&
+      (bundle.sql.length===5||bundle.sql.length===6&&webColumn(contract)&&previous.sql.length===5&&bundle.sql[5].path===contract.sql[5].path&&sameHash(bundle.sql[5].sha256,contract.sql[5].git_blob_sha256))&&
       bundle.sql[4].path===contract.sql[4].path&&sameHash(bundle.sql[4].sha256,contract.sql[4].git_blob_sha256)),
     'KRM_SQL_SUPERSET_INVALID');return true;
 }
@@ -231,7 +233,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     const {original,...sealed}=r;return {...sealed,preimage_sha256:proof.rollback_plan.native_preimages.find(x=>x.path===r.path)?.sha256};
   });
   const sql=KRM.sql.map((r,i)=>{
-    const result=spawnSync('git',['show',krmSqlSourceSha(r,KRM)+':'+r.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
+    const result=spawnSync('git',['show',krmSqlSourceSha(r,KRM)+':'+r.path],{cwd:sqlSourceRoot(r,KRM,nativeRoot,manifest.candidate_root),windowsHide:true,timeout:30000});
     check(result.status===0 && krmDigest(result.stdout)===r.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
     const source='sql/'+i+'.sql';fs.mkdirSync(at(output,'sql'),{recursive:true});
     fs.writeFileSync(at(output,source),result.stdout,{flag:'wx'});

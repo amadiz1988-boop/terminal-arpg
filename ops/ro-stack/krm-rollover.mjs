@@ -1,3 +1,4 @@
+import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -136,7 +137,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     const a=await authority(ctx,args.adapterFactory);
     const before=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(before,nativeRecovery.value,root,bundle);
-    for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
+    for(let i=0;i<bundle.sql.length;i++)check(sqlStateAllowed(KRM,i,(await a.inspectSql(i)).state,oldBundle.sql.length),'KRM_ROLLOVER_SQL_STATE_CHANGED');
     if(args.v2ReleaseData){const vf=at(txRoot,'release-data.json');if(exists(vf))check(equal(read(vf),args.v2ReleaseData),'V2_RELEASE_CHANGED');else writeNew(vf,args.v2ReleaseData);}
     if(!prior)writeNew(intentFile,{schema_version:'krm-rollover-handoff-v1',...binding,predecessor:p.transaction_id,
       bundle_file:path.resolve(bundleFile),original,next,created_at:now()});
@@ -168,7 +169,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     assertFiles(root,[...oldBundle.native,...effective.files,...(effective.config||[]),...(effective.chain?.absent||[])]);assertFiles(root,configPreimages(bundle),'preimage_sha256');
     const staged=assertRuntime(await a.snapshot());
     if(nativeRecovery)assertAdoptedNativeCurrent(staged,nativeRecovery.value,root,bundle);
-    for(let i=0;i<bundle.sql.length;i++)check((await a.inspectSql(i)).state===(i<oldBundle.sql.length?'AFTER':'BEFORE'),'KRM_ROLLOVER_SQL_STATE_CHANGED');
+    for(let i=0;i<bundle.sql.length;i++)check(sqlStateAllowed(KRM,i,(await a.inspectSql(i)).state,oldBundle.sql.length),'KRM_ROLLOVER_SQL_STATE_CHANGED');
     for(const [index,key,file] of [[0,'lease',KRM_LEASE],[1,'pending',KRM_PENDING],[2,'state',STATE]]) {
       const cut=checkShared();
       if(cut===index) {

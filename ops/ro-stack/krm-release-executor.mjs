@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -1191,7 +1192,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       }
       assertRuntime(await a.snapshot());verifyRollback(ctx);
       const expected=reissued?reissued.expected:await observe(ctx,a,s);
-      if(s.startsWith('sql-'))check(expected.state==='BEFORE','KRM_SQL_EXPECTED_BEFORE');
+      if(s.startsWith('sql-'))check(sqlStateAllowed(ctx.contract||historicalKrm,Number(s.slice(4)),expected.state,0),'KRM_SQL_EXPECTED_BEFORE');
       else assertFiles(ctx.root,phaseRows(ctx.bundle,s),'preimage_sha256');
       if(!reissued)writeNew(intentPath(ctx,s),bind(ctx,{stage:s,expected,started_at:now(),
         recovery_decision:'STOP_IF_NO_AUTHORITATIVE_COMPLETION',rollback_contract:j.rollback}));

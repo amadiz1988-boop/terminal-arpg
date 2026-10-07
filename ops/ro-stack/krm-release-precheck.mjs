@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {sqlSourceRoot,sqlStateAllowed} from './krm-web-column.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -206,12 +207,12 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
     if(!rollover)return inspectKrmSqlAdmission(productionRoot,nativeRoot);
     check(baseline,'KRM_PREDECESSOR_REQUIRED');
     for(const row of KRM.sql) {
-      const r=spawnSync('git',['show',krmSqlSourceSha(row,KRM)+':'+row.path],{cwd:nativeRoot,windowsHide:true,timeout:30000});
+      const r=spawnSync('git',['show',krmSqlSourceSha(row,KRM)+':'+row.path],{cwd:sqlSourceRoot(row,KRM,nativeRoot,manifest.candidate_root),windowsHide:true,timeout:30000});
       check(r.status===0 && krmDigest(r.stdout)===row.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
     }
     const readback=await inspectKrmAppliedSql(productionRoot,KRM);
     const adopted=baseline.bundle.sql.length;
-    check(readback.length===KRM.sql.length && readback.every((r,i)=>r.state===(i<adopted?'AFTER':'BEFORE')),'KRM_COMPLETED_SQL_DRIFT');
+    check(readback.length===KRM.sql.length && readback.every((r,i)=>sqlStateAllowed(KRM,i,r.state,adopted)),'KRM_COMPLETED_SQL_DRIFT');
     return {pass:true,scope:'READ_ONLY_PREDECESSOR_RECEIPT_REUSE_WITH_ADDITIVE_SUPERSET',adopted_count:adopted,replay:false,readback,
       migrations:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256}))};
   }));

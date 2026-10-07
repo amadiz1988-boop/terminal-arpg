@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {webColumn,webColumnRetention,WEB_COLUMN_PATH} from './krm-web-column.mjs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {validateReleaseData,canonical,fixedExecutorIdentity} from './krm-release-data.mjs';
@@ -24,6 +25,7 @@ export function krmServiceHistorySpec() {
     rollback:'RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'};
 }
 export function krmServiceHistoryIndex(KRM = historicalKrm) {
+  if(KRM.sql.length===6){try{webColumn(KRM);}catch(cause){throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID',{cause});}return krmServiceHistoryIndex({...KRM,sql:KRM.sql.slice(0,5)});}
   if(KRM.sql.length<=4)return null;
   const row=KRM.sql[4];
   if(KRM.sql.length!==5 || !(KRM.native.accepted_source_sha==='bfd4c1a161617e0f55f099e354928cd945bfd74a' ||
@@ -37,6 +39,7 @@ export function krmServiceHistoryIndex(KRM = historicalKrm) {
 // The additive index is sourced from its exact accepted repair commit even when
 // B1 adopts the older Native binaries. No arbitrary per-row source override.
 export function krmSqlSourceSha(row,KRM=historicalKrm) {
+  if(row?.path===WEB_COLUMN_PATH){webColumn(KRM);if(canonical(row)!==canonical(KRM.sql[5]))throw Error('KRM_WEB_COLUMN_SOURCE_INVALID');return KRM.web.accepted_source_sha;}
   if(row?.path==='sql-files/upgrades/2026-10-06-service-entry-history-index.sql') {
     if(!krmServiceHistoryIndex(KRM) || canonical(row)!==canonical(KRM.sql[4]))
       throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID');
@@ -45,6 +48,7 @@ export function krmSqlSourceSha(row,KRM=historicalKrm) {
   return KRM.native.accepted_source_sha;
 }
 export function krmAdditiveSqlRetention(KRM = historicalKrm,index) {
+  if(KRM.sql.length===6){const added=webColumnRetention(KRM);if(index===5)return added;const prior=krmAdditiveSqlRetention({...KRM,sql:KRM.sql.slice(0,5)},index);return index===undefined?{...prior,migrations:[...prior.migrations,added]}:prior;}
   if(KRM.sql.length===3)return null;
   const row=KRM.sql[3],spec=row?.schema_contract;
   if(![4,5].includes(KRM.sql.length) || row.path!=='sql-files/upgrades/upgrade_20260928_combat_observation.sql' ||
@@ -138,7 +142,9 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
   const historicalSql=canonical(contract.sql)===canonical(KRM.sql);
   const serviceSql=KRM.sql.length===4 && contract.sql?.length===5 &&
     canonical(contract.sql.slice(0,4))===canonical(KRM.sql) && krmServiceHistoryIndex(contract);
-  ensure((historicalSql || serviceSql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
+  const webSql=contract.sql?.length===6 && webColumn(contract) && krmServiceHistoryIndex(contract) &&
+    canonical(contract.sql.slice(0,KRM.sql.length))===canonical(KRM.sql);
+  ensure((historicalSql || serviceSql || webSql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
   ensure(contract.native_build?.source_sha===contract.native.accepted_source_sha && contract.native_build?.release_ref===contract.native.release_ref,'BUILD_CONTRACT');
   const manifest=reader(manifestPath,manifestSha256),build=reader(buildReceipt,buildSha256);
   assertKrmTuple(manifest,contract);

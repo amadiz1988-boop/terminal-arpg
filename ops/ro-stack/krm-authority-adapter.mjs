@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {webColumn} from './krm-web-column.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -71,6 +72,7 @@ const schemas = [
 // The fourth migration is supplied by Native as exact pinned SQL plus a
 // declarative information_schema contract. This module generates no DDL.
 export function krmSqlSchemas(KRM=historicalKrm) {
+  if(KRM.sql.length===6){krmServiceHistoryIndex(KRM);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,5)}),webColumn(KRM)];}
   krmAdditiveSqlRetention(KRM);
   need([3,4,5].includes(KRM.sql.length),'KRM_SQL_SUPERSET_INVALID');
   if(KRM.sql.length===3)return schemas;
@@ -106,7 +108,7 @@ function columnMatches(actual,expected,resolveCollation=x=>x) {
     (!Object.hasOwn(expected,'collation') || actual.collation===resolveCollation(expected.collation));
 }
 const checkClause=x=>String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase().replace(/\s+/g,'')).join('');
-function classify(index,rows,KRM=historicalKrm) {
+export function classify(index,rows,KRM=historicalKrm) {
   const spec=krmSqlSchemas(KRM)[index], reasons=[];
   const resolveCollation=x=>{
     if(typeof x==='string' || x===null)return x;
@@ -118,7 +120,10 @@ function classify(index,rows,KRM=historicalKrm) {
   const engine=t=>{const a=tableRows(t);return a.length===1 && a[0].engine==='InnoDB' && a[0].table_type==='BASE TABLE' &&
     (t!==spec.table || !spec.collation || !!resolveCollation(spec.collation) && a[0].collation===resolveCollation(spec.collation));};
   if (!tables.slice(0,2).every(engine)) reasons.push('BASE_TABLE_ENGINE_OR_IDENTITY');
-  const columns=rows.filter(r=>r.kind==='column' && r.table===spec.table).sort((a,b)=>Number(a.ordinal)-Number(b.ordinal));
+  const allColumns=rows.filter(r=>r.kind==='column' && r.table===spec.table).sort((a,b)=>Number(a.ordinal)-Number(b.ordinal));
+  const addedColumn=spec.kind==='ADDITIVE_WEB_COLUMN'?spec.added_column:null;
+  const addedColumnRows=addedColumn?allColumns.filter(r=>r.name===addedColumn.name):[];
+  const columns=addedColumn?allColumns.filter(r=>r.name!==addedColumn.name):allColumns;
   const allIndexes=rows.filter(r=>r.kind==='index' && r.table===spec.table).sort((a,b)=>Number(a.seq)-Number(b.seq));
   const added=spec.kind==='ADDITIVE_INDEX'?spec.added_index:null;
   const addedRows=added?allIndexes.filter(r=>r.name===added.name):[];
@@ -143,6 +148,11 @@ function classify(index,rows,KRM=historicalKrm) {
     const state=reasons.length?'AMBIGUOUS':addedFull?'AFTER':'BEFORE';
     return {state,evidence:{path:KRM.sql[index].path,sha256:KRM.sql[index].git_blob_sha256,
       table:spec.table,reasons,information_schema:rows,measured_at:new Date().toISOString()}};
+  }
+  if(addedColumn){
+    if(!full)reasons.push('WEB_COLUMN_BASE_SCHEMA_CHANGED');
+    if(addedColumnRows.length && !(addedColumnRows.length===1&&Number(addedColumnRows[0].ordinal)===spec.columns.length+1&&columnMatches(addedColumnRows[0],addedColumn)))reasons.push('WEB_COLUMN_SHAPE_CHANGED');
+    return {state:reasons.length?'AMBIGUOUS':addedColumnRows.length?'AFTER':'BEFORE',evidence:{path:KRM.sql[index].path,sha256:KRM.sql[index].git_blob_sha256,table:spec.table,reasons,information_schema:rows,measured_at:new Date().toISOString()}};
   }
   let alterAbsent=true,alterFull=true;
   if (spec.alter) {
@@ -393,6 +403,7 @@ async function factory(input,injection) {
   const applySql=async index=>{
     need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     const before=await inspectSql(index);
+    if(index===5&&webColumn(KRM)&&before.state==='AFTER')return {...before,path:bundle.sql[index].path,sha256:bundle.sql[index].sha256,reused:true};
     need(before.state==='BEFORE' && !attempted.has(index),'KRM_SQL_REAPPLY_OR_AMBIGUOUS_FORBIDDEN');
     for(let i=0;i<index;i++) need((await inspectSql(i)).state==='AFTER','KRM_SQL_PREDECESSOR_NOT_COMPLETE');
     const row=bundle.sql[index],bytes=fs.readFileSync(boundedPath(bundleRoot,row.source));
