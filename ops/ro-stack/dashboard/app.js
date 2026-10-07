@@ -7242,7 +7242,8 @@ function renderWorldMapDestinationList() {
         button.dataset.category = selectedWorldMapCategory;
         button.title = row.name;
         const name = document.createElement('span');
-        name.textContent = `${row.name}${nameCount.get(row.name) > 1 ? ` ${row.map}` : ''}（${RainbowWorldMap.rangeText(row.range)}）`;
+        const level = selectedWorldMapCategory === 'towns' && !row.range ? '' : `（${RainbowWorldMap.rangeText(row.range)}）`;
+        name.textContent = `${row.name}${nameCount.get(row.name) > 1 ? ` ${row.map}` : ''}${level}`;
         button.append(name);
         button.classList.toggle('long-name', [...row.name.replace(/\s/g, '')].length > 12);
         button.onclick = () => {
