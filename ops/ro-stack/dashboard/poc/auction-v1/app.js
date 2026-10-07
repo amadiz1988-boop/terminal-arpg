@@ -52,6 +52,11 @@ function cardGroups(cards) { const m = new Map(); for (const c of cards || []) m
 function cardLine(cards) {
   return cardGroups(cards).map(([c, n]) => item(c).zh.replace('卡片', '') + (n > 1 ? ' ×' + n : '') + '：' + (item(c).effect || '效果資料缺漏')).join('；');
 }
+// A card shows where it can be socketed and its own effect; equipment shows its socketed cards.
+const SLOT_LABEL = { weapon: '武器', armor: '鎧甲', shield: '盾牌', garment: '披肩', shoes: '鞋子', head: '頭飾', accessory: '飾品' };
+const selfEffect = (k) => item(k).kind === 'card' ? (SLOT_LABEL[item(k).sub] ? '插' + SLOT_LABEL[item(k).sub] + '：' : '') + (item(k).effect || '效果資料缺漏') : '';
+const effectLine = (k, cards) => selfEffect(k) || ((cards || []).length ? cardLine(cards) : '');
+const effHtml = (k, cards) => { const t = effectLine(k, cards); return t ? '<span class="cards-line">' + esc(t) + '</span>' : ''; };
 const baseName = (k, refine) => (refine ? '+' + refine + ' ' : '') + item(k).zh + (item(k).slots ? '[' + item(k).slots + ']' : '');
 
 /* ---------- Toast ---------- */
@@ -120,6 +125,8 @@ async function loadFilm() {
   video.poster = '/sin-assets/' + sin.poster;
   video.src = blur.src = '/sin-assets/' + sin.video;
   shockScale();
+  const seek = Number(params.get('seek'));
+  if (seek > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = blur.currentTime = seek; }, { once: true });
   video.play().catch(() => {}); blur.play().catch(() => {});
   requestAnimationFrame(watchShock);
   setupPlaylist();
@@ -185,7 +192,7 @@ $('#sheetClose').onclick = closeSheet;
 $('#sheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#volumePop').hidden = true; } });
 
-const heroHtml = (k, refine, cards, sub) => '<div class="hero"><span class="ico"><img src="' + icon(k) + '" alt=""></span><div><b>' + esc(label(k, refine, cards)) + '</b><small>' + esc(sub) + '</small></div></div>';
+const heroHtml = (k, refine, cards, sub) => '<div class="hero"><span class="ico"><img src="' + icon(k) + '" alt=""></span><div><b>' + esc(label(k, refine, cards)) + '</b>' + effHtml(k, cards) + '<small>' + esc(sub) + '</small></div></div>';
 function stepper(id, value, max) {
   return '<div class="stepper"><button type="button" data-step="-1" data-for="' + id + '">−</button><input id="' + id + '" inputmode="numeric" value="' + value + '" data-max="' + max + '"><button type="button" data-step="1" data-for="' + id + '">＋</button></div>';
 }
@@ -219,7 +226,7 @@ const refreshedText = () => '更新於 ' + new Date(S.refreshedAt || Date.now())
 function refreshBtn() { return '<button class="icon-btn dark refresh" id="refresh" type="button" aria-label="重新整理">' + refreshIcon + '</button>'; }
 function bindRefresh(p, again) { p.querySelector('#refresh').onclick = () => { S.refreshedAt = Date.now(); save(); again(p); toast('已更新'); }; }
 function marketRow(l, gone) {
-  return '<div class="row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(baseName(l.item, l.refine)) + (l.qty > 1 ? ' ×' + l.qty : '') + slotTag(l) + (gone ? '<span class="tag bad">已下架</span>' : l.seller === FX.me ? '<span class="tag ok">你的商品</span>' : '') + '</span>' + ((l.cards || []).length ? '<span class="cards-line">' + esc(cardLine(l.cards)) + '</span>' : '') + '<span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
+  return '<div class="row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(baseName(l.item, l.refine)) + (l.qty > 1 ? ' ×' + l.qty : '') + slotTag(l) + (gone ? '<span class="tag bad">已下架</span>' : l.seller === FX.me ? '<span class="tag ok">你的商品</span>' : '') + '</span>' + effHtml(l.item, l.cards) + '<span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
     (gone ? '<button class="star" type="button" data-unwatch="' + l.id + '" aria-label="移除追蹤">✕</button>' : '<button class="star" type="button" data-watch="' + l.id + '" aria-label="' + (watching(l.id) ? '取消追蹤' : '加入追蹤') + '">' + (watching(l.id) ? '★' : '☆') + '</button>') + '</div>';
 }
 function bindMarketRows(p) {
@@ -312,7 +319,7 @@ function renderSell(p) {
     '<div class="grid-pick card" style="padding:8px">' + S.inventory.map((v) => { const b = sellBlock(v); return '<button type="button" data-idx="' + v.idx + '" class="' + (b ? 'locked' : '') + '" title="' + esc(b) + '"><img src="' + icon(v.item) + '" alt=""><span>' + esc(item(v.item).zh) + '</span>' + (v.amount > 1 ? '<i>' + v.amount + '</i>' : '') + '</button>'; }).join('') + '</div>' +
     '<p class="hint">上架費每筆 5,000 Z，成交時收成交金額 3%。期限三天，到期未售出會寄回郵件。</p>' +
     '<div class="section-title"><span>我的寄售</span></div><div class="list">' +
-    (S.myListings.length ? S.myListings.map((l) => '<div class="row static"><span class="ico"><img src="' + icon(l.item) + '" alt=""></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + '</span><span class="meta">' + (l.state === 'ACTIVE' ? '<span class="tag ok">寄售中</span> 剩 ' + left(l.left) : '<span class="tag warn">已到期，已寄回郵件</span>') + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.state === 'ACTIVE' ? '<br><button class="pill small" type="button" data-cancel="' + l.id + '">下架</button>' : '') + '</span></div>').join('') : '<p class="empty">尚未寄售任何道具</p>') + '</div>';
+    (S.myListings.length ? S.myListings.map((l) => '<div class="row static"><span class="ico"><img src="' + icon(l.item) + '" alt=""></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + '</span>' + effHtml(l.item, l.cards) + '<span class="meta">' + (l.state === 'ACTIVE' ? '<span class="tag ok">寄售中</span> 剩 ' + left(l.left) : '<span class="tag warn">已到期，已寄回郵件</span>') + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.state === 'ACTIVE' ? '<br><button class="pill small" type="button" data-cancel="' + l.id + '">下架</button>' : '') + '</span></div>').join('') : '<p class="empty">尚未寄售任何道具</p>') + '</div>';
   p.querySelectorAll('.grid-pick button').forEach((b) => (b.onclick = () => {
     const v = S.inventory.find((x) => x.idx === Number(b.dataset.idx)); const why = sellBlock(v);
     if (why) return toast(item(v.item).zh + '：' + why + '，不能上架');
@@ -424,7 +431,7 @@ function orderRow(o, mode) {
   const pct = Math.round(o.filled / o.total * 100), can = !mine && !gone && fillable(o).length > 0;
   const open = mine ? '<div class="row static">' : gone ? '<div class="row disabled">' : '<div class="row' + (can ? '' : ' dim') + '" role="button" tabindex="0" data-order="' + o.id + '">';
   const star = mine ? '' : gone ? '<button class="star" type="button" data-ounwatch="' + o.id + '" aria-label="移除追蹤">✕</button>' : '<button class="star" type="button" data-owatch="' + o.id + '" aria-label="' + (owatching(o.id) ? '取消追蹤' : '加入追蹤') + '">' + (owatching(o.id) ? '★' : '☆') + '</button>';
-  return open + '<span class="ico"><img src="' + icon(o.item) + '" alt=""></span><span><span class="name">' + esc(item(o.item).zh) + '<span class="tag">' + CATEGORY[o.category] + '</span>' + (gone ? '<span class="tag bad">已結束</span>' : '') + '</span><span class="meta">' + (mine ? '' : esc(o.buyer) + '・') + '已收 ' + o.filled + ' / ' + o.total + (gone ? '' : '・剩 ' + left(o.left)) + (can ? '・<b>你有可交貨的道具</b>' : '') + '</span><div class="progress"><i style="width:' + pct + '%"></i></div></span><span class="price">' + Z(o.unit) + '<small>單價</small>' + (mine ? '<button class="pill small" type="button" data-ocancel="' + o.id + '">取消</button>' : '') + '</span>' + star + '</div>';
+  return open + '<span class="ico"><img src="' + icon(o.item) + '" alt=""></span><span><span class="name">' + esc(item(o.item).zh) + '<span class="tag">' + CATEGORY[o.category] + '</span>' + (gone ? '<span class="tag bad">已結束</span>' : '') + '</span>' + effHtml(o.item) + '<span class="meta">' + (mine ? '' : esc(o.buyer) + '・') + '已收 ' + o.filled + ' / ' + o.total + (gone ? '' : '・剩 ' + left(o.left)) + (can ? '・<b>你有可交貨的道具</b>' : '') + '</span><div class="progress"><i style="width:' + pct + '%"></i></div></span><span class="price">' + Z(o.unit) + '<small>單價</small>' + (mine ? '<button class="pill small" type="button" data-ocancel="' + o.id + '">取消</button>' : '') + '</span>' + star + '</div>';
 }
 function fillSheet(o) {
   const have = fillable(o), stock = have.reduce((s, v) => s + v.amount, 0), max = Math.min(stock, o.total - o.filled);
@@ -452,7 +459,7 @@ function orderSheet() {
     const calc = () => {
       const q = intOf(root.querySelector('#oq'), 1, 30000) ?? 1, u = intOf(root.querySelector('#ou'), 1, MAX_TOTAL);
       const total = u ? u * q : 0, t = tax(total), debit = FEE + total + t, ok = u && total <= MAX_TOTAL && S.zeny >= debit;
-      root.querySelector('#ocat').textContent = '收購類別：' + CATEGORY[orderCategory(pick)] + (orderCategory(pick) === 'CLEAN_EQUIPMENT' ? '（只收 +0、未插卡的裝備）' : '');
+      root.querySelector('#ocat').textContent = '收購類別：' + CATEGORY[orderCategory(pick)] + (orderCategory(pick) === 'CLEAN_EQUIPMENT' ? '（只收 +0、未插卡的裝備）' : '') + (selfEffect(pick) ? '・' + selfEffect(pick) : '');
       root.querySelector('#oerr').textContent = u && total > MAX_TOTAL ? '總價上限 5 億' : u && S.zeny < debit ? 'Zeny 不足' : '';
       root.querySelector('#ocalc').innerHTML = '<span>收購金額</span><b>' + Z(total) + '</b><span>成交稅 3%</span><b>' + Z(t) + '</b><span>刊登費</span><b>' + Z(FEE) + '</b><hr><span>現在支付</span><b class="total">' + Z(debit) + '</b>';
       root.querySelector('#orderGo').disabled = !ok; return { q, u, debit };

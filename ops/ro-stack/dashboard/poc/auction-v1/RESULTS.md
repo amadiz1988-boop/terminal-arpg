@@ -13,6 +13,7 @@ node ops/ro-stack/dashboard/poc/auction-v1/preview-server.mjs
 
 - 伺服器只綁 127.0.0.1、唯讀；道具圖示讀本機 `public/ro/client/items`。
 - 七大罪影片與 BGM 為私人素材，不進 Git，從 `AUCTION_ASSET_ROOT`（預設 `C:/Users/Administrator/Pictures/ROIMG/auction-sins`）讀取。
+- 檢查頁：`http://127.0.0.1:8796/check.html`，可切換七大罪、網頁 1280×720／手機 390×844，「看震撼段」直接跳到影片第 4.6 秒（`?seek=`）。
 - 參數：`?reset=1` 重設示範資料、`?day=1..7` 指定星期（預設台北時間）、`?tab=market|sell|orders|mail`、`?mail=full` 信箱 100 封情境。
 
 ## 已呈現
@@ -34,6 +35,7 @@ node ops/ro-stack/dashboard/poc/auction-v1/preview-server.mjs
 - 郵件兩個入口：拍賣場郵件分頁，以及主頁面（示意主選單）的郵件；同一份資料與紅點。
 - 自己的商品標示「你的商品」且停用購買；單封刪除郵件（附件未領不可刪）；role=button 列支援 Enter／空白鍵。
 - 裝備洞數標籤與洞數篩選；名稱下方顯示插卡效果（twRO 客戶端說明原文），購買面板逐張列出。
+- 卡片本身顯示「插部位：效果」：市場、收購單、我的寄售、上架／購買／交貨面板、刊登收購選卡提示。
 - 送出期間按鈕鎖定，避免重複送出。
 
 ## 驗證（2026-10-08，Codex 內建瀏覽器）
@@ -50,6 +52,8 @@ WATCH_REFRESH_CLAIM = PASS（追蹤第 11 筆提示上限；買下追蹤品後�
 ORDER_WATCH = PASS（追蹤 2/10；交滿 7 張波利卡片後顯示已結束 1，清除後 1/10）
 REVIEW_FIXES = PASS（你的商品標示、Enter 開啟、購買停用；刪除後 90→89；附件未領無刪除鈕）
 SLOTS_CARD_EFFECT = PASS（武器 7 件皆有洞數標籤與效果行；還有空洞 5 件、2 洞 3 件；購買面板 3/3 已插滿與海葵效果；390 寬 panel scrollWidth=clientWidth=357）
+CARD_SELF_EFFECT = PASS（市場卡片 4 筆、卡片收購 2 筆、我的寄售、上架面板皆顯示插部位與效果）
+CHECK_PAGE = PASS（手機 100%、網頁 75% 置中，七罪與震撼段切換）
 FLOW_CLICK_THROUGH = PASS（購買、上架、無法交易提示、收購交貨、領取附件、標題超長停用、音量、最小化、關閉與重新開啟）
 CONSOLE_ERRORS = 0
 BROWSER_UI = LOCAL_PREVIEW_ONLY
