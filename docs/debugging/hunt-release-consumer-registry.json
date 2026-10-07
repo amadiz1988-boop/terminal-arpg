@@ -25,6 +25,25 @@
         "GAP-HUNT-RELEASE-CONSUMER",
         "GAP-HUNT-FLAG-TRANSITION"
       ]
+    },
+    {
+      "id": "hunt-technical-closure",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-hunt-closure.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-hunt-closure.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "exact-hunt-technical-closure",
+        "false-product-human-browser-claim-rejection",
+        "closure-action-fence",
+        "closure-executor-continuation"
+      ],
+      "limits": "Source isolated tests only; authority publication and live acceptance/finalize require separate PC adoption. product=false, human=NOT_OBSERVED, Browser PARTIAL and prior 14 OPEN retained.",
+      "gapIds": [
+        "GAP-HUNT-TECHNICAL-CLOSURE"
+      ]
     }
   ],
   "gaps": [
@@ -55,6 +74,20 @@
         "hunt-scoped-release-consumer"
       ],
       "resolutionScope": "SOURCE_ONLY; no flag or runtime execution"
+    },
+    {
+      "id": "GAP-HUNT-TECHNICAL-CLOSURE",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Represent HUNT R1 technical-only closure with human visual NOT_OBSERVED and Browser PARTIAL",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing acceptance consumer, executor continuation authority and direct tests",
+      "closedBy": [
+        "hunt-technical-closure"
+      ],
+      "resolutionScope": "SOURCE_CANDIDATE_ONLY"
     }
   ]
 }

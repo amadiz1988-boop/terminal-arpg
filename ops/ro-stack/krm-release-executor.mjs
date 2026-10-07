@@ -11,7 +11,7 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,G112_TECHNICAL_CLOSURE,assertG112ClosureBinding,G106_TECHNICAL_CLOSURE,assertG106ClosureBinding,G105_TECHNICAL_CLOSURE,assertG105ClosureBinding,
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,G112_TECHNICAL_CLOSURE,assertG112ClosureBinding,G106_TECHNICAL_CLOSURE,assertG106ClosureBinding,G105_TECHNICAL_CLOSURE,assertG105ClosureBinding,HUNT_TECHNICAL_CLOSURE,assertHuntClosureBinding,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
@@ -1250,6 +1250,8 @@ function acceptance(ctx,file,sha256) {
     assertG106ClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,release_digest:ctx.v2ReleaseData?.digest});
   if(a.transaction_id===G105_TECHNICAL_CLOSURE.transaction_id)
     assertG105ClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,release_digest:ctx.v2ReleaseData?.digest});
+  if(a.transaction_id===HUNT_TECHNICAL_CLOSURE.transaction_id)
+    assertHuntClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,release_digest:ctx.v2ReleaseData?.digest});
   verifyAcceptanceGates(a,path.dirname(file),KRM);
   return a;
 }
@@ -1271,7 +1273,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
         const browser=verifyReference(path.dirname(acceptanceFile),ref);
         for(const viewport of ['desktop','mobile']){
           const screenshot=browser[viewport].screenshot,target=at(ctx.txRoot,'acceptance/'+viewport+
-            ([G111B_TECHNICAL_CLOSURE.transaction_id,G106_TECHNICAL_CLOSURE.transaction_id,G105_TECHNICAL_CLOSURE.transaction_id].includes(accepted.transaction_id)?'.jpg':'.png'));
+            ([G111B_TECHNICAL_CLOSURE.transaction_id,G106_TECHNICAL_CLOSURE.transaction_id,G105_TECHNICAL_CLOSURE.transaction_id,HUNT_TECHNICAL_CLOSURE.transaction_id].includes(accepted.transaction_id)?'.jpg':'.png'));
           copyVerified(at(path.dirname(at(path.dirname(acceptanceFile),ref.path)),screenshot.path),target,screenshot.sha256);
           browser[viewport].screenshot=reference(path.dirname(dest),target);
         }
@@ -1539,7 +1541,7 @@ async function main(validationProfile) {
     const postRebootContinuation=args['post-reboot-continuation']==='true';
     validationProfile.phaseSync('entry_authority',()=>{
       const identity=canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined});
-      if(identity.g106_technical_closure||identity.g105_technical_closure)assertG111BClosureAction(identity,args.action.slice(3));
+      if(identity.g106_technical_closure||identity.g105_technical_closure||identity.hunt_technical_closure)assertG111BClosureAction(identity,args.action.slice(3));
       return identity;
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
