@@ -59,6 +59,22 @@
       "gapIds": [
         "GAP-G105-SEALED-SIX-SQL-VERIFY"
       ]
+    },
+    {
+      "id": "g105-unstarted-continuation",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-g105-continuation.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-g105-continuation.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "exact-unstarted-g105-admission",
+        "immutable-producer-binding",
+        "retained-executor-diff",
+        "closure-only-regression"
+      ],
+      "limits": "Isolated authority facts; optional G105_TEST_SEALED_ROOT reads immutable artifacts. Does not publish or grant Production authority."
     }
   ],
   "gaps": [
