@@ -10,7 +10,7 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,G112_TECHNICAL_CLOSURE,assertG112ClosureBinding,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
@@ -1243,6 +1243,8 @@ function acceptance(ctx,file,sha256) {
     assertG111BClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,
       lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,
       release_digest:ctx.v2ReleaseData?.digest});
+  if(a.transaction_id===G112_TECHNICAL_CLOSURE.transaction_id)
+    assertG112ClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,release_digest:ctx.v2ReleaseData?.digest});
   verifyAcceptanceGates(a,path.dirname(file),KRM);
   return a;
 }
@@ -1260,7 +1262,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
     const copied=structuredClone(accepted);
     for(const key of Object.keys(copied.gates)) {
       const ref=copied.gates[key].evidence,dest=at(ctx.txRoot,'acceptance/'+key+'.json');
-      if(key==='browser'&&copied.gates.user_visual.pass===false){
+      if(key==='browser'&&copied.gates.user_visual.pass===false&&copied.transaction_id!==G112_TECHNICAL_CLOSURE.transaction_id){
         const browser=verifyReference(path.dirname(acceptanceFile),ref);
         for(const viewport of ['desktop','mobile']){
           const screenshot=browser[viewport].screenshot,target=at(ctx.txRoot,'acceptance/'+viewport+

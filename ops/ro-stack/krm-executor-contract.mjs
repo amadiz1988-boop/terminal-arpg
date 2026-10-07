@@ -1181,7 +1181,7 @@ export const g108JobEffectiveContract=(contract,amendment)=>amendment?
 export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=historicalKrm}={}) {
   const KRM=contract;
   check(receipt?.schema_version==='krm-deployment-receipt-v1' && receipt.result==='PROMOTED' &&
-    equal(receipt.release,identities(KRM)) && (receipt.transaction_id===G111B_TECHNICAL_CLOSURE.transaction_id
+    equal(receipt.release,identities(KRM)) && ([G111B_TECHNICAL_CLOSURE.transaction_id,G112_TECHNICAL_CLOSURE.transaction_id].includes(receipt.transaction_id)
       ? receipt.live_acceptance_results?.pass===false&&receipt.live_acceptance_results.technical_pass===true&&
         receipt.live_acceptance_results.product_pass===false
       : receipt.live_acceptance_results?.pass===true),'KRM_TERMINAL_IDENTITY_INVALID');
@@ -1289,6 +1289,10 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
     assertG111BClosureBinding(a,{transaction_id:receipt.transaction_id,owner_task_id:receipt.owner_task_id,
       lease_id:receipt.lease_id,fencing_generation:receipt.fencing_generation,bundle_sha256:receipt.bundle.sha256,
       release_digest:receipt.release_manifest_digest});
+  }
+  if(a.transaction_id===G112_TECHNICAL_CLOSURE.transaction_id){
+    assertRuntime(receipt.runtime);
+    assertG112ClosureBinding(a,{transaction_id:receipt.transaction_id,owner_task_id:receipt.owner_task_id,lease_id:receipt.lease_id,fencing_generation:receipt.fencing_generation,bundle_sha256:receipt.bundle.sha256,release_digest:receipt.release_manifest_digest});
   }
   if(accepted.user_visual)check(equal(receipt.live_acceptance_results,accepted),'KRM_TERMINAL_ACCEPTANCE_RESULT_CHANGED');
   if(currentBytes) assertFiles(root,[...bundle.native,...(job?.files||bundle.files),...(bundle.removed_files||[]),...(hub?.config||bundle.config||[])]);
@@ -1578,7 +1582,65 @@ function verifyG111BTechnicalClosure(a,base,KRM){
     browser:{pass:true,scope:browser.scope},user_visual:{pass:false,observed:false,status:human.status,history},
     health:{pass:true},authorization_id:d.authorization_id};
 }
+export const G112_TECHNICAL_CLOSURE=Object.freeze({
+  authorization_id:'PC_G112_TRUTHFUL_TECHNICAL_CLOSURE_CANDIDATE_20261007',
+  transaction_id:'G112_HUB_SUPPLY_20261007_4259c5ff',
+  owner_task_id:'G8L-112',lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:22,
+  bundle_sha256:'51B6D9C3EBD3CAE9C28E6D90FEABD30FA1161A457AB585AA07BBCB1DE0786BF6',
+  release_digest:'1778410E5572792C9947A6A1FDC5BEEF7D559790068D57DEA9ADC39B31DCDE51',
+  release:{web_sha:'4259c5ff2e9ff3bdf026f1a26c2c4ad1cc0d11ea',native_sha:'244e22974690e55cdc531dd5cecb79b56abe8461',asset_sha:'0c85ee3543c89a894aced7578d2d120d7bf33510'},
+  disposition:'TECHNICAL_ONLY_GAMEPLAY_BROWSER_OPEN'
+});
+export function assertG112ClosureBinding(a,live){
+  const d=G112_TECHNICAL_CLOSURE;
+  for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest','release','disposition'])
+    check(equal(a[key],d[key]),'KRM_G112_CLOSURE_BINDING:'+key);
+  check(equal(a.authorization,d),'KRM_G112_CLOSURE_AUTHORIZATION');
+  if(live)for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest'])
+    check(equal(live[key],d[key]),'KRM_G112_CLOSURE_LIVE_BINDING:'+key);
+}
+function verifyG112TechnicalClosure(a,base,KRM){
+  const d=G112_TECHNICAL_CLOSURE;assertG112ClosureBinding(a);
+  check(equal(identities(KRM),d.release),'KRM_G112_CLOSURE_SOURCE');
+  const p={};
+  for(const key of ['functional','browser','user_visual','health']){
+    const gate=a.gates?.[key];check(gate?.evidence?.path&&gate.evidence.sha256,'KRM_ACCEPTANCE_GATE_REQUIRED:'+key);
+    p[key]=verifyReference(base,gate.evidence);
+    check(p[key].transaction_id===d.transaction_id&&equal(p[key].release,d.release)&&gate.pass===p[key].pass,
+      'KRM_G112_CLOSURE_EVIDENCE:'+key);
+  }
+  check(p.functional.pass===false&&p.functional.status==='GAMEPLAY_OPEN','KRM_G112_GAMEPLAY_MUST_REMAIN_OPEN');
+  const unresolved=p.functional.unresolved;
+  const expected=[[150069,'BLOCKED','SKILL_516_NOT_ADMITTED'],[150039,'BLOCKED','SUPPLY_RETURN_FUNDS_BLOCKED'],[150097,'BLOCKED','SKILL_52_NOT_ADMITTED'],[150098,'BLOCKED','SKILL_413_NOT_ADMITTED']];
+  check(Array.isArray(unresolved)&&unresolved.length===expected.length&&expected.every(([id,status,reason])=>
+    unresolved.some(r=>r.character_id===id&&r.status===status&&r.reason===reason)),'KRM_G112_UNRESOLVED_REQUIRED');
+  const followup=p.functional.followup;
+  check(followup?.owner==='G8L-112'&&followup.workline==='G112','KRM_G112_FOLLOWUP_REQUIRED');
+  // Inline facts travel with the immutable gate proof; no external mutable
+  // evidence references are needed after the transaction releases its lease.
+  for(const row of [...unresolved,followup])check(row.evidence?.data&&
+    sameHash(krmDigest(JSON.stringify(row.evidence.data)),row.evidence.sha256),'KRM_G112_FACTS_REQUIRED');
+  const human=p.user_visual,history=human.history;
+  check(human.pass===false&&human.observed===false&&human.status==='FRESH_HUMAN_NOT_OBSERVED'&&
+    history?.observed===true&&history.pass===false&&history.transaction_id===G111_VISUAL_FOLLOWUP.transaction_id&&
+    history.user_words===G111_VISUAL_FOLLOWUP.user_report,'KRM_G112_HUMAN_TRUTH_REQUIRED');
+  const browser=p.browser;
+  check(browser.pass===false&&browser.status==='BROWSER_ACCEPTANCE_INCOMPLETE'&&
+    browser.full_player_e2e===false&&Array.isArray(browser.observed)&&Array.isArray(browser.unresolved)&&
+    browser.unresolved.includes('G112_DESKTOP_MOBILE_FINAL_ACCEPTANCE'), 'KRM_G112_BROWSER_TRUTH_REQUIRED');
+  check(p.functional.full_buy_return_resume===false&&p.functional.candidate_count===35,
+    'KRM_G112_FUNCTIONAL_TRUTH_REQUIRED');
+  const health=p.health;
+  check(health.pass===true&&health.record?.exit===0&&health.record.phase==='health'&&
+    health.record.result?.result==='HEALTH_PASS','KRM_G112_HEALTH_REQUIRED');
+  return {pass:false,technical_pass:true,product_pass:false,disposition:d.disposition,
+    functional:{pass:false,status:'GAMEPLAY_OPEN',unresolved,followup},
+    browser:{pass:false,status:browser.status,observed:browser.observed,unresolved:browser.unresolved},user_visual:{pass:false,observed:false,status:human.status,history},
+    health:{pass:true},authorization_id:d.authorization_id};
+}
 export function verifyAcceptanceGates(a,base,KRM){
+  if(a.transaction_id===G112_TECHNICAL_CLOSURE.transaction_id||a.disposition===G112_TECHNICAL_CLOSURE.disposition)
+    return verifyG112TechnicalClosure(a,base,KRM);
   if(a.transaction_id===G111B_TECHNICAL_CLOSURE.transaction_id||a.disposition===G111B_TECHNICAL_CLOSURE.disposition)
     return verifyG111BTechnicalClosure(a,base,KRM);
   const proofs={};

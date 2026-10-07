@@ -22,7 +22,7 @@ import {S16_TRANSACTION,S16_BUNDLE,verifySuccessor16Amendment} from './krm-succe
 import {G108_PINS,verifyG108Amendment} from './krm-successor16-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
-import {G108_SERVICE_ROLLBACK,verifyG108ServiceRollbackTooling,G111_ASSETS_CONTINUATION,G111B_CLOSURE_CONTINUATION,verifyG111AssetsContinuationTooling} from './krm-v2-authority.mjs';
+import {G108_SERVICE_ROLLBACK,verifyG108ServiceRollbackTooling,G111_ASSETS_CONTINUATION,G111B_CLOSURE_CONTINUATION,G112_CLOSURE_CONTINUATION,verifyG111AssetsContinuationTooling} from './krm-v2-authority.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
@@ -454,7 +454,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',G108_PINS.transaction_id,'bundle/bundle.json').toLowerCase();
     if(sameHash(sha256,G108_SERVICE_ROLLBACK.bundle_sha256)&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
       verifyG108ServiceRollbackTooling({bundle:b,bundleHash:sha256,root,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
-    else if([G111_ASSETS_CONTINUATION,G111B_CLOSURE_CONTINUATION].some(p=>sameHash(sha256,p.bundle_sha256))&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
+    else if([G111_ASSETS_CONTINUATION,G111B_CLOSURE_CONTINUATION,G112_CLOSURE_CONTINUATION].some(p=>sameHash(sha256,p.bundle_sha256))&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
       verifyG111AssetsContinuationTooling({bundle:b,bundleHash:sha256,root,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(g108Amended)g108RecoveryTooling=verifyG108Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(webAmended)webRecoveryTooling=verifyWebRecoveryTooling({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
