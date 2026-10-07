@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {SCOPED_PROFILE,SCOPED_CONFIG,DROP_RUNTIME} from '../krm-scoped-native-build.mjs';
 import {WEB_COLUMN_PATH,WEB_COLUMN_SQL,WEB_COLUMN_HASH,webColumnSpec,webColumn,sqlSourceRoot,sqlStateAllowed} from '../krm-web-column.mjs';
 import {stagesFor,adoptsStage} from '../krm-executor-contract.mjs';
 import { test,before,after } from 'node:test';
@@ -330,6 +331,30 @@ test('SQL bytes rechecked at execution; no arbitrary path or fourth SQL admitted
   await assert.rejects(a.inspectSql(-1),/INDEX/);
   const g=fixture(t);g.ctx.bundle.sql.push(g.ctx.bundle.sql[0]);await assert.rejects(g.create(),/FILESET/);
 });
+test('G105 coupled mob data and Native replacement preserve six SQL and savepoints',async t=>{
+ const {f,contract,column,writes}=webColumnFixture(t);f.rows.push(column);delete f.ctx.bundle.native_mode;
+ contract.native.accepted_source_sha='a'.repeat(40);contract.native.release_ref='refs/heads/test';
+ contract.rollover={predecessor:{release:{native_sha:'b'.repeat(40)}}};
+ contract.native_build={profile:SCOPED_PROFILE,schema_version:1,source_sha:'a'.repeat(40),release_ref:contract.native.release_ref,
+ baseline_sha:'b'.repeat(40),compiled_sha:'c'.repeat(40),converter_sha:'d'.repeat(40),converter_ref:'refs/heads/converter',config_paths:SCOPED_CONFIG,changed_runtime_paths:DROP_RUNTIME,
+ evidence:Object.fromEntries(['baseline','build','manifest','source','boundaries','default','custom','reject','converter'].map(k=>[k,'e'.repeat(64)]))};
+ for(const p of SCOPED_CONFIG.slice(1)){
+  const target='.local/ro-stack/rathena/'+p,source='native/'+p,old=Buffer.from('old '+p),next=Buffer.from('next '+p);
+  put(path.join(f.ctx.root,target),old);put(path.join(f.ctx.bundleRoot,source),next);
+  f.ctx.bundle.native.push({path:target,source,sha256:krmDigest(next),preimage_sha256:krmDigest(old)});
+ }
+ put(path.join(f.ctx.bundleRoot,'bundle.json'),JSON.stringify(f.ctx.bundle));f.ctx.bundleHash=krmDigest(fs.readFileSync(path.join(f.ctx.bundleRoot,'bundle.json')));f.ctx.lease.bundle_sha256=f.ctx.bundleHash;f.ctx.lease.fencing_generation=24;
+ f.injection.sql.savepoints=async()=>[{char_id:1,account_id:7,save_map:'g8l_hub',save_x:19,save_y:16}];f.injection.sql.savepointWriters=async()=>{};
+ const runtime=f.injection.runtime;f.injection.runtime=async action=>{const r=await runtime(action);if(action==='stop')f.current.native_port_owners={login:[],char:[],map:[]};return r;};
+ const a=await f.create(),r=await a.applyNative();assert.equal(r.savepoint_preimage.count,1);assert.equal(writes.length,0);
+ assert.equal(r.artifacts.length,8);assert.equal(f.calls.filter(x=>x==='stop').length,1);assert.equal(f.calls.filter(x=>x==='start').length,1);
+ for(const [n,row] of f.ctx.bundle.native.entries()){
+  assert.equal(krmDigest(fs.readFileSync(path.join(f.ctx.root,row.path))),row.sha256);
+  assert.equal(krmDigest(fs.readFileSync(path.join(f.ctx.root,r.rollback,'preimages',String(n)))),row.preimage_sha256);
+ }
+ assert.equal((await a.verifyNative(r)).verified,true);
+});
+
 test('Native success: only four files, exact rollback, one stop/start and receipt process identity',async t=>{
   const f=fixture(t),a=await f.create(),r=await a.applyNative();assert.equal(r.result,'COMPLETE');
   assert.equal(f.calls.filter(x=>x==='stop').length,1);assert.equal(f.calls.filter(x=>x==='start').length,1);
@@ -748,7 +773,7 @@ function webColumnFixture(t){
 }
 test('G106 exact Web SQL uses Web source; rejects arbitrary source, path, bytes and schema',t=>{
  const {contract}=webColumnFixture(t);assert.equal(sqlSourceRoot(contract.sql[5],contract,'native','web'),'web');assert.equal(sqlSourceRoot(contract.sql[0],contract,'native','web'),'native');
- for(const mutate of [x=>x.sql[5].source_sha='a'.repeat(40),x=>x.sql[5].source_authority='NATIVE',x=>x.sql[5].path='arbitrary.sql',x=>x.sql[5].git_blob_sha256='a'.repeat(64),x=>x.sql[5].schema_contract.added_column.default='0',x=>x.rollover.native_mode='APPLY']){const c=structuredClone(contract);mutate(c);assert.throws(()=>webColumn(c),/WEB_COLUMN_CONTRACT/);}
+ for(const mutate of [x=>x.sql[5].source_sha='a'.repeat(40),x=>x.sql[5].source_authority='NATIVE',x=>x.sql[5].path='arbitrary.sql',x=>x.sql[5].git_blob_sha256='a'.repeat(64),x=>x.sql[5].schema_contract.added_column.default='0']){const c=structuredClone(contract);mutate(c);assert.throws(()=>webColumn(c),/WEB_COLUMN_CONTRACT/);}
  assert.equal(sqlStateAllowed(contract,5,'AFTER',5),true);assert.equal(sqlStateAllowed(contract,4,'BEFORE',5),false);assert.equal(sqlStateAllowed(contract,5,'AMBIGUOUS',5),false);
 });
 test('G106 exact additive column applies once, preserves prior schema, and retains on Web rollback',async t=>{

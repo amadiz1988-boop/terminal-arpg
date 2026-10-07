@@ -63,7 +63,7 @@ export function validateReleaseData(d){
     d.private_assets.required_paths.length===d.inventory.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').length&&
     d.private_assets.required_paths.every(p=>d.inventory.some(r=>r.path===p&&r.source_class==='PRIVATE_ASSET_RELEASE')),'PRIVATE_ASSET_INCOMPLETE');
   keys(d.database,['policy','schema_before','schema_after','old_code_compatible','automatic_destructive_rollback','post_start_recovery']);
-  const retainedHub=d.kind==='NATIVE_SUCCESSOR' && d.sources.native.sha==='244e22974690e55cdc531dd5cecb79b56abe8461' &&
+  const retainedHub=d.kind==='NATIVE_SUCCESSOR' &&
     d.database.old_code_compatible===false && d.database.post_start_recovery?.policy==='RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1' &&
     hex(d.database.post_start_recovery.plan_sha256,64);
   if(d.database.post_start_recovery!==undefined){

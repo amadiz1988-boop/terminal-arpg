@@ -9,7 +9,7 @@ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function webColumn(contract){
  if(contract.sql?.length!==6)return null;
  const row=contract.sql[5];
- if(row.path!==WEB_COLUMN_PATH||row.source_authority!=='WEB'||row.source_sha!==contract.web?.accepted_source_sha||!/^[a-f0-9]{40}$/.test(row.source_sha)||row.git_blob_sha256!==WEB_COLUMN_HASH||!equal(row.schema_contract,webColumnSpec())||contract.rollover?.native_mode!=='ADOPT'||contract.native?.accepted_source_sha!=='244e22974690e55cdc531dd5cecb79b56abe8461')throw Error('KRM_WEB_COLUMN_CONTRACT_INVALID');
+ if(row.path!==WEB_COLUMN_PATH||row.source_authority!=='WEB'||row.source_sha!==contract.web?.accepted_source_sha||!/^[a-f0-9]{40}$/.test(row.source_sha)||row.git_blob_sha256!==WEB_COLUMN_HASH||!equal(row.schema_contract,webColumnSpec()))throw Error('KRM_WEB_COLUMN_CONTRACT_INVALID');
  return row.schema_contract;
 }
 export function sqlSourceRoot(row,contract,nativeRoot,webRoot){

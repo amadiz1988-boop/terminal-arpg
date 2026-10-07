@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {SCOPED_PROFILE} from './krm-scoped-native-build.mjs';
 import {webColumn} from './krm-web-column.mjs';
 import path from 'node:path';
 import os from 'node:os';
@@ -543,7 +544,7 @@ async function factory(input,injection) {
     need(names.every(n=>stopped.counts?.[n]===0 && !stopped.pids?.[n] && !stopped.processes?.[n]),'KRM_NATIVE_NOT_STOPPED');
     dependenciesUnchanged(before,stopped);checkNativeBytes('preimage_sha256');
     // This receipt is required before the candidate can first normalize saves.
-    const savepointPreimage=KRM.native.accepted_source_sha===HUB_SAVE_SOURCE?await captureSavepoints():null;
+    const savepointPreimage=KRM.native.accepted_source_sha===HUB_SAVE_SOURCE||KRM.native_build?.profile===SCOPED_PROFILE?await captureSavepoints():null;
     for(const [i,row] of bundle.native.entries()) {
       owned();const target=boundedPath(root,row.path),staged=path.join(rollback,'stage',String(i));
       need((row.preimage_sha256===null?!fs.existsSync(target):equalHash(hash(target),row.preimage_sha256)) && equalHash(hash(staged),row.sha256),'KRM_NATIVE_PRECOPY_CHANGED');

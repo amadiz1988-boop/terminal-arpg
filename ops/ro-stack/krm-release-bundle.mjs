@@ -1,5 +1,6 @@
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
 import fs from 'node:fs';
+import {SCOPED_PROFILE} from './krm-scoped-native-build.mjs';
 import {webColumn,sqlSourceRoot} from './krm-web-column.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -216,6 +217,8 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
   const manifest=read(manifestPath),build=read(buildReceipt),baseline=read(at(productionRoot,STATE));
   const artifactRoot=build.artifact_root===undefined?nativeRoot:inspectExistingNativeBuild(build,nativeRoot,KRM).artifact_root;
+  const scoped=build.native_build?.profile===SCOPED_PROFILE;
+  if(scoped)inspectExistingNativeBuild(build,nativeRoot,KRM);
   const beforeStateHash=hash(at(productionRoot,STATE));
   fs.mkdirSync(output,{recursive:false});
   if(binding){
@@ -226,9 +229,9 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   copyVerified(buildReceipt,at(output,'native-build.json'),hash(buildReceipt));
   writeNew(at(output,'preflight.json'),proof);copyVerified(at(productionRoot,STATE),at(output,'baseline.json'),beforeStateHash);
   const native=[...build.artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.path,
-    source:'native/'+r.path,sha256:r.sha256,original:at(artifactRoot,r.path)})),
+    source:'native/'+r.path,sha256:r.sha256,original:scoped?r.source_file:at(artifactRoot,r.path)})),
     ...build.config_artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.source_path,
-      source:'native/'+r.source_path,sha256:r.sha256,original:at(nativeRoot,r.source_path)}))].map(r=>{
+      source:'native/'+r.source_path,sha256:r.sha256,original:scoped?r.source_file:at(nativeRoot,r.source_path)}))].map(r=>{
     copyVerified(r.original,at(output,r.source),r.sha256);
     const {original,...sealed}=r;return {...sealed,preimage_sha256:proof.rollback_plan.native_preimages.find(x=>x.path===r.path)?.sha256};
   });

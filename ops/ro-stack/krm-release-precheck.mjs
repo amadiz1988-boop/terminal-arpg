@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {SCOPED_PROFILE,scopedCoverage,assertScopedBaseline} from './krm-scoped-native-build.mjs';
 import {sqlSourceRoot,sqlStateAllowed} from './krm-web-column.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -107,6 +108,7 @@ export async function precheckKrmRelease(options) {
 // The inspector has already verified the raw evidence and current source bytes.
 // A retained current baseline is not a claim that its suites ran on G112 again.
 export function verifyKrmBuildTestCoverage(result) {
+  if(result.native_build?.profile===SCOPED_PROFILE)return scopedCoverage(result);
   if(result.native_build?.profile==='G112_RETAINED_BUILD_V1') {
     const retained=result.test_applicability?.[0],suite=result.tests_run?.[0];
     check(result.native_git_sha===G112_NATIVE_SHA && result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1' &&
@@ -180,6 +182,8 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
   const build = await attempt('NATIVE_BUILD',()=>run('build',()=>{
     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot,KRM);
     verifyKrmBuildTestCoverage(result);
+    assertScopedBaseline(result,baseline?.bundle);
+    if(result.derived_source)verifyKrmSource(result.derived_source.root,result.derived_source.authority);
     check(shutdownContract(nativeRoot),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
     return result;
   }));

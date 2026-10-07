@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {importScopedNativeBuild} from './krm-scoped-native-build.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KRM, G112_NATIVE_SHA, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths,krmServiceHistoryIndex } from './krm-release-identity.mjs';
@@ -538,6 +539,7 @@ function importG112RetainedBuild(i,inputFile,inputHash,{owner,sha,metadata}) {
 }
 export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadata=null}={}) {
   const i=existingInput(inputFile,inputHash),c=i.contract;
+  if(i.schema_version==='krm-scoped-native-build-input-v1')return importScopedNativeBuild(i,inputFile,inputHash,{owner,sha,metadata});
   if(i.schema_version==='g112-retained-build-input-v1')return importG112RetainedBuild(i,inputFile,inputHash,{owner,sha,metadata});
   check(i.schema_version==='krm-existing-native-build-input-v1' && typeof owner==='string' && owner &&
     i.owner_task_id===owner && c?.owner===owner,'KRM_EXISTING_OWNER');
