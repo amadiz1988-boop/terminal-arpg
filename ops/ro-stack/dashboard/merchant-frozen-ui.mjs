@@ -25,7 +25,7 @@ export function merchantSurface(controller) {
       const input=[...list.querySelectorAll('input')].find(i=>i.dataset.index===String(row.inventoryIndex));
       if(input){input.value=String(Math.min(amount,row.amount));input.dispatchEvent(new Event('input',{bubbles:true}));}
     });
-  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具');
+  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true});
   const paintRows=()=>{
     list.replaceChildren(...rows().map(row=>{
       const item=displayItem(row),line=create('label','town-service-trade-row'),qty=create('input');
@@ -40,7 +40,7 @@ export function merchantSurface(controller) {
       const owned=mode==='sell'?create('small','',`持有 ${row.amount}`):null;
       line.append(itemIcon(item),create('span','town-service-trade-name',item.name),...(owned?[owned]:[]),create('span','town-service-price',zeny(row.unitPrice)),qty);
       return line;
-    }));updateTotal();bagWindow.render();bagWindow.frame.querySelector('.town-service-foot').textContent=`道具 ${bag.length} 種`;
+    }));updateTotal();bagWindow.render();
   };
   const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;quantities.clear();paintRows();});
   frame.append(tabbar,list,foot,notice);scene.append(frame,bagWindow.frame);

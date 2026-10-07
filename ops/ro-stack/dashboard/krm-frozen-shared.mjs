@@ -325,12 +325,18 @@ function quantityDialog(scene, verb, item, onConfirm) {
   input.focus();
 }
 
-function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫') {
+function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫', { categories = false } = {}) {
   const frame = roWindow('道具欄', '');
   frame.classList.add('town-service-bag-window');
   const grid = create('div', 'town-service-bag-grid');
+  let category = 'all';
+  const foot = create('div', 'town-service-foot');
   const render = () => {
-    grid.replaceChildren(...items.map((item) => {
+    const filtered = category === 'all' ? items : items.filter((item) => {
+      const kind = item.category || window.roAssetResolver?.resolveItemAsset(item)?.category || 'etc';
+      return kind === category;
+    });
+    grid.replaceChildren(...filtered.map((item) => {
       const slot = create('button', 'town-service-slot');
       slot.type = 'button';
       slot.title = `${item.refine ? `+${item.refine} ` : ''}${item.name} ×${item.amount}`;
@@ -339,8 +345,18 @@ function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫') 
       if (onActivate) bindDoubleActivate(slot, () => onActivate(item));
       return slot;
     }));
+    if (categories && !filtered.length) grid.append(create('span', 'town-service-empty', '此分類目前沒有道具'));
+    foot.textContent = category === 'all' ? `道具 ${items.length} 種` : `顯示 ${filtered.length} / ${items.length} 種`;
   };
-  const foot = create('div', 'town-service-foot', `道具 ${items.length} 種`);
+  if (categories) {
+    const bar = tabs([['all', '全部'], ['consumable', '消耗品'], ['equipment', '裝備'], ['card', '卡片'], ['etc', '其他']], (id) => {
+      category = id;
+      render();
+      grid.scrollTop = 0;
+    });
+    bar.setAttribute('aria-label', '道具分類');
+    frame.append(bar);
+  }
   frame.append(grid, foot);
   render();
   return { frame, render };

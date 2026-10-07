@@ -11,7 +11,7 @@ body.service-entry-film-active { overflow: hidden; overscroll-behavior: none; }
 .service-entry-retry { justify-self: center; }
 @media (max-width: 520px) {
   .service-entry-host { height: 520px; }
-  .service-entry-host[data-service-kind="MERCHANT"] { height: 640px; }
+  .service-entry-host[data-service-kind="MERCHANT"] { height: 768px; }
   .service-entry-host[data-service-kind="KAFRA"] { height: 660px; }
   #merchant, #refine, #kafra { padding-bottom: 84px; }
   .service-entry-transition { bottom: 84px; }
