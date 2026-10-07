@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-10-07 G104 玩家 Google／Discord 帳號流程查核
+
+獨立候選 `codex/g104-player-oauth-20261007`，base `3316c7e3a8008951dde24f7b269cc5d3c62c3f23`。
+已存在兩 provider 的登入、原帳號綁定、首次 provider 建帳及既有創角接線；保留 account_id 權威，未重造認證或採用延遲候選。
+新增雙 provider flow 17 項及 UI component 32 項 regression；連同既有 suite 共 85 個 TAP 測試通過。更正 Discord 文件過期的「新帳號未開放」與 unlink 條件。
+公開匿名 session 顯示兩 provider configured，Browser 登入按鈕可見且 enabled；秘密設定僅驗證 presence／callback。
+老玩家實際綁定失敗的斷點仍 UNKNOWN；四條真人 provider／創角流程及 MariaDB 原子性 NOT MEASURED，Production mutation = NO。
+詳細 source／fixture 界限與下一步見 `docs/discord-oauth-account-linking-v1.md`。本 checkpoint 為測試及文件補強，不宣稱真人問題已修復。
+
 ## 2026-10-04 G8L-108 轉職剩餘技能點與音樂來源候選
 
 PC9 使用者追加規則：Native 在轉職 options 與 pc_jobchange 前即時檢查 skill_point == 0，
