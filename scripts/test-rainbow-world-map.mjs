@@ -29,6 +29,14 @@ test('lists hide requested maps, sort ranges and keep unknown last',()=>{
  assert.deepEqual(rows.map(r=>r.map),['b','a','c']);
  assert.equal(core.rangeText(rows[2].range),'等級資料未提供');
 });
+test('grid choices name the real maps the server receives',()=>{
+ assert.equal(core.mapLabel(data.maps,'prt_fild01'),`${data.maps.prt_fild01.name} prt_fild01`);
+ const ids=['alberta','alb2trea','tur_dun01','tur_dun02'];
+ const text=core.mapsText(data.maps,ids);
+ for(const id of ids.slice(0,3))assert.ok(text.includes(id),id);
+ assert.ok(text.endsWith('等 4 張'));
+ assert.equal(core.mapLabel({},'unknown_map'),'unknown_map unknown_map');
+});
 test('gray wolf current generator accepts pinned Native coordinate-free rows',()=>{
  const source=fs.readFileSync('scripts/build-ro-map-info.mjs','utf8');
  const literal=source.match(/const match = line\.match\(\s*(\/\^\(\[\^,\\s\][\s\S]*?\/)\s*,?\s*\);/);
@@ -45,9 +53,17 @@ test('gray wolf current generator accepts pinned Native coordinate-free rows',()
  assert.ok('pay_fild01,0,0,0,0\tmonster\tPoring\t1002,15,1000,2000'.match(expression));
  assert.equal('//gw_fild01\tmonster\tx\t1002,1'.match(expression)?.[1],'//gw_fild01');
 });
+// G111b admits exactly one Dashboard change: player-visible farm activation codes.
+const G111B_PUBLIC_ERROR_CODES=["    // G111b: farm activation contract codes; the Browser maps them to player text.",
+ "    'ATTACK_SKILL_',","    'PROFILE_',","    'HP_POTION_',","    'SELF_RECOVERY_SKILL',","    'SUPPLY_',","    'farm_relocation_in_progress',"];
 test('gameplay and identity restore implementation remains at accepted base 78dc',()=>{
  for(const file of ['ops/ro-stack/dashboard/world-map-teleport-presentation.mjs','ops/ro-stack/dashboard/service-entry-session.mjs','ops/ro-stack/dashboard/service-entry.mjs','ops/ro-stack/dashboard.mjs']){
-  const base=execFileSync('git',['show',`78dc7ccb278d23ebb27a51db92ff004067c2804f:${file}`],{encoding:'utf8'});
-  assert.equal(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n'),base.replace(/\r\n/g,'\n'),file);
+  let base=execFileSync('git',['show',`78dc7ccb278d23ebb27a51db92ff004067c2804f:${file}`],{encoding:'utf8'}).replace(/\r\n/g,'\n');
+  if(file==='ops/ro-stack/dashboard.mjs'){
+   const anchor="    'LEGACY_OPENKORE_MIGRATION_REQUIRED',\n";
+   assert.equal(base.split(anchor).length,2,'single allowlist anchor');
+   base=base.replace(anchor,anchor+G111B_PUBLIC_ERROR_CODES.join('\n')+'\n');
+  }
+  assert.equal(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n'),base,file);
  }
 });

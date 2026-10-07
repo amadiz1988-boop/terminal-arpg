@@ -5250,6 +5250,13 @@ function publicErrorMessage(error) {
     'CHAT_',
     'CAPABILITY_NOT_NATIVE',
     'LEGACY_OPENKORE_MIGRATION_REQUIRED',
+    // G111b: farm activation contract codes; the Browser maps them to player text.
+    'ATTACK_SKILL_',
+    'PROFILE_',
+    'HP_POTION_',
+    'SELF_RECOVERY_SKILL',
+    'SUPPLY_',
+    'farm_relocation_in_progress',
     '登入嘗試過多',
     '新帳號建立過於頻繁',
     '帳號服務忙碌',

@@ -10,6 +10,12 @@
   };
   const rangeText = r => r ? `${r.min}～${r.max}` : '等級資料未提供';
   const idsOf = g => [...g.mapIds, ...g.extensions.flatMap(idsOf)];
+  // Player-facing map identity: the same name and id the server receives.
+  const mapLabel = (maps, id) => `${maps[id]?.name ?? id} ${id}`;
+  const mapsText = (maps, ids) => {
+    const shown = ids.slice(0, 3).map(id => mapLabel(maps, id)).join('、');
+    return ids.length > 3 ? `${shown} 等 ${ids.length} 張` : shown;
+  };
   function grid(view, config) {
     const groups = new Map(), cells = new Map(), unmapped = [];
     for (const [family, p] of Object.entries(config.placements))
@@ -45,10 +51,13 @@
   function mount({view, config, nodes, image, detail, select, show, close}) {
     const model = grid(view, config);
     const el = (tag, text, cls) => {const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e;};
-    const choice = (name, ids, action, extension=false) => {
+    // extensionIds lists the extension maps reached through this choice.
+    const choice = (name, ids, action, extensionIds=null) => {
       const b=el('button', null, 'rainbow-choice'); b.type='button';
-      b.append(el('strong',name),el('span',rangeText(range(view.maps,ids))));
-      if(extension)b.append(el('small','含延伸區域'));
+      b.dataset.mapIds=ids.join(' ');
+      b.append(el('strong',ids.length===1&&!extensionIds?mapLabel(view.maps,ids[0]):name),el('span',rangeText(range(view.maps,ids))));
+      if(extensionIds)b.append(el('small','含延伸區域：'+mapsText(view.maps,extensionIds),'rainbow-maps'));
+      else if(ids.length>1)b.append(el('small','實際地圖：'+mapsText(view.maps,ids),'rainbow-maps'));
       b.onclick=action; return b;
     };
     const panel = (name, back) => {
@@ -77,12 +86,14 @@
       if(!g.extensions.length){floors(g,back);return;}
       panel(g.name,back);
       detail.append(choice('主區域 · '+g.name,g.mapIds,()=>floors(g,()=>group(g,back))));
-      for(const child of g.extensions)detail.append(choice(child.name,idsOf(child),()=>group(child,()=>group(g,back)),true));
+      for(const child of g.extensions)detail.append(choice(child.name,idsOf(child),()=>group(child,()=>group(g,back)),
+        child.extensions.length?child.extensions.flatMap(idsOf):null));
     };
     const cellPanel = c => {
       panel(c.label);
       if(c.verified===false)detail.append(el('p','入口關係待核對，此區域獨立保留。'));
-      for(const g of c.groups)detail.append(choice(g.name,g.mapIds,()=>group(g,()=>cellPanel(c)),g.extensions.length>0));
+      for(const g of c.groups)detail.append(choice(g.name,g.mapIds,()=>group(g,()=>cellPanel(c)),
+        g.extensions.length?g.extensions.flatMap(idsOf):null));
     };
     nodes.replaceChildren();
     for(const c of model.cells){
@@ -90,6 +101,7 @@
       b.style.cssText=`left:${c.col*10}%;top:${c.row*12.5}%;width:10%;height:12.5%`;
       const r=range(view.maps,c.mapIds);
       b.setAttribute('aria-label',`${c.label} ${rangeText(r)}`);
+      b.title=`${c.label}：${mapsText(view.maps,c.mapIds)}`;
       b.append(el('span',c.label,'rainbow-name'),el('span',rangeText(r),'rainbow-level'));
       if(c.groups.some(g=>g.extensions.length))b.append(el('span','含延伸區域','rainbow-extension'));
       b.onclick=()=>{if(image.complete&&image.naturalWidth)cellPanel(c);};nodes.append(b);
@@ -98,7 +110,7 @@
     image.onload=ready;image.onerror=ready;ready();
     return model;
   }
-  const api={hidden,range,rangeText,grid,listRows,mount};
+  const api={hidden,range,rangeText,mapLabel,mapsText,grid,listRows,mount};
   root.RainbowWorldMap=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);
