@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "a41f368e3581e8f21c858b7356f219101154df43",
+  "tooling_sha": "a61ae8347a3ff4e2f7f98c95a9d70192d23e96dd",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -435,6 +435,39 @@
         },
         "executor_sha": "8705bcb4b0fa34785a52a2edbe54a048900f710f",
         "fingerprint": "7ECA338FB79A43911B28F9A8867FC7448318C157861B2EE78B1E67411EFCDD7B"
+      }
+    },
+    "G105_DROP_ZENY_20261007": {
+      "status": "ACTIVE",
+      "owner_task_id": "G105_DROP_ZENY_INTEGRATION_20261007",
+      "manifest_digest": "5B9BA5862161C200DD302EF0CE54A9FCE912E7BDED5D0606D556AB08095F89E4",
+      "product_version": "G105_DROP_ZENY_20261007",
+      "post_start_recovery_accepted": true,
+      "post_start_recovery": {
+        "policy": "RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1",
+        "plan_sha256": "0975A97E9BA021308E7C875C0A5B97972DE1D10AD4A85EF0D4DA7923BDB30C28"
+      },
+      "executor_continuation": {
+        "schema_version": "g105-unstarted-executor-continuation-v1",
+        "original": {
+          "transaction_id": "G105_DROP_ZENY_20261007",
+          "owner": "G105_DROP_ZENY_INTEGRATION_20261007",
+          "producer": "a41f368e3581e8f21c858b7356f219101154df43",
+          "producer_fingerprint": "282B491E95A606D8FA164E4B35BFBDD994191F3EF371F1911B23E66B4D7C2BB4",
+          "bundle_sha256": "62476592D07FC81D95804CC9577F8A96B8DEB21CD85A189B9ECD7347900071C0",
+          "producer_release_sha256": "8711DEC82C953A1CF807B91666036EA35838115765C90BFA17153BAD69E2BDBD",
+          "release_digest": "5B9BA5862161C200DD302EF0CE54A9FCE912E7BDED5D0606D556AB08095F89E4"
+        },
+        "executor_sha": "a61ae8347a3ff4e2f7f98c95a9d70192d23e96dd",
+        "fingerprint": "7C1E9DBAA60B9B4FCD476D064B10CB5C90D87215F06A7597C6B6DF913E7369F6",
+        "changed_paths": [
+          "docs/debugging/g105-release-consumer-registry.json",
+          "ops/ro-stack/krm-release-bundle.mjs",
+          "ops/ro-stack/krm-v2-authority.mjs",
+          "ops/ro-stack/tests/test-krm-g105-continuation.mjs",
+          "ops/ro-stack/tests/test-krm-g112-release-consumers.mjs"
+        ],
+        "diff_sha256": "4B4C8196062C6186C6AC862E59231D042282BC6FCB1210A78EEDB84D7A6237A4"
       }
     }
   },
