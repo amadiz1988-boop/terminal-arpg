@@ -231,9 +231,10 @@ function marketRows() {
   const f = S.filter, q = f.q.trim();
   const gear = f.kind === 'weapon' || f.kind === 'armor';
   let rows = S.listings.filter((l) => (f.kind === 'all' || item(l.item).kind === f.kind) && (!f.sub || f.sub === 'all' || item(l.item).sub === f.sub) &&
-    (!gear || !f.noCard || !l.cards.length) && (!gear || !f.refine7 || l.refine >= 7) &&
+    (!gear || !f.noCard || !l.cards.length) && (!gear || !f.refineMin || l.refine >= f.refineMin) &&
     (!gear || !(f.cards && f.cards.length) || l.cards.some((c) => f.cards.includes(c))) &&
-    (!gear || !f.slots || f.slots === 'any' || (f.slots === 'free' ? l.cards.length < (item(l.item).slots || 0) : (item(l.item).slots || 0) === Number(f.slots))) && (!q || label(l.item, l.refine, l.cards).includes(q)));
+    (!gear || f.slots == null || f.slots === 'any' || f.slots === 'free' || (item(l.item).slots || 0) === Number(f.slots)) &&
+    (!gear || !f.freeSlot || l.cards.length < (item(l.item).slots || 0)) && (!q || label(l.item, l.refine, l.cards).includes(q)));
   rows.sort(f.sort === 'low' ? (a, b) => a.unit - b.unit : f.sort === 'high' ? (a, b) => b.unit - a.unit : f.sort === 'end' ? (a, b) => a.left - b.left : (a, b) => b.id - a.id);
   return rows;
 }
@@ -272,8 +273,10 @@ function renderMarket(p) {
   p.innerHTML = head + '<div class="toolbar"><div class="search"><input id="q" type="search" placeholder="搜尋道具名稱" value="' + esc(f.q) + '" enterkeyhint="search"><select id="sort" aria-label="排序"><option value="new">最新上架</option><option value="low">價格低</option><option value="high">價格高</option><option value="end">即將結束</option></select>' + refreshBtn() + '</div>' +
     '<div class="chips" id="kinds">' + [['all', '全部'], ...Object.entries(KIND)].map(([k, v]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + v + '</button>').join('') + '</div>' +
     (SUBS[f.kind] ? '<div class="chips sub" id="subs">' + [['all', '全部' + KIND[f.kind]], ...SUBS[f.kind]].filter(([k]) => k === 'all' || f.allSubs || f.sub === k || S.listings.some((l) => item(l.item).kind === f.kind && item(l.item).sub === k)).map(([k, v]) => { const n = k === 'all' ? 0 : S.listings.filter((l) => item(l.item).kind === f.kind && item(l.item).sub === k).length; return '<button type="button" data-sub="' + k + '" aria-pressed="' + ((f.sub || 'all') === k) + '"' + (k !== 'all' && !n ? ' class="none"' : '') + '>' + v + (k !== 'all' ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('') + '<button type="button" id="allSubs" class="more-chip">' + (f.allSubs ? '只看有商品' : '顯示全部') + '</button></div>' : '') +
-    (f.kind === 'weapon' || f.kind === 'armor' ? '<div class="chips sub" id="gearFlags"><button type="button" id="cardPick" aria-pressed="' + !!(f.cards && f.cards.length) + '">' + (f.cards && f.cards.length ? '插卡：' + esc(f.cards.map((c) => item(c).zh.replace('卡片', '')).join('、')) + ' ✕' : '插卡 ▾') + '</button><button type="button" data-flag="noCard" aria-pressed="' + !!f.noCard + '">未插卡</button><button type="button" data-flag="refine7" aria-pressed="' + !!f.refine7 + '">+7 以上</button></div>' +
-      '<div class="chips sub" id="slotChips">' + [['any', '洞數不限'], ['0', '無洞'], ['1', '1 洞'], ['2', '2 洞'], ['3', '3 洞'], ['4', '4 洞'], ['free', '還有空洞']].map(([k, v]) => '<button type="button" data-slots="' + k + '" aria-pressed="' + ((f.slots || 'any') === k) + '">' + v + '</button>').join('') + '</div>' : '') + '</div>' +
+    (f.kind === 'weapon' || f.kind === 'armor' ? '<div class="chips sub" id="gearFlags"><button type="button" id="cardPick" aria-pressed="' + !!(f.cards && f.cards.length) + '">' + (f.cards && f.cards.length ? '插卡：' + esc(f.cards.map((c) => item(c).zh.replace('卡片', '')).join('、')) + ' ✕' : '插卡 ▾') + '</button><button type="button" data-flag="noCard" aria-pressed="' + !!f.noCard + '">未插卡</button>' +
+      '<label class="chip-select' + (f.refineMin ? ' on' : '') + '">精煉 ≥<select id="refineMin" aria-label="精煉值下限"><option value="0">不限</option>' + Array.from({ length: 20 }, (_, i) => '<option value="' + (i + 1) + '">+' + (i + 1) + '</option>').join('') + '</select></label></div>' +
+      '<div class="chips sub" id="slotChips"><label class="chip-select' + (f.slots != null && f.slots !== 'any' && f.slots !== 'free' ? ' on' : '') + '">洞數<select id="slotCount" aria-label="洞數"><option value="any">不限</option><option value="0">無洞</option>' + [1, 2, 3, 4].map((n) => '<option value="' + n + '">' + n + ' 洞</option>').join('') + '</select></label>' +
+      '<button type="button" data-flag="freeSlot" aria-pressed="' + !!f.freeSlot + '">還有空洞</button></div>' : '') + '</div>' +
     '<p class="hint refreshed">' + refreshedText() + '</p><div class="list" id="list"></div>';
   p.querySelector('#sort').value = f.sort;
   const draw = () => {
@@ -284,11 +287,13 @@ function renderMarket(p) {
   bindView(); bindRefresh(p, renderMarket);
   p.querySelector('#q').oninput = (e) => { f.q = e.target.value; draw(); };
   p.querySelector('#sort').onchange = (e) => { f.sort = e.target.value; save(); draw(); };
-  p.querySelectorAll('#kinds button').forEach((b) => (b.onclick = () => { f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; f.slots = 'any'; save(); renderMarket(p); }));
+  p.querySelectorAll('#kinds button').forEach((b) => (b.onclick = () => { f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; f.slots = 'any'; f.freeSlot = false; f.refineMin = 0; save(); renderMarket(p); }));
   p.querySelectorAll('#subs button').forEach((b) => (b.onclick = () => { f.sub = b.dataset.sub; save(); renderMarket(p); }));
   p.querySelectorAll('#gearFlags button[data-flag]').forEach((b) => (b.onclick = () => { f[b.dataset.flag] = !f[b.dataset.flag]; if (b.dataset.flag === 'noCard' && f.noCard) f.cards = []; save(); renderMarket(p); }));
   p.querySelector('#allSubs')?.addEventListener('click', () => { f.allSubs = !f.allSubs; save(); renderMarket(p); });
-  p.querySelectorAll('#slotChips button').forEach((b) => (b.onclick = () => { f.slots = b.dataset.slots; save(); renderMarket(p); }));
+  const rm = p.querySelector('#refineMin'); if (rm) { rm.value = String(f.refineMin || 0); rm.onchange = () => { f.refineMin = Number(rm.value) || 0; save(); renderMarket(p); }; }
+  const sc = p.querySelector('#slotCount'); if (sc) { sc.value = f.slots == null || f.slots === 'free' ? 'any' : String(f.slots); sc.onchange = () => { f.slots = sc.value; save(); renderMarket(p); }; }
+  p.querySelectorAll('#slotChips button[data-flag]').forEach((b) => (b.onclick = () => { f.freeSlot = !f.freeSlot; save(); renderMarket(p); }));
   p.querySelector('#cardPick')?.addEventListener('click', () => { if (f.cards && f.cards.length) { f.cards = []; save(); renderMarket(p); } else cardFilterSheet(p); });
   draw();
 }
