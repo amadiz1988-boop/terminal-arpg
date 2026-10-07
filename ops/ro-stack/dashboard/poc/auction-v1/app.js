@@ -308,11 +308,39 @@ function renderOrders(p) {
   const mine = S.orderView === 'mine';
   p.innerHTML = '<nav class="seg small" role="tablist"><button role="tab" data-v="market" aria-selected="' + !mine + '">收購市場</button><button role="tab" data-v="mine" aria-selected="' + mine + '">我的收購</button></nav>' +
     (mine ? '<div class="actions"><button class="pill primary" id="newOrder" type="button">刊登收購</button></div><div class="list">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, true)).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
-      : '<p class="hint">可直接把背包裡符合的道具賣給收購者，成交後 Zeny 會寄到郵件。</p><div class="list">' + S.orders.map((o) => orderRow(o, false)).join('') + '</div>');
+      : orderToolbar() + '<p class="hint">可直接把背包裡符合的道具賣給收購者，成交後 Zeny 會寄到郵件。</p><div class="list" id="olist"></div>');
   p.querySelectorAll('.seg.small button').forEach((b) => (b.onclick = () => { S.orderView = b.dataset.v; save(); renderOrders(p); }));
   p.querySelector('#newOrder')?.addEventListener('click', orderSheet);
+  if (!mine) bindOrderToolbar(p);
   p.querySelectorAll('[data-order]').forEach((r) => (r.onclick = () => fillSheet(S.orders.find((o) => o.id === Number(r.dataset.order)))));
   p.querySelectorAll('[data-ocancel]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); cancelOrderSheet(S.myOrders.find((o) => o.id === Number(b.dataset.ocancel))); }));
+}
+// Buy-order market filters: name, category, only orders I can fill, sort.
+function orderRows() {
+  const f = S.ofilter || (S.ofilter = { q: '', cat: 'all', mine: false, sort: 'high' }), q = f.q.trim();
+  const rows = S.orders.filter((o) => o.filled < o.total && (f.cat === 'all' || o.category === f.cat) && (!q || item(o.item).zh.includes(q)) && (!f.mine || fillable(o).length > 0));
+  const by = { high: (a, b) => b.unit - a.unit, low: (a, b) => a.unit - b.unit, qty: (a, b) => (b.total - b.filled) - (a.total - a.filled), end: (a, b) => a.left - b.left }[f.sort];
+  return rows.sort(by);
+}
+function orderToolbar() {
+  const f = S.ofilter || (S.ofilter = { q: '', cat: 'all', mine: false, sort: 'high' });
+  return '<div class="toolbar"><div class="search"><input id="oq" type="search" placeholder="搜尋收購道具" value="' + esc(f.q) + '"><select id="osort" aria-label="排序"><option value="high">單價高</option><option value="low">單價低</option><option value="qty">剩餘數量多</option><option value="end">即將結束</option></select></div>' +
+    '<div class="chips" id="ocats">' + [['all', '全部'], ...Object.entries(CATEGORY)].map(([k, v]) => '<button type="button" data-cat="' + k + '" aria-pressed="' + (f.cat === k) + '">' + v.replace('無強化無插卡', '') + '</button>').join('') + '</div>' +
+    '<div class="chips sub"><button type="button" id="omine" aria-pressed="' + f.mine + '">我能交貨 <small>' + S.orders.filter((o) => o.filled < o.total && fillable(o).length).length + '</small></button></div></div>';
+}
+function bindOrderToolbar(p) {
+  const f = S.ofilter;
+  p.querySelector('#osort').value = f.sort;
+  const draw = () => {
+    const rows = orderRows();
+    p.querySelector('#olist').innerHTML = rows.length ? rows.map((o) => orderRow(o, false)).join('') : '<p class="empty">' + (f.mine ? '背包裡沒有符合任何收購單的道具' : '找不到符合的收購') + '</p>';
+    p.querySelectorAll('[data-order]').forEach((r) => (r.onclick = () => fillSheet(S.orders.find((o) => o.id === Number(r.dataset.order)))));
+  };
+  p.querySelector('#oq').oninput = (e) => { f.q = e.target.value; draw(); };
+  p.querySelector('#osort').onchange = (e) => { f.sort = e.target.value; save(); draw(); };
+  p.querySelectorAll('#ocats button').forEach((b) => (b.onclick = () => { f.cat = b.dataset.cat; save(); renderOrders(p); }));
+  p.querySelector('#omine').onclick = () => { f.mine = !f.mine; save(); renderOrders(p); };
+  draw();
 }
 function orderRow(o, mine) {
   const pct = Math.round(o.filled / o.total * 100), can = !mine && fillable(o).length > 0;
