@@ -784,7 +784,6 @@ function startWorldMapCooldown(button, row, render, reselect) {
   void tick();
 }
 let worldMapDetailTrigger = null;
-let worldMapSavePending = false;
 let accountPreferences = null;
 let availableItemIcons = null;
 let itemIconManifestPromise = null;
@@ -7183,14 +7182,6 @@ function renderWorldMapDestinationList() {
   $('#worldMapSavedTownHint').classList.toggle('hidden',
     farmMapAvailabilityData?.player?.savedTownSetupRequired !== true);
   const render = () => {
-    const currentTown = farmMapAvailabilityData?.towns?.find((town) =>
-      town.map === farmMapAvailabilityData?.player?.currentMap);
-    const saveCurrent = $('#worldMapSaveCurrentTown');
-    saveCurrent.classList.toggle('hidden', selectedWorldMapCategory !== 'towns' ||
-      !currentTown || farmMapAvailabilityData?.player?.savedTown?.map === currentTown.map);
-    saveCurrent.disabled = worldMapSavePending;
-    saveCurrent.onclick = currentTown
-      ? () => void saveCurrentWorldMapTown(currentTown.map) : null;
     tabs.replaceChildren(...categories.map((category) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -7242,7 +7233,8 @@ function renderWorldMapDestinationList() {
         button.dataset.category = selectedWorldMapCategory;
         button.title = row.name;
         const name = document.createElement('span');
-        name.textContent = `${row.name}${nameCount.get(row.name) > 1 ? ` ${row.map}` : ''}（${RainbowWorldMap.rangeText(row.range)}）`;
+        const level = selectedWorldMapCategory === 'towns' && !row.range ? '' : `（${RainbowWorldMap.rangeText(row.range)}）`;
+        name.textContent = `${row.name}${nameCount.get(row.name) > 1 ? ` ${row.map}` : ''}${level}`;
         button.append(name);
         button.classList.toggle('long-name', [...row.name.replace(/\s/g, '')].length > 12);
         button.onclick = () => {
@@ -8723,28 +8715,6 @@ function selectTownWorldMap(mapId) {
   };
   submit.focus();
 }
-async function saveCurrentWorldMapTown(mapId) {
-  if (worldMapSavePending || farmMapAvailabilityData?.player?.currentMap !== mapId ||
-      !farmMapAvailabilityData?.towns?.some((town) => town.map === mapId) ||
-      farmMapAvailabilityData?.player?.savedTown?.map === mapId) return;
-  const save = $('#worldMapSaveCurrentTown');
-  worldMapSavePending = true;
-  save.disabled = true;
-  try {
-    await api('/api/saved-town', { method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ mapId }) });
-    await waitForWorldMapAuthority((state) => state.player?.savedTown?.map === mapId);
-    renderWorldMapDestinationList();
-    $('#worldMapStatus').textContent = '已設為儲存據點';
-  } catch (error) {
-    showWorldMapNotice(farmTargetBlockedMessage(error.message));
-  } finally {
-    worldMapSavePending = false;
-    save.disabled = false;
-  }
-}
-
 function syncDiscordUi(discord, { required = false } = {}) {
   const state = discord ?? {};
   const login = $('#discordLoginButton');

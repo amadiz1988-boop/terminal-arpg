@@ -161,14 +161,69 @@ test('reload resumes pending identity by GET without replaying POST', async () =
   const saved = storage();
   saved.setItem('merchant-pending-7', JSON.stringify({ charId: 7, commandId, operation: 'BUY' }));
   let posts = 0;
+  const reads = [];
   const controller = new MerchantController({ storage: saved, wait: async () => {},
     request: async (path, options) => {
       if (options?.method === 'POST') { posts += 1; throw new Error('unexpected POST'); }
+      reads.push(path);
       if (path === '/api/merchant') return after;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   await controller.resume();
   assert.equal(posts, 0);
   assert.equal(controller.state, 'CONFIRMED');
+  assert.equal(saved.getItem('merchant-pending-7'), null);
+  assert.deepEqual(reads, ['/api/merchant',
+    `/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant']);
+});
+
+test('verified service entry readback avoids the extra catalog GET without a pending transaction', async () => {
+  const reads = [];
+  const controller = new MerchantController({ storage: storage(),
+    request: async path => { reads.push(path); return after; } });
+  controller.snapshot = snapshot;
+  await controller.resume(after);
+  assert.deepEqual(reads, []);
+  assert.equal(controller.snapshot, after);
+  assert.equal(controller.state, 'IDLE');
+  assert.equal(controller.busy, false);
+  for (const invalid of [{ ...after, charId: 8 }, { ...after, charId: 0 },
+    { ...after, consistent: false }])
+    await assert.rejects(controller.resume(invalid), /MERCHANT_SNAPSHOT_STALE/);
+  assert.deepEqual(reads, []);
+  assert.equal(controller.snapshot, after);
+  const reloadReads = [];
+  const reload = new MerchantController({ storage: storage(),
+    request: async path => { reloadReads.push(path); return after; } });
+  await reload.resume();
+  assert.deepEqual(reloadReads, ['/api/merchant']);
+  assert.deepEqual([reloadReads.length, reads.length], [1, 0]);
+});
+
+test('verified entry resume preserves pending command identity and waits for receipt readback', async () => {
+  const saved = storage(), reads = [], waits = [], events = [];
+  saved.setItem('merchant-pending-7', JSON.stringify({ charId: 7, commandId, operation: 'BUY' }));
+  let catalogReads = 0;
+  const controller = new MerchantController({ storage: saved,
+    wait: async ms => {
+      waits.push(ms);
+      assert.equal(controller.pending.commandId, commandId);
+      assert.notEqual(saved.getItem('merchant-pending-7'), null);
+      assert.equal(controller.state, 'WAITING_CONFIRMATION');
+    }, update: state => events.push(state),
+    request: async (path, options) => {
+      assert.notEqual(options?.method, 'POST');
+      reads.push(path);
+      if (path === '/api/merchant') return catalogReads++ === 0 ? snapshot : after;
+      return { command: { status: 'CONFIRMED', receipt } };
+    } });
+  controller.snapshot = snapshot;
+  await controller.resume(snapshot);
+  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`,
+    '/api/merchant', '/api/merchant']);
+  assert.deepEqual(waits, [1000]);
+  assert.deepEqual(events, ['IDLE', 'WAITING_CONFIRMATION', 'CONFIRMED']);
+  assert.equal(controller.snapshot, after);
+  assert.equal(controller.pending, null);
   assert.equal(saved.getItem('merchant-pending-7'), null);
 });

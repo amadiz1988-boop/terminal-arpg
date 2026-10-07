@@ -76,6 +76,6 @@ export function mountMerchant(){
   registerServiceEntry('MERCHANT', {close:closeSurface, mount:({host,snapshot,isCurrent})=>{
     if(!isCurrent())return;
     controller.snapshot=snapshot; scene=merchantSurface(controller);openSurface(scene,host);
-    void controller.resume().catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});
+    void controller.resume(snapshot).catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});
   }});
 }

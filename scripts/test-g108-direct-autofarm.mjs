@@ -11,9 +11,9 @@ const between = (a, b) => { const i = source.indexOf(a), j = source.indexOf(b, i
 let checks = 0; const t = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
 const escapeSql = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-await t('new character SQL: South Gate spawn, Kafra save point, no first-job target, one direct-farm marker', () => {
+await t('new character SQL: South Gate spawn, Hub save point, no first-job target, one direct-farm marker', () => {
   const sql = newCharacterSql({ accountId: 9, name: "Ab'c", hair: 99, hairColor: -1, sex: 'F', now: 5, escape: escapeSql }).join('\n');
-  assert.match(sql, /'prt_fild08',170,375,'prontera',150,33,'F'\)/);
+  assert.match(sql, /'prt_fild08',170,375,'g8l_hub',19,16,'F'\)/);
   assert.match(sql, /'Ab\\'c'/); assert.match(sql, /,42,0,'prt_fild08'/);
   assert.doesNotMatch(sql, /terminal_target_job|terminal_onboarding|iz_int|quest/i);
   assert.equal(sql.match(new RegExp(DIRECT_FARM_GRANT + "'", 'g')).length, 1);
@@ -31,7 +31,7 @@ await t('real createCharacter ignores the creation-time first-job target and wri
   assert.equal(await create({ accountId: 9 }, 'Hero', 1, 0, 'M'), true);
   assert.equal(await create({ accountId: 9 }, 'Hero2', 1, 0, 'M', 'thief'), true);
   const all = writes.join('\n');
-  assert.match(all, /'prt_fild08',170,375,'prontera',150,33/); assert.doesNotMatch(all, /terminal_target_job|iz_int/);
+  assert.match(all, /'prt_fild08',170,375,'g8l_hub',19,16/); assert.doesNotMatch(all, /terminal_target_job|iz_int/);
   assert.match(all, /,40,40,11,11,48,0,/, 'Renewal start_status_points 48');
   await assert.rejects(create({ accountId: 9, characterId: 1 }, 'Hero', 1, 0, 'M'), /已有角色/);
   const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "if (url.pathname === '/api/job-target'");
@@ -140,6 +140,6 @@ await t('Dashboard reconciler reuses the canonical controller read and world-map
   assert.match(block, new RegExp(DIRECT_FARM_DONE_GRANT.replace(/[$]/g, '\\$') ? 'DIRECT_FARM_DONE_GRANT' : ''));
   assert.doesNotMatch(block, /start_quest|AUTO_QUEST|start_farm'/);
   assert.match(source, /reconcileDirectAutoFarm\(\)\.catch/);
-  assert.deepEqual([SOUTH_GATE_SPAWN.map, SOUTH_GATE_SAVE_POINT.map], ['prt_fild08', 'prontera']);
+  assert.deepEqual([SOUTH_GATE_SPAWN.map, SOUTH_GATE_SAVE_POINT.map], ['prt_fild08', 'g8l_hub']);
 });
 console.log(`G108_DIRECT_AUTOFARM PASS checks=${checks}`);

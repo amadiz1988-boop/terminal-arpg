@@ -41,8 +41,18 @@ export class MerchantController {
     return this.snapshot;
   }
 
-  async resume() {
-    const snapshot = await this.refresh();
+  async resume(verifiedSnapshot = null) {
+    if (verifiedSnapshot !== null &&
+        (verifiedSnapshot.consistent !== true ||
+         !Number.isSafeInteger(verifiedSnapshot.charId) || verifiedSnapshot.charId <= 0 ||
+         verifiedSnapshot.charId !== this.snapshot?.charId))
+      throw new Error('MERCHANT_SNAPSHOT_STALE');
+    const snapshot = verifiedSnapshot ?? await this.refresh();
+    if (verifiedSnapshot !== null) {
+      // Service entry has just validated this readback before mounting the surface.
+      this.snapshot = snapshot;
+      this.emit('IDLE', snapshot);
+    }
     const raw = this.storage.getItem(pendingKey(snapshot.charId));
     if (!raw) return;
     try {

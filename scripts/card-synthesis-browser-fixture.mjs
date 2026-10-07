@@ -4,10 +4,16 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {randomInt, createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {resolve, extname, normalize, sep} from 'node:path';
 import {parsePools, cardSynthesisSnapshot, validateCardSynthesisIntent} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 import {resolveItemAsset} from '../ops/ro-stack/ro-asset-resolver.mjs';
 const root = resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
+// Same fixture and measurement hooks can serve the exact pre-change UI, without a checkout/copy.
+const uiBaselineSha = process.env.CARD_SYNTHESIS_UI_BASELINE_SHA || '';
+if (uiBaselineSha && !/^[0-9a-f]{40}$/.test(uiBaselineSha)) throw Error('FIXTURE_UI_BASELINE_SHA_INVALID');
+const baselineUi = uiBaselineSha ? execFileSync('git', ['show', uiBaselineSha + ':ops/ro-stack/dashboard/card-synthesis-ui.mjs'],
+  {cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8'}) : null;
 const catalog = parsePools(JSON.parse(readFileSync(resolve(root, 'card-synthesis-pools.json'), 'utf8')));
 const csv = process.env.CARD_CLASSIFICATION_CSV;
 const names = {};
@@ -65,6 +71,9 @@ const artRequestPaths = new Set();
 let activeArtRequests = 0, maxActiveArtRequests = 0;
 const imageStats = {'card-art': {requests: 0, active: 0, peak: 0}, 'item-icon': {requests: 0, active: 0, peak: 0}};
 const imageTrace = [], activeImages = new Map();
+// Opt-in deterministic transport delay and visible timing output for feedback audits.
+const feedbackAuditMs = Number(process.env.CARD_SYNTHESIS_FEEDBACK_AUDIT_MS || 0);
+if (!Number.isInteger(feedbackAuditMs) || feedbackAuditMs < 0 || feedbackAuditMs > 2000) throw Error('FIXTURE_FEEDBACK_DELAY_INVALID');
 const concurrencyDelayMs = Number(process.env.CARD_ART_CONCURRENCY_DELAY_MS || 0);
 if (!Number.isInteger(concurrencyDelayMs) || concurrencyDelayMs < 0 || concurrencyDelayMs > 1000) throw Error('FIXTURE_IMAGE_DELAY_INVALID');
 let artDelayMs = 0, failArt = false;
@@ -132,6 +141,51 @@ import {openSurface} from '/krm-frozen-shared.mjs';
 let scene;const c=new CardSynthesisController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
 if(new URLSearchParams(location.search).has('qa'))document.body.classList.add('qa');
 window.__controller=c;await c.read();scene=cardSynthesisSurface(c);openSurface(scene,document.getElementById('host'));await c.resume();
+if (${feedbackAuditMs} > 0) {
+  const out=document.createElement('output'); out.id='feedback-timing'; out.setAttribute('aria-label','隔離延遲量測');
+  document.querySelector('.fixture-bar').append(out);
+  let start=0, timing=null, windowFramePending=false;
+  const elapsed=()=>+(performance.now()-start).toFixed(2);
+  const publish=()=>{out.textContent=JSON.stringify(timing);window.__cardSynthesisTiming=timing;};
+  const send=c.request.bind(c);
+  c.request=async(path,options)=>{
+    const sample=timing;
+    const phase=options?.method==='POST'?'POST':path==='/api/card_synthesis'?(c.state==='VALIDATING'?'FRESH_READ':'RESULT_READBACK'):'COMMAND';
+    const entry=sample?{phase,startMs:elapsed()}:null;if(entry)sample.requests.push(entry);
+    try {const body=await send(path,options);if(entry){entry.endMs=elapsed();if(body.command)entry.commandStatus=body.command.status;}return body;}
+    catch(error){if(entry){entry.endMs=elapsed();entry.error=error.message;}throw error;}
+    finally{if(sample===timing)publish();}
+  };
+  document.addEventListener('submit',event=>{
+    if (!event.target.matches('.card-synthesis-confirm-body') && !event.target.querySelector('.card-synthesis-confirm-body')) return;
+    if(c.busy||c.pending)return;
+    start=performance.now(); windowFramePending=false;
+    timing={layer:'ISOLATED_BROWSER',uiBaselineSha:${JSON.stringify(uiBaselineSha || 'WORKING_TREE')},injectedReadMs:${feedbackAuditMs},requests:[],windowVisibleDefinition:'visible .csr-stage/.csr-panel bounds after two requestAnimationFrame callbacks; paint opportunity, not pixel timestamp'};
+  },true);
+  new MutationObserver(()=>{
+    if (!timing) return;
+    if (timing.feedbackMs === undefined && ['VALIDATING','SUBMITTING','WAITING_CONFIRMATION'].includes(scene.dataset.state)) {
+      timing.feedbackMs=+(performance.now()-start).toFixed(2);
+      timing.feedbackText=scene.querySelector('.card-synthesis-notice').textContent;
+      timing.controlsDisabled=scene.querySelector('.card-synthesis-submit').disabled;
+    }
+    const stage=scene.querySelector('.csr-stage'),panel=stage?.querySelector('.csr-panel');
+    if(timing.windowDomMs===undefined&&stage){timing.windowDomMs=elapsed();timing.windowPhase=stage.dataset.phase||'CONFIRMED_REEL';timing.reelBeforeConfirmation=!!stage.querySelector('.csr-lane')&&scene.dataset.state!=='CONFIRMED';}
+    if(timing.windowVisibleMs===undefined&&panel&&!windowFramePending){
+      windowFramePending=true;const sample=timing;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(sample!==timing)return;
+        const current=scene.querySelector('.csr-stage .csr-panel'),rect=current?.getBoundingClientRect(),style=current&&getComputedStyle(current);
+        if(rect?.width>0&&rect.height>0&&style.visibility!=='hidden'&&style.display!=='none'&&+style.opacity>0){timing.windowVisibleMs=elapsed();publish();}
+        windowFramePending=false;
+      }));
+    }
+    if (timing.reelVisibleMs === undefined && scene.querySelector('.csr-lane')) timing.reelVisibleMs=elapsed();
+    if (timing.confirmedDomMs === undefined && scene.dataset.state==='CONFIRMED') timing.confirmedDomMs=+(performance.now()-start).toFixed(2);
+    publish();
+  }).observe(scene,{subtree:true,attributes:true,childList:true,characterData:true});
+}
+
 const current=(await(await fetch('/metrics')).json()).mode;
 for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===current));b.onclick=async()=>{await fetch('/fixture/'+b.dataset.mode,{method:'POST'});localStorage.removeItem('card-synthesis-pending-7');location.reload();};}
 for(const id of ['hold','release'])document.getElementById(id).onclick=()=>fetch('/fixture/'+id,{method:'POST'});
@@ -159,7 +213,7 @@ const server = createServer(async (req, res) => { try {
     if (flag === 'switch-character') activeCharId = activeCharId === 7 ? 8 : 7;
     json(res, 200, {mode}); return;
   }
-  if (path === '/api/card_synthesis') { json(res, 200, snapshot()); return; }
+  if (path === '/api/card_synthesis') { if (feedbackAuditMs) await new Promise(resolve => setTimeout(resolve, feedbackAuditMs)); json(res, 200, snapshot()); return; }
   if (/^\/api\/ro\/agents\/(7|8)\/ownership\/commands$/.test(path) && req.method === 'POST') {
     if (Number(path.split('/')[4]) !== activeCharId) { json(res, 409, {error: 'FIXTURE_ACTIVE_CHARACTER_MISMATCH'}); return; }
     let raw = ''; for await (const chunk of req) raw += chunk; const p = JSON.parse(raw);
@@ -213,7 +267,8 @@ const server = createServer(async (req, res) => { try {
     if (art.startsWith(resolve(clientPublic) + sep) && existsSync(art)) { if (path.startsWith('/ro/client/items/')) artRequests++; res.writeHead(200, {'Content-Type': extname(art) === '.webp' ? 'image/webp' : 'image/png'}); res.end(await readFile(art)); return; }
   }
   if (file.startsWith(root + sep) && ['.mjs', '.js', '.css'].includes(extname(file)) && existsSync(file)) {
-    res.writeHead(200, {'Content-Type': extname(file) === '.css' ? 'text/css' : 'text/javascript'}); res.end(await readFile(file)); return;
+    res.writeHead(200, {'Content-Type': extname(file) === '.css' ? 'text/css' : 'text/javascript'});
+    res.end(path === '/card-synthesis-ui.mjs' && baselineUi !== null ? baselineUi : await readFile(file)); return;
   }
   json(res, 404, {error: 'not_found'});
 } catch (error) { json(res, 500, {error: error.message}); } });

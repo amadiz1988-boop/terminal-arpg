@@ -10,7 +10,8 @@
     "API",
     "COMMAND_DISPATCH",
     "NATIVE_ACCEPT",
-    "RECONCILE"
+    "RECONCILE",
+    "BROWSER"
   ],
   "tools": [
     {
@@ -52,6 +53,82 @@
       "gapIds": [
         "GAP-G108-CARD-NATIVE-SOURCE-GUARD"
       ]
+    },
+    {
+      "id": "g104-card-feedback-cost",
+      "status": "READY",
+      "path": "scripts/diagnose-card-synthesis-feedback.mjs",
+      "layers": [
+        "COMMAND_DISPATCH"
+      ],
+      "covers": [
+        "fresh-read-first-feedback",
+        "pending-command-preservation"
+      ],
+      "command": "node scripts/diagnose-card-synthesis-feedback.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-kafra-request-cost",
+      "status": "READY",
+      "path": "scripts/test-kafra-web.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "pending-projection-amplification",
+        "rapid-click-single-post",
+        "authoritative-dual-readback",
+        "terminal-rejection-not-masked-by-snapshot-reason"
+      ],
+      "command": "node --test scripts/test-kafra-web.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-card-browser-feedback",
+      "status": "READY",
+      "path": "scripts/card-synthesis-browser-fixture.mjs",
+      "layers": [
+        "BROWSER"
+      ],
+      "covers": [
+        "feedback-dom-timing",
+        "confirmed-reel-dom-timing",
+        "click-to-visible-loading-shell",
+        "fresh-post-command-readback-timeline",
+        "reel-after-confirmation"
+      ],
+      "command": "CARD_SYNTHESIS_FEEDBACK_AUDIT_MS=800 node scripts/card-synthesis-browser-fixture.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-merchant-entry-request-cost",
+      "status": "READY",
+      "path": "scripts/test-merchant-web.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "verified-entry-no-duplicate-catalog-get",
+        "pending-original-command-reconciliation",
+        "ordinary-reload-refresh"
+      ],
+      "command": "node --test scripts/test-merchant-web.mjs scripts/test-merchant-service-identity.mjs",
+      "limits": "Candidate source tests only; request count 1 to 0 on already verified service-entry mount. No first-visible or live timing improvement claim; polling and receipt/revision/generation/Zeny gates unchanged. Semantic append only on shared adoption.",
+      "gapIds": [
+        "GAP-G104-MERCHANT-ENTRY-REQUEST"
+      ]
     }
   ],
   "gaps": [
@@ -74,6 +151,30 @@
       "requiredTool": "Register existing pinned source guard; shared registry adoption pending",
       "closedBy": [
         "card-synthesis-native-source-guard-v1"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-G104-SERVICE-FEEDBACK-COST",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "Bounded card first-feedback and Kafra pending projection request cost",
+      "requiredTool": "Extend existing controller tests and isolated Browser fixture",
+      "closedBy": [
+        "g104-card-feedback-cost",
+        "g104-kafra-request-cost",
+        "g104-card-browser-feedback"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY; live correlation remains unmeasured"
+    },
+    {
+      "id": "GAP-G104-MERCHANT-ENTRY-REQUEST",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "Bounded merchant entry duplicate catalog request diagnosis",
+      "requiredTool": "Existing controller tests extended with request count and pending readback checks",
+      "closedBy": [
+        "g104-merchant-entry-request-cost"
       ],
       "resolutionScope": "OWN_CANDIDATE_ONLY"
     }

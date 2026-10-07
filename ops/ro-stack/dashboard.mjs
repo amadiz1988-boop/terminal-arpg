@@ -586,11 +586,8 @@ async function playerWorldMapAvailability(account) {
   const currentIsTown = worldMapTownFlagMaps.has(currentMap) ||
     playerWorldMapProjection.townRows.has(currentMap);
   const savedTownRow = playerWorldMapProjection.townRows.get(savedMap);
-  const savedTown = savedTownRow &&
-      (worldMapTownFlagMaps.has(savedMap) ||
-        savedTownRow.saveDestinations?.some((point) =>
-          Number(savedX) === point.x && Number(savedY) === point.y))
-    ? { map: savedMap, name: savedTownRow.name,
+  const savedTown = savedMap === 'g8l_hub' && Number(savedX) === 19 && Number(savedY) === 16
+    ? { map: savedMap, name: savedTownRow?.name ?? '世界樹',
       x: Number(savedX), y: Number(savedY) } : null;
   const rows = [...playerWorldMapProjection.farmRows.values(),
     ...playerWorldMapProjection.townRows.values()].map((row) => {
@@ -599,7 +596,8 @@ async function playerWorldMapAvailability(account) {
       farmable: row.kind === 'farm',
       farmSelectionAvailable: row.kind === 'farm',
       minLevel: row.minLevel,
-      ...(row.kind === 'town' ? { savedPoint: row.savedPoint } : {}) };
+      ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 19, y: 16 } : null,
+        saveAvailable: row.map === 'g8l_hub' } : {}) };
     if (!currentMap || !Number.isSafeInteger(baseLevel) || !Number.isSafeInteger(zeny))
       return { ...playerRow, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
     const decision = worldMapTeleportDecision({ kind: row.kind,
@@ -2024,48 +2022,32 @@ async function buildCanonicalFarmRules(account, base) {
   if (nativeSupplyPolicyCommandEnabled) {
     try { farmRules.supplyPolicy = nativeSupplyPolicy(config); }
     catch { throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE'); }
-    if (farmRules.supplyPolicy.enabled) {
-      const services = await nativeSupplyServicePlan(account);
-      Object.assign(farmRules, services);
-      // Keep the previous single-shop keys for the existing low-consumable path.
-      farmRules.supplyServiceRoute = services.shopServiceRoute;
-      farmRules.supplyNpcName = services.shopNpcName;
-    }
   }
-  if (!nativeSupplyPolicyCommandEnabled || !farmRules.supplyPolicy.enabled) {
-    const savePoint = await readCharacterSavePoint(account.accountId, charId);
-    const shop = SUPPLY_TOWN_SERVICES[savePoint?.map];
-    if (shop) {
-      const graph = await serverAgentWarpGraph();
-      const route = buildTerminalRoute(graph, savePoint.map,
-        shop.map, shop.x, shop.y);
-      if (!route) throw new HttpError(409, 'SAVED_TOWN_SERVICE_UNAVAILABLE');
-      farmRules.supplyServiceRoute = route;
-      farmRules.supplyNpcName = shop.npc;
-    }
-  }
+  // Normal supply always uses World Tree, including the legacy low-item path.
+  const services = await nativeSupplyServicePlan(account);
+  Object.assign(farmRules, services);
+  farmRules.supplyServiceRoute = services.shopServiceRoute;
+  farmRules.supplyNpcName = services.shopNpcName;
+  // Death maintenance uses the same authoritative Hub services as normal supply.
+  farmRules.deathSupplyServicePlan = await nativeDeathSupplyServicePlan(account);
   return farmRules;
 }
 
 async function nativeSupplyServicePlan(account) {
-  const savePoint = await readCharacterSavePoint(account.accountId,
-    account.characterId);
-  const storage = SUPPLY_TOWN_STORAGE[savePoint?.map];
-  const shop = SUPPLY_TOWN_SERVICES[savePoint?.map];
-  if (!storage || !shop || storage.map !== savePoint.map)
-    throw new HttpError(409, 'SUPPLY_HOME_REQUIRED');
-  const graph = await serverAgentWarpGraph();
-  const storageServiceRoute = buildTerminalRoute(graph, savePoint.map,
-    storage.map, storage.x, storage.y);
-  const shopServiceRoute = buildTerminalRoute(graph, savePoint.map,
-    shop.map, shop.x, shop.y);
-  if (!storageServiceRoute || !shopServiceRoute)
-    throw new HttpError(409, 'SUPPLY_SERVICE_UNAVAILABLE');
-  return { storageNpcName: storage.npc, shopNpcName: shop.npc,
-    storageMenuIndex: storage.storageMenuIndex,
-    storageServiceRoute, shopServiceRoute };
+  // Canonical World Tree merchant/kafra metadata: NPC cells 14,20 / 19,24.
+  // Native owns arrival at g8l_hub,19,16; these are the in-map approach legs.
+  const graph = new Map();
+  const storageServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 19, 23);
+  const shopServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 14, 19);
+  return { storageNpcName: '#G8L_HubStorage', shopNpcName: 'G8L_HubMerchant',
+    storageMenuIndex: 1, storageServiceRoute, shopServiceRoute };
 }
 
+async function nativeDeathSupplyServicePlan(account) {
+  const services = await nativeSupplyServicePlan(account);
+  return { ...services, supplyServiceRoute: services.shopServiceRoute,
+    supplyNpcName: services.shopNpcName };
+}
 
 // True when the character is owned by the native SERVER_AGENT controller. Used
 // by the combat terminal to pick the native Event Ledger source instead of the
@@ -3001,7 +2983,8 @@ async function readPersistedRelocation(accountId) {
     const value = JSON.parse(
       await readFile(persistedRelocationPath(accountId), 'utf8'),
     );
-    if (value?.cancelled === true) return { cancelled: true, characterId: Number(value.characterId) };
+    if (value?.cancelled === true) return { cancelled: true, characterId: Number(value.characterId),
+      manualIntent: value.manualIntent };
     return /^[a-z0-9_]{1,31}$/.test(String(value?.targetMap ?? ''))
       ? { targetMap: String(value.targetMap), kind: String(value.kind ?? 'route-farm'),
         characterId: Number(value.characterId) || null,
@@ -3684,6 +3667,109 @@ async function queueArrivedFarmActivation(account, pending, revision) {
   }, activation.rules, activation);
 }
 
+async function ensureIdleFarmSupplyPolicy(account, controller) {
+  if (controller.agentMode !== 'PERSISTENT_IDLE') return controller;
+  const charId = Number(account.characterId);
+  const ownership = await getOwnershipStatus(account, charId);
+  if (Number(ownership.revision) !== Number(controller.revision))
+    throw new HttpError(409, 'revision_conflict');
+  if (Object.hasOwn(ownership.targetRules ?? {}, 'supplyPolicy')) return controller;
+  // An idle agent without target_rules exports no configured supply reason.
+  // Confirm the saved policy through the existing Native command before using
+  // that readback to authorize farm travel. Do not infer need from Web inventory.
+  const applied = await configureSavedNativeSupplyPolicy(account, { editable: true });
+  if (!applied.applied || applied.command?.status !== 'CONFIRMED')
+    throw new HttpError(503, applied.reason || 'SUPPLY_POLICY_UNAVAILABLE');
+  const confirmedRevision = Number(applied.command.resultingRevision);
+  if (applied.command.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
+    throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+    if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
+        fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
+      throw new HttpError(409, 'WORLD_MAP_BUSY');
+    if (Number(fresh.revision) !== confirmedRevision)
+      throw new HttpError(409, 'revision_conflict');
+    if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
+        fresh.liveStatus.map === controller.liveStatus.map) return fresh;
+    if (attempt < 4) await sleep(250);
+  }
+  throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+}
+
+// Explicit Browser intent cancels the old generation before waiting for Native.
+// Keep a cancelled marker on timeout: background recovery must not revive it.
+async function queueManualRainbowIntent(account, mapId, kind) {
+  const charId = Number(account.characterId);
+  mapId = String(mapId ?? '').trim();
+  const row = (kind === 'farm' ? playerWorldMapProjection.farmRows
+    : playerWorldMapProjection.townRows).get(mapId);
+  if (!row || row.kind !== kind || !(kind === 'farm'
+    ? row.farmSelectionAvailable : row.townTeleportAvailable))
+    throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+  const intentId = randomUUID();
+  const fresh = await farmOperations.cancel(charId, async () => {
+    pendingRelocations.delete(charId);
+    deferredFarmResume.delete(charId);
+    await writeJsonAtomic(persistedRelocationPath(account.accountId), {
+      cancelled: true, characterId: charId, createdAt: Date.now(),
+      manualIntent: { intentId, targetMap: mapId, kind },
+    });
+    const activationId = farmOperations.activation(charId);
+    if (activationId) {
+      const activation = await waitForResetCommand(account, charId, activationId);
+      farmOperations.assertCurrent();
+      if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(activation?.status))
+        throw new HttpError(409, 'farm_activation_settling');
+    }
+    let confirmedRevision = null, stopped = false;
+    const deadline = Date.now() + 25000;
+    for (let attempt = 0; attempt < 40 && Date.now() < deadline; attempt++) {
+      farmOperations.assertCurrent();
+      const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+      farmOperations.assertCurrent();
+      if (!current.available || current.controller !== SERVER_AGENT_OWNER)
+        throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
+      const live = await readPersistentAgentLiveStatusRow(charId);
+      farmOperations.assertCurrent();
+      const coherent = live?.resident === true && Number.isFinite(live.ageMs) &&
+        live.ageMs >= 0 && live.ageMs <= LIVE_STATUS_MAX_AGE_MS &&
+        Number.isSafeInteger(current.revision) && Number(live.revision) === current.revision &&
+        (confirmedRevision === null || current.revision === confirmedRevision);
+      if (confirmedRevision !== null && current.revision > confirmedRevision)
+        throw new HttpError(409, 'revision_conflict');
+      // Let the existing death lifecycle reach a living resident; never reissue Stop.
+      if (coherent && Number(live.hp) > 0) {
+        if (current.agentMode === 'PERSISTENT_IDLE' && live.runtimePhase === 'IDLE') return current;
+        if (!stopped) {
+          if (current.agentMode !== 'AUTO_FARM' &&
+              !/^(DEATH_|SUPPLY|INVENTORY_MAINTENANCE|RETURN_TO_FARM)/.test(live.runtimePhase))
+            throw new HttpError(409, 'WORLD_MAP_BUSY');
+          const command = await queueOwnershipCommand(account, charId,
+            { action: 'stop_farm', expectedRevision: current.revision });
+          stopped = true;
+          const receipt = await waitForResetCommand(account, charId, command.commandId);
+          farmOperations.assertCurrent();
+          if (receipt?.status !== 'CONFIRMED')
+            throw new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+          confirmedRevision = receipt.resultingRevision;
+          if (!Number.isSafeInteger(confirmedRevision))
+            throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
+        }
+      }
+      if (attempt < 39) await sleep(250);
+    }
+    throw new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+  });
+  return farmOperations.run(charId, async () => {
+    const marker = await readPersistedRelocation(account.accountId);
+    farmOperations.assertCurrent();
+    if (marker?.manualIntent?.intentId !== intentId)
+      throw new HttpError(409, 'farm_intent_cancelled');
+    return queuePlayerWorldMapTeleport(account, fresh, mapId, kind);
+  }, { explicit: true });
+}
+
 async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   kind = 'farm', { recovering = false } = {}) {
   const charId = Number(account.characterId);
@@ -3762,6 +3848,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         cost: 0, cooldownSeconds: 0, command };
     }
     if (nativeSupplyPolicyCommandEnabled && kind === 'farm') {
+      controller = await ensureIdleFarmSupplyPolicy(account, controller);
       const preflight = await readFarmMapSupplyPreflight(account, controller);
       if (!preflight.allowed) {
         // prepare_farm_switch still requires an authored anchor. Keep this
@@ -4530,6 +4617,9 @@ async function queueOwnershipCommand(
       )
     payloadObject.supplyPolicy = await loadNativeSupplyPolicy(account);
   }
+  if (action === 'set_saved_town' && (payloadObject.targetMap !== 'g8l_hub' ||
+      payloadObject.saveX !== 19 || payloadObject.saveY !== 16))
+    throw new HttpError(409, 'HUB_SAVE_REQUIRED');
   const payload = JSON.stringify(payloadObject);
   const payloadHash = createHash('sha256')
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
@@ -12903,7 +12993,7 @@ async function handleDashboardRequest(request, response) {
         return json(
           response,
           202,
-          await queuePlayerWorldMapTeleport(account, controllerStatus, body.mapId, 'farm'),
+          await queueManualRainbowIntent(account, body.mapId, 'farm'),
         );
       if (
         !controllerStatus.available &&
@@ -12934,16 +13024,14 @@ async function handleDashboardRequest(request, response) {
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
       return json(response, 202,
-        await queuePlayerWorldMapTeleport(account, controller, body.mapId, 'town'));
+        await queueManualRainbowIntent(account, body.mapId, 'town'));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
       const mapId = String(body.mapId ?? '');
-      const town = playerWorldMapProjection.townRows.get(mapId);
-      if (!town || town.kind !== 'town' || !town.townTeleportAvailable)
-        throw new HttpError(409, 'TOWN_DESTINATION_REQUIRED');
+      if (mapId !== 'g8l_hub') throw new HttpError(409, 'HUB_SAVE_REQUIRED');
       const controller = await readCharacterControllerStatus(account,
         Number(account.characterId), { includeFarmTarget: false });
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER ||
@@ -12953,8 +13041,7 @@ async function handleDashboardRequest(request, response) {
         throw new HttpError(409, 'SAVED_TOWN_REQUIRES_PRESENCE');
       const command = await queueOwnershipCommand(account, Number(account.characterId),
         { action: 'set_saved_town', expectedRevision: Number(controller.revision) },
-        { targetMap: mapId, ...(town.kafraSaveService
-          ? { saveX: town.savedPoint.x, saveY: town.savedPoint.y } : {}) });
+        { targetMap: mapId, saveX: 19, saveY: 16 });
       return json(response, 202, { command, targetMap: mapId });
     }
     if (url.pathname === '/api/job-change' && request.method === 'POST') {

@@ -5,11 +5,39 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { kafraSnapshot, kafraCommandPayload, validateKafraSelection, parseKafraReceipt,
   kafraReadbackReady, normalizeKafraPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
-import { KafraController, itemLabel } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
+import { KafraController, itemLabel, reasons } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { snapshot, commandId, syntheticTransfer } from './kafra-test-data.mjs';
 import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 const store = () => { const m = new Map(); return { getItem: k => m.get(k), setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; };
 function intent(s, op = 'DEPOSIT') { return kafraCommandPayload(s, (op === 'DEPOSIT' ? s.inventory : s.storage)[1], op, 2, commandId); }
+test('Kafra surface preserves terminal transaction details over snapshot availability reasons', () => {
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard/kafra-surface.mjs', import.meta.url), 'utf8');
+  const start = source.indexOf('  const states='), end = source.indexOf('  refresh.addEventListener', start);
+  assert.ok(start >= 0 && end > start);
+  const scene = { dataset: {} }, notice = { textContent: '' };
+  let paints = 0;
+  // Execute the real surface render callback with the existing VM fixture seam.
+  // No Browser, Native or transport is substituted as gameplay evidence.
+  runInNewContext(source.slice(start, end), { scene, notice, active: true, film: null, reasons,
+    paint: () => { paints++; }, requestAnimationFrame: () => {} });
+  for (const reason of ['KAFRA_READBACK_STALE', 'KAFRA_SERVICE_UNAVAILABLE']) {
+    for (const [state, detail, expected] of [
+      ['REJECTED', 'STORAGE_SCRIPT_NOT_READY', '交易遭拒絕：STORAGE_SCRIPT_NOT_READY'],
+      ['UNCERTAIN', 'STORAGE_RESULT_UNKNOWN', '結果待確認，請檢查同一筆交易：STORAGE_RESULT_UNKNOWN'],
+      ['REJECTED', null, '交易遭拒絕'],
+      ['UNCERTAIN', null, '結果待確認，請檢查同一筆交易'],
+    ]) {
+      scene.render(state, { reason }, detail);
+      assert.equal(scene.dataset.state, state);
+      assert.equal(notice.textContent, expected);
+    }
+    for (const state of ['IDLE', 'READY']) {
+      scene.render(state, { reason }, null);
+      assert.equal(notice.textContent, reasons[reason]);
+    }
+  }
+  assert.equal(paints, 12);
+});
 test('deposit and withdrawal preserve exact slot, full attributes and both generations', () => {
   const s = snapshot();
   for (const op of ['DEPOSIT','WITHDRAW']) {
@@ -69,6 +97,45 @@ test('double click only posts once, HTTP acceptance waits for dual readback', as
   assert.equal(await c.submit(s.inventory[1], 'DEPOSIT', 2), false); assert.equal(posts, 1);
   assert.equal(c.state, 'SUBMITTING'); release(); await first;
   assert.equal(c.state, 'CONFIRMED'); assert.ok(events.includes('WAITING_CONFIRMATION'));
+});
+test('pending commands skip redundant projections with equal virtual request costs and rapid clicks', async t => {
+  // Baseline captured before the fix: POST, QUEUED, readback, ACCEPTED,
+  // readback, CONFIRMED, readback. Every request costs the same 200 virtual ms.
+  const requestCostMs = 200, baselineRequests = 7, baselineWaitMs = 2000;
+  for (const operation of ['DEPOSIT', 'WITHDRAW']) for (const rapidClicks of [1, 5, 10]) {
+    await t.test(`${operation} rapid ${rapidClicks}`, async () => {
+      const s = snapshot(), p = intent(s, operation), { after, receipt } = syntheticTransfer(s, p);
+      const requests = [], waits = [], events = [];
+      let virtualMs = 0, posts = 0, commandReads = 0, projectionReads = 0;
+      const c = new KafraController({ storage: store(), newId: () => commandId,
+        wait: async ms => { waits.push(ms); virtualMs += ms; },
+        update: state => events.push({ state, atMs: virtualMs }),
+        request: async (path, options) => {
+          virtualMs += requestCostMs;
+          if (options?.method === 'POST') { posts++; requests.push('POST'); return {}; }
+          if (path === '/api/kafra') {
+            projectionReads++; requests.push('READBACK');
+            assert.equal(commandReads, 3, 'projection must follow command confirmation');
+            return after;
+          }
+          const status = ['QUEUED', 'ACCEPTED', 'CONFIRMED'][commandReads++];
+          requests.push(status);
+          return { command: { commandId, action: p.action, status,
+            ...(status === 'CONFIRMED' ? { resultingRevision: receipt.resultingRevision, receipt } : {}) } };
+        } });
+      c.snapshot = s;
+      const row = (operation === 'DEPOSIT' ? s.inventory : s.storage)[1];
+      const calls = await Promise.all(Array.from({ length: rapidClicks }, () => c.submit(row, operation, 2)));
+      assert.equal(calls.filter(Boolean).length, 1);
+      assert.equal(posts, 1); assert.equal(commandReads, 3); assert.equal(projectionReads, 1);
+      assert.deepEqual(requests, ['POST', 'QUEUED', 'ACCEPTED', 'CONFIRMED', 'READBACK']);
+      assert.deepEqual(waits, [1000, 1000]);
+      assert.equal(events.find(e => e.state === 'SUBMITTING').atMs, 0);
+      assert.equal(virtualMs, 3000);
+      assert.equal(baselineRequests * requestCostMs + baselineWaitMs - virtualMs, 400);
+      assert.equal(c.state, 'CONFIRMED'); assert.equal(c.pending, null); assert.equal(c.snapshot, after);
+    });
+  }
 });
 test('confirmed deposit and withdraw automatically refetch delayed authoritative generations', async () => {
   for (const operation of ['DEPOSIT', 'WITHDRAW']) {
