@@ -30,6 +30,8 @@ Native 來源：`C:\Users\Administrator\source\ghost-island-rathena` HEAD `18e75
 | `g8l_mail_attachment` | 附件：物品完整身分或 Zeny、狀態、領取 commandId |
 | `g8l_ledger` | 守恆流水：commandId、操作、來源位置、去處位置、itemId、unique_id、數量、Zeny、時間；只增不改 |
 | `g8l_boundary_intent` | 邊界操作意圖：commandId、角色、操作、before／after 快照、狀態、建立時間 |
+| `g8l_auction_order_fill` | 每筆填單的預留數量、付款、稅與 commandId |
+| `g8l_auction_item_hold` | 以 unique_id 為主鍵的持久化凍結、原因與偵測時間；不自動解除 |
 
 所有狀態轉移以條件更新完成（`WHERE status = 預期狀態 AND version = 預期版本`），影響列數不為 1 即視為競爭失敗。
 
@@ -49,7 +51,7 @@ Native 來源：`C:\Users\Administrator\source\ghost-island-rathena` HEAD `18e75
 | --- | --- | --- |
 | `service_auction_list` | 背包物品 → 托管；扣上架費 | itemId、inventoryIndex、inventoryGeneration、itemIdentity、quantity、unitPrice |
 | `service_auction_buy` | Zeny → 托管 | listingId、listingVersion、expectedTotal |
-| `service_auction_order_create` | Zeny 押金 → 托管 | 收購條件、unitPrice、quantity、expectedDeposit |
+| `service_auction_order_create` | Zeny 押金 → 托管 | itemId、unitPrice、quantity、expectedDebit |
 | `service_auction_order_fill` | 背包物品 → 托管 | orderId、expectedUnitPrice、itemId、inventoryIndex、inventoryGeneration、itemIdentity、quantity |
 | `service_mail_claim` | 附件 → 背包 | attachments（1～20 筆，每筆 attachmentId、version、claimId） |
 
@@ -103,6 +105,9 @@ rAthena 對背包存檔有回報（`intif.cpp` `TABLE_INVENTORY`）但未使用�
 - 稽核器核對：進入托管的總量 = 托管中 + 郵件附件未領 + 已領取；每種物品與 Zeny 分開核對。
 - 非堆疊物品以 `unique_id` 全域唯一（rAthena 對非堆疊物品自動產生，`pc.cpp` `pc_generate_unique_id`）；同一 unique_id 同時出現在背包、倉庫、托管或附件中兩處以上即告警，並凍結該物品相關拍賣操作。
 
+Native `505ff6a` 已在新交易意圖建立前檢查持久化凍結；購買、附件領取用資料庫目標列的 unique_id。正常 EXECUTING／UNCERTAIN 邊界重疊回報 pending，不建立誤凍結，既有意圖仍依原契約對帳。取消、到期及 Admin 發送也受同一物品限制；其他物品與純 Zeny 操作不受這個 item hold 影響。
+稽核目前覆蓋 inventory、storage、cart_inventory、拍賣寄售與未領附件。有任一未完成邊界時全域稽核 deferred；個別物品的新交易准入仍執行。此覆蓋不等於全伺服器所有儲存位置的唯一性證明。
+
 ## 8. 可行性結論
 
 | 問題 | 結論 |
@@ -118,8 +123,8 @@ rAthena 對背包存檔有回報（`intif.cpp` `TABLE_INVENTORY`）但未使用�
 3. 資料庫讀回確認工具：讀取 `inventory` 相同物品數量與 `char`.`zeny`。（完成）
 4. 對帳器：啟動與角色恢復時處理未完成意圖；線上只在 session 等於資料庫時結算。（完成）
 5. 計時器：到期處理。（T3 `4d25377`，source + SQLite；60 秒／100 筆，未部署）
-6. 下架、取消收購 PA 指令及 Admin 郵件持久化、信箱上限清理、稽核函式。（T3 `4d25377`；Admin transport、玩家文字信清理接線待 T4，audit 自動排程與凍結未完成。見 `world-tree-auction-t3-status.md`）
-7. Dashboard：拍賣與郵件的唯讀投影、指令送出、收據解析（對齊 `merchant-contract.mjs`）。（T4，未開始）
+6. 下架、取消收購 PA 指令及 Admin 郵件持久化、信箱上限清理、稽核函式。（T3 `4d25377`；`505ff6a` 補稽核排程及持久化凍結。Admin transport、玩家文字信清理接線待 T4）
+7. Dashboard：拍賣與郵件的唯讀投影、指令送出、收據解析。（T4 模組與隔離測試完成，正式入口接線未完成。見 `world-tree-auction-continuation-status.md`）
 
 ## 10. 驗收測試
 

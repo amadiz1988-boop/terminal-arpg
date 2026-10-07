@@ -1,10 +1,11 @@
 # 目前狀態
 
-## 2026-10-08 世界樹拍賣場 T3
+## 2026-10-08 世界樹拍賣場 T3 與 T4/T5 來源準備
 
 - Native `4d25377` 完成下架、取消收購、到期計時器，以及 Admin 郵件持久化、信箱清理、守恆與 unique_id 稽核函式。未變更角色 session 的五個交易動作。
 - 本機 SQLite 497、core 121、SQL 146、PA PS 756／C++ 144、來源契約 176 checks PASS；Release 成功。Production、SQL migration 與 Browser live 未執行。
-- audit 自動排程與重複交易凍結、Admin transport 及 T4 Web 接線仍未完成。詳見 [T3 狀態](roadmap/world-tree-auction-t3-status.md)。
+- Native `505ff6a` 已補 unique_id 持久化凍結與既有計時器稽核；SQLite 549、source 187 PASS，Release 成功。正常邊界重疊不誤凍結，其他物品不受影響。
+- T4 收據、指令、唯讀查詢及系統信中文模組完成來源準備，9 個隔離測試 PASS；T5 私有素材登記 22 檔。正式 Dashboard 路由、玩家文字信、追蹤表、Admin transport 與 Browser 接線未完成。詳見 [續作狀態](roadmap/world-tree-auction-continuation-status.md)。
 
 ## 2026-10-06 G104 管理工具部署進度
 

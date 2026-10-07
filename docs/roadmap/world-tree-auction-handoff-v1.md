@@ -4,7 +4,8 @@
 授權範圍：Native source 與隔離測試。Production 部署、正式 SQL 套用、權限擴張皆未授權。
 
 2026-10-08 T3 checkpoint：Native `4d25377`，下架、取消、到期計時器、Admin 郵件持久化函式、信箱清理及稽核函式已完成來源與隔離測試。SQLite 497、core 121、SQL 146、PA PS 756／C++ 144、source 176 PASS；Release 成功。
-完整結果及限制見 [T3 狀態](world-tree-auction-t3-status.md)。Admin transport、玩家文字信清理接線仍待 T4；audit 自動排程與重複物品交易凍結仍是正式啟用前缺口，不得宣告已完成。
+歷史結果及限制見 [T3 狀態](world-tree-auction-t3-status.md)。續作 Native `505ff6a` 已補持久化物品凍結及既有計時器稽核，SQLite 549、source 187 PASS，Release 成功。原報告的 audit RETURN_TO_USER 已由本批 FIX_MINIMAL 取代。
+T4 收據、指令與唯讀查詢模組，以及 T5 私有素材登記已完成來源準備；尚未接入正式 Dashboard。最新狀態、精確檔案與接線順序見 [續作狀態](world-tree-auction-continuation-status.md)。Admin transport、玩家文字信與主選單接線仍待完成。
 
 ## 1. 目前完成到哪裡
 
@@ -19,7 +20,7 @@
 
 Native worktree：`C:/Users/Administrator/.codex/worktrees/g8l-auction-native`，branch `codex/g8l-auction-native-v1`，base `18e7572`，local only。
 
-測試指令（Native worktree 根目錄，每次改動後全部要過）：
+測試指令（Native worktree 根目錄，依本批差異選直接相關測試，沿用仍適用的完整契約基線）：
 
 ```powershell
 powershell -File tools/pa-command-contract/Test-G8lAuctionCore.ps1        # 核心 + SQL
@@ -56,11 +57,13 @@ Release 建置：`MSBuild rAthena.sln /p:Configuration=Release /p:Platform=x64 /
 | `expire_sweep(now, limit)` | 逐筆處理到期的 ACTIVE 寄售與收購，每筆一個交易，內容同上（範本 `@auction.listing_expired`、`@auction.order_expired`）；RESERVED 與有預留量的收購單跳過 |
 | `admin_mail_send(request_id, operator, dest_char, title, body, attachment)` | source_ref `ADMIN:<request_id>` 防重送；流水 from_kind `ADMIN` 記錄操作者 |
 | `prune_mailbox(char_id)` | 用 `g8l_auction::auto_delete_selection` 選出要刪的信，逐封 `mail_auto_delete`；系統信寄出後與玩家信寫入後呼叫 |
-| `audit()` | 守恆核對與 `duplicate_unique_ids`；有重複時寫告警並回報 |
+| `audit()` | 守恆核對與 `duplicate_unique_ids`；重複物品寫入 g8l_auction_item_hold，commit 後告警；既有 60 秒計時器先稽核再掃到期 |
 
 PA 接線：`auction_cancel`、`auction_order_cancel` 兩個指令（照 `service_status_reset` 這類不碰 session 的指令登錄，owner 檢查用 record.char_id），到期掃描用 map-server 計時器（每 60 秒，單次上限 100 筆）。
 
 ### T4 Dashboard（低風險）
+
+來源準備：`dashboard/auction-contract.mjs`、`auction-read-model.mjs` 與 `scripts/test-auction-web-contract.mjs`，9 個隔離測試 PASS。模組尚未由 Dashboard import，沒有新增可呼叫的正式 HTTP endpoint。
 
 - 唯讀投影 API：市場（ACTIVE 寄售）、收購（ACTIVE 收購單）、我的寄售與收購、郵件與附件、背包容量。
 - 指令送出：五個邊界動作與兩個取消，payload 欄位見 `conf/persistent_agent_commands.json`。claimId 由 Web 產生 UUID v4 小寫，每個附件一個。
@@ -73,6 +76,7 @@ PA 接線：`auction_cancel`、`auction_order_cancel` 兩個指令（照 `servic
 ### T5 素材與資料（低風險）
 
 七大罪影片、BGM、manifest 依 UI asset manifest 流程登記 hash；卡片效果自授權客戶端道具說明產生；洞數取 item_db `Slots`。
+已登記 `docs/project-control/world-tree-auction-v1-private-assets.json`（22 檔），重建工具 `scripts/build-auction-private-asset-record.mjs`。道具投影沿用中央 resolver，保留逐張完整說明。正式 manifest delivery、全域音量接線及 Browser 驗收待整合。
 
 ## 4. 系統郵件範本
 
