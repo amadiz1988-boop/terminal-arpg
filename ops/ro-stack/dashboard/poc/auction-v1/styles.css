@@ -194,3 +194,6 @@ body.shock .stage-shade{opacity:0}
 .au-resize:hover::after,.au-resize:focus-visible::after,body.resizing .au-resize::after{background:#3f69a8}
 body.resizing{cursor:ew-resize;user-select:none}
 @media (max-width:720px){.au-resize{display:none}}
+.row .cards-line.multi>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .cards-line.multi>span{white-space:normal}
+.kv .card-name{white-space:nowrap}

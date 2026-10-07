@@ -49,6 +49,7 @@ window.AUCTION_FIXTURES = (() => {
     ['Stiletto', 1, 0, [], 1, 42000, 9 * H, '夜貓子'],
     ['Stiletto', 1, 5, ['Lunatic_Card', 'Lunatic_Card'], 1, 150000, 30 * H, '幸運兒'],
     ['Main_Gauche', 1, 8, ['Hydra_Card', 'Hydra_Card', 'Hydra_Card'], 1, 3600000, 58 * H, '刺客公會'],
+    ['Main_Gauche', 1, 6, ['Hydra_Card', 'Mummy_Card', 'Lunatic_Card'], 1, 980000, 45 * H, '混搭玩家'],
     ['Wand', 1, 5, [], 1, 98000, 61 * H, '橡果'],
     ['Guard', 1, 6, [], 1, 260000, 33 * H, '守門人'],
     ['Boots', 1, 0, [], 1, 18000, 3 * H, '旅人'],

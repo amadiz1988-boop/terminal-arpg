@@ -56,7 +56,13 @@ function cardLine(cards) {
 const SLOT_LABEL = { weapon: '武器', armor: '鎧甲', shield: '盾牌', garment: '披肩', shoes: '鞋子', head: '頭飾', accessory: '飾品' };
 const selfEffect = (k) => item(k).kind === 'card' ? (SLOT_LABEL[item(k).sub] ? '插' + SLOT_LABEL[item(k).sub] + '：' : '') + (item(k).effect || '效果資料缺漏') : '';
 const effectLine = (k, cards) => selfEffect(k) || ((cards || []).length ? cardLine(cards) : '');
-const effHtml = (k, cards) => { const t = effectLine(k, cards); return t ? '<span class="cards-line">' + esc(t) + '</span>' : ''; };
+// One line per card type in lists (ellipsis), full text in sheets.
+const effHtml = (k, cards) => {
+  const own = selfEffect(k);
+  if (own) return '<span class="cards-line">' + esc(own) + '</span>';
+  const groups = cardGroups(cards);
+  return groups.length ? '<span class="cards-line multi">' + groups.map(([c, n]) => '<span>' + esc(item(c).zh.replace('卡片', '') + (n > 1 ? ' ×' + n : '') + '：' + (item(c).effect || '效果資料缺漏')) + '</span>').join('') + '</span>' : '';
+};
 const baseName = (k, refine) => (refine ? '+' + refine + ' ' : '') + item(k).zh + (item(k).slots ? '[' + item(k).slots + ']' : '');
 
 /* ---------- Toast ---------- */
@@ -119,7 +125,7 @@ async function loadFilm() {
   try { manifest = await (await fetch('/sin-assets/manifest.json')).json(); } catch { manifest = null; }
   const day = Number(params.get('day')) || taipeiWeekday();
   sin = manifest?.sins.find((s) => s.weekday === day) ?? null;
-  $('#sinBadge').innerHTML = sin ? esc(sin.name) + '・拍賣場管理員<small>今日管理員</small>' : '拍賣場管理員';
+  $('#sinBadge').innerHTML = sin ? esc(sin.name) + '・拍賣場管理員' : '拍賣場管理員';
   if (!sin) return;
   setFocus(sin.idleFocus);
   video.poster = '/sin-assets/' + sin.poster;
@@ -209,7 +215,7 @@ $('#sheetClose').onclick = closeSheet;
 $('#sheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#volumePop').hidden = true; } });
 
-const heroHtml = (k, refine, cards, sub) => '<div class="hero"><span class="ico"><img src="' + icon(k) + '" alt=""></span><div><b>' + esc(label(k, refine, cards)) + '</b>' + effHtml(k, cards) + '<small>' + esc(sub) + '</small></div></div>';
+const heroHtml = (k, refine, cards, sub) => '<div class="hero"><span class="ico"><img src="' + icon(k) + '" alt=""></span><div><b>' + esc(label(k, refine, cards)) + '</b>' + (selfEffect(k) ? effHtml(k) : '') + '<small>' + esc(sub) + '</small></div></div>';
 function stepper(id, value, max) {
   return '<div class="stepper"><button type="button" data-step="-1" data-for="' + id + '">−</button><input id="' + id + '" inputmode="numeric" value="' + value + '" data-max="' + max + '"><button type="button" data-step="1" data-for="' + id + '">＋</button></div>';
 }
@@ -309,7 +315,7 @@ function cardFilterSheet(p) {
 function buySheet(l) {
   const total = l.unit * l.qty, enough = S.zeny >= total, own = l.seller === FX.me;
   openSheet('購買', heroHtml(l.item, l.refine, l.cards, '賣家 ' + l.seller + '・剩 ' + left(l.left)) +
-    (gearKind(l.item) ? '<div class="card kv"><span>洞數</span><b>' + (item(l.item).slots ? (l.cards || []).length + ' / ' + item(l.item).slots + (item(l.item).slots > (l.cards || []).length ? '（還有空洞）' : '（已插滿）') : '無洞') + '</b>' + cardGroups(l.cards).map(([c, n]) => '<span>' + esc(item(c).zh) + (n > 1 ? ' ×' + n : '') + '</span><b class="effect">' + esc(item(c).effect || '效果資料缺漏') + '</b>').join('') + '</div>' : '') +
+    (gearKind(l.item) ? '<div class="card kv"><span>洞數</span><b>' + (item(l.item).slots ? (l.cards || []).length + ' / ' + item(l.item).slots + (item(l.item).slots > (l.cards || []).length ? '（還有空洞）' : '（已插滿）') : '無洞') + '</b>' + cardGroups(l.cards).map(([c, n]) => '<span class="card-name">' + esc(item(c).zh) + (n > 1 ? ' ×' + n : '') + '</span><b class="effect">' + esc(item(c).effect || '效果資料缺漏') + '</b>').join('') + '</div>' : '') +
     '<div class="card kv"><span>數量</span><b>' + l.qty + '</b><span>單價</span><b>' + Z(l.unit) + '</b><hr><span>支付</span><b class="total">' + Z(total) + '</b>' + (enough ? '<span>購買後持有</span><b>' + Z(S.zeny - total) : '<span>還差</span><b>' + Z(total - S.zeny)) + '</b></div>' +
     '<p class="hint">購買後物品會寄到郵件，到郵件領取即可。手續費由賣家支付。</p>' +
     (own ? '<div class="banner">這是你的商品，可到「寄售」分頁下架。</div>' : enough ? '' : '<div class="banner alert">Zeny 不足</div>') +
