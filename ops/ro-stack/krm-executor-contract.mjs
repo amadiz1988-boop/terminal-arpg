@@ -1485,6 +1485,29 @@ export const G108_SERVICE_VISUAL_DEFERRAL=Object.freeze({
   release:{web_sha:'78dc7ccb278d23ebb27a51db92ff004067c2804f',native_sha:'bfd4c1a161617e0f55f099e354928cd945bfd74a',asset_sha:'0014a0b2bccf72bfe2d66a2d1bd44d5dbc2907a6'},
   status:'HUMAN_VISUAL_PENDING',disposition:'DEFERRED_DURING_AUTHORIZED_SLEEP'
 });
+// PC_G111_VISUAL_FOLLOWUP_20261007: the user looked at G111 and reported issues
+// that already existed at the G108 baseline. PC closes G111 as-is and moves the
+// fixes to a follow-up release. The record keeps the human FAIL; it never
+// becomes a human PASS and binds only this transaction, lease, fence and bundle.
+export const G111_VISUAL_FOLLOWUP=Object.freeze({
+  authorization_id:'PC_G111_VISUAL_FOLLOWUP_20261007',
+  transaction_id:'G111_RAINBOW_WORLD_MAP_20261007_b0a7938',
+  lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:20,
+  bundle_sha256:'5C6909780CCDD242E1A3EBAE15B5B14A719B2517A9208E737E322768F092D2E2',
+  release:{web_sha:'b0a79383d0a5c63fba782ded703d35cde6064ef7',native_sha:'bfd4c1a161617e0f55f099e354928cd945bfd74a',asset_sha:'0c85ee3543c89a894aced7578d2d120d7bf33510'},
+  user_report:'傳送有問題，還有些地圖名對不起來，請全面測試；測試期間可以取消冷卻；野外到野外也不能傳。',
+  reported_on:'2026-10-07',
+  classification:'BASELINE_EXISTING_ISSUES_WITH_FOLLOWUP_FIX_BATCH',
+  status:'HUMAN_REPORTED_ISSUES_FOLLOWUP_RELEASE',disposition:'FOLLOWUP_RELEASE_G111B'
+});
+function g111VisualFollowup(a,proof){
+  const d=G111_VISUAL_FOLLOWUP;
+  check(a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
+    equal(proof.authorization,d)&&proof.transaction_id===d.transaction_id&&proof.observed===true&&proof.pass===false&&
+    proof.user_words===d.user_report&&proof.classification===d.classification&&proof.status===d.status&&proof.disposition===d.disposition,
+    'KRM_G111_VISUAL_FOLLOWUP_NOT_AUTHORIZED');
+  return d;
+}
 export function verifyAcceptanceGates(a,base,KRM){
   const proofs={};
   for(const key of ['functional','browser','user_visual']){
@@ -1494,10 +1517,11 @@ export function verifyAcceptanceGates(a,base,KRM){
     check((deferred?proof.pass===false:gate.pass===true&&proof.pass===true)&&equal(proof.release,identities(KRM))&&
       (key==='user_visual'||proof.transaction_id===a.transaction_id),'KRM_ACCEPTANCE_EVIDENCE_INVALID:'+key);
     if(deferred){
-      const d=a.transaction_id===G108_SERVICE_VISUAL_DEFERRAL.transaction_id?G108_SERVICE_VISUAL_DEFERRAL:
+      const followup=a.transaction_id===G111_VISUAL_FOLLOWUP.transaction_id;
+      const d=followup?g111VisualFollowup(a,proof):a.transaction_id===G108_SERVICE_VISUAL_DEFERRAL.transaction_id?G108_SERVICE_VISUAL_DEFERRAL:
         a.release?.web_sha===G108_JOB_WEB.web_sha?{...G108_VISUAL_DEFERRAL,
         release:{...G108_VISUAL_DEFERRAL.release,web_sha:G108_JOB_WEB.web_sha}}:G108_VISUAL_DEFERRAL;
-      check(a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
+      check(followup||a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
         equal(proof.authorization,d)&&proof.transaction_id===d.transaction_id&&proof.observed===false&&proof.status===d.status&&proof.disposition===d.disposition,
         'KRM_G108_VISUAL_DEFERRAL_NOT_AUTHORIZED');
       const browser=proofs.browser;
@@ -1508,7 +1532,7 @@ export function verifyAcceptanceGates(a,base,KRM){
         const ref=browser[viewport].screenshot;
         check(ref?.path&&sameHash(hash(at(path.dirname(at(base,a.gates.browser.evidence.path)),ref.path)),ref.sha256),'KRM_G108_BROWSER_SCREENSHOT_REQUIRED');
       }
-      return {pass:true,technical_pass:true,user_visual:{pass:false,observed:false,status:d.status,disposition:d.disposition,authorization_id:d.authorization_id}};
+      return {pass:true,technical_pass:true,user_visual:{pass:false,observed:followup,status:d.status,disposition:d.disposition,authorization_id:d.authorization_id}};
     }
   }
   return {pass:true};

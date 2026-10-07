@@ -10,7 +10,7 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
@@ -1236,6 +1236,9 @@ function acceptance(ctx,file,sha256) {
   const a=read(file);
   check(a.schema_version==='krm-acceptance-v1' && a.transaction_id===ctx.transactionId &&
     a.lease_id===ctx.lease.lease_id && sameHash(a.bundle_sha256,ctx.bundleHash) && equal(a.release,identities(KRM)),'KRM_ACCEPTANCE_IDENTITY_INVALID');
+  // The G111 follow-up disposition is valid only under the live fence it was granted for.
+  if(a.gates?.user_visual?.pass===false&&a.transaction_id===G111_VISUAL_FOLLOWUP.transaction_id)
+    check(ctx.lease.fencing_generation===G111_VISUAL_FOLLOWUP.fencing_generation,'KRM_G111_VISUAL_FOLLOWUP_FENCE');
   verifyAcceptanceGates(a,path.dirname(file),KRM);
   return a;
 }

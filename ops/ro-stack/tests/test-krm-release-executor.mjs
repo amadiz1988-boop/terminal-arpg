@@ -485,3 +485,38 @@ test('G108 exact overnight deferral requires actual technical browser and screen
   }
   assert.equal(verifyAcceptanceGates(amended.a,dir,newK).technical_pass,true);
 });
+
+import {G111_VISUAL_FOLLOWUP} from '../krm-executor-contract.mjs';
+test('G111 visual follow-up records the human FAIL and only closes with technical PASS',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g111-visual-followup-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const d=G111_VISUAL_FOLLOWUP,K={web:{accepted_source_sha:d.release.web_sha},native:{accepted_source_sha:d.release.native_sha},assets:{git_sha:d.release.asset_sha}};
+  const make=()=>{
+    fs.writeFileSync(at(dir,'desktop.png'),'isolated screenshot bytes');fs.writeFileSync(at(dir,'mobile.png'),'isolated screenshot bytes');
+    const technical={pass:true,transaction_id:d.transaction_id,release:d.release};
+    const values={functional:technical,browser:{...technical,mode:'TEST_PLAYER_REAL_APP',horizontal_overflow:false,
+      desktop:{pass:true,width:1440,height:1000,screenshot:reference(dir,at(dir,'desktop.png'))},mobile:{pass:true,width:390,height:844,screenshot:reference(dir,at(dir,'mobile.png'))}},
+      user_visual:{pass:false,observed:true,transaction_id:d.transaction_id,release:d.release,authorization:d,user_words:d.user_report,
+        classification:d.classification,status:d.status,disposition:d.disposition}};
+    const a={transaction_id:d.transaction_id,lease_id:d.lease_id,bundle_sha256:d.bundle_sha256,release:d.release,gates:{}};
+    for(const [key,value] of Object.entries(values)){atomic(at(dir,key+'.json'),value);a.gates[key]={pass:value.pass,evidence:reference(dir,at(dir,key+'.json'))};}
+    return {a,values};
+  };
+  const good=make();
+  assert.deepEqual(verifyAcceptanceGates(good.a,dir,K),{pass:true,technical_pass:true,user_visual:{pass:false,observed:true,status:d.status,disposition:d.disposition,authorization_id:d.authorization_id}});
+  for(const edit of [x=>x.a.transaction_id='other',x=>x.a.bundle_sha256='0'.repeat(64),x=>x.a.lease_id='other',x=>x.a.release={...d.release,web_sha:'f'.repeat(40)},
+    x=>delete x.values.user_visual.authorization,x=>x.values.user_visual.authorization={...d,fencing_generation:21},
+    x=>x.values.user_visual.observed=false,x=>x.values.user_visual.pass=true,x=>x.values.user_visual.user_words='OK',
+    x=>x.values.user_visual.status='HUMAN_VISUAL_PASS',x=>x.values.user_visual.disposition='NON_BLOCKING_BY_EXPLICIT_USER_DIRECTION',
+    x=>delete x.values.user_visual.classification,
+    x=>x.values.browser.pass=false,x=>x.values.browser.mobile.width=400,x=>x.values.browser.mode='ISOLATED',x=>x.values.browser.desktop.pass=false,
+    x=>x.values.browser.horizontal_overflow=true,x=>x.values.functional.pass=false,x=>x.values.functional.transaction_id='other']){
+    const x=make();edit(x);for(const [key,value] of Object.entries(x.values)){atomic(at(dir,key+'.json'),value);x.a.gates[key].evidence=reference(dir,at(dir,key+'.json'));}
+    assert.throws(()=>verifyAcceptanceGates(x.a,dir,K));
+  }
+  const missing=make();fs.unlinkSync(at(dir,'desktop.png'));assert.throws(()=>verifyAcceptanceGates(missing.a,dir,K));
+  // A G108-shaped unobserved deferral cannot borrow the G111 disposition.
+  const borrowed=make();borrowed.values.user_visual={pass:false,observed:false,transaction_id:d.transaction_id,release:d.release,
+    authorization:G108_VISUAL_DEFERRAL,status:G108_VISUAL_DEFERRAL.status,disposition:G108_VISUAL_DEFERRAL.disposition};
+  atomic(at(dir,'user_visual.json'),borrowed.values.user_visual);borrowed.a.gates.user_visual.evidence=reference(dir,at(dir,'user_visual.json'));
+  assert.throws(()=>verifyAcceptanceGates(borrowed.a,dir,K),/G111_VISUAL_FOLLOWUP/);
+});
