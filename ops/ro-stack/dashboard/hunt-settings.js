@@ -1,7 +1,7 @@
 // Hunt Settings V3 player UI. Presentation and intent only: the server's
 // /api/config admission, Native policy and rAthena remain authoritative.
 import { clone } from './config-schema.mjs';
-import { ATTACK_STYLES, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
+import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
 
 const ITEM = (name) => '/ro/client/items/' + name + '.png';
@@ -13,7 +13,7 @@ const loadSkillTree = () => (skillTreePromise ??= fetch('/ro/data/skill-trees.js
   .then((response) => (response.ok ? response.json() : null)).catch(() => null));
 
 function itemIconPath(itemId) {
-  const known = HEAL_POTIONS.find((item) => item.id === Number(itemId));
+  const known = [...HEAL_POTIONS, ...BUFF_POTIONS].find((item) => item.id === Number(itemId));
   if (known) return known.icon ? ITEM(known.icon) : null;
   if (Number(itemId) === 601) return ITEM('Wing_Of_Fly');
   if (Number(itemId) === 602) return ITEM('Wing_Of_Butterfly');
@@ -38,6 +38,8 @@ function create(root, getContext) {
   // attack-skill-profile.mjs and cannot load in the browser. The server re-checks.
   const editable = () => execution?.capabilities?.['supply.enabled'] === 'SUPPORTED' &&
     (execution?.applied === true || execution?.editable === true);
+  // HUNT_SETTINGS_V3 Native safety is attested separately by the server.
+  const safety = () => editable() && execution?.capabilities?.['combat.huntSafety'] === 'SUPPORTED';
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
   const jobSkills = () => {
@@ -85,9 +87,27 @@ function create(root, getContext) {
       row({ sym: '⇅', title: '藥水使用順序', below: seg('combat.potionOrder', [['cheap', '先喝便宜的'], ['strong', '先喝回復多的']]) }),
       group('找怪'),
       row({ icon: ITEM('Wing_Of_Fly'), title: '用蒼蠅翅膀找怪', sub: '附近沒有怪物時瞬移', ctl: sw('combat.flySearch') }),
+      ...(safety() ? [
+        group('脫離與保護'),
+        row({ icon: ITEM('Wing_Of_Butterfly'), title: 'HP 危急時用蝴蝶翅膀', sub: '回世界樹補給後自動返回', ctl: sw('combat.butterfly.on'),
+          below: c.butterfly.on ? slider('combat.butterfly.hp', LIMITS.butterflyHp, '%') : '' }),
+        row({ icon: ITEM('Wing_Of_Fly'), title: '被圍攻時用蒼蠅翅膀', sub: '同時攻擊我的怪物達到數量', ctl: sw('combat.flyMob.on'),
+          below: c.flyMob.on ? stepper('combat.flyMob.count', LIMITS.mobCount, ' 隻') : '' }),
+        row({ sym: '☠', title: '遇到 MVP 自動避開', sub: '不攻擊 MVP，被 MVP 盯上時瞬移', ctl: sw('combat.mvpAvoid') }),
+      ] : []),
       group('死亡處理'),
       row({ sym: '✝', title: '死亡後自動回補', sub: '回世界樹補給後返回掛機地圖', cls: 'is-locked', ctl: '固定' }),
-      '<p class="hs-note">戰利品由全伺服器自動拾取，不需設定。</p>',
+      ...(safety() ? [
+        row({ sym: '⏸', title: '頻繁死亡時停止掛機', ctl: sw('combat.deathGuard.on'),
+          sub: c.deathGuard.on ? c.deathGuard.window + ' 分鐘內死亡 ' + c.deathGuard.count + ' 次，留在世界樹待機' : '關閉後會一直回補再出發',
+          below: c.deathGuard.on ? stepper('combat.deathGuard.count', LIMITS.deathCount, ' 次') +
+            chips('combat.deathGuard.window', DEATH_GUARD_WINDOWS.map((value) => [value, value + ' 分'])) : '' }),
+        group('輔助藥水'),
+        ...BUFF_POTIONS.map((potion) => row({ icon: potion.icon ? ITEM(potion.icon) : null, title: potion.name,
+          sub: view.supply.buy[potion.id] > 0 ? '效果消失時自動補喝' : '補給清單數量為 0，請在補給頁設定購買',
+          ctl: sw('combat.buffs.' + potion.id) })),
+      ] : []),
+      '<p class="hs-note">' + (safety() ? '職業能否使用輔助藥水由伺服器判定。' : '') + '戰利品由全伺服器自動拾取，不需設定。</p>',
     ].join('');
     const candidates = jobSkills();
     const attackRows = c.attackSkills.map((skill, index) => {
@@ -124,24 +144,29 @@ function create(root, getContext) {
     list.push([ITEM('Wing_Of_Fly'), '蒼蠅翅膀'], [ITEM('Wing_Of_Butterfly'), '蝴蝶翅膀']);
     if (ammo) list.push([ITEM(ammo.icon), ammo.name]);
     for (const potion of HEAL_POTIONS) list.push([potion.icon ? ITEM(potion.icon) : null, potion.name]);
+    if (safety()) for (const potion of BUFF_POTIONS)
+      if (view.combat.buffs[potion.id] || view.supply.buy[potion.id] > 0) list.push([potion.icon ? ITEM(potion.icon) : null, potion.name]);
     return list.map(([src, name]) => '<span class="hs-chip is-lock">' + (src ? '<img src="' + src + '" alt="">' : '') + esc(name) + '</span>').join('');
   }
   const inventoryName = (id) => ctx().inventory?.find((item) => Number(item.itemId) === Number(id))?.name ?? '道具 #' + id;
 
   function supplyPanel() {
     const s = view.supply; const ammo = ammoForClass(ctx().classId);
-    const buyRows = HEAL_POTIONS.map((potion) => row({ icon: potion.icon ? ITEM(potion.icon) : null, title: potion.name,
-      sub: '補到這個數量', ctl: stepper('supply.buy.' + potion.id, LIMITS.buy) })).join('');
+    const buyRows = [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({ icon: potion.icon ? ITEM(potion.icon) : null,
+      title: potion.name, sub: HEAL_POTIONS.includes(potion) ? '回復類：補到這個數量' : '輔助類：回世界樹時順便補',
+      ctl: stepper('supply.buy.' + potion.id, LIMITS.buy) })).join('');
     const extra = s.keepExtra.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unkeep="' + id + '" aria-pressed="true">' +
       (itemIconPath(id) ? '<img src="' + esc(itemIconPath(id)) + '" alt="">' : '') + esc(inventoryName(id)) + ' ✕</button>').join('');
     const general = [
       row({ sym: '⟳', title: '自動回世界樹補給', sub: '條件達成就補給，完成後回到掛機地圖', ctl: sw('supply.enabled') }),
       group('何時補給'),
-      row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', sub: '有購買的回復藥水任一種低於此數量', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶') }),
+      row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
+        sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
       row({ sym: '⚖', title: '負重達到', sub: '90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
       group('補給清單 · 世界樹商店'),
       buyRows,
       '<p class="hs-note">數量是「補到幾瓶」。價格與 Zeny 以商店結算為準。</p>',
+      safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
       group('固定持有 · 不需購買'),
       row({ icon: ITEM('Wing_Of_Fly'), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
       row({ icon: ITEM('Wing_Of_Butterfly'), title: '蝴蝶翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
@@ -230,7 +255,7 @@ function create(root, getContext) {
   }
 
   async function save() {
-    const { config: next, notices } = applyViewToConfig(config, view);
+    const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety() });
     busy = true; status = '正在儲存…'; tone = ''; render();
     try {
       const response = await fetch('/api/config', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' },

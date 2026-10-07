@@ -1,6 +1,6 @@
 // Hunt Settings V3 model contract: defaults, round trip and executor admission.
 import assert from 'node:assert/strict';
-import { defaultCanonicalConfig, validateCanonicalConfig, clone } from '../ops/ro-stack/dashboard/config-schema.mjs';
+import { defaultCanonicalConfig, validateCanonicalConfig, clone, validateHuntSafety, HUNT_SAFETY_DEFAULTS, resolveHuntSafety } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { applyViewToConfig, viewFromConfig, defaultHuntView, KEEP_ALL, SLOT_TRIGGER_OFF } from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
 import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
@@ -36,7 +36,7 @@ Object.assign(view.combat, { style: 'HYBRID_DAMAGE', potionHp: 35, potionOrder: 
   attackSkills: [{ skillId: 5, level: 7, enabled: true, sp: 50 }],
   recoverySkills: [{ skillId: 28, level: 3, enabled: true, hp: 40 }] });
 Object.assign(view.supply, { enabled: true, potionBelow: 20, weight: 70, storeLoot: true, keepExtra: [909, 4001],
-  slotOn: false, buy: { 501: 200, 502: 0, 503: 0, 504: 50 } });
+  slotOn: false, buy: { 501: 200, 502: 0, 503: 0, 504: 50, 645: 0, 656: 0, 657: 0 } });
 const edited = applyViewToConfig(base, view).config;
 ok(() => assert.deepEqual(validateCanonicalConfig(edited), []));
 ok(() => assert.deepEqual(viewFromConfig(edited), view));
@@ -69,5 +69,40 @@ const migrated = applyViewToConfig(legacy, viewFromConfig(legacy)).config;
 ok(() => assert.equal(migrated.supply.services.sell.enabled, false));
 ok(() => assert.deepEqual(migrated.supply.itemRules.find((row) => row.item === '909'), { ...legacy.supply.itemRules.at(-1), sell: false }));
 
-console.log('HUNT_SETTINGS_MODEL_PASS checks=' + checks);
+// 6. HUNT_SETTINGS_V3 Native safety, behind PA_HUNT_SAFETY_V1_ENABLED.
+const safe = { huntSafety: true };
+const safeExecution = { editable: true, capabilities: m1ConfigExecutionCapabilities(true, true, true) };
+ok(() => assert.deepEqual(base.combat.huntSafety, HUNT_SAFETY_DEFAULTS));
+ok(() => assert.deepEqual(applyViewToConfig(base, viewFromConfig(base), safe).config, base));
+ok(() => assert.equal(resolveFarmExecutionProfile(base, { survivalEnabled: true, skillEnabled: false }, { huntSafety: false }).payload.huntSafety, undefined));
+ok(() => assert.deepEqual(resolveFarmExecutionProfile(base, { survivalEnabled: true, skillEnabled: false }, safe).payload.huntSafety,
+  { butterflyBelowPercent: 20, mobbedEscapeCount: 3, mvpAvoid: 2, buffItems: [], deathGuard: { count: 3, windowMs: 600000 } }));
+const safeView = viewFromConfig(base);
+Object.assign(safeView.combat, { butterfly: { on: true, hp: 15 }, flyMob: { on: false, count: 3 }, mvpAvoid: false,
+  deathGuard: { on: true, count: 4, window: 30 }, buffs: { 645: false, 656: true, 657: false } });
+safeView.supply.buy[656] = 20;
+safeView.supply.potionBelow = 20;
+const safeEdited = applyViewToConfig(base, safeView, safe).config;
+ok(() => assert.deepEqual(viewFromConfig(safeEdited), safeView));
+ok(() => assert.deepEqual(validateCanonicalConfig(safeEdited), []));
+ok(() => assert.equal(validateHuntSafety(safeEdited.combat.huntSafety), true));
+ok(() => assert.deepEqual(configWriteAdmission(base, safeEdited, safeExecution), { ok: true, unsupportedPaths: [] }));
+ok(() => assert.deepEqual(configWriteAdmission(base, safeEdited, execution).unsupportedPaths, ['combat.huntSafety']));
+ok(() => assert.deepEqual(resolveFarmExecutionProfile(safeEdited, { survivalEnabled: true, skillEnabled: false }, safe).payload.huntSafety,
+  { butterflyBelowPercent: 15, mobbedEscapeCount: 0, mvpAvoid: 0, buffItems: [656], deathGuard: { count: 4, windowMs: 1800000 } }));
+const safePolicy = nativeSupplyPolicy(safeEdited, { healTotal: true });
+ok(() => assert.equal(safePolicy.healTotalBelow, 20));
+ok(() => assert.deepEqual(safePolicy.buyRules, [{ itemId: 501, minAmount: 20, maxAmount: 100 }, { itemId: 656, minAmount: 0, maxAmount: 20 }]));
+ok(() => assert.ok(safePolicy.itemRules.some((row) => row.itemId === 656 && row.keepAmount === KEEP_ALL && !row.storage)));
+ok(() => assert.equal('healTotalBelow' in nativeSupplyPolicy(safeEdited, { healTotal: false }), false));
+// Without the flag the stored safety and buff rows are left exactly as they were.
+const untouched = applyViewToConfig(safeEdited, viewFromConfig(safeEdited)).config;
+ok(() => assert.deepEqual(untouched.combat.huntSafety, safeEdited.combat.huntSafety));
+ok(() => assert.deepEqual(untouched.supply.services.buy.rules, safeEdited.supply.services.buy.rules));
+// Malformed or missing stored safety falls back to the product defaults.
+ok(() => assert.deepEqual(resolveHuntSafety({ combat: { huntSafety: { butterflyBelowPercent: 99 } } }), HUNT_SAFETY_DEFAULTS));
+ok(() => assert.deepEqual(resolveHuntSafety({ combat: {} }), HUNT_SAFETY_DEFAULTS));
+ok(() => assert.equal(validateHuntSafety({ ...HUNT_SAFETY_DEFAULTS, buffItems: [501] }), false));
+ok(() => assert.equal(validateHuntSafety({ ...HUNT_SAFETY_DEFAULTS, deathGuard: { count: 3, windowMinutes: 7 } }), false));
 
+console.log('HUNT_SETTINGS_MODEL_PASS checks=' + checks);

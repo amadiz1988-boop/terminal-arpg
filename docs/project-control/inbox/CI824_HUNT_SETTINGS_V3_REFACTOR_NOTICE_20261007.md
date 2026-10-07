@@ -3,7 +3,7 @@
 WORKLINE_ID = HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1
 OWNER = 使用者直接指派的本工作視窗（Web 設定 schema／Player Web 設定頁）
 PARENT_WORKLINE = M1_LOCAL_HUNTING_V1
-CURRENT_PHASE = P4 Native 接通（P2 schema 與 P3 正式設定頁已完成 source checkpoint）
+CURRENT_PHASE = P5 驗收（P2～P4 source、Native build 與合約測試完成；部署與 live 驗收待主控）
 CURRENT_BATON_OWNER = 本工作視窗；本檔未移轉任何其他工作線 ownership
 MESSAGE_TYPE = NOTICE ＋ DEPLOY_SCOPE_HOLD_REQUEST
 RECEIVER_ACK = YES（PC9 已收件；PC9_HUNT_SETTINGS_V3_SCOPE_HOLD_ACK_20261007）
@@ -14,7 +14,8 @@ NATIVE_TOUCHED = NO
 GIT_CHECKPOINT = branch codex/hunt-settings-v3，基準 950a33d8（= codex/g106-presentation-integration-20261007 = 目前 Production Web）
 WORKTREE = .tmp-hunt-settings-v3（sparse：ops/ro-stack、scripts、docs、public/ro/data；容量預檢 PASS）
 READY / DONE = SOURCE_READY（Web）/ NO
-NEXT_OWNER_FOR_P4 = D（Native），本工作線停在 Native 邊界
+NATIVE_CHECKPOINT = codex/hunt-settings-v3-native @ 8e3d505（基準 244e229 = 目前 Production Native）
+P4_OWNER = 本工作線（使用者指示由本視窗完成 Native，不轉交 D）
 
 ## 1. 要請主控做的事
 
@@ -179,7 +180,7 @@ BROWSER_UI_PASS = NO（正式 Player Web 尚未整合）
 BACKEND_PATH = SOURCE_PASS
 BROWSER_UI_PASS = ISOLATED_HARNESS_ONLY（正式 Player Web 驗收待部署後）
 
-## 11. P4 Native 契約草案（交 D，bounded child）
+## 11. P4 Native 契約（已由本工作線實作，見第 12 節）
 
 Web 端會在 `start_farm` 的 farm payload 與 `supplyPolicy` 加入下列欄位；欄位缺省時 Native 維持現行行為。Native 接受後，Web 才把對應控制項從隱藏改為可用，並在 `M1_EXECUTOR_PATHS` 登記。
 
@@ -195,3 +196,29 @@ Web 端會在 `start_farm` 的 farm payload 與 `supplyPolicy` 加入下列欄�
 | SP 不足 | `spEmptyFallback: 'attack' \| 'rest'` | 技能 SP 不足時改普攻或坐下回 SP | 純技能角色 fixture |
 
 目標偏好、個別怪物策略、戰利品分類（Web 可展開成 `itemRules`）與隊伍協同另列後續，不在此契約內。
+
+## 12. P4 實作結果（2026-10-07）
+
+使用者指示 Native 也由本視窗完成，不轉交 D。研究後發現圍攻逃離與 MVP 避開 Native 早已存在（`pa_auto_mobbed_escape_count`、`pa_auto_mvp_avoid`），只是全域設定，所以改為每個角色可覆寫；SP 不足時改用普攻也是現行行為。原地休息、找怪等待秒數價值低，不做。
+
+Native `8e3d505`：
+
+- `start_farm.huntSafety`（新 `persistent_agent_hunt_safety.hpp` 解析與判斷）：`mobbedEscapeCount`、`mvpAvoid` 覆寫全域設定（含選怪略過 MVP）；`butterflyBelowPercent` 用蝴蝶翅膀回世界樹，沿用死亡回補流程回原座標；`deathGuard` 時間窗內死亡達次數就停在世界樹待機（`FREQUENT_DEATH_STANDBY`）；`buffItems` 維持 645／656／657 其中最高階的效果，職業與等級由 `pc_useitem` 判定，失敗 10 分鐘內不重試。缺省時行為與現在完全相同。
+- `supplyPolicy.healTotalBelow`：回復藥水合計低於門檻才補給，到商店時全部補到目標量；輔助藥水可列入購買但不會單獨觸發補給。
+- 補給時 Zeny 不足（`SUPPLY_RETURN_FUNDS_BLOCKED`）直接轉待機，不再重試三次。
+- 指令契約 `start_farm` 新增 `huntSafety: object`（`strictUnknownFields` 為 true，舊 Native 會拒絕此欄位）。
+
+Web（本分支後續 commit）：
+
+- `combat.huntSafety` 存在欄位 schema 之外，舊設定檔不需遷移；缺少或不合法時使用產品預設（蝴蝶翅膀 20%、圍攻 3 隻、MVP 避開、10 分鐘死 3 次待機、輔助藥水關）。
+- 功能旗標 `PA_HUNT_SAFETY_V1_ENABLED`（stack 設定 `WebHuntSafetyEnabled`，由 `dashboard-service.ps1` 帶入，預設關）同時控制：`start_farm` 是否帶 `huntSafety`、補給政策是否帶 `healTotalBelow`、伺服器是否認證 `combat.huntSafety` 可寫、設定頁是否顯示新控制項。旗標關閉時 Web 行為與 P3 相同。
+
+部署順序（必須）：先部署 Native `8e3d505` 與其契約，確認健康後再把 `WebHuntSafetyEnabled` 設為 true 並重啟 Dashboard。反過來會讓所有 `start_farm` 因未知欄位被拒。Web 本身可先於 Native 部署，旗標維持關閉即可。
+
+驗證：
+
+- Native：Release x64 `rAthena.sln` 全量建置 0 錯誤，`map-server.exe` SHA256 `50A1FF6DF40FA87B752E7849E6ABE7A884FBE85A43C835A81CB93610596583E4`（建置檔不入 Git）。`pa-hunt-safety` 單元與接線 PASS；`pa-farm-engagement` PASS；指令契約矩陣 143 案例 PASS（含新增 2 案例）；`Test-M1SupplyAlignment` 20 項 PASS；`Test-M1DeathMaintenanceSource` 22 案例 PASS；`Test-M1CanonicalSource` PASS。`Test-M1StopContinuation` 失敗，以未修改的基準原始碼重跑同樣失敗（檢查字串與原始碼換行不符），屬既有問題。
+- Web：模型測試 49 項與既有 8 組設定測試 PASS；隔離 Browser 於旗標開啟時操作頻繁死亡 30 分、關閉圍攻逃離、開啟覺醒藥水並補到 20 瓶後存檔，送出 `huntSafety` 與 `healTotalBelow` 正確，console 錯誤 0，390 寬無橫向溢出。
+- 未執行：Native 部署與 live 行為（單一 runtime 政策下不能另起 map-server）、TEST_PLAYER 真實 Browser。蝴蝶翅膀、頻繁死亡、Zeny 待機、輔助藥水需部署後以 synthetic scenario 與 TEST_PLAYER 驗收。
+
+LIVE_ACCEPTANCE = NOT_RUN
