@@ -117,8 +117,8 @@ rAthena 對背包存檔有回報（`intif.cpp` `TABLE_INVENTORY`）但未使用�
 2. 五個邊界 PA 服務動作與指令契約登錄。（完成，Native `b3c2b83`、`d5defcb`）
 3. 資料庫讀回確認工具：讀取 `inventory` 相同物品數量與 `char`.`zeny`。（完成）
 4. 對帳器：啟動與角色恢復時處理未完成意圖；線上只在 session 等於資料庫時結算。（完成）
-5. 計時器：到期處理。（T3，未開始）
-6. 下架、取消收購、Admin 郵件指令、信箱上限清理與稽核器。（T3，未開始）
+5. 計時器：到期處理。（T3 `4d25377`，source + SQLite；60 秒／100 筆，未部署）
+6. 下架、取消收購 PA 指令及 Admin 郵件持久化、信箱上限清理、稽核函式。（T3 `4d25377`；Admin transport、玩家文字信清理接線待 T4，audit 自動排程與凍結未完成。見 `world-tree-auction-t3-status.md`）
 7. Dashboard：拍賣與郵件的唯讀投影、指令送出、收據解析（對齊 `merchant-contract.mjs`）。（T4，未開始）
 
 ## 10. 驗收測試

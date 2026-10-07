@@ -3,6 +3,9 @@
 狀態：ACTIVE。Tracking：[G8L-112](https://linear.app/g8land/issue/G8L-112)。產品決策：`world-tree-auction-mail-v1.md`；Native 契約：`world-tree-auction-native-contract-v1.md`。
 授權範圍：Native source 與隔離測試。Production 部署、正式 SQL 套用、權限擴張皆未授權。
 
+2026-10-08 T3 checkpoint：Native `4d25377`，下架、取消、到期計時器、Admin 郵件持久化函式、信箱清理及稽核函式已完成來源與隔離測試。SQLite 497、core 121、SQL 146、PA PS 756／C++ 144、source 176 PASS；Release 成功。
+完整結果及限制見 [T3 狀態](world-tree-auction-t3-status.md)。Admin transport、玩家文字信清理接線仍待 T4；audit 自動排程與重複物品交易凍結仍是正式啟用前缺口，不得宣告已完成。
+
 ## 1. 目前完成到哪裡
 
 會碰角色背包與 Zeny 的五個動作（高風險部分）已全部完成，剩下的工作不會改動角色 session。
@@ -42,9 +45,9 @@ Release 建置：`MSBuild rAthena.sln /p:Configuration=Release /p:Platform=x64 /
 
 ## 3. 剩餘工作（交給 ASTRA）
 
-### T3 不碰 session 的 Native 動作（中風險，照範本）
+### T3 不碰 session 的 Native 動作（已實作來源函式；整合限制見 T3 狀態）
 
-在 `g8l_auction_state.cpp` 新增函式，每個函式一個 SQL 交易，並在 `test-g8l-auction-reconcile.cpp` 補情境與守恆檢查（沿用 `market_conserved`）。
+已在 `g8l_auction_state.cpp` 實作下列函式，並於 `test-g8l-auction-reconcile.cpp` 加入情境與守恆檢查。T4 沿用現有介面，避免重寫。
 
 | 函式 | 內容 |
 | --- | --- |
@@ -82,8 +85,11 @@ sender_kind `SYSTEM`，sender_name `@auction`，title 為代碼，body 為 JSON�
 | `@auction.order_filled` | 收購者 | orderId、nameid、amount、payment、tax | 物品 |
 | `@auction.order_sold` | 出售者 | 同上 | Zeny（payment） |
 | `@auction.order_refund` | 收購者 | orderId、zeny | Zeny |
+| `@auction.listing_returned` | 賣家 | listingId、nameid、amount、listingFee | 原物品 |
+| `@auction.listing_expired` | 賣家 | listingId、nameid、amount、listingFee | 原物品 |
+| `@auction.order_expired` | 收購者 | orderId、zeny、listingFee | 剩餘押金 |
 
-T3 新增 `@auction.listing_returned`、`@auction.listing_expired`、`@auction.order_expired`，參數由 T3 定義並補進本表。
+取消收購的 `@auction.order_refund` 另帶 listingFee，刊登費不退；收滿後的尾差退款維持原本 orderId、zeny。
 
 ## 5. 建議分工
 

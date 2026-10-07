@@ -23,6 +23,29 @@
   ],
   "tools": [
     {
+      "id": "auction-native-isolated-contract-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l-auction-native/tools/pa-command-contract/Test-PaCommandContract.ps1",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT",
+        "RECONCILE",
+        "EVENT_LEDGER"
+      ],
+      "covers": [
+        "auction-native-command-allowlist",
+        "auction-cancel",
+        "auction-expiry",
+        "auction-mail-conservation"
+      ],
+      "command": "powershell -File C:/Users/Administrator/.codex/worktrees/g8l-auction-native/tools/pa-command-contract/Test-PaCommandContract.ps1",
+      "test": "Test-G8lAuctionReconcile.ps1; Test-G8lAuctionCore.ps1; build-and-test-pa-contract.ps1; auction-source-harness.mjs in the same directory",
+      "limits": "Native source contract and in-memory SQLite component tests only. No MariaDB concurrency, live PA, restart or Browser proof. Local worktree checkpoint is recorded in world-tree-auction-t3-status.md.",
+      "gapIds": [
+        "GAP-AUCTION-NATIVE-ISOLATED-CONTRACT"
+      ]
+    },
+    {
       "id": "pc9-backup-engine-v1",
       "status": "PARTIAL",
       "path": "ops/server-reliability/config/backup/backup-runner.mjs",
@@ -526,6 +549,23 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-AUCTION-NATIVE-ISOLATED-CONTRACT",
+      "status": "CLOSED",
+      "owner": "G8L-112",
+      "capability": "Auction Native command allowlist and escrow/mail component regression evidence",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT",
+        "RECONCILE",
+        "EVENT_LEDGER"
+      ],
+      "requiredTool": "Register and extend the existing Native PA command and auction SQLite harnesses",
+      "closedBy": [
+        "auction-native-isolated-contract-v1"
+      ],
+      "resolutionScope": "SOURCE_AND_ISOLATED_SQLITE_ONLY"
+    },
     {
       "id": "GAP-PC9-BACKUP-ENGINE-SOURCE",
       "status": "CLOSED",

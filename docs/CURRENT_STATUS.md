@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-08 世界樹拍賣場 T3
+
+- Native `4d25377` 完成下架、取消收購、到期計時器，以及 Admin 郵件持久化、信箱清理、守恆與 unique_id 稽核函式。未變更角色 session 的五個交易動作。
+- 本機 SQLite 497、core 121、SQL 146、PA PS 756／C++ 144、來源契約 176 checks PASS；Release 成功。Production、SQL migration 與 Browser live 未執行。
+- audit 自動排程與重複交易凍結、Admin transport 及 T4 Web 接線仍未完成。詳見 [T3 狀態](roadmap/world-tree-auction-t3-status.md)。
+
 ## 2026-10-06 G104 管理工具部署進度
 
 - 既有 Windows Server Control Center 的 E 分頁新增交易、六階段與各 runner 進度條。百分比為已核實階段等權比例；缺少工作分母時明示無法估算。
