@@ -769,7 +769,7 @@ function startWorldMapCooldown(button, row, render, reselect) {
   clearInterval(worldMapCooldownTimer);
   let attached = false;
   const tick = async () => {
-    if (!button.isConnected) {
+    if (!button.isConnected || !button.getClientRects().length) {
       if (attached) clearInterval(worldMapCooldownTimer);
       return;
     }
@@ -8655,6 +8655,7 @@ function showWorldMapArrival(name) {
 }
 
 function selectTownWorldMap(mapId) {
+  clearInterval(worldMapCooldownTimer);
   const town = farmMapAvailabilityData?.towns?.find((row) => row.map === mapId);
   if (!town) return;
   $('#worldMapNotice').classList.add('hidden');
@@ -8669,6 +8670,12 @@ function selectTownWorldMap(mapId) {
       : town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN'
         ? `${worldMapCooldownLeft(town)} 秒後可再次傳送`
         : '目前無法傳送至此地');
+    if (town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN') {
+      const notice = $('#worldMapNotice');
+      startWorldMapCooldown(notice, town,
+        (left) => { notice.textContent = `${left} 秒後可再次傳送`; },
+        () => { if (!notice.classList.contains('hidden')) notice.textContent = '冷卻已更新，請重新選擇城鎮'; });
+    }
     return;
   }
   const trigger = document.activeElement;
