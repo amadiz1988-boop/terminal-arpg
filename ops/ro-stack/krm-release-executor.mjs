@@ -11,7 +11,7 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,G112_TECHNICAL_CLOSURE,assertG112ClosureBinding,G106_TECHNICAL_CLOSURE,assertG106ClosureBinding,G105_TECHNICAL_CLOSURE,assertG105ClosureBinding,HUNT_TECHNICAL_CLOSURE,assertHuntClosureBinding,relocatedScreenshotReference,
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,REFINE_TECHNICAL_CLOSURE,assertRefineClosureBinding,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,G112_TECHNICAL_CLOSURE,assertG112ClosureBinding,G106_TECHNICAL_CLOSURE,assertG106ClosureBinding,G105_TECHNICAL_CLOSURE,assertG105ClosureBinding,HUNT_TECHNICAL_CLOSURE,assertHuntClosureBinding,relocatedScreenshotReference,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
@@ -1252,24 +1252,22 @@ function acceptance(ctx,file,sha256) {
     assertG105ClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,release_digest:ctx.v2ReleaseData?.digest});
   if(a.transaction_id===HUNT_TECHNICAL_CLOSURE.transaction_id)
     assertHuntClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,release_digest:ctx.v2ReleaseData?.digest});
+  if(a.transaction_id===REFINE_TECHNICAL_CLOSURE.transaction_id)
+    assertRefineClosureBinding(a,{transaction_id:ctx.transactionId,owner_task_id:ctx.bundle.owner_task_id,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,release_digest:ctx.v2ReleaseData?.digest});
   verifyAcceptanceGates(a,path.dirname(file),KRM);
   return a;
 }
-async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
-  const KRM=ctx.contract||historicalKrm;
-  const finalPath=at(ctx.txRoot,'final-receipt.json'),j=journal(ctx);
-  if(!exists(finalPath)) {
-    ctx.assertOwned();check(j.status==='APPLIED' && stagesFor(ctx.bundle).every(s=>j.stages[s]),'KRM_APPLY_INCOMPLETE');
-    for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,j.stages[s]));
-    const health=assertRuntime(await a.snapshot());verifyRollback(ctx);
-    const accepted=acceptance(ctx,acceptanceFile,acceptanceSha256);
+// Used by finalize after authority/acceptance checks; exact refine NOT_RUN evidence has no screenshots.
+export function sealAcceptanceEvidence(ctx,accepted,acceptanceFile){
+  const refineNotRun=accepted.transaction_id===REFINE_TECHNICAL_CLOSURE.transaction_id;
+  if(refineNotRun)verifyAcceptanceGates(accepted,path.dirname(acceptanceFile),ctx.contract);
     const sealed=at(ctx.txRoot,'acceptance.json');
     // Copy supporting facts too, so terminal verification never depends on an
     // external mutable acceptance directory.
     const copied=structuredClone(accepted);
     for(const key of Object.keys(copied.gates)) {
       const ref=copied.gates[key].evidence,dest=at(ctx.txRoot,'acceptance/'+key+'.json');
-      if(key==='browser'&&copied.gates.user_visual.pass===false&&copied.transaction_id!==G112_TECHNICAL_CLOSURE.transaction_id){
+      if(key==='browser'&&!refineNotRun&&copied.gates.user_visual.pass===false&&copied.transaction_id!==G112_TECHNICAL_CLOSURE.transaction_id){
         const browser=verifyReference(path.dirname(acceptanceFile),ref);
         for(const viewport of ['desktop','mobile']){
           const screenshot=browser[viewport].screenshot,target=at(ctx.txRoot,'acceptance/'+viewport+
@@ -1282,6 +1280,17 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       copied.gates[key].evidence=reference(ctx.txRoot,dest);
     }
     if(exists(sealed))check(equal(read(sealed),copied),'KRM_ACCEPTANCE_CHANGED');else writeNew(sealed,copied);
+  return {sealed,copied};
+}
+async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
+  const KRM=ctx.contract||historicalKrm;
+  const finalPath=at(ctx.txRoot,'final-receipt.json'),j=journal(ctx);
+  if(!exists(finalPath)) {
+    ctx.assertOwned();check(j.status==='APPLIED' && stagesFor(ctx.bundle).every(s=>j.stages[s]),'KRM_APPLY_INCOMPLETE');
+    for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,j.stages[s]));
+    const health=assertRuntime(await a.snapshot());verifyRollback(ctx);
+    const accepted=acceptance(ctx,acceptanceFile,acceptanceSha256);
+    const {sealed,copied}=sealAcceptanceEvidence(ctx,accepted,acceptanceFile);
     const hub=g108HubAmendment(ctx),job=g108JobWebAmendment(ctx),effective=g108JobEffectiveContract(KRM,job);
     const receipt=bind(ctx,{schema_version:'krm-deployment-receipt-v1',deploy_id:ctx.transactionId,result:'PROMOTED',
       ...(hub?{config_amendment:hub.reference,effective_config_identity:hub.identity,
@@ -1541,7 +1550,7 @@ async function main(validationProfile) {
     const postRebootContinuation=args['post-reboot-continuation']==='true';
     validationProfile.phaseSync('entry_authority',()=>{
       const identity=canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined});
-      if(identity.g106_technical_closure||identity.g105_technical_closure||identity.hunt_technical_closure)assertG111BClosureAction(identity,args.action.slice(3));
+      if(identity.g106_technical_closure||identity.g105_technical_closure||identity.hunt_technical_closure||identity.refine_technical_closure)assertG111BClosureAction(identity,args.action.slice(3));
       return identity;
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');

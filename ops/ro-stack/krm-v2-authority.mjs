@@ -122,7 +122,7 @@ export const G106_CLOSURE_PATHS=Object.freeze([
   'docs/CURRENT_STATUS.md','docs/debugging/g106-release-consumer-registry.json'
 ]);
 export function assertG111BClosureAction(identity,action){
-  requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure&&!identity?.g105_technical_closure&&!identity?.hunt_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
+  requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure&&!identity?.g105_technical_closure&&!identity?.hunt_technical_closure&&!identity?.refine_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
 }
 export function validateG111AssetsContinuationAuthority(d,authority,facts) {
   const g106=d.release_id===G106_CLOSURE_CONTINUATION.transaction_id;
@@ -282,6 +282,64 @@ export function verifyHuntClosureTooling({bundle,bundleHash,producerRelease,tool
  return identity;
 }
 
+// Exact refine data closure adopts immutable f83 producer bytes for closure actions only.
+export const REFINE_CLOSURE_CONTINUATION=Object.freeze({
+ transaction_id:'G105_REFINE_DROP_RESTORE_20261008',owner:'G105_REFINE_DROP_RESTORE_20261008',
+ producer:'f83a03d18449352b2f4d754d5f4086e899398a33',
+ producer_fingerprint:'61D36952F596E4EFA8A84224B7A17930292CBB8D24A17E0479FF6E549622182A',
+ bundle_sha256:'3fb70e216460773e3d14bc897ab592682a4489fc9c5c3df49204ce343a93abb7',
+ producer_release_sha256:'566F02987CE43D8F7A543621B69A517C0E3FE470590FA55AE5160568C9DC8796',
+ release_digest:'F4966DC12051E8AB5DFECC9EB0E35AC1CC9B9DF6DA8B2DF6664A2362FE0CAACA'
+});
+export const REFINE_CLOSURE_AUTHORIZATION=Object.freeze({
+ authorization_id:'PC9_G105_REFINE_TECHNICAL_CLOSURE_PREP_20261008',
+ lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:26,
+ authority_parent:'83be6da01628625e2608926dad4aac5ce84c120a',actions:['health','acceptance','finalize']
+});
+export const REFINE_CLOSURE_PATHS=Object.freeze([
+ 'ops/ro-stack/krm-executor-contract.mjs',
+ 'ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-v2-authority.mjs',
+ 'ops/ro-stack/tests/test-krm-refine-closure.mjs']);
+export function validateRefineClosureAuthority(d,authority,facts){
+ const p=REFINE_CLOSURE_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
+ requireFact(a?.schema_version==='refine-closure-executor-continuation-v1'&&same(a.original,p)&&same(a.closure,REFINE_CLOSURE_AUTHORIZATION)&&
+  d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
+  d.cutover.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&
+  d.executor.sha256===p.producer_fingerprint,'REFINE_CLOSURE_ORIGINAL');
+ requireFact(hex(a.executor_sha,40)&&a.executor_sha!==p.producer&&a.executor_sha===authority.tooling_sha&&
+  facts.head===a.executor_sha&&facts.remote_tooling_sha===a.executor_sha&&facts.clean===true&&
+  facts.repository===REPOSITORY&&hex(a.fingerprint,64)&&facts.fingerprint===a.fingerprint,'REFINE_CLOSURE_EXECUTOR');
+ requireFact(same(a.changed_paths,[...REFINE_CLOSURE_PATHS].sort())&&same(facts.refine_changed_paths,a.changed_paths)&&
+  hex(a.diff_sha256,64)&&facts.refine_diff_sha256===a.diff_sha256,'REFINE_CLOSURE_SOURCE_SCOPE');
+ return a;
+}
+export function refineReleaseFromSealed(bundle,bundleHash,producerRelease){
+ const p=REFINE_CLOSURE_CONTINUATION;
+ requireFact(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&bundle.owner_task_id===p.owner&&
+  sameHash(bundle.producer_binding?.release?.sha256,p.producer_release_sha256),'REFINE_CLOSURE_BUNDLE');
+ const body=structuredClone(producerRelease);
+ Object.assign(body.cutover,{bundle_sha256:bundleHash,sql_identity:dataHash(bundle.sql),config_identity:dataHash(bundle.config||[]),
+  mutation_scope:[...new Set(stagesFor(bundle).filter(s=>!adoptsStage(bundle,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort()});
+ body.cutover.rollback.preimages_sha256=dataHash(bundle.rollback);
+ const d=sealReleaseData(body);requireFact(d.digest===p.release_digest,'REFINE_CLOSURE_RELEASE');return d;
+}
+export function verifyRefineClosureTooling({bundle,bundleHash,producerRelease,toolingRoot,executorFiles,hashFile}){
+ requireFact(path.resolve(toolingRoot)===path.resolve(TOOL_ROOT),'REFINE_CLOSURE_ROOT');
+ const d=refineReleaseFromSealed(bundle,bundleHash,producerRelease);
+ const identity=canonicalLiveAuthority(d);requireFact(identity.refine_technical_closure,'REFINE_CLOSURE_AUTHORITY_REQUIRED');
+ assertRefineRetainedTooling(bundle,executorFiles,hashFile);
+ return identity;
+}
+
+export function assertRefineRetainedTooling(bundle,executorFiles,hashFile){
+ requireFact(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
+  r.path===executorFiles[i]&&(REFINE_CLOSURE_PATHS.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
+  bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
+  bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),
+  'REFINE_CLOSURE_RETAINED_TOOLING');
+ return true;
+}
+
 export const TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
 export const AUTHORITY_REF='refs/heads/codex/canonical-deployment-authority-v2';
 export const AUTHORITY_PATH='docs/project-control/canonical-deployment-tooling-v2-authority.json';
@@ -335,7 +393,9 @@ export function validateToolingAuthority(d,authority,facts){
     validateG105ContinuationAuthority(d,authority,facts):null;
   const hunt=d.release_id===HUNT_CLOSURE_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
     validateHuntClosureAuthority(d,authority,facts):null;
-  if(!g108&&!service&&!g111&&!g105&&!hunt){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+  const refine=d.release_id===REFINE_CLOSURE_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
+    validateRefineClosureAuthority(d,authority,facts):null;
+  if(!g108&&!service&&!g111&&!g105&&!hunt&&!refine){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
   requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
   requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
@@ -358,7 +418,7 @@ export function validateToolingAuthority(d,authority,facts){
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
-    ...(g105?{[g105.closure?'g105_technical_closure':'g105_unstarted_continuation']:g105}: {}),...(hunt?{hunt_technical_closure:hunt}: {}),...(service?{service_rollback_continuation:service}: {}),...(g111?{
+    ...(g105?{[g105.closure?'g105_technical_closure':'g105_unstarted_continuation']:g105}: {}),...(hunt?{hunt_technical_closure:hunt}: {}),...(refine?{refine_technical_closure:refine}: {}),...(service?{service_rollback_continuation:service}: {}),...(g111?{
       [d.release_id===G106_CLOSURE_CONTINUATION.transaction_id?'g106_technical_closure':d.release_id===G112_CLOSURE_CONTINUATION.transaction_id?'g112_technical_closure':d.release_id===G111B_CLOSURE_CONTINUATION.transaction_id?'g111b_technical_closure':'g111_assets_continuation']:g111}: {})};
 }
 function gitBytes(...args){
@@ -404,6 +464,10 @@ export function canonicalLiveAuthority(d,{continuationAction}={}){
   if(d.release_id===G105_UNSTARTED_CONTINUATION.transaction_id){
     facts.g105_changed_paths=git('diff','--name-only',G105_UNSTARTED_CONTINUATION.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
     facts.g105_diff_sha256=bytesHash(gitBytes('diff','--binary','--no-ext-diff',G105_UNSTARTED_CONTINUATION.producer,'HEAD'));
+  }
+  if(d.release_id===REFINE_CLOSURE_CONTINUATION.transaction_id){
+    facts.refine_changed_paths=git('diff','--name-only',REFINE_CLOSURE_CONTINUATION.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
+    facts.refine_diff_sha256=bytesHash(gitBytes('diff','--binary','--no-ext-diff',REFINE_CLOSURE_CONTINUATION.producer,'HEAD'));
   }
   if(d.release_id===HUNT_CLOSURE_CONTINUATION.transaction_id){
     facts.hunt_changed_paths=git('diff','--name-only',HUNT_CLOSURE_CONTINUATION.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
