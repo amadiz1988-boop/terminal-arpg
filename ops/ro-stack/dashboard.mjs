@@ -2024,36 +2024,41 @@ async function buildCanonicalFarmRules(account, base) {
   if (nativeSupplyPolicyCommandEnabled) {
     try { farmRules.supplyPolicy = nativeSupplyPolicy(config); }
     catch { throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE'); }
-    if (farmRules.supplyPolicy.enabled) {
-      const services = await nativeSupplyServicePlan(account);
-      Object.assign(farmRules, services);
-      // Keep the previous single-shop keys for the existing low-consumable path.
-      farmRules.supplyServiceRoute = services.shopServiceRoute;
-      farmRules.supplyNpcName = services.shopNpcName;
-    }
   }
-  if (!nativeSupplyPolicyCommandEnabled || !farmRules.supplyPolicy.enabled) {
-    const savePoint = await readCharacterSavePoint(account.accountId, charId);
-    const shop = SUPPLY_TOWN_SERVICES[savePoint?.map];
-    if (shop) {
-      const graph = await serverAgentWarpGraph();
-      const route = buildTerminalRoute(graph, savePoint.map,
-        shop.map, shop.x, shop.y);
-      if (!route) throw new HttpError(409, 'SAVED_TOWN_SERVICE_UNAVAILABLE');
-      farmRules.supplyServiceRoute = route;
-      farmRules.supplyNpcName = shop.npc;
-    }
+  // Normal supply always uses World Tree, including the legacy low-item path.
+  const services = await nativeSupplyServicePlan(account);
+  Object.assign(farmRules, services);
+  farmRules.supplyServiceRoute = services.shopServiceRoute;
+  farmRules.supplyNpcName = services.shopNpcName;
+  // Death recovery still arrives at the authoritative saved town. Its optional
+  // service plan must not make that town a prerequisite for normal Auto Farm.
+  delete farmRules.deathSupplyServicePlan;
+  try {
+    const deathPlan = await nativeDeathSupplyServicePlan(account);
+    if (deathPlan) farmRules.deathSupplyServicePlan = deathPlan;
+  } catch (error) {
+    console.warn(`DEATH_SUPPLY_SERVICE_UNAVAILABLE char=${charId}: ${error?.message ?? error}`);
   }
   return farmRules;
 }
 
 async function nativeSupplyServicePlan(account) {
+  // Canonical World Tree merchant/kafra metadata: NPC cells 14,20 / 19,24.
+  // Native owns arrival at g8l_hub,19,16; these are the in-map approach legs.
+  const graph = new Map();
+  const storageServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 19, 23);
+  const shopServiceRoute = buildTerminalRoute(graph, 'g8l_hub', 'g8l_hub', 14, 19);
+  return { storageNpcName: '#G8L_HubStorage', shopNpcName: 'G8L_HubMerchant',
+    storageMenuIndex: 1, storageServiceRoute, shopServiceRoute };
+}
+
+async function nativeDeathSupplyServicePlan(account) {
   const savePoint = await readCharacterSavePoint(account.accountId,
     account.characterId);
   const storage = SUPPLY_TOWN_STORAGE[savePoint?.map];
   const shop = SUPPLY_TOWN_SERVICES[savePoint?.map];
   if (!storage || !shop || storage.map !== savePoint.map)
-    throw new HttpError(409, 'SUPPLY_HOME_REQUIRED');
+    return null;
   const graph = await serverAgentWarpGraph();
   const storageServiceRoute = buildTerminalRoute(graph, savePoint.map,
     storage.map, storage.x, storage.y);
@@ -2063,7 +2068,8 @@ async function nativeSupplyServicePlan(account) {
     throw new HttpError(409, 'SUPPLY_SERVICE_UNAVAILABLE');
   return { storageNpcName: storage.npc, shopNpcName: shop.npc,
     storageMenuIndex: storage.storageMenuIndex,
-    storageServiceRoute, shopServiceRoute };
+    storageServiceRoute, shopServiceRoute,
+    supplyServiceRoute: shopServiceRoute, supplyNpcName: shop.npc };
 }
 
 

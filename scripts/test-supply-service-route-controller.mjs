@@ -21,7 +21,7 @@ assert.equal(buildTerminalRoute(graph, 'prontera', 'prontera', -1, 89), null);
 assert.match(dashboard, /readCharacterSavePoint\(account\.accountId\)/);
 assert.match(dashboard, /buildTerminalRoute\(/);
 assert.match(dashboard, /Object\.assign\(farmRules, services\)/);
-assert.match(dashboard, /return \{ storageNpcName: storage\.npc, shopNpcName: shop\.npc,[\s\S]*?storageMenuIndex: storage\.storageMenuIndex,[\s\S]*?storageServiceRoute, shopServiceRoute \}/);
+assert.match(dashboard, /return \{ storageNpcName: storage\.npc, shopNpcName: shop\.npc,[\s\S]*?storageMenuIndex: storage\.storageMenuIndex,[\s\S]*?storageServiceRoute, shopServiceRoute,/);
 assert.match(dashboard, /farmRules\.supplyServiceRoute = services\.shopServiceRoute/);
 assert.match(dashboard, /throw new HttpError\(409, 'SUPPLY_SERVICE_UNAVAILABLE'\)/);
 assert.doesNotMatch(dashboard, /payloadObject\.supplyRouteOut\s*=/);
