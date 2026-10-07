@@ -1,4 +1,7 @@
 import test from 'node:test';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {importExistingNativeBuild,inspectExistingNativeBuild} from '../krm-successor-contract.mjs';
 import assert from 'node:assert/strict';
 import {SCOPED_CONFIG,DROP_RUNTIME,HUNT_PROFILE,HUNT_RUNTIME,HUNT_CHANGED_CONFIG,HUNT_SUITES,scopedProfile,scopedCoverage,isScopedProfile,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
 import {huntSafetyFlagBytes} from '../krm-rollover-admission.mjs';
@@ -42,5 +45,18 @@ test('WebHuntSafetyEnabled is inserted or toggled and nothing else may change',(
  assert.throws(()=>huntSafetyFlagBytes(base,'true'),/KRM_HUNT_FLAG_VALUE/);
  assert.throws(()=>huntSafetyFlagBytes(on+'  WebHuntSafetyEnabled = $false\r\n',true),/KRM_HUNT_FLAG_AMBIGUOUS/);
  assert.throws(()=>huntSafetyFlagBytes(base.replace('Other = 1','WebHuntSafetyEnabled = 1'),true),/KRM_HUNT_FLAG_AMBIGUOUS/);
- assert.throws(()=>huntSafetyFlagBytes('@{\n  Other = 1\n}\n',true),/KRM_HUNT_FLAG_ANCHOR_REQUIRED/);
+assert.throws(()=>huntSafetyFlagBytes('@{\n  Other = 1\n}\n',true),/KRM_HUNT_FLAG_ANCHOR_REQUIRED/);
+});
+// Optional real-evidence replay: reads the existing c17 build and test outputs; never builds, runs Native or copies a runtime.
+test('real HUNT evidence imports, round-trips and rejects changed identities',{skip:!process.env.HUNT_IMPORT_INPUT},()=>{
+ const p=process.env.HUNT_IMPORT_INPUT,bytes=fs.readFileSync(p),i=JSON.parse(bytes),h=createHash('sha256').update(bytes).digest('hex');
+ const opts={owner:i.owner_task_id,sha:i.contract.native.accepted_source_sha};
+ const b=importExistingNativeBuild(p,h,opts);assert.deepEqual(inspectExistingNativeBuild(b,i.roots.native,i.contract),b);
+ assert.equal(b.native_rebuilt,false);assert.equal(b.tests_executed_by_importer,false);assert.deepEqual(b.tests_run.map(x=>x.test_suite),HUNT_SUITES);
+ assert.equal(b.config_artifacts.find(r=>r.source_path==='db/re/mob_db.yml').sha256,'60e2be62f88a446e628292e226704c8378b9c956a5d7fb91127a4d14ef7e7a9f');
+ for(const mutate of [x=>x.artifacts[2].sha256='0'.repeat(64),x=>x.config_artifacts[0].source_file=x.config_artifacts[1].source_file,x=>x.tests_run[0].checks=1,x=>x.untracked_retained.pop()]){
+  const x=structuredClone(b);mutate(x);assert.throws(()=>inspectExistingNativeBuild(x,i.roots.native,i.contract),/RECEIPT_CHANGED/);
+ }
+ assert.throws(()=>importExistingNativeBuild(p,'0'.repeat(64),opts));
+ assert.throws(()=>importExistingNativeBuild(p,h,{...opts,sha:'0'.repeat(40)}),/HUNT_OWNER_SOURCE/);
 });
