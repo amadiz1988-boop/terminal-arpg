@@ -16,7 +16,11 @@ const item = (id, aegis, type, extra = '') => '  - Id: ' + id + '\n    AegisName
 const drop = (itemName, rate, extra = '') => '      - Item: ' + itemName + '\n' + extra + '        Rate: ' + rate + '\n';
 const mob = (id, aegis, drops, extra = '') => '  - Id: ' + id + '\n    AegisName: ' + aegis + '\n    Name: ' + aegis + '\n' + extra + '    Drops:\n' + drops;
 
+// Materials with existing normal monster drops mistakenly converted to Zeny.
+const REFINE_MATERIALS = [[1010,'Phracon'],[1011,'Emveretarcon'],[6223,'Carnium'],[6224,'Bradium']];
+
 const ITEMS = ITEM_HEAD + '\nBody:\n'
+  + REFINE_MATERIALS.map(([id,name]) => item(id,name,'Etc','    Buy: 1000\n')).join('')
   + item(501, 'Red_Potion', 'Healing', '    Buy: 10\n')
   + item(909, 'Jellopy', 'Etc', '    Buy: 6\n')
   + item(911, 'Odd_Stone', 'Etc', '    Buy: 7\n')
@@ -81,6 +85,33 @@ function withTree(overrides, fn) {
 
 const rowsOf = (plan, mobId) => plan.decisions.filter((d) => d.mobId === mobId);
 const hashTree = (root) => Object.fromEntries(['db/re/mob_db.yml', 'db/re/item_db.yml', 'db/import/item_db.yml'].map((r) => [r, sha256(fs.readFileSync(path.join(root, r)))]));
+
+test('existing refine materials retain physical rows and rates while ordinary loot still converts', () => {
+  const materials = [...REFINE_MATERIALS,[756,'Oridecon_Stone'],[757,'Elunium_Stone'],[984,'Oridecon'],[985,'Elunium']];
+  const text = MOB_HEAD + '\nBody:\n' + materials.map(([id,name],i) => mob(2000+i,'MATERIAL_'+id,
+    drop(name,100+i,'        Index: 0\n') + drop('Jellopy',7000))).join('');
+  withTree({'db/re/mob_db.yml':text},(root,scratch) => {
+    const plan=buildPlan({root});assert.deepEqual(plan.blockers,[]);
+    for(const [i,[id,name]] of materials.entries()){
+      const row=plan.decisions.find(x=>x.mobId===2000+i&&x.itemId===id);
+      assert.equal(row.itemAegis,name);assert.equal(row.decision,'RETAIN');
+      assert.deepEqual(row.reasons,['PROTECTED_REFINE_MATERIAL']);assert.equal(row.rate,100+i);
+      assert.equal(row.index,0);assert.equal(plan.zeny.some(x=>x.sourceItemId===id),false);
+    }
+    assert.equal(plan.stats.converted,materials.length);
+    const out=path.join(scratch,'refine');emit(plan,out);assert.equal(verifyOutput(out).result,'PASS');
+    const candidate=fs.readFileSync(path.join(out,'rathena/db/re/mob_db.yml'),'utf8');
+    for(const [i,[,name]] of materials.entries())assert.ok(candidate.includes(drop(name,100+i,'        Index: 0\n')));
+    assert.equal((candidate.match(/SourceItem: Jellopy/g)||[]).length,materials.length);
+  });
+});
+
+test('protecting absent refine materials does not create new monster drop sources', () => {
+  withTree({},root=>{
+    const plan=buildPlan({root});assert.deepEqual(plan.blockers,[]);
+    for(const [id] of REFINE_MATERIALS)assert.equal(plan.decisions.some(x=>x.itemId===id),false);
+  });
+});
 
 test('same indexed card overlay retains current card rate and leaves Zeny candidate bytes unchanged', () => {
   const base = MOB_HEAD + '\nBody:\n' + mob(1002, 'PORING', drop('Jellopy', 7000) + drop('Poring_Card', 1));
@@ -284,7 +315,7 @@ const dropsOf = (text) => {
   return rows;
 };
 
-test('inline is the default format and rules 1.1.0 decisions are unchanged by format', () => withTree({}, (root) => {
+test('inline and sidecar preserve the same classification decisions', () => withTree({}, (root) => {
   assert.equal(DEFAULT_FORMAT, 'inline');
   const a = buildPlan({ root, sampleMobs: [] }), b = buildPlan({ root, sampleMobs: [], format: 'sidecar' });
   assert.equal(a.format, 'inline');

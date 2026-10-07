@@ -1,5 +1,15 @@
 # 目前狀態
 
+## 2026-10-08 G105 refining material drop restoration candidate
+
+- Human scope: restore recorded monster drops only; ignore materials without drop records.
+- Rules 1.2.0 adds protection for Phracon (1010, 18 rows), Emveretarcon (1011, 29), Carnium (6223, 41), Bradium (6224, 41). Existing four protected ores remain unchanged.
+- Generated candidate restores exactly 129 item rows with original rates, slots and fields. All other candidate bytes match the previous deployed mob DB. No new sources, Native code, SQL, HUNT, or LOG changes.
+- Validation: converter tests 22/22; emit verification PASS; complete candidate byte comparison PASS; 13,991 decisions compared with exactly 129 CONVERT to RETAIN changes. Zeny rows 7,765 to 7,636.
+- Candidate mob SHA256: 4d725a1f71552c53238a9ae54a4c2806834ee1fffe478f99b981872cc7d2ae1e. Previous and observed Production mob SHA256: 60e2be62f88a446e628292e226704c8378b9c956a5d7fb91127a4d14ef7e7a9f.
+- Evidence: C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11628-d21f-7b01-a63d-48aac279a41a/refine-drop-audit.json and refine-material-candidate/manifest.json. All 11 source DB hashes and Renewal config match the previous conversion manifest. Input checkout HEAD 44ec3ba is provenance only; its undeployed LOG code is outside this data-only change.
+- New workline G105_REFINE_DROP_RESTORE_20261008 is separate from PC-acknowledged G105_DROP_ZENY_20261007 closure. SOURCE_PASS=YES; PRODUCTION_TOUCHED=NO; LIVE_ACCEPTANCE=NOT_RUN. Submit to PC9 for release scheduling with current HUNT capability preservation and fresh drift checks; no deployment admission is asserted.
+
 ## 2026-09-24 M1 世界移動與掛機規格
 
 - 產品決策唯一權威：[M1 世界移動、補給與介面產品決策 V1](project-control/canonical-m1-world-travel-supply-ui-v1.md)，狀態 `CANONICAL / ACTIVE`。玩家換掛機地圖與 Supply 世界段採直接權威傳送；城內補給仍用既有 Navigation。可見根及其正常常駐樓層依新規格分類，舊 STANDARD、28/136 與泛用 `QUEST_ACCESS_REVIEW_REQUIRED` 限制只保留歷史證據。

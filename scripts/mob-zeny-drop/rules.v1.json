@@ -1,9 +1,10 @@
 {
   "schema": "ci824-mob-zeny-drop-rules",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "decisions": {
     "overrideAuthority": "ghost-island-rathena@2c111748 source db/import; Production untracked db/import is REFERENCE_ONLY",
-    "equipmentClass": "Project Control CI824 decision 2: PetArmor and ShadowGear are EQUIPMENT"
+    "equipmentClass": "Project Control CI824 decision 2: PetArmor and ShadowGear are EQUIPMENT",
+    "refineMaterialProtection": "Human 2026-10-08: restore existing Phracon, Emveretarcon, Carnium and Bradium monster drops; ignore materials without recorded drops; preserve the four existing protected ores."
   },
   "scope": {
     "dropLists": [
@@ -55,6 +56,26 @@
         "id": 985,
         "aegis": "Elunium",
         "zhHant": "鋁"
+      },
+      {
+        "id": 1010,
+        "aegis": "Phracon",
+        "zhHant": "強化武器金屬-級數一"
+      },
+      {
+        "id": 1011,
+        "aegis": "Emveretarcon",
+        "zhHant": "強化武器金屬-級數二"
+      },
+      {
+        "id": 6223,
+        "aegis": "Carnium",
+        "zhHant": "鈣礦石"
+      },
+      {
+        "id": 6224,
+        "aegis": "Bradium",
+        "zhHant": "鈽鐳礦石"
       }
     ]
   },
