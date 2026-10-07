@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const migration = fs.readFileSync(new URL('../sql-files/upgrades/2026-10-07-web-master-volume.sql', import.meta.url), 'utf8').replaceAll('\r\n','\n').trim();
+assert.ok(source.replaceAll('\r\n','\n').includes('await sql(`'+migration+'`);'), 'startup uses the same bounded instant DDL as the governed migration');
 const app = fs.readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
 const code = source.slice(source.indexOf('const defaultPreferences ='), source.indexOf('const automationRecoveryFailures ='));
 const rows = new Map(), queries = [], cache = new Map();

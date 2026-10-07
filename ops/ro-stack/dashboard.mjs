@@ -4848,8 +4848,8 @@ await sql(`CREATE TABLE IF NOT EXISTS web_preferences (
   show_pet_in_ranking TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
   updated_at BIGINT UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`ALTER TABLE web_preferences
-  ADD COLUMN IF NOT EXISTS master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100;`);
+await sql(`ALTER TABLE web_preferences WAIT 5
+  ADD COLUMN IF NOT EXISTS master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100, ALGORITHM=INSTANT, LOCK=NONE;`);
 await sql(`ALTER TABLE web_preferences
   ADD COLUMN IF NOT EXISTS damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER sound_volume,
   ADD COLUMN IF NOT EXISTS damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14 AFTER damage_floats_enabled,
