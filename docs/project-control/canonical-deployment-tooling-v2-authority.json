@@ -483,6 +483,17 @@
         ],
         "diff_sha256": "7EF6EED7EFCD86F52A75C0AC1D1EE2B067EB784CB4C47310C501EC788B43E1F2"
       }
+    },
+    "HUNT_SETTINGS_V3_20261007": {
+      "status": "ACTIVE",
+      "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "manifest_digest": "9561DA41F6796B674E298A3744590BEBB212ABF6F3D0616B59B21728A36C5227",
+      "product_version": "HUNT_SETTINGS_V3_20261007",
+      "post_start_recovery_accepted": true,
+      "post_start_recovery": {
+        "policy": "RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1",
+        "plan_sha256": "5AC9802959DA04605A91E8256199FBCF316E5C225F87DB4CF3BC3436F234338C"
+      }
     }
   },
   "workline": "G8L-96",
