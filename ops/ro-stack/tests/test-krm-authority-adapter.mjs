@@ -7,12 +7,171 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { KRM, krmDigest,krmServiceHistorySpec,krmAdditiveSqlRetention } from '../krm-release-identity.mjs';
 import { windowsPowerShellEnv } from '../legacy-production-baseline.mjs';
-import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest,krmSqlSchemas,krmSqlTransportError } from '../krm-authority-adapter.mjs';
+import { createKrmAuthorityAdapter, createKrmAuthorityAdapterForTest,krmSqlSchemas,krmSqlTransportError,savepointRestoreSql } from '../krm-authority-adapter.mjs';
 
 // Keep the historical three-migration fixture isolated from the current combat SQL.
 const currentSql=KRM.sql,historicalSql=currentSql.slice(0,3);
 before(()=>{KRM.sql=historicalSql;});
 after(()=>{KRM.sql=currentSql;});
+
+function saveFixture(t,options={}) {
+  const f=fixture(t,options);
+  f.ctx.lease.fencing_generation=22;
+  f.ctx.contract=structuredClone(KRM);
+  f.ctx.contract.native.accepted_source_sha='244e22974690e55cdc531dd5cecb79b56abe8461';
+  let records=[{char_id:1,account_id:7,save_map:'prontera',save_x:150,save_y:33},
+    {char_id:2,account_id:8,save_map:'payon',save_x:20,save_y:40}];
+  const original=structuredClone(records),writes=[];
+  const stop=()=>{f.current={...f.current,pass:false,counts:{login:0,char:0,map:0},pids:{},processes:{},
+    native_port_owners:{login:[],char:[],map:[]}};};
+  const oldRuntime=f.injection.runtime;
+  f.injection.runtime=async action=>{const result=await oldRuntime(action);if(action==='stop')stop();return result;};
+  f.injection.sql.savepoints=async()=>structuredClone(records);
+  f.injection.sql.savepointWriters=async()=>{if(options.writer)throw Error('KRM_SAVEPOINT_WRITER_OR_ENGINE');};
+  f.injection.sql.savepointRestoreReady=async()=>{if(options.nonTransactional)throw Error('KRM_SAVEPOINT_TRANSACTIONAL_ENGINE_REQUIRED');};
+  f.injection.sql.restoreSavepoints=async rows=>{
+    writes.push(structuredClone(rows));
+    const staged=structuredClone(records);
+    for(const r of rows){const index=staged.findIndex(x=>x.char_id===r.char_id&&x.account_id===r.account_id&&x.save_map==='g8l_hub'&&x.save_x===19&&x.save_y===16);
+      if(index<0)throw Error('transaction conflict');staged[index]=structuredClone(r);
+      if(options.sqlFailure)throw Error('transaction failed before commit');}
+    records=staged;
+  };
+  stop();
+  return {...f,stop,original,writes,options,get records(){return records;},set records(v){records=v;},
+    hub(){records=records.map(r=>({...r,save_map:'g8l_hub',save_x:19,save_y:16}));},f,
+    create:()=>createKrmAuthorityAdapterForTest(f.ctx,f.injection)};
+}
+
+test('savepoint capture preserves all identities including test actors; dry-run then exact restore',async t=>{
+  const f=saveFixture(t),a=await f.create(),capture=await a.captureSavepoints();
+  const saved=JSON.parse(fs.readFileSync(path.join(f.ctx.root,capture.path)));
+  assert.deepEqual(saved.rows,f.original);assert.equal(saved.fence,22);
+  assert.match(saved.persistence_status,/RAM_FINAL_SAVE_UNPROVEN/);f.hub();
+  const plan=await a.restoreSavepoints();assert.equal(plan.executed,false);assert.equal(f.writes.length,0);
+  assert.deepEqual(plan.selected,[1,2]);
+  const result=await a.restoreSavepoints({execute:true});assert.equal(result.executed,true);
+  assert.deepEqual(f.records,f.original);assert.equal(f.writes.length,1);
+  await assert.rejects(a.captureSavepoints(),/EEXIST/);
+});
+
+for(const fault of ['writer','runtime','fence','owner','duplicate','oversize','bad-map','bad-coordinate'])
+test('savepoint capture rejects '+fault,async t=>{
+  const f=saveFixture(t),a=await f.create();
+  if(fault==='writer')f.options.writer=true;
+  if(fault==='runtime')f.f.current=f.healthy();
+  if(fault==='fence'){f.ctx.lease.fencing_generation=0;const b=await f.create();await assert.rejects(b.captureSavepoints(),/FENCE/);return;}
+  if(fault==='owner')f.options.lost=true;
+  if(fault==='duplicate')f.records.push({...f.records[0]});
+  if(fault==='oversize')f.records=Array.from({length:10001},(_,i)=>({...f.original[0],char_id:i+1}));
+  if(fault==='bad-map')f.records[0].save_map="x'; UPDATE char";
+  if(fault==='bad-coordinate')f.records[0].save_x=-1;
+  await assert.rejects(a.captureSavepoints());assert.equal(f.writes.length,0);
+  assert.equal(fs.existsSync(path.join(f.ctx.txRoot,'savepoints/preimage.json')),false);
+});
+
+test('savepoint restore refuses changed account/postimage and preserves new characters',async t=>{
+  const f=saveFixture(t),a=await f.create();await a.captureSavepoints();f.hub();
+  f.records[0].account_id=99;f.records[1].save_x=20;
+  f.records.push({char_id:3,account_id:9,save_map:'g8l_hub',save_x:19,save_y:16});
+  const r=await a.restoreSavepoints({execute:true});assert.equal(r.executed,false);
+  assert.deepEqual(r.refused.map(x=>x.reason),['ACCOUNT_CHANGED','POSTIMAGE_CHANGED']);
+  assert.deepEqual(r.new_characters,[3]);assert.equal(f.writes.length,0);
+});
+
+test('savepoint restore selects only proven rows and leaves refused/new rows intact',async t=>{
+  const f=saveFixture(t),a=await f.create();await a.captureSavepoints();f.hub();
+  f.records[1].account_id=99;const unchanged={...f.records[1]};
+  const r=await a.restoreSavepoints({execute:true});assert.deepEqual(r.selected,[1]);
+  assert.deepEqual(f.records[0],f.original[0]);assert.deepEqual(f.records[1],unchanged);
+});
+
+test('savepoint recreated adapter has no activity proof even when Hub values match',async t=>{
+  const f=saveFixture(t),a=await f.create();await a.captureSavepoints();f.hub();
+  const b=await f.create(),r=await b.restoreSavepoints({execute:true});
+  assert.equal(r.executed,false);assert.ok(r.refused.every(x=>x.reason==='ACTIVITY_EVIDENCE_MISSING'));
+  assert.equal(f.writes.length,0);
+});
+
+test('savepoint nontransactional engine permits capture but refuses restore before intent or write',async t=>{
+  const f=saveFixture(t,{nonTransactional:true}),a=await f.create();await a.captureSavepoints();f.hub();
+  await assert.rejects(a.restoreSavepoints({execute:true}),/TRANSACTIONAL_ENGINE_REQUIRED/);
+  assert.equal(f.writes.length,0);assert.equal(fs.existsSync(path.join(f.ctx.txRoot,'savepoints/restore-intent.json')),false);
+});
+
+test('savepoint capture failure prevents new binary copy and start',async t=>{
+  const f=saveFixture(t);f.f.current=f.healthy();f.injection.sql.savepoints=async()=>{throw Error('KRM_SAVEPOINT_INCOMPLETE');};
+  const a=await f.create();await assert.rejects(a.applyNative(),/INCOMPLETE/);
+  assert.equal(f.calls.includes('start'),false);
+  for(const [i,row] of f.ctx.bundle.native.entries())assert.equal(fs.readFileSync(path.join(f.ctx.root,row.path),'utf8'),'old-'+i);
+});
+
+test('savepoint failed start still invalidates continuous stopped proof',async t=>{
+  const f=saveFixture(t);f.f.current=f.healthy();const prior=f.injection.runtime;
+  f.injection.runtime=async action=>{if(action==='start')throw Error('start failed');return prior(action);};
+  const a=await f.create();await assert.rejects(a.applyNative(),/start failed/);
+  for(const [i,row] of f.ctx.bundle.native.entries())put(path.join(f.ctx.root,row.path),Buffer.from('old-'+i));
+  f.stop();f.hub();const r=await a.restoreSavepoints({execute:true});
+  assert.equal(r.executed,false);assert.equal(f.writes.length,0);
+});
+
+test('savepoint final gate rechecks database continuity after asynchronous preflight',async t=>{
+  const f=saveFixture(t),a=await f.create();await a.captureSavepoints();f.hub();
+  f.injection.sql.savepointRestoreReady=async()=>{f.f.current.database_pid++;};
+  await assert.rejects(a.restoreSavepoints({execute:true}),/ACTIVITY_CHANGED/);assert.equal(f.writes.length,0);
+});
+
+test('savepoint mismatched readback never emits completion and forbids replay',async t=>{
+  const f=saveFixture(t),a=await f.create();await a.captureSavepoints();f.hub();
+  let attempts=0;f.injection.sql.restoreSavepoints=async()=>{attempts++;};
+  await assert.rejects(a.restoreSavepoints({execute:true}),/READBACK_FAILED/);
+  assert.equal(fs.existsSync(path.join(f.ctx.txRoot,'savepoints/restore-receipt.json')),false);
+  await assert.rejects(a.restoreSavepoints({execute:true}),/EEXIST/);assert.equal(attempts,1);
+});
+
+for(const fault of ['owner','binding','preimage','writer','database','old-binary'])
+test('savepoint restore fails closed on '+fault,async t=>{
+  const f=saveFixture(t),a=await f.create();await a.captureSavepoints();f.hub();
+  if(fault==='owner')f.options.lost=true;
+  if(fault==='writer')f.options.writer=true;
+  if(fault==='database')f.f.current.database_pid++;
+  if(fault==='old-binary')put(path.join(f.ctx.root,f.ctx.bundle.native[0].path),Buffer.from('wrong'));
+  if(['binding','preimage'].includes(fault)){
+    const file=path.join(f.ctx.txRoot,'savepoints/preimage.json'),r=JSON.parse(fs.readFileSync(file));
+    if(fault==='binding')r.fence++;else r.rows[0].save_x++;put(file,JSON.stringify(r));
+  }
+  if(['preimage','database'].includes(fault)){const r=await a.restoreSavepoints({execute:true});assert.equal(r.executed,false);}
+  else await assert.rejects(a.restoreSavepoints({execute:true}));
+  assert.equal(f.writes.length,0);
+});
+
+test('savepoint uncertain transaction retains intent and forbids retry; SQL double rolls back',async t=>{
+  const f=saveFixture(t,{sqlFailure:true}),a=await f.create();await a.captureSavepoints();f.hub();
+  const prior=structuredClone(f.records);
+  await assert.rejects(a.restoreSavepoints({execute:true}),/UNCERTAIN_NO_RETRY/);
+  assert.deepEqual(f.records,prior);await assert.rejects(a.restoreSavepoints({execute:true}),/EEXIST/);
+  assert.equal(f.writes.length,1);
+});
+
+test('savepoint G112 apply captures before copy/start and denies restore after activity',async t=>{
+  const f=saveFixture(t);f.f.current=f.healthy();const a=await f.create();
+  const r=await a.applyNative();assert.equal(r.savepoint_preimage.count,2);
+  assert.ok(fs.existsSync(path.join(f.ctx.txRoot,'savepoints/activity-opened.json')));
+  // Isolated old binary rollback; never a Production file operation.
+  for(const [i,row] of f.ctx.bundle.native.entries())put(path.join(f.ctx.root,row.path),Buffer.from('old-'+i));
+  f.stop();f.hub();const restore=await a.restoreSavepoints({execute:true});
+  assert.equal(restore.executed,false);assert.equal(f.writes.length,0);
+  assert.ok(restore.refused.every(x=>x.reason==='ACTIVITY_EVIDENCE_MISSING'));
+});
+
+test('savepoint closed SQL vocabulary updates only save fields under transaction and identity guards',()=>{
+  const sql=savepointRestoreSql([{char_id:1,account_id:2,save_map:'prontera',save_x:10,save_y:20}]).toString();
+  assert.match(sql,/START TRANSACTION/);assert.match(sql,/FOR UPDATE/);assert.match(sql,/online<>0/);
+  assert.match(sql,/WHERE @krm_save_ok=1 AND char_id=1 AND account_id=2 AND save_map='g8l_hub'/);
+  assert.match(sql,/SET save_map='prontera',save_x=10,save_y=20/);assert.match(sql,/COMMIT;/);
+  assert.doesNotMatch(sql,/SET (?:account_id|char_id|last_map|zeny|online)/);
+  assert.throws(()=>savepointRestoreSql([{char_id:1,account_id:2,save_map:"x'",save_x:0,save_y:0}]),/ROWS_INVALID/);
+});
 // Read only the three accepted blobs at the explicitly authorized Native root.
 const sqlBytes=historicalSql.map(row=>{
   const r=spawnSync('git',['show',`${KRM.native.accepted_source_sha}:${row.path}`],

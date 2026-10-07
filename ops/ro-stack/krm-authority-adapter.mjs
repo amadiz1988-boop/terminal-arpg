@@ -22,6 +22,35 @@ const nativePaths = [...names.map(n=>`.local/ro-stack/rathena/${n}-server.exe`),
 const tables = ['persistent_agent_command','persistent_agent_live_inventory','persistent_agent_live_shop',
   'persistent_agent_live_refine','persistent_agent_live_storage'];
 
+// G112 changes persisted save points on first Native load. This source identity
+// selects capture before that first start; it grants no independent authority.
+const HUB_SAVE_SOURCE='244e22974690e55cdc531dd5cecb79b56abe8461';
+const SAVE_KEYS=['char_id','account_id','save_map','save_x','save_y'];
+const saveRows=rows=>{
+  need(Array.isArray(rows)&&rows.length<=10000,'KRM_SAVEPOINT_ROW_BOUND');
+  need(rows.every(r=>r&&Object.keys(r).length===5&&SAVE_KEYS.every(k=>Object.hasOwn(r,k))&&
+    ['char_id','account_id'].every(k=>Number.isSafeInteger(r[k])&&r[k]>0)&&
+    typeof r.save_map==='string'&&/^[A-Za-z0-9_]{1,31}$/.test(r.save_map)&&
+    ['save_x','save_y'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=65535))&&
+    new Set(rows.map(r=>r.char_id)).size===rows.length,'KRM_SAVEPOINT_ROWS_INVALID');
+  return structuredClone(rows).sort((a,b)=>a.char_id-b.char_id);
+};
+const saveQuery="SELECT JSON_OBJECT('char_id',char_id,'account_id',account_id,'save_map',save_map,'save_x',save_x,'save_y',save_y) FROM `char` ORDER BY char_id LIMIT 10001";
+const saveEqual=(a,b)=>SAVE_KEYS.every(k=>a[k]===b[k]);
+
+// Closed vocabulary only: no caller-supplied SQL or identifiers. InnoDB locks
+// plus an all-row precondition prevent partial restores on current row drift.
+// Historical activity remains a separate adapter gate, never inferred by CAS.
+export function savepointRestoreSql(rows) {
+  rows=saveRows(rows);need(rows.length>0,'KRM_SAVEPOINT_EMPTY_RESTORE');
+  const matches=rows.map(r=>`(char_id=${r.char_id} AND account_id=${r.account_id} AND save_map='g8l_hub' AND save_x=19 AND save_y=16)`);
+  return Buffer.from("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE; START TRANSACTION;\n"+
+    saveQuery+" FOR UPDATE;\n"+
+    `SET @krm_save_ok=((SELECT COUNT(*) FROM \`char\` WHERE ${matches.join(' OR ')})=${rows.length} AND (SELECT COUNT(*) FROM \`char\` WHERE online<>0)=0);\n`+
+    rows.map(r=>`UPDATE \`char\` SET save_map='${r.save_map}',save_x=${r.save_x},save_y=${r.save_y} WHERE @krm_save_ok=1 AND char_id=${r.char_id} AND account_id=${r.account_id} AND save_map='g8l_hub' AND save_x=19 AND save_y=16;`).join('\n')+
+    "\nSELECT JSON_OBJECT('restore_matched',@krm_save_ok);\nCOMMIT;\n");
+}
+
 // These postconditions are the complete CREATE/ALTER definitions at Native
 // 8382039d762786ede1cbfef4a46297c2042aaf60. Bundle SQL must also match its pinned
 // Git-blob hash. No SQL is synthesized from these read-only assertions.
@@ -202,6 +231,18 @@ function sqlTransport(root,KRM=historicalKrm) {
       "AND s.control_owner='SERVER_AGENT' AND s.ownership_state='SERVER_AGENT');"),true).trim();
     need(uncovered==='0','KRM_G108_SAVE_UNCOVERED_ONLINE_PLAYER');
     return rows;
+  },savepoints:async()=>{
+    const rows=run(Buffer.from(saveQuery+';'),true).trim().split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x));
+    const total=Number(run(Buffer.from('SELECT COUNT(*) FROM `char`;'),true).trim());
+    need(rows.length===total,'KRM_SAVEPOINT_INCOMPLETE');return saveRows(rows);
+  },savepointWriters:async()=>{
+    need(run(Buffer.from('SELECT COUNT(*) FROM `char` WHERE online<>0;'),true).trim()==='0','KRM_SAVEPOINT_WRITERS_ACTIVE');
+  },savepointRestoreReady:async()=>{
+    const engine=run(Buffer.from("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='char';"),true).trim();
+    need(engine==='InnoDB','KRM_SAVEPOINT_TRANSACTIONAL_ENGINE_REQUIRED');
+  },restoreSavepoints:async rows=>{
+    const out=run(savepointRestoreSql(rows),false).trim().split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x));
+    need(out.at(-1)?.restore_matched===1,'KRM_SAVEPOINT_TRANSACTION_CONFLICT');
   },activeDdl:async()=>{
     // Visible threads of the deployment DB account only (no PROCESS grant).
     const out=run(Buffer.from("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID<>CONNECTION_ID() AND "+
@@ -311,8 +352,18 @@ async function factory(input,injection) {
   const {root,txRoot,bundleRoot,bundle,lease,transactionId}=ctx,KRM=ctx.contract||historicalKrm;
   // Lazy import keeps the parent executor/precheck/deployer graph acyclic at
   // module initialization. Production always uses the existing sole lifecycle.
-  const runtime=injection?.runtime || (await import('./deploy-native-candidate.mjs')).runtimeAdapter(
+  const runtimeTransport=injection?.runtime || (await import('./deploy-native-candidate.mjs')).runtimeAdapter(
     root,lease.owner_task_id,lease.lease_id,{logRoot:path.join(txRoot,'native-lifecycle-logs')});
+  let saveWindow=null;
+  const runtime=async action=>{
+    // Mark BEFORE any operation that can reopen writers, including failed starts.
+    if(saveWindow&&action!=='snapshot'&&action!=='stop'){
+      saveWindow.activityUnknown=true;
+      const marker=boundedPath(txRoot,'savepoints/activity-opened.json');
+      if(!fs.existsSync(marker))writeNew(marker,{action,transaction_id:transactionId,at:new Date().toISOString()});
+    }
+    return runtimeTransport(action);
+  };
   const sql=injection?.sql || sqlTransport(root,KRM);
   const dashboard=async route=>{
     if(injection?.dashboard)return injection.dashboard(route);
@@ -372,6 +423,67 @@ async function factory(input,injection) {
   const checkNativeBytes=key=>{
     for(const row of bundle.native) need(row[key]===null?!fs.existsSync(boundedPath(root,row.path)):equalHash(hash(boundedPath(root,row.path)),row[key]),'KRM_NATIVE_'+key.toUpperCase()+'_CHANGED');
   };
+  const saveBinding=()=>{
+    owned();need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
+    need(Number.isSafeInteger(lease.fencing_generation)&&lease.fencing_generation>0,'KRM_SAVEPOINT_FENCE_REQUIRED');
+    return {transaction_id:transactionId,lease_id:lease.lease_id,owner:lease.owner_task_id,
+      fence:lease.fencing_generation,native_source:KRM.native.accepted_source_sha};
+  };
+  const stoppedSaveWriters=async()=>{
+    saveBinding();const s=await snapshot();
+    need(s.openkore_runtime_count===0&&Number.isSafeInteger(s.database_pid)&&s.database_pid>0&&
+      names.every(n=>s.counts?.[n]===0&&!s.pids?.[n]&&!s.processes?.[n]&&s.native_port_owners?.[n]?.length===0),
+      'KRM_SAVEPOINT_WRITERS_ACTIVE');
+    need(typeof sql.savepointWriters==='function'&&typeof sql.savepoints==='function','KRM_SAVEPOINT_TRANSPORT_REQUIRED');
+    await sql.savepointWriters();saveBinding();return s;
+  };
+  const captureSavepoints=async()=>{
+    const binding=saveBinding();checkNativeBytes('preimage_sha256');
+    const runtime=await stoppedSaveWriters(),rows=saveRows(await sql.savepoints());
+    const after=await stoppedSaveWriters();need(after.database_pid===runtime.database_pid,'KRM_SAVEPOINT_DATABASE_CHANGED');
+    const receipt={schema_version:'krm-savepoint-preimage-v1',...binding,at:new Date().toISOString(),
+      persistence_status:'PERSISTED_DB_ONLY_RAM_FINAL_SAVE_UNPROVEN',rows,runtime};
+    const file=boundedPath(txRoot,'savepoints/preimage.json');writeNew(file,receipt);
+    saveWindow={digest:hash(file),databasePid:runtime.database_pid,activityUnknown:false};
+    return {path:path.relative(root,file).replaceAll('\\','/'),sha256:saveWindow.digest,count:rows.length,
+      persistence_status:receipt.persistence_status};
+  };
+  const restoreSavepoints=async({execute=false}={})=>{
+    const binding=saveBinding();checkNativeBytes('preimage_sha256');
+    const currentRuntime=await stoppedSaveWriters();
+    const file=boundedPath(txRoot,'savepoints/preimage.json'),preimage=readJson(file);
+    need(Object.entries(binding).every(([k,v])=>preimage[k]===v),'KRM_SAVEPOINT_BINDING_CHANGED');
+    const before=saveRows(preimage.rows),current=saveRows(await sql.savepoints());
+    // Restarted adapters and a started Native have no complete activity proof.
+    // Do not accept a caller boolean, a command-log absence, or equal Hub values.
+    const continuous=saveWindow&&!saveWindow.activityUnknown&&hash(file)===saveWindow.digest&&
+      currentRuntime.database_pid===saveWindow.databasePid&&!fs.existsSync(boundedPath(txRoot,'savepoints/activity-opened.json'));
+    const selected=[],refused=[];
+    for(const r of before){
+      const now=current.find(x=>x.char_id===r.char_id);
+      const reason=!now?'MISSING_CHARACTER':now.account_id!==r.account_id?'ACCOUNT_CHANGED':
+        !continuous?'ACTIVITY_EVIDENCE_MISSING':now.save_map!=='g8l_hub'||now.save_x!==19||now.save_y!==16?'POSTIMAGE_CHANGED':null;
+      if(reason)refused.push({char_id:r.char_id,reason});else selected.push(r);
+    }
+    const result={...binding,preimage_sha256:hash(file),selected:selected.map(r=>r.char_id),refused,
+      new_characters:current.filter(r=>!before.some(b=>b.char_id===r.char_id)).map(r=>r.char_id),
+      activity_evidence:continuous?'SAME_ADAPTER_UNINTERRUPTED_STOPPED_WINDOW':'UNKNOWN',executed:false};
+    if(execute!==true||selected.length===0)return result;
+    need(typeof sql.restoreSavepoints==='function'&&typeof sql.savepointRestoreReady==='function','KRM_SAVEPOINT_RESTORE_TRANSPORT_REQUIRED');
+    await sql.savepointRestoreReady();saveBinding();
+    const intent=boundedPath(txRoot,'savepoints/restore-intent.json');
+    // One attempt only; a client timeout never permits replay.
+    const latest=await stoppedSaveWriters();checkNativeBytes('preimage_sha256');
+    need(!saveWindow.activityUnknown&&latest.database_pid===saveWindow.databasePid&&
+      !fs.existsSync(boundedPath(txRoot,'savepoints/activity-opened.json')),'KRM_SAVEPOINT_ACTIVITY_CHANGED');
+    need(hash(file)===saveWindow.digest,'KRM_SAVEPOINT_PREIMAGE_CHANGED');
+    writeNew(intent,result);saveBinding();
+    try {await sql.restoreSavepoints(selected);}catch{throw Error('KRM_SAVEPOINT_RESTORE_UNCERTAIN_NO_RETRY');}
+    saveBinding();await stoppedSaveWriters();const after=saveRows(await sql.savepoints());
+    need(selected.every(r=>after.some(a=>saveEqual(a,r))),'KRM_SAVEPOINT_READBACK_FAILED');
+    const receipt={...result,executed:true,readback:after.filter(r=>selected.some(s=>s.char_id===r.char_id)),
+      at:new Date().toISOString()};writeNew(boundedPath(txRoot,'savepoints/restore-receipt.json'),receipt);return receipt;
+  };
   const publishNativeReceipt=actual=>{
     // Original minimal callers can omit bundleHash. The parent executor supplies
     // the sealed hash and receives a durable child completion for crash recovery.
@@ -419,6 +531,8 @@ async function factory(input,injection) {
     const stopped=await snapshot();
     need(names.every(n=>stopped.counts?.[n]===0 && !stopped.pids?.[n] && !stopped.processes?.[n]),'KRM_NATIVE_NOT_STOPPED');
     dependenciesUnchanged(before,stopped);checkNativeBytes('preimage_sha256');
+    // This receipt is required before the candidate can first normalize saves.
+    const savepointPreimage=KRM.native.accepted_source_sha===HUB_SAVE_SOURCE?await captureSavepoints():null;
     for(const [i,row] of bundle.native.entries()) {
       owned();const target=boundedPath(root,row.path),staged=path.join(rollback,'stage',String(i));
       need((row.preimage_sha256===null?!fs.existsSync(target):equalHash(hash(target),row.preimage_sha256)) && equalHash(hash(staged),row.sha256),'KRM_NATIVE_PRECOPY_CHANGED');
@@ -451,6 +565,7 @@ async function factory(input,injection) {
     const result={result:'COMPLETE',transaction_id:transactionId,lease_id:lease.lease_id,
       artifacts:bundle.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256})),
       runtime_before:before,runtime_after:after,rollback:path.relative(root,rollback).split(path.sep).join('/')};
+    if(savepointPreimage)result.savepoint_preimage=savepointPreimage;
     if(bundle.launch_ownership==='krm-start-ownership-v1') {
       const relative='.local/ro-stack/krm-transactions/'+transactionId+'/authority/native-start-ownership.json';
       result.job_independence=verifyStartOwnership(ctx,{path:relative,sha256:hash(boundedPath(root,relative))},'native',after);
@@ -518,7 +633,8 @@ async function factory(input,injection) {
     nativeHealthy(after,root);owned();checkNativeBytes('sha256');
     return after;
   };
-  return {snapshot,inspectSql,activeDdl,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime,hubStopAndSave,hubStart};
+  return {snapshot,inspectSql,activeDdl,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime,hubStopAndSave,hubStart,
+    captureSavepoints,restoreSavepoints};
 }
 
 // Admission uses the same complete schema classifier as execution. This
