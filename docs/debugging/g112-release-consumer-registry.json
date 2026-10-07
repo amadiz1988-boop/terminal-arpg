@@ -1,0 +1,8 @@
+{
+  "schema":"ghost-island.debug-tool-registry.v1",
+  "policy":"DEBUG_TOOLING_MANDATORY_V1",
+  "candidateOnly":true,
+  "layers":["DEPLOYMENT"],
+  "tools":[{"id":"g112-release-consumers","status":"READY","path":"C:/Users/Administrator/.codex/worktrees/g112-savepoint-tool/ops/ro-stack/tests/test-krm-g112-release-consumers.mjs","layers":["DEPLOYMENT"],"covers":["G112 SQL/config/build admission","physical predecessor/payload deduplication","truthful incompatible-code preparation and recovery admission","post-start old Native abort refusal"],"command":"node --test ops/ro-stack/tests/test-krm-g112-release-consumers.mjs","test":"Same command; tiny isolated bytes and pure contracts; no runtime","limits":"Temporary fixture finally cleanup; no service, SQL, lease, live restore or complete player-flow claim","gapIds":["GAP-G112-RELEASE-CONSUMERS"]}],
+  "gaps":[{"id":"GAP-G112-RELEASE-CONSUMERS","status":"CLOSED","owner":"G112","capability":"Existing producer consumes G112 evidence and shared immutable bytes","requiredTool":"Extend existing KRM producer and bounded tests","closedBy":["g112-release-consumers"],"resolutionScope":"SOURCE_COMPONENT_ONLY; canonical adoption and data-risk decision remain separate"}]
+}

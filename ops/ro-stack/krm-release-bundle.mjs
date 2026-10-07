@@ -53,6 +53,19 @@ export function copyVerified(source,target,sha256) {
   const fd=fs.openSync(target,'r+');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
 }
 
+// Existing v2 sources can address immutable predecessor objects. Reuse those
+// exact bytes for unchanged payloads instead of packaging a second copy. The
+// planner and producer share this selection; no size discount or external link.
+export function krmPayloadSources(manifest,predecessor,launcherPath) {
+  const refs=predecessor?[...predecessor.history,
+    ...['journal','lease','pending','state'].map(k=>predecessor[k]),
+    ...Object.values(predecessor.terminal||{})].filter(Boolean):[];
+  const objects=new Set(refs.map(r=>{check(sameHash(r.sha256,r.sha256),'KRM_EVIDENCE_OBJECT_ID_INVALID');return r.sha256.toUpperCase();}));
+  return manifest.files.map(r=>({path:r.path,sha256:r.sha256,
+    source:r.path!==launcherPath && objects.has(r.sha256.toUpperCase())
+      ?predecessorObjectPath(r.sha256):'payload/'+r.path}));
+}
+
 // New output only. Historical JSON and every ordered history row remain exact.
 // The aliases are logical source names, never a search/fallback into live state.
 export function sealPredecessorObjects({productionRoot,output,predecessor:p,testMode=false}) {
@@ -224,8 +237,9 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     fs.writeFileSync(at(output,source),result.stdout,{flag:'wx'});
     return {path:r.path,source,sha256:r.git_blob_sha256};
   });
+  const payloadSources=new Map(krmPayloadSources(manifest,rollover?proof.predecessor:null,KRM.rollover?.config?.launcher_path).map(r=>[r.path,r.source]));
   const files=manifest.files.map(r=>{
-    const source='payload/'+r.path;copyVerified(at(manifest.candidate_root,r.path),at(output,source),r.sha256);
+    const source=payloadSources.get(r.path);copyVerified(at(manifest.candidate_root,r.path),at(output,source),r.sha256);
     return {path:r.path,source,sha256:r.sha256,source_class:r.source_class,
       preimage_sha256:r.production_preimage==='ABSENT'?null:r.production_preimage_sha256};
   });

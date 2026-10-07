@@ -62,9 +62,15 @@ export function validateReleaseData(d){
     new Set(d.private_assets.required_paths).size===d.private_assets.required_paths.length&&
     d.private_assets.required_paths.length===d.inventory.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').length&&
     d.private_assets.required_paths.every(p=>d.inventory.some(r=>r.path===p&&r.source_class==='PRIVATE_ASSET_RELEASE')),'PRIVATE_ASSET_INCOMPLETE');
-  keys(d.database,['policy','schema_before','schema_after','old_code_compatible','automatic_destructive_rollback']);
+  keys(d.database,['policy','schema_before','schema_after','old_code_compatible','automatic_destructive_rollback','post_start_recovery']);
+  const retainedHub=d.kind==='NATIVE_SUCCESSOR' && d.sources.native.sha==='244e22974690e55cdc531dd5cecb79b56abe8461' &&
+    d.database.old_code_compatible===false && d.database.post_start_recovery?.policy==='RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1' &&
+    hex(d.database.post_start_recovery.plan_sha256,64);
+  if(d.database.post_start_recovery!==undefined){
+    keys(d.database.post_start_recovery,['policy','plan_sha256']);fail(retainedHub,'DB_RECOVERY_POLICY');
+  }
   fail(['RETAIN','EXPAND'].includes(d.database.policy)&&hex(d.database.schema_before,64)&&hex(d.database.schema_after,64)&&
-    d.database.old_code_compatible===true&&d.database.automatic_destructive_rollback===false,'DB_POLICY');
+    (d.database.old_code_compatible===true||retainedHub)&&d.database.automatic_destructive_rollback===false,'DB_POLICY');
   if(d.kind==='WEB_ONLY')fail(d.sources.native.sha===p.native_sha&&d.sources.assets.sha===p.asset_sha&&d.database.policy==='RETAIN'&&
     d.database.schema_before===d.database.schema_after,'WEB_ONLY_BOUNDARY');
   keys(d.acceptance,['profile','required_gates']);

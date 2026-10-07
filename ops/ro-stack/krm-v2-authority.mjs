@@ -188,6 +188,9 @@ export function validateToolingAuthority(d,authority,facts){
   const allowed=authority.release_admissions?.[d.release_id];
   requireFact(allowed?.status==='ACTIVE'&&allowed.owner_task_id===d.owner_task_id&&
     allowed.manifest_digest===d.digest&&allowed.product_version===d.cutover.product_version,'RELEASE_NOT_ADMITTED');
+  if(d.database.old_code_compatible===false)requireFact(
+    allowed.post_start_recovery_accepted===true && same(allowed.post_start_recovery,d.database.post_start_recovery),
+    'POST_START_RECOVERY_NOT_ADMITTED');
   // Exact admission lookup above remains mandatory. Historical G93/G95 entries
   // keep their original contract; this scope grants no wildcard release authority.
   if(d.release_id.startsWith('G104_')||allowed.workline_id==='G8L-104'||allowed.product_scope!==undefined){

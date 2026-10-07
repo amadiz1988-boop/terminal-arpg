@@ -53,6 +53,8 @@ function inspectCurrentAbort(args) {
   const b=opened.bundle,contract=opened.contract;
   check(contract&&contract.owner===owner,'KRM_ABORT_OWNER');
   const releaseRef=reference(root,at(txRoot,'release-data.json')),d=loadRelease(at(root,releaseRef.path),releaseRef.sha256);
+  assertRetainedDataAbort(d,fs.existsSync(at(txRoot,'savepoints/activity-opened.json')),
+    fs.existsSync(at(txRoot,'authority/native.json')) || !!j.stages?.native && !j.stages.native.adopted);
   assertBundleRelease(d,b,j.bundle_sha256,opened.manifest,bundleRoot,opened.binding);
   check(equal(d.changes.filter(r=>r.operation==='DELETE'),opened.manifest.removed_files),'KRM_ABORT_UNBOUND_DELETE');
   const lease=read(at(root,KRM_LEASE)),pending=read(at(root,KRM_PENDING)),state=read(at(root,STATE));
@@ -107,6 +109,13 @@ function inspectCurrentAbort(args) {
   }
   for(const r of [...restoreNative,...restoreConfig,...restorePayload])if(r.backup_path)preserved.push(reference(root,at(root,r.backup_path)));
   return {...c,preserved_history:[...new Map(preserved.map(r=>[r.path,r])).values()]};
+}
+
+// A failed start also crosses the persistence boundary. Old binary restoration
+// must never silently imply that Hub saves and PA target_rules were rewound.
+export function assertRetainedDataAbort(release,startAttempted,nativeReceipt) {
+  if(release.database?.old_code_compatible===false)
+    check(!startAttempted && !nativeReceipt,'KRM_RETAINED_DATA_POST_START_ABORT_FORBIDDEN');
 }
 
 export function inspectAbortState({root,transactionId,owner=KRM.owner,expectedRevision,leaseId,fence,testMode=false,reconcile=false}) {

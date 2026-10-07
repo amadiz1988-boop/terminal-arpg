@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KRM, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths,krmServiceHistoryIndex } from './krm-release-identity.mjs';
+import { KRM, G112_NATIVE_SHA, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths,krmServiceHistoryIndex } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
 import { sourceBlob } from './post-debt-eol-proof.mjs';
@@ -258,10 +258,10 @@ export function krmDirectBuildProfile(KRM=historicalKrm) {
   return {legacy,approachSha,restart,approach,restartOid,restartHash,offline,domains,equal,setEqual,logName,p,sha,focused,all,a};
 }
 function inspectKrmDirectNativeBuild(buildFile, nativeRoot,KRM=historicalKrm) {
-  const {legacy,approachSha,restart,approach,restartOid,restartHash,offline,domains,equal,setEqual,logName,p,sha,focused,all,a}=krmDirectBuildProfile(KRM);
   check(buildFile&&fs.existsSync(buildFile),'KRM_NATIVE_BUILD_RECEIPT_REQUIRED');
   const b=readJson(buildFile),base=path.dirname(buildFile),toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
   if(b.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1')return inspectExistingNativeBuild(b,nativeRoot,KRM);
+  const {legacy,approachSha,restart,approach,restartOid,restartHash,offline,domains,equal,setEqual,logName,p,sha,focused,all,a}=krmDirectBuildProfile(KRM);
   check(equal(b.native_build,p),'KRM_NATIVE_BUILD_PROFILE_CHANGED');
   check(b.schema_version==='native-build-v1'&&b.native_git_sha===sha&&b.canonical_repository===KRM.native.repository&&
     b.canonical_branch===p.release_ref.slice(11)&&b.build_configuration==='Release x64'&&b.source_tree_state==='CLEAN'&&
@@ -455,8 +455,90 @@ export function serviceIndexStateRegions(test,previous,current){
     invariant_remainder_sha256:krmDigest(Buffer.from(previous.replace(fn(previous,guard),''))),
     excluded_function:guard,affected_test:'tools/pa-command-contract/test-service-entry-abuse.py'};
 }
+// One observed G112 build, already produced before this importer. Pin original
+// evidence rather than fabricating the older G108 invocation/suite format.
+export const G112_BUILD_EVIDENCE=Object.freeze({
+  receipt:'0959DF3C9DA63736BF30FB9EE4ECFE4967A553B72E30DAE27DCA98B1FAE7BB33',
+  log:'6FA4357F9D4B39A43E732566011FF2F9A5AC54C43C60C64CF564A094806742EB',
+  result:'4B2D51042767FE6E2CC3CDFB29EAD2D574EBADBF9F1567CE45C3150AA7235616',
+  tests:'2C99D11DBFE54F4AEF1C30FE39460F0BC9306B9AAF5E1305A69CF4472364F332',
+  baseline:'27B2692C1A0B14281F2CD1E906FA3E2B60A3E301D33C3E187A6D455868167058'
+});
+export function validateG112RetainedObservation(build,result,tests) {
+  check(build.nativeSha===G112_NATIVE_SHA && build.fullSolutionBuild==='PASS Release x64' &&
+    build.exitCode===0 && build.cleanTrackedSource===true && build.runtimeStarted===false &&
+    build.productionTouched===false && Number.isFinite(Date.parse(build.at)), 'KRM_G112_BUILD_OBSERVATION');
+  check(result.result==='PASS' && result.layer==='EXTRACTED_NATIVE_OFFLINE_WORLD_SQL_DOUBLES' &&
+    result.runtime_started===false && result.trade_proven===false && result.source_unchanged_during_run===true &&
+    sameHash(result.source_sha256,build.inputs?.find(r=>r.path==='src/map/persistent_agent.cpp')?.sha256) &&
+    tests.split(/\r?\n/).includes('G112_SUPPLY_HUB checks=59 total=144 failed=0 trade_proven=false') &&
+    !/^FAIL/m.test(tests),'KRM_G112_TEST_OBSERVATION');
+  return true;
+}
+function importG112RetainedBuild(i,inputFile,inputHash,{owner,sha,metadata}) {
+  const c=i.contract,p=c?.native_build;
+  check(i.schema_version==='g112-retained-build-input-v1' && sha===G112_NATIVE_SHA &&
+    i.owner_task_id===owner && c?.owner===owner && c.native?.accepted_source_sha===sha &&
+    c.native.repository===historicalKrm.native.repository &&
+    c.native.release_ref==='refs/heads/codex/g8l112-supply-hub-native' &&
+    p?.schema_version===1 && p.profile==='G112_RETAINED_BUILD_V1' && p.source_sha===sha &&
+    p.release_ref===c.native.release_ref && Object.keys(p).sort().join(',')===
+      'config_paths,profile,release_ref,schema_version,source_sha','KRM_G112_BUILD_PROFILE');
+  krmServiceHistoryIndex(c);const configPaths=krmNativeConfigPaths(c);
+  const root=existingRoot(i.native_root),tooling=existingRoot(i.metadata_root);
+  check(git(root,'rev-parse','HEAD')===sha && !git(root,'status','--porcelain=v1','--untracked-files=all') &&
+    git(root,'remote','get-url','origin')===c.native.repository &&
+    git(root,'ls-remote','--exit-code','origin',c.native.release_ref).split(/\s/)[0]===sha,
+    'KRM_G112_SOURCE_CHANGED');
+  git(root,'merge-base','--is-ancestor',SERVICE_INDEX_NATIVE,sha);
+  const runtimeDelta=git(root,'diff','--name-only',SERVICE_INDEX_NATIVE,sha,'--','src','conf','npc','sql-files','db').split(/\r?\n/).filter(Boolean).sort();
+  check(JSON.stringify(runtimeDelta)===JSON.stringify(['conf/persistent_agent_commands.json','npc/kafras/functions_kafras.txt',
+    'src/char/char.cpp','src/common/world_tree_save_point.hpp','src/map/pc.cpp','src/map/pc.hpp',
+    'src/map/persistent_agent.cpp','src/map/persistent_agent_attack_skill_condition.hpp'].sort()),'KRM_G112_DELTA_CHANGED');
+  const refs=i.evidence;
+  check(refs && Object.keys(refs).sort().join(',')===Object.keys(G112_BUILD_EVIDENCE).sort().join(','),'KRM_G112_EVIDENCE_SET');
+  const bytes=Object.fromEntries(Object.entries(G112_BUILD_EVIDENCE).map(([key,sha256])=>{
+    const ref=refs[key];check(ref && path.isAbsolute(ref.path) && sameHash(ref.sha256,sha256),'KRM_G112_EVIDENCE_IDENTITY');
+    const file=existingFile(existingRoot(path.dirname(ref.path)),path.basename(ref.path));
+    check(sameHash(digest(file),sha256),'KRM_G112_EVIDENCE_CHANGED');return [key,fs.readFileSync(file)];
+  }));
+  const normal=JSON.parse(bytes.receipt.toString('utf8').replace(/^\uFEFF/,'')),result=JSON.parse(bytes.result.toString('utf8'));
+  validateG112RetainedObservation(normal,result,bytes.tests.toString('utf8'));
+  const baseline=JSON.parse(bytes.baseline.toString('utf8'));
+  check(baseline.result==='PROMOTED' && baseline.native_git_sha===SERVICE_INDEX_NATIVE,'KRM_G112_BASELINE');
+  const inputs=normal.inputs.map(row=>{const full=existingFile(root,row.path);
+    check(sameHash(digest(full),row.sha256),'KRM_G112_SOURCE_BYTES_CHANGED');
+    const oid=git(root,'rev-parse',sha+':'+row.path);
+    check(git(root,'hash-object','--path='+row.path,full)===oid,'KRM_G112_SOURCE_BLOB_CHANGED');
+    return {...row,source_blob_oid:oid};});
+  const artifacts=['char-server.exe','login-server.exe','map-server.exe'].map(name=>{
+    const file=existingFile(root,name),r=normal.products.find(x=>path.resolve(x.path)===path.resolve(file));
+    check(r && sameHash(digest(file),r.sha256) && fs.statSync(file).size===r.bytes,'KRM_G112_BINARY_CHANGED');
+    return {path:name,sha256:r.sha256,size:r.bytes};
+  });
+  const configs=configPaths.map(name=>{const file=existingFile(root,name),oid=git(root,'rev-parse',sha+':'+name);
+    check(git(root,'hash-object','--path='+name,file)===oid,'KRM_G112_CONFIG_CHANGED');
+    return {source_path:name,candidate_package_path:'source/'+name,source_git_sha:sha,
+      source_blob_oid:oid,sha256:digest(file),size:fs.statSync(file).size};});
+  const producer=existingMetadata(tooling,metadata?.created_at||new Date().toISOString());
+  check(producer.repository===c.web.repository && sameHash(digest(existingFile(tooling,'ops/ro-stack/krm-successor-contract.mjs')),
+    digest(fileURLToPath(import.meta.url))) && (!metadata || JSON.stringify(metadata)===JSON.stringify(producer)),
+    'KRM_G112_METADATA_CHANGED');
+  return {schema_version:'native-build-v1',evidence_kind:EXISTING_KIND,receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',
+    owner_task_id:owner,native_git_sha:sha,canonical_repository:c.native.repository,canonical_branch:c.native.release_ref.slice(11),
+    native_build:p,source_root:root,build_configuration:'Release x64',built_at:normal.at,binary_path:'NATIVE_SOURCE/map-server.exe',
+    binary_sha256:artifacts.find(r=>r.path==='map-server.exe').sha256,artifacts,config_artifacts:configs,
+    source_identity:{source_sha:sha,source_tree_oid:git(root,'rev-parse',sha+'^{tree}'),inputs},
+    tests_run:[{test_suite:'G112_SUPPLY_HUB',result:'PASS',checks:144,layer:result.layer,receipt:refs.result}],tests_result:'PASS',
+    test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',source_sha:SERVICE_INDEX_NATIVE,receipt:refs.baseline,
+      changed_runtime_paths:runtimeDelta,live_acceptance:'NOT_RUN'}],metadata_producer:producer,
+    original_build:{references:refs,source_sha:sha,toolchain:{version_status:'NOT_RECORDED_IN_RECEIPT'},canonical_builder_executed:false},
+    input_identity:{path:path.resolve(inputFile),sha256:inputHash},native_rebuilt:false,binaries_copied:false,
+    tests_executed_by_importer:false,production_touched:false};
+}
 export function importExistingNativeBuild(inputFile,inputHash,{owner,sha,metadata=null}={}) {
   const i=existingInput(inputFile,inputHash),c=i.contract;
+  if(i.schema_version==='g112-retained-build-input-v1')return importG112RetainedBuild(i,inputFile,inputHash,{owner,sha,metadata});
   check(i.schema_version==='krm-existing-native-build-input-v1' && typeof owner==='string' && owner &&
     i.owner_task_id===owner && c?.owner===owner,'KRM_EXISTING_OWNER');
   check(c.native?.accepted_source_sha===sha && c.native.repository===historicalKrm.native.repository,

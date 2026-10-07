@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 export const KRM = JSON.parse(fs.readFileSync(new URL(
   '../../docs/project-control/ci824-krm-release-contract.json', import.meta.url), 'utf8'));
 const historicalKrm = KRM;
+export const G112_NATIVE_SHA='244e22974690e55cdc531dd5cecb79b56abe8461';
 export const krmDigest = bytes => createHash('sha256').update(bytes).digest('hex');
 // Exact G108 repair only; this is not an arbitrary migration registry.
 export function krmServiceHistorySpec() {
@@ -26,6 +27,7 @@ export function krmServiceHistoryIndex(KRM = historicalKrm) {
   if(KRM.sql.length<=4)return null;
   const row=KRM.sql[4];
   if(KRM.sql.length!==5 || !(KRM.native.accepted_source_sha==='bfd4c1a161617e0f55f099e354928cd945bfd74a' ||
+    KRM.native.accepted_source_sha===G112_NATIVE_SHA ||
     KRM.rollover?.native_mode==='ADOPT' && KRM.native.accepted_source_sha==='0695955e2f1f532ab45dbf4f153fdebea13e436f') ||
     row?.path!=='sql-files/upgrades/2026-10-06-service-entry-history-index.sql' ||
     row.git_blob_sha256?.toLowerCase()!=='ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31' ||
@@ -180,5 +182,6 @@ export function krmNativeConfigPaths(contract=KRM) {
   const legacy=['conf/persistent_agent_commands.json'],selected=contract.native_build?.config_paths;
   if(selected===undefined)return legacy;
   const exact=[...legacy,'conf/card_synthesis_pools.json','conf/world_tree_job_change.json'];
+  if(contract.native?.accepted_source_sha===G112_NATIVE_SHA)exact.push('npc/kafras/functions_kafras.txt');
   ensure(canonical(selected)===canonical(exact),'NATIVE_CONFIG_PATHS');return [...exact];
 }
