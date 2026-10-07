@@ -65,6 +65,9 @@ const artRequestPaths = new Set();
 let activeArtRequests = 0, maxActiveArtRequests = 0;
 const imageStats = {'card-art': {requests: 0, active: 0, peak: 0}, 'item-icon': {requests: 0, active: 0, peak: 0}};
 const imageTrace = [], activeImages = new Map();
+// Opt-in deterministic transport delay and visible timing output for feedback audits.
+const feedbackAuditMs = Number(process.env.CARD_SYNTHESIS_FEEDBACK_AUDIT_MS || 0);
+if (!Number.isInteger(feedbackAuditMs) || feedbackAuditMs < 0 || feedbackAuditMs > 2000) throw Error('FIXTURE_FEEDBACK_DELAY_INVALID');
 const concurrencyDelayMs = Number(process.env.CARD_ART_CONCURRENCY_DELAY_MS || 0);
 if (!Number.isInteger(concurrencyDelayMs) || concurrencyDelayMs < 0 || concurrencyDelayMs > 1000) throw Error('FIXTURE_IMAGE_DELAY_INVALID');
 let artDelayMs = 0, failArt = false;
@@ -132,6 +135,27 @@ import {openSurface} from '/krm-frozen-shared.mjs';
 let scene;const c=new CardSynthesisController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
 if(new URLSearchParams(location.search).has('qa'))document.body.classList.add('qa');
 window.__controller=c;await c.read();scene=cardSynthesisSurface(c);openSurface(scene,document.getElementById('host'));await c.resume();
+if (${feedbackAuditMs} > 0) {
+  const out=document.createElement('output'); out.id='feedback-timing'; out.setAttribute('aria-label','隔離延遲量測');
+  document.querySelector('.fixture-bar').append(out);
+  let start=0, timing=null;
+  document.addEventListener('submit',event=>{
+    if (!event.target.matches('.card-synthesis-confirm-body') && !event.target.querySelector('.card-synthesis-confirm-body')) return;
+    start=performance.now(); timing={layer:'ISOLATED_BROWSER',injectedReadMs:${feedbackAuditMs}};
+  },true);
+  new MutationObserver(()=>{
+    if (!timing) return;
+    if (timing.feedbackMs === undefined && ['VALIDATING','SUBMITTING','WAITING_CONFIRMATION'].includes(scene.dataset.state)) {
+      timing.feedbackMs=+(performance.now()-start).toFixed(2);
+      timing.feedbackText=scene.querySelector('.card-synthesis-notice').textContent;
+      timing.controlsDisabled=scene.querySelector('.card-synthesis-submit').disabled;
+    }
+    if (timing.reelVisibleMs === undefined && scene.querySelector('.csr-stage')) timing.reelVisibleMs=+(performance.now()-start).toFixed(2);
+    if (timing.confirmedDomMs === undefined && scene.dataset.state==='CONFIRMED') timing.confirmedDomMs=+(performance.now()-start).toFixed(2);
+    out.textContent=JSON.stringify(timing);
+  }).observe(scene,{subtree:true,attributes:true,childList:true,characterData:true});
+}
+
 const current=(await(await fetch('/metrics')).json()).mode;
 for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===current));b.onclick=async()=>{await fetch('/fixture/'+b.dataset.mode,{method:'POST'});localStorage.removeItem('card-synthesis-pending-7');location.reload();};}
 for(const id of ['hold','release'])document.getElementById(id).onclick=()=>fetch('/fixture/'+id,{method:'POST'});
@@ -159,7 +183,7 @@ const server = createServer(async (req, res) => { try {
     if (flag === 'switch-character') activeCharId = activeCharId === 7 ? 8 : 7;
     json(res, 200, {mode}); return;
   }
-  if (path === '/api/card_synthesis') { json(res, 200, snapshot()); return; }
+  if (path === '/api/card_synthesis') { if (feedbackAuditMs) await new Promise(resolve => setTimeout(resolve, feedbackAuditMs)); json(res, 200, snapshot()); return; }
   if (/^\/api\/ro\/agents\/(7|8)\/ownership\/commands$/.test(path) && req.method === 'POST') {
     if (Number(path.split('/')[4]) !== activeCharId) { json(res, 409, {error: 'FIXTURE_ACTIVE_CHARACTER_MISMATCH'}); return; }
     let raw = ''; for await (const chunk of req) raw += chunk; const p = JSON.parse(raw);

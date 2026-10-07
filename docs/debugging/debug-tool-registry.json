@@ -1,6 +1,6 @@
 {
   "schema": "ghost-island.debug-tool-registry.v1",
-  "registrationScope": "G108_CARD_ONLY_CANDIDATE_FRAGMENT",
+  "registrationScope": "G108_CARD_AND_G104_LATENCY_CANDIDATE_FRAGMENT",
   "candidateOnly": true,
   "sharedAdoption": "PENDING_PC_SEMANTIC_APPEND; this fragment must not replace the shared registry",
   "policy": "DEBUG_TOOLING_MANDATORY_V1",
@@ -10,7 +10,8 @@
     "API",
     "COMMAND_DISPATCH",
     "NATIVE_ACCEPT",
-    "RECONCILE"
+    "RECONCILE",
+    "BROWSER"
   ],
   "tools": [
     {
@@ -52,6 +53,59 @@
       "gapIds": [
         "GAP-G108-CARD-NATIVE-SOURCE-GUARD"
       ]
+    },
+    {
+      "id": "g104-card-feedback-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g104-player-latency-20261007/scripts/diagnose-card-synthesis-feedback.mjs",
+      "layers": [
+        "COMMAND_DISPATCH"
+      ],
+      "covers": [
+        "fresh-read-first-feedback",
+        "pending-command-preservation"
+      ],
+      "command": "node scripts/diagnose-card-synthesis-feedback.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-kafra-request-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g104-player-latency-20261007/scripts/test-kafra-web.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "pending-projection-amplification",
+        "rapid-click-single-post",
+        "authoritative-dual-readback"
+      ],
+      "command": "node --test scripts/test-kafra-web.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-card-browser-feedback",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g104-player-latency-20261007/scripts/card-synthesis-browser-fixture.mjs",
+      "layers": [
+        "BROWSER"
+      ],
+      "covers": [
+        "feedback-dom-timing",
+        "confirmed-reel-dom-timing"
+      ],
+      "command": "CARD_SYNTHESIS_FEEDBACK_AUDIT_MS=800 node scripts/card-synthesis-browser-fixture.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
     }
   ],
   "gaps": [
@@ -76,6 +130,19 @@
         "card-synthesis-native-source-guard-v1"
       ],
       "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-G104-SERVICE-FEEDBACK-COST",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "Bounded card first-feedback and Kafra pending projection request cost",
+      "requiredTool": "Extend existing controller tests and isolated Browser fixture",
+      "closedBy": [
+        "g104-card-feedback-cost",
+        "g104-kafra-request-cost",
+        "g104-card-browser-feedback"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY; live correlation remains unmeasured"
     }
   ]
 }

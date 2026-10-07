@@ -179,6 +179,7 @@ export function cardSynthesisSurface(controller) {
       }
     } else if (state === 'REJECTED') { notice.textContent = `合成未完成：${reasonText(detail)}；卡片與 Zeny 未變動。`; reveal?.fail(`${reasonText(detail)}；卡片與 Zeny 未變動。`); }
     else if (state === 'UNCERTAIN') { notice.textContent = '結果待確認，點此核對原合成。'; reveal?.uncertain('結果尚未核對完成，不會重新送出或重新抽取。', check); }
+    else if (state === 'VALIDATING') notice.textContent = '正在核對卡片與 Zeny';
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
     else if (snapshot && !snapshot.available) notice.textContent = '請先前往卡片合成服務。';
     paint();

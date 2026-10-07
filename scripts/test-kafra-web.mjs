@@ -70,6 +70,45 @@ test('double click only posts once, HTTP acceptance waits for dual readback', as
   assert.equal(c.state, 'SUBMITTING'); release(); await first;
   assert.equal(c.state, 'CONFIRMED'); assert.ok(events.includes('WAITING_CONFIRMATION'));
 });
+test('pending commands skip redundant projections with equal virtual request costs and rapid clicks', async t => {
+  // Baseline captured before the fix: POST, QUEUED, readback, ACCEPTED,
+  // readback, CONFIRMED, readback. Every request costs the same 200 virtual ms.
+  const requestCostMs = 200, baselineRequests = 7, baselineWaitMs = 2000;
+  for (const operation of ['DEPOSIT', 'WITHDRAW']) for (const rapidClicks of [1, 5, 10]) {
+    await t.test(`${operation} rapid ${rapidClicks}`, async () => {
+      const s = snapshot(), p = intent(s, operation), { after, receipt } = syntheticTransfer(s, p);
+      const requests = [], waits = [], events = [];
+      let virtualMs = 0, posts = 0, commandReads = 0, projectionReads = 0;
+      const c = new KafraController({ storage: store(), newId: () => commandId,
+        wait: async ms => { waits.push(ms); virtualMs += ms; },
+        update: state => events.push({ state, atMs: virtualMs }),
+        request: async (path, options) => {
+          virtualMs += requestCostMs;
+          if (options?.method === 'POST') { posts++; requests.push('POST'); return {}; }
+          if (path === '/api/kafra') {
+            projectionReads++; requests.push('READBACK');
+            assert.equal(commandReads, 3, 'projection must follow command confirmation');
+            return after;
+          }
+          const status = ['QUEUED', 'ACCEPTED', 'CONFIRMED'][commandReads++];
+          requests.push(status);
+          return { command: { commandId, action: p.action, status,
+            ...(status === 'CONFIRMED' ? { resultingRevision: receipt.resultingRevision, receipt } : {}) } };
+        } });
+      c.snapshot = s;
+      const row = (operation === 'DEPOSIT' ? s.inventory : s.storage)[1];
+      const calls = await Promise.all(Array.from({ length: rapidClicks }, () => c.submit(row, operation, 2)));
+      assert.equal(calls.filter(Boolean).length, 1);
+      assert.equal(posts, 1); assert.equal(commandReads, 3); assert.equal(projectionReads, 1);
+      assert.deepEqual(requests, ['POST', 'QUEUED', 'ACCEPTED', 'CONFIRMED', 'READBACK']);
+      assert.deepEqual(waits, [1000, 1000]);
+      assert.equal(events.find(e => e.state === 'SUBMITTING').atMs, 0);
+      assert.equal(virtualMs, 3000);
+      assert.equal(baselineRequests * requestCostMs + baselineWaitMs - virtualMs, 400);
+      assert.equal(c.state, 'CONFIRMED'); assert.equal(c.pending, null); assert.equal(c.snapshot, after);
+    });
+  }
+});
 test('confirmed deposit and withdraw automatically refetch delayed authoritative generations', async () => {
   for (const operation of ['DEPOSIT', 'WITHDRAW']) {
     const s = snapshot(), p = intent(s, operation), { after, receipt } = syntheticTransfer(s, p);

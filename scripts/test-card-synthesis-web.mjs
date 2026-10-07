@@ -172,6 +172,27 @@ await at('rapid double click sends one command', async () => {
   const [a, b] = await Promise.all([h.c.submit(), h.c.submit()]);
   assert.equal(h.posts.length, 1); assert.equal(b, false); assert.ok(a !== undefined);
 });
+await at('freshness check immediately signals busy and rapid 1/5/10 clicks retain one intent', async () => {
+  for (const clicks of [1, 5, 10]) {
+    let release, reads = 0, posts = 0;
+    const gate = new Promise(resolve => { release = resolve; });
+    const events = [], saved = new Map();
+    const c = new CardSynthesisController({newId: () => id,
+      storage: {setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k)},
+      update: state => events.push(state), request: async (path, options) => {
+        if (path === '/api/card_synthesis') { reads++; await gate; return snap; }
+        if (options?.method === 'POST') { posts++; return {}; }
+        return {command: {commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'}};
+      }});
+    c.snapshot = snap; c.select('BOSS', lines, svc); events.length = 0;
+    const pending = Array.from({length: clicks}, () => c.submit());
+    assert.equal(c.busy, true); assert.equal(events[0], 'VALIDATING');
+    assert.equal(reads, 1); assert.equal(posts, 0); assert.equal(saved.size, 0);
+    release(); await Promise.all(pending);
+    assert.equal(posts, 1); assert.equal(c.state, 'REJECTED'); assert.equal(saved.size, 0);
+    assert.equal(events.includes('CONFIRMED'), false);
+  }
+});
 await at('a selection older than one snapshot still submits after a fresh authoritative re-read', async () => {
   let clock = 0;
   const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'})});

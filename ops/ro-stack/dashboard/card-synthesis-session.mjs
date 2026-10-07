@@ -38,6 +38,8 @@ export class CardSynthesisController {
     this.busy = true;
     const intent = this.selection;
     try {
+      // Lock and acknowledge the click before waiting for fresh authority.
+      this.emit('VALIDATING');
       // Choosing quantities can outlast one snapshot; the fresh read below is the freshness gate.
       await this.read();
       if (!this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0) ||
