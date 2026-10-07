@@ -38,7 +38,7 @@ body.shock .stage-shade{opacity:0}
 
 /* Window */
 .au-window{position:fixed;z-index:4;display:flex;flex-direction:column;overflow:hidden;padding:0;
-  left:12px;top:12px;bottom:12px;width:min(460px, calc(100vw - 24px));
+  left:12px;top:12px;bottom:12px;width:min(var(--au-w, 460px), calc(100vw - 24px));
 }
 @media (max-width:720px){
   .au-window{left:8px;right:8px;width:auto;top:auto;bottom:max(8px, env(safe-area-inset-bottom));height:min(64dvh, 620px)}
@@ -187,3 +187,10 @@ body.shock .stage-shade{opacity:0}
 .row .name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
 .row .name .tag{white-space:nowrap}
 .hero .cards-line{display:block;font-size:13px;color:#5a3d8a;font-weight:600;margin:2px 0}
+.chips{flex-wrap:wrap;overflow-x:visible}
+.chips .more-chip{background:transparent;border-style:dashed;font-weight:600}
+.au-resize{position:absolute;top:0;right:0;bottom:0;width:12px;cursor:ew-resize;z-index:3;touch-action:none}
+.au-resize::after{content:"";position:absolute;top:50%;right:3px;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:rgb(60 90 130 / 35%)}
+.au-resize:hover::after,.au-resize:focus-visible::after,body.resizing .au-resize::after{background:#3f69a8}
+body.resizing{cursor:ew-resize;user-select:none}
+@media (max-width:720px){.au-resize{display:none}}

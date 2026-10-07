@@ -36,6 +36,7 @@ node ops/ro-stack/dashboard/poc/auction-v1/preview-server.mjs
 - 自己的商品標示「你的商品」且停用購買；單封刪除郵件（附件未領不可刪）；role=button 列支援 Enter／空白鍵。
 - 裝備洞數標籤與洞數篩選；名稱下方顯示插卡效果（twRO 客戶端說明原文），購買面板逐張列出。
 - 卡片本身顯示「插部位：效果」：市場、收購單、我的寄售、上架／購買／交貨面板、刊登收購選卡提示。
+- 篩選標籤自動換行；小分類預設只顯示有商品的種類，可「顯示全部」。桌機面板右緣可拖曳調整寬度（360px 至螢幕 70%，記住設定，雙擊恢復），手機滿版不提供。
 - 送出期間按鈕鎖定，避免重複送出。
 
 ## 驗證（2026-10-08，Codex 內建瀏覽器）
@@ -54,6 +55,7 @@ REVIEW_FIXES = PASS（你的商品標示、Enter 開啟、購買停用；刪除�
 SLOTS_CARD_EFFECT = PASS（武器 7 件皆有洞數標籤與效果行；還有空洞 5 件、2 洞 3 件；購買面板 3/3 已插滿與海葵效果；390 寬 panel scrollWidth=clientWidth=357）
 CARD_SELF_EFFECT = PASS（市場卡片 4 筆、卡片收購 2 筆、我的寄售、上架面板皆顯示插部位與效果）
 CHECK_PAGE = PASS（手機 100%、網頁 75% 置中，七罪與震撼段切換）
+WRAP_RESIZE = PASS（拖曳 460→660px 並於重整後保留；武器小分類顯示短劍 6、杖 1，顯示全部 17；390 寬分類兩排、無溢出、把手隱藏）
 FLOW_CLICK_THROUGH = PASS（購買、上架、無法交易提示、收購交貨、領取附件、標題超長停用、音量、最小化、關閉與重新開啟）
 CONSOLE_ERRORS = 0
 BROWSER_UI = LOCAL_PREVIEW_ONLY

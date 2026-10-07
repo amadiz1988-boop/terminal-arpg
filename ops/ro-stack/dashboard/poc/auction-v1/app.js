@@ -167,6 +167,23 @@ $('#volume').oninput = (e) => { audio.volume = Number(e.target.value); if (audio
 $('#muteBtn').onclick = () => { audio.muted = !audio.muted; applyVolume(); };
 document.addEventListener('pointerdown', (e) => { const p = $('#volumePop'); if (!p.hidden && !p.contains(e.target) && !$('#audioBtn').contains(e.target)) { p.hidden = true; $('#audioBtn').setAttribute('aria-expanded', 'false'); } });
 
+/* ---------- Resizable window width (desktop only; phones stay full width) ---------- */
+const WIDTH_KEY = 'ghost-island.auction-v1.width';
+function setWidth(w) {
+  const max = Math.max(360, Math.min(900, innerWidth * 0.7)), v = Math.round(Math.min(max, Math.max(360, w)));
+  document.documentElement.style.setProperty('--au-w', v + 'px'); return v;
+}
+(() => {
+  const saved = Number(localStorage.getItem(WIDTH_KEY)); if (saved) setWidth(saved);
+  const handle = $('#resizeHandle'); let start = null;
+  handle.addEventListener('pointerdown', (e) => { start = { x: e.clientX, w: $('#auction').getBoundingClientRect().width }; handle.setPointerCapture(e.pointerId); document.body.classList.add('resizing'); });
+  handle.addEventListener('pointermove', (e) => { if (start) setWidth(start.w + e.clientX - start.x); });
+  const end = () => { if (!start) return; start = null; document.body.classList.remove('resizing'); localStorage.setItem(WIDTH_KEY, String(Math.round($('#auction').getBoundingClientRect().width))); shockScale(); };
+  handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+  handle.addEventListener('dblclick', () => { localStorage.removeItem(WIDTH_KEY); document.documentElement.style.removeProperty('--au-w'); shockScale(); });
+  handle.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const w = setWidth($('#auction').getBoundingClientRect().width + (e.key === 'ArrowRight' ? 20 : -20)); localStorage.setItem(WIDTH_KEY, String(w)); shockScale(); } });
+})();
+
 /* ---------- Window: minimize / close / reopen ---------- */
 $('#minBtn').onclick = () => { $('#auction').hidden = true; $('#volumePop').hidden = true; const r = $('#restoreBtn'); r.textContent = '拍賣場' + (sin ? '・' + sin.name : ''); r.hidden = false; };
 $('#restoreBtn').onclick = () => { $('#restoreBtn').hidden = true; $('#auction').hidden = false; };
@@ -247,7 +264,7 @@ function renderMarket(p) {
   if (view === 'watch') { renderWatch(p, head); bindView(); bindMarketRows(p); return; }
   p.innerHTML = head + '<div class="toolbar"><div class="search"><input id="q" type="search" placeholder="搜尋道具名稱" value="' + esc(f.q) + '" enterkeyhint="search"><select id="sort" aria-label="排序"><option value="new">最新上架</option><option value="low">價格低</option><option value="high">價格高</option><option value="end">即將結束</option></select>' + refreshBtn() + '</div>' +
     '<div class="chips" id="kinds">' + [['all', '全部'], ...Object.entries(KIND)].map(([k, v]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + v + '</button>').join('') + '</div>' +
-    (SUBS[f.kind] ? '<div class="chips sub" id="subs">' + [['all', '全部' + KIND[f.kind]], ...SUBS[f.kind]].map(([k, v]) => { const n = k === 'all' ? 0 : S.listings.filter((l) => item(l.item).kind === f.kind && item(l.item).sub === k).length; return '<button type="button" data-sub="' + k + '" aria-pressed="' + ((f.sub || 'all') === k) + '"' + (k !== 'all' && !n ? ' class="none"' : '') + '>' + v + (k !== 'all' ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('') + '</div>' : '') +
+    (SUBS[f.kind] ? '<div class="chips sub" id="subs">' + [['all', '全部' + KIND[f.kind]], ...SUBS[f.kind]].filter(([k]) => k === 'all' || f.allSubs || f.sub === k || S.listings.some((l) => item(l.item).kind === f.kind && item(l.item).sub === k)).map(([k, v]) => { const n = k === 'all' ? 0 : S.listings.filter((l) => item(l.item).kind === f.kind && item(l.item).sub === k).length; return '<button type="button" data-sub="' + k + '" aria-pressed="' + ((f.sub || 'all') === k) + '"' + (k !== 'all' && !n ? ' class="none"' : '') + '>' + v + (k !== 'all' ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('') + '<button type="button" id="allSubs" class="more-chip">' + (f.allSubs ? '只看有商品' : '顯示全部') + '</button></div>' : '') +
     (f.kind === 'weapon' || f.kind === 'armor' ? '<div class="chips sub" id="gearFlags"><button type="button" id="cardPick" aria-pressed="' + !!(f.cards && f.cards.length) + '">' + (f.cards && f.cards.length ? '插卡：' + esc(f.cards.map((c) => item(c).zh.replace('卡片', '')).join('、')) + ' ✕' : '插卡 ▾') + '</button><button type="button" data-flag="noCard" aria-pressed="' + !!f.noCard + '">未插卡</button><button type="button" data-flag="refine7" aria-pressed="' + !!f.refine7 + '">+7 以上</button></div>' +
       '<div class="chips sub" id="slotChips">' + [['any', '洞數不限'], ['0', '無洞'], ['1', '1 洞'], ['2', '2 洞'], ['3', '3 洞'], ['4', '4 洞'], ['free', '還有空洞']].map(([k, v]) => '<button type="button" data-slots="' + k + '" aria-pressed="' + ((f.slots || 'any') === k) + '">' + v + '</button>').join('') + '</div>' : '') + '</div>' +
     '<p class="hint refreshed">' + refreshedText() + '</p><div class="list" id="list"></div>';
@@ -263,6 +280,7 @@ function renderMarket(p) {
   p.querySelectorAll('#kinds button').forEach((b) => (b.onclick = () => { f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; f.slots = 'any'; save(); renderMarket(p); }));
   p.querySelectorAll('#subs button').forEach((b) => (b.onclick = () => { f.sub = b.dataset.sub; save(); renderMarket(p); }));
   p.querySelectorAll('#gearFlags button[data-flag]').forEach((b) => (b.onclick = () => { f[b.dataset.flag] = !f[b.dataset.flag]; if (b.dataset.flag === 'noCard' && f.noCard) f.cards = []; save(); renderMarket(p); }));
+  p.querySelector('#allSubs')?.addEventListener('click', () => { f.allSubs = !f.allSubs; save(); renderMarket(p); });
   p.querySelectorAll('#slotChips button').forEach((b) => (b.onclick = () => { f.slots = b.dataset.slots; save(); renderMarket(p); }));
   p.querySelector('#cardPick')?.addEventListener('click', () => { if (f.cards && f.cards.length) { f.cards = []; save(); renderMarket(p); } else cardFilterSheet(p); });
   draw();
