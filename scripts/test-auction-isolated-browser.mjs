@@ -17,7 +17,8 @@ try {
   for (const viewport of [{width:1280,height:720},{width:390,height:844}]) {
     const context = await browser.newContext({ viewport });
     try {
-      const page = await context.newPage(), errors = [], posts = [], audioWrites = []; let raw = auctionFixture(), command;
+      const page = await context.newPage(), errors = [], posts = [], audioWrites = [], textPosts = []; let raw = auctionFixture(), command;
+      raw.capabilities.textMail = true;
       page.on('pageerror',(e)=>errors.push(e.message));
       page.on('console',(m)=>{ if(m.type()==='error' && /Content Security Policy|violates.*directive/.test(m.text())) errors.push(m.text()); });
       await context.route('**/*',async(route)=>{
@@ -38,6 +39,11 @@ try {
           return json({confirmed:true});
         }
         if(url.pathname==='/api/auction/mail/meta')return json({confirmed:true});
+        if(url.pathname==='/api/auction/mail/text') {
+          const body=req.postDataJSON();textPosts.push(body);
+          if(textPosts.length===1)return route.abort('failed');
+          return json({confirmed:true,requestId:body.requestId,recipients:1,cleanupPending:true});
+        }
         if(files.has(url.pathname))return route.fulfill({status:200,headers:{'content-security-policy':csp,'x-frame-options':'DENY'},contentType:url.pathname.endsWith('.html')?'text/html':url.pathname.endsWith('.css')?'text/css':'text/javascript',body:readFileSync(files.get(url.pathname))});
         return route.fulfill({status:404,body:''});
       });
@@ -78,7 +84,16 @@ try {
       await page.locator('#claimAll').click();await page.locator('#sheetTitle').filter({hasText:'交易已確認'}).waitFor();
       assert.equal(posts.at(-1).action,'service_mail_claim');assert.equal(posts.at(-1).attachments.length,1);controls++;
       await page.locator('#sheetClose').click();await page.locator('#compose').click();
-      assert.equal(await page.locator('#send').count(),0);controls++;
+      await page.locator('#to').fill('recipient');await page.locator('#title').fill('hello');await page.locator('#body').fill('plain text');
+      await page.locator('#send').click();
+      await page.waitForFunction(()=>!document.querySelector('#send').disabled);
+      assert.equal(textPosts.length,1);controls++;
+      await page.locator('#sheetClose').click();await page.locator('#compose').click();
+      assert.equal(await page.locator('#title').inputValue(),'hello');
+      assert.ok(await page.locator('#title').evaluate(e=>e.readOnly));controls++;
+      await page.locator('#send').click();await page.locator('#sheet').waitFor({state:'hidden'});
+      assert.deepEqual(textPosts[0],textPosts[1]);
+      assert.match(await page.locator('#toast').textContent(),/已寄達.*待完成/);controls++;
       const bounds=await page.locator('#auction').boundingBox();
       assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=viewport.width+1);controls++;
       await page.locator('#minBtn').click();assert.ok(await page.locator('#restoreBtn').isVisible());await page.locator('#restoreBtn').click();controls++;

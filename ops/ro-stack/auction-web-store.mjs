@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 const int = (v) => Number.isSafeInteger(v) && v > 0;
 const uuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 const fail = (code, status = 422) => { throw Object.assign(new Error(code), { status }); };
@@ -15,7 +15,7 @@ export function validateTextMail(body) {
 
 // Only Web-owned bookkeeping plus player plain-text mail/meta. Never accesses
 // inventory, char Zeny, attachments, escrow or Native ledger for writes.
-export function createAuctionWebStore(pool, { pruneMailbox } = {}) {
+export function createAuctionWebStore(pool, { textCleanupQueue = false, newId = randomUUID } = {}) {
   async function transaction(account, work) {
     if (!int(account?.accountId) || !int(account?.characterId)) fail('login_required', 401);
     const db = await pool.getConnection();
@@ -69,7 +69,7 @@ export function createAuctionWebStore(pool, { pruneMailbox } = {}) {
     },
     async sendText(account, input) {
       const body = validateTextMail(input);
-      if (typeof pruneMailbox !== 'function') fail('MAIL_NATIVE_PRUNE_TRANSPORT_MISSING', 503);
+      if (!textCleanupQueue) fail('MAIL_NATIVE_PRUNE_TRANSPORT_MISSING', 503);
       const fingerprint = createHash('sha256').update(JSON.stringify([body.to ?? null, body.guild === true, body.title, body.body])).digest('hex');
       const receipt = await transaction(account, async (db, owner) => {
         const [prior] = await db.query('SELECT payload_hash,receipt_json FROM web_auction_text_request WHERE char_id=? AND request_id=?', [account.characterId, body.requestId]);
@@ -92,19 +92,39 @@ export function createAuctionWebStore(pool, { pruneMailbox } = {}) {
         if (!recipients.length) fail('MAIL_RECIPIENT_NOT_FOUND', 404);
         for (const [cid] of recipients) await db.query("INSERT INTO g8l_mail(dest_char_id,sender_kind,sender_name,title,body,created_at,source_ref) VALUES (?,'PLAYER',?,?,?,?,?)",
           [cid, owner[0], body.title, body.body, now, `TEXT:${account.characterId}:${body.requestId}:${cid}`]);
-        // Auto-prune belongs to Native. Its transport is not present in this
-        // baseline; do not silently implement a second attachment deletion path.
-        const receipt = { confirmed: true, requestId: body.requestId, recipients: recipients.length, recipientIds: recipients.map(([id]) => Number(id)) };
+        // Mail, authoritative recipient binding and internal commands commit together.
+        // This action is never admitted by the public Player command endpoint.
+        const cleanup = recipients.map(([id]) => ({ commandId: newId(), recipientId: Number(id) }));
+        if (cleanup.some((c) => !uuid(c.commandId)) || new Set(cleanup.map((c) => c.commandId)).size !== cleanup.length) fail('MAIL_CLEANUP_ID_INVALID');
+        const receipt = { confirmed: true, requestId: body.requestId, accountId: account.accountId,
+          senderCharId: account.characterId, recipients: recipients.length, cleanup };
         await db.query('INSERT INTO web_auction_text_request(char_id,request_id,payload_hash,kind,day_key,created_at,receipt_json) VALUES (?,?,?,?,?,?,?)',
           [account.characterId, body.requestId, fingerprint, kind, day, nowMs, JSON.stringify(receipt)]);
+        for (const c of cleanup) {
+          const payload = JSON.stringify({ accountId: account.accountId, requestId: body.requestId, recipientId: c.recipientId });
+          const hash = createHash('sha256').update(`auction_mail_prune\0${account.characterId}\0${payload}`).digest('hex');
+          await db.query("INSERT INTO persistent_agent_command(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES (?,?,'auction_mail_prune',?,?,0,'QUEUED',CURRENT_TIMESTAMP(3))",
+            [c.commandId, account.characterId, payload, hash]);
+        }
         return receipt;
       });
-      // Retry of the same request reuses the committed receipt, never sends again.
-      let cleanupPending = false;
-      try { for (const id of receipt.recipientIds) await pruneMailbox(id); }
-      catch { cleanupPending = true; }
-      const { recipientIds, ...publicReceipt } = receipt;
-      return { ...publicReceipt, cleanupPending };
+      // Delivered mail remains delivered even if cleanup/readback is unavailable.
+      let cleanupPending = true;
+      let db;
+      try {
+        db = await pool.getConnection();
+        if (receipt.cleanup?.length) {
+          const statuses = await Promise.all(receipt.cleanup.map(async (c) => {
+            const [rows] = await db.query("SELECT command_status,result_json FROM persistent_agent_command WHERE command_id=? AND char_id=? AND action='auction_mail_prune'", [c.commandId, account.characterId]);
+            if (rows[0]?.[0] !== 'CONFIRMED') return false;
+            const r = JSON.parse(rows[0][1]);
+            return r.commandId === c.commandId && r.requestId === body.requestId && r.recipientId === c.recipientId && r.senderCharId === account.characterId && r.outcome === 'CONFIRMED';
+          }));
+          cleanupPending = !statuses.every(Boolean);
+        }
+      } catch { /* committed delivery is not undone by cleanup availability */ }
+      finally { db?.release(); }
+      return { confirmed: true, requestId: receipt.requestId, recipients: receipt.recipients, cleanupPending };
     },
   };
 }

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { createAuctionWebStore, validateTextMail } from '../ops/ro-stack/auction-web-store.mjs';
-import { readAuctionCharacter, createAuctionService } from '../ops/ro-stack/auction-service.mjs';
+import { readAuctionCharacter, readAuctionEntry, createAuctionService } from '../ops/ro-stack/auction-service.mjs';
 import { createAuctionClient, auctionProjection } from '../ops/ro-stack/dashboard/auction-client.mjs';
 import { mediaRange } from '../ops/ro-stack/auction-media.mjs';
 import { auctionFixture, auctionUuid, fixtureCommand } from './lib/auction-test-fixture.mjs';
@@ -20,6 +20,46 @@ function transport() {
     } });
   return { client, posts, raw, setReceipt: (v) => { receipt = v; }, setFailPost: () => { failPost = true; }, setStale: (v) => { stale = v; } };
 }
+
+test('text mail client retains request across response loss/reload; committed delivery survives read failure', async () => {
+  const map = new Map(), posts = [];
+  const storage = { getItem: k => map.get(k), setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k) };
+  let lost = true, failRead = false;
+  const create = () => createAuctionClient({ storage, uuid: () => auctionUuid, fetcher: async (url, opts) => {
+    if (url.startsWith('/api/auction/snapshot')) {
+      if (failRead) throw Error('READ_OFFLINE');
+      return { ok: true, json: async () => auctionFixture() };
+    }
+    const body = JSON.parse(opts.body); posts.push(body);
+    if (lost) throw Error('RESPONSE_LOST');
+    return { ok: true, json: async () => ({ confirmed: true, requestId: body.requestId, cleanupPending: true }) };
+  } });
+  const fields = { guild:false, to:'recipient', title:'hello', body:'text' };
+  const first = create(); await first.refresh();
+  await assert.rejects(first.sendText(fields), /RESPONSE_LOST/);
+  const afterReload = create(); await afterReload.refresh();
+  assert.equal(afterReload.pendingText.requestId, auctionUuid);
+  await assert.rejects(afterReload.sendText({ ...fields, body:'changed' }), /PENDING/);
+  lost=false;failRead=true;
+  const receipt = await afterReload.sendText(fields);
+  assert.equal(receipt.confirmed,true);assert.equal(receipt.cleanupPending,true);
+  assert.equal(afterReload.pendingText,null);assert.deepEqual(posts[0],posts[1]);
+});
+
+test('auction entry requires Native descriptor, fresh matching revision/generation and Hub', async () => {
+  const raw = auctionFixture();
+  const projection = { available:true,accountId:1,charId:10,revision:'4',inventoryGeneration:'2',
+    auctionServices:[{npcName:'G8L_HubAuction',targetMap:'g8l_hub',serviceKind:'AUCTION'}] };
+  let p=structuredClone(projection), row={revision:'4',generation:'2',ageMs:1};
+  const sql=async()=>Buffer.from(JSON.stringify({...row,catalog:JSON.stringify(p)})).toString('hex');
+  const read=()=>readAuctionEntry(sql,{accountId:1,characterId:10},async()=>raw);
+  assert.equal((await read()).available,true);
+  for(const change of [{accountId:2},{charId:20},{revision:'3'},{inventoryGeneration:'1'},{available:false},{auctionServices:[]}]) {
+    p={...projection,...change};assert.equal((await read()).available,false);
+  }
+  p=projection;row.ageMs=15001;assert.equal((await read()).available,false);
+  row.ageMs=1;raw.map='prontera';assert.equal((await read()).available,false);
+});
 test('real client: lost POST response reconciles same UUID with only one submit', async () => {
   const h = transport(); await h.client.refresh(); h.setFailPost();
   const result = await h.client.command('service_auction_buy', { listingId: 1, listingVersion: 1, expectedTotal: 100 });
@@ -79,12 +119,13 @@ CREATE TABLE g8l_auction_listing(listing_id INTEGER PRIMARY KEY);
 CREATE TABLE g8l_auction_order(order_id INTEGER PRIMARY KEY);
 CREATE TABLE g8l_mail(mail_id INTEGER PRIMARY KEY,dest_char_id INTEGER,sender_kind TEXT,sender_name TEXT,title TEXT,body TEXT,created_at INTEGER,source_ref TEXT UNIQUE,is_read INTEGER DEFAULT 0,is_starred INTEGER DEFAULT 0);
 CREATE TABLE g8l_mail_attachment(mail_id INTEGER,state TEXT);
+CREATE TABLE persistent_agent_command(command_id TEXT PRIMARY KEY,char_id INTEGER,action TEXT,payload TEXT,payload_hash TEXT,expected_revision INTEGER,command_status TEXT,requested_at TEXT,result_json TEXT);
 CREATE TABLE web_auction_text_request(char_id INTEGER,request_id TEXT,payload_hash TEXT,kind TEXT,day_key INTEGER,created_at INTEGER,receipt_json TEXT,PRIMARY KEY(char_id,request_id));
 ''')
 for i in range(1,15):c.execute('INSERT INTO g8l_auction_listing VALUES (?)',(i,));c.execute('INSERT INTO g8l_auction_order VALUES (?)',(i,))
 for line in sys.stdin:
  try:
-  p=json.loads(line);q=p['q'].replace('INSERT IGNORE','INSERT OR IGNORE').replace(' FOR UPDATE','').replace('ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)','2000000000000')
+  p=json.loads(line);q=p['q'].replace('INSERT IGNORE','INSERT OR IGNORE').replace(' FOR UPDATE','').replace('ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)','2000000000000').replace('CURRENT_TIMESTAMP(3)','CURRENT_TIMESTAMP')
   cur=c.execute(q,p.get('p',[]));value=cur.fetchall() if cur.description else {'affectedRows':cur.rowcount}
   print(json.dumps({'value':value}),flush=True)
  except Exception as e:print(json.dumps({'error':str(e)}),flush=True)
@@ -112,11 +153,11 @@ test('store: text attachment injection denied; unavailable prune fails before DB
   assert.throws(()=>validateTextMail({requestId:auctionUuid,to:'x',title:'x',body:'x',zeny:1}),/INVALID/);
   const body={requestId:auctionUuid,to:'recipient',title:'<b>text</b>',body:'字'};
   await assert.rejects(createAuctionWebStore({getConnection(){throw Error('MUST_NOT_CONNECT');}}).sendText({accountId:1,characterId:10},body),/PRUNE_TRANSPORT/);
-  const db=await database(), pruned=[];
+  const db=await database();
   try {
-    const store=createAuctionWebStore(db.pool,{pruneMailbox:async(id)=>pruned.push(id)}),a={accountId:1,characterId:10};
+    const store=createAuctionWebStore(db.pool,{textCleanupQueue:true}),a={accountId:1,characterId:10};
     await store.sendText(a,body);await store.sendText(a,body);
-    assert.equal((await db.query('SELECT COUNT(*) FROM g8l_mail'))[0][0][0],1);assert.deepEqual(pruned,[20,20]);
+    assert.equal((await db.query('SELECT COUNT(*) FROM g8l_mail'))[0][0][0],1);assert.equal((await db.query('SELECT COUNT(*) FROM persistent_agent_command'))[0][0][0],1);
     await assert.rejects(store.sendText(a,{...body,body:'changed'}),/REUSED/);
     await assert.rejects(store.sendText(a,{...body,requestId:'00000000-0000-4000-8000-000000000002'}),/TOO_FAST/);
     await assert.rejects(store.sendText({accountId:2,characterId:20},{requestId:auctionUuid,guild:true,title:'guild',body:''}),/GUILD_LEADER/);
@@ -140,4 +181,26 @@ test('Dashboard source wires authenticated auction routes after access gate and 
   assert.ok(s.includes("'${escapeSql(payload)}'"));
   assert.ok(s.includes('command.recordReadback = await auctionService.closeReadback'));
   assert.ok(!s.includes('readFileSync(\'./auction-web-schema.sql'));
+});
+
+ test('text mail and internal cleanup enqueue roll back together; lost response reuses receipt', async () => {
+  const db=await database(), account={accountId:1,characterId:10}, body={requestId:auctionUuid,to:'recipient',title:'hello',body:'text'};
+  try {
+    await db.query("CREATE TRIGGER fail_enqueue BEFORE INSERT ON persistent_agent_command BEGIN SELECT RAISE(ABORT,'enqueue_fail'); END");
+    const store=createAuctionWebStore(db.pool,{textCleanupQueue:true});
+    await assert.rejects(store.sendText(account,body),/enqueue_fail/);
+    assert.equal((await db.query('SELECT COUNT(*) FROM g8l_mail'))[0][0][0],0);
+    assert.equal((await db.query('SELECT COUNT(*) FROM web_auction_text_request'))[0][0][0],0);
+    await db.query('DROP TRIGGER fail_enqueue');
+    const delivered=await store.sendText(account,body);assert.equal(delivered.confirmed,true);assert.equal(delivered.cleanupPending,true);
+    const [[row]]=await db.query('SELECT receipt_json FROM web_auction_text_request');
+    const bound=JSON.parse(row[0]), c=bound.cleanup[0];
+    assert.equal(bound.accountId,1);assert.equal(bound.senderCharId,10);assert.equal(c.recipientId,20);
+    await db.query("UPDATE persistent_agent_command SET command_status='CONFIRMED',result_json=?",[JSON.stringify({...c,requestId:auctionUuid,senderCharId:10,outcome:'CONFIRMED'})]);
+    assert.equal((await store.sendText(account,body)).cleanupPending,false);
+    await db.query("UPDATE persistent_agent_command SET result_json=?",[JSON.stringify({...c,recipientId:30,requestId:auctionUuid,senderCharId:10,outcome:'CONFIRMED'})]);
+    assert.equal((await store.sendText(account,body)).cleanupPending,true);
+    assert.equal((await db.query('SELECT COUNT(*) FROM g8l_mail'))[0][0][0],1);
+    assert.equal((await db.query('SELECT COUNT(*) FROM persistent_agent_command'))[0][0][0],1);
+  } finally {await db.close();}
 });

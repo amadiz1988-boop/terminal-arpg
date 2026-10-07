@@ -1,0 +1,88 @@
+{
+  "decision": "PC9_AUCTION_8130_ENTRY_PRUNE_SOURCE_COMMIT_20261008",
+  "webCheckpoint": "8130ddb39b9c2db9090146c08faf48810764749f",
+  "nativeCheckpoint": "505ff6a73cb8a36ed54ecec1877323d1700c7c50",
+  "rows": [
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg",
+      "path": "ops/ro-stack/dashboard.mjs",
+      "exists": true,
+      "beforeSha256": "567663435470a79b20431cd70201887fb18427570d6a8127289c3cad450dca75",
+      "reference": "635f1385",
+      "referenceBlob": "9654a22ac00e3831e59a34bcb92c2da933874dd9"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg",
+      "path": "ops/ro-stack/dashboard/index.html",
+      "exists": true,
+      "beforeSha256": "bebda54e51ca79905811a5de13219610ad729cc0d85db6a103685aa44705081d",
+      "reference": "635f1385",
+      "referenceBlob": "df37537d9d2ca60625ca7f45cf50dc376a03a844"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg",
+      "path": "ops/ro-stack/dashboard/service-entry.mjs",
+      "exists": false,
+      "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reference": "635f1385",
+      "referenceBlob": "f33fc0f27ed93fc591d60558ab0511e8ba6e37f8"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg",
+      "path": "ops/ro-stack/dashboard/service-entry-contract.mjs",
+      "exists": false,
+      "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reference": "635f1385",
+      "referenceBlob": "0f3d3d1aefea727e8a8f627f811a5453f459df41"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg",
+      "path": "ops/ro-stack/dashboard/mobile-nav.js",
+      "exists": false,
+      "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reference": "635f1385",
+      "referenceBlob": "269fae0dd8479fecc55b0d58ff9bbb9607a977b0"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l-auction-native",
+      "path": "src/map/persistent_agent.cpp",
+      "exists": true,
+      "beforeSha256": "2fc1c4bdc9b7b16c7ec531783f86faa6cac549d1dd037673c0643baf3a288cef",
+      "reference": "c17e0af97d5818b06ebc8dfc63c14da68aab7fba",
+      "referenceBlob": "76cd9c4029df891de690288bf04632127c4ebceb"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l-auction-native",
+      "path": "src/map/persistent_agent_state.cpp",
+      "exists": true,
+      "beforeSha256": "d6ead9c63fc081562aecff0a2e26520f1c9fca01b41f209e306ee518936e27d7",
+      "reference": "c17e0af97d5818b06ebc8dfc63c14da68aab7fba",
+      "referenceBlob": "9f6a2859427ead03a1c2686ae759251c6ae68945"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l-auction-native",
+      "path": "src/map/persistent_agent_service_hub.hpp",
+      "exists": true,
+      "beforeSha256": "0e7fd89c4593f11f09b09d24698a08b7b800782438ccc72ffa27800ae290477c",
+      "reference": "c17e0af97d5818b06ebc8dfc63c14da68aab7fba",
+      "referenceBlob": "de4990c887444eb0085e3986b789df7ecea755f4"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l-auction-native",
+      "path": "conf/persistent_agent_commands.json",
+      "exists": true,
+      "beforeSha256": "6fddfd5e037055abaa422c66ee512fa135ba5c871bc7c7d5ebc7e7775c57f862",
+      "reference": "c17e0af97d5818b06ebc8dfc63c14da68aab7fba",
+      "referenceBlob": "1ea8bc3d0c2dcb7a0ce27bc5cc4123b54ba0bcaa"
+    },
+    {
+      "root": "C:\\Users\\Administrator\\.codex\\worktrees\\g8l-auction-native",
+      "path": "db/re/mob_db.yml",
+      "exists": true,
+      "beforeSha256": "fe79480381a98953a0281edafd775486926b5e186feec0a99816a95433907136",
+      "reference": "c17e0af97d5818b06ebc8dfc63c14da68aab7fba",
+      "referenceBlob": "22f407219321b98d6632ad00264a54f50a4dfaa4"
+    }
+  ],
+  "protected": "C17 HUNT and 4D725 reference only; no log import; mixed Dashboard/index edits preserved"
+}

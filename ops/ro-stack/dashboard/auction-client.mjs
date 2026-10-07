@@ -40,6 +40,8 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
   let raw = null, busy = false, filter = {}, latestRead = 0;
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
   const pending = () => { try { return JSON.parse(storage.getItem(key())); } catch { return null; } };
+  const textKey = () => `${key()}:text`;
+  const pendingText = () => { try { return JSON.parse(storage.getItem(textKey())); } catch { return null; } };
   async function request(url, body) {
     const response = await fetcher(url, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
     const data = await response.json();
@@ -73,7 +75,29 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
     return result;
   }
   return {
-    get raw() { return raw; }, get pending() { return raw ? pending() : null; }, refresh, reconcile,
+    get raw() { return raw; }, get pending() { return raw ? pending() : null; },
+    get pendingText() { return raw ? pendingText() : null; }, refresh, reconcile,
+    async sendText(fields) {
+      if (!raw) throw new Error('login_required');
+      const prior = pendingText();
+      const body = prior || { ...fields, requestId: uuid() };
+      if (prior && ['guild', 'to', 'title', 'body'].some(k => prior[k] !== fields[k]))
+        throw new Error('MAIL_TEXT_PENDING');
+      // Save before POST, so a lost response/reload reuses the committed request.
+      storage.setItem(textKey(), JSON.stringify(body));
+      let receipt;
+      try { receipt = await request('/api/auction/mail/text', body); }
+      catch (error) {
+        if ([400, 401, 403, 404, 422, 429].includes(error.status)) storage.removeItem(textKey());
+        throw error;
+      }
+      if (receipt.confirmed !== true || receipt.requestId !== body.requestId)
+        throw new Error('MAIL_TEXT_PENDING');
+      storage.removeItem(textKey());
+      // Delivery is committed even if a later mailbox refresh fails.
+      try { await refresh(); } catch {}
+      return receipt;
+    },
     async command(action, fields) {
       if (busy || pending()) throw new Error('AUCTION_COMMAND_PENDING');
       if (!raw?.consistent) throw new Error('AUCTION_READ_MODEL_STALE');

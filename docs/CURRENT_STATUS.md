@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-08 拍賣場文字信清理與入口續作
+
+- 文字信、收件者綁定與 Native 清理命令同交易提交；重送沿用原 requestId，保護星號及未領附件。Native `638e5f8`，來源與隔離驗證完成。
+- 571 Native SQLite、93 entry、147 SQL、775 PA PS、187 source、21 Node、桌機／手機 36 controls PASS；完整 Release、MariaDB 競爭及 TEST_PLAYER 未執行。
+- A 完成 Native 端點／投影／查詢／登記設定；共享 Web entry 與 HUNT lifecycle 基線尚未整合，hubEntry 保持關閉。C Admin grant、D 任意地圖 claim 未授權。Production 未動。詳見 [本批狀態](roadmap/world-tree-auction-entry-prune-status.md)。
+
 ## 2026-10-08 世界樹拍賣場 T3 與 T4/T5 來源準備
 
 - Native `4d25377` 完成下架、取消收購、到期計時器，以及 Admin 郵件持久化、信箱清理、守恆與 unique_id 稽核函式。未變更角色 session 的五個交易動作。

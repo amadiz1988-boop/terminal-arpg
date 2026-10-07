@@ -41,7 +41,7 @@
         "auction-live-projection"
       ],
       "command": "node --test scripts/test-auction-web-integration.mjs",
-      "test": "scripts/test-auction-isolated-browser.mjs",
+      "test": "scripts/test-auction-isolated-browser.mjs; scripts/test-auction-entry-registration.mjs",
       "limits": "Actual Web modules with in-memory SQLite and injected HTTP; isolated Chromium UI with fixture API. No MariaDB concurrency, Native runtime or Production proof.",
       "gapIds": [
         "GAP-AUCTION-WEB-INTEGRATION"
@@ -64,7 +64,7 @@
         "auction-mail-conservation"
       ],
       "command": "powershell -File C:/Users/Administrator/.codex/worktrees/g8l-auction-native/tools/pa-command-contract/Test-PaCommandContract.ps1",
-      "test": "Test-G8lAuctionReconcile.ps1; Test-G8lAuctionCore.ps1; build-and-test-pa-contract.ps1; auction-source-harness.mjs in the same directory",
+      "test": "Test-G8lAuctionReconcile.ps1; Test-G8lAuctionCore.ps1; build-and-test-pa-contract.ps1; auction-source-harness.mjs; test-service-entry.py; test-g8l-auction-sql.py in the same directory",
       "limits": "Native source contract and in-memory SQLite component tests only. No MariaDB concurrency, live PA, restart or Browser proof. Local worktree checkpoint is recorded in world-tree-auction-t3-status.md.",
       "gapIds": [
         "GAP-AUCTION-NATIVE-ISOLATED-CONTRACT"

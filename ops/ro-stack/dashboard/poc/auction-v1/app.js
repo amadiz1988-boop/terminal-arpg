@@ -53,7 +53,8 @@ async function liveWork(btn, work) {
   if (btn?.disabled || btn?.classList.contains('busy')) return;
   if (btn) { btn.disabled = true; btn.classList.add('busy'); }
   const focus = document.activeElement?.id, position = document.activeElement?.selectionStart;
-  try { const result = await work(); liveApply(); closeSheet(); render(); if (result?.state) LIVE.showResult(result); }
+  try { const result = await work(); liveApply(); closeSheet(); render(); if (result?.state) LIVE.showResult(result);
+    if (result?.confirmed && result?.requestId) toast(result.cleanupPending ? '信件已寄達，信箱整理待完成' : '信件已寄達'); }
   catch (error) { toast(LIVE.message(error.message)); }
   finally { if (btn) { btn.disabled = false; btn.classList.remove('busy'); }
     const input = focus && document.getElementById(focus); if (input && ['q', 'oq'].includes(focus)) { input.focus(); try { input.setSelectionRange(position, position); } catch {} } }
@@ -627,6 +628,8 @@ function readMail(m) {
 }
 function composeSheet(guild) {
   if (LIVE && !LIVE.client.raw.capabilities.textMail) return toast('文字信待 Native 信箱清理傳輸接妥後開放');
+  const pending = LIVE?.client.pendingText;
+  if (pending) guild = pending.guild;
   openSheet(guild ? '公會群發' : '寫信', (guild ? '<p class="hint">寄給全體公會成員，每天 3 次。</p>' : '<label class="field"><span>收件角色</span><input id="to" placeholder="角色名稱"></label>') +
     '<label class="field"><span>標題 <em id="tb"></em></span><input id="title" maxlength="40"></label><label class="field"><span>內容 <em id="bb"></em></span><textarea id="body"></textarea></label><p class="hint">信件只能寄文字；交易請使用拍賣場。</p><div class="actions"><button class="pill primary" id="send" type="button" disabled>寄出</button></div>', (root) => {
     const check = () => {
@@ -636,7 +639,11 @@ function composeSheet(guild) {
       root.querySelector('#send').disabled = !(t && tb <= 40 && bb <= 500 && (guild || root.querySelector('#to').value.trim()));
     };
     root.querySelectorAll('input,textarea').forEach((i) => (i.oninput = check)); check();
-    root.querySelector('#send').onclick = (e) => submit(e.currentTarget, () => LIVE ? LIVE.client.write('mail/text', { requestId: crypto.randomUUID(), guild, ...(guild ? {} : { to: root.querySelector('#to').value }), title: root.querySelector('#title').value, body: root.querySelector('#body').value }) : guild ? '已寄給公會成員' : '已寄出');
+    if (pending) {
+      for (const field of ['to', 'title', 'body']) { const input = root.querySelector('#' + field); if (input) { input.value = pending[field] || ''; input.readOnly = true; } }
+      const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = '上次寄信結果待確認。按下寄出會確認同一封信。'; root.prepend(hint); check();
+    }
+    root.querySelector('#send').onclick = (e) => submit(e.currentTarget, () => LIVE ? LIVE.client.sendText({ guild, ...(guild ? {} : { to: root.querySelector('#to').value }), title: root.querySelector('#title').value, body: root.querySelector('#body').value }) : guild ? '已寄給公會成員' : '已寄出');
   });
 }
 
