@@ -30,6 +30,36 @@ function sourceModule(p,names,imports){
   return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
 }
 
+test('accepted same component retirement uses direct finalized baseline without historical recursion',()=>{
+ const retired='public/ro/client/ui/original/login/t_login.jpg',authorized=identity.KRM.rollover.predecessor.web_overlays.flatMap(o=>o.live_amendment?.removed||[]),row={relative_path:retired,sha256:authorized.find(r=>r.path===retired).predecessor_sha256.toLowerCase()},baseBytes=Buffer.from(JSON.stringify({assets:[row]}));
+ const spec={transaction_id:'CURRENT',terminal:'FINALIZED',journal_revision:13,lease_id:'lease',bundle_sha256:'b'.repeat(64),final_receipt_sha256:'c'.repeat(64),web_overlays:[]};
+ const assets={git_sha:'asset',manifest_sha256:'d'.repeat(64),components:{existing_runtime_release:{manifest_sha256:sha(baseBytes)}}};
+ const c={assets,rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:spec}},m={files:[],asset_manifest_sha256:assets.manifest_sha256,private_asset_base_package_root:'base'};
+ const b={producer_binding:{},release:{asset_sha:'asset'},asset_component:{candidate:{path:'candidate.json',sha256:assets.manifest_sha256}},manifest:{path:'manifest.json'},files:[]};
+ const j={status:'FINALIZED',revision:13,lease:{lease_id:'lease'},final_receipt:{path:'final.json',sha256:spec.final_receipt_sha256}};
+ const receipt={result:'PROMOTED',transaction_id:'CURRENT',bundle_sha256:spec.bundle_sha256};let present=false,corruptBase=false,reads=[];
+ const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources'],{
+  path,spawnSync,fileURLToPath,...baseline,...material,...identity,fs:{existsSync:()=>present,readFileSync:()=>corruptBase?Buffer.from('{}'):baseBytes},boundedPath:(r,p)=>r+'/'+p,
+  verifyReference:(_root,r)=>{reads.push(r.path);if(r.path.endsWith('bundle.json'))return b;if(r.path.endsWith('journal.json'))return j;if(r.path==='final.json')return receipt;if(r.path==='candidate.json')return {assets:[]};if(r.path==='manifest.json')return {asset_manifest_sha256:assets.manifest_sha256};throw Error('unexpected historical read');},
+  restoreKrmSealBinding:()=>({contract:{assets,rollover:{predecessor:{transaction_id:'UNREAD_HISTORY'}}}})});
+ const run=()=>gate.verifyKrmFinalizedRetirementSources(m,'fixture',c,4);
+ assert.equal(run()[0].relative_path,retired);assert.equal(reads.length,5);assert.ok(reads.every(p=>!p.includes('UNREAD_HISTORY')));
+ for(const edit of ['live','current','previous','base','manifest','journal','nonterminal','component']){
+  if(edit==='live')present=true;if(edit==='current')m.files.push({path:retired});if(edit==='previous')b.files.push({path:retired});if(edit==='base')corruptBase=true;if(edit==='manifest')m.asset_manifest_sha256='f'.repeat(64);if(edit==='journal')j.revision++;if(edit==='nonterminal')j.status='APPLIED';if(edit==='component')b.release.asset_sha='foreign';
+  assert.throws(run,/RETIREMENT_/);present=false;m.files=[];b.files=[];corruptBase=false;m.asset_manifest_sha256=assets.manifest_sha256;j.revision=13;j.status='FINALIZED';b.release.asset_sha='asset';
+ }
+});
+
+test('accepted retirement requires existing explicit path and original hash authorization',()=>{
+ const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['acceptedBaselineRetirements'],{fs,path,spawnSync,fileURLToPath,...baseline,...material,...identity});
+ const row={relative_path:'public/ro/client/ui/original/login/t_login.jpg',sha256:'a'.repeat(64)};
+ const i={base:{assets:[row]},candidate:{assets:[]},bundle:{files:[]},manifest:{files:[]},absent:()=>true,authorized:[]};
+ assert.throws(()=>gate.acceptedBaselineRetirements(i),/RETIREMENT_CHANGED/);
+ i.authorized=[{path:row.relative_path,predecessor_sha256:'b'.repeat(64)}];assert.throws(()=>gate.acceptedBaselineRetirements(i),/RETIREMENT_CHANGED/);
+ i.authorized[0].predecessor_sha256=row.sha256;assert.equal(gate.acceptedBaselineRetirements(i)[0],row);
+ row.relative_path='public/ro/client/other.png';i.authorized[0].path=row.relative_path;assert.throws(()=>gate.acceptedBaselineRetirements(i),/RETIREMENT_CHANGED/);
+});
+
 test('G108 source gate preserves product identity with inspected test-only descendant',()=>{
   const product='1'.repeat(40),testSha='2'.repeat(40),productRef='refs/heads/product';
   const testRef='refs/heads/codex/g108-native-offline-harness-closure-20261005';

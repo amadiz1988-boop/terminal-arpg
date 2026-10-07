@@ -74,6 +74,15 @@ export function verifyKrmInheritedRetirementSources(m,productionRoot,krm=KRM) {
 }
 // A finalized Native successor already incorporated its sealed Web retirement.
 // Reuse that exact sealed chain when adopting the same asset component.
+export function acceptedBaselineRetirements({base,candidate,bundle,manifest,absent,authorized}) {
+  const missing=base.assets.filter(r=>!candidate.assets.some(x=>x.relative_path===r.relative_path));
+  return missing.map(r=>{
+    check(KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.relative_path)&&authorized.some(x=>x.path===r.relative_path&&
+      x.predecessor_sha256?.toLowerCase()===r.sha256?.toLowerCase())&&
+      !bundle.files.some(x=>x.path===r.relative_path)&&!manifest.files.some(x=>x.path===r.relative_path)&&absent(r.relative_path),
+      'KRM_ACCEPTED_RETIREMENT_CHANGED');return r;
+  });
+}
 export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,depth=0) {
   const spec=krm.rollover?.predecessor;
   if(!['CURRENT_BASELINE_V1','ACCEPTED_BASELINE_V1'].includes(krm.rollover?.evidence_closure)||spec?.web_overlays?.length)return [];
@@ -88,6 +97,22 @@ export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,dep
   check(receipt.result==='PROMOTED'&&receipt.transaction_id===spec.transaction_id&&
     receipt.bundle_sha256===spec.bundle_sha256,'KRM_FINALIZED_RETIREMENT_RECEIPT');
   const binding=restoreKrmSealBinding(bundle,dir,verifyReference),prior=binding.contract.rollover?.predecessor;
+  const component=bundle.asset_component?.candidate,assetHash=krm.assets?.manifest_sha256;
+  if(krm.rollover.evidence_closure==='ACCEPTED_BASELINE_V1'&&m.private_asset_base_package_root&&/^[a-f0-9]{64}$/i.test(assetHash||'')&&
+    component?.sha256?.toLowerCase()===assetHash.toLowerCase()&&binding.contract.assets?.manifest_sha256?.toLowerCase()===assetHash.toLowerCase()) {
+    const oldManifest=verifyReference(dir,bundle.manifest),candidate=verifyReference(dir,component);
+    check(bundle.release?.asset_sha===binding.contract.assets?.git_sha&&krm.assets.git_sha===binding.contract.assets?.git_sha&&
+      oldManifest.asset_manifest_sha256?.toLowerCase()===assetHash.toLowerCase()&&m.asset_manifest_sha256?.toLowerCase()===assetHash.toLowerCase(),
+      'KRM_ACCEPTED_RETIREMENT_COMPONENT');
+    const baseBytes=fs.readFileSync(boundedPath(m.private_asset_base_package_root,'manifest.json'));
+    const baseHash=krm.assets.components?.existing_runtime_release?.manifest_sha256;
+    check(baseHash&&krmDigest(baseBytes)===baseHash.toLowerCase()&&
+      binding.contract.assets.components?.existing_runtime_release?.manifest_sha256?.toLowerCase()===baseHash.toLowerCase(),
+      'KRM_ACCEPTED_RETIREMENT_BASE');
+    return acceptedBaselineRetirements({base:JSON.parse(baseBytes),candidate,bundle,manifest:m,
+      authorized:(historicalKrm.rollover?.predecessor?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]),
+      absent:p=>!fs.existsSync(boundedPath(productionRoot,p))});
+  }
   const removed=(prior?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]);
   if(!removed.length){
     // Carry sealed retirement through adoption or a verified additive component.
