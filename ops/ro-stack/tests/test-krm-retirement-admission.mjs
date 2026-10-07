@@ -77,7 +77,7 @@ test('finalized Native predecessor retains sealed retirement and rejects reintro
   const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources','verifyKrmInheritedRetirementSources'],{
     path,spawnSync,fileURLToPath,...baseline,...material,...identity,fs:{existsSync:()=>present},boundedPath:(root,p)=>root+'/'+p,
     verifyReference:(_root,r)=>r.path.endsWith('bundle.json')?bundle:r.path.endsWith('journal.json')?journal:r.path==='final.json'?receipt:{assets:[row]},
-    restoreKrmSealBinding:()=>({contract:{rollover:{predecessor:{web_overlays:[{live_amendment:{removed:[{path:retired,predecessor_sha256:'a'.repeat(64)}]}}]}}}}),
+    restoreKrmSealBinding:()=>({contract:{assets:contract.assets,rollover:{predecessor:{web_overlays:[{live_amendment:{removed:[{path:retired,predecessor_sha256:'a'.repeat(64)}]}}]}}}}),
     predecessorEvidence:()=>({value:{}}),predecessorLease:()=>({}),effectivePredecessor:()=>({chain:{removed:[retired]},files:[]})});
   const run=()=>gate.verifyKrmFinalizedRetirementSources(m,'fixture',contract);
   const inherited=gate.verifyKrmInheritedRetirementSources(m,'fixture',contract);
@@ -102,21 +102,44 @@ test('asset-adopting finalized successor carries its predecessor sealed retireme
   const adopter=mk('ADOPT',{producer_binding:{},release:{asset_sha:'asset'},predecessor:{transaction_id:'BASE'},files:[]},[]);
   const adopterContract={assets:{git_sha:'asset',manifest_sha256:'d'.repeat(64)},rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:older.spec}};
   const current={assets:{git_sha:'next',manifest_sha256:'e'.repeat(64)},rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:adopter.spec}};
+  const kept={relative_path:'public/kept.png',sha256:'1'.repeat(64),size:1};
+  const added={relative_path:'public/rainbow.png',sha256:'2'.repeat(64),size:2};
+  const previous={assets:[kept]},candidate={assets:[kept,added]};
   const byId={BASE:older,ADOPT:adopter},m={files:[]};let depthLimited=false;
   const pick=p=>byId[p.split('/').find(x=>byId[x])||p.split('/')[0]];
   const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources'],{
-    path,spawnSync,fileURLToPath,...baseline,...material,...identity,fs:{existsSync:()=>false},boundedPath:(root,p)=>root+'/'+p,
-    verifyReference:(_root,r)=>{const x=pick(r.path);return r.path.endsWith('bundle.json')?x.bundle:r.path.endsWith('journal.json')?x.journal:
+    path,spawnSync,fileURLToPath,...baseline,...material,...identity,verifyKrmCompositeAssetExtension,fs:{existsSync:()=>false},boundedPath:(root,p)=>root+'/'+p,
+    verifyReference:(_root,r)=>{if(r.path==='additive-previous.json')return previous;if(r.path==='additive-candidate.json')return candidate;
+      const x=pick(r.path);return r.path.endsWith('bundle.json')?x.bundle:r.path.endsWith('journal.json')?x.journal:
       r.path.endsWith('final.json')?x.receipt:{assets:[row]};},
     restoreKrmSealBinding:b=>b===adopter.bundle?{contract:depthLimited?{...adopterContract,assets:{git_sha:'other'}}:adopterContract}:
-      {contract:{rollover:{predecessor:{web_overlays:older.overlays}}}},
+      {contract:{assets:{git_sha:'asset',manifest_sha256:'d'.repeat(64)},rollover:{predecessor:{web_overlays:older.overlays}}}},
     predecessorEvidence:()=>({value:{}}),predecessorLease:()=>({}),effectivePredecessor:()=>({chain:{removed:[retired]},files:[]})});
   assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current)[0],row,'retirement inherited through adopting successor');
   m.files.push({path:retired});assert.throws(()=>gate.verifyKrmFinalizedRetirementSources(m,'fixture',current),/RETIREMENT_CHANGED/);m.files=[];
   adopter.bundle.asset_component={candidate:{sha256:'d'.repeat(64)}};
-  assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current).length,0,'asset-changing successor does not inherit');
+  assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current).length,0,'component without verified delta does not inherit');
   delete adopter.bundle.asset_component;depthLimited=true;
   assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current).length,0,'adopted component must match its sealed contract');
+  depthLimited=false;
+  adopterContract.assets={git_sha:'next',manifest_sha256:'e'.repeat(64),additional_paths:[added]};
+  adopterContract.rollover.assets={previous:{sha256:'d'.repeat(64)}};
+  adopterContract.rollover.asset_additions=[added.relative_path];
+  adopter.bundle.release.asset_sha='next';
+  adopter.bundle.asset_component={previous:{path:'additive-previous.json',sha256:'d'.repeat(64)},candidate:{path:'additive-candidate.json',sha256:'e'.repeat(64)}};
+  adopter.bundle.asset_delta=verifyKrmCompositeAssetExtension(previous,candidate,adopterContract);
+  const run=()=>gate.verifyKrmFinalizedRetirementSources(m,'fixture',current);
+  assert.equal(run()[0],row,'additive successor retains previously accepted retirement');
+  adopter.bundle.asset_component.previous.sha256='f'.repeat(64);assert.throws(run,/RETIREMENT_COMPONENT/);
+  adopter.bundle.asset_component.previous.sha256='d'.repeat(64);
+  adopter.bundle.asset_delta.added[0].sha256='f'.repeat(64);assert.throws(run,/RETIREMENT_DELTA/);
+  adopter.bundle.asset_delta=verifyKrmCompositeAssetExtension(previous,candidate,adopterContract);
+  candidate.assets[0]={...kept,size:99};assert.throws(run,/COMPOSITE_METADATA_CHANGED/);candidate.assets[0]=kept;
+  candidate.assets.shift();assert.throws(run,/COMPOSITE_METADATA_CHANGED/);candidate.assets.unshift(kept);
+  candidate.assets.push(row);assert.throws(run,/ASSET_DELTA_NOT_ADMITTED/);candidate.assets.pop();
+  adopter.bundle.files.push({path:retired});assert.throws(run,/RETIREMENT_CHANGED/);adopter.bundle.files=[];
+  assert.equal(gate.verifyKrmFinalizedRetirementSources(m,'fixture',current,4).length,0,'bounded predecessor depth');
+  assert.equal(run()[0],row);
 });
 
 test('G108 inherited retirement preserves prior metadata and requires exact evidence and current absence',()=>{

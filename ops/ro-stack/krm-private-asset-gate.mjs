@@ -6,6 +6,7 @@ import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths, KRM_RETIRABL
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
 import {verifyReference,webOverlayReferences,verifyWebOverlayChain,predecessorEvidence,predecessorLease,effectivePredecessor} from './krm-executor-contract.mjs';
+import {verifyKrmCompositeAssetExtension} from './krm-rollover-admission.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -89,12 +90,28 @@ export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,dep
   const binding=restoreKrmSealBinding(bundle,dir,verifyReference),prior=binding.contract.rollover?.predecessor;
   const removed=(prior?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]);
   if(!removed.length){
-    // A finalized successor that adopted its asset component unchanged carries
-    // its own predecessor's sealed retirement; verify it with that sealed contract.
-    if(depth>=4||bundle.asset_delta||bundle.asset_component||bundle.release?.asset_sha!==binding.contract.assets?.git_sha)return [];
-    return verifyKrmFinalizedRetirementSources(m,productionRoot,binding.contract,depth+1);
+    // Carry sealed retirement through adoption or a verified additive component.
+    // Each predecessor is checked against its own sealed contract.
+    if(depth>=4||bundle.release?.asset_sha!==binding.contract.assets?.git_sha)return [];
+    if(Boolean(bundle.asset_delta)!==Boolean(bundle.asset_component))return [];
+    const inherited=verifyKrmFinalizedRetirementSources(m,productionRoot,binding.contract,depth+1);
+    if(bundle.asset_delta) {
+      const component=bundle.asset_component,contract=binding.contract;
+      check(component.candidate.sha256?.toLowerCase()===contract.assets.manifest_sha256?.toLowerCase()&&
+        component.previous.sha256?.toLowerCase()===contract.rollover.assets?.previous?.sha256?.toLowerCase(),
+        'KRM_FINALIZED_RETIREMENT_COMPONENT');
+      const previous=verifyReference(dir,component.previous),candidate=verifyReference(dir,component.candidate);
+      const retired=inherited.filter(r=>previous.assets.some(x=>x.relative_path===r.relative_path))
+        .map(r=>({path:r.relative_path,before_sha256:r.sha256}));
+      check(JSON.stringify(verifyKrmCompositeAssetExtension(previous,candidate,contract,retired))===JSON.stringify(bundle.asset_delta),
+        'KRM_FINALIZED_RETIREMENT_DELTA');
+      check(inherited.every(r=>!candidate.assets.some(x=>x.relative_path===r.relative_path)&&
+        !bundle.files.some(x=>x.path===r.relative_path)),'KRM_FINALIZED_RETIREMENT_CHANGED');
+    }
+    return inherited;
   }
-  check(bundle.release.asset_sha===krm.assets.git_sha&&bundle.asset_component?.candidate?.sha256?.toLowerCase()===krm.assets.manifest_sha256.toLowerCase(),
+  check(bundle.release.asset_sha===binding.contract.assets?.git_sha&&
+    bundle.asset_component?.candidate?.sha256?.toLowerCase()===binding.contract.assets?.manifest_sha256?.toLowerCase(),
     'KRM_FINALIZED_RETIREMENT_COMPONENT');
   const p=bundle.predecessor,old=predecessorEvidence(bundle,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
   const effective=effectivePredecessor(bundle,dir,old,predecessorLease(p,dir),binding.contract),previous=verifyReference(dir,bundle.asset_component.previous);
