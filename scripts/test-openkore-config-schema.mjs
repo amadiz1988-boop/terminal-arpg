@@ -12,7 +12,7 @@ const base = defaultCanonicalConfig(0);
 expectValid(base);
 assert.deepEqual(base.supply.loot, FIXED_POLICY.loot);
 assert.equal(base.supply.itemRules.find((row) => row.item === 'all').storage, true);
-assert.equal(base.supply.itemRules.find((row) => row.item === '501').keepAmount, 100);
+assert.equal(base.supply.itemRules.find((row) => row.item === '501').keepAmount, 30000);
 assert.deepEqual(base.combat.loot, FIXED_POLICY.loot);
 assert.equal(base.supply.tools.butterflyWing.presenceBased, true);
 assert.equal(base.supply.tools.butterflyWing.nonConsumable, true);
@@ -31,7 +31,7 @@ assert.deepEqual([supplyForm.supply.enabled, supplyForm.supply.weightTriggerPerc
 assert.deepEqual([supplyForm.supply.services.buy.rules[0].minAmount,
   supplyForm.supply.services.buy.rules[0].maxAmount], [7, 30]);
 assert.deepEqual(supplyForm.supply.itemRules.find((row) => row.item === '909')?.sell, true);
-assert.equal(base.supply.enabled, false);
+assert.equal(base.supply.enabled, true); // Hunt Settings V3 default.
 const legacyText = [
   'attackAuto 0', 'attackUseWeapon 0', 'attackDistance 2', 'attackMaxDistance 4',
   'itemsMaxNum_sellOrStore 88',

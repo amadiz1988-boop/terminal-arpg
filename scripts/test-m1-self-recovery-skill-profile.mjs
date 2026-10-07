@@ -4,6 +4,7 @@ import { resolveSelfRecoverySkillProfile } from '../ops/ro-stack/dashboard/self-
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 
 const config = defaultCanonicalConfig();
+config.combat.itemUse = []; // Isolate from Hunt Settings V3 default HP potion rules.
 assert.deepEqual(resolveSelfRecoverySkillProfile(config), { ok: true, slots: [] });
 const row = defaultConfigRow('selfSkill');
 row.skill = '28';

@@ -3,6 +3,12 @@ window.getServiceEntryIdentity = () => lastState?.character?.charId ?? controlle
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
+// Hunt Settings V3 replaces the generic config form; same /api/config contract.
+const huntSettingsContext = () => ({
+  classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
+  skills: lastState?.derived?.skills ?? [],
+  inventory: lastState?.inventory ?? [],
+});
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
   const id = Number(characterId);
@@ -10,8 +16,9 @@ function mountCharacterConfigEditor(characterId) {
   configEditorCharacterId = id;
   root.dataset.configEditorMounted = '';
   root.replaceChildren();
-  if (window.GhostIslandConfigEditor?.mount)
-    void window.GhostIslandConfigEditor.mount(root);
+  const mount = () => void window.GhostIslandHuntSettings.mount(root, { getContext: huntSettingsContext });
+  if (window.GhostIslandHuntSettings?.mount) mount();
+  else window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true });
 }
 const rememberedAccountStorageKey = 'ghost-island.remembered-account.v1';
 function hydrateRememberedAccount() {

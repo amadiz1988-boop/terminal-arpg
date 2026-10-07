@@ -4,6 +4,7 @@ import { resolveHpPotionProfile } from '../ops/ro-stack/dashboard/hp-potion-prof
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 
 const config = defaultCanonicalConfig();
+config.combat.itemUse = []; // Isolate from Hunt Settings V3 default HP potion rules.
 assert.deepEqual(resolveHpPotionProfile(config), { ok: true, rules: [] });
 const first = defaultConfigRow('itemUse');
 first.item = '501';

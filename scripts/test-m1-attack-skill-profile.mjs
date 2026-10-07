@@ -4,6 +4,7 @@ import { resolveAttackSkillProfile } from '../ops/ro-stack/dashboard/attack-skil
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 
 const config = defaultCanonicalConfig();
+config.combat.itemUse = []; // Isolate from Hunt Settings V3 default HP potion rules.
 assert.deepEqual(resolveAttackSkillProfile(config), { ok: true, slots: [] });
 const first = defaultConfigRow('attackSkill');
 first.skill = '5';

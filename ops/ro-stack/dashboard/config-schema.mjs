@@ -57,15 +57,16 @@ export const CONFIG_ROW_SCHEMAS = Object.freeze({
     num('teleport','傳送策略',0,{min:-100,max:3600}),flag('search','只在搜尋時攻擊'),flag('skillcancel','中斷施法'),
     num('lv','角色等級下限'),num('joblv','職業等級下限'),num('hp','HP 絕對值下限',0,{max:2000000000}),num('sp','SP 絕對值下限',0,{max:2000000000}),num('weight','敵人數權重',1,{step:0.1})],
 });
-const serviceFields = (name,label,key) => [flag(`supply.services.${name}.enabled`,label,true,{group:'服務',matureKey:key}),
+// Hunt Settings V3: automatic supply stores loot and never sells.
+const serviceFields = (name,label,key) => [flag(`supply.services.${name}.enabled`,label,name!=='sell',{group:'服務',matureKey:key}),
   txt(`supply.services.${name}.npc`,`${label} NPC`, '',{group:'NPC 進階',advanced:true,matureKey:`${key}_npc`}),
   txt(`supply.services.${name}.npc_steps`,`${label} 對話`,name==='sell'?'s':'',{group:'NPC 進階',advanced:true,matureKey:`${key}_npc_steps`}),
   num(`supply.services.${name}.distance`,`${label} 距離`,3,{group:'NPC 進階',advanced:true,matureKey:`${key}_distance`})];
 export const GHOST_ISLAND_SUPPLY_CONFIG_SCHEMA = Object.freeze({
   title:'補給設定', fields:[
-    flag('supply.enabled','啟用自動補給',false,{group:'基本'}),
-    num('supply.weightTriggerPercent','負重觸發',75,{min:40,max:88,group:'基本',matureKey:'itemsMaxWeight_sellOrStore'}),
-    num('supply.inventorySlotTrigger','背包格數觸發',99,{max:1000,group:'基本',matureKey:'itemsMaxNum_sellOrStore'}),
+    flag('supply.enabled','啟用自動補給',true,{group:'基本'}),
+    num('supply.weightTriggerPercent','負重觸發',80,{min:40,max:88,group:'基本',matureKey:'itemsMaxWeight_sellOrStore'}),
+    num('supply.inventorySlotTrigger','背包格數觸發',95,{max:1000,group:'基本',matureKey:'itemsMaxNum_sellOrStore'}),
     ...serviceFields('storage','存倉','storageAuto'),...serviceFields('sell','販售','sellAuto'),
     flag('supply.services.buy.enabled','採購',true,{group:'服務'}),flag('supply.services.withdraw.enabled','提領',false,{group:'服務'}),
     num('supply.services.storage.minZeny','存倉最低 Zeny',50,{max:2000000000,group:'NPC 進階',advanced:true,matureKey:'minStorageZeny'}),
@@ -116,10 +117,14 @@ export function defaultCanonicalConfig(revision=0) {
   const config = {version:CONFIG_VERSION,revision};
   for (const descriptor of allFields) setConfigPath(config,descriptor.path,clone(descriptor.default));
   for (const descriptor of allArrays) setConfigPath(config,descriptor.path,[]);
-  config.supply.services.buy.rules.push({...defaultConfigRow('buy'),minAmount:20,maxAmount:100});
+  // Hunt Settings V3 defaults: a new player can hunt and loop supply untouched.
+  config.supply.services.buy.rules.push({...defaultConfigRow('buy'),minAmount:10,maxAmount:100});
   config.supply.itemRules.push({...defaultConfigRow('itemRule'),item:'all',keepAmount:0,storage:true,sell:false});
-  for(const [item,keepAmount] of [['501',100],['601',1],['602',1]])
+  for(const [item,keepAmount] of [['501',30000],['502',30000],['503',30000],['504',30000],['601',1],['602',1]])
     config.supply.itemRules.push({...defaultConfigRow('itemRule'),item,keepAmount,storage:false,sell:false});
+  for(const item of ['501','502','503','504']) {
+    const row=defaultConfigRow('itemUse'); row.item=item; row.conditions.hp='<50%'; config.combat.itemUse.push(row);
+  }
   config.supply.tools.butterflyWing = clone(FIXED_POLICY.butterflyWing);
   config.combat.travel.flyWing = {...clone(FIXED_POLICY.flyWing),enabled:true};
   config.combat.loot = clone(FIXED_POLICY.loot);
