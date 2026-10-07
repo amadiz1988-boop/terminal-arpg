@@ -11,7 +11,7 @@ import { KRM_PENDING,KRM_LEASE,verifyKrmRollbackBackups,inspectKrmNativeBuild } 
 import { sealKrmBundle,verifyBundle,copyVerified } from './krm-release-bundle.mjs';
 import { STATE,STAGES,stagesFor,phaseRows,verifyAdoption,adoptsStage,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   identities,transactionPath,assertRoot,assertFiles,actualFiles,assertRuntime,verifyKrmFinalReceipt,
-  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,G112_TECHNICAL_CLOSURE,assertG112ClosureBinding,G106_TECHNICAL_CLOSURE,assertG106ClosureBinding,G105_TECHNICAL_CLOSURE,assertG105ClosureBinding,HUNT_TECHNICAL_CLOSURE,assertHuntClosureBinding,
+  predecessorNativeRecovery,assertAdoptedNativeCurrent,verifyAcceptanceGates,G111_VISUAL_FOLLOWUP,G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding,G112_TECHNICAL_CLOSURE,assertG112ClosureBinding,G106_TECHNICAL_CLOSURE,assertG106ClosureBinding,G105_TECHNICAL_CLOSURE,assertG105ClosureBinding,HUNT_TECHNICAL_CLOSURE,assertHuntClosureBinding,relocatedScreenshotReference,
   G108_HUB_RECONCILIATION,validateG108ReconciliationRuntime,verifyG108ReconciliationEvidence,
   G108_JOB_WEB,g108JobWebManifest,g108JobWebAmendment,g108JobEffectiveContract,validateG108JobWebRuntime,
   G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,validateG108QualifiedShutdown,assertG108HubCorrectionIdentity,g108HubEffectiveConfig,g108HubAmendment,validateG108HubLifecycle,
@@ -1275,7 +1275,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
           const screenshot=browser[viewport].screenshot,target=at(ctx.txRoot,'acceptance/'+viewport+
             ([G111B_TECHNICAL_CLOSURE.transaction_id,G106_TECHNICAL_CLOSURE.transaction_id,G105_TECHNICAL_CLOSURE.transaction_id,HUNT_TECHNICAL_CLOSURE.transaction_id].includes(accepted.transaction_id)?'.jpg':'.png'));
           copyVerified(at(path.dirname(at(path.dirname(acceptanceFile),ref.path)),screenshot.path),target,screenshot.sha256);
-          browser[viewport].screenshot=reference(path.dirname(dest),target);
+          browser[viewport].screenshot=relocatedScreenshotReference(accepted.transaction_id,screenshot,reference(path.dirname(dest),target));
         }
         if(exists(dest))check(equal(read(dest),browser),'KRM_ACCEPTANCE_CHANGED');else writeNew(dest,browser);
       }else copyVerified(at(path.dirname(acceptanceFile),ref.path),dest,ref.sha256);

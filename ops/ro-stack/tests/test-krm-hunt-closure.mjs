@@ -1,11 +1,56 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {test} from 'node:test';import {createHash} from 'node:crypto';
-import {HUNT_TECHNICAL_CLOSURE as d,HUNT_OPEN_ITEMS,assertHuntClosureBinding,verifyAcceptanceGates,verifyKrmFinalReceipt} from '../krm-executor-contract.mjs';
+import {HUNT_TECHNICAL_CLOSURE as d,HUNT_OPEN_ITEMS,assertHuntClosureBinding,verifyAcceptanceGates,verifyKrmFinalReceipt,relocatedScreenshotReference,reference,verifyReference} from '../krm-executor-contract.mjs';
+import {copyVerified} from '../krm-release-bundle.mjs';
 import {HUNT_CLOSURE_CONTINUATION as p,HUNT_CLOSURE_PATHS,HUNT_CLOSURE_AUTHORIZATION,validateHuntClosureAuthority,assertG111BClosureAction,REPOSITORY} from '../krm-v2-authority.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex').toUpperCase();
 const K={web:{accepted_source_sha:d.release.web_sha},native:{accepted_source_sha:d.release.native_sha},assets:{git_sha:d.release.asset_sha}};
 
+
+// Mirrors finalize(): copy screenshots into the transaction root, rewrite the Browser
+// evidence with the relocation reference, then re-verify from the transaction root.
+test('HUNT closure survives finalize screenshot relocation with real reference replacement',()=>{
+ const src=fs.mkdtempSync(path.join(os.tmpdir(),'hunt-closure-src-')),tx=fs.mkdtempSync(path.join(os.tmpdir(),'hunt-closure-tx-'));
+ try{
+  const bound=Object.fromEntries(['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest','release'].map(k=>[k,d[k]]));
+  const unresolved=HUNT_OPEN_ITEMS.map(id=>({id,status:'OPEN'}));
+  const data={account_id:2000163,char_id:150105,start_farm:{status:'CONFIRMED',payload_has_huntSafety:false},stop_farm:{status:'CONFIRMED'},kills:10,settings_save_roundtrip:'NOT_TESTED'};
+  for(const v of ['desktop','mobile'])fs.writeFileSync(path.join(src,v+'.jpg'),'jpeg-bytes-'+v);
+  const shot=(v,w,h)=>({path:v+'.jpg',sha256:hash('jpeg-bytes-'+v),format:'JPEG',pixel_width:w,pixel_height:h});
+  const values={functional:{...bound,pass:false,product_pass:false,status:'PARTIAL',scope:'R1_NATIVE_COMPATIBILITY_FLAG_FALSE',unresolved,observations:{data,sha256:hash(JSON.stringify(data))}},
+   browser:{...bound,pass:false,status:'PARTIAL',full_player_e2e:false,mode:'TEST_PLAYER_REAL_APP',account_id:2000163,character_id:150105,horizontal_overflow:false,unresolved,observed_issues:['a','b','c'],
+    desktop:{presentation_pass:true,width:1440,height:1000,screenshot:shot('desktop',1425,990)},mobile:{presentation_pass:true,width:390,height:844,screenshot:shot('mobile',375,812)}},
+   user_visual:{...bound,pass:false,observed:false,status:'NOT_OBSERVED'},
+   health:{...bound,pass:true,phase:'health',record:{exitCode:0,stderr:'',stdout:'{"result":"HEALTH_PASS","product_promoted":false}\n'}}};
+  const accepted={schema_version:'krm-acceptance-v1',...structuredClone(d),authorization:structuredClone(d),pass:false,product_pass:false,gates:{}};
+  for(const [key,value] of Object.entries(values)){const bytes=JSON.stringify(value);fs.writeFileSync(path.join(src,key+'.json'),bytes);accepted.gates[key]={pass:value.pass,evidence:{path:key+'.json',sha256:hash(bytes)}};}
+  const acceptanceFile=path.join(src,'acceptance.json');assert.equal(verifyAcceptanceGates(accepted,src,K).technical_pass,true);
+  const finalizeCopy=relocate=>{
+   const dir=fs.mkdtempSync(path.join(tx,'run-')),copied=structuredClone(accepted);fs.mkdirSync(path.join(dir,'acceptance'));
+   for(const key of Object.keys(copied.gates)){
+    const ref=copied.gates[key].evidence,dest=path.join(dir,'acceptance',key+'.json');
+    if(key==='browser'){
+     const browser=verifyReference(path.dirname(acceptanceFile),ref);
+     for(const viewport of ['desktop','mobile']){
+      const screenshot=browser[viewport].screenshot,target=path.join(dir,'acceptance',viewport+'.jpg');
+      copyVerified(path.join(path.dirname(path.join(path.dirname(acceptanceFile),ref.path)),screenshot.path),target,screenshot.sha256);
+      browser[viewport].screenshot=relocate(screenshot,reference(path.dirname(dest),target));
+     }
+     fs.writeFileSync(dest,JSON.stringify(browser,null,2)+'\n');
+    }else copyVerified(path.join(path.dirname(acceptanceFile),ref.path),dest,ref.sha256);
+    copied.gates[key].evidence=reference(dir,dest);
+   }
+   return ()=>verifyAcceptanceGates(copied,dir,K);
+  };
+  assert.throws(finalizeCopy((s,ref)=>ref),/KRM_HUNT_BROWSER_SCREENSHOT_REQUIRED/);
+  const result=finalizeCopy((s,ref)=>relocatedScreenshotReference(d.transaction_id,s,ref))();
+  assert.equal(result.technical_pass,true);assert.equal(result.product_pass,false);
+  assert.deepEqual(relocatedScreenshotReference('OTHER_TRANSACTION',{format:'JPEG',path:'x'},{path:'y',sha256:'Z'}),{path:'y',sha256:'Z'});
+ }finally{
+  for(const dir of [src,tx]){assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true});}
+ }
+});
 test('HUNT closure keeps product, human, Browser and functional open; rejects false claims and unbound evidence',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hunt-closure-'));
  try{

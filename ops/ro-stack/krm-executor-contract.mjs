@@ -1802,6 +1802,11 @@ export function assertHuntClosureBinding(a,live){
   if(live)for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest'])
     check(equal(live[key],d[key]),'KRM_HUNT_CLOSURE_LIVE_BINDING:'+key);
 }
+// Finalize relocates Browser screenshots; HUNT keeps its verified JPEG metadata
+// and takes only the new path/hash from the relocation reference.
+export function relocatedScreenshotReference(transactionId,screenshot,ref){
+  return transactionId===HUNT_TECHNICAL_CLOSURE.transaction_id?{...screenshot,path:ref.path,sha256:ref.sha256}:ref;
+}
 function verifyHuntTechnicalClosure(a,base,KRM){
   const d=HUNT_TECHNICAL_CLOSURE;assertHuntClosureBinding(a);
   check(equal(identities(KRM),d.release),'KRM_HUNT_CLOSURE_SOURCE');
