@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { KRM, krmDigest,krmSqlSourceSha,assertKrmSealBinding,assertKrmSealExecutor } from './krm-release-identity.mjs';
+import { KRM, G112_NATIVE_SHA, krmDigest,krmSqlSourceSha,assertKrmSealBinding,assertKrmSealExecutor } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
 import { admission, git } from './web-complete-manifest.mjs';
 import { runtimeAdapter } from './deploy-native-candidate.mjs';
 import { evaluateKrmSuccessor, inspectKrmBaseline, inspectKrmNativeBuild,
-  verifyKrmSource, KRM_PENDING, KRM_LEASE } from './krm-successor-contract.mjs';
+  verifyKrmSource, KRM_PENDING, KRM_LEASE, G112_BUILD_EVIDENCE } from './krm-successor-contract.mjs';
 import { groups, shutdownContract } from './native-promotion-contract.mjs';
 import { inspectRolloverPredecessor,prepareRolloverConfig,rolloverRollback,verifyKrmCompositeAssetExtension } from './krm-rollover-admission.mjs';
 import { inspectKrmAppliedSql } from './krm-authority-adapter.mjs';
@@ -103,6 +103,28 @@ export async function precheckKrmRelease(options) {
   } catch(error) { throw attachKrmPhaseTimings(error,'phase_timings',timings); }
 }
 
+// The inspector has already verified the raw evidence and current source bytes.
+// A retained current baseline is not a claim that its suites ran on G112 again.
+export function verifyKrmBuildTestCoverage(result) {
+  if(result.native_build?.profile==='G112_RETAINED_BUILD_V1') {
+    const retained=result.test_applicability?.[0],suite=result.tests_run?.[0];
+    check(result.native_git_sha===G112_NATIVE_SHA && result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1' &&
+      result.tests_result==='PASS' && result.tests_run.length===1 && suite.test_suite==='G112_SUPPLY_HUB' &&
+      suite.result==='PASS' && suite.checks===144 && suite.layer==='EXTRACTED_NATIVE_OFFLINE_WORLD_SQL_DOUBLES' &&
+      retained?.disposition==='REUSE_ACCEPTED_UNCHANGED_BASELINE' &&
+      sameHash(retained.receipt?.sha256,G112_BUILD_EVIDENCE.baseline) &&
+      Object.entries(G112_BUILD_EVIDENCE).every(([k,v])=>sameHash(result.original_build?.references?.[k]?.sha256,v)),
+      'KRM_G112_RETAINED_COVERAGE');return true;
+  }
+  const ids=new Set(result.tests_run.map(x=>x.test_suite));
+  if(result.test_contract?.identity==='krm-restart-restore-2b2c6c7' && ids.has(result.test_contract.tooling_path))
+    ids.add('tools/pa-restart-restore/Test-PaRestartRestore.ps1');
+  check(Object.values(groups).every(x=>ids.has(x)),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
+  check(['merchant-source-harness.mjs','refine-source-harness.mjs','kafra-source-harness.mjs',
+    'test-merchant-command-cas.mjs','test-merchant-native.cpp','test-refine-native.cpp','test-kafra-native.cpp']
+    .every(x=>ids.has('tools/pa-command-contract/'+x)),'KRM_NATIVE_DOMAIN_REGRESSION_REQUIRED');return true;
+}
+
 async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}},timings) {
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
@@ -156,15 +178,8 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
   if(rollover && baseline && config)baseline.rollback=rolloverRollback(baseline,manifest,config,KRM,productionRoot);
   const build = await attempt('NATIVE_BUILD',()=>run('build',()=>{
     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot,KRM);
-    const ids=new Set(result.tests_run.map(x=>x.test_suite));
-    // inspectKrmNativeBuild verifies the exact 2b2c6c7 test-only contract and
-    // retains the sole historical stale failure. It fulfills this suite slot.
-    if(result.test_contract?.identity==='krm-restart-restore-2b2c6c7' && ids.has(result.test_contract.tooling_path))
-      ids.add('tools/pa-restart-restore/Test-PaRestartRestore.ps1');
-    check(Object.values(groups).every(x=>ids.has(x)) && shutdownContract(nativeRoot),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
-    check(['merchant-source-harness.mjs','refine-source-harness.mjs','kafra-source-harness.mjs',
-      'test-merchant-command-cas.mjs','test-merchant-native.cpp','test-refine-native.cpp','test-kafra-native.cpp']
-      .every(x=>ids.has('tools/pa-command-contract/'+x)),'KRM_NATIVE_DOMAIN_REGRESSION_REQUIRED');
+    verifyKrmBuildTestCoverage(result);
+    check(shutdownContract(nativeRoot),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
     return result;
   }));
   const nativeProvenance = await attempt('NATIVE_SOURCE',()=>run('nativeSource',()=>verifyKrmNativeSource(nativeRoot,KRM.native,build,

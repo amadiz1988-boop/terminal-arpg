@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {KRM,G112_NATIVE_SHA,krmServiceHistoryIndex,krmServiceHistorySpec,krmNativeConfigPaths} from '../krm-release-identity.mjs';
-import {validateG112RetainedObservation} from '../krm-successor-contract.mjs';
+import {validateG112RetainedObservation,G112_BUILD_EVIDENCE} from '../krm-successor-contract.mjs';
+import {verifyKrmBuildTestCoverage} from '../krm-release-precheck.mjs';
 import {krmPayloadSources,copyVerified,sealPredecessorObjects} from '../krm-release-bundle.mjs';
 import {BUNDLE_V2,at,reference,hash,verifyPredecessorObjects,resolveEvidenceFile} from '../krm-executor-contract.mjs';
 import {sealReleaseData,validateReleaseData} from '../krm-release-data.mjs';
@@ -28,6 +29,13 @@ test('retained G112 observation rejects failed build, stale source tests and run
  for(const edit of [x=>x.exitCode=1,x=>x.nativeSha='b'.repeat(40),x=>x.runtimeStarted=true,x=>x.cleanTrackedSource=false]){const x=structuredClone(b);edit(x);assert.throws(()=>validateG112RetainedObservation(x,r,log),/BUILD_OBSERVATION/);}
  for(const edit of [x=>x.source_sha256='b'.repeat(64),x=>x.trade_proven=true,x=>x.runtime_started=true,x=>x.source_unchanged_during_run=false]){const x=structuredClone(r);edit(x);assert.throws(()=>validateG112RetainedObservation(b,x,log),/TEST_OBSERVATION/);}
  assert.throws(()=>validateG112RetainedObservation(b,r,log+'FAIL wrong\n'),/TEST_OBSERVATION/);
+});
+
+test('precheck consumes retained coverage without relabeling historical suites as new runs',()=>{
+ const b={native_build:{profile:'G112_RETAINED_BUILD_V1'},native_git_sha:G112_NATIVE_SHA,evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',tests_result:'PASS',tests_run:[{test_suite:'G112_SUPPLY_HUB',result:'PASS',checks:144,layer:'EXTRACTED_NATIVE_OFFLINE_WORLD_SQL_DOUBLES'}],test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',receipt:{sha256:G112_BUILD_EVIDENCE.baseline}}],original_build:{references:Object.fromEntries(Object.entries(G112_BUILD_EVIDENCE).map(([k,sha256])=>[k,{sha256}]))}};
+ assert.equal(verifyKrmBuildTestCoverage(b),true);
+ for(const edit of [x=>x.test_applicability=[],x=>x.original_build.references.log.sha256='0'.repeat(64),x=>x.tests_run[0].layer='LIVE',x=>x.tests_run[0].checks=0]){const x=structuredClone(b);edit(x);assert.throws(()=>verifyKrmBuildTestCoverage(x),/G112_RETAINED_COVERAGE/);}
+ assert.throws(()=>verifyKrmBuildTestCoverage({tests_run:[]}),/BASELINE_REGRESSION_REQUIRED/);
 });
 
 test('payload and predecessor use one actual v2 object; launcher and changed bytes keep distinct payloads',t=>{
