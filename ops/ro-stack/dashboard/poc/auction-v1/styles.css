@@ -178,3 +178,4 @@ body.shock .stage-shade{opacity:0}
 .icon-btn.refresh{flex:0 0 40px;width:40px;height:40px;border-radius:20px}
 .icon-btn.refresh svg{width:18px;height:18px}
 .refreshed{margin:-2px 2px 0}
+.row.dim{opacity:.72}

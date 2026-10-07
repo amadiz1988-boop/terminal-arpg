@@ -339,16 +339,39 @@ function listSheet(v) {
 /* ---------- Buy orders ---------- */
 function orderCategory(k) { const it = item(k); if (it.restricted) return null; return it.kind === 'card' ? 'CARD' : it.kind === 'ore' ? 'REFINE_ORE' : it.kind === 'box' ? 'RANDOM_BOX' : (it.kind === 'weapon' || it.kind === 'armor') ? 'CLEAN_EQUIPMENT' : null; }
 function fillable(o) { return S.inventory.filter((v) => v.item === o.item && !sellBlock(v) && (o.category !== 'CLEAN_EQUIPMENT' || (!v.refine && !v.cards.length))); }
+const OWATCH_MAX = 10;
+const owatching = (id) => (S.owatch || []).includes(id);
+const orderGone = (id) => { const o = S.orders.find((x) => x.id === id); return !o || o.filled >= o.total; };
+function toggleOWatch(o) {
+  S.owatch = S.owatch || []; S.owatchSnap = S.owatchSnap || {};
+  if (owatching(o.id)) { S.owatch = S.owatch.filter((x) => x !== o.id); delete S.owatchSnap[o.id]; save(); return '已取消追蹤'; }
+  if (S.owatch.length >= OWATCH_MAX) return '收購追蹤最多 ' + OWATCH_MAX + ' 筆，請先移除一筆';
+  S.owatch.unshift(o.id); S.owatchSnap[o.id] = { item: o.item, category: o.category, unit: o.unit, total: o.total, filled: o.filled, buyer: o.buyer, left: 0 }; save(); return '已加入收購追蹤';
+}
 function renderOrders(p) {
-  const mine = S.orderView === 'mine';
-  p.innerHTML = '<nav class="seg small" role="tablist"><button role="tab" data-v="market" aria-selected="' + !mine + '">收購市場</button><button role="tab" data-v="mine" aria-selected="' + mine + '">我的收購</button></nav>' +
-    (mine ? '<div class="actions"><button class="pill primary" id="newOrder" type="button">刊登收購</button></div><div class="list">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, true)).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
+  const view = S.orderView || 'market';
+  p.innerHTML = '<nav class="seg small" role="tablist" id="oview"><button role="tab" data-v="market" aria-selected="' + (view === 'market') + '">收購市場</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.owatch || []).length + '/' + OWATCH_MAX + '</button><button role="tab" data-v="mine" aria-selected="' + (view === 'mine') + '">我的收購</button></nav>' +
+    (view === 'mine' ? '<div class="actions"><button class="pill primary" id="newOrder" type="button">刊登收購</button></div><div class="list">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, 'mine')).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
+      : view === 'watch' ? orderWatchHtml()
       : orderToolbar() + '<p class="hint">' + refreshedText() + '・可直接把背包裡符合的道具賣給收購者，成交後 Zeny 會寄到郵件。</p><div class="list" id="olist"></div>');
-  p.querySelectorAll('.seg.small button').forEach((b) => (b.onclick = () => { S.orderView = b.dataset.v; save(); renderOrders(p); }));
+  p.querySelectorAll('#oview button').forEach((b) => (b.onclick = () => { S.orderView = b.dataset.v; save(); renderOrders(p); }));
   p.querySelector('#newOrder')?.addEventListener('click', orderSheet);
-  if (!mine) bindOrderToolbar(p);
-  p.querySelectorAll('[data-order]').forEach((r) => (r.onclick = () => fillSheet(S.orders.find((o) => o.id === Number(r.dataset.order)))));
+  if (view === 'market') bindOrderToolbar(p);
+  if (view === 'watch') {
+    p.querySelector('#clearOGone')?.addEventListener('click', () => { const gone = (S.owatch || []).filter(orderGone); for (const id of gone) delete S.owatchSnap[id]; S.owatch = S.owatch.filter((id) => !gone.includes(id)); save(); renderOrders(p); });
+  }
+  bindOrderRows(p);
   p.querySelectorAll('[data-ocancel]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); cancelOrderSheet(S.myOrders.find((o) => o.id === Number(b.dataset.ocancel))); }));
+}
+function orderWatchHtml() {
+  const ids = S.owatch || [], gone = ids.filter(orderGone);
+  return '<div class="section-title"><span>收購追蹤 ' + ids.length + ' / ' + OWATCH_MAX + '</span>' + (gone.length ? '<button class="pill small" id="clearOGone" type="button">清除已結束（' + gone.length + '）</button>' : '') + '</div>' +
+    '<div class="list">' + (ids.length ? ids.map((id) => orderGone(id) ? orderRow(S.orders.find((o) => o.id === id) || { id, ...S.owatchSnap[id] }, 'gone') : orderRow(S.orders.find((o) => o.id === id), 'watch')).join('') : '<p class="empty">在收購單旁點 ☆ 就能追蹤，打到貨再回來交貨。</p>') + '</div>';
+}
+function bindOrderRows(p) {
+  p.querySelectorAll('[data-order]').forEach((r) => (r.onclick = () => fillSheet(S.orders.find((o) => o.id === Number(r.dataset.order)))));
+  p.querySelectorAll('[data-owatch]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toast(toggleOWatch(S.orders.find((o) => o.id === Number(b.dataset.owatch)))); renderOrders(p); }));
+  p.querySelectorAll('[data-ounwatch]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const id = Number(b.dataset.ounwatch); S.owatch = S.owatch.filter((x) => x !== id); delete S.owatchSnap[id]; save(); renderOrders(p); }));
 }
 // Buy-order market filters: name, category, only orders I can fill, sort.
 function orderRows() {
@@ -368,8 +391,8 @@ function bindOrderToolbar(p) {
   p.querySelector('#osort').value = f.sort;
   const draw = () => {
     const rows = orderRows();
-    p.querySelector('#olist').innerHTML = rows.length ? rows.map((o) => orderRow(o, false)).join('') : '<p class="empty">' + (f.mine ? '背包裡沒有符合任何收購單的道具' : '找不到符合的收購') + '</p>';
-    p.querySelectorAll('[data-order]').forEach((r) => (r.onclick = () => fillSheet(S.orders.find((o) => o.id === Number(r.dataset.order)))));
+    p.querySelector('#olist').innerHTML = rows.length ? rows.map((o) => orderRow(o, 'market')).join('') : '<p class="empty">' + (f.mine ? '背包裡沒有符合任何收購單的道具' : '找不到符合的收購') + '</p>';
+    bindOrderRows(p);
   };
   p.querySelector('#oq').oninput = (e) => { f.q = e.target.value; draw(); };
   p.querySelector('#osort').onchange = (e) => { f.sort = e.target.value; save(); draw(); };
@@ -378,9 +401,12 @@ function bindOrderToolbar(p) {
   p.querySelector('#omine').onclick = () => { f.mine = !f.mine; save(); renderOrders(p); };
   draw();
 }
-function orderRow(o, mine) {
-  const pct = Math.round(o.filled / o.total * 100), can = !mine && fillable(o).length > 0;
-  return '<' + (mine ? 'div class="row static"' : 'button type="button" class="row' + (can ? '' : ' disabled') + '" data-order="' + o.id + '"') + '><span class="ico"><img src="' + icon(o.item) + '" alt=""></span><span><span class="name">' + esc(item(o.item).zh) + '<span class="tag">' + CATEGORY[o.category] + '</span></span><span class="meta">' + (mine ? '' : esc(o.buyer) + '・') + '已收 ' + o.filled + ' / ' + o.total + '・剩 ' + left(o.left) + (can ? '・<b>你有可交貨的道具</b>' : '') + '</span><div class="progress"><i style="width:' + pct + '%"></i></div></span><span class="price">' + Z(o.unit) + '<small>單價</small>' + (mine ? '<button class="pill small" type="button" data-ocancel="' + o.id + '">取消</button>' : '') + '</span></' + (mine ? 'div' : 'button') + '>';
+function orderRow(o, mode) {
+  const mine = mode === 'mine', gone = mode === 'gone';
+  const pct = Math.round(o.filled / o.total * 100), can = !mine && !gone && fillable(o).length > 0;
+  const open = mine ? '<div class="row static">' : gone ? '<div class="row disabled">' : '<div class="row' + (can ? '' : ' dim') + '" role="button" tabindex="0" data-order="' + o.id + '">';
+  const star = mine ? '' : gone ? '<button class="star" type="button" data-ounwatch="' + o.id + '" aria-label="移除追蹤">✕</button>' : '<button class="star" type="button" data-owatch="' + o.id + '" aria-label="' + (owatching(o.id) ? '取消追蹤' : '加入追蹤') + '">' + (owatching(o.id) ? '★' : '☆') + '</button>';
+  return open + '<span class="ico"><img src="' + icon(o.item) + '" alt=""></span><span><span class="name">' + esc(item(o.item).zh) + '<span class="tag">' + CATEGORY[o.category] + '</span>' + (gone ? '<span class="tag bad">已結束</span>' : '') + '</span><span class="meta">' + (mine ? '' : esc(o.buyer) + '・') + '已收 ' + o.filled + ' / ' + o.total + (gone ? '' : '・剩 ' + left(o.left)) + (can ? '・<b>你有可交貨的道具</b>' : '') + '</span><div class="progress"><i style="width:' + pct + '%"></i></div></span><span class="price">' + Z(o.unit) + '<small>單價</small>' + (mine ? '<button class="pill small" type="button" data-ocancel="' + o.id + '">取消</button>' : '') + '</span>' + star + '</div>';
 }
 function fillSheet(o) {
   const have = fillable(o), stock = have.reduce((s, v) => s + v.amount, 0), max = Math.min(stock, o.total - o.filled);

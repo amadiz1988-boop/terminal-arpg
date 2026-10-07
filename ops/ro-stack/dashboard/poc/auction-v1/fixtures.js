@@ -63,6 +63,7 @@ window.AUCTION_FIXTURES = (() => {
   }));
   const orders = [
     ['Hydra_Card', 'CARD', 760000, 2, 0, '狩獵團長'],
+    ['Poring_Card', 'CARD', 1100, 7, 0, '波利收藏家'],
     ['Old_Violet_Box', 'RANDOM_BOX', 48000, 20, 6, '開箱王'],
     ['Old_Blue_Box', 'RANDOM_BOX', 9500, 50, 12, '開箱王'],
     ['Oridecon', 'REFINE_ORE', 3500, 100, 40, '精煉師'],
