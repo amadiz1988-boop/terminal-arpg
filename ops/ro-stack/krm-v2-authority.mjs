@@ -122,7 +122,7 @@ export const G106_CLOSURE_PATHS=Object.freeze([
   'docs/CURRENT_STATUS.md','docs/debugging/g106-release-consumer-registry.json'
 ]);
 export function assertG111BClosureAction(identity,action){
-  requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
+  requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure&&!identity?.g105_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
 }
 export function validateG111AssetsContinuationAuthority(d,authority,facts) {
   const g106=d.release_id===G106_CLOSURE_CONTINUATION.transaction_id;
@@ -179,16 +179,26 @@ export const G105_CONTINUATION_PATHS=Object.freeze([
  'ops/ro-stack/tests/test-krm-g112-release-consumers.mjs',
  'ops/ro-stack/tests/test-krm-g105-continuation.mjs','docs/debugging/g105-release-consumer-registry.json'
 ]);
+export const G105_CLOSURE_AUTHORIZATION=Object.freeze({
+ authorization_id:'PC_G105_TECHNICAL_CLOSURE_PREP_20261007',
+ lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:24,
+ authority_parent:'588fd019a591bc728c3fdc2df7feddaee555742b',actions:['health','acceptance','finalize']
+});
+export const G105_CLOSURE_PATHS=Object.freeze([...G105_CONTINUATION_PATHS,
+ 'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-executor.mjs',
+ 'ops/ro-stack/tests/test-krm-g105-closure.mjs']);
 export function validateG105ContinuationAuthority(d,authority,facts){
  const p=G105_UNSTARTED_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
- requireFact(a?.schema_version==='g105-unstarted-executor-continuation-v1'&&same(a.original,p)&&
+ const closure=a?.schema_version==='g105-closure-executor-continuation-v1';
+ if(closure)requireFact(same(a.closure,G105_CLOSURE_AUTHORIZATION),'G105_CLOSURE_AUTHORIZATION');
+ requireFact((closure||a?.schema_version==='g105-unstarted-executor-continuation-v1')&&same(a.original,p)&&
   d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
   d.cutover.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&
   d.executor.sha256===p.producer_fingerprint,'G105_CONTINUATION_ORIGINAL');
  requireFact(hex(a.executor_sha,40)&&a.executor_sha!==p.producer&&a.executor_sha===authority.tooling_sha&&
   facts.head===a.executor_sha&&facts.remote_tooling_sha===a.executor_sha&&facts.clean===true&&
   facts.repository===REPOSITORY&&hex(a.fingerprint,64)&&facts.fingerprint===a.fingerprint,'G105_CONTINUATION_EXECUTOR');
- requireFact(same(a.changed_paths,[...G105_CONTINUATION_PATHS].sort())&&same(facts.g105_changed_paths,a.changed_paths)&&
+ requireFact(same(a.changed_paths,[...(closure?G105_CLOSURE_PATHS:G105_CONTINUATION_PATHS)].sort())&&same(facts.g105_changed_paths,a.changed_paths)&&
   hex(a.diff_sha256,64)&&facts.g105_diff_sha256===a.diff_sha256,'G105_CONTINUATION_SOURCE_SCOPE');
  return a;
 }
@@ -202,9 +212,10 @@ export function g105ReleaseFromSealed(bundle,bundleHash,producerRelease){
  body.cutover.rollback.preimages_sha256=dataHash(bundle.rollback);
  const d=sealReleaseData(body);requireFact(d.digest===p.release_digest,'G105_CONTINUATION_RELEASE');return d;
 }
-export function assertG105RetainedTooling(bundle,executorFiles,hashFile){
+export function assertG105RetainedTooling(bundle,executorFiles,hashFile,closure=false){
+ const paths=closure?G105_CLOSURE_PATHS:G105_CONTINUATION_PATHS;
  requireFact(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
-  r.path===executorFiles[i]&&(G105_CONTINUATION_PATHS.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
+  r.path===executorFiles[i]&&(paths.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
   bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
   bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),
   'G105_CONTINUATION_RETAINED_TOOLING');return true;
@@ -212,8 +223,8 @@ export function assertG105RetainedTooling(bundle,executorFiles,hashFile){
 export function verifyG105ContinuationTooling({bundle,bundleHash,producerRelease,toolingRoot,executorFiles,hashFile}){
  requireFact(path.resolve(toolingRoot)===path.resolve(TOOL_ROOT),'G105_CONTINUATION_ROOT');
  const d=g105ReleaseFromSealed(bundle,bundleHash,producerRelease);
- const identity=canonicalLiveAuthority(d);requireFact(identity.g105_unstarted_continuation,'G105_CONTINUATION_AUTHORITY_REQUIRED');
- assertG105RetainedTooling(bundle,executorFiles,hashFile);return identity;
+ const identity=canonicalLiveAuthority(d);requireFact(identity.g105_unstarted_continuation||identity.g105_technical_closure,'G105_CONTINUATION_AUTHORITY_REQUIRED');
+ assertG105RetainedTooling(bundle,executorFiles,hashFile,!!identity.g105_technical_closure);return identity;
 }
 
 export const TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
@@ -290,7 +301,7 @@ export function validateToolingAuthority(d,authority,facts){
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
-    ...(g105?{g105_unstarted_continuation:g105}: {}),...(service?{service_rollback_continuation:service}: {}),...(g111?{
+    ...(g105?{[g105.closure?'g105_technical_closure':'g105_unstarted_continuation']:g105}: {}),...(service?{service_rollback_continuation:service}: {}),...(g111?{
       [d.release_id===G106_CLOSURE_CONTINUATION.transaction_id?'g106_technical_closure':d.release_id===G112_CLOSURE_CONTINUATION.transaction_id?'g112_technical_closure':d.release_id===G111B_CLOSURE_CONTINUATION.transaction_id?'g111b_technical_closure':'g111_assets_continuation']:g111}: {})};
 }
 function gitBytes(...args){

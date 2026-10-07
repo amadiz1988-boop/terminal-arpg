@@ -75,6 +75,22 @@
         "closure-only-regression"
       ],
       "limits": "Isolated authority facts; optional G105_TEST_SEALED_ROOT reads immutable artifacts. Does not publish or grant Production authority."
+    },
+    {
+      "id": "g105-technical-closure",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-g105-closure.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-g105-closure.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "exact-g105-technical-closure",
+        "false-product-human-claim-rejection",
+        "closure-action-fence"
+      ],
+      "limits": "Source isolated tests only; publication and live closure require separate PC adoption. Original seal, product=false, human=false and prior14OPEN retained.",
+      "gapIds": []
     }
   ],
   "gaps": [

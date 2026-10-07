@@ -1181,7 +1181,7 @@ export const g108JobEffectiveContract=(contract,amendment)=>amendment?
 export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=historicalKrm}={}) {
   const KRM=contract;
   check(receipt?.schema_version==='krm-deployment-receipt-v1' && receipt.result==='PROMOTED' &&
-    equal(receipt.release,identities(KRM)) && ([G111B_TECHNICAL_CLOSURE.transaction_id,G112_TECHNICAL_CLOSURE.transaction_id,G106_TECHNICAL_CLOSURE.transaction_id].includes(receipt.transaction_id)
+    equal(receipt.release,identities(KRM)) && ([G111B_TECHNICAL_CLOSURE.transaction_id,G112_TECHNICAL_CLOSURE.transaction_id,G106_TECHNICAL_CLOSURE.transaction_id,G105_TECHNICAL_CLOSURE.transaction_id].includes(receipt.transaction_id)
       ? receipt.live_acceptance_results?.pass===false&&receipt.live_acceptance_results.technical_pass===true&&
         receipt.live_acceptance_results.product_pass===false
       : receipt.live_acceptance_results?.pass===true),'KRM_TERMINAL_IDENTITY_INVALID');
@@ -1297,6 +1297,10 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
   if(a.transaction_id===G106_TECHNICAL_CLOSURE.transaction_id){
     assertRuntime(receipt.runtime);
     assertG106ClosureBinding(a,{transaction_id:receipt.transaction_id,owner_task_id:receipt.owner_task_id,lease_id:receipt.lease_id,fencing_generation:receipt.fencing_generation,bundle_sha256:receipt.bundle.sha256,release_digest:receipt.release_manifest_digest});
+  }
+  if(a.transaction_id===G105_TECHNICAL_CLOSURE.transaction_id){
+    assertRuntime(receipt.runtime);
+    assertG105ClosureBinding(a,{transaction_id:receipt.transaction_id,owner_task_id:receipt.owner_task_id,lease_id:receipt.lease_id,fencing_generation:receipt.fencing_generation,bundle_sha256:receipt.bundle.sha256,release_digest:receipt.release_manifest_digest});
   }
   if(accepted.user_visual)check(equal(receipt.live_acceptance_results,accepted),'KRM_TERMINAL_ACCEPTANCE_RESULT_CHANGED');
   if(currentBytes) assertFiles(root,[...bundle.native,...(job?.files||bundle.files),...(bundle.removed_files||[]),...(hub?.config||bundle.config||[])]);
@@ -1707,7 +1711,74 @@ function verifyG106TechnicalClosure(a,base,KRM){
       desktop:{presentation_pass:true},mobile:{presentation_pass:true},unresolved:expected},
     user_visual:{pass:false,observed:false,status:'NOT_OBSERVED'},health:{pass:true},authorization_id:d.authorization_id};
 }
+export const G105_TECHNICAL_CLOSURE=Object.freeze({
+  authorization_id:'PC_G105_TECHNICAL_CLOSURE_PREP_20261007',
+  transaction_id:'G105_DROP_ZENY_20261007',owner_task_id:'G105_DROP_ZENY_INTEGRATION_20261007',
+  lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:24,
+  bundle_sha256:'62476592D07FC81D95804CC9577F8A96B8DEB21CD85A189B9ECD7347900071C0',
+  release_digest:'5B9BA5862161C200DD302EF0CE54A9FCE912E7BDED5D0606D556AB08095F89E4',
+  release:{web_sha:'950a33d82db33016d8a7dfdcbd9f17223f67f589',native_sha:'e8345c4bb2c8347f4feb6b88bc86331943622e0a',asset_sha:'1c69bd18783f377eba0f5d215179d08c823cf96c'},
+  disposition:'G105_TECHNICAL_ONLY_DROP_CREDIT_PARTIAL'
+});
+export const G105_OPEN_ITEMS=G106_OPEN_ITEMS;
+export function assertG105ClosureBinding(a,live){
+  const d=G105_TECHNICAL_CLOSURE;
+  for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest','release','disposition'])
+    check(equal(a[key],d[key]),'KRM_G105_CLOSURE_BINDING:'+key);
+  check(equal(a.authorization,d),'KRM_G105_CLOSURE_AUTHORIZATION');
+  if(live)for(const key of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest'])
+    check(equal(live[key],d[key]),'KRM_G105_CLOSURE_LIVE_BINDING:'+key);
+}
+function verifyG105TechnicalClosure(a,base,KRM){
+  const d=G105_TECHNICAL_CLOSURE;assertG105ClosureBinding(a);
+  check(equal(identities(KRM),d.release),'KRM_G105_CLOSURE_SOURCE');
+  check(a.pass===false&&a.product_pass===false,'KRM_G105_PRODUCT_MUST_REMAIN_OPEN');
+  const p={};
+  check(equal(Object.keys(a.gates||{}).sort(),['browser','functional','health','user_visual']),'KRM_G105_GATE_SET');
+  for(const key of ['functional','browser','user_visual','health']){
+    const gate=a.gates[key];check(gate?.evidence?.path&&gate.evidence.sha256,'KRM_ACCEPTANCE_GATE_REQUIRED:'+key);
+    p[key]=verifyReference(base,gate.evidence);
+    for(const field of ['transaction_id','owner_task_id','lease_id','fencing_generation','bundle_sha256','release_digest','release'])
+      check(equal(p[key][field],d[field]),'KRM_G105_CLOSURE_EVIDENCE:'+key+':'+field);
+    check(gate.pass===p[key].pass,'KRM_G105_GATE_RESULT:'+key);
+  }
+  const functional=p.functional,expected=G105_OPEN_ITEMS.map(id=>({id,status:'OPEN'}));
+  check(functional.pass===false&&functional.status==='GAMEPLAY_OPEN'&&functional.product_pass===false&&
+    equal(functional.unresolved,expected),'KRM_G105_UNRESOLVED_REQUIRED');
+  const data=functional.observations?.data;
+  check(data&&sameHash(krmDigest(JSON.stringify(data)),functional.observations.sha256)&&
+    data.account_id===2000163&&data.char_id===150105&&data.zeny_before===9685&&data.zeny_first===9703&&
+    data.zeny_stopped===9882&&data.per_roll_receipt==='NOT_CAPTURED'&&data.ram_final_save==='UNPROVEN'&&
+    data.stop_confirmed===true&&equal(data.kill_cursors,[887,893,896,902]),'KRM_G105_OBSERVATION_SCOPE');
+  const human=p.user_visual;
+  check(human.pass===false&&human.observed===false&&human.status==='NOT_OBSERVED','KRM_G105_HUMAN_TRUTH_REQUIRED');
+  const browser=p.browser;
+  check(browser.pass===false&&browser.status==='PARTIAL'&&browser.scope==='G105_ZENY_READBACK_ONLY'&&
+    browser.full_player_e2e===false&&browser.mode==='TEST_PLAYER_REAL_APP'&&browser.account_id===2000163&&
+    browser.character_id===150105&&equal(browser.unresolved,expected),
+    'KRM_G105_BROWSER_TRUTH_REQUIRED');
+  check(browser.observations?.data&&sameHash(krmDigest(JSON.stringify(browser.observations.data)),browser.observations.sha256)&&
+    browser.observations.data.mode==='TEST_PLAYER_REAL_APP'&&browser.observations.data.account_id===2000163&&
+    browser.observations.data.char_id===150105&&browser.observations.data.zeny===9882,'KRM_G105_BROWSER_FACTS_REQUIRED');
+  for(const [viewport,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
+    const v=browser[viewport],ref=v?.screenshot;
+    check(v?.presentation_pass===true&&v.width===width&&v.height===height&&ref?.path&&
+      sameHash(hash(at(path.dirname(at(base,a.gates.browser.evidence.path)),ref.path)),ref.sha256),
+      'KRM_G105_BROWSER_SCREENSHOT_REQUIRED');
+  }
+  const health=p.health;
+  check(health.pass===true&&health.record?.exitCode===0&&health.record.stderr===''&&
+    JSON.parse(health.record.stdout).result==='HEALTH_PASS'&&health.phase==='health',
+    'KRM_G105_HEALTH_REQUIRED');
+  return {pass:false,technical_pass:true,product_pass:false,disposition:d.disposition,
+    functional:{pass:false,status:'GAMEPLAY_OPEN',unresolved:expected},
+    browser:{pass:false,status:'PARTIAL',scope:browser.scope,full_player_e2e:false,
+      desktop:{presentation_pass:true},mobile:{presentation_pass:true},unresolved:expected},
+    user_visual:{pass:false,observed:false,status:'NOT_OBSERVED'},health:{pass:true},authorization_id:d.authorization_id};
+}
 export function verifyAcceptanceGates(a,base,KRM){
+  if(a.transaction_id===G105_TECHNICAL_CLOSURE.transaction_id||a.disposition===G105_TECHNICAL_CLOSURE.disposition)
+    return verifyG105TechnicalClosure(a,base,KRM);
   if(a.transaction_id===G106_TECHNICAL_CLOSURE.transaction_id||a.disposition===G106_TECHNICAL_CLOSURE.disposition)
     return verifyG106TechnicalClosure(a,base,KRM);
   if(a.transaction_id===G112_TECHNICAL_CLOSURE.transaction_id||a.disposition===G112_TECHNICAL_CLOSURE.disposition)
