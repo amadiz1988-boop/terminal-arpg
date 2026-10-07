@@ -339,6 +339,38 @@
         "executor_sha": "70b946e2d8bebc48c491a498b9bf2d3a852b6980",
         "fingerprint": "F8CE53BFE7C900B608A2054C6BEB4E3578CD8EE636D7809C2B6B842C6E2D3B20"
       }
+    },
+    "G111B_WORLD_MAP_FOLLOWUP_20261007_3316c7e3": {
+      "status": "ACTIVE",
+      "owner_task_id": "G8L-111",
+      "manifest_digest": "2BA74EED5D46E64D6177EDA82649FF291C62A8B97E7A669D3B7D9C66A305A699",
+      "product_version": "G111B_WORLD_MAP_FOLLOWUP_20261007_3316c7e3",
+      "executor_sha": "cc7f6f66b9e95b1e9ed1e8505b650e50c0bd5888",
+      "executor_fingerprint": "9FE479A007283BBC5454FC6446FB8762898F47C2A8FF17CE33987C6C71D25618",
+      "bundle_sha256": "A6A9CA06833050AE69AED8FD916657409E4908BED3AAF47ABDAD3728437488D9",
+      "release_sha256": "8227AF5F527883A341BFA8774E5631FCFA9E284B6D7F1BDCC4FA49C2B6B1B2C6",
+      "mutation_scope": [
+        "WEB"
+      ],
+      "sources": {
+        "web": {
+          "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+          "ref": "refs/heads/codex/g111b-world-map-followup",
+          "sha": "3316c7e3a8008951dde24f7b269cc5d3c62c3f23"
+        },
+        "native": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+          "ref": "refs/heads/codex/g108-native-offline-harness-closure-20261005",
+          "sha": "bfd4c1a161617e0f55f099e354928cd945bfd74a"
+        },
+        "assets": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-assets.git",
+          "ref": "refs/heads/codex/g111-rainbow-world-map-assets-20261007",
+          "sha": "0c85ee3543c89a894aced7578d2d120d7bf33510"
+        }
+      },
+      "predecessor": "G111_RAINBOW_WORLD_MAP_20261007_b0a7938",
+      "workline_id": "G8L-111"
     }
   },
   "workline": "G8L-96",
