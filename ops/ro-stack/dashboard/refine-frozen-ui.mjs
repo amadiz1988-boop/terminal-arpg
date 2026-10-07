@@ -141,9 +141,11 @@ export function refineSurface(controller){
 export function mountRefine(){
   let scene;
   const controller=new RefineController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
-  registerServiceEntry('REFINE', {close:closeSurface, mount:({host,snapshot,isCurrent})=>{
+  registerServiceEntry('REFINE', {preview:true,close:closeSurface, mount:({host,snapshot,isCurrent,pending=false})=>{
     if(!isCurrent())return;
     controller.snapshot=snapshot;scene=refineSurface(controller);openSurface(scene,host);
-    void controller.resume().catch(e=>controller.emit('UNCERTAIN',e.message));
+    const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
+      void controller.resume().catch(e=>controller.emit('UNCERTAIN',e.message));};
+    if(pending)return activate;activate(snapshot);
   }});
 }

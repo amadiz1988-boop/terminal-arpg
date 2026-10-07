@@ -46,6 +46,17 @@ function paint(state, detail) {
   view.panel.dataset.serviceState = state;
   view.retry.hidden = !['ERROR','CLOSED'].includes(state);
   view.retry.textContent = state === 'CLOSED' ? '重新開啟' : '重試';
+  if(state === 'LOCAL_PENDING' && view.preview){
+    view.host.inert=true;view.host.setAttribute('aria-busy','true');
+    view.status.textContent='正在更新服務資料';view.transition.hidden=true;
+    view.previewMount ??= Promise.resolve().then(()=>view.mount({host:view.host,snapshot:null,pending:true,
+      isCurrent:()=>active===view&&view.panel.classList.contains('active')})).catch(error=>{
+        if(active===view)paint('ERROR',error.message);throw error;
+      });
+    void view.previewMount.catch(()=>{});
+    return;
+  }
+  if(state==='TRANSITION')view.transition.hidden=false;
   view.status.textContent = state === 'ERROR' ? '服務尚未就緒，請重試核對。' :
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR') {
@@ -54,16 +65,19 @@ function paint(state, detail) {
     if(detail==='SERVICE_PREVIOUS_ENTRY_PENDING')view.status.textContent='前一次服務仍在核對，請返回該服務重試。';
   }
   if (state === 'CLOSED') {
+    view.previewMount=null;
     view.status.textContent='服務視窗已關閉，角色保留在目前位置。';
     view.transition.hidden=false;
     delete view.panel.dataset.serviceError;
   }
   if (state !== 'READY') return;
   view.status.textContent = '服務已就緒';
-  // The original frozen surface is constructed only after both gates pass.
-  Promise.resolve().then(() => view.mount({host:view.host, snapshot:detail.snapshot,
-    isCurrent:() => active === view && view.panel.classList.contains('active')})).then(() => {
-    if (active === view) view.transition.hidden = true;
+  // The original frozen surface becomes interactive only after both gates pass.
+  Promise.resolve().then(async() => {
+    if(view.previewMount){const activate=await view.previewMount;if(active!==view)return;await activate(detail.snapshot);}
+    else await view.mount({host:view.host,snapshot:detail.snapshot,isCurrent:()=>active===view&&view.panel.classList.contains('active')});
+  }).then(() => {
+    if (active === view) {view.transition.hidden=true;view.host.inert=false;view.host.setAttribute('aria-busy','false');}
   }).catch(error => {if(active === view)paint('ERROR',error.message);});
 }
 function leave({remember = false} = {}) {

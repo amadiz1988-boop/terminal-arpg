@@ -15,7 +15,7 @@ const repo=path.resolve(import.meta.dirname,'..'), dash=path.join(repo,'ops/ro-s
 const output=path.resolve(process.env.G106_EVIDENCE_ROOT||'');
 const scope=process.env.G106_BROWSER_SCOPE||'all';
 assert.ok(process.env.G106_EVIDENCE_ROOT && !/ghost-island-production/i.test(output));
-const sources=JSON.parse(fs.readFileSync(path.join(output,'asset-source-map.json'))), assets=new Map(sources.map(e=>[e.url,e.source]));
+const sources=JSON.parse(fs.readFileSync(process.env.G106_ASSET_SOURCE_MAP||path.join(output,'asset-source-map.json'))), assets=new Map(sources.map(e=>[e.url,e.source]));
 const index=fs.readFileSync(path.join(dash,'index.html'),'utf8');
 const fixture=createFixture({realPage:{index,registry:fs.readFileSync(path.join(dash,'world-tree/registry.generated.mjs'),'utf8')},
   publicRoot:process.env.RO_CLIENT_PUBLIC});
@@ -46,9 +46,26 @@ window.openComponent=async kind=>{window.componentScene?.dispose?.();closeSurfac
  const scene=kind==='merchant'?merchantSurface(controller):kind==='refine'?refineSurface(controller):kafraSurface(controller,manifest);
  window.componentScene=scene;openSurface(scene,document.querySelector('#component'));};
 window.componentReady=true;</script>`;
+const switchPage=component.replace('<div id="component" class="service-entry-host"></div>',
+ `<nav>${['merchant','kafra','refine','card_synthesis','job_change'].map(k=>`<button data-tab="${k}">${k}</button>`).join('')}</nav><section id="hunt" class="panel active"></section>${['merchant','kafra','refine','card_synthesis','job_change'].map(k=>`<section id="${k}" class="panel"></section>`).join('')}`)
+ .replace('window.componentReady=true;',`window.getServiceEntryIdentity=()=>9;
+ for(const button of document.querySelectorAll('[data-tab]'))button.addEventListener('click',()=>{if(window.ServiceEntryContext.navigate(button.dataset.tab)===false)return;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.getElementById(button.dataset.tab).classList.add('active');});
+ (await import('/merchant-frozen-ui.mjs')).mountMerchant();(await import('/refine-frozen-ui.mjs')).mountRefine();(await import('/kafra-surface.mjs')).mountKafra();
+ await import('/card-synthesis-ui.mjs');await import('/job-change-ui.mjs');window.componentReady=true;`);
+let releaseEntry=null;
 fixture.server.on('request',async(req,res)=>{try{
   const url=new URL(req.url,'http://localhost'),p=url.pathname;
   if(p==='/component'){res.writeHead(200,{'content-type':'text/html;charset=utf-8'});return res.end(component);}
+  if(scope==='switch'&&p==='/switch'){res.writeHead(200,{'content-type':'text/html;charset=utf-8'});return res.end(switchPage);}
+  if(scope==='switch'&&p.startsWith('/api/ro/agents/9/ownership/commands/')&&releaseEntry)await releaseEntry.promise;
+  if(scope==='switch'&&['/api/merchant','/api/refine','/api/kafra'].includes(p)){
+    const kind=p.slice(5),s=kind==='merchant'?structuredClone(merchant):kind==='refine'?refineSnapshot(refineInput()):kafraSnapshot();
+    Object.assign(s,{charId:9,revision:fixture.state.rev,map:'g8l_hub',consistent:true,available:true});
+    if(kind==='refine')s.services=[{...s.services?.[0],npcName:'G8L_HubRefine',targetMap:'g8l_hub'}];
+    if(kind==='kafra'){s.service={...s.service,npc:'#G8L_HubStorage',map:'g8l_hub'};
+      s.inventory=Array.from({length:30},(_,i)=>({...s.inventory[i%s.inventory.length],inventoryIndex:i}));}
+    res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify(s));
+  }
   if(p.startsWith('/fixture/snapshot/')){res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify(p.endsWith('merchant')?merchant:p.endsWith('refine')?refineSnapshot(refineInput()):kafraSnapshot()));}
   if(p==='/api/preferences'){if(req.method==='POST'){let b='';for await(const c of req)b+=c;Object.assign(preferences,JSON.parse(b));}res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify({preferences}));}
   if(p==='/api/ro-assets'){res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify(getRoAssetPublicSnapshot()));}
@@ -70,6 +87,52 @@ try{
   page.on('pageerror',e=>errors.push({width:viewport.width,message:e.message}));
   await page.route('**/*',route=>{const u=new URL(route.request().url());return u.hostname==='127.0.0.1'||['data:','blob:'].includes(u.protocol)?route.continue():route.abort();});
   fixture.state.job={classId:0,baseLevel:10,jobLevel:10,skillPoint:0};
+  if(scope==='switch'){
+    await page.goto(origin+'/switch');await page.waitForFunction(()=>window.componentReady);
+    for(const kind of ['merchant','kafra','refine','card_synthesis','job_change','merchant']){
+      let release;releaseEntry={promise:new Promise(r=>{release=r;}),release:()=>release()};
+      await page.evaluate(kind=>{
+        const panel=document.getElementById(kind);window.switchTiming=null;
+        document.querySelector(`[data-tab="${kind}"]`).addEventListener('click',()=>{
+          const started=performance.now(),observer=new MutationObserver(()=>{
+            if(panel.querySelector('.town-service-scene')){window.switchTiming=performance.now()-started;observer.disconnect();}
+          });observer.observe(panel,{childList:true,subtree:true});
+        },{capture:true,once:true});
+      },kind);
+      await page.locator(`[data-tab="${kind}"]`).click();
+      const host=page.locator(`#${kind} .service-entry-host`);await host.locator('.town-service-scene').waitFor();
+      const visibleMs=await page.evaluate(()=>window.switchTiming);
+      assert.equal(await host.evaluate(e=>e.inert),true);assert.equal(await page.locator(`#${kind} .service-entry-transition`).evaluate(e=>e.hidden),true);
+      assert.notEqual(await page.locator('#'+kind).getAttribute('data-service-state'),'READY');
+      releaseEntry=null;release();await page.waitForFunction(k=>document.querySelector('#'+k)?.dataset.serviceState==='READY'&&!document.querySelector('#'+k+' .service-entry-host').inert,kind);
+      step('same-Hub '+kind+' visible before withheld server confirmation, inert until verified',{width:viewport.width,visibleMs,scope:'ISOLATED_TRANSPORT_NOT_LIVE_LATENCY'});
+      if(kind==='kafra'){
+        const storage=host.locator('.town-service-storage-list'),rows=storage.locator('.town-service-storage-row');
+        if(viewport.width===390){
+          assert.equal(await storage.evaluate(e=>getComputedStyle(e).display),'grid');
+          const first=await rows.nth(0).boundingBox(),second=await rows.nth(1).boundingBox();
+          assert.equal(first.width,44);assert.equal(first.height,44);assert.equal(first.y,second.y);assert.ok(second.x>first.x);
+          await rows.first().click();await host.locator('.town-service-quantity').waitFor();
+          await host.locator('.town-service-quantity').getByRole('button',{name:'取消',exact:true}).click();
+          step('phone storage uses icon/quantity grid and opens withdrawal quantity dialog',{width:viewport.width});
+        }else assert.notEqual(await storage.evaluate(e=>getComputedStyle(e).display),'grid');
+        const bag=host.locator('.town-service-bag-window'),grip=bag.getByRole('separator');await grip.scrollIntoViewIfNeeded();
+        const grid=bag.locator('.town-service-bag-grid'),size=await grid.evaluate(e=>({height:e.clientHeight,row:44,gap:parseFloat(getComputedStyle(e).rowGap),padding:parseFloat(getComputedStyle(e).paddingTop)+parseFloat(getComputedStyle(e).paddingBottom)}));
+        assert.equal(Math.floor((size.height-size.padding+size.gap)/(44+size.gap)),3);
+        const before=await bag.boundingBox(),handle=await grip.boundingBox(),x=handle.x+40,y=handle.y+5;
+        if(viewport.width===390){const cdp=await context.newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-100}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+        else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y-100,{steps:5});await page.mouse.up();}
+        const after=await bag.boundingBox();assert.ok(after.height>=before.height+95);assert.ok(Math.abs(before.y+before.height-after.y-after.height)<2);
+        await page.screenshot({path:path.join(output,`${viewport.width}-kafra-raised.png`)});
+        await grip.focus();await grip.press('Home');assert.ok(Math.abs((await bag.boundingBox()).height-before.height)<2);
+        await grip.press('ArrowDown');assert.ok(Math.abs((await bag.boundingBox()).height-before.height)<2);
+        await grip.press('End');const max=await bag.boundingBox(),scene=await host.locator('.kafra-scene').boundingBox();assert.ok(max.y>=scene.y+7);
+        await grip.press('Home');await page.screenshot({path:path.join(output,`${viewport.width}-kafra-three-rows.png`)});
+        step('Kafra default three rows, '+(viewport.width===390?'touch':'mouse')+' upward-only resize, fixed bottom, min/max and keyboard',{width:viewport.width,before,after,size});
+      }
+    }
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
   if(scope==='all'||scope==='job'){
   await page.goto(origin);await page.locator('#selectEnter').click();await page.waitForFunction(()=>window.getServiceEntryIdentity?.()===9);
   await page.locator('#game > nav.tabs > [data-tab="quests"]').click();await page.locator('.world-tree-portal [data-tab="job_change"]').click();
@@ -143,4 +206,4 @@ try{
  }
  assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',checks:checks.length}));
 }catch(error){errors.push({message:error.stack});await currentPage?.screenshot({path:path.join(output,'browser-failure.png')}).catch(()=>{});process.exitCode=1;console.error(error.stack);}
-finally{if(card)card.kill();await browser?.close();await new Promise(r=>fixture.server.close(r));fs.writeFileSync(path.join(output,`browser-${scope}-results.json`),JSON.stringify({result:errors.length?'FAIL':'PASS',scope:'ISOLATED_ONLY',checks,http,errors},null,2)+'\n');}
+finally{releaseEntry?.release();if(card)card.kill();await browser?.close();await new Promise(r=>fixture.server.close(r));fs.writeFileSync(path.join(output,`browser-${scope}-results.json`),JSON.stringify({result:errors.length?'FAIL':'PASS',scope:'ISOLATED_ONLY',checks,http,errors},null,2)+'\n');}

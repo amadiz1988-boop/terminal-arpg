@@ -139,3 +139,24 @@ test('300 alternating service clicks and navigation attempts preserve one comman
   film.dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
   for(const kind of ['merchant','refine','kafra'])assert.equal(f.tabs[kind].disabled,false);
 });
+
+test('local preview shows before confirmation, stays inert, activates once and cannot reuse a closed scene',async()=>{
+  const f=setup();let update, mounts=0,activations=0;
+  class PendingSession{
+    constructor(options){update=options.update;this.busy=false;}
+    enter(){this.busy=true;update('LOCAL_PENDING');}
+    leave(){this.busy=false;}detach(){this.busy=false;}
+  }
+  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document:f.document,window:f.window,
+    sessionStorage:f.storage,ServiceEntrySession:PendingSession,createServiceMedia,queueMicrotask,Number,Promise,Map,Error,Object,setTimeout,clearTimeout,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
+  // Use only the second lifecycle's buttons in this fixture.
+  register('REFINE',{preview:true,mount:({host,pending})=>{assert.equal(pending,true);mounts++;host.append(new Element('scene'));return snapshot=>{assert.equal(snapshot.confirmed,true);activations++;};}});
+  f.tabs.refine.click();await tick();const host=f.panels.refine.querySelector('.service-entry-host');
+  assert.equal(mounts,1);assert.equal(activations,0);assert.equal(host.inert,true);
+  assert.equal(f.panels.refine.querySelector('.service-entry-transition').hidden,true);
+  update('WAITING_ARRIVAL');assert.equal(host.inert,true);assert.equal(activations,0);
+  update('READY',{snapshot:{confirmed:true}});await tick();assert.equal(activations,1);assert.equal(mounts,1);assert.equal(host.inert,false);
+  update('CLOSED');update('LOCAL_PENDING');await tick();assert.equal(mounts,2);assert.equal(host.inert,true);
+  update('ERROR','rejected');assert.equal(host.inert,true);assert.equal(activations,1);
+  assert.equal(f.panels.refine.querySelector('.service-entry-transition').hidden,false);
+});

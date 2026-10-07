@@ -1148,3 +1148,10 @@ Native successor 准入受既有首次 promotion scope 限制，正式發布仍�
 27/27 最近 source tests、44 synthetic cases、實際 app 的桌機／手機合成 HTTP Browser 通過。
 Production、TEST_PLAYER、素材發布准入及最終目視尚未完成；G108 保留發布 ownership。
 詳細來源、證據、發布增量及限制：[G111 整合報告](project-control/g111-rainbow-integration.md)。
+## 2026-10-08 世界樹服務切換與手機倉庫候選
+
+使用者要求：已在世界樹時立即呈現服務畫面；倉庫道具欄預設三排、可抓上緣往上拉高；手機倉庫物品改為相同圖示與數量格狀排列。基於已部署 Web `0b5eedd68fc673effeadc2b19625efa951040c0c`，沿用既有 G106 Web root；共用 deployment tooling root 與 Native 未修改。
+
+五個既有服務（商人、倉庫、精煉、卡片合成、轉職）先掛載只供觀看的原介面，操作區使用 inert 鎖定，原服務 receipt 與 readback 驗證完成後才啟用。LOCAL 是呈現提示，跨地圖傳送與伺服器權限不變。倉庫道具欄最低 220px，底邊固定，滑鼠／觸控上緣拖曳與鍵盤高度調整限制在服務畫面內；手機倉庫採 44px 圖示格，保留分類、物品名稱與數量視窗，桌面清單不變。
+
+驗證：13 項 service-entry lifecycle 與 11 項直接 receipt/restore 測試 PASS；既有登記 Browser harness 的 switch scope 16 項 PASS，涵蓋桌面／手機五服務、刻意扣住回覆時的先顯示與鎖定、三排、觸控／滑鼠拉高、固定底邊、min/max、手機領出數量視窗。資料與身分為隔離 fixture，無 Production 操作或交易 PASS 宣稱。證據：`C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/browser-switch-results.json`。正式部署及真實玩家驗收尚未執行。
