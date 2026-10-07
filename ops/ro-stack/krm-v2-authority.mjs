@@ -106,14 +106,30 @@ export const G112_CLOSURE_PATHS=Object.freeze([
   'ops/ro-stack/krm-v2-authority.mjs','ops/ro-stack/krm-release-bundle.mjs',
   'ops/ro-stack/tests/test-krm-g112-closure.mjs'
 ]);
+export const G106_CLOSURE_CONTINUATION=Object.freeze({
+  transaction_id:'G106_PRESENTATION_20261007',owner:'G106_PRESENTATION_INTEGRATION_20261007',
+  producer:'d59bdf8cc79b34bf6cba112eeb1383163c1aefba',
+  producer_fingerprint:'AA2E9002333B65B134D942B2C0075027BB805AA4DB293BA69E3D7AFE3568D16B',
+  bundle_sha256:'3C7F008A9C98B15EB2B6E6DF688194DEE7A7AF072D7D0B530D17DEC625331209',
+  release_digest:'62A92ECCC34C4BBBC8477A8BFAC9D148F817011B64E32C7CC2BF60812AB70CD8',
+  release_sha256:'C251740EB44B6B7CA6EAC70796D208041BC57E6B3C8F0D08BB560C19F9E5564D',
+  handoff_sha256:'6F5F767D8A5D3D74045EE3C906DEAC38FB21ED177352D6110B814742A6EA65B7'
+});
+export const G106_CLOSURE_PATHS=Object.freeze([
+  'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-executor.mjs',
+  'ops/ro-stack/krm-v2-authority.mjs','ops/ro-stack/krm-release-bundle.mjs',
+  'ops/ro-stack/tests/test-krm-g106-closure.mjs',
+  'docs/CURRENT_STATUS.md','docs/debugging/g106-release-consumer-registry.json'
+]);
 export function assertG111BClosureAction(identity,action){
-  requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
+  requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
 }
 export function validateG111AssetsContinuationAuthority(d,authority,facts) {
+  const g106=d.release_id===G106_CLOSURE_CONTINUATION.transaction_id;
   const g112=d.release_id===G112_CLOSURE_CONTINUATION.transaction_id;
   const closure=g112||d.release_id===G111B_CLOSURE_CONTINUATION.transaction_id;
-  const p=g112?G112_CLOSURE_CONTINUATION:closure?G111B_CLOSURE_CONTINUATION:G111_ASSETS_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
-  requireFact(a?.schema_version===(g112?'g112-technical-closure-continuation-v1':closure?'g111b-technical-closure-continuation-v1':'g111-assets-executor-continuation-v1')&&same(a.original,p)&&
+  const p=g106?G106_CLOSURE_CONTINUATION:g112?G112_CLOSURE_CONTINUATION:closure?G111B_CLOSURE_CONTINUATION:G111_ASSETS_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
+  requireFact(a?.schema_version===(g106?'g106-technical-closure-continuation-v1':g112?'g112-technical-closure-continuation-v1':closure?'g111b-technical-closure-continuation-v1':'g111-assets-executor-continuation-v1')&&same(a.original,p)&&
     d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
     d.cutover.executor_exact_sha===p.producer&&d.cutover.bundle_sha256===p.bundle_sha256&&
     d.executor.sha256===p.producer_fingerprint,'G111_CONTINUATION_ORIGINAL');
@@ -125,10 +141,11 @@ export function validateG111AssetsContinuationAuthority(d,authority,facts) {
 }
 // Bundle-open counterpart: only the declared paths may differ from the producer.
 export function verifyG111AssetsContinuationTooling({bundle,bundleHash,root,toolingRoot,executorFiles,hashFile}) {
+  const g106=sameHash(bundleHash,G106_CLOSURE_CONTINUATION.bundle_sha256);
   const g112=sameHash(bundleHash,G112_CLOSURE_CONTINUATION.bundle_sha256);
   const closure=g112||sameHash(bundleHash,G111B_CLOSURE_CONTINUATION.bundle_sha256);
-  const p=g112?G112_CLOSURE_CONTINUATION:closure?G111B_CLOSURE_CONTINUATION:G111_ASSETS_CONTINUATION,
-    paths=g112?G112_CLOSURE_PATHS:closure?G111B_CLOSURE_PATHS:G111_ASSETS_CONTINUATION_PATHS,
+  const p=g106?G106_CLOSURE_CONTINUATION:g112?G112_CLOSURE_CONTINUATION:closure?G111B_CLOSURE_CONTINUATION:G111_ASSETS_CONTINUATION,
+    paths=g106?G106_CLOSURE_PATHS:g112?G112_CLOSURE_PATHS:closure?G111B_CLOSURE_PATHS:G111_ASSETS_CONTINUATION_PATHS,
     dir=path.join(root,'.local/ro-stack/krm-transactions',p.transaction_id);
   requireFact(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&
     bundle.owner_task_id===p.owner,'G111_CONTINUATION_BUNDLE');
@@ -136,7 +153,7 @@ export function verifyG111AssetsContinuationTooling({bundle,bundleHash,root,tool
   requireFact(bytesHash(bytes)===p.release_sha256&&
     bytesHash(fs.readFileSync(path.join(dir,'handoff.intent.json')))===p.handoff_sha256,'G111_CONTINUATION_HANDOFF');
   const identity=canonicalLiveAuthority(JSON.parse(bytes));
-  requireFact(g112?identity.g112_technical_closure:closure?identity.g111b_technical_closure:identity.g111_assets_continuation,'G111_CONTINUATION_AUTHORITY_REQUIRED');
+  requireFact(g106?identity.g106_technical_closure:g112?identity.g112_technical_closure:closure?identity.g111b_technical_closure:identity.g111_assets_continuation,'G111_CONTINUATION_AUTHORITY_REQUIRED');
   const changed=git('diff','--name-only',p.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
   requireFact(path.resolve(toolingRoot)===path.resolve(TOOL_ROOT)&&
     same(changed,[...paths].sort()),'G111_CONTINUATION_SOURCE_SCOPE');
@@ -194,7 +211,7 @@ export function validateToolingAuthority(d,authority,facts){
   const service=d.release_id===G108_SERVICE_ROLLBACK.transaction_id&&
     authority.release_admissions?.[d.release_id]?.rollback_continuation!==undefined?
     validateG108ServiceRollbackAuthority(d,authority,facts):null;
-  const g111=[G111_ASSETS_CONTINUATION.transaction_id,G111B_CLOSURE_CONTINUATION.transaction_id,G112_CLOSURE_CONTINUATION.transaction_id].includes(d.release_id)&&
+  const g111=[G111_ASSETS_CONTINUATION.transaction_id,G111B_CLOSURE_CONTINUATION.transaction_id,G112_CLOSURE_CONTINUATION.transaction_id,G106_CLOSURE_CONTINUATION.transaction_id].includes(d.release_id)&&
     authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
     validateG111AssetsContinuationAuthority(d,authority,facts):null;
   if(!g108&&!service&&!g111){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
@@ -221,7 +238,7 @@ export function validateToolingAuthority(d,authority,facts){
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
     ...(service?{service_rollback_continuation:service}: {}),...(g111?{
-      [d.release_id===G112_CLOSURE_CONTINUATION.transaction_id?'g112_technical_closure':d.release_id===G111B_CLOSURE_CONTINUATION.transaction_id?'g111b_technical_closure':'g111_assets_continuation']:g111}: {})};
+      [d.release_id===G106_CLOSURE_CONTINUATION.transaction_id?'g106_technical_closure':d.release_id===G112_CLOSURE_CONTINUATION.transaction_id?'g112_technical_closure':d.release_id===G111B_CLOSURE_CONTINUATION.transaction_id?'g111b_technical_closure':'g111_assets_continuation']:g111}: {})};
 }
 function gitBytes(...args){
   const r=spawnSync('git',args,{cwd:TOOL_ROOT,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});

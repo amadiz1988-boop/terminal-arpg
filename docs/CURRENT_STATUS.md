@@ -1,3 +1,9 @@
+## 2026-10-07 G106 technical closure candidate
+
+PC_G106_TECHNICAL_CLOSURE_PREP_20261007 授權的來源候選，固定 G106_PRESENTATION_20261007、bundle 3C7F、release 62A92E、原 owner、lease 與 fence23。沿用既有驗收、bundle reader 與 executor continuation；候選只允許 health/acceptance/finalize，保留原 d59 producer 與 sealed bytes。真實 health、桌面/手機截圖及 evidence hash 必填；technical_pass 可為 true，整體 pass/product_pass、functional/browser/user_visual 均維持 false，Browser 狀態為 PARTIAL。轉職、卡片交易/loading/15秒結果動畫、acoustic gain、human 與所有 G112 缺口維持 OPEN。
+
+新增直接測試涵蓋 identity/fence/evidence/screenshot/health 錯誤、冒充完整 PASS、保留未驗項目與 closure-only action guard。此段為候選規格，測試實際結果與 clean SHA/指紋見集中交付證據。尚未發布候選、更新正式 authority 或執行此候選的 acceptance/finalize；Production 仍為已 apply、健康檢查通過、lease ACTIVE/drift OPEN。既有產品程式與 Native 均未由此候選變更。
+
 ## 2026-10-06 G104 accepted-baseline closure source candidate
 
 - Priority corrected to the measured dominant cost: G108 117,959 historical refs; one successful full verify 1,264,057 ms. The separate 350,890 ms candidate ended in JSON parsing failure and is not a speedup measurement. G108's operation summary reports roughly 57–74 minutes before handoff; per-phase attribution remains incomplete.
