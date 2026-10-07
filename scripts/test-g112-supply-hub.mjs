@@ -69,3 +69,76 @@ assert.deepEqual(plain(rules.deathSupplyServicePlan.shopServiceRoute), buildTerm
 assert.equal(rules.deathSupplyServicePlan.shopNpcName, SUPPLY_TOWN_SERVICES.prontera.npc);
 assert.doesNotMatch(body, /SUPPLY_HOME_REQUIRED/);
 console.log(`G112_SUPPLY_HUB_PASS scenarios=${checks + 1}`);
+
+// Actual idle-policy admission and world-map coordinator, with bounded Native
+// command/readback doubles. These do not establish a live purchase or return.
+const admissionStart = source.indexOf('async function ensureIdleFarmSupplyPolicy(');
+const admissionEnd = source.indexOf('async function queueServerAgentRelocation(', admissionStart);
+assert.ok(admissionStart > 0 && admissionEnd > admissionStart);
+const admissionBody = source.slice(admissionStart, admissionEnd);
+const initial = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE',
+  revision: 664, liveStatus: { fresh: true, revision: 664, map: 'g8l_hub' } };
+const farmAccount = { accountId: 2000102, characterId: 150069 };
+function admission({ stored = null, applied = true, receipt = 'CONFIRMED',
+  stale = 0, busy = false, ownershipRevision = 664, controller = initial } = {}) {
+  const calls = [], pending = new Map();
+  let reads = 0, sleeps = 0;
+  const hubApi = setup();
+  const api = runInNewContext(admissionBody + '\n({ ensureIdleFarmSupplyPolicy, queuePlayerWorldMapTeleport })', {
+    Map, Set, Number, Object, SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
+    nativeSupplyPolicyCommandEnabled: true,
+    farmOperations: { owns: () => true }, pendingRelocations: pending, relocationRequests: new Set(),
+    playerWorldMapProjection: { farmRows: new Map([['prt_fild10', {
+      kind: 'farm', farmSelectionAvailable: true, landing: { x: 23, y: 122 },
+    }]]), townRows: new Map([['prontera', { kind: 'town', townTeleportAvailable: true }]]) },
+    getOwnershipStatus: async () => ({ revision: ownershipRevision, targetRules: stored }),
+    configureSavedNativeSupplyPolicy: async () => { calls.push('configure_supply_policy');
+      return { applied, reason: 'SUPPLY_POLICY_REJECTED', command: { status: receipt, resultingRevision: 665 } }; },
+    readCharacterControllerStatus: async () => { reads++; return { ...controller,
+      controller: 'SERVER_AGENT', agentMode: busy ? 'AUTO_FARM' : 'PERSISTENT_IDLE', revision: 665,
+      liveStatus: { fresh: true, revision: reads <= stale ? 664 : 665, map: 'g8l_hub' } }; },
+    sleep: async () => { sleeps++; },
+    readFarmMapSupplyPreflight: async (_account, status) => {
+      calls.push(`preflight:${status.revision}`);
+      return { allowed: false, reason: 'SUPPLY_REQUIRED', supplyReason: 'SUPPLY_ITEM_LOW' };
+    },
+    writePersistedRelocation: async () => {},
+    nativeSupplyServicePlan: hubApi.nativeSupplyServicePlan,
+    buildCanonicalFarmRules: hubApi.buildCanonicalFarmRules,
+    loadNativeSupplyPolicy: async () => ({ enabled: true }),
+    queueOwnershipCommand: async (_account, _char, command, payload) => {
+      calls.push({ ...command, payload }); return { commandId: 'prepare-once' };
+    },
+    playerWorldMapAvailability: async () => ({ towns: [{ map: 'prontera', buttonState: 'AVAILABLE', cost: 100, cooldownSeconds: 60 }] }),
+    clearPersistedRelocation: async () => {},
+  });
+  return { ...api, calls, pending, reads: () => reads, sleeps: () => sleeps };
+}
+const missingPolicy = admission({ stale: 1 });
+const accepted = await missingPolicy.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10');
+assert.equal(accepted.reason, 'WORLD_MAP_SUPPLY_QUEUED');
+assert.equal(missingPolicy.calls[0], 'configure_supply_policy');
+assert.equal(missingPolicy.calls[1], 'preflight:665');
+assert.equal(missingPolicy.calls[2].action, 'prepare_farm_switch');
+assert.equal(missingPolicy.calls[2].expectedRevision, 665);
+assert.equal(missingPolicy.calls[2].payload.shopNpcName, 'G8L_HubMerchant');
+assert.equal(missingPolicy.calls[2].payload.farmRules.targetMap, 'prt_fild10');
+assert.equal(missingPolicy.pending.get(150069).stage, 'WAIT_PREPARED_FARM');
+assert.equal(missingPolicy.sleeps(), 1);
+await assert.rejects(missingPolicy.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10'), /farm_relocation_in_progress/);
+assert.equal(missingPolicy.calls.filter(call => call === 'configure_supply_policy').length, 1);
+const configured = admission({ stored: { supplyPolicy: { enabled: true } } });
+await configured.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10');
+assert.equal(configured.calls[0], 'preflight:664', 'confirmed Native policy is not overwritten');
+for (const options of [{ applied: false }, { receipt: 'QUEUED' }, { busy: true }, { ownershipRevision: 665 }, { stale: 10 }]) {
+  const denied = admission(options);
+  await assert.rejects(denied.queuePlayerWorldMapTeleport(farmAccount, initial, 'prt_fild10'));
+  assert.equal(denied.calls.some(call => typeof call === 'object'), false, 'denial cannot enqueue teleport/prepare');
+  assert.ok(denied.reads() <= 5 && denied.sleeps() <= 4);
+}
+const town = admission();
+await town.queuePlayerWorldMapTeleport(farmAccount, initial, 'prontera', 'town');
+assert.equal(town.calls.length, 1);
+assert.equal(town.calls[0].action, 'world_map_teleport', 'town travel does not configure supply');
+console.log('G112_IDLE_SUPPLY_ADMISSION_PASS scenarios=9 live=NOT_RUN');

@@ -3690,6 +3690,36 @@ async function queueArrivedFarmActivation(account, pending, revision) {
   }, activation.rules, activation);
 }
 
+async function ensureIdleFarmSupplyPolicy(account, controller) {
+  if (controller.agentMode !== 'PERSISTENT_IDLE') return controller;
+  const charId = Number(account.characterId);
+  const ownership = await getOwnershipStatus(account, charId);
+  if (Number(ownership.revision) !== Number(controller.revision))
+    throw new HttpError(409, 'revision_conflict');
+  if (Object.hasOwn(ownership.targetRules ?? {}, 'supplyPolicy')) return controller;
+  // An idle agent without target_rules exports no configured supply reason.
+  // Confirm the saved policy through the existing Native command before using
+  // that readback to authorize farm travel. Do not infer need from Web inventory.
+  const applied = await configureSavedNativeSupplyPolicy(account, { editable: true });
+  if (!applied.applied || applied.command?.status !== 'CONFIRMED')
+    throw new HttpError(503, applied.reason || 'SUPPLY_POLICY_UNAVAILABLE');
+  const confirmedRevision = Number(applied.command.resultingRevision);
+  if (applied.command.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
+    throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+    if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
+        fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
+      throw new HttpError(409, 'WORLD_MAP_BUSY');
+    if (Number(fresh.revision) !== confirmedRevision)
+      throw new HttpError(409, 'revision_conflict');
+    if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
+        fresh.liveStatus.map === controller.liveStatus.map) return fresh;
+    if (attempt < 4) await sleep(250);
+  }
+  throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+}
+
 async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   kind = 'farm', { recovering = false } = {}) {
   const charId = Number(account.characterId);
@@ -3768,6 +3798,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         cost: 0, cooldownSeconds: 0, command };
     }
     if (nativeSupplyPolicyCommandEnabled && kind === 'farm') {
+      controller = await ensureIdleFarmSupplyPolicy(account, controller);
       const preflight = await readFarmMapSupplyPreflight(account, controller);
       if (!preflight.allowed) {
         // prepare_farm_switch still requires an authored anchor. Keep this
