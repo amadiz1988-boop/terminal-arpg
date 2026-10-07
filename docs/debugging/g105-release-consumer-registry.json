@@ -110,6 +110,24 @@
       "gapIds": [
         "GAP-G105-REFINE-DATA-ONLY"
       ]
+    },
+    {
+      "id": "g105-materialized-source",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-materialized-source.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-materialized-source.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "strict-eol-byte-reproduction",
+        "independently-verified-private-assets",
+        "reject-staged-unbound-semantic-symlink-path-changes"
+      ],
+      "limits": "Source admission only; actual fixture input optional, full package admission separately required. No publication, seal or live grant.",
+      "gapIds": [
+        "GAP-G105-MATERIALIZED-SOURCE"
+      ]
     }
   ],
   "gaps": [
@@ -168,6 +186,20 @@
       "closedBy": [
         "g105-refine-data-only"
       ]
+    },
+    {
+      "id": "GAP-G105-MATERIALIZED-SOURCE",
+      "status": "CLOSED",
+      "owner": "G105_REFINE_DROP_RESTORE_20261008",
+      "capability": "Admit accepted EOL materialization and verified private assets while preserving exact Git identity",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing Web admission with strict source helpers and direct regression test",
+      "closedBy": [
+        "g105-materialized-source"
+      ],
+      "resolutionScope": "SOURCE_ADMISSION_ONLY; 15 direct tests PASS including retained38+1 input; full Web provenance/closure/preimage admission remains separately verified"
     }
   ]
 }

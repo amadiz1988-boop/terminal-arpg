@@ -7,7 +7,7 @@ import {boundedPath,digest,readJson} from './legacy-production-baseline.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
-import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
+import {verifyPostDebtEolProof,reproduceEolLayout,sourceBlob} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple,KRM_RETIRABLE_LOGIN_BACKGROUND} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest,verifyKrmAssetSources} from './krm-private-asset-gate.mjs';
 import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from './krm-web-only-admission.mjs';
@@ -156,6 +156,40 @@ export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPrei
   return {...counts,PRESTAGE_COMPLETE:true,PRESTAGE_FILE_COUNT:m.file_count,PRESTAGE_MISSING:0,PRESTAGE_HASH_MISMATCH:0,PRESTAGE_UNMANIFESTED_REQUIRED:0,ROLLBACK_COVERAGE_FILE_COUNT:m.file_count,ROLLBACK_UNCOVERED_PATH_COUNT:0};
 }
 
+// Called only after independent private-package/manifest admission. The release
+// manifest alone cannot authorize untracked files or semantic source changes.
+export function verifyKrmMaterializedSource(root,m,assetManifest){
+  const result=spawnSync('git',['status','--porcelain=v1','-z','--untracked-files=all'],
+    {cwd:root,windowsHide:true,maxBuffer:32*1024*1024});
+  fail(result.status===0 && !result.error,'KRM_MATERIALIZED_STATUS_FAILED');
+  const payload=new Map(m.files.map(r=>[r.path,r])),assets=new Map(assetManifest.assets.map(r=>[r.relative_path,r]));
+  const proof={eol_files:[],private_files:[]};
+  for(const status of result.stdout.toString('utf8').split('\0').filter(Boolean)){
+    const kind=status.slice(0,2),relative=status.slice(3);
+    fail(kind===' M'||kind==='??','KRM_MATERIALIZED_UNEXPECTED_STATUS');
+    const file=boundedPath(root,relative),row=payload.get(relative);
+    fail(row && fs.lstatSync(file).isFile(),'KRM_MATERIALIZED_UNBOUND_FILE');
+    const bytes=fs.readFileSync(file);
+    fail(bytes.length===row.size && hash(bytes)===row.sha256.toUpperCase(),'KRM_MATERIALIZED_PAYLOAD_CHANGED');
+    if(kind==='??'){
+      const asset=assets.get(relative);
+      fail(row.source_class==='PRIVATE_ASSET_RELEASE' && asset && asset.size===bytes.length &&
+        asset.sha256.toUpperCase()===hash(bytes),'KRM_MATERIALIZED_PRIVATE_PROVENANCE');
+      proof.private_files.push({path:relative,sha256:hash(bytes),size:bytes.length});
+    }else{
+      fail(row.source_class==='GIT_SOURCE','KRM_MATERIALIZED_TRACKED_CLASS');
+      fail(/^100(?:644|755) blob /.test(git(root,'ls-tree',m.web_git_sha,'--',relative)),
+        'KRM_MATERIALIZED_SOURCE_NOT_REGULAR');
+      const mode=git(root,'diff','--raw','--no-renames','--',relative).match(/^:(\d+) (\d+) /);
+      fail(!mode || mode[1]===mode[2],'KRM_MATERIALIZED_MODE_CHANGED');
+      const blob=sourceBlob(root,m.web_git_sha,relative),reproduced=reproduceEolLayout(blob.bytes,bytes);
+      fail(reproduced.output.equals(bytes),'KRM_MATERIALIZED_NOT_EOL_ONLY');
+      proof.eol_files.push({path:relative,git_blob_oid:blob.oid,sha256:hash(bytes),layout_sha256:reproduced.layoutDigest});
+    }
+  }
+  return proof;
+}
+
 export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true,contract=KRM}={}){
   const m=readManifest(file);validateHeader(m,policy,contract);
   const root=path.resolve(m.candidate_root),authority=isKrm(m,contract)?contract:readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
@@ -163,7 +197,7 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   fail(git(root,'rev-parse','HEAD')===m.web_git_sha,'CANDIDATE_NOT_EXACT_SHA');
   const eolProof=m.promotion_mode===POST_DEBT.mode && m.eol_materialization
     ? verifyPostDebtEolProof({root,production:productionRoot,manifest:m}) : null;
-  if(!eolProof)fail(!git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_NOT_CLEAN_EXACT_SHA');
+  if(!eolProof && !isKrm(m,contract))fail(!git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_NOT_CLEAN_EXACT_SHA');
   fail(git(root,'remote','get-url','origin')===authority.web.repository,'CANONICAL_REMOTE_MISMATCH');
   const postDebt=m.promotion_mode===POST_DEBT.mode;
   if(postDebt){
@@ -186,11 +220,12 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   fail(assetReleaseErrors(authority.assets,pkg,contract).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
   const assetManifest=isKrm(m,contract)?readKrmPayloadAssetManifest(m.private_asset_checkout_root,contract,{releaseManifest:m,productionRoot}):
     readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
+  const materializedSourceProof=isKrm(m,contract)?verifyKrmMaterializedSource(root,m,assetManifest):null;
   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
   if(isKrm(m,contract)&&m.removed_files.length){const retired=new Set(m.removed_files.map(r=>r.path));
     expected.paths=expected.paths.filter(p=>!retired.has(p));}
 
-  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages,contract}),assetPackage:pkg,manifest:m,eolProof};
+  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages,contract}),assetPackage:pkg,manifest:m,eolProof,materializedSourceProof};
 }
 export function verifyDeployed(m,root){
   validateHeader(m);
