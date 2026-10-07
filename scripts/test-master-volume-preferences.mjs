@@ -54,7 +54,7 @@ await check('existing rows receive additive default 100 without replacing other 
   delete rows.get(2).master_volume; cache.clear();
   assert.equal((await read(2)).masterVolume,100);
   assert.match(source,/master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100/);
-  assert.match(source,/ALTER TABLE web_preferences\s+ADD COLUMN IF NOT EXISTS master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100;/);
+  assert.match(migration,/^ALTER TABLE web_preferences WAIT 5\s+ADD COLUMN IF NOT EXISTS master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100, ALGORITHM=INSTANT, LOCK=NONE;$/);
 });
 await check('app reload uses account master volume and does not inherit previous account local volume', async () => {
   const match = app.match(/async function loadAccountAudio\(\) \{([\s\S]*?)\n\}\n/);
