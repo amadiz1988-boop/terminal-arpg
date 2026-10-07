@@ -147,7 +147,9 @@ document.addEventListener('pointerdown', (e) => { const p = $('#volumePop'); if 
 $('#minBtn').onclick = () => { $('#auction').hidden = true; $('#volumePop').hidden = true; const r = $('#restoreBtn'); r.textContent = '拍賣場' + (sin ? '・' + sin.name : ''); r.hidden = false; };
 $('#restoreBtn').onclick = () => { $('#restoreBtn').hidden = true; $('#auction').hidden = false; };
 $('#closeBtn').onclick = () => { $('#auction').hidden = true; $('#restoreBtn').hidden = true; $('#homePage').hidden = false; bgm.pause(); };
+$('#homeMailBtn').onclick = () => { const m = $('#homeMail'); m.hidden = !m.hidden; $('#homeMailBtn').setAttribute('aria-selected', String(!m.hidden)); if (!m.hidden) renderMail(m); };
 $('#reopenBtn').onclick = () => {
+  $('#homeMail').hidden = true; $('#homeMailBtn').setAttribute('aria-selected', 'false');
   $('#homePage').hidden = true; const tr = $('#travel'); tr.hidden = false;
   setTimeout(() => { tr.hidden = true; $('#auction').hidden = false; if (started) bgm.play().catch(() => {}); }, 1200);
 };
@@ -369,9 +371,10 @@ function cancelOrderSheet(o) {
 
 /* ---------- Mail ---------- */
 const unread = () => S.mails.filter((m) => !m.read).length;
+// One mailbox, two entries: the main menu and the auction window share the same data and badge.
 function mailBadge() {
-  const b = $('#mailBadge'), n = S.mails.length, u = unread();
-  b.hidden = u === 0; b.className = 'badge' + (n >= MAIL_CAP ? ' alert' : ''); b.textContent = n >= MAIL_CAP ? '!' : '';
+  const n = S.mails.length, u = unread();
+  for (const b of [$('#mailBadge'), $('#homeMailBadge')]) { b.hidden = u === 0; b.className = 'badge' + (n >= MAIL_CAP ? ' alert' : ''); b.textContent = n >= MAIL_CAP ? '!' : ''; }
 }
 function renderMail(p) {
   const n = S.mails.length, list = S.mails.slice().sort((a, b) => b.at - a.at);
@@ -419,6 +422,7 @@ function render() {
   mailBadge();
   const p = $('#panel');
   ({ market: renderMarket, sell: renderSell, orders: renderOrders, mail: renderMail })[S.tab](p);
+  if (!$('#homeMail').hidden) renderMail($('#homeMail'));
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; save(); render(); $('#panel').scrollTop = 0; }));
 if (params.get('tab')) S.tab = params.get('tab');
