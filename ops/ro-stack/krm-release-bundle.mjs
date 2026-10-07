@@ -1,6 +1,6 @@
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
 import fs from 'node:fs';
-import {SCOPED_PROFILE} from './krm-scoped-native-build.mjs';
+import {isScopedProfile} from './krm-scoped-native-build.mjs';
 import {webColumn,sqlSourceRoot} from './krm-web-column.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -219,7 +219,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
   const manifest=read(manifestPath),build=read(buildReceipt),baseline=read(at(productionRoot,STATE));
   const artifactRoot=build.artifact_root===undefined?nativeRoot:inspectExistingNativeBuild(build,nativeRoot,KRM).artifact_root;
-  const scoped=build.native_build?.profile===SCOPED_PROFILE;
+  const scoped=isScopedProfile(build.native_build?.profile);
   if(scoped)inspectExistingNativeBuild(build,nativeRoot,KRM);
   const beforeStateHash=hash(at(productionRoot,STATE));
   fs.mkdirSync(output,{recursive:false});

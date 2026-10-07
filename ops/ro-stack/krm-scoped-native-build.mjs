@@ -8,6 +8,18 @@ export const SCOPED_PROFILE='MOB_DROP_ZENY_SCOPED_BUILD_V1';
 export const DROP_DATA='db/re/mob_db.yml';
 export const DROP_RUNTIME=['src/map/mob.cpp','src/map/mob.hpp','src/map/mob_drop_zeny.hpp'];
 export const SCOPED_CONFIG=['conf/persistent_agent_commands.json','conf/card_synthesis_pools.json','conf/world_tree_job_change.json','npc/kafras/functions_kafras.txt',DROP_DATA];
+// HUNT_SETTINGS_V3: per-character hunt safety on top of the G105 baseline. The
+// G105 derived mob data is retained byte-for-byte; only the PA runtime and the
+// command contract change.
+export const HUNT_PROFILE='HUNT_SAFETY_SCOPED_BUILD_V1';
+export const HUNT_RUNTIME=['src/map/persistent_agent.cpp','src/map/persistent_agent_hunt_safety.hpp'];
+export const HUNT_CHANGED_CONFIG=['conf/persistent_agent_commands.json'];
+export const HUNT_SUITES=['HUNT_SAFETY','PA_COMMAND_CONTRACT','FARM_ENGAGEMENT','M1_SUPPLY_ALIGNMENT'];
+const HUNT_EVIDENCE=['baseline','build','build_log','hunt_safety','contract','farm_engagement','supply_alignment'];
+const HUNT_TESTS={hunt_safety:[/^HUNT_SAFETY_POLICY_PASS$/m,/^PASS source: /gm],contract:[/^PA_COMMAND_CONTRACT_PASS cases=(\d+)$/m,null],
+  farm_engagement:[/^FARM_ENGAGEMENT_POLICY_PASS$/m,/^PASS source: /gm],supply_alignment:[/^M1_SUPPLY_ALIGNMENT_PASS source_checks=(\d+) /m,null]};
+export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE];
+export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
 const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -22,7 +34,18 @@ const safe=p=>{
 const ref=r=>{need(r&&/^[a-f0-9]{64}$/i.test(r.sha256||''),'REFERENCE');safe(r.path);need(sha(r.path)===r.sha256.toLowerCase(),'REFERENCE_CHANGED');return r.path;};
 const sourceFile=(root,p)=>{need(typeof p==='string'&&!path.isAbsolute(p)&&!p.includes('..')&&!p.includes('\\'),'SOURCE_PATH');return safe(path.join(root,p));};
 const artifact=(root,p)=>({path:p,source_file:sourceFile(root,p),sha256:sha(sourceFile(root,p)),size:fs.statSync(sourceFile(root,p)).size});
+function huntProfile(c){
+  const p=c.native_build;
+  need(p.schema_version===1&&p.source_sha===c.native?.accepted_source_sha&&p.release_ref===c.native.release_ref&&
+    /^[a-f0-9]{40}$/.test(p.baseline_sha||'')&&c.rollover?.predecessor?.release?.native_sha===p.baseline_sha&&c.rollover.native_mode!=='ADOPT'&&
+    eq(p.config_paths,SCOPED_CONFIG)&&eq(p.changed_runtime_paths,HUNT_RUNTIME)&&eq(p.changed_config_paths,HUNT_CHANGED_CONFIG)&&
+    p.compiled_sha===undefined&&p.converter_sha===undefined,'HUNT_PROFILE');
+  need(p.evidence&&eq(Object.keys(p.evidence).sort(),[...HUNT_EVIDENCE].sort())&&HUNT_EVIDENCE.every(k=>
+    /^[a-f0-9]{64}$/i.test(p.evidence[k]||'')),'HUNT_EVIDENCE_PROFILE');
+  return p;
+}
 export function scopedProfile(c){
+  if(c?.native_build?.profile===HUNT_PROFILE)return huntProfile(c);
   const p=c?.native_build;if(p?.profile!==SCOPED_PROFILE)return null;
   need(p.schema_version===1&&p.source_sha===c.native?.accepted_source_sha&&p.release_ref===c.native.release_ref&&
     /^[a-f0-9]{40}$/.test(p.baseline_sha||'')&&/^[a-f0-9]{40}$/.test(p.compiled_sha||'')&&
@@ -34,12 +57,19 @@ export function scopedProfile(c){
   return p;
 }
 export function scopedCoverage(result){
+  if(result.native_build?.profile===HUNT_PROFILE){
+    need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
+      eq(result.tests_run.map(x=>x.test_suite),HUNT_SUITES)&&result.tests_run.every(x=>x.result==='PASS'&&x.checks>0)&&
+      result.test_applicability?.[0]?.disposition==='REUSE_ACCEPTED_UNCHANGED_BASELINE'&&eq(result.test_applicability[0].changed_runtime_paths,DROP_RUNTIME)&&
+      result.test_applicability?.[1]?.disposition==='DIRECT_SOURCE_TESTS'&&eq(result.test_applicability[1].changed_runtime_paths,HUNT_RUNTIME),'HUNT_TEST_COVERAGE');
+    return true;
+  }
   need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.native_build?.profile===SCOPED_PROFILE&&
     result.tests_result==='PASS'&&eq(result.tests_run.map(x=>x.test_suite),['SOURCE','CPP_BOUNDARIES','LOADER_DEFAULT','LOADER_CUSTOM','LOADER_REJECT','CONVERTER'])&&
     result.tests_run.every(x=>x.result==='PASS'&&x.checks>0)&&result.test_applicability?.[0]?.disposition==='REUSE_ACCEPTED_UNCHANGED_BASELINE','TEST_COVERAGE');return true;
 }
 export function assertScopedBaseline(build,baseline){
-  if(build.native_build?.profile!==SCOPED_PROFILE)return true;
+  if(!isScopedProfile(build.native_build?.profile))return true;
   need(baseline?.release.native_sha===build.native_build.baseline_sha,'BASELINE_SOURCE');
   for(const row of build.accepted_baseline_artifacts){
     const previous=baseline.native.find(x=>x.path==='.local/ro-stack/rathena/'+row.path);
@@ -48,6 +78,7 @@ export function assertScopedBaseline(build,baseline){
   return true;
 }
 export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  if(i?.contract?.native_build?.profile===HUNT_PROFILE)return importHuntScopedBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   const c=i.contract,p=scopedProfile(c);need(p&&i.schema_version==='krm-scoped-native-build-input-v1'&&
     i.owner_task_id===owner&&c.owner===owner&&p.source_sha===requested,'OWNER_SOURCE');
   const roots=i.roots;for(const r of Object.values(roots))safe(r);
@@ -115,6 +146,79 @@ export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:request
     tests_run:['SOURCE','CPP_BOUNDARIES','LOADER_DEFAULT','LOADER_CUSTOM','LOADER_REJECT','CONVERTER'].map((test_suite,n)=>({test_suite,result:'PASS',checks:[37,26,47756,47756,14,20][n]})),tests_result:'PASS',
     test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',source_sha:p.baseline_sha,receipt:i.evidence.baseline,changed_runtime_paths:DROP_RUNTIME,live_acceptance:'NOT_RUN'}],
     original_build:{source_sha:p.compiled_sha,receipt:i.evidence.build},metadata_producer:producer,input_identity:{path:path.resolve(inputFile),sha256:inputHash},
+    native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};
+  scopedCoverage(result);return result;
+}
+
+// Imports the HUNT build without rebuilding: the G105 receipt supplies the
+// unchanged executables and derived mob data; the HUNT receipt, raw build log
+// and raw test outputs are each hash-pinned and bound to the exact source.
+function importHuntScopedBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  const c=i.contract,p=scopedProfile(c);
+  need(p&&i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&p.source_sha===requested,'HUNT_OWNER_SOURCE');
+  const roots=i.roots;need(eq(Object.keys(roots).sort(),['metadata','native']),'HUNT_ROOTS');for(const r of Object.values(roots))safe(r);
+  // Tracked source must be exact; pre-existing untracked test outputs are declared, not hidden.
+  const untracked=git(roots.native,'status','--porcelain','--untracked-files=normal').split(/\r?\n/).filter(Boolean);
+  need(git(roots.native,'rev-parse','HEAD')===requested&&!git(roots.native,'status','--porcelain','--untracked-files=no')&&
+    git(roots.native,'remote','get-url','origin')===c.native.repository&&Array.isArray(i.untracked_retained)&&
+    eq(untracked.map(x=>x.slice(3)).sort(),[...i.untracked_retained].sort())&&untracked.every(x=>x.startsWith('?? tools/')),'HUNT_NATIVE_SOURCE');
+  git(roots.native,'merge-base','--is-ancestor',p.baseline_sha,requested);
+  const delta=git(roots.native,'diff','--name-only',p.baseline_sha,requested).split(/\r?\n/).filter(Boolean);
+  need([...HUNT_RUNTIME,...HUNT_CHANGED_CONFIG].every(x=>delta.includes(x))&&
+    delta.every(x=>HUNT_RUNTIME.includes(x)||HUNT_CHANGED_CONFIG.includes(x)||x.startsWith('tools/')),'HUNT_RUNTIME_DELTA');
+  const files=Object.fromEntries(Object.entries(i.evidence).map(([k,r])=>{need(r.sha256.toLowerCase()===p.evidence[k]?.toLowerCase(),'HUNT_EVIDENCE_PIN');return [k,ref(r)];}));
+  need(eq(Object.keys(files).sort(),[...HUNT_EVIDENCE].sort()),'HUNT_EVIDENCE_SET');
+  const baseline=json(files.baseline),build=json(files.build);
+  need(baseline.schema_version==='native-build-v1'&&baseline.tests_result==='PASS'&&baseline.native_git_sha===p.baseline_sha&&
+    baseline.canonical_repository===c.native.repository&&baseline.native_build?.profile===SCOPED_PROFILE,'HUNT_BASELINE_RECEIPT');
+  need(build.schema_version==='hunt-settings-v3-native-build-receipt-v1'&&build.result==='PASS'&&build.source?.sha===requested&&
+    build.source.parent===p.baseline_sha&&build.source.tree===git(roots.native,'rev-parse',requested+'^{tree}')&&
+    build.build?.exit_code===0&&build.build.errors===0&&build.productionTouched===false&&
+    path.resolve(build.build.log)===path.resolve(files.build_log),'HUNT_BUILD_OBSERVATION');
+  const log=fs.readFileSync(files.build_log,'utf8');
+  need(/map-server\.vcxproj -> /.test(log)&&!/: error /.test(log),'HUNT_BUILD_LOG');
+  const tests=HUNT_SUITES.map((suite,n)=>{
+    const key=['hunt_safety','contract','farm_engagement','supply_alignment'][n],e=json(files[key]);
+    need(e.schema_version==='hunt-native-test-evidence-v1'&&e.suite===suite&&e.source_sha===requested&&e.tracked_clean===true&&
+      path.resolve(e.source_root)===path.resolve(roots.native)&&e.exit_code===0&&e.production_touched===false&&
+      e.script_blob===git(roots.native,'rev-parse',requested+':'+e.script),'HUNT_TEST_IDENTITY');
+    const out=fs.readFileSync(safe(e.stdout_path));need(hash(out)===e.stdout_sha256,'HUNT_TEST_OUTPUT_CHANGED');
+    const text=out.toString('utf8'),[done,count]=HUNT_TESTS[key],m=text.match(done);need(m,'HUNT_TEST_RESULT');
+    const checks=count?(text.match(count)||[]).length:Number(m[1]);need(checks>0,'HUNT_TEST_CHECKS');
+    return {test_suite:suite,result:'PASS',checks,receipt:i.evidence[key]};
+  });
+  const map=artifact(roots.native,'map-server.exe'),accepted=build.binaries?.['map-server.exe'];
+  need(accepted&&map.sha256===accepted.sha256.toLowerCase()&&map.size===accepted.bytes,'HUNT_BINARY_CHANGED');
+  const reused=['char-server.exe','login-server.exe'].map(name=>{
+    const row=baseline.artifacts.find(x=>x.path===name);need(row,'HUNT_BASELINE_BINARY');
+    const r={path:name,source_file:safe(row.source_file),sha256:sha(row.source_file),size:fs.statSync(row.source_file).size};
+    need(r.sha256===row.sha256.toLowerCase()&&r.size===row.size,'HUNT_BASELINE_BINARY_CHANGED');return r;
+  });
+  const artifacts=[...reused,map];
+  const configs=SCOPED_CONFIG.map(name=>{
+    const prior=baseline.config_artifacts.find(r=>r.source_path===name);need(prior,'HUNT_BASELINE_CONFIG');
+    if(name===DROP_DATA){need(sha(safe(prior.source_file))===prior.sha256.toLowerCase(),'HUNT_DERIVED_DATA_CHANGED');return {...prior,source_git_sha:requested};}
+    const oid=git(roots.native,'rev-parse',requested+':'+name);
+    if(HUNT_CHANGED_CONFIG.includes(name)){
+      const file=sourceFile(roots.native,name);need(git(roots.native,'hash-object','--path='+name,file)===oid,'HUNT_CONFIG_SOURCE');
+      return {source_path:name,source_file:file,source_git_sha:requested,source_blob_oid:oid,sha256:sha(file),size:fs.statSync(file).size};
+    }
+    need(oid===git(roots.native,'rev-parse',p.baseline_sha+':'+name)&&oid===prior.source_blob_oid&&
+      sha(safe(prior.source_file))===prior.sha256.toLowerCase(),'HUNT_CONFIG_CHANGED');
+    return {...prior,source_git_sha:requested};
+  });
+  const producer={root:roots.metadata,git_sha:git(roots.metadata,'rev-parse','HEAD'),module_sha256:sha(new URL(import.meta.url)),created_at:metadata?.created_at||new Date().toISOString()};
+  need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
+  const result={schema_version:'native-build-v1',evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',
+    owner_task_id:owner,native_git_sha:requested,canonical_repository:c.native.repository,canonical_branch:c.native.release_ref.slice(11),
+    native_build:p,source_root:roots.native,build_configuration:'Release x64',source_tree_state:'TRACKED_CLEAN_DECLARED_UNTRACKED',
+    untracked_retained:[...i.untracked_retained],binary_path:map.source_file,binary_sha256:map.sha256,
+    artifacts,config_artifacts:configs,accepted_baseline_artifacts:[...baseline.artifacts.map(({path,sha256})=>({path,sha256})),
+      ...baseline.config_artifacts.map(r=>({path:r.source_path,sha256:r.sha256}))],
+    tests_run:tests,tests_result:'PASS',
+    test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',source_sha:p.baseline_sha,receipt:i.evidence.baseline,changed_runtime_paths:DROP_RUNTIME,live_acceptance:'NOT_RUN'},
+      {disposition:'DIRECT_SOURCE_TESTS',source_sha:requested,changed_runtime_paths:HUNT_RUNTIME,live_acceptance:'NOT_RUN'}],
+    original_build:{source_sha:requested,receipt:i.evidence.build},metadata_producer:producer,input_identity:{path:path.resolve(inputFile),sha256:inputHash},
     native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};
   scopedCoverage(result);return result;
 }

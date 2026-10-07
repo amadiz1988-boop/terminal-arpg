@@ -637,6 +637,26 @@ function hubConfigRows(root,packageSpec,configBytes) {
       sameHash(packageSpec.targets[i].preimage_sha256,r.preimage_sha256))),'KRM_HUB_TARGET_HASH_CHANGED');
   return planned;
 }
+export const HUNT_SAFETY_FLAG_KEY='WebHuntSafetyEnabled';
+// Sets or inserts exactly one boolean line; refuses any other difference.
+export function huntSafetyFlagBytes(input,value) {
+  check(typeof value==='boolean','KRM_HUNT_FLAG_VALUE');
+  const before=Buffer.isBuffer(input)?input.toString('utf8'):String(input),newline=before.includes('\r\n')?'\r\n':'\n';
+  const line=new RegExp('^([ \\t]*)'+HUNT_SAFETY_FLAG_KEY+'[ \\t]*=[ \\t]*\\$(true|false)[ \\t]*$','gm');
+  const found=[...before.matchAll(line)],any=new RegExp('^[ \\t]*'+HUNT_SAFETY_FLAG_KEY+'\\b','gm');
+  check(found.length===[...before.matchAll(any)].length && found.length<=1,'KRM_HUNT_FLAG_AMBIGUOUS');
+  let after;
+  if(found.length===1) after=before.replace(found[0][0],found[0][1]+HUNT_SAFETY_FLAG_KEY+' = $'+value);
+  else {
+    const anchor=[...before.matchAll(/^([ \t]*)WebNativeSupplyPolicyEnabled[ \t]*=[^\r\n]*$/gm)];
+    check(anchor.length===1,'KRM_HUNT_FLAG_ANCHOR_REQUIRED');
+    after=before.replace(anchor[0][0],anchor[0][0]+newline+anchor[0][1]+HUNT_SAFETY_FLAG_KEY+' = $'+value);
+  }
+  const strip=t=>t.split(/\r?\n/).filter(x=>!new RegExp('^[ \\t]*'+HUNT_SAFETY_FLAG_KEY+'\\b').test(x)).join('\n');
+  check(strip(after)===strip(before) && (after.match(any)||[]).length===1,'KRM_CONFIG_UNRELATED_BYTES_CHANGED');
+  return Buffer.from(after);
+}
+
 export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=historicalKrm) {
   const c=KRM.rollover?.config;check(c,'KRM_ROLLOVER_CONFIG_REQUIRED');
   const input=fs.readFileSync(at(root,c.path)),source=fs.readFileSync(at(sourceRoot,c.path));
@@ -709,6 +729,19 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=hist
       ...hub.rows.map(r=>({source:r.source,bytes:r.bytes}))],rows,mode:'APPLY',
       evidence:{pass:true,mode:'APPLY',changed_keys:c.changed_keys,unrelated_bytes_preserved:true,
         hub_package_manifest_sha256:KRM.rollover.hub_package.manifest_sha256,
+        source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
+  }
+  // HUNT_SETTINGS_V3: the only admitted flag transition is WebHuntSafetyEnabled.
+  // Everything else in stack.config.psd1 stays byte-identical.
+  if(equal(c.changed_keys,[HUNT_SAFETY_FLAG_KEY])) {
+    check(c.path==='ops/ro-stack/stack.config.psd1' && typeof c.value==='boolean','KRM_HUNT_FLAG_CONTRACT_INVALID');
+    const bytes=huntSafetyFlagBytes(input,c.value);
+    check(sameHash(krmDigest(bytes),c.sha256),'KRM_HUNT_FLAG_HASH_CHANGED');
+    const launcher=manifest.files.find(r=>r.path===c.launcher_path);
+    check(launcher && launcher.source_class==='GIT_SOURCE' && sameHash(launcher.sha256,c.launcher_sha256),'KRM_CONFIG_LAUNCHER_NOT_ADMITTED');
+    return {bytes,mode:'APPLY',rows:[{path:c.path,source:'config/stack.config.psd1',sha256:c.sha256,preimage_sha256:c.preimage_sha256},
+      {path:c.launcher_path,source:'payload/'+c.launcher_path,sha256:c.launcher_sha256,preimage_sha256:launcher.production_preimage_sha256}],
+      evidence:{pass:true,mode:'APPLY',changed_keys:c.changed_keys,value:c.value,unrelated_bytes_preserved:true,
         source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
   }
   const before=input.toString('utf8'),accepted=source.toString('utf8');
