@@ -57,7 +57,7 @@ const app = await readFile(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
 const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
 for (const id of ['worldMapCategoryTabs', 'worldMapRegionIndex',
   'worldMapSavedTown', 'worldMapSavedTownHint', 'worldMapConfirm',
-  'worldMapSaveCurrentTown', 'worldMapDetailBackdrop',
+  'worldMapDetailBackdrop',
   'worldMapConfirmCancel', 'worldMapConfirmSubmit', 'worldMapArrivalToast'])
   assert.ok(html.includes(`id="${id}"`), id);
 assert.doesNotMatch(html, /worldMapTownLabels|world-map-town-labels/);
@@ -67,7 +67,8 @@ assert.match(app, /worldMapTravelPresentation\.preflightAccepted\(/);
 assert.match(app, /playPresentation: destination => media.play\(destination\)/);
 assert.doesNotMatch(app, /worldMapFilmFallback|resolve\(playTravelCue\(key, options\)\)/);
 assert.match(app, /detail\.replaceChildren\(\s*heading,\s*teleportInfo,\s*floorPicker/);
-assert.match(app, /saveCurrentWorldMapTown\(currentTown\.map\)/);
+assert.doesNotMatch(html, /id="worldMapSaveCurrentTown"/);
+assert.doesNotMatch(app, /saveCurrentWorldMapTown|worldMapSavePending/);
 assert.match(dashboard, /'SAVED_TOWN_REQUIRES_PRESENCE'/);
 assert.match(dashboard, /savedTownSetupRequired: !savedTown/);
 assert.match(app, /worldMapSavedTownHint'\)\.classList\.toggle\('hidden',[\s\S]*?savedTownSetupRequired !== true/);

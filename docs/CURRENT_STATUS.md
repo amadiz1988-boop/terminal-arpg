@@ -1,5 +1,13 @@
 # 目前狀態
 
+## 2026-10-07 G104 固定世界樹儲存點 UI consumer
+
+依 PC 與 108 exact consumer 交接，隔離候選移除彩虹橋「設為儲存據點」按鈕、
+專用事件綁定、pending旗標及無其他caller的POST helper；保留實際savedTown顯示、
+傳送、冷卻、確認及抵達讀回。後端與Native的固定Hub資格不在本提交修改。
+直接DOM與傳送presentation測試通過；既有兩份source檢查只更新退休入口斷言。
+SOURCE_CANDIDATE_ONLY，Production與角色未操作，正式Browser驗收待後批部署。
+
 ## 2026-10-04 G8L-108 轉職剩餘技能點與音樂來源候選
 
 PC9 使用者追加規則：Native 在轉職 options 與 pc_jobchange 前即時檢查 skill_point == 0，

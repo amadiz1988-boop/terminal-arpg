@@ -90,6 +90,12 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
 test('destination list omits unknown town levels and preserves real and wild levels',async()=>{
  const core=globalThis.RainbowWorldMap;
  const source=await readFile('ops/ro-stack/dashboard/app.js','utf8');
+ const html=await readFile('ops/ro-stack/dashboard/index.html','utf8');
+ assert.doesNotMatch(html,/id="worldMapSaveCurrentTown"/);
+ assert.doesNotMatch(source,/worldMapSaveCurrentTown|saveCurrentWorldMapTown|worldMapSavePending|api\('\/api\/saved-town'/);
+ assert.match(html,/id="worldMapConfirmSubmit"/);
+ assert.match(source,/startWorldMapCooldown\(notice, town,/);
+ assert.match(source,/api\('\/api\/world-map-teleport'/);
  const start=source.indexOf('function renderWorldMapDestinationList() {');
  const end=source.indexOf('\nasync function ensureWorldMapTravelPresentation()',start);
  assert.ok(start>=0&&end>start);
@@ -106,12 +112,14 @@ test('destination list omits unknown town levels and preserves real and wild lev
  const selected=[];
  const context={RainbowWorldMap:core,document:{createElement:element},
   $:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
-  selectedWorldMapCategory:'towns',worldMapSavePending:false,
+  selectedWorldMapCategory:'towns',
   farmMapAvailabilityData:{towns,destinationList:{towns,wild},worldMap:{maps},
    player:{currentMap:'prontera',savedTown:{map:'prontera',name:'普隆德拉'}}},
   selectTownWorldMap:id=>selected.push(['town',id]),selectWorldMap:id=>selected.push(['wild',id])};
  const render=runInNewContext(`(${source.slice(start,end)})`,context);
  render();
+ assert.equal(nodes.get('#worldMapSavedTown').textContent,'儲存據點：普隆德拉');
+ assert.equal(nodes.has('#worldMapSaveCurrentTown'),false);
  const list=nodes.get('#worldMapRegionIndex');
  const town=list.children.find(b=>b.dataset.mapId==='prontera');
  assert.equal(town.children[0].textContent,'同名城鎮 prontera');
