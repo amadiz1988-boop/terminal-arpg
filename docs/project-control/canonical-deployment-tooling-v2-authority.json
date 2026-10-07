@@ -413,6 +413,14 @@
         "executor_sha": "90b1d4bcee4ea8c6696a1170b3b0a2c2fff6f191",
         "fingerprint": "DC2AFB1EC2EE5AADF6769D7CA21D109D6400E3F85F4CB8974BCDA1BB5A55030F"
       }
+    },
+    "G106_PRESENTATION_20261007": {
+      "release_id": "G106_PRESENTATION_20261007",
+      "status": "ACTIVE",
+      "owner_task_id": "G106_PRESENTATION_INTEGRATION_20261007",
+      "manifest_digest": "62A92ECCC34C4BBBC8477A8BFAC9D148F817011B64E32C7CC2BF60812AB70CD8",
+      "product_version": "G106_PRESENTATION_20261007",
+      "post_start_recovery_accepted": false
     }
   },
   "workline": "G8L-96",
