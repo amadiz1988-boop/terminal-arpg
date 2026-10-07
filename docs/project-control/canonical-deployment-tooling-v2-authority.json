@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "0ef1893dc9196f4028faa9a042702bf459c975bf",
+  "tooling_sha": "90b1d4bcee4ea8c6696a1170b3b0a2c2fff6f191",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -397,6 +397,21 @@
       "post_start_recovery": {
         "policy": "RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1",
         "plan_sha256": "D3B721BB3536941CA760E616CEC57384237C152072676746B24727C5ECCC90CC"
+      },
+      "executor_continuation": {
+        "schema_version": "g112-technical-closure-continuation-v1",
+        "original": {
+          "transaction_id": "G112_HUB_SUPPLY_20261007_4259c5ff",
+          "owner": "G8L-112",
+          "producer": "0ef1893dc9196f4028faa9a042702bf459c975bf",
+          "producer_fingerprint": "F7F9BD0456F97432B33709D700EBFCB0AA8DC2CEE2D005E0B7B34E8CD32A1F34",
+          "bundle_sha256": "51B6D9C3EBD3CAE9C28E6D90FEABD30FA1161A457AB585AA07BBCB1DE0786BF6",
+          "release_digest": "1778410E5572792C9947A6A1FDC5BEEF7D559790068D57DEA9ADC39B31DCDE51",
+          "release_sha256": "EE366EFC30B2D2F1687B31CF7B6747780C51EE851D404FC9E21D3EF489D37E35",
+          "handoff_sha256": "CB3E22EBF77E7DB531286A46FFDFD5BF241139414E26A3881B392AD51D129663"
+        },
+        "executor_sha": "90b1d4bcee4ea8c6696a1170b3b0a2c2fff6f191",
+        "fingerprint": "DC2AFB1EC2EE5AADF6769D7CA21D109D6400E3F85F4CB8974BCDA1BB5A55030F"
       }
     }
   },
