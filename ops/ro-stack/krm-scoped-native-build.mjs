@@ -18,7 +18,19 @@ export const HUNT_SUITES=['HUNT_SAFETY','PA_COMMAND_CONTRACT','FARM_ENGAGEMENT',
 const HUNT_EVIDENCE=['baseline','build','build_log','hunt_safety','contract','farm_engagement','supply_alignment'];
 const HUNT_TESTS={hunt_safety:[/^HUNT_SAFETY_POLICY_PASS$/m,/^PASS source: /gm],contract:[/^PA_COMMAND_CONTRACT_PASS cases=(\d+)$/m,null],
   farm_engagement:[/^FARM_ENGAGEMENT_POLICY_PASS$/m,/^PASS source: /gm],supply_alignment:[/^M1_SUPPLY_ALIGNMENT_PASS source_checks=(\d+) /m,null]};
-export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE];
+export const REFINE_DATA_PROFILE='REFINE_DROP_DATA_ONLY_V1';
+export const REFINE_DATA_PINS=Object.freeze({
+  native:'c17e0af97d5818b06ebc8dfc63c14da68aab7fba',converter:'522dad440006d7e7016d08f76a5b21226df9bd82',
+  baseline:'15b2c02894485f5d986ded5907e45f0c052ddcfecfc918d5f443af5cf016869f',
+  manifest:'ba446abb1faa2bd06fdd17226ab3bac5287abf5f54c0b2cac61c123aa7533c7f',
+  previous_manifest:'1d6a246dc2895cb815e3c7bbf630bfe248d8e95d9097a851e6ea741b287ddc54',
+  audit:'dc2b40ffd1b6600ed43f5874e46a66ee65fddf3896f07cf4c34fc41865a2a57d',
+  before:'60e2be62f88a446e628292e226704c8378b9c956a5d7fb91127a4d14ef7e7a9f',
+  after:'4d725a1f71552c53238a9ae54a4c2806834ee1fffe478f99b981872cc7d2ae1e',
+});
+const REFINE_EVIDENCE=['baseline','manifest','previous_manifest','audit'];
+const REFINE_COUNTS={1010:18,1011:29,6223:41,6224:41};
+export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE,REFINE_DATA_PROFILE];
 export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
 const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -34,6 +46,108 @@ const safe=p=>{
 const ref=r=>{need(r&&/^[a-f0-9]{64}$/i.test(r.sha256||''),'REFERENCE');safe(r.path);need(sha(r.path)===r.sha256.toLowerCase(),'REFERENCE_CHANGED');return r.path;};
 const sourceFile=(root,p)=>{need(typeof p==='string'&&!path.isAbsolute(p)&&!p.includes('..')&&!p.includes('\\'),'SOURCE_PATH');return safe(path.join(root,p));};
 const artifact=(root,p)=>({path:p,source_file:sourceFile(root,p),sha256:sha(sourceFile(root,p)),size:fs.statSync(sourceFile(root,p)).size});
+function refineDataProfile(c){
+  const p=c.native_build;
+  need(p.schema_version===1&&p.source_sha===REFINE_DATA_PINS.native&&p.baseline_sha===p.source_sha&&
+    c.native?.accepted_source_sha===p.source_sha&&p.release_ref===c.native.release_ref&&
+    c.rollover?.predecessor?.release?.native_sha===p.baseline_sha&&c.rollover.native_mode!=='ADOPT'&&
+    eq(p.config_paths,SCOPED_CONFIG)&&eq(p.changed_runtime_paths,[])&&eq(p.changed_config_paths,[DROP_DATA])&&
+    p.compiled_sha===undefined&&p.converter_sha===REFINE_DATA_PINS.converter&&
+    p.converter_ref==='refs/heads/codex/refine-drop-preservation-20261008','REFINE_PROFILE');
+  need(p.evidence&&eq(Object.keys(p.evidence).sort(),[...REFINE_EVIDENCE].sort())&&
+    REFINE_EVIDENCE.every(k=>p.evidence[k]===REFINE_DATA_PINS[k]),'REFINE_EVIDENCE_PROFILE');
+  return p;
+}
+// Reconstruct only the accepted 129 original rows; compare the entire result,
+// including line endings. Audit claims alone never authorize other changes.
+export function verifyRefineDropRestoration(before,after,previous,audit){
+  const edits=previous.edits.filter(e=>Object.hasOwn(REFINE_COUNTS,e.itemId));
+  need(edits.length===129&&new Set(edits.map(e=>e.key)).size===129&&
+    Object.entries(REFINE_COUNTS).every(([id,n])=>edits.filter(e=>e.itemId===Number(id)).length===n),'REFINE_ROW_SET');
+  const lines=before.toString('utf8').split(/\r?\n/);
+  for(const e of [...edits].sort((a,b)=>b.outStart-a.outStart)){
+    need(e.file===DROP_DATA&&Number.isSafeInteger(e.outStart)&&e.outStart>0&&
+      eq(lines.slice(e.outStart-1,e.outStart-1+e.outLines.length),e.outLines),'REFINE_PREIMAGE_ROWS');
+    lines.splice(e.outStart-1,e.outLines.length,...e.srcLines);
+  }
+  need(Buffer.from(lines.join(before.includes(Buffer.from('\r\n'))?'\r\n':'\n')).equals(after),'REFINE_ONLY_129_ROWS');
+  const rows=edits.map(({mobId,mobAegis,itemId,itemAegis,originalRate,position,slot,index,srcStart})=>
+    ({mobId,mobAegis,itemId,itemAegis,originalRate,position,slot,index,sourceLine:srcStart}));
+  need(audit.result==='PASS'&&audit.changedRows===129&&eq(audit.counts,REFINE_COUNTS)&&eq(audit.rows,rows)&&
+    audit.previousMobSha256===hash(before)&&audit.candidateMobSha256===hash(after)&&
+    audit.allOtherCandidateBytesUnchanged===true&&audit.allInputDataHashesMatchPreviousManifest===true&&
+    audit.tests?.pass===22&&audit.tests.fail===0&&audit.nativeCodeChanged===false&&audit.productionTouched===false,'REFINE_AUDIT');
+  return true;
+}
+export function assertRefineArtifactSet(b,artifacts,configs){
+  need(b.schema_version==='native-build-v1'&&b.native_git_sha===REFINE_DATA_PINS.native&&
+    b.native_build?.profile===HUNT_PROFILE&&b.tests_result==='PASS','REFINE_BASELINE');
+  const names=['char-server.exe','login-server.exe','map-server.exe'];
+  need(eq(b.artifacts.map(r=>r.path),names)&&eq(artifacts.map(r=>r.path),names)&&artifacts.every((r,n)=>
+    r.sha256.toLowerCase()===b.artifacts[n].sha256.toLowerCase()&&r.size===b.artifacts[n].size),'REFINE_BINARY_CHANGED');
+  need(eq(b.config_artifacts.map(r=>r.source_path),SCOPED_CONFIG)&&eq(configs.map(r=>r.source_path),SCOPED_CONFIG)&&
+    configs.every((r,n)=>r.size===b.config_artifacts[n].size&&r.sha256.toLowerCase()===b.config_artifacts[n].sha256.toLowerCase()),'REFINE_CONFIG_CHANGED');
+  return true;
+}
+function importRefineDataBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  const c=i.contract,p=scopedProfile(c),roots=i.roots;
+  need(i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&
+    p.source_sha===requested&&i.converter_sha===p.converter_sha,'REFINE_OWNER_SOURCE');
+  need(eq(Object.keys(roots).sort(),['converter','metadata','native','output']),'REFINE_ROOTS');
+  for(const root of Object.values(roots))safe(root);
+  need(git(roots.native,'rev-parse','HEAD')===requested&&!git(roots.native,'status','--porcelain')&&
+    git(roots.native,'remote','get-url','origin')===c.native.repository,'REFINE_NATIVE_SOURCE');
+  need(git(roots.converter,'rev-parse','HEAD')===p.converter_sha&&!git(roots.converter,'status','--porcelain')&&
+    git(roots.converter,'remote','get-url','origin')===c.web.repository,'REFINE_CONVERTER_SOURCE');
+  need(eq(Object.keys(i.evidence).sort(),[...REFINE_EVIDENCE].sort()),'REFINE_EVIDENCE_SET');
+  const files=Object.fromEntries(REFINE_EVIDENCE.map(k=>{
+    need(i.evidence[k]?.sha256.toLowerCase()===p.evidence[k],'REFINE_EVIDENCE_PIN');return [k,ref(i.evidence[k])];
+  }));
+  const b=json(files.baseline),m=json(files.manifest),old=json(files.previous_manifest),audit=json(files.audit);
+  need(b.canonical_repository===c.native.repository&&b.native_git_sha===requested&&
+    path.resolve(b.source_root)===path.resolve(roots.native),'REFINE_BASELINE_SOURCE');
+  const observe=r=>{const f=safe(r.source_file);return {...r,sha256:sha(f),size:fs.statSync(f).size};};
+  const artifacts=b.artifacts.map(observe),configs=b.config_artifacts.map(observe);
+  assertRefineArtifactSet(b,artifacts,configs);
+  for(const r of configs.filter(r=>r.source_path!==DROP_DATA)){
+    const f=sourceFile(roots.native,r.source_path),oid=git(roots.native,'rev-parse',requested+':'+r.source_path);
+    // Keep accepted payload bytes; Git-normalized identity handles LF/CRLF
+    // differences between the HUNT checkout and its retained config artifact.
+    need(oid===r.source_blob_oid&&git(roots.native,'hash-object','--path='+r.source_path,f)===oid&&
+      git(roots.native,'hash-object','--path='+r.source_path,r.source_file)===oid,'REFINE_CONFIG_SOURCE');
+  }
+  need(m.schema==='ci824-mob-zeny-drop-manifest'&&m.format==='inline'&&m.source.renewal===true&&
+    eq(m.source.files.map(r=>[r.rel,r.sha256]),old.source.files.map(r=>[r.rel,r.sha256]))&&
+    sha(sourceFile(roots.native,'src/config/renewal.hpp'))===m.source.renewalConfigSha256,'REFINE_DATA_MANIFEST');
+  for(const r of m.source.files)need(sha(sourceFile(roots.native,r.rel))===r.sha256,'REFINE_DATA_INPUT');
+  for(const [name,h] of Object.entries(m.tool)){
+    const rel='scripts/mob-zeny-drop/'+name,f=sourceFile(roots.converter,rel);
+    need(sha(f)===h&&git(roots.converter,'hash-object','--path='+rel,f)===git(roots.converter,'rev-parse',p.converter_sha+':'+rel),'REFINE_CONVERTER_BYTES');
+  }
+  const rules='scripts/mob-zeny-drop/rules.v1.json',rf=sourceFile(roots.converter,rules);
+  need(sha(rf)===m.rules.sha256&&git(roots.converter,'hash-object','--path='+rules,rf)===git(roots.converter,'rev-parse',p.converter_sha+':'+rules),'REFINE_RULES');
+  const outputs=m.outputs.filter(r=>r.rel.startsWith('rathena/')),out=outputs[0];
+  need(outputs.length===1&&out.rel==='rathena/'+DROP_DATA&&out.sha256===REFINE_DATA_PINS.after&&m.zenyEntryCount===7636,'REFINE_OUTPUT_SET');
+  const file=sourceFile(roots.output,out.rel),before=configs.at(-1);
+  need(before.sha256===REFINE_DATA_PINS.before&&sha(file)===out.sha256&&fs.statSync(file).size===out.bytes,'REFINE_DATA_BYTES');
+  verifyRefineDropRestoration(fs.readFileSync(before.source_file),fs.readFileSync(file),old,audit);
+  configs[configs.length-1]={source_path:DROP_DATA,source_file:file,source_git_sha:requested,sha256:out.sha256,size:out.bytes,
+    derived:{converter_sha:p.converter_sha,manifest_sha256:p.evidence.manifest,input_sha256:m.source.files.find(r=>r.rel===DROP_DATA).sha256,
+      restoration_audit_sha256:p.evidence.audit,previous_manifest_sha256:p.evidence.previous_manifest}};
+  const producer={root:roots.metadata,git_sha:git(roots.metadata,'rev-parse','HEAD'),module_sha256:sha(new URL(import.meta.url)),created_at:metadata?.created_at||new Date().toISOString()};
+  need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
+  const result={schema_version:'native-build-v1',evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',
+    owner_task_id:owner,native_git_sha:requested,canonical_repository:c.native.repository,canonical_branch:c.native.release_ref.slice(11),
+    native_build:p,source_root:roots.native,build_configuration:b.build_configuration,source_tree_state:'CLEAN',
+    binary_path:artifacts[2].source_file,binary_sha256:artifacts[2].sha256,artifacts,config_artifacts:configs,
+    accepted_baseline_artifacts:[...b.artifacts.map(({path,sha256})=>({path,sha256})),...b.config_artifacts.map(r=>({path:r.source_path,sha256:r.sha256}))],
+    derived_source:{root:roots.converter,authority:{repository:c.web.repository,release_ref:p.converter_ref,accepted_source_sha:p.converter_sha}},
+    tests_run:[{test_suite:'CONVERTER',result:'PASS',checks:22,receipt:i.evidence.audit},{test_suite:'EXACT_DROP_RESTORATION',result:'PASS',checks:129,receipt:i.evidence.audit}],tests_result:'PASS',
+    test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',source_sha:requested,receipt:i.evidence.baseline,changed_runtime_paths:[],live_acceptance:'NOT_RUN'}],
+    original_build:{source_sha:requested,receipt:i.evidence.baseline},metadata_producer:producer,input_identity:{path:path.resolve(inputFile),sha256:inputHash},
+    native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};
+  scopedCoverage(result);return result;
+}
 function huntProfile(c){
   const p=c.native_build;
   need(p.schema_version===1&&p.source_sha===c.native?.accepted_source_sha&&p.release_ref===c.native.release_ref&&
@@ -45,6 +159,7 @@ function huntProfile(c){
   return p;
 }
 export function scopedProfile(c){
+  if(c?.native_build?.profile===REFINE_DATA_PROFILE)return refineDataProfile(c);
   if(c?.native_build?.profile===HUNT_PROFILE)return huntProfile(c);
   const p=c?.native_build;if(p?.profile!==SCOPED_PROFILE)return null;
   need(p.schema_version===1&&p.source_sha===c.native?.accepted_source_sha&&p.release_ref===c.native.release_ref&&
@@ -57,6 +172,14 @@ export function scopedProfile(c){
   return p;
 }
 export function scopedCoverage(result){
+  if(result.native_build?.profile===REFINE_DATA_PROFILE){
+    need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
+      eq(result.tests_run.map(x=>[x.test_suite,x.result,x.checks]),[['CONVERTER','PASS',22],['EXACT_DROP_RESTORATION','PASS',129]])&&
+      result.test_applicability?.length===1&&result.test_applicability[0].disposition==='REUSE_ACCEPTED_UNCHANGED_BASELINE'&&
+      result.test_applicability[0].source_sha===REFINE_DATA_PINS.native&&eq(result.test_applicability[0].changed_runtime_paths,[])&&
+      result.native_rebuilt===false&&result.binaries_copied===false&&result.tests_executed_by_importer===false,'REFINE_TEST_COVERAGE');
+    return true;
+  }
   if(result.native_build?.profile===HUNT_PROFILE){
     need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
       eq(result.tests_run.map(x=>x.test_suite),HUNT_SUITES)&&result.tests_run.every(x=>x.result==='PASS'&&x.checks>0)&&
@@ -78,6 +201,7 @@ export function assertScopedBaseline(build,baseline){
   return true;
 }
 export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  if(i?.contract?.native_build?.profile===REFINE_DATA_PROFILE)return importRefineDataBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===HUNT_PROFILE)return importHuntScopedBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   const c=i.contract,p=scopedProfile(c);need(p&&i.schema_version==='krm-scoped-native-build-input-v1'&&
     i.owner_task_id===owner&&c.owner===owner&&p.source_sha===requested,'OWNER_SOURCE');

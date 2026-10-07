@@ -91,6 +91,25 @@
       ],
       "limits": "Source isolated tests only; publication and live closure require separate PC adoption. Original seal, product=false, human=false and prior14OPEN retained.",
       "gapIds": []
+    },
+    {
+      "id": "g105-refine-data-only",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-scoped-native-build.mjs",
+      "command": "node --test --test-name-pattern \"refine data-only|derived data|coverage describes\" ops/ro-stack/tests/test-krm-scoped-native-build.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "accepted-hunt-unchanged-binaries-and-config",
+        "exact-129-material-row-restoration",
+        "converter-manifest-audit-provenance",
+        "reject-wrong-baseline-binary-config-provenance"
+      ],
+      "limits": "Local receipt importer only; G105_REFINE_IMPORT_INPUT enables real existing-evidence round-trip. No publication, seal, lifecycle or Production admission.",
+      "gapIds": [
+        "GAP-G105-REFINE-DATA-ONLY"
+      ]
     }
   ],
   "gaps": [
@@ -135,6 +154,20 @@
         "g105-sealed-six-sql-verify"
       ],
       "resolutionScope": "SOURCE_HELPER_ONLY; full seal executor admission remains blocked"
+    },
+    {
+      "id": "GAP-G105-REFINE-DATA-ONLY",
+      "status": "CLOSED",
+      "owner": "G105_REFINE_DROP_RESTORE_20261008",
+      "capability": "Import one restored mob data artifact with unchanged accepted HUNT Native binaries and configs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing scoped Native build profile/import/coverage plus direct tests",
+      "resolutionScope": "SOURCE_CANDIDATE_ONLY; 9 direct tests PASS including real input round-trip; publication and live admission pending",
+      "closedBy": [
+        "g105-refine-data-only"
+      ]
     }
   ]
 }
