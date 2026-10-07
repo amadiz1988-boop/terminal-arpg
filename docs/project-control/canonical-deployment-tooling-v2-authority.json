@@ -528,6 +528,17 @@
         ],
         "diff_sha256": "24767E6E6B0C566A59C01C770AB2D75A32F64CD46E61E86B9DB040E7FE474F7C"
       }
+    },
+    "G105_REFINE_DROP_RESTORE_20261008": {
+      "status": "ACTIVE",
+      "owner_task_id": "G105_REFINE_DROP_RESTORE_20261008",
+      "manifest_digest": "F4966DC12051E8AB5DFECC9EB0E35AC1CC9B9DF6DA8B2DF6664A2362FE0CAACA",
+      "product_version": "G105_REFINE_DROP_RESTORE_20261008",
+      "post_start_recovery_accepted": true,
+      "post_start_recovery": {
+        "policy": "RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1",
+        "plan_sha256": "7BBCD14AF00CC28933023660C896A1CD33005A34C3D45B68A9D8566A05361B94"
+      }
     }
   },
   "workline": "G8L-96",
