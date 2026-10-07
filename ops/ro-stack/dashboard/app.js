@@ -752,6 +752,37 @@ let audioPrefs = (() => {
 let worldMapTravelPresentation = null;
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
+// Cooldowns arrive as a server snapshot; the countdown only paces a re-read.
+let farmMapAvailabilityLoadedAt = 0;
+let worldMapCooldownTimer = null;
+function worldMapCooldownLeft(row) {
+  if (row?.buttonState !== 'WORLD_MAP_TELEPORT_COOLDOWN') return 0;
+  return Math.max(0, Math.ceil(Number(row.cooldownRemaining ?? 0) -
+    (Date.now() - farmMapAvailabilityLoadedAt) / 1000));
+}
+async function reloadWorldMapAvailability() {
+  farmMapAvailabilityData = null;
+  farmMapAvailabilityPromise = null;
+  return loadFarmMapAvailability();
+}
+function startWorldMapCooldown(button, row, render, reselect) {
+  clearInterval(worldMapCooldownTimer);
+  let attached = false;
+  const tick = async () => {
+    if (!button.isConnected) {
+      if (attached) clearInterval(worldMapCooldownTimer);
+      return;
+    }
+    attached = true;
+    const left = worldMapCooldownLeft(row);
+    if (left > 0) { render(left); return; }
+    clearInterval(worldMapCooldownTimer);
+    try { await reloadWorldMapAvailability(); } catch { return; }
+    if (button.isConnected) reselect();
+  };
+  worldMapCooldownTimer = setInterval(() => void tick(), 1000);
+  void tick();
+}
 let worldMapDetailTrigger = null;
 let worldMapSavePending = false;
 let accountPreferences = null;
@@ -6616,6 +6647,7 @@ async function loadFarmMapAvailability() {
           !Array.isArray(data?.worldMap?.regions) || !data?.worldMap?.maps)
         throw new Error('掛機地圖開放資料格式錯誤');
       farmMapAvailabilityData = data;
+      farmMapAvailabilityLoadedAt = Date.now();
       return data;
     });
   }
@@ -6652,9 +6684,13 @@ const farmTargetRouteBlockerMessages = {
   SUPPLY_POLICY_UNAVAILABLE: '補給規則暫時無法確認；所選掛機地圖已保留',
   SUPPLY_NOT_REQUIRED: '補給需求已解除；正在重新確認切圖',
   farm_map_not_released: '此地圖尚未開放自動掛機',
+  ATTACK_SKILL_CONDITION_UNSUPPORTED: '攻擊技能設定含掛機不支援的條件（例如「對自身施放」），請到技能設定調整後再試',
+  farm_relocation_in_progress: '上一次傳送仍在處理中，請稍候再試',
 };
 function farmTargetBlockedMessage(reason) {
-  return farmTargetRouteBlockerMessages[reason] ?? reason;
+  return farmTargetRouteBlockerMessages[reason] ??
+    (/^(ATTACK_SKILL_|PROFILE_|HP_POTION_|SELF_RECOVERY_SKILL)/.test(String(reason ?? ''))
+      ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : reason);
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   const summary = mapInfoData?.maps?.[mapId];
@@ -6965,7 +7001,7 @@ async function selectWorldMap(mapId) {
   if (detail.classList.contains('hidden')) worldMapDetailTrigger = document.activeElement;
   const title = document.createElement('h3');
   title.id = 'worldMapDetailTitle';
-  title.textContent = `${map.name}（${RainbowWorldMap.rangeText(map.fullLevelRange)}）`;
+  title.textContent = `${map.name} ${map.id}（${RainbowWorldMap.rangeText(map.fullLevelRange)}）`;
   const heading = document.createElement('div');
   heading.className = 'world-map-detail-heading';
   const close = document.createElement('button');
@@ -7026,7 +7062,7 @@ async function selectWorldMap(mapId) {
   const buttonState = availability?.buttonState ?? 'UNAVAILABLE_MAP';
   const teleportInfo = document.createElement('p');
   teleportInfo.className = 'world-map-teleport-info';
-  teleportInfo.textContent = `地圖需求：${availability?.minLevel ? `Base Lv.${availability.minLevel}` : '未開放'}　傳送費：${availability?.cost === 0 ? '免費' : Number.isFinite(availability?.cost) ? `${availability.cost} Zeny` : '待確認'}　冷卻：${availability?.cooldownSeconds ?? 60} 秒`;
+  teleportInfo.textContent = `地圖需求：${availability?.minLevel ? `Base Lv.${availability.minLevel}` : '未開放'}　傳送費：${availability?.cost === 0 ? '免費' : Number.isFinite(availability?.cost) ? `${availability.cost} Zeny` : '待確認'}　冷卻：${availability?.cooldownSeconds || farmMapAvailabilityData?.cooldownSeconds || 60} 秒`;
   const apply = document.createElement('button');
   apply.type = 'button';
   apply.className = 'primary';
@@ -7034,11 +7070,15 @@ async function selectWorldMap(mapId) {
     apply.textContent = buttonState === 'ALREADY_ON_TARGET_MAP' ? '已經在該地圖'
       : buttonState === 'LEVEL_TOO_LOW' ? `需要 Base Lv.${availability.minLevel}`
         : buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN'
-          ? `${availability.cooldownRemaining} 秒後可再次傳送`
+          ? `${worldMapCooldownLeft(availability)} 秒後可再次傳送`
           : buttonState === 'INSUFFICIENT_ZENY'
             ? `Zeny 不足：需 ${availability.cost}，現有 ${availability.currentZeny}`
             : '設定掛機地圖';
     apply.disabled = buttonState !== 'AVAILABLE';
+    if (buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN')
+      startWorldMapCooldown(apply, availability,
+        (left) => { apply.textContent = `${left} 秒後可再次傳送`; },
+        () => { if (selectedWorldMapId === mapId) void selectWorldMap(mapId); });
   }
   apply.onclick = () => {
     if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
@@ -7090,6 +7130,7 @@ async function selectWorldMap(mapId) {
         } else {
           await refresh({ full: false });
           worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
+        arrival.maps?.find(row => row.map === arrival.player.currentMap)?.name ||
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
         }
       } catch (error) {
@@ -7184,8 +7225,15 @@ function renderWorldMapDestinationList() {
     list.setAttribute('aria-labelledby', `worldMapTab-${selectedWorldMapCategory}`);
     list.dataset.category = selectedWorldMapCategory;
     const query = input.value.trim().toLocaleLowerCase();
-    const rows = farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [];
-    list.replaceChildren(...RainbowWorldMap.listRows(rows, farmMapAvailabilityData?.worldMap?.maps ?? {}, query)
+    const worldMaps = farmMapAvailabilityData?.worldMap?.maps ?? {};
+    // Save hubs and service interiors stay server destinations but are not towns.
+    const rows = (farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [])
+      .filter((row) => selectedWorldMapCategory !== 'towns' ||
+        (worldMaps[row.map]?.category === 'TOWN' && !/_in\d*$/.test(row.map)));
+    const listed = RainbowWorldMap.listRows(rows, farmMapAvailabilityData?.worldMap?.maps ?? {}, query);
+    const nameCount = new Map();
+    for (const row of rows) nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
+    list.replaceChildren(...listed
       .map((row) => {
         const button = document.createElement('button');
         button.type = 'button';
@@ -7194,7 +7242,7 @@ function renderWorldMapDestinationList() {
         button.dataset.category = selectedWorldMapCategory;
         button.title = row.name;
         const name = document.createElement('span');
-        name.textContent = `${row.name}（${RainbowWorldMap.rangeText(row.range)}）`;
+        name.textContent = `${row.name}${nameCount.get(row.name) > 1 ? ` ${row.map}` : ''}（${RainbowWorldMap.rangeText(row.range)}）`;
         button.append(name);
         button.classList.toggle('long-name', [...row.name.replace(/\s/g, '')].length > 12);
         button.onclick = () => {
@@ -8591,6 +8639,7 @@ async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = 
     if (response.ok) {
       const state = await response.json();
       farmMapAvailabilityData = state;
+      farmMapAvailabilityLoadedAt = Date.now();
       if (predicate(state)) return state;
     }
     await new Promise((resolve) => setTimeout(resolve, 750));
@@ -8611,10 +8660,14 @@ function selectTownWorldMap(mapId) {
   $('#worldMapNotice').classList.add('hidden');
   if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
   if (town.buttonState !== 'AVAILABLE') {
+    if (town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN' && worldMapCooldownLeft(town) === 0) {
+      void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId), () => null);
+      return;
+    }
     showWorldMapNotice(town.buttonState === 'ALREADY_ON_TARGET_MAP'
       ? '已在此城鎮'
       : town.buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN'
-        ? `${town.cooldownRemaining} 秒後可再次傳送`
+        ? `${worldMapCooldownLeft(town)} 秒後可再次傳送`
         : '目前無法傳送至此地');
     return;
   }

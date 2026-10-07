@@ -49,9 +49,12 @@ const projectedRows=rows=>[...rows.values()].map(row=>{
  const decision=worldMapTeleportDecision({kind:row.kind,currentMap:fixture.state.map,targetMap:row.map,baseLevel:200,minLevel:row.minLevel,zeny:1000000,currentIsTown:true,availableAt:0,nowSeconds:1});
  return {...row,buttonState:decision.reason,cost:decision.cost,cooldownSeconds:decision.cooldownSeconds??0};
 });
+// Optional serve-mode cooldown: rows report the server snapshot until it expires.
+const cooldownUntil=Number(process.env.RAINBOW_FIXTURE_COOLDOWN_SECONDS||0)>0?Date.now()+Number(process.env.RAINBOW_FIXTURE_COOLDOWN_SECONDS)*1000:0;
+const cooled=rows=>rows.map(r=>{const left=Math.ceil((cooldownUntil-Date.now())/1000);return left>0?{...r,buttonState:'WORLD_MAP_TELEPORT_COOLDOWN',cooldownRemaining:left,cooldownSeconds:0}:r;});
 const available=()=>projection?{maps:projectedRows(projection.farmRows),towns:projectedRows(projection.townRows),
- player:{currentMap:fixture.state.map,phase:travel.phase,savedTown:{map:'prontera',name:'普隆德拉'},savedTownSetupRequired:false},
- worldMap:projection.worldMap,destinationList:projection.destinationList}:({maps,towns,player:{currentMap:fixture.state.map,phase:travel.phase,savedTown:{map:'prontera',name:'普隆德拉'},savedTownSetupRequired:false},
+player:{currentMap:fixture.state.map,phase:travel.phase,savedTown:{map:'prontera',name:'普隆德拉'},savedTownSetupRequired:false},
+ worldMap:projection.worldMap,destinationList:projection.destinationList}:({maps:cooled(maps),towns:cooled(towns),cooldownSeconds:60,player:{currentMap:fixture.state.map,phase:travel.phase,savedTown:{map:'prontera',name:'普隆德拉'},savedTownSetupRequired:false},
  worldMap:{...mapInfo.worldMap,maps:summaries},destinationList:{towns,wild:maps.filter(r=>rowKind(r.map)==='wild'),caves:maps.filter(r=>rowKind(r.map)==='caves')}});
 const json=(res,body,status=200)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(body));};
 fixture.server.on('request',async(req,res)=>{
