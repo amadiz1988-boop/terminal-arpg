@@ -267,7 +267,20 @@ function loadMobs(loader, itemsDb) {
     if (mvpDrops && !parseDropList(mvpDrops, MAX_MVP_DROP, mob.mvpSlots, mob, file, 'MvpDrops', mvpEntries, prob)) prob('MOB_ENTRY_REJECTED_BY_NATIVE', 'MvpDrops');
     const drops = get(node, 'Drops');
     if (drops) {
-      if (file.overlay || file.rel.startsWith('db/import/')) prob('IMPORT_OVERLAY_DROPS_UNSUPPORTED_V1', file.rel);
+      if (file.overlay || file.rel.startsWith('db/import/')) {
+        // Current card-economy imports only replace an existing card at the same
+        // native Index. Cards are retained by the conversion policy. Keep all
+        // other overlays blocked; no new convertible row or identity is admitted.
+        const sameCards = drops.kind === 'seq' && drops.items.every((row) => {
+          if (row.kind !== 'map' || row.duplicates.length) return false;
+          const index = asUInt(get(row, 'Index'), MAX_MOB_DROP - 1);
+          const item = lookup(scalar(get(row, 'Item')) ?? '');
+          return index.ok && item?.effectiveType === 'Card'
+            && mob.slots[index.value]?.itemId === item.id
+            && [...row.entries.keys()].every((k) => ['Index', 'Item', 'Rate', 'StealProtected'].includes(k));
+        });
+        if (!sameCards) prob('IMPORT_OVERLAY_DROPS_UNSUPPORTED_V1', file.rel);
+      }
       if (!parseDropList(drops, MAX_MOB_DROP, mob.slots, mob, file, 'Drops', entries, prob)) prob('MOB_ENTRY_REJECTED_BY_NATIVE', 'Drops');
     }
     if (!exists) mobs.set(mob.id, mob);

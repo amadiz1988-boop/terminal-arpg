@@ -1,0 +1,9 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "layers": ["DATA_INDEX", "RATHENA_AUTHORITY"],
+  "tools": [
+    {"id":"g105-converter-plan","status":"READY","path":"C:/Users/Administrator/.codex/worktrees/g8l105-design-b-tool/scripts/mob-zeny-drop.mjs","layers":["DATA_INDEX"],"covers":["effective drop inputs","card overlay compatibility"],"command":"node scripts/mob-zeny-drop.mjs plan --rathena-root <root>","test":"node --test scripts/test-mob-zeny-drop.mjs","limits":"Offline plan; emit requires explicit command and capacity guard"},
+    {"id":"g105-native-source","status":"READY","path":"C:/Users/Administrator/.codex/worktrees/g8l105-inline-zeny-native/tools/mob-drop-zeny/mob-drop-zeny-source-harness.mjs","layers":["RATHENA_AUTHORITY"],"covers":["native single owner credit","parser and rate seam"],"command":"node tools/mob-drop-zeny/mob-drop-zeny-source-harness.mjs --root <root>","test":"powershell -File tools/mob-drop-zeny/Test-MobDropZeny.ps1","limits":"Source and isolated harness only"}
+  ],
+  "gaps": [{"id":"GAP-G105-CARD-OVERLAY","status":"CLOSED","closedBy":["g105-converter-plan"],"capability":"Current indexed same-card overrides falsely block accepted converter","layers":["DATA_INDEX"],"owner":"G105_DROP_ZENY_INTEGRATION_20261007","requiredTool":"Extend existing converter narrowly"}]
+}

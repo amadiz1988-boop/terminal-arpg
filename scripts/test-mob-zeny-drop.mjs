@@ -82,6 +82,29 @@ function withTree(overrides, fn) {
 const rowsOf = (plan, mobId) => plan.decisions.filter((d) => d.mobId === mobId);
 const hashTree = (root) => Object.fromEntries(['db/re/mob_db.yml', 'db/re/item_db.yml', 'db/import/item_db.yml'].map((r) => [r, sha256(fs.readFileSync(path.join(root, r)))]));
 
+test('same indexed card overlay retains current card rate and leaves Zeny candidate bytes unchanged', () => {
+  const base = MOB_HEAD + '\nBody:\n' + mob(1002, 'PORING', drop('Jellopy', 7000) + drop('Poring_Card', 1));
+  const overlay = MOB_HEAD + '\nBody:\n  - Id: 1002\n    Drops:\n      - Index: 1\n        Item: Poring_Card\n        Rate: 50\n        StealProtected: true\n';
+  withTree({ 'db/re/mob_db.yml': base }, (root, scratch) => {
+    const before = buildPlan({ root, sampleMobs: [] });
+    fs.writeFileSync(path.join(root, 'db/import/mob_db.yml'), overlay);
+    const after = buildPlan({ root, sampleMobs: [] });
+    assert.equal(after.blockers.length, 0);
+    assert.deepEqual(after.candidates, before.candidates);
+    assert.equal(after.db.mobs.get(1002).slots[1].rate, 50);
+    assert.equal(after.db.mobs.get(1002).slots[1].stealProtected, true);
+    assert.equal(after.zeny.length, 1);
+    const output = path.join(scratch, 'card-overlay');
+    emit(after, output);
+    assert.equal(verifyOutput(output).result, 'PASS');
+    assert.equal(fs.readFileSync(path.join(root, 'db/import/mob_db.yml'), 'utf8'), overlay);
+    for (const bad of [overlay.replace('Index: 1', 'Index: 0'), overlay.replace('Index: 1', 'Index: 2'), overlay.replace('Poring_Card', 'Ghost_Card'), overlay.replace('      - Index: 1\n        Item:', '      - Item:'), overlay.replace('StealProtected: true', 'RandomOptionGroup: TEST')]) {
+      fs.writeFileSync(path.join(root, 'db/import/mob_db.yml'), bad);
+      assert.ok(buildPlan({ root, sampleMobs: [] }).blockers.some((b) => b.code === 'IMPORT_OVERLAY_DROPS_UNSUPPORTED_V1'));
+    }
+  });
+});
+
 test('retention rules, multiple simultaneous exceptions and unresolved data', () => withTree({}, (root) => {
   const plan = buildPlan({ root, sampleMobs: [] });
   assert.equal(plan.blockers.length, 0);
