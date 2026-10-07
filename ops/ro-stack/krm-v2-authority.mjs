@@ -75,6 +75,7 @@ export const G111_ASSETS_CONTINUATION_PATHS=Object.freeze([
   'ops/ro-stack/deploy-dashboard-manifest.ps1','ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs',
   'ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-v2-authority.mjs',
   'ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs',
+  'ops/ro-stack/tests/test-krm-release-executor.mjs',
   'ops/ro-stack/tests/test-krm-g111-assets-continuation.mjs','ops/ro-stack/tests/test-krm-rollover-binary-history.mjs',
 ]);
 export function validateG111AssetsContinuationAuthority(d,authority,facts) {
