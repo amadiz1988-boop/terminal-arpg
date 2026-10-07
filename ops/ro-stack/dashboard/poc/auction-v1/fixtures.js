@@ -58,6 +58,7 @@ window.AUCTION_FIXTURES = (() => {
     ['Oridecon', 20, 0, [], 20, 3800, 52 * H, '礦工阿明'],
     ['Elunium', 15, 0, [], 15, 2900, 18 * H, '礦工阿明'],
     ['White_Potion', 100, 0, [], 100, 1150, 69 * H, '藥師'],
+    ['Red_Potion', 50, 0, [], 50, 45, 30 * H, '測試玩家'],
   ].map(([item, qty, refine, cards, amount, unit, left, seller], i) => ({
     id: 1000 + i, item, qty: amount, refine, cards, unit, left, seller, version: 2,
   }));
@@ -102,6 +103,6 @@ window.AUCTION_FIXTURES = (() => {
   mails.push({ id: n++, kind: 'ADMIN', from: '鬼島傳說營運團隊', title: '維護補償', body: '感謝耐心等候，補償已附上。', read: false, star: true, at: 1700410800, attach: { item: 'White_Potion', amount: 20, state: 'UNCLAIMED' } });
   // Bag: other inventory rows not shown in the auction picker, current and max weight (rAthena units).
   const bag = { maxSlots: 100, otherSlots: 80, weight: 15000, maxWeight: 24000 };
-  return { items, listings, orders, inventory, myListings, myOrders, mails, zeny: 1250000, guildLeader: true, bag };
+  return { items, listings, orders, inventory, myListings, myOrders, mails, zeny: 1250000, guildLeader: true, bag, me: '測試玩家' };
 })();
 

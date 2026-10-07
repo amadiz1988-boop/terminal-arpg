@@ -3,6 +3,7 @@
 // here is a local demonstration receipt. Production UI renders Native receipts.
 (() => {
 const FX = window.AUCTION_FIXTURES;
+document.addEventListener('keydown', (e) => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute && t.getAttribute('role') === 'button' && t.tagName !== 'BUTTON') { e.preventDefault(); t.click(); } });
 // Items without an original client icon keep an empty frame; no substitute art.
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
 const $ = (s) => document.querySelector(s);
@@ -204,7 +205,7 @@ const refreshedText = () => '更新於 ' + new Date(S.refreshedAt || Date.now())
 function refreshBtn() { return '<button class="icon-btn dark refresh" id="refresh" type="button" aria-label="重新整理">' + refreshIcon + '</button>'; }
 function bindRefresh(p, again) { p.querySelector('#refresh').onclick = () => { S.refreshedAt = Date.now(); save(); again(p); toast('已更新'); }; }
 function marketRow(l, gone) {
-  return '<div class="row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + (gone ? '<span class="tag bad">已下架</span>' : '') + '</span><span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
+  return '<div class="row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + (gone ? '<span class="tag bad">已下架</span>' : l.seller === FX.me ? '<span class="tag ok">你的商品</span>' : '') + '</span><span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
     (gone ? '<button class="star" type="button" data-unwatch="' + l.id + '" aria-label="移除追蹤">✕</button>' : '<button class="star" type="button" data-watch="' + l.id + '" aria-label="' + (watching(l.id) ? '取消追蹤' : '加入追蹤') + '">' + (watching(l.id) ? '★' : '☆') + '</button>') + '</div>';
 }
 function bindMarketRows(p) {
@@ -265,12 +266,12 @@ function cardFilterSheet(p) {
   });
 }
 function buySheet(l) {
-  const total = l.unit * l.qty, enough = S.zeny >= total;
+  const total = l.unit * l.qty, enough = S.zeny >= total, own = l.seller === FX.me;
   openSheet('購買', heroHtml(l.item, l.refine, l.cards, '賣家 ' + l.seller + '・剩 ' + left(l.left)) +
     '<div class="card kv"><span>數量</span><b>' + l.qty + '</b><span>單價</span><b>' + Z(l.unit) + '</b><hr><span>支付</span><b class="total">' + Z(total) + '</b>' + (enough ? '<span>購買後持有</span><b>' + Z(S.zeny - total) : '<span>還差</span><b>' + Z(total - S.zeny)) + '</b></div>' +
     '<p class="hint">購買後物品會寄到郵件，到郵件領取即可。手續費由賣家支付。</p>' +
-    (enough ? '' : '<div class="banner alert">Zeny 不足</div>') +
-    '<div class="actions"><button class="pill" id="watchGo" type="button">' + (watching(l.id) ? '★ 已追蹤' : '☆ 追蹤') + '</button><button class="pill primary" id="buyGo" type="button"' + (enough ? '' : ' disabled') + '>確認購買</button></div>', (root) => {
+    (own ? '<div class="banner">這是你的商品，可到「寄售」分頁下架。</div>' : enough ? '' : '<div class="banner alert">Zeny 不足</div>') +
+    '<div class="actions"><button class="pill" id="watchGo" type="button">' + (watching(l.id) ? '★ 已追蹤' : '☆ 追蹤') + '</button><button class="pill primary" id="buyGo" type="button"' + (enough && !own ? '' : ' disabled') + '>確認購買</button></div>', (root) => {
     root.querySelector('#watchGo').onclick = () => { toast(toggleWatch(l)); closeSheet(); render(); };
     root.querySelector('#buyGo').onclick = (e) => submit(e.currentTarget, () => {
       S.zeny -= total; S.listings = S.listings.filter((x) => x.id !== l.id);
@@ -517,7 +518,9 @@ function readMail(m) {
   const a = m.attach;
   const att = a ? (a.zeny ? '<div class="card kv"><span>附件</span><b>' + Z(a.zeny) + '</b></div>' : '<div class="card kv"><span>附件</span><b>' + esc(label(a.item, a.refine, a.cards)) + ' ×' + a.amount + '</b></div>') : '';
   openSheet(m.title, '<div class="card"><p class="mail-body"><b>' + esc(m.from) + '</b>\n' + esc(m.body) + '</p></div>' + att +
+    (!a || a.state === 'CLAIMED' ? '<div class="actions"><button class="pill danger" id="delMail" type="button">刪除這封信</button></div>' : '') +
     (a && a.state !== 'CLAIMED' ? (() => { const adm = claimAdmission([a]); return '<p class="hint">' + bagLine() + '</p>' + (adm.ok ? '' : '<p class="err">' + esc(adm.reason) + '</p>') + '<div class="actions"><button class="pill primary" id="claim" type="button"' + (adm.ok ? '' : ' disabled') + '>領取附件</button></div>'; })() : a ? '<p class="hint">附件已領取</p>' : ''), (root) => {
+    root.querySelector('#delMail')?.addEventListener('click', (e) => submit(e.currentTarget, () => { if (m.attach && m.attach.state !== 'CLAIMED') return '附件未領取，不能刪除'; S.mails = S.mails.filter((x) => x !== m); return '已刪除'; }));
     root.querySelector('#claim')?.addEventListener('click', (e) => submit(e.currentTarget, () => {
       const adm = claimAdmission([a]); if (!adm.ok) return adm.reason;
       applyClaim(a); return '已領取附件';
