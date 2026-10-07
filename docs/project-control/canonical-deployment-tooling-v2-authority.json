@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "f83a03d18449352b2f4d754d5f4086e899398a33",
+  "tooling_sha": "3132c02f99a6d7d71e7fae1f4317b8c189f8235f",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -538,6 +538,39 @@
       "post_start_recovery": {
         "policy": "RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1",
         "plan_sha256": "7BBCD14AF00CC28933023660C896A1CD33005A34C3D45B68A9D8566A05361B94"
+      },
+      "executor_continuation": {
+        "schema_version": "refine-closure-executor-continuation-v1",
+        "original": {
+          "transaction_id": "G105_REFINE_DROP_RESTORE_20261008",
+          "owner": "G105_REFINE_DROP_RESTORE_20261008",
+          "producer": "f83a03d18449352b2f4d754d5f4086e899398a33",
+          "producer_fingerprint": "61D36952F596E4EFA8A84224B7A17930292CBB8D24A17E0479FF6E549622182A",
+          "bundle_sha256": "3fb70e216460773e3d14bc897ab592682a4489fc9c5c3df49204ce343a93abb7",
+          "producer_release_sha256": "566F02987CE43D8F7A543621B69A517C0E3FE470590FA55AE5160568C9DC8796",
+          "release_digest": "F4966DC12051E8AB5DFECC9EB0E35AC1CC9B9DF6DA8B2DF6664A2362FE0CAACA"
+        },
+        "closure": {
+          "authorization_id": "PC9_G105_REFINE_TECHNICAL_CLOSURE_PREP_20261008",
+          "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+          "fencing_generation": 26,
+          "authority_parent": "83be6da01628625e2608926dad4aac5ce84c120a",
+          "actions": [
+            "health",
+            "acceptance",
+            "finalize"
+          ]
+        },
+        "executor_sha": "3132c02f99a6d7d71e7fae1f4317b8c189f8235f",
+        "fingerprint": "C3B8BCF25D9C21203235B85C0DBE818D6C54002DAF75DFCD10BA93E5E4D7732E",
+        "changed_paths": [
+          "ops/ro-stack/krm-executor-contract.mjs",
+          "ops/ro-stack/krm-release-bundle.mjs",
+          "ops/ro-stack/krm-release-executor.mjs",
+          "ops/ro-stack/krm-v2-authority.mjs",
+          "ops/ro-stack/tests/test-krm-refine-closure.mjs"
+        ],
+        "diff_sha256": "7FD7581A1C2BF3D70D25EB3D454070DCF69D13FAF0E46DDE61C874951B404001"
       }
     }
   },
