@@ -325,6 +325,7 @@ by source inspection alone; each slice needs its own acceptance evidence.
 | `PL1-A-FACTUAL-DIARY` | `docs/roadmap/persistent-life-diary-v1.md#scoped-authorization-pl1-a-factual-diary-vertical-slice` | `ACTIVE` | `YES` |
 | `PL2-PERSISTENT-SOCIAL-PA` | `docs/roadmap/persistent-social-pa-v1.md` | `PLANNED` | `NO` |
 | `HYBRID-LOCAL-COMBAT-MIGRATION` | `docs/roadmap/hybrid-local-combat-migration.md` | `MIGRATION_IN_PROGRESS (STAGE2_CANARY_BOUNDED, GLOBAL_PROMOTION_PENDING)` | `NO` |
+| `G8L-WORLD-TREE-AUCTION-V1` | `docs/roadmap/world-tree-auction-mail-v1.md`、`docs/roadmap/world-tree-auction-native-contract-v1.md` | `ACTIVE` | `YES`（使用者 2026-10-08 授權；Native source + 隔離測試；Production 部署另依 GitHub First 流程） |
 
 Summary of PL1: characters live through a real in-world day, then produce at most
 one bounded LLM diary generation per in-world day, grounded in Event Ledger facts.

@@ -1891,3 +1891,24 @@
     }
   ]
 }
+    },
+    {
+      "id": "rathena-auction-escrow-mail-v1",
+      "capability": "rAthena auction escrow, buy-now settlement and system mail delivery",
+      "sources": [
+        "src/char/int_auction.cpp",
+        "src/map/intif.cpp",
+        "src/char/int_mail.cpp",
+        "conf/battle/feature.conf",
+        "https://rathena.org/board/topic/140279-showcase-auction-system",
+        "https://ragnarok.fandom.com/wiki/Unimplemented_RO_Features"
+      ],
+      "upstream_commit": "18e7572",
+      "last_reviewed": "2026-10-08",
+      "findings": "Native auction escrows the item and fee, settles buy-now by mailing item and Zeny, but refunds register/bid failures only to online characters, settles across separate transactions without checking mail_sendmail, and has no request id. Official servers removed it with legacy mail; client UI is absent after 2014-11-12.",
+      "reuse_decision": "PORTABLE_LOGIC",
+      "license_provenance": "GPL rAthena source in the canonical Native tree; forum script reviewed as behavior reference only, no code copied.",
+      "project_owner": "Native / World Tree auction",
+      "freshness": "CURRENT",
+      "stale_reference": false,
+      "version_conflict": "Ghost Island uses PA service transactions and project tables; native auction transaction flow is REJECT_LEGACY."

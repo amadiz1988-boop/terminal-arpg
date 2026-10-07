@@ -1,0 +1,427 @@
+'use strict';
+// World Tree Auction V1 isolated preview. Presentation only: every result shown
+// here is a local demonstration receipt. Production UI renders Native receipts.
+(() => {
+const FX = window.AUCTION_FIXTURES;
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const STORE = 'ghost-island.auction-v1.preview';
+const AUDIO = 'ghost-island.audio.preview';
+const FEE = 5000, TAX_BP = 300, MAX_TOTAL = 500000000, MAIL_CAP = 100, MAIL_WARN = 90;
+const tax = (t) => Math.floor(t * TAX_BP / 10000);
+const fmt = (n) => Number(n).toLocaleString('en-US');
+const Z = (n) => fmt(n) + ' Z';
+const icon = (aegis) => '/ro/client/items/' + aegis + '.png';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const bytes = (s) => new TextEncoder().encode(s).length;
+const left = (sec) => sec <= 0 ? '已到期' : sec >= 86400 ? Math.floor(sec / 86400) + ' 天 ' + Math.floor(sec % 86400 / 3600) + ' 小時' : Math.max(1, Math.floor(sec / 3600)) + ' 小時';
+const KIND = { weapon: '武器', armor: '防具', card: '卡片', box: '箱子', ore: '精煉材料', use: '消耗品' };
+const SUBS = {
+  weapon: [['dagger', '短劍'], ['1hsword', '單手劍'], ['2hsword', '雙手劍'], ['spear', '長矛'], ['axe', '斧'], ['mace', '鈍器'], ['staff', '杖'], ['bow', '弓'], ['knuckle', '拳套'], ['musical', '樂器'], ['whip', '鞭子'], ['book', '書'], ['katar', '拳刃'], ['gun', '槍'], ['huuma', '風魔飛鏢']],
+  armor: [['head', '頭飾'], ['armor', '鎧甲'], ['shield', '盾牌'], ['garment', '披肩'], ['shoes', '鞋子'], ['accessory', '飾品']],
+  card: [['weapon', '武器卡'], ['armor', '鎧甲卡'], ['shield', '盾牌卡'], ['garment', '披肩卡'], ['shoes', '鞋子卡'], ['head', '頭飾卡'], ['accessory', '飾品卡']],
+  box: [['random', '隨機箱'], ['album', '收集冊']],
+  ore: [['rough', '原石'], ['refined', '成品']],
+  use: [['heal', '回復'], ['teleport', '傳送'], ['buff', '輔助']],
+};
+const CATEGORY = { CARD: '卡片', CLEAN_EQUIPMENT: '無強化無插卡裝備', REFINE_ORE: '精煉礦石', RANDOM_BOX: '隨機箱' };
+
+let S = (() => {
+  try { const v = JSON.parse(localStorage.getItem(STORE)); if (v && v.v === 1 && !params.has('reset')) return v; } catch {}
+  const base = JSON.parse(JSON.stringify(FX));
+  if (params.get('mail') === 'full')
+    for (let i = 0; i < 10; i++) base.mails.push({ id: 900 + i, kind: 'PLAYER', from: '公會長', title: '公會通知 ' + (i + 1), body: '週末攻城集合。', read: i < 9, star: false, at: 1700500000 + i });
+  return { v: 1, ...base, tab: 'market', filter: { q: '', kind: 'all', sort: 'new' }, orderView: 'market', seq: 1 };
+})();
+const save = () => localStorage.setItem(STORE, JSON.stringify(S));
+const item = (k) => FX.items[k];
+const label = (k, refine, cards) => (refine ? '+' + refine + ' ' : '') + item(k).zh + (item(k).slots ? '[' + item(k).slots + ']' : '') + (cards && cards.length ? ' · ' + cards.map((c) => item(c).zh.replace('卡片', '')).join('、') : '');
+
+/* ---------- Toast ---------- */
+let toastTimer = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600); }
+
+/* ---------- Daily sin film with shock focus ---------- */
+let manifest = null, sin = null;
+const video = $('#bg'), blur = $('#bgBlur');
+function taipeiWeekday() {
+  const d = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', weekday: 'short' }).format(new Date());
+  return { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[d];
+}
+// Character-centred stage. The full 16:9 frame is laid out at cover scale with the
+// character anchored on screen (centred on portrait). The shock camera works
+// around the window and never moves or fades it.
+function shockScale() {
+  if (!sin) return;
+  const W = 1280, H = 720, vw = innerWidth, vh = innerHeight, [cx, cy] = sin.idleFocus;
+  const k = Math.max(vw / W, vh / H), fw = W * k, fh = H * k, portrait = vw < vh;
+  const ax = portrait ? vw * 0.5 : cx * vw, ay = portrait ? vh * 0.3 : cy * vh;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const left = clamp(ax - cx * fw, vw - fw, 0), top = clamp(ay - cy * fh, vh - fh, 0);
+  const st = document.documentElement.style;
+  st.setProperty('--fw', fw + 'px'); st.setProperty('--fh', fh + 'px');
+  st.setProperty('--fl', left + 'px'); st.setProperty('--ft', top + 'px');
+  const win = $('#auction'), r = win.hidden ? null : win.getBoundingClientRect();
+  let scale = 1, newLeft = left, newTop = top;
+  if (portrait) {
+    // Phone: shrink the frame and pin it to the top so it exactly fills the band above the window.
+    const band = r ? Math.max(vh * 0.25, r.top) : vh;
+    scale = Math.min(1, Math.max(band / fh, vw / fw));
+    const w = fw * scale;
+    newLeft = clamp(vw / 2 - cx * w, vw - w, 0); newTop = 0;
+  } else if (r) {
+    // Web: no zoom; slide right so the character sits in the middle of the area beside the window.
+    const freeLeft = Math.min(vw * 0.6, r.right + 8), charX = left + cx * fw;
+    newLeft = left + clamp((freeLeft + vw) / 2 - charX, 0, freeLeft);
+  }
+  st.setProperty('--shock-scale', scale.toFixed(3));
+  st.setProperty('--shock-dx', (newLeft - left) + 'px');
+  st.setProperty('--shock-dy', (newTop - top) + 'px');
+}
+addEventListener('resize', shockScale);
+function setFocus(f) { document.documentElement.style.setProperty('--focus-x', (f[0] * 100).toFixed(1) + '%'); document.documentElement.style.setProperty('--focus-y', (f[1] * 100).toFixed(1) + '%'); }
+function watchShock() {
+  if (sin && manifest && !video.paused) {
+    const t = video.currentTime, tl = manifest.timeline;
+    const shock = t >= tl.shockAt - 0.2 && t < tl.returnAt;
+    if (shock !== document.body.classList.contains('shock')) {
+      if (shock) shockScale();
+      document.body.classList.toggle('shock', shock);
+      setFocus(sin.idleFocus);
+      if (shock && Math.abs(blur.currentTime - t) > 0.25) blur.currentTime = t;
+    }
+  }
+  requestAnimationFrame(watchShock);
+}
+async function loadFilm() {
+  try { manifest = await (await fetch('/sin-assets/manifest.json')).json(); } catch { manifest = null; }
+  const day = Number(params.get('day')) || taipeiWeekday();
+  sin = manifest?.sins.find((s) => s.weekday === day) ?? null;
+  $('#sinBadge').innerHTML = sin ? esc(sin.name) + '・拍賣場管理員<small>今日管理員</small>' : '拍賣場管理員';
+  if (!sin) return;
+  setFocus(sin.idleFocus);
+  video.poster = '/sin-assets/' + sin.poster;
+  video.src = blur.src = '/sin-assets/' + sin.video;
+  shockScale();
+  video.play().catch(() => {}); blur.play().catch(() => {});
+  requestAnimationFrame(watchShock);
+  setupPlaylist();
+}
+
+/* ---------- BGM playlist + global volume ---------- */
+const bgm = $('#bgm');
+let audio = (() => { try { return { volume: 40, muted: false, ...JSON.parse(localStorage.getItem(AUDIO)) }; } catch { return { volume: 40, muted: false }; } })();
+let playlist = [], track = 0, started = false;
+function trackInfo() { return manifest?.bgm.tracks.find((t) => t.id === playlist[track]); }
+function applyVolume() {
+  const t = trackInfo();
+  bgm.volume = audio.muted ? 0 : Math.min(1, (audio.volume / 100) * (t?.playbackGain ?? 1));
+  $('#audioBtn').dataset.muted = String(audio.muted || audio.volume === 0);
+  $('#volume').value = audio.volume;
+  $('#volumeText').textContent = audio.muted ? '靜音' : audio.volume + '%';
+  $('#muteBtn').textContent = audio.muted ? '取消靜音' : '靜音';
+  $('#nowPlaying').textContent = t ? (started ? '正在播放：' : '點一下畫面開始播放：') + t.title : '';
+  localStorage.setItem(AUDIO, JSON.stringify(audio));
+}
+function playTrack(i) {
+  track = i % playlist.length;
+  const t = trackInfo();
+  bgm.src = '/sin-assets/' + encodeURIComponent(t.file).replace(/%2F/g, '/');
+  applyVolume();
+  if (started) bgm.play().catch(() => {});
+}
+function setupPlaylist() {
+  if (!manifest?.bgm || !sin?.playOrder) return;
+  playlist = sin.playOrder.slice();  // today's track first, then the fixed cycle
+  playTrack(0);
+}
+bgm.addEventListener('ended', () => playTrack(track + 1));
+const startAudio = () => { if (started || !playlist.length) return; started = true; bgm.play().catch(() => {}); applyVolume(); };
+window.addEventListener('pointerdown', startAudio, { once: false });
+$('#audioBtn').onclick = (e) => { e.stopPropagation(); const p = $('#volumePop'); p.hidden = !p.hidden; $('#audioBtn').setAttribute('aria-expanded', String(!p.hidden)); applyVolume(); };
+$('#volume').oninput = (e) => { audio.volume = Number(e.target.value); if (audio.volume > 0) audio.muted = false; applyVolume(); };
+$('#muteBtn').onclick = () => { audio.muted = !audio.muted; applyVolume(); };
+document.addEventListener('pointerdown', (e) => { const p = $('#volumePop'); if (!p.hidden && !p.contains(e.target) && !$('#audioBtn').contains(e.target)) { p.hidden = true; $('#audioBtn').setAttribute('aria-expanded', 'false'); } });
+
+/* ---------- Window: minimize / close / reopen ---------- */
+$('#minBtn').onclick = () => { $('#auction').hidden = true; $('#volumePop').hidden = true; const r = $('#restoreBtn'); r.textContent = '拍賣場' + (sin ? '・' + sin.name : ''); r.hidden = false; };
+$('#restoreBtn').onclick = () => { $('#restoreBtn').hidden = true; $('#auction').hidden = false; };
+$('#closeBtn').onclick = () => { $('#auction').hidden = true; $('#restoreBtn').hidden = true; $('#homePage').hidden = false; bgm.pause(); };
+$('#reopenBtn').onclick = () => {
+  $('#homePage').hidden = true; const tr = $('#travel'); tr.hidden = false;
+  setTimeout(() => { tr.hidden = true; $('#auction').hidden = false; if (started) bgm.play().catch(() => {}); }, 1200);
+};
+
+/* ---------- Pending command UX (receipt simulated in preview) ---------- */
+function submit(btn, work) {
+  if (btn.classList.contains('busy')) return;  // one command per click, never resubmit
+  btn.classList.add('busy'); const text = btn.textContent; btn.textContent = '處理中…';
+  setTimeout(() => { btn.classList.remove('busy'); btn.textContent = text; const msg = work(); save(); closeSheet(); render(); if (msg) toast(msg); }, 700);
+}
+
+/* ---------- Sheet ---------- */
+function openSheet(title, html, bind) { $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; bind?.($('#sheetBody')); }
+function closeSheet() { $('#sheet').hidden = true; $('#sheetBody').innerHTML = ''; }
+$('#sheetClose').onclick = closeSheet;
+$('#sheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#volumePop').hidden = true; } });
+
+const heroHtml = (k, refine, cards, sub) => '<div class="hero"><span class="ico"><img src="' + icon(k) + '" alt=""></span><div><b>' + esc(label(k, refine, cards)) + '</b><small>' + esc(sub) + '</small></div></div>';
+function stepper(id, value, max) {
+  return '<div class="stepper"><button type="button" data-step="-1" data-for="' + id + '">−</button><input id="' + id + '" inputmode="numeric" value="' + value + '" data-max="' + max + '"><button type="button" data-step="1" data-for="' + id + '">＋</button></div>';
+}
+function bindSteppers(root, onChange) {
+  root.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => { const i = root.querySelector('#' + b.dataset.for); const max = Number(i.dataset.max) || 1; i.value = Math.min(max, Math.max(1, (parseInt(i.value, 10) || 1) + Number(b.dataset.step))); onChange(); }));
+  root.querySelectorAll('.stepper input').forEach((i) => (i.oninput = onChange));
+}
+const intOf = (el, min, max) => { const v = parseInt(String(el.value).replace(/[^0-9]/g, ''), 10); return Number.isSafeInteger(v) && v >= min && v <= max ? v : null; };
+
+/* ---------- Market ---------- */
+function marketRows() {
+  const f = S.filter, q = f.q.trim();
+  const gear = f.kind === 'weapon' || f.kind === 'armor';
+  let rows = S.listings.filter((l) => (f.kind === 'all' || item(l.item).kind === f.kind) && (!f.sub || f.sub === 'all' || item(l.item).sub === f.sub) &&
+    (!gear || !f.noCard || !l.cards.length) && (!gear || !f.refine7 || l.refine >= 7) &&
+    (!gear || !(f.cards && f.cards.length) || l.cards.some((c) => f.cards.includes(c))) && (!q || label(l.item, l.refine, l.cards).includes(q)));
+  rows.sort(f.sort === 'low' ? (a, b) => a.unit - b.unit : f.sort === 'high' ? (a, b) => b.unit - a.unit : f.sort === 'end' ? (a, b) => a.left - b.left : (a, b) => b.id - a.id);
+  return rows;
+}
+function renderMarket(p) {
+  const f = S.filter;
+  p.innerHTML = '<div class="toolbar"><div class="search"><input id="q" type="search" placeholder="搜尋道具名稱" value="' + esc(f.q) + '" enterkeyhint="search"><select id="sort" aria-label="排序"><option value="new">最新</option><option value="low">價格低</option><option value="high">價格高</option><option value="end">即將結束</option></select></div>' +
+    '<div class="chips" id="kinds">' + [['all', '全部'], ...Object.entries(KIND)].map(([k, v]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + v + '</button>').join('') + '</div>' +
+    (SUBS[f.kind] ? '<div class="chips sub" id="subs">' + [['all', '全部' + KIND[f.kind]], ...SUBS[f.kind]].map(([k, v]) => { const n = k === 'all' ? 0 : S.listings.filter((l) => item(l.item).kind === f.kind && item(l.item).sub === k).length; return '<button type="button" data-sub="' + k + '" aria-pressed="' + ((f.sub || 'all') === k) + '"' + (k !== 'all' && !n ? ' class="none"' : '') + '>' + v + (k !== 'all' ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('') + '</div>' : '') +
+    (f.kind === 'weapon' || f.kind === 'armor' ? '<div class="chips sub" id="gearFlags"><button type="button" id="cardPick" aria-pressed="' + !!(f.cards && f.cards.length) + '">' + (f.cards && f.cards.length ? '插卡：' + esc(f.cards.map((c) => item(c).zh.replace('卡片', '')).join('、')) + ' ✕' : '插卡 ▾') + '</button><button type="button" data-flag="noCard" aria-pressed="' + !!f.noCard + '">未插卡</button><button type="button" data-flag="refine7" aria-pressed="' + !!f.refine7 + '">+7 以上</button></div>' : '') + '</div>' +
+    '<div class="list" id="list"></div>';
+  p.querySelector('#sort').value = f.sort;
+  const draw = () => {
+    const rows = marketRows();
+    p.querySelector('#list').innerHTML = rows.length ? rows.map((l) => '<button class="row" type="button" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + '</span><span class="meta">' + esc(l.seller) + '・剩 ' + left(l.left) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span></button>').join('') : '<p class="empty">找不到符合的商品</p>';
+    p.querySelectorAll('.row').forEach((r) => (r.onclick = () => buySheet(S.listings.find((l) => l.id === Number(r.dataset.id)))));
+  };
+  p.querySelector('#q').oninput = (e) => { f.q = e.target.value; draw(); };
+  p.querySelector('#sort').onchange = (e) => { f.sort = e.target.value; save(); draw(); };
+  p.querySelectorAll('#kinds button').forEach((b) => (b.onclick = () => { f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; save(); renderMarket(p); }));
+  p.querySelectorAll('#subs button').forEach((b) => (b.onclick = () => { f.sub = b.dataset.sub; save(); renderMarket(p); }));
+  p.querySelectorAll('#gearFlags button[data-flag]').forEach((b) => (b.onclick = () => { f[b.dataset.flag] = !f[b.dataset.flag]; if (b.dataset.flag === 'noCard' && f.noCard) f.cards = []; save(); renderMarket(p); }));
+  p.querySelector('#cardPick')?.addEventListener('click', () => { if (f.cards && f.cards.length) { f.cards = []; save(); renderMarket(p); } else cardFilterSheet(p); });
+  draw();
+}
+// Equipment card filter: cards actually socketed in current gear listings, with counts.
+function cardFilterSheet(p) {
+  const f = S.filter, counts = {};
+  for (const l of S.listings) if (item(l.item).kind === f.kind) for (const c of new Set(l.cards)) counts[c] = (counts[c] || 0) + 1;
+  const all = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  let picked = new Set(f.cards || []);
+  openSheet('依插卡篩選' + KIND[f.kind], '<input id="cardQ" class="card-search" type="search" placeholder="搜尋卡片名稱">' +
+    '<div class="grid-pick card" id="cardGrid" style="padding:8px"></div><p class="hint">可複選；裝備只要插了其中一張就會列出。</p>' +
+    '<div class="actions"><button class="pill" id="cardClear" type="button">清除</button><button class="pill primary" id="cardApply" type="button">套用</button></div>', (root) => {
+    const draw = () => {
+      const q = root.querySelector('#cardQ').value.trim();
+      const list = all.filter((c) => !q || item(c).zh.includes(q));
+      root.querySelector('#cardGrid').innerHTML = list.length ? list.map((c) => '<button type="button" data-card="' + c + '" aria-pressed="' + picked.has(c) + '"><img src="' + icon(c) + '" alt=""><span>' + esc(item(c).zh) + '</span><i>' + counts[c] + '</i></button>').join('') : '<p class="empty">目前市場上沒有插這張卡的' + KIND[f.kind] + '</p>';
+      root.querySelectorAll('[data-card]').forEach((b) => (b.onclick = () => { const c = b.dataset.card; picked.has(c) ? picked.delete(c) : picked.add(c); draw(); }));
+    };
+    root.querySelector('#cardQ').oninput = draw;
+    root.querySelector('#cardClear').onclick = () => { picked = new Set(); draw(); };
+    root.querySelector('#cardApply').onclick = () => { f.cards = [...picked]; if (f.cards.length) f.noCard = false; save(); closeSheet(); renderMarket(p); };
+    draw();
+  });
+}
+function buySheet(l) {
+  const total = l.unit * l.qty, enough = S.zeny >= total;
+  openSheet('購買', heroHtml(l.item, l.refine, l.cards, '賣家 ' + l.seller + '・剩 ' + left(l.left)) +
+    '<div class="card kv"><span>數量</span><b>' + l.qty + '</b><span>單價</span><b>' + Z(l.unit) + '</b><hr><span>支付</span><b class="total">' + Z(total) + '</b>' + (enough ? '<span>購買後持有</span><b>' + Z(S.zeny - total) : '<span>還差</span><b>' + Z(total - S.zeny)) + '</b></div>' +
+    '<p class="hint">購買後物品會寄到郵件，到郵件領取即可。手續費由賣家支付。</p>' +
+    (enough ? '' : '<div class="banner alert">Zeny 不足</div>') +
+    '<div class="actions"><button class="pill primary" id="buyGo" type="button"' + (enough ? '' : ' disabled') + '>確認購買</button></div>', (root) => {
+    root.querySelector('#buyGo').onclick = (e) => submit(e.currentTarget, () => {
+      S.zeny -= total; S.listings = S.listings.filter((x) => x.id !== l.id);
+      S.mails.push({ id: Date.now(), kind: 'SYSTEM', from: '拍賣場', title: '購買成功：' + label(l.item, l.refine, l.cards) + ' ×' + l.qty, body: '單價 ' + Z(l.unit) + ' × ' + l.qty + '\n支付 ' + Z(total), read: false, star: false, at: Date.now() / 1000, attach: { item: l.item, amount: l.qty, refine: l.refine, cards: l.cards, state: 'UNCLAIMED' } });
+      return '購買成功，物品已寄到郵件';
+    });
+  });
+}
+
+/* ---------- Sell ---------- */
+function sellBlock(inv) {
+  const it = item(inv.item);
+  if (it.restricted) return '無法交易';
+  if (inv.equipped) return '裝備中';
+  if (inv.bound) return '已綁定';
+  return '';
+}
+function renderSell(p) {
+  const open = S.myListings.filter((l) => l.state === 'ACTIVE').length;
+  p.innerHTML = '<div class="section-title"><span>上架道具</span><span>寄售中 ' + open + ' / 10</span></div>' +
+    '<div class="grid-pick card" style="padding:8px">' + S.inventory.map((v) => { const b = sellBlock(v); return '<button type="button" data-idx="' + v.idx + '" class="' + (b ? 'locked' : '') + '" title="' + esc(b) + '"><img src="' + icon(v.item) + '" alt=""><span>' + esc(item(v.item).zh) + '</span>' + (v.amount > 1 ? '<i>' + v.amount + '</i>' : '') + '</button>'; }).join('') + '</div>' +
+    '<p class="hint">上架費每筆 5,000 Z，成交時收成交金額 3%。期限三天，到期未售出會寄回郵件。</p>' +
+    '<div class="section-title"><span>我的寄售</span></div><div class="list">' +
+    (S.myListings.length ? S.myListings.map((l) => '<div class="row static"><span class="ico"><img src="' + icon(l.item) + '" alt=""></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + '</span><span class="meta">' + (l.state === 'ACTIVE' ? '<span class="tag ok">寄售中</span> 剩 ' + left(l.left) : '<span class="tag warn">已到期，已寄回郵件</span>') + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.state === 'ACTIVE' ? '<br><button class="pill small" type="button" data-cancel="' + l.id + '">下架</button>' : '') + '</span></div>').join('') : '<p class="empty">尚未寄售任何道具</p>') + '</div>';
+  p.querySelectorAll('.grid-pick button').forEach((b) => (b.onclick = () => {
+    const v = S.inventory.find((x) => x.idx === Number(b.dataset.idx)); const why = sellBlock(v);
+    if (why) return toast(item(v.item).zh + '：' + why + '，不能上架');
+    if (open >= 10) return toast('寄售中已達 10 筆上限');
+    listSheet(v);
+  }));
+  p.querySelectorAll('[data-cancel]').forEach((b) => (b.onclick = () => {
+    const l = S.myListings.find((x) => x.id === Number(b.dataset.cancel));
+    openSheet('下架', heroHtml(l.item, l.refine, l.cards, '下架後物品會寄回郵件，上架費不退還。') + '<div class="actions"><button class="pill danger" id="cancelGo" type="button">確認下架</button></div>', (root) => {
+      root.querySelector('#cancelGo').onclick = (e) => submit(e.currentTarget, () => {
+        l.state = 'CANCELLED'; S.myListings = S.myListings.filter((x) => x !== l);
+        S.mails.push({ id: Date.now(), kind: 'SYSTEM', from: '拍賣場', title: '寄售下架退回：' + label(l.item, l.refine, l.cards), body: '已依你的要求下架，物品已退回。上架費不退還。', read: false, star: false, at: Date.now() / 1000, attach: { item: l.item, amount: l.qty, refine: l.refine, state: 'UNCLAIMED' } });
+        return '已下架，物品已寄回郵件';
+      });
+    });
+  }));
+}
+function listSheet(v) {
+  const max = item(v.item).stack ? v.amount : 1;
+  openSheet('上架寄售', heroHtml(v.item, v.refine, v.cards, '背包持有 ' + v.amount) +
+    '<label class="field"><span>數量</span>' + stepper('qty', max, max) + '</label>' +
+    '<label class="field"><span>單價（Z）<em id="priceErr" class="err"></em></span><input id="unit" inputmode="numeric" placeholder="輸入單價"></label>' +
+    '<div class="card kv" id="calc"></div><div class="actions"><button class="pill primary" id="listGo" type="button" disabled>上架</button></div>', (root) => {
+    const calc = () => {
+      const qty = intOf(root.querySelector('#qty'), 1, max) ?? 1, unit = intOf(root.querySelector('#unit'), 1, MAX_TOTAL);
+      const total = unit ? unit * qty : 0, t = tax(total), ok = unit && total <= MAX_TOTAL && S.zeny >= FEE;
+      root.querySelector('#priceErr').textContent = unit && total > MAX_TOTAL ? '總價上限 5 億' : S.zeny < FEE ? 'Zeny 不足以支付上架費' : '';
+      root.querySelector('#calc').innerHTML = '<span>成交金額</span><b>' + Z(total) + '</b><span>成交稅 3%</span><b>−' + Z(t) + '</b><hr><span>售出後實收</span><b class="total">' + Z(total - t) + '</b><span>上架費（現在支付）</span><b>' + Z(FEE) + '</b>';
+      root.querySelector('#listGo').disabled = !ok;
+      return { qty, unit, total };
+    };
+    bindSteppers(root, calc); root.querySelector('#unit').oninput = calc; calc();
+    root.querySelector('#listGo').onclick = (e) => submit(e.currentTarget, () => {
+      const { qty, unit } = calc();
+      S.zeny -= FEE; v.amount -= qty; if (v.amount <= 0) S.inventory = S.inventory.filter((x) => x !== v);
+      S.myListings.unshift({ id: Date.now(), item: v.item, qty, refine: v.refine, cards: v.cards, unit, left: 3 * 86400, state: 'ACTIVE' });
+      return '已上架，期限三天';
+    });
+  });
+}
+
+/* ---------- Buy orders ---------- */
+function orderCategory(k) { const it = item(k); if (it.restricted) return null; return it.kind === 'card' ? 'CARD' : it.kind === 'ore' ? 'REFINE_ORE' : it.kind === 'box' ? 'RANDOM_BOX' : (it.kind === 'weapon' || it.kind === 'armor') ? 'CLEAN_EQUIPMENT' : null; }
+function fillable(o) { return S.inventory.filter((v) => v.item === o.item && !sellBlock(v) && (o.category !== 'CLEAN_EQUIPMENT' || (!v.refine && !v.cards.length))); }
+function renderOrders(p) {
+  const mine = S.orderView === 'mine';
+  p.innerHTML = '<nav class="seg small" role="tablist"><button role="tab" data-v="market" aria-selected="' + !mine + '">收購市場</button><button role="tab" data-v="mine" aria-selected="' + mine + '">我的收購</button></nav>' +
+    (mine ? '<div class="actions"><button class="pill primary" id="newOrder" type="button">刊登收購</button></div><div class="list">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, true)).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
+      : '<p class="hint">可直接把背包裡符合的道具賣給收購者，成交後 Zeny 會寄到郵件。</p><div class="list">' + S.orders.map((o) => orderRow(o, false)).join('') + '</div>');
+  p.querySelectorAll('.seg.small button').forEach((b) => (b.onclick = () => { S.orderView = b.dataset.v; save(); renderOrders(p); }));
+  p.querySelector('#newOrder')?.addEventListener('click', orderSheet);
+  p.querySelectorAll('[data-order]').forEach((r) => (r.onclick = () => fillSheet(S.orders.find((o) => o.id === Number(r.dataset.order)))));
+  p.querySelectorAll('[data-ocancel]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); cancelOrderSheet(S.myOrders.find((o) => o.id === Number(b.dataset.ocancel))); }));
+}
+function orderRow(o, mine) {
+  const pct = Math.round(o.filled / o.total * 100), can = !mine && fillable(o).length > 0;
+  return '<' + (mine ? 'div class="row static"' : 'button type="button" class="row' + (can ? '' : ' disabled') + '" data-order="' + o.id + '"') + '><span class="ico"><img src="' + icon(o.item) + '" alt=""></span><span><span class="name">' + esc(item(o.item).zh) + '<span class="tag">' + CATEGORY[o.category] + '</span></span><span class="meta">' + (mine ? '' : esc(o.buyer) + '・') + '已收 ' + o.filled + ' / ' + o.total + '・剩 ' + left(o.left) + (can ? '・<b>你有可交貨的道具</b>' : '') + '</span><div class="progress"><i style="width:' + pct + '%"></i></div></span><span class="price">' + Z(o.unit) + '<small>單價</small>' + (mine ? '<button class="pill small" type="button" data-ocancel="' + o.id + '">取消</button>' : '') + '</span></' + (mine ? 'div' : 'button') + '>';
+}
+function fillSheet(o) {
+  const have = fillable(o), stock = have.reduce((s, v) => s + v.amount, 0), max = Math.min(stock, o.total - o.filled);
+  if (!max) return toast('背包裡沒有符合條件的' + item(o.item).zh + (o.category === 'CLEAN_EQUIPMENT' ? '（需為 +0 且未插卡）' : ''));
+  openSheet('賣給收購者', heroHtml(o.item, 0, [], '收購者 ' + o.buyer + '・' + CATEGORY[o.category]) +
+    '<label class="field"><span>交貨數量（可交 ' + max + '）</span>' + stepper('fq', max, max) + '</label><div class="card kv" id="fcalc"></div><p class="hint">賣給收購者不收手續費，Zeny 會寄到郵件。</p><div class="actions"><button class="pill primary" id="fillGo" type="button">確認交貨</button></div>', (root) => {
+    const calc = () => { const q = intOf(root.querySelector('#fq'), 1, max) ?? 1; root.querySelector('#fcalc').innerHTML = '<span>單價</span><b>' + Z(o.unit) + '</b><hr><span>可得</span><b class="total">' + Z(o.unit * q) + '</b>'; return q; };
+    bindSteppers(root, calc); calc();
+    root.querySelector('#fillGo').onclick = (e) => submit(e.currentTarget, () => {
+      let q = calc(); const pay = o.unit * q; o.filled += q;
+      for (const v of have) { const take = Math.min(v.amount, q); v.amount -= take; q -= take; if (!q) break; }
+      S.inventory = S.inventory.filter((v) => v.amount > 0);
+      S.mails.push({ id: Date.now(), kind: 'SYSTEM', from: '拍賣場', title: '收購成交：' + item(o.item).zh + ' ×' + (o.unit ? pay / o.unit : 0), body: '單價 ' + Z(o.unit) + '\n實收 ' + Z(pay), read: false, star: false, at: Date.now() / 1000, attach: { zeny: pay, state: 'UNCLAIMED' } });
+      return '交貨完成，Zeny 已寄到郵件';
+    });
+  });
+}
+function orderSheet() {
+  const choices = Object.keys(FX.items).filter(orderCategory);
+  let pick = choices[0];
+  openSheet('刊登收購', '<div class="grid-pick card" style="padding:8px" id="opick">' + choices.map((k) => '<button type="button" data-k="' + k + '" aria-pressed="' + (k === pick) + '"><img src="' + icon(k) + '" alt=""><span>' + esc(item(k).zh) + '</span></button>').join('') + '</div>' +
+    '<p class="hint" id="ocat"></p><label class="field"><span>數量</span>' + stepper('oq', 1, 30000) + '</label>' +
+    '<label class="field"><span>單價（Z）<em id="oerr" class="err"></em></span><input id="ou" inputmode="numeric" placeholder="輸入單價"></label><div class="card kv" id="ocalc"></div>' +
+    '<p class="hint">刊登時先支付全部金額，期限三天；到期或取消時，未成交的金額與對應的 3% 會退回郵件，刊登費不退還。</p><div class="actions"><button class="pill primary" id="orderGo" type="button" disabled>刊登</button></div>', (root) => {
+    const calc = () => {
+      const q = intOf(root.querySelector('#oq'), 1, 30000) ?? 1, u = intOf(root.querySelector('#ou'), 1, MAX_TOTAL);
+      const total = u ? u * q : 0, t = tax(total), debit = FEE + total + t, ok = u && total <= MAX_TOTAL && S.zeny >= debit;
+      root.querySelector('#ocat').textContent = '收購類別：' + CATEGORY[orderCategory(pick)] + (orderCategory(pick) === 'CLEAN_EQUIPMENT' ? '（只收 +0、未插卡的裝備）' : '');
+      root.querySelector('#oerr').textContent = u && total > MAX_TOTAL ? '總價上限 5 億' : u && S.zeny < debit ? 'Zeny 不足' : '';
+      root.querySelector('#ocalc').innerHTML = '<span>收購金額</span><b>' + Z(total) + '</b><span>成交稅 3%</span><b>' + Z(t) + '</b><span>刊登費</span><b>' + Z(FEE) + '</b><hr><span>現在支付</span><b class="total">' + Z(debit) + '</b>';
+      root.querySelector('#orderGo').disabled = !ok; return { q, u, debit };
+    };
+    root.querySelectorAll('#opick button').forEach((b) => (b.onclick = () => { pick = b.dataset.k; root.querySelectorAll('#opick button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); calc(); }));
+    bindSteppers(root, calc); root.querySelector('#ou').oninput = calc; calc();
+    root.querySelector('#orderGo').onclick = (e) => submit(e.currentTarget, () => {
+      const { q, u, debit } = calc(); S.zeny -= debit;
+      S.myOrders.unshift({ id: Date.now(), item: pick, category: orderCategory(pick), unit: u, total: q, filled: 0, left: 3 * 86400, state: 'ACTIVE' });
+      return '已刊登收購，期限三天';
+    });
+  });
+}
+function cancelOrderSheet(o) {
+  const rest = (o.total - o.filled) * o.unit, refund = rest + tax(rest);
+  openSheet('取消收購', heroHtml(o.item, 0, [], '已收 ' + o.filled + ' / ' + o.total) + '<div class="card kv"><span>退回金額（含對應 3%）</span><b class="total">' + Z(refund) + '</b></div><p class="hint">退回的 Zeny 會寄到郵件，刊登費不退還。</p><div class="actions"><button class="pill danger" id="ocGo" type="button">確認取消</button></div>', (root) => {
+    root.querySelector('#ocGo').onclick = (e) => submit(e.currentTarget, () => {
+      S.myOrders = S.myOrders.filter((x) => x !== o);
+      S.mails.push({ id: Date.now(), kind: 'SYSTEM', from: '拍賣場', title: '收購取消退款：' + item(o.item).zh, body: '未成交金額與對應稅額已退回。', read: false, star: false, at: Date.now() / 1000, attach: { zeny: refund, state: 'UNCLAIMED' } });
+      return '已取消，退款已寄到郵件';
+    });
+  });
+}
+
+/* ---------- Mail ---------- */
+const unread = () => S.mails.filter((m) => !m.read).length;
+function mailBadge() {
+  const b = $('#mailBadge'), n = S.mails.length, u = unread();
+  b.hidden = u === 0; b.className = 'badge' + (n >= MAIL_CAP ? ' alert' : ''); b.textContent = n >= MAIL_CAP ? '!' : '';
+}
+function renderMail(p) {
+  const n = S.mails.length, list = S.mails.slice().sort((a, b) => b.at - a.at);
+  p.innerHTML = (n >= MAIL_CAP ? '<div class="banner alert">信箱已滿（' + n + ' / 100）。新郵件仍會寄達，最舊的未加星號信件會被自動刪除；有附件未領的信不會刪除。</div>' : n >= MAIL_WARN ? '<div class="banner">信箱 ' + n + ' / 100。超過 100 封後，最舊的未加星號信件會被自動刪除。</div>' : '') +
+    '<div class="actions"><button class="pill primary" id="compose" type="button">寫信</button>' + (FX.guildLeader ? '<button class="pill" id="guildMail" type="button">公會群發</button>' : '') + '</div>' +
+    '<div class="section-title"><span>收件匣</span><span>' + n + ' / 100</span></div><div class="list">' +
+    list.map((m) => '<div class="row mail-row' + (m.read ? '' : ' unread') + '" data-mail="' + m.id + '" role="button" tabindex="0"><span class="ico">' + (m.attach?.item ? '<img src="' + icon(m.attach.item) + '" alt="">' : m.attach ? '<b>Z</b>' : '✉') + '</span><span><span class="name">' + esc(m.title) + '</span><span class="meta">' + esc(m.from) + (m.attach ? (m.attach.state === 'CLAIMED' ? ' <span class="tag">已領取</span>' : ' <span class="tag warn">附件未領</span>') : '') + '</span></span><button class="star" type="button" data-star="' + m.id + '" aria-label="' + (m.star ? '取消星號' : '加星號') + '">' + (m.star ? '★' : '☆') + '</button></div>').join('') + '</div>';
+  p.querySelectorAll('[data-star]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const m = S.mails.find((x) => x.id === Number(b.dataset.star)); m.star = !m.star; save(); renderMail(p); }));
+  p.querySelectorAll('[data-mail]').forEach((r) => (r.onclick = () => readMail(S.mails.find((x) => x.id === Number(r.dataset.mail)))));
+  p.querySelector('#compose').onclick = () => composeSheet(false);
+  p.querySelector('#guildMail')?.addEventListener('click', () => composeSheet(true));
+}
+function readMail(m) {
+  m.read = true; save(); mailBadge();
+  const a = m.attach;
+  const att = a ? (a.zeny ? '<div class="card kv"><span>附件</span><b>' + Z(a.zeny) + '</b></div>' : '<div class="card kv"><span>附件</span><b>' + esc(label(a.item, a.refine, a.cards)) + ' ×' + a.amount + '</b></div>') : '';
+  openSheet(m.title, '<div class="card"><p class="mail-body"><b>' + esc(m.from) + '</b>\n' + esc(m.body) + '</p></div>' + att +
+    (a && a.state !== 'CLAIMED' ? '<div class="actions"><button class="pill primary" id="claim" type="button">領取附件</button></div>' : a ? '<p class="hint">附件已領取</p>' : ''), (root) => {
+    root.querySelector('#claim')?.addEventListener('click', (e) => submit(e.currentTarget, () => {
+      if (a.zeny) { if (S.zeny + a.zeny > 2147483647) return 'Zeny 已達上限，附件保留在郵件中'; S.zeny += a.zeny; }
+      else S.inventory.push({ idx: Date.now(), item: a.item, amount: a.amount, refine: a.refine ?? 0, cards: a.cards ?? [] });
+      a.state = 'CLAIMED'; return '已領取附件';
+    }));
+  });
+  render();
+}
+function composeSheet(guild) {
+  openSheet(guild ? '公會群發' : '寫信', (guild ? '<p class="hint">寄給全體公會成員，每天 3 次。</p>' : '<label class="field"><span>收件角色</span><input id="to" placeholder="角色名稱"></label>') +
+    '<label class="field"><span>標題 <em id="tb"></em></span><input id="title" maxlength="40"></label><label class="field"><span>內容 <em id="bb"></em></span><textarea id="body"></textarea></label><p class="hint">信件只能寄文字；交易請使用拍賣場。</p><div class="actions"><button class="pill primary" id="send" type="button" disabled>寄出</button></div>', (root) => {
+    const check = () => {
+      const t = root.querySelector('#title').value, b = root.querySelector('#body').value, tb = bytes(t), bb = bytes(b);
+      root.querySelector('#tb').textContent = tb + ' / 40'; root.querySelector('#bb').textContent = bb + ' / 500';
+      root.querySelector('#tb').className = tb > 40 ? 'err' : ''; root.querySelector('#bb').className = bb > 500 ? 'err' : '';
+      root.querySelector('#send').disabled = !(t && tb <= 40 && bb <= 500 && (guild || root.querySelector('#to').value.trim()));
+    };
+    root.querySelectorAll('input,textarea').forEach((i) => (i.oninput = check)); check();
+    root.querySelector('#send').onclick = (e) => submit(e.currentTarget, () => guild ? '已寄給公會成員' : '已寄出');
+  });
+}
+
+/* ---------- Render ---------- */
+function render() {
+  $('#zenyText').textContent = Z(S.zeny);
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
+  mailBadge();
+  const p = $('#panel');
+  ({ market: renderMarket, sell: renderSell, orders: renderOrders, mail: renderMail })[S.tab](p);
+}
+document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; save(); render(); $('#panel').scrollTop = 0; }));
+if (params.get('tab')) S.tab = params.get('tab');
+applyVolume(); render(); loadFilm();
+})();
+
