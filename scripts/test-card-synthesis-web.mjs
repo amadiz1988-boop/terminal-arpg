@@ -7,6 +7,7 @@ import {parsePools, cardSynthesisSnapshot, cardSynthesisPayload, validateCardSyn
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
+import {cardSynthesisSurface} from '../ops/ro-stack/dashboard/card-synthesis-ui.mjs';
 let checks = 0;
 const fixtureOnly = process.argv.includes('--diagnostic-fixture');
 const t = (name, fn) => { if (!fixtureOnly) { fn(); checks++; console.log('PASS', name); } };
@@ -232,6 +233,67 @@ await at('confirmed receipt with authoritative readback finishes', async () => {
   h.setSnapshots([snap, after]);
   await h.c.submit();
   assert.equal(h.c.state, 'CONFIRMED'); assert.deepEqual(h.c.detail.results, receipt.results); assert.equal(h.store.size, 0);
+});
+
+await at('loading window mounts before fresh GET and starts reels only after confirmed readback', async () => {
+  // Component DOM only: no Browser, layout timing, Native or gameplay claim.
+  class Element {
+    constructor() {
+      this.children = []; this.dataset = {}; this.attributes = {}; this.listeners = {}; this.className = '';
+      this.classList = {contains: c => this.className.split(' ').includes(c),
+        add: (...cs) => { this.className = [...new Set([...this.className.split(' '), ...cs])].join(' '); },
+        remove: (...cs) => { this.className = this.className.split(' ').filter(c => !cs.includes(c)).join(' '); }};
+    }
+    setAttribute(k, v) { this.attributes[k] = v; }
+    addEventListener(k, fn) { this.listeners[k] = fn; }
+    append(...nodes) { for (const n of nodes) { n.parent = this; this.children.push(n); } }
+    replaceChildren(...nodes) { for (const n of this.children) n.parent = null; this.children = []; this.append(...nodes); }
+    remove() { if (this.parent) this.parent.children = this.parent.children.filter(n => n !== this); this.parent = null; }
+    querySelector(selector) { for (const n of this.children) { if (n.classList.contains(selector.slice(1))) return n; const found = n.querySelector(selector); if (found) return found; } return null; }
+    get firstChild() { return this.children[0]; }
+    getBoundingClientRect() { return {width: 84, height: 112}; }
+    animate() { return {finished: new Promise(() => {}), cancel() {}, pause() {}, play() {}}; }
+    focus() {}
+  }
+  const priorDocument = globalThis.document, priorWindow = globalThis.window;
+  globalThis.document = {createElement: () => new Element()}; globalThis.window = {requestIdleCallback: () => {}};
+  let scene;
+  try {
+    const gate = () => { let release; const promise = new Promise(r => { release = r; }); return {promise, release}; };
+    const fresh = gate(), post = gate(), command = gate(), readback = gate(); let reads = 0, posts = 0;
+    const saved = new Map();
+    const c = new CardSynthesisController({newId: () => id,
+      storage: {setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k)},
+      update: (s, snapshot, d) => scene?.render(s, snapshot, d), request: async (path, options) => {
+        if (path === '/api/card_synthesis') { if (++reads === 1) { await fresh.promise; return snap; } await readback.promise; return after; }
+        if (options?.method === 'POST') { posts++; await post.promise; return {}; }
+        await command.promise; return {command: {commandId: id, action: 'service_card_synthesis', status: 'CONFIRMED', resultingRevision: 41, receipt}};
+      }});
+    c.snapshot = snap; c.select('BOSS', lines, svc); scene = cardSynthesisSurface(c);
+    const operation = c.submit();
+    const waiting = () => { assert.equal(scene.querySelector('.csr-stage')?.dataset.phase, 'LOADING'); assert.ok(scene.querySelector('.csr-panel')); assert.equal(scene.querySelector('.csr-lane'), null); assert.ok(scene.querySelector('.card-synthesis-submit').disabled); };
+    waiting(); assert.equal(reads, 1); assert.equal(posts, 0);
+    for (let n = 0; n < 10; n++) assert.equal(await c.submit(), false);
+    fresh.release(); await new Promise(r => setImmediate(r)); waiting(); assert.equal(posts, 1); assert.equal(saved.size, 1);
+    post.release(); await new Promise(r => setImmediate(r)); waiting();
+    command.release(); await new Promise(r => setImmediate(r)); waiting(); assert.equal(reads, 2);
+    readback.release(); await operation;
+    assert.equal(c.state, 'CONFIRMED'); assert.equal(saved.size, 0); assert.equal(posts, 1);
+    assert.equal(scene.querySelector('.csr-stage').dataset.phase, undefined); assert.ok(scene.querySelector('.csr-lane'));
+    const stages = scene.children.filter(n => n.classList.contains('csr-stage')); assert.equal(stages.length, 1);
+    scene.dispose(); assert.equal(scene.querySelector('.csr-stage'), null);
+
+    // Failure and uncertainty preserve recovery controls while showing no result.
+    const h = harness({command: () => ({})}); h.c.snapshot = snap; h.c.select('BOSS', lines, svc);
+    scene = cardSynthesisSurface(h.c); h.c.update = (s, snapshot, d) => scene.render(s, snapshot, d);
+    h.c.emit('VALIDATING'); h.c.pending = {...h.c.selection, charId: 9, accountId: 3}; h.c.emit('UNCERTAIN');
+    assert.equal(scene.querySelector('.csr-stage').dataset.phase, 'LOADING'); assert.equal(scene.querySelector('.csr-lane'), null);
+    assert.equal(scene.querySelector('.csr-actions').children[0].textContent, '核對原合成');
+    h.c.emit('RECONCILING'); assert.equal(scene.querySelector('.csr-actions').children[0].textContent, '核對原合成');
+    h.c.emit('REJECTED', 'INVENTORY_FULL'); assert.equal(scene.querySelector('.csr-stage'), null);
+    h.c.emit('VALIDATING'); h.c.snapshot = {...snap, charId: 10}; h.c.emit('REJECTED', 'CARD_SYNTHESIS_SELECTION_STALE');
+    assert.equal(scene.dataset.state, 'STALE_CHARACTER'); assert.equal(scene.querySelector('.csr-stage'), null);
+  } finally { scene?.dispose(); if (priorDocument === undefined) delete globalThis.document; else globalThis.document = priorDocument; if (priorWindow === undefined) delete globalThis.window; else globalThis.window = priorWindow; }
 });
 t('server routes, actions and page wiring exist', () => {
   const server = readFileSync(file('ops/ro-stack/dashboard.mjs'), 'utf8');

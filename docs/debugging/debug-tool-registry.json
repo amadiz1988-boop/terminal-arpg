@@ -82,7 +82,8 @@
       "covers": [
         "pending-projection-amplification",
         "rapid-click-single-post",
-        "authoritative-dual-readback"
+        "authoritative-dual-readback",
+        "terminal-rejection-not-masked-by-snapshot-reason"
       ],
       "command": "node --test scripts/test-kafra-web.mjs",
       "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
@@ -99,12 +100,34 @@
       ],
       "covers": [
         "feedback-dom-timing",
-        "confirmed-reel-dom-timing"
+        "confirmed-reel-dom-timing",
+        "click-to-visible-loading-shell",
+        "fresh-post-command-readback-timeline",
+        "reel-after-confirmation"
       ],
       "command": "CARD_SYNTHESIS_FEEDBACK_AUDIT_MS=800 node scripts/card-synthesis-browser-fixture.mjs",
       "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
       "gapIds": [
         "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-merchant-entry-request-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g104-player-latency-20261007/scripts/test-merchant-web.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "verified-entry-no-duplicate-catalog-get",
+        "pending-original-command-reconciliation",
+        "ordinary-reload-refresh"
+      ],
+      "command": "node --test scripts/test-merchant-web.mjs scripts/test-merchant-service-identity.mjs",
+      "limits": "Candidate source tests only; request count 1 to 0 on already verified service-entry mount. No first-visible or live timing improvement claim; polling and receipt/revision/generation/Zeny gates unchanged. Semantic append only on shared adoption.",
+      "gapIds": [
+        "GAP-G104-MERCHANT-ENTRY-REQUEST"
       ]
     }
   ],
@@ -143,6 +166,17 @@
         "g104-card-browser-feedback"
       ],
       "resolutionScope": "OWN_CANDIDATE_ONLY; live correlation remains unmeasured"
+    },
+    {
+      "id": "GAP-G104-MERCHANT-ENTRY-REQUEST",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "Bounded merchant entry duplicate catalog request diagnosis",
+      "requiredTool": "Existing controller tests extended with request count and pending readback checks",
+      "closedBy": [
+        "g104-merchant-entry-request-cost"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
     }
   ]
 }

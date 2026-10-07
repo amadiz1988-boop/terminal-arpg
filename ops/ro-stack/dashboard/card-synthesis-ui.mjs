@@ -46,7 +46,7 @@ export function cardSynthesisSurface(controller) {
   const notice = create('p', 'card-synthesis-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite'); notice.tabIndex = 0;
   footer.append(rowA, counter, rowB, notice, infoPanel);
   frame.append(tabs, list, footer); scene.append(frame);
-  let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null;
+  let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null, loading = null;
   const identity = {charId: controller.snapshot?.charId, accountId: controller.snapshot?.accountId};
   const currentCharacter = () => controller.snapshot?.charId === identity.charId && controller.snapshot?.accountId === identity.accountId;
   const pool = () => controller.snapshot?.pools?.find(p => p.name === poolName);
@@ -54,6 +54,31 @@ export function cardSynthesisSurface(controller) {
   const maxBatch = () => pool()?.batch ? MAX_BATCH_GROUPS : 1;
   const total = () => [...chosen.values()].reduce((n, q) => n + q, 0);
   const need = () => (pool()?.inputCount ?? 0) * batch;
+  const closeLoading = () => { loading?.remove(); loading = null; };
+  const showLoading = () => {
+    if (loading || reveal) return;
+    // Reuse the reveal window's outer shell; no reel or result exists before CONFIRMED.
+    loading = create('div', 'csr-stage'); loading.dataset.pool = poolName; loading.dataset.phase = 'LOADING';
+    loading.setAttribute('role', 'dialog'); loading.setAttribute('aria-modal', 'true'); loading.setAttribute('aria-label', '卡片合成'); loading.setAttribute('aria-busy', 'true');
+    const panel = create('div', 'csr-panel'), p = pool();
+    panel.append(create('div', 'csr-title', batch > 1 ? `${p.label}　合成 ×${batch}` : `${p.label}　合成中`),
+      create('p', 'csr-status'), create('div', 'csr-actions'));
+    panel.querySelector('.csr-status').setAttribute('aria-live', 'polite');
+    loading.append(panel); loading.tabIndex = -1; scene.append(loading); loading.focus({preventScroll: true});
+  };
+  const paintLoading = state => {
+    if (!loading) return;
+    loading.querySelector('.csr-status').textContent = notice.textContent;
+    const actions = loading.querySelector('.csr-actions'); actions.replaceChildren();
+    if (state === 'UNCERTAIN' || (state === 'RECONCILING' && !controller.checking)) {
+      loading.setAttribute('aria-busy', 'false');
+      const retry = create('button', 'primary', '核對原合成'), later = create('button', '', '稍後再看');
+      retry.type = later.type = 'button'; retry.disabled = controller.checking;
+      retry.addEventListener('click', () => { retry.disabled = true; check(); });
+      later.addEventListener('click', () => { closeLoading(); notice.focus(); });
+      actions.append(retry, later);
+    } else loading.setAttribute('aria-busy', 'true');
+  };
   // Card art loads on demand: when a pool is first shown, a small random sample of its art (and of
   // its upgrade pool) is fetched in idle time for the marquee; nothing loads the whole catalog.
   const warmed = new Set();
@@ -166,7 +191,7 @@ export function cardSynthesisSurface(controller) {
   scene.render = (state, snapshot, detail) => {
     if (!active) return; scene.dataset.state = state;
     if (!currentCharacter()) {
-      reveal?.close(); scene.querySelector('.town-service-quantity')?.remove(); chosen = new Map();
+      closeLoading(); reveal?.close(); scene.querySelector('.town-service-quantity')?.remove(); chosen = new Map();
       scene.dataset.state = 'STALE_CHARACTER'; notice.textContent = '角色已切換，請重新開啟卡片合成。'; paint(); return;
     }
     if (state === 'CONFIRMED' && detail) {
@@ -175,19 +200,20 @@ export function cardSynthesisSurface(controller) {
         revealed = detail.commandId;
         reveal = new CardSynthesisReveal({host: scene, catalog: catalogOf(snapshot), sourcePool: detail.pool,
           lanes: detail.batchCount, onClose: () => { reveal = null; if (active && currentCharacter()) { paint(); submit.focus(); } }});
+        closeLoading();
         reveal.land(detail.results);
       }
-    } else if (state === 'REJECTED') { notice.textContent = `合成未完成：${reasonText(detail)}；卡片與 Zeny 未變動。`; reveal?.fail(`${reasonText(detail)}；卡片與 Zeny 未變動。`); }
+    } else if (state === 'REJECTED') { closeLoading(); notice.textContent = `合成未完成：${reasonText(detail)}；卡片與 Zeny 未變動。`; reveal?.fail(`${reasonText(detail)}；卡片與 Zeny 未變動。`); }
     else if (state === 'UNCERTAIN') { notice.textContent = '結果待確認，點此核對原合成。'; reveal?.uncertain('結果尚未核對完成，不會重新送出或重新抽取。', check); }
-    else if (state === 'VALIDATING') notice.textContent = '正在核對卡片與 Zeny';
+    else if (state === 'VALIDATING') { showLoading(); notice.textContent = '正在核對卡片與 Zeny'; }
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
     else if (snapshot && !snapshot.available) notice.textContent = '請先前往卡片合成服務。';
-    paint();
+    paintLoading(state); paint();
   };
   const check = () => { if (controller.pending) void controller.checkResult(); };
   notice.addEventListener('click', check); notice.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
   submit.addEventListener('click', () => { if (!submit.disabled) confirmDialog(); });
-  scene.dispose = () => { active = false; reveal?.close(); };
+  scene.dispose = () => { active = false; closeLoading(); reveal?.close(); };
   scene.render(controller.state, controller.snapshot, controller.detail); return scene;
 }
 export function mountCardSynthesis() {
