@@ -2,6 +2,9 @@
   "schema": "ghost-island.debug-tool-registry.v1",
   "candidateOnly": true,
   "layers": ["API", "DEPLOYMENT"],
-  "tools": [{"id":"g106-web-column-consumer","status":"READY","path":"C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-authority-adapter.mjs","command":"node --test ops/ro-stack/tests/test-krm-authority-adapter.mjs ops/ro-stack/tests/test-krm-g112-release-consumers.mjs","layers":["API","DEPLOYMENT"],"covers":["web-column-source-binding","web-column-schema","ddl-failure-no-retry","native-adoption"],"gapIds":["GAP-G106-WEB-COLUMN-CONSUMER"]}],
+  "tools": [
+    {"id":"g106-web-column-consumer","status":"READY","path":"C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-authority-adapter.mjs","command":"node --test ops/ro-stack/tests/test-krm-authority-adapter.mjs ops/ro-stack/tests/test-krm-g112-release-consumers.mjs","layers":["API","DEPLOYMENT"],"covers":["web-column-source-binding","web-column-schema","ddl-failure-no-retry","native-adoption"],"gapIds":["GAP-G106-WEB-COLUMN-CONSUMER"]},
+    {"id":"g106-shared-asset-stage","status":"READY","path":"C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-shared-asset-stage.mjs","command":"node --test ops/ro-stack/tests/test-krm-shared-asset-stage.mjs","layers":["DEPLOYMENT"],"covers":["shared-stage-tracked-source","unknown-asset-rejection","asset-hash-conflict"]}
+  ],
   "gaps": [{"id":"GAP-G106-WEB-COLUMN-CONSUMER","status":"CLOSED","owner":"G106_PRESENTATION_INTEGRATION_20261007","capability":"Exact sixth Web-owned master_volume migration","requiredTool":"Extend existing producer/adapter/executor consumers and existing isolated tests","closedBy":["g106-web-column-consumer"],"resolutionScope":"SOURCE_CANDIDATE_ONLY"}]
 }

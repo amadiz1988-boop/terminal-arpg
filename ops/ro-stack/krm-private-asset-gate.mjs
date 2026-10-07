@@ -133,6 +133,13 @@ export function readKrmPayloadAssetManifest(privateRoot, krm = KRM, {releaseMani
   check(retired.every(p => manifest.assets.some(row => row.relative_path === p)||[...declared,...inherited].some(row=>row.relative_path===p)), 'KRM_RETIRED_ASSET_UNKNOWN');
   return {...manifest, assets: manifest.assets.filter(row => !retired.includes(row.relative_path)), retired_assets: retired};
 }
+export function inspectKrmAssetStage(stageRoot,manifest,releaseManifest) {
+  const shared=releaseManifest?.candidate_root && path.resolve(stageRoot)===path.resolve(releaseManifest.candidate_root);
+  const tracked=shared?new Set(git(stageRoot,'ls-files','-z').split('\0').filter(Boolean)):new Set();
+  const source=new Set((releaseManifest?.files||[]).filter(r=>r.source_class==='GIT_SOURCE'&&tracked.has(r.path)).map(r=>r.path));
+  return inspectAssets(stageRoot,manifest,{tracked:source});
+}
+
 export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM,releaseManifest,productionRoot}) {
   const KRM=contract;
   const a = KRM.assets, retired=releaseManifest?[...verifyKrmRetirementSources(releaseManifest,productionRoot,KRM),
@@ -185,7 +192,7 @@ export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, 
     check(original.length === row.size && krmDigest(original) === row.sha256, 'KRM_OVERLAY_BYTES_CHANGED');
   }
   for(const row of manifest.assets) boundedPath(stageRoot,row.relative_path);
-  const staged = inspectAssets(stageRoot, manifest);
+  const staged = inspectKrmAssetStage(stageRoot, manifest,releaseManifest);
   check(staged.ok && staged.required_asset_count === a.asset_count, 'KRM_STAGE_ASSET_MISMATCH');
   return {available:true, valid:true, private:verifyRemote, remote_verified:verifyRemote,
     remote_model:a.remote_model, repository:a.repository, git_sha:a.git_sha,

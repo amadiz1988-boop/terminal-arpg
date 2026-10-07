@@ -11,3 +11,5 @@
 本輪差異約 7 個工具檔與 1 個既有測試檔。直接 adapter/G112 consumer 112 案中 110 案首輪通過，兩案為舊錯誤代碼相容性；保留舊代碼後，受影響 11 案重跑全通過。另測正式 MariaDB 12.3.3 COM_STMT_PREPARE，語法通過，未執行 DDL。官方依據：[ALTER TABLE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table)、[INSTANT DDL](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-online-ddl/innodb-online-ddl-operations-with-the-instant-alter-algorithm)。實際 lock 與全域長交易仍 UNKNOWN，未擴權。
 
 Review：exact source/schema、保留五項 SQL、重用／失敗順序屬 FIX_MINIMAL；新框架、新 release kind、任意 SQL 支援為 NO_FIX。正式工具與 authority 採用、發布與 SQL/service/lease/apply 留 PC 核准。本文件不宣稱 Production、玩家驗收或 DDL 執行成功。
+
+正式 precheck 續作差異：6791 項素材零缺少、零 hash mismatch；共用 Web candidate 作 stageRoot 時，16 個已追蹤來源 metadata 被誤報為額外素材。只在 stageRoot 等於 candidate_root 時，將同時 Git tracked 且 release manifest 標示 GIT_SOURCE 的路徑交既有 inspectAssets tracked 參數；獨立素材樹仍嚴格檢查。直接測試驗證正常、未列管、tracked但未准入、僅宣告但未tracked、素材drift及獨立stage均維持預期。Native receipt owner 綁定用既有 importer 產生新 metadata，原 build/input evidence 保留，無 Native 重建或來源語意變更。此新增 consumer 尚待 PC 採用後正式重驗及單次 seal。
