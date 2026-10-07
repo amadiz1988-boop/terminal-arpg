@@ -33,6 +33,7 @@ node ops/ro-stack/dashboard/poc/auction-v1/preview-server.mjs
 - 收購市場篩選：搜尋、四類（卡片、裝備、精煉礦石、隨機箱）、「我能交貨」（只列背包有符合道具的收購單，乾淨裝備需 +0 未插卡）、排序（單價高／低、剩餘數量、即將結束）。
 - 郵件兩個入口：拍賣場郵件分頁，以及主頁面（示意主選單）的郵件；同一份資料與紅點。
 - 自己的商品標示「你的商品」且停用購買；單封刪除郵件（附件未領不可刪）；role=button 列支援 Enter／空白鍵。
+- 裝備洞數標籤與洞數篩選；名稱下方顯示插卡效果（twRO 客戶端說明原文），購買面板逐張列出。
 - 送出期間按鈕鎖定，避免重複送出。
 
 ## 驗證（2026-10-08，Codex 內建瀏覽器）
@@ -48,6 +49,7 @@ ORDER_FILTER = PASS（全部 7；隨機箱 2；我能交貨 3，+4 鐵盾正確�
 WATCH_REFRESH_CLAIM = PASS（追蹤第 11 筆提示上限；買下追蹤品後顯示已下架 1，清除後 9/10；重新整理更新時間；?bag=full 一鍵領取停用「需要 2 格，剩 1 格」；一般情況領取 4 件，背包 89→91、負重 1,500→2,270）
 ORDER_WATCH = PASS（追蹤 2/10；交滿 7 張波利卡片後顯示已結束 1，清除後 1/10）
 REVIEW_FIXES = PASS（你的商品標示、Enter 開啟、購買停用；刪除後 90→89；附件未領無刪除鈕）
+SLOTS_CARD_EFFECT = PASS（武器 7 件皆有洞數標籤與效果行；還有空洞 5 件、2 洞 3 件；購買面板 3/3 已插滿與海葵效果；390 寬 panel scrollWidth=clientWidth=357）
 FLOW_CLICK_THROUGH = PASS（購買、上架、無法交易提示、收購交貨、領取附件、標題超長停用、音量、最小化、關閉與重新開啟）
 CONSOLE_ERRORS = 0
 BROWSER_UI = LOCAL_PREVIEW_ONLY

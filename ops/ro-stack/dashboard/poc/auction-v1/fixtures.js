@@ -32,6 +32,10 @@ window.AUCTION_FIXTURES = (() => {
     Oridecon: 'refined', Elunium: 'refined', Oridecon_Stone: 'rough', Elunium_Stone: 'rough', Carnium: 'advanced', Bradium: 'advanced',
     Red_Potion: 'heal', White_Potion: 'heal', Wing_Of_Fly: 'teleport', Wing_Of_Butterfly: 'teleport' };
   for (const k in sub) items[k].sub = sub[k];
+  // Card effects from the twRO client item descriptions (OpenKore tables/twRO/itemsdescriptions.txt).
+  const effect = { Poring_Card: 'LUK+2。完全迴避+1。', Lunatic_Card: 'LUK+1。必殺攻擊+1。完全迴避+1。',
+    Hydra_Card: '對玩家人類型、人類型的物理攻擊力+20%。', Mummy_Card: '命中率+20' };
+  for (const k in effect) items[k].effect = effect[k];
   // rAthena item_db Weight (x10 of the displayed weight).
   const weight = { Knife: 400, Main_Gauche: 600, Stiletto: 700, Wand: 400, Guard: 300, Boots: 600, Poring_Card: 10, Lunatic_Card: 10, Hydra_Card: 10, Mummy_Card: 10,
     Old_Violet_Box: 200, Old_Blue_Box: 200, Old_Card_Album: 50, Oridecon: 200, Elunium: 200, Oridecon_Stone: 200, Elunium_Stone: 200, Carnium: 150, Bradium: 150,

@@ -41,6 +41,19 @@ const save = () => localStorage.setItem(STORE, JSON.stringify(S));
 const item = (k) => FX.items[k];
 const label = (k, refine, cards) => (refine ? '+' + refine + ' ' : '') + item(k).zh + (item(k).slots ? '[' + item(k).slots + ']' : '') + (cards && cards.length ? ' · ' + cards.map((c) => item(c).zh.replace('卡片', '')).join('、') : '');
 
+// Equipment slots and socketed card effects, so players see exactly what they buy.
+const gearKind = (k) => item(k).kind === 'weapon' || item(k).kind === 'armor';
+function slotTag(l) {
+  if (!gearKind(l.item)) return '';
+  const n = item(l.item).slots || 0, used = (l.cards || []).length;
+  return n ? '<span class="tag' + (used < n ? ' ok' : '') + '">洞 ' + used + '/' + n + '</span>' : '<span class="tag">無洞</span>';
+}
+function cardGroups(cards) { const m = new Map(); for (const c of cards || []) m.set(c, (m.get(c) || 0) + 1); return [...m]; }
+function cardLine(cards) {
+  return cardGroups(cards).map(([c, n]) => item(c).zh.replace('卡片', '') + (n > 1 ? ' ×' + n : '') + '：' + (item(c).effect || '效果資料缺漏')).join('；');
+}
+const baseName = (k, refine) => (refine ? '+' + refine + ' ' : '') + item(k).zh + (item(k).slots ? '[' + item(k).slots + ']' : '');
+
 /* ---------- Toast ---------- */
 let toastTimer = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600); }
@@ -188,7 +201,8 @@ function marketRows() {
   const gear = f.kind === 'weapon' || f.kind === 'armor';
   let rows = S.listings.filter((l) => (f.kind === 'all' || item(l.item).kind === f.kind) && (!f.sub || f.sub === 'all' || item(l.item).sub === f.sub) &&
     (!gear || !f.noCard || !l.cards.length) && (!gear || !f.refine7 || l.refine >= 7) &&
-    (!gear || !(f.cards && f.cards.length) || l.cards.some((c) => f.cards.includes(c))) && (!q || label(l.item, l.refine, l.cards).includes(q)));
+    (!gear || !(f.cards && f.cards.length) || l.cards.some((c) => f.cards.includes(c))) &&
+    (!gear || !f.slots || f.slots === 'any' || (f.slots === 'free' ? l.cards.length < (item(l.item).slots || 0) : (item(l.item).slots || 0) === Number(f.slots))) && (!q || label(l.item, l.refine, l.cards).includes(q)));
   rows.sort(f.sort === 'low' ? (a, b) => a.unit - b.unit : f.sort === 'high' ? (a, b) => b.unit - a.unit : f.sort === 'end' ? (a, b) => a.left - b.left : (a, b) => b.id - a.id);
   return rows;
 }
@@ -205,7 +219,7 @@ const refreshedText = () => '更新於 ' + new Date(S.refreshedAt || Date.now())
 function refreshBtn() { return '<button class="icon-btn dark refresh" id="refresh" type="button" aria-label="重新整理">' + refreshIcon + '</button>'; }
 function bindRefresh(p, again) { p.querySelector('#refresh').onclick = () => { S.refreshedAt = Date.now(); save(); again(p); toast('已更新'); }; }
 function marketRow(l, gone) {
-  return '<div class="row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + (gone ? '<span class="tag bad">已下架</span>' : l.seller === FX.me ? '<span class="tag ok">你的商品</span>' : '') + '</span><span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
+  return '<div class="row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(baseName(l.item, l.refine)) + (l.qty > 1 ? ' ×' + l.qty : '') + slotTag(l) + (gone ? '<span class="tag bad">已下架</span>' : l.seller === FX.me ? '<span class="tag ok">你的商品</span>' : '') + '</span>' + ((l.cards || []).length ? '<span class="cards-line">' + esc(cardLine(l.cards)) + '</span>' : '') + '<span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
     (gone ? '<button class="star" type="button" data-unwatch="' + l.id + '" aria-label="移除追蹤">✕</button>' : '<button class="star" type="button" data-watch="' + l.id + '" aria-label="' + (watching(l.id) ? '取消追蹤' : '加入追蹤') + '">' + (watching(l.id) ? '★' : '☆') + '</button>') + '</div>';
 }
 function bindMarketRows(p) {
@@ -227,7 +241,8 @@ function renderMarket(p) {
   p.innerHTML = head + '<div class="toolbar"><div class="search"><input id="q" type="search" placeholder="搜尋道具名稱" value="' + esc(f.q) + '" enterkeyhint="search"><select id="sort" aria-label="排序"><option value="new">最新上架</option><option value="low">價格低</option><option value="high">價格高</option><option value="end">即將結束</option></select>' + refreshBtn() + '</div>' +
     '<div class="chips" id="kinds">' + [['all', '全部'], ...Object.entries(KIND)].map(([k, v]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + v + '</button>').join('') + '</div>' +
     (SUBS[f.kind] ? '<div class="chips sub" id="subs">' + [['all', '全部' + KIND[f.kind]], ...SUBS[f.kind]].map(([k, v]) => { const n = k === 'all' ? 0 : S.listings.filter((l) => item(l.item).kind === f.kind && item(l.item).sub === k).length; return '<button type="button" data-sub="' + k + '" aria-pressed="' + ((f.sub || 'all') === k) + '"' + (k !== 'all' && !n ? ' class="none"' : '') + '>' + v + (k !== 'all' ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('') + '</div>' : '') +
-    (f.kind === 'weapon' || f.kind === 'armor' ? '<div class="chips sub" id="gearFlags"><button type="button" id="cardPick" aria-pressed="' + !!(f.cards && f.cards.length) + '">' + (f.cards && f.cards.length ? '插卡：' + esc(f.cards.map((c) => item(c).zh.replace('卡片', '')).join('、')) + ' ✕' : '插卡 ▾') + '</button><button type="button" data-flag="noCard" aria-pressed="' + !!f.noCard + '">未插卡</button><button type="button" data-flag="refine7" aria-pressed="' + !!f.refine7 + '">+7 以上</button></div>' : '') + '</div>' +
+    (f.kind === 'weapon' || f.kind === 'armor' ? '<div class="chips sub" id="gearFlags"><button type="button" id="cardPick" aria-pressed="' + !!(f.cards && f.cards.length) + '">' + (f.cards && f.cards.length ? '插卡：' + esc(f.cards.map((c) => item(c).zh.replace('卡片', '')).join('、')) + ' ✕' : '插卡 ▾') + '</button><button type="button" data-flag="noCard" aria-pressed="' + !!f.noCard + '">未插卡</button><button type="button" data-flag="refine7" aria-pressed="' + !!f.refine7 + '">+7 以上</button></div>' +
+      '<div class="chips sub" id="slotChips">' + [['any', '洞數不限'], ['0', '無洞'], ['1', '1 洞'], ['2', '2 洞'], ['3', '3 洞'], ['4', '4 洞'], ['free', '還有空洞']].map(([k, v]) => '<button type="button" data-slots="' + k + '" aria-pressed="' + ((f.slots || 'any') === k) + '">' + v + '</button>').join('') + '</div>' : '') + '</div>' +
     '<p class="hint refreshed">' + refreshedText() + '</p><div class="list" id="list"></div>';
   p.querySelector('#sort').value = f.sort;
   const draw = () => {
@@ -238,9 +253,10 @@ function renderMarket(p) {
   bindView(); bindRefresh(p, renderMarket);
   p.querySelector('#q').oninput = (e) => { f.q = e.target.value; draw(); };
   p.querySelector('#sort').onchange = (e) => { f.sort = e.target.value; save(); draw(); };
-  p.querySelectorAll('#kinds button').forEach((b) => (b.onclick = () => { f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; save(); renderMarket(p); }));
+  p.querySelectorAll('#kinds button').forEach((b) => (b.onclick = () => { f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; f.slots = 'any'; save(); renderMarket(p); }));
   p.querySelectorAll('#subs button').forEach((b) => (b.onclick = () => { f.sub = b.dataset.sub; save(); renderMarket(p); }));
   p.querySelectorAll('#gearFlags button[data-flag]').forEach((b) => (b.onclick = () => { f[b.dataset.flag] = !f[b.dataset.flag]; if (b.dataset.flag === 'noCard' && f.noCard) f.cards = []; save(); renderMarket(p); }));
+  p.querySelectorAll('#slotChips button').forEach((b) => (b.onclick = () => { f.slots = b.dataset.slots; save(); renderMarket(p); }));
   p.querySelector('#cardPick')?.addEventListener('click', () => { if (f.cards && f.cards.length) { f.cards = []; save(); renderMarket(p); } else cardFilterSheet(p); });
   draw();
 }
@@ -268,6 +284,7 @@ function cardFilterSheet(p) {
 function buySheet(l) {
   const total = l.unit * l.qty, enough = S.zeny >= total, own = l.seller === FX.me;
   openSheet('購買', heroHtml(l.item, l.refine, l.cards, '賣家 ' + l.seller + '・剩 ' + left(l.left)) +
+    (gearKind(l.item) ? '<div class="card kv"><span>洞數</span><b>' + (item(l.item).slots ? (l.cards || []).length + ' / ' + item(l.item).slots + (item(l.item).slots > (l.cards || []).length ? '（還有空洞）' : '（已插滿）') : '無洞') + '</b>' + cardGroups(l.cards).map(([c, n]) => '<span>' + esc(item(c).zh) + (n > 1 ? ' ×' + n : '') + '</span><b class="effect">' + esc(item(c).effect || '效果資料缺漏') + '</b>').join('') + '</div>' : '') +
     '<div class="card kv"><span>數量</span><b>' + l.qty + '</b><span>單價</span><b>' + Z(l.unit) + '</b><hr><span>支付</span><b class="total">' + Z(total) + '</b>' + (enough ? '<span>購買後持有</span><b>' + Z(S.zeny - total) : '<span>還差</span><b>' + Z(total - S.zeny)) + '</b></div>' +
     '<p class="hint">購買後物品會寄到郵件，到郵件領取即可。手續費由賣家支付。</p>' +
     (own ? '<div class="banner">這是你的商品，可到「寄售」分頁下架。</div>' : enough ? '' : '<div class="banner alert">Zeny 不足</div>') +
