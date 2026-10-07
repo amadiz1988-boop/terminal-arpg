@@ -114,6 +114,27 @@ function Write-LaunchEvidence([string]$Path, [object]$Value) {
   [IO.File]::Move($temporary,$Path)
 }
 function Read-LaunchEvidence([string]$Path) { return ([IO.File]::ReadAllText($Path) | ConvertFrom-Json) }
+# dashboard-service.ps1 writes state.startedAt as Unix epoch milliseconds right
+# after Start-Process, so it trails the process creation time by a few ms.
+# Parse that one format here and compare within a bounded window; the PID and
+# executable identity checks remain the generation proof.
+function ConvertFrom-UnixMillisecondsUtc($Value) {
+  if ($null -eq $Value) { throw 'LAUNCH_STARTED_AT_MISSING' }
+  $ms = 0L
+  if ($Value -is [string]) { if (-not [long]::TryParse($Value, [ref]$ms)) { throw 'LAUNCH_STARTED_AT_FORMAT' } }
+  elseif ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal]) {
+    if ([double]$Value -ne [math]::Floor([double]$Value)) { throw 'LAUNCH_STARTED_AT_FORMAT' }
+    $ms = [long]$Value
+  } else { throw 'LAUNCH_STARTED_AT_FORMAT' }
+  if ($ms -le 0) { throw 'LAUNCH_STARTED_AT_FORMAT' }
+  return [DateTimeOffset]::FromUnixTimeMilliseconds($ms).UtcDateTime
+}
+function Test-LaunchStartedWithin($RecordedUnixMs, [string]$ProcessStartedAt, [int]$MaxLagMs = 5000) {
+  $recorded = ConvertFrom-UnixMillisecondsUtc $RecordedUnixMs
+  $created = [DateTimeOffset]::Parse($ProcessStartedAt, [Globalization.CultureInfo]::InvariantCulture).UtcDateTime
+  $lag = ($recorded - $created).TotalMilliseconds
+  return ($lag -ge 0 -and $lag -le $MaxLagMs)
+}
 function Get-LaunchProcessIdentity([int]$ProcessId) {
   $p = Get-Process -Id $ProcessId -ErrorAction Stop
   $meta = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $ProcessId)

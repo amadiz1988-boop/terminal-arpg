@@ -1,3 +1,8 @@
+## 2026-10-07 G104 Dashboard停止檢查改為有界時間比對
+
+- 依G111事故，自身工具同樣把dashboard-service寫入的Unix毫秒startedAt當DateTime ticks，並要求與程序建立時間完全相等，所有一般啟動的Dashboard都會被擋下。新增共用解析與0~5000ms有界比對，PID與執行檔身分檢查不變。
+- 直接測試在PowerShell 5.1與7通過並重現舊比對失敗；相關回歸736 PASS。Production與G111未觸碰。
+
 ## 2026-10-07 G104 KRM正向phase自動回復空備份路徑
 
 - recover-web失敗判定為真實canonical缺陷：KRM正向phase設定krmRestoreGate，Restore-All因此讀取正向entry不存在的Backup，傳空路徑給雜湊。修正為只有entry帶Backup時使用，否則用本次RunRoot備份。原失敗測試轉綠，4份回歸與5個abort反向群組通過。

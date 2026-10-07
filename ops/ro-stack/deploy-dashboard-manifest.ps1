@@ -532,7 +532,7 @@ function Invoke-DashboardStop([int]$OldPid) {
     if([int]$state.pid -ne $OldPid){throw 'DASHBOARD_STOP_STATE_IDENTITY_CHANGED'}
     $identity=Get-LaunchProcessIdentity $OldPid
     if ($script:krmRestoreGate.g108_dashboard) { Assert-G108DashboardIdentity $script:krmRestoreGate.g108_dashboard $identity }
-    elseif (-not $state.startedAt -or ([DateTime]$state.startedAt).ToUniversalTime() -ne ([DateTime]$identity.started_at).ToUniversalTime()) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
+    elseif (-not (Test-LaunchStartedWithin $state.startedAt ([string]$identity.started_at))) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
     $ownedProcess=Assert-DashboardProcessIdentity $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs')
   }
   # Stop the held generation, not a second state-file PID read by the service.
