@@ -1,9 +1,19 @@
 import { CONFIG_ROW_SCHEMAS, defaultConfigRow, getConfigPath } from './config-schema.mjs';
+import { readFileSync } from 'node:fs';
 
 // Pinned OpenKore attackSkillSlot ordered first-match M1 subset. This only
 // transports character intent; Native/rAthena decide skill and target legality.
 const admittedPaths = new Set(['skill', 'level', 'disabled', 'conditions.hp', 'conditions.sp', 'conditions.timeout']);
 const defaults = defaultConfigRow('attackSkill');
+let skillMetadata;
+function compatibleSelfSkill(row) {
+  if (row.isSelfSkill !== true) return false;
+  try {
+    skillMetadata ??= JSON.parse(readFileSync(new URL('../../../public/ro/data/skill-trees.json', import.meta.url), 'utf8'));
+    return Object.values(skillMetadata.jobs).some(job => job.skills.some(skill =>
+      skill.id === Number(row.skill) && skill.targetType === 'Self' && skill.automationMode === 'attackSelf'));
+  } catch { return false; }
+}
 
 function percentCondition(value) {
   const text = String(value ?? '').trim();
@@ -25,6 +35,8 @@ export function resolveAttackSkillProfile(config) {
       return { ok: false, reason: 'ATTACK_SKILL_SLOTS_UNSUPPORTED', index };
     for (const descriptor of CONFIG_ROW_SCHEMAS.attackSkill) {
       if (admittedPaths.has(descriptor.path)) continue;
+      // Native derives its target from rAthena INF_SELF_SKILL; preserve matching intent.
+      if (descriptor.path === 'isSelfSkill' && compatibleSelfSkill(row)) continue;
       if (JSON.stringify(getConfigPath(row, descriptor.path)) !== JSON.stringify(getConfigPath(defaults, descriptor.path)))
         return { ok: false, reason: 'ATTACK_SKILL_CONDITION_UNSUPPORTED', index, key: descriptor.path };
     }

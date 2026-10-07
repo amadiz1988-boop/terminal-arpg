@@ -36,4 +36,17 @@ assert.equal(resolveAttackSkillProfile(config).reason, 'ATTACK_SKILL_PERCENT_CON
 first.conditions.hp = '< 60%';
 first.disabled = true;
 assert.equal(resolveAttackSkillProfile(config).slots[0].skillId, 46);
+const selfConfig = defaultCanonicalConfig();
+const selfRow = defaultConfigRow('attackSkill');
+Object.assign(selfRow, { skill: '516', level: 10, isSelfSkill: true });
+selfConfig.combat.skills.attackSlots = [selfRow];
+const before = JSON.stringify(selfConfig);
+assert.equal(resolveAttackSkillProfile(selfConfig).slots[0].skillId, 516);
+assert.equal(resolveAttackSkillProfile(selfConfig).slots[0].level, 10);
+assert.equal(JSON.stringify(selfConfig), before, 'self-target player intent is preserved');
+selfRow.skill = '5';
+assert.equal(resolveAttackSkillProfile(selfConfig).reason, 'ATTACK_SKILL_CONDITION_UNSUPPORTED');
+selfRow.skill = '516';
+selfRow.conditions.whenStatusActive = 'Blessing';
+assert.equal(resolveAttackSkillProfile(selfConfig).key, 'conditions.whenStatusActive');
 console.log('M1_ATTACK_SKILL_PROFILE_PASS');
