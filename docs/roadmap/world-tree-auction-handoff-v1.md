@@ -5,7 +5,8 @@
 
 2026-10-08 T3 checkpoint：Native `4d25377`，下架、取消、到期計時器、Admin 郵件持久化函式、信箱清理及稽核函式已完成來源與隔離測試。SQLite 497、core 121、SQL 146、PA PS 756／C++ 144、source 176 PASS；Release 成功。
 歷史結果及限制見 [T3 狀態](world-tree-auction-t3-status.md)。續作 Native `505ff6a` 已補持久化物品凍結及既有計時器稽核，SQLite 549、source 187 PASS，Release 成功。原報告的 audit RETURN_TO_USER 已由本批 FIX_MINIMAL 取代。
-T4/T5 已接入 Dashboard 來源及共用 UI live 分支，18 個 Node tests、桌機／手機 32 controls PASS（fixture HTTP）。最新 consumer、精確缺口及部署限制見 [Web 接線狀態](world-tree-auction-web-integration-status.md)。[上一批續作狀態](world-tree-auction-continuation-status.md) 保留歷史；世界樹 generator／AUCTION entry、Native prune／Admin transport 仍缺，相關操作保持停用。
+T4/T5 已接入 Dashboard 來源及共用 UI live 分支，18 個 Node tests、桌機／手機 32 controls PASS（fixture HTTP）。consumer 及部署限制見 [Web 接線狀態](world-tree-auction-web-integration-status.md)。[上一批續作狀態](world-tree-auction-continuation-status.md) 保留歷史。
+2026-10-08 接線提案已核對 G106 `635f1385`：世界樹 generator 與手機選單存在；待接的是 AUCTION entry、Native prune／Admin callers。精確來源、owner/hunk 交集、既有傳輸與限定測試見 [最小接線提案](world-tree-auction-wiring-proposal-v1.md)。提案尚未採納，原五交易及 Hub gate 保留；任意地圖 claim 另需 Native 交易 owner 處理，不能歸類為低風險 Web 接線。Production 未動，Product Done = NO。
 
 ## 1. 目前完成到哪裡
 
