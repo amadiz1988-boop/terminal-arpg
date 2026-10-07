@@ -1,26 +1,50 @@
 // CI-824-TW card synthesis reveal. Presentation only: the integrated surface opens
 // after a confirmed, read-back Native receipt; every target comes from that receipt.
 // Skipping or finishing the animation never changes or decides the transaction.
+import {BBCardEffects} from './card-synthesis-effects.mjs';
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-const pick = list => list[Math.floor(Math.random() * list.length)];
-const jitter = (value, amount) => value + (Math.random() * 2 - 1) * amount;
+const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
+const jitter = (value, amount, random) => value + (random() * 2 - 1) * amount;
 // The marquee is the requested synthesis presentation, so it plays even when the OS asks for reduced motion.
-const MIN_SPIN_MS = 1400; // the marquee always runs long enough to be seen before it slows down
+const MIN_SPIN_MS = 2000;
+const REEL_MS = 15000; // visible reel start to final stop; end rays/audio/hold follow separately
 const MAX_LANES = 8;      // a large batch shows at most this many marquees; every result is still shown afterwards
 const TEASE_FROM = 0.46;
 
 // Landing in "cards left before the target" (negative = past it). Every lane shares the fast run
-// and slow-down, then picks a random ending so the stop card stays uncertain to the last moment.
-const RUN = [[0, 24], [0.28, 7], [0.46, 2.8]];
+// and slow-down. All five endings are available for either outcome and always finish on the receipt.
+const RUN = [[0, 14], [0.12, 10], [0.28, 6.5], [0.46, 3]]; // after two seconds, immediately slow to about 56% of opening speed, then keep slowing
 const ENDINGS = [
-  () => [[0.62, jitter(1.4, 0.2)], [0.78, jitter(0.6, 0.1)], [0.9, jitter(0.22, 0.05)], [1, 0]],                 // long crawl
-  () => [[0.62, jitter(1.2, 0.2)], [0.75, jitter(0.15, 0.05)], [0.84, jitter(-0.45, 0.1)], [0.92, jitter(-0.3, 0.05)], [1, 0]], // overshoot, come back
-  () => [[0.64, jitter(1.1, 0.1)], [0.76, 0.5], [0.89, jitter(0.48, 0.02)], [1, 0]],                             // hold on half a card, slide on
-  () => [[0.64, jitter(1.3, 0.1)], [0.75, 1.0], [0.88, 0.98], [1, 0]],                                          // fake stop on the card before
-  () => [[0.62, jitter(0.8, 0.1)], [0.75, -1.0], [0.88, -0.98], [1, 0]],                                        // fake stop past it, roll back
-  () => [[0.6, jitter(0.9, 0.1)], [0.71, jitter(-0.35, 0.1)], [0.81, jitter(0.32, 0.08)], [0.91, jitter(-0.1, 0.04)], [1, 0]], // double rock
+  r => [[0.62, jitter(1.2, 0.15, r)], [0.77, jitter(0.2, 0.05, r)], [0.88, jitter(-0.55, 0.12, r)], [0.95, -0.18], [1, 0]], // slow overshoot
+  r => [[0.62, jitter(0.9, 0.1, r)], [0.76, jitter(-1.15, 0.1, r)], [0.87, -0.85], [0.95, -0.22], [1, 0]],             // reverse from the next card
+  r => [[0.62, jitter(1.1, 0.1, r)], [0.74, 0.5], [0.84, 0.5], [0.92, jitter(-0.5, 0.1, r)], [0.97, -0.15], [1, 0]], // half-card pause, overshoot
+  r => [[0.62, jitter(0.8, 0.1, r)], [0.74, -0.5], [0.84, -0.5], [0.93, -0.2], [1, 0]],                              // half-card pause, reverse
+  r => [[0.62, jitter(1.4, 0.15, r)], [0.77, 0.6], [0.89, 0.22], [0.96, 0.04], [1, 0]],                            // clean, slow stop
 ];
-function landingProfile() { return [...RUN, ...pick(ENDINGS)()]; }
+export function landingProfile(random = Math.random) { return [...RUN, ...pick(ENDINGS, random)(random)]; }
+
+// Cosmetic decoys only. Every shuffled ten-card block has seven source-pool and three
+// upgrade-pool cards, regardless of the result. MVP has no upgrade pool and stays MVP-only.
+// Shuffle bags keep several different illustrations visible instead of repeating one winner.
+export function marqueeCards(primary, secondary, count, random = Math.random) {
+  const shuffle = cards => {
+    for (let i = cards.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]];
+    }
+    return cards;
+  };
+  const bags = new Map(), cards = [];
+  const next = source => {
+    let bag = bags.get(source);
+    if (!bag?.length) { bag = shuffle([...new Set(source.cards)]); bags.set(source, bag); }
+    return {itemId: bag.pop(), pool: source.pool};
+  };
+  while (cards.length < count) {
+    const deck = shuffle(Array.from({length: 10}, (_, i) => secondary && i >= 7 ? secondary : primary));
+    for (const source of deck) { cards.push(next(source)); if (cards.length === count) break; }
+  }
+  return cards;
+}
 
 // On-demand art cache. Nothing loads up front: the window warms a small random sample of its
 // pool in the background, confirmed results jump the queue, and a card shows its illustration
@@ -120,12 +144,12 @@ function fillerFrom(cards) {
 }
 
 export class CardSynthesisReveal {
-  constructor({host, catalog, sourcePool, lanes, onClose}) {
-    Object.assign(this, {catalog, sourcePool, onClose, landed: 0, animations: [], timers: [], state: 'SPINNING', results: null, startedAt: Date.now(), total: lanes});
+  constructor({host, catalog, sourcePool, lanes, onClose, effectsFactory = (stage, blocked) => new BBCardEffects(stage, blocked)}) {
+    Object.assign(this, {catalog, sourcePool, onClose, landed: 0, animations: [], endings: [], lanes: [], timers: [], state: 'PREPARING', results: null, total: lanes});
     lanes = Math.min(lanes, MAX_LANES);
     const p = catalog.pools[sourcePool];
-    this.filler = fillerFrom(p.cards);
-    this.upFiller = p.upgrade ? fillerFrom(catalog.pools[p.upgrade.targetPool].cards) : [];
+    this.primaryFiller = {pool: sourcePool, cards: fillerFrom(p.cards)};
+    this.secondaryFiller = p.upgrade ? {pool: p.upgrade.targetPool, cards: fillerFrom(catalog.pools[p.upgrade.targetPool].cards)} : null;
     this.stage = el('div', 'csr-stage'); this.stage.dataset.pool = sourcePool;
     this.stage.setAttribute('role', 'dialog'); this.stage.setAttribute('aria-modal', 'true'); this.stage.setAttribute('aria-label', '卡片合成');
     this.flash = el('div', 'csr-flash');
@@ -133,26 +157,53 @@ export class CardSynthesisReveal {
     this.lanesBox = el('div', 'csr-lanes');
     if (lanes > 3) this.lanesBox.classList.add('csr-compact');
     if (lanes > 4) { this.lanesBox.classList.add('csr-grid'); this.panel.classList.add('csr-panel-wide'); }
-    this.status = el('p', 'csr-status', '結果已核對，點擊畫面可跳過'); this.status.setAttribute('aria-live', 'polite');
+    this.status = el('p', 'csr-status', '結果已核對，正在準備動畫'); this.status.setAttribute('aria-live', 'polite');
     this.actions = el('div', 'csr-actions');
     this.panel.append(this.title, this.lanesBox, this.status, this.actions);
     this.stage.append(this.panel, this.flash);
-    this.lanes = Array.from({length: lanes}, () => this.lane());
     this.stage.addEventListener('click', event => { if (!event.target.closest('button')) this.skip(); });
     this.stage.addEventListener('keydown', event => { if (event.key === 'Escape' || event.key === ' ') { event.preventDefault(); this.skip(); } });
     this.stage.tabIndex = -1; host.append(this.stage); this.stage.focus({preventScroll: true});
+    this.effects = effectsFactory(this.stage, () => this.buttons([
+      ['重試音效', () => { this.effects.playSound(); this.actions.replaceChildren(); }, true],
+      ['查看已確認卡片', () => { if (this.results) this.show(0); }, false],
+    ]));
+    this.ready = this.effects.ready.then(() => {
+      if (this.state !== 'PREPARING') return;
+      this.lanes = Array.from({length: lanes}, () => this.lane());
+      this.state = 'SPINNING'; this.startedAt = Date.now();
+      this.status.textContent = '結果已核對，點擊畫面可跳過';
+      this.effects.start(this.lanes.map(l => l.frame));
+      if (this.results) this.land(this.results);
+      if (this.skipRequested) this.skip();
+    }).catch(() => {
+      if (this.state === 'CLOSED') return;
+      this.effects.dispose(); this.state = 'ASSET_ERROR';
+      for (const l of this.lanes) l.spin?.cancel();
+      this.status.textContent = '動畫素材載入失敗；合成結果已確認。';
+      this.buttons([['查看已確認卡片', () => { if (this.results) this.show(0); }, true]]);
+    });
   }
   lane() {
     const lane = el('div', 'csr-lane'), strip = el('div', 'csr-strip'), marker = el('div', 'csr-marker');
-    const loop = Array.from({length: 14}, () => pick(this.filler));
-    for (const id of [...loop, ...loop]) strip.append(cardNode(id, this.sourcePool));
+    const loop = marqueeCards(this.primaryFiller, this.secondaryFiller, 20);
+    for (const card of [...loop, ...loop]) strip.append(cardNode(card.itemId, card.pool));
     lane.append(strip, marker); this.lanesBox.append(lane);
     const step = (strip.firstChild?.getBoundingClientRect().width || 84) + 8;
-    const spin = strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-14 * step}px)`}], {duration: 1100, iterations: Infinity});
-    return {lane, strip, spin};
+    const spin = strip.animate([{transform: 'translateX(0)'}, {transform: `translateX(${-loop.length * step}px)`}], {duration: 4400, iterations: Infinity});
+    const frame = {readCardMotion: () => {
+      const r = marker.getBoundingClientRect(), c = strip.firstChild.getBoundingClientRect();
+      return {offset: r.left + r.width / 2 - strip.getBoundingClientRect().left - c.width / 2,
+        step: c.width + 8, clearance: Math.max(0, (r.width - c.width) / 2)};
+    }, getBoundingClientRect: () => {
+      const r = marker.getBoundingClientRect(), c = strip.firstChild.getBoundingClientRect();
+      return {left: r.left + (r.width - c.width) / 2, top: r.top + (r.height - c.height) / 2, width: c.width, height: c.height};
+    }};
+    return {lane, strip, spin, frame};
   }
   // results: [{itemId, pool, upgraded}] taken from a confirmed receipt only.
   land(results) {
+    if (this.state === 'PREPARING' || this.state === 'ASSET_ERROR') { if (results.length === this.total) this.results = results; return; }
     if (this.state !== 'SPINNING' || results.length !== this.total) return;
     this.results = results;
     const wait = MIN_SPIN_MS - (Date.now() - this.startedAt);
@@ -164,25 +215,26 @@ export class CardSynthesisReveal {
     this.lanes.forEach((_, i) => {
       const res = results[i];
       const {lane, strip, spin} = this.lanes[i]; spin?.cancel();
-      const before = Array.from({length: 26}, (_, k) => res.upgraded && k > 18 && this.upFiller.length && Math.random() < 0.5 ? pick(this.upFiller) : pick(this.filler));
-      const after = Array.from({length: 4}, () => pick(this.filler));
-      strip.replaceChildren(...before.map(id => cardNode(id, this.sourcePool)), cardNode(res.itemId, res.pool, true), ...after.map(id => cardNode(id, this.sourcePool)));
+      const decoys = marqueeCards(this.primaryFiller, this.secondaryFiller, 40);
+      const before = decoys.slice(0, 30), after = decoys.slice(30);
+      strip.replaceChildren(...before.map(c => cardNode(c.itemId, c.pool)), cardNode(res.itemId, res.pool, true), ...after.map(c => cardNode(c.itemId, c.pool)));
       const target = strip.children[before.length]; target.classList.add('csr-target');
       const w = target.getBoundingClientRect().width || 84, gap = 8, laneW = lane.getBoundingClientRect().width || 320;
       const end = laneW / 2 - (before.length * (w + gap) + w / 2), step = w + gap;
-      const duration = 5400 + i * 240 + Math.random() * 1600;
+      const duration = Math.max(1000, REEL_MS - (Date.now() - this.startedAt) - (this.lanes.length - 1 - i) * 100);
       const anim = strip.animate(landingProfile().map(([offset, left]) => ({offset, transform: `translateX(${end + left * step}px)`,
-        filter: left > 6 ? 'blur(2px)' : left > 1.5 ? 'blur(0.6px)' : 'blur(0)', easing: offset < 0.46 ? 'linear' : 'ease-in-out'})),
+        easing: offset < 0.46 ? 'linear' : 'ease-in-out'})),
       {duration, fill: 'forwards'});
       this.animations.push(anim); anim.finished.then(() => this.hit(i), () => {});
+      this.effects.resetLane(i);
       this.timers.push(setTimeout(() => { if (!lane.classList.contains('csr-landed')) lane.classList.add('csr-teasing'); }, duration * TEASE_FROM));
     });
   }
   hit(i) {
     const {lane, strip} = this.lanes[i], res = this.results[i], target = strip.querySelector('.csr-target');
-    if (!target || lane.classList.contains('csr-landed')) return;
-    lane.classList.remove('csr-teasing'); lane.classList.add('csr-landed'); target.classList.add('csr-hit');
-    lane.append(el('div', 'csr-burst'));
+    if (this.state !== 'LANDING' || !target || lane.classList.contains('csr-landed')) return;
+    lane.classList.remove('csr-teasing'); lane.classList.add('csr-landed');
+    this.endings.push(this.effects.land(i, target));
     if (res.upgraded) {
       lane.classList.add('csr-upgraded');
       lane.append(el('span', 'csr-upgrade-badge', '升階！'));
@@ -190,19 +242,23 @@ export class CardSynthesisReveal {
     if (++this.landed === this.lanes.length) this.done();
   }
   skip() {
-    if (this.state === 'QUEUED' && this.results) { for (const l of this.lanes) l.spin?.cancel(); this.show(0); }
-    else if (this.state === 'LANDING') for (const a of this.animations) a.finish();
-    else if (this.state === 'SETTLED') { clearTimeout(this.showTimer); this.show(0); }
+    if (this.state === 'PREPARING') { this.skipRequested = true; return; }
+    if (this.state === 'QUEUED' && this.results) { this.startedAt = Date.now() - MIN_SPIN_MS; this.state = 'SPINNING'; this.land(this.results); }
+    if (this.state === 'LANDING') for (const a of this.animations) a.finish();
     else if (this.state === 'SHOW' && this.index < this.results.length - 1) this.show(this.index + 1);
   }
   done() {
-    // Brief pause on the stopped marquee, then each result is shown alone.
-    this.state = 'SETTLED'; this.status.textContent = '';
-    this.showTimer = setTimeout(() => this.show(0), 1300);
+    this.state = 'SETTLED'; this.status.textContent = ''; this.actions.replaceChildren();
+    Promise.all(this.endings).then(() => {
+      if (this.state !== 'SETTLED') return;
+      this.timers.push(setTimeout(() => { if (this.state === 'SETTLED') this.show(0); }, 1000));
+    });
   }
   // Single-card showcase: smoke jets start behind the card, so the card hides their core and
   // only the plume that spills past its edges is visible.
   show(index) {
+    if (this.state === 'CLOSED') return;
+    this.effects.dispose();
     this.state = 'SHOW'; this.index = index;
     this.stopSmoke();
     const res = this.results[index], view = cardArt(res.itemId), total = this.results.length;
@@ -284,7 +340,7 @@ export class CardSynthesisReveal {
   }
   fail(message) {
     if (this.state === 'DONE') return;
-    this.state = 'DONE'; for (const l of this.lanes) l.spin?.cancel();
+    this.state = 'DONE'; this.effects.dispose(); for (const l of this.lanes) l.spin?.cancel();
     this.stage.classList.add('csr-stopped'); this.title.textContent = '合成未完成'; this.status.textContent = message;
     this.buttons([['返回', () => this.close(), true]]);
   }
@@ -301,7 +357,7 @@ export class CardSynthesisReveal {
   }
   close() {
     this.state = 'CLOSED';
-    clearTimeout(this.showTimer); this.stopSmoke();
+    this.effects.dispose(); this.stopSmoke();
     for (const t of this.timers) clearTimeout(t);
     for (const a of this.animations) a.cancel();
     for (const l of this.lanes) l.spin?.cancel();

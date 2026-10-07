@@ -239,13 +239,21 @@ await at('loading window mounts before fresh GET and starts reels only after con
   // Component DOM only: no Browser, layout timing, Native or gameplay claim.
   class Element {
     constructor() {
-      this.children = []; this.dataset = {}; this.attributes = {}; this.listeners = {}; this.className = '';
+      this.children = []; this.dataset = {}; this.attributes = {}; this.listeners = {}; this.className = ''; this.style = {setProperty() {}};
       this.classList = {contains: c => this.className.split(' ').includes(c),
         add: (...cs) => { this.className = [...new Set([...this.className.split(' '), ...cs])].join(' '); },
-        remove: (...cs) => { this.className = this.className.split(' ').filter(c => !cs.includes(c)).join(' '); }};
+        remove: (...cs) => { this.className = this.className.split(' ').filter(c => !cs.includes(c)).join(' '); },
+        toggle: (c, on = !this.classList.contains(c)) => { if (on) this.classList.add(c); else this.classList.remove(c); }};
     }
     setAttribute(k, v) { this.attributes[k] = v; }
+    removeAttribute(k) { delete this.attributes[k]; }
     addEventListener(k, fn) { this.listeners[k] = fn; }
+    removeEventListener(k) { delete this.listeners[k]; }
+    prepend(...nodes) { for (const n of nodes) n.parent = this; this.children.unshift(...nodes); }
+    getContext() { return null; }
+    play() { return Promise.resolve(); }
+    pause() {}
+    load() {}
     append(...nodes) { for (const n of nodes) { n.parent = this; this.children.push(n); } }
     replaceChildren(...nodes) { for (const n of this.children) n.parent = null; this.children = []; this.append(...nodes); }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(n => n !== this); this.parent = null; }
@@ -255,8 +263,13 @@ await at('loading window mounts before fresh GET and starts reels only after con
     animate() { return {finished: new Promise(() => {}), cancel() {}, pause() {}, play() {}}; }
     focus() {}
   }
-  const priorDocument = globalThis.document, priorWindow = globalThis.window;
-  globalThis.document = {createElement: () => new Element()}; globalThis.window = {requestIdleCallback: () => {}};
+  const globals = ['document', 'window', 'Audio', 'requestAnimationFrame', 'cancelAnimationFrame', 'MutationObserver'];
+  const prior = new Map(globals.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  globalThis.document = {createElement: () => new Element(), addEventListener() {}, removeEventListener() {}};
+  globalThis.window = {requestIdleCallback() {}, addEventListener() {}, removeEventListener() {}};
+  globalThis.Audio = Element;
+  globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = () => {};
+  globalThis.MutationObserver = class {observe() {} disconnect() {}};
   let scene;
   try {
     const gate = () => { let release; const promise = new Promise(r => { release = r; }); return {promise, release}; };
@@ -279,7 +292,12 @@ await at('loading window mounts before fresh GET and starts reels only after con
     command.release(); await new Promise(r => setImmediate(r)); waiting(); assert.equal(reads, 2);
     readback.release(); await operation;
     assert.equal(c.state, 'CONFIRMED'); assert.equal(saved.size, 0); assert.equal(posts, 1);
-    assert.equal(scene.querySelector('.csr-stage').dataset.phase, undefined); assert.ok(scene.querySelector('.csr-lane'));
+    assert.equal(scene.querySelector('.csr-stage').dataset.phase, undefined);
+    // This component stub has no WebGL/assets. The confirmed reveal must keep its
+    // accessible result fallback; real reel rendering is covered by Browser tests.
+    await new Promise(r => setImmediate(r));
+    assert.match(scene.querySelector('.csr-status').textContent, /合成結果已確認/);
+    assert.equal(scene.querySelector('.csr-actions').firstChild.textContent, '查看已確認卡片');
     const stages = scene.children.filter(n => n.classList.contains('csr-stage')); assert.equal(stages.length, 1);
     scene.dispose(); assert.equal(scene.querySelector('.csr-stage'), null);
 
@@ -293,7 +311,7 @@ await at('loading window mounts before fresh GET and starts reels only after con
     h.c.emit('REJECTED', 'INVENTORY_FULL'); assert.equal(scene.querySelector('.csr-stage'), null);
     h.c.emit('VALIDATING'); h.c.snapshot = {...snap, charId: 10}; h.c.emit('REJECTED', 'CARD_SYNTHESIS_SELECTION_STALE');
     assert.equal(scene.dataset.state, 'STALE_CHARACTER'); assert.equal(scene.querySelector('.csr-stage'), null);
-  } finally { scene?.dispose(); if (priorDocument === undefined) delete globalThis.document; else globalThis.document = priorDocument; if (priorWindow === undefined) delete globalThis.window; else globalThis.window = priorWindow; }
+  } finally { scene?.dispose(); for (const [key, descriptor] of prior) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; } }
 });
 t('server routes, actions and page wiring exist', () => {
   const server = readFileSync(file('ops/ro-stack/dashboard.mjs'), 'utf8');

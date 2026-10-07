@@ -1,4 +1,5 @@
 // Visual helpers extracted from the frozen Merchant/Refine handoff.
+import {audioControl, minimizeButton, audioPrefs as readAudioPrefs} from './service-audio.mjs';
 // Provenance and exact source hashes: docs/project-control/ci824-krm-ui-restoration-v1.md.
 import {refineAssets} from './refine-assets.mjs';
 export const create=(tag,className='',text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -46,15 +47,12 @@ const REFINE_SOUND = Object.freeze({
   fail: `${REFINE_UI}/bs_refine_failed.wav`,
 });
 function forgeSoundAllowed() {
-  try {
-    // audioPrefs is the Dashboard's global sound setting (app.js).
-    // eslint-disable-next-line no-undef
-    return audioPrefs.soundEnabled && !audioPrefs.muted && audioPrefs.soundVolume > 0;
-  } catch { return true; }
+  const prefs = readAudioPrefs();
+  return prefs.soundEnabled && !prefs.muted && prefs.soundVolume > 0 && (prefs.masterVolume ?? 100) > 0;
 }
 function forgeVolume() {
-  // eslint-disable-next-line no-undef
-  try { return Math.max(0, Math.min(1, audioPrefs.soundVolume / 100)) * 0.7; } catch { return 0.5; }
+  const prefs = readAudioPrefs();
+  return Math.max(0, Math.min(1, prefs.soundVolume / 100 * (prefs.masterVolume ?? 100) / 100)) * 0.7;
 }
 
 function forgeQuake(target, strong = false) {
@@ -91,23 +89,9 @@ function forgeFilm(shakeTarget) {
   return video;
 }
 
-function forgeSoundToggle(video, label = '鍛造聲') {
-  const sound = create('button', 'forge-sound');
-  sound.type = 'button';
-  const paint = () => {
-    sound.textContent = video.muted ? '🔇' : '🔊';
-    sound.title = video.muted ? `開啟${label}` : `關閉${label}`;
-    sound.setAttribute('aria-label', sound.title);
-  };
-  sound.addEventListener('click', () => {
-    video.muted = !video.muted;
-    video.volume = forgeVolume();
-    const phase = video.closest('.forge-stage')?.dataset.phase ?? '';
-    if (video.paused && !phase.startsWith('result')) void video.play().catch(() => {});
-  });
-  video.addEventListener('volumechange', paint);
-  paint();
-  return sound;
+// Shared World Tree speaker: global volume bar and mute; this film or voice follows them.
+function forgeSoundToggle(video) {
+  return audioControl({media: video, className: 'forge-sound'}).node;
 }
 
 function forgeSparks(count) {
@@ -144,8 +128,9 @@ const phoneLayout = () => window.matchMedia('(max-width: 520px)').matches;
 
 function playMerchantVoice(video) {
   const voice = video.voice;
-  if (!voice || video.muted || voice.ended || !voice.paused) return;
+  if (!voice) return;
   voice.volume = Math.min(1, forgeVolume() / 0.7);
+  if (video.muted || voice.ended || !voice.paused) return;
   void voice.play().catch(() => {});
 }
 
@@ -226,7 +211,7 @@ function roWindowFrame(title, subtitle) {
   close.title = '關閉';
   close.setAttribute('aria-label', '關閉');
   close.addEventListener('click', () => { closeSurface(); window.ServiceEntryContext?.close(); });
-  bar.append(close);
+  bar.append(minimizeButton(frame), close);
   frame.append(bar);
   return frame;
 }

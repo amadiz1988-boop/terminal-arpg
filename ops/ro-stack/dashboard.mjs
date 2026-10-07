@@ -4828,6 +4828,7 @@ await sql(`CREATE TABLE IF NOT EXISTS web_preferences (
   sound_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   music_volume TINYINT UNSIGNED NOT NULL DEFAULT 20,
   sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 35,
+  master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100,
   damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14,
   damage_float_scale SMALLINT UNSIGNED NOT NULL DEFAULT 500,
@@ -4847,6 +4848,8 @@ await sql(`CREATE TABLE IF NOT EXISTS web_preferences (
   show_pet_in_ranking TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
   updated_at BIGINT UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
+await sql(`ALTER TABLE web_preferences
+  ADD COLUMN IF NOT EXISTS master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100;`);
 await sql(`ALTER TABLE web_preferences
   ADD COLUMN IF NOT EXISTS damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER sound_volume,
   ADD COLUMN IF NOT EXISTS damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14 AFTER damage_floats_enabled,
@@ -10231,6 +10234,7 @@ const defaultPreferences = Object.freeze({
   soundEnabled: true,
   musicVolume: 20,
   soundVolume: 35,
+  masterVolume: 100,
   damageFloatsEnabled: true,
   damageFloatSize: 14,
   damageFloatScale: 500,
@@ -10274,7 +10278,7 @@ async function queryPreferences(accountId) {
   const cached = preferenceCache.get(Number(accountId));
   if (cached && Date.now() - cached.at < 60000) return { ...cached.value };
   const output = await sql(
-    `SELECT music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking FROM web_preferences WHERE account_id=${Number(accountId)} LIMIT 1;`,
+    `SELECT music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking,master_volume FROM web_preferences WHERE account_id=${Number(accountId)} LIMIT 1;`,
   );
   if (!output) {
     const value = { ...defaultPreferences };
@@ -10304,6 +10308,7 @@ async function queryPreferences(accountId) {
     petReduceActivityInLog: row[18] === '1',
     showPetInProfile: row[19] === '1',
     showPetInRanking: row[20] === '1',
+    masterVolume: preferenceVolume(row[21], 100),
   };
   preferenceCache.set(Number(accountId), { at: Date.now(), value });
   return { ...value };
@@ -10321,6 +10326,7 @@ async function savePreferences(accountId, input) {
           : current.soundEnabled,
       musicVolume: preferenceVolume(input.musicVolume, current.musicVolume),
       soundVolume: preferenceVolume(input.soundVolume, current.soundVolume),
+      masterVolume: preferenceVolume(input.masterVolume, current.masterVolume),
       damageFloatsEnabled:
         typeof input.damageFloatsEnabled === 'boolean'
           ? input.damageFloatsEnabled
@@ -10401,7 +10407,7 @@ async function savePreferences(accountId, input) {
           : current.showPetInRanking,
     };
   await sql(
-    `INSERT INTO web_preferences (account_id,music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking,updated_at) VALUES (${Number(accountId)},${next.musicEnabled ? 1 : 0},${next.soundEnabled ? 1 : 0},${next.musicVolume},${next.soundVolume},${next.damageFloatsEnabled ? 1 : 0},${next.damageFloatSize},${next.damageFloatScale},${next.damageFloatOpacity},${next.damageFloatWeight},'${next.damageFloatFont}',${next.damageFloatPositionX},${next.damageFloatPositionY},${next.damageFloatArc},${next.petCompanionEnabled ? 1 : 0},'${next.petCompanionSpecies}',${next.petCompanionSize},'${next.petActivityLevel}',${next.petIdleSleepEnabled ? 1 : 0},${next.petReduceActivityInLog ? 1 : 0},${next.showPetInProfile ? 1 : 0},${next.showPetInRanking ? 1 : 0},${Date.now()}) ON DUPLICATE KEY UPDATE music_enabled=VALUES(music_enabled),sound_enabled=VALUES(sound_enabled),music_volume=VALUES(music_volume),sound_volume=VALUES(sound_volume),damage_floats_enabled=VALUES(damage_floats_enabled),damage_float_size=VALUES(damage_float_size),damage_float_scale=VALUES(damage_float_scale),damage_float_opacity=VALUES(damage_float_opacity),damage_float_weight=VALUES(damage_float_weight),damage_float_font=VALUES(damage_float_font),damage_float_position_x=VALUES(damage_float_position_x),damage_float_position_y=VALUES(damage_float_position_y),damage_float_arc=VALUES(damage_float_arc),pet_companion_enabled=VALUES(pet_companion_enabled),pet_companion_species=VALUES(pet_companion_species),pet_companion_size=VALUES(pet_companion_size),pet_activity_level=VALUES(pet_activity_level),pet_idle_sleep_enabled=VALUES(pet_idle_sleep_enabled),pet_reduce_activity_in_log=VALUES(pet_reduce_activity_in_log),show_pet_in_profile=VALUES(show_pet_in_profile),show_pet_in_ranking=VALUES(show_pet_in_ranking),updated_at=VALUES(updated_at);`,
+    `INSERT INTO web_preferences (account_id,music_enabled,sound_enabled,music_volume,sound_volume,damage_floats_enabled,damage_float_size,damage_float_scale,damage_float_opacity,damage_float_weight,damage_float_font,damage_float_position_x,damage_float_position_y,damage_float_arc,pet_companion_enabled,pet_companion_species,pet_companion_size,pet_activity_level,pet_idle_sleep_enabled,pet_reduce_activity_in_log,show_pet_in_profile,show_pet_in_ranking,master_volume,updated_at) VALUES (${Number(accountId)},${next.musicEnabled ? 1 : 0},${next.soundEnabled ? 1 : 0},${next.musicVolume},${next.soundVolume},${next.damageFloatsEnabled ? 1 : 0},${next.damageFloatSize},${next.damageFloatScale},${next.damageFloatOpacity},${next.damageFloatWeight},'${next.damageFloatFont}',${next.damageFloatPositionX},${next.damageFloatPositionY},${next.damageFloatArc},${next.petCompanionEnabled ? 1 : 0},'${next.petCompanionSpecies}',${next.petCompanionSize},'${next.petActivityLevel}',${next.petIdleSleepEnabled ? 1 : 0},${next.petReduceActivityInLog ? 1 : 0},${next.showPetInProfile ? 1 : 0},${next.showPetInRanking ? 1 : 0},${next.masterVolume},${Date.now()}) ON DUPLICATE KEY UPDATE music_enabled=VALUES(music_enabled),sound_enabled=VALUES(sound_enabled),music_volume=VALUES(music_volume),sound_volume=VALUES(sound_volume),damage_floats_enabled=VALUES(damage_floats_enabled),damage_float_size=VALUES(damage_float_size),damage_float_scale=VALUES(damage_float_scale),damage_float_opacity=VALUES(damage_float_opacity),damage_float_weight=VALUES(damage_float_weight),damage_float_font=VALUES(damage_float_font),damage_float_position_x=VALUES(damage_float_position_x),damage_float_position_y=VALUES(damage_float_position_y),damage_float_arc=VALUES(damage_float_arc),pet_companion_enabled=VALUES(pet_companion_enabled),pet_companion_species=VALUES(pet_companion_species),pet_companion_size=VALUES(pet_companion_size),pet_activity_level=VALUES(pet_activity_level),pet_idle_sleep_enabled=VALUES(pet_idle_sleep_enabled),pet_reduce_activity_in_log=VALUES(pet_reduce_activity_in_log),show_pet_in_profile=VALUES(show_pet_in_profile),show_pet_in_ranking=VALUES(show_pet_in_ranking),master_volume=VALUES(master_volume),updated_at=VALUES(updated_at);`,
   );
   preferenceCache.set(Number(accountId), { at: Date.now(), value: next });
   return next;

@@ -1,8 +1,11 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {CardSynthesisController} from './card-synthesis-session.mjs';
 import {CardSynthesisReveal, warmArt, cardIcon as itemIcon} from './card-synthesis-reveal.mjs';
+import {primeCardSynthesisSound, prepareCardSynthesisEffects} from './card-synthesis-effects.mjs';
 import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-contract.mjs';
 import {create, openSurface, closeSurface, roWindow, displayItem, zeny} from './krm-frozen-shared.mjs';
+import {cardAlchemistStage} from './card-alchemist-film.mjs';
+import {mountParticlePreview as mountReelParticles} from './card-synthesis-particle-preview.mjs';
 const REASONS = {
   ZENY_INSUFFICIENT: 'Zeny 不足', INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
   CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',
@@ -23,8 +26,9 @@ function oddsOf(snapshot, p) {
 const SHORT = Object.freeze({NORMAL: '普通', BOSS: 'Boss', MVP: 'MVP'});
 
 export function cardSynthesisSurface(controller) {
+  void prepareCardSynthesisEffects().catch(() => {});
   const scene = create('div', 'town-service-scene card-synthesis-scene');
-  const frame = roWindow('卡片合成', 'Card Alchemist'); frame.classList.add('card-synthesis-window');
+  const frame = roWindow('卡片合成', '五疼遊戲'); frame.classList.add('card-synthesis-window');
   const tabs = create('div', 'card-synthesis-pools'); tabs.setAttribute('role', 'tablist');
   const list = create('div', 'card-synthesis-holdings');
   const footer = create('div', 'card-synthesis-footer');
@@ -46,6 +50,8 @@ export function cardSynthesisSurface(controller) {
   const notice = create('p', 'card-synthesis-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite'); notice.tabIndex = 0;
   footer.append(rowA, counter, rowB, notice, infoPanel);
   frame.append(tabs, list, footer); scene.append(frame);
+  const film = cardAlchemistStage(scene);
+  const stopParticles = mountReelParticles(scene);
   let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null, loading = null;
   const identity = {charId: controller.snapshot?.charId, accountId: controller.snapshot?.accountId};
   const currentCharacter = () => controller.snapshot?.charId === identity.charId && controller.snapshot?.accountId === identity.accountId;
@@ -114,7 +120,7 @@ export function cardSynthesisSurface(controller) {
     form.addEventListener('submit', event => {
       event.preventDefault(); if (locked()) return;
       if (controller.snapshot !== snapshot) { overlay.remove(); notice.textContent = '資料已更新，請重新選擇卡片。'; paint(); return; }
-      try { if (controller.select(poolName, lines(), snapshot.services[0], batch) === false) return; overlay.remove(); void controller.submit(); }
+      try { if (controller.select(poolName, lines(), snapshot.services[0], batch) === false) return; primeCardSynthesisSound(); overlay.remove(); void controller.submit(); }
       catch (error) { warn.textContent = reasonText(error.message); ok.disabled = true; }
     });
     form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); cancel.click(); } });
@@ -199,7 +205,7 @@ export function cardSynthesisSurface(controller) {
       if (revealed !== detail.commandId) {
         revealed = detail.commandId;
         reveal = new CardSynthesisReveal({host: scene, catalog: catalogOf(snapshot), sourcePool: detail.pool,
-          lanes: detail.batchCount, onClose: () => { reveal = null; if (active && currentCharacter()) { paint(); submit.focus(); } }});
+          lanes: detail.batchCount, onClose: () => { reveal = null; if (active && currentCharacter()) { paint(); submit.focus(); film.shock(); } }});
         closeLoading();
         reveal.land(detail.results);
       }
@@ -213,7 +219,7 @@ export function cardSynthesisSurface(controller) {
   const check = () => { if (controller.pending) void controller.checkResult(); };
   notice.addEventListener('click', check); notice.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
   submit.addEventListener('click', () => { if (!submit.disabled) confirmDialog(); });
-  scene.dispose = () => { active = false; closeLoading(); reveal?.close(); };
+  scene.dispose = () => { active = false; closeLoading(); reveal?.close(); stopParticles(); film.dispose(); };
   scene.render(controller.state, controller.snapshot, controller.detail); return scene;
 }
 export function mountCardSynthesis() {

@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-07 G106 已選呈現來源整合
+
+已在 20bec6 基線語意整合 93dbeeb 已選呈現，保留 G112 背包分類與桌機 5 排／手機 3 排、G104 loading/readback。帳號 master_volume 為追加欄位來源候選。來源測試 72 PASS，隔離 Browser 三組 PASS；Production、正式素材發布、真實玩家驗收未執行。詳見 [G106 發布準備](project-control/g106-presentation-integration-20261007.md)。
+
 ## 2026-10-04 G8L-108 轉職剩餘技能點與音樂來源候選
 
 PC9 使用者追加規則：Native 在轉職 options 與 pc_jobchange 前即時檢查 skill_point == 0，

@@ -1,6 +1,6 @@
 {
   "schema": "ghost-island.debug-tool-registry.v1",
-  "registrationScope": "G108_CARD_ONLY_CANDIDATE_FRAGMENT",
+  "registrationScope": "G108_G104_G106_CANDIDATE_FRAGMENT",
   "candidateOnly": true,
   "sharedAdoption": "PENDING_PC_SEMANTIC_APPEND; this fragment must not replace the shared registry",
   "policy": "DEBUG_TOOLING_MANDATORY_V1",
@@ -57,7 +57,7 @@
     {
       "id": "g104-card-feedback-cost",
       "status": "READY",
-      "path": "scripts/diagnose-card-synthesis-feedback.mjs",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/diagnose-card-synthesis-feedback.mjs",
       "layers": [
         "COMMAND_DISPATCH"
       ],
@@ -74,7 +74,7 @@
     {
       "id": "g104-kafra-request-cost",
       "status": "READY",
-      "path": "scripts/test-kafra-web.mjs",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-kafra-web.mjs",
       "layers": [
         "COMMAND_DISPATCH",
         "RECONCILE"
@@ -94,7 +94,7 @@
     {
       "id": "g104-card-browser-feedback",
       "status": "READY",
-      "path": "scripts/card-synthesis-browser-fixture.mjs",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/card-synthesis-browser-fixture.mjs",
       "layers": [
         "BROWSER"
       ],
@@ -114,7 +114,7 @@
     {
       "id": "g104-merchant-entry-request-cost",
       "status": "READY",
-      "path": "scripts/test-merchant-web.mjs",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-merchant-web.mjs",
       "layers": [
         "COMMAND_DISPATCH",
         "RECONCILE"
@@ -128,6 +128,46 @@
       "limits": "Candidate source tests only; request count 1 to 0 on already verified service-entry mount. No first-visible or live timing improvement claim; polling and receipt/revision/generation/Zeny gates unchanged. Semantic append only on shared adoption.",
       "gapIds": [
         "GAP-G104-MERCHANT-ENTRY-REQUEST"
+      ]
+    },
+    {
+      "id": "g106-master-volume-preferences",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-master-volume-preferences.mjs",
+      "layers": [
+        "API",
+        "RECONCILE"
+      ],
+      "covers": [
+        "master-volume-account-isolation",
+        "preference-default-clamp-omission"
+      ],
+      "command": "node scripts/test-master-volume-preferences.mjs",
+      "test": "Source VM or real headless Edge with isolated transports; evidence in G106 report",
+      "limits": "No Production, real database, Native, or player acceptance",
+      "gapIds": [
+        "GAP-G106-PRESENTATION-AUDIO"
+      ]
+    },
+    {
+      "id": "g106-presentation-isolated-browser",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-g106-presentation-browser.mjs",
+      "layers": [
+        "BROWSER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "service-media-mute-gain",
+        "job-film-account-reload",
+        "card-loading-reels",
+        "inventory-categories-rows"
+      ],
+      "command": "node scripts/test-g106-presentation-browser.mjs",
+      "test": "Source VM or real headless Edge with isolated transports; evidence in G106 report",
+      "limits": "No Production, real database, Native, or player acceptance",
+      "gapIds": [
+        "GAP-G106-PRESENTATION-AUDIO"
       ]
     }
   ],
@@ -175,6 +215,18 @@
       "requiredTool": "Existing controller tests extended with request count and pending readback checks",
       "closedBy": [
         "g104-merchant-entry-request-cost"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-G106-PRESENTATION-AUDIO",
+      "status": "CLOSED",
+      "owner": "G106_PRESENTATION_INTEGRATION_20261007",
+      "capability": "Account master volume and selected service presentation regression",
+      "requiredTool": "Extend existing browser fixtures and run actual preference functions against isolated SQL adapter",
+      "closedBy": [
+        "g106-master-volume-preferences",
+        "g106-presentation-isolated-browser"
       ],
       "resolutionScope": "OWN_CANDIDATE_ONLY"
     }

@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
 window.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;
-window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100});
+window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
+function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
@@ -221,6 +222,7 @@ const jobNames = {
     muted: false,
     musicVolume: 20,
     soundVolume: 35,
+    masterVolume: 100,
     damageFloatsEnabled: true,
     damageFloatSize: 14,
     damageFloatScale: 500,
@@ -750,6 +752,7 @@ let audioPrefs = (() => {
   }
 })();
 let worldMapTravelPresentation = null;
+let serviceMusicActive = false;
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
 // Cooldowns arrive as a server snapshot; the countdown only paces a re-read.
@@ -3291,6 +3294,7 @@ const statCost = (value) =>
     : 16 + 4 * Math.floor((value - 100) / 5);
 
 function syncAudioControls() {
+  window.dispatchEvent(new CustomEvent('ro-audio-change'));
   for (const id of ['authMusicVolume', 'musicVolume'])
     if ($(`#${id}`)) $(`#${id}`).value = audioPrefs.musicVolume;
   for (const id of ['authMusicValue', 'musicValue'])
@@ -3340,8 +3344,8 @@ function syncAudioControls() {
   requestAnimationFrame(layoutDamageFloatPreview);
   const bgm = $('#bgm');
   // Preserve the displayed percentage while halving physical BGM output.
-  bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200));
-  bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted);
+  bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200 * masterGain()));
+  bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
   for (const session of travelCueSessions.values()) session.updateVolume?.();
   const audioToggle = $('#quickAudio');
   if (audioToggle) {
@@ -3663,7 +3667,7 @@ function playTravelCue(key, { loop = false } = {}) {
   stopTravelCue(key);
   return new Promise((resolve, reject) => {
     const session = { source: null, gain: null, audio: null, settled: false };
-    const volume = () => Math.max(0, Math.min(1, audioPrefs.soundVolume / 100));
+    const volume = () => Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain()));
     const audible = () => audioPrefs.soundEnabled && !audioPrefs.muted;
     const settle = (result, error = null) => {
       if (session.settled) return;
@@ -3742,7 +3746,7 @@ function playCombatSound(
   const start = () => {
     const volume = Math.max(
         0,
-        Math.min(1, (audioPrefs.soundVolume / 100) * gainScale),
+        Math.min(1, (audioPrefs.soundVolume / 100) * gainScale * masterGain()),
       ),
       buffer = combatAudioBuffers.get(key);
     if (combatAudioContext?.state === 'running' && !buffer)
@@ -3826,6 +3830,8 @@ function setAudio(patch) {
   audioPrefs = { ...audioPrefs, ...patch };
   persistAudio();
 }
+window.roAudio = { get: () => ({ ...audioPrefs }), set: (patch) => setAudio(patch) };
+window.setServiceMusicActive = (active) => { serviceMusicActive = Boolean(active); syncAudioControls(); };
 async function loadAccountAudio() {
   try {
     const data = await api('/api/preferences');
@@ -7317,7 +7323,7 @@ function ensureHeimdallMedia() {
       video: $('#worldMapTravelVideo'), overlay: $('#worldMapTravelCinematic'),
       status: $('#worldMapTravelCinematicStatus'), backdrop: $('#worldMapTravelBackdrop'),
       getAudio: () => ({ muted: !(audioPrefs.soundEnabled && !audioPrefs.muted),
-        volume: audioPrefs.soundVolume / 100 }),
+        volume: audioPrefs.soundVolume / 100 * masterGain() }),
     });
     return heimdallMedia;
   });

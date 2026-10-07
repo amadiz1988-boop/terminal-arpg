@@ -2,6 +2,7 @@
 // service: selection slot, fee preview, confirm, processing, reveal (skippable) and
 // errors. Handlers supply only their own content area and result view.
 import {create, roWindow, zeny} from '../krm-frozen-shared.mjs';
+import {audioControl} from '../service-audio.mjs';
 import {COMMON_REASONS} from './core.mjs';
 
 // The result node is built from the confirmed receipt BEFORE the animation starts.
@@ -37,7 +38,7 @@ export function serviceSurface(controller, ui, service) {
   const result = create('div', 'world-tree-result'); result.setAttribute('aria-live', 'polite');
   const notice = create('p', 'town-service-notice world-tree-notice');
   notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite'); notice.tabIndex = 0;
-  frame.append(content, footer, result, notice); scene.append(frame);
+  frame.append(content, footer, result, notice); scene.append(frame, audioControl().node);
   let view = null, active = true, shown = null;
   const locked = () => controller.busy || controller.checking || Boolean(controller.pending);
   const confirmDialog = () => {
