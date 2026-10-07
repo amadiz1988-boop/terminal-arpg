@@ -1,0 +1,98 @@
+import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
+
+export const safeId = (value) => {
+  if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value))) throw new Error('AUCTION_ID_OUT_OF_RANGE');
+  return Number(value);
+};
+// itemJson is visual only. Use exported itemIdentity verbatim when submitting.
+const visual = (json) => { try { const v = JSON.parse(json); return { refine: v.refine || 0, cards: (v.cards || []).filter(Boolean).map(String) }; } catch { return { refine: 0, cards: [] }; } };
+export function auctionProjection(raw) {
+  const items = structuredClone(raw.items), now = Date.now() / 1000;
+  const ensure = (id) => { if (id && !items[id]) items[id] = { id: Number(id), zh: `道具 #${id}`, kind: 'unknown', slots: null, stack: false, weight: null, restricted: true }; };
+  const listing = (r) => ({ ...r, ...visual(r.itemJson), id: safeId(r.id), version: safeId(r.version), item: String(r.itemId), qty: r.amount, unit: r.unitPrice, left: r.expiresAt - now });
+  const order = (r) => ({ ...r, id: safeId(r.id), version: safeId(r.version), item: String(r.itemId), unit: r.unitPrice,
+    total: r.quantityTotal, filled: r.quantityFilled, reserved: r.quantityReserved, left: r.expiresAt - now });
+  const attachments = raw.attachments.map((a) => ({ ...a, ...visual(a.itemJson), id: safeId(a.id), version: safeId(a.version), item: a.kind === 'ITEM' ? String(a.itemId) : null }));
+  const state = { me: raw.name, zeny: raw.zeny, items, guildLeader: !!raw.guildLeader,
+    listings: raw.market.map(listing), myListings: raw.myListings.map(listing), orders: raw.orders.map(order), myOrders: raw.myOrders.map(order),
+    inventory: raw.inventory.map((v) => ({ ...v, idx: v.inventoryIndex, item: String(v.itemId), refine: v.itemIdentity?.refine || 0,
+      cards: (v.itemIdentity?.cards || []).filter(Boolean).map(String), equipped: !!v.itemIdentity?.equip, bound: !!v.itemIdentity?.bound })),
+    watch: raw.watches.filter((v) => v.kind === 'market').map((v) => safeId(v.id)),
+    owatch: raw.watches.filter((v) => v.kind === 'orders').map((v) => safeId(v.id)),
+    watchSnap: Object.fromEntries(raw.watchListings.map((v) => [safeId(v.id), listing(v)])),
+    owatchSnap: Object.fromEntries(raw.watchOrders.map((v) => [safeId(v.id), order(v)])),
+    bag: { otherSlots: (raw.slots || 0) - raw.inventory.length, maxSlots: raw.maxSlots || 0, weight: raw.weight || 0, maxWeight: raw.maxWeight || 0 },
+    mails: [], refreshedAt: raw.fetchedAt,
+  };
+  for (const row of [...state.listings, ...state.myListings, ...state.orders, ...state.myOrders, ...state.inventory, ...attachments, ...Object.values(state.watchSnap), ...Object.values(state.owatchSnap)]) {
+    ensure(row.item); row.cards?.forEach(ensure);
+  }
+  state.mails = raw.mail.map((m) => {
+    const atts = attachments.filter((a) => String(a.mailId) === m.id);
+    return { id: safeId(m.id), kind: m.sender_kind, from: m.sender_name,
+      ...auctionMailText(m, (id) => items[id]?.zh || `道具 #${id}`), read: !!m.read, star: !!m.starred, at: m.createdAt,
+      protected: !!m.protected, attachments: atts, attach: atts.find((a) => a.state !== 'CLAIMED') || atts[0] };
+  });
+  return state;
+}
+
+export function createAuctionClient({ fetcher = fetch, storage = sessionStorage, uuid = () => crypto.randomUUID(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let raw = null, busy = false, filter = {}, latestRead = 0;
+  const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
+  const pending = () => { try { return JSON.parse(storage.getItem(key())); } catch { return null; } };
+  async function request(url, body) {
+    const response = await fetcher(url, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.code || data.error || `HTTP_${response.status}`), { status: response.status });
+    return data;
+  }
+  async function refresh(next = filter) {
+    filter = structuredClone(next); const serial = ++latestRead;
+    const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(next)));
+    if (serial === latestRead) raw = value;
+    return raw;
+  }
+  async function reconcile(attempts = 1) {
+    const p = pending(); if (!p) return null;
+    let result = { state: 'PENDING', commandId: p.commandId, ops: [] };
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const { command } = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`);
+        const receipt = parseAuctionReceipt(command.receipt, { ...p, accountId: raw.accountId, charId: raw.charId });
+        await refresh();
+        let state = auctionCompletion(command, receipt, raw);
+        if (state === 'AWAITING_RECORD_READBACK' && command.status === 'CONFIRMED' && command.recordReadback === true) state = 'CONFIRMED';
+        // PA admission can reject before creating an intent/receipt.
+        if (!receipt && command.status === 'REJECTED' && command.commandId === p.commandId && command.action === p.action && command.charId === raw.charId) state = 'REJECTED';
+        result = { state, commandId: p.commandId, reason: command.reasonCode || receipt?.reason, ops: receipt?.ops || [] };
+        if (['CONFIRMED', 'REJECTED'].includes(state)) { storage.removeItem(key()); return result; }
+        if (state === 'UNCERTAIN') return result;
+      } catch (error) { result.reason = error.message; }
+      if (i + 1 < attempts) await wait(750);
+    }
+    return result;
+  }
+  return {
+    get raw() { return raw; }, get pending() { return raw ? pending() : null; }, refresh, reconcile,
+    async command(action, fields) {
+      if (busy || pending()) throw new Error('AUCTION_COMMAND_PENDING');
+      if (!raw?.consistent) throw new Error('AUCTION_READ_MODEL_STALE');
+      if (raw.map !== 'g8l_hub') throw new Error('AUCTION_WORLD_TREE_REQUIRED');
+      const body = { ...fields, action, commandId: uuid(), expectedRevision: raw.revision };
+      auctionCommandRequest({ accountId: raw.accountId, characterId: raw.charId }, body);
+      busy = true;
+      try {
+        storage.setItem(key(), JSON.stringify({ commandId: body.commandId, action }));
+        try { await request(`/api/ro/agents/${raw.charId}/ownership/commands`, body); }
+        catch (error) {
+          // An explicit validation/access rejection means this request was not
+          // queued. Network/5xx and 409 retain the key for read-only recovery.
+          if ([400, 401, 403, 422].includes(error.status)) { storage.removeItem(key()); throw error; }
+        }
+        return await reconcile(8);
+      } finally { busy = false; }
+    },
+    async write(kind, body) { const receipt = await request('/api/auction/' + kind, body); await refresh(); return receipt; },
+    claims(atts) { return atts.map((a) => ({ attachmentId: a.id, version: a.version, claimId: uuid() })); },
+  };
+}

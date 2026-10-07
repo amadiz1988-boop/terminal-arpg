@@ -201,3 +201,4 @@ body.resizing{cursor:ew-resize;user-select:none}
 .chip-select.on{background:rgb(63 105 168 / 85%);color:#fff}
 .chip-select select{border:0;background:transparent;color:inherit;font:inherit;min-height:28px;padding:0 2px;cursor:pointer}
 .chip-select.on select option{color:#1c2a3a}
+.grid-pick.card{padding:8px}

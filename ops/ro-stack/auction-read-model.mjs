@@ -18,10 +18,12 @@ const order = {
 // Pure SELECT builder. account must be the authenticated sessionAccount value.
 // This module does not connect to a database, create a pool or write any table.
 // HEX JSON works with the Dashboard's existing tab/newline SQL transport.
-export function auctionReadQuery(account, section, { limit = 50, offset = 0, itemId = null, now = Math.floor(Date.now() / 1000) } = {}) {
+export function auctionReadQuery(account, section, { limit = 50, offset = 0, itemId = null, itemIds = null, refineMin = 0, cardIds = [], noCard = false, freeSlot = false, slotCounts = {}, sortBy = 'new', now = Math.floor(Date.now() / 1000) } = {}) {
   if (!integer(account?.accountId, 1) || !integer(account?.characterId, 1) || !integer(limit, 1) || limit > 100 ||
       !integer(offset) || offset > 100000 || !integer(now, 1) || (itemId !== null && !integer(itemId, 1)))
     throw new Error('AUCTION_READ_INVALID');
+  if ((itemIds !== null && (!Array.isArray(itemIds) || itemIds.length > 50000 || itemIds.some((id) => !integer(id, 1)))) ||
+      !integer(refineMin) || refineMin > 20 || !Array.isArray(cardIds) || cardIds.length > 100 || cardIds.some((id) => !integer(id, 1))) throw new Error('AUCTION_FILTER_INVALID');
   const aid = account.accountId, cid = account.characterId;
   const owner = `EXISTS(SELECT 1 FROM \`char\` c WHERE c.char_id=${cid} AND c.account_id=${aid})`;
   let fields, table, where, sort;
@@ -30,14 +32,27 @@ export function auctionReadQuery(account, section, { limit = 50, offset = 0, ite
     table = 'g8l_auction_listing l';
     where = section === 'market' ? `l.state='ACTIVE' AND l.expires_at>${now}` : `l.seller_char_id=${cid} AND l.seller_account_id=${aid}`;
     if (itemId !== null) where += ` AND l.nameid=${itemId}`;
+    if (itemIds !== null) where += itemIds.length ? ` AND l.nameid IN (${itemIds.join(',')})` : ' AND 1=0';
+    if (refineMin) where += ` AND l.refine>=${refineMin}`;
+    const card = (i) => `COALESCE(JSON_EXTRACT(l.item_json,'$.cards[${i}]'),0)`;
+    const used = [0, 1, 2, 3].map((i) => `(${card(i)}<>0)`).join('+');
+    if (noCard) where += ` AND (${used})=0`;
+    if (cardIds.length) where += ` AND (${[0, 1, 2, 3].map((i) => `${card(i)} IN (${cardIds.join(',')})`).join(' OR ')})`;
+    if (freeSlot) {
+      const groups = [1, 2, 3, 4].map((slots) => Object.entries(slotCounts).filter(([id, n]) => integer(Number(id), 1) && n === slots).map(([id]) => Number(id)));
+      where += ` AND (${groups.map((ids, i) => ids.length ? `(l.nameid IN (${ids.join(',')}) AND (${used})<${i + 1})` : '1=0').join(' OR ')})`;
+    }
     sort = 'l.created_at DESC,l.listing_id DESC';
+    sort = ({ low: 'l.unit_price,l.listing_id DESC', high: 'l.unit_price DESC,l.listing_id DESC', end: 'l.expires_at,l.listing_id DESC' })[sortBy] || sort;
   } else if (section === 'orders' || section === 'myOrders') {
     fields = { ...order, own: `o.buyer_account_id=${aid}` };
     table = 'g8l_auction_order o';
     where = section === 'orders' ? `o.state='ACTIVE' AND o.expires_at>${now}` : `o.buyer_char_id=${cid} AND o.buyer_account_id=${aid}`;
     if (section === 'myOrders') fields.depositRemaining = 'o.deposit_remaining';
     if (itemId !== null) where += ` AND o.nameid=${itemId}`;
+    if (itemIds !== null) where += itemIds.length ? ` AND o.nameid IN (${itemIds.join(',')})` : ' AND 1=0';
     sort = 'o.created_at DESC,o.order_id DESC';
+    sort = ({ low: 'o.unit_price,o.order_id DESC', high: 'o.unit_price DESC,o.order_id DESC', end: 'o.expires_at,o.order_id DESC', qty: '(o.quantity_total-o.quantity_filled-o.quantity_reserved) DESC,o.order_id DESC' })[sortBy] || sort;
   } else if (section === 'mail') {
     fields = { id: decimal('m.mail_id'), sender_kind: 'm.sender_kind', sender_name: 'm.sender_name', title: 'm.title',
       body: 'm.body', read: 'm.is_read', starred: 'm.is_starred', createdAt: 'm.created_at',
@@ -50,7 +65,8 @@ export function auctionReadQuery(account, section, { limit = 50, offset = 0, ite
     table = 'g8l_mail_attachment a JOIN g8l_mail m ON m.mail_id=a.mail_id'; where = `m.dest_char_id=${cid}`; sort = 'a.attachment_id DESC';
   } else if (section === 'mailSummary') {
     return `SELECT ${json({ count: 'COUNT(*)', unread: 'COALESCE(SUM(m.is_read=0),0)',
-      warning: 'COUNT(*)>=90', full: 'COUNT(*)>=100' })} FROM g8l_mail m WHERE m.dest_char_id=${cid} AND ${owner};`;
+      warning: 'COUNT(*)>=90', full: 'COUNT(*)>=100',
+      unclaimed: `COALESCE(SUM((SELECT COUNT(*) FROM g8l_mail_attachment a WHERE a.mail_id=m.mail_id AND a.state<>'CLAIMED')),0)` })} FROM g8l_mail m WHERE m.dest_char_id=${cid} AND ${owner};`;
   } else throw new Error('AUCTION_SECTION_INVALID');
   return `SELECT ${json(fields)} FROM ${table} WHERE ${where} AND ${owner} ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset};`;
 }

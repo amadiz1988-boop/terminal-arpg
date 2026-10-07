@@ -99,6 +99,9 @@ test('actual SELECTs on an isolated database enforce privacy, newest first and e
     .map((section) => auctionReadQuery(account, section, { now: 100 }));
   plans.push(auctionReadQuery({ accountId: 2, characterId: 10 }, 'mail', { now: 100 }));
   plans.push(auctionReadQuery(account, 'market', { now: 100, itemId: 1201 }));
+  plans.push(auctionReadQuery(account, 'market', { now: 100, itemIds: [1201], refineMin: 7, cardIds: [4035], freeSlot: true, slotCounts: {1201:4} }));
+  plans.push(auctionReadQuery(account, 'market', { now: 100, noCard: true }));
+  plans.push(auctionReadQuery(account, 'market', { now: 100, sortBy: 'low' }));
   const code = String.raw`
 import sqlite3,json,sys
 p=json.load(sys.stdin); c=sqlite3.connect(':memory:')
@@ -108,6 +111,7 @@ CREATE TABLE g8l_auction_item_hold(unique_id TEXT); INSERT INTO g8l_auction_item
 CREATE TABLE g8l_auction_listing(listing_id INTEGER,seller_account_id INTEGER,seller_char_id INTEGER,seller_name TEXT,nameid INTEGER,amount INTEGER,refine INTEGER,unique_id TEXT,item_json TEXT,unit_price INTEGER,total_price INTEGER,state TEXT,version INTEGER,created_at INTEGER,expires_at INTEGER);
 INSERT INTO g8l_auction_listing VALUES(1,1,10,'one',1201,1,0,'18446744073709551615','{}',100,100,'ACTIVE',2,10,200),(2,2,20,'two',4001,1,0,'0','{}',200,200,'ACTIVE',2,11,200),(3,2,20,'closed',4001,1,0,'0','{}',200,200,'SOLD',2,12,200),(4,2,20,'expired',4001,1,0,'0','{}',200,200,'ACTIVE',2,13,99);
 CREATE TABLE g8l_auction_order(order_id INTEGER,buyer_account_id INTEGER,buyer_char_id INTEGER,buyer_name TEXT,nameid INTEGER,category TEXT,unit_price INTEGER,quantity_total INTEGER,quantity_filled INTEGER,quantity_reserved INTEGER,deposit_remaining INTEGER,state TEXT,version INTEGER,created_at INTEGER,expires_at INTEGER);
+UPDATE g8l_auction_listing SET refine=7,item_json='{"cards":[4035,4106,4006,0]}' WHERE listing_id=1;
 INSERT INTO g8l_auction_order VALUES(1,1,10,'one',4001,'CARD',100,2,0,0,206,'ACTIVE',1,11,200),(2,2,20,'two',4001,'CARD',100,2,1,0,103,'ACTIVE',2,12,200);
 CREATE TABLE g8l_mail(mail_id INTEGER,dest_char_id INTEGER,sender_kind TEXT,sender_name TEXT,title TEXT,body TEXT,is_read INTEGER,is_starred INTEGER,created_at INTEGER);
 INSERT INTO g8l_mail VALUES(1,10,'PLAYER','one','mine','text',0,0,10),(2,20,'PLAYER','two','secret','private',0,0,11);
@@ -131,6 +135,9 @@ print(json.dumps([[row[0] for row in c.execute(q)] for q in p]))
   assert.equal(results[6][0].unread, 1);
   assert.equal(results[7].length, 0);
   assert.deepEqual(results[8].map((row) => row.itemId), [1201]);
+  assert.deepEqual(results[9].map((row) => row.id), ['1']);
+  assert.deepEqual(results[10].map((row) => row.id), ['2']);
+  assert.deepEqual(results[11].map((row) => row.id), ['1', '2']);
   assert.throws(() => auctionReadQuery(account, 'market', { itemId: '1 OR 1=1' }));
   assert.throws(() => auctionReadQuery(account, 'market', { limit: 1000 }));
   assert.throws(() => decodeAuctionRows('not-json'));

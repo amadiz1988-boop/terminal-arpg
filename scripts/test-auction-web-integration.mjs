@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { readFileSync } from 'node:fs';
+import { createAuctionWebStore, validateTextMail } from '../ops/ro-stack/auction-web-store.mjs';
+import { readAuctionCharacter, createAuctionService } from '../ops/ro-stack/auction-service.mjs';
+import { createAuctionClient, auctionProjection } from '../ops/ro-stack/dashboard/auction-client.mjs';
+import { mediaRange } from '../ops/ro-stack/auction-media.mjs';
+import { auctionFixture, auctionUuid, fixtureCommand } from './lib/auction-test-fixture.mjs';
+
+function transport() {
+  let raw = auctionFixture(), receipt, posts = [], failPost = false, stale = false;
+  const storage = new Map();
+  const client = createAuctionClient({ storage: { getItem: (k) => storage.get(k), setItem: (k,v) => storage.set(k,v), removeItem: (k) => storage.delete(k) },
+    uuid: () => auctionUuid, wait: async () => {}, fetcher: async (url, options) => {
+      if (url.startsWith('/api/auction/snapshot')) return { ok: true, json: async () => structuredClone({ ...raw, consistent: !stale }) };
+      if (options.method === 'POST') { const body = JSON.parse(options.body); posts.push(body); receipt = fixtureCommand(body, raw); if (failPost) throw new Error('connection_lost'); }
+      return { ok: true, json: async () => ({ command: receipt }) };
+    } });
+  return { client, posts, raw, setReceipt: (v) => { receipt = v; }, setFailPost: () => { failPost = true; }, setStale: (v) => { stale = v; } };
+}
+test('real client: lost POST response reconciles same UUID with only one submit', async () => {
+  const h = transport(); await h.client.refresh(); h.setFailPost();
+  const result = await h.client.command('service_auction_buy', { listingId: 1, listingVersion: 1, expectedTotal: 100 });
+  assert.equal(result.state, 'CONFIRMED'); assert.equal(h.posts.length, 1); assert.equal(h.client.pending, null);
+});
+test('real client: queued/stale readback remains pending and rejects a second command', async () => {
+  const h = transport(); await h.client.refresh(); h.setStale(true);
+  const result = await h.client.command('service_auction_buy', { listingId: 1, listingVersion: 1, expectedTotal: 100 });
+  assert.equal(result.state, 'AWAITING_READBACK');
+  await assert.rejects(h.client.command('service_auction_buy', {}), /PENDING/); assert.equal(h.posts.length, 1);
+  h.setStale(false); assert.equal((await h.client.reconcile()).state, 'CONFIRMED'); assert.equal(h.posts.length, 1);
+});
+test('partial and uncertain receipts retain each operation and block new submits', async () => {
+  const h = transport(); await h.client.refresh(); h.setStale(true);
+  await h.client.command('service_mail_claim', { attachments: [{ attachmentId:1,version:1,claimId:auctionUuid }] });
+  const command = fixtureCommand(h.posts[0], h.raw, 'UNCERTAIN');
+  command.receipt.ops[0].outcome = 'CONFIRMED'; h.setReceipt(command);
+  const r = await h.client.reconcile(); assert.equal(r.state, 'UNCERTAIN'); assert.equal(r.ops[0].outcome, 'CONFIRMED'); assert.ok(h.client.pending);
+});
+test('character read sandwich rejects concurrent revision/identity drift, preserves uint64', async () => {
+  const row = { charId:10,accountId:1,name:'x',revision:'4',liveRevision:'4',characterRevision:'4',inventoryGeneration:'2',zeny:100,slots:1,maxSlots:100,weight:400,maxWeight:10000,owner:'SERVER_AGENT',resident:1,ageMs:1 };
+  const inventory = { inventoryIndex:0,inventoryGeneration:'2',itemId:1202,amount:1,identityJson:JSON.stringify(auctionFixture().inventory[0].itemIdentity) };
+  const hex = (x) => Buffer.from(JSON.stringify(x)).toString('hex');
+  let n = 0; const sql = async (q) => q.includes('FROM persistent_agent_live_inventory') ? hex(inventory) : hex({ ...row, revision: ++n > 1 ? '5' : '4' });
+  assert.equal((await readAuctionCharacter(sql, { accountId:1,characterId:10 })).consistent, false);
+  const good = await readAuctionCharacter(async (q) => hex(q.includes('FROM persistent_agent_live_inventory') ? inventory : row), { accountId:1,characterId:10 });
+  assert.equal(good.consistent, true); assert.equal(good.inventory[0].itemIdentity.uniqueId, '18446744073709551615');
+});
+test('projection preserves exact identity and literal mail text, includes closed watched rows', () => {
+  const raw = auctionFixture(); raw.watchListings = [{ ...raw.market[0], state:'SOLD' }];
+  const p = auctionProjection(raw);
+  assert.equal(p.inventory[0].itemIdentity.uniqueId, '18446744073709551615');
+  assert.equal(p.watchSnap[1].state, 'SOLD'); assert.match(p.mails[0].title, /<img/);
+  raw.market[0].id = '9007199254740993'; assert.throws(() => auctionProjection(raw), /OUT_OF_RANGE/);
+});
+test('private media ranges reject malformed/multipart/empty suffix and support bounded ranges', () => {
+  assert.deepEqual(mediaRange('bytes=2-4',10), { start:2,end:4,status:206 });
+  assert.deepEqual(mediaRange('bytes=-3',10), { start:7,end:9,status:206 });
+  for (const range of ['bytes=10-','bytes=5-1','bytes=-0','bytes=0-1,4-5','bad']) assert.equal(mediaRange(range,10), null);
+});
+
+// Actual store SQL executes in an in-memory SQLite process. Only dialect shims
+// (INSERT IGNORE / FOR UPDATE / UNIX_TIMESTAMP) are used. One connection and a
+// pool mutex simulate serial transaction acquisition, not MariaDB contention.
+async function database() {
+  const child = spawn('python', ['-X','utf8','-u','-c', String.raw`
+import sqlite3,json,sys
+c=sqlite3.connect(':memory:');c.isolation_level=None
+c.create_function('UNIX_TIMESTAMP',0,lambda:2000000000)
+c.executescript('''
+CREATE TABLE char(char_id INTEGER PRIMARY KEY,account_id INTEGER,name TEXT,guild_id INTEGER);
+INSERT INTO char VALUES(10,1,'sender',1),(20,2,'recipient',1),(30,3,'outsider',0);
+CREATE TABLE guild(guild_id INTEGER,char_id INTEGER);INSERT INTO guild VALUES(1,10);
+CREATE TABLE web_auction_player(char_id INTEGER PRIMARY KEY);
+CREATE TABLE web_auction_watch(char_id INTEGER,kind TEXT,target_id INTEGER,PRIMARY KEY(char_id,kind,target_id));
+CREATE TABLE g8l_auction_listing(listing_id INTEGER PRIMARY KEY);
+CREATE TABLE g8l_auction_order(order_id INTEGER PRIMARY KEY);
+CREATE TABLE g8l_mail(mail_id INTEGER PRIMARY KEY,dest_char_id INTEGER,sender_kind TEXT,sender_name TEXT,title TEXT,body TEXT,created_at INTEGER,source_ref TEXT UNIQUE,is_read INTEGER DEFAULT 0,is_starred INTEGER DEFAULT 0);
+CREATE TABLE g8l_mail_attachment(mail_id INTEGER,state TEXT);
+CREATE TABLE web_auction_text_request(char_id INTEGER,request_id TEXT,payload_hash TEXT,kind TEXT,day_key INTEGER,created_at INTEGER,receipt_json TEXT,PRIMARY KEY(char_id,request_id));
+''')
+for i in range(1,15):c.execute('INSERT INTO g8l_auction_listing VALUES (?)',(i,));c.execute('INSERT INTO g8l_auction_order VALUES (?)',(i,))
+for line in sys.stdin:
+ try:
+  p=json.loads(line);q=p['q'].replace('INSERT IGNORE','INSERT OR IGNORE').replace(' FOR UPDATE','').replace('ROUND(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)','2000000000000')
+  cur=c.execute(q,p.get('p',[]));value=cur.fetchall() if cur.description else {'affectedRows':cur.rowcount}
+  print(json.dumps({'value':value}),flush=True)
+ except Exception as e:print(json.dumps({'error':str(e)}),flush=True)
+`], { stdio:['pipe','pipe','pipe'] });
+  const waiting = []; const lines = createInterface({ input:child.stdout });
+  lines.on('line', (line) => { const item = waiting.shift(), r = JSON.parse(line); r.error ? item.reject(new Error(r.error)) : item.resolve([r.value]); });
+  const query = (q,p=[]) => new Promise((resolve,reject) => { waiting.push({ resolve,reject }); child.stdin.write(JSON.stringify({q,p})+'\n'); });
+  let lock = Promise.resolve();
+  const pool = { async getConnection() { const prior = lock; let release; lock = new Promise((r) => release=r); await prior;
+    return { query, beginTransaction:()=>query('BEGIN'), commit:()=>query('COMMIT'), rollback:()=>query('ROLLBACK'), release }; } };
+  return { pool, query, async close() { child.stdin.end(); await new Promise((r) => child.on('exit',r)); lines.close(); } };
+}
+test('store: watch cap serializes concurrent requests, independent categories, cross-account denial', async () => {
+  const db = await database();
+  try {
+    const store = createAuctionWebStore(db.pool), a = { accountId:1,characterId:10 };
+    const r = await Promise.allSettled(Array.from({ length:11 },(_,i)=>store.watch(a,{kind:'market',id:i+1,enabled:true})));
+    assert.equal(r.filter((v)=>v.status==='fulfilled').length,10); assert.match(r.find((v)=>v.status==='rejected').reason.message,/WATCH_LIMIT/);
+    await store.watch(a,{kind:'orders',id:1,enabled:true}); await store.watch(a,{kind:'market',id:1,enabled:true});
+    await assert.rejects(store.watch({accountId:2,characterId:10},{kind:'market',id:2,enabled:false}),/ownership_conflict/);
+    assert.equal((await db.query('SELECT COUNT(*) FROM web_auction_watch'))[0][0][0],11);
+  } finally { await db.close(); }
+});
+test('store: text attachment injection denied; unavailable prune fails before DB; replay sends once; protected deletion and mail ownership', async () => {
+  assert.throws(()=>validateTextMail({requestId:auctionUuid,to:'x',title:'x',body:'x',zeny:1}),/INVALID/);
+  const body={requestId:auctionUuid,to:'recipient',title:'<b>text</b>',body:'字'};
+  await assert.rejects(createAuctionWebStore({getConnection(){throw Error('MUST_NOT_CONNECT');}}).sendText({accountId:1,characterId:10},body),/PRUNE_TRANSPORT/);
+  const db=await database(), pruned=[];
+  try {
+    const store=createAuctionWebStore(db.pool,{pruneMailbox:async(id)=>pruned.push(id)}),a={accountId:1,characterId:10};
+    await store.sendText(a,body);await store.sendText(a,body);
+    assert.equal((await db.query('SELECT COUNT(*) FROM g8l_mail'))[0][0][0],1);assert.deepEqual(pruned,[20,20]);
+    await assert.rejects(store.sendText(a,{...body,body:'changed'}),/REUSED/);
+    await assert.rejects(store.sendText(a,{...body,requestId:'00000000-0000-4000-8000-000000000002'}),/TOO_FAST/);
+    await assert.rejects(store.sendText({accountId:2,characterId:20},{requestId:auctionUuid,guild:true,title:'guild',body:''}),/GUILD_LEADER/);
+    assert.throws(()=>validateTextMail({...body,title:'bad\nline'}),/INVALID/);
+    assert.throws(()=>validateTextMail({...body,title:'字'.repeat(14)}),/INVALID/);
+    await assert.rejects(store.mailMeta(a,{id:1,action:'star',value:true}),/MISSING/);
+    await db.query("INSERT INTO g8l_mail_attachment VALUES(1,'UNCLAIMED')");
+    await assert.rejects(store.mailMeta({accountId:2,characterId:20},{id:1,action:'delete'}),/PROTECTED/);
+    await store.mailMeta({accountId:2,characterId:20},{id:1,action:'star',value:true});
+    assert.equal((await db.query('SELECT is_starred FROM g8l_mail'))[0][0][0],1);
+    await db.query("UPDATE g8l_mail_attachment SET state='CLAIMED'");
+    await store.mailMeta({accountId:2,characterId:20},{id:1,action:'delete'});
+    assert.equal((await db.query('SELECT COUNT(*) FROM g8l_mail'))[0][0][0],0);
+    assert.equal((await db.query('SELECT COUNT(*) FROM g8l_mail_attachment'))[0][0][0],1);
+  } finally { await db.close(); }
+});
+test('Dashboard source wires authenticated auction routes after access gate and escapes command JSON', () => {
+  const s=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+  assert.ok(s.indexOf("url.pathname.startsWith('/api/auction/')") > s.indexOf('discord.accessGate &&'));
+  assert.ok(s.includes('payloadObject = auctionCommandRequest(account, body).payload'));
+  assert.ok(s.includes("'${escapeSql(payload)}'"));
+  assert.ok(s.includes('command.recordReadback = await auctionService.closeReadback'));
+  assert.ok(!s.includes('readFileSync(\'./auction-web-schema.sql'));
+});

@@ -23,6 +23,31 @@
   ],
   "tools": [
     {
+      "id": "auction-web-integration-v1",
+      "status": "READY",
+      "path": "scripts/test-auction-web-integration.mjs",
+      "layers": [
+        "API",
+        "AUTH",
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "RECONCILE",
+        "BROWSER"
+      ],
+      "covers": [
+        "auction-watch-quota",
+        "auction-text-mail",
+        "auction-receipt-readback",
+        "auction-live-projection"
+      ],
+      "command": "node --test scripts/test-auction-web-integration.mjs",
+      "test": "scripts/test-auction-isolated-browser.mjs",
+      "limits": "Actual Web modules with in-memory SQLite and injected HTTP; isolated Chromium UI with fixture API. No MariaDB concurrency, Native runtime or Production proof.",
+      "gapIds": [
+        "GAP-AUCTION-WEB-INTEGRATION"
+      ]
+    },
+    {
       "id": "auction-native-isolated-contract-v1",
       "status": "READY",
       "path": "C:/Users/Administrator/.codex/worktrees/g8l-auction-native/tools/pa-command-contract/Test-PaCommandContract.ps1",
@@ -549,6 +574,25 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-AUCTION-WEB-INTEGRATION",
+      "status": "CLOSED",
+      "owner": "G8L-112",
+      "capability": "Auction Web dispatch, metadata writes and shared UI integration",
+      "layers": [
+        "API",
+        "AUTH",
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "RECONCILE",
+        "BROWSER"
+      ],
+      "requiredTool": "Extend existing auction contract tests to actual store/controller and isolated browser",
+      "closedBy": [
+        "auction-web-integration-v1"
+      ],
+      "resolutionScope": "SOURCE_AND_ISOLATED_BROWSER_FIXTURE_ONLY"
+    },
     {
       "id": "GAP-AUCTION-NATIVE-ISOLATED-CONTRACT",
       "status": "CLOSED",

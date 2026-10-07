@@ -5,7 +5,7 @@
 
 2026-10-08 T3 checkpoint：Native `4d25377`，下架、取消、到期計時器、Admin 郵件持久化函式、信箱清理及稽核函式已完成來源與隔離測試。SQLite 497、core 121、SQL 146、PA PS 756／C++ 144、source 176 PASS；Release 成功。
 歷史結果及限制見 [T3 狀態](world-tree-auction-t3-status.md)。續作 Native `505ff6a` 已補持久化物品凍結及既有計時器稽核，SQLite 549、source 187 PASS，Release 成功。原報告的 audit RETURN_TO_USER 已由本批 FIX_MINIMAL 取代。
-T4 收據、指令與唯讀查詢模組，以及 T5 私有素材登記已完成來源準備；尚未接入正式 Dashboard。最新狀態、精確檔案與接線順序見 [續作狀態](world-tree-auction-continuation-status.md)。Admin transport、玩家文字信與主選單接線仍待完成。
+T4/T5 已接入 Dashboard 來源及共用 UI live 分支，18 個 Node tests、桌機／手機 32 controls PASS（fixture HTTP）。最新 consumer、精確缺口及部署限制見 [Web 接線狀態](world-tree-auction-web-integration-status.md)。[上一批續作狀態](world-tree-auction-continuation-status.md) 保留歷史；世界樹 generator／AUCTION entry、Native prune／Admin transport 仍缺，相關操作保持停用。
 
 ## 1. 目前完成到哪裡
 
@@ -63,7 +63,7 @@ PA 接線：`auction_cancel`、`auction_order_cancel` 兩個指令（照 `servic
 
 ### T4 Dashboard（低風險）
 
-來源準備：`dashboard/auction-contract.mjs`、`auction-read-model.mjs` 與 `scripts/test-auction-web-contract.mjs`，9 個隔離測試 PASS。模組尚未由 Dashboard import，沒有新增可呼叫的正式 HTTP endpoint。
+來源接線：Dashboard 已 import `auction-service.mjs`／`auction-contract.mjs`／`auction-media.mjs`，沿用 authenticated ownership queue；新增 route 只存在來源，未部署。live.html 共用原型 app，沒有載入 fixtures。文字信及世界樹進入受現存 Native 缺口限制，詳見最新 Web 接線狀態。
 
 - 唯讀投影 API：市場（ACTIVE 寄售）、收購（ACTIVE 收購單）、我的寄售與收購、郵件與附件、背包容量。
 - 指令送出：五個邊界動作與兩個取消，payload 欄位見 `conf/persistent_agent_commands.json`。claimId 由 Web 產生 UUID v4 小寫，每個附件一個。
@@ -76,7 +76,7 @@ PA 接線：`auction_cancel`、`auction_order_cancel` 兩個指令（照 `servic
 ### T5 素材與資料（低風險）
 
 七大罪影片、BGM、manifest 依 UI asset manifest 流程登記 hash；卡片效果自授權客戶端道具說明產生；洞數取 item_db `Slots`。
-已登記 `docs/project-control/world-tree-auction-v1-private-assets.json`（22 檔），重建工具 `scripts/build-auction-private-asset-record.mjs`。道具投影沿用中央 resolver，保留逐張完整說明。正式 manifest delivery、全域音量接線及 Browser 驗收待整合。
+已登記 `docs/project-control/world-tree-auction-v1-private-assets.json`（22 檔），重建工具 `scripts/build-auction-private-asset-record.mjs`。道具投影沿用中央 resolver，保留逐張完整說明。authenticated 私有素材 delivery 與全域音量已接來源；素材發布、乾淨來源閉包及 TEST_PLAYER Browser 尚未驗收。
 
 ## 4. 系統郵件範本
 

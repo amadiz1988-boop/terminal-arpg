@@ -498,6 +498,7 @@
         ><button data-tab="merchant">商店</button
         ><button data-tab="mapInfo">地圖情報</button
         ><button data-tab="rankings">排行榜</button
+        ><button data-tab="mail">郵件<span id="mainMailBadge" aria-label="郵件提醒"></span></button
         ><button data-tab="system">系統</button>
       </nav>
       <section id="hunt" class="panel active" data-pet-anchor="automation">
@@ -1004,6 +1005,7 @@
           </p>
         </div>
       </section>
+      <section id="mail" class="panel"><div class="window"><div class="titlebar">郵件</div><button id="mailOpen" type="button">開啟信箱</button></div></section>
       <section id="system" class="panel" data-pet-anchor="system">
         <div class="window">
           <div class="titlebar"><span>背景設定</span><span>此裝置</span></div>
@@ -1407,5 +1409,6 @@
     ></script>
     <script src="/player-web-observability.js?v=v1" defer></script>
     <script type="module" src="/merchant-ui.mjs?v=merchant-v1"></script>
+    <script type="module" src="/auction-shell.mjs?v=auction-v1"></script>
   </body>
 </html>
