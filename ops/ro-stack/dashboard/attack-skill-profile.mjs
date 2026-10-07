@@ -1,9 +1,31 @@
 import { CONFIG_ROW_SCHEMAS, defaultConfigRow, getConfigPath } from './config-schema.mjs';
+import { readFileSync } from 'node:fs';
 
 // Pinned OpenKore attackSkillSlot ordered first-match M1 subset. This only
 // transports character intent; Native/rAthena decide skill and target legality.
-const admittedPaths = new Set(['skill', 'level', 'disabled', 'conditions.hp', 'conditions.sp', 'conditions.timeout']);
+const admittedPaths = new Set(['skill', 'level', 'disabled', 'dist', 'maxDist', 'conditions.hp', 'conditions.sp', 'conditions.timeout']);
 const defaults = defaultConfigRow('attackSkill');
+let skillMetadata;
+function compatibleSelfSkill(row) {
+  if (row.isSelfSkill !== true) return false;
+  try {
+    skillMetadata ??= JSON.parse(readFileSync(new URL('../../../public/ro/data/skill-trees.json', import.meta.url), 'utf8'));
+    return Object.values(skillMetadata.jobs).some(job => job.skills.some(skill =>
+      skill.id === Number(row.skill) && skill.targetType === 'Self' && skill.automationMode === 'attackSelf'));
+  } catch { return false; }
+}
+
+function rangeIntent(row) {
+  const values = [row.dist, row.maxDist].map(value => {
+    if (!['string', 'number'].includes(typeof value) || !/^\d+$/.test(String(value).trim())) return NaN;
+    return Number(value);
+  });
+  if (values.some(value => !Number.isInteger(value) || value < 1 || value > 30)) return null;
+  // Legacy/UI defaultConfigRow inserts 1/1 even without configured range intent.
+  // Preserve that accepted Native behavior; every non-default pair is transmitted.
+  if (values[0] === Number(defaults.dist) && values[1] === Number(defaults.maxDist)) return {};
+  return { distance: values[0], maxDistance: Math.max(...values) };
+}
 
 function percentCondition(value) {
   const text = String(value ?? '').trim();
@@ -25,6 +47,8 @@ export function resolveAttackSkillProfile(config) {
       return { ok: false, reason: 'ATTACK_SKILL_SLOTS_UNSUPPORTED', index };
     for (const descriptor of CONFIG_ROW_SCHEMAS.attackSkill) {
       if (admittedPaths.has(descriptor.path)) continue;
+      // Native derives its target from rAthena INF_SELF_SKILL; preserve matching intent.
+      if (descriptor.path === 'isSelfSkill' && compatibleSelfSkill(row)) continue;
       if (JSON.stringify(getConfigPath(row, descriptor.path)) !== JSON.stringify(getConfigPath(defaults, descriptor.path)))
         return { ok: false, reason: 'ATTACK_SKILL_CONDITION_UNSUPPORTED', index, key: descriptor.path };
     }
@@ -42,11 +66,14 @@ export function resolveAttackSkillProfile(config) {
     const timeoutSeconds = Number(row.conditions?.timeout ?? 0);
     if (!Number.isFinite(timeoutSeconds) || timeoutSeconds < 0 || timeoutSeconds > 3600000)
       return { ok: false, reason: 'ATTACK_SKILL_TIMEOUT_INVALID', index };
+    const range = rangeIntent(row);
+    if (range === null) return { ok: false, reason: 'ATTACK_SKILL_RANGE_INVALID', index };
     slots.push({
       skillId, level,
       hpOperator: hp?.operator ?? '', hpPercent: hp?.percent ?? 0,
       spOperator: sp?.operator ?? '', spPercent: sp?.percent ?? 0,
       timeoutMs: Math.round(timeoutSeconds * 1000),
+      ...range,
     });
   }
   return { ok: true, slots };
