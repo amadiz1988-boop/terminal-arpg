@@ -50,8 +50,15 @@ Native 來源：`C:\Users\Administrator\source\ghost-island-rathena` HEAD `18e75
 | `service_auction_list` | 背包物品 → 托管；扣上架費 | itemId、inventoryIndex、inventoryGeneration、itemIdentity、quantity、unitPrice |
 | `service_auction_buy` | Zeny → 托管 | listingId、listingVersion、expectedTotal |
 | `service_auction_order_create` | Zeny 押金 → 托管 | 收購條件、unitPrice、quantity、expectedDeposit |
-| `service_auction_order_fill` | 背包物品 → 托管 | orderId、orderVersion、inventoryIndex、inventoryGeneration、itemIdentity、quantity |
-| `service_mail_claim` | 附件 → 背包 | mailId、attachmentId、expectedIdentity |
+| `service_auction_order_fill` | 背包物品 → 托管 | orderId、expectedUnitPrice、itemId、inventoryIndex、inventoryGeneration、itemIdentity、quantity |
+| `service_mail_claim` | 附件 → 背包 | attachments（1～20 筆，每筆 attachmentId、version、claimId） |
+
+2026-10-08 實作註記（Native `d5defcb`）：
+
+- 收購填單改用 expectedUnitPrice 防價格變動；收購單版本會隨每次填單改變，不適合作為填單條件，數量由 `order_reserve_fill` 的條件更新保護。
+- 一鍵領取：一筆指令帶多個附件，每個附件各自一個意圖（claimId，UUID 小寫）。開始前以 `claim_admission` 一次檢查全部附件的格數、重量、堆疊與 Zeny，不足就整筆拒絕；途中某個附件失敗時，已確認的附件保留，收據列出逐筆結果。
+- 每個請求的金額欄位（expectedFee、expectedTotal、expectedDebit、expectedUnitPrice）只用來比對，Native 重新計算，不一致即拒絕。
+- 系統郵件標題與內文為範本代碼與 JSON 參數，Native 原始碼維持 ASCII，中文由 Web 呈現（代碼見交棒文件）。
 
 不碰 session 的動作（只改托管與郵件），由 Native 計時器或 Native 指令執行：
 
@@ -106,13 +113,13 @@ rAthena 對背包存檔有回報（`intif.cpp` `TABLE_INVENTORY`）但未使用�
 
 ## 9. Native 缺口
 
-1. 新資料表的 SQL schema 與升級檔。
-2. 五個邊界 PA 服務動作與指令契約登錄（`persistent_agent_command_contract.hpp`）。
-3. 資料庫讀回確認工具：讀取 `inventory` 指定格與 `char`.`zeny`。
-4. 對帳器：啟動與角色恢復時處理未完成意圖。
-5. 計時器：到期處理。
-6. Admin 郵件指令與稽核器。
-7. Dashboard：拍賣與郵件的唯讀投影、指令送出、收據解析（對齊 `merchant-contract.mjs`）。
+1. 新資料表的 SQL schema 與升級檔。（完成，source only）
+2. 五個邊界 PA 服務動作與指令契約登錄。（完成，Native `b3c2b83`、`d5defcb`）
+3. 資料庫讀回確認工具：讀取 `inventory` 相同物品數量與 `char`.`zeny`。（完成）
+4. 對帳器：啟動與角色恢復時處理未完成意圖；線上只在 session 等於資料庫時結算。（完成）
+5. 計時器：到期處理。（T3，未開始）
+6. 下架、取消收購、Admin 郵件指令、信箱上限清理與稽核器。（T3，未開始）
+7. Dashboard：拍賣與郵件的唯讀投影、指令送出、收據解析（對齊 `merchant-contract.mjs`）。（T4，未開始）
 
 ## 10. 驗收測試
 

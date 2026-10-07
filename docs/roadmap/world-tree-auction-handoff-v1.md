@@ -5,79 +5,91 @@
 
 ## 1. 目前完成到哪裡
 
+會碰角色背包與 Zeny 的五個動作（高風險部分）已全部完成，剩下的工作不會改動角色 session。
+
 | 層 | 位置 | Checkpoint | 驗證 |
 | --- | --- | --- | --- |
-| 規則核心 | `src/map/g8l_auction_core.hpp` | Native `8c1f354` | `Test-G8lAuctionCore.ps1`：121 checks |
-| SQL 語句與 7 張資料表 | `src/map/g8l_auction_sql.hpp`、`sql-files/upgrades/upgrade_20261008_g8l_auction.sql` | 同上 | SQLite 87 checks／35 statements |
-| 資料庫層（意圖、托管、讀回、對帳） | `src/map/g8l_auction_state.{hpp,cpp}` | 同上 | `Test-G8lAuctionStateCompile.ps1`（map-server 旗標單檔編譯） |
-| UI 隔離預覽 | `ops/ro-stack/dashboard/poc/auction-v1/` | Web `263b1b2b` 之後 | `RESULTS.md`（手機 390×844、網頁 1280×720 實測） |
+| 規則核心 | `src/map/g8l_auction_core.hpp` | Native `d5defcb` | `Test-G8lAuctionCore.ps1`：core 121、SQL 142（42 條語句，含 MariaDB SET 順序檢查） |
+| 資料庫層 | `src/map/g8l_auction_state.{hpp,cpp}`、`g8l_auction_sql.hpp` | 同上 | `Test-G8lAuctionReconcile.ps1`：真正的資料庫層程式跑在 SQLite，269 checks |
+| PA 五個邊界動作 | `src/map/persistent_agent.cpp`（`process_auction_service`、`tick_auction`、`restore_auction`） | 同上 | `auction-source-harness.mjs` 162、契約 728（PS）＋138（C++）、Release map-server 與 generator 建置 0 錯誤 |
+| UI 隔離預覽 | `ops/ro-stack/dashboard/poc/auction-v1/` | Web `263b1b2b` | `RESULTS.md`（手機 390×844、網頁 1280×720） |
 
 Native worktree：`C:/Users/Administrator/.codex/worktrees/g8l-auction-native`，branch `codex/g8l-auction-native-v1`，base `18e7572`，local only。
 
-測試指令（Native worktree 根目錄）：
+測試指令（Native worktree 根目錄，每次改動後全部要過）：
 
 ```powershell
-powershell -File tools/pa-command-contract/Test-G8lAuctionCore.ps1          # 核心 + SQLite
-powershell -File tools/pa-command-contract/Test-G8lAuctionStateCompile.ps1  # 資料庫層編譯
+powershell -File tools/pa-command-contract/Test-G8lAuctionCore.ps1        # 核心 + SQL
+powershell -File tools/pa-command-contract/Test-G8lAuctionReconcile.ps1   # 中斷點對帳與守恆
+powershell -File tools/pa-command-contract/Test-PaCommandContract.ps1     # 指令契約
+powershell -File tools/pa-command-contract/build-and-test-pa-contract.ps1 # C++ 契約
+node tools/pa-command-contract/auction-source-harness.mjs                 # 步驟順序
+node tools/pa-command-contract/refine-source-harness.mjs                  # 既有交易函式不得變動
 ```
+
+Release 建置：`MSBuild rAthena.sln /p:Configuration=Release /p:Platform=x64 /m`，map-server 與 map-server-generator 都要 0 錯誤。
 
 ## 2. 不可違反的規則
 
-1. 線上角色的背包與 Zeny 只能由 Native 在 session 上改；不得直接寫 `inventory`、`char` 資料表（autosave 會覆蓋，造成複製或遺失）。
-2. 每個碰 session 的動作順序固定：`list_begin` 類函式成功 → session 變更並逐格驗證 → `chrif_save` → 每 tick `readback` 直到等於 after 快照 → `list_confirm` 類函式。任一步失敗走 `mark_uncertain` 並隔離角色，不自動重試。
-3. 角色有未完成意圖時，先 `reconcile_char`，結果為 `clean` 或 `settled` 才接受新指令；`uncertain` 保持隔離。
-4. 托管內部狀態轉移只用 `g8l_auction_sql.hpp` 的條件更新，影響列數不為 1 視為競爭失敗。
-5. UI 不決定價格、合法性、容量；只顯示 Native 收據與讀回。
-6. Native 原始碼只用 ASCII（MSVC 以系統字碼頁讀檔，中文註解會讓 `/WX` 失敗）。
+1. 線上角色的背包與 Zeny 只能由 Native 在 session 上改；不得直接寫 `inventory`、`char` 資料表。
+2. 會碰 session 的動作只有已完成的五個；新增或修改它們需要高推理模型，不屬於交棒範圍。
+3. 托管、郵件、流水的狀態轉移只用 `g8l_auction_sql.hpp` 的條件更新，影響列數不為 1 視為競爭失敗；狀態轉移、郵件、流水放在同一個 SQL 交易。
+4. UPDATE 的 SET 子句不得讀取同一句前面已賦值的欄位（MariaDB 由左到右使用新值）；SQL 測試會自動擋下。
+5. UI 不決定價格、合法性、容量；只顯示 Native 收據與讀回。expected 欄位只是比對值。
+6. Native 原始碼只用 ASCII。系統郵件文字用範本代碼（第 4 節），中文由 Web 呈現。
 7. 單一 runtime：不得另起 login／char／map。Git 逐檔 add，不得 `git add .`／`-A`／reset／clean。
+8. 不得修改 `process_service`、`execute_service` 等既有交易函式（`refine-source-harness.mjs` 會比對）。
 
-## 3. 剩餘工作（依序）
+## 3. 剩餘工作（交給 ASTRA）
 
-### T1 寄售上架 PA 接線 `service_auction_list`（高風險，第一個範本）
+### T3 不碰 session 的 Native 動作（中風險，照範本）
 
-照 Kafra 存入（`service_storage_deposit`）的結構接線，觸點：
+在 `g8l_auction_state.cpp` 新增函式，每個函式一個 SQL 交易，並在 `test-g8l-auction-reconcile.cpp` 補情境與守恆檢查（沿用 `market_conserved`）。
 
-| 觸點 | 位置（`src/map/persistent_agent.cpp`，base 18e7572） | 內容 |
-| --- | --- | --- |
-| 指令契約 | `conf/persistent_agent_commands.json` 約 641 行的 storage 條目 | 新增 action；欄位 accountId、charId、itemId、quantity、inventoryIndex、inventoryGeneration、itemIdentity、unitPrice、expectedFee |
-| 受理解析 | `parse_service_payload` 約 1784 行 | 解析與範圍檢查；目標地圖必須是 `g8l_hub` |
-| 端點 | `persistent_agent_service_hub.hpp` | 決定無 NPC 互動的端點做法（建議新增隱藏端點 kind `AUCTION`，沿用 service_enter／安全狀態檢查，不接近、不點擊） |
-| 執行 | storage 區塊約 5562 行 | 精確身分比對（`storage_item_identity`）→ `listing_rejection`（item_data 交易限制旗標）→ `quote_listing` → `g8l_auction_state::list_begin` → `pc_delitem` + `pc_payzeny` → 逐格驗證 → `chrif_save` → 進入等待存檔 phase |
-| 每 tick | 約 12923 行 storage 等待段 | 生命週期失效 → `reconcile_char` + quarantine；`readback` 等於 after → `list_confirm`；逾時 → `mark_uncertain` + quarantine |
-| 收據 | 約 5050 行 `service_entry_receipt` 一帶 | commandId、listingId、itemIdentity、quantity、fee、zeny before/after、outcome |
-| 重啟恢復 | PA resident 恢復路徑 | 角色恢復時先 `reconcile_char` |
-| 測試 | `tools/pa-command-contract/contract-test-matrix.json`、新 source harness | 契約矩陣、連點 1／5／10、各步驟間中斷後 `reconcile_char` 結果 |
+| 函式 | 內容 |
+| --- | --- |
+| `cancel_listing(cmd, listing_id, version, seller_char, now)` | `listing_cancel` → 賣家物品退回信（範本 `@auction.listing_returned`，附件取 listing 的 item_json）→ 流水 ESCROW→MAIL |
+| `cancel_order(cmd, order_id, buyer_char, now)` | `order_close`（狀態 CANCELLED，需 quantity_reserved=0）→ 剩餘押金退回信 `@auction.order_refund` → 流水 |
+| `expire_sweep(now, limit)` | 逐筆處理到期的 ACTIVE 寄售與收購，每筆一個交易，內容同上（範本 `@auction.listing_expired`、`@auction.order_expired`）；RESERVED 與有預留量的收購單跳過 |
+| `admin_mail_send(request_id, operator, dest_char, title, body, attachment)` | source_ref `ADMIN:<request_id>` 防重送；流水 from_kind `ADMIN` 記錄操作者 |
+| `prune_mailbox(char_id)` | 用 `g8l_auction::auto_delete_selection` 選出要刪的信，逐封 `mail_auto_delete`；系統信寄出後與玩家信寫入後呼叫 |
+| `audit()` | 守恆核對與 `duplicate_unique_ids`；有重複時寫告警並回報 |
 
-驗收：契約矩陣與 harness PASS；map-server Release 全量建置 0 錯誤；每個中斷點的對帳結果符合契約第 6 節表格。
+PA 接線：`auction_cancel`、`auction_order_cancel` 兩個指令（照 `service_status_reset` 這類不碰 session 的指令登錄，owner 檢查用 record.char_id），到期掃描用 map-server 計時器（每 60 秒，單次上限 100 筆）。
 
-### T2 其餘四個邊界動作（照 T1 範本）
+### T4 Dashboard（低風險）
 
-`service_auction_buy`（RESERVED → 扣款 → 存檔讀回 → SOLD + 買家物品信 + 賣家 Zeny 信，同一交易）、`service_auction_order_create`（押金）、
-`service_auction_order_fill`（`order_reserve_fill` + `fill_insert_pending` → 扣物品 → 讀回 → `order_commit_fill` + 郵件）、
-`service_mail_claim`（`claim_admission` → `attachment_claim_begin` → `pc_additem`／`pc_getzeny` → 讀回 → confirm／revert）。
-每個動作需在 `g8l_auction_state` 補對應 begin／confirm／void 與 `reconcile_char` 的 operation 分支，並在 SQLite 測試補流程。
+- 唯讀投影 API：市場（ACTIVE 寄售）、收購（ACTIVE 收購單）、我的寄售與收購、郵件與附件、背包容量。
+- 指令送出：五個邊界動作與兩個取消，payload 欄位見 `conf/persistent_agent_commands.json`。claimId 由 Web 產生 UUID v4 小寫，每個附件一個。
+- expected 值：expectedFee = 5000；expectedTotal = listing 的 total_price；expectedDebit = 5000 + 單價×數量 + floor(單價×數量×3/100)；expectedUnitPrice = 收購單單價。
+- 收據：`result_json` 的 `ops` 陣列逐筆列出 outcome、reason、前後數量與 Zeny、params；`outcome = UNCERTAIN` 時顯示「處理中，請稍候」，不得自動重送。
+- 預覽 UI 改接真資料；追蹤表（Web 端資料表，每角色市場 10、收購 10，伺服器檢查上限）。
+- 玩家文字信：Dashboard 後端寫入 `g8l_mail`（sender_kind `PLAYER`，不收附件欄位），套用 `text_mail_rejection` 的規則，寫入後清理信箱上限。
+- 主選單郵件分頁（排行榜之後、系統之前；手機「更多」顯示紅點或驚嘆號）。
 
-### T3 不碰 session 的動作
-
-下架、取消收購、到期掃描計時器（每筆一個交易：狀態轉移 + 退回郵件 + 流水）、Admin 發獎勵（request id、操作者）、守恆稽核與 `duplicate_unique_ids` 告警。
-
-### T4 Dashboard
-
-唯讀投影 API（市場、收購、我的寄售／收購、郵件、背包容量）、指令送出與收據解析（對齊 `ops/ro-stack/dashboard/merchant-contract.mjs`）、
-預覽 UI 改接真資料、追蹤表（Web 端資料表，每角色市場 10、收購 10，伺服器檢查上限）、玩家文字信 API（只收收件角色、標題、內文）、
-主選單郵件分頁（排行榜之後、系統之前；手機「更多」紅點／驚嘆號）。
-
-### T5 素材與資料
+### T5 素材與資料（低風險）
 
 七大罪影片、BGM、manifest 依 UI asset manifest 流程登記 hash；卡片效果自授權客戶端道具說明產生；洞數取 item_db `Slots`。
 
-## 4. 建議分工
+## 4. 系統郵件範本
+
+sender_kind `SYSTEM`，sender_name `@auction`，title 為代碼，body 為 JSON。
+
+| 代碼 | 收件人 | body 參數 | 附件 |
+| --- | --- | --- | --- |
+| `@auction.bought` | 買家 | listingId、nameid、amount、total、tax、net | 物品 |
+| `@auction.sold` | 賣家 | 同上 | Zeny（net） |
+| `@auction.order_filled` | 收購者 | orderId、nameid、amount、payment、tax | 物品 |
+| `@auction.order_sold` | 出售者 | 同上 | Zeny（payment） |
+| `@auction.order_refund` | 收購者 | orderId、zeny | Zeny |
+
+T3 新增 `@auction.listing_returned`、`@auction.listing_expired`、`@auction.order_expired`，參數由 T3 定義並補進本表。
+
+## 5. 建議分工
 
 | 工作 | 風險 | 建議 |
 | --- | --- | --- |
-| T1、T2 | 高：session、存檔時序、複製與遺失 | 能力最強的模型，高推理；每個動作完成後跑全部測試再進下一個 |
-| T3 | 中：純資料庫交易 | 一般模型即可，照 SQL header 與 SQLite 測試擴充 |
-| T4、T5 | 低：接線、投影、素材登記 | 一般模型即可；Browser 最終驗收以 TEST_PLAYER 完成 |
+| T3 | 中：純資料庫交易 | 一般模型；每個函式先寫 SQLite 情境與守恆檢查再接線 |
+| T4、T5 | 低：接線、投影、素材登記 | 一般模型；Browser 最終驗收以 TEST_PLAYER 完成 |
 
-Production 部署須另行授權，依 GitHub First Production 流程。
-
+Production 部署須另行授權，依 GitHub First Production 流程。部署前需要：正式 SQL 升級檔套用、Native 准入流程、TEST_SUPERUSER 建立測試條件、TEST_PLAYER 實機驗收（含真正 map-server 重啟後的對帳）。
