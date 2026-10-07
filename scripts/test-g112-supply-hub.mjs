@@ -48,25 +48,17 @@ for (const options of [{}, { enabled: false }, { flag: false }, { save: null },
   assert.equal(rules.targetMap, 'prt_fild08');
   assert.deepEqual(plain(rules.supplyServiceRoute), plain(rules.shopServiceRoute));
   assert.equal(rules.supplyNpcName, merchant.npcId);
-  if (options.save !== undefined || options.failure) {
-    assert.equal(Object.hasOwn(rules, 'deathSupplyServicePlan'), false, 'unavailable death plan never blocks farm or preserves caller data');
-  } else {
-    const death = rules.deathSupplyServicePlan;
-    assert.equal(death.shopNpcName, SUPPLY_TOWN_SERVICES.payon.npc);
-    assert.equal(death.storageNpcName, SUPPLY_TOWN_STORAGE.payon.npc);
-    assert.equal(death.storageMenuIndex, 2);
-    assert.deepEqual(plain(death.shopServiceRoute), [{ map: 'payon', x: 159, y: 96 }]);
-    assert.deepEqual(plain(death.supplyServiceRoute), plain(death.shopServiceRoute));
-    assert.equal(death.supplyNpcName, death.shopNpcName);
-  }
+  hub(rules.deathSupplyServicePlan);
+  assert.deepEqual(plain(rules.deathSupplyServicePlan.supplyServiceRoute), plain(rules.shopServiceRoute));
+  assert.equal(rules.deathSupplyServicePlan.supplyNpcName, merchant.npcId);
+  assert.equal(api.reads(), 0, 'death supply never reads a legacy savepoint');
   checks++;
 }
-// A saved town with an indoor merchant retains its physical warp route.
+// An old indoor-merchant savepoint cannot redirect death maintenance away from Hub.
 const graph = buildWarpGraph([{ map: 'prontera', x: 100, y: 100, to: 'prt_in', toX: 1, toY: 1, name: 'fixture', xs: 1, ys: 1 }]);
 const rules = await setup({ save: { map: 'prontera' }, graph }).buildCanonicalFarmRules(account, {});
 hub(rules);
-assert.deepEqual(plain(rules.deathSupplyServicePlan.shopServiceRoute), buildTerminalRoute(graph, 'prontera', 'prt_in', 126, 76));
-assert.equal(rules.deathSupplyServicePlan.shopNpcName, SUPPLY_TOWN_SERVICES.prontera.npc);
+hub(rules.deathSupplyServicePlan);
 assert.doesNotMatch(body, /SUPPLY_HOME_REQUIRED/);
 console.log(`G112_SUPPLY_HUB_PASS scenarios=${checks + 1}`);
 

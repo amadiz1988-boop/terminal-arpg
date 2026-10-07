@@ -6,9 +6,9 @@ export const SOUTH_GATE_SPAWN = Object.freeze({map: 'prt_fild08', x: 170, y: 375
 export const SOUTH_GATE_FARM_MAP = SOUTH_GATE_SPAWN.map;
 export const SOUTH_GATE_WARP_SOURCE = Object.freeze({file: 'npc/warps/cities/prontera.txt', name: 'prt001',
   from: {map: 'prontera', x: 156, y: 22}});
-// Respawn/supply town: the Kafra just inside the South Gate (kaf_prontera2) saves here.
-export const SOUTH_GATE_SAVE_POINT = Object.freeze({map: 'prontera', x: 150, y: 33});
-export const SOUTH_GATE_SAVE_SOURCE = Object.freeze({file: 'npc/kafras/kafras.txt', npc: 'kaf_prontera2'});
+// G112: spawn remains South Gate; respawn and supply use World Tree Hub.
+export const SOUTH_GATE_SAVE_POINT = Object.freeze({map: 'g8l_hub', x: 19, y: 16});
+export const SOUTH_GATE_SAVE_SOURCE = Object.freeze({file: 'src/map/persistent_agent_service_hub.hpp'});
 // Marks a character whose first entry should start Auto Farm exactly once (web_character_grants).
 export const DIRECT_FARM_GRANT = 'g8l108_direct_autofarm';
 export const DIRECT_FARM_DONE_GRANT = 'g8l108_direct_autofarm_done';

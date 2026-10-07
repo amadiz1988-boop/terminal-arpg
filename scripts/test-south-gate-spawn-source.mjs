@@ -61,15 +61,12 @@ check('project farm registry admits the field as a player farm map', () => {
   assert.equal(row?.farmable, true); assert.equal(row?.farmSelectionAvailable, true);
   assert.equal(row?.researchStatus, 'PROVEN_STANDARD_EXECUTION'); assert.equal(row?.transportRequirement, 'PORTAL');
 });
-check('save point is the canonical South Gate Kafra savepoint, loaded in Renewal, in a town', () => {
-  const kafras = read(SOUTH_GATE_SAVE_SOURCE.file), p = SOUTH_GATE_SAVE_POINT;
-  const block = kafras.split(/\r?\n(?=\S)/).find(b => b.includes('::' + SOUTH_GATE_SAVE_SOURCE.npc + '\t'));
-  assert.ok(block, SOUTH_GATE_SAVE_SOURCE.npc);
-  assert.match(block, new RegExp(`savepoint "${p.map}",${p.x},${p.y}`));
-  assert.match(read('npc/re/scripts_main.conf'), /^import: npc\/scripts_athena\.conf/m);
-  assert.match(read('npc/scripts_athena.conf'), /^npc: npc\/kafras\/kafras\.txt/m);
-  assert.match(read('npc/mapflag/town.txt'), new RegExp('^' + p.map + '\\tmapflag\\ttown', 'm'));
-  evidence.savePoint = {...p, npc: SOUTH_GATE_SAVE_SOURCE.npc, file: SOUTH_GATE_SAVE_SOURCE.file};
+check('save point matches the fixed Native Hub endpoint', () => {
+  const hub = read(SOUTH_GATE_SAVE_SOURCE.file), p = SOUTH_GATE_SAVE_POINT;
+  assert.deepEqual(p, {map: 'g8l_hub', x: 19, y: 16});
+  assert.match(hub, /map_name = "g8l_hub"/);
+  assert.match(hub, /arrival_x = 19, arrival_y = 16/);
+  evidence.savePoint = {...p, file: SOUTH_GATE_SAVE_SOURCE.file};
 });
 if (process.argv.includes('--json')) console.log(JSON.stringify(evidence, null, 2));
 console.log(`SOUTH_GATE_SPAWN PASS checks=${n} ${map} ${x},${y}`);
