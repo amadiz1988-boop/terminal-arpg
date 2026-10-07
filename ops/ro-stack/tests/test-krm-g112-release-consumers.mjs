@@ -6,7 +6,7 @@ import path from 'node:path';
 import {KRM,G112_NATIVE_SHA,krmServiceHistoryIndex,krmServiceHistorySpec,krmNativeConfigPaths} from '../krm-release-identity.mjs';
 import {validateG112RetainedObservation,G112_BUILD_EVIDENCE} from '../krm-successor-contract.mjs';
 import {verifyKrmBuildTestCoverage} from '../krm-release-precheck.mjs';
-import {krmPayloadSources,copyVerified,sealPredecessorObjects} from '../krm-release-bundle.mjs';
+import {krmPayloadSources,copyVerified,sealPredecessorObjects,verifyKrmSqlSuperset} from '../krm-release-bundle.mjs';
 import {BUNDLE_V2,at,reference,hash,verifyPredecessorObjects,resolveEvidenceFile} from '../krm-executor-contract.mjs';
 import {sealReleaseData,validateReleaseData} from '../krm-release-data.mjs';
 import {validateToolingAuthority} from '../krm-v2-authority.mjs';
@@ -71,4 +71,32 @@ test('prestart abort remains distinct from failed-start or completed-start rollb
  const d=release();assert.doesNotThrow(()=>assertRetainedDataAbort(d,false,false));
  for(const [started,receipt] of [[true,false],[false,true],[true,true]])assert.throws(()=>assertRetainedDataAbort(d,started,receipt),/POST_START_ABORT_FORBIDDEN/);
  assert.doesNotThrow(()=>assertRetainedDataAbort({database:{old_code_compatible:true}},true,true));
+});
+
+// Six retained migrations keep their ordered source identity and current authority.
+import {WEB_COLUMN_PATH,WEB_COLUMN_HASH,webColumnSpec} from '../krm-web-column.mjs';
+const sixSqlFixture=()=>{
+ const c=structuredClone(KRM);
+ c.sql=[...c.sql.slice(0,4),{path:'sql-files/upgrades/2026-10-06-service-entry-history-index.sql',git_blob_sha256:'ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31',schema_contract:krmServiceHistorySpec()},
+  {path:WEB_COLUMN_PATH,git_blob_sha256:WEB_COLUMN_HASH,source_authority:'WEB',source_sha:c.web.accepted_source_sha,schema_contract:webColumnSpec()}];
+ const sql=c.sql.map((r,i)=>({path:r.path,source:`sql/${i}.sql`,sha256:r.git_blob_sha256}));
+ return {c,b:{sql,sql_adoption_count:6},p:{sql:structuredClone(sql)}};
+};
+test('six SQL retention accepts exact six-to-six and preserves five-to-six',()=>{
+ const {c,b,p}=sixSqlFixture();assert.equal(verifyKrmSqlSuperset(b,p,c),true);
+ assert.equal(verifyKrmSqlSuperset({...b,sql_adoption_count:5},{sql:p.sql.slice(0,5)},c),true);
+});
+test('six SQL retention rejects missing changed reordered unapproved and count mismatch',()=>{
+ const edits=[(b,p)=>b.sql.pop(),(b,p)=>p.sql.pop(),b=>b.sql_adoption_count=5,b=>delete b.sql_adoption_count,
+  b=>b.sql[0].sha256='0'.repeat(64),b=>b.sql[1].source='sql/other.sql',b=>b.sql.reverse(),
+  (b,p)=>{b.sql.push(b.sql[0]);p.sql.push(p.sql[0]);b.sql_adoption_count=7;},
+  (b,p)=>{b.sql[0].path='sql-files/unapproved.sql';p.sql[0].path=b.sql[0].path;},
+  (b,p)=>{b.sql[0].sha256='0'.repeat(64);p.sql[0].sha256=b.sql[0].sha256;},
+  (b,p)=>{b.sql[0].source='sql/other.sql';p.sql[0].source=b.sql[0].source;}];
+ for(const edit of edits){const {c,b,p}=sixSqlFixture();edit(b,p);assert.throws(()=>verifyKrmSqlSuperset(b,p,c),/SQL_SUPERSET_INVALID/);}
+});
+test('six SQL retention validates current service and Web contracts',()=>{
+ for(const edit of [c=>c.sql[4].schema_contract={},c=>c.sql[5].source_authority='NATIVE',c=>c.sql[5].schema_contract={},c=>c.sql[5].source_sha='0'.repeat(40)]){
+  const {c,b,p}=sixSqlFixture();edit(c);assert.throws(()=>verifyKrmSqlSuperset(b,p,c),/CONTRACT_INVALID/);
+ }
 });

@@ -29,9 +29,11 @@ import {G108_SERVICE_ROLLBACK,verifyG108ServiceRollbackTooling,G111_ASSETS_CONTI
 const historicalKrm=KRM;
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 export function verifyKrmSqlSuperset(bundle,previous,contract=historicalKrm) {
+  const retainedSix=previous.sql.length===6 && bundle.sql.length===6 && contract.sql?.length===6 &&
+    bundle.sql.every((r,i)=>r.path===contract.sql[i].path && r.source===`sql/${i}.sql` && sameHash(r.sha256,contract.sql[i].git_blob_sha256));
   check((bundle.sql_adoption_count??3)===previous.sql.length&&previous.sql.every((r,i)=>equal(r,bundle.sql[i]))&&
     bundle.sql.length>=previous.sql.length&&(bundle.sql.length<=4||krmServiceHistoryIndex(contract)&&
-      (bundle.sql.length===5||bundle.sql.length===6&&webColumn(contract)&&previous.sql.length===5&&bundle.sql[5].path===contract.sql[5].path&&sameHash(bundle.sql[5].sha256,contract.sql[5].git_blob_sha256))&&
+      (bundle.sql.length===5||bundle.sql.length===6&&webColumn(contract)&&(previous.sql.length===5||retainedSix)&&bundle.sql[5].path===contract.sql[5].path&&sameHash(bundle.sql[5].sha256,contract.sql[5].git_blob_sha256))&&
       bundle.sql[4].path===contract.sql[4].path&&sameHash(bundle.sql[4].sha256,contract.sql[4].git_blob_sha256)),
     'KRM_SQL_SUPERSET_INVALID');return true;
 }

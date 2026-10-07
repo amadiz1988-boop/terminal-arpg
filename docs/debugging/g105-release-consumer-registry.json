@@ -41,6 +41,24 @@
       "layers": [
         "DEPLOYMENT"
       ]
+    },
+    {
+      "id": "g105-sealed-six-sql-verify",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-g112-release-consumers.mjs",
+      "command": "node --test --test-name-pattern \"six SQL retention\" ops/ro-stack/tests/test-krm-g112-release-consumers.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "six-to-six-ordered-sql-adoption",
+        "current-contract-validation",
+        "retained-five-to-six"
+      ],
+      "limits": "Direct helper tests only; immutable seal full verification still requires exact executor authority. No publication or apply.",
+      "gapIds": [
+        "GAP-G105-SEALED-SIX-SQL-VERIFY"
+      ]
     }
   ],
   "gaps": [
@@ -71,6 +89,20 @@
       "capability": "Retain explicitly authorized retirement in unchanged accepted asset component",
       "resolutionScope": "SOURCE_CANDIDATE_ONLY",
       "id": "GAP-G105-ACCEPTED-RETIREMENT"
+    },
+    {
+      "id": "GAP-G105-SEALED-SIX-SQL-VERIFY",
+      "status": "CLOSED",
+      "owner": "G105_DROP_ZENY_INTEGRATION_20261007",
+      "capability": "Real sealed SQL rows retained six-to-six with current contract validation",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing verifyKrmSqlSuperset direct tests and exact sealed-row readback",
+      "closedBy": [
+        "g105-sealed-six-sql-verify"
+      ],
+      "resolutionScope": "SOURCE_HELPER_ONLY; full seal executor admission remains blocked"
     }
   ]
 }
