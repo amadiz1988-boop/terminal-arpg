@@ -14,6 +14,7 @@ NATIVE_TOUCHED = NO
 GIT_CHECKPOINT = branch codex/hunt-settings-v3，基準 950a33d8（= codex/g106-presentation-integration-20261007 = 目前 Production Web）
 WORKTREE = .tmp-hunt-settings-v3（sparse：ops/ro-stack、scripts、docs、public/ro/data；容量預檢 PASS）
 READY / DONE = SOURCE_READY（Web）/ NO
+NEXT_OWNER_FOR_P4 = D（Native），本工作線停在 Native 邊界
 
 ## 1. 要請主控做的事
 
@@ -177,3 +178,20 @@ BROWSER_UI_PASS = NO（正式 Player Web 尚未整合）
 
 BACKEND_PATH = SOURCE_PASS
 BROWSER_UI_PASS = ISOLATED_HARNESS_ONLY（正式 Player Web 驗收待部署後）
+
+## 11. P4 Native 契約草案（交 D，bounded child）
+
+Web 端會在 `start_farm` 的 farm payload 與 `supplyPolicy` 加入下列欄位；欄位缺省時 Native 維持現行行為。Native 接受後，Web 才把對應控制項從隱藏改為可用，並在 `M1_EXECUTOR_PATHS` 登記。
+
+| 功能 | 建議欄位 | Native 行為 | 驗收 |
+|---|---|---|---|
+| 蝴蝶翅膀 HP 門檻 | `butterflyWingRule: { belowPercent: 5..50 }` | HP 低於門檻使用 602 回世界樹，沿用 `deathSupplyServicePlan` 補給後回原地圖 | synthetic：低 HP → 世界樹 → 補給 → 回地圖 → 命中 |
+| 圍攻用蒼蠅翅膀 | `flyWingMobRule: { aggressorCount: 2..8 }` | 同時以本角色為目標的怪物數達門檻時使用 601 | 圍攻 fixture，瞬移後脫離 |
+| BOSS 避開 | `bossAvoid: true` | 視野內出現 BOSS／MVP 時使用 601 | BOSS fixture，不進入交戰 |
+| 頻繁死亡待機 | `deathGuard: { count: 2..5, windowMs }` | 時間窗內死亡達次數，回世界樹後轉 `PERSISTENT_IDLE`，記錄原因 `FREQUENT_DEATH` | 連續死亡 synthetic，第 N 次後不再出發 |
+| Zeny 不足待機 | 固定政策，無欄位 | 補給購買因 Zeny 不足失敗時轉 `PERSISTENT_IDLE`，原因 `SUPPLY_ZENY_INSUFFICIENT` | Zeny 不足 fixture |
+| 回復藥水合計 | `supplyPolicy.healTotalBelow: 0..100` | 以 buyRules 中回復類道具的持有量總和判斷補給 | 混合藥水 fixture |
+| 輔助藥水 | `buffItemRules: [{ itemId }]`；購買允許 645／656／657 | 狀態消失時使用；職業不可用時略過；補給時購買 | 覺醒藥水 fixture |
+| SP 不足 | `spEmptyFallback: 'attack' \| 'rest'` | 技能 SP 不足時改普攻或坐下回 SP | 純技能角色 fixture |
+
+目標偏好、個別怪物策略、戰利品分類（Web 可展開成 `itemRules`）與隊伍協同另列後續，不在此契約內。
