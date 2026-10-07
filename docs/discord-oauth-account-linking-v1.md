@@ -70,4 +70,16 @@ Provider console 仍須以真人流程驗證：accepted redirect 必須分別為
 
 參考契約於本輪查核：[Google Web Server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server)、[Discord OAuth2](https://docs.discord.com/developers/topics/oauth2)。現行 flow 使用 server-side code exchange 與 UserInfo identity；沒有消費 ID token，未宣稱具備 ID-token nonce 或 PKCE 驗證。
 
+### 同日 TEST_PLAYER 限診斷 Browser 結果
+
+PC 授權後，111 已待命，112 明確回覆未占用 150105，才執行既有 TEST_PLAYER 正常登入。系統 → 帳號實際顯示 Google、Discord 均未綁定且 LINK 按鈕可用。各點擊一次後，Google 到 `accounts.google.com/v3/signin/accountchooser`；Discord 到 `discord.com/login` 的帳戶選擇頁。未選外部帳戶、輸入外部憑證或完成授權。
+
+兩個 LINK 入口的 Browser 導頁通過，未重現入口錯誤。現有 source handler 使用 POST `/api/account/google/link`、`/api/account/discord/link`；本次 Browser 工具沒有擷取 HTTP status/body，不能把導航成功寫成 HTTP 200 或 callback PASS。
+
+返回遊戲後重新讀取帳號頁，兩個 provider 均仍顯示「未綁定」。角色名稱與畫面 Zeny 9,685 保持相同；沒有提交 gameplay command。已正常登出並觀察到登入表單，關閉本窗建立的分頁並向 PC 釋放時段。正常登入及兩次 LINK 會建立 session／短期 OAuth state，故本輪屬限定認證診斷，不能寫成完全唯讀；未修改 identity mapping、角色、SQL、credentials 或服務。
+
+完整 provider consent → callback → mapping，以及四條真人端到端流程仍未驗收。若原玩家仍失敗，最小補充為：使用原帳號進系統 → 帳號，點問題 provider，記錄失敗位於遊戲帳號頁、外部登入頁或授權返回後，以及可見錯誤文字。請勿提供密碼、token、cookie 或完整 callback URL。
+
+本機證據：`C:/Users/Administrator/Documents/Codex-Research/g104-latency-20261007/oauth-browser-link-diagnostic.json`、同目錄 `oauth-account-before.png`、`oauth-account-after.png`、`oauth-diagnostic-logout.png`。JSON 僅保留 provider origin/path 及操作結果，未保存外部帳戶、query 或憑證。
+
 Guild membership 只保留 extension seam，沒有 Bot、踢人、Role 或 feedback bot。

@@ -9,6 +9,8 @@
 老玩家實際綁定失敗的斷點仍 UNKNOWN；四條真人 provider／創角流程及 MariaDB 原子性 NOT MEASURED，Production mutation = NO。
 詳細 source／fixture 界限與下一步見 `docs/discord-oauth-account-linking-v1.md`。本 checkpoint 為測試及文件補強，不宣稱真人問題已修復。
 
+同日追加已授權 TEST_PLAYER 150105 Browser 診斷：兩個 LINK 按鈕均可到 provider 登入／帳戶選擇頁；未執行外部 consent，返回後均未綁定，已登出並釋放時段。僅入口 Browser PASS，HTTP status/body 未擷取、callback 及完整綁定 NOT MEASURED。原玩家錯誤尚未重現，維持 PRODUCT_DONE = NO。85 項既有測試沿用。
+
 ## 2026-10-04 G8L-108 轉職剩餘技能點與音樂來源候選
 
 PC9 使用者追加規則：Native 在轉職 options 與 pc_jobchange 前即時檢查 skill_point == 0，
