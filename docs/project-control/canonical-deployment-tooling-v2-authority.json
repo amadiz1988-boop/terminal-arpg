@@ -386,6 +386,18 @@
         "executor_sha": "34f1f374a5b49057e803952c21eaaa7ba7e99f8c",
         "fingerprint": "BED1B7082D1A62028BB1654E0625D032182995E70E42AF2EDE18CC2F495A6980"
       }
+    },
+    "G112_HUB_SUPPLY_20261007_4259c5ff": {
+      "release_id": "G112_HUB_SUPPLY_20261007_4259c5ff",
+      "status": "ACTIVE",
+      "owner_task_id": "G8L-112",
+      "manifest_digest": "1778410E5572792C9947A6A1FDC5BEEF7D559790068D57DEA9ADC39B31DCDE51",
+      "product_version": "G112_HUB_SUPPLY_20261007_4259c5ff",
+      "post_start_recovery_accepted": true,
+      "post_start_recovery": {
+        "policy": "RETAIN_HUB_STATE_STOP_ON_NATIVE_FAILURE_V1",
+        "plan_sha256": "D3B721BB3536941CA760E616CEC57384237C152072676746B24727C5ECCC90CC"
+      }
     }
   },
   "workline": "G8L-96",
