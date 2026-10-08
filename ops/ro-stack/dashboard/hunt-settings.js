@@ -62,9 +62,10 @@ function create(root, getContext) {
     '<div class="hs-txt"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' +
     '<div class="hs-ctl">' + ctl + '</div>' + (below ? '<div class="hs-below">' + below + '</div>' : '') + '</div>';
   const sw = (path) => '<label class="hs-switch"><input type="checkbox" data-k="' + path + '"' + (get(path) ? ' checked' : '') + '><span></span></label>';
+  const paintRange = (input) => input.style.setProperty('--p', ((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100 + '%');
   const slider = (path, [min, max, step], unit) => {
-    const value = get(path); const p = ((value - min) / (max - min)) * 100;
-    return '<div class="hs-slider"><input type="range" data-k="' + path + '" data-unit="' + unit + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '" style="--p:' + p + '%" aria-label="' + esc(path) + '"><span class="hs-val">' + value + unit + '</span></div>';
+    const value = get(path);
+    return '<div class="hs-slider"><input type="range" data-k="' + path + '" data-unit="' + unit + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '" aria-label="' + esc(path) + '"><span class="hs-val">' + value + unit + '</span></div>';
   };
   const stepper = (path, [min, max, step], unit = '') =>
     '<div class="hs-step"><button type="button" class="' + B + '" data-step="-' + step + '" data-k="' + path + '" data-min="' + min + '" data-max="' + max + '" aria-label="減少">−</button><output>' + get(path) + unit +
@@ -74,7 +75,7 @@ function create(root, getContext) {
   const chips = (path, options) => '<div class="hs-chips">' + options.map(([value, label]) =>
     '<button type="button" class="hs-chip ' + B + '" data-k="' + path + '" data-v="' + value + '" data-n="1" aria-pressed="' + (get(path) === value) + '">' + label + '</button>').join('') + '</div>';
   const group = (label) => '<div class="hs-group">' + label + '</div>';
-  const card = (title, small, body) => '<section class="hs-card"><div class="hs-card-head"><span>' + title + '</span><small>' + small + '</small></div><div class="hs-card-list">' + body + '</div></section>';
+  const card = (title, small, body) => '<section class="hs-card"><div class="hs-card-head"><span>' + title + '</span>' + (small ? '<small>' + small + '</small>' : '') + '</div><div class="hs-card-list">' + body + '</div></section>';
   const advanced = (tab, small, body) => '<details class="hs-card" data-adv="' + tab + '"' + (ui.open[tab] ? ' open' : '') + '><summary class="hs-card-head"><span>進階設定 <small>' + small + '</small></span></summary><div class="hs-card-list">' + body + '</div></details>';
 
   function combatPanel() {
@@ -136,7 +137,7 @@ function create(root, getContext) {
       recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
       canRecover && c.recoverySkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="recovery">＋ 加入回復技能</button></div>' : '',
     ].join('');
-    return card('一般設定', '新手可直接使用', general) + advanced('combat', '技能', adv);
+    return card('一般設定', '', general) + advanced('combat', '技能', adv);
   }
 
   function keepChips() {
@@ -162,7 +163,7 @@ function create(root, getContext) {
       group('何時補給'),
       row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
-      row({ sym: '⚖', title: '負重達到', sub: '90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
+      row({ sym: '⚖', title: '負重達到', sub: '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
       group('補給清單 · 世界樹商店'),
       buyRows,
       '<p class="hs-note">數量是「補到幾瓶」。價格與 Zeny 以商店結算為準。</p>',
@@ -183,7 +184,7 @@ function create(root, getContext) {
       row({ sym: '▦', title: '背包物品格數達到', sub: '背包上限 100 格', ctl: sw('supply.slotOn'), below: s.slotOn ? slider('supply.slots', LIMITS.slots, ' 格') : '' }),
       '<p class="hs-note">自動補給只存倉、不販售。要賣東西請自行到商店。</p>',
     ].join('');
-    return card('一般設定', '新手可直接使用', general) + advanced('supply', '存倉・背包', adv);
+    return card('一般設定', '', general) + advanced('supply', '存倉・背包', adv);
   }
 
   function summary() {
@@ -236,6 +237,8 @@ function create(root, getContext) {
       '<button type="button" class="hs-pill ' + B + '" data-reset' + (locked || busy ? ' disabled' : '') + '>恢復預設</button>' +
       '<button type="button" class="hs-pill is-blue ' + B + '" data-save' + (locked || busy || !dirty ? ' disabled' : '') + '>儲存設定</button></div></div>';
     sheetHost.innerHTML = sheet();
+    // The page CSP drops inline style attributes, so the slider fill is set through CSSOM.
+    root.querySelectorAll('input[type="range"]').forEach(paintRange);
   }
 
   async function load() {
@@ -280,7 +283,7 @@ function create(root, getContext) {
     const target = event.target;
     if (target.type !== 'range' || !view) return;
     const value = Number(target.value); set(target.dataset.k, value);
-    target.style.setProperty('--p', ((value - target.min) / (target.max - target.min)) * 100 + '%');
+    paintRange(target);
     target.nextElementSibling.textContent = value + target.dataset.unit;
   });
   root.addEventListener('change', (event) => {
