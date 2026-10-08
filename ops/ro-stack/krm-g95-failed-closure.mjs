@@ -14,8 +14,8 @@ import {inspectKrmAppliedSql} from './krm-authority-adapter.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
 import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
-import {POST_SCHEMA,POST_PINS,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
-import {G106_RECOVERY} from './krm-v2-authority.mjs';
+import {POST_SCHEMA,POST_PINS,postapplyPins,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
+import {G106_RECOVERY,HUNT_RECOVERY} from './krm-v2-authority.mjs';
 
 export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
 export const G95_CLOSURE_REF='refs/heads/codex/g8l95-failed-closure-health-v1';
@@ -239,7 +239,7 @@ function chain(r,previous,originalState){
 }
 export function verifyFailedClosureTerminal(root,tx,j,options={}){
   if(j.schema_version==='krm-release-data-v2'){
-    const r=verifyPostapplyTerminal(root,tx,j,options.testMode?{testMode:true,pins:options.postPins}:{});
+    const r=verifyPostapplyTerminal(root,tx,j,options.testMode?{testMode:true,pins:postapplyPins(j.transaction_id,options)}:{});
     if(r.schema_version==='krm-g106-postapply-closure-v1')return {...r,consumed_fence_count:1};
     const prev=transactionPath(root,r.proof.predecessor.transaction_id),pj=read(at(prev,'journal.json'));
     const pr=verifyFailedClosureTerminal(root,prev,pj,options);
@@ -270,7 +270,21 @@ export function failedClosurePacket(root,id,options={}){
   return [...rows,...s16FailedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
 }
 export function verifyFailedClosurePacket(packet,load,options={}){
-  const recoveryPins=options.testMode&&options.postPins?.schema_version==='g106-web-recovery-v1'?options.postPins:G106_RECOVERY;
+  const huntPins=postapplyPins(HUNT_RECOVERY.transaction,options),huntPrefix='.local/ro-stack/krm-transactions/'+huntPins.transaction+'/';
+  if(packet.some(r=>(r.original_path??r.path)===huntPrefix+'journal.json')){
+    const map=new Map(packet.map(r=>[r.original_path??r.path,r]));check(map.size===packet.length,'POST_PACKET_COLLISION');
+    const get=p=>{const ref=map.get(p);check(ref,'POST_PACKET_MISSING');return{ref,value:load(ref)}};
+    const root=path.resolve('.'),txRoot=transactionPath(root,huntPins.transaction);
+    const r=verifyPostapplyData({root,txRoot,pins:huntPins},get(huntPrefix+'journal.json').value,p=>get(p).value,p=>get(p).ref.sha256);
+    const own=new Set(failedPostPaths(r,huntPrefix));
+    const previousPacket=packet.filter(r=>!own.has(r.original_path??r.path));
+    const pr=verifyFailedClosurePacket(previousPacket,load,options);
+    const previousPrefix='.local/ro-stack/krm-transactions/'+r.proof.predecessor.transaction_id+'/';
+    const pj=get(previousPrefix+'journal.json').value;
+    check(equal(pj.failed_closure,r.proof.predecessor.receipt)&&equal(pj.terminal_receipt,r.proof.predecessor.terminal_receipt),'POST_PREDECESSOR_CHANGED');
+    return {...chain(r,pr,get(huntPrefix+'failed-closure/intent.json').value.originals.state.value),consumed_fence_count:(pr.consumed_fence_count??1)+1};
+  }
+  const recoveryPins=postapplyPins(G106_RECOVERY.transaction,options);
   const recoveryPrefix='.local/ro-stack/krm-transactions/'+recoveryPins.transaction+'/';
   if(packet.some(r=>(r.original_path??r.path)===recoveryPrefix+'journal.json')){
     const map=new Map(packet.map(r=>[r.original_path??r.path,r]));check(map.size===packet.length,'POST_PACKET_COLLISION');
@@ -308,6 +322,8 @@ export function consumedFailureCount(packet){
   if(!packet.length)return 0;
   const paths=new Set(packet.map(r=>r.original_path??r.path));
   const recovery='.local/ro-stack/krm-transactions/'+G106_RECOVERY.transaction+'/';
+  const hunt='.local/ro-stack/krm-transactions/'+HUNT_RECOVERY.transaction+'/';
+  if(paths.has(hunt+'journal.json')&&paths.has(hunt+'failed-closure/terminal.json')&&paths.has(recovery+'journal.json')&&paths.has(recovery+'failed-closure/terminal.json'))return 2;
   if(paths.has(recovery+'journal.json')&&paths.has(recovery+'failed-closure/terminal.json'))return 1;
   const prefix='.local/ro-stack/krm-transactions/'+livePins.transaction+'/';
   const post='.local/ro-stack/krm-transactions/'+POST_PINS.transaction+'/';

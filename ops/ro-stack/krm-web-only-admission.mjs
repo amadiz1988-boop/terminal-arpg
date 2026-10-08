@@ -3,7 +3,7 @@
 import {KRM,krmAsset} from './krm-release-identity.mjs';
 import {assertRoot,at,reference,verifyReference,predecessorLease,STATE,read,assertCompositeState,webOverlayReferences,verifyWebOverlayChain} from './krm-executor-contract.mjs';
 import {verifyFailedClosureTerminal} from './krm-g95-failed-closure.mjs';
-import {G106_RECOVERY} from './krm-v2-authority.mjs';
+import {postapplyPins} from './krm-g95-postapply-closure.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
@@ -52,12 +52,12 @@ export function verifyInheritedControl(root,d,product,bundle,options={}){
   if(options.testMode)assertRoot(root,true);
   const t=d.predecessor.transaction,release=bundle.release;
   if(t.status==='FINALIZED')return null;
-  const p=options.testMode&&options.postPins?options.postPins:G106_RECOVERY;
+  const p=postapplyPins(t.transaction_id,options);
   requireFact(t.status==='FAILED_CLOSED'&&t.transaction_id===p.transaction&&product.transaction_id===p.product&&
     product.fence===p.productFence&&t.fence===p.fence&&t.revision===4,'V2_INHERITED_CONTROL_INVALID');
   const tx=at(root,'.local/ro-stack/krm-transactions/'+t.transaction_id),j=read(at(tx,'journal.json'));
   const r=verifyFailedClosureTerminal(root,tx,j,options);let state=read(at(root,STATE));
-  requireFact(r.schema_version==='krm-g106-postapply-closure-v1'&&sameHash(j.terminal_receipt.sha256,t.receipt_sha256)&&
+  requireFact(['krm-g106-postapply-closure-v1','krm-hunt-postapply-closure-v1'].includes(r.schema_version)&&sameHash(j.terminal_receipt.sha256,t.receipt_sha256)&&
     r.product_predecessor===product.transaction_id&&sameHash(r.proof.product_receipt_sha256,product.receipt_sha256),
     'V2_INHERITED_CONTROL_RECEIPT');
   // A later reader can authenticate this already promoted overlay without
