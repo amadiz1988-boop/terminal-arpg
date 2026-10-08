@@ -57,7 +57,7 @@ import {
   relative,
   resolve,
 } from 'node:path';
-import { promisify } from 'node:util';
+import { promisify, isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import {
   PerformanceObserver,
@@ -9626,7 +9626,7 @@ async function nativeSupplyConfigExecution(account, config) {
   const activePolicy = ownership.agentMode === 'AUTO_FARM'
     ? ownership.targetRules?.supplyPolicy : null;
   const applied = activePolicy != null &&
-    JSON.stringify(activePolicy) === JSON.stringify(nativeSupplyPolicy(config));
+    isDeepStrictEqual(activePolicy, nativeSupplyPolicy(config));
   return { applied, editable: true, controller: SERVER_AGENT_OWNER,
     reason: applied ? null : ownership.agentMode === 'PERSISTENT_IDLE'
       ? 'SAVED_FOR_NEXT_FARM' : 'POLICY_NOT_YET_CONFIRMED',

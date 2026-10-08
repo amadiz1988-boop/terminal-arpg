@@ -124,3 +124,10 @@
   .hunt-settings .hs-below { padding-left: 0; }
   .hunt-settings .hs-val { min-width: 46px; }
 }
+
+/* Keep mobile settings text and controls clear; other pages retain the pet. */
+@media (max-width: 650px) {
+  body:has(#hunt.active [data-subtab-group='settings']:not([hidden])) #petCompanion {
+    display: none;
+  }
+}
