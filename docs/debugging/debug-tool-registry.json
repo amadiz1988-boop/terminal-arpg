@@ -15,6 +15,17 @@
   ],
   "tools": [
     {
+      "id": "g106-basic-first-learning-source",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-basic-first-learning.mjs",
+      "layers": ["BROWSER"],
+      "covers": ["basic-first-learning", "skill-button-predicate", "skill-render-refresh"],
+      "command": "node --test scripts/test-basic-first-learning.mjs",
+      "test": "node --test scripts/test-basic-first-learning.mjs",
+      "limits": "SOURCE_ONLY actual renderer execution against in-memory DOM. No Browser/live/Native acceptance. No disk fixture or mutation. Candidate fragment only; shared registry adoption pending.",
+      "gapIds": ["GAP-G106-BASIC-FIRST-LEARNING"]
+    },
+    {
       "id": "card-synthesis-contract-source-v1",
       "status": "READY",
       "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs",
@@ -172,6 +183,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G106-BASIC-FIRST-LEARNING",
+      "status": "CLOSED",
+      "owner": "WORLD_TREE_INSTANT_SWITCH_20261008",
+      "capability": "Sparse learned Basic row eligibility in both skill renderers and detail",
+      "requiredTool": "Direct in-memory execution of existing app renderer and deployed handler comparison",
+      "closedBy": ["g106-basic-first-learning-source"],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
     {
       "id": "GAP-G108-CARD-HELPER-CONTRACT",
       "status": "CLOSED",
