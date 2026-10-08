@@ -12,6 +12,7 @@ import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {assertReleaseScope,releaseProfile,validateReleaseData} from './krm-release-data.mjs';
 import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
+import {G106_RECOVERY,G106_SERVICE,G106_ROLLBACK_CONTINUATION} from './krm-v2-authority.mjs';
 
 const historicalKrm=KRM;
 export const STATE = '.local/ro-stack/production-deployment-state.json';
@@ -529,9 +530,18 @@ export function predecessorReferenceBase(root,ref) {
   check(sameHash(root.aliases.get(logical)?.sha256,ref.sha256),'KRM_EVIDENCE_ALIAS_NOT_SEALED');
   return {...root,logical_base:path.posix.dirname(logical)};
 }
+// Only the two immutable G106 owner logs are raw recovery evidence.
+// JSON sidecars and live service streams retain their existing contracts.
+export function isG106RawRecoveryEvidence(ref) {
+  const logical=ref?.original_path??ref?.path;
+  if(typeof logical!=='string')return false;
+  const prefix='.local/ro-stack/krm-transactions/'+G106_RECOVERY.transaction+'/'+G106_SERVICE.directory+'/';
+  return Object.keys(G106_ROLLBACK_CONTINUATION.ancillaryFiles).some(n=>n.endsWith('.owner.err.log')||n.endsWith('.owner.out.log') ? logical===prefix+n : false);
+}
 export function verifyReference(root,ref,{jsonCache}={}) {
   // Decode the exact bytes just hashed. No re-open or cross-call byte cache.
   const bytes=readVerifiedEvidence(root,ref);
+  if(isG106RawRecoveryEvidence(ref))return null;
   const key=ref.sha256.toUpperCase();
   if(jsonCache?.has(key))return jsonCache.get(key);
   const value=decodeGovernanceJson(bytes);if(jsonCache)jsonCache.set(key,value);return value;

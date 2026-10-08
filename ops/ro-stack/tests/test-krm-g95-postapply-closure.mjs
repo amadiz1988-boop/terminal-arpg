@@ -357,7 +357,7 @@ test('history rejects tampered receipt and missing dispatch packet',async t=>{
   f.write(f.tx,'failed-closure/receipt.json',{});assert.throws(()=>verifyPostapplyTerminal(f.root,f.tx,read(at(f.tx,'journal.json')),{testMode:true,pins:f.pins}));
 });
 
-async function continuedClosure(t){
+async function continuedClosure(t,{rawLog="",invalidJson=false}={}){
  const f=await recoveryFixture(t),q={...G106_SERVICE_RECONCILIATION,files:{},generation:{pid:77}},s={...G106_SERVICE,previous:null},rp={...G106_ROLLBACK_CONTINUATION,ancillaryFiles:{},streamFiles:[]};
  const dir=at(f.tx,s.directory),i=read(at(f.tx,'web.intent.json'));
  for(const name of Object.keys(G106_SERVICE_RECONCILIATION.files)){const file=f.write(dir,name,{fixture:true});q.files[name]=hash(file);}
@@ -365,6 +365,8 @@ async function continuedClosure(t){
  rp.adoptionSha256=hash(f.write(dir,'adoption.json',{core:{transaction_id:f.pins.transaction,owner_task_id:f.pins.owner,lease_id:f.pins.leaseId,fencing_generation:f.pins.fence,journal_revision:2,lease_released:false,result:'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE',generation:q.generation}}));
  rp.ownershipSha256=hash(f.write(dir,'ownership.json',{fixture:true}));
  s.failure=i.run_root+'/fixture-zero-mutation-failure.json';s.failureSha256=hash(f.write(f.root,s.failure,{files_mutated:[],files_changed:[],files_restored:[]}));s.attemptSha256=hash(at(f.tx,'rollback.attempt.json'));s.dispatchSha256=hash(at(f.tx,'rollback.dispatch.json'));
+ for(const name of Object.keys(G106_ROLLBACK_CONTINUATION.ancillaryFiles).filter(n=>n.endsWith('.log'))){const file=at(dir,name);fs.writeFileSync(file,rawLog);rp.ancillaryFiles[name]=hash(file);}
+ if(invalidJson){const file=at(dir,'admission.json');fs.writeFileSync(file,'invalid required JSON');q.files['admission.json']=hash(file);}
  const pin={rollbackPins:rp,servicePins:s,reconciliationPins:q};f.closeArgs.adapter.rollbackEvidencePins=pin;
  const c={root:f.root,txRoot:f.tx,testMode:true,recoveryPins:f.pins,...pin};
  const evidence=g106RollbackEvidence(c),cd=at(f.tx,rp.directory),attempt=f.write(cd,'attempt.json',{transaction_id:f.pins.transaction,owner_task_id:f.pins.owner,lease_id:f.pins.leaseId,fencing_generation:f.pins.fence,executor_pid:77,executor_token:'isolated-unique',evidence});
@@ -387,3 +389,24 @@ for(const [name,mutate]of [
  ['wrong continuation tuple',f=>{const r=read(at(f.cd,'attempt.json'));r.fencing_generation++;f.write(f.cd,'attempt.json',r);}],
  ['wrong dispatch',f=>{const r=read(at(f.cd,'dispatch.json'));r.attempt.sha256='A'.repeat(64);f.write(f.cd,'dispatch.json',r);}]
 ])test('G106 interrupted closure rejects '+name+' before terminal mutation',async t=>{const f=await continuedClosure(t);mutate(f);await assert.rejects(f.close());assert.equal(read(at(f.tx,'journal.json')).status,'ROLLBACK_RESTORED');});
+
+for(const rawLog of ['', 'caller finished\nnot a JSON document'])test('G106 raw recovery logs preserve terminal and packet integrity '+(rawLog?'nonJSON':'empty'),async t=>{
+ const f=await continuedClosure(t,{rawLog});await f.close();const j=read(at(f.tx,'journal.json')),options={testMode:true,postPins:f.pins};
+ assert.equal(verifyPostapplyTerminal(f.root,f.tx,j,{testMode:true,pins:f.pins}).result,'FAILED_ROLLED_BACK');
+ const packet=failedClosurePacket(f.root,f.pins.transaction,options),load=r=>verifyReference(f.root,r);
+ assert.equal(verifyFailedClosurePacket(packet,load,options).result,'FAILED_ROLLED_BACK');
+ const aliases=packet.map((r,i)=>{const file=at(f.tx,'raw-packet-'+i);fs.writeFileSync(file,fs.readFileSync(at(f.root,r.path)));return {...r,original_path:r.path,path:path.relative(f.root,file).replaceAll('\\','/')};});
+ assert.equal(verifyFailedClosurePacket(aliases,load,options).result,'FAILED_ROLLED_BACK');
+ const log=packet.find(r=>r.path.endsWith('.owner.out.log')),copied=aliases.find(r=>r.original_path===log.path);
+ fs.appendFileSync(at(f.root,copied.path),'tampered');assert.throws(()=>verifyFailedClosurePacket(aliases,load,options),/KRM_EVIDENCE_HASH_CHANGED/);
+ fs.appendFileSync(at(f.root,log.path),'tampered');
+ assert.throws(()=>verifyPostapplyTerminal(f.root,f.tx,j,{testMode:true,pins:f.pins}),/POST_HISTORY_HASH_CHANGED/);
+ assert.throws(()=>verifyFailedClosurePacket(packet,load,options),/KRM_EVIDENCE_HASH_CHANGED/);
+});
+test('G106 raw recovery exception keeps required JSON strict',async t=>{
+ const f=await continuedClosure(t,{invalidJson:true});await assert.rejects(f.close(),SyntaxError);
+ const j=read(at(f.tx,'journal.json'));assert.equal(j.status,'FAILED_CLOSED');
+ assert.throws(()=>verifyPostapplyTerminal(f.root,f.tx,j,{testMode:true,pins:f.pins}),SyntaxError);
+ const ref=reference(f.root,at(f.dir,'admission.json'));assert.throws(()=>verifyReference(f.root,ref),SyntaxError);
+ const unknown=at(f.dir,'caller-job-foreign.owner.out.log');fs.writeFileSync(unknown,'not JSON');assert.throws(()=>verifyReference(f.root,reference(f.root,unknown)),SyntaxError);
+});

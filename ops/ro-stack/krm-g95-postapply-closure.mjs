@@ -5,7 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {STATE,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
-  assertRoot,assertFiles,assertRuntime,assertNoLiveTransaction,transactionPath} from './krm-executor-contract.mjs';
+  assertRoot,assertFiles,assertRuntime,assertNoLiveTransaction,transactionPath,isG106RawRecoveryEvidence} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {runtimeAdapter} from './deploy-native-candidate.mjs';
 import {inspectKrmAppliedSql} from './krm-authority-adapter.mjs';
@@ -276,7 +276,8 @@ export function verifyPostapplyTerminal(root,txRoot,j,{testMode=false,pins=j.tra
 export function verifyPostapplyData(c,j,load,hashOf){
   const prefix=path.relative(c.root,c.txRoot).replaceAll('\\','/')+'/',p=load(prefix+'failed-closure/intent.json');validate(c,p);
   check(transactionPath(c.root,c.pins.transaction)===c.txRoot&&equal(j,p.targets.journal),'POST_TERMINAL_JOURNAL_CHANGED');
-  const verify=r=>{check(sameHash(hashOf(r.path),r.sha256),'POST_HISTORY_HASH_CHANGED');return load(r.path)};
+  const verifyHash=r=>check(sameHash(hashOf(r.path),r.sha256),'POST_HISTORY_HASH_CHANGED');
+  const verify=r=>{verifyHash(r);return load(r.path)};
   check(equal(verify(j.failed_closure),p.receipt)&&equal(verify(j.terminal_receipt),p.terminal)&&equal(load(prefix+'failed-closure/lease-released.json'),p.released)&&equal(verify(p.released.release_intent),p.releaseIntent),'POST_TERMINAL_CHANGED');
   for(const r of [p.receipt.proof.plan,p.receipt.proof.manifest,p.receipt.proof.admission,p.receipt.proof.apply_receipt,p.receipt.proof.rollback_receipt,p.receipt.proof.metadata]){
     const relative=path.isAbsolute(r.path)?path.relative(c.root,r.path).replaceAll('\\','/'):r.path;verify({...r,path:relative});}
@@ -298,7 +299,7 @@ export function verifyPostapplyData(c,j,load,hashOf){
   check(equal(proof.history.map(r=>r.path),['web.intent.json','web.attempt.json','web.dispatch.json','rollback.attempt.json','rollback.dispatch.json'].map(n=>prefix+n)),'POST_HISTORY_SCOPE');
   proof.history.forEach(verify);
   const rb=verify(proof.rollback_receipt);
-  if(rb.rollback_continuation){check(current(c)&&Array.isArray(proof.recovery_history)&&proof.recovery_history.some(r=>equal(r,rb.rollback_continuation.attempt)),'POST_RECOVERY_CONTINUATION_MISSING');proof.recovery_history.forEach(verify);}
+  if(rb.rollback_continuation){check(current(c)&&Array.isArray(proof.recovery_history)&&proof.recovery_history.some(r=>equal(r,rb.rollback_continuation.attempt)),'POST_RECOVERY_CONTINUATION_MISSING');proof.recovery_history.forEach(r=>isG106RawRecoveryEvidence(r)?verifyHash(r):verify(r));}
   else check(!proof.recovery_history,'POST_RECOVERY_CONTINUATION_MISSING');
   return p.receipt;
 }
