@@ -402,3 +402,67 @@ test('G106 interrupted rollback actual canonical CLI routes explicit action into
   transport:{executeG95:a=>{assert.equal(a.testMode,false);assert.equal(a.action,'resume-rollback');assert.equal(a.execute,true);return executeG95({...f.args,action:a.action});}}};
  vm.createContext(box);assert.equal((await vm.runInContext(body+';main({phaseSync:(_name,fn)=>fn()})',box)).result,'ROLLBACK_RESTORED');
 });
+
+// G114 f30 uses the existing service/reconciliation/rollback state machine.
+import {G114_RECOVERY,G114_SERVICE,G114_RECOVERY_ACTIONS,validateG114RecoveryAuthority} from '../krm-v2-authority.mjs';
+function g114Authority(){
+ const p=G114_RECOVERY,d={release_id:p.transaction,owner_task_id:p.owner,digest:p.digest,sources:{web:{sha:p.ui}},executor:{sha256:p.fingerprint},cutover:{executor_exact_sha:p.tooling}};
+ const x={schema_version:p.schema_version,status:'ACTIVE',allowed_actions:[...G114_RECOVERY_ACTIONS],producer:{sha:p.tooling,fingerprint:p.fingerprint},verifier:{sha:'a'.repeat(40),fingerprint:'B'.repeat(64)},diff_sha256:'C'.repeat(64),
+ anchors:Object.fromEntries(['admission','manifest','appliedJournal','state','applyReceipt'].map(k=>[k,p[k]])),tuple:{transaction_id:p.transaction,owner_task_id:p.owner,lease_id:p.leaseId,fencing_generation:p.fence},
+ failure_evidence:[{path:path.resolve('isolated-failure'),sha256:p.failureHashes[0]}],service_continuation:structuredClone(G114_SERVICE),interrupted_rollback:{directory:'recovery/g114-interrupted-rollback-1'}};
+ const a={tooling_sha:x.verifier.sha,executor_fingerprint:x.verifier.fingerprint,release_admissions:{[p.transaction]:{recovery_continuation:x}}};
+ const facts={head:x.verifier.sha,remote_tooling_sha:x.verifier.sha,clean:true,repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',fingerprint:x.verifier.fingerprint,g114_diff_sha256:x.diff_sha256};
+ return {d,x,a,facts,verify:action=>validateG114RecoveryAuthority(d,a,facts,action)};
+}
+test('G114 exact recovery authority preserves producer and only three operations',()=>{
+ const f=g114Authority();for(const a of G114_RECOVERY_ACTIONS)assert.equal(f.verify(a),f.x);
+ for(const a of ['rollback','apply','finalize','close-failed','seal','health'])assert.throws(()=>f.verify(a),/G114_RECOVERY_ACTION/);
+});
+for(const [name,mutate]of [
+ ['owner',f=>f.d.owner_task_id='other'],['old G106 tuple',f=>f.x.tuple.transaction_id=G106_RECOVERY.transaction],
+ ['lease',f=>f.x.tuple.lease_id='bad'],['fence',f=>f.x.tuple.fencing_generation++],['manifest',f=>f.x.anchors.manifest='0'.repeat(64)],
+ ['producer',f=>f.d.cutover.executor_exact_sha='0'.repeat(40)],['dirty',f=>f.facts.clean=false],['remote',f=>f.facts.remote_tooling_sha='0'.repeat(40)],
+ ['fingerprint',f=>f.facts.fingerprint='0'.repeat(64)],['diff',f=>f.facts.g114_diff_sha256='0'.repeat(64)],
+ ['failure',f=>f.x.failure_evidence[0].sha256='0'.repeat(64)],['old service',f=>f.x.service_continuation=G106_SERVICE],
+ ['drain',f=>f.x.service_continuation.minDrainMs=0],['repeat',f=>f.x.service_continuation.maxAttempts=2],['action',f=>f.x.allowed_actions.push('finalize')]
+])test('G114 recovery authority rejects '+name,()=>{const f=g114Authority();mutate(f);assert.throws(()=>f.verify('recover-dashboard'),/G114_RECOVERY_/);});
+async function restoredG114(t){
+ const f=await stoppedService(t,true),s=f.args.servicePins;
+ Object.assign(s,{profile:'G114_F30_V1',caller_helper_sha256:G114_SERVICE.caller_helper_sha256,launch_helper_sha256:G114_SERVICE.launch_helper_sha256});
+ const dir=at(f.tx,s.directory),node={...G106_SERVICE_RECONCILIATION.generation,pid:9101,executable_path:at(f.root,'node.exe')};put(node.executable_path,'isolated node');node.executable_sha256=hash(node.executable_path);
+ f.adapter.modifyServiceResult=result=>{
+  const token='1234567890abcdef1234567890abcdef',owner={pid:2147483645,started_at:node.started_at,account:node.account,in_any_job:true};
+  const launcher={mechanism:'LOCAL_CIM_WIN32_PROCESS_CREATE',helper_sha256:s.launch_helper_sha256,caller:owner,worker:{pid:30980,in_any_job:false},child:{pid:node.parent_pid,in_any_job:false}};
+  const proof={schema_version:'dashboard-caller-job-v1',token,helper_sha256:s.caller_helper_sha256,service_sha256:hash(at(f.root,'ops/ro-stack/dashboard-service.ps1')),request_sha256:'A'.repeat(64),
+   caller:{account:node.account},caller_job:{name:'Local\\CI824_DashboardCaller_'+token,limit_flags:8192,kill_on_job_close:true,known_member:true,closed:true,owner_terminated:true,owner},
+   caller_job_member:false,caller_job_member_before:false,caller_job_member_after:false,caller_end_survival:'PASS',ownership_state:'SELF_OWNED_JOB',node,before:node,after_activity:node,launcher,health_uri:'http://127.0.0.1:8788/api/health'};
+  result.generation=node;result.caller_job_proof=proof;
+  f.write(dir,'child-result.json',{pid:2147483646,status:0,error:null,signal:null,admission:reference(f.root,at(dir,'admission.json'))});
+ };
+ await f.run();
+ const observation={identity:structuredClone(node),actors_ended:true,watchdog_disabled:true,producer_pids:[node.pid],listener_pids:[node.pid]};
+ f.adapter.reconcileObservation=async()=>structuredClone(observation);
+ const adopt=()=>executeG95({...f.args,action:'reconcile-dashboard'});
+ let calls=0;f.adapter.deploy=async(intent,rollback,action)=>{
+  assert.equal(action,'resume-rollback');assert.equal(rollback,true);calls++;
+  const gate=g95PayloadGate({...f.args,phase:action});assert.throws(()=>g95PayloadGate({...f.args,phase:action}),/ALREADY_DISPATCHED/);
+  for(const r of f.m.files.filter(r=>f.profile.paths.includes(r.path))){if(r.production_preimage==='ABSENT')fs.unlinkSync(at(f.root,r.path));else put(at(f.root,r.path),fs.readFileSync(at(f.root,intent.run_root+'/backup/'+r.path)));}
+  f.write(f.root,intent.run_root+'/rollback-receipt.json',{mode:'ROLLBACK',result:'PREIMAGE_RESTORED',final_state:'ORIGINAL_PREIMAGE',rollback_performed:true,manifest_sha256:hash(at(f.tx,'manifest.json')),candidate_commit:f.profile.sha,health_after:true,
+   native_pids_before:Object.values(f.runtime.pids),native_pids_after:Object.values(f.runtime.pids),files_changed:f.profile.paths,rollback_continuation:{attempt:gate.rollback_continuation.attempt}});
+ };
+ return {...f,dir,observation,adopt,continueRollback:()=>executeG95({...f.args,action:'resume-rollback'}),rollbackCalls:()=>calls};
+}
+test('G114 successful service reconciliation exact rollback and duplicate receipt preserve original claims',async t=>{
+ const f=await restoredG114(t),lease=hash(at(f.root,KRM_LEASE)),old=f.preserved.filter(r=>!r.file.endsWith('journal.json'));
+ assert.equal((await f.adopt()).replayed,false);assert.equal((await f.adopt()).replayed,true);
+ assert.equal((await f.continueRollback()).result,'ROLLBACK_RESTORED');assert.equal((await f.continueRollback()).result,'ROLLBACK_RESTORED');
+ assert.equal(f.rollbackCalls(),1);assert.equal(f.launches(),1);assert.equal(hash(at(f.root,KRM_LEASE)),lease);assertFiles(f.root,f.b.baseline);
+ for(const r of old)assert.equal(hash(r.file),r.hash);assert.equal(read(at(f.tx,'journal.json')).revision,3);
+});
+for(const [name,change]of [
+ ['unclosed actors',f=>f.observation.actors_ended=false],['extra producer',f=>f.observation.producer_pids.push(888)],
+ ['generation',f=>f.observation.identity.started_at='bad'],['watchdog',f=>f.observation.watchdog_disabled=false],
+ ['short drain',f=>{const r=read(at(f.dir,'result.json'));r.reauth_old_start_gate.elapsed_ms=1;f.write(f.dir,'result.json',r);}],
+ ['child failed',f=>{const r=read(at(f.dir,'child-result.json'));r.status=1;f.write(f.dir,'child-result.json',r);}],
+ ['changed lease',f=>f.write(f.root,KRM_LEASE,{status:'foreign'})]
+])test('G114 restored service rejects '+name,async t=>{const f=await restoredG114(t);change(f);await assert.rejects(f.adopt);assert.equal(f.rollbackCalls(),0);});

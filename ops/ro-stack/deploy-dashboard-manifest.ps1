@@ -410,6 +410,13 @@ function Get-DashboardProducerSnapshot {
   $producers = @()
   foreach ($node in $nodes) {
     if (-not $node.CommandLine) {
+      if ($V2Transaction -ceq 'G114_WORLD_TREE_SERVICE_UI_20261009') {
+        $current=@(Get-CimInstance Win32_Process -Filter ("ProcessId="+[int]$node.ProcessId) -OperationTimeoutSec 5 -ErrorAction Stop)
+        if ($current.Count -eq 0) {
+          $script:reauthExitedNodes=@($script:reauthExitedNodes)+@{pid=$node.ProcessId;creation_date=$node.CreationDate;observed_absent_at=[DateTime]::UtcNow.ToString('o')}
+          continue
+        }
+      }
       $script:reauthOpaqueNode=@{pid=$node.ProcessId;parent_pid=$node.ParentProcessId;creation_date=$node.CreationDate;executable_path=$node.ExecutablePath;observed_at=[DateTime]::UtcNow.ToString('o')}
       throw 'REAUTH_NODE_IDENTITY_UNKNOWN'
     }

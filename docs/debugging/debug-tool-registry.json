@@ -170,6 +170,7 @@
         "DEPLOYMENT"
       ],
       "covers": [
+        "G114 f30 exact incident recovery: successful service receipt, zero-launch reconciliation and single resume-rollback; opaque producer only excluded after an authoritative absent-PID read; test-g114-producer-exit.mjs",
         "HUNT f28 failed closure after G106 f27: sealed producer/rollback pins, exact recovery authority, nine CAS resume, recursive terminal/packet and successor fence29",
         "Exact G106 interrupted rollback service-only restoration; immutable original attempt, APPLIED rev2 and ACTIVE fence27",
         "Incident/adoption-bound resume-rollback unique claim, preserved original attempt, existing restore and receipt before revision3; exact recovery inventory for failed closure",

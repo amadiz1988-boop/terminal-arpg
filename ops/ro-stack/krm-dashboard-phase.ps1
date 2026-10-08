@@ -752,11 +752,13 @@ function Invoke-G106DashboardRecovery {
       $G95Transaction -or $G108DashboardRecovery -or $G108DashboardReconcile -or $KrmWebRecovery -or ($TestMode -and -not $isolated) -or $V2TestRunRoot -or
       ($RecoveryTestContextSha256 -and -not $isolated) -or
       $SimulateFailureAfter -or $SimulateStartFailure -or $SimulateDashboardDown -or
-      (-not $isolated -and ($V2Transaction -cne 'G106_WORLD_TREE_UI_20261008' -or $OwnerTaskId -cne 'WORLD_TREE_INSTANT_SWITCH_20261008' -or
+      (-not $isolated -and (((-not ($V2Transaction -ceq 'G106_WORLD_TREE_UI_20261008' -and $OwnerTaskId -ceq 'WORLD_TREE_INSTANT_SWITCH_20261008')) -and
+      (-not ($V2Transaction -ceq 'G114_WORLD_TREE_SERVICE_UI_20261009' -and $OwnerTaskId -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'))) -or
       [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction)) -or
       $RecoveryAdmissionSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'G106_SERVICE_ARGUMENTS' }
   $plan=@{Production=[IO.Path]::GetFullPath($ProductionRoot)}
-  $runRoot=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/recovery/g106-dashboard-service-2')
+  $serviceDir=if($V2Transaction -ceq 'G114_WORLD_TREE_SERVICE_UI_20261009'){'recovery/g114-dashboard-service-1'}else{'recovery/g106-dashboard-service-2'}
+  $runRoot=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/'+$serviceDir)
   if ((Get-Sha256 (Join-Path $runRoot 'admission.json')) -ine $RecoveryAdmissionSha256) { throw 'G106_SERVICE_ADMISSION_HASH_CHANGED' }
   $record=@{schema_version='g106-dashboard-service-result-v1';transaction_id=$V2Transaction;admission_sha256=$RecoveryAdmissionSha256;failure_phase='ADMISSION'}
   try {
