@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "015bcfca99116a9c7adc1ad03e93781a3fc82563",
+  "tooling_sha": "b3295a7671a02261fbd968f9a24af6731e18388a",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -577,10 +577,10 @@
       "status": "ACTIVE",
       "release_id": "G106_WORLD_TREE_UI_20261008",
       "owner_task_id": "WORLD_TREE_INSTANT_SWITCH_20261008",
-      "manifest_digest": "DFA1E9FBC3D28AE84E717B5BBD998811AC4362ACAA5A841E6A0411659326CE2B",
+      "manifest_digest": "0C12CBEE7FA3703AF4ECCE9BF934CDA1F43ABF1A511B02A92CDF5472FCD5C53C",
       "product_version": "G106_WORLD_TREE_UI_20261008",
-      "executor_fingerprint": "DC476D56D0A68E45D362FBC5D0428107A2FAA9B8FDEAB0CFA5876D2D31B63E6C",
-      "executor_sha": "015bcfca99116a9c7adc1ad03e93781a3fc82563"
+      "executor_fingerprint": "6AB3AD64C61DF8CC0612E871D8207B5D81C1C3B0077308F6C5C3DEC312EE753D",
+      "executor_sha": "b3295a7671a02261fbd968f9a24af6731e18388a"
     }
   },
   "workline": "G8L-96",
