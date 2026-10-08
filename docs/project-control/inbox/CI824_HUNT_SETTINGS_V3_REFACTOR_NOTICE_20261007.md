@@ -1,4 +1,51 @@
-# 【CI-824-TW】戰鬥／補給設定頁重構通知；請部署暫時跳過此範圍
+# 【CI-824-TW】戰鬥／補給設定頁：R1 技術結案與 UI 修正待部署
+
+## 目前狀態（2026-10-08）
+
+本節為最新狀態。後面的 2026-10-07 通知、部署順序、來源 SHA 與測試數字保留作歷史記錄，不作本輪部署或開啟旗標的指示。
+
+WORKLINE_ID = HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1
+CURRENT_PHASE = R1_TECHNICAL_CLOSED / UI_FIX_LOCAL_SWEEP
+R1_TRANSACTION = HUNT_SETTINGS_V3_20261007
+R1_STATUS = FINALIZED
+R1_FENCE = 25
+R1_PRODUCT = false
+R1_HUMAN = NOT_OBSERVED
+R1_BROWSER = PARTIAL
+R1_DISPOSITION = HUNT_R1_TECHNICAL_ONLY_SETTINGS_PARTIAL
+R1_PROJECT_CONTROL_ACK = PC9_HUNT_R1_FINAL_RETURN_ACK_20261008
+UI_FIX_CHECKPOINT = 2cbd7d273587602af16271c0d17aa560ed13eb3e
+UI_FIX_DEPLOYED = NO
+SWEEP_BRANCH = codex/hunt-settings-v3-ui-fix-20261008
+SWEEP_PRODUCTION_TOUCHED = NO
+FULL_PRODUCT_DONE = NO
+
+R1 已技術結案；產品與人員驗收仍依上述狀態保留。UI 修正 `2cbd7d27` 包含 CSSOM 滑桿填色、70%／90% 負重提示與移除「新手可直接使用」，尚未部署。本輪只增加直接測試、各職業隔離頁截圖與本文件更新，commit 留在本地。
+
+仍為 OPEN：
+
+| 項目 | 現況 |
+| --- | --- |
+| 橙色／黃色藥水圖示 | 保留空白圖示，待原始資產擷取與私有資產准入 |
+| 監控頁擊殺數 | 仍有擊殺數停在 0 的問題，屬 Dashboard read model 工作 |
+| 手機寵物遮字 | 全域 petCompanion 圖層問題，本隔離頁未載入該圖層 |
+| R2 | `WebHuntSafetyEnabled = false`，尚未開啟與驗收，本輪不改旗標 |
+
+### 本輪驗證
+
+- `node scripts/test-hunt-settings-model.mjs`：`HUNT_SETTINGS_MODEL_PASS checks=49`。
+- 新增 `scripts/test-hunt-settings-ui.mjs`，以實際瀏覽器執行 `hunt-settings.js`：43 項檢查 PASS，涵蓋 render 後 CSSOM `--p`、滑桿兩端與中間值、70%／90% 提示、空副標不產生 `small`、保留進階副標、自動補給預設開啟。
+- 初心者及六個一轉職業，1440×1000、390×844 viewport，戰鬥與補給各展開進階，共 28 張全頁截圖。每張戰鬥頁 12 個控制項、補給頁 21 個控制項；水平溢出 0，JavaScript exception 0，破圖 0。
+- Console 並非零錯誤：戰鬥頁每張 4 筆、補給頁每張 5 筆，均為 CSP 拒絕 inline style。測試頁 body／root 與滑桿仍有 inline style；CSSOM 填色的計算與畫面驗證通過。本輪記錄問題，未修改產品 UI 原始碼。
+- 手機全頁截圖中 sticky 儲存列覆蓋部分進階內容；另補 3 張實際捲到頁底的 viewport 截圖，進階文字與控制項無遮擋。此結果只涵蓋隔離頁，不能判定正式頁寵物問題已修復。
+- fixture 沿用 `skills: []`、`inventory: []`、R2 capability 缺省。職業差異可見於弓箭手補給頁的箭矢；未涵蓋已學技能清單、真實角色或補給循環。
+- 使用既有 8799 harness 的副本，只將 `getContext.classId` 改由 query 參數輸入；`/api/config` 仍為 stub，CSP 未放寬。測試完成已關閉 8799 與測試瀏覽器，清除本輪暫存 profile。
+
+證據：`C:/Users/Administrator/.codex/visualizations/2026/10/07/01a1166b-d3f9-7210-af5d-893ef57d6ba1/astra-sweep-20261008/`。
+逐張控制項、Console 與 SHA256：`sweep-results.json`；補充手機檢查：`mobile-advanced-check.json`；完整截圖清單與雜湊：`screenshots.sha256`。
+R1 與 UI 修正先前交件依據：同證據父目錄 `hunt-uifix-report.md`。本輪未查詢或操作 Production。
+
+## 歷史通知（2026-10-07，以下狀態已由上節更新）
 
 WORKLINE_ID = HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1
 OWNER = 使用者直接指派的本工作視窗（Web 設定 schema／Player Web 設定頁）
