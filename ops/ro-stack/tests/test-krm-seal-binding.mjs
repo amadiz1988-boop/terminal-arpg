@@ -17,6 +17,10 @@ import {assetReleaseErrors} from '../private-asset-release-gate.mjs';
 import {readKrmAssetManifest} from '../krm-private-asset-gate.mjs';
 import {validateManifest} from '../../../scripts/materialize-web-runtime-assets.mjs';
 import {fixture as legacyFixture} from './krm-executor-fixture.mjs';
+import {readWebSqlState} from '../krm-web-only-executor.mjs';
+import {verifyAbortSqlState} from '../krm-abort.mjs';
+import {classify,krmSqlSchemas} from '../krm-authority-adapter.mjs';
+import {WEB_COLUMN_PATH,WEB_COLUMN_HASH,webColumnSpec} from '../krm-web-column.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../..',import.meta.url));
 assert.equal(path.resolve(process.cwd()).toLowerCase(),path.resolve(toolingRoot).toLowerCase(),'WRONG_WORKSPACE_NO_FIXTURE_WRITES');
@@ -96,6 +100,84 @@ function serviceIndexBinding(f,change=()=>{}){
   Object.assign(f.contract.binding,{manifest_sha256:f.inputs.manifestSha256,native_build_sha256:f.inputs.buildSha256,release_manifest_digest:release.digest});
   f.put(f.base,'contract.json',f.contract);f.inputs.contractSha256=hash(f.inputs.contractFile);return f;
 }
+function sqlSchemaRows(spec){
+  const table=spec.table,resolve=x=>typeof x==='object'&&x? 'utf8mb4_unicode_ci':x;
+  const rows=[{kind:'charset',charset:'utf8mb4',default_collation:'utf8mb4_unicode_ci'},
+    {kind:'table',table,engine:'InnoDB',table_type:'BASE TABLE',collation:resolve(spec.collation)||'utf8mb4_unicode_ci'}];
+  for(const base of ['persistent_agent_command','persistent_agent_live_inventory'])if(base!==table)
+    rows.push({kind:'table',table:base,engine:'InnoDB',table_type:'BASE TABLE',collation:'utf8mb4_unicode_ci'});
+  const columns=[...spec.columns,...(spec.added_column?[spec.added_column]:[])];
+  rows.push(...columns.map((c,i)=>({...c,collation:resolve(c.collation),kind:'column',table,ordinal:i+1})));
+  rows.push(...[{name:'PRIMARY',non_unique:0,columns:spec.primary},...(spec.indexes||[]),
+    ...(spec.added_index?[spec.added_index]:[])].flatMap(x=>x.columns.map((column,i)=>
+      ({kind:'index',table,name:x.name,non_unique:x.non_unique,seq:i+1,column,sub_part:null,index_type:'BTREE'}))));
+  rows.push(...(spec.checks||[]).map((c,i)=>({kind:'check',table,name:c.name||'check_'+i,clause:c.clause})));
+  if(spec.alter)rows.push({...spec.alter.column,kind:'column',table:spec.alter.table,ordinal:1});
+  return rows;
+}
+const classifiedSql=contract=>krmSqlSchemas(contract).map((s,i)=>{
+  const r=classify(i,sqlSchemaRows(s),contract);assert.equal(r.state,'AFTER',JSON.stringify({index:i,reasons:r.evidence.reasons,spec:s}));return r;
+});
+function currentWebSqlFixture(t){
+  const f=serviceIndexBinding(fixture(t),c=>c.sql.push({path:WEB_COLUMN_PATH,git_blob_sha256:WEB_COLUMN_HASH,
+    source_authority:'WEB',source_sha:c.web.accepted_source_sha,schema_contract:webColumnSpec()}));
+  const binding=f.bind(),dir=at(f.root,'.local/ro-stack/krm-transactions/sql-bound/bundle');
+  fs.mkdirSync(dir,{recursive:true});
+  for(const [key,name]of [['contractFile','producer-contract.json'],['releaseFile','producer-release.json'],
+    ['manifestPath','manifest.json'],['buildReceipt','native-build.json']])fs.writeFileSync(at(dir,name),fs.readFileSync(f.inputs[key]));
+  const bundle={owner_task_id:f.contract.owner,release:{web_sha:f.contract.web.accepted_source_sha,
+    native_sha:f.contract.native.accepted_source_sha,asset_sha:f.contract.assets.git_sha},
+    sql:f.contract.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256})),
+    producer_binding:{contract:reference(dir,at(dir,'producer-contract.json')),release:reference(dir,at(dir,'producer-release.json'))},
+    manifest:reference(dir,at(dir,'manifest.json')),native_build:reference(dir,at(dir,'native-build.json'))};
+  const file=f.put(dir,'bundle.json',bundle),b={sql:bundle.sql,release:bundle.release,sql_contract:reference(f.root,file)};
+  let calls=0,readback=classifiedSql(binding.contract);
+  return {...f,b,binding,dir,get calls(){return calls;},get readback(){return readback;},set readback(v){readback=v;},
+    c:{root:f.root,testMode:true,adapter:{sql:async()=>{calls++;return readback;}}}};
+}
+test('G106 SQL bound six migrations use restored seal and real classifier',async t=>{
+  const f=currentWebSqlFixture(t),r=await readWebSqlState(f.c,f.b);
+  assert.equal(r.length,6);assert.ok(r.every(x=>x.state==='AFTER'));assert.equal(f.calls,1);assert.equal(KRM.sql.length,4);
+  assert.equal(verifyAbortSqlState({contract:f.binding.contract,currentV2:true,testMode:true,product:f.b},r,'SQL').length,6);
+});
+test('G106 SQL legacy four migrations and isolated legacy hash exception remain valid',async()=>{
+  const b={sql:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256}))},rows=classifiedSql(KRM);
+  const r=await readWebSqlState({testMode:true,adapter:{sql:async()=>rows}},b);assert.equal(r.length,4);
+  assert.equal(verifyAbortSqlState({product:b},r,'SQL').length,4);
+  b.sql[0].sha256='0'.repeat(64);
+  assert.equal(verifyAbortSqlState({testMode:true,product:b},r,'SQL').length,4);
+  assert.throws(()=>verifyAbortSqlState({testMode:true,currentV2:true,product:b},r,'SQL'),/SQL/);
+});
+for(const [name,change]of [
+  ['missing',r=>r.pop()],['extra',r=>r.push(r[0])],['reordered',r=>r.reverse()],
+  ['wrong path',r=>r[0].evidence.path='unknown.sql'],['wrong hash',r=>r[1].evidence.sha256='0'.repeat(64)],
+  ['wrong table',r=>r[4].evidence.table='other'],['missing schema',r=>delete r[5].evidence.information_schema],
+  ['schema object',r=>r[5].evidence.information_schema={}],['BEFORE',r=>r[4].state='BEFORE'],
+  ['unknown',r=>r[4].state='UNKNOWN'],['reasons',r=>r[5].evidence.reasons=['WEB_COLUMN_SHAPE_CHANGED']],
+  ['bad measured time',r=>r[0].evidence.measured_at='invalid'],
+])test('G106 SQL rejects '+name,async t=>{
+  const f=currentWebSqlFixture(t);change(f.readback);await assert.rejects(readWebSqlState(f.c,f.b),/G95_SQL_CLASSIFICATION_FAILED/);
+});
+for(const [name,change]of [
+  ['column type',r=>r.find(x=>x.kind==='column'&&x.name==='master_volume').type='bigint unsigned'],
+  ['missing index',r=>r.splice(r.findIndex(x=>x.kind==='index'),1)],
+  ['engine',r=>r.find(x=>x.kind==='table').engine='MyISAM'],
+])test('G106 SQL classifier rejects actual '+name+' drift',async t=>{
+  const f=currentWebSqlFixture(t),rows=sqlSchemaRows(krmSqlSchemas(f.binding.contract)[5]);change(rows);
+  f.readback[5]=classify(5,rows,f.binding.contract);assert.notEqual(f.readback[5].state,'AFTER');
+  await assert.rejects(readWebSqlState(f.c,f.b),/G95_SQL_CLASSIFICATION_FAILED/);
+});
+for(const [name,change]of [
+  ['unbound six rows',f=>delete f.b.sql_contract],
+  ['bundle hash',f=>f.b.sql_contract.sha256='0'.repeat(64)],
+  ['bundle rows',f=>f.b.sql=structuredClone(f.b.sql).reverse()],
+  ['contract bytes',f=>fs.appendFileSync(at(f.dir,'producer-contract.json'),' ')],
+  ['release bytes',f=>fs.appendFileSync(at(f.dir,'producer-release.json'),' ')],
+  ['Production adapter injection',f=>f.c.testMode=false],
+])test('G106 SQL rejects '+name+' before inspector',async t=>{
+  const f=currentWebSqlFixture(t);change(f);await assert.rejects(readWebSqlState(f.c,f.b));assert.equal(f.calls,0);
+});
+
 test('service index seal binding accepts exact fifth migration with original four unchanged',t=>{
   const f=serviceIndexBinding(fixture(t)),binding=f.bind();
   assert.equal(binding.contract.sql.length,5);assert.deepEqual(binding.contract.sql.slice(0,4),KRM.sql);

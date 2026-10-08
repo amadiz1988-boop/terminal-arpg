@@ -73,11 +73,12 @@
         "Materialization and dependency-bound validation reuse",
         "Shared stale-lock recovery and immutable terminal resume",
         "Read-only live collector and Admin deployment monitor",
+        "Web/abort SQL inspection bound to verified current sealed contract; ordered six-current/four-legacy schema classifications and fail-closed identity checks",
         "Browser Doctor and hidden session-independent one-shot runner",
         "Versioned flat hash predecessor objects with complete ordered logical aliases and offline recovery; retained v1 reader"
       ],
       "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs ops/ro-stack/tests/test-krm-rollover.mjs ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1",
+      "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1; node --test --test-name-pattern=\"G106 SQL\" ops/ro-stack/tests/test-krm-seal-binding.mjs; node --test --test-name-pattern=\"SQL|classification\" ops/ro-stack/tests/test-krm-abort.mjs",
       "limits": "Source/isolated fixtures; live collector is read-only; only harmless source certification before paired canonical ACK; no product mutation or second journal",
       "gapIds": [
         "GAP-G8L104-ACCELERATOR-CERTIFICATION"

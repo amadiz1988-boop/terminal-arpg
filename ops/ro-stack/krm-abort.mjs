@@ -11,6 +11,7 @@ import {STATE,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,verify
 import {ABORT_TX,ABORT_BUNDLE,ABORT_LEASE,PRODUCT_TX,PRODUCT_BUNDLE,assertNoCompetingTransaction} from './krm-abort-lineage.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
 import {git} from './web-complete-manifest.mjs';
+import {krmSqlSchemas} from './krm-authority-adapter.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 const exists=fs.existsSync;
@@ -30,13 +31,13 @@ function bound(c,r) {check(Object.entries(bindings(c)).every(([k,v])=>k==='bundl
 // Abort never mutates SQL, so every adopted predecessor migration stays AFTER
 // with no classifier reasons; any other shape or state fails closed.
 export function verifyAbortSqlState(c,readback,code) {
-  const rows=c.product.sql;
-  check(Array.isArray(readback)&&readback.length===KRM.sql.length&&Array.isArray(rows)&&rows.length===KRM.sql.length,code);
+  const rows=c.product.sql,contract=c.contract||KRM,specs=krmSqlSchemas(contract);
+  check(Array.isArray(readback)&&readback.length===contract.sql.length&&Array.isArray(rows)&&rows.length===contract.sql.length,code);
   return readback.map((r,i)=>{
     const e=r?.evidence;
     check(r!==null&&typeof r==='object'&&!Array.isArray(r)&&r.state==='AFTER'&&e!==null&&typeof e==='object'&&
-      e.path===KRM.sql[i].path&&rows[i].path===KRM.sql[i].path&&sameHash(e.sha256,KRM.sql[i].git_blob_sha256)&&
-      (c.testMode&&!c.currentV2||sameHash(rows[i].sha256,KRM.sql[i].git_blob_sha256))&&typeof e.table==='string'&&e.table.length>0&&
+      e.path===contract.sql[i].path&&rows[i].path===contract.sql[i].path&&sameHash(e.sha256,contract.sql[i].git_blob_sha256)&&
+      (c.testMode&&!c.currentV2||sameHash(rows[i].sha256,contract.sql[i].git_blob_sha256))&&e.table===specs[i].table&&
       Array.isArray(e.reasons)&&e.reasons.length===0&&Array.isArray(e.information_schema)&&
       Number.isFinite(Date.parse(e.measured_at)),code);
     return {path:e.path,sha256:e.sha256,table:e.table,state:r.state,measured_at:e.measured_at};
@@ -280,7 +281,7 @@ async function adapters(c,injection) {
   const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
   const {inspectKrmAppliedSql}=await import('./krm-authority-adapter.mjs');
   return {runtime:runtimeAdapter(c.root,(c.contract||KRM).owner,c.lease.lease_id,{logRoot:at(c.txRoot,'abort/lifecycle-logs')}),
-    sql:()=>inspectKrmAppliedSql(c.root),health:async()=>{
+    sql:()=>inspectKrmAppliedSql(c.root,c.contract||KRM),health:async()=>{
       const r=await fetch('http://127.0.0.1:8788/api/health',{signal:AbortSignal.timeout(10000)});
       check(r.status===200&&(await r.json()).ok===true,'KRM_ABORT_DASHBOARD_HEALTH');return true;
     }};

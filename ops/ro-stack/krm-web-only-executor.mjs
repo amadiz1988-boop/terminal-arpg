@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {KRM} from './krm-release-identity.mjs';
+import {KRM,restoreKrmSealBinding} from './krm-release-identity.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {STATE,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,verifyReference,
   verifyHistoryReference,isSealedHubPayload,verifySealedPayload,assertRoot,assertFiles,assertRuntime,transactionPath,assertNoLiveTransaction} from './krm-executor-contract.mjs';
@@ -152,11 +152,30 @@ async function baseline(c){
   const transaction=p.failed_closure?(()=>{const j=read(at(transactionPath(c.root,p.failed_closure.transaction_id),'journal.json'));return {transaction_id:j.transaction_id,fence:p.current_fence,revision:j.revision,status:j.status,receipt_sha256:j.terminal_receipt.sha256};})():{transaction_id:a.chain.last.transaction_id,fence:p.current_fence,revision:read(at(transactionPath(c.root,a.chain.last.transaction_id),'journal.json')).revision,status:'FINALIZED',receipt_sha256:a.chain.last.final_receipt.sha256};
   return {state:a.state,state_sha256:hash(at(c.root,STATE)),product:a.chain.last,current_fence:p.current_fence,transaction,
     failed_closure:p.failed_closure,baseline:a.chain.files,native:b.native,config:p.effective_config||b.config||[],sql:b.sql,
+    ...(b.producer_binding?{sql_contract:a.base_bundle_ref}:{}),
     absent:a.chain.absent,release:b.release,history:refs,asset_identity:Object.fromEntries(
       ['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,oldManifest[k]]))};
 }
 // Read-only baseline path shared by prepare/precheck and bounded diagnostics.
 export {baseline as readWebPredecessorBaseline};
+// Baseline/admission supplies the hash-bound bundle reference. Never infer a
+// current schema contract from caller rows or their count; restore its seal.
+export async function readWebSqlState(c,b){
+  check(!c.adapter||c.testMode===true,'G95_ISOLATED_ADAPTER_ONLY');
+  let contract=KRM;
+  if(b.sql_contract){
+    const bundle=verifyReference(c.root,b.sql_contract);
+    check(equal(bundle.sql,b.sql)&&equal(bundle.release,b.release),'G95_SQL_CONTRACT_CHANGED');
+    contract=restoreKrmSealBinding(bundle,path.dirname(at(c.root,b.sql_contract.path)),verifyReference).contract;
+  }
+  check(Array.isArray(b.sql)&&b.sql.length===contract.sql.length&&b.sql.every((r,i)=>
+    r.path===contract.sql[i].path&&(c.testMode&&!b.sql_contract||sameHash(r.sha256,contract.sql[i].git_blob_sha256))),
+    'G95_SQL_CONTRACT_CHANGED');
+  const sql=c.testMode&&c.adapter?await c.adapter.sql():
+    await (await import('./krm-authority-adapter.mjs')).inspectKrmAppliedSql(c.root,contract);
+  verifyAbortSqlState({product:{sql:b.sql},contract,testMode:c.testMode,currentV2:!!b.sql_contract},sql,'G95_SQL_CLASSIFICATION_FAILED');
+  return sql;
+}
 function nativeIdentity(root,s){
   assertRuntime(s);
   check(s.launcher_pids?.length===0&&s.lifecycle_lock_present===false&&s.procdump_receipt?.procdumpAttachStatus==='ATTACHED','G95_RUNTIME_NOT_STABLE');
@@ -176,16 +195,15 @@ export async function probeG95Health(baseUrl='http://127.0.0.1:8788'){
   }
 }
 async function health(c,b){
-  let s,sql;
-  if(c.testMode&&c.adapter){s=await c.adapter.snapshot();sql=await c.adapter.sql();check((await c.adapter.web()).ok===true,'G95_WEB_HEALTH_FAILED');}
+  let s;
+  if(c.testMode&&c.adapter){s=await c.adapter.snapshot();check((await c.adapter.web()).ok===true,'G95_WEB_HEALTH_FAILED');}
   else {
     const {runtimeAdapter}=await import('./deploy-native-candidate.mjs');
-    const {inspectKrmAppliedSql}=await import('./krm-authority-adapter.mjs');
-    s=await runtimeAdapter(c.root,c.owner,'READ_ONLY_G95')('snapshot');sql=await inspectKrmAppliedSql(c.root);
+    s=await runtimeAdapter(c.root,c.owner,'READ_ONLY_G95')('snapshot');
     await probeG95Health();
   }
   const native=nativeIdentity(c.root,s);
-  verifyAbortSqlState({product:{sql:b.sql},testMode:c.testMode},sql,'G95_SQL_CLASSIFICATION_FAILED');
+  const sql=await readWebSqlState(c,b);
   observedFiles(c,[...b.native,...b.config,...b.absent]);
   return {native,runtime:s,sql};
 }
@@ -411,8 +429,7 @@ async function lifecycleReboot(c){
   product();
   if(q.policy_sha256){
     rebootProductEvidence(c.root,a,m,q);
-    const sql=c.testMode&&c.adapter?await c.adapter.sql():await (await import('./krm-authority-adapter.mjs')).inspectKrmAppliedSql(c.root);
-    verifyAbortSqlState({product:{sql:a.baseline.sql},testMode:c.testMode},sql,'G95_SQL_CLASSIFICATION_FAILED');
+    await readWebSqlState(c,a.baseline);
   }
   const durable=()=>[at(c.txRoot,'journal.json'),at(c.root,KRM_LEASE),at(c.root,KRM_PENDING),at(c.root,STATE)].map(hash);
   const anchors=durable();
