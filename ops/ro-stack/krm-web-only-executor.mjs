@@ -25,7 +25,7 @@ import {REBOOT_ACTIONS,rebootEvidence,rebootProductEvidence,assertRebootReceipt,
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
-import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF} from './krm-v2-authority.mjs';
+import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF,G106_RECOVERY} from './krm-v2-authority.mjs';
 import {adoptionBridgeTooling,adoptionReceiptIdentity} from './krm-g95-tooling-adoption.mjs';
 import {verifyFrozenTerminalIntent,TERMINAL_RESUME_CLAIM,G95_TERMINAL_RESUME_SCHEMA} from './krm-g95-terminal-resume.mjs';
 import {terminalPrefixIndex,profileValidation,verifyTerminalResume} from './krm-accelerator-evidence.mjs';
@@ -64,6 +64,7 @@ function context(args){
   const root=assertRoot(args.root,args.testMode===true);
   check(typeof args.owner==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(args.owner),'G95_OWNER_REQUIRED');
   check(!args.adapter||args.testMode===true,'G95_ISOLATED_ADAPTER_ONLY');
+  check(!args.recoveryPins||args.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
   const txRoot=transactionPath(root,args.transactionId);
   const file=exists(at(txRoot,'manifest.json'))?at(txRoot,'manifest.json'):args.manifestFile;
   const data=file?read(file):null;
@@ -82,7 +83,7 @@ function context(args){
     check(profile.mode===V2_MODE,'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     validateCutover(releaseData);
     check(releaseData.release_id===args.transactionId&&releaseData.owner_task_id===args.owner,'V2_RELEASE_OWNER');
-    liveTooling=validationProfile.measureSync('authority_reload',()=>phaseSync(validationProfile,'web_authority',()=>canonicalLiveAuthority(releaseData,{continuationAction:args.postRebootContinuation?args.action:undefined})));
+    liveTooling=validationProfile.measureSync('authority_reload',()=>phaseSync(validationProfile,'web_authority',()=>canonicalLiveAuthority(releaseData,{continuationAction:args.postRebootContinuation?args.action:undefined,recoveryAction:args.action??args.phase})));
   }
   return {...args,root,txRoot,profile,releaseData,validationProfile,liveTooling:structuredClone(liveTooling)};
 }
@@ -251,7 +252,7 @@ function assertV2Identity(c,m){
       check(d.digest===c.releaseData.digest&&c.liveTooling?.historical_executor_sha===d.cutover.executor_exact_sha,
         'REBOOT_HISTORICAL_EXECUTOR_CHANGED');return;
     }
-    if(!c.testMode){canonicalLiveAuthority(d);return;}
+    if(!c.testMode){canonicalLiveAuthority(d,{recoveryAction:c.action??c.phase});return;}
     const auth=c.releaseAuthority;
     check(auth&&auth.manifest_digest===d.digest&&auth.owner_task_id===c.owner&&auth.release_id===c.transactionId&&
       equal(auth.sources,d.sources)&&auth.task_status==='ACTIVE'&&auth.clean===true&&auth.tracked===true&&auth.published===true,
@@ -544,10 +545,29 @@ export function g95PayloadGate(args){
   const attempt=read(at(c.txRoot,args.phase==='rollback'?'rollback.attempt.json':'web.attempt.json'));
   check(j.status===(args.phase==='rollback'?'APPLIED':'READY')&&equal(i.manifest,p.manifest)&&
     attempt.executor_pid===lock.pid&&attempt.executor_token===lock.token&&attempt.transaction_id===c.transactionId,'G95_EXECUTOR_DISPATCH_REQUIRED');
-  process.kill(lock.pid,0);candidate(m);check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
+  process.kill(lock.pid,0);candidate(m);
+  if(c.liveTooling?.g106_recovery||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
+  else check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
   const dispatch=at(c.txRoot,args.phase==='rollback'?'rollback.dispatch.json':'web.dispatch.json');
   writeNew(dispatch,{transaction_id:c.transactionId,attempt:reference(c.root,at(c.txRoot,args.phase==='rollback'?'rollback.attempt.json':'web.attempt.json')),dispatched_at:now()});
   return {eligible:true,admission_manifest_sha256:a.manifest.sha256,run_root:at(c.root,i.run_root),lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation};
+}
+// The sealed admission authenticates original source publication and payload hashes.
+// Recovery never redefines that producer as the currently published verifier.
+export function verifyG106RecoveryPayload(c,p,a,m){
+  check(!c.recoveryPins||c.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
+  const pin=c.testMode&&c.recoveryPins?c.recoveryPins:G106_RECOVERY;
+  check((c.action??c.phase)==='rollback'&&(c.testMode||c.liveTooling?.g106_recovery), 'G106_RECOVERY_ACTION');
+  check(c.transactionId===pin.transaction&&c.owner===pin.owner&&p.lease.lease_id===pin.leaseId&&p.lease.fencing_generation===pin.fence&&
+    sameHash(hash(at(c.txRoot,'admission.json')),pin.admission)&&sameHash(hash(at(c.txRoot,'manifest.json')),pin.manifest)&&
+    sameHash(hash(at(c.root,STATE)),pin.state)&&a.source.source.sha===pin.ui&&a.source.tooling.sha===pin.tooling,
+    'G106_RECOVERY_SEALED_INPUT');
+  const j=read(at(c.txRoot,'journal.json')),applied={schema_version:j.schema_version,transaction_id:j.transaction_id,
+    owner_task_id:j.owner_task_id,status:'APPLIED',revision:2,lease:p.lease,stages:j.stages,manifest:a.manifest};
+  check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status)&&sameHash(digest(serial(applied)),pin.appliedJournal)&&
+    sameHash(j.stages.web.sha256,pin.applyReceipt)&&sameHash(hash(at(c.root,j.stages.web.path)),pin.applyReceipt)&&
+    m.release_data.digest===pin.digest&&m.release_data.executor.sha256===pin.fingerprint,'G106_RECOVERY_ORIGINAL');
+  candidate(m);return {producer:pin.tooling,verifier:c.liveTooling?.executor_sha??'ISOLATED',manifest_sha256:pin.manifest};
 }
 async function apply(c){
   const started=exists(at(c.txRoot,'journal.json'));
@@ -578,6 +598,7 @@ async function apply(c){
 }
 async function rollback(c){
   const {p,a,m}=persisted(c);owned(c,p,a);await unchanged(c,a);
+  if(c.liveTooling?.g106_recovery||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
   const j=read(at(c.txRoot,'journal.json'));check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status),'G95_ROLLBACK_APPLIED_REQUIRED');
   const intent=read(at(c.txRoot,'web.intent.json')),file=at(c.root,intent.run_root+'/rollback-receipt.json');
   if(!exists(file)){
@@ -658,6 +679,17 @@ async function adoptionBoundary(c,p,a,m,j,verifyState,point,write){
   check(equal(context(c).liveTooling,c.liveTooling),'G95_ADOPTION_AUTHORITY_CHANGED');
   check(equal(persisted(c),{p,a,m}),'G95_ADOPTION_ARTIFACT_CHANGED');lock();verifyState();
   return write();
+}
+// Read-only authentication for inherited assets while this same ordinary
+// successor is interrupted within its existing finalization prefix.
+export function verifyWebTerminalPrefix(c,p,a,m,t){
+  check(t.acceptance?.path===at(c.txRoot,'acceptance.json')&&Number.isFinite(Date.parse(t.receipt?.finalized_at)),'G95_TERMINAL_ACCEPTANCE_CHANGED');
+  const accepted=acceptance({...c,validationProfile:profileValidation(),acceptanceFile:t.acceptance.path,acceptanceSha256:t.acceptance.sha256},a,m);
+  check(equal(t,terminalPlan(c,p,a,m,t.expected_journal,accepted,t.receipt.finalized_at,t.acceptance)),'G95_TERMINAL_INTENT_CHANGED');
+  const steps=[['final-receipt.json',undefined,t.receipt],['journal.json',t.expected_journal,t.journal],
+    [STATE,t.expected_state,t.state],['closed.json',undefined,t.closed],[KRM_PENDING,t.expected_pending,null],
+    [KRM_LEASE,t.expected_lease,null],['lease-released.json',undefined,t.released]];
+  return terminalPrefixIndex(steps.map(([name])=>{const f=at(name.startsWith('.local/')?c.root:c.txRoot,name);return exists(f)?read(f):undefined;}),steps);
 }
 async function finalize(c){
   const {p,a,m}=persisted(c),terminalFile=at(c.txRoot,'terminal.intent.json'),resume=c.liveTooling?.terminal_resume;

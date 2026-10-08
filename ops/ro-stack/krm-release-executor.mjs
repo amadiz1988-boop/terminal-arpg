@@ -1549,12 +1549,18 @@ async function main(validationProfile) {
     const releaseData=validationProfile.phaseSync('release_load',()=>loadRelease(args.release,args['release-sha256']));
     const postRebootContinuation=args['post-reboot-continuation']==='true';
     validationProfile.phaseSync('entry_authority',()=>{
-      const identity=canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined});
+      const identity=canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined,recoveryAction:args.action.slice(3)});
       if(identity.g106_technical_closure||identity.g105_technical_closure||identity.hunt_technical_closure||identity.refine_technical_closure)assertG111BClosureAction(identity,args.action.slice(3));
       return identity;
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
+    if(['postapply-precheck','close-failed'].includes(action)){
+      check(releaseData.kind==='WEB_ONLY','POST_WEB_ONLY_REQUIRED');
+      const {precheckPostapplyClosure,closePostapply}=await import('./krm-g95-postapply-closure.mjs');
+      const input={...common,action,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};
+      return action==='postapply-precheck'?precheckPostapplyClosure(input):closePostapply(input,{lock:lockExecutor});
+    }
     if(releaseData.kind==='WEB_ONLY'){
       const {executeG95}=await import('./krm-web-only-executor.mjs');
       return executeG95({...common,validationProfile,releaseData,action,postRebootContinuation,execute:args.execute==='true',manifestFile:args.manifest,

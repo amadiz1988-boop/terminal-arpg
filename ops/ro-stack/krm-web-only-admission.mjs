@@ -1,16 +1,25 @@
 // G95 extends the existing complete-manifest and composite-predecessor gates.
 // It does not authorize a reduced manifest or a Native deployment.
 import {KRM,krmAsset} from './krm-release-identity.mjs';
-import {assertRoot,at,reference,verifyReference,predecessorLease} from './krm-executor-contract.mjs';
+import {assertRoot,at,reference,verifyReference,predecessorLease,STATE,read,assertCompositeState,webOverlayReferences,verifyWebOverlayChain} from './krm-executor-contract.mjs';
+import {verifyFailedClosureTerminal} from './krm-g95-failed-closure.mjs';
+import {G106_RECOVERY} from './krm-v2-authority.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
+import {equal,hash} from './krm-executor-contract.mjs';
+import {verifyWebTerminalPrefix} from './krm-web-only-executor.mjs';
+import {releaseProfile} from './krm-release-data.mjs';
 
 // A manifest may select a predecessor, but only the existing terminal receipt
 // verifier can authenticate it. No caller-supplied rows or proof JSON is trusted.
 const inheritedProofs=new WeakMap();
-export function readV2InheritedAssetProof(manifest){
+export function readV2InheritedAssetProof(manifest,options={}){
+  requireFact(!Object.keys(options).length||options.testMode===true,'V2_INHERITED_TEST_ONLY');
   const d=manifest?.release_data,g=manifest?.web_only_governance,product=d?.predecessor?.product;
   requireFact(manifest?.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&g?.assets_changed===false&&
     /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(product?.deploy_id||''),'V2_INHERITED_ASSET_AUTHORITY_INVALID');
-  const root=assertRoot(manifest.production_root,false),tx='.local/ro-stack/krm-transactions/'+product.deploy_id;
+  const root=assertRoot(manifest.production_root,options.testMode===true),tx='.local/ro-stack/krm-transactions/'+product.deploy_id;
   const journalRef=reference(root,at(root,tx+'/journal.json')),journal=verifyReference(root,journalRef);
   const p={transaction_id:product.deploy_id,bundle_sha256:journal.bundle_sha256,journal:journalRef,lease:null,pending:null,
     terminal:Object.fromEntries(Object.entries({final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'})
@@ -32,18 +41,73 @@ export function readV2InheritedAssetProof(manifest){
     'V2_INHERITED_ASSET_SET_INVALID');
   const proof=Object.freeze({transaction_id:p.transaction_id,fence:lease.fencing_generation,
     receipt_sha256:p.terminal.final_receipt.sha256,bundle_sha256:p.bundle_sha256,manifest_sha256:bundle.manifest.sha256});
-  inheritedProofs.set(proof,{rows,root,proof,release:bundle.release,revision:journal.revision,
+  const control=verifyInheritedControl(root,d,proof,bundle,options);
+  inheritedProofs.set(proof,{rows,root,proof,control,testMode:options.testMode===true,release:bundle.release,revision:journal.revision,
     identity:Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,old[k]]))});
   return proof;
+}
+export function verifyInheritedControl(root,d,product,bundle,options={}){
+  requireFact(!Object.keys(options).length||options.testMode===true,'V2_INHERITED_TEST_ONLY');
+  if(options.testMode)assertRoot(root,true);
+  const t=d.predecessor.transaction,release=bundle.release;
+  if(t.status==='FINALIZED')return null;
+  const p=options.testMode&&options.postPins?options.postPins:G106_RECOVERY;
+  requireFact(t.status==='FAILED_CLOSED'&&t.transaction_id===p.transaction&&product.transaction_id===p.product&&
+    product.fence===p.productFence&&t.fence===p.fence&&t.revision===4,'V2_INHERITED_CONTROL_INVALID');
+  const tx=at(root,'.local/ro-stack/krm-transactions/'+t.transaction_id),j=read(at(tx,'journal.json'));
+  const r=verifyFailedClosureTerminal(root,tx,j,options);let state=read(at(root,STATE));
+  requireFact(r.schema_version==='krm-g106-postapply-closure-v1'&&sameHash(j.terminal_receipt.sha256,t.receipt_sha256)&&
+    r.product_predecessor===product.transaction_id&&sameHash(r.proof.product_receipt_sha256,product.receipt_sha256),
+    'V2_INHERITED_CONTROL_RECEIPT');
+  // A later reader can authenticate this already promoted overlay without
+  // requiring its predecessor to still be the current product or control state.
+  const ownJournal=at(root,'.local/ro-stack/krm-transactions/'+d.release_id+'/journal.json');
+  if(fs.existsSync(ownJournal)&&read(ownJournal).status==='FINALIZED'&&fs.existsSync(at(path.dirname(ownJournal),'lease-released.json'))){
+    const own=read(ownJournal),overlay=webOverlayReferences(root,d.release_id);
+    const final=verifyReference(root,overlay.final_receipt),manifest=verifyReference(root,overlay.complete_manifest);
+    requireFact(own.revision===3&&own.owner_task_id===d.owner_task_id&&equal(own.final_receipt,overlay.final_receipt)&&
+      own.lease.lease_id===final.lease_id&&own.lease.fencing_generation===p.fence+1&&manifest.release_data.digest===d.digest,
+      'V2_INHERITED_CONTROL_FINALIZED');
+    verifyWebOverlayChain({spec:{final_receipt_sha256:product.receipt_sha256,web_overlays:[{transaction_id:d.release_id,final_receipt_sha256:overlay.final_receipt.sha256}]},
+      overlays:[overlay],load:x=>verifyReference(root,x),base:product.transaction_id,baseFence:product.fence,baseRelease:release,baseFiles:bundle.files,closureOptions:options});
+    return Object.freeze({...t});
+  }
+  let self=null;
+  const terminalFile=at(path.dirname(ownJournal),'terminal.intent.json');
+  if(fs.existsSync(at(root,KRM_LEASE))||fs.existsSync(at(root,KRM_PENDING))||fs.existsSync(terminalFile)){
+    const plan=read(at(root,'.local/ro-stack/krm-transactions/'+d.release_id+'/web-only-plan.json'));
+    const txPrefix='.local/ro-stack/krm-transactions/'+d.release_id+'/';
+    requireFact(plan.admission.path===at(root,txPrefix+'admission.json')&&plan.manifest.path===at(root,txPrefix+'manifest.json'),'V2_INHERITED_CONTROL_PLAN');
+    const rel=r=>({...r,path:path.relative(root,r.path).replaceAll('\\','/')});
+    const a=verifyReference(root,rel(plan.admission)),m=verifyReference(root,rel(plan.manifest));
+    const l=plan.lease;
+    requireFact(l.transaction_id===d.release_id&&l.owner_task_id===d.owner_task_id&&l.status==='ACTIVE'&&l.fencing_generation===p.fence+1,
+      'V2_INHERITED_CONTROL_ACTIVE');
+    requireFact(m.release_data.digest===d.digest&&a.baseline.transaction.receipt_sha256===t.receipt_sha256&&
+      sameHash(hash(plan.manifest.path),a.manifest.sha256),'V2_INHERITED_CONTROL_PLAN');
+    const before=a.baseline.state,expected={...before,production_drift:'OPEN',drift_reason:'KRM_WEB_ONLY_PENDING',
+      deployment_lease:'ACTIVE',pending_krm_transaction:l.transaction_id,fencing_generation:l.fencing_generation,
+      ...(l.executor_sha?{last_successful_product_version:before.last_successful_product_version||{deploy_id:product.transaction_id,fence:product.fence,receipt_sha256:product.receipt_sha256},
+        latest_deployment_transaction_state:{transaction_id:l.transaction_id,fence:l.fencing_generation,journal_path:'.local/ro-stack/krm-transactions/'+l.transaction_id+'/journal.json'}}:{})};
+    if(fs.existsSync(terminalFile)){
+      const terminal=read(terminalFile);requireFact(equal(terminal.expected_state,expected),'V2_INHERITED_CONTROL_STATE');
+      verifyWebTerminalPrefix({root,txRoot:path.dirname(ownJournal),transactionId:d.release_id,owner:d.owner_task_id,profile:releaseProfile(d),
+        testMode:options.testMode===true,adapter:{closurePins:options.pins,historyOptions:options}},plan,a,m,terminal);
+    }else requireFact(equal(read(at(root,KRM_LEASE)),l)&&equal(read(at(root,KRM_PENDING)),{...l,status:'READY'})&&equal(state,expected),'V2_INHERITED_CONTROL_STATE');
+    state=before;self=d.release_id;
+  }
+  assertCompositeState(root,state,{chain:{last:{transaction_id:product.transaction_id,fence:product.fence,
+    web_sha:release.web_sha,final_receipt:r.proof.product_receipt}},baseRelease:release,closureOptions:options,self});
+  return Object.freeze({...t});
 }
 function inheritedAuthority(m,proof){
   const a=inheritedProofs.get(proof),d=m?.release_data,g=m?.web_only_governance,p=d?.predecessor?.product,t=d?.predecessor?.transaction;
   requireFact(a&&m.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&g?.assets_changed===false&&
-    m.production_root&&assertRoot(m.production_root,false)===a.root&&
+    m.production_root&&assertRoot(m.production_root,a.testMode)===a.root&&
     g.product_predecessor===a.proof.transaction_id&&g.product_fence===a.proof.fence&&
     p?.deploy_id===a.proof.transaction_id&&p.fence===a.proof.fence&&sameHash(p.receipt_sha256,a.proof.receipt_sha256)&&
-    t?.transaction_id===a.proof.transaction_id&&t.fence===a.proof.fence&&t.revision===a.revision&&t.status==='FINALIZED'&&
-    sameHash(t.receipt_sha256,a.proof.receipt_sha256)&&p.asset_sha===a.release.asset_sha&&
+    (a.control?JSON.stringify(t)===JSON.stringify(a.control):t?.transaction_id===a.proof.transaction_id&&t.fence===a.proof.fence&&t.revision===a.revision&&t.status==='FINALIZED'&&
+    sameHash(t.receipt_sha256,a.proof.receipt_sha256))&&p.asset_sha===a.release.asset_sha&&
     d.sources.assets.sha===a.release.asset_sha&&g.asset_sha===a.release.asset_sha&&
     m.asset_release===a.identity.asset_release&&sameHash(m.asset_package_sha256,a.identity.asset_package_sha256)&&
     sameHash(m.asset_manifest_sha256,a.identity.asset_manifest_sha256)&&

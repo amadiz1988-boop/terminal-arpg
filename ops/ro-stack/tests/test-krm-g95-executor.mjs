@@ -10,6 +10,33 @@ import {executeG95,g95PayloadGate} from '../krm-web-only-executor.mjs';
 import {STATE,at,hash,read,reference,writeNew,assertFiles,webOverlayReferences,verifyReference,verifyWebOverlayChain} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
+import {G106_RECOVERY,G106_RECOVERY_ACTIONS,validateG106RecoveryAuthority} from '../krm-v2-authority.mjs';
+function recoveryAuthority(){
+  const p=G106_RECOVERY,d={release_id:p.transaction,owner_task_id:p.owner,digest:p.digest,
+    sources:{web:{sha:p.ui}},executor:{sha256:p.fingerprint},cutover:{executor_exact_sha:p.tooling}};
+  const x={schema_version:p.schema_version,status:'ACTIVE',allowed_actions:[...G106_RECOVERY_ACTIONS],
+    producer:{sha:p.tooling,fingerprint:p.fingerprint},verifier:{sha:'a'.repeat(40),fingerprint:'B'.repeat(64)},diff_sha256:'C'.repeat(64),
+    anchors:Object.fromEntries(['admission','manifest','appliedJournal','state','applyReceipt'].map(k=>[k,p[k]])),
+    tuple:{transaction_id:p.transaction,owner_task_id:p.owner,lease_id:p.leaseId,fencing_generation:p.fence},
+    failure_evidence:p.failureHashes.map((sha256,i)=>({path:path.resolve('isolated-failure-'+i),sha256}))};
+  const a={tooling_sha:x.verifier.sha,executor_fingerprint:x.verifier.fingerprint,release_admissions:{[p.transaction]:{recovery_continuation:x}}};
+  const facts={head:x.verifier.sha,remote_tooling_sha:x.verifier.sha,clean:true,repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',fingerprint:x.verifier.fingerprint,g106_diff_sha256:x.diff_sha256};
+  return{d,x,a,facts,verify:action=>validateG106RecoveryAuthority(d,a,facts,action)};
+}
+for(const action of ['rollback','postapply-precheck','close-failed'])test('G106 authority admits only exact recovery '+action,()=>{
+  const f=recoveryAuthority();assert.equal(f.verify(action),f.x);assert.notEqual(f.x.producer.sha,f.x.verifier.sha);
+});
+for(const action of [undefined,'apply','resume','seal','finalize','web','health','post-reboot-lifecycle'])test('G106 authority refuses action '+action,()=>{
+  assert.throws(()=>recoveryAuthority().verify(action),/G106_RECOVERY_ACTION/);
+});
+for(const [name,mutate]of [
+  ['owner',f=>f.d.owner_task_id='foreign'],['producer',f=>f.x.producer.sha='f'.repeat(40)],
+  ['digest',f=>f.d.digest='D'.repeat(64)],['lease',f=>f.x.tuple.lease_id='foreign'],['fence',f=>f.x.tuple.fencing_generation++],
+  ['sealed hash',f=>f.x.anchors.manifest='D'.repeat(64)],['dirty tool',f=>f.facts.clean=false],
+  ['unpublished verifier',f=>f.facts.remote_tooling_sha='f'.repeat(40)],['verifier fingerprint',f=>f.facts.fingerprint='D'.repeat(64)],
+  ['unreviewed diff',f=>f.facts.g106_diff_sha256='D'.repeat(64)],['failure evidence',f=>f.x.failure_evidence[0].sha256='D'.repeat(64)],
+  ['expanded actions',f=>f.x.allowed_actions.push('finalize')],
+])test('G106 authority rejects '+name,()=>{const f=recoveryAuthority();mutate(f);assert.throws(()=>f.verify('rollback'),/G106_RECOVERY_/);});
 const sha=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const put=(f,s)=>{fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,s);};
 import {webFixture as fixture} from './krm-web-only-fixture.mjs';

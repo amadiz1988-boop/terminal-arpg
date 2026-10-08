@@ -4,10 +4,50 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {KRM} from '../krm-release-identity.mjs';
-import {G95,assertG95WebOnlyScope} from '../krm-web-only-admission.mjs';
+import {G95,assertG95WebOnlyScope,readV2InheritedAssetProof,assertV2InheritedAssetSet} from '../krm-web-only-admission.mjs';
+import {recoverySuccessor} from './test-krm-g95-consumed-fence.mjs';
+import {at,read,hash as fileHash,STATE} from '../krm-executor-contract.mjs';
+import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
+
+test('G106 inherited private set uses sealed product and verified control via WeakMap before and during own successor',async t=>{
+  const f=await recoverySuccessor(t),proof=()=>readV2InheritedAssetProof(f.m,f.options);
+  const original=structuredClone(f.m.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE'));
+  const p=proof();assert.equal(p.fence,26);assert.equal(p.transaction_id,'ISOLATED_G105');assertV2InheritedAssetSet(f.m,p);
+  assert.throws(()=>assertV2InheritedAssetSet(f.m,{...p}),/AUTHORITY_INVALID/);
+  assert.throws(()=>readV2InheritedAssetProof(f.m,{postPins:f.pins}),/TEST_ONLY/);
+  const row=f.m.files.find(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
+  for(const [key,value]of [['size',row.size+1],['sha256','0'.repeat(64)],['source_class','GIT_SOURCE'],['production_preimage','ABSENT']]){
+    const before=row[key];try{row[key]=value;assert.throws(()=>assertV2InheritedAssetSet(f.m,p));}finally{row[key]=before;}
+  }
+  f.m.files.push({...row});assert.throws(()=>assertV2InheritedAssetSet(f.m,p),/SET_INVALID/);f.m.files.pop();
+  for(const patch of [{status:'FINALIZED'},{transaction_id:'foreign'},{fence:28},{receipt_sha256:'0'.repeat(64)}]){
+    const original=f.m.release_data.predecessor.transaction;try{f.m.release_data.predecessor.transaction={...original,...patch};assert.throws(()=>assertV2InheritedAssetSet(f.m,proof()));}finally{f.m.release_data.predecessor.transaction=original;}
+  }
+  for(const relative of ['failed-closure/receipt.json','failed-closure/terminal.json','failed-closure/lease-released.json']){
+    const file=at(f.tx,relative),saved=fs.readFileSync(file);try{f.write(f.tx,relative,{...JSON.parse(saved),result:'FORGED'});assert.throws(proof);}finally{fs.writeFileSync(file,saved);}
+  }
+  await f.admit();await f.apply();const active=proof();assertV2InheritedAssetSet(f.m,active);
+  assert.equal(read(at(f.root,KRM_LEASE)).fencing_generation,28);assert.deepEqual(f.m.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE'),original);
+  for(const [relative,mutate]of [[KRM_LEASE,x=>x.owner_task_id='foreign'],[KRM_PENDING,x=>x.transaction_id='foreign'],[STATE,x=>x.current_deploy_id='foreign']]){
+    const file=at(f.root,relative),bytes=fs.readFileSync(file);try{const x=JSON.parse(bytes);mutate(x);f.write(f.root,relative,x);assert.throws(proof);}finally{fs.writeFileSync(file,bytes);}
+  }
+  // Proof is an authenticated read snapshot; a fresh read detects later drift.
+  const receipt=at(f.root,f.b.product.final_receipt.path),saved=fs.readFileSync(receipt);try{fs.appendFileSync(receipt,' ');assert.throws(proof);}finally{fs.writeFileSync(receipt,saved);}
+  assertV2InheritedAssetSet(f.m,proof());
+  f.accept();await f.finish();assertV2InheritedAssetSet(f.m,proof());
+});
 import {webPath,manifestDigest,validateHeader,mutationRows,validateFiles} from '../web-complete-manifest.mjs';
 
 const pins=KRM.assets.additional_paths.filter(r=>r.relative_path.endsWith('.mp4'));
+for(const point of ['terminal-intent','final-final-receipt.json','final-journal.json','final-'+STATE,'final-closed.json','final-'+KRM_PENDING,'final-'+KRM_LEASE])
+test('G106 inherited proof authenticates successor terminal prefix '+point,async t=>{
+  const f=await recoverySuccessor(t);await f.admit();await f.apply();f.accept();
+  f.adapter.cut=n=>{if(n===point)throw Error('CUT')};await assert.rejects(f.finish(),/CUT/);delete f.adapter.cut;
+  const proof=()=>readV2InheritedAssetProof(f.m,f.options);assertV2InheritedAssetSet(f.m,proof());
+  const file=at(f.root,'.local/ro-stack/krm-transactions/'+f.args.transactionId+'/terminal.intent.json'),saved=fs.readFileSync(file);
+  try{const x=JSON.parse(saved);x.state.current_native_git_sha='foreign';fs.writeFileSync(file,JSON.stringify(x));assert.throws(proof);}finally{fs.writeFileSync(file,saved);}
+  await f.finish();assertV2InheritedAssetSet(f.m,proof());assert.equal(f.counters.deploy,2);
+});
 const hash=c=>c.repeat(64);
 function fixture(){
   // Metadata only: private media bytes are never fabricated or committed.

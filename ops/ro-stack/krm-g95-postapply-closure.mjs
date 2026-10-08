@@ -12,7 +12,8 @@ import {inspectKrmAppliedSql} from './krm-authority-adapter.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
 import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
-import {probeG95Health} from './krm-web-only-executor.mjs';
+import {probeG95Health,readWebSqlState} from './krm-web-only-executor.mjs';
+import {G106_RECOVERY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 export const POST_SCHEMA='krm-g95-postapply-closure-v1';
 export const POST_REF='refs/heads/codex/g95-postapply-proof-semantic-v1';
@@ -81,10 +82,13 @@ const meta={journal:'journal.json',get state(){return STATE},get lease(){return 
 const file=(c,k)=>at(k==='journal'?c.txRoot:c.root,meta[k]);
 const bind=c=>({transaction_id:c.pins.transaction,owner_task_id:c.pins.owner,lease_id:c.pins.leaseId,fencing_generation:c.pins.fence,original_tooling_sha:c.pins.tooling});
 const pinned=(f,h)=>{check(sameHash(hash(f),h),'POST_HASH_CHANGED:'+f);return read(f)};
+const current=c=>c.pins.schema_version==='g106-web-recovery-v1';
+const schema=c=>current(c)?'krm-g106-postapply-closure-v1':POST_SCHEMA;
 function context(args){
   check(!args.pins||args.testMode===true,'POST_PINS_TEST_ONLY');check(!args.adapter||args.testMode===true,'POST_ADAPTER_TEST_ONLY');
   check(!args.afterDurable||args.testMode===true,'POST_FAULT_TEST_ONLY');
-  const root=assertRoot(args.root,args.testMode===true),pins=args.testMode?args.pins:POST_PINS;
+  const root=assertRoot(args.root,args.testMode===true),pins=args.testMode?args.pins:
+    args.transactionId===G106_RECOVERY.transaction?G106_RECOVERY:POST_PINS;
   check(pins&&args.transactionId===pins.transaction&&args.owner===pins.owner,'POST_TUPLE_CHANGED');
   return {...args,root,pins,txRoot:transactionPath(root,pins.transaction)};
 }
@@ -100,6 +104,13 @@ function actors(c,token=null){
     let alive=true;try{process.kill(l.pid,0)}catch(e){if(e.code==='ESRCH')alive=false;else throw e}check(!alive,'POST_EXECUTOR_ACTIVE');}
 }
 function publication(c){
+  if(current(c)){
+    if(c.testMode)return {schema_version:schema(c),sha:'isolated',original_tooling_sha:c.pins.tooling};
+    const m=pinned(at(c.txRoot,'manifest.json'),c.pins.manifest),auth=canonicalLiveAuthority(m.release_data,{recoveryAction:c.action});
+    check(auth.g106_recovery,'POST_RECOVERY_ADMISSION_REQUIRED');
+    return {schema_version:schema(c),sha:auth.executor_sha,ref:'refs/heads/codex/canonical-deployment-tooling-v2',
+      authority_sha:auth.authority_sha,original_tooling_sha:c.pins.tooling,recovery:auth.g106_recovery};
+  }
   if(c.testMode)return {schema_version:POST_SCHEMA,sha:'isolated',ref:'isolated',original_tooling_sha:c.pins.tooling};
   const p=pinned(c.publicationFile,c.publicationSha256),head=git(here,'rev-parse','HEAD');
   check(p.schema_version==='g95-postapply-publication-v1'&&p.sha===head&&p.ref===POST_REF&&p.pc_decision===POST_PC&&p.pc_ack==='ACCEPTED'&&
@@ -156,43 +167,76 @@ async function inspect(c,originals=null,token=null){
   check(runtime.lifecycle_lock_present===false&&runtime.launcher_pids?.length===0,'POST_RUNTIME_UNSTABLE');
   const native=Object.fromEntries(['login','char','map'].map(k=>{const p=runtime.processes[k];return[k,{pid:p.pid,started_at:p.started_at,executable_path:path.resolve(p.executable_path),sha256:hash(p.executable_path)}]}));
   check(equal(native,a.native_identity),'POST_NATIVE_DRIFT');
-  const sql=c.testMode?await c.adapter.sql():await inspectKrmAppliedSql(c.root);verifyAbortSqlState({product:{sql:a.baseline.sql},testMode:c.testMode},sql,'POST_SQL_DRIFT');
+  const sql=await inspectPostapplySql(c,a.baseline);
   if(c.testMode)check((await c.adapter.web()).ok===true,'POST_HEALTH_FAILED');else {await probeG95Health();check(runtime.dashboard_pid===r.dashboard_pid_after,'POST_DASHBOARD_DRIFT');}
   verifyReference(c.root,a.baseline.product.final_receipt);
-  const failure=pinned(c.pins.failure.path,c.pins.failure.sha256);check(failure.pass===false&&failure.consoleErrors?.length>0,'POST_FAILED_BROWSER_REQUIRED');
-  return {docs,a,p,proof:{schema_version:POST_SCHEMA,...bind(c),result:'PASS',plan:reference(c.root,at(c.txRoot,'web-only-plan.json')),
+  const pub=publication(c);
+  let failed;
+  if(current(c)){
+    check(a.baseline.failed_closure===null&&a.baseline.product.transaction_id===c.pins.product&&
+      a.baseline.product.fence===c.pins.productFence&&sameHash(a.baseline.product.final_receipt.sha256,c.pins.productReceipt)&&
+      a.baseline.transaction.status==='FINALIZED'&&a.baseline.transaction.transaction_id===c.pins.product&&
+      a.baseline.current_fence+1===c.pins.fence,'POST_PRODUCT_CHANGED');
+    const refs=c.testMode?c.adapter.failureEvidence:pub.recovery.failure_evidence;
+    failed={schema_version:'g106-failed-acceptance-v1',transaction_id:c.pins.transaction,manifest_sha256:c.pins.manifest,
+      web_sha:c.pins.ui,result:'BLOCKED',evidence:refs.map(r=>{check(fs.statSync(r.path).size<=1024*1024,'POST_FAILURE_TOO_LARGE');
+        return {...r,raw_base64:fs.readFileSync(r.path).toString('base64')};})};
+    verifyG106Failure(c.pins,failed);
+  }else{const failure=pinned(c.pins.failure.path,c.pins.failure.sha256);check(failure.pass===false&&failure.consoleErrors?.length>0,'POST_FAILED_BROWSER_REQUIRED');
+    failed={...c.pins.failure,raw_base64:fs.readFileSync(c.pins.failure.path).toString('base64')};}
+  return {docs,a,p,proof:{schema_version:schema(c),...bind(c),result:'PASS',plan:reference(c.root,at(c.txRoot,'web-only-plan.json')),
     manifest:reference(c.root,p.manifest.path),admission:reference(c.root,p.admission.path),apply_receipt:j.stages.web,rollback_receipt:j.rollback,metadata:md,
     history:['web.intent.json','web.attempt.json','web.dispatch.json','rollback.attempt.json','rollback.dispatch.json'].map(p=>reference(c.root,at(c.txRoot,p))),
     predecessor:a.baseline.failed_closure,product_receipt_sha256:a.baseline.product.final_receipt.sha256,product_predecessor:a.baseline.product.transaction_id,
+    ...(current(c)?{product_receipt:a.baseline.product.final_receipt,product_fence:c.pins.productFence}:{}),
     original_applied_journal_sha256:c.pins.appliedJournal,original_state_sha256:c.pins.state,
     executor_schema:m.release_data.executor.schema_version,original_executor_fingerprint:m.release_data.executor.sha256,
     manifest_schema:m.release_data.schema_version,manifest_digest:m.release_data.digest,
-    failed_browser:{...c.pins.failure,raw_base64:fs.readFileSync(c.pins.failure.path).toString('base64')},health:{native,sql},tooling:publication(c)}};
+    failed_browser:failed,health:{native,sql},tooling:pub}};
+}
+export async function inspectPostapplySql(c,b){
+  if(current(c))return readWebSqlState(c,b);
+  const sql=c.testMode?await c.adapter.sql():await inspectKrmAppliedSql(c.root);
+  verifyAbortSqlState({product:{sql:b.sql},testMode:c.testMode},sql,'POST_SQL_DRIFT');return sql;
+}
+function verifyG106Failure(p,f){
+  check(f?.schema_version==='g106-failed-acceptance-v1'&&f.result==='BLOCKED'&&f.transaction_id===p.transaction&&
+    f.web_sha===p.ui&&sameHash(f.manifest_sha256,p.manifest)&&Array.isArray(f.evidence)&&f.evidence.length===p.failureHashes.length&&
+    f.evidence.every((r,i)=>typeof r.raw_base64==='string'&&sameHash(r.sha256,p.failureHashes[i])&&
+      Buffer.from(r.raw_base64,'base64').toString('base64')===r.raw_base64&&sameHash(sha(Buffer.from(r.raw_base64,'base64')),r.sha256)),
+    'POST_FAILED_ACCEPTANCE_CHANGED');
 }
 const steps=['intent','receipt','terminal','journal','state','pending','release-intent','lease','lease-released'];
 function build(c,originals,proof,time,comparison){
   const b=bind(c),ref=(n,v)=>({path:path.relative(c.root,stored(c,n)).replaceAll('\\','/'),sha256:sha(bytes(v))});
-  const receipt={schema_version:POST_SCHEMA,...b,result:'FAILED_ROLLED_BACK',proof,...(comparison?{proof_comparison:comparison}:{}),product_predecessor:proof.product_predecessor,
+  const receipt={schema_version:schema(c),...b,result:'FAILED_ROLLED_BACK',proof,...(comparison?{proof_comparison:comparison}:{}),product_predecessor:proof.product_predecessor,
     receipt_identity:{EXECUTOR_SCHEMA:proof.executor_schema,EXECUTOR_SHA:proof.tooling.sha,MANIFEST_SCHEMA:proof.manifest_schema,MANIFEST_DIGEST:proof.manifest_digest},
     was_applied:true,rollback_verified:true,product_promoted:false,native_restarted:false,closed_at:time};
-  const receiptRef=ref('receipt',receipt),terminal={schema_version:POST_SCHEMA,...b,result:'FAILED_CLOSED',receipt:receiptRef,closed_at:time},terminalRef=ref('terminal',terminal);
+  const receiptRef=ref('receipt',receipt),terminal={schema_version:schema(c),...b,result:'FAILED_CLOSED',receipt:receiptRef,closed_at:time},terminalRef=ref('terminal',terminal);
   const journal={...originals.journal.value,status:'FAILED_CLOSED',revision:4,failed_closure:receiptRef,terminal_receipt:terminalRef};
-  const state={...originals.state.value,production_drift:'CLOSED',drift_reason:'G95_FAILED_ROLLED_BACK_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
+  const state={...originals.state.value,production_drift:'CLOSED',drift_reason:current(c)?'G106_FAILED_ROLLED_BACK_VERIFIED':'G95_FAILED_ROLLED_BACK_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
     last_failed_transaction_closure:{...b,result:'FAILED_ROLLED_BACK',receipt:receiptRef,terminal_receipt:terminalRef},
     latest_deployment_transaction_state:{transaction_id:c.pins.transaction,status:'FAILED_CLOSED',fence:c.pins.fence,revision:4,receipt_sha256:terminalRef.sha256}};
-  const releaseIntent={schema_version:POST_SCHEMA,...b,expected_lease_sha256:originals.lease.sha256,terminal_receipt:terminalRef};
-  const released={schema_version:POST_SCHEMA,...b,result:'RELEASED',terminal_receipt:terminalRef,release_intent:ref('release-intent',releaseIntent)};
-  return {schema_version:POST_SCHEMA,...b,originals,receipt,terminal,targets:{journal,state},releaseIntent,released,created_at:time};
+  const releaseIntent={schema_version:schema(c),...b,expected_lease_sha256:originals.lease.sha256,terminal_receipt:terminalRef};
+  const released={schema_version:schema(c),...b,result:'RELEASED',terminal_receipt:terminalRef,release_intent:ref('release-intent',releaseIntent)};
+  return {schema_version:schema(c),...b,originals,receipt,terminal,targets:{journal,state},releaseIntent,released,created_at:time};
 }
 function validate(c,p){
-  check(p.schema_version===POST_SCHEMA&&Object.entries(bind(c)).every(([k,v])=>p[k]===v),'POST_INTENT_BINDING');
+  check(p.schema_version===schema(c)&&Object.entries(bind(c)).every(([k,v])=>p[k]===v),'POST_INTENT_BINDING');
   for(const k of Object.keys(meta)){const o=p.originals[k];check(o&&sameHash(sha(bytes(o.value)),o.sha256),'POST_ORIGINAL_CHANGED');}
   const proof=p.receipt.proof;
   check(Object.entries(bind(c)).every(([k,v])=>proof[k]===v)&&proof.result==='PASS'&&
     sameHash(proof.admission.sha256,c.pins.admission)&&sameHash(proof.manifest.sha256,c.pins.manifest)&&sameHash(proof.apply_receipt.sha256,c.pins.applyReceipt)&&
     sameHash(proof.original_applied_journal_sha256,c.pins.appliedJournal)&&sameHash(p.originals.state.sha256,c.pins.state)&&
-    sameHash(proof.failed_browser.sha256,c.pins.failure.sha256)&&sameHash(sha(Buffer.from(proof.failed_browser.raw_base64,'base64')),c.pins.failure.sha256),
+    (current(c)||sameHash(proof.failed_browser.sha256,c.pins.failure.sha256)&&sameHash(sha(Buffer.from(proof.failed_browser.raw_base64,'base64')),c.pins.failure.sha256)),
     'POST_PROOF_PIN_CHANGED');
+  if(current(c)){
+    verifyG106Failure(c.pins,proof.failed_browser);
+    check(proof.schema_version===schema(c)&&proof.predecessor===null&&proof.product_predecessor===c.pins.product&&
+      proof.product_fence===c.pins.productFence&&c.pins.fence===c.pins.productFence+1&&
+      sameHash(proof.product_receipt_sha256,c.pins.productReceipt)&&sameHash(proof.product_receipt?.sha256,c.pins.productReceipt)&&
+      proof.tooling.original_tooling_sha===c.pins.tooling,'POST_PRODUCT_CHANGED');
+  }
   if(Object.hasOwn(p.receipt,'proof_comparison'))validateComparison(p.receipt.proof_comparison,proof);
   check(equal(p,build(c,p.originals,p.receipt.proof,p.created_at,p.receipt.proof_comparison)),'POST_INTENT_CHANGED');
 }
@@ -201,9 +245,9 @@ function transitions(c,p){return steps.map(k=>({k,file:Object.hasOwn(meta,k)?fil
 function progress(c,p){const rows=transitions(c,p);for(let n=0;n<=rows.length;n++)if(rows.every((r,i)=>{
   const expected=i<n?(r.value===null?null:sha(bytes(r.value))):r.before,actual=fs.existsSync(r.file)?hash(r.file):null;return actual===null?expected===null:expected!==null&&sameHash(actual,expected);
 }))return n;throw Error('POST_NONCANONICAL_CAS_PREFIX');}
-export async function precheckPostapplyClosure(args){return (await inspect(context(args))).proof;}
+export async function precheckPostapplyClosure(args){return (await inspect(context({...args,action:'postapply-precheck'}))).proof;}
 export async function closePostapply(args,{lock}={}){
-  const c=context(args);check(c.execute===true&&typeof lock==='function','POST_EXPLICIT_EXECUTE_CANONICAL_LOCK');actors(c);publication(c);
+  const c=context({...args,action:'close-failed'});check(c.execute===true&&typeof lock==='function','POST_EXPLICIT_EXECUTE_CANONICAL_LOCK');actors(c);publication(c);
   const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});
   try{const token=read(at(c.txRoot,'executor.lock.json')).token;let p;
     if(fs.existsSync(stored(c,'intent'))){p=read(stored(c,'intent'));validate(c,p);progress(c,p);
@@ -217,12 +261,12 @@ export async function closePostapply(args,{lock}={}){
       p=build(c,originals,inspected.proof,now(),comparison);validate(c,p);check(progress(c,p)===0,'POST_CAS_RACE');writeNew(stored(c,'intent'),p);await c.afterDurable?.('intent');}
     for(let n=progress(c,p);n<steps.length;n++){actors(c,token);check(progress(c,p)===n,'POST_CAS_RACE');const r=transitions(c,p)[n];
       if(r.value===null)fs.unlinkSync(r.file);else if(r.before===null)writeNew(r.file,r.value);else atomic(r.file,r.value);await c.afterDurable?.(r.k);}
-    verifyPostapplyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
+    verifyPostapplyTerminal(c.root,c.txRoot,read(file(c,'journal')),{...(c.testMode?{testMode:true}:{}),pins:c.pins});
     return {result:'FAILED_CLOSED',disposition:'FAILED_ROLLED_BACK',transaction_id:c.pins.transaction,fence:c.pins.fence,lease:'RELEASED',pending:null,drift:'CLOSED',receipt:reference(c.root,stored(c,'receipt'))};
   }finally{unlock();}
 }
-export function verifyPostapplyTerminal(root,txRoot,j,{testMode=false,pins=POST_PINS}={}){
-  check(testMode||pins===POST_PINS,'POST_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);
+export function verifyPostapplyTerminal(root,txRoot,j,{testMode=false,pins=j.transaction_id===G106_RECOVERY.transaction?G106_RECOVERY:POST_PINS}={}){
+  check(testMode||pins===POST_PINS||pins===G106_RECOVERY,'POST_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);
   return verifyPostapplyData({root,txRoot,pins},j,p=>read(at(root,p)),p=>hash(at(root,p)));
 }
 export function verifyPostapplyData(c,j,load,hashOf){
@@ -233,6 +277,16 @@ export function verifyPostapplyData(c,j,load,hashOf){
   for(const r of [p.receipt.proof.plan,p.receipt.proof.manifest,p.receipt.proof.admission,p.receipt.proof.apply_receipt,p.receipt.proof.rollback_receipt,p.receipt.proof.metadata]){
     const relative=path.isAbsolute(r.path)?path.relative(c.root,r.path).replaceAll('\\','/'):r.path;verify({...r,path:relative});}
   const proof=p.receipt.proof,a=verify(proof.admission),original=p.originals.journal.value,l=p.originals.lease.value;
+  if(current(c)){
+    const product=verify(proof.product_receipt),rb=verify(proof.rollback_receipt),m=verify(proof.manifest),d=verify(proof.apply_receipt);
+    check(a.baseline.failed_closure===null&&equal(a.baseline.product.final_receipt,proof.product_receipt)&&
+      a.baseline.transaction.status==='FINALIZED'&&a.baseline.product.transaction_id===c.pins.product&&
+      a.baseline.product.fence===c.pins.productFence&&product.result==='PROMOTED'&&
+      rb.result==='PREIMAGE_RESTORED'&&rb.final_state==='ORIGINAL_PREIMAGE'&&rb.rollback_performed===true&&rb.health_after===true&&
+      sameHash(rb.manifest_sha256,c.pins.manifest)&&rb.candidate_commit===c.pins.ui&&equal(rb.files,d.files)&&
+      equal([...rb.files_changed].sort(),m.release_data.changes.map(r=>r.path).sort())&&equal(rb.native_pids_before,rb.native_pids_after),
+      'POST_RECOVERY_HISTORY_CHANGED');
+  }
   const applied={schema_version:original.schema_version,transaction_id:original.transaction_id,owner_task_id:original.owner_task_id,status:'APPLIED',revision:2,lease:l,stages:original.stages,manifest:a.manifest};
   check(sameHash(sha(bytes(applied)),c.pins.appliedJournal)&&original.status==='ROLLBACK_RESTORED'&&original.revision===3&&
     l.lease_id===c.pins.leaseId&&l.owner_task_id===c.pins.owner&&l.transaction_id===c.pins.transaction&&l.fencing_generation===c.pins.fence&&

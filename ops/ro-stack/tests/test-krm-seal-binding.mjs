@@ -18,6 +18,7 @@ import {readKrmAssetManifest} from '../krm-private-asset-gate.mjs';
 import {validateManifest} from '../../../scripts/materialize-web-runtime-assets.mjs';
 import {fixture as legacyFixture} from './krm-executor-fixture.mjs';
 import {readWebSqlState} from '../krm-web-only-executor.mjs';
+import {inspectPostapplySql} from '../krm-g95-postapply-closure.mjs';
 import {verifyAbortSqlState} from '../krm-abort.mjs';
 import {classify,krmSqlSchemas} from '../krm-authority-adapter.mjs';
 import {WEB_COLUMN_PATH,WEB_COLUMN_HASH,webColumnSpec} from '../krm-web-column.mjs';
@@ -139,6 +140,12 @@ test('G106 SQL bound six migrations use restored seal and real classifier',async
   const f=currentWebSqlFixture(t),r=await readWebSqlState(f.c,f.b);
   assert.equal(r.length,6);assert.ok(r.every(x=>x.state==='AFTER'));assert.equal(f.calls,1);assert.equal(KRM.sql.length,4);
   assert.equal(verifyAbortSqlState({contract:f.binding.contract,currentV2:true,testMode:true,product:f.b},r,'SQL').length,6);
+});
+test('G106 postapply uses current six-schema sealed SQL contract through production reader',async t=>{
+  const f=currentWebSqlFixture(t),c={...f.c,pins:{schema_version:'g106-web-recovery-v1'}};
+  const r=await inspectPostapplySql(c,f.b);assert.equal(r.length,6);assert.equal(f.calls,1);
+  f.readback.reverse();await assert.rejects(inspectPostapplySql(c,f.b),/G95_SQL_CLASSIFICATION_FAILED/);
+  const before=f.calls;f.b.sql_contract.sha256='0'.repeat(64);await assert.rejects(inspectPostapplySql(c,f.b));assert.equal(f.calls,before);
 });
 test('G106 SQL legacy four migrations and isolated legacy hash exception remain valid',async()=>{
   const b={sql:KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256}))},rows=classifiedSql(KRM);

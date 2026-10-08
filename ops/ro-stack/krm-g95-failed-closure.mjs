@@ -15,6 +15,7 @@ import {verifyAbortSqlState} from './krm-abort.mjs';
 import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import {POST_SCHEMA,POST_PINS,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
+import {G106_RECOVERY} from './krm-v2-authority.mjs';
 
 export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
 export const G95_CLOSURE_REF='refs/heads/codex/g8l95-failed-closure-health-v1';
@@ -239,6 +240,7 @@ function chain(r,previous,originalState){
 export function verifyFailedClosureTerminal(root,tx,j,options={}){
   if(j.schema_version==='krm-release-data-v2'){
     const r=verifyPostapplyTerminal(root,tx,j,options.testMode?{testMode:true,pins:options.postPins}:{});
+    if(r.schema_version==='krm-g106-postapply-closure-v1')return {...r,consumed_fence_count:1};
     const prev=transactionPath(root,r.proof.predecessor.transaction_id),pj=read(at(prev,'journal.json'));
     const pr=verifyFailedClosureTerminal(root,prev,pj,options);
     check(equal(pj.failed_closure,r.proof.predecessor.receipt)&&equal(pj.terminal_receipt,r.proof.predecessor.terminal_receipt),'POST_PREDECESSOR_CHANGED');
@@ -258,6 +260,7 @@ export function failedClosurePacket(root,id,options={}){
     const rows=['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
       'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>reference(root,at(tx,p)));
     for(const ref of [r.proof.apply_receipt,r.proof.rollback_receipt,r.proof.metadata,...r.proof.history])rows.push(ref);
+    if(r.schema_version==='krm-g106-postapply-closure-v1')return [...rows,r.proof.product_receipt];
     return [...rows,...failedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
   }
   if(j.schema_version!=='krm-web-only-g95-v1')return s16FailedClosurePacket(root,id,options);
@@ -267,6 +270,16 @@ export function failedClosurePacket(root,id,options={}){
   return [...rows,...s16FailedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
 }
 export function verifyFailedClosurePacket(packet,load,options={}){
+  const recoveryPins=options.testMode&&options.postPins?.schema_version==='g106-web-recovery-v1'?options.postPins:G106_RECOVERY;
+  const recoveryPrefix='.local/ro-stack/krm-transactions/'+recoveryPins.transaction+'/';
+  if(packet.some(r=>(r.original_path??r.path)===recoveryPrefix+'journal.json')){
+    const map=new Map(packet.map(r=>[r.original_path??r.path,r]));check(map.size===packet.length,'POST_PACKET_COLLISION');
+    const get=p=>{const ref=map.get(p);check(ref,'POST_PACKET_MISSING');return{ref,value:load(ref)}};
+    const root=path.resolve('.'),txRoot=transactionPath(root,recoveryPins.transaction);
+    const r=verifyPostapplyData({root,txRoot,pins:recoveryPins},get(recoveryPrefix+'journal.json').value,p=>get(p).value,p=>get(p).ref.sha256);
+    const expected=failedPostPaths(r,recoveryPrefix).concat(r.proof.product_receipt.path);
+    check(equal([...map.keys()].sort(),expected.sort()),'POST_PACKET_SCOPE');return {...r,consumed_fence_count:1};
+  }
   const postPins=options.testMode?options.postPins:POST_PINS;
   const postPrefix=postPins?'.local/ro-stack/krm-transactions/'+postPins.transaction+'/':null;
   if(postPrefix&&packet.some(r=>(r.original_path??r.path)===postPrefix+'journal.json')){
@@ -294,6 +307,8 @@ export function verifyFailedClosurePacket(packet,load,options={}){
 export function consumedFailureCount(packet){
   if(!packet.length)return 0;
   const paths=new Set(packet.map(r=>r.original_path??r.path));
+  const recovery='.local/ro-stack/krm-transactions/'+G106_RECOVERY.transaction+'/';
+  if(paths.has(recovery+'journal.json')&&paths.has(recovery+'failed-closure/terminal.json'))return 1;
   const prefix='.local/ro-stack/krm-transactions/'+livePins.transaction+'/';
   const post='.local/ro-stack/krm-transactions/'+POST_PINS.transaction+'/';
   return paths.has(post+'journal.json')&&paths.has(post+'failed-closure/terminal.json')&&paths.has(prefix+'journal.json')?3:

@@ -9,6 +9,7 @@ import {executeKrm} from '../../krm-release-executor.mjs';
 import {precheckS16FailedClosure,verifyS16FailedClosureTerminal} from '../../krm-successor16-failed-closure.mjs';
 import {S16_TRANSACTION,S16_LEASE} from '../../krm-successor16-recovery.mjs';
 import {KRM} from '../../krm-release-identity.mjs';
+import {krmSqlSchemas} from '../../krm-authority-adapter.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../../krm-successor-contract.mjs';
 import {STATE,hash,at,read,reference,assertNoLiveTransaction} from '../../krm-executor-contract.mjs';
 import {manifestDigest} from '../../web-complete-manifest.mjs';
@@ -80,7 +81,7 @@ export function failedClosureFixture(t) {
   const pins={transaction:S16_TRANSACTION,bundle,leaseId:S16_LEASE,fence:13,release:b.release,productId,productReceipt:hash(at(root,productPath)),
     stages:Object.fromEntries(Object.entries(stages).map(([k,r])=>[k,r.sha256])),failures,history,intent:hash(intent),staging:hash(staging),attempt:hash(attempt),admission:hash(admission),
     journal:hash(at(tx,'journal.json')),lease:hash(at(root,KRM_LEASE)),pending:hash(at(root,KRM_PENDING)),state:hash(at(root,STATE))};
-  const classifications=KRM.sql.map(r=>({state:'AFTER',evidence:{path:r.path,sha256:r.git_blob_sha256,table:'canonical_table',
+  const classifications=KRM.sql.map((r,i)=>({state:'AFTER',evidence:{path:r.path,sha256:r.git_blob_sha256,table:krmSqlSchemas(KRM)[i].table,
     reasons:[],information_schema:[],measured_at:'2026-09-30T00:00:00Z'}}));
   const adapter={snapshot:async()=>runtime,sql:async()=>classifications,web:async()=>({ok:true})};
   const args={root,transactionId:S16_TRANSACTION,owner:KRM.owner,testMode:true,closurePins:pins,closureAdapter:adapter};
