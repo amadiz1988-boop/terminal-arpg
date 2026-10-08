@@ -11,7 +11,8 @@
     "COMMAND_DISPATCH",
     "NATIVE_ACCEPT",
     "RECONCILE",
-    "BROWSER"
+    "BROWSER",
+    "RATHENA_AUTHORITY"
   ],
   "tools": [
     {
@@ -169,6 +170,24 @@
       "gapIds": [
         "GAP-G106-PRESENTATION-AUDIO"
       ]
+    },
+    {
+      "id": "hunt-r2-native-observer",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-hunt-settings-v3/scripts/hunt-r2-native-observer.mjs",
+      "layers": [
+        "RATHENA_AUTHORITY"
+      ],
+      "covers": [
+        "HUNT R2/A3 fresh actor-scoped Native evidence",
+        "life-ledger-excluded TEST_PLAYER diagnostics"
+      ],
+      "command": "node scripts/hunt-r2-native-observer.mjs begin --char 150105 --output <capture.json>; node scripts/hunt-r2-native-observer.mjs collect --capture <capture.json> --output <observation.json>",
+      "test": "node scripts/test-hunt-r2-native-observer.mjs",
+      "limits": "Read-only canonical log discovery via native-combat-observer. At most 1 MiB per window; never dispatches gameplay or infers PASS. Pair Native lines with authenticated command/config/inventory/HP/map/status readback and Browser acceptance.",
+      "gapIds": [
+        "GAP-HUNT-R2-NATIVE-OBSERVATION"
+      ]
     }
   ],
   "gaps": [
@@ -229,6 +248,19 @@
         "g106-presentation-isolated-browser"
       ],
       "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-HUNT-R2-NATIVE-OBSERVATION",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Fresh actor-scoped Native evidence for HUNT R2/A3 when TEST_PLAYER is life-ledger excluded",
+      "layers": [
+        "RATHENA_AUTHORITY"
+      ],
+      "requiredTool": "Reuse native-combat-observer canonical log discovery; bounded read-only byte-window capture. No gameplay PASS from log capture alone.",
+      "closedBy": [
+        "hunt-r2-native-observer"
+      ]
     }
   ]
 }

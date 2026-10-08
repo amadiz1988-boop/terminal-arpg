@@ -1148,3 +1148,12 @@ Native successor 准入受既有首次 promotion scope 限制，正式發布仍�
 27/27 最近 source tests、44 synthetic cases、實際 app 的桌機／手機合成 HTTP Browser 通過。
 Production、TEST_PLAYER、素材發布准入及最終目視尚未完成；G108 保留發布 ownership。
 詳細來源、證據、發布增量及限制：[G111 整合報告](project-control/g111-rainbow-integration.md)。
+
+## 2026-10-09 HUNT R2 observation preparation
+
+- HUNT settings f29 remains the accepted deployed baseline; G123 reached ROLLBACK_RESTORED rev3 / ACTIVE HOLD. R2 activation and full player acceptance remain pending.
+- Added read-only scripts/hunt-r2-native-observer.mjs over existing canonical Native log discovery. begin records a byte boundary; collect returns fresh exact-character lines with a 1 MiB bound, rotation rejection and incomplete-line deferral. Capture never declares gameplay PASS.
+- Registered GAP-HUNT-R2-NATIVE-OBSERVATION and its bounded observer. Direct tests: 13 checks PASS, including stale/cross-character exclusion, partial lines, rotation and overflow. No product/runtime code changed.
+- Existing source semantics are read at deployed Native c17e0af97d5818b06ebc8dfc63c14da68aab7fba; current local Native checkout is a different branch and was not changed.
+- Latest read-only actor150105: group0, isTest true, SERVER_AGENT/PERSISTENT_IDLE, activeCommandCount0, Zeny9925. Actor150034 is not resident. These observations do not grant a fixture reset or substitute actual R2 player acceptance.
+- Production R2 flag remains off until an exact PC-adopted configuration activation/restart/recovery package. G114 card UI/BGM/auction are independent.
