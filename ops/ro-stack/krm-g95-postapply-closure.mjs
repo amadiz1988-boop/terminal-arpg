@@ -13,7 +13,7 @@ import {verifyAbortSqlState} from './krm-abort.mjs';
 import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import {probeG95Health,readWebSqlState} from './krm-web-only-executor.mjs';
-import {G106_RECOVERY,HUNT_RECOVERY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
+import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_CLOSURE,canonicalLiveAuthority} from './krm-v2-authority.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 export const POST_SCHEMA='krm-g95-postapply-closure-v1';
 export const POST_REF='refs/heads/codex/g95-postapply-proof-semantic-v1';
@@ -78,18 +78,31 @@ function compareAndPreserve(c,approvedRaw,fresh){
   return record;
 }
 import {g106RollbackEvidence} from './krm-web-only-executor.mjs';
-const recoveryEvidence=c=>g106RollbackEvidence({...c,...(c.testMode?{...c.adapter.rollbackEvidencePins,recoveryPins:c.pins}:{})},true);
+// Exact successful recovery bytes stay immutable while closure CAS advances state.
+function g114RecoveryHistory(c,verify){
+  const p=c.pins;check(p.closure_status==='ACTIVE'&&Array.isArray(p.recoveryHistory)&&p.recoveryHistory.length>0&&
+    p.recoveryHistory.some(r=>equal(r,p.serviceAdmission)),'POST_G114_RECOVERY_REQUIRED');
+  p.recoveryHistory.forEach(verify);const gate=verify(p.serviceAdmission);
+  check(gate.schema_version==='g106-dashboard-service-admission-v1'&&gate.transaction_id===p.transaction&&gate.owner_task_id===p.owner&&
+    gate.lease_id===p.leaseId&&gate.fencing_generation===p.fence&&gate.min_drain_ms===600000&&gate.max_attempts===1&&
+    gate.verifier?.executor_sha===p.serviceVerifier.sha&&gate.verifier.authority_sha===p.serviceVerifier.authority&&
+    gate.verifier.g114_recovery?.producer?.sha===p.tooling,'POST_G114_RECOVERY_PRODUCER');
+  return p.recoveryHistory;
+}
+const recoveryEvidence=c=>g114(c)?g114RecoveryHistory(c,r=>verifyReference(c.root,r)):
+  g106RollbackEvidence({...c,...(c.testMode?{...c.adapter.rollbackEvidencePins,recoveryPins:c.pins}:{})},true);
 const stored=(c,n)=>at(c.txRoot,'failed-closure/'+n+'.json');
 const meta={journal:'journal.json',get state(){return STATE},get lease(){return KRM_LEASE},get pending(){return KRM_PENDING}};
 const file=(c,k)=>at(k==='journal'?c.txRoot:c.root,meta[k]);
 const bind=c=>({transaction_id:c.pins.transaction,owner_task_id:c.pins.owner,lease_id:c.pins.leaseId,fencing_generation:c.pins.fence,original_tooling_sha:c.pins.tooling});
 const pinned=(f,h)=>{check(sameHash(hash(f),h),'POST_HASH_CHANGED:'+f);return read(f)};
 const hunt=c=>c.pins.schema_version==='hunt-web-recovery-v1';
-const current=c=>hunt(c)||c.pins.schema_version==='g106-web-recovery-v1';
-const schema=c=>hunt(c)?'krm-hunt-postapply-closure-v1':current(c)?'krm-g106-postapply-closure-v1':POST_SCHEMA;
+const g114=c=>c.pins.schema_version==='g114-f30-recovery-v1';
+const current=c=>g114(c)||hunt(c)||c.pins.schema_version==='g106-web-recovery-v1';
+const schema=c=>g114(c)?'krm-g114-postapply-closure-v1':hunt(c)?'krm-hunt-postapply-closure-v1':current(c)?'krm-g106-postapply-closure-v1':POST_SCHEMA;
 export function postapplyPins(id,options={}){
   if(options.testMode)for(const p of [options.postPins,options.previousPostPins])if(p?.transaction===id)return p;
-  return id===HUNT_RECOVERY.transaction?HUNT_RECOVERY:id===G106_RECOVERY.transaction?G106_RECOVERY:POST_PINS;
+  return id===G114_RECOVERY.transaction?G114_CLOSURE:id===HUNT_RECOVERY.transaction?HUNT_RECOVERY:id===G106_RECOVERY.transaction?G106_RECOVERY:POST_PINS;
 }
 function verifyBaseline(c,b){
   const p=c.pins;
@@ -124,7 +137,7 @@ function publication(c){
   if(current(c)){
     if(c.testMode)return {schema_version:schema(c),sha:'isolated',original_tooling_sha:c.pins.tooling};
     const m=pinned(at(c.txRoot,'manifest.json'),c.pins.manifest),auth=canonicalLiveAuthority(m.release_data,{recoveryAction:c.action});
-    const recovery=hunt(c)?auth.hunt_recovery:auth.g106_recovery;check(recovery,'POST_RECOVERY_ADMISSION_REQUIRED');
+    const recovery=g114(c)?auth.g114_recovery:hunt(c)?auth.hunt_recovery:auth.g106_recovery;check(recovery,'POST_RECOVERY_ADMISSION_REQUIRED');
     return {schema_version:schema(c),sha:auth.executor_sha,ref:'refs/heads/codex/canonical-deployment-tooling-v2',
       authority_sha:auth.authority_sha,original_tooling_sha:c.pins.tooling,recovery};
   }
@@ -170,7 +183,7 @@ async function inspect(c,originals=null,token=null){
   check(intent.transaction_id===c.pins.transaction&&equal(intent.manifest,p.manifest)&&intent.receipt_path===intent.run_root+'/deploy-receipt.json'&&
     /^\.local\/ro-stack\/dashboard\/deploy-receipts\/manifest-[a-f0-9]{32}$/.test(intent.run_root),'POST_WEB_INTENT_CHANGED');
   const d=pinned(at(c.root,intent.receipt_path),c.pins.applyReceipt),r=verifyReference(c.root,j.rollback);
-  if(hunt(c))check(sameHash(j.rollback.sha256,c.pins.rollbackReceipt),'POST_ROLLBACK_RECEIPT_CHANGED');
+  if(hunt(c)||g114(c))check(sameHash(j.rollback.sha256,c.pins.rollbackReceipt),'POST_ROLLBACK_RECEIPT_CHANGED');
   check(equal(j.stages,{web:reference(c.root,at(c.root,intent.receipt_path))})&&j.rollback.path===intent.run_root+'/rollback-receipt.json'&&
     d.result==='CANDIDATE_ACTIVE'&&d.transaction_id===c.pins.transaction&&d.owner_task_id===c.pins.owner&&d.lease_id===c.pins.leaseId&&d.fencing_generation===c.pins.fence&&
     r.mode==='ROLLBACK'&&r.result==='PREIMAGE_RESTORED'&&r.final_state==='ORIGINAL_PREIMAGE'&&r.rollback_performed===true&&r.health_after===true&&r.candidate_commit===c.pins.ui&&
@@ -193,7 +206,7 @@ async function inspect(c,originals=null,token=null){
   if(current(c)){
     verifyBaseline(c,a.baseline);
     const refs=c.testMode?c.adapter.failureEvidence:pub.recovery.failure_evidence;
-    failed={schema_version:hunt(c)?'hunt-failed-acceptance-v1':'g106-failed-acceptance-v1',transaction_id:c.pins.transaction,manifest_sha256:c.pins.manifest,
+    failed={schema_version:g114(c)?'g114-failed-acceptance-v1':hunt(c)?'hunt-failed-acceptance-v1':'g106-failed-acceptance-v1',transaction_id:c.pins.transaction,manifest_sha256:c.pins.manifest,
       web_sha:c.pins.ui,result:'BLOCKED',evidence:refs.map(r=>{check(fs.statSync(r.path).size<=1024*1024,'POST_FAILURE_TOO_LARGE');
         return {...r,raw_base64:fs.readFileSync(r.path).toString('base64')};})};
     verifyFailure(c.pins,failed);
@@ -216,7 +229,7 @@ export async function inspectPostapplySql(c,b){
   verifyAbortSqlState({product:{sql:b.sql},testMode:c.testMode},sql,'POST_SQL_DRIFT');return sql;
 }
 function verifyFailure(p,f){
-  check(f?.schema_version===(p.schema_version==='hunt-web-recovery-v1'?'hunt-failed-acceptance-v1':'g106-failed-acceptance-v1')&&f.result==='BLOCKED'&&f.transaction_id===p.transaction&&
+  check(f?.schema_version===(p.schema_version==='g114-f30-recovery-v1'?'g114-failed-acceptance-v1':p.schema_version==='hunt-web-recovery-v1'?'hunt-failed-acceptance-v1':'g106-failed-acceptance-v1')&&f.result==='BLOCKED'&&f.transaction_id===p.transaction&&
     f.web_sha===p.ui&&sameHash(f.manifest_sha256,p.manifest)&&Array.isArray(f.evidence)&&f.evidence.length===p.failureHashes.length&&
     f.evidence.every((r,i)=>typeof r.raw_base64==='string'&&sameHash(r.sha256,p.failureHashes[i])&&
       Buffer.from(r.raw_base64,'base64').toString('base64')===r.raw_base64&&sameHash(sha(Buffer.from(r.raw_base64,'base64')),r.sha256)),
@@ -236,7 +249,7 @@ function build(c,originals,proof,time,comparison){
     was_applied:true,rollback_verified:true,product_promoted:false,native_restarted:false,closed_at:time};
   const receiptRef=ref('receipt',receipt),terminal={schema_version:schema(c),...b,result:'FAILED_CLOSED',receipt:receiptRef,closed_at:time},terminalRef=ref('terminal',terminal);
   const journal={...originals.journal.value,status:'FAILED_CLOSED',revision:4,failed_closure:receiptRef,terminal_receipt:terminalRef};
-  const state={...originals.state.value,production_drift:'CLOSED',drift_reason:hunt(c)?'HUNT_FAILED_ROLLED_BACK_VERIFIED':current(c)?'G106_FAILED_ROLLED_BACK_VERIFIED':'G95_FAILED_ROLLED_BACK_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
+  const state={...originals.state.value,production_drift:'CLOSED',drift_reason:g114(c)?'G114_FAILED_ROLLED_BACK_VERIFIED':hunt(c)?'HUNT_FAILED_ROLLED_BACK_VERIFIED':current(c)?'G106_FAILED_ROLLED_BACK_VERIFIED':'G95_FAILED_ROLLED_BACK_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
     last_failed_transaction_closure:{...b,result:'FAILED_ROLLED_BACK',receipt:receiptRef,terminal_receipt:terminalRef},
     latest_deployment_transaction_state:{transaction_id:c.pins.transaction,status:'FAILED_CLOSED',fence:c.pins.fence,revision:4,receipt_sha256:terminalRef.sha256}};
   const releaseIntent={schema_version:schema(c),...b,expected_lease_sha256:originals.lease.sha256,terminal_receipt:terminalRef};
@@ -258,7 +271,7 @@ function validate(c,p){
       proof.product_fence===c.pins.productFence&&c.pins.fence===(hunt(c)?c.pins.control.fence:c.pins.productFence)+1&&
       sameHash(proof.product_receipt_sha256,c.pins.productReceipt)&&sameHash(proof.product_receipt?.sha256,c.pins.productReceipt)&&
       proof.tooling.original_tooling_sha===c.pins.tooling,'POST_PRODUCT_CHANGED');
-    if(hunt(c))check(sameHash(proof.rollback_receipt.sha256,c.pins.rollbackReceipt),'POST_ROLLBACK_RECEIPT_CHANGED');
+    if(hunt(c)||g114(c))check(sameHash(proof.rollback_receipt.sha256,c.pins.rollbackReceipt),'POST_ROLLBACK_RECEIPT_CHANGED');
   }
   if(Object.hasOwn(p.receipt,'proof_comparison'))validateComparison(p.receipt.proof_comparison,proof);
   check(equal(p,build(c,p.originals,p.receipt.proof,p.created_at,p.receipt.proof_comparison)),'POST_INTENT_CHANGED');
@@ -289,7 +302,7 @@ export async function closePostapply(args,{lock}={}){
   }finally{unlock();}
 }
 export function verifyPostapplyTerminal(root,txRoot,j,{testMode=false,pins=postapplyPins(j.transaction_id)}={}){
-  check(testMode||pins===POST_PINS||pins===G106_RECOVERY||pins===HUNT_RECOVERY,'POST_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);
+  check(testMode||pins===POST_PINS||pins===G106_RECOVERY||pins===HUNT_RECOVERY||pins===G114_CLOSURE,'POST_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);
   return verifyPostapplyData({root,txRoot,pins},j,p=>read(at(root,p)),p=>hash(at(root,p)));
 }
 export function verifyPostapplyData(c,j,load,hashOf){
@@ -301,6 +314,10 @@ export function verifyPostapplyData(c,j,load,hashOf){
   for(const r of [p.receipt.proof.plan,p.receipt.proof.manifest,p.receipt.proof.admission,p.receipt.proof.apply_receipt,p.receipt.proof.rollback_receipt,p.receipt.proof.metadata]){
     const relative=path.isAbsolute(r.path)?path.relative(c.root,r.path).replaceAll('\\','/'):r.path;verify({...r,path:relative});}
   const proof=p.receipt.proof,a=verify(proof.admission),original=p.originals.journal.value,l=p.originals.lease.value;
+  if(g114(c)){
+    const history=g114RecoveryHistory(c,verify).filter(r=>!['rollback.attempt.json','rollback.dispatch.json'].some(n=>r.path===prefix+n));
+    check(equal(proof.recovery_history,history),'POST_G114_RECOVERY_HISTORY_CHANGED');
+  }
   if(current(c)){
     const product=verify(proof.product_receipt),rb=verify(proof.rollback_receipt),m=verify(proof.manifest),d=verify(proof.apply_receipt);
     verifyBaseline(c,a.baseline);
