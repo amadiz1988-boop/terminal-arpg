@@ -104,12 +104,12 @@ test('G106 service PS5.1 actual phase orders durable claims and rejects guard fa
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g106-phase-'));
   t.after(()=>{assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true});});
   fs.writeFileSync(path.join(dir,'dashboard-caller-job.ps1'),`function Assert-DashboardStartDependencies {}
-function Get-LaunchProcessIdentity {param($ProcessId) return @{pid=$ProcessId;started_at='2026-10-08T00:00:00Z';in_any_job=$false}}
+function Get-LaunchProcessIdentity {param($ProcessId) return @{pid=$ProcessId;started_at='2026-10-08T00:00:00Z';in_any_job=$(if($script:case -eq 'selfjob'){$true}elseif($script:case -eq 'unknown'){$null}else{$false})}}
 `);
   fs.writeFileSync(path.join(dir,'run.ps1'),`$ErrorActionPreference='Stop'
 $errors=$null;$ast=[System.Management.Automation.Language.Parser]::ParseFile($args[0],[ref]$null,[ref]$errors)
 if($errors.Count){throw 'PARSE_ERROR'}
-$names=@('Invoke-G106DashboardRecovery','Assert-G106ServiceOwnership','Write-KrmDurableRecord','Get-KrmBoundedPath','Assert-KrmNoReparse')
+$names=@('Get-G106DashboardCallerCheck','Invoke-G106DashboardRecovery','Assert-G106ServiceOwnership','Write-KrmDurableRecord','Get-KrmBoundedPath','Assert-KrmNoReparse')
 $definitions=@($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in $names},$true)|ForEach-Object {$_.Extent.Text})
 $functions=Join-Path $PSScriptRoot 'functions.ps1';[IO.File]::WriteAllText($functions,($definitions -join [Environment]::NewLine));. $functions
 function Write-Receipt {param($Path,$Value) $stream=[IO.File]::Open($Path,[IO.FileMode]::CreateNew);try{$b=[Text.Encoding]::UTF8.GetBytes(($Value|ConvertTo-Json -Depth 16));$stream.Write($b,0,$b.Length)}finally{$stream.Dispose()}}
@@ -121,13 +121,14 @@ function Assert-G106ServiceFiles {Assert-G106ServiceOwnership}
 function Get-Topology {return @{DashboardPid=$(if($script:started){9101}else{0});NativePids=@(11,12,13);Counts=@(1,1,1,$(if($script:started){1}else{0}));Health=($script:case -ne 'health')}}
 function Assert-Topology {param($State,$ExpectedNativePids,[switch]$AllowDashboardDown) if($script:started -and -not $State.Health){throw 'RUNTIME_HEALTH_FAILED'}}
 function Wait-ReauthOldStart {if($script:case -eq 'opaque'){$script:reauthOpaqueNode=@{pid=712};throw 'REAUTH_NODE_IDENTITY_UNKNOWN'};$script:oldStartRequired=$true;$script:oldStartDrain=@{passed=$true;start_attempted=$false;elapsed_ms=600000}}
-function Invoke-DashboardStart {if(-not(Test-Path (Join-Path $runRoot 'launch-claim.json'))){throw 'CLAIM_ORDER'};$script:started=$true;$script:oldStartDrain.start_attempted=$true;$script:krmCallerJobProof=@{caller_job_member=($script:case -eq 'caller');caller_end_survival='PASS';node=@{pid=9101;started_at='2026-10-08T00:00:00Z'}}}
+function Invoke-DashboardStart {if(-not(Test-Path (Join-Path $runRoot 'launch-claim.json'))){throw 'CLAIM_ORDER'};$script:started=$true;$script:oldStartDrain.start_attempted=$true;$script:krmCallerJobProof=@{caller_job_member=($script:case -eq 'caller');caller_job_member_before=$(if($script:case -eq 'before'){$null}else{$false});caller_job_member_after=($script:case -eq 'after');caller_end_survival=$(if($script:case -eq 'survival'){'FAIL'}else{'PASS'});ownership_state=$(if($script:case -eq 'class'){'UNKNOWN'}elseif($script:case -eq 'selfjob'){'SELF_OWNED_JOB'}else{'NO_JOB'});after_activity=@{in_any_job=($script:case -eq 'selfjob')};node=@{pid=$(if($script:case -eq 'pid'){99}else{9101});started_at=$(if($script:case -eq 'stamp'){'other'}else{'2026-10-08T00:00:00Z'})}}}
 function Get-DashboardProducerSnapshot {return @{pids=$(if($script:case -eq 'duplicate'){@(9101,9102)}else{@(9101)});listeners=1}}
 function Get-ScheduledTask {return @{Settings=@{Enabled=$false}}}
 function Confirm-ReauthRecovery {}
 $V2Transaction='G106_WORLD_TREE_UI_20261008';$OwnerTaskId='WORLD_TREE_INSTANT_SWITCH_20261008'
 $expect=@{gate='G106_SERVICE_ADMISSION_FAILED:DENIED';parent='G106_SERVICE_PARENT_CHANGED';control='G106_SERVICE_CONTROL_CHANGED';opaque='REAUTH_NODE_IDENTITY_UNKNOWN';caller='G106_SERVICE_CALLER_SURVIVAL_UNPROVEN';health='RUNTIME_HEALTH_FAILED';duplicate='G106_SERVICE_SINGLE_PRODUCER'}
-foreach($case in @('success','gate','parent','control','opaque','caller','health','duplicate')){
+foreach($n in @('before','after','survival','class','pid','stamp','unknown')){$expect[$n]='G106_SERVICE_CALLER_SURVIVAL_UNPROVEN'}
+foreach($case in @('success','selfjob','gate','parent','control','opaque','caller','before','after','survival','class','pid','stamp','unknown','health','duplicate')){
  $script:case=$case;$script:started=$false;$script:oldStartRequired=$false;$script:reauthOpaqueNode=$null
  $canonicalProduction=Join-Path $PSScriptRoot $case;$ProductionRoot=$canonicalProduction
  $dest=Join-Path $ProductionRoot ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/recovery/g106-dashboard-service-2')
@@ -136,15 +137,16 @@ foreach($case in @('success','gate','parent','control','opaque','caller','health
  $script:inputGate=@{transaction_id=$V2Transaction;owner_task_id=$OwnerTaskId;lease_id='fixture';fencing_generation=27;executor_claim=@{pid=123};control_files=@(@{path='control.json';sha256=(Get-Sha256 $control)});native_identity=@{login=@{pid=11};char=@{pid=12};map=@{pid=13}}}
  $admission=Join-Path $dest 'admission.json';[IO.File]::WriteAllText($admission,($script:inputGate|ConvertTo-Json -Depth 16));$RecoveryAdmissionSha256=Get-Sha256 $admission
  if($case -eq 'control'){[IO.File]::WriteAllText($control,'changed')}
- try{$result=Invoke-G106DashboardRecovery;if($case -ne 'success'){throw 'MISSED_FAILURE'};if($result.result -ne 'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE'){throw 'BAD_RESULT'}}
- catch{if($case -eq 'success' -or $_.Exception.Message -ne $expect[$case]){throw}}
- if($case -ne 'success' -and (Test-Path (Join-Path $dest 'result.json'))){throw 'FALSE_SUCCESS'}
+ try{$result=Invoke-G106DashboardRecovery;if($case -notin @('success','selfjob')){throw 'MISSED_FAILURE'};if($result.result -ne 'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE'){throw 'BAD_RESULT'}}
+ catch{if($case -in @('success','selfjob') -or $_.Exception.Message -ne $expect[$case]){throw}}
+ if($case -notin @('success','selfjob') -and (Test-Path (Join-Path $dest 'result.json'))){throw 'FALSE_SUCCESS'}
+ if($expect[$case] -eq 'G106_SERVICE_CALLER_SURVIVAL_UNPROVEN'){$f=Get-Content -Raw (Join-Path $dest 'failure.json')|ConvertFrom-Json;if(-not $f.caller_verification.current_identity -or @($f.caller_verification.checks.PSObject.Properties|Where-Object Value -eq $false).Count -eq 0){throw 'OPERANDS_MISSING'}}
  if($case -eq 'opaque'){$f=Get-Content -Raw (Join-Path $dest 'failure.json')|ConvertFrom-Json;if($f.producer_identity_failure.pid -ne 712 -or (Test-Path (Join-Path $dest 'launch-claim.json'))){throw 'OPAQUE_NOT_SAFE'}}
 }
-'PASS 8 isolated actual phase cases'
+'PASS 16 isolated actual phase cases'
 `);
   const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(dir,'run.ps1'),path.resolve(path.dirname(script),'krm-dashboard-phase.ps1')],{encoding:'utf8',env:windowsPowerShellEnv(),windowsHide:true,timeout:30000});
-  assert.equal(result.status,0,result.stdout+result.stderr);assert.match(result.stdout,/PASS 8/);
+  assert.equal(result.status,0,result.stdout+result.stderr);assert.match(result.stdout,/PASS 16/);
 });
 
 test('G106 Native identity compares CIM microseconds while preserving exact generation and binary guards',t=>{
@@ -176,4 +178,36 @@ foreach($ticks in @(3,5,3)) {
 `);
   const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',runner,path.resolve(path.dirname(script),'krm-dashboard-phase.ps1')],{encoding:'utf8',env:windowsPowerShellEnv(),windowsHide:true,timeout:15000});
   assert.equal(result.status,0,result.stdout+result.stderr);assert.match(result.stdout,/PASS 3 precision cases/);
+});
+
+test('G106 reconciliation actual PS observer retains opaque producer watchdog and actor checks',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g106-reconcile-observer-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const runner=path.join(dir,'run.ps1');fs.writeFileSync(runner,`$ErrorActionPreference='Stop'
+$errors=$null;$ast=[System.Management.Automation.Language.Parser]::ParseFile($args[0],[ref]$null,[ref]$errors)
+if($errors.Count){throw 'PARSE_ERROR'}
+$fn=$ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-G106ReconciliationObservation'},$true)
+if(@($fn).Count -ne 1){throw 'FUNCTION_COUNT'};. ([scriptblock]::Create($fn[0].Extent.Text))
+function Get-CimInstance {param($ClassName,$Filter,$OperationTimeoutSec)
+ if($Filter -like 'ProcessId=*'){if($script:case -eq 'actor'){return @{ProcessId=42}};return @()}
+ $cmd=if($script:case -eq 'opaque'){$null}elseif($script:case -eq 'foreign'){'node C:/foreign/dashboard.mjs'}else{'node C:/isolated/ops/ro-stack/dashboard.mjs'}
+ $r=@(@{ProcessId=9101;ExecutablePath='node.exe';CommandLine=$cmd});if($script:case -eq 'duplicate'){$r+=@{ProcessId=9102;ExecutablePath='node.exe';CommandLine=$cmd}};return $r
+}
+function Get-LaunchProcessIdentity {param($ProcessId) return @{pid=$ProcessId;in_any_job=$true}}
+function Get-NetTCPConnection {param($State,$ErrorAction) return @{LocalPort=8788;OwningProcess=9101}}
+function Get-ScheduledTask {param($TaskName,$ErrorAction) return @{TaskName=$TaskName;TaskPath='/';Settings=@{Enabled=($script:case -eq 'enabled')}}}
+function New-Object {param($ComObject)
+ $x=[pscustomobject]@{};$x|Add-Member ScriptMethod Connect {};$x|Add-Member ScriptMethod GetRunningTasks {param($flags) if($script:case -eq 'running'){return @{Path='/GhostIslandRO-WebInfraWatchdog'}};return @()};return $x
+}
+$expect=@{opaque='REAUTH_NODE_IDENTITY_UNKNOWN:9101';foreign='REAUTH_FOREIGN_DASHBOARD_PRODUCER';enabled='REAUTH_WATCHDOG_NOT_DISABLED';running='REAUTH_WATCHDOG_STILL_RUNNING'}
+foreach($case in @('valid','opaque','foreign','enabled','running','actor','duplicate')){
+ $script:case=$case
+ try{$o=Get-G106ReconciliationObservation -Root C:/isolated -DashboardPid 9101 -OriginalParent 42 -OriginalChild 43;if($expect.ContainsKey($case)){throw 'MISSED_FAILURE'}}catch{if($_.Exception.Message -ne $expect[$case]){throw};continue}
+ if($o.identity.pid -ne 9101 -or -not $o.watchdog_disabled -or $o.listener_pids[0] -ne 9101){throw 'OBSERVATION_BAD'}
+ if($case -eq 'actor' -and $o.actors_ended){throw 'ACTOR_MISSED'}
+ if($case -eq 'duplicate' -and $o.producer_pids.Count -ne 2){throw 'PRODUCER_MISSED'}
+}
+'PASS 7 readonly actual observer cases'
+`);
+  const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',runner,path.resolve(path.dirname(script),'krm-dashboard-phase.ps1')],{encoding:'utf8',env:windowsPowerShellEnv(),windowsHide:true,timeout:30000});
+  assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/PASS 7/);
 });

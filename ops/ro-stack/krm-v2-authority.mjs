@@ -404,11 +404,26 @@ export const G106_SERVICE=Object.freeze({
   dispatchSha256:'9BC045395FC83B199453E156FA0D00F12656270151D4794DB4C1A904AA5FE016',
   minDrainMs:600000,maxAttempts:1,watchdog:'DISABLED_BY_PC_DECISION'
 });
+export const G106_SERVICE_RECONCILIATION=Object.freeze({
+  directory:G106_SERVICE.directory,token:'85700bf647104bf08b3e9c70e9722ab5',
+  original_verifier:{executor_sha:'ecc1ed13086de3687f2cfdaa88b04ae23e6d3038',authority_sha:'5a684dd7dbe86c41e0178a2671573d3ec1871188',fingerprint:'D721E0D349625F967BCD7E578576A18E8862341A5F2EE94A47227BF9D4A3C1B3'},
+  files:{'admission.json':'DED4C41A97DD56419115AEEC543B0CB0CC408AB82533DDA23775F615C91CD1E4',
+    'attempt.json':'D9F142BE465ED1A8D8AA4ABC1AD60329EE87922198B300CBD50C65954194FEBB',
+    'launch-claim.json':'8154C413C9CE416E081E0D7E06EA98A7504614C807527328A9AFD278A4E479D1',
+    'failure.json':'980CE616B608B57E848856099D87C2767B85DDC5982CD9272E012319F9EE55D3',
+    'child-result.json':'834C5F1315520D9B45930DDAA2F9532B27F3C2E68FAD3FBF9078457DA5626845',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.proof.json':'B9A0D306089E426C82873424B422DF0C8EE1C88AB26C157F9939EAE8966D37BC'},
+  request_sha256:'73F573BEC8CA136C86175C7F315B83C9788CA1B4750D438F23082000BB211B9C',
+  caller_helper_sha256:'B0BB77FD76DEBBCD30464B94401A94AD8B14652667D4D6E25F3C93A706BB401E',
+  launch_helper_sha256:'CE26EFABBD4BD60278BEABB197BECBBB3574D824FF324CECE150075A68A586D1',
+  generation:{pid:30772,started_at:'2026-10-08T09:27:20.8042704Z',executable_path:'C:\\Program Files\\nodejs\\node.exe',
+    executable_sha256:'2FFE3ACC0458FDDE999F50D11809BBE7C9B7EF204DCF17094E325D26ACE101D8',parent_pid:21444,account:'WIN-ROC1OKI84D9\\Administrator',in_any_job:true}
+});
 export const G106_RECOVERY_ACTIONS=Object.freeze(['rollback','postapply-precheck','close-failed']);
 export function validateG106RecoveryAuthority(d,authority,facts,action){
   const p=G106_RECOVERY,x=authority.release_admissions?.[p.transaction]?.recovery_continuation;
-  requireFact(x&&x.schema_version===p.schema_version&&x.status==='ACTIVE'&&(G106_RECOVERY_ACTIONS.includes(action)||action==='recover-dashboard')&&
-    same(x.allowed_actions,x.service_continuation?[...G106_RECOVERY_ACTIONS,'recover-dashboard']:G106_RECOVERY_ACTIONS),'G106_RECOVERY_ACTION');
+  requireFact(x&&x.schema_version===p.schema_version&&x.status==='ACTIVE'&&(G106_RECOVERY_ACTIONS.includes(action)||['recover-dashboard','reconcile-dashboard'].includes(action))&&
+    same(x.allowed_actions,[...G106_RECOVERY_ACTIONS,...(x.service_continuation?['recover-dashboard']:[]),...(x.service_reconciliation?['reconcile-dashboard']:[])]),'G106_RECOVERY_ACTION');
   requireFact(d.release_id===p.transaction&&d.owner_task_id===p.owner&&d.digest===p.digest&&
     d.sources.web.sha===p.ui&&d.cutover.executor_exact_sha===p.tooling&&d.executor.sha256===p.fingerprint&&
     same(x.producer,{sha:p.tooling,fingerprint:p.fingerprint})&&same(x.anchors,{
@@ -421,7 +436,8 @@ export function validateG106RecoveryAuthority(d,authority,facts,action){
     hex(x.diff_sha256,64)&&facts.g106_diff_sha256===x.diff_sha256,'G106_RECOVERY_VERIFIER');
   requireFact(Array.isArray(x.failure_evidence)&&x.failure_evidence.length===p.failureHashes.length&&
     x.failure_evidence.every((r,i)=>path.isAbsolute(r.path||'')&&r.sha256===p.failureHashes[i]),'G106_RECOVERY_FAILURE');
-  if(action==='recover-dashboard')requireFact(same(x.service_continuation,G106_SERVICE),'G106_SERVICE_AUTHORITY');
+  if(['recover-dashboard','reconcile-dashboard'].includes(action))requireFact(same(x.service_continuation,G106_SERVICE),'G106_SERVICE_AUTHORITY');
+  if(action==='reconcile-dashboard')requireFact(same(x.service_reconciliation,G106_SERVICE_RECONCILIATION),'G106_RECONCILIATION_AUTHORITY');
   return x;
 }
 export function validateToolingAuthority(d,authority,facts,recoveryAction){

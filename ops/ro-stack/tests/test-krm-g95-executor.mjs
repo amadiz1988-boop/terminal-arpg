@@ -10,7 +10,7 @@ import {executeG95,g95PayloadGate,g106ServiceGate,runG106ServiceChild} from '../
 import {STATE,at,hash,read,reference,writeNew,assertFiles,webOverlayReferences,verifyReference,verifyWebOverlayChain} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
-import {G106_RECOVERY,G106_SERVICE,G106_RECOVERY_ACTIONS,validateG106RecoveryAuthority} from '../krm-v2-authority.mjs';
+import {G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_RECOVERY_ACTIONS,validateG106RecoveryAuthority} from '../krm-v2-authority.mjs';
 function recoveryAuthority(){
   const p=G106_RECOVERY,d={release_id:p.transaction,owner_task_id:p.owner,digest:p.digest,
     sources:{web:{sha:p.ui}},executor:{sha256:p.fingerprint},cutover:{executor_exact_sha:p.tooling}};
@@ -118,6 +118,96 @@ for(const [name,change] of [
 
 import {KRM} from '../krm-release-identity.mjs';
 import {fixture as serviceFixture} from './krm-release-data-fixture.mjs';
+
+function reconciliationAuthority(){const f=serviceAuthority();f.x.allowed_actions.push('reconcile-dashboard');f.x.service_reconciliation=structuredClone(G106_SERVICE_RECONCILIATION);return f;}
+test('G106 reconcile authority binds exact service2 pins and requires new explicit capability',()=>{
+  const f=reconciliationAuthority();assert.equal(f.verify('reconcile-dashboard'),f.x);
+  assert.throws(()=>serviceAuthority().verify('reconcile-dashboard'),/RECONCILIATION_AUTHORITY/);
+  for(const key of Object.keys(G106_SERVICE_RECONCILIATION)){const x=reconciliationAuthority();x.x.service_reconciliation[key]='changed';assert.throws(()=>x.verify('reconcile-dashboard'),/RECONCILIATION_AUTHORITY/);}
+});
+async function consumedService(t){
+  const f=await stoppedService(t,true),pin=structuredClone(G106_SERVICE_RECONCILIATION),token=pin.token;
+  const node={...pin.generation,pid:9101,executable_path:at(f.root,'node.exe')};put(node.executable_path,'isolated node');node.executable_sha256=hash(node.executable_path);
+  pin.generation=node;f.args.reconciliationPins=pin;
+  f.adapter.recoverDashboard=async(gate,dir)=>{
+    gate.verifier={executor_sha:pin.original_verifier.executor_sha,authority_sha:pin.original_verifier.authority_sha,g106_recovery:{verifier:{fingerprint:pin.original_verifier.fingerprint}}};
+    f.write(dir,'admission.json',gate);const admissionSha=hash(at(dir,'admission.json'));
+    const rec={schema_version:'g106-dashboard-service-result-v1',transaction_id:f.args.transactionId,lease_id:gate.lease_id,fencing_generation:gate.fencing_generation,admission_sha256:admissionSha,executor_claim:gate.executor_claim};
+    f.write(dir,'attempt.json',rec);f.write(dir,'launch-claim.json',rec);
+    f.write(dir,'failure.json',{...rec,result:'STOP_RECOVER',error:'G106_SERVICE_CALLER_SURVIVAL_UNPROVEN',failure_phase:'START',reauth_old_start_gate:{passed:true,start_attempted:true,elapsed_ms:637576}});
+    f.write(dir,'child-result.json',{pid:2147483646,status:1,error:null,signal:null,admission:reference(f.root,at(dir,'admission.json'))});
+    const request={token,service:at(f.root,'ops/ro-stack/dashboard-service.ps1'),script:at(f.root,'ops/ro-stack/dashboard.mjs'),state:at(f.root,'.local/ro-stack/dashboard/state.json')};
+    request.arguments=['-NoProfile','-File',request.service,'-Action','start'];f.write(dir,'caller-job-'+token+'.request.json',request);pin.request_sha256=hash(at(dir,'caller-job-'+token+'.request.json'));
+    const owner={pid:2147483645,started_at:node.started_at,account:node.account,in_any_job:true};
+    const launcher={mechanism:'LOCAL_CIM_WIN32_PROCESS_CREATE',helper_sha256:pin.launch_helper_sha256,caller:owner,worker:{pid:30980,in_any_job:false},child:{pid:node.parent_pid,in_any_job:false}};
+    const proof={schema_version:'dashboard-caller-job-v1',token,helper_sha256:pin.caller_helper_sha256,service_sha256:hash(request.service),request_sha256:pin.request_sha256,
+      caller:{account:node.account},caller_job:{name:'Local\\CI824_DashboardCaller_'+token,limit_flags:8192,kill_on_job_close:true,known_member:true,closed:true,owner_terminated:true,owner},
+      caller_job_member:false,caller_job_member_before:false,caller_job_member_after:false,caller_end_survival:'PASS',ownership_state:'SELF_OWNED_JOB',
+      node,before:node,after_activity:node,launcher,health_uri:'http://127.0.0.1:8788/api/health'};
+    f.write(dir,'caller-job-'+token+'.proof.json',proof);
+    for(const name of Object.keys(pin.files))pin.files[name]=hash(at(dir,name));
+    f.runtime.pass=true;f.runtime.dashboard_pid=node.pid;f.runtime.counts.dashboard=1;throw Error('SYNTHETIC_POSTSTART_FAILURE');
+  };
+  await assert.rejects(f.run,/SYNTHETIC_POSTSTART_FAILURE/);
+  const dir=at(f.tx,pin.directory),preserved=[...Object.keys(pin.files).map(n=>at(dir,n)),at(dir,'caller-job-'+token+'.request.json'),...f.preserved.map(r=>r.file),
+    ...[KRM_LEASE,KRM_PENDING,STATE].map(n=>at(f.root,n)),...f.m.files.map(r=>at(f.root,r.path))].map(file=>({file,hash:hash(file)}));
+  let callbacks=0;const forbidden=()=>{callbacks++;throw Error('FORBIDDEN_LIFECYCLE')};
+  for(const name of ['recoverDashboard','deploy','rollback','start','stop','drain','lifecycle'])f.adapter[name]=forbidden;
+  const observation={identity:structuredClone(node),actors_ended:true,watchdog_disabled:true,producer_pids:[node.pid],listener_pids:[node.pid]};
+  f.adapter.reconcileObservation=async()=>structuredClone(observation);
+  const intact=()=>{assert.equal(callbacks,0);for(const r of preserved)assert.equal(hash(r.file),r.hash,r.file);assert.equal(fs.existsSync(at(dir,'result.json')),false);};
+  const rewrite=(name,fn)=>{const r=read(at(dir,name));fn(r);f.write(dir,name,r);pin.files[name]=hash(at(dir,name));};
+  return {...f,dir,pin,observation,intact,rewrite,callbacks:()=>callbacks,adopt:()=>executeG95({...f.args,action:'reconcile-dashboard'})};
+}
+test('G106 reconcile adopts same generation with zero lifecycle calls and append-only replay',async t=>{
+  const f=await consumedService(t),r=await f.adopt();assert.equal(r.result,'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE');assert.equal(r.replayed,false);
+  const before=hash(at(f.dir,'adoption.json'));assert.equal((await f.adopt()).replayed,true);assert.equal(hash(at(f.dir,'adoption.json')),before);f.intact();
+  const saved=read(at(f.dir,'adoption.json'));assert.equal(saved.core.max_new_launches,0);assert.equal(saved.core.original_child_exit,1);assert.equal(saved.core.lease_released,false);
+});
+for(const step of ['g106-reconciliation-ownership','g106-reconciliation-adoption'])test('G106 reconcile resumes only verification after '+step,async t=>{
+  const f=await consumedService(t);f.adapter.cut=n=>{if(n===step)throw Error('CUT')};await assert.rejects(f.adopt,/CUT/);delete f.adapter.cut;
+  assert.equal((await f.adopt()).replayed,step==='g106-reconciliation-adoption');f.intact();
+});
+for(const [name,mutate]of [
+  ['caller member',f=>f.rewrite('caller-job-'+f.pin.token+'.proof.json',p=>p.caller_job_member=true)],
+  ['missing proof',f=>fs.unlinkSync(at(f.dir,'caller-job-'+f.pin.token+'.proof.json'))],
+  ['request changed',f=>fs.appendFileSync(at(f.dir,'caller-job-'+f.pin.token+'.request.json'),' ')],
+  ['foreign request target',f=>{const n='caller-job-'+f.pin.token+'.request.json',r=read(at(f.dir,n));r.script=at(f.root,'foreign.mjs');f.write(f.dir,n,r);f.pin.request_sha256=hash(at(f.dir,n));f.rewrite('caller-job-'+f.pin.token+'.proof.json',p=>p.request_sha256=f.pin.request_sha256)}],
+  ['launcher helper',f=>f.pin.launch_helper_sha256='A'.repeat(64)],['caller helper',f=>f.pin.caller_helper_sha256='A'.repeat(64)],
+  ['wrong failure phase',f=>f.rewrite('failure.json',r=>r.failure_phase='DRAIN')],
+  ['foreign fence',f=>f.rewrite('attempt.json',r=>r.fencing_generation++)],
+  ['claim changed',f=>f.rewrite('launch-claim.json',r=>r.executor_claim.token='other')],
+  ['original verifier',f=>f.rewrite('admission.json',r=>r.verifier.executor_sha='0'.repeat(40))],
+  ['child outcome',f=>f.rewrite('child-result.json',r=>r.status=0)],['drain unpassed',f=>f.rewrite('failure.json',r=>r.reauth_old_start_gate.passed=false)],
+  ['old executor alive',f=>f.observation.actors_ended=false],['watchdog enabled',f=>f.observation.watchdog_disabled=false],
+  ['duplicate producer',f=>f.observation.producer_pids.push(9199)],['different listener',f=>f.observation.listener_pids=[9199]],
+  ['unhealthy',f=>f.runtime.pass=false],['database identity',f=>f.runtime.services.database.started_at='other'],
+  ['SQL unknown',f=>f.adapter.sql=async()=>({pass:true})],['Native restarted',f=>f.runtime.processes.map.started_at='other'],
+  ['config drift',f=>fs.appendFileSync(at(f.root,f.b.config[0].path),'other')],['candidate drift',f=>fs.appendFileSync(at(f.root,f.m.files[0].path),'other')],
+  ['backup drift',f=>{const intent=read(at(f.tx,'web.intent.json')),row=f.m.files.find(r=>r.production_preimage==='PRESENT'&&f.profile.paths.includes(r.path));fs.appendFileSync(at(f.root,intent.run_root+'/backup/'+row.path),'other')}],
+  ['competing executor',f=>f.write(f.tx,'executor.lock.json',{pid:process.pid,token:'other',transaction_id:f.args.transactionId,started_at:new Date().toISOString()})],
+  ['partial adoption',f=>put(at(f.dir,'adoption.json'),'{')],['conflicting result',f=>f.write(f.dir,'result.json',{})],
+  ...['pid','started_at','account','parent_pid','executable_path','executable_sha256','in_any_job'].map(k=>['current '+k,f=>f.observation.identity[k]=null]),
+])test('G106 reconcile rejects '+name+' without lifecycle callbacks',async t=>{
+  const f=await consumedService(t);mutate(f);await assert.rejects(f.adopt);assert.equal(f.callbacks(),0);
+  if(name!=='partial adoption')assert.equal(fs.existsSync(at(f.dir,'adoption.json')),false);
+});
+for(const state of ['generation','lease','native','database','candidate','lock token'])test('G106 reconcile final boundary rejects changed '+state,async t=>{
+  const f=await consumedService(t);f.adapter.cut=n=>{if(n==='g106-reconciliation-ownership'){
+    if(state==='generation')f.observation.identity.started_at='other';
+    if(state==='lock token')f.write(f.tx,'executor.lock.json',{...read(at(f.tx,'executor.lock.json')),token:'replaced'});
+    if(state==='lease')f.write(f.root,KRM_LEASE,{...read(at(f.root,KRM_LEASE)),fencing_generation:99});
+    if(state==='native')f.runtime.processes.map.started_at='other';
+    if(state==='database')f.runtime.services.database.started_at='other';
+    if(state==='candidate')fs.appendFileSync(at(f.root,f.m.files[0].path),'other');
+  }};await assert.rejects(f.adopt);assert.equal(f.callbacks(),0);assert.equal(fs.existsSync(at(f.dir,'adoption.json')),false);
+});
+test('G106 reconcile replay requires unchanged receipt and same current generation',async t=>{
+  const f=await consumedService(t);await f.adopt();const original=fs.readFileSync(at(f.dir,'adoption.json'));
+  const receipt=JSON.parse(original);receipt.core.original_child_exit=0;f.write(f.dir,'adoption.json',receipt);await assert.rejects(f.adopt,/RECEIPT_CHANGED/);
+  fs.writeFileSync(at(f.dir,'adoption.json'),original);f.observation.identity.started_at='reusedPID';await assert.rejects(f.adopt,/CURRENT_DASHBOARD_IDENTITY/);f.intact();
+});
+
 function serviceAuthority(){const f=recoveryAuthority();f.x.allowed_actions.push('recover-dashboard');f.x.service_continuation=structuredClone(G106_SERVICE);return f;}
 test('G106 service authority binds exact incident and only one new action',()=>{
   const f=serviceAuthority();assert.equal(f.verify('recover-dashboard'),f.x);
@@ -125,8 +215,8 @@ test('G106 service authority binds exact incident and only one new action',()=>{
   for(const key of Object.keys(G106_SERVICE)){const x=serviceAuthority();x.x.service_continuation[key]='changed';assert.throws(()=>x.verify('recover-dashboard'),/G106_SERVICE_AUTHORITY/);}
   assert.throws(()=>f.verify('recover-everything'),/G106_RECOVERY_ACTION/);
 });
-async function stoppedService(t){
-  const f=await serviceFixture(t,async(t,p)=>{const b=await fixture(t,p);
+async function stoppedService(t,withCaller=false){
+  const f=await serviceFixture(t,async(t,p)=>{if(withCaller)p.fixtureRetainedPaths=['ops/ro-stack/dashboard-service.ps1'];const b=await fixture(t,p);
     Object.assign(b.m,{asset_release:KRM.assets.release_tag,asset_package_sha256:KRM.assets.package_sha256,asset_manifest_sha256:KRM.assets.manifest_sha256});
     b.b.asset_identity=Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,b.m[k]]));return b;});await f.admit();await f.apply();
   const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.args.transactionId),j=read(at(tx,'journal.json')),a=read(at(tx,'admission.json'));

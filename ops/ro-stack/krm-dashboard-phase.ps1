@@ -1,4 +1,4 @@
-# Dot-sourced exclusively by deploy-dashboard-manifest.ps1. Admission is always
+# Dot-sourced by deployment and the canonical read-only reconciliation observer. Admission is always
 # obtained from the transaction executor, including in isolated TestMode runs.
 function Assert-KrmNoReparse([string]$Path) {
   $part = [IO.Path]::GetFullPath($Path)
@@ -705,6 +705,37 @@ function Assert-G106ServiceFiles {
         -not $created -or ([DateTimeOffset]$created) -ne ([DateTimeOffset]$expected.started_at)) { throw 'G106_SERVICE_NATIVE_CHANGED' }
   }
 }
+# Pure predicate evidence is retained on failure; Job membership alone is not ownership.
+function Get-G106DashboardCallerCheck($Proof, $Identity) {
+  $class = if ($Proof.after_activity.in_any_job -is [bool]) { if ($Proof.after_activity.in_any_job) { 'SELF_OWNED_JOB' } else { 'NO_JOB' } } else { 'UNKNOWN' }
+  return [ordered]@{
+    caller_exclusion=($Proof.caller_job_member -is [bool] -and $Proof.caller_job_member -eq $false -and $Proof.caller_job_member_before -is [bool] -and $Proof.caller_job_member_before -eq $false -and $Proof.caller_job_member_after -is [bool] -and $Proof.caller_job_member_after -eq $false)
+    survival=($Proof.caller_end_survival -ceq 'PASS')
+    ownership_class=($class -cin @('NO_JOB','SELF_OWNED_JOB') -and $Proof.ownership_state -ceq $class)
+    same_generation=($Identity.pid -gt 0 -and $Proof.node.pid -eq $Identity.pid -and $Identity.started_at -and $Proof.node.started_at -ceq $Identity.started_at)
+    current_job_known=($Identity.in_any_job -is [bool])
+  }
+}
+# Read-only observation for the canonical executor's incident-bound reconciliation.
+function Get-G106ReconciliationObservation([string]$Root, [int]$DashboardPid, [int]$OriginalParent, [int]$OriginalChild) {
+  $scriptPath=(Join-Path $Root 'ops/ro-stack/dashboard.mjs').Replace('/','\');$producers=@()
+  foreach($node in @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -OperationTimeoutSec 5)) {
+    if(-not $node.CommandLine){throw "REAUTH_NODE_IDENTITY_UNKNOWN:$($node.ProcessId)"}
+    if($node.CommandLine -match '(?i)dashboard\.mjs(?:["\s]|$)') {
+      if(-not $node.ExecutablePath -or $node.CommandLine.Replace('/','\').IndexOf($scriptPath,[StringComparison]::OrdinalIgnoreCase) -lt 0){throw 'REAUTH_FOREIGN_DASHBOARD_PRODUCER'}
+      $producers += [int]$node.ProcessId
+    }
+  }
+  $task=@(Get-ScheduledTask -TaskName 'GhostIslandRO-WebInfraWatchdog' -ErrorAction Stop)
+  if($task.Count -ne 1 -or $task[0].Settings.Enabled){throw 'REAUTH_WATCHDOG_NOT_DISABLED'}
+  $scheduler=New-Object -ComObject 'Schedule.Service'
+  try {$scheduler.Connect();$taskPath=$task[0].TaskPath+$task[0].TaskName
+    if(@($scheduler.GetRunningTasks(0)|Where-Object Path -eq $taskPath).Count){throw 'REAUTH_WATCHDOG_STILL_RUNNING'}
+  } finally {if([Runtime.InteropServices.Marshal]::IsComObject($scheduler)){[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($scheduler)}}
+  return @{identity=(Get-LaunchProcessIdentity $DashboardPid);producer_pids=@($producers)
+    listener_pids=@(Get-NetTCPConnection -State Listen -ErrorAction Stop|Where-Object LocalPort -eq 8788|ForEach-Object {[int]$_.OwningProcess})
+    watchdog_disabled=$true;actors_ended=(@(Get-CimInstance Win32_Process -Filter "ProcessId=$OriginalParent OR ProcessId=$OriginalChild" -OperationTimeoutSec 5).Count -eq 0)}
+}
 function Invoke-G106DashboardRecovery {
   $isolated=$TestMode -and $RecoveryTestContextSha256 -match '^[A-Fa-f0-9]{64}$' -and
     [IO.Path]::GetFullPath($ProductionRoot).StartsWith([IO.Path]::GetTempPath(),[StringComparison]::OrdinalIgnoreCase)
@@ -760,9 +791,9 @@ function Invoke-G106DashboardRecovery {
     $task=@(Get-ScheduledTask -TaskName $watchdogName -ErrorAction Stop)
     if ($task.Count -ne 1 -or $task[0].Settings.Enabled) { throw 'REAUTH_WATCHDOG_NOT_DISABLED' }
     $identity=Get-LaunchProcessIdentity ([int]$after.DashboardPid)
-    if ($script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or
-        $script:krmCallerJobProof.node.pid -ne $identity.pid -or $script:krmCallerJobProof.node.started_at -cne $identity.started_at -or
-        $identity.in_any_job -ne $false) { throw 'G106_SERVICE_CALLER_SURVIVAL_UNPROVEN' }
+    $checks=Get-G106DashboardCallerCheck $script:krmCallerJobProof $identity
+    $record.caller_verification=@{proof=$script:krmCallerJobProof;current_identity=$identity;checks=$checks}
+    if (@($checks.Values | Where-Object {$_ -ne $true}).Count) { throw 'G106_SERVICE_CALLER_SURVIVAL_UNPROVEN' }
     Confirm-ReauthRecovery
     $record.result='DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE';$record.generation=$identity;$record.caller_job_proof=$script:krmCallerJobProof
     $record.health=$after

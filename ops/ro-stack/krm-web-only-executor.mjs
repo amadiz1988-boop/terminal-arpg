@@ -17,7 +17,7 @@ import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecu
 import {validateHeader,manifestDigest,readManifest,git} from './web-complete-manifest.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
-import {verifyDashboardCallerProof,verifyLiveDashboardOwnership} from './krm-launch-ownership.mjs';
+import {verifyDashboardCallerProof,verifyLiveDashboardOwnership,assertDashboardCurrentIdentity} from './krm-launch-ownership.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 import {assertRuntimeSupportEvidence} from './web-runtime-source-policy.mjs';
 import {REBOOT_ACTIONS,rebootEvidence,rebootProductEvidence,assertRebootReceipt,lifecycleView,lifecyclePlan,procdumpAttached,
@@ -25,7 +25,7 @@ import {REBOOT_ACTIONS,rebootEvidence,rebootProductEvidence,assertRebootReceipt,
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
-import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF,G106_RECOVERY,G106_SERVICE} from './krm-v2-authority.mjs';
+import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF,G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION} from './krm-v2-authority.mjs';
 import {adoptionBridgeTooling,adoptionReceiptIdentity} from './krm-g95-tooling-adoption.mjs';
 import {verifyFrozenTerminalIntent,TERMINAL_RESUME_CLAIM,G95_TERMINAL_RESUME_SCHEMA} from './krm-g95-terminal-resume.mjs';
 import {terminalPrefixIndex,profileValidation,verifyTerminalResume} from './krm-accelerator-evidence.mjs';
@@ -64,7 +64,7 @@ function context(args){
   const root=assertRoot(args.root,args.testMode===true);
   check(typeof args.owner==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(args.owner),'G95_OWNER_REQUIRED');
   check(!args.adapter||args.testMode===true,'G95_ISOLATED_ADAPTER_ONLY');
-  check((!args.recoveryPins&&!args.servicePins)||args.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
+  check((!args.recoveryPins&&!args.servicePins&&!args.reconciliationPins)||args.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
   const txRoot=transactionPath(root,args.transactionId);
   const file=exists(at(txRoot,'manifest.json'))?at(txRoot,'manifest.json'):args.manifestFile;
   const data=file?read(file):null;
@@ -560,7 +560,7 @@ export function g95PayloadGate(args){
 export function verifyG106RecoveryPayload(c,p,a,m){
   check(!c.recoveryPins||c.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
   const pin=c.testMode&&c.recoveryPins?c.recoveryPins:G106_RECOVERY;
-  check(['rollback','recover-dashboard'].includes(c.action??c.phase)&&(c.testMode||c.liveTooling?.g106_recovery), 'G106_RECOVERY_ACTION');
+  check(['rollback','recover-dashboard','reconcile-dashboard'].includes(c.action??c.phase)&&(c.testMode||c.liveTooling?.g106_recovery), 'G106_RECOVERY_ACTION');
   check(c.transactionId===pin.transaction&&c.owner===pin.owner&&p.lease.lease_id===pin.leaseId&&p.lease.fencing_generation===pin.fence&&
     sameHash(hash(at(c.txRoot,'admission.json')),pin.admission)&&sameHash(hash(at(c.txRoot,'manifest.json')),pin.manifest)&&
     sameHash(hash(at(c.root,STATE)),pin.state)&&a.source.source.sha===pin.ui&&a.source.tooling.sha===pin.tooling,
@@ -694,6 +694,69 @@ async function recoverDashboard(c){
   owned(c,p,a);serviceEvidence(c,p,a,m);
   if(!exists(at(dir,'reconciled.json')))writeNew(at(dir,'reconciled.json'),{result:r.result,receipt:reference(c.root,resultFile),journal_revision:2,lease_released:false,verified_at:now()});
   return {result:r.result,receipt:reference(c.root,resultFile),journal_revision:2,lease_released:false,replayed:completed};
+}
+const reconciliationPins=c=>c.testMode&&c.reconciliationPins?c.reconciliationPins:G106_SERVICE_RECONCILIATION;
+function reconciliationInputs(c,p,a,m){
+  const pin=reconciliationPins(c),dir=at(c.txRoot,pin.directory);serviceEvidence(c,p,a,m);
+  check(pin.directory===servicePins(c).directory&&!['result.json','reconciled.json'].some(f=>exists(at(dir,f))),'G106_RECONCILIATION_OUTCOME_CONFLICT');
+  const refs=Object.entries(pin.files).map(([f,h])=>{external(at(dir,f),h);return reference(c.root,at(dir,f));});
+  const gate=read(at(dir,'admission.json')),failure=read(at(dir,'failure.json')),child=read(at(dir,'child-result.json'));
+  check(gate.transaction_id===c.transactionId&&gate.owner_task_id===c.owner&&gate.lease_id===p.lease.lease_id&&gate.fencing_generation===p.lease.fencing_generation&&
+    equal({executor_sha:gate.verifier?.executor_sha,authority_sha:gate.verifier?.authority_sha,fingerprint:gate.verifier?.g106_recovery?.verifier?.fingerprint},pin.original_verifier),'G106_RECONCILIATION_ORIGINAL_VERIFIER');
+  for(const name of ['attempt.json','launch-claim.json','failure.json']){
+    const r=read(at(dir,name));check(r.schema_version==='g106-dashboard-service-result-v1'&&r.transaction_id===c.transactionId&&r.lease_id===p.lease.lease_id&&r.fencing_generation===p.lease.fencing_generation&&
+      equal(r.executor_claim,gate.executor_claim)&&sameHash(r.admission_sha256,hash(at(dir,'admission.json'))),'G106_RECONCILIATION_CLAIM');
+  }
+  check(failure.result==='STOP_RECOVER'&&failure.error==='G106_SERVICE_CALLER_SURVIVAL_UNPROVEN'&&failure.failure_phase==='START'&&failure.reauth_old_start_gate?.passed===true&&
+    failure.reauth_old_start_gate.start_attempted===true&&failure.reauth_old_start_gate.elapsed_ms>=600000&&child.status===1&&child.error===null&&child.signal===null&&
+    equal(child.admission,reference(c.root,at(dir,'admission.json')))&&Number.isSafeInteger(child.pid)&&child.pid>0,'G106_RECONCILIATION_FAILURE');
+  const proof=read(at(dir,'caller-job-'+pin.token+'.proof.json')),requestFile=at(dir,'caller-job-'+pin.token+'.request.json');
+  const request=external(requestFile,pin.request_sha256),samePath=(x,y)=>typeof x==='string'&&path.resolve(x).toLowerCase()===path.resolve(y).toLowerCase();
+  check(proof.token===pin.token&&sameHash(proof.request_sha256,pin.request_sha256)&&request.token===pin.token&&
+    samePath(request.service,at(c.root,'ops/ro-stack/dashboard-service.ps1'))&&samePath(request.script,at(c.root,'ops/ro-stack/dashboard.mjs'))&&
+    samePath(request.state,at(c.root,'.local/ro-stack/dashboard/state.json'))&&equal(request.arguments,['-NoProfile','-File',request.service,'-Action','start'])&&
+    sameHash(hash(at(here,'dashboard-caller-job.ps1')),pin.caller_helper_sha256)&&sameHash(hash(at(here,'job-breakaway-launch.ps1')),pin.launch_helper_sha256)&&
+    sameHash(proof.launcher?.helper_sha256,pin.launch_helper_sha256)&&proof.launcher?.worker?.in_any_job===false&&proof.launcher?.child?.in_any_job===false&&equal(proof.node,pin.generation),'G106_RECONCILIATION_PROOF_BINDING');
+  const wrapper={caller_job_proof:proof,services:{dashboard:proof.node},launcher:proof.launcher};
+  const ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:pin.caller_helper_sha256},files:m.files}};
+  verifyDashboardCallerProof(ctx,wrapper,{DashboardPid:pin.generation.pid});
+  return {dir,pin,gate,failure,child,wrapper,ctx,refs:[...refs,reference(c.root,requestFile)]};
+}
+async function observeReconciliation(c,i){
+  if(c.testMode)return c.adapter.reconcileObservation();
+  const quote=s=>"'"+s.replaceAll("'","''")+"'";
+  const code=`$ErrorActionPreference='Stop'; . ${quote(at(here,'job-breakaway-launch.ps1'))}; . ${quote(at(here,'krm-dashboard-phase.ps1'))}; Get-G106ReconciliationObservation -Root ${quote(c.root)} -DashboardPid ${i.pin.generation.pid} -OriginalParent ${i.gate.executor_claim.pid} -OriginalChild ${i.child.pid} | ConvertTo-Json -Depth 10 -Compress`;
+  const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(code,'utf16le').toString('base64')],{encoding:'utf8',windowsHide:true,env:windowsPowerShellEnv(),timeout:30000,maxBuffer:1024*1024});
+  check(r.status===0&&!r.error,'G106_RECONCILIATION_OBSERVATION:'+String(r.stderr||r.error||'').slice(0,1000));return JSON.parse(r.stdout.trim());
+}
+function checkReconciliationObservation(i,o,runtime){
+  check(o?.actors_ended===true&&o.watchdog_disabled===true&&equal(o.producer_pids,[i.pin.generation.pid])&&equal(o.listener_pids,[i.pin.generation.pid]),'G106_RECONCILIATION_TOPOLOGY');
+  assertDashboardCurrentIdentity(i.wrapper,o.identity,runtime);
+}
+async function reconcileDashboard(c){
+  const {p,a,m}=persisted(c);owned(c,p,a);const i=reconciliationInputs(c,p,a,m),file=at(i.dir,'adoption.json'),replayed=exists(file);
+  const core={schema_version:'g106-dashboard-service-adoption-v1',result:'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE',transaction_id:c.transactionId,
+    owner_task_id:c.owner,lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation,journal_revision:2,lease_released:false,max_new_launches:0,
+    original_evidence:i.refs,original_verifier:i.pin.original_verifier,reconciliation_verifier:c.liveTooling??{test_mode:true},
+    generation:i.pin.generation,original_child_exit:1,original_result_absent:true,historical_drain:i.failure.reauth_old_start_gate};
+  const saved=replayed?read(file):null;
+  if(saved)check(equal(saved.core,core)&&equal(Object.keys(saved).sort(),['core','executor_claim','first_observation','last_observation','verified_at'])&&Number.isFinite(Date.parse(saved.verified_at))&&
+    saved.executor_claim?.transaction_id===c.transactionId&&Number.isSafeInteger(saved.executor_claim.pid)&&typeof saved.executor_claim.token==='string','G106_RECONCILIATION_RECEIPT_CHANGED');
+  const h=await unchanged(c,a);check(h.runtime.dashboard_pid===i.pin.generation.pid&&equal(h.runtime.services?.database,i.gate.runtime_before.services?.database)&&h.runtime.database_pid===i.gate.runtime_before.database_pid,'G106_SERVICE_GENERATION_CHANGED');
+  const first=await observeReconciliation(c,i);checkReconciliationObservation(i,first,h.runtime);
+  if(saved){checkReconciliationObservation(i,saved.first_observation,h.runtime);checkReconciliationObservation(i,saved.last_observation,h.runtime);}
+  const proofFile=at(i.dir,'ownership.json');
+  if(exists(proofFile))check(equal(read(proofFile),i.wrapper),'G106_SERVICE_PROOF_CHANGED');else writeNew(proofFile,i.wrapper);
+  if(!c.testMode)verifyLiveDashboardOwnership(i.ctx,reference(c.root,proofFile),h.runtime);
+  cut(c,'g106-reconciliation-ownership');
+  const finalHealth=await unchanged(c,a);
+  check(equal(finalHealth.runtime.services?.database,i.gate.runtime_before.services?.database)&&finalHealth.runtime.database_pid===i.gate.runtime_before.database_pid,'G106_SERVICE_GENERATION_CHANGED');
+  const last=await observeReconciliation(c,i);checkReconciliationObservation(i,last,finalHealth.runtime);
+  owned(c,p,a);reconciliationInputs(c,p,a,m);
+  const claim=read(at(c.txRoot,'executor.lock.json'));check(claim.pid===process.pid&&equal(claim,c.executorClaim),'G106_RECONCILIATION_PARENT_REQUIRED');
+  if(!saved)writeNew(file,{core,executor_claim:claim,first_observation:first,last_observation:last,verified_at:now()});
+  cut(c,'g106-reconciliation-adoption');
+  return {result:core.result,receipt:reference(c.root,file),journal_revision:2,lease_released:false,replayed};
 }
 function intentRollback(c){return read(at(c.txRoot,'web.intent.json')).run_root+'/rollback-receipt.json';}
 
@@ -919,13 +982,13 @@ async function executeG95Internal(args){
   if(c.action==='post-reboot-preflight'){check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');return reconcileReboot(c);}
   if(c.action==='health'){const {p,a}=persisted(c);owned(c,p,a);const h=await unchanged(c,a);return {result:'HEALTH_PASS',native_identity:h.native,production_touched:false};}
   if(c.action==='acceptance'){const {p,a,m}=persisted(c);owned(c,p,a);if(c.postRebootContinuation)await unchanged(c,a);return {result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(c,a,m),product_promoted:false};}
-  check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile','post-reboot-lifecycle','recover-dashboard'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
+  check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile','post-reboot-lifecycle','recover-dashboard','reconcile-dashboard'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
   if(c.action.startsWith('post-reboot-'))check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
   const release=lockExecutor(c,{reclaimStale:!c.liveTooling?.adoption});
-  if(c.liveTooling?.adoption)c.executorClaim=release.claim;
+  if(c.liveTooling?.adoption||c.action==='reconcile-dashboard')c.executorClaim=release.claim;
   c.executing=true;
   try{if(c.action==='seal'){const {p}=await claim(c);return {result:'SEALED',transaction_id:c.transactionId,lease_id:p.lease.lease_id,fence:p.lease.fencing_generation};}
-    return c.action==='recover-dashboard'?await recoverDashboard(c):c.action==='post-reboot-lifecycle'?await lifecycleReboot(c):c.action==='post-reboot-reconcile'?await reconcileReboot(c):
+    return c.action==='reconcile-dashboard'?await reconcileDashboard(c):c.action==='recover-dashboard'?await recoverDashboard(c):c.action==='post-reboot-lifecycle'?await lifecycleReboot(c):c.action==='post-reboot-reconcile'?await reconcileReboot(c):
       c.action==='finalize'?await finalize(c):c.action==='rollback'?await rollback(c):await apply(c);}finally{release();}
 }
 
