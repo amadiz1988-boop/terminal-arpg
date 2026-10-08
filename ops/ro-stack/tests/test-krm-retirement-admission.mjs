@@ -18,7 +18,7 @@ import {POST_DEBT} from '../post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof} from '../post-debt-eol-proof.mjs';
 import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from '../krm-web-only-admission.mjs';
 import {metadataOnlyIncrement} from '../../../scripts/build-web-runtime-asset-package-v1.2.0.mjs';
-import {verifyReference} from '../krm-executor-contract.mjs';
+import {verifyReference,sameHash} from '../krm-executor-contract.mjs';
 import {verifyKrmCompositeAssetExtension} from '../krm-rollover-admission.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../../',import.meta.url));
@@ -97,7 +97,7 @@ test('V2 inherited preserves safeRelative and the generic media allowlist',()=>{
 function sourceModule(p,names,imports){
   const source=fs.readFileSync(path.join(toolingRoot,p),'utf8');
   const code=source.replace(/^import[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'').replaceAll('import.meta.url',JSON.stringify(pathToFileURL(path.join(toolingRoot,p)).href));
-  return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
+  return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{sameHash,...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
 }
 
 test('accepted same component retirement uses direct finalized baseline without historical recursion',()=>{
@@ -118,6 +118,36 @@ test('accepted same component retirement uses direct finalized baseline without 
   if(edit==='live')present=true;if(edit==='current')m.files.push({path:retired});if(edit==='previous')b.files.push({path:retired});if(edit==='base')corruptBase=true;if(edit==='manifest')m.asset_manifest_sha256='f'.repeat(64);if(edit==='journal')j.revision++;if(edit==='nonterminal')j.status='APPLIED';if(edit==='component')b.release.asset_sha='foreign';
   assert.throws(run,/RETIREMENT_/);present=false;m.files=[];b.files=[];corruptBase=false;m.asset_manifest_sha256=assets.manifest_sha256;j.revision=13;j.status='FINALIZED';b.release.asset_sha='asset';
  }
+});
+
+test('accepted retirement crosses only verified same-component Web overlays',()=>{
+ const retired='public/ro/client/ui/original/login/t_login.jpg',authorization=identity.KRM.rollover.predecessor.web_overlays.flatMap(o=>o.live_amendment?.removed||[]).find(r=>r.path===retired);
+ const row={relative_path:retired,sha256:authorization.predecessor_sha256.toLowerCase()},baseBytes=Buffer.from(JSON.stringify({assets:[row]}));
+ const spec={transaction_id:'CURRENT',terminal:'FINALIZED',journal_revision:13,lease_id:'lease',bundle_sha256:'B'.repeat(64),final_receipt_sha256:'C'.repeat(64),web_overlays:[{transaction_id:'OVERLAY',final_receipt_sha256:'e'.repeat(64)}]};
+ const assets={git_sha:'asset',manifest_sha256:'d'.repeat(64),components:{existing_runtime_release:{manifest_sha256:sha(baseBytes)}}};
+ const c={assets,rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:spec}},m={files:[],asset_manifest_sha256:assets.manifest_sha256,private_asset_base_package_root:'base'};
+ const b={producer_binding:{},release:{asset_sha:'asset'},asset_component:{candidate:{path:'candidate.json',sha256:assets.manifest_sha256}},manifest:{path:'manifest.json'},files:[]};
+ const j={status:'FINALIZED',revision:13,lease:{lease_id:'lease',fencing_generation:26},final_receipt:{path:'final.json',sha256:'c'.repeat(64)}};
+ const receipt={result:'PROMOTED',transaction_id:'CURRENT',bundle_sha256:'b'.repeat(64)};let rejectChain=false,chainFiles=[],calls=0,adopt=false;
+ const innerBundle=structuredClone(b),innerSpec={...spec,transaction_id:'INNER',web_overlays:[]};
+ const innerJournal={...j,final_receipt:{...j.final_receipt,path:'inner-final.json'}};
+ const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources'],{
+  path,spawnSync,fileURLToPath,...baseline,...material,...identity,fs:{existsSync:()=>false,readFileSync:()=>baseBytes},boundedPath:(r,p)=>r+'/'+p,
+  verifyReference:(_root,r)=>{if(r.path.endsWith('bundle.json'))return r.path.includes('/INNER/')?innerBundle:b;if(r.path.endsWith('journal.json'))return r.path.includes('/INNER/')?innerJournal:j;if(r.path==='inner-final.json')return {...receipt,transaction_id:'INNER'};if(r.path==='final.json')return receipt;if(r.path==='candidate.json')return {assets:[]};if(r.path==='manifest.json')return {asset_manifest_sha256:assets.manifest_sha256};throw Error('unexpected historical read');},
+  restoreKrmSealBinding:()=>({contract:{assets,rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:adopt?innerSpec:{transaction_id:'UNREAD_HISTORY'}}}}),
+  webOverlayReferences:(root,id)=>{assert.equal(root,'fixture');assert.equal(id,'OVERLAY');return {transaction_id:id};},
+  verifyWebOverlayChain:args=>{calls++;assert.equal(args.spec,spec);assert.equal(args.base,'CURRENT');assert.equal(args.baseRelease,b.release);assert.equal(args.baseFence,26);assert.equal(args.baseFiles,b.files);assert.equal(args.overlays[0].transaction_id,'OVERLAY');assert.equal(args.load({path:'final.json'}),receipt);if(rejectChain)throw Error('KRM_WEB_OVERLAY_NOT_AUTHORIZED');return {files:chainFiles};}});
+ const run=()=>gate.verifyKrmFinalizedRetirementSources(m,'fixture',c);
+ assert.equal(run()[0].relative_path,retired);assert.equal(calls,1,'overlay validation is mandatory, including case-equivalent receipt hashes');
+ rejectChain=true;assert.throws(run,/KRM_WEB_OVERLAY_NOT_AUTHORIZED/);rejectChain=false;
+ for(const p of [retired,retired.toUpperCase()]){chainFiles=[{path:p}];assert.throws(run,/RETIREMENT_REINTRODUCED/);}chainFiles=[];
+ receipt.bundle_sha256='f'.repeat(64);assert.throws(run,/RETIREMENT_RECEIPT/);receipt.bundle_sha256='b'.repeat(64);
+ j.final_receipt.sha256='f'.repeat(64);assert.throws(run,/RETIREMENT_PREDECESSOR/);j.final_receipt.sha256='c'.repeat(64);
+ b.asset_component.candidate.sha256='f'.repeat(64);assert.equal(run().length,0,'unmatched component never inherits through overlay');b.asset_component.candidate.sha256=assets.manifest_sha256;
+ adopt=true;delete b.asset_component;assert.equal(run()[0].relative_path,retired,'asset-adopting intermediate retains bounded retirement ancestry');
+ chainFiles=[{path:retired}];assert.throws(run,/RETIREMENT_REINTRODUCED/);chainFiles=[];
+ b.release.asset_sha='foreign';assert.throws(run,/RETIREMENT_COMPONENT/);b.release.asset_sha='asset';
+ c.rollover.evidence_closure='CURRENT_BASELINE_V1';assert.equal(run().length,0,'other closure modes retain existing boundary');
 });
 
 test('accepted retirement requires existing explicit path and original hash authorization',()=>{
