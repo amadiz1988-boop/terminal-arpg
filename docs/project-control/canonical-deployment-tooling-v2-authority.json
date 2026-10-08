@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "b3295a7671a02261fbd968f9a24af6731e18388a",
+  "tooling_sha": "ebc7bbbc75fc83c52cd78bd349d582f243713d93",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -580,7 +580,56 @@
       "manifest_digest": "0C12CBEE7FA3703AF4ECCE9BF934CDA1F43ABF1A511B02A92CDF5472FCD5C53C",
       "product_version": "G106_WORLD_TREE_UI_20261008",
       "executor_fingerprint": "6AB3AD64C61DF8CC0612E871D8207B5D81C1C3B0077308F6C5C3DEC312EE753D",
-      "executor_sha": "b3295a7671a02261fbd968f9a24af6731e18388a"
+      "executor_sha": "b3295a7671a02261fbd968f9a24af6731e18388a",
+      "recovery_continuation": {
+        "schema_version": "g106-web-recovery-v1",
+        "status": "ACTIVE",
+        "allowed_actions": [
+          "rollback",
+          "postapply-precheck",
+          "close-failed"
+        ],
+        "producer": {
+          "sha": "b3295a7671a02261fbd968f9a24af6731e18388a",
+          "fingerprint": "6AB3AD64C61DF8CC0612E871D8207B5D81C1C3B0077308F6C5C3DEC312EE753D"
+        },
+        "verifier": {
+          "sha": "ebc7bbbc75fc83c52cd78bd349d582f243713d93",
+          "fingerprint": "8DE4818474DE48D2D7BFDCD0B201DAC2CF7D687334335083D3668F1D128362FC"
+        },
+        "diff_sha256": "41ECF9F15044B252CC8170D3F10B3A76D1BD47332152A4A64348CC61B1566738",
+        "anchors": {
+          "admission": "8411B5EC361EBC2CE966ABC9EAC687C2BEB591EAED3701ED037EF1076F830BE0",
+          "manifest": "017B6BE62DE0AE5A47F2CEA4B3672ADC63D03411A4DAB7697945FF6F9FF875FA",
+          "appliedJournal": "C925B94B88AFB4121363E51995ABCFB753192C5C4AD81F833A73B8B8BEAF2248",
+          "state": "602458D4EE01EBAA21FD6195C566CD19597DAAAA7AF52A0BBEDA703F954B4C54",
+          "applyReceipt": "96CF94D6F7B25FB8F3A568609BEEC54B9F786C06E3F3966EA97C33AE00F5DA24"
+        },
+        "tuple": {
+          "transaction_id": "G106_WORLD_TREE_UI_20261008",
+          "owner_task_id": "WORLD_TREE_INSTANT_SWITCH_20261008",
+          "lease_id": "5311e753-6c60-47c5-a9e4-b722398701e4",
+          "fencing_generation": 27
+        },
+        "failure_evidence": [
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/canonical-basic-disabled-report.txt",
+            "sha256": "D17B7EEF6B244105247E369C6E7153913270291E45FF152943CABBD28D1C6F9E"
+          },
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/canonical-basic-disabled.txt",
+            "sha256": "6909289754FCE93DBD7CED52C7F28F38E384F7CECF823A13920149C248B54AA6"
+          },
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/canonical-basic-disabled.jpg",
+            "sha256": "5FB2F20C77F39FD332D8365A46A3FA3ACD7585B41F0A0F3BA5D625914A81F2AF"
+          },
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/live-acceptance-blocked-report.txt",
+            "sha256": "5E97D18B57CA657968B0F0C853FD01ED663BBA77932E4BEC2302D3D9AFFF954A"
+          }
+        ]
+      }
     }
   },
   "workline": "G8L-96",
@@ -668,7 +717,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "55913132543A2AD98439CE1372153CD9747A235684F6CB11D4DF78AC8E523823",
+  "executor_fingerprint": "8DE4818474DE48D2D7BFDCD0B201DAC2CF7D687334335083D3668F1D128362FC",
   "updated_at": "2026-10-06T00:33:22.583Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
