@@ -16,6 +16,16 @@
   ],
   "tools": [
     {
+      "id": "hunt-r2-b1-total-source-repro",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a1166b-d3f9-7210-af5d-893ef57d6ba1/hunt-r2-readiness-20261009/b1-total-repro.cpp",
+      "layers": ["RATHENA_AUTHORITY"],
+      "covers": ["exact c17 combined healing stock source-component mismatch"],
+      "command": "cmd /c build-b1-repro.cmd in hunt-r2-readiness-20261009",
+      "limits": "Candidate evidence only. Includes exact c17 header and invokes actual helper. No full Native build, Production mutation or live gameplay claim. Original Native owner handles the fix.",
+      "gapIds": ["GAP-HUNT-R2-B1-TOTAL-SOURCE"]
+    },
+    {
       "id": "card-synthesis-contract-source-v1",
       "status": "READY",
       "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs",
@@ -191,6 +201,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-HUNT-R2-B1-TOTAL-SOURCE",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Reproduce omitted healing stock when no purchase target exists",
+      "requiredTool": "Minimal source-component probe using exact deployed Native helper and actual Web default policy",
+      "closedBy": ["hunt-r2-b1-total-source-repro"],
+      "resolutionScope": "DIAGNOSTIC_ONLY; gameplay defect OPEN with original Native owner"
+    },
     {
       "id": "GAP-G108-CARD-HELPER-CONTRACT",
       "status": "CLOSED",
