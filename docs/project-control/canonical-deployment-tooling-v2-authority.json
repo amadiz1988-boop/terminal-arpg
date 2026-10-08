@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "ebc7bbbc75fc83c52cd78bd349d582f243713d93",
+  "tooling_sha": "5db3e74edd7fafafcd742bf6b4fc8541c7fc0747",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -587,17 +587,18 @@
         "allowed_actions": [
           "rollback",
           "postapply-precheck",
-          "close-failed"
+          "close-failed",
+          "recover-dashboard"
         ],
         "producer": {
           "sha": "b3295a7671a02261fbd968f9a24af6731e18388a",
           "fingerprint": "6AB3AD64C61DF8CC0612E871D8207B5D81C1C3B0077308F6C5C3DEC312EE753D"
         },
         "verifier": {
-          "sha": "ebc7bbbc75fc83c52cd78bd349d582f243713d93",
-          "fingerprint": "8DE4818474DE48D2D7BFDCD0B201DAC2CF7D687334335083D3668F1D128362FC"
+          "sha": "5db3e74edd7fafafcd742bf6b4fc8541c7fc0747",
+          "fingerprint": "619219327848316583336AA659F1F955F85A42B3270C57C631D9750FA836299B"
         },
-        "diff_sha256": "41ECF9F15044B252CC8170D3F10B3A76D1BD47332152A4A64348CC61B1566738",
+        "diff_sha256": "3BB2E6C95F5A2A9975E8D584796ED36188FD963D220EBC4D3648BF524E37E324",
         "anchors": {
           "admission": "8411B5EC361EBC2CE966ABC9EAC687C2BEB591EAED3701ED037EF1076F830BE0",
           "manifest": "017B6BE62DE0AE5A47F2CEA4B3672ADC63D03411A4DAB7697945FF6F9FF875FA",
@@ -628,7 +629,17 @@
             "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/live-acceptance-blocked-report.txt",
             "sha256": "5E97D18B57CA657968B0F0C853FD01ED663BBA77932E4BEC2302D3D9AFFF954A"
           }
-        ]
+        ],
+        "service_continuation": {
+          "directory": "recovery/g106-dashboard-service-1",
+          "failure": ".local/ro-stack/dashboard/deploy-receipts/manifest-b426f764734e4c6eaef3616a9d8aa926/failure-21587c3088ae43089607966716be4e33.json",
+          "failureSha256": "A5C28E4448CB7C8C4A68DC1E7E57D57C2F793028015E217290F6E7F6AF3A379F",
+          "attemptSha256": "C90EFA8833869F02CD82F0071BD76F69F7C04C95177F7A297C9B30A5B4368ADD",
+          "dispatchSha256": "9BC045395FC83B199453E156FA0D00F12656270151D4794DB4C1A904AA5FE016",
+          "minDrainMs": 600000,
+          "maxAttempts": 1,
+          "watchdog": "DISABLED_BY_PC_DECISION"
+        }
       }
     }
   },
@@ -717,7 +728,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "8DE4818474DE48D2D7BFDCD0B201DAC2CF7D687334335083D3668F1D128362FC",
+  "executor_fingerprint": "619219327848316583336AA659F1F955F85A42B3270C57C631D9750FA836299B",
   "updated_at": "2026-10-06T00:33:22.583Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
