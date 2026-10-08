@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "5db3e74edd7fafafcd742bf6b4fc8541c7fc0747",
+  "tooling_sha": "ecc1ed13086de3687f2cfdaa88b04ae23e6d3038",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -595,10 +595,10 @@
           "fingerprint": "6AB3AD64C61DF8CC0612E871D8207B5D81C1C3B0077308F6C5C3DEC312EE753D"
         },
         "verifier": {
-          "sha": "5db3e74edd7fafafcd742bf6b4fc8541c7fc0747",
-          "fingerprint": "619219327848316583336AA659F1F955F85A42B3270C57C631D9750FA836299B"
+          "sha": "ecc1ed13086de3687f2cfdaa88b04ae23e6d3038",
+          "fingerprint": "D721E0D349625F967BCD7E578576A18E8862341A5F2EE94A47227BF9D4A3C1B3"
         },
-        "diff_sha256": "3BB2E6C95F5A2A9975E8D584796ED36188FD963D220EBC4D3648BF524E37E324",
+        "diff_sha256": "B944900A8655500E5421672E0EABC2AD64BAF82EE9A91BF67DF456177C0169D5",
         "anchors": {
           "admission": "8411B5EC361EBC2CE966ABC9EAC687C2BEB591EAED3701ED037EF1076F830BE0",
           "manifest": "017B6BE62DE0AE5A47F2CEA4B3672ADC63D03411A4DAB7697945FF6F9FF875FA",
@@ -631,7 +631,13 @@
           }
         ],
         "service_continuation": {
-          "directory": "recovery/g106-dashboard-service-1",
+          "directory": "recovery/g106-dashboard-service-2",
+          "previous": {
+            "directory": "recovery/g106-dashboard-service-1",
+            "admissionSha256": "76AF59FC75824F1D7296DA4812A27A8BB1BF69B0BCAF534CCF0EA9470444FC44",
+            "executorPid": 12012,
+            "executorToken": "817709d8-2bb0-4081-9f41-38de7beda3c7"
+          },
           "failure": ".local/ro-stack/dashboard/deploy-receipts/manifest-b426f764734e4c6eaef3616a9d8aa926/failure-21587c3088ae43089607966716be4e33.json",
           "failureSha256": "A5C28E4448CB7C8C4A68DC1E7E57D57C2F793028015E217290F6E7F6AF3A379F",
           "attemptSha256": "C90EFA8833869F02CD82F0071BD76F69F7C04C95177F7A297C9B30A5B4368ADD",
@@ -728,7 +734,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "619219327848316583336AA659F1F955F85A42B3270C57C631D9750FA836299B",
+  "executor_fingerprint": "D721E0D349625F967BCD7E578576A18E8862341A5F2EE94A47227BF9D4A3C1B3",
   "updated_at": "2026-10-06T00:33:22.583Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
