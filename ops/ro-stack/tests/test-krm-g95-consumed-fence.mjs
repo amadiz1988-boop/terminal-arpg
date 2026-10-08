@@ -68,7 +68,14 @@ test('S15 product fence remains 12 while verified failed S16 consumes fence 13',
   assert.doesNotThrow(f.verify);assert.equal(hash(at(f.root,STATE)),before);
   assert.equal(f.chain.last.fence,12);assert.equal(read(at(f.root,STATE)).fencing_generation,13);
 });
+test('composite without failed marker retains product fence and requires isolated test root',async t=>{
+  const f=await ready(t),state=read(at(f.root,STATE));delete state.last_failed_transaction_closure;state.fencing_generation=f.chain.last.fence;
+  const options={chain:f.chain,baseRelease:{native_sha:state.current_native_git_sha,asset_sha:state.current_asset_git_sha},scan:false,closureOptions:{testMode:true}};
+  assert.deepEqual(assertCompositeState(f.root,state,options),{product_fence:12,current_fence:12,next_fence:13,failed_closure:null});
+  assert.throws(()=>assertCompositeState(path.dirname(f.root),state,options),/KRM_TEST_TEMP_ROOT_REQUIRED/);
+});
 const rejected={
+  'missing terminal receipt':f=>fs.unlinkSync(at(f.tx,'failed-closure/terminal.json')),
   'failed closure receipt hash':f=>fs.appendFileSync(at(f.tx,'failed-closure/receipt.json'),' '),
   'terminal receipt hash':f=>fs.appendFileSync(at(f.tx,'failed-closure/terminal.json'),' '),
   'original failure hash':f=>fs.appendFileSync(at(f.tx,f.pins.failures[0][0]),' '),

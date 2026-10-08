@@ -408,7 +408,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     const effectiveOld=effective.files;
     if(sealedOverlays.length) {
       const {chain}=effective;
-      assertCompositeState(null,state,{chain,baseRelease:old.release,scan:false});
+      assertCompositeState(root,state,{chain,baseRelease:old.release,scan:false,closureOptions:{testMode}});
     }
     const retired=krmRetirementRows(m,effectiveOld);
     check(equal(b.removed_files||[],retired)&&(!retired.length||binding&&equal(m.release_data,binding.release)),'KRM_REMOVAL_SEAL_UNBOUND');
