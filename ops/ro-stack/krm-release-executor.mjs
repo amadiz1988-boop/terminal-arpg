@@ -21,6 +21,7 @@ import { rolloverBegin,applyRolloverConfig } from './krm-rollover.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,assertRecoveryVacant,assertRecoveryLive,assertGenerationCurrent } from './krm-runtime-recovery.mjs';
 
 import {executeKrmAbort,precheckKrmAbort,abortNativeGate,reconcileKrmAbort,precheckKrmAbortReconcile} from './krm-abort.mjs';
+import {precheckHuntAbortClosure,closeHuntAbort} from './krm-hunt-abort-closure.mjs';
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,WEB_RECOVERY_DIR,inspectWebRecoveryHistory} from './krm-web-recovery.mjs';
 import {verifyStartOwnership,verifyLiveDashboardOwnership,verifyDashboardCallerProof} from './krm-launch-ownership.mjs';
 import {isSuccessor10Recovery,nativeNotStarted} from './krm-successor10-recovery.mjs';
@@ -1038,9 +1039,13 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     const opened=verifyBundle(bf,bh,root,testMode);KRM=opened.contract||historicalKrm;
     assertBundleRelease(v2ReleaseData,opened.bundle,bh,opened.manifest,opened.bundleRoot,opened.binding);
     const st=read(at(root,STATE));
-    check(st.fencing_generation===v2ReleaseData.predecessor.transaction.fence||
+    check(['postapply-precheck','close-failed'].includes(action)||st.fencing_generation===v2ReleaseData.predecessor.transaction.fence||
       st.pending_krm_transaction===transactionId&&st.fencing_generation===v2ReleaseData.predecessor.transaction.fence+1||
       st.current_deploy_id===transactionId&&st.fencing_generation===v2ReleaseData.predecessor.transaction.fence+1,'V2_DURABLE_FENCE_CHANGED');
+  }
+  if(v2ReleaseData&&['postapply-precheck','close-failed'].includes(action)){
+    const args={root,transactionId,owner,testMode,adapterFactory,afterDurable,proofFile,proofSha256,execute:true};
+    return action==='postapply-precheck'?precheckHuntAbortClosure(args):closeHuntAbort(args,{lock});
   }
   if(action==='close-failed')return closeS16FailedTransaction({root,transactionId,owner,testMode,
     proofFile,proofSha256,pins:closurePins,readonlyAdapter:closureAdapter,afterDurable},{lock});
@@ -1566,8 +1571,7 @@ async function main(validationProfile) {
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
-    if(['postapply-precheck','close-failed'].includes(action)){
-      check(releaseData.kind==='WEB_ONLY','POST_WEB_ONLY_REQUIRED');
+    if(releaseData.kind==='WEB_ONLY'&&['postapply-precheck','close-failed'].includes(action)){
       const {precheckPostapplyClosure,closePostapply}=await import('./krm-g95-postapply-closure.mjs');
       const input={...common,action,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};
       return action==='postapply-precheck'?precheckPostapplyClosure(input):closePostapply(input,{lock:lockExecutor});
@@ -1586,7 +1590,7 @@ async function main(validationProfile) {
       return {eligible:true,result:action==='seal'?'SEALED_BUNDLE_VERIFIED':'V2_ADMITTED_BUNDLE_VERIFIED',
         ...releaseReceiptIdentity(releaseData),production_touched:false,lease_acquired:false};
     }
-    check(args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
+    check(action==='postapply-precheck'||args.execute==='true','KRM_EXPLICIT_EXECUTE_REQUIRED');
     const tx=transactionPath(assertRoot(common.root,false),common.transactionId);
     const mapped=action==='apply'&&!exists(at(tx,'journal.json'))?'rollover':action;
     return executeKrm({...common,action:mapped,bundleFile:args.bundle,bundleSha256:args['bundle-sha256'],

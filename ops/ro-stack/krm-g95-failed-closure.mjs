@@ -15,6 +15,7 @@ import {verifyAbortSqlState} from './krm-abort.mjs';
 import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import {POST_SCHEMA,POST_PINS,postapplyPins,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
+import {HUNT_ABORT_CLOSURE,verifyHuntAbortTerminal,verifyHuntAbortData,huntAbortPacketPaths} from './krm-hunt-abort-closure.mjs';
 import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY} from './krm-v2-authority.mjs';
 
 export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
@@ -238,6 +239,18 @@ function chain(r,previous,originalState){
   return {...r,consumed_fence_count:2};
 }
 export function verifyFailedClosureTerminal(root,tx,j,options={}){
+  if(j.native_abort_closure_schema===HUNT_ABORT_CLOSURE){
+    const r=verifyHuntAbortTerminal(root,tx,j),t=r.proof.control_predecessor;
+    if(t.status==='FAILED_CLOSED'){
+      const previous=transactionPath(root,t.transaction_id),pj=read(at(previous,'journal.json')),
+        pr=verifyFailedClosureTerminal(root,previous,pj,options);
+      check(pj.revision===t.revision&&sameHash(pj.terminal_receipt.sha256,t.receipt_sha256)&&
+        pr.product_predecessor===r.product_predecessor&&pr.fencing_generation===t.fence&&
+        r.consumed_fence_count===(pr.consumed_fence_count??1)+1,'HUNT_CLOSE_CONTROL_CHAIN');
+    }else check(t.status==='FINALIZED'&&t.transaction_id===r.product_predecessor&&r.consumed_fence_count===1&&
+      sameHash(t.receipt_sha256,r.proof.product_receipt_sha256),'HUNT_CLOSE_CONTROL_CHAIN');
+    return r;
+  }
   if(j.schema_version==='krm-release-data-v2'){
     const r=verifyPostapplyTerminal(root,tx,j,options.testMode?{testMode:true,pins:postapplyPins(j.transaction_id,options)}:{});
     if(['krm-g106-postapply-closure-v1','krm-g114-postapply-closure-v1'].includes(r.schema_version))return {...r,consumed_fence_count:1};
@@ -255,6 +268,8 @@ export function verifyFailedClosureTerminal(root,tx,j,options={}){
 }
 export function failedClosurePacket(root,id,options={}){
   const tx=transactionPath(root,id),j=read(at(tx,'journal.json'));
+  if(j.native_abort_closure_schema===HUNT_ABORT_CLOSURE){const r=verifyFailedClosureTerminal(root,tx,j,options);
+    return [...new Set(huntAbortPacketPaths(tx,root,r))].map(p=>reference(root,at(root,p)));}
   if(j.schema_version==='krm-release-data-v2'){
     const r=verifyFailedClosureTerminal(root,tx,j,options);
     const rows=['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
@@ -270,6 +285,22 @@ export function failedClosurePacket(root,id,options={}){
   return [...rows,...s16FailedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
 }
 export function verifyFailedClosurePacket(packet,load,options={}){
+  const native=packet.filter(r=>/\/journal\.json$/.test(r.original_path??r.path)).map(r=>({ref:r,j:load(r)}))
+    .filter(r=>r.j.native_abort_closure_schema===HUNT_ABORT_CLOSURE).sort((a,b)=>b.j.lease.fencing_generation-a.j.lease.fencing_generation)[0];
+  if(native){
+    const map=new Map(packet.map(r=>[r.original_path??r.path,r]));check(map.size===packet.length,'HUNT_CLOSE_PACKET_COLLISION');
+    const get=p=>{const r=map.get(p);check(r,'HUNT_CLOSE_PACKET_MISSING');return r;};
+    const root=path.resolve('.'),tx=transactionPath(root,native.j.transaction_id),r=verifyHuntAbortData(root,tx,native.j,p=>load(get(p)),p=>get(p).sha256),t=r.proof.control_predecessor;
+    check(equal([...map.keys()].sort(),[...new Set(huntAbortPacketPaths(tx,root,r))].sort()),'HUNT_CLOSE_PACKET_SCOPE');
+    if(t.status==='FAILED_CLOSED'){
+      const previous=r.proof.previous_control_history.map(ref=>{const r=get(ref.path);check(sameHash(r.sha256,ref.sha256),'HUNT_CLOSE_CONTROL_HASH');return r;});
+      const pr=verifyFailedClosurePacket(previous,load,options),pj=load(get('.local/ro-stack/krm-transactions/'+t.transaction_id+'/journal.json'));
+      check(pj.revision===t.revision&&sameHash(pj.terminal_receipt.sha256,t.receipt_sha256)&&pr.fencing_generation===t.fence&&
+        pr.product_predecessor===r.product_predecessor&&r.consumed_fence_count===(pr.consumed_fence_count??1)+1,'HUNT_CLOSE_CONTROL_CHAIN');
+    }else check(t.status==='FINALIZED'&&t.transaction_id===r.product_predecessor&&r.consumed_fence_count===1&&
+      sameHash(t.receipt_sha256,r.proof.product_receipt_sha256),'HUNT_CLOSE_CONTROL_CHAIN');
+    return r;
+  }
   const huntPins=postapplyPins(HUNT_RECOVERY.transaction,options),huntPrefix='.local/ro-stack/krm-transactions/'+huntPins.transaction+'/';
   if(packet.some(r=>(r.original_path??r.path)===huntPrefix+'journal.json')){
     const map=new Map(packet.map(r=>[r.original_path??r.path,r]));check(map.size===packet.length,'POST_PACKET_COLLISION');
@@ -323,8 +354,10 @@ export function verifyFailedClosurePacket(packet,load,options={}){
 export function consumedFailureCount(packet){
   if(!packet.length)return 0;
   const paths=new Set(packet.map(r=>r.original_path??r.path));
+  const nativeCount=[...paths].filter(p=>p.endsWith('/failed-closure/native-abort-receipt.json')).length;
   const g114='.local/ro-stack/krm-transactions/'+G114_RECOVERY.transaction+'/';
-  if(paths.has(g114+'journal.json')&&paths.has(g114+'failed-closure/terminal.json'))return 1;
+  if(paths.has(g114+'journal.json')&&paths.has(g114+'failed-closure/terminal.json'))return nativeCount+1;
+  if(nativeCount)return nativeCount;
   const recovery='.local/ro-stack/krm-transactions/'+G106_RECOVERY.transaction+'/';
   const hunt='.local/ro-stack/krm-transactions/'+HUNT_RECOVERY.transaction+'/';
   if(paths.has(hunt+'journal.json')&&paths.has(hunt+'failed-closure/terminal.json')&&paths.has(recovery+'journal.json')&&paths.has(recovery+'failed-closure/terminal.json'))return 2;

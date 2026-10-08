@@ -178,6 +178,27 @@
       "gapIds": ["GAP-G124-HUNT-CONFIG-HUB"]
     },
     {
+      "id": "hunt-native-abort-closure",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-hunt-abort-closure.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["HUNT Native APPLY successful abort only; latest accepted product retained", "Exact nine-step metadata CAS with interrupted-prefix resume and closed terminal/packet verification", "Foreign payload and proof rejection; closure never repeats Native or Web lifecycle"],
+      "command": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "limits": "Actual PS1 file operations with isolated Native/SQL runtime facts. Live final candidate, rejected or incomplete abort recovery and Browser acceptance are not proven.",
+      "gapIds": ["GAP-G124-NATIVE-ABORT-CLOSURE"]
+    },
+    {
+      "id": "hunt-b1-build-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-scoped-native-build.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Corrected B1 runtime-only map build imports actual accepted c17 baseline char/login and five configs", "Distinct baseline and direct parent with two exact tested patches, seven extracted functions, five test inputs, build log and artifact hashes", "Separates accepted 8 effect-source and 40 oracle-selector checks from unexecuted historical suites"],
+      "command": "node --test ops/ro-stack/tests/test-krm-hunt-b1-build.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-hunt-b1-build.mjs",
+      "limits": "Metadata and identity checks only. Corrected813a actual importer and rejection cases verified; old1e40 candidate rejected. Final release still requires exact producer/source authority binding. No rebuild or live mutation."
+    },
+    {
       "id": "g106-dashboard-service-recovery",
       "status": "READY",
       "path": "ops/ro-stack/krm-web-only-executor.mjs",
@@ -207,6 +228,16 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G124-NATIVE-ABORT-CLOSURE",
+      "status": "CLOSED",
+      "owner": "G8L-124",
+      "capability": "Close a successful HUNT Native APPLY abort with retained latest product, controlled restart evidence and resumable metadata CAS",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "hunt-native-abort-closure",
+      "closedBy": ["hunt-native-abort-closure"],
+      "note": "Source and isolated successful-abort closure only; complete release and live proof remain HUNT-owned."
+    },
     {
       "id": "GAP-G124-HUNT-CONFIG-HUB",
       "status": "CLOSED",

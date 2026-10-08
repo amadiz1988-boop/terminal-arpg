@@ -95,7 +95,8 @@ function inspectCurrentAbort(args) {
   const restoreNative=classify(b.native,rollback.native_preimages),restoreConfig=classify(b.config,rollback.config_preimages);
   const restorePayload=classify([...b.files.filter(r=>!b.config.some(c=>c.path===r.path)),...(b.removed_files||[])],rollback.web_preimages);
   const c={root,txRoot,bundleRoot,transactionId,testMode,currentV2:true,contract,bundle:b,bundleHash:j.bundle_sha256,
-    lease,pending,state,journal:j,journalRef,product:{release:predecessor.release,sql:b.sql,native:restoreNative,config:restoreConfig,files:restorePayload},
+    lease,pending,state,journal:j,journalRef,productIdentity:d.predecessor.product,
+    product:{release:{web_sha:state.current_web_git_sha,native_sha:d.predecessor.product.native_sha,asset_sha:d.predecessor.product.asset_sha},sql:b.sql,native:restoreNative,config:restoreConfig,files:restorePayload},
     predecessor,restoreNative,restoreConfig,restorePayload,preserved_history:preserved};
   for(const [stage,ref]of Object.entries(j.stages)){check(ref.path===path.relative(root,at(txRoot,'stages/'+stage+'.json')).replaceAll('\\','/')&&
     [...b.sql.map((_,i)=>'sql-'+i),'config','native','assets','web'].includes(stage),'KRM_ABORT_STAGE_SET');const row=verifyReference(root,ref);bound(c,row);
@@ -527,7 +528,7 @@ export async function executeKrmAbort(args,{lock,restorePayload}) {
       health:after,readiness:{attempts:ready.attempts,max_attempts:ready.max_attempts},completed_at:completed});
     const receipt=reference(c.root,done);assertOwned(c);
     atomic(at(c.txRoot,'journal.json'),{...c.journal,status:'ABORTED',revision:c.journal.revision+1,abort_receipt:receipt,updated_at:completed});
-    atomic(at(c.root,STATE),{...c.state,drift_reason:'KRM_ABORTED_SUCCESSOR_RESTORED',abort_receipt:receipt,product_predecessor:c.predecessor.transaction_id});
+    atomic(at(c.root,STATE),{...c.state,drift_reason:'KRM_ABORTED_SUCCESSOR_RESTORED',abort_receipt:receipt,product_predecessor:c.productIdentity?.deploy_id??c.predecessor.transaction_id});
     return {result:'ABORTED',receipt,product_state:'RESTORED_TO_PREDECESSOR',lease_status:'ACTIVE',fencing_generation:c.lease.fencing_generation};
   } catch(error) {
     if(began)writeNew(at(c.txRoot,'abort/failure.json'),{...bindings(c),error:error.message,result:'STOP_RECOVER',second_attempt:false,at:now()});

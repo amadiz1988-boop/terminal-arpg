@@ -473,6 +473,7 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
   }
   try{await executeKrm({...f.opts,action:'apply'});await executeKrm({...f.opts,action:'finalize',...f.acceptance()});}finally{KRM.assets=savedAssets;}
   const oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId),oldBundle=read(at(oldTx,'bundle/bundle.json')),oldJournal=read(at(oldTx,'journal.json')),state=read(at(f.root,STATE));
+  if(huntConfig){state.last_deploy_receipt_sha256=hash(at(f.root,state.last_deploy_receipt));write(f.root,STATE,state);}
   const candidate=path.join(f.base,'candidate'),native=path.join(f.base,'source-native'),output=path.join(f.base,'sealed-current');fs.mkdirSync(candidate);fs.mkdirSync(native);
   const configPaths=['conf/persistent_agent_commands.json','conf/card_synthesis_pools.json','conf/world_tree_job_change.json'];
   const knownPreimages=configPaths.slice(1).map((p,i)=>{const target='.local/ro-stack/rathena/'+p;if(i===0&&!g108Recovery)write(f.root,target,'owned old config');return {path:target,sha256:i===0&&!g108Recovery?hash(at(f.root,target)):null,action:i===0&&!g108Recovery?'RESTORE_PREIMAGE':'REMOVE_CREATED_PATH'};});
@@ -691,11 +692,11 @@ test('current reverse group 1: true V2 abort and PS1 Restore-All restore six Nat
   assert.equal(read(at(f.root,STATE)).production_drift,'OPEN');assert.equal(read(at(f.root,KRM_LEASE)).status,'ACTIVE');
   assert.equal(fs.existsSync(at(f.tx,'final-receipt.json')),false);assert.equal(f.runtime.openkore_runtime_count,0);
 });
-test('HUNT recovery restores absent flag before controlled Dashboard restart even with unchanged Web',async t=>{
+test('HUNT recovery restores absent flag then Native closure validates and resumes every metadata cut',async t=>{
   const {executeKrm}=await import('../krm-release-executor.mjs');
   const {inspectAbortState}=await import('../krm-abort.mjs');
-  const f=await reverseFixture(t,{huntConfig:true,unchangedWeb:true}),c=inspectAbortState(f.abort);
-  assert.ok(c.restorePayload.every(r=>r.current_sha256===r.sha256));
+  const f=await reverseFixture(t,{huntConfig:true,unchangedWeb:false}),c=inspectAbortState(f.abort);
+  assert.ok(c.restorePayload.some(r=>r.current_sha256!==r.sha256));
   assert.match(fs.readFileSync(at(f.root,'ops/ro-stack/stack.config.psd1'),'utf8'),/WebHuntSafetyEnabled = \$true/);
   const result=await executeKrm(f.abort);
   assert.equal(result.result,'ABORTED');assert.deepEqual(f.lifecycle,['stop','start']);
@@ -704,6 +705,30 @@ test('HUNT recovery restores absent flag before controlled Dashboard restart eve
   assert.equal(receipt.result,'RESTORED');assert.notEqual(receipt.runtime_before.DashboardPid,receipt.runtime_after.DashboardPid);
   for(const r of [...c.restoreNative,...c.restoreConfig,...c.restorePayload])
     assert.equal(fs.existsSync(at(f.root,r.path))?hash(at(f.root,r.path)):null,r.sha256);
+  const {precheckHuntAbortClosure,closeHuntAbort}=await import('../krm-hunt-abort-closure.mjs');
+  const {lockExecutor}=await import('../krm-release-executor.mjs');
+  const {KRM_LEASE,KRM_PENDING}=await import('../krm-successor-contract.mjs');
+  const {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount}=await import('../krm-g95-failed-closure.mjs');
+  const args={...f.abort,action:'close-failed',execute:true},proof=await executeKrm({...args,action:'postapply-precheck'});
+  const proofFile=f.write(f.base,'closure-approved.json',proof);Object.assign(args,{proofFile,proofSha256:hash(proofFile)});
+  const files=[at(f.tx,'journal.json'),at(f.root,STATE),at(f.root,KRM_LEASE),at(f.root,KRM_PENDING)],saved=files.map(p=>[p,fs.readFileSync(p)]);
+  const closure=at(f.tx,'failed-closure'),config=at(f.root,'ops/ro-stack/stack.config.psd1'),originalConfig=fs.readFileSync(config);
+  fs.appendFileSync(config,'foreign');try{await assert.rejects(precheckHuntAbortClosure(args),/FILE_STATE/);}finally{fs.writeFileSync(config,originalConfig);}
+  await assert.rejects(closeHuntAbort({...args,proofSha256:'0'.repeat(64)},{lock:lockExecutor}),/APPROVED_PROOF/);
+  assert.equal(fs.existsSync(closure),false);
+  for(const cut of ['intent','receipt','terminal','journal','state','pending','release-intent','lease','lease-released']){
+    for(const [p,b]of saved)fs.writeFileSync(p,b);
+    if(fs.existsSync(closure)){assert.equal(path.dirname(closure),f.tx);fs.rmSync(closure,{recursive:true});}
+    await assert.rejects(closeHuntAbort({...args,afterDurable:async k=>{if(k===cut)throw Error('CUT_'+cut);}},{lock:lockExecutor}),new RegExp('CUT_'+cut));
+    const result=await executeKrm(args);assert.equal(result.result,'FAILED_CLOSED');
+    assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);
+    const journal=read(at(f.tx,'journal.json')),receipt=verifyFailedClosureTerminal(f.root,f.tx,journal,{testMode:true});
+    assert.equal(receipt.product_predecessor,f.release.predecessor.product.deploy_id);
+    assert.equal(read(at(f.root,STATE)).current_deploy_id,f.release.predecessor.product.deploy_id);
+    const packet=failedClosurePacket(f.root,f.release.release_id,{testMode:true});
+    assert.equal(verifyFailedClosurePacket(packet,r=>read(at(f.root,r.path)),{testMode:true}).transaction_id,f.release.release_id);
+    assert.equal(consumedFailureCount(packet),1);assert.deepEqual(f.lifecycle,['stop','start']);
+  }
 });
 
 test('current reverse group 2: real identity validators reject admission owner fence foreign backup UNKNOWN before mutation',async t=>{

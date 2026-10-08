@@ -12,6 +12,21 @@ export const SCOPED_CONFIG=['conf/persistent_agent_commands.json','conf/card_syn
 // G105 derived mob data is retained byte-for-byte; only the PA runtime and the
 // command contract change.
 export const HUNT_PROFILE='HUNT_SAFETY_SCOPED_BUILD_V1';
+export const HUNT_B1_PROFILE='HUNT_B1_SCOPED_BUILD_V1';
+export const HUNT_B1_PINS=Object.freeze({source:'813a2ca6dc7447b0b3423bc927f0c1f326f89c78',parent:'c17e0af97d5818b06ebc8dfc63c14da68aab7fba',
+  intermediate:'1e40b4d4a92576d6e5b77504a124c2645f669341',
+  baseline:'3fa411dba68c9ff43fb1adcb5384ca4564b0e32299bb3193a6160c46ab2f0649',
+  build:'f3861f90a33f0121cae90423e02e767b27b57d5c9383d635f25850f43fe61953',
+  provenance:'2d644789494c7c891f6a14e3aa2d46af84673f3e695b3e7d9e9688f51b1c857a',
+  test_provenance:'25750e47a3780b1412381de399fb50e3a12e9e9545660967e602d7889ca9948b',
+  patch:'3515b3a562e2cc6878d68ecad0c269f3e2b7a00953e712b6aa5ddcba3415f66d',
+  correction_patch:'f67f442129c1c82bb93845ce2f5963ca4605fba4cc9e848d4e7207c2e3cc3e61',
+  correction_provenance:'7fdb00cedaf430235b45856a26e32db5cf76f7f525d144d03afcc4168f397478',
+  test_result:'d122dfa7c88eb659d976070c74d79338454f5810b2fe0f2048c517b54b48be31',
+  test_log:'9b475fa44cf80b3305d56f9d2b0701f7f555692d63f038aad6cf94fd74557d63'});
+const B1_EVIDENCE=['baseline','build','provenance','test_provenance','patch','correction_patch','correction_provenance','test_result','test_log'];
+const B1_PATHS=['src/map/persistent_agent.cpp','src/map/persistent_agent_hunt_safety.hpp',
+  'tools/pa-hunt-safety/test-total-oracle.py','tools/pa-hunt-safety/test_hunt_safety.cpp'];
 export const HUNT_RUNTIME=['src/map/persistent_agent.cpp','src/map/persistent_agent_hunt_safety.hpp'];
 export const HUNT_CHANGED_CONFIG=['conf/persistent_agent_commands.json'];
 export const HUNT_SUITES=['HUNT_SAFETY','PA_COMMAND_CONTRACT','FARM_ENGAGEMENT','M1_SUPPLY_ALIGNMENT'];
@@ -30,7 +45,7 @@ export const REFINE_DATA_PINS=Object.freeze({
 });
 const REFINE_EVIDENCE=['baseline','manifest','previous_manifest','audit'];
 const REFINE_COUNTS={1010:18,1011:29,6223:41,6224:41};
-export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE,REFINE_DATA_PROFILE];
+export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE];
 export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
 const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -159,6 +174,17 @@ function huntProfile(c){
   return p;
 }
 export function scopedProfile(c){
+  if(c?.native_build?.profile===HUNT_B1_PROFILE){const p=c.native_build;
+    need(p.schema_version===1&&/^[a-f0-9]{40}$/.test(p.source_sha||'')&&p.source_sha!==p.baseline_sha&&p.source_sha!==HUNT_B1_PINS.intermediate&&p.baseline_sha===HUNT_B1_PINS.parent&&
+      /^[a-f0-9]{40}$/.test(p.parent_sha||'')&&p.parent_sha!==p.baseline_sha&&p.parent_sha!==p.source_sha&&
+      p.source_sha===c.native.accepted_source_sha&&p.release_ref===c.native.release_ref&&
+      c.rollover?.predecessor?.release?.native_sha===p.baseline_sha&&c.rollover.native_mode==='APPLY'&&
+      eq(p.config_paths,SCOPED_CONFIG)&&eq(p.changed_runtime_paths,HUNT_RUNTIME)&&eq(p.changed_config_paths,[])&&
+      p.compiled_sha===undefined&&p.converter_sha===undefined,'B1_PROFILE');
+    need(p.evidence&&eq(Object.keys(p.evidence).sort(),[...B1_EVIDENCE].sort())&&
+      B1_EVIDENCE.every(k=>/^[a-f0-9]{64}$/i.test(p.evidence[k]||''))&&
+      p.evidence.baseline.toLowerCase()===HUNT_B1_PINS.baseline,'B1_EVIDENCE_PROFILE');return p;
+  }
   if(c?.native_build?.profile===REFINE_DATA_PROFILE)return refineDataProfile(c);
   if(c?.native_build?.profile===HUNT_PROFILE)return huntProfile(c);
   const p=c?.native_build;if(p?.profile!==SCOPED_PROFILE)return null;
@@ -172,6 +198,16 @@ export function scopedProfile(c){
   return p;
 }
 export function scopedCoverage(result){
+  if(result.native_build?.profile===HUNT_B1_PROFILE){
+    need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
+      eq(result.tests_run.map(x=>[x.test_suite,x.result,x.checks]),[['HP_ITEM_EFFECT_SOURCE','PASS',8],['B1_TOTAL_ORACLE_SELECTOR','PASS',40]])&&
+      /^[a-f0-9]{40}$/.test(result.tests_run[0].source_sha||'')&&
+      result.tests_run.every(x=>x.source_sha===result.tests_run[0].source_sha)&&
+      result.test_applicability?.[0]?.disposition==='REUSE_ACCEPTED_UNCHANGED_BASELINE'&&
+      result.test_applicability?.[1]?.disposition==='ADOPT_EXACT_PATCH_COMPONENT_TESTS'&&
+      result.test_applicability[1].test_source_sha===result.tests_run[0].source_sha&&
+      result.native_rebuilt===false&&result.binaries_copied===false&&result.tests_executed_by_importer===false,'B1_TEST_COVERAGE');return true;
+  }
   if(result.native_build?.profile===REFINE_DATA_PROFILE){
     need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
       eq(result.tests_run.map(x=>[x.test_suite,x.result,x.checks]),[['CONVERTER','PASS',22],['EXACT_DROP_RESTORATION','PASS',129]])&&
@@ -201,6 +237,7 @@ export function assertScopedBaseline(build,baseline){
   return true;
 }
 export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  if(i?.contract?.native_build?.profile===HUNT_B1_PROFILE)return importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===REFINE_DATA_PROFILE)return importRefineDataBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===HUNT_PROFILE)return importHuntScopedBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   const c=i.contract,p=scopedProfile(c);need(p&&i.schema_version==='krm-scoped-native-build-input-v1'&&
@@ -277,6 +314,92 @@ export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:request
 // Imports the HUNT build without rebuilding: the G105 receipt supplies the
 // unchanged executables and derived mob data; the HUNT receipt, raw build log
 // and raw test outputs are each hash-pinned and bound to the exact source.
+function importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  const c=i.contract,p=scopedProfile(c),roots=i.roots;
+  need(i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&p.source_sha===requested,'B1_OWNER_SOURCE');
+  need(eq(Object.keys(roots).sort(),['metadata','native']),'B1_ROOTS');Object.values(roots).forEach(safe);
+  need(git(roots.native,'rev-parse','HEAD')===requested&&git(roots.native,'rev-parse',requested+'^')===p.parent_sha&&
+    git(roots.native,'rev-parse',p.parent_sha+'^')===p.baseline_sha&&
+    !git(roots.native,'status','--porcelain')&&git(roots.native,'remote','get-url','origin')===c.native.repository,'B1_SOURCE');
+  need(eq(git(roots.native,'diff','--name-only',p.baseline_sha,requested).split(/\r?\n/),B1_PATHS),'B1_DELTA');
+  need(eq(Object.keys(i.evidence).sort(),[...B1_EVIDENCE].sort()),'B1_EVIDENCE_SET');
+  const files=Object.fromEntries(B1_EVIDENCE.map(k=>{need(i.evidence[k].sha256.toLowerCase()===p.evidence[k].toLowerCase(),'B1_EVIDENCE_PIN');return [k,ref(i.evidence[k])];}));
+  const baseline=json(files.baseline),build=json(files.build),provenance=json(files.provenance),test=json(files.test_provenance),
+    correction=json(files.correction_provenance),tested=json(files.test_result);
+  need(baseline.schema_version==='native-build-v1'&&baseline.tests_result==='PASS'&&baseline.native_git_sha===p.baseline_sha&&
+    baseline.canonical_repository===c.native.repository&&baseline.native_build.profile===REFINE_DATA_PROFILE,'B1_BASELINE');
+  need(build.source===requested&&build.exitCode===0&&build.error===null&&build.trackedClean===true&&
+    build.productionTouched===false&&build.nativeRestart===false&&build.argv[0]==='src/map/map-server.vcxproj'&&
+    build.argv.includes('/t:Build')&&build.argv.includes('/p:Configuration=Release')&&build.argv.includes('/p:Platform=x64'),'B1_BUILD');
+  const log=fs.readFileSync(ref(build.stdout),'utf8');ref(build.stderr);
+  need(/map-server\.vcxproj -> /.test(log)&&!/: error /.test(log),'B1_BUILD_LOG');
+  need(provenance.schema==='hunt-corrected-b1-build-provenance-v1'&&provenance.source===requested&&provenance.parent===p.parent_sha&&
+    provenance.baseline===p.baseline_sha&&path.resolve(provenance.sourceRoot)===path.resolve(roots.native)&&
+    eq(provenance.changedPaths,B1_PATHS)&&eq(provenance.build,build)&&provenance.productionTouched===false&&
+    provenance.sourceClean===true&&provenance.patchChain?.length===2,'B1_PROVENANCE');
+  // Each accepted patch binds one commit; baseline and direct parent are distinct.
+  const patchId=input=>execFileSync('git',['patch-id','--stable'],{input,encoding:'utf8',windowsHide:true,timeout:30000}).split(/\s/)[0];
+  for(const [n,key,from,to] of [[0,'patch',p.baseline_sha,p.parent_sha],[1,'correction_patch',p.parent_sha,requested]]){
+    const row=provenance.patchChain[n],accepted=patchId(fs.readFileSync(files[key]));
+    need(row.from===from&&row.to===to&&path.resolve(ref(row))===path.resolve(files[key])&&row.stablePatchId===accepted&&
+      patchId(execFileSync('git',['diff','--binary',from,to],{cwd:roots.native,windowsHide:true}))===accepted,'B1_PATCH_CHAIN');
+  }
+  need(/^[a-f0-9]{40}$/.test(test.source||'')&&
+    test.patchSHA256.toLowerCase()===p.evidence.patch.toLowerCase()&&test.productionTouched===false&&test.test?.result==='PASS'&&
+    test.test.runtime===false&&eq(test.allChangedPaths,B1_PATHS),'B1_TESTED_PATCH');
+  need(/^[a-f0-9]{40}$/.test(correction.source||'')&&correction.parent===test.source&&correction.clean===true&&
+    correction.patchSha256.toLowerCase()===p.evidence.correction_patch.toLowerCase()&&correction.productionTouched===false&&
+    correction.sourceEffects===8&&correction.extractedChecks===40&&tested.result==='PASS'&&tested.runtime===false&&
+    tested.layer==='EXTRACTED_NATIVE_OFFLINE_INVENTORY_DOUBLES'&&
+    /^HUNT_SAFETY_POLICY_PASS\nB1_TOTAL_ORACLE_PASS checks=40;/m.test(tested.output)&&
+    fs.readFileSync(files.test_log,'utf8').replace(/\r\n/g,'\n')===tested.output,'B1_CORRECTION_TEST');
+  const blob=(rev,name)=>execFileSync('git',['show',rev+':'+name],{cwd:roots.native,windowsHide:true,maxBuffer:8*2**20});
+  const normalize=b=>b.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
+  const original=normalize(blob(correction.source,B1_PATHS[0])),current=normalize(blob(requested,B1_PATHS[0]));
+  const testedFile=sourceFile(test.root,B1_PATHS[0]);
+  need(sha(testedFile)===tested.source_sha256&&
+    git(roots.native,'hash-object','--path='+B1_PATHS[0],testedFile)===git(roots.native,'rev-parse',correction.source+':'+B1_PATHS[0])&&
+    eq(provenance.extractedFunctionsEquivalent,tested.functions)&&tested.functions.length===7,'B1_TEST_SOURCE');
+  const extract=(source,start)=>{const begin=source.indexOf(start),brace=source.indexOf('{',begin);need(begin>=0&&brace>=begin,'B1_FUNCTION');
+    let level=1,end=brace+1;for(;level&&end<source.length;end++)level+=(source[end]==='{')-(source[end]==='}');
+    need(level===0,'B1_FUNCTION');return source.slice(begin,end)+(start.startsWith('struct ')?';':'');};
+  for(const name of tested.functions)need(extract(original,name)===extract(current,name),'B1_TEST_FUNCTION_CHANGED');
+  const testPaths=[...B1_PATHS.slice(2),B1_PATHS[1],'src/map/persistent_agent_recovery_policy.hpp','db/re/item_db_usable.yml'];
+  need(eq(provenance.testSourceIdentity.map(r=>r.path),testPaths),'B1_TEST_INPUT_SET');
+  for(const row of provenance.testSourceIdentity){const bytes=blob(requested,row.path),file=sourceFile(roots.native,row.path);
+    need(git(roots.native,'rev-parse',requested+':'+row.path)===row.blob&&sha(file)===row.sha256.toLowerCase()&&
+      git(roots.native,'hash-object','--path='+row.path,file)===row.blob&&
+      bytes.equals(blob(correction.source,row.path)),'B1_TEST_INPUT_CHANGED');}
+  const artifacts=['char-server.exe','login-server.exe'].map(name=>{
+    const prior=baseline.artifacts.find(r=>r.path===name);need(prior,'B1_BASELINE_BINARY');
+    const file=safe(prior.source_file);need(sha(file)===prior.sha256.toLowerCase()&&fs.statSync(file).size===prior.size,'B1_BASELINE_BINARY_CHANGED');return {...prior};
+  });
+  const map=artifact(roots.native,'map-server.exe');need(build.artifacts.length===2,'B1_ARTIFACT_SET');
+  for(const a of build.artifacts){ref(a);need(fs.statSync(a.path).size===a.bytes,'B1_ARTIFACT_SIZE');}
+  need(path.resolve(build.artifacts[0].path)===path.resolve(map.source_file)&&build.artifacts[0].sha256.toLowerCase()===map.sha256&&build.artifacts[0].bytes===map.size&&
+    path.basename(build.artifacts[1].path)==='map-server.pdb','B1_MAP_ARTIFACT');artifacts.push(map);
+  need(eq(baseline.config_artifacts.map(r=>r.source_path),SCOPED_CONFIG),'B1_CONFIG_SET');
+  const configs=baseline.config_artifacts.map(r=>{
+    const file=safe(r.source_file);need(sha(file)===r.sha256.toLowerCase()&&fs.statSync(file).size===r.size&&
+      git(roots.native,'rev-parse',requested+':'+r.source_path)===git(roots.native,'rev-parse',p.baseline_sha+':'+r.source_path),'B1_CONFIG_CHANGED');
+    return {...r,source_git_sha:requested};
+  });
+  const producer={root:roots.metadata,git_sha:git(roots.metadata,'rev-parse','HEAD'),module_sha256:sha(new URL(import.meta.url)),created_at:metadata?.created_at||new Date().toISOString()};
+  need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
+  const result={schema_version:'native-build-v1',evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',
+    owner_task_id:owner,native_git_sha:requested,canonical_repository:c.native.repository,canonical_branch:c.native.release_ref.slice(11),
+    native_build:p,source_root:roots.native,build_configuration:'Release x64',source_tree_state:'CLEAN',
+    binary_path:map.source_file,binary_sha256:map.sha256,artifacts,config_artifacts:configs,
+    accepted_baseline_artifacts:[...baseline.artifacts.map(({path,sha256})=>({path,sha256})),...baseline.config_artifacts.map(r=>({path:r.source_path,sha256:r.sha256}))],
+    tests_run:[{test_suite:'HP_ITEM_EFFECT_SOURCE',result:'PASS',checks:8,source_sha:correction.source,receipt:i.evidence.correction_provenance},
+      {test_suite:'B1_TOTAL_ORACLE_SELECTOR',result:'PASS',checks:40,source_sha:correction.source,receipt:i.evidence.test_result}],tests_result:'PASS',
+    test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',source_sha:p.baseline_sha,receipt:i.evidence.baseline,changed_runtime_paths:[],live_acceptance:'NOT_RUN'},
+      {disposition:'ADOPT_EXACT_PATCH_COMPONENT_TESTS',source_sha:requested,test_source_sha:correction.source,patch_chain:provenance.patchChain,
+        test_source_identity:provenance.testSourceIdentity,changed_runtime_paths:HUNT_RUNTIME,live_acceptance:'NOT_RUN'}],
+    original_build:{source_sha:requested,receipt:i.evidence.build},metadata_producer:producer,input_identity:{path:path.resolve(inputFile),sha256:inputHash},
+    native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};
+  scopedCoverage(result);return result;
+}
 function importHuntScopedBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
   const c=i.contract,p=scopedProfile(c);
   need(p&&i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&p.source_sha===requested,'HUNT_OWNER_SOURCE');

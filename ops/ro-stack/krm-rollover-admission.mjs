@@ -433,7 +433,9 @@ function verifyDirectControl(root,releaseData,j,fence,closureOptions) {
           current.revision===journal.revision && current.fence===journal.lease?.fencing_generation &&
           current.fence===receipt.fencing_generation &&
           sameHash(current.receipt_sha256,journal.terminal_receipt?.sha256),'KRM_DIRECT_CONTROL_CHANGED');
-        productTransaction=verifyReference(root,receipt.proof.admission).baseline.transaction;
+        productTransaction=receipt.schema_version==='krm-hunt-native-abort-closure-v1'?
+          verifyReference(root,receipt.proof.release).predecessor.transaction:
+          verifyReference(root,receipt.proof.admission).baseline.transaction;
         check(productTransaction && !visited.has(productTransaction.transaction_id) &&
           Number.isSafeInteger(productTransaction.fence) && productTransaction.fence<previousFence &&
           productTransaction.fence>=p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
