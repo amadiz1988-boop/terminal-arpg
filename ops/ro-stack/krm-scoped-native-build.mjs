@@ -13,6 +13,20 @@ export const SCOPED_CONFIG=['conf/persistent_agent_commands.json','conf/card_syn
 // command contract change.
 export const HUNT_PROFILE='HUNT_SAFETY_SCOPED_BUILD_V1';
 export const HUNT_B1_PROFILE='HUNT_B1_SCOPED_BUILD_V1';
+export const FARM_RESTORE_PROFILE='HUNT_FARM_RESTORE_BUILD_V1';
+export const FARM_RESTORE_PINS=Object.freeze({baseline_source:'813a2ca6dc7447b0b3423bc927f0c1f326f89c78',
+  parent:'f1c821522cf077cee7e0127b3b2c86a1b94f3e5e',test_source:'89411af1eb0cf8af34e4535cfa0ed9b1a04e8591',
+  baseline:'d8b07b96f2b948e0160c039976c74b4e9f11c1d38282ca577602c0a780da0448',
+  patch:'0c34418b03c52a35401d814857ca07b1d1e981c8a04dc291ec1718369cd7f55b',
+  restore_patch:'f27a5da47ff6ec04b729dfe5129003081708664a8058937283f1d126bffe456f',
+  disposition:'3990d967f5847ab347616282e70f2cfec67412d7b89c600e32fb40535816811b',
+  intent:'02bb33e2ebed173e38c5484358ee8caf56a11f8130a139bb2c615a6d8fac1630',
+  three_fixes:'0893b5a824ba0f392882394e6110556a578995f6c23d682183ae38af1a3e175c'});
+export const FARM_RESTORE_RUNTIME=['src/map/persistent_agent.cpp','src/map/persistent_agent_state.cpp','src/map/persistent_agent_state.hpp'];
+export const FARM_RESTORE_PATHS=[...FARM_RESTORE_RUNTIME,'tools/pa-hunt-safety/test-explicit-intent.py',
+  'tools/pa-hunt-safety/test-restore-disposition.py','tools/pa-hunt-safety/test-storage-route.py','tools/pa-hunt-safety/test-survival-routing.py'];
+const FARM_EVIDENCE=['baseline','build','provenance','patch','restore_patch','disposition','intent','three_fixes','guard','capacity_plan'];
+const FARM_TESTS=[['RESTORE_DISPOSITION',32],['M1_STOP',25],['EXPLICIT_INTENT',16],['RETAINED_HP_ROUTING',12],['RETAINED_STORAGE_ROUTING',17]];
 export const HUNT_B1_PINS=Object.freeze({source:'813a2ca6dc7447b0b3423bc927f0c1f326f89c78',parent:'c17e0af97d5818b06ebc8dfc63c14da68aab7fba',
   intermediate:'1e40b4d4a92576d6e5b77504a124c2645f669341',
   baseline:'3fa411dba68c9ff43fb1adcb5384ca4564b0e32299bb3193a6160c46ab2f0649',
@@ -45,7 +59,7 @@ export const REFINE_DATA_PINS=Object.freeze({
 });
 const REFINE_EVIDENCE=['baseline','manifest','previous_manifest','audit'];
 const REFINE_COUNTS={1010:18,1011:29,6223:41,6224:41};
-export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE];
+export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE];
 export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
 const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -173,7 +187,41 @@ function huntProfile(c){
     /^[a-f0-9]{64}$/i.test(p.evidence[k]||'')),'HUNT_EVIDENCE_PROFILE');
   return p;
 }
+function farmRestoreProfile(c){
+  const p=c.native_build;
+  need(p.schema_version===1&&/^[a-f0-9]{40}$/.test(p.source_sha||'')&&
+    p.source_sha!==FARM_RESTORE_PINS.parent&&p.source_sha!==FARM_RESTORE_PINS.baseline_source&&
+    p.baseline_sha===FARM_RESTORE_PINS.baseline_source&&p.parent_sha===FARM_RESTORE_PINS.parent&&
+    p.test_source_sha===FARM_RESTORE_PINS.test_source&&p.source_sha===c.native?.accepted_source_sha&&
+    p.release_ref===c.native.release_ref&&/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(p.release_ref)&&
+    c.rollover?.native_mode==='APPLY'&&c.rollover.predecessor?.release?.native_sha===p.baseline_sha&&
+    eq(p.config_paths,SCOPED_CONFIG)&&eq(p.changed_runtime_paths,FARM_RESTORE_RUNTIME)&&
+    eq(p.changed_config_paths,[])&&p.compiled_sha===undefined&&p.converter_sha===undefined,'FARM_PROFILE');
+  need(p.evidence&&eq(Object.keys(p.evidence).sort(),[...FARM_EVIDENCE].sort())&&
+    FARM_EVIDENCE.every(k=>/^[a-f0-9]{64}$/i.test(p.evidence[k]||''))&&
+    Object.entries(FARM_RESTORE_PINS).filter(([k])=>FARM_EVIDENCE.includes(k)).every(([k,v])=>p.evidence[k].toLowerCase()===v),'FARM_EVIDENCE_PROFILE');
+  return p;
+}
+// Rebasing these accepted text patches changes only blob IDs and line offsets.
+// Preserve hunk counts, context, changed bytes and whitespace (patch-id alone
+// would ignore whitespace changes inside C++ string literals).
+export function farmRestorePatchText(bytes){return bytes.toString('utf8').replace(/\r\n/g,'\n')
+  .replace(/^index [^\n]+\n/gm,'').replace(/@@ -\d+(,\d+)? \+\d+(,\d+)? @@/g,'@@ -N$1 +N$2 @@');}
+export function verifyFarmRestoreTestSources(current,tested,parent){
+  const body=(s,name)=>{const a=s.indexOf(name),b=s.indexOf('\n}\n',a);need(a>=0&&b>a,'FARM_TEST_REGION');return s.slice(a,b+3);};
+  for(const name of ['bool farm_restore_reserved_input(','void process_prepare_farm_switch(',
+    'void process_configure_supply_policy(','static TIMER_FUNC(persistent_agent_navigation_tick)',
+    'void m1_switch_finish_services(','bool m1_switch_set_stage(','bool m1_settle_cancelled_farm(',
+    'void process_stop_farm(','void clear_recovery_block('])need(body(current,name)===body(tested,name),'FARM_TEST_FUNCTION_CHANGED');
+  const segment=(s,start,end)=>{const a=s.indexOf(start),b=s.indexOf(end,a);need(a>=0&&b>a,'FARM_TEST_REGION');return s.slice(a,b);};
+  for(const [a,b] of [['\t// A safety disposition survives process restart','\tif (runtime.record.agent_mode == "PERSISTENT_IDLE" &&'],
+    ['\t\tif (runtime.hunt_death_guard_tripped) {','\n\t\t}']])need(segment(current,a,b)===segment(tested,a,b),'FARM_TEST_LOAD_GUARD_CHANGED');
+  for(const name of ['bool handle_survival(','bool m1_storage_candidate(','const char* m1_switch_store_items('])
+    need(body(current,name)===body(parent,name),'FARM_RETAINED_FUNCTION_CHANGED');
+  return true;
+}
 export function scopedProfile(c){
+  if(c?.native_build?.profile===FARM_RESTORE_PROFILE)return farmRestoreProfile(c);
   if(c?.native_build?.profile===HUNT_B1_PROFILE){const p=c.native_build;
     need(p.schema_version===1&&/^[a-f0-9]{40}$/.test(p.source_sha||'')&&p.source_sha!==p.baseline_sha&&p.source_sha!==HUNT_B1_PINS.intermediate&&p.baseline_sha===HUNT_B1_PINS.parent&&
       /^[a-f0-9]{40}$/.test(p.parent_sha||'')&&p.parent_sha!==p.baseline_sha&&p.parent_sha!==p.source_sha&&
@@ -198,6 +246,15 @@ export function scopedProfile(c){
   return p;
 }
 export function scopedCoverage(result){
+  if(result.native_build?.profile===FARM_RESTORE_PROFILE){
+    need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
+      eq(result.tests_run.map(r=>[r.test_suite,r.checks]),FARM_TESTS)&&result.tests_run.every(r=>r.result==='PASS')&&
+      result.tests_run.slice(0,3).every(r=>r.source_sha===FARM_RESTORE_PINS.test_source)&&
+      result.tests_run.slice(3).every(r=>r.source_sha===FARM_RESTORE_PINS.parent)&&
+      result.test_applicability?.[1]?.disposition==='ADOPT_EXACT_PATCH_COMPONENT_TESTS'&&
+      eq(result.test_applicability[1].changed_runtime_paths,FARM_RESTORE_RUNTIME)&&
+      result.native_rebuilt===false&&result.binaries_copied===false&&result.tests_executed_by_importer===false,'FARM_TEST_COVERAGE');return true;
+  }
   if(result.native_build?.profile===HUNT_B1_PROFILE){
     need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
       eq(result.tests_run.map(x=>[x.test_suite,x.result,x.checks]),[['HP_ITEM_EFFECT_SOURCE','PASS',8],['B1_TOTAL_ORACLE_SELECTOR','PASS',40]])&&
@@ -237,6 +294,7 @@ export function assertScopedBaseline(build,baseline){
   return true;
 }
 export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  if(i?.contract?.native_build?.profile===FARM_RESTORE_PROFILE)return importFarmRestoreBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===HUNT_B1_PROFILE)return importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===REFINE_DATA_PROFILE)return importRefineDataBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===HUNT_PROFILE)return importHuntScopedBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
@@ -314,6 +372,102 @@ export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:request
 // Imports the HUNT build without rebuilding: the G105 receipt supplies the
 // unchanged executables and derived mob data; the HUNT receipt, raw build log
 // and raw test outputs are each hash-pinned and bound to the exact source.
+function importFarmRestoreBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  const c=i.contract,p=scopedProfile(c),roots=i.roots;
+  need(i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&
+    p.source_sha===requested&&eq(Object.keys(roots).sort(),['metadata','native','test_source']),'FARM_OWNER_ROOTS');
+  Object.values(roots).forEach(safe);
+  need(git(roots.native,'rev-parse','HEAD')===requested&&git(roots.native,'rev-parse',requested+'^')===p.parent_sha&&
+    git(roots.native,'rev-parse',p.parent_sha+'^')===p.baseline_sha&&!git(roots.native,'status','--porcelain')&&
+    git(roots.native,'remote','get-url','origin')===c.native.repository&&
+    git(roots.test_source,'remote','get-url','origin')===c.native.repository,'FARM_SOURCE');
+  need(eq(git(roots.native,'diff','--name-only',p.baseline_sha,requested).split(/\r?\n/),FARM_RESTORE_PATHS),'FARM_DELTA');
+  need(eq(Object.keys(i.evidence).sort(),[...FARM_EVIDENCE].sort()),'FARM_EVIDENCE_SET');
+  const files=Object.fromEntries(FARM_EVIDENCE.map(k=>{
+    need(i.evidence[k]?.sha256.toLowerCase()===p.evidence[k].toLowerCase(),'FARM_EVIDENCE_PIN');return [k,ref(i.evidence[k])];
+  }));
+  const baseline=json(files.baseline),build=json(files.build),provenance=json(files.provenance),
+    disposition=json(files.disposition),intent=json(files.intent),prior=json(files.three_fixes),guard=json(files.guard),plan=json(files.capacity_plan);
+  need(baseline.native_git_sha===p.baseline_sha&&baseline.schema_version==='native-build-v1'&&baseline.owner_task_id===owner&&
+    baseline.native_build.profile===HUNT_B1_PROFILE&&baseline.tests_result==='PASS'&&
+    baseline.canonical_repository===c.native.repository,'FARM_BASELINE');
+  need(provenance.schema==='hunt-farm-restore-build-provenance-v1'&&provenance.source===requested&&
+    provenance.parent===p.parent_sha&&provenance.baseline===p.baseline_sha&&provenance.sourceClean===true&&
+    provenance.productionTouched===false&&path.resolve(provenance.sourceRoot)===path.resolve(roots.native)&&
+    provenance.sourceTree===git(roots.native,'rev-parse',requested+'^{tree}')&&eq(provenance.changedPaths,FARM_RESTORE_PATHS)&&
+    path.resolve(ref(provenance.build))===path.resolve(files.build)&&provenance.patchChain?.length===2,'FARM_PROVENANCE');
+  const patchId=input=>execFileSync('git',['patch-id','--stable'],{input,encoding:'utf8',windowsHide:true,timeout:30000}).split(/\s/)[0];
+  for(const [n,key,from,to] of [[0,'patch',p.baseline_sha,p.parent_sha],[1,'restore_patch',p.parent_sha,requested]]){
+    const row=provenance.patchChain[n],accepted=fs.readFileSync(files[key]),actual=execFileSync('git',['diff','--binary',from,to],
+      {cwd:roots.native,windowsHide:true,timeout:30000,maxBuffer:4*2**20});
+    need(row.from===from&&row.to===to&&path.resolve(ref(row))===path.resolve(files[key])&&
+      row.stablePatchId===patchId(accepted)&&farmRestorePatchText(actual)===farmRestorePatchText(accepted),'FARM_PATCH_CHAIN');
+  }
+  need(eq(provenance.files?.map(r=>r.path),FARM_RESTORE_PATHS),'FARM_SOURCE_INPUT_SET');
+  for(const r of provenance.files){const f=sourceFile(roots.native,r.path);
+    need(sha(f)===r.sha256.toLowerCase()&&git(roots.native,'hash-object','--path='+r.path,f)===r.blob&&
+      git(roots.native,'rev-parse',requested+':'+r.path)===r.blob,'FARM_SOURCE_INPUT_CHANGED');}
+  const allowedArgs=['src/map/map-server.vcxproj','/t:Build','/p:Configuration=Release','/p:Platform=x64','/m:1','/nr:false','/v:minimal','/nologo'];
+  need(build.source===requested&&build.exitCode===0&&build.error===null&&build.trackedClean===true&&
+    build.productionTouched===false&&build.nativeRestart===false&&Array.isArray(build.argv)&&
+    build.argv.length===allowedArgs.length+1&&build.argv[0]===allowedArgs[0]&&
+    allowedArgs.every(a=>build.argv.filter(x=>x===a).length===1)&&
+    build.argv.some(a=>a.startsWith('/p:SolutionDir=')&&path.resolve(a.slice(15))===path.resolve(roots.native)),'FARM_BUILD');
+  const log=fs.readFileSync(ref(build.stdout),'utf8');ref(build.stderr);
+  need(/map-server\.vcxproj -> /.test(log)&&!/: error /.test(log),'FARM_BUILD_LOG');
+  need(plan.schema==='storage-plan-v1'&&plan.operation==='build'&&plan.scope==='NON_PRODUCTION'&&plan.owner===owner&&
+    path.resolve(plan.outputRoot)===path.resolve(roots.native)&&guard.result==='PASS'&&eq(guard.errors,[])&&
+    guard.projectedBytes>=plan.extraBytes&&plan.extraBytes>0&&
+    guard.authority==='CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT','FARM_CAPACITY');
+  const normal=b=>b.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
+  const blob=(root,rev,name)=>execFileSync('git',['show',rev+':'+name],{cwd:root,windowsHide:true,timeout:30000,maxBuffer:8*2**20});
+  const current=normal(blob(roots.native,requested,FARM_RESTORE_RUNTIME[0]));
+  verifyFarmRestoreTestSources(current,normal(blob(roots.test_source,p.test_source_sha,FARM_RESTORE_RUNTIME[0])),
+    normal(blob(roots.native,p.parent_sha,FARM_RESTORE_RUNTIME[0])));
+  const testInputs=[...FARM_RESTORE_RUNTIME.slice(1),'tools/pa-hunt-safety/test-restore-disposition.py',
+    'tools/pa-hunt-safety/test-explicit-intent.py','tools/pa-command-contract/test-m1-stop.cpp',
+    'src/map/m1_farm_continuation.hpp','src/map/persistent_agent_execution.hpp','3rdparty/json/include/nlohmann/json.hpp'];
+  for(const file of testInputs)need(blob(roots.native,requested,file).equals(blob(roots.test_source,p.test_source_sha,file)),'FARM_TEST_INPUT_CHANGED');
+  need(disposition.exitCode===0&&disposition.production===false&&disposition.layer==='ACTUAL_DISPOSITION_CAS_LOAD_WITH_SQL_EFFECT_DOUBLES'&&
+    disposition.output==='RESTORE_DISPOSITION_PASS=32\n'&&intent.exitCode===0&&intent.runtime===false&&
+    intent.layer==='EXTRACTED_ADMISSION_SETTLEMENT_FINISH_AND_STOP_WITH_SQL_DOUBLES'&&
+    intent.output==='M1_STOP_BOUNDED_PASS=25\nEXPLICIT_INTENT_PASS=16 inherited=25\n','FARM_TEST_RESULT');
+  need(prior.source===p.parent_sha&&prior.parent===p.baseline_sha&&prior.clean===true&&
+    prior.acceptedExactPatch.sha256.toLowerCase()===p.evidence.patch.toLowerCase()&&
+    prior.sourceTestReuse?.length===3&&prior.sourceTestReuse[0].checks===12&&prior.sourceTestReuse[1].checks===17,'FARM_RETAINED_TEST');
+  prior.sourceTestReuse.slice(0,2).forEach(ref);
+  const observe=r=>{const f=safe(r.source_file);need(sha(f)===r.sha256.toLowerCase()&&fs.statSync(f).size===r.size,'FARM_RETAINED_BYTES');return {...r};};
+  need(eq(baseline.artifacts.map(r=>r.path),['char-server.exe','login-server.exe','map-server.exe'])&&
+    eq(baseline.config_artifacts.map(r=>r.source_path),SCOPED_CONFIG),'FARM_BASELINE_SET');
+  const artifacts=baseline.artifacts.slice(0,2).map(observe),configs=baseline.config_artifacts.map(r=>{
+    observe(r);need(git(roots.native,'rev-parse',requested+':'+r.source_path)===git(roots.native,'rev-parse',p.baseline_sha+':'+r.source_path),'FARM_CONFIG_CHANGED');
+    return {...r,source_git_sha:requested};
+  });
+  need(build.artifacts?.length===2,'FARM_ARTIFACT_SET');
+  const binary=artifact(roots.native,'map-server.exe'),symbols=artifact(roots.native,'map-server.pdb');
+  for(const [n,row] of [binary,symbols].entries()){
+    const r=build.artifacts[n];need(path.resolve(ref(r))===path.resolve(row.source_file)&&r.bytes===row.size,'FARM_BINARY_PDB');
+  }
+  artifacts.push(binary);
+  const retained=[...artifacts.slice(0,2).map(r=>({path:r.path,sha256:r.sha256,size:r.size})),
+    ...configs.map(r=>({path:r.source_path,sha256:r.sha256,size:r.size}))];
+  need(eq(provenance.retained?.map(r=>({path:r.path,sha256:r.sha256.toLowerCase(),size:r.size})),retained),'FARM_RETAINED_PROVENANCE');
+  const producer={root:roots.metadata,git_sha:git(roots.metadata,'rev-parse','HEAD'),module_sha256:sha(new URL(import.meta.url)),created_at:metadata?.created_at||new Date().toISOString()};
+  need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
+  const result={schema_version:'native-build-v1',evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',
+    owner_task_id:owner,native_git_sha:requested,canonical_repository:c.native.repository,canonical_branch:c.native.release_ref.slice(11),
+    native_build:p,source_root:roots.native,build_configuration:'Release x64',source_tree_state:'CLEAN',
+    binary_path:binary.source_file,binary_sha256:binary.sha256,artifacts,symbols,config_artifacts:configs,
+    accepted_baseline_artifacts:[...baseline.artifacts.map(({path,sha256})=>({path,sha256})),...baseline.config_artifacts.map(r=>({path:r.source_path,sha256:r.sha256}))],
+    tests_run:FARM_TESTS.map(([test_suite,checks],n)=>({test_suite,checks,result:'PASS',source_sha:n<3?p.test_source_sha:p.parent_sha,
+      receipt:i.evidence[n===0?'disposition':n<3?'intent':'three_fixes']})),tests_result:'PASS',
+    test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',source_sha:p.baseline_sha,receipt:i.evidence.baseline,live_acceptance:'NOT_RUN'},
+      {disposition:'ADOPT_EXACT_PATCH_COMPONENT_TESTS',source_sha:requested,test_source_sha:p.test_source_sha,changed_runtime_paths:FARM_RESTORE_RUNTIME,
+        patch_chain:provenance.patchChain,test_input_paths:testInputs,limitations:[...disposition.limitations,'Extracted admission/Stop use SQL doubles; no process restart or live gameplay proof.'],live_acceptance:'NOT_RUN'}],
+    original_build:{source_sha:requested,receipt:i.evidence.build},metadata_producer:producer,input_identity:{path:path.resolve(inputFile),sha256:inputHash},
+    native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};
+  scopedCoverage(result);return result;
+}
 function importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
   const c=i.contract,p=scopedProfile(c),roots=i.roots;
   need(i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&p.source_sha===requested,'B1_OWNER_SOURCE');

@@ -204,6 +204,16 @@
       "limits": "Metadata and identity checks only. Corrected813a actual importer and rejection cases verified; old1e40 candidate rejected. Final release still requires exact producer/source authority binding. No rebuild or live mutation."
     },
     {
+      "id": "hunt-farm-restore-build-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-scoped-native-build.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["813a actual applied baseline through two accepted patches to exact HUNT FarmRestore source; map-only existing build import with retained char/login and five config/data files", "Exact patch text, actual source inputs, binary and PDB, raw build logs, capacity guard and reused component-test source binding"],
+      "command": "node --test ops/ro-stack/tests/test-krm-farm-restore-build.mjs",
+      "test": "KRM_FARM_RESTORE_INPUT=<hash-bound-input> node --test ops/ro-stack/tests/test-krm-farm-restore-build.mjs",
+      "limits": "Import-only source and artifact verification. No compilation, binary copying or runtime launch; reused SQL/effect doubles do not prove live restart or gameplay. Actual import cases require the explicit input environment variable."
+    },
+    {
       "id": "g106-dashboard-service-recovery",
       "status": "READY",
       "path": "ops/ro-stack/krm-web-only-executor.mjs",
