@@ -16,6 +16,16 @@
   ],
   "tools": [
     {
+      "id": "hunt-live-weight-projection",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-hunt-settings-v3/scripts/test-hunt-live-weight-projection.mjs",
+      "layers": ["API", "RECONCILE"],
+      "covers": ["Native live-status weight SELECT/parser/view/snapshot to Player inventory projection"],
+      "command": "node scripts/test-hunt-live-weight-projection.mjs",
+      "limits": "Actual Dashboard functions with isolated SQL/controller doubles. Source regression only; no SQL, service or Player mutation. Browser verification follows admitted deployment.",
+      "gapIds": ["GAP-HUNT-LIVE-WEIGHT-PROJECTION"]
+    },
+    {
       "id": "hunt-r2-b1-total-source-repro",
       "status": "READY",
       "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a1166b-d3f9-7210-af5d-893ef57d6ba1/hunt-r2-readiness-20261009/b1-total-repro.cpp",
@@ -201,6 +211,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-HUNT-LIVE-WEIGHT-PROJECTION",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Trace Native weight read model through actual Player API projection functions",
+      "requiredTool": "Bounded source-function regression over existing Dashboard pipeline",
+      "closedBy": ["hunt-live-weight-projection"],
+      "resolutionScope": "SOURCE_DIAGNOSTIC_ONLY; deployment and Browser acceptance pending"
+    },
     {
       "id": "GAP-HUNT-R2-B1-TOTAL-SOURCE",
       "status": "CLOSED",

@@ -1934,13 +1934,15 @@ function parsePersistentAgentLiveStatusRow(output) {
     agentMode: row[18] || null,
     updatedAt: row[19] || null,
     ageMs: Number(row[20]),
+    weight: Number(row[21]),
+    maxWeight: Number(row[22]),
   };
 }
 
 async function readPersistentAgentLiveStatusRow(charId) {
   try {
     const output = await sql(
-      `SELECT char_id,account_id,revision,resident,hp,max_hp,sp,max_sp,zeny,COALESCE(map,''),x,y,COALESCE(runtime_phase,'IDLE'),supply_item_id,supply_item_amount,COALESCE(control_owner,''),COALESCE(ownership_state,''),COALESCE(runtime_state,''),COALESCE(agent_mode,''),updated_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000) FROM persistent_agent_live_status WHERE char_id=${Number(charId)} LIMIT 1;`,
+      `SELECT char_id,account_id,revision,resident,hp,max_hp,sp,max_sp,zeny,COALESCE(map,''),x,y,COALESCE(runtime_phase,'IDLE'),supply_item_id,supply_item_amount,COALESCE(control_owner,''),COALESCE(ownership_state,''),COALESCE(runtime_state,''),COALESCE(agent_mode,''),updated_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000),weight,max_weight FROM persistent_agent_live_status WHERE char_id=${Number(charId)} LIMIT 1;`,
     );
     return parsePersistentAgentLiveStatusRow(output);
   } catch (error) {
@@ -2634,6 +2636,8 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
     maxHp: live.maxHp,
     sp: live.sp,
     maxSp: live.maxSp,
+    weight: live.weight,
+    maxWeight: live.maxWeight,
     statusPoint: Number(characterModel?.statusPoint ?? stored.statusPoint),
     skillPoint: Number(characterModel?.skillPoint ?? stored.skillPoint),
     str: Number(characterModel?.str ?? stored.str),

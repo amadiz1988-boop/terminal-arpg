@@ -1,5 +1,12 @@
 # 目前狀態
 
+## 2026-10-09 HUNT R2 負重投影修正候選
+
+原始 Native live-status 有 weight/max_weight，Player API 與背包卻顯示 0/0。
+Dashboard 現補齊既有欄位 SELECT、row/view 與 live snapshot，保留 Native 原始單位及 freshness。
+直接投影 6 checks、共用 view 轉職 30 checks PASS。尚未部署，真實 Browser 驗收待 R2 發布。
+補給、交易、角色資料與 UI 設計沒有變更；短暫背包空白無可重現證據，維持 UNKNOWN。
+
 ## 2026-10-07 G106 已選呈現來源整合
 
 已在 20bec6 基線語意整合 93dbeeb 已選呈現，保留 G112 背包分類與桌機 5 排／手機 3 排、G104 loading/readback。帳號 master_volume 為追加欄位來源候選。來源測試 72 PASS，隔離 Browser 三組 PASS；Production、正式素材發布、真實玩家驗收未執行。詳見 [G106 發布準備](project-control/g106-presentation-integration-20261007.md)。
