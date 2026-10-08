@@ -1,5 +1,6 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
 window.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;
+window.getServiceEntryController = () => controllerState;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
@@ -5897,6 +5898,17 @@ function fillSkillDetail(target, skill, level, liveSkills, derived) {
   target.replaceChildren(heading, maximum, requirements, description);
 }
 
+function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
+  // Native exports learned rows only. Missing Basic at level zero is an unknown
+  // hint, so permit an explicit request; the existing Native route decides it.
+  const firstBasic = agentOwnsCharacter() && skill.handle === 'NV_BASIC' &&
+    Number(skill.id) === 1 && live === undefined && level === 0;
+  const upgradable = Number(live?.upgradable ??
+    (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ?? 0);
+  return Boolean(skill.id && availablePoints >= 1 && level < skill.maxLevel &&
+    (firstBasic || upgradable === 1));
+}
+
 function renderSkillTree(character, derived) {
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
@@ -5928,11 +5940,7 @@ function renderSkillTree(character, derived) {
       return [
         skill.handle,
         level,
-        Number(
-          live?.upgradable ??
-            (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ??
-            0,
-        ),
+        canRequestSkillPoint(skill, live, level, availablePoints, derived),
         active?.handle === skill.handle
           ? [active.level, active.minimumSp, active.hpBelow]
           : null,
@@ -5950,11 +5958,6 @@ function renderSkillTree(character, derived) {
         level = Number(
           live?.level ??
             (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ??
-            0,
-        ),
-        upgradable = Number(
-          live?.upgradable ??
-            (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ??
             0,
         ),
         entry = document.createElement('div');
@@ -6014,11 +6017,7 @@ function renderSkillTree(character, derived) {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.skillId = skill.id;
-      button.disabled =
-        !skill.id ||
-        availablePoints < 1 ||
-        upgradable !== 1 ||
-        level >= skill.maxLevel;
+      button.disabled = !canRequestSkillPoint(skill, live, level, availablePoints, derived);
       button.textContent = '＋';
       button.title = button.disabled ? '目前無法提升' : `提升${skill.name}`;
       if (skill.handle === 'NV_BASIC') button.id = 'addBasicSkill';
@@ -6184,10 +6183,7 @@ function renderSkillTree(character, derived) {
     const live = liveSkills.get(skill.handle);
     const level = Number(live?.level ??
       (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
-    const upgradable = Number(live?.upgradable ??
-      (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ?? 0);
-    const canAdd = Boolean(skill.id && availablePoints >= 1 &&
-      upgradable === 1 && level < skill.maxLevel);
+    const canAdd = canRequestSkillPoint(skill, live, level, availablePoints, derived);
     const resolved = window.roAssetResolver?.resolveSkillAsset({
       skillId: skill.id, internalName: skill.handle,
     });
