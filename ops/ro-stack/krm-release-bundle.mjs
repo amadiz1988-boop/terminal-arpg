@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { KRM, assertKrmTuple,krmSqlSourceSha, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple,krmSqlSourceSha, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmAuctionSchema,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
 import { precheckKrmRelease,measureKrmReleasePhase,attachKrmPhaseTimings } from './krm-release-precheck.mjs';
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
@@ -15,7 +15,7 @@ import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyRe
   assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner,unchangedWebMatches,verifyAdoption } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
   verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile,indexPredecessorHistory} from './krm-executor-contract.mjs';
-import { HUB_FILES,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
+import { HUB_FILES,verifyAuctionHubUpdate,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,verifyWebRecoveryTooling} from './krm-web-recovery.mjs';
@@ -29,6 +29,14 @@ import {REFINE_CLOSURE_CONTINUATION,verifyRefineClosureTooling,HUNT_CLOSURE_CONT
 const historicalKrm=KRM;
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 export function verifyKrmSqlSuperset(bundle,previous,contract=historicalKrm) {
+  if(bundle.sql.length===7){
+    check(krmAuctionSchema(contract) && [6,7].includes(previous.sql.length) &&
+      bundle.sql_adoption_count===previous.sql.length && previous.sql.every((r,i)=>equal(r,bundle.sql[i])) &&
+      bundle.sql.every((r,i)=>r.path===contract.sql[i].path && r.source===`sql/${i}.sql` &&
+        sameHash(r.sha256,contract.sql[i].git_blob_sha256)),'KRM_SQL_SUPERSET_INVALID');
+    return verifyKrmSqlSuperset({...bundle,sql:bundle.sql.slice(0,6),sql_adoption_count:6},
+      {...previous,sql:previous.sql.slice(0,6)},{...contract,sql:contract.sql.slice(0,6)});
+  }
   const retainedSix=previous.sql.length===6 && bundle.sql.length===6 && contract.sql?.length===6 &&
     bundle.sql.every((r,i)=>r.path===contract.sql[i].path && r.source===`sql/${i}.sql` && sameHash(r.sha256,contract.sql[i].git_blob_sha256));
   check((bundle.sql_adoption_count??3)===previous.sql.length&&previous.sql.every((r,i)=>equal(r,bundle.sql[i]))&&
@@ -192,6 +200,10 @@ async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,produ
 
 export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm) {
   const hub=KRM.rollover?.hub_package;
+  if(KRM.rollover?.auction_script_update){
+    check(bundle.config_mode==='APPLY','KRM_AUCTION_HUB_CONFIG_MODE');
+    verifyAuctionHubUpdate(bundle.config,previous,KRM);
+  }
   check(!hub || bundle.config_mode==='APPLY' ||
     bundle.config_mode==='ADOPT' && KRM.rollover?.config?.mode==='ADOPT' &&
     adoptedConfigMatches(bundle,previous,KRM),

@@ -724,11 +724,67 @@ export function huntSafetyFlagBytes(input,value) {
   return Buffer.from(after);
 }
 
+export const AUCTION_HUB_UPDATE=Object.freeze({
+  schema_version:'auction-hub-script-update-v1',native_sha:'557ffba10954eb611353d694c1e20cfa91ceb9bf',
+  script_path:'npc/custom/g8l_service_hub.txt',
+  preimage_sha256:'bb382f3bdf34aaf64ebf86973100a3e575945d21ea0dbe0013c2d75f7787d68f',
+  sha256:'8ccf7f5e4dc2d915ec59ff660880ce69b8d5f8d479b6b130835ed254ea56afc7'
+});
+// One existing NPC script changes; all other runtime config is retained.
+export function verifyAuctionHubUpdate(rows,previous,KRM) {
+  const u=KRM.rollover?.auction_script_update;if(!u)return true;
+  const p=AUCTION_HUB_UPDATE,c=KRM.rollover.config,hub=KRM.rollover.hub_package,
+    target='.local/ro-stack/rathena/'+p.script_path,old=previous?.config;
+  check(equal(Object.keys(u).sort(),[...Object.keys(p),'native_root'].sort())&&
+    Object.entries(p).every(([k,v])=>u[k]===v)&&path.isAbsolute(u.native_root||'')&&
+    KRM.native?.accepted_source_sha===p.native_sha&&c.mode==='APPLY'&&equal(c.changed_keys,[])&&
+    c.path==='ops/ro-stack/stack.config.psd1'&&c.launcher_path==='ops/ro-stack/ro-stack.ps1'&&
+    sameHash(c.sha256,c.preimage_sha256),'KRM_AUCTION_HUB_CONTRACT');
+  check(old?.length===10&&rows?.length===10&&
+    sameHash(previous.config_identity_sha256,krmDigest(JSON.stringify(old)))&&
+    equal(old.map(r=>r.path),[c.path,c.launcher_path,...HUB_TARGETS])&&
+    equal(hub?.targets?.map(r=>r.path),HUB_TARGETS)&&
+    sameHash(old[0].sha256,c.sha256)&&sameHash(old[1].sha256,c.launcher_sha256)&&
+    rows.every((r,i)=>r.path===old[i].path&&r.source===old[i].source&&
+      sameHash(r.preimage_sha256,old[i].sha256)&&
+      sameHash(r.sha256,r.path===target?p.sha256:old[i].sha256))&&
+    sameHash(old.find(r=>r.path===target).sha256,p.preimage_sha256)&&
+    rows.slice(2).every((r,i)=>sameHash(r.sha256,hub.targets[i].sha256)&&
+      sameHash(r.preimage_sha256,hub.targets[i].preimage_sha256)),
+    'KRM_AUCTION_HUB_ONLY_SCRIPT_CHANGE');
+  return true;
+}
+function prepareAuctionHubUpdate(root,manifest,baseline,KRM,input) {
+  const u=KRM.rollover.auction_script_update,p=AUCTION_HUB_UPDATE,c=KRM.rollover.config,
+    target='.local/ro-stack/rathena/'+p.script_path,b=baseline?.bundle;
+  check(Array.isArray(b?.config),'KRM_AUCTION_HUB_BASELINE');
+  const rows=b.config.map(r=>({...r,sha256:r.path===target?p.sha256:r.sha256,preimage_sha256:r.sha256}));
+  verifyAuctionHubUpdate(rows,b,KRM);assertFiles(root,b.config);
+  const launcher=manifest.files.find(r=>r.path===c.launcher_path);
+  check(launcher?.source_class==='GIT_SOURCE'&&sameHash(launcher.sha256,c.launcher_sha256)&&
+    sameHash(launcher.production_preimage_sha256,c.launcher_sha256),'KRM_AUCTION_HUB_LAUNCHER_CHANGED');
+  const git=(...args)=>execFileSync('git',['-C',u.native_root,...args],{windowsHide:true,maxBuffer:65536});
+  check(git('remote','get-url','origin').toString().trim()===KRM.native.repository&&
+    KRM.native.repository==='https://github.com/amadiz1988-boop/ghost-island-rathena.git','KRM_AUCTION_HUB_SOURCE');
+  const script=git('show',p.native_sha+':'+p.script_path);
+  check(sameHash(krmDigest(script),p.sha256),'KRM_AUCTION_HUB_SOURCE');
+  const payloads=rows.filter((_,i)=>i!==1).map(r=>{
+    const bytes=r.path===target?script:fs.readFileSync(at(root,r.path));
+    check(sameHash(krmDigest(bytes),r.sha256),'KRM_AUCTION_HUB_PAYLOAD');
+    return {source:r.source,bytes,size:bytes.length};
+  });
+  return {bytes:input,payloads,rows,mode:'APPLY',evidence:{pass:true,mode:'APPLY',
+    changed_keys:[],changed_paths:[target],native_sha:p.native_sha,
+    source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256,
+    unchanged_bytes_preserved:true}};
+}
+
 export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=historicalKrm) {
   const c=KRM.rollover?.config;check(c,'KRM_ROLLOVER_CONFIG_REQUIRED');
   const input=fs.readFileSync(at(root,c.path)),source=fs.readFileSync(at(sourceRoot,c.path));
   check(sameHash(krmDigest(input),c.preimage_sha256) && sameHash(krmDigest(source),c.source_sha256),
     'KRM_CONFIG_SOURCE_OR_PREIMAGE_CHANGED');
+  if(KRM.rollover.auction_script_update)return prepareAuctionHubUpdate(root,manifest,baseline,KRM,input);
   if(c.mode==='ADOPT') {
     let b=baseline?.bundle;
     const spec=KRM.rollover.predecessor;

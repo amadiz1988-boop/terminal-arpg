@@ -25,7 +25,32 @@ export function krmServiceHistorySpec() {
     added_index:{name:'ix_agent_command_service_history',non_unique:1,columns:['char_id','action','command_status','accepted_at','requested_at']},
     rollback:'RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'};
 }
+// Exact Native557 auction migration. The aggregate stays one migration stage.
+export const AUCTION_SQL_PATH='sql-files/upgrades/upgrade_20261008_g8l_auction.sql';
+export const AUCTION_SQL_HASH='468a2bc7c121d0423124b274c888b6beaa1ffa39d236fa319041b1ee4179ed5a';
+export const AUCTION_NATIVE_SHA='557ffba10954eb611353d694c1e20cfa91ceb9bf';
+const auctionTableRows=[["g8l_auction_item_hold",[["unique_id","bigint unsigned","NO",null,""],["detected_at","bigint unsigned","NO",null,""],["reason","varchar(32)","NO",null,""]],["unique_id"],[]],["g8l_auction_listing",[["listing_id","bigint unsigned","NO",null,"auto_increment"],["seller_account_id","int unsigned","NO",null,""],["seller_char_id","int unsigned","NO",null,""],["seller_name","varchar(30)","NO",null,""],["nameid","int unsigned","NO",null,""],["amount","int unsigned","NO",null,""],["refine","tinyint unsigned","NO",null,""],["unique_id","bigint unsigned","NO",null,""],["item_json","text","NO",null,""],["unit_price","bigint unsigned","NO",null,""],["total_price","bigint unsigned","NO",null,""],["listing_fee","bigint unsigned","NO",null,""],["state","varchar(16)","NO",null,""],["version","bigint unsigned","NO",null,""],["create_command_id","char(36)","NO",null,""],["reserve_command_id","char(36)","YES",null,""],["buyer_account_id","int unsigned","NO","0",""],["buyer_char_id","int unsigned","NO","0",""],["created_at","bigint unsigned","NO",null,""],["expires_at","bigint unsigned","NO",null,""],["settled_at","bigint unsigned","NO","0",""]],["listing_id"],[{"name":"listing_create_command","non_unique":0,"columns":["create_command_id"]},{"name":"listing_state_expiry","non_unique":1,"columns":["state","expires_at"]},{"name":"listing_seller_state","non_unique":1,"columns":["seller_char_id","state"]},{"name":"listing_item_state","non_unique":1,"columns":["nameid","state"]}]],["g8l_auction_order",[["order_id","bigint unsigned","NO",null,"auto_increment"],["buyer_account_id","int unsigned","NO",null,""],["buyer_char_id","int unsigned","NO",null,""],["buyer_name","varchar(30)","NO",null,""],["nameid","int unsigned","NO",null,""],["category","varchar(20)","NO",null,""],["unit_price","bigint unsigned","NO",null,""],["quantity_total","int unsigned","NO",null,""],["quantity_filled","int unsigned","NO","0",""],["quantity_reserved","int unsigned","NO","0",""],["deposit_remaining","bigint unsigned","NO",null,""],["listing_fee","bigint unsigned","NO",null,""],["state","varchar(16)","NO",null,""],["version","bigint unsigned","NO",null,""],["create_command_id","char(36)","NO",null,""],["created_at","bigint unsigned","NO",null,""],["expires_at","bigint unsigned","NO",null,""],["settled_at","bigint unsigned","NO","0",""]],["order_id"],[{"name":"order_create_command","non_unique":0,"columns":["create_command_id"]},{"name":"order_state_expiry","non_unique":1,"columns":["state","expires_at"]},{"name":"order_buyer_state","non_unique":1,"columns":["buyer_char_id","state"]},{"name":"order_item_state","non_unique":1,"columns":["nameid","state"]}]],["g8l_auction_order_fill",[["fill_id","bigint unsigned","NO",null,"auto_increment"],["order_id","bigint unsigned","NO",null,""],["command_id","char(36)","NO",null,""],["seller_account_id","int unsigned","NO",null,""],["seller_char_id","int unsigned","NO",null,""],["quantity","int unsigned","NO",null,""],["payment","bigint unsigned","NO",null,""],["tax","bigint unsigned","NO",null,""],["item_json","text","NO",null,""],["state","varchar(16)","NO",null,""],["created_at","bigint unsigned","NO",null,""]],["fill_id"],[{"name":"fill_command","non_unique":0,"columns":["command_id"]},{"name":"fill_order_state","non_unique":1,"columns":["order_id","state"]}]],["g8l_mail",[["mail_id","bigint unsigned","NO",null,"auto_increment"],["dest_char_id","int unsigned","NO",null,""],["sender_kind","varchar(8)","NO",null,""],["sender_name","varchar(30)","NO",null,""],["title","varchar(64)","NO",null,""],["body","text","NO",null,""],["is_read","tinyint unsigned","NO","0",""],["is_starred","tinyint unsigned","NO","0",""],["created_at","bigint unsigned","NO",null,""],["source_ref","varchar(80)","YES",null,""]],["mail_id"],[{"name":"mail_source_ref","non_unique":0,"columns":["source_ref"]},{"name":"mail_dest","non_unique":1,"columns":["dest_char_id","mail_id"]}]],["g8l_mail_attachment",[["attachment_id","bigint unsigned","NO",null,"auto_increment"],["mail_id","bigint unsigned","NO",null,""],["kind","varchar(8)","NO",null,""],["nameid","int unsigned","NO","0",""],["amount","int unsigned","NO","0",""],["unique_id","bigint unsigned","NO","0",""],["item_json","text","YES",null,""],["zeny","bigint unsigned","NO","0",""],["state","varchar(12)","NO",null,""],["claim_command_id","char(36)","YES",null,""],["version","bigint unsigned","NO",null,""]],["attachment_id"],[{"name":"attachment_mail_kind","non_unique":0,"columns":["mail_id","kind"]},{"name":"attachment_state","non_unique":1,"columns":["state"]}]],["g8l_ledger",[["entry_id","bigint unsigned","NO",null,"auto_increment"],["command_id","char(36)","NO",null,""],["operation","varchar(24)","NO",null,""],["from_kind","varchar(12)","NO",null,""],["from_ref","varchar(40)","NO",null,""],["to_kind","varchar(12)","NO",null,""],["to_ref","varchar(40)","NO",null,""],["nameid","int unsigned","NO","0",""],["unique_id","bigint unsigned","NO","0",""],["amount","int unsigned","NO","0",""],["zeny","bigint unsigned","NO","0",""],["created_at","bigint unsigned","NO",null,""]],["entry_id"],[{"name":"ledger_command","non_unique":1,"columns":["command_id"]},{"name":"ledger_unique","non_unique":1,"columns":["unique_id"]}]],["g8l_boundary_intent",[["command_id","char(36)","NO",null,""],["account_id","int unsigned","NO",null,""],["char_id","int unsigned","NO",null,""],["operation","varchar(24)","NO",null,""],["target_ref","varchar(40)","NO",null,""],["before_json","text","NO",null,""],["after_json","text","NO",null,""],["state","varchar(12)","NO",null,""],["created_at","bigint unsigned","NO",null,""],["updated_at","bigint unsigned","NO",null,""]],["command_id"],[{"name":"intent_char_state","non_unique":1,"columns":["char_id","state"]}]]];
+export function krmAuctionSchemaSpec(){
+ const collation={character_set_default:'utf8mb4'};
+ return {kind:'ADDITIVE_TABLE_SET',tables:auctionTableRows.map(([table,columns,primary,indexes])=>({
+  kind:'ADDITIVE_CREATE_TABLE',table,collation,columns:columns.map(([name,type,nullable,def,extra])=>{
+   const text=/^(?:varchar|char|text)/.test(type);
+   return {name,type,nullable,default:def,extra,charset:text?'utf8mb4':null,collation:text?collation:null};}),
+  primary:[...primary],indexes:structuredClone(indexes),checks:[]})),rollback:'RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'};
+}
+export function krmAuctionSchema(c){
+ if(c.sql?.length!==7)return null;
+ const r=c.sql[6];
+ if(r.path!==AUCTION_SQL_PATH||r.git_blob_sha256?.toLowerCase()!==AUCTION_SQL_HASH||
+  c.native?.accepted_source_sha!==AUCTION_NATIVE_SHA||r.source_authority!==undefined||r.source_sha!==undefined||
+  canonical(r.schema_contract)!==canonical(krmAuctionSchemaSpec())||
+  c.rollback?.sql!=='RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'||c.rollback.automatic_destructive_sql!==false)
+  throw Error('KRM_AUCTION_SQL_CONTRACT_INVALID');
+ return r.schema_contract;
+}
+
 export function krmServiceHistoryIndex(KRM = historicalKrm) {
+  if(KRM.sql.length===7){krmAuctionSchema(KRM);return krmServiceHistoryIndex({...KRM,sql:KRM.sql.slice(0,6)});}
   if(KRM.sql.length===6){try{webColumn(KRM);}catch(cause){throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID',{cause});}return krmServiceHistoryIndex({...KRM,sql:KRM.sql.slice(0,5)});}
   if(KRM.sql.length<=4)return null;
   const row=KRM.sql[4];
@@ -47,6 +72,14 @@ export function krmSqlSourceSha(row,KRM=historicalKrm) {
   return KRM.native.accepted_source_sha;
 }
 export function krmAdditiveSqlRetention(KRM = historicalKrm,index) {
+  if(KRM.sql.length===7){
+    const spec=krmAuctionSchema(KRM),added={schema_version:'krm-table-set-retained-rollback-v1',migration:AUCTION_SQL_PATH,
+      sha256:AUCTION_SQL_HASH,tables:spec.tables.map(t=>t.table),receipt_stage:'sql-6',
+      disposition:'RETAIN_SCHEMA_DATA_AND_MIGRATION_RECEIPT',automatic_drop:false,automatic_fact_deletion:false,automatic_receipt_deletion:false};
+    if(index===6)return added;
+    const prior=krmAdditiveSqlRetention({...KRM,sql:KRM.sql.slice(0,6)},index);
+    return index===undefined?{...prior,migrations:[...prior.migrations,added]}:prior;
+  }
   if(KRM.sql.length===6){const added=webColumnRetention(KRM);if(index===5)return added;const prior=krmAdditiveSqlRetention({...KRM,sql:KRM.sql.slice(0,5)},index);return index===undefined?{...prior,migrations:[...prior.migrations,added]}:prior;}
   if(KRM.sql.length===3)return null;
   const row=KRM.sql[3],spec=row?.schema_contract;
@@ -143,7 +176,9 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
     canonical(contract.sql.slice(0,4))===canonical(KRM.sql) && krmServiceHistoryIndex(contract);
   const webSql=contract.sql?.length===6 && webColumn(contract) && krmServiceHistoryIndex(contract) &&
     canonical(contract.sql.slice(0,KRM.sql.length))===canonical(KRM.sql);
-  ensure((historicalSql || serviceSql || webSql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
+  const auctionSql=contract.sql?.length===7 && krmAuctionSchema(contract) && webColumn(contract) &&
+    krmServiceHistoryIndex(contract) && canonical(contract.sql.slice(0,KRM.sql.length))===canonical(KRM.sql);
+  ensure((historicalSql || serviceSql || webSql || auctionSql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
   ensure(contract.native_build?.source_sha===contract.native.accepted_source_sha && contract.native_build?.release_ref===contract.native.release_ref,'BUILD_CONTRACT');
   const manifest=reader(manifestPath,manifestSha256),build=reader(buildReceipt,buildSha256);
   assertKrmTuple(manifest,contract);

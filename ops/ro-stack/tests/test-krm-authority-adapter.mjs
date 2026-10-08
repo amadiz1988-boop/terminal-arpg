@@ -791,3 +791,65 @@ test('G106 DDL failure refuses retry; executor schedules SQL5 before assets/Web 
  const bundle={...f.ctx.bundle,predecessor:{},sql_adoption_count:5,native_mode:'ADOPT',config_mode:'ADOPT'};
  const stages=stagesFor(bundle);assert.ok(stages.indexOf('sql-5')<stages.indexOf('assets'));assert.ok(stages.indexOf('sql-5')<stages.indexOf('web'));assert.equal(adoptsStage(bundle,'native'),true);assert.equal(adoptsStage(bundle,'sql-4'),true);assert.equal(adoptsStage(bundle,'sql-5'),false);
 });
+
+import {AUCTION_SQL_PATH,AUCTION_SQL_HASH,AUCTION_NATIVE_SHA,krmAuctionSchemaSpec,krmAuctionSchema} from '../krm-release-identity.mjs';
+import {classify as classifyAuctionSchema} from '../krm-authority-adapter.mjs';
+function auctionSqlFixture(){
+ const c=structuredClone(KRM);c.sql=structuredClone(currentSql);c.native.accepted_source_sha=AUCTION_NATIVE_SHA;
+ c.sql.push({path:'sql-files/upgrades/2026-10-06-service-entry-history-index.sql',git_blob_sha256:'ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31',schema_contract:krmServiceHistorySpec()});
+ c.sql.push({path:WEB_COLUMN_PATH,source_authority:'WEB',source_sha:c.web.accepted_source_sha,git_blob_sha256:WEB_COLUMN_HASH,schema_contract:webColumnSpec()});
+ const spec=krmAuctionSchemaSpec();c.sql.push({path:AUCTION_SQL_PATH,git_blob_sha256:AUCTION_SQL_HASH,schema_contract:spec});
+ const collation='utf8mb4_general_ci',base=[{kind:'charset',charset:'utf8mb4',default_collation:collation},
+  ...['persistent_agent_command','persistent_agent_live_inventory'].map(table=>({kind:'table',table,engine:'InnoDB',table_type:'BASE TABLE',collation}))];
+ const rows=[...base,...spec.tables.flatMap(s=>[{kind:'table',table:s.table,engine:'InnoDB',table_type:'BASE TABLE',collation},
+  ...s.columns.map((x,i)=>({kind:'column',table:s.table,...x,type:x.type.replace(/\bint\b/,'int(10)'),collation:x.charset?collation:null,ordinal:i+1})),
+  ...[{name:'PRIMARY',non_unique:0,columns:s.primary},...s.indexes].flatMap(idx=>idx.columns.map((column,i)=>({kind:'index',table:s.table,name:idx.name,non_unique:idx.non_unique,column,seq:i+1,sub_part:null,index_type:'BTREE'})))])];
+ return {c,spec,base,rows};
+}
+test('auction exact eight-table SQL retains six previous migrations and all financial data',()=>{
+ const {c,spec}=auctionSqlFixture();assert.equal(spec.tables.length,8);assert.equal(spec.tables.reduce((n,t)=>n+t.columns.length,0),96);
+ assert.equal(krmSqlSchemas(c).length,7);assert.deepEqual(krmSqlSchemas(c).slice(0,6),krmSqlSchemas({...c,sql:c.sql.slice(0,6)}));
+ assert.equal(sqlSourceRoot(c.sql[5],c,'native','web'),'web');assert.equal(sqlSourceRoot(c.sql[6],c,'native','web'),'native');
+ assert.equal(krmAdditiveSqlRetention(c).migrations.length,4);const retention=krmAdditiveSqlRetention(c,6);
+ assert.deepEqual(retention.tables,spec.tables.map(t=>t.table));for(const k of ['automatic_drop','automatic_fact_deletion','automatic_receipt_deletion'])assert.equal(retention[k],false);
+});
+test('auction schema contracts reject wrong source, table, column, index and destructive rollback',()=>{
+ const {c}=auctionSqlFixture();
+ for(const mutate of [x=>x.native.accepted_source_sha='0'.repeat(40),x=>x.sql[6].git_blob_sha256='0'.repeat(64),x=>x.sql[6].path='other.sql',
+  x=>x.sql[6].source_authority='WEB',x=>x.sql[6].source_sha=AUCTION_NATIVE_SHA,x=>x.sql[6].schema_contract.tables.pop(),
+  x=>x.sql[6].schema_contract.tables[1].columns[9].type='int unsigned',x=>x.sql[6].schema_contract.tables[1].indexes[0].non_unique=1,
+  x=>x.rollback.automatic_destructive_sql=true,x=>x.rollback.sql='DROP_TABLES']){
+  const bad=structuredClone(c);mutate(bad);assert.throws(()=>krmSqlSchemas(bad),/KRM_AUCTION_SQL_CONTRACT_INVALID/);
+ }
+});
+test('auction table readback distinguishes entirely absent, compatible and every partial table set',()=>{
+ const {c,spec,base,rows}=auctionSqlFixture();
+ assert.equal(classifyAuctionSchema(6,base,c).evidence.classification,'ABSENT');assert.equal(classifyAuctionSchema(6,base,c).state,'BEFORE');
+ assert.equal(classifyAuctionSchema(6,rows,c).evidence.classification,'COMPATIBLE');assert.equal(classifyAuctionSchema(6,rows,c).state,'AFTER');
+ for(const table of spec.tables){const r=classifyAuctionSchema(6,rows.filter(r=>r.table!==table.table),c);assert.equal(r.state,'AMBIGUOUS');assert.equal(r.evidence.classification,'PARTIAL');}
+ assert.equal(sqlStateAllowed(c,6,'AFTER',6),true);assert.equal(sqlStateAllowed(c,6,'AMBIGUOUS',6),false);
+});
+test('auction mismatched monetary columns and every incomplete table fail closed',()=>{
+ const {c,spec,rows}=auctionSqlFixture();
+ for(const table of spec.tables){const r=classifyAuctionSchema(6,rows.filter(r=>!(r.kind==='column'&&r.table===table.table&&r.ordinal===1)),c);assert.equal(r.state,'AMBIGUOUS');assert.equal(r.evidence.classification,'MISMATCH');}
+ for(const mutate of [r=>r.find(x=>x.kind==='column'&&x.name==='unit_price').type='int unsigned',
+  r=>r.find(x=>x.kind==='column'&&x.name==='item_json').nullable='YES',r=>r.find(x=>x.kind==='table'&&x.table==='g8l_ledger').engine='MyISAM',
+  r=>r.find(x=>x.kind==='index'&&x.name==='attachment_mail_kind').non_unique=1,
+  r=>r.find(x=>x.kind==='index'&&x.name==='listing_create_command').sub_part=8,
+  r=>r.find(x=>x.kind==='column'&&x.name==='sender_name').collation='utf8mb4_bin',r=>r.push({...r.find(x=>x.kind==='table'&&x.table==='g8l_mail')})]){
+  const bad=structuredClone(rows);mutate(bad);assert.equal(classifyAuctionSchema(6,bad,c).evidence.classification,'MISMATCH');
+ }
+ assert.equal(classifyAuctionSchema(6,rows.filter(x=>x.kind!=='charset'),c).state,'AMBIGUOUS');
+});
+
+import {verifyKrmSqlSuperset} from '../krm-release-bundle.mjs';
+test('auction sealing binds exact seventh migration and preserves every existing SQL receipt',()=>{
+ const {c}=auctionSqlFixture(),sql=c.sql.map((r,i)=>({path:r.path,source:`sql/${i}.sql`,sha256:r.git_blob_sha256}));
+ const old={sql:sql.slice(0,6)},next={sql,sql_adoption_count:6};assert.ok(verifyKrmSqlSuperset(next,old,c));
+ assert.ok(verifyKrmSqlSuperset({...next,sql_adoption_count:7},{sql},c));
+ for(const mutate of [x=>x.sql[0].sha256='0'.repeat(64),x=>x.sql[6].sha256='0'.repeat(64),
+  x=>x.sql[6].source='sql/other.sql',x=>x.sql_adoption_count=5,x=>x.sql[6].path='other.sql']){
+  const bad=structuredClone(next);mutate(bad);assert.throws(()=>verifyKrmSqlSuperset(bad,old,c),/KRM_SQL_SUPERSET_INVALID/);
+ }
+ assert.throws(()=>verifyKrmSqlSuperset({...next,sql_adoption_count:5},{sql:sql.slice(0,5)},c),/KRM_SQL_SUPERSET_INVALID/);
+});

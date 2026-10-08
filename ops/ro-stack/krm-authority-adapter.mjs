@@ -73,6 +73,7 @@ const schemas = [
 // The fourth migration is supplied by Native as exact pinned SQL plus a
 // declarative information_schema contract. This module generates no DDL.
 export function krmSqlSchemas(KRM=historicalKrm) {
+  if(KRM.sql.length===7){krmAdditiveSqlRetention(KRM,6);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,6)}),KRM.sql[6].schema_contract];}
   if(KRM.sql.length===6){krmServiceHistoryIndex(KRM);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,5)}),webColumn(KRM)];}
   krmAdditiveSqlRetention(KRM);
   need([3,4,5].includes(KRM.sql.length),'KRM_SQL_SUPERSET_INVALID');
@@ -98,7 +99,7 @@ export function krmSqlSchemas(KRM=historicalKrm) {
   const service=krmServiceHistoryIndex(KRM);
   return [...schemas,spec,...(service?[service]:[])];
 }
-const sqlTables=(KRM=historicalKrm)=>[...new Set([...tables,...krmSqlSchemas(KRM).slice(3).map(x=>x.table)])];
+const sqlTables=(KRM=historicalKrm)=>[...new Set([...tables,...krmSqlSchemas(KRM).slice(3).flatMap(x=>x.tables?x.tables.map(t=>t.table):[x.table])])];
 const type = x => String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase())
   .join('').replace(/\b(tinyint|smallint|mediumint|int|bigint)\(\d+\)/g,'$1');
 const defaultValue = x => x === 'NULL' || x === null ? null : String(x);
@@ -110,7 +111,19 @@ function columnMatches(actual,expected,resolveCollation=x=>x) {
 }
 const checkClause=x=>String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase().replace(/\s+/g,'')).join('');
 export function classify(index,rows,KRM=historicalKrm) {
-  const spec=krmSqlSchemas(KRM)[index], reasons=[];
+  const spec=krmSqlSchemas(KRM)[index],row=KRM.sql[index];
+  if(spec.kind==='ADDITIVE_TABLE_SET'){
+    const results=spec.tables.map(s=>classifySchema(s,rows,row));
+    const classification=results.some(r=>r.state==='AMBIGUOUS')?'MISMATCH':
+      results.every(r=>r.state==='BEFORE')?'ABSENT':results.every(r=>r.state==='AFTER')?'COMPATIBLE':'PARTIAL';
+    return {state:classification==='ABSENT'?'BEFORE':classification==='COMPATIBLE'?'AFTER':'AMBIGUOUS',
+      evidence:{path:row.path,sha256:row.git_blob_sha256,classification,tables:results.map(r=>({table:r.evidence.table,state:r.state,reasons:r.evidence.reasons})),
+        reasons:['PARTIAL','MISMATCH'].includes(classification)?['AUCTION_TABLE_SET_'+classification]:[],information_schema:rows,measured_at:new Date().toISOString()}};
+  }
+  return classifySchema(spec,rows,row);
+}
+function classifySchema(spec,rows,sqlRow) {
+  const reasons=[];
   const resolveCollation=x=>{
     if(typeof x==='string' || x===null)return x;
     const matches=rows.filter(r=>r.kind==='charset' && r.charset===x?.character_set_default);
@@ -147,13 +160,13 @@ export function classify(index,rows,KRM=historicalKrm) {
     if(!full)reasons.push('SERVICE_INDEX_BASE_SCHEMA_CHANGED');
     if(addedRows.length && !addedFull)reasons.push('SERVICE_INDEX_SHAPE_CHANGED');
     const state=reasons.length?'AMBIGUOUS':addedFull?'AFTER':'BEFORE';
-    return {state,evidence:{path:KRM.sql[index].path,sha256:KRM.sql[index].git_blob_sha256,
+    return {state,evidence:{path:sqlRow.path,sha256:sqlRow.git_blob_sha256,
       table:spec.table,reasons,information_schema:rows,measured_at:new Date().toISOString()}};
   }
   if(addedColumn){
     if(!full)reasons.push('WEB_COLUMN_BASE_SCHEMA_CHANGED');
     if(addedColumnRows.length && !(addedColumnRows.length===1&&Number(addedColumnRows[0].ordinal)===spec.columns.length+1&&columnMatches(addedColumnRows[0],addedColumn)))reasons.push('WEB_COLUMN_SHAPE_CHANGED');
-    return {state:reasons.length?'AMBIGUOUS':addedColumnRows.length?'AFTER':'BEFORE',evidence:{path:KRM.sql[index].path,sha256:KRM.sql[index].git_blob_sha256,table:spec.table,reasons,information_schema:rows,measured_at:new Date().toISOString()}};
+    return {state:reasons.length?'AMBIGUOUS':addedColumnRows.length?'AFTER':'BEFORE',evidence:{path:sqlRow.path,sha256:sqlRow.git_blob_sha256,table:spec.table,reasons,information_schema:rows,measured_at:new Date().toISOString()}};
   }
   let alterAbsent=true,alterFull=true;
   if (spec.alter) {
@@ -165,7 +178,7 @@ export function classify(index,rows,KRM=historicalKrm) {
   if (!alterAbsent && !alterFull) reasons.push('ALTER_POSTCONDITIONS_INCOMPLETE');
   const state=reasons.length ? 'AMBIGUOUS' : full && alterFull ? 'AFTER' : absent && alterAbsent ? 'BEFORE' : 'AMBIGUOUS';
   if (state==='AMBIGUOUS' && !reasons.length) reasons.push('PARTIAL_MIGRATION');
-  return {state,evidence:{path:KRM.sql[index].path,sha256:KRM.sql[index].git_blob_sha256,
+  return {state,evidence:{path:sqlRow.path,sha256:sqlRow.git_blob_sha256,
     table:spec.table,reasons,information_schema:rows,measured_at:new Date().toISOString()}};
 }
 

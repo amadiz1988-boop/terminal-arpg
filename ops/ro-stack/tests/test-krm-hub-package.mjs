@@ -433,3 +433,60 @@ test('G108 exact-five Hub rejects unknown, duplicate, extra, kind/name/order and
     assert.throws(()=>inspectHubPackageTargets(f.root,f.packageSpec,f.config),/KRM_HUB_IDENTITY_INVALID/);
   });
 });
+
+const auctionScript=Buffer.from("// CI824_SHARED_SERVICE_HUB_V1. Isolated source; not in shared script load chain.\n// AUCTION is a service-enter endpoint. Trades remain Native command operations.\ng8l_hub,24,12,4\tscript\tAuction Keeper::G8L_HubAuction\t4_F_01,{\n\tclose;\n}\n\n// Display identity is tools/shared-service-hub/hub.json. No instance or spawn.\n// Load with the generated Merchant script only after governed parent integration.\ng8l_hub\tmapflag\ttown\ng8l_hub\tmapflag\tnoskill\ng8l_hub\tmapflag\tnobranch\ng8l_hub\tmapflag\tnomemo\ng8l_hub\tmapflag\tpvp\toff\ng8l_hub\tmapflag\tgvg\toff\ng8l_hub\tmapflag\tgvg_te\toff\ng8l_hub\tmapflag\tbattleground\toff\n\ng8l_hub,24,20,4\tscript\tSindri and Brok::G8L_HubRefine\t4_M_DWARF,{\n\tmes \"Sindri and Brok\";\n\tif (!getbattleflag(\"feature.refineui\")) {\n\t\tmes \"\u670d\u52d9\u76ee\u524d\u5c1a\u672a\u958b\u653e\u3002\";\n\t\tclose;\n\t}\n\tclose2;\n\trefineui();\n\tend;\n}\n\n// Leading # keeps the undecided name out of player-facing labels.\n// Web consumers use displayName=null/namePending=true, never the internal id.\n// Reuse the Prontera 40-Zeny fee; F_KafStor retains skills, ticket, password,\n// inventory, capacity and fee authority. No savepoint or return warp here.\ng8l_hub,19,24,4\tscript\t#G8L_HubStorage\t112,{\n\tmes \"\u8acb\u9078\u64c7\u670d\u52d9\u3002\";\n\tnext;\n\tif (select(\"Use Storage:Cancel\") == 1) {\n\t\tcallfunc \"F_KafStor\",0,40,0;\n\t}\n\tclose;\n}\n\n// G8L-108 single direct-job service. Legacy job quests remain loaded separately.\ng8l_hub,14,24,4\tscript\t\u8f49\u8077\u5c0e\u5e2b::G8L_HubJobChange\t4_F_01,{\n\tmes \"[\u8f49\u8077\u5c0e\u5e2b]\";\n\t.@current = Class;\n\t.@count = g8ljoboptions(3);\n\tif (.@count == 0) { mes g8ljoboptions(1); close; }\n\t.@menu$ = g8ljoboptions(0);\n\tfor (.@i = 0; .@i < .@count; ++.@i) .@jobs[.@i] = g8ljoboptions(2, .@i);\n\tmes \"\u8acb\u9078\u64c7\u4e0b\u4e00\u500b\u8077\u696d\u3002\";\n\t.@choice = select(.@menu$ + \":\u53d6\u6d88\") - 1;\n\tif (.@choice >= .@count) close;\n\t.@target = .@jobs[.@choice];\n\tmes \"\u78ba\u8a8d\u8f49\u8077\u55ce\uff1f\";\n\tif (select(\"\u78ba\u8a8d\u8f49\u8077:\u53d6\u6d88\") == 2) close;\n\tif (g8ljobchange(.@target, .@current)) mes \"\u8f49\u8077\u6210\u529f\u3002\";\n\telse mes \"\u89d2\u8272\u72c0\u614b\u5df2\u66f4\u65b0\uff0c\u8acb\u91cd\u65b0\u78ba\u8a8d\u53ef\u8f49\u8077\u8077\u696d\u3002\";\n\tclose;\n}\n\n// CI-824-TW card synthesis. Pools, cost and the draw are Persistent Agent authority\n// (conf/card_synthesis_pools.json via service_card_synthesis); this NPC only marks the spot.\ng8l_hub,24,24,4\tscript\tCard Alchemist::G8L_HubCardSynth\t4_M_ALCHE_A,{\n\tmes \"[Card Alchemist]\";\n\tmes \"\u5361\u7247\u5408\u6210\u8acb\u7531\u89d2\u8272\u670d\u52d9\u9801\u9762\u9001\u51fa\u3002\";\n\tclose;\n}\n");
+
+import {AUCTION_HUB_UPDATE,verifyAuctionHubUpdate} from '../krm-rollover-admission.mjs';
+function auctionHubFixture(t){
+  const f=setup(t),applied=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{}),
+    p=AUCTION_HUB_UPDATE,target=f.prefix+p.script_path;
+  const inserted=Buffer.from('// AUCTION is a service-enter endpoint. Trades remain Native command operations.\ng8l_hub,24,12,4\tscript\tAuction Keeper::G8L_HubAuction\t4_F_01,{\n\tclose;\n}\n\n');
+  assert.ok(auctionScript.includes(inserted));
+  const before=Buffer.from(auctionScript.toString().replace(inserted.toString(),''));
+  assert.equal(krmDigest(before).toLowerCase(),p.preimage_sha256);
+  const payload=new Map(applied.payloads.map(r=>[r.source,r.bytes]));
+  for(const row of applied.rows)put(f.root,row.path,row.path===target?before:
+    row.path===f.launcher?'new-launcher':payload.get(row.source));
+  const rows=applied.rows.map(r=>({...r,sha256:hash(at(f.root,r.path)),preimage_sha256:hash(at(f.root,r.path))})),
+    previous={config:rows,config_identity_sha256:krmDigest(JSON.stringify(rows))},c=structuredClone(KRM);
+  c.native={...c.native,accepted_source_sha:p.native_sha,repository:'https://github.com/amadiz1988-boop/ghost-island-rathena.git'};
+  c.rollover.config={...c.rollover.config,mode:'APPLY',changed_keys:[],sha256:rows[0].sha256,preimage_sha256:rows[0].sha256};
+  c.rollover.auction_script_update={...p,native_root:process.env.AUCTION_NATIVE_SOURCE||f.sourceRoot};
+  c.rollover.hub_package.targets=rows.slice(2).map(r=>({...r,sha256:r.path===target?p.sha256:r.sha256}));
+  const next=rows.map(r=>({...r,sha256:r.path===target?p.sha256:r.sha256})),
+    manifest={files:[{...f.manifest.files[0],production_preimage_sha256:rows[1].sha256}]};
+  return {...f,c,previous,next,manifest,before,target};
+}
+test('auction Hub update allows only pinned five-line script delta and retains all other config',t=>{
+  const f=auctionHubFixture(t);
+  assert.equal(verifyAuctionHubUpdate(f.next,f.previous,f.c),true);
+  assert.equal(verifyKrmHubConfigMode({config_mode:'APPLY',config:f.next},f.previous,f.c),true);
+  assert.throws(()=>verifyKrmHubConfigMode({config_mode:'ADOPT',config:f.next},f.previous,f.c),/AUCTION_HUB_CONFIG_MODE/);
+  for(let i=0;i<10;i++){
+    const changed=structuredClone(f.next);changed[i].sha256='0'.repeat(64);
+    assert.throws(()=>verifyAuctionHubUpdate(changed,f.previous,f.c),/ONLY_SCRIPT_CHANGE/);
+    const preimage=structuredClone(f.next);preimage[i].preimage_sha256=null;
+    assert.throws(()=>verifyAuctionHubUpdate(preimage,f.previous,f.c),/ONLY_SCRIPT_CHANGE/);
+  }
+  for(const mutate of [c=>c.rollover.config.changed_keys=['allowlist'],c=>c.native.accepted_source_sha='0'.repeat(40),
+    c=>c.rollover.auction_script_update.script_path='npc/custom/generated.txt',c=>c.rollover.auction_script_update.sha256='0'.repeat(64),
+    c=>c.rollover.config.mode='ADOPT',c=>c.rollover.auction_script_update.extra=true]){
+    const c=structuredClone(f.c);mutate(c);assert.throws(()=>verifyAuctionHubUpdate(f.next,f.previous,c),/AUCTION_HUB_CONTRACT/);
+  }
+  assert.throws(()=>verifyAuctionHubUpdate(f.next,{...f.previous,config_identity_sha256:'0'.repeat(64)},f.c),/ONLY_SCRIPT_CHANGE/);
+});
+test('auction Hub actual Git source seals exact payload and retains rollback preimages',
+  {skip:!process.env.AUCTION_NATIVE_SOURCE},t=>{
+  const f=auctionHubFixture(t),result=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{bundle:f.previous},f.c);
+  assert.equal(result.mode,'APPLY');assert.equal(result.payloads.length,9);assert.deepEqual(result.rows,f.next);
+  put(f.bundleRoot,'payload/'+f.launcher,'new-launcher');sealRolloverConfigPayloads(f.bundleRoot,result);
+  assert.ok(fs.readFileSync(at(f.bundleRoot,'config/'+f.target)).equals(auctionScript));
+  assert.ok(fs.readFileSync(at(f.root,f.target)).equals(f.before));
+  for(const r of result.rows)assert.equal(hash(at(f.bundleRoot,r.source)).toLowerCase(),r.sha256.toLowerCase());
+  const rollback=rolloverRollback({bundle:{release:{web_sha:'w',native_sha:'n'},native:[]},
+    predecessor:{journal:{path:'old/journal.json',sha256:'a'.repeat(64)},bundle_sha256:'b'.repeat(64)}},f.manifest,result,f.c);
+  assert.equal(rollback.config_preimages.length,10);
+  assert.ok(rollback.config_preimages.every((r,i)=>r.action==='RESTORE_PREIMAGE'&&r.sha256===f.next[i].preimage_sha256));
+  fs.appendFileSync(at(f.root,f.target),'drift');
+  assert.throws(()=>prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{bundle:f.previous},f.c));
+});
