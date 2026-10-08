@@ -1,5 +1,8 @@
 const integer = (value, minimum = 0) =>
   Number.isSafeInteger(value) && value >= minimum;
+// Hub refine-metal shop (Native npc/custom/g8l_service_hub.txt). It shares the
+// Merchant contract but is offered only inside the Refine window.
+export const REFINE_METAL_SHOP = '#G8L_HubRefineMetal';
 
 export function parseMerchantCatalog(value) {
   if (!value || typeof value !== 'object' || value.schemaVersion !== 1 ||

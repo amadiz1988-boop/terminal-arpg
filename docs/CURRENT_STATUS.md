@@ -1,3 +1,13 @@
+# G91 local integration update 2026-10-08
+
+PC9_G91_G90_LOCAL_INTEGRATION_COMMIT_20261008: G91 UI/material purchase/ore exchange is integrated locally on Web635f1385 and Nativec17. Native checkpoint: `39bd921688d381763c643505ee7c1d1aa8ec7f26`; Web checkpoint is the commit containing this entry. Original Web6a07/Nativea845 checkpoints remain retained. This Web parent is an accepted source candidate, not a claim about current deployed bytes.
+
+Direct checks: Web39, Native command contract760, source wiring/invariance31, reused Native receipt to Web8, preservation47 PASS. Existing source fixture/build evidence is retained; no new full build or formal candidate receipt. Static parity remains INCONCLUSIVE. Chance presentation, formal release rebind and desktop/mobile/player acceptance remain OPEN. Prices200/1000, 5:1 exchange, original merchant route and G106 pending/activate are retained. No Production/SQL/service/lease/push/seal/cleanup or Browser execution.
+
+Details: `docs/project-control/g8l91-local-integration-20261008.md`.
+
+---
+
 # 目前狀態
 
 ## 2026-10-07 G106 已選呈現來源整合

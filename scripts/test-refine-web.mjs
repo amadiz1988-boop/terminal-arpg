@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parseRefineCatalog,refineSnapshot,refinePayload,validateRefineIntent,parseRefineReceipt,refineReadbackReady} from '../ops/ro-stack/dashboard/refine-contract.mjs';
+import {parseRefineCatalog,refineSnapshot,refinePayload,validateRefineIntent,parseRefineReceipt,refineReadbackReady,
+ exchangePayload,validateExchangeIntent,parseExchangeReceipt,exchangeReceiptMatches,exchangeReadbackReady} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
+import {ExchangeController} from '../ops/ro-stack/dashboard/ore-exchange-session.mjs';
 import {readRefineSnapshot} from '../ops/ro-stack/persistent-agent/refine-read-model.mjs';
-import {input,receipt,afterInput,commandId} from './fixtures/refine.mjs';
+import {input,receipt,afterInput,commandId,service} from './fixtures/refine.mjs';
 const snapshot=()=>refineSnapshot(input());
 const intent=()=>{const s=snapshot();return refinePayload(s,s.items[0],s.items[0].options[0],false,s.services[0],commandId);};
 const pending=()=>({...intent(),charId:7,accountId:8});
@@ -12,6 +14,73 @@ const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(
 test('Native options parsed without JS cost or legality tables',()=>{
  const v=input();assert.ok(parseRefineCatalog(v.row.catalog));assert.equal(snapshot().items[0].options[1].zeny,125);
  v.row.catalog.items[0].options[0].zeny='50';assert.equal(parseRefineCatalog(v.row.catalog),null);
+});
+// Ore exchange: Native-projected offers, one command per batch count, receipt plus bag readback.
+const exchangeInput=(rough=12,refined=1)=>{
+ const v=input();const add=(inventoryIndex,itemId,amount)=>{v.model.inventory.push({inventoryIndex,itemId,inventoryGeneration:10,amount,refine:0});
+  v.row.catalog.items.push({inventoryIndex,itemId,inventoryGeneration:'10',currentRefine:0,identity:{nameid:itemId},eligible:false,reason:'REFINE_LEVEL_UNAVAILABLE',options:[]});};
+ add(6,757,rough);add(7,985,refined);
+ v.row.catalog.exchanges=[{fromItemId:757,toItemId:985,ratio:5,maxBatches:Math.floor(rough/5),reason:''},{fromItemId:756,toItemId:984,ratio:5,maxBatches:0,reason:'EXCHANGE_MATERIAL_INSUFFICIENT'}];
+ return v;
+};
+const exchangeIntent=(s,batches=2)=>exchangePayload(s,s.exchanges[0],batches,s.services[0],commandId);
+const exchangeReceipt=(batches=2,id=commandId)=>({status:'CONFIRMED',operation:'ORE_EXCHANGE',commandId:id,npcName:service.npcName,targetMap:service.targetMap,
+ fromItemId:757,toItemId:985,ratio:5,batches,fromAmountBefore:12,fromAmountAfter:12-5*batches,toAmountBefore:1,toAmountAfter:1+batches,
+ inventoryGenerationBefore:10,inventoryGenerationAfter:11,resultingRevision:23});
+const exchangeAfter=r=>{const v=exchangeInput(r.fromAmountAfter,r.toAmountAfter);v.state.revision=v.live.revision=v.model.character.revision=23;
+ v.row.revision=v.row.catalog.revision='23';v.row.inventoryGeneration=v.row.catalog.inventoryGeneration='11';v.model.character.inventoryGeneration=11;
+ for(const i of v.model.inventory)i.inventoryGeneration=11;for(const i of v.row.catalog.items)i.inventoryGeneration='11';return v;};
+test('exchange offers are optional Native data and malformed offers fail closed',()=>{
+ assert.deepEqual(snapshot().exchanges,[]);
+ assert.equal(refineSnapshot(exchangeInput()).exchanges[0].maxBatches,2);
+ for(const change of [e=>e.ratio=0,e=>e.maxBatches=-1,e=>e.fromItemId='757',e=>delete e.reason]){const v=exchangeInput();change(v.row.catalog.exchanges[0]);assert.equal(refineSnapshot(v).consistent,false);}
+ const v=exchangeInput();v.row.catalog.exchanges.push({...v.row.catalog.exchanges[0]});assert.equal(refineSnapshot(v).consistent,false);
+});
+test('exchange intent admits one offered batch count and nothing else',()=>{
+ const s=refineSnapshot(exchangeInput());const p=exchangeIntent(s);
+ assert.deepEqual(validateExchangeIntent(s,p),p);assert.equal(exchangeIntent(s,2).batches,2);
+ assert.throws(()=>exchangeIntent(s,3));assert.throws(()=>exchangeIntent(s,0));
+ assert.throws(()=>exchangePayload(s,s.exchanges[1],1,s.services[0],commandId));
+ for(const bad of [{...p,ratio:1},{...p,expectedRevision:19},{...p,inventoryGeneration:9},{...p,toItemId:984},{...p,batches:3},{...p,npcName:'Other'}])
+  assert.throws(()=>validateExchangeIntent(s,bad));
+});
+test('exchange receipt arithmetic, identity and bag readback',()=>{
+ const s=refineSnapshot(exchangeInput()),pending={...exchangeIntent(s),charId:7,accountId:8},r=exchangeReceipt();
+ assert.ok(parseExchangeReceipt(r));
+ for(const bad of [{...r,fromAmountAfter:3},{...r,toAmountAfter:2},{...r,operation:'REFINE'},{...r,inventoryGenerationAfter:10}])assert.equal(parseExchangeReceipt(bad),null);
+ assert.equal(exchangeReceiptMatches({...r,batches:1,fromAmountAfter:7,toAmountAfter:2},pending),false);
+ const after=refineSnapshot(exchangeAfter(r));assert.ok(exchangeReadbackReady(after,r,pending));
+ assert.equal(exchangeReadbackReady(s,r,pending),false);
+ const wrong=exchangeAfter({...r,fromAmountAfter:7});assert.equal(exchangeReadbackReady(refineSnapshot(wrong),r,pending),false);
+});
+const exchangeHarness=(script)=>{const posts=[];let current=exchangeInput();const request=async(path,options={})=>{
+  if(path==='/api/refine')return refineSnapshot(structuredClone(current));
+  if(options.method==='POST'){posts.push(JSON.parse(options.body));if(script.post)throw script.post;return {command:{status:'QUEUED'}};}
+  const c=script.command(posts.at(-1));if(c.status==='CONFIRMED')current=exchangeAfter(c.receipt);return {command:c};};
+ return {posts,controller:new ExchangeController({request,storage:storage(),wait:async()=>{},newId:()=>commandId})};};
+test('exchange controller confirms from receipt plus readback and sends one command',async()=>{
+ const h=exchangeHarness({command:p=>({commandId:p.commandId,action:'service_ore_exchange',status:'CONFIRMED',receipt:exchangeReceipt(p.batches)})});
+ const s=refineSnapshot(exchangeInput());await h.controller.submit(s.exchanges[0],2,s.services[0]);
+ assert.equal(h.controller.state,'CONFIRMED');assert.equal(h.posts.length,1);assert.equal(h.posts[0].batches,2);assert.equal(h.controller.pending,null);
+});
+test('exchange rejection unlocks; ambiguous POST keeps the command and never retries',async()=>{
+ let h=exchangeHarness({command:p=>({commandId:p.commandId,action:'service_ore_exchange',status:'REJECTED',reasonCode:'EXCHANGE_CAPACITY'})});
+ let s=refineSnapshot(exchangeInput());await h.controller.submit(s.exchanges[0],1,s.services[0]);
+ assert.equal(h.controller.state,'REJECTED');assert.equal(h.controller.pending,null);
+ h=exchangeHarness({post:Object.assign(Error('network'),{status:502}),command:()=>{throw Error('unused');}});
+ await h.controller.submit(s.exchanges[0],1,s.services[0]);
+ assert.equal(h.controller.state,'UNCERTAIN');assert.ok(h.controller.pending);
+ assert.equal(await h.controller.submit(s.exchanges[0],1,s.services[0]),false);assert.equal(h.posts.length,1);
+});
+test('Dashboard admits and parses service_ore_exchange only through the refine snapshot',()=>{
+ const source=readFileSync('ops/ro-stack/dashboard.mjs','utf8').replaceAll('\r\n','\n');
+ assert.match(source,/action === 'service_ore_exchange'\) \{\n\s+\/\/ Native re-validates[^\n]*\n\s+const snapshot = await readRefineSnapshot\(account\);/);
+ assert.match(source,/'service_ore_exchange' \? parseExchangeReceipt/);
+});
+test('optional Native success rate must be an integer within 0~10000',()=>{
+ for(const [chance,ok] of [[6000,true],[0,true],[10000,true],[10001,false],['6000',false],[-1,false],[60.5,false]]){
+  const v=input();v.row.catalog.items[0].options[0].chance=chance;assert.equal(Boolean(parseRefineCatalog(v.row.catalog)),ok,String(chance));
+ }
 });
 for(const [name,change] of [
  ['stale generation',v=>v.row.catalog.inventoryGeneration='9'],['stale revision',v=>v.state.revision=21],
@@ -71,8 +140,8 @@ test('unknown blocks new transaction and retains pending',async()=>{const h=harn
 test('receipt with stale readback remains reconciling',async()=>{const h=harness();h.c.request=async path=>path==='/api/refine'?snapshot():{command:{commandId,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};
  h.store.setItem('refine-pending-7',JSON.stringify(pending()));await h.c.resume();assert.equal(h.c.state,'RECONCILING');assert.ok(h.c.pending);});
 test('NO_BROWSER_RNG and Dashboard integration canaries',()=>{
- for(const file of ['refine-ui.mjs','refine-frozen-ui.mjs','refine-session.mjs','refine-contract.mjs'])assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`,import.meta.url),'utf8'),/Math\.random\s*\(/);
- const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');assert.match(source,/validateRefineIntent\(snapshot, body\)/);assert.match(source,/parseRefineReceipt : parseMerchantReceipt/);
+ for(const file of ['refine-ui.mjs','refine-frozen-ui.mjs','refine-session.mjs','refine-contract.mjs','ore-exchange-session.mjs'])assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`,import.meta.url),'utf8'),/Math\.random\s*\(/);
+ const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8').replaceAll('\r\n','\n');assert.match(source,/validateRefineIntent\(snapshot, body\)/);assert.match(source,/'service_refine_item' \? parseRefineReceipt :/);
  const html=readFileSync(new URL('../ops/ro-stack/dashboard/index.html',import.meta.url),'utf8');assert.match(html,/data-tab="refine"/);assert.match(html,/refine-ui.mjs/);
 });
 
@@ -97,7 +166,7 @@ test('malformed or mismatched receipt cannot confirm',()=>{
  assert.equal(refineReadbackReady(refineSnapshot(afterInput(r)),r,{...pending(),costType:1}),false);
 });
 test('API auth, rollout and receipt wiring remain scoped',()=>{
- const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8').replaceAll('\r\n','\n');
  assert.equal((source.match(/'service_refine_item',/g)||[]).length,2);
  assert.match(source,/url.pathname === '\/api\/refine'[\s\S]{0,130}login_required/);
  assert.match(source,/c.char_id=\$\{charId\} AND s.account_id=\$\{Number\(account.accountId\)\}/);

@@ -781,3 +781,185 @@
   .forge-list { background: rgb(22 12 6 / 55%); border-color: rgb(246 217 160 / 22%); }
   .forge-window .town-service-notice { background: rgb(18 10 6 / 70%); }
 }
+/* Refine layout v2: the forge film stays clear. The equipment list, refine details
+   and actions use the space below the stage; materials go into the anvil slots. */
+.refine-scene .town-service-window.forge-window {
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100cqw - 16px), calc((100cqh - 16px - 30px - 176px) * 16 / 9));
+  max-height: none;
+}
+.refine-scene .forge-refine { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* clip (not hidden): focusing an anvil slot must never scroll the film inside the stage. */
+.refine-scene .forge-stage { flex: none; overflow: clip; }
+.forge-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  background: linear-gradient(#1d130c, #120a06);
+  overflow: hidden;
+}
+.forge-panel .forge-list {
+  position: static;
+  z-index: auto;
+  width: auto;
+  max-height: none;
+  min-height: 0;
+}
+.forge-list-title {
+  padding: 5px 10px;
+  border-bottom: 1px solid rgb(246 217 160 / 25%);
+  color: #fbe7bb;
+  font-size: 13px;
+  font-weight: bold;
+}
+.forge-panel .forge-list-rows { flex: 1 1 auto; min-height: 0; }
+.forge-detail { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.forge-info {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.forge-info dt { color: #c9b48a; }
+.forge-info dd { margin: 0; color: #f6e7c6; overflow-wrap: anywhere; }
+.forge-info dd.pending { color: #8fc4ff; }
+.forge-detail-foot { display: flex; align-items: flex-end; gap: 8px; margin-top: auto; }
+.forge-panel .town-service-notice {
+  position: static;
+  flex: 1 1 auto;
+  align-self: center;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 28%);
+  color: #f2d9a8;
+  font-size: 12px;
+}
+.forge-panel .forge-actions {
+  position: static;
+  z-index: auto;
+  translate: none;
+  width: auto;
+  flex: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  justify-content: flex-end;
+  background: none;
+}
+.forge-panel .forge-actions .refine-button,
+.forge-panel .forge-result-button { width: 116px; }
+/* Anvil slots are buttons: blue places the material, red the Blacksmith Blessing. */
+.forge-slot-material,
+.forge-slot-blessing { border: 0; padding: 0; font: inherit; cursor: pointer; }
+.forge-slot-material:disabled,
+.forge-slot-blessing:disabled { cursor: default; }
+.forge-slot-material:hover:not(:disabled),
+.forge-slot-blessing:hover:not(:disabled) { opacity: 1; }
+.forge-slot-material:focus-visible,
+.forge-slot-blessing:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+.forge-slot-material.forge-awaiting { animation: forge-slot-await 1.6s ease-in-out infinite; }
+.forge-slot-blessing.available { opacity: 0.8; }
+.forge-slot-blessing.filled { opacity: 0.95; }
+.forge-slot.forge-hint,
+.forge-list.forge-hint { animation: forge-slot-hint 0.5s ease-in-out 2; }
+@keyframes forge-slot-await { 50% { opacity: 1; filter: brightness(1.45); } }
+@keyframes forge-slot-hint { 50% { scale: 1.18; opacity: 1; filter: brightness(1.6); } }
+.forge-list.forge-hint { animation-name: forge-list-hint; }
+@keyframes forge-list-hint { 50% { box-shadow: 0 0 0 2px #ffd27a; } }
+.forge-slot-count {
+  position: absolute;
+  right: 16%;
+  bottom: 12%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+/* Material picker and refine confirmation dialogs. */
+.refine-dialog { width: min(340px, calc(100% - 32px)); }
+.refine-material-body { gap: 6px; }
+.refine-material-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid #c8d0d6;
+  border-radius: 6px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.refine-material-row:hover,
+.refine-material-row:focus-visible { border-color: #6f9ad6; background: #eef4fc; }
+.refine-material-row.selected { border-color: #3f78c7; background: #e2edfb; }
+.refine-material-text { display: flex; flex-direction: column; min-width: 0; }
+.refine-material-text small { color: #4d5b6b; }
+.refine-confirm-cost,
+.refine-confirm-blessing { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .forge-slot-material.forge-awaiting,
+  .forge-slot.forge-hint,
+  .forge-list.forge-hint { animation: none; }
+}
+@media (max-width: 520px) {
+  .refine-scene .town-service-window.forge-window { width: calc(100% - 16px); }
+  .forge-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: rgb(20 11 6 / 45%); }
+  .forge-panel .forge-list { border-radius: 6px; border-width: 1px; }
+  .forge-panel .forge-list-rows { max-height: 116px; }
+  .forge-detail-foot { flex-direction: column; align-items: stretch; }
+  .forge-panel .forge-actions { margin: 0; justify-content: center; }
+}
+/* Panel tabs: refine, refine-metal purchase and ore exchange share the space below the film. */
+.forge-panel { grid-template-rows: auto minmax(0, 1fr); }
+.forge-tabs { grid-column: 1 / -1; display: flex; gap: 4px; }
+.forge-tab {
+  padding: 3px 12px;
+  border: 1px solid rgb(246 217 160 / 35%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 8%);
+  color: #f3e6cc;
+  font-size: 12px;
+  cursor: pointer;
+}
+.forge-tab.active { border-color: rgb(255 208 120 / 85%); background: rgb(255 190 90 / 28%); font-weight: bold; }
+.forge-tab:disabled { opacity: 0.5; cursor: default; }
+.forge-shop-pane { display: none; grid-column: 1 / -1; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.forge-panel:not([data-tab='refine']) .forge-list,
+.forge-panel:not([data-tab='refine']) .forge-detail { display: none; }
+.forge-panel:not([data-tab='refine']) .forge-shop-pane { display: flex; }
+.forge-shop-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #fbe7bb; font-size: 13px; }
+.forge-shop-wallet { color: #f6e7c6; font-size: 12px; }
+.forge-shop-rows { display: flex; flex-direction: column; gap: 4px; }
+.forge-shop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 8%);
+  color: #f3e6cc;
+  font-size: 12px;
+}
+.forge-shop-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.forge-shop-text small { color: #c9b48a; }
+.forge-shop-quantity { width: 64px; min-height: 28px; padding: 2px 4px; }
+.forge-shop-total { min-width: 96px; text-align: right; }
+.forge-shop-buy { min-width: 56px; min-height: 28px; padding: 2px 10px; cursor: pointer; }
+.forge-shop-buy:disabled { cursor: default; opacity: 0.55; }
+.forge-panel .forge-shop-head .forge-shop-notice { flex: 1 1 auto; align-self: center; min-width: 0; text-align: center; }
+@media (max-width: 520px) {
+  .forge-panel { grid-template-rows: auto auto minmax(0, 1fr); }
+  .forge-panel:not([data-tab='refine']) { grid-template-rows: auto minmax(0, 1fr); }
+  .forge-shop-row { flex-wrap: wrap; }
+  .forge-shop-text { flex-basis: calc(100% - 40px); }
+  .forge-shop-total { flex: 1 1 auto; min-width: 0; }
+}

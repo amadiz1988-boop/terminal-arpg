@@ -19,7 +19,7 @@ import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { kafraSnapshot, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
-import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
+import {parseRefineReceipt, validateRefineIntent, parseExchangeReceipt, validateExchangeIntent} from './dashboard/refine-contract.mjs';
 import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
@@ -1442,6 +1442,7 @@ const ownershipActions = new Set([
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
+  'service_ore_exchange',
   'service_card_synthesis',
   'service_job_change',
   'service_storage_deposit',
@@ -1471,6 +1472,7 @@ const rolloutGatedActions = new Set([
   'service_shop_buy',
   'service_shop_sell',
   'service_refine_item',
+  'service_ore_exchange',
   'service_card_synthesis',
   'service_job_change',
   'service_storage_deposit',
@@ -4256,7 +4258,7 @@ async function getOwnershipCommand(account, charId, commandId) {
     try { command.receipt = parseJobChangeReceipt(JSON.parse(decodeHexText(hex))); }
     catch { command.receipt = null; }
   }
-  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_card_synthesis' || worldTree.ownsAction(command.action)) {
+  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_ore_exchange' || command.action === 'service_card_synthesis' || worldTree.ownsAction(command.action)) {
     const receiptHex = await sql(
       `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
     );
@@ -4264,7 +4266,8 @@ async function getOwnershipCommand(account, charId, commandId) {
       const value = JSON.parse(decodeHexText(receiptHex));
       command.receipt = worldTree.ownsAction(command.action) ? worldTree.parseReceipt(command.action, value) :
         (command.action === 'service_card_synthesis' ? parseCardSynthesisReceipt :
-        command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(value);
+        command.action === 'service_refine_item' ? parseRefineReceipt :
+        command.action === 'service_ore_exchange' ? parseExchangeReceipt : parseMerchantReceipt)(value);
     } catch { command.receipt = null; }
   }
   if (command.action === 'service_enter') {
@@ -4531,6 +4534,14 @@ async function queueOwnershipCommand(
       const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
       payloadObject = payload;
     } catch { throw new HttpError(409, 'REFINE_SELECTION_STALE'); }
+  } else if (action === 'service_ore_exchange') {
+    // Native re-validates recipe, counts and capacity; this only admits a fresh, offered batch count.
+    const snapshot = await readRefineSnapshot(account);
+    try {
+      const intent = validateExchangeIntent(snapshot, body);
+      const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
+      payloadObject = payload;
+    } catch { throw new HttpError(409, 'EXCHANGE_SELECTION_STALE'); }
   } else if (action === 'service_card_synthesis') {
     const snapshot = await readCardSynthesisSnapshot(account);
     try {

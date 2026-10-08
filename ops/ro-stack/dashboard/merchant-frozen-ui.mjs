@@ -1,5 +1,6 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
+import {REFINE_METAL_SHOP} from './merchant-contract.mjs';
 import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,displayItem} from './krm-frozen-shared.mjs';
 
 // The frozen shopSurface composition. Only data, command and status binding differ.
@@ -49,13 +50,15 @@ export function merchantSurface(controller) {
     scene.dataset.state=state;
     if(snapshot!==lastSnapshot){lastSnapshot=snapshot;quantities.clear();bag.splice(0,bag.length,...(snapshot?.inventory??[]).map(displayItem));}
     // Frozen UI has one shop. Do not invent a shop picker or silently choose one.
-    shop=snapshot?.available&&snapshot?.shops?.length===1?snapshot.shops[0]:null;
+    // The refine-metal shop is named explicitly and belongs to the Refine window.
+    const shops=(snapshot?.shops??[]).filter(s=>s.npcName!==REFINE_METAL_SHOP);
+    shop=snapshot?.available&&shops.length===1?shops[0]:null;
     frame.querySelector('.town-service-preview-tag').textContent=shop?.displayName??shop?.npcName??'';
     wallet.textContent=snapshot?.consistent?`持有 ${zeny(snapshot.zeny)}`:'讀取中';
     notice.textContent=labels[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${detail}`;
     if(!snapshot?.consistent)notice.textContent=snapshot?.reason||'等待商店資料';
-    else if(!shop)notice.textContent=snapshot.shops?.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
+    else if(!shop)notice.textContent=shops.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
     confirm.disabled=pending()||!shop;
     for(const t of tabbar.children)t.disabled=pending();
     if(state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;merchantCheer(film);}

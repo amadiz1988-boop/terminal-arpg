@@ -1,6 +1,8 @@
 /* Independent host preserves the approved service container geometry. */
 #merchant, #refine, #kafra { position: relative; }
 .service-entry-host { position: relative; height: clamp(460px, 60vh, 720px); overflow: hidden; background: #050805; border: 1px solid transparent; }
+/* Refine keeps a 16:9 film plus its panel; a taller host lets the window use the full panel width. */
+.service-entry-host[data-service-kind="REFINE"] { height: clamp(640px, 86vh, 800px); }
 .service-entry-transition { position: absolute; inset: 0; z-index: 4; background: #000; color: #fff; display: grid; place-content: center; text-align: center; }
 .service-entry-transition[hidden], .service-entry-film[hidden], .service-entry-cinematic[hidden] { display: none; }
 /* A2 transfer composition, ported outside themed panels and frozen service hosts. */
@@ -13,6 +15,7 @@ body.service-entry-film-active { overflow: hidden; overscroll-behavior: none; }
   .service-entry-host { height: 520px; }
   .service-entry-host[data-service-kind="MERCHANT"] { height: 768px; }
   .service-entry-host[data-service-kind="KAFRA"] { height: 660px; }
+  .service-entry-host[data-service-kind="REFINE"] { height: 760px; }
   #merchant, #refine, #kafra { padding-bottom: 84px; }
   .service-entry-transition { bottom: 84px; }
 }

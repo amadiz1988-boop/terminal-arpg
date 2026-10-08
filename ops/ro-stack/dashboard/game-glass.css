@@ -904,3 +904,20 @@ body:has(#game:not(.hidden)) {
  #worldMapOverlay .world-map-detail-backdrop{display:none}
 }
 #worldMapOverlay .world-map-destination,#worldMapOverlay .world-map-detail{text-shadow:none}
+/* Refine panel below the forge film follows the glass skin and its ink colors. */
+#game .forge-panel {
+  background: rgb(255 255 255 / 58%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+#game .forge-list-title { color: var(--glass-ink); border-bottom-color: rgb(255 255 255 / 55%); }
+#game .forge-info dt { color: #4d5b6b; }
+#game .forge-info dd { color: var(--glass-ink); font-weight: bold; }
+#game .forge-info dd.pending { color: #1f5fbf; }
+#game .forge-panel .town-service-notice { background: rgb(255 255 255 / 60%) !important; }
+#game .forge-tab { border-color: rgb(255 255 255 / 70%); background: rgb(255 255 255 / 55%); color: var(--glass-ink); }
+#game .forge-tab.active { border-color: #6f9ad6; background: rgb(111 154 214 / 45%); }
+#game .forge-shop-head, #game .forge-shop-wallet { color: var(--glass-ink); }
+#game .forge-shop-row { background: rgb(255 255 255 / 55%); color: var(--glass-ink); }
+#game .forge-shop-text small { color: #4d5b6b; }
+#game .forge-shop-buy:not(:disabled) { border: 0 !important; border-radius: 12px !important; background: var(--glass-blue) !important; color: #fff !important; }
