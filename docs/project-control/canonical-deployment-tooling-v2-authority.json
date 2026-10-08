@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "ce9e302c511e8135ae400ca19f8f917ec8706186",
+  "tooling_sha": "a905703804604a39e791e0dcc5bbc2ae5d1b464a",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -705,7 +705,52 @@
       "manifest_digest": "1C80B51920FEB7F7CEA6B15840ABA4BDB05783F80A61835F2587B2A5AB55C013",
       "product_version": "HUNT_SETTINGS_V3_UIFIX_20261008",
       "executor_fingerprint": "F778852976AD9EE5CBA2DA477386A3726476269D5E8B494E86E22E58AF1188BD",
-      "executor_sha": "ce9e302c511e8135ae400ca19f8f917ec8706186"
+      "executor_sha": "ce9e302c511e8135ae400ca19f8f917ec8706186",
+      "recovery_continuation": {
+        "schema_version": "hunt-web-recovery-v1",
+        "status": "ACTIVE",
+        "allowed_actions": [
+          "postapply-precheck",
+          "close-failed"
+        ],
+        "producer": {
+          "sha": "ce9e302c511e8135ae400ca19f8f917ec8706186",
+          "fingerprint": "F778852976AD9EE5CBA2DA477386A3726476269D5E8B494E86E22E58AF1188BD"
+        },
+        "verifier": {
+          "sha": "a905703804604a39e791e0dcc5bbc2ae5d1b464a",
+          "fingerprint": "8C33D21169D25DCD3263172F2ED5FC59FC371E9305A40B899F94333F23F53690"
+        },
+        "diff_sha256": "C22CF1EE601CA89B5ABE86878D05F71FE2AB7C87D7B03D40E3A30DF312090E16",
+        "anchors": {
+          "admission": "3323703A347223A1EEE5EA652F2236BC77227F895E7385D8F40E57D81059D48C",
+          "manifest": "3AEA71C712492C121AF4F99CA0D45B0AA22376491B1A67F0DFC3F18A84216A6A",
+          "appliedJournal": "9DD13B0FF94C0ECF6A8D16CEFF16DAB29D23D523AE7ED6C1D420F728A534BECB",
+          "state": "CA0178D7F688F28392864C083120F01B91AB0509EA9CC9C7AC4653D24EBFD9C0",
+          "applyReceipt": "3AB859B6321A12FE1ED46311A1D5471C2C1CC0CDC318669DE00C0204C7418F24",
+          "rollbackReceipt": "793DF07376B5430B040F960CDEAD01603CF25708AC7D3A3255023CF75B5B49A1"
+        },
+        "tuple": {
+          "transaction_id": "HUNT_SETTINGS_V3_UIFIX_20261008",
+          "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "lease_id": "7a8bf139-0900-4296-9c07-afcb44b958ba",
+          "fencing_generation": 28
+        },
+        "failure_evidence": [
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a116b3-26ca-7c73-9f8b-80ec8e7d946b/auction-entry-patch/hunt-self-lock-rebind/live-acceptance.json",
+            "sha256": "DFB8BB7531C010B9BA3365D84A86BAD4BCED65855C90A7564DA33C72716BBFFC"
+          },
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/hunt-live-observation.json",
+            "sha256": "924E4269E4E3C53CE3E73A95276D8950B47898E6B3FECD6FADCA02190FE442C8"
+          },
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/hunt-live-failure-report.txt",
+            "sha256": "D6A4699F7662FA651118141CF1E4E4496D25C4B9224F339D5FC48D786F74ED58"
+          }
+        ]
+      }
     }
   },
   "workline": "G8L-96",
@@ -793,7 +838,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "F778852976AD9EE5CBA2DA477386A3726476269D5E8B494E86E22E58AF1188BD",
+  "executor_fingerprint": "8C33D21169D25DCD3263172F2ED5FC59FC371E9305A40B899F94333F23F53690",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
