@@ -10,7 +10,7 @@ import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyPostDebtEolProof,reproduceEolLayout,sourceBlob} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple,KRM_RETIRABLE_LOGIN_BACKGROUND} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest,verifyKrmAssetSources} from './krm-private-asset-gate.mjs';
-import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from './krm-web-only-admission.mjs';
+import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4,readV2InheritedAssetProof,assertV2InheritedAssetSet,assertV2InheritedAsset} from './krm-web-only-admission.mjs';
 
 import {V2_MODE,validateReleaseData,releaseProfile,assertReleaseScope} from './krm-release-data.mjs';
 
@@ -52,9 +52,17 @@ export function safeRelative(p){
   fail(p.split('/').every(s=>s && s!=='.' && s!=='..' && !/[. ]$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)),'INVALID_MANIFEST_PATH');
   return p;
 }
-export function webPath(p,m,contract=KRM){
+// Later accepted private components are authenticated from their sealed terminal
+// predecessor. The generic extension allowlist remains unchanged.
+const currentInheritedAssets=m=>m?.promotion_mode===V2_MODE&&m.release_data?.kind==='WEB_ONLY'&&
+  (m.release_data.sources.assets.sha!==KRM.assets.git_sha||m.asset_manifest_sha256!==KRM.assets.manifest_sha256||
+    m.asset_package_sha256!==KRM.assets.package_sha256);
+export function webPath(p,m,contract=KRM,inheritedProof){
   safeRelative(p);
   if (isKrm(m,contract) && krmAsset(p,contract)) { assertKrmTuple(m,contract); return p; }
+  if(currentInheritedAssets(m)&&m.files?.find(row=>row.path===p)?.source_class==='PRIVATE_ASSET_RELEASE'){
+    assertV2InheritedAsset(m,m.files.find(row=>row.path===p),inheritedProof??readV2InheritedAssetProof(m));return p;
+  }
   if(m?.promotion_mode===V2_MODE&&krmAsset(p,contract)?.relative_path.endsWith('.mp4')){
     assertV2InheritedMp4(m,m.files?.find(row=>row.path===p));return p;
   }
@@ -77,7 +85,7 @@ export function assertLeaseManifest(lease,rawHash,m){
 }
 export function git(root,...args){const r=spawnSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true,maxBuffer:32*1024*1024});fail(r.status===0,`GIT_FAILED:${args[0]}`);return r.stdout.trim();}
 export function readManifest(file){fail(fs.statSync(file).size<=policy.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');return readJson(file);}
-export function validateHeader(m, limits=policy,contract=KRM){
+export function validateHeader(m, limits=policy,contract=KRM,inheritedProof){
   fail(m?.schema_version===schema,'COMPLETE_MANIFEST_REQUIRED');
   if (isKrm(m,contract)) assertKrmTuple(m,contract);
   if(m.promotion_mode===V2_MODE)validateReleaseData(m.release_data);
@@ -88,9 +96,10 @@ export function validateHeader(m, limits=policy,contract=KRM){
     m.canonical_branch===(m.promotion_mode===V2_MODE ? m.release_data.sources.web.ref.slice(11) : m.promotion_mode===G95.mode ? G95.ref.slice(11) : isKrm(m,contract) ? contract.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
     typeof m.asset_release==='string' && m.asset_release.length>0 && /^[a-f0-9]{64}$/i.test(m.asset_package_sha256||'') && /^[a-f0-9]{64}$/i.test(m.asset_manifest_sha256||''),'COMPLETE_MANIFEST_HEADER_INVALID');
   fail(m.manifest_digest===manifestDigest(m),'MANIFEST_DIGEST_MISMATCH');
+  if(currentInheritedAssets(m))inheritedProof=assertV2InheritedAssetSet(m,inheritedProof??readV2InheritedAssetProof(m));
   const seen=new Set(),folded=new Set();let total=0;
   for(const f of m.files){
-    webPath(f.relative_path,m,contract);
+    webPath(f.relative_path,m,contract,inheritedProof);
     const pinnedAsset = isKrm(m,contract) && krmAsset(f.relative_path,contract);
     if (pinnedAsset) fail(f.source_class==='PRIVATE_ASSET_RELEASE' && f.size===pinnedAsset.size &&
       typeof f.sha256==='string' && f.sha256.toLowerCase()===pinnedAsset.sha256,'KRM_FROZEN_ASSET_CHANGED');

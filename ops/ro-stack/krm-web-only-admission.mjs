@@ -1,6 +1,71 @@
 // G95 extends the existing complete-manifest and composite-predecessor gates.
 // It does not authorize a reduced manifest or a Native deployment.
 import {KRM,krmAsset} from './krm-release-identity.mjs';
+import {assertRoot,at,reference,verifyReference,predecessorLease} from './krm-executor-contract.mjs';
+
+// A manifest may select a predecessor, but only the existing terminal receipt
+// verifier can authenticate it. No caller-supplied rows or proof JSON is trusted.
+const inheritedProofs=new WeakMap();
+export function readV2InheritedAssetProof(manifest){
+  const d=manifest?.release_data,g=manifest?.web_only_governance,product=d?.predecessor?.product;
+  requireFact(manifest?.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&g?.assets_changed===false&&
+    /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(product?.deploy_id||''),'V2_INHERITED_ASSET_AUTHORITY_INVALID');
+  const root=assertRoot(manifest.production_root,false),tx='.local/ro-stack/krm-transactions/'+product.deploy_id;
+  const journalRef=reference(root,at(root,tx+'/journal.json')),journal=verifyReference(root,journalRef);
+  const p={transaction_id:product.deploy_id,bundle_sha256:journal.bundle_sha256,journal:journalRef,lease:null,pending:null,
+    terminal:Object.fromEntries(Object.entries({final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'})
+      .map(([k,f])=>[k,reference(root,at(root,tx+'/'+f))]))};
+  const lease=predecessorLease(p,root),receipt=verifyReference(root,p.terminal.final_receipt);
+  requireFact(receipt.bundle?.path===tx+'/bundle/bundle.json'&&sameHash(receipt.bundle.sha256,p.bundle_sha256),
+    'V2_INHERITED_ASSET_BUNDLE_INVALID');
+  const bundle=verifyReference(root,receipt.bundle);
+  requireFact(bundle.manifest?.path==='manifest.json','V2_INHERITED_ASSET_MANIFEST_INVALID');
+  const old=verifyReference(at(root,tx+'/bundle'),bundle.manifest),rows=new Map(),base=new Map();
+  for(const row of bundle.files){requireFact(!base.has(row.path),'V2_INHERITED_ASSET_DUPLICATE');base.set(row.path,row);}
+  for(const row of old.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE')){
+    const prior=base.get(row.path);
+    requireFact(!rows.has(row.path)&&row.path===row.relative_path&&prior?.source_class===row.source_class&&
+      sameHash(prior.sha256,row.sha256)&&Number.isSafeInteger(row.size)&&row.size>=0,'V2_INHERITED_ASSET_ROW_INVALID');
+    rows.set(row.path,{path:row.path,size:row.size,sha256:row.sha256});
+  }
+  requireFact(rows.size>0&&bundle.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').length===rows.size,
+    'V2_INHERITED_ASSET_SET_INVALID');
+  const proof=Object.freeze({transaction_id:p.transaction_id,fence:lease.fencing_generation,
+    receipt_sha256:p.terminal.final_receipt.sha256,bundle_sha256:p.bundle_sha256,manifest_sha256:bundle.manifest.sha256});
+  inheritedProofs.set(proof,{rows,root,proof,release:bundle.release,revision:journal.revision,
+    identity:Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,old[k]]))});
+  return proof;
+}
+function inheritedAuthority(m,proof){
+  const a=inheritedProofs.get(proof),d=m?.release_data,g=m?.web_only_governance,p=d?.predecessor?.product,t=d?.predecessor?.transaction;
+  requireFact(a&&m.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&g?.assets_changed===false&&
+    m.production_root&&assertRoot(m.production_root,false)===a.root&&
+    g.product_predecessor===a.proof.transaction_id&&g.product_fence===a.proof.fence&&
+    p?.deploy_id===a.proof.transaction_id&&p.fence===a.proof.fence&&sameHash(p.receipt_sha256,a.proof.receipt_sha256)&&
+    t?.transaction_id===a.proof.transaction_id&&t.fence===a.proof.fence&&t.revision===a.revision&&t.status==='FINALIZED'&&
+    sameHash(t.receipt_sha256,a.proof.receipt_sha256)&&p.asset_sha===a.release.asset_sha&&
+    d.sources.assets.sha===a.release.asset_sha&&g.asset_sha===a.release.asset_sha&&
+    m.asset_release===a.identity.asset_release&&sameHash(m.asset_package_sha256,a.identity.asset_package_sha256)&&
+    sameHash(m.asset_manifest_sha256,a.identity.asset_manifest_sha256)&&
+    sameHash(d.private_assets.package_sha256,a.identity.asset_package_sha256)&&
+    sameHash(d.private_assets.manifest_sha256,a.identity.asset_manifest_sha256),'V2_INHERITED_ASSET_AUTHORITY_INVALID');
+  return a;
+}
+function inheritedRow(m,row,a){
+  const pin=a.rows.get(row?.path);
+  requireFact(pin&&row.relative_path===pin.path&&row.source_class==='PRIVATE_ASSET_RELEASE'&&row.size===pin.size&&
+    sameHash(row.sha256,pin.sha256)&&sameHash(row.candidate_sha256,pin.sha256)&&row.production_preimage==='PRESENT'&&
+    sameHash(row.production_preimage_sha256,pin.sha256)&&
+    !m.release_data.changes.some(r=>r.path.toLowerCase()===pin.path.toLowerCase())&&
+    !(m.removed_files||[]).some(r=>r.path.toLowerCase()===pin.path.toLowerCase()),'V2_INHERITED_ASSET_CHANGED');
+}
+export function assertV2InheritedAssetSet(m,proof){
+  const a=inheritedAuthority(m,proof),rows=m.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
+  requireFact(rows.length===a.rows.size&&new Set(rows.map(r=>r.path)).size===rows.length,'V2_INHERITED_ASSET_SET_INVALID');
+  for(const row of rows)inheritedRow(m,row,a);
+  return proof;
+}
+export function assertV2InheritedAsset(m,row,proof){inheritedRow(m,row,inheritedAuthority(m,proof));}
 
 export const G95=Object.freeze({
   sha:'10374a3ad4812ff4372c0df60bfe19fdb1c45c33',
@@ -28,7 +93,11 @@ export function assertG95InheritedMp4(manifest,row){
     'G95_INHERITED_MP4_CHANGED');
 }
 // V2 inherits only the same frozen private pins. No generic media exception.
-export function assertV2InheritedMp4(manifest,row){
+export function assertV2InheritedMp4(manifest,row,proof){
+  if(proof!==undefined){
+    requireFact(typeof row?.path==='string'&&row.path.endsWith('.mp4'),'V2_INHERITED_MP4_CHANGED');
+    inheritedRow(manifest,row,inheritedAuthority(manifest,proof));return;
+  }
   const d=manifest?.release_data,g=manifest?.web_only_governance,pin=krmAsset(row?.path);
   requireFact(manifest?.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&
     g?.assets_changed===false&&d.sources.assets.sha===KRM.assets.git_sha&&g.asset_sha===KRM.assets.git_sha&&

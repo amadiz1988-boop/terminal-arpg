@@ -24,6 +24,76 @@ import {verifyKrmCompositeAssetExtension} from '../krm-rollover-admission.mjs';
 const toolingRoot=fileURLToPath(new URL('../../../',import.meta.url));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const json=x=>JSON.stringify(x,null,2)+'\n';
+
+function inheritedFixture(){
+ const h='a'.repeat(64),root='VERIFIED_CANONICAL_ROOT',tx='.local/ro-stack/krm-transactions/ACCEPTED',asset='b'.repeat(40);
+ const rows=['public/ro/newer/accepted.mp4','public/ro/newer/ACCEPTED.MP3'].map(path=>({path,relative_path:path,
+  source_class:'PRIVATE_ASSET_RELEASE',size:12,sha256:h,candidate_sha256:h,production_preimage:'PRESENT',production_preimage_sha256:h}));
+ const m={production_root:root,promotion_mode:'KRM_DECLARATIVE_WEB_V2',asset_release:'accepted-private',asset_package_sha256:h,asset_manifest_sha256:h,
+  files:structuredClone(rows),removed_files:[],web_only_governance:{assets_changed:false,asset_sha:asset,product_predecessor:'ACCEPTED',product_fence:26},
+  release_data:{kind:'WEB_ONLY',sources:{assets:{sha:asset}},private_assets:{package_sha256:h,manifest_sha256:h},changes:[],
+   predecessor:{product:{deploy_id:'ACCEPTED',fence:26,receipt_sha256:h,asset_sha:asset},transaction:{transaction_id:'ACCEPTED',fence:26,revision:13,status:'FINALIZED',receipt_sha256:h}}}};
+ let verified=0,rejectTerminal=false,rejectManifest=false;
+ const gate=sourceModule('ops/ro-stack/krm-web-only-admission.mjs',
+  ['readV2InheritedAssetProof','assertV2InheritedAsset','assertV2InheritedAssetSet','assertV2InheritedMp4'],{
+   ...identity,assertRoot:r=>{assert.equal(r,root);return root;},at:(r,p)=>r+'/'+p,
+   reference:(_r,p)=>({path:p,sha256:h}),
+   predecessorLease:()=>{verified++;if(rejectTerminal)throw Error('KRM_TERMINAL_PREDECESSOR_INVALID');return {fencing_generation:26};},
+   verifyReference:(_r,ref)=>{
+    if(ref.path.endsWith('/journal.json'))return {bundle_sha256:h,revision:13};
+    if(ref.path.endsWith('/final-receipt.json'))return {bundle:{path:tx+'/bundle/bundle.json',sha256:h}};
+    if(ref.path.endsWith('/bundle/bundle.json'))return {manifest:{path:'manifest.json',sha256:h},files:rows,release:{asset_sha:asset}};
+    if(ref.path==='manifest.json'){if(rejectManifest)throw Error('KRM_REFERENCE_CHANGED');return {...m,files:rows};}
+    throw Error('unexpected read');
+   }});
+ return {m,gate,proof:()=>gate.readV2InheritedAssetProof(m),verified:()=>verified,
+  rejectTerminal:()=>{rejectTerminal=true;},rejectManifest:()=>{rejectManifest=true;}};
+}
+test('V2 inherited current component uses terminal authentication and exact private rows',()=>{
+ const f=inheritedFixture(),proof=f.proof();assert.equal(f.verified(),1);
+ assert.equal(f.gate.assertV2InheritedAssetSet(f.m,proof),proof);
+ for(const row of f.m.files)assert.doesNotThrow(()=>f.gate.assertV2InheritedAsset(f.m,row,proof));
+ assert.doesNotThrow(()=>f.gate.assertV2InheritedMp4(f.m,f.m.files[0],proof));
+ assert.throws(()=>f.gate.assertV2InheritedMp4(f.m,f.m.files[1],proof),/MP4_CHANGED/);
+});
+const inheritedRejects={
+ 'forged predecessor':m=>m.release_data.predecessor.product.deploy_id='FORGED',
+ 'forged receipt hash':m=>m.release_data.predecessor.product.receipt_sha256='b'.repeat(64),
+ 'wrong fence':m=>m.web_only_governance.product_fence++,
+ 'wrong transaction revision':m=>m.release_data.predecessor.transaction.revision++,
+ 'changed component SHA':m=>m.release_data.sources.assets.sha='c'.repeat(40),
+ 'changed package hash':m=>m.asset_package_sha256='b'.repeat(64),
+ 'changed manifest hash':m=>m.release_data.private_assets.manifest_sha256='b'.repeat(64),
+ 'changed release tag':m=>m.asset_release='another',
+ 'asset mutation flag':m=>m.web_only_governance.assets_changed=true,
+ 'changed row hash':m=>m.files[0].sha256='b'.repeat(64),
+ 'changed candidate hash':m=>m.files[0].candidate_sha256='b'.repeat(64),
+ 'changed preimage hash':m=>m.files[0].production_preimage_sha256='b'.repeat(64),
+ 'changed size':m=>m.files[0].size++,
+ 'missing row':m=>m.files.pop(),
+ 'duplicate row':m=>m.files[1]=structuredClone(m.files[0]),
+ 'wrong class':m=>m.files[0].source_class='GIT_SOURCE',
+ 'new media path':m=>m.files[0].path=m.files[0].relative_path='public/ro/new.mp4',
+ 'mutation overlap':m=>m.release_data.changes.push({path:m.files[0].path}),
+ 'case-aliased mutation overlap':m=>m.release_data.changes.push({path:m.files[0].path.toUpperCase()}),
+ 'removed inherited row':m=>m.removed_files.push({path:m.files[0].path}),
+ 'ABSENT preimage':m=>m.files[0].production_preimage='ABSENT',
+};
+for(const [name,edit] of Object.entries(inheritedRejects))test('V2 inherited rejects '+name,()=>{
+ const f=inheritedFixture(),proof=f.proof();edit(f.m);assert.throws(()=>f.gate.assertV2InheritedAssetSet(f.m,proof),/V2_INHERITED_ASSET_/);
+});
+test('V2 inherited rejects self-asserted proof, false terminal and altered sealed manifest',()=>{
+ const f=inheritedFixture(),proof=f.proof();assert.throws(()=>f.gate.assertV2InheritedAssetSet(f.m,{...proof}),/AUTHORITY_INVALID/);
+ f.rejectTerminal();assert.throws(f.proof,/KRM_TERMINAL_PREDECESSOR_INVALID/);
+ const g=inheritedFixture();g.rejectManifest();assert.throws(g.proof,/KRM_REFERENCE_CHANGED/);
+});
+test('V2 inherited preserves safeRelative and the generic media allowlist',()=>{
+ const f=inheritedFixture();
+ for(const p of ['../new.mp4','public/ro/../new.mp4','public/ro/new.mp4:stream'])
+  assert.throws(()=>web.webPath(p,f.m),/INVALID_MANIFEST_PATH/);
+ for(const p of ['public/ro/unlisted.mp4','public/ro/UNLISTED.MP3'])
+  assert.throws(()=>web.webPath(p,{}),/UNAUTHORIZED_WEB_PATH/);
+});
 function sourceModule(p,names,imports){
   const source=fs.readFileSync(path.join(toolingRoot,p),'utf8');
   const code=source.replace(/^import[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'').replaceAll('import.meta.url',JSON.stringify(pathToFileURL(path.join(toolingRoot,p)).href));
