@@ -12,6 +12,7 @@ param(
   [switch]$KrmWebRecovery,
   [switch]$G108DashboardRecovery,
   [switch]$V2DashboardRecovery,
+  [switch]$V2RollbackContinuation,
   [switch]$G108DashboardReconcile,
   [string]$RecoveryAdmissionSha256,
   [string]$RecoveryTestContextSha256,
@@ -27,6 +28,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if($V2RollbackContinuation -and (-not $Rollback -or -not $V2Transaction -or $Deploy -or $Precheck -or $V2DashboardRecovery)){throw 'G106_ROLLBACK_ARGUMENTS'}
 if ($V2TestRunRoot -and -not $TestMode) { throw 'V2_TEST_RUN_ROOT_TEST_ONLY' }
 . (Join-Path $PSScriptRoot 'governance-json.ps1')
 . (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
@@ -552,6 +554,7 @@ function Invoke-DashboardStop([int]$OldPid) {
     $state=Read-LaunchEvidence (Join-Path $plan.Production '.local/ro-stack/dashboard/state.json')
     if([int]$state.pid -ne $OldPid){throw 'DASHBOARD_STOP_STATE_IDENTITY_CHANGED'}
     $identity=Get-LaunchProcessIdentity $OldPid
+    if($script:g106RollbackGate){Assert-G106RollbackContinuation $script:g106RollbackGate $identity}
     if ($script:krmRestoreGate.g108_dashboard) { Assert-G108DashboardIdentity $script:krmRestoreGate.g108_dashboard $identity }
     elseif (-not (Test-DashboardStateGeneration $state $identity)) { throw 'DASHBOARD_STOP_GENERATION_CHANGED' }
     $ownedProcess=Assert-DashboardProcessIdentity $identity (Join-Path $plan.Production 'ops/ro-stack/dashboard.mjs')
@@ -632,6 +635,7 @@ function Copy-Validated([string]$Source, [string]$Target, [string]$Expected) {
 
 function Assert-V2Ownership {
   if ($V2DashboardRecovery) { Assert-G106ServiceOwnership; return }
+  if($script:g106RollbackGate){Assert-G106RollbackContinuation $script:g106RollbackGate}
   if (-not ($V2TestRunRoot -or $V2Transaction)) { return }
   if ((Get-Sha256 $script:v2LeaseFile) -ne $script:v2LeaseHash) { throw 'V2_TEST_FENCE_CHANGED' }
   $current = Read-GovernanceJson (Join-Path $plan.Production '.local/ro-stack/production-deployment-state.json')
@@ -739,9 +743,15 @@ try {
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) { throw 'PRODUCTION_PROMOTION_GATE_MISSING' }
     $gateMode = if ($Deploy -or $Rollback) { 'deploy' } else { 'precheck' }
     $gateArgs = if ($postDebtFixture) { @('--action','web-gate') } else { @() }
-    if ($G95Transaction -or $V2Transaction) { $gateArgs += @('--transaction', $(if ($V2Transaction) { $V2Transaction } else { $G95Transaction }), '--phase', $(if ($Rollback) { 'rollback' } else { 'web' })) }
+    if ($G95Transaction -or $V2Transaction) { $gateArgs += @('--transaction', $(if ($V2Transaction) { $V2Transaction } else { $G95Transaction }), '--phase', $(if($V2RollbackContinuation){'resume-rollback'}elseif ($Rollback) { 'rollback' } else { 'web' })) }
     $gateOutput = & node $gate @gateArgs --mode $gateMode --manifest $Manifest --production-root $ProductionRoot --owner $OwnerTaskId 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { throw "PRODUCTION_PROMOTION_GATE_BLOCKED:$($gateOutput.Trim())" }
+  }
+  if($V2RollbackContinuation){
+    . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
+    $script:g106RollbackGate=($gateOutput | ConvertFrom-Json).rollback_continuation
+    $self=Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop
+    if(-not $script:g106RollbackGate -or $self.ParentProcessId -ne $script:g106RollbackGate.executor_claim.pid){throw 'G106_ROLLBACK_PARENT_CHANGED'}
   }
   if ($SimulateDashboardDown) { $script:fixtureDashboardPid = 0 }
   $plan = Read-Plan
@@ -947,6 +957,7 @@ try {
     }
   }
   $script:oldStartRequired=$true; $script:oldStartHold=$true
+  if($script:g106RollbackGate){Assert-G106RollbackContinuation $script:g106RollbackGate (Get-LaunchProcessIdentity $before.DashboardPid);if((Get-ScheduledTask -TaskName $watchdogName).Settings.Enabled){throw 'REAUTH_WATCHDOG_NOT_DISABLED'}}
   Suspend-WebWatchdog
   $productionTouched = $true
   $dashboardStopped = $true
@@ -966,6 +977,7 @@ try {
   $after = Get-Topology
   Assert-Topology $after $before.NativePids
   Confirm-ReauthRecovery
+  if($script:g106RollbackGate){$callerCheck=Get-G106DashboardCallerCheck $script:krmCallerJobProof (Get-LaunchProcessIdentity $after.DashboardPid);if(@($callerCheck.Values | Where-Object {$_ -ne $true}).Count){throw 'G106_ROLLBACK_CALLER_UNPROVEN'}}
   $rollbackReceipt = [ordered]@{ timestamp = [DateTimeOffset]::UtcNow.ToString('o'); mode = 'ROLLBACK';
     reauth_old_start_gate = $script:oldStartDrain;
     result = 'PREIMAGE_RESTORED'; manifest_sha256 = $plan.ManifestHash; candidate_commit = $plan.Commit;
@@ -979,6 +991,7 @@ try {
     listener_counts_before = $before.Counts; listener_counts_after = $after.Counts;
     rollback_performed = $true; final_state = 'ORIGINAL_PREIMAGE' }
   Resume-WebWatchdog
+  if($script:g106RollbackGate){$rollbackReceipt.rollback_continuation=@{attempt=$script:g106RollbackGate.attempt};$rollbackReceipt.dashboard_caller_job_proof=$script:krmCallerJobProof}
   $rollbackReceiptFile = Join-Path $runRoot 'rollback-receipt.json'
   Write-Receipt -Path $rollbackReceiptFile -Value $rollbackReceipt
   [ordered]@{ result = 'ROLLBACK_PASS'; receipt = $rollbackReceiptFile; runtime = $after } | ConvertTo-Json -Depth 8

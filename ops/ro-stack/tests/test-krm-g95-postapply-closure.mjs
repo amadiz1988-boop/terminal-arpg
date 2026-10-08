@@ -8,13 +8,13 @@ import {fixture} from './krm-release-data-fixture.mjs';
 import {webFixture} from './krm-web-only-fixture.mjs';
 import {G95} from '../krm-web-only-admission.mjs';
 import {KRM} from '../krm-release-identity.mjs';
-import {G106_RECOVERY} from '../krm-v2-authority.mjs';
+import {G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_ROLLBACK_CONTINUATION} from '../krm-v2-authority.mjs';
 import {loadRelease} from '../krm-v2-authority.mjs';
 import vm from 'node:vm';
 import {manifestDigest} from '../web-complete-manifest.mjs';
 import {sealReleaseData,dataHash} from '../krm-release-data.mjs';
 import {closeG95FailedTransaction} from '../krm-g95-failed-closure.mjs';
-import {executeG95,g95PayloadGate} from '../krm-web-only-executor.mjs';
+import {executeG95,g95PayloadGate,g106RollbackEvidence} from '../krm-web-only-executor.mjs';
 import {windowsPowerShellEnv} from '../legacy-production-baseline.mjs';
 import {lockExecutor} from '../krm-release-executor.mjs';
 import {precheckPostapplyClosure,closePostapply,verifyPostapplyTerminal,readMetadata,diffPostapplyProof,postapplyProofSemanticEqual} from '../krm-g95-postapply-closure.mjs';
@@ -356,3 +356,34 @@ test('history rejects tampered receipt and missing dispatch packet',async t=>{
   assert.throws(()=>verifyFailedClosurePacket(packet.filter(r=>!r.path.endsWith('/rollback.dispatch.json')),r=>verifyReference(f.root,r),options));
   f.write(f.tx,'failed-closure/receipt.json',{});assert.throws(()=>verifyPostapplyTerminal(f.root,f.tx,read(at(f.tx,'journal.json')),{testMode:true,pins:f.pins}));
 });
+
+async function continuedClosure(t){
+ const f=await recoveryFixture(t),q={...G106_SERVICE_RECONCILIATION,files:{},generation:{pid:77}},s={...G106_SERVICE,previous:null},rp={...G106_ROLLBACK_CONTINUATION,ancillaryFiles:{},streamFiles:[]};
+ const dir=at(f.tx,s.directory),i=read(at(f.tx,'web.intent.json'));
+ for(const name of Object.keys(G106_SERVICE_RECONCILIATION.files)){const file=f.write(dir,name,{fixture:true});q.files[name]=hash(file);}
+ q.request_sha256=hash(f.write(dir,'caller-job-'+q.token+'.request.json',{fixture:true}));
+ rp.adoptionSha256=hash(f.write(dir,'adoption.json',{core:{transaction_id:f.pins.transaction,owner_task_id:f.pins.owner,lease_id:f.pins.leaseId,fencing_generation:f.pins.fence,journal_revision:2,lease_released:false,result:'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE',generation:q.generation}}));
+ rp.ownershipSha256=hash(f.write(dir,'ownership.json',{fixture:true}));
+ s.failure=i.run_root+'/fixture-zero-mutation-failure.json';s.failureSha256=hash(f.write(f.root,s.failure,{files_mutated:[],files_changed:[],files_restored:[]}));s.attemptSha256=hash(at(f.tx,'rollback.attempt.json'));s.dispatchSha256=hash(at(f.tx,'rollback.dispatch.json'));
+ const pin={rollbackPins:rp,servicePins:s,reconciliationPins:q};f.closeArgs.adapter.rollbackEvidencePins=pin;
+ const c={root:f.root,txRoot:f.tx,testMode:true,recoveryPins:f.pins,...pin};
+ const evidence=g106RollbackEvidence(c),cd=at(f.tx,rp.directory),attempt=f.write(cd,'attempt.json',{transaction_id:f.pins.transaction,owner_task_id:f.pins.owner,lease_id:f.pins.leaseId,fencing_generation:f.pins.fence,executor_pid:77,executor_token:'isolated-unique',evidence});
+ f.write(cd,'dispatch.json',{transaction_id:f.pins.transaction,attempt:reference(f.root,attempt)});
+ const rf=at(f.root,i.run_root+'/rollback-receipt.json'),receipt=read(rf);receipt.rollback_continuation={attempt:reference(f.root,attempt)};f.write(f.root,i.run_root+'/rollback-receipt.json',receipt);
+ const j=read(at(f.tx,'journal.json'));j.rollback=reference(f.root,rf);f.write(f.tx,'journal.json',j);
+ const proof=await precheckPostapplyClosure(f.closeArgs);f.closeArgs.proofFile=f.write(f.stage,'continuation-proof.json',proof);f.closeArgs.proofSha256=hash(f.closeArgs.proofFile);
+ return {...f,dir,cd,pin};
+}
+test('G106 interrupted closure accepts exact service evidence through existing nine-CAS close',async t=>{
+ const f=await continuedClosure(t);await f.close();const j=read(at(f.tx,'journal.json'));assert.equal(j.status,'FAILED_CLOSED');
+ const r=verifyPostapplyTerminal(f.root,f.tx,j,{testMode:true,pins:f.pins});assert.ok(r.proof.recovery_history.length>5);assert.equal(r.result,'FAILED_ROLLED_BACK');
+ const packet=failedClosurePacket(f.root,f.pins.transaction,{testMode:true,postPins:f.pins});
+ assert.equal(verifyFailedClosurePacket(packet,r=>verifyReference(f.root,r),{testMode:true,postPins:f.pins}).result,'FAILED_ROLLED_BACK');
+ const missing=packet.filter(r=>r.path!==f.pin.servicePins.failure);assert.throws(()=>verifyFailedClosurePacket(missing,r=>verifyReference(f.root,r),{testMode:true,postPins:f.pins}),/PACKET_MISSING/);
+});
+for(const [name,mutate]of [
+ ['unknown directory',f=>fs.mkdirSync(at(f.tx,'recovery/unknown'))],['unknown file',f=>f.write(f.dir,'unknown.json',{})],
+ ['modified admission',f=>fs.appendFileSync(at(f.dir,'admission.json'),' ')],['modified adoption',f=>fs.appendFileSync(at(f.dir,'adoption.json'),' ')],
+ ['wrong continuation tuple',f=>{const r=read(at(f.cd,'attempt.json'));r.fencing_generation++;f.write(f.cd,'attempt.json',r);}],
+ ['wrong dispatch',f=>{const r=read(at(f.cd,'dispatch.json'));r.attempt.sha256='A'.repeat(64);f.write(f.cd,'dispatch.json',r);}]
+])test('G106 interrupted closure rejects '+name+' before terminal mutation',async t=>{const f=await continuedClosure(t);mutate(f);await assert.rejects(f.close());assert.equal(read(at(f.tx,'journal.json')).status,'ROLLBACK_RESTORED');});

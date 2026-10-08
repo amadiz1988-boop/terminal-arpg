@@ -736,6 +736,15 @@ function Get-G106ReconciliationObservation([string]$Root, [int]$DashboardPid, [i
     listener_pids=@(Get-NetTCPConnection -State Listen -ErrorAction Stop|Where-Object LocalPort -eq 8788|ForEach-Object {[int]$_.OwningProcess})
     watchdog_disabled=$true;actors_ended=(@(Get-CimInstance Win32_Process -Filter "ProcessId=$OriginalParent OR ProcessId=$OriginalChild" -OperationTimeoutSec 5).Count -eq 0)}
 }
+function Assert-G106RollbackContinuation($Gate, $Identity) {
+  foreach($ref in $Gate.evidence){if((Get-Sha256 (Get-KrmBoundedPath $plan.Production $ref.path)) -ine $ref.sha256){throw 'G106_ROLLBACK_EVIDENCE_CHANGED'}}
+  $lock=Read-GovernanceJson (Join-Path $plan.Production ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/executor.lock.json'))
+  if($lock.pid -ne $Gate.executor_claim.pid -or $lock.token -cne $Gate.executor_claim.token -or $lock.transaction_id -cne $V2Transaction){throw 'G106_ROLLBACK_PARENT_CHANGED'}
+  if($Identity){
+    if(-not $Identity.started_at -or ([DateTimeOffset]$Identity.started_at).UtcDateTime.Ticks -ne ([DateTimeOffset]$Gate.generation.started_at).UtcDateTime.Ticks){throw 'G106_ROLLBACK_GENERATION_CHANGED'}
+    foreach($key in @('pid','executable_path','executable_sha256','parent_pid','account','in_any_job')){if([string]$Identity.$key -cne [string]$Gate.generation.$key){throw 'G106_ROLLBACK_GENERATION_CHANGED'}}
+  }
+}
 function Invoke-G106DashboardRecovery {
   $isolated=$TestMode -and $RecoveryTestContextSha256 -match '^[A-Fa-f0-9]{64}$' -and
     [IO.Path]::GetFullPath($ProductionRoot).StartsWith([IO.Path]::GetTempPath(),[StringComparison]::OrdinalIgnoreCase)

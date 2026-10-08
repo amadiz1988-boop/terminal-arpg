@@ -211,3 +211,21 @@ foreach($case in @('valid','opaque','foreign','enabled','running','actor','dupli
   const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',runner,path.resolve(path.dirname(script),'krm-dashboard-phase.ps1')],{encoding:'utf8',env:windowsPowerShellEnv(),windowsHide:true,timeout:30000});
   assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/PASS 7/);
 });
+
+test('G106 interrupted rollback PS claim and generation checker rejects altered evidence before stop',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g106-rollback-ps-'));t.after(()=>{assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true});});
+ const runner=path.join(dir,'run.ps1');fs.writeFileSync(runner,`$ErrorActionPreference='Stop'
+$errors=$null;$ast=[System.Management.Automation.Language.Parser]::ParseFile($args[0],[ref]$null,[ref]$errors);if($errors.Count){throw 'PARSE'}
+foreach($f in $ast.FindAll({param($n)$n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-G106RollbackContinuation'},$true)){. ([scriptblock]::Create($f.Extent.Text))}
+$plan=@{Production='C:/fixture'};$V2Transaction='tx';$script:h='HASH';$script:l=@{pid=12;token='token';transaction_id='tx'}
+function Get-Sha256($p){$script:h};function Get-KrmBoundedPath($r,$p){$p};function Read-GovernanceJson($p){$script:l}
+$generation=@{pid=77;started_at='2026-10-08T00:00:00.0000001Z';executable_path='node';executable_sha256='hash';parent_pid=11;account='user';in_any_job=$true}
+$gate=@{evidence=@(@{path='proof';sha256='HASH'});executor_claim=@{pid=12;token='token'};generation=$generation}
+Assert-G106RollbackContinuation $gate $generation
+foreach($key in $generation.Keys){$bad=$generation.Clone();$bad[$key]=$null;try{Assert-G106RollbackContinuation $gate $bad;throw 'MISSED'}catch{if($_.Exception.Message -ne 'G106_ROLLBACK_GENERATION_CHANGED'){throw}}}
+$script:h='changed';try{Assert-G106RollbackContinuation $gate;throw 'MISSED'}catch{if($_.Exception.Message -ne 'G106_ROLLBACK_EVIDENCE_CHANGED'){throw}}
+$script:h='HASH';$script:l.token='foreign';try{Assert-G106RollbackContinuation $gate;throw 'MISSED'}catch{if($_.Exception.Message -ne 'G106_ROLLBACK_PARENT_CHANGED'){throw}}
+'PASS'`);
+ const r=spawnSync('powershell.exe',['-NoProfile','-File',runner,path.resolve(path.dirname(script),'krm-dashboard-phase.ps1')],{encoding:'utf8',windowsHide:true});assert.equal(r.status,0,r.stdout+r.stderr);assert.equal(r.stdout.trim(),'PASS');
+ const src=fs.readFileSync(script,'utf8');assert.match(src,/if\(\$V2RollbackContinuation\)\{'resume-rollback'\}/);assert.match(src,/Restore-All -Entries \$plan.Entries -RunRoot \$runRoot[\s\S]*Invoke-DashboardStart[\s\S]*G106_ROLLBACK_CALLER_UNPROVEN[\s\S]*rollback_continuation/);
+});

@@ -1,16 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {failedClosureFixture} from './support/s16-failed-closure-fixture.mjs';
 import {G95} from '../krm-web-only-admission.mjs';
-import {executeG95,g95PayloadGate,g106ServiceGate,runG106ServiceChild} from '../krm-web-only-executor.mjs';
+import {executeG95,g95PayloadGate,g106ServiceGate,runG106ServiceChild,g106RollbackEvidence} from '../krm-web-only-executor.mjs';
 import {STATE,at,hash,read,reference,writeNew,assertFiles,webOverlayReferences,verifyReference,verifyWebOverlayChain} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
-import {G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_RECOVERY_ACTIONS,validateG106RecoveryAuthority} from '../krm-v2-authority.mjs';
+import {G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_ROLLBACK_CONTINUATION,G106_RECOVERY_ACTIONS,validateG106RecoveryAuthority} from '../krm-v2-authority.mjs';
 function recoveryAuthority(){
   const p=G106_RECOVERY,d={release_id:p.transaction,owner_task_id:p.owner,digest:p.digest,
     sources:{web:{sha:p.ui}},executor:{sha256:p.fingerprint},cutover:{executor_exact_sha:p.tooling}};
@@ -347,4 +348,57 @@ test('G106 continuation refuses predecessor '+state,async t=>{
   }else f.write(path.dirname(f.oldFile),state,{});
   await assert.rejects(f.run);assert.equal(f.launches(),0);
   assert.equal(fs.existsSync(at(f.tx,G106_SERVICE.directory)),false);
+});
+
+function rollbackAuthority(){const f=reconciliationAuthority();f.x.allowed_actions.push('resume-rollback');f.x.interrupted_rollback=structuredClone(G106_ROLLBACK_CONTINUATION);return f;}
+test('G106 interrupted rollback explicit authority and immutable incident pins',()=>{
+  assert.ok(rollbackAuthority().verify('resume-rollback'));assert.throws(()=>reconciliationAuthority().verify('resume-rollback'),/ROLLBACK_AUTHORITY/);
+  const f=rollbackAuthority();f.x.interrupted_rollback.adoptionSha256='A'.repeat(64);assert.throws(()=>f.verify('resume-rollback'),/ROLLBACK_AUTHORITY/);
+});
+async function rollbackService(t){
+  const f=await consumedService(t);await f.adopt();f.args.rollbackPins={...G106_ROLLBACK_CONTINUATION,ancillaryFiles:{},streamFiles:[],adoptionSha256:hash(at(f.dir,'adoption.json')),ownershipSha256:hash(at(f.dir,'ownership.json'))};
+  let calls=0;f.adapter.deploy=async(intent,rollback,action)=>{
+    assert.equal(rollback,true);assert.equal(action,'resume-rollback');calls++;
+    const gate=g95PayloadGate({...f.args,phase:action});f.adapter.cut?.('g106-rollback-dispatch');
+    assert.throws(()=>g95PayloadGate({...f.args,phase:action}),/ALREADY_DISPATCHED/);
+    for(const r of f.m.files.filter(r=>f.profile.paths.includes(r.path))){if(r.production_preimage==='ABSENT')fs.unlinkSync(at(f.root,r.path));else put(at(f.root,r.path),fs.readFileSync(at(f.root,intent.run_root+'/backup/'+r.path)));}
+    const r={mode:'ROLLBACK',result:'PREIMAGE_RESTORED',final_state:'ORIGINAL_PREIMAGE',rollback_performed:true,manifest_sha256:hash(at(f.tx,'manifest.json')),candidate_commit:f.profile.sha,health_after:true,native_pids_before:Object.values(f.runtime.pids),native_pids_after:Object.values(f.runtime.pids),files_changed:f.profile.paths,rollback_continuation:{attempt:gate.rollback_continuation.attempt}};
+    f.adapter.receiptMutation?.(r);f.write(f.root,intent.run_root+'/rollback-receipt.json',r);
+  };
+  return {...f,continueRollback:()=>executeG95({...f.args,action:'resume-rollback'}),rollbackCalls:()=>calls,claimDir:at(f.tx,f.args.rollbackPins.directory)};
+}
+test('G106 interrupted rollback restores once, preserves original claims and verifies receipt before revision3',async t=>{
+  const f=await rollbackService(t),old=f.preserved.filter(r=>!r.file.endsWith('journal.json')),lease=hash(at(f.root,KRM_LEASE));
+  await assert.rejects(()=>executeG95({...f.args,action:'rollback'}),/AMBIGUOUS/);
+  assert.equal((await f.continueRollback()).result,'ROLLBACK_RESTORED');assert.equal((await f.continueRollback()).result,'ROLLBACK_RESTORED');
+  assert.equal(f.rollbackCalls(),1);for(const r of old)assert.equal(hash(r.file),r.hash);assert.equal(hash(at(f.root,KRM_LEASE)),lease);
+  assert.equal(read(at(f.tx,'journal.json')).revision,3);assertFiles(f.root,f.b.baseline);
+});
+for(const point of ['g106-rollback-attempt','g106-rollback-dispatch','g106-rollback-receipt'])test('G106 interrupted rollback durable cut '+point,async t=>{
+  const f=await rollbackService(t);f.adapter.cut=n=>{if(n===point)throw Error('CUT')};await assert.rejects(f.continueRollback,/CUT/);delete f.adapter.cut;
+  if(point==='g106-rollback-receipt'){assert.equal((await f.continueRollback()).result,'ROLLBACK_RESTORED');assert.equal(f.rollbackCalls(),1);}
+  else{await assert.rejects(f.continueRollback,/AMBIGUOUS/);assert.equal(read(at(f.tx,'journal.json')).revision,2);assert.equal(f.rollbackCalls(),point==='g106-rollback-attempt'?0:1);}
+});
+for(const [name,mutate]of [
+ ['adoption hash',f=>fs.appendFileSync(at(f.dir,'adoption.json'),' ')],['ownership hash',f=>fs.appendFileSync(at(f.dir,'ownership.json'),' ')],
+ ['adoption tuple',f=>{const r=read(at(f.dir,'adoption.json'));r.core.fencing_generation++;f.write(f.dir,'adoption.json',r);f.args.rollbackPins.adoptionSha256=hash(at(f.dir,'adoption.json'));}],
+ ['foreign directory',f=>fs.mkdirSync(at(f.tx,'recovery/foreign'))],['unknown service record',f=>f.write(f.dir,'foreign.json',{})],
+ ['old attempt',f=>fs.appendFileSync(at(f.tx,'rollback.attempt.json'),' ')],['old dispatch',f=>fs.appendFileSync(at(f.tx,'rollback.dispatch.json'),' ')],
+ ['candidate',f=>fs.appendFileSync(at(f.root,f.m.files[0].path),'x')],['backup',f=>{const i=read(at(f.tx,'web.intent.json')),r=f.m.files.find(r=>f.profile.paths.includes(r.path));fs.appendFileSync(at(f.root,i.run_root+'/backup/'+r.path),'x');}],
+ ['generation',f=>f.observation.identity.started_at='other'],['watchdog',f=>f.observation.watchdog_disabled=false],['native',f=>f.runtime.processes.map.started_at='other'],
+ ['lease',f=>f.write(f.root,KRM_LEASE,{...read(at(f.root,KRM_LEASE)),fencing_generation:99})]
+])test('G106 interrupted rollback rejects '+name+' before dispatch',async t=>{const f=await rollbackService(t);mutate(f);await assert.rejects(f.continueRollback);assert.equal(f.rollbackCalls(),0);assert.equal(read(at(f.tx,'journal.json')).revision,2);});
+for(const field of ['result','health_after','rollback_performed','rollback_continuation'])test('G106 interrupted rollback invalid receipt '+field+' keeps revision2',async t=>{
+ const f=await rollbackService(t);f.adapter.receiptMutation=r=>r[field]=null;await assert.rejects(f.continueRollback);assert.equal(read(at(f.tx,'journal.json')).revision,2);
+});
+
+test('G106 interrupted rollback actual canonical CLI routes explicit action into real isolated executor',async t=>{
+ const f=await rollbackService(t),source=fs.readFileSync(new URL('../krm-release-executor.mjs',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('async function main(validationProfile)'),source.indexOf('if(process.argv[1] && path.resolve(process.argv[1])==='))
+  .replace("await import('./krm-web-only-executor.mjs')",'transport');
+ const box={process:{argv:['node','executor','--action','v2-resume-rollback','--production-root',f.root,'--transaction',f.args.transactionId,'--owner',f.args.owner,'--release','isolated','--release-sha256','fixture','--execute','true']},path,
+  check:(ok,code)=>assert.ok(ok,code),loadRelease:()=>f.m.release_data,
+  canonicalLiveAuthority:(_d,o)=>{assert.equal(o.recoveryAction,'resume-rollback');return {g106_recovery:true};},
+  transport:{executeG95:a=>{assert.equal(a.testMode,false);assert.equal(a.action,'resume-rollback');assert.equal(a.execute,true);return executeG95({...f.args,action:a.action});}}};
+ vm.createContext(box);assert.equal((await vm.runInContext(body+';main({phaseSync:(_name,fn)=>fn()})',box)).result,'ROLLBACK_RESTORED');
 });

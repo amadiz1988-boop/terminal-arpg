@@ -259,7 +259,7 @@ export function failedClosurePacket(root,id,options={}){
     const r=verifyFailedClosureTerminal(root,tx,j,options);
     const rows=['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
       'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>reference(root,at(tx,p)));
-    for(const ref of [r.proof.apply_receipt,r.proof.rollback_receipt,r.proof.metadata,...r.proof.history])rows.push(ref);
+    for(const ref of [r.proof.apply_receipt,r.proof.rollback_receipt,r.proof.metadata,...r.proof.history,...(r.proof.recovery_history??[])])rows.push(ref);
     if(r.schema_version==='krm-g106-postapply-closure-v1')return [...rows,r.proof.product_receipt];
     return [...rows,...failedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
   }
@@ -315,4 +315,4 @@ export function consumedFailureCount(packet){
     paths.has(prefix+'journal.json')&&paths.has(prefix+'failed-closure/terminal.json')?2:1;
 }
 function failedPostPaths(r,prefix){return ['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
-  'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>prefix+p).concat([r.proof.apply_receipt.path,r.proof.rollback_receipt.path,r.proof.metadata.path,...r.proof.history.map(r=>r.path)]);}
+  'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>prefix+p).concat([r.proof.apply_receipt.path,r.proof.rollback_receipt.path,r.proof.metadata.path,...r.proof.history.map(r=>r.path),...(r.proof.recovery_history??[]).map(r=>r.path)]);}

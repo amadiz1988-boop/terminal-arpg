@@ -419,11 +419,28 @@ export const G106_SERVICE_RECONCILIATION=Object.freeze({
   generation:{pid:30772,started_at:'2026-10-08T09:27:20.8042704Z',executable_path:'C:\\Program Files\\nodejs\\node.exe',
     executable_sha256:'2FFE3ACC0458FDDE999F50D11809BBE7C9B7EF204DCF17094E325D26ACE101D8',parent_pid:21444,account:'WIN-ROC1OKI84D9\\Administrator',in_any_job:true}
 });
+export const G106_ROLLBACK_CONTINUATION=Object.freeze({
+  directory:'recovery/g106-interrupted-rollback-1',
+  adoptionSha256:'8D9C56520FCACA100C80161BD7B388273245BEDBDECAB7564685DD374791AE1E',
+  ownershipSha256:'C3EEE80455F45661B37B159E9055BD0A6E9CD1F8BD15E5B9F7069082B3D43CDB',
+  ancillaryFiles:{
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.go.json':'65546350E553C739DC492F2E1656C71F823BA51D7873B22D6C17C0AEF59E19A3',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.started.json':'778A144E8094EEC1B0CF20573CECD8C428847AF823C0E61085C3A36C78775FDF',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.owner.err.log':'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.owner.out.log':'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.done.json':'67F01100A05E52AFB1C7DD4FD4980CF0ED6A11666281C604890660A0F5D31060',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.go.json':'4EC15B4FF4E56AF389627C5248F6B82ECB16825A67AA02505DC9775557A24FAF',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.ready.json':'D0F19015F31A0946B2CB6D22BEA3CDE74FC58398623CC21DF4F725614D30B09B',
+    'caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.started.json':'79DE95305C45C637C1727B0B482BF9CA4C9EF7E8078221819252F8325071FFE6'
+  },
+  // Service stdout/stderr are live, non-authoritative streams; only exact names and regular-file type are admitted.
+  streamFiles:['caller-job-85700bf647104bf08b3e9c70e9722ab5.service.err.log','caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log']
+});
 export const G106_RECOVERY_ACTIONS=Object.freeze(['rollback','postapply-precheck','close-failed']);
 export function validateG106RecoveryAuthority(d,authority,facts,action){
   const p=G106_RECOVERY,x=authority.release_admissions?.[p.transaction]?.recovery_continuation;
-  requireFact(x&&x.schema_version===p.schema_version&&x.status==='ACTIVE'&&(G106_RECOVERY_ACTIONS.includes(action)||['recover-dashboard','reconcile-dashboard'].includes(action))&&
-    same(x.allowed_actions,[...G106_RECOVERY_ACTIONS,...(x.service_continuation?['recover-dashboard']:[]),...(x.service_reconciliation?['reconcile-dashboard']:[])]),'G106_RECOVERY_ACTION');
+  requireFact(x&&x.schema_version===p.schema_version&&x.status==='ACTIVE'&&(G106_RECOVERY_ACTIONS.includes(action)||['recover-dashboard','reconcile-dashboard','resume-rollback'].includes(action))&&
+    same(x.allowed_actions,[...G106_RECOVERY_ACTIONS,...(x.service_continuation?['recover-dashboard']:[]),...(x.service_reconciliation?['reconcile-dashboard']:[]),...(x.interrupted_rollback?['resume-rollback']:[])]),'G106_RECOVERY_ACTION');
   requireFact(d.release_id===p.transaction&&d.owner_task_id===p.owner&&d.digest===p.digest&&
     d.sources.web.sha===p.ui&&d.cutover.executor_exact_sha===p.tooling&&d.executor.sha256===p.fingerprint&&
     same(x.producer,{sha:p.tooling,fingerprint:p.fingerprint})&&same(x.anchors,{
@@ -436,8 +453,9 @@ export function validateG106RecoveryAuthority(d,authority,facts,action){
     hex(x.diff_sha256,64)&&facts.g106_diff_sha256===x.diff_sha256,'G106_RECOVERY_VERIFIER');
   requireFact(Array.isArray(x.failure_evidence)&&x.failure_evidence.length===p.failureHashes.length&&
     x.failure_evidence.every((r,i)=>path.isAbsolute(r.path||'')&&r.sha256===p.failureHashes[i]),'G106_RECOVERY_FAILURE');
-  if(['recover-dashboard','reconcile-dashboard'].includes(action))requireFact(same(x.service_continuation,G106_SERVICE),'G106_SERVICE_AUTHORITY');
-  if(action==='reconcile-dashboard')requireFact(same(x.service_reconciliation,G106_SERVICE_RECONCILIATION),'G106_RECONCILIATION_AUTHORITY');
+  if(['recover-dashboard','reconcile-dashboard','resume-rollback'].includes(action))requireFact(same(x.service_continuation,G106_SERVICE),'G106_SERVICE_AUTHORITY');
+  if(['reconcile-dashboard','resume-rollback'].includes(action))requireFact(same(x.service_reconciliation,G106_SERVICE_RECONCILIATION),'G106_RECONCILIATION_AUTHORITY');
+  if(action==='resume-rollback')requireFact(same(x.interrupted_rollback,G106_ROLLBACK_CONTINUATION),'G106_ROLLBACK_AUTHORITY');
   return x;
 }
 export function validateToolingAuthority(d,authority,facts,recoveryAction){

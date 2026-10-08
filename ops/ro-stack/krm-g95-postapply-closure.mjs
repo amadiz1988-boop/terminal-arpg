@@ -77,6 +77,8 @@ function compareAndPreserve(c,approvedRaw,fresh){
   check(extra.length===0,'POST_PROOF_SEMANTIC_CHANGED EXTRA_DIFF_PATHS='+JSON.stringify(extra)+' EVIDENCE='+dir);
   return record;
 }
+import {g106RollbackEvidence} from './krm-web-only-executor.mjs';
+const recoveryEvidence=c=>g106RollbackEvidence({...c,...(c.testMode?{...c.adapter.rollbackEvidencePins,recoveryPins:c.pins}:{})},true);
 const stored=(c,n)=>at(c.txRoot,'failed-closure/'+n+'.json');
 const meta={journal:'journal.json',get state(){return STATE},get lease(){return KRM_LEASE},get pending(){return KRM_PENDING}};
 const file=(c,k)=>at(k==='journal'?c.txRoot:c.root,meta[k]);
@@ -98,6 +100,7 @@ function actors(c,token=null){
     check(!fs.existsSync(at(c.root,'.local/ro-stack/'+p)),'POST_COMPETING_ACTOR');
   const f=at(c.txRoot,'executor.lock.json');
   const allowed=new Set(['admission.json','manifest.json','web-only-plan.json','journal.json','web.intent.json','web.attempt.json','web.dispatch.json','dashboard-ownership.json','rollback.attempt.json','rollback.dispatch.json','executor.lock.json','failed-closure']);
+  if(current(c)&&fs.existsSync(at(c.txRoot,'recovery'))){recoveryEvidence(c);allowed.add('recovery');}
   check(fs.readdirSync(c.txRoot).every(n=>allowed.has(n)||/^abandoned-lock-[a-f0-9-]{36}\.json$/.test(n)),'POST_UNKNOWN_TRANSACTION_EVIDENCE');
   if(token){const l=read(f);check(l.token===token&&l.pid===process.pid&&l.transaction_id===c.pins.transaction,'POST_LOCK_CHANGED');}
   else if(fs.existsSync(f)){const l=read(f);check(l.transaction_id===c.pins.transaction&&Number.isSafeInteger(l.pid)&&l.pid>0,'POST_LOCK_UNKNOWN');
@@ -187,6 +190,7 @@ async function inspect(c,originals=null,token=null){
   return {docs,a,p,proof:{schema_version:schema(c),...bind(c),result:'PASS',plan:reference(c.root,at(c.txRoot,'web-only-plan.json')),
     manifest:reference(c.root,p.manifest.path),admission:reference(c.root,p.admission.path),apply_receipt:j.stages.web,rollback_receipt:j.rollback,metadata:md,
     history:['web.intent.json','web.attempt.json','web.dispatch.json','rollback.attempt.json','rollback.dispatch.json'].map(p=>reference(c.root,at(c.txRoot,p))),
+    ...(current(c)&&fs.existsSync(at(c.txRoot,'recovery'))?{recovery_history:recoveryEvidence(c).filter(r=>!['rollback.attempt.json','rollback.dispatch.json'].some(n=>r.path===path.relative(c.root,at(c.txRoot,n)).replaceAll('\\','/')))}:{}),
     predecessor:a.baseline.failed_closure,product_receipt_sha256:a.baseline.product.final_receipt.sha256,product_predecessor:a.baseline.product.transaction_id,
     ...(current(c)?{product_receipt:a.baseline.product.final_receipt,product_fence:c.pins.productFence}:{}),
     original_applied_journal_sha256:c.pins.appliedJournal,original_state_sha256:c.pins.state,
@@ -293,5 +297,8 @@ export function verifyPostapplyData(c,j,load,hashOf){
     equal(original.rollback,proof.rollback_receipt)&&equal(original.stages,{web:proof.apply_receipt})&&a.source.tooling.sha===c.pins.tooling,'POST_HISTORY_AUTHORITY_CHANGED');
   check(equal(proof.history.map(r=>r.path),['web.intent.json','web.attempt.json','web.dispatch.json','rollback.attempt.json','rollback.dispatch.json'].map(n=>prefix+n)),'POST_HISTORY_SCOPE');
   proof.history.forEach(verify);
+  const rb=verify(proof.rollback_receipt);
+  if(rb.rollback_continuation){check(current(c)&&Array.isArray(proof.recovery_history)&&proof.recovery_history.some(r=>equal(r,rb.rollback_continuation.attempt)),'POST_RECOVERY_CONTINUATION_MISSING');proof.recovery_history.forEach(verify);}
+  else check(!proof.recovery_history,'POST_RECOVERY_CONTINUATION_MISSING');
   return p.receipt;
 }
