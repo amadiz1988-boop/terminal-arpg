@@ -22,6 +22,22 @@ export const KRM_PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro
 const check = (ok,code) => { if (!ok) throw Error(code); };
 const sameHash = (a,b) => /^[a-f0-9]{64}$/i.test(a||'') && a.toLowerCase()===String(b).toLowerCase();
 const equalPath = (a,b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+export function assertKrmBoundPredecessorState(predecessor,state) {
+  const p=predecessor,s=state;
+  check(s && s.current_deploy_id===p.product.deploy_id && s.fencing_generation===p.transaction.fence &&
+    s.current_native_git_sha===p.product.native_sha && s.current_asset_git_sha===p.product.asset_sha &&
+    sameHash(s.last_deploy_receipt_sha256,p.product.receipt_sha256),'KRM_SEAL_BINDING_PREDECESSOR_STATE_CHANGED');
+  if(p.transaction.status==='FAILED_CLOSED') {
+    const marker=s.last_failed_transaction_closure,latest=s.latest_deployment_transaction_state,t=p.transaction;
+    check(s.production_drift==='CLOSED' && s.deployment_lease==='RELEASED' && s.pending_krm_transaction===null &&
+      marker?.transaction_id===t.transaction_id && marker.fencing_generation===t.fence &&
+      sameHash(marker.terminal_receipt?.sha256,t.receipt_sha256) &&
+      latest?.transaction_id===t.transaction_id && latest.status===t.status &&
+      latest.fence===t.fence && latest.revision===t.revision && sameHash(latest.receipt_sha256,t.receipt_sha256),
+      'KRM_SEAL_BINDING_FAILED_CONTROL_CHANGED');
+  }
+  return true;
+}
 
 // Diagnostic wall time only. Rows never carry error text or payload data, and
 // they never influence eligibility; the original value is returned or rethrown.
@@ -147,9 +163,7 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
   if(binding){
     check(baseline,errors.find(e=>e.startsWith('BASELINE:'))||'KRM_SEAL_BINDING_PREDECESSOR_UNAVAILABLE');
     const p=binding.release.predecessor,s=baseline.state;
-    check(s && s.current_deploy_id===p.product.deploy_id && s.fencing_generation===p.transaction.fence &&
-      s.current_native_git_sha===p.product.native_sha && s.current_asset_git_sha===p.product.asset_sha &&
-      sameHash(s.last_deploy_receipt_sha256,p.product.receipt_sha256),'KRM_SEAL_BINDING_PREDECESSOR_STATE_CHANGED');
+    assertKrmBoundPredecessorState(p,s);
     check(!rollover || baseline.effective_inventory_sha256===p.product.inventory_sha256,
       'KRM_SEAL_BINDING_PREDECESSOR_INVENTORY_CHANGED:'+JSON.stringify({
         expected:p.product.inventory_sha256,actual:baseline.effective_inventory_sha256??null}));

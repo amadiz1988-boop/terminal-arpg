@@ -163,6 +163,21 @@
       "limits": "Bounded component fixtures; inherited helper isolates overlay transport and source gate mocks Git. Real current overlay and Native receipt checks remain required. No Production mutation or Browser proof."
     },
     {
+      "id": "hunt-config-hub",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-rollover-admission.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": [
+        "HUNT single-key APPLY using the existing flag primitive; exact ten-row baseline retains all eight Hub targets",
+        "Configuration apply skips nine unchanged files; exact absent-key rollback bytes survive an interrupted write",
+        "Native APPLY producer separates FINALIZED product from FAILED_CLOSED control and precheck binds the actual terminal revision"
+      ],
+      "command": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY|WebHuntSafetyEnabled|precheck selects unchanged\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "limits": "Config/source components and tiny isolated fixtures only. No runtime, SQL, live activation or Browser proof. Final Native B1 candidate, binary/config rollback, Dashboard restart and native failed-closure require their own exact acceptance.",
+      "gapIds": ["GAP-G124-HUNT-CONFIG-HUB"]
+    },
+    {
       "id": "g106-dashboard-service-recovery",
       "status": "READY",
       "path": "ops/ro-stack/krm-web-only-executor.mjs",
@@ -192,6 +207,16 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G124-HUNT-CONFIG-HUB",
+      "status": "CLOSED",
+      "owner": "G8L-124",
+      "capability": "Existing HUNT single-key configuration primitive with retained Hub rows and exact failed-control producer binding",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "hunt-config-hub",
+      "closedBy": ["hunt-config-hub"],
+      "note": "Shared source component only; complete Native APPLY release and recovery/closure remain separate pending exact B1 candidate."
+    },
     {
       "id": "GAP-G108-P1-ACORN-ENTRY",
       "status": "CLOSED",

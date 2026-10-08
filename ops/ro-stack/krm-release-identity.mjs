@@ -162,11 +162,18 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
     contract.assets.package_sha256.toUpperCase()===release.private_assets.package_sha256.toUpperCase(),'PRIVATE_TUPLE');
   ensure(canonical(b.predecessor)===canonical(release.predecessor),'PREDECESSOR_TUPLE');
   const p=contract.rollover?.predecessor,overlays=p?.web_overlays||[],last=overlays.at(-1);
+  const control=release.predecessor.transaction,product=release.predecessor.product,cfg=contract.rollover?.config;
+  // The HUNT Native APPLY successor may follow an authenticated failed control
+  // transaction while retaining the last FINALIZED product. Admission checks
+  // the actual closure marker and terminal revision before any seal/mutation.
+  const huntFailedControl=control.status==='FAILED_CLOSED' && contract.rollover.native_mode==='APPLY' &&
+    cfg?.mode==='APPLY' && cfg.value===true && canonical(cfg.changed_keys)===canonical(['WebHuntSafetyEnabled']) &&
+    control.transaction_id!==product.deploy_id && control.fence>product.fence;
   ensure(p?.terminal==='FINALIZED' && p.transaction_id && /^[a-f0-9]{64}$/i.test(p.bundle_sha256||'') &&
     /^[a-f0-9]{64}$/i.test(p.journal_sha256||'') && Number.isSafeInteger(p.journal_revision) &&
-    release.predecessor.transaction.status==='FINALIZED' &&
+    (huntFailedControl || release.predecessor.transaction.status==='FINALIZED' &&
     release.predecessor.transaction.transaction_id===release.predecessor.product.deploy_id &&
-    release.predecessor.transaction.receipt_sha256===release.predecessor.product.receipt_sha256 &&
+    release.predecessor.transaction.receipt_sha256===release.predecessor.product.receipt_sha256) &&
     (last?.transaction_id||p.transaction_id)===release.predecessor.product.deploy_id &&
     (last?.final_receipt_sha256||p.final_receipt_sha256).toUpperCase()===release.predecessor.product.receipt_sha256.toUpperCase(),'PREDECESSOR');
   // Historical receipt readers retain their existing owner and SQL contract.

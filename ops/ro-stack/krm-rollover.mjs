@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { KRM } from './krm-release-identity.mjs';
 import { KRM_LEASE,KRM_PENDING,verifyKrmRollbackBackups } from './krm-successor-contract.mjs';
 import { verifyBundle,copyVerified } from './krm-release-bundle.mjs';
-import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta } from './krm-rollover-admission.mjs';
+import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta,isHuntSafetyHubUpdate } from './krm-rollover-admission.mjs';
 import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
   verifyReference,verifyHistoryReference,indexPredecessorHistory,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease,
@@ -211,7 +211,7 @@ export async function applyRolloverConfig(ctx,afterDurable) {
       ? backup.action==='REMOVE_CREATED_PATH' && backup.sha256===null && !backup.backup_path
       : backup.action==='RESTORE_PREIMAGE' && sameHash(hash(at(ctx.root,backup.backup_path)),row.preimage_sha256)),
       'KRM_CONFIG_BACKUP_CHANGED');
-    if(ctx.bundle.config_launcher_update && sameHash(row.preimage_sha256,row.sha256)) {
+    if((ctx.bundle.config_launcher_update || isHuntSafetyHubUpdate(KRM)) && sameHash(row.preimage_sha256,row.sha256)) {
       check(sameHash(hash(at(ctx.bundleRoot,row.source)),row.sha256),'KRM_STAGED_BYTES_CHANGED');
       ctx.assertOwned();assertFiles(ctx.root,[row]);continue;
     }

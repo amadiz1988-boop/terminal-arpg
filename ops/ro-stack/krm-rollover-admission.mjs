@@ -802,6 +802,52 @@ export const AUCTION_HUB_UPDATE=Object.freeze({
   preimage_sha256:'bb382f3bdf34aaf64ebf86973100a3e575945d21ea0dbe0013c2d75f7787d68f',
   sha256:'8ccf7f5e4dc2d915ec59ff660880ce69b8d5f8d479b6b130835ed254ea56afc7'
 });
+export function isHuntSafetyHubUpdate(KRM) {
+  return !!KRM.rollover?.hub_package &&
+    equal(KRM.rollover?.config?.changed_keys,[HUNT_SAFETY_FLAG_KEY]);
+}
+// Preserve the accepted Hub rows while changing only the Dashboard flag.
+// The existing two-row historical HUNT producer is kept unchanged.
+export function verifyHuntSafetyHubUpdate(rows,previous,KRM) {
+  const c=KRM.rollover?.config,hub=KRM.rollover?.hub_package,old=previous?.config;
+  check(isHuntSafetyHubUpdate(KRM) && c.mode==='APPLY' && c.value===true &&
+    c.path==='ops/ro-stack/stack.config.psd1' && c.launcher_path==='ops/ro-stack/ro-stack.ps1',
+    'KRM_HUNT_HUB_CONTRACT');
+  check(old?.length===10 && rows?.length===10 &&
+    sameHash(previous.config_identity_sha256,krmDigest(JSON.stringify(old))) &&
+    equal(old.map(r=>r.path),[c.path,c.launcher_path,...HUB_TARGETS]) &&
+    equal(hub.targets?.map(r=>r.path),HUB_TARGETS) &&
+    sameHash(old[0].sha256,c.preimage_sha256) && sameHash(old[1].sha256,c.launcher_sha256) &&
+    rows.every((r,i)=>r.path===old[i].path && r.source===old[i].source &&
+      r.source===(i===0?'config/stack.config.psd1':i===1?'payload/'+c.launcher_path:'config/'+r.path) &&
+      sameHash(r.preimage_sha256,old[i].sha256) &&
+      sameHash(r.sha256,i===0?c.sha256:old[i].sha256)) &&
+    rows.slice(2).every((r,i)=>sameHash(r.sha256,hub.targets[i].sha256) &&
+      sameHash(r.sha256,hub.targets[i].preimage_sha256)),
+    'KRM_HUNT_HUB_UNRELATED_CHANGE');
+  return true;
+}
+function prepareHuntSafetyHubUpdate(root,manifest,baseline,KRM,input) {
+  const c=KRM.rollover.config,b=baseline?.bundle;
+  check(Array.isArray(b?.config),'KRM_HUNT_HUB_BASELINE');
+  const bytes=huntSafetyFlagBytes(input,true);
+  check(sameHash(krmDigest(bytes),c.sha256),'KRM_HUNT_FLAG_HASH_CHANGED');
+  const rows=b.config.map((r,i)=>({...r,sha256:i===0?c.sha256:r.sha256,preimage_sha256:r.sha256}));
+  verifyHuntSafetyHubUpdate(rows,b,KRM);assertFiles(root,b.config);
+  const launcher=manifest.files.find(r=>r.path===c.launcher_path);
+  check(launcher?.source_class==='GIT_SOURCE' &&
+    sameHash(launcher.sha256,c.launcher_sha256) &&
+    sameHash(launcher.production_preimage_sha256,c.launcher_sha256),'KRM_HUNT_HUB_LAUNCHER_CHANGED');
+  const payloads=rows.filter((_,i)=>i!==1).map(r=>{
+    const data=r.path===c.path?bytes:fs.readFileSync(at(root,r.path));
+    check(sameHash(krmDigest(data),r.sha256),'KRM_HUNT_HUB_PAYLOAD_CHANGED');
+    return {source:r.source,bytes:data,size:data.length};
+  });
+  return {bytes,payloads,rows,mode:'APPLY',evidence:{pass:true,mode:'APPLY',
+    changed_keys:[HUNT_SAFETY_FLAG_KEY],value:true,unrelated_bytes_preserved:true,
+    preserved_hub_targets:HUB_TARGETS.length,source_config_sha256:c.source_sha256,
+    preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
+}
 // One existing NPC script changes; all other runtime config is retained.
 export function verifyAuctionHubUpdate(rows,previous,KRM) {
   const u=KRM.rollover?.auction_script_update;if(!u)return true;
@@ -907,6 +953,7 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=hist
       source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256}};
   }
   check(!c.mode || c.mode==='APPLY','KRM_CONFIG_MODE_INVALID');
+  if(isHuntSafetyHubUpdate(KRM))return prepareHuntSafetyHubUpdate(root,manifest,baseline,KRM,input);
   if(KRM.rollover.hub_package) {
     check(equal(c.changed_keys,['PersistentAgentServiceMapAllowlist','PersistentAgentServiceNpcAllowlist',
       'PersistentAgentRefineNpcAllowlist',

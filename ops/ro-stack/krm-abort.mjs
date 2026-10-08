@@ -460,12 +460,16 @@ export async function executeKrmAbort(args,{lock,restorePayload}) {
     };
     for(const [i,row] of c.product.sql.entries())record('sql-'+i,row,row,'EXACT_ADOPTION_SCHEMA_AND_DATA_RETAINED');
     let dependencyBefore=before;
-    if(c.currentV2){
+    const reloadHuntDashboard=c.currentV2 && c.contract.rollover?.native_mode==='APPLY' &&
+      equal(c.contract.rollover.config?.changed_keys,['WebHuntSafetyEnabled']) &&
+      c.restoreConfig.some(r=>r.path==='ops/ro-stack/stack.config.psd1'&&!isRestored(r));
+    const restoreDashboard=async()=>{
       check(typeof restorePayload==='function','KRM_ABORT_PAYLOAD_TRANSPORT_REQUIRED');
-      if(c.restorePayload.some(r=>!isRestored(r))){await restorePayload(c);dependencyBefore=nativeHealth(c,await a.runtime('snapshot'));}
+      if(reloadHuntDashboard || c.restorePayload.some(r=>!isRestored(r))){await restorePayload(c);dependencyBefore=nativeHealth(c,await a.runtime('snapshot'));}
       assertFiles(c.root,c.restorePayload);
       for(const s of ['assets','web']){const rows=c.restorePayload.filter(r=>(s==='assets')===([...c.bundle.files,...(c.bundle.removed_files||[])].find(x=>x.path===r.path).source_class==='PRIVATE_ASSET_RELEASE'));record(s,rowIdentity(rows),rowIdentity(rows),'GOVERNED_PREDECESSOR_RESTORE');}
-    }
+    };
+    if(c.currentV2&&!reloadHuntDashboard)await restoreDashboard();
     for(const s of c.currentV2?[]:['config','assets','web']) {
       const rows=s==='config'?c.product.config:c.product.files.filter(x=>(s==='assets')===(x.source_class==='PRIVATE_ASSET_RELEASE'));
       assertFiles(c.root,rows);record(s,rowIdentity(rows),rowIdentity(rows),'EXACT_IDENTITY_NO_REPLAY');
@@ -497,11 +501,20 @@ export async function executeKrmAbort(args,{lock,restorePayload}) {
       assertFiles(c.root,c.product.native);writeNew(at(c.txRoot,'abort/native-restored.json'),{...bindings(c),files:rowIdentity(c.product.native)});
       await a.runtime('start');
     }
-    const ready=await awaitAbortNativeReady(c,a,args.readiness),after=ready.snapshot;
+    const ready=await awaitAbortNativeReady(c,a,args.readiness);let after=ready.snapshot;
     check(after.database_pid===dependencyBefore.database_pid&&after.dashboard_pid===dependencyBefore.dashboard_pid,'KRM_ABORT_DEPENDENCY_CHANGED');
     if(changed)check(['login','char','map'].every(n=>after.pids[n]!==before.pids[n]&&after.processes[n].started_at!==before.processes[n].started_at),
       'KRM_ABORT_RUNTIME_NOT_REPLACED');
     if(changed&&!c.testMode)verifyStartOwnership({...c,abortOperation:true},reference(c.root,at(c.txRoot,'abort/authority/native-start-ownership.json')),'native',after);
+    if(reloadHuntDashboard) {
+      // The restored Dashboard must read the restored absent/false flag. Use
+      // the existing governed transport even when every Web payload is unchanged.
+      assertFiles(c.root,c.restoreConfig);
+      await restoreDashboard();after=nativeHealth(c,await a.runtime('snapshot'));
+      check(after.database_pid===ready.snapshot.database_pid&&equal(after.pids,ready.snapshot.pids)&&
+        names.every(n=>after.processes[n].started_at===ready.snapshot.processes[n].started_at),
+        'KRM_ABORT_DASHBOARD_CHANGED_NATIVE_GENERATION');
+    }
     assertFiles(c.root,[...c.product.native,...c.product.files,...c.product.config]);await a.health();
     verifyAbortSqlState(c,await a.sql(),'KRM_ABORT_SQL_POST_STATE');assertOwned(c);
     if(c.currentV2)record('config',rowIdentity(c.restoreConfig),rowIdentity(c.restoreConfig),'GOVERNED_PREDECESSOR_RESTORE');

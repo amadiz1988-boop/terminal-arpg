@@ -15,7 +15,7 @@ import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyRe
   assertCompositeState,adoptedConfigMatches,configPreimages,verifiedPredecessorOwner,unchangedWebMatches,verifyAdoption } from './krm-executor-contract.mjs';
 import {BUNDLE_V2,PREDECESSOR_OBJECTS_V2,predecessorObjectPath,evidenceAlias,
   verifyPredecessorObjects,predecessorReferenceBase,resolveEvidenceFile,indexPredecessorHistory} from './krm-executor-contract.mjs';
-import { HUB_FILES,verifyAuctionHubUpdate,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
+import { HUB_FILES,verifyAuctionHubUpdate,isHuntSafetyHubUpdate,verifyHuntSafetyHubUpdate,prepareRolloverConfig,inspectRolloverAssetDelta,verifyKrmCompositeAssetExtension,krmRetirementRows,CURRENT_BASELINE_CLOSURE } from './krm-rollover-admission.mjs';
 import { RECOVERY_TRANSACTION,RECOVERY_BUNDLE,verifyRecoveryToolingAmendment } from './krm-runtime-recovery.mjs';
 
 import {WEB_RECOVERY_TRANSACTION,WEB_RECOVERY_BUNDLE,verifyWebRecoveryTooling} from './krm-web-recovery.mjs';
@@ -200,6 +200,10 @@ async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,produ
 
 export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm) {
   const hub=KRM.rollover?.hub_package;
+  if(isHuntSafetyHubUpdate(KRM)) {
+    check(bundle.config_mode==='APPLY','KRM_HUNT_HUB_CONFIG_MODE');
+    verifyHuntSafetyHubUpdate(bundle.config,previous,KRM);
+  }
   if(KRM.rollover?.auction_script_update){
     check(bundle.config_mode==='APPLY','KRM_AUCTION_HUB_CONFIG_MODE');
     verifyAuctionHubUpdate(bundle.config,previous,KRM);
