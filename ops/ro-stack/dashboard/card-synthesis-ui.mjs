@@ -53,8 +53,10 @@ export function cardSynthesisSurface(controller) {
   const film = cardAlchemistStage(scene);
   const stopParticles = mountReelParticles(scene);
   let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null, loading = null;
-  const identity = {charId: controller.snapshot?.charId, accountId: controller.snapshot?.accountId};
-  const currentCharacter = () => controller.snapshot?.charId === identity.charId && controller.snapshot?.accountId === identity.accountId;
+  let identity = null;
+  const validIdentity = snapshot => snapshot?.consistent === true && snapshot.expiresInMs > 0 &&
+    Number.isSafeInteger(snapshot.charId) && snapshot.charId > 0 && Number.isSafeInteger(snapshot.accountId) && snapshot.accountId > 0;
+  const currentCharacter = () => Boolean(identity) && controller.snapshot?.charId === identity.charId && controller.snapshot?.accountId === identity.accountId;
   const pool = () => controller.snapshot?.pools?.find(p => p.name === poolName);
   const locked = () => !active || !currentCharacter() || controller.busy || controller.checking || Boolean(controller.pending) || Boolean(reveal);
   const maxBatch = () => pool()?.batch ? MAX_BATCH_GROUPS : 1;
@@ -196,6 +198,13 @@ export function cardSynthesisSurface(controller) {
   };
   scene.render = (state, snapshot, detail) => {
     if (!active) return; scene.dataset.state = state;
+    if (!identity) {
+      if (snapshot !== controller.snapshot || !validIdentity(snapshot)) {
+        notice.textContent = '等待卡片資料'; paint(); return;
+      }
+      identity = {charId: snapshot.charId, accountId: snapshot.accountId};
+      notice.textContent = '';
+    }
     if (!currentCharacter()) {
       closeLoading(); reveal?.close(); scene.querySelector('.town-service-quantity')?.remove(); chosen = new Map();
       scene.dataset.state = 'STALE_CHARACTER'; notice.textContent = '角色已切換，請重新開啟卡片合成。'; paint(); return;
