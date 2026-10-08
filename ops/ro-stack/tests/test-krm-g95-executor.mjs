@@ -6,7 +6,7 @@ import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {failedClosureFixture} from './support/s16-failed-closure-fixture.mjs';
 import {G95} from '../krm-web-only-admission.mjs';
-import {executeG95,g95PayloadGate,g106ServiceGate} from '../krm-web-only-executor.mjs';
+import {executeG95,g95PayloadGate,g106ServiceGate,runG106ServiceChild} from '../krm-web-only-executor.mjs';
 import {STATE,at,hash,read,reference,writeNew,assertFiles,webOverlayReferences,verifyReference,verifyWebOverlayChain} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
@@ -140,7 +140,7 @@ async function stoppedService(t){
   const failure=f.write(f.root,intent.run_root+'/failure.json',{failure_phase:'ROLLBACK_DASHBOARD_STOP',error:'REAUTH_NODE_IDENTITY_UNKNOWN',
     reauth_old_start_gate:{passed:false,start_attempted:false,expiry_utc:'2000-01-01T00:00:00Z'},dashboard_pid_after:0,rollback_performed:false,
     files_mutated:[],files_changed:[],files_restored:[]});
-  f.args.servicePins={...G106_SERVICE,failure:reference(f.root,failure).path,failureSha256:hash(failure),attemptSha256:hash(attempt),dispatchSha256:hash(dispatch)};
+  f.args.servicePins={...G106_SERVICE,previous:null,failure:reference(f.root,failure).path,failureSha256:hash(failure),attemptSha256:hash(attempt),dispatchSha256:hash(dispatch)};
   f.runtime.dashboard_pid=0;f.runtime.counts.dashboard=0;f.runtime.pass=false;f.runtime.counts.database=1;f.runtime.services={database:{pid:f.runtime.database_pid,started_at:'2026-10-08T00:00:00Z'}};
   const preserved=['journal.json','rollback.attempt.json','rollback.dispatch.json'].map(n=>({file:at(tx,n),hash:hash(at(tx,n))}));
   let launches=0;
@@ -198,4 +198,63 @@ for(const [name,change]of [
 test('G106 service child independently rejects changed admission before launch',async t=>{
   const f=await stoppedService(t);f.adapter.beforeServiceGate=(gate,dir)=>{gate.protected_files=[];f.write(dir,'admission.json',gate)};
   await assert.rejects(f.run,/G95_INPUT_HASH_CHANGED/);assert.equal(f.launches(),0);
+});
+
+test('G106 service real Node parent to PS5.1 file entry independently validates admitted context and records pre-attempt stop',async t=>{
+  const f=await stoppedService(t);f.write(f.root,'ops/ro-stack/dashboard-service.ps1','# isolated, never executed');
+  f.adapter.recoverDashboard=(gate,dir)=>runG106ServiceChild(f.args,dir);
+  await assert.rejects(f.run,/G106_SERVICE_EXECUTION_STOP_RECOVER/);
+  const dir=at(f.tx,G106_SERVICE.directory),child=read(at(dir,'child-result.json')),failure=read(at(dir,'failure.json'));
+  console.log('G106_REAL_ENTRY '+JSON.stringify({childPid:child.pid,status:child.status,phase:failure.failure_phase,error:failure.error,stack:failure.stack}));
+  assert.equal(child.status,1);assert.equal(child.error,null);assert.match(child.stdout,/G106_SERVICE_ISOLATED_ENTRY_STOP/);
+  assert.equal(failure.failure_phase,'FILES');assert.equal(failure.executor_claim.pid,process.pid);
+  assert.equal(failure.error,'G106_SERVICE_ISOLATED_ENTRY_STOP');assert.ok(failure.stack);
+  assert.equal(fs.existsSync(at(dir,'attempt.json')),false);assert.equal(fs.existsSync(at(dir,'launch-claim.json')),false);
+  await assert.rejects(f.run,/G106_SERVICE_ATTEMPT_USED/);assert.equal(f.launches(),0);
+});
+for(const state of ['changed lock','changed payload','foreign parent'])test('G106 real entry persists '+state+' rejection before attempt',async t=>{
+  const f=await stoppedService(t);f.write(f.root,'ops/ro-stack/dashboard-service.ps1','# isolated, never executed');
+  f.adapter.recoverDashboard=(gate,dir)=>{
+    if(state==='changed payload')fs.appendFileSync(at(f.root,f.m.files[0].path),'changed');
+    else {
+      const file=at(f.tx,'executor.lock.json'),lock=read(file);
+      if(state==='changed lock')lock.token='changed';
+      else lock.pid=process.ppid;
+      f.write(f.tx,'executor.lock.json',lock);
+      if(state==='foreign parent'){
+        gate.executor_claim=lock;gate.control_files[gate.control_files.length-1]=reference(f.root,file);f.write(dir,'admission.json',gate);
+      }
+    }
+    runG106ServiceChild(f.args,dir);
+  };
+  await assert.rejects(f.run,/G106_SERVICE_EXECUTION_STOP_RECOVER/);
+  const dir=at(f.tx,G106_SERVICE.directory),child=read(at(dir,'child-result.json')),failure=read(at(dir,'failure.json'));
+  assert.equal(child.status,1);assert.ok(failure.stack);assert.match(child.stdout,/STOP_RECOVER/);
+  assert.match(failure.error,state==='foreign parent'?/G106_SERVICE_PARENT_CHANGED/:/G106_SERVICE_ADMISSION_FAILED/);
+  assert.equal(fs.existsSync(at(dir,'attempt.json')),false);assert.equal(fs.existsSync(at(dir,'launch-claim.json')),false);
+});
+
+async function admissionOnlyService(t){
+  const f=await stoppedService(t),pin=f.args.servicePins;pin.directory=G106_SERVICE.previous.directory;
+  f.adapter.cut=n=>{if(n==='g106-service-admission')throw Error('CUT')};await assert.rejects(f.run,/CUT/);delete f.adapter.cut;
+  const file=at(f.tx,pin.directory+'/admission.json'),old=read(file);old.executor_claim.pid=2147483646;
+  f.write(path.dirname(file),'admission.json',old);
+  pin.previous={directory:pin.directory,admissionSha256:hash(file),executorPid:old.executor_claim.pid,executorToken:old.executor_claim.token};
+  pin.directory=G106_SERVICE.directory;return {...f,oldFile:file,oldHash:hash(file)};
+}
+test('G106 admission-only continuation preserves old bytes and launches at most once across runs',async t=>{
+  const f=await admissionOnlyService(t);assert.equal((await f.run()).result,'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE');
+  assert.equal((await f.run()).replayed,true);assert.equal(f.launches(),1);assert.equal(hash(f.oldFile),f.oldHash);
+  assert.deepEqual(fs.readdirSync(path.dirname(f.oldFile)),['admission.json']);
+});
+for(const state of ['attempt.json','launch-claim.json','result.json','failure.json','changed admission','alive parent'])
+test('G106 continuation refuses predecessor '+state,async t=>{
+  const f=await admissionOnlyService(t);
+  if(state==='changed admission')fs.appendFileSync(f.oldFile,' ');
+  else if(state==='alive parent'){
+    const old=read(f.oldFile);old.executor_claim.pid=process.pid;f.write(path.dirname(f.oldFile),'admission.json',old);
+    Object.assign(f.args.servicePins.previous,{executorPid:process.pid,admissionSha256:hash(f.oldFile)});
+  }else f.write(path.dirname(f.oldFile),state,{});
+  await assert.rejects(f.run);assert.equal(f.launches(),0);
+  assert.equal(fs.existsSync(at(f.tx,G106_SERVICE.directory)),false);
 });

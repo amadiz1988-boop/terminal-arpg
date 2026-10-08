@@ -14,6 +14,7 @@ param(
   [switch]$V2DashboardRecovery,
   [switch]$G108DashboardReconcile,
   [string]$RecoveryAdmissionSha256,
+  [string]$RecoveryTestContextSha256,
   [string]$KrmTransaction,
   [string]$G95Transaction,
   [string]$V2Transaction,
@@ -697,9 +698,8 @@ function Test-Preimages($Entries) {
 }
 
 if ($V2DashboardRecovery) {
-  . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
-  try { Invoke-G106DashboardRecovery | ConvertTo-Json -Depth 16; exit 0 }
-  catch { @{result='STOP_RECOVER';error=$_.Exception.Message} | ConvertTo-Json; exit 1 }
+  try { . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1'); Invoke-G106DashboardRecovery | ConvertTo-Json -Depth 16; exit 0 }
+  catch { @{result='STOP_RECOVER';error=$_.Exception.Message;details=($_ | Out-String);stack=$_.ScriptStackTrace} | ConvertTo-Json; exit 1 }
 }
 
 if (-not $TestMode -and ($G95Transaction -or (-not $V2Transaction -and -not $KrmTransaction))) { throw 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE' }

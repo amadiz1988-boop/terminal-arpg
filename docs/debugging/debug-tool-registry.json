@@ -168,7 +168,8 @@
       ],
       "covers": [
         "Exact G106 interrupted rollback service-only restoration; immutable original attempt, APPLIED rev2 and ACTIVE fence27",
-        "Opaque producer rejection and durable PID evidence; fresh real 600000ms monotonic drain; at-most-one launch and readonly reconciliation"
+        "Opaque producer rejection and durable PID evidence; fresh real 600000ms monotonic drain; at-most-one launch and readonly reconciliation",
+        "Real Node parent to PS5.1 file entry, durable pre-attempt failure and child output, exact CIM generation comparison, hash-bound admission-only continuation preserving previous records"
       ],
       "command": "node --test ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",
       "test": "$env:G106_REAL_DRAIN='1'; node --test --test-name-pattern=\"G106 service full real\" ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",

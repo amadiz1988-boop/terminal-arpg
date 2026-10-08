@@ -125,15 +125,16 @@ function Invoke-DashboardStart {if(-not(Test-Path (Join-Path $runRoot 'launch-cl
 function Get-DashboardProducerSnapshot {return @{pids=$(if($script:case -eq 'duplicate'){@(9101,9102)}else{@(9101)});listeners=1}}
 function Get-ScheduledTask {return @{Settings=@{Enabled=$false}}}
 function Confirm-ReauthRecovery {}
-$V2Transaction='G106_WORLD_TREE_UI_20261008';$OwnerTaskId='WORLD_TREE_INSTANT_SWITCH_20261008';$RecoveryAdmissionSha256=('A'*64)
+$V2Transaction='G106_WORLD_TREE_UI_20261008';$OwnerTaskId='WORLD_TREE_INSTANT_SWITCH_20261008'
 $expect=@{gate='G106_SERVICE_ADMISSION_FAILED:DENIED';parent='G106_SERVICE_PARENT_CHANGED';control='G106_SERVICE_CONTROL_CHANGED';opaque='REAUTH_NODE_IDENTITY_UNKNOWN';caller='G106_SERVICE_CALLER_SURVIVAL_UNPROVEN';health='RUNTIME_HEALTH_FAILED';duplicate='G106_SERVICE_SINGLE_PRODUCER'}
 foreach($case in @('success','gate','parent','control','opaque','caller','health','duplicate')){
  $script:case=$case;$script:started=$false;$script:oldStartRequired=$false;$script:reauthOpaqueNode=$null
  $canonicalProduction=Join-Path $PSScriptRoot $case;$ProductionRoot=$canonicalProduction
- $dest=Join-Path $ProductionRoot ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/recovery/g106-dashboard-service-1')
+ $dest=Join-Path $ProductionRoot ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/recovery/g106-dashboard-service-2')
  New-Item -ItemType Directory -Path $dest -Force|Out-Null
  $control=Join-Path $ProductionRoot 'control.json';[IO.File]::WriteAllText($control,'original')
  $script:inputGate=@{transaction_id=$V2Transaction;owner_task_id=$OwnerTaskId;lease_id='fixture';fencing_generation=27;executor_claim=@{pid=123};control_files=@(@{path='control.json';sha256=(Get-Sha256 $control)});native_identity=@{login=@{pid=11};char=@{pid=12};map=@{pid=13}}}
+ $admission=Join-Path $dest 'admission.json';[IO.File]::WriteAllText($admission,($script:inputGate|ConvertTo-Json -Depth 16));$RecoveryAdmissionSha256=Get-Sha256 $admission
  if($case -eq 'control'){[IO.File]::WriteAllText($control,'changed')}
  try{$result=Invoke-G106DashboardRecovery;if($case -ne 'success'){throw 'MISSED_FAILURE'};if($result.result -ne 'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE'){throw 'BAD_RESULT'}}
  catch{if($case -eq 'success' -or $_.Exception.Message -ne $expect[$case]){throw}}
@@ -144,4 +145,35 @@ foreach($case in @('success','gate','parent','control','opaque','caller','health
 `);
   const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(dir,'run.ps1'),path.resolve(path.dirname(script),'krm-dashboard-phase.ps1')],{encoding:'utf8',env:windowsPowerShellEnv(),windowsHide:true,timeout:30000});
   assert.equal(result.status,0,result.stdout+result.stderr);assert.match(result.stdout,/PASS 8/);
+});
+
+test('G106 Native identity compares CIM microseconds while preserving exact generation and binary guards',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g106-native-time-'));
+  t.after(()=>{assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true});});
+  const runner=path.join(dir,'run.ps1');fs.writeFileSync(runner,`$ErrorActionPreference='Stop'
+$ast=[System.Management.Automation.Language.Parser]::ParseFile($args[0],[ref]$null,[ref]$null)
+$fn=$ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-G106ServiceFiles'},$true)
+. ([scriptblock]::Create($fn[0].Extent.Text))
+function Assert-G106ServiceOwnership {}
+function Get-LaunchProcessIdentity {return $script:identity}
+function Get-CimInstance {return @{CreationDate=$script:created}}
+$TestMode=$false
+foreach($ticks in @(3,5,3)) {
+ $expected=@{pid=123;executable_path='fixture.exe';sha256='ABC';started_at='2026-10-07T19:40:31.644768Z'}
+ $script:identity=@{in_any_job=$false;executable_path='fixture.exe';executable_sha256='ABC';started_at=([DateTimeOffset]$expected.started_at).AddTicks($ticks).ToString('o')}
+ $script:created=[DateTime]$expected.started_at
+ $script:g106Gate=@{control_files=@();protected_files=@();absent_files=@();native_identity=@{login=$expected;char=$expected;map=$expected}}
+ if(([DateTimeOffset]$identity.started_at) -eq ([DateTimeOffset]$expected.started_at)){throw 'OLD_BUG_NOT_REPRODUCED'}
+ Assert-G106ServiceFiles
+ foreach($case in @('generation','missing','job','path','hash')) {
+  $saved=$script:identity.Clone();$stamp=$script:created
+  switch($case){generation{$script:created=$stamp.AddTicks(10)} missing{$script:created=$null} job{$script:identity.in_any_job=$true} path{$script:identity.executable_path='other.exe'} hash{$script:identity.executable_sha256='DEF'}}
+  try{Assert-G106ServiceFiles;throw 'MISSED'}catch{if($_.Exception.Message -ne 'G106_SERVICE_NATIVE_CHANGED'){throw}}
+  $script:identity=$saved;$script:created=$stamp
+ }
+}
+'PASS 3 precision cases and 15 identity rejections'
+`);
+  const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-File',runner,path.resolve(path.dirname(script),'krm-dashboard-phase.ps1')],{encoding:'utf8',env:windowsPowerShellEnv(),windowsHide:true,timeout:15000});
+  assert.equal(result.status,0,result.stdout+result.stderr);assert.match(result.stdout,/PASS 3 precision cases/);
 });

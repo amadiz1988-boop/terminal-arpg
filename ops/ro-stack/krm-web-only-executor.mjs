@@ -574,6 +574,17 @@ export function verifyG106RecoveryPayload(c,p,a,m){
 }
 
 const servicePins=c=>c.testMode&&c.servicePins?c.servicePins:G106_SERVICE;
+function servicePredecessor(c,p){
+  const pin=servicePins(c).previous;if(!pin)return [];
+  const dir=at(c.txRoot,pin.directory),file=at(dir,'admission.json'),old=external(file,pin.admissionSha256);
+  check(equal(fs.readdirSync(dir).sort(),['admission.json'])&&old.schema_version==='g106-dashboard-service-admission-v1'&&
+    old.transaction_id===c.transactionId&&old.owner_task_id===c.owner&&old.lease_id===p.lease.lease_id&&
+    old.fencing_generation===p.lease.fencing_generation&&old.executor_claim?.pid===pin.executorPid&&
+    old.executor_claim.token===pin.executorToken,'G106_SERVICE_PREVIOUS_NOT_ADMISSION_ONLY');
+  let alive=true;try{process.kill(pin.executorPid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
+  check(!alive,'G106_SERVICE_PREVIOUS_EXECUTOR_ALIVE');
+  return [reference(c.root,file)];
+}
 function serviceEvidence(c,p,a,m){
   verifyG106RecoveryPayload(c,p,a,m);const pin=servicePins(c),j=read(at(c.txRoot,'journal.json'));
   check(j.status==='APPLIED'&&j.revision===2,'G106_SERVICE_JOURNAL');
@@ -595,7 +606,7 @@ function serviceEvidence(c,p,a,m){
   observedFiles(c,[...m.files,...(m.removed_files||[]).map(r=>({path:r.path,sha256:null})),...a.baseline.native,...a.baseline.config]);
   for(const row of m.files.filter(r=>c.profile.paths.includes(r.path)&&r.production_preimage!=='ABSENT'))
     check(sameHash(hash(at(c.root,intent.run_root+'/backup/'+row.path)),row.production_preimage_sha256),'G106_SERVICE_BACKUP_CHANGED');
-  return [...refs.map(([f])=>reference(c.root,f)),...[KRM_LEASE,KRM_PENDING,STATE].map(f=>reference(c.root,at(c.root,f))),
+  return [...servicePredecessor(c,p),...refs.map(([f])=>reference(c.root,f)),...[KRM_LEASE,KRM_PENDING,STATE].map(f=>reference(c.root,at(c.root,f))),
     ...['journal.json','manifest.json','admission.json','web-only-plan.json','web.intent.json'].map(f=>reference(c.root,at(c.txRoot,f)))];
 }
 // Child admission is independently reconstructed from the canonical transaction.
@@ -606,15 +617,33 @@ export function g106ServiceGate(args){
   const admission=external(at(dir,'admission.json'),args.admissionSha256),lock=read(at(c.txRoot,'executor.lock.json'));
   check(admission.schema_version==='g106-dashboard-service-admission-v1'&&admission.transaction_id===c.transactionId&&
     admission.owner_task_id===c.owner&&admission.lease_id===p.lease.lease_id&&admission.fencing_generation===p.lease.fencing_generation&&
+    equal(admission.previous??null,servicePins(c).previous??null)&&
     equal(admission.executor_claim,lock)&&equal(admission.control_files,[...controls,reference(c.root,at(c.txRoot,'executor.lock.json'))])&&
     admission.max_attempts===1&&admission.min_drain_ms===600000&&equal(admission.native_identity,a.native_identity)&&
     equal(admission.protected_files,[...m.files,...a.baseline.native,...a.baseline.config].map(({path,sha256})=>({path,sha256})))&&
     equal(admission.absent_files,[...(m.removed_files||[]).map(r=>r.path),intentRollback(c)])&&admission.watchdog_disposition==='DISABLED_BY_PC_DECISION'&&
     equal(admission.verifier,c.liveTooling??null),'G106_SERVICE_DISPATCH');
   for(const ref of admission.control_files)verifyReference(c.root,ref);
-  if(!c.testMode)process.kill(lock.pid,0);
+  process.kill(lock.pid,0);
   check(!exists(at(dir,'attempt.json'))&&!exists(at(dir,'launch-claim.json'))&&!exists(at(dir,'result.json')),'G106_SERVICE_ATTEMPT_USED');
   return admission;
+}
+// The real PS entry is also used by isolated tests; test context is temp-only and
+// PS unconditionally stops before any runtime observation or service operation.
+export function runG106ServiceChild(c,dir){
+  const root=assertRoot(c.root,c.testMode===true),admissionFile=at(dir,'admission.json');
+  check(dir===at(transactionPath(root,c.transactionId),servicePins(c).directory),'G106_SERVICE_CHILD_DIRECTORY');
+  const testArgs=[];
+  if(c.testMode){const file=at(dir,'isolated-context.json');writeNew(file,c);
+    testArgs.push('-TestMode','-RecoveryTestContextSha256',hash(file));}
+  const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',at(here,'deploy-dashboard-manifest.ps1'),
+    '-V2DashboardRecovery','-V2Transaction',c.transactionId,'-ProductionRoot',root,'-OwnerTaskId',c.owner,
+    '-RecoveryAdmissionSha256',hash(admissionFile),...testArgs],
+    {encoding:'utf8',windowsHide:true,env:windowsPowerShellEnv(),timeout:c.testMode?60000:900000,maxBuffer:8*1024*1024});
+  writeNew(at(dir,'child-result.json'),{at:now(),admission:reference(root,admissionFile),pid:result.pid,status:result.status,
+    signal:result.signal,error:result.error?{message:result.error.message,code:result.error.code,stack:result.error.stack}:null,
+    stdout:result.stdout??'',stderr:result.stderr??''});
+  check(result.status===0&&!result.error,'G106_SERVICE_EXECUTION_STOP_RECOVER');return result;
 }
 function serviceResult(c,p,gate,result,admissionSha){
   check(result.schema_version==='g106-dashboard-service-result-v1'&&result.result==='DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE'&&
@@ -639,19 +668,14 @@ async function recoverDashboard(c){
     const claim=read(at(c.txRoot,'executor.lock.json'));check(claim.pid===process.pid,'G106_SERVICE_PARENT_REQUIRED');
     gate={schema_version:'g106-dashboard-service-admission-v1',transaction_id:c.transactionId,owner_task_id:c.owner,
       lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation,executor_claim:claim,
-      verifier:c.liveTooling??null,min_drain_ms:600000,max_attempts:1,created_at:now(),native_identity:native,
+      verifier:c.liveTooling??null,previous:pin.previous??null,min_drain_ms:600000,max_attempts:1,created_at:now(),native_identity:native,
       runtime_before:runtime,control_files:[...controls,reference(c.root,at(c.txRoot,'executor.lock.json'))],
       protected_files:[...m.files,...a.baseline.native,...a.baseline.config].map(({path,sha256})=>({path,sha256})),
       absent_files:[...(m.removed_files||[]).map(r=>r.path),intentRollback(c)],
       watchdog_disposition:'DISABLED_BY_PC_DECISION'};
     writeNew(admissionFile,gate);cut(c,'g106-service-admission');
     if(c.testMode&&c.adapter?.recoverDashboard)await c.adapter.recoverDashboard(gate,dir,hash(admissionFile));
-    else {
-      const result=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',at(here,'deploy-dashboard-manifest.ps1'),
-        '-V2DashboardRecovery','-V2Transaction',c.transactionId,'-ProductionRoot',c.root,'-OwnerTaskId',c.owner,
-        '-RecoveryAdmissionSha256',hash(admissionFile)],{encoding:'utf8',windowsHide:true,env:windowsPowerShellEnv(),timeout:900000,maxBuffer:8*1024*1024});
-      check(result.status===0&&!result.error,'G106_SERVICE_EXECUTION_STOP_RECOVER');
-    }
+    else runG106ServiceChild(c,dir);
   }else gate=read(admissionFile);
   const r=read(resultFile);serviceResult(c,p,gate,r,hash(admissionFile));
   const launch=read(at(dir,'launch-claim.json')),attempt=read(at(dir,'attempt.json'));
@@ -906,8 +930,11 @@ async function executeG95Internal(args){
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{check(process.argv.length===7&&process.argv[2]==='g106-service-gate','G106_SERVICE_GATE_ARGUMENTS');
-    const [, , ,root,owner,admissionSha256,transactionId]=process.argv;
-    console.log(JSON.stringify(g106ServiceGate({root,owner,admissionSha256,transactionId})));
-  }catch(e){console.error(e.message);process.exitCode=1;}
+  try{check([7,9].includes(process.argv.length)&&process.argv[2]==='g106-service-gate','G106_SERVICE_GATE_ARGUMENTS');
+    const [, , ,root,owner,admissionSha256,transactionId,mode,testSha]=process.argv;let isolated={};
+    if(mode){check(mode==='--isolated','G106_SERVICE_GATE_ARGUMENTS');assertRoot(root,true);
+      isolated=external(at(transactionPath(root,transactionId),G106_SERVICE.directory+'/isolated-context.json'),testSha);
+      check(isolated.testMode===true&&isolated.root===root&&isolated.owner===owner&&isolated.transactionId===transactionId,'G106_SERVICE_TEST_CONTEXT');}
+    console.log(JSON.stringify(g106ServiceGate({...isolated,root,owner,admissionSha256,transactionId})));
+  }catch(e){console.error(e.stack);process.exitCode=1;}
 }

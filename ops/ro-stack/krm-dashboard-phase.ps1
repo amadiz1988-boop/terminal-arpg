@@ -679,6 +679,11 @@ function Assert-G106ServiceOwnership {
   $claim=$script:g106Gate.executor_claim
   $parent=Get-CimInstance Win32_Process -Filter "ProcessId=$($claim.pid)" -ErrorAction Stop
   if (-not $parent -or -not $parent.CommandLine -or $parent.Name -ine 'node.exe') { throw 'G106_SERVICE_PARENT_LOST' }
+  if ($script:g106Gate.previous) {
+    $old=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/'+$script:g106Gate.previous.directory)
+    $names=@(Get-ChildItem -LiteralPath $old -Force | ForEach-Object {$_.Name})
+    if ($names.Count -ne 1 -or $names[0] -cne 'admission.json') { throw 'G106_SERVICE_PREVIOUS_NOT_ADMISSION_ONLY' }
+  }
 }
 function Assert-G106ServiceFiles {
   Assert-G106ServiceOwnership
@@ -688,44 +693,64 @@ function Assert-G106ServiceFiles {
   foreach ($file in $script:g106Gate.absent_files) {
     if (Test-Path -LiteralPath (Get-KrmBoundedPath $plan.Production $file)) { throw 'G106_SERVICE_UNEXPECTED_FILE' }
   }
+  if ($TestMode) { throw 'G106_SERVICE_ISOLATED_ENTRY_STOP' }
   foreach ($name in @('login','char','map')) {
     $expected=$script:g106Gate.native_identity.$name
     $actual=Get-LaunchProcessIdentity ([int]$expected.pid)
+    # Admission uses Win32_Process.CreationDate (microseconds), not the finer
+    # Get-Process.StartTime ticks. Compare the same provider without a tolerance.
+    $created=(Get-CimInstance Win32_Process -Filter "ProcessId=$($expected.pid)" -ErrorAction Stop).CreationDate
     if ($actual.in_any_job -ne $false -or $actual.executable_path -ine $expected.executable_path -or
         $actual.executable_sha256 -ine $expected.sha256 -or
-        ([DateTimeOffset]$actual.started_at) -ne ([DateTimeOffset]$expected.started_at)) { throw 'G106_SERVICE_NATIVE_CHANGED' }
+        -not $created -or ([DateTimeOffset]$created) -ne ([DateTimeOffset]$expected.started_at)) { throw 'G106_SERVICE_NATIVE_CHANGED' }
   }
 }
 function Invoke-G106DashboardRecovery {
+  $isolated=$TestMode -and $RecoveryTestContextSha256 -match '^[A-Fa-f0-9]{64}$' -and
+    [IO.Path]::GetFullPath($ProductionRoot).StartsWith([IO.Path]::GetTempPath(),[StringComparison]::OrdinalIgnoreCase)
   if ($Deploy -or $Rollback -or $Precheck -or $Manifest -or $ReceiptPath -or $ReceiptDirectory -or $KrmPhase -or $KrmTransaction -or
-      $G95Transaction -or $G108DashboardRecovery -or $G108DashboardReconcile -or $KrmWebRecovery -or $TestMode -or $V2TestRunRoot -or
+      $G95Transaction -or $G108DashboardRecovery -or $G108DashboardReconcile -or $KrmWebRecovery -or ($TestMode -and -not $isolated) -or $V2TestRunRoot -or
+      ($RecoveryTestContextSha256 -and -not $isolated) -or
       $SimulateFailureAfter -or $SimulateStartFailure -or $SimulateDashboardDown -or
-      $V2Transaction -cne 'G106_WORLD_TREE_UI_20261008' -or $OwnerTaskId -cne 'WORLD_TREE_INSTANT_SWITCH_20261008' -or
-      [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction -or
+      (-not $isolated -and ($V2Transaction -cne 'G106_WORLD_TREE_UI_20261008' -or $OwnerTaskId -cne 'WORLD_TREE_INSTANT_SWITCH_20261008' -or
+      [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction)) -or
       $RecoveryAdmissionSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'G106_SERVICE_ARGUMENTS' }
-  $plan=@{Production=$canonicalProduction}
-  $runRoot=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/recovery/g106-dashboard-service-1')
-  $output=& node (Join-Path $PSScriptRoot 'krm-web-only-executor.mjs') g106-service-gate $plan.Production $OwnerTaskId $RecoveryAdmissionSha256 $V2Transaction 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "G106_SERVICE_ADMISSION_FAILED:$($output.Trim())" }
+  $plan=@{Production=[IO.Path]::GetFullPath($ProductionRoot)}
+  $runRoot=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/recovery/g106-dashboard-service-2')
+  if ((Get-Sha256 (Join-Path $runRoot 'admission.json')) -ine $RecoveryAdmissionSha256) { throw 'G106_SERVICE_ADMISSION_HASH_CHANGED' }
+  $record=@{schema_version='g106-dashboard-service-result-v1';transaction_id=$V2Transaction;admission_sha256=$RecoveryAdmissionSha256;failure_phase='ADMISSION'}
+  try {
+  $gateArgs=@('g106-service-gate',$plan.Production,$OwnerTaskId,$RecoveryAdmissionSha256,$V2Transaction)
+  if ($isolated) { $gateArgs+=@('--isolated',$RecoveryTestContextSha256) }
+  try {
+    $ErrorActionPreference='Continue' # Preserve every native stderr line before rejecting its exit status.
+    $output=& node (Join-Path $PSScriptRoot 'krm-web-only-executor.mjs') @gateArgs 2>&1 | Out-String
+    $gateExit=$LASTEXITCODE
+  } finally { $ErrorActionPreference='Stop' }
+  if ($gateExit -ne 0) { throw "G106_SERVICE_ADMISSION_FAILED:$($output.Trim())" }
   $script:g106Gate=$output | ConvertFrom-Json
   $gate=$script:g106Gate
+  $record.executor_claim=$gate.executor_claim;$record.failure_phase='PARENT'
   $self=Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop
   if ($PSVersionTable.PSVersion.Major -ne 5 -or $self.ParentProcessId -ne $gate.executor_claim.pid) { throw 'G106_SERVICE_PARENT_CHANGED' }
+  $record.failure_phase='DEPENDENCIES'
   . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
   Assert-DashboardStartDependencies -ProductionRoot $plan.Production | Out-Null
+  $record.failure_phase='FILES'
   Assert-G106ServiceFiles
+  $record.failure_phase='TOPOLOGY'
   $before=Get-Topology
   Assert-Topology $before -ExpectedNativePids @($gate.native_identity.login.pid,$gate.native_identity.char.pid,$gate.native_identity.map.pid) -AllowDashboardDown
   if ($before.DashboardPid -ne 0 -or $before.Counts[3] -ne 0) { throw 'G106_SERVICE_ALREADY_RUNNING' }
   $record=@{schema_version='g106-dashboard-service-result-v1';transaction_id=$V2Transaction;lease_id=$gate.lease_id;
     fencing_generation=$gate.fencing_generation;admission_sha256=$RecoveryAdmissionSha256;executor_claim=$gate.executor_claim;
-    max_attempts=1;claimed_at=[DateTime]::UtcNow.ToString('o');watchdog_disposition='DISABLED_BY_PC_DECISION'}
+    max_attempts=1;claimed_at=[DateTime]::UtcNow.ToString('o');watchdog_disposition='DISABLED_BY_PC_DECISION';failure_phase='DRAIN'}
   Write-KrmDurableRecord (Join-Path $runRoot 'attempt.json') $record
-  try {
     # A new real monotonic ten-minute observation; never import the old clock.
     Wait-ReauthOldStart
     Assert-G106ServiceFiles
     Write-KrmDurableRecord (Join-Path $runRoot 'launch-claim.json') $record
+    $record.failure_phase='START'
     Invoke-DashboardStart
     Assert-G106ServiceFiles
     $after=Get-Topology
@@ -744,7 +769,8 @@ function Invoke-G106DashboardRecovery {
     Write-KrmDurableRecord (Join-Path $runRoot 'result.json') $record
     return $record
   } catch {
-    $record.result='STOP_RECOVER';$record.error=$_.Exception.Message;$record.producer_identity_failure=$script:reauthOpaqueNode
+    $record.result='STOP_RECOVER';$record.error=$_.Exception.Message;$record.details=($_ | Out-String);$record.stack=$_.ScriptStackTrace
+    $record.producer_identity_failure=$script:reauthOpaqueNode
     Write-KrmDurableRecord (Join-Path $runRoot 'failure.json') $record
     throw
   }

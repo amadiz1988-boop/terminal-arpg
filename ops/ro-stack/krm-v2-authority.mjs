@@ -394,7 +394,10 @@ export const G106_RECOVERY=Object.freeze({schema_version:'g106-web-recovery-v1',
     '5FB2F20C77F39FD332D8365A46A3FA3ACD7585B41F0A0F3BA5D625914A81F2AF',
     '5E97D18B57CA657968B0F0C853FD01ED663BBA77932E4BEC2302D3D9AFFF954A'])});
 export const G106_SERVICE=Object.freeze({
-  directory:'recovery/g106-dashboard-service-1',
+  directory:'recovery/g106-dashboard-service-2',
+  previous:Object.freeze({directory:'recovery/g106-dashboard-service-1',
+    admissionSha256:'76AF59FC75824F1D7296DA4812A27A8BB1BF69B0BCAF534CCF0EA9470444FC44',
+    executorPid:12012,executorToken:'817709d8-2bb0-4081-9f41-38de7beda3c7'}),
   failure:'.local/ro-stack/dashboard/deploy-receipts/manifest-b426f764734e4c6eaef3616a9d8aa926/failure-21587c3088ae43089607966716be4e33.json',
   failureSha256:'A5C28E4448CB7C8C4A68DC1E7E57D57C2F793028015E217290F6E7F6AF3A379F',
   attemptSha256:'C90EFA8833869F02CD82F0071BD76F69F7C04C95177F7A297C9B30A5B4368ADD',
