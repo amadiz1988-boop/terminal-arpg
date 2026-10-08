@@ -144,8 +144,12 @@ async function baseline(c){
   if(c.testMode&&c.adapter?.baseline)return c.adapter.baseline();
   const overlays=c.releaseData?.cutover?{web_overlays:c.releaseData.cutover.web_overlay_chain}:c.overlaysFile?read(c.overlaysFile):read(at(toolingRoot,'docs/project-control/ci824-login-select-web-overlays.json'));
   const p=precheckCompositePredecessor(c.root,overlays.web_overlays,{details:true,self:c.executing?c.transactionId:null,
-    releaseData:c.releaseData??null});
-  const a=p.authority,b=a.base_bundle,j=verifyReference(c.root,a.base_journal);
+    releaseData:c.releaseData??null,closureOptions:c.testMode?{testMode:true,pins:c.adapter?.closurePins,...c.adapter?.historyOptions}:{}});
+  const a=p.authority;
+  if(a.web_only)return {state:a.state,state_sha256:hash(at(c.root,STATE)),product:a.chain.last,
+    current_fence:p.current_fence,transaction:structuredClone(c.releaseData.predecessor.transaction),
+    failed_closure:p.failed_closure,baseline:a.chain.files,absent:a.chain.absent,...a.web_only};
+  const b=a.base_bundle,j=verifyReference(c.root,a.base_journal);
   const history=inspectAppliedRolloverHistory(c.root,b,j,j.lease,a.base_bundle_ref.sha256,a.base_spec.transaction_id,
     a.direct?{evidenceClosure:a.history_contract.rollover.evidence_closure,contract:a.history_contract}:{});
   const refs=[a.base_journal,a.base_bundle_ref,...Object.values(a.terminal||{}),...history,...a.overlays.flatMap(o=>[o.final_receipt,o.closed,o.lease_released,o.dashboard_receipt,...(o.consumed_failed_evidence||[])])];

@@ -1,6 +1,7 @@
 // G95 extends the existing complete-manifest and composite-predecessor gates.
 // It does not authorize a reduced manifest or a Native deployment.
 import {KRM,krmAsset} from './krm-release-identity.mjs';
+import {readFinalizedWebProduct} from './krm-rollover-admission.mjs';
 import {assertRoot,at,reference,verifyReference,predecessorLease,STATE,read,assertCompositeState,webOverlayReferences,verifyWebOverlayChain} from './krm-executor-contract.mjs';
 import {verifyFailedClosureTerminal} from './krm-g95-failed-closure.mjs';
 import {postapplyPins} from './krm-g95-postapply-closure.mjs';
@@ -21,6 +22,22 @@ export function readV2InheritedAssetProof(manifest,options={}){
   requireFact(manifest?.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&g?.assets_changed===false&&
     /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(product?.deploy_id||''),'V2_INHERITED_ASSET_AUTHORITY_INVALID');
   const root=assertRoot(manifest.production_root,options.testMode===true),tx='.local/ro-stack/krm-transactions/'+product.deploy_id;
+  const final=verifyReference(root,{path:tx+'/final-receipt.json',sha256:product.receipt_sha256});
+  if(final.schema_version==='web-only-v2-final-v1'){
+    const {fr,m,b,j,chain}=readFinalizedWebProduct(root,product,options),rows=new Map(),base=new Map(chain.files.map(r=>[r.path,r]));
+    for(const row of m.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE')){
+      const prior=base.get(row.path);
+      requireFact(!rows.has(row.path)&&row.path===row.relative_path&&prior?.source_class===row.source_class&&
+        sameHash(prior.sha256,row.sha256)&&Number.isSafeInteger(row.size)&&row.size>=0,'V2_INHERITED_ASSET_ROW_INVALID');
+      rows.set(row.path,{path:row.path,size:row.size,sha256:row.sha256});
+    }
+    requireFact(rows.size>0&&chain.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').length===rows.size,'V2_INHERITED_ASSET_SET_INVALID');
+    const proof=Object.freeze({transaction_id:product.deploy_id,fence:fr.fencing_generation,
+      receipt_sha256:product.receipt_sha256,manifest_sha256:fr.complete_manifest.sha256});
+    const release={...b.release,web_sha:fr.web_git_sha},control=verifyInheritedControl(root,d,proof,{release,files:chain.files},options);
+    inheritedProofs.set(proof,{rows,root,proof,control,testMode:options.testMode===true,release,revision:j.revision,identity:b.asset_identity});
+    return proof;
+  }
   const journalRef=reference(root,at(root,tx+'/journal.json')),journal=verifyReference(root,journalRef);
   const p={transaction_id:product.deploy_id,bundle_sha256:journal.bundle_sha256,journal:journalRef,lease:null,pending:null,
     terminal:Object.fromEntries(Object.entries({final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'})

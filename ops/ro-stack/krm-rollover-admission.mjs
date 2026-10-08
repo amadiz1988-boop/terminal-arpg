@@ -410,6 +410,109 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     ...(hub?{config_amendment:hub.reference,effective_config:hub.config,effective_config_identity:hub.identity}: {})};
 }
 
+function verifyDirectControl(root,releaseData,j,fence,closureOptions) {
+    const {product:p,transaction:t}=releaseData.predecessor,failed=fence.failed_closure;let productTransaction=t;
+    if(failed){
+      // Composite validation above authenticates this failed journal and marker.
+      const control=read(at(root,'.local/ro-stack/krm-transactions/'+failed.transaction_id+'/journal.json'));
+      check(t.status==='FAILED_CLOSED' && t.status===control.status && t.transaction_id===failed.transaction_id &&
+        t.transaction_id===control.transaction_id && t.fence===fence.current_fence && t.revision===control.revision &&
+        sameHash(t.receipt_sha256,failed.terminal_receipt.sha256),'KRM_DIRECT_CONTROL_CHANGED');
+      const visited=new Set();let previousFence=t.fence+1;
+      // Follow only authenticated control admissions. Consecutive failures do
+      // not promote a product; their chain must end at the declared final one.
+      while(productTransaction.status==='FAILED_CLOSED'){
+        const current=productTransaction;
+        check(!visited.has(current.transaction_id) && Number.isSafeInteger(current.fence) &&
+          current.fence<previousFence && current.fence>p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
+        visited.add(current.transaction_id);previousFence=current.fence;
+        const controlRoot=at(root,'.local/ro-stack/krm-transactions/'+current.transaction_id),
+          journal=read(at(controlRoot,'journal.json'));
+        const receipt=verifyFailedClosureTerminal(root,controlRoot,journal,closureOptions);
+        check(current.transaction_id===journal.transaction_id && current.status===journal.status &&
+          current.revision===journal.revision && current.fence===journal.lease?.fencing_generation &&
+          current.fence===receipt.fencing_generation &&
+          sameHash(current.receipt_sha256,journal.terminal_receipt?.sha256),'KRM_DIRECT_CONTROL_CHANGED');
+        productTransaction=verifyReference(root,receipt.proof.admission).baseline.transaction;
+        check(productTransaction && !visited.has(productTransaction.transaction_id) &&
+          Number.isSafeInteger(productTransaction.fence) && productTransaction.fence<previousFence &&
+          productTransaction.fence>=p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
+      }
+    }
+    check(productTransaction.status==='FINALIZED' && productTransaction.transaction_id===p.deploy_id &&
+      productTransaction.fence===p.fence && productTransaction.revision===j.revision &&
+      sameHash(productTransaction.receipt_sha256,p.receipt_sha256),'KRM_DIRECT_PREDECESSOR_IDENTITY');
+}
+
+// A finalized WEB_ONLY product owns a manifest and admission, not a Native
+// bundle. Reuse the canonical overlay verifier with its sealed input baseline;
+// keep that product as the successor's direct predecessor and retain SQL source.
+export function readFinalizedWebProduct(root,p,closureOptions={}) {
+  const tx='.local/ro-stack/krm-transactions/'+p.deploy_id,finalRef={path:tx+'/final-receipt.json',sha256:p.receipt_sha256},
+    fr=verifyReference(root,finalRef);
+  check(fr.schema_version==='web-only-v2-final-v1','KRM_DIRECT_WEB_SCHEMA');
+  check(fr.admission?.path===tx+'/admission.json'&&fr.complete_manifest?.path===tx+'/manifest.json',
+    'KRM_DIRECT_WEB_EVIDENCE_PATH');
+  const admission=verifyReference(root,fr.admission),m=verifyReference(root,fr.complete_manifest),b=admission.baseline;
+  const jr=reference(root,at(root,tx+'/journal.json')),j=verifyReference(root,jr),
+    planRef=reference(root,at(root,tx+'/web-only-plan.json')),plan=verifyReference(root,planRef);
+  const refs=webOverlayReferences(root,p.deploy_id),closed=verifyReference(root,refs.closed),released=verifyReference(root,refs.lease_released);
+  check(admission.schema_version==='krm-v2-admission-v1'&&admission.eligible===true&&
+    admission.transaction_id===p.deploy_id&&admission.owner_task_id===fr.owner_task_id&&
+    admission.test_mode===(closureOptions.testMode===true)&&b&&Array.isArray(b.native)&&Array.isArray(b.config)&&Array.isArray(b.sql)&&
+    admission.manifest_digest===m.manifest_digest&&sameHash(admission.manifest?.sha256,fr.complete_manifest.sha256)&&
+    admission.source?.source?.sha===fr.web_git_sha&&admission.source?.tooling?.sha===fr.executor_sha&&
+    b.product?.transaction_id===fr.predecessor&&b.product.fence===fr.product_fence&&b.current_fence===fr.previous_control_fence&&
+    b.release?.native_sha===p.native_sha&&b.release?.asset_sha===p.asset_sha,
+    'KRM_DIRECT_WEB_ADMISSION');
+  check(j.schema_version==='krm-release-data-v2'&&j.status==='FINALIZED'&&j.revision===3&&
+    j.transaction_id===p.deploy_id&&j.owner_task_id===fr.owner_task_id&&equal(j.final_receipt,finalRef)&&
+    j.lease?.lease_id===fr.lease_id&&j.lease.transaction_id===p.deploy_id&&j.lease.owner_task_id===fr.owner_task_id&&
+    j.lease.fencing_generation===p.fence&&fr.fencing_generation===p.fence&&
+    equal(j.stages?.web,refs.dashboard_receipt)&&j.lease.web_deploy_git_sha===fr.web_git_sha&&
+    j.lease.native_deploy_git_sha===p.native_sha&&sameHash(j.lease.admission_manifest_sha256,fr.complete_manifest.sha256)&&
+    j.lease.status==='ACTIVE'&&j.lease.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&
+    ['executor_schema','executor_sha','release_manifest_schema','release_manifest_digest','product_version'].every(k=>j.lease[k]===fr[k])&&
+    j.lease.manifest_digest===m.manifest_digest&&equal(j.lease.receipt_identity,fr.receipt_identity),
+    'KRM_DIRECT_WEB_JOURNAL');
+  check(plan.schema_version==='krm-v2-plan-v1'&&plan.transaction_id===p.deploy_id&&plan.owner_task_id===fr.owner_task_id&&
+    equal(plan.lease,j.lease)&&path.resolve(plan.admission?.path||'')===at(root,fr.admission.path)&&
+    sameHash(plan.admission?.sha256,fr.admission.sha256)&&path.resolve(plan.manifest?.path||'')===at(root,fr.complete_manifest.path)&&
+    sameHash(plan.manifest?.sha256,fr.complete_manifest.sha256),'KRM_DIRECT_WEB_PLAN');
+  check(sameHash(closed.final_receipt_sha256,finalRef.sha256)&&released.fencing_generation===p.fence&&released.result==='RELEASED',
+    'KRM_DIRECT_WEB_TERMINAL');
+  const chain=verifyWebOverlayChain({spec:{final_receipt_sha256:b.product.final_receipt.sha256,
+    web_overlays:[{transaction_id:p.deploy_id,final_receipt_sha256:finalRef.sha256}]},overlays:[refs],
+    load:r=>verifyReference(root,r),base:b.product.transaction_id,baseRelease:b.release,
+    baseFence:b.product.fence,baseFiles:b.baseline,closureOptions});
+  // Earlier deletions remain absent unless this exact release re-added them.
+  const present=new Set(chain.files.map(r=>r.path)),absent=new Map(chain.absent.map(r=>[r.path,r]));
+  for(const r of b.absent||[])if(!present.has(r.path))absent.set(r.path,{path:r.path,sha256:null});
+  chain.absent=[...absent.values()];chain.removed=chain.absent.map(r=>r.path);
+  check(equal(b.asset_identity,Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,m[k]]))),
+    'KRM_DIRECT_WEB_ASSET_IDENTITY');
+  return {fr,finalRef,admission,m,b,j,jr,planRef,refs,chain};
+}
+function precheckDirectWebProduct(root,d,{details,closureOptions,self}) {
+  const p=d.predecessor.product,{fr,b,j,jr,planRef,refs,chain}=readFinalizedWebProduct(root,p,closureOptions);
+  check(!fs.existsSync(at(root,KRM_LEASE))&&!fs.existsSync(at(root,KRM_PENDING)),'KRM_TERMINAL_SHARED_LEASE_PRESENT');
+  check(sameHash(effectivePredecessorInventoryHash(chain.files),p.inventory_sha256)&&
+    dataHash(b.sql)===d.cutover.sql_identity&&dataHash(b.config)===d.cutover.config_identity,
+    'KRM_DIRECT_PREDECESSOR_CONTENT_CHANGED');
+  const state=read(at(root,STATE)),fence=assertCompositeState(root,state,{chain,baseRelease:b.release,closureOptions,self});
+  verifyDirectControl(root,d,j,fence,closureOptions);
+  assertFiles(root,[...b.native,...chain.files,...b.config,...chain.absent]);
+  const history=[jr,planRef,fr.admission,fr.complete_manifest,...WEB_OVERLAY_KEYS.map(k=>refs[k]),
+    ...(refs.consumed_failed_evidence||[]),...(b.sql_contract?[b.sql_contract]:[])];
+  return {pass:true,krm_base:p.deploy_id,krm_base_fence:p.fence,web_overlays:[],...fence,lease_id:fr.lease_id,
+    live_canonical_sha:null,verified_present:b.native.length+chain.files.length+b.config.length,
+    verified_absent:chain.absent.length,production_touched:false,
+    ...(details?{authority:{state,chain,direct:true,web_only:{native:b.native,config:b.config,sql:b.sql,
+      ...(b.sql_contract?{sql_contract:b.sql_contract}:{}),release:b.release,asset_identity:b.asset_identity,history},
+      base_spec:{transaction_id:p.deploy_id},base_journal:jr,overlays:[],
+      terminal:Object.fromEntries(['final_receipt','closed','lease_released'].map(k=>[k,refs[k]]))}}:{})};
+}
+
 // The predecessor's two-key patch remains available for historical receipts.
 // Read-only proof that Production equals the FINALIZED KRM base plus its
 // Web-only overlays (including any live amendment). Writes nothing.
@@ -422,6 +525,7 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
       ['FINALIZED','FAILED_CLOSED'].includes(t.status),'KRM_DIRECT_PREDECESSOR_REQUIRED');
     const tx='.local/ro-stack/krm-transactions/'+p.deploy_id;
     const finalRef={path:tx+'/final-receipt.json',sha256:p.receipt_sha256},fr=verifyReference(root,finalRef);
+    if(fr.schema_version==='web-only-v2-final-v1')return precheckDirectWebProduct(root,d,{details,closureOptions,self});
     check(fr.bundle?.path===tx+'/bundle/bundle.json','KRM_DIRECT_PREDECESSOR_BUNDLE');
     const jr=reference(root,at(root,tx+'/journal.json')),j=verifyReference(root,jr);
     check(fr.fencing_generation===p.fence &&
@@ -458,39 +562,7 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
       baseRelease:effectiveRelease,baseFence:lease.fencing_generation??0,baseFiles:job?.files||b.files});
   const state=read(at(root,STATE));
   const fence=assertCompositeState(root,state,{chain,baseRelease:effectiveRelease,closureOptions,self});
-  if(direct){
-    const {product:p,transaction:t}=releaseData.predecessor,failed=fence.failed_closure;let productTransaction=t;
-    if(failed){
-      // Composite validation above authenticates this failed journal and marker.
-      const control=read(at(root,'.local/ro-stack/krm-transactions/'+failed.transaction_id+'/journal.json'));
-      check(t.status==='FAILED_CLOSED' && t.status===control.status && t.transaction_id===failed.transaction_id &&
-        t.transaction_id===control.transaction_id && t.fence===fence.current_fence && t.revision===control.revision &&
-        sameHash(t.receipt_sha256,failed.terminal_receipt.sha256),'KRM_DIRECT_CONTROL_CHANGED');
-      const visited=new Set();let previousFence=t.fence+1;
-      // Follow only authenticated control admissions. Consecutive failures do
-      // not promote a product; their chain must end at the declared final one.
-      while(productTransaction.status==='FAILED_CLOSED'){
-        const current=productTransaction;
-        check(!visited.has(current.transaction_id) && Number.isSafeInteger(current.fence) &&
-          current.fence<previousFence && current.fence>p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
-        visited.add(current.transaction_id);previousFence=current.fence;
-        const controlRoot=at(root,'.local/ro-stack/krm-transactions/'+current.transaction_id),
-          journal=read(at(controlRoot,'journal.json'));
-        const receipt=verifyFailedClosureTerminal(root,controlRoot,journal,closureOptions);
-        check(current.transaction_id===journal.transaction_id && current.status===journal.status &&
-          current.revision===journal.revision && current.fence===journal.lease?.fencing_generation &&
-          current.fence===receipt.fencing_generation &&
-          sameHash(current.receipt_sha256,journal.terminal_receipt?.sha256),'KRM_DIRECT_CONTROL_CHANGED');
-        productTransaction=verifyReference(root,receipt.proof.admission).baseline.transaction;
-        check(productTransaction && !visited.has(productTransaction.transaction_id) &&
-          Number.isSafeInteger(productTransaction.fence) && productTransaction.fence<previousFence &&
-          productTransaction.fence>=p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
-      }
-    }
-    check(productTransaction.status==='FINALIZED' && productTransaction.transaction_id===p.deploy_id &&
-      productTransaction.fence===p.fence && productTransaction.revision===j.revision &&
-      sameHash(productTransaction.receipt_sha256,p.receipt_sha256),'KRM_DIRECT_PREDECESSOR_IDENTITY');
-  }
+  if(direct)verifyDirectControl(root,releaseData,j,fence,closureOptions);
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
   const historyContract=direct?{...KRM,sql:b.sql.map(r=>({path:r.path,git_blob_sha256:r.sha256})),
     rollover:{...KRM.rollover,evidence_closure:ACCEPTED_BASELINE_CLOSURE,predecessor:spec}}:null;

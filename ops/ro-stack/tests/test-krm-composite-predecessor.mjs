@@ -9,6 +9,9 @@ import {sealReleaseData,dataHash} from '../krm-release-data.mjs';
 import {recoveryFixture} from './test-krm-g95-postapply-closure.mjs';
 import {fixture as huntRecoveryFixture} from './test-krm-hunt-postapply-closure.mjs';
 import {BUNDLE_V2} from '../krm-executor-contract.mjs';
+import {bindFixtureCutover} from './test-krm-g95-postapply-closure.mjs';
+import {readWebPredecessorBaseline,readWebSqlState} from '../krm-web-only-executor.mjs';
+import {readV2InheritedAssetProof,assertV2InheritedAssetSet} from '../krm-web-only-admission.mjs';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
 import { at,read,hash,writeNew,atomic,reference,STATE,verifyKrmFinalReceipt,predecessorNextFence,
@@ -478,4 +481,86 @@ test('HUNT direct consecutive failed controls reach finalized f26 from f28 throu
   });
   assert.equal(hash(at(f.tx,'journal.json')),reference(f.root,at(f.tx,'journal.json')).sha256);
   assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);
+});
+
+
+test('G114 direct finalized WEB_ONLY f29 authenticates full baseline and downstream SQL without a bundle',async t=>{
+  const f=await huntRecoveryFixture(t);await f.close();const old=read(at(f.tx,'journal.json'));
+  Object.assign(f.b,{state:read(at(f.root,STATE)),state_sha256:hash(at(f.root,STATE)),current_fence:28,
+    failed_closure:{transaction_id:old.transaction_id,receipt:old.failed_closure,terminal_receipt:old.terminal_receipt},
+    transaction:{transaction_id:old.transaction_id,status:'FAILED_CLOSED',revision:4,fence:28,receipt_sha256:old.terminal_receipt.sha256}});
+  f.b.absent=[{path:'ops/ro-stack/dashboard/previously-removed.js',sha256:null}];
+  f.adapter.historyOptions=f.options;f.configure('G114_ACCEPTED_WEB_PRODUCT','c'.repeat(40));bindFixtureCutover(f);
+  await f.admit();await f.apply();f.accept();await f.finish();
+  const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.args.transactionId),fr=reference(f.root,at(tx,'final-receipt.json')),
+    j=read(at(tx,'journal.json')),receipt=read(at(tx,'final-receipt.json'));
+  assert.equal(receipt.fencing_generation,29);assert.equal(fs.existsSync(at(tx,'bundle/bundle.json')),false);
+  const rows=f.m.files.map(r=>({...r,sha256:r.sha256.toUpperCase()})),d=structuredClone(f.m.release_data);
+  d.release_id='G114_DIRECT_SUCCESSOR';d.predecessor={product:{deploy_id:j.transaction_id,fence:29,receipt_sha256:fr.sha256,
+    inventory_sha256:dataHash(rows.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path))),
+    native_sha:f.b.release.native_sha,asset_sha:f.b.release.asset_sha},transaction:{transaction_id:j.transaction_id,fence:29,
+      status:'FINALIZED',revision:3,receipt_sha256:fr.sha256}};
+  d.cutover.web_overlay_chain=[];
+  const call=(x=d)=>precheckCompositePredecessor(f.root,[],{details:true,releaseData:sealReleaseData(x),closureOptions:f.options});
+  const before=hash(at(f.root,STATE)),valid=call();assert.equal(valid.pass,true);assert.equal(valid.next_fence,30);
+  assert.equal(valid.authority.base_bundle,undefined);assert.ok(valid.authority.web_only);
+  assert.equal(valid.authority.chain.last.transaction_id,j.transaction_id);assert.deepEqual(valid.web_overlays,[]);
+  const b=await readWebPredecessorBaseline({root:f.root,releaseData:sealReleaseData(d),testMode:true,
+    adapter:{historyOptions:f.options,closurePins:f.adapter.closurePins}});
+  assert.equal(b.product.fence,29);assert.deepEqual(b.native,f.b.native);assert.deepEqual(b.config,f.b.config);
+  assert.deepEqual(b.sql,f.b.sql);assert.deepEqual(b.release,f.b.release);assert.deepEqual(b.asset_identity,f.b.asset_identity);
+  assert.equal(b.history.some(r=>r.path===fr.path),true);assert.equal(hash(at(f.root,STATE)),before);
+  assert.equal((await readWebSqlState({root:f.root,testMode:true,adapter:f.adapter},b)).every(r=>r.state==='AFTER'),true);
+  assert.deepEqual(b.absent,f.b.absent);
+  const next={...structuredClone(f.m),release_data:sealReleaseData(d),web_only_governance:{...f.m.web_only_governance,
+    product_predecessor:j.transaction_id,product_fence:29,current_fence:29},files:f.m.files.map(r=>({...r,
+      production_preimage:'PRESENT',production_preimage_sha256:r.sha256}))};
+  const proof=readV2InheritedAssetProof(next,f.options);assert.equal(proof.fence,29);assert.equal(proof.bundle_sha256,undefined);
+  assert.doesNotThrow(()=>assertV2InheritedAssetSet(next,proof));
+  await t.test('inherited proof remains readable while successor holds its own lease',()=>{
+    try{writeNew(at(f.root,KRM_LEASE),{status:'ACTIVE'});
+      assert.doesNotThrow(()=>assertV2InheritedAssetSet(next,readV2InheritedAssetProof(next,f.options)));
+      assert.throws(()=>call(),/KRM_TERMINAL_SHARED_LEASE_PRESENT/);
+    }finally{fs.unlinkSync(at(f.root,KRM_LEASE));}
+  });
+  for(const [name,edit]of Object.entries({
+    hash:x=>x.files.find(r=>r.source_class==='PRIVATE_ASSET_RELEASE').sha256='F'.repeat(64),
+    size:x=>x.files.find(r=>r.source_class==='PRIVATE_ASSET_RELEASE').size++,
+    missing:x=>x.files=x.files.filter(r=>r.source_class!=='PRIVATE_ASSET_RELEASE'),
+    extra:x=>x.files.push({...x.files.find(r=>r.source_class==='PRIVATE_ASSET_RELEASE'),path:'ops/ro-stack/dashboard/assets/extra.mp4'}),
+    revision:x=>x.release_data.predecessor.transaction.revision++,
+    asset:x=>x.release_data.sources.assets.sha='f'.repeat(40),
+  }))await t.test('reject inherited asset '+name,()=>{const x=structuredClone(next);edit(x);assert.throws(()=>assertV2InheritedAssetSet(x,proof));});
+  await t.test('reject caller-forged inherited proof',()=>assert.throws(()=>assertV2InheritedAssetSet(next,{...proof})));
+
+  await t.test('reject resurrected prior tombstone',()=>{const file=at(f.root,b.absent[0].path);try{writeNew(file,{});assert.throws(()=>call());}finally{fs.unlinkSync(file);}});
+  for(const [name,edit]of Object.entries({
+    receipt:x=>x.predecessor.product.receipt_sha256='F'.repeat(64),fence:x=>x.predecessor.product.fence++,
+    revision:x=>x.predecessor.transaction.revision++,id:x=>x.predecessor.product.deploy_id='WRONG',
+    'native source':x=>x.predecessor.product.native_sha='e'.repeat(40),assets:x=>x.predecessor.product.asset_sha='e'.repeat(40),
+    inventory:x=>x.predecessor.product.inventory_sha256='F'.repeat(64),sql:x=>x.cutover.sql_identity='F'.repeat(64),
+    config:x=>x.cutover.config_identity='F'.repeat(64),control:x=>x.predecessor.transaction.status='FAILED_CLOSED',
+  }))await t.test('reject '+name,()=>{const x=structuredClone(d);edit(x);assert.throws(()=>call(x));});
+  for(const [name,file,edit]of [
+    ['receipt',at(tx,'final-receipt.json'),x=>({...x,result:'REJECTED'})],
+    ['manifest',at(tx,'manifest.json'),x=>({...x,files:x.files.slice(1)})],
+    ['admission',at(tx,'admission.json'),x=>({...x,eligible:false})],
+    ['journal status',at(tx,'journal.json'),x=>({...x,status:'APPLIED'})],
+    ['journal revision',at(tx,'journal.json'),x=>({...x,revision:9})],
+    ['journal identity',at(tx,'journal.json'),x=>({...x,owner_task_id:'WRONG'})],
+    ['journal lease fence',at(tx,'journal.json'),x=>({...x,lease:{...x.lease,fencing_generation:30}})],
+    ['plan admission',at(tx,'web-only-plan.json'),x=>({...x,admission:{...x.admission,sha256:'F'.repeat(64)}})],
+    ['plan path',at(tx,'web-only-plan.json'),x=>({...x,manifest:{...x.manifest,path:at(tx,'other.json')}})],
+    ['closed identity',at(tx,'closed.json'),x=>({...x,transaction_id:'WRONG'})],
+    ['closed hash',at(tx,'closed.json'),x=>({...x,final_receipt_sha256:'F'.repeat(64)})],
+    ['release fence',at(tx,'lease-released.json'),x=>({...x,fencing_generation:30})],
+    ['release status',at(tx,'lease-released.json'),x=>({...x,result:'ACTIVE'})],
+    ['state',at(f.root,STATE),x=>({...x,current_web_git_sha:'e'.repeat(40)})],
+  ])await t.test('reject changed '+name,()=>{const raw=fs.readFileSync(file);try{atomic(file,edit(read(file)));assert.throws(()=>call());}finally{fs.writeFileSync(file,raw);}});
+  for(const file of ['manifest.json','admission.json','closed.json','lease-released.json','journal.json','web-only-plan.json'])
+    await t.test('reject missing '+file,()=>{const p=at(tx,file),raw=fs.readFileSync(p);try{fs.unlinkSync(p);assert.throws(()=>call());}finally{fs.writeFileSync(p,raw);}});
+  for(const row of [b.native[0],b.config[0],b.baseline[0]])await t.test('reject payload '+row.path,()=>{
+    const p=at(f.root,row.path),raw=fs.readFileSync(p);try{fs.writeFileSync(p,'drift');assert.throws(()=>call());}finally{fs.writeFileSync(p,raw);}});
+  for(const p of [KRM_LEASE,KRM_PENDING])await t.test('reject active '+p,()=>{
+    try{writeNew(at(f.root,p),{status:'ACTIVE'});assert.throws(()=>call(),/KRM_TERMINAL_SHARED_LEASE_PRESENT/);}finally{fs.unlinkSync(at(f.root,p));}});
 });
