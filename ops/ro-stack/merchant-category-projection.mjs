@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-const mapping = JSON.parse(readFileSync(new URL('./merchant-category-map.json', import.meta.url), 'utf8'));
+const mapping = JSON.parse(readFileSync(new URL('./dashboard/merchant-category-map.json', import.meta.url), 'utf8'));
 export const MERCHANT_CATEGORIES = Object.freeze(mapping.categories.map(Object.freeze));
 const sessionSalt = randomBytes(32);
 export function merchantSessionScope(token) {
