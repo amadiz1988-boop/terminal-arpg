@@ -171,6 +171,7 @@
         "Incident/adoption-bound resume-rollback unique claim, preserved original attempt, existing restore and receipt before revision3; exact recovery inventory for failed closure",
         "G106 terminal and packet verifier: exact raw owner logs by authenticated hash; required JSON remains strict; empty/nonJSON and tampered evidence regressions",
         "Direct finalized product plus verified failed-control predecessor: separate product/control revisions, exact marker/id/fence/terminal receipt and rejected mismatches",
+        "Seal preclaim inherited-control recognizes only an exact process-held root/release/owner/token claim; foreign or forged locks and journal/handoff conflicts remain rejected",
         "Incident-bound service2 existing-generation reconciliation, full caller proof and append-only adoption with zero lifecycle operations",
         "Opaque producer rejection and durable PID evidence; fresh real 600000ms monotonic drain; at-most-one launch and readonly reconciliation",
         "Real Node parent to PS5.1 file entry, durable pre-attempt failure and child output, exact CIM generation comparison, hash-bound admission-only continuation preserving previous records"

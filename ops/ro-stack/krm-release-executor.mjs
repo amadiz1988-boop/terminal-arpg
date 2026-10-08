@@ -63,6 +63,13 @@ function own(ctx,{allowClosed=false}={}) {
 
 // A dead executor can be reclaimed only under the same lease. Stage intents
 // survive reclaim and still prohibit replay of any ambiguous side effect.
+const heldSealClaims=new Map();
+export function hasHeldSealExecutor(root,data){
+  const file=at(transactionPath(root,data.release_id),'executor.lock.json'),held=heldSealClaims.get(file);
+  return !!held&&held.root===path.resolve(root)&&held.owner===data.owner_task_id&&held.releaseId===data.release_id&&
+    held.digest===data.digest&&held.claim.transaction_id===data.release_id&&held.claim.pid===process.pid&&
+    exists(file)&&equal(read(file),held.claim);
+}
 export function lockExecutor(ctx,{reclaimStale=true}={}) {
   const file=at(ctx.txRoot,'executor.lock.json');
   if(exists(file)) {
@@ -74,7 +81,11 @@ export function lockExecutor(ctx,{reclaimStale=true}={}) {
   }
   const token=randomUUID(),claim=Object.freeze({pid:process.pid,token,transaction_id:ctx.transactionId,started_at:now()});
   writeNew(file,claim);
-  const release=()=>{if(exists(file) && read(file).token===token)fs.unlinkSync(file);};
+  const held=ctx.action==='seal'&&ctx.releaseData&&ctx.root?Object.freeze({claim,root:path.resolve(ctx.root),
+    owner:ctx.owner,releaseId:ctx.releaseData.release_id,digest:ctx.releaseData.digest}):null;
+  if(held&&path.resolve(ctx.txRoot)===transactionPath(held.root,ctx.transactionId))heldSealClaims.set(file,held);
+  const release=()=>{try{if(exists(file) && read(file).token===token)fs.unlinkSync(file);}
+    finally{if(heldSealClaims.get(file)===held)heldSealClaims.delete(file);}};
   Object.defineProperty(release,'claim',{value:claim});
   return release;
 }

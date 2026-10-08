@@ -10,6 +10,7 @@ import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {equal,hash} from './krm-executor-contract.mjs';
 import {verifyWebTerminalPrefix} from './krm-web-only-executor.mjs';
 import {releaseProfile} from './krm-release-data.mjs';
+import {hasHeldSealExecutor} from './krm-release-executor.mjs';
 
 // A manifest may select a predecessor, but only the existing terminal receipt
 // verifier can authenticate it. No caller-supplied rows or proof JSON is trusted.
@@ -95,6 +96,11 @@ export function verifyInheritedControl(root,d,product,bundle,options={}){
         testMode:options.testMode===true,adapter:{closurePins:options.pins,historyOptions:options}},plan,a,m,terminal);
     }else requireFact(equal(read(at(root,KRM_LEASE)),l)&&equal(read(at(root,KRM_PENDING)),{...l,status:'READY'})&&equal(state,expected),'V2_INHERITED_CONTROL_STATE');
     state=before;self=d.release_id;
+  }
+  if(self===null&&hasHeldSealExecutor(root,d)){
+    requireFact(!fs.existsSync(ownJournal)&&!fs.existsSync(at(path.dirname(ownJournal),'handoff.intent.json')),
+      'V2_INHERITED_CONTROL_PRECLAIM_STATE');
+    self=d.release_id;
   }
   assertCompositeState(root,state,{chain:{last:{transaction_id:product.transaction_id,fence:product.fence,
     web_sha:release.web_sha,final_receipt:r.proof.product_receipt}},baseRelease:release,closureOptions:options,self});

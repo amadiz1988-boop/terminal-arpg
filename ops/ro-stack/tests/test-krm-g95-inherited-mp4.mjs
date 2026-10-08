@@ -8,6 +8,46 @@ import {G95,assertG95WebOnlyScope,readV2InheritedAssetProof,assertV2InheritedAss
 import {recoverySuccessor} from './test-krm-g95-consumed-fence.mjs';
 import {at,read,hash as fileHash,STATE} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
+import {lockExecutor} from '../krm-release-executor.mjs';
+
+test('HUNT seal inherited proof authenticates its process-held preclaim lock',async t=>{
+  const f=await recoverySuccessor(t),d=f.m.release_data,tx=at(f.root,'.local/ro-stack/krm-transactions/'+d.release_id);
+  const proof=()=>readV2InheritedAssetProof(f.m,f.options),state=fileHash(at(f.root,STATE));
+  assertV2InheritedAssetSet(f.m,proof());
+  const unlock=lockExecutor({root:f.root,txRoot:tx,transactionId:d.release_id,owner:d.owner_task_id,releaseData:d,action:'seal'});
+  try{assertV2InheritedAssetSet(f.m,proof());validateHeader(f.m,undefined,undefined,proof());}finally{unlock();}
+  assert.equal(fileHash(at(f.root,STATE)),state);
+  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);
+  assertV2InheritedAssetSet(f.m,proof());
+});
+
+test('HUNT seal inherited proof rejects forged claims and preserves transaction conflicts',async t=>{
+  const f=await recoverySuccessor(t),d=f.m.release_data,tx=at(f.root,'.local/ro-stack/krm-transactions/'+d.release_id);
+  const proof=()=>readV2InheritedAssetProof(f.m,f.options),file=at(tx,'executor.lock.json');
+  const ctx={root:f.root,txRoot:tx,transactionId:d.release_id,owner:d.owner_task_id,releaseData:d,action:'seal'};
+  const withFile=(dir,name,value,run)=>{const p=at(dir,name),saved=fs.existsSync(p)?fs.readFileSync(p):null;
+    try{f.write(dir,name,value);run();}finally{if(saved)fs.writeFileSync(p,saved);else fs.unlinkSync(p);}};
+  const unlock=lockExecutor(ctx);
+  try{
+    for(const [name,patch]of [['token',{token:'forged'}],['foreign pid',{pid:process.ppid}],['transaction',{transaction_id:'foreign'}],['missing token',{token:undefined}]])
+      await t.test(name,()=>withFile(tx,'executor.lock.json',{...unlock.claim,...patch},()=>assert.throws(proof,/FOREIGN_EXECUTOR/)));
+    for(const [name,dir,filename,value]of [
+      ['own active journal',tx,'journal.json',{status:'READY'}],['own handoff',tx,'handoff.intent.json',{}],
+      ['other live lock',at(f.root,'.local/ro-stack/krm-transactions/FOREIGN'),'executor.lock.json',{pid:process.pid}],
+      ['other active journal',at(f.root,'.local/ro-stack/krm-transactions/FOREIGN'),'journal.json',{status:'READY'}],
+      ['other handoff',at(f.root,'.local/ro-stack/krm-transactions/FOREIGN'),'handoff.intent.json',{}]
+    ])await t.test(name,()=>withFile(dir,filename,value,()=>assert.throws(proof,/PRECLAIM_STATE|FOREIGN_EXECUTOR|ACTIVE_JOURNAL|FOREIGN_HANDOFF/)));
+    for(const [name,field,value]of [['release digest','digest','0'.repeat(64)],['release owner','owner_task_id','FOREIGN']])
+      await t.test(name,()=>{const original=d[field];try{d[field]=value;assert.throws(proof,/FOREIGN_EXECUTOR/);}finally{d[field]=original;}});
+    assertV2InheritedAssetSet(f.m,proof());
+  }finally{unlock();}
+  await t.test('released claim cannot be replayed as self',()=>withFile(tx,'executor.lock.json',unlock.claim,()=>{
+    assert.throws(()=>readV2InheritedAssetProof(f.m,{...f.options,self:d.release_id}),/FOREIGN_EXECUTOR/);
+  }));
+  for(const [name,patch]of [['foreign root',{root:at(f.root,'foreign')}],['non-seal action',{action:'precheck'}],['wrong owner',{owner:'FOREIGN'}]])
+    await t.test(name,()=>{const release=lockExecutor({...ctx,...patch});try{assert.throws(proof,/FOREIGN_EXECUTOR/);}finally{release();}});
+  assert.equal(fs.existsSync(file),false);assertV2InheritedAssetSet(f.m,proof());
+});
 
 test('G106 inherited private set uses sealed product and verified control via WeakMap before and during own successor',async t=>{
   const f=await recoverySuccessor(t),proof=()=>readV2InheritedAssetProof(f.m,f.options);
