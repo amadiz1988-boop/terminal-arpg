@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "801b1110e6be8919b8e74cd0571cd46243f2ba9b",
+  "tooling_sha": "05584fe725e82792a68d49c40b708df400c1e8ff",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -768,7 +768,61 @@
       "manifest_digest": "86695FD034D85CF8574AF4896A7F254B27F510B7E2CFAADCB6D15D1647056C75",
       "product_version": "G114_WORLD_TREE_SERVICE_UI_20261009",
       "executor_fingerprint": "3AFFC05761CD1135C06BD08A5451A3A6558F695EBB6C02BCA2E31B457CF20E06",
-      "executor_sha": "801b1110e6be8919b8e74cd0571cd46243f2ba9b"
+      "executor_sha": "801b1110e6be8919b8e74cd0571cd46243f2ba9b",
+      "recovery_continuation": {
+        "schema_version": "g114-f30-recovery-v1",
+        "status": "ACTIVE",
+        "allowed_actions": [
+          "recover-dashboard",
+          "reconcile-dashboard",
+          "resume-rollback"
+        ],
+        "producer": {
+          "sha": "801b1110e6be8919b8e74cd0571cd46243f2ba9b",
+          "fingerprint": "3AFFC05761CD1135C06BD08A5451A3A6558F695EBB6C02BCA2E31B457CF20E06"
+        },
+        "verifier": {
+          "sha": "05584fe725e82792a68d49c40b708df400c1e8ff",
+          "fingerprint": "D44374AF80CF497570CD61889CE4A34FAEF97E20E5CB9D919DE980C240D7A079"
+        },
+        "diff_sha256": "021910E79E6BE7A76B47D057B80C4192831475F97F7C812E420EEAD4C8B3629D",
+        "anchors": {
+          "admission": "C354883129828D4A460EC99A8059FD35BA909F42DE3CB67C28E44724196A19ED",
+          "manifest": "BE911952BD9A65F6E113CA15EBE3CBC99229454451925170C1C51D719D3E23BE",
+          "appliedJournal": "4F658E6CA8A726F9493EC79B41AFF3086C9D974EF550B707E8DC4AC6F3F950CC",
+          "state": "5958FE65F45EBBD2ECC7CF37E429A1331D8F5A5E93BF2A9F783AD243F1E1C9F2",
+          "applyReceipt": "6128618350B3CF366B3ED7CDF1DA8AD75661DCD00F2E74C1FC18E3A874B22D41"
+        },
+        "tuple": {
+          "transaction_id": "G114_WORLD_TREE_SERVICE_UI_20261009",
+          "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "lease_id": "ac841526-bd19-4d39-9e53-7c4b66f5cb70",
+          "fencing_generation": 30
+        },
+        "failure_evidence": [
+          {
+            "path": "C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/dashboard/deploy-receipts/manifest-d0d407e355514310aa4f99f167cdfd7f/failure-cfc3638c35fd48f19e89ee422cc885bd.json",
+            "sha256": "AAB4E112625BE3BFC700EBB0B23D73C15B0AAF727768ED7ED22D3AFA3BFA012D"
+          }
+        ],
+        "service_continuation": {
+          "profile": "G114_F30_V1",
+          "directory": "recovery/g114-dashboard-service-1",
+          "previous": null,
+          "failure": ".local/ro-stack/dashboard/deploy-receipts/manifest-d0d407e355514310aa4f99f167cdfd7f/failure-cfc3638c35fd48f19e89ee422cc885bd.json",
+          "failureSha256": "AAB4E112625BE3BFC700EBB0B23D73C15B0AAF727768ED7ED22D3AFA3BFA012D",
+          "attemptSha256": "0A7C82602980BCEEBF93A7A0F9926BAF50257B829B8DAE32B86EF1D742D49A9E",
+          "dispatchSha256": "2C987EA60D08A26FE306C77851FB4E19F232C34CCE77A3BB27C8587E22502AF6",
+          "minDrainMs": 600000,
+          "maxAttempts": 1,
+          "watchdog": "DISABLED_BY_PC_DECISION",
+          "caller_helper_sha256": "B0BB77FD76DEBBCD30464B94401A94AD8B14652667D4D6E25F3C93A706BB401E",
+          "launch_helper_sha256": "CE26EFABBD4BD60278BEABB197BECBBB3574D824FF324CECE150075A68A586D1"
+        },
+        "interrupted_rollback": {
+          "directory": "recovery/g114-interrupted-rollback-1"
+        }
+      }
     }
   },
   "workline": "G8L-96",
@@ -856,7 +910,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "3AFFC05761CD1135C06BD08A5451A3A6558F695EBB6C02BCA2E31B457CF20E06",
+  "executor_fingerprint": "D44374AF80CF497570CD61889CE4A34FAEF97E20E5CB9D919DE980C240D7A079",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
