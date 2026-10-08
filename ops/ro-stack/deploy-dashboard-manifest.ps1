@@ -11,6 +11,7 @@ param(
   [ValidateSet('assets', 'web')][string]$KrmPhase,
   [switch]$KrmWebRecovery,
   [switch]$G108DashboardRecovery,
+  [switch]$V2DashboardRecovery,
   [switch]$G108DashboardReconcile,
   [string]$RecoveryAdmissionSha256,
   [string]$KrmTransaction,
@@ -393,6 +394,7 @@ function Assert-PayloadBudget([long]$Reserve = 180000) {
 }
 function Assert-RecoveryOwnership {
   Assert-V2Ownership
+  if ($V2DashboardRecovery) { Assert-G106ServiceOwnership }
   if ($KrmTransaction) {
     if (-not $script:krmRestoreGate) { throw 'REAUTH_KRM_OWNER_UNPROVEN' }
     Assert-KrmPayloadOwnership $plan.Production $script:krmRestoreGate
@@ -628,6 +630,7 @@ function Copy-Validated([string]$Source, [string]$Target, [string]$Expected) {
 }
 
 function Assert-V2Ownership {
+  if ($V2DashboardRecovery) { Assert-G106ServiceOwnership; return }
   if (-not ($V2TestRunRoot -or $V2Transaction)) { return }
   if ((Get-Sha256 $script:v2LeaseFile) -ne $script:v2LeaseHash) { throw 'V2_TEST_FENCE_CHANGED' }
   $current = Read-GovernanceJson (Join-Path $plan.Production '.local/ro-stack/production-deployment-state.json')
@@ -691,6 +694,12 @@ function Test-Preimages($Entries) {
             (Get-Sha256 $entry.Target) -eq $entry.PreimageHash) { $matched++ }
   }
   return [ordered]@{ matched = $matched; total = @($Entries).Count; pass = $matched -eq @($Entries).Count }
+}
+
+if ($V2DashboardRecovery) {
+  . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
+  try { Invoke-G106DashboardRecovery | ConvertTo-Json -Depth 16; exit 0 }
+  catch { @{result='STOP_RECOVER';error=$_.Exception.Message} | ConvertTo-Json; exit 1 }
 }
 
 if (-not $TestMode -and ($G95Transaction -or (-not $V2Transaction -and -not $KrmTransaction))) { throw 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE' }
@@ -1005,6 +1014,7 @@ try {
       timestamp = [DateTimeOffset]::UtcNow.ToString('o'); mode = if ($Deploy) { 'DEPLOY' } else { 'ROLLBACK' };
       status = 'FAILED'; result = 'FAIL_CLOSED'; failure_phase = $failurePhase; failure_reason = $failure;
       reauth_old_start_gate = $script:oldStartDrain;
+      producer_identity_failure = $script:reauthOpaqueNode;
       manifest_hash = if ($plan) { $plan.ManifestHash } else { $null };
       manifest_sha256 = if ($plan) { $plan.ManifestHash } else { $null };
       candidate_commit = if ($plan) { $plan.Commit } else { $null };

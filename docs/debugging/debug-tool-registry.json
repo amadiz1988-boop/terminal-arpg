@@ -158,6 +158,24 @@
       "command": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
       "test": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
       "limits": "Bounded component fixtures; inherited helper isolates overlay transport and source gate mocks Git. Real current overlay and Native receipt checks remain required. No Production mutation or Browser proof."
+    },
+    {
+      "id": "g106-dashboard-service-recovery",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-web-only-executor.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact G106 interrupted rollback service-only restoration; immutable original attempt, APPLIED rev2 and ACTIVE fence27",
+        "Opaque producer rejection and durable PID evidence; fresh real 600000ms monotonic drain; at-most-one launch and readonly reconciliation"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",
+      "test": "$env:G106_REAL_DRAIN='1'; node --test --test-name-pattern=\"G106 service full real\" ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",
+      "limits": "Source and isolated fixtures only until exact publication/admission/runtime authorization. Full drain test waits actual ten minutes with isolated process observations; no service launched.",
+      "gapIds": [
+        "GAP-G106-INTERRUPTED-ROLLBACK-SERVICE"
+      ]
     }
   ],
   "gaps": [
@@ -248,6 +266,19 @@
       "requiredTool": "Existing bounded rollover binary-history fixture with current payload, provenance hash and offline rollback checks",
       "closedBy": [
         "g108-current-baseline-closure-v1"
+      ]
+    },
+    {
+      "id": "GAP-G106-INTERRUPTED-ROLLBACK-SERVICE",
+      "status": "CLOSED",
+      "owner": "G8L-112 original deployment tool owner",
+      "capability": "Exact G106 Dashboard service continuation after opaque-node stop with consumed rollback attempt",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend current executor/phase and existing direct tests without weakening node identity or consuming the original attempt",
+      "closedBy": [
+        "g106-dashboard-service-recovery"
       ]
     }
   ]

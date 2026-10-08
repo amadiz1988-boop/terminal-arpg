@@ -393,11 +393,19 @@ export const G106_RECOVERY=Object.freeze({schema_version:'g106-web-recovery-v1',
     '6909289754FCE93DBD7CED52C7F28F38E384F7CECF823A13920149C248B54AA6',
     '5FB2F20C77F39FD332D8365A46A3FA3ACD7585B41F0A0F3BA5D625914A81F2AF',
     '5E97D18B57CA657968B0F0C853FD01ED663BBA77932E4BEC2302D3D9AFFF954A'])});
+export const G106_SERVICE=Object.freeze({
+  directory:'recovery/g106-dashboard-service-1',
+  failure:'.local/ro-stack/dashboard/deploy-receipts/manifest-b426f764734e4c6eaef3616a9d8aa926/failure-21587c3088ae43089607966716be4e33.json',
+  failureSha256:'A5C28E4448CB7C8C4A68DC1E7E57D57C2F793028015E217290F6E7F6AF3A379F',
+  attemptSha256:'C90EFA8833869F02CD82F0071BD76F69F7C04C95177F7A297C9B30A5B4368ADD',
+  dispatchSha256:'9BC045395FC83B199453E156FA0D00F12656270151D4794DB4C1A904AA5FE016',
+  minDrainMs:600000,maxAttempts:1,watchdog:'DISABLED_BY_PC_DECISION'
+});
 export const G106_RECOVERY_ACTIONS=Object.freeze(['rollback','postapply-precheck','close-failed']);
 export function validateG106RecoveryAuthority(d,authority,facts,action){
   const p=G106_RECOVERY,x=authority.release_admissions?.[p.transaction]?.recovery_continuation;
-  requireFact(x&&x.schema_version===p.schema_version&&x.status==='ACTIVE'&&G106_RECOVERY_ACTIONS.includes(action)&&
-    same(x.allowed_actions,G106_RECOVERY_ACTIONS),'G106_RECOVERY_ACTION');
+  requireFact(x&&x.schema_version===p.schema_version&&x.status==='ACTIVE'&&(G106_RECOVERY_ACTIONS.includes(action)||action==='recover-dashboard')&&
+    same(x.allowed_actions,x.service_continuation?[...G106_RECOVERY_ACTIONS,'recover-dashboard']:G106_RECOVERY_ACTIONS),'G106_RECOVERY_ACTION');
   requireFact(d.release_id===p.transaction&&d.owner_task_id===p.owner&&d.digest===p.digest&&
     d.sources.web.sha===p.ui&&d.cutover.executor_exact_sha===p.tooling&&d.executor.sha256===p.fingerprint&&
     same(x.producer,{sha:p.tooling,fingerprint:p.fingerprint})&&same(x.anchors,{
@@ -410,6 +418,7 @@ export function validateG106RecoveryAuthority(d,authority,facts,action){
     hex(x.diff_sha256,64)&&facts.g106_diff_sha256===x.diff_sha256,'G106_RECOVERY_VERIFIER');
   requireFact(Array.isArray(x.failure_evidence)&&x.failure_evidence.length===p.failureHashes.length&&
     x.failure_evidence.every((r,i)=>path.isAbsolute(r.path||'')&&r.sha256===p.failureHashes[i]),'G106_RECOVERY_FAILURE');
+  if(action==='recover-dashboard')requireFact(same(x.service_continuation,G106_SERVICE),'G106_SERVICE_AUTHORITY');
   return x;
 }
 export function validateToolingAuthority(d,authority,facts,recoveryAction){

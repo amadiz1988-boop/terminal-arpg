@@ -6,11 +6,11 @@ import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {failedClosureFixture} from './support/s16-failed-closure-fixture.mjs';
 import {G95} from '../krm-web-only-admission.mjs';
-import {executeG95,g95PayloadGate} from '../krm-web-only-executor.mjs';
+import {executeG95,g95PayloadGate,g106ServiceGate} from '../krm-web-only-executor.mjs';
 import {STATE,at,hash,read,reference,writeNew,assertFiles,webOverlayReferences,verifyReference,verifyWebOverlayChain} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
-import {G106_RECOVERY,G106_RECOVERY_ACTIONS,validateG106RecoveryAuthority} from '../krm-v2-authority.mjs';
+import {G106_RECOVERY,G106_SERVICE,G106_RECOVERY_ACTIONS,validateG106RecoveryAuthority} from '../krm-v2-authority.mjs';
 function recoveryAuthority(){
   const p=G106_RECOVERY,d={release_id:p.transaction,owner_task_id:p.owner,digest:p.digest,
     sources:{web:{sha:p.ui}},executor:{sha256:p.fingerprint},cutover:{executor_exact_sha:p.tooling}};
@@ -115,3 +115,87 @@ for(const [name,change] of [
   ['wrong dashboard receipt hash',f=>fs.appendFileSync(at(f.root,f.o.dashboard_receipt.path),' ')],
   ['stale predecessor fence',f=>f.options.baseFence=11]
 ])test('future baseline rejects '+name,async t=>{const f=await promoted(t);change(f);assert.throws(()=>verifyWebOverlayChain(f.options));});
+
+import {KRM} from '../krm-release-identity.mjs';
+import {fixture as serviceFixture} from './krm-release-data-fixture.mjs';
+function serviceAuthority(){const f=recoveryAuthority();f.x.allowed_actions.push('recover-dashboard');f.x.service_continuation=structuredClone(G106_SERVICE);return f;}
+test('G106 service authority binds exact incident and only one new action',()=>{
+  const f=serviceAuthority();assert.equal(f.verify('recover-dashboard'),f.x);
+  assert.throws(()=>recoveryAuthority().verify('recover-dashboard'),/G106_SERVICE_AUTHORITY/);
+  for(const key of Object.keys(G106_SERVICE)){const x=serviceAuthority();x.x.service_continuation[key]='changed';assert.throws(()=>x.verify('recover-dashboard'),/G106_SERVICE_AUTHORITY/);}
+  assert.throws(()=>f.verify('recover-everything'),/G106_RECOVERY_ACTION/);
+});
+async function stoppedService(t){
+  const f=await serviceFixture(t,async(t,p)=>{const b=await fixture(t,p);
+    Object.assign(b.m,{asset_release:KRM.assets.release_tag,asset_package_sha256:KRM.assets.package_sha256,asset_manifest_sha256:KRM.assets.manifest_sha256});
+    b.b.asset_identity=Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,b.m[k]]));return b;});await f.admit();await f.apply();
+  const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.args.transactionId),j=read(at(tx,'journal.json')),a=read(at(tx,'admission.json'));
+  const intent=read(at(tx,'web.intent.json'));
+  f.args.recoveryPins={transaction:f.args.transactionId,owner:f.args.owner,leaseId:j.lease.lease_id,fence:j.lease.fencing_generation,
+    tooling:a.source.tooling.sha,ui:a.source.source.sha,admission:hash(at(tx,'admission.json')),manifest:hash(at(tx,'manifest.json')),
+    appliedJournal:hash(at(tx,'journal.json')),state:hash(at(f.root,STATE)),applyReceipt:j.stages.web.sha256,
+    digest:f.m.release_data.digest,fingerprint:f.m.release_data.executor.sha256};
+  const attempt=f.write(tx,'rollback.attempt.json',{transaction_id:f.args.transactionId,executor_pid:2147483647,executor_token:'old',started_at:'2026-10-08T00:00:00Z'});
+  const dispatch=f.write(tx,'rollback.dispatch.json',{transaction_id:f.args.transactionId,attempt:reference(f.root,attempt)});
+  const failure=f.write(f.root,intent.run_root+'/failure.json',{failure_phase:'ROLLBACK_DASHBOARD_STOP',error:'REAUTH_NODE_IDENTITY_UNKNOWN',
+    reauth_old_start_gate:{passed:false,start_attempted:false,expiry_utc:'2000-01-01T00:00:00Z'},dashboard_pid_after:0,rollback_performed:false,
+    files_mutated:[],files_changed:[],files_restored:[]});
+  f.args.servicePins={...G106_SERVICE,failure:reference(f.root,failure).path,failureSha256:hash(failure),attemptSha256:hash(attempt),dispatchSha256:hash(dispatch)};
+  f.runtime.dashboard_pid=0;f.runtime.counts.dashboard=0;f.runtime.pass=false;f.runtime.counts.database=1;f.runtime.services={database:{pid:f.runtime.database_pid,started_at:'2026-10-08T00:00:00Z'}};
+  const preserved=['journal.json','rollback.attempt.json','rollback.dispatch.json'].map(n=>({file:at(tx,n),hash:hash(at(tx,n))}));
+  let launches=0;
+  f.adapter.recoverDashboard=async(gate,dir,admissionSha)=>{
+    f.adapter.beforeServiceGate?.(gate,dir);
+    const admitted=g106ServiceGate({...f.args,admissionSha256:admissionSha});assert.deepEqual(admitted,gate);
+    const record={schema_version:'g106-dashboard-service-result-v1',transaction_id:f.args.transactionId,lease_id:j.lease.lease_id,
+      fencing_generation:j.lease.fencing_generation,admission_sha256:admissionSha,executor_claim:gate.executor_claim};
+    f.write(dir,'attempt.json',record);f.adapter.cut?.('service-attempt');f.write(dir,'launch-claim.json',record);f.adapter.cut?.('service-launch');
+    launches++;f.runtime.pass=true;f.runtime.dashboard_pid=9101;f.runtime.counts.dashboard=1;
+    const result={...record,result:'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE',watchdog_disposition:'DISABLED_BY_PC_DECISION',
+      generation:{pid:9101},reauth_old_start_gate:{passed:true,start_attempted:true,elapsed_ms:600000},
+      caller_job_proof:{caller_job_member:false,caller_end_survival:'PASS'}};
+    // Synthetic external observation only; the actual clock is covered in PS5.1.
+    f.adapter.modifyServiceResult?.(result);f.write(dir,'result.json',result);f.adapter.cut?.('service-result');
+  };
+  return {...f,tx,preserved,launches:()=>launches,run:()=>executeG95({...f.args,action:'recover-dashboard'})};
+}
+test('G106 service restores once and preserves original attempt journal lease and files',async t=>{
+  const f=await stoppedService(t),before=f.m.files.map(r=>hash(at(f.root,r.path))),lease=hash(at(f.root,KRM_LEASE));
+  const result=await f.run();assert.equal(result.result,'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE');assert.equal(result.journal_revision,2);
+  assert.equal((await f.run()).replayed,true);assert.equal(f.launches(),1);assert.equal(hash(at(f.root,KRM_LEASE)),lease);
+  for(const x of f.preserved)assert.equal(hash(x.file),x.hash);
+  assert.deepEqual(f.m.files.map(r=>hash(at(f.root,r.path))),before);
+  assert.equal(fs.existsSync(at(f.tx,'rollback-receipt.json')),false);
+});
+for(const point of ['g106-service-admission','service-attempt','service-launch','service-result'])test('G106 service interrupted '+point+' never re-launches',async t=>{
+  const f=await stoppedService(t);f.adapter.cut=n=>{if(n===point)throw Error('CUT')};await assert.rejects(f.run,/CUT/);delete f.adapter.cut;
+  const before=f.launches();if(point==='service-result')assert.equal((await f.run()).replayed,true);else await assert.rejects(f.run,/G106_SERVICE_ATTEMPT_USED/);
+  assert.equal(f.launches(),before);for(const x of f.preserved)assert.equal(hash(x.file),x.hash);
+});
+for(const [name,change]of [
+ ['candidate',f=>fs.appendFileSync(at(f.root,f.m.files[0].path),'changed')],
+ ['incident',f=>fs.appendFileSync(at(f.root,f.args.servicePins.failure),' ')],
+ ['original attempt',f=>fs.appendFileSync(at(f.tx,'rollback.attempt.json'),' ')],
+ ['dispatch',f=>fs.appendFileSync(at(f.tx,'rollback.dispatch.json'),' ')],
+ ['journal',f=>{const j=read(at(f.tx,'journal.json'));j.revision++;f.write(f.tx,'journal.json',j)}],
+ ['lease',f=>{const j=read(at(f.root,KRM_LEASE));j.fencing_generation++;f.write(f.root,KRM_LEASE,j)}],
+ ['native generation',f=>f.runtime.processes.map.started_at='2026-10-08T00:00:00Z'],
+ ['native port owner',f=>f.runtime.native_port_owners.map=[77]],
+ ['database missing identity',f=>f.runtime.services.database=null],
+ ['SQL state',f=>f.adapter.sql=async()=>({pass:true})],
+ ['dashboard already up',f=>{f.runtime.dashboard_pid=222;f.runtime.counts.dashboard=1}],
+ ['backup',f=>{const intent=read(at(f.tx,'web.intent.json')),row=f.m.files.find(r=>f.profile.paths.includes(r.path)&&r.production_preimage==='PRESENT');fs.appendFileSync(at(f.root,intent.run_root+'/backup/'+row.path),'changed')}]
+])test('G106 service rejects '+name+' before start',async t=>{const f=await stoppedService(t);change(f);await assert.rejects(f.run);assert.equal(f.launches(),0);});
+for(const [name,change]of [
+ ['drain incomplete',r=>r.reauth_old_start_gate.elapsed_ms=599999],['drain not passed',r=>r.reauth_old_start_gate.passed=false],
+ ['caller job',r=>r.caller_job_proof.caller_job_member=true],['survival',r=>r.caller_job_proof.caller_end_survival='UNKNOWN'],
+ ['wrong receipt',r=>r.admission_sha256='F'.repeat(64)],['wrong fence',r=>r.fencing_generation++],['wrong generation',r=>r.generation.pid++],
+])test('G106 service invalid '+name+' cannot produce reconciled success',async t=>{
+  const f=await stoppedService(t);f.adapter.modifyServiceResult=change;await assert.rejects(f.run);
+  assert.equal(fs.existsSync(at(f.tx,G106_SERVICE.directory+'/reconciled.json')),false);for(const x of f.preserved)assert.equal(hash(x.file),x.hash);
+});
+
+test('G106 service child independently rejects changed admission before launch',async t=>{
+  const f=await stoppedService(t);f.adapter.beforeServiceGate=(gate,dir)=>{gate.protected_files=[];f.write(dir,'admission.json',gate)};
+  await assert.rejects(f.run,/G95_INPUT_HASH_CHANGED/);assert.equal(f.launches(),0);
+});
