@@ -166,9 +166,9 @@ async function setup(t,real=false,prior=false,recovery=false,beforeRollback){
     const prefix='.local/ro-stack/krm-transactions/ISOLATED_G105/',bundleDir=at(f.root,prefix+'bundle');
     const old={...f.b.asset_identity,files:f.m.files.map(r=>({...r,sha256:r.production_preimage_sha256,size:fs.statSync(at(f.root,r.path)).size}))};
     f.write(bundleDir,'manifest.json',old);
-    const bundle=f.write(bundleDir,'bundle.json',{owner_task_id:KRM.owner,release:f.b.release,files:f.b.baseline,manifest:reference(bundleDir,at(bundleDir,'manifest.json'))});
+    const bundle=f.write(bundleDir,'bundle.json',{owner_task_id:KRM.owner,release:f.b.release,files:f.b.baseline,native:f.b.native,sql:f.b.sql,config:f.b.config,manifest:reference(bundleDir,at(bundleDir,'manifest.json'))});
     const binding={transaction_id:'ISOLATED_G105',lease_id:'isolated-product-lease',fencing_generation:26,bundle_sha256:hash(bundle)};
-    const product=f.write(f.root,prefix+'final-receipt.json',{...binding,result:'PROMOTED',bundle:reference(f.root,bundle)}),finalRef=reference(f.root,product);
+    const product=f.write(f.root,prefix+'final-receipt.json',{...binding,result:'PROMOTED',release:f.b.release,bundle:reference(f.root,bundle)}),finalRef=reference(f.root,product);
     f.write(f.root,prefix+'journal.json',{...binding,status:'FINALIZED',revision:13,owner_task_id:KRM.owner,lease:{...binding,status:'ACTIVE',owner_task_id:KRM.owner},final_receipt:finalRef});
     f.write(f.root,prefix+'closed.json',{...binding,receipt:finalRef});f.write(f.root,prefix+'lease-released.json',{...binding,terminal_receipt:finalRef});
     f.b.product.transaction_id='ISOLATED_G105';f.b.product.web_sha=f.b.release.web_sha;

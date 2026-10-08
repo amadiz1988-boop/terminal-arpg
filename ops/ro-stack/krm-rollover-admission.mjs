@@ -418,13 +418,12 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
   if(direct){
     const d=validateReleaseData(releaseData),p=d.predecessor.product,t=d.predecessor.transaction;
     check(d.kind==='WEB_ONLY' && d.cutover?.web_overlay_chain?.length===0 &&
-      t.status==='FINALIZED' && t.transaction_id===p.deploy_id && t.fence===p.fence &&
-      sameHash(t.receipt_sha256,p.receipt_sha256),'KRM_DIRECT_PREDECESSOR_REQUIRED');
+      ['FINALIZED','FAILED_CLOSED'].includes(t.status),'KRM_DIRECT_PREDECESSOR_REQUIRED');
     const tx='.local/ro-stack/krm-transactions/'+p.deploy_id;
     const finalRef={path:tx+'/final-receipt.json',sha256:p.receipt_sha256},fr=verifyReference(root,finalRef);
     check(fr.bundle?.path===tx+'/bundle/bundle.json','KRM_DIRECT_PREDECESSOR_BUNDLE');
     const jr=reference(root,at(root,tx+'/journal.json')),j=verifyReference(root,jr);
-    check(j.revision===t.revision && fr.fencing_generation===p.fence &&
+    check(fr.fencing_generation===p.fence &&
       fr.release?.native_sha===p.native_sha && fr.release?.asset_sha===p.asset_sha,
       'KRM_DIRECT_PREDECESSOR_IDENTITY');
     spec={transaction_id:p.deploy_id,terminal:'FINALIZED',release:fr.release,
@@ -458,6 +457,21 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
       baseRelease:effectiveRelease,baseFence:lease.fencing_generation??0,baseFiles:job?.files||b.files});
   const state=read(at(root,STATE));
   const fence=assertCompositeState(root,state,{chain,baseRelease:effectiveRelease,closureOptions,self});
+  if(direct){
+    const {product:p,transaction:t}=releaseData.predecessor,failed=fence.failed_closure;let productTransaction=t;
+    if(failed){
+      // Composite validation above authenticates this failed journal and marker.
+      const control=read(at(root,'.local/ro-stack/krm-transactions/'+failed.transaction_id+'/journal.json'));
+      check(t.status==='FAILED_CLOSED' && t.status===control.status && t.transaction_id===failed.transaction_id &&
+        t.transaction_id===control.transaction_id && t.fence===fence.current_fence && t.revision===control.revision &&
+        sameHash(t.receipt_sha256,failed.terminal_receipt.sha256),'KRM_DIRECT_CONTROL_CHANGED');
+      const receipt=verifyReference(root,failed.receipt);
+      productTransaction=verifyReference(root,receipt.proof.admission).baseline.transaction;
+    }
+    check(productTransaction.status==='FINALIZED' && productTransaction.transaction_id===p.deploy_id &&
+      productTransaction.fence===p.fence && productTransaction.revision===j.revision &&
+      sameHash(productTransaction.receipt_sha256,p.receipt_sha256),'KRM_DIRECT_PREDECESSOR_IDENTITY');
+  }
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
   const historyContract=direct?{...KRM,sql:b.sql.map(r=>({path:r.path,git_blob_sha256:r.sha256})),
     rollover:{...KRM.rollover,evidence_closure:ACCEPTED_BASELINE_CLOSURE,predecessor:spec}}:null;

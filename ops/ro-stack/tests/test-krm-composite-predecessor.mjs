@@ -6,6 +6,7 @@ import os from 'node:os';
 import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
 import {inspectAppliedRolloverHistory,precheckCompositePredecessor} from '../krm-rollover-admission.mjs';
 import {sealReleaseData,dataHash} from '../krm-release-data.mjs';
+import {recoveryFixture} from './test-krm-g95-postapply-closure.mjs';
 import {BUNDLE_V2} from '../krm-executor-contract.mjs';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
@@ -424,4 +425,28 @@ test('v2 flat evidence keeps exact composite overlay order and next fence',async
   assert.equal(result.fencing_generation,f.baseFence+3);
   const done=await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
   assert.equal(done.result,'FINALIZED');
+});
+
+
+test('HUNT direct failed control authenticates distinct product and control journals',async t=>{
+  const f=await recoveryFixture(t);await f.close();
+  f.oldOpts={transactionId:f.pins.product};f.oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.pins.product);
+  const j=read(at(f.tx,'journal.json')),d=directRelease(f);d.sources.web.sha=f.profile.sha;
+  d.predecessor.transaction={transaction_id:j.transaction_id,status:j.status,fence:f.pins.fence,revision:j.revision,receipt_sha256:j.terminal_receipt.sha256};
+  const call=x=>precheckCompositePredecessor(f.root,[],{details:true,releaseData:sealReleaseData(x),closureOptions:{testMode:true,postPins:f.pins,pins:f.adapter.closurePins}});
+  const valid=call(d);assert.equal(valid.pass,true);assert.equal(valid.product_fence,26);assert.equal(valid.current_fence,27);assert.equal(valid.next_fence,28);
+  assert.equal(valid.failed_closure.transaction_id,j.transaction_id);assert.equal(valid.authority.chain.last.transaction_id,f.pins.product);
+  assert.notEqual(read(at(f.oldTx,'journal.json')).revision,j.revision);
+  for(const [name,edit]of Object.entries({
+    receipt:x=>x.predecessor.transaction.receipt_sha256='F'.repeat(64),fence:x=>x.predecessor.transaction.fence++,
+    revision:x=>x.predecessor.transaction.revision++,id:x=>x.predecessor.transaction.transaction_id='OTHER_CONTROL',
+    'FINALIZED declaration with failed marker':x=>x.predecessor.transaction=directRelease(f).predecessor.transaction,
+  }))await t.test('reject '+name,()=>{const changed=structuredClone(d);edit(changed);assert.throws(()=>call(changed),/KRM_|V2_/);});
+  for(const [name,file,edit]of [
+    ['missing marker',at(f.root,STATE),x=>{delete x.last_failed_transaction_closure;return x;}],
+    ['wrong marker id',at(f.root,STATE),x=>({...x,last_failed_transaction_closure:{...x.last_failed_transaction_closure,transaction_id:'OTHER'}})],
+    ['changed control journal',at(f.tx,'journal.json'),x=>({...x,revision:x.revision+1})],
+    ['changed product journal revision',at(f.oldTx,'journal.json'),x=>({...x,revision:x.revision+1})],
+    ['changed product final receipt',at(f.oldTx,'final-receipt.json'),x=>({...x,result:'REJECTED'})],
+  ])await t.test('reject '+name,()=>{const before=fs.readFileSync(file);try{atomic(file,edit(read(file)));assert.throws(()=>call(d),/KRM_|POST_|ENOENT/);}finally{fs.writeFileSync(file,before);}});
 });
