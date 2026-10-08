@@ -7,6 +7,7 @@ import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
 import {inspectAppliedRolloverHistory,precheckCompositePredecessor} from '../krm-rollover-admission.mjs';
 import {sealReleaseData,dataHash} from '../krm-release-data.mjs';
 import {recoveryFixture} from './test-krm-g95-postapply-closure.mjs';
+import {fixture as huntRecoveryFixture} from './test-krm-hunt-postapply-closure.mjs';
 import {BUNDLE_V2} from '../krm-executor-contract.mjs';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
@@ -449,4 +450,32 @@ test('HUNT direct failed control authenticates distinct product and control jour
     ['changed product journal revision',at(f.oldTx,'journal.json'),x=>({...x,revision:x.revision+1})],
     ['changed product final receipt',at(f.oldTx,'final-receipt.json'),x=>({...x,result:'REJECTED'})],
   ])await t.test('reject '+name,()=>{const before=fs.readFileSync(file);try{atomic(file,edit(read(file)));assert.throws(()=>call(d),/KRM_|POST_|ENOENT/);}finally{fs.writeFileSync(file,before);}});
+});
+
+test('HUNT direct consecutive failed controls reach finalized f26 from f28 through f27',async t=>{
+  const f=await huntRecoveryFixture(t);await f.close();
+  f.oldOpts={transactionId:f.pins.product};f.oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.pins.product);
+  const j=read(at(f.tx,'journal.json')),d=directRelease(f);d.sources.web.sha=f.profile.sha;
+  d.predecessor.transaction={transaction_id:j.transaction_id,status:j.status,fence:28,revision:j.revision,receipt_sha256:j.terminal_receipt.sha256};
+  const call=()=>precheckCompositePredecessor(f.root,[],{details:true,releaseData:sealReleaseData(d),closureOptions:f.options});
+  const valid=call();assert.equal(valid.pass,true);assert.equal(valid.product_fence,26);
+  assert.equal(valid.current_fence,28);assert.equal(valid.next_fence,29);
+  assert.equal(valid.authority.chain.last.transaction_id,f.pins.product);assert.deepEqual(valid.web_overlays,[]);
+  const admission=read(at(f.tx,'admission.json')),previous=at(f.root,'.local/ro-stack/krm-transactions/'+admission.baseline.transaction.transaction_id);
+  assert.equal(admission.baseline.transaction.status,'FAILED_CLOSED');assert.equal(admission.baseline.transaction.fence,27);
+  assert.equal(read(at(previous,'admission.json')).baseline.transaction.status,'FINALIZED');
+  for(const [name,file,edit]of [
+    ['tampered intermediate terminal',at(previous,'failed-closure/terminal.json'),x=>({...x,fencing_generation:99})],
+    ['tampered intermediate journal',at(previous,'journal.json'),x=>({...x,revision:x.revision+1})],
+    ['tampered admission link',at(f.tx,'admission.json'),x=>({...x,baseline:{...x.baseline,transaction:{...x.baseline.transaction,receipt_sha256:'F'.repeat(64)}}})],
+    ['self loop admission',at(f.tx,'admission.json'),x=>({...x,baseline:{...x.baseline,transaction:{...d.predecessor.transaction}}})],
+    ['nondecreasing admission fence',at(f.tx,'admission.json'),x=>({...x,baseline:{...x.baseline,transaction:{...x.baseline.transaction,fence:28}}})],
+    ['wrong finalized product link',at(previous,'admission.json'),x=>({...x,baseline:{...x.baseline,transaction:{...x.baseline.transaction,transaction_id:'WRONG_PRODUCT'}}})],
+  ])await t.test('reject '+name,()=>{const before=fs.readFileSync(file);try{atomic(file,edit(read(file)));assert.throws(call,/KRM_|POST_|ENOENT/);}finally{fs.writeFileSync(file,before);}});
+  await t.test('missing intermediate receipt',()=>{
+    const file=at(previous,'failed-closure/receipt.json'),before=fs.readFileSync(file);
+    try{fs.unlinkSync(file);assert.throws(call,/ENOENT|KRM_|POST_/);}finally{fs.writeFileSync(file,before);}
+  });
+  assert.equal(hash(at(f.tx,'journal.json')),reference(f.root,at(f.tx,'journal.json')).sha256);
+  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.equal(fs.existsSync(at(f.root,KRM_PENDING)),false);
 });

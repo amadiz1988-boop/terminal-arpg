@@ -11,6 +11,7 @@ import { KRM_LEASE,KRM_PENDING,krmNativeRollbackRows } from './krm-successor-con
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
 import {dataHash,validateReleaseData} from './krm-release-data.mjs';
+import {verifyFailedClosureTerminal} from './krm-g95-failed-closure.mjs';
 
 const historicalKrm=KRM;
 export const CURRENT_BASELINE_CLOSURE='CURRENT_BASELINE_V1';
@@ -465,8 +466,26 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
       check(t.status==='FAILED_CLOSED' && t.status===control.status && t.transaction_id===failed.transaction_id &&
         t.transaction_id===control.transaction_id && t.fence===fence.current_fence && t.revision===control.revision &&
         sameHash(t.receipt_sha256,failed.terminal_receipt.sha256),'KRM_DIRECT_CONTROL_CHANGED');
-      const receipt=verifyReference(root,failed.receipt);
-      productTransaction=verifyReference(root,receipt.proof.admission).baseline.transaction;
+      const visited=new Set();let previousFence=t.fence+1;
+      // Follow only authenticated control admissions. Consecutive failures do
+      // not promote a product; their chain must end at the declared final one.
+      while(productTransaction.status==='FAILED_CLOSED'){
+        const current=productTransaction;
+        check(!visited.has(current.transaction_id) && Number.isSafeInteger(current.fence) &&
+          current.fence<previousFence && current.fence>p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
+        visited.add(current.transaction_id);previousFence=current.fence;
+        const controlRoot=at(root,'.local/ro-stack/krm-transactions/'+current.transaction_id),
+          journal=read(at(controlRoot,'journal.json'));
+        const receipt=verifyFailedClosureTerminal(root,controlRoot,journal,closureOptions);
+        check(current.transaction_id===journal.transaction_id && current.status===journal.status &&
+          current.revision===journal.revision && current.fence===journal.lease?.fencing_generation &&
+          current.fence===receipt.fencing_generation &&
+          sameHash(current.receipt_sha256,journal.terminal_receipt?.sha256),'KRM_DIRECT_CONTROL_CHANGED');
+        productTransaction=verifyReference(root,receipt.proof.admission).baseline.transaction;
+        check(productTransaction && !visited.has(productTransaction.transaction_id) &&
+          Number.isSafeInteger(productTransaction.fence) && productTransaction.fence<previousFence &&
+          productTransaction.fence>=p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
+      }
     }
     check(productTransaction.status==='FINALIZED' && productTransaction.transaction_id===p.deploy_id &&
       productTransaction.fence===p.fence && productTransaction.revision===j.revision &&

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import nodeTest from 'node:test';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {recoverySuccessor} from './test-krm-g95-consumed-fence.mjs';
 import {bindFixtureCutover} from './test-krm-g95-postapply-closure.mjs';
@@ -13,7 +15,8 @@ import {executeG95} from '../krm-web-only-executor.mjs';
 import {lockExecutor} from '../krm-release-executor.mjs';
 import {verifyInheritedControl} from '../krm-web-only-admission.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
-async function fixture(t){
+const test=(...args)=>path.resolve(process.argv[1]||'')===fileURLToPath(import.meta.url)?nodeTest(...args):undefined;
+export async function fixture(t){
   const f=await recoverySuccessor(t),previousPostPins=f.pins;
   f.configure(HUNT_RECOVERY.transaction,'b'.repeat(40));bindFixtureCutover(f);
   await f.admit();await f.apply();
@@ -103,7 +106,6 @@ test('production HUNT authority admits exact verifier solely for failed closure'
   assert.equal(postapplyPins(p.transaction),p);
 });
 import vm from 'node:vm';
-import path from 'node:path';
 import {loadRelease} from '../krm-v2-authority.mjs';
 test('HUNT published recovery proof uses HUNT authority evidence and canonical CLI closure action',async t=>{
   const f=await fixture(t),source=fs.readFileSync(new URL('../krm-release-executor.mjs',import.meta.url),'utf8');
