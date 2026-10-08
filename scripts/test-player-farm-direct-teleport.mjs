@@ -87,6 +87,7 @@ replacement.context.playerWorldMapProjection.farmRows.set('ver_tunn', { kind: 'f
 replacement.context.playerWorldMapAvailability = async () => ({ maps: [
   { map: 'ver_tunn', buttonState: 'AVAILABLE' }, { map: 'pay_fild04', buttonState: 'AVAILABLE' },
 ] });
+replacement.observation.revision = 8;
 await replacement.api.select(account, { liveStatus: { fresh: true, map: 'prontera' }, agentMode: 'PERSISTENT_IDLE', revision: 8 }, 'ver_tunn');
 arrive(replacement, 'pay_fild04');
 await replacement.api.reconcile();

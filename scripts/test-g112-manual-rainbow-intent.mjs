@@ -10,7 +10,8 @@ const state = (phase, revision = 7, hp = 10) => ({ available: true, controller: 
   agentMode: phase === 'AUTO_FARM' ? 'AUTO_FARM' : 'PERSISTENT_IDLE', revision,
   liveStatus: { fresh: true, resident: true, hp, revision, phase: 'IDLE', runtimePhase: phase, ageMs: 0 } });
 function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('DEATH_TOWN_MAINTENANCE', 8), state('IDLE', 8)],
-  receipt = { status: 'CONFIRMED', resultingRevision: 8 }, hook } = {}) {
+  receipt = { status: 'CONFIRMED', resultingRevision: 8 }, hook,
+  nativeState = null, lastCommand = { status: 'CONFIRMED' } } = {}) {
   let marker, reads = 0, sleeps = 0, selected;
   const calls = [], farmOperations = createFarmOperationLifecycle();
   const pendingRelocations = new Map([[2, { targetMap: 'old' }]]), deferredFarmResume = new Map([[2, {}]]);
@@ -24,6 +25,8 @@ function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('DEATH_TOWN_MA
     readPersistedRelocation: async () => marker,
     readCharacterControllerStatus: async () => { selected = states[Math.min(reads++, states.length - 1)]; return selected; },
     readPersistentAgentLiveStatusRow: async () => selected.liveStatus,
+    readAgentStateRow: async () => nativeState,
+    getOwnershipCommand: async () => lastCommand,
     queueOwnershipCommand: async (...args) => { calls.push(args); return { commandId: 'stop-1' }; },
     waitForResetCommand: async () => receipt,
     sleep: async () => { sleeps++; if (hook) await hook({ farmOperations }); },
@@ -36,6 +39,62 @@ function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('DEATH_TOWN_MA
     calls, farmOperations, marker: () => marker, reads: () => reads, sleeps: () => sleeps };
 }
 let checks = 0;
+const standbyState = (reason = 'FREQUENT_DEATH_STANDBY') => ({ charId: 2, accountId: 1,
+  agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
+  runtimeState: 'ACTIVE', agentMode: 'PERSISTENT_IDLE', revision: 7, targetMap: 'old',
+  lastCommandId: 'settled-command', targetRules: JSON.stringify({ targetMap: 'old',
+    _farmRestore: { version: 1, state: 'STANDBY', reason, targetMap: 'old' } }) });
+for (const [phase, reason] of [['FREQUENT_DEATH_STANDBY', 'FREQUENT_DEATH_STANDBY'],
+  ['RECOVERY_BLOCKED', 'SUPPLY_RETURN_FUNDS_BLOCKED'],
+  ['SUPPLY_RETURN_FUNDS_BLOCKED', 'SUPPLY_RETURN_FUNDS_BLOCKED'],
+  ['DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED'],
+  ['DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY']]) {
+  for (const kind of ['farm', 'town']) {
+    const nativeState = standbyState(reason), before = nativeState.targetRules;
+    const f = setup({ states: [state(phase)], nativeState }); await f.run(kind);
+    assert.equal(f.calls.length, 1); assert.equal(f.calls[0].kind, kind);
+    assert.equal(f.calls[0].revision, 7); assert.equal(nativeState.targetRules, before);
+    assert.equal(f.calls.some(call => Array.isArray(call)), false, 'idle standby has no fake Stop'); checks++;
+  }
+}
+for (const patch of [{ revision: 8 }, { accountId: 9 }, { controlOwner: 'PLAYER' },
+  { ownershipState: 'PLAYER' }, { runtimeState: 'INACTIVE' }, { agentEnabled: false },
+  { targetRules: '{}' }, { targetRules: '{invalid' }]) {
+  const f = setup({ states: [state('FREQUENT_DEATH_STANDBY')], nativeState: { ...standbyState(), ...patch } });
+  await assert.rejects(f.run(), /WORLD_MAP_BUSY/); assert.equal(f.calls.length, 0); checks++;
+}
+for (const rulesPatch of [{ _farmRestore: { version: 2, state: 'STANDBY' } },
+  { _farmContinuationCancelled: true }, { _pendingFarmSwitch: { stage: 'ACCEPTED' } },
+  { _farmRestore: { version: 1, state: 'DEFERRED', reason: 'OFF_TARGET_MAP', targetMap: 'old' } }]) {
+  const nativeState = standbyState();
+  nativeState.targetRules = JSON.stringify({ ...JSON.parse(nativeState.targetRules), ...rulesPatch });
+  const f = setup({ states: [state('FREQUENT_DEATH_STANDBY')], nativeState });
+  await assert.rejects(f.run(), /WORLD_MAP_BUSY/); assert.equal(f.calls.length, 0); checks++;
+}
+const pendingStandby = setup({ states: [state('FREQUENT_DEATH_STANDBY')],
+  nativeState: standbyState(), lastCommand: { status: 'QUEUED' } });
+await assert.rejects(pendingStandby.run(), /WORLD_MAP_BUSY/);
+assert.equal(pendingStandby.calls.length, 0); checks++;
+for (const reason of ['DEATH_RETURN_INVALID_CONTEXT', 'UNKNOWN', 'SUPPLY_STORAGE_CAPACITY_OR_TRANSACTION_FAILED']) {
+  const f = setup({ states: [state('RECOVERY_BLOCKED')], nativeState: standbyState(reason) });
+  await assert.rejects(f.run(), /WORLD_MAP_BUSY/); assert.equal(f.calls.length, 0); checks++;
+}
+for (const phase of ['SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED']) {
+  const f = setup({ states: [state(phase)], nativeState: null });
+  await assert.rejects(f.run(), /WORLD_MAP_BUSY/); assert.equal(f.calls.length, 0); checks++;
+}
+for (const status of ['CONFIRMED', 'QUEUED']) {
+  const nativeState = standbyState('SUPPLY_RETURN_FUNDS_BLOCKED');
+  const rules = JSON.parse(nativeState.targetRules);
+  rules._pendingFarmSwitch = { stage: 'BLOCKED', commandId: 'service-command' };
+  nativeState.targetRules = JSON.stringify(rules);
+  const f = setup({ states: [state('RECOVERY_BLOCKED')], nativeState, lastCommand: { status } });
+  if (status === 'CONFIRMED') {
+    await f.run(); assert.equal(f.calls[0].kind, 'farm');
+    assert.equal(JSON.parse(nativeState.targetRules)._pendingFarmSwitch.stage, 'BLOCKED', 'Native prepare keeps blocked-service admission');
+  } else { await assert.rejects(f.run(), /WORLD_MAP_BUSY/); assert.equal(f.calls.length, 0); }
+  checks++;
+}
 for (const kind of ['farm', 'town']) {
   const test = setup(); await test.run(kind);
   assert.equal(test.calls.length, 2); assert.equal(test.calls[0][2].action, 'stop_farm');

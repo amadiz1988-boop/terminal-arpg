@@ -3202,9 +3202,8 @@ function relocationAccount(pending) {
 // character with the SAME canonical relocation coordinator
 // (queueServerAgentRelocation) and resumes the ORIGINAL farm intent. It never
 // rewrites the target, never farms the current map, and never plans its own
-// route. Only authoritative deferred intent (owner SERVER_AGENT + mode
-// PERSISTENT_IDLE + a persisted target_map/target_rules pair) is eligible, so
-// ordinary idle characters (target_map cleared by stop_farm) are untouched.
+// route. Native alone grants _farmRestore DEFERRED after an off-target restart.
+// Safety standby and legacy idle keep their selected map without auto-resuming.
 const deferredFarmResume = new Map(); // charId -> { revision, targetMap, retryAt, attempts }
 const deferredFarmResumeRunning = new Set();
 
@@ -3253,6 +3252,10 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
     }
     // The persisted rules must still describe this exact target map.
     if (!intent || String(intent.targetMap ?? '') !== targetMap) continue;
+    const restore = intent._farmRestore;
+    if (restore?.version !== 1 || restore.state !== 'DEFERRED' ||
+        restore.reason !== 'OFF_TARGET_MAP' || restore.targetMap !== targetMap ||
+        intent._farmContinuationCancelled || intent._pendingFarmSwitch) continue;
     deferredFarmResumeRunning.add(charId);
     try {
       const account = { accountId, characterId: charId };
@@ -3262,12 +3265,14 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
         includeFarmTarget: false,
       });
       // Player takeover / authority loss -> abort and yield.
-      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER) {
+      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER ||
+          controller.agentMode !== 'PERSISTENT_IDLE') {
         deferredFarmResume.delete(charId);
         continue;
       }
       if (Number(controller.revision) !== revision) continue; // wait for a stable snapshot
       const live = await readPersistentAgentLiveStatusView(charId);
+      farmOperations.assertCurrent();
       const currentMap = live?.fresh && live.map ? String(live.map) : null;
       if (!currentMap) continue;
       if (currentMap === targetMap) {
@@ -3745,6 +3750,36 @@ async function queueManualRainbowIntent(account, mapId, kind) {
       // Let the existing death lifecycle reach a living resident; never reissue Stop.
       if (coherent && Number(live.hp) > 0) {
         if (current.agentMode === 'PERSISTENT_IDLE' && live.runtimePhase === 'IDLE') return current;
+        if (current.agentMode === 'PERSISTENT_IDLE' &&
+            ['FREQUENT_DEATH_STANDBY', 'RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED',
+              'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED',
+              'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'].includes(live.runtimePhase)) {
+          const state = await readAgentStateRow(charId);
+          farmOperations.assertCurrent();
+          let rules = null;
+          try { rules = JSON.parse(state?.targetRules ?? 'null'); } catch {}
+          const restore = rules?._farmRestore, pending = rules?._pendingFarmSwitch;
+          const standby = state?.charId === charId && state.accountId === Number(account.accountId) &&
+            state.agentEnabled && state.controlOwner === SERVER_AGENT_OWNER &&
+            state.ownershipState === SERVER_AGENT_OWNER && state.runtimeState === 'ACTIVE' &&
+            state.agentMode === 'PERSISTENT_IDLE' && state.revision === current.revision &&
+            restore?.version === 1 && restore.state === 'STANDBY' &&
+            ['FREQUENT_DEATH_STANDBY', 'SUPPLY_RETURN_FUNDS_BLOCKED',
+              'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'].includes(restore.reason) &&
+            typeof state.targetMap === 'string' && state.targetMap.length > 0 &&
+            restore.targetMap === state.targetMap && rules.targetMap === state.targetMap &&
+            !rules._farmContinuationCancelled && (!pending || pending.stage === 'BLOCKED') &&
+            (live.runtimePhase === restore.reason ||
+              ['RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED'].includes(live.runtimePhase));
+          if (standby) {
+            const ids = [...new Set([state.lastCommandId, pending?.commandId].filter(Boolean))];
+            const commands = await Promise.all(ids.map(id => getOwnershipCommand(account, charId, id)));
+            farmOperations.assertCurrent();
+            if (commands.every(command => ['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status)))
+              return current; // Native rechecks this revision before consuming the explicit intent.
+          }
+          throw new HttpError(409, 'WORLD_MAP_BUSY');
+        }
         if (!stopped) {
           if (current.agentMode !== 'AUTO_FARM' &&
               !/^(DEATH_|SUPPLY|INVENTORY_MAINTENANCE|RETURN_TO_FARM)/.test(live.runtimePhase))
