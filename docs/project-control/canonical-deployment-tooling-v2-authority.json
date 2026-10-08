@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "b72390f4e13072b6188346b5d8a7e5d1d2bfb259",
+  "tooling_sha": "24f5596d7ed3e19e62214d13e263e952588ea0cb",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -589,17 +589,18 @@
           "postapply-precheck",
           "close-failed",
           "recover-dashboard",
-          "reconcile-dashboard"
+          "reconcile-dashboard",
+          "resume-rollback"
         ],
         "producer": {
           "sha": "b3295a7671a02261fbd968f9a24af6731e18388a",
           "fingerprint": "6AB3AD64C61DF8CC0612E871D8207B5D81C1C3B0077308F6C5C3DEC312EE753D"
         },
         "verifier": {
-          "sha": "b72390f4e13072b6188346b5d8a7e5d1d2bfb259",
-          "fingerprint": "6585F204C4462702C6F146D0715E8D52E5E110065E88CFCD0FFA3A29EAF5DB6D"
+          "sha": "24f5596d7ed3e19e62214d13e263e952588ea0cb",
+          "fingerprint": "1774E424D87C41DBDCB56EF02458C537465FAECB1B2D34E0286E9C75216A2453"
         },
-        "diff_sha256": "AC98D9FADA0B32BBCCDCF4C69531EFF8C8091AEEC186FE478661A7091D444982",
+        "diff_sha256": "E071BE2EBDE431E06F81E3C3CD0EED2C90DA91050BCADFCCF55F011EFB3BF7C2",
         "anchors": {
           "admission": "8411B5EC361EBC2CE966ABC9EAC687C2BEB591EAED3701ED037EF1076F830BE0",
           "manifest": "017B6BE62DE0AE5A47F2CEA4B3672ADC63D03411A4DAB7697945FF6F9FF875FA",
@@ -675,6 +676,25 @@
             "account": "WIN-ROC1OKI84D9\\Administrator",
             "in_any_job": true
           }
+        },
+        "interrupted_rollback": {
+          "directory": "recovery/g106-interrupted-rollback-1",
+          "adoptionSha256": "8D9C56520FCACA100C80161BD7B388273245BEDBDECAB7564685DD374791AE1E",
+          "ownershipSha256": "C3EEE80455F45661B37B159E9055BD0A6E9CD1F8BD15E5B9F7069082B3D43CDB",
+          "ancillaryFiles": {
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.go.json": "65546350E553C739DC492F2E1656C71F823BA51D7873B22D6C17C0AEF59E19A3",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.started.json": "778A144E8094EEC1B0CF20573CECD8C428847AF823C0E61085C3A36C78775FDF",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.owner.err.log": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.owner.out.log": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.done.json": "67F01100A05E52AFB1C7DD4FD4980CF0ED6A11666281C604890660A0F5D31060",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.go.json": "4EC15B4FF4E56AF389627C5248F6B82ECB16825A67AA02505DC9775557A24FAF",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.ready.json": "D0F19015F31A0946B2CB6D22BEA3CDE74FC58398623CC21DF4F725614D30B09B",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log.3cf9fbcddc4845978daddfc7ce1e8123.started.json": "79DE95305C45C637C1727B0B482BF9CA4C9EF7E8078221819252F8325071FFE6"
+          },
+          "streamFiles": [
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.service.err.log",
+            "caller-job-85700bf647104bf08b3e9c70e9722ab5.service.out.log"
+          ]
         }
       }
     }
@@ -764,8 +784,8 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "6585F204C4462702C6F146D0715E8D52E5E110065E88CFCD0FFA3A29EAF5DB6D",
-  "updated_at": "2026-10-08T10:19:44.291Z",
+  "executor_fingerprint": "1774E424D87C41DBDCB56EF02458C537465FAECB1B2D34E0286E9C75216A2453",
+  "updated_at": "2026-10-08T11:24:38.664Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
