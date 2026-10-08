@@ -9,7 +9,7 @@ import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,verifyFailedClosurePacket as verifyS16FailedClosurePacket,consumedFailureCount} from './krm-g95-failed-closure.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
-import {assertReleaseScope,releaseProfile,validateReleaseData} from './krm-release-data.mjs';
+import {assertReleaseScope,releaseProfile,validateReleaseData,dataHash} from './krm-release-data.mjs';
 import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
 import {G106_RECOVERY,G106_SERVICE,G106_ROLLBACK_CONTINUATION} from './krm-v2-authority.mjs';
@@ -101,6 +101,20 @@ export function webOverlayReferences(root,transactionId) {
 // Validate the ordered overlay chain against the contract spec. load(ref) must
 // return hash-verified JSON. Returns the effective predecessor Web rows (base
 // bundle rows with each overlay's promoted bytes) and the last overlay identity.
+export function webOverlayScopeBaseline(manifest,files){
+  const projection=rows=>rows.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path));
+  const wanted=manifest.release_data.predecessor.product.inventory_sha256;
+  if(dataHash(projection(files))===wanted)return files;
+  const rows=new Map(manifest.files.map(r=>[r.path,r])),changes=new Map(manifest.release_data.changes.map(r=>[r.path,r]));
+  // Preserve the exact representation authenticated by this overlay. Hash
+  // bytes, paths and source classes must still agree with the prior bundle.
+  const projected=files.map(r=>{const row=rows.get(r.path),change=changes.get(r.path),pin=change?.before_sha256??row?.production_preimage_sha256;
+    check(/^[a-f0-9]{64}$/i.test(pin||'')&&sameHash(pin,r.sha256)&&
+      (row?row.source_class===r.source_class:change?.operation==='DELETE'),'KRM_OVERLAY_PREIMAGE_IDENTITY');
+    return {...r,sha256:pin};});
+  check(dataHash(projection(projected))===wanted,'KRM_OVERLAY_PREIMAGE_DIGEST');
+  return projected;
+}
 export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseFence,baseFiles,closureOptions={}}) {
   const expected=spec?.web_overlays||[];
   check(Array.isArray(expected) && Array.isArray(overlays) && overlays.length>0 && overlays.length===expected.length,
@@ -135,7 +149,7 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
         sameHash(o.dashboard_receipt.sha256,r.dashboard_deploy_receipt_sha256),'KRM_G95_FINAL_HASH_BINDING_INVALID');
       const manifest=load(o.complete_manifest);
       (v2?assertReleaseScope:assertG95WebOnlyScope)(manifest,{owner:r.owner_task_id,product:{transaction_id:previous,fence:r.product_fence},current_fence:fence,
-        native_sha:baseRelease.native_sha,asset_sha:baseRelease.asset_sha,baseline:files.filter(x=>!removed.has(x.path))});
+        native_sha:baseRelease.native_sha,asset_sha:baseRelease.asset_sha,baseline:v2?webOverlayScopeBaseline(manifest,files.filter(x=>!removed.has(x.path))):files.filter(x=>!removed.has(x.path))});
       if(v2){
         const d=validateReleaseData(manifest.release_data);profile=releaseProfile(d);
         check(d.release_id===tx&&d.sources.web.sha===r.web_git_sha&&

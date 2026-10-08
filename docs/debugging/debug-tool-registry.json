@@ -182,7 +182,7 @@
       "status": "READY",
       "path": "ops/ro-stack/krm-hunt-abort-closure.mjs",
       "layers": ["DEPLOYMENT"],
-      "covers": ["HUNT Native APPLY successful abort only; latest accepted product retained", "Exact nine-step metadata CAS with interrupted-prefix resume and closed terminal/packet verification", "Foreign payload and proof rejection; closure never repeats Native or Web lifecycle"],
+      "covers": ["HUNT Native APPLY successful abort only; latest accepted product retained", "Exact nine-step metadata CAS with interrupted-prefix resume and closed terminal/packet verification", "Foreign payload and proof rejection; closure never repeats Native or Web lifecycle", "HUNT producer overlay preimage hash representation; test-krm-overlay-preimage-case.mjs and actual readonly f26/f29 predecessor replay"],
       "command": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "test": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "limits": "Actual PS1 file operations with isolated Native/SQL runtime facts. Live final candidate, rejected or incomplete abort recovery and Browser acceptance are not proven.",
