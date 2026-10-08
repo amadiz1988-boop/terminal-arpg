@@ -3,7 +3,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
-  verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,predecessorNextFence,
+  verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,verifiedPredecessorNextFence,
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment,
   G108_JOB_WEB,G108_HUB_CORRECTION,g108JobWebAmendment,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 import {ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline,BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile,evidenceAlias} from './krm-executor-contract.mjs';
@@ -229,7 +229,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     check(equal(complete.intent,j.handoff) && equal(intent.next.lease,lease) &&
       equal(intent.original.lease,predecessorOriginalLease(b.predecessor,base)) &&
       complete.transaction_id===transactionId && complete.lease_id===lease.lease_id && sameHash(complete.bundle_sha256,bundleHash) &&
-      complete.fencing_generation===lease.fencing_generation && lease.fencing_generation===predecessorNextFence(b.predecessor,priorLease) &&
+      complete.fencing_generation===lease.fencing_generation && lease.fencing_generation===verifiedPredecessorNextFence(b,base,priorLease,contract,{root,closureOptions:{testMode}}) &&
       sameHash(complete.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_HANDOFF_INVALID');
   }
   const failures=at(root,tx+'/failures');

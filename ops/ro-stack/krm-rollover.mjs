@@ -9,7 +9,7 @@ import { inspectAppliedRolloverHistory,inspectRolloverAssetDelta,isHuntSafetyHub
 import { STATE,configPreimages,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,
   verifyReference,verifyHistoryReference,indexPredecessorHistory,transactionPath,identities,assertFiles,assertRuntime,now,predecessorEvidence,
   predecessorNativeRecovery,assertAdoptedNativeCurrent,TERMINAL_KEYS,predecessorLease,
-  webOverlays,effectivePredecessor,assertCompositeState,predecessorNextFence,adoptedConfigMatches,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
+  webOverlays,effectivePredecessor,assertCompositeState,verifiedPredecessorNextFence,adoptedConfigMatches,verifiedPredecessorOwner } from './krm-executor-contract.mjs';
 import { BUNDLE_V2,verifyPredecessorObjects,resolveEvidenceFile } from './krm-executor-contract.mjs';
 
 import {releaseReceiptIdentity} from './krm-v2-authority.mjs';
@@ -55,7 +55,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       sha256:p.bundle_sha256}).value;
     const predecessorOwner=verifiedPredecessorOwner(p,bundleRoot,priorBundle);
     const effective=effectivePredecessor(bundle,bundleRoot,priorBundle,baseLease,contract);
-    const generation=predecessorNextFence(p,baseLease)-1;
+    const generation=verifiedPredecessorNextFence(bundle,bundleRoot,baseLease,contract,{root,closureOptions:{testMode}})-1;
     check(Number.isSafeInteger(generation) && generation>=0 && generation<Number.MAX_SAFE_INTEGER,'KRM_FENCE_GENERATION_INVALID');
     const lease={...baseLease,transaction_id:transactionId,bundle_sha256:bundleHash,owner_task_id:contract.owner,owner_window:contract.owner,
       fencing_generation:generation+1,predecessor_transaction_id:p.transaction_id,
@@ -91,7 +91,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       sameHash(baseLease.bundle_sha256,p.bundle_sha256) && original.state.production_drift==='CLOSED' &&
       original.state.deployment_lease==='RELEASED' && original.state.pending_krm_transaction===null &&
       (composite ? (assertCompositeState(root,original.state,{chain:effective.chain,baseRelease:priorBundle.release,
-        self:[transactionId,p.transaction_id]}),original.state.fencing_generation===generation)
+        self:[transactionId,p.transaction_id],closureOptions:{testMode}}),original.state.fencing_generation===generation)
         : original.state.current_deploy_id===p.transaction_id),'KRM_PREDECESSOR_IDENTITY_CHANGED');
     else if(!p.aborted_lineage)check(equal(oldJournal.lease,original.lease) && oldJournal.status==='APPLIED' && original.lease.status==='ACTIVE' &&
       original.lease.transaction_id===p.transaction_id && original.lease.owner_task_id===predecessorOwner &&

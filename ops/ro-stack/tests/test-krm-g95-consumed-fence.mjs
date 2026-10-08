@@ -68,6 +68,23 @@ test('S15 product fence remains 12 while verified failed S16 consumes fence 13',
   assert.doesNotThrow(f.verify);assert.equal(hash(at(f.root,STATE)),before);
   assert.equal(f.chain.last.fence,12);assert.equal(read(at(f.root,STATE)).fencing_generation,13);
 });
+
+test('rollover fence consumes authenticated tail closure and remains historical after shared state advances',async t=>{
+  const f=await ready(t),state=read(at(f.root,STATE));
+  const p={terminal:{},web_overlays:[{}]},lease={fencing_generation:11};
+  const context={root:f.root,state,chain:f.chain,baseRelease:{native_sha:state.current_native_git_sha,
+    asset_sha:state.current_asset_git_sha},closureOptions:{testMode:true,pins:f.pins}};
+  assert.equal(predecessorNextFence(p,lease),13);
+  assert.equal(predecessorNextFence(p,lease,context),14);
+  f.write(f.root,STATE,{...state,fencing_generation:14,pending_krm_transaction:'SUCCESSOR',deployment_lease:'ACTIVE'});
+  assert.equal(predecessorNextFence(p,lease,context),14);
+  for(const patch of [{fencing_generation:12},{fencing_generation:14},{current_deploy_id:'foreign'}])
+    assert.throws(()=>predecessorNextFence(p,lease,{...context,state:{...state,...patch}}));
+  assert.throws(()=>predecessorNextFence(p,{fencing_generation:10},context),/KRM_TERMINAL_FAILED_FENCE_PRODUCT/);
+  assert.throws(()=>predecessorNextFence({...p,terminal:null},lease,context),/KRM_TERMINAL_FAILED_FENCE_CONTEXT/);
+  const noMarker={...state,fencing_generation:12};delete noMarker.last_failed_transaction_closure;
+  assert.equal(predecessorNextFence(p,lease,{...context,state:noMarker}),13);
+});
 test('composite without failed marker retains product fence and requires isolated test root',async t=>{
   const f=await ready(t),state=read(at(f.root,STATE));delete state.last_failed_transaction_closure;state.fencing_generation=f.chain.last.fence;
   const options={chain:f.chain,baseRelease:{native_sha:state.current_native_git_sha,asset_sha:state.current_asset_git_sha},scan:false,closureOptions:{testMode:true}};
@@ -88,7 +105,12 @@ const rejected={
   'failed transaction substituted as product':f=>{f.chain.last.transaction_id=read(at(f.root,STATE)).last_failed_transaction_closure.transaction_id;},
   'wrong product receipt':f=>{f.chain.last.final_receipt.sha256='0'.repeat(64);},
   'Native identity drift':f=>f.write(f.root,STATE,{...read(at(f.root,STATE)),current_native_git_sha:'foreign'}),
+  'unclosed tail journal':f=>f.write(f.tx,'journal.json',{...read(at(f.tx,'journal.json')),status:'APPLIED'}),
 };
 for(const [name,change] of Object.entries(rejected))test(name+' fails closed',async t=>{
   const f=await ready(t);change(f);assert.throws(f.verify);
+  const state=read(at(f.root,STATE));
+  if(state.last_failed_transaction_closure!==undefined)assert.throws(()=>predecessorNextFence(
+    {terminal:{},web_overlays:[{}]},{fencing_generation:11},{root:f.root,state,chain:f.chain,
+      baseRelease:{native_sha:state.current_native_git_sha,asset_sha:state.current_asset_git_sha},closureOptions:{testMode:true,pins:f.pins}}));
 });
