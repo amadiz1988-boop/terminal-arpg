@@ -64,8 +64,8 @@ function create(root, getContext) {
   const sw = (path) => '<label class="hs-switch"><input type="checkbox" data-k="' + path + '"' + (get(path) ? ' checked' : '') + '><span></span></label>';
   const paintRange = (input) => input.style.setProperty('--p', ((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100 + '%');
   const slider = (path, [min, max, step], unit) => {
-    const value = get(path); const p = ((value - min) / (max - min)) * 100;
-    return '<div class="hs-slider"><input type="range" data-k="' + path + '" data-unit="' + unit + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '" style="--p:' + p + '%" aria-label="' + esc(path) + '"><span class="hs-val">' + value + unit + '</span></div>';
+    const value = get(path);
+    return '<div class="hs-slider"><input type="range" data-k="' + path + '" data-unit="' + unit + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '" aria-label="' + esc(path) + '"><span class="hs-val">' + value + unit + '</span></div>';
   };
   const stepper = (path, [min, max, step], unit = '') =>
     '<div class="hs-step"><button type="button" class="' + B + '" data-step="-' + step + '" data-k="' + path + '" data-min="' + min + '" data-max="' + max + '" aria-label="減少">−</button><output>' + get(path) + unit +

@@ -9,6 +9,10 @@ export async function testHuntSettingsUI(page) {
   const check = (fn) => { fn(); checks++; };
   await page.addInitScript(() => {
     window.__rangePaints = [];
+    window.__rangeCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => {
+      if (e.target?.tagName === 'INPUT' && e.target.type === 'range') window.__rangeCsp.push(e.violatedDirective);
+    }, true);
     const original = CSSStyleDeclaration.prototype.setProperty;
     CSSStyleDeclaration.prototype.setProperty = function (name, value, priority) {
       if (name === '--p') window.__rangePaints.push(String(value));
@@ -60,6 +64,8 @@ export async function testHuntSettingsUI(page) {
     const rendered = await page.locator('input[data-k="supply.weight"]').inputValue();
     check(() => assert.equal(rendered, value));
   }
+  const rangeCsp = await page.evaluate(() => window.__rangeCsp);
+  check(() => assert.deepEqual(rangeCsp, [], 'range inputs must not carry CSP-blocked inline styles'));
   return { result: 'PASS', checks, scope: 'ISOLATED_BROWSER_STUB_ONLY' };
 }
 
