@@ -64,3 +64,6 @@ next-env.d.ts
 /public/ro/client/npcs/manifest.json
 /ops/ro-stack/dashboard/skill-ui-assets.json
 /public/ro/client/paperdoll/hair-color/index.json
+
+# World Tree gacha private media (hash record is tracked in docs/project-control)
+ops/ro-stack/gacha-private-assets/

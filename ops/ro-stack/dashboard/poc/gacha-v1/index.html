@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>世界樹轉蛋（隔離預覽）</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="bg" aria-hidden="true"><video id="bgBlur" class="blur" muted loop playsinline></video><video id="bg" class="main" muted loop playsinline></video></div>
+<div class="badge" id="badge" hidden></div>
+<div class="service-audio" id="audio"><div class="service-audio-bar" id="audioBar" hidden><input class="service-audio-range" id="volume" type="range" min="0" max="100" step="1" aria-label="遊戲音量" /><output class="service-audio-value" id="volumeText"></output></div><button class="service-audio-button" id="audioBtn" type="button" aria-label="音量"></button></div>
+<section class="win" id="win" aria-label="世界樹轉蛋">
+  <header class="win-head">
+    <nav class="pages" id="pages">
+      <button type="button" data-page="gacha">轉蛋</button>
+      <button type="button" data-page="exchange">卡片兌換</button>
+    </nav>
+    <div class="head-right">
+      <div class="wallet" id="wallet" title="轉蛋貨幣"></div>
+      <button id="minBtn" class="win-min" type="button" aria-label="最小化">–</button>
+      <button id="closeBtn" class="win-close" type="button" aria-label="關閉">×</button>
+    </div>
+  </header>
+  <div id="page"></div>
+</section>
+<audio id="bgm" preload="auto"></audio>
+<div class="stage-host" id="stageHost"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -25,6 +25,7 @@ import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-r
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
+import {serveGachaMedia, readGachaEntry} from './gacha-media.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
@@ -11636,6 +11637,17 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/job_change/readback' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
+    }
+    // World Tree gacha: entry projection and hash-verified private media only. No gacha transaction route
+    // exists until the Native contract is admitted (docs/project-control/world-tree-gacha-v1-report.md).
+    if (url.pathname === '/api/gacha' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readGachaEntry(account, jobChangeReaders.readLive), { 'cache-control': 'private, no-store' });
+    }
+    if (url.pathname.startsWith('/api/gacha/assets/') && ['GET', 'HEAD'].includes(request.method)) {
+      if (!account) throw new HttpError(401, 'login_required');
+      try { return await serveGachaMedia(request, response, decodeURIComponent(url.pathname.slice('/api/gacha/assets/'.length))); }
+      catch (error) { throw new HttpError(error.status || 503, error.status ? error.message : 'GACHA_UNAVAILABLE'); }
     }
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {

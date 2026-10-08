@@ -1,0 +1,321 @@
+// World Tree Gacha V1.
+// Presentation only. LIVE (Dashboard) mode never decides balances, draws or exchanges: until the Native
+// gacha contract exists every transaction control stays disabled (fail-closed). PREVIEW mode uses local
+// demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
+const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
+// World Tree playlist. Keep identical to mapMusicPlaylists.g8l_hub in dashboard/app.js (checked by
+// scripts/test-gacha-web.mjs).
+export const WORLD_TREE_BGM = ['/ro/client/bgm/g108-theme-of-prontera22.mp3', '/ro/client/bgm/g108-one-step-closer.mp3', '/ro/client/bgm/12-streamside.mp3'];
+const SRC = LIVE
+  ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/', items: '/ro/client/items/', bgm: (i) => WORLD_TREE_BGM[i]}
+  : {gods: '/gods/', exchange: '/exchange/', items: '/items/', bgm: (i) => '/bgm/' + i + '.mp3'};
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const params = new URLSearchParams(location.search);
+const KEY = 'ghost-island.gacha-v1.preview';
+const TIER_RGB = {A: '255 92 92', B: '255 176 64', C: '120 200 255', D: '196 140 255', E: '225 225 225', X: '255 200 90'};
+const COIN = SRC.gods + 'item-icons/gacha-currency.png';
+const CARDS = [
+  {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
+  {key: 'Drops_Card', id: 4004, name: '土波利卡片', pool: 'NORMAL', own: 3}, {key: 'Poring_Card', id: 4001, name: '波利卡片', pool: 'NORMAL', own: 9},
+  {key: 'Lunatic_Card', id: 4006, name: '瘋兔卡片', pool: 'NORMAL', own: 5}, {key: 'Condor_Card', id: 4015, name: '禿鷹卡片', pool: 'NORMAL', own: 2},
+  {key: 'Hornet_Card', id: 4019, name: '蜂兵卡片', pool: 'NORMAL', own: 3}, {key: 'Creamy_Card', id: 4040, name: '克瑞米卡片', pool: 'NORMAL', own: 1},
+  {key: 'Kukre_Card', id: 4027, name: '庫克雷卡片', pool: 'NORMAL', own: 2}, {key: 'Hydra_Card', id: 4035, name: '海葵卡片', pool: 'NORMAL', own: 1},
+  {key: 'Thief_Bug_Card', id: 4016, name: '盜蟲卡片', pool: 'NORMAL', own: 7}, {key: 'Mandragora_Card', id: 4030, name: '曼陀羅卡片', pool: 'NORMAL', own: 2},
+  {key: 'Ghostring_Card', id: 4047, name: '幽靈波利卡片', pool: 'BOSS', own: 1}, {key: 'Angeling_Card', id: 4054, name: '天使波利卡片', pool: 'BOSS', own: 1},
+];
+function loadState() {
+  const fresh = {coins: 120, refineWeek: 0, cards: Object.fromEntries(CARDS.map((c) => [c.key, c.own]))};
+  if (params.get('reset') === '1') { localStorage.removeItem(KEY); return fresh; }
+  try { return {...fresh, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { return fresh; }
+}
+const state = loadState();
+if (LIVE) { state.coins = 0; state.cards = {}; }
+// LIVE: server says why transactions are closed (Native contract pending, not on World Tree map, ...).
+const closedReason = () => !LIVE ? '' : liveEntry?.onHub === false ? '請先前往世界樹' : '轉蛋開放準備中，暫時無法抽取與兌換';
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let liveEntry = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
+const sel = {};
+
+// ---------- background film (same camera rules as the auction / Seven Lucky Gods preview) ----------
+let film = null, timeline = null;
+const video = $('#bg'), blur = $('#bgBlur');
+function shockScale() {
+  if (!film) return;
+  const W = 1280, H = 720, vw = innerWidth, vh = innerHeight, [cx, cy] = film.idleFocus;
+  const k = Math.max(vw / W, vh / H), fw = W * k, fh = H * k, portrait = vw < vh;
+  const ax = portrait ? vw * 0.5 : cx * vw, ay = portrait ? vh * 0.3 : cy * vh;
+  const c = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const left = c(ax - cx * fw, vw - fw, 0), top = c(ay - cy * fh, vh - fh, 0), st = document.documentElement.style;
+  st.setProperty('--fw', fw + 'px'); st.setProperty('--fh', fh + 'px'); st.setProperty('--fl', left + 'px'); st.setProperty('--ft', top + 'px');
+  const r = $('#win').getBoundingClientRect();
+  let scale = 1, nl = left, nt = top;
+  const minimized = $('#win').classList.contains('minimized');
+  if (portrait && minimized) {
+    // Phone with the window folded to the bottom: no zoom-out; centre the shock frame on the faces
+    // (manifest shockFaceFocus, two faces for the exchange scene; otherwise shockFocus).
+    const [sx] = film.shockFaceFocus || film.shockFocus || film.idleFocus;
+    nl = c(vw / 2 - sx * fw, vw - fw, 0);
+  } else if (portrait) { const band = Math.max(vh * 0.25, r.top); scale = Math.min(1, Math.max(band / fh, vw / fw)); const w = fw * scale; nl = c(vw / 2 - cx * w, vw - w, 0); nt = 0; }
+  else { const free = Math.min(vw * 0.6, r.right + 8), charX = left + cx * fw; nl = left + c((free + vw) / 2 - charX, 0, free); }
+  st.setProperty('--shock-scale', scale.toFixed(3)); st.setProperty('--shock-dx', (nl - left) + 'px'); st.setProperty('--shock-dy', (nt - top) + 'px');
+}
+function tick() {
+  if (film && timeline && !video.paused) {
+    const t = video.currentTime, s = t >= timeline.shockAt - 0.2 && t < timeline.returnAt;
+    if (s !== document.body.classList.contains('shock')) { if (s) shockScale(); document.body.classList.toggle('shock', s); if (s && Math.abs(blur.currentTime - t) > 0.25) blur.currentTime = t; }
+  }
+  requestAnimationFrame(tick);
+}
+function playFilm(next, base, badge) {
+  if (film === next) return;
+  film = next; $('#badge').textContent = badge; $('#badge').hidden = !badge;
+  video.poster = base + next.poster; video.src = blur.src = base + next.video; shockScale();
+  const seek = Number(params.get('seek'));
+  if (seek > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = blur.currentTime = seek; }, {once: true});
+  video.play().catch(() => {}); blur.play().catch(() => {});
+}
+addEventListener('resize', shockScale);
+
+// ---------- demo draws ----------
+const machineKeys = () => Object.keys(pools.machines);
+const weighted = (list, w) => { let r = Math.random() * list.reduce((s, x) => s + w(x), 0); for (const x of list) { r -= w(x); if (r <= 0) return x; } return list[list.length - 1]; };
+const icon = (id) => SRC.gods + 'item-icons/' + id + '.png';
+function refineCost(n) { for (const [limit, cost] of pools.machines.refine.costTiers) if (limit === null || n < limit) return cost; return 20; }
+function drawOnce(key) {
+  const m = pools.machines[key];
+  if (key === 'refine') { const p = weighted(m.prizes, (x) => x.pct); return {id: p.id, name: p.n, qty: p.qty, tier: p.tier}; }
+  const tier = weighted(Object.keys(m.tiers), (t) => m.tiers[t]);
+  if ('ABC'.includes(tier)) { const p = weighted(pools.shared.filter((x) => x.tier === tier), (x) => x.w); return {id: p.id, name: p.n, qty: 1, tier, effect: p.e}; }
+  const list = m[tier].length ? m[tier] : m.E, p = list[Math.floor(Math.random() * list.length)];
+  return {id: p.id, name: p.n, qty: 1, tier: m[tier].length ? tier : 'E'};
+}
+function costFor(key, count) {
+  if (key !== 'refine') return pools.machines[key].cost * count;
+  let total = 0; for (let i = 0; i < count; i++) total += refineCost(state.refineWeek + i); return total;
+}
+function decoys(key, count) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const tease = Math.random() < 0.3, m = pools.machines[key];
+    if (key === 'refine') { const p = m.prizes[Math.floor(Math.random() * m.prizes.length)]; out.push({id: p.id, qty: p.qty, tier: p.tier}); continue; }
+    if (tease) { const p = pools.shared[Math.floor(Math.random() * pools.shared.length)]; out.push({id: p.id, qty: 1, tier: p.tier}); continue; }
+    const list = Math.random() < 0.25 && m.D.length ? m.D : m.E, t = list === m.D ? 'D' : 'E', p = list[Math.floor(Math.random() * list.length)];
+    out.push({id: p.id, qty: 1, tier: t});
+  }
+  return out;
+}
+
+// ---------- reveal: reel timing and endings reused from G8L-106 card-synthesis-reveal.mjs ----------
+const jitter = (v, a) => v + (Math.random() * 2 - 1) * a;
+const MIN_SPIN_MS = 2000, REEL_MS = 15000, MAX_LANES = 8, TEASE_FROM = 0.46;
+const RUN = [[0, 14], [0.12, 10], [0.28, 6.5], [0.46, 3]];
+const ENDINGS = [
+  () => [[0.62, jitter(1.2, 0.15)], [0.77, jitter(0.2, 0.05)], [0.88, jitter(-0.55, 0.12)], [0.95, -0.18], [1, 0]],
+  () => [[0.62, jitter(0.9, 0.1)], [0.76, jitter(-1.15, 0.1)], [0.87, -0.85], [0.95, -0.22], [1, 0]],
+  () => [[0.62, jitter(1.1, 0.1)], [0.74, 0.5], [0.84, 0.5], [0.92, jitter(-0.5, 0.1)], [0.97, -0.15], [1, 0]],
+  () => [[0.62, jitter(0.8, 0.1)], [0.74, -0.5], [0.84, -0.5], [0.93, -0.2], [1, 0]],
+  () => [[0.62, jitter(1.4, 0.15)], [0.77, 0.6], [0.89, 0.22], [0.96, 0.04], [1, 0]],
+];
+const landingProfile = () => [...RUN, ...ENDINGS[Math.floor(Math.random() * ENDINGS.length)]()];
+function itemNode(it, target = false) {
+  const n = el('div', 'gr-item' + (target ? ' gr-target' : '')); n.style.setProperty('--t', TIER_RGB[it.tier] || TIER_RGB.E);
+  const img = el('img'); img.alt = ''; img.src = icon(it.id); img.onerror = () => img.remove(); n.append(img);
+  if (it.tier && 'ABCD'.includes(it.tier)) n.append(el('span', 'tier', it.tier + '賞'));
+  if (it.qty > 1) n.append(el('span', 'q', '×' + it.qty));
+  return n;
+}
+class GachaReveal {
+  constructor({title, machine, results, onClose, blankCloses = true}) {
+    Object.assign(this, {machine, results, onClose, blankCloses, state: 'LANDING', landed: 0, animations: [], timers: []});
+    const lanes = Math.min(results.length, MAX_LANES);
+    this.stage = el('div', 'gr-stage'); this.stage.tabIndex = -1;
+    this.panel = el('div', 'gr-panel'); this.flash = el('div', 'gr-flash');
+    this.box = el('div', 'gr-lanes' + (lanes > 4 ? ' grid' : ''));
+    this.status = el('p', 'gr-status', '點擊畫面可跳過'); this.status.setAttribute('aria-live', 'polite');
+    this.panel.append(el('div', 'gr-title', title), this.box, this.status); this.stage.append(this.panel, this.flash);
+    this.stage.addEventListener('click', (e) => { if (!e.target.closest('button')) this.skip(); });
+    this.stage.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); this.skip(); } });
+    $('#stageHost').append(this.stage); this.stage.focus({preventScroll: true});
+    this.lanes = Array.from({length: lanes}, (_, i) => this.lane(i));
+    this.startedAt = Date.now();
+  }
+  lane(i) {
+    const lane = el('div', 'gr-lane'), strip = el('div', 'gr-strip'), marker = el('div', 'gr-marker');
+    const before = decoys(this.machine, 30), after = decoys(this.machine, 10), res = this.results[i];
+    strip.append(...before.map((x) => itemNode(x)), itemNode(res, true), ...after.map((x) => itemNode(x)));
+    lane.append(strip, marker); this.box.append(lane);
+    requestAnimationFrame(() => {
+      const target = strip.children[before.length], w = target.getBoundingClientRect().width || 76, step = w + 8, laneW = lane.getBoundingClientRect().width || 320;
+      const end = laneW / 2 - (before.length * step + w / 2), duration = Math.max(1000, REEL_MS - (lanes(this) - 1 - i) * 100);
+      const anim = strip.animate(landingProfile().map(([offset, left]) => ({offset, transform: 'translateX(' + (end + left * step) + 'px)', easing: offset < 0.46 ? 'linear' : 'ease-in-out'})), {duration, fill: 'forwards'});
+      this.animations.push(anim); anim.finished.then(() => this.hit(i), () => {});
+      this.timers.push(setTimeout(() => { if (!lane.classList.contains('gr-landed')) lane.classList.add('gr-teasing'); }, duration * TEASE_FROM));
+    });
+    return {lane};
+  }
+  hit(i) {
+    const {lane} = this.lanes[i];
+    if (this.state !== 'LANDING' || lane.classList.contains('gr-landed')) return;
+    lane.classList.remove('gr-teasing'); lane.classList.add('gr-landed');
+    if (++this.landed === this.lanes.length) { this.state = 'SETTLED'; this.status.textContent = ''; this.timers.push(setTimeout(() => this.show(0), 900)); }
+  }
+  skip() {
+    if (this.state === 'LANDING' && Date.now() - this.startedAt > MIN_SPIN_MS) for (const a of this.animations) a.finish();
+    else if (this.state === 'SHOW' && this.index < this.results.length - 1) this.show(this.index + 1);
+    else if (this.state === 'SHOW' && this.blankCloses) this.close();
+  }
+  show(index) {
+    if (this.state === 'CLOSED') return;
+    this.state = 'SHOW'; this.index = index; this.showBox?.remove();
+    const res = this.results[index], total = this.results.length, last = index === total - 1;
+    this.panel.classList.add('gr-panel-out');
+    const box = el('div', 'gr-show'), rgb = TIER_RGB[res.tier] || TIER_RGB.E; box.style.setProperty('--t', rgb); this.flash.style.setProperty('--t', rgb);
+    const stage = el('div', 'gr-show-stage');
+    for (let k = 0; k < (('AB'.includes(res.tier)) ? 26 : 14); k++) {
+      const jet = el('span', 'gr-jet'), a = (k / 7) * Math.PI + Math.random() * 0.5, d = 110 + Math.random() * 90;
+      jet.style.setProperty('--x', (Math.cos(a) * d).toFixed(0) + 'px'); jet.style.setProperty('--y', (Math.sin(a) * d * 0.8).toFixed(0) + 'px');
+      jet.style.setProperty('--s', (0.8 + Math.random() * 0.8).toFixed(2)); jet.style.animationDelay = (Math.random() * 400).toFixed(0) + 'ms'; stage.append(jet);
+    }
+    const card = el('div', 'gr-show-card'), img = el('img'); img.alt = ''; img.src = icon(res.id); img.onerror = () => img.remove(); card.append(img);
+    stage.append(el('div', 'gr-show-halo'), card);
+    if ('ABCD'.includes(res.tier)) stage.append(el('span', 'gr-show-tier', res.tier + '賞'));
+    box.append(stage, el('div', 'gr-show-name', res.name + (res.qty > 1 ? ' ×' + res.qty : '')));
+    if (res.effect) box.append(el('div', 'gr-show-effect', res.effect.replace(/（評分 \d+.*?）/, '')));
+    const foot = el('div', 'gr-show-foot', (total > 1 ? (index + 1) + ' / ' + total + '・' : '') + (last ? '點擊空白處關閉' : '點擊畫面看下一張')); box.append(foot);
+    if (last) {
+      if (total > 1) { const sum = el('div', 'gr-summary'); for (const r of this.results) sum.append(itemNode(r)); box.append(sum); }
+      const ok = el('button', 'gr-show-ok', '確定'); ok.type = 'button'; ok.onclick = () => this.close(); box.append(ok); setTimeout(() => ok.focus({preventScroll: true}), 0);
+    } else if (total > 2) { const jump = el('button', 'gr-show-skip', '略過剩下 ' + (total - index - 1) + ' 個'); jump.type = 'button'; jump.onclick = () => this.show(total - 1); box.append(jump); }
+    this.flash.classList.remove('gr-flash-on'); void this.flash.offsetWidth; this.flash.classList.add('gr-flash-on');
+    this.showBox = box; this.stage.append(box);
+  }
+  close() { this.state = 'CLOSED'; for (const t of this.timers) clearTimeout(t); for (const a of this.animations) a.cancel(); this.stage.remove(); this.onClose?.(); }
+}
+const lanes = (r) => r.lanes?.length || 1;
+
+// ---------- pages ----------
+function wallet() { $('#wallet').replaceChildren(Object.assign(el('img'), {src: COIN, alt: ''}), el('span', '', LIVE ? '—' : state.coins.toLocaleString())); }
+function renderPages() {
+  document.querySelectorAll('#pages button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.page === page)));
+  wallet(); page === 'exchange' ? renderExchange() : renderGacha();
+}
+function renderGacha() {
+  const keys = machineKeys(), key = keys[machineIndex], m = pools.machines[key], god = gods.machines[machineIndex];
+  playFilm(god, SRC.gods, god.name);
+  const root = $('#page'); root.replaceChildren();
+  const tabs = el('div', 'tabs');
+  keys.forEach((k, i) => { const b = el('button', '', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
+  const box = el('div', 'machine'), h = el('h2', '', m.label);
+  {
+    const info = el('button', 'info', '!'); info.type = 'button'; info.setAttribute('aria-label', '機率說明'); info.setAttribute('aria-expanded', String(showNotice));
+    info.onclick = () => { showNotice = !showNotice; renderGacha(); }; h.append(info);
+  }
+  box.append(h);
+  if (showNotice && key === 'refine') {
+    const n = el('div', 'notice'); n.append(el('b', '', '內容物與機率'));
+    const list = el('ul', 'prize-list');
+    for (const p of m.prizes) { const li = el('li'); const img = el('img'); img.alt = ''; img.src = icon(p.id); img.onerror = () => img.remove(); li.append(img, el('span', '', p.n + (p.qty > 1 ? ' ×' + p.qty : '')), el('b', '', p.pct + '%')); list.append(li); }
+    n.append(list); n.onclick = () => { showNotice = false; renderGacha(); }; box.append(n);
+  }
+  if (showNotice && key !== 'refine') {
+    const n = el('div', 'notice'); n.append(el('b', '', '有能力加成的飾品為共用獎池'));
+    const odds = el('div', 'odds'); for (const [t, p] of Object.entries(m.tiers)) { const s = el('span', '', t + '賞 ' + p + '%'); s.style.setProperty('--t', TIER_RGB[t]); odds.append(s); }
+    n.append(odds); n.onclick = () => { showNotice = false; renderGacha(); }; box.append(n);
+  }
+  box.append(el('p', 'sub', key === 'refine' ? '精鍊素材與鐵匠的祝福。' : m.label + '時裝。'));
+  const cost = el('div', 'cost'), coin = Object.assign(el('img', 'coin'), {src: COIN, alt: ''});
+  const unit = key === 'refine' ? refineCost(state.refineWeek) : m.cost;
+  cost.append('每次', coin, el('b', '', String(unit)));
+  box.append(cost);
+  if (key === 'refine') box.append(el('div', 'week', '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個'));
+  box.append(el('div', 'spacer'));
+  const pulls = el('div', 'pulls'), hint = el('div', 'hint');
+  for (const n of [1, 10]) {
+    const c = costFor(key, n), b = el('button', 'pull'); b.type = 'button'; b.disabled = LIVE || busy || state.coins < c;
+    const small = el('small'); small.append(Object.assign(el('img'), {src: COIN, alt: ''}), String(c));
+    b.append('抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
+    if (LIVE) hint.textContent = closedReason();
+    else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
+  }
+  box.append(pulls, hint); root.append(tabs, box);
+}
+function pull(key, n) {
+  const c = costFor(key, n); if (LIVE || busy || state.coins < c) return;
+  busy = true; state.coins -= c; if (key === 'refine') state.refineWeek += n; save(); renderGacha(); wallet();
+  const results = Array.from({length: n}, () => drawOnce(key));
+  new GachaReveal({title: pools.machines[key].label + (n > 1 ? '　×' + n : ''), machine: key, results, onClose: () => { busy = false; renderGacha(); }});
+}
+function renderExchange() {
+  playFilm(exchange.scene, SRC.exchange, exchange.scene.name);
+  const root = $('#page'); root.replaceChildren();
+  const rates = el('div', 'ex-rates'); for (const [p, v] of Object.entries(pools.exchange.rates)) rates.append(el('span', '', p + ' 卡 1 張 = ' + v + ' 個'));
+  const grid = el('div', 'cards');
+  for (const c of CARDS) {
+    const own = state.cards[c.key] || 0; if (!own) continue;
+    const row = el('div', 'cardrow'); row.setAttribute('role', 'button'); row.tabIndex = 0; row.setAttribute('aria-pressed', String((sel[c.key] || 0) > 0));
+    const img = el('img'); img.alt = ''; img.src = SRC.items + c.key + '.png'; img.onerror = () => img.remove();
+    row.append(el('span', 'own', '×' + own), img, el('div', '', c.name), Object.assign(el('span', 'pool', c.pool), {}));
+    row.querySelector('.pool').dataset.pool = c.pool;
+    const step = el('div', 'stepper'), minus = el('button', '', '−'), plus = el('button', '', '+'), val = el('b', '', String(sel[c.key] || 0));
+    minus.type = plus.type = 'button';
+    minus.onclick = (e) => { e.stopPropagation(); sel[c.key] = Math.max(0, (sel[c.key] || 0) - 1); renderExchange(); };
+    plus.onclick = (e) => { e.stopPropagation(); sel[c.key] = Math.min(own, (sel[c.key] || 0) + 1); renderExchange(); };
+    step.append(minus, val, plus); row.append(step);
+    row.onclick = () => { sel[c.key] = (sel[c.key] || 0) > 0 ? 0 : own; renderExchange(); };
+    row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); } };
+    grid.append(row);
+  }
+  const total = CARDS.reduce((s, c) => s + (sel[c.key] || 0) * pools.exchange.rates[c.pool], 0), count = Object.values(sel).reduce((a, b) => a + b, 0);
+  const sum = el('div', 'ex-sum'), got = el('b'); got.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}), '+' + total);
+  sum.append(el('span', '', '已選 ' + count + ' 張'), got);
+  const ok = el('button', 'pull'); ok.type = 'button'; ok.disabled = LIVE || busy || !count; ok.append('兌換', Object.assign(el('small'), {textContent: '換出後無法換回卡片'}));
+  ok.onclick = () => {
+    if (LIVE || !count || busy) return; busy = true;
+    for (const c of CARDS) { state.cards[c.key] -= sel[c.key] || 0; sel[c.key] = 0; }
+    state.coins += total; save(); wallet();
+    new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
+  };
+  if (LIVE) { root.append(rates, el('p', 'hint', closedReason()), el('div', 'spacer'), sum, ok); return; }
+  root.append(rates, grid, el('div', 'spacer'), sum, ok);
+}
+document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => { if (busy) return; page = b.dataset.page; renderPages(); }));
+
+Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json', LIVE ? '/api/gacha' : null].map((u) => u ? fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then((r) => r.ok ? r.json() : Promise.reject(Error('GACHA_UNAVAILABLE'))) : null)).then(([p, g, x, entry]) => {
+  liveEntry = entry;
+  pools = p; gods = g; exchange = x; timeline = g.timeline;
+  machineIndex = Math.max(0, Math.min(6, (Number(params.get('machine')) || 1) - 1));
+  renderPages(); tick();
+}).catch(() => { $('#page').replaceChildren(el('p', 'hint', '轉蛋暫時無法開啟，請稍後再試。')); });
+
+// ---------- World Tree music + shared speaker (behaviour of dashboard service-audio.mjs audioControl) ----------
+// First tap opens the volume bar; with the bar open, tapping the speaker toggles mute; tapping elsewhere closes it.
+const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9.2a4 4 0 0 1 0 5.6M18.6 6.6a7.6 7.6 0 0 1 0 10.8" fill="none"/></svg>';
+const SPEAKER_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none"/></svg>';
+const AUDIO_KEY = 'ghost-island.audio-prefs.preview';
+const audio = (() => { try { return {volume: 60, muted: false, ...JSON.parse(localStorage.getItem(AUDIO_KEY) || '{}')}; } catch { return {volume: 60, muted: false}; } })();
+const bgm = new Audio(); bgm.preload = 'auto'; let track = 0; const TRACK_COUNT = LIVE ? WORLD_TREE_BGM.length : 5;
+function applyVolume() {
+  bgm.muted = audio.muted; bgm.volume = Math.max(0, Math.min(1, audio.volume / 100 * 0.6));
+  const off = audio.muted || audio.volume === 0, btn = $('#audioBtn');
+  btn.innerHTML = off ? SPEAKER_OFF : SPEAKER_ON; btn.dataset.audioState = off ? 'off' : 'on';
+  btn.setAttribute('aria-label', off ? '音量：靜音' : '音量 ' + audio.volume + '%');
+  $('#volume').value = audio.volume; $('#volume').style.setProperty('--fill', audio.volume + '%');
+  $('#volumeText').textContent = audio.muted ? '靜音' : audio.volume + '%';
+  $('#audio').classList.toggle('service-audio-muted', audio.muted);
+  localStorage.setItem(AUDIO_KEY, JSON.stringify(audio));
+}
+function playTrack(i) { track = i % TRACK_COUNT; bgm.src = SRC.bgm(track); applyVolume(); bgm.play().catch(() => {}); }
+bgm.addEventListener('ended', () => playTrack(track + 1));
+document.addEventListener('pointerdown', () => { if (!bgm.src) playTrack(0); else if (bgm.paused && !$('#win').hidden) bgm.play().catch(() => {}); });
+playTrack(0);
+const setOpen = (open) => { $('#audioBar').hidden = !open; $('#audio').classList.toggle('service-audio-open', open); };
+$('#audioBtn').onclick = (e) => { e.stopPropagation(); if ($('#audioBar').hidden) setOpen(true); else { audio.muted = !audio.muted; applyVolume(); } };
+$('#volume').oninput = (e) => { audio.volume = Number(e.target.value); if (audio.volume > 0) audio.muted = false; applyVolume(); };
+document.addEventListener('pointerdown', (e) => { if (!$('#audioBar').hidden && !$('#audio').contains(e.target)) setOpen(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+applyVolume();
+// ---------- minimize / close (World Tree service window titlebar behaviour) ----------
+$('#minBtn').onclick = () => { if (busy) return; const w = $('#win'), m = !w.classList.contains('minimized'); w.classList.toggle('minimized', m); $('#minBtn').setAttribute('aria-label', m ? '還原' : '最小化'); shockScale(); };
+// Preview only: in the Dashboard this returns to the World Tree page.
+$('#closeBtn').onclick = () => { if (busy) return; if (LIVE) { bgm.pause(); location.assign('/?tab=quests'); return; } $('#win').hidden = true; $('#audio').hidden = true; $('#badge').hidden = true; bgm.pause(); video.pause(); blur.pause(); document.querySelector('.bg').hidden = true; };
