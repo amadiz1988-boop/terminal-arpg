@@ -751,6 +751,15 @@
           }
         ]
       }
+    },
+    "HUNT_SETTINGS_V3_ONLY_20261009": {
+      "status": "ACTIVE",
+      "release_id": "HUNT_SETTINGS_V3_ONLY_20261009",
+      "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "manifest_digest": "A095858008E45BAB62FEE1138EC18689371F3CA7E9851AF3D0987F779DFBF3A8",
+      "product_version": "HUNT_SETTINGS_V3_ONLY_20261009",
+      "executor_fingerprint": "8C33D21169D25DCD3263172F2ED5FC59FC371E9305A40B899F94333F23F53690",
+      "executor_sha": "a905703804604a39e791e0dcc5bbc2ae5d1b464a"
     }
   },
   "workline": "G8L-96",
