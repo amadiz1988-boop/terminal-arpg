@@ -212,3 +212,20 @@ SAVED_VIEWS = FILTER_CONVENTION_DOCUMENTED；BACKGROUND_SYNC = NOT_IMPLEMENTED�
 保留有價值的 pending work，避免另派重做。歷史資料與今日 Production 狀態各自標時間。
 GitHub linking 只提供已報告 exact SHA 的來源指標；本輪不重做 release provenance acceptance。
 本次 final receipt、測試 readback 結果與 Git checkpoint 由 G8L-5 append-only comment 保存。
+
+## 10. Linear 作為中控任務管理入口（2026-10-08 最新人類要求）
+
+來源：使用者要求所有任務進入管理介面，任務管理仰賴 Linear，發現漏列立即補列，部署新功能須保留已接受成果。本節覆蓋相衝突的歷史管理方式，未衝突產品需求與正式權責保留。
+
+範圍卡：正確等級；補列與拆分既有工作、固化三份既有規則及中央決策。驗收為可由 Linear 查得完整目標、owner、階段、阻擋、下一步、依賴與證據；部署保留規則明確。最小解使用既有 project、issue、關聯與 event，約60行規則；不新增任務系統、排程、代理或 runtime 檢查器。
+
+1. **任務管理以 Linear 為入口。** PC 開始、恢復、派工及巡檢先讀 P-G8L-1 的活動、待中控、受阻與待部署卡，再按新差異核 canonical 證據。對話與中央文件保存決策及證據，不代替任務清單。Linear 不會自行觀測 worker 或 runtime，卡片須標最後確認時間與來源。
+2. **發現漏列立即補列。** 每個可獨立交付的產品目標、必要跨 owner 修復、已授延後需求與未完成產品驗收均須有卡。先以 workline／需求／來源 SHA 去重；同 owner 的不同目標分卡或子卡，不能把工具修復藏在另一產品卡。缺少資料先列 UNKNOWN 與補齊責任者；建卡不授權施工、不轉移 ownership。
+3. **卡片維持一份目前狀態。** 置頂 current 區記完整目標、驗收終點、原 owner／CURRENT_BATON_OWNER、實際階段、最後已接受成果、BLOCKER、NEXT_ACTION／NEXT_OWNER、必要依賴卡及證據連結。後續更新此區；歷史另標日期並保存。9/29等舊段落不覆蓋最新直接人類指示。缺乏實際執行證據不標正施工。
+4. **可部署、已部署、已完成分列。** 卡上區分 source checkpoint、候選 release、最新實際已接受 deployment tuple／receipt，以及適用 Browser／產品驗收。SOURCE_READY、工具 endpoint 或技術結案不關閉產品父卡；Done 依既有 durable PC ACCEPT 與適用驗收定義投影。
+5. **依賴須能解除。** 阻擋指向具體卡、共享資源或正式審核及其所需輸入；中控負責的待採用事項同輪處置。依賴成立後讓原 owner 接完整已授链，不只補下一小步。獨立已授步驟繼續；正常進度不反覆訊息催件。純歷史排序不成為發布前置。
+6. **保留成果後再部署差異。** 每批列本次 delta、最新接受基線、須保留能力及必要相依；沿 deployment-scope-stop-rules.md 執行。其他批次先落地時重新綁定最小必要差異，禁止直接套舊整包覆蓋新功能。必要回復仍依真實 preimage 與既有契約，不讓回復抹除其他已接受成果。
+7. **重要轉移必須讀回。** 派工／正式採用／阻擋解除／部署／驗收／結案更新同卡 current 區與 event，並讀回確認。一般進度不逐則寫入。連線失敗記 LINEAR_SYNC=DEFERRED 與待同步項，既有已授工作繼續；恢復後補同卡，不另建第二 scheduler。
+8. **管理權與執行權分明。** Linear 是任務管理與查詢入口；Git、canonical 決策、Baton／lease、來源與部署收據仍裁定實際授權與完成。資料衝突由新證據修正卡片，不能因卡片顯示 Ready／Done 略過來源、drift、容量、資料保存、回復與玩家驗收。
+
+落實狀態：POLICY_ACTIVE；既有單一15分鐘巡檢按此入口執行。沒有背景同步或自動防退版 runtime gate 的新增宣稱。舊卡未知事項保持 UNKNOWN，不能以本次整理冒稱全專案產品驗收完成。

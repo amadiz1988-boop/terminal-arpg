@@ -86,6 +86,12 @@ PARENT_OWNS_BOUNDED_CHILD = YES
 
 ### LINEAR_TRACKING_PLANE_V1
 
+#### Linear 優先管理與保留已部署成果（2026-10-08）
+
+中控任務管理固定以 Linear P-G8L-1 為入口，先查活動／待中控／受阻／待部署卡，再核新差異的 canonical 證據。發現可獨立交付的工作漏列，立即去重補卡；同窗不同產品或必要工具子工作分開列管。卡片維持唯一 current 區，寫完整目標、驗收、owner、階段、阻擋、下一步、依賴、最新接受基線與候選差異。重要轉移更新 event 並讀回；對話記憶不代替任務清單。
+
+後續部署以最新實際已接受基線承接最小差異，保留已部署功能與資料；舊候選須先核 superset 並重綁受影響內容，不能整包帶回舊版。依因果拆開獨立產品批次與驗收。完整操作依 `docs/project-control/linear-project-control-integration.md` 第10節及 `docs/project-control/deployment-scope-stop-rules.md` 最新條文。Linear 管理任務；Git／canonical／Baton／部署收據保持各自正式權威。規則固化不代表 runtime 已自動強制。
+
 實際專案、control header、事件更新與查詢方式見
 [Linear Project Control Integration V1](docs/project-control/linear-project-control-integration.md)。
 Codex「鬼島 work 實作」對應 `g8land / P-G8L-1`；重要狀態轉移更新同卡與新 event comment。
