@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND } from './krm-release-identity.mjs';
+import { KRM,krmNativeConfigPaths,krmDigest,krmAdditiveSqlRetention,KRM_RETIRABLE_LOGIN_BACKGROUND,restoreKrmSealBinding } from './krm-release-identity.mjs';
 import { STATE,stagesFor,phaseRows,at,read,hash,check,sameHash,equal,reference,verifyReference,assertFiles,verifyAdoption,
   verifySealedPayload,verifyHistoryReference,predecessorLease,predecessorOriginalLease,verifiedPredecessorNextFence,
   webOverlayReferences,verifyWebOverlayChain,assertCompositeState,WEB_OVERLAY_KEYS,adoptedConfigMatches,configPreimages,g108HubAmendment,
@@ -20,6 +20,51 @@ export const CURRENT_BASELINE_CLOSURE='CURRENT_BASELINE_V1';
 export function effectivePredecessorInventoryHash(files) {
   return dataHash(files.map(({path,sha256,source_class})=>({path,sha256,source_class}))
     .sort((a,b)=>a.path.localeCompare(b.path)));
+}
+// Same proof is consumed before sealing and from immutable sealed references.
+// Product identity stays FINALIZED; the journal identifies the applied payload.
+export function verifyAppliedForwardPredecessor({release,spec,bundle,journal,lease,pending,state,load}) {
+  const {product:p,transaction:t}=release.predecessor,tx='.local/ro-stack/krm-transactions/'+t.transaction_id;
+  check(t.status==='APPLIED' && spec?.terminal==='APPLIED' && spec.transaction_id===t.transaction_id &&
+    spec.owner_task_id===release.owner_task_id && spec.lease_id===lease?.lease_id &&
+    spec.journal_revision===t.revision && sameHash(spec.journal_sha256,t.receipt_sha256) &&
+    !(spec.web_overlays||[]).length,'KRM_APPLIED_FORWARD_SPEC');
+  check(journal.status==='APPLIED' && journal.transaction_id===t.transaction_id && journal.revision===t.revision &&
+    sameHash(journal.bundle_sha256,spec.bundle_sha256) && journal.owner_task_id===release.owner_task_id &&
+    equal(journal.lease,lease) && lease.status==='ACTIVE' && lease.transaction_id===t.transaction_id &&
+    lease.owner_task_id===release.owner_task_id && lease.fencing_generation===t.fence &&
+    sameHash(lease.bundle_sha256,spec.bundle_sha256) && bundle.owner_task_id===release.owner_task_id &&
+    equal(bundle.release,spec.release),'KRM_APPLIED_FORWARD_JOURNAL');
+  check(pending.transaction_id===t.transaction_id && pending.owner_task_id===lease.owner_task_id &&
+    pending.lease_id===lease.lease_id && pending.fencing_generation===t.fence &&
+    sameHash(pending.bundle_sha256,spec.bundle_sha256) && equal(pending.release,bundle.release) &&
+    state.production_drift==='OPEN' && state.deployment_lease==='ACTIVE' && state.drift_reason==='KRM_SUCCESSOR_PENDING' &&
+    state.pending_krm_transaction===t.transaction_id && state.fencing_generation===t.fence &&
+    state.current_deploy_id===p.deploy_id && sameHash(state.last_deploy_receipt_sha256,p.receipt_sha256) &&
+    state.current_native_git_sha===p.native_sha && state.current_asset_git_sha===p.asset_sha,
+    'KRM_APPLIED_FORWARD_STATE');
+  check(bundle.producer_binding?.release?.path==='producer-release.json','KRM_APPLIED_FORWARD_BINDING_REQUIRED');
+  const prior=validateReleaseData(load({...bundle.producer_binding.release,path:tx+'/bundle/producer-release.json'}));
+  check(prior.release_id===t.transaction_id && prior.owner_task_id===release.owner_task_id &&
+    equal(prior.predecessor.product,p) && equal(bundle.release,{web_sha:prior.sources.web.sha,
+      native_sha:prior.sources.native.sha,asset_sha:prior.sources.assets.sha}), 'KRM_APPLIED_FORWARD_PRODUCT');
+  const finalPath='.local/ro-stack/krm-transactions/'+p.deploy_id+'/final-receipt.json';
+  check(state.last_deploy_receipt===finalPath,'KRM_APPLIED_FORWARD_PRODUCT_RECEIPT');
+  const final=load({path:finalPath,sha256:p.receipt_sha256});
+  check(final.result==='PROMOTED' && final.transaction_id===p.deploy_id && (final.fencing_generation??0)===p.fence,
+    'KRM_APPLIED_FORWARD_PRODUCT_RECEIPT');
+  if(prior.database.old_code_compatible===false)check(release.database.old_code_compatible===false &&
+    equal(release.database.post_start_recovery,prior.database.post_start_recovery), 'KRM_APPLIED_FORWARD_DATA_POLICY');
+  for(const s of stagesFor(bundle)){
+    const ref=journal.stages?.[s];
+    check(ref?.path===tx+'/stages/'+s+'.json','KRM_APPLIED_FORWARD_STAGE_REQUIRED:'+s);
+    const r=load(ref);
+    check(r.result==='COMPLETE' && r.stage===s && r.transaction_id===t.transaction_id &&
+      r.owner_task_id===lease.owner_task_id && r.lease_id===lease.lease_id && r.fencing_generation===t.fence &&
+      sameHash(r.bundle_sha256,spec.bundle_sha256) && sameHash(r.config_identity_sha256,bundle.config_identity_sha256),
+      'KRM_APPLIED_FORWARD_STAGE_CHANGED:'+s);
+  }
+  return {product_inventory_sha256:p.inventory_sha256,product_receipt:{path:finalPath,sha256:p.receipt_sha256}};
 }
 export function krmRetirementRows(manifest,previous) {
   const removed=manifest.removed_files||[],next=new Set(manifest.files.map(r=>r.path.toLowerCase()));
@@ -114,6 +159,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
   // file still passes its own path and byte-hash gate before this reuse.
   const historyOptions=currentOnly?{jsonCache:new Map()}:undefined;
   const tx='.local/ro-stack/krm-transactions/'+transactionId,base=at(root,tx+'/bundle'),history=[],values=new Map(),currentValues=new Set();
+  const appliedContract=b.producer_binding?restoreKrmSealBinding(b,base,verifyReference).contract:contract;
   const owner=verifiedPredecessorOwner({transaction_id:transactionId,bundle_sha256:bundleHash},root,b);
   const context=!bounded && b.schema_version===BUNDLE_V2?verifyPredecessorObjects(b,base):null;
   const remember=(ref,value,current=false)=>{history.push(ref);if(value)values.set(ref.path,value);if(current)currentValues.add(ref.path);};
@@ -174,7 +220,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
       'KRM_PREDECESSOR_STAGE_INVALID:'+s);
     if(b.predecessor)check(r.fencing_generation===lease.fencing_generation &&
       sameHash(r.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_STAGE_FENCE_INVALID');
-    if(!bounded && r.actual.reused_from)verifyAdoption(b,base,s,r.actual);
+    if(!bounded && r.actual.reused_from)verifyAdoption(b,base,s,r.actual,appliedContract);
     if(s.startsWith('sql-')) {
       const i=Number(s.slice(4)),sql=b.sql[i];
       check(sql.path===contract.sql[i]?.path && (testMode || sameHash(sql.sha256,contract.sql[i].git_blob_sha256)),
@@ -186,7 +232,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
         equal(r.actual.files,b.config.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))),
         'KRM_PREDECESSOR_CONFIG_INVALID');
     } else if((s==='assets'||s==='web') && !r.actual.reused_from) {
-      if(!bounded && s==='assets' && b.asset_delta)verifyAdoption(b,base,s,r.actual.adoption);
+      if(!bounded && s==='assets' && b.asset_delta)verifyAdoption(b,base,s,r.actual.adoption,appliedContract);
       const payload=verifyReference(root,r.actual.receipt);remember(r.actual.receipt,payload,true);
       if(bounded && payload.job_independence){
         const ownership=verifyReference(root,payload.job_independence);remember(payload.job_independence,ownership,true);
@@ -229,7 +275,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     check(equal(complete.intent,j.handoff) && equal(intent.next.lease,lease) &&
       equal(intent.original.lease,predecessorOriginalLease(b.predecessor,base)) &&
       complete.transaction_id===transactionId && complete.lease_id===lease.lease_id && sameHash(complete.bundle_sha256,bundleHash) &&
-      complete.fencing_generation===lease.fencing_generation && lease.fencing_generation===verifiedPredecessorNextFence(b,base,priorLease,contract,{root,closureOptions:{testMode}}) &&
+      complete.fencing_generation===lease.fencing_generation && lease.fencing_generation===verifiedPredecessorNextFence(b,base,priorLease,appliedContract,{root,closureOptions:{testMode}}) &&
       sameHash(complete.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_HANDOFF_INVALID');
   }
   const failures=at(root,tx+'/failures');
@@ -289,7 +335,7 @@ export function verifyPredecessorRollback(root,rollback,bundle) {
     check(r.backup_path&&sameHash(hash(at(root,r.backup_path)),r.sha256),'KRM_PREDECESSOR_ROLLBACK_CHANGED');
   return true;
 }
-export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
+export function inspectRolloverPredecessor(root,manifest,contract=KRM,releaseData) {
   const KRM={...contract,owner:historicalKrm.owner};
   const spec=KRM.rollover?.predecessor;
   check(spec && /^[A-Za-z0-9_-]+$/.test(spec.transaction_id),'KRM_ROLLOVER_AUTHORITY_REQUIRED');
@@ -351,6 +397,10 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     sameHash(pending.bundle_sha256,spec.bundle_sha256) && equal(pending.release,b.release) &&
     state.production_drift==='OPEN' && state.pending_krm_transaction===spec.transaction_id &&
     state.drift_reason==='KRM_SUCCESSOR_PENDING','KRM_PREDECESSOR_FENCE_CHANGED');
+  const forward=contract.binding?.predecessor?.transaction?.status==='APPLIED';
+  if(forward)check(releaseData && equal(releaseData.predecessor,contract.binding.predecessor),'KRM_APPLIED_FORWARD_RELEASE_REQUIRED');
+  const applied=forward?verifyAppliedForwardPredecessor({release:releaseData,spec,bundle:b,journal:j,lease,pending,state,
+    load:r=>verifyReference(root,r)}):null;
   const admission=verifyReference(base,b.preflight);
   check(admission.eligible===true && sameHash(admission.admission_manifest_sha256,b.manifest.sha256),
     'KRM_PREDECESSOR_ADMISSION_INVALID');
@@ -370,6 +420,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
   const bounded=evidenceClosure===ACCEPTED_BASELINE_CLOSURE;
   history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id,
     {objectFormat:true,evidenceClosure,contract}));
+  if(applied && !history.some(r=>r.path===applied.product_receipt.path && sameHash(r.sha256,applied.product_receipt.sha256)))
+    history.push(applied.product_receipt);
   if(terminal) {
     const acceptance=at(root,tx+'/acceptance.json');
     if(fs.existsSync(acceptance))history.push(reference(root,acceptance));
@@ -407,6 +459,7 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
     effective_web:{files:productionFiles,config:hub?.config||b.config,release:{...effectiveRelease,
       web_sha:chain?.last.live_canonical_sha||chain?.last.web_sha||effectiveRelease.web_sha},chain,receipt_supported:webReceiptSupported},
     effective_inventory_sha256:effectivePredecessorInventoryHash(productionFiles),
+    ...(applied?{product_inventory_sha256:applied.product_inventory_sha256}:{}),
     ...(hub?{config_amendment:hub.reference,effective_config:hub.config,effective_config_identity:hub.identity}: {})};
 }
 

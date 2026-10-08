@@ -169,15 +169,22 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
   const huntFailedControl=control.status==='FAILED_CLOSED' && contract.rollover.native_mode==='APPLY' &&
     cfg?.mode==='APPLY' && cfg.value===true && canonical(cfg.changed_keys)===canonical(['WebHuntSafetyEnabled']) &&
     control.transaction_id!==product.deploy_id && control.fence>product.fence;
-  ensure(p?.terminal==='FINALIZED' && p.transaction_id && /^[a-f0-9]{64}$/i.test(p.bundle_sha256||'') &&
+  const appliedControl=control.status==='APPLIED' && p?.terminal==='APPLIED' &&
+    contract.rollover.native_mode==='APPLY' && cfg?.mode==='ADOPT' && overlays.length===0 &&
+    contract.rollover.evidence_closure==='CURRENT_BASELINE_V1' &&
+    p.owner_task_id===owner && typeof p.lease_id==='string' && p.lease_id.length>0 &&
+    p.transaction_id===control.transaction_id && p.journal_revision===control.revision &&
+    p.journal_sha256?.toUpperCase()===control.receipt_sha256.toUpperCase() &&
+    control.transaction_id!==product.deploy_id && control.fence>product.fence;
+  ensure((appliedControl || p?.terminal==='FINALIZED') && p.transaction_id && /^[a-f0-9]{64}$/i.test(p.bundle_sha256||'') &&
     /^[a-f0-9]{64}$/i.test(p.journal_sha256||'') && Number.isSafeInteger(p.journal_revision) &&
-    (huntFailedControl || release.predecessor.transaction.status==='FINALIZED' &&
+    (appliedControl || (huntFailedControl || release.predecessor.transaction.status==='FINALIZED' &&
     release.predecessor.transaction.transaction_id===release.predecessor.product.deploy_id &&
     release.predecessor.transaction.receipt_sha256===release.predecessor.product.receipt_sha256) &&
     (last?.transaction_id||p.transaction_id)===release.predecessor.product.deploy_id &&
-    (last?.final_receipt_sha256||p.final_receipt_sha256).toUpperCase()===release.predecessor.product.receipt_sha256.toUpperCase(),'PREDECESSOR');
+    (last?.final_receipt_sha256||p.final_receipt_sha256)?.toUpperCase()===release.predecessor.product.receipt_sha256.toUpperCase()),'PREDECESSOR');
   // Historical receipt readers retain their existing owner and SQL contract.
-  ensure(!p.owner_task_id || p.owner_task_id===KRM.owner,'HISTORICAL_OWNER');
+  ensure(appliedControl || !p.owner_task_id || p.owner_task_id===KRM.owner,'HISTORICAL_OWNER');
   const historicalSql=canonical(contract.sql)===canonical(KRM.sql);
   const serviceSql=KRM.sql.length===4 && contract.sql?.length===5 &&
     canonical(contract.sql.slice(0,4))===canonical(KRM.sql) && krmServiceHistoryIndex(contract);

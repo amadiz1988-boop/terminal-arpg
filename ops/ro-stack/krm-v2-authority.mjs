@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {sealReleaseData,validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
 import {validateRebootAuthorization} from './krm-post-reboot-reconciliation.mjs';
 import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor16-recovery.mjs';
-import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
+import {effectivePredecessorInventoryHash,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
 
 export const G108_SERVICE_ROLLBACK=Object.freeze({
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
@@ -704,6 +704,28 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
   requireFact(same([...d.cutover.mutation_scope].sort(),scope),'BUNDLE_MUTATION_SCOPE');
   requireFact(dataHash(b.rollback)===d.cutover.rollback.preimages_sha256,'BUNDLE_ROLLBACK_IDENTITY');
 
+  if(d.predecessor.transaction.status==='APPLIED'){
+    const p=b.predecessor;
+    requireFact(binding && typeof bundleRoot==='string' && p && !p.terminal && !p.aborted_lineage &&
+      !(p.web_overlays||[]).length && p.transaction_id===d.predecessor.transaction.transaction_id &&
+      sameHash(p.journal.sha256,d.predecessor.transaction.receipt_sha256) && !d.cutover.web_overlay_chain.length,
+      'APPLIED_PREDECESSOR_REQUIRED');
+    const load=r=>predecessorEvidence(b,bundleRoot,r).value;
+    const old=load({path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});
+    verifyAppliedForwardPredecessor({release:d,spec:binding.contract.rollover.predecessor,bundle:old,
+      journal:verifyReference(bundleRoot,p.journal),lease:verifyReference(bundleRoot,p.lease),
+      pending:verifyReference(bundleRoot,p.pending),state:verifyReference(bundleRoot,p.state),load});
+    requireFact(same(b.sql,old.sql) && b.sql_adoption_count===b.sql.length && !b.asset_delta &&
+      b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').every(r=>
+        old.files.some(x=>x.path===r.path&&x.source_class===r.source_class&&sameHash(x.sha256,r.sha256))),
+      'APPLIED_RETAINED_STAGES');
+    requireFact(b.native.every(r=>old.native.some(x=>x.path===r.path&&sameHash(x.sha256,r.preimage_sha256))) &&
+      old.native.every(r=>b.native.some(x=>x.path===r.path)) &&
+      b.files.every(r=>old.files.some(x=>x.path===r.path&&sameHash(x.sha256,r.preimage_sha256))) &&
+      old.files.every(r=>b.files.some(x=>x.path===r.path)) && b.config_mode==='ADOPT' && same(b.config,old.config),
+      'APPLIED_CURRENT_PREIMAGES');
+    return releaseReceiptIdentity(d);
+  }
   requireFact(b.predecessor?.transaction_id===d.predecessor.product.deploy_id||
     b.predecessor?.web_overlays?.at(-1)?.transaction_id===d.predecessor.product.deploy_id,'PROTECTED_PREDECESSOR');
   requireFact(same(b.predecessor?.web_overlays?.map(o=>({transaction_id:o.transaction_id,final_receipt_sha256:o.final_receipt.sha256}))||[],

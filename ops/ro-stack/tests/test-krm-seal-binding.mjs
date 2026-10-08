@@ -451,7 +451,7 @@ for(const [p,c] of [['public/ro/client/ui/a.mp3','PRIVATE_PACKAGE_REQUIRED'],['p
 
 // Current semantic cases use the true sealed reader and V2 authority/engine entry.
 // All protected producer readers and Native/SQL transports remain explicit temp fixtures.
-async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=false,evidenceClosure=null,g108Recovery=false,huntConfig=false}={}){
+async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=false,evidenceClosure=null,g108Recovery=false,huntConfig=false,forward=false}={}){
   const {executeKrm}=await import('../krm-release-executor.mjs');
   const {inspectAppliedRolloverHistory,inspectRolloverAssetDelta}=await import('../krm-rollover-admission.mjs');
   const {fixedExecutorIdentity}=await import('../krm-release-data.mjs');
@@ -473,7 +473,7 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
   }
   try{await executeKrm({...f.opts,action:'apply'});await executeKrm({...f.opts,action:'finalize',...f.acceptance()});}finally{KRM.assets=savedAssets;}
   const oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId),oldBundle=read(at(oldTx,'bundle/bundle.json')),oldJournal=read(at(oldTx,'journal.json')),state=read(at(f.root,STATE));
-  if(huntConfig){state.last_deploy_receipt_sha256=hash(at(f.root,state.last_deploy_receipt));write(f.root,STATE,state);}
+  if(huntConfig||forward){state.last_deploy_receipt_sha256=hash(at(f.root,state.last_deploy_receipt));write(f.root,STATE,state);}
   const candidate=path.join(f.base,'candidate'),native=path.join(f.base,'source-native'),output=path.join(f.base,'sealed-current');fs.mkdirSync(candidate);fs.mkdirSync(native);
   const configPaths=['conf/persistent_agent_commands.json','conf/card_synthesis_pools.json','conf/world_tree_job_change.json'];
   const knownPreimages=configPaths.slice(1).map((p,i)=>{const target='.local/ro-stack/rathena/'+p;if(i===0&&!g108Recovery)write(f.root,target,'owned old config');return {path:target,sha256:i===0&&!g108Recovery?hash(at(f.root,target)):null,action:i===0&&!g108Recovery?'RESTORE_PREIMAGE':'REMOVE_CREATED_PATH'};});
@@ -492,7 +492,7 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
     const sha256=hash(at(candidate,p)),size=fs.statSync(at(candidate,p)).size;contract.rollover.asset_additions=[p];
     contract.assets.additional_paths.push({relative_path:p,sha256:sha256.toLowerCase(),size});
     rows.push({path:p,relative_path:p,sha256,candidate_sha256:sha256,size,source_class:'PRIVATE_ASSET_RELEASE',production_preimage:'ABSENT',production_preimage_sha256:null});}
-  if(retirement){const p='ops/ro-stack/dashboard-service.ps1';write(candidate,p,'ISOLATED_DASHBOARD_SERVICE_SOURCE');const sha256=hash(at(candidate,p));
+  if(retirement||forward){const p='ops/ro-stack/dashboard-service.ps1';write(candidate,p,'ISOLATED_DASHBOARD_SERVICE_SOURCE');const sha256=hash(at(candidate,p));
     rows.push({path:p,relative_path:p,sha256,candidate_sha256:sha256,size:fs.statSync(at(candidate,p)).size,source_class:'GIT_SOURCE',production_preimage:'ABSENT',production_preimage_sha256:null});}
   contract.rollover.config={...contract.rollover.config,mode:'APPLY',path:stack,launcher_path:launcher,source_sha256:hash(at(candidate,stack)),preimage_sha256:hash(at(f.root,stack)),sha256:krmDigest(after),launcher_sha256:hash(at(candidate,launcher))};
   if(huntConfig)Object.assign(contract.rollover.config,{changed_keys:['WebHuntSafetyEnabled'],value:true});
@@ -836,4 +836,134 @@ test('G108 assets true V2 resume skips completed Native and uses new assets gene
   assert.equal(assetCalls,2);assert.equal(f.calls.native,oldCalls.native);assert.deepEqual(f.calls.sql,oldCalls.sql);
   assert.equal(hash(at(tx,'stages/native.json')),nativeHash);assert.equal(hash(at(tx,'stages/assets.intent.json')),intentHash);
   assert.equal(read(at(tx,'recovery/g108-assets-reissue-attempt.json')).max_attempts,1);
+});
+
+// External Native/SQL/process observations are isolated doubles; producer binding,
+// sealed object readers, V2 authority and handoff/stage journals are real code.
+function forwardAdapter(f){
+  const original=f.opts.adapterFactory;
+  return ctx=>{const a=original(ctx);return {...a,applyPayload:async phase=>{
+    const result=await a.applyPayload(phase),file=at(f.root,result.receipt.path),r=read(file);
+    r.owner_task_id=ctx.contract.owner;
+    if(phase==='web'){
+      f.write(f.base,'isolated-node','SYNTHETIC_PROCESS_FACT');
+      const account='ISOLATED_FIXTURE',node={pid:f.runtime.dashboard_pid,started_at:'2026-10-09T00:00:00Z',account,in_any_job:false,parent_pid:9010,executable_path:at(f.base,'isolated-node'),executable_sha256:hash(at(f.base,'isolated-node'))};
+      const owner={pid:7001,started_at:'2026-10-09T00:00:00Z',account,in_any_job:true},launcher={mechanism:'LOCAL_CIM_WIN32_PROCESS_CREATE',helper_sha256:ctx.bundle.executor_tooling.find(r=>r.path==='ops/ro-stack/job-breakaway-launch.ps1').sha256,caller:owner,worker:{pid:7002,account,in_any_job:false},child:{pid:9010,account,in_any_job:false}};
+      const token='c'.repeat(32),proof={schema_version:'dashboard-caller-job-v1',token,caller:{pid:7000,account},caller_job:{name:'Local\\CI824_DashboardCaller_'+token,limit_flags:8192,kill_on_job_close:true,owner,known_member:true,closed:true,owner_terminated:true},launcher,
+        helper_sha256:ctx.bundle.dashboard_caller_helper.sha256,service_sha256:ctx.bundle.files.find(r=>r.path==='ops/ro-stack/dashboard-service.ps1').sha256,node,before:{...node},after_activity:{...node},caller_job_member_before:false,caller_job_member_after:false,caller_job_member:false,caller_end_survival:'PASS',ownership_state:'NO_JOB',health_uri:'http://127.0.0.1:8788/api/health',request_sha256:'b'.repeat(64)};
+      const rel='payload/web/dashboard-start-ownership.json';f.write(ctx.txRoot,rel,{schema_version:'krm-dashboard-caller-ownership-v2',role:'dashboard',transaction_id:ctx.transactionId,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,bundle_sha256:ctx.bundleHash,config_identity_sha256:ctx.bundle.config_identity_sha256,launcher,services:{dashboard:node},caller_job_proof:proof,evidence_domain:'ISOLATED_PROCESS_FACTS_NOT_LIVE'});
+      r.runtime_after={DashboardPid:node.pid};r.job_independence=reference(f.root,at(ctx.txRoot,rel));
+    }
+    f.write(f.root,result.receipt.path,r);return {receipt:reference(f.root,file)};
+  }};};
+}
+function forwardFacts(release){
+  const authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:KRM.web.repository,tooling_ref:'refs/heads/codex/canonical-deployment-tooling-v2',executor_schema:EXECUTOR_SCHEMA,release_manifest_schema:RELEASE_SCHEMA,tooling_sha:release.cutover.executor_exact_sha,release_admissions:{[release.release_id]:{status:'ACTIVE',owner_task_id:release.owner_task_id,manifest_digest:release.digest,product_version:release.cutover.product_version}}};
+  return {authority,facts:{head:authority.tooling_sha,remote_tooling_sha:authority.tooling_sha,clean:true,repository:authority.repository,fingerprint:release.executor.sha256}};
+}
+async function appliedForwardFixture(t){
+  const {executeKrm}=await import('../krm-release-executor.mjs');
+  const {inspectRolloverPredecessor}=await import('../krm-rollover-admission.mjs');
+  const {stagesFor,adoptsStage}=await import('../krm-executor-contract.mjs');
+  const f=await consumerFixture(t,{reverse:true,forward:true,evidenceClosure:'ACCEPTED_BASELINE_V1'}),adapterFactory=forwardAdapter(f);
+  const facts=forwardFacts(f.release);
+  await executeKrm({...f.apply,action:'rollover',adapterFactory,afterDurable:async(point,ctx)=>{
+    if(point==='rollover:bundle')f.write(ctx.txRoot,'isolated-authority-facts.json',facts);
+  }});
+  const previous=at(f.root,'.local/ro-stack/krm-transactions/'+f.release.release_id),journal=read(at(previous,'journal.json')),old=read(at(previous,'bundle/bundle.json'));
+  assert.equal(journal.status,'APPLIED');
+  const state=read(at(f.root,STATE));
+  // Historical marker is intentionally retained, as on the actual f31 state.
+  state.last_failed_transaction_closure={transaction_id:'PRIOR_FAILED_CONTROL',fencing_generation:0};f.write(f.root,STATE,state);
+  const contract=structuredClone(f.contract),manifest=read(f.inputs.manifestPath),build=read(f.inputs.buildReceipt);
+  contract.rollover.evidence_closure='CURRENT_BASELINE_V1';
+  const candidate=at(f.base,'forward-web'),native=f.options.nativeRoot;fs.mkdirSync(candidate);
+  manifest.candidate_root=candidate;manifest.candidate_id='ISOLATED_FORWARD';
+  for(const r of manifest.files){
+    const bytes=fs.readFileSync(at(f.root,r.path));f.write(candidate,r.path,r.path.endsWith('/app.js')?'FORWARD_FIXED_WEB':bytes);
+    r.production_preimage='PRESENT';r.production_preimage_sha256=hash(at(f.root,r.path));
+    r.sha256=r.candidate_sha256=hash(at(candidate,r.path));r.size=fs.statSync(at(candidate,r.path)).size;
+  }
+  const cfg=contract.rollover.config;cfg.mode='ADOPT';cfg.preimage_sha256=cfg.sha256=cfg.source_sha256=hash(at(f.root,cfg.path));
+  f.write(candidate,cfg.path,fs.readFileSync(at(f.root,cfg.path)));
+  contract.rollover.native_config_preimages=old.native.filter(r=>r.path.includes('/conf/')&&!r.path.endsWith('/persistent_agent_commands.json')).map(r=>({path:r.path,sha256:r.sha256,action:'RESTORE_PREIMAGE'}));
+  f.write(native,'map-server.exe','FORWARD_FIXED_NATIVE');git(native,'add','--','map-server.exe');git(native,'commit','-q','-m','isolated forward Native delta');
+  const ns=git(native,'rev-parse','HEAD').toString().trim();contract.native.accepted_source_sha=ns;contract.native_build.source_sha=ns;build.native_git_sha=ns;build.native_build=contract.native_build;
+  build.artifacts.find(r=>r.path==='map-server.exe').sha256=hash(at(native,'map-server.exe'));
+  for(const r of build.config_artifacts)r.source_git_sha=ns;
+  contract.web.accepted_source_sha='b'.repeat(40);manifest.web_git_sha=manifest.candidate_commit=contract.web.accepted_source_sha;manifest.candidate_native_commit=ns;
+  manifest.total_payload_bytes=manifest.files.reduce((n,r)=>n+r.size,0);manifest.manifest_digest=manifestDigest(manifest);
+  const spec={terminal:'APPLIED',transaction_id:journal.transaction_id,owner_task_id:contract.owner,lease_id:journal.lease.lease_id,
+    bundle_sha256:journal.bundle_sha256,journal_sha256:hash(at(previous,'journal.json')),journal_revision:journal.revision,release:old.release,web_overlays:[]};
+  contract.rollover.predecessor=spec;
+  const release=structuredClone(f.options.binding.release);release.release_id='ISOLATED_FORWARD';release.sources.native.sha=ns;release.sources.web.sha=contract.web.accepted_source_sha;
+  release.predecessor.transaction={transaction_id:journal.transaction_id,status:'APPLIED',fence:journal.lease.fencing_generation,revision:journal.revision,receipt_sha256:spec.journal_sha256};
+  for(const r of release.inventory){const web=manifest.files.find(x=>x.path===r.path);r.sha256=web?web.sha256:hash(at(native,r.path.slice('.local/ro-stack/rathena/'.length)));r.size=web?web.size:fs.statSync(at(native,r.path.slice('.local/ro-stack/rathena/'.length))).size;}
+  release.changes=release.inventory.map(r=>({path:r.path,operation:'REPLACE',before_sha256:hash(at(f.root,r.path)),after_sha256:r.sha256}));
+  const producer=sealReleaseData(release),manifestPath=f.write(f.base,'forward-manifest.json',manifest),buildReceipt=f.write(f.base,'forward-build.json',build),releaseFile=f.write(f.base,'forward-producer.json',producer);
+  contract.binding={manifest_sha256:hash(manifestPath),native_build_sha256:hash(buildReceipt),predecessor:producer.predecessor,release_manifest_digest:producer.digest};
+  const contractFile=f.write(f.base,'forward-contract.json',contract),inputs={contractFile,contractSha256:hash(contractFile),releaseFile,releaseSha256:hash(releaseFile),manifestPath,manifestSha256:hash(manifestPath),buildReceipt,buildSha256:hash(buildReceipt),owner:contract.owner};
+  const binding=loadKrmSealBinding(inputs),baseline=()=>inspectRolloverPredecessor(f.root,manifest,contract,producer);
+  const options={...f.options,manifestPath,buildReceipt,output:at(f.base,'forward-sealed'),binding,testAdapters:{...f.options.testAdapters,web:()=>({PRESTAGE_COMPLETE:true}),baseline,build:()=>build}};
+  const sealed=await sealKrmBundle(options),opened=verifyBundle(sealed.bundle,sealed.sha256,f.root,true);
+  const final=sealReleaseData({...producer,cutover:{...f.release.cutover,product_version:'fixture-forward-v1',sql_identity:dataHash(opened.bundle.sql),config_identity:dataHash(opened.bundle.config),mutation_scope:[...new Set(stagesFor(opened.bundle).filter(s=>!adoptsStage(opened.bundle,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort(),rollback:{...f.release.cutover.rollback,preimages_sha256:dataHash(opened.bundle.rollback)},bundle_sha256:sealed.sha256}});
+  const finalFile=f.write(f.base,'forward-final.json',final),args={...f.apply,transactionId:final.release_id,releaseFile:finalFile,releaseSha256:hash(finalFile),bundleFile:sealed.bundle,bundleSha256:sealed.sha256,adapterFactory};
+  return {...f,previous,old,journal,state,contract,producer,manifest,baseline,inputs,options,sealed,opened,final,args,facts:forwardFacts(final)};
+}
+
+test('APPLIED forward V2 seals actual applied preimages and resumes every ordered handoff cut',async t=>{
+  const {executeKrm}=await import('../krm-release-executor.mjs');const {assertBundleRelease}=await import('../krm-v2-authority.mjs');
+  const {KRM_LEASE,KRM_PENDING}=await import('../krm-successor-contract.mjs');
+  const f=await appliedForwardFixture(t),before=structuredClone(f.calls),lastGood=f.state.current_deploy_id;
+  assertBundleRelease(f.final,f.opened.bundle,f.sealed.sha256,f.opened.manifest,f.opened.bundleRoot,f.opened.binding);
+  assert.equal(f.final.predecessor.product.deploy_id,lastGood);assert.deepEqual(f.final.cutover.mutation_scope,['NATIVE','WEB']);
+  const cuts=['rollover:intent','rollover:bundle','rollover:journal','rollover:lease','rollover:pending','rollover:state','rollover:complete'];
+  let next=0;const facts=f.facts;
+  const afterDurable=async(point,ctx)=>{
+    if(point==='rollover:bundle'&&!fs.existsSync(at(ctx.txRoot,'isolated-authority-facts.json')))f.write(ctx.txRoot,'isolated-authority-facts.json',facts);
+    if(point===cuts[next]){next++;throw Error('ISOLATED_ORDERED_CUT');}
+  };
+  while(next<cuts.length)await assert.rejects(executeKrm({...f.args,action:'rollover',afterDurable}),/ISOLATED_ORDERED_CUT/);
+  const result=await executeKrm({...f.args,action:'resume'});assert.equal(result.result,'APPLIED_AWAITING_ACCEPTANCE');
+  const lease=read(at(f.root,KRM_LEASE)),pending=read(at(f.root,KRM_PENDING)),state=read(at(f.root,STATE));
+  assert.equal(lease.lease_id,f.journal.lease.lease_id);assert.equal(lease.fencing_generation,f.journal.lease.fencing_generation+1);
+  assert.equal(lease.owner_task_id,f.contract.owner);assert.equal(pending.transaction_id,f.final.release_id);assert.equal(state.current_deploy_id,lastGood);
+  assert.equal(read(at(f.previous,'journal.json')).status,'APPLIED');assert.equal(fs.existsSync(at(f.previous,'final-receipt.json')),false);
+  assert.deepEqual(f.calls.sql,before.sql);assert.equal(f.calls.assets,before.assets);assert.equal(f.calls.native,before.native+1);assert.equal(f.calls.web,before.web+1);
+  const calls=structuredClone(f.calls);await executeKrm({...f.args,action:'resume'});assert.deepEqual(f.calls,calls);
+  await assert.rejects(executeKrm({...f.args,action:'acceptance'}));await assert.rejects(executeKrm({...f.args,action:'finalize'}));
+  await assert.rejects(executeKrm({...f.args,action:'acceptance',...f.acceptance()}),/ACCEPTANCE_IDENTITY/);
+  await assert.rejects(executeKrm({...f.apply,action:'resume',adapterFactory:f.args.adapterFactory}));assert.deepEqual(f.calls,calls);
+  assert.equal(read(at(f.root,STATE)).current_deploy_id,lastGood);
+  const {identities}=await import('../krm-executor-contract.mjs'),dir=at(f.base,'forward-acceptance');fs.mkdirSync(dir);
+  const accepted={schema_version:'krm-acceptance-v1',transaction_id:f.final.release_id,lease_id:lease.lease_id,
+    bundle_sha256:f.sealed.sha256,release:identities(f.contract),gates:{}};
+  for(const key of ['functional','browser','user_visual']){
+    const file=f.write(dir,key+'.json',{pass:true,transaction_id:f.final.release_id,release:accepted.release,evidence_domain:'ISOLATED_ACCEPTANCE_FACTS_NOT_LIVE'});
+    accepted.gates[key]={pass:true,evidence:reference(dir,file)};
+  }
+  const acceptanceFile=f.write(dir,'acceptance.json',accepted),approval={acceptanceFile,acceptanceSha256:hash(acceptanceFile)};
+  assert.equal((await executeKrm({...f.args,action:'health'})).result,'HEALTH_PASS');
+  assert.equal((await executeKrm({...f.args,action:'acceptance',...approval})).result,'ACCEPTANCE_VERIFIED');
+  await executeKrm({...f.args,action:'finalize',...approval});
+  assert.equal(read(at(f.root,STATE)).current_deploy_id,f.final.release_id);assert.deepEqual(f.calls,calls);
+});
+
+test('APPLIED forward rejects foreign owner lease fence stale journal preimages missing stage and old acceptance',async t=>{
+  const f=await appliedForwardFixture(t),{verifyAppliedForwardPredecessor}=await import('../krm-rollover-admission.mjs');
+  const {verifyReference}=await import('../krm-executor-contract.mjs'),{KRM_LEASE,KRM_PENDING}=await import('../krm-successor-contract.mjs');
+  const base={release:f.producer,spec:f.contract.rollover.predecessor,bundle:f.old,journal:f.journal,lease:read(at(f.root,KRM_LEASE)),pending:read(at(f.root,KRM_PENDING)),state:read(at(f.root,STATE))};
+  for(const mutate of [x=>x.lease.owner_task_id='foreign',x=>x.lease.lease_id='foreign',x=>x.lease.fencing_generation++,x=>x.journal.revision++,x=>delete x.journal.stages.native,x=>x.pending.fencing_generation++,x=>x.state.current_deploy_id=x.journal.transaction_id,x=>x.release.predecessor.product.inventory_sha256='0'.repeat(64)]){
+    const x=structuredClone(base);mutate(x);assert.throws(()=>verifyAppliedForwardPredecessor({...x,load:r=>verifyReference(f.root,r)}));
+  }
+  const original=fs.readFileSync(f.inputs.contractFile);
+  try{for(const mutate of [c=>c.rollover.predecessor.owner_task_id='foreign',c=>c.rollover.predecessor.journal_revision++,c=>c.rollover.predecessor.terminal='FINALIZED',c=>c.rollover.config.mode='APPLY',c=>c.rollover.evidence_closure='ACCEPTED_BASELINE_V1']){
+    const c=structuredClone(f.contract);mutate(c);f.write(f.base,'forward-contract.json',c);
+    assert.throws(()=>loadKrmSealBinding({...f.inputs,contractSha256:hash(f.inputs.contractFile)}),/PREDECESSOR/);
+  }}finally{fs.writeFileSync(f.inputs.contractFile,original);}
+  const row=f.old.files.find(r=>r.path.endsWith('/app.js')),file=at(f.root,row.path),bytes=fs.readFileSync(file);
+  try{fs.writeFileSync(file,'STALE_PREIMAGE');assert.throws(f.baseline,/FILE_/);}finally{fs.writeFileSync(file,bytes);}
+  const stageFile=at(f.root,f.journal.stages.native.path),stageBytes=fs.readFileSync(stageFile);
+  try{fs.writeFileSync(stageFile,'{}');assert.throws(f.baseline);}finally{fs.writeFileSync(stageFile,stageBytes);}
+  assert.equal(read(at(f.root,KRM_LEASE)).transaction_id,f.journal.transaction_id);
 });

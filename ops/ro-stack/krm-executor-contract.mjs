@@ -96,6 +96,17 @@ export function predecessorNextFence(p,lease,composite=null) {
 export function verifiedPredecessorNextFence(bundle,base,lease,contract=historicalKrm,
   {root=bundle.production_root,closureOptions={testMode:bundle.test_mode}}={}) {
   const p=bundle.predecessor,state=verifyReference(base,p.state);
+  if(!p.terminal && !p.aborted_lineage && state.last_failed_transaction_closure!==undefined){
+    const journal=verifyReference(base,p.journal),pending=verifyReference(base,p.pending);
+    check(journal.status==='APPLIED' && equal(journal.lease,lease) && lease.status==='ACTIVE' &&
+      lease.transaction_id===p.transaction_id && state.fencing_generation===lease.fencing_generation &&
+      pending.fencing_generation===lease.fencing_generation && pending.lease_id===lease.lease_id &&
+      pending.transaction_id===p.transaction_id && state.pending_krm_transaction===p.transaction_id,
+      'KRM_APPLIED_FENCE_CONTEXT');
+    // An older failed-control marker belongs to the retained product history.
+    // This active journal already consumed that fence when it was applied.
+    return predecessorNextFence(p,lease);
+  }
   if(state.last_failed_transaction_closure===undefined)return predecessorNextFence(p,lease);
   const old=predecessorEvidence(bundle,base,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',
     sha256:p.bundle_sha256}).value;
@@ -811,6 +822,16 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
   };
   let current=bundle,dir=base,reuse=actual,first,chainLease,youngerGeneration,webOwnership;
   while(true) {
+    if(current!==bundle && current.predecessor?.evidence_closure===ACCEPTED_BASELINE_CLOSURE){
+      // Restore this admitted generation's own contract through the outer seal.
+      // Its accepted boundary must not reopen unretained ancestral payloads.
+      check(current.producer_binding,'KRM_ACCEPTED_BASELINE_NOT_BOUND');
+      const own=restoreKrmSealBinding(current,isEvidenceContext(dir)?dir.root:dir,(_base,ref)=>load(dir,ref)).contract;
+      const priorLease=predecessorLease(current.predecessor,dir);
+      check(youngerGeneration===verifiedPredecessorNextFence(current,dir,priorLease,own),'KRM_ADOPTION_CHAIN_FENCE_INVALID');
+      const receipt=verifyBaselineAdoption(current,dir,stage,reuse,own);
+      return stage==='web'&&receipt.web_ownership?{...first,web_ownership:receipt.web_ownership}:first;
+    }
     verifyAssetPartition(current);
     const p=current.predecessor;
     check(p && /^[A-Za-z0-9_-]+$/.test(p.transaction_id) && !visited.has(p.transaction_id),'KRM_ADOPTION_CHAIN_CYCLE_OR_INVALID');

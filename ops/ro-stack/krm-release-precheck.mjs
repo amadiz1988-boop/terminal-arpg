@@ -36,6 +36,9 @@ export function assertKrmBoundPredecessorState(predecessor,state) {
       latest.fence===t.fence && latest.revision===t.revision && sameHash(latest.receipt_sha256,t.receipt_sha256),
       'KRM_SEAL_BINDING_FAILED_CONTROL_CHANGED');
   }
+  if(p.transaction.status==='APPLIED')check(s.production_drift==='OPEN' && s.deployment_lease==='ACTIVE' &&
+    s.pending_krm_transaction===p.transaction.transaction_id && s.drift_reason==='KRM_SUCCESSOR_PENDING',
+    'KRM_SEAL_BINDING_APPLIED_CONTROL_CHANGED');
   return true;
 }
 
@@ -159,14 +162,15 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
   };
   const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
   const web = await attempt('WEB',()=>run('web',()=>admission(manifestPath,productionRoot,{contract:KRM})));
-  const baseline = await attempt('BASELINE',()=>run('baseline',()=>rollover?inspectRolloverPredecessor(productionRoot,manifest,KRM):inspectKrmBaseline(productionRoot,manifest)));
+  const baseline = await attempt('BASELINE',()=>run('baseline',()=>rollover?inspectRolloverPredecessor(productionRoot,manifest,KRM,binding?.release):inspectKrmBaseline(productionRoot,manifest)));
   if(binding){
     check(baseline,errors.find(e=>e.startsWith('BASELINE:'))||'KRM_SEAL_BINDING_PREDECESSOR_UNAVAILABLE');
     const p=binding.release.predecessor,s=baseline.state;
     assertKrmBoundPredecessorState(p,s);
-    check(!rollover || baseline.effective_inventory_sha256===p.product.inventory_sha256,
+    const inventory=p.transaction.status==='APPLIED'?baseline.product_inventory_sha256:baseline.effective_inventory_sha256;
+    check(!rollover || inventory===p.product.inventory_sha256,
       'KRM_SEAL_BINDING_PREDECESSOR_INVENTORY_CHANGED:'+JSON.stringify({
-        expected:p.product.inventory_sha256,actual:baseline.effective_inventory_sha256??null}));
+        expected:p.product.inventory_sha256,actual:inventory??null}));
   }
   const config=rollover?await attempt('CONFIG',()=>prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest,baseline,KRM)):null;
   const webAdoption=rollover && baseline?.effective_web && config &&

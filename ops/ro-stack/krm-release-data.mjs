@@ -43,7 +43,9 @@ export function validateReleaseData(d){
   keys(t,['transaction_id','fence','revision','status','receipt_sha256']);
   fail(id(p.deploy_id)&&integer(p.fence)&&hex(p.receipt_sha256,64)&&hex(p.inventory_sha256,64)&&
     hex(p.native_sha,40)&&hex(p.asset_sha,40)&&id(t.transaction_id)&&integer(t.fence)&&integer(t.revision)&&
-    t.fence>=p.fence&&Number.isSafeInteger(t.fence+1)&&['FINALIZED','FAILED_CLOSED','ABORTED'].includes(t.status)&&hex(t.receipt_sha256,64),'PREDECESSOR_INVALID');
+    t.fence>=p.fence&&Number.isSafeInteger(t.fence+1)&&['FINALIZED','FAILED_CLOSED','ABORTED','APPLIED'].includes(t.status)&&hex(t.receipt_sha256,64),'PREDECESSOR_INVALID');
+  // APPLIED receipt_sha256 names the immutable journal snapshot, never a final receipt.
+  if(t.status==='APPLIED')fail(d.kind==='NATIVE_SUCCESSOR'&&t.transaction_id!==p.deploy_id&&t.fence>p.fence,'APPLIED_PREDECESSOR_INVALID');
   unique(d.inventory);fail(d.inventory.length>0,'COMPLETE_INVENTORY_REQUIRED');
   for(const r of d.inventory){keys(r,['path','sha256','size','source_class']);fail(hex(r.sha256,64)&&integer(r.size)&&
     ['GIT_SOURCE','PRIVATE_ASSET_RELEASE','NATIVE_BINARY'].includes(r.source_class),'FILE_IDENTITY');}
