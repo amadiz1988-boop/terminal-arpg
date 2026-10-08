@@ -10,7 +10,7 @@ import {ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline,BUNDLE_V2,verifyPredece
 import { KRM_LEASE,KRM_PENDING,krmNativeRollbackRows } from './krm-successor-contract.mjs';
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
-import {dataHash} from './krm-release-data.mjs';
+import {dataHash,validateReleaseData} from './krm-release-data.mjs';
 
 const historicalKrm=KRM;
 export const CURRENT_BASELINE_CLOSURE='CURRENT_BASELINE_V1';
@@ -412,9 +412,26 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM) {
 // The predecessor's two-key patch remains available for historical receipts.
 // Read-only proof that Production equals the FINALIZED KRM base plus its
 // Web-only overlays (including any live amendment). Writes nothing.
-export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false,closureOptions={},self=null}={}) {
-  const spec={...KRM.rollover?.predecessor,web_overlays:webOverlaysSpec};
-  check(spec.terminal==='FINALIZED' && Array.isArray(webOverlaysSpec) && webOverlaysSpec.length>0,
+export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false,closureOptions={},self=null,releaseData=null}={}) {
+  const direct=releaseData!==null && Array.isArray(webOverlaysSpec) && webOverlaysSpec.length===0;
+  let spec={...KRM.rollover?.predecessor,web_overlays:webOverlaysSpec};
+  if(direct){
+    const d=validateReleaseData(releaseData),p=d.predecessor.product,t=d.predecessor.transaction;
+    check(d.kind==='WEB_ONLY' && d.cutover?.web_overlay_chain?.length===0 &&
+      t.status==='FINALIZED' && t.transaction_id===p.deploy_id && t.fence===p.fence &&
+      sameHash(t.receipt_sha256,p.receipt_sha256),'KRM_DIRECT_PREDECESSOR_REQUIRED');
+    const tx='.local/ro-stack/krm-transactions/'+p.deploy_id;
+    const finalRef={path:tx+'/final-receipt.json',sha256:p.receipt_sha256},fr=verifyReference(root,finalRef);
+    check(fr.bundle?.path===tx+'/bundle/bundle.json','KRM_DIRECT_PREDECESSOR_BUNDLE');
+    const jr=reference(root,at(root,tx+'/journal.json')),j=verifyReference(root,jr);
+    check(j.revision===t.revision && fr.fencing_generation===p.fence &&
+      fr.release?.native_sha===p.native_sha && fr.release?.asset_sha===p.asset_sha,
+      'KRM_DIRECT_PREDECESSOR_IDENTITY');
+    spec={transaction_id:p.deploy_id,terminal:'FINALIZED',release:fr.release,
+      journal_sha256:jr.sha256,bundle_sha256:fr.bundle.sha256,final_receipt_sha256:p.receipt_sha256,
+      lease_id:j.lease?.lease_id,web_overlays:[]};
+  }
+  check(spec.terminal==='FINALIZED' && Array.isArray(webOverlaysSpec) && (webOverlaysSpec.length>0 || direct),
     'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
   const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id;
   const journalFile=at(root,tx+'/journal.json'),bundleFile=at(root,tx+'/bundle/bundle.json');
@@ -432,11 +449,27 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
     journal:reference(root,journalFile),terminal},root);
   check(lease.lease_id===spec.lease_id,'KRM_TERMINAL_PREDECESSOR_INVALID');
   const overlays=webOverlaysSpec.map(o=>webOverlayReferences(root,o.transaction_id));
-  const chain=verifyWebOverlayChain({spec,overlays,load:ref=>verifyReference(root,ref),base:spec.transaction_id,
-    baseRelease:effectiveRelease,baseFence:lease.fencing_generation??0,baseFiles:job?.files||b.files});
+  // The direct product identity comes from the verified terminal receipt. It is
+  // not an invented overlay and consumes no additional fencing generation.
+  const chain=direct?{files:(job?.files||b.files).map(r=>({...r,sha256:r.sha256.toUpperCase()})),absent:(b.removed_files||[]).map(r=>({path:r.path,sha256:null})),
+    removed:(b.removed_files||[]).map(r=>r.path),last:{transaction_id:spec.transaction_id,web_sha:effectiveRelease.web_sha,
+      fence:lease.fencing_generation,final_receipt:terminal.final_receipt}}:
+    verifyWebOverlayChain({spec,overlays,load:ref=>verifyReference(root,ref),base:spec.transaction_id,
+      baseRelease:effectiveRelease,baseFence:lease.fencing_generation??0,baseFiles:job?.files||b.files});
   const state=read(at(root,STATE));
   const fence=assertCompositeState(root,state,{chain,baseRelease:effectiveRelease,closureOptions,self});
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
+  const historyContract=direct?{...KRM,sql:b.sql.map(r=>({path:r.path,git_blob_sha256:r.sha256})),
+    rollover:{...KRM.rollover,evidence_closure:ACCEPTED_BASELINE_CLOSURE,predecessor:spec}}:null;
+  if(direct){
+    verifyAcceptedBaseline({transaction_id:spec.transaction_id,bundle_sha256:spec.bundle_sha256,
+      journal:reference(root,journalFile),lease:null,pending:null,terminal},root,b,historyContract);
+    check(lease.fencing_generation===releaseData.predecessor.product.fence &&
+      sameHash(effectivePredecessorInventoryHash(chain.files),releaseData.predecessor.product.inventory_sha256) &&
+      dataHash(b.sql)===releaseData.cutover.sql_identity &&
+      dataHash(hub?.config||b.config||[])===releaseData.cutover.config_identity,
+      'KRM_DIRECT_PREDECESSOR_CONTENT_CHANGED');
+  }
   assertFiles(root,[...b.native,...chain.files,...(hub?.config||b.config||[]),...chain.absent]);
   return {pass:true,krm_base:spec.transaction_id,krm_base_fence:lease.fencing_generation,
     web_overlays:overlays.map(o=>o.transaction_id),current_fence:state.fencing_generation,
@@ -445,7 +478,8 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
     verified_absent:chain.absent.length,production_touched:false,
     ...(hub?{config_amendment:hub.reference,effective_config:hub.config,effective_config_identity:hub.identity}:{}),
     ...(details?{authority:{state,chain,base_bundle:b,base_spec:spec,
-      base_journal:reference(root,journalFile),base_bundle_ref:reference(root,bundleFile),overlays}}:{})};
+      base_journal:reference(root,journalFile),base_bundle_ref:reference(root,bundleFile),overlays,
+      ...(direct?{direct:true,terminal,history_contract:historyContract}:{})}}:{})};
 }
 
 // The Hub successor adds only its four pinned allowlist keys and sealed Native files.

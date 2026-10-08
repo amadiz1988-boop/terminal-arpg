@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
-import {inspectAppliedRolloverHistory} from '../krm-rollover-admission.mjs';
+import {inspectAppliedRolloverHistory,precheckCompositePredecessor} from '../krm-rollover-admission.mjs';
+import {sealReleaseData,dataHash} from '../krm-release-data.mjs';
 import {BUNDLE_V2} from '../krm-executor-contract.mjs';
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
@@ -105,6 +106,91 @@ const rejects=async(f,pattern=/KRM_/)=>{
   await assert.rejects(executeKrm({...f.opts,action:'rollover'}),pattern);
   assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.equal(read(at(f.root,STATE)).production_drift,'CLOSED');
 };
+
+function directRelease(f){
+  const b=read(at(f.oldTx,'bundle/bundle.json')),j=read(at(f.oldTx,'journal.json')),
+    receipt=reference(f.root,at(f.oldTx,'final-receipt.json')),fence=j.lease.fencing_generation,
+    inventory=b.files.map(r=>({path:r.path,sha256:r.sha256.toUpperCase(),size:fs.statSync(at(f.root,r.path)).size,source_class:r.source_class}));
+  const source=sha=>({repository:'https://github.com/example/source.git',ref:'refs/heads/main',sha});
+  return sealReleaseData({schema_version:'krm-release-data-v2',release_id:'G106_DIRECT_TEST',owner_task_id:'TEST',kind:'WEB_ONLY',
+    executor:{schema_version:'krm-fixed-executor-v2',sha256:'A'.repeat(64),adapter:'canonical-dashboard'},
+    sources:{web:source(b.release.web_sha),native:source(b.release.native_sha),assets:source(b.release.asset_sha)},
+    predecessor:{product:{deploy_id:f.oldOpts.transactionId,fence,receipt_sha256:receipt.sha256,
+      inventory_sha256:dataHash(inventory.map(({path,sha256,source_class})=>({path,sha256,source_class})).sort((a,b)=>a.path.localeCompare(b.path))),
+      native_sha:b.release.native_sha,asset_sha:b.release.asset_sha},
+    transaction:{transaction_id:f.oldOpts.transactionId,fence,revision:j.revision,status:'FINALIZED',receipt_sha256:receipt.sha256}},
+    inventory,changes:[],private_assets:{manifest_sha256:'B'.repeat(64),package_sha256:'C'.repeat(64),
+      required_paths:inventory.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').map(r=>r.path)},
+    database:{policy:'RETAIN',schema_before:'D'.repeat(64),schema_after:'D'.repeat(64),old_code_compatible:true,automatic_destructive_rollback:false},
+    acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']},
+    cutover:{web_overlay_chain:[],sql_identity:dataHash(b.sql),config_identity:dataHash(b.config||[])}});
+}
+
+test('G106 direct finalized baseline authenticates current product without an overlay',async t=>{
+  const f=ownFixture(t,await rolloverFixture({terminal:true}));
+  // Use the nearest actual fenced successor produced by the existing isolated
+  // executor fixture; the legacy seed has no fencing_generation field.
+  await executeKrm({...f.opts,action:'rollover'});
+  await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  f.oldOpts={...f.opts};f.oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId);
+  const d=directRelease(f);
+  const call=releaseData=>precheckCompositePredecessor(f.root,[],{details:true,releaseData,closureOptions:{testMode:true}});
+  const valid=call(d);assert.equal(valid.pass,true);assert.equal(valid.authority.direct,true);
+  assert.deepEqual(valid.web_overlays,[]);assert.deepEqual(valid.authority.overlays,[]);
+  assert.equal(valid.authority.chain.last.transaction_id,f.oldOpts.transactionId);
+  assert.equal(valid.next_fence,d.predecessor.product.fence+1);
+  assert.ok(valid.authority.terminal.final_receipt);assert.equal(valid.authority.history_contract.rollover.evidence_closure,'ACCEPTED_BASELINE_V1');
+  await t.test('explicit current release is independent of historical hardcoded base',()=>{
+    const prior=KRM.rollover.predecessor;try{KRM.rollover.predecessor={terminal:'APPLIED',transaction_id:'STALE'};assert.equal(call(d).pass,true);}
+    finally{KRM.rollover.predecessor=prior;}
+  });
+  const edits={
+    'wrong predecessor':x=>{x.predecessor.product.deploy_id=x.predecessor.transaction.transaction_id='WRONG';},
+    'changed receipt':x=>{x.predecessor.product.receipt_sha256=x.predecessor.transaction.receipt_sha256='A'.repeat(64);},
+    'wrong product fence':x=>{x.predecessor.product.fence++;x.predecessor.transaction.fence++;},
+    'wrong revision':x=>x.predecessor.transaction.revision++,
+    'nonterminal declaration':x=>x.predecessor.transaction.status='ABORTED',
+    'wrong inventory':x=>x.predecessor.product.inventory_sha256='B'.repeat(64),
+    'wrong SQL identity':x=>x.cutover.sql_identity='B'.repeat(64),
+    'wrong config identity':x=>x.cutover.config_identity='B'.repeat(64),
+    'wrong Native identity':x=>x.predecessor.product.native_sha=x.sources.native.sha='f'.repeat(40),
+    'hidden overlay':x=>x.cutover.web_overlay_chain=[{transaction_id:'UNDECLARED',final_receipt_sha256:'B'.repeat(64)}],
+  };
+  for(const [name,edit] of Object.entries(edits))await t.test(name,()=>{
+    const changed=structuredClone(d);edit(changed);assert.throws(()=>call(sealReleaseData(changed)),/KRM_|V2_|ENOENT/);
+  });
+  const files=[
+    ['altered final receipt',at(f.oldTx,'final-receipt.json'),x=>({...x,result:'REJECTED'})],
+    ['altered bundle',at(f.oldTx,'bundle/bundle.json'),x=>({...x,release:{...x.release,web_sha:'e'.repeat(40)}})],
+    ['nonterminal journal',at(f.oldTx,'journal.json'),x=>({...x,status:'APPLIED'})],
+    ['bad terminal fence',at(f.oldTx,'closed.json'),x=>({...x,fencing_generation:x.fencing_generation+1})],
+    ['current state drift',at(f.root,STATE),x=>({...x,production_drift:'OPEN'})],
+    ['current state fence drift',at(f.root,STATE),x=>({...x,fencing_generation:x.fencing_generation+1})],
+  ];
+  for(const [name,file,edit] of files)await t.test(name,()=>{
+    const before=fs.readFileSync(file);try{atomic(file,edit(read(file)));assert.throws(()=>call(d),/KRM_/);}
+    finally{fs.writeFileSync(file,before);}
+  });
+  for(const [name,file] of [['active shared lease',KRM_LEASE],['pending transaction',KRM_PENDING]])await t.test(name,()=>{
+    const p=at(f.root,file);assert.equal(fs.existsSync(p),false);try{writeNew(p,{status:'ACTIVE'});assert.throws(()=>call(d),/KRM_TERMINAL_SHARED_LEASE_PRESENT/);}
+    finally{fs.unlinkSync(p);}
+  });
+  await t.test('changed live payload is rejected',()=>{
+    const p=at(f.root,valid.authority.base_bundle.native[0].path),before=fs.readFileSync(p);
+    try{fs.writeFileSync(p,'changed');assert.throws(()=>call(d),/KRM_/);}finally{fs.writeFileSync(p,before);}
+  });
+  await t.test('zero overlay without release authority stays rejected',()=>{
+    assert.throws(()=>precheckCompositePredecessor(f.root,[]),/KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE/);
+  });
+});
+
+test('G106 direct change preserves existing legitimate overlay admission',async t=>{
+  const f=await compositeFixture(t),r=precheckCompositePredecessor(f.root,KRM.rollover.predecessor.web_overlays,{details:true,closureOptions:{testMode:true}});
+  assert.equal(r.pass,true);assert.deepEqual(r.web_overlays,f.overlays.map(o=>o.tx));assert.equal(r.next_fence,f.overlayFence+1);
+  assert.equal(r.authority.direct,undefined);
+  const wrong=structuredClone(KRM.rollover.predecessor.web_overlays);wrong[0].final_receipt_sha256='f'.repeat(64);
+  assert.throws(()=>precheckCompositePredecessor(f.root,wrong,{closureOptions:{testMode:true}}),/KRM_/);
+});
 
 test('KRM predecessor only: FINALIZED base still continues at base fence + 1',async t=>{
   const f=await rolloverFixture({terminal:true});ownFixture(t,f);

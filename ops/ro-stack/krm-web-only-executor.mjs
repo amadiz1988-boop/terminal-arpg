@@ -142,17 +142,21 @@ function supportEvidence(c,m,r,phase){
 async function baseline(c){
   if(c.testMode&&c.adapter?.baseline)return c.adapter.baseline();
   const overlays=c.releaseData?.cutover?{web_overlays:c.releaseData.cutover.web_overlay_chain}:c.overlaysFile?read(c.overlaysFile):read(at(toolingRoot,'docs/project-control/ci824-login-select-web-overlays.json'));
-  const p=precheckCompositePredecessor(c.root,overlays.web_overlays,{details:true,self:c.executing?c.transactionId:null});
+  const p=precheckCompositePredecessor(c.root,overlays.web_overlays,{details:true,self:c.executing?c.transactionId:null,
+    releaseData:c.releaseData??null});
   const a=p.authority,b=a.base_bundle,j=verifyReference(c.root,a.base_journal);
-  const history=inspectAppliedRolloverHistory(c.root,b,j,j.lease,a.base_bundle_ref.sha256,a.base_spec.transaction_id);
-  const refs=[a.base_journal,a.base_bundle_ref,...history,...a.overlays.flatMap(o=>[o.final_receipt,o.closed,o.lease_released,o.dashboard_receipt,...(o.consumed_failed_evidence||[])])];
+  const history=inspectAppliedRolloverHistory(c.root,b,j,j.lease,a.base_bundle_ref.sha256,a.base_spec.transaction_id,
+    a.direct?{evidenceClosure:a.history_contract.rollover.evidence_closure,contract:a.history_contract}:{});
+  const refs=[a.base_journal,a.base_bundle_ref,...Object.values(a.terminal||{}),...history,...a.overlays.flatMap(o=>[o.final_receipt,o.closed,o.lease_released,o.dashboard_receipt,...(o.consumed_failed_evidence||[])])];
   const oldManifest=verifyReference(at(c.root,'.local/ro-stack/krm-transactions/'+a.base_spec.transaction_id+'/bundle'),b.manifest);
   const transaction=p.failed_closure?(()=>{const j=read(at(transactionPath(c.root,p.failed_closure.transaction_id),'journal.json'));return {transaction_id:j.transaction_id,fence:p.current_fence,revision:j.revision,status:j.status,receipt_sha256:j.terminal_receipt.sha256};})():{transaction_id:a.chain.last.transaction_id,fence:p.current_fence,revision:read(at(transactionPath(c.root,a.chain.last.transaction_id),'journal.json')).revision,status:'FINALIZED',receipt_sha256:a.chain.last.final_receipt.sha256};
   return {state:a.state,state_sha256:hash(at(c.root,STATE)),product:a.chain.last,current_fence:p.current_fence,transaction,
-    failed_closure:p.failed_closure,baseline:a.chain.files,native:b.native,config:b.config||[],sql:b.sql,
+    failed_closure:p.failed_closure,baseline:a.chain.files,native:b.native,config:p.effective_config||b.config||[],sql:b.sql,
     absent:a.chain.absent,release:b.release,history:refs,asset_identity:Object.fromEntries(
       ['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,oldManifest[k]]))};
 }
+// Read-only baseline path shared by prepare/precheck and bounded diagnostics.
+export {baseline as readWebPredecessorBaseline};
 function nativeIdentity(root,s){
   assertRuntime(s);
   check(s.launcher_pids?.length===0&&s.lifecycle_lock_present===false&&s.procdump_receipt?.procdumpAttachStatus==='ATTACHED','G95_RUNTIME_NOT_STABLE');
