@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-08 G106 基本技能首次學習來源修正
+
+SERVER_AGENT 的已學技能投影缺少 NV_BASIC 且等級為 0 時，Web 允許有點數且低於配置上限的正常首次學習請求。既有列的明確拒絕、零點數、上限、其他技能與 legacy 行為保留；伺服器裁定及確認流程未改。兩套按鈕、詳情與刷新共用判斷，18 項記憶體 DOM／來源測試通過，無磁碟 fixture。此修正尚未發布或部署；635f 既有部署仍 APPLIED、fence27 保留，完整玩家驗收未完成。部署需由 PC 採用支援的當前交易修復／結案路徑。
+
 ## 2026-10-07 G106 已選呈現來源整合
 
 已在 20bec6 基線語意整合 93dbeeb 已選呈現，保留 G112 背包分類與桌機 5 排／手機 3 排、G104 loading/readback。帳號 master_volume 為追加欄位來源候選。來源測試 72 PASS，隔離 Browser 三組 PASS；Production、正式素材發布、真實玩家驗收未執行。詳見 [G106 發布準備](project-control/g106-presentation-integration-20261007.md)。
