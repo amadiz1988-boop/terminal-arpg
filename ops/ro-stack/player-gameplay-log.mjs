@@ -162,7 +162,7 @@ export async function readPlayerCombatEvents(sql, account, requestedCursor, limi
     'JOIN persistent_agent_state s ON s.char_id=ch.char_id AND s.account_id=ch.account_id '+
     `WHERE c.account_id=${accountId} AND c.char_id=${charId} ORDER BY c.cursor DESC LIMIT 5000) e `+
     'WHERE e.occurred_at >= UTC_TIMESTAMP(3) - INTERVAL 2 HOUR AND e.occurred_at <= UTC_TIMESTAMP(3) '+
-    `AND e.cursor > ${previous ?? '0'} ORDER BY e.cursor ASC LIMIT ${boundedLimit};`);
+    `AND e.cursor > ${previous ?? '0'} ORDER BY e.cursor DESC LIMIT ${boundedLimit + (hasCursor ? 1 : 0)};`);
   const rows=(output?output.split(/\r?\n/):[]).filter(Boolean).map(line=>{
     const fields=line.split('\t');
     if(fields.length!==13)return null;
@@ -174,12 +174,15 @@ export async function readPlayerCombatEvents(sql, account, requestedCursor, limi
     const occurredAt=timestampPattern.test(at)&&at.endsWith('000')?at.slice(0,23).replace(' ','T')+'Z':null;
     return {cursor,eventId,accountId,charId,runtimeInstanceId,producerSequence,executionEpoch,occurredAt,eventType,map,source,isTest:test==='0'?false:test==='1'?true:null,facts};
   }).filter(Boolean).sort((a,b)=>BigInt(a.cursor)<BigInt(b.cursor)?-1:BigInt(a.cursor)>BigInt(b.cursor)?1:0);
+  // Keep a bounded latest tail, including after a long absence. One extra row
+  // detects catch-up so historical hits never replay as live effects.
+  const reset = !hasCursor || rows.length > boundedLimit;
   let cursor=previous ?? '0';const events=[],seen=new Set();
-  for(const row of rows){
+  for(const row of rows.slice(-boundedLimit)){
     if(BigInt(row.cursor)<=BigInt(cursor))continue;
     cursor=row.cursor;
     const event=projectPlayerCombatEvent(row,lineForEvent);
     if(event&&!seen.has(event.eventId)){seen.add(event.eventId);events.push(event);}
   }
-  return {available:true,events,lines:events.map(e=>e.line),cursor,reset:!hasCursor};
+  return {available:true,events,lines:events.map(e=>e.line),cursor,reset};
 }

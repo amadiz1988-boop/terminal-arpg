@@ -125,7 +125,7 @@ const timeContext = {
   Date: class { constructor() { throw new Error('receipt time must be used'); } },
 };
 vm.createContext(timeContext);
-vm.runInContext(extractFunction(app, 'eventNode'), timeContext);
+vm.runInContext(extractFunction(app, 'formatLogTime') + '\n' + extractFunction(app, 'eventNode'), timeContext);
 const node = timeContext.eventNode('掛機停止指令已確認', at2);
 assert.equal(node.children[0].textContent, '10:01:00');
 assert.match(app, /parameters\.set\('gameplayCursor', gameplayLogCursor\)/);
