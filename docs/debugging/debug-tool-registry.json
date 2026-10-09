@@ -159,6 +159,7 @@
       ],
       "covers": [
         "current-predecessor-inherited-asset-retirement",
+        "APPLIED same-owner forward retirement: exact release, journal, stages, lease, fence, retained product and sealed component; KRM_RETIREMENT_PRODUCER enables readonly exact-input replay and negative transport cases",
         "accepted same-component retirement across authenticated Web overlays; actual f26/f29 readonly replay and hash-case equivalence",
         "private-component-delta-binding",
         "native-product-test-only-checkout-binding"

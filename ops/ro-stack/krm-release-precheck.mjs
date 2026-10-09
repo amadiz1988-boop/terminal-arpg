@@ -161,7 +161,7 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
     try { return await measureKrmReleasePhase(timings,label,fn); } catch(error) { errors.push(label+':'+error.message); return null; }
   };
   const manifest = readJson(manifestPath),inputHash = digest(manifestPath);
-  const web = await attempt('WEB',()=>run('web',()=>admission(manifestPath,productionRoot,{contract:KRM})));
+  const web = await attempt('WEB',()=>run('web',()=>admission(manifestPath,productionRoot,{contract:KRM,releaseData:binding?.release})));
   const baseline = await attempt('BASELINE',()=>run('baseline',()=>rollover?inspectRolloverPredecessor(productionRoot,manifest,KRM,binding?.release):inspectKrmBaseline(productionRoot,manifest)));
   if(binding){
     check(baseline,errors.find(e=>e.startsWith('BASELINE:'))||'KRM_SEAL_BINDING_PREDECESSOR_UNAVAILABLE');

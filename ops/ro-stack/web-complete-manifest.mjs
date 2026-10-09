@@ -199,7 +199,7 @@ export function verifyKrmMaterializedSource(root,m,assetManifest){
   return proof;
 }
 
-export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true,contract=KRM}={}){
+export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true,contract=KRM,releaseData}={}){
   const m=readManifest(file);validateHeader(m,policy,contract);
   const root=path.resolve(m.candidate_root),authority=isKrm(m,contract)?contract:readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
   fail(path.resolve(m.production_root).toLowerCase()===path.resolve(productionRoot).toLowerCase(),'MANIFEST_PRODUCTION_ROOT_MISMATCH');
@@ -223,7 +223,7 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
   }
   validateAuthority(m,authority);
   const pkg=isKrm(m,contract)
-    ? verifyKrmAssetSources({privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,stageRoot:m.private_asset_package_root,contract,releaseManifest:m,productionRoot})
+    ? verifyKrmAssetSources({privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,stageRoot:m.private_asset_package_root,contract,releaseManifest:m,productionRoot,releaseData})
     : inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
       {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,contract});
   fail(assetReleaseErrors(authority.assets,pkg,contract).length===0,'PRIVATE_ASSET_RELEASE_INVALID');

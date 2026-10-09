@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { KRM, krmDigest, isPinnedKrmManifest, krmRetiredAssetPaths, KRM_RETIRABLE_LOGIN_BACKGROUND,restoreKrmSealBinding } from './krm-release-identity.mjs';
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
-import {verifyReference,webOverlayReferences,verifyWebOverlayChain,predecessorEvidence,predecessorLease,effectivePredecessor,sameHash} from './krm-executor-contract.mjs';
-import {verifyKrmCompositeAssetExtension} from './krm-rollover-admission.mjs';
+import {verifyReference,webOverlayReferences,verifyWebOverlayChain,predecessorEvidence,predecessorLease,effectivePredecessor,sameHash,equal,STATE} from './krm-executor-contract.mjs';
+import {verifyKrmCompositeAssetExtension,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
+import {validateReleaseData} from './krm-release-data.mjs';
+import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 
 const historicalKrm=KRM;
 const toolingRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -83,7 +85,7 @@ export function acceptedBaselineRetirements({base,candidate,bundle,manifest,abse
       'KRM_ACCEPTED_RETIREMENT_CHANGED');return r;
   });
 }
-export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,depth=0) {
+export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,depth=0,releaseData=m?.release_data) {
   const spec=krm.rollover?.predecessor;
   if(!['CURRENT_BASELINE_V1','ACCEPTED_BASELINE_V1'].includes(krm.rollover?.evidence_closure))return [];
   if(spec?.web_overlays?.length&&krm.rollover.evidence_closure!=='ACCEPTED_BASELINE_V1')return [];
@@ -91,14 +93,30 @@ export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,dep
   const bundle=verifyReference(productionRoot,{path:tx+'/bundle/bundle.json',sha256:spec.bundle_sha256});
   if(!bundle.producer_binding)return [];
   const journal=verifyReference(productionRoot,{path:tx+'/journal.json',sha256:spec.journal_sha256});
+  const applied=spec.terminal==='APPLIED';
+  if(applied){
+    // Authenticate the live forward predecessor independently of precheck order.
+    // An APPLIED journal is not a finalized product or a retirement authority.
+    const release=validateReleaseData(releaseData);
+    check(depth===0&&krm.rollover.evidence_closure==='CURRENT_BASELINE_V1'&&
+      release.owner_task_id===krm.owner&&sameHash(release.digest,krm.binding?.release_manifest_digest)&&
+      equal(release.predecessor,krm.binding?.predecessor),'KRM_APPLIED_RETIREMENT_BINDING');
+    verifyAppliedForwardPredecessor({release,spec,bundle,journal,
+      lease:readJson(boundedPath(productionRoot,KRM_LEASE)),pending:readJson(boundedPath(productionRoot,KRM_PENDING)),
+      state:readJson(boundedPath(productionRoot,STATE)),load:r=>verifyReference(productionRoot,r)});
+  }else{
   check(spec.terminal==='FINALIZED'&&journal.status==='FINALIZED'&&journal.revision===spec.journal_revision&&
     journal.lease?.lease_id===spec.lease_id&&sameHash(journal.final_receipt?.sha256,spec.final_receipt_sha256),
     'KRM_FINALIZED_RETIREMENT_PREDECESSOR');
   const receipt=verifyReference(productionRoot,journal.final_receipt);
   check(receipt.result==='PROMOTED'&&receipt.transaction_id===spec.transaction_id&&
     sameHash(receipt.bundle_sha256,spec.bundle_sha256),'KRM_FINALIZED_RETIREMENT_RECEIPT');
+  }
   const binding=restoreKrmSealBinding(bundle,dir,verifyReference),prior=binding.contract.rollover?.predecessor;
   const component=bundle.asset_component?.candidate,assetHash=krm.assets?.manifest_sha256;
+  if(applied)check(bundle.release?.asset_sha===binding.contract.assets?.git_sha&&
+    krm.assets.git_sha===binding.contract.assets.git_sha&&sameHash(assetHash,binding.contract.assets.manifest_sha256)&&
+    sameHash(m.asset_manifest_sha256,assetHash),'KRM_APPLIED_RETIREMENT_COMPONENT');
   let overlayChain=null;
   if(spec.web_overlays?.length){
     check(bundle.release?.asset_sha===binding.contract.assets?.git_sha&&krm.assets.git_sha===binding.contract.assets?.git_sha&&
@@ -109,6 +127,10 @@ export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,dep
       baseRelease:bundle.release,baseFence:journal.lease.fencing_generation,baseFiles:bundle.files});
   }
   const checkedRetirements=retired=>{
+    if(applied)check(retired.every(r=>KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.relative_path)&&
+      !bundle.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())&&
+      !m.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())&&
+      !fs.existsSync(boundedPath(productionRoot,r.relative_path))),'KRM_APPLIED_RETIREMENT_REINTRODUCED');
     check(!overlayChain||retired.every(r=>!overlayChain.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())),
       'KRM_ACCEPTED_RETIREMENT_REINTRODUCED');return retired;
   };
@@ -180,11 +202,11 @@ export function inspectKrmAssetStage(stageRoot,manifest,releaseManifest) {
   return inspectAssets(stageRoot,manifest,{tracked:source});
 }
 
-export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM,releaseManifest,productionRoot}) {
+export function verifyKrmAssetSources({privateRoot, basePackageRoot, stageRoot, verifyRemote = true,contract=KRM,releaseManifest,productionRoot,releaseData}) {
   const KRM=contract;
   const a = KRM.assets, retired=releaseManifest?[...verifyKrmRetirementSources(releaseManifest,productionRoot,KRM),
     ...verifyKrmInheritedRetirementSources(releaseManifest,productionRoot,KRM),
-    ...verifyKrmFinalizedRetirementSources(releaseManifest,productionRoot,KRM)]:[];
+    ...verifyKrmFinalizedRetirementSources(releaseManifest,productionRoot,KRM,0,releaseData)]:[];
   check(privateRoot && basePackageRoot && stageRoot, 'KRM_ASSET_ROOTS_REQUIRED');
   for(const root of [privateRoot,basePackageRoot,stageRoot])
     check(!path.resolve(root).split(path.sep).some(x=>x.toLowerCase()==='ghost-island-production'),

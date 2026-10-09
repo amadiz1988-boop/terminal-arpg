@@ -20,6 +20,10 @@ import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} fr
 import {metadataOnlyIncrement} from '../../../scripts/build-web-runtime-asset-package-v1.2.0.mjs';
 import {verifyReference,sameHash} from '../krm-executor-contract.mjs';
 import {verifyKrmCompositeAssetExtension} from '../krm-rollover-admission.mjs';
+import * as executorContract from '../krm-executor-contract.mjs';
+import * as rolloverAdmission from '../krm-rollover-admission.mjs';
+import * as successorContract from '../krm-successor-contract.mjs';
+import {verifyKrmFinalizedRetirementSources} from '../krm-private-asset-gate.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../../',import.meta.url));
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -99,6 +103,80 @@ function sourceModule(p,names,imports){
   const code=source.replace(/^import[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'').replaceAll('import.meta.url',JSON.stringify(pathToFileURL(path.join(toolingRoot,p)).href));
   return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{sameHash,...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
 }
+
+// Optional exact-input replay: no fixture tree, writes, full baseline probe or seal.
+test('APPLIED retirement exact predecessor replay and negative proof cases',
+ {skip:!process.env.KRM_RETIREMENT_PRODUCER},async t=>{
+ const packetFile=process.env.KRM_RETIREMENT_PRODUCER;
+ const packet=baseline.readJson(packetFile),readRef=r=>{
+   const bytes=fs.readFileSync(r.path);assert.equal(sha(bytes),r.sha256.toLowerCase());return JSON.parse(bytes);
+ };
+ const c=readRef(packet.refs['seal-contract']),m=readRef(packet.refs.manifest),d=readRef(packet.refs.release),root=m.production_root;
+ const retired='public/ro/client/ui/original/login/t_login.jpg',journalPath='.local/ro-stack/krm-transactions/'+c.rollover.predecessor.transaction_id+'/journal.json';
+ const before=sha(fs.readFileSync(path.join(root,journalPath)));
+ await t.test('actual files and actual shared proof accept the retired asset',()=>{
+   const rows=verifyKrmFinalizedRetirementSources(m,root,c,0,d);
+   assert.equal(rows.length,1);assert.equal(rows[0].relative_path,retired);
+   assert.equal(fs.existsSync(path.join(root,retired)),false);
+ });
+ await t.test('Web admission forwards the exact release to the retirement consumer',()=>{
+   let reached=false;
+   const webGate=sourceModule('ops/ro-stack/web-complete-manifest.mjs',['admission'],{
+     fs,path,createHash,spawnSync,fileURLToPath,...baseline,...identity,...releaseData,G95,POST_DEBT,
+     verifyKrmAssetSources:args=>{
+       assert.equal(args.releaseData,d);
+       assert.equal(verifyKrmFinalizedRetirementSources(args.releaseManifest,args.productionRoot,args.contract,0,args.releaseData)[0].relative_path,retired);
+       reached=true;throw Error('RETIREMENT_BOUNDARY_VERIFIED');
+     }
+   });
+   assert.throws(()=>webGate.admission(packet.refs.manifest.path,root,{contract:c,releaseData:d,verifyRemote:false}),/RETIREMENT_BOUNDARY_VERIFIED/);
+   assert.equal(reached,true);
+ });
+ // Negative transport fixtures return edited copies of authenticated local facts.
+ // All validation code, including the shared APPLIED proof, runs unchanged.
+ const cases={
+  'missing full release':f=>f.d=undefined,
+  'wrong bound release digest':f=>f.c.binding.release_manifest_digest='0'.repeat(64),
+  'unbound predecessor':f=>f.c.binding.predecessor.transaction.fence++,
+  'wrong owner':f=>f.c.owner='FOREIGN',
+  'wrong journal hash':f=>f.c.rollover.predecessor.journal_sha256='0'.repeat(64),
+  'wrong bundle hash':f=>f.c.rollover.predecessor.bundle_sha256='0'.repeat(64),
+  'wrong revision':f=>f.c.rollover.predecessor.journal_revision++,
+  'wrong transaction':f=>f.c.rollover.predecessor.transaction_id='FOREIGN',
+  'wrong lease identity':f=>f.c.rollover.predecessor.lease_id='FOREIGN',
+  'unapproved closure':f=>f.c.rollover.evidence_closure='ACCEPTED_BASELINE_V1',
+  'wrong lease fence':f=>f.edit=(p,x)=>{if(p===successorContract.KRM_LEASE)x.fencing_generation++;},
+  'wrong pending owner':f=>f.edit=(p,x)=>{if(p===successorContract.KRM_PENDING)x.owner_task_id='FOREIGN';},
+  'wrong product state':f=>f.edit=(p,x)=>{if(p===executorContract.STATE)x.current_deploy_id='FOREIGN';},
+  'missing stage':f=>f.edit=(p,x)=>{if(p===journalPath)delete x.stages.web;},
+  'changed stage hash':f=>f.edit=(p,x)=>{if(p===journalPath)x.stages.web.sha256='0'.repeat(64);},
+  'incomplete stage':f=>f.edit=(p,x)=>{if(p.endsWith('/stages/web.json'))x.result='INCOMPLETE';},
+  'wrong stage fence':f=>f.edit=(p,x)=>{if(p.endsWith('/stages/web.json'))x.fencing_generation++;},
+  'changed sealed binding':f=>f.edit=(p,x)=>{if(p==='producer-contract.json')x.owner='FOREIGN';},
+  'wrong component hash':f=>f.c.assets.manifest_sha256='0'.repeat(64),
+  'wrong component git':f=>f.c.assets.git_sha='0'.repeat(40),
+  'wrong manifest component':f=>f.m.asset_manifest_sha256='0'.repeat(64),
+  'reintroduced current asset':f=>f.m.files.push({path:retired}),
+  'case-aliased reintroduced asset':f=>f.m.files.push({path:retired.toUpperCase()}),
+  'reintroduced applied payload':f=>f.edit=(p,x)=>{if(p.endsWith('/bundle/bundle.json')&&p.includes(c.rollover.predecessor.transaction_id))x.files.push({path:retired});},
+  'live asset present':f=>f.present=true
+ };
+ const verified=new Map(),plain=new Map();
+ for(const [name,edit] of Object.entries(cases))await t.test('rejects '+name,()=>{
+   const f={c:structuredClone(c),m:structuredClone(m),d:structuredClone(d),edit:()=>{}};edit(f);
+   const copy=(cache,key,read,p)=>{if(!cache.has(key))cache.set(key,read());const x=structuredClone(cache.get(key));f.edit(p,x);return x;};
+   const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources'],{
+     path,spawnSync,fileURLToPath,...baseline,...material,...identity,...executorContract,...rolloverAdmission,...releaseData,...successorContract,
+     fs:{...fs,existsSync:p=>f.present&&p.replaceAll('\\','/').endsWith(retired)?true:fs.existsSync(p)},
+     readJson:p=>copy(plain,p,()=>baseline.readJson(p),path.relative(root,p).replaceAll('\\','/')),
+     verifyReference:(r,ref)=>copy(verified,r+'|'+ref.path+'|'+ref.sha256,()=>verifyReference(r,ref),ref.path)
+   });
+   assert.throws(()=>gate.verifyKrmFinalizedRetirementSources(f.m,root,f.c,0,f.d),/KRM_|V2_/);
+ });
+ assert.equal(sha(fs.readFileSync(path.join(root,journalPath))),before,'production journal unchanged');
+ console.log('APPLIED_RETIREMENT_REPLAY '+JSON.stringify({packet_sha256:sha(fs.readFileSync(packetFile)),
+   journal_sha256:before,negativeCases:Object.keys(cases).length,productionTouched:false}));
+});
 
 test('accepted same component retirement uses direct finalized baseline without historical recursion',()=>{
  const retired='public/ro/client/ui/original/login/t_login.jpg',authorized=identity.KRM.rollover.predecessor.web_overlays.flatMap(o=>o.live_amendment?.removed||[]),row={relative_path:retired,sha256:authorized.find(r=>r.path===retired).predecessor_sha256.toLowerCase()},baseBytes=Buffer.from(JSON.stringify({assets:[row]}));
