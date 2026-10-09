@@ -60,3 +60,26 @@ test('real HUNT evidence imports, round-trips and rejects changed identities',{s
  assert.throws(()=>importExistingNativeBuild(p,'0'.repeat(64),opts));
  assert.throws(()=>importExistingNativeBuild(p,h,{...opts,sha:'0'.repeat(40)}),/HUNT_OWNER_SOURCE/);
 });
+
+// Exact current build replay; no compilation, task, runtime or file mutations.
+test('funds resume actual package imports and rejects drift',{skip:!process.env.FUNDS_IMPORT_INPUT},async()=>{
+ const {FUNDS_RESUME_PROFILE,FUNDS_RESUME_PINS:F,importScopedNativeBuild}=await import('../krm-scoped-native-build.mjs');
+ const file=process.env.FUNDS_IMPORT_INPUT,bytes=fs.readFileSync(file),i=JSON.parse(bytes),digest=createHash('sha256').update(bytes).digest('hex');
+ const options={owner:i.owner_task_id,sha:F.source},b=importExistingNativeBuild(file,digest,options);
+ assert.equal(isScopedProfile(FUNDS_RESUME_PROFILE),true);assert.deepEqual(inspectExistingNativeBuild(b,i.roots.native,i.contract),b);
+ assert.equal(b.native_rebuilt,false);assert.equal(b.tests_executed_by_importer,false);assert.equal(b.tests_run[0].checks,23);
+ assert.equal(b.binary_sha256,'d4683da36fc38c3354c46d0205f2a67cadf2e28f91725d726deaa92a66d964b8');
+ assert.equal(b.accepted_baseline_artifacts.length,8);assert.equal(b.config_artifacts.length,5);
+ for(const edit of [x=>x.contract.native_build.source_sha='0'.repeat(40),x=>x.contract.native_build.parent_sha=F.source,
+  x=>x.contract.native_build.baseline_sha=F.source,x=>x.contract.native_build.test_source_sha=F.parent,
+  x=>x.contract.native_build.changed_runtime_paths.push('src/map/pc.cpp'),x=>x.contract.native_build.changed_config_paths.push('db/re/mob_db.yml'),
+  x=>x.evidence.package.sha256='0'.repeat(64),x=>delete x.evidence.baseline,x=>x.owner_task_id='FOREIGN',
+  x=>x.roots.native=x.roots.metadata]){
+  const changed=structuredClone(i);edit(changed);assert.throws(()=>importScopedNativeBuild(changed,file,digest,options));
+ }
+ for(const edit of [x=>x.artifacts[2].sha256='0'.repeat(64),x=>x.symbols.sha256='0'.repeat(64),
+  x=>x.config_artifacts[0].sha256='0'.repeat(64),x=>x.tests_run[0].checks=22,x=>x.test_applicability[1].source_sha=F.parent]){
+  const changed=structuredClone(b);edit(changed);assert.throws(()=>inspectExistingNativeBuild(changed,i.roots.native,i.contract),/RECEIPT_CHANGED/);
+ }
+ assert.throws(()=>importExistingNativeBuild(file,'0'.repeat(64),options));
+});

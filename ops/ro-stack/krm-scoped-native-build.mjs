@@ -13,6 +13,9 @@ export const SCOPED_CONFIG=['conf/persistent_agent_commands.json','conf/card_syn
 // command contract change.
 export const HUNT_PROFILE='HUNT_SAFETY_SCOPED_BUILD_V1';
 export const HUNT_B1_PROFILE='HUNT_B1_SCOPED_BUILD_V1';
+export const FUNDS_RESUME_PROFILE='HUNT_FUNDS_RESUME_BUILD_V1';
+export const FUNDS_RESUME_PINS=Object.freeze({source:'dc91bb9d30e5dd51eeaeee0e1667c46eea24f69b',parent:'dc686f38f4b4b323d65572e6035f49f1a9989e4b',test_source:'db759391da49995e32a55771b73fc9b91ce0dda0',package:'1691dc818a1a1a9e2a309b803e2c4e18b043b48c23d1d2476a9e337bfaf9fb08',baseline:'ebb6d2ceac1d2b4cbc8e9d722a9d12aa58dbf0b9976190eb332bc1e3929ae254'});
+const FUNDS_PATHS=['src/map/persistent_agent.cpp','tools/pa-hunt-safety/test-funds-standby-travel.py'];
 export const FARM_RESTORE_PROFILE='HUNT_FARM_RESTORE_BUILD_V1';
 export const FARM_RESTORE_PINS=Object.freeze({baseline_source:'813a2ca6dc7447b0b3423bc927f0c1f326f89c78',
   parent:'f1c821522cf077cee7e0127b3b2c86a1b94f3e5e',test_source:'89411af1eb0cf8af34e4535cfa0ed9b1a04e8591',
@@ -59,7 +62,7 @@ export const REFINE_DATA_PINS=Object.freeze({
 });
 const REFINE_EVIDENCE=['baseline','manifest','previous_manifest','audit'];
 const REFINE_COUNTS={1010:18,1011:29,6223:41,6224:41};
-export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE];
+export const SCOPED_PROFILES=[SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE,FUNDS_RESUME_PROFILE];
 export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
 const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -221,6 +224,13 @@ export function verifyFarmRestoreTestSources(current,tested,parent){
   return true;
 }
 export function scopedProfile(c){
+  if(c?.native_build?.profile===FUNDS_RESUME_PROFILE){const p=c.native_build,F=FUNDS_RESUME_PINS;
+    need(p.schema_version===1&&p.source_sha===F.source&&p.baseline_sha===F.parent&&p.parent_sha===F.parent&&p.test_source_sha===F.test_source&&
+      c.native.accepted_source_sha===F.source&&p.release_ref===c.native.release_ref&&/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(p.release_ref)&&
+      c.rollover?.native_mode==='APPLY'&&c.rollover.predecessor?.release?.native_sha===F.parent&&eq(p.config_paths,SCOPED_CONFIG)&&
+      eq(p.changed_runtime_paths,[FUNDS_PATHS[0]])&&eq(p.changed_config_paths,[])&&p.compiled_sha===undefined&&p.converter_sha===undefined&&
+      eq(p.evidence,{package:F.package,baseline:F.baseline}),'FUNDS_PROFILE');return p;
+  }
   if(c?.native_build?.profile===FARM_RESTORE_PROFILE)return farmRestoreProfile(c);
   if(c?.native_build?.profile===HUNT_B1_PROFILE){const p=c.native_build;
     need(p.schema_version===1&&/^[a-f0-9]{40}$/.test(p.source_sha||'')&&p.source_sha!==p.baseline_sha&&p.source_sha!==HUNT_B1_PINS.intermediate&&p.baseline_sha===HUNT_B1_PINS.parent&&
@@ -246,6 +256,12 @@ export function scopedProfile(c){
   return p;
 }
 export function scopedCoverage(result){
+  if(result.native_build?.profile===FUNDS_RESUME_PROFILE){
+    need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
+      eq(result.tests_run.map(r=>[r.test_suite,r.checks,r.result,r.source_sha]),[['FUNDS_STANDBY_TRAVEL',23,'PASS',FUNDS_RESUME_PINS.source]])&&
+      result.test_applicability?.[1]?.disposition==='DIRECT_ACTUAL_HANDLER_WITH_DOUBLES'&&
+      result.native_rebuilt===false&&result.binaries_copied===false&&result.tests_executed_by_importer===false,'FUNDS_COVERAGE');return true;
+  }
   if(result.native_build?.profile===FARM_RESTORE_PROFILE){
     need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
       eq(result.tests_run.map(r=>[r.test_suite,r.checks]),FARM_TESTS)&&result.tests_run.every(r=>r.result==='PASS')&&
@@ -294,6 +310,7 @@ export function assertScopedBaseline(build,baseline){
   return true;
 }
 export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  if(i?.contract?.native_build?.profile===FUNDS_RESUME_PROFILE)return importFundsResumeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===FARM_RESTORE_PROFILE)return importFarmRestoreBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===HUNT_B1_PROFILE)return importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===REFINE_DATA_PROFILE)return importRefineDataBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
@@ -622,4 +639,57 @@ function importHuntScopedBuild(i,inputFile,inputHash,{owner,sha:requested,metada
     original_build:{source_sha:requested,receipt:i.evidence.build},metadata_producer:producer,input_identity:{path:path.resolve(inputFile),sha256:inputHash},
     native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};
   scopedCoverage(result);return result;
+}
+
+// Exact funds-standby correction on the current applied Native generation.
+function importFundsResumeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  const c=i.contract,p=scopedProfile(c),roots=i.roots;
+  need(i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&p.source_sha===requested&&
+    eq(Object.keys(roots).sort(),['metadata','native']),'FUNDS_OWNER_ROOTS');Object.values(roots).forEach(safe);
+  need(git(roots.native,'rev-parse','HEAD')===requested&&git(roots.native,'rev-parse',requested+'^')===p.parent_sha&&
+    !git(roots.native,'status','--porcelain')&&git(roots.native,'remote','get-url','origin')===c.native.repository&&
+    eq(git(roots.native,'diff','--name-only',p.parent_sha,requested).split(/\r?\n/),FUNDS_PATHS),'FUNDS_SOURCE');
+  need(eq(Object.keys(i.evidence).sort(),['baseline','package']),'FUNDS_EVIDENCE_SET');
+  const files=Object.fromEntries(Object.entries(i.evidence).map(([k,r])=>{need(r.sha256.toLowerCase()===p.evidence[k],'FUNDS_EVIDENCE_PIN');return[k,ref(r)];}));
+  const baseline=json(files.baseline),q=json(files.package),build=json(ref(q.build)),test=json(ref(q.testEvidence));
+  need(baseline.schema_version==='native-build-v1'&&baseline.native_git_sha===p.parent_sha&&baseline.owner_task_id===owner&&
+    baseline.tests_result==='PASS'&&baseline.canonical_repository===c.native.repository,'FUNDS_BASELINE');
+  need(q.schema==='hunt-funds-resume-source-build-package-v1'&&q.source===requested&&q.parent===p.parent_sha&&q.baseline===p.parent_sha&&
+    q.sourceClean===true&&q.productionTouched===false&&path.resolve(q.sourceRoot)===path.resolve(roots.native)&&
+    q.tree===git(roots.native,'rev-parse',requested+'^{tree}')&&eq(q.changedPaths,FUNDS_PATHS)&&eq(q.files.map(r=>r.path),FUNDS_PATHS),'FUNDS_PACKAGE');
+  for(const r of q.files){const f=sourceFile(roots.native,r.path);need(sha(f)===r.sha256.toLowerCase()&&
+    git(roots.native,'hash-object','--path='+r.path,f)===r.blob&&git(roots.native,'rev-parse',requested+':'+r.path)===r.blob,'FUNDS_SOURCE_BYTES');}
+  need(git(roots.native,'rev-parse',requested+':'+FUNDS_PATHS[1])===git(roots.native,'rev-parse',p.test_source_sha+':'+FUNDS_PATHS[1]),'FUNDS_TEST_SOURCE');
+  const actual=execFileSync('git',['diff','--binary',p.parent_sha,requested],{cwd:roots.native,windowsHide:true,maxBuffer:4*2**20});
+  need(farmRestorePatchText(actual)===farmRestorePatchText(fs.readFileSync(ref(q.acceptedExactPatch))),'FUNDS_PATCH');
+  const args=['src/map/map-server.vcxproj','/t:Build','/p:Configuration=Release','/p:Platform=x64','/m:1','/nr:false','/v:minimal','/nologo'];
+  need(build.source===requested&&build.exitCode===0&&build.error===null&&build.trackedClean===true&&build.productionTouched===false&&build.nativeRestart===false&&
+    build.argv.length===9&&args.every(a=>build.argv.filter(x=>x===a).length===1)&&build.argv.some(a=>a.startsWith('/p:SolutionDir=')&&path.resolve(a.slice(15))===path.resolve(roots.native)),'FUNDS_BUILD');
+  const log=fs.readFileSync(ref(build.stdout),'utf8');ref(build.stderr);need(/map-server\.vcxproj -> /.test(log)&&!/: error /.test(log),'FUNDS_BUILD_LOG');
+  const guard=json(ref(q.guard)),plan=json(ref(q.guardPlan));need(guard.result==='PASS'&&eq(guard.errors,[])&&guard.projectedBytes>=plan.extraBytes&&
+    plan.schema==='storage-plan-v1'&&plan.operation==='build'&&plan.scope==='NON_PRODUCTION'&&plan.owner===owner&&plan.extraBytes>0&&
+    path.resolve(plan.outputRoot)===path.resolve(roots.native)&&guard.authority==='CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT','FUNDS_CAPACITY');
+  const text=fs.readFileSync(sourceFile(roots.native,FUNDS_PATHS[0]),'utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
+  need(test.exitCode===0&&test.production===false&&test.layer==='FULL_ACTUAL_TELEPORT_HANDLER_WITH_SQL_AND_EFFECT_DOUBLES'&&
+    test.sourceRef===null&&test.sourceHash===hash(text)&&test.output==='FUNDS_STANDBY_TRAVEL_PASS=23\n','FUNDS_TEST');
+  need(eq(baseline.artifacts.map(r=>r.path),['char-server.exe','login-server.exe','map-server.exe'])&&eq(baseline.config_artifacts.map(r=>r.source_path),SCOPED_CONFIG),'FUNDS_BASELINE_SET');
+  const observe=r=>{const f=safe(r.source_file);need(sha(f)===r.sha256.toLowerCase()&&fs.statSync(f).size===r.size,'FUNDS_RETAINED');return{...r};};
+  const artifacts=baseline.artifacts.slice(0,2).map(observe),configs=baseline.config_artifacts.map(r=>{observe(r);
+    need(git(roots.native,'rev-parse',requested+':'+r.source_path)===git(roots.native,'rev-parse',p.parent_sha+':'+r.source_path),'FUNDS_CONFIG');return{...r,source_git_sha:requested};});
+  const retained=[...artifacts.map(r=>({path:r.path,sha256:r.sha256.toLowerCase(),size:r.size})),...configs.map(r=>({path:r.source_path,sha256:r.sha256.toLowerCase(),size:r.size}))];
+  need(eq(q.retained.map(r=>({path:r.path,sha256:r.sha256.toLowerCase(),size:r.size})),retained),'FUNDS_RETAINED_SET');
+  const binary=artifact(roots.native,'map-server.exe'),symbols=artifact(roots.native,'map-server.pdb');
+  need(q.artifacts.length===2&&eq(q.artifacts,build.artifacts)&&q.predecessorArtifacts.length===2,'FUNDS_ARTIFACT_SET');
+  for(const [n,row] of [binary,symbols].entries())need(path.resolve(ref(build.artifacts[n]))===path.resolve(row.source_file)&&build.artifacts[n].bytes===row.size,'FUNDS_BINARY');
+  q.predecessorArtifacts.forEach(ref);need(q.predecessorArtifacts[0].sha256.toLowerCase()===baseline.artifacts[2].sha256.toLowerCase(),'FUNDS_OLD_MAP');artifacts.push(binary);
+  const producer={root:roots.metadata,git_sha:git(roots.metadata,'rev-parse','HEAD'),module_sha256:sha(new URL(import.meta.url)),created_at:metadata?.created_at||new Date().toISOString()};need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
+  const result={schema_version:'native-build-v1',evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',
+    owner_task_id:owner,native_git_sha:requested,canonical_repository:c.native.repository,canonical_branch:c.native.release_ref.slice(11),native_build:p,
+    source_root:roots.native,build_configuration:'Release x64',source_tree_state:'CLEAN',binary_path:binary.source_file,binary_sha256:binary.sha256,artifacts,symbols,config_artifacts:configs,
+    accepted_baseline_artifacts:[...baseline.artifacts.map(({path,sha256})=>({path,sha256})),...baseline.config_artifacts.map(r=>({path:r.source_path,sha256:r.sha256}))],
+    tests_run:[{test_suite:'FUNDS_STANDBY_TRAVEL',checks:23,result:'PASS',source_sha:requested,receipt:q.testEvidence}],tests_result:'PASS',
+    test_applicability:[{disposition:'REUSE_ACCEPTED_UNCHANGED_BASELINE',source_sha:p.parent_sha,receipt:i.evidence.baseline,live_acceptance:'NOT_RUN'},
+      {disposition:'DIRECT_ACTUAL_HANDLER_WITH_DOUBLES',source_sha:requested,test_source_sha:p.test_source_sha,changed_runtime_paths:[FUNDS_PATHS[0]],limitations:[test.limits],live_acceptance:'NOT_RUN'}],
+    original_build:{source_sha:requested,receipt:q.build},metadata_producer:producer,input_identity:{path:path.resolve(inputFile),sha256:inputHash},
+    native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};scopedCoverage(result);return result;
 }
