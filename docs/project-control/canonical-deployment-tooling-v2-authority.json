@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "1ddebc7758d5ed60514aed671e8a857a6c7101ba",
+  "tooling_sha": "9cbab28a238f6d3c51a9fd9630731ca77b40e9fb",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -923,7 +923,39 @@
       "status": "ACTIVE",
       "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
       "manifest_digest": "AEA3F38BDA1B41037563D27BB1F0935133FCE6151657B762289471FCF3FE6277",
-      "product_version": "HUNT_SETTINGS_V3_R2_REPAIR_20261009"
+      "product_version": "HUNT_SETTINGS_V3_R2_REPAIR_20261009",
+      "executor_continuation": {
+        "schema_version": "hunt-repair-executor-continuation-v1",
+        "original": {
+          "transaction_id": "HUNT_SETTINGS_V3_R2_REPAIR_20261009",
+          "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "producer": "1ddebc7758d5ed60514aed671e8a857a6c7101ba",
+          "producer_fingerprint": "15698A25AE3B46E791B33FB7A784E644B16DF13AF9E406D0CA5C3B352D4E2C8D",
+          "bundle_sha256": "2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576",
+          "producer_release_sha256": "60FF104DC381003CD800663732F8BA79B24A6FCCBD1CBDB60F5EF4603C28E880",
+          "release_sha256": "9FF14CAC1F177901B88EE4FA9FC5D440763B2750F8E45B501B9084A0E3D50069",
+          "release_digest": "AEA3F38BDA1B41037563D27BB1F0935133FCE6151657B762289471FCF3FE6277"
+        },
+        "authorization_id": "PC9_G124_2708_EXACT_CONSUMER_CONTINUATION_COMMIT_20261009",
+        "actions": [
+          "precheck",
+          "admit",
+          "apply",
+          "health",
+          "acceptance",
+          "finalize"
+        ],
+        "executor_sha": "9cbab28a238f6d3c51a9fd9630731ca77b40e9fb",
+        "fingerprint": "9A229A90EAB57A64DCD058F16DC8400A16D15E26DAA958F1997FE5458171475B",
+        "changed_paths": [
+          "ops/ro-stack/krm-executor-contract.mjs",
+          "ops/ro-stack/krm-release-bundle.mjs",
+          "ops/ro-stack/krm-v2-authority.mjs",
+          "ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs",
+          "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs"
+        ],
+        "diff_sha256": "F5F9BE5826DBAB289FD2FD49A2414DDDAC57EE54D299DFB096173A173FFC1FF8"
+      }
     }
   },
   "workline": "G8L-96",
@@ -1011,7 +1043,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "15698A25AE3B46E791B33FB7A784E644B16DF13AF9E406D0CA5C3B352D4E2C8D",
+  "executor_fingerprint": "9A229A90EAB57A64DCD058F16DC8400A16D15E26DAA958F1997FE5458171475B",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
