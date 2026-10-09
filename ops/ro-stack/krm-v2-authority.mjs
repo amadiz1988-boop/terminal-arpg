@@ -122,6 +122,7 @@ export const G106_CLOSURE_PATHS=Object.freeze([
   'docs/CURRENT_STATUS.md','docs/debugging/g106-release-consumer-registry.json'
 ]);
 export function assertG111BClosureAction(identity,action){
+  if(identity?.hunt_repair_continuation){requireFact([...HUNT_REPAIR_ACTIONS,'rollover','mutation-entry'].includes(action),'HUNT_REPAIR_ACTION');return;}
   if(identity?.hunt_recovery){requireFact(['postapply-precheck','close-failed'].includes(action),'HUNT_RECOVERY_CLOSURE_ONLY');return;}
   requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure&&!identity?.g105_technical_closure&&!identity?.hunt_technical_closure&&!identity?.refine_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
 }
@@ -281,6 +282,63 @@ export function verifyHuntClosureTooling({bundle,bundleHash,producerRelease,tool
   bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),
   'HUNT_CLOSURE_RETAINED_TOOLING');
  return identity;
+}
+
+// One already sealed repair bundle may use its independently admitted reader fix.
+export const HUNT_REPAIR_CONTINUATION=Object.freeze({
+ transaction_id:'HUNT_SETTINGS_V3_R2_REPAIR_20261009',owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',
+ producer:'1ddebc7758d5ed60514aed671e8a857a6c7101ba',
+ producer_fingerprint:'15698A25AE3B46E791B33FB7A784E644B16DF13AF9E406D0CA5C3B352D4E2C8D',
+ bundle_sha256:'2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576',
+ producer_release_sha256:'60FF104DC381003CD800663732F8BA79B24A6FCCBD1CBDB60F5EF4603C28E880',
+ release_sha256:'9FF14CAC1F177901B88EE4FA9FC5D440763B2750F8E45B501B9084A0E3D50069',
+ release_digest:'AEA3F38BDA1B41037563D27BB1F0935133FCE6151657B762289471FCF3FE6277'
+});
+export const HUNT_REPAIR_PATHS=Object.freeze([
+ 'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-v2-authority.mjs',
+ 'ops/ro-stack/tests/test-krm-rollover-binary-history.mjs','ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs'
+]);
+export const HUNT_REPAIR_ACTIONS=Object.freeze(['precheck','admit','apply','health','acceptance','finalize']);
+export function validateHuntRepairAuthority(d,authority,facts,action){
+ const p=HUNT_REPAIR_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
+ requireFact(a?.schema_version==='hunt-repair-executor-continuation-v1'&&same(a.original,p)&&
+  a.authorization_id==='PC9_G124_2708_EXACT_CONSUMER_CONTINUATION_COMMIT_20261009'&&same(a.actions,HUNT_REPAIR_ACTIONS)&&
+  d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
+  d.cutover.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&
+  d.executor.sha256===p.producer_fingerprint,'HUNT_REPAIR_ORIGINAL');
+ requireFact(action===undefined||HUNT_REPAIR_ACTIONS.includes(action),'HUNT_REPAIR_ACTION');
+ requireFact(hex(a.executor_sha,40)&&a.executor_sha!==p.producer&&a.executor_sha===authority.tooling_sha&&
+  authority.executor_fingerprint===a.fingerprint&&facts.head===a.executor_sha&&facts.remote_tooling_sha===a.executor_sha&&
+  facts.clean===true&&facts.repository===REPOSITORY&&hex(a.fingerprint,64)&&facts.fingerprint===a.fingerprint,'HUNT_REPAIR_EXECUTOR');
+ requireFact(same(a.changed_paths,[...HUNT_REPAIR_PATHS].sort())&&same(facts.hunt_repair_changed_paths,a.changed_paths)&&
+  hex(a.diff_sha256,64)&&facts.hunt_repair_diff_sha256===a.diff_sha256,'HUNT_REPAIR_SOURCE_SCOPE');
+ return a;
+}
+export function huntRepairReleaseFromSealed(bundle,bundleHash,producerRelease){
+ const p=HUNT_REPAIR_CONTINUATION;
+ requireFact(sameHash(bundleHash,p.bundle_sha256)&&bundle.tooling?.git_sha===p.producer&&bundle.owner_task_id===p.owner&&
+  sameHash(bundle.producer_binding?.release?.sha256,p.producer_release_sha256),'HUNT_REPAIR_BUNDLE');
+ const body=structuredClone(producerRelease);
+ body.cutover={schema_version:'krm-canonical-cutover-v2',product_version:p.transaction_id,executor_exact_sha:p.producer,
+  bundle_sha256:bundleHash,sql_identity:dataHash(bundle.sql),config_identity:dataHash(bundle.config||[]),web_overlay_chain:[],
+  mutation_scope:[...new Set(stagesFor(bundle).filter(s=>!adoptsStage(bundle,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort(),
+  rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,preimages_sha256:dataHash(bundle.rollback)}};
+ const d=sealReleaseData(body);requireFact(d.digest===p.release_digest,'HUNT_REPAIR_RELEASE');return d;
+}
+export function assertHuntRepairRetainedTooling(bundle,executorFiles,hashFile){
+ requireFact(bundle.executor_tooling?.length===executorFiles.length&&bundle.executor_tooling.every((r,i)=>
+  r.path===executorFiles[i]&&(HUNT_REPAIR_PATHS.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
+  bundle.abort_tooling?.length===2&&['krm-abort.mjs','krm-abort-lineage.mjs'].every((n,i)=>
+   bundle.abort_tooling[i].path==='ops/ro-stack/'+n&&sameHash(hashFile(bundle.abort_tooling[i].path),bundle.abort_tooling[i].sha256))&&
+  bundle.dashboard_ownership==='krm-dashboard-caller-ownership-v2'&&bundle.dashboard_caller_helper?.path==='ops/ro-stack/dashboard-caller-job.ps1'&&
+  sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),'HUNT_REPAIR_RETAINED_TOOLING');
+ return true;
+}
+export function verifyHuntRepairTooling({bundle,bundleHash,producerRelease,toolingRoot,executorFiles,hashFile}){
+ requireFact(path.resolve(toolingRoot)===path.resolve(TOOL_ROOT),'HUNT_REPAIR_ROOT');
+ const d=huntRepairReleaseFromSealed(bundle,bundleHash,producerRelease),identity=canonicalLiveAuthority(d);
+ requireFact(identity.hunt_repair_continuation,'HUNT_REPAIR_AUTHORITY_REQUIRED');
+ assertHuntRepairRetainedTooling(bundle,executorFiles,hashFile);return identity;
 }
 
 // Exact refine data closure adopts immutable f83 producer bytes for closure actions only.
@@ -567,7 +625,9 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
     validateHuntClosureAuthority(d,authority,facts):null;
   const refine=d.release_id===REFINE_CLOSURE_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
     validateRefineClosureAuthority(d,authority,facts):null;
-  if(!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+  const huntRepair=d.release_id===HUNT_REPAIR_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
+    validateHuntRepairAuthority(d,authority,facts,recoveryAction):null;
+  if(!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine&&!huntRepair){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
   requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
   requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
@@ -589,6 +649,7 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
       same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
+    ...(huntRepair?{hunt_repair_continuation:huntRepair}:{}),
     ...(g114?{g114_recovery:g114}:{}),...(recovery?{g106_recovery:recovery}:{}),...(huntRecovery?{hunt_recovery:huntRecovery,hunt_technical_closure:huntRecovery}:{}),
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
     ...(g105?{[g105.closure?'g105_technical_closure':'g105_unstarted_continuation']:g105}: {}),...(hunt?{hunt_technical_closure:hunt}: {}),...(refine?{refine_technical_closure:refine}: {}),...(service?{service_rollback_continuation:service}: {}),...(g111?{
@@ -651,6 +712,10 @@ export function canonicalLiveAuthority(d,{continuationAction,recoveryAction}={})
   if(d.release_id===HUNT_CLOSURE_CONTINUATION.transaction_id){
     facts.hunt_changed_paths=git('diff','--name-only',HUNT_CLOSURE_CONTINUATION.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
     facts.hunt_diff_sha256=bytesHash(gitBytes('diff','--binary','--no-ext-diff',HUNT_CLOSURE_CONTINUATION.producer,'HEAD'));
+  }
+  if(d.release_id===HUNT_REPAIR_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation){
+    facts.hunt_repair_changed_paths=git('diff','--name-only',HUNT_REPAIR_CONTINUATION.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort();
+    facts.hunt_repair_diff_sha256=bytesHash(gitBytes('diff','--binary','--no-ext-diff',HUNT_REPAIR_CONTINUATION.producer,'HEAD'));
   }
   if(d.release_id===G108_PINS.transaction_id&&authority.g108_not_started_amendment!==undefined)
     facts.g108_ref_sha=remote(G108_RECOVERY_REF);
