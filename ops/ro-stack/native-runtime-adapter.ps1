@@ -574,13 +574,25 @@ if ($Action -eq 'stop-remaining') {
   if ($all.Count -ne 0 -or $ports.Count -ne 0 -or (-not $script:huntBoot -and (Test-Path -LiteralPath (Join-Path $runtime 'state.json')))) { throw 'SECOND_STACK_FORBIDDEN' }
   $snapshot=Get-Snapshot
   if ($snapshot.openkore_runtime_count -ne 0 -or (-not $script:huntBoot -and $snapshot.dashboard_pid -le 0) -or $snapshot.database_pid -le 0) { throw 'PRESTART_DEPENDENCY_CHANGED' }
+  if ($script:huntBoot.database_pid -and ($snapshot.database_pid -ne $script:huntBoot.database_pid -or
+      $snapshot.services.database.started_at -cne $script:huntBoot.database_started_at)) { throw 'KRM_HUNT_POSTCOPY_DATABASE_CHANGED' }
 }
 # Existing Production procedure owns graceful stop, lifecycle lock, configured
 # environment, guard and exactly one replacement. No replacement runtime engine.
 $launcherAction = $Action
 if ($script:huntBoot -and $Action -ceq 'start' -and (Test-Path -LiteralPath (Join-Path $runtime 'state.json'))) {
-  $tracked = Read-GovernanceJson (Join-Path $runtime 'state.json')
+  # Legacy launcher state alone permits a leading UTF-8 BOM. Governance stays strict.
+  $bytes = [IO.File]::ReadAllBytes((Join-Path $runtime 'state.json'))
+  $offset = 0
+  if ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) { $offset = 3 }
+  $decoder = New-Object Text.UTF8Encoding($false,$true)
+  $tracked = $decoder.GetString($bytes,$offset,$bytes.Length-$offset) | ConvertFrom-Json -ErrorAction Stop
+  if (-not $tracked -or @($tracked.processes).Count -ne 3 -or
+      @($tracked.processes.name | Sort-Object -Unique).Count -ne 3) { throw 'KRM_HUNT_BOOT_TRACKED_STATE_INVALID' }
   foreach ($entry in @($tracked.processes)) {
+    if ($entry.name -cnotin @('login','char','map') -or
+        $entry.path -ine (Join-Path $runtime ('rathena/'+$entry.name+'-server.exe')) -or
+        $entry.id -isnot [ValueType] -or [double]$entry.id -ne [int]$entry.id) { throw 'KRM_HUNT_BOOT_TRACKED_STATE_INVALID' }
     if ([int]$entry.id -le 0 -or (Get-Process -Id ([int]$entry.id) -ErrorAction SilentlyContinue)) { throw 'KRM_HUNT_BOOT_STALE_PID_REUSED' }
   }
   $launcherAction = 'restart'

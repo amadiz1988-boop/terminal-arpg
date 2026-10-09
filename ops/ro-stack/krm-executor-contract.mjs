@@ -1509,7 +1509,7 @@ export function huntBootClaim(ctx) {
  return c;
 }
 export function assertHuntBootBudget(ctx,clock=Date.now()) {
- const c=huntBootClaim(ctx);check(c&&clock<=c.deadline_ms,'KRM_HUNT_BOOT_BUDGET_EXHAUSTED');
+ const c=huntPostcopyClaim(ctx)||huntBootClaim(ctx);check(c&&clock<=c.deadline_ms,'KRM_HUNT_BOOT_BUDGET_EXHAUSTED');
  check(equal(c.executor_claim,read(at(ctx.txRoot,'executor.lock.json'))),'KRM_HUNT_BOOT_EXECUTOR_CHANGED');
  ctx.assertOwned();return c;
 }
@@ -1549,10 +1549,74 @@ export function claimHuntBootRecovery(ctx,r,{proofFile,proofSha256,authority,sta
 }
 export function claimHuntBootAction(ctx,executor,action,authority) {
  const c=assertHuntBootBudget(ctx);
- check(['database-bootstrap','start','assets','web'].includes(action)&&equal(c.executor_claim,executor)&&
+ const post=c.authorization.authorization_id===HUNT_POSTCOPY_RECOVERY.authorization_id;
+ check((post?['start','assets','web']:['database-bootstrap','start','assets','web']).includes(action)&&equal(c.executor_claim,executor)&&
   equal(c.source_authority,authority),'KRM_HUNT_BOOT_ACTION');
  if(action!=='database-bootstrap')check(fs.existsSync(at(ctx.txRoot,'recovery/hunt-boot-database-bootstrap.json')),'KRM_HUNT_BOOT_DB_CLAIM_REQUIRED');
- writeNew(at(ctx.txRoot,'recovery/hunt-boot-'+action+'.json'),{action,executor_token:executor.token,at:now()});return c;
+ writeNew(at(ctx.txRoot,'recovery/hunt-'+(post?'postcopy':'boot')+'-'+action+'.json'),{action,executor_token:executor.token,at:now()});return c;
+}
+export const HUNT_POSTCOPY_RECOVERY=Object.freeze({...HUNT_BOOT_RECOVERY,
+ authorization_id:'PC9_HUNT_BOM_POSTCOPY_PRESTART_IMPLEMENT_COMMIT_20261009',
+ proof_sha256:'F9A6FA100A6EBF51B8904C7CD7D8F7298D89E9CBA2AAB33FE19FDDF7CDB19968',
+ claim_path:'recovery/hunt-postcopy-claim.json',database_pid:9348,database_started_at:'2026-10-09T04:02:28.6564372Z',
+ retained:Object.freeze({
+  'recovery/hunt-f32-boot-claim.json':'4C61867AC482358F9B21B8D87C234095DCA2A2CFBFDD900F415222C2C66FB135',
+  'recovery/hunt-boot-start.json':'BD3D02BB05875E34A878F1EBCD36AA1252169A90E57DA4E53BD0B74710D4E52E',
+  'authority/hunt-boot-database.json':'65E1F97538BACDF60F369DD326D9B321E3F087113BD2A3F045A5AF9D523F35AB',
+  'savepoints/preimage.json':'F17D9E0DB18B09C83FD954F95F4A72C3B934B6F5B8B692DD3F4D707A49BDBD47',
+  'savepoints/activity-opened.json':'554C26D81831E7EB13612502DF8B31FD4946E87C855B4699250BBC7EF70DA86C'
+ })
+});
+export function huntPostcopyClaim(ctx) {
+ const p=HUNT_POSTCOPY_RECOVERY,file=at(ctx.txRoot,p.claim_path);
+ if(!isHuntNativeRecovery(ctx)||!fs.existsSync(file))return null;
+ const c=read(file);huntBootClaim(ctx);
+ check(equal(c.authorization,p)&&equal(c.source_authority?.hunt_repair_continuation?.postcopy_recovery,p),
+  'KRM_HUNT_POSTCOPY_CLAIM_CHANGED');
+ for(const [f,h] of Object.entries(p.retained))check(sameHash(hash(at(ctx.txRoot,f)),h),'KRM_HUNT_POSTCOPY_RETAINED_CHANGED');
+ return c;
+}
+export function assertHuntPostcopyDatabase(ctx,r) {
+ const p=HUNT_POSTCOPY_RECOVERY,prior=read(at(ctx.txRoot,'authority/hunt-boot-database.json'));
+ check(r.database_pid===p.database_pid&&r.services?.database?.started_at===p.database_started_at&&
+  equal(r.services.database,prior.services.database),'KRM_HUNT_POSTCOPY_DATABASE_CHANGED');
+}
+export function claimHuntPostcopyRecovery(ctx,r,{proofFile,proofSha256,authority,startedAt=Date.now()}={}) {
+ const p=HUNT_POSTCOPY_RECOVERY,a=authority?.hunt_repair_continuation;
+ check(!fs.existsSync(at(ctx.txRoot,p.claim_path)),'KRM_HUNT_POSTCOPY_ALREADY_CLAIMED');
+ check(proofFile&&sameHash(proofSha256,p.proof_sha256)&&sameHash(hash(proofFile),p.proof_sha256),'KRM_HUNT_POSTCOPY_PROOF');
+ const proof=read(proofFile),old=huntBootClaim(ctx),j=read(at(ctx.txRoot,'journal.json'));
+ check(old&&a?.authorization_id===p.authorization_id&&equal(a.postcopy_recovery,p)&&
+  /^[a-f0-9]{40}$/i.test(authority.authority_sha||'')&&/^[a-f0-9]{40}$/i.test(a.executor_sha||'')&&/^[a-f0-9]{64}$/i.test(a.fingerprint||''),
+  'KRM_HUNT_POSTCOPY_AUTHORITY');
+ check(ctx.lease.status==='ACTIVE'&&ctx.transactionId===p.transaction_id&&ctx.lease.transaction_id===p.transaction_id&&
+  j.status==='READY'&&j.revision===8&&sameHash(hash(at(ctx.txRoot,'journal.json')),p.journal_sha256)&&
+  sameHash(hash(at(ctx.txRoot,'stages/native.intent.json')),p.intent_sha256),'KRM_HUNT_POSTCOPY_BINDING');
+ check(proof.result==='STOP_RECOVER'&&proof.cause==='GOVERNANCE_JSON_BOM_FORBIDDEN'&&proof.native?.length===8&&
+  proof.activeConsumers?.length===0&&proof.executorLockPresent===false&&proof.nativeCompletionPresent===false&&
+  proof.nativeAuthorityPresent===false,'KRM_HUNT_POSTCOPY_TERMINAL');
+ for(const ref of proof.refs)check(sameHash(hash(ref.path),ref.sha256),'KRM_HUNT_POSTCOPY_EVIDENCE_CHANGED');
+ for(const [f,h] of Object.entries(p.retained))check(sameHash(hash(at(ctx.txRoot,f)),h),'KRM_HUNT_POSTCOPY_RETAINED_CHANGED');
+ const stages=['sql-0','sql-1','sql-2','sql-3','sql-4','sql-5','config'];
+ check(equal(Object.keys(j.stages),stages),'KRM_HUNT_POSTCOPY_STAGES');
+ for(const s of stages)verifyReference(ctx.root,j.stages[s]);
+ for(const f of ['stages/native.json','authority/native.json','authority/native-start-ownership.json','abort/intent.json'])
+  check(!fs.existsSync(at(ctx.txRoot,f)),'KRM_HUNT_POSTCOPY_REPLAY_FORBIDDEN');
+ check(ctx.bundle.native.length===8,'KRM_HUNT_POSTCOPY_ARTIFACTS');
+ for(const [i,row] of ctx.bundle.native.entries()) {
+  const evidence=proof.native.find(x=>x.path===row.path);
+  check(evidence&&sameHash(evidence.candidate,row.sha256)&&sameHash(hash(at(ctx.root,row.path)),row.sha256)&&
+   sameHash(hash(at(ctx.txRoot,'native-authority/stage/'+i)),row.sha256)&&
+   sameHash(hash(at(ctx.txRoot,'native-authority/preimages/'+i)),row.preimage_sha256),'KRM_HUNT_POSTCOPY_BYTES_CHANGED');
+ }
+ for(const row of ctx.bundle.config)check(sameHash(hash(at(ctx.root,row.path)),row.sha256),'KRM_HUNT_POSTCOPY_CONFIG_CHANGED');
+ assertHuntBootRuntime(r,'database');assertHuntPostcopyDatabase(ctx,r);
+ check(Number.isSafeInteger(startedAt)&&startedAt<=Date.now()&&Date.now()-startedAt<p.budget_ms,'KRM_HUNT_BOOT_BUDGET_EXHAUSTED');
+ const executor=read(at(ctx.txRoot,'executor.lock.json'));
+ check(executor.pid===process.pid&&executor.transaction_id===ctx.transactionId,'KRM_HUNT_BOOT_EXECUTOR');ctx.assertOwned();
+ writeNew(at(ctx.txRoot,p.claim_path),{authorization:p,source_authority:authority,executor_claim:executor,
+  proof:{path:path.resolve(proofFile),sha256:proofSha256},observed:r,deadline_ms:startedAt+p.budget_ms,claimed_at:now()});
+ return huntPostcopyClaim(ctx);
 }
 // Existing NOT_STARTED reissue, admitted only for this proof and source tuple.
 export function claimHuntNativeRecovery(ctx,observed,{proofFile,proofSha256,authority,pins=HUNT_NATIVE_RECOVERY}={}) {

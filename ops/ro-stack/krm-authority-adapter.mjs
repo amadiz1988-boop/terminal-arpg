@@ -9,7 +9,7 @@ import { KRM, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmNative
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
-import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment,writeNew,huntBootClaim,assertHuntBootRuntime,assertHuntBootBudget} from './krm-executor-contract.mjs';
+import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment,writeNew,huntBootClaim,huntPostcopyClaim,assertHuntPostcopyDatabase,assertHuntBootRuntime,assertHuntBootBudget} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -528,14 +528,21 @@ async function factory(input,injection) {
     owned();need(!fs.existsSync(target),'KRM_NATIVE_CHILD_RECEIPT_EXISTS');fs.renameSync(temporary,target);
   };
   const applyNative=async()=>{
+    const post=huntPostcopyClaim(ctx);
     const boot=huntBootClaim(ctx);if(boot)assertHuntBootBudget(ctx);
     need(bundle.native_mode!=='ADOPT','KRM_ADOPTED_NATIVE_MUTATION_FORBIDDEN');
     need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     const additiveReady=async()=>{if(bundle.sql.length>3)for(let i=0;i<bundle.sql.length;i++)
       need((await inspectSql(i)).state==='AFTER','KRM_NATIVE_SQL_NOT_READY');};
     await additiveReady();
-    owned();const before=await snapshot();if(boot){assertHuntBootRuntime(before,'database');need(before.database_pid===readJson(path.join(txRoot,'authority/hunt-boot-database.json')).database_pid,'KRM_HUNT_BOOT_DB_CHANGED');}else nativeHealthy(before,root);checkNativeBytes('preimage_sha256');
+    owned();const before=await snapshot();if(boot){assertHuntBootRuntime(before,'database');need(before.database_pid===readJson(path.join(txRoot,'authority/hunt-boot-database.json')).database_pid,'KRM_HUNT_BOOT_DB_CHANGED');}else nativeHealthy(before,root);checkNativeBytes(post?'sha256':'preimage_sha256');
+    if(post)assertHuntPostcopyDatabase(ctx,before);
     const rollback=boundedPath(txRoot,'native-authority');
+    let savepointPreimage=null;
+    if(post){
+      const file=path.join(txRoot,'savepoints/preimage.json'),saved=readJson(file);
+      savepointPreimage={path:path.relative(root,file).replaceAll('\\','/'),sha256:hash(file),count:saved.rows.length,persistence_status:saved.persistence_status};
+    }else{
     // Exclusive durable staging directory also blocks a direct second attempt.
     // Parent owns the mutation intent and all interrupted-operation recovery.
     need(!fs.existsSync(rollback),'KRM_NATIVE_ATTEMPT_EXISTS_RECOVER_REQUIRED');
@@ -559,7 +566,7 @@ async function factory(input,injection) {
     need(names.every(n=>stopped.counts?.[n]===0 && !stopped.pids?.[n] && !stopped.processes?.[n]),'KRM_NATIVE_NOT_STOPPED');
     dependenciesUnchanged(before,stopped);checkNativeBytes('preimage_sha256');
     // This receipt is required before the candidate can first normalize saves.
-    const savepointPreimage=KRM.native.accepted_source_sha===HUB_SAVE_SOURCE||isScopedProfile(KRM.native_build?.profile)?await captureSavepoints():null;
+    savepointPreimage=KRM.native.accepted_source_sha===HUB_SAVE_SOURCE||isScopedProfile(KRM.native_build?.profile)?await captureSavepoints():null;
     for(const [i,row] of bundle.native.entries()) {
       owned();const target=boundedPath(root,row.path),staged=path.join(rollback,'stage',String(i));
       need((row.preimage_sha256===null?!fs.existsSync(target):equalHash(hash(target),row.preimage_sha256)) && equalHash(hash(staged),row.sha256),'KRM_NATIVE_PRECOPY_CHANGED');
@@ -570,10 +577,13 @@ async function factory(input,injection) {
       need(equalHash(hash(temporary),row.sha256),'KRM_NATIVE_COPY_CHANGED');
       owned();fs.renameSync(temporary,target);
     }
-    checkNativeBytes('sha256');await additiveReady();owned();if(boot)assertHuntBootBudget(ctx);await runtime('start');
+    }
+    checkNativeBytes('sha256');await additiveReady();owned();if(boot)assertHuntBootBudget(ctx);
+    if(post){const latest=await snapshot();assertHuntBootRuntime(latest,'database');assertHuntPostcopyDatabase(ctx,latest);}
+    await runtime('start');
     let after;
     for(let attempt=0;attempt<30;attempt++) {
-      after=await snapshot();dependenciesUnchanged(before,after);
+      after=await snapshot();dependenciesUnchanged(before,after);if(post)assertHuntPostcopyDatabase(ctx,after);
       // Wrong process paths/counts are fatal; only incomplete startup is waited.
       if(names.some(n=>after.counts?.[n]>1)) throw Error('KRM_SECOND_RUNTIME_FORBIDDEN');
       for(const n of names) if(after.processes?.[n]) need(samePath(after.processes[n].executable_path,
@@ -592,6 +602,7 @@ async function factory(input,injection) {
     const result={result:'COMPLETE',transaction_id:transactionId,lease_id:lease.lease_id,
       artifacts:bundle.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256})),
       ...(boot?{boot_recovery:{path:path.relative(root,path.join(txRoot,boot.authorization.claim_path)).replaceAll('\\','/'),sha256:hash(path.join(txRoot,boot.authorization.claim_path))}}:{}),
+      ...(post?{postcopy_recovery:{path:path.relative(root,path.join(txRoot,post.authorization.claim_path)).replaceAll('\\','/'),sha256:hash(path.join(txRoot,post.authorization.claim_path))}}:{}),
       runtime_before:before,runtime_after:after,rollback:path.relative(root,rollback).split(path.sep).join('/')};
     if(savepointPreimage)result.savepoint_preimage=savepointPreimage;
     if(bundle.launch_ownership==='krm-start-ownership-v1') {
@@ -609,6 +620,10 @@ async function factory(input,injection) {
     const boot=huntBootClaim(ctx);if(boot){need(receipt.boot_recovery?.sha256===hash(path.join(txRoot,boot.authorization.claim_path)),'KRM_HUNT_BOOT_RECEIPT');assertHuntBootRuntime(receipt.runtime_before,'database');}
     else nativeHealthy(receipt.runtime_before,root);nativeHealthy(receipt.runtime_after,root,!!boot);
     checkNativeBytes('sha256');const current=await snapshot();nativeHealthy(current,root,!!boot);
+    const post=huntPostcopyClaim(ctx);if(post){
+      need(receipt.postcopy_recovery?.sha256===hash(path.join(txRoot,post.authorization.claim_path)),'KRM_HUNT_POSTCOPY_RECEIPT');
+      assertHuntPostcopyDatabase(ctx,receipt.runtime_before);assertHuntPostcopyDatabase(ctx,receipt.runtime_after);assertHuntPostcopyDatabase(ctx,current);
+    }
     dependenciesUnchanged(receipt.runtime_before,receipt.runtime_after);
     // Web's later governed stage legitimately replaces Dashboard. Native and DB
     // identities remain pinned across assets/Web verification and reconciliation.
