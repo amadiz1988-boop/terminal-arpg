@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
+import {restoreKrmSealBinding} from '../krm-release-identity.mjs';
+import {verifyReference} from '../krm-executor-contract.mjs';
+import {verifyKrmHubConfigMode} from '../krm-release-bundle.mjs';
 import {HUNT_REPAIR_CONTINUATION as p,HUNT_REPAIR_PATHS,HUNT_REPAIR_ACTIONS,REPOSITORY,TOOL_ROOT,
   validateHuntRepairAuthority,validateToolingAuthority,huntRepairReleaseFromSealed,
   assertHuntRepairRetainedTooling,verifyHuntRepairTooling,assertG111BClosureAction} from '../krm-v2-authority.mjs';
@@ -75,4 +78,32 @@ test('HUNT repair actual sealed bundle route preserves final release through rea
   const x={...input,bundle:structuredClone(bundle),producerRelease:structuredClone(producer)};edit(x);assert.throws(()=>route(x));
  }
  facts.clean=false;assert.throws(()=>route(input),/HUNT_REPAIR_EXECUTOR/);
+});
+
+test('HUNT repair actual Hub ADOPT preserves ten current rows and rejects contract or identity drift',
+ {skip:!process.env.G124_HUNT_REPAIR_BUNDLE},()=>{
+ const root=process.env.G124_HUNT_REPAIR_BUNDLE,b=JSON.parse(fs.readFileSync(path.join(root,'bundle.json')));
+ assert.equal(digest(fs.readFileSync(path.join(root,'bundle.json'))),p.bundle_sha256);
+ const K=restoreKrmSealBinding(b,root,verifyReference).contract,prior=b.predecessor;
+ const oldRef=prior.history.find(r=>r.original_path==='.local/ro-stack/krm-transactions/'+prior.transaction_id+'/bundle/bundle.json'&&r.sha256.toUpperCase()===prior.bundle_sha256.toUpperCase());
+ const old=verifyReference(root,oldRef);assert.equal(verifyKrmHubConfigMode(b,old,K),true);
+ const edits=[x=>x.b.config_mode='APPLY',x=>x.K.rollover.config.mode='APPLY',x=>x.K.rollover.config.value=false,
+  x=>x.b.owner_task_id='OTHER',x=>x.b.tooling.git_sha='0'.repeat(40),x=>x.b.producer_binding.release.sha256='0'.repeat(64),
+  x=>x.b.config_launcher_update={},x=>x.b.config.pop(),x=>x.old.config.pop(),x=>x.b.config_identity_sha256='0'.repeat(64),
+  x=>x.old.config_identity_sha256='0'.repeat(64),x=>x.K.rollover.config.sha256='0'.repeat(64),
+  x=>x.K.rollover.config.preimage_sha256='0'.repeat(64),x=>x.K.rollover.config.launcher_sha256='0'.repeat(64),
+  x=>x.K.rollover.hub_package.targets[0].sha256='0'.repeat(64),x=>x.K.rollover.hub_package.targets[0].preimage_sha256='0'.repeat(64),
+  x=>x.K.rollover.hub_package.targets[0].path='OTHER',x=>x.K.rollover.hub_package.targets.pop(),
+  x=>{x.b.config[2].sha256='0'.repeat(64);x.b.config_identity_sha256=digest(JSON.stringify(x.b.config));}];
+ for(const edit of edits){const x=structuredClone({b,old,K});edit(x);assert.throws(()=>verifyKrmHubConfigMode(x.b,x.old,x.K));}
+ // Original APPLY contract still checks the exact transition from previous rows.
+ const apply=structuredClone(b),contract=structuredClone(K),previous=structuredClone(old);
+ apply.config_mode='APPLY';contract.rollover.config.mode='APPLY';
+ previous.config=apply.config.map(r=>({...r,sha256:r.preimage_sha256}));
+ previous.config_identity_sha256=digest(JSON.stringify(previous.config));
+ contract.rollover.config.preimage_sha256=previous.config[0].sha256;
+ assert.equal(verifyKrmHubConfigMode(apply,previous,contract),true);
+ apply.config_mode='ADOPT';assert.throws(()=>verifyKrmHubConfigMode(apply,previous,contract),/HUNT_HUB_CONFIG_MODE/);
+ apply.config_mode='APPLY';apply.config[1].sha256='0'.repeat(64);
+ assert.throws(()=>verifyKrmHubConfigMode(apply,previous,contract),/HUNT_HUB_UNRELATED_CHANGE/);
 });

@@ -202,8 +202,23 @@ async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,produ
 export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm) {
   const hub=KRM.rollover?.hub_package;
   if(isHuntSafetyHubUpdate(KRM)) {
-    check(bundle.config_mode==='APPLY','KRM_HUNT_HUB_CONFIG_MODE');
-    verifyHuntSafetyHubUpdate(bundle.config,previous,KRM);
+    const c=KRM.rollover.config;
+    if(c.mode==='ADOPT'){
+      check(bundle.config_mode==='ADOPT' && bundle.owner_task_id===HUNT_REPAIR_CONTINUATION.owner &&
+        bundle.tooling?.git_sha===HUNT_REPAIR_CONTINUATION.producer &&
+        sameHash(bundle.producer_binding?.release?.sha256,HUNT_REPAIR_CONTINUATION.producer_release_sha256) &&
+        c.value===true && c.path==='ops/ro-stack/stack.config.psd1' && c.launcher_path==='ops/ro-stack/ro-stack.ps1' &&
+        bundle.config_launcher_update===undefined && bundle.config?.length===10 && hub.targets?.length===8 &&
+        sameHash(bundle.config_identity_sha256,krmDigest(JSON.stringify(bundle.config))) &&
+        sameHash(previous?.config_identity_sha256,krmDigest(JSON.stringify(previous?.config))) &&
+        adoptedConfigMatches(bundle,previous,KRM) && bundle.config[0].path===c.path &&
+        sameHash(bundle.config[0].sha256,c.sha256) && sameHash(c.sha256,c.preimage_sha256) &&
+        bundle.config[1].path===c.launcher_path && sameHash(bundle.config[1].sha256,c.launcher_sha256) &&
+        verifyKrmHubTargetAdmission(bundle.config.slice(2),hub,'ADOPT'),'KRM_HUNT_HUB_ADOPTION_CHANGED');
+    }else{
+      check(bundle.config_mode==='APPLY','KRM_HUNT_HUB_CONFIG_MODE');
+      verifyHuntSafetyHubUpdate(bundle.config,previous,KRM);
+    }
   }
   if(KRM.rollover?.auction_script_update){
     check(bundle.config_mode==='APPLY','KRM_AUCTION_HUB_CONFIG_MODE');
