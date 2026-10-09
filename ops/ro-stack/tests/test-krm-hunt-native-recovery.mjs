@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
-import {HUNT_NATIVE_RECOVERY as P,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY as B,assertHuntBootRuntime,huntBootClaim,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY as C,huntPostcopyClaim,assertHuntPostcopyDatabase,claimHuntPostcopyRecovery,HUNT_RUNNING_RECOVERY as G,huntRunningClaim,assertHuntRunningGeneration,claimHuntRunningRecovery,huntProcDumpAttachContext,verifyReference,writeNew} from '../krm-executor-contract.mjs';
+import {HUNT_NATIVE_RECOVERY as P,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY as B,assertHuntBootRuntime,huntBootClaim,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY as C,huntPostcopyClaim,assertHuntPostcopyDatabase,claimHuntPostcopyRecovery,HUNT_RUNNING_RECOVERY as G,huntRunningClaim,assertHuntRunningGeneration,claimHuntRunningRecovery,huntProcDumpAttachContext,verifyReference,writeNew,at} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout,runtimeAdapter} from '../deploy-native-candidate.mjs';
 const hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex').toUpperCase();
 const copy=x=>structuredClone(x);
@@ -421,7 +421,7 @@ for(const fault of ['none','sql','attach','source','gate-authority','predecessor
  const calls=[],reference=(root,p)=>({path:path.relative(root,p).replaceAll('\\','/'),sha256:hash(p)});
  const common={...f.c,ctx:f.ctx,action:'apply',isHuntNativeRecovery:()=>true,sameHash:(a,b)=>a===b,
   proofFile:f.options.proofFile,proofSha256:f.options.proofSha256,executionAuthority:f.authority,executionStartedAt:Date.now(),expectedRevision:8,expectedFence:32,leaseId:f.ctx.lease.lease_id,
-  fs,path,hash,exists:fs.existsSync,here:path.join(f.root,'ops/ro-stack'),at:path.join,reference,writeNew,check:(ok,c)=>{if(!ok)throw Error(c);},
+  fs,path,hash,exists:fs.existsSync,here:path.join(f.root,'ops/ro-stack'),at,reference,writeNew,check:(ok,c)=>{if(!ok)throw Error(c);},
   fixedExecutorIdentity:()=>({sha256:fault==='source'?'bad':f.authority.hunt_repair_continuation.fingerprint,files:[]}),KRM_LEASE:'lease.json'};
  f.put('lease.json',f.ctx.lease);
  const a={snapshot:async()=>copy(f.runtime),inspectSql:async()=>{calls.push('sql');return {state:fault==='sql'?'BEFORE':'AFTER'};},attachProcDump:async()=>{

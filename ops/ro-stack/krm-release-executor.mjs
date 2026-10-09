@@ -1142,11 +1142,11 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         'hunt-attach-task-claim.json':'6762BC5A94EACF505C3F1D69D7C607043913556195A7DE3BC1A786984911D1CD',
         'hunt-attach-transport-failed.json':'E5125259AC8AA92C53FB4A46AFF33F9B68133EC688A3DB0235B396A6E7BB0034'};
       for(const [leaf,digest] of Object.entries(predecessor)) {
-        const file=at(ctx.txRoot,'recovery',leaf);
+        const file=at(ctx.txRoot,'recovery/'+leaf);
         check(sameHash(hash(file),digest),'KRM_HUNT_ATTACH_PREDECESSOR_CHANGED');refs.push(reference(ctx.root,file));
       }
       for(const leaf of ['hunt-attach-task-started.json','hunt-attach-start.json','hunt-attach-result.json','hunt-attach-failed.json'])
-        check(!exists(at(ctx.txRoot,'recovery',leaf)),'KRM_HUNT_ATTACH_PREDECESSOR_RAN');
+        check(!exists(at(ctx.txRoot,'recovery/'+leaf)),'KRM_HUNT_ATTACH_PREDECESSOR_RAN');
       writeNew(at(ctx.txRoot,'recovery/hunt-attach-successor-v1/hunt-attach-intent.json'),{...attach,refs,
         source_files:fp.files.map(r=>({path:at(toolRoot,r.path),sha256:r.sha256})),
         sentinel_source:{path:at(ctx.root,'ops/ro-stack/runtime-procdump-sidecar.lib.ps1'),sha256:'F94E908F236B9D896E41CCE76C22D0B444C669381C9EF5AAF0563F37F13A46AD'}});
