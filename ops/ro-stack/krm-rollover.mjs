@@ -19,6 +19,20 @@ const historicalKrm=KRM;
 const exists=fs.existsSync;
 const durable=async(hook,name,ctx)=>{if(hook)await hook('rollover:'+name,ctx);};
 
+export function predecessorProductionResolver(root,oldRoot,priorBundle) {
+  const nestedPrefix=path.relative(root,at(oldRoot,'bundle/predecessor-evidence')).replaceAll('\\','/')+'/';
+  let evidence=null;
+  return ref=>{
+    const nested=ref.original_path.startsWith(nestedPrefix);
+    const logical=nested?ref.original_path.slice(nestedPrefix.length):ref.original_path;
+    // Flattened ancestor aliases are not physical legacy directories.
+    if(priorBundle.schema_version!==BUNDLE_V2 || !nested &&
+      !/^\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/predecessor-evidence\//.test(logical))return at(root,ref.original_path);
+    evidence??=verifyPredecessorObjects(priorBundle,at(oldRoot,'bundle'));
+    return resolveEvidenceFile(evidence,{path:logical,sha256:ref.sha256});
+  };
+}
+
 // This extends the existing executor. Both locks use its exact legacy lock
 // filename/protocol, so an unmodified old executor cannot run concurrently.
 export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
@@ -103,13 +117,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
     // An object-format predecessor keeps its own nested predecessor evidence
     // only as sealed aliases behind predecessor-objects/. Those refs are
     // verified through its alias/object table; everything else stays physical.
-    const nestedPrefix=path.relative(root,at(oldRoot,'bundle/predecessor-evidence')).replaceAll('\\','/')+'/';
-    let oldEvidence=null;
-    const productionFile=ref=>{
-      if(priorBundle.schema_version!==BUNDLE_V2 || !ref.original_path.startsWith(nestedPrefix))return at(root,ref.original_path);
-      oldEvidence??=verifyPredecessorObjects(priorBundle,at(oldRoot,'bundle'));
-      return resolveEvidenceFile(oldEvidence,{path:ref.original_path.slice(nestedPrefix.length),sha256:ref.sha256});
-    };
+    const productionFile=predecessorProductionResolver(root,oldRoot,priorBundle);
     for(const ref of [p.journal,...terminalRefs,...p.history])check(sameHash(hash(productionFile(ref)),ref.sha256),'KRM_PREDECESSOR_HISTORY_CHANGED');
     if(!terminal)for(const name of ['closed.json','final-receipt.json','lease-released.json'])
       check(!exists(at(oldRoot,name)),'KRM_PREDECESSOR_ALREADY_TERMINAL');

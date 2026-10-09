@@ -15,6 +15,39 @@ import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import * as executorContract from '../krm-executor-contract.mjs';
+import {predecessorProductionResolver} from '../krm-rollover.mjs';
+
+test('rollover resolves both prefixed and flattened ancestor aliases with fresh byte verification',t=>{
+  const f=tinyHistory(t),oldRoot=at(f.root,'old'),base=at(oldRoot,'bundle');
+  const logical='.local/ro-stack/krm-transactions/ANCESTOR/bundle/predecessor-evidence/.local/ro-stack/krm-transactions/G105/journal.json';
+  f.ref.original_path=logical;f.bundle.predecessor_evidence.aliases[0].path=logical;
+  const file=at(base,f.ref.path);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,f.bytes);
+  const resolve=predecessorProductionResolver(f.root,oldRoot,f.bundle),ref={original_path:logical,sha256:f.ref.sha256};
+  const prefixed={...ref,original_path:'old/bundle/predecessor-evidence/'+logical};
+  const counted=countReads(file,()=>[resolve(ref),resolve(prefixed),resolve(ref)]);
+  assert.deepEqual(counted.value,[file,file,file]);assert.equal(counted.calls,4,'one table scan and three fresh object reads');
+  for(const bad of [{...ref,sha256:'0'.repeat(64)},{...ref,original_path:logical+'/missing'},
+    {...ref,original_path:'old/bundle/predecessor-evidence/../outside'}])assert.throws(()=>resolve(bad),/KRM_/);
+  assert.throws(()=>predecessorProductionResolver(f.root,at(f.root,'wrong'),f.bundle)(ref),/ENOENT|KRM_/);
+  const missing=structuredClone(f.bundle);missing.predecessor_evidence.aliases=[];
+  assert.throws(()=>predecessorProductionResolver(f.root,oldRoot,missing)(ref),/KRM_/);
+  fs.writeFileSync(file,Buffer.from('{"value":2}\n'));assert.throws(()=>resolve(ref),/KRM_EVIDENCE_HASH_CHANGED/);
+  fs.writeFileSync(file,f.bytes);
+  assert.equal(predecessorProductionResolver(f.root,oldRoot,{schema_version:'krm-admitted-bundle-v1'})(ref),at(f.root,logical));
+  const direct={original_path:path.relative(f.root,f.source).replaceAll('\\','/'),sha256:f.ref.sha256};
+  assert.equal(resolve(direct),f.source,'ordinary physical evidence remains physical');
+});
+
+test('single-call context removes repeated table scans but retains each requested byte read',t=>{
+  const f=tinyHistory(t),ref={path:f.ref.original_path,sha256:f.ref.sha256},n=4;
+  f.bundle.predecessor.journal=f.ref;
+  const before=countReads(f.file,()=>Array.from({length:n},()=>predecessorEvidence(f.bundle,f.root,ref).value));
+  const after=countReads(f.file,()=>{const context=verifyPredecessorObjects(f.bundle,f.root);
+    return Array.from({length:n},()=>predecessorEvidence(f.bundle,context,ref).value);});
+  assert.deepEqual(after.value,before.value);assert.equal(before.calls,2*n);assert.equal(after.calls,1+n);
+  console.log('G104_SINGLE_CALL_COUNTERS '+JSON.stringify({tableObjects:1,lookups:n,beforeScans:n,afterScans:1,
+    beforeLogicalReadBytes:before.calls*f.bytes.length,afterLogicalReadBytes:after.calls*f.bytes.length,physicalBytes:'NOT_MEASURED'}));
+});
 
 test('history index keeps exact paths hash casing duplicates and linear reference visits',()=>{
   assert.equal(typeof executorContract.indexPredecessorHistory,'function');

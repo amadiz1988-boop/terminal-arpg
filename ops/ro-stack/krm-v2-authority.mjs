@@ -1,7 +1,7 @@
 // Authority and dispatch admission only. Mutation remains in the existing KRM engines.
 import fs from 'node:fs';
 import path from 'node:path';
-import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION} from './krm-executor-contract.mjs';
+import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION,BUNDLE_V2,verifyPredecessorObjects} from './krm-executor-contract.mjs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {sealReleaseData,validateReleaseData,canonical,dataHash,bytesHash,fixedExecutorIdentity,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
@@ -305,7 +305,7 @@ export const HUNT_REPAIR_PATHS=Object.freeze([
  'ops/ro-stack/tests/test-krm-rollover-binary-history.mjs','ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs',
  'ops/ro-stack/krm-scoped-native-build.mjs','ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs',
  'ops/ro-stack/krm-private-asset-gate.mjs','ops/ro-stack/tests/test-krm-retirement-admission.mjs',
- 'ops/ro-stack/krm-rollover-admission.mjs','ops/ro-stack/tests/test-krm-rollover-admission.mjs'
+ 'ops/ro-stack/krm-rollover-admission.mjs','ops/ro-stack/tests/test-krm-rollover-admission.mjs','ops/ro-stack/krm-rollover.mjs'
 ]);
 export const HUNT_REPAIR_ACTIONS=Object.freeze(['precheck','admit','apply','health','acceptance','finalize']);
 export function validateHuntRepairAuthority(d,authority,facts,action){
@@ -777,6 +777,7 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
   const scope=[...new Set(stagesFor(b).filter(s=>!adoptsStage(b,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort();
   requireFact(same([...d.cutover.mutation_scope].sort(),scope),'BUNDLE_MUTATION_SCOPE');
   requireFact(dataHash(b.rollback)===d.cutover.rollback.preimages_sha256,'BUNDLE_ROLLBACK_IDENTITY');
+  const evidence=b.schema_version===BUNDLE_V2?verifyPredecessorObjects(b,bundleRoot):bundleRoot;
 
   if(d.predecessor.transaction.status==='APPLIED'){
     const p=b.predecessor;
@@ -784,11 +785,11 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
       !(p.web_overlays||[]).length && p.transaction_id===d.predecessor.transaction.transaction_id &&
       sameHash(p.journal.sha256,d.predecessor.transaction.receipt_sha256) && !d.cutover.web_overlay_chain.length,
       'APPLIED_PREDECESSOR_REQUIRED');
-    const load=r=>predecessorEvidence(b,bundleRoot,r).value;
+    const load=r=>predecessorEvidence(b,evidence,r).value;
     const old=load({path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});
     verifyAppliedForwardPredecessor({release:d,spec:binding.contract.rollover.predecessor,bundle:old,
-      journal:verifyReference(bundleRoot,p.journal),lease:verifyReference(bundleRoot,p.lease),
-      pending:verifyReference(bundleRoot,p.pending),state:verifyReference(bundleRoot,p.state),load});
+      journal:verifyReference(evidence,p.journal),lease:verifyReference(evidence,p.lease),
+      pending:verifyReference(evidence,p.pending),state:verifyReference(evidence,p.state),load});
     requireFact(same(b.sql,old.sql) && b.sql_adoption_count===b.sql.length && !b.asset_delta &&
       b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').every(r=>
         old.files.some(x=>x.path===r.path&&x.source_class===r.source_class&&sameHash(x.sha256,r.sha256))),
@@ -805,10 +806,10 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
   requireFact(same(b.predecessor?.web_overlays?.map(o=>({transaction_id:o.transaction_id,final_receipt_sha256:o.final_receipt.sha256}))||[],
     d.cutover.web_overlay_chain.map(o=>({transaction_id:o.transaction_id,final_receipt_sha256:o.final_receipt_sha256}))),'BUNDLE_OVERLAY_CHAIN');
   requireFact(typeof bundleRoot==='string'&&b.predecessor?.terminal,'FINALIZED_COMPOSITE_REQUIRED');
-  const p=b.predecessor,old=predecessorEvidence(b,bundleRoot,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
-  const lease=predecessorLease(p,bundleRoot),effective=effectivePredecessor(b,bundleRoot,old,lease,binding?.contract);
-  const last=p.web_overlays?.at(-1),receiptRef=last?.final_receipt||p.terminal.final_receipt,receipt=verifyReference(bundleRoot,receiptRef);
-  const state=verifyReference(bundleRoot,p.state),journal=verifyReference(bundleRoot,p.journal),product=d.predecessor.product,transaction=d.predecessor.transaction;
+  const p=b.predecessor,old=predecessorEvidence(b,evidence,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+  const lease=predecessorLease(p,evidence),effective=effectivePredecessor(b,evidence,old,lease,binding?.contract);
+  const last=p.web_overlays?.at(-1),receiptRef=last?.final_receipt||p.terminal.final_receipt,receipt=verifyReference(evidence,receiptRef);
+  const state=verifyReference(evidence,p.state),journal=verifyReference(evidence,p.journal),product=d.predecessor.product,transaction=d.predecessor.transaction;
   requireFact(product.receipt_sha256===receiptRef.sha256&&product.fence===(receipt.fencing_generation??0)&&
     product.native_sha===old.release.native_sha&&product.asset_sha===old.release.asset_sha&&
     product.inventory_sha256===effectivePredecessorInventoryHash(effective.files),

@@ -393,7 +393,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     const j=verifyReference(dir,p.journal),l=predecessorLease(p,dir);
     check(equal(p.aborted_lineage||null,proof.predecessor.aborted_lineage||null),'KRM_ABORT_LINEAGE_SEAL_CHANGED');
     if(p.aborted_lineage) {
-      const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+      const old=predecessorEvidence(b,context||dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
       verifyAbortedLineage({predecessor:spec,journal:j,bundle:old,lease:l,pending:verifyReference(dir,p.pending),state,
         lineage:p.aborted_lineage,testMode,resolve:ref=>{
           const matches=historyIndex.matches(ref);
@@ -402,7 +402,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     }
     check(j.status===predecessorJournalStatus(p) && j.transaction_id===p.transaction_id && sameHash(j.bundle_sha256,p.bundle_sha256) &&
       (p.aborted_lineage||equal(j.lease,l)) && l.status==='ACTIVE' && l.owner_task_id===verifiedPredecessorOwner(p,context||dir),'KRM_PREDECESSOR_SEAL_INVALID');
-    const old=predecessorEvidence(b,dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
+    const old=predecessorEvidence(b,context||dir,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256}).value;
     if(p.evidence_closure===ACCEPTED_BASELINE_CLOSURE)verifyAcceptedBaseline(p,context||dir,old,KRM);
     verifyKrmSqlSuperset(b,old,KRM);
     const sealedOverlays=webOverlays(p),boundOverlays=proof.predecessor?.web_overlays||[];
@@ -437,7 +437,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       const previous=verifyReference(dir,b.asset_component.previous),candidate=verifyReference(dir,b.asset_component.candidate);
       check(equal(verifyKrmCompositeAssetExtension(previous,candidate,KRM,m.removed_files,effectiveOld),b.asset_delta) &&
         sameHash(b.asset_component.candidate.sha256,KRM.assets.manifest_sha256),'KRM_ASSET_COMPONENT_CHANGED');
-      const prior=predecessorEvidence(b,dir,
+      const prior=predecessorEvidence(b,context||dir,
         {path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',sha256:p.bundle_sha256});
       const previousManifest=verifyReference(context?predecessorReferenceBase(context,prior.ref):
         path.dirname(at(dir,prior.ref.path)),old.manifest);
