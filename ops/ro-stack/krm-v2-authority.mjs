@@ -299,6 +299,8 @@ export const HUNT_REPAIR_PATHS=Object.freeze([
  'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-v2-authority.mjs',
  'ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/native-runtime-adapter.ps1','ops/ro-stack/deploy-native-candidate.mjs',
  'ops/ro-stack/krm-authority-adapter.mjs','ops/ro-stack/krm-dashboard-phase.ps1',
+ 'ops/ro-stack/krm-release-data.mjs','ops/ro-stack/runtime-procdump-sidecar.lib.ps1',
+ 'ops/ro-stack/tests/test-runtime-procdump-sidecar.ps1','ops/ro-stack/tests/test-hunt-system-attach.ps1',
  'ops/ro-stack/tests/test-krm-hunt-native-recovery.mjs',
  'ops/ro-stack/tests/test-krm-rollover-binary-history.mjs','ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs'
 ]);

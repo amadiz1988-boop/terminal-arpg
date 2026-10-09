@@ -1620,7 +1620,7 @@ export function claimHuntPostcopyRecovery(ctx,r,{proofFile,proofSha256,authority
  return huntPostcopyClaim(ctx);
 }
 export const HUNT_RUNNING_RECOVERY=Object.freeze({...HUNT_POSTCOPY_RECOVERY,
- authorization_id:'PC9_HUNT_PROCDUMP_TRANSPORT_HUMAN_EXCEPTION_PENDING_20261009',
+ authorization_id:'PC9_HUNT_SINGLE_SYSTEM_ATTACH_IMPLEMENT_COMMIT_20261009',
  proof_sha256:'B8A20FFB109CED96035D8F15C9DD81954F58D815E1D220F66BE19BE54D9E0B59',
  claim_path:'recovery/hunt-running-claim.json',
  generations:Object.freeze({login:{pid:20040,started_at:'2026-10-09T04:48:40.7719570Z'},
@@ -1666,7 +1666,7 @@ export function huntProcDumpAttachContext(ctx,r,authority) {
   transaction_id:ctx.transactionId,lease_id:ctx.lease.lease_id,fencing_generation:ctx.lease.fencing_generation,
   host_boot:r.host_boot,native:r.processes,database:r.services.database};
 }
-export function claimHuntRunningRecovery(ctx,r,{proofFile,proofSha256,authority,startedAt=Date.now()}={}) {
+export function claimHuntRunningRecovery(ctx,r,{proofFile,proofSha256,authority,startedAt=Date.now(),prepareAttach=false}={}) {
  const p=HUNT_RUNNING_RECOVERY,a=authority?.hunt_repair_continuation;
  check(!fs.existsSync(at(ctx.txRoot,p.claim_path)),'KRM_HUNT_RUNNING_ALREADY_CLAIMED');
  check(proofFile&&sameHash(proofSha256,p.proof_sha256)&&sameHash(hash(proofFile),p.proof_sha256),'KRM_HUNT_RUNNING_PROOF');
@@ -1695,10 +1695,12 @@ export function claimHuntRunningRecovery(ctx,r,{proofFile,proofSha256,authority,
    sameHash(hash(at(ctx.txRoot,'native-authority/preimages/'+i)),row.preimage_sha256),'KRM_HUNT_RUNNING_BYTES_CHANGED');
  }
  for(const row of ctx.bundle.config)check(sameHash(hash(at(ctx.root,row.path)),row.sha256),'KRM_HUNT_RUNNING_CONFIG_CHANGED');
- assertHuntRunningGeneration(ctx,r);assertHuntBootRuntime(r,'native');
+ assertHuntRunningGeneration(ctx,r,{requireAttached:!prepareAttach});
+ if(!prepareAttach)assertHuntBootRuntime(r,'native');
  check(Number.isSafeInteger(startedAt)&&startedAt<=Date.now()&&Date.now()-startedAt<p.budget_ms,'KRM_HUNT_BOOT_BUDGET_EXHAUSTED');
  const executor=read(at(ctx.txRoot,'executor.lock.json'));
  check(executor.pid===process.pid&&executor.transaction_id===ctx.transactionId,'KRM_HUNT_BOOT_EXECUTOR');ctx.assertOwned();
+ if(prepareAttach)return {...huntProcDumpAttachContext(ctx,r,authority),source_authority:authority,executor_claim:executor,deadline_ms:startedAt+p.budget_ms};
  writeNew(at(ctx.txRoot,p.claim_path),{authorization:p,source_authority:authority,executor_claim:executor,
   proof:{path:path.resolve(proofFile),sha256:proofSha256},observed:r,deadline_ms:startedAt+p.budget_ms,claimed_at:now()});
  return huntRunningClaim(ctx);

@@ -43,7 +43,7 @@ test('HUNT repair rejects wrong original tuple consumer identity ref dirty diff 
  for(const edit of edits){const x=fixture();edit(x);assert.throws(()=>validateHuntRepairAuthority(x.d,x.authority,x.facts,'precheck'));}
 });
 test('HUNT repair retains unchanged executor bytes abort files and dashboard helper',()=>{
- const h='A'.repeat(64),files=['ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-data.mjs'];
+ const h='A'.repeat(64),files=['ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-launch-ownership.mjs'];
  const bundle={executor_tooling:files.map(path=>({path,sha256:h})),abort_tooling:['krm-abort.mjs','krm-abort-lineage.mjs'].map(n=>({path:'ops/ro-stack/'+n,sha256:h})),
   dashboard_ownership:'krm-dashboard-caller-ownership-v2',dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:h}};
  assertHuntRepairRetainedTooling(bundle,files,n=>n===files[0]?'B'.repeat(64):h);

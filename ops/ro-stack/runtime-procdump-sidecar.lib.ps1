@@ -73,7 +73,7 @@ function Get-MapProcDumpDecision($state, $servers, $guard, $sidecars, [string]$c
   return [pscustomobject]@{ status = 'ATTACH'; reason = 'CANONICAL_MAP'; map = $candidate; sidecar = $null }
 }
 
-function Invoke-MapProcDumpTick([string]$runtimeRoot, [string]$canonicalRoot, $servers, $guard, [bool]$enabled) {
+function Invoke-MapProcDumpTick([string]$runtimeRoot, [string]$canonicalRoot, $servers, $guard, [bool]$enabled, [scriptblock]$AdmittedAttachCheck = $null) {
   $statePath = Join-Path $runtimeRoot 'procdump-attachment-state.json'
   $runtimeState = Read-IncidentJson (Join-Path $runtimeRoot 'state.json')
   if (-not $runtimeState) { return }
@@ -113,7 +113,7 @@ function Invoke-MapProcDumpTick([string]$runtimeRoot, [string]$canonicalRoot, $s
     return $record
   }
   if (-not $enabled) { return }
-  if ($sameMap -and $prior.procdumpAttachStatus -eq 'FAILED' -and $prior.attemptedAt) {
+  if (-not $AdmittedAttachCheck -and $sameMap -and $prior.procdumpAttachStatus -eq 'FAILED' -and $prior.attemptedAt) {
     if ([DateTimeOffset]::UtcNow -lt ([DateTimeOffset]::Parse([string]$prior.attemptedAt)).AddMinutes(1)) { return $prior }
   }
   $record = [pscustomobject]@{ runtimeGenerationId = $generation; mapPid = [int]$map.pid; mapProcessStartTime = [string]$map.start; mapBinaryPath = [string]$map.path; procdumpAttachedPid = $null; procdumpAttachedAt = $null; procdumpProcessId = $null; procdumpAttachStatus = 'FAILED'; procdumpAttachError = $null; attemptedAt = [DateTimeOffset]::UtcNow.ToString('o'); mapRuntimeUnaffected = 'YES'; previous = if ($sameMap) { $prior.previous } else { Get-ProcDumpHistoricalState $prior } }
@@ -126,8 +126,10 @@ function Invoke-MapProcDumpTick([string]$runtimeRoot, [string]$canonicalRoot, $s
       if ($entry.Count -ne 1 -or $owners.Count -ne 1 -or $owners[0] -ne [int]$entry[0].id) { throw ('CANONICAL_PORT_UNHEALTHY:{0}' -f $service) }
       $preOwners[$service] = $owners[0]
     }
+    if ($AdmittedAttachCheck) { & $AdmittedAttachCheck } else {
     $health = Invoke-RestMethod -Uri 'http://127.0.0.1:8788/api/health' -Method Get -TimeoutSec 2 -ErrorAction Stop
     if ($health.ok -ne $true) { throw 'DASHBOARD_HEALTH_UNAVAILABLE' }
+    }
     $openKore = @(Get-CimInstance Win32_Process -Filter "Name='perl.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'openkore' })
     if ($openKore.Count -gt 0) { throw 'OPENKORE_RUNTIME_PRESENT' }
     if (-not (Test-Path -LiteralPath $script:approvedProcDumpPath) -or (Get-FileHash -LiteralPath $script:approvedProcDumpPath -Algorithm SHA256).Hash -ne $script:approvedProcDumpHash) { throw 'PROCDUMP_IDENTITY_MISMATCH' }
@@ -137,6 +139,10 @@ function Invoke-MapProcDumpTick([string]$runtimeRoot, [string]$canonicalRoot, $s
     Protect-IncidentDirectory $folder
     $record | Add-Member -NotePropertyName dumpDirectory -NotePropertyValue $folder -Force
     $args = @('-ma', '-n', '2', '-e', '1', '-f', $script:approvedProcDumpFilter, [string]$map.pid, $folder)
+    if ($AdmittedAttachCheck) {
+      & $AdmittedAttachCheck
+      if (@(Get-CimInstance Win32_Process -Filter "Name='procdump64.exe'" -ErrorAction Stop).Count -ne 0) { throw 'PROCDUMP_RACE' }
+    }
     $sidecar = Start-Process -FilePath $script:approvedProcDumpPath -ArgumentList $args -WindowStyle Hidden -RedirectStandardOutput (Join-Path $folder 'procdump.stdout.log') -RedirectStandardError (Join-Path $folder 'procdump.stderr.log') -PassThru -ErrorAction Stop
     $outputVerified = $false
     $outputPath = Join-Path $folder 'procdump.stdout.log'

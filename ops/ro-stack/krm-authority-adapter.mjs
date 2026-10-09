@@ -682,7 +682,7 @@ async function factory(input,injection) {
     nativeHealthy(after,root);owned();checkNativeBytes('sha256');
     return after;
   };
-  return {snapshot,inspectSql,activeDdl,applySql,applyNative,verifyNative,bootstrapDatabase:async()=>{assertHuntBootBudget(ctx);await runtime('database-bootstrap');const r=await snapshot();assertHuntBootRuntime(r,'database');writeNew(path.join(txRoot,'authority/hunt-boot-database.json'),r);return r;},recoveryProbe,recoverRuntime,hubStopAndSave,hubStart,
+  return {snapshot,inspectSql,activeDdl,applySql,applyNative,verifyNative,attachProcDump:async()=>{owned();return runtime('attach-procdump');},bootstrapDatabase:async()=>{assertHuntBootBudget(ctx);await runtime('database-bootstrap');const r=await snapshot();assertHuntBootRuntime(r,'database');writeNew(path.join(txRoot,'authority/hunt-boot-database.json'),r);return r;},recoveryProbe,recoverRuntime,hubStopAndSave,hubStart,
     captureSavepoints,restoreSavepoints};
 }
 

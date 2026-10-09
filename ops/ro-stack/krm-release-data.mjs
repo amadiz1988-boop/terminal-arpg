@@ -172,6 +172,7 @@ export function fixedExecutorIdentity(root){
     'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/governance-json.ps1',
     'ops/ro-stack/job-breakaway-launch.ps1','ops/ro-stack/dashboard-service.ps1',
     'ops/ro-stack/native-runtime-adapter.ps1','ops/ro-stack/krm-session-runner.ps1',
+    'ops/ro-stack/runtime-procdump-sidecar.lib.ps1','ops/ro-stack/runtime-incident.lib.ps1','ops/ro-stack/procdump-process-identity.ps1',
     'docs/project-control/web-manifest-safety-policy.json','package-lock.json'];
   const rows=new Map();
   while(pending.length){

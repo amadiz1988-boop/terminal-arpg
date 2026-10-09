@@ -1,12 +1,13 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('snapshot','stop','start','database-bootstrap','recover','retire-known-buggy-map','stop-remaining','post-reboot-native','post-reboot-dashboard')][string]$Action,
+  [Parameter(Mandatory=$true)][ValidateSet('attach-procdump','snapshot','stop','start','database-bootstrap','recover','retire-known-buggy-map','stop-remaining','post-reboot-native','post-reboot-dashboard')][string]$Action,
   [Parameter(Mandatory=$true)][string]$ProductionRoot,
   [string]$Owner, [string]$LeaseId,
   # retire-known-buggy-map only: exact pinned identity of the hung pre-fix map.
   [int]$TargetPid = 0, [string]$ExpectedSha256, [string]$ExpectedStartUtc,
   # post-reboot-* only: the executor's durable lifecycle attempt number.
-  [int]$Attempt = 0
+  [int]$Attempt = 0,
+  [ValidateSet('','Task','Worker')][string]$AttachMode = '', [string]$AttachIntentSha256
 )
 $ErrorActionPreference = 'Stop'
 $expectedRoot = 'C:\Users\Administrator\ghost-island-production\ro-stack'
@@ -194,7 +195,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
   $lease = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-lease\lease.json')
   if ([string]$lease.promotion_mode -ceq 'CI824_KRM_GOVERNED_SUCCESSOR_V1') {
     $ordinal = [StringComparison]::Ordinal
-    if ($Action -cnotin @('stop','start','database-bootstrap','recover') -or [string]::IsNullOrEmpty($Owner) -or
+    if ($Action -cnotin @('stop','start','database-bootstrap','recover','attach-procdump') -or [string]::IsNullOrEmpty($Owner) -or
         [string]::IsNullOrEmpty($LeaseId) -or [string]::IsNullOrEmpty([string]$lease.transaction_id) -or
         -not [string]::Equals([string]$lease.owner_task_id, $Owner, $ordinal) -or
         -not [string]::Equals([string]$lease.lease_id, $LeaseId, $ordinal) -or
@@ -222,7 +223,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       # The gate re-verifies every sealed payload byte; 6,000+ files need more than 30 s on a cold cache.
       $gateTimeoutMs = 300000
       # One exact proof-bound f32 recovery; full gate stays mandatory before stop/start.
-      if ($Action -cin @('stop','start','database-bootstrap') -and $Owner -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -and
+      if ($Action -cin @('stop','start','database-bootstrap','attach-procdump') -and $Owner -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -and
           $LeaseId -ceq '90a7785d-c967-40e0-963e-249b3ec2a6b9' -and
           [string]$lease.transaction_id -ceq 'HUNT_SETTINGS_V3_R2_REPAIR_20261009' -and
           [string]$lease.owner_task_id -ceq $Owner -and [string]$lease.lease_id -ceq $LeaseId -and
@@ -247,6 +248,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       try { $gate = $stdoutTask.Result | ConvertFrom-Json -ErrorAction Stop } catch { throw 'KRM_NATIVE_GATE_INVALID' }
     } finally { $process.Dispose() }
     if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
+    $script:huntAttach = $gate.hunt_attach
     $script:huntBoot = $gate.hunt_boot
     $script:krmAbort = $gate.abort -eq $true
     $script:g108OriginalRuntime = $gate.g108_original_runtime
@@ -434,6 +436,139 @@ function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$Runtim
       [string]$node.started_at -cne [string]$proof.node.started_at) { throw 'KRM_V2_DASHBOARD_START_UNPROVEN' }
   Write-LaunchEvidence $ResultPath @{ schema_version='krm-post-reboot-lifecycle-dashboard-v1'; attempt=$Attempt; result='DETACHED';
     commands=$commands; before=$old; after=$node; proof=$proof; observed_at=[DateTime]::UtcNow.ToString('o') }
+}
+
+
+# Exact HUNT one-shot transport. A task only confers SYSTEM; a bounded existing
+# CIM worker keeps the diagnostic sidecar independent of Task Scheduler jobs.
+function Assert-HuntAttachIntent([string]$Digest) {
+  $file = Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery\hunt-attach-intent.json'
+  if ($Digest -cnotmatch '^[A-Fa-f0-9]{64}$' -or (Get-FileHash -LiteralPath $file).Hash -ine $Digest) { throw 'HUNT_ATTACH_INTENT_HASH' }
+  $i = Read-GovernanceJson $file
+  if ($Owner -cne 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -or $LeaseId -cne '90a7785d-c967-40e0-963e-249b3ec2a6b9' -or
+      $i.authorization_id -cne 'PC9_HUNT_SINGLE_SYSTEM_ATTACH_IMPLEMENT_COMMIT_20261009' -or $i.lease_id -cne $LeaseId -or
+      $i.transaction_id -cne 'HUNT_SETTINGS_V3_R2_REPAIR_20261009' -or $i.fencing_generation -ne 32 -or
+      [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -gt $i.deadline_ms) { throw 'HUNT_ATTACH_BINDING' }
+  foreach ($r in @($i.refs)) {
+    if ((Get-FileHash -LiteralPath (Join-Path $ProductionRoot $r.path)).Hash -ine $r.sha256) { throw 'HUNT_ATTACH_RETAINED_CHANGED' }
+  }
+  foreach ($r in @($i.source_files) + @($i.sentinel_source)) {
+    if ((Get-FileHash -LiteralPath $r.path).Hash -ine $r.sha256) { throw 'HUNT_ATTACH_SOURCE_CHANGED' }
+  }
+  $scriptRef = @($i.source_files | Where-Object { $_.path.Replace('/','\') -ieq $PSCommandPath })
+  if ($scriptRef.Count -ne 1) { throw 'HUNT_ATTACH_SOURCE_UNBOUND' }
+  $null = Get-Process -Id $i.executor_claim.pid -ErrorAction Stop
+  $r = Get-Snapshot
+  if ($r.host_boot.host_id -cne $i.host_boot.host_id -or $r.host_boot.boot_utc -cne $i.host_boot.boot_utc -or
+      $r.counts.dashboard -ne 0 -or $r.dashboard_pid -ne 0 -or $r.counts.database -ne 1 -or
+      $r.openkore_runtime_count -ne 0 -or $r.lifecycle_lock_present -or @($r.launcher_pids).Count) { throw 'HUNT_ATTACH_BOUNDARY' }
+  foreach ($n in @('login','char','map')) {
+    $a=$r.processes[$n]; $b=$i.native.$n
+    if ($r.counts[$n] -ne 1 -or $a.pid -ne $b.pid -or $a.started_at -cne $b.started_at -or $a.in_any_job -ne $false -or
+        $a.executable_path -ine $b.executable_path -or @($r.native_port_owners[$n]).Count -ne 1 -or $r.native_port_owners[$n][0] -ne $b.pid) { throw 'HUNT_ATTACH_GENERATION' }
+  }
+  foreach ($key in @('pid','started_at','executable_path','account','in_any_job')) {
+    if ($r.services.database[$key] -cne $i.database.$key) { throw 'HUNT_ATTACH_DATABASE' }
+  }
+  return $i
+}
+function Assert-HuntAttachTask($Task, [string]$Shell, [string]$Arguments, [string]$Description) {
+  if (-not $Task -or $Task.TaskPath -cne '\' -or @($Task.Actions).Count -ne 1 -or @($Task.Triggers).Count -ne 0 -or
+      $Task.Actions[0].Execute -ine $Shell -or $Task.Actions[0].Arguments -cne $Arguments -or
+      $Task.Description -cne $Description -or $Task.Principal.UserId -notin @('SYSTEM','S-1-5-18') -or
+      $Task.Principal.LogonType -ne 'ServiceAccount' -or $Task.Principal.RunLevel -ne 'Highest' -or
+      $Task.Settings.ExecutionTimeLimit -ne 'PT3M' -or $Task.Settings.RestartCount -ne 0 -or $Task.Settings.MultipleInstances -ne 'IgnoreNew') { throw 'HUNT_ATTACH_TASK_CHANGED' }
+}
+function Invoke-HuntAttach([string]$Digest) {
+  $i=Assert-HuntAttachIntent $Digest
+  $dir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery'
+  $start=Join-Path $dir 'hunt-attach-start.json'; $result=Join-Path $dir 'hunt-attach-result.json'
+  $shell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $common=@('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',$PSCommandPath,'-Action','attach-procdump','-ProductionRoot',$ProductionRoot,'-Owner',$Owner,'-LeaseId',$LeaseId,'-AttachIntentSha256',$Digest)
+  if ($AttachMode) {
+    $taskClaim=Read-GovernanceJson (Join-Path $dir 'hunt-attach-task-claim.json')
+    if ($taskClaim.intent -cne $Digest) { throw 'HUNT_ATTACH_TASK_CLAIM' }
+    if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -cne 'S-1-5-18') { throw 'HUNT_ATTACH_SYSTEM_REQUIRED' }
+    if ($AttachMode -ceq 'Task') {
+      Write-LaunchEvidence (Join-Path $dir 'hunt-attach-task-started.json') @{intent=$Digest;pid=$PID}
+      $worker=Start-CimDetachedLauncher -FilePath $shell -ArgumentList ($common+@('-AttachMode','Worker')) -WorkingDirectory $PSScriptRoot -StandardOutput (Join-Path $dir 'hunt-attach-worker.out.log') -StandardError (Join-Path $dir 'hunt-attach-worker.err.log')
+      try { if (-not $worker.WaitForExit(150000)) { throw 'HUNT_ATTACH_WORKER_TIMEOUT' }; if ($worker.ExitCode -ne 0) { throw 'HUNT_ATTACH_WORKER_FAILED' } } finally { $worker.Close() }
+      return
+    }
+    Write-LaunchEvidence $start @{intent=$Digest;pid=$PID;at=[DateTime]::UtcNow.ToString('o')}
+    try {
+      if (Test-ProcessInAnyJob $PID) { throw 'HUNT_ATTACH_WORKER_IN_JOB' }
+      . (Join-Path $PSScriptRoot 'runtime-incident.lib.ps1')
+      . (Join-Path $PSScriptRoot 'runtime-procdump-sidecar.lib.ps1')
+      # The installed sentinel has a 2 s health-before-start gate. Drain it while
+      # Dashboard remains absent under the same lease, then check again at launch.
+      $null=Assert-HuntAttachIntent $Digest
+      Start-Sleep -Milliseconds 2500
+      $null=Assert-HuntAttachIntent $Digest
+      $servers=@($i.native.PSObject.Properties | ForEach-Object { [pscustomobject]@{name=($_.Name+'-server.exe');pid=$_.Value.pid;path=$_.Value.executable_path;start=$_.Value.started_at;ports=@(@{login=6901;char=6122;map=5122}[$_.Name])} })
+      $guard=[pscustomobject]@{unauthorized=@();survivors=@($servers|ForEach-Object pid)}
+      $check={ $null=Assert-HuntAttachIntent $Digest }
+      $capture=Invoke-MapProcDumpTick $runtime $native $servers $guard $true $check
+      $null=Assert-HuntAttachIntent $Digest
+      $after=Get-Snapshot
+      if ($capture.procdumpAttachStatus -cne 'ATTACHED' -or $after.procdump_process_identity.PROCESS_IDENTITY_MATCH -cne 'YES' -or
+          $after.procdump_account -cne 'NT AUTHORITY\SYSTEM' -or (Test-ProcessInAnyJob $capture.procdumpProcessId)) { throw 'HUNT_ATTACH_UNPROVEN' }
+      Write-LaunchEvidence $result @{intent=$Digest;result='ATTACHED';capture=$capture;after=$after}
+    } catch {
+      Write-LaunchEvidence (Join-Path $dir 'hunt-attach-failed.json') @{intent=$Digest;error=$_.Exception.Message;at=[DateTime]::UtcNow.ToString('o')}
+      throw
+    }
+    return
+  }
+  $name='GhostIslandRO-HUNT-Attach-'+$Digest.Substring(0,16)
+  $arguments=($common+@('-AttachMode','Task') | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' '
+  $description='HUNT attach-only '+$Digest
+  if (Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'HUNT_ATTACH_TASK_COLLISION' }
+  Write-LaunchEvidence (Join-Path $dir 'hunt-attach-task-claim.json') @{intent=$Digest;task=$name;arguments=$arguments;at=[DateTime]::UtcNow.ToString('o')}
+  $created=$false
+  try {
+    $action=New-ScheduledTaskAction -Execute $shell -Argument $arguments
+    $principal=New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 3) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    $task=Register-ScheduledTask -TaskName $name -TaskPath '\' -Action $action -Principal $principal -Settings $settings -Description $description -ErrorAction Stop
+    $created=$true
+    Assert-HuntAttachTask $task $shell $arguments $description
+    $null=Assert-HuntAttachIntent $Digest
+    Start-ScheduledTask -TaskName $name -TaskPath '\'
+    $end=[DateTime]::UtcNow.AddSeconds(195)
+    do {
+      Start-Sleep -Milliseconds 500
+      $task=Get-ScheduledTask -TaskName $name -TaskPath '\'
+      Assert-HuntAttachTask $task $shell $arguments $description
+      if ((Test-Path -LiteralPath $result) -and $task.State -notin @('Running','Queued')) { break }
+      if ((Test-Path -LiteralPath (Join-Path $dir 'hunt-attach-failed.json')) -and $task.State -notin @('Running','Queued')) { throw 'HUNT_ATTACH_WORKER_FAILED' }
+      if ([DateTime]::UtcNow -ge $end) { throw 'HUNT_ATTACH_TASK_TIMEOUT' }
+    } while ($true)
+    $done=Read-GovernanceJson $result
+    if ($done.intent -cne $Digest -or $done.result -cne 'ATTACHED') { throw 'HUNT_ATTACH_RESULT_CHANGED' }
+    $null=Assert-HuntAttachIntent $Digest
+    if ((Get-ScheduledTaskInfo -TaskName $name -TaskPath '\').LastTaskResult -ne 0) { throw 'HUNT_ATTACH_TASK_EXIT_FAILED' }
+    $r=Get-Snapshot
+    if ($r.procdump_process_identity.PROCESS_IDENTITY_MATCH -cne 'YES' -or $r.procdump_account -cne 'NT AUTHORITY\SYSTEM') { throw 'HUNT_ATTACH_NOT_SURVIVING' }
+  } catch {
+    Write-LaunchEvidence (Join-Path $dir 'hunt-attach-transport-failed.json') @{intent=$Digest;error=$_.Exception.Message;at=[DateTime]::UtcNow.ToString('o')}
+    throw
+  } finally {
+    if ($created) {
+      $task=Get-ScheduledTask -TaskName $name -TaskPath '\'
+      Assert-HuntAttachTask $task $shell $arguments $description
+      if ($task.State -notin @('Running','Queued')) {
+        Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false
+        Write-LaunchEvidence (Join-Path $dir 'hunt-attach-task-cleanup.json') @{intent=$Digest;task=$name;removed=$true;at=[DateTime]::UtcNow.ToString('o')}
+      } else { Write-LaunchEvidence (Join-Path $dir 'hunt-attach-task-cleanup-held.json') @{intent=$Digest;task=$name;reason='STILL_ACTIVE_NO_FORCED_REMOVAL'} }
+    }
+  }
+}
+if ($Action -ceq 'attach-procdump') {
+  if (-not $AttachMode) { Assert-NativeLeaseOwned $runtime $Owner $LeaseId; $AttachIntentSha256=$script:huntAttach.sha256 }
+  Invoke-HuntAttach $AttachIntentSha256
+  Write-GovernanceJsonStdout (Get-Snapshot)
+  exit 0
 }
 
 if ($Action -eq 'snapshot') { Write-GovernanceJsonStdout (Get-Snapshot); exit 0 }

@@ -66,7 +66,7 @@ function State([int]$mapPid, [long]$generation) {
 function Server([int]$mapPid, [string]$path) {
   return [pscustomobject]@{ name = 'map-server.exe'; pid = $mapPid; path = $path; start = '2026-09-23T00:00:00Z'; ports = @(5122) }
 }
-$guard = [pscustomobject]@{ unauthorized = @(); survivors = @(103, 104, 105, 107) }
+$guard = [pscustomobject]@{ unauthorized = @(); survivors = @(103, 104, 105, 107, 108, 109, 110) }
 try {
   New-Item -ItemType Directory -Force -Path $runtimeRoot | Out-Null
   $mapPath = Join-Path $canonicalRoot 'map-server.exe'
@@ -109,6 +109,30 @@ try {
   $newSidecar = Start-Process -FilePath $script:approvedProcDumpPath -ArgumentList @('-ma', '-n', '2', '-e', '1', '-f', $script:approvedProcDumpFilter, '107', $newFolder) -RedirectStandardOutput (Join-Path $newFolder 'procdump.stdout.log') -RedirectStandardError (Join-Path $newFolder 'procdump.stderr.log') -PassThru
   $reattached = Invoke-MapProcDumpTick $runtimeRoot $canonicalRoot @((Server 107 $mapPath)) $guard $true
   Check ($reattached.procdumpAttachStatus -eq 'ATTACHED' -and $reattached.procdumpProcessId -eq $newSidecar.Id -and $reattached.dumpDirectory -eq $newFolder) 'new sidecar uses its own verified output, not old failed folder'
+
+  # Ordinary health stays mandatory; only an independently admitted callback can
+  # replace it. Inventory is sampled again immediately before the process start.
+  $script:sidecars=@()
+  Write-IncidentJson (Join-Path $runtimeRoot 'state.json') (State 108 1004)
+  function Invoke-RestMethod { throw 'SYNTHETIC_DASHBOARD_DOWN' }
+  $beforeCount=$script:attachCount
+  $down=Invoke-MapProcDumpTick $runtimeRoot $canonicalRoot @((Server 108 $mapPath)) $guard $true
+  Check ($down.procdumpAttachStatus -eq 'FAILED' -and $script:attachCount -eq $beforeCount) 'ordinary Dashboard-down attach denied'
+  $script:checks=0
+  $admitted={ $script:checks++ }
+  $good=Invoke-MapProcDumpTick $runtimeRoot $canonicalRoot @((Server 108 $mapPath)) $guard $true $admitted
+  Check ($good.procdumpAttachStatus -eq 'ATTACHED' -and $script:checks -eq 2) 'admitted proof checked before health substitution and spawn'
+  $script:sidecars=@();$script:checks=0
+  Write-IncidentJson (Join-Path $runtimeRoot 'state.json') (State 109 1005)
+  $race={ $script:checks++;if($script:checks -eq 2){$script:sidecars=@([pscustomobject]@{ProcessId=999;CommandLine='competing';ExecutablePath=$script:approvedProcDumpPath})} }
+  $beforeCount=$script:attachCount
+  $raced=Invoke-MapProcDumpTick $runtimeRoot $canonicalRoot @((Server 109 $mapPath)) $guard $true $race
+  Check ($raced.procdumpAttachError -eq 'PROCDUMP_RACE' -and $script:attachCount -eq $beforeCount) 'racing sidecar prevents second spawn'
+  $script:sidecars=@()
+  Write-IncidentJson (Join-Path $runtimeRoot 'state.json') (State 110 1006)
+  $drift=Invoke-MapProcDumpTick $runtimeRoot $canonicalRoot @((Server 110 $mapPath)) $guard $true {throw 'GENERATION_DRIFT'}
+  Check ($drift.procdumpAttachError -eq 'GENERATION_DRIFT' -and $script:attachCount -eq $beforeCount) 'fresh identity rejection prevents spawn'
+
   Write-Output "RUNTIME_PROCDUMP_TEST_PASS count=$count"
 } finally {
   $resolved = [IO.Path]::GetFullPath($root)

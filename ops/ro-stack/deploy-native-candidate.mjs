@@ -32,7 +32,7 @@ export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
   if(action==='snapshot')return 180000;
   // Exact f32 NOT_STARTED continuation: 30 min gate + 5 min lifecycle/drain budget.
   // This is a finite recovery budget, not a measured verifier duration.
-  if(['stop','start','database-bootstrap'].includes(action)&&owner==='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'&&
+  if(['stop','start','database-bootstrap','attach-procdump'].includes(action)&&owner==='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'&&
     leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&lease?.owner_task_id===owner&&lease.lease_id===leaseId&&
     lease.transaction_id==='HUNT_SETTINGS_V3_R2_REPAIR_20261009'&&lease.fencing_generation===32&&lease.status==='ACTIVE'&&
     lease.bundle_sha256==='2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576')return 2100000;
@@ -59,7 +59,7 @@ export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(h
     const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',script,
       '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId,...extra];
     const leaseFile=path.join(root,'.local/ro-stack/production-deployment-lease/lease.json');
-    const lease=['stop','start','database-bootstrap'].includes(action)&&fs.existsSync(leaseFile)?readJson(leaseFile):null;
+    const lease=['stop','start','database-bootstrap','attach-procdump'].includes(action)&&fs.existsSync(leaseFile)?readJson(leaseFile):null;
     const options={windowsHide:true,timeout:nativeCallerTimeout(action,lease,owner,leaseId),env:windowsPowerShellEnv()};
     if(action==='snapshot'){
       const r=spawnSync('powershell.exe',args,{...options,encoding:'utf8',maxBuffer:8*1024*1024});

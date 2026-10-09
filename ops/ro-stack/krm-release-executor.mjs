@@ -2,6 +2,7 @@
 import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -1128,7 +1129,19 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     }
     if(action==='apply'&&isHuntNativeRecovery(ctx)&&sameHash(proofSha256,HUNT_RUNNING_RECOVERY.proof_sha256)){
       check(expectedRevision===8&&expectedFence===32&&leaseId===ctx.lease.lease_id,'KRM_HUNT_RUNNING_ARGUMENTS');
-      claimHuntRunningRecovery(ctx,await a.snapshot(),{proofFile,proofSha256,authority:executionAuthority,startedAt:executionStartedAt});
+      const opts={proofFile,proofSha256,authority:executionAuthority,startedAt:executionStartedAt};
+      const attach=claimHuntRunningRecovery(ctx,await a.snapshot(),{...opts,prepareAttach:true});
+      for(let i=0;i<ctx.bundle.sql.length;i++)check((await a.inspectSql(i)).state==='AFTER','KRM_HUNT_ATTACH_SQL_NOT_AFTER');
+      const toolRoot=path.resolve(here,'../..'),fp=fixedExecutorIdentity(toolRoot);
+      check(sameHash(fp.sha256,executionAuthority.hunt_repair_continuation.fingerprint),'KRM_HUNT_ATTACH_SOURCE');
+      const refs=[...Object.keys(HUNT_RUNNING_RECOVERY.retained).map(f=>reference(ctx.root,at(ctx.txRoot,f))),
+        reference(ctx.root,at(ctx.root,KRM_LEASE)),reference(ctx.root,at(ctx.txRoot,'executor.lock.json')),
+        ...ctx.bundle.native.map(r=>reference(ctx.root,at(ctx.root,r.path))),...ctx.bundle.config.map(r=>reference(ctx.root,at(ctx.root,r.path)))];
+      writeNew(at(ctx.txRoot,'recovery/hunt-attach-intent.json'),{...attach,refs,
+        source_files:fp.files.map(r=>({path:at(toolRoot,r.path),sha256:r.sha256})),
+        sentinel_source:{path:at(ctx.root,'ops/ro-stack/runtime-procdump-sidecar.lib.ps1'),sha256:'F94E908F236B9D896E41CCE76C22D0B444C669381C9EF5AAF0563F37F13A46AD'}});
+      await a.attachProcDump();
+      claimHuntRunningRecovery(ctx,await a.snapshot(),opts);
     }
     await prepare(ctx,a);
     if(action==='finalize' || exists(at(ctx.txRoot,'final-receipt.json')))
@@ -1475,6 +1488,15 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   check(exists(at(ctx.txRoot,'executor.lock.json')),'KRM_EXECUTOR_NOT_ACTIVE');
   const claim=read(at(ctx.txRoot,'executor.lock.json'));check(claim.transaction_id===ctx.transactionId,'KRM_EXECUTOR_CLAIM_INVALID');
   try{process.kill(claim.pid,0);}catch{throw Error('KRM_EXECUTOR_NOT_ACTIVE');}
+  if(!phase&&nativeAction==='attach-procdump') {
+    const f=at(ctx.txRoot,'recovery/hunt-attach-intent.json'),intent=read(f);
+    check(isHuntNativeRecovery(ctx)&&leaseId===ctx.lease.lease_id&&equal(intent.source_authority,liveAuthority)&&
+      equal(intent.executor_claim,claim)&&Date.now()<=intent.deadline_ms&&!exists(at(ctx.txRoot,'recovery/hunt-attach-start.json')),
+      'KRM_HUNT_ATTACH_INTENT_CHANGED');
+    for(const r of intent.refs)check(sameHash(hash(at(ctx.root,r.path)),r.sha256),'KRM_HUNT_ATTACH_RETAINED_CHANGED');
+    for(const r of intent.source_files)check(sameHash(hash(r.path),r.sha256),'KRM_HUNT_ATTACH_SOURCE');
+    return {eligible:true,hunt_attach:{path:f,sha256:hash(f)}};
+  }
   if(phase) {
     check(['assets','web'].includes(phase),'KRM_PAYLOAD_PHASE_INVALID');
     if(phase==='assets' && ctx.bundle.asset_delta) {verifyAdoption(ctx.bundle,ctx.bundleRoot,phase,adoption(ctx,phase),ctx.contract||historicalKrm);assertFiles(ctx.root,ctx.bundle.asset_delta.adopted);}
