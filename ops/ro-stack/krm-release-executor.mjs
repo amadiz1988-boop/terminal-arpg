@@ -35,7 +35,7 @@ import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successo
 
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
-import {isHuntNativeRecovery,claimHuntNativeRecovery,claimHuntNativeAction} from './krm-executor-contract.mjs';
+import {isHuntNativeRecovery,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY,huntBootClaim,assertHuntBootRuntime,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction} from './krm-executor-contract.mjs';
 const historicalKrm=KRM;
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -356,7 +356,7 @@ async function verifyCompleted(ctx,a,s,r) {
     const job=s==='web'?g108JobWebAmendment(ctx):null;
     assertFiles(ctx.root,job?phaseRows({...ctx.bundle,files:job.files},s):phaseRows(ctx.bundle,s));
     if(!r.actual.reused_from)verifyPayloadReceipt(ctx,s,verifyReference(ctx.root,r.actual.receipt));
-    const runtime=await a.snapshot();assertRuntime(runtime);
+    const runtime=await a.snapshot();if(s==='assets'&&huntBootClaim(ctx)&&runtime.dashboard_pid===0)assertHuntBootRuntime(runtime,'native');else assertRuntime(runtime);
     if(s==='web' && inherited && !ctx.testMode) {
       check(inherited.web_ownership,'KRM_ADOPTED_WEB_OWNERSHIP_REQUIRED');
       verifyLiveDashboardOwnership(ctx,adoptedWebOwnershipReference(ctx.root,inherited.web_ownership),runtime);
@@ -1028,6 +1028,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
   failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256}={}) {
   check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory,'KRM_INJECTION_TEST_ONLY');
+  const executionStartedAt=Date.now();
   let v2ReleaseData=null,KRM=historicalKrm,executionAuthority=null;
   if(!testMode||releaseFile){
     root=assertRoot(root,testMode);
@@ -1116,12 +1117,17 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     if(action==='recover-web' || action==='resume' && exists(webAttemptFile(ctx)) && !exists(stagePath(ctx,'web'))) {
       stage='web-recovery';return await recoverWebStage(ctx,a,{admissionFile,admissionSha256,afterDurable});
     }
+    if(action==='apply'&&isHuntNativeRecovery(ctx)&&sameHash(proofSha256,HUNT_BOOT_RECOVERY.proof_sha256)){
+      check(expectedRevision===8&&expectedFence===32&&leaseId===ctx.lease.lease_id,'KRM_HUNT_BOOT_ARGUMENTS');
+      claimHuntBootRecovery(ctx,await a.snapshot(),{proofFile,proofSha256,authority:executionAuthority,startedAt:executionStartedAt});
+      await a.bootstrapDatabase();
+    }
     await prepare(ctx,a);
     if(action==='finalize' || exists(at(ctx.txRoot,'final-receipt.json')))
       return await finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable});
     ctx.assertOwned();verifyRollback(ctx);
     for(const s of stagesFor(ctx.bundle)) {
-      stage=s;ctx.assertOwned();
+      stage=s;ctx.assertOwned();if(huntBootClaim(ctx))assertHuntBootBudget(ctx);
       const j=journal(ctx),receiptFile=stagePath(ctx,s);
       if(exists(receiptFile)) {
         if(j.stages[s])verifyReference(ctx.root,j.stages[s]);
@@ -1177,8 +1183,8 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         // G8L-86: reissue only when the durable intent proves nothing started.
         const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
         check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
-          nativeNotStarted(intent.expected,observed),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
-        if(isHuntNativeRecovery(ctx)) {
+          (huntBootClaim(ctx)?(assertHuntBootRuntime(observed.runtime,'database'),true):nativeNotStarted(intent.expected,observed)),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(isHuntNativeRecovery(ctx)&&!huntBootClaim(ctx)) {
           check(action==='apply'&&expectedRevision===8&&expectedFence===32&&leaseId===ctx.lease.lease_id,'KRM_HUNT_NATIVE_ARGUMENTS');
           claimHuntNativeRecovery(ctx,observed,{proofFile,proofSha256,authority:executionAuthority});
         }
@@ -1205,13 +1211,13 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
               sameHash(hash(at(staging,x.backup)),x.sha256)),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
           superseded='native-authority.superseded-'+randomUUID();fs.renameSync(staging,at(ctx.txRoot,superseded));
         }
-        writeNew(at(ctx.txRoot,'recovery/native-not-started-'+randomUUID()+'.json'),bind(ctx,{stage:s,result:'NOT_STARTED_VERIFIED',
+        writeNew(at(ctx.txRoot,'recovery/native-not-started-'+randomUUID()+'.json'),bind(ctx,{stage:s,result:huntBootClaim(ctx)?'REBOOT_STOPPED_VERIFIED':'NOT_STARTED_VERIFIED',
           intent:reference(ctx.root,intentPath(ctx,s)),observed,superseded_staging:superseded,
           recovery_decision:'REISSUE_NATIVE_WITH_ORIGINAL_INTENT',at:now()}));
         reissued=intent;
         }
       }
-      assertRuntime(await a.snapshot());verifyRollback(ctx);
+      const bootState=await a.snapshot();if(huntBootClaim(ctx)&&bootState.dashboard_pid===0)assertHuntBootRuntime(bootState,s==='native'?'database':'native');else assertRuntime(bootState);verifyRollback(ctx);
       const expected=reissued?reissued.expected:await observe(ctx,a,s);
       if(s.startsWith('sql-'))check(sqlStateAllowed(ctx.contract||historicalKrm,Number(s.slice(4)),expected.state,0),'KRM_SQL_EXPECTED_BEFORE');
       else assertFiles(ctx.root,phaseRows(ctx.bundle,s),'preimage_sha256');
@@ -1470,23 +1476,26 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
         'KRM_WEB_RECOVERY_GATE_ATTEMPT_CHANGED');
       check(equal(inspectWebRecoveryHistory(ctx,j),attempt.history),'KRM_WEB_RECOVERY_GATE_HISTORY_CHANGED');
     }
+    const boot=huntBootClaim(ctx);if(boot)claimHuntBootAction(ctx,claim,phase,liveAuthority);
     const rows=phaseRows(ctx.bundle,phase);assertFiles(ctx.root,rows,'preimage_sha256');
     return {eligible:true,transaction_id:transactionId,lease_id:ctx.lease.lease_id,owner_task_id:owner,
       bundle_sha256:ctx.bundleHash,manifest_sha256:ctx.bundle.manifest.sha256,phase,...fence(ctx),
+      ...(boot?{hunt_boot:{...boot.authorization,deadline_ms:boot.deadline_ms}}:{}),
       ...(isG108AssetsRecovery(ctx)?{g108_dashboard:g108DashboardProof(ctx,phase,true)}:{}),
       ...(phase==='assets'&&isG108AssetsContinuation(ctx)?{g108_staging_root:g108RetainedStaging(ctx)}:{}),
       ...(webRecovery?{web_recovery:WEB_RECOVERY_DIR,admitted_tooling_sha:ctx.webRecoveryTooling?.git_sha||'isolated'}:{}),
       receipt_path:at(ctx.txRoot,(webRecovery?WEB_RECOVERY_DIR+'/':'')+'payload/'+phase+'/deploy-receipt.json'),predeploy_baseline:ctx.baseline.current_deploy_id,
       files:rows.map(r=>({...r,source:r.sha256===null?null:at(ctx.bundleRoot,r.source)}))};
   }
-  check(leaseId===ctx.lease.lease_id && ['start','stop'].includes(nativeAction),'KRM_NATIVE_GATE_ARGUMENTS');
+  check(leaseId===ctx.lease.lease_id && ['start','stop','database-bootstrap'].includes(nativeAction),'KRM_NATIVE_GATE_ARGUMENTS');
   check(ctx.bundle.native_mode!=='ADOPT','KRM_ADOPTED_NATIVE_MUTATION_FORBIDDEN');
   if(ctx.bundle.config)assertFiles(ctx.root,ctx.bundle.config);
-  assertFiles(ctx.root,ctx.bundle.native,nativeAction==='stop'?'preimage_sha256':'sha256');
+  assertFiles(ctx.root,ctx.bundle.native,nativeAction==='start'?'sha256':'preimage_sha256');
   if(isSuccessor16Recovery(ctx))claimS16NativeAction(ctx,claim,nativeAction);
   if(isG108Recovery(ctx))claimG108NativeAction(ctx,claim,nativeAction);
-  if(isHuntNativeRecovery(ctx))claimHuntNativeAction(ctx,claim,nativeAction,liveAuthority);
-  return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx),
+  const boot=huntBootClaim(ctx);if(boot)claimHuntBootAction(ctx,claim,nativeAction,liveAuthority);
+  else if(isHuntNativeRecovery(ctx))claimHuntNativeAction(ctx,claim,nativeAction,liveAuthority);
+  return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx),...(boot?{hunt_boot:{...boot.authorization,deadline_ms:boot.deadline_ms}}:{}),
     ...((isG108Recovery(ctx)||isHuntNativeRecovery(ctx))&&nativeAction==='stop'?{g108_original_runtime:intent.expected.runtime}:{})};
 }
 

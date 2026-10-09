@@ -493,8 +493,14 @@ function Invoke-KrmDashboardPhase {
     $plan = [pscustomobject]@{ Production = $production; Entries = $entries.ToArray() }
     $script:krmRestoreGate = $gate
     Assert-KrmPayloadOwnership $production $gate
+    if ($gate.hunt_boot -and -not $TestMode) {
+      if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -gt $gate.hunt_boot.deadline_ms) { throw 'KRM_HUNT_BOOT_BUDGET_EXHAUSTED' }
+      $task = @(Get-ScheduledTask -TaskName 'GhostIslandRO-WebInfraWatchdog' -ErrorAction Stop)
+      if ($task.Count -ne 1 -or $task[0].Settings.Enabled -or $task[0].State -cne 'Disabled') { throw 'KRM_HUNT_BOOT_WATCHDOG_ACTIVE' }
+    }
     $before = Get-Topology
-    Assert-Topology $before
+    Assert-Topology $before -AllowDashboardDown:([bool]$gate.hunt_boot)
+    if ($gate.hunt_boot -and $before.DashboardPid -ne 0) { throw 'KRM_HUNT_BOOT_DASHBOARD_PRESENT' }
     $record = [ordered]@{ schema_version = 'krm-payload-receipt-v1';
       transaction_id = $KrmTransaction; lease_id = $gate.lease_id; owner_task_id = $OwnerTaskId;
       bundle_sha256 = $gate.bundle_sha256; manifest_sha256 = $gate.manifest_sha256;
@@ -534,7 +540,7 @@ function Invoke-KrmDashboardPhase {
     Suspend-WebWatchdog
     Assert-KrmPayloadOwnership $production $gate
     $dashboardStopped = $true
-    Invoke-DashboardStop $before.DashboardPid
+    if (-not $gate.hunt_boot) { Invoke-DashboardStop $before.DashboardPid }
     Assert-Topology (Get-Topology) $before.NativePids -AllowDashboardDown
     $failurePhase = 'PREIMAGE_RECHECK'
     foreach ($entry in $entries) { Assert-KrmEntryPreimage $entry }
@@ -559,11 +565,13 @@ function Invoke-KrmDashboardPhase {
     }
     $failurePhase = 'DASHBOARD_START'
     Assert-KrmPayloadOwnership $production $gate
-    Invoke-DashboardStart
+    $bootAssets = [bool]$gate.hunt_boot -and $KrmPhase -ceq 'assets'
+    if (-not $bootAssets) { Invoke-DashboardStart }
     $after = Get-Topology
-    Assert-Topology $after $before.NativePids
-    if ($after.DashboardPid -eq $before.DashboardPid) { throw 'DASHBOARD_PID_UNCHANGED' }
-    if (-not $TestMode) {
+    Assert-Topology $after $before.NativePids -AllowDashboardDown:$bootAssets
+    if ($bootAssets) { if ($after.DashboardPid -ne 0) { throw 'KRM_HUNT_BOOT_EARLY_DASHBOARD' } }
+    elseif ($after.DashboardPid -eq $before.DashboardPid) { throw 'DASHBOARD_PID_UNCHANGED' }
+    if (-not $TestMode -and -not $bootAssets) {
       . (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
       $dashboardIdentity=Get-LaunchProcessIdentity ([int]$after.DashboardPid)
       $proofRelative=$runRelative+'/dashboard-start-ownership.json'
@@ -617,7 +625,7 @@ function Invoke-KrmDashboardPhase {
         $recovery='PROVEN_BEFORE_STOP_UNCHANGED'
       } catch { }
     }
-    if ($dashboardStopped) {
+    if ($dashboardStopped -and -not $gate.hunt_boot) {
       $rollbackAttempted = $true
       try {
         $script:oldStartRequired=$true; $script:oldStartHold=$true

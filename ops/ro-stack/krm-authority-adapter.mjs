@@ -9,7 +9,7 @@ import { KRM, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmNative
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
-import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment,writeNew} from './krm-executor-contract.mjs';
+import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment,writeNew,huntBootClaim,assertHuntBootRuntime,assertHuntBootBudget} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -352,9 +352,10 @@ function validateContext(ctx,fixture) {
     equalHash(ctx.bundleHash,ctx.lease.bundle_sha256),'KRM_BUNDLE_SEAL_CHANGED');
   return {...ctx,root,txRoot,bundleRoot,bundle,lease:structuredClone(ctx.lease)};
 }
-function nativeHealthy(s,root) {
-  need(s?.pass===true && s.openkore_runtime_count===0 && Number.isInteger(s.database_pid) && s.database_pid>0 &&
-    Number.isInteger(s.dashboard_pid) && s.dashboard_pid>0,'KRM_NATIVE_HEALTH_INVALID');
+function nativeHealthy(s,root,boot=false) {
+  if(boot&&s.dashboard_pid===0)assertHuntBootRuntime(s,'native');
+  need((s?.pass===true || boot&&s.dashboard_pid===0) && s.openkore_runtime_count===0 && Number.isInteger(s.database_pid) && s.database_pid>0 &&
+    Number.isInteger(s.dashboard_pid) && (s.dashboard_pid>0 || boot&&s.dashboard_pid===0),'KRM_NATIVE_HEALTH_INVALID');
   for(const name of names) {
     const p=s.processes?.[name];
     need(s.counts?.[name]===1 && Number.isInteger(s.pids?.[name]) && s.pids[name]>0 && p?.pid===s.pids[name] &&
@@ -527,12 +528,13 @@ async function factory(input,injection) {
     owned();need(!fs.existsSync(target),'KRM_NATIVE_CHILD_RECEIPT_EXISTS');fs.renameSync(temporary,target);
   };
   const applyNative=async()=>{
+    const boot=huntBootClaim(ctx);if(boot)assertHuntBootBudget(ctx);
     need(bundle.native_mode!=='ADOPT','KRM_ADOPTED_NATIVE_MUTATION_FORBIDDEN');
     need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     const additiveReady=async()=>{if(bundle.sql.length>3)for(let i=0;i<bundle.sql.length;i++)
       need((await inspectSql(i)).state==='AFTER','KRM_NATIVE_SQL_NOT_READY');};
     await additiveReady();
-    owned();const before=await snapshot();nativeHealthy(before,root);checkNativeBytes('preimage_sha256');
+    owned();const before=await snapshot();if(boot){assertHuntBootRuntime(before,'database');need(before.database_pid===readJson(path.join(txRoot,'authority/hunt-boot-database.json')).database_pid,'KRM_HUNT_BOOT_DB_CHANGED');}else nativeHealthy(before,root);checkNativeBytes('preimage_sha256');
     const rollback=boundedPath(txRoot,'native-authority');
     // Exclusive durable staging directory also blocks a direct second attempt.
     // Parent owns the mutation intent and all interrupted-operation recovery.
@@ -549,10 +551,10 @@ async function factory(input,injection) {
     fs.writeFileSync(path.join(rollback,'preimages.json'),JSON.stringify({transaction_id:transactionId,artifacts:bundle.native.map((r,i)=>
       ({path:r.path,sha256:r.preimage_sha256,backup:r.preimage_sha256===null?null:`preimages/${i}`}))},null,2)+'\n',{flag:'wx'});
     // Recheck identities immediately before stop, after staging has completed.
-    const latest=await snapshot();nativeHealthy(latest,root);dependenciesUnchanged(before,latest);
-    need(names.every(n=>latest.pids[n]===before.pids[n] && latest.processes[n].started_at===before.processes[n].started_at),
+    const latest=await snapshot();if(boot)assertHuntBootRuntime(latest,'database');else nativeHealthy(latest,root);dependenciesUnchanged(before,latest);
+    need(boot || names.every(n=>latest.pids[n]===before.pids[n] && latest.processes[n].started_at===before.processes[n].started_at),
       'KRM_NATIVE_PRESTOP_IDENTITY_CHANGED');
-    checkNativeBytes('preimage_sha256');owned();await runtime('stop');
+    checkNativeBytes('preimage_sha256');owned();if(!boot)await runtime('stop');else assertHuntBootBudget(ctx);
     const stopped=await snapshot();
     need(names.every(n=>stopped.counts?.[n]===0 && !stopped.pids?.[n] && !stopped.processes?.[n]),'KRM_NATIVE_NOT_STOPPED');
     dependenciesUnchanged(before,stopped);checkNativeBytes('preimage_sha256');
@@ -568,7 +570,7 @@ async function factory(input,injection) {
       need(equalHash(hash(temporary),row.sha256),'KRM_NATIVE_COPY_CHANGED');
       owned();fs.renameSync(temporary,target);
     }
-    checkNativeBytes('sha256');await additiveReady();owned();await runtime('start');
+    checkNativeBytes('sha256');await additiveReady();owned();if(boot)assertHuntBootBudget(ctx);await runtime('start');
     let after;
     for(let attempt=0;attempt<30;attempt++) {
       after=await snapshot();dependenciesUnchanged(before,after);
@@ -576,19 +578,20 @@ async function factory(input,injection) {
       if(names.some(n=>after.counts?.[n]>1)) throw Error('KRM_SECOND_RUNTIME_FORBIDDEN');
       for(const n of names) if(after.processes?.[n]) need(samePath(after.processes[n].executable_path,
         path.join(root,`.local/ro-stack/rathena/${n}-server.exe`)),'KRM_NATIVE_IDENTITY_INVALID');
-      if(after.pass===true && after.procdump_receipt?.mapPid===after.pids?.map &&
+      if((after.pass===true || boot&&after.dashboard_pid===0) && after.procdump_receipt?.mapPid===after.pids?.map &&
         after.procdump_receipt?.procdumpAttachStatus==='ATTACHED' &&
         after.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES' && after.procdump_account==='NT AUTHORITY\\SYSTEM') {
-        nativeHealthy(after,root);break;
+        nativeHealthy(after,root,!!boot);break;
       }
       if(attempt<29) await new Promise(resolve=>setTimeout(resolve,1000));
     }
-    nativeHealthy(after,root);
-    need(names.every(n=>!names.some(old=>before.pids[old]===after.pids[n]) &&
+    nativeHealthy(after,root,!!boot);
+    need(boot || names.every(n=>!names.some(old=>before.pids[old]===after.pids[n]) &&
       before.processes[n].started_at!==after.processes[n].started_at),'KRM_NATIVE_REPLACEMENT_IDENTITY_INVALID');
     checkNativeBytes('sha256');owned();
     const result={result:'COMPLETE',transaction_id:transactionId,lease_id:lease.lease_id,
       artifacts:bundle.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256})),
+      ...(boot?{boot_recovery:{path:path.relative(root,path.join(txRoot,boot.authorization.claim_path)).replaceAll('\\','/'),sha256:hash(path.join(txRoot,boot.authorization.claim_path))}}:{}),
       runtime_before:before,runtime_after:after,rollback:path.relative(root,rollback).split(path.sep).join('/')};
     if(savepointPreimage)result.savepoint_preimage=savepointPreimage;
     if(bundle.launch_ownership==='krm-start-ownership-v1') {
@@ -603,8 +606,9 @@ async function factory(input,injection) {
       receipt.artifacts?.length===bundle.native.length && new Set(receipt.artifacts.map(r=>r.path)).size===bundle.native.length && bundle.native.every(r=>
         receipt.artifacts.some(a=>a.path===r.path && equalHash(a.sha256,r.sha256) && (r.preimage_sha256===null?a.preimage_sha256===null:equalHash(a.preimage_sha256,r.preimage_sha256)))),
     'KRM_NATIVE_RECEIPT_UNBOUND');
-    nativeHealthy(receipt.runtime_before,root);nativeHealthy(receipt.runtime_after,root);
-    checkNativeBytes('sha256');const current=await snapshot();nativeHealthy(current,root);
+    const boot=huntBootClaim(ctx);if(boot){need(receipt.boot_recovery?.sha256===hash(path.join(txRoot,boot.authorization.claim_path)),'KRM_HUNT_BOOT_RECEIPT');assertHuntBootRuntime(receipt.runtime_before,'database');}
+    else nativeHealthy(receipt.runtime_before,root);nativeHealthy(receipt.runtime_after,root,!!boot);
+    checkNativeBytes('sha256');const current=await snapshot();nativeHealthy(current,root,!!boot);
     dependenciesUnchanged(receipt.runtime_before,receipt.runtime_after);
     // Web's later governed stage legitimately replaces Dashboard. Native and DB
     // identities remain pinned across assets/Web verification and reconciliation.
@@ -658,7 +662,7 @@ async function factory(input,injection) {
     nativeHealthy(after,root);owned();checkNativeBytes('sha256');
     return after;
   };
-  return {snapshot,inspectSql,activeDdl,applySql,applyNative,verifyNative,recoveryProbe,recoverRuntime,hubStopAndSave,hubStart,
+  return {snapshot,inspectSql,activeDdl,applySql,applyNative,verifyNative,bootstrapDatabase:async()=>{assertHuntBootBudget(ctx);await runtime('database-bootstrap');const r=await snapshot();assertHuntBootRuntime(r,'database');writeNew(path.join(txRoot,'authority/hunt-boot-database.json'),r);return r;},recoveryProbe,recoverRuntime,hubStopAndSave,hubStart,
     captureSavepoints,restoreSavepoints};
 }
 

@@ -6,10 +6,162 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
-import {HUNT_NATIVE_RECOVERY as P,claimHuntNativeRecovery,claimHuntNativeAction} from '../krm-executor-contract.mjs';
+import {HUNT_NATIVE_RECOVERY as P,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY as B,assertHuntBootRuntime,huntBootClaim,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,writeNew} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout,runtimeAdapter} from '../deploy-native-candidate.mjs';
 const hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex').toUpperCase();
 const copy=x=>structuredClone(x);
+const offline=()=>({pass:false,host_boot:{host_id:B.host_id,boot_utc:B.boot_utc},
+ counts:{login:0,char:0,map:0,dashboard:0,database:0},pids:{},processes:{},
+ native_port_owners:{login:[],char:[],map:[]},launcher_pids:[],lifecycle_lock_present:false,
+ openkore_runtime_count:0,dashboard_pid:0,database_pid:0});
+function bootFixture(t){
+ const f=fixture(t),old=JSON.parse(fs.readFileSync(f.options.proofFile));
+ const prior=f.put('prior.json',old),terminal=f.put('terminal.json',{priorEvidence:prior,
+  exitCode:1,error:'KRM_SQL_READ_FAILED',processes:[],presence:Array.from({length:4},()=>({exists:false})),
+  unchangedAnchors:old.anchors,logs:[]});
+ const pins={...B,proof_sha256:terminal.sha256,journal_sha256:f.options.pins.journal_sha256,intent_sha256:f.options.pins.intent_sha256};
+ const authority={authority_sha:'a'.repeat(40),hunt_repair_continuation:{authorization_id:B.authorization_id,
+  boot_recovery:pins,executor_sha:'b'.repeat(40),fingerprint:'C'.repeat(64)}};
+ // Replace only pinned fixture bytes. Run the actual production functions and durable writer.
+ const c=vm.createContext({HUNT_BOOT_RECOVERY:pins,HUNT_NATIVE_RECOVERY:P,fs,path,process,Date,writeNew,
+  isHuntNativeRecovery:ctx=>ctx.transactionId===P.transaction_id,hash,at:path.join,
+  read:p=>JSON.parse(fs.readFileSync(p)),check:(v,c)=>{if(!v)throw Error(c);},
+  sameHash:(a,b)=>a===b,equal:(a,b)=>JSON.stringify(a)===JSON.stringify(b),now:()=>new Date().toISOString()});
+ for(const fn of [assertHuntBootRuntime,huntBootClaim,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction])
+  vm.runInContext('var '+fn.name+' = '+fn.toString(),c);
+ const options={proofFile:terminal.path,proofSha256:terminal.sha256,authority};
+ return {...f,c,pins,authority,options,runtime:offline(),claim(){return c.claimHuntBootRecovery(f.ctx,this.runtime,options);}};
+}
+test('boot admission retains intent, claims bootstrap/start once and enforces whole-execution deadline',t=>{
+ const f=bootFixture(t),intent=hash(path.join(f.ctx.txRoot,'stages/native.intent.json'));
+ f.options.startedAt=Date.now()-1000;const c=f.claim();assert.ok(c.deadline_ms<=Date.now()+B.budget_ms-1000);
+ assert.equal(hash(path.join(f.ctx.txRoot,'stages/native.intent.json')),intent);
+ assert.throws(()=>f.claim(),/ALREADY_CLAIMED/);
+ const action=x=>f.c.claimHuntBootAction(f.ctx,f.executor,x,f.authority);
+ assert.throws(()=>action('start'),/DB_CLAIM/);action('database-bootstrap');
+ assert.throws(()=>action('database-bootstrap'),/EEXIST/);action('start');
+ assert.throws(()=>action('start'),/EEXIST/);assert.throws(()=>action('stop'),/BOOT_ACTION/);
+ assert.throws(()=>f.c.assertHuntBootBudget(f.ctx,c.deadline_ms+1),/BUDGET_EXHAUSTED/);
+});
+for(const [name,mutate] of Object.entries({
+ host:f=>f.runtime.host_boot.host_id='other',boot:f=>f.runtime.host_boot.boot_utc='other',
+ native:f=>f.runtime.counts.map=1,port:f=>f.runtime.native_port_owners.map=[34],
+ database:f=>f.runtime.counts.database=1,dashboard:f=>f.runtime.counts.dashboard=1,
+ launcher:f=>f.runtime.launcher_pids=[34],lock:f=>f.runtime.lifecycle_lock_present=true,
+ owner:f=>f.ctx.lease.owner_task_id='other',lease:f=>f.ctx.lease.lease_id='other',fence:f=>f.ctx.lease.fencing_generation++,
+ bundle:f=>f.ctx.bundleHash='other',proof:f=>f.options.proofSha256='other',source:f=>f.authority.hunt_repair_continuation.executor_sha='',
+ intent:f=>f.put('tx/stages/native.intent.json',{}),stage:f=>f.put('tx/stages/sql-0.json',{}),
+ backup:f=>f.put('tx/native-authority/preimages/0',{}),candidate:f=>f.put('tx/native-authority/stage/0',{}),
+ config:f=>f.put('config/0',{}),live:f=>f.put('live/0',{}),completion:f=>f.put('tx/authority/native.json',{}),
+ oldClaim:f=>f.put('tx/'+P.claim_path,{}),expired:f=>f.options.startedAt=Date.now()-B.budget_ms-1,
+ executor:f=>f.put('tx/executor.lock.json',{pid:process.pid+1}),
+}))test('boot rejects '+name+' before bootstrap claim',t=>{const f=bootFixture(t);mutate(f);assert.throws(()=>f.claim());
+ assert.equal(fs.existsSync(path.join(f.ctx.txRoot,B.claim_path)),false);});
+test('boot runtime accepts only stopped/native phases and does not mutate health facts',()=>{
+ const r=offline();assertHuntBootRuntime(r,'offline');assert.equal(r.pass,false);
+ assert.throws(()=>assertHuntBootRuntime(r,'database'),/DATABASE/);r.database_pid=19;r.counts.database=1;
+ assertHuntBootRuntime(r,'database');assert.throws(()=>assertHuntBootRuntime(r,'native'),/NATIVE_IDENTITY/);
+ for(const[n,i]of [['login',11],['char',12],['map',13]]){r.counts[n]=1;r.pids[n]=i;r.processes[n]={pid:i,in_any_job:false};r.native_port_owners[n]=[i];}
+ assert.throws(()=>assertHuntBootRuntime(r,'native'),/PROCDUMP/);
+ r.procdump_receipt={mapPid:13,procdumpAttachStatus:'ATTACHED'};r.procdump_process_identity={PROCESS_IDENTITY_MATCH:'YES'};r.procdump_account='NT AUTHORITY\\SYSTEM';
+ assertHuntBootRuntime(r,'native');assert.equal(r.pass,false);r.processes.map.in_any_job=true;assert.throws(()=>assertHuntBootRuntime(r,'native'));
+});
+test('actual SCM branch rejects identity collisions and timeout without a second start',()=>{
+ const source=fs.readFileSync(new URL('../native-runtime-adapter.ps1',import.meta.url),'utf8');
+ const start=source.indexOf("if ($Action -ceq 'database-bootstrap') {");
+ const end=source.indexOf("if ($Action -cin @('post-reboot-native'",start);
+ const block=source.slice(start,end).replace('  exit 0','  $global:completed=$true').replace('AddSeconds(60)','AddSeconds(-1)');
+ const script=`$ErrorActionPreference='Stop';$ProductionRoot='C:\\fixture';$Action='database-bootstrap'\n`+
+ `function Get-NetTCPConnection { if($global:mode -eq 'port'){1} }\n`+
+ `function Get-FileHash { @{Hash=$(if($global:mode -eq 'ini'){'bad'}else{'${B.ini_sha256}'})} }\n`+
+ `function Import-PowerShellDataFile { @{MariaDbService='GhostIslandROMariaDB';MariaDbPort=$(if($global:mode -eq 'config'){3306}else{3307})} }\n`+
+ `function Start-Service {$global:starts++}\nfunction Start-Sleep {}\nfunction Write-GovernanceJsonStdout {}\n`+
+ `function Get-Snapshot { @{counts=@{database=1};database_pid=25} }\n`+
+ `function Get-CimInstance { @{State=$(if($global:starts -gt 0 -and $global:mode -ne 'timeout'){'Running'}else{'Stopped'});ProcessId=$(if($global:starts -gt 0){25}else{0});StartName=$(if($global:mode -eq 'account'){'other'}else{'NT SERVICE\\GhostIslandROMariaDB'});PathName=$(if($global:mode -eq 'image'){'other'}else{'"C:\\Program Files\\MariaDB 12.3\\bin\\mysqld.exe" "--defaults-file=C:\\Program Files\\MariaDB 12.3\\data\\my.ini" "GhostIslandROMariaDB"'})} }\n`+
+ `foreach($mode in @('valid','account','image','ini','port','config','timeout')){\n$global:mode=$mode;$global:starts=0;$global:completed=$false\n`+
+ `$script:huntBoot=@{ini_sha256='${B.ini_sha256}'};$boot=@{counts=@{database=0};database_pid=0}\n`+
+ `$result='PASS';try{${block}}catch{$result=$_.Exception.Message};@{mode=$mode;starts=$global:starts;completed=$global:completed;result=$result}|ConvertTo-Json -Compress\n}`;
+ const r=spawnSync('powershell.exe',['-NoProfile','-Command',script],{encoding:'utf8',windowsHide:true,timeout:30000});assert.equal(r.status,0,r.stderr);
+ const rows=r.stdout.trim().split(/\r?\n/).map(JSON.parse);assert.equal(rows.length,7);
+ assert.equal(rows[0].result,'PASS');assert.equal(rows[0].starts,1);assert.equal(rows[0].completed,true);
+ assert.ok(rows.slice(1,6).every(x=>x.starts===0&&x.result!=='PASS'));
+ assert.equal(rows[6].starts,1);assert.equal(rows[6].result,'KRM_HUNT_BOOT_DB_TIMEOUT');
+});
+test('actual payload startup block keeps assets stopped and starts candidate Web exactly once',()=>{
+ const source=fs.readFileSync(new URL('../krm-dashboard-phase.ps1',import.meta.url),'utf8');
+ const start=source.indexOf('    $bootAssets ='),end=source.indexOf('    if (-not $TestMode -and -not $bootAssets)',start);
+ const block=source.slice(start,end);
+ const script=`$ErrorActionPreference='Stop'\nfunction Invoke-DashboardStart {$global:starts++;$global:pidValue=22}\n`+
+ `function Get-Topology {@{DashboardPid=$global:pidValue;NativePids=@(11,12,13)}}\n`+
+ `function Assert-Topology {param($State,$ExpectedNativePids,[switch]$AllowDashboardDown) if(-not $AllowDashboardDown -and $State.DashboardPid -le 0){throw 'DOWN'}}\n`+
+ `foreach($mode in @('boot-assets','boot-web','normal-assets','normal-web')) {\n`+
+ `$KrmPhase=if($mode.EndsWith('assets')){'assets'}else{'web'};$gate=@{hunt_boot=$mode.StartsWith('boot')};$before=@{DashboardPid=$(if($gate.hunt_boot){0}else{10});NativePids=@(11,12,13)}\n`+
+ `$global:starts=0;$global:pidValue=$before.DashboardPid;${block}\n@{mode=$mode;starts=$global:starts;pidValue=$global:pidValue}|ConvertTo-Json -Compress\n}`;
+ const r=spawnSync('powershell.exe',['-NoProfile','-Command',script],{encoding:'utf8',windowsHide:true,timeout:30000});assert.equal(r.status,0,r.stderr);
+ const rows=r.stdout.trim().split(/\r?\n/).map(JSON.parse);assert.equal(rows[0].starts,0);assert.equal(rows[0].pidValue,0);
+ assert.ok(rows.slice(1).every(x=>x.starts===1&&x.pidValue===22));
+});
+test('actual startup selection uses existing restart only for dead tracked PIDs',()=>{
+ const source=fs.readFileSync(new URL('../native-runtime-adapter.ps1',import.meta.url),'utf8');
+ const start=source.indexOf('$launcherAction = $Action'),end=source.indexOf('$launch = Invoke-BoundedLauncher',start);
+ const block=source.slice(start,end);
+ const script=`$ErrorActionPreference='Stop';$runtime='C:\\fixture';$Action='start'\n`+
+ `function Test-Path {return $global:mode -ne 'absent'}\nfunction Read-GovernanceJson {@{processes=@(@{id=11},@{id=12},@{id=13})}}\n`+
+ `function Get-Process {if($global:mode -eq 'reused'){@{Id=11}}}\n`+
+ `foreach($mode in @('dead','reused','absent','ordinary')){$global:mode=$mode;$script:huntBoot=$mode -ne 'ordinary';$result='PASS';try{${block}}catch{$result=$_.Exception.Message};@{mode=$mode;result=$result;action=$launcherAction}|ConvertTo-Json -Compress}`;
+ const r=spawnSync('powershell.exe',['-NoProfile','-Command',script],{encoding:'utf8',windowsHide:true,timeout:30000});assert.equal(r.status,0,r.stderr);
+ const rows=r.stdout.trim().split(/\r?\n/).map(JSON.parse);assert.equal(rows[0].action,'restart');
+ assert.equal(rows[1].result,'KRM_HUNT_BOOT_STALE_PID_REUSED');assert.ok(rows.slice(2).every(x=>x.action==='start'));
+});
+for(const fault of ['none','database','sql','drift','start'])test('actual Native adapter boot boundary '+fault,async t=>{
+ const f=bootFixture(t);f.claim();
+ // Exercise actual adapter mutation code with filesystem bytes and explicit transport doubles.
+ // Sealed-input validation is tested separately by the actual bundle route.
+ const src=fs.readFileSync(new URL('../krm-authority-adapter.mjs',import.meta.url),'utf8');
+ const code=src.slice(src.indexOf('async function factory('),src.indexOf('// Admission uses the same complete schema'));
+ const names=['login','char','map'],need=(ok,c)=>{if(!ok)throw Error(c);};
+ const helper=(name,next)=>src.slice(src.indexOf('function '+name+'('),src.indexOf(next,src.indexOf('function '+name+'(')));
+ const context=vm.createContext({fs,path,Date,structuredClone,setTimeout,randomUUID:()=>String(Date.now()),
+  validateContext:x=>x,need,names,historicalKrm:{native:{accepted_source_sha:'fixture'}},
+  boundedPath:path.join,realDirectory:x=>fs.realpathSync(x),inside:()=>true,
+  readJson:p=>JSON.parse(fs.readFileSync(p)),equalHash:(a,b)=>a===b,samePath:(a,b)=>path.resolve(a)===path.resolve(b),
+  hash:p=>p.endsWith('bundle.json')?P.bundle_sha256:hash(p),flushFile:p=>{const fd=fs.openSync(p,'r+');fs.fsyncSync(fd);fs.closeSync(fd);},
+  writeNew,huntBootClaim:f.c.huntBootClaim,assertHuntBootRuntime:f.c.assertHuntBootRuntime,assertHuntBootBudget:f.c.assertHuntBootBudget,
+  HUB_SAVE_SOURCE:'other',isScopedProfile:()=>false,g108HubAmendment:()=>null,
+  verifyStartOwnership:()=>({fixture:true})});
+ vm.runInContext(helper('nativeHealthy','function dependenciesUnchanged')+'\n'+helper('dependenciesUnchanged','async function factory')+'\nvar factory='+code,context);
+ f.ctx.bundleRoot=path.join(f.ctx.txRoot,'bundle');fs.mkdirSync(f.ctx.bundleRoot);
+ const old=JSON.parse(fs.readFileSync(f.options.proofFile)).priorEvidence;
+ const prior=JSON.parse(fs.readFileSync(old.path));
+ f.ctx.bundle.native=f.ctx.bundle.native.map((r,i)=>{fs.copyFileSync(prior.staging[i].candidate.path,path.join(f.ctx.bundleRoot,String(i)));
+  return {...r,source:String(i),preimage_sha256:prior.staging[i].backup.sha256};});
+ f.ctx.bundle.sql=[{},{},{}];f.ctx.contract={native:{accepted_source_sha:'fixture'}};
+ // Parent preserves the validated old staging before calling the adapter.
+ fs.renameSync(path.join(f.ctx.txRoot,'native-authority'),path.join(f.ctx.txRoot,'native-authority.prior'));
+ let current=offline();const calls=[];
+ const runtime=async action=>{calls.push(action);if(action==='snapshot')return copy(current);
+  if(action==='database-bootstrap'){if(fault==='database')throw Error('FIXTURE_DB_TIMEOUT');current.database_pid=19;current.counts.database=1;return;}
+  assert.equal(action,'start');if(fault==='start')throw Error('FIXTURE_START_FAILED');
+  for(const[n,i]of names.map((n,i)=>[n,i+11])){current.counts[n]=1;current.pids[n]=i;current.native_port_owners[n]=[i];
+   current.processes[n]={pid:i,in_any_job:false,started_at:'2026-10-09T04:00:00Z',executable_path:path.join(f.root,'.local/ro-stack/rathena/'+n+'-server.exe')};}
+  Object.assign(current,{procdump_receipt:{mapPid:13,procdumpAttachStatus:'ATTACHED'},procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'},procdump_account:'NT AUTHORITY\\SYSTEM'});
+ };
+ const a=await context.factory(f.ctx,{runtime,sql:{read:async()=>{throw Error('FIXTURE_SQL_NOT_AFTER');}}});
+ if(fault==='database'){await assert.rejects(a.bootstrapDatabase(),/DB_TIMEOUT/);assert.equal(calls.includes('start'),false);return;}
+ await a.bootstrapDatabase();
+ if(fault==='sql')f.ctx.bundle.sql.push({});
+ if(fault==='drift')fs.writeFileSync(path.join(f.root,f.ctx.bundle.native[0].path),'changed');
+ if(fault!=='none'){
+  await assert.rejects(a.applyNative());assert.equal(fs.existsSync(path.join(f.ctx.txRoot,'authority/native.json')),false);
+  assert.equal(calls.filter(x=>x==='start').length,fault==='start'?1:0);
+  assert.ok(fs.existsSync(path.join(f.ctx.txRoot,B.claim_path)));return;
+ }
+ const receipt=await a.applyNative();
+ assert.equal(receipt.result,'COMPLETE');assert.equal(calls.filter(x=>x==='start').length,1);assert.equal(calls.includes('stop'),false);
+ assert.equal(receipt.runtime_before.pass,false);assert.equal(receipt.runtime_before.counts.map,0);
+ for(const r of f.ctx.bundle.native)assert.equal(hash(path.join(f.root,r.path)),r.sha256);
+ await a.verifyNative(receipt);await assert.rejects(a.applyNative());assert.equal(calls.filter(x=>x==='start').length,1);
+});
 function fixture(t){
  const base=path.join(os.tmpdir(),'g124-hunt-native-recovery');fs.mkdirSync(base,{recursive:true});
  const root=fs.mkdtempSync(path.join(base,'case-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -79,7 +231,7 @@ test('real caller propagates finite deadline and turns child error into stop fai
  const f=fixture(t);f.put('.local/ro-stack/production-deployment-lease/lease.json',{...f.ctx.lease,bundle_sha256:P.bundle_sha256});
  let outcome={status:0},seen;
  const factory=vm.runInNewContext('('+runtimeAdapter.toString()+')',{fs,path,here:'.',readJson:p=>JSON.parse(fs.readFileSync(p)),
-  boundedPath:(r,p)=>path.join(r,p),nativeCallerTimeout,windowsPowerShellEnv:()=>({}),randomUUID:()=>String(Date.now()),
+  boundedPath:(r,p)=>path.join(r,p),nativeCallerTimeout,windowsPowerShellEnv:()=>({}),randomUUID:(()=>{let n=0;return()=>String(++n).padStart(8,'0');})(),
   check:(b,c)=>{if(!b)throw Error(c);},spawnSync:(_exe,_args,opts)=>{seen=opts;return outcome;}});
  const adapter=factory(f.root,P.owner_task_id,P.lease_id,{script:'isolated.ps1',logRoot:path.join(f.root,'logs')});
  return (async()=>{assert.equal(await adapter('stop'),null);assert.equal(seen.timeout,P.caller_timeout_ms);assert.equal(seen.windowsHide,true);
@@ -104,7 +256,7 @@ test('actual PowerShell gate budget branch and wait success/failure/timeout stay
  assert.equal(rows[0].budget,P.gate_timeout_ms);assert.equal(rows[0].result,'PASS');
  assert.equal(rows[1].result,'KRM_NATIVE_GATE_FAILED');assert.equal(rows[2].result,'KRM_NATIVE_GATE_TIMEOUT');assert.equal(rows[2].killed,true);
  assert.equal(rows[3].budget,300000);
- assert.ok(source.indexOf('Assert-NativeLeaseOwned $runtime $Owner $LeaseId')<source.indexOf('$launch = Invoke-BoundedLauncher $launcher $Action'));
+ assert.ok(source.indexOf('Assert-NativeLeaseOwned $runtime $Owner $LeaseId')<source.indexOf('$launch = Invoke-BoundedLauncher $launcher $launcherAction'));
 });
 test('after slow gate actual prestop predicate rejects changed generation and dependencies',()=>{
  const source=fs.readFileSync(new URL('../native-runtime-adapter.ps1',import.meta.url),'utf8');

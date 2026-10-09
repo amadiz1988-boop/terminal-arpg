@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('snapshot','stop','start','recover','retire-known-buggy-map','stop-remaining','post-reboot-native','post-reboot-dashboard')][string]$Action,
+  [Parameter(Mandatory=$true)][ValidateSet('snapshot','stop','start','database-bootstrap','recover','retire-known-buggy-map','stop-remaining','post-reboot-native','post-reboot-dashboard')][string]$Action,
   [Parameter(Mandatory=$true)][string]$ProductionRoot,
   [string]$Owner, [string]$LeaseId,
   # retire-known-buggy-map only: exact pinned identity of the hung pre-fix map.
@@ -194,7 +194,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
   $lease = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-lease\lease.json')
   if ([string]$lease.promotion_mode -ceq 'CI824_KRM_GOVERNED_SUCCESSOR_V1') {
     $ordinal = [StringComparison]::Ordinal
-    if ($Action -cnotin @('stop','start','recover') -or [string]::IsNullOrEmpty($Owner) -or
+    if ($Action -cnotin @('stop','start','database-bootstrap','recover') -or [string]::IsNullOrEmpty($Owner) -or
         [string]::IsNullOrEmpty($LeaseId) -or [string]::IsNullOrEmpty([string]$lease.transaction_id) -or
         -not [string]::Equals([string]$lease.owner_task_id, $Owner, $ordinal) -or
         -not [string]::Equals([string]$lease.lease_id, $LeaseId, $ordinal) -or
@@ -222,7 +222,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       # The gate re-verifies every sealed payload byte; 6,000+ files need more than 30 s on a cold cache.
       $gateTimeoutMs = 300000
       # One exact proof-bound f32 recovery; full gate stays mandatory before stop/start.
-      if ($Action -cin @('stop','start') -and $Owner -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -and
+      if ($Action -cin @('stop','start','database-bootstrap') -and $Owner -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -and
           $LeaseId -ceq '90a7785d-c967-40e0-963e-249b3ec2a6b9' -and
           [string]$lease.transaction_id -ceq 'HUNT_SETTINGS_V3_R2_REPAIR_20261009' -and
           [string]$lease.owner_task_id -ceq $Owner -and [string]$lease.lease_id -ceq $LeaseId -and
@@ -247,6 +247,7 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       try { $gate = $stdoutTask.Result | ConvertFrom-Json -ErrorAction Stop } catch { throw 'KRM_NATIVE_GATE_INVALID' }
     } finally { $process.Dispose() }
     if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
+    $script:huntBoot = $gate.hunt_boot
     $script:krmAbort = $gate.abort -eq $true
     $script:g108OriginalRuntime = $gate.g108_original_runtime
     $script:g108HubCorrection = $gate.g108_hub_correction
@@ -437,6 +438,44 @@ function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$Runtim
 
 if ($Action -eq 'snapshot') { Write-GovernanceJsonStdout (Get-Snapshot); exit 0 }
 Assert-NativeLeaseOwned $runtime $Owner $LeaseId
+if ($script:huntBoot) {
+  if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -gt $script:huntBoot.deadline_ms) { throw 'KRM_HUNT_BOOT_BUDGET_EXHAUSTED' }
+  $boot = Get-Snapshot
+  $watchdog = @(Get-ScheduledTask -TaskName 'GhostIslandRO-WebInfraWatchdog' -ErrorAction Stop)
+  if ($watchdog.Count -ne 1 -or $watchdog[0].Settings.Enabled -or $watchdog[0].State -cne 'Disabled') { throw 'KRM_HUNT_BOOT_WATCHDOG_ACTIVE' }
+  if ($boot.host_boot.host_id -cne $script:huntBoot.host_id -or $boot.host_boot.boot_utc -cne $script:huntBoot.boot_utc -or
+      $boot.openkore_runtime_count -ne 0 -or $boot.launcher_pids.Count -ne 0 -or $boot.lifecycle_lock_present -or
+      $boot.counts.dashboard -ne 0 -or $boot.dashboard_pid -ne 0) { throw 'KRM_HUNT_BOOT_BOUNDARY_CHANGED' }
+  foreach ($n in @('login','char','map')) {
+    if ($boot.counts[$n] -ne 0 -or @($boot.native_port_owners[$n]).Count -ne 0) { throw 'KRM_HUNT_BOOT_NATIVE_PRESENT' }
+  }
+  $ports = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -in @(6901,6122,5122,8788))
+  if ($ports.Count) { throw 'KRM_HUNT_BOOT_PORT_COLLISION' }
+}
+if ($Action -ceq 'database-bootstrap') {
+  if (-not $script:huntBoot -or $boot.counts.database -ne 0 -or $boot.database_pid -ne 0) { throw 'KRM_HUNT_BOOT_DB_NOT_STOPPED' }
+  $service = Get-CimInstance Win32_Service -Filter "Name='GhostIslandROMariaDB'"
+  $expectedImage = '"C:\Program Files\MariaDB 12.3\bin\mysqld.exe" "--defaults-file=C:\Program Files\MariaDB 12.3\data\my.ini" "GhostIslandROMariaDB"'
+  $ini = 'C:\Program Files\MariaDB 12.3\data\my.ini'
+  if (-not $service -or $service.State -cne 'Stopped' -or $service.ProcessId -ne 0 -or
+      $service.StartName -cne 'NT SERVICE\GhostIslandROMariaDB' -or $service.PathName -cne $expectedImage -or
+      (Get-FileHash -LiteralPath $ini -Algorithm SHA256).Hash -cne $script:huntBoot.ini_sha256 -or
+      @(Get-NetTCPConnection -State Listen -LocalPort 3307 -ErrorAction SilentlyContinue).Count) { throw 'KRM_HUNT_BOOT_SCM_CHANGED' }
+  $config = Import-PowerShellDataFile (Join-Path $ProductionRoot 'ops/ro-stack/stack.config.psd1')
+  if ($config.MariaDbService -cne 'GhostIslandROMariaDB' -or $config.MariaDbPort -ne 3307) { throw 'KRM_HUNT_BOOT_DB_CONFIG_CHANGED' }
+  Start-Service -Name GhostIslandROMariaDB
+  $deadline = [DateTime]::UtcNow.AddSeconds(60)
+  do {
+    $service = Get-CimInstance Win32_Service -Filter "Name='GhostIslandROMariaDB'"
+    $after = Get-Snapshot
+    if ($service.State -ceq 'Running' -and $service.ProcessId -gt 0 -and $after.counts.database -eq 1 -and
+        $after.database_pid -eq $service.ProcessId) { break }
+    if ([DateTime]::UtcNow -ge $deadline) { throw 'KRM_HUNT_BOOT_DB_TIMEOUT' }
+    Start-Sleep -Milliseconds 250
+  } while ($true)
+  Write-GovernanceJsonStdout $after
+  exit 0
+}
 if ($Action -cin @('post-reboot-native','post-reboot-dashboard')) {
   $lifecycleLease = Read-GovernanceJson (Join-Path $runtime 'production-deployment-lease\lease.json')
   $lifecycleRoot = Join-Path $runtime ('krm-transactions\' + [string]$lifecycleLease.transaction_id + '\post-reboot-lifecycle')
@@ -532,13 +571,21 @@ if ($Action -eq 'stop-remaining') {
 } else {
   $all = @(Get-CimInstance Win32_Process | Where-Object Name -in @('login-server.exe','char-server.exe','map-server.exe'))
   $ports = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -in @(6901,6122,5122))
-  if ($all.Count -ne 0 -or $ports.Count -ne 0 -or (Test-Path -LiteralPath (Join-Path $runtime 'state.json'))) { throw 'SECOND_STACK_FORBIDDEN' }
+  if ($all.Count -ne 0 -or $ports.Count -ne 0 -or (-not $script:huntBoot -and (Test-Path -LiteralPath (Join-Path $runtime 'state.json')))) { throw 'SECOND_STACK_FORBIDDEN' }
   $snapshot=Get-Snapshot
-  if ($snapshot.openkore_runtime_count -ne 0 -or $snapshot.dashboard_pid -le 0 -or $snapshot.database_pid -le 0) { throw 'PRESTART_DEPENDENCY_CHANGED' }
+  if ($snapshot.openkore_runtime_count -ne 0 -or (-not $script:huntBoot -and $snapshot.dashboard_pid -le 0) -or $snapshot.database_pid -le 0) { throw 'PRESTART_DEPENDENCY_CHANGED' }
 }
 # Existing Production procedure owns graceful stop, lifecycle lock, configured
 # environment, guard and exactly one replacement. No replacement runtime engine.
-$launch = Invoke-BoundedLauncher $launcher $Action (Join-Path $runtime 'logs')
+$launcherAction = $Action
+if ($script:huntBoot -and $Action -ceq 'start' -and (Test-Path -LiteralPath (Join-Path $runtime 'state.json'))) {
+  $tracked = Read-GovernanceJson (Join-Path $runtime 'state.json')
+  foreach ($entry in @($tracked.processes)) {
+    if ([int]$entry.id -le 0 -or (Get-Process -Id ([int]$entry.id) -ErrorAction SilentlyContinue)) { throw 'KRM_HUNT_BOOT_STALE_PID_REUSED' }
+  }
+  $launcherAction = 'restart'
+}
+$launch = Invoke-BoundedLauncher $launcher $launcherAction (Join-Path $runtime 'logs')
 if ($launch.exit_code -ne 0) { throw 'EXISTING_LIFECYCLE_FAILED' }
 if ($Action -ceq 'start') {
   $after = Get-Snapshot
