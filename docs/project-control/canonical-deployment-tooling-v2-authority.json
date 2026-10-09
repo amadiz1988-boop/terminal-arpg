@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "094c3551c038c0267955118209026ad66003f4ae",
+  "tooling_sha": "31e3c3036d71efaf9dd8f67b95b788b0a90ee093",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -1055,13 +1055,14 @@
           "acceptance",
           "finalize"
         ],
-        "executor_sha": "094c3551c038c0267955118209026ad66003f4ae",
-        "fingerprint": "8141EB950AC67C97927441AAE0D3AFA2BBA2876807C9A964821E76D9C5BA22B6",
+        "executor_sha": "31e3c3036d71efaf9dd8f67b95b788b0a90ee093",
+        "fingerprint": "90CFA61E28B58C800238DDD1AECE1CC8EB2E5004A45248F0ADEB7958587F3B25",
         "changed_paths": [
           "ops/ro-stack/deploy-native-candidate.mjs",
           "ops/ro-stack/krm-authority-adapter.mjs",
           "ops/ro-stack/krm-dashboard-phase.ps1",
           "ops/ro-stack/krm-executor-contract.mjs",
+          "ops/ro-stack/krm-private-asset-gate.mjs",
           "ops/ro-stack/krm-release-bundle.mjs",
           "ops/ro-stack/krm-release-data.mjs",
           "ops/ro-stack/krm-release-executor.mjs",
@@ -1073,10 +1074,11 @@
           "ops/ro-stack/tests/test-krm-hunt-native-recovery.mjs",
           "ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs",
           "ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs",
+          "ops/ro-stack/tests/test-krm-retirement-admission.mjs",
           "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
           "ops/ro-stack/tests/test-runtime-procdump-sidecar.ps1"
         ],
-        "diff_sha256": "DE8B52EE2D7DA1ACDC05B1065D1E08AFA2D4A4DCAD3DC9FF4F5A58B0FC2461A6"
+        "diff_sha256": "7D5918A33E830D733FD8990EF3AFA88FFE64EA421B9AD40B4DC732D7D61B974A"
       }
     }
   },
@@ -1165,7 +1167,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "8141EB950AC67C97927441AAE0D3AFA2BBA2876807C9A964821E76D9C5BA22B6",
+  "executor_fingerprint": "90CFA61E28B58C800238DDD1AECE1CC8EB2E5004A45248F0ADEB7958587F3B25",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
