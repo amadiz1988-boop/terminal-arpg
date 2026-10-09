@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "5671be479642ffaa1e59122f73f4f8b67a9e716f",
+  "tooling_sha": "d88e3e86946e4680be4a4bc5327209811c56c3f0",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -1089,6 +1089,64 @@
       "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
       "manifest_digest": "4941855FC567DF6E0824F475285296431E31912E1D6BC036EB1FE3603A9B57AE",
       "product_version": "HUNT_SETTINGS_V3_R2_FUNDS_RESUME_20261009"
+    },
+    "G114_WORLD_TREE_SERVICE_UI_20261010": {
+      "status": "ACTIVE",
+      "release_id": "G114_WORLD_TREE_SERVICE_UI_20261010",
+      "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "manifest_digest": "CF7D708E794F186E0314B8CCA8F77D622B80D0CE7DC4300225BBECCFA5D37A35",
+      "product_version": "G114_WORLD_TREE_SERVICE_UI_20261010",
+      "executor_fingerprint": "69DC1450BA4B337F1BF3964E83780707AF1712078DBA8CDB52C41A0CD30E157D",
+      "executor_sha": "d88e3e86946e4680be4a4bc5327209811c56c3f0",
+      "sources": {
+        "web": {
+          "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+          "ref": "refs/heads/codex/g114-forward-ui-20261009",
+          "sha": "ff9a05ffab1bed4ebb430dc1448849774cca85f5"
+        },
+        "native": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+          "ref": "refs/heads/codex/hunt-b1-c17-integrated-20261009",
+          "sha": "dc91bb9d30e5dd51eeaeee0e1667c46eea24f69b"
+        },
+        "assets": {
+          "repository": "https://github.com/amadiz1988-boop/ghost-island-assets.git",
+          "ref": "refs/heads/codex/g106-presentation-assets-20261007",
+          "sha": "1c69bd18783f377eba0f5d215179d08c823cf96c"
+        }
+      },
+      "predecessor": {
+        "product": {
+          "deploy_id": "HUNT_SETTINGS_V3_R2_FUNDS_RESUME_20261009",
+          "fence": 33,
+          "receipt_sha256": "90264DDB7FA510A778560042BAA604289DBDA2D7EA6CA2C163AA8CE2140ABEE1",
+          "inventory_sha256": "3D050626FCD3E8CAF4734945D946458EF767E0B4C5E832291D93A579D85F0BE7",
+          "native_sha": "dc91bb9d30e5dd51eeaeee0e1667c46eea24f69b",
+          "asset_sha": "1c69bd18783f377eba0f5d215179d08c823cf96c"
+        },
+        "transaction": {
+          "transaction_id": "HUNT_SETTINGS_V3_R2_FUNDS_RESUME_20261009",
+          "fence": 33,
+          "revision": 13,
+          "status": "FINALIZED",
+          "receipt_sha256": "90264DDB7FA510A778560042BAA604289DBDA2D7EA6CA2C163AA8CE2140ABEE1"
+        }
+      },
+      "changed_paths": [
+        "ops/ro-stack/dashboard/app.js",
+        "ops/ro-stack/dashboard/card-alchemist-film.mjs",
+        "ops/ro-stack/dashboard/card-synthesis-ui.mjs",
+        "ops/ro-stack/dashboard/job-change-ui.mjs",
+        "ops/ro-stack/dashboard/kafra-surface.mjs",
+        "ops/ro-stack/dashboard/kafra-ui.css",
+        "ops/ro-stack/dashboard/merchant-frozen-ui.mjs",
+        "ops/ro-stack/dashboard/refine-frozen-ui.mjs",
+        "ops/ro-stack/dashboard/service-entry-session.mjs",
+        "ops/ro-stack/dashboard/service-entry.mjs"
+      ],
+      "mutation_scope": [
+        "WEB"
+      ]
     }
   },
   "workline": "G8L-96",
@@ -1176,7 +1234,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "6180885900AB72920714F88E11DB9D0FABDB56B358B574CFC06654D2BB042D42",
+  "executor_fingerprint": "69DC1450BA4B337F1BF3964E83780707AF1712078DBA8CDB52C41A0CD30E157D",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
