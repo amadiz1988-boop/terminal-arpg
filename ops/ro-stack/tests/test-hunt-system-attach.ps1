@@ -36,15 +36,26 @@ function NewTask {param($shell,$arguments,$description) [pscustomobject]@{TaskPa
 $base=NewTask 'shell' 'args' 'own'
 $null=Assert-HuntAttachTask $base 'shell' 'args' 'own';Check $true 'exact task accepted'
 foreach($edit in @({param($t)$t.Triggers=@(1)},{param($t)$t.Actions[0].Arguments='foreign'},{param($t)$t.Principal.UserId='other'},{param($t)$t.Principal.RunLevel='Limited'},{param($t)$t.Settings.RestartCount=1},{param($t)$t.Settings.ExecutionTimeLimit='PT0S'})){$t=NewTask 'shell' 'args' 'own';&$edit $t;MustFail {Assert-HuntAttachTask $t 'shell' 'args' 'own'} 'foreign task refused'}
+# Read the actual Windows CIM null representation; never register/start here.
+$actual=New-ScheduledTask -Action (New-ScheduledTaskAction -Execute 'shell' -Argument 'args') -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest) -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 3) -MultipleInstances IgnoreNew) -Description 'own'
+$actual=$actual | Select-Object TaskPath,Actions,Triggers,Description,Principal,Settings
+$actual.TaskPath='\'
+Check ($null -eq $actual.Triggers -and @($actual.Triggers).Count -eq 1) 'actual Windows null collection'
+Assert-HuntAttachTask $actual $actual.Actions[0].Execute $actual.Actions[0].Arguments $actual.Description
+Check $true 'actual Windows no-trigger task accepted'
+$base.Triggers=@(New-ScheduledTaskTrigger -Once -At ((Get-Date).AddDays(1)))
+MustFail {Assert-HuntAttachTask $base 'shell' 'args' 'own'} 'actual Windows trigger refused'
+$base.Triggers=$null;Assert-HuntAttachTask $base 'shell' 'args' 'own';Check $true 'null accepted'
 function Write-LaunchEvidence {param($Path,$Value) if($script:records.ContainsKey($Path)){throw 'REPLAY'};$script:records[$Path]=$Value}
 function ConvertTo-CommandLineArgument {param($Argument) '"'+$Argument+'"'}
 function New-ScheduledTaskAction {param($Execute,$Argument) @{Execute=$Execute;Arguments=$Argument}}
 function New-ScheduledTaskPrincipal {param($UserId,$LogonType,$RunLevel) @{UserId=$UserId;LogonType=$LogonType;RunLevel=$RunLevel}}
 function New-ScheduledTaskSettingsSet {param($ExecutionTimeLimit,$MultipleInstances,[switch]$AllowStartIfOnBatteries,[switch]$DontStopIfGoingOnBatteries) Check ($ExecutionTimeLimit.TotalSeconds -eq 180) 'finite task';@{}}
 function Register-ScheduledTask {param($TaskName,$TaskPath,$Action,$Principal,$Settings,$Description) $script:task=NewTask $Action.Execute $Action.Arguments $Description;$script:created++;return $script:task}
-function Get-ScheduledTask {param($TaskName,$TaskPath) return $script:task}
-function Get-ScheduledTaskInfo {param($TaskName,$TaskPath) @{LastTaskResult=0}}
-function Unregister-ScheduledTask {param($TaskName,$TaskPath,$Confirm) $script:removed++;$script:task=$null}
+function Get-ScheduledTask {param($TaskName,$TaskPath) if($TaskName -eq 'GhostIslandRO-HUNT-Attach-7111B1806372C8BF'){return $script:oldTask};return $script:task}
+function Get-ScheduledTaskInfo {param($TaskName,$TaskPath) if($TaskName -eq 'GhostIslandRO-HUNT-Attach-7111B1806372C8BF'){return @{LastTaskResult=$(if($script:mode -eq 'oldran'){0}else{267011});LastRunTime=[datetime]'1999-11-29T16:00:00Z'}};@{LastTaskResult=0}}
+function Export-ScheduledTask {param($TaskName,$TaskPath) '<Task><Triggers /></Task>'}
+function Unregister-ScheduledTask {param($TaskName,$TaskPath,$Confirm) if($TaskName -eq 'GhostIslandRO-HUNT-Attach-7111B1806372C8BF'){$script:oldRemoved++;$script:oldTask=$null;return};$script:removed++;$script:task=$null}
 function Test-Path {param($LiteralPath) return $script:records.ContainsKey($LiteralPath)}
 function Start-Sleep {}
 function Start-ScheduledTask {
@@ -54,15 +65,22 @@ function Start-ScheduledTask {
  if($script:mode -eq 'foreign'){$script:task.Actions[0].Arguments='foreign';return}
  if($script:mode -eq 'tasktimeout'){$script:task.State='Running';return}
  if($script:mode -eq 'activefail'){$script:task.State='Running';throw 'RUNNING_FAILURE'}
- $dir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery'
+ $dir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery\hunt-attach-successor-v1'
  if($script:mode -eq 'workerfail'){$script:records[(Join-Path $dir 'hunt-attach-failed.json')]=@{error='timeout'};return}
  $script:records[(Join-Path $dir 'hunt-attach-result.json')]=@{intent=$digest;result='ATTACHED'}
 }
-foreach($mode in @('success','collision','startfail','foreign','activefail','workerfail','tasktimeout')) {
+foreach($mode in @('success','collision','startfail','foreign','activefail','workerfail','tasktimeout','oldran','oldforeign','oldstarted')) {
  $script:waitSeconds=$(if($mode -eq 'tasktimeout'){-1}else{195});$script:mode=$mode;$script:records=@{};$script:task=$null;$script:created=0;$script:starts=0;$script:removed=0
+ $script:oldRemoved=0;$oldDigest='7111B1806372C8BFAF55558E7574353E07A59408C806C064F4F0A7695E593B68'
+ $script:oldTask=NewTask (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') 'oldargs' ('HUNT attach-only '+$oldDigest)
+ $oldDir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery'
+ $script:records[(Join-Path $oldDir 'hunt-attach-task-claim.json')]=@{intent=$oldDigest;task='GhostIslandRO-HUNT-Attach-7111B1806372C8BF';arguments='oldargs'}
+ if($mode -eq 'oldforeign'){$script:oldTask.Actions[0].Arguments='changed'}
+ if($mode -eq 'oldstarted'){$script:records[(Join-Path $oldDir 'hunt-attach-task-started.json')]=@{}}
  if($mode -eq 'collision'){$script:task=NewTask 'foreign' 'foreign' 'foreign'}
  $errorText=$null;try{Invoke-HuntAttach $digest}catch{$errorText=$_.Exception.Message}
- if($mode -eq 'success') {Check (-not $errorText -and $starts -eq 1 -and $removed -eq 1) 'single task terminal cleanup';MustFail {Invoke-HuntAttach $digest} 'replay rejected';Check ($starts -eq 1) 'replay never starts again'}
+ if($mode -eq 'success') {Check (-not $errorText -and $starts -eq 1 -and $removed -eq 1) 'single task terminal cleanup';Check ($oldRemoved -eq 1) 'old task retired once';MustFail {Invoke-HuntAttach $digest} 'replay rejected';Check ($starts -eq 1) 'replay never starts again'}
+ elseif($mode -in @('oldran','oldforeign','oldstarted')){Check ($oldRemoved -eq 0 -and $starts -eq 0) 'predecessor mismatch preserves task'}
  else {Check ([bool]$errorText) ('failure '+$mode);Check ($removed -eq $(if($mode -in @('startfail','workerfail')){1}else{0})) ('bounded cleanup '+$mode)}
 }
 
@@ -76,7 +94,7 @@ function Start-CimDetachedLauncher {
 foreach($mode in @('workerok','notSystem','injob','attachtimeout','taskok','cimtimeout')) {
  $script:mode=$mode;$script:records=@{};$AttachMode=$(if($mode -in @('taskok','cimtimeout')){'Task'}else{'Worker'})
  $script:callerSid=$(if($mode -eq 'notSystem'){'OTHER'}else{'S-1-5-18'})
- $dir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery'
+ $dir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery\hunt-attach-successor-v1'
  $script:records[(Join-Path $dir 'hunt-attach-task-claim.json')]=@{intent=$digest}
  $errorText=$null;try{Invoke-HuntAttach $digest}catch{$errorText=$_.Exception.Message}
  Check (($null -eq $errorText) -eq ($mode -in @('workerok','taskok'))) ('worker result '+$mode)

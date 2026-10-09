@@ -1137,7 +1137,17 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       const refs=[...Object.keys(HUNT_RUNNING_RECOVERY.retained).map(f=>reference(ctx.root,at(ctx.txRoot,f))),
         reference(ctx.root,at(ctx.root,KRM_LEASE)),reference(ctx.root,at(ctx.txRoot,'executor.lock.json')),
         ...ctx.bundle.native.map(r=>reference(ctx.root,at(ctx.root,r.path))),...ctx.bundle.config.map(r=>reference(ctx.root,at(ctx.root,r.path)))];
-      writeNew(at(ctx.txRoot,'recovery/hunt-attach-intent.json'),{...attach,refs,
+      const predecessor={
+        'hunt-attach-intent.json':'7111B1806372C8BFAF55558E7574353E07A59408C806C064F4F0A7695E593B68',
+        'hunt-attach-task-claim.json':'6762BC5A94EACF505C3F1D69D7C607043913556195A7DE3BC1A786984911D1CD',
+        'hunt-attach-transport-failed.json':'E5125259AC8AA92C53FB4A46AFF33F9B68133EC688A3DB0235B396A6E7BB0034'};
+      for(const [leaf,digest] of Object.entries(predecessor)) {
+        const file=at(ctx.txRoot,'recovery',leaf);
+        check(sameHash(hash(file),digest),'KRM_HUNT_ATTACH_PREDECESSOR_CHANGED');refs.push(reference(ctx.root,file));
+      }
+      for(const leaf of ['hunt-attach-task-started.json','hunt-attach-start.json','hunt-attach-result.json','hunt-attach-failed.json'])
+        check(!exists(at(ctx.txRoot,'recovery',leaf)),'KRM_HUNT_ATTACH_PREDECESSOR_RAN');
+      writeNew(at(ctx.txRoot,'recovery/hunt-attach-successor-v1/hunt-attach-intent.json'),{...attach,refs,
         source_files:fp.files.map(r=>({path:at(toolRoot,r.path),sha256:r.sha256})),
         sentinel_source:{path:at(ctx.root,'ops/ro-stack/runtime-procdump-sidecar.lib.ps1'),sha256:'F94E908F236B9D896E41CCE76C22D0B444C669381C9EF5AAF0563F37F13A46AD'}});
       await a.attachProcDump();
@@ -1489,9 +1499,9 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   const claim=read(at(ctx.txRoot,'executor.lock.json'));check(claim.transaction_id===ctx.transactionId,'KRM_EXECUTOR_CLAIM_INVALID');
   try{process.kill(claim.pid,0);}catch{throw Error('KRM_EXECUTOR_NOT_ACTIVE');}
   if(!phase&&nativeAction==='attach-procdump') {
-    const f=at(ctx.txRoot,'recovery/hunt-attach-intent.json'),intent=read(f);
+    const f=at(ctx.txRoot,'recovery/hunt-attach-successor-v1/hunt-attach-intent.json'),intent=read(f);
     check(isHuntNativeRecovery(ctx)&&leaseId===ctx.lease.lease_id&&equal(intent.source_authority,liveAuthority)&&
-      equal(intent.executor_claim,claim)&&Date.now()<=intent.deadline_ms&&!exists(at(ctx.txRoot,'recovery/hunt-attach-start.json')),
+      equal(intent.executor_claim,claim)&&Date.now()<=intent.deadline_ms&&!exists(at(ctx.txRoot,'recovery/hunt-attach-successor-v1/hunt-attach-start.json')),
       'KRM_HUNT_ATTACH_INTENT_CHANGED');
     for(const r of intent.refs)check(sameHash(hash(at(ctx.root,r.path)),r.sha256),'KRM_HUNT_ATTACH_RETAINED_CHANGED');
     for(const r of intent.source_files)check(sameHash(hash(r.path),r.sha256),'KRM_HUNT_ATTACH_SOURCE');

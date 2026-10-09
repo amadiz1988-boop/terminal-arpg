@@ -402,8 +402,16 @@ for(const running of [false,true])test((running?'running':'postcopy')+' actual e
  assert.equal(hash(path.join(f.ctx.txRoot,'native-authority/stage/0')),nativeBefore);assert.equal(current.dashboard_pid,30);
 });
 
-for(const fault of ['none','sql','attach','source','gate-authority'])test('actual apply attachment prelude '+fault,async t=>{
+for(const fault of ['none','sql','attach','source','gate-authority','predecessor','predecessor-started'])test('actual apply attachment prelude '+fault,async t=>{
  const f=runningFixture(t);f.runtime.procdump_receipt=null;f.ctx.bundle.sql=[{},{}];
+ const terminalFile=process.env.G124_HUNT_TASK_TERMINAL;
+ assert.ok(terminalFile,'actual pinned task terminal evidence required');
+ assert.equal(hash(terminalFile),'63EC0CA692E9FABF753723EC4BC520D5A1FC757395136A6F41269EC5A41F8E90');
+ const terminal=JSON.parse(fs.readFileSync(terminalFile));
+ for(const r of terminal.created){assert.equal(hash(r.path),r.sha256);fs.copyFileSync(r.path,path.join(f.ctx.txRoot,'recovery',path.basename(r.path)));}
+ if(fault==='predecessor')fs.appendFileSync(path.join(f.ctx.txRoot,'recovery/hunt-attach-task-claim.json'),' ');
+ if(fault==='predecessor-started')f.put('tx/recovery/hunt-attach-task-started.json',{});
+
  fs.writeFileSync(path.join(f.root,'config/opaque.conf'),'opaque native configuration');f.ctx.bundle.config=[{path:'config/opaque.conf',sha256:hash(path.join(f.root,'config/opaque.conf'))}];
  const src=fs.readFileSync(new URL('../krm-release-executor.mjs',import.meta.url),'utf8');
  const start=src.indexOf("    if(action==='apply'&&isHuntNativeRecovery(ctx)&&sameHash(proofSha256,HUNT_RUNNING_RECOVERY.proof_sha256))");
@@ -413,7 +421,7 @@ for(const fault of ['none','sql','attach','source','gate-authority'])test('actua
  const calls=[],reference=(root,p)=>({path:path.relative(root,p).replaceAll('\\','/'),sha256:hash(p)});
  const common={...f.c,ctx:f.ctx,action:'apply',isHuntNativeRecovery:()=>true,sameHash:(a,b)=>a===b,
   proofFile:f.options.proofFile,proofSha256:f.options.proofSha256,executionAuthority:f.authority,executionStartedAt:Date.now(),expectedRevision:8,expectedFence:32,leaseId:f.ctx.lease.lease_id,
-  fs,path,here:path.join(f.root,'ops/ro-stack'),at:path.join,reference,writeNew,check:(ok,c)=>{if(!ok)throw Error(c);},
+  fs,path,hash,exists:fs.existsSync,here:path.join(f.root,'ops/ro-stack'),at:path.join,reference,writeNew,check:(ok,c)=>{if(!ok)throw Error(c);},
   fixedExecutorIdentity:()=>({sha256:fault==='source'?'bad':f.authority.hunt_repair_continuation.fingerprint,files:[]}),KRM_LEASE:'lease.json'};
  f.put('lease.json',f.ctx.lease);
  const a={snapshot:async()=>copy(f.runtime),inspectSql:async()=>{calls.push('sql');return {state:fault==='sql'?'BEFORE':'AFTER'};},attachProcDump:async()=>{
@@ -421,12 +429,12 @@ for(const fault of ['none','sql','attach','source','gate-authority'])test('actua
    const authority=copy(f.authority);if(fault==='gate-authority')authority.authority_sha='bad';
    const gated=vm.runInNewContext('(function(){'+gateBlock+'})()', {...common,phase:null,nativeAction:'attach-procdump',
      read:p=>JSON.parse(fs.readFileSync(p)),exists:fs.existsSync,liveAuthority:authority,claim:f.executor,hash,verifyReference,transactionId:f.ctx.transactionId});
-   assert.equal(gated.eligible,true);assert.equal(gated.hunt_attach.sha256,hash(path.join(f.ctx.txRoot,'recovery/hunt-attach-intent.json')));
+   assert.equal(gated.eligible,true);assert.equal(gated.hunt_attach.sha256,hash(path.join(f.ctx.txRoot,'recovery/hunt-attach-successor-v1/hunt-attach-intent.json')));
    f.runtime.procdump_receipt={mapPid:G.generations.map.pid,procdumpAttachStatus:'ATTACHED'};
  }};
  const run=()=>vm.runInNewContext('(async()=>{'+block+'})()', {...common,a});
  if(fault==='none'){await run();assert.deepEqual(calls,['sql','sql','attach']);assert.ok(f.c.huntRunningClaim(f.ctx));await assert.rejects(run());}
- else{await assert.rejects(run());assert.equal(fs.existsSync(path.join(f.ctx.txRoot,G.claim_path)),false);if(fault==='sql'||fault==='source')assert.equal(calls.includes('attach'),false);}
+ else{await assert.rejects(run());assert.equal(fs.existsSync(path.join(f.ctx.txRoot,G.claim_path)),false);if(['sql','source','predecessor','predecessor-started'].includes(fault))assert.equal(calls.includes('attach'),false);}
 });
 
 test('actual pinned B8A20 terminal bytes match production predicate and fail closed',

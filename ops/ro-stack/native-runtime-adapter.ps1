@@ -442,7 +442,7 @@ function Invoke-PostRebootDashboard([string]$ProductionRootPath, [string]$Runtim
 # Exact HUNT one-shot transport. A task only confers SYSTEM; a bounded existing
 # CIM worker keeps the diagnostic sidecar independent of Task Scheduler jobs.
 function Assert-HuntAttachIntent([string]$Digest) {
-  $file = Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery\hunt-attach-intent.json'
+  $file = Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery\hunt-attach-successor-v1\hunt-attach-intent.json'
   if ($Digest -cnotmatch '^[A-Fa-f0-9]{64}$' -or (Get-FileHash -LiteralPath $file).Hash -ine $Digest) { throw 'HUNT_ATTACH_INTENT_HASH' }
   $i = Read-GovernanceJson $file
   if ($Owner -cne 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -or $LeaseId -cne '90a7785d-c967-40e0-963e-249b3ec2a6b9' -or
@@ -473,7 +473,7 @@ function Assert-HuntAttachIntent([string]$Digest) {
   return $i
 }
 function Assert-HuntAttachTask($Task, [string]$Shell, [string]$Arguments, [string]$Description) {
-  if (-not $Task -or $Task.TaskPath -cne '\' -or @($Task.Actions).Count -ne 1 -or @($Task.Triggers).Count -ne 0 -or
+  if (-not $Task -or $Task.TaskPath -cne '\' -or @($Task.Actions).Count -ne 1 -or @($Task.Triggers | Where-Object { $null -ne $_ }).Count -ne 0 -or
       $Task.Actions[0].Execute -ine $Shell -or $Task.Actions[0].Arguments -cne $Arguments -or
       $Task.Description -cne $Description -or $Task.Principal.UserId -notin @('SYSTEM','S-1-5-18') -or
       $Task.Principal.LogonType -ne 'ServiceAccount' -or $Task.Principal.RunLevel -ne 'Highest' -or
@@ -481,7 +481,7 @@ function Assert-HuntAttachTask($Task, [string]$Shell, [string]$Arguments, [strin
 }
 function Invoke-HuntAttach([string]$Digest) {
   $i=Assert-HuntAttachIntent $Digest
-  $dir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery'
+  $dir=Join-Path $runtime 'krm-transactions\HUNT_SETTINGS_V3_R2_REPAIR_20261009\recovery\hunt-attach-successor-v1'
   $start=Join-Path $dir 'hunt-attach-start.json'; $result=Join-Path $dir 'hunt-attach-result.json'
   $shell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $common=@('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',$PSCommandPath,'-Action','attach-procdump','-ProductionRoot',$ProductionRoot,'-Owner',$Owner,'-LeaseId',$LeaseId,'-AttachIntentSha256',$Digest)
@@ -524,6 +524,29 @@ function Invoke-HuntAttach([string]$Digest) {
   $arguments=($common+@('-AttachMode','Task') | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' '
   $description='HUNT attach-only '+$Digest
   if (Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'HUNT_ATTACH_TASK_COLLISION' }
+  # Retire only the pinned task created before the null-trigger failure. Keep
+  # its intent/claim/failure immutable; a fresh task receives the fresh digest.
+  $oldDir=Split-Path -Parent $dir
+  $oldClaim=Read-GovernanceJson (Join-Path $oldDir 'hunt-attach-task-claim.json')
+  $oldName='GhostIslandRO-HUNT-Attach-7111B1806372C8BF'
+  if ($oldClaim.task -cne $oldName -or $oldClaim.intent -cne '7111B1806372C8BFAF55558E7574353E07A59408C806C064F4F0A7695E593B68') { throw 'HUNT_ATTACH_PREDECESSOR_CHANGED' }
+  $old=Get-ScheduledTask -TaskName $oldName -TaskPath '\' -ErrorAction Stop
+  Assert-HuntAttachTask $old $shell $oldClaim.arguments ('HUNT attach-only '+$oldClaim.intent)
+  $info=Get-ScheduledTaskInfo -TaskName $oldName -TaskPath '\'
+  if ($old.State -ne 'Ready' -or $info.LastTaskResult -ne 267011 -or $info.LastRunTime.ToUniversalTime().ToString('o') -cne '1999-11-29T16:00:00.0000000Z') { throw 'HUNT_ATTACH_PREDECESSOR_RAN' }
+  foreach ($leaf in @('hunt-attach-task-started.json','hunt-attach-start.json','hunt-attach-result.json','hunt-attach-failed.json','hunt-running-claim.json')) {
+    if (Test-Path -LiteralPath (Join-Path $oldDir $leaf)) { throw 'HUNT_ATTACH_PREDECESSOR_RAN' }
+  }
+  Write-LaunchEvidence (Join-Path $dir 'predecessor-retirement-intent.json') @{intent=$Digest;task=$oldName;claim=$oldClaim;info=$info;xml=(Export-ScheduledTask -TaskName $oldName -TaskPath '\')}
+  $null=Assert-HuntAttachIntent $Digest
+  $old=Get-ScheduledTask -TaskName $oldName -TaskPath '\' -ErrorAction Stop
+  Assert-HuntAttachTask $old $shell $oldClaim.arguments ('HUNT attach-only '+$oldClaim.intent)
+  $info=Get-ScheduledTaskInfo -TaskName $oldName -TaskPath '\'
+  if ($old.State -ne 'Ready' -or $info.LastTaskResult -ne 267011 -or $info.LastRunTime.ToUniversalTime().ToString('o') -cne '1999-11-29T16:00:00.0000000Z') { throw 'HUNT_ATTACH_PREDECESSOR_RAN' }
+  Unregister-ScheduledTask -TaskName $oldName -TaskPath '\' -Confirm:$false -ErrorAction Stop
+  if (Get-ScheduledTask -TaskName $oldName -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'HUNT_ATTACH_PREDECESSOR_REMAINS' }
+  Write-LaunchEvidence (Join-Path $dir 'predecessor-retired.json') @{intent=$Digest;task=$oldName;removed=$true;at=[DateTime]::UtcNow.ToString('o')}
+
   Write-LaunchEvidence (Join-Path $dir 'hunt-attach-task-claim.json') @{intent=$Digest;task=$name;arguments=$arguments;at=[DateTime]::UtcNow.ToString('o')}
   $created=$false
   try {
