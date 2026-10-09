@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "4d23c2308b9db3e30d574dda4e9fa4526e681838",
+  "tooling_sha": "bcd17480cc9454aa8570269484086b01f4b37047",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -936,7 +936,7 @@
           "release_sha256": "9FF14CAC1F177901B88EE4FA9FC5D440763B2750F8E45B501B9084A0E3D50069",
           "release_digest": "AEA3F38BDA1B41037563D27BB1F0935133FCE6151657B762289471FCF3FE6277"
         },
-        "authorization_id": "PC9_HUNT_F32_NOT_STARTED_RECOVERY_PREP_COMMIT_20261009",
+        "authorization_id": "PC9_HUNT_BOOT_BOUND_FULL_RECOVERY_IMPLEMENT_COMMIT_20261009",
         "native_recovery": {
           "authorization_id": "PC9_HUNT_F32_NOT_STARTED_RECOVERY_PREP_COMMIT_20261009",
           "transaction_id": "HUNT_SETTINGS_V3_R2_REPAIR_20261009",
@@ -952,6 +952,26 @@
           "gate_timeout_ms": 1800000,
           "caller_timeout_ms": 2100000
         },
+        "boot_recovery": {
+          "authorization_id": "PC9_HUNT_BOOT_BOUND_FULL_RECOVERY_IMPLEMENT_COMMIT_20261009",
+          "transaction_id": "HUNT_SETTINGS_V3_R2_REPAIR_20261009",
+          "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+          "fencing_generation": 32,
+          "journal_revision": 8,
+          "bundle_sha256": "2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576",
+          "proof_sha256": "756A9DE2BB6BE74B5D968EDD0CB531FC19C69F67EB8E8CFC81DFE06A2FF29CC1",
+          "journal_sha256": "5EE1E2012823BD879DCC526B0331AD3C5B637E0411B09F2F3EC6019F201E201F",
+          "intent_sha256": "E08C397EA01FE1BC63FF95D23DA0570DB15F3F3B2596B110E504CC2711F6530D",
+          "claim_path": "recovery/hunt-f32-boot-claim.json",
+          "gate_timeout_ms": 1800000,
+          "caller_timeout_ms": 2100000,
+          "host_id": "07006B9C-9C2E-0000-0000-000000000000",
+          "boot_utc": "2026-10-09T03:05:27.5000000Z",
+          "budget_ms": 7200000,
+          "scm_sha256": "777CC7A8C4EAA3EF278804FD7946D6D8CA58F62D8DF1C7BDD7FBB428873EB476",
+          "ini_sha256": "B58B43C1A28F3F88BE0BFA09D07E5F926DBF5091540314125D343E7BF4F2C20F"
+        },
         "actions": [
           "precheck",
           "admit",
@@ -960,10 +980,12 @@
           "acceptance",
           "finalize"
         ],
-        "executor_sha": "4d23c2308b9db3e30d574dda4e9fa4526e681838",
-        "fingerprint": "4B3D6A7931491B6F7090DFF99404573E6EC0B9C407816E1DDA06B67027B3D6C0",
+        "executor_sha": "bcd17480cc9454aa8570269484086b01f4b37047",
+        "fingerprint": "C8E3CFC6EB89D03F482B76B1B961E3CF6512723B589910FDCCB55AE9BA3E1DF8",
         "changed_paths": [
           "ops/ro-stack/deploy-native-candidate.mjs",
+          "ops/ro-stack/krm-authority-adapter.mjs",
+          "ops/ro-stack/krm-dashboard-phase.ps1",
           "ops/ro-stack/krm-executor-contract.mjs",
           "ops/ro-stack/krm-release-bundle.mjs",
           "ops/ro-stack/krm-release-executor.mjs",
@@ -973,7 +995,7 @@
           "ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs",
           "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs"
         ],
-        "diff_sha256": "1F38D74F160067BEC711D39BD9795411D33ADFA152FAF0962A8CA1E6C49FC6B0"
+        "diff_sha256": "A22CA946EE6E2EC3164C1F936F2C13865152100478FD30660614E33B864B7594"
       }
     }
   },
@@ -1062,7 +1084,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "4B3D6A7931491B6F7090DFF99404573E6EC0B9C407816E1DDA06B67027B3D6C0",
+  "executor_fingerprint": "C8E3CFC6EB89D03F482B76B1B961E3CF6512723B589910FDCCB55AE9BA3E1DF8",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
