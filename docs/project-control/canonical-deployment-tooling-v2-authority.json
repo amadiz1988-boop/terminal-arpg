@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "3d77193caa4d0b779e298bfc0ee76e3f48d7a755",
+  "tooling_sha": "2708c2344cd911af7e599e6b77d0c348f2a4275d",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -1055,8 +1055,8 @@
           "acceptance",
           "finalize"
         ],
-        "executor_sha": "3d77193caa4d0b779e298bfc0ee76e3f48d7a755",
-        "fingerprint": "AF218AC274406173CE5FF0E6F62C835307C0B1E3B8293B50F2AAF97D98EDA30F",
+        "executor_sha": "2708c2344cd911af7e599e6b77d0c348f2a4275d",
+        "fingerprint": "10B83C31D13881EB520517B8063A971A18741BBC05A1009F62066896B583ACC1",
         "changed_paths": [
           "ops/ro-stack/deploy-native-candidate.mjs",
           "ops/ro-stack/krm-authority-adapter.mjs",
@@ -1074,7 +1074,7 @@
           "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
           "ops/ro-stack/tests/test-runtime-procdump-sidecar.ps1"
         ],
-        "diff_sha256": "304A957637FBB86A18F7DEF2CE13FF68ACC76A5863AEB407E88E0C263698EC3E"
+        "diff_sha256": "EA9A8B675944AE28721CC5FF6717C833EEC1B8A7AEAAB8F4E943BF86E0BF773F"
       }
     }
   },
@@ -1163,7 +1163,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "AF218AC274406173CE5FF0E6F62C835307C0B1E3B8293B50F2AAF97D98EDA30F",
+  "executor_fingerprint": "10B83C31D13881EB520517B8063A971A18741BBC05A1009F62066896B583ACC1",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
