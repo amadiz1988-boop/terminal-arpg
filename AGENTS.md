@@ -6,6 +6,8 @@
 
 所有部署先遵守 [G108 第一性原理檢討與最小必要驗證](docs/project-control/deployment-scope-stop-rules.md)。以已接受的目前基線、本批差異、直接相依、必要回復及即時權限狀態界定驗證範圍，沿用仍適用的結果。祖先歷史保存供稽核，不自動成為發布前置。現有工具尚有全歷史依賴時，先完成本批最小 consumer 修正及直接驗證，保留來源、drift、lease、資料保存、回復與玩家驗收；政策更新不能代替 runtime 驗證。30 分鐘總成本與具體落實狀態依該文件最新條文。
 
+104部署效率規則：遵守 `docs/project-control/deployment-scope-stop-rules.md`「驗證重用與最小部署路徑」。同次驗證優先共用正式verifier建立的證據索引，實際取用仍驗hash；跨階段重用須有exact身分與子檔完整性依據。只重驗失效範圍，操作前刷新可變權限／drift／資料／容量條件；有效成果沿用，階段回饋不阻塞續作。規則已生效，context修正與實測加速仍待source落實，文件不豁免現有runtime檢查。
+
 ## Headless Control Authority
 
 ```text

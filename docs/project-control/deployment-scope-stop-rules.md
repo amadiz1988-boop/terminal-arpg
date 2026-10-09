@@ -1,5 +1,22 @@
 # 部署範圍與停損規則
 
+## 驗證重用與最小部署路徑（2026-10-09，104檢討固化）
+
+來源：使用者要求「請立刻檢討固化優化後部屬規則」。範圍卡：正確等級；兩份既有文件約30行，驗收為可操作的重用、失效與量測規則；不新增部署前置、封存、快取引擎或在途工具修改。
+
+已核證據：b069 工具的 `krm-release-executor.mjs:1643-1649` 對 precheck／admit／seal 共用完整驗證入口；`krm-release-bundle.mjs` 已建立前序 evidence context，部分 consumer 仍傳目錄，觸發 `krm-executor-contract.mjs:656` 再驗整張物件表。HUNT FFBE admit 收據時間差為691138ms，含命令啟動成本；此值不是可省時間。證據與正反例：`C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/hunt-ffbe-precheck-reuse-review-20261009.txt`、同目錄 `hunt-ffbe-admit-review-20261009.txt`；admit exit SHA256 `57C7D9F53B40F427A06B8EFDAEB70AE9EAA06E0687BC659BBC5A04E7F4EAAB10`。
+
+1. **以最少必要工作完成本批玩家結果。** 範圍固定為最新接受基線、本批差異、直接相依、必要回復及即時權限。新增檢查須指出防止的本批具體失敗；無關歷史保留供稽核。先完成便宜的相容性與引用可達性檢查，再付出必要建置、封存及停機成本。
+2. **同次驗證優先共用已驗證索引。** 工具修正先貫通由正式 verifier 建立的前序物件表／alias context，避免每查一筆就掃整表；每筆實際取用的 bytes／hash、路徑、alias、size及語意檢查維持。首次必要全表檢查照做，legacy保留原語意。context只用於同次、同bundle、同root的已驗證呼叫鏈，不能接受呼叫端自行宣稱 verified 的輸入。
+3. **跨階段依證據重用。** precheck／admit／seal名稱不同不構成全量重驗理由；已有合法重用入口且 exact bundle、manifest、producer、適用validator與子檔完整性綁定成立時，沿用結果，只重驗失效範圍。缺少入口時由原工具owner做最小consumer修正與直接驗收，既有部署沿合法路徑續作；文件不直接豁免檢查。sealed名稱、mtime／size或單一bundle.json hash不能證明所有子檔未變。
+4. **失效與即時檢查分開。** bundle／root／manifest／producer／validator相關語意或引用內容變更，重新建立受影響的驗證結果；同尺寸改寫仍須被hash檢查拒絕。操作前刷新authority、lease／journal／claim、fence、drift／preimage、容量與服務身分；靜態PASS不取代資料保存、受控停啟、回復、health、TEST_PLAYER及Browser驗收。
+5. **從最近合法狀態續作。** 沿用有效build、符號檔、測試與封存，重試須有原因改變。只有內容或既有契約確實要求才重建／重封存；不以拆批、增加工作窗或延長timeout替代減少重複工作。平行只做無檔案／服務／lease衝突的獨立準備，Production保持唯一owner。
+6. **先量測直接成本，再擴修。** 首批採最小context貫通與直接正反例；後續是否跨函式／跨程序重用，以同範圍結果决定。沿用既有量測入口分列verifyBundle、release binding及即時狀態檢查，記錄elapsed、table builds、邏輯讀寫bytes與快取條件；物理I/O、成品大小與新增峰值分列。非終端程序樣本不當最終量；未量測填NOT_MEASURED，不補跑已完成部署只為填表。
+7. **照實標示階段結果。** b069唯讀admit成功表示套件／release驗證通過，沒有新journal符合該入口語意；apply才進入相應rollover。不得把admit、source或政策完成當作實際套用、加速或玩家驗收成功。階段回饋沿交易＋階段＋attempt／receipt hash去重，普通ACK不阻擋原owner續作。
+
+處置：重建整表與缺少合法重用為FIX_MINIMAL；刪除必要hash、以未量測I/O推算節省、建立通用快取框架為NO_FIX。需改在途T時由PC與當前工具owner安排安全交接，既有source／authority採用契約維持。
+落實狀態：**POLICY_ACTIVE；SOURCE_FIX_PENDING；LIVE_SPEEDUP_NOT_MEASURED。** 本次固化操作與施工規則，沒有修改部署runtime。既有在途操作沿原契約完成，不因本節重跑預檢或重封存。
+
 ## G108 第一性原理檢討與最小必要驗證（2026-10-06）
 
 來源：使用者要求檢討 G108 久未完成部署的原因，固化規則，採用不引用無關驗證、成本最低的合法部署方法。本節約束後續新操作；既有封存、收據、租約與歷史證據維持原狀。
