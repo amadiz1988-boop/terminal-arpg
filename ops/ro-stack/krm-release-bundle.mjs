@@ -199,14 +199,17 @@ async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,produ
     ()=>constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof,binding,testMode}));
 }
 
-export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm) {
+export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm,binding) {
   const hub=KRM.rollover?.hub_package;
   if(isHuntSafetyHubUpdate(KRM)) {
     const c=KRM.rollover.config;
     if(c.mode==='ADOPT'){
+      const own=binding && assertKrmSealBinding(binding,{...binding.inputs,rollover:true})===KRM &&
+        bundle.tooling?.git_sha===binding.release.cutover?.executor_exact_sha &&
+        sameHash(bundle.producer_binding?.release?.sha256,binding.inputs.releaseSha256);
       check(bundle.config_mode==='ADOPT' && bundle.owner_task_id===HUNT_REPAIR_CONTINUATION.owner &&
-        bundle.tooling?.git_sha===HUNT_REPAIR_CONTINUATION.producer &&
-        sameHash(bundle.producer_binding?.release?.sha256,HUNT_REPAIR_CONTINUATION.producer_release_sha256) &&
+        (own || !binding && bundle.tooling?.git_sha===HUNT_REPAIR_CONTINUATION.producer &&
+        sameHash(bundle.producer_binding?.release?.sha256,HUNT_REPAIR_CONTINUATION.producer_release_sha256)) &&
         c.value===true && c.path==='ops/ro-stack/stack.config.psd1' && c.launcher_path==='ops/ro-stack/ro-stack.ps1' &&
         bundle.config_launcher_update===undefined && bundle.config?.length===10 && hub.targets?.length===8 &&
         sameHash(bundle.config_identity_sha256,krmDigest(JSON.stringify(bundle.config))) &&
@@ -466,7 +469,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     else check(!b.hub_package,'KRM_UNEXPECTED_HUB_PACKAGE');
     check(b.config?.length===(hub?10:2) && sameHash(b.config_identity_sha256,krmDigest(JSON.stringify(b.config))),
       'KRM_CONFIG_IDENTITY_INVALID');
-    verifyKrmHubConfigMode(b,effectiveConfig,KRM);
+    verifyKrmHubConfigMode(b,effectiveConfig,KRM,binding);
     verifyKrmConfigSourcePaths(b.config,hub,KRM);
     if(!testMode) {
       const c=KRM.rollover.config;

@@ -108,3 +108,22 @@ test('HUNT repair actual Hub ADOPT preserves ten current rows and rejects contra
  apply.config_mode='APPLY';apply.config[1].sha256='0'.repeat(64);
  assert.throws(()=>verifyKrmHubConfigMode(apply,previous,contract),/HUNT_HUB_UNRELATED_CHANGE/);
 });
+
+test('HUNT successor Hub ADOPT uses authenticated own producer binding',
+ {skip:!process.env.G124_HUNT_SUCCESSOR_BUNDLE},()=>{
+ const root=process.env.G124_HUNT_SUCCESSOR_BUNDLE,b=JSON.parse(fs.readFileSync(path.join(root,'bundle.json')));
+ const binding=restoreKrmSealBinding(b,root,verifyReference),K=binding.contract,prior=b.predecessor;
+ const old=verifyReference(root,prior.history.find(r=>r.original_path==='.local/ro-stack/krm-transactions/'+prior.transaction_id+'/bundle/bundle.json'&&r.sha256.toUpperCase()===prior.bundle_sha256.toUpperCase()));
+ assert.equal(verifyKrmHubConfigMode(b,old,K,binding),true);
+ assert.throws(()=>verifyKrmHubConfigMode(b,old,K),/HUNT_HUB_ADOPTION_CHANGED/);
+ assert.throws(()=>verifyKrmHubConfigMode(b,old,K,{...binding}),/CONTEXT_REQUIRED/);
+ assert.throws(()=>verifyKrmHubConfigMode(b,old,structuredClone(K),binding),/HUNT_HUB_ADOPTION_CHANGED/);
+ for(const edit of [x=>x.tooling.git_sha='0'.repeat(40),x=>x.producer_binding.release.sha256='0'.repeat(64),
+   x=>x.owner_task_id='FOREIGN',x=>x.config_mode='APPLY',x=>x.config_launcher_update={},
+   x=>x.config.pop(),x=>x.config_identity_sha256='0'.repeat(64),
+   x=>x.config[2].sha256='0'.repeat(64)]){
+   const altered=structuredClone(b);edit(altered);assert.throws(()=>verifyKrmHubConfigMode(altered,old,K,binding),/HUNT_HUB_ADOPTION_CHANGED/);
+ }
+ const previous=structuredClone(old);previous.config[2].sha256='0'.repeat(64);
+ assert.throws(()=>verifyKrmHubConfigMode(b,previous,K,binding),/HUNT_HUB_ADOPTION_CHANGED/);
+});
