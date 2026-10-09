@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { boundedPath, digest, readJson, decodeGovernanceJson } from './legacy-production-baseline.mjs';
 import { KRM,krmDigest,krmAdditiveSqlRetention,restoreKrmSealBinding,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { assertRecoveryLive } from './krm-runtime-recovery.mjs';
+import {nativeNotStarted} from './krm-successor10-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,verifyFailedClosurePacket as verifyS16FailedClosurePacket,consumedFailureCount} from './krm-g95-failed-closure.mjs';
@@ -1459,6 +1460,65 @@ export function adoptedWebOwnershipReference(root,ownership) {
   return {path:r.original_path,sha256:r.sha256};
 }
 // Caller must already have proved nativeNotStarted(intent.expected, observed).
+export const HUNT_NATIVE_RECOVERY=Object.freeze({
+ authorization_id:'PC9_HUNT_F32_NOT_STARTED_RECOVERY_PREP_COMMIT_20261009',
+ transaction_id:'HUNT_SETTINGS_V3_R2_REPAIR_20261009',owner_task_id:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',
+ lease_id:'90a7785d-c967-40e0-963e-249b3ec2a6b9',fencing_generation:32,journal_revision:8,
+ bundle_sha256:'2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576',
+ proof_sha256:'40AF62B9F1EC67E33AAFAC1EEEDF95B2962ABF9501A0089D57DCE592A5F517E4',
+ journal_sha256:'5EE1E2012823BD879DCC526B0331AD3C5B637E0411B09F2F3EC6019F201E201F',
+ intent_sha256:'E08C397EA01FE1BC63FF95D23DA0570DB15F3F3B2596B110E504CC2711F6530D',
+ claim_path:'recovery/hunt-f32-native-one-shot-claim.json',gate_timeout_ms:1800000,caller_timeout_ms:2100000
+});
+export const isHuntNativeRecovery=ctx=>ctx.transactionId===HUNT_NATIVE_RECOVERY.transaction_id;
+// Existing NOT_STARTED reissue, admitted only for this proof and source tuple.
+export function claimHuntNativeRecovery(ctx,observed,{proofFile,proofSha256,authority,pins=HUNT_NATIVE_RECOVERY}={}) {
+ const p=pins,claim=at(ctx.txRoot,p.claim_path),jf=at(ctx.txRoot,'journal.json'),inf=at(ctx.txRoot,'stages/native.intent.json');
+ check(!fs.existsSync(claim),'KRM_HUNT_NATIVE_RECOVERY_CONSUMED');
+ check(proofFile&&sameHash(proofSha256,p.proof_sha256)&&sameHash(hash(proofFile),p.proof_sha256),'KRM_HUNT_NATIVE_PROOF');
+ const proof=read(proofFile),j=read(jf),intent=read(inf),admission=authority?.hunt_repair_continuation;
+ check(equal(admission?.native_recovery,p)&&/^[a-f0-9]{40}$/i.test(authority?.authority_sha||'')&&
+  /^[a-f0-9]{40}$/i.test(admission?.executor_sha||'')&&/^[a-f0-9]{64}$/i.test(admission?.fingerprint||''),'KRM_HUNT_NATIVE_AUTHORITY');
+ check(ctx.transactionId===p.transaction_id&&ctx.lease?.transaction_id===p.transaction_id&&
+  ctx.lease?.owner_task_id===p.owner_task_id&&ctx.lease?.lease_id===p.lease_id&&ctx.lease?.status==='ACTIVE'&&
+  ctx.lease?.fencing_generation===p.fencing_generation&&sameHash(ctx.bundleHash,p.bundle_sha256)&&
+  sameHash(hash(jf),p.journal_sha256)&&sameHash(hash(inf),p.intent_sha256)&&
+  j.owner_task_id===p.owner_task_id&&j.status==='READY'&&j.revision===p.journal_revision&&
+  intent.transaction_id===p.transaction_id&&intent.stage==='native'&&intent.lease_id===p.lease_id&&
+  intent.fencing_generation===p.fencing_generation&&sameHash(intent.bundle_sha256,p.bundle_sha256), 'KRM_HUNT_NATIVE_BINDING');
+ const completed=['sql-0','sql-1','sql-2','sql-3','sql-4','sql-5','config'];
+ check(equal(Object.keys(j.stages||{}),completed)&&equal(Object.keys(proof.stages||{}),completed),'KRM_HUNT_NATIVE_STAGES');
+ check(!['stages/native.json','authority/native.json','authority/native-start-ownership.json','abort/intent.json']
+  .some(f=>fs.existsSync(at(ctx.txRoot,f))),'KRM_HUNT_NATIVE_REPLAY_FORBIDDEN');
+ check(proof.nativeNotStarted===true&&proof.staging?.length===8&&proof.config?.length===10&&
+  nativeNotStarted(intent.expected,observed)&&observed.runtime.dashboard_pid===intent.expected.runtime.dashboard_pid&&
+  observed.runtime.database_pid===intent.expected.runtime.database_pid,'KRM_HUNT_NATIVE_NOT_STARTED');
+ const refs=[proof.runtime,...proof.anchors,...Object.values(proof.stages),...proof.staging.flatMap(s=>[s.backup,s.candidate])];
+ for(const r of refs)check(r?.path&&sameHash(hash(r.path),r.sha256),'KRM_HUNT_NATIVE_EVIDENCE_CHANGED');
+ for(const r of proof.config)check(sameHash(hash(at(ctx.root,r.path)),r.sha256),'KRM_HUNT_NATIVE_CONFIG_CHANGED');
+ for(const [s,r] of Object.entries(proof.stages))check(sameHash(hash(at(ctx.txRoot,'stages/'+s+'.json')),r.sha256)&&
+  sameHash(j.stages[s].sha256,r.sha256),'KRM_HUNT_NATIVE_STAGE_CHANGED');
+ for(const r of proof.staging){const b=ctx.bundle.native.find(b=>b.path===r.path),e=intent.expected.files.find(e=>e.path===r.path);
+  check(b&&e&&sameHash(r.backup.sha256,e.sha256)&&sameHash(r.candidate.sha256,b.sha256),'KRM_HUNT_NATIVE_STAGING_CHANGED');}
+ const executor=read(at(ctx.txRoot,'executor.lock.json'));
+ check(executor.pid===process.pid&&executor.transaction_id===ctx.transactionId,'KRM_HUNT_NATIVE_EXECUTOR');
+ ctx.assertOwned();
+ writeNew(claim,{schema_version:'krm-hunt-f32-native-one-shot-v1',authorization:p,
+  proof:{path:path.resolve(proofFile),sha256:proofSha256},source_authority:authority,executor_claim:executor,
+  original_intent:reference(ctx.root,inf),observed,max_attempts:1,claimed_at:now(),automatic_retry:false});
+ return reference(ctx.root,claim);
+}
+export function claimHuntNativeAction(ctx,executor,action,authority,{pins=HUNT_NATIVE_RECOVERY}={}) {
+ const p=pins,attempt=read(at(ctx.txRoot,p.claim_path));
+ check(['stop','start'].includes(action)&&equal(attempt.authorization,p)&&attempt.max_attempts===1&&
+  equal(attempt.executor_claim,executor)&&equal(attempt.source_authority,authority)&&
+  sameHash(hash(at(ctx.txRoot,'stages/native.intent.json')),p.intent_sha256),'KRM_HUNT_NATIVE_ACTION_BINDING');
+ const file=at(ctx.txRoot,'recovery/hunt-f32-native-'+action+'-claim.json');
+ check(!fs.existsSync(file),'KRM_HUNT_NATIVE_ACTION_CONSUMED');
+ if(action==='start')check(read(at(ctx.txRoot,'recovery/hunt-f32-native-stop-claim.json')).executor_token===executor.token,
+  'KRM_HUNT_NATIVE_STOP_CLAIM_REQUIRED');
+ writeNew(file,{action,attempt:reference(ctx.root,at(ctx.txRoot,p.claim_path)),executor_token:executor.token,claimed_at:now()});
+}
 export function claimG108ServiceNativeRecovery(ctx,observed,{pins=G108_SERVICE_NATIVE_RECOVERY}={}) {
   const p=pins,claim=at(ctx.txRoot,p.claim_path),journalFile=at(ctx.txRoot,'journal.json'),intentFile=at(ctx.txRoot,'stages/native.intent.json');
   check(!fs.existsSync(claim),'KRM_G108_SERVICE_NATIVE_RECOVERY_CONSUMED');

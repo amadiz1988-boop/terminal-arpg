@@ -35,6 +35,7 @@ import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successo
 
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
+import {isHuntNativeRecovery,claimHuntNativeRecovery,claimHuntNativeAction} from './krm-executor-contract.mjs';
 const historicalKrm=KRM;
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -1027,13 +1028,13 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
   failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256}={}) {
   check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory,'KRM_INJECTION_TEST_ONLY');
-  let v2ReleaseData=null,KRM=historicalKrm;
+  let v2ReleaseData=null,KRM=historicalKrm,executionAuthority=null;
   if(!testMode||releaseFile){
     root=assertRoot(root,testMode);
     const tx=transactionPath(root,transactionId),vf=at(tx,'release-data.json');
     check(releaseFile||exists(vf),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     v2ReleaseData=releaseFile?loadRelease(releaseFile,releaseSha256):validateCutover(read(vf));
-    if(!testMode)assertG111BClosureAction(canonicalLiveAuthority(v2ReleaseData),action);
+    if(!testMode){executionAuthority=canonicalLiveAuthority(v2ReleaseData);assertG111BClosureAction(executionAuthority,action);}
     check(v2ReleaseData.release_id===transactionId&&v2ReleaseData.owner_task_id===owner,'V2_RELEASE_OWNER');
     const bf=bundleFile||at(tx,'bundle/bundle.json'),bh=bundleSha256||hash(bf);
     const opened=verifyBundle(bf,bh,root,testMode);KRM=opened.contract||historicalKrm;
@@ -1069,7 +1070,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
     check((bundleFile && bundleSha256)||exists(at(txRoot,'initialization.json')),'KRM_ADMITTED_BUNDLE_REQUIRED');
     ctx=await begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable,v2ReleaseData},adapterFactory);}
   if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');
-  const release=lock(ctx);let stage='prepare';
+  const release=isHuntNativeRecovery(ctx)?lockExecutor(ctx,{reclaimStale:false}):lock(ctx);let stage='prepare';
   try {
     const terminal=at(ctx.txRoot,'closed.json');
     if(exists(terminal)) {
@@ -1172,11 +1173,15 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
             beforeApply:async()=>{assertRuntime(await a.snapshot());verifyRollback(ctx);}});
           reissued={expected:sql4Recovery.before};
         }else{
-        if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx)||isG108Recovery(ctx)||isG108ServiceNativeRecovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(!(s==='native' && (isSuccessor10Recovery(ctx)||isSuccessor16Recovery(ctx)||isG108Recovery(ctx)||isG108ServiceNativeRecovery(ctx)||isHuntNativeRecovery(ctx))))throw Error('KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
         // G8L-86: reissue only when the durable intent proves nothing started.
         const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
         check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
           nativeNotStarted(intent.expected,observed),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+        if(isHuntNativeRecovery(ctx)) {
+          check(action==='apply'&&expectedRevision===8&&expectedFence===32&&leaseId===ctx.lease.lease_id,'KRM_HUNT_NATIVE_ARGUMENTS');
+          claimHuntNativeRecovery(ctx,observed,{proofFile,proofSha256,authority:executionAuthority});
+        }
         if(isSuccessor16Recovery(ctx)) {
           check(action==='resume','KRM_S16_RESUME_ONLY');
           claimS16NativeAttempt(ctx,{admissionFile,admissionSha256,observed});
@@ -1480,8 +1485,9 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   assertFiles(ctx.root,ctx.bundle.native,nativeAction==='stop'?'preimage_sha256':'sha256');
   if(isSuccessor16Recovery(ctx))claimS16NativeAction(ctx,claim,nativeAction);
   if(isG108Recovery(ctx))claimG108NativeAction(ctx,claim,nativeAction);
+  if(isHuntNativeRecovery(ctx))claimHuntNativeAction(ctx,claim,nativeAction,liveAuthority);
   return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx),
-    ...(isG108Recovery(ctx)&&nativeAction==='stop'?{g108_original_runtime:intent.expected.runtime}:{})};
+    ...((isG108Recovery(ctx)||isHuntNativeRecovery(ctx))&&nativeAction==='stop'?{g108_original_runtime:intent.expected.runtime}:{})};
 }
 
 async function main(validationProfile) {

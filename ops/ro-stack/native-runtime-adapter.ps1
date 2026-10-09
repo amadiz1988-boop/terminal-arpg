@@ -221,6 +221,13 @@ function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$
       $stderrTask = $process.StandardError.ReadToEndAsync()
       # The gate re-verifies every sealed payload byte; 6,000+ files need more than 30 s on a cold cache.
       $gateTimeoutMs = 300000
+      # One exact proof-bound f32 recovery; full gate stays mandatory before stop/start.
+      if ($Action -cin @('stop','start') -and $Owner -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -and
+          $LeaseId -ceq '90a7785d-c967-40e0-963e-249b3ec2a6b9' -and
+          [string]$lease.transaction_id -ceq 'HUNT_SETTINGS_V3_R2_REPAIR_20261009' -and
+          [string]$lease.owner_task_id -ceq $Owner -and [string]$lease.lease_id -ceq $LeaseId -and
+          [int]$lease.fencing_generation -eq 32 -and [string]$lease.status -ceq 'ACTIVE' -and
+          [string]$lease.bundle_sha256 -ceq '2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576') { $gateTimeoutMs = 1800000 }
       # One readonly gate precedes the unchanged 150 s lifecycle. The held G108
       # validation exceeded 300 s; the outer caller reserves 1500 s in total.
       if ($Action -cin @('stop','start') -and $Owner -ceq 'G8L-108' -and
@@ -503,6 +510,9 @@ if ($Action -eq 'stop-remaining') {
   $before = Get-Snapshot
   if (-not $before.pass -or -not $before.procdump_receipt) { throw 'PRESTOP_RUNTIME_INVALID' }
   if ($script:g108OriginalRuntime) {
+    if ($Owner -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1' -and
+        ($before.dashboard_pid -ne $script:g108OriginalRuntime.dashboard_pid -or
+         $before.database_pid -ne $script:g108OriginalRuntime.database_pid)) { throw 'KRM_HUNT_PRESTOP_DEPENDENCY_CHANGED' }
     foreach ($name in @('login','char','map')) {
       $original = $script:g108OriginalRuntime.processes.$name
       $current = $before.processes[$name]

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {restoreKrmSealBinding} from '../krm-release-identity.mjs';
 import {verifyReference} from '../krm-executor-contract.mjs';
+import {HUNT_NATIVE_RECOVERY} from '../krm-executor-contract.mjs';
 import {verifyKrmHubConfigMode} from '../krm-release-bundle.mjs';
 import {HUNT_REPAIR_CONTINUATION as p,HUNT_REPAIR_PATHS,HUNT_REPAIR_ACTIONS,REPOSITORY,TOOL_ROOT,
   validateHuntRepairAuthority,validateToolingAuthority,huntRepairReleaseFromSealed,
@@ -15,7 +16,7 @@ function fixture(){
  const d={release_id:p.transaction_id,owner_task_id:p.owner,digest:p.release_digest,
   cutover:{executor_exact_sha:p.producer,bundle_sha256:p.bundle_sha256},executor:{sha256:p.producer_fingerprint}};
  const a={schema_version:'hunt-repair-executor-continuation-v1',original:p,
-  authorization_id:'PC9_G124_2708_EXACT_CONSUMER_CONTINUATION_COMMIT_20261009',actions:[...HUNT_REPAIR_ACTIONS],
+  authorization_id:HUNT_NATIVE_RECOVERY.authorization_id,native_recovery:HUNT_NATIVE_RECOVERY,actions:[...HUNT_REPAIR_ACTIONS],
   executor_sha:'a'.repeat(40),fingerprint:'B'.repeat(64),changed_paths:[...HUNT_REPAIR_PATHS].sort(),diff_sha256:'C'.repeat(64)};
  const authority={tooling_sha:a.executor_sha,executor_fingerprint:a.fingerprint,release_admissions:{[p.transaction_id]:{executor_continuation:a}}};
  const facts={head:a.executor_sha,remote_tooling_sha:a.executor_sha,clean:true,repository:REPOSITORY,fingerprint:a.fingerprint,

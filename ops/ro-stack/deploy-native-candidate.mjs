@@ -30,6 +30,12 @@ export const NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS=600000;
 // stop and start are separate adapter invocations, each with this finite bound.
 export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
   if(action==='snapshot')return 180000;
+  // Exact f32 NOT_STARTED continuation: 30 min gate + 5 min lifecycle/drain budget.
+  // This is a finite recovery budget, not a measured verifier duration.
+  if(['stop','start'].includes(action)&&owner==='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'&&
+    leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&lease?.owner_task_id===owner&&lease.lease_id===leaseId&&
+    lease.transaction_id==='HUNT_SETTINGS_V3_R2_REPAIR_20261009'&&lease.fencing_generation===32&&lease.status==='ACTIVE'&&
+    lease.bundle_sha256==='2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576')return 2100000;
   if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
     lease?.transaction_id==='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2'&&lease.owner_task_id===owner&&
     lease.lease_id===leaseId&&lease.fencing_generation===18&&lease.status==='ACTIVE'&&

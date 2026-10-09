@@ -8,6 +8,7 @@ import {sealReleaseData,validateReleaseData,canonical,dataHash,bytesHash,fixedEx
 import {validateRebootAuthorization} from './krm-post-reboot-reconciliation.mjs';
 import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor16-recovery.mjs';
 import {effectivePredecessorInventoryHash,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
+import {HUNT_NATIVE_RECOVERY} from './krm-executor-contract.mjs';
 
 export const G108_SERVICE_ROLLBACK=Object.freeze({
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
@@ -296,13 +297,15 @@ export const HUNT_REPAIR_CONTINUATION=Object.freeze({
 });
 export const HUNT_REPAIR_PATHS=Object.freeze([
  'ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-v2-authority.mjs',
+ 'ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/native-runtime-adapter.ps1','ops/ro-stack/deploy-native-candidate.mjs',
+ 'ops/ro-stack/tests/test-krm-hunt-native-recovery.mjs',
  'ops/ro-stack/tests/test-krm-rollover-binary-history.mjs','ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs'
 ]);
 export const HUNT_REPAIR_ACTIONS=Object.freeze(['precheck','admit','apply','health','acceptance','finalize']);
 export function validateHuntRepairAuthority(d,authority,facts,action){
  const p=HUNT_REPAIR_CONTINUATION,a=authority.release_admissions?.[p.transaction_id]?.executor_continuation;
  requireFact(a?.schema_version==='hunt-repair-executor-continuation-v1'&&same(a.original,p)&&
-  a.authorization_id==='PC9_G124_2708_EXACT_CONSUMER_CONTINUATION_COMMIT_20261009'&&same(a.actions,HUNT_REPAIR_ACTIONS)&&
+  a.authorization_id==='PC9_HUNT_F32_NOT_STARTED_RECOVERY_PREP_COMMIT_20261009'&&same(a.native_recovery,HUNT_NATIVE_RECOVERY)&&same(a.actions,HUNT_REPAIR_ACTIONS)&&
   d.release_id===p.transaction_id&&d.owner_task_id===p.owner&&d.digest===p.release_digest&&
   d.cutover.bundle_sha256===p.bundle_sha256&&d.cutover.executor_exact_sha===p.producer&&
   d.executor.sha256===p.producer_fingerprint,'HUNT_REPAIR_ORIGINAL');
