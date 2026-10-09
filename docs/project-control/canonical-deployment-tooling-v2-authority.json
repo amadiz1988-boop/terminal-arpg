@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "b069b28a35abc20dc736ba78e1d08850ab88fb7b",
+  "tooling_sha": "5671be479642ffaa1e59122f73f4f8b67a9e716f",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -1055,8 +1055,8 @@
           "acceptance",
           "finalize"
         ],
-        "executor_sha": "b069b28a35abc20dc736ba78e1d08850ab88fb7b",
-        "fingerprint": "06CC54339AEB7A769B8812EA2E323524D63BB69E6312CF4E351D013AE904C243",
+        "executor_sha": "5671be479642ffaa1e59122f73f4f8b67a9e716f",
+        "fingerprint": "6180885900AB72920714F88E11DB9D0FABDB56B358B574CFC06654D2BB042D42",
         "changed_paths": [
           "ops/ro-stack/deploy-native-candidate.mjs",
           "ops/ro-stack/krm-authority-adapter.mjs",
@@ -1067,6 +1067,7 @@
           "ops/ro-stack/krm-release-data.mjs",
           "ops/ro-stack/krm-release-executor.mjs",
           "ops/ro-stack/krm-rollover-admission.mjs",
+          "ops/ro-stack/krm-rollover.mjs",
           "ops/ro-stack/krm-scoped-native-build.mjs",
           "ops/ro-stack/krm-v2-authority.mjs",
           "ops/ro-stack/native-runtime-adapter.ps1",
@@ -1080,7 +1081,7 @@
           "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
           "ops/ro-stack/tests/test-runtime-procdump-sidecar.ps1"
         ],
-        "diff_sha256": "FF8B346AA39E7A709A74123247396E4CA03EFDA22CF1B61A51FD9A17965F9340"
+        "diff_sha256": "B374E06218CE0425DFE0DD24CC758AAD0E29267F7AF5F13A694485F92009AC64"
       }
     },
     "HUNT_SETTINGS_V3_R2_FUNDS_RESUME_20261009": {
@@ -1175,7 +1176,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "06CC54339AEB7A769B8812EA2E323524D63BB69E6312CF4E351D013AE904C243",
+  "executor_fingerprint": "6180885900AB72920714F88E11DB9D0FABDB56B358B574CFC06654D2BB042D42",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
