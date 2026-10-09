@@ -159,17 +159,29 @@ test('APPLIED retirement exact predecessor replay and negative proof cases',
   'reintroduced current asset':f=>f.m.files.push({path:retired}),
   'case-aliased reintroduced asset':f=>f.m.files.push({path:retired.toUpperCase()}),
   'reintroduced applied payload':f=>f.edit=(p,x)=>{if(p.endsWith('/bundle/bundle.json')&&p.includes(c.rollover.predecessor.transaction_id))x.files.push({path:retired});},
-  'live asset present':f=>f.present=true
+  'live asset present':f=>f.present=true,
+  'adopted candidate manifest hash':f=>f.corrupt=path.join(m.private_asset_checkout_root,c.assets.manifest_path),
+  'adopted base manifest hash':f=>f.corrupt=path.join(m.private_asset_base_package_root,'manifest.json'),
+  'sealed old manifest hash':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/bundle/manifest.json'))x.asset_manifest_sha256='0'.repeat(64);},
+  'sealed missing context':f=>f.edit=(p,x)=>{if(p.endsWith('/bundle/bundle.json')&&p.includes(c.rollover.predecessor.transaction_id))x.predecessor.history=[];},
+  'sealed wrong journal owner':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/journal.json'))x.owner_task_id='FOREIGN';},
+  'sealed forged FINALIZED':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/journal.json'))x.status='FINALIZED';},
+  'sealed wrong revision':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/journal.json'))x.revision++;},
+  'sealed missing stage':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/journal.json'))delete x.stages.web;},
+  'sealed stage incomplete':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/stages/web.json'))x.result='INCOMPLETE';},
+  'sealed stage wrong fence':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/stages/web.json'))x.fencing_generation++;},
+  'sealed release altered':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/producer-release.json'))x.owner_task_id='FOREIGN';},
+  'sealed bundle wrong component':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/bundle/bundle.json'))x.release.asset_sha='f'.repeat(40);}
  };
  const verified=new Map(),plain=new Map();
  for(const [name,edit] of Object.entries(cases))await t.test('rejects '+name,()=>{
-   const f={c:structuredClone(c),m:structuredClone(m),d:structuredClone(d),edit:()=>{}};edit(f);
+   const f={c:structuredClone(c),m:structuredClone(m),d:structuredClone(d),edit:()=>{},sealedEdit:()=>{}};edit(f);
    const copy=(cache,key,read,p)=>{if(!cache.has(key))cache.set(key,read());const x=structuredClone(cache.get(key));f.edit(p,x);return x;};
    const gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources'],{
      path,spawnSync,fileURLToPath,...baseline,...material,...identity,...executorContract,...rolloverAdmission,...releaseData,...successorContract,
-     fs:{...fs,existsSync:p=>f.present&&p.replaceAll('\\','/').endsWith(retired)?true:fs.existsSync(p)},
+     fs:{...fs,readFileSync:(p,...args)=>{const bytes=fs.readFileSync(p,...args);return f.corrupt&&path.resolve(p)===path.resolve(f.corrupt)?Buffer.from('corrupt'):bytes;},existsSync:p=>f.present&&p.replaceAll('\\','/').endsWith(retired)?true:fs.existsSync(p)},
      readJson:p=>copy(plain,p,()=>baseline.readJson(p),path.relative(root,p).replaceAll('\\','/')),
-     verifyReference:(r,ref)=>copy(verified,r+'|'+ref.path+'|'+ref.sha256,()=>verifyReference(r,ref),ref.path)
+     verifyReference:(r,ref)=>{const x=copy(verified,r+'|'+ref.path+'|'+ref.sha256,()=>verifyReference(r,ref),ref.path);if(ref.original_path)f.sealedEdit(ref.original_path,x);return x;}
    });
    assert.throws(()=>gate.verifyKrmFinalizedRetirementSources(f.m,root,f.c,0,f.d),/KRM_|V2_/);
  });
