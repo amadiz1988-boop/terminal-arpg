@@ -281,8 +281,21 @@ export function verifyLiveAmendment(a,rows,isLast,tx) {
     a.removed.every(x=>LOGIN_BACKGROUND.test(x.path||'') && /^[a-f0-9]{64}$/i.test(x.predecessor_sha256||'')) &&
     a.untracked_removed.every(x=>LOGIN_BACKGROUND.test(x)),'KRM_WEB_OVERLAY_AMENDMENT_INVALID');
 }
-// Current durable deployment state must be exactly the last overlay on top of
-// the KRM base identity, with no shared lease, pending successor or live journal.
+function verifyRetainedFailedClosure(root,last,marker,failedFence) {
+  const tx=transactionPath(root,last.transaction_id),fr=verifyReference(root,last.final_receipt);
+  check(fr.bundle?.path===reference(root,at(tx,'bundle/bundle.json')).path,'KRM_HISTORICAL_FAILED_BUNDLE');
+  const bundle=verifyReference(root,fr.bundle),baseline=verifyReference(at(tx,'bundle'),bundle.baseline);
+  const terminal=Object.fromEntries(Object.entries(OVERLAY_RECEIPT_FILES).map(([key,file])=>
+    [key,key==='final_receipt'?last.final_receipt:reference(root,at(tx,file))]));
+  const lease=predecessorLease({transaction_id:last.transaction_id,bundle_sha256:fr.bundle.sha256,
+    lease:null,pending:null,journal:reference(root,at(tx,'journal.json')),terminal},root);
+  check(lease.fencing_generation===last.fence && fr.release?.web_sha===last.web_sha &&
+    equal(bundle.release,fr.release) && equal(baseline.last_failed_transaction_closure,marker) &&
+    Number.isSafeInteger(baseline.fencing_generation) && baseline.fencing_generation>=failedFence &&
+    baseline.fencing_generation<last.fence,'KRM_HISTORICAL_FAILED_LINEAGE_INVALID');
+}
+// Current durable deployment state must match the last finalized product,
+// with only an authenticated active failed successor advancing its fence.
 export function assertCompositeState(root,state,{chain,baseRelease,self=null,scan=true,closureOptions={}}) {
   const l=chain.last;
   if(closureOptions.testMode)assertRoot(root,true);
@@ -292,13 +305,21 @@ export function assertCompositeState(root,state,{chain,baseRelease,self=null,sca
     const tx=transactionPath(root,marker.transaction_id),j=read(at(tx,'journal.json'));
     const r=verifyS16FailedClosureTerminal(root,tx,j,closureOptions);
     const intent=read(at(tx,'failed-closure/intent.json'));
-    check(r.product_predecessor===l.transaction_id && sameHash(r.proof?.product_receipt_sha256,l.final_receipt.sha256) &&
-      equal(marker,intent.targets.state.last_failed_transaction_closure) && equal(state,intent.targets.state) &&
+    check(equal(marker,intent.targets.state.last_failed_transaction_closure) &&
       equal(marker.receipt,j.failed_closure) && equal(marker.terminal_receipt,j.terminal_receipt) &&
-      Number.isSafeInteger(r.fencing_generation) && r.fencing_generation===l.fence+(r.consumed_fence_count??1),
+      Number.isSafeInteger(r.fencing_generation),
       'KRM_COMPOSITE_FAILED_FENCE_INVALID');
-    controlFence=r.fencing_generation;failedClosure={transaction_id:j.transaction_id,
-      receipt:j.failed_closure,terminal_receipt:j.terminal_receipt};
+    if(r.fencing_generation<l.fence) {
+      // A lower fence alone is insufficient: the finalized product must have
+      // sealed this exact authenticated marker into its pre-deployment state.
+      verifyRetainedFailedClosure(root,l,marker,r.fencing_generation);
+    } else {
+      check(r.product_predecessor===l.transaction_id && sameHash(r.proof?.product_receipt_sha256,l.final_receipt.sha256) &&
+        equal(state,intent.targets.state) && r.fencing_generation===l.fence+(r.consumed_fence_count??1),
+        'KRM_COMPOSITE_FAILED_FENCE_INVALID');
+      controlFence=r.fencing_generation;failedClosure={transaction_id:j.transaction_id,
+        receipt:j.failed_closure,terminal_receipt:j.terminal_receipt};
+    }
   }
   check(state.production_drift==='CLOSED' && state.deployment_lease==='RELEASED' && state.pending_krm_transaction===null &&
     state.deployment_disposition==='PROMOTED' && state.current_deploy_id===l.transaction_id &&

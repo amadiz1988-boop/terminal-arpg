@@ -6,6 +6,24 @@
   ],
   "tools": [
     {
+      "id": "krm-composite-predecessor-current-v2",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/krm-rollover-admission.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Current finalized native product with authenticated retained historical failed closure",
+        "Active failure successor, forged marker, sealed lineage and same/newer fence rejection"
+      ],
+      "command": "precheckCompositePredecessor(root, [], { details: true, releaseData }) from the registered current source path; read-only actual entry",
+      "test": "node --test --test-name-pattern=\"historical failed closure|HUNT direct failed control|HUNT direct consecutive failed\" ops/ro-stack/tests/test-krm-composite-predecessor.mjs",
+      "limits": "Read-only Production precheck and isolated fixture only. Source publication and deployment require exact separate adoption. Historical lower fence requires finalized owner/receipt/bundle/baseline proof; legacy 89-92 entry remains historical.",
+      "gapIds": [
+        "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER"
+      ]
+    },
+    {
       "id": "krm-file-metadata-monitor",
       "status": "READY",
       "path": "ops/ro-stack/krm-live-state-collector.mjs",
@@ -244,6 +262,16 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER",
+      "status": "CLOSED",
+      "owner": "G124",
+      "capability": "Current f33 native product retains authenticated f30 failed closure without treating it as an active successor",
+      "requiredTool": "Reuse current precheckCompositePredecessor and assertCompositeState with sealed historical marker classification",
+      "closedBy": [
+        "krm-composite-predecessor-current-v2"
+      ]
+    },
     {
       "id": "GAP-G124-NATIVE-ABORT-CLOSURE",
       "status": "CLOSED",

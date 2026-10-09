@@ -15,7 +15,7 @@ import {readV2InheritedAssetProof,assertV2InheritedAssetSet} from '../krm-web-on
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
 import { at,read,hash,writeNew,atomic,reference,STATE,verifyKrmFinalReceipt,predecessorNextFence,
-  verifyWebOverlayChain,webOverlayReferences } from '../krm-executor-contract.mjs';
+  verifyWebOverlayChain,webOverlayReferences,assertCompositeState } from '../krm-executor-contract.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmRetiredAssetPaths } from '../krm-release-identity.mjs';
@@ -431,6 +431,53 @@ test('v2 flat evidence keeps exact composite overlay order and next fence',async
   assert.equal(done.result,'FINALIZED');
 });
 
+
+test('historical failed closure is bound to the later finalized native product',async t=>{
+  const f=await recoveryFixture(t);await f.close();
+  const saved=read(at(f.root,STATE)),oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.pins.product);
+  const oldBundle=read(at(oldTx,'bundle/bundle.json')),id='ISOLATED_LATER_NATIVE';
+  const tx=at(f.root,'.local/ro-stack/krm-transactions/'+id);
+  const install=(baseline=saved,fence=30)=>{
+    const dir=at(tx,'bundle');f.write(dir,'baseline.json',baseline);
+    f.write(dir,'manifest.json',read(at(oldTx,'bundle/manifest.json')));
+    f.write(dir,'bundle.json',{...oldBundle,baseline:reference(dir,at(dir,'baseline.json'))});
+    const binding={transaction_id:id,lease_id:'later-native-lease',fencing_generation:fence,bundle_sha256:hash(at(dir,'bundle.json'))};
+    f.write(tx,'final-receipt.json',{...binding,result:'PROMOTED',release:oldBundle.release,bundle:reference(f.root,at(dir,'bundle.json'))});
+    const ref=reference(f.root,at(tx,'final-receipt.json'));
+    f.write(tx,'journal.json',{...binding,status:'FINALIZED',revision:13,owner_task_id:KRM.owner,
+      lease:{...binding,status:'ACTIVE',owner_task_id:KRM.owner},final_receipt:ref});
+    f.write(tx,'closed.json',{...binding,receipt:ref});f.write(tx,'lease-released.json',{...binding,terminal_receipt:ref});
+    f.write(f.root,STATE,{...saved,current_deploy_id:id,fencing_generation:fence,last_deploy_receipt:ref.path,last_deploy_receipt_sha256:ref.sha256});
+    f.oldOpts={transactionId:id};f.oldTx=tx;const d=directRelease(f);d.sources.web.sha=f.profile.sha;return d;
+  };
+  const options={testMode:true,postPins:f.pins,pins:f.adapter.closurePins};
+  const call=d=>precheckCompositePredecessor(f.root,[],{details:true,releaseData:sealReleaseData(d),closureOptions:options});
+  const d=install(),valid=call(d);
+  assert.equal(valid.pass,true);assert.equal(valid.product_fence,30);assert.equal(valid.current_fence,30);
+  assert.equal(valid.next_fence,31);assert.equal(valid.failed_closure,null);
+  assert.deepEqual(read(at(f.root,STATE)).last_failed_transaction_closure,saved.last_failed_transaction_closure);
+  for(const [name,edit]of Object.entries({
+    'forged marker receipt':s=>s.last_failed_transaction_closure.receipt.sha256='F'.repeat(64),
+    'mismatched terminal receipt':s=>s.last_failed_transaction_closure.terminal_receipt.sha256='F'.repeat(64),
+  }))await t.test('reject '+name,()=>{
+    const state=read(at(f.root,STATE));try{const changed=structuredClone(state);edit(changed);atomic(at(f.root,STATE),changed);
+      assert.throws(()=>call(d),/KRM_|POST_/);}finally{atomic(at(f.root,STATE),state);}
+  });
+  for(const [name,edit]of Object.entries({
+    'unrelated retained marker':s=>delete s.last_failed_transaction_closure,
+    'baseline before failed fence':s=>s.fencing_generation=26,
+    'baseline at product fence':s=>s.fencing_generation=30,
+  }))await t.test('reject '+name,()=>{const baseline=structuredClone(saved);edit(baseline);
+    assert.throws(()=>call(install(baseline)),/KRM_HISTORICAL_FAILED_LINEAGE_INVALID/);});
+  const restored=install();
+  for(const fence of [27,26])await t.test('reject inconsistent same or newer failed marker at product '+fence,()=>{
+    const chain=structuredClone(valid.authority.chain);chain.last.fence=fence;
+    assert.throws(()=>assertCompositeState(f.root,read(at(f.root,STATE)),{chain,baseRelease:oldBundle.release,scan:false,closureOptions:options}),/KRM_COMPOSITE_FAILED_FENCE_INVALID/);
+  });
+  const closed=at(tx,'closed.json'),before=fs.readFileSync(closed);
+  try{atomic(closed,{...read(closed),fencing_generation:31});assert.throws(()=>call(restored),/KRM_TERMINAL_PREDECESSOR_INVALID/);}
+  finally{fs.writeFileSync(closed,before);}
+});
 
 test('HUNT direct failed control authenticates distinct product and control journals',async t=>{
   const f=await recoveryFixture(t);await f.close();
