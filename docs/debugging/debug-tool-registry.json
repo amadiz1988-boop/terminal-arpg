@@ -23,6 +23,66 @@
   ],
   "tools": [
     {
+      "id": "g104-card-feedback-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/diagnose-card-synthesis-feedback.mjs",
+      "layers": [
+        "COMMAND_DISPATCH"
+      ],
+      "covers": [
+        "fresh-read-first-feedback",
+        "pending-command-preservation"
+      ],
+      "command": "node C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/diagnose-card-synthesis-feedback.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ],
+      "test": "node C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/test-card-synthesis-web.mjs"
+    },
+    {
+      "id": "g104-kafra-request-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/test-kafra-web.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "pending-projection-amplification",
+        "rapid-click-single-post",
+        "authoritative-dual-readback",
+        "terminal-rejection-not-masked-by-snapshot-reason"
+      ],
+      "command": "node --test C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/test-kafra-web.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ],
+      "test": "node --test C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/test-kafra-web.mjs"
+    },
+    {
+      "id": "g104-card-browser-feedback",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/card-synthesis-browser-fixture.mjs",
+      "layers": [
+        "BROWSER"
+      ],
+      "covers": [
+        "feedback-dom-timing",
+        "confirmed-reel-dom-timing",
+        "click-to-visible-loading-shell",
+        "fresh-post-command-readback-timeline",
+        "reel-after-confirmation"
+      ],
+      "command": "CARD_SYNTHESIS_FEEDBACK_AUDIT_MS=800 node C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/card-synthesis-browser-fixture.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ],
+      "test": "node C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/test-card-synthesis-web.mjs"
+    },
+    {
       "id": "auction-web-integration-v1",
       "status": "READY",
       "path": "scripts/test-auction-web-integration.mjs",
@@ -574,6 +634,19 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G104-SERVICE-FEEDBACK-COST",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "Bounded card first-feedback and Kafra pending projection request cost",
+      "requiredTool": "Extend existing controller tests and isolated Browser fixture",
+      "closedBy": [
+        "g104-card-feedback-cost",
+        "g104-kafra-request-cost",
+        "g104-card-browser-feedback"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY; live correlation remains unmeasured"
+    },
     {
       "id": "GAP-AUCTION-WEB-INTEGRATION",
       "status": "CLOSED",
