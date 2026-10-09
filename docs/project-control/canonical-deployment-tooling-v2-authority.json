@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "bcd17480cc9454aa8570269484086b01f4b37047",
+  "tooling_sha": "b3a2663c5e337b94616f4b9834c72f61254df76a",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -936,7 +936,7 @@
           "release_sha256": "9FF14CAC1F177901B88EE4FA9FC5D440763B2750F8E45B501B9084A0E3D50069",
           "release_digest": "AEA3F38BDA1B41037563D27BB1F0935133FCE6151657B762289471FCF3FE6277"
         },
-        "authorization_id": "PC9_HUNT_BOOT_BOUND_FULL_RECOVERY_IMPLEMENT_COMMIT_20261009",
+        "authorization_id": "PC9_HUNT_BOM_POSTCOPY_PRESTART_IMPLEMENT_COMMIT_20261009",
         "native_recovery": {
           "authorization_id": "PC9_HUNT_F32_NOT_STARTED_RECOVERY_PREP_COMMIT_20261009",
           "transaction_id": "HUNT_SETTINGS_V3_R2_REPAIR_20261009",
@@ -972,6 +972,35 @@
           "scm_sha256": "777CC7A8C4EAA3EF278804FD7946D6D8CA58F62D8DF1C7BDD7FBB428873EB476",
           "ini_sha256": "B58B43C1A28F3F88BE0BFA09D07E5F926DBF5091540314125D343E7BF4F2C20F"
         },
+        "postcopy_recovery": {
+          "authorization_id": "PC9_HUNT_BOM_POSTCOPY_PRESTART_IMPLEMENT_COMMIT_20261009",
+          "transaction_id": "HUNT_SETTINGS_V3_R2_REPAIR_20261009",
+          "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+          "fencing_generation": 32,
+          "journal_revision": 8,
+          "bundle_sha256": "2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576",
+          "proof_sha256": "F9A6FA100A6EBF51B8904C7CD7D8F7298D89E9CBA2AAB33FE19FDDF7CDB19968",
+          "journal_sha256": "5EE1E2012823BD879DCC526B0331AD3C5B637E0411B09F2F3EC6019F201E201F",
+          "intent_sha256": "E08C397EA01FE1BC63FF95D23DA0570DB15F3F3B2596B110E504CC2711F6530D",
+          "claim_path": "recovery/hunt-postcopy-claim.json",
+          "gate_timeout_ms": 1800000,
+          "caller_timeout_ms": 2100000,
+          "host_id": "07006B9C-9C2E-0000-0000-000000000000",
+          "boot_utc": "2026-10-09T03:05:27.5000000Z",
+          "budget_ms": 7200000,
+          "scm_sha256": "777CC7A8C4EAA3EF278804FD7946D6D8CA58F62D8DF1C7BDD7FBB428873EB476",
+          "ini_sha256": "B58B43C1A28F3F88BE0BFA09D07E5F926DBF5091540314125D343E7BF4F2C20F",
+          "database_pid": 9348,
+          "database_started_at": "2026-10-09T04:02:28.6564372Z",
+          "retained": {
+            "recovery/hunt-f32-boot-claim.json": "4C61867AC482358F9B21B8D87C234095DCA2A2CFBFDD900F415222C2C66FB135",
+            "recovery/hunt-boot-start.json": "BD3D02BB05875E34A878F1EBCD36AA1252169A90E57DA4E53BD0B74710D4E52E",
+            "authority/hunt-boot-database.json": "65E1F97538BACDF60F369DD326D9B321E3F087113BD2A3F045A5AF9D523F35AB",
+            "savepoints/preimage.json": "F17D9E0DB18B09C83FD954F95F4A72C3B934B6F5B8B692DD3F4D707A49BDBD47",
+            "savepoints/activity-opened.json": "554C26D81831E7EB13612502DF8B31FD4946E87C855B4699250BBC7EF70DA86C"
+          }
+        },
         "actions": [
           "precheck",
           "admit",
@@ -980,8 +1009,8 @@
           "acceptance",
           "finalize"
         ],
-        "executor_sha": "bcd17480cc9454aa8570269484086b01f4b37047",
-        "fingerprint": "C8E3CFC6EB89D03F482B76B1B961E3CF6512723B589910FDCCB55AE9BA3E1DF8",
+        "executor_sha": "b3a2663c5e337b94616f4b9834c72f61254df76a",
+        "fingerprint": "9987DA32A1C862B6C09F22FAAE8FC9232145CCDD95BD48C6DDA6D1A6F7986BED",
         "changed_paths": [
           "ops/ro-stack/deploy-native-candidate.mjs",
           "ops/ro-stack/krm-authority-adapter.mjs",
@@ -995,7 +1024,7 @@
           "ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs",
           "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs"
         ],
-        "diff_sha256": "A22CA946EE6E2EC3164C1F936F2C13865152100478FD30660614E33B864B7594"
+        "diff_sha256": "2B2A6712A0EE21DC0D6F9288BA3C455CAD71FECBB5DCB304F56633C6F797D5F3"
       }
     }
   },
@@ -1084,7 +1113,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "C8E3CFC6EB89D03F482B76B1B961E3CF6512723B589910FDCCB55AE9BA3E1DF8",
+  "executor_fingerprint": "9987DA32A1C862B6C09F22FAAE8FC9232145CCDD95BD48C6DDA6D1A6F7986BED",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
