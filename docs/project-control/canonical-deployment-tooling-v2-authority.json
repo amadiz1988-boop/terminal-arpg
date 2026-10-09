@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "e26e6a9daa637c0f25b45ebd00edefcb9b925577",
+  "tooling_sha": "1ddebc7758d5ed60514aed671e8a857a6c7101ba",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -918,6 +918,12 @@
       "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
       "manifest_digest": "D0E2F69CE9411C881678CA268BF5E3BD37F5DD64E8A308F861958A5D6EF1A70B",
       "product_version": "HUNT_SETTINGS_V3_R2_20261009"
+    },
+    "HUNT_SETTINGS_V3_R2_REPAIR_20261009": {
+      "status": "ACTIVE",
+      "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "manifest_digest": "AEA3F38BDA1B41037563D27BB1F0935133FCE6151657B762289471FCF3FE6277",
+      "product_version": "HUNT_SETTINGS_V3_R2_REPAIR_20261009"
     }
   },
   "workline": "G8L-96",
@@ -1005,7 +1011,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "634C2B27E1F52AE166DBE458FF1AEEFC71F3D807860241708342F4EE7989059D",
+  "executor_fingerprint": "15698A25AE3B46E791B33FB7A784E644B16DF13AF9E406D0CA5C3B352D4E2C8D",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
