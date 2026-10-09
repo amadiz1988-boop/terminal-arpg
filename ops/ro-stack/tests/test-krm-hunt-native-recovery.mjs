@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
-import {HUNT_NATIVE_RECOVERY as P,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY as B,assertHuntBootRuntime,huntBootClaim,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY as C,huntPostcopyClaim,assertHuntPostcopyDatabase,claimHuntPostcopyRecovery,verifyReference,writeNew} from '../krm-executor-contract.mjs';
+import {HUNT_NATIVE_RECOVERY as P,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY as B,assertHuntBootRuntime,huntBootClaim,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY as C,huntPostcopyClaim,assertHuntPostcopyDatabase,claimHuntPostcopyRecovery,HUNT_RUNNING_RECOVERY as G,huntRunningClaim,assertHuntRunningGeneration,claimHuntRunningRecovery,huntProcDumpAttachContext,verifyReference,writeNew} from '../krm-executor-contract.mjs';
 import {nativeCallerTimeout,runtimeAdapter} from '../deploy-native-candidate.mjs';
 const hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex').toUpperCase();
 const copy=x=>structuredClone(x);
@@ -23,11 +23,11 @@ function bootFixture(t){
  const authority={authority_sha:'a'.repeat(40),hunt_repair_continuation:{authorization_id:B.authorization_id,
   boot_recovery:pins,executor_sha:'b'.repeat(40),fingerprint:'C'.repeat(64)}};
  // Replace only pinned fixture bytes. Run the actual production functions and durable writer.
- const c=vm.createContext({HUNT_BOOT_RECOVERY:pins,HUNT_NATIVE_RECOVERY:P,HUNT_POSTCOPY_RECOVERY:C,verifyReference,fs,path,process,Date,writeNew,
+ const c=vm.createContext({HUNT_BOOT_RECOVERY:pins,HUNT_NATIVE_RECOVERY:P,HUNT_POSTCOPY_RECOVERY:C,HUNT_RUNNING_RECOVERY:G,verifyReference,fs,path,process,Date,writeNew,
   isHuntNativeRecovery:ctx=>ctx.transactionId===P.transaction_id,hash,at:path.join,
   read:p=>JSON.parse(fs.readFileSync(p)),check:(v,c)=>{if(!v)throw Error(c);},
   sameHash:(a,b)=>a===b,equal:(a,b)=>JSON.stringify(a)===JSON.stringify(b),now:()=>new Date().toISOString()});
- for(const fn of [assertHuntBootRuntime,huntBootClaim,huntPostcopyClaim,assertHuntPostcopyDatabase,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,claimHuntPostcopyRecovery])
+ for(const fn of [assertHuntBootRuntime,huntBootClaim,huntPostcopyClaim,assertHuntPostcopyDatabase,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,claimHuntPostcopyRecovery,huntRunningClaim,assertHuntRunningGeneration,claimHuntRunningRecovery,huntProcDumpAttachContext])
   vm.runInContext('var '+fn.name+' = '+fn.toString(),c);
  const options={proofFile:terminal.path,proofSha256:terminal.sha256,authority};
  return {...f,c,pins,authority,options,runtime:offline(),claim(){return c.claimHuntBootRecovery(f.ctx,this.runtime,options);}};
@@ -56,6 +56,37 @@ function postcopyFixture(t){
  const options={proofFile:proof.path,proofSha256:proof.sha256,authority};
  return {...f,pins,authority,executor,options,runtime:db,claim(){return f.c.claimHuntPostcopyRecovery(f.ctx,this.runtime,options);}};
 }
+function runningFixture(t){
+ const f=postcopyFixture(t);f.claim();f.c.claimHuntBootAction(f.ctx,f.executor,'start',f.authority);
+ const r=copy(f.runtime);
+ for(const [n,g]of Object.entries(G.generations)){
+  r.counts[n]=1;r.pids[n]=g.pid;r.processes[n]={...g,in_any_job:false,executable_path:path.join(f.root,'.local/ro-stack/rathena/'+n+'-server.exe')};r.native_port_owners[n]=[g.pid];
+ }
+ Object.assign(r,{procdump_receipt:{mapPid:G.generations.map.pid,procdumpAttachStatus:'ATTACHED'},procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'},procdump_account:'NT AUTHORITY\\SYSTEM'});
+ f.put('tx/authority/native-start-ownership.json',{services:r.processes});
+ const proof=f.put('running.json',{result:'STOP_RECOVER',error:'KRM_HUNT_BOOT_PROCDUMP',native:f.ctx.bundle.native.map(x=>({path:x.path,installed:x.sha256})),activeConsumers:[],executorLockPresent:false,nativeCompletionPresent:false,nativeAuthorityPresent:false,refs:[]});
+ const pins={...G,proof_sha256:proof.sha256,journal_sha256:f.pins.journal_sha256,intent_sha256:f.pins.intent_sha256,
+  retained:Object.fromEntries(Object.keys(G.retained).map(k=>[k,hash(path.join(f.ctx.txRoot,k))]))};
+ f.c.HUNT_RUNNING_RECOVERY=pins;
+ const authority={authority_sha:'e'.repeat(40),hunt_repair_continuation:{authorization_id:G.authorization_id,running_recovery:pins,executor_sha:'f'.repeat(40),fingerprint:'A'.repeat(64)}};
+ const executor={...f.executor,token:'running'};f.put('tx/executor.lock.json',executor);
+ const options={proofFile:proof.path,proofSha256:proof.sha256,authority};
+ return {...f,pins,authority,executor,options,runtime:r,claim(){return f.c.claimHuntRunningRecovery(f.ctx,this.runtime,options);}};
+}
+test('running-generation attachment context grants no transport and completion still requires ProcDump',t=>{
+ const f=runningFixture(t);f.runtime.procdump_receipt=null;
+ const context=f.c.huntProcDumpAttachContext(f.ctx,f.runtime,f.authority);assert.equal(context.purpose,'IDENTITY_ONLY_TRANSPORT_NOT_AUTHORIZED');
+ assert.throws(()=>f.claim(),/PROCDUMP/);assert.equal(fs.existsSync(path.join(f.ctx.txRoot,G.claim_path)),false);
+ f.runtime.procdump_receipt={mapPid:G.generations.map.pid,procdumpAttachStatus:'ATTACHED'};
+ f.claim();assert.throws(()=>f.claim(),/ALREADY_CLAIMED/);
+ for(const action of ['start','stop','database-bootstrap'])assert.throws(()=>f.c.claimHuntBootAction(f.ctx,f.executor,action,f.authority),/BOOT_ACTION/);
+ for(const action of ['assets','web'])f.c.claimHuntBootAction(f.ctx,f.executor,action,f.authority);
+});
+for(const [name,change]of Object.entries({pid:f=>f.runtime.pids.map++,start:f=>f.runtime.processes.map.started_at='bad',
+ path:f=>f.runtime.processes.map.executable_path='bad',account:f=>f.runtime.procdump_account='Administrator',receipt:f=>f.runtime.procdump_receipt=null,
+ ownership:f=>f.put('tx/authority/native-start-ownership.json',{}),database:f=>f.runtime.services.database.started_at='bad',
+ source:f=>f.authority.hunt_repair_continuation.running_recovery={},lease:f=>f.ctx.lease.lease_id='bad',bytes:f=>f.put('live/0',{})
+}))test('running-generation rejects '+name,t=>{const f=runningFixture(t);change(f);assert.throws(()=>f.claim());assert.equal(fs.existsSync(path.join(f.ctx.txRoot,G.claim_path)),false);});
 test('postcopy claims a distinct attempt and remaining phases once, preserving consumed boot claims',t=>{
  const f=postcopyFixture(t),old=hash(path.join(f.ctx.txRoot,B.claim_path)),start=hash(path.join(f.ctx.txRoot,'recovery/hunt-boot-start.json'));
  const c=f.claim();assert.equal(c.executor_claim.token,'postcopy');assert.throws(()=>f.claim(),/ALREADY_CLAIMED/);
@@ -172,9 +203,9 @@ $governance='PASS';try{. '${gov}';Read-GovernanceJson '${file}'|Out-Null}catch{$
  assert.equal(results[1].result,'PASS');assert.equal(results[1].governance,'PASS');
  assert.ok(results.slice(2,8).every(x=>x.result!=='PASS'));assert.equal(results[8].action,'start');
 });
-for(const scenario of ['none','database','sql','drift','start','post-none','post-sql','post-drift','post-start','post-generation'])test('actual Native adapter boot boundary '+scenario,async t=>{
- const post=scenario.startsWith('post-'),fault=post?scenario.slice(5):scenario;
- const f=post?postcopyFixture(t):bootFixture(t);f.claim();
+for(const scenario of ['none','database','sql','drift','start','post-none','post-sql','post-drift','post-start','post-generation','running-none','running-generation'])test('actual Native adapter boot boundary '+scenario,async t=>{
+ const running=scenario.startsWith('running-'),post=running||scenario.startsWith('post-'),fault=running?scenario.slice(8):post?scenario.slice(5):scenario;
+ const f=running?runningFixture(t):post?postcopyFixture(t):bootFixture(t);f.claim();
  // Exercise actual adapter mutation code with filesystem bytes and explicit transport doubles.
  // Sealed-input validation is tested separately by the actual bundle route.
  const src=fs.readFileSync(new URL('../krm-authority-adapter.mjs',import.meta.url),'utf8');
@@ -187,7 +218,7 @@ for(const scenario of ['none','database','sql','drift','start','post-none','post
   boundedPath:path.join,realDirectory:x=>fs.realpathSync(x),inside:()=>true,
   readJson:p=>JSON.parse(fs.readFileSync(p)),equalHash:(a,b)=>a===b,samePath:(a,b)=>path.resolve(a)===path.resolve(b),
   hash:p=>p.endsWith('bundle.json')?P.bundle_sha256:hash(p),flushFile:p=>{const fd=fs.openSync(p,'r+');fs.fsyncSync(fd);fs.closeSync(fd);},
-  writeNew,huntPostcopyClaim:f.c.huntPostcopyClaim,assertHuntPostcopyDatabase:f.c.assertHuntPostcopyDatabase,huntBootClaim:f.c.huntBootClaim,assertHuntBootRuntime:f.c.assertHuntBootRuntime,assertHuntBootBudget:f.c.assertHuntBootBudget,
+  writeNew,huntRunningClaim:f.c.huntRunningClaim,assertHuntRunningGeneration:f.c.assertHuntRunningGeneration,huntPostcopyClaim:f.c.huntPostcopyClaim,assertHuntPostcopyDatabase:f.c.assertHuntPostcopyDatabase,huntBootClaim:f.c.huntBootClaim,assertHuntBootRuntime:f.c.assertHuntBootRuntime,assertHuntBootBudget:f.c.assertHuntBootBudget,
   HUB_SAVE_SOURCE:'other',isScopedProfile:()=>false,g108HubAmendment:()=>null,
   verifyStartOwnership:()=>({fixture:true})});
  vm.runInContext(helper('nativeHealthy','function dependenciesUnchanged')+'\n'+helper('dependenciesUnchanged','async function factory')+'\nvar factory='+code,context);
@@ -217,12 +248,13 @@ for(const scenario of ['none','database','sql','drift','start','post-none','post
  }
  const receipt=await a.applyNative();
  if(post){assert.equal(calls.includes('database-bootstrap'),false);assert.ok(receipt.postcopy_recovery);assert.ok(receipt.savepoint_preimage);assert.ok(fs.existsSync(path.join(f.ctx.txRoot,'savepoints/activity-opened.json')));}
- assert.equal(receipt.result,'COMPLETE');assert.equal(calls.filter(x=>x==='start').length,1);assert.equal(calls.includes('stop'),false);
+ assert.equal(receipt.result,'COMPLETE');assert.equal(calls.filter(x=>x==='start').length,running?0:1);assert.equal(calls.includes('stop'),false);
  assert.equal(receipt.runtime_before.pass,false);assert.equal(receipt.runtime_before.counts.map,0);
+ if(running)assert.ok(receipt.running_recovery);
  for(const r of f.ctx.bundle.native)assert.equal(hash(path.join(f.root,r.path)),r.sha256);
  await a.verifyNative(receipt);
  if(post){await assert.rejects(a.verifyNative({...receipt,postcopy_recovery:{sha256:'bad'}}),/POSTCOPY_RECEIPT/);}
- await assert.rejects(a.applyNative());assert.equal(calls.filter(x=>x==='start').length,1);
+ await assert.rejects(a.applyNative());assert.equal(calls.filter(x=>x==='start').length,running?0:1);
 });
 function fixture(t){
  const base=path.join(os.tmpdir(),'g124-hunt-native-recovery');fs.mkdirSync(base,{recursive:true});
@@ -335,15 +367,15 @@ test('after slow gate actual prestop predicate rejects changed generation and de
 });
 
 // Exercise the unchanged parent stage loop with the real postcopy guards and durable writer.
-test('postcopy actual executor loop preserves SQL/config receipts and staging through Native/assets/Web',async t=>{
- const f=postcopyFixture(t);f.claim();const src=fs.readFileSync(new URL('../krm-release-executor.mjs',import.meta.url),'utf8');
+for(const running of [false,true])test((running?'running':'postcopy')+' actual executor loop preserves SQL/config receipts and staging through Native/assets/Web',async t=>{
+ const f=running?runningFixture(t):postcopyFixture(t);f.claim();const src=fs.readFileSync(new URL('../krm-release-executor.mjs',import.meta.url),'utf8');
  const middle=src.indexOf('stage=s;ctx.assertOwned();if(huntBootClaim(ctx))'),start=src.lastIndexOf('for(const s of stagesFor(ctx.bundle))',middle);
  const block=src.slice(start,src.indexOf("    const j=journal(ctx);if(j.status!=='APPLIED')",middle));
  let current=copy(f.runtime);const calls=[],read=p=>JSON.parse(fs.readFileSync(p)),check=(x,e)=>{if(!x)throw Error(e);};
  const nativeBefore=hash(path.join(f.ctx.txRoot,'native-authority/stage/0'));
  const stagePath=(_ctx,s)=>path.join(f.ctx.txRoot,'stages',s+'.json'),intentPath=(_ctx,s)=>path.join(f.ctx.txRoot,'stages',s+'.intent.json');
  const a={snapshot:async()=>copy(current),applyNative:async()=>{
-  calls.push('native');f.c.claimHuntBootAction(f.ctx,f.executor,'start',f.authority);
+  calls.push('native');if(running)return {result:'COMPLETE'};f.c.claimHuntBootAction(f.ctx,f.executor,'start',f.authority);
   for(const [n,pid]of [['login',11],['char',12],['map',13]]){current.counts[n]=1;current.pids[n]=pid;current.processes[n]={pid,in_any_job:false};current.native_port_owners[n]=[pid];}
   Object.assign(current,{procdump_receipt:{mapPid:13,procdumpAttachStatus:'ATTACHED'},procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'},procdump_account:'NT AUTHORITY\\SYSTEM'});
   return {result:'COMPLETE'};

@@ -35,7 +35,7 @@ import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successo
 
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
-import {isHuntNativeRecovery,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY,huntBootClaim,assertHuntBootRuntime,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY,huntPostcopyClaim,claimHuntPostcopyRecovery} from './krm-executor-contract.mjs';
+import {isHuntNativeRecovery,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY,huntBootClaim,assertHuntBootRuntime,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY,huntPostcopyClaim,claimHuntPostcopyRecovery,HUNT_RUNNING_RECOVERY,huntRunningClaim,assertHuntRunningGeneration,claimHuntRunningRecovery} from './krm-executor-contract.mjs';
 const historicalKrm=KRM;
 const here=path.dirname(fileURLToPath(import.meta.url));
 const exists=fs.existsSync;
@@ -1126,6 +1126,10 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       check(expectedRevision===8&&expectedFence===32&&leaseId===ctx.lease.lease_id,'KRM_HUNT_POSTCOPY_ARGUMENTS');
       claimHuntPostcopyRecovery(ctx,await a.snapshot(),{proofFile,proofSha256,authority:executionAuthority,startedAt:executionStartedAt});
     }
+    if(action==='apply'&&isHuntNativeRecovery(ctx)&&sameHash(proofSha256,HUNT_RUNNING_RECOVERY.proof_sha256)){
+      check(expectedRevision===8&&expectedFence===32&&leaseId===ctx.lease.lease_id,'KRM_HUNT_RUNNING_ARGUMENTS');
+      claimHuntRunningRecovery(ctx,await a.snapshot(),{proofFile,proofSha256,authority:executionAuthority,startedAt:executionStartedAt});
+    }
     await prepare(ctx,a);
     if(action==='finalize' || exists(at(ctx.txRoot,'final-receipt.json')))
       return await finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable});
@@ -1187,7 +1191,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         // G8L-86: reissue only when the durable intent proves nothing started.
         const intent=read(intentPath(ctx,s)),observed=await observe(ctx,a,s);
         check(intent.stage===s && intent.transaction_id===ctx.transactionId && sameHash(intent.bundle_sha256,ctx.bundleHash) &&
-          (huntBootClaim(ctx)?(assertHuntBootRuntime(observed.runtime,'database'),true):nativeNotStarted(intent.expected,observed)),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
+          (huntRunningClaim(ctx)?(assertHuntRunningGeneration(ctx,observed.runtime),true):huntBootClaim(ctx)?(assertHuntBootRuntime(observed.runtime,'database'),true):nativeNotStarted(intent.expected,observed)),'KRM_AMBIGUOUS_STAGE_STOP_RECOVER:'+s);
         if(isHuntNativeRecovery(ctx)&&!huntBootClaim(ctx)) {
           check(action==='apply'&&expectedRevision===8&&expectedFence===32&&leaseId===ctx.lease.lease_id,'KRM_HUNT_NATIVE_ARGUMENTS');
           claimHuntNativeRecovery(ctx,observed,{proofFile,proofSha256,authority:executionAuthority});
@@ -1223,7 +1227,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
         reissued=intent;
         }
       }
-      const bootState=await a.snapshot();if(huntBootClaim(ctx)&&bootState.dashboard_pid===0)assertHuntBootRuntime(bootState,s==='native'?'database':'native');else assertRuntime(bootState);verifyRollback(ctx);
+      const bootState=await a.snapshot();if(huntBootClaim(ctx)&&bootState.dashboard_pid===0)assertHuntBootRuntime(bootState,s==='native'&&!huntRunningClaim(ctx)?'database':'native');else assertRuntime(bootState);verifyRollback(ctx);
       const expected=reissued?reissued.expected:await observe(ctx,a,s);
       if(s.startsWith('sql-'))check(sqlStateAllowed(ctx.contract||historicalKrm,Number(s.slice(4)),expected.state,0),'KRM_SQL_EXPECTED_BEFORE');
       else assertFiles(ctx.root,phaseRows(ctx.bundle,s),s==='native'&&huntPostcopyClaim(ctx)?'sha256':'preimage_sha256');

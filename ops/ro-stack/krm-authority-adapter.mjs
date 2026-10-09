@@ -9,7 +9,7 @@ import { KRM, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmNative
 import { boundedPath, readJson } from './legacy-production-baseline.mjs';
 
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
-import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment,writeNew,huntBootClaim,huntPostcopyClaim,assertHuntPostcopyDatabase,assertHuntBootRuntime,assertHuntBootBudget} from './krm-executor-contract.mjs';
+import {G108_HUB_CORRECTION,G108_HUB_RISK_ACCEPTANCE,assertG108HubCorrectionIdentity,g108HubAmendment,writeNew,huntBootClaim,huntPostcopyClaim,huntRunningClaim,assertHuntRunningGeneration,assertHuntPostcopyDatabase,assertHuntBootRuntime,assertHuntBootBudget} from './krm-executor-contract.mjs';
 
 const historicalKrm=KRM;
 const PRODUCTION = 'C:/Users/Administrator/ghost-island-production/ro-stack';
@@ -528,14 +528,14 @@ async function factory(input,injection) {
     owned();need(!fs.existsSync(target),'KRM_NATIVE_CHILD_RECEIPT_EXISTS');fs.renameSync(temporary,target);
   };
   const applyNative=async()=>{
-    const post=huntPostcopyClaim(ctx);
+    const running=huntRunningClaim(ctx),post=huntPostcopyClaim(ctx);
     const boot=huntBootClaim(ctx);if(boot)assertHuntBootBudget(ctx);
     need(bundle.native_mode!=='ADOPT','KRM_ADOPTED_NATIVE_MUTATION_FORBIDDEN');
     need(ctx.preflightOnly!==true,'KRM_PREFLIGHT_READ_ONLY');
     const additiveReady=async()=>{if(bundle.sql.length>3)for(let i=0;i<bundle.sql.length;i++)
       need((await inspectSql(i)).state==='AFTER','KRM_NATIVE_SQL_NOT_READY');};
     await additiveReady();
-    owned();const before=await snapshot();if(boot){assertHuntBootRuntime(before,'database');need(before.database_pid===readJson(path.join(txRoot,'authority/hunt-boot-database.json')).database_pid,'KRM_HUNT_BOOT_DB_CHANGED');}else nativeHealthy(before,root);checkNativeBytes(post?'sha256':'preimage_sha256');
+    owned();const before=running?post.observed:await snapshot();if(boot){assertHuntBootRuntime(before,'database');need(before.database_pid===readJson(path.join(txRoot,'authority/hunt-boot-database.json')).database_pid,'KRM_HUNT_BOOT_DB_CHANGED');}else nativeHealthy(before,root);checkNativeBytes(post?'sha256':'preimage_sha256');
     if(post)assertHuntPostcopyDatabase(ctx,before);
     const rollback=boundedPath(txRoot,'native-authority');
     let savepointPreimage=null;
@@ -579,8 +579,8 @@ async function factory(input,injection) {
     }
     }
     checkNativeBytes('sha256');await additiveReady();owned();if(boot)assertHuntBootBudget(ctx);
-    if(post){const latest=await snapshot();assertHuntBootRuntime(latest,'database');assertHuntPostcopyDatabase(ctx,latest);}
-    await runtime('start');
+    if(post&&!running){const latest=await snapshot();assertHuntBootRuntime(latest,'database');assertHuntPostcopyDatabase(ctx,latest);}
+    if(running)assertHuntRunningGeneration(ctx,await snapshot());else await runtime('start');
     let after;
     for(let attempt=0;attempt<30;attempt++) {
       after=await snapshot();dependenciesUnchanged(before,after);if(post)assertHuntPostcopyDatabase(ctx,after);
@@ -595,7 +595,7 @@ async function factory(input,injection) {
       }
       if(attempt<29) await new Promise(resolve=>setTimeout(resolve,1000));
     }
-    nativeHealthy(after,root,!!boot);
+    nativeHealthy(after,root,!!boot);if(running)assertHuntRunningGeneration(ctx,after);
     need(boot || names.every(n=>!names.some(old=>before.pids[old]===after.pids[n]) &&
       before.processes[n].started_at!==after.processes[n].started_at),'KRM_NATIVE_REPLACEMENT_IDENTITY_INVALID');
     checkNativeBytes('sha256');owned();
@@ -603,6 +603,7 @@ async function factory(input,injection) {
       artifacts:bundle.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256})),
       ...(boot?{boot_recovery:{path:path.relative(root,path.join(txRoot,boot.authorization.claim_path)).replaceAll('\\','/'),sha256:hash(path.join(txRoot,boot.authorization.claim_path))}}:{}),
       ...(post?{postcopy_recovery:{path:path.relative(root,path.join(txRoot,post.authorization.claim_path)).replaceAll('\\','/'),sha256:hash(path.join(txRoot,post.authorization.claim_path))}}:{}),
+      ...(running?{running_recovery:{path:path.relative(root,path.join(txRoot,running.authorization.claim_path)).replaceAll('\\','/'),sha256:hash(path.join(txRoot,running.authorization.claim_path))}}:{}),
       runtime_before:before,runtime_after:after,rollback:path.relative(root,rollback).split(path.sep).join('/')};
     if(savepointPreimage)result.savepoint_preimage=savepointPreimage;
     if(bundle.launch_ownership==='krm-start-ownership-v1') {
@@ -623,6 +624,10 @@ async function factory(input,injection) {
     const post=huntPostcopyClaim(ctx);if(post){
       need(receipt.postcopy_recovery?.sha256===hash(path.join(txRoot,post.authorization.claim_path)),'KRM_HUNT_POSTCOPY_RECEIPT');
       assertHuntPostcopyDatabase(ctx,receipt.runtime_before);assertHuntPostcopyDatabase(ctx,receipt.runtime_after);assertHuntPostcopyDatabase(ctx,current);
+    }
+    const running=huntRunningClaim(ctx);if(running){
+      need(receipt.running_recovery?.sha256===hash(path.join(txRoot,running.authorization.claim_path)),'KRM_HUNT_RUNNING_RECEIPT');
+      assertHuntRunningGeneration(ctx,receipt.runtime_after);assertHuntRunningGeneration(ctx,current);
     }
     dependenciesUnchanged(receipt.runtime_before,receipt.runtime_after);
     // Web's later governed stage legitimately replaces Dashboard. Native and DB
