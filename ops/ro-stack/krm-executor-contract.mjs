@@ -578,8 +578,10 @@ export function predecessorReferenceBase(root,ref) {
 // Only the two immutable G106 owner logs are raw recovery evidence.
 // JSON sidecars and live service streams retain their existing contracts.
 export function isG106RawRecoveryEvidence(ref) {
-  const logical=ref?.original_path??ref?.path;
+  let logical=ref?.original_path??ref?.path;
   if(typeof logical!=='string')return false;
+  // Older bundles retain these exact logs under legal predecessor aliases.
+  logical=logical.replace(NESTED_EVIDENCE_PREFIX,'');
   const prefix='.local/ro-stack/krm-transactions/'+G106_RECOVERY.transaction+'/'+G106_SERVICE.directory+'/';
   return Object.keys(G106_ROLLBACK_CONTINUATION.ancillaryFiles).some(n=>n.endsWith('.owner.err.log')||n.endsWith('.owner.out.log') ? logical===prefix+n : false);
 }

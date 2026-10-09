@@ -82,6 +82,45 @@ test('opaque history payload uses one fresh read and rejects changed bytes',t=>{
   assert.throws(()=>verifyHistoryReference(context,f.ref),/KRM_EVIDENCE_HASH_CHANGED/);
 });
 
+const g106LogRoot='.local/ro-stack/krm-transactions/G106_WORLD_TREE_UI_20261008/recovery/g106-dashboard-service-2/';
+const g106LogName='caller-job-85700bf647104bf08b3e9c70e9722ab5.owner.';
+const g106Nested='.local/ro-stack/krm-transactions/HUNT_SETTINGS_V3_R2_20261009/bundle/predecessor-evidence/';
+
+test('G106 raw recovery logs retain hash verification through legal nested history aliases',t=>{
+  const f=tinyHistory(t,Buffer.alloc(0));
+  for(const prefix of ['',g106Nested,g106Nested.repeat(2)])for(const stream of ['err','out']){
+    const logical=prefix+g106LogRoot+g106LogName+stream+'.log';
+    f.ref.original_path=logical;f.bundle.predecessor_evidence.aliases[0].path=logical;
+    const context=verifyPredecessorObjects(f.bundle,f.root);
+    assert.equal(executorContract.isG106RawRecoveryEvidence(f.ref),true,logical);
+    for(const base of [f.root,context]){
+      const result=countReads(f.file,()=>verifyHistoryReference(base,f.ref));
+      assert.equal(result.value,null);assert.equal(result.calls,1);
+    }
+    fs.writeFileSync(f.file,'changed');
+    try {assert.throws(()=>verifyHistoryReference(context,f.ref),/KRM_EVIDENCE_HASH_CHANGED/);}
+    finally {fs.writeFileSync(f.file,f.bytes);}
+  }
+});
+
+test('G106 raw recovery classification rejects unknown logs empty JSON and malformed nested paths',t=>{
+  const f=tinyHistory(t,Buffer.alloc(0)),log=g106LogRoot+g106LogName+'err.log';
+  for(const logical of [
+    log.replace('G106_WORLD_TREE_UI_20261008','OTHER'),
+    log.replace('85700bf647104bf08b3e9c70e9722ab5','unknown'),
+    log+'.json',g106Nested+log+'.json',g106Nested+g106LogRoot+'journal.json',
+    g106Nested+g106LogRoot+'unknown.log',g106Nested+log.replace('.owner.err.log','.owner.log'),
+    g106Nested.replace('/bundle/','/other/')+log,
+    g106Nested.replace('HUNT_SETTINGS_V3_R2_20261009','..')+log,
+    g106Nested+'../'+log,g106Nested.replaceAll('/','\\')+log,
+    'untrusted/'+g106Nested+log,log.toUpperCase()
+  ]){
+    const ref={...f.ref,original_path:logical};
+    assert.equal(executorContract.isG106RawRecoveryEvidence(ref),false,logical);
+    assert.throws(()=>verifyHistoryReference(f.root,ref),/JSON/,logical);
+  }
+});
+
 // A real map cache is binary: deflated tiles behind a little-endian header.
 function binaryCache() {
   const encoded=zlib.deflateSync(Buffer.from([0,1,1,0,0xff,0xfe])),b=Buffer.alloc(28+encoded.length);
