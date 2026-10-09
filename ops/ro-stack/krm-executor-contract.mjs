@@ -1678,7 +1678,7 @@ export function claimHuntRunningRecovery(ctx,r,{proofFile,proofSha256,authority,
   j.status==='READY'&&j.revision===8&&sameHash(hash(at(ctx.txRoot,'journal.json')),p.journal_sha256)&&
   sameHash(hash(at(ctx.txRoot,'stages/native.intent.json')),p.intent_sha256),'KRM_HUNT_RUNNING_BINDING');
  check(proof.result==='STOP_RECOVER'&&proof.error==='KRM_HUNT_BOOT_PROCDUMP'&&proof.native?.length===8&&
-  proof.activeConsumers?.length===0&&proof.executorLockPresent===false&&proof.nativeCompletionPresent===false&&
+  proof.activeConsumers?.length===0&&proof.executorLock===false&&proof.nativeCompletionPresent===false&&
   proof.nativeAuthorityPresent===false,'KRM_HUNT_RUNNING_TERMINAL');
  for(const ref of proof.refs)check(sameHash(hash(ref.path),ref.sha256),'KRM_HUNT_RUNNING_EVIDENCE_CHANGED');
  for(const [f,h] of Object.entries(p.retained))check(sameHash(hash(at(ctx.txRoot,f)),h),'KRM_HUNT_RUNNING_RETAINED_CHANGED');

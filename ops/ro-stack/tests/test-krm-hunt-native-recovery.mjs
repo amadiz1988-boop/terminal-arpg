@@ -64,7 +64,7 @@ function runningFixture(t){
  }
  Object.assign(r,{procdump_receipt:{mapPid:G.generations.map.pid,procdumpAttachStatus:'ATTACHED'},procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'},procdump_account:'NT AUTHORITY\\SYSTEM'});
  f.put('tx/authority/native-start-ownership.json',{services:r.processes});
- const proof=f.put('running.json',{result:'STOP_RECOVER',error:'KRM_HUNT_BOOT_PROCDUMP',native:f.ctx.bundle.native.map(x=>({path:x.path,installed:x.sha256})),activeConsumers:[],executorLockPresent:false,nativeCompletionPresent:false,nativeAuthorityPresent:false,refs:[]});
+ const proof=f.put('running.json',{result:'STOP_RECOVER',error:'KRM_HUNT_BOOT_PROCDUMP',native:f.ctx.bundle.native.map(x=>({path:x.path,installed:x.sha256})),activeConsumers:[],executorLock:false,nativeCompletionPresent:false,nativeAuthorityPresent:false,refs:[]});
  const pins={...G,proof_sha256:proof.sha256,journal_sha256:f.pins.journal_sha256,intent_sha256:f.pins.intent_sha256,
   retained:Object.fromEntries(Object.keys(G.retained).map(k=>[k,hash(path.join(f.ctx.txRoot,k))]))};
  f.c.HUNT_RUNNING_RECOVERY=pins;
@@ -427,4 +427,21 @@ for(const fault of ['none','sql','attach','source','gate-authority'])test('actua
  const run=()=>vm.runInNewContext('(async()=>{'+block+'})()', {...common,a});
  if(fault==='none'){await run();assert.deepEqual(calls,['sql','sql','attach']);assert.ok(f.c.huntRunningClaim(f.ctx));await assert.rejects(run());}
  else{await assert.rejects(run());assert.equal(fs.existsSync(path.join(f.ctx.txRoot,G.claim_path)),false);if(fault==='sql'||fault==='source')assert.equal(calls.includes('attach'),false);}
+});
+
+test('actual pinned B8A20 terminal bytes match production predicate and fail closed',
+ {skip:!process.env.G124_HUNT_RUNNING_PROOF},()=>{
+ const file=process.env.G124_HUNT_RUNNING_PROOF;
+ assert.equal(hash(file),G.proof_sha256);
+ const proof=JSON.parse(fs.readFileSync(file,'utf8'));
+ assert.equal(Object.hasOwn(proof,'executorLockPresent'),false);
+ const predicate=claimHuntRunningRecovery.toString().match(/check\(proof\.result[\s\S]*?'KRM_HUNT_RUNNING_TERMINAL'\);/);
+ assert.ok(predicate,'actual production predicate required');
+ const run=proof=>vm.runInNewContext(predicate[0],{proof,check:(ok,c)=>{if(!ok)throw Error(c);}});
+ run(proof);
+ for(const edit of [p=>delete p.executorLock,p=>p.executorLock=true,p=>p.executorLock='false',
+  p=>p.result='PASS',p=>p.error='other',p=>p.native.pop(),p=>p.activeConsumers.push(1),
+  p=>p.nativeCompletionPresent=true,p=>p.nativeAuthorityPresent=true]){
+  const changed=structuredClone(proof);edit(changed);assert.throws(()=>run(changed),/KRM_HUNT_RUNNING_TERMINAL/);
+ }
 });
