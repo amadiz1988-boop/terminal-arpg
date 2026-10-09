@@ -304,7 +304,8 @@ export const HUNT_REPAIR_PATHS=Object.freeze([
  'ops/ro-stack/tests/test-krm-hunt-native-recovery.mjs',
  'ops/ro-stack/tests/test-krm-rollover-binary-history.mjs','ops/ro-stack/tests/test-krm-hunt-repair-continuation.mjs',
  'ops/ro-stack/krm-scoped-native-build.mjs','ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs',
- 'ops/ro-stack/krm-private-asset-gate.mjs','ops/ro-stack/tests/test-krm-retirement-admission.mjs'
+ 'ops/ro-stack/krm-private-asset-gate.mjs','ops/ro-stack/tests/test-krm-retirement-admission.mjs',
+ 'ops/ro-stack/krm-rollover-admission.mjs','ops/ro-stack/tests/test-krm-rollover-admission.mjs'
 ]);
 export const HUNT_REPAIR_ACTIONS=Object.freeze(['precheck','admit','apply','health','acceptance','finalize']);
 export function validateHuntRepairAuthority(d,authority,facts,action){

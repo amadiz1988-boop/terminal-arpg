@@ -234,7 +234,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     } else if((s==='assets'||s==='web') && !r.actual.reused_from) {
       if(!bounded && s==='assets' && b.asset_delta)verifyAdoption(b,base,s,r.actual.adoption,appliedContract);
       const payload=verifyReference(root,r.actual.receipt);remember(r.actual.receipt,payload,true);
-      if(bounded && payload.job_independence){
+      if(currentOnly && payload.job_independence){
         const ownership=verifyReference(root,payload.job_independence);remember(payload.job_independence,ownership,true);
         // dashboard_state is the live mutable Dashboard file; executors check it fresh.
       }

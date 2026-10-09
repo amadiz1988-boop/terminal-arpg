@@ -4,12 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {KRM,krmDigest} from '../krm-release-identity.mjs';
-import {prepareRolloverConfig,inspectRolloverPredecessor,verifyPredecessorRollback,effectivePredecessorInventoryHash} from '../krm-rollover-admission.mjs';
+import {prepareRolloverConfig,inspectRolloverPredecessor,inspectAppliedRolloverHistory,verifyPredecessorRollback,effectivePredecessorInventoryHash} from '../krm-rollover-admission.mjs';
 import {dataHash} from '../krm-release-data.mjs';
 import {writeNew,at,reference,STATE} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {sealPredecessorObjects} from '../krm-release-bundle.mjs';
-import {BUNDLE_V2,verifyPredecessorObjects,verifyHistoryReference,hash} from '../krm-executor-contract.mjs';
+import {BUNDLE_V2,verifyPredecessorObjects,verifyHistoryReference,predecessorEvidence,hash} from '../krm-executor-contract.mjs';
 
 function fixture() {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-admission-')),source=path.join(root,'source');
@@ -125,6 +125,44 @@ test('predecessor admission requires bound COMPLETE history and refuses asset or
     f.put(f.root,row.path,'private asset');
     add(tx+'/closed.json',{});assert.throws(()=>inspectRolloverPredecessor(f.root,manifest),/ALREADY_TERMINAL/);
   }finally{f.close();}
+});
+
+test('current baseline seals direct Web ownership and rejects missing or changed proof',()=>{
+  const f=fixture(),output=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-ownership-seal-')));try {
+    const id='OWNERSHIP',tx='.local/ro-stack/krm-transactions/'+id;
+    const add=(p,v)=>{writeNew(at(f.root,p),v);return reference(f.root,at(f.root,p));};
+    const relative=r=>({...r,path:path.posix.basename(r.path)});
+    const b={owner_task_id:KRM.owner,native:[],files:[],sql:[],
+      preflight:relative(add(tx+'/bundle/preflight.json',{})),
+      manifest:relative(add(tx+'/bundle/manifest.json',{})),
+      baseline:relative(add(tx+'/bundle/baseline.json',{}))};
+    const bundleRef=add(tx+'/bundle/bundle.json',b);
+    const lease={lease_id:'ownership-lease',transaction_id:id,owner_task_id:KRM.owner,bundle_sha256:bundleRef.sha256};
+    const ownership=add(tx+'/payload/web/dashboard-start-ownership.json',{schema_version:'fixture-hash-bound-ownership'});
+    const stages={};
+    for(const stage of ['sql-0','sql-1','sql-2','native','assets','web']) {
+      if(stage.startsWith('sql-'))continue;
+      const actual=stage==='native'?{}:{receipt:add(tx+'/payload/'+stage+'/deploy-receipt.json',{
+        ...lease,result:'COMPLETE',phase:stage,files:[],...(stage==='web'?{job_independence:ownership}:{})})};
+      stages[stage]=add(tx+'/stages/'+stage+'.json',{...lease,stage,result:'COMPLETE',actual});
+    }
+    const journal={stages};
+    const run=()=>inspectAppliedRolloverHistory(f.root,b,journal,lease,bundleRef.sha256,id,
+      {testMode:true,objectFormat:true,evidenceClosure:'CURRENT_BASELINE_V1'});
+    const history=run();
+    assert.deepEqual(history.filter(r=>r.path===ownership.path),[ownership]);
+    const predecessor={transaction_id:id,bundle_sha256:bundleRef.sha256,history,
+      journal:add(tx+'/journal.json',journal),lease:null,pending:null,state:add(STATE,{})};
+    const sealed={schema_version:BUNDLE_V2,...sealPredecessorObjects({productionRoot:fs.realpathSync.native(f.root),output,predecessor,testMode:true})};
+    assert.equal(predecessorEvidence(sealed,output,ownership).value.schema_version,'fixture-hash-bound-ownership');
+    assert.throws(()=>predecessorEvidence(sealed,output,{...ownership,sha256:'0'.repeat(64)}),/KRM_PREDECESSOR_EVIDENCE_NOT_SEALED/);
+    assert.throws(()=>predecessorEvidence(sealed,output,{...ownership,path:tx+'/unlisted.json'}),/KRM_PREDECESSOR_EVIDENCE_NOT_SEALED/);
+    const original=fs.readFileSync(at(f.root,ownership.path));
+    fs.writeFileSync(at(f.root,ownership.path),'{}');
+    assert.throws(run,/KRM_REFERENCE_CHANGED|KRM_EVIDENCE_HASH_CHANGED/);
+    fs.writeFileSync(at(f.root,ownership.path),original);
+    fs.unlinkSync(at(f.root,ownership.path));assert.throws(run,/ENOENT|KRM_EVIDENCE_HASH_CHANGED/);
+  } finally {f.close();assert.equal(path.dirname(output),fs.realpathSync.native(os.tmpdir()));assert.match(path.basename(output),/^krm-ownership-seal-/);fs.rmSync(output,{recursive:true});}
 });
 
 test('v2 objects preserve ordered aliases and repeated history rows, reject tamper and unknown format',async t=>{
