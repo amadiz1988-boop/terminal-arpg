@@ -1,13 +1,13 @@
 # 結構效率方向與防劣化規則 V1
 
 生效：2026-10-10。來源：使用者要求檢討部署緩慢成因，先執行三項收斂，並固化以後方向避免重蹈覆轍。
-狀態：`POLICY_ACTIVE`。R3 與 R5 的自動檢查由 STRUCT_W3 建立 `scripts/check-structure-budget.mjs` 並接入既有 gate 後，才標 `RUNTIME_ENFORCED`。
+狀態：`POLICY_ACTIVE`。R3、R5 為 `RUNTIME_ENFORCED`：`scripts/check-structure-budget.mjs` 由 `npm test` 的 pretest 執行，行數基線為 `docs/project-control/structure-budget-baseline.json`（STRUCT_W3，2026-10-10）。R1、R2、R4、R6 仍由 PC 與 worker 依本文件執行。
 
 ## 成因（2026-10-10 量測）
 
 | 層面 | 量測 | 判定 |
 |---|---|---|
-| 發布工具 | 117,959 筆引用、pre-lease 約 57 至 74 分鐘；歷代基底 2 至 1024 倍增（deployment-scope-stop-rules.md 第 28、54、114 行） | 主因 |
+| 發布工具 | 117,959 筆引用、pre-lease 約 57 至 74 分鐘；歷代基底 2 至 1024 倍增（deployment-scope-stop-rules.md「G108 第一性原理檢討與最小必要驗證」「依據」，decision-log/2026-10-05-deployment-incident-and-immediate-actions.md「這次為何卡住」） | 主因 |
 | 治理文件 | AGENTS.md 2,261 行，9 月以來改動 62 次居全庫之冠；部署規則 23 節日期覆示，含同日新增又取消的條文 | 次因 |
 | Git 衛生 | 主 checkout 1,396 筆未提交（999 筆 public/ro 素材）；139 個 worktree | 次因 |
 | 程式集中 | dashboard.mjs 12,508 行與 dashboard/app.js 10,880 行合佔程式碼兩成；Native persistent_agent.cpp 15,105 行 | 加劇因素 |
