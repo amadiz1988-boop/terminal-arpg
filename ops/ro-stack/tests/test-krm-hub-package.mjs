@@ -490,3 +490,49 @@ test('auction Hub actual Git source seals exact payload and retains rollback pre
   fs.appendFileSync(at(f.root,f.target),'drift');
   assert.throws(()=>prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{bundle:f.previous},f.c));
 });
+
+import {AUCTION_PINS,AUCTION_PROFILE,AUCTION_RUNTIME} from '../krm-auction-build.mjs';
+import {SCOPED_CONFIG} from '../krm-scoped-native-build.mjs';
+import {auctionMediaConfig,AUCTION_MEDIA_ROOT} from '../krm-rollover-admission.mjs';
+import {AUCTION_SQL_PATH,AUCTION_SQL_HASH,krmAuctionSchema,krmAuctionSchemaSpec} from '../krm-release-identity.mjs';
+function be00Contract(c){
+  c.native.accepted_source_sha=AUCTION_PINS.source;
+  c.rollover.native_mode='APPLY';c.rollover.predecessor={...c.rollover.predecessor,release:{native_sha:AUCTION_PINS.parent}};
+  c.native_build={schema_version:1,profile:AUCTION_PROFILE,source_sha:AUCTION_PINS.source,baseline_sha:AUCTION_PINS.parent,parent_sha:AUCTION_PINS.parent,
+    release_ref:c.native.release_ref,config_paths:[...SCOPED_CONFIG],changed_runtime_paths:[...AUCTION_RUNTIME],changed_config_paths:[SCOPED_CONFIG[0]],
+    evidence:{pins:AUCTION_PINS.pins,baseline:AUCTION_PINS.baseline,source_package:AUCTION_PINS.source_package}};
+  return c;
+}
+test('auction be00 SQL binds exact source profile and retains eight-table contract',()=>{
+  const c=be00Contract(structuredClone(KRM));c.sql=Array(6).fill(null).concat({path:AUCTION_SQL_PATH,git_blob_sha256:AUCTION_SQL_HASH,schema_contract:krmAuctionSchemaSpec()});
+  assert.equal(krmAuctionSchema(c).tables.length,8);
+  for(const change of [x=>x.native_build.source_sha='0'.repeat(40),x=>x.native_build.profile='other',x=>x.sql[6].git_blob_sha256='0'.repeat(64),x=>x.sql[6].schema_contract.tables.pop(),x=>x.rollback.automatic_destructive_sql=true]){
+    const bad=structuredClone(c);change(bad);assert.throws(()=>krmAuctionSchema(bad));
+  }
+});
+test('auction be00 media config preserves LF/CRLF and rejects duplicate or unknown preimage',()=>{
+  for(const eol of ['\n','\r\n']){
+    const before=Buffer.from("@{"+eol+"  StackVersion = '0.1.0'"+eol+"  Keep = 'untouched'"+eol+"}"+eol),out=auctionMediaConfig(before);
+    assert.equal(out.toString().replace("  AuctionAssetRootRelative = '"+AUCTION_MEDIA_ROOT+"'"+eol,''),before.toString());
+    assert.throws(()=>auctionMediaConfig(out),/PREIMAGE/);
+  }
+  assert.throws(()=>auctionMediaConfig(Buffer.from('@{}')),/PREIMAGE/);
+});
+test('auction be00 actual config and NPC prepare retain every unrelated row',{skip:!process.env.AUCTION_NATIVE_SOURCE},t=>{
+  const f=auctionHubFixture(t),c=be00Contract(f.c),cfg=c.rollover.config;
+  const before=Buffer.from(fs.readFileSync(at(f.root,cfg.path),'utf8').replace('@{\r\n',"@{\r\n  StackVersion = '0.1.0'\r\n"));
+  const after=auctionMediaConfig(before);put(f.root,cfg.path,before);put(f.sourceRoot,cfg.path,after);
+  f.previous.config[0]={...f.previous.config[0],sha256:krmDigest(before),preimage_sha256:krmDigest(before)};
+  f.previous.config_identity_sha256=krmDigest(JSON.stringify(f.previous.config));
+  Object.assign(cfg,{preimage_sha256:krmDigest(before),source_sha256:krmDigest(after),sha256:krmDigest(after),changed_keys:['AuctionAssetRootRelative']});
+  c.rollover.auction_script_update.native_sha=AUCTION_PINS.source;
+  const result=prepareRolloverConfig(f.root,f.sourceRoot,f.manifest,{bundle:f.previous},c);
+  assert.ok(result.bytes.equals(after));assert.equal(result.rows.length,10);assert.equal(result.payloads.length,9);
+  assert.ok(result.payloads.find(r=>r.source==='config/'+f.target).bytes.equals(auctionScript));
+  assert.equal(verifyAuctionHubUpdate(result.rows,f.previous,c),true);
+  assert.equal(verifyKrmHubConfigMode({config_mode:'APPLY',config:result.rows},f.previous,c),true);
+  for(let i=0;i<10;i++){const rows=structuredClone(result.rows);rows[i].sha256='0'.repeat(64);assert.throws(()=>verifyAuctionHubUpdate(rows,f.previous,c));}
+  assert.ok(fs.readFileSync(at(f.root,cfg.path)).equals(before));
+  assert.ok(fs.readFileSync(at(f.root,f.target)).equals(f.before));
+  const wrong=structuredClone(c);wrong.rollover.config.changed_keys.push('allowlist');assert.throws(()=>verifyAuctionHubUpdate(result.rows,f.previous,wrong));
+});

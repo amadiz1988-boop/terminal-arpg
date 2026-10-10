@@ -1,3 +1,4 @@
+import {AUCTION_PINS,AUCTION_PROFILE,auctionProfile} from './krm-auction-build.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -858,6 +859,20 @@ export const AUCTION_HUB_UPDATE=Object.freeze({
   preimage_sha256:'bb382f3bdf34aaf64ebf86973100a3e575945d21ea0dbe0013c2d75f7787d68f',
   sha256:'8ccf7f5e4dc2d915ec59ff660880ce69b8d5f8d479b6b130835ed254ea56afc7'
 });
+export const AUCTION_MEDIA_ROOT='.local/ro-stack/private-assets/auction/67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1';
+export function auctionMediaConfig(input) {
+  const text=input.toString('utf8'),matches=[...text.matchAll(/^  StackVersion = '0\.1\.0'(\r?\n)/gm)];
+  check(matches.length===1&&!/AuctionAssetRootRelative/.test(text),'KRM_AUCTION_MEDIA_CONFIG_PREIMAGE');
+  const m=matches[0],at=m.index+m[0].length;
+  return Buffer.from(text.slice(0,at)+"  AuctionAssetRootRelative = '"+AUCTION_MEDIA_ROOT+"'"+m[1]+text.slice(at));
+}
+function auctionHubProfile(c) {
+  if(c.native?.accepted_source_sha===AUCTION_PINS.source){
+    check(c.native_build?.profile===AUCTION_PROFILE,'KRM_AUCTION_HUB_CONTRACT');auctionProfile(c);
+    return {...AUCTION_HUB_UPDATE,native_sha:AUCTION_PINS.source};
+  }
+  return AUCTION_HUB_UPDATE;
+}
 export function isHuntSafetyHubUpdate(KRM) {
   return !!KRM.rollover?.hub_package &&
     equal(KRM.rollover?.config?.changed_keys,[HUNT_SAFETY_FLAG_KEY]);
@@ -907,21 +922,21 @@ function prepareHuntSafetyHubUpdate(root,manifest,baseline,KRM,input) {
 // One existing NPC script changes; all other runtime config is retained.
 export function verifyAuctionHubUpdate(rows,previous,KRM) {
   const u=KRM.rollover?.auction_script_update;if(!u)return true;
-  const p=AUCTION_HUB_UPDATE,c=KRM.rollover.config,hub=KRM.rollover.hub_package,
+  const p=auctionHubProfile(KRM),media=p.native_sha===AUCTION_PINS.source,c=KRM.rollover.config,hub=KRM.rollover.hub_package,
     target='.local/ro-stack/rathena/'+p.script_path,old=previous?.config;
   check(equal(Object.keys(u).sort(),[...Object.keys(p),'native_root'].sort())&&
     Object.entries(p).every(([k,v])=>u[k]===v)&&path.isAbsolute(u.native_root||'')&&
-    KRM.native?.accepted_source_sha===p.native_sha&&c.mode==='APPLY'&&equal(c.changed_keys,[])&&
+    KRM.native?.accepted_source_sha===p.native_sha&&c.mode==='APPLY'&&equal(c.changed_keys,media?['AuctionAssetRootRelative']:[])&&
     c.path==='ops/ro-stack/stack.config.psd1'&&c.launcher_path==='ops/ro-stack/ro-stack.ps1'&&
-    sameHash(c.sha256,c.preimage_sha256),'KRM_AUCTION_HUB_CONTRACT');
+    (media?/^[a-f0-9]{64}$/i.test(c.sha256):sameHash(c.sha256,c.preimage_sha256)),'KRM_AUCTION_HUB_CONTRACT');
   check(old?.length===10&&rows?.length===10&&
     sameHash(previous.config_identity_sha256,krmDigest(JSON.stringify(old)))&&
     equal(old.map(r=>r.path),[c.path,c.launcher_path,...HUB_TARGETS])&&
     equal(hub?.targets?.map(r=>r.path),HUB_TARGETS)&&
-    sameHash(old[0].sha256,c.sha256)&&sameHash(old[1].sha256,c.launcher_sha256)&&
+    sameHash(old[0].sha256,c.preimage_sha256)&&sameHash(old[1].sha256,c.launcher_sha256)&&
     rows.every((r,i)=>r.path===old[i].path&&r.source===old[i].source&&
       sameHash(r.preimage_sha256,old[i].sha256)&&
-      sameHash(r.sha256,r.path===target?p.sha256:old[i].sha256))&&
+      sameHash(r.sha256,r.path===target?p.sha256:media&&i===0?c.sha256:old[i].sha256))&&
     sameHash(old.find(r=>r.path===target).sha256,p.preimage_sha256)&&
     rows.slice(2).every((r,i)=>sameHash(r.sha256,hub.targets[i].sha256)&&
       sameHash(r.preimage_sha256,hub.targets[i].preimage_sha256)),
@@ -929,10 +944,12 @@ export function verifyAuctionHubUpdate(rows,previous,KRM) {
   return true;
 }
 function prepareAuctionHubUpdate(root,manifest,baseline,KRM,input) {
-  const u=KRM.rollover.auction_script_update,p=AUCTION_HUB_UPDATE,c=KRM.rollover.config,
+  const u=KRM.rollover.auction_script_update,p=auctionHubProfile(KRM),media=p.native_sha===AUCTION_PINS.source,c=KRM.rollover.config,
     target='.local/ro-stack/rathena/'+p.script_path,b=baseline?.bundle;
   check(Array.isArray(b?.config),'KRM_AUCTION_HUB_BASELINE');
-  const rows=b.config.map(r=>({...r,sha256:r.path===target?p.sha256:r.sha256,preimage_sha256:r.sha256}));
+  const output=media?auctionMediaConfig(input):input;
+  check(sameHash(krmDigest(output),c.sha256),'KRM_AUCTION_MEDIA_CONFIG_BYTES');
+  const rows=b.config.map((r,i)=>({...r,sha256:r.path===target?p.sha256:media&&i===0?c.sha256:r.sha256,preimage_sha256:r.sha256}));
   verifyAuctionHubUpdate(rows,b,KRM);assertFiles(root,b.config);
   const launcher=manifest.files.find(r=>r.path===c.launcher_path);
   check(launcher?.source_class==='GIT_SOURCE'&&sameHash(launcher.sha256,c.launcher_sha256)&&
@@ -943,12 +960,12 @@ function prepareAuctionHubUpdate(root,manifest,baseline,KRM,input) {
   const script=git('show',p.native_sha+':'+p.script_path);
   check(sameHash(krmDigest(script),p.sha256),'KRM_AUCTION_HUB_SOURCE');
   const payloads=rows.filter((_,i)=>i!==1).map(r=>{
-    const bytes=r.path===target?script:fs.readFileSync(at(root,r.path));
+    const bytes=r.path===target?script:media&&r.path===c.path?output:fs.readFileSync(at(root,r.path));
     check(sameHash(krmDigest(bytes),r.sha256),'KRM_AUCTION_HUB_PAYLOAD');
     return {source:r.source,bytes,size:bytes.length};
   });
-  return {bytes:input,payloads,rows,mode:'APPLY',evidence:{pass:true,mode:'APPLY',
-    changed_keys:[],changed_paths:[target],native_sha:p.native_sha,
+  return {bytes:output,payloads,rows,mode:'APPLY',evidence:{pass:true,mode:'APPLY',
+    changed_keys:media?['AuctionAssetRootRelative']:[],changed_paths:media?[c.path,target]:[target],native_sha:p.native_sha,
     source_config_sha256:c.source_sha256,preimage_sha256:c.preimage_sha256,sha256:c.sha256,
     unchanged_bytes_preserved:true}};
 }

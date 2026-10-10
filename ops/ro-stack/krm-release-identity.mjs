@@ -1,3 +1,4 @@
+import {AUCTION_PINS,AUCTION_PROFILE,auctionProfile} from './krm-auction-build.mjs';
 import fs from 'node:fs';
 import {scopedProfile,SCOPED_CONFIG} from './krm-scoped-native-build.mjs';
 import {webColumn,webColumnRetention,WEB_COLUMN_PATH} from './krm-web-column.mjs';
@@ -42,7 +43,7 @@ export function krmAuctionSchema(c){
  if(c.sql?.length!==7)return null;
  const r=c.sql[6];
  if(r.path!==AUCTION_SQL_PATH||r.git_blob_sha256?.toLowerCase()!==AUCTION_SQL_HASH||
-  c.native?.accepted_source_sha!==AUCTION_NATIVE_SHA||r.source_authority!==undefined||r.source_sha!==undefined||
+  !(c.native?.accepted_source_sha===AUCTION_NATIVE_SHA || c.native?.accepted_source_sha===AUCTION_PINS.source&&c.native_build?.profile===AUCTION_PROFILE&&auctionProfile(c))||r.source_authority!==undefined||r.source_sha!==undefined||
   canonical(r.schema_contract)!==canonical(krmAuctionSchemaSpec())||
   c.rollback?.sql!=='RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'||c.rollback.automatic_destructive_sql!==false)
   throw Error('KRM_AUCTION_SQL_CONTRACT_INVALID');
