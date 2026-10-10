@@ -8,7 +8,7 @@ import {fixture} from './krm-release-data-fixture.mjs';
 import {webFixture} from './krm-web-only-fixture.mjs';
 import {G95} from '../krm-web-only-admission.mjs';
 import {KRM} from '../krm-release-identity.mjs';
-import {G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_ROLLBACK_CONTINUATION} from '../krm-v2-authority.mjs';
+import {G114_F34_RECOVERY,G114_F34_ACTIONS,validateG114F34RecoveryAuthority,G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_ROLLBACK_CONTINUATION} from '../krm-v2-authority.mjs';
 import {loadRelease} from '../krm-v2-authority.mjs';
 import vm from 'node:vm';
 import {manifestDigest} from '../web-complete-manifest.mjs';
@@ -17,7 +17,7 @@ import {closeG95FailedTransaction} from '../krm-g95-failed-closure.mjs';
 import {executeG95,g95PayloadGate,g106RollbackEvidence} from '../krm-web-only-executor.mjs';
 import {windowsPowerShellEnv} from '../legacy-production-baseline.mjs';
 import {lockExecutor} from '../krm-release-executor.mjs';
-import {precheckPostapplyClosure,closePostapply,verifyPostapplyTerminal,readMetadata,diffPostapplyProof,postapplyProofSemanticEqual} from '../krm-g95-postapply-closure.mjs';
+import {postapplyPins,precheckPostapplyClosure,closePostapply,verifyPostapplyTerminal,readMetadata,diffPostapplyProof,postapplyProofSemanticEqual} from '../krm-g95-postapply-closure.mjs';
 import {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket} from '../krm-g95-failed-closure.mjs';
 import {STATE,at,hash,read,reference,verifyReference,assertCompositeState} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
@@ -160,24 +160,25 @@ async function withFence14(t,profile){
   return f;
 }
 async function setup(t,real=false,prior=false,recovery=false,beforeRollback){
+  const f34=recovery==='f34',productFence=f34?33:26;
   const f=await fixture(t,prior?withFence14:(t,p)=>webBase(t,p,recovery));
   if(recovery){
-    f.b.failed_closure=null;f.b.current_fence=26;f.b.product.fence=26;
+    f.b.failed_closure=null;f.b.current_fence=productFence;f.b.product.fence=productFence;
     const prefix='.local/ro-stack/krm-transactions/ISOLATED_G105/',bundleDir=at(f.root,prefix+'bundle');
     const old={...f.b.asset_identity,files:f.m.files.map(r=>({...r,sha256:r.production_preimage_sha256,size:fs.statSync(at(f.root,r.path)).size}))};
     f.write(bundleDir,'manifest.json',old);
     const bundle=f.write(bundleDir,'bundle.json',{owner_task_id:KRM.owner,release:f.b.release,files:f.b.baseline,native:f.b.native,sql:f.b.sql,config:f.b.config,manifest:reference(bundleDir,at(bundleDir,'manifest.json'))});
-    const binding={transaction_id:'ISOLATED_G105',lease_id:'isolated-product-lease',fencing_generation:26,bundle_sha256:hash(bundle)};
+    const binding={transaction_id:'ISOLATED_G105',lease_id:'isolated-product-lease',fencing_generation:productFence,bundle_sha256:hash(bundle)};
     const product=f.write(f.root,prefix+'final-receipt.json',{...binding,result:'PROMOTED',release:f.b.release,bundle:reference(f.root,bundle)}),finalRef=reference(f.root,product);
     f.write(f.root,prefix+'journal.json',{...binding,status:'FINALIZED',revision:13,owner_task_id:KRM.owner,lease:{...binding,status:'ACTIVE',owner_task_id:KRM.owner},final_receipt:finalRef});
     f.write(f.root,prefix+'closed.json',{...binding,receipt:finalRef});f.write(f.root,prefix+'lease-released.json',{...binding,terminal_receipt:finalRef});
     f.b.product.transaction_id='ISOLATED_G105';f.b.product.web_sha=f.b.release.web_sha;
-    f.b.product.final_receipt=reference(f.root,product);f.b.transaction={transaction_id:'ISOLATED_G105',status:'FINALIZED',revision:13,fence:26,receipt_sha256:hash(product)};
-    Object.assign(f.b.state,{current_deploy_id:'ISOLATED_G105',current_web_git_sha:f.b.release.web_sha,fencing_generation:26,
+    f.b.product.final_receipt=reference(f.root,product);f.b.transaction={transaction_id:'ISOLATED_G105',status:'FINALIZED',revision:13,fence:productFence,receipt_sha256:hash(product)};
+    Object.assign(f.b.state,{current_deploy_id:'ISOLATED_G105',current_web_git_sha:f.b.release.web_sha,fencing_generation:productFence,
       current_native_git_sha:f.b.release.native_sha,current_asset_git_sha:f.b.release.asset_sha,
       last_deploy_receipt:f.b.product.final_receipt.path,last_deploy_receipt_sha256:hash(product)});
     delete f.b.state.last_failed_transaction_closure;f.write(f.root,STATE,f.b.state);f.b.state_sha256=hash(at(f.root,STATE));
-    f.configure(G106_RECOVERY.transaction,f.profile.sha);bindFixtureCutover(f);
+    f.configure(f34?G114_F34_RECOVERY.transaction:G106_RECOVERY.transaction,f.profile.sha);bindFixtureCutover(f);
   }
   if(real){
     for(const r of f.m.files.filter(r=>f.profile.paths.includes(r.path))){const content=r.path.endsWith('.html')?'<!doctype html><p>isolated</p>':r.path.endsWith('.css')?'body {color:blue}':'export const isolated = 1;';
@@ -205,8 +206,9 @@ async function setup(t,real=false,prior=false,recovery=false,beforeRollback){
   const failure=f.write(f.stage,'browser-fail.json',{pass:false,consoleErrors:[{status:401}]});pins.failure={path:failure,sha256:hash(failure)};
   if(recovery){
     f.write(f.stage,'browser-fail.json',{pass:false,result:'BLOCKED',consoleErrors:[],control:'Basic learning disabled'});
-    Object.assign(pins,{schema_version:'g106-web-recovery-v1',digest:f.m.release_data.digest,fingerprint:f.m.release_data.executor.sha256,
-      product:f.b.product.transaction_id,productFence:26,productReceipt:f.b.product.final_receipt.sha256,failureHashes:[hash(failure)]});
+    Object.assign(pins,{schema_version:f34?'g114-f34-recovery-v1':'g106-web-recovery-v1',digest:f.m.release_data.digest,fingerprint:f.m.release_data.executor.sha256,
+      product:f.b.product.transaction_id,productFence,productReceipt:f.b.product.final_receipt.sha256,failureHashes:[hash(failure)]});
+    if(f34)pins.rollbackPath=intent.run_root+'/rollback-receipt.json';
     f.args.recoveryPins=pins;
     f.adapter.sources=()=>{throw Error('MUTABLE_SOURCE_HEAD_ADVANCED');};
   }
@@ -219,6 +221,7 @@ async function setup(t,real=false,prior=false,recovery=false,beforeRollback){
   const proof=await precheckPostapplyClosure(args);args.proofFile=f.write(f.stage,'post-proof.json',proof);args.proofSha256=hash(args.proofFile);
   return {...f,tx,pins,closeArgs:args,close:()=>closePostapply(args,{lock:lockExecutor})};
 }
+export const f34Fixture=(t,beforeRollback)=>setup(t,false,false,'f34',beforeRollback);
 export const recoveryFixture=(t,beforeRollback)=>setup(t,false,false,true,beforeRollback);
 export function bindFixtureCutover(f){
   const d=f.m.release_data,{digest,...body}=d;
@@ -410,3 +413,37 @@ test('G106 raw recovery exception keeps required JSON strict',async t=>{
  const ref=reference(f.root,at(f.dir,'admission.json'));assert.throws(()=>verifyReference(f.root,ref),SyntaxError);
  const unknown=at(f.dir,'caller-job-foreign.owner.out.log');fs.writeFileSync(unknown,'not JSON');assert.throws(()=>verifyReference(f.root,reference(f.root,unknown)),SyntaxError);
 });
+
+// Exact f34 dispatch plus isolated real rollback/closure engine, no Production mutation.
+test('f34 exact authority allows only pinned recovery actions and published verifier',()=>{
+  const p=G114_F34_RECOVERY,verifier={sha:'a'.repeat(40),fingerprint:'B'.repeat(64)},diff='C'.repeat(64);
+  const x={schema_version:p.schema_version,status:'ACTIVE',allowed_actions:G114_F34_ACTIONS,original:p,verifier,diff_sha256:diff,failure_evidence:p.failureHashes.map(sha256=>({path:path.resolve('isolated-failure.txt'),sha256}))};
+  const authority={tooling_sha:verifier.sha,executor_fingerprint:verifier.fingerprint,release_admissions:{[p.transaction]:{recovery_continuation:x}}};
+  const facts={head:verifier.sha,remote_tooling_sha:verifier.sha,clean:true,repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',fingerprint:verifier.fingerprint,g114_f34_diff_sha256:diff};
+  const d={kind:'WEB_ONLY',release_id:p.transaction,owner_task_id:p.owner,digest:p.digest,sources:{web:{sha:p.ui}},cutover:{executor_exact_sha:p.tooling},executor:{sha256:p.fingerprint}};
+  assert.equal(postapplyPins(p.transaction),p);assert.equal(p.fence,34);assert.equal(p.productFence,33);assert.equal(Object.hasOwn(p,'rollbackReceipt'),false);
+  for(const action of G114_F34_ACTIONS)assert.equal(validateG114F34RecoveryAuthority(d,authority,facts,action),x);
+  for(const action of ['apply','finalize','resume-rollback','recover-dashboard'])assert.throws(()=>validateG114F34RecoveryAuthority(d,authority,facts,action),/G114_F34_ACTION/);
+  for(const key of ['head','remote_tooling_sha','fingerprint','g114_f34_diff_sha256'])assert.throws(()=>validateG114F34RecoveryAuthority(d,authority,{...facts,[key]:'wrong'},'rollback'),/G114_F34_VERIFIER/);
+  assert.throws(()=>validateG114F34RecoveryAuthority({...d,owner_task_id:'wrong'},authority,facts,'rollback'),/G114_F34_PRODUCER/);
+  const bad=structuredClone(authority);bad.release_admissions[p.transaction].recovery_continuation.original.rollbackPath+='other';
+  assert.throws(()=>validateG114F34RecoveryAuthority(d,bad,facts,'close-failed'),/G114_F34_PRODUCER/);
+});
+for(const point of ['intent','receipt','terminal','journal','state','pending','release-intent','lease','lease-released'])test('f34 durable resume '+point,async t=>{
+  const f=await f34Fixture(t);assert.equal(f.pins.fence,34);assert.equal(read(at(f.tx,'journal.json')).status,'ROLLBACK_RESTORED');
+  f.closeArgs.afterDurable=n=>{if(n===point)throw Error('CUT')};await assert.rejects(f.close(),/CUT/);delete f.closeArgs.afterDurable;
+  await f.close();const before=fs.readFileSync(at(f.tx,'failed-closure/terminal.json'));await f.close();assert.deepEqual(fs.readFileSync(at(f.tx,'failed-closure/terminal.json')),before);
+  assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);assert.equal(read(at(f.root,STATE)).fencing_generation,34);
+  const options={testMode:true,postPins:f.pins,pins:f.adapter.closurePins},j=read(at(f.tx,'journal.json'));
+  const r=verifyFailedClosureTerminal(f.root,f.tx,j,options);assert.equal(r.consumed_fence_count,1);assert.equal(r.schema_version,'krm-g114-f34-postapply-closure-v1');
+  const packet=failedClosurePacket(f.root,f.pins.transaction,options);assert.equal(verifyFailedClosurePacket(packet,r=>read(at(f.root,r.path)),options).consumed_fence_count,1);
+});
+for(const [name,mutate]of [
+ ['not rolled back',f=>{const j=read(at(f.tx,'journal.json'));j.status='APPLIED';f.write(f.tx,'journal.json',j)}],
+ ['owner',f=>f.closeArgs.owner='foreign'],['lease',f=>f.pins.leaseId='foreign'],['fence',f=>f.pins.fence++],
+ ['admission',f=>f.pins.admission='F'.repeat(64)],['rollback path',f=>f.pins.rollbackPath+='foreign'],
+ ['preimage',f=>fs.appendFileSync(at(f.root,f.m.files[0].path),'tamper')],
+ ['metadata',f=>f.closeArgs.adapter.metadata=()=>({sddl:'changed'})],
+ ['receipt',f=>fs.appendFileSync(at(f.root,f.pins.rollbackPath),' ')],
+ ['Native drift',f=>fs.appendFileSync(f.runtime.processes.map.executable_path,'tamper')],
+])test('f34 rejects '+name,async t=>{const f=await f34Fixture(t);mutate(f);await assert.rejects(f.close());assert.ok(fs.existsSync(at(f.root,KRM_LEASE)));});

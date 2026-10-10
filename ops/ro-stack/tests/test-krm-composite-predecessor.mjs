@@ -6,7 +6,7 @@ import os from 'node:os';
 import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
 import {inspectAppliedRolloverHistory,precheckCompositePredecessor} from '../krm-rollover-admission.mjs';
 import {sealReleaseData,dataHash} from '../krm-release-data.mjs';
-import {recoveryFixture} from './test-krm-g95-postapply-closure.mjs';
+import {recoveryFixture,f34Fixture} from './test-krm-g95-postapply-closure.mjs';
 import {fixture as huntRecoveryFixture} from './test-krm-hunt-postapply-closure.mjs';
 import {BUNDLE_V2} from '../krm-executor-contract.mjs';
 import {bindFixtureCutover} from './test-krm-g95-postapply-closure.mjs';
@@ -610,4 +610,16 @@ test('G114 direct finalized WEB_ONLY f29 authenticates full baseline and downstr
     const p=at(f.root,row.path),raw=fs.readFileSync(p);try{fs.writeFileSync(p,'drift');assert.throws(()=>call());}finally{fs.writeFileSync(p,raw);}});
   for(const p of [KRM_LEASE,KRM_PENDING])await t.test('reject active '+p,()=>{
     try{writeNew(at(f.root,p),{status:'ACTIVE'});assert.throws(()=>call(),/KRM_TERMINAL_SHARED_LEASE_PRESENT/);}finally{fs.unlinkSync(at(f.root,p));}});
+});
+
+test('f34 failed control retains f33 product and admits the next WEB_ONLY only after closure',async t=>{
+  const f=await f34Fixture(t);await f.close();f.oldOpts={transactionId:f.pins.product};f.oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+f.pins.product);
+  const j=read(at(f.tx,'journal.json')),d=directRelease(f);d.sources.web.sha=f.profile.sha;
+  d.predecessor.transaction={transaction_id:j.transaction_id,status:j.status,fence:34,revision:4,receipt_sha256:j.terminal_receipt.sha256};
+  const call=x=>precheckCompositePredecessor(f.root,[],{details:true,releaseData:sealReleaseData(x),closureOptions:{testMode:true,postPins:f.pins,pins:f.adapter.closurePins}});
+  const valid=call(d);assert.equal(valid.pass,true);assert.equal(valid.product_fence,33);assert.equal(valid.current_fence,34);assert.equal(valid.next_fence,35);
+  assert.equal(valid.failed_closure.transaction_id,f.pins.transaction);assert.equal(valid.authority.chain.last.transaction_id,f.pins.product);
+  for(const edit of [x=>x.predecessor.transaction.status='APPLIED',x=>x.predecessor.transaction.receipt_sha256='F'.repeat(64),x=>x.predecessor.transaction.fence=33]){
+    const bad=structuredClone(d);edit(bad);assert.throws(()=>call(bad),/KRM_|V2_/);
+  }
 });

@@ -25,7 +25,7 @@ import {REBOOT_ACTIONS,rebootEvidence,rebootProductEvidence,assertRebootReceipt,
 
 const here=path.dirname(fileURLToPath(import.meta.url)),toolingRoot=path.resolve(here,'../..');
 const toolingRef='refs/heads/codex/g8l95-web-only-governance-v1';
-import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF,G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_ROLLBACK_CONTINUATION,G114_RECOVERY,G114_SERVICE} from './krm-v2-authority.mjs';
+import {validateCutover,canonicalLiveAuthority,validateContinuationAuthority,releaseReceiptIdentity,TOOLING_REF,G106_RECOVERY,G106_SERVICE,G106_SERVICE_RECONCILIATION,G106_ROLLBACK_CONTINUATION,G114_RECOVERY,G114_SERVICE,G114_F34_RECOVERY} from './krm-v2-authority.mjs';
 import {adoptionBridgeTooling,adoptionReceiptIdentity} from './krm-g95-tooling-adoption.mjs';
 import {verifyFrozenTerminalIntent,TERMINAL_RESUME_CLAIM,G95_TERMINAL_RESUME_SCHEMA} from './krm-g95-terminal-resume.mjs';
 import {terminalPrefixIndex,profileValidation,verifyTerminalResume} from './krm-accelerator-evidence.mjs';
@@ -556,7 +556,7 @@ export function g95PayloadGate(args){
   check(j.status===(isRollback?'APPLIED':'READY')&&equal(i.manifest,p.manifest)&&
     attempt.executor_pid===lock.pid&&attempt.executor_token===lock.token&&attempt.transaction_id===c.transactionId,'G95_EXECUTOR_DISPATCH_REQUIRED');
   process.kill(lock.pid,0);candidate(m);
-  if((c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
+  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
   else check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
   const inputs=continuing?interruptedRollbackInputs(c,p,a,m):null;
   if(continuing)check(equal(attempt.evidence,inputs.refs),'G106_ROLLBACK_CONTINUATION_BINDING');
@@ -570,7 +570,7 @@ export function g95PayloadGate(args){
 export function verifyG106RecoveryPayload(c,p,a,m){
   check(!c.recoveryPins||c.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
   const pin=recoveryPins(c);
-  check(['rollback','recover-dashboard','reconcile-dashboard','resume-rollback'].includes(c.action??c.phase)&&(c.testMode||(c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)), 'G106_RECOVERY_ACTION');
+  check(['rollback','recover-dashboard','reconcile-dashboard','resume-rollback'].includes(c.action??c.phase)&&(c.testMode||(c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)), 'G106_RECOVERY_ACTION');
   check(c.transactionId===pin.transaction&&c.owner===pin.owner&&p.lease.lease_id===pin.leaseId&&p.lease.fencing_generation===pin.fence&&
     sameHash(hash(at(c.txRoot,'admission.json')),pin.admission)&&sameHash(hash(at(c.txRoot,'manifest.json')),pin.manifest)&&
     sameHash(hash(at(c.root,STATE)),pin.state)&&a.source.source.sha===pin.ui&&a.source.tooling.sha===pin.tooling,
@@ -584,7 +584,7 @@ export function verifyG106RecoveryPayload(c,p,a,m){
 }
 
 const g114=c=>c.transactionId===G114_RECOVERY.transaction||(c.testMode&&c.servicePins?.profile==='G114_F30_V1');
-const recoveryPins=c=>c.testMode&&c.recoveryPins?c.recoveryPins:g114(c)?G114_RECOVERY:G106_RECOVERY;
+const recoveryPins=c=>c.testMode&&c.recoveryPins?c.recoveryPins:c.transactionId===G114_F34_RECOVERY.transaction?G114_F34_RECOVERY:g114(c)?G114_RECOVERY:G106_RECOVERY;
 const servicePins=c=>c.testMode&&c.servicePins?c.servicePins:g114(c)?G114_SERVICE:G106_SERVICE;
 function servicePredecessor(c,p){
   const pin=servicePins(c).previous;if(!pin)return [];
@@ -886,7 +886,7 @@ async function apply(c){
 }
 async function rollback(c){
   const {p,a,m}=persisted(c);owned(c,p,a);await unchanged(c,a);
-  if((c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
+  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
   const j=read(at(c.txRoot,'journal.json'));check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status),'G95_ROLLBACK_APPLIED_REQUIRED');
   const intent=read(at(c.txRoot,'web.intent.json')),file=at(c.root,intent.run_root+'/rollback-receipt.json');
   const continuing=c.action==='resume-rollback',attemptFile=continuing?rollbackRecord(c,'attempt.json'):at(c.txRoot,'rollback.attempt.json');

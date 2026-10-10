@@ -14,10 +14,11 @@
       ],
       "covers": [
         "Current finalized native product with authenticated retained historical failed closure",
+        "Exact G114 f34 rollback closure and next WEB_ONLY predecessor, isolated cutpoint and rejection coverage",
         "Active failure successor, forged marker, sealed lineage and same/newer fence rejection"
       ],
       "command": "precheckCompositePredecessor(root, [], { details: true, releaseData }) from the registered current source path; read-only actual entry",
-      "test": "node --test --test-name-pattern=\"historical failed closure|HUNT direct failed control|HUNT direct consecutive failed\" ops/ro-stack/tests/test-krm-composite-predecessor.mjs",
+      "test": "node --test --test-name-pattern=\"f34|historical failed closure|HUNT direct failed control|HUNT direct consecutive failed\" ops/ro-stack/tests/test-krm-composite-predecessor.mjs",
       "limits": "Read-only Production precheck and isolated fixture only. Source publication and deployment require exact separate adoption. Historical lower fence requires finalized owner/receipt/bundle/baseline proof; legacy 89-92 entry remains historical.",
       "gapIds": [
         "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER"
@@ -262,6 +263,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G114-F34-POSTAPPLY-CLOSURE",
+      "status": "CLOSED",
+      "owner": "G124",
+      "capability": "Exact f34 source-only rollback and failed closure with unchanged producer and runtime-verified receipt",
+      "requiredTool": "Reuse canonical postapply closure and composite predecessor",
+      "closedBy": ["krm-composite-predecessor-current-v2"],
+      "note": "Source and isolated tests only; publication and live rollback/closure require separate PC adoption."
+    },
     {
       "id": "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER",
       "status": "CLOSED",

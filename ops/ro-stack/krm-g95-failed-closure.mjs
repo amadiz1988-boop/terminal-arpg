@@ -16,7 +16,7 @@ import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import {POST_SCHEMA,POST_PINS,postapplyPins,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
 import {HUNT_ABORT_CLOSURE,verifyHuntAbortTerminal,verifyHuntAbortData,huntAbortPacketPaths} from './krm-hunt-abort-closure.mjs';
-import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY} from './krm-v2-authority.mjs';
+import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_F34_RECOVERY} from './krm-v2-authority.mjs';
 
 export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
 export const G95_CLOSURE_REF='refs/heads/codex/g8l95-failed-closure-health-v1';
@@ -253,7 +253,7 @@ export function verifyFailedClosureTerminal(root,tx,j,options={}){
   }
   if(j.schema_version==='krm-release-data-v2'){
     const r=verifyPostapplyTerminal(root,tx,j,options.testMode?{testMode:true,pins:postapplyPins(j.transaction_id,options)}:{});
-    if(['krm-g106-postapply-closure-v1','krm-g114-postapply-closure-v1'].includes(r.schema_version))return {...r,consumed_fence_count:1};
+    if(['krm-g106-postapply-closure-v1','krm-g114-postapply-closure-v1','krm-g114-f34-postapply-closure-v1'].includes(r.schema_version))return {...r,consumed_fence_count:1};
     const prev=transactionPath(root,r.proof.predecessor.transaction_id),pj=read(at(prev,'journal.json'));
     const pr=verifyFailedClosureTerminal(root,prev,pj,options);
     check(equal(pj.failed_closure,r.proof.predecessor.receipt)&&equal(pj.terminal_receipt,r.proof.predecessor.terminal_receipt),'POST_PREDECESSOR_CHANGED');
@@ -275,7 +275,7 @@ export function failedClosurePacket(root,id,options={}){
     const rows=['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
       'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>reference(root,at(tx,p)));
     for(const ref of [r.proof.apply_receipt,r.proof.rollback_receipt,r.proof.metadata,...r.proof.history,...(r.proof.recovery_history??[])])rows.push(ref);
-    if(['krm-g106-postapply-closure-v1','krm-g114-postapply-closure-v1'].includes(r.schema_version))return [...rows,r.proof.product_receipt];
+    if(['krm-g106-postapply-closure-v1','krm-g114-postapply-closure-v1','krm-g114-f34-postapply-closure-v1'].includes(r.schema_version))return [...rows,r.proof.product_receipt];
     return [...rows,...failedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
   }
   if(j.schema_version!=='krm-web-only-g95-v1')return s16FailedClosurePacket(root,id,options);
@@ -315,7 +315,7 @@ export function verifyFailedClosurePacket(packet,load,options={}){
     check(equal(pj.failed_closure,r.proof.predecessor.receipt)&&equal(pj.terminal_receipt,r.proof.predecessor.terminal_receipt),'POST_PREDECESSOR_CHANGED');
     return {...chain(r,pr,get(huntPrefix+'failed-closure/intent.json').value.originals.state.value),consumed_fence_count:(pr.consumed_fence_count??1)+1};
   }
-  for(const recoveryId of [G114_RECOVERY.transaction,G106_RECOVERY.transaction]){
+  for(const recoveryId of [G114_F34_RECOVERY.transaction,G114_RECOVERY.transaction,G106_RECOVERY.transaction]){
   const recoveryPins=postapplyPins(recoveryId,options);
   const recoveryPrefix='.local/ro-stack/krm-transactions/'+recoveryPins.transaction+'/';
   if(packet.some(r=>(r.original_path??r.path)===recoveryPrefix+'journal.json')){
@@ -355,6 +355,8 @@ export function consumedFailureCount(packet){
   if(!packet.length)return 0;
   const paths=new Set(packet.map(r=>r.original_path??r.path));
   const nativeCount=[...paths].filter(p=>p.endsWith('/failed-closure/native-abort-receipt.json')).length;
+  const f34='.local/ro-stack/krm-transactions/'+G114_F34_RECOVERY.transaction+'/';
+  if(paths.has(f34+'journal.json')&&paths.has(f34+'failed-closure/terminal.json'))return nativeCount+1;
   const g114='.local/ro-stack/krm-transactions/'+G114_RECOVERY.transaction+'/';
   if(paths.has(g114+'journal.json')&&paths.has(g114+'failed-closure/terminal.json'))return nativeCount+1;
   if(nativeCount)return nativeCount;
