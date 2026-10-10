@@ -300,6 +300,21 @@
       "gapIds": ["GAP-G124-NATIVE-ABORT-CLOSURE"]
     },
     {
+      "id": "g126-web-source-policy",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-g126-source-policy.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact player-gameplay-log module and three-file WEB_ONLY release",
+        "Adjacent unknown paths, Native mutations and schema expansion remain rejected"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-g126-source-policy.mjs",
+      "test": "node --test ops/ro-stack/tests/test-g126-source-policy.mjs",
+      "limits": "Policy/actual release-data consumer only; publication and live UI acceptance remain separate."
+    },
+    {
       "id": "auction-be00-build-consumer",
       "status": "READY",
       "path": "ops/ro-stack/krm-auction-build.mjs",

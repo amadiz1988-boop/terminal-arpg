@@ -3,7 +3,8 @@ export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
-      'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs']),
+      'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
+      'ops/ro-stack/player-gameplay-log.mjs']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
   }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
