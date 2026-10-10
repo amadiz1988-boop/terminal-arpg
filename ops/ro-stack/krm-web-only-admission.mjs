@@ -64,6 +64,11 @@ export function readV2InheritedAssetProof(manifest,options={}){
     identity:Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,old[k]]))});
   return proof;
 }
+export function assertInheritedControlReceipt(r,j,t,product){
+  requireFact(['krm-g106-postapply-closure-v1','krm-hunt-postapply-closure-v1','krm-g114-f34-postapply-closure-v1'].includes(r.schema_version)&&sameHash(j.terminal_receipt.sha256,t.receipt_sha256)&&
+    r.product_predecessor===product.transaction_id&&sameHash(r.proof.product_receipt_sha256,product.receipt_sha256),
+    'V2_INHERITED_CONTROL_RECEIPT');
+}
 export function verifyInheritedControl(root,d,product,bundle,options={}){
   requireFact(!Object.keys(options).length||options.testMode===true,'V2_INHERITED_TEST_ONLY');
   if(options.testMode)assertRoot(root,true);
@@ -74,9 +79,7 @@ export function verifyInheritedControl(root,d,product,bundle,options={}){
     product.fence===p.productFence&&t.fence===p.fence&&t.revision===4,'V2_INHERITED_CONTROL_INVALID');
   const tx=at(root,'.local/ro-stack/krm-transactions/'+t.transaction_id),j=read(at(tx,'journal.json'));
   const r=verifyFailedClosureTerminal(root,tx,j,options);let state=read(at(root,STATE));
-  requireFact(['krm-g106-postapply-closure-v1','krm-hunt-postapply-closure-v1'].includes(r.schema_version)&&sameHash(j.terminal_receipt.sha256,t.receipt_sha256)&&
-    r.product_predecessor===product.transaction_id&&sameHash(r.proof.product_receipt_sha256,product.receipt_sha256),
-    'V2_INHERITED_CONTROL_RECEIPT');
+  assertInheritedControlReceipt(r,j,t,product);
   // A later reader can authenticate this already promoted overlay without
   // requiring its predecessor to still be the current product or control state.
   const ownJournal=at(root,'.local/ro-stack/krm-transactions/'+d.release_id+'/journal.json');

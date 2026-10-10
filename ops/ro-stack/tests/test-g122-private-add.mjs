@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {registerHooks} from 'node:module';
+import vm from 'node:vm';
+import os from 'node:os';
 const hash=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const isolated=process.env.G122_ISOLATED==='1';
 // Fixture-only substitutions: five tiny payload pins and the existing OS-temp
@@ -30,6 +32,45 @@ function data(){const native='3'.repeat(40),asset={repository:A.repository,ref:A
  private_assets:{manifest_sha256:A.manifest,package_sha256:A.package,required_paths:A.rows.map(r=>r.path)},
  database:{policy:'RETAIN',schema_before:before,schema_after:before,old_code_compatible:true,automatic_destructive_rollback:false},acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']}});}
 if(!isolated){
+ test('G122 predecessor exact closure schema and receipt identities reject mismatches',async()=>{
+  const {assertInheritedControlReceipt:check}=await import('../krm-web-only-admission.mjs');
+  const r={schema_version:'krm-g114-f34-postapply-closure-v1',product_predecessor:'F33',proof:{product_receipt_sha256:before}},j={terminal_receipt:{sha256:after}},t={receipt_sha256:after},p={transaction_id:'F33',receipt_sha256:before};
+  check(r,j,t,p);
+  for(const mutate of [x=>x.r.schema_version='unknown',x=>x.t.receipt_sha256=before,x=>x.r.product_predecessor='other',x=>x.r.proof.product_receipt_sha256=after]){
+    const x=structuredClone({r,j,t,p});mutate(x);assert.throws(()=>check(x.r,x.j,x.t,x.p),/V2_INHERITED_CONTROL_RECEIPT/);
+  }
+ });
+ test('G122 predecessor unknown schema rejects before first stage write',async t=>{
+  const {assertInheritedControlReceipt:check}=await import('../krm-web-only-admission.mjs');
+  const source=fs.readFileSync(new URL('../krm-web-only-executor.mjs',import.meta.url),'utf8');
+  const start=source.indexOf("if(c.action==='prepare'){"),end=source.indexOf("  if(['precheck','admit'].includes(c.action))",start);assert.ok(start>0&&end>start);
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'g122-predecessor-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const stage=path.join(root,'stage'),output=path.join(root,'manifest.json'),release={kind:'WEB_PRIVATE_ADD'};let checked=0;
+  const c={action:'prepare',root,candidateRoot:stage,output,sourceRoot:root,releaseData:release,profile:{mode:'KRM_DECLARATIVE_WEB_V2'},validationProfile:{}};
+  const context={c,fs,path,baseline:async()=>({}),phase:async(_p,_n,fn)=>fn(),phaseSync:(_p,_n,fn)=>fn(),outside:(_r,p)=>p,exists:fs.existsSync,
+    check:(ok)=>assert.ok(ok),published:()=>{},historical:()=>{},isPrivateAddition:()=>true,
+    readV2InheritedAssetProof:m=>{checked++;assert.equal(m.production_root,root);assert.equal(m.release_data,release);check({schema_version:'unknown'},{},{},{});},
+    readWebPrivateAddition:()=>{throw Error('Payload read before predecessor rejection');}};
+  // Execute the actual prepare branch; baseline/history/publication are explicit
+  // doubles. The actual receipt predicate rejects the unknown schema.
+  vm.createContext(context);const run=vm.runInContext('(async()=>{'+source.slice(start,end)+'})',context);
+  await assert.rejects(run(),/V2_INHERITED_CONTROL_RECEIPT/);assert.equal(checked,1);assert.equal(fs.existsSync(stage),false);assert.equal(fs.existsSync(output),false);
+ });
+ test('G122 predecessor actual f33 f34 read-only proof and identity rejection',{skip:!process.env.G122_PREDECESSOR_RELEASE},async()=>{
+  const {readV2InheritedAssetProof}=await import('../krm-web-only-admission.mjs');
+  const d=JSON.parse(fs.readFileSync(process.env.G122_PREDECESSOR_RELEASE)),root='C:/Users/Administrator/ghost-island-production/ro-stack';
+  const {STATE,assertCompositeState}=await import('../krm-executor-contract.mjs');const stateFile=path.join(root,STATE);
+  const stateBefore=hash(fs.readFileSync(stateFile));
+  const m={release_data:d,promotion_mode:'KRM_DECLARATIVE_WEB_V2',production_root:root,web_only_governance:{assets_changed:true}};
+  try{const proof=readV2InheritedAssetProof(m);assert.equal(proof.transaction_id,d.predecessor.product.deploy_id);assert.equal(proof.fence,d.predecessor.product.fence);
+    for(const mutate of [x=>x.predecessor.transaction.receipt_sha256='0'.repeat(64),x=>x.predecessor.product.receipt_sha256='0'.repeat(64),x=>x.predecessor.transaction.fence++]){
+      const changed=structuredClone(d);mutate(changed);assert.throws(()=>readV2InheritedAssetProof({...m,release_data:changed}));
+    }
+    const state=JSON.parse(fs.readFileSync(stateFile)),chain={last:{transaction_id:proof.transaction_id,fence:proof.fence,
+      web_sha:state.current_web_git_sha,asset_sha:state.current_asset_git_sha,final_receipt:{path:state.last_deploy_receipt,sha256:proof.receipt_sha256}}};
+    assert.throws(()=>assertCompositeState(root,{...state,production_drift:'OPEN'},{chain,baseRelease:{native_sha:d.sources.native.sha,asset_sha:d.predecessor.product.asset_sha}}),/KRM_COMPOSITE_/);
+  }finally{assert.equal(hash(fs.readFileSync(stateFile)),stateBefore);}
+ });
  test('G122 private remote uses pinned URL without origin and rejects mismatched ref/sha',()=>{
   const expected=["ls-remote","--exit-code",A.repository,A.ref];let calls=0;
   E.verifyWebPrivateRemote(args=>{assert.deepEqual(args,expected);calls++;return A.sha+'\t'+A.ref;},A);assert.equal(calls,1);

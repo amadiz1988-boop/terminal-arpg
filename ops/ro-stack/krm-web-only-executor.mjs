@@ -12,7 +12,7 @@ import {STATE,check,equal,sameHash,hash,read,at,now,writeNew,atomic,reference,ve
 import {precheckCompositePredecessor,inspectAppliedRolloverHistory} from './krm-rollover-admission.mjs';
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,failedClosurePacket as s16FailedClosurePacket} from './krm-g95-failed-closure.mjs';
 import {lockExecutor} from './krm-release-executor.mjs';
-import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
+import {G95,assertG95WebOnlyScope,readV2InheritedAssetProof} from './krm-web-only-admission.mjs';
 import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash,isPrivateAddition,privateAdditionRow,validatePrivateAddition,validatePrivateAdditionPackage,G121_PRIVATE} from './krm-release-data.mjs';
 import {validateHeader,manifestDigest,readManifest,git} from './web-complete-manifest.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
@@ -1099,6 +1099,8 @@ async function executeG95Internal(args){
     check(!exists(stage)&&!exists(output)&&path.isAbsolute(c.sourceRoot||''),'G95_FRESH_STAGING_REQUIRED');
     phaseSync(c.validationProfile,'source_published',()=>published(c.sourceRoot,c.profile.ref,c.profile.sha));
     phaseSync(c.validationProfile,'predecessor_history',()=>historical(c,b));
+    const inheritedProof=isPrivateAddition(c.releaseData)?readV2InheritedAssetProof({promotion_mode:c.profile.mode,production_root:c.root,
+      release_data:c.releaseData,web_only_governance:{assets_changed:true}},c.testMode?{testMode:true}:{}):undefined;
     const privateAssets=readWebPrivateAddition(c,{release_data:c.releaseData,private_asset_source_root:c.privateRoot});
     const files=[];
     for(const old of [...b.baseline.filter(r=>!c.profile.deleted?.includes(r.path)),...c.profile.added.map(p=>({path:p,source_class:privateAdditionRow(c.releaseData,p)?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE'}))]){
@@ -1122,7 +1124,7 @@ async function executeG95Internal(args){
       web_only_governance:{schema_version:c.profile.schema,owner_task_id:c.owner,transaction_id:c.transactionId,
         product_predecessor:b.product.transaction_id,product_fence:b.product.fence,current_fence:b.current_fence,
         native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,native_changed:false,native_restart:false,assets_changed:isPrivateAddition(c.releaseData),sql_changed:false,config_changed:false}};
-    m.manifest_digest=manifestDigest(m);validateHeader(m);
+    m.manifest_digest=manifestDigest(m);validateHeader(m,undefined,undefined,inheritedProof);
     admitScope(c,m,{owner:c.owner,product:b.product,current_fence:b.current_fence,native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
     check(sameHash(hash(at(c.root,STATE)),b.state_sha256),'G95_PREPARATION_BASE_CHANGED');writeNew(output,m);
     return {result:'PREPARED_NOT_ADMITTED',manifest:refAbs(output),production_touched:false};
