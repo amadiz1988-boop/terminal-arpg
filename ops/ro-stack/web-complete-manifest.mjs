@@ -59,6 +59,9 @@ const currentInheritedAssets=m=>m?.promotion_mode===V2_MODE&&['WEB_ONLY','WEB_PR
     m.asset_package_sha256!==KRM.assets.package_sha256);
 export function webPath(p,m,contract=KRM,inheritedProof){
   safeRelative(p);
+  if (['ops/ro-stack/dashboard/app-icon/apple-touch-icon.png',
+    'ops/ro-stack/dashboard/app-icon/icon-192.png',
+    'ops/ro-stack/dashboard/app-icon/icon-512.png'].includes(p)) return p;
   if (isKrm(m,contract) && krmAsset(p,contract)) { assertKrmTuple(m,contract); return p; }
   if(currentInheritedAssets(m)&&m.files?.find(row=>row.path===p)?.source_class==='PRIVATE_ASSET_RELEASE'){
     assertV2InheritedAsset(m,m.files.find(row=>row.path===p),inheritedProof??readV2InheritedAssetProof(m));return p;

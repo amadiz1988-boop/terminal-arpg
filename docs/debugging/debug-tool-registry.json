@@ -419,6 +419,21 @@
       "gapIds": [
         "GAP-STORAGE-RECURSIVE-EVIDENCE"
       ]
+    },
+    {
+      "id": "g145-app-icon-source-policy",
+      "status": "PARTIAL",
+      "path": "ops/ro-stack/web-runtime-source-policy.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact three app-icon PNG source paths and existing manifest; adjacent assets and traversal rejection",
+        "Five-file WEB_ONLY ADD metadata and unchanged deployment root guard"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
+      "test": "APP_ICON_SOURCE_ROOT=<exact-source-root> node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
+      "limits": "Source component checks only. Proposal exercised with explicit loader against frozen T; not adopted tool, release, publication, anonymous resource, Browser or real phone acceptance."
     }
   ],
   "gaps": [

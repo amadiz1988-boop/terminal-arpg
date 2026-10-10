@@ -4,7 +4,10 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
       'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
-      'ops/ro-stack/player-gameplay-log.mjs']),
+      'ops/ro-stack/player-gameplay-log.mjs',
+      'ops/ro-stack/dashboard/app-icon/apple-touch-icon.png',
+      'ops/ro-stack/dashboard/app-icon/icon-192.png',
+      'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
   }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
