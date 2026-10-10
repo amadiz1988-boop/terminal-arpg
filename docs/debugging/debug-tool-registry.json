@@ -85,11 +85,15 @@
         "CR3 F1 checkpoint producer/restore recovery",
         "CR3 F6 canonical warp index",
         "CR3 F8 quarantine persistence diagnostics",
-        "G141 release CAS preserves farm config"
+        "G141 release CAS preserves farm config",
+        "CR3 F5 known-not-started versus confirmation UNKNOWN",
+        "CR3 F10 nested dialogue checkpoints",
+        "G138 current asynchronous save counterexamples",
+        "G138 char storage admission extracted C++"
       ],
-      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-cr3-direct.py --case <f1|f6|f8|g141> --output <fresh-nonproduction-evidence>",
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-cr3-direct.py --case <f1|f6|f8|g141|f5|f10|g138|g138_schema> --output <fresh-nonproduction-evidence>",
       "test": "Run each case once after storage capacity PASS. Before fix must reproduce failure; fixed extraction passes.",
-      "limits": "Actual extracted C++ compiled by MSVC; engine/SQL transport and G141 release callee are stubs. Not full translation-unit, Native runtime, SQL transaction, Browser or Production acceptance."
+      "limits": "Actual extracted C++ compiled by MSVC; engine/SQL transport and G141 release callee are stubs. Not full translation-unit, Native runtime, SQL transaction, Browser or Production acceptance. g138 PASS reproduces open defects. g138_schema is an uncalled schema admission only; no enabled atomic route."
     },
     {
       "id": "krm-composite-predecessor-current-v2",
@@ -394,6 +398,26 @@
       "command": "node --test ops/ro-stack/tests/test-g122-private-add.mjs",
       "test": "G122_READ_CONTRACT=<authenticated read contract> node --test ops/ro-stack/tests/test-g122-private-add.mjs; G122_ISOLATED=1 node --test ops/ro-stack/tests/test-g122-private-add.mjs",
       "limits": "Actual-object case requires explicit read contract and otherwise skips. Lifecycle fixtures substitute five tiny payload pins and enable existing OS-temp proof authority through a test-local loader; file changes, leases and receipts use actual consumer code. No live prepare, publication, service, player or Browser proof."
+    },
+    {
+      "id": "storage-budget-guard-v1",
+      "status": "READY",
+      "path": "scripts/storage-budget-guard.mjs",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "storage-plan-budget",
+        "recursive-predecessor-copy-prevention",
+        "duplicate-content-budget",
+        "build-fixture-retention-declarations"
+      ],
+      "command": "node scripts/storage-budget-guard.mjs --plan <exact-plan.json>",
+      "test": "node --test scripts/test-storage-budget-guard.mjs",
+      "limits": "Read-only caller-plan preflight. No deletion authority, content hash verification, or automatic interception of pinned legacy producers.",
+      "gapIds": [
+        "GAP-STORAGE-RECURSIVE-EVIDENCE"
+      ]
     }
   ],
   "gaps": [
