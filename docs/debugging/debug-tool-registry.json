@@ -7,7 +7,8 @@
     "OWNERSHIP",
     "NATIVE_RECEIVE",
     "RATHENA_AUTHORITY",
-    "RECONCILE"
+    "RECONCILE",
+    "DATA_INDEX"
   ],
   "tools": [
     {
@@ -421,6 +422,17 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-STORAGE-RECURSIVE-EVIDENCE",
+      "status": "OPEN",
+      "owner": "KRM release tooling owner / Project Control",
+      "capability": "Versioned evidence reference format and automatic producer capacity admission",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "requiredTool": "Versioned canonical KRM producer integration with reference resolution, SHA256, offline restore and rollback compatibility tests. Pinned historical copies remain unchanged.",
+      "closedBy": []
+    },
     {
       "id": "GAP-G114-F34-POSTAPPLY-CLOSURE",
       "status": "CLOSED",
