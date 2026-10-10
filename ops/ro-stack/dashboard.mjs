@@ -97,7 +97,8 @@ import {
 } from './quest-runtime/job-adapter-contract.mjs';
 import { CommitType } from './quest-runtime/contracts.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
-import { ACTIVE_ACCOUNT_SQL, createLoginFailureGate, sessionRecheckExpiry } from './web-auth-throttle.mjs';
+import { createLoginFailureGate } from './web-auth-throttle.mjs';
+import { createWebAuthSession } from './web-auth-session.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
   readEdenCourseARollout,
@@ -5014,10 +5015,22 @@ function consumeRateLimit(store, key, windowMs, maximum, now = Date.now()) {
   }
   return true;
 }
+const webAuthSession = createWebAuthSession({
+  cookie,
+  tokenHash,
+  sessionCache,
+  sql,
+  recordSupportUsed,
+  recordSupportSessionEvent,
+  noteWebActivity,
+  supportContextFromAccount,
+  clientAddress,
+  consumeRateLimit,
+  loginClientAttempts,
+  loginFailures,
+});
 function allowLogin(request, username) {
-  const client = clientAddress(request);
-  return consumeRateLimit(loginClientAttempts, client, 300000, 40) &&
-    !loginFailures.isBlocked(client, username);
+  return webAuthSession.allowLogin(request, username);
 }
 function registrationClientHash(client) {
   return createHmac('sha256', secrets.databasePassword)
@@ -5591,75 +5604,7 @@ function supportContextFromAccount(account) {
 }
 
 async function sessionAccount(request) {
-  const token = cookie(request, 'ro_session');
-  if (!token) return null;
-  const now = Date.now(),
-    hash = tokenHash(token),
-    cached = sessionCache.get(hash);
-  if (cached && cached.expiresAt > now) {
-    if (cached.account?.supportSessionId)
-      await recordSupportUsed(supportContextFromAccount(cached.account), request);
-    return cached.account;
-  }
-  const output =
-    await sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level,
-    s.support_session_id,s.actor_admin_id,s.effective_char_id,s.support_reason,s.support_mode,s.created_from,s.created_at,s.support_revoked_at
-    FROM web_sessions s JOIN login l ON l.account_id=s.account_id
-    LEFT JOIN \`char\` c ON c.account_id=l.account_id AND ((s.support_session_id IS NOT NULL AND c.char_id=s.effective_char_id) OR (s.support_session_id IS NULL AND c.char_num=0))
-    LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0
-    WHERE s.token_hash='${hash}' AND ${ACTIVE_ACCOUNT_SQL} LIMIT 1;`);
-  if (!output) return null;
-  const row = output.split('\t');
-  const expiresAt = Number(row[8]);
-  const supportSessionId = row[13] && row[13] !== 'NULL' ? row[13] : null;
-  const supportRevokedAt = row[20] && row[20] !== 'NULL' ? Number(row[20]) : null;
-  if (supportRevokedAt || expiresAt <= now) {
-    if (supportSessionId && !supportRevokedAt && expiresAt <= now) {
-      const expired = {
-        supportSessionId,
-        actorAdminId: row[14],
-        accountId: Number(row[0]),
-        characterId: Number(row[15]),
-        reason: row[16] ?? '',
-        mode: row[17] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY,
-        createdFrom: row[18] ?? SUPPORT_SESSION_CREATED_FROM,
-        createdAt: Number(row[19]),
-        expiresAt,
-      };
-      await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
-      await recordSupportSessionEvent({ ...expired, effectiveAccountId: expired.accountId, effectiveCharId: expired.characterId, eventType: 'SUPPORT_SESSION_EXPIRED', occurredAt: now }).catch(() => {});
-    }
-    sessionCache.delete(hash);
-    return null;
-  }
-  const account = {
-    accountId: Number(row[0]),
-    username: row[1],
-    sex: row[2],
-    characterId: row[3] && row[3] !== 'NULL' ? Number(row[3]) : null,
-    characterName: row[4] && row[4] !== 'NULL' ? row[4] : null,
-    characterSlot: Number(row[5] ?? 0),
-    hair: Number(row[6] ?? 0),
-    hairColor: Number(row[7] ?? 0),
-    targetJob: row[9] && row[9] !== 'NULL' ? row[9] : null,
-    classId: Number(row[10] ?? 0),
-    baseLevel: Number(row[11] ?? 1),
-    jobLevel: Number(row[12] ?? 1),
-  };
-  if (supportSessionId) {
-    account.supportSessionId = supportSessionId;
-    account.actorAdminId = row[14];
-    account.characterId = Number(row[15]);
-    account.supportReason = row[16] ?? '';
-    account.supportMode = row[17] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY;
-    account.supportCreatedFrom = row[18] ?? SUPPORT_SESSION_CREATED_FROM;
-    account.supportCreatedAt = Number(row[19]);
-    account.supportExpiresAt = expiresAt;
-  }
-  sessionCache.set(hash, { account, expiresAt: sessionRecheckExpiry(expiresAt, now) });
-  if (account.supportSessionId) await recordSupportUsed(supportContextFromAccount(account), request);
-  else if (!cached) noteWebActivity(account.accountId);
-  return account;
+  return webAuthSession.sessionAccount(request);
 }
 
 // C6: Server Ops / Observatory authorization is owned by the OUTER security
@@ -11347,28 +11292,22 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
-        username = String(body.username ?? '').trim();
-      if (!allowLogin(request, username))
+        username = String(body.username ?? '').trim(),
+        outcome = await webAuthSession.attemptLogin(request, username, () => serializedLoginOrRegister(
+          username,
+          String(body.password ?? ''),
+          body.sex,
+          clientAddress(request),
+          developerRegistrationAllowed(request),
+        ));
+      if (outcome.limited)
         return json(
           response,
           429,
           { error: '登入嘗試過多，請五分鐘後再試' },
           { 'retry-after': '300' },
         );
-      let result;
-      try {
-        result = await serializedLoginOrRegister(
-          username,
-          String(body.password ?? ''),
-          body.sex,
-          clientAddress(request),
-          developerRegistrationAllowed(request),
-        );
-      } catch (error) {
-        if (error instanceof Error && error.message === '帳號或密碼錯誤')
-          loginFailures.recordFailure(clientAddress(request), username);
-        throw error;
-      }
+      const result = outcome.result;
       return json(
         response,
         200,
