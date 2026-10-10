@@ -13,7 +13,7 @@ import {precheckCompositePredecessor,inspectAppliedRolloverHistory} from './krm-
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,failedClosurePacket as s16FailedClosurePacket} from './krm-g95-failed-closure.mjs';
 import {lockExecutor} from './krm-release-executor.mjs';
 import {G95,assertG95WebOnlyScope,readV2InheritedAssetProof} from './krm-web-only-admission.mjs';
-import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash,isPrivateAddition,privateAdditionRow,validatePrivateAddition,validatePrivateAdditionPackage,G121_PRIVATE} from './krm-release-data.mjs';
+import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash,isPrivateAddition,privateAdditionRow,validatePrivateAddition,validatePrivateAdditionPackage,G121_PRIVATE,G90_PRIVATE,privateAdditionProfile} from './krm-release-data.mjs';
 import {validateHeader,manifestDigest,readManifest,git} from './web-complete-manifest.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
@@ -111,8 +111,8 @@ export function readWebPrivateAddition(c,m,{verifyRemote=true}={}){
   check(sameHash(digest(contractBytes),a.read_contract)&&(!m.private_asset_read_contract||sameHash(m.private_asset_read_contract.sha256,a.read_contract)),'V2_PRIVATE_READ_CONTRACT_HASH');
   const contract=JSON.parse(contractBytes),env=contract.processEnvironment;
   check(equal(Object.keys(env).sort(),['GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_OBJECT_DIRECTORY','GIT_OPTIONAL_LOCKS'])&&
-    env.GIT_OPTIONAL_LOCKS==='0'&&path.isAbsolute(env.GIT_OBJECT_DIRECTORY)&&path.isAbsolute(env.GIT_ALTERNATE_OBJECT_DIRECTORIES)&&
-    path.resolve(contract.commands[0].argv[2])===path.resolve(root),'V2_PRIVATE_READ_CONTRACT_ROOT');
+    env.GIT_OPTIONAL_LOCKS==='0'&&path.isAbsolute(env.GIT_OBJECT_DIRECTORY)&&env.GIT_ALTERNATE_OBJECT_DIRECTORIES.split(path.delimiter).every(p=>path.isAbsolute(p))&&
+    path.resolve(a===G90_PRIVATE?contract.candidate.gitDir:contract.commands[0].argv[2])===path.resolve(root),'V2_PRIVATE_READ_CONTRACT_ROOT');
   const run=(args,binary=false)=>{const result=spawnSync('git',args,{cwd:root,windowsHide:true,timeout:30000,
     env:{...process.env,...env,GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'Never'},maxBuffer:32*1024*1024,...(binary?{}:{encoding:'utf8'})});
     check(!result.error&&result.status===0,'V2_PRIVATE_GIT_SOURCE');return binary?result.stdout:result.stdout.trim();};
@@ -267,7 +267,7 @@ export async function precheckG95(args){
   const scope=admitScope(c,m,{owner:c.owner,product:b.product,current_fence:b.current_fence,
     native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
   check(b.asset_identity&&(isPrivateAddition(m.release_data)?
-    m.asset_release===G121_PRIVATE.tag&&sameHash(m.asset_manifest_sha256,G121_PRIVATE.manifest)&&sameHash(m.asset_package_sha256,G121_PRIVATE.package):
+    m.asset_release===privateAdditionProfile(m.release_data).tag&&sameHash(m.asset_manifest_sha256,privateAdditionProfile(m.release_data).manifest)&&sameHash(m.asset_package_sha256,privateAdditionProfile(m.release_data).package):
     Object.entries(b.asset_identity).every(([k,v])=>m[k]===v)),'G95_ASSET_RELEASE_IDENTITY_CHANGED');
   if(c.profile.mode===V2_MODE){
     const d=validateReleaseData(m.release_data);assertV2Identity(c,m);
@@ -1117,7 +1117,7 @@ async function executeG95Internal(args){
     const m={schema_version:'web-complete-v1',promotion_mode:c.profile.mode,candidate_id:c.transactionId,candidate_commit:c.profile.sha,web_git_sha:c.profile.sha,
       candidate_native_commit:b.release.native_sha,candidate_root:path.resolve(stage),source_root:path.resolve(c.sourceRoot),production_root:c.root,
       canonical_repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',canonical_branch:c.profile.ref.slice(11),generated_at:now(),...b.asset_identity,
-      ...(privateAssets?{private_asset_source_root:path.resolve(c.privateRoot),private_asset_read_contract:privateAssets.proof.read_contract,asset_release:G121_PRIVATE.tag,
+      ...(privateAssets?{private_asset_source_root:path.resolve(c.privateRoot),private_asset_read_contract:privateAssets.proof.read_contract,asset_release:privateAdditionProfile(c.releaseData).tag,
         asset_manifest_sha256:c.releaseData.private_assets.manifest_sha256,asset_package_sha256:c.releaseData.private_assets.package_sha256}:{}),
       files,file_count:files.length,total_payload_bytes:files.reduce((n,r)=>n+r.size,0),removed_files:c.releaseData?.changes.filter(r=>r.operation==='DELETE')||[],
       ...(c.releaseData?{release_data:c.releaseData}:{}),

@@ -148,3 +148,32 @@ if(!isolated){
  assert.equal(read(at(f.root,STATE)).current_asset_git_sha,A.parent);assert.equal(f.counters.rollback,1);
  });
 }
+
+if(!isolated) {
+ const g90Root='C:/Users/Administrator/.codex/visualizations/2026/09/30/01a0f1c5-68bd-7773-ac73-f5ac8eb6e936/g90-g121-composite-20261010';
+ function g90Data(){
+  const a=D.G90_PRIVATE,d=data(),m=JSON.parse(fs.readFileSync(path.join(g90Root,'manifest.json'),'utf8'));
+  d.sources.assets={repository:a.repository,ref:a.ref,sha:a.sha};d.predecessor.product.asset_sha=a.parent;
+  d.inventory=[...a.sourcePaths.map(r=>({path:r.path,sha256:after,size:1,source_class:'GIT_SOURCE'})),...m.assets.map(r=>({path:r.relative_path,sha256:r.sha256.toUpperCase(),size:r.size,source_class:'PRIVATE_ASSET_RELEASE'}))];
+  d.changes=[...a.sourcePaths.map(r=>({...r,before_sha256:r.operation==='ADD'?null:before,after_sha256:after})),...a.rows.map(r=>({path:r.path,operation:'ADD',before_sha256:null,after_sha256:r.sha256}))];
+  d.private_assets={manifest_sha256:a.manifest,package_sha256:a.package,required_paths:m.assets.map(r=>r.relative_path)};return sealReleaseData(d);
+ }
+ test('G90 exact profile accepts ten sources and231 icons while preserving G121 contract',()=>{
+  assert.equal(validateReleaseData(g90Data()).changes.length,241);assert.equal(validateReleaseData(data()).changes.length,6);
+  assert.equal(D.privateAdditionProfile(data()),D.G121_PRIVATE);
+  for(const mutate of [d=>d.sources.assets.sha='a'.repeat(40),d=>d.predecessor.product.asset_sha=D.G121_PRIVATE.parent,d=>d.changes.pop(),d=>d.changes[0].path='ops/ro-stack/dashboard/styles.css',d=>d.changes[10].operation='REPLACE',d=>d.inventory.find(r=>r.path===D.G90_PRIVATE.rows[0].path).sha256=before,d=>d.sources.assets.ref='refs/heads/wrong']){
+   const d=g90Data();mutate(d);assert.throws(()=>validateReleaseData(sealReleaseData(d)));
+  }
+ });
+ test('G90 actual immutable package and231 payload bytes are read with child-only object env',()=>{
+  const d=g90Data(),contract=path.join(g90Root,'g124-read-contract.json'),c=JSON.parse(fs.readFileSync(contract,'utf8'));
+  const envBefore=process.env.GIT_OBJECT_DIRECTORY;
+  const result=E.readWebPrivateAddition({testMode:true,privateReadContract:contract},{release_data:d,private_asset_source_root:c.candidate.gitDir},{verifyRemote:false});
+  assert.equal(result.payload.size,231);assert.equal(result.proof.sha,D.G90_PRIVATE.sha);assert.equal(result.proof.remote_verified,false);assert.equal(process.env.GIT_OBJECT_DIRECTORY,envBefore);
+  assert.equal([...result.payload.values()].reduce((n,b)=>n+b.length,0),106958);
+  assert.throws(()=>E.readWebPrivateAddition({privateReadContract:contract},{release_data:d,private_asset_source_root:c.candidate.gitDir},{verifyRemote:false}),/REMOTE_REQUIRED/);
+  const bytes=fs.readFileSync(path.join(g90Root,'manifest.json')),pkg=fs.readFileSync(path.join(g90Root,'asset-package.json'));
+  assert.equal(D.validatePrivateAdditionPackage(d,bytes,pkg).assets.length,7027);
+  const bad=Buffer.from(bytes);bad[0]^=1;assert.throws(()=>D.validatePrivateAdditionPackage(d,bad,pkg),/PACKAGE_BYTES/);
+ });
+}

@@ -10,7 +10,7 @@ import path from 'node:path';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {equal,hash} from './krm-executor-contract.mjs';
 import {verifyWebTerminalPrefix} from './krm-web-only-executor.mjs';
-import {releaseProfile,isWebRelease,isPrivateAddition,privateAdditionRow,validatePrivateAddition,G121_PRIVATE} from './krm-release-data.mjs';
+import {releaseProfile,isWebRelease,isPrivateAddition,privateAdditionRow,validatePrivateAddition,privateAdditionProfile} from './krm-release-data.mjs';
 import {hasHeldSealExecutor} from './krm-release-executor.mjs';
 
 // A manifest may select a predecessor, but only the existing terminal receipt
@@ -159,7 +159,7 @@ function inheritedRow(m,row,a){
 }
 export function assertV2InheritedAssetSet(m,proof){
   const a=inheritedAuthority(m,proof),rows=m.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
-  requireFact(rows.length===a.rows.size+(isPrivateAddition(m.release_data)?G121_PRIVATE.rows.length:0)&&new Set(rows.map(r=>r.path)).size===rows.length,'V2_INHERITED_ASSET_SET_INVALID');
+  requireFact(rows.length===a.rows.size+(isPrivateAddition(m.release_data)?privateAdditionProfile(m.release_data).rows.length:0)&&new Set(rows.map(r=>r.path)).size===rows.length,'V2_INHERITED_ASSET_SET_INVALID');
   for(const row of rows)inheritedRow(m,row,a);
   return proof;
 }
