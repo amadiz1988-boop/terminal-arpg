@@ -2,9 +2,95 @@
   "schema": "ghost-island.debug-tool-registry.v1",
   "policy": "DEBUG_TOOLING_MANDATORY_V1",
   "layers": [
-    "DEPLOYMENT"
+    "DEPLOYMENT",
+    "PA_STATE",
+    "OWNERSHIP",
+    "NATIVE_RECEIVE",
+    "RATHENA_AUTHORITY",
+    "RECONCILE"
   ],
   "tools": [
+    {
+      "id": "g135-authority-read",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-read.py",
+      "layers": [
+        "PA_STATE",
+        "OWNERSHIP",
+        "NATIVE_RECEIVE"
+      ],
+      "covers": [
+        "authority-read actual source extracted C++ isolated regression"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-read.py --output <fresh-nonproduction-evidence>",
+      "test": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-read.py --output <fresh-nonproduction-evidence>",
+      "limits": "Offline source-extract harness with stubs. No full translation unit, MariaDB, runtime, Browser or Production proof."
+    },
+    {
+      "id": "g137-parser-boundary",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-parser-boundary.py",
+      "layers": [
+        "NATIVE_RECEIVE",
+        "RATHENA_AUTHORITY"
+      ],
+      "covers": [
+        "parser-boundary actual source extracted C++ isolated regression"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-parser-boundary.py --source C:/Users/Administrator/source/ghost-island-rathena/src/map/persistent_agent.cpp --max-inventory 100",
+      "test": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-parser-boundary.py --source C:/Users/Administrator/source/ghost-island-rathena/src/map/persistent_agent.cpp --max-inventory 100",
+      "limits": "Offline source-extract harness with stubs. No full translation unit, MariaDB, runtime, Browser or Production proof."
+    },
+    {
+      "id": "g138-teleport-restart-predicates",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-teleport-restart-predicates.py",
+      "layers": [
+        "RECONCILE",
+        "PA_STATE"
+      ],
+      "covers": [
+        "Accepted teleport command blocks recovery; source SQL predicates in isolated SQLite restart snapshot"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-teleport-restart-predicates.py",
+      "test": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-teleport-restart-predicates.py",
+      "limits": "Read-only Native source; in-memory SQLite. Does not prove full process crash, MariaDB durability, money safety or live recovery."
+    },
+    {
+      "id": "g142-authority-reconnect",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-reconnect.py",
+      "layers": [
+        "PA_STATE",
+        "RECONCILE",
+        "OWNERSHIP"
+      ],
+      "covers": [
+        "Actual reconnect guard ERROR/MISSING/identity and paused timeout budgets"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-reconnect.py --output <fresh-nonproduction-evidence>",
+      "test": "same command; --expect-residual only on parent source",
+      "limits": "Actual extracted C++ with SQL/engine stubs; not full translation unit, runtime or MariaDB proof."
+    },
+    {
+      "id": "cr3-native-direct",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-cr3-direct.py",
+      "layers": [
+        "PA_STATE",
+        "OWNERSHIP",
+        "RECONCILE"
+      ],
+      "covers": [
+        "CR3 F1 checkpoint producer/restore recovery",
+        "CR3 F6 canonical warp index",
+        "CR3 F8 quarantine persistence diagnostics",
+        "G141 release CAS preserves farm config"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-cr3-direct.py --case <f1|f6|f8|g141> --output <fresh-nonproduction-evidence>",
+      "test": "Run each case once after storage capacity PASS. Before fix must reproduce failure; fixed extraction passes.",
+      "limits": "Actual extracted C++ compiled by MSVC; engine/SQL transport and G141 release callee are stubs. Not full translation-unit, Native runtime, SQL transaction, Browser or Production acceptance."
+    },
     {
       "id": "krm-composite-predecessor-current-v2",
       "status": "READY",
