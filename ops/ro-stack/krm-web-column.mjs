@@ -1,3 +1,4 @@
+import {auctionWebSchema,AUCTION_WEB_SQL_PATH} from './krm-auction-web-schema.mjs';
 // Exact G106 Web-owned migration. No arbitrary SQL path, schema, or source override.
 import {createHash} from 'node:crypto';
 export const WEB_COLUMN_PATH='sql-files/upgrades/2026-10-07-web-master-volume.sql';
@@ -7,22 +8,23 @@ const tuples=[['account_id','int unsigned',null],['music_enabled','tinyint unsig
 export function webColumnSpec(){return {kind:'ADDITIVE_WEB_COLUMN',table:'web_preferences',collation:'utf8mb4_unicode_ci',columns:tuples.map(([name,type,def])=>({name,type,nullable:'NO',default:def,extra:''})),primary:['account_id'],indexes:[],checks:[],added_column:{name:'master_volume',type:'tinyint unsigned',nullable:'NO',default:'100',extra:''},rollback:'RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'};}
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function webColumn(contract){
- if(![6,7].includes(contract.sql?.length))return null;
+ if(![6,7,8].includes(contract.sql?.length))return null;
  const row=contract.sql[5];
  if(row.path!==WEB_COLUMN_PATH||row.source_authority!=='WEB'||row.source_sha!==contract.web?.accepted_source_sha||!/^[a-f0-9]{40}$/.test(row.source_sha)||row.git_blob_sha256!==WEB_COLUMN_HASH||!equal(row.schema_contract,webColumnSpec()))throw Error('KRM_WEB_COLUMN_CONTRACT_INVALID');
  return row.schema_contract;
 }
 export function sqlSourceRoot(row,contract,nativeRoot,webRoot){
+ if(row.path===AUCTION_WEB_SQL_PATH){if(!auctionWebSchema(contract)||!equal(row,contract.sql[7])||!webRoot)throw Error('KRM_AUCTION_WEB_SQL_SOURCE');return webRoot;}
  if(row.path!==WEB_COLUMN_PATH)return nativeRoot;
  if(!webColumn(contract)||!equal(row,contract.sql[5])||!webRoot)throw Error('KRM_WEB_COLUMN_SOURCE_INVALID');
  return webRoot;
 }
 export function sqlStateAllowed(contract,index,state,adopted){
  if(index<adopted)return state==='AFTER';
- return state==='BEFORE'||state==='AFTER'&&(index===5&&!!webColumn(contract)||index===6&&contract.sql?.length===7&&
+ return state==='BEFORE'||state==='AFTER'&&(index===5&&!!webColumn(contract)||index===6&&[7,8].includes(contract.sql?.length)&&
   contract.sql[6].path==='sql-files/upgrades/upgrade_20261008_g8l_auction.sql'&&
   contract.sql[6].git_blob_sha256?.toLowerCase()==='468a2bc7c121d0423124b274c888b6beaa1ffa39d236fa319041b1ee4179ed5a'&&
-  contract.sql[6].schema_contract?.kind==='ADDITIVE_TABLE_SET');
+  contract.sql[6].schema_contract?.kind==='ADDITIVE_TABLE_SET'||index===7&&!!auctionWebSchema(contract));
 }
 export function webColumnRetention(contract){
  const spec=webColumn(contract);if(!spec)return null;

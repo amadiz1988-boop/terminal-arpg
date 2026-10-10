@@ -1,3 +1,4 @@
+import {auctionWebSchema} from './krm-auction-web-schema.mjs';
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
 import fs from 'node:fs';
 import {isScopedProfile} from './krm-scoped-native-build.mjs';
@@ -30,6 +31,13 @@ import {REFINE_CLOSURE_CONTINUATION,verifyRefineClosureTooling,HUNT_CLOSURE_CONT
 const historicalKrm=KRM;
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 export function verifyKrmSqlSuperset(bundle,previous,contract=historicalKrm) {
+  if(bundle.sql.length===8){
+    check(auctionWebSchema(contract)&&[6,7,8].includes(previous.sql.length)&&bundle.sql_adoption_count===previous.sql.length&&
+      previous.sql.every((r,i)=>equal(r,bundle.sql[i]))&&bundle.sql.every((r,i)=>r.path===contract.sql[i].path&&r.source===`sql/${i}.sql`&&sameHash(r.sha256,contract.sql[i].git_blob_sha256)),
+      'KRM_SQL_SUPERSET_INVALID');
+    return verifyKrmSqlSuperset({...bundle,sql:bundle.sql.slice(0,7),sql_adoption_count:Math.min(7,previous.sql.length)},
+      {...previous,sql:previous.sql.slice(0,7)},{...contract,sql:contract.sql.slice(0,7)});
+  }
   if(bundle.sql.length===7){
     check(krmAuctionSchema(contract) && [6,7].includes(previous.sql.length) &&
       bundle.sql_adoption_count===previous.sql.length && previous.sql.every((r,i)=>equal(r,bundle.sql[i])) &&

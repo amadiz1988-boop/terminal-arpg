@@ -73,6 +73,7 @@ const schemas = [
 // The fourth migration is supplied by Native as exact pinned SQL plus a
 // declarative information_schema contract. This module generates no DDL.
 export function krmSqlSchemas(KRM=historicalKrm) {
+  if(KRM.sql.length===8){krmAdditiveSqlRetention(KRM,7);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,7)}),KRM.sql[7].schema_contract];}
   if(KRM.sql.length===7){krmAdditiveSqlRetention(KRM,6);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,6)}),KRM.sql[6].schema_contract];}
   if(KRM.sql.length===6){krmServiceHistoryIndex(KRM);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,5)}),webColumn(KRM)];}
   krmAdditiveSqlRetention(KRM);

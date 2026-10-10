@@ -853,3 +853,45 @@ test('auction sealing binds exact seventh migration and preserves every existing
  }
  assert.throws(()=>verifyKrmSqlSuperset({...next,sql_adoption_count:5},{sql:sql.slice(0,5)},c),/KRM_SQL_SUPERSET_INVALID/);
 });
+
+import {AUCTION_PINS,AUCTION_PROFILE,AUCTION_RUNTIME} from '../krm-auction-build.mjs';
+import {auctionWebSchema,auctionWebSchemaSpec,AUCTION_WEB_SQL_PATH,AUCTION_WEB_SQL_HASH} from '../krm-auction-web-schema.mjs';
+function auctionWebFixture(){
+  const f=auctionSqlFixture(),c=f.c;c.native.accepted_source_sha=AUCTION_PINS.source;
+  c.rollover={...c.rollover,native_mode:'APPLY',predecessor:{release:{native_sha:AUCTION_PINS.parent}}};
+  c.native_build={schema_version:1,profile:AUCTION_PROFILE,source_sha:AUCTION_PINS.source,baseline_sha:AUCTION_PINS.parent,parent_sha:AUCTION_PINS.parent,
+    release_ref:c.native.release_ref,config_paths:[...SCOPED_CONFIG],changed_runtime_paths:[...AUCTION_RUNTIME],changed_config_paths:[SCOPED_CONFIG[0]],
+    evidence:{pins:AUCTION_PINS.pins,baseline:AUCTION_PINS.baseline,source_package:AUCTION_PINS.source_package}};
+  const spec=auctionWebSchemaSpec();c.sql.push({path:AUCTION_WEB_SQL_PATH,git_blob_sha256:AUCTION_WEB_SQL_HASH,source_authority:'WEB',source_sha:c.web.accepted_source_sha,schema_contract:spec});
+  const collation='utf8mb4_general_ci',rows=[...f.rows,...spec.tables.flatMap(s=>[{kind:'table',table:s.table,engine:'InnoDB',table_type:'BASE TABLE',collation},
+    ...s.columns.map((x,i)=>({kind:'column',table:s.table,...x,collation:x.charset?collation:null,ordinal:i+1})),
+    ...[{name:'PRIMARY',non_unique:0,columns:s.primary},...s.indexes].flatMap(idx=>idx.columns.map((column,i)=>({kind:'index',table:s.table,name:idx.name,non_unique:idx.non_unique,column,seq:i+1,sub_part:null,index_type:'BTREE'})))])];
+  return {...f,spec,rows};
+}
+test('auction Web exact bookkeeping migration uses Web source and retained rollback',()=>{
+  const {c,spec,rows}=auctionWebFixture();assert.equal(krmSqlSchemas(c).length,8);assert.equal(spec.tables.length,3);
+  assert.equal(sqlSourceRoot(c.sql[7],c,'native','web'),'web');assert.equal(classifyAuctionSchema(7,rows,c).state,'AFTER');
+  assert.equal(sqlStateAllowed(c,7,'AFTER',6),true);assert.equal(sqlStateAllowed(c,7,'AMBIGUOUS',6),false);
+  const retention=krmAdditiveSqlRetention(c,7);assert.equal(retention.automatic_drop,false);assert.equal(retention.receipt_stage,'sql-7');
+  const sql=c.sql.map((r,i)=>({path:r.path,source:`sql/${i}.sql`,sha256:r.git_blob_sha256}));
+  assert.equal(verifyKrmSqlSuperset({sql,sql_adoption_count:6},{sql:sql.slice(0,6)},c),true);
+  assert.equal(verifyKrmSqlSuperset({sql,sql_adoption_count:7},{sql:sql.slice(0,7)},c),true);
+  assert.equal(verifyKrmSqlSuperset({sql,sql_adoption_count:8},{sql},c),true);
+  const changed=structuredClone(sql);changed[0].sha256='0'.repeat(64);assert.throws(()=>verifyKrmSqlSuperset({sql:changed,sql_adoption_count:6},{sql:sql.slice(0,6)},c));
+});
+test('auction Web partial schema, forged authority and destructive rollback reject',()=>{
+  const {c,spec,rows,base}=auctionWebFixture();assert.equal(classifyAuctionSchema(7,base,c).state,'BEFORE');
+  for(const table of spec.tables)assert.equal(classifyAuctionSchema(7,rows.filter(r=>r.table!==table.table),c).state,'AMBIGUOUS');
+  for(const mutate of [x=>x.sql[7].source_authority='NATIVE',x=>x.sql[7].source_sha='0'.repeat(40),x=>x.sql[7].git_blob_sha256='0'.repeat(64),
+    x=>x.sql[7].schema_contract.tables.pop(),x=>x.native_build.source_sha='0'.repeat(40),x=>x.rollback.automatic_destructive_sql=true]){
+    const bad=structuredClone(c);mutate(bad);assert.throws(()=>auctionWebSchema(bad));
+  }
+  const changed=structuredClone(rows);changed.find(r=>r.kind==='index'&&r.table==='web_auction_text_request'&&r.name==='PRIMARY').non_unique=1;
+  assert.equal(classifyAuctionSchema(7,changed,c).state,'AMBIGUOUS');
+});
+
+import {webPath as auctionWebPath} from '../web-complete-manifest.mjs';
+test('auction runtime record exact path is admitted without adjacent metadata paths',()=>{
+  assert.equal(auctionWebPath('docs/project-control/world-tree-auction-v1-private-assets.json',{}),'docs/project-control/world-tree-auction-v1-private-assets.json');
+  assert.throws(()=>auctionWebPath('docs/project-control/world-tree-auction-v2-private-assets.json',{}),/UNAUTHORIZED_WEB_PATH/);
+});

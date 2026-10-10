@@ -1,3 +1,4 @@
+import {auctionWebSchema,AUCTION_WEB_SQL_PATH,AUCTION_WEB_SQL_HASH} from './krm-auction-web-schema.mjs';
 import {AUCTION_PINS,AUCTION_PROFILE,auctionProfile} from './krm-auction-build.mjs';
 import fs from 'node:fs';
 import {scopedProfile,SCOPED_CONFIG} from './krm-scoped-native-build.mjs';
@@ -40,7 +41,7 @@ export function krmAuctionSchemaSpec(){
   primary:[...primary],indexes:structuredClone(indexes),checks:[]})),rollback:'RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'};
 }
 export function krmAuctionSchema(c){
- if(c.sql?.length!==7)return null;
+ if(![7,8].includes(c.sql?.length))return null;
  const r=c.sql[6];
  if(r.path!==AUCTION_SQL_PATH||r.git_blob_sha256?.toLowerCase()!==AUCTION_SQL_HASH||
   !(c.native?.accepted_source_sha===AUCTION_NATIVE_SHA || c.native?.accepted_source_sha===AUCTION_PINS.source&&c.native_build?.profile===AUCTION_PROFILE&&auctionProfile(c))||r.source_authority!==undefined||r.source_sha!==undefined||
@@ -51,6 +52,7 @@ export function krmAuctionSchema(c){
 }
 
 export function krmServiceHistoryIndex(KRM = historicalKrm) {
+  if(KRM.sql.length===8){auctionWebSchema(KRM);return krmServiceHistoryIndex({...KRM,sql:KRM.sql.slice(0,7)});}
   if(KRM.sql.length===7){krmAuctionSchema(KRM);return krmServiceHistoryIndex({...KRM,sql:KRM.sql.slice(0,6)});}
   if(KRM.sql.length===6){try{webColumn(KRM);}catch(cause){throw Error('KRM_SERVICE_INDEX_CONTRACT_INVALID',{cause});}return krmServiceHistoryIndex({...KRM,sql:KRM.sql.slice(0,5)});}
   if(KRM.sql.length<=4)return null;
@@ -64,6 +66,7 @@ export function krmServiceHistoryIndex(KRM = historicalKrm) {
 // The additive index is sourced from its exact accepted repair commit even when
 // B1 adopts the older Native binaries. No arbitrary per-row source override.
 export function krmSqlSourceSha(row,KRM=historicalKrm) {
+  if(row?.path===AUCTION_WEB_SQL_PATH){auctionWebSchema(KRM);if(canonical(row)!==canonical(KRM.sql[7]))throw Error('KRM_AUCTION_WEB_SQL_SOURCE');return KRM.web.accepted_source_sha;}
   if(row?.path===WEB_COLUMN_PATH){webColumn(KRM);if(canonical(row)!==canonical(KRM.sql[5]))throw Error('KRM_WEB_COLUMN_SOURCE_INVALID');return KRM.web.accepted_source_sha;}
   if(row?.path==='sql-files/upgrades/2026-10-06-service-entry-history-index.sql') {
     if(!krmServiceHistoryIndex(KRM) || canonical(row)!==canonical(KRM.sql[4]))
@@ -73,6 +76,12 @@ export function krmSqlSourceSha(row,KRM=historicalKrm) {
   return KRM.native.accepted_source_sha;
 }
 export function krmAdditiveSqlRetention(KRM = historicalKrm,index) {
+  if(KRM.sql.length===8){const spec=auctionWebSchema(KRM),added={schema_version:'krm-table-set-retained-rollback-v1',migration:AUCTION_WEB_SQL_PATH,
+    sha256:AUCTION_WEB_SQL_HASH,tables:spec.tables.map(t=>t.table),receipt_stage:'sql-7',disposition:'RETAIN_SCHEMA_DATA_AND_MIGRATION_RECEIPT',
+    automatic_drop:false,automatic_fact_deletion:false,automatic_receipt_deletion:false};
+    if(index===7)return added;const prior=krmAdditiveSqlRetention({...KRM,sql:KRM.sql.slice(0,7)},index);
+    return index===undefined?{...prior,migrations:[...prior.migrations,added]}:prior;
+  }
   if(KRM.sql.length===7){
     const spec=krmAuctionSchema(KRM),added={schema_version:'krm-table-set-retained-rollback-v1',migration:AUCTION_SQL_PATH,
       sha256:AUCTION_SQL_HASH,tables:spec.tables.map(t=>t.table),receipt_stage:'sql-6',
@@ -191,7 +200,7 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
     canonical(contract.sql.slice(0,4))===canonical(KRM.sql) && krmServiceHistoryIndex(contract);
   const webSql=contract.sql?.length===6 && webColumn(contract) && krmServiceHistoryIndex(contract) &&
     canonical(contract.sql.slice(0,KRM.sql.length))===canonical(KRM.sql);
-  const auctionSql=contract.sql?.length===7 && krmAuctionSchema(contract) && webColumn(contract) &&
+  const auctionSql=[7,8].includes(contract.sql?.length) && (contract.sql.length===7||auctionWebSchema(contract)) && krmAuctionSchema(contract) && webColumn(contract) &&
     krmServiceHistoryIndex(contract) && canonical(contract.sql.slice(0,KRM.sql.length))===canonical(KRM.sql);
   ensure((historicalSql || serviceSql || webSql || auctionSql) && canonical(contract.rollback)===canonical(KRM.rollback),'SQL_ROLLBACK');
   ensure(contract.native_build?.source_sha===contract.native.accepted_source_sha && contract.native_build?.release_ref===contract.native.release_ref,'BUILD_CONTRACT');
