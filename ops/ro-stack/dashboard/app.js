@@ -3609,10 +3609,15 @@ function unlockAudio(fromUserGesture = false) {
 const userMapMusic = Object.freeze({
   oneStepCloser: '/ro/client/bgm/g108-one-step-closer.mp3',
   themeOfProntera: '/ro/client/bgm/g108-theme-of-prontera22.mp3',
+  letItOut: '/ro/client/bgm/g121-let-it-out.mp3',
+  hioriyitai: '/ro/client/bgm/g121-hioriyitai.mp3',
+  homura: '/ro/client/bgm/g121-homura.mp3',
+  aiWoKometeHanatabaWo: '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3',
+  beautiful: '/ro/client/bgm/g121-beautiful.mp3',
 });
 const mapMusicPlaylists = Object.freeze({
   prt_fild08: [userMapMusic.oneStepCloser, musicSources.prt_fild08],
-  g8l_hub: [userMapMusic.themeOfProntera, userMapMusic.oneStepCloser, musicSources.prt_fild08],
+  g8l_hub: [userMapMusic.letItOut, userMapMusic.hioriyitai, userMapMusic.homura, userMapMusic.aiWoKometeHanatabaWo, userMapMusic.beautiful],
 });
 let musicPlaylistContext = null, musicPlaylistIndex = 0;
 function setMusicContext(context) {

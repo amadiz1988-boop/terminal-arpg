@@ -16,11 +16,51 @@
       "source": "C:/Users/Administrator/Pictures/ROIMG/Theme of Prontera22.mp3",
       "bytes": 9146925,
       "sha256": "035f757b60cfcac4a9c2b82fcf2504c2411d6381887cf4032f6b30eb4ce9a821"
+    },
+    {
+      "url": "/ro/client/bgm/g121-let-it-out.mp3",
+      "source": "C:\\Users\\Administrator\\Pictures\\ROIMG\\Let It Out_320k.mp3",
+      "bytes": 10429485,
+      "sha256": "168c6c4bdda6e8e5a1367e0ffaf12082f200178cf135ae08c485406c5b14580e"
+    },
+    {
+      "url": "/ro/client/bgm/g121-hioriyitai.mp3",
+      "source": "C:\\Users\\Administrator\\Pictures\\ROIMG\\HIORIYITAI.mp3",
+      "bytes": 13845165,
+      "sha256": "5a69b0841d5a91fd767a24888c397526d17f21e13c88277125caafc485b14aa4"
+    },
+    {
+      "url": "/ro/client/bgm/g121-homura.mp3",
+      "source": "C:\\Users\\Administrator\\Pictures\\ROIMG\\LiSA - 炎 _ THE FIRST TAKE_320k.mp3",
+      "bytes": 17741805,
+      "sha256": "3f7e1d896c9d382e3bff2156ac8699bd54fc3945374c850f67fc948466b3f73e"
+    },
+    {
+      "url": "/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3",
+      "source": "C:\\Users\\Administrator\\Pictures\\ROIMG\\Superfly 『愛をこめて花束を』Music Video_320k.mp3",
+      "bytes": 12007725,
+      "sha256": "7b5df014e1dd9273456aea6f63c4aafabd440a55cd49947ef060cd515b7060e2"
+    },
+    {
+      "url": "/ro/client/bgm/g121-beautiful.mp3",
+      "source": "C:\\Users\\Administrator\\Pictures\\ROIMG\\Superfly『Beautiful』Music Video_320k.mp3",
+      "bytes": 12195885,
+      "sha256": "c523f02f897952981287bd792dc786549c1382425b96593dd366d27d3f859c74"
     }
   ],
   "playlists": {
-    "prt_fild08": ["g108-one-step-closer.mp3", "12-streamside.mp3"],
-    "g8l_hub": ["g108-theme-of-prontera22.mp3", "g108-one-step-closer.mp3", "12-streamside.mp3"]
+    "prt_fild08": [
+      "g108-one-step-closer.mp3",
+      "12-streamside.mp3"
+    ],
+    "g8l_hub": [
+      "g121-let-it-out.mp3",
+      "g121-hioriyitai.mp3",
+      "g121-homura.mp3",
+      "g121-ai-wo-komete-hanataba-wo.mp3",
+      "g121-beautiful.mp3"
+    ]
   },
-  "policySource": "PC9 user-provided South Gate and World Tree music supersession, 2026-10-04"
+  "policySource": "PC9 user-provided South Gate and World Tree music supersession, 2026-10-04",
+  "worldTreePolicySource": "PC9_WORLD_TREE_FIVE_TRACK_REPLACE_20261009; exact original bytes, ordered five-track loop"
 }

@@ -16,13 +16,25 @@ if(process.argv.includes('--playlist-only')) {
   const firstLoads=bgm.loads;set('prt_fild08');assert.equal(bgm.loads,firstLoads);
   bgm.onended();assert.equal(bgm.src,'streamside');set('prt_fild08');assert.equal(bgm.src,'streamside');
   bgm.onended();assert.match(bgm.src,/g108-one-step-closer.mp3$/);
-  const oldEnded=bgm.onended;set('g8l_hub');assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
-  oldEnded();assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
-  bgm.onended();assert.match(bgm.src,/g108-one-step-closer.mp3$/);bgm.onended();assert.equal(bgm.src,'streamside');
-  bgm.onended();assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
-  context.lastState.character.charId=10;set('g8l_hub');assert.match(bgm.src,/g108-theme-of-prontera22.mp3$/);
-  set('prontera');assert.equal(bgm.src,'prontera');assert.equal(bgm.loop,true);assert.equal(bgm.onended,null);
-  console.log('PASS 13 affected map playlist checks; source VM; no asset reimport or playback');
+  const tracks=['g121-let-it-out.mp3','g121-hioriyitai.mp3','g121-homura.mp3','g121-ai-wo-komete-hanataba-wo.mp3','g121-beautiful.mp3'];
+  const oldEnded=bgm.onended;set('g8l_hub');assert.equal(basename(bgm.src),tracks[0]);
+  oldEnded();assert.equal(basename(bgm.src),tracks[0]);
+  for(let cycle=0;cycle<2;cycle++) for(const track of tracks) {
+    assert.equal(basename(bgm.src),track);
+    const loads=bgm.loads;set('g8l_hub');assert.equal(bgm.loads,loads);
+    bgm.onended();
+  }
+  assert.equal(basename(bgm.src),tracks[0]);
+  bgm.onended();context.lastState.character.charId=10;set('g8l_hub');assert.equal(basename(bgm.src),tracks[0]);
+  const hubEnded=bgm.onended;set('prontera');assert.equal(bgm.src,'prontera');assert.equal(bgm.loop,true);assert.equal(bgm.onended,null);
+  hubEnded();assert.equal(bgm.src,'prontera');
+  context.worldMapTravelPresentation={isTransitionActive:()=>true};set('g8l_hub');assert.equal(bgm.src,'prontera');
+  context.worldMapTravelPresentation=null;set('g8l_hub');assert.equal(basename(bgm.src),tracks[0]);
+  const metadata=JSON.parse(readFileSync(join(root,'docs/ro-user-map-music-g108.json'),'utf8'));
+  assert.deepEqual(metadata.playlists.g8l_hub,tracks);
+  assert.deepEqual(Array.from(vm.runInContext('mapMusicPlaylists.g8l_hub',context),x=>basename(x)),tracks);
+  assert.deepEqual(metadata.playlists.prt_fild08,['g108-one-step-closer.mp3','12-streamside.mp3']);
+  console.log('PASS five-track order, two wraps, same-map state, stale handlers, character reset, South Gate/other maps, transition guard and metadata. Source VM only; no Browser/live proof.');
   process.exit(0);
 }
 const importedMaps = [
