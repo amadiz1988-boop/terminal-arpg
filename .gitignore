@@ -39,3 +39,25 @@ next-env.d.ts
 /tmp/
 /.local/
 /ops/ro-stack/runtime-evidence-*/
+
+# STRUCT_W2 / G8L-149: RO client-derived assets stay out of public Git.
+# Covered by private package ghost-island-web-runtime-assets-v1.1.0 or listed
+# as UNKNOWN in docs/project-control/inbox/STRUCT_W2_public-ro-unmanifested.json.
+# Already tracked files in these folders stay tracked.
+/public/ro/client/collection/
+/public/ro/client/maps/
+/public/ro/client/monsters/
+/public/ro/client/monster-actions/
+/public/ro/client/npcs/
+/public/ro/client/paperdoll/hair-color/
+/public/ro/client/rift-actions/
+/public/ro/client/showcase/equipment/
+/public/ro/client/showcase/ui/
+/public/ro/client/bgm/*.mp3
+/public/ro/client/floors/*.png
+/public/ro/client/items/*
+/public/ro/client/ui/*
+
+# STRUCT_W2 / G8L-149: historical .tmp-* evidence checkouts and Python caches.
+/.tmp-*/
+__pycache__/
