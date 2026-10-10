@@ -30,6 +30,13 @@ function data(){const native='3'.repeat(40),asset={repository:A.repository,ref:A
  private_assets:{manifest_sha256:A.manifest,package_sha256:A.package,required_paths:A.rows.map(r=>r.path)},
  database:{policy:'RETAIN',schema_before:before,schema_after:before,old_code_compatible:true,automatic_destructive_rollback:false},acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']}});}
 if(!isolated){
+ test('G122 private remote uses pinned URL without origin and rejects mismatched ref/sha',()=>{
+  const expected=["ls-remote","--exit-code",A.repository,A.ref];let calls=0;
+  E.verifyWebPrivateRemote(args=>{assert.deepEqual(args,expected);calls++;return A.sha+'\t'+A.ref;},A);assert.equal(calls,1);
+  for(const output of ['', '0'.repeat(40)+'\t'+A.ref,A.sha+'\t'+A.ref+'-other',A.sha+'\t'+A.ref+'\n'+A.sha+'\t'+A.ref])
+    assert.throws(()=>E.verifyWebPrivateRemote(args=>{assert.deepEqual(args,expected);return output;},A),/V2_PRIVATE_UNPUBLISHED/);
+  assert.throws(()=>E.verifyWebPrivateRemote(()=>{throw Error('V2_PRIVATE_GIT_SOURCE');},A),/V2_PRIVATE_GIT_SOURCE/);
+ });
  test('G122 exact five private ADD and one playlist replacement retain Native SQL and inherited scope',()=>{
  const d=data();assert.equal(validateReleaseData(d).kind,'WEB_PRIVATE_ADD');
  const m={release_data:d,candidate_commit:d.sources.web.sha,web_git_sha:d.sources.web.sha,canonical_branch:'test',files:d.inventory,removed_files:[],web_only_governance:{owner_task_id:'G122',transaction_id:d.release_id,product_predecessor:'OLD',product_fence:1,current_fence:1,native_changed:false,native_restart:false,assets_changed:true,sql_changed:false,config_changed:false,native_sha:d.sources.native.sha,asset_sha:A.parent}};
@@ -45,7 +52,7 @@ if(!isolated){
  const file=process.env.G122_READ_CONTRACT,raw=fs.readFileSync(file);assert.equal(hash(raw),'10B63CF91A9D885653688822BCB70251A084829DC66767B158D8B0929089BAC7');
  const c=JSON.parse(raw),saved=Object.fromEntries(Object.keys(c.processEnvironment).map(k=>[k,process.env[k]]));
  try{const m={release_data:data(),private_asset_source_root:c.commands[0].argv[2]};
- const result=E.readWebPrivateAddition({testMode:true,privateReadContract:file},m,{verifyRemote:false});assert.equal(result.payload.size,5);assert.deepEqual(Object.fromEntries(Object.keys(c.processEnvironment).map(k=>[k,process.env[k]])),saved);
+ const result=E.readWebPrivateAddition({testMode:true,privateReadContract:file},m,{verifyRemote:true});assert.equal(result.proof.remote_verified,true);assert.equal(result.payload.size,5);assert.deepEqual(Object.fromEntries(Object.keys(c.processEnvironment).map(k=>[k,process.env[k]])),saved);
  assert.throws(()=>E.readWebPrivateAddition({testMode:true},m,{verifyRemote:false}),/CONTRACT_REQUIRED/);
  assert.throws(()=>E.readWebPrivateAddition({testMode:true},{...m,private_asset_read_contract:{path:file,sha256:'0'.repeat(64)}},{verifyRemote:false}),/CONTRACT_HASH/);
  for(const r of A.rows){const b=result.payload.get(r.path);assert.equal(b.length,r.size);assert.equal(hash(b),r.sha256);}

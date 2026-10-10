@@ -95,6 +95,11 @@ function published(root,ref,sha){
   return {sha,ref,root:path.resolve(root)};
 }
 // Read exact immutable private Git objects. No checkout, filters or public source relabel.
+export function verifyWebPrivateRemote(run,a){
+  // The validated release pins the repository; a private bare store need not
+  // configure a local origin alias. Require the exact requested ref and SHA.
+  check(run(['ls-remote','--exit-code',a.repository,a.ref])===a.sha+'\t'+a.ref,'V2_PRIVATE_UNPUBLISHED');
+}
 export function readWebPrivateAddition(c,m,{verifyRemote=true}={}){
   const d=m.release_data;if(!isPrivateAddition(d))return null;
   check(verifyRemote||c.testMode===true,'V2_PRIVATE_REMOTE_REQUIRED');
@@ -112,8 +117,7 @@ export function readWebPrivateAddition(c,m,{verifyRemote=true}={}){
     env:{...process.env,...env,GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'Never'},maxBuffer:32*1024*1024,...(binary?{}:{encoding:'utf8'})});
     check(!result.error&&result.status===0,'V2_PRIVATE_GIT_SOURCE');return binary?result.stdout:result.stdout.trim();};
   check(run(['rev-parse',a.sha+'^'])===a.parent,'V2_PRIVATE_PARENT');
-  if(verifyRemote){check(run(['remote','get-url','origin'])===a.repository,'V2_PRIVATE_REPOSITORY');
-    check(run(['ls-remote','--exit-code','origin',a.ref]).split(/\s+/)[0]===a.sha,'V2_PRIVATE_UNPUBLISHED');}
+  if(verifyRemote)verifyWebPrivateRemote(run,a);
   const blob=p=>run(['cat-file','blob',a.sha+':'+p],true);
   const manifest=validatePrivateAdditionPackage(d,blob('krm/v1/manifest/manifest.json'),blob('krm/v1/asset-package.json'));
   const rows=new Map(manifest.assets.map(x=>[x.relative_path,x]));
