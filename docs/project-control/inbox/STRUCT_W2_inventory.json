@@ -5637,5 +5637,3008 @@
     "reason": "Clean, HEAD not merged into origin/main or main HEAD; kept"
    }
   ]
+ },
+ "continuation_20261010": {
+  "source_checkpoint": "9e60f562",
+  "step1_unrelated": {
+   "verified_files": 204,
+   "mismatch": 0,
+   "removed": 193,
+   "restored_to_head": 25,
+   "deleted_untracked": 168,
+   "kept_recent_72h": 11,
+   "files": [
+    {
+     "path": "docs/RO_OFFICIAL_UI_ASSET_POLICY.md",
+     "status": "M",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "b6fa2398018fd21ae339515bba57deff112a4eb8",
+     "ref_blob": "b6fa2398018fd21ae339515bba57deff112a4eb8",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "docs/persistent-server-agent-roadmap.md",
+     "status": "M",
+     "ref": "test/persistent-agent-runtime-preconditions",
+     "work_blob": "e7677df3c8e9dffe5bbfee9367157ff7f653a99b",
+     "ref_blob": "e7677df3c8e9dffe5bbfee9367157ff7f653a99b",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "docs/ro-asset-index/monsters.json",
+     "status": "M",
+     "ref": "fix/post-exit-web-auto-v1",
+     "work_blob": "b7677953357b348fae254d48350da223fbc16a59",
+     "ref_blob": "b7677953357b348fae254d48350da223fbc16a59",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "docs/ro-floor-theme-asset-index.json",
+     "status": "M",
+     "ref": "codex/prontera-floor-10-preview",
+     "work_blob": "e239b6ed23cfeb83b265b90a6ab6ec3add87e233",
+     "ref_blob": "e239b6ed23cfeb83b265b90a6ab6ec3add87e233",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/auction-service.mjs",
+     "status": "M",
+     "ref": "codex/g133-auction-freshness",
+     "work_blob": "09ae5fdefb8422ffae557b42138c6b07bbaaa1a8",
+     "ref_blob": "09ae5fdefb8422ffae557b42138c6b07bbaaa1a8",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "ops/ro-stack/dashboard-db.mjs",
+     "status": "M",
+     "ref": "feat/admin-web-diagnostic-report-v1",
+     "work_blob": "c28eff2e0203cf50dd399f9d2b52b622506ede05",
+     "ref_blob": "c28eff2e0203cf50dd399f9d2b52b622506ede05",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/ro-asset-resolver.js",
+     "status": "M",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "d60e7c1bd0046089c3e6b2b31fac2701949dec91",
+     "ref_blob": "d60e7c1bd0046089c3e6b2b31fac2701949dec91",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/ro-floor-theme.css",
+     "status": "M",
+     "ref": "codex/prontera-floor-10-preview",
+     "work_blob": "1ab2a844078b9b7ac8ce26545181ddab007bcb33",
+     "ref_blob": "1ab2a844078b9b7ac8ce26545181ddab007bcb33",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/ro-floor-theme.js",
+     "status": "M",
+     "ref": "codex/prontera-floor-10-preview",
+     "work_blob": "00b0fd6df451de975f8a00db2075c2b638396e30",
+     "ref_blob": "00b0fd6df451de975f8a00db2075c2b638396e30",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/ro-ui-kit.css",
+     "status": "M",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "695de81773b4109c35377fd33fc4007a31f8917f",
+     "ref_blob": "695de81773b4109c35377fd33fc4007a31f8917f",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/demo-tunnel.ps1",
+     "status": "M",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "b037f971386b331371b8f12093949a17491bbf25",
+     "ref_blob": "b037f971386b331371b8f12093949a17491bbf25",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/demo-watchdog.ps1",
+     "status": "M",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "13266336f9751f4b6d156e99a7f9027765aa3697",
+     "ref_blob": "13266336f9751f4b6d156e99a7f9027765aa3697",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/openkore-instance.ps1",
+     "status": "M",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "183fc02d26260938ae14940999f5aaa157bba034",
+     "ref_blob": "183fc02d26260938ae14940999f5aaa157bba034",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/openkore-plugins/status-export/status-export.pl",
+     "status": "M",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "3887075c3dda3f15089c823b6f75d310b468d867",
+     "ref_blob": "3887075c3dda3f15089c823b6f75d310b468d867",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/patches/persistent-agent-rollout.patch",
+     "status": "M",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "7bce1e959017a326141a48d0473ea0244fae6689",
+     "ref_blob": "7bce1e959017a326141a48d0473ea0244fae6689",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/relocation-command-surface.mjs",
+     "status": "M",
+     "ref": "codex/web-review-fixes-20261010",
+     "work_blob": "98d3e8d6d8e77438845dc7d28a7cd871fce2e90a",
+     "ref_blob": "98d3e8d6d8e77438845dc7d28a7cd871fce2e90a",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/test-relocation-command-surface.mjs",
+     "status": "M",
+     "ref": "codex/web-review-fixes-20261010",
+     "work_blob": "c2b7e8b43f22c191010e711506c6c148191945e2",
+     "ref_blob": "c2b7e8b43f22c191010e711506c6c148191945e2",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/test-relocation-policy.mjs",
+     "status": "M",
+     "ref": "codex/web-review-fixes-20261010",
+     "work_blob": "3f099b319648274a7a552c0e643f4eabf6ff0dda",
+     "ref_blob": "3f099b319648274a7a552c0e643f4eabf6ff0dda",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "public/ro/client/manifest.json",
+     "status": "M",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "720d840c7e8a104e7e01ce0dcb4de875358fbd1a",
+     "ref_blob": "720d840c7e8a104e7e01ce0dcb4de875358fbd1a",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "public/ro/data/skill-trees.json",
+     "status": "M",
+     "ref": "fix/post-exit-web-auto-v1",
+     "work_blob": "b33d6cd4d5c281e934914c3e6f650b6e9917dc93",
+     "ref_blob": "b33d6cd4d5c281e934914c3e6f650b6e9917dc93",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "scripts/lib/player-scenario/action-registry.mjs",
+     "status": "M",
+     "ref": "codex/g8l92-storage-tooling",
+     "work_blob": "1aaee9268d60057f84564b8775f2f90d06190970",
+     "ref_blob": "1aaee9268d60057f84564b8775f2f90d06190970",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "scripts/lib/player-scenario/service-scenarios.mjs",
+     "status": "M",
+     "ref": "codex/g8l92-storage-tooling",
+     "work_blob": "cf7fa4914134103b4e36c5829e86f37dc0192863",
+     "ref_blob": "cf7fa4914134103b4e36c5829e86f37dc0192863",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "scripts/lib/player-scenario/trace-adapter.mjs",
+     "status": "M",
+     "ref": "codex/forge-brothers-refine-v1",
+     "work_blob": "ac8ad04c8cec87466cdd487d66a0c5b3db1c0eaa",
+     "ref_blob": "ac8ad04c8cec87466cdd487d66a0c5b3db1c0eaa",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "scripts/storage-budget-guard.mjs",
+     "status": "M",
+     "ref": "codex/g106-recovery-consumers-v1",
+     "work_blob": "58e233d443b0754d37d77de6c0eb0a309a9f5040",
+     "ref_blob": "58e233d443b0754d37d77de6c0eb0a309a9f5040",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "scripts/test-auction-web-integration.mjs",
+     "status": "M",
+     "ref": "codex/g133-auction-freshness",
+     "work_blob": "f2163b6a449951f2bccf0646421bd96a3f719892",
+     "ref_blob": "f2163b6a449951f2bccf0646421bd96a3f719892",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "scripts/test-monster-display-names.mjs",
+     "status": "M",
+     "ref": "feature/ui4-skill-map-zhtw",
+     "work_blob": "39898512589e6c2eb38c2678b32a527387eec760",
+     "ref_blob": "39898512589e6c2eb38c2678b32a527387eec760",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "scripts/test-player-action-trace-foundation.mjs",
+     "status": "M",
+     "ref": "codex/g8l92-storage-tooling",
+     "work_blob": "fe8e77f92d0704ffb3d3bb6c872b081dc9d15ede",
+     "ref_blob": "fe8e77f92d0704ffb3d3bb6c872b081dc9d15ede",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "scripts/test-service-scenarios.mjs",
+     "status": "M",
+     "ref": "codex/g8l92-storage-tooling",
+     "work_blob": "de0c2568210f9c4f5ca42f09c11d15c7c7b2eadc",
+     "ref_blob": "de0c2568210f9c4f5ca42f09c11d15c7c7b2eadc",
+     "result": "REMOVED",
+     "action": "RESTORED_TO_HEAD"
+    },
+    {
+     "path": "scripts/test-storage-budget-guard.mjs",
+     "status": "M",
+     "ref": "codex/g106-recovery-consumers-v1",
+     "work_blob": "b5f543ad0993aebffcafabb4a999761e53cf2b3e",
+     "ref_blob": "b5f543ad0993aebffcafabb4a999761e53cf2b3e",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/references/dashboard-headgear-view-mappings.json",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "829dbd444ddba6f6370f09b1e10f62b555aaca77",
+     "ref_blob": "829dbd444ddba6f6370f09b1e10f62b555aaca77",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/references/dashboard-iteminfo-resource-overrides.json",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "a1c5c926caf1a474eb91707868f826295735f460",
+     "ref_blob": "a1c5c926caf1a474eb91707868f826295735f460",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/references/dashboard-monster-jobname-mappings.json",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "6cf99ab41db9c8a4bc8fdd0b528319d532b6d192",
+     "ref_blob": "6cf99ab41db9c8a4bc8fdd0b528319d532b6d192",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/references/dashboard-paper-doll-visual-mappings.json",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "2e6b4e5d64c69cd321f3026afb5cbcd1b8bb8d0f",
+     "ref_blob": "2e6b4e5d64c69cd321f3026afb5cbcd1b8bb8d0f",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/references/dashboard-runtime-item-requirements.json",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "39e16914b083d3d54f6ca175d38684197acb6fee",
+     "ref_blob": "39e16914b083d3d54f6ca175d38684197acb6fee",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/references/index-schema.md",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "7bb217c2181a45796105f752d5ee931fc51c7215",
+     "ref_blob": "7bb217c2181a45796105f752d5ee931fc51c7215",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/references/pilot-item-icons.json",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "74c294e32f8f4092832989875ca14f79b3a33a28",
+     "ref_blob": "74c294e32f8f4092832989875ca14f79b3a33a28",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/build-dashboard-monster-jobname-reference.mjs",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "72c510ab72365cff5bd3564dfcd29dc3d461580f",
+     "ref_blob": "72c510ab72365cff5bd3564dfcd29dc3d461580f",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/build-eden-npc-index.mjs",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "dbb380b918543c88fe6c197dd2e08fbe26ac8ee8",
+     "ref_blob": "dbb380b918543c88fe6c197dd2e08fbe26ac8ee8",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/build-first-job-skill-index.mjs",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "48eec7f0a55b6204ce3466c48fee10437d3d8e7b",
+     "ref_blob": "48eec7f0a55b6204ce3466c48fee10437d3d8e7b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/extract-dashboard-headgear.ps1",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "43038212d85a48b8f7bafa64e2ba146dcba7da10",
+     "ref_blob": "43038212d85a48b8f7bafa64e2ba146dcba7da10",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/extract-eden-npcs.ps1",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "a08d66087f29db49de547859ca9a7768c66c8e29",
+     "ref_blob": "a08d66087f29db49de547859ca9a7768c66c8e29",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/extract-first-job-paper-doll.ps1",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "a29ebd42a972f7d8aa7acb7f1f6503ff711c133b",
+     "ref_blob": "a29ebd42a972f7d8aa7acb7f1f6503ff711c133b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/extract-first-job-skill-icons.ps1",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "65182a3239a8c977dee7e91605b567aae43a152a",
+     "ref_blob": "65182a3239a8c977dee7e91605b567aae43a152a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/extract-pilot-map.ps1",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "84bb4a416132d1ac2c7218258baaf36031fa3712",
+     "ref_blob": "84bb4a416132d1ac2c7218258baaf36031fa3712",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/extract-pilot-monsters.ps1",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "c10fecfc1e6ddd077b0d48b28569fb6454f2ee2b",
+     "ref_blob": "c10fecfc1e6ddd077b0d48b28569fb6454f2ee2b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-asset-index/scripts/validate-indexes.mjs",
+     "status": "??",
+     "ref": "feature/ui4-skill-map-zhtw",
+     "work_blob": "6e387a553ad09735986a0fdf63e3bc0d5f6a4698",
+     "ref_blob": "6e387a553ad09735986a0fdf63e3bc0d5f6a4698",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/SKILL.md",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "81fa0a3d65ae485843ff0c1bb7fe9f8cddc87ce3",
+     "ref_blob": "81fa0a3d65ae485843ff0c1bb7fe9f8cddc87ce3",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/references/character-select-pilot-assets.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "f26d8f0c8d8ccd2275f4d364ddd12d379450c4bf",
+     "ref_blob": "f26d8f0c8d8ccd2275f4d364ddd12d379450c4bf",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/references/equipment-pilot-assets.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "79cdf8b3870f4c638dc1064b61477e4a37df0070",
+     "ref_blob": "79cdf8b3870f4c638dc1064b61477e4a37df0070",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/references/login-background-assets.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "e56edc341c5ddd14dd42cf966c4b6f0898df24ad",
+     "ref_blob": "e56edc341c5ddd14dd42cf966c4b6f0898df24ad",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/references/login-pilot-assets.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "e1f2277d65a80e7710712846c49ccdd4daaa6531",
+     "ref_blob": "e1f2277d65a80e7710712846c49ccdd4daaa6531",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/references/pilot-assets.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "2fa3d6c3c3ad5f804e1af8a25cf94487708d3266",
+     "ref_blob": "2fa3d6c3c3ad5f804e1af8a25cf94487708d3266",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/references/status-pilot-assets.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "3de21de271529be8941c69eadaf6915b38b5f5ff",
+     "ref_blob": "3de21de271529be8941c69eadaf6915b38b5f5ff",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/scripts/build-indexes.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "220b7574c58ad19336b1ce4dbb70a9b12942735a",
+     "ref_blob": "220b7574c58ad19336b1ce4dbb70a9b12942735a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": ".agents/skills/ro-original-ui/scripts/extract-ro-ui-assets.ps1",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "01d9a9ef840c08ee9500ef9bc55029a639a79482",
+     "ref_blob": "01d9a9ef840c08ee9500ef9bc55029a639a79482",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/PRODUCTION_PA_CANARY_CAPABILITY_PROFILE.md",
+     "status": "??",
+     "ref": "governance/p0a-pa-production-canary-v1",
+     "work_blob": "a4fa5ba978e8ea2bda7e843ba4f600c30c80685a",
+     "ref_blob": "a4fa5ba978e8ea2bda7e843ba4f600c30c80685a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/economy/mob-zeny-drop-native-slice-v1.md",
+     "status": "??",
+     "ref": "codex/refine-drop-preservation-20261008",
+     "work_blob": "94062576b0a579a73dbe44f9a9861a16803e8ba5",
+     "ref_blob": "94062576b0a579a73dbe44f9a9861a16803e8ba5",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/economy/mob-zeny-drop-tool.md",
+     "status": "??",
+     "ref": "codex/ci824-mob-zeny-drop-v1",
+     "work_blob": "6ebfaafe0679fea17b9d6431b09cab8e5a51f332",
+     "ref_blob": "6ebfaafe0679fea17b9d6431b09cab8e5a51f332",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/openkore-reference/standard-farm-map-special-transport-backlog.json",
+     "status": "??",
+     "ref": "codex/prontera-floor-10-preview",
+     "work_blob": "50de7df0a00bb758561bea6dc9039f0e2aab301e",
+     "ref_blob": "50de7df0a00bb758561bea6dc9039f0e2aab301e",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/project-control/inbox/CI824_HUNT_SETTINGS_V3_REFACTOR_NOTICE_20261007.md",
+     "status": "??",
+     "ref": "codex/auction-g133-integrated",
+     "work_blob": "59ab49d796bc3f4750ac8997d44344896db22f8b",
+     "ref_blob": "59ab49d796bc3f4750ac8997d44344896db22f8b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/project-control/storage-top3-retention-review-20261001.md",
+     "status": "??",
+     "ref": "codex/storage-growth-containment-v1",
+     "work_blob": "7f75c92a2eab7c448d73bf5621102a8d007dcf6a",
+     "ref_blob": "7f75c92a2eab7c448d73bf5621102a8d007dcf6a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/project-control/unified-observability-incident-research.md",
+     "status": "??",
+     "ref": "codex/g8l31-adoption-readiness-v1",
+     "work_blob": "01e4169b08f5d4a1733031957322e4ea4fd9666d",
+     "ref_blob": "01e4169b08f5d4a1733031957322e4ea4fd9666d",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/project-control/unified-observability-incident-status.md",
+     "status": "??",
+     "ref": "codex/g8l31-adoption-readiness-v1",
+     "work_blob": "fd675996e4b67c4f7c67ac3f79850d2296a5a557",
+     "ref_blob": "fd675996e4b67c4f7c67ac3f79850d2296a5a557",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/project-control/unified-observability-reuse-gate.json",
+     "status": "??",
+     "ref": "codex/g8l31-adoption-readiness-v1",
+     "work_blob": "e0e81df405b15f9414e28235dee524144d7157ce",
+     "ref_blob": "e0e81df405b15f9414e28235dee524144d7157ce",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/research/card-gacha-currency-design-v1.md",
+     "status": "??",
+     "ref": "codex/gacha-world-tree-entry-v1",
+     "work_blob": "e3b2fcfcfaca0eadf51ac9f158ca17eff2c32443",
+     "ref_blob": "e3b2fcfcfaca0eadf51ac9f158ca17eff2c32443",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "docs/research/refine-rules-and-materials-v1.md",
+     "status": "??",
+     "ref": "codex/gacha-world-tree-entry-v1",
+     "work_blob": "9ec909f12ec67442ea14b1a50ea675607a84794f",
+     "ref_blob": "9ec909f12ec67442ea14b1a50ea675607a84794f",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "docs/ro-asset-index/equipment.json",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "b372b8d0aa62114ba4aea8fb624005d7b0412075",
+     "ref_blob": "b372b8d0aa62114ba4aea8fb624005d7b0412075",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/ro-asset-index/item-art-provenance.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "4d42fce09c8abece2df5671403775c62f059ec9d",
+     "ref_blob": "4d42fce09c8abece2df5671403775c62f059ec9d",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/ro-asset-index/items.json",
+     "status": "??",
+     "ref": "codex/g106-recovery-consumers-v1",
+     "work_blob": "2a86146c455b571ac6990ea7b3ea815ea1624d75",
+     "ref_blob": "2a86146c455b571ac6990ea7b3ea815ea1624d75",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/ro-asset-index/maps.json",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "227b3a925aca678458d6c5edd23c258d4655c0cb",
+     "ref_blob": "227b3a925aca678458d6c5edd23c258d4655c0cb",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/ro-asset-index/npcs.json",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "41f99da10d306b70d70bd954d84b9c84fe3ca527",
+     "ref_blob": "41f99da10d306b70d70bd954d84b9c84fe3ca527",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/ro-asset-index/paper-doll.json",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "c2546cf7173afac20da85041fb9e50c0c2995954",
+     "ref_blob": "c2546cf7173afac20da85041fb9e50c0c2995954",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/ro-ui-original-baseline.md",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "bbd54f82e460ebeb5b8b756cba4ea44b9748d537",
+     "ref_blob": "bbd54f82e460ebeb5b8b756cba4ea44b9748d537",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/ro-ui-sound-index.json",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "a0b79663e6764add1e8ea86822fd93b2a999f651",
+     "ref_blob": "a0b79663e6764add1e8ea86822fd93b2a999f651",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "docs/web-experience-observatory-phase4a.md",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "41dac1d80d0f9c3cb45f348111bafe34ab17740a",
+     "ref_blob": "41dac1d80d0f9c3cb45f348111bafe34ab17740a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/admin/server-ops.css",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "62201a2c76681f8c7e6af8a20b99b8ee3abbebab",
+     "ref_blob": "62201a2c76681f8c7e6af8a20b99b8ee3abbebab",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/admin/server-ops.html",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "365b68356862b8a0d3321b84c5ba0a52ba2ae166",
+     "ref_blob": "365b68356862b8a0d3321b84c5ba0a52ba2ae166",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-candidate/bulbasaur-grok-v1/happy.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "270cf6aaef52c7c07f68d83635c22cc929c0688b",
+     "ref_blob": "270cf6aaef52c7c07f68d83635c22cc929c0688b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-candidate/bulbasaur-grok-v1/idle.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "757b13c85752428c044b2e1e1bba9965f4632638",
+     "ref_blob": "757b13c85752428c044b2e1e1bba9965f4632638",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-candidate/bulbasaur-grok-v1/manifest.json",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "6a47df601c1ee145184b4020e2fae33eb62ab02a",
+     "ref_blob": "6a47df601c1ee145184b4020e2fae33eb62ab02a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-candidate/bulbasaur-grok-v1/pant.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "c3cbc9c5dbeba9405156642946d246c7e13ed1f4",
+     "ref_blob": "c3cbc9c5dbeba9405156642946d246c7e13ed1f4",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-candidate/bulbasaur-grok-v1/run.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "c01d5dcb0d6c18bcdb5df3b88387df672f825a75",
+     "ref_blob": "c01d5dcb0d6c18bcdb5df3b88387df672f825a75",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-candidate/bulbasaur-grok-v1/sleep.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "d637a33924339e6f75cf0a6c3a79d55a93b8d8f7",
+     "ref_blob": "d637a33924339e6f75cf0a6c3a79d55a93b8d8f7",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-candidate/bulbasaur-grok-v1/walk.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "e76c218d58b543ab544faf1a8f04613c0dedb1e5",
+     "ref_blob": "e76c218d58b543ab544faf1a8f04613c0dedb1e5",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/README.preview.md",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "471066ae4df45d5ec08a6909ec8e5978cb5e7d20",
+     "ref_blob": "471066ae4df45d5ec08a6909ec8e5978cb5e7d20",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/charmander/happy.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "f28cd0b6ec84dd8abf41ffa44010c911a3707f3f",
+     "ref_blob": "f28cd0b6ec84dd8abf41ffa44010c911a3707f3f",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/charmander/idle.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "4122a7f9079dda61ede6800ec541b3e002d6deeb",
+     "ref_blob": "4122a7f9079dda61ede6800ec541b3e002d6deeb",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/charmander/manifest.preview.json",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "7e85ef1950a512cdcfc29adb71390b53be9029af",
+     "ref_blob": "7e85ef1950a512cdcfc29adb71390b53be9029af",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/charmander/walk.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "231740fda2c112c4a2606dbd1ffed83b393c2313",
+     "ref_blob": "231740fda2c112c4a2606dbd1ffed83b393c2313",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/cross-character-72px.preview.png",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "4f98b7cc79ac543eb36fbaab65ca31460b5fafc9",
+     "ref_blob": "4f98b7cc79ac543eb36fbaab65ca31460b5fafc9",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/pikachu/happy.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "ed9eec62702151a111ed3e8446463b485f29c764",
+     "ref_blob": "ed9eec62702151a111ed3e8446463b485f29c764",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/pikachu/idle.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "d098654c30157bb00bcfa8d41a070aece30668b9",
+     "ref_blob": "d098654c30157bb00bcfa8d41a070aece30668b9",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/pikachu/manifest.preview.json",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "98f1fe0052e04eaa053ac679fc2509285f0d89e0",
+     "ref_blob": "98f1fe0052e04eaa053ac679fc2509285f0d89e0",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/pikachu/walk.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "2608943f97cb22750e61a2a91ef581948312ff68",
+     "ref_blob": "2608943f97cb22750e61a2a91ef581948312ff68",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/squirtle/happy.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "620e4759690e0c6220bd7fc59dbfcfadbee5a0cc",
+     "ref_blob": "620e4759690e0c6220bd7fc59dbfcfadbee5a0cc",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/squirtle/idle.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "5c72853dd2e98cb9782b8d7d6681b68435442e9a",
+     "ref_blob": "5c72853dd2e98cb9782b8d7d6681b68435442e9a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/squirtle/manifest.preview.json",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "ff9c52f2c1c0692ac3efd15d54ebb5aa46849359",
+     "ref_blob": "ff9c52f2c1c0692ac3efd15d54ebb5aa46849359",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets-preview/squirtle/walk.preview.webp",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "37e9d289eb6190808fc2c93931dd69a1d6c3d432",
+     "ref_blob": "37e9d289eb6190808fc2c93931dd69a1d6c3d432",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/angeling/happy.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "6b42906376698fa1c4e1b1d91fb0165f314dd761",
+     "ref_blob": "6b42906376698fa1c4e1b1d91fb0165f314dd761",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/angeling/idle.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "306b44c47d4ac74f5f2c8eb1445d8b83f53c1507",
+     "ref_blob": "306b44c47d4ac74f5f2c8eb1445d8b83f53c1507",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/angeling/manifest.json",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "db70e84e51d7ddaad64cadc947bae07faf8f552c",
+     "ref_blob": "db70e84e51d7ddaad64cadc947bae07faf8f552c",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/angeling/pant.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "a2328b4243b27821b8bc57c4c2cb931999be0149",
+     "ref_blob": "a2328b4243b27821b8bc57c4c2cb931999be0149",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/angeling/run.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "b9b281df37d8dd185443e027c33dc7364348a4ef",
+     "ref_blob": "b9b281df37d8dd185443e027c33dc7364348a4ef",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/angeling/sleep.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "23d34cbf66dd462439be5890efb3c6e88a14d898",
+     "ref_blob": "23d34cbf66dd462439be5890efb3c6e88a14d898",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/angeling/walk.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "b9b281df37d8dd185443e027c33dc7364348a4ef",
+     "ref_blob": "b9b281df37d8dd185443e027c33dc7364348a4ef",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/baphomet/happy.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "20633907da2dce377689ca3f41cebd78249af898",
+     "ref_blob": "20633907da2dce377689ca3f41cebd78249af898",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/baphomet/idle.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "24cdad108c410ec17ab4a23f5de780d0e44750ab",
+     "ref_blob": "24cdad108c410ec17ab4a23f5de780d0e44750ab",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/baphomet/manifest.json",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "484d5bc44bb9d58475ed4a74d547bb5c5e86c88d",
+     "ref_blob": "484d5bc44bb9d58475ed4a74d547bb5c5e86c88d",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/baphomet/pant.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "8211c2af32515841735122cf6b1afadaacca4a10",
+     "ref_blob": "8211c2af32515841735122cf6b1afadaacca4a10",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/baphomet/run.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "a058c620750a16e24a9953429b12f15eedf7cb14",
+     "ref_blob": "a058c620750a16e24a9953429b12f15eedf7cb14",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/baphomet/sleep.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "b8e8d0060a11bcfce5a039505c39258245e74853",
+     "ref_blob": "b8e8d0060a11bcfce5a039505c39258245e74853",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/baphomet/walk.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "a058c620750a16e24a9953429b12f15eedf7cb14",
+     "ref_blob": "a058c620750a16e24a9953429b12f15eedf7cb14",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/moonlight/happy.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "892bfcb0eeca4fd3824f48ec7f1cd433bbd6df04",
+     "ref_blob": "892bfcb0eeca4fd3824f48ec7f1cd433bbd6df04",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/moonlight/idle.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "7bc77b891bc0d8a7982b3a8c0e7ed3024139b925",
+     "ref_blob": "7bc77b891bc0d8a7982b3a8c0e7ed3024139b925",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/moonlight/manifest.json",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "9140df0595411094d8a68603ad5ba47564151c37",
+     "ref_blob": "9140df0595411094d8a68603ad5ba47564151c37",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/moonlight/pant.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "550c097daeb1162c183e0d3717f9e69fcc908115",
+     "ref_blob": "550c097daeb1162c183e0d3717f9e69fcc908115",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/moonlight/run.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "a9cb9071c2c082be9551f5af0363a38fe521f396",
+     "ref_blob": "a9cb9071c2c082be9551f5af0363a38fe521f396",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/moonlight/sleep.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "af28b48f9675a76db98b73a7df47b4aa593fc61e",
+     "ref_blob": "af28b48f9675a76db98b73a7df47b4aa593fc61e",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/moonlight/walk.webp",
+     "status": "??",
+     "ref": "codex/github-authority-v4",
+     "work_blob": "a9cb9071c2c082be9551f5af0363a38fe521f396",
+     "ref_blob": "a9cb9071c2c082be9551f5af0363a38fe521f396",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/login-ambient.js",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "292a328caa0c3e34329f7be427c48d0c716b2695",
+     "ref_blob": "292a328caa0c3e34329f7be427c48d0c716b2695",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/mission-interaction-stage.js",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "dbe222441d1c8d378b2cd7fbc7f3faa44c471c72",
+     "ref_blob": "dbe222441d1c8d378b2cd7fbc7f3faa44c471c72",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/npc-visual-manifest.js",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "4a036b32fc4319fc6a051b1a35f395af1fa00988",
+     "ref_blob": "4a036b32fc4319fc6a051b1a35f395af1fa00988",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/pet-showcase.js",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "82aef48ce93f6e090226a51bf92939013784988e",
+     "ref_blob": "82aef48ce93f6e090226a51bf92939013784988e",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/gacha-v1/app.js",
+     "status": "??",
+     "ref": "codex/gacha-world-tree-entry-v1",
+     "work_blob": "f14af82600c18628df30e704f834cf75d5584ef6",
+     "ref_blob": "f14af82600c18628df30e704f834cf75d5584ef6",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/gacha-v1/check.html",
+     "status": "??",
+     "ref": "codex/gacha-world-tree-entry-v1",
+     "work_blob": "c110af36785b0d4a62cb3b3e0a1189db07d000bd",
+     "ref_blob": "c110af36785b0d4a62cb3b3e0a1189db07d000bd",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/gacha-v1/index.html",
+     "status": "??",
+     "ref": "codex/gacha-world-tree-entry-v1",
+     "work_blob": "907f587e907ac71c7061f38cc3ca1753878e8e0c",
+     "ref_blob": "907f587e907ac71c7061f38cc3ca1753878e8e0c",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs",
+     "status": "??",
+     "ref": "codex/gacha-world-tree-entry-v1",
+     "work_blob": "b838cd691d1d14b32621bb1ed70637637b4a844a",
+     "ref_blob": "b838cd691d1d14b32621bb1ed70637637b4a844a",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/gacha-v1/styles.css",
+     "status": "??",
+     "ref": "codex/gacha-world-tree-entry-v1",
+     "work_blob": "598ae2671df12170e5dced8b6d5e406bd8917368",
+     "ref_blob": "598ae2671df12170e5dced8b6d5e406bd8917368",
+     "result": "RECENT_72H_KEEP",
+     "action": null
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/hunt-settings-v3/RESULTS.md",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "31ed13724f865bfc06eeefe9ed61e7e22a81d1c3",
+     "ref_blob": "31ed13724f865bfc06eeefe9ed61e7e22a81d1c3",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/hunt-settings-v3/app.js",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "60076d44af521fd9457f0bfaf8dd25521f1d3cd5",
+     "ref_blob": "60076d44af521fd9457f0bfaf8dd25521f1d3cd5",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/hunt-settings-v3/index.html",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "affaddadfb9711811ae7069691e8ea88131d73e9",
+     "ref_blob": "affaddadfb9711811ae7069691e8ea88131d73e9",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/hunt-settings-v3/styles.css",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "3921e0e3fa367d79c7e0710881ec0ea42533a223",
+     "ref_blob": "3921e0e3fa367d79c7e0710881ec0ea42533a223",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/patches/eden-equipment-no-upper-level.patch",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "f37a9b53e35fbfab52c53c6ab00fcf2e7d73eff7",
+     "ref_blob": "f37a9b53e35fbfab52c53c6ab00fcf2e7d73eff7",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/patches/eden-equipment40-no-upper-level.patch",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "66be4cd416d7d7a8f3c34c1e40f7591c5e19d64e",
+     "ref_blob": "66be4cd416d7d7a8f3c34c1e40f7591c5e19d64e",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/patches/persistent-agent.patch",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "7311d3eaed4b2d30d992f039d169ba3413a20790",
+     "ref_blob": "7311d3eaed4b2d30d992f039d169ba3413a20790",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/audit-course-a-rollout.ps1",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "cc737b4f90718704fde167e7b47d1b0c89340bf8",
+     "ref_blob": "cc737b4f90718704fde167e7b47d1b0c89340bf8",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/audit-map-entity-count.ps1",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "9eb5c5e1f1e95a828e6a735f992d889aa829ca49",
+     "ref_blob": "9eb5c5e1f1e95a828e6a735f992d889aa829ca49",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/new-pr13-rollback-artifact.ps1",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "ddda158342dfe396ce993e0b32f0940242e2a0f9",
+     "ref_blob": "ddda158342dfe396ce993e0b32f0940242e2a0f9",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/provision-agent-state.ps1",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "af29dade87f54936f6a1b6fdfd43af92fe81e317",
+     "ref_blob": "af29dade87f54936f6a1b6fdfd43af92fe81e317",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/quest-content/eden-26-40-routes.json",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "5ac52511995a890bdc194de06c3847882a3dbc7c",
+     "ref_blob": "5ac52511995a890bdc194de06c3847882a3dbc7c",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/quest-content/first-job.json",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "2cf12e1faa623249c5efd6f9edf10436382a615b",
+     "ref_blob": "2cf12e1faa623249c5efd6f9edf10436382a615b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/quest-sequences/eden-course-a.json",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "ef5790fbf6a16292733755934d35461f7cb1c560",
+     "ref_blob": "ef5790fbf6a16292733755934d35461f7cb1c560",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/quest-runtime/contracts.d.mts",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "3cf6f60db2613ba21b696c51ecffe53e7cac3f8b",
+     "ref_blob": "3cf6f60db2613ba21b696c51ecffe53e7cac3f8b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/quest-runtime/mission-interaction-contract.d.mts",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "f912a92e932c61eda52dc8dcced0da9e99741241",
+     "ref_blob": "f912a92e932c61eda52dc8dcced0da9e99741241",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/001-persistent-agent.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "594656fab76d68499f9b4f1af08cff45beef0d1b",
+     "ref_blob": "594656fab76d68499f9b4f1af08cff45beef0d1b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/002-quest-runtime.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "e68bee3d691012b940b848aad284c2a8c68f5095",
+     "ref_blob": "e68bee3d691012b940b848aad284c2a8c68f5095",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/003-persistent-agent-restart-ownership.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "40e138d8fd24d79787dd13f5923984a1ab895261",
+     "ref_blob": "40e138d8fd24d79787dd13f5923984a1ab895261",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/004-persistent-agent-rollout.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "3557eb65bc7c627374d5501aaf201b0283e18ef7",
+     "ref_blob": "3557eb65bc7c627374d5501aaf201b0283e18ef7",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/005-persistent-life.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "b0d55ebed508913914934ee3f6540193326c0967",
+     "ref_blob": "b0d55ebed508913914934ee3f6540193326c0967",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/006-persistent-agent-live-status.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "c97a82e80bac73493776b53d85a7209acc5901e2",
+     "ref_blob": "c97a82e80bac73493776b53d85a7209acc5901e2",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/007-persistent-agent-read-model.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "9e37bfd1a03eb1deae55fb641dc236c73c9d3019",
+     "ref_blob": "9e37bfd1a03eb1deae55fb641dc236c73c9d3019",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/008-persistent-agent-npc-dialog.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "c9a0bb97d61e62e3ade4268b9dacf708c6c9c6e8",
+     "ref_blob": "c9a0bb97d61e62e3ade4268b9dacf708c6c9c6e8",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/sql/009-persistent-agent-service-config.sql",
+     "status": "??",
+     "ref": "codex/project-schema-restore",
+     "work_blob": "5af92dedf06e7aaa3267b8b242fe4aa8b919a158",
+     "ref_blob": "5af92dedf06e7aaa3267b8b242fe4aa8b919a158",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/support-session.mjs",
+     "status": "??",
+     "ref": "codex/headless-fixture-enqueue-security-base",
+     "work_blob": "5bee7c4d430deb3d6cdc0681948e3ea0d3399ed2",
+     "ref_blob": "5bee7c4d430deb3d6cdc0681948e3ea0d3399ed2",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/templates/terminal_assassin_web.txt",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "6bf08222f3254b49f31902b927ed80c31d02a796",
+     "ref_blob": "6bf08222f3254b49f31902b927ed80c31d02a796",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/templates/terminal_crusader_web.txt",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "2fbc33d3fd96a4f33957ae29a013ec60e48fe9de",
+     "ref_blob": "2fbc33d3fd96a4f33957ae29a013ec60e48fe9de",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/templates/terminal_item_db.yml",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "03f0d9c60f444b4638da11af0ed28b18dc32498d",
+     "ref_blob": "03f0d9c60f444b4638da11af0ed28b18dc32498d",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/templates/terminal_knight_web.txt",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "bbe7ae859dff67f170f1aef4cb0d34e84672f7a2",
+     "ref_blob": "bbe7ae859dff67f170f1aef4cb0d34e84672f7a2",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/templates/terminal_rogue_web.txt",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "dd44030e21211b5df867a3f80016e15367c00d36",
+     "ref_blob": "dd44030e21211b5df867a3f80016e15367c00d36",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/tests/test-provision-agent-state.ps1",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "2a80a0daa1b8f24d72452da4c603134594d9a087",
+     "ref_blob": "2a80a0daa1b8f24d72452da4c603134594d9a087",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/action-registry.json",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "e44dafb4c26a0e11575ce1745f1215f7c6b5e4db",
+     "ref_blob": "e44dafb4c26a0e11575ce1745f1215f7c6b5e4db",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/app.js",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "74385527fe13f5b53aaa465fae93a7be8b4753fc",
+     "ref_blob": "74385527fe13f5b53aaa465fae93a7be8b4753fc",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/index.html",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "5a8a40e60acc142964aecaad85bf1d7876271155",
+     "ref_blob": "5a8a40e60acc142964aecaad85bf1d7876271155",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/mock-data.json",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "3bf04c371f5cc8af9850880f6bfbe1b2f9408228",
+     "ref_blob": "3bf04c371f5cc8af9850880f6bfbe1b2f9408228",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/retention-model.mjs",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "33c1058eafd4c7c7f74d580d9e04665ab87dc625",
+     "ref_blob": "33c1058eafd4c7c7f74d580d9e04665ab87dc625",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/retention-policy.json",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "96bc3617ec241866635d1580cd2aad7b9237863d",
+     "ref_blob": "96bc3617ec241866635d1580cd2aad7b9237863d",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/screenshots/admin-observatory-desktop-1440x900-detail.png",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "463dc35737532aa174d80b554edd7e919a067793",
+     "ref_blob": "463dc35737532aa174d80b554edd7e919a067793",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/screenshots/admin-observatory-desktop-1440x900.png",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "eb6ec21a29afe1ef2f66eebed74ab9422e43016b",
+     "ref_blob": "eb6ec21a29afe1ef2f66eebed74ab9422e43016b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/screenshots/admin-observatory-mobile-390x844.png",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "9e46ae0b40efa21db1d21e2246d265cb25288de4",
+     "ref_blob": "9e46ae0b40efa21db1d21e2246d265cb25288de4",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/styles.css",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "dcdf98928ae7acfc2bb63d6d093a693db1baa273",
+     "ref_blob": "dcdf98928ae7acfc2bb63d6d093a693db1baa273",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/test-admin-observatory.mjs",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "2f0f5564e6fd9226537b75d7104a64cb04f75d85",
+     "ref_blob": "2f0f5564e6fd9226537b75d7104a64cb04f75d85",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/admin-prototype/test-retention-model.mjs",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "f1d7cd44773b9cfb798a5757a28e670b9b860aaf",
+     "ref_blob": "f1d7cd44773b9cfb798a5757a28e670b9b860aaf",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/test-telemetry-aggregator.mjs",
+     "status": "??",
+     "ref": "feat/admin-web-diagnostic-report-v1",
+     "work_blob": "4bc102a3d12c7ed5a5b1216a241b26ba5a01c5b4",
+     "ref_blob": "4bc102a3d12c7ed5a5b1216a241b26ba5a01c5b4",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/ro-stack/web-presence.mjs",
+     "status": "??",
+     "ref": "integration/p2-openkore-exit-webops-deploy-v1",
+     "work_blob": "6c23fe8da6edf0e9a33fdb07451d1b6b47ab410f",
+     "ref_blob": "6c23fe8da6edf0e9a33fdb07451d1b6b47ab410f",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "ops/server-reliability/incident-prototype.md",
+     "status": "??",
+     "ref": "codex/g8l31-adoption-readiness-v1",
+     "work_blob": "2c4692e4f91d73d1f709631d74db7152b1ed0a93",
+     "ref_blob": "2c4692e4f91d73d1f709631d74db7152b1ed0a93",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/build-odin-eye-private-asset-record.mjs",
+     "status": "??",
+     "ref": "codex/odin-eye-server-timeline",
+     "work_blob": "58730d25e0f168c7964f3b137056a4807cb509ea",
+     "ref_blob": "58730d25e0f168c7964f3b137056a4807cb509ea",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/build-ro-item-art-index.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "088ff0c84cd283905cff39bc24f3145a4a6cf90c",
+     "ref_blob": "088ff0c84cd283905cff39bc24f3145a4a6cf90c",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/extract-ro-character-actions.ps1",
+     "status": "??",
+     "ref": "codex/odin-eye-server-timeline",
+     "work_blob": "436fa28f09ce12633c6d2824ce06851eea580b75",
+     "ref_blob": "436fa28f09ce12633c6d2824ce06851eea580b75",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/extract-ro-item-art.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "993680a9ffce8b8be153e3ecc8d1794d3eaae3f0",
+     "ref_blob": "993680a9ffce8b8be153e3ecc8d1794d3eaae3f0",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/extract-ro-monster-actions.ps1",
+     "status": "??",
+     "ref": "codex/odin-eye-server-timeline",
+     "work_blob": "de34dec87efa7fc092b39e8efa5ac6bdcb91e5db",
+     "ref_blob": "de34dec87efa7fc092b39e8efa5ac6bdcb91e5db",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/lib/ro-act-compose.mjs",
+     "status": "??",
+     "ref": "codex/g145-source-browser-20261010",
+     "work_blob": "952160e5b1732b9f781db84c7b252d052a74757e",
+     "ref_blob": "952160e5b1732b9f781db84c7b252d052a74757e",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/mob-zeny-drop.mjs",
+     "status": "??",
+     "ref": "codex/ci824-mob-zeny-drop-v1",
+     "work_blob": "2ea3860794dbb4f0c8dad3fd0a9bd8bfbf3b6582",
+     "ref_blob": "2ea3860794dbb4f0c8dad3fd0a9bd8bfbf3b6582",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/mob-zeny-drop/effective-db.mjs",
+     "status": "??",
+     "ref": "codex/ci824-mob-zeny-drop-v1",
+     "work_blob": "75b2ac6ecd271110a654c6eb895252e3f6d3df1d",
+     "ref_blob": "75b2ac6ecd271110a654c6eb895252e3f6d3df1d",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/mob-zeny-drop/engine.mjs",
+     "status": "??",
+     "ref": "codex/ci824-mob-zeny-drop-v1",
+     "work_blob": "3f18bc5bb1cd17b249acde904ac1120fa3b67342",
+     "ref_blob": "3f18bc5bb1cd17b249acde904ac1120fa3b67342",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/mob-zeny-drop/rathena-yaml.mjs",
+     "status": "??",
+     "ref": "codex/ci824-mob-zeny-drop-v1",
+     "work_blob": "e2c4d0054699ecac2a270b08fd86c00992c89435",
+     "ref_blob": "e2c4d0054699ecac2a270b08fd86c00992c89435",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/mob-zeny-drop/rules.v1.json",
+     "status": "??",
+     "ref": "codex/ci824-mob-zeny-drop-v1",
+     "work_blob": "179e8eeb1cb23923c69816dce1320ab5fef0ad5a",
+     "ref_blob": "179e8eeb1cb23923c69816dce1320ab5fef0ad5a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/repair-phase4a-runtime-provenance.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "4900a7b40d69a59e639a8b4d12fe33a1d27aae9c",
+     "ref_blob": "4900a7b40d69a59e639a8b4d12fe33a1d27aae9c",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/ro-grf.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "fb88b22d59f9c1583d2158724597d77cca8417d3",
+     "ref_blob": "fb88b22d59f9c1583d2158724597d77cca8417d3",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-combat-sse-ui.mjs",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "3a683d45f9533b7285eec19e2ab02717460e461c",
+     "ref_blob": "3a683d45f9533b7285eec19e2ab02717460e461c",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-combat-sse.mjs",
+     "status": "??",
+     "ref": "prototype/ro-original-hud-phase1-20260915",
+     "work_blob": "f8122dcc6860c4a9f5a3502049c4640f0ff8f3a2",
+     "ref_blob": "f8122dcc6860c4a9f5a3502049c4640f0ff8f3a2",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-dashboard-db-metrics.mjs",
+     "status": "??",
+     "ref": "feat/admin-web-diagnostic-report-v1",
+     "work_blob": "beae1574dd0065a448065b892345ea679608297b",
+     "ref_blob": "beae1574dd0065a448065b892345ea679608297b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-isolated-runtime-safety.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "f078a3b1dce14b233b55348f5854052e5e4d1375",
+     "ref_blob": "f078a3b1dce14b233b55348f5854052e5e4d1375",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-minimap-presence.mjs",
+     "status": "??",
+     "ref": "feature/ui5-minimap-realtime-presence",
+     "work_blob": "5c83987ffca04ce55c1eaa21ae9a2829c76657dd",
+     "ref_blob": "5c83987ffca04ce55c1eaa21ae9a2829c76657dd",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-mob-zeny-drop.mjs",
+     "status": "??",
+     "ref": "codex/ci824-mob-zeny-drop-v1",
+     "work_blob": "f4102dc315a822e7ebd04dd096cdd2b8590169f4",
+     "ref_blob": "f4102dc315a822e7ebd04dd096cdd2b8590169f4",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-observatory-telemetry-e2e.mjs",
+     "status": "??",
+     "ref": "codex/prontera-floor-10-preview",
+     "work_blob": "31e4c77b5127ead3b187866bc8616ae161e7059c",
+     "ref_blob": "31e4c77b5127ead3b187866bc8616ae161e7059c",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-odin-eye-dashboard.mjs",
+     "status": "??",
+     "ref": "codex/odin-eye-rift",
+     "work_blob": "5de29b9253f4226bb06faaff408e2bafe529e5d0",
+     "ref_blob": "5de29b9253f4226bb06faaff408e2bafe529e5d0",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-persistent-agent-web-relocation-runtime.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "18a8099b81d26319d78a63a83588a9088c3d6204",
+     "ref_blob": "18a8099b81d26319d78a63a83588a9088c3d6204",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-rift-viewer.mjs",
+     "status": "??",
+     "ref": "codex/g8l94-predeploy-prep",
+     "work_blob": "a4b8ac1e4440ff541688edf77b84316c47544831",
+     "ref_blob": "a4b8ac1e4440ff541688edf77b84316c47544831",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-ro-item-collection-art-resolution.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "c53c57739f5e91062eb7b054181f18c785f9039a",
+     "ref_blob": "c53c57739f5e91062eb7b054181f18c785f9039a",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-ro-pad-pet-integration.mjs",
+     "status": "??",
+     "ref": "codex/jro-pad-deploy-v1",
+     "work_blob": "6683cd299f44ee3db8dd334e6eb4baceb14f1fc3",
+     "ref_blob": "6683cd299f44ee3db8dd334e6eb4baceb14f1fc3",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-ro-paperdoll-sync.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "c8c377b25e811ff286a8f0c856a53bd4c1cc653f",
+     "ref_blob": "c8c377b25e811ff286a8f0c856a53bd4c1cc653f",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-skill-map-display-names.mjs",
+     "status": "??",
+     "ref": "feature/ui4-skill-map-zhtw",
+     "work_blob": "4043b73b7abf61ffc87d2690c8db353865a4295b",
+     "ref_blob": "4043b73b7abf61ffc87d2690c8db353865a4295b",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "scripts/test-stat-allocation-delta.mjs",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "5ad1565fd27a4b04051690d4aa4fe2bdf6fa71ef",
+     "ref_blob": "5ad1565fd27a4b04051690d4aa4fe2bdf6fa71ef",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    },
+    {
+     "path": "tests/ops/isolated-runtime-safety.test.ts",
+     "status": "??",
+     "ref": "feature/p2-openkore-exit-mainline-v1",
+     "work_blob": "10b1c23fc00cbddb705706e8ffce80036b553b9d",
+     "ref_blob": "10b1c23fc00cbddb705706e8ffce80036b553b9d",
+     "result": "REMOVED",
+     "action": "DELETED_UNTRACKED"
+    }
+   ]
+  },
+  "step2_unknown": {
+   "preserve_branch": "codex/struct-w2-preserve-unknown-20261010",
+   "preserve_commit": "6e15f1cbf080a9ed60a9b21858447c38a622a305",
+   "preserve_tree": "2260ec569a5f9bed902986a2975d3929a2f2ab0c",
+   "readback_ok": 193,
+   "readback_bad": [],
+   "entries_preserved": 183,
+   "files_preserved": 193,
+   "results": {
+    "RESTORED_TO_HEAD": 11,
+    "DELETED_UNTRACKED": 182
+   },
+   "manifest": "docs/project-control/inbox/STRUCT_W2_preserve-unknown-manifest.json (also .struct-w2-preserve/manifest.json on branch)",
+   "kept": [
+    {
+     "entry": "THIRD_PARTY_NOTICES.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)"
+    },
+    {
+     "entry": "docs/ARCHITECTURE.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Project Control (shared docs; owner UNKNOWN)"
+    },
+    {
+     "entry": "docs/FRIENDS_ALPHA_RUNBOOK.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Project Control (shared docs; owner UNKNOWN)"
+    },
+    {
+     "entry": "docs/OPENKORE_FEATURE_AUDIT.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "docs/PLAYER_INTERFACE_SECURITY_BOUNDARY.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Project Control (shared docs; owner UNKNOWN)"
+    },
+    {
+     "entry": "docs/RO_FLY_WING_SOURCE_AUDIT.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Project Control (shared docs; owner UNKNOWN)"
+    },
+    {
+     "entry": "docs/TODO.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Project Control (shared docs; owner UNKNOWN)"
+    },
+    {
+     "entry": "docs/openkore-exit-source-of-truth.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "docs/testing-fixture-policy.md",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Project Control (shared docs; owner UNKNOWN)"
+    },
+    {
+     "entry": "ops/ro-stack/combat-sse.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Web Experience Observatory (A)"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard-service.ps1",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/admin/server-ops.js",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/pet-companion.js",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/ro-ui-kit.js",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/styles.css",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "ops/ro-stack/deploy-dashboard-manifest.ps1",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "ops/ro-stack/persistent-agent/relocation-policy.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "D Native / Persistent Agent"
+    },
+    {
+     "entry": "ops/ro-stack/production-promotion-gate.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "ops/ro-stack/ro-asset-resolver.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)"
+    },
+    {
+     "entry": "ops/ro-stack/ro-stack.ps1",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "ops/ro-stack/templates/terminal_academy_job_change.txt",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "E Quest Runtime"
+    },
+    {
+     "entry": "ops/ro-stack/tests/test-dashboard-manifest-deploy.ps1",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "ops/ro-stack/tests/test-production-promotion-governance.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "ops/ro-stack/web-experience/production-telemetry.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Web Experience Observatory (A)"
+    },
+    {
+     "entry": "ops/ro-stack/web-experience/telemetry-aggregator.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Web Experience Observatory (A)"
+    },
+    {
+     "entry": "package.json",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/build-openkore-renewal-portals.mjs",
+     "status": "M",
+     "reason": "Possible active window: G8L-108 World Tree Portal",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-map-info-sync.mjs",
+     "status": "M",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-novice-onboarding-spawn-coverage.mjs",
+     "status": "M",
+     "reason": "Possible active window: G8L-108 World Tree Portal",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-pet-companion-ui.mjs",
+     "status": "M",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "docs/project-control/headless-test-fixture-admin-enqueue.md",
+     "status": "??",
+     "reason": "Possible active window: PC9/STRUCT_W3 governance",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "docs/project-control/player-web-interaction-matrix.md",
+     "status": "??",
+     "reason": "Possible active window: PC9/STRUCT_W3 governance",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/blastoise/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/bulbasaur/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/charizard/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/charmander/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/charmeleon/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/ivysaur/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/pikachu/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/squirtle/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/terasoid/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/venusaur/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/assets/pets/wartortle/",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/minimap-presence.js",
+     "status": "??",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/pet-companion-settings.js",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/dashboard/pet-sprite-source.js",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "ops/ro-stack/deploy-web-journey-atomic.ps1",
+     "status": "??",
+     "reason": "Possible active window: STRUCT_W1/G8L-108 release tooling",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "scripts/build-ro-rig-pets.py",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "scripts/build-ro-style-pets.py",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "scripts/compose-ro-emotion-frames.mjs",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "scripts/create-phase2-canonical-deployment.mjs",
+     "status": "??",
+     "reason": "Possible active window: STRUCT_W1/G8L-108 release tooling",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "scripts/extract-ro-emotion.ps1",
+     "status": "??",
+     "reason": "mtime within 7 days",
+     "owner": "Pet companion workline"
+    },
+    {
+     "entry": "scripts/extract-ro-world-map.ps1",
+     "status": "??",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)"
+    },
+    {
+     "entry": "scripts/import-ro-world-map.mjs",
+     "status": "??",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)"
+    },
+    {
+     "entry": "scripts/restore-phase2-canonical-deployment.ps1",
+     "status": "??",
+     "reason": "Possible active window: STRUCT_W1/G8L-108 release tooling",
+     "owner": "Ops / Admin tooling"
+    },
+    {
+     "entry": "scripts/test-dashboard-novice-loader.mjs",
+     "status": "??",
+     "reason": "Possible active window: G8L-108 World Tree Portal",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-grind-hub-transition.mjs",
+     "status": "??",
+     "reason": "Possible active window: G8L-108 World Tree Portal",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-minimap-map-revision-sse.mjs",
+     "status": "??",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-minimap-motion-smoothing.mjs",
+     "status": "??",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-minimap-position-projection.mjs",
+     "status": "??",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-novice-onboarding-live-trigger.mjs",
+     "status": "??",
+     "reason": "Possible active window: G8L-108 World Tree Portal",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-novice-spawn-completion-bridge.mjs",
+     "status": "??",
+     "reason": "Possible active window: G8L-108 World Tree Portal",
+     "owner": "A Dashboard / Controller"
+    },
+    {
+     "entry": "scripts/test-permanent-travel-wings.mjs",
+     "status": "??",
+     "reason": "Possible active window: G111 Rainbow world map",
+     "owner": "A Dashboard / Controller"
+    }
+   ]
+  },
+  "step3_linear": "G8L-151",
+  "remaining": {
+   "entries": 107,
+   "by_class": {
+    "UNKNOWN": 71,
+    "WIP": 12,
+    "UNRELATED": 24
+   },
+   "items": [
+    {
+     "path": "THIRD_PARTY_NOTICES.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "mtime within 7 days (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "WORKSPACE_INDEX.md",
+     "status": "M",
+     "class": "WIP",
+     "owner": "STRUCT_W3 (G8L-150) / PC9 thread 01a100f2-47a5-7ca0-bc94-d3eaed71e052",
+     "reason": "Governance files in DO_NOT_TOUCH scope with uncommitted edits"
+    },
+    {
+     "path": "docs/ARCHITECTURE.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Project Control (shared docs; owner UNKNOWN)",
+     "reason": "mtime within 7 days (Project Control (shared docs; owner UNKNOWN))"
+    },
+    {
+     "path": "docs/CURRENT_STATUS.md",
+     "status": "M",
+     "class": "WIP",
+     "owner": "Project Control (status doc)",
+     "reason": "Modified within 3 days (2026-10-07); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "docs/FRIENDS_ALPHA_RUNBOOK.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Project Control (shared docs; owner UNKNOWN)",
+     "reason": "mtime within 7 days (Project Control (shared docs; owner UNKNOWN))"
+    },
+    {
+     "path": "docs/OPENKORE_FEATURE_AUDIT.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "mtime within 7 days (A Dashboard / Controller)"
+    },
+    {
+     "path": "docs/PLAYER_INTERFACE_SECURITY_BOUNDARY.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Project Control (shared docs; owner UNKNOWN)",
+     "reason": "mtime within 7 days (Project Control (shared docs; owner UNKNOWN))"
+    },
+    {
+     "path": "docs/RO_FLY_WING_SOURCE_AUDIT.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Project Control (shared docs; owner UNKNOWN)",
+     "reason": "mtime within 7 days (Project Control (shared docs; owner UNKNOWN))"
+    },
+    {
+     "path": "docs/TODO.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Project Control (shared docs; owner UNKNOWN)",
+     "reason": "mtime within 7 days (Project Control (shared docs; owner UNKNOWN))"
+    },
+    {
+     "path": "docs/debugging/debug-tool-registry.json",
+     "status": "M",
+     "class": "WIP",
+     "owner": "Project Control (DEBUG_TOOLING_MANDATORY_V1 registry)",
+     "reason": "Modified within 3 days (2026-10-10); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "docs/openkore-exit-source-of-truth.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "mtime within 7 days (A Dashboard / Controller)"
+    },
+    {
+     "path": "docs/persistent-server-agent-roadmap.md",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "test/persistent-agent-runtime-preconditions",
+     "reason": "Byte-identical content already committed on test/persistent-agent-runtime-preconditions; local residue on this branch"
+    },
+    {
+     "path": "docs/project-control/storage-growth-containment-v1.md",
+     "status": "M",
+     "class": "WIP",
+     "owner": "STRUCT_W3 (G8L-150) / PC9 thread 01a100f2-47a5-7ca0-bc94-d3eaed71e052",
+     "reason": "Governance files in DO_NOT_TOUCH scope with uncommitted edits"
+    },
+    {
+     "path": "docs/project-control/workline-continuation-template.md",
+     "status": "M",
+     "class": "WIP",
+     "owner": "STRUCT_W3 (G8L-150) / PC9 thread 01a100f2-47a5-7ca0-bc94-d3eaed71e052",
+     "reason": "Governance files in DO_NOT_TOUCH scope with uncommitted edits"
+    },
+    {
+     "path": "docs/ro-asset-index/monsters.json",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "fix/post-exit-web-auto-v1",
+     "reason": "Byte-identical content already committed on fix/post-exit-web-auto-v1; local residue on this branch"
+    },
+    {
+     "path": "docs/testing-fixture-policy.md",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Project Control (shared docs; owner UNKNOWN)",
+     "reason": "mtime within 7 days (Project Control (shared docs; owner UNKNOWN))"
+    },
+    {
+     "path": "ops/research/external-reuse-registry.json",
+     "status": "M",
+     "class": "WIP",
+     "owner": "F Reference mining / research",
+     "reason": "Modified within 3 days (2026-10-07); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "ops/ro-stack/auction-service.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g133-auction-freshness",
+     "reason": "Identical to codex/g133-auction-freshness but modified within 72h; kept"
+    },
+    {
+     "path": "ops/ro-stack/combat-sse.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Web Experience Observatory (A)",
+     "reason": "mtime within 7 days (Web Experience Observatory (A))"
+    },
+    {
+     "path": "ops/ro-stack/dashboard-db.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "feat/admin-web-diagnostic-report-v1",
+     "reason": "Byte-identical content already committed on feat/admin-web-diagnostic-report-v1; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/dashboard-service.ps1",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "mtime within 7 days (Ops / Admin tooling)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard.mjs",
+     "status": "M",
+     "class": "WIP",
+     "owner": "A Dashboard / Controller",
+     "reason": "Modified within 3 days (2026-10-07); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/admin/server-ops.js",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "mtime within 7 days (Ops / Admin tooling)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/app.js",
+     "status": "M",
+     "class": "WIP",
+     "owner": "A Dashboard / Controller",
+     "reason": "Modified within 3 days (2026-10-07); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/index.html",
+     "status": "M",
+     "class": "WIP",
+     "owner": "A Dashboard / Controller",
+     "reason": "Modified within 3 days (2026-10-10); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/pet-companion.js",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/ro-ui-kit.css",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g145-source-browser-20261010",
+     "reason": "Byte-identical content already committed on codex/g145-source-browser-20261010; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/ro-ui-kit.js",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "mtime within 7 days (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/styles.css",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "mtime within 7 days (A Dashboard / Controller)"
+    },
+    {
+     "path": "ops/ro-stack/demo-tunnel.ps1",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "integration/p2-openkore-exit-webops-deploy-v1",
+     "reason": "Byte-identical content already committed on integration/p2-openkore-exit-webops-deploy-v1; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/demo-watchdog.ps1",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "integration/p2-openkore-exit-webops-deploy-v1",
+     "reason": "Byte-identical content already committed on integration/p2-openkore-exit-webops-deploy-v1; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/deploy-dashboard-manifest.ps1",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "mtime within 7 days (Ops / Admin tooling)"
+    },
+    {
+     "path": "ops/ro-stack/openkore-instance.ps1",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "integration/p2-openkore-exit-webops-deploy-v1",
+     "reason": "Byte-identical content already committed on integration/p2-openkore-exit-webops-deploy-v1; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/openkore-plugins/status-export/status-export.pl",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "integration/p2-openkore-exit-webops-deploy-v1",
+     "reason": "Byte-identical content already committed on integration/p2-openkore-exit-webops-deploy-v1; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/patches/persistent-agent-rollout.patch",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "integration/p2-openkore-exit-webops-deploy-v1",
+     "reason": "Byte-identical content already committed on integration/p2-openkore-exit-webops-deploy-v1; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/relocation-command-surface.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/web-review-fixes-20261010",
+     "reason": "Byte-identical content already committed on codex/web-review-fixes-20261010; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/relocation-policy.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "D Native / Persistent Agent",
+     "reason": "mtime within 7 days (D Native / Persistent Agent)"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/test-relocation-command-surface.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/web-review-fixes-20261010",
+     "reason": "Byte-identical content already committed on codex/web-review-fixes-20261010; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/persistent-agent/test-relocation-policy.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/web-review-fixes-20261010",
+     "reason": "Byte-identical content already committed on codex/web-review-fixes-20261010; local residue on this branch"
+    },
+    {
+     "path": "ops/ro-stack/production-promotion-gate.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "mtime within 7 days (Ops / Admin tooling)"
+    },
+    {
+     "path": "ops/ro-stack/ro-asset-resolver.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "mtime within 7 days (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "ops/ro-stack/ro-stack.ps1",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "mtime within 7 days (Ops / Admin tooling)"
+    },
+    {
+     "path": "ops/ro-stack/templates/terminal_academy_job_change.txt",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "E Quest Runtime",
+     "reason": "mtime within 7 days (E Quest Runtime)"
+    },
+    {
+     "path": "ops/ro-stack/tests/test-dashboard-manifest-deploy.ps1",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "mtime within 7 days (A Dashboard / Controller)"
+    },
+    {
+     "path": "ops/ro-stack/tests/test-production-promotion-governance.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "mtime within 7 days (Ops / Admin tooling)"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/production-telemetry.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Web Experience Observatory (A)",
+     "reason": "mtime within 7 days (Web Experience Observatory (A))"
+    },
+    {
+     "path": "ops/ro-stack/web-experience/telemetry-aggregator.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Web Experience Observatory (A)",
+     "reason": "mtime within 7 days (Web Experience Observatory (A))"
+    },
+    {
+     "path": "package.json",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "mtime within 7 days (A Dashboard / Controller)"
+    },
+    {
+     "path": "public/ro/client/manifest.json",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g145-source-browser-20261010",
+     "reason": "Byte-identical content already committed on codex/g145-source-browser-20261010; local residue on this branch"
+    },
+    {
+     "path": "public/ro/client/ui/login-background-01.png",
+     "status": "D",
+     "class": "WIP",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "Modified within 3 days (deleted); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "public/ro/client/ui/login-background-02.png",
+     "status": "D",
+     "class": "WIP",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "Modified within 3 days (deleted); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "public/ro/data/skill-trees.json",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "fix/post-exit-web-auto-v1",
+     "reason": "Byte-identical content already committed on fix/post-exit-web-auto-v1; local residue on this branch"
+    },
+    {
+     "path": "scripts/build-openkore-renewal-portals.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G8L-108 World Tree Portal (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/import-ro-client-assets.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "null (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "scripts/lib/player-scenario/action-registry.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g8l92-storage-tooling",
+     "reason": "Byte-identical content already committed on codex/g8l92-storage-tooling; local residue on this branch"
+    },
+    {
+     "path": "scripts/lib/player-scenario/trace-adapter.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/forge-brothers-refine-v1",
+     "reason": "Byte-identical content already committed on codex/forge-brothers-refine-v1; local residue on this branch"
+    },
+    {
+     "path": "scripts/lib/player-scenario/trace-schema.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "null (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/storage-budget-guard.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g106-recovery-consumers-v1",
+     "reason": "Identical to codex/g106-recovery-consumers-v1 but modified within 72h; kept"
+    },
+    {
+     "path": "scripts/test-auction-web-integration.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g133-auction-freshness",
+     "reason": "Identical to codex/g133-auction-freshness but modified within 72h; kept"
+    },
+    {
+     "path": "scripts/test-class-rankings.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "null (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-eden-equipment.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "null (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "scripts/test-login-ui.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "null (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "scripts/test-map-info-sync.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G111 Rainbow world map (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-novice-onboarding-spawn-coverage.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G8L-108 World Tree Portal (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-pet-companion-ui.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "scripts/test-player-action-trace-foundation.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g8l92-storage-tooling",
+     "reason": "Byte-identical content already committed on codex/g8l92-storage-tooling; local residue on this branch"
+    },
+    {
+     "path": "scripts/test-player-security.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "null (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-storage-budget-guard.mjs",
+     "status": "M",
+     "class": "UNRELATED",
+     "owner": "codex/g106-recovery-consumers-v1",
+     "reason": "Identical to codex/g106-recovery-consumers-v1 but modified within 72h; kept"
+    },
+    {
+     "path": "scripts/test-supply-interruption-recovery.mjs",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "null (A Dashboard / Controller)"
+    },
+    {
+     "path": "start-friends-alpha.cmd",
+     "status": "M",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "null (A Dashboard / Controller)"
+    },
+    {
+     "path": "docs/project-control/headless-test-fixture-admin-enqueue.md",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "Possible active window: PC9/STRUCT_W3 governance (Ops / Admin tooling)"
+    },
+    {
+     "path": "docs/project-control/player-web-interaction-matrix.md",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: PC9/STRUCT_W3 governance (A Dashboard / Controller)"
+    },
+    {
+     "path": "docs/research/card-gacha-currency-design-v1.md",
+     "status": "??",
+     "class": "UNRELATED",
+     "owner": "codex/gacha-world-tree-entry-v1",
+     "reason": "Identical to codex/gacha-world-tree-entry-v1 but modified within 72h; kept"
+    },
+    {
+     "path": "docs/research/refine-rules-and-materials-v1.md",
+     "status": "??",
+     "class": "UNRELATED",
+     "owner": "codex/gacha-world-tree-entry-v1",
+     "reason": "Identical to codex/gacha-world-tree-entry-v1 but modified within 72h; kept"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/app-icon/",
+     "status": "??",
+     "class": "WIP",
+     "owner": "App icon (codex/app-icon-20261010)",
+     "reason": "Modified within 3 days (2026-10-10); not identical to any ref; active owner inferred from path"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/blastoise/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/charizard/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/charmander/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/pikachu/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/squirtle/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/terasoid/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/venusaur/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/assets/pets/wartortle/",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/minimap-presence.js",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G111 Rainbow world map (A Dashboard / Controller)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/pet-companion-settings.js",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/pet-sprite-source.js",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "ops/ro-stack/dashboard/poc/gacha-v1/",
+     "status": "??",
+     "class": "UNRELATED",
+     "owner": "codex/gacha-world-tree-entry-v1",
+     "reason": "Identical to codex/gacha-world-tree-entry-v1 but modified within 72h; kept"
+    },
+    {
+     "path": "ops/ro-stack/deploy-web-journey-atomic.ps1",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "Possible active window: STRUCT_W1/G8L-108 release tooling (Ops / Admin tooling)"
+    },
+    {
+     "path": "scripts/build-ro-rig-pets.py",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "scripts/build-ro-style-pets.py",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "scripts/compose-ro-emotion-frames.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "scripts/create-phase2-canonical-deployment.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "Possible active window: STRUCT_W1/G8L-108 release tooling (Ops / Admin tooling)"
+    },
+    {
+     "path": "scripts/extract-ro-emotion.ps1",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Pet companion workline",
+     "reason": "mtime within 7 days (Pet companion workline)"
+    },
+    {
+     "path": "scripts/extract-ro-world-map.ps1",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "Possible active window: G111 Rainbow world map (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "scripts/import-ro-world-map.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "RO assets / original UI (ro-asset-index, ro-original-ui)",
+     "reason": "Possible active window: G111 Rainbow world map (RO assets / original UI (ro-asset-index, ro-original-ui))"
+    },
+    {
+     "path": "scripts/restore-phase2-canonical-deployment.ps1",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "Ops / Admin tooling",
+     "reason": "Possible active window: STRUCT_W1/G8L-108 release tooling (Ops / Admin tooling)"
+    },
+    {
+     "path": "scripts/test-dashboard-novice-loader.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G8L-108 World Tree Portal (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-grind-hub-transition.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G8L-108 World Tree Portal (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-minimap-map-revision-sse.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G111 Rainbow world map (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-minimap-motion-smoothing.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G111 Rainbow world map (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-minimap-position-projection.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G111 Rainbow world map (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-novice-onboarding-live-trigger.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G8L-108 World Tree Portal (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-novice-spawn-completion-bridge.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G8L-108 World Tree Portal (A Dashboard / Controller)"
+    },
+    {
+     "path": "scripts/test-permanent-travel-wings.mjs",
+     "status": "??",
+     "class": "UNKNOWN",
+     "owner": "A Dashboard / Controller",
+     "reason": "Possible active window: G111 Rainbow world map (A Dashboard / Controller)"
+    }
+   ]
+  }
  }
 }

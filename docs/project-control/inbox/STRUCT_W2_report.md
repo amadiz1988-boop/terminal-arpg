@@ -32,3 +32,15 @@ UNKNOWN 依路徑推定 owner：RO 素材／原廠 UI、A Dashboard、寵物、W
 主 checkout 仍有 399 筆未提交，未降到 100 以下；每筆已有分類、推定 owner 與原因。降到 100 以下需要各 owner 處理：UNRELATED 132 筆由對應分支 owner 確認後可在主 checkout 移除殘留；UNKNOWN 246 筆需 owner 提交、搬到其分支或放棄。這些屬刪除或跨 owner 內容，本窗未動。
 
 
+
+## 接續（2026-10-10，沿用 9e60f562）
+
+| 步驟 | 結果 |
+|---|---|
+| UNRELATED 逐檔重新比對 | 204 檔，blob 不一致 0；移除 193（25 修改檔還原 HEAD、168 未追蹤刪除），72 小時內修改保留 11 |
+| UNKNOWN 保存 | 分支 `codex/struct-w2-preserve-unknown-20261010` commit `6e15f1cb`（parent 9e60f562，暫時 index＋commit-tree，--no-filters 原始 bytes）；193 檔讀回 sha256 全符 |
+| UNKNOWN 移除 | 183 筆、193 檔（11 修改檔還原 HEAD、182 未追蹤刪除）；保留 63 筆：7 天內修改 44、可能屬活動視窗 19（G8L-108 6、G111 8、STRUCT_W1／G8L-108 發布工具 3、PC9／STRUCT_W3 2） |
+| 素材卡 | G8L-151（1,242 個未登記 public/ro 素材，註明被 .gitignore 隱藏） |
+
+主 checkout 未提交：399 → 105（提交本次清冊後）。仍高於 100；剩餘每筆都有 owner 與原因，明細見 inventory `continuation_20261010.remaining`。保存檔還原方式：`git show codex/struct-w2-preserve-unknown-20261010:<path> > <path>`；逐檔 sha256 見 `STRUCT_W2_preserve-unknown-manifest.json`。
+
