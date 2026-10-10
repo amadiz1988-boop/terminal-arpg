@@ -300,6 +300,22 @@
       "gapIds": ["GAP-G124-NATIVE-ABORT-CLOSURE"]
     },
     {
+      "id": "auction-be00-build-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-auction-build.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact clean be00 current-dc91 build import; 3098 observed inputs and actual EXE/PDB hashes",
+        "Accepted login/char and four unchanged configs retained; command config exact Git identity",
+        "Direct source/config/evidence rejection and existing precheck/replay consumers"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-auction-build.mjs",
+      "test": "KRM_AUCTION_INPUT=<exact-input> node --test ops/ro-stack/tests/test-krm-auction-build.mjs",
+      "limits": "Metadata import only. Source package test results are reused with SQLite/world/SQL doubles, not MariaDB or live restart proof. NPC and SQL paths are proposals; publication and release admission remain separate."
+    },
+    {
       "id": "hunt-b1-build-consumer",
       "status": "READY",
       "path": "ops/ro-stack/krm-scoped-native-build.mjs",
