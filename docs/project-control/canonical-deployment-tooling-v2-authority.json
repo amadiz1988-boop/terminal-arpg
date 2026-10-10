@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "d88e3e86946e4680be4a4bc5327209811c56c3f0",
+  "tooling_sha": "4e9617bb736db15a997b3aeb592e024f0b9130db",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -1146,7 +1146,50 @@
       ],
       "mutation_scope": [
         "WEB"
-      ]
+      ],
+      "recovery_continuation": {
+        "schema_version": "g114-f34-recovery-v1",
+        "status": "ACTIVE",
+        "allowed_actions": [
+          "rollback",
+          "postapply-precheck",
+          "close-failed"
+        ],
+        "original": {
+          "schema_version": "g114-f34-recovery-v1",
+          "transaction": "G114_WORLD_TREE_SERVICE_UI_20261010",
+          "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "leaseId": "0a5ba5f7-c4ed-46ce-b8fb-3c8f6a4d8a1b",
+          "fence": 34,
+          "tooling": "d88e3e86946e4680be4a4bc5327209811c56c3f0",
+          "ui": "ff9a05ffab1bed4ebb430dc1448849774cca85f5",
+          "fingerprint": "69DC1450BA4B337F1BF3964E83780707AF1712078DBA8CDB52C41A0CD30E157D",
+          "digest": "CF7D708E794F186E0314B8CCA8F77D622B80D0CE7DC4300225BBECCFA5D37A35",
+          "admission": "8DBC6DCA23570D96A7BFE1A785E84D0C882C4696ED846C61259D24371B81AA35",
+          "manifest": "F3AB3DE17463F09B74C2FE0BF7565D4112A86809454CA49875AD1068CBAC0E38",
+          "appliedJournal": "86870F5C9E0426FFD512D413D8D9606E0D6B222BB8F76D0447182303DAA0564D",
+          "state": "E0AFE43E5F6D45A7163E2F41ED3513F0BFB642FEFD9DA40062A7B2BF03BF0414",
+          "applyReceipt": "DEFBAA2674BCDFCAB007976683BC81DA63B7659B0527435A76714D020F861EE0",
+          "product": "HUNT_SETTINGS_V3_R2_FUNDS_RESUME_20261009",
+          "productFence": 33,
+          "productReceipt": "90264DDB7FA510A778560042BAA604289DBDA2D7EA6CA2C163AA8CE2140ABEE1",
+          "rollbackPath": ".local/ro-stack/dashboard/deploy-receipts/manifest-24b8abd96a844dcd93a760802d16e55e/rollback-receipt.json",
+          "failureHashes": [
+            "D6394CBF44F0439F995A1C20C15A2A2CADF2927B53CD90A5D7A3E610F6B7000E"
+          ]
+        },
+        "verifier": {
+          "sha": "4e9617bb736db15a997b3aeb592e024f0b9130db",
+          "fingerprint": "BF7242635B608311C80154AAA76035A67885E5127DD540314A5447CA6CED480B"
+        },
+        "diff_sha256": "D4FE72317B437E21126A3A2EECA3C3F6A6F6B41EDC3F22D86A7B28E1FD9319F2",
+        "failure_evidence": [
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/world-tree-ui/first-frame/g114-forward-preparation/rebind-d88e/run/browser-acceptance/150105-retest-report.txt",
+            "sha256": "D6394CBF44F0439F995A1C20C15A2A2CADF2927B53CD90A5D7A3E610F6B7000E"
+          }
+        ]
+      }
     }
   },
   "workline": "G8L-96",
@@ -1234,7 +1277,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "20d80689861d2a8c1dccee9e54052dcc91f98b0c",
-  "executor_fingerprint": "69DC1450BA4B337F1BF3964E83780707AF1712078DBA8CDB52C41A0CD30E157D",
+  "executor_fingerprint": "BF7242635B608311C80154AAA76035A67885E5127DD540314A5447CA6CED480B",
   "updated_at": "2026-10-08T14:29:57.782Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
