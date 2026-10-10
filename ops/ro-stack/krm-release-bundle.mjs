@@ -191,6 +191,15 @@ export async function sealKrmBundle(options) {
   } catch(error) { throw attachKrmPhaseTimings(error,'seal_phase_timings',timings); }
 }
 
+// R1: a new seal over a FINALIZED predecessor binds the accepted terminal
+// baseline, so its work follows this release instead of every ancestor.
+// CURRENT_BASELINE_V1 and the legacy closure stay readable for existing seals;
+// an APPLIED predecessor has no terminal receipt and keeps its existing mode.
+export function assertNewSealEvidenceClosure(KRM,rollover) {
+  if(rollover && KRM.rollover?.predecessor?.terminal==='FINALIZED')
+    check(KRM.rollover.evidence_closure===ACCEPTED_BASELINE_CLOSURE,'KRM_NEW_SEAL_ACCEPTED_BASELINE_REQUIRED');
+}
+
 async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,binding,testMode=false,testAdapters={}},timings) {
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
@@ -198,6 +207,10 @@ async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,produ
   assertRoot(productionRoot,testMode);
   check(owner===KRM.owner && !fs.existsSync(output),'KRM_SEAL_ARGUMENTS_INVALID');
   check(!path.resolve(output).toLowerCase().startsWith(path.resolve(productionRoot).toLowerCase()+path.sep),'KRM_SEAL_OUTSIDE_PRODUCTION_REQUIRED');
+  // Before precheck: a wrong closure fails before any history is read. Every
+  // non-test seal targets canonical Production (assertRoot); temp-root fixtures
+  // may still build CURRENT/legacy seals to cover the existing-seal readers.
+  assertNewSealEvidenceClosure(KRM,rollover && !testMode);
   const proof=await measureKrmReleasePhase(timings,'PRECHECK',async()=>{
     const result=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover,binding,testMode,testAdapters});
     check(result.eligible,'KRM_ADMISSION_FAILED:'+result.errors.join(','));

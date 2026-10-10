@@ -9,7 +9,7 @@ import { rolloverFixture } from './krm-executor-fixture.mjs';
 import { at,read,hash,atomic,reference,verifyReference,verifyHistoryReference,isSealedHubPayload,
   BUNDLE_V2,STATE,verifyPredecessorObjects,verifyAdoption,predecessorReferenceBase,predecessorEvidence,
   resolveEvidenceFile } from '../krm-executor-contract.mjs';
-import {sealPredecessorObjects,verifyBundle} from '../krm-release-bundle.mjs';
+import {sealPredecessorObjects,verifyBundle,assertNewSealEvidenceClosure} from '../krm-release-bundle.mjs';
 import { HUB_FILES,inspectAppliedRolloverHistory,prepareRolloverConfig,rolloverRollback,inspectRolloverAssetDelta } from '../krm-rollover-admission.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmDigest } from '../krm-release-identity.mjs';
@@ -496,13 +496,20 @@ async function thirdGeneration(t,{bounded=false,adoptWeb=false,assetDelta=false}
   const f=await flatFixture(t);
   assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
   await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  return sealNextGeneration(f,{bounded,adoptWeb,assetDelta,label:'third'});
+}
+// Seals the next generation over f's current FINALIZED transaction and points
+// f.opts at it. Repeated calls build an N-generation chain in one fixture.
+function sealNextGeneration(f,{bounded=false,adoptWeb=false,assetDelta=false,label='third',
+  closure=bounded?'ACCEPTED_BASELINE_V1':null}={}) {
   const prevOpts={...f.opts},prevTx=at(f.root,'.local/ro-stack/krm-transactions/'+prevOpts.transactionId),
     previous=read(at(prevTx,'bundle/bundle.json')),journal=read(at(prevTx,'journal.json'));
   assert.equal(previous.schema_version,BUNDLE_V2);
-  const nextRoot=at(f.base,'third-generation'),source=at(f.base,'third-source');fs.mkdirSync(nextRoot);fs.mkdirSync(source);
+  const nextRoot=at(f.base,label+'-generation'),source=at(f.base,label+'-source');fs.mkdirSync(nextRoot);fs.mkdirSync(source);
   const configPath=previous.config[0].path,launcher=previous.config[1].path;
   for(const p of [configPath,launcher])f.put(source,p,fs.readFileSync(at(f.root,p)));
-  KRM.rollover={...KRM.rollover,...(bounded?{evidence_closure:'ACCEPTED_BASELINE_V1'}:{}),config:{...KRM.rollover.config,mode:'ADOPT',source_sha256:hash(at(source,configPath)),
+  const {evidence_closure:_priorClosure,...priorRollover}=KRM.rollover;
+  KRM.rollover={...priorRollover,...(closure?{evidence_closure:closure}:{}),config:{...KRM.rollover.config,mode:'ADOPT',source_sha256:hash(at(source,configPath)),
     preimage_sha256:previous.config[0].sha256,sha256:previous.config[0].sha256,launcher_sha256:hash(at(source,launcher))},
     predecessor:{transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,
       journal_sha256:hash(at(prevTx,'journal.json')),lease_id:journal.lease.lease_id,release:previous.release,
@@ -541,10 +548,10 @@ async function thirdGeneration(t,{bounded=false,adoptWeb=false,assetDelta=false}
   for(const p of config.payloads)f.put(nextRoot,p.source,p.bytes);
   const terminal={final_receipt:reference(f.root,at(prevTx,'final-receipt.json')),
     closed:reference(f.root,at(prevTx,'closed.json')),lease_released:reference(f.root,at(prevTx,'lease-released.json'))};
-  const p={transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,...(bounded?{evidence_closure:'ACCEPTED_BASELINE_V1'}:{}),
+  const p={transaction_id:prevOpts.transactionId,bundle_sha256:prevOpts.bundleSha256,...(closure?{evidence_closure:closure}:{}),
     journal:reference(f.root,at(prevTx,'journal.json')),lease:null,pending:null,state:reference(f.root,at(f.root,STATE)),
     history:[reference(f.root,at(prevTx,'bundle/bundle.json')),
-      ...inspectAppliedRolloverHistory(f.root,previous,journal,journal.lease,prevOpts.bundleSha256,prevOpts.transactionId,{testMode:true,...(bounded?{evidenceClosure:'ACCEPTED_BASELINE_V1'}:{})})],
+      ...inspectAppliedRolloverHistory(f.root,previous,journal,journal.lease,prevOpts.bundleSha256,prevOpts.transactionId,{testMode:true,...(closure?{evidenceClosure:closure}:{})})],
     terminal};
   Object.assign(next,{schema_version:BUNDLE_V2},sealPredecessorObjects({productionRoot:f.root,output:nextRoot,predecessor:p,testMode:true}));
   next.rollback=rolloverRollback({bundle:previous,predecessor:p},m,config,KRM,f.root);
@@ -556,11 +563,11 @@ async function thirdGeneration(t,{bounded=false,adoptWeb=false,assetDelta=false}
     ...(assetDelta?{asset_delta:next.asset_delta,asset_component:next.asset_component}:{}),
     predecessor:p,admission_manifest_sha256:next.manifest.sha256,rollback_plan:next.rollback});
   next.preflight=reference(nextRoot,at(nextRoot,'preflight.json'));
-  Object.assign(f.opts,{transactionId:'isolated-third-generation',bundleFile:at(nextRoot,'bundle.json')});
+  Object.assign(f.opts,{transactionId:'isolated-'+label+'-generation',bundleFile:at(nextRoot,'bundle.json')});
   atomic(f.opts.bundleFile,next);f.opts.bundleSha256=hash(f.opts.bundleFile);
   verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
   const nested=next.predecessor.history.filter(r=>r.original_path.startsWith('.local/ro-stack/krm-transactions/'+prevOpts.transactionId+'/bundle/predecessor-evidence/'));
-  if(bounded)assert.equal(nested.length,0,'accepted baseline must not inherit audit aliases');
+  if(closure==='ACCEPTED_BASELINE_V1')assert.equal(nested.length,0,'accepted baseline must not inherit audit aliases');
   else assert.ok(nested.length>0,'third generation must carry nested alias history');
   for(const r of nested)assert.equal(fs.existsSync(at(f.root,r.original_path)),false,'nested alias must not exist physically');
   return {f,next,prevTx,previous,nested};
@@ -649,4 +656,58 @@ test('accepted baseline Web adoption retains Dashboard without replay',async t=>
   assert.equal(f.calls.web,calls);assert.equal(f.runtime.dashboard_pid,pid);
   assert.equal((await executeKrm({...f.opts,action:'health'})).result,'HEALTH_PASS');
   assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
+});
+
+// R1 guard. Every KRM hash and JSON read goes through fs.readFileSync.
+async function measureReads(fn) {
+  const original=fs.readFileSync;let bytes=0,calls=0;
+  fs.readFileSync=function(...args){const v=original.apply(this,args);
+    bytes+=typeof v==='string'?Buffer.byteLength(v):v.length;calls++;return v;};
+  const start=process.hrtime.bigint();
+  try{const value=await fn();return {value,bytes,calls,ms:Math.round(Number(process.hrtime.bigint()-start)/1e6)};}
+  finally{fs.readFileSync=original;}
+}
+async function generationChain(t,closure,checkpoints) {
+  const f=await flatFixture(t),samples=[];
+  assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
+  await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
+  for(let g=1;g<=checkpoints.at(-1);g++) {
+    // g FINALIZED generations stand behind the bundle sealed in this step.
+    const seal=await measureReads(()=>sealNextGeneration(f,{closure,label:'g'+String(g).padStart(3,'0')}));
+    const {next,prevTx}=seal.value,j=read(at(prevTx,'journal.json'));
+    const adopt=await measureReads(()=>verifyAdoption(next,path.dirname(f.opts.bundleFile),'sql-0',
+      {reused_from:{transaction_id:j.transaction_id,bundle_sha256:j.bundle_sha256,receipt:j.stages['sql-0']}},KRM));
+    const admit=await measureReads(()=>executeKrm({...f.opts,action:'rollover'}));
+    assert.equal(admit.value.result,'APPLIED_AWAITING_ACCEPTANCE');
+    assert.equal((await executeKrm({...f.opts,action:'finalize',...f.acceptance()})).result,'FINALIZED');
+    if(checkpoints.includes(g))samples.push({generation:g,references:next.predecessor.history.length,
+      objects:next.predecessor_evidence.objects.length,object_bytes:next.predecessor_evidence.objects.reduce((n,o)=>n+o.bytes,0),
+      seal_read_bytes:seal.bytes,adoption_read_bytes:adopt.bytes,admission_read_bytes:admit.bytes,
+      seal_ms:seal.ms,adoption_ms:adopt.ms,admission_ms:admit.ms});
+  }
+  console.log('STRUCT_W1_GENERATION_COUNTS '+JSON.stringify({closure,samples}));
+  return samples;
+}
+test('accepted baseline seal, admission and adoption stay flat across 1, 4, 16 and 64 generations',{timeout:30*60*1000},async t=>{
+  const samples=await generationChain(t,'ACCEPTED_BASELINE_V1',[1,4,16,64]),at4=samples[1];
+  for(const s of samples)assert.equal(s.references,at4.references,'references at generation '+s.generation);
+  // Generation 1 starts from the fixture's own successor shape. From 4 on only
+  // counter digits in governance JSON may change, never a per-ancestor read.
+  for(const s of samples.slice(2))for(const k of ['objects','object_bytes','seal_read_bytes','adoption_read_bytes','admission_read_bytes'])
+    assert.ok(s[k]<=at4[k]*1.01,k+' grew at generation '+s.generation+': '+s[k]+' > '+at4[k]);
+});
+test('a new seal over a FINALIZED predecessor must bind the accepted baseline',()=>{
+  const contract=(terminal,evidence_closure)=>({rollover:{predecessor:{terminal},...(evidence_closure===undefined?{}:{evidence_closure})}});
+  for(const closure of [undefined,null,'CURRENT_BASELINE_V1'])
+    assert.throws(()=>assertNewSealEvidenceClosure(contract('FINALIZED',closure),true),/KRM_NEW_SEAL_ACCEPTED_BASELINE_REQUIRED/);
+  assertNewSealEvidenceClosure(contract('FINALIZED','ACCEPTED_BASELINE_V1'),true);
+  // No terminal receipt exists for an APPLIED predecessor; its mode is unchanged.
+  assertNewSealEvidenceClosure(contract('APPLIED','CURRENT_BASELINE_V1'),true);
+  assertNewSealEvidenceClosure(contract('FINALIZED',null),false);
+});
+// Opt-in measurement of the modes a new seal may no longer choose.
+test('old evidence closure modes measured on the same generation fixture',
+  {skip:!process.env.KRM_GENERATION_COMPARE,timeout:60*60*1000},async t=>{
+  for(const closure of ['CURRENT_BASELINE_V1',null])
+    await t.test(String(closure),async tt=>{await generationChain(tt,closure,[1,4,6]);});
 });
