@@ -2,6 +2,10 @@
 
 本文件是每個 Work／Codex 工作的第一份上下文。專案目前以 `ops/ro-stack/dashboard.mjs` 提供的 8788 Dashboard 為唯一玩家入口，rAthena Renewal、SERVER_AGENT／PA 與 MariaDB 為現行服務。OpenKore 保留為歷史參考，runtime count 維持 0。Vinext 瀏覽器 demo 與 D1 API 原型只保留為封存程式碼，接手時依 `docs/CURRENT_STATUS.md` 判斷實際執行環境。
 
+## 結構效率方向（2026-10-10）
+
+部署成本必須與本批差異成正比；規則、程式檔、工作樹與 worktree 不得無界增長。所有開發、部署工具與治理文件變更遵守 [結構效率方向與防劣化規則 V1](docs/project-control/structure-efficiency-direction-v1.md) 的 R1～R6：發布工具進 Git 且不遞迴展開歷史；變慢時修工具或刪流程；一題一節、加一刪一；Git 與 worktree 可判讀；大檔只減不增；Schema 走 migration。收斂工作線為 STRUCT_W1～W3（Linear G8L-148～150）。
+
 ## 部署最小必要驗證（2026-10-06）
 
 所有部署先遵守 [G108 第一性原理檢討與最小必要驗證](docs/project-control/deployment-scope-stop-rules.md)。以已接受的目前基線、本批差異、直接相依、必要回復及即時權限狀態界定驗證範圍，沿用仍適用的結果。祖先歷史保存供稽核，不自動成為發布前置。現有工具尚有全歷史依賴時，先完成本批最小 consumer 修正及直接驗證，保留來源、drift、lease、資料保存、回復與玩家驗收；政策更新不能代替 runtime 驗證。30 分鐘總成本與具體落實狀態依該文件最新條文。
