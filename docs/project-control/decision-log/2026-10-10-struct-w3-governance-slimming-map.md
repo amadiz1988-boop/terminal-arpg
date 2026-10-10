@@ -21,6 +21,7 @@
 | 98 | USER_RELAY_MINIMIZATION_V1 | DETAIL | agents-pc-dispatch.md |
 | 133 | LINEAR_TRACKING_PLANE_V1（含鐵律清單、GitHub First Production 硬規則） | DETAIL | agents-pc-dispatch.md |
 | 135 | Linear 優先管理與保留已部署成果（2026-10-08） | DETAIL | agents-pc-dispatch.md |
+| 189 | （非標題）LINEAR_TRACKING_PLANE_V1 內「GitHub First Production 硬規則」段落 | DETAIL＋CURRENT 摘錄 | agents-pc-dispatch.md 保留全文；前 8 行逐字複製到 AGENTS.md「部署與容量」（2026-10-10 PC 收件 FIX_MINIMAL） |
 | 203 | 1. Development Method（含前置「本節固定…」段） | CURRENT | AGENTS.md（保留） |
 | 231 | SYNTHETIC_FIRST_DEBUGGING_GATE_V1 | DETAIL | agents-debugging-acceptance.md |
 | 302 | DEBUG_TOOLING_MANDATORY_V1 | DETAIL | agents-debugging-acceptance.md |

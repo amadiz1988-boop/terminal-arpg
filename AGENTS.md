@@ -60,6 +60,16 @@
 
 所有部署、發布準備、支援派工與 heartbeat，先遵守 [部署範圍與停損規則](docs/project-control/deployment-scope-stop-rules.md)。
 
+GitHub First Production 硬規則：`GITHUB_CANONICAL_SOURCE_OF_TRUTH=YES`、
+`DEPLOY_FROM_CANONICAL_GIT_SHA_ONLY=YES`、`SINGLE_PRODUCTION_DEPLOYMENT_OWNER=YES`、
+`PRODUCTION_DRIFT_BLOCKS_DEPLOY=YES`。正式部署需 exact SHA、authorized GitHub ref
+可追溯性、clean/tracked source、Production receipt/hash、capability superset、
+同一 owner lease、完成後的 live acceptance 與 Git SHA receipt。release ref 或基線
+未定即 `DEPLOYMENT=BLOCKED`。使用者自開視窗及緊急 hotfix 同樣適用。
+`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、直接複製
+Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
+（以上逐字摘自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 暫停條件以該處為準。）
+
 ### Storage Growth Containment V1
 
 使用者已於 2026-10-01 授權先固化容量止血規則。所有新的封存、candidate build、

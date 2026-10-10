@@ -1,7 +1,7 @@
 # 結構效率方向與防劣化規則 V1
 
 生效：2026-10-10。來源：使用者要求檢討部署緩慢成因，先執行三項收斂，並固化以後方向避免重蹈覆轍。
-狀態：`POLICY_ACTIVE`。R3、R5 為 `RUNTIME_ENFORCED`：`scripts/check-structure-budget.mjs` 由 `npm test` 的 pretest 執行，行數基線為 `docs/project-control/structure-budget-baseline.json`（STRUCT_W3，2026-10-10）。R1、R2、R4、R6 仍由 PC 與 worker 依本文件執行。
+狀態：`POLICY_ACTIVE`。R3、R5 為 `ENFORCED_ON_NPM_TEST`：`scripts/check-structure-budget.mjs` 由 `npm test` 的 pretest 執行，行數基線為 `docs/project-control/structure-budget-baseline.json`（STRUCT_W3，2026-10-10）。目前沒有 git hook，主 checkout 也沒有 node_modules，所以只有執行 `npm test` 或直接跑該檔時才會檢查；要改成每次 commit 都強制，需另開工作。R1、R2、R4、R6 仍由 PC 與 worker 依本文件執行。
 
 ## 成因（2026-10-10 量測）
 
