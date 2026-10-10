@@ -1,3 +1,4 @@
+import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -102,9 +103,10 @@ function dashboard(db = database(), limits = {}) {
   const ctx = {
     Error, Number, Buffer, URL, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
-    serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
+    AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
-    farmOperations: { assertCurrent() {}, recordActivation() {} },
+    farmOperations: { assertCurrent() {db.fenceChecks=(db.fenceChecks||0)+1;if(db.fenceError)throw db.fenceError;}, recordActivation() {} },
+    readAuctionEntry: async (sql, actor) => { db.entryActors ??= [];db.entryActors.push(plain(actor));return {charId:actor.characterId, available:false, services:[], consistent:false}; },
     ownershipActions: new Set(['service_enter', 'stop', 'claim_agent', 'release_agent']),
     worldTree: createWorldTreeServer({ HttpError: Error }),
     rolloutGatedActions: new Set(['service_enter', 'claim_agent']),
@@ -325,4 +327,19 @@ test('other ownership actions retain canonical path despite service cooldown or 
   const release = await f.post({ action: 'release_agent', commandId: id(91), expectedRevision: 20 });
   assert.equal(release.statusCode, 409);
   assert.equal(f.db.inserts, 2);
+});
+
+test('AUCTION actual POST retains HUNT fence, dedupe and strict route intent',async()=>{
+  const f=dashboard();const body=intent(71,'AUCTION');
+  assert.equal((await f.post(body)).statusCode,202);assert.ok(f.db.fenceChecks>=2);
+  assert.equal((await f.post(body)).statusCode,202);assert.equal(f.db.inserts,1);
+  const blocked=dashboard();blocked.db.fenceError=new blocked.HttpError(409,'FARM_FENCE_STALE');
+  assert.equal((await blocked.post(body)).statusCode,409);assert.equal(blocked.db.inserts,0);
+  const invalid=dashboard();assert.equal((await invalid.post({...body,targetMap:'g8l_hub'})).statusCode,422);assert.equal(invalid.db.inserts,0);
+});
+test('AUCTION GET projection is authenticated, account-bound and no-store',async()=>{
+  const f=dashboard();
+  async function get(actor){const request=Readable.from([]);Object.assign(request,{url:'/api/auction',method:'GET',headers:{host:'fixture.test'},account:actor});const response=new EventEmitter();await f.handleDashboardRequest(request,response);return response;}
+  assert.equal((await get(null)).statusCode,401);assert.equal(f.db.entryActors,undefined);
+  const reply=await get(account);assert.equal(reply.statusCode,200);assert.deepEqual(f.db.entryActors,[account]);assert.equal(reply.headers['cache-control'],'private, no-store');assert.equal(reply.body.available,false);
 });

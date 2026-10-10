@@ -5,7 +5,7 @@ import {parseServiceEntryReceipt, serviceEntryPresentation} from '../ops/ro-stac
 import {kafraServiceProjection} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 
 const id='123e4567-e89b-42d3-a456-426614174000';
-const endpoints={MERCHANT:'G8L_HubMerchant',REFINE:'G8L_HubRefine',KAFRA:'#G8L_HubStorage'};
+const endpoints={MERCHANT:'G8L_HubMerchant',REFINE:'G8L_HubRefine',KAFRA:'#G8L_HubStorage',AUCTION:'G8L_HubAuction'};
 const controller=(map,revision=20)=>({charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision,
   liveStatus:{map,revision,fresh:true,resident:true,x:19,y:16}});
 function fixture({kind='MERCHANT',origin='g8l_hub',initialMap=origin,storage,readiness=true,postFailure=false}={}) {

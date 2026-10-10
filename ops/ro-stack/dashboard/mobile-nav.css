@@ -169,3 +169,8 @@ body { min-height: 100dvh; }
   font: 600 18px/1 -apple-system, 'Microsoft JhengHei', sans-serif;
   cursor: pointer;
 }
+
+/* Mail reminders survive navigation icon redecoration. */
+.nav-mail-badge { position:absolute; top:2px; right:5px; color:#d23b47; font-size:14px; font-weight:700; line-height:18px; pointer-events:none; }
+.nav-mail-badge[hidden] { display:none; }
+#game .tabs > button[data-tab="mail"], #game .tabs > .nav-more-button { position:relative; }
