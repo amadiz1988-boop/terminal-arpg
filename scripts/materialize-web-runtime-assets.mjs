@@ -29,6 +29,13 @@ export const canonicalManifestBytes = (bytes) =>
 const normalize = (path) => resolve(path).toLowerCase();
 const within = (path, root) => path === root || path.startsWith(root + sep);
 
+const AUCTION_PRIVATE_ROOT='.local/ro-stack/private-assets/auction/67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1/';
+function auctionAsset(path) {
+  if(typeof path!=='string' || !path.startsWith(AUCTION_PRIVATE_ROOT))return null;
+  const record=JSON.parse(readFileSync(new URL('../docs/project-control/world-tree-auction-v1-private-assets.json',import.meta.url),'utf8'));
+  if(record.assetTreeSha256!=='67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1' || record.fileCount!==22 || record.files.length!==22)throw Error('auction_record_identity');
+  return record.files.find(r=>AUCTION_PRIVATE_ROOT+r.path===path)??null;
+}
 export function validateManifest(manifest,contract) {
   if (manifest?.schema_version !== 1 || !Array.isArray(manifest.assets))
     throw new Error('invalid_manifest_schema');
@@ -40,19 +47,21 @@ export function validateManifest(manifest,contract) {
   let previous = '';
   for (const asset of manifest.assets) {
     const path = asset.relative_path;
+    const auction=auctionAsset(path);
     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
       path === 'ops/ro-stack/dashboard/skill-ui-assets.json' ||
-      UI_THEME_ASSET_PATH.test(path) || (krm && !!krmAsset(path,contract)));
+      UI_THEME_ASSET_PATH.test(path) || !!auction || (krm && !!krmAsset(path,contract)));
     if (!approvedRoot || path.includes(':') || path.includes('\\') ||
         path.split('/').some(part => !part || part === '.' || part === '..') || isAbsolute(path) ||
         path <= previous || seen.has(path.toLowerCase())) throw new Error('invalid_manifest_path');
+    if (auction && (asset.size!==auction.bytes || asset.sha256!==auction.sha256 || asset.source_class!=='PRIVATE_PACKAGE_REQUIRED' || asset.source_provenance?.kind!=='AUCTION_PRIVATE_RECORD_V1'))throw Error('auction_asset_identity');
     if (!Number.isSafeInteger(asset.size) || asset.size < 0 ||
         !/^[0-9a-f]{64}$/.test(asset.sha256) ||
         asset.required_for_web_runtime !== true ||
         asset.extension !== extname(path).toLowerCase() ||
         !Object.hasOwn(classes, asset.source_class) ||
-        !((asset.source_provenance?.kind==='USER_PROVIDED_AUDIO' &&
+        !((auction && asset.source_provenance?.kind==='AUCTION_PRIVATE_RECORD_V1') || (asset.source_provenance?.kind==='USER_PROVIDED_AUDIO' &&
           /^public\/ro\/client\/bgm\/[A-Za-z0-9_-]+\.mp3$/.test(path) &&
           asset.source_class==='PRIVATE_PACKAGE_REQUIRED' && asset.size>0) || SOURCE_KINDS.has(asset.source_provenance?.kind) ||
           (krm && ['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE', 'APPROVED_HEIMDALL_PRIVATE_GIT',

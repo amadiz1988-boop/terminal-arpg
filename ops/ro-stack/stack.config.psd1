@@ -1,5 +1,6 @@
 @{
   StackVersion = '0.1.0'
+  AuctionAssetRootRelative = '.local/ro-stack/private-assets/auction/67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1'
   RAthenaRepository = 'https://github.com/rathena/rathena.git'
   RAthenaCommit = 'e985006171d2eb320ee512a653f4c83aea3d81b6'
   OpenKoreRepository = 'https://github.com/OpenKore/openkore.git'
@@ -45,7 +46,8 @@
   PersistentAgentNpcMaxRetries = 3
   PersistentAgentServiceEnabled = $true
   PersistentAgentServiceMapAllowlist = @('prt_fild05','prt_in','geffen_in','izlude_in','payon','alberta_in','cmd_in01','aldeba_in','prontera','geffen','izlude','alberta','comodo','aldebaran')
-  PersistentAgentServiceNpcAllowlist = @('Tool Dealer#Extended_Prt','Tool Dealer#Extended_Prt1','Tool Dealer#Extended_Gef','Tool Dealer#iz','Tool Dealer#pay3','Tool Dealer#Extended_Alb2','Tool Dealer#Extended_Cmd','Tool Dealer#Extended_Alde','kaf_prontera2','kaf_geffen','Kafra Employee#iz','kaf_payon','kaf_alberta2','kaf_comodo','kaf_aldebaran')
+  PersistentAgentServiceNpcAllowlist = @('Tool Dealer#Extended_Prt','Tool Dealer#Extended_Prt1','Tool Dealer#Extended_Gef','Tool Dealer#iz','Tool Dealer#pay3','Tool Dealer#Extended_Alb2','Tool Dealer#Extended_Cmd','Tool Dealer#Extended_Alde','kaf_prontera2','kaf_geffen','Kafra Employee#iz','kaf_payon','kaf_alberta2','kaf_comodo','kaf_aldebaran','Hollgrehenn')
+  PersistentAgentRefineNpcAllowlist = @('Hollgrehenn')
   PersistentAgentServiceItemAllowlist = @(501)
   PersistentAgentServiceDestinationAllowlist = @()
   PersistentAgentServiceTimeoutMilliseconds = 15000
