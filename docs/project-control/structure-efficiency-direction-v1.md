@@ -1,7 +1,7 @@
 # 結構效率方向與防劣化規則 V1
 
 生效：2026-10-10。來源：使用者要求檢討部署緩慢成因，先執行三項收斂，並固化以後方向避免重蹈覆轍。
-狀態：`POLICY_ACTIVE`。R3、R5 為 `ENFORCED_ON_NPM_TEST`：`scripts/check-structure-budget.mjs` 由 `npm test` 的 pretest 執行，行數基線為 `docs/project-control/structure-budget-baseline.json`（STRUCT_W3，2026-10-10）。目前沒有 git hook，主 checkout 也沒有 node_modules，所以只有執行 `npm test` 或直接跑該檔時才會檢查；要改成每次 commit 都強制，需另開工作。R1、R2、R4、R6 仍由 PC 與 worker 依本文件執行。
+狀態：`POLICY_ACTIVE`。R3、R5 為 `ENFORCED_ON_COMMIT`：`.githooks/pre-commit` 在每次 commit 以 `--staged` 模式執行 `scripts/check-structure-budget.mjs`，只檢查本次暫存內容，違規即擋下 commit；`npm test` 的 pretest 另跑全樹檢查。行數基線為 `docs/project-control/structure-budget-baseline.json`。啟用方式是共用設定 `git config core.hooksPath .githooks`（2026-10-10 已在主 repo 設定，所有 worktree 共用；新 clone 須自行設定）。禁止以 `--no-verify` 繞過；確實需要放寬時，修改基線或上限並在 diff 中寫明理由。R4 的未提交筆數超過 100 時只印 `R4_WARN`，不擋 commit。R1、R2、R6 仍由 PC 與 worker 依本文件執行。
 
 ## 成因（2026-10-10 量測）
 
@@ -22,7 +22,7 @@
 
 **R2 變慢時修工具或刪流程。** 某個部署階段變慢，產出必須是一項工具修正或一條流程刪除。新增規則、欄位、報告或分析階段不算處置。工具、治理與分析等支援工作必須綁定一個具名部署批次或玩家功能，並寫明停止條件；沒有綁定就不開工。
 
-**R3 一題一節，加一刪一。** 每個主題只有一個現行章節。新規則寫明它取代的章節，被取代的原文移到 `docs/project-control/decision-log/`。AGENTS.md 上限 400 行，只放不變原則與索引，細則放主題文件。同日互相覆蓋的條文只保留最終版本。
+**R3 一題一節，加一刪一。** 每個主題只有一個現行章節。新規則寫明它取代的章節，被取代的原文移到 `docs/project-control/decision-log/`。AGENTS.md 與 `deployment-scope-stop-rules.md` 各上限 400 行；AGENTS.md 只放不變原則與索引，細則放主題文件。同日互相覆蓋的條文只保留最終版本。
 
 **R4 Git 與 worktree 可判讀。** 完成的工作在 3 天內建立 checkpoint，或在 Linear 卡標明 WIP 與 owner。未追蹤素材列入 `.gitignore` 或私有 manifest。每個 worktree 都要能對應 owner、分支用途與狀態；合併或放棄後依 storage 規則歸檔。主 checkout 未提交項目維持在 100 筆以下。
 

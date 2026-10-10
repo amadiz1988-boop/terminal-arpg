@@ -10,6 +10,10 @@ export const DEFAULT_BASELINE = 'docs/project-control/structure-budget-baseline.
 export const DEFAULT_POLICY = Object.freeze({
   agentsFile: 'AGENTS.md',
   agentsMaxLines: 400,
+  // R3: governance documents with a hard line cap (AGENTS.md uses agentsMaxLines).
+  docLimits: Object.freeze({ 'docs/project-control/deployment-scope-stop-rules.md': 400 }),
+  // R4: warn (never block) when the checkout carries more uncommitted entries than this.
+  dirtyWarnAbove: 100,
   newFileMaxLines: 800,
   registerAboveLines: 1500,
   codeExtensions: ['.mjs', '.cjs', '.js', '.jsx', '.ts', '.tsx', '.ps1', '.psm1', '.py', '.pl', '.pm', '.sh', '.c', '.cc', '.cpp', '.h', '.hpp'],
@@ -49,22 +53,52 @@ function readLines(root, rel) {
   return countLines(fs.readFileSync(abs, 'utf8'));
 }
 
-export function measure(root, policy = DEFAULT_POLICY) {
-  const files = {};
-  for (const rel of listFiles(root)) {
-    if (!isBudgetedCodeFile(rel, policy)) continue;
-    const lines = readLines(root, rel);
-    if (lines !== null) files[rel] = lines;
-  }
-  return { agentsLines: readLines(root, policy.agentsFile), files };
+function stagedNames(root) {
+  const out = execFileSync('git', ['-C', root, 'diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return out.split('\0').filter(Boolean).sort();
 }
 
-export function evaluate({ root, baseline, policy = DEFAULT_POLICY }) {
-  const { agentsLines, files } = measure(root, policy);
+function readStagedLines(root, rel) {
+  try {
+    return countLines(execFileSync('git', ['-C', root, 'show', ':' + rel], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
+  } catch {
+    return null;
+  }
+}
+
+// staged=true measures only the index content of files staged for this commit (pre-commit gate),
+// so other windows' unstaged or untracked files never block an unrelated commit.
+export function measure(root, policy = DEFAULT_POLICY, { staged = false } = {}) {
+  const names = staged ? stagedNames(root) : listFiles(root);
+  const read = staged ? (rel) => readStagedLines(root, rel) : (rel) => readLines(root, rel);
+  const files = {};
+  for (const rel of names) {
+    if (!isBudgetedCodeFile(rel, policy)) continue;
+    const lines = read(rel);
+    if (lines !== null) files[rel] = lines;
+  }
+  const docs = {};
+  const limits = { [policy.agentsFile]: policy.agentsMaxLines, ...(policy.docLimits ?? {}) };
+  for (const rel of Object.keys(limits)) {
+    if (staged && !names.includes(rel)) continue;
+    const lines = read(rel);
+    if (lines !== null) docs[rel] = lines;
+  }
+  return { agentsLines: docs[policy.agentsFile] ?? readLines(root, policy.agentsFile), docs, files };
+}
+
+export function evaluate({ root, baseline, policy = DEFAULT_POLICY, staged = false }) {
+  const { agentsLines, docs, files } = measure(root, policy, { staged });
   const registered = baseline?.files ?? {};
   const violations = [];
-  if (agentsLines !== null && agentsLines > policy.agentsMaxLines) {
-    violations.push({ rule: 'R3_AGENTS_LINE_LIMIT', file: policy.agentsFile, lines: agentsLines, limit: policy.agentsMaxLines });
+  const limits = { [policy.agentsFile]: policy.agentsMaxLines, ...(policy.docLimits ?? {}) };
+  for (const [rel, lines] of Object.entries(docs)) {
+    if (lines > limits[rel]) {
+      violations.push({ rule: rel === policy.agentsFile ? 'R3_AGENTS_LINE_LIMIT' : 'R3_DOC_LINE_LIMIT', file: rel, lines, limit: limits[rel] });
+    }
   }
   for (const [rel, lines] of Object.entries(files)) {
     const base = registered[rel];
@@ -77,6 +111,15 @@ export function evaluate({ root, baseline, policy = DEFAULT_POLICY }) {
     }
   }
   return { agentsLines, codeFiles: Object.keys(files).length, registered: Object.keys(registered).length, violations, files };
+}
+
+export function countUncommitted(root) {
+  try {
+    const out = execFileSync('git', ['-C', root, 'status', '--porcelain=v1', '-z'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    return out.split('\0').filter((e) => /^[ MADRCU?!]{2} /.test(e)).length;
+  } catch {
+    return null;
+  }
 }
 
 export function buildBaseline(files, previous, policy = DEFAULT_POLICY) {
@@ -99,7 +142,7 @@ export function buildBaseline(files, previous, policy = DEFAULT_POLICY) {
 }
 
 function parseArgs(argv) {
-  const args = { root: process.cwd(), baseline: DEFAULT_BASELINE, json: false, write: false, execute: false };
+  const args = { root: process.cwd(), baseline: DEFAULT_BASELINE, json: false, write: false, execute: false, staged: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--root') args.root = path.resolve(argv[++i]);
@@ -107,6 +150,7 @@ function parseArgs(argv) {
     else if (a === '--json') args.json = true;
     else if (a === '--write-baseline') args.write = true;
     else if (a === '--execute') args.execute = true;
+    else if (a === '--staged') args.staged = true;
     else throw new Error('unknown argument: ' + a);
   }
   return args;
@@ -139,10 +183,17 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     log('STRUCTURE_BUDGET = FAIL baseline missing: ' + args.baseline);
     return 1;
   }
-  const result = evaluate({ root: args.root, baseline: previous });
+  const result = evaluate({ root: args.root, baseline: previous, staged: args.staged });
   if (args.json) log(JSON.stringify({ ...result, files: undefined }, null, 2));
   for (const v of result.violations) log(v.rule + ' ' + v.file + ' lines=' + v.lines + ' limit=' + v.limit);
-  log('STRUCTURE_BUDGET = ' + (result.violations.length ? 'FAIL' : 'PASS') + ' agentsLines=' + result.agentsLines + ' codeFiles=' + result.codeFiles + ' registered=' + result.registered + ' violations=' + result.violations.length);
+  const dirty = countUncommitted(args.root);
+  if (dirty !== null && dirty > DEFAULT_POLICY.dirtyWarnAbove) {
+    log('R4_WARN uncommitted=' + dirty + ' limit=' + DEFAULT_POLICY.dirtyWarnAbove + ' (warning only; owners should checkpoint or preserve their work)');
+  }
+  log('STRUCTURE_BUDGET = ' + (result.violations.length ? 'FAIL' : 'PASS') + (args.staged ? ' mode=staged' : '') + ' agentsLines=' + result.agentsLines + ' codeFiles=' + result.codeFiles + ' registered=' + result.registered + ' violations=' + result.violations.length);
+  if (result.violations.length && args.staged) {
+    log('Commit blocked by R3/R5 (docs/project-control/structure-efficiency-direction-v1.md). Split the file or move new code to a new module; --no-verify is not permitted.');
+  }
   return result.violations.length ? 1 : 0;
 }
 
