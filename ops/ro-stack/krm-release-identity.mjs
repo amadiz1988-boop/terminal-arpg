@@ -146,14 +146,32 @@ export function assertKrmTuple(m,KRM=historicalKrm) {
 // A producer input binding grants no lease/admission/apply authority. The final
 // release still needs its independent canonical admission after bundle creation.
 const sealBindings = new WeakMap();
+const sealCalls = new WeakMap();
 const ensure = (ok,code) => { if(!ok)throw Error('KRM_SEAL_BINDING_'+code); };
 const freeze = value => { if(value && typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value; };
 export function readKrmSealInput(file,sha256) {
+  return JSON.parse(readKrmSealBytes(file,sha256));
+}
+function readKrmSealBytes(file,sha256) {
   ensure(typeof file==='string' && path.isAbsolute(file) && !path.resolve(file).toLowerCase().split(path.sep).includes('ghost-island-production'), 'SOURCE_INPUT_REQUIRED');
   ensure(/^[a-f0-9]{64}$/i.test(sha256||''),'HASH_REQUIRED');
   ensure(fs.realpathSync.native(file).toLowerCase()===path.resolve(file).toLowerCase() && fs.lstatSync(file).isFile() && !fs.lstatSync(file).isSymbolicLink() && fs.statSync(file).size<=16*2**20,'INPUT_FILE');
   const bytes=fs.readFileSync(file);ensure(krmDigest(bytes)===sha256.toLowerCase(),'HASH_CHANGED');
-  return JSON.parse(bytes);
+  return bytes;
+}
+// Only one parent seal call owns this scope. Live/executor authority is never cached.
+export async function withKrmSealCall(options,fn) {
+  if(!options.binding)return fn(undefined);
+  ensure(sealBindings.has(options.binding),'CONTEXT_REQUIRED');
+  const call=Object.freeze({});
+  sealCalls.set(call,{binding:options.binding,productionRoot:path.resolve(options.productionRoot).toLowerCase(),
+    nativeRoot:path.resolve(options.nativeRoot).toLowerCase(),validator:null});
+  try{return await fn(call);}finally{sealCalls.delete(call);}
+}
+function sealValidatorIdentity() {
+  return krmDigest(Buffer.concat([fs.readFileSync(new URL(import.meta.url)),
+    fs.readFileSync(new URL('./krm-release-data.mjs',import.meta.url)),
+    Buffer.from(bindKrmSealInputs.toString()+validateReleaseData.toString())]));
 }
 export function loadKrmSealBinding(inputs) {return bindKrmSealInputs(inputs,readKrmSealInput);}
 function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner},reader) {
@@ -216,10 +234,23 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
   const inputs={contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner};
   const context=freeze({contract,release,inputs});sealBindings.set(context,()=>bindKrmSealInputs(inputs,reader));return context;
 }
-export function assertKrmSealBinding(binding,{owner,manifestPath,buildReceipt,rollover}) {
+export function assertKrmSealBinding(binding,{owner,manifestPath,buildReceipt,rollover,productionRoot,nativeRoot},call) {
   ensure(sealBindings.has(binding),'CONTEXT_REQUIRED');
   ensure(rollover===true && owner===binding.inputs.owner && manifestPath===binding.inputs.manifestPath && buildReceipt===binding.inputs.buildReceipt,'CONTEXT_CHANGED');
+  const scope=call?sealCalls.get(call):null;
+  if(call){ensure(scope,'CALL_CONTEXT_REQUIRED');
+    ensure(scope.binding===binding && path.resolve(productionRoot).toLowerCase()===scope.productionRoot &&
+      path.resolve(nativeRoot).toLowerCase()===scope.nativeRoot,'CALL_IDENTITY_CHANGED');}
+  const validator=scope?sealValidatorIdentity():null;
+  if(scope && scope.validator===validator){
+    // Re-read every byte hash/path gate, retaining only the immutable parsed binding.
+    const i=binding.inputs;
+    for(const [file,sha] of [[i.contractFile,i.contractSha256],[i.releaseFile,i.releaseSha256],
+      [i.manifestPath,i.manifestSha256],[i.buildReceipt,i.buildSha256]])readKrmSealBytes(file,sha);
+    return binding.contract;
+  }
   const fresh=sealBindings.get(binding)();ensure(canonical(fresh.contract)===canonical(binding.contract),'CONTRACT_CHANGED');
+  if(scope)scope.validator=validator;
   return binding.contract;
 }
 export function assertKrmSealExecutor(binding,toolingRoot) {

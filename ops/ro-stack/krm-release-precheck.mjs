@@ -147,8 +147,8 @@ export function verifyKrmBuildTestCoverage(result) {
     .every(x=>ids.has('tools/pa-command-contract/'+x)),'KRM_NATIVE_DOMAIN_REGRESSION_REQUIRED');return true;
 }
 
-async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}},timings) {
-  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
+async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={},callContext},timings) {
+  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover},callContext):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
   if(testMode)assertRoot(productionRoot,true);

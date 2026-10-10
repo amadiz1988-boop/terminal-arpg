@@ -7,9 +7,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { KRM, assertKrmTuple,krmSqlSourceSha, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmAuctionSchema,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths } from './krm-release-identity.mjs';
+import { KRM, assertKrmTuple,krmSqlSourceSha, krmDigest,krmAdditiveSqlRetention,krmServiceHistoryIndex,krmAuctionSchema,assertKrmSealBinding,assertKrmSealExecutor,restoreKrmSealBinding,krmNativeConfigPaths,withKrmSealCall } from './krm-release-identity.mjs';
 import { validateHeader,git } from './web-complete-manifest.mjs';
-import { precheckKrmRelease,measureKrmReleasePhase,attachKrmPhaseTimings } from './krm-release-precheck.mjs';
+import { precheckKrmRelease,measureKrmReleasePhase,attachKrmPhaseTimings,KRM_PRODUCTION } from './krm-release-precheck.mjs';
 import { inspectExistingNativeBuild } from './krm-successor-contract.mjs';
 import { STATE,check,equal,sameHash,hash,read,at,now,writeNew,reference,verifyReference,verifyHistoryReference,identities,assertRoot,predecessorEvidence,predecessorNativeRecovery,
   TERMINAL_KEYS,predecessorLease,predecessorJournalStatus,webOverlays,WEB_OVERLAY_KEYS,effectivePredecessor,
@@ -186,7 +186,7 @@ export function verifyKrmHubSealedPackage(dir,sealed,spec) {
 export async function sealKrmBundle(options) {
   const timings=[];
   try {
-    const result=await measureKrmReleasePhase(timings,'SEAL_TOTAL',()=>sealKrmBundleMeasured(options,timings));
+    const result=await measureKrmReleasePhase(timings,'SEAL_TOTAL',()=>withKrmSealCall(options,callContext=>sealKrmBundleMeasured({...options,callContext},timings)));
     return {...result,phase_timings:timings.map(r=>({...r}))};
   } catch(error) { throw attachKrmPhaseTimings(error,'seal_phase_timings',timings); }
 }
@@ -200,9 +200,11 @@ export function assertNewSealEvidenceClosure(KRM,rollover) {
     check(KRM.rollover.evidence_closure===ACCEPTED_BASELINE_CLOSURE,'KRM_NEW_SEAL_ACCEPTED_BASELINE_REQUIRED');
 }
 
-async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,binding,testMode=false,testAdapters={}},timings) {
-  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
+async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,binding,testMode=false,testAdapters={},callContext},timings) {
+  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover},callContext):historicalKrm;
   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
+  // Canonical new seals reject the closure before the remote/executor source gate.
+  assertNewSealEvidenceClosure(KRM,rollover && !testMode && path.resolve(productionRoot).toLowerCase()===path.resolve(KRM_PRODUCTION).toLowerCase());
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
   assertRoot(productionRoot,testMode);
   check(owner===KRM.owner && !fs.existsSync(output),'KRM_SEAL_ARGUMENTS_INVALID');
@@ -210,14 +212,13 @@ async function sealKrmBundleMeasured({manifestPath,nativeRoot,buildReceipt,produ
   // Before precheck: a wrong closure fails before any history is read. Every
   // non-test seal targets canonical Production (assertRoot); temp-root fixtures
   // may still build CURRENT/legacy seals to cover the existing-seal readers.
-  assertNewSealEvidenceClosure(KRM,rollover && !testMode);
   const proof=await measureKrmReleasePhase(timings,'PRECHECK',async()=>{
-    const result=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover,binding,testMode,testAdapters});
+    const result=await precheckKrmRelease({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover,binding,testMode,testAdapters,callContext});
     check(result.eligible,'KRM_ADMISSION_FAILED:'+result.errors.join(','));
     return result;
   });
   return measureKrmReleasePhase(timings,'CONSTRUCT',
-    ()=>constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof,binding,testMode}));
+    ()=>constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover,proof,binding,testMode,callContext}));
 }
 
 export function verifyKrmHubConfigMode(bundle,previous,KRM=historicalKrm,binding) {
@@ -264,8 +265,8 @@ export function verifyKrmHubTargetAdmission(rows,hub,mode) {
 }
 
 // The production entry always obtains its own fresh admission before construction.
-function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,proof,binding,testMode=false}) {
-  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
+function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,proof,binding,testMode=false,callContext}) {
+  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover},callContext):historicalKrm;
   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
   if(binding)check(proof.producer_binding_sha256===binding.inputs.contractSha256 && proof.producer_release_digest===binding.release.digest,'KRM_PRODUCER_PROOF_CHANGED');
   assertRoot(productionRoot,testMode);
