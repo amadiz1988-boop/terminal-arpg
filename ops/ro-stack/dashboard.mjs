@@ -97,6 +97,7 @@ import {
 } from './quest-runtime/job-adapter-contract.mjs';
 import { CommitType } from './quest-runtime/contracts.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
+import { ACTIVE_ACCOUNT_SQL, createLoginFailureGate, sessionRecheckExpiry } from './web-auth-throttle.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
   readEdenCourseARollout,
@@ -390,7 +391,7 @@ let databaseQueue = Promise.resolve();
 let accountQueue = Promise.resolve();
 let pendingAccountRequests = 0;
 const loginClientAttempts = new Map();
-const loginIdentityAttempts = new Map();
+const loginFailures = createLoginFailureGate();
 const sessionCache = new Map();
 const socialRateLimits = new Map();
 const preferenceCache = new Map();
@@ -5015,17 +5016,8 @@ function consumeRateLimit(store, key, windowMs, maximum, now = Date.now()) {
 }
 function allowLogin(request, username) {
   const client = clientAddress(request);
-  const now = Date.now();
-  return (
-    consumeRateLimit(loginClientAttempts, client, 300000, 40, now) &&
-    consumeRateLimit(
-      loginIdentityAttempts,
-      String(username).toLowerCase(),
-      300000,
-      10,
-      now,
-    )
-  );
+  return consumeRateLimit(loginClientAttempts, client, 300000, 40) &&
+    !loginFailures.isBlocked(client, username);
 }
 function registrationClientHash(client) {
   return createHmac('sha256', secrets.databasePassword)
@@ -5615,7 +5607,7 @@ async function sessionAccount(request) {
     FROM web_sessions s JOIN login l ON l.account_id=s.account_id
     LEFT JOIN \`char\` c ON c.account_id=l.account_id AND ((s.support_session_id IS NOT NULL AND c.char_id=s.effective_char_id) OR (s.support_session_id IS NULL AND c.char_num=0))
     LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0
-    WHERE s.token_hash='${hash}' LIMIT 1;`);
+    WHERE s.token_hash='${hash}' AND ${ACTIVE_ACCOUNT_SQL} LIMIT 1;`);
   if (!output) return null;
   const row = output.split('\t');
   const expiresAt = Number(row[8]);
@@ -5664,9 +5656,9 @@ async function sessionAccount(request) {
     account.supportCreatedAt = Number(row[19]);
     account.supportExpiresAt = expiresAt;
   }
-  sessionCache.set(hash, { account, expiresAt });
+  sessionCache.set(hash, { account, expiresAt: sessionRecheckExpiry(expiresAt, now) });
   if (account.supportSessionId) await recordSupportUsed(supportContextFromAccount(account), request);
-  else noteWebActivity(account.accountId);
+  else if (!cached) noteWebActivity(account.accountId);
   return account;
 }
 
@@ -11363,13 +11355,20 @@ async function handleDashboardRequest(request, response) {
           { error: '登入嘗試過多，請五分鐘後再試' },
           { 'retry-after': '300' },
         );
-      const result = await serializedLoginOrRegister(
-        username,
-        String(body.password ?? ''),
-        body.sex,
-        clientAddress(request),
-        developerRegistrationAllowed(request),
-      );
+      let result;
+      try {
+        result = await serializedLoginOrRegister(
+          username,
+          String(body.password ?? ''),
+          body.sex,
+          clientAddress(request),
+          developerRegistrationAllowed(request),
+        );
+      } catch (error) {
+        if (error instanceof Error && error.message === '帳號或密碼錯誤')
+          loginFailures.recordFailure(clientAddress(request), username);
+        throw error;
+      }
       return json(
         response,
         200,

@@ -11302,7 +11302,7 @@ setInterval(() => {
     closeCharacterResetDialog(false);
     renderCharacterResetState();
     void refreshCharacterResetInfo().catch(() => {});
-  } else if (authenticated && !$('#game').classList.contains('hidden') &&
+  } else if (authenticated && !document.hidden && !$('#game').classList.contains('hidden') &&
              (characterResetPending || performance.now() - characterResetFetchedAt > 15000)) {
     void refreshCharacterResetInfo().catch(() => {});
     if (characterResetPendingCommandId)
@@ -11555,7 +11555,7 @@ setInterval(() => {
     $('#logLatency').textContent = '等待戰鬥事件';
 }, 1000);
 setInterval(() => {
-  if (!$('#game').classList.contains('hidden') && persistentLifeState.charId)
+  if (!document.hidden && !$('#game').classList.contains('hidden') && persistentLifeState.charId)
     void refreshPersistentLife(persistentLifeState.charId);
 }, 15000);
 setupFoldableWindows();
