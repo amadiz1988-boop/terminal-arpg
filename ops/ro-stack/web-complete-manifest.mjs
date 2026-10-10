@@ -54,7 +54,7 @@ export function safeRelative(p){
 }
 // Later accepted private components are authenticated from their sealed terminal
 // predecessor. The generic extension allowlist remains unchanged.
-const currentInheritedAssets=m=>m?.promotion_mode===V2_MODE&&m.release_data?.kind==='WEB_ONLY'&&
+const currentInheritedAssets=m=>m?.promotion_mode===V2_MODE&&['WEB_ONLY','WEB_PRIVATE_ADD'].includes(m.release_data?.kind)&&
   (m.release_data.sources.assets.sha!==KRM.assets.git_sha||m.asset_manifest_sha256!==KRM.assets.manifest_sha256||
     m.asset_package_sha256!==KRM.assets.package_sha256);
 export function webPath(p,m,contract=KRM,inheritedProof){

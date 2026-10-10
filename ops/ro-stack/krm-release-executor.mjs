@@ -1628,15 +1628,15 @@ async function main(validationProfile) {
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
-    if(releaseData.kind==='WEB_ONLY'&&['postapply-precheck','close-failed'].includes(action)){
+    if(['WEB_ONLY','WEB_PRIVATE_ADD'].includes(releaseData.kind)&&['postapply-precheck','close-failed'].includes(action)){
       const {precheckPostapplyClosure,closePostapply}=await import('./krm-g95-postapply-closure.mjs');
       const input={...common,action,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};
       return action==='postapply-precheck'?precheckPostapplyClosure(input):closePostapply(input,{lock:lockExecutor});
     }
-    if(releaseData.kind==='WEB_ONLY'){
+    if(['WEB_ONLY','WEB_PRIVATE_ADD'].includes(releaseData.kind)){
       const {executeG95}=await import('./krm-web-only-executor.mjs');
       return executeG95({...common,validationProfile,releaseData,action,postRebootContinuation,execute:args.execute==='true',manifestFile:args.manifest,
-        manifestSha256:args['manifest-sha256'],sourceRoot:args['source-root'],candidateRoot:args['candidate-root'],output:args.output,
+        manifestSha256:args['manifest-sha256'],sourceRoot:args['source-root'],privateRoot:args['private-root'],privateReadContract:args['private-read-contract'],candidateRoot:args['candidate-root'],output:args.output,
         testsFile:args.tests,testsSha256:args['tests-sha256'],admissionFile:args.admission,admissionSha256:args['admission-sha256'],
         acceptanceFile:args.acceptance,acceptanceSha256:args['acceptance-sha256']});
     }

@@ -10,7 +10,7 @@ import path from 'node:path';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {equal,hash} from './krm-executor-contract.mjs';
 import {verifyWebTerminalPrefix} from './krm-web-only-executor.mjs';
-import {releaseProfile} from './krm-release-data.mjs';
+import {releaseProfile,isWebRelease,isPrivateAddition,privateAdditionRow,validatePrivateAddition,G121_PRIVATE} from './krm-release-data.mjs';
 import {hasHeldSealExecutor} from './krm-release-executor.mjs';
 
 // A manifest may select a predecessor, but only the existing terminal receipt
@@ -19,7 +19,7 @@ const inheritedProofs=new WeakMap();
 export function readV2InheritedAssetProof(manifest,options={}){
   requireFact(!Object.keys(options).length||options.testMode===true,'V2_INHERITED_TEST_ONLY');
   const d=manifest?.release_data,g=manifest?.web_only_governance,product=d?.predecessor?.product;
-  requireFact(manifest?.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&g?.assets_changed===false&&
+  requireFact(manifest?.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&isWebRelease(d)&&g?.assets_changed===isPrivateAddition(d)&&
     /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(product?.deploy_id||''),'V2_INHERITED_ASSET_AUTHORITY_INVALID');
   const root=assertRoot(manifest.production_root,options.testMode===true),tx='.local/ro-stack/krm-transactions/'+product.deploy_id;
   const final=verifyReference(root,{path:tx+'/final-receipt.json',sha256:product.receipt_sha256});
@@ -34,8 +34,8 @@ export function readV2InheritedAssetProof(manifest,options={}){
     requireFact(rows.size>0&&chain.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').length===rows.size,'V2_INHERITED_ASSET_SET_INVALID');
     const proof=Object.freeze({transaction_id:product.deploy_id,fence:fr.fencing_generation,
       receipt_sha256:product.receipt_sha256,manifest_sha256:fr.complete_manifest.sha256});
-    const release={...b.release,web_sha:fr.web_git_sha},control=verifyInheritedControl(root,d,proof,{release,files:chain.files},options);
-    inheritedProofs.set(proof,{rows,root,proof,control,testMode:options.testMode===true,release,revision:j.revision,identity:b.asset_identity});
+    const release={...b.release,web_sha:fr.web_git_sha,asset_sha:fr.asset_git_sha},control=verifyInheritedControl(root,d,proof,{release,files:chain.files},options);
+    inheritedProofs.set(proof,{rows,root,proof,control,testMode:options.testMode===true,release,revision:j.revision,identity:Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,m[k]]))});
     return proof;
   }
   const journalRef=reference(root,at(root,tx+'/journal.json')),journal=verifyReference(root,journalRef);
@@ -123,22 +123,30 @@ export function verifyInheritedControl(root,d,product,bundle,options={}){
     web_sha:release.web_sha,final_receipt:r.proof.product_receipt}},baseRelease:release,closureOptions:options,self});
   return Object.freeze({...t});
 }
+function assetIdentityMatches(m,a){
+  const d=m.release_data;
+  if(isPrivateAddition(d)){const p=validatePrivateAddition(d);return d.predecessor.product.asset_sha===a.release.asset_sha&&
+    m.asset_release===p.tag&&sameHash(m.asset_package_sha256,p.package)&&sameHash(m.asset_manifest_sha256,p.manifest);}
+  return d.sources.assets.sha===a.release.asset_sha&&m.asset_release===a.identity.asset_release&&
+    sameHash(m.asset_package_sha256,a.identity.asset_package_sha256)&&sameHash(m.asset_manifest_sha256,a.identity.asset_manifest_sha256)&&
+    sameHash(d.private_assets.package_sha256,a.identity.asset_package_sha256)&&sameHash(d.private_assets.manifest_sha256,a.identity.asset_manifest_sha256);
+}
 function inheritedAuthority(m,proof){
   const a=inheritedProofs.get(proof),d=m?.release_data,g=m?.web_only_governance,p=d?.predecessor?.product,t=d?.predecessor?.transaction;
-  requireFact(a&&m.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&d?.kind==='WEB_ONLY'&&g?.assets_changed===false&&
+  requireFact(a&&m.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&isWebRelease(d)&&g?.assets_changed===isPrivateAddition(d)&&
     m.production_root&&assertRoot(m.production_root,a.testMode)===a.root&&
     g.product_predecessor===a.proof.transaction_id&&g.product_fence===a.proof.fence&&
     p?.deploy_id===a.proof.transaction_id&&p.fence===a.proof.fence&&sameHash(p.receipt_sha256,a.proof.receipt_sha256)&&
     (a.control?JSON.stringify(t)===JSON.stringify(a.control):t?.transaction_id===a.proof.transaction_id&&t.fence===a.proof.fence&&t.revision===a.revision&&t.status==='FINALIZED'&&
     sameHash(t.receipt_sha256,a.proof.receipt_sha256))&&p.asset_sha===a.release.asset_sha&&
-    d.sources.assets.sha===a.release.asset_sha&&g.asset_sha===a.release.asset_sha&&
-    m.asset_release===a.identity.asset_release&&sameHash(m.asset_package_sha256,a.identity.asset_package_sha256)&&
-    sameHash(m.asset_manifest_sha256,a.identity.asset_manifest_sha256)&&
-    sameHash(d.private_assets.package_sha256,a.identity.asset_package_sha256)&&
-    sameHash(d.private_assets.manifest_sha256,a.identity.asset_manifest_sha256),'V2_INHERITED_ASSET_AUTHORITY_INVALID');
+    g.asset_sha===a.release.asset_sha&&assetIdentityMatches(m,a),'V2_INHERITED_ASSET_AUTHORITY_INVALID');
   return a;
 }
 function inheritedRow(m,row,a){
+  const added=privateAdditionRow(m.release_data,row?.path);
+  if(added){requireFact(!a.rows.has(added.path)&&row.relative_path===added.path&&row.source_class==='PRIVATE_ASSET_RELEASE'&&
+    row.size===added.size&&sameHash(row.sha256,added.sha256)&&sameHash(row.candidate_sha256,added.sha256)&&
+    row.production_preimage==='ABSENT'&&row.production_preimage_sha256===null,'V2_PRIVATE_ADD_ROW_CHANGED');return;}
   const pin=a.rows.get(row?.path);
   requireFact(pin&&row.relative_path===pin.path&&row.source_class==='PRIVATE_ASSET_RELEASE'&&row.size===pin.size&&
     sameHash(row.sha256,pin.sha256)&&sameHash(row.candidate_sha256,pin.sha256)&&row.production_preimage==='PRESENT'&&
@@ -148,7 +156,7 @@ function inheritedRow(m,row,a){
 }
 export function assertV2InheritedAssetSet(m,proof){
   const a=inheritedAuthority(m,proof),rows=m.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
-  requireFact(rows.length===a.rows.size&&new Set(rows.map(r=>r.path)).size===rows.length,'V2_INHERITED_ASSET_SET_INVALID');
+  requireFact(rows.length===a.rows.size+(isPrivateAddition(m.release_data)?G121_PRIVATE.rows.length:0)&&new Set(rows.map(r=>r.path)).size===rows.length,'V2_INHERITED_ASSET_SET_INVALID');
   for(const row of rows)inheritedRow(m,row,a);
   return proof;
 }

@@ -437,7 +437,8 @@ export function validateCutover(d){
   requireFact(Array.isArray(c.mutation_scope)&&c.mutation_scope.length>0&&
     new Set(c.mutation_scope).size===c.mutation_scope.length&&
     c.mutation_scope.every(x=>['WEB','NATIVE','ASSETS','SQL','CONFIG'].includes(x)),'MUTATION_SCOPE');
-  if(d.kind==='WEB_ONLY')requireFact(same(c.mutation_scope,['WEB'])&&c.bundle_sha256===null,'WEB_ONLY_SCOPE');
+  if(d.kind==='WEB_PRIVATE_ADD')requireFact(same(c.mutation_scope,['WEB','ASSETS'])&&c.bundle_sha256===null,'WEB_PRIVATE_ADD_SCOPE');
+  else if(d.kind==='WEB_ONLY')requireFact(same(c.mutation_scope,['WEB'])&&c.bundle_sha256===null,'WEB_ONLY_SCOPE');
   else requireFact(hex(c.bundle_sha256,64),'ADMITTED_BUNDLE_REQUIRED');
   requireFact(c.rollback&&same(Object.keys(c.rollback).sort(),['automatic_destructive_sql','preimages_sha256','strategy'])&&
     c.rollback.strategy==='EXACT_OWNED_PREIMAGES_RETAIN_SQL'&&c.rollback.automatic_destructive_sql===false&&
@@ -830,7 +831,7 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
   const last=p.web_overlays?.at(-1),receiptRef=last?.final_receipt||p.terminal.final_receipt,receipt=verifyReference(evidence,receiptRef);
   const state=verifyReference(evidence,p.state),journal=verifyReference(evidence,p.journal),product=d.predecessor.product,transaction=d.predecessor.transaction;
   requireFact(product.receipt_sha256===receiptRef.sha256&&product.fence===(receipt.fencing_generation??0)&&
-    product.native_sha===old.release.native_sha&&product.asset_sha===old.release.asset_sha&&
+    product.native_sha===old.release.native_sha&&product.asset_sha===(effective.chain?.last?.asset_sha??old.release.asset_sha)&&
     product.inventory_sha256===effectivePredecessorInventoryHash(effective.files),
     'BUNDLE_PRODUCT_PREDECESSOR_IDENTITY');
   const failed=state.last_failed_transaction_closure;

@@ -260,6 +260,21 @@
       "gapIds": [
         "GAP-G106-INTERRUPTED-ROLLBACK-SERVICE"
       ]
+    },
+    {
+      "id": "g122-private-add-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-g122-private-add.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact G121 one playlist REPLACE and five authenticated private ADD rows; source/package/hash rejection and retained Native/SQL/config boundary",
+        "Actual private Git object binary verification without checkout; isolated apply/finalize/rollback and next-product receipt reading"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-g122-private-add.mjs",
+      "test": "G122_READ_CONTRACT=<authenticated read contract> node --test ops/ro-stack/tests/test-g122-private-add.mjs; G122_ISOLATED=1 node --test ops/ro-stack/tests/test-g122-private-add.mjs",
+      "limits": "Actual-object case requires explicit read contract and otherwise skips. Lifecycle fixtures substitute five tiny payload pins and enable existing OS-temp proof authority through a test-local loader; file changes, leases and receipts use actual consumer code. No live prepare, publication, service, player or Browser proof."
     }
   ],
   "gaps": [

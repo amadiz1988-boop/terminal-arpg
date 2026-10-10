@@ -13,7 +13,7 @@ import {precheckCompositePredecessor,inspectAppliedRolloverHistory} from './krm-
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,failedClosurePacket as s16FailedClosurePacket} from './krm-g95-failed-closure.mjs';
 import {lockExecutor} from './krm-release-executor.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
-import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash} from './krm-release-data.mjs';
+import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash,isPrivateAddition,privateAdditionRow,validatePrivateAddition,validatePrivateAdditionPackage,G121_PRIVATE} from './krm-release-data.mjs';
 import {validateHeader,manifestDigest,readManifest,git} from './web-complete-manifest.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
@@ -94,12 +94,44 @@ function published(root,ref,sha){
   check(!r.error&&r.status===0&&r.stdout.trim().split(/\s+/)[0]===sha,'G95_UNPUBLISHED_SOURCE');
   return {sha,ref,root:path.resolve(root)};
 }
+// Read exact immutable private Git objects. No checkout, filters or public source relabel.
+export function readWebPrivateAddition(c,m,{verifyRemote=true}={}){
+  const d=m.release_data;if(!isPrivateAddition(d))return null;
+  check(verifyRemote||c.testMode===true,'V2_PRIVATE_REMOTE_REQUIRED');
+  const a=validatePrivateAddition(d),root=m.private_asset_source_root;
+  check(path.isAbsolute(root||''),'V2_PRIVATE_SOURCE_ROOT');
+  const contractFile=m.private_asset_read_contract?.path??c.privateReadContract;
+  check(path.isAbsolute(contractFile||''),'V2_PRIVATE_READ_CONTRACT_REQUIRED');
+  const contractBytes=fs.readFileSync(contractFile);
+  check(sameHash(digest(contractBytes),a.read_contract)&&(!m.private_asset_read_contract||sameHash(m.private_asset_read_contract.sha256,a.read_contract)),'V2_PRIVATE_READ_CONTRACT_HASH');
+  const contract=JSON.parse(contractBytes),env=contract.processEnvironment;
+  check(equal(Object.keys(env).sort(),['GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_OBJECT_DIRECTORY','GIT_OPTIONAL_LOCKS'])&&
+    env.GIT_OPTIONAL_LOCKS==='0'&&path.isAbsolute(env.GIT_OBJECT_DIRECTORY)&&path.isAbsolute(env.GIT_ALTERNATE_OBJECT_DIRECTORIES)&&
+    path.resolve(contract.commands[0].argv[2])===path.resolve(root),'V2_PRIVATE_READ_CONTRACT_ROOT');
+  const run=(args,binary=false)=>{const result=spawnSync('git',args,{cwd:root,windowsHide:true,timeout:30000,
+    env:{...process.env,...env,GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'Never'},maxBuffer:32*1024*1024,...(binary?{}:{encoding:'utf8'})});
+    check(!result.error&&result.status===0,'V2_PRIVATE_GIT_SOURCE');return binary?result.stdout:result.stdout.trim();};
+  check(run(['rev-parse',a.sha+'^'])===a.parent,'V2_PRIVATE_PARENT');
+  if(verifyRemote){check(run(['remote','get-url','origin'])===a.repository,'V2_PRIVATE_REPOSITORY');
+    check(run(['ls-remote','--exit-code','origin',a.ref]).split(/\s+/)[0]===a.sha,'V2_PRIVATE_UNPUBLISHED');}
+  const blob=p=>run(['cat-file','blob',a.sha+':'+p],true);
+  const manifest=validatePrivateAdditionPackage(d,blob('krm/v1/manifest/manifest.json'),blob('krm/v1/asset-package.json'));
+  const rows=new Map(manifest.assets.map(x=>[x.relative_path,x]));
+  for(const row of d.inventory.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE')){
+    const pin=rows.get(row.path);check(pin&&pin.size===row.size&&sameHash(pin.sha256,row.sha256),'V2_PRIVATE_COMPLETE_MANIFEST');}
+  const payload=new Map();
+  for(const pin of a.rows){const bytes=blob('krm/v1/assets/'+pin.path);
+    check(bytes.length===pin.size&&sameHash(digest(bytes),pin.sha256),'V2_PRIVATE_SOURCE_BYTES');payload.set(pin.path,bytes);}
+  return {proof:{sha:a.sha,ref:a.ref,repository:a.repository,manifest_sha256:a.manifest,package_sha256:a.package,
+    rows:a.rows,read_contract:{path:path.resolve(contractFile),sha256:a.read_contract},remote_verified:verifyRemote},payload};
+}
 function sources(c,m){return c.validationProfile.measureSync('git_materialization_checks',()=>sourceObservation(c,m));}
 function sourceObservation(c,m){
   if(c.testMode&&c.adapter?.sources)return c.adapter.sources(m);
-  const sourceRoot=path.resolve(m.source_root),source=published(sourceRoot,c.profile.ref,c.profile.sha);
+  const sourceRoot=path.resolve(m.source_root),source=published(sourceRoot,c.profile.ref,c.profile.sha),privateAssets=readWebPrivateAddition(c,m);
   const tooling=c.liveTooling?{sha:c.liveTooling.executor_sha,ref:TOOLING_REF,root:toolingRoot}:published(toolingRoot,toolingRef,git(toolingRoot,'rev-parse','HEAD'));
   for(const p of c.profile.paths){
+    if(privateAdditionRow(m.release_data,p))continue;
     if(c.profile.deleted?.includes(p)){
       const absent=spawnSync('git',['cat-file','-e',c.profile.sha+':'+p],{cwd:sourceRoot,windowsHide:true});
       check(absent.status!==0&&!absent.error,'V2_DELETION_NOT_IN_SOURCE');continue;
@@ -107,7 +139,7 @@ function sourceObservation(c,m){
     const result=spawnSync('git',['cat-file','--filters',c.profile.sha+':'+p],{cwd:sourceRoot,windowsHide:true,maxBuffer:16*1024*1024});
     check(result.status===0&&!result.error&&sameHash(digest(result.stdout),m.files.find(r=>r.path===p)?.sha256),'G95_GIT_MATERIALIZATION_CHANGED:'+p);
   }
-  return {source,tooling};
+  return {source,tooling,...(privateAssets?{private_assets:privateAssets.proof}:{})};
 }
 function closure(c,m){
   if(c.testMode&&c.adapter?.closure)return c.adapter.closure(m);
@@ -170,7 +202,7 @@ export async function readWebSqlState(c,b){
   let contract=KRM;
   if(b.sql_contract){
     const bundle=verifyReference(c.root,b.sql_contract);
-    check(equal(bundle.sql,b.sql)&&equal(bundle.release,b.release),'G95_SQL_CONTRACT_CHANGED');
+    check(equal(bundle.sql,b.sql)&&equal(bundle.release,b.sql_release??b.release),'G95_SQL_CONTRACT_CHANGED');
     contract=restoreKrmSealBinding(bundle,path.dirname(at(c.root,b.sql_contract.path)),verifyReference).contract;
   }
   check(Array.isArray(b.sql)&&b.sql.length===contract.sql.length&&b.sql.every((r,i)=>
@@ -230,13 +262,15 @@ export async function precheckG95(args){
   const c=context(args),m=manifest(c),b=await baseline(c);
   const scope=admitScope(c,m,{owner:c.owner,product:b.product,current_fence:b.current_fence,
     native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
-  check(b.asset_identity&&Object.entries(b.asset_identity).every(([k,v])=>m[k]===v),'G95_ASSET_RELEASE_IDENTITY_CHANGED');
+  check(b.asset_identity&&(isPrivateAddition(m.release_data)?
+    m.asset_release===G121_PRIVATE.tag&&sameHash(m.asset_manifest_sha256,G121_PRIVATE.manifest)&&sameHash(m.asset_package_sha256,G121_PRIVATE.package):
+    Object.entries(b.asset_identity).every(([k,v])=>m[k]===v)),'G95_ASSET_RELEASE_IDENTITY_CHANGED');
   if(c.profile.mode===V2_MODE){
     const d=validateReleaseData(m.release_data);assertV2Identity(c,m);
     check(d.predecessor.product.receipt_sha256===b.product.final_receipt.sha256&&
       equal(d.predecessor.transaction,b.transaction),'V2_STALE_TRANSACTION');
     check(d.private_assets.manifest_sha256===m.asset_manifest_sha256&&d.private_assets.package_sha256===m.asset_package_sha256&&
-      d.sources.assets.sha===b.release.asset_sha,'V2_PRIVATE_IDENTITY');
+      (isPrivateAddition(d)||d.sources.assets.sha===b.release.asset_sha),'V2_PRIVATE_IDENTITY');
     if(d.cutover){
       validateCutover(d);
       check(dataHash(b.sql)===d.cutover.sql_identity&&dataHash(b.config||[])===d.cutover.config_identity,'V2_SQL_CONFIG_IDENTITY');
@@ -935,8 +969,8 @@ function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
       fencing_generation:p.lease.fencing_generation,consumed_failed_fence:a.baseline.failed_closure,
       consumed_failed_evidence:a.baseline.failed_closure?s16FailedClosurePacket(c.root,a.baseline.failed_closure.transaction_id,c.testMode?{testMode:true,pins:c.adapter.closurePins,...c.adapter?.historyOptions}:{}):[],
       product_fence:a.baseline.product.fence,previous_control_fence:a.baseline.current_fence,
-      web_changed:true,native_changed:false,native_restart:false,assets_changed:false,sql_changed:false,config_changed:false,
-      web_git_sha:c.profile.sha,native_git_sha:a.baseline.release.native_sha,asset_git_sha:a.baseline.release.asset_sha,
+      web_changed:true,native_changed:false,native_restart:false,assets_changed:isPrivateAddition(m.release_data),sql_changed:false,config_changed:false,
+      web_git_sha:c.profile.sha,native_git_sha:a.baseline.release.native_sha,asset_git_sha:isPrivateAddition(m.release_data)?m.release_data.sources.assets.sha:a.baseline.release.asset_sha,
       files:m.files.filter(r=>c.profile.paths.includes(r.path)),removed_files:m.removed_files,complete_manifest:reference(c.root,p.manifest.path),
       dashboard_deploy_receipt:j.stages.web.path,dashboard_deploy_receipt_sha256:j.stages.web.sha256,health:'PASS',openkore_runtime_count:0,live_acceptance_results:accepted,
       ...(m.release_data?.cutover?releaseReceiptIdentity(m.release_data):{}),
@@ -947,7 +981,8 @@ function terminalPlan(c,p,a,m,j,accepted,t,acceptanceRef){
     const rf={path:path.relative(c.root,at(c.txRoot,'final-receipt.json')).replaceAll('\\','/'),sha256:digest(serial(receipt))};
     const state={...a.baseline.state,production_drift:'CLOSED',drift_reason:null,deployment_lease:'RELEASED',pending_krm_transaction:null,
       deployment_disposition:'PROMOTED',fencing_generation:p.lease.fencing_generation,current_deploy_id:c.transactionId,current_web_git_sha:c.profile.sha,
-      last_deploy_receipt:rf.path,last_deploy_receipt_sha256:rf.sha256,web_only_consumed_failure:a.baseline.failed_closure};
+      last_deploy_receipt:rf.path,last_deploy_receipt_sha256:rf.sha256,web_only_consumed_failure:a.baseline.failed_closure,
+      ...(isPrivateAddition(m.release_data)?{current_asset_git_sha:m.release_data.sources.assets.sha}: {})};
     if(m.release_data?.cutover){
       state.last_successful_product_version={product_version:m.release_data.cutover.product_version,deploy_id:c.transactionId,fence:p.lease.fencing_generation,receipt_sha256:rf.sha256,manifest_digest:m.release_data.digest};
       state.latest_deployment_transaction_state={transaction_id:c.transactionId,status:'FINALIZED',fence:p.lease.fencing_generation,revision:3,receipt_sha256:rf.sha256};
@@ -1060,10 +1095,12 @@ async function executeG95Internal(args){
     check(!exists(stage)&&!exists(output)&&path.isAbsolute(c.sourceRoot||''),'G95_FRESH_STAGING_REQUIRED');
     phaseSync(c.validationProfile,'source_published',()=>published(c.sourceRoot,c.profile.ref,c.profile.sha));
     phaseSync(c.validationProfile,'predecessor_history',()=>historical(c,b));
+    const privateAssets=readWebPrivateAddition(c,{release_data:c.releaseData,private_asset_source_root:c.privateRoot});
     const files=[];
-    for(const old of [...b.baseline.filter(r=>!c.profile.deleted?.includes(r.path)),...c.profile.added.map(p=>({path:p,source_class:'GIT_SOURCE'}))]){
+    for(const old of [...b.baseline.filter(r=>!c.profile.deleted?.includes(r.path)),...c.profile.added.map(p=>({path:p,source_class:privateAdditionRow(c.releaseData,p)?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE'}))]){
       let bytes;
-      if(c.profile.paths.includes(old.path)){
+      if(privateAssets?.payload.has(old.path))bytes=privateAssets.payload.get(old.path);
+      else if(c.profile.paths.includes(old.path)){
         const r=spawnSync('git',['cat-file','--filters',c.profile.sha+':'+old.path],{cwd:c.sourceRoot,windowsHide:true,maxBuffer:16*1024*1024});
         check(!r.error&&r.status===0,'G95_SOURCE_MATERIALIZATION_FAILED');bytes=r.stdout;
       }else{bytes=fs.readFileSync(at(c.root,old.path));check(sameHash(digest(bytes),old.sha256),'G95_PREIMAGE_CHANGED');}
@@ -1074,11 +1111,13 @@ async function executeG95Internal(args){
     const m={schema_version:'web-complete-v1',promotion_mode:c.profile.mode,candidate_id:c.transactionId,candidate_commit:c.profile.sha,web_git_sha:c.profile.sha,
       candidate_native_commit:b.release.native_sha,candidate_root:path.resolve(stage),source_root:path.resolve(c.sourceRoot),production_root:c.root,
       canonical_repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',canonical_branch:c.profile.ref.slice(11),generated_at:now(),...b.asset_identity,
+      ...(privateAssets?{private_asset_source_root:path.resolve(c.privateRoot),private_asset_read_contract:privateAssets.proof.read_contract,asset_release:G121_PRIVATE.tag,
+        asset_manifest_sha256:c.releaseData.private_assets.manifest_sha256,asset_package_sha256:c.releaseData.private_assets.package_sha256}:{}),
       files,file_count:files.length,total_payload_bytes:files.reduce((n,r)=>n+r.size,0),removed_files:c.releaseData?.changes.filter(r=>r.operation==='DELETE')||[],
       ...(c.releaseData?{release_data:c.releaseData}:{}),
       web_only_governance:{schema_version:c.profile.schema,owner_task_id:c.owner,transaction_id:c.transactionId,
         product_predecessor:b.product.transaction_id,product_fence:b.product.fence,current_fence:b.current_fence,
-        native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,native_changed:false,native_restart:false,assets_changed:false,sql_changed:false,config_changed:false}};
+        native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,native_changed:false,native_restart:false,assets_changed:isPrivateAddition(c.releaseData),sql_changed:false,config_changed:false}};
     m.manifest_digest=manifestDigest(m);validateHeader(m);
     admitScope(c,m,{owner:c.owner,product:b.product,current_fence:b.current_fence,native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
     check(sameHash(hash(at(c.root,STATE)),b.state_sha256),'G95_PREPARATION_BASE_CHANGED');writeNew(output,m);

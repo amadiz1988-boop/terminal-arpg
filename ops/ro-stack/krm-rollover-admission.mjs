@@ -10,7 +10,7 @@ import {ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline,BUNDLE_V2,verifyPredece
 import { KRM_LEASE,KRM_PENDING,krmNativeRollbackRows } from './krm-successor-contract.mjs';
 
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
-import {dataHash,validateReleaseData} from './krm-release-data.mjs';
+import {dataHash,validateReleaseData,isPrivateAddition,validatePrivateAddition} from './krm-release-data.mjs';
 import {verifyFailedClosureTerminal} from './krm-g95-failed-closure.mjs';
 
 const historicalKrm=KRM;
@@ -518,7 +518,7 @@ export function readFinalizedWebProduct(root,p,closureOptions={}) {
     admission.manifest_digest===m.manifest_digest&&sameHash(admission.manifest?.sha256,fr.complete_manifest.sha256)&&
     admission.source?.source?.sha===fr.web_git_sha&&admission.source?.tooling?.sha===fr.executor_sha&&
     b.product?.transaction_id===fr.predecessor&&b.product.fence===fr.product_fence&&b.current_fence===fr.previous_control_fence&&
-    b.release?.native_sha===p.native_sha&&b.release?.asset_sha===p.asset_sha,
+    b.release?.native_sha===p.native_sha&&fr.asset_git_sha===p.asset_sha,
     'KRM_DIRECT_WEB_ADMISSION');
   check(j.schema_version==='krm-release-data-v2'&&j.status==='FINALIZED'&&j.revision===3&&
     j.transaction_id===p.deploy_id&&j.owner_task_id===fr.owner_task_id&&equal(j.final_receipt,finalRef)&&
@@ -544,12 +544,13 @@ export function readFinalizedWebProduct(root,p,closureOptions={}) {
   const present=new Set(chain.files.map(r=>r.path)),absent=new Map(chain.absent.map(r=>[r.path,r]));
   for(const r of b.absent||[])if(!present.has(r.path))absent.set(r.path,{path:r.path,sha256:null});
   chain.absent=[...absent.values()];chain.removed=chain.absent.map(r=>r.path);
-  check(equal(b.asset_identity,Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,m[k]]))),
+  const identity=isPrivateAddition(m.release_data)?(()=>{const a=validatePrivateAddition(m.release_data);return {asset_release:a.tag,asset_package_sha256:a.package,asset_manifest_sha256:a.manifest};})():b.asset_identity;
+  check(identity.asset_release===m.asset_release&&sameHash(identity.asset_package_sha256,m.asset_package_sha256)&&sameHash(identity.asset_manifest_sha256,m.asset_manifest_sha256),
     'KRM_DIRECT_WEB_ASSET_IDENTITY');
   return {fr,finalRef,admission,m,b,j,jr,planRef,refs,chain};
 }
 function precheckDirectWebProduct(root,d,{details,closureOptions,self}) {
-  const p=d.predecessor.product,{fr,b,j,jr,planRef,refs,chain}=readFinalizedWebProduct(root,p,closureOptions);
+  const p=d.predecessor.product,{fr,b,m,j,jr,planRef,refs,chain}=readFinalizedWebProduct(root,p,closureOptions);
   check(!fs.existsSync(at(root,KRM_LEASE))&&!fs.existsSync(at(root,KRM_PENDING)),'KRM_TERMINAL_SHARED_LEASE_PRESENT');
   check(sameHash(effectivePredecessorInventoryHash(chain.files),p.inventory_sha256)&&
     dataHash(b.sql)===d.cutover.sql_identity&&dataHash(b.config)===d.cutover.config_identity,
@@ -563,7 +564,7 @@ function precheckDirectWebProduct(root,d,{details,closureOptions,self}) {
     live_canonical_sha:null,verified_present:b.native.length+chain.files.length+b.config.length,
     verified_absent:chain.absent.length,production_touched:false,
     ...(details?{authority:{state,chain,direct:true,web_only:{native:b.native,config:b.config,sql:b.sql,
-      ...(b.sql_contract?{sql_contract:b.sql_contract}:{}),release:b.release,asset_identity:b.asset_identity,history},
+      ...(b.sql_contract?{sql_contract:b.sql_contract,sql_release:b.sql_release??b.release}:{}),release:{...b.release,asset_sha:fr.asset_git_sha},asset_identity:Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,m[k]])),history},
       base_spec:{transaction_id:p.deploy_id},base_journal:jr,overlays:[],
       terminal:Object.fromEntries(['final_receipt','closed','lease_released'].map(k=>[k,refs[k]]))}}:{})};
 }
@@ -576,7 +577,7 @@ export function precheckCompositePredecessor(root,webOverlaysSpec,{details=false
   let spec={...KRM.rollover?.predecessor,web_overlays:webOverlaysSpec};
   if(direct){
     const d=validateReleaseData(releaseData),p=d.predecessor.product,t=d.predecessor.transaction;
-    check(d.kind==='WEB_ONLY' && d.cutover?.web_overlay_chain?.length===0 &&
+    check(['WEB_ONLY','WEB_PRIVATE_ADD'].includes(d.kind) && d.cutover?.web_overlay_chain?.length===0 &&
       ['FINALIZED','FAILED_CLOSED'].includes(t.status),'KRM_DIRECT_PREDECESSOR_REQUIRED');
     const tx='.local/ro-stack/krm-transactions/'+p.deploy_id;
     const finalRef={path:tx+'/final-receipt.json',sha256:p.receipt_sha256},fr=verifyReference(root,finalRef);
