@@ -1392,6 +1392,12 @@
           }
         }
       }
+    },
+    "PC10_NATIVE_B5FB_WEIGHTFIX_PRIVATE14DF_20261011": {
+      "status": "ACTIVE",
+      "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "manifest_digest": "477BDE297F1ED7619CE5111DFFC45AA2CD30B3B3955A49AA05BBDBFB56F7B056",
+      "product_version": "PC10_NATIVE_B5FB_WEIGHTFIX_PRIVATE14DF_20261011"
     }
   },
   "workline": "G8L-96",
