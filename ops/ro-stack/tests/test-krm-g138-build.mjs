@@ -9,6 +9,7 @@ import {G138_PROFILE,G138_PINS,G138_RUNTIME,G138_TEST_PATH,G138_CONFIG,G138_ARTI
   assertG138CompositeMap,assertG138ReuseInputs,assertG138CompositeBodies,g138ReuseSourcePaths,G138_TRACKED_REUSE} from '../krm-g138-build.mjs';
 import {importExistingNativeBuild,inspectExistingNativeBuild} from '../krm-successor-contract.mjs';
 import {isScopedProfile,scopedProfile,scopedCoverage,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
+import {krmNativeConfigPaths,loadKrmSealBinding} from '../krm-release-identity.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 test('Final test checkout preserves historical proof and verifies current bindings',()=>{
   const source=fs.readFileSync(new URL('../krm-g138-build.mjs',import.meta.url),'utf8');
@@ -73,6 +74,41 @@ const finalContract=()=>{const c=f682Contract(),F=G138_FINAL;
   Object.assign(c.native,{accepted_source_sha:F.source,release_ref:F.ref});
   Object.assign(c.native_build,{source_sha:F.source,source_tree:F.tree,parent_sha:F.parent,release_ref:F.ref,
     changed_runtime_paths:[...F.runtime_paths],changed_test_paths:[...F.test_paths],evidence:{...F.evidence}});return c;};
+test('Completed G138 ADOPT reuses exact receipt profile and current Native baseline',()=>{
+  const c=finalContract(),h='d056a4f4fb94de49926ce18446a52dede909ff0c7a6fa629fbb1618f7a9d536e';
+  Object.assign(c.rollover,{native_mode:'ADOPT',evidence_closure:'CURRENT_BASELINE_V1',config:{mode:'ADOPT'}});
+  Object.assign(c.rollover.predecessor,{terminal:'APPLIED',transaction_id:'TX',journal_revision:12,
+    journal_sha256:'a'.repeat(64),owner_task_id:c.owner,lease_id:'lease',release:{native_sha:G138_FINAL.source}});
+  c.binding={native_build_sha256:h,predecessor:{transaction:{transaction_id:'TX',status:'APPLIED',revision:12,receipt_sha256:'a'.repeat(64)}}};
+  const rows=[...['char-server.exe','login-server.exe','map-server.exe'],...G138_CONFIG].map(p=>({path:p,sha256:hash(p)}));
+  const b={native_build:c.native_build,artifacts:rows.slice(0,3),config_artifacts:rows.slice(3).map(r=>({...r,source_path:r.path}))};
+  const baseline={release:{native_sha:G138_FINAL.source},native:rows.map(r=>({...r,path:'.local/ro-stack/rathena/'+r.path}))};
+  assert.deepEqual(krmNativeConfigPaths(c),G138_CONFIG);assert.equal(assertScopedBaseline(b,baseline,c),true);
+  for(const edit of [x=>x.binding.native_build_sha256='0'.repeat(64),x=>x.rollover.predecessor.release.native_sha=G138_PINS.baseline,
+    x=>x.rollover.config.mode='APPLY',x=>x.rollover.predecessor.terminal='FINALIZED',x=>x.binding.predecessor.transaction.revision++,
+    x=>x.rollover.predecessor.owner_task_id='FOREIGN',x=>x.native_build.config_paths.pop()]){
+    const bad=structuredClone(c);edit(bad);assert.throws(()=>krmNativeConfigPaths(bad),/KRM_G138_/);
+  }
+  for(const edit of [x=>x.release.native_sha=G138_PINS.baseline,x=>x.native[0].sha256='0'.repeat(64),x=>x.native.pop()]){
+    const bad=structuredClone(baseline);edit(bad);assert.throws(()=>assertScopedBaseline(b,bad,c),/KRM_SCOPED_/);
+  }
+  const altered=structuredClone(b);altered.native_build.evidence.map_build='0'.repeat(64);
+  assert.throws(()=>assertScopedBaseline(altered,baseline,c),/KRM_SCOPED_/);
+  assert.equal(scopedProfile(finalContract()).source_sha,G138_FINAL.source,'original APPLY stays exact');
+});
+test('Completed G138 ADOPT exact named inputs preserve D056 and eight live preimages',
+ {skip:!process.env.KRM_SUCCESSOR_PROFILE_INPUT},()=>{
+  const packet=JSON.parse(fs.readFileSync(process.env.KRM_SUCCESSOR_PROFILE_INPUT)),i=packet.inputs;
+  const binding=loadKrmSealBinding(i),c=binding.contract,b=JSON.parse(fs.readFileSync(i.buildReceipt));
+  assert.equal(hash(fs.readFileSync(i.buildReceipt)),'d056a4f4fb94de49926ce18446a52dede909ff0c7a6fa629fbb1618f7a9d536e');
+  const root=JSON.parse(fs.readFileSync(i.manifestPath)).production_root,tx=c.rollover.predecessor.transaction_id;
+  const native=JSON.parse(fs.readFileSync(path.join(root,'.local/ro-stack/krm-transactions',tx,'bundle/bundle.json')));
+  assert.deepEqual(krmNativeConfigPaths(c),b.native_build.config_paths);assert.equal(assertScopedBaseline(b,native,c),true);
+  assert.equal(scopedCoverage(b),true);assert.equal(native.native.length,8);
+  for(const row of native.native)assert.equal(hash(fs.readFileSync(path.join(root,row.path))),row.sha256.toLowerCase());
+  assert.equal(hash(fs.readFileSync(i.buildReceipt)),i.buildSha256.toLowerCase());
+  console.log('COMPLETED_G138_EXACT_INPUT_PASS '+JSON.stringify({configPaths:5,nativeRows:8,buildReused:true,productionTouched:false}));
+});
 test('Final Native exact source uses the existing scoped route after real bindings',()=>{
   assert.equal(G138_FINAL.enabled,true);const c=finalContract();assert.equal(scopedProfile(c),c.native_build);
   assert.equal(assertG138SourceDelta([...G138_FINAL.runtime_paths,...G138_FINAL.test_paths].sort(),

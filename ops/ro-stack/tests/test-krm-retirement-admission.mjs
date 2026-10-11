@@ -15,7 +15,7 @@ import * as web from '../web-complete-manifest.mjs';
 import {runtimeClosure} from '../manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from '../private-asset-release-gate.mjs';
 import {POST_DEBT} from '../post-debt-successor-gate.mjs';
-import {verifyPostDebtEolProof} from '../post-debt-eol-proof.mjs';
+import {verifyPostDebtEolProof,reproduceEolLayout,sourceBlob} from '../post-debt-eol-proof.mjs';
 import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4} from '../krm-web-only-admission.mjs';
 import {metadataOnlyIncrement} from '../../../scripts/build-web-runtime-asset-package-v1.2.0.mjs';
 import {verifyReference,sameHash} from '../krm-executor-contract.mjs';
@@ -23,7 +23,7 @@ import {verifyKrmCompositeAssetExtension} from '../krm-rollover-admission.mjs';
 import * as executorContract from '../krm-executor-contract.mjs';
 import * as rolloverAdmission from '../krm-rollover-admission.mjs';
 import * as successorContract from '../krm-successor-contract.mjs';
-import {verifyKrmFinalizedRetirementSources} from '../krm-private-asset-gate.mjs';
+import {verifyKrmFinalizedRetirementSources,verifyKrmAssetSources,readKrmPayloadAssetManifest} from '../krm-private-asset-gate.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../../',import.meta.url));
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -148,6 +148,12 @@ test('finalized private-add retirement preserves authority and legacy routes',as
   f.run=()=>f.gate.verifyKrmFinalizedRetirementSources(m,temp,c,0,d);return f;
  };
  await t.test('accepts five additions and exact canonical retirement',()=>{const f=fixture();assert.equal(f.run()[0].relative_path,retired);assert.equal(f.directCalls,1);});
+ await t.test('accepts inherited finalized retirement only with restored exact binding',()=>{
+  const f=fixture(),run=b=>f.gate.retirementSources(f.m,temp,f.c,1,f.d,null,b);
+  assert.equal(run({contract:f.c,release:f.d})[0].relative_path,retired);
+  for(const b of [null,{contract:{...f.c},release:f.d},{contract:f.c,release:{...f.d}}])
+    assert.throws(()=>run(b),/LEGACY_READER_ENTRY/);
+ });
  const cases={
   'owner':f=>f.d.owner_task_id='foreign','digest':f=>f.d.digest='0'.repeat(64),
   'predecessor':f=>f.c.binding.predecessor.product.native_sha='foreign',
@@ -172,7 +178,7 @@ test('finalized private-add retirement preserves authority and legacy routes',as
   if(mode==='sealed')run=()=>f.gate.retirementSources(f.m,temp,f.c,0,f.d,{load:()=>{throw Error('LEGACY_READER_ENTRY');}});
   assert.throws(run,/LEGACY_READER_ENTRY/);assert.equal(f.directCalls,0);
  });
- console.log(JSON.stringify({FINALIZED_RETIREMENT_COMPONENT_CASES:1+Object.keys(cases).length+5,fixtureFiles:2,fixtureBytes:baseBytes.length+candidateBytes.length}));
+ console.log(JSON.stringify({FINALIZED_RETIREMENT_COMPONENT_CASES:2+Object.keys(cases).length+5,fixtureFiles:2,fixtureBytes:baseBytes.length+candidateBytes.length}));
 });
 
 // Optional exact-input replay: no fixture tree, writes, full baseline probe or seal.
@@ -182,7 +188,9 @@ test('APPLIED retirement exact predecessor replay and negative proof cases',
  const packet=baseline.readJson(packetFile),readRef=r=>{
    const bytes=fs.readFileSync(r.path);assert.equal(sha(bytes),r.sha256.toLowerCase());return JSON.parse(bytes);
  };
- const c=readRef(packet.refs['seal-contract']),m=readRef(packet.refs.manifest),d=readRef(packet.refs.release),root=m.production_root;
+ const refs=packet.refs||{'seal-contract':{path:packet.inputs.contractFile,sha256:packet.inputs.contractSha256},
+   manifest:{path:packet.inputs.manifestPath,sha256:packet.inputs.manifestSha256},release:{path:packet.inputs.releaseFile,sha256:packet.inputs.releaseSha256}};
+ const c=readRef(refs['seal-contract']),m=readRef(refs.manifest),d=readRef(refs.release),root=m.production_root;
  const retired='public/ro/client/ui/original/login/t_login.jpg',journalPath='.local/ro-stack/krm-transactions/'+c.rollover.predecessor.transaction_id+'/journal.json';
  const before=sha(fs.readFileSync(path.join(root,journalPath)));
  await t.test('actual files and actual shared proof accept the retired asset',()=>{
@@ -200,8 +208,20 @@ test('APPLIED retirement exact predecessor replay and negative proof cases',
        reached=true;throw Error('RETIREMENT_BOUNDARY_VERIFIED');
      }
    });
-   assert.throws(()=>webGate.admission(packet.refs.manifest.path,root,{contract:c,releaseData:d,verifyRemote:false}),/RETIREMENT_BOUNDARY_VERIFIED/);
+   assert.throws(()=>webGate.admission(refs.manifest.path,root,{contract:c,releaseData:d,verifyRemote:false}),/RETIREMENT_BOUNDARY_VERIFIED/);
    assert.equal(reached,true);
+ });
+ await t.test('actual complete Web admission verifies named source and authenticated private payload',()=>{
+   const gate=sourceModule('ops/ro-stack/web-complete-manifest.mjs',['admission'],{
+     fs,path,createHash,spawnSync,fileURLToPath,...baseline,...identity,...releaseData,
+     runtimeClosure,inspectPrivatePackage,assetReleaseErrors,POST_DEBT,verifyPostDebtEolProof,reproduceEolLayout,sourceBlob,
+     G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4,readKrmPayloadAssetManifest,
+     verifyKrmAssetSources
+   });
+   const result=gate.admission(refs.manifest.path,root,{contract:c,releaseData:d,verifyRemote:false});
+   assert.equal(result.PRESTAGE_COMPLETE,true);assert.equal(result.PRESTAGE_FILE_COUNT,m.file_count);
+   assert.equal(result.assetPackage.remote_verified,true);assert.equal(result.manifest.file_count,m.file_count);
+   console.log('APPLIED_COMPLETE_WEB_PASS '+JSON.stringify({count:m.file_count,privateRemoteRechecked:true,productionTouched:false}));
  });
  // Negative transport fixtures return edited copies of authenticated local facts.
  // All validation code, including the shared APPLIED proof, runs unchanged.
@@ -244,6 +264,19 @@ test('APPLIED retirement exact predecessor replay and negative proof cases',
   'sealed release altered':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/producer-release.json'))x.owner_task_id='FOREIGN';},
   'sealed bundle wrong component':f=>f.sealedEdit=(p,x)=>{if(p.endsWith('/bundle/bundle.json'))x.release.asset_sha='f'.repeat(40);}
  };
+ if(packet.inputs){
+   // This input inherits a FINALIZED55f5/G121 product, not the older transitive
+   // APPLIED fixture. Authenticate its current restored producer bindings.
+   for(const key of Object.keys(cases).filter(k=>k.startsWith('sealed ')))delete cases[key];
+   Object.assign(cases,{
+     'restored producer owner':f=>f.edit=(p,x)=>{if(p==='producer-contract.json')x.owner='FOREIGN';},
+     'restored producer component':f=>f.edit=(p,x)=>{if(p==='producer-contract.json')x.assets.git_sha='f'.repeat(40);},
+     'restored producer predecessor':f=>f.edit=(p,x)=>{if(p==='producer-contract.json')x.binding.predecessor.product.receipt_sha256='0'.repeat(64);},
+     'restored original manifest':f=>f.edit=(p,x)=>{if(p==='manifest.json')x.asset_manifest_sha256='0'.repeat(64);},
+     'restored original build profile':f=>f.edit=(p,x)=>{if(p==='native-build.json')x.native_build.source_sha='0'.repeat(40);},
+     'restored original release':f=>f.edit=(p,x)=>{if(p==='producer-release.json')x.owner_task_id='FOREIGN';},
+   });
+ }
  const verified=new Map(),plain=new Map();
  for(const [name,edit] of Object.entries(cases))await t.test('rejects '+name,()=>{
    const f={c:structuredClone(c),m:structuredClone(m),d:structuredClone(d),edit:()=>{},sealedEdit:()=>{}};edit(f);

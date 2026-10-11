@@ -200,7 +200,7 @@ async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoo
   const build = await attempt('NATIVE_BUILD',()=>run('build',()=>{
     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot,KRM);
     verifyKrmBuildTestCoverage(result);
-    assertScopedBaseline(result,baseline?.bundle);
+    assertScopedBaseline(result,baseline?.bundle,KRM);
     if(result.derived_source)verifyKrmSource(result.derived_source.root,result.derived_source.authority);
     check(shutdownContract(nativeRoot),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
     return result;

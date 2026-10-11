@@ -303,8 +303,16 @@ export function scopedCoverage(result){
     result.tests_result==='PASS'&&eq(result.tests_run.map(x=>x.test_suite),['SOURCE','CPP_BOUNDARIES','LOADER_DEFAULT','LOADER_CUSTOM','LOADER_REJECT','CONVERTER'])&&
     result.tests_run.every(x=>x.result==='PASS'&&x.checks>0)&&result.test_applicability?.[0]?.disposition==='REUSE_ACCEPTED_UNCHANGED_BASELINE','TEST_COVERAGE');return true;
 }
-export function assertScopedBaseline(build,baseline){
+export function assertScopedBaseline(build,baseline,contract=null){
   if(!isScopedProfile(build.native_build?.profile))return true;
+  if(contract?.rollover?.native_mode==='ADOPT'){
+    const p=g138Profile(contract),rows=[...build.artifacts.map(r=>({path:r.path,sha256:r.sha256})),
+      ...build.config_artifacts.map(r=>({path:r.source_path,sha256:r.sha256}))];
+    need(eq(build.native_build,p)&&baseline?.release.native_sha===p.source_sha,'ADOPT_BASELINE_SOURCE');
+    need(rows.length===baseline.native.length&&new Set(rows.map(r=>r.path)).size===rows.length&&rows.every(r=>
+      baseline.native.some(x=>x.path==='.local/ro-stack/rathena/'+r.path&&x.sha256.toLowerCase()===r.sha256.toLowerCase())),
+      'ADOPT_BASELINE_ARTIFACT');return true;
+  }
   need(baseline?.release.native_sha===build.native_build.baseline_sha,'BASELINE_SOURCE');
   for(const row of build.accepted_baseline_artifacts){
     const previous=baseline.native.find(x=>x.path==='.local/ro-stack/rathena/'+row.path);

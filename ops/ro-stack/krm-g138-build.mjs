@@ -42,6 +42,7 @@ export const G138_F682_MAP=[
   ['bin/map-server.pdb',60198912,'43569922730f1f20458657276c8333c5174804c6527180ad2339fd8cc8d4362e']];
 // Enable only after PC accepts the final source and actual successful map receipts.
 export const G138_FINAL=Object.freeze({enabled:true,
+  completed_receipt:'d056a4f4fb94de49926ce18446a52dede909ff0c7a6fa629fbb1618f7a9d536e',
   source:'b5fb1dfa1c9860f3b235c5c7fe8dbd16ce344b24',tree:'3452dd74ed55d4291f13b0bf9ffac6b0ce51f088',
   parent:'a113a33fd11da12b5de1345a78fdb1cc19ca23c5',baseline:G138_PINS.baseline,
   ref:'refs/heads/codex/g108-native-windows-error-macro-fix-20261011',repository:G138_PINS.repository,
@@ -98,10 +99,19 @@ export function g138Profile(c){
   const p=c?.native_build,F=profilePins(p?.source_sha);
   keys(p,['schema_version','profile','source_sha','source_tree','baseline_sha','parent_sha','release_ref',
     'config_paths','changed_runtime_paths','changed_test_paths','changed_config_paths','evidence']);
+  const prior=c.rollover?.predecessor,control=c.binding?.predecessor?.transaction;
+  const completedAdopt=F===G138_FINAL&&c.rollover?.native_mode==='ADOPT'&&
+    c.rollover.config?.mode==='ADOPT'&&c.rollover.evidence_closure==='CURRENT_BASELINE_V1'&&
+    c.binding?.native_build_sha256?.toLowerCase()===F.completed_receipt&&prior?.terminal==='APPLIED'&&
+    prior.release?.native_sha===F.source&&prior.owner_task_id===c.owner&&typeof prior.lease_id==='string'&&prior.lease_id.length>0&&
+    typeof c.owner==='string'&&c.owner.length>0&&typeof prior.transaction_id==='string'&&prior.transaction_id.length>0&&
+    Number.isSafeInteger(prior.journal_revision)&&
+    control?.status==='APPLIED'&&control.transaction_id===prior.transaction_id&&control.revision===prior.journal_revision&&
+    /^[a-f0-9]{64}$/i.test(prior.journal_sha256||'')&&control.receipt_sha256?.toLowerCase()===prior.journal_sha256.toLowerCase();
   need(p.schema_version===1&&p.profile===G138_PROFILE&&p.source_sha===F.source&&p.source_tree===F.tree&&
     p.baseline_sha===F.baseline&&p.parent_sha===(F.parent||F.baseline)&&p.release_ref===F.ref&&
     c.native?.repository===F.repository&&c.native.accepted_source_sha===F.source&&c.native.release_ref===F.ref&&
-    c.rollover?.native_mode==='APPLY'&&c.rollover.predecessor?.release?.native_sha===F.baseline&&
+    (completedAdopt||c.rollover?.native_mode==='APPLY'&&prior?.release?.native_sha===F.baseline)&&
     eq(p.config_paths,G138_CONFIG)&&eq(p.changed_runtime_paths,runtimePaths(F))&&eq(p.changed_test_paths,testPaths(F))&&
     eq(p.changed_config_paths,[])&&eq(p.evidence,F.evidence),'PROFILE');return p;
 }

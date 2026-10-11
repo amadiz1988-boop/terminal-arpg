@@ -122,11 +122,13 @@ function finalizedWebRetirements(m,root,krm,releaseData) {
     'KRM_ACCEPTED_RETIREMENT_REINTRODUCED');
   return retired;
 }
-function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null) {
+function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null,inheritedBinding=null) {
   const spec=krm.rollover?.predecessor;
   if(!['CURRENT_BASELINE_V1','ACCEPTED_BASELINE_V1'].includes(krm.rollover?.evidence_closure))return [];
   if(spec?.web_overlays?.length&&krm.rollover.evidence_closure!=='ACCEPTED_BASELINE_V1')return [];
-  if(!sealed&&depth===0&&spec?.terminal==='FINALIZED'&&krm.rollover.evidence_closure==='ACCEPTED_BASELINE_V1'&&
+  const authenticatedBinding=depth===0||inheritedBinding?.contract===krm&&inheritedBinding.release===releaseData&&
+    sameHash(m.asset_manifest_sha256,krm.assets.manifest_sha256);
+  if(!sealed&&authenticatedBinding&&spec?.terminal==='FINALIZED'&&krm.rollover.evidence_closure==='ACCEPTED_BASELINE_V1'&&
     spec.web_overlays?.length===1&&releaseData?.predecessor?.product?.deploy_id===spec.web_overlays[0].transaction_id&&
     krm.assets.git_sha!==spec.release.asset_sha)
     return finalizedWebRetirements(m,productionRoot,krm,releaseData);
@@ -208,7 +210,7 @@ function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null) {
         const matches=[bundle.predecessor.journal,...bundle.predecessor.history].filter(x=>x.original_path===r.path&&sameHash(x.sha256,r.sha256));
         check(matches.length>0&&matches.every(x=>x.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
         return readBundle(matches[0]);
-      }}:null);
+      }}:null,binding);
     if(bundle.asset_delta) {
       const component=bundle.asset_component,contract=binding.contract;
       check(component.candidate.sha256?.toLowerCase()===contract.assets.manifest_sha256?.toLowerCase()&&
