@@ -636,6 +636,12 @@ let authenticated = false,
   positionTimer = null,
   positionInFlight = false,
   eventCursor = null,
+  nativeLogCharacterId = 0,
+  nativeLogGeneration = 0,
+  nativeLogMap = '',
+  nativeLogGroup = '',
+  nativeLogSyncedAt = 0,
+  nativeLogOccurredAt = 0,
   nativeCombatEventId = '0',
   nativeCombatEventIds = new Set(),
   gameplayLogCursor = null,
@@ -4080,18 +4086,30 @@ function eventClass(line) {
   if (/route|Moving|Map Change/.test(line)) return 'route';
   return 'system';
 }
-function eventNode(line, sourceAt) {
-  const row = document.createElement('div');
-  row.className = `event ${eventClass(line)}`;
-  const time = document.createElement('small');
-  time.textContent = sourceAt === undefined
-    ? new Date().toLocaleTimeString('zh-TW', { hour12: false })
-    : String(sourceAt ?? '').match(/\b(\d{2}:\d{2}:\d{2})\b/)?.[1] ?? '';
-  const message = document.createElement('span');
-  message.textContent = localize(line);
-  row.append(time, message);
-  return row;
-}
+const nativeLogPresentationState = {
+  get nativeLogCharacterId() { return nativeLogCharacterId; }, set nativeLogCharacterId(v) { nativeLogCharacterId = v; },
+  get nativeLogGeneration() { return nativeLogGeneration; }, set nativeLogGeneration(v) { nativeLogGeneration = v; },
+  get nativeLogMap() { return nativeLogMap; }, set nativeLogMap(v) { nativeLogMap = v; },
+  get nativeLogGroup() { return nativeLogGroup; }, set nativeLogGroup(v) { nativeLogGroup = v; },
+  get nativeLogSyncedAt() { return nativeLogSyncedAt; }, set nativeLogSyncedAt(v) { nativeLogSyncedAt = v; },
+  get nativeLogOccurredAt() { return nativeLogOccurredAt; }, set nativeLogOccurredAt(v) { nativeLogOccurredAt = v; },
+  get eventCursor() { return eventCursor; }, set eventCursor(v) { eventCursor = v; },
+  get gameplayLogCursor() { return gameplayLogCursor; }, set gameplayLogCursor(v) { gameplayLogCursor = v; },
+  get gameplayStatusKey() { return gameplayStatusKey; }, set gameplayStatusKey(v) { gameplayStatusKey = v; },
+  get nativeCombatEventId() { return nativeCombatEventId; }, set nativeCombatEventId(v) { nativeCombatEventId = v; },
+  get lastEventAt() { return lastEventAt; }, set lastEventAt(v) { lastEventAt = v; },
+  get eventPollFailures() { return eventPollFailures; }
+};
+const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
+  renderNativeLogFreshness, renderNativeCombatDelta } = window.GhostIslandNativeLog.createPresentation({
+  state: nativeLogPresentationState, document, performance, eventLines, nativeCombatEventIds,
+  $: (...args) => $(...args), eventClass, localize, mapDisplayName,
+  eventNode: (...args) => eventNode(...args), shouldRenderPlayerLog,
+  renderEventDelta: (...args) => renderEventDelta(...args),
+  playInterfaceEventSound: (...args) => playInterfaceEventSound(...args),
+  requestAnimationFrame: (...args) => requestAnimationFrame(...args),
+  presentCombatEvent: (...args) => presentCombatEvent(...args)
+});
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
   if (/^(?:You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
@@ -4361,43 +4379,6 @@ function renderEventDelta(lines, reset = false) {
 // The ledger ID, not message text or a time window, identifies a combat fact.
 // Poll batches are ordered by ID; replayed/overlapping batches cannot replay a
 // hit, sound or loot row. Different IDs remain distinct even with identical text.
-function renderNativeCombatDelta(events, reset = false) {
-  if (reset) {
-    nativeCombatEventId = '0';
-    nativeCombatEventIds.clear();
-    renderEventDelta([], true);
-  }
-  const log = $('#log');
-  let appended = false;
-  const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
-  const ordered = events.filter(event => validCursor(event?.cursor))
-    .sort((a, b) => BigInt(a.cursor) < BigInt(b.cursor) ? -1 : BigInt(a.cursor) > BigInt(b.cursor) ? 1 : 0);
-  for (const event of ordered) {
-    if (BigInt(event.cursor) <= BigInt(nativeCombatEventId) ||
-        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]{0,19}$/i.test(event.eventId ?? '') ||
-        event.id !== `combat:${event.eventId}` || !event.at || !event.line) continue;
-    nativeCombatEventId = event.cursor;
-    if (nativeCombatEventIds.has(event.eventId)) continue;
-    nativeCombatEventIds.add(event.eventId);
-    while (nativeCombatEventIds.size > 5000) nativeCombatEventIds.delete(nativeCombatEventIds.values().next().value);
-    if (!shouldRenderPlayerLog(event.line)) continue;
-    eventLines.push(event.line);
-    const row = eventNode(event.line, event.at);
-    log.append(row);
-    appended = true;
-    if (!reset) {
-      playInterfaceEventSound(event.line);
-      requestAnimationFrame(() => presentCombatEvent(row, event.line));
-    }
-  }
-  while (eventLines.length > 1000) eventLines.shift();
-  while (log.childElementCount > 220) log.firstElementChild.remove();
-  if (appended) {
-    log.scrollTop = log.scrollHeight;
-    lastEventAt = performance.now();
-    $('#logLatency').textContent = '即時';
-  }
-}
 function renderGameplayLogDelta(gameplayLog) {
   if (!gameplayLog) return;
   const log = $('#log');
@@ -5513,36 +5494,52 @@ async function pollEvents() {
   }
   eventPollActive = true;
   const pollStartedAt = performance.now();
+  const logGeneration = nativeLogGeneration;
   try {
     const data = await api(eventApiUrl());
-    eventCursor = data.cursor;
-    if (Array.isArray(data.combatEvents))
-      renderNativeCombatDelta(data.combatEvents, data.reset);
-    else renderEventDelta(data.lines, data.reset);
-    renderGameplayLogDelta(data.gameplayLog);
-    if (data.interest === ObservationInterest.COMBAT_PAGE)
-      renderMinimap(data.live);
-    if (data.live && lastState?.character) {
-      const mergedLive = mergeProjectedDerived(
-        lastState.derived,
-        data.live,
-        'event-poll',
-      );
-      lastState = { ...lastState, derived: mergedLive };
-      setCharacterHeader(lastState.character, mergedLive);
-      renderJobChange(lastState.character, mergedLive);
-      renderTaskActionLog(mergedLive);
-      const questRevision = mergedLive.domainRevisions?.quest;
-      if (
-        interest === ObservationInterest.QUEST_PAGE &&
-        questRevision !== undefined &&
-        String(questRevision) !== String(lastQuestFullRevision)
-      ) {
-        lastQuestFullRevision = questRevision;
-        void refresh({ full: true });
+    if (logGeneration !== nativeLogGeneration) {
+      eventPollRestartRequested = true;
+    } else {
+      eventPollFailures = 0;
+      // Other pages use a different cursor namespace. They cannot rewind LOG.
+      if (interest === ObservationInterest.COMBAT_PAGE) {
+        eventCursor = data.cursor;
+        updateNativeLogMap(data.live?.map);
+        if (Array.isArray(data.combatEvents)) {
+          renderNativeCombatDelta(data.combatEvents, data.reset);
+          if (data.combatOutlet?.available === false) {
+            nativeLogSyncedAt = lastEventAt = 0;
+            $('#logLatency').textContent = '紀錄暫時無法讀取';
+          } else {
+            nativeLogSyncedAt = Date.now();
+            renderNativeLogFreshness();
+          }
+        } else renderEventDelta(data.lines, data.reset);
+        renderGameplayLogDelta(data.gameplayLog);
+      }
+      if (data.interest === ObservationInterest.COMBAT_PAGE)
+        renderMinimap(data.live);
+      if (data.live && lastState?.character) {
+        const mergedLive = mergeProjectedDerived(
+          lastState.derived,
+          data.live,
+          'event-poll',
+        );
+        lastState = { ...lastState, derived: mergedLive };
+        setCharacterHeader(lastState.character, mergedLive);
+        renderJobChange(lastState.character, mergedLive);
+        renderTaskActionLog(mergedLive);
+        const questRevision = mergedLive.domainRevisions?.quest;
+        if (
+          interest === ObservationInterest.QUEST_PAGE &&
+          questRevision !== undefined &&
+          String(questRevision) !== String(lastQuestFullRevision)
+        ) {
+          lastQuestFullRevision = questRevision;
+          void refresh({ full: true });
+        }
       }
     }
-    eventPollFailures = 0;
   } catch (error) {
     eventPollFailures += 1;
     if (/登入/.test(error.message)) return;
@@ -5571,6 +5568,8 @@ async function pollEvents() {
 }
 
 function setCharacterHeader(c, derived) {
+  if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
+  updateNativeLogMap(derived?.map);
   window.ServiceEntryContext?.restore(Number(c.charId));
   const liveBaseLevel = Number(derived?.baseLevel),
     liveJobLevel = Number(derived?.jobLevel),
@@ -9631,6 +9630,7 @@ async function actCanary(action) {
 // ---------------------------------------------------------------------------
 
 async function enterGame(latencyTrace = null) {
+  resetNativeLog(gameEntryBootstrap?.character?.charId);
   resetCompletedQuestSection();
   show($('#auth'), false);
   show($('#game'));
@@ -10677,9 +10677,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       nextInterest === ObservationInterest.COMBAT_PAGE &&
       previousInterest !== ObservationInterest.COMBAT_PAGE
     ) {
-      eventCursor = null;
-      gameplayLogCursor = null;
-      gameplayStatusKey = null;
+      // Preserve the Native cursor and dedupe set when returning to LOG.
       combatStreamLastEventId = '';
       combatStreamSeenIds.clear();
     }
@@ -11551,7 +11549,8 @@ addEventListener('pagehide', () => { worldMapTravelPresentation?.dispose(); heim
 setInterval(() => {
   if (!$('#game').classList.contains('hidden'))
     $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt);
-  if (lastEventAt && performance.now() - lastEventAt > 2000 && currentRunning)
+  if (nativeLogSyncedAt) renderNativeLogFreshness();
+  else if (lastEventAt && performance.now() - lastEventAt > 2000 && currentRunning)
     $('#logLatency').textContent = '等待戰鬥事件';
 }, 1000);
 setInterval(() => {
