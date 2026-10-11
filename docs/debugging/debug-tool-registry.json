@@ -8,6 +8,7 @@
   "checker": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/scripts/check-debug-tool-evidence.mjs",
   "layers": [
     "API",
+    "AUTH",
     "COMMAND_DISPATCH",
     "NATIVE_ACCEPT",
     "RECONCILE",
@@ -208,6 +209,63 @@
       "gapIds": [
         "GAP-HUNT-R2-NATIVE-OBSERVATION"
       ]
+    },
+    {
+      "id": "g128-web-auth-source-v1",
+      "status": "READY",
+      "path": "scripts/test-web-auth-session.mjs",
+      "layers": [
+        "AUTH",
+        "API"
+      ],
+      "covers": [
+        "inactive-account-session-query",
+        "session-cache-60-second-cap",
+        "support-session-fields-expiry-use",
+        "presence-first-observation",
+        "login-request-gate-before-password-failure-count"
+      ],
+      "command": "node --test scripts/test-web-auth-session.mjs",
+      "test": "node --test scripts/test-web-auth-throttle.mjs",
+      "limits": "Accepted source 08aad95969ff7468c2a2a4c86332c9a35331788e, preserved in published 35ea29a1bdb507ca931ae4e6b6daf8e45bff2bb6. Git blobs: test 030817c430ffed2b2ad227dbe53109eafe588b55; module cfbbefcb7eef567b255cfe68d267261a4f6b5c26; throttle f01562717e8c99ff7a293d546d646d2223ef59fe; support c7590aadbd5a2a1648cbfa76141a433a4b5152d9. Injected clock/SQL/cache/callbacks only; dashboard adapter is statically reviewed, not exercised. No DB, service, Browser, live or Production proof. Existing results reused only while exact sources and direct dependencies remain unchanged. Preserved unchanged in composite 7343a29817a389bd08a0c3d5cc2357322b153d3c; candidate registration only.",
+      "gapIds": [
+        "GAP-G128-LOGIN-SESSION-SOURCE"
+      ]
+    },
+    {
+      "id": "g131-account-admission-source-v1",
+      "status": "READY",
+      "path": "scripts/test-account-admission.mjs",
+      "layers": [
+        "AUTH",
+        "API"
+      ],
+      "covers": [
+        "single-source-overlap-rejection",
+        "global-serial-order-preserved",
+        "12-admitted-cap",
+        "task-finally-source-release"
+      ],
+      "command": "node --test scripts/test-account-admission.mjs",
+      "test": "node --test scripts/test-account-admission.mjs",
+      "limits": "Accepted source c13a9428c2d84393d0b8ad0e59b6ff0386c50369, preserved in published 35ea29a1bdb507ca931ae4e6b6daf8e45bff2bb6. Git blobs: test 5d3083eb0a4e46cd1d4a6e75762683ffc9b43602; module 800d6ac877fb9f7923bb6f6e0436fa0d857da47a. In-memory admission gate only. Trusted source is supplied by dashboard caller; shared-IP overlap is subject to the same gate. No distributed attack resistance, latency, DB, Browser, live or Production proof. Password migration remains deferred. Preserved unchanged in composite 7343a29817a389bd08a0c3d5cc2357322b153d3c; candidate registration only."
+    },
+    {
+      "id": "g130-http-error-status-source-v1",
+      "status": "READY",
+      "path": "scripts/test-http-error-status.mjs",
+      "layers": [
+        "API"
+      ],
+      "covers": [
+        "explicit-400-599-precedence",
+        "six-known-disconnect-codes-503",
+        "type-reference-errors-500",
+        "legacy-validation-default-preserved"
+      ],
+      "command": "node --test scripts/test-http-error-status.mjs",
+      "test": "node --test scripts/test-http-error-status.mjs",
+      "limits": "Accepted source 35ea29a1bdb507ca931ae4e6b6daf8e45bff2bb6. Git blobs: test e9a753ccd4d4ced788bd5d9b2d944bf9d97a225a; module 8b7028f8354463fbdb851132e3f962563db9228b. Pure helper only; outer dashboard catch wiring is statically reviewed. No real database disconnect, HTTP transport, public error-message rendering, Browser, live or Production proof. Preserved unchanged in composite 7343a29817a389bd08a0c3d5cc2357322b153d3c; candidate registration only."
     }
   ],
   "gaps": [
@@ -299,6 +357,22 @@
       "closedBy": [
         "hunt-r2-native-observer"
       ]
+    },
+    {
+      "id": "GAP-G128-LOGIN-SESSION-SOURCE",
+      "status": "CLOSED",
+      "owner": "G124",
+      "capability": "Registered existing direct source tests for login failure gating and session lookup/cache semantics",
+      "layers": [
+        "AUTH",
+        "API"
+      ],
+      "requiredTool": "Existing scripts/test-web-auth-session.mjs plus scripts/test-web-auth-throttle.mjs; static dashboard adapter review",
+      "closedBy": [
+        "g128-web-auth-source-v1"
+      ],
+      "resolutionScope": "SOURCE_TEST_REGISTRATION_ONLY",
+      "note": "Registration closure only. No DB, Browser, live, deployment or feature completion. Historical GAP_ROUTED report remains historical; do not rewrite its receipt."
     }
   ]
 }
