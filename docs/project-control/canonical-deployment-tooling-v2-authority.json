@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "7dcddd79b57800dcb7ce9c45f658581ba5c139ee",
+  "tooling_sha": "24ad5fe471d3844eb3abfcbeac63e0b314fc2c18",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -1288,7 +1288,110 @@
       "status": "ACTIVE",
       "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
       "manifest_digest": "9AE2BE69D1AD0336C6DCECC0B61C033F60891F504D89EB6952901E42F79F41C3",
-      "product_version": "PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011"
+      "product_version": "PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011",
+      "executor_continuation": {
+        "schema_version": "krm-acceptance-executor-continuation-v1",
+        "original": {
+          "transaction_id": "PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011",
+          "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "executor_sha": "7dcddd79b57800dcb7ce9c45f658581ba5c139ee",
+          "fingerprint": "444662A5735E39FF267101D83FF194B8FB0C2F30BFED9EB989CDD237A87B7502",
+          "authority_sha": "399055bb9756e7aab39b8e922f7c9812a8ec62df",
+          "release_digest": "9AE2BE69D1AD0336C6DCECC0B61C033F60891F504D89EB6952901E42F79F41C3",
+          "bundle_sha256": "58F81654CCA31A1F49B41E4841C7CFD939A1536882181850AC35882D326A5C8D",
+          "release_sha256": "E0B6D3175C22DB6EBF43D10C58C0449F5E0E5C9DC9E5216658E10F721E0B6B51",
+          "producer_release_sha256": "BFE2A9E282D64FA3A2A0D3F29C186BFE2410F25A56FDE0CB70389F86779DE85D"
+        },
+        "executor_sha": "24ad5fe471d3844eb3abfcbeac63e0b314fc2c18",
+        "fingerprint": "9C48B972556FC9A7F5F23D6369DD3B263A347B3C833C156B467039DD80BFE706",
+        "changed_paths": [
+          "ops/ro-stack/krm-executor-contract.mjs",
+          "ops/ro-stack/krm-release-bundle.mjs",
+          "ops/ro-stack/krm-release-executor.mjs",
+          "ops/ro-stack/krm-v2-authority.mjs",
+          "ops/ro-stack/tests/test-krm-release-executor.mjs"
+        ],
+        "diff_sha256": "48D0A9002BFF035BF5313BC7066458BC42A452D98B44A1BB01209CE830DCFF8B",
+        "closure": {
+          "production_root": "C:/Users/Administrator/ghost-island-production/ro-stack",
+          "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+          "fencing_generation": 37,
+          "journal_revision": 12,
+          "allowed_actions": [
+            "health",
+            "acceptance",
+            "finalize"
+          ],
+          "controls": {
+            "state": {
+              "path": ".local/ro-stack/production-deployment-state.json",
+              "sha256": "879158d0889b370778a124fa1f81dd65edf1c5e1442865bae8ea42e2e8fb16d4"
+            },
+            "lease": {
+              "path": ".local/ro-stack/production-deployment-lease/lease.json",
+              "sha256": "37daf5e5f497440f47bde4404f0b9000284188286a18022f96c510dbb3eb461a"
+            },
+            "journal": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/journal.json",
+              "sha256": "19a1308b4eca9079cd5d0ce9e6cd23fd25e079e7e09e191f462df2430b22fb10"
+            },
+            "pending": {
+              "path": ".local/ro-stack/krm-successor.pending.json",
+              "sha256": "3b4210c41da689e62092c5af3748add6745d4fc7e4a9c0436955a8a2a25117d5"
+            }
+          },
+          "stages": {
+            "sql-0": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/sql-0.json",
+              "sha256": "3774A8002A9F0AAD9D16BBCF00F338D881B35796A0C384B45C9684AEFDFE23B4"
+            },
+            "sql-1": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/sql-1.json",
+              "sha256": "69D9CD35BDCE615D016006F1BF7DA74A7C1CCE8357AF5071661E32611A4B811A"
+            },
+            "sql-2": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/sql-2.json",
+              "sha256": "EABE312383C50EE7A53C7D466F4B304EED06A85954E729118AE4073B11D2A6A5"
+            },
+            "sql-3": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/sql-3.json",
+              "sha256": "D1595DF583C216F5FA380F1B24988D1CD6291EA1544AF61EC6D5351856608A3E"
+            },
+            "sql-4": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/sql-4.json",
+              "sha256": "B9A115770FF0BC870BE29A3C7FBBDA0A85C57406D81600DCF3456ACA3D4288B2"
+            },
+            "sql-5": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/sql-5.json",
+              "sha256": "A4E55E4C89DDEE36E7F4DD9FA64E7ED900FA3BC0F2AD15B3398C8C610169A594"
+            },
+            "config": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/config.json",
+              "sha256": "EB837CBD74B5B146B1442954FC2FC779C4EFA58BA45D0C59661F03B2AA92A429"
+            },
+            "native": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/native.json",
+              "sha256": "A30747A43EBB9A4D1E9D608CFA10518049111DB94885DBC3B516D9C0F42E8576"
+            },
+            "assets": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/assets.json",
+              "sha256": "A11747EEE5E944737D083FA10451BAB8C6F2459F75546857128930AF694F97D7"
+            },
+            "web": {
+              "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/stages/web.json",
+              "sha256": "18D17C251331357140C7E351DB6ED33C0683B8120447FBBCA179D05E0F6B2F0B"
+            }
+          },
+          "rollback": {
+            "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/rollback.json",
+            "sha256": "77AF471EC49040CC8F1B39C2CBC29ECFE986012AFE216FB1D8E801E62B474D87"
+          },
+          "handoff": {
+            "path": ".local/ro-stack/krm-transactions/PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011/handoff.complete.json",
+            "sha256": "5F6BC5D99519127A8C1FB20974AD9CC0D89758CCAC430FCD124206CB8B865098"
+          }
+        }
+      }
     }
   },
   "workline": "G8L-96",
@@ -1376,7 +1479,7 @@
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
   "previous_tooling_sha": "3de27224c92168a3ae3ca5a82991cdca42572387",
-  "executor_fingerprint": "444662A5735E39FF267101D83FF194B8FB0C2F30BFED9EB989CDD237A87B7502",
+  "executor_fingerprint": "9C48B972556FC9A7F5F23D6369DD3B263A347B3C833C156B467039DD80BFE706",
   "updated_at": "2026-10-10T08:14:50.078Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
