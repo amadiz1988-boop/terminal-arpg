@@ -1209,9 +1209,12 @@
       "executor_fingerprint": "42D52DC3F01E420F17C34343A4A4F5A8CA47317BAC332CADB8A9CD4ECAC4F06A",
       "executor_sha": "4eaddc277b540bb8b062a0735a763a80be7a5d70",
       "recovery_continuation": {
-        "schema_version": "g145-failed-closure-continuation-v1",
+        "schema_version": "g145-incident-recovery-continuation-v1",
         "status": "ACTIVE",
         "allowed_actions": [
+          "recover-dashboard",
+          "reconcile-dashboard",
+          "resume-rollback",
           "postapply-precheck",
           "close-failed"
         ],
@@ -1235,17 +1238,50 @@
           "applyReceipt": "ee3ecec7903a1dc3022d5a7f47da19a69b8757719f15002b56ef4e1b76ca4789"
         },
         "verifier": {
-          "sha": "5c34d00e212b8d9c2a7b78f7e772ccbe73e70694",
-          "fingerprint": "96B30BEEB64B31C0EB457C27584881A87314997AC32D854486F2684AC3CA6551",
-          "ref": "refs/heads/codex/pc9-g145-failed-closure-tooling-20261011"
+          "sha": "9efb71c105e458d7c373076886f7a29e309b4dc0",
+          "fingerprint": "DAEE2B6E263156D9B06602FBE51AC30BF5594FED83479D41F03EB7E95B9CEDDD",
+          "ref": "refs/heads/codex/pc9-g145-incident-recovery-tooling-20261011"
         },
-        "diff_sha256": "C3DE30873AE2282F455936CD75494346E0CC7CF1BA2A049AD95D4B6FAC6FB740",
+        "diff_sha256": "757185a2f55dc2f320f6c58f02fcdd26dd5817607b1a5338b8ac4fb6c99b84b9",
         "failure_evidence": [
           {
             "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a1166b-d3f9-7210-af5d-893ef57d6ba1/next-release-readonly-20261010/g145-rollback-corrected-run/live-acceptance.json",
             "sha256": "cd5ad22a40cf3a8a7acc80f0a0a8a4d5065612fb254330c2195924b2f25f7969"
           }
-        ]
+        ],
+        "incident": {
+          "failure_bytes": 4873,
+          "attempt_bytes": 181,
+          "dispatch_bytes": 298,
+          "original_executor_pid": 1760,
+          "original_wrapper_pid": 19316,
+          "original_executor_token": "311e2b6e-1951-450d-8ea1-03a95108764d",
+          "original_started_at": "2026-10-11T05:37:05.943Z",
+          "opaque_pid": 12856,
+          "opaque_parent_pid": 27556,
+          "opaque_observed_at": "2026-10-11T05:45:45.1704794Z",
+          "watchdog_task": "GhostIslandRO-WebInfraWatchdog",
+          "opaque_rule": "SUCCESSFUL_FRESH_SAME_PID_QUERY_ABSENT_ONLY",
+          "historical_drain_reuse": false,
+          "original_claims": "PRESERVE_RAW_BYTES"
+        },
+        "service_continuation": {
+          "profile": "G145_INCIDENT_V1",
+          "directory": "recovery/g145-dashboard-service-1",
+          "previous": null,
+          "failure": ".local/ro-stack/dashboard/deploy-receipts/manifest-edba8bf1c4564fd6bd84b28c10a5b41a/failure-f2614e00afec43b5b9e20752ea911035.json",
+          "failureSha256": "cc7934f5b901362d9a5bedce204817936128da8e7d722bdd932b590613d2a6bc",
+          "attemptSha256": "f478392e66211eefca5fc2808cfa784495fe01ea7220a1f81c8729ec015c3036",
+          "dispatchSha256": "5adb422876d136aeb27c98d96eafc8162b69b1847dc4dadb8c459be36d964042",
+          "minDrainMs": 600000,
+          "maxAttempts": 1,
+          "watchdog": "DISABLED_BY_PC_DECISION",
+          "caller_helper_sha256": "B0BB77FD76DEBBCD30464B94401A94AD8B14652667D4D6E25F3C93A706BB401E",
+          "launch_helper_sha256": "CE26EFABBD4BD60278BEABB197BECBBB3574D824FF324CECE150075A68A586D1"
+        },
+        "interrupted_rollback": {
+          "directory": "recovery/g145-interrupted-rollback-1"
+        }
       }
     }
   },
