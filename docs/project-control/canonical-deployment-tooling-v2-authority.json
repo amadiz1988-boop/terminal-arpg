@@ -1283,6 +1283,12 @@
           "directory": "recovery/g145-interrupted-rollback-1"
         }
       }
+    },
+    "PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011": {
+      "status": "ACTIVE",
+      "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "manifest_digest": "B4660F40788810790852525E340B2E4CC81FB5F586DDA1F5598B89E17C301CA5",
+      "product_version": "PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011"
     }
   },
   "workline": "G8L-96",
